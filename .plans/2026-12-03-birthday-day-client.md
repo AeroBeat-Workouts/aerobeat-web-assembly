@@ -56,6 +56,71 @@ Verification test: real test-camera startup, genuine privacy/birthday API/UI jou
 Related files/components: the two public drivers; Round5 host/primary/account; existing camera and Friends overlay.
 Remaining uncertainty: fixture path/flags and actual next-run results; no installed feature pass yet.
 
+## Second actual attempt —15:32–15:35 ET; narrow driver diagnosis before correction
+
+Observed failure: `actual native Home reached with authorized test-camera input` failed after `enterPublicHome` returned. Expected: the secondary route assertion recognizes the Home just reached by real setup/video/CV/Continue. Parent opened the actual1280×720 failure PNG in `.tmp/integration-e2e/public-20261204-203342/`: it visibly shows real Home and Settings. The source explains the false failure: bound `app.js:1621` exports `round5.route` as `active ? host.route : null`, and `kit`, but does NOT export `active`. The new secondary predicates incorrectly require that nonexistent field. Minimal reproduction: `undefined && route === 'home'` can never pass. This is not the chooser failure again, not authentication, not missing Continue and not a product regression; the first helper actually completed native setup and loaded Home. No patch for this finding has yet run. Fix only the five unsupported `round5.active` guards in the same two drivers; nullable `route` already provides the intended active-host test. Recheck syntax and run the same genuine journeys. Remaining unknown: feature results, because neither feature UI ran yet. No extra compatibility path or state mutation.
+
+Actual fixture HTTP25/25 succeeded. Finally7/7 identities and52 exact rows/partitions were absent; flags stayedOFF, errors empty. FIRST final UNMODIFIED native proof passed before changes:10PIDs/103threads, same CPU0–3/8GiB/400%/scope absence. Private actual profile saved before stopping; post-stop temp state was empty. Exact own root/unit stopped and removed. Parent independently proved all initial/final PIDs, cgroups, scope, profile/root, native45935, Pico46935 and own forward/controller/SSH absent at15:37:23. Standing claim remains held. C4 and Integration received the actual partial result and cleanup milestone. Correct and immediately rerun; do not classify this as product failure or an installed feature pass.
+
+### Exact Observed Failure
+
+`FAIL friends-privacy actual native Home reached with authorized test-camera input, not physical camera proof`. It fails at the secondary `currentRoute('home')` assertion, after `enterPublicHome` returns. The actual failure image shows Home.
+
+### Expected Behavior
+
+Recognize the exposed nullable route as Home after real native startup. Inactive hosts must still fail the route check.
+
+### Execution Path
+
+Genuine fixture creation succeeds → open public page → select Webcam/Allow Camera → actual decoded video and production CV frames → native Continue → helper sees Home and loaded catalog → secondary predicate reads nonexistent `round5.active` →20-second timeout → failure screenshot → normal exact actor cleanup.
+
+### Most Likely Root Cause
+
+Confirmed driver/API-contract mismatch: the actual bound `app.js:1621` route getter already checks host activity, but does not expose an `active` field. Reading the absent field produces `undefined`, so the additional conjunction always fails. The same incorrect guard was added at five sites in the two drivers.
+
+### Alternative Hypotheses
+
+1. Unsupported field: directly supported by source and the false predicate.
+2. Continue or camera failure: contradicted by the completed helper and visible Home.
+3. Auth failure: token application had not begun; this is still guest Home.
+4. Stale target: contradicted by the independently checked exact served hash and assembly.
+
+### Why Previous Fixes Failed
+
+The original chooser/More mismatch was fixed: native startup now reaches Home. The next failure is new, introduced by assuming the exposed diagnostic object contains every internal host property. This is not evidence that the camera correction failed.
+
+### Unknowns
+
+Privacy and birthday feature behavior remains untested. The next genuine installed journeys, not another source audit, resolve this.
+
+### Minimal Reproduction
+
+On the actual Home, evaluate `x.round5.active && x.round5.route === 'home'`. The first operand is undefined. A positive route check with a nullable route must pass Home and reject null/moving state.
+
+### Proposed Verification
+
+Check the corrected driver predicates against exposed-object shapes with Home, null and moving state, then rerun the genuine installed flow. Keep these predicate checks labeled source-only.
+
+### Recommended Fix
+
+Remove only the five nonexistent-field reads. Retain exact route and movement checks; the real route getter already enforces host activity. Do not change product code, force state or introduce a compatibility path. Exercise both affected owner journeys and preserve all existing assertions and cleanup.
+
+### Debugging Record
+
+```text
+Problem: installed owner drivers reject real Home.
+Observed symptom: secondary Home check fails after native startup returns.
+Root cause: nonexistent diagnostic round5.active field.
+Evidence: actual Home PNG, helper completion, bound app.js:1621, failed predicate.
+Failed approaches: original chooser fix succeeded but added an unsupported-field guard.
+Corrective action: use exposed nullable route in five predicates, two drivers only.
+Verification test: focused source predicate cases, then genuine installed privacy and birthday.
+Related files/components: two owner drivers; Integration diagnostic round5 getter.
+Remaining uncertainty: feature results until the next installed run.
+```
+
+Source correction ready at15:43: five unsupported-field reads removed, no other behavior changed. Syntax and diff checks pass. The actual two source predicates pass8/8 exposed-route shape cases (Home, null, another route, moving); these are source-only tests, not installed acceptance. Final combined driver SHA256 is `efe4eaa6916369d8b07aec8008609090c7ca833f32ca5b1365a64341e6fc612f`. Push the correction and immediately rerun the two installed owner journeys under the same standing assignment with a fresh own root and bounded clock.
+
 ## Earlier local approval
 
 On December 3 at 07:07 ET, Coordinator session-43415b9f approved building and testing against the isolated server. This replaces the earlier deployed-before-client gate only for local work. No publishing, main merge, live change or public QA overwrite is authorized. Work began from 5723980 on the existing friends-ui branch. Bead da54-udk remains in progress because installed public acceptance is still pending; owner is Lead session-ce35fc1e.

@@ -1219,7 +1219,7 @@ async function smsConsent(J) {
 /** Normal privacy UI against two disposable actors; B becomes a teen through the real age API. */
 async function friendsPrivacy(J) {
   const { enterPublicHome, selectPublicPart } = await import('./e2e-birthday-day-public.mjs');
-  const currentRoute = id => until(J.page, id => {const x=window.__integration;return x.round5?.active && x.round5.route===id && !x.menu.moving;},id,20000);
+  const currentRoute = id => until(J.page, id => {const x=window.__integration;return x.round5?.route===id && !x.menu.moving;},id,20000);
   const ta = process.env.AEROBEAT_API_TOKEN_A ?? '', tb = process.env.AEROBEAT_API_TOKEN_B ?? '';
   if (!ta || !tb) { console.log(`SKIP ${J.j}: requires two owned actor tokens`); return; }
   const ids = ['workouts', 'streak', 'week', 'bests', 'score'];

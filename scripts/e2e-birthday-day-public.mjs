@@ -52,7 +52,7 @@ export async function runBirthdayPublic({ chromium, ws, url, out, tokens }) {
   const ok = (condition, label) => { assert.ok(condition, label); checks++; results.push(label); console.log('PASS', label); };
   const wait = (fn, arg, timeout = 20000) => page.waitForFunction(fn, arg, { timeout, polling: 100 });
   const state = () => page.evaluate(() => ({ ...window.__integration.setup }));
-  const screen = id => wait(id => { const x=window.__integration; return x.round5?.active && x.round5.route === id && !x.menu.moving; }, id);
+  const screen = id => wait(id => { const x=window.__integration; return x.round5?.route === id && !x.menu.moving; }, id);
   const saves = kind => ageRequests.filter(r => r.kind === kind);
   const drawn = () => page.evaluate(() => window.__birthdayDrawn.map(x => x.text));
   async function api(method, path, kind) {
@@ -107,7 +107,7 @@ export async function runBirthdayPublic({ chromium, ws, url, out, tokens }) {
   }
   async function edit() { await selectPublicPart(page,'account-birthday'); await wait(() => window.__integration.setup.ageOpen && window.__integration.setup.editing); }
   async function noGreeting(label) {
-    await wait(() => { const x=window.__integration,p=[...(x.round5.kit?.items||[])].find(p=>p.key==='home-friends'&&p.alive&&!p.removing); return x.round5.active&&x.round5.route==='home'&&p?.show>=.99&&p.target?.live&&Boolean(x.menu.hands.targetsOnScreen()[p.id]); });
+    await wait(() => { const x=window.__integration,p=[...(x.round5.kit?.items||[])].find(p=>p.key==='home-friends'&&p.alive&&!p.removing); return x.round5.route==='home'&&p?.show>=.99&&p.target?.live&&Boolean(x.menu.hands.targetsOnScreen()[p.id]); });
     await page.waitForTimeout(1000); ok(!(await drawn()).some(s => s.includes('Happy Birthday')), label);
   }
   async function persisted(kind, expected, transientYear) {
@@ -172,9 +172,9 @@ export async function runBirthdayPublic({ chromium, ws, url, out, tokens }) {
     await open('today');
     localCalendar=await page.evaluate(() => {const d=new Date(); return {month:d.getMonth()+1,day:d.getDate(),tz:Intl.DateTimeFormat().resolvedOptions().timeZone};});
     const todayMe=await api('GET','/v1/me','today'); assert.equal(todayMe.status,200); assert.deepEqual(todayMe.body.birthday,{month:localCalendar.month,day:localCalendar.day});
-    await wait(() => { const x=window.__integration,p=[...(x.round5.kit?.items||[])].find(p=>p.key==='home-friends'&&p.alive&&!p.removing); return x.round5.active&&x.round5.route==='home'&&p?.show>=.99&&p.target?.live&&Boolean(x.menu.hands.targetsOnScreen()[p.id]); });
+    await wait(() => { const x=window.__integration,p=[...(x.round5.kit?.items||[])].find(p=>p.key==='home-friends'&&p.alive&&!p.removing); return x.round5.route==='home'&&p?.show>=.99&&p.target?.live&&Boolean(x.menu.hands.targetsOnScreen()[p.id]); });
     await wait(() => window.__birthdayDrawn.some(x => x.text==='Happy Birthday!'));
-    ok(await page.evaluate(() => window.__integration.auth.signedIn && window.__integration.round5.active && window.__integration.round5.route==='home'),'matching real local birthday draws Home greeting'); await shot('home-happy-birthday');
+    ok(await page.evaluate(() => window.__integration.auth.signedIn && window.__integration.round5.route==='home'),'matching real local birthday draws Home greeting'); await shot('home-happy-birthday');
     await open('known'); await noGreeting('nonmatching own birthday has no Home greeting'); await shot('home-no-greeting');
 
     await open('under13'); await account(); await edit(); await year(2020); await kit('age-continue'); await kit('age-confirm');
