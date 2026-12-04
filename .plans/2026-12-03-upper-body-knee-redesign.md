@@ -2,7 +2,13 @@
 
 Status: **approved implementation IN PROGRESS.** Derrick approved23:48 Dec3 via Coordinator43415. The prerequisite Boxing comparison is published and passed31/31 actual public checks; gate `aerobeat-web-assembly-oavfu` is closed and all compute was returned. Owner C19; implementation `aerobeat-web-assembly-cj4yw`; completed planning `aerobeat-web-assembly-cmhu8`.
 
-## Current checkpoint — Dec4, 07:26 ET
+## Current checkpoint — Dec4, 07:46 ET
+
+- Fixed-app build is still pending. The07:35 attempt failed BEFORE BUILD/CONTEXT: retained remote appHEADda35 had our copied diagnostic driver as its only tracked modification. Its actual SHA35f9 exactly matches the now-committed frozen driver. Git correctly refused the fast-forward; no runtime, scoring, browser or new-build result exists. Job322 collectedexit1; no retry.
+- Independent07:40:53 proof: exactunitnotfound/inactive/MainPID0, expectedcgroupabsent, full-widthownedprocesses[], profiles[], ports36926/36927[]. C4 releasedb917 at07:42:32. No live compute/claim/carryover. C4 approved the minimal setup correction: verify only that hash-matching owned path, restore it to oldHEAD, then normalFF8d45 (which installs identical35f9), and GPFF18ebb. Reset no foreign/other files. Source verification remains stopped; GPsourceyvn is closed after71 acceptance. Product snapshot remains8d45/GP18ebb/authoring4bade/content8536.
+- NEWconditional Center07:55–08:05ET, same CPU4–7/8GiB/gpu=false/ONEcontext and normalrebuild→unchangedfirstBoth→remaining5ONLYifpass/honestfit. ComputeSTOP08:01/exactabsence08:04/C4ownerrelease+complete08:05. New outputqa-clock-fix-r2, same actual driver35f9 and all-thread recipe. Frozen localsetup/runner/readiness BEFORE requesting NEWnativeC4claim/assignment, no remote beforelivecheck+07:55. No retry/extension/carryover; cancel/rebook if notfit. Actual17ymz/all broaderQA remain open; no acceptance promoted.
+
+## Historical checkpoint — Dec4, 07:26 ET
 
 71 accepted C19's correction unchanged. Final combined GP is `18ebb92e3b268ec8c24a45fc10f4423a8d795564`, tree `5a7d3a976894e8347fc1e116ee314c7e32a3ec0c`, pushed on existing `review/mixed-knee-coordinator`. Its final difference is documentation only; normal four source checks/49of49 knee/full ordinary unit/public integration and Chromium pass. Its existing six real-store plus joint Mixed public-consumer cases also pass. Stop further source verification; actual app boundary is next. Authoring4bade/content8536 unchanged; queued new planner is NOT intaken.
 
