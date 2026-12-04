@@ -47,13 +47,31 @@ try {
    const response = await page.goto(url, { waitUntil: 'load', timeout: 90000 }); check('actual review entry loads', response?.ok());
    report.moduleScripts = await page.locator('script[type=module][src]').evaluateAll(n => n.map(e=>e.src));
    await page.waitForFunction(() => { const g=document.querySelector('aero-game');return g?.graph && g.ghost?.mode==='personal_best' && g.graph.content.getSnapshot().packageId==='ab-songpkg-bad-hatter-ebcf0c878055-easy' && !g.pendingLibrarySelection; }, null, { timeout: 180000 });
+   await page.waitForFunction(()=>['setup','home'].includes(window.__integration?.round5.route)&&!window.__integration.menu.moving,null,{timeout:60000});
    const ready = await snapshot('ready'); check('review bootstrap selects real song and existing PB mode without starting', ready.packageId==='ab-songpkg-bad-hatter-ebcf0c878055-easy' && ready.ghostMode==='personal_best' && ready.state!=='playing' && !ready.lastError, ready);
+   const shell=await page.evaluate(()=>{const x=window.__integration,g=x.game;return{integration:true,route:x.round5.route,normalTheme:x.state.theme,gameControlsRetired:g.shadowRoot.querySelector('[data-role=menu-button]')?.getBoundingClientRect().width===0||getComputedStyle(document.getElementById('game')).visibility==='hidden'};});
+   check('actual normal integration host owns the review',shell.integration&&['setup','home'].includes(shell.route)&&shell.gameControlsRetired,shell);
    const readyShot=path.join(dir,'review-ready.png');await page.screenshot({path:readyShot,animations:'disabled'});report.screenshots.push(readyShot);
-   const menu = game.locator('[data-role=menu-button]'); if(await menu.getAttribute('data-menu-state')!=='open') await menu.click();
-   await game.locator(`aero-prototype-selector input[data-intent=gameplay-mode-select][value=${mode==='boxing'?'boxing_collider_v1':'flow_colliders_v1'}]`).check();
-   await page.waitForFunction(mode => document.querySelector('aero-game').graph.content.getSnapshot().selectedVariant?.mode===mode, mode);
+   // Existing Round5 E2E protocol: native part projection + real mouse or controller ray/trigger.
+   const select=async key=>{
+    await page.waitForFunction(key=>{const x=window.__integration,p=[...(x?.round5.kit?.items??[])].find(p=>p.key===key&&p.alive&&!p.removing&&!p.hidden);return p&&p.show>=.99&&p.want===1&&!x.menu.moving&&!p.disabled&&(typeof p.onSelect!=='function'||p.target?.live===true);},key);
+    const target=await page.evaluate(key=>{const x=window.__integration,p=[...x.round5.kit.items].find(p=>p.key===key&&p.alive&&!p.removing&&!p.hidden),c=x.menu.app.graphicsDevice.canvas,b=c.getBoundingClientRect(),v=x.menu.context.camera.camera.worldToScreen(p.root.getPosition());return{id:p.id,x:b.left+v.x*b.width/c.width,y:b.top+v.y*b.height/c.height,vr:x.menu.xr.active};},key);
+    if(!target.vr){await page.mouse.move(target.x,target.y);await page.waitForFunction(id=>window.__integration.menu.hands.targets.find(t=>t.name===id)?.hovered===true,target.id);await page.mouse.click(target.x,target.y,{delay:80});}
+    else{
+     await page.evaluate(()=>{const c=window.__xrDevice.controllers.right;c.updateButtonValue('trigger',0);c.quaternion.set(0,1,0,0);});await page.waitForTimeout(200);
+     await page.evaluate(id=>{const x=window.__integration,m=x.menu,d=window.__xrDevice,c=d.controllers.right,p=[...x.round5.kit.items].find(p=>p.id===id),R=m.context.camera.parent.getPosition(),h=d.position;c.position.set(h.x+.18,h.y-.35,h.z-.25);const t=p.root.getPosition(),dx=t.x-R.x-c.position.x,dy=t.y-R.y-c.position.y,dz=t.z-R.z-c.position.z,L=Math.hypot(dx,dy,dz);let q=[dy/L,-dx/L,0,1-dz/L],n=Math.hypot(...q);c.quaternion.set(...q.map(v=>v/n));},target.id);await page.waitForTimeout(400);
+     await page.waitForFunction(id=>window.__integration.menu.hands.targets.find(t=>t.name===id)?.hovered===true,target.id);
+     await page.evaluate(()=>window.__xrDevice.controllers.right.updateButtonValue('trigger',1));
+     try{await page.waitForFunction(id=>{const p=[...window.__integration.round5.kit.items].find(p=>p.id===id);return!p||p.removing||p.flash>0;},target.id,{timeout:6000});await page.waitForTimeout(150);}finally{await page.evaluate(()=>window.__xrDevice.controllers.right.updateButtonValue('trigger',0));}
+    }await page.waitForTimeout(350);
+   };
+   if(shell.route==='setup'){await select('setup-vr');await select('enter-vr');}else{await page.locator('button.aerobeat-vr-button').click();}
+   await page.waitForFunction(()=>window.__integration.menu.xr.active);
+   await page.evaluate(()=>{window.__xrDevice.position.set(0,1.6,0);window.__xrDevice.quaternion.set(0,0,0,1);});await page.waitForTimeout(1200);
+   if(shell.route==='setup')await select('enter-vr');
+   await page.waitForFunction(()=>window.__integration.round5.route==='home');
+   await select('daily');await select('mode-'+mode);await select('play');
    await page.evaluate(() => {for(const [hand,x] of [['left',-.2],['right',.2]])window.__xrDevice.controllers[hand].position.set(x,1,-.2);});
-   await game.locator('[data-role=vr-play-button]').click();
    await page.waitForFunction(()=>{const g=document.querySelector('aero-game');return g.sessionInputKind==='xr'&&g.graph.renderer.describe().xr.presenting;});
    await page.evaluate(mode => { const d=window.__xrDevice;if(mode==='boxing'){const t=window.__vrBoxing.tposeGrips(window.__vrBoxing.athlete(d.position.y/.936));for(const h of ['left','right']){const p=t[h].position;d.controllers[h].position.set(d.position.x+p.x,p.y,d.position.z+.08+p.z);d.controllers[h].quaternion.set(0,0,0,1);}}else{d.controllers.left.position.set(-.8,1.4,-.05);d.controllers.right.position.set(.8,1.4,-.05);}}, mode);
    await page.waitForFunction(()=>document.querySelector('aero-game').graph.gameplay.getSnapshot().session.state==='playing',null,{timeout:60000});

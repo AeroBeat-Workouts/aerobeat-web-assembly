@@ -22,7 +22,8 @@ test("review waits for the actual ready event, subscribed before index registrat
   assert.equal(await waiting, game);
   const entry = await readFile(new URL("../src/review/ghosts-ingame-entry.js", import.meta.url), "utf8");
   assert.ok(entry.indexOf("waitForGhostReviewReady(game)") < entry.indexOf('await import("../index.js")'));
-  assert.ok(entry.indexOf("await ready;") < entry.indexOf("void bootstrapGhostReview"));
+  assert.ok(entry.indexOf("await ready;") < entry.indexOf("await bootstrapGhostReview"));
+  assert.ok(entry.indexOf("await bootstrapGhostReview") < entry.indexOf('await import("../integration/app.js")'), "existing product shell starts after genuine seed/import");
   const source = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   const connected = source.slice(source.indexOf("  connectedCallback()"), source.indexOf("  disconnectedCallback()"));
   assert.ok(connected.indexOf("this.bindGraph();") < connected.indexOf('this.publish("ready")'));
@@ -112,6 +113,22 @@ test("both real captures bootstrap through existing store/library APIs without s
   calls.length = 0;
   await bootstrapGhostReview(game, { flow: "flow", boxing: "boxing" }, { store, fetch: async url => new Response(url === "flow" ? blob : boxingBlob) });
   assert.ok(!calls.some(call => Array.isArray(call) && call[0] === "import"), "reload reuses the verified library package");
+});
+
+test("private binding uses ordinary integration content/play controller and one real song", async () => {
+  const { createApiContent } = await import("../src/review/ghosts-ingame-content.js");
+  const controller = createApiContent({ game: {}, say() {}, fetch: async () => { throw Error("catalog binding must not fetch unrelated playlists"); } });
+  const content = await controller.load();
+  assert.equal(content.recommended.length, 3, "normal menu contract remains intact");
+  for (const playlist of [content.playlistOfTheDay, ...content.recommended]) {
+    assert.equal(playlist.maps.length, 1);
+    assert.equal(playlist.maps[0].id, reviewSong.mapId);
+    assert.equal(playlist.source, "beatsaver");
+  }
+  assert.equal(typeof controller.prepare, "function", "ordinary content preparation is preserved");
+  const config = await readFile(new URL("../vite.ghosts-ingame.config.js", import.meta.url), "utf8");
+  assert.ok(config.includes('new URL("integration.html", import.meta.url)'), "real product shell is the HTML source");
+  assert.doesNotMatch(await readFile(new URL("../src/review/ghosts-ingame-entry.js", import.meta.url), "utf8"), /style|display:none|innerHTML/);
 });
 
 test("normal HTML/config do not load the private review bootstrap", async () => {

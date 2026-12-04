@@ -7,4 +7,8 @@ const game = document.querySelector("aero-game");
 const ready = waitForGhostReviewReady(game);
 await import("../index.js");
 await ready;
-void bootstrapGhostReview(game, __AEROBEAT_GHOST_REVIEW_CAPTURES__).catch(error => game.handleError(error));
+try {
+  await bootstrapGhostReview(game, __AEROBEAT_GHOST_REVIEW_CAPTURES__);
+  // Existing product shell owns the menu, world, hosted Play/XR and developer-control retirement.
+  await import("../integration/app.js");
+} catch (error) { game.handleError(error); }

@@ -1,0 +1,148 @@
+{
+  "pass": false,
+  "url": "http://localhost:5174/",
+  "source": "xr",
+  "gameplayMode": "boxing",
+  "checks": [
+    {
+      "name": "actual review entry loads",
+      "pass": true,
+      "detail": null
+    }
+  ],
+  "snapshots": [
+    {
+      "name": "failure",
+      "state": "calibrating",
+      "purpose": "play",
+      "songMs": 0,
+      "clock": {
+        "contextTimeSeconds": 0,
+        "positionSeconds": 0,
+        "durationSeconds": 176.02822916666668,
+        "progress": 0,
+        "playing": false
+      },
+      "inputKind": "camera",
+      "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+      "variant": {
+        "variantId": "ab-chart-bad-hatter-flow-easy",
+        "chartId": "ab-chart-bad-hatter-flow-easy",
+        "mode": "flow",
+        "rulesetId": "flow_colliders_v1",
+        "recipeId": null,
+        "modifierIds": [],
+        "ranked": true,
+        "localOnly": false,
+        "mapHash": {
+          "schema": "aerobeat/content_hash",
+          "version": 1,
+          "algorithm": "sha256",
+          "value": "f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9"
+        },
+        "scoreIdentityHash": {
+          "schema": "aerobeat/content_hash",
+          "version": 1,
+          "algorithm": "sha256",
+          "value": "c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d"
+        },
+        "provenance": {
+          "schema": "aerobeat/runtime_variant_provenance",
+          "version": 1,
+          "kind": "authored",
+          "baseVariantId": null,
+          "requestedModifierIds": [],
+          "effectiveModifierIds": []
+        }
+      },
+      "ghostKey": null,
+      "ghostMode": "personal_best",
+      "ghostStatus": "Personal best: finish a matching song to save a ghost",
+      "ghost": {
+        "visible": false,
+        "mode": null,
+        "actorCount": 0,
+        "pooledActorCount": 0,
+        "meshCount": 0,
+        "materialCount": 0,
+        "pooledPartCount": 0,
+        "visiblePartCount": 0,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 0.6
+      },
+      "ghostPose": [],
+      "xr": {
+        "presenting": false,
+        "space": null,
+        "floor": {
+          "radius": 1,
+          "topHeight": 0,
+          "trackJoin": {
+            "bearing": 0,
+            "width": 1.2
+          }
+        },
+        "trackJoin": null,
+        "hud": {
+          "visible": false,
+          "lines": []
+        },
+        "devPanel": {
+          "visible": false,
+          "lines": []
+        }
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 1200,
+        "dpr": 1
+      },
+      "lastError": null,
+      "glRenderer": "WebKit WebGL"
+    }
+  ],
+  "captureObservations": [],
+  "errors": [
+    {
+      "type": "error",
+      "text": "Access to fetch at 'https://api.aerobeat-workouts.com/v1/playlists/daily' from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+      "location": {
+        "url": "http://localhost:5174/",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      }
+    },
+    {
+      "type": "requestfailed",
+      "url": "https://api.aerobeat-workouts.com/v1/playlists/daily",
+      "reason": "net::ERR_FAILED"
+    },
+    {
+      "type": "error",
+      "text": "Failed to load resource: net::ERR_FAILED",
+      "location": {
+        "url": "https://api.aerobeat-workouts.com/v1/playlists/daily",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      }
+    }
+  ],
+  "expectedConsole": [],
+  "screenshots": [],
+  "limitation": "Real browser/IWER functional review, not physical Quest or hardware GPU throughput. No score or recording injected by the QA driver.",
+  "moduleScripts": [
+    "http://localhost:5174/assets/index-CMu_uMhu.js"
+  ],
+  "failure": {
+    "message": "page.waitForFunction: Timeout 60000ms exceeded.",
+    "stack": "page.waitForFunction: Timeout 60000ms exceeded.\n    at /home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/scripts/e2e-ghosts-ingame.mjs:50:15"
+  }
+}

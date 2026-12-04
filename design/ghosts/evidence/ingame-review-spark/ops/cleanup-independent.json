@@ -1,0 +1,25 @@
+{
+  "checkedAt": "2026-12-04T15:08:04.838Z",
+  "unit": "aerobeat-ghosts-xke31-review.service",
+  "unitState": "inactive",
+  "knownPids": [
+    897077,
+    897089,
+    897091,
+    897093,
+    897096,
+    897097,
+    897120,
+    897123,
+    897133,
+    897785
+  ],
+  "survivingKnown": [],
+  "escaped": [],
+  "listeners": [],
+  "ownProfilesAbsent": true,
+  "controlEndpointAbsent": true,
+  "softwareOnly": true,
+  "ownedGpuProcessesAbsent": true,
+  "retained": "Only own launcher and before/after/cleanup metadata; no running work, profiles or listeners."
+}

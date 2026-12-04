@@ -10,10 +10,10 @@ fs.mkdirSync(path.join(root,'tmp'),{recursive:true});process.env.TMPDIR=path.joi
 let server;
 (async()=>{
  try{
-  server=await chromium.launchServer({host:'127.0.0.1',port:37141,headless:true,executablePath:'/home/derrick/aerobeat-menu-int/.cache/ms-playwright/chromium-1234/chrome-linux/chrome',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader'],env:{...process.env,DBUS_SESSION_BUS_ADDRESS:'disabled'}});
+  server=await chromium.launchServer({host:'127.0.0.1',port:37241,headless:true,executablePath:'/home/derrick/aerobeat-menu-int/.cache/ms-playwright/chromium-1234/chrome-linux/chrome',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader'],env:{...process.env,DBUS_SESSION_BUS_ADDRESS:'disabled'}});
   const browserPid=server.process().pid,mine=fs.readFileSync('/proc/self/cgroup','utf8'),group=mine.trim().split(':').at(-1),cg='/sys/fs/cgroup'+group;
   const memoryMax=fs.readFileSync(cg+'/memory.max','utf8').trim(),swapMax=fs.readFileSync(cg+'/memory.swap.max','utf8').trim();
-  if(!group.includes('aerobeat-ghosts-xke31-review')||memoryMax!=='8589934592'||swapMax!=='0')throw Error('Explicit own unit memory/swap containment missing; no context');
+  if(!group.includes('aerobeat-ghosts-xke31-review-r2')||memoryMax!=='8589934592'||swapMax!=='0')throw Error('Explicit own unit memory/swap containment missing; no context');
   function owned(){
    const table=cp.execFileSync('ps',['-e','-o','pid=,ppid='],{encoding:'utf8'}).trim().split('\n').map(s=>s.trim().split(/\s+/).map(Number));
    const ids=new Set(fs.readFileSync(cg+'/cgroup.procs','utf8').trim().split(/\s+/).map(Number));ids.add(process.pid);ids.add(browserPid);
@@ -33,7 +33,7 @@ let server;
    processes=proof();if(processes.every(p=>p.tasks.every(t=>t.mask==='0-7')))break;
   }
   if(!processes.every(p=>p.tasks.every(t=>t.mask==='0-7')))throw Error('Actual owned thread masks exceed0–7; no context');
-  const metadata={softwareOnly:true,physicalQuestProof:false,hardwareGpuProof:false,recordedAt:new Date().toISOString(),node:process.version,playwright:requirePw('playwright/package.json').version,browserPid,unit:'aerobeat-ghosts-xke31-review.service',mine,memoryMax,swapMax,processes};
+  const metadata={softwareOnly:true,physicalQuestProof:false,hardwareGpuProof:false,recordedAt:new Date().toISOString(),node:process.version,playwright:requirePw('playwright/package.json').version,browserPid,unit:'aerobeat-ghosts-xke31-review-r2.service',mine,memoryMax,swapMax,processes};
   fs.writeFileSync(root+'/containment-before-context.json',JSON.stringify(metadata,null,2)+'\n');
   fs.writeFileSync(root+'/browser-endpoint.txt',server.wsEndpoint()+'\n');
   console.log('READY: own full memory cgroup and every actual startup thread0–7 verified; software-only.');

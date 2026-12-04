@@ -16,9 +16,24 @@ export default {
   define: { ...integration.define, __AEROBEAT_GHOST_REVIEW_CAPTURES__: JSON.stringify(captures) },
   plugins: [...integration.plugins, {
     name: "ghosts-ingame-private-entry",
+    enforce: "pre",
+    generateBundle() {
+      const app = [...this.getModuleIds()].find(id => id.endsWith("/src/integration/app.js"));
+      const binding = fileURLToPath(new URL("src/review/ghosts-ingame-content.js", import.meta.url));
+      if (!app || !this.getModuleInfo(app)?.importedIds.includes(binding)) throw new Error("Private integration catalog binding was not bundled");
+    },
+    resolveId(source, importer) {
+      if (source === "./api-content.js" && importer?.endsWith("/src/integration/app.js")) return fileURLToPath(new URL("src/review/ghosts-ingame-content.js", import.meta.url));
+    },
     transformIndexHtml: {
       order: "pre",
-      handler(html) { return html.replace('src="/src/index.js"', 'src="/src/review/ghosts-ingame-entry.js"').replace('href="/favicon.ico"', 'href="./favicon.ico"'); }
+      handler() {
+        // Use the existing product HTML verbatim except its two entry scripts;
+        // the review entry loads core, seeds, then starts that same integration app.
+        return readFileSync(new URL("integration.html", import.meta.url), "utf8")
+          .replace('<script type="module" src="./src/index.js"></script>', '<script type="module" src="./src/review/ghosts-ingame-entry.js"></script>')
+          .replace('<script type="module" src="./src/integration/app.js"></script>', "");
+      }
     },
     buildStart() { for (const [fileName, source] of assets) this.emitFile({ type: "asset", fileName, source }); }
   }],

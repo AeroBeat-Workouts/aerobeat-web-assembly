@@ -1,0 +1,582 @@
+{
+  "state": {
+    "integration": true,
+    "route": "setup",
+    "mode": "menu",
+    "screen": {
+      "id": "home"
+    },
+    "theme": {
+      "schema": "aerobeat/menu_theme",
+      "version": 2,
+      "id": "frutiger-aqua",
+      "name": "Frutiger Aqua",
+      "themeVersion": "0.1.0",
+      "palette": {
+        "zenith": "#3C78BE",
+        "cloud": "#F6F9FC",
+        "lagoon": "#2EC9CF",
+        "shallow": "#3FDDB0",
+        "ink": "#0B4566",
+        "accent": "#FFD978"
+      },
+      "typeface": "Aqua Sans",
+      "parts": {
+        "tokens": {
+          "palette": {
+            "zenith": "#3C78BE",
+            "cloud": "#F6F9FC",
+            "lagoon": "#2EC9CF",
+            "shallow": "#3FDDB0",
+            "ink": "#0B4566",
+            "sun": "#FFD978",
+            "deep": "#1C9DBE"
+          },
+          "typeface": "Aqua Sans",
+          "soft": "#4E7A93",
+          "hairline": "rgba(11,69,102,0.55)",
+          "lockedOverlay": "rgba(0,20,35,0.28)"
+        }
+      },
+      "view": {
+        "eyeHeight": 1.6,
+        "horizonY": 470,
+        "clearColor": "#8DBDE6",
+        "farClip": 600
+      },
+      "motion": {
+        "hide": {
+          "duration": 0.42
+        },
+        "show": {
+          "duration": 0.62
+        },
+        "showDelay": 0.5,
+        "hideStagger": 0.05,
+        "showStagger": 0.06,
+        "glide": {
+          "delay": 0.38,
+          "duration": 0.85
+        },
+        "swap": {
+          "out": 0.24,
+          "in": 0.4
+        }
+      },
+      "environment": {
+        "sky": {
+          "kind": "shader"
+        }
+      },
+      "art": {},
+      "targets": {
+        "hero": {},
+        "recommendation": {},
+        "songItem": {},
+        "secondary": {},
+        "primaryAction": {}
+      },
+      "wrist": {}
+    },
+    "menuMoving": true,
+    "targets": [
+      {
+        "name": "exit-vr"
+      },
+      {
+        "name": "hero"
+      },
+      {
+        "name": "rec-1"
+      },
+      {
+        "name": "rec-2"
+      },
+      {
+        "name": "rec-3"
+      },
+      {
+        "name": "bubble-1"
+      },
+      {
+        "name": "bubble-2"
+      },
+      {
+        "name": "bubble-3"
+      },
+      {
+        "name": "bubble-4"
+      },
+      {
+        "name": "library"
+      },
+      {
+        "name": "more"
+      },
+      {
+        "name": "back"
+      },
+      {
+        "name": "play"
+      },
+      {
+        "name": "playlist-theme-toggle"
+      },
+      {
+        "name": "setup-webcam#0:1"
+      },
+      {
+        "name": "setup-vr#0:2"
+      },
+      {
+        "name": "setup-signin#0:3"
+      }
+    ],
+    "daily": {
+      "id": "1262082",
+      "name": "Silver Songs",
+      "owner": "SilverH06",
+      "source": "beatsaver",
+      "cover": null,
+      "maps": [
+        {
+          "id": "9e9d",
+          "name": "Dreams of an Absolution (Sonic the Hedgehog 2006)",
+          "songName": "Dreams of an Absolution",
+          "artist": "Lee Brotherton",
+          "mapper": "SkaiaMechanic",
+          "cover": "https://cfcdn.beatsaver.com/d26dc94f949d3a7576a3e0a9a29b320f68f5d61f.jpg"
+        },
+        {
+          "id": "54adc",
+          "name": "Dreams of an absolution ",
+          "songName": "Dreams of an absolution",
+          "artist": "Lee Brotherton",
+          "mapper": "SilverH06",
+          "cover": "https://cfcdn.beatsaver.com/cb437c8454ca0e80ed52f8ee3aacf4a34a32795e.jpg"
+        },
+        {
+          "id": "aef5",
+          "name": "His World (Zebrahead Version)",
+          "songName": "His World",
+          "artist": "Zebrahead",
+          "mapper": "CuriousCarnivore",
+          "cover": "https://cfcdn.beatsaver.com/5bc55421a163e45932c25004fee1dd0d7b3ce0e3.jpg"
+        },
+        {
+          "id": "5527d",
+          "name": "My Destiny (Sonic the Hedgehog 2006)",
+          "songName": "My Destiny ",
+          "artist": "Donna De Lory",
+          "mapper": "SilverH06",
+          "cover": "https://cfcdn.beatsaver.com/35d89b2361771191aba4b8d16d127b8de69f8ec1.jpg"
+        },
+        {
+          "id": "afd2",
+          "name": "Sonic Generations - City Escape Act 1",
+          "songName": "City Escape",
+          "artist": "Sonic Generations",
+          "mapper": "Neptor",
+          "cover": "https://cfcdn.beatsaver.com/fb7f737a119f0ba65417de60372acafa1d988380.jpg"
+        },
+        {
+          "id": "4b0d8",
+          "name": "SEGA SOUND TEAM, James Bourne - Cross The Worlds (Opening ver.)",
+          "songName": "Cross The Worlds",
+          "artist": "SEGA SOUND TEAM, James Bourne",
+          "mapper": "Tonkie",
+          "cover": "https://cfcdn.beatsaver.com/12ad8508ce5d8692252b6ea4b116a54f26705058.jpg"
+        },
+        {
+          "id": "36e9f",
+          "name": "Sonic Unleashed - Endless Possibility (Tomoya Ohtani, Jaret Reddick)",
+          "songName": "Endless Possibity",
+          "artist": "Tomoya Ohtani, Jaret Reddick",
+          "mapper": "4orizon",
+          "cover": "https://cfcdn.beatsaver.com/0650dc3d366207363d492ab96cad770c53252cf8.jpg"
+        },
+        {
+          "id": "2eb5c",
+          "name": "[Sonic Mixtape] Douglas Robb - Fist Bump",
+          "songName": "Fist Bump",
+          "artist": "Douglas Robb",
+          "mapper": "Tpenny68",
+          "cover": "https://cfcdn.beatsaver.com/d40aa6dde48dc516b50ceb161900fcbc7b2143af.jpg"
+        },
+        {
+          "id": "53e5",
+          "name": "Infinite Theme (Sonic Forces)",
+          "songName": "Infinite Theme",
+          "artist": "Sonic Forces OST",
+          "mapper": "Raphpower",
+          "cover": "https://cfcdn.beatsaver.com/e1ef5f112d3c37bc0f06f236531047d5179ad5cf.jpg"
+        },
+        {
+          "id": "29e7c",
+          "name": "Live and Learn - Crush 40",
+          "songName": "Live and Learn - Crush 40",
+          "artist": "Crush 40",
+          "mapper": "ramenator05",
+          "cover": "https://cfcdn.beatsaver.com/1b4ab075d43af17c90286680922f5e8be50f32f7.jpg"
+        },
+        {
+          "id": "29ae6",
+          "name": "[Sonic Mixtape] Endless Possibility (Chroma 2.4) [Sonic Symphony 30th Anniversary] - Tomoya Ohtani Band ft. Nathan Sharp & FILMharmonic Orchestra Prague",
+          "songName": "Endless Possibility",
+          "artist": "Tomoya Ohtani Band ",
+          "mapper": "Joetastic, Z-ANESaber & Emilia",
+          "cover": "https://cfcdn.beatsaver.com/e7cfb6a8b6d25a556c5b9e28f8c37359d9002acf.jpg"
+        },
+        {
+          "id": "2eac6",
+          "name": "[Sonic Mixtape] Result - Sonic The Hedgehog OST",
+          "songName": "Result - Sonic The Hedgehog [OST]",
+          "artist": "Tomoya Ohtani",
+          "mapper": "4orizon",
+          "cover": "https://cfcdn.beatsaver.com/a2079f4f2f5dd314eb09ad8ff86312156d36a5b0.jpg"
+        },
+        {
+          "id": "46253",
+          "name": "Run It (From Sonic The Hedgehog 3) - Jelly Roll",
+          "songName": "Run It (From Sonic The Hedgehog 3)",
+          "artist": "Jelly Roll",
+          "mapper": "Joetastic",
+          "cover": "https://cfcdn.beatsaver.com/32e39f85d5047b7229e9e2b39c8a343e0b1eb693.jpg"
+        },
+        {
+          "id": "54d6d",
+          "name": "Neon (Sonic The Hedgehog 3) One Ok Rock",
+          "songName": "Neon",
+          "artist": "One ok rock",
+          "mapper": "",
+          "cover": "https://cfcdn.beatsaver.com/3c003ac4ca2a87bb8647a876f4f523dfaa1b39c9.jpg"
+        },
+        {
+          "id": "554f7",
+          "name": "Speed is My Life (Sonic 35th Anniversary)",
+          "songName": "Speed is My Life",
+          "artist": "By Jun Senoue & NateWantsToBattle",
+          "mapper": "SilverH06",
+          "cover": "https://cfcdn.beatsaver.com/0831cc27f5de0e6f5f23c8ef66c3274b0455af3e.jpg"
+        },
+        {
+          "id": "2c761",
+          "name": "[Sonic Mixtape] Undefeatable [Sonic Frontiers OST] - Tomoya Ohtani ft. Kellin Quinn (Sleeping With Sirens)",
+          "songName": "Undefeatable",
+          "artist": "Tomoya Ohtani",
+          "mapper": "Joetastic & Syndicate",
+          "cover": "https://cfcdn.beatsaver.com/3e62a0adfd1ba4388c06f58704ff764e6853fc25.jpg"
+        },
+        {
+          "id": "9caa",
+          "name": "What I'm Made Of (Sonic Heroes Final Boss)",
+          "songName": "What I'm Made Of",
+          "artist": "Crush 40",
+          "mapper": "SkaiaMechanic",
+          "cover": "https://cfcdn.beatsaver.com/84a2272e06a5ca784f85b6801fc979b689aed48d.jpg"
+        },
+        {
+          "id": "40bd4",
+          "name": "Magna-Fi - All Hail Shadow (Hero Theme of Shadow)",
+          "songName": "All Hail Shadow",
+          "artist": "Magna-Fi",
+          "mapper": "4orizon",
+          "cover": "https://cfcdn.beatsaver.com/2fbbb8ac7bcf7fcc02dacf3e17e1b53768a8715c.jpg"
+        },
+        {
+          "id": "144ec",
+          "name": "Reach for the Stars (Sonic Colors OST)",
+          "songName": "Reach for the Stars",
+          "artist": "Sonic Colors",
+          "mapper": "SkaiaMechanic",
+          "cover": "https://cfcdn.beatsaver.com/dfee577053ef9f4fbdf387385996d4e0ade71b92.jpg"
+        },
+        {
+          "id": "4a336",
+          "name": "Tomoya Ohtani - Windy Hill Zone 1 - Short Ver.",
+          "songName": "Windy Hill Zone 1 - Short Ver.",
+          "artist": "Tomoya Ohtani",
+          "mapper": "Tonkie",
+          "cover": "https://cfcdn.beatsaver.com/bc6f61c19357e665d62fbce5e759206c69cddf10.jpg"
+        }
+      ]
+    },
+    "recommendations": [
+      {
+        "id": "1301784",
+        "name": "Linkin Park",
+        "owner": "Neflarg",
+        "source": "beatsaver",
+        "cover": null,
+        "maps": [
+          {
+            "id": "26a",
+            "name": "In The End - Linkin Park",
+            "songName": "In The End - Linkin Park",
+            "artist": "",
+            "mapper": "DownyCat",
+            "cover": "https://cfcdn.beatsaver.com/cebe617187673d38a07ad517dc55355d824997e4.jpg"
+          },
+          {
+            "id": "226e",
+            "name": "Crawling - Linkin Park",
+            "songName": "Crawling",
+            "artist": "Linkin Park",
+            "mapper": "DownyCat",
+            "cover": "https://cfcdn.beatsaver.com/691b382b6ca6e69b9b908e41d439f9b7b9403fb6.jpg"
+          },
+          {
+            "id": "78e",
+            "name": "Numb - Linkin Park",
+            "songName": "Numb",
+            "artist": "Linkin Park",
+            "mapper": "DownyCat",
+            "cover": "https://cfcdn.beatsaver.com/2e6f858088c6d67e930e1bb357bd7455101b6626.jpg"
+          },
+          {
+            "id": "2edc",
+            "name": "Breaking The Habit - Linkin Park",
+            "songName": "Breaking The Habit",
+            "artist": "Linkin Park",
+            "mapper": "Ris",
+            "cover": "https://cfcdn.beatsaver.com/61dd3f274f3379c18f524ba1aa3e6e1f71fdccfc.jpg"
+          },
+          {
+            "id": "4dab0",
+            "name": "Somewhere I Belong - Linkin Park",
+            "songName": "Somewhere I Belong",
+            "artist": "Linkin Park",
+            "mapper": "Faded 99",
+            "cover": "https://cfcdn.beatsaver.com/e79fd2adb10925b69fe1fe2c853ce21a9124b048.jpg"
+          },
+          {
+            "id": "2539",
+            "name": "Linkin Park-Faint",
+            "songName": "Faint",
+            "artist": "Linkin Park",
+            "mapper": "Car50nx",
+            "cover": "https://cfcdn.beatsaver.com/b7c249064761873917d1cb30b8a268691137cfb0.jpg"
+          },
+          {
+            "id": "b99b",
+            "name": "Given Up - Linkin Park",
+            "songName": "Given Up",
+            "artist": "Linkin Park",
+            "mapper": "DownyCat",
+            "cover": "https://cfcdn.beatsaver.com/894184d7d3dda4f5aa8e154da6928ab5a47e9422.jpg"
+          },
+          {
+            "id": "3342",
+            "name": "No More Sorrow - Linkin Park",
+            "songName": "No More Sorrow",
+            "artist": "Linkin Park",
+            "mapper": "Skyler Wallace",
+            "cover": "https://cfcdn.beatsaver.com/e80f867f37808cd7cf1450327a4b445d2d0d8f02.jpg"
+          },
+          {
+            "id": "2a01",
+            "name": "Bleed It Out - Linkin Park",
+            "songName": "Bleed It Out",
+            "artist": "Linkin Park",
+            "mapper": "infinitus",
+            "cover": "https://cfcdn.beatsaver.com/7016ec5248734d7037089ac2baafe2d8b81c51be.jpg"
+          },
+          {
+            "id": "4931",
+            "name": "Leave Out All The Rest - Linkin Park",
+            "songName": "Leave Out All The Rest",
+            "artist": "Linkin Park",
+            "mapper": "Heisenberg",
+            "cover": "https://cfcdn.beatsaver.com/e58341e4b29fb81e07a097142ffdfbb87b97abd0.jpg"
+          },
+          {
+            "id": "5c4c",
+            "name": "Linkin Park - What I've Done",
+            "songName": "What I've Done",
+            "artist": "Linkin Park",
+            "mapper": "Rigid",
+            "cover": "https://cfcdn.beatsaver.com/d2a2e9b69519772fd10d0b566d2369dea29885c0.jpg"
+          },
+          {
+            "id": "88f",
+            "name": "Linkin Park - Burn it down",
+            "songName": "Burn it down",
+            "artist": "Linkin Park",
+            "mapper": "Morlokx",
+            "cover": "https://cfcdn.beatsaver.com/c5294426392df7fa75089247b983946b7d60586b.jpg"
+          },
+          {
+            "id": "1fd68",
+            "name": "Castle of Glass",
+            "songName": "Castle of Glass",
+            "artist": "Linkin Park",
+            "mapper": "Fireluke Gaming",
+            "cover": "https://cfcdn.beatsaver.com/7dcce812cdf186ea31a3556fb17c9e78368c2498.jpg"
+          }
+        ]
+      },
+      {
+        "id": "aerobeat-mega-man",
+        "name": "Mega Man",
+        "owner": "AeroBeat",
+        "source": "aerobeat-authored",
+        "cover": null,
+        "maps": [
+          {
+            "id": "22111",
+            "name": "Epilogue - Megaman",
+            "songName": "Epilogue",
+            "artist": "YOSHINO AOKI",
+            "mapper": "COCOAGALAXY",
+            "cover": "https://cfcdn.beatsaver.com/95a7304adab54e5aa3ba093b06553487b276f4ab.jpg"
+          },
+          {
+            "id": "3e175",
+            "name": "Epilogue - Megaman",
+            "songName": "Epilogue",
+            "artist": "YOSHINO AOKI",
+            "mapper": "COCOAGALAXY",
+            "cover": "https://cfcdn.beatsaver.com/eddce95fba9b0f6b794144d297fade25968dc4b7.jpg"
+          },
+          {
+            "id": "24115",
+            "name": "End Roll - Megaman",
+            "songName": "End Roll S",
+            "artist": "AKARI KAIDA",
+            "mapper": "COCOAGALAXY",
+            "cover": "https://cfcdn.beatsaver.com/e746a34af8f8b1c24b2d470097b33b21063d2263.jpg"
+          },
+          {
+            "id": "21100",
+            "name": "Home Town - Megaman",
+            "songName": "Home Town",
+            "artist": "AKARI KAIDA",
+            "mapper": "COCOAGALAXY",
+            "cover": "https://cfcdn.beatsaver.com/b1671fcfd3a52995bf6990c14f2d921f484fa1c8.jpg"
+          },
+          {
+            "id": "3c775",
+            "name": "End Roll - Megaman",
+            "songName": "End Roll",
+            "artist": "AKARI KAIDA",
+            "mapper": "COCOAGALAXY",
+            "cover": "https://cfcdn.beatsaver.com/4b7a79557b2896b8b53a2ebcc4ac0376070ce029.jpg"
+          },
+          {
+            "id": "25850",
+            "name": "Boss Battle - Megaman",
+            "songName": "Boss Battle",
+            "artist": "CAPCOM",
+            "mapper": "COCOAGALAXY",
+            "cover": "https://cfcdn.beatsaver.com/8018b01252a332aa5b4c734d4e43b2c183f4a6ed.jpg"
+          },
+          {
+            "id": "3e220",
+            "name": "Home Town - Megaman",
+            "songName": "Home Town",
+            "artist": "AKARI KAIDA",
+            "mapper": "COCOAGALAXY",
+            "cover": "https://cfcdn.beatsaver.com/38b81a55ae32e44a3624447368deeb3129a19fa5.jpg"
+          },
+          {
+            "id": "42350",
+            "name": "Megaman - A Total War",
+            "songName": "A Total War SE",
+            "artist": "AKARI KAIDA",
+            "mapper": "COCOAGALAXY",
+            "cover": "https://cfcdn.beatsaver.com/f6a5ae9738defb997cb5da59cc676dc80c4ee25d.jpg"
+          },
+          {
+            "id": "24110",
+            "name": "A Total War - Megaman",
+            "songName": "A Total War",
+            "artist": "AKARI KAIDA",
+            "mapper": "COCOAGALAXY",
+            "cover": "https://cfcdn.beatsaver.com/6902119e9b5f1296d507014ee8b33bfc065c5516.jpg"
+          },
+          {
+            "id": "33222",
+            "name": "A Total War - Megaman",
+            "songName": "A Total War",
+            "artist": "AKARI KAIDA",
+            "mapper": "COCOAGALAXY",
+            "cover": "https://cfcdn.beatsaver.com/88fe07d91797ce527df4a57862c102833309161b.jpg"
+          }
+        ]
+      },
+      {
+        "id": "aerobeat-game-grumps",
+        "name": "Game Grumps",
+        "owner": "AeroBeat",
+        "source": "aerobeat-authored",
+        "cover": null,
+        "maps": [
+          {
+            "id": "1d93b",
+            "name": "Game Grumps - Our House",
+            "songName": "Our House",
+            "artist": "Game Grumps",
+            "mapper": "Stud3nt_4thlete",
+            "cover": "https://cfcdn.beatsaver.com/802cf4d005ef4bb9e080893c274a313b98eced8c.jpg"
+          },
+          {
+            "id": "54510",
+            "name": "Game Grumps - Low T (Sbassbear Remix)",
+            "songName": "Low T",
+            "artist": "Game Grumps",
+            "mapper": "The Lunar Carver",
+            "cover": "https://cfcdn.beatsaver.com/f5c04797fe0831741adec66ce5386971153919d4.jpg"
+          },
+          {
+            "id": "3d44b",
+            "name": "Game Grumps - Forklift Simulator (Sbassbear Remix)",
+            "songName": "Forklift Simulator",
+            "artist": "Game Grumps",
+            "mapper": "The Lunar Carver",
+            "cover": "https://cfcdn.beatsaver.com/2549825187cfdf7fb2352e33a614ff3ea6d3317d.jpg"
+          },
+          {
+            "id": "40f7f",
+            "name": "Game Grumps - Shnigedy Ding Dong (Sbassbear Remix)",
+            "songName": "Shnigedy Ding Dong",
+            "artist": "Game Grumps",
+            "mapper": "The Lunar Carver",
+            "cover": "https://cfcdn.beatsaver.com/ca408a65292550abc1791470a36a89c2a4a1d9d6.jpg"
+          },
+          {
+            "id": "49abd",
+            "name": "Game Grumps - Choose A Dessert (Sbassbear Remix)",
+            "songName": "Choose A Dessert",
+            "artist": "Game Grumps",
+            "mapper": "The Lunar Carver",
+            "cover": "https://cfcdn.beatsaver.com/eb7606101b1b461e4aaf2db4695ae6dd9451dc36.jpg"
+          }
+        ]
+      }
+    ],
+    "parts": [
+      {
+        "key": "heading",
+        "show": 1
+      },
+      {
+        "key": "setup-webcam",
+        "show": 1,
+        "disabled": false
+      },
+      {
+        "key": "setup-vr",
+        "show": 1,
+        "disabled": false
+      },
+      {
+        "key": "setup-signin",
+        "show": 1,
+        "disabled": false
+      }
+    ],
+    "bodyClass": "",
+    "note": ""
+  },
+  "errors": []
+}
