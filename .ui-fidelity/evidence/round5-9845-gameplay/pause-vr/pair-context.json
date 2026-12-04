@@ -1,0 +1,277 @@
+{
+  "originals": {
+    "reference.png": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-reference-810-1320/19-pause-vr.png",
+      "sha256": "a27b259236e36d282c4b8d079f91d1f78dd9752b252c438878f25b2ee0512046",
+      "bytes": 736914
+    },
+    "reference-observation.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-reference-810-1320/19-pause-vr.json",
+      "sha256": "5543ca56cb2a615484d15302f8edab2c52ba185c37d63985dcdc19c2f2f19205",
+      "bytes": 137307
+    },
+    "actual.png": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-094604/round5-vr-flow-mouse-paused.png",
+      "sha256": "ab3a3eff47e5f87d5be9a865245e163acb8ed23687329ec1f10b32e07755c0f1",
+      "bytes": 687080
+    },
+    "actual-observation.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-094604/round5-vr-flow-mouse-paused.observation.json",
+      "sha256": "0285855193f868ab47a30700a50d87cd8affd990c3473a9c822f2a2d34b6abdd",
+      "bytes": 5624
+    },
+    "actual-run-metrics.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-094604/metrics.json",
+      "sha256": "7def9dfee94484b462a6aefba7577f19547da7198bf0d1517f31cdb3940af44e",
+      "bytes": 27877
+    },
+    "actual-native-run.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-094604/round5-vr-flow-mouse-native.json",
+      "sha256": "63fe5c9289bbb900bfabb089194c7f219ac0eaaa3f3a3df296db4c298fe3e13e",
+      "bytes": 364447
+    }
+  },
+  "registeredState": "pause",
+  "referenceId": "19-pause",
+  "designRevision": 1,
+  "referenceSource": "810b438a658032a76ecb5c4f4aae176bb31f3aec",
+  "referenceBundle": "index-CCDNW_zl.js",
+  "referenceCaptureHost": "dgx-spark-a",
+  "actualCaptureHostParentReported": "dgx-spark-a",
+  "actualBuildFromMetrics": {
+    "@aerobeat/web-assembly": "9845aab5",
+    "@aerobeat/theme-frutiger-aero": "6d13c3a",
+    "@aerobeat/theme-frutiger-aqua": "ad53b0e",
+    "@aerobeat/web-api": "3789129",
+    "@aerobeat/web-audio": "0038445",
+    "@aerobeat/web-content": "8401eca",
+    "@aerobeat/web-content-authoring": "8f34567",
+    "@aerobeat/web-contracts": "5b6e536",
+    "@aerobeat/web-cv": "c76057d",
+    "@aerobeat/web-gameplay": "10b294c",
+    "@aerobeat/web-hash": "60de87b",
+    "@aerobeat/web-input": "77f52d3",
+    "@aerobeat/web-renderer": "445e1d1",
+    "@aerobeat/web-style": "c6f11dc",
+    "@aerobeat/web-ui": "3622204",
+    "@aerobeat/web-vendor-beatsaver": "86f9883",
+    "@aerobeat/web-vendor-cognito": "5730d85",
+    "@aerobeat/web-vendor-mediapipe": "8514747",
+    "@aerobeat/web-video": "eb48431"
+  },
+  "actualTestRevision": "1e24c269",
+  "actualBinding": {
+    "sameLoad": true,
+    "sameKit": true,
+    "sameMenu": true,
+    "sameRoute": true,
+    "samePartIds": true,
+    "note": "Bracketing observations and exact returned PNG bytes; stability flags are observations, NOT a fidelity verdict or atomic-frame guarantee."
+  },
+  "referenceContext": {
+    "url": "https://www.aerobeat-workouts.com/review/menu-layouts/",
+    "timeOrigin": 1796322087773.2,
+    "sampledAt": 15218,
+    "screen": "pause",
+    "route": "pause",
+    "params": {},
+    "viewport": {
+      "width": 1280,
+      "height": 800,
+      "dpr": 1
+    },
+    "xrActive": true,
+    "fontSetStatus": "loaded",
+    "fontFaces": [
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "400",
+        "status": "loaded"
+      },
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "700",
+        "status": "loaded"
+      }
+    ],
+    "cssFreeze": "* { animation: none !important; transition: none !important; }",
+    "nativeAnimationFreeze": null,
+    "runtimePalette": "Per-part actual Canvas fill/stroke values below; no exported kit.tokens on this reference.",
+    "renderedFallback": "UNKNOWN: Canvas exposes requested/resolved font shorthand and metrics, not actual selected fallback family.",
+    "gaps": [
+      "Native shader water/gameplay animation not frozen by CSS; no new mask applied.",
+      "Gradient/pattern stops and native glass mesh radii/material suppliers are not observed by Canvas calls.",
+      "Canvas font availability check is not proof of selected rendered fallback."
+    ]
+  },
+  "actualBeforeContext": {
+    "label": "round5-vr-flow-mouse-paused",
+    "phase": "before",
+    "url": "http://localhost:5173/review/integration/",
+    "timeOrigin": 1796377565912.7,
+    "sampledAt": 352540.5999994278,
+    "viewport": {
+      "width": 1280,
+      "height": 800,
+      "dpr": 1
+    },
+    "route": null,
+    "difficulty": "auto",
+    "signedIn": false,
+    "tier": null,
+    "kitInstance": 1,
+    "menuInstance": 2,
+    "xrActive": true,
+    "menuMoving": false,
+    "fontSetStatus": "loaded",
+    "fontReadyAwaited": true,
+    "fontFaces": [
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "400",
+        "status": "loaded"
+      },
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "700",
+        "status": "loaded"
+      }
+    ],
+    "runtimeTokens": {
+      "palette": {
+        "ink": "#0B4566",
+        "cloud": "#F6F9FC",
+        "sun": "#FFD978",
+        "sea": "#D1D5DB",
+        "sky": "#F3F4F6",
+        "lagoon": "#2EC9CF",
+        "zenith": "#3C78BE",
+        "shallow": "#3FDDB0",
+        "deep": "#1C9DBE"
+      },
+      "typeface": "Aqua Sans",
+      "soft": "#4E7A93",
+      "hairline": "rgba(11,69,102,0.55)",
+      "lockedOverlay": "rgba(0,20,35,0.28)"
+    },
+    "themeId": "frutiger-aqua",
+    "observerInstalled": true,
+    "cssFreeze": true,
+    "nativeAnimationFreeze": null,
+    "gaps": [
+      "This observer applies no native/world/video/gameplay freeze; supported cosmetic CSS freeze is recorded separately in cssFreeze.",
+      "Canvas requested font/check/loaded faces do not identify actual selected fallback; fallback UNKNOWN.",
+      "Gradient/pattern stops, unsupported draw arguments, native mesh radius and supplier closure values UNKNOWN.",
+      "Runtime tokens are suppliers, not proof each token was painted; Canvas calls are per backing canvas, capped4096 with dropped count.",
+      "Uniforms are actual observed scalar/array values only; missing/texture/object parameters are null, not inferred.",
+      "Sampling brackets a screenshot, not an atomic GPU/video frame. Missing pre-load observer cannot recover earlier paint."
+    ]
+  },
+  "actualAfterContext": {
+    "label": "round5-vr-flow-mouse-paused",
+    "phase": "after",
+    "url": "http://localhost:5173/review/integration/",
+    "timeOrigin": 1796377565912.7,
+    "sampledAt": 353375,
+    "viewport": {
+      "width": 1280,
+      "height": 800,
+      "dpr": 1
+    },
+    "route": null,
+    "difficulty": "auto",
+    "signedIn": false,
+    "tier": null,
+    "kitInstance": 1,
+    "menuInstance": 2,
+    "xrActive": true,
+    "menuMoving": false,
+    "fontSetStatus": "loaded",
+    "fontReadyAwaited": false,
+    "fontFaces": [
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "400",
+        "status": "loaded"
+      },
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "700",
+        "status": "loaded"
+      }
+    ],
+    "runtimeTokens": {
+      "palette": {
+        "ink": "#0B4566",
+        "cloud": "#F6F9FC",
+        "sun": "#FFD978",
+        "sea": "#D1D5DB",
+        "sky": "#F3F4F6",
+        "lagoon": "#2EC9CF",
+        "zenith": "#3C78BE",
+        "shallow": "#3FDDB0",
+        "deep": "#1C9DBE"
+      },
+      "typeface": "Aqua Sans",
+      "soft": "#4E7A93",
+      "hairline": "rgba(11,69,102,0.55)",
+      "lockedOverlay": "rgba(0,20,35,0.28)"
+    },
+    "themeId": "frutiger-aqua",
+    "observerInstalled": true,
+    "cssFreeze": true,
+    "nativeAnimationFreeze": null,
+    "gaps": [
+      "This observer applies no native/world/video/gameplay freeze; supported cosmetic CSS freeze is recorded separately in cssFreeze.",
+      "Canvas requested font/check/loaded faces do not identify actual selected fallback; fallback UNKNOWN.",
+      "Gradient/pattern stops, unsupported draw arguments, native mesh radius and supplier closure values UNKNOWN.",
+      "Runtime tokens are suppliers, not proof each token was painted; Canvas calls are per backing canvas, capped4096 with dropped count.",
+      "Uniforms are actual observed scalar/array values only; missing/texture/object parameters are null, not inferred.",
+      "Sampling brackets a screenshot, not an atomic GPU/video frame. Missing pre-load observer cannot recover earlier paint."
+    ]
+  },
+  "sampleSpanMilliseconds": 834.4000005722046,
+  "beforeAfterPartDeltas": [],
+  "nativeProbe": {
+    "label": "paused",
+    "route": null,
+    "mode": "game",
+    "guest": true,
+    "xr": true,
+    "session": "paused_manual",
+    "purpose": "play",
+    "difficulty": "auto",
+    "obstaclesEnabled": true,
+    "camera": {
+      "session": false,
+      "readyState": 0,
+      "poses": 0,
+      "busy": false,
+      "status": "",
+      "controllerButtons": 1
+    },
+    "xrSessions": {
+      "requests": 1,
+      "ends": 0
+    },
+    "parts": []
+  },
+  "nativeProbeSource": "actual-native-run.json#/probes/22",
+  "runContextOnly": {
+    "passed": 177,
+    "total": 177,
+    "seconds": {
+      "round5-first-vertical": 363
+    },
+    "pageErrors": []
+  },
+  "pairValidity": "VALID genuine XR paused boundary bound to returned PNG/observer; actual route null/empty menu in ordinary Pause is observed missing approved presentation, not blank navigation or assumed reference route.",
+  "captureLimits": "No atomic GPU/world-frame promise. Native stock HUD not represented by menu-parts observer; native probe and nonblank screenshot corroborate paused state. Pose/camera matrices, native HUD geometry/font/material values UNKNOWN. CSS/font readiness not native shader freeze.",
+  "parentReportedReturn": "C4 ownerrelease53:13.346854/nativeverified53:33/Centercomplete53:44 BEFORE firstread53:47; jobs237/233/236collected. No new runtime action."
+}

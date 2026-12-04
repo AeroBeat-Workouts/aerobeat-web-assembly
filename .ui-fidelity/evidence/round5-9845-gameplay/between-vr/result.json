@@ -1,0 +1,41 @@
+{
+  "case": "between-vr",
+  "referenceId": "16-between-stats-a",
+  "tier": "structural",
+  "pairing": "VALID",
+  "verdict": "GO WITH FOLLOW-UPS — scoped observable structure, not unqualified fidelity PASS",
+  "basis": "Shared panel/Resume/Exit observable geometry/fonts/paint match; approved native3-count/hiddenStartNow/blankunknownstats deltas retained. Pose, native materials and full gameplay fidelity remain unproven.",
+  "propertyRowsNotAcceptanceCounts": 218,
+  "propertyStatusesNotAcceptanceCounts": {
+    "APPROVED-DELTA": 19,
+    "N/A": 13,
+    "PASS": 158,
+    "RESIDUAL": 5,
+    "UNKNOWN": 23
+  },
+  "rawPixels": 1021578,
+  "rawPercent": 99.7634765625,
+  "threshold40Pixels": 371502,
+  "threshold40Percent": 36.2794921875,
+  "regions": 1302,
+  "tinyRegionAccounting": {
+    "regionsAtMost2Pixels": 967,
+    "pixels": 1369,
+    "note": "Omitted from region list only, NOT from full-frame metric."
+  },
+  "artifacts": [
+    "reference.png",
+    "actual.png",
+    "diff-raw.png",
+    "diff-visual-4x.png",
+    "side-by-side.png",
+    "reference-actual-diff.png",
+    "metric.json",
+    "token-parity.md",
+    "token-parity.json",
+    "native-geometry.json",
+    "paint-inventory.json",
+    "pair-context.json",
+    "residual-deltas.json"
+  ]
+}

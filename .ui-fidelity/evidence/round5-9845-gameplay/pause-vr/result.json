@@ -1,0 +1,40 @@
+{
+  "case": "pause-vr",
+  "referenceId": "19-pause",
+  "tier": "structural",
+  "pairing": "VALID",
+  "verdict": "FAIL",
+  "basis": "Approved ordinary Pause playlist/glass panel, six-button column and audio controls absent; stock native black textual HUD is not their semantic equivalent.",
+  "propertyRowsNotAcceptanceCounts": 446,
+  "propertyStatusesNotAcceptanceCounts": {
+    "FAIL": 17,
+    "MISSING-UI": 204,
+    "N/A": 52,
+    "UNKNOWN": 173
+  },
+  "rawPixels": 1021615,
+  "rawPercent": 99.76708984375,
+  "threshold40Pixels": 390243,
+  "threshold40Percent": 38.10966796875,
+  "regions": 1279,
+  "tinyRegionAccounting": {
+    "regionsAtMost2Pixels": 1019,
+    "pixels": 1383,
+    "note": "Omitted from region list only, NOT from full-frame metric."
+  },
+  "artifacts": [
+    "reference.png",
+    "actual.png",
+    "diff-raw.png",
+    "diff-visual-4x.png",
+    "side-by-side.png",
+    "reference-actual-diff.png",
+    "metric.json",
+    "token-parity.md",
+    "token-parity.json",
+    "native-geometry.json",
+    "paint-inventory.json",
+    "pair-context.json",
+    "residual-deltas.json"
+  ]
+}
