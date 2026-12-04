@@ -43,6 +43,7 @@ const MIME_TYPES = ["video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/web
  * @param {number} [options.maxPendingBytes]
  * @param {number} [options.maxPendingChunks]
  * @param {number} [options.timesliceMs]
+ * @param {number} [options.videoBitsPerSecond] Positive requested video bitrate, default 2500000; browser target, not an actual byte-rate guarantee.
  * @param {number} [options.stopTimeoutMs]
  * @returns {object} Single-use recorder controller; done/stop resolve terminal status.
  */
@@ -53,10 +54,10 @@ export function createWorkoutVideoRecorder({
   createVideoStream = (tracks) => new MediaStream(tracks),
   now = () => performance.now(),
   maxPendingBytes = 8 * 1024 * 1024, maxPendingChunks = 8,
-  timesliceMs = 1000, stopTimeoutMs = 5000
+  timesliceMs = 1000, videoBitsPerSecond = 2_500_000, stopTimeoutMs = 5000
 }) {
   if (typeof upload !== "function" || typeof finalize !== "function"
-    || ![maxPendingBytes, maxPendingChunks, timesliceMs, stopTimeoutMs].every((n) => Number.isFinite(n) && n > 0)) {
+    || ![maxPendingBytes, maxPendingChunks, timesliceMs, videoBitsPerSecond, stopTimeoutMs].every((n) => Number.isFinite(n) && n > 0)) {
     throw new TypeError("Invalid video recorder options");
   }
   let state = "idle";
@@ -228,7 +229,7 @@ export function createWorkoutVideoRecorder({
         if (!active) { releaseTracks(); source = null; return; }
         const tracks = acquired.getVideoTracks();
         if (!tracks.length || tracks.some((track) => track.readyState === "ended")) throw new Error("Camera unavailable");
-        recorder = new MediaRecorderClass(createVideoStream(tracks), { mimeType });
+        recorder = new MediaRecorderClass(createVideoStream(tracks), { mimeType, videoBitsPerSecond });
         mimeType = recorder.mimeType || mimeType;
         listen(recorder, "dataavailable", /** @type {EventListener} */ (acceptChunk));
         listen(recorder, "pause", handlePause);

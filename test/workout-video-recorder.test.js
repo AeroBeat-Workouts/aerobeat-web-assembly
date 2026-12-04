@@ -15,8 +15,8 @@ class Stream {
 }
 class Recorder extends EventTarget {
   static isTypeSupported(type) { return type === "video/webm"; }
-  constructor(stream, { mimeType }) {
-    super(); this.stream = stream; this.mimeType = mimeType; this.state = "inactive";
+  constructor(stream, { mimeType, videoBitsPerSecond }) {
+    super(); this.stream = stream; this.mimeType = mimeType; this.options = { mimeType, videoBitsPerSecond }; this.state = "inactive";
     this.starts = 0; this.stops = 0; this.throwStop = false; this.silentStop = false;
   }
   start(timeslice) { this.starts++; this.timeslice = timeslice; this.state = "recording"; }
@@ -71,6 +71,22 @@ function fixture(overrides = {}) {
   return { controller, stream, calls, get recorder() { return recorder; },
     get acquisitions() { return acquisitions; }, setClock(value) { clock = value; } };
 }
+
+test('native encoder receives explicit 2.5Mbps default or positive override without changing codec, video-only stream or slices', async () => {
+  for (const videoBitsPerSecond of [undefined, 4_000_000]) {
+    const f = fixture({ videoBitsPerSecond }); await f.controller.arm({ userGesture: true });
+    assert.deepEqual(f.recorder.options, { mimeType: 'video/webm', videoBitsPerSecond: videoBitsPerSecond ?? 2_500_000 });
+    assert.equal(f.recorder.stream.getTracks().every((track) => track.kind === 'video'), true);
+    assert.equal(f.controller.start(), true); assert.equal(f.recorder.timeslice, 1000);
+    await f.controller.dispose();
+  }
+});
+
+test('requested video bitrate must be a positive finite number before camera arming', () => {
+  for (const videoBitsPerSecond of [0, -1, NaN, Infinity, -Infinity, null, '2500000']) {
+    assert.throws(() => fixture({ videoBitsPerSecond }), /Invalid video recorder options/u);
+  }
+});
 
 test("explicit consent arms silently; playlist start/stop is idempotent", async () => {
   const f = fixture();
