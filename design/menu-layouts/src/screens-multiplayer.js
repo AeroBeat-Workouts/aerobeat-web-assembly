@@ -97,7 +97,7 @@ function options({ kit, nav, params = {} }) {
     }, 350);
   };
   parts.push(button(kit, 'multiplayer-save', busy ? 'Saving…' : signup ? 'Save and continue' : 'Save', 1130, 770, 360, save, { accent: true, disabled: busy }));
-  parts.push(button(kit, 'multiplayer-cancel', signup ? 'Back' : 'Cancel', 470, 770, 280, () => nav.go(...(signup ? ['age', params.ageParams || {}] : target(params)))));
+  parts.push(button(kit, 'multiplayer-cancel', signup ? 'Edit birthday' : 'Cancel', 470, 770, 280, () => nav.go(...(signup ? ['age', params.ageParams || {}] : target(params)))));
   if (params.status === 'error') parts.push(kit.add({ kind: 'plate', name: 'multiplayer-save-error', x: 1030, y: 711, w: 600, h: 36, depth: 1.7,
     draw: (g, W) => T(g, 'Could not save. Your changes are still here. Try again.', 12, 25, { size: 17, color: '#B3261E', max: W - 24 }) }));
   demoAction({ kit, name: 'multiplayer-save-failure', label: 'Save unavailable', onSelect: () => { multiplayerState.failNextSave = true; save(); } });
@@ -138,13 +138,21 @@ function safetyReport({ kit, nav, params }) {
     ...['Offensive handle', 'Harassment', 'Cheating'].map((reason, i) => button(kit, 'safety-reason-' + i, reason, 800, 355 + i * 95, 800,
       () => nav.go('safety-confirm', { ...params, action: 'report', reason })))];
 }
+// Existing canonical destinations confirmed by the website owner.
+export const accountLegalUrls = {
+  terms: 'https://www.aerobeat-workouts.com/legal/terms/',
+  copyright: 'https://www.aerobeat-workouts.com/help/copyright/',
+};
 function data({ kit, nav }) {
-  return [panel(kit, 'Privacy & account data', 'Your privacy controls and account choices, in one place.'),
+  const openLegal = key => { if (accountLegalUrls[key]) window.open(accountLegalUrls[key], '_blank', 'noopener,noreferrer'); };
+  return [panel(kit, 'More', 'Privacy, legal information and account data, in one place.'),
     button(kit, 'data-sharing', 'Sharing & privacy', 800, 325, 1000, () => nav.go('privacy')),
-    button(kit, 'data-policy', 'Privacy policy', 800, 415, 1000, () => nav.go('privacy-policy', { from: 'settings-data' })),
-    button(kit, 'data-download', 'Download my data', 800, 505, 1000, () => nav.go('account-data-download')),
-    button(kit, 'data-delete', 'Delete my account', 800, 595, 1000, () => nav.go('account-data-delete')),
-    text(kit, 'data-review-note', ['Your sharing preferences and device permissions are separate.', 'You control what you share in Multiplayer Options.'], 717, 80)];
+    button(kit, 'data-terms', 'Terms', 800, 400, 1000, () => openLegal('terms'), { disabled: !accountLegalUrls.terms }),
+    button(kit, 'data-policy', 'Privacy Policy', 800, 475, 1000, () => nav.go('privacy-policy', { from: 'settings-data' })),
+    button(kit, 'data-copyright', 'Copyright / DMCA', 800, 550, 1000, () => openLegal('copyright'), { disabled: !accountLegalUrls.copyright }),
+    button(kit, 'data-download', 'Download my data', 800, 625, 1000, () => nav.go('account-data-download')),
+    button(kit, 'data-delete', 'Delete my account', 800, 700, 1000, () => nav.go('account-data-delete')),
+    text(kit, 'data-review-note', ['Your sharing preferences and device permissions are separate.', 'You control what you share in Multiplayer Options.'], 775, 64)];
 }
 function rights({ kit, nav, params = {} }) {
   const deleting = nav.current === 'account-data-delete';
@@ -159,7 +167,7 @@ function rights({ kit, nav, params = {} }) {
       }, { disabled: params.status === 'unavailable' }),
       ...(params.status === 'unavailable' ? [text(kit, 'data-delete-unavailable', ['Account deletion is unavailable. Your account has not been deleted.'], 635, 60)] : []),
     ] : []),
-    button(kit, 'account-rights-back', deleting ? 'Keep my account' : 'Back to privacy & data', 800, 710, 440, () => nav.go('settings-data'))];
+    button(kit, 'account-rights-done', deleting ? 'Keep my account' : 'Done', 800, 710, 440, () => nav.go('settings-data'))];
 }
 function policy({ kit, nav, params = {} }) {
   return [panel(kit, 'Privacy policy', 'Understand your sharing choices and device permissions.'),
@@ -167,12 +175,12 @@ function policy({ kit, nav, params = {} }) {
       const paragraphs = ['Choose what you share in Multiplayer Options. You can change these choices in Settings.',
         'Live presence is for accepted friends. Live movement and voice are for people in the room, who may include friends of friends. Saving a preference does not grant device permissions or start sharing.',
         'Microphone access needs a separate local action and device permission when entering a room. You can continue muted.',
-        'Find Download my data and Delete my account in Settings, under Privacy & account data. Read the full privacy policy in your browser for more about your account information.'];
+        'Find Download my data and Delete my account in Settings, under More. Read the full privacy policy in your browser for more about your account information.'];
       let y = 30;
       for (const p of paragraphs) { for (const line of wrapLines(g, p, W - 24, { size: 20 })) { T(g, line, 12, y, { size: 20, weight: 400, max: W - 24 }); y += 28; } y += 18; }
     } }), button(kit, 'privacy-policy-open', 'Read full privacy policy', 800, 700, 520, () => {
-      window.open('https://aerobeat-workouts.com/legal/privacy/', '_blank', 'noopener,noreferrer');
-    }), button(kit, 'privacy-policy-back', 'Back', 800, 775, 300, () => nav.go(...target(params)))];
+      window.open('https://www.aerobeat-workouts.com/legal/privacy/', '_blank', 'noopener,noreferrer');
+    }), button(kit, 'privacy-policy-done', 'Done', 800, 775, 300, () => nav.go(...target(params)))];
 }
 export const multiplayerScreens = {
   'multiplayer-options': { build: options, back: p => ['age', p.ageParams || {}] },

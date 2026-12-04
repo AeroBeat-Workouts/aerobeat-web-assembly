@@ -428,7 +428,7 @@ function settings({ kit, nav }, narrow) {
     ['input', 'Input', () => open('settings-input')],
     ['multiplayer', 'Multiplayer', () => open('settings-multiplayer')],
     ['safety', 'Safety', () => open('settings-safety')],
-    ['data', 'Data', () => open('settings-data')],
+    ['data', 'More', () => open('settings-data')],
     ['weekly', 'Weekly goal', () => nav.go('weekly-goal', { edit: true, from: 'home-v2', fromParams: { panel: 'settings' }, next: 'home-v2', nextParams: { panel: 'settings' } })],
     ['camera', 'Camera setup', () => nav.go('setup-webcam', { from: 'home-v2', fromParams: { panel: 'settings' } })],
     ['options', 'Workout options', () => nav.go('next-options', { from: 'home-v2', fromParams: { panel: 'settings' } })],

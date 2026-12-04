@@ -392,6 +392,7 @@ export function createKit(menu, pc) {
     for (const p of [dim, panel, btn, close]) for (const m of p.mats) {
       m.depthTest = false; m.depthWrite = false; m.update();
     }
+    for (const p of [dim, panel, btn, close]) p.revealPanel = panel;
     tip = { of: it, parts: [dim, panel, btn, close] };
     // Keep the selected source and modal controls active; all neighbours stay muted,
     // including those under the prompt controls.
@@ -407,6 +408,10 @@ export function createKit(menu, pc) {
 
   function remove(it) {
     it.want = 0; it.removing = true;
+    // Removing a panel dismisses its content as one group, never as flying parts.
+    if (it.revealPanel === it) for (const member of items) if (member.revealPanel === it) {
+      member.want = 0; member.removing = true;
+    }
   }
   function destroy(it) {
     if (!it.alive) return;
@@ -419,8 +424,15 @@ export function createKit(menu, pc) {
   const tmp = new pc.Vec3();
   /** Per frame: show/hide motion (rise out of the sea, sink back), hover lift, hold band, flash. */
   function update(dt) {
+    // Advance only group owners. Interiors consume exactly the same progress,
+    // even when the owner was built after its content or is being dismissed.
+    for (const it of items) if (it.revealPanel === it) {
+      it.show = it.want > it.show ? Math.min(it.want, it.show + dt / 0.375) : Math.max(it.want, it.show - dt / 0.32);
+    }
     for (const it of [...items]) {
-      it.show = it.want > it.show ? Math.min(it.want, it.show + dt / 0.5) : Math.max(it.want, it.show - dt / 0.32);
+      const owner = it.revealPanel;
+      if (owner && it !== owner) it.show = it.removing && !owner.removing ? 0 : owner.show;
+      else if (!owner) it.show = it.want; // Unrevealed dynamic artwork never flies independently.
       if (it.removing && it.show <= 0) { destroy(it); continue; }
       const vis = it.show > 0.001 && !it.hidden;
       it.root.enabled = vis;
@@ -477,9 +489,31 @@ export function createKit(menu, pc) {
     set onUpgrade(fn) { onUpgrade = fn; },
     /** Removes every item (screen change), except those flagged `keep`. */
     clear(filter = () => true) { hideTip(); for (const it of items) if (!it.keep && filter(it)) remove(it); },
-    /** Shows items built for a screen with a small stagger. */
-    reveal(list, { delay = 0.12, stagger = 0.035 } = {}) {
-      list.forEach((it, i) => { it.want = 0; setTimeout(() => { if (it.alive && !it.removing) it.want = 1; }, (delay + i * stagger) * 1000); });
+    /** Reveal outer panels, carrying their complete content with them. */
+    reveal(list, { delay = 0.12, stagger = 0.04 } = {}) {
+      const parts = [...new Set(list)].filter(it => it?.alive && !it.removing);
+      if (!parts.length) return;
+      const area = it => it.w * (it.h ?? it.w);
+      const contains = (outer, inner) => outer !== inner && area(outer) > area(inner)
+        && Math.abs(inner.x - outer.x) + inner.w / 2 <= outer.w / 2 + 12
+        && Math.abs(inner.y - outer.y) + (inner.h ?? inner.w) / 2 <= (outer.h ?? outer.w) / 2 + 12;
+      const panels = parts.filter(it => it.kind === 'panel');
+      const owners = panels.filter(it => !panels.some(outer => contains(outer, it)));
+      // Hero/button-only screens still have one owning composition, not one
+      // entrance per glyph. No artificial visible panel or new layout is added.
+      if (!owners.length) owners.push(parts[0]);
+      const distance = (panel, it) => Math.hypot(
+        Math.max(0, Math.abs(it.x - panel.x) - panel.w / 2),
+        Math.max(0, Math.abs(it.y - panel.y) - (panel.h ?? panel.w) / 2));
+      for (const it of parts) {
+        const containing = owners.filter(panel => panel === it || contains(panel, it));
+        it.revealPanel = (containing.length ? containing.sort((a, b) => area(a) - area(b))
+          : [...owners].sort((a, b) => distance(a, it) - distance(b, it)))[0];
+        it.show = 0; it.want = 0;
+      }
+      owners.forEach((owner, i) => setTimeout(() => {
+        for (const it of parts) if (it.revealPanel === owner && it.alive && !it.removing) it.want = 1;
+      }, (delay + i * stagger) * 1000));
     },
   };
 }

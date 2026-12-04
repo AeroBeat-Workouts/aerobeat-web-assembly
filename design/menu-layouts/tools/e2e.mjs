@@ -616,6 +616,7 @@ await step('signin-flat', 'handle');
 await handleAndAvatar();
 await step('age-continue', 'age'); await checkBirthdayConfirmation();
 await step('age-confirm', 'multiplayer-options');
+ok((await part('multiplayer-cancel'))?.label === 'Edit birthday' && (await part('multiplayer-cancel'))?.interactive, 'signup retains its native Edit birthday return control');
 await step('multiplayer-save', 'weekly-goal');
 await step('weekly-goal-3', 'weekly-goal'); await step('weekly-goal-save', 'setup');
 ok(await page.evaluate(() => window.__ml.state.account === 'free' && !window.__ml.state.calibrated), 'new hosted signup completes Handle→Avatar→Birthday but still requires setup');
@@ -806,6 +807,7 @@ await step('day-prev', 'age');
 await step('age-continue', 'age'); await checkBirthdayConfirmation();
 const selectedBirthday = await page.evaluate(() => { const p = window.__ml.nav.params; return { m: p.m, d: p.d, y: p.y }; });
 await step('age-confirm', 'multiplayer-options');
+ok((await part('multiplayer-cancel'))?.label === 'Edit birthday' && (await part('multiplayer-cancel'))?.interactive, 'signup retains its native Edit birthday return control');
 await step('multiplayer-save', 'weekly-goal');
 await step('weekly-goal-3', 'weekly-goal'); await step('weekly-goal-save', 'account');
 ok(await page.evaluate((birthday) => ['m', 'd', 'y'].every((k) => window.__ml.state.birthday?.[k] === birthday[k]), selectedBirthday), 'Confirm saves the full selected month/day/year');
@@ -1449,10 +1451,23 @@ async function checkInnerPadding(panelKey, contentKeys) {
       }
     }
     if (right < left) return { invalid: 'No actual coloured inner background pixels' };
-    const design = (i, r) => ({ left: i.x - i.w / 2 + r.left * i.w / i.canvas.width,
-      right: i.x - i.w / 2 + r.right * i.w / i.canvas.width,
-      top: i.y - i.h / 2 + r.top * i.h / i.canvas.height,
-      bottom: i.y - i.h / 2 + r.bottom * i.h / i.canvas.height });
+    const design = (i, r) => {
+      const ctx = window.__ml.menu.context, pc = window.__ml.kit.pc, depth = i.depth ?? 1.75;
+      const origin = ctx.worldAt(800, 500, depth);
+      const dx = ctx.worldAt(801, 500, depth).sub(origin), dy = ctx.worldAt(800, 501, depth).sub(origin);
+      const xx = dx.dot(dx), xy = dx.dot(dy), yy = dy.dot(dy), determinant = xx * yy - xy * xy;
+      // Use the runtime's pc.Vec3, not authored w/h.
+      // The real plate transform includes ring0.7 scale, framing and current root lift.
+      const transform = i.plate.getWorldTransform();
+      const corners = [[r.left, r.top], [r.right, r.top], [r.right, r.bottom], [r.left, r.bottom]].map(([x, y]) => {
+        const world = transform.transformPoint(new pc.Vec3(x / i.canvas.width - 0.5, 0.5 - y / i.canvas.height, 0)).sub(origin);
+        const alongX = world.dot(dx), alongY = world.dot(dy);
+        return { x: 800 + (alongX * yy - alongY * xy) / determinant,
+          y: 500 + (alongY * xx - alongX * xy) / determinant };
+      });
+      return { left: Math.min(...corners.map(p => p.x)), right: Math.max(...corners.map(p => p.x)),
+        top: Math.min(...corners.map(p => p.y)), bottom: Math.max(...corners.map(p => p.y)) };
+    };
     const inner = design(panel, { left, right, top, bottom });
     const rows = [];
     for (const i of [panel, ...contentKeys.map(key => live.find(i => i.key === key))]) {
@@ -1664,6 +1679,95 @@ async function checkAchievementFlash(label) {
     && rows.filter(r => r.key !== 'v2-achievement-first-steps').every(r => r.flash === 0 && r.shader.every(n => n === 0)));
   ok(visiblePulse, `${label}: selected achievement has an observed visible kit flash/uFlash impulse while other cards remain0`);
 }
+// Observe the existing kit's actual update frames around a native navigation.
+// Known Audio/Home contents identify panels without depending on kit grouping metadata.
+async function checkPanelAnimation() {
+  await setupV2(); await step('v2-utility-sound', 'home-v2-audio'); await checkpoint();
+  await page.evaluate(() => {
+    const ml = window.__ml, before = new Set([...ml.kit.items].map(i => i.id));
+    const samples = [], app = ml.menu.app;
+    const bars = ['v2-header-bg', 'v2-nav-bg'].map(key => {
+      const i = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
+      return { key, item: i, root: i?.root, matrix: i ? Array.from(i.root.getWorldTransform().data) : [], alpha: i?.mats.map(m => m.getParameter('uAlpha')?.data) || [] };
+    });
+    let elapsed = 0, barDrift = 0, barSamples = 0;
+    const capture = dt => {
+      elapsed += Math.min(0.1, dt);
+      const items = [...ml.kit.items].filter(i => i.alive && !i.hidden && (i.fade ?? 1) > 0);
+      const panelFor = key => key?.startsWith('v2-audio-') ? 'v2-audio-panel'
+        : /^v2-(stats|points(?:-full)?)$/.test(key) ? 'v2-stats'
+        : /^v2-(workouts|row-|rows-|card-)/.test(key) ? 'v2-workouts'
+        : /^v2-(community|friend|join-|activity|react-)/.test(key) ? 'v2-community' : null;
+      const rows = items.filter(i => panelFor(i.key) && (!before.has(i.id) || i.removing)).flatMap(i => {
+        const owner = items.find(p => p.key === panelFor(i.key));
+        if (!owner) return [];
+        const position = i.plate.getWorldTransform().getTranslation();
+        const ownerPosition = owner.plate.getWorldTransform().getTranslation();
+        const alphaScale = (i.disabled ? 0.45 : 1) * (i.fade ?? 1);
+        const ownerScale = (owner.disabled ? 0.45 : 1) * (owner.fade ?? 1);
+        return { id: i.id, key: i.key, owner: owner.id, ownerKey: owner.key, incoming: !before.has(i.id), removing: i.removing,
+          show: i.show, ownerShow: owner.show, want: i.want, enabled: i.root.enabled,
+          calm: i.hoverAmt < 0.001 && i.armSm < 0.001 && owner.hoverAmt < 0.001 && owner.armSm < 0.001,
+          lift: (position.y - i.base.y) / i.px,
+          relativeX: (position.x - i.base.x) / i.px - (ownerPosition.x - owner.base.x) / owner.px,
+          relativeY: (position.y - i.base.y) / i.px - (ownerPosition.y - owner.base.y) / owner.px,
+          alpha: i.mats.map(m => m.getParameter('uAlpha')?.data / alphaScale),
+          ownerAlpha: owner.mats.map(m => m.getParameter('uAlpha')?.data / ownerScale) };
+      });
+      for (const bar of bars) {
+        const i = items.find(i => i.key === bar.key);
+        if (!i || i !== bar.item || i.root !== bar.root) { barDrift = Infinity; continue; }
+        barSamples++;
+        const matrix = i.root.getWorldTransform().data;
+        barDrift = Math.max(barDrift, ...bar.matrix.map((n, j) => Math.abs(n - matrix[j])), ...bar.alpha.map((n, j) => Math.abs(n - i.mats[j].getParameter('uAlpha')?.data)));
+      }
+      samples.push({ time: elapsed, wall: performance.now(), rows, barDrift, barSamples });
+      if (samples.length >= 240) app.off('update', capture);
+    };
+    app.on('update', capture);
+    window.__mlPanelAnimation = { samples, stop: () => app.off('update', capture) };
+  });
+  try { await step('v2-nav-home', 'home-v2'); await checkpoint(); }
+  finally { await page.evaluate(() => window.__mlPanelAnimation.stop()); }
+  const result = await page.evaluate(() => {
+    const { samples } = window.__mlPanelAnimation;
+    const progress = new Map(), residuals = new Map(), violations = [];
+    let coupled = 0, hiding = 0;
+    for (const frame of samples) for (const r of frame.rows) {
+      if (r.id === r.owner && r.incoming) {
+        const rows = progress.get(r.key) || []; rows.push({ time: frame.time, wall: frame.wall, show: r.show, want: r.want, lift: r.lift, alpha: r.alpha[0] }); progress.set(r.key, rows);
+      }
+      if (r.id === r.owner || r.show <= 0 || !r.enabled) continue;
+      coupled++; if (r.removing) hiding++;
+      if (Math.abs(r.show - r.ownerShow) > 1e-6 || !Number.isFinite(r.relativeX) || !Number.isFinite(r.relativeY)
+        || r.alpha.some(a => !Number.isFinite(a) || r.ownerAlpha.some(b => !Number.isFinite(b) || Math.abs(a - b) > 1e-5))) violations.push(r.key);
+      if (r.calm) for (const axis of ['relativeX', 'relativeY']) {
+        const key = `${r.id}-${axis}`, rows = residuals.get(key) || []; rows.push(r[axis]); residuals.set(key, rows);
+      }
+    }
+    const drift = [...residuals.values()].reduce((max, rows) => Math.max(max, Math.max(...rows) - Math.min(...rows)), 0);
+    const owners = [...progress].map(([key, rows]) => {
+      const moving = rows.filter(r => r.show > 0 && r.show < 1), a = moving[0], b = moving.at(-1);
+      const fading = rows.filter(r => r.alpha > 0 && r.alpha < 1), c = fading[0], d = fading.at(-1);
+      const lifts = moving.map(r => r.lift);
+      return { key, start: rows.find(r => r.want === 1)?.wall, complete: rows.some(r => r.show === 1), samples: moving.length,
+        travel: lifts.length ? Math.max(...lifts) - Math.min(...lifts) : 0,
+        materialDuration: c && d && d.alpha > c.alpha ? 1.4 * (d.time - c.time) / (d.alpha - c.alpha) : null,
+        duration: a && b && b.show > a.show ? (b.time - a.time) / (b.show - a.show) : null };
+    });
+    return { coupled, hiding, drift, violations: [...new Set(violations)], owners,
+      barDrift: samples.at(-1)?.barDrift, barSamples: samples.at(-1)?.barSamples };
+  });
+  ok(result.coupled > 0 && result.hiding > 0 && result.violations.length === 0 && Number.isFinite(result.drift) && result.drift <= 0.5,
+    `actual panel/interior roots and alpha move together during reveal/dismissal, with no independent content tween: ${JSON.stringify({ coupled: result.coupled, hiding: result.hiding, drift: result.drift, violations: result.violations })}`);
+  ok(result.barSamples > 0 && Number.isFinite(result.barDrift) && result.barDrift < 1e-6, 'persistent background bar roots/world transforms/alpha remain stable throughout native navigation');
+  const owners = ['v2-stats', 'v2-workouts', 'v2-community'].map(key => result.owners.find(r => r.key === key));
+  ok(owners.every(r => r?.complete && r.samples >= 2 && Number.isFinite(r.travel) && r.travel > 1 && Number.isFinite(r.duration) && Math.abs(r.duration - 0.375) <= 0.015
+    && Number.isFinite(r.materialDuration) && Math.abs(r.materialDuration - 0.375) <= 0.015),
+    `actual panel progress is0.375s (25% shorter than0.5s), not a declared timing token: ${JSON.stringify(owners)}`);
+  ok(owners.every(r => Number.isFinite(r?.start)) && owners.slice(1).every((r, i) => r.start >= owners[i].start && r.start - owners[i].start <= 150)
+    && owners.at(-1).start > owners[0].start, 'three actual Home panels reveal in order with a small sequential stagger');
+}
 async function checkSettingsUtility(route, heading) {
   ok(await screen() === route && (await v2()).panel === 'settings', `${heading} opens Settings, not a Home overlay`);
   ok(await part('v2-stats') === null && await part('v2-community') === null, `${heading} hides Home-only sidebars`);
@@ -1736,7 +1840,7 @@ async function checkMultiplayer() {
     }
     if (band === 'teen') await change('multiplayer-voice');
     const selected = await draft();
-    await step('multiplayer-privacy', 'privacy-policy'); await step('privacy-policy-back', 'settings-multiplayer');
+    await step('multiplayer-privacy', 'privacy-policy'); await step('privacy-policy-done', 'settings-multiplayer');
     ok(JSON.stringify(await draft()) === JSON.stringify(selected), 'Privacy policy returns without losing unsaved choices');
     await step('multiplayer-save', 'home-v2'); await checkpoint();
     ok(await page.evaluate(n => window.__mlMediaRequests.length === n, media), 'saving multiplayer preferences opens neither microphone nor camera');
@@ -1782,11 +1886,51 @@ async function checkSafetyAndData() {
   await change('v2-nav-settings'); await step('v2-settings-data', 'settings-data');
   await step('data-download', 'account-data-download');
   ok((await part('account-rights-explanation'))?.text.some(t => t.includes('Account download is unavailable')), 'Download my data honestly reports the unavailable account archive');
-  await step('account-rights-back', 'settings-data'); await step('data-delete', 'account-data-delete');
+  await step('account-rights-done', 'settings-data'); await step('data-delete', 'account-data-delete');
   ok(await part('data-delete-confirm') === null, 'Delete requires a separate native review before confirmation');
   await step('data-delete-review', 'account-data-delete'); await change('data-delete-confirm');
   ok(!!await part('data-delete-unavailable') && await page.evaluate(() => window.__ml.state.account === 'free'), 'confirmed review deletion reports unavailable and never deletes the real account');
-  await step('account-rights-back', 'settings-data'); await backToHome();
+  await step('account-rights-done', 'settings-data'); await backToHome();
+}
+async function checkMoreLegal() {
+  const links = [
+    ['data-terms', 'https://www.aerobeat-workouts.com/legal/terms/', /Terms/i],
+    ['data-policy', 'https://www.aerobeat-workouts.com/legal/privacy/', /Privacy/i],
+    ['data-copyright', 'https://www.aerobeat-workouts.com/help/copyright/', /Copyright/i],
+  ];
+  for (const [label, account, years] of [['guest', 'guest', null], ['teen', 'free', 15], ['subscriber', 'premium', 30]]) {
+    await setupV2({}, account);
+    await page.evaluate(years => {
+      const now = new Date(); window.__ml.state.birthday = years === null ? null
+        : { y: now.getFullYear() - years, m: now.getMonth(), d: now.getDate() };
+    }, years);
+    await change('v2-nav-settings');
+    ok((await part('v2-settings-data'))?.label === 'More', `${label} has the shared Settings More entry`);
+    await step('v2-settings-data', 'settings-data'); await checkpoint();
+    await checkAccountPanelPadding();
+    const before = await page.evaluate(() => ({ account: window.__ml.state.account,
+      preferences: JSON.stringify(window.__ml.multiplayerState.preferences), media: window.__mlMediaRequests.length }));
+    for (const [key, href, title] of links) {
+      ok(!!await part(key) && !(await part(key))?.disabled, `${label} can reach enabled ${key} without an account or age gate`);
+      if (key === 'data-policy') await step(key, 'privacy-policy');
+      const popupPromise = context.waitForEvent('page', { timeout: 15000 });
+      await click(key === 'data-policy' ? 'privacy-policy-open' : key);
+      const popup = await popupPromise;
+      try {
+        await popup.waitForURL(href, { timeout: 15000 });
+        await popup.waitForLoadState('domcontentloaded');
+        ok(popup.url() === href && title.test(await popup.title()), `${label} native ${key} opens the actual canonical legal page`);
+      } finally { await popup.close(); }
+      await page.bringToFront();
+      if (key === 'data-policy') await step('privacy-policy-done', 'settings-data');
+      ok(await screen() === 'settings-data', `${label} legal navigation preserves More as its return context`);
+    }
+    ok(!!await part('data-download') && !!await part('data-delete'), `${label} legal entries sit alongside existing data-rights entries`);
+    ok(await page.evaluate(before => window.__ml.state.account === before.account
+      && JSON.stringify(window.__ml.multiplayerState.preferences) === before.preferences
+      && window.__mlMediaRequests.length === before.media, before), `${label} legal navigation does not sign in, change sharing choices or open microphone/camera`);
+    await backToHome();
+  }
 }
 async function backToHome() {
   await step('v2-nav-home', 'home-v2');
@@ -1799,9 +1943,11 @@ for (const [account, label] of [['guest', 'Guest'], ['free', 'Free Athlete'], ['
   await demoAction(`account-${account === 'premium' ? 'free' : 'premium'}`); await checkpoint();
   ok(await page.evaluate(account => window.__ml.state.account !== account, account), 'native Demo tier action changes the displayed account');
 }
+await checkPanelAnimation();
 await checkUtilities();
 await checkMultiplayer();
 await checkSafetyAndData();
+await checkMoreLegal();
 await setupV2();
 await checkFrozenRowArrows();
 await checkStatsBaseline();
@@ -2077,6 +2223,7 @@ ok(await page.evaluate(() => window.__ml.nav.params.newAccount === true), 'nativ
 await step('signin-flat', 'handle'); await handleAndAvatar();
 await step('age-continue', 'age'); await checkBirthdayConfirmation();
 await step('age-confirm', 'multiplayer-options');
+ok((await part('multiplayer-cancel'))?.label === 'Edit birthday' && (await part('multiplayer-cancel'))?.interactive, 'signup retains its native Edit birthday return control');
 await step('multiplayer-save', 'weekly-goal');
 await change('weekly-goal-6'); await step('weekly-goal-save', 'home-v2');
 ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 6 && window.__ml.state.account === 'free'), 'new account chooses a shared six-day weekly goal before returning Home');

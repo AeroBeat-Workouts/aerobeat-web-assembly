@@ -529,7 +529,7 @@ for (const xr of [false, true]) {
           : ['multiplayer-options', 'settings-multiplayer'].includes(screen) ? ['multiplayer-panel', 'multiplayer-presence', 'multiplayer-movement', 'multiplayer-friendsCanJoin', 'multiplayer-voice']
           : screen === 'settings-safety' ? ['safety-mute', 'safety-block', 'safety-report']
           : screen === 'settings-data' ? ['data-download', 'data-delete', 'data-policy']
-          : screen === 'safety-confirm' ? ['safety-confirm-cancel', 'safety-confirm-yes'] : ['data-delete-confirm', 'account-rights-back'];
+          : screen === 'safety-confirm' ? ['safety-confirm-cancel', 'safety-confirm-yes'] : ['data-delete-confirm', 'account-rights-done'];
         return expected.every(key => live.some(i => i.key === key))
           && ml.homeV2State.panel === (screen === 'multiplayer-options' ? 'home' : 'settings')
           && (!params.draft || Object.entries(params.draft).every(([key, value]) => ml.nav.params.draft[key] === value));

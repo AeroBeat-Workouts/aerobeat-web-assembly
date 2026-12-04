@@ -105,7 +105,7 @@ const nav = {
     const buildContext = { kit, nav, ctx, menu, state, params, pc, sharedBars };
     demo.begin(buildContext);
     const before = new Set(kit.items);
-    const built = screens[id].build(buildContext) ?? [];
+    screens[id].build(buildContext);
     if (nav.current !== id) return true;
     if (sharedBars) {
       const content = [...kit.items].filter(it => !before.has(it) && !it.keep);
@@ -119,7 +119,9 @@ const nav = {
     }
     reviewBars.sync(sharedBars, buildContext);
     demo.ready();
-    kit.reveal(built.filter(it => it && !it.removing), { delay: 0.3 });
+    // Include interiors omitted from a screen's return array as well as its
+    // visible panels. Group after framing; keep:true shared bars stay invariant.
+    kit.reveal([...kit.items].filter(it => !before.has(it) && !it.keep && !it.removing), { delay: 0.3 });
     chrome.sync(!homeV2Review && screens[id].strip !== false);
     window.__screen = id;
     window.__screenLog.push(id);
@@ -148,7 +150,7 @@ const reviewBars = (() => {
         parts = buildHomeV2Bars(buildContext);
         for (const it of parts) it.keep = true;
         geometry = nextGeometry;
-        kit.reveal(parts, { delay: 0, stagger: 0 });
+        kit.reveal(parts, { delay: 0, stagger: 0.04 });
       }
       for (const it of parts) {
         it.hidden = !on; disableReviewTarget(it, !on);
