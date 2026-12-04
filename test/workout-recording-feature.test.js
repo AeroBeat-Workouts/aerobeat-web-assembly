@@ -156,26 +156,39 @@ test('no fake observations, comparisons or worker processing claims from unknown
   }
 });
 
-// Actual positive-proof/node.json values, wrapped by integration combinedAnalysis.
+// Contract-relevant fields captured from service5b5b629 positive-proof/http-feedback.json.
+// Unused nested joint/metric detail is omitted; comparison-free cases clear comparisons.
 const modelVersion = 'mediapipe-pose-task-sha256:59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a';
 const pointer = 'Keep the relevant joints in view; compare only similar movements and camera setups.';
 function positiveFeedback() {
   const observations = [
-    { metric: 'lean', timestampSec: 0, intervalSec: [0, 13.6], estimate: 1.1554389285143039, unit: 'projected_degrees', confidence: 0.9871607016826022 },
-    { metric: 'guard', timestampSec: 0, intervalSec: [0, 13.6], estimate: 0.22058823529411764, unit: 'visible_sample_fraction', confidence: 0.9617319597917444 },
-    { metric: 'relativeHandActivity', timestampSec: 0.2, intervalSec: [0.2, 13.6], estimate: 0.4284516683406539, unit: 'torso_lengths_per_second', confidence: 0.954536341485523 },
-    { metric: 'armBalance', timestampSec: 0.2, intervalSec: [0.2, 13.6], estimate: 0.5028972217999288, unit: 'left_travel_fraction', confidence: 0.954536341485523 }
+    { metric: 'lean', timestampSec: 0, intervalSec: [0, 13.6], estimate: 1.2043077228686594, unit: 'projected_degrees', confidence: 0.987575862718665 },
+    { metric: 'guard', timestampSec: 0, intervalSec: [0, 13.6], estimate: 0.20588235294117646, unit: 'visible_sample_fraction', confidence: 0.964120444129495 },
+    { metric: 'relativeHandActivity', timestampSec: 0.2, intervalSec: [0.2, 13.6], estimate: 0.37074752473197226, unit: 'torso_lengths_per_second', confidence: 0.9577177204783001 },
+    { metric: 'armBalance', timestampSec: 0.2, intervalSec: [0.2, 13.6], estimate: 0.4975777463075691, unit: 'left_travel_fraction', confidence: 0.9577177204783001 }
   ];
-  const view = { schemaVersion: 1, metricVersion: 'modest2d-v1', modelVersion, view: 'front', status: 'partial',
-    observations, pointer, metrics: { hipDrop: { value: null, unit: 'baseline_torso_lengths', reason: 'standing_reference_required', confidence: null } },
-    sampling: { sampledFrames: 69, decodedFrames: 414, lastTimestampSec: 13.6, truncated: false } };
-  return feedback({ recordingId: 'session-a', createdAt: '2026-12-03T23:34:00.000Z', durationSec: 13.8,
-    limits: { maxChunkBytes: 8388608, maxSessionBytes: 134217728, maxChunks: 2048, maxDurationMs: 3600000 },
+  const view = { schemaVersion: 1, metricVersion: 'modest2d-v1', modelVersion, runtimeVersion: 'mediapipe:0.10.32;opencv:4.12.0', view: 'front', status: 'partial',
+    observations, pointer, metrics: { hipDrop: { value: null, unit: 'baseline_torso_lengths', reason: 'standing_reference_required', coverage: 0, confidence: null } },
+    sampling: { targetFps: 5, sampledFrames: 69, decodedFrames: 414, firstTimestampSec: 0, lastTimestampSec: 13.6,
+      truncated: false, stopReason: null, multiplePeopleFramesExcluded: 0, elapsedSec: 1.6899475699901814 } };
+  return { id: 'e9681c66-aafe-46b3-a685-8410fdbd01e0', sessionId: 'e9681c66-aafe-46b3-a685-8410fdbd01e0',
+    state: 'partial', createdAt: '2026-12-03T20:00:16.800Z', durationSec: 13.8, cameraCount: 1,
+    views: [{ view: 'front', state: 'complete', offsetMs: 0, alignment: 'approximate' }],
     analysis: { status: 'partial', reason: null, version: 'modest2d-v1',
-      observations: observations.map((observation) => ({ ...observation, view: 'front' })), pointer, views: [view] } });
+      observations: observations.map((observation) => ({ ...observation, view: 'front' })), pointer, views: [view] }, comparisons: [], retryable: false };
 }
 
-test('actual partial worker DTO displays only measured values with pointer ahead of panel clipping', () => {
+function actualHttpComparisons() {
+  return [{ comparable: true, view: 'front', metricVersion: 'modest2d-v1', modelVersion,
+    deltas: {
+      armBalance: { current: 0.4975777463075691, previous: 0.4975777463075691, delta: 0, unit: 'left_travel_fraction' },
+      relativeHandActivity: { current: 0.37074752473197226, previous: 0.37074752473197226, delta: 0, unit: 'torso_lengths_per_second' },
+      guard: { current: 0.20588235294117646, previous: 0.20588235294117646, delta: 0, unit: 'visible_sample_fraction' },
+      lean: { current: 1.2043077228686594, previous: 1.2043077228686594, delta: 0, unit: 'projected_degrees' }
+    }, previousRecordingId: '5c1f530d-ccef-4776-910e-548f76c8849a', contextSource: 'owner_selected' }];
+}
+
+test('actual partial GET DTO displays only measured values with pointer ahead of panel clipping', () => {
   const dto = positiveFeedback();
   const result = projectWorkoutRecordingFeedback(dto);
   assert.equal(result.state, 'partial');
@@ -185,11 +198,11 @@ test('actual partial worker DTO displays only measured values with pointer ahead
   assert.equal(result.observations[0].text, pointer);
   assert.equal(result.observations.length, 5);
   assert.match(result.observations[1].text, /Projected torso lean: 1\.2° \(2D\)/);
-  assert.match(result.observations[2].text, /Wrists near shoulders, visible samples: 22\.1%/);
-  assert.match(result.observations[3].text, /0\.43 torso lengths\/s/);
-  assert.match(result.observations[4].text, /Left share of hand travel, not a symmetry target: 50\.3%/);
+  assert.match(result.observations[2].text, /Wrists near shoulders, visible samples: 20\.6%/);
+  assert.match(result.observations[3].text, /0\.37 torso lengths\/s/);
+  assert.match(result.observations[4].text, /Left share of hand travel, not a symmetry target: 49\.8%/);
   assert.ok(!result.observations.some((observation) => observation.metric === 'hipDrop'));
-  assert.deepEqual(dto.limits, { maxChunkBytes: 8388608, maxSessionBytes: 134217728, maxChunks: 2048, maxDurationMs: 3600000 });
+  assert.equal(Object.hasOwn(dto, 'limits'), false); // This actual GET capture has no limits field; never guess one.
 
   const drawn = [], live = new Map();
   const panel = createWorkoutRecordingPanel({ kit: { tokens: { palette: {}, soft: '#555' },
@@ -246,11 +259,10 @@ test('a second processing view does not hide actual partial measurements from th
 
 test('owner-selected same-model comparison shows zero or scalar change, never improvement', () => {
   const dto = positiveFeedback();
-  // Actual comparison.json same-video result: all deltas zero. Producer appends owner context/previous ID.
-  const entry = { previousRecordingId: 'previous-recording', comparable: true, view: 'front', metricVersion: 'modest2d-v1', modelVersion,
-    contextSource: 'owner_selected', deltas: { lean: { current: 1.1554389285143039, previous: 1.1554389285143039, delta: 0, unit: 'projected_degrees' } } };
+  // Actual GET comparisons include all four zero changes and explicit owner context.
+  const entry = actualHttpComparisons()[0];
   assert.match(projectWorkoutRecordingFeedback({ ...dto, comparisons: [entry] }).comparison, /no change/);
-  const changed = { ...entry, deltas: { lean: { current: 2.155438928514304, previous: 1.1554389285143039, delta: 1, unit: 'projected_degrees' } } };
+  const changed = { ...entry, deltas: { lean: { current: 2.2043077228686594, previous: 1.2043077228686594, delta: 1, unit: 'projected_degrees' } } };
   assert.match(projectWorkoutRecordingFeedback({ ...dto, comparisons: [changed] }).comparison, /change \+1\.00 projected_degrees/);
   assert.ok(!/better|improv|correct|goal/iu.test(projectWorkoutRecordingFeedback({ ...dto, comparisons: [changed] }).comparison));
   assert.equal(projectWorkoutRecordingFeedback(dto).comparison, '');
@@ -259,6 +271,33 @@ test('owner-selected same-model comparison shows zero or scalar change, never im
     { deltas: { lean: { current: null, previous: 1, delta: 0, unit: 'projected_degrees' } } },
     { deltas: { lean: { current: 1, previous: 1, delta: Infinity, unit: 'projected_degrees' } } }
   ]) assert.equal(projectWorkoutRecordingFeedback({ ...dto, comparisons: [{ ...entry, ...update }] }).comparison, '');
+});
+
+test('captured positive HTTP contract reaches feedback and ISO library label through existing authenticated API', async (t) => {
+  const dto = { ...positiveFeedback(), comparisons: actualHttpComparisons() }, calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push({ url, init });
+    const value = url.endsWith('/v1/workout-recordings/') ? { limit: 3, slots: [dto], reservation: null } : dto;
+    return new Response(JSON.stringify(value), { status: 200 });
+  });
+  const feature = createWorkoutRecordingFeature({ auth: { athlete: { athleteId: 'athlete-a' }, getToken: () => 'private-test-token' },
+    getTier: () => 'paid', getMenu: () => null, navigate: () => {}, playPlaylist: () => {}, quitPlaylist: () => {}, apiBase: 'https://api.example.test' });
+  t.after(() => feature.dispose());
+  await feature.action('refresh');
+  assert.equal(feature.view().slots[0].id, dto.id);
+  assert.equal(feature.view().slots[0].label, `Workout · ${new Date('2026-12-03T20:00:16.800Z').toLocaleString()}`);
+  await feature.action('feedback', dto.id);
+  const result = feature.view();
+  assert.equal(result.recordingId, dto.id);
+  assert.equal(result.state, 'partial');
+  assert.equal(result.observations[0].text, pointer);
+  assert.equal(result.observations.length, 5);
+  assert.match(result.observations[2].text, /20\.6%/);
+  assert.match(result.comparison, /no change \(previous 49\.8%, current 49\.8%\)/);
+  assert.equal(result.frontAvailable, true);
+  assert.equal(result.sideAvailable, false);
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every((call) => call.init.method === 'GET' && call.init.headers.authorization === 'Bearer private-test-token'));
 });
 
 test('current producer ISO createdAt labels retained workout without reordering or context inference', () => {
