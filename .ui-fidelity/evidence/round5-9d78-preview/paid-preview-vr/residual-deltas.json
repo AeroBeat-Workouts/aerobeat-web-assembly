@@ -1,0 +1,73 @@
+[
+  {
+    "classification": "structural FAIL",
+    "description": "Required Last, Best, Friends progress headings/organization absent; Your progress/This week and panel remain. Only2actual text calls versus14reference. Unknown values do not justify deleting fixed roles and do not authorize prototype scores/people/history. Reference middle divider y190 is absent; common footer y360 is correctly paired, not reported as170px drift.",
+    "sources": [
+      "token-parity.json:required fixed labels",
+      "actual-observation.json#/before/parts/6/drawing/operations",
+      "reference-observation.json#/observation/parts/11/drawing/operations",
+      "actual.png",
+      "reference.png"
+    ]
+  },
+  {
+    "classification": "structural FAIL",
+    "description": "Approved Issue(1310,160),220x60 partly overlaps required account(1390,96),320x130; visible layering/label collision in both PNGs.190x31 native-unit outer intersection is NOT projected pixels/hands hitrect. Original inset untouched; click consumption/pose coverage not tested.",
+    "sources": [
+      "layout-collision.json",
+      "native-geometry.json",
+      "action-bindings.json",
+      "actual.png"
+    ]
+  },
+  {
+    "classification": "structural FAIL / artwork supplier UNKNOWN",
+    "description": "Paid Use Theme correctly unlocked/on. Required current-theme caption Frutiger Aqua blank, actual themeIdfrutiger-aqua observed. Actual thumbnail solid teal fillRect instead of reference image; source image suppliers are not exposed by Canvas observer. No final-thumbnail parity PASS, invented filename or new placeholder approval.",
+    "sources": [
+      "token-parity.json:theme-toggle",
+      "paint-inventory.json:theme-toggle",
+      "actual-observation.json#/before/themeId",
+      "actual.png",
+      "reference.png"
+    ]
+  },
+  {
+    "classification": "legitimate data / conditional content / accepted avatar placeholder",
+    "description": "Real FixtureDev2/Premium, Rock Arena/four songs/covers/artists replace mock names/20songs63min. Four tracks fit first page; Top/More1of3 absent is content-dependent N/A, no invented tracks. Unknown score/week/history/durations/descriptions stay blank, not0/copied54. Accepted avatar placeholder differs; all10summary text roles/fonts/positions and score circle checked. Dynamic paints not blindly paired as exact colors.",
+    "sources": [
+      "token-parity.json:songs/account-chip/paging/playlist-cover",
+      "paint-inventory.json",
+      "actual.png",
+      "reference.png"
+    ]
+  },
+  {
+    "classification": "capture/material/fallback UNKNOWN / below tier",
+    "description": "Live water/world/glass and native shaders not frozen by CSS. Stable bracket IDs/font readiness not atomic GPU frame or head/camera/world phase match. Selected rendered fallback/private mesh radii/material/gradient/image suppliers UNKNOWN; native layout/Canvas radii not projected mesh/glow size. Original public observations retained. Actual shown ramps during bracket: flat Play/Issue0.9→1; VR progress/Back0.9594 and Play/Issue0.9034→1. Hover/material also changes flat. These are explicit sampling/projection residuals, not exact-color/geometry FAILs or guaranteed settled GPU frame.",
+    "sources": [
+      "pair-context.json",
+      "token-parity.json:UNKNOWN",
+      "actual.png",
+      "reference.png"
+    ]
+  },
+  {
+    "classification": "prototype-only N/A retained unmasked",
+    "description": "Prototype Test mode/fake-data footer N/A under existing contract but original pixels retained whole-frame. No mask/crop/align/resize/reference/tolerance change. Pause-only revision2 not applicable.",
+    "sources": [
+      "reference.png",
+      "metric.json",
+      "active plan UI Fidelity base revision1"
+    ]
+  },
+  {
+    "classification": "actual input overlay / projection uncertainty",
+    "description": "Menu projects lower in IWER than original despite equal reported native layout. Cubes/ray/reticle and additional native ExitVR footer below strip retained. Matching head/camera pose/world phase/footer DOM geometry/font unknown. Ray over song panel; no invented blades, Quest physical/both-eye/posecause/click proof.",
+    "sources": [
+      "actual.png",
+      "reference.png",
+      "native-geometry.json",
+      "pair-context.json:nativeProbe"
+    ]
+  }
+]

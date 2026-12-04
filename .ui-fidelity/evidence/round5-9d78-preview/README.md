@@ -1,4 +1,36 @@
-# Preview pairing check — Bead3.31
+# Paid Playlist Preview comparison — Bead3.31
+
+## Current result: two VALID pairs, structural FAIL in both modes
+
+The new genuine paid captures now match the registered Premium context. **Both modes fail the registered structural contract**, not because real names/statistics differ, but because fixed progress roles are missing, the current-theme caption is blank, and the added Issue button visibly overlaps the paid account header. No product fix is included. **3.31 remains OPEN for parent artifact review.**
+
+Original truth remains11-playlist, source810b438a658032a76ecb5c4f4aae176bb31f3aec / index-CCDNW_zl.js / revision1. New product inputs are9d782df1, testd9d6e02a; both complete19-entry build maps match. Completed genuine local-built functional checks are flat52/52 and IWER76/76,128/128 total. That functional result is separate from visual FAIL. This is not installed/public/physical-Quest/full-workout or all-nine-anchor acceptance.
+
+| Paid Preview | Raw any-RGB difference | Strict max-channel>40 | Listed regions | Tiny components / pixels |
+|---|---:|---:|---:|---:|
+| Flat1600×1000/DPR1 |678,888 /42.4305%|201,362 /12.585125%|1,293|462 /647|
+| IWER1280×800/DPR1 |1,015,427 /99.162793%|235,591 /23.006934%|1,481|1,318 /1,826|
+
+Pixels are **advisory** for structural tier, not acceptance percentages. Default5%, strict>40, native lengths/radii±1px and exact asserted colors are unchanged. Raw full-frame RGB difference, regions including tiny-pixel accounting,4× display-only diff, unresized side-by-side and three-panel original/actual/diff are in each `paid-preview-{flat,vr}/` directory. No crop, alignment, mask, resize or reference rewrite.
+
+### Actual deviations and retained uncertainty
+
+1. **Progress structure FAIL:** Last, Best and Friends headings/organization are absent. Only Your progress and This week remain (2text operations versus14reference). Unknown scores/history do not authorize removing fixed roles; do not manufacture54, scores, friends or history. The missing middle separator belongs to that missing organization. The common footer at nativey360 is correctly paired, not a false170px drift.
+2. **Issue/header placement FAIL:** Issue at(1310,160),220×60 and paid account at(1390,96),320×130 overlap visibly. Outer layout intersection is190×31 **native units**, not projected pixels or hands-hit rectangles. Issue is an approved added affordance; this is a placement defect, not a demand to remove it or alter the registered native inset. No click-consumption/all-poses test is inferred.
+3. **Theme identity FAIL / artwork unresolved:** unlocked Use Theme is correct for paid, but the required current-theme caption is blank despite observed themeIdfrutiger-aqua. Actual thumbnail is teal instead of the reference image; image supplier/asset identity is unobserved, no final-thumbnail parity PASS or new placeholder approval is invented.
+4. RealFixtureDev2/paid identity, Rock Arena/four actual tracks/covers/artists and blank unavailable durations/description/history are retained. Four tracks need no second page; prototype Top/More1of3 controls are content-dependent N/A, not missing mandatory navigation. Accepted account avatar placeholder is retained; all10signed summary text roles and the score circle are checked.
+5. Reveal/hover changes during PNG bracket are explicit residuals, not exact-token failures: flat Play/Issue0.9→1; IWER progress/Back0.9594 and Play/Issue0.9034→1. Frame is not guaranteed atomic/settled. Actual IWER menu projects lower, native ExitVR footer/ray/cubes remain, and one real flat wrist marker overlaps Play. Camera/head matrices, phase, selected fallback and private mesh/material/gradient/art suppliers remain UNKNOWN. Native units/Canvas radii do not prove projected mesh/glow equality. No new capture or retouch was performed.
+
+### Artifacts and actual checks
+
+- `paid-summary.json`: current two-state verdicts/counts. `pairing.json`: **unchanged historical guest INVALID report**, not current paid result.
+- Each paid case: `token-parity.md/.json` (numeric source pointers), `native-geometry.json`, `paint-inventory.json`, `action-bindings.json`, `layout-collision.json`, `pair-context.json`, `residual-deltas.json`, `metric.json`, `result.json`, raw/display diffs, side-by-side, three-panel composite.
+- Existing pure helpers reused by AST loading ONLY; old writers never executed. No new framework/adapter/validator program was added. Inline normal Python/PIL checks **EXIT0**:12source-copy SHA/byte bindings including4frozen originals;1,041property rows;432geometry fields;4,830paint-operation fields;26native action bindings;2raw diff/count/full-region/composite sets;2collision calculations;14sourced residuals. Each case has4fixed-role FAIL rows; native collision is reported separately. Counts are not acceptance counts.
+- Input PNGs/observations/native/metrics remain at exact source paths in each pair-context; local copies are ignored and NOT bulk committed. Derived images/reports are committed. Validation details in `validation.md`.
+
+**Next step:** parent reviews both composites and sourced residuals, dispositions these actual structural defects/unknowns, and decides any product correction/replay. Do not close3.31 before that review. No source/driver/SDK/pin/reference/tolerance/plan changes or browser/API/auth/fleet/installation/delegation work occurred. Pause-only revision2 is not applicable. Parent owns acceptance tracker and broader integration.
+
+## Historical guest pairing check — preserved prior outcome, not current paid status
 
 **STOP: both proposed pairs are INVALID, not product FAIL.** The registered original Preview is signed-in **Premium**. Both supplied actual Preview captures are genuine **guests**. No full fidelity comparison, token verdict, diff/metric or composite was produced over the wrong identity state.3.31 stays open for parent review/capture decision.
 

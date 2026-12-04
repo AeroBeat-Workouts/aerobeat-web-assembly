@@ -1,0 +1,11 @@
+{
+  "first": "account-chip",
+  "second": "playlist-issue",
+  "firstSource": "actual-observation.json#/before/parts/12",
+  "secondSource": "actual-observation.json#/before/parts/9",
+  "intersectionWidthNativeUnits": 190.0,
+  "intersectionHeightNativeUnits": 31.0,
+  "intersectionAreaNativeUnitsSquared": 5890.0,
+  "status": "FAIL",
+  "basis": "Visible Issue/header layering collision in both PNGs. Outer native layout190x31, NOT projected pixels or hands hit-rect/inset; original native inset unchanged."
+}

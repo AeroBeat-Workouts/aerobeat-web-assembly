@@ -1,0 +1,197 @@
+[
+  {
+    "part": "songs",
+    "observationSource": "actual-observation.json#/before/parts/0/key",
+    "nativeSource": "actual-native-run.json#/probes/6/parts/0",
+    "native": {
+      "key": "songs",
+      "disabled": false,
+      "locked": false,
+      "x": 290,
+      "y": 390,
+      "w": 440,
+      "h": 560
+    },
+    "note": "Genuine paid-preview idle checkpoint, BEFORE Options/free downgrade; native disabled/locked/geometry observed. Not source-only click or Play proof."
+  },
+  {
+    "part": "playlist-cover",
+    "observationSource": "actual-observation.json#/before/parts/1/key",
+    "nativeSource": "actual-native-run.json#/probes/6/parts/1",
+    "native": {
+      "key": "playlist-cover",
+      "disabled": false,
+      "locked": false,
+      "x": 800,
+      "y": 250,
+      "w": 380,
+      "h": 300
+    },
+    "note": "Genuine paid-preview idle checkpoint, BEFORE Options/free downgrade; native disabled/locked/geometry observed. Not source-only click or Play proof."
+  },
+  {
+    "part": "mode-flow",
+    "observationSource": "actual-observation.json#/before/parts/2/key",
+    "nativeSource": "actual-native-run.json#/probes/6/parts/2",
+    "native": {
+      "key": "mode-flow",
+      "disabled": false,
+      "locked": false,
+      "x": 700,
+      "y": 470,
+      "w": 180,
+      "h": 62
+    },
+    "note": "Genuine paid-preview idle checkpoint, BEFORE Options/free downgrade; native disabled/locked/geometry observed. Not source-only click or Play proof."
+  },
+  {
+    "part": "mode-boxing",
+    "observationSource": "actual-observation.json#/before/parts/3/key",
+    "nativeSource": "actual-native-run.json#/probes/6/parts/3",
+    "native": {
+      "key": "mode-boxing",
+      "disabled": false,
+      "locked": false,
+      "x": 900,
+      "y": 470,
+      "w": 180,
+      "h": 62
+    },
+    "note": "Genuine paid-preview idle checkpoint, BEFORE Options/free downgrade; native disabled/locked/geometry observed. Not source-only click or Play proof."
+  },
+  {
+    "part": "theme-toggle",
+    "observationSource": "actual-observation.json#/before/parts/4/key",
+    "nativeSource": "actual-native-run.json#/probes/6/parts/4",
+    "native": {
+      "key": "theme-toggle",
+      "disabled": false,
+      "locked": false,
+      "x": 800,
+      "y": 580,
+      "w": 400,
+      "h": 86
+    },
+    "note": "Genuine paid-preview idle checkpoint, BEFORE Options/free downgrade; native disabled/locked/geometry observed. Not source-only click or Play proof."
+  },
+  {
+    "part": "options",
+    "observationSource": "actual-observation.json#/before/parts/5/key",
+    "nativeSource": "actual-native-run.json#/probes/6/parts/5",
+    "native": {
+      "key": "options",
+      "disabled": false,
+      "locked": false,
+      "x": 800,
+      "y": 680,
+      "w": 180,
+      "h": 52
+    },
+    "note": "Genuine paid-preview idle checkpoint, BEFORE Options/free downgrade; native disabled/locked/geometry observed. Not source-only click or Play proof."
+  },
+  {
+    "part": "your-progress",
+    "observationSource": "actual-observation.json#/before/parts/6/key",
+    "nativeSource": "actual-native-run.json#/probes/6/parts/6",
+    "native": {
+      "key": "your-progress",
+      "disabled": false,
+      "locked": false,
+      "x": 1310,
+      "y": 450,
+      "w": 420,
+      "h": 460
+    },
+    "note": "Genuine paid-preview idle checkpoint, BEFORE Options/free downgrade; native disabled/locked/geometry observed. Not source-only click or Play proof."
+  },
+  {
+    "part": "back",
+    "observationSource": "actual-observation.json#/before/parts/7/key",
+    "nativeSource": "actual-native-run.json#/probes/6/parts/7",
+    "native": {
+      "key": "back",
+      "disabled": false,
+      "locked": false,
+      "x": 300,
+      "y": 830,
+      "w": 320,
+      "h": 120
+    },
+    "note": "Genuine paid-preview idle checkpoint, BEFORE Options/free downgrade; native disabled/locked/geometry observed. Not source-only click or Play proof."
+  },
+  {
+    "part": "play",
+    "observationSource": "actual-observation.json#/before/parts/8/key",
+    "nativeSource": "actual-native-run.json#/probes/6/parts/8",
+    "native": {
+      "key": "play",
+      "disabled": false,
+      "locked": false,
+      "x": 1300,
+      "y": 830,
+      "w": 340,
+      "h": 120
+    },
+    "note": "Genuine paid-preview idle checkpoint, BEFORE Options/free downgrade; native disabled/locked/geometry observed. Not source-only click or Play proof."
+  },
+  {
+    "part": "playlist-issue",
+    "observationSource": "actual-observation.json#/before/parts/9/key",
+    "nativeSource": "actual-native-run.json#/probes/6/parts/9",
+    "native": {
+      "key": "playlist-issue",
+      "disabled": false,
+      "locked": false,
+      "x": 1310,
+      "y": 160,
+      "w": 220,
+      "h": 60
+    },
+    "note": "Genuine paid-preview idle checkpoint, BEFORE Options/free downgrade; native disabled/locked/geometry observed. Not source-only click or Play proof."
+  },
+  {
+    "part": "strip-fullscreen",
+    "observationSource": "actual-observation.json#/before/parts/10/key",
+    "nativeSource": "actual-native-run.json#/probes/6/parts/10",
+    "native": {
+      "key": "strip-fullscreen",
+      "disabled": false,
+      "locked": false,
+      "x": 696,
+      "y": 958,
+      "w": 190,
+      "h": 58
+    },
+    "note": "Genuine paid-preview idle checkpoint, BEFORE Options/free downgrade; native disabled/locked/geometry observed. Not source-only click or Play proof."
+  },
+  {
+    "part": "strip-settings",
+    "observationSource": "actual-observation.json#/before/parts/11/key",
+    "nativeSource": "actual-native-run.json#/probes/6/parts/11",
+    "native": {
+      "key": "strip-settings",
+      "disabled": false,
+      "locked": false,
+      "x": 904,
+      "y": 958,
+      "w": 190,
+      "h": 58
+    },
+    "note": "Genuine paid-preview idle checkpoint, BEFORE Options/free downgrade; native disabled/locked/geometry observed. Not source-only click or Play proof."
+  },
+  {
+    "part": "account-chip",
+    "observationSource": "actual-observation.json#/before/parts/12/key",
+    "nativeSource": "actual-native-run.json#/probes/6/parts/12",
+    "native": {
+      "key": "account-chip",
+      "disabled": false,
+      "locked": false,
+      "x": 1390,
+      "y": 96,
+      "w": 320,
+      "h": 130
+    },
+    "note": "Genuine paid-preview idle checkpoint, BEFORE Options/free downgrade; native disabled/locked/geometry observed. Not source-only click or Play proof."
+  }
+]

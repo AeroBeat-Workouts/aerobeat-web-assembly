@@ -1,0 +1,45 @@
+{
+  "case": "paid-preview-flat",
+  "pairing": "VALID",
+  "verdict": "FAIL",
+  "reason": "Missing fixed progress roles/theme identity caption and actual Issue/header overlap",
+  "tier": "structural",
+  "designRevision": 1,
+  "propertyRowsNotAcceptanceCounts": 520,
+  "propertyStatusesNotAcceptanceCounts": {
+    "FAIL": 4,
+    "N/A": 2,
+    "PASS": 428,
+    "RESIDUAL": 25,
+    "UNKNOWN": 61
+  },
+  "layoutCollision": {
+    "first": "account-chip",
+    "second": "playlist-issue",
+    "firstSource": "actual-observation.json#/before/parts/12",
+    "secondSource": "actual-observation.json#/before/parts/9",
+    "intersectionWidthNativeUnits": 190.0,
+    "intersectionHeightNativeUnits": 31.0,
+    "intersectionAreaNativeUnitsSquared": 5890.0,
+    "status": "FAIL",
+    "basis": "Visible Issue/header layering collision in both PNGs. Outer native layout190x31, NOT projected pixels or hands hit-rect/inset; original native inset unchanged."
+  },
+  "nativePartCounts": {
+    "reference": 14,
+    "actual": 13
+  },
+  "rawPixels": 678888,
+  "rawPercent": 42.4305,
+  "threshold40Pixels": 201362,
+  "threshold40Percent": 12.585125,
+  "regions": 1293,
+  "tinyRegionAccounting": {
+    "regionsAtMost2Pixels": 462,
+    "pixels": 647,
+    "note": "Omitted from region list only, NOT from full-frame metric."
+  },
+  "geometryFields": 216,
+  "operationFields": 2408,
+  "actionBindings": 13,
+  "residuals": 7
+}
