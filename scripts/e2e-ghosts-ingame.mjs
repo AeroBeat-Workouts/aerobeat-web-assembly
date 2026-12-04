@@ -14,7 +14,8 @@ if (flag('help')) {
  process.exit(0);
 }
 const url=arg('url'),out=path.resolve(arg('out')??'design/ghosts/evidence/ingame-local');
-const source=arg('source')??'xr',modeSelection=arg('mode')??'all',recordOnly=flag('record-only'),timeout=Number(arg('timeout')??600000);
+const source=arg('source')??'xr',modeSelection=arg('mode')??'all',recordOnly=flag('record-only'),timeout=Number(arg('timeout')??600000),proofAfterMs=Number(arg('proof-after-ms')??3000);
+assert.ok(Number.isFinite(proofAfterMs)&&proofAfterMs>=0&&proofAfterMs<=150000,'Proof time must be an original naturally reached song time');
 assert.ok(url&&/^https?:\/\//u.test(url),'Supply actual --url');
 assert.ok(['camera','xr','all'].includes(source),'--source=camera|xr|all');
 assert.ok(['flow','boxing','all'].includes(modeSelection),'--mode=flow|boxing|all');
@@ -122,7 +123,11 @@ try {
    const started=await snapshot('started');check('ordinary calibrated Play has correct input and mode',started.purpose==='play'&&started.inputKind===inputKind&&started.variant?.mode===mode&&started.packageId===ready.packageId&&started.eligible&&!started.adaptiveContentDirty,started);
    if(inputKind==='camera')check('real camera lifecycle handed to actual game CV',started.camera?.state==='live'&&started.cv.lifecycleState==='running'&&started.cv.poseFrameCount>3,started.cv);
    if(recordOnly){
-    const began=Date.now();let completed;
+    if(inputKind==='camera'){
+      const faceData=await page.evaluate(async()=>{const g=document.querySelector('aero-game'),r=g.playMovementRecorder;await r.flush();const stored=await r.readRows('rawPoses',0,Math.min(3,r.snapshot().counts.rawPoses??0)),names=['left_eye','right_eye','mouth_left','mouth_right'],has=row=>names.every(name=>row?.landmarks?.some(p=>p.name===name&&Number.isFinite(p.z)));return{liveNames:g.graph.cv.getLatestPoseFrame()?.landmarks?.map(p=>p.name),storedNames:stored[0]?.landmarks?.map(p=>p.name),liveFaceDepth:has(g.graph.cv.getLatestPoseFrame()),storedFaceDepth:stored.some(has)};});
+      check('actual CPU worker and original recorder retain measured face/depth before full run',faceData.liveFaceDepth&&faceData.storedFaceDepth,faceData);
+     }
+     const began=Date.now();let completed;
     while(Date.now()-began<timeout){
      const s=await snapshot('recording-progress');
      if(s.state==='completed'){completed=s;break;}
@@ -137,7 +142,8 @@ try {
     writeFileSync(file,Buffer.from(exported.bytes));report.exportedCapture={path:file,bytes:exported.bytes.length,score:exported.score,inputKind:exported.inputKind,compatibleIdentity:exported.compatibleIdentity};
     check('export actual current recorder bytes and final score, never older PB',exported.bytes.length>0&&exported.inputKind===inputKind&&exported.score===completed.score,report.exportedCapture);await shot('completed',completed);
    }else{
-    await page.waitForFunction(()=>{const g=document.querySelector('aero-game'),r=g.graph.renderer.describe().ghost;return g.graph.gameplay.getSnapshot().session.timelinePositionMs>3000&&g.ghost.status==='Personal best ready'&&r.visible&&r.visiblePartCount>0;},null,{timeout:45000});
+    report.proofAfterMs=proofAfterMs;
+     await page.waitForFunction(ms=>{const g=document.querySelector('aero-game'),r=g.graph.renderer.describe().ghost;return g.graph.gameplay.getSnapshot().session.timelinePositionMs>ms&&g.ghost.status==='Personal best ready'&&r.visible&&r.visiblePartCount>0;},proofAfterMs,{timeout:Math.max(45000,proofAfterMs+15000)});
     const samples=[];for(let i=0;i<8;i++){const s=await snapshot(`motion-${i}`);if(s.ghost.visible)samples.push(s);await page.waitForTimeout(400);}
     const first=samples[0],next=samples.at(-1);
     check('matching PB is ready with advancing full-human/tool pose',samples.length>=2&&next.ghost.mode===mode&&next.ghost.actorCount===1&&next.songMs>first.songMs+500&&JSON.stringify(first.ghostPose)!==JSON.stringify(next.ghostPose),{first,next});

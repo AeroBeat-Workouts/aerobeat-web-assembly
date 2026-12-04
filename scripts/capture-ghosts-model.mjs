@@ -12,7 +12,15 @@ async function main() {
   const { values } = parseArgs({ options: {
     url: { type: 'string' }, out: { type: 'string' }, source: { type: 'string', default: 'xr-flow' },
     'time-ms': { type: 'string', default: '10000' }, seconds: { type: 'string', default: '12' },
+    'freeze-pose': { type: 'boolean', default: false }, 'fixed-view': { type: 'boolean', default: false }, help: { type: 'boolean', default: false },
   } });
+  if (values.help) {
+    console.log('Usage: AEROBEAT_E2E_BROWSER_WS=<assigned WS> node scripts/capture-ghosts-model.mjs --url=<studio URL> --out=<new directory> [--source=xr-flow] [--time-ms=10000] [--seconds=12] [--freeze-pose] [--fixed-view]');
+    console.log('--freeze-pose: frozen original pose at the chosen song time; camera orbit only, NOT motion playback. Default advances original recording time.');
+    console.log('--fixed-view: fixed front view at 0 degrees; original recording time advances normally. Mutually exclusive with --freeze-pose.');
+    return;
+  }
+  assert.ok(!(values['fixed-view'] && values['freeze-pose']), '--fixed-view and --freeze-pose are mutually exclusive.');
   // Check before resolving dependencies, connecting, or writing any output.
   const ws = process.env.AEROBEAT_E2E_BROWSER_WS;
   assert.ok(ws, 'AEROBEAT_E2E_BROWSER_WS is required (assigned remote Playwright server; no local launch).');
@@ -22,7 +30,8 @@ async function main() {
   assert.ok(values.out, 'Supply --out=<output directory>.');
   const source = values.source;
   assert.match(source, /^[a-z0-9][a-z0-9_-]*$/u, '--source must be a source ID such as xr-flow or camera-boxing.');
-  const songMs = Number(values['time-ms']), seconds = Number(values.seconds);
+  const songMs = Number(values['time-ms']), seconds = Number(values.seconds), freezePose = values['freeze-pose'], fixedView = values['fixed-view'];
+  const videoLabel = freezePose ? `Frozen original pose at ${songMs}ms; camera orbit only, NOT motion playback` : fixedView ? 'Fixed front view, original recorded pose playback' : 'Original recorded motion playback with camera orbit';
   assert.ok(Number.isFinite(songMs) && songMs >= 0, '--time-ms must be finite and nonnegative.');
   assert.ok(Number.isFinite(seconds) && seconds > 0, '--seconds must be finite and positive.');
   // Bootstrap into this original pose rather than an unrelated default sample.
@@ -104,7 +113,7 @@ async function main() {
       stills.push({ file, view, songMs, orbitDegrees, ...observation });
     }
     // The video contains only canvas pixels. Native playback controls stay on the studio page.
-    const movie = await page.evaluate(async ({ songMs, seconds }) => {
+    const movie = await page.evaluate(async ({ songMs, seconds, freezePose, fixedView }) => {
       const api = window.__ghostModel, canvas = document.querySelector('canvas#model-canvas');
       await api.renderAt({ songMs, orbitDegrees: 0 }); // Same front convention as the front PNG.
       await new Promise(resolve => requestAnimationFrame(resolve));
@@ -128,7 +137,7 @@ async function main() {
         recorder.start(250);
         while (true) {
           const elapsedMs = Math.min(performance.now() - started, seconds * 1000);
-          lastSongMs = songMs + elapsedMs; lastOrbitDegrees = 360 * elapsedMs / (seconds * 1000);
+          lastSongMs = freezePose ? songMs : songMs + elapsedMs; lastOrbitDegrees = fixedView ? 0 : 360 * elapsedMs / (seconds * 1000);
           await api.renderAt({ songMs: lastSongMs, orbitDegrees: lastOrbitDegrees });
           if (api.error) throw new Error(`Model studio: ${api.error}`);
           const state = await api.describe();
@@ -171,7 +180,7 @@ async function main() {
         return { base64: btoa(binary), mimeType, bytes: blob.size, width: video.videoWidth, height: video.videoHeight,
           renderedFrames, wallSeconds: (performance.now() - started) / 1000, lastSongMs, lastOrbitDegrees };
       } finally { video.removeAttribute('src'); video.load(); URL.revokeObjectURL(objectUrl); }
-    }, { songMs, seconds });
+    }, { songMs, seconds, freezePose, fixedView });
     checkErrors();
     const webm = Buffer.from(movie.base64, 'base64');
     assert.ok(webm.length === movie.bytes && webm.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])), 'Actual recorded WebM must have an EBML header and complete bytes.');
@@ -183,7 +192,7 @@ async function main() {
       label: 'Production mannequin studio — NOT in-game evidence',
       url: page.url(), source, songMs, viewport: { width: 1440, height: 1200, deviceScaleFactor: 1 },
       fontsReady: true, cssAnimationsFrozen: true, files, stills,
-      orbit: { file, startSongMs: songMs, requestedSeconds: seconds, startOrbitDegrees: 0, endOrbitDegrees: 360, canvasOnly: true, ...video },
+      orbit: { file, label: videoLabel, freezePose, fixedView, startSongMs: songMs, requestedSeconds: seconds, startOrbitDegrees: 0, endOrbitDegrees: fixedView ? 0 : 360, canvasOnly: true, ...video },
       pendingParentInputs: ['Real-scale in-scene VR view and measurements', 'Real-scale in-scene webcam view and measurements'],
       limitations: ['Studio stills and orbit are not installed-game, physical VR, or webcam tracking acceptance.', 'Page stills include DOM header/controls; canvas-only video includes actual ruler geometry, not DOM captions.', 'Pixel nonblank checks plus visible actor metadata are guards, not silhouette/fidelity comparisons.'],
       pageErrors: errors,
@@ -192,7 +201,7 @@ async function main() {
     // relative to the published studio page; place these actual files beside it.
     // Use a separate output directory per source/run (exclusive writes, no overwrite).
     const media = {
-      turntable: file,
+      turntable: file, turntableLabel: videoLabel,
       front: `${source}-front.png`, side: `${source}-side.png`, back: `${source}-back.png`,
       inSceneVr: null, inSceneWebcam: null,
     };

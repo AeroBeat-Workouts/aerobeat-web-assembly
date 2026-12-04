@@ -1,0 +1,9 @@
+{
+  "turntable": "camera-boxing-orbit.webm",
+  "turntableLabel": "Frozen original pose at 10000ms; camera orbit only, NOT motion playback",
+  "front": "camera-boxing-front.png",
+  "side": "camera-boxing-side.png",
+  "back": "camera-boxing-back.png",
+  "inSceneVr": null,
+  "inSceneWebcam": null
+}

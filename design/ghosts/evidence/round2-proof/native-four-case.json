@@ -1,0 +1,1121 @@
+{
+  "kind": "Actual private built Play, not public installed or physical-headset proof",
+  "sources": {
+    "camera-flow": {
+      "pass": true,
+      "checks": [
+        {
+          "name": "actual review entry loads",
+          "pass": true
+        },
+        {
+          "name": "bootstrap selects real chart without starting",
+          "pass": true
+        },
+        {
+          "name": "actual normal integration host owns review",
+          "pass": true
+        },
+        {
+          "name": "native target setup-webcam in viewport",
+          "pass": true
+        },
+        {
+          "name": "native target allow-camera in viewport",
+          "pass": true
+        },
+        {
+          "name": "real video and MediaPipe before gameplay calibration",
+          "pass": true
+        },
+        {
+          "name": "native target camera-continue in viewport",
+          "pass": true
+        },
+        {
+          "name": "native target daily in viewport",
+          "pass": true
+        },
+        {
+          "name": "native target mode-flow in viewport",
+          "pass": true
+        },
+        {
+          "name": "native target play in viewport",
+          "pass": true
+        },
+        {
+          "name": "ordinary calibrated Play has correct input and mode",
+          "pass": true
+        },
+        {
+          "name": "real camera lifecycle handed to actual game CV",
+          "pass": true
+        },
+        {
+          "name": "matching PB is ready with advancing full-human/tool pose",
+          "pass": true
+        },
+        {
+          "name": "head torso hips legs and mode tools enabled (no fixed part count)",
+          "pass": true
+        },
+        {
+          "name": "new rig keeps four arm segment lengths fixed",
+          "pass": true
+        },
+        {
+          "name": "real visible pose manually paused",
+          "pass": true
+        },
+        {
+          "name": "manual pause freezes song-clock and rendered pose",
+          "pass": true
+        },
+        {
+          "name": "no actual game or browser errors",
+          "pass": true
+        }
+      ],
+      "errors": [],
+      "proofAfterMs": 24000,
+      "sampleSongMs": [
+        24266.666666666668,
+        24864,
+        25450.666666666668,
+        26080.000000000004,
+        26698.666666666668,
+        27434.666666666668,
+        28032,
+        28682.666666666668
+      ],
+      "renderedHeadQuaternionDistinct": 8,
+      "renderedHeadPositionDistinct": 8,
+      "renderedTorsoPositionDistinct": 8,
+      "renderedHipsPositionDistinct": 8,
+      "renderedWristQuaternionDistinct": [
+        8,
+        8
+      ],
+      "limbLengthSamples": [
+        {
+          "songMs": 24266.666666666668,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5799999999999998
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5499999999999999
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 24864,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5799999999999998
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 25450.666666666668,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5799999999999998
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 26080.000000000004,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 26698.666666666668,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 27434.666666666668,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5799999999999998
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 28032,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5500000000000002
+            }
+          ]
+        },
+        {
+          "songMs": 28682.666666666668,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 1200,
+        "dpr": 1
+      },
+      "ghost": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 1,
+        "pooledPartCount": 22,
+        "visiblePartCount": 20,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1
+      },
+      "opacity": 0.5154066656748423,
+      "bandSpacing": 0.5026666712760925,
+      "screenshot": "camera-flow.png"
+    },
+    "camera-boxing": {
+      "pass": true,
+      "checks": [
+        {
+          "name": "actual review entry loads",
+          "pass": true
+        },
+        {
+          "name": "bootstrap selects real chart without starting",
+          "pass": true
+        },
+        {
+          "name": "actual normal integration host owns review",
+          "pass": true
+        },
+        {
+          "name": "native target setup-webcam in viewport",
+          "pass": true
+        },
+        {
+          "name": "native target allow-camera in viewport",
+          "pass": true
+        },
+        {
+          "name": "real video and MediaPipe before gameplay calibration",
+          "pass": true
+        },
+        {
+          "name": "native target camera-continue in viewport",
+          "pass": true
+        },
+        {
+          "name": "native target daily in viewport",
+          "pass": true
+        },
+        {
+          "name": "native target mode-boxing in viewport",
+          "pass": true
+        },
+        {
+          "name": "native target play in viewport",
+          "pass": true
+        },
+        {
+          "name": "ordinary calibrated Play has correct input and mode",
+          "pass": true
+        },
+        {
+          "name": "real camera lifecycle handed to actual game CV",
+          "pass": true
+        },
+        {
+          "name": "matching PB is ready with advancing full-human/tool pose",
+          "pass": true
+        },
+        {
+          "name": "head torso hips legs and mode tools enabled (no fixed part count)",
+          "pass": true
+        },
+        {
+          "name": "new rig keeps four arm segment lengths fixed",
+          "pass": true
+        },
+        {
+          "name": "real visible pose manually paused",
+          "pass": true
+        },
+        {
+          "name": "manual pause freezes song-clock and rendered pose",
+          "pass": true
+        },
+        {
+          "name": "no actual game or browser errors",
+          "pass": true
+        }
+      ],
+      "errors": [],
+      "proofAfterMs": 24000,
+      "sampleSongMs": [
+        24117.333333333336,
+        24928,
+        25642.666666666668,
+        26410.666666666668,
+        27061.333333333332,
+        27818.666666666668,
+        28522.666666666668,
+        29344
+      ],
+      "renderedHeadQuaternionDistinct": 8,
+      "renderedHeadPositionDistinct": 8,
+      "renderedTorsoPositionDistinct": 8,
+      "renderedHipsPositionDistinct": 8,
+      "renderedWristQuaternionDistinct": [
+        2,
+        1
+      ],
+      "limbLengthSamples": [
+        {
+          "songMs": 24117.333333333336,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5500000000000002
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 24928,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5500000000000002
+            }
+          ]
+        },
+        {
+          "songMs": 25642.666666666668,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 26410.666666666668,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5500000000000002
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5499999999999999
+            }
+          ]
+        },
+        {
+          "songMs": 27061.333333333332,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 27818.666666666668,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 28522.666666666668,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5499999999999999
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 29344,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5799999999999998
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5799999999999998
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 1200,
+        "dpr": 1
+      },
+      "ghost": {
+        "visible": true,
+        "mode": "boxing",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 1,
+        "pooledPartCount": 22,
+        "visiblePartCount": 20,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1
+      },
+      "opacity": 0.65,
+      "bandSpacing": 0.5026666712760925,
+      "screenshot": "camera-boxing.png"
+    },
+    "xr-flow": {
+      "pass": true,
+      "checks": [
+        {
+          "name": "actual review entry loads",
+          "pass": true
+        },
+        {
+          "name": "bootstrap selects real chart without starting",
+          "pass": true
+        },
+        {
+          "name": "actual normal integration host owns review",
+          "pass": true
+        },
+        {
+          "name": "native target setup-vr in viewport",
+          "pass": true
+        },
+        {
+          "name": "native target enter-vr in viewport",
+          "pass": true
+        },
+        {
+          "name": "ordinary calibrated Play has correct input and mode",
+          "pass": true
+        },
+        {
+          "name": "matching PB is ready with advancing full-human/tool pose",
+          "pass": true
+        },
+        {
+          "name": "head torso hips legs and mode tools enabled (no fixed part count)",
+          "pass": true
+        },
+        {
+          "name": "new rig keeps four arm segment lengths fixed",
+          "pass": true
+        },
+        {
+          "name": "real visible pose manually paused",
+          "pass": true
+        },
+        {
+          "name": "manual pause freezes song-clock and rendered pose",
+          "pass": true
+        },
+        {
+          "name": "no actual game or browser errors",
+          "pass": true
+        }
+      ],
+      "errors": [],
+      "proofAfterMs": 24000,
+      "sampleSongMs": [
+        24661.333333333332,
+        25941.333333333332,
+        27029.333333333332,
+        28117.333333333336,
+        29280,
+        30400,
+        31626.666666666664,
+        32640
+      ],
+      "renderedHeadQuaternionDistinct": 7,
+      "renderedHeadPositionDistinct": 7,
+      "renderedTorsoPositionDistinct": 7,
+      "renderedHipsPositionDistinct": 7,
+      "renderedWristQuaternionDistinct": [
+        7,
+        7
+      ],
+      "limbLengthSamples": [
+        {
+          "songMs": 24661.333333333332,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5499999999999998
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5799999999999998
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 25941.333333333332,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5499999999999999
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5499999999999998
+            }
+          ]
+        },
+        {
+          "songMs": 27029.333333333332,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5499999999999999
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5499999999999999
+            }
+          ]
+        },
+        {
+          "songMs": 28117.333333333336,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5499999999999999
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5499999999999999
+            }
+          ]
+        },
+        {
+          "songMs": 29280,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5499999999999998
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5499999999999999
+            }
+          ]
+        },
+        {
+          "songMs": 30400,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5799999999999998
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5499999999999999
+            }
+          ]
+        },
+        {
+          "songMs": 31626.666666666664,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5499999999999999
+            }
+          ]
+        },
+        {
+          "songMs": 32640,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5799999999999998
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5499999999999998
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5499999999999998
+            }
+          ]
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 1200,
+        "dpr": 1
+      },
+      "ghost": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 1,
+        "pooledPartCount": 22,
+        "visiblePartCount": 20,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1
+      },
+      "opacity": 0.65,
+      "bandSpacing": 0.34800001382827755,
+      "screenshot": "xr-flow.png"
+    },
+    "xr-boxing": {
+      "pass": true,
+      "checks": [
+        {
+          "name": "actual review entry loads",
+          "pass": true
+        },
+        {
+          "name": "bootstrap selects real chart without starting",
+          "pass": true
+        },
+        {
+          "name": "actual normal integration host owns review",
+          "pass": true
+        },
+        {
+          "name": "native target setup-vr in viewport",
+          "pass": true
+        },
+        {
+          "name": "native target enter-vr in viewport",
+          "pass": true
+        },
+        {
+          "name": "ordinary calibrated Play has correct input and mode",
+          "pass": true
+        },
+        {
+          "name": "matching PB is ready with advancing full-human/tool pose",
+          "pass": true
+        },
+        {
+          "name": "head torso hips legs and mode tools enabled (no fixed part count)",
+          "pass": true
+        },
+        {
+          "name": "new rig keeps four arm segment lengths fixed",
+          "pass": true
+        },
+        {
+          "name": "real visible pose manually paused",
+          "pass": true
+        },
+        {
+          "name": "manual pause freezes song-clock and rendered pose",
+          "pass": true
+        },
+        {
+          "name": "no actual game or browser errors",
+          "pass": true
+        }
+      ],
+      "errors": [],
+      "proofAfterMs": 24000,
+      "sampleSongMs": [
+        24490.666666666664,
+        25375.999999999996,
+        26336,
+        27285.333333333332,
+        28565.333333333332,
+        29642.666666666668,
+        30506.666666666664,
+        31424
+      ],
+      "renderedHeadQuaternionDistinct": 6,
+      "renderedHeadPositionDistinct": 6,
+      "renderedTorsoPositionDistinct": 6,
+      "renderedHipsPositionDistinct": 6,
+      "renderedWristQuaternionDistinct": [
+        8,
+        6
+      ],
+      "limbLengthSamples": [
+        {
+          "songMs": 24490.666666666664,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 25375.999999999996,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5799999999999998
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5499999999999999
+            }
+          ]
+        },
+        {
+          "songMs": 26336,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5799999999999998
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5499999999999999
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 27285.333333333332,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5500000000000002
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5799999999999998
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5499999999999999
+            }
+          ]
+        },
+        {
+          "songMs": 28565.333333333332,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5500000000000002
+            }
+          ]
+        },
+        {
+          "songMs": 29642.666666666668,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 30506.666666666664,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5499999999999999
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 31424,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5799999999999998
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5499999999999999
+            }
+          ]
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 1200,
+        "dpr": 1
+      },
+      "ghost": {
+        "visible": true,
+        "mode": "boxing",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 1,
+        "pooledPartCount": 22,
+        "visiblePartCount": 20,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1
+      },
+      "opacity": 0.65,
+      "bandSpacing": 0.2160066497325897,
+      "screenshot": "xr-boxing.png"
+    }
+  }
+}

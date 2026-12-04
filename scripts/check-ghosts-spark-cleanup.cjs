@@ -1,6 +1,6 @@
 // Independent exact cleanup check after stopping ONLY this task's unit and tunnel.
 const fs=require('node:fs'),cp=require('node:child_process'),assert=require('node:assert/strict');
-const root='/home/derrick/aerobeat-ghosts-ofpsj-20261204-r1',unit='aerobeat-ghosts-ofpsj-round2-r1.service';
+const root='/home/derrick/aerobeat-ghosts-ofpsj-20261204-r2',unit='aerobeat-ghosts-ofpsj-round2-r2.service';
 assert.equal(cp.execFileSync('hostname',['-s'],{encoding:'utf8'}).trim(),'dgx-spark-c');
 const before=JSON.parse(fs.readFileSync(root+'/containment-before-context.json','utf8'));
 const after=fs.existsSync(root+'/containment-after-context.json')?JSON.parse(fs.readFileSync(root+'/containment-after-context.json','utf8')):null;

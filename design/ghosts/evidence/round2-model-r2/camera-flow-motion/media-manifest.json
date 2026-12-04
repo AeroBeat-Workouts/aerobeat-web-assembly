@@ -1,0 +1,9 @@
+{
+  "turntable": "camera-flow-orbit.webm",
+  "turntableLabel": "Fixed front view, original recorded pose playback",
+  "front": "camera-flow-front.png",
+  "side": "camera-flow-side.png",
+  "back": "camera-flow-back.png",
+  "inSceneVr": null,
+  "inSceneWebcam": null
+}

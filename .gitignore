@@ -48,6 +48,13 @@ dist-ghosts-recording/
 design/ghosts/evidence/round2-before-camera-missing/
 design/ghosts/evidence/round2-before-camera-native-r2/
 design/ghosts/evidence/round2-genuine-recordings-r1/
+design/ghosts/evidence/round2-genuine-recordings-r2/
+design/ghosts/evidence/round2-scene-scale-r1/
+design/ghosts/evidence/round2-scene-r2/
+design/ghosts/evidence/round2-model-xr-r1/
+design/ghosts/evidence/round2-before-xr-public/
+design/ghosts/evidence/round2-model-r2/camera-flow/
+design/ghosts/evidence/round2-*/**/camera-framing.png
 design/integration/
 
 # Release tooling outputs

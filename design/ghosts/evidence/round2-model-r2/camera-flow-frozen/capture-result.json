@@ -1,0 +1,194 @@
+{
+  "label": "Production mannequin studio — NOT in-game evidence",
+  "url": "http://127.0.0.1:37242/model-r2/ghosts-model.html?source=camera-flow&songMs=10000",
+  "source": "camera-flow",
+  "songMs": 10000,
+  "viewport": {
+    "width": 1440,
+    "height": 1200,
+    "deviceScaleFactor": 1
+  },
+  "fontsReady": true,
+  "cssAnimationsFrozen": true,
+  "files": [
+    {
+      "file": "camera-flow-front.png",
+      "type": "image/png",
+      "bytes": 134916
+    },
+    {
+      "file": "camera-flow-side.png",
+      "type": "image/png",
+      "bytes": 124813
+    },
+    {
+      "file": "camera-flow-back.png",
+      "type": "image/png",
+      "bytes": 134522
+    },
+    {
+      "file": "camera-flow-orbit.webm",
+      "type": "video/webm;codecs=vp9",
+      "bytes": 2404836
+    }
+  ],
+  "stills": [
+    {
+      "file": "camera-flow-front.png",
+      "view": "front",
+      "songMs": 10000,
+      "orbitDegrees": 0,
+      "description": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 1,
+        "pooledPartCount": 22,
+        "visiblePartCount": 20,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1,
+        "source": "camera-flow",
+        "songMs": 10000,
+        "orbitDegrees": 0,
+        "ready": true,
+        "error": null
+      },
+      "canvas": {
+        "width": 1440,
+        "height": 1200,
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1200
+        }
+      },
+      "pixels": {
+        "opaque": 16384,
+        "cyan": 199,
+        "min": 18.666666666666668,
+        "max": 165
+      }
+    },
+    {
+      "file": "camera-flow-side.png",
+      "view": "side",
+      "songMs": 10000,
+      "orbitDegrees": 90,
+      "description": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 1,
+        "pooledPartCount": 22,
+        "visiblePartCount": 20,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1,
+        "source": "camera-flow",
+        "songMs": 10000,
+        "orbitDegrees": 90,
+        "ready": true,
+        "error": null
+      },
+      "canvas": {
+        "width": 1440,
+        "height": 1200,
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1200
+        }
+      },
+      "pixels": {
+        "opaque": 16384,
+        "cyan": 165,
+        "min": 18.666666666666668,
+        "max": 165.33333333333334
+      }
+    },
+    {
+      "file": "camera-flow-back.png",
+      "view": "back",
+      "songMs": 10000,
+      "orbitDegrees": 180,
+      "description": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 1,
+        "pooledPartCount": 22,
+        "visiblePartCount": 20,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1,
+        "source": "camera-flow",
+        "songMs": 10000,
+        "orbitDegrees": 180,
+        "ready": true,
+        "error": null
+      },
+      "canvas": {
+        "width": 1440,
+        "height": 1200,
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1200
+        }
+      },
+      "pixels": {
+        "opaque": 16384,
+        "cyan": 194,
+        "min": 18.666666666666668,
+        "max": 173.33333333333334
+      }
+    }
+  ],
+  "orbit": {
+    "file": "camera-flow-orbit.webm",
+    "label": "Frozen original pose at 10000ms; camera orbit only, NOT motion playback",
+    "freezePose": true,
+    "startSongMs": 10000,
+    "requestedSeconds": 12,
+    "startOrbitDegrees": 0,
+    "endOrbitDegrees": 360,
+    "canvasOnly": true,
+    "mimeType": "video/webm;codecs=vp9",
+    "bytes": 2404836,
+    "width": 1440,
+    "height": 1200,
+    "renderedFrames": 159,
+    "wallSeconds": 12.295,
+    "lastSongMs": 10000,
+    "lastOrbitDegrees": 360
+  },
+  "pendingParentInputs": [
+    "Real-scale in-scene VR view and measurements",
+    "Real-scale in-scene webcam view and measurements"
+  ],
+  "limitations": [
+    "Studio stills and orbit are not installed-game, physical VR, or webcam tracking acceptance.",
+    "Page stills include DOM header/controls; canvas-only video includes actual ruler geometry, not DOM captions.",
+    "Pixel nonblank checks plus visible actor metadata are guards, not silhouette/fidelity comparisons."
+  ],
+  "pageErrors": []
+}

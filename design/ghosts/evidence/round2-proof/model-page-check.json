@@ -1,0 +1,38 @@
+{
+  "pass": true,
+  "label": "Actual model-only review page, desktop/mobile, actual video decode; not playable publication or human approval",
+  "videos": [
+    {
+      "src": "proof/xr-flow-orbit.webm",
+      "width": 1440,
+      "height": 1200,
+      "time": 0.15007
+    },
+    {
+      "src": "proof/xr-boxing-orbit.webm",
+      "width": 1440,
+      "height": 1200,
+      "time": 0.15065
+    },
+    {
+      "src": "proof/camera-flow-orbit.webm",
+      "width": 1440,
+      "height": 1200,
+      "time": 0.151066
+    },
+    {
+      "src": "proof/camera-flow-motion.webm",
+      "width": 1440,
+      "height": 1200,
+      "time": 0.150513
+    },
+    {
+      "src": "proof/camera-boxing-orbit.webm",
+      "width": 1440,
+      "height": 1200,
+      "time": 0.151587
+    }
+  ],
+  "images": 20,
+  "errors": []
+}

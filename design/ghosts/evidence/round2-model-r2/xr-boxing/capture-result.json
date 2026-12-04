@@ -1,0 +1,192 @@
+{
+  "label": "Production mannequin studio — NOT in-game evidence",
+  "url": "http://127.0.0.1:37242/model-r2/ghosts-model.html?source=xr-boxing&songMs=24000",
+  "source": "xr-boxing",
+  "songMs": 24000,
+  "viewport": {
+    "width": 1440,
+    "height": 1200,
+    "deviceScaleFactor": 1
+  },
+  "fontsReady": true,
+  "cssAnimationsFrozen": true,
+  "files": [
+    {
+      "file": "xr-boxing-front.png",
+      "type": "image/png",
+      "bytes": 134118
+    },
+    {
+      "file": "xr-boxing-side.png",
+      "type": "image/png",
+      "bytes": 127510
+    },
+    {
+      "file": "xr-boxing-back.png",
+      "type": "image/png",
+      "bytes": 134324
+    },
+    {
+      "file": "xr-boxing-orbit.webm",
+      "type": "video/webm;codecs=vp9",
+      "bytes": 2358122
+    }
+  ],
+  "stills": [
+    {
+      "file": "xr-boxing-front.png",
+      "view": "front",
+      "songMs": 24000,
+      "orbitDegrees": 0,
+      "description": {
+        "visible": true,
+        "mode": "boxing",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 1,
+        "pooledPartCount": 22,
+        "visiblePartCount": 20,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1,
+        "source": "xr-boxing",
+        "songMs": 24000,
+        "orbitDegrees": 0,
+        "ready": true,
+        "error": null
+      },
+      "canvas": {
+        "width": 1440,
+        "height": 1200,
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1200
+        }
+      },
+      "pixels": {
+        "opaque": 16384,
+        "cyan": 192,
+        "min": 18.666666666666668,
+        "max": 174.66666666666666
+      }
+    },
+    {
+      "file": "xr-boxing-side.png",
+      "view": "side",
+      "songMs": 24000,
+      "orbitDegrees": 90,
+      "description": {
+        "visible": true,
+        "mode": "boxing",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 1,
+        "pooledPartCount": 22,
+        "visiblePartCount": 20,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1,
+        "source": "xr-boxing",
+        "songMs": 24000,
+        "orbitDegrees": 90,
+        "ready": true,
+        "error": null
+      },
+      "canvas": {
+        "width": 1440,
+        "height": 1200,
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1200
+        }
+      },
+      "pixels": {
+        "opaque": 16384,
+        "cyan": 159,
+        "min": 18.666666666666668,
+        "max": 185.66666666666666
+      }
+    },
+    {
+      "file": "xr-boxing-back.png",
+      "view": "back",
+      "songMs": 24000,
+      "orbitDegrees": 180,
+      "description": {
+        "visible": true,
+        "mode": "boxing",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 1,
+        "pooledPartCount": 22,
+        "visiblePartCount": 20,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1,
+        "source": "xr-boxing",
+        "songMs": 24000,
+        "orbitDegrees": 180,
+        "ready": true,
+        "error": null
+      },
+      "canvas": {
+        "width": 1440,
+        "height": 1200,
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1200
+        }
+      },
+      "pixels": {
+        "opaque": 16384,
+        "cyan": 192,
+        "min": 18.666666666666668,
+        "max": 172.33333333333334
+      }
+    }
+  ],
+  "orbit": {
+    "file": "xr-boxing-orbit.webm",
+    "startSongMs": 24000,
+    "requestedSeconds": 12,
+    "startOrbitDegrees": 0,
+    "endOrbitDegrees": 360,
+    "canvasOnly": true,
+    "mimeType": "video/webm;codecs=vp9",
+    "bytes": 2358122,
+    "width": 1440,
+    "height": 1200,
+    "renderedFrames": 158,
+    "wallSeconds": 12.298,
+    "lastSongMs": 36000,
+    "lastOrbitDegrees": 360
+  },
+  "pendingParentInputs": [
+    "Real-scale in-scene VR view and measurements",
+    "Real-scale in-scene webcam view and measurements"
+  ],
+  "limitations": [
+    "Studio stills and orbit are not installed-game, physical VR, or webcam tracking acceptance.",
+    "Page stills include DOM header/controls; canvas-only video includes actual ruler geometry, not DOM captions.",
+    "Pixel nonblank checks plus visible actor metadata are guards, not silhouette/fidelity comparisons."
+  ],
+  "pageErrors": []
+}
