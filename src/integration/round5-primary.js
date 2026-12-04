@@ -156,21 +156,19 @@ export function renderPlaylistPreview(kit, view, actions) {
     if (v.signedIn !== true) {
       T(g, 'Guests: this run is not kept.', 28, 100, { size: 19, weight: 400 });
       sunPill(g, 'Sign in to keep your athlete score', 28, 120, 15);
-    } else if (p?.loading) T(g, 'Loading…', 28, 100, { size: 20, weight: 400 });
-    else if (p?.last === null) T(g, 'Not played yet.', 28, 100, { size: 20, weight: 400 });
-    else {
+    } else {
+      // Fixed reference roles survive unavailable history; only genuine values fill the slots.
       for (const [key, x, label] of [['last', 28, 'Last'], ['best', 220, 'Best']]) {
-        const run = p?.[key]; if (!run) continue;
+        const run = p?.[key];
         T(g, label, x, 100, { size: 16, weight: 400, color: SOFT });
-        T(g, score(run.score), x, 132, { size: 30 });
-        T(g, `${run.accuracy}% · ${run.when}`, x, 156, { size: 16, weight: 400 });
+        T(g, Number.isFinite(run?.score) ? score(run.score) : '', x, 132, { size: 30 });
+        const details = [Number.isFinite(run?.accuracy) ? `${run.accuracy}%` : '', run?.when ?? ''].filter(Boolean).join(' · ');
+        T(g, details, x, 156, { size: 16, weight: 400 });
       }
-    }
-    if (v.signedIn === true && p?.friends?.length) {
       hairline(g, 24, 190, W - 48); T(g, 'Friends', 28, 224, { size: 20 });
-      p.friends.slice(0, 3).forEach((f, i) => T(g, `${f.handle.split('#')[0]}  ${score(f.score)} · ${f.when}`,
+      (p?.friends ?? []).slice(0, 3).forEach((f, i) => T(g, `${f.handle.split('#')[0]}  ${score(f.score)} · ${f.when}`,
         28, 254 + i * 26, { size: 17, weight: 400, max: W - 56 }));
-      if (p.friends.length > 3) T(g, `+${p.friends.length - 3} more`, 28, 332, { size: 16, weight: 400, color: SOFT });
+      if (p?.friends?.length > 3) T(g, `+${p.friends.length - 3} more`, 28, 332, { size: 16, weight: 400, color: SOFT });
     }
     hairline(g, 24, H - 100, W - 48);
     T(g, 'This week', 28, H - 70, { size: 16, weight: 400, color: SOFT });

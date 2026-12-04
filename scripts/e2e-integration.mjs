@@ -1783,7 +1783,7 @@ async function round5FirstVertical(J) {
     if (!startupOnly) {
     const selectedPlaylistId = await ev(() => window.__integration.round5.playlistId);
     const issuePart = (await probe('issue-affordance')).parts.find((p) => p.key === 'playlist-issue');
-    must(`${J.j} actual Issue affordance uses approved position`, issuePart?.x === 1310 && issuePart?.y === 160);
+    must(`${J.j} actual Issue affordance uses approved position`, issuePart?.x === 1100 && issuePart?.y === 160);
     // Build the independent website expectation from only the actually selected catalog identifiers.
     const issueContext = await ev(() => {
       const x = window.__integration, p = [x.content.playlistOfTheDay, ...x.content.recommended].find((p) => p.id === x.round5.playlistId);

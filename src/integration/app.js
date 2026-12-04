@@ -36,6 +36,9 @@ import { renderPlaying, renderPaused, renderBetween } from "./round5-gameplay.js
 import { renderDeviceSignIn } from "./round5-account-extra.js";
 import { DEFAULT_THEME_ID, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "./theme-picker.js";
 import themeCatalogJson from "./theme-catalog.json";
+// Original standalone 810 preview artwork, not cropped reference screenshots.
+import round5AquaPreview from "./theme-previews/round5-frutiger-aqua.jpg";
+import round5AeroPreview from "./theme-previews/round5-frutiger-aero.jpg";
 import { ageView, handleSuggestions, createFriendsController } from "./friends.js";
 import { ownBirthday, birthdayDateError, birthdayPayload, stepBirthdayDay, isLocalBirthday } from "./birthday.js";
 import { createKitHost } from "./kit/adapter.js";
@@ -50,6 +53,7 @@ import { friendsTab, inviteScreen, reportScreen, createFriendsOverlays, smsScree
 
 /** The themes this build offers (`aerobeat/theme_catalog` v1). @type {import("./theme-picker.js").ThemeCatalog} */
 const themeCatalog = /** @type {import("./theme-picker.js").ThemeCatalog} */ (themeCatalogJson);
+const round5ThemePreviews = { "frutiger-aqua": round5AquaPreview, "frutiger-aero": round5AeroPreview };
 /** @returns {import("./theme-picker.js").PickerStorage | null} */
 const pickerStorage = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 
@@ -394,10 +398,10 @@ function imageFor(url) {
 }
 function playlistView(p) {
   if (!p) return null;
-  const theme = themeCatalog.themes.find((t) => t.id === p.themeId);
+  const theme = themeCatalog.themes.find((t) => t.id === (p.themeId ?? registry.current().id));
   return { id: p.id, name: p.name, coverImage: imageFor(p.cover ?? p.maps[0]?.cover),
     songs: p.maps.map((m) => ({ title: m.songName, artist: m.artist, coverImage: imageFor(m.cover) })),
-    themeName: theme?.name ?? "", themeImage: imageFor(theme?.previewUrl),
+    themeName: theme?.name ?? "", themeImage: imageFor(round5ThemePreviews[theme?.id]),
     themeNote: p.swapped ? DAILY_SWAPPED_TEXT : "" };
 }
 function gameplayMode() { return game.lastGameplayRulesetId?.startsWith("boxing_") ? "boxing" : "flow"; }
@@ -562,14 +566,13 @@ function showRound5(route, supplied = null, actions = null) {
         draw(g, W, H);
         const mine = auth.athlete && vertical.progressMine;
         if (mine && Number.isFinite(mine.points)) {
-          kit.draw.T(g, "Best", 220, 100, { size: 16, weight: 400, color: kit.tokens.soft });
           kit.draw.T(g, mine.points.toLocaleString("en-US"), 220, 132, { size: 30 });
           kit.draw.T(g, mine.when ?? "", 220, 156, { size: 16, weight: 400 });
         }
       } });
     }
     if (route === "preview") screen.parts.push(kit.add({ kind: "pill", key: "playlist-issue", name: "playlist-issue",
-      x: 1310, y: 160, w: 220, h: 60, size: 20, label: "⚠ Issue", onSelect: () => showRound5("issue") }));
+      x: 1100, y: 160, w: 220, h: 60, size: 20, label: "⚠ Issue", onSelect: () => showRound5("issue") }));
     const chrome = chromeParts(kit).map((spec) => kit.add({ ...spec, key: spec.name }));
     const extras = screen.parts.filter((p) => ["home-friends", "daily-swapped"].includes(p.key));
     const remove = screen.remove.bind(screen), reveal = screen.reveal.bind(screen), update = screen.update.bind(screen);

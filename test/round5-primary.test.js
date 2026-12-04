@@ -39,6 +39,7 @@ function setup(t, tokens = {}) {
       translate(...args) { drawing.push(['translate', ...args]); },
       scale(...args) { drawing.push(['scale', ...args]); },
       roundRect(...args) { drawing.push(['roundRect', ...args]); },
+      fillRect(...args) { drawing.push(['fillRect', ...args]); },
     }, { get: (o, k) => k in o ? o[k] : () => {} });
     return { getContext: () => g };
   } };
@@ -154,6 +155,26 @@ test('preview reports mode/theme/page requests without state mutation or implici
   s.update({ ...view, playlist: { ...playlist, songs: [] }, loading: true });
   assert.equal(part(s, 'play').disabled, true); assert.equal(part(s, 'songs-down').hidden, true);
   const n = requests.length; f.select(part(s, 'play')); assert.equal(requests.length, n);
+});
+
+test('signed preview keeps fixed progress roles and separators while unknown values stay blank', (t) => {
+  const f = setup(t), view = { playlist, signedIn: true, paid: true, mode: 'flow' };
+  const s = renderPlaylistPreview(f.kit, view, {}), panel = part(s, 'your-progress');
+  for (const progress of [undefined, { loading: true }, { last: null, best: null, friends: [] }]) {
+    s.update({ ...view, progress }); f.labels.length = 0; f.drawing.length = 0; panel.redraw();
+    assert.deepEqual(f.labels.filter(l => l.text).map(l => [l.text, l.x, l.y]),
+      [['Your progress',28,44],['Last',28,100],['Best',220,100],['Friends',28,224],['This week',28,390]]);
+    assert.deepEqual(f.labels.filter(l => l.y === 132 || l.y === 156).map(l => l.text), ['', '', '', '']);
+    assert.deepEqual(f.drawing.filter(row => row[0] === 'fillRect'),
+      [['fillRect',24,60,372,1.2],['fillRect',24,190,372,1.2],['fillRect',24,360,372,1.2]]);
+  }
+  s.update({ ...view, progress: { last: { score: 1234, accuracy: 91, when: 'Today' } } });
+  f.labels.length = 0; panel.redraw();
+  assert.ok(f.labels.some(l => l.text === '1,234' && l.x === 28 && l.y === 132));
+  assert.ok(f.labels.some(l => l.text === '91% · Today'));
+  s.update({ ...view, signedIn: false }); f.labels.length = 0; panel.redraw();
+  assert.ok(f.labels.some(l => l.text === 'Guests: this run is not kept.'));
+  assert.equal(f.labels.some(l => ['Last','Best','Friends'].includes(l.text)), false);
 });
 
 test('Options cycles auto and 1..5 as requests; effective host response controls display', (t) => {

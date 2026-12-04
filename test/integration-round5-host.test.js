@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { createRound5Host } from '../src/integration/round5-host.js';
 import { buildIdentityText } from '../src/integration/build-identity.js';
 import { accountSummarySpec, renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from '../src/integration/round5-primary.js';
@@ -14,6 +15,8 @@ import { renderDeviceSignIn } from '../src/integration/round5-account-extra.js';
 
 const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
 const block = source.slice(source.indexOf('function bindRound5('), source.indexOf('// Menu → game'));
+const thumbnailImports = [...source.matchAll(/import (round5(?:Aqua|Aero)Preview) from "([^"]+)";/g)];
+const thumbnailBinding = source.split('\n').find(line => line.startsWith('const round5ThemePreviews ='));
 const tierStart = source.indexOf('function tierLabel(');
 const tierLabelSource = source.slice(tierStart, source.indexOf('\n', tierStart));
 let kitSerial = 0;
@@ -59,7 +62,10 @@ function fixture() {
     friendsCtl: null, kitHost: null, overlays: { reset() {} },
     window: { open(...args) { calls.push(['popup', ...args]); } }, stopMenuCamera() { calls.push(['camera-stop']); },
     auth: { athlete: null, async signIn() { calls.push(['sign-in']); } },
-    themeCatalog: { themes: [] }, pickerStorage: () => null, readPlaylistThemeToggle: () => true,
+    themeCatalog: JSON.parse(readFileSync(new URL('../src/integration/theme-catalog.json', import.meta.url), 'utf8')),
+    ...Object.fromEntries(thumbnailImports.map(([, name, path]) => [name, new URL(path, new URL('../src/integration/app.js', import.meta.url)).href])),
+    currentThemeId: 'frutiger-aqua', registry: { current: () => ({ id: context.currentThemeId }) },
+    pickerStorage: () => null, readPlaylistThemeToggle: () => true,
     savePlaylistThemeToggle(...args) { calls.push(['theme-toggle', ...args]); },
     getGameSetupSnapshot: () => snapshot, setGameSetupSnapshot(value) { Object.assign(snapshot, value); calls.push(['setup', value]); },
     game: { getSnapshot() { calls.push(['snapshot']); return { services: { gameplay: context.flatUi.session } }; }, hostedXrHudVisible: true, setHostedXrHudVisible(visible) { this.hostedXrHudVisible = visible; calls.push(['xr-hud-visible', visible]); }, lastGameplayRulesetId: 'flow_colliders_v1', setAthleteDifficulty(value, { paid }) { calls.push(['difficulty', value, paid]); return paid ? value : 'auto'; },
@@ -74,11 +80,43 @@ function fixture() {
     message: (e) => String(e), say(s) { calls.push(['say', s]); }, isLocalBirthday: () => false,
   };
   vm.createContext(context);
-  vm.runInContext(`${block}\n${tierLabelSource}\nthis.probe = {bindRound5, showRound5, selectPlaylist, syncDifficulty, refreshRound5, leaveRound5, mountFlatGameplay, flatGameCommand, syncFlatGameplay};`, context);
+  vm.runInContext(`${thumbnailBinding}\n${block}\n${tierLabelSource}\nthis.probe = {bindRound5, showRound5, selectPlaylist, playlistView, syncDifficulty, refreshRound5, leaveRound5, mountFlatGameplay, flatGameCommand, syncFlatGameplay};`, context);
   context.probe.bindRound5(menu);
   const part = (name) => [...kit.items].find((p) => p.key === name);
   return { context, menu, kit, calls, daily, snapshot, part };
 }
+
+test('preview binds both actual current theme identities to the original standalone thumbnails', () => {
+  const { context: c, daily } = fixture();
+  assert.equal(thumbnailImports.length, 2);
+  for (const [id, name, variable, sha] of [
+    ['frutiger-aqua','Frutiger Aqua','round5AquaPreview','798be7bb09f78347031723071b2c655e9ddcfe9e06c88d2ac717b1f59a5d6ad4'],
+    ['frutiger-aero','Frutiger Aero','round5AeroPreview','b29183b40ed81df948b31b6242359f27cdfb9dc32dfa4cb58fe7db6c6772e012'],
+  ]) {
+    c.currentThemeId = id;
+    const image = { width: 640, height: 360 }, url = c[variable];
+    assert.match(url, new RegExp(`round5-${id}\\.jpg$`));
+    assert.equal(createHash('sha256').update(readFileSync(new URL(url))).digest('hex'), sha, 'approved810 standalone JPG bytes, not a golden crop');
+    c.covers.set(url, image);
+    const view = c.probe.playlistView(daily);
+    assert.equal(view.themeName, name); assert.equal(view.themeImage, image);
+    assert.equal(daily.themeId, undefined, 'no source playlist mutation or fabricated theme assignment');
+    assert.equal(view.songs[0].title, 'Real song');
+  }
+  c.currentThemeId = 'frutiger-aero';
+  assert.equal(c.probe.playlistView({ ...daily, themeId: 'frutiger-aqua' }).themeName, 'Frutiger Aqua', 'an actual playlist theme retains precedence');
+});
+
+test('approved Issue placement clears unchanged paid account and hero geometry', () => {
+  const { context: c, daily, part } = fixture();
+  c.auth.athlete = { friends: { handle: 'ActualAthlete#1234' } }; c.probe.selectPlaylist(daily);
+  const issue = part('playlist-issue'), account = part('account-chip'), hero = part('playlist-cover');
+  assert.deepEqual([issue.x,issue.y,issue.w,issue.h,issue.kind,issue.size], [1100,160,220,60,'pill',20]);
+  assert.deepEqual([account.x,account.y,account.w,account.h,account.depth], [1390,96,320,130,1.75]);
+  assert.deepEqual([hero.x,hero.y,hero.w,hero.h,hero.depth], [800,250,380,300,2.1]);
+  for (const original of [account, hero]) assert.equal(
+    Math.abs(issue.x-original.x) < (issue.w+original.w)/2 && Math.abs(issue.y-original.y) < (issue.h+original.h)/2, false);
+});
 
 test('host binds existing build identity to the same noninteractive Settings footer in flat and XR', () => {
   for (const xr of [false, true]) {
