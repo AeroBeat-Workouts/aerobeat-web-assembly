@@ -58,7 +58,9 @@ Source checks must execute the real wait/error-persistence behavior and prove a 
 
 ## Recommended fix
 
-Change runner observation/persistence only. Do not change product retry/finalization/authentication policy without the actual first error. Preserve the full playlist, source timing, existing success conditions and external hard stop. The separate combined-natural fixture cap correction `f0hw.25` addresses a proven128MiB test-fixture mismatch with the observed166.7MB Front clip; it does not explain paired Side failure.
+Implemented observation-only commit943214d0 after pushed diagnosis checkpoint1deabc75. Failed/disposed now wakes the existing camera wait, but the unchanged success predicate rejects it. Existing participant fixture JSON retains the immediate native/feature snapshot and sanitized forwarding errors; later final persistence cannot overwrite that data. Existing native timing observation also runs in natural mode. No product, authentication, retry, buffer, bitrate, playlist or hard-stop change.
+
+Parent read the full189-line delta and collected job446:135/135 relevant source tests, both syntax checks, JSDoc/import checks and diff check PASS. Worker independently reports143/143 including the unchanged HTTP helper tests. Five focused regressions execute the actual predicate/wait/persistence/forward code, including fresh post-handler timing after the earlier snapshot. Product source is unchanged from the actual a9ed0805 build. This fixes diagnostic loss only; exact original Side trigger and a successful full paired run remain UNPROVEN. Fresh C4/Center authority and reviewed fresh recipes are required for the next real observation. Do not change product retry/finalization/authentication policy without that actual first error. The separate combined-natural fixture cap correction `f0hw.25` addresses a proven128MiB test-fixture mismatch with the observed166.7MB Front clip; it does not explain paired Side failure.
 
 ## Debugging record
 
