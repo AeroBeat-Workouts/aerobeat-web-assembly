@@ -111,6 +111,9 @@ if (journeys.includes('workout-recording') && urlArg) throw new Error('workout-r
 // AEROBEAT_WORKOUT_BACKEND_REPO selects the actual backend checkout; no copied API/state machine.
 const workoutPaired = flag('workout-paired') === true;
 const workoutBudgetPaused = flag('workout-budget-paused') === true;
+// Opt-in paired early End: real Flow collision input and native pause/resume, never natural completion.
+const workoutActualHitPause = flag('workout-actual-hit-pause') === true;
+if (workoutActualHitPause && (!journeys.includes('workout-recording') || !workoutPaired || flag('workout-natural') === true || round5PlayMode !== 'flow')) throw new Error('--workout-actual-hit-pause requires workout-recording with --workout-paired --round5-play-mode=flow, without --workout-natural');
 if (workoutBudgetPaused && !workoutPaired) throw new Error('--workout-budget-paused requires the actual --workout-paired backend');
 const workoutNatural = flag('workout-natural') === true;
 // Unmodified Daily playback may be long. Parent must reserve a larger external window for setup/drain.
@@ -240,6 +243,8 @@ async function actualWorkoutBackend() {
             playlistId: type === 'start' ? data?.playlistId : undefined, queue: type === 'start' ? data?.queue : undefined,
             fullPlaylist: type === 'start' ? data?.fullPlaylist : undefined,
             ending: type === 'end' ? { reason: data?.reason } : undefined,
+            ...(workoutActualHitPause && type === 'end' ? { actualHitTimeline: {
+              elapsedMs: data?.elapsedMs, scoredHitTimesMs: data?.scoredHitTimesMs } } : {}),
             manifest: type === 'finalize' ? data : undefined }) });
       if (url.pathname.endsWith('/sessions') && result.status === 200) backend.sessionId = result.body.sessionId;
       res.writeHead(result.status, result.headers ?? {});
@@ -1556,7 +1561,7 @@ async function friendsPrivacy(J) {
 // Round5 observes the production kit; unlike pressKit (legacy overlays), IDs are
 // resolved by stable semantic key and filtered for the current live part generation.
 /** Observes native MediaRecorder without replacing camera, frames, or encoder behavior. */
-function observeWorkoutMedia() {
+function observeWorkoutMedia(collectActualHitPause = false) {
   const observation = window.__workoutMedia = { recorders: [] };
   const Native = window.MediaRecorder;
   window.MediaRecorder = new Proxy(Native, { construct(Target, args) {
@@ -1573,8 +1578,71 @@ function observeWorkoutMedia() {
     recorder.addEventListener('pause', () => { record.pauses++; });
     recorder.addEventListener('resume', () => { record.resumes++; });
     recorder.addEventListener('dataavailable', (event) => { record.chunks++; record.bytes += event.data.size; });
+    if (collectActualHitPause) {
+      record.nativeEvents = []; record.performanceTimeOrigin = performance.timeOrigin;
+      for (const type of ['start', 'pause', 'resume', 'stop']) recorder.addEventListener(type, (event) => {
+        const sample = { type, eventTimeStampMs: event.timeStamp, observedAtMs: performance.now(), afterDispatchMs: null };
+        record.nativeEvents.push(sample);
+        // This listener precedes production handlers; a TASK brackets them. Microtasks do not.
+        setTimeout(() => { sample.afterDispatchMs = performance.now(); }, 0);
+      });
+    }
     return recorder;
   } });
+}
+
+/** Passive production publications + IWER movement through LIVE rendered Flow notes. */
+async function installWorkoutActualHitPause(page) {
+  await page.evaluate(() => {
+    const x = window.__integration, g = x.game, r = g.graph.renderer, pc = r.playcanvas;
+    const seen = new WeakSet(), tried = new Set(); let source = null, plan = null;
+    // Read BEFORE the first sweep: functional frozen state, never an End-derived clock oracle.
+    const clock = x.workoutRecording?.startClock;
+    if (!clock || !Object.values(clock).every(Number.isFinite) || clock.uncertaintyMs < 0) throw new Error('Missing frozen player startClock');
+    const o = window.__workoutActualHitPause = { hits: [], attempts: [], controls: [], phase: null,
+      startClock: { ...clock }, performanceTimeOrigin: performance.timeOrigin };
+    const off = g.graph.gameplay.subscribe((s) => {
+      if (s.schema !== 'aerobeat/gameplay_coordinator_snapshot' || s.version !== 2 || s.session?.purpose !== 'play') return;
+      if (source !== s.session.sessionId) {
+        source = s.session.sessionId; for (const j of s.judgements) seen.add(j); return;
+      }
+      for (const j of s.judgements) {
+        if (seen.has(j)) continue; seen.add(j);
+        if (j.schema === 'aerobeat/gameplay_judgement' && j.version === 2 && j.sessionPurpose === 'play'
+          && j.shadow === false && ['great', 'good', 'almost'].includes(j.tier)) {
+          o.hits.push({ phase: o.phase, eventId: j.eventId, tier: j.tier, source,
+            commitAtMs: s.session.timestampMs, observedEpochMs: performance.timeOrigin + performance.now() });
+        }
+      }
+    });
+    const timer = setInterval(() => {
+      if (!o.phase || g.graph.gameplay.getSnapshot().session?.state !== 'playing') { plan = null; return; }
+      const model = r.lastModel;
+      if (model?.presentation !== 'flow' || !r.xr?.rig || !r.worldRoot) return;
+      const icons = model.objects.filter((p) => p.kind === 'icon' && ['left', 'right'].includes(p.role)
+        && !['hit', 'miss'].includes(p.state) && !p.guardPairKey);
+      if (!plan) {
+        const target = icons.filter((p) => !tried.has(p.targetId) && p.position.z >= -1.4 && p.position.z < 0.4)
+          .sort((a, b) => Math.abs(a.position.z) - Math.abs(b.position.z))[0];
+        if (!target) return;
+        tried.add(target.targetId); plan = { id: target.targetId, hand: target.role, atMs: performance.now() };
+        o.attempts.push({ phase: o.phase, targetId: target.targetId, modelNowMs: model.nowMs,
+          position: { ...target.position }, rotationZRad: target.rotationZRad });
+      }
+      const icon = icons.find((p) => p.targetId === plan.id), elapsed = performance.now() - plan.atMs;
+      if (!icon || elapsed > 360) { plan = null; return; }
+      // Same worldRoot -> reference-space transform used by the existing trackJoinState probe.
+      // Rotation is the LIVE arrow's rotation; no authored beat/timestamp is consulted.
+      const transform = r.xr.rig.getWorldTransform().clone().invert().mul(r.worldRoot.getWorldTransform());
+      const along = (elapsed / 360 - 0.5) * 2.4, a = icon.rotationZRad;
+      const point = transform.transformPoint(new pc.Vec3(icon.position.x - Math.sin(a) * along,
+        icon.position.y + Math.cos(a) * along, icon.position.z));
+      const q = new pc.Quat().setFromMat4(transform).mul(new pc.Quat().setFromEulerAngles(60, 0, 0));
+      const hand = window.__xrDevice.controllers[plan.hand];
+      hand.position.set(point.x, point.y, point.z); hand.quaternion.set(q.x, q.y, q.z, q.w);
+    }, 4);
+    o.dispose = () => { clearInterval(timer); off(); };
+  });
 }
 
 /** Test-owned HTTP boundary only. Never sends the synthetic token off this fixture. */
@@ -1589,7 +1657,7 @@ async function workoutRecordingFixture(J) {
   const command = () => ({ sessionId: 'qa-workout', deviceId: 'qa-front', state, version,
     serverTimeMs: Date.now(), ...(startAtMs ? { startAtMs } : {}), reason: ended ? 'early_end' : 'complete',
     cameras: [{ deviceId: 'qa-front', role: 'front', ready: true }] });
-  await J.page.addInitScript(observeWorkoutMedia);
+  await J.page.addInitScript(observeWorkoutMedia, workoutActualHitPause);
   const forwardActual = (route) => forwardWorkoutRecordingRequest(route, {
     browserOrigin: pairedBackend.browserOrigin, participant: J.recordingRole, events: pairedBackend.events });
   if (workoutPaired) await J.page.route(`${origin}/local-workout-media/*`, forwardActual);
@@ -2033,6 +2101,7 @@ async function round5FirstVertical(J) {
           const x = window.__integration, s = x.game.graph.gameplay.getSnapshot().session;
           return x.state.run?.workoutRecording === true && x.state.run?.fullPlaylist === true && x.state.run.queue.length > 0 && s?.state === 'calibrating';
         }, null, 150000));
+        if (workoutActualHitPause) await installWorkoutActualHitPause(page);
         await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
         must(`${J.j} paired IWER native calibration reaches countdown`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'countdown', null, 15000));
         await grips([-0.25, 1.3, -0.4], [0.25, 1.3, -0.4]);
@@ -2067,10 +2136,38 @@ async function round5FirstVertical(J) {
             && runEnds[0].songs.every((song) => song.end === 'completed'));
           await snapshot('paired-natural-feedback');
         } else {
+          // Upload holding belongs ONLY to final early End. The real hit/pause interval drains normally.
+          if (workoutActualHitPause) {
+            const hit = async (phase) => {
+              await ev((p) => { window.__workoutActualHitPause.phase = p; }, phase);
+              must(`${J.j} real nonshadow v2 ${phase} collision scores`, await until(page,
+                (p) => { const o = window.__workoutActualHitPause;
+                  return o.hits.some((h) => h.phase === p && o.attempts.some((a) => a.phase === p && a.targetId === h.eventId)); }, phase, 90000));
+              await ev(() => { window.__workoutActualHitPause.phase = null; });
+              await grips([-0.8, 1, -0.2], [0.8, 1, -0.2]);
+            };
+            await hit('before-pause');
+            await button('b-button');
+            must(`${J.j} actual B pauses before hold`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
+            for (const camera of J.recordingCameras) must(`${J.j} ${camera.recordingRole} native encoder really paused`,
+              await until(camera.page, () => window.__workoutMedia.recorders[0]?.pauses === 1, null, 15000));
+            await ev(() => window.__workoutActualHitPause.controls.push({ type: 'both-encoders-paused', epochMs: performance.timeOrigin + performance.now() }));
+            await sleep(3000);
+            await button('a-button');
+            must(`${J.j} actual A resumes real game`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing'));
+            for (const camera of J.recordingCameras) must(`${J.j} ${camera.recordingRole} native encoder really resumed`,
+              await until(camera.page, () => window.__workoutMedia.recorders[0]?.resumes === 1, null, 15000));
+            await ev(() => window.__workoutActualHitPause.controls.push({ type: 'both-encoders-resumed', epochMs: performance.timeOrigin + performance.now() }));
+            await hit('after-resume');
+          }
           pairedBackend.holdUploads();
           await button('b-button');
           must(`${J.j} paired native B pauses game`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
           await button('b-button');
+          if (workoutActualHitPause) J.actualHitPauseObservation = await ev(() => {
+            const o = window.__workoutActualHitPause; o.dispose();
+            return { hits: o.hits, attempts: o.attempts, controls: o.controls, startClock: o.startClock };
+          });
           must(`${J.j} paired native early end opens real Feedback before remote drain`, await route('workout-feedback')
             && await until(page, () => window.__integration.workoutRecording.state === 'uploading', null, 30000));
           must(`${J.j} actual backend has no premature camera finalization`, !pairedBackend.events.some((event) => event.type === 'finalize' && event.status === 200));
@@ -2124,6 +2221,8 @@ async function round5FirstVertical(J) {
           const media = window.__workoutMedia.recorders[0], s = window.__integration.workoutRecording;
           return media?.starts === 1 && media.stops === 1 && ['saved', 'partial'].includes(s.state);
         }, null, workoutNatural ? workoutNaturalTimeoutMs + 300000 : 180000));
+        if (workoutActualHitPause) must(`${J.j} native event handler bounds completed`, await until(page, () =>
+          window.__workoutMedia.recorders.every((m) => m.nativeEvents?.every((e) => Number.isFinite(e.afterDispatchMs))), null, 5000));
         const done = await readRecording();
         const quiet = await ev(() => window.__workoutQuietObservation);
         must(`${J.j} genuine moving-camera CV never navigates or starts local gameplay`, quiet.frames > 0
@@ -2451,6 +2550,10 @@ async function round5FirstVertical(J) {
     }
     await probe('final-or-failure').catch(() => {});
     if (vrMode) await trigger(0).catch(() => {});
+    if (workoutActualHitPause && J.recordingRole === 'player') probes.push({ label: 'actual-hit-pause-inputs', actualHitPause: await ev(() => {
+      const o = window.__workoutActualHitPause; o?.dispose();
+      return o ? { hits: o.hits, attempts: o.attempts, controls: o.controls, startClock: o.startClock } : null;
+    }).catch(() => null) });
     await world?.dispose();
     const handsObservation = await ev(() => { const o = window.__round5RayObservation; o?.dispose(); return { events: o?.events ?? [], selections: o?.selections ?? [] }; }).catch(() => ({ events: [], selections: [] }));
     const rayEvents = handsObservation.events, activationEvents = handsObservation.selections;
@@ -2463,6 +2566,7 @@ async function round5FirstVertical(J) {
 async function pairedWorkoutRecording(J) {
   const cameras = [];
   J.recordingRole = 'player';
+  if (workoutActualHitPause) J.recordingCameras = cameras;
   try {
     for (const role of ['front', 'side']) {
       const camera = await openJourney('workout-recording', { camera: true, captureViewport: { width: 1600, height: 1000 } });
@@ -2497,6 +2601,75 @@ async function pairedWorkoutRecording(J) {
       && events.filter((event) => event.type === 'finalize' && event.status === 200).length === 2);
     must(`${J.j} real media PUTs contain bytes and no account credentials`, events.some((event) => event.type === 'put')
       && events.filter((event) => event.type === 'put').every((event) => event.status === 204 && event.bytes > 0 && event.noAuthorization && event.noCookie));
+    if (workoutActualHitPause) {
+      const observed = J.actualHitPauseObservation;
+      const ending = events.find((event) => event.type === 'end' && event.status === 200);
+      const times = ending?.actualHitTimeline?.scoredHitTimesMs;
+      const clock = observed.startClock;
+      const expected = [...new Set(observed.hits.map((h) => h.commitAtMs - clock.hitStartLocalMs))].sort((a, b) => a - b);
+      must(`${J.j} actual End exactly maps all scored publications through pre-input frozen startClock`,
+        Number.isFinite(ending?.actualHitTimeline?.elapsedMs) && Array.isArray(times) && times.length >= 2
+        && times.every((time) => Number.isFinite(time) && time >= 0 && time <= ending.actualHitTimeline.elapsedMs)
+        && JSON.stringify(times) === JSON.stringify(expected));
+      const before = observed.hits.find((h) => h.phase === 'before-pause');
+      const after = observed.hits.find((h) => h.phase === 'after-resume');
+      must(`${J.j} real scores straddle native pause and retain at least three seconds of wall time`,
+        before && after && after.commitAtMs - before.commitAtMs >= 3000);
+      const nativeViews = cameras.map((camera) => {
+        const media = camera.recordingMedia[0], manifest = events.find((event) => event.type === 'finalize'
+          && event.status === 200 && event.participant === camera.recordingRole).manifest;
+        const label = `${J.j} ${camera.recordingRole}`;
+        must(`${label} retained one real encoder and its capture-clock estimate`, media.starts === 1 && media.stops === 1
+          && media.pauses >= 1 && media.resumes === 1 && [manifest.actualStartMs, manifest.actualEndMs,
+            manifest.clockOffsetMs, manifest.clockUncertaintyMs].every(Number.isFinite) && manifest.clockUncertaintyMs >= 0);
+        // Only Float64 round-off for the source's start+offset, inverse subtraction,
+        // relative transition subtraction and epoch addition; NOT a temporal tolerance.
+        const roundoff = (a, b) => Number.EPSILON * (Math.abs(a) + Math.abs(b));
+        const start = manifest.actualStartMs - manifest.clockOffsetMs;
+        const startError = roundoff(manifest.actualStartMs, manifest.clockOffsetMs);
+        let elapsed = [0, 0], open = null, stop = null;
+        const pauses = [], transitions = [];
+        for (const event of media.nativeEvents.filter((e) => ['pause', 'resume', 'stop'].includes(e.type))) {
+          const lo = event.observedAtMs, hi = event.afterDispatchMs, stamp = event.eventTimeStampMs;
+          must(`${label} ${event.type} handler has completed monotonic task bounds`, Number.isFinite(lo) && Number.isFinite(hi) && hi >= lo);
+          let sample = [lo, hi]; // Invalid event.timeStamp falls back to production handler now().
+          if (Number.isFinite(stamp) && stamp >= start + startError && stamp <= lo) sample = [stamp, stamp];
+          else if (Number.isFinite(stamp) && stamp >= start - startError && stamp <= hi)
+            sample = [Math.min(lo, stamp), Math.max(hi, stamp)]; // Admission is ambiguous: retain both possibilities.
+          const error = startError + roundoff(Math.max(Math.abs(sample[0]), Math.abs(sample[1])), start);
+          elapsed = [Math.max(elapsed[0], sample[0] - start - error, 0), Math.max(elapsed[1], sample[1] - start + error, 0)];
+          const epochError = roundoff(manifest.actualStartMs, elapsed[1]);
+          const epoch = [manifest.actualStartMs + elapsed[0] - epochError, manifest.actualStartMs + elapsed[1] + epochError];
+          transitions.push({ type: event.type, sample, elapsed, epoch });
+          if (event.type === 'pause' && !open) open = epoch;
+          if ((event.type === 'resume' || event.type === 'stop') && open) {
+            // An unresolved zero-length interval is a genuine observation gap, never a relaxed pass.
+            must(`${label} native pause bounds resolve a positive source interval`, epoch[0] > open[1]);
+            pauses.push({ start: open, end: epoch }); open = null;
+          }
+          if (event.type === 'stop') stop = epoch;
+        }
+        const inside = (value, bounds) => Number.isFinite(value) && value >= bounds[0] && value <= bounds[1];
+        must(`${label} manifest pauses match native timestamp/fallback/clamp bounds`, manifest.pauses?.length === pauses.length
+          && pauses.length >= 1 && pauses.every((p, i) => inside(manifest.pauses[i].startMs, p.start) && inside(manifest.pauses[i].endMs, p.end)));
+        must(`${label} native pause lower bound covers the requested hold`, pauses[0].end[0] - pauses[0].start[1] >= 3000);
+        must(`${label} actual native stop maps without upload-time inflation`, stop && inside(manifest.actualEndMs, stop)
+          && inside(manifest.elapsedMs, elapsed));
+        // Consistency under reported clock uncertainty, NOT independent protocol accuracy proof.
+        const uncertaintyMs = clock.uncertaintyMs + manifest.clockUncertaintyMs;
+        const beforeEpoch = clock.scheduledStartMs + (before.commitAtMs - clock.hitStartLocalMs);
+        const afterEpoch = clock.scheduledStartMs + (after.commitAtMs - clock.hitStartLocalMs);
+        must(`${label} both real scores align with native capture/pause under reported uncertainty`,
+          beforeEpoch >= manifest.actualStartMs - uncertaintyMs && beforeEpoch <= pauses[0].start[1] + uncertaintyMs
+          && afterEpoch >= pauses[0].end[0] - uncertaintyMs && afterEpoch <= stop[1] + uncertaintyMs);
+        return { role: camera.recordingRole, clockOffsetMs: manifest.clockOffsetMs, clockUncertaintyMs: manifest.clockUncertaintyMs,
+          actualStartMs: manifest.actualStartMs, actualEndMs: manifest.actualEndMs,
+          actualStartDelayMs: manifest.actualStartMs - manifest.scheduledStartMs, nativeEvents: media.nativeEvents, transitions, pauses };
+      });
+      writeFileSync(path.join(outDir, 'workout-actual-hit-pause.json'), JSON.stringify({
+        source: 'actual local HTTP + IWER + native recorder bounds; reported clock estimates, not independent protocol accuracy',
+        observed, endTimeline: ending.actualHitTimeline, nativeViews }, null, 2));
+    }
     if (workoutNatural) {
       const ending = events.filter((event) => event.type === 'end' && event.status === 200);
       must(`${J.j} actual backend accepted exactly one natural complete End with the approved DTO`, ending.length === 1
