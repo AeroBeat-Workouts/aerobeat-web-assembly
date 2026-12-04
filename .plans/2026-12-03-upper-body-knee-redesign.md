@@ -2,7 +2,18 @@
 
 Status: **approved implementation IN PROGRESS.** Derrick approved23:48 Dec3 via Coordinator43415. The prerequisite Boxing comparison is published and passed31/31 actual public checks; gate `aerobeat-web-assembly-oavfu` is closed and all compute was returned. Owner C19; implementation `aerobeat-web-assembly-cj4yw`; completed planning `aerobeat-web-assembly-cmhu8`.
 
-## Current checkpoint — Dec4, 08:26 ET
+## Current checkpoint — Dec4, 08:43 ET
+
+The six real camera cases passed; all twelve preparation/scored PNGs are now inspected. Bug17ymz is closed. Documentation42599f4d and the ledger are pushed. Paired preparation shows fractured overlapping blue/green faces; follow-up `aerobeat-web-assembly-cj4yw.5` records the actual image and must be addressed before the Quest-ready handoff. This does not change the six native functional passes. Do not alter the frozen build for the following VR window.
+
+**VR runner is ready; wait for the new claim.** Center reserved spark-c08:45–08:55 ET. C4 will claim at08:44:50, release08:54:40 or earlier on done. No new ID has arrived yet. Require that NEW C4-owned claim/assignment and08:45 before any remote work. Old73d5 is released and cannot be reused.
+
+- Reuse the exact already-built8d45/GP18ebb artifact and unchanged driver. No source changes, rebuild, flat rerun or source verification. Existing IWER six cases: Both/Normal first; five more only after PASS and honest fit. One context at a time, no retry/extension/carryover.
+- Worker88e27646 completed both bounded local passes. Parent read all three new ignored helpers; Node/Bash syntax passes. Helper `9a4d8995`, native `3c394a54`, launcher `6e02f1ae`. Local existing project IWER bundle is readable, SHA79fb12295642d3cbab36b28a2a4ba8b4a48a5053ce70057da2f249b67daa9780. Launcher stages it to the owned root as `qa-vr-r1-iwer.min.js`; no guessed remote dependency or install.
+- New unit `aerobeat-c19-knee-qa-vr-r1`, output `qa-vr-r1`. Supply explicit UTC start13:45:00Z/stop13:51:00Z; hard stop08:50:55 ET. Same proven absolute Node, full service PATH, no swap, control-group kill, disabled DBus and actual8GiB/all owned PID+thread4–7 proof before context.
+- Launch one background job after the live claim/start check; record and collect it promptly. Copy every raw result/PNG/containment record locally before release. Independently prove exact unit/cgroup/PIDs/profile/full-width owned processes/listeners absent by08:54. Send done to BOTH C4 and Center with owner-release margin; complete by08:55. No active worker or background job remains at this checkpoint. Parent owns actual execution and closure of VR taskcj4yw.4. Remaining modes/future/refusal/retry and physical feedback stay open.
+
+## Historical checkpoint — Dec4, 08:26 ET
 
 **The fixed application now passes all six real camera cases.** Normal build8d45/GP18ebb transformed1,376modules. The unchanged driver exercised real binary import, persisted selection, calibration and guarded menu Start for Both/Left/Right, Normal+Seated. Each case scored once with the exact native tier/points; no retries. All six scored PNGs were inspected. Details and raw artifact locations: [camera run](evidence/2026-12-04-knee-clock-fixed-camera-pass.md). This is controlled camera-output proof on the real build, not optical-model or physical-device acceptance.
 

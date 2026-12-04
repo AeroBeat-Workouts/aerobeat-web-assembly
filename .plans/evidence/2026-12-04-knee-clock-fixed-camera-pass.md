@@ -1,6 +1,6 @@
 # Rebuilt upper-body knee: six camera cases pass
 
-On December 4 at 08:11–08:13 ET, the normal application build passed all six approved camera cases. Both hands, left-only and right-only each scored once in Normal and Seated play. This closes the observed equal-song-clock regression at the real application boundary. VR and physical-device acceptance remain separate.
+During the December 4 approved 08:10–08:20 ET window, the normal application build passed all six approved camera cases. Both hands, left-only and right-only each scored once in Normal and Seated play. This closes the observed equal-song-clock regression at the real application boundary. VR and physical-device acceptance remain separate.
 
 ## Tested build
 
@@ -43,7 +43,9 @@ Local root: `/home/derrick/.dsh/projects/aerobeat/.vr-height-dec3/.tmp/knee-cloc
 - `absence.json`: independent cleanup observation.
 - Full build/run output: `/home/derrick/.dsh/projects/aerobeat/.vr-height-dec3/.tmp/clock-r3-run.log`.
 
-C19 inspected all six scored PNGs plus the Both/Normal preparation image. The scored images show combo 1 and the expected 50/100 score. Singleton images show only the chosen hand. Both/Normal and Both/Seated show the same two-hand action. The preparation image shows the shared target and paired trails. This is visual inspection of actual states, not an approved-golden pixel-comparison claim.
+C19 inspected all twelve preparation/scored PNGs. The scored images show combo 1 and the expected 50/100 score. Singleton images show only the chosen hand; Normal and Seated preparation preserve the same reach. Both/Normal and Both/Seated show the same two-hand action and paired trails. This is visual inspection of actual states, not an approved-golden pixel-comparison claim.
+
+The Both/Seated preparation image also reveals fractured blue/green faces where paired shield targets overlap. Its SHA-256 is `1673e96dfdf8a03840b00ca8084ae92584a30b3bae8f47dca1d4b319ed644d9e`. The actual cause is not established. Follow-up `aerobeat-web-assembly-cj4yw.5` tracks the smallest repair before the Quest-ready handoff. This visual finding does not invalidate the six native functional hits, and the already-frozen VR cases will run unchanged.
 
 ## Resource completion
 
