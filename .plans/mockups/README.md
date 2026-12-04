@@ -1,4 +1,34 @@
-# Transition cue proposal 2 — awaiting Derrick's approval
+# Transition cue proposal 3 — awaiting Derrick's approval
+
+`transition-cue-v3.html` addresses Derrick's19:39/19:42 feedback: actual SVG contour interpolation, crossed blades with separated guarded handles, recognizable gloves, contained icons and a single world-space textured plane without inter-saber z-fighting. Original MIT paths are resampled to384points per hand. One reused1024² RGBA texture consumes4MiB of the96MiB GPU texture budget; no mipmaps or external dependencies. This is still a design mockup, not runtime UI.
+
+Footprint SVGs illustrate orthodox↔southpaw: opposite forward/back travel, straight front foot and slightly outward rear foot. The large static icon sheet reuses the same path data for sabers, gloves, footprints, lane arrow and morph0/.5/1. Labels appear outside the world canvas only. Stance remains manual; no runtime trigger is invented. Thirteen candidate captures include the dedicated1360×741icon-sheet capture and orthodox/mid/southpaw states.
+
+## Signed-zero test diagnosis (23:23 checkpoint)
+
+Observed failure: the child validation stopped on Node strict equality for `-0` versus `0`, after captures and bounds checks. Expected: a front-foot angle numerically equal to zero. Path: `footPose(1,1)` multiplies a negative sign by a zero rear-foot factor, producing JavaScript negative zero. Strict Node equality distinguishes signed zero; sine/cosine render the same straight orientation. Alternative visual-angle failure is contradicted by the formula and inspected endpoint captures. There were no previous attempted fixes. Remaining unknown: final revised-source live-motion and browser-error checks. Minimal reproduction: compare that returned angle with strict zero. Verify with numeric absolute-angle tolerance and rerun actual stance/arrow/control/error checks; do not change the renderer.
+
+```text
+Problem: Revised mockup validation, not rendered stance.
+Observed symptom: assert.strictEqual(-0,0) stopped remaining checks.
+Root cause: Object.is signed-zero distinction in a geometric-zero assertion.
+Evidence: footPose sign multiplication at the straight-front endpoint.
+Failed approaches: None.
+Corrective action: Test numeric angle tolerance; no product-source edit.
+Verification test: Actual revised HTML endpoints, live swaps/arrows and no browser errors.
+Related files/components: transition-cue-v3.html, ephemeral browser check.
+Remaining uncertainty: Parent verification pending below; human approval and real runtime acceptance pending.
+```
+
+## Parent verification — 2026-12-03 23:26 ET
+
+PASS on the final revised HTML in actual Chromium/SwiftShader:12world states,7large SVG sheet cards,1001morph phases×384points per hand, all theme containment bounds, opposite foot travel and straight-front/outward-rear endpoint angles. Max mode radius2.7772 and footprint radius2.2999 are inside the Aqua radius3.64, with conservative scaled checks for the other shapes. The planeZ−20.2 is behind illustrative notesZ−16. The one texture allocation is4,194,304bytes.
+
+Live left/right arrows each exercised85frames across the home/out/back cycle; live stance exercised298frames across both swaps. All reached below0.05 and above0.95 and moved in both directions. Native mode button, slider and theme selector passed. Zero page/console errors and zero WebGL error in all12states. Parent inspected the large icon sheet and saber/glove captures. Design and installed-product acceptance are still pending.
+
+The parent run first reached the control check and Playwright rejected range-fill string `.5` as malformed. A range input's canonical value is `0.5`; rerunning with that value passed every check. This and signed zero were test-value issues: no renderer/source change was needed. The earlier unrun checks are now covered by this final pass.
+
+## Superseded proposal 2
 
 Derrick19:05 replaced v1 with a real 3D element: Aqua uses a large circle behind the farthest note-spawn distance, with NO TEXT on the cue. Two crossed sabers animate into paired gloves and back. Lane and stance cues use the same icon-only language. His19:10 refinement requires lane arrows to point toward the new lane and move toward it and back repeatedly.
 

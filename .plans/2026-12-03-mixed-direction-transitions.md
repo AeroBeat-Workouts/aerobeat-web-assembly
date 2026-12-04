@@ -1,13 +1,14 @@
 # AeroBeat musical detection, Mixed Mode and directional lanes
 
 **Date:** 2026-12-03
-**Revision:** 3 — Derrick's16:32 audio/direction decisions and18:40 shared cue design, relayed by Coordinator43415
-**Status:** Audio export, variant planner and shared frame are source-ready. Cue mockup awaits approval. Package/runtime integration and product acceptance remain pending.
+**Revision:** 4 — includes the19:38 isolated-runtime approval and Derrick's19:39/19:42 icon feedback
+**Status:** Non-UI Mixed coordinator f5eec26 and final v3 icon/footprint mockup are source/browser verified. Backend generation packaging handed back62e9561+52ec2fec. V3 publication/human review and real assembled feature acceptance remain pending (0/6).
+**Active owners:** Both bounded coders finished; parent reviewed and ran actual checks. Coordinator source is pushed to review/authored-mixed-coordinator from approved49c1c242; C19 received final hunks for merge after Infinite. V3 HTML plus13captures are ready for publisher6364 at the same review URL. No shared Infinite checkout, collision geometry or runtime UI was edited.
 **Owner:** Task Lead session-71ffe928-8498-46be-9215-f39fd4eb9f07
 **Coordinator:** pico / session-43415b9f-d800-4133-977e-393b093a76a8
 **Beads:** aerobeat-web-assembly-vzbl (feature),87nja (analyzer),dtsy4 (variant planner); claimed
 **Current decision:** Proper backend audio analysis feeds deterministic baked plans shared by Mixed, VR lanes and VR knees. No per-athlete runtime detection.
-**Next acceptance check:** Validate safe variant planning against exported analysis and canonical authored timing, then integrate through the owning authoring/backend pipeline. Preserve explicit musical-review and product acceptance gaps.
+**Next acceptance check:** Publish final v3 through bsgen6364, verify the same public URL, then obtain Derrick's design decision before any runtime UI. Coordinator f5eec26 passed focused regression, full npm test (new regression wired in) and existing Chromium SDK runner. The final mockup passed12states,7icon cards,1001phase containment, live arrows/footprints and native controls with zero page/console errors. Backend2's actual retained304ea sidecar passed the paired public validator:5bindings and0safe cuts in all3variants under TEST policy, not switching acceptance. Runtime/client sidecar loading still needs owner integration. Restart resume point: collect6364 publication, verify public v3, consume C19 integration response; preserve the UI/Infinite gates.
 **Dependencies:** Backend Lead2e5a42381 owns analyzer export (f89d2bc) AND generator/schema packaging, confirmed by Coordinator19:05; he accepted plannerbfb6fef. Bsgen6364dc40 owns deploy/AWS and publishing the mockup, not the new generation hook. VR Leadc19cd218 owns Boxing/runtime and knees; Integration Lead4672642e owns menu selection; Coordinator owns review/hardware allocation.
 
 ## Approved direction and input policy
