@@ -1811,6 +1811,22 @@ async function round5FirstVertical(J) {
       return { ...(source ? { playlistId: p.id, playlistSource: source } : {}), songKeys };
     });
     must(`${J.j} Issue has genuine canonical selected identifiers`, Boolean(issueContext?.songKeys.length || issueContext?.playlistId));
+    // A42's actual locked-theme selection opened Premium and muted Issue. Close
+    // only that observed flat interruption, through its real native control.
+    if (J.j === 'round5-first-vertical' && !vrMode && await ev(() => {
+      const parts = [...window.__integration.round5.kit.items];
+      return ['premium-tip', 'premium-close'].every((key) => parts.some((p) => p.key === key && p.alive && !p.removing && !p.hidden && p.want === 1));
+    })) {
+      await select('premium-close');
+      must(`${J.j} native Premium close retires modal and restores Issue availability`, await until(page, () => {
+        const x = window.__integration, parts = [...x.round5.kit.items];
+        const modal = parts.some((p) => ['premium-dim', 'premium-tip', 'premium-close', 'premium-upgrade'].includes(p.key) && p.alive);
+        const p = parts.find((p) => p.key === 'playlist-issue' && p.alive && !p.removing && !p.hidden);
+        const registration = x.menu.hands.targets.find((t) => t.name === p?.id);
+        return !modal && !x.menu.moving && p?.show >= 0.99 && p.want === 1 && !p.disabled
+          && p.target?.live === true && registration?.disabled === false && Boolean(x.menu.hands.targetsOnScreen()[p.id]);
+      }));
+    }
     await select('playlist-issue'); await target('issue-back'); await snapshot('issue');
     await select('issue-back'); must(`${J.j} Issue Back returns to the same playlist`, await route('preview') && await ev((id) => window.__integration.round5.playlistId === id, selectedPlaylistId));
     for (const category of ['offensive', 'broken', 'copyright', 'other']) {
