@@ -70,3 +70,22 @@ The384 retained native samples confirm **dwell selection before the driver's lat
 C4 expressly removed the Backend-freeze prerequisite for this **guest/no-auth/no-write** check. Public`GET /v1/health` at23:21:29Z actually returned400`invalid_request`/no route and no version header (`apigw-requestid:H1PrAgggoAMEc2g=`). The service does not self-identify its version in that read. Backend confirmed there is **no existing health/version route or version header**, so do not add an endpoint or a new gate. Its timestamped18:49 AWS readback reports ActiveSuccessful service4690541/vendor1a81875/template62, ZIP SHA`UmoXWPzCL9SSmcxgqZ2Vow8UzmdY15EK+ayWnjvIUsk=`. Keep the actual400/request ID alongside that explicitly owner-reported metadata; the UI result itself does not prove the deployment pin.
 
 Resources were returned **before analysis**: independent SSH18:23:52 proved exact owner1671420/browser1671432 absent, own guest5 unit inactive/dead/not-found/MainPID0/no cgroup and remote34601/5173 plus Pico43927/5297 absent. Native claim`c6abd891083f4ed2bb7780f5d8ffd2ad` released18:24:20; Center completion18:24:39; logs first read18:24:59. Jobs92(normal deliberate143),95(owned tunnel SIGTERM),101(actual driver0) are collected. No live process/context/server/tunnel/claim or token remains; no replay or fixture write occurred.
+
+### Actual corrected returning-account run:19:36
+
+The unchanged c0b/X_Yyermn product, renderer445, with corrected driver8f156e4e (run metadata HEAD687d0a58) passed all **161/161 functional steps** across four serial contexts:
+
+| Actual capture directory under `.tmp/integration-e2e/` | Existing identity / mode | Steps | Seconds |
+|---|---|---:|---:|
+| `local-20261204-003658` | free / flat |22/22|50|
+| `local-20261204-003749` | paid / flat |52/52|137|
+| `local-20261204-004008` | free / IWER |21/21|45|
+| `local-20261204-004053` | paid / IWER |66/66|101|
+
+Actual normal provider authentication reached Home with completed existing identities and correct server tiers. Both flat runs used the recorded camera and production CV. Paid Options exercised Fixed levels1–5; a genuine switch to the existing free identity cleared Fixed, restored Automatic and locked the paid control without starting gameplay. VR used actual IWER ray hover and completed triggers. All route/world assertions and page-error checks passed. Parent viewed free flat Home and paid IWER Fixed3 PNGs; the latter is not black. This is local-built functional proof, **not physical Quest, full first-vertical, golden/fidelity or public-release acceptance**.
+
+The fresh free-IWER Setup entry also exercised the corrected mouse-dwell branch before entering XR: actual`setup-vr#0:2` consumption/route retirement was recorded at browser22500ms/epoch1796344833164; Node marked`native-dwell-consumed`11ms later and skipped that obsolete click. Only the separate Enter VR click remains in that run's trusted click record. Thus the new branch has actual affected-boundary proof, not just VM coverage. The four histories retain321/500/231/500 samples; capped histories do not prove every later transition, and source tests—not those capped logs—cover latch behavior past the cap. The final read/click gap remains asynchronous; no atomic dispatch guarantee is claimed.
+
+The new Backend19:33–57 freeze/auth GO was explicit, with19:24 owner-reported AWS ActiveSuccessful4690541/vendor1a81875/template62 and the same ZIP SHA above. Fresh helper tokens stayed in Pico memory and the intended provider browser. No profile/role/rights/global-notification write or Play occurred. No token was reused or stored on Spark.
+
+All compute was returned early **before result analysis**: independent SSH19:44:40 proved exact owner1788465/browser1788484 absent, unit`aerobeat-round5-4672642e-auth6-owner.service` not-found/inactive/dead/MainPID0/no cgroup, remote41263/5173 and Pico43927/5297 refused. Native claim`054f3112db664807b5545b82f2603463` released19:45:04; Center completion19:45:15; first product log read19:45:45. Jobs78(deliberate143),80(owned tunnel SIGTERM),83(driver0) are collected. The freeze ended early; no live claim/browser/server/tunnel/context/token remains. Raw log:`.tmp/013-auth6-capture.log`; summary:`.tmp/013-auth6-trace-summary.json`; independent cleanup:`.tmp/013-auth6-cleanup.log`.
