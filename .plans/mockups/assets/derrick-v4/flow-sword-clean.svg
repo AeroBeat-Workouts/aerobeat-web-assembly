@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-0.4 -2.75 0.8 5.5">
+  <!-- Clean redraw of Derrick's filled flow-sword-3: rounded beam, compact collar, narrower rounded pommel. Coordinates are upright in the cue's y-up space. -->
+  <g transform="scale(1,-1)" fill="#fff">
+    <path d="M -.19 -2.46 Q -.19 -2.65 0 -2.65 Q .19 -2.65 .19 -2.46 L .19 -1.76 L .29 -1.76 L .29 -1.36 L .155 -1.36 L .155 2.42 Q .155 2.65 0 2.65 Q -.155 2.65 -.155 2.42 L -.155 -1.36 L -.29 -1.36 L -.29 -1.76 L -.19 -1.76 Z"/>
+  </g>
+</svg>

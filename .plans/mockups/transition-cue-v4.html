@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AeroBeat transition cue · v4 timing review</title>
 <style>:root{--left:#39dcff;--right:#ff639c;--field:#101c2c;color:var(--left);background:var(--field);font:15px Arial,sans-serif}*{box-sizing:border-box}body{margin:0;padding:24px}header,nav,main,footer{max-width:1360px;margin:auto}h1{font-size:23px;margin:0 0 8px}p{margin:7px 0;line-height:1.45}small{opacity:.8}nav{display:flex;gap:8px;flex-wrap:wrap;margin:18px auto 12px}button,select{background:var(--field);color:var(--left);border:1px solid var(--left);border-radius:6px;padding:10px;font:inherit}button[aria-pressed=true]{background:var(--left);color:var(--field)}label{display:inline-flex;align-items:center;gap:8px}canvas{display:block;width:100%;aspect-ratio:16/9;border:1px solid var(--left)}footer{padding-top:12px}strong{color:var(--right)}#error{display:none}input{accent-color:var(--right)}#timings{gap:12px 20px}#timings label{flex-wrap:wrap}#timings input{width:110px;background:var(--field);color:var(--left);border:1px solid var(--left);border-radius:6px;padding:8px;font:inherit}#timings output{font-variant-numeric:tabular-nums}@media(max-width:700px){body{padding:10px}h1{font-size:20px}}</style>
-<header><h1>Icon-only world-space cue · v4 timing review</h1><p>Aqua: one large circular element behind the farthest note-spawn point. No lettering, numbers or countdown on the element.</p><small>Private timing candidate — do not publish. All existing icon shapes are provisional v3 artwork; Derrick's SVGs are pending. World-space WebGL mockup, not the production renderer. Theme shapes/colours below are design proposals. One dynamic icon texture; no humans/animals.</small></header>
+<header><h1>Icon-only world-space cue · v4 timing review</h1><p>Aqua: one large circular element behind the farthest note-spawn point. No lettering, numbers or countdown on the element.</p><small>Private artwork and timing candidate. Derrick's supplied glove, footprint and arrow; clean filled saber redraw from his reference. World-space WebGL mockup, not the production renderer. Theme shapes/colours below are design proposals. One dynamic icon texture; no humans/animals.</small></header>
 <nav aria-label="Design controls outside the game view"><select id="theme" aria-label="Theme styling proposal"><option value="aqua">Aqua · circular</option><option value="winter">Winter Holidays · ice hexagon</option><option value="newyear">New Year's · faceted diamond</option></select><button data-state="mode">Saber ↔ glove morph</button><button data-state="left">Lane left</button><button data-state="right">Lane right</button><button data-state="stance">Stance icon proposal</button><button id="play">Pause motion</button><label>Morph frame <input id="phase" type="range" min="0" max="1" step=".01" value="0"></label></nav>
 <nav id="timings" aria-label="Independent live animation durations"><label for="mode-duration">Mode morph · one-way duration <input id="mode-duration" type="number" min="1" step="1" value="2400" aria-describedby="mode-duration-value"><output id="mode-duration-value" for="mode-duration">2400 ms</output></label><label for="arrow-duration">Lane arrow · out + back cycle <input id="arrow-duration" type="number" min="1" step="1" value="950" aria-describedby="arrow-duration-value"><output id="arrow-duration-value" for="arrow-duration">950 ms</output></label><label for="stance-duration">Stance swap · one-way duration <input id="stance-duration" type="number" min="1" step="1" value="2400" aria-describedby="stance-duration-value"><output id="stance-duration-value" for="stance-duration">2400 ms</output></label></nav>
 <main><canvas id="world" width="1360" height="765" aria-label="3D playfield: large icon-only transition element behind note-spawn distance"></canvas><p id="error">WebGL unavailable: this view cannot be previewed here.</p></main>
-<footer><p><strong>Timing:</strong> enter a positive whole number of milliseconds; smaller values move faster. Mode and stance durations cover one endpoint to the other; their return trip takes the same duration. Arrow duration covers the entire home → destination → home cycle. Each setting changes only its own animation, live, preserving its current cycle position. Pause freezes all motion; the manual morph frame sets the mode/stance pose while paused.</p><p><strong>Motion:</strong> crossed saber SVG contours interpolate into paired boxing-glove contours, then reverse. Handles remain separated; each saber has a crossguard. Lane arrows point toward the destination and move toward it and back repeatedly while visible.</p><p><strong>Stance proposal:</strong> footprint SVGs swap orthodox ↔ southpaw: one foot moves forward as the other moves back. The front foot points straight forward; the rear foot turns slightly outward. This is a manual design illustration, not an existing stance rule or trigger. All icon shapes remain provisional pending Derrick's SVGs; timing is for live review.</p><p>The ring and single textured icon plane are in the same 3D scene, beyond the farthest notes—not a screen overlay. Other themes restyle that one element; they do not add another cue. Example palette values stand in for theme noteColors/playfieldColor. GPU icon texture: one reused 1024² RGBA allocation, 4 MiB, no mipmaps (within the existing 96 MiB texture budget); CPU canvas: 4 MiB. Original self-authored SVG paths, MIT licensed; no external assets or dependencies. No camera/world rotation is driven by the cue.</p></footer>
+<footer><p><strong>Timing:</strong> enter a positive whole number of milliseconds; smaller values move faster. Mode and stance durations cover one endpoint to the other; their return trip takes the same duration. Arrow duration covers the entire home → destination → home cycle. Each setting changes only its own animation, live, preserving its current cycle position. Pause freezes all motion; the manual morph frame sets the mode/stance pose while paused.</p><p><strong>Motion:</strong> crossed saber SVG contours interpolate into paired boxing-glove contours, then reverse. Handles remain separated; each filled rounded beam has a compact collar and narrower rounded pommel. Lane arrows point toward the destination and move toward it and back repeatedly while visible.</p><p><strong>Stance proposal:</strong> footprint SVGs swap orthodox ↔ southpaw: one foot moves forward as the other moves back. The front foot points straight forward; the rear foot turns slightly outward. This is a manual design illustration, not an existing stance rule or trigger. Supplied forefoot and heel remain separate; timing is for live review.</p><p>The ring and single textured icon plane are in the same 3D scene, beyond the farthest notes—not a screen overlay. Other themes restyle that one element; they do not add another cue. Example palette values stand in for theme noteColors/playfieldColor. GPU icon texture: one reused 1024² RGBA allocation, 4 MiB, no mipmaps (within the existing 96 MiB texture budget); CPU canvas: 4 MiB. Artwork supplied by Derrick, with the requested clean saber redraw. Source geometry is embedded; no external fetches or dependencies. No camera/world rotation is driven by the cue.</p></footer>
 <style>#icon-sheet{max-width:1360px;margin:28px auto 0;padding:20px;background:var(--field);border:1px solid var(--left)}#icon-sheet h2{margin:0 0 8px}.icon-grid{display:grid;gap:14px;grid-template-columns:repeat(4,1fr)}.morph-grid{grid-template-columns:repeat(3,1fr);margin-top:14px}.icon-card{margin:0;background:var(--field);border:1px solid var(--left);padding:10px;text-align:center}.icon-card figcaption{font-size:17px;font-weight:bold;padding:4px}.icon-card svg{display:block;width:100%;height:250px;background:var(--field)}@media(max-width:700px){.icon-grid{grid-template-columns:repeat(2,1fr)}.icon-card svg{height:200px}}</style>
-<section id="icon-sheet" aria-label="Large static SVG icon sheet"><h2>Icon sheet · provisional v3 shapes</h2><p>Same path data and sampled contours as the world cue, enlarged on a plain contrast backing. All shapes are provisional pending Derrick's SVGs. Footprints are explicitly authorised symbols, not a human/animal scene. Labels are outside the world cue.</p><div id="static-icons" class="icon-grid"></div><div id="morph-icons" class="icon-grid morph-grid"></div></section>
+<section id="icon-sheet" aria-label="Large static SVG icon sheet"><h2>Icon sheet · supplied v4 artwork</h2><p>Same path data, transforms, separate subpaths and interpolated contours as the world cue, enlarged on a plain contrast backing. Footprints are explicitly authorised symbols, not a human/animal scene. Labels are outside the world cue.</p><div id="static-icons" class="icon-grid"></div><div id="morph-icons" class="icon-grid morph-grid"></div></section>
 <script>
 const canvas=document.querySelector('#world'),gl=canvas.getContext('webgl',{antialias:true,alpha:false,preserveDrawingBuffer:true});
 if(!gl){document.querySelector('#error').style.display='block';throw Error('WebGL unavailable');}
@@ -35,51 +35,71 @@ function polygon(r,n=64,stretch=1){return Array.from({length:n},(_,i)=>[r*Math.s
 function rect(w,h,center,depth,color,angle=0){prism([[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]],center,depth,color,angle);}
 const cue=[0,4.15,-21];
 function surface(){const n=theme==='winter'?6:theme==='newyear'?4:72,rot=theme==='winter'?Math.PI/6:0;prism(polygon(4.2,n),cue,.65,tint(palette[0],.65),rot);prism(polygon(3.93,n),[0,cue[1],cue[2]+.38],.12,palette[2],rot);prism(polygon(3.72,n),[0,cue[1],cue[2]+.47],.04,tint(palette[0],.3),rot);prism(polygon(3.64,n),[0,cue[1],cue[2]+.51],.04,palette[2],rot);}
-// Original self-authored SVG icon paths. No third-party assets.
-// SPDX-License-Identifier: MIT
-// Copyright (c) 2026 AeroBeat contributors
-// Permission is hereby granted, free of charge, to any person obtaining a copy
-// of this software and associated documentation files (the "Software"), to deal
-// in the Software without restriction, including without limitation the rights
-// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
-// of the Software, and to permit persons to whom the Software is furnished to
-// do so, subject to the following conditions:
-// The above copyright notice and this permission notice shall be included in all
-// copies or substantial portions of the Software.
-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-// SOFTWARE.
-// Closed contours share winding/start (cuff/pommel lower-left), sampled at equal
-// arc-length intervals. Every displayed intermediate is point interpolation,
-// not a crossfade, shrinking primitives, or an equipment collider.
+// Derrick's supplied artwork is embedded so the publisher still needs one HTML file.
+// Source transforms and separate subpaths are retained; the saber is the requested
+// clean redraw of filled flow-sword-3, also saved as flow-sword-clean.svg.
+// Every intermediate silhouette is contour interpolation, never an opacity blend.
 const svgNS='http://www.w3.org/2000/svg',samples=384;
-const saberPath='M -.17 -2.45 L .17 -2.45 Q .26 -2.40 .23 -2.23 L .15 -2.18 L .15 -1.24 L .64 -1.24 L .68 -1.02 L .15 -.98 L .15 2.22 L 0 2.72 L -.15 2.22 L -.15 -.98 L -.68 -1.02 L -.64 -1.24 L -.15 -1.24 L -.15 -2.18 L -.23 -2.23 Q -.26 -2.40 -.17 -2.45 Z';
-// Outward knuckle dome, inward folded thumb, narrowed wrist and stitched cuff.
-const glovePath='M -.62 -1.55 L .54 -1.55 L .59 -.91 Q .69 -.75 .75 -.53 Q 1.12 -.39 1.14 .02 Q 1.16 .39 .91 .56 Q .72 .66 .60 .48 L .48 .27 Q .61 .85 .49 1.19 Q .35 1.61 -.15 1.69 Q -.72 1.80 -1.00 1.44 Q -1.20 1.19 -1.18 .70 L -1.11 -.03 Q -1.07 -.53 -.75 -.87 L -.62 -1.55 Z';
+const saberPath='M -.19 -2.46 Q -.19 -2.65 0 -2.65 Q .19 -2.65 .19 -2.46 L .19 -1.76 L .29 -1.76 L .29 -1.36 L .155 -1.36 L .155 2.42 Q .155 2.65 0 2.65 Q -.155 2.65 -.155 2.42 L -.155 -1.36 L -.29 -1.36 L -.29 -1.76 L -.19 -1.76 Z';
+const gloveSource={matrix:[.51801,-.51801,.51801,.51801,-9.17666,256.23149],paths:[
+`M313.74 0.08 C320.28 0.08 326.83 0.08 333.37 0.08 C336.17 1.92 341.48 1.51 344.82 2.31 C353.17 4.33 361.41 6.79 369.36 10.07
+C395.16 20.73 419.4 38.39 437.75 59.51 C452.91 76.97 465.97 96.38 474.86 117.74 C481.89 134.64 486.42 151.91 489.77 169.95
+C491.96 181.75 491.93 194.32 491.2 206.26 C487.43 267.86 449.54 317.26 407.2 359.28 C392.25 374.11 377.86 390.75 360.61 402.9
+C343.34 415.07 321.9 420.97 300.89 421.2 C281.78 421.41 267.94 415.65 249.61 425.24 C240.69 429.9 233.82 437.88 226.76 444.87
+C212.76 458.74 198.58 472.47 184.58 486.38 C177.94 492.97 171.38 500.98 163.29 505.78 C159.34 508.12 154.74 509.96 150.23 510.87
+C147.85 511.34 145.34 511.12 143.05 511.92 C142.58 511.92 142.1 511.92 141.63 511.92 C135.11 509.89 129.26 510.24 122.88 506.7
+C111.32 500.26 102.97 488.53 93.75 479.25 C76.51 461.89 59.88 443.91 42.82 426.39 C27.63 410.78 15.34 397.25 22.16 373.45
+C25.41 362.1 33.97 354.32 41.72 345.88 C59.4 326.64 82.91 307.95 85.91 280.31 C88.16 259.6 78.3 245.37 77.08 225.61
+C74.77 188.29 85.82 148.16 107.79 117.86 C119.36 101.91 133.28 86.95 153.14 82.26 C161.73 80.22 172.44 81.11 180.66 84.2
+C186.35 86.35 192.58 91.83 197.18 95.76 C210.32 106.98 222.69 118.71 234.48 131.41 C241 138.42 247.68 145.5 253.24 153.3
+C259.94 162.7 266.84 172.86 268.78 184.47 C274.1 216.29 236.01 241.77 207.84 241.86 C199.6 241.88 191.29 240.06 184.18 235.9
+C180.9 233.98 178.03 230.35 174.64 228.93 C169.45 232.81 164.26 236.69 159.08 240.57 C160.1 244.69 170.54 251.3 174.32 253.27
+C187.64 260.21 202.95 263.09 218.03 260.72 C222.49 260.02 226.99 259.08 231.31 257.79 C234 256.99 236.87 255.16 239.64 255.06
+C262.45 282.15 293.2 299.15 327.54 306.14 C335.56 307.78 349.96 310.37 357.77 308.37 C357.75 301.67 357.73 294.96 357.71 288.26
+C348.14 287.3 338.71 287.68 329.17 285.94 C310.07 282.46 292.1 273.72 276.56 262.3 C272.11 259.02 259.49 249.09 257.67 244.31
+C260.47 240.69 265.33 237.99 268.72 234.82 C276.36 227.66 283.11 218.7 286.76 208.88 C300.27 172.58 269.38 137.96 246.16 113.66
+C239.58 106.79 233.04 99.53 225.81 93.33 C220.78 89.03 215.99 84.38 210.76 80.32 C207.6 77.86 203.34 75.39 200.93 72.24
+C203.18 66.29 213.89 56.28 218.66 51.51 C237.05 33.09 259.32 18.76 283.37 9.13 C290.31 6.35 297.67 3.99 304.92 2.13 C307.53 1.45 311.58 1.57 313.74 0.08 Z`,
+'M122.27 342.21C117.52 346.98 112.76 351.76 108.01 356.53C128.5 376.91 149 397.3 169.5 417.68C174.02 412.8 178.54 407.93 183.06 403.05C162.8 382.77 142.53 362.49 122.27 342.21Z',
+'M95.15 370.3C90.44 375.06 85.72 379.82 81 384.58C101.46 404.95 121.92 425.32 142.38 445.68C146.92 440.9 151.46 436.12 156 431.34C135.72 411 115.43 390.65 95.15 370.3Z']};
 function resample(d,count=samples,closed=true){const path=document.createElementNS(svgNS,'path');path.setAttribute('d',d);const length=path.getTotalLength();return Array.from({length:count},(_,i)=>{const p=path.getPointAtLength(length*i/(closed?count:count-1));return [p.x,p.y];});}
-// Footprint: broad forefoot/toe, inward arch and narrower rounded heel.
-const footPath='M -.23 -1.12 Q -.49 -1.04 -.45 -.65 L -.36 -.16 Q -.28 .10 -.45 .39 Q -.62 .79 -.38 1.08 Q -.14 1.36 .21 1.22 Q .55 1.11 .55 .70 Q .56 .30 .28 -.04 Q .13 -.29 .28 -.65 Q .44 -1.11 .13 -1.17 Q -.08 -1.22 -.23 -1.12 Z';
-const arrowPath='M -1.65 -.29 L .20 -.29 L .20 -1.02 L 1.55 0 L .20 1.02 L .20 .29 L -1.65 .29 Z';
-const saberLocal=resample(saberPath),gloveLocal=resample(glovePath),footLocal=resample(footPath),arrowLocal=resample(arrowPath);
+// The heel's original relative moveto is made absolute after its closed forefoot.
+// Each disconnected component is sampled separately: no filled connecting bridges.
+const footPaths=[
+'m 82.487094,0.22818741 c 7.95,-0.38 15.59,0.29 23.340006,1.99999999 46.87,10.3399996 65.18,62.0399996 69.63,104.4200026 1.04,9.92 1.46,20.27 0.39,30.22 -1.25,11.73 -2.91,23.28 -6.29,34.57 -4.89,16.31 -9.02,32.83 -13.94,49.13 -2.57,8.5 -4.24,17.19 -14.31,19.41 -7.16,1.58 -19.44,0.2 -27.12,0.2 -19.240006,0.01 -38.500006,0.15 -57.740006,0.03 -9.06,-0.05 -21.9,2.7 -29.01,-4.22 -4.02,-3.91 -5,-9.44 -6.35,-14.64 -3.1,-11.86 -6.77,-23.57 -10.05,-35.38 -3.7999993,-13.64 -8.5199993,-27.4 -9.6999993,-41.66 -0.87000002,-10.55 -1.63000002,-21.16 -0.95000002,-31.78 C 3.0070947,72.068187 18.587094,22.528187 59.327094,5.9481874 c 7.25,-2.95 15.26,-5.33999999 23.16,-5.71999999 z',
+'M 37.097094,280.30819 c 9.16,-1.52 19.65,-0.23 28.93,-0.14 16.05,0.16 32.11,0 48.160006,0.01 8.53,0 23.1,-2.08 30.42,2.29 7.78,4.64 7.7,12.79 7.7,20.83 0,15.02 -1.27,28.8 -9.11,41.9 -26.89,44.91 -96.160006,39.69 -114.720006,-9.7 -4.27,-11.33 -4.16,-22.57 -4.23,-34.53 -0.05,-8.95 2.36,-18.92 12.85,-20.66 z'];
+const arrowSource={matrix:[.61095,.61095,-.61095,.61095,260.18947,-39.75283],path:
+'M290.64 179.78C293.16 184.73 301.54 191.19 305.71 195.32C317.05 206.56 328.36 217.85 339.61 229.19C375.3 265.16 410.74 301.52 447.13 336.77C467.62 356.62 491.66 376.46 480.27 408.47C478.56 413.26 476.22 417.82 472.97 421.78C465.18 431.25 455.6 439.44 447 448.17C432.85 462.53 418.79 481.1 397.21 482.87C375.15 484.68 363.07 473.5 348.7 459.05C340.77 451.08 332.85 443.1 324.85 435.2C292.87 403.64 260.84 372 229.44 339.86C218.19 328.35 206.67 317.12 195.32 305.71C190.54 300.9 185.78 294.74 180.25 290.86C178.05 291.55 176.15 294.19 174.53 295.87C170.33 300.23 165.97 304.45 161.67 308.72C146.43 323.87 131.45 339.29 116.07 354.3C107.95 362.23 98.51 376.3 85.33 369.89C77.31 365.98 76.78 358.37 75.56 350.55C73.25 335.78 71.71 320.85 69.81 306.02C64.18 262.23 58.27 218.47 52.79 174.64C50.23 154.22 47.03 133.85 44.84 113.39C43.11 97.22 41.06 80.81 38.48 64.75C37.2 56.77 35.33 47.57 42.15 41.46C48.76 35.54 57.1 37.22 65.13 38.53C80.44 41.03 96.02 41.93 111.29 44.64C135.73 48.98 160.79 50.88 185.4 54.17C222.61 59.16 259.81 64.7 297.12 68.92C313.96 70.82 331.1 72.62 347.78 75.55C356.53 77.08 364.79 77.96 367.79 87.82C371.48 99.91 358.66 108.85 351.37 116.4C337.82 130.44 324.45 144.66 310.76 158.58C305.59 163.84 293.94 173.99 290.64 179.78Z'};
+function transformed([x,y],[a,b,c,d,e,f]){return [a*x+c*y+e,b*x+d*y+f];}
+const saberLocal=resample(saberPath);
+const gloveLocal=gloveSource.paths.map(d=>resample(d).map(v=>{const [x,y]=transformed(v,gloveSource.matrix);return [(x-256)*.008,(256-y)*.008];}));
+const footLocal=footPaths.map(d=>resample(d).map(([x,y])=>[(x-88.298415)*.0064,(188.026505-y)*.0064]));
+// Source is up in SVG space. A clockwise quarter-turn makes it point right.
+const arrowLocal=resample(arrowSource.path).map(v=>{const [x,y]=transformed(v,arrowSource.matrix);return [(256-y)*.0064,-(x-256)*.0064];});
 function footPose(sign,p){const rear=sign<0?p:1-p;return {x:sign*.91,y:sign*.72*(2*p-1),angle:-sign*.32*rear};}
 function footPoint([x,y],sign,p){const pose=footPose(sign,p),a=pose.angle;return [pose.x+Math.cos(a)*(-sign*x)-Math.sin(a)*y,pose.y+Math.sin(a)*(-sign*x)+Math.cos(a)*y];}
 function swordPoint([x,y],sign){const a=sign*.62;return [Math.cos(a)*x-Math.sin(a)*y,Math.sin(a)*x+Math.cos(a)*y];}
-function glovePoint([x,y],sign,stanceShift=0){return [sign*1.28-sign*x*.82,y*.94+stanceShift];}
-function gloveContour(sign){let points=gloveLocal.map(p=>glovePoint(p,sign));if(sign>0){points.reverse();let start=0,best=Infinity;points.forEach(([x,y],i)=>{const d=Math.hypot(x-(1.28-.54*.82),y+1.55*.94);if(d<best){best=d;start=i;}});points=points.slice(start).concat(points.slice(0,start));}return points;}
-const outlines=[-1,1].map(sign=>({sign,saber:saberLocal.map(p=>swordPoint(p,sign)),glove:gloveContour(sign)}));
+function glovePoint([x,y],sign){return [sign*1.15-sign*x,y];}
+function area(points){return points.reduce((sum,[x,y],i)=>{const next=points[(i+1)%points.length];return sum+x*next[1]-y*next[0];},0);}
+// Match pommel/cuff bottom and beam/knuckle top, then sample each side by
+// arc length. This keeps the long thin beam from folding over the glove's thumb.
+function anchoredContour(points){let bottom=0;points.forEach((v,i)=>{if(v[1]<points[bottom][1])bottom=i;});points=points.slice(bottom).concat(points.slice(0,bottom));let top=0;points.forEach((v,i)=>{if(v[1]>points[top][1])top=i;});
+ function side(vertices){const lengths=[0];for(let i=1;i<vertices.length;i++)lengths.push(lengths[i-1]+Math.hypot(vertices[i][0]-vertices[i-1][0],vertices[i][1]-vertices[i-1][1]));let j=1;return Array.from({length:samples/2},(_,i)=>{const distance=lengths.at(-1)*i/(samples/2);while(j<lengths.length-1&&lengths[j]<distance)j++;const p=(distance-lengths[j-1])/(lengths[j]-lengths[j-1]);return vertices[j-1].map((v,k)=>v+(vertices[j][k]-v)*p);});}
+ return [...side(points.slice(0,top+1)),...side([...points.slice(top),points[0]])];}
+// Mirror the complete left-hand track for the right, preserving exact symmetry.
+const leftSaber=anchoredContour(saberLocal).map(v=>swordPoint(v,-1));
+let gloveOuter=gloveLocal[0].map(v=>glovePoint(v,-1));if(area(leftSaber)*area(gloveOuter)<0)gloveOuter.reverse();
+const leftGlove=anchoredContour(gloveOuter);
+const leftHoles=gloveLocal.slice(1).map(contour=>contour.map(v=>glovePoint(v,-1)));
+const outlines=[-1,1].map(sign=>{const mirror=([x,y])=>[-sign*x,y];return {sign,saber:leftSaber.map(mirror),glove:leftGlove.map(mirror),holes:leftHoles.map(contour=>contour.map(mirror)),anchor:mirror(swordPoint([0,-2.1],-1))};});
 function interpolate(a,b,p){return a.map(([x,y],i)=>[x+(b[i][0]-x)*p,y+(b[i][1]-y)*p]);}
-const gloveDetails=['M -.69 -.81 Q -.13 -1.01 .59 -.91','M -.64 -1.32 L .53 -1.32','M .60 .48 Q .37 .17 .49 -.20 Q .63 -.42 .75 -.53','M -1.03 .84 Q -.91 1.44 -.31 1.45'];
-const saberDetails=['M 0 -.91 L 0 2.22',...[-1.48,-1.72,-1.96].map(y=>`M -.14 ${y} L .14 ${y+.09}`)];
+function modeContours(outline,p){const {saber,glove,holes,anchor}=outline;return [interpolate(saber,glove,p),...holes.map(contour=>contour.map(([x,y])=>[anchor[0]+(x-anchor[0])*p,anchor[1]+(y-anchor[1])*p]))];}
+function pathData(contours){return contours.map(points=>points.map(([x,y],i)=>`${i?'L':'M'}${x.toFixed(5)} ${y.toFixed(5)}`).join(' ')+' Z').join(' ');}
 function renderIconSheet(){
- const d=points=>points.map(([x,y],i)=>`${i?'L':'M'}${x.toFixed(5)} ${y.toFixed(5)}`).join(' ');
- function line(points,stroke,opacity=1){return `<path d="${d(points)}" fill="none" stroke="${stroke}" stroke-width=".065" opacity="${opacity}"/>`;}
- function pair(p){return outlines.map(({sign,saber,glove})=>{const color=css(palette[sign<0?0:1]),back=css(palette[2]);return `<path d="${d(interpolate(saber,glove,p))} Z" fill="${color}" stroke="${back}" stroke-width=".105"/>`+gloveDetails.map(s=>line(resample(s,96,false).map(v=>glovePoint(v,sign)),back,p)).join('')+saberDetails.map(s=>line(resample(s,96,false).map(v=>swordPoint(v,sign)),back,1-p)).join('');}).join('');}
- const feet=[-1,1].map(sign=>`<path d="${d(footLocal.map(v=>footPoint(v,sign,0)))} Z" fill="${css(palette[sign<0?0:1])}"/>`).join('');
- const arrow=`<path d="${d(arrowLocal)} Z" fill="${css(palette[0])}" stroke="${css(palette[1])}" stroke-width=".12"/>`;
+ function shape(contours,color,stroke=css(palette[2]),width=.055){return `<path d="${pathData(contours)}" fill="${color}" fill-rule="evenodd"/><path d="${pathData([contours[0]])}" fill="none" stroke="${stroke}" stroke-width="${width}"/>`;}
+ const pair=p=>outlines.map(outline=>shape(modeContours(outline,p),css(palette[outline.sign<0?0:1]))).join('');
+ const feet=[-1,1].map(sign=>shape(footLocal.map(contour=>contour.map(v=>footPoint(v,sign,0))),css(palette[sign<0?0:1]))).join('');
+ const arrow=shape([arrowLocal],css(palette[0]),css(palette[1]),.08);
  function card(label,body){return `<figure class="icon-card"><figcaption>${label}</figcaption><svg xmlns="${svgNS}" viewBox="-3.2 -3.2 6.4 6.4" role="img" aria-label="${label}"><g transform="scale(1,-1)" stroke-linecap="round" stroke-linejoin="round">${body}</g></svg></figure>`;}
  document.querySelector('#static-icons').innerHTML=card('Crossed sabers',pair(0))+card('Boxing gloves',pair(1))+card('Footprints · orthodox',feet)+card('Lane arrow',arrow);
  document.querySelector('#morph-icons').innerHTML=[0,.5,1].map(p=>card(`Morph ${p}`,pair(p))).join('');
@@ -95,16 +115,12 @@ gl.attachShader(textureProgram,shader(gl.FRAGMENT_SHADER,'precision mediump floa
 gl.linkProgram(textureProgram);if(!gl.getProgramParameter(textureProgram,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(textureProgram));
 const texturePosition=gl.getAttribLocation(textureProgram,'p');
 function css(c){return `rgb(${c.map(v=>Math.round(v*255)).join(',')})`;}
-function trace(points,close=true){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));if(close)ctx.closePath();}
-function detail(d,transform,alpha){ctx.globalAlpha=alpha;trace(resample(d,96,false).map(transform),false);ctx.stroke();ctx.globalAlpha=1;}
+function trace(contours){ctx.beginPath();for(const points of contours){points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();}}
+function fillShape(contours,color,stroke=css(palette[2]),width=.055){trace(contours);ctx.fillStyle=color;ctx.fill('evenodd');trace([contours[0]]);ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();}
 function iconScale(){return theme==='aqua'?1:theme==='winter'?.90:.76;}
 function drawIcons(p,travel){ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,1024,1024);const scale=iconScale();ctx.setTransform(128*scale,0,0,-128*scale,512,512);ctx.lineJoin='round';ctx.lineCap='round';ctx.lineWidth=.075;
- if(state==='stance'){for(const sign of [-1,1]){trace(footLocal.map(v=>footPoint(v,sign,p)));ctx.fillStyle=css(palette[sign<0?0:1]);ctx.fill();ctx.strokeStyle=css(palette[2]);ctx.lineWidth=.105;ctx.stroke();}}else if(state==='mode')for(const {sign,saber,glove} of outlines){const shift=0,points=interpolate(saber,glove,p),c=palette[sign<0?0:1];trace(points);ctx.fillStyle=css(c);ctx.fill();ctx.strokeStyle=css(palette[2]);ctx.lineWidth=.105;ctx.stroke();
- ctx.strokeStyle=css(palette[2]);ctx.lineWidth=.065;
- const gp=v=>glovePoint(v,sign,shift),sp=v=>swordPoint(v,sign),ga=state==='stance'?1:p;
- gloveDetails.forEach(d=>detail(d,gp,ga));
- saberDetails.forEach(d=>detail(d,sp,1-p));
- }else {const direction=state==='left'?-1:1,x=direction*travel*.65;trace(arrowLocal.map(([a,b])=>[direction*a+x,b]));ctx.fillStyle=css(palette[0]);ctx.fill();ctx.strokeStyle=css(palette[1]);ctx.lineWidth=.12;ctx.stroke();}
+ if(state==='stance'){for(const sign of [-1,1])fillShape(footLocal.map(contour=>contour.map(v=>footPoint(v,sign,p))),css(palette[sign<0?0:1]));}else if(state==='mode')for(const outline of outlines){fillShape(modeContours(outline,p),css(palette[outline.sign<0?0:1]));
+ }else {const direction=state==='left'?-1:1,x=direction*travel*.65;fillShape([arrowLocal.map(([a,b])=>[direction*a+x,b])],css(palette[0]),css(palette[1]),.08);}
  gl.useProgram(textureProgram);gl.uniform2f(gl.getUniformLocation(textureProgram,'size'),canvas.width,canvas.height);gl.uniform1i(gl.getUniformLocation(textureProgram,'icon'),0);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,iconTexture);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,ink);
  // Single composited plane at Z=-20.2. Backing front=-20.47: no
  // coplanar/inter-saber depth surfaces. Canvas painter order fixes crossing.
@@ -112,7 +128,7 @@ function drawIcons(p,travel){ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,102
 }
 // Read-only sampler diagnostics use the actual displayed contours, including
 // tips, antialiased outline width and all stance/arrow extrema.
-window.sampleIconBounds=()=>{let maxRadius=0;for(let i=0;i<=1000;i++)for(const {saber,glove}of outlines)for(const [x,y]of interpolate(saber,glove,i/1000))maxRadius=Math.max(maxRadius,Math.hypot(x,y)+.06);let stanceRadius=0;for(let i=0;i<=1000;i++)for(const sign of [-1,1])for(const v of footLocal){const [x,y]=footPoint(v,sign,i/1000);stanceRadius=Math.max(stanceRadius,Math.hypot(x,y)+.06);}return {phases:1001,pointsPerHand:samples,maxRadius,stanceRadius,arrowRadius:2.45,innerCircleRadius:3.64,conservativeAllThemeInscribedRadius:3.64/Math.SQRT2,textureBytes:1024*1024*4,mipmaps:false,planeZ:-20.2,farthestNoteZ:-16};};
+window.sampleIconBounds=()=>{let maxRadius=0;for(let i=0;i<=1000;i++)for(const {saber,glove}of outlines)for(const [x,y]of interpolate(saber,glove,i/1000))maxRadius=Math.max(maxRadius,Math.hypot(x,y)+.06);let stanceRadius=0;for(let i=0;i<=1000;i++)for(const sign of [-1,1])for(const v of footLocal.flat()){const [x,y]=footPoint(v,sign,i/1000);stanceRadius=Math.max(stanceRadius,Math.hypot(x,y)+.06);}return {phases:1001,pointsPerHand:samples,maxRadius,stanceRadius,arrowRadius:Math.max(...arrowLocal.map(([x,y])=>Math.hypot(Math.abs(x)+.65,y)+.04)),innerCircleRadius:3.64,conservativeAllThemeInscribedRadius:3.64/Math.SQRT2,textureBytes:1024*1024*4,mipmaps:false,planeZ:-20.2,farthestNoteZ:-16};};
 function world(){const ground=[];for(let z=-2;z>=-27;z-=3)ground.push([-11,0,z],[11,0,z]);for(let x=-10;x<=10;x+=2)ground.push([x,0,-2],[x,0,-28]);mesh(ground,tint(palette[0],.17),gl.LINES);mesh([[-1.8,0,-2],[-1.8,0,-17],[1.8,0,-2],[1.8,0,-17]],tint(palette[0],.6),gl.LINES);for(const [x,y,z,side]of [[-.8,1.5,-16,0],[.8,1.6,-14,1],[-.9,1.2,-8,0],[.9,1.3,-5,1]])rect(.56,.56,[x,y,z],.4,palette[side],side?.12:-.12);if(state==='left'||state==='right'){const sign=state==='left'?-1:1;const segments=[];for(let d=4;d<19;d+=2)for(const edge of [-1.8,1.8])segments.push([edge+sign*d*.48,0,-d],[edge+sign*(d+1)*.48,0,-d-1]);mesh(segments,palette[1],gl.LINES);}}
 function render(time){advanceClocks(time);const p=fixed===null?cyclePose(state==='stance'?'stance':'mode'):fixed,travel=fixedMotion===null?cyclePose('arrow'):fixedMotion;gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(...tint(palette[2],.65),1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);surface();drawIcons(p,travel);world();document.querySelector('#phase').value=p;window.mockupFrame={theme,state,morph:p,arrowTravel:travel,textOnCue:false};requestAnimationFrame(render);}
 document.querySelector('#theme').onchange=e=>{theme=e.target.value;applyTheme();};document.querySelectorAll('button[data-state]').forEach(b=>b.onclick=()=>setState(b.dataset.state));function setState(s){state=['mode','left','right','stance'].includes(s)?s:'mode';document.querySelectorAll('button[data-state]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.state===state)));}
