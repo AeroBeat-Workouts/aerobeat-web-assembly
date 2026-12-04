@@ -1427,15 +1427,38 @@ async function round5FirstVertical(J) {
   };
   // Derive actual CSS viewport coordinates from the current native part's root.
   // Enabled targets additionally have to contain that point in hands' hit rectangle.
+  let betweenWaitCount = 0;
   const target = async (key, allowDisabled = false) => {
-    const ready = await until(page, ([key, allowDisabled]) => {
+    const waitId = !vrMode && key === 'between-pause' ? ++betweenWaitCount : null;
+    const ready = await until(page, ([key, allowDisabled, waitId]) => {
       const x = window.__integration, p = [...(x?.round5.kit?.items ?? [])].find((p) => p.key === key && p.alive && !p.removing && !p.hidden);
+      // Diagnostic only: first/changed samples plus the last existing poll, for
+      // the flat Pause/Resume waits. No extra polling or native-history changes.
+      if (waitId !== null && waitId <= 2) {
+        const waits = window.__round5BetweenReadiness ??= [];
+        let wait = waits.find((w) => w.id === waitId);
+        if (!wait) { wait = { id: waitId, samples: [], last: null, truncated: false }; waits.push(wait); }
+        const parts = [...(x?.round5.kit?.items ?? [])];
+        const part = p ?? parts.find((q) => q.key === key && q.alive && !q.removing) ?? parts.find((q) => q.key === key);
+        const g = x?.game?.graph?.gameplay?.getSnapshot?.();
+        const state = { route: x?.round5?.route ?? null, session: g?.session?.state ?? null,
+          countdown: { state: g?.countdown?.state ?? null, value: g?.countdown?.value ?? null },
+          moving: x?.menu?.moving ?? null, part: { id: part?.id ?? null, alive: part?.alive ?? null,
+            removing: part?.removing ?? null, hidden: part?.hidden ?? null, disabled: part?.disabled ?? null,
+            show: part?.show ?? null, want: part?.want ?? null, live: part?.target?.live ?? null } };
+        const signature = JSON.stringify(state), sample = { ms: performance.now(), ...state };
+        if (signature !== wait.signature) {
+          if (wait.samples.length < 32) wait.samples.push(sample); else wait.truncated = true;
+          wait.signature = signature;
+        }
+        wait.last = sample;
+      }
       // Visual reveal can finish before runtime's transition guard releases input.
       // The observed Allow miss had show=1 but live=false/menu.moving=true.
       return p && p.show >= 0.99 && p.want === 1 && !x.menu.moving
         && (typeof p.onSelect !== 'function' || p.target?.live === true)
         && (allowDisabled || !p.disabled);
-    }, [key, allowDisabled]);
+    }, [key, allowDisabled, waitId]);
     must(`${J.j} native part ${key} is ready`, ready);
     return ev(([key, allowDisabled]) => {
       const x = window.__integration, m = x.menu, p = [...x.round5.kit.items].find((p) => p.key === key && p.alive && !p.removing && !p.hidden);
@@ -1980,9 +2003,10 @@ async function round5FirstVertical(J) {
     await probe('final-or-failure').catch(() => {});
     if (vrMode) await trigger(0).catch(() => {});
     await world?.dispose();
-    const { events: rayEvents, attempt: lastAttempt } = await ev(() => { const o = window.__round5RayObservation; o?.dispose(); return { events: o?.events ?? [], attempt: o?.attempt ?? null }; }).catch(() => ({ events: [], attempt: null }));
+    const { events: rayEvents, attempt: lastAttempt, betweenReadiness } = await ev(() => { const o = window.__round5RayObservation; o?.dispose(); return { events: o?.events ?? [], attempt: o?.attempt ?? null,
+      betweenReadiness: (window.__round5BetweenReadiness ?? []).map(({ id, samples, last, truncated }) => ({ id, samples, last, truncated })) }; }).catch(() => ({ events: [], attempt: null, betweenReadiness: [] }));
     const cameraEvents = await ev(() => { const o = window.__round5CameraObservation; o?.dispose(); return [...(o?.events ?? []), ...(window.__round5ClickEvents ?? [])]; }).catch(() => []);
-    writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : accountOnly ? 'fixture-account-capture' : startupOnly ? 'startup-only' : 'first-vertical', cameraLaunch, cameraEvents, rayEvents, lastAttempt, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, inputAttempts, probes, popupChecks }, null, 2));
+    writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : accountOnly ? 'fixture-account-capture' : startupOnly ? 'startup-only' : 'first-vertical', cameraLaunch, cameraEvents, rayEvents, lastAttempt, betweenReadiness, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, inputAttempts, probes, popupChecks }, null, 2));
   }
 }
 
