@@ -4,7 +4,7 @@
 // Generated references have no known lens. Lock this reasoned camera, no search.
 const camera = { calibration:2, projection:'perspective', position:[0,1.65,-7], target:[0,1.65,0], fov:30, width:1024, height:1024 };
 export const cameras = { flow:camera, boxing:camera };
-export const defaultProfile = { flowElbow:.60, flowElbowY:1.94, flowWrist:.90, kneeSpread:.55, flowPelvisY:1.53, boxingPelvisY:1.59, flowFootStagger:.30, flowLeftFootYaw:1.05, flowRightFootYaw:1.30, boxingLeftFootYaw:1.10, boxingRightFootYaw:1.30, flowShoulderY:2.44, boxingShoulderY:2.58, boxingElbowY:2.155, boxingWristY:2.51 };
+export const defaultProfile = { flowElbow:.60, flowElbowY:1.94, flowWrist:.90, kneeSpread:.55, flowKneeZ:-.16, flowPelvisY:1.53, boxingPelvisY:1.59, flowFootStagger:.30, flowLeftFootYaw:1.05, flowRightFootYaw:1.30, boxingLeftFootYaw:1.10, boxingRightFootYaw:1.30, flowShoulderY:2.44, boxingShoulderY:2.58, boxingElbowY:2.155, boxingWristY:2.51 };
 export const defaultAnatomy = { headWidth:1,headHeight:1,chestWidth:1,waistWidth:1,hipWidth:1,hipHeight:1,armRadius:1,thighRadius:1,calfRadius:1,footWidth:1,footLength:1,kneeRadius:1,shoulderCapHeight:1,trapeziusRadius:1 };
 export const names = ['head','neck','torso','hips','left-thigh','left-shin','left-foot','right-thigh','right-shin','right-foot','left-upper-arm','left-forearm','left-hand','right-upper-arm','right-forearm','right-hand'];
 export function fixtureBones(pc, mode, input = {}, surface, solveArm) {
@@ -20,11 +20,13 @@ export function fixtureBones(pc, mode, input = {}, surface, solveArm) {
   const box = mode === 'boxing', head = [0,box?3.10:3.0,0], pelvis = [0,box?p.boxingPelvisY:p.flowPelvisY,0];
   pose(0,head,size(0));
   limb(1,[0,2.52,0],[0,head[1]-.24,0],size(1)[0],size(1)[2]);
-  pose(2,[0,2.05+(pelvis[1]-1.46),0],size(2));
+  // Production torso is the waist/chest limb: pelvis is .13 below waist,
+  // shoulders .11 below chest. Use the explicit anchors, not hip-only translation.
+  limb(2,[0,pelvis[1]+.13,0],[0,(box?p.boxingShoulderY:p.flowShoulderY)+.11,0],size(2)[0],size(2)[2]);
   pose(3,pelvis,size(3),0,180);
   for (let side=0;side<2;side++) {
     const sign=side===0?-1:1, leg=side===0?4:7, arm=side===0?10:13;
-    const hip=[sign*.20,pelvis[1]-.10,0], kneeX=sign*p.kneeSpread, kneeZ=box?-.08:-.16;
+    const hip=[sign*.20,pelvis[1]-.10,0], kneeX=sign*p.kneeSpread, kneeZ=box?-.08:p.flowKneeZ;
     const knee=[kneeX,hip[1]-Math.sqrt(Math.max(.01,.64**2-(kneeX-hip[0])**2-kneeZ**2)),kneeZ];
     const ankleX=sign*(box?.70:.57), ankleZ=!box&&side===0?-p.flowFootStagger:0;
     const ankle=[ankleX,knee[1]-Math.sqrt(Math.max(.01,.72**2-(ankleX-kneeX)**2-(ankleZ-kneeZ)**2)),ankleZ];
