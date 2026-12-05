@@ -2160,7 +2160,7 @@ async function checkSearchV2() {
   const initialDetail = (await part('search-detail'))?.text.join(' ');
   await change('search-result-1');
   ok((await searchState()).selected === 'search-2' && (await part('search-detail'))?.text.join(' ') !== initialDetail, 'native result selection updates the right detail panel');
-  ok((await part('search-workout'))?.text.includes('Workout') && (await part('search-detail'))?.text.some(t => /^\d+ min · \d+ songs?$/.test(t)), 'selected detail draws Workout CTA and total playlist length/song count');
+  ok((await part('search-workout'))?.text.includes('Select') && !(await part('search-workout'))?.text.includes('Workout') && (await part('search-detail'))?.text.some(t => /^\d+ min · \d+ songs?$/.test(t)), 'selected detail draws the Select CTA (not Workout) and total playlist length/song count');
   const bookmarkOff = await surface('search-bookmark');
   await change('search-bookmark');
   const bookmarkOn = await surface('search-bookmark');
@@ -2209,8 +2209,8 @@ async function checkSearchV2() {
   await page.keyboard.insertText('Little'); await page.keyboard.press('Enter'); await checkpoint();
   ok((await searchState()).query.search === 'Little' && (await rows('search-result-')).length === 1, 'native playlist/song search narrows actual results');
   const chosen = await page.evaluate(() => window.__ml.searchV2State.selected ?? window.__ml.searchV2Results()[0]?.id);
-  await step('search-workout', 'playlist');
-  ok(await screen() === 'playlist' && await page.evaluate(id => String(window.__ml.nav.params.id) === String(id), chosen), 'Search Workout CTA opens the selected playlist screen, never gameplay directly');
+  await step('search-workout', 'home-v2-preview');
+  ok(await screen() === 'home-v2-preview' && await page.evaluate(id => String(window.__ml.nav.params.id) === String(id), chosen), 'Search Select CTA opens the selected Playlist preview, never gameplay directly');
   await backToHome();
 }
 const L_isDark = h => { const n = parseInt(h.slice(1), 16), [r, g, b] = [n >> 16 & 255, n >> 8 & 255, n & 255]; return 0.2126 * r + 0.7152 * g + 0.0722 * b < 90; };
@@ -2275,34 +2275,89 @@ async function checkPalette() {
   ok(darkCover.min >= 4.5 && JSON.stringify(darkCover.cover) === JSON.stringify(lightCover.cover),
     `Dark uses the identical cover-title scrim with actual contrast >= 4.5: ${JSON.stringify({ min: darkCover.min, cards: darkCover.cards })}`);
 }
-async function checkMixedMode() {
-  for (const [input, placement] of [['vr', 'options'], ['vr', 'mixed'], ['webcam', 'options'], ['webcam', 'mixed']]) {
-    await setupV2();
-    await page.evaluate(([input, placement]) => { Object.assign(window.__ml.state, { input, account: 'premium', calibrated: true }); Object.assign(window.__ml.state.prefs, { mode: 'flow', turns: 'off', turnsPlacement: placement }); window.__ml.nav.go('playlist', { id: 'daily', from: 'home-v2', fromParams: { panel: 'home' } }); }, [input, placement]);
-    await checkpoint();
-    ok(['mode-flow', 'mode-boxing', 'mode-mixed'].every(Boolean) && !!await part('mode-mixed'), `${input}/${placement}: Preview offers Flow, Boxing and Mixed`);
-    await change('mode-mixed');
-    ok(await page.evaluate(() => window.__ml.state.prefs.mode === 'mixed') && (await part('play'))?.sub === 'Mixed', `${input}/${placement}: Mixed is selected natively and Play reads Mixed`);
-    const key = placement === 'mixed' ? 'preview-turns' : 'opt-turns';
-    if (placement === 'options') { ok(await part('preview-turns') === null, 'Options placement keeps the Preview free of Turns'); await step('options', 'options'); }
-    const t = await part(key);
-    ok(!!t, `${input}/${placement}: Lane changes control is shown in its placement`);
-    if (input === 'webcam') {
-      const greyed = await page.evaluate(k => [...window.__ml.kit.items].find(i => i.key === k && i.alive && !i.removing)?.greyed, key);
-      await change(key);
-      ok(greyed && await page.evaluate(() => window.__ml.state.prefs.turns === 'off'), 'webcam: Lane changes is greyed out and a press does not turn it on');
-      const r = await page.evaluate(k => { const i = [...window.__ml.kit.items].find(i => i.key === k && i.alive && !i.removing); const q = window.__ml.menu.hands.targetsOnScreen()[i.id]; return q && { x: (q.left + q.right) / 2, y: (q.top + q.bottom) / 2 }; }, key);
-      if (r) await page.mouse.move(r.x, r.y);
-      await page.waitForTimeout(400);
-      const tip = await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.key === 'v2-tooltip' && i.alive); return (window.__mlDrawnText.get(i?.canvas) ?? []).join(' '); });
-      ok(/need VR/.test(tip), `webcam: hover tooltip explains Lane changes need VR: ${tip}`);
-    } else {
-      await change(key);
-      ok(await page.evaluate(() => window.__ml.state.prefs.turns === 'gradual') && (await part(key))?.text.includes('Gradual'), `${placement}: native press switches Lane changes to Gradual`);
-    }
-    await page.evaluate(() => { window.__ml.state.input = 'webcam'; window.__ml.state.prefs.mode = 'flow'; window.__ml.state.prefs.turns = 'off'; });
-    await backToHome();
+async function checkPreviewV2() {
+  // Playlist preview (Derrick 13:38): Modifiers, Workout and the playlist, reached from Search.
+  await setupV2({}, 'premium');
+  await page.evaluate(() => {
+    const ml = window.__ml;
+    ml.state.input = 'vr';
+    Object.assign(ml.state.prefs, { mode: 'flow', useTheme: true });
+    Object.assign(ml.state.prefs.options, { obstaclesOff: false, oneHanded: false, seated: false, difficulty: 'auto' });
+    ml.state.prefs.modifiers = { lane: 'off', obstacles: true, noBombs: false, oneHanded: false, seated: false };
+    Object.assign(ml.searchV2State, { source: 'all', tab: 'genre', genre: null, artist: null, creator: null, tag: null, time: null,
+      query: { artist: '', creator: '', search: '' }, selected: null, saved: new Set(), filterOffset: 0, resultsOffset: 0, songsOffset: 0, popup: false, typing: false, narrowTab: 'results' });
+  });
+  await change('v2-nav-search');
+  const chosen = await page.evaluate(() => window.__ml.searchV2State.selected);
+  await step('search-workout', 'home-v2-preview');
+  await checkpoint();
+  const prefs = () => page.evaluate(() => ({ ...structuredClone(window.__ml.state.prefs), modifiers: structuredClone(window.__ml.previewModifiers()) }));
+  const navParams = await page.evaluate(() => structuredClone(window.__ml.nav.params));
+  ok(navParams.id === chosen && navParams.from === 'home-v2' && navParams.fromParams?.panel === 'search', `Search Select opens home-v2-preview for the selected playlist with Search as its origin: ${JSON.stringify(navParams)}`);
+  ok(!!await part('preview-modifiers') && !!await part('preview-workout') && !!await part('preview-playlist'), 'Playlist preview draws Modifiers, Workout and playlist panels');
+  ok(!!await part('v2-header-bg') && !!await part('v2-nav-bg') && await part('v2-stats') === null && await part('v2-community') === null, 'Playlist preview keeps the shared bars without Home side panels');
+  const searchNav = await surface('v2-nav-search'), homeNav = await surface('v2-nav-home');
+  ok((await v2()).panel === 'search' && searchNav?.ink.some(r => r.text === 'Search' && r.color !== homeNav?.ink.find(t => t.text === 'Home')?.color), 'footer keeps the Search highlight it came from');
+  ok((await part('preview-playlist'))?.text.some(t => t.includes('Harbour Sprint')), 'right panel shows the Search catalogue playlist');
+  for (const [mode, label] of [['boxing', 'Boxing'], ['mixed', 'Mixed'], ['flow', 'Flow']]) {
+    await change(`preview-mode-${mode}`);
+    const sub = (await part('preview-playlist'))?.text.find(t => /^\w+ · \d+ min · \d+ songs?$/.test(t));
+    ok((await prefs()).mode === mode && sub?.startsWith(`${label} · `), `native ${label} mode selects prefs.mode and the length line under Workout reads ${sub}`);
   }
+  ok((await part('preview-mode-note'))?.text.some(t => t.includes('smooth arcs')) && (await part('preview-workout-cta'))?.text.includes('Workout'), 'Workout CTA and mode description are drawn');
+  await change('preview-difficulty');
+  ok((await prefs()).options.difficulty === 1 && (await part('preview-difficulty'))?.text.includes('Level 1'), 'Pro Difficulty steps from Automatic to Level 1');
+  await page.evaluate(() => { window.__ml.state.prefs.options.difficulty = 'auto'; });
+  await change('preview-mode-mixed');
+  ok((await part('preview-mode-note'))?.text.some(t => t.includes('Switches between Flow and Boxing')), 'Mixed explains it switches between Flow and Boxing within a song');
+  await change('preview-mod-lane90');
+  ok((await prefs()).modifiers.lane === '90', 'VR: Lane changes 90° turns on');
+  await change('preview-mod-lane360');
+  ok((await prefs()).modifiers.lane === '360', 'VR: choosing 360° turns 90° off (mutually exclusive)');
+  await change('preview-mod-lane360');
+  ok((await prefs()).modifiers.lane === 'off', 'VR: both lane changes may be off');
+  await change('preview-mod-obstacles');
+  ok(!(await prefs()).modifiers.obstacles && (await prefs()).options.obstaclesOff && (await part('preview-mod-obstacles'))?.text.includes('Obstacles off'), 'Obstacles toggles off (Obstacles off), synced to prefs.options');
+  await change('preview-mod-obstacles');
+  ok((await prefs()).modifiers.obstacles && !(await prefs()).options.obstaclesOff, 'Obstacles toggles back on');
+  for (const [key, field] of [['nobombs', 'noBombs'], ['onehanded', 'oneHanded'], ['seated', 'seated']]) {
+    await change(`preview-mod-${key}`);
+    const on = await prefs();
+    await change(`preview-mod-${key}`);
+    const off = await prefs();
+    ok(on.modifiers[field] === true && off.modifiers[field] === false && (field === 'noBombs' || (on.options[field] === true && off.options[field] === false)), `${field} toggles on and off natively`);
+  }
+  const groups = await page.evaluate(() => {
+    const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled);
+    return [
+      ['preview-modifiers', live.filter(i => /^preview-mod-/.test(i.key)).map(i => i.key)],
+      ['preview-workout', live.filter(i => /^preview-(mode-|difficulty$|theme$|progress$)/.test(i.key)).map(i => i.key)],
+      ['preview-playlist', live.filter(i => /^preview-(bookmark$|workout-cta$|song-\d+$|songs-(up|down)$)/.test(i.key)).map(i => i.key)],
+    ];
+  });
+  for (const [panel, content] of groups) await checkInnerPadding(panel, content);
+  const songsBefore = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && !i.disabled && i.key?.startsWith('preview-song-')).map(i => i.key).sort());
+  await smoothChange('preview-songs-down', ['preview-song-'], 'preview-song-1', 'y', 1, [{ x: 1224, y: 536, w: 312, h: 222 }]);
+  const songsAfter = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && !i.disabled && i.key?.startsWith('preview-song-')).map(i => i.key).sort());
+  ok(JSON.stringify(songsAfter) !== JSON.stringify(songsBefore) && songsAfter.includes('preview-song-4'), 'song chevron scrolls the playlist rows');
+  await change('preview-songs-up');
+  // Webcam: lane rows stay hoverable but greyed, and presses do nothing.
+  await page.evaluate(() => { window.__ml.state.input = 'webcam'; window.__ml.nav.refresh(); });
+  await checkpoint();
+  for (const key of ['preview-mod-lane90', 'preview-mod-lane360']) {
+    const grey = await page.evaluate(k => { const i = [...window.__ml.kit.items].find(i => i.key === k && i.alive && !i.removing); return i && { greyed: i.greyed, fade: i.fade, disabled: Boolean(i.disabled) }; }, key);
+    await change(key);
+    ok(grey?.greyed && grey.fade === 0.5 && !grey.disabled && (await prefs()).modifiers.lane === 'off', `webcam: ${key} is greyed (fade 0.5) and a press changes nothing`);
+    await hoverTooltip(key, 'Lane changes need VR. A webcam can\'t follow you when you turn away.', 'preview-modifiers');
+  }
+  ok((await part('preview-mod-obstacles'))?.interactive, 'webcam: other modifiers stay available');
+  await step('preview-workout-cta', 'play');
+  ok(await page.evaluate(id => String(window.__ml.nav.params.id) === String(id), chosen), 'Workout CTA starts gameplay on the previewed playlist');
+  await step('hud-pause', 'pause');
+  await step('pause-quit', 'confirm');
+  await step('confirm-yes', 'results');
+  await backToHome();
+  await page.evaluate(() => { window.__ml.state.prefs.mode = 'flow'; window.__ml.state.input = 'webcam'; });
 }
 async function backToHome() {
   await step('v2-nav-home', 'home-v2');
@@ -2321,7 +2376,7 @@ await checkMultiplayer();
 await checkSafetyAndData();
 await checkMoreLegal();
 await checkPalette();
-await checkMixedMode();
+await checkPreviewV2();
 await checkSearchV2();
 await setupV2();
 await checkFrozenRowArrows();

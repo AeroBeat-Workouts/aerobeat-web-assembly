@@ -438,9 +438,9 @@ function detail(ctx, x) {
   hoverTip(kit, bookmark, () => selected() && searchV2State.saved.has(selected().id) ? 'Remove bookmark' : 'Bookmark', { width: 200, height: 52 });
   const workout = plate(kit, 'search-workout', x, 454, 312, 56, (g, W, H) => {
     rr(g, 0, 0, W, H, H / 2); g.fillStyle = palette.cta; g.fill();
-    T(g, 'Workout', W / 2, H / 2 + 8, { size: 23, color: palette.ctaText, align: 'center', max: W - 40 });
-  // Workout always opens the Playlist screen first, never gameplay directly.
-  }, () => { const p = selected(); if (!p) return; nav.go('playlist', { id: p.id, from: 'home-v2', fromParams: { panel: 'search' } }); }, { depth: 1.69 });
+    T(g, 'Select', W / 2, H / 2 + 8, { size: 23, color: palette.ctaText, align: 'center', max: W - 40 });
+  // Select always opens the Playlist preview first; only the preview's Workout starts gameplay.
+  }, () => { const p = selected(); if (!p) return; nav.go('home-v2-preview', { id: p.id, from: 'home-v2', fromParams: { panel: 'search' } }); }, { depth: 1.69 });
   const desc = plate(kit, 'search-desc-more', x, 542, 312, 48, (g, W) => {
     const p = selected(); if (!p) return;
     const lines = wrapLines(g, p.description, W, { size: 15, weight: 400 });
@@ -509,6 +509,9 @@ function openPopup(ctx) {
     views.popup = null; searchV2State.popup = false;
   }
 }
+
+/** Clipped scrolling shared with the Playlist preview (same tween, crop and fade). */
+export const searchV2Scroll = { mover, motion, ensureTicker };
 
 /** Search body for Home v2. The shell supplies the shared top/bottom bars. */
 export function buildSearchV2(ctx, narrow = false) {

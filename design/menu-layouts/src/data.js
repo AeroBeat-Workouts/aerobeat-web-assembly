@@ -127,7 +127,9 @@ export const state = {
   friends: 'some',       // 'some' | 'none'
   personalTheme: 'frutiger-aqua',
   // per athlete: playlist detail recalls the last choices as preferences for the next playlist
-  prefs: { mode: 'flow', useTheme: true, turns: 'off', turnsPlacement: 'options', options: { obstaclesOff: false, oneHanded: false, seated: false } },
+  // modifiers: Playlist preview (lane 'off' | '90' | '360'); obstacles/oneHanded/seated mirror options.
+  prefs: { mode: 'flow', useTheme: true, options: { obstaclesOff: false, oneHanded: false, seated: false },
+    modifiers: { lane: 'off', obstacles: true, noBombs: false, oneHanded: false, seated: false } },
   comfort: { seated: false, reducedMotion: false },
   audio: { music: 8, sfx: 6 },
   privacy: { capture: true, friends: true, shareWorkouts: true, shareStreak: true, shareMinutes: true, shareBests: true, shareScore: true, handleSearch: true, country: true },

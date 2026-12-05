@@ -265,13 +265,16 @@ SHOTS.push(
 );
 // Append-only birthday under-13 guest notice (Derrick 21:01).
 SHOTS.push(['home-v2-birthday-under13-guest', 'age', { result: 'under13' }, { account: 'guest' }]);
-// Append-only Mixed Mode mockup for Derrick to pick a Turns placement (IDs 175–178).
-const prefs = (p) => ({ prefs: { mode: 'mixed', useTheme: true, turns: 'off', options: { obstaclesOff: false, oneHanded: false, seated: false }, ...p } });
+// Playlist preview (Derrick 13:38) replaces the Mixed Mode Turns comparison in place (IDs 175–178).
+const previewState = (input, mode, lane = 'off') => ({ account: 'premium', input, calibrated: true, prefs: { mode, useTheme: true,
+  options: { obstaclesOff: false, oneHanded: false, seated: false, difficulty: 'auto' },
+  modifiers: { lane, obstacles: true, noBombs: false, oneHanded: false, seated: false } } });
+const previewParams = { id: 'search-1', from: 'home-v2', fromParams: { panel: 'search' } };
 SHOTS.push(
-  ['home-v2-mixed-preview', 'playlist', { id: 'daily', from: 'home-v2', fromParams: { panel: 'home' } }, { account: 'premium', input: 'vr', calibrated: true, ...prefs({ turnsPlacement: 'options' }) }],
-  ['home-v2-mixed-options-turns', 'options', { id: 'daily', from: 'home-v2', fromParams: { panel: 'home' } }, { account: 'premium', input: 'vr', calibrated: true, ...prefs({ turnsPlacement: 'options', turns: 'gradual' }) }],
-  ['home-v2-mixed-turns-under-mixed', 'playlist', { id: 'daily', from: 'home-v2', fromParams: { panel: 'home' } }, { account: 'premium', input: 'vr', calibrated: true, ...prefs({ turnsPlacement: 'mixed', turns: 'gradual' }) }],
-  ['home-v2-mixed-turns-webcam', 'options', { id: 'daily', from: 'home-v2', fromParams: { panel: 'home' } }, { account: 'premium', input: 'webcam', calibrated: true, ...prefs({ turnsPlacement: 'options' }) }],
+  ['home-v2-preview-default', 'home-v2-preview', previewParams, previewState('vr', 'flow')],
+  ['home-v2-preview-lane-90', 'home-v2-preview', previewParams, previewState('vr', 'mixed', '90')],
+  ['home-v2-preview-webcam', 'home-v2-preview', previewParams, previewState('webcam', 'flow')],
+  ['home-v2-preview-boxing', 'home-v2-preview', previewParams, previewState('vr', 'boxing')],
 );
 // Append-only signup Country step after Birthday (ID 179); default comes from the browser locale.
 SHOTS.push(['home-v2-signup-country', 'country', { ageParams: { m: 4, d: 1, y: 1994 }, next: 'account' }, { account: 'free', age: 'adult', birthday: { y: 1994, m: 4, d: 1 }, country: null }]);
@@ -581,6 +584,16 @@ for (const xr of [false, true]) {
           && state.selected === 'search-1' && ink('search-radio-0').includes('All genres') && !state.popup;
       }, s[0]);
       if (!valid) throw new Error(`Search capture contract mismatch: ${s[0]} ${mode}`);
+    }
+    if (s[1] === 'home-v2-preview') {
+      const valid = await page.evaluate(([label, patch]) => {
+        const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+        const lane = live.find(i => i.key === 'preview-mod-lane90');
+        return ['preview-modifiers', 'preview-workout', 'preview-playlist', 'preview-workout-cta', 'preview-mode-flow', 'preview-song-0'].every(key => live.some(i => i.key === key))
+          && ml.homeV2State.panel === 'search' && ml.state.prefs.mode === patch.prefs.mode && ml.previewModifiers().lane === patch.prefs.modifiers.lane
+          && Boolean(lane?.greyed) === label.endsWith('-webcam');
+      }, [s[0], s[3]]);
+      if (!valid) throw new Error(`Playlist preview capture contract mismatch: ${s[0]} ${mode}`);
     }
     if (s[0] === 'home-v2-activity') {
       // The existing Activity anchor already contains Rio's achievement event;
