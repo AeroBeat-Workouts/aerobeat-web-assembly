@@ -399,3 +399,71 @@ test('target diagnostic copies current primitives rather than retaining mutable 
   assert.equal(f.hit.top, 190);
   assert.equal(f.point.y, 200);
 });
+
+// Execute the actual driver recovery and category-entry code, not a copied
+// budget/predicate. These control-flow doubles are source-only; native hands/kit
+// behavior is covered separately in menu-kit-core.test.js.
+function lateIssueRecovery({ interruptions = [], restore = true, vrMode = false, journey = 'round5-first-vertical' } = {}) {
+  const helperStart = driver.indexOf('    const issuePremiumOpen =');
+  const helperEnd = driver.indexOf("    if (J.j === 'round5-first-vertical' && !vrMode && await issuePremiumOpen())", helperStart);
+  const loopStart = driver.indexOf('    let lateIssuePremiumRecovered =');
+  const loopEnd = driver.indexOf('      const beforeUrl = page.url();', loopStart);
+  assert.ok(helperStart >= 0 && helperEnd > helperStart && loopStart >= 0 && loopEnd > loopStart);
+  const issue = { key: 'playlist-issue', id: 'issue#1', alive: true, show: 1, want: 1, target: { live: true } };
+  const parts = new Set([issue]), calls = [], categories = [];
+  let attempts = 0, closes = 0;
+  const hands = { targets: [{ name: issue.id, disabled: false }], targetsOnScreen: () => hands.targets[0].disabled ? {} : { [issue.id]: {} } };
+  const modal = () => [...parts].some(p => p.key === 'premium-tip');
+  const context = vm.createContext({ J: { j: journey }, vrMode, page: {},
+    window: { __integration: { round5: { kit: { items: parts } }, menu: { hands, moving: false } } },
+    ev: async fn => fn(), until: async (_page, fn) => fn(),
+    must: (label, accepted) => { if (!accepted) throw new Error(label); },
+    select: async key => {
+      calls.push(key);
+      if (key === 'playlist-issue' && interruptions.includes(++attempts)) {
+        for (const name of ['premium-tip', 'premium-close']) parts.add({ key: name, alive: true, want: 1 });
+        hands.targets[0].disabled = true;
+      }
+      if (key === 'premium-close') {
+        closes++;
+        if (restore) { for (const p of parts) if (p !== issue) parts.delete(p); hands.targets[0].disabled = false; }
+      }
+    },
+    target: async key => { if (modal()) throw new Error('category remains unavailable'); categories.push(key); },
+  });
+  vm.runInContext(`globalThis.run = async () => { ${driver.slice(helperStart, helperEnd)}\n${driver.slice(loopStart, loopEnd)}\n} };`, context);
+  return { run: context.run, calls, categories, closes: () => closes };
+}
+
+test('late Issue driver does not recover when no actual Premium modal exists', async () => {
+  const f = lateIssueRecovery(); await f.run();
+  assert.equal(f.closes(), 0); assert.equal(f.calls.length, 4);
+  assert.deepEqual(f.categories, ['issue-offensive', 'issue-broken', 'issue-copyright', 'issue-other']);
+});
+test('late Issue driver reuses native close once then checks every unchanged category', async () => {
+  const f = lateIssueRecovery({ interruptions: [2] }); await f.run();
+  assert.equal(f.closes(), 1);
+  assert.deepEqual(f.calls, ['playlist-issue', 'playlist-issue', 'premium-close', 'playlist-issue', 'playlist-issue', 'playlist-issue']);
+  assert.equal(f.categories.length, 4);
+});
+test('late Issue driver rejects a second interruption without a second close or retry loop', async () => {
+  const f = lateIssueRecovery({ interruptions: [2, 4] });
+  await assert.rejects(f.run(), /at most once/);
+  assert.equal(f.closes(), 1); assert.equal(f.categories.length, 2);
+});
+test('late Issue driver fails honestly if Premium recurs during its single restored attempt', async () => {
+  const f = lateIssueRecovery({ interruptions: [2, 3] });
+  await assert.rejects(f.run(), /category remains unavailable/);
+  assert.equal(f.closes(), 1); assert.equal(f.categories.length, 1);
+});
+test('late Issue driver requires the original native registration restoration before retry', async () => {
+  const f = lateIssueRecovery({ interruptions: [2], restore: false });
+  await assert.rejects(f.run(), /restores Issue availability/);
+  assert.equal(f.closes(), 1); assert.equal(f.calls.filter(key => key === 'playlist-issue').length, 2);
+});
+for (const options of [{ vrMode: true }, { journey: 'round5-account-capture' }]) {
+  test(`late Issue recovery leaves excluded journey/mode untouched: ${JSON.stringify(options)}`, async () => {
+    const f = lateIssueRecovery({ ...options, interruptions: [2] });
+    await assert.rejects(f.run(), /category remains unavailable/); assert.equal(f.closes(), 0);
+  });
+}

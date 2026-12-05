@@ -1863,12 +1863,13 @@ async function round5FirstVertical(J) {
       return { ...(source ? { playlistId: p.id, playlistSource: source } : {}), songKeys };
     });
     must(`${J.j} Issue has genuine canonical selected identifiers`, Boolean(issueContext?.songKeys.length || issueContext?.playlistId));
-    // A42's actual locked-theme selection opened Premium and muted Issue. Close
-    // only that observed flat interruption, through its real native control.
-    if (J.j === 'round5-first-vertical' && !vrMode && await ev(() => {
+    // A42 and A49 observed a real locked-Theme dwell muting Issue. Reuse the
+    // existing native close path; do not bypass the modal or alter live input.
+    const issuePremiumOpen = () => ev(() => {
       const parts = [...window.__integration.round5.kit.items];
       return ['premium-tip', 'premium-close'].every((key) => parts.some((p) => p.key === key && p.alive && !p.removing && !p.hidden && p.want === 1));
-    })) {
+    });
+    const closeIssuePremium = async () => {
       await select('premium-close');
       must(`${J.j} native Premium close retires modal and restores Issue availability`, await until(page, () => {
         const x = window.__integration, parts = [...x.round5.kit.items];
@@ -1878,11 +1879,20 @@ async function round5FirstVertical(J) {
         return !modal && !x.menu.moving && p?.show >= 0.99 && p.want === 1 && !p.disabled
           && p.target?.live === true && registration?.disabled === false && Boolean(x.menu.hands.targetsOnScreen()[p.id]);
       }));
-    }
+    };
+    if (J.j === 'round5-first-vertical' && !vrMode && await issuePremiumOpen()) await closeIssuePremium();
     await select('playlist-issue'); await target('issue-back'); await snapshot('issue');
     await select('issue-back'); must(`${J.j} Issue Back returns to the same playlist`, await route('preview') && await ev((id) => window.__integration.round5.playlistId === id, selectedPlaylistId));
+    let lateIssuePremiumRecovered = false;
     for (const category of ['offensive', 'broken', 'copyright', 'other']) {
-      await select('playlist-issue'); await target('issue-' + category);
+      await select('playlist-issue');
+      if (J.j === 'round5-first-vertical' && !vrMode && await issuePremiumOpen()) {
+        must(`${J.j} late Issue Premium interruption occurs at most once`, !lateIssuePremiumRecovered);
+        lateIssuePremiumRecovered = true;
+        await closeIssuePremium();
+        await select('playlist-issue');
+      }
+      await target('issue-' + category);
       const beforeUrl = page.url();
       // Attach rejection handling before the native action, including when the action fails.
       const popupPromise = J.context.waitForEvent('page', { timeout: 15000 }).then((popup) => ({ popup, error: null }), (error) => ({ popup: null, error }));
