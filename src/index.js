@@ -3435,11 +3435,21 @@ export class AeroGame extends HTMLElement {
 
   /** The captured T-pose shoulder is stable until the next calibration; offsets are live Game Setup truth. */
   boxingHeightTuning(graph=this.graph) {
+    const content = graph?.content.getSnapshot(), variant = content?.selectedVariant;
+    const annotations = graph?.content.getMusicalVariants?.();
+    // Existing schema2 is already validated against exact package/hash/charts.
+    // A non-top authored straight distinguishes music placement from the legacy
+    // all-top converter output (also the missing-energy fallback). Derive live,
+    // never retain a flag across another source, selection or replay.
+    const musicStraights = !this.recordedTestPlayback && content?.state === "ready" && content.lineage?.provider === "beatsaver" && variant?.mode === "boxing" && isBoxingColliderRulesetId(variant.rulesetId)
+      && annotations?.schemaVersion === 2 && annotations.chartBindings.some(binding => binding.packageId === content.packageId && binding.packageHash === `sha256:${content.packageHash?.value}` && binding.chartIds.includes(variant.chartId))
+      && content.resolvedEvents.some(event => { const beat = event.authoredBeat ?? event, cell = beat.spatialTarget?.targetCell; return event.variantId === variant.variantId && event.chartId === variant.chartId && /^straight_(left|right)$/u.test(beat.type) && Number.isInteger(cell) && cell >= 4 && cell <= 11; });
+    const straightSpacing = musicStraights ? { straightTierSpacingWorldUnits: .40 } : {};
     // VR (Play and Test in VR): the headset calibration puts judge Y = 1 at the athlete's shoulders; Boxing
     // targets sit at the upper chest below it (m5ix.26). Judge and renderer both read this value.
-    if(this.xrPresentation&&!this.recordedTestPlayback)return {shoulderWorldY:xrBoxingTargetWorldY(this.xrPresentation.calibration),offsets:this.desiredGameSetup.boxingHeightOffsets,...(this.boxingComparisonPresentation(graph)?{tierSpacingWorldUnits:.40}:{})};
+    if(this.xrPresentation&&!this.recordedTestPlayback)return {shoulderWorldY:xrBoxingTargetWorldY(this.xrPresentation.calibration),offsets:this.desiredGameSetup.boxingHeightOffsets,...(this.boxingComparisonPresentation(graph)?{tierSpacingWorldUnits:.40}:straightSpacing)};
     const captured=this.recordedTestPlayback ? this.recordedTestFrame?.input?.calibratedShoulderWorldY ?? this.recordedTestFrame?.calibrationModel?.calibratedShoulderWorldY : graph?.input.getSnapshot().calibratedShoulderWorldY;
-    return {shoulderWorldY:typeof captured==="number"&&Number.isFinite(captured)?captured:1,offsets:(this.recordedTestPlayback ? this.recordedTestFrame?.binding.renderSetup ?? this.recordedTestPrepared.bindings[0].renderSetup : this.desiredGameSetup)?.boxingHeightOffsets ?? this.desiredGameSetup.boxingHeightOffsets};
+    return {shoulderWorldY:typeof captured==="number"&&Number.isFinite(captured)?captured:1,offsets:(this.recordedTestPlayback ? this.recordedTestFrame?.binding.renderSetup ?? this.recordedTestPrepared.bindings[0].renderSetup : this.desiredGameSetup)?.boxingHeightOffsets ?? this.desiredGameSetup.boxingHeightOffsets,...straightSpacing};
   }
 
   /** Every mode uses upper-body evidence; the knee action follows hands, not legs. */

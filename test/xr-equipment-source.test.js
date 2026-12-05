@@ -314,13 +314,13 @@ test("VR Boxing T-pose with a headset: targets at the athlete's shoulders even w
 // bisecting where level jabs stop hitting in the real coordinator (the target's vertical hit band is
 // symmetric about its centre).
 /** One level jab at `heightM` (metres) through the lane of `cell` (column 1) in camera-free XR Play; true when it hits. */
-function levelJabHits(cal, tuningY, heightM, cell = 5, tierSpacingWorldUnits = 0) {
+function levelJabHits(cal, tuningY, heightM, cell = 5, tierSpacingWorldUnits = 0, straightTierSpacingWorldUnits = undefined) {
   const g = createAeroGameplaySessionCoordinator({ sessionId: "jab", instanceId: INSTANCE, countdownStepMs: 1, reprojectEquipmentPose: xrIdentityEquipmentProjector });
   const selectedVariant = { ...variant("boxing"), rulesetId: "boxing_collider_vr_v1" };
   g.configureContent({ packageId: "xr-fixture", selectedVariant, resolvedEvents: [{ schema: "aerobeat/resolved_content_event", version: 3, variantId: selectedVariant.variantId, chartId: selectedVariant.chartId, sourceEventIds: ["s"], eventId: "jab", centerTimestampMs: 1000, type: "straight_left", spatialTarget: { targetCell: cell, acceptedSubcells: [], sourceCell: -1 } }], profileIdentity: { schema: "aerobeat/prototype_tuning_identity", version: 1, profileId: "profile", profileVersion: "1", contentHash: HASH, class: "between_run_ruleset", regenerationRequired: false }, boxingColliderSettings: defaultBoxingColliderSettings });
   g.setLeaseSnapshot(AUDIO_ONLY_LEASE);
   g.requestStart(WALL_OFFSET_MS, { schema: "aerobeat/gameplay_session_start", version: 1, purpose: "play", input: "xr" });
-  g.setBoxingHeightTuning({ shoulderWorldY: tuningY, offsets: { straight: 0, hook: 0, uppercut: 0, guard: 0, knee: 0 }, tierSpacingWorldUnits });
+  g.setBoxingHeightTuning({ shoulderWorldY: tuningY, offsets: { straight: 0, hook: 0, uppercut: 0, guard: 0, knee: 0 }, tierSpacingWorldUnits, ...(straightTierSpacingWorldUnits === undefined ? {} : { straightTierSpacingWorldUnits }) });
   const x = (1 - 1.5) * cal.cellMetres;
   // 4 m/s straight forward at a constant height, from 0.25 m short of the hit plane to 0.15 m past it, crossing it on the beat.
   const grips = (songMs) => ({ left: { position: { x, y: heightM, z: -(cal.hitPlaneDistanceM + 4 * (songMs - 1000) / 1000) }, orientation: IDENTITY }, right: { position: { x: 0.25, y: cal.shoulderHeightM - 0.5, z: -0.1 }, orientation: IDENTITY } });
@@ -335,9 +335,9 @@ function levelJabHits(cal, tuningY, heightM, cell = 5, tierSpacingWorldUnits = 0
   return hit;
 }
 /** Judged target centre (m): midpoint of the bisected top and bottom edges of the level-jab hit band. */
-function judgedTargetHeightM(cal, tuningY, guessM, cell = 5, spacing = 0) {
-  const edge = (outward) => { let inside = guessM, outside = guessM + outward * 0.8; for (let i = 0; i < 9; i += 1) { const mid = (inside + outside) / 2; if (levelJabHits(cal, tuningY, mid, cell, spacing)) inside = mid; else outside = mid; } return (inside + outside) / 2; };
-  assert.ok(levelJabHits(cal, tuningY, guessM, cell, spacing), `a level jab at the target height hits (cell ${cell})`);
+function judgedTargetHeightM(cal, tuningY, guessM, cell = 5, spacing = 0, straightSpacing = undefined) {
+  const edge = (outward) => { let inside = guessM, outside = guessM + outward * 0.8; for (let i = 0; i < 9; i += 1) { const mid = (inside + outside) / 2; if (levelJabHits(cal, tuningY, mid, cell, spacing, straightSpacing)) inside = mid; else outside = mid; } return (inside + outside) / 2; };
+  assert.ok(levelJabHits(cal, tuningY, guessM, cell, spacing, straightSpacing), `a level jab at the target height hits (cell ${cell})`);
   const top = edge(1), bottom = edge(-1);
   assert.ok(top - bottom > 0.2 && top - bottom < 1.2, `hit band ${bottom.toFixed(3)}..${top.toFixed(3)} m`);
   return { centreM: (top + bottom) / 2, top, bottom };
@@ -397,6 +397,56 @@ test("Expert comparison tiers: rendered, real judged and aftermath heights agree
       assert.ok(Math.abs(judged.centreM-metres)<.01,`eye ${eye}, row ${Math.floor(cell/4)} drawn = real judged in metres`);
     }
   }
+});
+
+test("normal assembly activates only bound music-authored straights; source changes reset and other families stay flat", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { isBoxingColliderRulesetId } = await import("../src/gameplay-mode-selection.js");
+  const { xrBoxingTargetWorldY } = await import("../src/xr-equipment-source.js");
+  const { boxingTargetHeightWorldY } = await import("@aerobeat/web-gameplay");
+  const { buildGameplaySceneModel } = await import("@aerobeat/web-renderer");
+  const source = readFileSync(new URL("../src/index.js",import.meta.url),"utf8");
+  // Execute the actual owner method, not a separate implementation of its policy.
+  const method = source.match(/  boxingHeightTuning\(graph=this.graph\) \{[\s\S]*?\n  \}/u)?.[0];
+  assert.ok(method);
+  const heightTuning = new Function("isBoxingColliderRulesetId","xrBoxingTargetWorldY",`return ({${method}}).boxingHeightTuning;`)(isBoxingColliderRulesetId,xrBoxingTargetWorldY);
+  const selectedVariant = {...variant("boxing"),difficulty:"Easy"};
+  const events = [1,5,9].map(cell=>({eventId:`normal-${cell}`,variantId:selectedVariant.variantId,chartId:selectedVariant.chartId,authoredBeat:{type:"straight_left",spatialTarget:{targetCell:cell}}}));
+  const base = {state:"ready",lineage:{provider:"beatsaver"},packageId:"normal",packageHash:{value:HASH},selectedVariant,resolvedEvents:events};
+  const bound = {schemaVersion:2,chartBindings:[{packageId:"normal",packageHash:`sha256:${HASH}`,chartIds:[selectedVariant.chartId]}]};
+  let current=base, annotations=bound;
+  const graph={content:{getSnapshot:()=>current,getMusicalVariants:()=>annotations},input:{getSnapshot:()=>({calibratedShoulderWorldY:1})}};
+  const offsets={straight:0,hook:.05,uppercut:.1,guard:-.05,knee:0};
+  const owner={graph,xrPresentation:{calibration},recordedTestPlayback:false,desiredGameSetup:{boxingHeightOffsets:offsets},boxingComparisonPresentation:()=>null};
+  const tuning=heightTuning.call(owner);
+  assert.equal(tuning.straightTierSpacingWorldUnits,.4,"normal Easy needs no comparison profile/Expert forcing");
+  assert.equal(tuning.tierSpacingWorldUnits,undefined,"normal spacing is not global");
+  for(const cell of [1,5,9]) {
+    const y=boxingTargetHeightWorldY(cell,"straight",tuning);
+    const target={id:`normal-${cell}`,kind:"punch",hand:"left",family:"straight",cell,cells:[],lane:"left",beatCenterMs:1000,heightWorldY:y,judgement:"pending"};
+    assert.equal(buildGameplaySceneModel({presentation:"boxing_collider",nowMs:1000,targets:[target]}).objects.find(o=>o.kind==="icon").position.y,y);
+    const rig=xrRendererRig(calibration),metres=(y-rig.position.y)/rig.scale;
+    const judged=judgedTargetHeightM(calibration,tuning.shoulderWorldY,metres,cell,0,.4);
+    assert.ok(Math.abs(judged.centreM-metres)<.01,"normal high/middle/low drawn = real coordinator judged centre");
+    for(const family of ["hook","uppercut","guard","knee"]) assert.equal(boxingTargetHeightWorldY(cell,family,tuning),tuning.shoulderWorldY+offsets[family],`${family} did not move`);
+  }
+  for(const [snapshot,sidecar] of [
+    [{...base,state:"loading"},bound],[{...base,lineage:{provider:"other"}},bound],
+    [{...base,packageId:"other"},bound],[{...base,packageHash:{value:"b".repeat(64)}},bound],
+    [base,null],[base,{...bound,schemaVersion:1}],[base,{...bound,chartBindings:[{...bound.chartBindings[0],chartIds:["other"]}]}],
+    [{...base,selectedVariant:{...selectedVariant,mode:"flow"}},bound],
+    [{...base,resolvedEvents:events.map(e=>({...e,variantId:"old"}))},bound],
+    [{...base,resolvedEvents:events.map(e=>({...e,authoredBeat:{type:"straight_left",spatialTarget:{targetCell:1}}}))},bound],
+    [{...base,resolvedEvents:events.map(e=>({...e,authoredBeat:{type:"hook_left",spatialTarget:{targetCell:5}}}))},bound]
+  ]) { current=snapshot;annotations=sidecar;assert.equal(heightTuning.call(owner).straightTierSpacingWorldUnits,undefined,"unsupported/stale/missing/legacy output resets without retained flag"); }
+  current=base;annotations=bound;assert.equal(heightTuning.call(owner).straightTierSpacingWorldUnits,.4);
+  owner.boxingComparisonPresentation=()=>({});
+  assert.equal(heightTuning.call(owner).tierSpacingWorldUnits,.4,"existing comparison remains global");
+  assert.equal(heightTuning.call(owner).straightTierSpacingWorldUnits,undefined);
+  owner.xrPresentation=null;assert.equal(heightTuning.call(owner).straightTierSpacingWorldUnits,.4,"same bound normal camera path");
+  owner.recordedTestPlayback=true;
+  owner.recordedTestFrame={input:{calibratedShoulderWorldY:1},binding:{renderSetup:owner.desiredGameSetup}};
+  assert.equal(heightTuning.call(owner).straightTierSpacingWorldUnits,undefined,"live annotations cannot activate recorded replay");
 });
 
 test("VR Boxing approach bounce: zero-bounce config keeps a target at its judged height before the beat; the authored config still bounces", async () => {

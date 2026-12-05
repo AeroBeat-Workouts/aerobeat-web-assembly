@@ -1,6 +1,18 @@
 # Proposal: music-led straight-punch heights
 
-Status: **SOURCE INTEGRATED; affected build and native checks next.** Owner C19, reporting to C4; Bead `aerobeat-web-assembly-4x3av`, SDK Bead `aerobeat-web-content-authoring-ur8`. Approved frequent changes replace the historical rare-accent proposal below. Preserve families, hands, lanes, counts, IDs, timing, existing placement safety and the ±.40WU envelope. No installed, musical-quality or human comfort acceptance yet. Frozen public8dcb is untouched.
+Status: **RUNTIME SOURCE READY; pinning the corrected normal build for actual native verification.** Owner C19, reporting to C4; Bead `aerobeat-web-assembly-4x3av`, SDK Bead `aerobeat-web-content-authoring-ur8`. Approved frequent changes replace the historical rare-accent proposal below. Preserve families, hands, lanes, counts, IDs, timing, existing placement safety and the ±.40WU envelope. No installed, musical-quality or human comfort acceptance yet. Frozen public8dcb is untouched.
+
+## Confirmed R2 runtime correction — C4 approved23:32ET
+
+Actual R2 at normal knee-strike-play preserved genuine15e09 Easy132events/45straights/[11,34,0], matched source/schema2, and two native hits, but tuning omitted spacing and every target remained flat. Cleanup passed04:24:50Z before inspection. The SDK placement fix is correct but insufficient: normal `boxingHeightTuning` supplies no tier spacing, unlike the opt-in Expert comparison. Global spacing is not a substitute because it moves other families.
+
+Approved bounded correction: optional straight-only shared tuning, normal activation through current package-bound musical metadata and actual music-authored straight placement, unchanged hook/uppercut/guard/knee heights and unsupported fallback. Detailed pre-edit diagnosis, alternatives, binding limits and tests are in gameplay `.plans/2026-12-04-straight-only-runtime-heights.md`. No new DSP/schema/cache/UI or forced comparison/difficulty. Preserve actual R2 script/evidence; create new R3 helper with visible-straight/full-PNG natural-clock checks. Parent pins/builds and runs the affected flow after source/test handoff; source checks alone are not acceptance.
+
+### Source/test/helper handoff
+
+The approved straight-only runtime correction is committed as gameplay `429e0ce8f23d3ca725b90a353c2e726497a3d7c0`, tree `48f08dbcadee4edbf81182063c33931cc0507d63`, and pushed to the existing review/mixed-knee-coordinator ref. Gameplay Bead `aerobeat-web-gameplay-d3w` tracks that owner slice. Parent reviewed the source and reran straight/family/atomic and retired-knee regressions successfully; owner checks also passed. Assembly XR plus existing retained-analysis tests passed35/35, including actual normal tuning-method activation/reset/replay and real XR coordinator versus rendered three-tier centres. Existing visual-runtime comparison and documentation checks passed. New `.tmp/guard-height-r3/height-browser.mjs` passes syntax only; actual R2 was preserved. R3 requires real mesh submission and normal approach, uses a full speed-optimized CDP PNG, and keeps the strict natural capture deadline and unchanged camera/FOV. Parent must pin/build and run it; no native R3 acceptance is claimed.
+
+Two honest existing check gaps: assembly aggregate check stopped in Vite release-fingerprint loading before its browser launch; unchanged test-play parity source-regex assertion line14 also fails outside the height-method diff. Neither was repaired or hidden. Missing54510 full-suite fixture remains unavailable. Owner diagnosis/results and the documented ambiguous-all-top fallback are in gameplay `.plans/2026-12-04-straight-only-runtime-heights.md`.
 
 ## Integrated implementation and next check
 
