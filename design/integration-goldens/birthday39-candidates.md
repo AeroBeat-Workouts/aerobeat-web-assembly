@@ -1,6 +1,6 @@
 # Birthday screens — actual build39 candidates
 
-These nine PNGs are **candidates awaiting Derrick's review**, not approved references. They replace the older build35 images in the existing Birthday screens review gallery. The old candidate files and all existing references remain unchanged in Git.
+These nine PNGs are **candidates awaiting Derrick's review**, not approved references. They are live in the existing [Birthday screens gallery](https://www.aerobeat-workouts.com/review/birthday-screens/), replacing the displayed build35 set. Publisher proofa7479def95889fad43d83c7d64494b26c5c19a46 is pushed. The Lead independently verified the gallery, review-index link and all nine exact PNG bodies at December5,00:34:20.890 America/New_York: both pages200, every image200/imagePNG and byte-identical to source8e8a77d4,5978361PNGbytes total. The old candidate files and all existing references remain unchanged.
 
 ## What was checked
 
