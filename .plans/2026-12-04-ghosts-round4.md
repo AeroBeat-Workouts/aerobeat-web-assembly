@@ -1,6 +1,12 @@
 # Ghost round 4: correct anatomy, measured silhouette fit, Quest review
 
-Status: **Approved R4 scope; stopped after R13 cleanup by C4 on Dec5 05:04 ET. Native goal is blocked by expired provider sign-in. Await Derrick/C4 sign-in and next body direction; do not start fitting rounds or lower .90 without approval. R3 body remains REJECTED.** Owner pico/session-ac7c7ec8-461f-4036-a216-16f142311665; Coordinator pico/session-43415b9f-d800-4133-977e-393b093a76a8. Existing Beads ofpsj/0rkgj remain active. Keep both detached source worktrees and pushed refs; no branch switch.
+Status: **Blocked pending C4/Derrick's next body approach. Provider access reports available at the Dec5 06:10 ET recheck. C4 reconfirmed: no approach or lower target has been approved; keep the hold and do not start fitting. The .90 target for both modes remains unchanged. R3 body remains REJECTED.** Owner pico/session-ac7c7ec8-461f-4036-a216-16f142311665; Coordinator pico/session-43415b9f-d800-4133-977e-393b093a76a8. Existing Beads ofpsj/0rkgj remain active. Keep both detached source worktrees and pushed refs; no branch switch.
+
+## Dec5 06:10–06:15 ET — blocker rechecked
+
+Provider status now reports Codex can start and its active account is healthy. The old expired-sign-in diagnosis is no longer the observed blocker. C4 confirmed during this recheck that Derrick has not chosen the next body approach or changed the .90 target: **keep the hold, no new fitting; bookkeeping only**.
+
+The same goal remains blocked, with its reason and numbered milestones refreshed. Local playback repairs and cleanup remain complete; best shared-body fit is still82.74% Flow/82.85% Boxing, below90% in both. No product code, test result, acceptance requirement, default anatomy or published build changed in this recheck. The next executable step is C4's approved body approach after he relays Derrick's decision, followed by the existing common-profile/default-adoption/retest and installed/human gates. Do not restart a fit loop while waiting.
 
 ## Next passing checks and ownership
 
