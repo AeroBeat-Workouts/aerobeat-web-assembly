@@ -29,7 +29,11 @@ Derrick chose gradual30° full-circle steps, roughly around by mid-song and back
 - Old camera/V6/public015 checks stay complete and stopped. No edits/repins/QA in frozen birthday39/ONE49. Original-six normal-menu/full-scoring/results/physical/installed acceptance remains separate.
 - No cloud generator/schema/cache/default or public deployment/index edits by this Lead. Public shell may contain normal assets but no hosted song/chart/package bytes. Publisher6364 alone performs the approved publication.
 
-## Current resume point,11:05ET
+## Current resume point,11:08ET
+
+Actual new frozen consumer assemblyda010f820a304b9e5ed8d279e455c167269e3449/SDK972/audio731 BUILD PASS1016collected (1380normalmodules +4.25kBprivate chooser). ONLY audio changed from previous ac4tuple; all other supplier pins retained. Existing normal R2native24cue/natural-timeline/transport case1017 RUNNING now, corrected observer392 included. Keep both media/package bytes unchanged; actual native PASS still pending. C4-approved source fix is delivered to Integration467; no other active owned job/child. Pending owned draft samd3 remains PLAN ONLY, review AFTER this native case. Continue by collecting1017 and checking actual results/cleanup before any publication or tracker pass.
+
+### Earlier11:05 checkpoint
 
 Actual case1012/20261205T155304Z-3566068 passed real R2 import/dense contacts/native VR Start/all12bearings/11cue-cut cycles, then cue12manual-resume paused with genuine audio_clock_rollback:123.624s became123.62399999999998s. Job collected/ownedcleanup. SDK strict guard remains intact. C4 approved Lead71 owning the minimal source fix10:58 and Integration handoff, no other audio owner.
 
