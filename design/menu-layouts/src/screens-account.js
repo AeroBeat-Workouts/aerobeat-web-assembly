@@ -349,22 +349,22 @@ function age({ kit, nav, params }) {
       }
     } }));
   } else {
-    parts.push(heading(kit, 800, 120, 'What is your birthday?'));
+    parts.push(heading(kit, 800, 120, 'When\'s your birthday?'));
     const month = kit.add({ kind: 'panel', x: 800, y: 300, w: 260, h: 90, depth: 1.8, name: 'month', draw: (g, W, H) => T(g, MONTHS[params.m], W / 2, H / 2 + 12, { size: 34, align: 'center', max: W - 24 }) });
-    const year = kit.add({ kind: 'panel', x: 800, y: 420, w: 160, h: 90, depth: 1.8, name: 'year', draw: (g, W, H) => T(g, String(params.y), W / 2, H / 2 + 12, { size: 34, align: 'center', max: W - 24 }) });
-    const day = kit.add({ kind: 'panel', x: 800, y: 540, w: 160, h: 90, depth: 1.8, name: 'day', draw: (g, W, H) => T(g, String(params.d), W / 2, H / 2 + 12, { size: 34, align: 'center', max: W - 24 }) });
+    const year = kit.add({ kind: 'panel', x: 800, y: 420, w: 260, h: 90, depth: 1.8, name: 'year', draw: (g, W, H) => T(g, String(params.y), W / 2, H / 2 + 12, { size: 34, align: 'center', max: W - 24 }) });
+    const day = kit.add({ kind: 'panel', x: 800, y: 540, w: 260, h: 90, depth: 1.8, name: 'day', draw: (g, W, H) => T(g, String(params.d), W / 2, H / 2 + 12, { size: 34, align: 'center', max: W - 24 }) });
     const adjustDay = () => { const before = params.d; clampDay(params); if (before !== params.d) day.redraw(); };
     const setM = (d) => () => { params.m = (params.m + d + 12) % 12; month.redraw(); adjustDay(); };
     const setY = (d) => () => { params.y += d; year.redraw(); adjustDay(); };
     const setD = (d) => () => { params.d = (params.d - 1 + d + daysInMonth(params.m, params.y)) % daysInMonth(params.m, params.y) + 1; day.redraw(); };
     parts.push(kit.add({ kind: 'pill', x: 600, y: 300, w: 80, h: 80, icon: 'back', name: 'month-prev', onSelect: setM(-1) }), month,
       kit.add({ kind: 'pill', x: 1000, y: 300, w: 80, h: 80, icon: 'next', name: 'month-next', onSelect: setM(1) }),
-      kit.add({ kind: 'pill', x: 480, y: 420, w: 120, h: 60, label: '-10 y', size: 18, name: 'year-dec', onSelect: setY(-10) }),
-      kit.add({ kind: 'pill', x: 660, y: 420, w: 80, h: 80, icon: 'back', name: 'year-prev', onSelect: setY(-1) }), year,
-      kit.add({ kind: 'pill', x: 940, y: 420, w: 80, h: 80, icon: 'next', name: 'year-next', onSelect: setY(1) }),
-      kit.add({ kind: 'pill', x: 1120, y: 420, w: 120, h: 60, label: '+10 y', size: 18, name: 'year-inc', onSelect: setY(10) }),
-      kit.add({ kind: 'pill', x: 660, y: 540, w: 80, h: 80, icon: 'back', name: 'day-prev', onSelect: setD(-1) }), day,
-      kit.add({ kind: 'pill', x: 940, y: 540, w: 80, h: 80, icon: 'next', name: 'day-next', onSelect: setD(1) }),
+      kit.add({ kind: 'pill', x: 440, y: 420, w: 120, h: 60, label: '-10 y', size: 18, name: 'year-dec', onSelect: setY(-10) }),
+      kit.add({ kind: 'pill', x: 600, y: 420, w: 80, h: 80, icon: 'back', name: 'year-prev', onSelect: setY(-1) }), year,
+      kit.add({ kind: 'pill', x: 1000, y: 420, w: 80, h: 80, icon: 'next', name: 'year-next', onSelect: setY(1) }),
+      kit.add({ kind: 'pill', x: 1160, y: 420, w: 120, h: 60, label: '+10 y', size: 18, name: 'year-inc', onSelect: setY(10) }),
+      kit.add({ kind: 'pill', x: 600, y: 540, w: 80, h: 80, icon: 'back', name: 'day-prev', onSelect: setD(-1) }), day,
+      kit.add({ kind: 'pill', x: 1000, y: 540, w: 80, h: 80, icon: 'next', name: 'day-next', onSelect: setD(1) }),
       kit.add({ kind: 'pill', x: 800, y: 690, w: 300, h: 70, accent: true, label: 'Continue', name: 'age-continue', onSelect: () => nav.go('age', { ...params, confirm: true }) }));
   }
   parts.push(backCorner(kit, nav, params.edit ? 'Account' : 'Keep playing as a guest'));

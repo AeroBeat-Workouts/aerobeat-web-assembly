@@ -756,7 +756,8 @@ await step('results-home', 'home');
 
 console.log('Sign in (device code), birthday, cancellation, handle');
 await guestSignin(); await codeApproved();
-ok((await part('heading'))?.text.includes('What is your birthday?'), 'birthday editor asks What is your birthday?');
+ok((await part('heading'))?.text.includes("When's your birthday?"), "birthday editor asks only When's your birthday?");
+ok(await page.evaluate(() => { const w = ['month', 'year', 'day'].map(k => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k)?.w); const x = ['month-prev', 'year-prev', 'day-prev', 'month-next', 'year-next', 'day-next'].map(k => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k)?.x); return w.every(v => v === w[0]) && x.slice(0, 3).every(v => v === x[0]) && x.slice(3).every(v => v === x[3]); }), 'Year, Month and Day pickers are equal width with aligned chevrons (Derrick 20:56)');
 const initialYear = Number((await part('year'))?.text[0]);
 ok(Number.isInteger(initialYear) && initialYear > 1900, 'birthday editor renders an initial year');
 for (const [name, delta] of [['year-dec', -10], ['year-prev', -11], ['year-next', -10], ['year-inc', 0]]) {
