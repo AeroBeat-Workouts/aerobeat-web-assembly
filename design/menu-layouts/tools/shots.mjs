@@ -625,9 +625,12 @@ for (const xr of [false, true]) {
       const valid = await page.evaluate(() => {
         const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
         const ink = key => window.__mlShotText.get(live.find(i => i.key === key)?.canvas) || [];
-        return ['theme-list', 'theme-preview', 'theme-switch', 'theme-up', 'theme-down', 'theme-row-frutiger-aqua', 'theme-row-winter-holidays', 'theme-row-new-years', 'theme-row-frutiger-aero'].every(key => live.some(i => i.key === key))
+        // Three rows show at once; the fourth public row exists but is scrolled below the fade.
+        const built = [...ml.kit.items].filter(i => i.alive && !i.removing);
+        return ['theme-list', 'theme-preview', 'theme-switch', 'theme-up', 'theme-down', 'theme-row-frutiger-aqua', 'theme-row-winter-holidays', 'theme-row-new-years'].every(key => live.some(i => i.key === key))
+          && built.some(i => i.key === 'theme-row-frutiger-aero')
           && ml.homeV2State.panel === 'settings' && ml.state.theme === 'frutiger-aqua' && ml.themeV2State.selected === 'winter-holidays'
-          && !live.some(i => i.key?.startsWith('theme-row-frutiger-aero--'))
+          && !built.some(i => i.key?.startsWith('theme-row-frutiger-aero--'))
           && ink('theme-preview').includes('Winter') && ink('theme-switch').includes('Switch theme') && ink('theme-row-frutiger-aqua').includes('Current theme');
       });
       if (!valid) throw new Error(`Theme selector capture contract mismatch: ${mode}`);
