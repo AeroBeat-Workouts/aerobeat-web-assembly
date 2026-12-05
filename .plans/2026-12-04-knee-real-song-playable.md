@@ -1,6 +1,10 @@
 # Playable knee strikes from a real in-browser song import
 
-Status: ACTIVE. C4 relayed Derrick's model approval at18:25ET on December4: hand grabber and knee target look good; C1 trail stands. C4 explicitly directed the next playable in BOTH Flow and Boxing, using the existing in-browser BeatSaver import, with no hosted music or chart. C19 owns implementation and actual QA; C4 routes publication to bsgen. The earlier Boxing sky-entry fix stays separate; missing-block diagnosis may run read-only in parallel.
+Status: PUBLISHED AND BYTE-VERIFIED; human scored acceptance remains open. Normal browser import now produces genuine native knee hits in Flow (+100) and Boxing (+50). C4 approved publishing for human play at20:41ET with the view and missing-media gaps stated plainly. C19 owns implementation/QA; bsgen owns the authorized copy and index update.
+
+Current decision: publish the frozen46-file artifact from normal wrapper8dcb963c at NEW `/review/knee-strike-play/`. The native application and SDKs are unchanged from scored90799e7d. READY packet `.tmp/knee-strike-play-publish-handoff.md` was delivered to publisher6364 in message168cfeae. C19 independently verified all46file hashes. No song audio or chart is hosted; browser import is required.
+
+Served verification completed21:25: all46files/21,334,110bytes match exact SHA/MIME/no-cache; the public folder/index aliases agree, reviewindex has17cards and the exact new button once, old playable/index remain403, modelreview200. Evidence: `.tmp/knee-real-import-r2-public-served/review-index-result.json` plus adjacent46-file result. Initial checker used production home instead of reviewindex; its original failure is retained, and the focused correct-index check passed. Publisher proof16407795069b0442c033ae25ed3d1fe56c39c6ad is pushed; C4 milestone5145da3c requests human play. Next acceptance check: actual human scored hits in both modes through C4. Assembly source may now advance independently for approved guards; frozen public8dcb/authoring4b04 must not change. The original media runner still failed; no descent/contact picture or physical acceptance is claimed. Media repair is a separate non-blocker. Approved guard mapping work has started after completed native knee QA; heights are next and sky entry remains deferred.
 
 ## Approved outcome and design truth
 
@@ -21,7 +25,7 @@ Use the models and actual views approved from source `dcad70e416c9e443221971c0fd
 - Renderer lane: integrate the three approved model assets with the existing native asset/staging/pooling path and actual hold/trail/endpoint states. Diagnose any observed contact-space mismatch before changing it. Keep ordinary targets, chart timing, geometry, entry animation, Flow/Boxing settings and unrelated work unchanged.
 - Import/playable lane: trace the existing real BeatSaver import and knee-authoring path; create the smallest normal playable bootstrap using it. Fix only a demonstrated missing path needed to deliver genuine knee events in both modes. No custom menu, new server, paid API, hosted song/chart or weakened gate.
 - Parent integration/QA: integrate source, normally build, exercise the actual import and scored knee path in both modes, inspect actual model views, record source/build/data truth and exact resource cleanup, then request bsgen publication through C4. Keep the rejected candidate/history withdrawn.
-- Missing-blocks atw4a remains DIAGNOSIS ONLY. Sky-entry40jkz must not conflict with this renderer lane and is deferred until the immediate playable slice is ready.
+- Missing-blocks atw4a: C4 approved the diagnosed singleton-to-paired mapper correction at19:39, queued after knee QA. Coder9b395f74-4f99-4a17-a0ad-761a50a05c7a was verified as a direct running child at21:09 and now owns the bounded source fix/regression in `.knee-real-store-authoring-c19`; no commit, browser or remote access delegated. Frozen public artifact8dcb stays unchanged. Sky-entry40jkz remains deferred.
 
 ## Actual validation and runtime bounds
 

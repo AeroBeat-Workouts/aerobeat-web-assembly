@@ -1,6 +1,10 @@
 # Diagnose missing Boxing blocks
 
-Status: DIAGNOSIS COMPLETE, cause reported before fix (receipt b34e52c4-3cd1-4972-8bb8-66386ec41509). C4 APPROVED the singleton-to-paired anchor mapper correction at19:39ET, QUEUED AFTER knee QA. Keep radius, timing and safety; add a regression. No guard product fix made yet. Owner: C19, reporting to C4. Bead: `aerobeat-web-assembly-atw4a`; prerequisite `aerobeat-web-assembly-cj4yw.8` is closed.
+Status: IMPLEMENTING APPROVED CORRECTION after completed native knee QA. The cause was reported before fixing (receipt b34e52c4-3cd1-4972-8bb8-66386ec41509); C4 approved singleton-to-paired anchor mapping at19:39ET. Preserve radius, timing and safety; add a regression. Owner: C19, reporting to C4. Bead: `aerobeat-web-assembly-atw4a`; prerequisite `aerobeat-web-assembly-cj4yw.8` is closed.
+
+Source correction reviewed and pushed: authoring55f98bf3c816b94e46dfa28ce8ff451c4e3b53f9/treef6c56f967b3dcbf165ba89754988deb56b440286 on existing review/musical-sidecar-real-store. Only product change is singleton paired seed before unchanged radius1 feasibility; source evidence remains original. Source regression32combinations, v2/v3/v4 matrix and all6checks pass. Real cached Infinite VR emits49guards, retaining all667punch IDs and19avoidance; other variants retain honest counts in the owner plan. Parent also reran actual cached-knee regression:6b55still1cue/all15e09zero, binding/reservations/clear controls preserved. Full unit suite32/33 due unrelated missing exact54510fixture; no full-suite pass claimed.
+
+Next acceptance check: normal separate affected build, then one actual current-row cached-Infinite BoxingVR/Both/Normal guard encounter with walls off, approved shield pixels and native judge/score result. Worker9b395f74 now prepares that narrow existing-runner adaptation and genuine input under `.tmp/guard-current-r1/`; no browser/remote/product mutations delegated. Parent owns build/resource admission/execution/strict cleanup. No installed guard visibility/scoring pass yet. Frozen public knee8dcb/authoring4b04 is unchanged.
 
 ## Observed problem
 
