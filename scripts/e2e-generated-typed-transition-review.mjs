@@ -318,7 +318,7 @@ try{
   if(expected.cue){
    assert.equal(snapshot.sign?.enabled,true);assert.equal(snapshot.sign.active.cue.id,expected.cue.id);assert.equal(snapshot.sign.active.cue.kind,expected.cue.kind);
    assert.equal(snapshot.sign.parent,'aero-gameplay-lane');
-   const duration=['boxing','flow'].includes(expected.cue.kind)?2400:600;
+   const duration=mixedAngle?expected.cue.endMs-expected.cue.startMs:['boxing','flow'].includes(expected.cue.kind)?2400:600;
    assert.ok(Math.abs(snapshot.sign.active.elapsedMs-(ms-expected.cue.startMs))<2);
    assert.ok(Math.abs(snapshot.sign.active.phase-snapshot.sign.active.elapsedMs/duration)<1e-8);
   }else assert.equal(snapshot.sign?.enabled??false,false);
@@ -461,7 +461,7 @@ try{
     if(camera&&s.selectedVariant.rulesetId!==(mode==='boxing'?'boxing_collider_v1':'flow_colliders_v1'))throw Error('Camera selected a non-camera collider variant');
     if((cue?.id??null)!==(expectedCue?.id??null))throw Error('Natural typed cue visibility mismatch at '+now);
     if(cue){
-     seen.add(cue.id);const animation=['boxing','flow'].includes(cue.kind)?2400:600,active=r.transitionSign.active;
+     seen.add(cue.id);const animation=mixedAngle?expectedCue.endMs-expectedCue.startMs:['boxing','flow'].includes(cue.kind)?2400:600,active=r.transitionSign.active;
      if(cue.kind!==expectedCue.kind||Math.abs(active.elapsedMs-(now-cue.startMs))>2||Math.abs(active.phase-active.elapsedMs/animation)>1e-8)throw Error('Natural typed cue animation mismatch');
     }
     if(mixedAngle){
