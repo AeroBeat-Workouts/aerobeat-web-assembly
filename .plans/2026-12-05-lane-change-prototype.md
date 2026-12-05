@@ -10,7 +10,7 @@ Derrick chose gradual30° full-circle steps, roughly around by mid-song and back
 
 **Publication confirmed byC4 via6364:** public `/review/lane-change-prototype/`, exact index button **Play lane-change prototype**, IMPORT ONLY. No hosted songs/charts/packages. Sole publisher6364 receives the frozen consumer build after local engine proof. The page must import the actual local producer package; reimporting original BeatSaver charts plus annotations loses approved note replacements and is not this prototype.
 
-**Next actual check:** receive the30° export/pins, import through normal closed authoring/library APIs, bind full-circle and use normal VR Start. Observe real headings, new note approach, rapid pre-drop changes/hold, forward12 final stretch, transport and cleanup. No synthetic substitute for the producer output.
+**Next actual check:** rerun the existing normal VR/24cue case on the already-built ac4/SDK972 corrected tuple with actual R2/final394. First actual import worked; its early new dense-pair inspection used the wrong content-envelope field and is corrected test-only. Keep the product/package unchanged. Observe real headings, new note approach, rapid pre-drop changes/hold, final12 stretch, transport and cleanup.
 
 ## Plan and ownership
 
@@ -29,7 +29,13 @@ Derrick chose gradual30° full-circle steps, roughly around by mid-song and back
 - Old camera/V6/public015 checks stay complete and stopped. No edits/repins/QA in frozen birthday39/ONE49. Original-six normal-menu/full-scoring/results/physical/installed acceptance remains separate.
 - No cloud generator/schema/cache/default or public deployment/index edits by this Lead. Public shell may contain normal assets but no hosted song/chart/package bytes. Publisher6364 alone performs the approved publication.
 
-## Current resume point,10:24ET
+## Current resume point,10:40ET
+
+Actual coherent productac4a8a3b/SDK972 frozen build PASS (job1000collected); other dependencies unchanged. Producer's ONE actual R2 exported native probe all4bindings PASS on972, log `.tmp/choreography-r2-native-97216575.log`/metadata809a8f5. SDK6je closed for that demonstrated source fix; normal browser proof remains here.
+
+First actual R2 Spark case1002/20261205T153026Z-3556717 imported exact394/11708041bytes via visible chooser and reached correct Flow/fullcircle Ready with0pageerrors. It stopped BEFORE VR Start on our new dense-pair probe, which wrongly read wrapper.type instead of wrapper.authoredBeat.type. This is a test-only correction; both native contact assertions remain. Diagnosis `.plans/debug/2026-12-05-r2-dense-pair-envelope.md`. Actual cleanup proof: no remaining recorded IDs, profile/cgroup gone, no pidfiles/listeners, standing claim retained. Native package row remains pending. NEXT same compiledac4 product + corrected driver, no product rebuild/package changes. All jobs1000/1002collected, no live process now.
+
+### Retained10:24 context
 
 - Corrected R2/final is READY: bsgen `.tmp/choreography-prototype-6b55-30-r2/final/lane-change-choreography-30-6b55-hard.aeropkg`,11,708,041bytes/SHA39474c59151bd44882d26032801dca158262917bd334d0bdd2bc9fccbb5c7c49. Package prefix prototype-local-choreo30-58cad46e99bc-, root hash df0aa09bf188642f862315fa1a668965b156f4b94e2ed73d78eae7c20eb01ab3.24adjacent30cuts/2circuits/600ms cues; first return123924.4186ms, final214534.8837ms. R1 remains withdrawn from final cadence/publication. Producer reports exact observed dense124186/124535 contacts preserved; some mandatory native-clearance1.4–2.0s gaps remain, not zero-pause/comfort proof.
 - Actual b9 local file-chooser plumbing PASS: real package/library/Flow312events/24turnselection,0pageerrors/no network package/media requests, native audio stays stopped. This used WITHDRAWN R1 as preliminary plumbing only, not final prototype proof. JSON/readyPNG in `.lane-change-prototype-review-71`. Browser986 finished/collected; preview983 stopped/collected; temporary Pico claime832d242939445f4824607fec35e3ea9 released. Retained candidate/artifacts intentional.
