@@ -111,7 +111,22 @@ const installPreparationDriver=(game,preparation)=>game.evaluate((g,preparation)
  clearInterval(window.__engineReviewSwingTimer);window.__engineReviewSwingTimer=setInterval(tick,4);
  const score=s=>s.scorePartitions.reduce((n,p)=>n+Number(p.score??0),0),initial=g.graph.gameplay.getSnapshot(),seen=new Set(initial.judgements.map(j=>JSON.stringify(j)));
  let previousScore=score(initial);const outcomes=[];
- const rendered=[];const onFrame=()=>{const r=g.graph.renderer,now=r.lastModel?.nowMs;for(const e of preparation){if(rendered.some(f=>f.eventId===e.eventId)||now<e.centerTimestampMs-500||now>=e.centerTimestampMs)continue;const object=r.lastModel.objects.find(o=>o.kind==='icon'&&o.targetId===e.eventId&&o.alpha>0);if(object)rendered.push(structuredClone({eventId:e.eventId,nowMs:now,object}));}};
+ // Read the actual gameplay-camera draw candidates after native stereo frustum culling.
+ // Model alpha alone includes allocated, offscreen sky-prelude targets.
+ window.__engineReviewRenderedTarget=object=>{
+  const r=g.graph.renderer,camera=r.cameraEntity?.camera,layer=r.gameplayTargetLayer;
+  if(!camera?.enabled||!camera.camera||!layer?.enabled||!camera.layers.includes(layer.id))throw Error('Actual gameplay target camera/layer unavailable');
+  const roots=(r.assetPools.get(object.assetId)??[]).filter(e=>e.enabled&&e.name===object.id);
+  if(roots.length!==1)throw Error('Actual current target root missing/ambiguous: '+object.id);
+  const components=roots[0].findComponents('render').filter(c=>c.enabled&&c.entity.enabled),meshes=components.flatMap(c=>c.meshInstances);
+  if(!meshes.length)throw Error('Actual target meshes unavailable: '+object.id);
+  const culled=layer.getCulledInstances(camera.camera);
+  if(!Array.isArray(culled?.opaque)||!Array.isArray(culled?.transparent))throw Error('Actual camera culled draw lists unavailable');
+  const visible=meshes.some(mi=>mi.visible&&mi.material.opacity>0&&(culled.opaque.includes(mi)||culled.transparent.includes(mi)));
+  const worldAabbs=meshes.map(mi=>{const b=mi.aabb;return{center:{x:b.center.x,y:b.center.y,z:b.center.z},halfExtents:{x:b.halfExtents.x,y:b.halfExtents.y,z:b.halfExtents.z}};});
+  return{visible,worldAabbs};
+ };
+ const rendered=[];const onFrame=()=>{try{const r=g.graph.renderer,now=r.lastModel?.nowMs;for(const e of preparation){if(rendered.some(f=>f.eventId===e.eventId)||now<e.centerTimestampMs-500||now>=e.centerTimestampMs)continue;const object=r.lastModel.objects.find(o=>o.kind==='icon'&&o.targetId===e.eventId&&o.alpha>0);if(object&&window.__engineReviewRenderedTarget(object).visible)rendered.push(structuredClone({eventId:e.eventId,nowMs:now,object}));}}catch(error){window.__engineReviewVisibilityError=String(error);}};
  g.graph.renderer.app.on('postrender',onFrame);window.__engineReviewPreparationFrameCleanup=()=>g.graph.renderer.app.off('postrender',onFrame);
  window.__engineReviewNativeHits={outcomes,rendered,beforeScore:previousScore};
  window.__engineReviewNativeHitUnsubscribe=g.graph.gameplay.subscribe(s=>{
@@ -439,7 +454,7 @@ try{
  if(mixedAngle)await installPreparationDriver(game,preparation);
  await play();await audioPlaying();
  report.naturalTrace=await game.evaluate(async(g,{modePlan,headingPlan,initialMode,selectedVariant,cues,endMs,timeoutMs,heldBody,camera,mixedAngle,angles,nativeEvents})=>{
-  const graceFrames=[],app=g.graph.renderer.app,d=window.__engineReviewXr,p=camera?null:JSON.parse(heldBody).bodyCentreM,rows=[],seen=new Set();let frames=0,lastKey='',lastYaw=null;
+  const graceFrames=[],offscreenCuts=new Set(),app=g.graph.renderer.app,d=window.__engineReviewXr,p=camera?null:JSON.parse(heldBody).bodyCentreM,rows=[],seen=new Set();let frames=0,lastKey='',lastYaw=null;
   return await new Promise((resolve,reject)=>{
    let timer,done=false;const finish=error=>{if(done)return;done=true;clearTimeout(timer);app.off('postrender',sample);error?reject(error):resolve({frames,seen:[...seen],rows,...(mixedAngle?{graceFrames}:{}),audioEnd:g.graph.audio.getClockSnapshot()});};
    const sample=()=>{try{
@@ -467,14 +482,18 @@ try{
      if(cue.kind!==expectedCue.kind||Math.abs(active.elapsedMs-(now-cue.startMs))>2||Math.abs(active.phase-(mixedAngle?Math.min(1,phase):phase))>1e-8)throw Error('Natural typed cue animation mismatch');
     }
     if(mixedAngle){
+     if(window.__engineReviewVisibilityError)throw Error(window.__engineReviewVisibilityError);
      for(const [i,cut]of headingPlan.transitions.entries()){
       const grace=Math.abs(angles[i])===90?2500:Math.abs(angles[i])===60?1500:0;
       if(grace&&now>=cut.cutTimeMs&&now<cut.cutTimeMs+grace){
        const objects=r.lastModel.objects;if(!Array.isArray(objects))throw Error('Actual native scene objects unavailable for grace');
-       const incoming=objects.filter(o=>o.targetId&&['icon','obstacle','knee_pad'].includes(o.kind)&&o.alpha>0&&nativeEvents.some(e=>e.eventId===o.targetId&&e.centerTimestampMs>=cut.cutTimeMs));
-       if(incoming.length)throw Error('Incoming visible approach inside producer-baked grace '+cut.id+' at '+now+' '+JSON.stringify(incoming));
+       const candidates=objects.filter(o=>o.targetId&&['icon','obstacle','knee_pad'].includes(o.kind)&&o.alpha>0&&nativeEvents.some(e=>e.eventId===o.targetId&&e.centerTimestampMs>=cut.cutTimeMs));
+       const tested=candidates.map(object=>({object,...window.__engineReviewRenderedTarget(object)})),incoming=tested.filter(t=>t.visible);
+       if(incoming.length)throw Error('Incoming visible approach inside producer-baked grace '+cut.id+' at '+now+' '+JSON.stringify({candidateCount:candidates.length,incomingCount:incoming.length,incoming}));
        if(!objects.some(o=>o.kind==='track'))throw Error('New lane track absent during grace');
-       graceFrames.push({cutId:cut.id,nowMs:now,graceMs:grace,laneForward:Array.from(r.gameplayLaneRoot.getLocalTransform().data).slice(8,11),incomingCount:incoming.length});
+       let offscreenSample;
+       if(!offscreenCuts.has(cut.id)&&tested.length){const t=tested[0];offscreenSample={id:t.object.id,position:t.object.position,worldAabbs:t.worldAabbs};offscreenCuts.add(cut.id);}
+       graceFrames.push({cutId:cut.id,nowMs:now,graceMs:grace,laneForward:Array.from(r.gameplayLaneRoot.getLocalTransform().data).slice(8,11),candidateCount:candidates.length,incomingCount:incoming.length,...(offscreenSample?{offscreenSample}:{})});
       }
      }
     }
