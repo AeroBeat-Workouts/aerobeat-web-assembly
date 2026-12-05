@@ -39,3 +39,18 @@ Corrective action: Repin the existing renderer entry only.
 Verification test: Existing provenance check, normal build, actual native HUD direction/fidelity checks.
 Related files/components: scripts/release-fingerprint.js; coherent .15 candidate.
 Remaining uncertainty: Actual new GPU/browser behavior, pending those checks.
+
+## Subsequent actual results and assertion diagnosis
+
+The optional whole `validate-shared-hash-provenance.js` script first required direct assembly-local package aliases; those normal links were restored without installing dependencies. It then rejected the intentional frozen authoring review pin because that separate release check demands synchronization with public main. Do not promote unrelated frozen dependencies to satisfy a public-release-only check. That whole check is NOT green or the agreed private HUD gate. The normal builder's exact commit/tree/status guard is unchanged and passed:1380+28 modules, actual new main index-Bnjr5CBJ.js. No public release was attempted.
+
+Problem: First actual native capture fails the newly added HUD enabled assertion, not the transform or build.
+Observed symptom: Run20261205T023130Z-3147147/job514 captured the first playing native GPU frame, then asserted false!==true. Actual HUD bounds are527.500–752.500 by272.813–357.188 in1280×720, with normal Score0/Combo0 text, gameplay-lane parent and positive camera-facing dot2.667.
+Expected behavior/execution: The actual-frame visibility assertion must read PlayCanvas's public hierarchical enabled state, then require that state and the render component to be enabled.
+Root cause/evidence: The test used `hud.enabledInHierarchy`, which is not a public GraphNode property. The installed GraphNode source has only `get enabled(){return this._enabled && this._enabledInHierarchy;}` at lines118–120. Boolean(undefined&&...) falsely reports disabled for every entity. This is a parent-added measurement mistake, not evidence of a hidden HUD.
+Alternatives: A genuinely disabled panel remains detectable through the correct public getter; retain the strict true assertion, bounds, text and front-facing checks. No evidence supports changing product placement again.
+Failed approaches: The earlier pin correction fixed the build and is unrelated to this newly reached native assertion. No production workaround was tried.
+Minimal reproduction/verification: Reading the absent property produces undefined even for an enabled node. Replace it with public `enabled`, syntax-check, then rerun the same genuine native16 driver against the same renderer and inspect affected screenshots.
+Corrective action: Change only the actual-frame measurement to `hud.enabled`; do not loosen the assertion or modify product code, body, head, world or camera.
+Related files: scripts/e2e-generated-typed-transition-review.mjs; installed PlayCanvas GraphNode; retained actual failed run.
+Remaining uncertainty: Actual nonzero-heading native readability and original fidelity checks still require completion.
