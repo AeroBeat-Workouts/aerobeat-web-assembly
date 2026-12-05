@@ -4,6 +4,8 @@ Status: **Active only for Derrick's Dec5 16:39 ET best049 view-toggle request, r
 
 ## Current slice — best049 view toggle (h8pd7)
 
+**Packet ready:** commit `cf974807`, `design/ghosts/review-fit-best049/` contains all four PNGs and the honest capture README. Exact source-byte comparisons4/4 PASS;1024² PNG decode4/4 PASS; both views of both poses inspected. Handed to bsgen16:44 ET. **Next:** await his existing-page toggle and desktop/mobile QA result, then report/close only this subtask. No new renders or fits occurred.
+
 C4 relays Derrick16:39 ET: the fit “looks like it's probably a good match”, but he wants to flip between the ghost alone and the same capture over concept B before accepting it. This is not body acceptance or permission to fit again.
 
 1. Copy the existing iteration049 `render.png` and `comparison/composite.png` for each pose into a small review packet. Keep1024² framing and pixels unchanged.
