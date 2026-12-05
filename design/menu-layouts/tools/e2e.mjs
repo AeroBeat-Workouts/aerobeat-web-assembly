@@ -2085,6 +2085,7 @@ async function checkSearchV2() {
   ok(await screen() === 'playlist' && await page.evaluate(id => String(window.__ml.nav.params.id) === String(id), chosen), 'Search Workout CTA opens the selected playlist screen, never gameplay directly');
   await backToHome();
 }
+const L_isDark = h => { const n = parseInt(h.slice(1), 16), [r, g, b] = [n >> 16 & 255, n >> 8 & 255, n & 255]; return 0.2126 * r + 0.7152 * g + 0.0722 * b < 90; };
 async function checkPalette() {
   await setupV2();
   ok((await page.evaluate(() => window.__ml.palette.name)) === 'dark', 'Colours default to Dark (current look)');
@@ -2113,11 +2114,38 @@ async function checkPalette() {
   });
   ok(ratio.text >= 4.5 && ratio.muted >= 4.5 && ratio.cta >= 4.5, `Light text, muted text and CTA labels meet WCAG AA contrast: ${JSON.stringify(ratio)}`);
   // Light screens still pass every per-screen check (text fit, no dev copy, one Demo).
+  // Derrick 19:03: cover-card title backing stays a translucent DARK scrim in every set.
+  const coverContrast = () => page.evaluate(() => {
+    const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+    const L = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const cr = (a, b) => { const [x, y] = [L(a), L(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+    const sc = window.__ml.palette.cover, ink = hex(sc.text), fill = hex(sc.fill);
+    // Analytic worst cases: pure white and pure black cover under the scrim.
+    const over = base => base.map((v, i) => v * (1 - sc.alpha) + fill[i] * sc.alpha);
+    const worst = { white: cr(ink, over([255, 255, 255])), black: cr(ink, over([0, 0, 0])) };
+    // Actual rendered backing pixels in each visible card's title band (left margin, no glyphs).
+    const cards = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && /^v2-card-\d+-\d+$/.test(i.key) && i.canvas);
+    let min = Infinity, lumMin = 1, lumMax = 0;
+    for (const i of cards) {
+      const c = i.canvas, s = c.width / i.w, H = i.h, strip = Math.max(28, H / 5), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      for (let y = Math.floor((H - strip - 34) * s); y < Math.floor((H - strip - 4) * s); y++) for (let x = Math.floor(3 * s); x < Math.floor(9 * s); x++) {
+        const k = (y * c.width + x) * 4; if (d[k + 3] < 250) continue;
+        const px = [d[k], d[k + 1], d[k + 2]], l = L(px); lumMin = Math.min(lumMin, l); lumMax = Math.max(lumMax, l); min = Math.min(min, cr(ink, px));
+      }
+    }
+    return { name: window.__ml.palette.name, cover: sc, cards: cards.length, min, lumMin, lumMax, worst };
+  });
+  const lightCover = await coverContrast();
+  ok(lightCover.cards >= 6 && lightCover.min >= 4.5 && lightCover.worst.white >= 4.5 && lightCover.worst.black >= 4.5 && L_isDark(lightCover.cover.fill),
+    `Light keeps the dark translucent cover-title scrim; actual title backing contrast >= 4.5 on bright and dark covers: ${JSON.stringify({ min: lightCover.min, worst: lightCover.worst, lum: [lightCover.lumMin, lightCover.lumMax], cards: lightCover.cards })}`);
   for (const route of ['v2-nav-search', 'v2-nav-settings']) { await change(route); await checkpoint(); }
   await step('v2-nav-home', 'home-v2');
   await demoAction('palette-dark'); await checkpoint();
   const back = await sample();
   ok((await page.evaluate(() => window.__ml.palette.name)) === 'dark' && JSON.stringify(back.centre) === JSON.stringify(dark.centre), 'native Demo Colours: Dark restores the exact current look');
+  const darkCover = await coverContrast();
+  ok(darkCover.min >= 4.5 && JSON.stringify(darkCover.cover) === JSON.stringify(lightCover.cover),
+    `Dark uses the identical cover-title scrim with actual contrast >= 4.5: ${JSON.stringify({ min: darkCover.min, cards: darkCover.cards })}`);
 }
 async function backToHome() {
   await step('v2-nav-home', 'home-v2');

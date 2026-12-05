@@ -306,15 +306,19 @@ function workouts(ctx, narrow = false, library = false) {
         draw: (g, W, H) => {
           g.save(); rr(g, 0, 0, W, H, 15); g.clip();
           coverRect(g, cover(p.cover), 0, 0, W, H);
-          g.fillStyle = palette.panelFill; g.globalAlpha = palette.artWash; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
-          const strip = Math.max(28, H / 5); g.fillStyle = palette.panelFill; g.fillRect(0, H - strip, W, strip);
-          text(g, clipped(g, p.name, W - 24, 20), 12, H - strip - 15, { size: 20, max: W - 24 });
+          // Fixed dark scrim in every colour set (never themed), so titles read on any cover.
+          const sc = palette.cover;
+          g.fillStyle = sc.fill; g.globalAlpha = sc.alpha; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+          const strip = Math.max(28, H / 5); g.fillStyle = sc.strip; g.fillRect(0, H - strip, W, strip);
+          text(g, clipped(g, p.name, W - 24, 20), 12, H - strip - 15, { size: 20, max: W - 24, color: sc.text });
           const communityUpload = p.id.startsWith('next-public-') || p.source === 'community';
           const owner = p.id === 'next-for-you' ? 'AeroBeat' : p.owner;
           if (communityUpload && uploaderIcon.complete && uploaderIcon.naturalWidth) g.drawImage(uploaderIcon, 8, H - strip / 2 - 10, 20, 20);
           else avatar(g, owner, 18, H - strip / 2, 10);
-          text(g, clipped(g, owner, W - 75, 13), 35, H - strip / 2 + 5, { size: 13, max: W - 75 });
-          check(g, W - 19, H - strip / 2, state.account !== 'guest' && absolute % 3 === 0, 9);
+          text(g, clipped(g, owner, W - 75, 13), 35, H - strip / 2 + 5, { size: 13, max: W - 75, color: sc.text });
+          { const yes = state.account !== 'guest' && absolute % 3 === 0, cx = W - 19, cy = H - strip / 2;
+            g.beginPath(); g.arc(cx, cy, 9, 0, Math.PI * 2); g.strokeStyle = yes ? sc.check : sc.checkOff; g.lineWidth = 2; g.stroke();
+            if (yes) { g.beginPath(); g.moveTo(cx - 5, cy); g.lineTo(cx - 1, cy + 4); g.lineTo(cx + 6, cy - 5); g.stroke(); } }
           g.restore();
         }, onSelect: () => nav.go(p.id.startsWith('next-') ? 'next-preview' : 'playlist', { id: p.id, from: 'home-v2', fromParams: { panel: library ? 'library' : 'home' } }) });
       out.push(it); rowParts[r].push({ absolute, place: movingPart(ctx, it, viewports) });

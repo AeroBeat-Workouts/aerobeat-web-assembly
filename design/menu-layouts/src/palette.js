@@ -27,7 +27,6 @@ export const TOKEN_SETS = {
     cardFill: '#234859',              // achievement card
     badgeOff: '#A6BAC6',              // unearned achievement badge (ink tick on it)
     heart: '#FF78B0',
-    artWash: 0.43,                    // panelFill opacity over card art behind its title
     tooltipFill: C.ink,
     tooltipOutline: C.sun,
     tooltipText: C.cloud,
@@ -53,7 +52,6 @@ export const TOKEN_SETS = {
     cardFill: '#E4EDF2',
     badgeOff: '#9AABB6',
     heart: '#D6337F',
-    artWash: 0.75,
     tooltipFill: '#FFFFFF',
     tooltipOutline: C.ink,
     tooltipText: C.ink,
@@ -66,10 +64,15 @@ export const palette = { name: 'dark', ...TOKEN_SETS.dark };
 /** Kit sub-text colour, re-exported live by kit.js as SOFT. */
 export let SOFT = palette.kitSubText;
 
+// Cover-card text backing (Derrick 19:03): ALWAYS a translucent DARK scrim with light
+// text, in every token set, so titles contrast on any cover art. Not themeable.
+export const COVER_SCRIM = Object.freeze({ fill: '#0B4566', alpha: 0.75, strip: '#0B4566', text: '#F6F9FC', mutedText: '#B4C5CF', check: '#FFD978', checkOff: '#A6BAC6' });
+Object.assign(palette, { cover: COVER_SCRIM });
+
 export function setPalette(name) {
   const set = TOKEN_SETS[name];
   if (!set) return false;
-  Object.assign(palette, set, { name });
+  Object.assign(palette, set, { name, cover: COVER_SCRIM });
   SOFT = palette.kitSubText;
   return true;
 }
