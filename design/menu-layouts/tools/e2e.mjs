@@ -2408,7 +2408,8 @@ for (const narrow of ['tabs']) {
         });
         return { key, left: Math.min(...corners.map(p => p.x)), right: Math.max(...corners.map(p => p.x)),
           top: Math.min(...corners.map(p => p.y)), bottom: Math.max(...corners.map(p => p.y)),
-          onscreen: corners.every(p => p.screenX >= 0 && p.screenX <= menu.canvas.width && p.screenY >= 0 && p.screenY <= menu.canvas.height) };
+          // worldToScreen returns CSS pixels of the canvas element.
+          onscreen: corners.every(p => { const c = document.getElementById('c'); return p.screenX >= -1 && p.screenX <= c.clientWidth + 1 && p.screenY >= -1 && p.screenY <= c.clientHeight + 1; }) };
       });
       return { rects, gaps: rects.every(Boolean) ? rects.slice(1).map((r, n) => r.top - rects[n].bottom) : [] };
     }, tab);
