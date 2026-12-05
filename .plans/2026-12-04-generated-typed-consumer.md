@@ -20,4 +20,4 @@ Input: `/home/derrick/.dsh/projects/aerobeat/aerobeat-bsgen-service/.tmp/typed-k
 
 ## Status
 
-Prepared plan19:39ET. Legacy v2 actual-playing isolated3-cue/gear/body/transport checks pass; its corrected natural sampler/restart run385 is in flight. No typed driver or typed browser run yet.
+Plan145e72a9 is pushed; Bead vzbl.14 is claimed by Lead71. Legacy v2 COMPLETE: run003813/385 passes all3 actual-playing GPU/cut/tool/body checks,3752 natural audio frames, transport/restart and171-ID/profile/cgroup/listener cleanup. Ordinary b3 is preparing the one additive typed driver and separate native-only helpers; no typed browser run yet. Actual typed GO follows .11/.13 closure. Runtimefb remains read-only and public015 stays frozen.
