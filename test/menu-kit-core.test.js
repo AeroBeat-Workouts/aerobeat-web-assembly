@@ -7,10 +7,18 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { createKit } from '../src/menu/kit/index.js';
 import { createDrawing } from '../src/menu/kit/drawing.js';
+import { createHands, HOLD_MS } from '../src/menu/hands.js';
 
 class Vec3 {
   constructor(x = 0, y = 0, z = 0) { Object.assign(this, { x, y, z }); }
   copy(v) { Object.assign(this, v); return this; }
+  set(x, y, z) { Object.assign(this, { x, y, z }); return this; }
+}
+// Same minimal AABB projection stub as menu-hands.test.js; input policy stays production-owned.
+class BoundingBox {
+  copy(b) { this.min = b.min; this.max = b.max; return this; }
+  getMin() { return this.min; }
+  getMax() { return this.max; }
 }
 class Entity {
   children = [];
@@ -30,7 +38,7 @@ function canvasContext() {
   fill() { fills.push(this.fillStyle); }, fillRect() { fills.push(this.fillStyle); } },
   { get(target, key) { return key in target ? target[key] : () => {}; } });
 }
-function setup(t, partsTokens = {}) {
+function setup(t, partsTokens = {}, beforeKit = () => {}) {
   const document = globalThis.document;
   globalThis.document = { createElement() { const g = canvasContext(); return { getContext: () => g, g }; } };
   t.after(() => { if (document === undefined) delete globalThis.document; else globalThis.document = document; });
@@ -65,6 +73,7 @@ function setup(t, partsTokens = {}) {
     },
     onDestroy(fn) { callbacks.add(fn); return () => callbacks.delete(fn); },
   };
+  beforeKit(menu);
   const kit = createKit(menu, { Entity, Vec3 });
   t.after(() => kit.dispose());
   const frame = (elapsed, dt = elapsed) => { menu.context.time += elapsed; app.emit('update', dt); };
@@ -73,6 +82,74 @@ function setup(t, partsTokens = {}) {
     tick(n = 6) { for (let i = 0; i < n; i++) frame(0.1); } };
 }
 const part = { kind: 'pill', x: 800, y: 500, w: 320, h: 120, name: 'action', label: 'Back', corner: true };
+
+// Reuse the core scene/supplier fixture, replacing only its fake input registration.
+function nativeSetup(t) {
+  let now = 0, state;
+  t.mock.method(performance, 'now', () => now);
+  const s = setup(t, {}, (menu) => {
+    const app = menu.app, canvas = new EventTarget();
+    canvas.getBoundingClientRect = () => ({ left: 0, top: 0 });
+    app.graphicsDevice = { canvas };
+    const hands = createHands({ Vec3, BoundingBox }, app, null, { project: (p, out) => out.copy(p) });
+    t.after(() => hands.destroy());
+    hands.onState((value) => { state = value; });
+    const source = readFileSync(new URL('../src/menu/runtime.js', import.meta.url), 'utf8');
+    const declarations = source.slice(source.indexOf('  let busyUntil ='), source.indexOf('  function showAt('));
+    const api = source.slice(source.indexOf('    addTarget(name, entity,'), source.indexOf('    /**\n     * Tears the menu down:'));
+    const clockStart = source.indexOf('    const now = performance.now() / 1000;', source.indexOf('  app.on("update", () =>'));
+    const clock = source.slice(clockStart, source.indexOf('    ctx.headPosition.copy', clockStart));
+    const updateStart = source.indexOf('    for (const x of extras)');
+    const update = source.slice(updateStart, source.indexOf('    theme.update(ctx, dt, true);', updateStart));
+    assert.ok(api.includes('removeTarget(name)') && clock.includes('ctx.time +=') && update.includes('x.live = !moving'));
+    // Owning add/removeTarget, animation clock and extra-target lifecycle, unmodified.
+    // createHands registered first; this runtime listener is second; createKit is third.
+    const context = vm.createContext({ app, ctx: menu.context, hands, objs: [], destroyed: false, lastClick: -1e9, performance });
+    vm.runInContext(`${declarations}\nlet last = performance.now() / 1000;\nglobalThis.api = {${api}};\napp.on('update', () => { if (destroyed) return; ${clock}\nconst moving = busy();\n${update}\n});`, context);
+    menu.hands = hands; menu.addTarget = context.api.addTarget; menu.removeTarget = context.api.removeTarget;
+  });
+  return { ...s, frame(ms) {
+    now += ms; s.menu.app.emit('update', Math.min(0.1, ms / 1000));
+    return { ms: now, arming: state?.arming?.startedAt ?? null, consumed: state?.consumed?.name ?? null };
+  } };
+}
+for (const cadence of [16, 1000]) {
+  for (const resting of [true, false]) {
+    test(`native initial reveal at ${cadence}ms: ${resting ? 'already-positioned wrists wait for leave/reenter' : 'fresh settled entry selects after 520ms'}`, (t) => {
+      const s = nativeSetup(t), under = [{ x: 780, y: 500 }, { x: 820, y: 500 }];
+      const away = [{ x: 2000, y: 2000 }, { x: 2040, y: 2000 }];
+      s.menu.hands.setWrists(resting ? under : away); s.frame(0);
+      let selected = 0;
+      const it = s.kit.add({ ...part, onSelect() { selected++; } });
+      // Same AABB projection stub as hands tests, following the REAL kit root's lift/enabled state.
+      it.root.findComponents = () => {
+        const p = it.root.getPosition();
+        return [{ enabled: true, entity: it.root, meshInstances: [{ aabb: {
+          min: new Vec3(p.x - part.w / 2, p.y - part.h / 2, 0.9),
+          max: new Vec3(p.x + part.w / 2, p.y + part.h / 2, 1.1),
+        } }] }];
+      };
+      const firstFrames = [];
+      for (let i = 0; i < Math.ceil(3000 / cadence); i++) {
+        const native = s.frame(cadence);
+        if (i < 3) firstFrames.push({ ...native, show: it.show, hover: it.target.hover, live: it.target.live, blocked: it.target.blocked, selected });
+      }
+      assert.equal(it.show, 1);
+      const beforeEntry = selected, wasBlocked = it.target.blocked;
+      if (resting) { s.menu.hands.setWrists(away); s.frame(cadence); }
+      s.menu.hands.setWrists(under); const entry = s.frame(cadence);
+      assert.equal(entry.arming, entry.ms, 'real fresh native arm, not an old pending hold');
+      s.frame(HOLD_MS - 1); assert.equal(selected, beforeEntry, 'cannot select at 519ms');
+      const completed = s.frame(1);
+      assert.equal(selected, beforeEntry + 1, 'genuine entry selects at the unchanged 520ms');
+      assert.equal(completed.consumed, it.id);
+      s.frame(1000); assert.equal(selected, beforeEntry + 1, 'resting after selection cannot repeat');
+      t.diagnostic(JSON.stringify({ cadence, resting, firstFrames, beforeEntry, wasBlocked, entry, completed }));
+      assert.equal(beforeEntry, 0, resting ? 'wrists present before reveal must leave before selecting' : 'settling off-target cannot select');
+      assert.equal(wasBlocked, resting, 'resting policy is independent of reveal frame cadence');
+    });
+  }
+}
 
 test('kit reveal/hide follows normal animation time and not capped engine delta after a dropped frame', (t) => {
   const s = setup(t), it = s.kit.add({ ...part, onSelect() {} });

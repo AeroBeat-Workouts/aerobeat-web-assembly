@@ -63,7 +63,7 @@ export function createKit(menu, pc) {
     if (disposed) throw new Error('menu kit is disposed');
     const it = { ...o, key: o.key ?? o.name ?? null,
       id: `${o.name ?? 'kit-' + o.kind}#${kitId}:${nextId++}`,
-      show: 0, want: 1, hoverAmt: 0, armSm: 0, flash: 0, alive: true };
+      show: 0, want: 1, hoverAmt: 0, armSm: 0, flash: 0, alive: true, nativeRevealPending: false };
     const depth = o.depth ?? 1.75, px = ctx.pxAt(depth);
     it.px = px;
     const root = new pc.Entity(it.id); menu.app.root.addChild(root);
@@ -242,11 +242,14 @@ export function createKit(menu, pc) {
       if (it.removing && it.show <= 0) { destroy(it); continue; }
       syncTarget(it);
       const vis = it.show > 0.001 && !it.hidden;
+      const nativeReveal = it.nativeRevealPending;
+      it.nativeRevealPending = vis && !it.root.enabled;
       it.root.enabled = vis;
       if (!vis) continue;
       const t = it.target;
-      // Preserve native resting-wrist guarding as a part rises beneath a pointer.
-      if (t && it.show < 0.99 && t.hover) t.blocked = true;
+      // Hands runs before kit: its first hit test follows root enablement by one update.
+      // Preserve resting protection even when reveal jumps straight to 1 with no partial frame.
+      if (t && (nativeReveal || it.show < 0.99) && t.hover) t.blocked = true;
       const hover = t && t.hover && t.live && !it.disabled ? 1 : 0;
       it.hoverAmt = approach(it.hoverAmt, hover, dt, 10);
       it.armSm = approach(it.armSm, t && !it.disabled ? t.arm : 0, dt, 12);
