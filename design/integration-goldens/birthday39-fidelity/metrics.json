@@ -1,0 +1,383 @@
+{
+  "verdict": "NO FIDELITY VERDICT / pending valid comparator+nativepaintfacts",
+  "pillow": "10.2.0",
+  "protocol": "sameSparkA Chromium151/Playwright1.62.1,1280x720,DPR1,NY,dark,flat,nomasks;existingnavfixtures ONLY",
+  "reference_palette": "dark",
+  "actual_palette_name": "UNKNOWN",
+  "actual_build": {
+    "assembly": "ef50cbad63f6538f748c19bd2446c54bf7968d07",
+    "main_sha256": "9401d0a4cec263b2173eafded9101a2798e9874155a304e2f91785d5c577994f"
+  },
+  "reference": {
+    "published": "63be3373",
+    "age_source": "4958ca73/19a4f1a8",
+    "url": "https://www.aerobeat-workouts.com/review/home-v2/?review=home-v2",
+    "comparator_valid": false
+  },
+  "method": {
+    "difference": "Pillow ImageChops.difference(reference RGB, actual RGB)",
+    "percent": "100 * count(max(abs(Rdiff),abs(Gdiff),abs(Bdiff)) > 40) / (1280*720)",
+    "mae": "mean absolute channel difference over all RGB channels, range 0..255; ImageStat.Stat(diff).mean averaged",
+    "regions": "full frame only; no segmentation",
+    "masks": [],
+    "resize": false,
+    "alignment": false,
+    "threshold_rule": "existing project delta>40 rule; no new acceptance threshold or verdict"
+  },
+  "input_results": [
+    {
+      "path": ".tmp/friends-birthday39/birthday/birthday-result.json",
+      "bytes": 46232,
+      "sha256": "edf232b5013fb78467fd2dd0e6eb2af2ccd013de93a6f945e14171480b83f25f"
+    },
+    {
+      "path": ".tmp/friends-birthday39/reference/reference-result.json",
+      "bytes": 49784,
+      "sha256": "6ce6e85953acf6155940c99db7f1719be59b439ee4e22d6d8088a6cf96cfd860"
+    }
+  ],
+  "residual_deltas": [
+    {
+      "class": "capture-context",
+      "description": "Published home-v2 reference includes shared header/footer and shifts age body +150 design units (month screenshot Y324 versus actual Y216). Layouts owner confirms no current published standalone URL; menu-layouts route is obsolete. No alignment, transform, crop or mask applied. Pixels alone do not demonstrate a product defect."
+    },
+    {
+      "class": "token-gap",
+      "description": "All actual native text/font/color paint facts are empty with tokenGap. They remain UNKNOWN, not inferred from product source, screenshots, reference draws or defaults."
+    },
+    {
+      "class": "below-tier/unassessed",
+      "description": "Text chevrons versus native glyphs; existing accepted Cancel versus corner Back; fixed-width heading; larger friendly guest panel. Disclosed residuals, not aesthetic approval."
+    },
+    {
+      "class": "capture-issue/unassessed",
+      "description": "Dynamic background and hands remain in full-frame raw comparisons; no animation freeze is certified by this offline computation."
+    },
+    {
+      "class": "scope-gap",
+      "description": "Setup/unknown-day and invalid-date anchors have no complete new comparator. Home is informational only and its actual observation parts are empty."
+    },
+    {
+      "class": "approval-gap",
+      "description": "New rendered mock images and actual candidates are unapproved. No golden, aesthetic, release, GO or NO-GO disposition."
+    },
+    {
+      "class": "source-bounded-lock-delta",
+      "description": "Confirmation source disables all month/year/day parts, including display panels; live native display panels report disabled=false while all eight interactive arrows report disabled=true. This is a raw property difference, not evidence of an editable control or an independently certified functional defect."
+    }
+  ],
+  "states": [
+    {
+      "state": "editor-known-leap",
+      "required": true,
+      "reference": "editor-known-leap-reference.png",
+      "actual": "../candidates/birthday-day-served39-editor-known-leap.png",
+      "actual_input": {
+        "path": ".tmp/friends-birthday39/birthday/editor-known-leap.png",
+        "bytes": 668091,
+        "sha256": "3b8f6672002d17761d9619fd52f385878c900bd8974859c85670175c70547ce4",
+        "width": 1280,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "reference_file": {
+        "path": "editor-known-leap-reference.png",
+        "bytes": 622574,
+        "sha256": "d42304759a976340e30f24973176c93c83b92ec34bd1db25348b05345b02a887",
+        "width": 1280,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "diff": {
+        "path": "editor-known-leap-diff.png",
+        "bytes": 639924,
+        "sha256": "55e6789e44ae2e5230286ffd8793763b28b64550b195f488813238f7eb9271b6",
+        "width": 1280,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "composite": {
+        "path": "editor-known-leap-comparison.png",
+        "bytes": 1676524,
+        "sha256": "0a05a3b27fccaed28be8b06d6a264126df3754d6ec88794d2e4a098ef16023ce",
+        "width": 3840,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "changed_pixels_delta_gt_40": 216938,
+      "total_pixels": 921600,
+      "percent_pixels_delta_gt_40": 23.53927951388889,
+      "mae_rgb_0_255": 25.584296874999996,
+      "regions": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1280,
+          "h": 720,
+          "percent": 23.53927951388889
+        }
+      ],
+      "verdict": "NO FIDELITY VERDICT / pending valid comparator+nativepaintfacts"
+    },
+    {
+      "state": "confirmation-corrected",
+      "required": true,
+      "reference": "confirmation-corrected-reference.png",
+      "actual": "../candidates/birthday-day-served39-confirmation-corrected.png",
+      "actual_input": {
+        "path": ".tmp/friends-birthday39/birthday/confirmation-corrected.png",
+        "bytes": 654480,
+        "sha256": "ba432e7b01de8145b217a43d77c110d00ec973319a7f38e0adf6662a434cd4a2",
+        "width": 1280,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "reference_file": {
+        "path": "confirmation-corrected-reference.png",
+        "bytes": 638560,
+        "sha256": "bcd9a0f011e8dbe7110009801e06bb9586070843bda9ebd755b428977f0dea88",
+        "width": 1280,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "diff": {
+        "path": "confirmation-corrected-diff.png",
+        "bytes": 639232,
+        "sha256": "f0504e29a573010c055b86c4cd32521e3d2b8ad58f308789110a765ee035fb23",
+        "width": 1280,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "composite": {
+        "path": "confirmation-corrected-comparison.png",
+        "bytes": 1676959,
+        "sha256": "2a775f1cf64d15cb20f2da747562757a34f548466bab3734592b85a4e1c67152",
+        "width": 3840,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "changed_pixels_delta_gt_40": 232138,
+      "total_pixels": 921600,
+      "percent_pixels_delta_gt_40": 25.188585069444443,
+      "mae_rgb_0_255": 24.649263599537036,
+      "regions": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1280,
+          "h": 720,
+          "percent": 25.188585069444443
+        }
+      ],
+      "verdict": "NO FIDELITY VERDICT / pending valid comparator+nativepaintfacts"
+    },
+    {
+      "state": "confirmation-today",
+      "required": true,
+      "reference": "confirmation-today-reference.png",
+      "actual": "../candidates/birthday-day-served39-confirmation-today.png",
+      "actual_input": {
+        "path": ".tmp/friends-birthday39/birthday/confirmation-today.png",
+        "bytes": 650101,
+        "sha256": "752810098e157092b92d8079bf16d8c476cf4d82162330ec6d32711b57dc1245",
+        "width": 1280,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "reference_file": {
+        "path": "confirmation-today-reference.png",
+        "bytes": 635814,
+        "sha256": "45aeed5baac7688ee228b4db11108e043321c6d5992812296ed05ff67fd1447e",
+        "width": 1280,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "diff": {
+        "path": "confirmation-today-diff.png",
+        "bytes": 638586,
+        "sha256": "2d592d76479623ab9f27f7bb4d7dc616e0e8f36628169bb7284332e0ff27ba2d",
+        "width": 1280,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "composite": {
+        "path": "confirmation-today-comparison.png",
+        "bytes": 1665581,
+        "sha256": "bb4ee7d83a784edf70e10bcbee7f86bb604f2fe4a32497c7dab6fc2473a51106",
+        "width": 3840,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "changed_pixels_delta_gt_40": 232967,
+      "total_pixels": 921600,
+      "percent_pixels_delta_gt_40": 25.27853732638889,
+      "mae_rgb_0_255": 24.771333188657408,
+      "regions": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1280,
+          "h": 720,
+          "percent": 25.27853732638889
+        }
+      ],
+      "verdict": "NO FIDELITY VERDICT / pending valid comparator+nativepaintfacts"
+    },
+    {
+      "state": "under13-confirmation",
+      "required": true,
+      "reference": "under13-confirmation-reference.png",
+      "actual": "../candidates/birthday-day-served39-under13-confirmation.png",
+      "actual_input": {
+        "path": ".tmp/friends-birthday39/birthday/under13-confirmation.png",
+        "bytes": 649616,
+        "sha256": "25a45dd21fbe154e7d23814dfcfea43b7082f75f29164146141979941873b1ca",
+        "width": 1280,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "reference_file": {
+        "path": "under13-confirmation-reference.png",
+        "bytes": 632042,
+        "sha256": "70168c385a7783222838fd0b95ceb948142edf54edaa7728db775cd5ade67d59",
+        "width": 1280,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "diff": {
+        "path": "under13-confirmation-diff.png",
+        "bytes": 633977,
+        "sha256": "16ec83155cd5a072d6a0a7c4fc6467ba4c1fcc40f37d6f49e58c962bc2a55035",
+        "width": 1280,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "composite": {
+        "path": "under13-confirmation-comparison.png",
+        "bytes": 1655776,
+        "sha256": "3daed5fd98fff2eef2bd2bd2508f0862c65bdb6a4d8dafecb22c6d32083c5fb5",
+        "width": 3840,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "changed_pixels_delta_gt_40": 231460,
+      "total_pixels": 921600,
+      "percent_pixels_delta_gt_40": 25.11501736111111,
+      "mae_rgb_0_255": 24.563094618055555,
+      "regions": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1280,
+          "h": 720,
+          "percent": 25.11501736111111
+        }
+      ],
+      "verdict": "NO FIDELITY VERDICT / pending valid comparator+nativepaintfacts"
+    },
+    {
+      "state": "under13-guest-message",
+      "required": true,
+      "reference": "under13-guest-message-reference.png",
+      "actual": "../candidates/birthday-day-served39-under13-guest-message.png",
+      "actual_input": {
+        "path": ".tmp/friends-birthday39/birthday/under13-guest-message.png",
+        "bytes": 602240,
+        "sha256": "01796c4ddfe23b2305a2ca80ce5f2e9736f472892b8c7b99aa7d9bc6147fdd59",
+        "width": 1280,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "reference_file": {
+        "path": "under13-guest-message-reference.png",
+        "bytes": 602976,
+        "sha256": "e5b79de9273e10d69e03720295f8712e26c528d3b3e46ab07a2e3ea116f6176f",
+        "width": 1280,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "diff": {
+        "path": "under13-guest-message-diff.png",
+        "bytes": 625994,
+        "sha256": "6eff349549b3c2ff7f67ec1a8b80ef910e27d6583f5a62847e8ab9f19fa04e4a",
+        "width": 1280,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "composite": {
+        "path": "under13-guest-message-comparison.png",
+        "bytes": 1610146,
+        "sha256": "9b05bcd585422068ca99f708d06f3f5e48adeb4845ab1dab4c9856845965d7e8",
+        "width": 3840,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "changed_pixels_delta_gt_40": 197357,
+      "total_pixels": 921600,
+      "percent_pixels_delta_gt_40": 21.41460503472222,
+      "mae_rgb_0_255": 21.902020399305556,
+      "regions": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1280,
+          "h": 720,
+          "percent": 21.41460503472222
+        }
+      ],
+      "verdict": "NO FIDELITY VERDICT / pending valid comparator+nativepaintfacts"
+    },
+    {
+      "state": "home-happy-birthday",
+      "required": false,
+      "reference": "home-happy-birthday-reference.png",
+      "actual": "../candidates/birthday-day-served39-home-happy-birthday.png",
+      "actual_input": {
+        "path": ".tmp/friends-birthday39/birthday/home-happy-birthday.png",
+        "bytes": 753610,
+        "sha256": "e351afbe38740f7c7545513d62115dd557495595b7a8d29b1a44254e4336a15b",
+        "width": 1280,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "reference_file": {
+        "path": "home-happy-birthday-reference.png",
+        "bytes": 419152,
+        "sha256": "c4f25f4c2deb806bd59690e813a5b7d699a36ced69efbc701cbef035c454c09a",
+        "width": 1280,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "diff": {
+        "path": "home-happy-birthday-diff.png",
+        "bytes": 825008,
+        "sha256": "57099d525bae2775b14033e39250b147464b44681cabce8af0a9c51bc1a641ab",
+        "width": 1280,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "composite": {
+        "path": "home-happy-birthday-comparison.png",
+        "bytes": 1577576,
+        "sha256": "7dcf89273d9746e633b79cbe656ae3d2fcedd8b1b4701541750de3f82f9e5ca0",
+        "width": 3840,
+        "height": 720,
+        "mode": "RGB"
+      },
+      "changed_pixels_delta_gt_40": 623572,
+      "total_pixels": 921600,
+      "percent_pixels_delta_gt_40": 67.66189236111111,
+      "mae_rgb_0_255": 63.90869936342593,
+      "regions": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1280,
+          "h": 720,
+          "percent": 67.66189236111111
+        }
+      ],
+      "verdict": "NO FIDELITY VERDICT / pending valid comparator+nativepaintfacts"
+    }
+  ]
+}

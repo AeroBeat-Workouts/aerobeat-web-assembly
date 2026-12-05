@@ -1,0 +1,171 @@
+{
+  "artifact_validation": "PASS",
+  "fidelity_verdict": "NO FIDELITY VERDICT / pending valid comparator+nativepaintfacts",
+  "checks": [
+    "six distinct actual/reference/diff/composite hashes",
+    "all12 paired inputs and12 reference/diff outputs 1280x720; six composites3840x720",
+    "reference copies byte-identical; stored hashes/bytes match",
+    "generated JSON readable",
+    "five required pairs plus informational Home",
+    "all actual paint UNKNOWN",
+    "output allowlist only; no raw results/profiles/actor payloads copied; credential-pattern scan clear"
+  ],
+  "candidate_links": [
+    {
+      "state": "editor-known-leap",
+      "path": "../candidates/birthday-day-served39-editor-known-leap.png",
+      "exists": true,
+      "byte_identical_to_actual_input": true
+    },
+    {
+      "state": "confirmation-corrected",
+      "path": "../candidates/birthday-day-served39-confirmation-corrected.png",
+      "exists": true,
+      "byte_identical_to_actual_input": true
+    },
+    {
+      "state": "confirmation-today",
+      "path": "../candidates/birthday-day-served39-confirmation-today.png",
+      "exists": true,
+      "byte_identical_to_actual_input": true
+    },
+    {
+      "state": "under13-confirmation",
+      "path": "../candidates/birthday-day-served39-under13-confirmation.png",
+      "exists": true,
+      "byte_identical_to_actual_input": true
+    },
+    {
+      "state": "under13-guest-message",
+      "path": "../candidates/birthday-day-served39-under13-guest-message.png",
+      "exists": true,
+      "byte_identical_to_actual_input": true
+    },
+    {
+      "state": "home-happy-birthday",
+      "path": "../candidates/birthday-day-served39-home-happy-birthday.png",
+      "exists": true,
+      "byte_identical_to_actual_input": true
+    }
+  ],
+  "token_rows": 963,
+  "reference_paint_rows": 120,
+  "inventory_excluding_this_file": [
+    {
+      "path": "README.md",
+      "bytes": 7193,
+      "sha256": "462f9c107a659de9f5510ec881f7f71c95838571c92984e53392f5439ebc2113"
+    },
+    {
+      "path": "confirmation-corrected-comparison.png",
+      "bytes": 1676959,
+      "sha256": "2a775f1cf64d15cb20f2da747562757a34f548466bab3734592b85a4e1c67152"
+    },
+    {
+      "path": "confirmation-corrected-diff.png",
+      "bytes": 639232,
+      "sha256": "f0504e29a573010c055b86c4cd32521e3d2b8ad58f308789110a765ee035fb23"
+    },
+    {
+      "path": "confirmation-corrected-reference.png",
+      "bytes": 638560,
+      "sha256": "bcd9a0f011e8dbe7110009801e06bb9586070843bda9ebd755b428977f0dea88"
+    },
+    {
+      "path": "confirmation-today-comparison.png",
+      "bytes": 1665581,
+      "sha256": "bb4ee7d83a784edf70e10bcbee7f86bb604f2fe4a32497c7dab6fc2473a51106"
+    },
+    {
+      "path": "confirmation-today-diff.png",
+      "bytes": 638586,
+      "sha256": "2d592d76479623ab9f27f7bb4d7dc616e0e8f36628169bb7284332e0ff27ba2d"
+    },
+    {
+      "path": "confirmation-today-reference.png",
+      "bytes": 635814,
+      "sha256": "45aeed5baac7688ee228b4db11108e043321c6d5992812296ed05ff67fd1447e"
+    },
+    {
+      "path": "editor-known-leap-comparison.png",
+      "bytes": 1676524,
+      "sha256": "0a05a3b27fccaed28be8b06d6a264126df3754d6ec88794d2e4a098ef16023ce"
+    },
+    {
+      "path": "editor-known-leap-diff.png",
+      "bytes": 639924,
+      "sha256": "55e6789e44ae2e5230286ffd8793763b28b64550b195f488813238f7eb9271b6"
+    },
+    {
+      "path": "editor-known-leap-reference.png",
+      "bytes": 622574,
+      "sha256": "d42304759a976340e30f24973176c93c83b92ec34bd1db25348b05345b02a887"
+    },
+    {
+      "path": "generate.py",
+      "bytes": 12555,
+      "sha256": "889998f5630fe753a7c6d7357ace121e45da5123375240d70f67b693784bb011"
+    },
+    {
+      "path": "home-happy-birthday-comparison.png",
+      "bytes": 1577576,
+      "sha256": "7dcf89273d9746e633b79cbe656ae3d2fcedd8b1b4701541750de3f82f9e5ca0"
+    },
+    {
+      "path": "home-happy-birthday-diff.png",
+      "bytes": 825008,
+      "sha256": "57099d525bae2775b14033e39250b147464b44681cabce8af0a9c51bc1a641ab"
+    },
+    {
+      "path": "home-happy-birthday-reference.png",
+      "bytes": 419152,
+      "sha256": "c4f25f4c2deb806bd59690e813a5b7d699a36ced69efbc701cbef035c454c09a"
+    },
+    {
+      "path": "metrics.json",
+      "bytes": 13717,
+      "sha256": "bdc99116ae047d3643dec19b293906429e83961690b9d1d9842391549485c7a2"
+    },
+    {
+      "path": "token-parity.json",
+      "bytes": 577798,
+      "sha256": "d1611dac177834a4a6474d0c2e922a2ccef491abcf89f444fe4f62d9ba3a9957"
+    },
+    {
+      "path": "token-parity.md",
+      "bytes": 96503,
+      "sha256": "85530e55f1f56e7d12bcf3a9b6832ab693fbb298f0a4c0e257e55e59322dd443"
+    },
+    {
+      "path": "under13-confirmation-comparison.png",
+      "bytes": 1655776,
+      "sha256": "3daed5fd98fff2eef2bd2bd2508f0862c65bdb6a4d8dafecb22c6d32083c5fb5"
+    },
+    {
+      "path": "under13-confirmation-diff.png",
+      "bytes": 633977,
+      "sha256": "16ec83155cd5a072d6a0a7c4fc6467ba4c1fcc40f37d6f49e58c962bc2a55035"
+    },
+    {
+      "path": "under13-confirmation-reference.png",
+      "bytes": 632042,
+      "sha256": "70168c385a7783222838fd0b95ceb948142edf54edaa7728db775cd5ade67d59"
+    },
+    {
+      "path": "under13-guest-message-comparison.png",
+      "bytes": 1610146,
+      "sha256": "9b05bcd585422068ca99f708d06f3f5e48adeb4845ab1dab4c9856845965d7e8"
+    },
+    {
+      "path": "under13-guest-message-diff.png",
+      "bytes": 625994,
+      "sha256": "6eff349549b3c2ff7f67ec1a8b80ef910e27d6583f5a62847e8ab9f19fa04e4a"
+    },
+    {
+      "path": "under13-guest-message-reference.png",
+      "bytes": 602976,
+      "sha256": "e5b79de9273e10d69e03720295f8712e26c528d3b3e46ab07a2e3ea116f6176f"
+    }
+  ],
+  "parent_reproduction": "Existing generate.py reproduced six exact comparisons; native palette explicitly UNKNOWN; all six candidate bodies and all24 output paths validated."
+}
