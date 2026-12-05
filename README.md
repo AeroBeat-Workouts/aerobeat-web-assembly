@@ -2,11 +2,11 @@
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
-## Music-authored straight heights (source correction; native R3 pending)
+## Music-authored straight heights (verified normal build)
 
 Normal Boxing now supplies optional `.40` straight-only tier spacing to the same shared draw/judge helper. Hook, uppercut, guard and knee anchors do not move. Existing global Expert-comparison spacing remains unchanged. No event identity, family, hand, count, time, collider size, camera or sky setting changes.
 
-Activation reuses the ready content's existing package/hash/chart-bound schema2 musical annotations and BeatSaver lineage, with a selected authored straight outside the legacy all-top output. Unsupported, stale, missing-metadata and all-top/missing-energy charts keep the old flat fallback. This derived check retains no new flag across songs. An ambiguous all-top musical chart also stays flat because the existing metadata cannot distinguish it from legacy output; no new schema or provenance store was introduced. Matched15e09 Easy has11high/34middle and is unambiguous. Parent owns the new dependency pin/build and genuine R3 native verification; passing source regressions is not installed or physical acceptance.
+Activation reuses the ready content's existing package/hash/chart-bound schema2 musical annotations and BeatSaver lineage, with a selected authored straight outside the legacy all-top output. Unsupported, stale, missing-metadata and all-top/missing-energy charts keep the old flat fallback. This derived check retains no new flag across songs. An ambiguous all-top musical chart also stays flat because the existing metadata cannot distinguish it from legacy output; no new schema or provenance store was introduced. Matched15e09 Easy has11high/34middle and is unambiguous. The normal3be build passed the actual browser import/calibration/Start check: two visible tiers and two native hits, including changed high, with both strict precontact PNG deadlines met. C4 accepted the functional height result after correcting an invalid observer assumption that an equipment anchor must equal the target centre; the original driver's exit2 remains recorded. Existing real coordinator-centre tests and actual tier displacement support draw/judge alignment. No retuning or native rerun was used. Human comfort and musical quality remain open; see `.plans/2026-12-04-straight-height-proposal.md`.
 
 ## Runtime workout modifiers (source integration)
 
