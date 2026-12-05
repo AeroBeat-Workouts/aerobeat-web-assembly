@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_pro
 const {createRequire}=require('node:module');
 const root=process.argv[2],start=Date.parse(process.env.AEROBEAT_COMPUTE_START_AT??''),stop=Date.parse(process.env.AEROBEAT_COMPUTE_STOP_AT??'');
 // Standing C4 claim; no Center/per-window start gate. Per-run watchdog remains mandatory.
-if(!root||root!=='/home/derrick/aerobeat-ghosts-ofpsj-20261205-r10'||process.env.AEROBEAT_SPARK_CLAIM_ID!=='f54952b6c61c43f79c91ed2b1958f83a'||!Number.isFinite(start)||!Number.isFinite(stop)||Date.now()<start||Date.now()+180000>=stop)throw Error('Assigned root/standing claim and valid per-run start/future stop required');
+if(!root||root!=='/home/derrick/aerobeat-ghosts-ofpsj-20261205-r11'||process.env.AEROBEAT_SPARK_CLAIM_ID!=='f54952b6c61c43f79c91ed2b1958f83a'||!Number.isFinite(start)||!Number.isFinite(stop)||Date.now()<start||Date.now()+180000>=stop)throw Error('Assigned root/standing claim and valid per-run start/future stop required');
 const requirePw=createRequire('/home/derrick/aerobeat-menu-int/aerobeat-web-assembly-release-candidate/package.json');
 const {chromium}=requirePw('playwright');
 fs.mkdirSync(path.join(root,'tmp'),{recursive:true});process.env.TMPDIR=path.join(root,'tmp');process.env.DBUS_SESSION_BUS_ADDRESS='disabled';
@@ -14,7 +14,7 @@ let server;
   server=await chromium.launchServer({host:'127.0.0.1',port:37243,headless:true,executablePath:'/home/derrick/aerobeat-menu-int/.cache/ms-playwright/chromium-1234/chrome-linux/chrome',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-video-capture=/home/derrick/aerobeat-menu-int/qa-flat40-4672642e/whole-640x360.y4m'],env:{...process.env,DBUS_SESSION_BUS_ADDRESS:'disabled'}});
   const browserPid=server.process().pid,mine=fs.readFileSync('/proc/self/cgroup','utf8'),group=mine.trim().split(':').at(-1),cg='/sys/fs/cgroup'+group;
   const memoryMax=fs.readFileSync(cg+'/memory.max','utf8').trim(),swapMax=fs.readFileSync(cg+'/memory.swap.max','utf8').trim();
-  if(!group.includes('aerobeat-ghosts-ofpsj-round4-r10')||memoryMax!=='8589934592'||swapMax!=='0')throw Error('Explicit own unit memory/swap containment missing; no context');
+  if(!group.includes('aerobeat-ghosts-ofpsj-round4-r11')||memoryMax!=='8589934592'||swapMax!=='0')throw Error('Explicit own unit memory/swap containment missing; no context');
   function owned(){
    const table=cp.execFileSync('ps',['-e','-o','pid=,ppid='],{encoding:'utf8'}).trim().split('\n').map(s=>s.trim().split(/\s+/).map(Number));
    const ids=new Set(fs.readFileSync(cg+'/cgroup.procs','utf8').trim().split(/\s+/).map(Number));ids.add(process.pid);ids.add(browserPid);
@@ -34,11 +34,11 @@ let server;
    processes=proof();if(processes.every(p=>p.tasks.every(t=>t.mask==='0-7')))break;
   }
   if(!processes.every(p=>p.tasks.every(t=>t.mask==='0-7')))throw Error('Actual owned thread masks exceed0–7; no context');
-  const metadata={softwareOnly:true,physicalQuestProof:false,hardwareGpuProof:false,recordedAt:new Date().toISOString(),node:process.version,playwright:requirePw('playwright/package.json').version,browserPid,unit:'aerobeat-ghosts-ofpsj-round4-r10.service',mine,memoryMax,swapMax,processes};
+  const metadata={softwareOnly:true,physicalQuestProof:false,hardwareGpuProof:false,recordedAt:new Date().toISOString(),node:process.version,playwright:requirePw('playwright/package.json').version,browserPid,unit:'aerobeat-ghosts-ofpsj-round4-r11.service',mine,memoryMax,swapMax,processes};
   fs.writeFileSync(root+'/containment-before-context.json',JSON.stringify(metadata,null,2)+'\n');
   fs.writeFileSync(root+'/browser-endpoint.txt',server.wsEndpoint()+'\n');
   console.log('READY: own full memory cgroup and every actual startup thread0–7 verified; software-only.');
-  await new Promise(resolve=>{const timer=setTimeout(resolve,Math.max(1,stop-Date.now()-3000));const done=()=>{clearTimeout(timer);resolve();};process.once('SIGTERM',done);process.once('SIGINT',done);});
+  await new Promise(resolve=>{const timer=setTimeout(resolve,Math.max(1,stop-Date.now()-10000));const done=()=>{clearTimeout(timer);resolve();};process.once('SIGTERM',done);process.once('SIGINT',done);});
   fs.writeFileSync(root+'/containment-after-context.json',JSON.stringify({...metadata,recordedAt:new Date().toISOString(),processes:proof()},null,2)+'\n');
  }finally{await server?.close();}
 })().catch(error=>{console.error(error.stack);process.exitCode=1;});

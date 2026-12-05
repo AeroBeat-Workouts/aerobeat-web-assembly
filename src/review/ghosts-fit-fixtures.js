@@ -5,9 +5,10 @@
 const camera = { calibration:2, projection:'perspective', position:[0,1.65,-7], target:[0,1.65,0], fov:30, width:1024, height:1024 };
 export const cameras = { flow:camera, boxing:camera };
 export const defaultProfile = { flowElbow:.60, flowElbowY:1.94, flowWrist:.90, kneeSpread:.55, flowPelvisY:1.53, boxingPelvisY:1.59, flowFootStagger:.30, flowLeftFootYaw:1.05, flowRightFootYaw:1.30, boxingLeftFootYaw:1.10, boxingRightFootYaw:1.30, flowShoulderY:2.44, boxingShoulderY:2.58, boxingElbowY:2.155, boxingWristY:2.51 };
-export const defaultAnatomy = { headWidth:1,headHeight:1,chestWidth:1,waistWidth:1,hipWidth:1,armRadius:1,thighRadius:1,calfRadius:1,footWidth:1,footLength:1,kneeRadius:1,shoulderCapHeight:1,trapeziusRadius:1 };
+export const defaultAnatomy = { headWidth:1,headHeight:1,chestWidth:1,waistWidth:1,hipWidth:1,hipHeight:1,armRadius:1,thighRadius:1,calfRadius:1,footWidth:1,footLength:1,kneeRadius:1,shoulderCapHeight:1,trapeziusRadius:1 };
 export const names = ['head','neck','torso','hips','left-thigh','left-shin','left-foot','right-thigh','right-shin','right-foot','left-upper-arm','left-forearm','left-hand','right-upper-arm','right-forearm','right-hand'];
-export function fixtureBones(pc, mode, input = {}, surface) {
+export function fixtureBones(pc, mode, input = {}, surface, solveArm) {
+  if(typeof solveArm!=='function')throw new TypeError('ghost_fit_arm_solver_required');
   const p = { ...defaultProfile, ...input }, bones = names.map(name => new pc.Entity(`fit-${name}`));
   const size = i => { const v=new pc.Mat4().set(Array.from(surface.bindMatrices.slice(i*16,i*16+16))).getScale();return[v.x,v.y,v.z]; };
   function pose(i, position, scale, yaw = 0, roll = 0) { const e = bones[i]; e.setLocalPosition(...position); e.setLocalScale(...scale); e.setLocalEulerAngles(0, yaw * 180 / Math.PI, roll); }
@@ -31,8 +32,12 @@ export function fixtureBones(pc, mode, input = {}, surface) {
     // Camera sees anatomical right on screen-left: its foot is more lateral.
     const footYaw=box?(side===0?p.boxingLeftFootYaw:p.boxingRightFootYaw):(side===0?p.flowLeftFootYaw:p.flowRightFootYaw);
     pose(leg+2,[ankle[0]+sign*.07,ankle[1]-.14,ankle[2]-.10],size(leg+2),-sign*footYaw);
-    const shoulder=[sign*.39,box?p.boxingShoulderY:p.flowShoulderY,0], elbow=box?[sign*.57,p.boxingElbowY,-.30]:[sign*p.flowElbow,p.flowElbowY,0];
+    const shoulder=[sign*.39,box?p.boxingShoulderY:p.flowShoulderY,0], elbowHint=box?[sign*.57,p.boxingElbowY,-.30]:[sign*p.flowElbow,p.flowElbowY,0];
     const wrist=box?[sign*.27,p.boxingWristY,-.45]:[sign*p.flowWrist,1.80,-.40];
+    // Preserve explicit head/wrist anchors. Elbow fields choose the bend plane,
+    // never independent joint positions or variable upper/forearm lengths.
+    const {elbow,hand}=solveArm(shoulder,wrist,sign,undefined,elbowHint.map((v,k)=>v-shoulder[k]));
+    if(Math.hypot(...hand.map((v,k)=>v-wrist[k]))>1e-7)throw new RangeError(`ghost_fit_arm_unreachable:${mode}:${sign}`);
     limb(arm,shoulder,elbow,size(arm)[0],size(arm)[2]); limb(arm+1,elbow,wrist,size(arm+1)[0],size(arm+1)[2]);
     pose(arm+2,wrist,size(arm+2));
     bones[arm+2].setLocalRotation(box?new pc.Quat().setFromDirections(new pc.Vec3(0,0,1),new pc.Vec3(...elbow.map((v,k)=>v-wrist[k])).normalize()):new pc.Quat().setFromDirections(pc.Vec3.RIGHT,new pc.Vec3(sign*.35,.94,0).normalize()));

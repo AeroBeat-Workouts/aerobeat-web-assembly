@@ -32,6 +32,17 @@ function compareGhostEquipment(frame,wrists,parts){
  const headBoundary=head&&projectedHead?{positionErrorWU:distance({...projectedHead,z:frame.head.z},head.p),quaternionError:frame.head.orientation?quaternionError(frame.head.orientation,head.q):0}:null;
  return {observed:true,mode:frame.mode,complete:tools.every(t=>t.complete),tools,head:headBoundary};
 }
+// Read-only fingerprint of the normal retained PB, including exact recording bytes.
+async function readGhostBestFingerprint(g){
+ const key=g.ghostRunKey;
+ const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('aerobeat-ghost-best-v1');r.onupgradeneeded=()=>{r.transaction.abort();reject(Error('PB database absent'));};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+ try{
+  const record=await new Promise((resolve,reject)=>{const tx=db.transaction('bests','readonly'),r=tx.objectStore('bests').get(key);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+  if(!record)throw Error('Matching original PB absent');
+  const bytes=await record.blob.arrayBuffer(),hash=await crypto.subtle.digest('SHA-256',bytes);
+  return {key,score:record.score,metadata:record.metadata,bytes:bytes.byteLength,sha256:[...new Uint8Array(hash)].map(v=>v.toString(16).padStart(2,'0')).join('')};
+ }finally{db.close();}
+}
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const flag = name => process.argv.includes(`--${name}`);
 if (flag('help')) {
@@ -218,6 +229,37 @@ try {
     check('manual pause freezes song-clock and rendered pose',Math.abs(end.songMs-start.songMs)<1&&!end.clock.playing&&JSON.stringify(start.ghostPose)===JSON.stringify(end.ghostPose));
      if(flag('require-follow-through'))check('manual pause freezes exact bodyFollow position velocity and song clock across wall time',start.bodyFollow!==null&&end.songMs===start.songMs&&end.clock.positionSeconds===start.clock.positionSeconds&&!start.clock.playing&&!end.clock.playing&&end.wallMs-start.wallMs>=500&&JSON.stringify(start.bodyFollow)===JSON.stringify(end.bodyFollow),{start:{wallMs:start.wallMs,songMs:start.songMs,bodyFollow:start.bodyFollow},end:{wallMs:end.wallMs,songMs:end.songMs,bodyFollow:end.bodyFollow}});
      await shot(`${inputKind}-paused`,end);
+     if(flag('require-follow-through')){
+      // Both seeks use normal paused Play: the existing XR driver holds raw devices.
+      // Never resume or request another renderer tick to mask a disappearing ghost.
+      const originalBest=await game.evaluate(readGhostBestFingerprint);report.seekTests=[];
+      const seek=async(label,requestedMs)=>{
+       const before=await snapshot(`${label}-before`);
+       check(`${label} requests a real large song-time jump`,Math.abs(requestedMs-before.songMs)>=250&&before.state==='paused_manual');
+       const mark=await page.evaluate(()=>performance.now());
+       const committed=await game.evaluate(async(g,ms)=>{g.enqueueVisualTestSeek(ms);await g.transportIntentTail;return{state:g.graph.gameplay.getSnapshot().session.state,songMs:g.graph.gameplay.getSnapshot().session.timelinePositionMs,clock:g.graph.audio.getClockSnapshot()};},requestedMs);
+       const observation={label,requestedMs,committed,firstRendered:null};report.seekTests.push(observation);
+       // Await async source sampling, then use the first actual post-scene spring
+       // result, not the earlier facade call that only stages its target.
+       await page.waitForFunction(({mark,requestedMs})=>window.__ghostFrameObservation.trace.some(r=>r.observedAtMs>=mark&&!r.nullFrame&&r.opacity>0&&r.visible&&Math.abs(r.songMs-requestedMs)<1&&Math.abs(r.renderSongMs-requestedMs)<1),{mark,requestedMs},{timeout:8000}).catch(()=>{});
+       observation.firstRendered=await page.evaluate(({mark,requestedMs})=>window.__ghostFrameObservation.trace.find(r=>r.observedAtMs>=mark&&!r.nullFrame&&r.opacity>0&&r.visible&&Math.abs(r.songMs-requestedMs)<1&&Math.abs(r.renderSongMs-requestedMs)<1)??null,{mark,requestedMs});
+       const after=await snapshot(`${label}-after`);observation.after=after;observation.bestAfter=await game.evaluate(readGhostBestFingerprint);
+       check(`${label} actual audio/gameplay seek commits coherently and remains paused`,committed.state==='paused_manual'&&!committed.clock.playing&&Math.abs(committed.songMs-requestedMs)<1&&Math.abs(committed.clock.positionSeconds*1000-requestedMs)<1,committed);
+       const row=observation.firstRendered;
+       check(`${label} async seek presents a nonnull newly rendered ghost without resuming`,row!==null&&after.ghost.visible&&after.state==='paused_manual'&&!after.clock.playing,observation);
+       check(`${label} first rendered spring resets exactly to actual target with zero velocity`,row.bodyFollow?.position?.length===8&&row.followTarget?.length===8&&row.bodyFollow.position.every((v,i)=>Math.abs(v-row.followTarget[i])<=1e-9)&&row.bodyFollow.velocity.every(v=>v===0)&&Math.abs(row.bodyFollow.songMs-requestedMs)<1,row);
+       const boundary=after.ghostEquipmentBoundary;
+       check(`${label} new recorded pose is sampled with raw head/tools authoritative`,JSON.stringify(after.suppliedGhostEquipment)!==JSON.stringify(before.suppliedGhostEquipment)&&boundary.observed&&boundary.complete&&boundary.head?.positionErrorWU<=1e-4&&boundary.head.quaternionError<=2e-5&&boundary.tools.every(t=>errors.every(k=>Number.isFinite(t[k])&&t[k]<=tolerance[k])),boundary);
+       if(inputKind==='xr')check(`${label} normal seek leaves raw live head/controllers unchanged`,JSON.stringify(before.devicePose)===JSON.stringify(after.devicePose));
+       check(`${label} cannot overwrite original PB identity score or bytes`,!after.eligible&&after.ghostKey===before.ghostKey&&JSON.stringify(observation.bestAfter)===JSON.stringify(originalBest),originalBest);
+       await page.waitForTimeout(500);const frozen=await snapshot(`${label}-frozen`);
+       check(`${label} newly sampled paused pose and spring stay frozen across wall time`,frozen.wallMs-after.wallMs>=500&&frozen.state==='paused_manual'&&!frozen.clock.playing&&frozen.songMs===after.songMs&&frozen.clock.positionSeconds===after.clock.positionSeconds&&frozen.ghost.visible&&JSON.stringify(frozen.bodyFollow)===JSON.stringify(after.bodyFollow)&&JSON.stringify(frozen.ghostPose)===JSON.stringify(after.ghostPose));
+       await shot(label,frozen);return frozen;
+      };
+      const backwardMs=Math.max(500,Math.round(end.songMs)-3000);
+      const back=await seek('backward-seek',backwardMs);
+      await seek('paused-forward-seek',Math.min(Math.round(back.clock.durationSeconds*1000)-2000,backwardMs+5000));
+     }
    }
    const final=await snapshot('final');report.expectedRequests=report.errors.filter(e=>isExpectedGhostMovieDecodeAbort(e,report.nativeMotion));report.errors=report.errors.filter(e=>!isExpectedGhostMovieDecodeAbort(e,report.nativeMotion));check('no actual game or browser errors',report.errors.length===0&&!final.lastError,report.errors);report.pass=true;
   }catch(error){failed=true;report.failure={message:error.message,stack:error.stack};console.error(`FAIL ${inputKind}/${mode}: ${error.message}`);try{await shot('failure',await snapshot('failure'));}catch{}}

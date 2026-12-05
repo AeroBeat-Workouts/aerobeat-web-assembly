@@ -21,7 +21,7 @@ async function main(){
  for(let iteration=0;iteration<count;iteration++){
   const p=structuredClone(best);
   if(iteration){const[group,key]=knobs[Math.floor((iteration-1)/2)%knobs.length],sign=iteration%2?1:-1,step=group==='anatomy'?.06:key.endsWith('FootYaw')?.10:.035;
-   p[group][key]+=sign*step;if(group==='anatomy')p[group][key]=Math.max(.75,Math.min(['footWidth','footLength','kneeRadius'].includes(key)?1.6:1.4,p[group][key]));
+   p[group][key]+=sign*step;if(group==='anatomy')p[group][key]=Math.max(.75,Math.min(['footWidth','footLength','kneeRadius','hipHeight'].includes(key)?1.6:1.4,p[group][key]));
   }
   const dir=join(out,`iteration-${String(iteration).padStart(3,'0')}`);await mkdir(dir);const profile=join(dir,'profile.json');await writeFile(profile,JSON.stringify(p,null,2)+'\n');
   const entry={iteration,profile:p,backend:'ACTUAL production GPU pipeline ONLY',referenceMasksApproved:!!v['approved-reference-masks'],cameraLock:'v2 fixed1024² canonical -Z front,30deg perspective; no camera parameters searched'};
