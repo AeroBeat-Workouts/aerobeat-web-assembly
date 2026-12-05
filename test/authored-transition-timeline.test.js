@@ -35,6 +35,41 @@ test('maps actual v3 Mixed, ninety and stance fields to sorted native renderer c
   assert.ok(Object.isFrozen(timeline) && Object.isFrozen(timeline.cues) && Object.isFrozen(timeline.cues[0]));
 });
 
+test('accepts closed producer v2 Mixed cuts without inventing headings or stance actions', () => {
+  const { stanceActions: _v3Only, ...source } = annotations();
+  source.schemaVersion = 2;
+  source.plannerVersion = '2.0.0';
+  source.durationMs = 207000;
+  source.plans[0].transitions = [
+    cut('generated:boxing:1', 76783, 77283, { mode: 'boxing' }),
+    cut('generated:flow', 134174, 134674, { mode: 'flow' }),
+    cut('generated:boxing:2', 164174, 164674, { mode: 'boxing' })
+  ];
+  source.plans[1].transitions = [];
+  const before = structuredClone(source);
+  const timeline = createAuthoredTransitionTimeline(source);
+  assert.deepEqual(timeline.cues, source.plans[0].transitions.map(c => ({ id: c.id, kind: c.state.mode, startMs: c.cueTimeMs, endMs: c.cutTimeMs })));
+  assert.deepEqual(timeline.stanceActions, []);
+  assert.deepEqual(timeline.headingTransitions, []);
+  assert.deepEqual(source, before);
+  for (const c of source.plans[0].transitions) {
+    assert.equal(authoredTransitionStateAt(timeline, c.cueTimeMs).cue.id, c.id);
+    assert.equal(authoredTransitionStateAt(timeline, c.cutTimeMs).mode, c.state.mode);
+    assert.equal(authoredTransitionStateAt(timeline, c.cutTimeMs).cue, null);
+    assert.equal(authoredTransitionStateAt(timeline, c.cutTimeMs).targetStance, null);
+    assert.equal(authoredTransitionStateAt(timeline, c.cutTimeMs).headingDegrees, 0);
+  }
+});
+
+test('rejects unknown and mismatched producer schema/planner pairs', () => {
+  for (const [schemaVersion, plannerVersion] of [[2, '3.0.0'], [3, '2.0.0'], [1, '1.0.0'], [4, '4.0.0'], [2, '2.1.0']]) {
+    const source = { ...annotations(), schemaVersion, plannerVersion };
+    assert.throws(() => createAuthoredTransitionTimeline(source), /Unsupported authored transition annotations/);
+  }
+  const source = { ...annotations(), schema: 'other.annotations' };
+  assert.throws(() => createAuthoredTransitionTimeline(source), /Unsupported authored transition annotations/);
+});
+
 test('EVERY display window equals its actual source timestamps, never cue plus animation duration', () => {
   const source = annotations();
   const timeline = createAuthoredTransitionTimeline(source);

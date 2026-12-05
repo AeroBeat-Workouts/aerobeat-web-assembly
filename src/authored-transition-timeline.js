@@ -4,11 +4,11 @@
 /** @typedef {{id:string,cueTimeMs:number,cutTimeMs:number,state:{mode?:'flow'|'boxing',clockPosition?:number,headingDegrees?:number}}} AuthoredCut */
 /** @typedef {{id:string,actionType:'stance_switch',targetStance:'left-front'|'right-front',startTimeMs:number,endTimeMs:number}} AuthoredStance */
 /** @typedef {{variant:string,initialState:{mode?:'flow'|'boxing',clockPosition?:number,headingDegrees?:number},transitions:readonly AuthoredCut[]}} AuthoredPlan */
-/** @typedef {{schema:string,schemaVersion:number,plannerVersion:string,durationMs:number,plans:readonly AuthoredPlan[],stanceActions:readonly AuthoredStance[]}} AuthoredAnnotations */
+/** @typedef {{schema:string,schemaVersion:number,plannerVersion:string,durationMs:number,plans:readonly AuthoredPlan[],stanceActions?:readonly AuthoredStance[]}} AuthoredAnnotations */
 /** @typedef {{id:string,kind:'flow'|'boxing'|'left'|'right'|'stance',startMs:number,endMs:number,targetStance?:'left_front'|'right_front'}} RendererCue */
 /** @typedef {{shoulderHeightM:number,armSpanM:number,facingYawRad:number,hitPlaneDistanceM:number,bodyCentreM:{x:number,z:number},cellMetres:number}} Calibration */
 
-/** Build renderer windows from the loaded, package-validated v3 annotations.
+/** Build renderer windows from loaded, package-validated v2/v3 annotations.
  * This adapter is not a second sidecar decoder: content owns binding/validation.
  * Copies retained state so neither the loader nor renderer can mutate the other.
  * Display windows are authored cue→cut, not animation lengths. The renderer's
@@ -17,7 +17,7 @@
  * @param {AuthoredAnnotations|null} annotations
  */
 export function createAuthoredTransitionTimeline(annotations) {
-  if (annotations !== null && (annotations.schema !== 'aerobeat.musical-variants' || annotations.schemaVersion !== 3 || annotations.plannerVersion !== '3.0.0')) throw new TypeError('Unsupported authored transition annotations');
+  if (annotations !== null && (annotations.schema !== 'aerobeat.musical-variants' || !((annotations.schemaVersion === 2 && annotations.plannerVersion === '2.0.0') || (annotations.schemaVersion === 3 && annotations.plannerVersion === '3.0.0')))) throw new TypeError('Unsupported authored transition annotations');
   const durationMs = annotations?.durationMs ?? 0;
   if (!nonnegative(durationMs)) throw new TypeError('Invalid authored duration');
   const mixed = annotations?.plans.find(plan => plan.variant === 'mixed');

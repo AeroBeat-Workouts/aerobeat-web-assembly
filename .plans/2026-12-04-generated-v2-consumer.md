@@ -22,6 +22,12 @@ Status: C4 approved18:26ET December4 after import-only priority. That priority i
 
 **Recommended smallest fix:** explicitly accept matching2/2.0.0 or3/3.0.0; type stanceActions as optional only because version2 omits it. Keep all existing duration/cut/heading/stance checks and content-owned closed schema. No second decoder, migration, synthesized stance or generic version abstraction.
 
+## Source-ready checkpoint19:10ET
+
+Matching2/2.0.0 and3/3.0.0 support is a three-line guard/type/comment edit. The new positive regression first reproduced the EXACT Unsupported error under the old guard; after the edit, existing timeline/runtime/XR/private-import suites pass30/30, skipped0. Existing JSDoc/public-import/component/docs/diff gates pass. Two added regressions cover the genuine three-cut/zero-heading/no-stance shape plus unknown and mismatched schema/planner pairs. No decoder or safety checks changed.
+
+QA driver and eight native-only helpers are prepared and syntax/adapter tested, not yet browser-tested. The separate15-repo build has been copied with an independent assembly .git directory. Next integrate the committed source and normal build, then actual Spark native3; do not label source tests as that result.
+
 ## Tasks and boundaries
 
 1. Lead: claim.13 and commit/push this checkpoint BEFORE product edits; implement tiny guard/type change and focused regression, run existing timeline/runtime/XR/private-import suites and affected checks. Commit/push exact owned files.
