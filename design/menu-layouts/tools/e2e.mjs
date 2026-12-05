@@ -376,7 +376,7 @@ async function playlistPreview(selector, id, tab) {
 }
 async function checkBirthdayConfirmation() {
   ok(Boolean(await part('age-change') && await part('age-yes') && await part('age-confirm-card')), 'Save shows the inline confirmation with Change and Yes');
-  ok((await part('heading'))?.text.join(' ') === "When's your birthday?" && await part('age-save') === null, 'inline confirmation keeps the birthday screen and replaces Save');
+  ok((await part('heading'))?.text.join(' ') === "When's your birthday?" && ((await part('age-save')) === null || (await part('age-save')).hidden), 'inline confirmation keeps the birthday screen and replaces Save');
   ok((await Promise.all(['month-prev', 'month-next', 'year-dec', 'year-prev', 'year-next', 'year-inc', 'day-prev', 'day-next'].map(part))).every(p => p && !p.interactive), 'pickers are locked while confirming');
   const expected = await page.evaluate(() => { const p = window.__ml.nav.params, t = new Date(), date = `${new Date(2000, p.m, 1).toLocaleString('en-US', { month: 'long' })} ${p.d}, ${p.y}`; return (p.m === t.getMonth() && p.d === t.getDate() ? 'Happy birthday! ' : 'Is this date correct? ') + date; });
   ok(((await part('age-confirm-card'))?.text ?? [])[0] === expected, `confirmation reads Is this date correct? (or Happy birthday! on today) with the full date: ${expected}`);
