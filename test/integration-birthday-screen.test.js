@@ -25,39 +25,72 @@ function render(overrides = {}) {
     save() {}, restore() {}, measureText: (s) => ({ width: s.length * 12 }),
     fillText: (s) => text.push(s),
   };
-  for (const part of parts) part.draw?.(g, part.w);
+  for (const part of parts) {
+    part.draw?.(g, part.w);
+    if (part.label) text.push(part.label);
+  }
   return { state, parts, text, calls, target: (name) => parts.find((part) => part.name === name) };
 }
 
-test("unknown day stays explicitly optional without inventing a legacy date", () => {
-  const view = render();
-  assert.ok(view.text.includes("Day (optional)"));
-  assert.ok(view.text.includes("February"));
-  assert.ok(view.text.includes("2000"));
-  assert.equal(view.state.day, null);
-  assert.equal(view.target("age-continue").disabled, false);
-  assert.equal(view.parts.some((p) => p.name?.includes("clear")), false);
+const pickerActions = {
+  "age-month-prev": "month-down", "age-month-next": "month",
+  "age-day-prev": "day-down", "age-day-next": "day-up",
+  "age-year-down-10": "year-down-10", "age-year-down": "year-down",
+  "age-year-up": "year-up", "age-year-up-10": "year-up-10",
+};
+const bounds = (p) => [p.x, p.y, p.w, p.h];
+
+function assertNoOverlaps(parts) {
+  for (let i = 0; i < parts.length; i++) {
+    const a = parts[i];
+    for (const b of parts.slice(i + 1)) {
+      const overlaps = Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2;
+      assert.equal(overlaps, false, `overlap: ${a.name || a.y} / ${b.name || b.y}`);
+    }
+  }
+}
+
+test("setup and editing use only the approved simple words and keep unknown day null", () => {
+  for (const editing of [false, true]) {
+    const view = render({ editing });
+    assert.deepEqual(view.text, ["When's your birthday?", "February", "<", ">", "2000", "<", ">", "Day", "<", ">", "-10 y", "+10 y", "Save", "Cancel"]);
+    assert.equal(view.state.day, null);
+    assert.equal(view.parts.some((p) => p.name?.includes("clear")), false);
+    assert.deepEqual(bounds(view.target("age-save")), [800, 640, 300, 70]);
+    assert.deepEqual(bounds(view.target("age-cancel")), [800, 840, 240, 64]);
+  }
 });
 
-test("known day is displayed unchanged, including an invalid draft", () => {
-  for (const [day, invalidDate] of [[29, false], [31, true]]) {
-    const view = render({ day, invalidDate });
-    assert.ok(view.text.includes(`Day ${day}`));
-    assert.equal(view.text.includes("Day (optional)"), false);
+test("all three picker plates have equal widths and shared arrow columns in both stages", () => {
+  for (const confirming of [false, true]) {
+    const view = render({ confirming });
+    for (const [key, y, prev, next] of [["month", 300, "prev", "next"], ["year", 420, "down", "up"], ["day", 540, "prev", "next"]]) {
+      const plate = view.target(`age-${key}-value`);
+      assert.equal(plate.kind, "panel");
+      assert.equal(plate.depth, 1.8);
+      assert.deepEqual(bounds(plate), [800, y, 260, 90]);
+      assert.deepEqual(bounds(view.target(`age-${key}-${prev}`)), [600, y, 80, 80]);
+      assert.deepEqual(bounds(view.target(`age-${key}-${next}`)), [1000, y, 80, 80]);
+    }
+    assert.deepEqual(bounds(view.target("age-year-down-10")), [440, 420, 120, 60]);
+    assert.deepEqual(bounds(view.target("age-year-up-10")), [1160, 420, 120, 60]);
+    assert.equal(view.target("age-year-down-10").size, 18);
+    assert.equal(view.target("age-year-up-10").size, 18);
+  }
+});
+
+test("known day is displayed unchanged, including invalid drafts and confirmation", () => {
+  for (const confirming of [false, true]) for (const [day, invalidDate] of [[29, false], [31, true]]) {
+    const view = render({ day, invalidDate, confirming });
+    assert.ok(view.text.includes(String(day)));
+    assert.equal(view.text.includes("Day"), false);
     assert.equal(view.state.day, day);
   }
 });
 
-test("native action targets preserve month/year steps and emit optional day actions", () => {
+test("native actions preserve date steps, Save and Cancel", () => {
   const view = render();
-  const expected = {
-    "age-month-prev": "month-down", "age-month-next": "month",
-    "age-day-prev": "day-down", "age-day-next": "day-up",
-    "age-year-down-10": "year-down-10", "age-year-down": "year-down",
-    "age-year-up": "year-up", "age-year-up-10": "year-up-10",
-    "age-continue": "continue", "setup-cancel": "cancel",
-  };
-  for (const [name, action] of Object.entries(expected)) {
+  for (const [name, action] of Object.entries({ ...pickerActions, "age-save": "save", "age-cancel": "cancel" })) {
     const target = view.target(name);
     assert.ok(target, name);
     assert.equal(target.kind, "pill");
@@ -67,53 +100,91 @@ test("native action targets preserve month/year steps and emit optional day acti
   }
 });
 
-test("confirmation shows exactly month/day/year or legacy month/year, without editing controls", () => {
+test("inline confirmation preserves visible dates, freezes all pickers and offers Yes/Change/Cancel", () => {
   for (const day of [null, 29]) {
     const view = render({ day, confirming: true });
-    assert.ok(view.text.includes(day === null ? "February 2000: is your birthday?" : "February 29 2000: is your birthday?"));
-    // VM arrays have a different prototype; compare host-realm values, not realm identity.
-    assert.deepEqual(Array.from(view.parts.filter((p) => p.name), (p) => p.name), ["age-change", "age-confirm", "setup-cancel"]);
-    assert.equal(view.text.some((s) => ["<", ">", "-10 y", "+10 y", "Day (optional)"].includes(s)), false);
-    view.target("age-change").onSelect();
-    view.target("age-confirm").onSelect();
-    view.target("setup-cancel").onSelect();
+    assert.ok(view.text.includes("When's your birthday?"));
+    for (const value of ["February", "2000", day == null ? "Day" : "29", day == null ? "Is this date correct? February 2000" : "Is this date correct? February 29, 2000", "Yes", "Change", "Cancel"]) assert.ok(view.text.includes(value), value);
+    assert.equal(view.target("age-save"), undefined);
+    for (const name of Object.keys(pickerActions)) assert.equal(view.target(name).disabled, true, name);
+    assert.deepEqual(bounds(view.target("heading")), [800, 120, 760, 70]);
+    assert.deepEqual(bounds(view.target("age-confirm-card")), [800, 640, 620, 76]);
+    assert.equal(view.target("age-confirm-card").kind, "panel");
+    assert.equal(view.target("age-confirm-card").depth, 1.7);
+    assert.deepEqual(bounds(view.target("age-change")), [680, 720, 220, 62]);
+    assert.deepEqual(bounds(view.target("age-yes")), [920, 720, 220, 62]);
+    for (const name of ["age-change", "age-yes", "age-cancel"]) {
+      assert.equal(view.target(name).disabled, false);
+      view.target(name).onSelect();
+    }
     assert.deepEqual(view.calls, ["edit", "confirm", "cancel"]);
+    assert.equal(view.state.day, day);
   }
+  const editing = render({ confirming: false });
+  for (const name of Object.keys(pickerActions)) assert.equal(editing.target(name).disabled, false, name);
 });
 
-test("saving disables every selectable target and keeps the saving confirmation label", () => {
+test("today prompt depends strictly on the parent happyBirthday flag and only appears inline", () => {
+  for (const happyBirthday of [false, undefined, "true", true]) {
+    const view = render({ confirming: true, happyBirthday });
+    assert.equal(view.text.includes("Happy birthday! February 2000"), happyBirthday === true);
+    assert.equal(view.text.includes("Is this date correct? February 2000"), happyBirthday !== true);
+  }
+  assert.ok(render({ confirming: true, happyBirthday: true, day: 29 }).text.includes("Happy birthday! February 29, 2000"));
+  assert.equal(render({ happyBirthday: true }).text.some((s) => s.startsWith("Happy birthday!")), false);
+});
+
+test("saving disables every editor target and retains a saving label in either stage", () => {
   for (const confirming of [false, true]) {
     const view = render({ saving: true, confirming });
     for (const part of view.parts.filter((p) => p.onSelect)) assert.equal(part.disabled, true, part.name);
-    if (confirming) assert.ok(view.text.includes("Saving…"));
+    assert.ok(view.text.includes("Saving…"));
+    assert.equal(view.text.includes(confirming ? "Yes" : "Save"), false);
   }
 });
 
-test("invalid date disables Continue and Confirm but leaves correction and cancellation enabled", () => {
+test("invalid dates block Save/Yes while preserving correction, Change and Cancel guards", () => {
   for (const confirming of [false, true]) {
     const view = render({ day: 29, year: 2001, invalidDate: true, confirming, error: "Choose a valid date." });
-    const submit = confirming ? "age-confirm" : "age-continue";
-    assert.equal(view.target(submit).disabled, true);
-    for (const p of view.parts.filter((p) => p.onSelect && p.name !== submit)) assert.equal(p.disabled, false, p.name);
+    assert.equal(view.target(confirming ? "age-yes" : "age-save").disabled, true);
+    for (const name of Object.keys(pickerActions)) assert.equal(view.target(name).disabled, confirming, name);
+    if (confirming) assert.equal(view.target("age-change").disabled, false);
+    assert.equal(view.target("age-cancel").disabled, false);
     assert.ok(view.text.includes("Choose a valid date."));
+    const error = view.parts.find((p) => p.y === 220);
+    assert.deepEqual(bounds(error), [800, 220, 1120, 48]);
   }
 });
 
-test("editing copy explains month/day retention and transient birth year", () => {
-  const view = render({ editing: true });
-  assert.ok(view.text.includes("We keep your age band and supplied month/day, never your birth year."));
-  assert.equal(view.text.some((s) => s.includes("only your age band")), false);
+test("server errors remain visible without replacing controls or adding success disclaimers", () => {
+  for (const confirming of [false, true]) {
+    const view = render({ confirming, editing: true, error: "Could not save. Try again." });
+    assert.ok(view.text.includes("Could not save. Try again."));
+    assert.equal(view.target(confirming ? "age-yes" : "age-save").disabled, false);
+    assert.equal(view.text.some((s) => /birth year|age band|never|saved/i.test(s)), false);
+  }
 });
 
-test("editor rows, error plate and cancellation have non-overlapping design bounds", () => {
-  for (const confirming of [false, true]) {
-    const { parts } = render({ editing: true, confirming, error: "Choose a valid date." });
-    for (let i = 0; i < parts.length; i++) {
-      const a = parts[i];
-      for (const b of parts.slice(i + 1)) {
-        const overlaps = Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2;
-        assert.equal(overlaps, false, `overlap: ${a.name || a.y} / ${b.name || b.y}`);
-      }
-    }
+test("only confirmed server erasure shows a persistent friendly panel and guest action", () => {
+  for (const under13Notice of [false, undefined, "true"]) assert.equal(render({ year: 2025, under13Notice }).target("age-guest-continue"), undefined);
+  for (let i = 0; i < 2; i++) {
+    const view = render({ under13Notice: true, confirming: true, happyBirthday: true, saving: true, invalidDate: true, error: "Old error" });
+    assert.equal(view.parts.length, 2);
+    assert.equal(view.parts[0].kind, "panel");
+    assert.deepEqual(bounds(view.parts[0]), [800, 380, 1120, 200]);
+    assert.deepEqual(view.text, ["You need to be 13 or older to have an AeroBeat account.", "You can keep playing as a guest.", "Continue as guest"]);
+    const button = view.target("age-guest-continue");
+    assert.deepEqual(bounds(button), [800, 640, 380, 70]);
+    assert.notEqual(button.disabled, true);
+    button.onSelect();
+    assert.deepEqual(view.calls, ["guest"]);
+    assert.deepEqual(Array.from(view.parts.filter((p) => p.onSelect), (p) => p.name), ["age-guest-continue"]);
+    assertNoOverlaps(view.parts);
+  }
+});
+
+test("heading, error, pickers, inline prompt and buttons never overlap", () => {
+  for (const confirming of [false, true]) for (const saving of [false, true]) {
+    assertNoOverlaps(render({ editing: true, confirming, saving, error: "Choose a valid date." }).parts);
   }
 });

@@ -8,57 +8,54 @@ import { SECTIONS, REPORT_REASONS } from "./friends.js";
 
 const X = 960, W = 900;
 
-/** Birthday editor with an optional day and a separate read-only confirmation.
+/** Birthday editor with an optional day and an inline read-only confirmation.
  * A null day is unknown; date stepping and validation belong to the controller.
  * @param {{kit: any}} a
- * @param {{month: number, day: number | null, year: number, invalidDate: boolean, confirming: boolean, saving: boolean, error: string, editing: boolean}} state
+ * @param {{month: number, day: number | null, year: number, invalidDate: boolean, confirming: boolean, saving: boolean, error: string, editing: boolean, happyBirthday?: boolean, under13Notice?: boolean}} state
  * @param {{action: (id: string) => void, cancel: () => void}} actions
  */
 export function birthdayScreen({ kit }, state, actions) {
   const month = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][state.month - 1];
-  const parts = state.confirming ? [] : [heading(kit, 800, 160, state.editing ? "Edit birthday" : "What is your birthday?")];
-  if (state.confirming) {
-    parts.push(kit.add({ kind: "panel", x: 800, y: 380, w: 1040, h: 150,
+  if (state.under13Notice === true) return [
+    kit.add({ kind: "panel", x: 800, y: 380, w: 1120, h: 200,
       draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => {
-        T(g, `${month}${state.day == null ? "" : ` ${state.day}`} ${state.year}: is your birthday?`, w / 2, 88, { size: 34, align: "center" });
-      } }));
-    parts.push(kit.add({ kind: "pill", x: 620, y: 580, w: 300, h: 72, name: "age-change", disabled: state.saving, onSelect: () => actions.action("edit"),
-      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, "Change", w / 2, 47, { size: 30, align: "center" }) }));
-    parts.push(kit.add({ kind: "pill", x: 980, y: 580, w: 300, h: 72, name: "age-confirm", accent: true, disabled: state.saving || state.invalidDate, onSelect: () => actions.action("confirm"),
-      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, state.saving ? "Saving…" : "Confirm", w / 2, 47, { size: 30, align: "center" }) }));
-  } else {
-    if (state.editing) parts.push(kit.add({ kind: "plate", x: 800, y: 255, w: 1000, h: 70,
-      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => {
-        T(g, "Enter your birth year; check the month and optional day.", w / 2, 26, { size: 24, weight: 400, align: "center" });
-        T(g, "We keep your age band and supplied month/day, never your birth year.", w / 2, 58, { size: 24, weight: 400, align: "center" });
-      } }));
-    parts.push(kit.add({ kind: "pill", x: 540, y: 340, w: 100, h: 76, name: "age-month-prev", disabled: state.saving, onSelect: () => actions.action("month-down"),
-      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, "<", w / 2, 52, { size: 38, align: "center" }) }));
-    parts.push(kit.add({ kind: "plate", x: 800, y: 340, w: 360, h: 76,
-      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, month, w / 2, 52, { size: 38, align: "center" }) }));
-    parts.push(kit.add({ kind: "pill", x: 1060, y: 340, w: 100, h: 76, name: "age-month-next", disabled: state.saving, onSelect: () => actions.action("month"),
-      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, ">", w / 2, 52, { size: 38, align: "center" }) }));
-    parts.push(kit.add({ kind: "pill", x: 540, y: 440, w: 100, h: 76, name: "age-day-prev", disabled: state.saving, onSelect: () => actions.action("day-down"),
-      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, "<", w / 2, 52, { size: 38, align: "center" }) }));
-    parts.push(kit.add({ kind: "plate", x: 800, y: 440, w: 360, h: 76,
-      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, state.day == null ? "Day (optional)" : `Day ${state.day}`, w / 2, 52, { size: 32, align: "center" }) }));
-    parts.push(kit.add({ kind: "pill", x: 1060, y: 440, w: 100, h: 76, name: "age-day-next", disabled: state.saving, onSelect: () => actions.action("day-up"),
-      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, ">", w / 2, 52, { size: 38, align: "center" }) }));
-    parts.push(kit.add({ kind: "plate", x: 800, y: 540, w: 220, h: 76,
-      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, String(state.year), w / 2, 52, { size: 38, align: "center" }) }));
+        T(g, "You need to be 13 or older to have an AeroBeat account.", w / 2, 80, { size: 28, align: "center" });
+        T(g, "You can keep playing as a guest.", w / 2, 132, { size: 28, weight: 400, align: "center" });
+      } }),
+    kit.add({ kind: "pill", x: 800, y: 640, w: 380, h: 70, name: "age-guest-continue", accent: true, label: "Continue as guest", onSelect: () => actions.action("guest") }),
+  ];
+  const parts = [kit.add({ kind: "panel", x: 800, y: 120, w: 760, h: 70, depth: 1.9, name: "heading",
+    draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, "When's your birthday?", w / 2, 48, { size: 38, align: "center", max: w - 40 }) })];
+  const frozen = state.saving || state.confirming;
+  [
+    { key: "month", y: 300, label: month, prev: "prev", next: "next", down: "month-down", up: "month" },
+    { key: "year", y: 420, label: String(state.year), prev: "down", next: "up", down: "year-down", up: "year-up" },
+    { key: "day", y: 540, label: state.day == null ? "Day" : String(state.day), prev: "prev", next: "next", down: "day-down", up: "day-up" },
+  ].forEach((row) => {
+    parts.push(kit.add({ kind: "panel", x: 800, y: row.y, w: 260, h: 90, depth: 1.8, name: `age-${row.key}-value`,
+      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, row.label, w / 2, 57, { size: 34, align: "center", max: w - 24 }) }));
     [
-      { x: 420, w: 160, label: "-10 y", name: "age-year-down-10", id: "year-down-10" },
-      { x: 610, w: 100, label: "<", name: "age-year-down", id: "year-down" },
-      { x: 990, w: 100, label: ">", name: "age-year-up", id: "year-up" },
-      { x: 1180, w: 160, label: "+10 y", name: "age-year-up-10", id: "year-up-10" },
-    ].forEach((b) => parts.push(kit.add({ kind: "pill", x: b.x, y: 540, w: b.w, h: 76, name: b.name, disabled: state.saving, onSelect: () => actions.action(b.id),
-      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, b.label, w / 2, 49, { size: 32, align: "center" }) })));
-    parts.push(kit.add({ kind: "pill", x: 800, y: 640, w: 320, h: 72, name: "age-continue", accent: true, disabled: state.saving || state.invalidDate, onSelect: () => actions.action("continue"),
-      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, "Continue", w / 2, 47, { size: 30, align: "center" }) }));
+      { x: 600, label: "<", suffix: row.prev, id: row.down },
+      { x: 1000, label: ">", suffix: row.next, id: row.up },
+    ].forEach((b) => parts.push(kit.add({ kind: "pill", x: b.x, y: row.y, w: 80, h: 80, name: `age-${row.key}-${b.suffix}`, disabled: frozen, onSelect: () => actions.action(b.id),
+      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, b.label, w / 2, 54, { size: 38, align: "center", max: w - 24 }) })));
+  });
+  [
+    { x: 440, label: "-10 y", name: "age-year-down-10", id: "year-down-10" },
+    { x: 1160, label: "+10 y", name: "age-year-up-10", id: "year-up-10" },
+  ].forEach((b) => parts.push(kit.add({ kind: "pill", x: b.x, y: 420, w: 120, h: 60, label: b.label, size: 18, name: b.name, disabled: frozen, onSelect: () => actions.action(b.id) })));
+  if (state.confirming) {
+    const date = `${month}${state.day == null ? "" : ` ${state.day},`} ${state.year}`;
+    parts.push(kit.add({ kind: "panel", x: 800, y: 640, w: 620, h: 76, depth: 1.7, name: "age-confirm-card",
+      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, `${state.happyBirthday === true ? "Happy birthday!" : "Is this date correct?"} ${date}`, w / 2, 47, { size: 24, align: "center", max: w - 48 }) }));
+    parts.push(kit.add({ kind: "pill", x: 680, y: 720, w: 220, h: 62, label: "Change", name: "age-change", disabled: state.saving, onSelect: () => actions.action("edit") }));
+    parts.push(kit.add({ kind: "pill", x: 920, y: 720, w: 220, h: 62, label: state.saving ? "Saving…" : "Yes", name: "age-yes", accent: true, disabled: state.saving || state.invalidDate, onSelect: () => actions.action("confirm") }));
+  } else {
+    parts.push(kit.add({ kind: "pill", x: 800, y: 640, w: 300, h: 70, label: state.saving ? "Saving…" : "Save", name: "age-save", accent: true, disabled: state.saving || state.invalidDate, onSelect: () => actions.action("save") }));
   }
-  if (state.error) parts.push(kit.add({ kind: "plate", x: 800, y: 730, w: 1120, h: 60,
-    draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, state.error, w / 2, 38, { size: 22, weight: 400, align: "center", max: w - 40 }) }));
-  parts.push(kit.add({ kind: "pill", x: 800, y: 800, w: 240, h: 64, name: "setup-cancel", disabled: state.saving, onSelect: actions.cancel,
+  if (state.error) parts.push(kit.add({ kind: "plate", x: 800, y: 220, w: 1120, h: 48,
+    draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, state.error, w / 2, 31, { size: 22, weight: 400, align: "center", max: w - 40 }) }));
+  parts.push(kit.add({ kind: "pill", x: 800, y: 840, w: 240, h: 64, name: "age-cancel", disabled: state.saving, onSelect: actions.cancel,
     draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, "Cancel", w / 2, 42, { size: 28, align: "center" }) }));
   return parts;
 }
