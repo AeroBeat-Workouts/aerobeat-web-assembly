@@ -191,8 +191,7 @@ function enter(nav, panel = 'home') { homeV2State.panel = panel; nav.go('home-v2
 function demo({ kit, nav }) {
   const change = (name, label, fn, group) => demoAction({ kit, name, label, group, onSelect: () => { fn(); nav.refresh(); } });
   for (const view of ['three-rows', 'two-rows']) change(`v2-${view}`, view === 'three-rows' ? 'Three workout rows' : 'Two visible rows + scroll', () => { homeV2State.view = view; homeV2State.firstRow = 0; }, 'Home layout');
-  for (const mode of ['pan', 'rotate', 'tabs']) change(`v2-narrow-${mode}`, `Narrow: ${mode === 'pan' ? 'camera pan' : mode === 'rotate' ? 'camera rotation' : 'panel tabs'}`, () => { homeV2State.narrow = mode; homeV2State.bodyX = 0; }, 'Narrow screen');
-  for (const [name, x] of [['left', -1], ['centre', 0], ['right', 1]]) change(`v2-body-${name}`, `Body position: ${name}`, () => { homeV2State.bodyX = x; }, 'Narrow screen');
+  // Derrick 21:34: the mobile panel-tab strip is the locked-in narrow design (no pan/rotate comparisons).
   for (const feed of ['ready', 'loading', 'empty', 'error']) change(`v2-feed-${feed}`, `Workouts: ${feed}`, () => { homeV2State.feed = feed; }, 'Workouts');
   for (const friends of ['mixed', 'offline', 'empty']) change(`v2-friends-${friends}`, `Friends: ${friends === 'mixed' ? 'online and offline' : friends}`, () => { homeV2State.friends = friends; homeV2State.friendsOffset = 0; }, 'Community');
   change('v2-goal-complete', 'Weekly goal reached', () => { homeV2State.completedDays = weeklyGoalState.days; }, 'Progress');
@@ -217,15 +216,25 @@ function header({ kit, nav, menu }, narrow) {
         : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
       action.catch(() => {});
     }],
-    ['calibrate', null, () => openSettings('home-v2-calibration')],
+    ['calibrate', 'calibrate', () => openSettings('home-v2-calibration')],
     ['sound', 'volume', () => openSettings('home-v2-audio')],
   ];
   utilities.forEach(([id, icon, on], i) => out.push(part(kit, `v2-utility-${id}`, right - 208 + i * 72, 114, 64, 52,
     (g, w, h) => {
-      if (id === 'calibrate') text(g, 'CALIBRATE', w / 2, h / 2 + 4, { size: 11, align: 'center' });
+      if (id === 'calibrate') calibrateIcon(g, w / 2, h / 2, palette.text);
       else glyph(g, id === 'mode' ? menu.xr.active ? 'exitvr' : state.input === 'vr' ? 'headset' : 'fullscreen' : icon, w / 2, h / 2, 12, palette.text);
     }, on, { kind: 'plate', noMat: true, depth: 1.68 })));
+  hoverTip(kit, out.find(it => it.key === 'v2-utility-calibrate'), 'Calibrate', { width: 180, height: 52 });
   return out;
+}
+// T-pose figure inside a dashed frame: the calibration pose.
+function calibrateIcon(g, x, y, ink) {
+  g.save(); g.strokeStyle = ink; g.fillStyle = ink; g.lineWidth = 2.2; g.lineCap = 'round';
+  g.setLineDash([3, 3]); g.strokeRect(x - 14, y - 14, 28, 28); g.setLineDash([]);
+  g.beginPath(); g.arc(x, y - 7, 3, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.moveTo(x - 9, y - 2); g.lineTo(x + 9, y - 2); g.moveTo(x, y - 3); g.lineTo(x, y + 4);
+  g.moveTo(x, y + 4); g.lineTo(x - 4, y + 10); g.moveTo(x, y + 4); g.lineTo(x + 4, y + 10); g.stroke();
+  g.restore();
 }
 function stats({ kit, nav }, x = 220) {
   const guest = state.account === 'guest', done = guest ? 0 : homeV2State.completedDays;

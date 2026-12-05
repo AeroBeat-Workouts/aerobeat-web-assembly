@@ -57,7 +57,7 @@ const pendingForm = (status) => ({ id: 'capture-pending', owner: 'review-owner',
 
 // Home v2 fixtures initialise named visual anchors only; E2E proves native interactions.
 const v2Fixture = (patch = {}) => nextFixture('home-v2', 'homeV2State', {
-  view: 'three-rows', narrow: 'pan', bodyX: 0, panel: 'home', tab: 'workouts', community: 'friends', friends: 'mixed', feed: 'ready', friendsOffset: 0, activityOffset: 0, rowOffsets: [0, 0, 0], firstRow: 0, ...patch,
+  view: 'three-rows', narrow: 'tabs', bodyX: 0, panel: 'home', tab: 'workouts', community: 'friends', friends: 'mixed', feed: 'ready', friendsOffset: 0, activityOffset: 0, rowOffsets: [0, 0, 0], firstRow: 0, ...patch,
 });
 // Search anchors reset the exact exported review state, including nested query
 // and Set identity. Popup is opened after settling through its existing control.
@@ -221,6 +221,7 @@ export const SHOTS = [
   ['home-v2-lobby', 'home-v2', {}, { account: 'free' }, v2Fixture({ panel: 'lobby' })],
   ['home-v2-weekly-settings', 'weekly-goal', { from: 'next-settings', edit: true, days: 5 }, { account: 'free' }],
   ['home-v2-weekly-signup', 'weekly-goal', { from: 'setup', next: 'account', days: 3 }, { account: 'free' }],
+  // Retired by Derrick 21:34 (mobile tabs locked in); kept registered so capture IDs never shift, never captured.
   ...['pan', 'rotate'].flatMap(narrow => [-1, 0, 1].map(bodyX => [`home-v2-narrow-${narrow}-${bodyX + 1}`, 'home-v2', {}, { account: 'free' }, v2Fixture({ narrow, bodyX }), { width: 390, height: 844 }])),
   ...['stats', 'workouts', 'community'].map(tab => [`home-v2-narrow-tabs-${tab}`, 'home-v2', {}, { account: 'free' }, v2Fixture({ narrow: 'tabs', tab }), { width: 390, height: 844 }]),
   // Append round2 anchors: original25 state IDs/40 historical image provenance
@@ -262,8 +263,11 @@ SHOTS.push(
   ['home-v2-light-settings', 'home-v2', { panel: 'settings' }, { account: 'free', palette: 'light' }],
   ['home-v2-light-audio', 'home-v2-audio', { from: 'home-v2', fromParams: { panel: 'settings' } }, { account: 'free', palette: 'light' }],
 );
+// Append-only birthday under-13 guest notice (Derrick 21:01).
+SHOTS.push(['home-v2-birthday-under13-guest', 'age', { result: 'under13' }, { account: 'guest' }]);
 const ALL = SHOTS.map(([l]) => l);
-SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
+const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
+SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !RETIRED.test(l) && (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
 if (!SHOTS.length) throw new Error('No matching capture states');
 // Legacy labels must NEVER silently capture the replacement Home/Settings.
 // Explicit next-* routes work without review mode, so mixed/full passes remove

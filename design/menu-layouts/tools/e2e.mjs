@@ -1515,7 +1515,7 @@ async function checkModeAction(input) {
       calibrate: live.some(i => i.key === 'v2-utility-calibrate' && i.target && rects[i.id]), input: window.__ml.state.input, xr: window.__ml.menu.xr.active };
   });
   ok(result.modes.length === 1 && result.native && result.calibrate && result.input === input
-    && result.modes[0] === 'v2-utility-mode', `one current mode action plus always CALIBRATE: ${JSON.stringify(result)}`);
+    && result.modes[0] === 'v2-utility-mode', `one current mode action plus the Calibrate icon: ${JSON.stringify(result)}`);
 }
 async function checkFooter() {
   const result = await page.evaluate(() => {
@@ -1708,7 +1708,7 @@ async function setupV2(patch = {}, account = 'free') {
     window.__ml.state.account = account;
     window.__ml.state.input = 'webcam';
     window.__ml.state.calibrated = true;
-    Object.assign(window.__ml.homeV2State, structuredClone(window.__mlV2Seed), { view: 'three-rows', narrow: 'pan', bodyX: 0, panel: 'home', tab: 'workouts', community: 'friends', feed: 'ready' }, patch);
+    Object.assign(window.__ml.homeV2State, structuredClone(window.__mlV2Seed), { view: 'three-rows', narrow: 'tabs', bodyX: 0, panel: 'home', tab: 'workouts', community: 'friends', feed: 'ready' }, patch);
     window.__ml.nav.go('home-v2', {});
   }, [patch, account]);
   await checkpoint();
@@ -2379,9 +2379,10 @@ const cameraPose = () => page.evaluate(() => {
   const c = window.__ml.menu.context.camera, p = c.getPosition(), q = c.getRotation();
   return { position: [p.x, p.y, p.z], rotation: [q.x, q.y, q.z, q.w] };
 });
-for (const narrow of ['pan', 'rotate', 'tabs']) {
-  await demoAction(`v2-narrow-${narrow}`); await checkpoint();
-  ok((await v2()).narrow === narrow, `native Demo selects ${narrow} narrow comparison`);
+// Derrick 21:34: the panel-tab strip is the locked-in mobile design; pan/rotate comparisons are retired.
+ok(await page.evaluate(() => !document.body.innerText.includes('Narrow:')), 'Demo no longer offers narrow pan/rotate comparisons');
+for (const narrow of ['tabs']) {
+  ok((await v2()).narrow === narrow, 'mobile uses the locked-in panel-tab strip by default');
   if (narrow === 'tabs') for (const [tab, expected] of [['stats', 'v2-stats'], ['community', 'v2-community'], ['workouts', 'v2-row-0']]) {
     await change(`v2-tab-${tab}`);
     ok((await v2()).tab === tab && Boolean(await part(expected)), `native narrow ${tab} tab updates selected panel and draws its content`);
@@ -2431,7 +2432,7 @@ ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 6 && window.__
 if (new URL(url).pathname.startsWith('/review/home-v2/')) {
   const response = await page.goto(new URL('gallery.html', url).href, { waitUntil: 'load' });
   ok(response?.status() === 200 && await page.locator('h1').textContent() === 'AeroBeat · Home', 'actual public Home gallery opens with the finished AeroBeat heading');
-  ok(await page.locator('#screens > section').count() === 48 && await page.locator('#screens img').count() === 86, 'public gallery contains the intended48 states and86 actual images');
+  ok(await page.locator('#screens > section').count() === 43 && await page.locator('#screens img').count() === 82, 'public gallery contains the intended43 states and82 actual images');
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   for (let y = 0; y < height; y += 700) { await page.mouse.wheel(0, 700); await page.waitForTimeout(150); }
   await page.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 15000 });
