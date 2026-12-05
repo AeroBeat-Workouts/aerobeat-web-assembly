@@ -357,7 +357,7 @@ try{
  // Last genuine turn ends forward; no world/body/camera reset is injected for restart.
  await startVisible();report.restarted=await observe();
  assert.equal(report.restarted.lastError,null);assert.equal(report.restarted.session.state,'playing');assert.equal(report.restarted.audio.playing,true);
- if(camera){report.cameraRestarted=await cameraMedia();assert.equal(report.cameraRestarted.cv.running,true);assert.equal(report.cameraRestarted.evidence.provenance,'measured');assert.equal(report.cameraRestarted.inputKind,'camera');assert.equal(report.cameraRestarted.purpose,'play');assert.ok(report.cameraRestarted.lease.resources.includes('camera'));assert.ok(report.cameraRestarted.tracks?.every(t=>t.state==='live'));}
+ if(camera){report.cameraRestarted=await page.evaluate(()=>window.__engineReviewMeasuredCameraStart);assert.equal(report.cameraRestarted.cv.running,true);assert.equal(report.cameraRestarted.evidence.provenance,'measured');assert.equal(report.cameraRestarted.inputKind,'camera');assert.equal(report.cameraRestarted.purpose,'play');assert.ok(report.cameraRestarted.lease.resources.includes('camera'));assert.ok(report.cameraRestarted.tracks?.every(t=>t.state==='live'));}
  assert.ok(report.restarted.session.timelinePositionMs<expectedCues[0].endMs);verifyPlans(report.restarted,{mode:initialMode,...(headingPlan?.initialState??forward)});
  assert.deepEqual(report.restarted.equipmentModes,[initialMode,initialMode]);assert.equal(report.restarted.presentation,initialMode==='boxing'?'boxing_collider':'flow');
   if(headingPlan){assert.equal(report.restarted.heading.currentState.clockPosition,12);assert.equal(report.restarted.heading.currentState.headingDegrees,0);}else assert.equal(report.restarted.heading,null);
