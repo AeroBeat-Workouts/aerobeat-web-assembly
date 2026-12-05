@@ -243,22 +243,34 @@ try{
       const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d'),image=ctx.createImageData(w,h);
       for(let y=0;y<h;y++)image.data.set(pixels.subarray((h-1-y)*w*4,(h-y)*w*4),y*w*4);ctx.putImageData(image,0,0);
       // .15: bind readability to this actual native frame, not DOM or a second scene.
-       let hudProof=null;
+       let hudProof=null,signBounds=null;
+        if(cameraInput){
+         const box=r.transitionSign.frame.render.meshInstances[0].aabb,min=box.getMin(),max=box.getMax(),points=[];
+         for(const x of[min.x,max.x])for(const y of[min.y,max.y])for(const z of[min.z,max.z]){
+          const p=r.cameraEntity.camera.camera.worldToScreen(new r.playcanvas.Vec3(x,y,z),w,h);points.push({x:p.x,y:p.y});
+         }
+         signBounds={left:Math.min(...points.map(p=>p.x)),right:Math.max(...points.map(p=>p.x)),top:Math.min(...points.map(p=>p.y)),bottom:Math.max(...points.map(p=>p.y)),viewport:{width:w,height:h}};
+        }
        if(!cameraInput){
        const hud=r.xrHud?.entity,camera=r.cameraEntity?.camera,pc=r.playcanvas,viewport={width:w,height:h};
        if(!hud||!camera)throw Error('Playing native score HUD missing');
        const corners=[[-.5,-.5],[-.5,.5],[.5,-.5],[.5,.5]].map(([x,z])=>{const p=camera.camera.worldToScreen(hud.getWorldTransform().transformPoint(new pc.Vec3(x,0,z)),w,h);return{x:p.x,y:p.y};});
        hudProof={enabled:Boolean(hud.enabled&&hud.render?.enabled),parent:hud.parent?.name,text:r.xrHud.drawnKey,viewport:{width:viewport.width,height:viewport.height},bounds:{left:Math.min(...corners.map(p=>p.x)),right:Math.max(...corners.map(p=>p.x)),top:Math.min(...corners.map(p=>p.y)),bottom:Math.max(...corners.map(p=>p.y))},facingCamera:hud.up.dot(new pc.Vec3().sub2(r.cameraEntity.getPosition(),hud.getPosition()))};
        }
-       finish(null,{width:w,height:h,png:canvas.toDataURL('image/png'),snapshot:{lastError:g.lastError,session:s.session,mode:s.authoredModePlan,heading:s.authoredHeadingPlan,selectedVariant:s.selectedVariant,audio,modelNowMs:r.lastModel.nowMs,presentation:r.lastModel.presentation,equipmentModes:g.currentEquipmentPoses.map(p=>p.mode),laneYaw:r.gameplayLaneRoot.getLocalEulerAngles().y,body:JSON.stringify(g.xrPresentation?.body),hud:hudProof,sign:{enabled:r.transitionSign.root.enabled,active:r.transitionSign.active,parent:r.transitionSign.root.parent?.name}}});
+       finish(null,{width:w,height:h,png:canvas.toDataURL('image/png'),snapshot:{lastError:g.lastError,session:s.session,mode:s.authoredModePlan,heading:s.authoredHeadingPlan,selectedVariant:s.selectedVariant,audio,modelNowMs:r.lastModel.nowMs,presentation:r.lastModel.presentation,equipmentModes:g.currentEquipmentPoses.map(p=>p.mode),laneYaw:r.gameplayLaneRoot.getLocalEulerAngles().y,body:JSON.stringify(g.xrPresentation?.body),hud:hudProof,signBounds,sign:{enabled:r.transitionSign.root.enabled,active:r.transitionSign.active,parent:r.transitionSign.root.parent?.name}}});
      }catch(error){finish(error);}
     };
-    app.on('postrender',capture);timer=setTimeout(()=>{const current=g.graph.renderer;finish(new Error('No actual playing native GPU frame for '+id+' '+JSON.stringify({frames,transport,first,last,fresh:{state:g.graph.gameplay.getSnapshot().session.state,audio:g.graph.audio.getClockSnapshot(),modelNowMs:current.lastModel?.nowMs,cueId:current.transitionSign?.active?.cue.id,enabled:current.transitionSign?.root.enabled,sameApp:app===current.app,xrPresent:Boolean(g.xrPresentation),input:g.graph.input.getSnapshot(),cv:g.graph.cv.getStatus(),wallNowMs:performance.now(),lastFreshPoseAtMs:g.lastFreshPoseAtMs,audioSyncPending:g.audioSyncPending}})));},15000);
+    app.on('postrender',capture);timer=setTimeout(()=>{const current=g.graph.renderer;finish(new Error('No actual playing native GPU frame for '+id+' '+JSON.stringify({frames,transport,first,last,fresh:{session:g.graph.gameplay.getSnapshot().session,countdown:g.graph.gameplay.getSnapshot().countdown,state:g.graph.gameplay.getSnapshot().session.state,audio:g.graph.audio.getClockSnapshot(),modelNowMs:current.lastModel?.nowMs,cueId:current.transitionSign?.active?.cue.id,enabled:current.transitionSign?.root.enabled,sameApp:app===current.app,xrPresent:Boolean(g.xrPresentation),input:g.graph.input.getSnapshot(),cv:g.graph.cv.getStatus(),wallNowMs:performance.now(),lastFreshPoseAtMs:g.lastFreshPoseAtMs,audioSyncPending:g.audioSyncPending}})));},15000);
     g.enqueueVisualTestPlay();transport='pending';g.transportIntentTail.then(()=>{transport='resolved';},error=>{transport='rejected';finish(error);});
    });
   },{id:cue.id,camera});
   const {png,...proof}=live;capture.live=proof;
   capture.png=`${out}/${String(index+1).padStart(2,'0')}-${cue.kind}-playing-gpu.png`;await writeFile(capture.png,Buffer.from(png.split(',')[1],'base64'));
+   if(camera){
+    const b=live.snapshot.signBounds;
+    assert.ok([b.left,b.right,b.top,b.bottom].every(Number.isFinite));
+    assert.ok(b.left>=0&&b.right<=b.viewport.width&&b.top>=0&&b.bottom<=b.viewport.height&&b.right>b.left&&b.bottom>b.top,'Native camera cue clipped: '+cue.id+' '+JSON.stringify(b));
+   }
   if(!camera){
   const hud=live.snapshot.hud,bounds=hud.bounds,hudLabel=`${cue.id} clock${headingPlan?live.snapshot.heading.currentState.clockPosition:12} ${JSON.stringify(hud)}`;
    assert.equal(hud.enabled,true,hudLabel);assert.ok(hud.text.startsWith('normal')&&hud.text.includes('Score '),hudLabel);assert.ok(hud.facingCamera>0,hudLabel);
