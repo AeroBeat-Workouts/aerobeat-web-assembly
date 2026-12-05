@@ -1052,7 +1052,7 @@ async function applyAthlete() {
   friendsCtl ??= createFriendsController({ api: auth.api });
   void friendsCtl.refresh().then(() => { overlays?.reset(); syncFriendsOverlays(); refreshRound5(); });
   if (!auth.athlete && sms.open) { closeSms(); kitHost?.close(); }
-  if (!auth.athlete && (setup.ageOpen || setup.handleOpen || setup.rightsOpen)) { setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.editing = false; resetBirthdayDraft(); kitHost?.close(); showRound5("home"); }
+  if (!auth.athlete && !setup.under13Notice && (setup.ageOpen || setup.handleOpen || setup.rightsOpen)) { setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.editing = false; resetBirthdayDraft(); kitHost?.close(); showRound5("home"); }
   if (auth.athlete && menu && !menu.destroyed && !setup.ageSaving) {
     if (auth.athlete.ageRequired) await showAgePlace();
     else {
@@ -1099,7 +1099,7 @@ async function openFriends(section = "code") {
 // Account setup: birthday → handle → rights, with birthday re-entry from Account settings.
 // ---------------------------------------------------------------------------
 
-const setup = { month: 1, day: /** @type {number | null} */ (null), year: new Date().getUTCFullYear() - 25, confirming: false, ageOpen: false, handleOpen: false, editing: false, ageSaving: false, ageError: "", rightsOpen: false, rightsChecked: false, rightsSaving: false, rightsError: "", rightsAcceptedAt: null };
+const setup = { month: 1, day: /** @type {number | null} */ (null), year: new Date().getUTCFullYear() - 25, confirming: false, under13Notice: false, ageOpen: false, handleOpen: false, editing: false, ageSaving: false, ageError: "", rightsOpen: false, rightsChecked: false, rightsSaving: false, rightsError: "", rightsAcceptedAt: null };
 
 async function showAccountPlace() {
   const athlete = auth.athlete;
@@ -1203,17 +1203,18 @@ async function editBirthday() {
   try { await refreshOwnBirthday(); }
   catch { say("Could not load your birthday. Please retry."); return; }
   if (!id || auth.athlete?.athleteId !== id) return;
-  setup.editing = true; setup.confirming = false; setup.ageError = "";
+  setup.editing = true; setup.confirming = false; setup.under13Notice = false; setup.ageError = "";
   resetBirthdayDraft();
   if (state.birthday) { setup.month = state.birthday.month; setup.day = state.birthday.day; }
   await showAgePlace();
 }
 async function cancelSetup() {
   if (setup.ageSaving || setup.rightsSaving) return;
-  const editing = setup.editing;
-  setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.confirming = false; setup.editing = false;
+  const editing = setup.editing, guestNotice = setup.under13Notice;
+  setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.confirming = false; setup.editing = false; setup.under13Notice = false;
   resetBirthdayDraft();
   overlays?.reset();
+  if (guestNotice) { kitHost?.close(); showRound5("home"); return; }
   if (editing) { await showAccountPlace(); return; }
   await auth.signOut();
   await applyAthlete(); kitHost?.close(); showRound5("home");
@@ -1257,11 +1258,14 @@ async function showAgePlace() {
   setup.ageOpen = true; setup.handleOpen = false; setup.rightsOpen = false;
   overlays?.reset();
   const dateError = birthdayDateError(setup);
-  showRound5("birthday", { ...setup, invalidDate: Boolean(dateError), saving: setup.ageSaving, error: setup.ageError || dateError }, { action: (id) => { void ageAction(id); }, cancel: () => { void cancelSetup(); } });
+  showRound5("birthday", { ...setup, happyBirthday: setup.day !== null && isLocalBirthday({ month: setup.month, day: setup.day }), invalidDate: Boolean(dateError), saving: setup.ageSaving, error: setup.ageError || dateError }, { action: (id) => { void ageAction(id); }, cancel: () => { void cancelSetup(); } });
 }
 /** @param {string} action */
 async function ageAction(action) {
   if (setup.ageSaving) return;
+  if (setup.under13Notice) { if (action === "guest") await cancelSetup(); return; }
+  if (action === "confirm" && !setup.confirming) return;
+  if (setup.confirming && action !== "confirm" && action !== "edit") return;
   setup.ageError = "";
   if (action === "month") setup.month = setup.month % 12 + 1;
   if (action === "year-down") setup.year -= 1;
@@ -1271,8 +1275,8 @@ async function ageAction(action) {
   if (action === "year-up-10") setup.year += 10;
   setup.year = ageView(setup).year;
   if (action === "day-down" || action === "day-up") setup.day = stepBirthdayDay(setup.day, action === "day-down" ? -1 : 1, setup.year, setup.month);
-  if ((action === "continue" || action === "confirm") && birthdayDateError(setup)) { await showAgePlace(); return; }
-  if (action === "continue") setup.confirming = true;
+  if ((action === "save" || action === "confirm") && birthdayDateError(setup)) { await showAgePlace(); return; }
+  if (action === "save") setup.confirming = true;
   if (action === "edit") setup.confirming = false;
   if (action !== "confirm") { await showAgePlace(); return; }
   setup.ageSaving = true; await showAgePlace();
@@ -1281,15 +1285,21 @@ async function ageAction(action) {
     // authenticated request path for the additive day contract, then refresh as it does.
     const { body: r, status } = await auth.api.request("/v1/me/age", { method: "PUT", body: birthdayPayload(setup) });
     if (status !== 200 || !["adult", "teen", "under13"].includes(r?.band)) throw new Error("Missing saved age confirmation");
-    if (r.band === "under13") { setup.confirming = false; setup.ageOpen = false; setup.editing = false; resetBirthdayDraft(); await auth.signOut().catch(() => {}); await applyAthlete(); kitHost?.close(); say("AeroBeat accounts are for 13 and over. You can keep playing as a guest.", 10000); return; }
+    if (r.band === "under13") {
+      // Preserve the explanation across both explicit and auth.onChange guest refreshes.
+      setup.confirming = false; setup.under13Notice = true; setup.editing = false;
+      resetBirthdayDraft();
+      await auth.signOut().catch(() => {}); await applyAthlete();
+      return; // finally redraws the persistent notice; only Continue/Back dismisses it.
+    }
     await auth.api.refresh();
     await refreshOwnBirthday();
     setup.confirming = false; setup.ageOpen = false;
     resetBirthdayDraft();
     overlays?.reset();
-    if (setup.editing) { setup.editing = false; say("Birthday updated. Birth year is not saved."); await showAccountPlace(); }
+    if (setup.editing) { setup.editing = false; await showAccountPlace(); }
     else await showHandlePlace();
-  } catch (error) { setup.ageError = `Could not save your age (${message(error)}).`; }
+  } catch (error) { setup.ageError = `Could not save your birthday (${message(error)}).`; }
   finally { setup.ageSaving = false; if (setup.ageOpen) await showAgePlace(); }
 }
 async function showHandlePlace() {
