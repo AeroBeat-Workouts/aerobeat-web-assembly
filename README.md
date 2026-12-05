@@ -2,6 +2,10 @@
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
+## Portable body calibration (0.1.4 native source)
+
+The public `@aerobeat/web-assembly/xr-body-metrics` entry exports `captureXrBodyMetrics`, `restoreXrBodyMetrics` and `isXrBodyMetrics`. They capture a genuinely committed native XR body profile and restore geometry from that profile plus current real head/controllers, without another T-pose. They do not restore readiness, tracking evidence, identity or score. Client flow and storage integration are separate; no published/runtime acceptance is implied by source checks. See `docs/native-body-metrics.md` for the exact contract, measurement limits and caller duties.
+
 ## Music-authored straight heights (verified normal build)
 
 Normal Boxing now supplies optional `.40` straight-only tier spacing to the same shared draw/judge helper. Hook, uppercut, guard and knee anchors do not move. Existing global Expert-comparison spacing remains unchanged. No event identity, family, hand, count, time, collider size, camera or sky setting changes.
