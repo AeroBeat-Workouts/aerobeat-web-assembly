@@ -10,7 +10,7 @@ Derrick chose gradual30° full-circle steps, roughly around by mid-song and back
 
 **Publication confirmed byC4 via6364:** public `/review/lane-change-prototype/`, exact index button **Play lane-change prototype**, IMPORT ONLY. No hosted songs/charts/packages. Sole publisher6364 receives the frozen consumer build after local engine proof. The page must import the actual local producer package; reimporting original BeatSaver charts plus annotations loses approved note replacements and is not this prototype.
 
-**Next actual check:** rerun the existing normal VR/24cue case on the already-built ac4/SDK972 corrected tuple with actual R2/final394. First actual import worked; its early new dense-pair inspection used the wrong content-envelope field and is corrected test-only. Keep the product/package unchanged. Observe real headings, new note approach, rapid pre-drop changes/hold, final12 stretch, transport and cleanup.
+**Next actual check:** rebuild the separate consumer with ONLY audio731e2df replacingc74 (SDK972/other pins retained), then rerun actual R2/final394 normal VR24cues/natural timeline/transport. Last case proved all12bearings/11cuts but exposed a real one-bit backward audio-clock step on pause/resume. C4 approved the minimal audio arithmetic fix; source36units/contracts PASS and pushedmain731. Keep R2/package/audio bytes unchanged.
 
 ## Plan and ownership
 
@@ -29,7 +29,15 @@ Derrick chose gradual30° full-circle steps, roughly around by mid-song and back
 - Old camera/V6/public015 checks stay complete and stopped. No edits/repins/QA in frozen birthday39/ONE49. Original-six normal-menu/full-scoring/results/physical/installed acceptance remains separate.
 - No cloud generator/schema/cache/default or public deployment/index edits by this Lead. Public shell may contain normal assets but no hosted song/chart/package bytes. Publisher6364 alone performs the approved publication.
 
-## Current resume point,10:52ET
+## Current resume point,11:05ET
+
+Actual case1012/20261205T155304Z-3566068 passed real R2 import/dense contacts/native VR Start/all12bearings/11cue-cut cycles, then cue12manual-resume paused with genuine audio_clock_rollback:123.624s became123.62399999999998s. Job collected/ownedcleanup. SDK strict guard remains intact. C4 approved Lead71 owning the minimal source fix10:58 and Integration handoff, no other audio owner.
+
+Canonical audio main731e2df88adfa302e757d87d3c8e1bc260032c68/tree2b4a2df6b936529c3845ab692a81556f03a7fe53 now PUSHED/clean. Only source change: offset + (context − start), instead of left-associated offset + context − start. Exact public-clock regression reproduces the actual RED before fix; all36units/type/JSDoc/import/component/diff checks PASS1014collected, genuine backward context still visible. No SDK tolerance, clamp, playback-rate, duration or R2-byte changes. Audio plan `.plans/2026-12-05-resume-clock-roundoff.md`; bug `.19.1` in existing assembly ledger because audio has no Beads DB. Integration467 received exact source fix/pin and instruction to preserve its audio003 VR-reuse branch when porting.
+
+NOW assembly repins ONLY audio731, retaining SDK972 and other supplier pins. NEXT commit current coherent source, update only this separate candidate assembly/audio, rebuild then SAME R2native24cue/natural timeline/transport/cleanup. Oldac4/c74 product is not final corrected audio build; do not promote partial earlier results. No active owned background job now. Sole publisher6364 still waits for the frozen actual passing build. Native/private/public/physical/original-six gaps unchanged.
+
+### Earlier10:52 checkpoint
 
 Same ac4/SDK972 product remains built and unchanged. Driver977d3690 fixed the canonical-envelope observation; case1010/20261205T154123Z-3562550 now proves both actual native dense contacts, decoded270.759s duration, normal VR Start,0pageerrors and live clock12/1/2/3 cues. It stops after the clock4cut because our Euler-y observer aliases actual−120° to−60°, exactly reproduced with the selected PlayCanvas package. This is another test-only measurement correction, not a product patch or tolerance relaxation. All3lane observers now measure the existing local forward basis; diagnosis `.plans/debug/2026-12-05-full-circle-yaw-observer.md`.
 
