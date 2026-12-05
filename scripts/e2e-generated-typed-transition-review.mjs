@@ -8,10 +8,12 @@ const profiles={
  'mixed-forward':{mode:'mixed',direction:null,baseMode:'flow'},
  'boxing-ninety':{mode:null,direction:'ninety',baseMode:'boxing'},
  'mixed-camera':{mode:'mixed',direction:null,baseMode:'flow'},
+ 'full-circle-prototype':{mode:null,direction:'full-circle',baseMode:'flow'},
 };
 assert.ok(Object.hasOwn(profiles,profile),'Unknown ENGINE_REVIEW_PROFILE: '+profile);
 const {mode,direction,baseMode}=profiles[profile];
 const camera=profile==='mixed-camera';
+const prototype=profile==='full-circle-prototype';
 // Read-only adaptation of the raw observer in e2e-accessibility-modifiers.mjs349–459.
 // Install BEFORE Start so calibration's held video can establish the cut anchor.
 const beginCameraMotion=game=>game.evaluate(g=>{
@@ -68,21 +70,22 @@ const beginCameraMotion=game=>game.evaluate(g=>{
 const tag=process.argv[2]??(profile==='mixed-ninety'?'generated-typed-private-6b55-hard':`generated-typed-private-6b55-hard-${profile}`);
 const out=`/home/derrick/.dsh/projects/aerobeat/.mixed-direction-plan/.tmp/engine-review-${tag}`;
 await mkdir(out,{recursive:true});
-const fixture=process.env.ENGINE_REVIEW_PACKAGE??'/home/derrick/.dsh/projects/aerobeat/aerobeat-bsgen-service/.tmp/typed-knee-priority-6b55-Hard/typed-knee-priority-6b55-hard-v3.aeropkg';
+const fixture=process.env.ENGINE_REVIEW_PACKAGE??(prototype?'/home/derrick/.dsh/projects/aerobeat/aerobeat-bsgen-service/.tmp/choreography-prototype-6b55-30-r1/lane-change-choreography-30-6b55-hard.aeropkg':'/home/derrick/.dsh/projects/aerobeat/aerobeat-bsgen-service/.tmp/typed-knee-priority-6b55-Hard/typed-knee-priority-6b55-hard-v3.aeropkg');
 // Actual producer handoff/converted/chart binding identity, NOT the bootstrap song ID.
-const expectedPackageId='ab-songpkg-the-wall-f3bb30361fa0-hard';
-const expectedSha256='958670ecb0f07232f95e81b93c4843cf94f1ce13a9e62ebd5d8d0041b61aebf6';
+const expectedPackageId=prototype?'prototype-local-choreo30-b315db689daa-ab-songpkg-the-wall-f3bb30361fa0-hard':'ab-songpkg-the-wall-f3bb30361fa0-hard';
+const expectedSha256=prototype?'136515b99e17ee0e57edb29498486f2ea6a32445e7bf03e06381896d206ef797':'958670ecb0f07232f95e81b93c4843cf94f1ce13a9e62ebd5d8d0041b61aebf6';
 const report={build:process.env.ENGINE_REVIEW_BUILD??'UNSPECIFIED actual build (parent must supply coherent tuple)',
  profile,
  evidence:`PRIVATE approved6b55Hard typed-v3 LOCAL partial consumer proof (${profile}, selected actual typed windows/cuts). Closed service binary import + normal visible VR Start after normal web BeatSaver/manual bootstrap. Original audio/native transport and playing GPU frames under IWER. Not UI package-file import, installed original-row acceptance, scoring/results, physical Quest/knees/C19, webcam, full-circle positive or V6 fidelity.`,
  kneeScope:'Three producer knee profiles are alternatives, not simultaneous actions. Observe metadata only; native knees remain OFF. No physical knee proof.',
  expectedPackageId,expectedSha256,errors:[],warnings:[],requests:[],failedResponses:[],failedRequests:[],captures:[],status:'running'};
 if(camera)report.evidence='PRIVATE genuine typed958670ec Mixed-only raw-camera local check. Closed binary import + normal Camera Start, actual MediaPipe, original audio and native GPU frames. Not physical, normal-menu, installed or both-mode scoring/results proof; original six rows remain0/6.';
+if(prototype)report.evidence='Actual producer136515b9 REAL30-degree prototype. Local UI package-file import + normal VR Start, replaced charts/original audio,24 real native cue/cuts/two circles and final12hold. IWER input is emulated, not physical Quest, true90/biggesture/grace, knees or original-six acceptance.';
 let browser,page;
 try{
  const bytes=await readFile(fixture);
  report.fixture={path:fixture,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')};
- assert.equal(bytes.length,11731430);assert.equal(report.fixture.sha256,expectedSha256);
+ assert.equal(bytes.length,prototype?11647419:11731430);assert.equal(report.fixture.sha256,expectedSha256);
  browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
  const context=await browser.newContext({viewport:{width:1280,height:720}});page=await context.newPage();
  page.on('pageerror',e=>report.errors.push(e.stack??e.message));
@@ -95,8 +98,16 @@ try{
  await page.addInitScript({content:`${iwer}\n;(()=>{const d=new IWER.XRDevice(IWER.metaQuest2);d.installRuntime({forceInstall:true});d.position.set(0,1.7,0);d.controllers.left.position.set(-.75,1.45,-.05);d.controllers.right.position.set(.75,1.45,-.05);window.__engineReviewXr=d;})();`});
  }
  await page.goto('http://127.0.0.1:4187/',{waitUntil:'load',timeout:60000});
- await page.waitForFunction(()=>Boolean(document.querySelector('aero-game')?.authoredTransitionSelection)||Boolean(document.querySelector('aero-game')?.lastError),null,{timeout:120000});
  const game=page.locator('aero-game');
+ if(prototype){
+  await page.locator('.lane-change-review input[type="file"]').setInputFiles(fixture);
+  await page.waitForFunction(()=>document.querySelector('.lane-change-review [role="status"]')?.textContent.startsWith('Ready:'),null,{timeout:60000});
+  report.bootstrap=await game.evaluate(g=>({lastError:g.lastError,selection:g.authoredTransitionSelection,schemaVersion:g.graph.content.getMusicalVariants()?.schemaVersion,status:document.querySelector('.lane-change-review [role="status"]').textContent}));
+  assert.equal(report.bootstrap.lastError,null);assert.equal(report.bootstrap.schemaVersion,3);
+  assert.deepEqual(report.bootstrap.selection,{packageId:expectedPackageId,mode:null,direction:'full-circle'});
+  report.packageImport=await game.evaluate(g=>{const c=g.graph.content.getSnapshot();return{boundary:'actual visible local file chooser + closed import + normal library binding',packageId:c.packageId,selectedVariant:c.selectedVariant};});
+ }else{
+ await page.waitForFunction(()=>Boolean(document.querySelector('aero-game')?.authoredTransitionSelection)||Boolean(document.querySelector('aero-game')?.lastError),null,{timeout:120000});
  report.bootstrap=await game.evaluate(g=>({lastError:g.lastError,selection:g.authoredTransitionSelection,schemaVersion:g.graph.content.getMusicalVariants()?.schemaVersion}));
  assert.equal(report.bootstrap.lastError,null);assert.equal(report.bootstrap.schemaVersion,3);
  assert.equal(report.bootstrap.selection.mode,'mixed');assert.equal(report.bootstrap.selection.direction,'ninety');
@@ -114,24 +125,33 @@ try{
   await g.selectVariant(selected.variantId);
   return{boundary:'closed service binary import + normal library selection; not UI file import',collectionId:imported.collection.collectionId,packageId,selectedVariant:selected,bytes:binary.length};
  },{base64:bytes.toString('base64'),packageId:expectedPackageId,baseMode});
+ }
  await page.waitForFunction(id=>{const g=document.querySelector('aero-game'),c=g?.graph.content.getSnapshot();return Boolean(g?.lastError)||(c?.state==='ready'&&c.packageId===id);},expectedPackageId,{timeout:60000});
  report.loaded=await game.evaluate(g=>{const c=g.graph.content.getSnapshot();return{lastError:g.lastError,packageId:c.packageId,generation:c.generation,selected:c.selectedVariant,events:c.resolvedEvents.length,annotations:g.graph.content.getMusicalVariants()};});
  const annotations=report.loaded.annotations;
  assert.equal(report.loaded.lastError,null);assert.equal(report.loaded.packageId,expectedPackageId);
  assert.equal(report.loaded.selected.mode,baseMode);assert.equal(report.loaded.selected.rulesetId,report.packageImport.selectedVariant.rulesetId);
   assert.equal(report.loaded.selected.variantId,report.packageImport.selectedVariant.variantId);
- assert.deepEqual(report.loaded.selected.modifierIds,[]);assert.equal(report.loaded.events,baseMode==='boxing'?280:449);
+ assert.deepEqual(report.loaded.selected.modifierIds,[]);if(prototype)assert.ok(report.loaded.events>0);else assert.equal(report.loaded.events,baseMode==='boxing'?280:449);
  assert.equal(annotations.schema,'aerobeat.musical-variants');assert.equal(annotations.schemaVersion,3);assert.equal(annotations.plannerVersion,'3.0.0');assert.equal(annotations.durationMs,259000);
- assert.ok(annotations.chartBindings.some(binding=>binding.packageId===expectedPackageId&&binding.chartIds.includes('ab-chart-the-wall-flow-hard')));
- const mixed=annotations.plans.find(p=>p.variant==='mixed'),ninety=annotations.plans.find(p=>p.variant==='ninety');
+ assert.ok(annotations.chartBindings.some(binding=>binding.packageId===expectedPackageId&&binding.chartIds.includes(prototype?'prototype-local-choreo30-b315db689daa-ab-chart-the-wall-flow-hard':'ab-chart-the-wall-flow-hard')));
+ const mixed=annotations.plans.find(p=>p.variant==='mixed'),ninety=annotations.plans.find(p=>p.variant==='ninety'),fullCircle=annotations.plans.find(p=>p.variant==='full-circle');
+ if(prototype){
+  assert.equal(fullCircle.transitions.length,24);assert.equal(fullCircle.cueDurationMs,600);assert.equal(annotations.policy.cueLeadMs,600);
+  for(const [index,cut] of fullCircle.transitions.entries()){assert.equal(cut.state.clockPosition,(index+1)%12||12);assert.equal(cut.state.headingDegrees,((index+1)%12)*30);assert.ok(Math.abs(cut.cutTimeMs-cut.cueTimeMs-600)<.01);assert.ok(cut.cutTimeMs<annotations.durationMs);}
+  assert.ok(Math.abs(fullCircle.transitions[11].cutTimeMs-124273.25581395348)<.01);
+  assert.ok(Math.abs(fullCircle.transitions.at(-1).cutTimeMs-214534.88372093023)<.01);
+  report.prototype={turns:24,circuits:2,firstCircuitEndMs:fullCircle.transitions[11].cutTimeMs,finalCutMs:fullCircle.transitions.at(-1).cutTimeMs,finalForwardHoldMs:annotations.durationMs-fullCircle.transitions.at(-1).cutTimeMs,bigGestureOrGraceProof:false};
+ }else{
  assert.equal(mixed.transitions.length,8);assert.equal(ninety.transitions.length,8);
  assert.equal(annotations.plans.find(p=>p.variant==='full-circle').transitions.length,0);assert.deepEqual(annotations.stanceActions,[]);
  assert.equal(mixed.cueDurationMs,2400);assert.equal(ninety.cueDurationMs,600);
  assert.deepEqual(annotations.kneePlans.map(p=>p.hands),[['left'],['left','right'],['right']]);
  for(const [plan,duration] of [[mixed,2400],[ninety,600]])for(const cut of plan.transitions){assert.ok(Math.abs(cut.cutTimeMs-cut.cueTimeMs-duration)<.01);assert.ok(cut.cutTimeMs<annotations.durationMs);}
  assert.equal(ninety.transitions.at(-1).state.clockPosition,12);assert.equal(ninety.transitions.at(-1).state.headingDegrees,0);
+ }
  // Derive windows/state only from selected ACTUAL loaded plans.
- const modePlan=mode===null?null:mixed,headingPlan=direction===null?null:ninety;
+ const modePlan=mode===null?null:mixed,headingPlan=direction===null?null:direction==='full-circle'?fullCircle:ninety;
  const modeCuts=modePlan?.transitions??[],headingCuts=headingPlan?.transitions??[];
  const initialMode=modePlan?.initialState.mode??report.loaded.selected.mode;
  const forward={clockPosition:12,headingDegrees:0};
@@ -379,6 +399,6 @@ try{
  }
  assert.deepEqual(report.errors,[]);assert.deepEqual(report.failedResponses,[]);assert.deepEqual(report.failedRequests,[]);
  if(camera){assert.equal(report.cameraMotion.pixelError,null);assert.equal(report.cameraMotion.observerError,null);assert.ok(report.cameraMotion.continuousMotionHit,report.cameraScoringGap);}
- report.status=profile==='mixed-ninety'?'generated-typed-v3-private-sixteen-cue-local-partial-consumer-pass':`generated-typed-v3-private-${profile}-eight-cue-local-partial-consumer-pass`;
+ report.status=prototype?'generated-typed-v3-real30-prototype-ui-import-twenty-four-cue-local-consumer-pass':profile==='mixed-ninety'?'generated-typed-v3-private-sixteen-cue-local-partial-consumer-pass':`generated-typed-v3-private-${profile}-eight-cue-local-partial-consumer-pass`;
 }catch(error){report.status='fail';report.failure=error.stack??String(error);if(report.failure.includes('No actual playing native GPU frame')){try{const message=error.message??String(error);report.nativeFrameFailure=JSON.parse(message.slice(message.indexOf('{"frames"'),message.lastIndexOf('}')+1));}catch(parseError){report.nativeFrameFailureParseError=String(parseError);}}process.exitCode=1;if(page)await page.screenshot({path:`${out}/failure.png`,fullPage:true}).catch(e=>{report.failureScreenshotError=String(e);});}
 finally{if(browser)try{await browser.close();}catch(error){report.cleanupError=error.stack??String(error);report.status='fail';process.exitCode=1;}await writeFile(`${out}/result.json`,JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));}

@@ -36,6 +36,16 @@ Focused source checks are `node --test test/authored-transition-timeline.test.js
 
 The existing private typed consumer driver `scripts/e2e-generated-typed-transition-review.mjs` has an optional `ENGINE_REVIEW_PROFILE=mixed-camera` check. It uses normal Camera Start and real inference on the existing raw recording, never injected poses. Its pixel-observed cut/fresh authored-hit checks exclude recording seams. Use the owning plan `.plans/2026-12-05-webcam-mixed-play.md` and the assigned launcher; the default and independent VR profiles are unchanged. This is local consumer evidence, not normal-menu, physical or installed acceptance.
 
+### Import-only lane-change prototype
+
+`node scripts/build-lane-change-review.js` runs the normal build and adds a separate local-package chooser to `dist`. It does not bundle or fetch a song, chart, package or sidecar. Ordinary builds and the manual review above remain unchanged. Use the actual producer-supplied `.aeropkg`: its replaced charts must not be reconstructed by importing the original BeatSaver map and attaching annotations.
+
+Choose the local file on the review page. The closed importer selects its actual default package and normal Flow chart, then binds `{packageId, mode:null, direction:"full-circle"}`. After **Ready**, enter VR and use normal Start/calibration. Camera and recorded Test remain unsupported for heading changes. Knee strikes and spawn-distance override reset off; no pose, audio clock or score is replaced. Run locks still apply.
+
+This first prototype is adjacent30° only. Existing `ninety` plans are not literal90° quarter-turn proof. True big turns and mixed-angle choreography need the separately approved future contract. Sign visibility and pivot timing are baked by the producer; changing them requires regeneration. Renderer animation speed is not a live cue-lead or grace control, so this entry offers no misleading timing sliders.
+
+Focused regression: `node --test test/private-lane-change-review.test.js`. The existing native driver accepts `ENGINE_REVIEW_PROFILE=full-circle-prototype` for the actual approved30° export and file-chooser journey; use the owning plan `.plans/2026-12-05-lane-change-prototype.md` and assigned launcher. Source fixtures and emulated VR do not establish physical Quest comfort or original-six acceptance.
+
 ## Menu integration build (branch `menu-integration`)
 
 This branch puts the shared menu (`src/menu`) in front of the real game. main keeps the current UI until Derrick approves the switch. Plan: `.plans/2026-12-01-menu-integration.md`.

@@ -1,0 +1,126 @@
+// @ts-check
+// Synthetic source fixture through real conversion/export/import/content APIs.
+// Not the pending producer package, a built browser or Quest acceptance.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, writeFile, readFile, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { bakeAuthoredVariantPlan, convertDifficulty, createAeroWebContentAuthoringService, deriveBeatSaberSpawnTiming, exportConvertedPackages } from '@aerobeat/web-content-authoring';
+import { createAeroContentRuntime } from '@aerobeat/web-content';
+import { normalizeAuthoredTransitionSelection, assertAuthoredTransitionInput } from '../src/authored-transition-runtime.js';
+import { importLaneChangeReview } from '../src/private-lane-change-review-bootstrap.js';
+import { packageLaneChangeReview } from '../scripts/build-lane-change-review.js';
+
+let fixturePromise;
+function fixture() { return fixturePromise ??= makeFixture(); }
+async function makeFixture() {
+  const sourceHash = `sha256:${'7'.repeat(64)}`;
+  const source = { colorNotes: [{ start: 2, cell: 5, hand: 'left', direction: 1, angleOffset: 0, sourceIndex: 0 }], bombNotes: [], obstacles: [], sliders: [], burstSliders: [] };
+  const converted = await convertDifficulty(source, { difficulty: 'Easy', songToken: 'synthetic-lane-import', songName: 'Synthetic Lane Import', bpm: 120,
+    noteJumpMovementSpeed: 10, noteJumpStartBeatOffset: 1, spawnTiming: deriveBeatSaberSpawnTiming(120, 10, 1), sourceProvider: 'synthetic', sourceId: 'synthetic-lane-import', sourceVersionHash: 'source-v1',
+    sourceInfoFormat: 'v2', sourceInfoVersion: '2.1.0', sourceInfoHash: sourceHash, sourceDifficultyPath: 'Easy.dat', sourceBeatmapFormat: 'v3', sourceBeatmapVersion: '3.3.0', sourceDifficultyHash: sourceHash, notePalette: null });
+  const timing = { anchorMs: 0, tempoSegments: [{ startBeat: 0, bpm: 120 }], stopSegments: [], timeSignatureSegments: [{ startBeat: 0, numerator: 4, denominator: 4 }] };
+  const policy = { cueLeadMs: 600, recoveryMs: 500, maximumShiftMs: 0, minimumSpacingMs: 2000, beatStep: .25 };
+  const fullCircle = bakeAuthoredVariantPlan({ variant: 'full-circle', timing, durationMs: 60000, occupiedIntervalsMs: [], policy,
+    actions: Array.from({ length: 12 }, (_, i) => ({ id: `turn-${i}`, authoredBeat: 20 + i * 8 })) });
+  assert.equal(fullCircle.transitions.length, 12);
+  const annotations = { schema: 'aerobeat.musical-variants', schemaVersion: 3, plannerVersion: '3.0.0', durationMs: 60000, policy, lateJudgementMs: 1000, activityIntervalsMs: [],
+    chartBindings: [{ packageId: converted.package.packageId, packageHash: converted.packageHash, chartIds: converted.package.charts.map(chart => chart.chartId).sort() }], plans: [fullCircle], stanceActions: [] };
+  const audio = new Uint8Array([79, 103, 103, 83, 1, 2, 3]);
+  const exportWith = async musicalVariants => {
+    const [result] = await exportConvertedPackages({ bundle: { schema: 'aerobeat/generated-converted-charts', version: 1, songFilename: 'song.ogg', audioManifest: null,
+      packages: [{ difficulty: 'Easy', packageId: converted.package.packageId, packageHash: converted.packageHash, package: converted.package }], ...(musicalVariants ? { musicalVariants } : {}) }, song: audio });
+    return result.bytes;
+  };
+  return { bytes: await exportWith(annotations), plain: await exportWith(null), empty: await exportWith({ ...annotations, plans: [{ ...fullCircle, transitions: [] }] }), package: converted.package, annotations, audio };
+}
+
+async function harness(t) {
+  const authoring = createAeroWebContentAuthoringService();
+  const content = createAeroContentRuntime({ persistenceResolver: authoring });
+  t.after(() => { content.destroy(); authoring.destroy(); });
+  const calls = [];
+  const game = {
+    graph: { authoring, content }, connectedGeneration: 1, lifecycleIntentTail: Promise.resolve(), shadowRoot: null,
+    locked: false, selection: null,
+    getWorkoutModifiersSnapshot() { return { locked: this.locked }; },
+    async setAuthoredTransitionSelection(value) { if (this.locked) throw new Error('locked'); this.selection = normalizeAuthoredTransitionSelection(value); calls.push(['selection', this.selection]); },
+    async refreshLibrary(generation, options) { calls.push(['refresh', generation, options]); await authoring.listCollections(); },
+    async requestLibrarySelection(collectionId, packageId) {
+      calls.push(['library', collectionId, packageId]);
+      const collection = (await authoring.listCollections()).find(entry => entry.collectionId === collectionId);
+      const target = collection.packages.find(entry => entry.packageId === packageId);
+      const loaded = await authoring.loadPackage(target.packageKey);
+      await content.loadPersistenceHandle(loaded.handle);
+    },
+    async selectVariant(variantId) { calls.push(['variant', variantId]); await content.selectVariant(variantId); },
+    async setWorkoutModifiers(value) { calls.push(['modifiers', value]); }
+  };
+  return { game, calls, authoring, content };
+}
+
+test('local bytes import unchanged through actual persistence and closed content; real default package is selected', async t => {
+  const data = await fixture(), h = await harness(t), before = data.bytes.slice();
+  const result = await importLaneChangeReview(h.game, data.bytes);
+  assert.deepEqual(data.bytes, before);
+  assert.deepEqual(result, { packageId: data.package.packageId, transitionCount: 12 });
+  assert.deepEqual(h.game.selection, { packageId: result.packageId, mode: null, direction: 'full-circle' });
+  assert.equal(h.content.getSnapshot().state, 'ready');
+  assert.equal(h.content.getSnapshot().selectedVariant.rulesetId, 'flow_colliders_v1');
+  assert.deepEqual(structuredClone(h.content.getMusicalVariants().plans), data.annotations.plans);
+  const collection = (await h.authoring.listCollections())[0];
+  const loaded = await h.authoring.loadPackage(collection.packages[0].packageKey);
+  assert.deepEqual(structuredClone(loaded.package.charts), data.package.charts, 'all delivered charts remain unchanged');
+  assert.deepEqual((await h.authoring.exportPackage(loaded.handle)).bytes, data.bytes, 'the complete imported package round trips byte-for-byte');
+  const audioPath = loaded.assetPaths.find(path => path.endsWith('.ogg'));
+  assert.ok(audioPath);
+  assert.deepEqual(await h.authoring.readAsset(loaded.handle, audioPath), data.audio);
+  assert.deepEqual(h.calls.map(call => call[0]), ['selection', 'refresh', 'library', 'modifiers', 'variant', 'selection']);
+  assert.deepEqual(h.calls[1][2], { autoSelect: false });
+  assert.equal(h.calls[2][2], result.packageId);
+  assert.throws(() => assertAuthoredTransitionInput(h.game.selection, false), /VR/);
+  assert.doesNotThrow(() => assertAuthoredTransitionInput(h.game.selection, true));
+});
+
+test('missing or empty full-circle plans reject before selecting content, without claiming readiness', async t => {
+  const data = await fixture();
+  for (const bytes of [data.plain, data.empty]) {
+    const h = await harness(t);
+    await assert.rejects(importLaneChangeReview(h.game, bytes), /nonempty full-circle/);
+    assert.equal(h.game.selection, null);
+    assert.equal(h.calls.some(call => call[0] === 'library'), false);
+    assert.equal(h.content.getSnapshot().state, 'idle');
+  }
+});
+
+test('closed importer errors and native run locks are not bypassed', async t => {
+  const h = await harness(t);
+  await assert.rejects(importLaneChangeReview(h.game, new Uint8Array([1, 2, 3])));
+  assert.equal(h.game.selection, null);
+  h.game.locked = true;
+  const before = h.calls.length;
+  await assert.rejects(importLaneChangeReview(h.game, (await fixture()).bytes), /End the current run/);
+  assert.equal(h.calls.length, before);
+});
+
+test('connection replacement during import cannot bind the stale result', async t => {
+  const h = await harness(t), original = h.authoring.importPackage.bind(h.authoring);
+  h.game.graph.authoring = { ...h.authoring, async importPackage(bytes) { const result = await original(bytes); h.game.connectedGeneration += 1; return result; } };
+  await assert.rejects(importLaneChangeReview(h.game, (await fixture()).bytes), /connection changed/);
+  assert.equal(h.game.selection, null);
+  assert.equal(h.calls.some(call => call[0] === 'library'), false);
+});
+
+test('private packaging adds only its own bootstrap and no media/sidecar', async t => {
+  const dist = await mkdtemp(join(tmpdir(), 'lane-import-entry-'));
+  t.after(() => rm(dist, { recursive: true, force: true }));
+  await writeFile(join(dist, 'index.html'), '<html><body><aero-game></aero-game></body></html>');
+  packageLaneChangeReview(dist);
+  const html = await readFile(join(dist, 'index.html'), 'utf8');
+  assert.match(html, /src="\.\/private-lane-change-review-bootstrap\.js"/);
+  assert.doesNotMatch(html, /private-authored-review-bootstrap|musical-variants|\.aeropkg/);
+  assert.deepEqual(await readdir(dist), ['index.html']);
+  await writeFile(join(dist, 'index.html'), '<html>');
+  assert.throws(() => packageLaneChangeReview(dist), /body close/);
+});
