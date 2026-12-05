@@ -1475,6 +1475,8 @@ async function round5FirstVertical(J) {
       return { key, id: p.id, attemptStartedAt, disabled: Boolean(p.disabled), locked: Boolean(p.locked),
         x: bounds.left + point.x * bounds.width / canvas.width, y: bounds.top + point.y * bounds.height / canvas.height,
         inNativeHit: Boolean(allowDisabled || m.xr.active || (hit && point.x >= hit.left && point.x <= hit.right && point.y >= hit.top && point.y <= hit.bottom)),
+        nativeHitRect: hit ? { left: hit.left, top: hit.top, right: hit.right, bottom: hit.bottom } : null,
+        rawProjectedPoint: { x: point.x, y: point.y, z: point.z },
         width: innerWidth, height: innerHeight };
     }, [key, allowDisabled]);
   };

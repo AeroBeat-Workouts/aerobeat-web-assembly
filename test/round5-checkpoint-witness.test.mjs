@@ -341,3 +341,61 @@ for (const [label, mutate] of Object.entries(disabledNegatives)) test(`disabled-
   const evidence = disabledOptionsEvidence(); mutate(evidence);
   assert.equal(acceptsDisabled(evidence), false);
 });
+
+// Execute the existing browser read, not a parallel projector or hit predicate.
+const targetReadStart = driver.indexOf('return ev(([key, allowDisabled]) => {');
+const targetReadEnd = driver.indexOf('}, [key, allowDisabled]);', targetReadStart);
+assert.ok(targetReadStart >= 0 && targetReadEnd > targetReadStart);
+const targetReadSource = driver.slice(targetReadStart + 'return ev('.length, targetReadEnd + 1);
+function targetDiagnostic({ hit = null, oldHit = null, allowDisabled = false, xr = false } = {}) {
+  const reads = { project: 0, rect: 0, bounds: 0, clock: 0, record: 0 };
+  const point = { x: 100, y: 200, z: 2 };
+  const part = { key: 'hud-pause', id: 'hud-pause#0:188', alive: true, disabled: allowDisabled,
+    root: { getPosition: () => 'existing root position' } };
+  const observation = { record: kind => { assert.equal(kind, 'last-read'); reads.record++; } };
+  const window = { __round5RayObservation: observation, __integration: {
+    round5: { kit: { items: new Set([part]) } }, menu: {
+      xr: { active: xr },
+      app: { graphicsDevice: { canvas: { width: 1600, height: 1000,
+        getBoundingClientRect: () => { reads.bounds++; return { left: 10, top: 20, width: 800, height: 500 }; } } } },
+      context: { camera: { camera: { worldToScreen: position => {
+        assert.equal(position, 'existing root position'); reads.project++; return point;
+      } } } },
+      hands: { targetsOnScreen: () => { reads.rect++; return { [part.id]: hit, 'hud-pause#0:183': oldHit }; } },
+    },
+  } };
+  const result = vm.runInNewContext(`(${targetReadSource})(['hud-pause', ${allowDisabled}])`, {
+    window, innerWidth: 1600, innerHeight: 1000, performance: { now: () => { reads.clock++; return 377435.7; } },
+  });
+  return { result, reads, point, hit, observation };
+}
+const insideHit = { left: 90, top: 190, right: 110, bottom: 210 };
+for (const [label, options, accepted] of [
+  ['missing rectangle', {}, false],
+  ['only an older generation rectangle', { oldHit: insideHit }, false],
+  ['present outside rectangle', { hit: { left: 0, top: 0, right: 20, bottom: 20 } }, false],
+  ['present containing rectangle', { hit: insideHit }, true],
+  ['inclusive native bounds', { hit: { left: 100, top: 190, right: 110, bottom: 200 } }, true],
+  ['existing explicit disabled-selection exception', { allowDisabled: true }, true],
+  ['existing XR exception', { xr: true }, true],
+]) test(`target diagnostic retains ${label} without changing the original guard`, () => {
+  const { result, reads, observation } = targetDiagnostic(options);
+  assert.equal(result.inNativeHit, accepted);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.nativeHitRect)), options.hit || null);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.rawProjectedPoint)), { x: 100, y: 200, z: 2 });
+  assert.equal(result.id, 'hud-pause#0:188');
+  assert.equal(result.attemptStartedAt, 377435.7);
+  assert.deepEqual([result.x, result.y, result.width, result.height], [60, 120, 1600, 1000]);
+  assert.deepEqual(reads, { project: 1, rect: 1, bounds: 1, clock: 1, record: 1 }, 'no additional reads or callbacks');
+  assert.equal(observation.attempt.id, result.id);
+  assert.equal(observation.attempt.consumed, false);
+});
+test('target diagnostic copies current primitives rather than retaining mutable geometry', () => {
+  const f = targetDiagnostic({ hit: { ...insideHit } });
+  f.hit.left = -999; f.point.x = -999;
+  assert.equal(f.result.nativeHitRect.left, 90);
+  assert.equal(f.result.rawProjectedPoint.x, 100);
+  f.result.nativeHitRect.top = -999; f.result.rawProjectedPoint.y = -999;
+  assert.equal(f.hit.top, 190);
+  assert.equal(f.point.y, 200);
+});
