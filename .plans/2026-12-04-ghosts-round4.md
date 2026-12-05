@@ -1,6 +1,6 @@
 # Ghost round 4: correct anatomy, measured silhouette fit, Quest review
 
-Status: **Blocked pending C4/Derrick's next body approach. Provider access reports available at the Dec5 06:10 ET recheck. C4 reconfirmed: no approach or lower target has been approved; keep the hold and do not start fitting. The .90 target for both modes remains unchanged. R3 body remains REJECTED.** Owner pico/session-ac7c7ec8-461f-4036-a216-16f142311665; Coordinator pico/session-43415b9f-d800-4133-977e-393b093a76a8. Existing Beads ofpsj/0rkgj remain active. Keep both detached source worktrees and pushed refs; no branch switch.
+Status: **Blocked pending C4/Derrick's next body approach. Provider access reports available at the Dec5 06:10 ET recheck. C4 reconfirmed: no approach or lower target has been approved; keep the hold and do not start fitting. The .90 target for both modes remains unchanged. C4 last reconfirmed the hold on Dec5 07:11 ET: Derrick has not chosen yet. R3 body remains REJECTED.** Owner pico/session-ac7c7ec8-461f-4036-a216-16f142311665; Coordinator pico/session-43415b9f-d800-4133-977e-393b093a76a8. Existing Beads ofpsj/0rkgj remain active. Keep both detached source worktrees and pushed refs; no branch switch.
 
 ## Dec5 06:10–06:15 ET — blocker rechecked
 
