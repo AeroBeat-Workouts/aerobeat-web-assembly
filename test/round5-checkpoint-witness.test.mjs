@@ -1,6 +1,8 @@
 // Source-only regressions of observed driver checkpoints/attribution, NOT game acceptance.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { witnessedCameraContinue, witnessedBetweenResume, witnessedDisabledOptions } from '../scripts/round5-checkpoint-witness.mjs';
 
 const checkpoint = { route: 'setup-webcam', id: 'camera-continue#0:8', startedAt: 6400 };
@@ -98,6 +100,126 @@ test('Resume requires the actual Between control and fresh target timestamp', ()
   assert.equal(witnessedBetweenResume({ ...resume, key: 'pause-resume' }, resumeAttempt()), false);
   assert.equal(witnessedBetweenResume({ ...resume, attemptStartedAt: undefined }, resumeAttempt()), false);
   assert.equal(witnessedBetweenResume(resume, null), false);
+});
+
+// Execute the actual driver observer in Node VM with native-event/snapshot doubles.
+// This is source-only observation coverage, not a browser or installed countdown.
+const driver = readFileSync(new URL('../scripts/e2e-integration.mjs', import.meta.url), 'utf8');
+function resumeObserver(input = 'mouse') {
+  let ms = resume.attemptStartedAt + 1, reads = 0, handsListener;
+  let snapshot = { session: { state: 'paused_manual' }, countdown: { state: 'cancelled', value: null } };
+  const listeners = new Set(), ray = input === 'ray' ? { pressed: true } : null;
+  const part = { id: resume.id, key: resume.key, label: 'Resume', show: 1, want: 1,
+    hidden: false, disabled: false, removing: false, target: { live: true, blocked: false } };
+  const x = { round5: { route: 'between', kit: { items: new Set([part]) } },
+    game: { graph: { gameplay: {
+      getSnapshot() { reads++; return snapshot; },
+      subscribe(listener) { listeners.add(listener); listener(snapshot); return () => listeners.delete(listener); },
+    } } }, menu: { hands: { targets: [], onState(listener) { handsListener = listener; return () => { handsListener = null; }; } },
+      app: { xr: {}, graphicsDevice: { gl: { isContextLost: () => false } } } } };
+  const realm = { window: { __integration: x }, performance: { now: () => ms }, Date: { now: () => 1 }, document: { visibilityState: 'visible' } };
+  const start = driver.indexOf('      const events = [], x = window.__integration;');
+  const end = driver.indexOf('\n    });', start);
+  assert.ok(start >= 0 && end > start, 'test must execute the existing driver observer body');
+  vm.runInNewContext(`(() => { ${driver.slice(start, end)}\n })()`, realm);
+  const observation = realm.window.__round5RayObservation;
+  observation.attempt = { id: resume.id, startedAt: resume.attemptStartedAt, consumed: false };
+  const native = (state) => handsListener?.({ rects: [], hover: [], ray, tracked: false, arming: null, consumed: null, ...state });
+  return { x, part, observation, listeners, native, get reads() { return reads; },
+    setMs(value) { ms = value; },
+    arm() { native({ arming: { target: { name: part.id }, startedAt: ms } }); },
+    consume(state) { ms += 520; native({ consumed: { name: part.id }, ...state }); },
+    emit(value) { snapshot = value; for (const listener of listeners) listener(value); },
+  };
+}
+const nativeThree = () => ({ session: { state: 'countdown', timestampMs: 1234 }, countdown: { state: 'three', value: 3 } });
+for (const input of ['mouse', 'ray']) test(`native Resume subscription retains fresh three after exact ${input} consumption beyond500 history`, () => {
+  const f = resumeObserver(input);
+  f.observation.events.push(...Array(500).fill(null));
+  f.arm(); f.consume();
+  assert.equal(f.listeners.size, 1);
+  assert.equal(f.observation.attempt.timeline.length, 1, 'identical immediate paused publication adds nothing');
+  const reads = f.reads, snapshot = nativeThree();
+  snapshot.secret = 'must not retain full snapshot';
+  f.emit(snapshot);
+  const row = f.observation.attempt.timeline.at(-1);
+  assert.equal(row.kind, 'gameplay-state');
+  assert.equal(row.nativeMs, 1234);
+  assert.notEqual(row.countdown, snapshot.countdown);
+  assert.equal(JSON.stringify(row).includes(snapshot.secret), false);
+  f.emit({ session: { state: 'playing' }, countdown: { state: 'complete', value: null } });
+  assert.equal(witnessedBetweenResume(resume, f.observation.attempt), true);
+  assert.equal(f.observation.events.length, 500);
+  assert.equal(f.reads, reads, 'subscription consumes supplied native snapshots, never getSnapshot per publication');
+  f.observation.dispose();
+});
+const noResumeSubscription = {
+  'missing attempt': f => { f.observation.attempt = null; f.consume(); },
+  'wrong control generation': f => { f.observation.attempt.id = 'between-pause#0:old'; f.consume(); },
+  'stale arm before current attempt': f => { f.observation.attempt.startedAt += 2; f.consume(); },
+  'missing arm': f => { f.native({}); f.consume(); },
+  'unconsumed input': f => f.consume({ consumed: null }),
+  'input different from arm': f => f.consume({ ray: { pressed: true } }),
+  'not current Between control': f => { f.part.key = 'pause-resume'; f.consume(); },
+  'not Resume label': f => { f.part.label = 'Pause'; f.consume(); },
+  'not Between route': f => { f.x.round5.route = 'home'; f.consume(); },
+  'not paused manual': f => { f.emit(nativeThree()); f.consume(); },
+};
+for (const [label, act] of Object.entries(noResumeSubscription)) test(`native Resume subscription does not bind ${label}`, () => {
+  const f = resumeObserver(); f.arm(); act(f); f.emit(nativeThree());
+  assert.equal(f.listeners.size, 0);
+  assert.equal(witnessedBetweenResume(resume, f.observation.attempt), false);
+  f.observation.dispose();
+});
+const supersededResume = {
+  'old replaced attempt': f => { f.observation.attempt = { ...f.observation.attempt, timeline: [] }; },
+  'changed id': f => { f.observation.attempt.id = 'between-pause#0:old'; },
+  'changed start': f => { f.observation.attempt.startedAt++; },
+  'unconsumed current attempt': f => { f.observation.attempt.consumed = false; },
+  'changed input': f => { f.observation.attempt.input = 'ray'; },
+};
+for (const [label, mutate] of Object.entries(supersededResume)) test(`native Resume subscription stops recording ${label}`, () => {
+  const f = resumeObserver(); f.arm(); f.consume();
+  const attempt = f.observation.attempt; mutate(f); f.emit(nativeThree());
+  assert.equal(attempt.timeline.length, 1);
+  assert.equal(f.listeners.size, 0, 'superseded binding unsubscribes');
+  assert.equal(witnessedBetweenResume(resume, f.observation.attempt), false);
+  f.observation.dispose();
+});
+test('native Resume ignores old three before binding and timestamps before attempt or consumption', () => {
+  const f = resumeObserver();
+  f.emit(nativeThree());
+  f.emit({ session: { state: 'paused_manual' }, countdown: { state: 'cancelled', value: null } });
+  f.arm(); f.consume();
+  const consumedAt = f.observation.attempt.timeline[0].ms;
+  for (const ms of [resume.attemptStartedAt - 1, consumedAt - 1]) { f.setMs(ms); f.emit(nativeThree()); }
+  assert.equal(f.observation.attempt.timeline.length, 1);
+  assert.equal(witnessedBetweenResume(resume, f.observation.attempt), false);
+  f.setMs(consumedAt + 1); f.emit(nativeThree());
+  assert.equal(witnessedBetweenResume(resume, f.observation.attempt), true);
+  f.observation.dispose();
+});
+for (const [session, state, value] of [['countdown', 'two', 2], ['countdown', 'three', 2], ['countdown', 'two', 3], ['playing', 'three', 3]]) {
+  test(`native Resume ${session}/${state}/${value} cannot replace genuine countdown three`, () => {
+    const f = resumeObserver(); f.arm(); f.consume();
+    f.emit({ session: { state: session }, countdown: { state, value } });
+    assert.equal(witnessedBetweenResume(resume, f.observation.attempt), false);
+    f.observation.dispose();
+  });
+}
+test('native Resume records changed primitives only, keeps8 entries, and existing dispose removes both listeners', () => {
+  const f = resumeObserver(); f.arm(); f.consume();
+  for (let i = 0; i < 1000; i++) f.emit({ session: { state: 'paused_manual', timestampMs: i }, countdown: { state: 'cancelled', value: null }, frame: i });
+  assert.equal(f.observation.attempt.timeline.length, 1, 'timestamps/unrelated fields alone cannot fill timeline');
+  for (let i = 0; i < 1000; i++) f.emit({ session: { state: 'countdown', timestampMs: i }, countdown: { state: 'two', value: i % 2 + 1 } });
+  assert.equal(f.observation.attempt.timeline.length, 8);
+  assert.equal(f.reads, 1);
+  const saved = JSON.stringify(f.observation.attempt.timeline);
+  f.observation.dispose();
+  assert.equal(f.listeners.size, 0);
+  f.emit(nativeThree()); f.arm(); f.consume();
+  assert.equal(JSON.stringify(f.observation.attempt.timeline), saved);
+  assert.equal(f.reads, 1, 'disposed hands listener cannot rebind');
 });
 
 function disabledOptionsEvidence() {

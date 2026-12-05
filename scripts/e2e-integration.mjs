@@ -1628,7 +1628,7 @@ async function round5FirstVertical(J) {
     // Passive observation never drives input or replaces callbacks; the attempt latch records native dwell.
     await ev(() => {
       const events = [], x = window.__integration;
-      let last = '', lastAt = -Infinity, frames = 0, lastConsumed = null, arm = null;
+      let last = '', lastAt = -Infinity, frames = 0, lastConsumed = null, arm = null, offGameplay = null;
       // Constant-space attempt latch continues after the diagnostic history reaches its cap.
       const observation = { events, attempt: null, dispose: null,
         // Only discrete input/consumption events and explicit driver read checks.
@@ -1648,6 +1648,7 @@ async function round5FirstVertical(J) {
             const timeline = attempt.timeline ??= [];
             timeline.push(entry); if (timeline.length > 8) timeline.shift();
           }
+          return entry;
         } };
       const off = x.menu.hands.onState((s) => {
         frames++;
@@ -1660,7 +1661,32 @@ async function round5FirstVertical(J) {
         const input = s.ray ? (s.ray.pressed ? 'ray' : null) : s.tracked ? null : 'mouse';
         if (consumed && consumed !== lastConsumed && attempt?.id === consumed
           && arm?.id === consumed && arm.startedAt >= attempt.startedAt && arm.eligible && input && arm.input === input) {
-          attempt.consumed = true; attempt.input = input; observation.record('consume');
+          offGameplay?.(); offGameplay = null;
+          attempt.consumed = true; attempt.input = input;
+          const entry = observation.record('consume');
+          if (p?.key === 'between-pause' && entry.route === 'between' && entry.label === 'Resume'
+            && entry.session === 'paused_manual' && entry.ms >= attempt.startedAt) {
+            const id = attempt.id, startedAt = attempt.startedAt, consumedInput = input;
+            let signature = JSON.stringify([entry.session, entry.countdown.state, entry.countdown.value]);
+            // Observe asynchronous Resume publications, not another input or full snapshot poll.
+            offGameplay = x.game.graph.gameplay.subscribe((snapshot) => {
+              if (observation.attempt !== attempt || attempt.id !== id || attempt.startedAt !== startedAt
+                || attempt.consumed !== true || attempt.input !== consumedInput) {
+                offGameplay?.(); offGameplay = null; return;
+              }
+              const ms = performance.now();
+              if (ms < entry.ms || ms < startedAt) return;
+              const session = snapshot?.session?.state ?? null;
+              const countdown = { state: snapshot?.countdown?.state ?? null, value: snapshot?.countdown?.value ?? null };
+              const next = JSON.stringify([session, countdown.state, countdown.value]);
+              if (next === signature) return;
+              signature = next;
+              const timeline = attempt.timeline;
+              timeline.push({ kind: 'gameplay-state', ms, epochMs: Date.now(), route: x.round5.route,
+                consumed: true, input: consumedInput, session, countdown, nativeMs: snapshot?.session?.timestampMs ?? null });
+              if (timeline.length > 8) timeline.shift();
+            });
+          }
         }
         lastConsumed = consumed;
         arm = s.arming ? { id: s.arming.target.name, startedAt: s.arming.startedAt, input,
@@ -1678,7 +1704,7 @@ async function round5FirstVertical(J) {
           events.push({ ms: Math.round(now), epochMs: Date.now(), frame: frames, ...state }); last = key; lastAt = now;
         }
       });
-      observation.dispose = off;
+      observation.dispose = () => { off(); offGameplay?.(); offGameplay = null; };
       window.__round5RayObservation = observation;
     });
     // Temporary read-only dispatch diagnosis: never replace callbacks or camera state.
