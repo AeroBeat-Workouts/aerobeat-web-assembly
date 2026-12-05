@@ -1,0 +1,101 @@
+{
+  "revision": 3,
+  "tier": "freeform",
+  "tokenRows": 86,
+  "tokenRowsPassed": 86,
+  "anchors": [
+    {
+      "reference": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round2-public/desktop-winter-christmas-lights.png",
+      "real": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round3-public/desktop-winter-christmas-lights.png",
+      "diff": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round3-public/desktop-winter-christmas-lights-diff.png",
+      "composite": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round3-public/desktop-winter-christmas-lights-side-by-side.png",
+      "tier": "freeform",
+      "advisory": true,
+      "channelThreshold": 40,
+      "differing": 168888,
+      "total": 1581120,
+      "percent": 10.68154219793564,
+      "referenceSize": [
+        1440,
+        1097
+      ],
+      "realSize": [
+        1440,
+        1098
+      ],
+      "method": "No resize; neutral bottom padding to common full-page height. New WebGL materials/projection/animation are approved design deltas, not an exact pixel golden."
+    },
+    {
+      "reference": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round2-public/desktop-newyear-gold-sparkle.png",
+      "real": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round3-public/desktop-newyear-gold-sparkle.png",
+      "diff": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round3-public/desktop-newyear-gold-sparkle-diff.png",
+      "composite": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round3-public/desktop-newyear-gold-sparkle-side-by-side.png",
+      "tier": "freeform",
+      "advisory": true,
+      "channelThreshold": 40,
+      "differing": 118461,
+      "total": 1581120,
+      "percent": 7.492220704310868,
+      "referenceSize": [
+        1440,
+        1097
+      ],
+      "realSize": [
+        1440,
+        1098
+      ],
+      "method": "No resize; neutral bottom padding to common full-page height. New WebGL materials/projection/animation are approved design deltas, not an exact pixel golden."
+    },
+    {
+      "reference": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round2-public/phone-winter-christmas-lights.png",
+      "real": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round3-public/phone-winter-christmas-lights.png",
+      "diff": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round3-public/phone-winter-christmas-lights-diff.png",
+      "composite": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round3-public/phone-winter-christmas-lights-side-by-side.png",
+      "tier": "freeform",
+      "advisory": true,
+      "channelThreshold": 40,
+      "differing": 153323,
+      "total": 565890,
+      "percent": 27.094134902542898,
+      "referenceSize": [
+        390,
+        1451
+      ],
+      "realSize": [
+        390,
+        1338
+      ],
+      "method": "No resize; neutral bottom padding to common full-page height. New WebGL materials/projection/animation are approved design deltas, not an exact pixel golden."
+    },
+    {
+      "reference": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round2-public/phone-newyear-gold-sparkle.png",
+      "real": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round3-public/phone-newyear-gold-sparkle.png",
+      "diff": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round3-public/phone-newyear-gold-sparkle-diff.png",
+      "composite": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round3-public/phone-newyear-gold-sparkle-side-by-side.png",
+      "tier": "freeform",
+      "advisory": true,
+      "channelThreshold": 40,
+      "differing": 120374,
+      "total": 547170,
+      "percent": 21.999378620903922,
+      "referenceSize": [
+        390,
+        1403
+      ],
+      "realSize": [
+        390,
+        1338
+      ],
+      "method": "No resize; neutral bottom padding to common full-page height. New WebGL materials/projection/animation are approved design deltas, not an exact pixel golden."
+    }
+  ],
+  "residuals": [
+    "Approved: real rounded WebGL frame lighting/reflections replace flat2D border illustrations; shader time animates the requested decoration.",
+    "Approved: New Year rising champagne bubbles and twinkling texture glints; Winter texture bulbs twinkle. Static fine gold filigree/wire silhouettes remain in the face texture.",
+    "Approved: three new animated Aero proposals have no previous image golden and remain choices for Derrick.",
+    "Expected camera delta: native projection frames the unchanged760x650 face. Padding50 restores the prior desktop face size after an initial padding80 preview made the face smaller.",
+    "Expected background delta: Winter/Aero panoramas are now sampled rectilinearly in WebGL, not flat CSS crops. Aqua/New Year remain scene-image captures, not live whole worlds.",
+    "Expected controls delta: Gold and three new Aero choices now show Play/Pause animation. Phone controls wrap. Full-page height may differ, recorded without image resizing.",
+    "No exact pixel-golden or physical performance acceptance claimed. All strict retained Home geometry/cover/flat-paint rules pass independently."
+  ]
+}

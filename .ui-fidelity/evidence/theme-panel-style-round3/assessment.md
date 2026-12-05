@@ -38,4 +38,6 @@ The first private-index freeze attempt536 stopped at `git diff --check`: the gen
 
 ## Publication
 
-Pending sole bsgen publication of the frozen17-file runtime/notice closure at the same review target. The existing Index entry stays unchanged. Final public proof will be a separate actual HTTPS run, not a local hash or screenshot standing in for publication.
+DELIVERED. Source frozen/pushed at `4dcce9ba9275c6d96d306180c92384c0377efa64`:64explicit owned files, remote exact, ordinary HEAD/index unchanged. Sole bsgen published the exact17-file runtime/notice closure at the same review target; website proof `1f4eb69e2ed7d5672c8fa3b4f77a3b00a7ed0edf` is pushed. All17files/4,919,221bytes match source; HTTP/MIME/no-cache and theme-only invalidation complete. Existing Index title/target, root and unrelated review bytes remain unchanged.
+
+Actual parent HTTPS browser565 EXIT0:15sets/19parts/18desktop-phone captures, all five animations, Pause/reduced-motion, stable texture-source uploads,86retained rules and zero errors. The real panel→Index→Theme panel styles→panel journey passed. See sibling round3-public/report.json and assessment.md. Required native panel row passes; original acceptance gates remain unchanged. Stop verification. Optional idle-RAF consideration d41t5 closed because this maintained page now schedules only when active/unpaused/visible; the unrelated optional paint branch remains untouched.
