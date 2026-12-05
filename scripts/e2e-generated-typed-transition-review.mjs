@@ -9,11 +9,19 @@ const profiles={
  'boxing-ninety':{mode:null,direction:'ninety',baseMode:'boxing'},
  'mixed-camera':{mode:'mixed',direction:null,baseMode:'flow'},
  'full-circle-prototype':{mode:null,direction:'full-circle',baseMode:'flow'},
+ 'mixed-angle-prototype':{mode:null,direction:'lane-turns',baseMode:'flow'},
 };
 assert.ok(Object.hasOwn(profiles,profile),'Unknown ENGINE_REVIEW_PROFILE: '+profile);
-const {mode,direction,baseMode}=profiles[profile];
+const {mode,direction}=profiles[profile];
+const baseMode=profile==='mixed-angle-prototype'?(process.env.ENGINE_REVIEW_NATIVE_MODE??'flow'):profiles[profile].baseMode;
+assert.ok(['flow','boxing'].includes(baseMode),'ENGINE_REVIEW_NATIVE_MODE must be flow or boxing');
 const camera=profile==='mixed-camera';
 const prototype=profile==='full-circle-prototype';
+const mixedAngle=profile==='mixed-angle-prototype',fileChooser=prototype||mixedAngle;
+if(mixedAngle){
+ assert.ok(process.env.ENGINE_REVIEW_PACKAGE,'mixed-angle-prototype requires the actual ENGINE_REVIEW_PACKAGE');
+ assert.match(process.env.ENGINE_REVIEW_SHA256??'',/^[a-f0-9]{64}$/,'mixed-angle-prototype requires supplier ENGINE_REVIEW_SHA256');
+}
 // Read-only adaptation of the raw observer in e2e-accessibility-modifiers.mjs349–459.
 // Install BEFORE Start so calibration's held video can establish the cut anchor.
 const beginCameraMotion=game=>game.evaluate(g=>{
@@ -67,13 +75,61 @@ const beginCameraMotion=game=>game.evaluate(g=>{
  }catch(error){result.observerError=String(error);finish();}});if(finished)unsubscribe();
  }catch(error){result.observerError=String(error);finish();}
 });
+// Controller-only adaptation of installSwingDriver/aim/toMetres in e2e-vr-visual-test.
+// Runs on the real audio clock and native XR input; never writes body, score or judgements.
+const installPreparationDriver=(game,preparation)=>game.evaluate((g,preparation)=>{
+ const d=window.__engineReviewXr;
+ const pose=(hand,jx,jy,pitch,depth=0)=>{
+  const base=g.xrPresentation.calibration,lane=g.graph.renderer.gameplayLaneRoot.getLocalTransform().data,c={...base,facingYawRad:base.facingYawRad+Math.atan2(lane[8],lane[10])},right=(jx-1.5)*c.cellMetres,up=c.shoulderHeightM+(jy-1)*c.cellMetres,f=c.hitPlaneDistanceM+depth,s=Math.sin(c.facingYawRad),co=Math.cos(c.facingYawRad),a=c.facingYawRad/2,b=pitch*Math.PI/360;
+  d.controllers[hand].position.set(c.bodyCentreM.x+right*co-f*s,up,c.bodyCentreM.z-right*s-f*co);
+  d.controllers[hand].quaternion.set(Math.cos(a)*Math.sin(b),Math.sin(a)*Math.cos(b),-Math.sin(a)*Math.sin(b),Math.cos(a)*Math.cos(b));
+ };
+ const tick=()=>{
+  if(!g.xrPresentation||g.graph.gameplay.getSnapshot().session.state!=='playing')return;
+  const now=g.graph.audio.getClockSnapshot().positionSeconds*1000;
+  for(const hand of ['left','right']){
+   const e=preparation.find(e=>e.hand===hand&&now>=e.centerTimestampMs-500&&now<=e.centerTimestampMs+500);
+   if(!e){pose(hand,hand==='left'?-.6:3.6,-.7,0);continue;}
+   const b=e.authoredBeat;
+   if(b.type==='note'){
+    const t=Math.max(0,Math.min(1,(now-(e.centerTimestampMs-180))/360)),s=(t-.5)*2.4;
+    pose(hand,b.placement%4+(b.direction==='left'||b.direction===2?-s:s),2-Math.floor(b.placement/4),60);
+   }else{
+    // Established canonical inward hook path: outside -> target -> inside.
+    const cell=e.spatialTarget?.targetCell??b.spatialTarget?.targetCell,row=Math.floor(cell/4),setup=g.activeSessionSetup,
+     tuning=typeof g.boxingHeightTuning==='function'?g.boxingHeightTuning(g.graph):null,
+     y=tuning?tuning.shoulderWorldY+(tuning.offsets?.hook??0):row===0?1+(setup.topRowReachWU??.25):row===2?1-(setup.bottomRowReachWU??.25):1,
+     m=g.xrPresentation.calibration.cellMetres,out=hand==='left'?-1:1,
+     from={x:cell%4+out*.6/m,d:-.1},through={x:cell%4,d:-.04},to={x:cell%4-out*.35/m,d:.3},
+     dist=(a,b)=>Math.hypot(b.x-a.x,(b.d-a.d)/m),l1=dist(from,through),l2=dist(through,to),share=l1/(l1+l2);
+    let lo=0,hi=1;for(let i=0;i<30;i++){const mid=(lo+hi)/2;if(mid*mid*(3-2*mid)<share)lo=mid;else hi=mid;}
+    const t=Math.max(0,Math.min(1,(now-(e.centerTimestampMs-lo*160))/160)),travel=t*t*(3-2*t)*(l1+l2),[a,b,f]=travel<=l1?[from,through,travel/l1]:[through,to,(travel-l1)/l2];
+    pose(hand,a.x+(b.x-a.x)*f,y,0,a.d+(b.d-a.d)*f);
+   }
+  }
+ };
+ clearInterval(window.__engineReviewSwingTimer);window.__engineReviewSwingTimer=setInterval(tick,4);
+ const score=s=>s.scorePartitions.reduce((n,p)=>n+Number(p.score??0),0),initial=g.graph.gameplay.getSnapshot(),seen=new Set(initial.judgements.map(j=>JSON.stringify(j)));
+ let previousScore=score(initial);const outcomes=[];
+ const rendered=[];const onFrame=()=>{const r=g.graph.renderer,now=r.lastModel?.nowMs;for(const e of preparation){if(rendered.some(f=>f.eventId===e.eventId)||now<e.centerTimestampMs-500||now>=e.centerTimestampMs)continue;const object=r.lastModel.objects.find(o=>o.kind==='icon'&&o.targetId===e.eventId&&o.alpha>0);if(object)rendered.push(structuredClone({eventId:e.eventId,nowMs:now,object}));}};
+ g.graph.renderer.app.on('postrender',onFrame);window.__engineReviewPreparationFrameCleanup=()=>g.graph.renderer.app.off('postrender',onFrame);
+ window.__engineReviewNativeHits={outcomes,rendered,beforeScore:previousScore};
+ window.__engineReviewNativeHitUnsubscribe=g.graph.gameplay.subscribe(s=>{
+  const currentScore=score(s);
+  for(const j of s.judgements){const key=JSON.stringify(j);if(seen.has(key))continue;seen.add(key);
+   if(!j.shadow&&preparation.some(e=>e.eventId===j.eventId))outcomes.push(structuredClone({judgement:j,session:s.session,audio:g.graph.audio.getClockSnapshot(),observedAtMs:performance.now(),previousScore,score:currentScore}));
+  }
+  previousScore=currentScore;
+ });
+},preparation);
+
 const tag=process.argv[2]??(profile==='mixed-ninety'?'generated-typed-private-6b55-hard':`generated-typed-private-6b55-hard-${profile}`);
-const out=`/home/derrick/.dsh/projects/aerobeat/.mixed-direction-plan/.tmp/engine-review-${tag}`;
+const out=mixedAngle?new URL(`../.tmp/engine-review-${tag}`,import.meta.url).pathname:`/home/derrick/.dsh/projects/aerobeat/.mixed-direction-plan/.tmp/engine-review-${tag}`;
 await mkdir(out,{recursive:true});
 const fixture=process.env.ENGINE_REVIEW_PACKAGE??(prototype?'/home/derrick/.dsh/projects/aerobeat/aerobeat-bsgen-service/.tmp/choreography-prototype-6b55-30-r2/final/lane-change-choreography-30-6b55-hard.aeropkg':'/home/derrick/.dsh/projects/aerobeat/aerobeat-bsgen-service/.tmp/typed-knee-priority-6b55-Hard/typed-knee-priority-6b55-hard-v3.aeropkg');
 // Actual producer handoff/converted/chart binding identity, NOT the bootstrap song ID.
-const expectedPackageId=prototype?'prototype-local-choreo30-58cad46e99bc-ab-songpkg-the-wall-f3bb30361fa0-hard':'ab-songpkg-the-wall-f3bb30361fa0-hard';
-const expectedSha256=prototype?'39474c59151bd44882d26032801dca158262917bd334d0bdd2bc9fccbb5c7c49':'958670ecb0f07232f95e81b93c4843cf94f1ce13a9e62ebd5d8d0041b61aebf6';
+let expectedPackageId=mixedAngle?null:prototype?'prototype-local-choreo30-58cad46e99bc-ab-songpkg-the-wall-f3bb30361fa0-hard':'ab-songpkg-the-wall-f3bb30361fa0-hard';
+const expectedSha256=mixedAngle?process.env.ENGINE_REVIEW_SHA256:prototype?'39474c59151bd44882d26032801dca158262917bd334d0bdd2bc9fccbb5c7c49':'958670ecb0f07232f95e81b93c4843cf94f1ce13a9e62ebd5d8d0041b61aebf6';
 const report={build:process.env.ENGINE_REVIEW_BUILD??'UNSPECIFIED actual build (parent must supply coherent tuple)',
  profile,
  evidence:`PRIVATE approved6b55Hard typed-v3 LOCAL partial consumer proof (${profile}, selected actual typed windows/cuts). Closed service binary import + normal visible VR Start after normal web BeatSaver/manual bootstrap. Original audio/native transport and playing GPU frames under IWER. Not UI package-file import, installed original-row acceptance, scoring/results, physical Quest/knees/C19, webcam, full-circle positive or V6 fidelity.`,
@@ -85,7 +141,8 @@ let browser,page;
 try{
  const bytes=await readFile(fixture);
  report.fixture={path:fixture,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')};
- assert.equal(bytes.length,prototype?11708041:11731430);assert.equal(report.fixture.sha256,expectedSha256);
+ if(!mixedAngle)assert.equal(bytes.length,prototype?11708041:11731430);assert.equal(report.fixture.sha256,expectedSha256);
+ if(mixedAngle)report.evidence='Actual supplier SHA-bound v4 package, visible closed file chooser and normal VR Play; literal signed30/60/90 native cues, preparation judgements and rendered approach-free grace. IWER controllers are emulated input, not physical Quest comfort or original-six acceptance.';
  browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
  const context=await browser.newContext({viewport:{width:1280,height:720}});page=await context.newPage();
  page.on('pageerror',e=>report.errors.push(e.stack??e.message));
@@ -97,14 +154,16 @@ try{
  const iwer=await readFile('/home/derrick/.dsh/projects/aerobeat/aerobeat-theme-frutiger-aero/node_modules/iwer/build/iwer.min.js','utf8');
  await page.addInitScript({content:`${iwer}\n;(()=>{const d=new IWER.XRDevice(IWER.metaQuest2);d.installRuntime({forceInstall:true});d.position.set(0,1.7,0);d.controllers.left.position.set(-.75,1.45,-.05);d.controllers.right.position.set(.75,1.45,-.05);window.__engineReviewXr=d;})();`});
  }
- await page.goto('http://127.0.0.1:4187/',{waitUntil:'load',timeout:60000});
+ await page.goto(mixedAngle?(process.env.ENGINE_REVIEW_URL??'http://127.0.0.1:4187/'):'http://127.0.0.1:4187/',{waitUntil:'load',timeout:60000});
  const game=page.locator('aero-game');
- if(prototype){
+ if(fileChooser){
   await page.locator('.lane-change-review input[type="file"]').setInputFiles(fixture);
   await page.waitForFunction(()=>document.querySelector('.lane-change-review [role="status"]')?.textContent.startsWith('Ready:'),null,{timeout:60000});
   report.bootstrap=await game.evaluate(g=>({lastError:g.lastError,selection:g.authoredTransitionSelection,schemaVersion:g.graph.content.getMusicalVariants()?.schemaVersion,status:document.querySelector('.lane-change-review [role="status"]').textContent}));
-  assert.equal(report.bootstrap.lastError,null);assert.equal(report.bootstrap.schemaVersion,3);
-  assert.deepEqual(report.bootstrap.selection,{packageId:expectedPackageId,mode:null,direction:'full-circle'});
+  assert.equal(report.bootstrap.lastError,null);assert.equal(report.bootstrap.schemaVersion,mixedAngle?4:3);
+  if(mixedAngle){expectedPackageId=report.bootstrap.selection?.packageId;assert.ok(expectedPackageId);report.expectedPackageId=expectedPackageId;}
+  assert.deepEqual(report.bootstrap.selection,{packageId:expectedPackageId,mode:null,direction});
+  if(mixedAngle&&baseMode==='boxing')await game.evaluate(async g=>{const c=g.graph.content.getSnapshot(),v=c.variants.find(v=>v.mode==='boxing'&&v.rulesetId==='boxing_collider_vr_v1'&&!v.modifierIds.length);if(!v)throw Error('Actual package lacks native VR Boxing stream');await g.selectVariant(v.variantId);});
   report.packageImport=await game.evaluate(g=>{const c=g.graph.content.getSnapshot();return{boundary:'actual visible local file chooser + closed import + normal library binding',packageId:c.packageId,selectedVariant:c.selectedVariant};});
  }else{
  await page.waitForFunction(()=>Boolean(document.querySelector('aero-game')?.authoredTransitionSelection)||Boolean(document.querySelector('aero-game')?.lastError),null,{timeout:120000});
@@ -132,11 +191,26 @@ try{
  assert.equal(report.loaded.lastError,null);assert.equal(report.loaded.packageId,expectedPackageId);
  assert.equal(report.loaded.selected.mode,baseMode);assert.equal(report.loaded.selected.rulesetId,report.packageImport.selectedVariant.rulesetId);
   assert.equal(report.loaded.selected.variantId,report.packageImport.selectedVariant.variantId);
- assert.deepEqual(report.loaded.selected.modifierIds,[]);if(prototype)assert.ok(report.loaded.events>0);else assert.equal(report.loaded.events,baseMode==='boxing'?280:449);
- assert.equal(annotations.schema,'aerobeat.musical-variants');assert.equal(annotations.schemaVersion,3);assert.equal(annotations.plannerVersion,'3.0.0');assert.equal(annotations.durationMs,259000);
- assert.ok(annotations.chartBindings.some(binding=>binding.packageId===expectedPackageId&&binding.chartIds.includes(prototype?'prototype-local-choreo30-58cad46e99bc-ab-chart-the-wall-flow-hard':'ab-chart-the-wall-flow-hard')));
- const mixed=annotations.plans.find(p=>p.variant==='mixed'),ninety=annotations.plans.find(p=>p.variant==='ninety'),fullCircle=annotations.plans.find(p=>p.variant==='full-circle');
- if(prototype){
+ assert.deepEqual(report.loaded.selected.modifierIds,[]);if(fileChooser)assert.ok(report.loaded.events>0);else assert.equal(report.loaded.events,baseMode==='boxing'?280:449);
+ assert.equal(annotations.schema,'aerobeat.musical-variants');assert.equal(annotations.schemaVersion,mixedAngle?4:3);assert.equal(annotations.plannerVersion,mixedAngle?'4.0.0':'3.0.0');if(!mixedAngle)assert.equal(annotations.durationMs,259000);
+ assert.ok(annotations.chartBindings.some(binding=>binding.packageId===expectedPackageId&&(mixedAngle?binding.chartIds.length>0:binding.chartIds.includes(prototype?'prototype-local-choreo30-58cad46e99bc-ab-chart-the-wall-flow-hard':'ab-chart-the-wall-flow-hard'))));
+ const mixed=annotations.plans.find(p=>p.variant==='mixed'),ninety=annotations.plans.find(p=>p.variant==='ninety'),fullCircle=annotations.plans.find(p=>p.variant==='full-circle'),laneTurns=annotations.plans.find(p=>p.variant==='lane-turns');
+ if(mixedAngle){
+  assert.deepEqual(annotations.plans.map(p=>p.variant),mixed?['mixed','lane-turns']:['lane-turns']);
+  assert.deepEqual(Object.keys(laneTurns).sort(),['initialState','transitions','variant']);
+  assert.deepEqual(Object.keys(annotations.policy).sort(),['beatStep','maximumShiftMs','minimumSpacingMs','recoveryMs']);
+  assert.deepEqual(laneTurns.initialState,{clockPosition:12,headingDegrees:0});
+  let previous=laneTurns.initialState,previousEnd=0;const angles=[];
+  for(const cut of laneTurns.transitions){
+   assert.deepEqual(Object.keys(cut).sort(),['authoredBeat','cueTimeMs','cutTimeMs','id','sourceCandidateId','sourceCandidateKind','state']);
+   assert.ok(Number.isFinite(cut.cueTimeMs)&&cut.cueTimeMs>=previousEnd&&cut.cutTimeMs>cut.cueTimeMs&&cut.cutTimeMs<annotations.durationMs,'Chronological independently positive warning: '+cut.id);
+   assert.equal(cut.state.headingDegrees,(cut.state.clockPosition%12)*30);assert.ok(Number.isInteger(cut.state.clockPosition)&&cut.state.clockPosition>=1&&cut.state.clockPosition<=12);
+   const delta=(cut.state.headingDegrees-previous.headingDegrees+540)%360-180;assert.ok([30,60,90].includes(Math.abs(delta)));angles.push(delta);previous=cut.state;previousEnd=cut.cutTimeMs;
+  }
+  assert.deepEqual([...new Set(angles)].sort((a,b)=>a-b),[-90,-60,-30,30,60,90],'Actual positive export must contain all six literal signed angles');
+  assert.deepEqual(previous,{clockPosition:12,headingDegrees:0});
+  report.mixedAngle={angles,warningsMs:laneTurns.transitions.map(c=>c.cutTimeMs-c.cueTimeMs),preparation:[],limitations:[]};
+ }else if(prototype){
   assert.equal(fullCircle.transitions.length,24);assert.equal(fullCircle.cueDurationMs,600);assert.equal(annotations.policy.cueLeadMs,600);
   for(const [index,cut] of fullCircle.transitions.entries()){assert.equal(cut.state.clockPosition,(index+1)%12||12);assert.equal(cut.state.headingDegrees,((index+1)%12)*30);assert.ok(Math.abs(cut.cutTimeMs-cut.cueTimeMs-600)<.01);assert.ok(cut.cutTimeMs<annotations.durationMs);}
   assert.ok(Math.abs(fullCircle.transitions[11].cutTimeMs-123924.41860465116)<.01);
@@ -153,7 +227,7 @@ try{
  assert.equal(ninety.transitions.at(-1).state.clockPosition,12);assert.equal(ninety.transitions.at(-1).state.headingDegrees,0);
  }
  // Derive windows/state only from selected ACTUAL loaded plans.
- const modePlan=mode===null?null:mixed,headingPlan=direction===null?null:direction==='full-circle'?fullCircle:ninety;
+ const modePlan=mode===null?null:mixed,headingPlan=direction===null?null:direction==='lane-turns'?laneTurns:direction==='full-circle'?fullCircle:ninety;
  const modeCuts=modePlan?.transitions??[],headingCuts=headingPlan?.transitions??[];
  const initialMode=modePlan?.initialState.mode??report.loaded.selected.mode;
  const forward={clockPosition:12,headingDegrees:0};
@@ -239,6 +313,7 @@ try{
    assert.deepEqual(snapshot.equipmentModes,camera&&snapshot.session.state==='paused_manual'?[]:[expected.mode,expected.mode]);assert.equal(snapshot.presentation,expected.mode==='boxing'?'boxing_collider':'flow');
   const yaw=expected.headingDegrees>180?360-expected.headingDegrees:-expected.headingDegrees;
   assert.ok(Math.abs(((snapshot.laneYaw-yaw+540)%360)-180)<.01);
+  if(mixedAngle&&snapshot.laneForward){const radians=yaw*Math.PI/180;for(const [i,want]of [Math.sin(radians),0,Math.cos(radians)].entries())assert.ok(Math.abs(snapshot.laneForward[i]-want)<.01,'Actual GPU frame lane forward basis');assert.equal(snapshot.laneEnabled,true);assert.ok(snapshot.laneObjects.some(o=>o.alpha>0),'Actual new-lane geometry absent');}
   if(!camera)assert.equal(snapshot.body,report.start.body,'Held committed calibration/body changed');
   if(expected.cue){
    assert.equal(snapshot.sign?.enabled,true);assert.equal(snapshot.sign.active.cue.id,expected.cue.id);assert.equal(snapshot.sign.active.cue.kind,expected.cue.kind);
@@ -249,11 +324,7 @@ try{
   }else assert.equal(snapshot.sign?.enabled??false,false);
  };
  await pause();
- for(const [index,cue]of expectedCues.entries()){
-  const target=(cue.startMs+cue.endMs)/2;await followHeading(target);await seek(target);
-  const snapshot=await observe();verify(snapshot,target);assert.equal(snapshot.session.state,'paused_manual');assert.equal(snapshot.audio.playing,false);
-  const capture={index,cue,target,snapshot};report.captures.push(capture);
-  const live=await game.evaluate(async(g,{id,camera:cameraInput})=>{
+ const captureGpu=id=>game.evaluate(async(g,{id,camera:cameraInput,mixedAngle})=>{
    const r=g.graph.renderer,app=r.app;
    return await new Promise((resolve,reject)=>{
     let timer,done=false,frames=0,first=null,last=null,transport='not enqueued',lastSignature=null;const transitions=[],gateCounts={pending:0,unaligned:0,unsafeInput:0},finish=(error,value)=>{if(done)return;done=true;clearTimeout(timer);app.off('postrender',capture);error?reject(error):resolve(value);};
@@ -267,7 +338,7 @@ try{
        if(signature!==lastSignature){lastSignature=signature;if(transitions.length<32)transitions.push({wallNowMs:performance.now(),session:s.session,countdown:s.countdown,audio,pending,aligned,deltaMs:Number(audio.positionSeconds)*1000-Number(s.session.timelinePositionMs??0),inputTimestampMs:input.timestampMs,calibration:input.calibration,tracking:input.tracking,countdownFrozen:input.countdownFrozen,cv:g.graph.cv.getStatus()});}
       }
      // Both native states must be admitted; session.playing alone races audio resume.
-     if(s.session.state!=='playing'||!audio.playing||r.transitionSign.active?.cue.id!==id)return;
+     if(s.session.state!=='playing'||!audio.playing||(id===null?r.transitionSign.root.enabled:r.transitionSign.active?.cue.id!==id))return;
      try{
       const gl=app.graphicsDevice.gl,w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,pixels=new Uint8Array(w*h*4);
       const oldRead=gl.getParameter(gl.READ_FRAMEBUFFER_BINDING),oldDraw=gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING),oldRb=gl.getParameter(gl.RENDERBUFFER_BINDING),fb=gl.createFramebuffer(),rb=gl.createRenderbuffer();
@@ -277,7 +348,7 @@ try{
       for(let y=0;y<h;y++)image.data.set(pixels.subarray((h-1-y)*w*4,(h-y)*w*4),y*w*4);ctx.putImageData(image,0,0);
       // .15: bind readability to this actual native frame, not DOM or a second scene.
        let hudProof=null,signBounds=null;
-        if(cameraInput){
+        if(cameraInput||mixedAngle&&id!==null){
          const box=r.transitionSign.frame.render.meshInstances[0].aabb,min=box.getMin(),max=box.getMax(),points=[];
          for(const x of[min.x,max.x])for(const y of[min.y,max.y])for(const z of[min.z,max.z]){
           const p=r.cameraEntity.camera.camera.worldToScreen(new r.playcanvas.Vec3(x,y,z),w,h);points.push({x:p.x,y:p.y});
@@ -290,16 +361,21 @@ try{
        const corners=[[-.5,-.5],[-.5,.5],[.5,-.5],[.5,.5]].map(([x,z])=>{const p=camera.camera.worldToScreen(hud.getWorldTransform().transformPoint(new pc.Vec3(x,0,z)),w,h);return{x:p.x,y:p.y};});
        hudProof={enabled:Boolean(hud.enabled&&hud.render?.enabled),parent:hud.parent?.name,text:r.xrHud.drawnKey,viewport:{width:viewport.width,height:viewport.height},bounds:{left:Math.min(...corners.map(p=>p.x)),right:Math.max(...corners.map(p=>p.x)),top:Math.min(...corners.map(p=>p.y)),bottom:Math.max(...corners.map(p=>p.y))},facingCamera:hud.up.dot(new pc.Vec3().sub2(r.cameraEntity.getPosition(),hud.getPosition()))};
        }
-       finish(null,{diagnostics:cameraInput?{frames,gateCounts,transitions}:null,width:w,height:h,png:canvas.toDataURL('image/png'),snapshot:{lastError:g.lastError,session:s.session,mode:s.authoredModePlan,heading:s.authoredHeadingPlan,selectedVariant:s.selectedVariant,audio,modelNowMs:r.lastModel.nowMs,presentation:r.lastModel.presentation,equipmentModes:g.currentEquipmentPoses.map(p=>p.mode),laneYaw:Math.atan2(r.gameplayLaneRoot.getLocalTransform().data[8],r.gameplayLaneRoot.getLocalTransform().data[10])*180/Math.PI,body:JSON.stringify(g.xrPresentation?.body),hud:hudProof,signBounds,sign:{enabled:r.transitionSign.root.enabled,active:r.transitionSign.active,parent:r.transitionSign.root.parent?.name}}});
+       finish(null,{diagnostics:cameraInput?{frames,gateCounts,transitions}:null,width:w,height:h,png:canvas.toDataURL('image/png'),snapshot:{lastError:g.lastError,session:s.session,mode:s.authoredModePlan,heading:s.authoredHeadingPlan,selectedVariant:s.selectedVariant,audio,modelNowMs:r.lastModel.nowMs,presentation:r.lastModel.presentation,equipmentModes:g.currentEquipmentPoses.map(p=>p.mode),laneYaw:Math.atan2(r.gameplayLaneRoot.getLocalTransform().data[8],r.gameplayLaneRoot.getLocalTransform().data[10])*180/Math.PI,body:JSON.stringify(g.xrPresentation?.body),...(mixedAngle?{laneForward:Array.from(r.gameplayLaneRoot.getLocalTransform().data).slice(8,11),laneEnabled:r.gameplayLaneRoot.enabled,laneObjects:r.lastModel.objects.filter(o=>['track','lane','cell'].includes(o.kind)).map(o=>({kind:o.kind,position:o.position,alpha:o.alpha}))}:{}),hud:hudProof,signBounds,sign:{enabled:r.transitionSign.root.enabled,active:r.transitionSign.active,parent:r.transitionSign.root.parent?.name}}});
      }catch(error){finish(error);}
     };
     app.on('postrender',capture);timer=setTimeout(()=>{const current=g.graph.renderer;finish(new Error('No actual playing native GPU frame for '+id+' '+JSON.stringify({frames,transport,first,last,gateCounts,transitions,fresh:{session:g.graph.gameplay.getSnapshot().session,countdown:g.graph.gameplay.getSnapshot().countdown,state:g.graph.gameplay.getSnapshot().session.state,audio:g.graph.audio.getClockSnapshot(),modelNowMs:current.lastModel?.nowMs,cueId:current.transitionSign?.active?.cue.id,enabled:current.transitionSign?.root.enabled,sameApp:app===current.app,xrPresent:Boolean(g.xrPresentation),input:g.graph.input.getSnapshot(),cv:g.graph.cv.getStatus(),wallNowMs:performance.now(),lastFreshPoseAtMs:g.lastFreshPoseAtMs,audioSyncPending:g.audioSyncPending}})));},15000);
     g.enqueueVisualTestPlay();transport='pending';g.transportIntentTail.then(()=>{transport='resolved';},error=>{transport='rejected';finish(error);});
    });
-  },{id:cue.id,camera});
+  },{id,camera,mixedAngle});
+ for(const [index,cue]of expectedCues.entries()){
+  const target=(cue.startMs+cue.endMs)/2;await followHeading(target);await seek(target);
+  const snapshot=await observe();verify(snapshot,target);assert.equal(snapshot.session.state,'paused_manual');assert.equal(snapshot.audio.playing,false);
+  const capture={index,cue,target,snapshot};report.captures.push(capture);
+  const live=await captureGpu(cue.id);
   const {png,...proof}=live;capture.live=proof;
   capture.png=`${out}/${String(index+1).padStart(2,'0')}-${cue.kind}-playing-gpu.png`;await writeFile(capture.png,Buffer.from(png.split(',')[1],'base64'));
-   if(camera){
+   if(camera||mixedAngle){
     const b=live.snapshot.signBounds;
     assert.ok([b.left,b.right,b.top,b.bottom].every(Number.isFinite));
     assert.ok(b.left>=0&&b.right<=b.viewport.width&&b.top>=0&&b.bottom<=b.viewport.height&&b.right>b.left&&b.bottom>b.top,'Native camera cue clipped: '+cue.id+' '+JSON.stringify(b));
@@ -314,21 +390,56 @@ try{
   assert.ok(live.snapshot.modelNowMs>=cue.startMs&&live.snapshot.modelNowMs<cue.endMs);
   await pause();await followHeading(cue.endMs+1);await seek(cue.endMs+1);
   capture.after=await observe();verify(capture.after,cue.endMs+1);
+  if(mixedAngle){
+   const after=await captureGpu(null),{png,...proof}=after;capture.postCutGpu=proof;
+   capture.postCutPng=`${out}/${String(index+1).padStart(2,'0')}-post-cut-playing-gpu.png`;await writeFile(capture.postCutPng,Buffer.from(png.split(',')[1],'base64'));
+   verify(after.snapshot,after.snapshot.modelNowMs);assert.equal(after.snapshot.sign.enabled,false);
+   await pause();
+  }
  }
  report.paused=await observe();await settle();report.pauseHeld=await observe();
  assert.equal(report.pauseHeld.audio.playing,false);assert.ok(Math.abs(report.pauseHeld.audio.positionSeconds-report.paused.audio.positionSeconds)<.001);
  await play();await audioPlaying();report.resumed=await observe();assert.equal(report.resumed.session.state,'playing');assert.equal(report.resumed.audio.playing,true);verify(report.resumed,report.resumed.modelNowMs);
  await pause();
- const naturalStartMs=Math.max(0,expectedCues[0].startMs-1000),naturalEndMs=lastCut+500;
+ let preparation=[],nativeEvents=[];
+ if(mixedAngle){
+  assert.equal(report.start.session.purpose,'play');
+  assert.equal(await game.evaluate(g=>g.getWorkoutModifiersSnapshot().speed),1,'Grace proof is speed1 only');
+  nativeEvents=await game.evaluate(g=>g.graph.content.getSnapshot().resolvedEvents);
+  for(const [index,cut]of headingCuts.entries()){
+   const delta=report.mixedAngle.angles[index];if(Math.abs(delta)===30)continue;
+   const candidates=nativeEvents.filter(e=>e.centerTimestampMs-180>=cut.cueTimeMs&&e.centerTimestampMs+1000<=cut.cutTimeMs);
+   let picked;
+   if(baseMode==='flow'){
+    picked=candidates.filter(e=>e.authoredBeat?.type==='note').sort((a,b)=>a.centerTimestampMs-b.centerTimestampMs||a.authoredBeat.hand.localeCompare(b.authoredBeat.hand)).slice(-8);
+    assert.equal(picked.length,8,'Four real preparation pairs in warning: '+cut.id);
+    const pairs=delta<0?[[6,10],[5,9],[6,10],[5,9]]:[[11,7],[12,8],[11,7],[12,8]];
+    for(let i=0;i<4;i++){
+     const pair=picked.slice(i*2,i*2+2);assert.ok(Math.abs(pair[0].centerTimestampMs-pair[1].centerTimestampMs)<.01,'Simultaneous pair');
+     for(const [j,hand]of ['left','right'].entries()){const b=pair[j].authoredBeat;assert.equal(b.hand,hand);assert.equal(b.placement+1,pairs[i][j]);assert.ok([delta<0?'left':'right',delta<0?2:3].includes(b.direction),'Literal preparation arrow');}
+    }
+   }else{
+    const type=delta>0?'hook_left':'hook_right';picked=candidates.filter(e=>e.authoredBeat?.type===type).slice(-1);assert.equal(picked.length,1,'Canonical native preparation hook: '+cut.id);
+    const hook=picked[0],spatial=hook.spatialTarget??hook.authoredBeat.spatialTarget;
+    assert.equal(spatial.targetCell%4,delta>0?1:2);assert.equal(spatial.entryDirection,delta>0?'right':'left');assert.equal(spatial.sourceCell,-1);
+    assert.equal(nativeEvents.filter(e=>e.eventId!==hook.eventId&&e.centerTimestampMs>=hook.centerTimestampMs-600&&e.centerTimestampMs<hook.centerTimestampMs).length,0,'600ms note-free Boxing breath');
+   }
+   const entries=picked.map(e=>({...e,hand:e.authoredBeat.type==='note'?e.authoredBeat.hand:e.authoredBeat.type.endsWith('_left')?'left':'right'}));
+   preparation.push(...entries);report.mixedAngle.preparation.push({cutId:cut.id,delta,eventIds:entries.map(e=>e.eventId)});
+  }
+  assert.ok(preparation.length,'Actual native preparation targets required');
+ }
+ const naturalStartMs=Math.max(0,expectedCues[0].startMs-1000),naturalEndMs=lastCut+(mixedAngle?3000:500);
  const timeoutMs=Math.ceil(naturalEndMs-naturalStartMs+60000);
  report.naturalSpan={startMs:naturalStartMs,endMs:naturalEndMs,timeoutMs};
  await followHeading(naturalStartMs);await seek(naturalStartMs);verify(await observe(),naturalStartMs);
  // Admit audio BEFORE installing natural sampler; keep every after-start check strict.
+ if(mixedAngle)await installPreparationDriver(game,preparation);
  await play();await audioPlaying();
- report.naturalTrace=await game.evaluate(async(g,{modePlan,headingPlan,initialMode,selectedVariant,cues,endMs,timeoutMs,heldBody,camera})=>{
-  const app=g.graph.renderer.app,d=window.__engineReviewXr,p=camera?null:JSON.parse(heldBody).bodyCentreM,rows=[],seen=new Set();let frames=0,lastKey='',lastYaw=null;
+ report.naturalTrace=await game.evaluate(async(g,{modePlan,headingPlan,initialMode,selectedVariant,cues,endMs,timeoutMs,heldBody,camera,mixedAngle,angles,nativeEvents})=>{
+  const graceFrames=[],app=g.graph.renderer.app,d=window.__engineReviewXr,p=camera?null:JSON.parse(heldBody).bodyCentreM,rows=[],seen=new Set();let frames=0,lastKey='',lastYaw=null;
   return await new Promise((resolve,reject)=>{
-   let timer,done=false;const finish=error=>{if(done)return;done=true;clearTimeout(timer);app.off('postrender',sample);error?reject(error):resolve({frames,seen:[...seen],rows,audioEnd:g.graph.audio.getClockSnapshot()});};
+   let timer,done=false;const finish=error=>{if(done)return;done=true;clearTimeout(timer);app.off('postrender',sample);error?reject(error):resolve({frames,seen:[...seen],rows,...(mixedAngle?{graceFrames}:{}),audioEnd:g.graph.audio.getClockSnapshot()});};
    const sample=()=>{try{
     const r=g.graph.renderer,s=g.graph.gameplay.getSnapshot(),now=r.lastModel.nowMs,audio=g.graph.audio.getClockSnapshot(),mode=s.selectedVariant.mode,heading=s.authoredHeadingPlan?.currentState??null;
     const equipmentModes=g.currentEquipmentPoses.map(x=>x.mode),body=JSON.stringify(g.xrPresentation?.body),laneYaw=Math.atan2(r.gameplayLaneRoot.getLocalTransform().data[8],r.gameplayLaneRoot.getLocalTransform().data[10])*180/Math.PI,presentation=r.lastModel.presentation;
@@ -353,6 +464,18 @@ try{
      seen.add(cue.id);const animation=['boxing','flow'].includes(cue.kind)?2400:600,active=r.transitionSign.active;
      if(cue.kind!==expectedCue.kind||Math.abs(active.elapsedMs-(now-cue.startMs))>2||Math.abs(active.phase-active.elapsedMs/animation)>1e-8)throw Error('Natural typed cue animation mismatch');
     }
+    if(mixedAngle){
+     for(const [i,cut]of headingPlan.transitions.entries()){
+      const grace=Math.abs(angles[i])===90?2500:Math.abs(angles[i])===60?1500:0;
+      if(grace&&now>=cut.cutTimeMs&&now<cut.cutTimeMs+grace){
+       const objects=r.lastModel.objects;if(!Array.isArray(objects))throw Error('Actual native scene objects unavailable for grace');
+       const incoming=objects.filter(o=>o.targetId&&['icon','obstacle','knee_pad'].includes(o.kind)&&o.alpha>0&&nativeEvents.some(e=>e.eventId===o.targetId&&e.centerTimestampMs>=cut.cutTimeMs));
+       if(incoming.length)throw Error('Incoming visible approach inside producer-baked grace '+cut.id+' at '+now+' '+JSON.stringify(incoming));
+       if(!objects.some(o=>o.kind==='track'))throw Error('New lane track absent during grace');
+       graceFrames.push({cutId:cut.id,nowMs:now,graceMs:grace,laneForward:Array.from(r.gameplayLaneRoot.getLocalTransform().data).slice(8,11),incomingCount:incoming.length});
+      }
+     }
+    }
     const key=JSON.stringify([cue?.id??null,mode,heading,equipmentModes]);
     if(key!==lastKey||now>=endMs){rows.push({nowMs:now,cue:cue??null,mode,heading,presentation,equipmentModes,laneYaw,body,audio});lastKey=key;}
     // Controlled IWER headset/controller input only, exactly the existing native-five follow.
@@ -361,7 +484,22 @@ try{
    }catch(error){finish(error);}};
    app.on('postrender',sample);timer=setTimeout(()=>finish(new Error('Actual original-audio typed passage exceeded derived timeout '+timeoutMs)),timeoutMs);
   });
- },{modePlan,headingPlan,initialMode,selectedVariant:report.loaded.selected,cues:expectedCues,endMs:naturalEndMs,timeoutMs,heldBody:report.start.body,camera});
+ },{modePlan,headingPlan,initialMode,selectedVariant:report.loaded.selected,cues:expectedCues,endMs:naturalEndMs,timeoutMs,heldBody:report.start.body,camera,mixedAngle,angles:report.mixedAngle?.angles??[],nativeEvents});
+ if(mixedAngle){
+  report.mixedAngle.nativeHits=await game.evaluate(g=>{clearInterval(window.__engineReviewSwingTimer);window.__engineReviewNativeHitUnsubscribe();window.__engineReviewPreparationFrameCleanup();return{...window.__engineReviewNativeHits,afterScore:g.graph.gameplay.getSnapshot().scorePartitions.reduce((n,p)=>n+Number(p.score??0),0)};});
+  const hits=report.mixedAngle.nativeHits;
+  assert.ok(hits.afterScore>hits.beforeScore,'Real native score must rise on preparation sweeps');
+  for(const e of preparation){
+   const rendered=hits.rendered.find(f=>f.eventId===e.eventId);assert.ok(rendered,'Actual rendered preparation frame unavailable: '+e.eventId);assert.equal(rendered.object.role,e.hand);
+   const expectedArrow=e.authoredBeat.type==='note'?(e.authoredBeat.direction==='left'||e.authoredBeat.direction===2?'left':'right'):(e.spatialTarget??e.authoredBeat.spatialTarget).entryDirection;
+   assert.ok(Math.abs(rendered.object.rotationZRad-(expectedArrow==='left'?Math.PI/2:-Math.PI/2))<.01,'Actual rendered preparation arrow');
+   const outcome=hits.outcomes.find(o=>o.judgement.eventId===e.eventId&&o.judgement.result==='hit'&&o.session.state==='playing'&&o.session.purpose==='play'&&o.audio.playing&&o.score>o.previousScore);
+   assert.ok(outcome,'No fresh native preparation hit/score increase: '+e.eventId);
+   assert.ok(outcome.observedAtMs-outcome.judgement.evidenceTimestampMs>=0&&outcome.observedAtMs-outcome.judgement.evidenceTimestampMs<=500,'Fresh actual input evidence');
+   assert.ok(Number.isFinite(outcome.judgement.timingOffsetMs)&&outcome.judgement.timingOffsetMs>=-180&&outcome.judgement.timingOffsetMs<=1000,'Unchanged native contact early/late bounds');
+  }
+  for(const [i,cut]of headingCuts.entries())if(Math.abs(report.mixedAngle.angles[i])>=60)assert.ok(report.naturalTrace.graceFrames.some(f=>f.cutId===cut.id),'Missing actual rendered grace frames: '+cut.id);
+ }
  assert.deepEqual(report.naturalTrace.seen.sort(),expectedCues.map(c=>c.id).sort());
  for(const [index,cue]of expectedCues.entries()){
   const nextStart=expectedCues[index+1]?.startMs??Infinity;
@@ -401,6 +539,6 @@ try{
  }
  assert.deepEqual(report.errors,[]);assert.deepEqual(report.failedResponses,[]);assert.deepEqual(report.failedRequests,[]);
  if(camera){assert.equal(report.cameraMotion.pixelError,null);assert.equal(report.cameraMotion.observerError,null);assert.ok(report.cameraMotion.continuousMotionHit,report.cameraScoringGap);}
- report.status=prototype?'generated-typed-v3-real30-prototype-ui-import-twenty-four-cue-local-consumer-pass':profile==='mixed-ninety'?'generated-typed-v3-private-sixteen-cue-local-partial-consumer-pass':`generated-typed-v3-private-${profile}-eight-cue-local-partial-consumer-pass`;
+ report.status=mixedAngle?`generated-v4-mixed-angle-${baseMode}-prototype-local-consumer-pass`:prototype?'generated-typed-v3-real30-prototype-ui-import-twenty-four-cue-local-consumer-pass':profile==='mixed-ninety'?'generated-typed-v3-private-sixteen-cue-local-partial-consumer-pass':`generated-typed-v3-private-${profile}-eight-cue-local-partial-consumer-pass`;
 }catch(error){report.status='fail';report.failure=error.stack??String(error);if(report.failure.includes('No actual playing native GPU frame')){try{const message=error.message??String(error);report.nativeFrameFailure=JSON.parse(message.slice(message.indexOf('{"frames"'),message.lastIndexOf('}')+1));}catch(parseError){report.nativeFrameFailureParseError=String(parseError);}}process.exitCode=1;if(page)await page.screenshot({path:`${out}/failure.png`,fullPage:true}).catch(e=>{report.failureScreenshotError=String(e);});}
 finally{if(browser)try{await browser.close();}catch(error){report.cleanupError=error.stack??String(error);report.status='fail';process.exitCode=1;}await writeFile(`${out}/result.json`,JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));}
