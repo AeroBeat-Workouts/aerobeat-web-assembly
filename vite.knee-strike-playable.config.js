@@ -8,7 +8,7 @@ import production from "./vite.config.js";
 export default {
   ...production,
   root: fileURLToPath(new URL("./review/knee-strike-playable/", import.meta.url)),
-  base: "/review/knee-strike-playable/",
+  base: "/review/knee-strike-play/",
   build: {
     ...production.build,
     outDir: fileURLToPath(new URL("./dist-knee-strike-playable/", import.meta.url)),
