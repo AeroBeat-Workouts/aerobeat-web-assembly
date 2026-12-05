@@ -1,6 +1,15 @@
 # Ghost round 4: correct anatomy, measured silhouette fit, Quest review
 
-Status: **Blocked pending C4/Derrick's next body approach. Provider access reports available at the Dec5 06:10 ET recheck. C4 reconfirmed: no approach or lower target has been approved; keep the hold and do not start fitting. The .90 target for both modes remains unchanged. C4 reconfirmed the unchanged hold on Dec5 08:10 ET and will message this Lead when Derrick decides. Do not ask C4 again on each recheck; wait for that decision message. R3 body remains REJECTED.** Owner pico/session-ac7c7ec8-461f-4036-a216-16f142311665; Coordinator pico/session-43415b9f-d800-4133-977e-393b093a76a8. Existing Beads ofpsj/0rkgj remain active. Keep both detached source worktrees and pushed refs; no branch switch.
+Status: **Active only for Derrick's Dec5 16:39 ET best049 view-toggle request, relayed by C4. Produce Ghost only / With reference images for both poses from existing captures, then hand them to bsgen for the existing review page. No new fitting, accepted body, .90 target change, default adoption or protected playable publication.** Owner pico/session-ac7c7ec8-461f-4036-a216-16f142311665; Coordinator pico/session-43415b9f-d800-4133-977e-393b093a76a8. Existing Beads ofpsj/0rkgj remain active. Keep both detached source worktrees and pushed refs; no branch switch.
+
+## Current slice — best049 view toggle (h8pd7)
+
+C4 relays Derrick16:39 ET: the fit “looks like it's probably a good match”, but he wants to flip between the ghost alone and the same capture over concept B before accepting it. This is not body acceptance or permission to fit again.
+
+1. Copy the existing iteration049 `render.png` and `comparison/composite.png` for each pose into a small review packet. Keep1024² framing and pixels unchanged.
+2. Verify all four copies and inspect both poses. **The raw GPU fitting captures are white untextured silhouettes on black. The overlay's shading, cyan lines and detailed anatomy come from the concept reference, not the runtime capture.** Do not invent shaded output or label this finished shader/particle proof.
+3. Hand the packet to bsgen (session6364dc40) for the existing `review/ghosts-fit/` page: a simple “Ghost only” / “With reference” toggle per pose, with the honest fitting-capture label. bsgen owns page publication and affected-page QA. Report the delivered result to C4.
+4. Update these docs/Beads, commit/push owned files and close h8pd7 when the bounded handoff is verified. Parent ofpsj and human anatomy/default/installed/Quest gates stay open. No product code, metrics or acceptance requirements change.
 
 ## Dec5 06:10–06:15 ET — blocker rechecked
 
