@@ -29,7 +29,16 @@ async function main(){
   try{
    execFileSync(process.execPath,[join(root,'scripts/capture-ghosts-fit.mjs'),'--url',v.url,'--out',dir,'--reference-root',refs,'--profile',profile],{encoding:'utf8',maxBuffer:8*1024*1024});
    capture=JSON.parse(await readFile(join(dir,'capture-result.json'),'utf8'));
-  }catch(error){entry.failure=String(error.stderr??error.message).replaceAll(process.env.AEROBEAT_E2E_BROWSER_WS,'[assigned endpoint]');entry.pass=false;history.push(entry);await writeFile(join(dir,'iteration.json'),JSON.stringify(entry,null,2)+'\n');await writeFile(join(out,'history.json'),JSON.stringify({pass:false,bestProfile:best,bestObjective,bestIteration,history},null,2)+'\n');throw new Error(`Actual GPU iteration${iteration} failed; preserved render/error evidence, no fallback CPUacceptance. ${entry.failure}`);}
+  }catch(error){
+    entry.failure=String(error.stderr??error.message).replaceAll(process.env.AEROBEAT_E2E_BROWSER_WS,'[assigned endpoint]');entry.pass=false;
+    // Grounded IK rejects nearby search poses; retain input/error, never lift
+    // feet or fabricate a score. Every other actual capture failure still stops.
+    entry.invalidPose=entry.failure.includes('ghost_fit_leg_unreachable');
+    history.push(entry);await writeFile(join(dir,'iteration.json'),JSON.stringify(entry,null,2)+'\n');
+    await writeFile(join(out,'history.json'),JSON.stringify({pass:false,bestProfile:best,bestObjective,bestIteration,history},null,2)+'\n');
+    if(entry.invalidPose&&iteration>0){console.log(JSON.stringify({iteration,invalidPose:true,pass:false}));continue;}
+    throw new Error(`Actual GPU iteration${iteration} failed; preserved render/error evidence, no fallback CPUacceptance. ${entry.failure}`);
+   }
   entry.states=Object.fromEntries(capture.cases.map(c=>[c.mode,{iou:c.score.silhouette.whole.iou,regionErrors:c.score.silhouette.regions,contacts:c.contacts.findings,actualGpuCapture:c.capturePass,uploadedStreamParity:c.actual.streamParity,paletteMaxAbsDelta:c.paletteMaxAbsDelta}]));
   entry.objective=Math.min(entry.states.flow.iou,entry.states.boxing.iou);
   entry.noDetectedForbiddenContacts=Object.values(entry.states).every(s=>s.contacts.length===0);

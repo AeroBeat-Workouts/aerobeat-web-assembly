@@ -4,7 +4,7 @@ import * as pc from 'playcanvas';
 import { GhostBodyRender } from '@ghost-fit/render';
 import { generateGhostBodySurface } from '@ghost-fit/body';
 import { alignGhostLegFrames } from '@ghost-fit/actor';
-import { solveGhostArm } from '@ghost-fit/pose';
+import { solveGhostArm, solveGhostLeg } from '@ghost-fit/pose';
 import { fixtureBones, fixtureEquipment, cameras, skinSurface } from './ghosts-fit-fixtures.js';
 const canvas=document.querySelector('#fit');
 const app=new pc.Application(canvas,{graphicsDeviceOptions:{alpha:false,antialias:false,preserveDrawingBuffer:true}});
@@ -17,7 +17,7 @@ async function render(mode,profile={anatomy:{},pose:{}}) {
   if(!cameras[mode])throw new Error('flow or boxing design fixture required');
   for(const b of bones)b.destroy();for(const e of equipment){e.entity.destroy();e.mesh.destroy();}body?.destroy();
   const surface=generateGhostBodySurface(profile.anatomy??{});
-  bones=fixtureBones(pc,mode,profile.pose??{},surface,solveGhostArm);for(const b of bones)root.addChild(b);
+  bones=fixtureBones(pc,mode,profile.pose??{},surface,solveGhostArm,solveGhostLeg);for(const b of bones)root.addChild(b);
   alignGhostLegFrames(bones[4],bones[5],bones[6]);
   alignGhostLegFrames(bones[7],bones[8],bones[9]);
   body=new GhostBodyRender(app.graphicsDevice,root,app,surface);body.setSolidMask(true);

@@ -55,13 +55,22 @@ export function createGhostSession({ store = createGhostBestStore(), onStatus = 
     render(songMs) {
       if (!source || mode === "off") return null;
       if (!pending) {
-        pending = true;
         const own = epoch, sampler = source;
-        void sampler.sample(songMs).then(value => {
-          if (own !== epoch) return;
-          frame = value; sampledAt = songMs;
-        }).catch(() => { if (own === epoch) { frame = null; source = null; setStatus(mode === "friend" ? "Friend ghost unavailable" : "Personal best unavailable on this device"); } })
-          .finally(() => { if (own === epoch) pending = false; });
+        const failed = () => { if (own === epoch) { frame = null; source = null; setStatus(mode === "friend" ? "Friend ghost unavailable" : "Personal best unavailable on this device"); } };
+        try {
+          const sampled = sampler.sample(songMs);
+          if (sampled instanceof Promise) {
+            pending = true;
+            void sampled.then(value => {
+              if (own !== epoch) return;
+              frame = value; sampledAt = songMs;
+            }).catch(failed).finally(() => { if (own === epoch) pending = false; });
+          } else {
+            // Already decoded XR data supplies this exact song time now, not a
+            // previous render's cached pose. Disk-backed camera reads stay async.
+            frame = sampled; sampledAt = songMs;
+          }
+        } catch { failed(); }
       }
       // A seek cannot briefly draw a pose from the old clock position.
       return Math.abs(songMs - sampledAt) <= 150 ? frame : null;

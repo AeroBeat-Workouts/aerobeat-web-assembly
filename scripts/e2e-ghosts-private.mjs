@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { installGhostXrRecordingDriver, exportCurrentGhostRecording } from './ghosts-recording-driver.mjs';
-import { installGhostFrameObserver } from './ghosts-frame-observer.mjs';
+import { installGhostFrameObserver, summarizeGhostReplayVisibility } from './ghosts-frame-observer.mjs';
 import { isExpectedReadPixelsWarning, isExpectedPlaycanvasMeshWarning, isExpectedColliderOverlayVertexWarning } from './readpixels-console-policy.js';
 
 const arg = name => {
@@ -239,11 +239,15 @@ with zipfile.ZipFile(sys.argv[1],'w',zipfile.ZIP_DEFLATED) as z:
  const final = await snap('final');
  check('retained first PB remains unchanged during replay', JSON.stringify(await storedPB(first.key)) === JSON.stringify(retained));
  check('no actual game/browser errors', result.errors.length === 0 && !final.lastError, result.errors);
+ result.replayVisibility = summarizeGhostReplayVisibility(result.snapshots);
+ check('retained real replay calls have no unexpected playing-null or invisible frame after first visibility', result.replayVisibility.replayPlayingRows > 0 && result.replayVisibility.unexpected.length === 0, result.replayVisibility);
  result.pass = true;
 } catch (error) {
  result.failure = { message: error.message, stack: error.stack }; process.exitCode = 1;
  console.error(`FAIL ${error.message}`);
  if (page) {
+  // A pre-Play entry failure has no actor frame yet; retain native route/state.
+  try { result.failure.nativeEntry = await page.evaluate(() => { const i=window.__integration,g=document.querySelector('aero-game');return {route:i?.round5?.route,screen:i?.menu?.screen?.id,moving:i?.menu?.moving,menuXr:i?.menu?.xr?.active,input:g?.sessionInputKind,session:g?.graph?.gameplay?.getSnapshot()?.session,rendererXr:g?.graph?.renderer?.describe()?.xr,lastError:g?.lastError?.message??null}; }); } catch(e) { result.failure.nativeEntryError=e.message; }
   try { result.failure.ghostFrameTrace = await page.evaluate(() => window.__ghostFrameObservation?.trace ?? []); } catch {}
   try { if (game) await snap('failure'); await shot('failure'); } catch {}
  }

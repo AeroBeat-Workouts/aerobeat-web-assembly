@@ -104,6 +104,37 @@ function source(count, timeAt, frameAt) {
   });
 }
 
+// XR's parser already decoded its numeric tables before source selection. Keep
+// the same bounded endpoint cache/interpolation without promise-only memory reads.
+function loadedSource(count, timeAt, frameAt) {
+  const cache = new Map();
+  let left = -1, lastGood = null, previousSongMs = -Infinity;
+  const get = i => {
+    if (i < 0 || i >= count) return null;
+    if (!cache.has(i)) {
+      const value = frameAt(i);
+      if (cache.size >= 4) cache.delete(cache.keys().next().value);
+      cache.set(i, value);
+    }
+    return cache.get(i);
+  };
+  return Object.freeze({
+    sample(songMs) {
+      if (!Number.isFinite(songMs) || count === 0) return null;
+      if (left < 0 || timeAt(left) > songMs || left + 1 < count && timeAt(left + 1) <= songMs) {
+        let lo = 0, hi = count;
+        while (lo < hi) { const mid = (lo + hi) >>> 1; if (timeAt(mid) <= songMs) lo = mid + 1; else hi = mid; }
+        left = lo - 1;
+      }
+      if (songMs < previousSongMs) lastGood = null;
+      previousSongMs = songMs;
+      const a = get(left), b = get(left + 1);
+      if (a?.frame) lastGood = a;
+      return interpolateGhost(a?.frame ? a : lastGood, b, songMs);
+    }
+  });
+}
+
 /** Existing equipment anchors are calibrated wrists in the mirrored note-grid
  * plane (x = gridX*4-.5, y = 2.5-gridY*3). Never mirror them a second time.
  * Only the render copy's Flow rotation changes; positions and recorded rows do not.
@@ -166,7 +197,7 @@ export function createWebcamGhostSource(capture) {
 
 /** Reuse the existing XR frame decoder, recorded body calibration and source-side hand/controller choice. */
 export function createXrGhostSource(capture) {
-  return source(capture.header.tables.xr.rows, i => capture.xr(i, "songMs"), async i => {
+  return loadedSource(capture.header.tables.xr.rows, i => capture.xr(i, "songMs"), i => {
     const poses = xrCaptureFramePoses(capture, i), time = poses.songMs;
     const frame = xrCaptureEquipmentFrame(capture, i);
     if (!poses.head || !frame) return { time, frame: null };

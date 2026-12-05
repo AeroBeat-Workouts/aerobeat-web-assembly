@@ -1,6 +1,9 @@
 // @ts-check
 import test from "node:test";
 import assert from "node:assert/strict";
+import { runInNewContext } from "node:vm";
+import { parseXrCapture } from "../src/xr-capture-replay.js";
+import { createXrGhostSource } from "../src/ghost-playback.js";
 import { createAeroGameplaySessionCoordinator } from "@aerobeat/web-gameplay";
 import { createGhostSession } from "../src/ghost-session.js";
 import { createXrCaptureRecorder, tapGameplayCoordinator } from "../src/xr-capture.js";
@@ -22,12 +25,12 @@ function fixture(overrides = {}, options = {}) {
 }
 const request = overrides => ({ key: "song/chart/flow/camera", score: 10, inputKind: "camera", metadata: { songIdentity: "song", mode: "flow", savedAt: 123 }, exportBlob: async () => new Blob(["numeric"]), ...overrides });
 
-async function xrBlob() {
+async function xrBlob(count = 2, offset = 0) {
   const coordinator = tapGameplayCoordinator(createAeroGameplaySessionCoordinator({ sessionId: "session-ghost", instanceId: "unit" }));
   const recorder = createXrCaptureRecorder({ coordinator, header: { build: { version: "test" }, map: { packageId: "song" }, purpose: "play", inputKind: "xr", coordinator: { sessionId: "session-ghost", instanceId: "unit" } } });
   const q = { x: 0, y: 0, z: 0, w: 1 }, calibration = xrModeCalibration(createXrCalibration(), "flow");
-  for (let i = 0; i < 2; i++) {
-    const options = { mode: "flow", grips: { left: { position: { x: -.3 + i * .2, y: 1.4, z: -.5 }, orientation: q }, right: { position: { x: .3 + i * .2, y: 1.4, z: -.5 }, orientation: q } }, head: { position: { x: i * .2, y: 1.7, z: 0 }, orientation: q }, calibration, identity: { frameSequence: i + 1, timestampMs: i * 20, sourceIdentity: "xr", calibrationId: "cal" }, configIdentity: { schema: "aerobeat/equipment_config_identity", version: 1, algorithm: "sha256", value: "a".repeat(64) } };
+  for (let i = 0; i < count; i++) {
+    const options = { mode: "flow", grips: { left: { position: { x: -.3 + i * .2, y: 1.4, z: -.5 }, orientation: q }, right: { position: { x: .3 + i * .2, y: 1.4, z: -.5 }, orientation: q } }, head: { position: { x: offset + i * .2, y: 1.7, z: 0 }, orientation: q }, calibration, identity: { frameSequence: i + 1, timestampMs: i * 20, sourceIdentity: "xr", calibrationId: "cal" }, configIdentity: { schema: "aerobeat/equipment_config_identity", version: 1, algorithm: "sha256", value: "a".repeat(64) } };
     recorder.recordXrFrame(options, xrEquipmentFrame(options), { grips: options.grips }, { positionSeconds: 1 + i * .1, playing: true }, null);
   }
   recorder.finish(); return recorder.toBlob();
@@ -126,20 +129,54 @@ test("failed exports and quota writes remain nonfatal and do not poison later sa
   f.session.dispose(); await turn();
 });
 
-test("ready XR source renders asynchronously; pause repeats and seek/reset/off clear stale frames", async () => {
-  const f = fixture(); f.records.set("xr", { blob: await xrBlob() }); f.session.setMode("personal_best");
+test("decoded XR renders the exact current sample immediately after large jumps and paused seeks", async () => {
+  const blob = await xrBlob(12), original = new Uint8Array(await blob.arrayBuffer());
+  const expected = createXrGhostSource(await parseXrCapture(original));
+  const f = fixture(); f.records.set("xr", { blob }); f.session.setMode("personal_best");
   await f.session.prepare("xr", "xr"); assert.equal(f.session.status, "Personal best ready");
-  assert.equal(f.session.render(1000), null, "render cannot wait on the first async sample");
-  await turn(); const first = f.session.render(1000); assert.ok(first); assert.equal(first.mode, "flow");
-  await turn(); assert.deepEqual(f.session.render(1000), first, "paused song clock does not advance the ghost");
-  assert.equal(f.session.render(3000), null, "seek cannot draw the old clock position");
-  await turn(); assert.equal(f.session.render(3000), null);
-  await turn(); assert.equal(f.session.render(1000), null, "backward seek initially hides stale endpoint");
-  await turn(); assert.deepEqual(f.session.render(1000), first);
-  f.session.reset(); await turn(); assert.equal(f.session.render(1000), null);
-  await f.session.prepare("xr", "xr"); f.session.render(1000); f.session.setMode("off"); await turn();
-  assert.equal(f.session.render(1000), null); assert.equal(f.session.status, "Ghost off");
+  const first = f.session.render(1000); assert.ok(first); assert.equal(first.mode, "flow");
+  for (const songMs of [1245.333333, 1480, 1850, 1350, 1350, 2050, 3000, 1000]) {
+    const direct = expected.sample(songMs);
+    assert.equal(direct instanceof Promise, false, "loaded numeric source never queues a memory-only sample");
+    assert.deepEqual(f.session.render(songMs), direct, `first render at ${songMs}, without a microtask turn`);
+  }
+  assert.notDeepEqual(f.session.render(1850), first, "large jump must not hold the previous pose");
+  const paused = f.session.render(1350); await turn(); assert.deepEqual(f.session.render(1350), paused);
+  assert.deepEqual(new Uint8Array(await blob.arrayBuffer()), original, "source bytes remain unchanged");
+  f.session.reset(); assert.equal(f.session.render(1350), null);
+  f.records.set("other", { blob: await xrBlob(12, .7) });
+  const loading = f.session.prepare("other", "xr");
+  assert.equal(f.session.render(1350), null, "a new generation cannot retain the old source during load");
+  await loading; assert.notDeepEqual(f.session.render(1350), paused);
+  f.session.setMode("off"); assert.equal(f.session.render(1350), null);
   f.session.dispose(); await turn();
+});
+
+test("genuinely asynchronous pending samples retain 150ms rejection and generation isolation", async () => {
+  // Exercise the production closure with a controlled asynchronous source only;
+  // no runtime loader option or test hook is added to the product API.
+  const gates = [], sampleTimes = [];
+  const create = runInNewContext(`(${createGhostSession.toString()})`, {
+    Promise, parseGhostXr: async () => ({}),
+    createXrGhostSource: () => ({ sample(songMs) { const gate = deferred(); gates.push(gate); sampleTimes.push(songMs); return gate.promise; } })
+  });
+  const session = create({ store: { get: async () => ({ blob: {} }), close() {} } });
+  session.setMode("personal_best"); await session.prepare("old", "xr");
+  assert.equal(session.render(1000), null); assert.equal(session.render(1300), null);
+  assert.deepEqual(sampleTimes, [1000], "a pending source cannot queue overlapping reads");
+  const first = { mode: "flow", opacity: .65, head: { x: 1 } };
+  gates[0].resolve(first); await turn();
+  assert.equal(session.render(1150), first, "original inclusive 150ms bound remains");
+  assert.equal(session.render(1150.001), null, "an actually stale async cache stays hidden");
+  gates[1].resolve({ ...first, head: { x: 2 } }); await turn();
+  assert.equal(session.render(1600), null, "forward seek cannot display a prior async pose");
+  session.reset(); await session.prepare("new", "xr");
+  gates[2].resolve({ ...first, head: { x: 99 } }); await turn();
+  assert.equal(session.render(1600), null, "a late prior-generation sample cannot leak");
+  gates[3].resolve({ ...first, head: { x: 3 } }); await turn();
+  assert.equal(session.render(1000), null, "backward seek rejects the now-stale forward sample");
+  session.setMode("off"); gates[4].resolve(first); await turn();
+  assert.equal(session.render(1000), null); session.dispose(); await turn();
 });
 
 test("authorized friend loader reuses numeric playback without reading or retaining a local best", async () => {

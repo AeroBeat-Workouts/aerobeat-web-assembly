@@ -24,3 +24,13 @@ export function installGhostFrameObserver(g){
  };
  window.__ghostFrameObservation=observation;return true;
 }
+
+// Retained live calls, not a claim that bounded snapshots cover every frame.
+export function summarizeGhostReplayVisibility(snapshots){
+ const rows=[...new Map(snapshots.flatMap(s=>s.ghostFrameTrace??[]).map(r=>[r.observedAtMs,r])).values()].sort((a,b)=>a.observedAtMs-b.observedAtMs);
+ const playing=rows.filter(r=>r.state==='playing'&&r.purpose==='play'&&!r.menuOpen);
+ const first=playing.find(r=>!r.nullFrame&&r.visible);
+ const replay=first?playing.filter(r=>r.observedAtMs>first.observedAtMs):[];
+ const unexpected=replay.filter(r=>r.nullFrame||(!r.visible&&r.opacity>=.03)).map(({observedAtMs,songMs,nullFrame,opacity,visible})=>({observedAtMs,songMs,nullFrame,opacity,visible}));
+ return {retainedRows:rows.length,replayPlayingRows:replay.length,firstVisibleSongMs:first?.songMs??null,unexpected};
+}
