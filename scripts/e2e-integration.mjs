@@ -1455,9 +1455,14 @@ async function round5FirstVertical(J) {
       }
       // Visual reveal can finish before runtime's transition guard releases input.
       // The observed Allow miss had show=1 but live=false/menu.moving=true.
-      return p && p.show >= 0.99 && p.want === 1 && !x.menu.moving
+      if (!(p && p.show >= 0.99 && p.want === 1 && !x.menu.moving
         && (typeof p.onSelect !== 'function' || p.target?.live === true)
-        && (allowDisabled || !p.disabled);
+        && (allowDisabled || !p.disabled))) return false;
+      if (allowDisabled || x.menu.xr.active || typeof p.onSelect !== 'function') return true;
+      // Hands publishes before kit reveal/enable: visual readiness alone can precede its cached hit.
+      const point = x.menu.context.camera.camera.worldToScreen(p.root.getPosition());
+      const hit = x.menu.hands.targetsOnScreen()[p.id];
+      return Boolean(hit && point.x >= hit.left && point.x <= hit.right && point.y >= hit.top && point.y <= hit.bottom);
     }, [key, allowDisabled, waitId]);
     must(`${J.j} native part ${key} is ready`, ready);
     return ev(([key, allowDisabled]) => {

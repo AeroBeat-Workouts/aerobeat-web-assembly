@@ -132,8 +132,14 @@ for (const cadence of [16, 1000]) {
       const firstFrames = [];
       for (let i = 0; i < Math.ceil(3000 / cadence); i++) {
         const native = s.frame(cadence);
-        if (i < 3) firstFrames.push({ ...native, show: it.show, hover: it.target.hover, live: it.target.live, blocked: it.target.blocked, selected });
+        if (i < 3) firstFrames.push({ ...native, show: it.show, hover: it.target.hover, live: it.target.live, blocked: it.target.blocked,
+          rootEnabled: it.root.enabled, nativeHit: Boolean(s.menu.hands.targetsOnScreen()[it.id]), selected });
       }
+      assert.equal(firstFrames[0].rootEnabled, true);
+      assert.equal(firstFrames[0].live, true);
+      assert.equal(firstFrames[0].nativeHit, false, 'kit publishes visibility/live after the first hands cache');
+      if (cadence === 1000) assert.equal(firstFrames[0].show, 1, 'even full visual reveal can precede native geometry');
+      assert.equal(firstFrames[1].nativeHit, true, 'the next actual hands update publishes this target geometry');
       assert.equal(it.show, 1);
       const beforeEntry = selected, wasBlocked = it.target.blocked;
       if (resting) { s.menu.hands.setWrists(away); s.frame(cadence); }

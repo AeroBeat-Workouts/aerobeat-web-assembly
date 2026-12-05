@@ -106,6 +106,7 @@ test('eligible mouse requires fresh dwell only, while tracked/disabled mouse ret
 function nativeDriver({ tracking = false, vr = false, key = vr ? 'between-pause' : 'setup-webcam', handsOverride = null, clock = null, onSleep = () => {}, onMove = () => {}, onWait = () => {}, onLateRead = () => {}, onClick = () => {} } = {}) {
   const id = `${key}#0:1`, calls = [], target = handsOverride?.targets[0] ?? { name: id, hovered: vr };
   const part = { id, key, alive: true, show: 1, want: 1,
+    onSelect() { throw new Error('driver must never invoke the part callback'); },
     target: { live: true, blocked: false }, root: { getPosition: () => ({ x: 610, y: 480, z: -2 }) } };
   let receive, snapshotReads = 0, now = 100;
   const gameplay = { session: { state: 'countdown' }, countdown: { state: 'running', value: 3 } };
@@ -128,7 +129,7 @@ function nativeDriver({ tracking = false, vr = false, key = vr ? 'between-pause'
   const harness = { window, part, target, hands, emit, calls, gameplay, snapshotReads: () => snapshotReads };
   const context = vm.createContext({ window, document: { visibilityState: 'visible' },
     performance: { now: () => clock ? clock() : now++ }, innerWidth: 1600, innerHeight: 1000,
-    J: { j: 'round5-camera' }, round5Input: 'mouse', inputAttempts: [], inputs: [],
+    J: { j: 'round5-camera' }, round5Input: 'mouse', vrMode: vr, betweenWaitCount: 0, inputAttempts: [], inputs: [],
     ev: async (fn, arg) => {
       const result = fn(arg);
       // Model transport latency AFTER the old final false consumption read.
@@ -154,9 +155,65 @@ function nativeDriver({ tracking = false, vr = false, key = vr ? 'between-pause'
   const targetSource = source.slice(targetStart, source.indexOf('  const trigger =', targetStart));
   const selectSource = source.slice(source.indexOf('  const select = async (key,'), source.indexOf('  const snapshot = async (label)'));
   const triggerSource = source.slice(source.indexOf('  const trigger =', targetStart), source.indexOf('  const grips =', targetStart));
-  vm.runInContext(`${targetSource}\n${triggerSource}\n${selectSource}\nglobalThis.runSelect = select;`, context);
+  vm.runInContext(`${targetSource}\n${triggerSource}\n${selectSource}\nglobalThis.runSelect = select; globalThis.readTarget = target;`, context);
   return { ...harness, context, run: (disabled = false) => context.runSelect(key, disabled) };
 }
+
+for (const missing of ['no cache', 'old generation', 'outside left', 'outside right', 'outside top', 'outside bottom']) {
+  test(`flat interactive readiness refuses ${missing} before any input`, async () => {
+    const h = nativeDriver({ key: 'hud-pause' });
+    const rect = { left: 480, right: 740, top: 350, bottom: 610 };
+    if (missing === 'outside left') rect.left = 611;
+    if (missing === 'outside right') rect.right = 609;
+    if (missing === 'outside top') rect.top = 481;
+    if (missing === 'outside bottom') rect.bottom = 479;
+    h.hands.targetsOnScreen = () => missing === 'no cache' ? {} : { [missing === 'old generation' ? 'hud-pause#0:0' : h.part.id]: rect };
+    await assert.rejects(h.run(), /native part hud-pause is ready/);
+    assert.deepEqual(h.calls, []);
+    assert.equal(h.window.__round5RayObservation.attempt, null);
+  });
+}
+for (const exemption of ['XR', 'allowDisabled', 'noninteractive']) {
+  test(`geometry readiness preserves existing ${exemption} semantics`, async () => {
+    const h = nativeDriver({ vr: exemption === 'XR' });
+    h.hands.targetsOnScreen = () => ({});
+    if (exemption === 'allowDisabled') h.part.disabled = true;
+    if (exemption === 'noninteractive') { delete h.part.onSelect; h.part.target.live = false; }
+    const result = await h.context.readTarget(h.part.key, exemption === 'allowDisabled');
+    assert.equal(result.id, h.part.id);
+    assert.equal(result.nativeHitRect, null);
+    assert.equal(result.inNativeHit, exemption !== 'noninteractive');
+    assert.deepEqual(h.calls, []);
+  });
+}
+test('the unchanged final geometry guard still refuses a cache entry lost after readiness', async () => {
+  const h = nativeDriver({ key: 'hud-pause' });
+  const publications = [h.hands.targetsOnScreen(), {}];
+  h.hands.targetsOnScreen = () => publications.shift() ?? {};
+  await assert.rejects(h.run(), /hud-pause projects inside the genuine viewport\/native target/);
+  assert.deepEqual(h.calls, []);
+});
+test('flat readiness waits for actual native cache publication, not just a visible current root', async (t) => {
+  class Vec3 { constructor(x = 0, y = 0, z = 0) { Object.assign(this, { x, y, z }); } set(x, y, z) { Object.assign(this, { x, y, z }); return this; } copy(p) { return this.set(p.x, p.y, p.z); } }
+  class BoundingBox { copy(b) { Object.assign(this, b); return this; } getMin() { return this.min; } getMax() { return this.max; } }
+  const canvas = new EventTarget(); canvas.getBoundingClientRect = () => ({ left: 0, top: 0 });
+  const app = new EventEmitter(); app.graphicsDevice = { canvas };
+  const hands = createHands({ Vec3, BoundingBox }, app, null, { project: (p, out) => out.copy(p) });
+  t.after(() => hands.destroy());
+  const entity = { enabled: false };
+  const bounds = { min: new Vec3(480, 350, 0.9), max: new Vec3(740, 610, 1.1) };
+  hands.register('hud-pause#0:1', { findComponents: () => [{ enabled: true, entity, meshInstances: [{ aabb: bounds }] }] }, { onSelect() { assert.fail('readiness must never select'); } });
+  const h = nativeDriver({ key: 'hud-pause', handsOverride: hands });
+  app.emit('update');
+  await assert.rejects(h.run(), /native part hud-pause is ready/);
+  entity.enabled = true;
+  await assert.rejects(h.run(), /native part hud-pause is ready/, 'root visibility does not replace the cached publication');
+  app.emit('update');
+  const result = await h.context.readTarget('hud-pause');
+  assert.equal(result.id, h.part.id); assert.equal(result.inNativeHit, true);
+  assert.deepEqual({ ...result.nativeHitRect }, hands.targetsOnScreen()[h.part.id]);
+  assert.deepEqual(h.calls, []);
+});
 
 test('XR ready handoff leaves time for the actual native 520ms hold without changing application state', async (t) => {
   class Vec3 { constructor(x = 0, y = 0, z = 0) { this.set(x, y, z); } set(x, y, z) { Object.assign(this, { x, y, z }); return this; } copy(p) { return this.set(p.x, p.y, p.z); } }
