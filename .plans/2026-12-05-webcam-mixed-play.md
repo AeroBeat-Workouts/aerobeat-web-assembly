@@ -4,13 +4,14 @@
 **Owner:** Task Lead session-71ffe928-8498-46be-9215-f39fd4eb9f07.
 **Coordinator:** pico/session-43415b9f-d800-4133-977e-393b093a76a8.
 **Bead:** aerobeat-web-assembly-vzbl.18; parent vzbl remains open.
-**Next actual check:** normal Camera Start on the frozen actual assembly999fc9c8/SDKe0e7c260/renderer88/other12 build, using the existing raw recording and the genuine typed6b55 package. Do not rebuild unchanged product code.
+**Current02:03 ET:** Real camera scoring is demonstrated: native Flow hit, score0→100,130.6ms fresh and1.466604s after a pixel cut, within the unchanged45s check. The same actual d0c0c1d1/76944ed run still FAILS: FLOW circle crown clips6px.
+**Next actual check:** Renderer29dc9f5/tree4244be8 is committed/pushed. It preserves the entire rim above floor by uniformly fitting the same flat drawing at80%; all XR size/placement and art/camera/world-scene stay exact. Scoped source checks pass. Parent pins/builds this affected candidate with all other dependencies frozen, then checks8native GPU frames/bounds, genuine score, natural playback and lifecycle. Reuse the owned unfrozen `.mixed-camera-cue-review-71/build` working candidate; prior actual d0 bytes remain in each case's dist.tar. NEVER rebuild/edit old frozen999. Tracker401607 remains honest local partial/invalid; original0/6 and public0156/12 unchanged. C4 says full-circle producer waits for Derrick's design decision; no new producer work.
 
 ## Goal and limits
 
 Exercise real MediaPipe inference, calibration, native audio and Mixed equipment changes in the normal game, rather than feeding synthetic landmarks. This is a controlled local camera check, not physical usability or installed/normal-menu acceptance. The original six rows remain0/6. Integration467 owns normal controls/results and queues the runtime pickup after its frozen birthday39/ONE49 work. No changes, QA or repins in that lane.
 
-The .17 runtime and a6t SDK prerequisite are complete, closed and pushed. Stop their agreed VR checks and the completed .15/public/V6 verification. No product-code change is planned; diagnose an observed camera failure before proposing any fix.
+The .17 runtime and a6t SDK prerequisite are complete, closed and pushed. Stop their agreed VR checks and the completed .15/public/V6 verification. Product changes are limited to the observed camera cue-fit defect in owning renderer1nb; keep the exact approved artwork/animation and native XR behavior. The original full-size flat assumption did not fit both the floor and native Boxing camera top; a fixed80% flat drawing preserves whole-frame floor clearance without changing the camera or world scene. Do not touch scoring/tracking/clock logic without a proven separate cause.
 
 ## Existing inputs and references
 
