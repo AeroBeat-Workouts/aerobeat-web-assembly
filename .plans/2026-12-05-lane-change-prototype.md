@@ -10,7 +10,7 @@ Derrick chose gradual30° full-circle steps, roughly around by mid-song and back
 
 **Publication confirmed byC4 via6364:** public `/review/lane-change-prototype/`, exact index button **Play lane-change prototype**, IMPORT ONLY. No hosted songs/charts/packages. Sole publisher6364 receives the frozen consumer build after local engine proof. The page must import the actual local producer package; reimporting original BeatSaver charts plus annotations loses approved note replacements and is not this prototype.
 
-**Next actual check:** rebuild the separate consumer with ONLY audio731e2df replacingc74 (SDK972/other pins retained), then rerun actual R2/final394 normal VR24cues/natural timeline/transport. Last case proved all12bearings/11cuts but exposed a real one-bit backward audio-clock step on pause/resume. C4 approved the minimal audio arithmetic fix; source36units/contracts PASS and pushedmain731. Keep R2/package/audio bytes unchanged.
+**Next actual check:** verify the published index button and import-only normal VR journey after sole publisher6364 returns the public URL/identity. Local native R2/all24cues/natural timeline/transport is now PASS1017 on the rebuilt frozen da010/SDK972/audio731 tuple. No further local native rerun or rebuild for later documentation-only commits. Keep R2/package/audio bytes unchanged.
 
 ## Plan and ownership
 
@@ -29,7 +29,19 @@ Derrick chose gradual30° full-circle steps, roughly around by mid-song and back
 - Old camera/V6/public015 checks stay complete and stopped. No edits/repins/QA in frozen birthday39/ONE49. Original-six normal-menu/full-scoring/results/physical/installed acceptance remains separate.
 - No cloud generator/schema/cache/default or public deployment/index edits by this Lead. Public shell may contain normal assets but no hosted song/chart/package bytes. Publisher6364 alone performs the approved publication.
 
-## Current resume point,11:08ET
+## Current resume point,11:28ET — actual local consumer PASS
+
+Actual normal R2case1017/20261205T160834Z-3580815 PASS/exit0/5m37s on frozen assemblyda010f82/SDK972/audio731. All24playing GPU cue/cuts/two30°circuits, actual dense contacts, decoded270.7594375s audio,7320uninterrupted native frames8.429–215.035s, final12, pause/seek/resume/Stop/exit/restart PASS.0pageerrors/0failedrequests,4readPixels performance warnings only.12thcue PNG inspected. Cleanup remaining[]/profileGone/cgroupGone/listeners empty. This also closes the actual one-bit resume defect `.19.1`; Integration467 has exact731 math/regression and was told to preserve its003VRreuse feature. No native rerun for documentation-only changes.
+
+Authoritative live acceptance remains session71 tracker, keys `lane-prototype-native-package` (local-built PASS) and `lane-prototype-published-import` (PENDING). Current build is da010/972/731; old public015 results are historical only. All original-six/physical/knee/fullscoring gaps stay separate.
+
+Sole publisher6364 published the approved prototype prefix and exact index button at11:29: `https://www.aerobeat-workouts.com/review/lane-change-prototype/`, index `https://www.aerobeat-workouts.com/review/`. Publisher reports42files/20,592,687B/allHTTP200SHA/MIME/no-cache, compiledFP354bc49e/exactda010/972/731 and no hosted media/data; other236prior files unchanged. Publisher proof/9hlzi still pending, not this Lead's public acceptance yet.
+
+Public actual case1030 RUNNING11:32 on the same standing SparkD claim and same frozen product/R2. Existing final driver/assertions/normal Start/24cues/natural/transport retained; ONLY the allowed static-URL adapter now navigates the REAL public index, clicks its unique exact label, waits for the actual public prefix and records navigation. Other4adapter locations/claims/CPU/deadline/cleanup unchanged. NEXT collect1030 public result/requests/screenshots/cleanup, then update the separate installed/public row. No hosted song/chart/package/sidecar. No other active owned jobs/children. Donor helper169 finished read-only: no canonical-knee equivalent in author7bf orrenderer88; exact additive minimums sent467, no new donor code by71.
+
+Future samd3 draft reviewed after native PASS. Own `.plans/2026-12-05-mixed-angle-contract-proposal.md` now proposes exact closed v4 policy, per-cut lane-turn durations, retained Mixed scalar, and explicit Flow pairs for producer agreement/C4 disposition; PLAN ONLY, no new schema/runtime/default/geometry. Runtime product remains frozen da010/972/731 despite later docs commits.
+
+### Earlier11:08 checkpoint
 
 Actual new frozen consumer assemblyda010f820a304b9e5ed8d279e455c167269e3449/SDK972/audio731 BUILD PASS1016collected (1380normalmodules +4.25kBprivate chooser). ONLY audio changed from previous ac4tuple; all other supplier pins retained. Existing normal R2native24cue/natural-timeline/transport case1017 RUNNING now, corrected observer392 included. Keep both media/package bytes unchanged; actual native PASS still pending. C4-approved source fix is delivered to Integration467; no other active owned job/child. Pending owned draft samd3 remains PLAN ONLY, review AFTER this native case. Continue by collecting1017 and checking actual results/cleanup before any publication or tracker pass.
 
