@@ -1,7 +1,8 @@
 // Installed privacy/birthday owner proof. Fresh genuine Cognito actors in RAM only.
 // Requires C4 actor window. UI needs the assigned Center browser; --under13-auth is API-only.
 // --birthday-only selects the five birthday actors and skips the unrelated completed privacy journey.
-// Repin the existing target/binding to the actual birthday publication before running the revised UI.
+// Actual38 FAILED: the native presenter was not ported. DO NOT replay38 or retarget to its old controls.
+// Preserve this attempted binding; repin only after the corrected actual39 handoff and C4's next assigned turn.
 // AWS_PROFILE=aerobeat AEROBEAT_FRIENDS_PUBLIC_APPROVED=1 AEROBEAT_E2E_BROWSER_WS=ws://... node scripts/e2e-friends-owned-public.mjs
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -15,8 +16,8 @@ const { DynamoDBDocumentClient, GetCommand, QueryCommand, DeleteCommand } = requ
 process.env.AWS_PROFILE ||= 'aerobeat'; process.env.AWS_REGION ||= 'us-east-1';
 const doc = DynamoDBDocumentClient.from(new DynamoDBClient({ region: 'us-east-1' }));
 const API = 'https://api.aerobeat-workouts.com', pool = 'us-east-1_5vfqfRKzQ';
-const target = 'https://www.aerobeat-workouts.com/review/integration/integration.html?v=0.1.3-86ce644e6757cbea';
-const binding = { assembly: '972a9803', fingerprint: '86ce644e6757cbeaaab6370b9f0eea2c35c4ff0418fd6fc95409136d68cbde21', asset: 'integration-DzzWdjnM.js', sha256: 'f4bff697d0e160c2e40fa198227e8b9f336fc6b6c7d31fcf092356922e81e7d9', source: 'Integration/C4 served35 internal QA handoff; compiled web-api SDK is not the installed API service receipt', installedApiTuple: { service: '10faff7eef65697a5aee916dbd5e441202adaddf', vendor: 'c9d8d690781e757b95362b1b8ccd3d836df5c498', cognito: 'aa5f21c190624b4ea1712026a459337d45a6557b', lambdaCodeSha256: 'm3yN0pmjaqRMdFi7oSeDIykk8KjwqEiQSY+1MO+0e2o=', lambdaRevision: '69a2b61b-4536-4854-9cf9-5708f58287d9', workerEc2LaunchTemplate: 63, evidence: 'Backend2 actual deployed Active/Successful read Dec4 20:38:40 ET, retention daks5; code only, no policy/env/worker/client change. Owner receipt, not independently read by this runner. LT63 remains the earlier worker receipt, not a CFN template version.' } };
+const target = 'https://www.aerobeat-workouts.com/review/integration/integration.html?v=0.1.3-1cd4b23bab490fc0';
+const binding = { assembly: '5893aa5b75510b3caeba566e5df14a91209c4993', fingerprint: '1cd4b23bab490fc0bcb56d627325ec3eedb1e15476c181edabb78d3ad2419834', asset: 'integration-CoMvs43-.js', sha256: 'e024b9cbdf89c305c2b5615e8bf42070b8d08afa08f7695c86cf941ef2de0d91', source: 'Integration/C4 actual38 publication handoff Dec4 22:48, parent fresh GET22:47:22; compiled web-api SDK is not the installed API service receipt', installedApiTuple: { service: '10faff7eef65697a5aee916dbd5e441202adaddf', vendor: 'c9d8d690781e757b95362b1b8ccd3d836df5c498', cognito: 'aa5f21c190624b4ea1712026a459337d45a6557b', lambdaCodeSha256: 'm3yN0pmjaqRMdFi7oSeDIykk8KjwqEiQSY+1MO+0e2o=', lambdaRevision: '69a2b61b-4536-4854-9cf9-5708f58287d9', workerEc2LaunchTemplate: 63, evidence: 'Backend2 fresh owner GetFunctionConfiguration read Dec4 22:50:49 ET: SAME m3yN Active/Successful, rev69a2b61b, LastModified20:38:40; service/vendor/Cognito unchanged, recording deploy held. Owner receipt, not independently read by this runner. LT63 remains the earlier worker receipt, not a CFN template version.' } };
 const run = `friends-${Date.now()}-${randomBytes(4).toString('hex')}`;
 const out = resolve(process.env.AEROBEAT_FRIENDS_OUT || `.tmp/${run}`);
 const actors = [], rows = new Map(), authChecks = [];
@@ -46,12 +47,12 @@ async function call(method,path,a,body,expectedStatus=200) {
 async function flags() { const v=(await get('aerobeat-meta',{pk:'settings'}))?.values||{}; return { email:v['notify.email.enabled']??false,sms:v['notify.sms.enabled']??false }; }
 async function preflight() {
   const r=await fetch(target,{signal:AbortSignal.timeout(20000)}); assert.equal(r.status,200);
-  const html=await r.text(); assert.ok(html.includes(binding.asset),'exact served35 entry asset');
+  const html=await r.text(); assert.ok(html.includes(binding.asset),'exact served38 entry asset');
   const asset=new URL(`assets/${binding.asset}`,target);
   const js=await fetch(asset,{signal:AbortSignal.timeout(20000)}); assert.equal(js.status,200);
-  const bytes=Buffer.from(await js.arrayBuffer()); assert.equal(createHash('sha256').update(bytes).digest('hex'),binding.sha256,'exact served35 JS bytes');
-  assert.equal(bytes.length,3953238,'exact supplied asset length');
-  console.log('PASS actual served35 explicit HTML, JS length and SHA256 binding');
+  const bytes=Buffer.from(await js.arrayBuffer()); assert.equal(createHash('sha256').update(bytes).digest('hex'),binding.sha256,'exact served38 JS bytes');
+  assert.equal(bytes.length,3953552,'exact supplied asset length');
+  console.log('PASS actual served38 explicit HTML, JS length and SHA256 binding');
   return {target,...binding,bytes:bytes.length,observed:new Date().toISOString()};
 }
 async function make(kind,clientId,date) {
