@@ -124,9 +124,10 @@ try{
   const live=await game.evaluate(async(g,id)=>{
    const r=g.graph.renderer,app=r.app;
    return await new Promise((resolve,reject)=>{
-    let timer,done=false;const finish=(error,value)=>{if(done)return;done=true;clearTimeout(timer);app.off('postrender',capture);error?reject(error):resolve(value);};
+    let timer,done=false,frames=0,first=null,last=null,transport='not enqueued';const finish=(error,value)=>{if(done)return;done=true;clearTimeout(timer);app.off('postrender',capture);error?reject(error):resolve(value);};
     const capture=()=>{
      const s=g.graph.gameplay.getSnapshot(),audio=g.graph.audio.getClockSnapshot();
+     frames++;last={state:s.session.state,audio,modelNowMs:r.lastModel?.nowMs,cueId:r.transitionSign.active?.cue.id,enabled:r.transitionSign.root.enabled,sameApp:app===g.graph.renderer.app};first??=last;
      // Both native states must be admitted; session.playing alone races audio resume.
      if(s.session.state!=='playing'||!audio.playing||r.transitionSign.active?.cue.id!==id)return;
      try{
@@ -139,8 +140,8 @@ try{
       finish(null,{width:w,height:h,png:canvas.toDataURL('image/png'),snapshot:{lastError:g.lastError,session:s.session,mode:s.authoredModePlan,heading:s.authoredHeadingPlan,audio,modelNowMs:r.lastModel.nowMs,presentation:r.lastModel.presentation,equipmentModes:g.currentEquipmentPoses.map(p=>p.mode),laneYaw:r.gameplayLaneRoot.getLocalEulerAngles().y,body:JSON.stringify(g.xrPresentation.body),sign:{enabled:r.transitionSign.root.enabled,active:r.transitionSign.active,parent:r.transitionSign.root.parent?.name}}});
      }catch(error){finish(error);}
     };
-    app.on('postrender',capture);timer=setTimeout(()=>finish(new Error('No actual playing native GPU frame for '+id)),15000);
-    g.enqueueVisualTestPlay();g.transportIntentTail.catch(error=>finish(error));
+    app.on('postrender',capture);timer=setTimeout(()=>{const current=g.graph.renderer;finish(new Error('No actual playing native GPU frame for '+id+' '+JSON.stringify({frames,transport,first,last,fresh:{state:g.graph.gameplay.getSnapshot().session.state,audio:g.graph.audio.getClockSnapshot(),modelNowMs:current.lastModel?.nowMs,cueId:current.transitionSign?.active?.cue.id,enabled:current.transitionSign?.root.enabled,sameApp:app===current.app,xrPresent:Boolean(g.xrPresentation)}})));},15000);
+    g.enqueueVisualTestPlay();transport='pending';g.transportIntentTail.then(()=>{transport='resolved';},error=>{transport='rejected';finish(error);});
    });
   },cue.id);
   const {png,...proof}=live;capture.live=proof;
