@@ -1,5 +1,17 @@
 # Home v2 theme panel style review
 
+## Round 2 — active, approved December4 19:03
+
+Owner Lead92; follow-up Bead `aerobeat-web-assembly-xrfpp`. Derrick's feedback relayed by Coordinator434 supersedes round1's generic rims and opaque playlist-title mat. Keep the common Home geometry and other-theme scopes unchanged.
+
+1. DONE — Located actual theme panoramas/background captures and the original-white/recent-dark-blue Aero treatments. Copy only the necessary static assets into this review folder; no generated substitutes or changes to theme repos.
+2. DONE — Seven distinct border treatments, all inside the existing10px edge. Common full-card dark scrim and fixed dark footer now copy Layouts' actual19:03 `COVER_SCRIM` from eb43f517. No title pill or per-theme card ink. Surface geometry remains identical.
+3. DONE — Actual backgrounds integrated. Aqua reference beside Winter/NY; Aero Light/Dark beside each other on the same Aero image, with optional Aqua reference below. Coordinator434 clarified19:09 that the comparison means Layouts' Light/Dark sets, not Aero shader chronology. Exact labels: **Original white**, **Current dark (Home v2)**. Source palette blob aa749994c764f5b3dcc548a05a651a499b1f6035. No humans/animals/developer text. Winter/Aero use raw panorama crops, Aqua/NY clean rendered captures; source capture limitations documented.
+4. DONE — Actual Chromium job350 EXIT0:9palette-border combinations/19identicalparts,12desktop-phone screenshots, real420ms twinkle/240ms pause, correct actual backgrounds/LightDark pixels, universal dark card paint, conservative worst-white title contrast4.779:1,0errors/overflow. Initial job346 was only a too-broad test selector matching HTML plus button; narrowed to button, no product failure. Parent opened desktopWinter/Aero+phoneNY. Focused QAac1 opened all12 and checked source/checker: GO19:18, no blocker. No auditor chain. Public Index journey remains after republish.
+5. IN PROGRESS — README updated; freeze source and push preserving foreign HEAD/index, hand to sole publisher bsgen for the same `/review/theme-panels/`. Verify actual public page once and report URL to434. No product/Home v2/runtime changes, paid work or hardware allocation.
+
+Native acceptance owner92 uses existing `home-v2-theme-panel-mockups` row with a new round2 reference; round1 pass is invalidated for revised expectations, not a whole-theme approval. Original16rows remain unchanged. Round2 proof must replace that result after actual publication. Optional QA cleanup filed as `aerobeat-web-assembly-d41t5` (P4): avoid idle RAF callbacks and consider removing the unused surfaceBottom branch. No measured defect; recommend later, not a delivery gate. Round1 delivery history follows.
+
 Status: COMPLETE/PUBLISHED bounded mockup assignment. Approved by Derrick via Coordinator434 December4 at16:20 ET; publication GO16:37; actual HTTPS browser verification passed16:45.
 Owner: Theme-kit Lead92. Bead: `aerobeat-web-assembly-gmkjl` (claimed). Existing theme-kit acceptance and human gates remain unchanged.
 

@@ -6,7 +6,7 @@
  * actual panel, card plates, title plates and chevron plates, their coordinates,
  * sizes, depths, radii and text baselines. Offscreen cards, scrolling, navigation
  * and WebGL lifecycle are omitted, not replaced with a new layout.
- * Allowed review changes: tokenized paint, opaque ink backings, common scenic
+ * Allowed review changes: tokenized edge paint, shared dark-alpha title mats, common scenic
  * covers and a music mark in the original uploader/avatar slot (no people).
  * Materials below are flat canvas studies, NOT the source WebGL glass shader.
  */
@@ -16,6 +16,17 @@ export const PANEL_GEOMETRY = Object.freeze({
   inset: 24, arrowX: [468, 1132], cardW: 176, cardH: 120,
   cardGap: 20, rowStep: 210, firstLeft: 516, cardTop: 270,
 });
+// Paint update sourced verbatim from Layouts eb43f51741c951a901cc9048802691b78c498463,
+// src/palette.js COVER_SCRIM and screens-home-v2.js309–320. Geometry pin above
+// remains unchanged. Full-card dark translucent scrim/opaque footer, no title pill.
+export const COVER_SCRIM = Object.freeze({ fill: '#0B4566', alpha: 0.75,
+  strip: '#0B4566', text: '#F6F9FC', mutedText: '#B4C5CF', check: '#FFD978', checkOff: '#A6BAC6' });
+// Public pixel-test contract: rect/text coordinates are card-local.
+export const TITLE_BACKING = Object.freeze({ ...COVER_SCRIM, color: COVER_SCRIM.fill,
+  css: 'rgba(11,69,102,0.75)', x: 0, y: 0, w: 176, h: 120, radius: 15,
+  textX: 12, baseline: 77 });
+export const BORDER_STYLES = Object.freeze(['glass-bubble', 'christmas-lights',
+  'peppermint', 'gold-sparkle', 'confetti', 'white-lacquer', 'chrome-cobalt']);
 const FONT = '"Aqua Sans", sans-serif';
 const rows = ['For You', 'Popular', 'Newest'];
 const titles = [
@@ -25,7 +36,7 @@ const titles = [
 ];
 const defaults = {
   surface: '#0B4566', text: '#F4FAFF', muted: '#B7CEDA', accent: '#FFC93C',
-  border: '#88C9DB', material: 'glass', row: '#174E68', backing: '#092C42',
+  border: '#88C9DB', material: 'glass', borderStyle: 'glass-bubble', backing: '#092C42',
 };
 const rr = (g, x, y, w, h, r) => {
   g.beginPath(); g.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2));
@@ -41,26 +52,113 @@ function text(g, value, x, y, { size = 20, color, max = 9999 } = {}) {
   g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = color;
   g.fillText(s, x, y); g.restore();
 }
-function backing(g, x, y, w, h, fill, radius = 5) {
-  rr(g, x, y, w, h, radius); g.fillStyle = fill; g.fill();
+// All ornament is clipped to the existing rounded silhouette minus its10px
+// inset. No geometry, text plane, clearance or interior surface color changes.
+function edgePaint(g, W, H, t) {
+  g.save(); rr(g, 0, 0, W, H, 18); g.clip();
+  g.beginPath(); g.rect(0, 0, W, H);
+  g.roundRect(10, 10, W - 20, H - 20, 8); g.clip('evenodd');
+  const rim = (color, width, inset = width / 2) => {
+    rr(g, inset, inset, W - inset * 2, H - inset * 2, 18 - inset);
+    g.strokeStyle = color; g.lineWidth = width; g.stroke();
+  };
+  const gradient = stops => {
+    const paint = g.createLinearGradient(0, 0, 0, H);
+    stops.forEach(([position, color]) => paint.addColorStop(position, color));
+    return paint;
+  };
+  // Equally spaced ornaments on each side. Corners share the same edge clip.
+  const ornaments = (spacing, draw) => {
+    let index = 0;
+    for (let x = 20; x <= W - 20; x += spacing) {
+      draw(x, 5, index++, 0); draw(x, H - 5, index++, Math.PI);
+    }
+    for (let y = 20; y <= H - 20; y += spacing) {
+      draw(5, y, index++, -Math.PI / 2); draw(W - 5, y, index++, Math.PI / 2);
+    }
+  };
+  const star = (x, y, radius) => {
+    g.beginPath(); g.moveTo(x - radius, y); g.lineTo(x + radius, y);
+    g.moveTo(x, y - radius); g.lineTo(x, y + radius); g.stroke();
+  };
+  switch (t.borderStyle) {
+    case 'christmas-lights': {
+      rim('#0B522E', 3, 5); // Continuous visible green wire.
+      const bulbs = ['#FF4051', '#61EC78', '#FFD65C'];
+      ornaments(27, (x, y, i, angle) => {
+        const glow = .56 + .44 * (.5 + .5 * Math.sin(t.seconds * 2.8 + i * 1.7));
+        g.save(); g.translate(x, y); g.rotate(angle);
+        g.fillStyle = '#18442C'; g.fillRect(-2, -4, 4, 3);
+        g.globalAlpha = glow; g.fillStyle = bulbs[i % 3];
+        g.beginPath(); g.ellipse(0, 1, 3.6, 4.2, 0, 0, Math.PI * 2); g.fill();
+        g.globalAlpha = .7 * glow; g.fillStyle = '#FFFFFF';
+        g.beginPath(); g.arc(-1, -.5, 1.1, 0, Math.PI * 2); g.fill(); g.restore();
+      });
+      break;
+    }
+    case 'peppermint':
+      g.fillStyle = '#FFF7E8'; g.fillRect(0, 0, W, H);
+      g.strokeStyle = '#D32242'; g.lineWidth = 10;
+      for (let x = -H; x < W + H; x += 25) {
+        g.beginPath(); g.moveTo(x, 0); g.lineTo(x + H, H); g.stroke();
+      }
+      rim('#FFFFFF', 1.4, 1.2); rim('#A51A32', 1, 9.3);
+      break;
+    case 'gold-sparkle':
+      rim(gradient([[0, '#FFF0AD'], [.22, '#BC7D1F'], [.5, '#FFE8A0'], [.8, '#C9932E'], [1, '#FFE7A0']]), 9, 5);
+      rim('#8C5D18', 1, 9); rim('#FFF4BF', 1, 1.2);
+      ornaments(25, (x, y, i) => {
+        // Repeating gold loops read as filigree, not a plain metallic hairline.
+        g.strokeStyle = '#8C5D18'; g.lineWidth = .9;
+        g.beginPath(); g.ellipse(x, y, 6, 2.7, i % 2 ? .45 : -.45, 0, Math.PI * 2); g.stroke();
+        if (i % 3 === 0) { g.strokeStyle = '#FFFFFF'; g.lineWidth = 1.3; star(x, y, 4); }
+      });
+      break;
+    case 'confetti': {
+      rim('#101B3A', 10, 5);
+      const colors = ['#FFD05F', '#F26DAE', '#64DFD2', '#9A9AFF', '#FFFFFF'];
+      ornaments(14, (x, y, i, angle) => {
+        g.save(); g.translate(x, y); g.rotate(angle + (i % 3 - 1) * .6);
+        g.fillStyle = colors[i % colors.length];
+        if (i % 4 === 0) {
+          g.strokeStyle = colors[i % colors.length]; g.lineWidth = 1.5; star(0, 0, 3.5);
+        } else g.fillRect(-2, -3.5, 4, 7);
+        g.restore();
+      });
+      break;
+    }
+    case 'white-lacquer':
+      rim('#B1BED1', 10, 5);
+      rim(gradient([[0, '#FFFFFF'], [.4, '#FFFFFF'], [.55, '#E2E8EF'], [.7, '#FFFFFF'], [1, '#B9C8DB']]), 7, 4.5);
+      rim('#FFFFFF', 2, 1.5); rim('#899EBB', 1, 9.2);
+      break;
+    case 'chrome-cobalt':
+      rim('#1647BC', 10, 5);
+      rim(gradient([[0, '#FFFFFF'], [.12, '#BBC9DE'], [.24, '#526783'], [.35, '#F4FAFF'], [.49, '#9CADC4'], [.5, '#283F62'], [.61, '#FFFFFF'], [.8, '#8296B2'], [1, '#F8FCFF']]), 6, 4);
+      rim('#2156DA', 2.5, 8.5); rim('#DDEAFF', 1, 1);
+      break;
+    case 'glass-bubble':
+    default:
+      rim(gradient([[0, '#ECFDFF'], [.18, '#7DBED7'], [.48, '#315F89'], [.73, '#A8ECF5'], [1, '#E4FBFF']]), 10, 5);
+      rim('rgba(255,255,255,.9)', 2.2, 2);
+      rim('rgba(193,245,255,.6)', 1.5, 8.3);
+      // Bright curved caustic traces follow the same rounded bubble rim.
+      g.strokeStyle = '#FFFFFF'; g.lineWidth = 2; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(24, 5); g.lineTo(W * .38, 5); g.stroke();
+      g.beginPath(); g.moveTo(W - 5, H * .69); g.lineTo(W - 5, H - 24); g.stroke();
+      break;
+  }
+  g.restore();
 }
 function surface(g, W, H, t) {
-  rr(g, 0, 0, W, H, 18); g.fillStyle = t.surface; g.fill();
-  // One common silhouette; only the material's lighting/outline paint varies.
-  g.save(); rr(g, 0, 0, W, H, 18); g.clip();
-  const sheen = g.createLinearGradient(0, 0, t.material === 'metal' ? W : 0, H);
-  if (t.material === 'metal') {
-    sheen.addColorStop(0, 'rgba(255,255,255,.22)');
-    sheen.addColorStop(.35, 'rgba(255,255,255,.02)');
-    sheen.addColorStop(.5, 'rgba(255,255,255,.16)');
-    sheen.addColorStop(1, 'rgba(0,0,0,.14)');
-  } else {
-    sheen.addColorStop(0, t.material === 'frost' ? 'rgba(255,255,255,.20)' : 'rgba(255,255,255,.14)');
-    sheen.addColorStop(.48, 'rgba(255,255,255,.02)');
-    sheen.addColorStop(1, 'rgba(0,0,0,.08)');
+  const bottom = t.surfaceBottom ?? t.surface;
+  let paint = t.surface;
+  if (bottom !== t.surface) {
+    paint = g.createLinearGradient(0, 0, 0, H);
+    paint.addColorStop(0, t.surface); paint.addColorStop(1, bottom);
   }
-  g.fillStyle = sheen; g.fillRect(0, 0, W, H); g.restore();
-  rr(g, 1, 1, W - 2, H - 2, 18); g.strokeStyle = t.border; g.lineWidth = 2; g.stroke();
+  rr(g, 0, 0, W, H, 18); g.fillStyle = paint; g.fill();
+  edgePaint(g, W, H, t);
 }
 // Deliberately identical art for every token variant. Abstract coast, no figures.
 function scenicCover(g, W, H, index) {
@@ -78,22 +176,9 @@ function scenicCover(g, W, H, index) {
   g.bezierCurveTo(W * .45, H * .52, W * .57, H * .90, W, H * .61);
   g.lineTo(W, H); g.lineTo(0, H); g.closePath(); g.fillStyle = '#175D75'; g.fill();
 }
-// Accent is decorative gold on the light enamel palette, not automatically ink.
-// Use the supplied text ink when the accent cannot contrast with its backing.
-function accentInk(t) {
-  const luminance = color => {
-    if (!/^#[0-9a-f]{6}$/i.test(color)) return null;
-    const channels = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255)
-      .map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
-    return channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
-  };
-  const a = luminance(t.accent), b = luminance(t.backing);
-  return a !== null && b !== null && (Math.max(a, b) + .05) / (Math.min(a, b) + .05) >= 4.5
-    ? t.accent : t.text;
-}
-function check(g, x, y, yes, t) {
+function check(g, x, y, yes) {
   g.beginPath(); g.arc(x, y, 9, 0, Math.PI * 2);
-  g.strokeStyle = yes ? accentInk(t) : t.muted; g.lineWidth = 2; g.stroke();
+  g.strokeStyle = yes ? COVER_SCRIM.check : COVER_SCRIM.checkOff; g.lineWidth = 2; g.stroke();
   if (yes) { g.beginPath(); g.moveTo(x - 5, y); g.lineTo(x - 1, y + 4); g.lineTo(x + 6, y - 5); g.stroke(); }
 }
 function chevron(kit, name, x, y, direction, disabled, t) {
@@ -129,18 +214,19 @@ function workouts(kit, t) {
           g.save(); rr(g, 0, 0, W, H, 15); g.clip();
           scenicCover(g, W, H, r * count + absolute);
           const strip = Math.max(28, H / 5);
-          // Original title baseline/strip bounds, with an opaque title backing.
-          backing(g, 6, H - strip - 38, W - 12, 30, t.backing);
-          g.fillStyle = t.backing; g.fillRect(0, H - strip, W, strip);
-          text(g, titles[r][absolute], 12, H - strip - 15, { size: 20, color: t.text, max: W - 24 });
+          // Actual current owner paint: same full-cover scrim in EVERY theme.
+          const sc = COVER_SCRIM;
+          g.fillStyle = sc.fill; g.globalAlpha = sc.alpha; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+          g.fillStyle = sc.strip; g.fillRect(0, H - strip, W, strip);
+          text(g, titles[r][absolute], 12, H - strip - 15, { size: 20, color: sc.text, max: W - 24 });
           // Music mark replaces only the original18px-centred avatar/uploader.
-          g.strokeStyle = t.muted; g.lineWidth = 1.8;
+          g.strokeStyle = sc.mutedText; g.lineWidth = 1.8;
           g.beginPath(); g.moveTo(16, H - strip / 2 + 3); g.lineTo(16, H - strip / 2 - 7);
           g.lineTo(23, H - strip / 2 - 9); g.lineTo(23, H - strip / 2 + 1); g.stroke();
           g.beginPath(); g.ellipse(13, H - strip / 2 + 4, 3, 2, 0, 0, Math.PI * 2);
-          g.ellipse(20, H - strip / 2 + 2, 3, 2, 0, 0, Math.PI * 2); g.fillStyle = t.muted; g.fill();
-          text(g, 'AeroBeat', 35, H - strip / 2 + 5, { size: 13, color: t.muted, max: W - 75 });
-          check(g, W - 19, H - strip / 2, absolute % 3 === 0, t);
+          g.ellipse(20, H - strip / 2 + 2, 3, 2, 0, 0, Math.PI * 2); g.fillStyle = sc.mutedText; g.fill();
+          text(g, 'AeroBeat', 35, H - strip / 2 + 5, { size: 13, color: sc.text, max: W - 75 });
+          check(g, W - 19, H - strip / 2, absolute % 3 === 0);
           g.restore();
         } });
     }
@@ -154,13 +240,20 @@ function workouts(kit, t) {
     chevron(kit, `v2-row-next-${r}`, arrowX[1], 270 + r * rowStep + cardH / 2, 'right', false, t);
   }
 }
-/** Draw all styles with this component. Canvas defaults to760×650; higher pixel
- * dimensions scale uniformly. Await document.fonts.ready before calling.
- * Supply opaque CSS colors for text, muted, accent, backing and row.
- * Returns source-coordinate parts for review geometry checks (not hit targets).
+/** renderPanel(canvas, tokens, seconds=0): one component for every border option.
+ * Set canvas dimensions760×650 (or proportional high-DPI dimensions); drawing
+ * scales uniformly. Await document.fonts.ready. Parent owns animation scheduling:
+ * pass elapsed seconds each frame for deterministic Christmas-bulb twinkling.
+ * tokens.borderStyle is one of BORDER_STYLES. Optional surfaceBottom defaults
+ * to surface; when different, the common mat gradients vertically from surface
+ * at0 to surfaceBottom at650. Other palette tokens are unchanged.
+ * Opaque surface/backing protect row labels/arrows. COVER_SCRIM fixes all card
+ * paint (full-cover alpha overlay, dark footer, light title/owner) across themes.
+ * TITLE_BACKING documents that full-card rect. No separate title/row pill exists.
+ * Returns19 source-coordinate parts for geometry checks, not hit targets.
  */
-export function renderPanel(canvas, tokens = {}) {
-  const t = { ...defaults, ...tokens }, parts = [];
+export function renderPanel(canvas, tokens = {}, seconds = 0) {
+  const t = { ...defaults, ...tokens, seconds: Number.isFinite(seconds) ? seconds : 0 }, parts = [];
   if (!canvas.width) canvas.width = 760;
   if (!canvas.height) canvas.height = 650;
   const g = canvas.getContext('2d');

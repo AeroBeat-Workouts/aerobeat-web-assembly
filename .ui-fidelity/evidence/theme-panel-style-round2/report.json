@@ -1,0 +1,2104 @@
+{
+  "status": "pass",
+  "round": 2,
+  "url": "http://127.0.0.1:40787/",
+  "testedAt": "2026-12-05T00:15:46.706Z",
+  "indexJourney": "local link target only",
+  "source": "menu-layouts@25d86124350f47f81d7646d5328d8ebcd0df9e41",
+  "paintSource": "menu-layouts@eb43f51741c951a901cc9048802691b78c498463",
+  "geometry": {
+    "x": 800,
+    "y": 523,
+    "w": 760,
+    "h": 650,
+    "left": 420,
+    "top": 198,
+    "inset": 24,
+    "arrowX": [
+      468,
+      1132
+    ],
+    "cardW": 176,
+    "cardH": 120,
+    "cardGap": 20,
+    "rowStep": 210,
+    "firstLeft": 516,
+    "cardTop": 270
+  },
+  "variantCount": 9,
+  "parts": [
+    {
+      "kind": "panel",
+      "name": "v2-workouts",
+      "x": 800,
+      "y": 523,
+      "w": 760,
+      "h": 650,
+      "depth": 1.8
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-card-0-0",
+      "x": 604,
+      "y": 330,
+      "w": 176,
+      "h": 120,
+      "depth": 1.7
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-card-0-1",
+      "x": 800,
+      "y": 330,
+      "w": 176,
+      "h": 120,
+      "depth": 1.7
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-card-0-2",
+      "x": 996,
+      "y": 330,
+      "w": 176,
+      "h": 120,
+      "depth": 1.7
+    },
+    {
+      "kind": "plate",
+      "name": "v2-row-0",
+      "x": 800,
+      "y": 313,
+      "w": 760,
+      "h": 190,
+      "depth": 1.75,
+      "noMat": true
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-row-prev-0",
+      "x": 468,
+      "y": 330,
+      "w": 44,
+      "h": 44,
+      "depth": 1.69,
+      "disabled": true
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-row-next-0",
+      "x": 1132,
+      "y": 330,
+      "w": 44,
+      "h": 44,
+      "depth": 1.69,
+      "disabled": false
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-card-1-0",
+      "x": 604,
+      "y": 540,
+      "w": 176,
+      "h": 120,
+      "depth": 1.7
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-card-1-1",
+      "x": 800,
+      "y": 540,
+      "w": 176,
+      "h": 120,
+      "depth": 1.7
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-card-1-2",
+      "x": 996,
+      "y": 540,
+      "w": 176,
+      "h": 120,
+      "depth": 1.7
+    },
+    {
+      "kind": "plate",
+      "name": "v2-row-1",
+      "x": 800,
+      "y": 523,
+      "w": 760,
+      "h": 190,
+      "depth": 1.75,
+      "noMat": true
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-row-prev-1",
+      "x": 468,
+      "y": 540,
+      "w": 44,
+      "h": 44,
+      "depth": 1.69,
+      "disabled": true
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-row-next-1",
+      "x": 1132,
+      "y": 540,
+      "w": 44,
+      "h": 44,
+      "depth": 1.69,
+      "disabled": false
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-card-2-0",
+      "x": 604,
+      "y": 750,
+      "w": 176,
+      "h": 120,
+      "depth": 1.7
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-card-2-1",
+      "x": 800,
+      "y": 750,
+      "w": 176,
+      "h": 120,
+      "depth": 1.7
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-card-2-2",
+      "x": 996,
+      "y": 750,
+      "w": 176,
+      "h": 120,
+      "depth": 1.7
+    },
+    {
+      "kind": "plate",
+      "name": "v2-row-2",
+      "x": 800,
+      "y": 733,
+      "w": 760,
+      "h": 190,
+      "depth": 1.75,
+      "noMat": true
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-row-prev-2",
+      "x": 468,
+      "y": 750,
+      "w": 44,
+      "h": 44,
+      "depth": 1.69,
+      "disabled": true
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-row-next-2",
+      "x": 1132,
+      "y": 750,
+      "w": 44,
+      "h": 44,
+      "depth": 1.69,
+      "disabled": false
+    }
+  ],
+  "contrast": {
+    "scrim": {
+      "fill": "#0B4566",
+      "alpha": 0.75,
+      "strip": "#0B4566",
+      "text": "#F6F9FC",
+      "mutedText": "#B4C5CF",
+      "check": "#FFD978",
+      "checkOff": "#A6BAC6"
+    },
+    "worstWhite": [
+      72,
+      116,
+      141
+    ],
+    "titleWorstCase": 4.779455636939126,
+    "sets": [
+      {
+        "id": "aqua",
+        "surface": 9.660286102000924,
+        "secondary": 5.749248527878999,
+        "arrow": 9.660286102000924
+      },
+      {
+        "id": "aero-white",
+        "surface": 9.660286102000924,
+        "secondary": 5.893544999668692,
+        "arrow": 9.660286102000924
+      },
+      {
+        "id": "winter",
+        "surface": 10.031243208698683,
+        "secondary": 7.4741872124609685,
+        "arrow": 16.18499929923005
+      },
+      {
+        "id": "newyear",
+        "surface": 14.633213504244267,
+        "secondary": 8.322704506077889,
+        "arrow": 14.633213504244267
+      },
+      {
+        "id": "aero",
+        "surface": 9.660286102000924,
+        "secondary": 5.749248527878999,
+        "arrow": 9.660286102000924
+      }
+    ]
+  },
+  "animation": "Actual Christmas-light canvas changes over420ms; normal Pause twinkle control stops changes over240ms",
+  "results": [
+    {
+      "viewport": "desktop",
+      "id": "winter",
+      "border": "christmas-lights",
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round2/desktop-winter-christmas-lights.png",
+      "images": [
+        {
+          "id": "aqua",
+          "url": "http://127.0.0.1:40787/environments/aqua-sea.png",
+          "width": 1280,
+          "height": 800
+        },
+        {
+          "id": "winter",
+          "url": "http://127.0.0.1:40787/environments/winter-panorama.webp",
+          "width": 4096,
+          "height": 2048
+        }
+      ],
+      "pixels": [
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        }
+      ],
+      "backgrounds": [
+        "url(\"http://127.0.0.1:40787/environments/aqua-sea.png\")",
+        "url(\"http://127.0.0.1:40787/environments/winter-panorama.webp\")"
+      ]
+    },
+    {
+      "viewport": "desktop",
+      "id": "winter",
+      "border": "peppermint",
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round2/desktop-winter-peppermint.png",
+      "images": [
+        {
+          "id": "aqua",
+          "url": "http://127.0.0.1:40787/environments/aqua-sea.png",
+          "width": 1280,
+          "height": 800
+        },
+        {
+          "id": "winter",
+          "url": "http://127.0.0.1:40787/environments/winter-panorama.webp",
+          "width": 4096,
+          "height": 2048
+        }
+      ],
+      "pixels": [
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        }
+      ],
+      "backgrounds": [
+        "url(\"http://127.0.0.1:40787/environments/aqua-sea.png\")",
+        "url(\"http://127.0.0.1:40787/environments/winter-panorama.webp\")"
+      ]
+    },
+    {
+      "viewport": "desktop",
+      "id": "newyear",
+      "border": "gold-sparkle",
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round2/desktop-newyear-gold-sparkle.png",
+      "images": [
+        {
+          "id": "aqua",
+          "url": "http://127.0.0.1:40787/environments/aqua-sea.png",
+          "width": 1280,
+          "height": 800
+        },
+        {
+          "id": "newyear",
+          "url": "http://127.0.0.1:40787/environments/newyear-harbour.webp",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "pixels": [
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        }
+      ],
+      "backgrounds": [
+        "url(\"http://127.0.0.1:40787/environments/aqua-sea.png\")",
+        "url(\"http://127.0.0.1:40787/environments/newyear-harbour.webp\")"
+      ]
+    },
+    {
+      "viewport": "desktop",
+      "id": "newyear",
+      "border": "confetti",
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round2/desktop-newyear-confetti.png",
+      "images": [
+        {
+          "id": "aqua",
+          "url": "http://127.0.0.1:40787/environments/aqua-sea.png",
+          "width": 1280,
+          "height": 800
+        },
+        {
+          "id": "newyear",
+          "url": "http://127.0.0.1:40787/environments/newyear-harbour.webp",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "pixels": [
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        }
+      ],
+      "backgrounds": [
+        "url(\"http://127.0.0.1:40787/environments/aqua-sea.png\")",
+        "url(\"http://127.0.0.1:40787/environments/newyear-harbour.webp\")"
+      ]
+    },
+    {
+      "viewport": "desktop",
+      "id": "aero",
+      "border": "white-lacquer",
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round2/desktop-aero-white-lacquer.png",
+      "images": [
+        {
+          "id": "aero",
+          "url": "http://127.0.0.1:40787/environments/aero-panorama.jpg",
+          "width": 4096,
+          "height": 2048
+        },
+        {
+          "id": "aero",
+          "url": "http://127.0.0.1:40787/environments/aero-panorama.jpg",
+          "width": 4096,
+          "height": 2048
+        }
+      ],
+      "pixels": [
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        }
+      ],
+      "backgrounds": [
+        "url(\"http://127.0.0.1:40787/environments/aero-panorama.jpg\")",
+        "url(\"http://127.0.0.1:40787/environments/aero-panorama.jpg\")"
+      ]
+    },
+    {
+      "viewport": "desktop",
+      "id": "aero",
+      "border": "chrome-cobalt",
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round2/desktop-aero-chrome-cobalt.png",
+      "images": [
+        {
+          "id": "aero",
+          "url": "http://127.0.0.1:40787/environments/aero-panorama.jpg",
+          "width": 4096,
+          "height": 2048
+        },
+        {
+          "id": "aero",
+          "url": "http://127.0.0.1:40787/environments/aero-panorama.jpg",
+          "width": 4096,
+          "height": 2048
+        }
+      ],
+      "pixels": [
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        }
+      ],
+      "backgrounds": [
+        "url(\"http://127.0.0.1:40787/environments/aero-panorama.jpg\")",
+        "url(\"http://127.0.0.1:40787/environments/aero-panorama.jpg\")"
+      ]
+    },
+    {
+      "viewport": "phone",
+      "id": "winter",
+      "border": "christmas-lights",
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round2/phone-winter-christmas-lights.png",
+      "images": [
+        {
+          "id": "aqua",
+          "url": "http://127.0.0.1:40787/environments/aqua-sea.png",
+          "width": 1280,
+          "height": 800
+        },
+        {
+          "id": "winter",
+          "url": "http://127.0.0.1:40787/environments/winter-panorama.webp",
+          "width": 4096,
+          "height": 2048
+        }
+      ],
+      "pixels": [
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        }
+      ],
+      "backgrounds": [
+        "url(\"http://127.0.0.1:40787/environments/aqua-sea.png\")",
+        "url(\"http://127.0.0.1:40787/environments/winter-panorama.webp\")"
+      ]
+    },
+    {
+      "viewport": "phone",
+      "id": "winter",
+      "border": "peppermint",
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round2/phone-winter-peppermint.png",
+      "images": [
+        {
+          "id": "aqua",
+          "url": "http://127.0.0.1:40787/environments/aqua-sea.png",
+          "width": 1280,
+          "height": 800
+        },
+        {
+          "id": "winter",
+          "url": "http://127.0.0.1:40787/environments/winter-panorama.webp",
+          "width": 4096,
+          "height": 2048
+        }
+      ],
+      "pixels": [
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        }
+      ],
+      "backgrounds": [
+        "url(\"http://127.0.0.1:40787/environments/aqua-sea.png\")",
+        "url(\"http://127.0.0.1:40787/environments/winter-panorama.webp\")"
+      ]
+    },
+    {
+      "viewport": "phone",
+      "id": "newyear",
+      "border": "gold-sparkle",
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round2/phone-newyear-gold-sparkle.png",
+      "images": [
+        {
+          "id": "aqua",
+          "url": "http://127.0.0.1:40787/environments/aqua-sea.png",
+          "width": 1280,
+          "height": 800
+        },
+        {
+          "id": "newyear",
+          "url": "http://127.0.0.1:40787/environments/newyear-harbour.webp",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "pixels": [
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        }
+      ],
+      "backgrounds": [
+        "url(\"http://127.0.0.1:40787/environments/aqua-sea.png\")",
+        "url(\"http://127.0.0.1:40787/environments/newyear-harbour.webp\")"
+      ]
+    },
+    {
+      "viewport": "phone",
+      "id": "newyear",
+      "border": "confetti",
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round2/phone-newyear-confetti.png",
+      "images": [
+        {
+          "id": "aqua",
+          "url": "http://127.0.0.1:40787/environments/aqua-sea.png",
+          "width": 1280,
+          "height": 800
+        },
+        {
+          "id": "newyear",
+          "url": "http://127.0.0.1:40787/environments/newyear-harbour.webp",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "pixels": [
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        }
+      ],
+      "backgrounds": [
+        "url(\"http://127.0.0.1:40787/environments/aqua-sea.png\")",
+        "url(\"http://127.0.0.1:40787/environments/newyear-harbour.webp\")"
+      ]
+    },
+    {
+      "viewport": "phone",
+      "id": "aero",
+      "border": "white-lacquer",
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round2/phone-aero-white-lacquer.png",
+      "images": [
+        {
+          "id": "aero",
+          "url": "http://127.0.0.1:40787/environments/aero-panorama.jpg",
+          "width": 4096,
+          "height": 2048
+        },
+        {
+          "id": "aero",
+          "url": "http://127.0.0.1:40787/environments/aero-panorama.jpg",
+          "width": 4096,
+          "height": 2048
+        }
+      ],
+      "pixels": [
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        }
+      ],
+      "backgrounds": [
+        "url(\"http://127.0.0.1:40787/environments/aero-panorama.jpg\")",
+        "url(\"http://127.0.0.1:40787/environments/aero-panorama.jpg\")"
+      ]
+    },
+    {
+      "viewport": "phone",
+      "id": "aero",
+      "border": "chrome-cobalt",
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style-round2/phone-aero-chrome-cobalt.png",
+      "images": [
+        {
+          "id": "aero",
+          "url": "http://127.0.0.1:40787/environments/aero-panorama.jpg",
+          "width": 4096,
+          "height": 2048
+        },
+        {
+          "id": "aero",
+          "url": "http://127.0.0.1:40787/environments/aero-panorama.jpg",
+          "width": 4096,
+          "height": 2048
+        }
+      ],
+      "pixels": [
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        },
+        {
+          "title": [
+            22,
+            84,
+            111,
+            255
+          ],
+          "footer": [
+            11,
+            69,
+            102,
+            255
+          ]
+        }
+      ],
+      "backgrounds": [
+        "url(\"http://127.0.0.1:40787/environments/aero-panorama.jpg\")",
+        "url(\"http://127.0.0.1:40787/environments/aero-panorama.jpg\")"
+      ]
+    }
+  ],
+  "errors": [],
+  "scope": "Actual static review-page browser checks; raw panoramas are illustrative crops, not game camera or WebXR/physical/golden/theme approval."
+}

@@ -1,26 +1,34 @@
-# Theme panel style mockups
+# Theme panel style mockups — round 2
 
-This static review page proposes Home v2 finishes for Winter Holidays, New Year's and Frutiger Aero beside an Aqua reference. It does not change the game or imply approval of a finished theme. No additional January themes were approved in the source plans.
+This review page proposes borders for the shared Home v2 panel, shown on existing theme scenery. It does not change the game or approve a final theme, shader, performance result or game golden.
 
-## Shared structure
+## What to compare
 
-Layouts supplied branch `menu-layouts`, commit `25d86124350f47f81d7646d5328d8ebcd0df9e41`, from the separate `aerobeat-web-assembly-menu-layouts` worktree. Source: `design/menu-layouts/src/screens-home-v2.js`, `workouts()` and `chevron()`; material and text helpers: `src/kit.js`. `panel.js` retains its common centre-panel, row, card and arrow geometry for every style. This page is a representative static panel, not the full interactive Home screen or a WebXR renderer.
+- Aqua: glass-bubble reference.
+- Winter Holidays: twinkling Christmas lights or peppermint candy.
+- New Year's: gold sparkle or coloured confetti.
+- Frutiger Aero: white glossy edge or chrome/cobalt. **Original white** and **Current dark (Home v2)** sit side by side on the same Aero environment. Aqua remains available below.
 
-Only colours, border treatment and material finish vary. All text and icons have opaque contrast backings. Common scenic cover artwork contains no people or animals. Aqua Sans is TeX Gyre Heros, bundled under the adjacent GUST font license.
+The two Aero fills are Layouts' shared Light/Dark Home token sets, not a claim about the chronological history of the Aero shader. Coordinator434 clarified this comparison for Derrick on December4 at19:09. Borders are newly proposed canvas illustrations, not existing game materials. Only Christmas lights animate; Pause twinkle and reduced-motion preference stop the animation.
 
-## Style sources
+## Source and fixed structure
 
-`styles.js` uses existing theme palette colours:
+`panel.js` retains Layouts'19part geometry from `menu-layouts@25d86124350f47f81d7646d5328d8ebcd0df9e41`, `design/menu-layouts/src/screens-home-v2.js`, `workouts()`/`chevron()` and `src/kit.js`. Every palette and border uses the same760×650 panel, nine176×120 cards, three title plates and six44×44 arrows. Border decoration stays inside the original10px edge, clear of the arrows and text.
 
-- Aqua: `aerobeat-theme-frutiger-aqua/src/palette.js`; ink `#0B4566`, cloud `#F6F9FC`, sunlight `#FFD978`.
-- Winter Holidays: `aerobeat-theme-winter-holidays/src/palette.js`, `src/shaders.js` and README. Deep-blue frost, snow-white rim and warm gold. The content backing is opaque, unlike a scene-sampling shader.
-- New Year's: `aerobeat-theme-new-years/src/palette.js` and `src/art.js`. Champagne mat, midnight ink and gold outline. The rectangular Home structure stays unchanged; this does not reintroduce bubble geometry.
-- Frutiger Aero: `aerobeat-theme-frutiger-aero/src/palette.js`, `src/shaders.js`, `src/parts.js` and README. Cloud mat/cobalt ink with a light blue-tinted rim. The opaque cloud mat is a proposal for this shared panel: it does not claim the old translucent white-on-glass text passed contrast. No rejected dark text blobs or heavy navy bands are added.
+Current shared paint comes from Layouts `eb43f51741c951a901cc9048802691b78c498463`, `src/palette.js` and its `COVER_SCRIM`:
 
-Source styles are approved directions; these new Home adaptations still await Derrick's review. Materials here are static illustrative finishes, not new game shaders or physical/performance evidence.
+- Light Home fill `#F6F9FC`, ink `#0B4566`; Dark fill `#0B4566`, ink `#F6F9FC`.
+- Every card has the same translucent dark cover layer: `#0B4566` at75%, title/owner ink `#F6F9FC`, opaque dark footer. It never follows the theme's lighter mat.
+- Worst-case white cover art gives4.811:1 analytic title contrast. The browser check conservatively rounds the backing brighter and verifies at least4.5:1. This is not a claim that antialiased glyph edges themselves have that contrast.
 
-## Validation and publishing
+Winter and New Year's retain their existing theme palette direction. No extra January themes, humans, animals or developer text are introduced. Common abstract cover art avoids character imagery. Aqua Sans is TeX Gyre Heros under the bundled GUST font license.
 
-Serve this folder as ordinary static files. No build or dependency installation is required. The parent-owned browser check lives outside the public folder at `tools/theme-panel-style-check.mjs`; it exercises every theme, checks layout parity/contrast, records desktop and phone screenshots and verifies the Index link. Screenshots are review evidence, not accepted game goldens.
+## Real backgrounds and limits
 
-Publisher: bsgen Lead6364, after Coordinator434's GO. Requested target: `/review/theme-panels/`; review-index button: **Theme panel styles**. Only this static folder and that additive index button are in scope. Publication must not overwrite Home v2, the game, or other review pages.
+`environments.js` selects actual existing theme assets. Aqua and New Year's use clean rendered scenery captures. Winter and Aero use their actual current approved panoramas, displayed as static crops rather than spherical camera renders. This is real theme imagery, not camera-projection parity with the game. Exact asset origins and known capture limitations are in `environments/README.md`; no new panorama was generated. Both Aero panels use the same image and framing.
+
+## Validation and publication
+
+No build or dependency install is needed. The existing checker is `node tools/theme-panel-style-check.mjs` from the owning repo. It drives all six border selections on desktop/phone, asserts unchanged geometry and universal dark card paint, checks title contrast over worst-case art, observes real twinkle/pause, verifies actual background images and captures twelve screenshots. With `THEME_PANEL_URL` it also follows the public panel→Index→Theme panel styles→panel journey. Evidence is review-page proof, not installed-game or physical-device acceptance.
+
+Sole publisher: bsgen Lead6364. Same target `/review/theme-panels/`, same **Theme panel styles** index entry. Publish only this static closure; do not overwrite Home v2, the game, or other review pages. README files are source documentation and need not be public.
