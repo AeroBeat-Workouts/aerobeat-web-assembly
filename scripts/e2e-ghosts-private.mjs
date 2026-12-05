@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { installGhostXrRecordingDriver, exportCurrentGhostRecording } from './ghosts-recording-driver.mjs';
+import { installGhostFrameObserver } from './ghosts-frame-observer.mjs';
 import { isExpectedReadPixelsWarning, isExpectedPlaycanvasMeshWarning, isExpectedColliderOverlayVertexWarning } from './readpixels-console-policy.js';
 
 const arg = name => {
@@ -37,7 +38,7 @@ const snap = async name => {
   const s = g.graph.gameplay.getSnapshot(), r = g.graph.renderer, a = r.ghostActor, d = window.__xrDevice;
   const v = p => p ? { x: p.x, y: p.y, z: p.z, ...('w' in p ? { w: p.w } : {}) } : null;
   const entity = p => ({ name: p.name, p: v(p.getLocalPosition()), q: v(p.getLocalRotation()) });
-  return { state: s.session.state, purpose: s.session.purpose, songMs: s.session.timelinePositionMs, clock: g.graph.audio.getClockSnapshot(), score: s.scorePartitions?.[0]?.score ?? null, judgements: s.judgements.length, input: g.sessionInputKind, packageId: g.graph.content.getSnapshot().packageId, variant: g.graph.content.getSnapshot().selectedVariant, key: g.ghostRunKey, eligible: g.ghostRunEligible, dirty: g.adaptiveContentDirty, setup: g.activeSessionSetup, ghostMode: g.ghost.mode, ghostStatus: g.ghost.status, ghost: a?.describe(), wrists: a?.wrists?.map(entity), head: a?.parts?.filter(p => p.name === 'ghost-head').map(entity), equipment: g.currentEquipmentPoses, device: { head: { p: v(d.position), q: v(d.quaternion) }, hands: Object.fromEntries(['left', 'right'].map(h => [h, { p: v(d.controllers[h].position), q: v(d.controllers[h].quaternion) }])) }, lastError: g.lastError?.message ?? null, route: window.__integration.round5.route, screen: window.__integration.menu.screen.id };
+  return { ghostFrameTrace: window.__ghostFrameObservation?.trace ?? [], ghostFrameObservationCalls: window.__ghostFrameObservation?.calls ?? 0, state: s.session.state, purpose: s.session.purpose, songMs: s.session.timelinePositionMs, clock: g.graph.audio.getClockSnapshot(), score: s.scorePartitions?.[0]?.score ?? null, judgements: s.judgements.length, input: g.sessionInputKind, packageId: g.graph.content.getSnapshot().packageId, variant: g.graph.content.getSnapshot().selectedVariant, key: g.ghostRunKey, eligible: g.ghostRunEligible, dirty: g.adaptiveContentDirty, setup: g.activeSessionSetup, ghostMode: g.ghost.mode, ghostStatus: g.ghost.status, ghost: a?.describe(), wrists: a?.wrists?.map(entity), head: a?.parts?.filter(p => p.name === 'ghost-head').map(entity), equipment: g.currentEquipmentPoses, device: { head: { p: v(d.position), q: v(d.quaternion) }, hands: Object.fromEntries(['left', 'right'].map(h => [h, { p: v(d.controllers[h].position), q: v(d.controllers[h].quaternion) }])) }, lastError: g.lastError?.message ?? null, route: window.__integration.round5.route, screen: window.__integration.menu.screen.id };
  });
  result.snapshots.push({ name, ...value }); return value;
 };
@@ -148,6 +149,7 @@ with zipfile.ZipFile(sys.argv[1],'w',zipfile.ZIP_DEFLATED) as z:
  await page.waitForFunction(() => window.__integration?.game?.graph && !document.querySelector('[data-role=ghost-review-import]')?.disabled, null, { timeout: 180000 });
  result.build = await page.evaluate(() => ({ build: window.__integration.build, theme: window.__integration.registry.current().id, modules: [...document.querySelectorAll('script[type=module][src]')].map(e => e.src) }));
  check('normal shared Aqua host and default personal best, no bundled library', await game.evaluate(g => g.ghost.mode === 'personal_best' && g.libraryView.collections.length === 0) && result.build.theme === 'frutiger-aqua', result.build);
+ check('passive facade and actor observers installed before native Play', await game.evaluate(installGhostFrameObserver));
  await shot('private-ready');
  // HTML controls are user-reachable only while flat, never in immersive XR.
  check('flat page controls before XR', await page.evaluate(() => !window.__integration.menu.xr.active));
@@ -241,7 +243,10 @@ with zipfile.ZipFile(sys.argv[1],'w',zipfile.ZIP_DEFLATED) as z:
 } catch (error) {
  result.failure = { message: error.message, stack: error.stack }; process.exitCode = 1;
  console.error(`FAIL ${error.message}`);
- if (page) { try { if (game) await snap('failure'); await shot('failure'); } catch {} }
+ if (page) {
+  try { result.failure.ghostFrameTrace = await page.evaluate(() => window.__ghostFrameObservation?.trace ?? []); } catch {}
+  try { if (game) await snap('failure'); await shot('failure'); } catch {}
+ }
 } finally {
  if (page) await page.evaluate(() => clearInterval(window.__ghostSwingTimer)).catch(() => {});
  if (context) await context.close();

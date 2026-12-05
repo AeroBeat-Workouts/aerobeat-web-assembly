@@ -4,8 +4,8 @@
 // Generated references have no known lens. Lock this reasoned camera, no search.
 const camera = { calibration:2, projection:'perspective', position:[0,1.65,-7], target:[0,1.65,0], fov:30, width:1024, height:1024 };
 export const cameras = { flow:camera, boxing:camera };
-export const defaultProfile = { flowElbow:.60, flowWrist:.90, kneeSpread:.55, flowPelvisY:1.53, boxingPelvisY:1.59, flowLeftFootYaw:.55, flowRightFootYaw:1.30, boxingLeftFootYaw:1.10, boxingRightFootYaw:1.30, flowShoulderY:2.44, boxingShoulderY:2.58, boxingElbowY:2.155, boxingWristY:2.51 };
-export const defaultAnatomy = { headWidth:1,headHeight:1,chestWidth:1,waistWidth:1,hipWidth:1,armRadius:1,thighRadius:1,calfRadius:1,footWidth:1,footLength:1,kneeRadius:1,shoulderCapHeight:1 };
+export const defaultProfile = { flowElbow:.60, flowElbowY:1.94, flowWrist:.90, kneeSpread:.55, flowPelvisY:1.53, boxingPelvisY:1.59, flowFootStagger:.30, flowLeftFootYaw:1.05, flowRightFootYaw:1.30, boxingLeftFootYaw:1.10, boxingRightFootYaw:1.30, flowShoulderY:2.44, boxingShoulderY:2.58, boxingElbowY:2.155, boxingWristY:2.51 };
+export const defaultAnatomy = { headWidth:1,headHeight:1,chestWidth:1,waistWidth:1,hipWidth:1,armRadius:1,thighRadius:1,calfRadius:1,footWidth:1,footLength:1,kneeRadius:1,shoulderCapHeight:1,trapeziusRadius:1 };
 export const names = ['head','neck','torso','hips','left-thigh','left-shin','left-foot','right-thigh','right-shin','right-foot','left-upper-arm','left-forearm','left-hand','right-upper-arm','right-forearm','right-hand'];
 export function fixtureBones(pc, mode, input = {}, surface) {
   const p = { ...defaultProfile, ...input }, bones = names.map(name => new pc.Entity(`fit-${name}`));
@@ -25,12 +25,13 @@ export function fixtureBones(pc, mode, input = {}, surface) {
     const sign=side===0?-1:1, leg=side===0?4:7, arm=side===0?10:13;
     const hip=[sign*.20,pelvis[1]-.10,0], kneeX=sign*p.kneeSpread, kneeZ=box?-.08:-.16;
     const knee=[kneeX,hip[1]-Math.sqrt(Math.max(.01,.64**2-(kneeX-hip[0])**2-kneeZ**2)),kneeZ];
-    const ankleX=sign*(box?.70:.57), ankle=[ankleX,knee[1]-Math.sqrt(Math.max(.01,.72**2-(ankleX-kneeX)**2-kneeZ**2)),0];
+    const ankleX=sign*(box?.70:.57), ankleZ=!box&&side===0?-p.flowFootStagger:0;
+    const ankle=[ankleX,knee[1]-Math.sqrt(Math.max(.01,.72**2-(ankleX-kneeX)**2-(ankleZ-kneeZ)**2)),ankleZ];
     limb(leg,hip,knee,size(leg)[0],size(leg)[2]); limb(leg+1,knee,ankle,size(leg+1)[0],size(leg+1)[2]);
     // Camera sees anatomical right on screen-left: its foot is more lateral.
     const footYaw=box?(side===0?p.boxingLeftFootYaw:p.boxingRightFootYaw):(side===0?p.flowLeftFootYaw:p.flowRightFootYaw);
-    pose(leg+2,[ankle[0]+sign*.07,ankle[1]-.14,-.10],size(leg+2),-sign*footYaw);
-    const shoulder=[sign*.39,box?p.boxingShoulderY:p.flowShoulderY,0], elbow=box?[sign*.57,p.boxingElbowY,-.30]:[sign*p.flowElbow,1.94,0];
+    pose(leg+2,[ankle[0]+sign*.07,ankle[1]-.14,ankle[2]-.10],size(leg+2),-sign*footYaw);
+    const shoulder=[sign*.39,box?p.boxingShoulderY:p.flowShoulderY,0], elbow=box?[sign*.57,p.boxingElbowY,-.30]:[sign*p.flowElbow,p.flowElbowY,0];
     const wrist=box?[sign*.27,p.boxingWristY,-.45]:[sign*p.flowWrist,1.80,-.40];
     limb(arm,shoulder,elbow,size(arm)[0],size(arm)[2]); limb(arm+1,elbow,wrist,size(arm+1)[0],size(arm+1)[2]);
     pose(arm+2,wrist,size(arm+2));
