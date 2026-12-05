@@ -8,7 +8,7 @@ import { fixtureBones, fixtureEquipment, cameras, skinSurface } from './ghosts-f
 const canvas=document.querySelector('#fit');
 const app=new pc.Application(canvas,{graphicsDeviceOptions:{alpha:false,antialias:false,preserveDrawingBuffer:true}});
 app.graphicsDevice.maxPixelRatio=1;app.setCanvasResolution(pc.RESOLUTION_FIXED,1024,1024);
-const camera=new pc.Entity('fit-camera');camera.addComponent('camera',{projection:pc.PROJECTION_ORTHOGRAPHIC,orthoHeight:1.875,nearClip:.01,farClip:30,clearColor:new pc.Color(0,0,0,1)});app.root.addChild(camera);
+const camera=new pc.Entity('fit-camera');camera.addComponent('camera',{projection:pc.PROJECTION_PERSPECTIVE,fov:30,nearClip:.01,farClip:30,clearColor:new pc.Color(0,0,0,1)});app.root.addChild(camera);
 const root=new pc.Entity('actual-production-skin');app.root.addChild(root);
 let body=null,bones=[],equipment=[];
 const solid=new pc.StandardMaterial();solid.diffuse=new pc.Color(0,0,0);solid.emissive=new pc.Color(1,1,1);solid.useLighting=false;solid.update();app.start();
@@ -21,7 +21,7 @@ async function render(mode,profile={anatomy:{},pose:{}}) {
   alignGhostLegFrames(bones[7],bones[8],bones[9]);
   body=new GhostBodyRender(app.graphicsDevice,root,app,surface);body.setSolidMask(true);
   equipment=fixtureEquipment(pc,bones,mode).map(e=>{const mesh=new pc.Mesh(app.graphicsDevice);mesh.setPositions(e.geometry.positions);mesh.setNormals(e.geometry.normals);mesh.setIndices(e.geometry.indices);mesh.update(pc.PRIMITIVE_TRIANGLES);e.entity.addComponent('render',{meshInstances:[new pc.MeshInstance(mesh,solid,e.entity)]});root.addChild(e.entity);return{entity:e.entity,mesh};});
-  const c=cameras[mode];camera.setPosition(...c.position);camera.lookAt(...c.target);camera.camera.orthoHeight=c.orthoHeight;
+  const c=cameras[mode];camera.setPosition(...c.position);camera.lookAt(...c.target);camera.camera.fov=c.fov;
   body.update(bones,1);app.renderNextFrame=true;await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);
   // Inspect the REAL uploaded mesh, not a stand-in or assumption about buffer packing.
   const mesh=body.meshes[0],positions=[],indices=[],joints=[],weights=[];

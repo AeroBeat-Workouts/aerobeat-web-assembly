@@ -9,13 +9,21 @@ import { captureGhostCanvasMotion, captureGhostNativeFrameProfile, isExpectedGho
 import { installGhostXrRecordingDriver, exportCurrentGhostRecording } from './ghosts-recording-driver.mjs';
 import { judgeToPresentationPoint } from '@aerobeat/web-contracts/equipment-contracts';
 
-// QA-only observer: forward the original call unchanged, then retain its supplied
-// normalized frame in this page only. No playback, clocks, inputs or app API added.
+// Passive page-local observers. Forward exact original arguments/return values;
+// retain only the latest normalized frame and 64 compact facade calls, never inputs.
 function installGhostFrameObserver(g){
- const actor=g.graph.renderer.ghostActor,observation={actor,calls:0,lastFrame:null};
- if(typeof actor?.setFrame!=='function')return false;
- const original=actor.setFrame;
+ const renderer=g.graph.renderer,actor=renderer.ghostActor;
+ if(window.__ghostFrameObservation?.renderer===renderer)return true;
+ if(typeof actor?.setFrame!=='function'||typeof renderer.setGhostFrame!=='function')return false;
+ const observation={renderer,actor,calls:0,lastFrame:null,trace:[]};
+ const original=actor.setFrame,forward=renderer.setGhostFrame;
  actor.setFrame=function(...args){const result=Reflect.apply(original,this,args);if(this===actor){observation.lastFrame=args[2];observation.calls++;}return result;};
+ renderer.setGhostFrame=function(value){
+  const s=g.graph.gameplay.getSnapshot().session;
+  const row={observedAtMs:performance.now(),songMs:s.timelinePositionMs,state:s.state,purpose:s.purpose,menuOpen:g.menuOpen,nullFrame:value==null,opacity:value?.opacity??null,device:!!this.app?.graphicsDevice,deviceLost:!!this.app?.graphicsDevice?.contextLost,contextLost:!!this.contextLost,destroyed:!!this.destroyed,parked:!!this.hosted?.parked};
+  try{return Reflect.apply(forward,this,arguments);}
+  finally{row.visible=!!this.ghostActor?.visible;observation.trace.push(row);if(observation.trace.length>64)observation.trace.shift();}
+ };
  window.__ghostFrameObservation=observation;return true;
 }
 
@@ -36,12 +44,14 @@ function compareGhostEquipment(frame,wrists,parts){
   const handCenter={x:root.x+d*(1-2*(q.y*q.y+q.z*q.z)),y:root.y+d*2*(q.x*q.y+q.w*q.z),z:root.z+d*2*(q.x*q.z-q.w*q.y)};
   return {role:p.role,complete:true,expected:{root,q,scale:p.scale,handCenter},actual:{root:tool.p,q:tool.q,scale:tool.scale,handCenter:hand.p,handQ:hand.q},rootErrorWU:distance(root,tool.p),quaternionError:quaternionError(q,tool.q),scaleError:Math.max(...['x','y','z'].map(k=>Math.abs(tool.scale[k]-p.scale))),handCenterErrorWU:distance(handCenter,hand.p),handQuaternionError:quaternionError(q,hand.q),...(frame.mode==='flow'?{handHiltCenterErrorWU:distance(hand.world,hilt.world)}:{})};
  });
- return {observed:true,mode:frame.mode,complete:tools.every(t=>t.complete),tools};
+ const head=parts.find(p=>p.name==='ghost-head'),projectedHead=frame.head?judgeToPresentationPoint(frame.head):null;
+ const headBoundary=head&&projectedHead?{positionErrorWU:distance({...projectedHead,z:frame.head.z},head.p),quaternionError:frame.head.orientation?quaternionError(frame.head.orientation,head.q):0}:null;
+ return {observed:true,mode:frame.mode,complete:tools.every(t=>t.complete),tools,head:headBoundary};
 }
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const flag = name => process.argv.includes(`--${name}`);
 if (flag('help')) {
- console.log('Parent-owned remote browser only: AEROBEAT_E2E_BROWSER_WS=<Playwright WS> node scripts/e2e-ghosts-ingame.mjs --url=<normal-host-review-entry> --source=camera|xr|all --mode=flow|boxing|all --out=<dir> [--record-only --timeout=600000] [--require-fixed-limbs] [--entry-url=<existing-Ghosts-page>] [--ghost-style=particles|shader --motion-seconds=4] [--profile-seconds=8 (1832x1920 viewport, actual buffers reported)]');
+ console.log('Parent-owned remote browser only: AEROBEAT_E2E_BROWSER_WS=<Playwright WS> node scripts/e2e-ghosts-ingame.mjs --url=<normal-host-review-entry> --source=camera|xr|all --mode=flow|boxing|all --out=<dir> [--record-only --timeout=600000] [--require-fixed-limbs] [--require-follow-through] [--entry-url=<existing-Ghosts-page>] [--ghost-style=particles|shader --motion-seconds=4] [--profile-seconds=8 (1832x1920 viewport, actual buffers reported)]');
  console.log('Camera: browser must already have --use-fake-device-for-media-stream --use-fake-ui-for-media-stream --use-file-for-fake-video-capture=<whole-640x360.y4m>. The real 69.833333s/2095-frame human video loops during a 176s song; no frame holds. XR: scripted IWER poses through actual Play, not physical-headset evidence.');
  process.exit(0);
 }
@@ -51,7 +61,7 @@ const ghostStyle=arg('ghost-style'),motionSeconds=Number(arg('motion-seconds')??
 assert.ok(Number.isFinite(profileSeconds)&&profileSeconds>=0&&profileSeconds<=12,'--profile-seconds=0..12');
 assert.ok(ghostStyle===undefined||['particles','shader'].includes(ghostStyle),'--ghost-style=particles|shader');
 assert.ok(Number.isFinite(motionSeconds)&&motionSeconds>=0&&motionSeconds<=12,'--motion-seconds=0..12');
-assert.ok(!recordOnly||(!ghostStyle&&!motionSeconds&&!profileSeconds),'Comparison controls never affect recording-only input runs');
+assert.ok(!recordOnly||(!ghostStyle&&!motionSeconds&&!profileSeconds&&!flag('require-follow-through')),'Comparison controls never affect recording-only input runs');
 assert.ok(Number.isFinite(proofAfterMs)&&proofAfterMs>=0&&proofAfterMs<=150000,'Proof time must be an original naturally reached song time');
 assert.ok(url&&/^https?:\/\//u.test(url),'Supply actual --url');
 assert.ok(['camera','xr','all'].includes(source),'--source=camera|xr|all');
@@ -100,7 +110,7 @@ try {
     const movement=g.playMovementRecorder?.snapshot?.(),track=g.graph.video.getRetainedCameraStream()?.getVideoTracks()[0];
     const pose=g.graph.cv.getLatestPoseFrame?.(),observation=window.__ghostFrameObservation;
     const supplied=observation?.actor===a&&a?.visible?observation.lastFrame:null;
-    return {ghostFrameObservationCalls:observation?.calls??0,suppliedGhostEquipment:supplied?{mode:supplied.mode,opacity:supplied.opacity,equipmentPoses:supplied.equipmentPoses}:null,state:s.session.state,purpose:s.session.purpose,songMs:s.session.timelinePositionMs,clock:g.graph.audio.getClockSnapshot(),score:s.scorePartitions?.[0]?.score??0,judgements:s.judgements.length,inputKind:g.sessionInputKind,packageId:g.graph.content.getSnapshot().packageId,variant:g.graph.content.getSnapshot().selectedVariant,ghostKey:g.ghostRunKey,eligible:g.ghostRunEligible,adaptiveContentDirty:g.adaptiveContentDirty,ghostMode:g.ghost.mode,ghostStatus:g.ghost.status,ghost:r.describe().ghost,ghostPose:a?.parts?.map(entity)??[],wrists:a?.wrists?.map(entity)??[],ghostRoot:a?.root?entity(a.root):null,opacity:a?.material?.getParameter('u_opacity')?.data,bandSpacing:a?.material?.getParameter('u_bandSpacing')?.data,xr:r.describe().xr,viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},lastError:g.lastError?.message??null,cv:g.graph.cv.getStatus(),camera:track?{state:track.readyState,label:track.label}:null,menuCamera:{status:x.camera?.status,readyState:x.camera?.video?.readyState,poses:x.camera?.session?.cv.getStatus().poseFrameCount??0},measuredPose:pose?{timestampMs:pose.timestampMs,landmarks:pose.landmarks}:null,devicePose:window.__xrDevice?{head:{p:vec(window.__xrDevice.position),q:vec(window.__xrDevice.quaternion)},hands:Object.fromEntries(['left','right'].map(h=>[h,{p:vec(window.__xrDevice.controllers[h].position),q:vec(window.__xrDevice.controllers[h].quaternion)}]))}:null,equipment:g.currentEquipmentPoses,recording:g.sessionInputKind==='xr'?(g.xrCapture??g.lastXrCapture)?.describe?.():movement?{status:movement.status,complete:movement.complete,finalSessionState:movement.finalSessionState,tickCount:movement.tickCount,measuredFrames:movement.measuredFrames}:null};
+    return {ghostFrameObservationCalls:observation?.calls??0,ghostFrameTrace:observation?.trace??[],followTarget:a?.followTarget?.slice()??null,bodyFollow:a?.bodyFollow?{songMs:a.bodyFollow.songMs,position:a.bodyFollow.position.slice(),velocity:a.bodyFollow.velocity.slice()}:null,suppliedGhostEquipment:supplied?{mode:supplied.mode,opacity:supplied.opacity,head:supplied.head,equipmentPoses:supplied.equipmentPoses}:null,state:s.session.state,purpose:s.session.purpose,songMs:s.session.timelinePositionMs,clock:g.graph.audio.getClockSnapshot(),score:s.scorePartitions?.[0]?.score??0,judgements:s.judgements.length,inputKind:g.sessionInputKind,packageId:g.graph.content.getSnapshot().packageId,variant:g.graph.content.getSnapshot().selectedVariant,ghostKey:g.ghostRunKey,eligible:g.ghostRunEligible,adaptiveContentDirty:g.adaptiveContentDirty,ghostMode:g.ghost.mode,ghostStatus:g.ghost.status,ghost:r.describe().ghost,ghostPose:a?.parts?.map(entity)??[],wrists:a?.wrists?.map(entity)??[],ghostRoot:a?.root?entity(a.root):null,opacity:a?.material?.getParameter('u_opacity')?.data,bandSpacing:a?.material?.getParameter('u_bandSpacing')?.data,xr:r.describe().xr,viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},lastError:g.lastError?.message??null,cv:g.graph.cv.getStatus(),camera:track?{state:track.readyState,label:track.label}:null,menuCamera:{status:x.camera?.status,readyState:x.camera?.video?.readyState,poses:x.camera?.session?.cv.getStatus().poseFrameCount??0},measuredPose:pose?{timestampMs:pose.timestampMs,landmarks:pose.landmarks}:null,devicePose:window.__xrDevice?{head:{p:vec(window.__xrDevice.position),q:vec(window.__xrDevice.quaternion)},hands:Object.fromEntries(['left','right'].map(h=>[h,{p:vec(window.__xrDevice.controllers[h].position),q:vec(window.__xrDevice.controllers[h].quaternion)}]))}:null,equipment:g.currentEquipmentPoses,recording:g.sessionInputKind==='xr'?(g.xrCapture??g.lastXrCapture)?.describe?.():movement?{status:movement.status,complete:movement.complete,finalSessionState:movement.finalSessionState,tickCount:movement.tickCount,measuredFrames:movement.measuredFrames}:null};
    });
    const row={name,wallMs:Date.now(),...value,ghostEquipmentBoundary:compareGhostEquipment(value.suppliedGhostEquipment,value.wrists,value.ghostPose)};report.snapshots.push(row);return row;
   };
@@ -133,7 +143,8 @@ try {
    report.moduleScripts=await page.locator('script[type=module][src]').evaluateAll(n=>n.map(e=>e.src));
    await page.waitForFunction(()=>{const g=document.querySelector('aero-game');return g?.graph&&g.ghost?.mode==='personal_best'&&g.graph.content.getSnapshot().packageId==='ab-songpkg-bad-hatter-ebcf0c878055-easy'&&!g.pendingLibrarySelection;},null,{timeout:180000});
    await page.waitForFunction(()=>['setup','home'].includes(window.__integration?.round5.route)&&!window.__integration.menu.moving,null,{timeout:60000});
-   const ready=await snapshot('ready');check('bootstrap selects real chart without starting',ready.state!=='playing'&&!ready.lastError,ready);
+   check('passive facade and actor observers installed',await game.evaluate(installGhostFrameObserver));
+    const ready=await snapshot('ready');check('bootstrap selects real chart without starting',ready.state!=='playing'&&!ready.lastError,ready);
    const shell=await page.evaluate(()=>{const x=window.__integration,g=x.game;return{route:x.round5.route,gameControlsRetired:g.shadowRoot.querySelector('[data-role=menu-button]')?.getBoundingClientRect().width===0||getComputedStyle(document.getElementById('game')).visibility==='hidden'};});
    check('actual normal integration host owns review',shell.gameControlsRetired,shell);await shot('review-ready',ready);
    if(inputKind==='camera'){
@@ -198,7 +209,16 @@ try {
      const errors=['rootErrorWU','quaternionError','scaleError','handCenterErrorWU','handQuaternionError',...(mode==='flow'?['handHiltCenterErrorWU']:[])],tolerance=Object.fromEntries(errors.map(k=>[k,k.includes('Quaternion')||k==='quaternionError'?2e-5:1e-4]));
      report.ghostEquipmentPoseErrors={frameSamples:observed.length,setFrameCalls:next.ghostFrameObservationCalls,tolerance,max:Object.fromEntries(errors.map(k=>[k,Math.max(...observed.flatMap(s=>s.ghostEquipmentBoundary.tools.map(t=>t[k]??Infinity)))]))};
      check('supplied recorded equipment roots rotations and visible hands match actual actor transforms',observed.every(s=>s.ghostEquipmentBoundary.mode===mode&&s.ghostEquipmentBoundary.complete&&s.ghostEquipmentBoundary.tools.every(t=>errors.every(k=>Number.isFinite(t[k])&&t[k]<=tolerance[k]))),report.ghostEquipmentPoseErrors);
-     const names=next.ghostPose.filter(p=>p.enabled).map(p=>p.name);
+     if(flag('require-follow-through')){
+       const finite8=v=>Array.isArray(v)&&v.length===8&&v.every(Number.isFinite);
+       const follows=observed.filter(s=>finite8(s.followTarget)&&finite8(s.bodyFollow?.position)&&finite8(s.bodyFollow?.velocity)&&Number.isFinite(s.bodyFollow.songMs));
+       report.followThrough=follows.map(s=>({songMs:s.songMs,springMs:s.bodyFollow.songMs,lag:s.followTarget.map((v,i)=>v-s.bodyFollow.position[i]),velocity:s.bodyFollow.velocity}));
+       const movingHead=observed.some((s,i)=>i>0&&s.songMs>observed[i-1].songMs&&JSON.stringify(s.suppliedGhostEquipment.head)!==JSON.stringify(observed[i-1].suppliedGhostEquipment.head));
+       const movingWrists=observed.some((s,i)=>i>0&&s.songMs>observed[i-1].songMs&&JSON.stringify(s.suppliedGhostEquipment.equipmentPoses)!==JSON.stringify(observed[i-1].suppliedGhostEquipment.equipmentPoses));
+       check('naturally advancing original head and wrists drive nonzero inferred body lag',follows.length>=2&&movingHead&&movingWrists&&follows.at(-1).bodyFollow.songMs>follows[0].bodyFollow.songMs&&report.followThrough.some(s=>s.lag.some(v=>Math.abs(v)>1e-6)),report.followThrough);
+       check('follow-through leaves original raw head position and rotation authoritative',observed.every(s=>s.ghostEquipmentBoundary.head&&s.ghostEquipmentBoundary.head.positionErrorWU<=1e-4&&s.ghostEquipmentBoundary.head.quaternionError<=2e-5),observed.map(s=>({songMs:s.songMs,...s.ghostEquipmentBoundary.head})));
+      }
+      const names=next.ghostPose.filter(p=>p.enabled).map(p=>p.name);
     check('head torso hips legs and mode tools enabled (no fixed part count)', ['head','torso','hips','left-foot','right-foot'].every(n=>names.includes('ghost-'+n))&&['left','right'].every(h=>names.includes(`ghost-${h}-${mode==='flow'?'blade':'glove'}`)),names);
     report.limbLengthSamples=samples.map(s=>({songMs:s.songMs,limbs:s.ghostPose.filter(p=>/upper-arm|forearm/u.test(p.name)).map(p=>({name:p.name,length:p.scale.y}))}));
     if(flag('require-fixed-limbs')||next.ghost.presentationScale===1){
@@ -211,7 +231,9 @@ try {
     await page.waitForFunction(()=>document.querySelector('aero-game').graph.gameplay.getSnapshot().session.state==='paused_manual');
     await page.addStyleTag({content:'* { animation:none !important; transition:none !important; }'});
     const start=await snapshot('paused-start');await page.waitForTimeout(500);const end=await snapshot('paused-end');
-    check('manual pause freezes song-clock and rendered pose',Math.abs(end.songMs-start.songMs)<1&&!end.clock.playing&&JSON.stringify(start.ghostPose)===JSON.stringify(end.ghostPose));await shot(`${inputKind}-paused`,end);
+    check('manual pause freezes song-clock and rendered pose',Math.abs(end.songMs-start.songMs)<1&&!end.clock.playing&&JSON.stringify(start.ghostPose)===JSON.stringify(end.ghostPose));
+     if(flag('require-follow-through'))check('manual pause freezes exact bodyFollow position velocity and song clock across wall time',start.bodyFollow!==null&&end.songMs===start.songMs&&end.clock.positionSeconds===start.clock.positionSeconds&&!start.clock.playing&&!end.clock.playing&&end.wallMs-start.wallMs>=500&&JSON.stringify(start.bodyFollow)===JSON.stringify(end.bodyFollow),{start:{wallMs:start.wallMs,songMs:start.songMs,bodyFollow:start.bodyFollow},end:{wallMs:end.wallMs,songMs:end.songMs,bodyFollow:end.bodyFollow}});
+     await shot(`${inputKind}-paused`,end);
    }
    const final=await snapshot('final');report.expectedRequests=report.errors.filter(e=>isExpectedGhostMovieDecodeAbort(e,report.nativeMotion));report.errors=report.errors.filter(e=>!isExpectedGhostMovieDecodeAbort(e,report.nativeMotion));check('no actual game or browser errors',report.errors.length===0&&!final.lastError,report.errors);report.pass=true;
   }catch(error){failed=true;report.failure={message:error.message,stack:error.stack};console.error(`FAIL ${inputKind}/${mode}: ${error.message}`);try{await shot('failure',await snapshot('failure'));}catch{}}

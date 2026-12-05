@@ -16,15 +16,15 @@ async function main(){
  const out=resolve(v.out),refs=resolve(v['reference-root']);await assert.rejects(stat(out),{code:'ENOENT'},'New output directory required to preserve all prior iterations');
  const count=Number(v.iterations);assert.ok(Number.isInteger(count)&&count>=1&&count<=200);await mkdir(out,{recursive:true});
  const initial=v.profile?JSON.parse(await readFile(v.profile,'utf8')):{},seed=initial.bestProfile??initial;
- let best={anatomy:{...defaultAnatomy,...seed.anatomy},pose:{...defaultProfile,...seed.pose}},bestObjective=-Infinity,bestIteration=null;
+ let best={anatomy:{...defaultAnatomy,...seed.anatomy},pose:{...defaultProfile,...seed.pose}},bestObjective=-Infinity,bestTotal=-Infinity,bestIteration=null;
  const history=[],knobs=[...Object.keys(defaultAnatomy).map(key=>['anatomy',key]),...Object.keys(defaultProfile).map(key=>['pose',key])];
  for(let iteration=0;iteration<count;iteration++){
   const p=structuredClone(best);
-  if(iteration){const[group,key]=knobs[Math.floor((iteration-1)/2)%knobs.length],sign=iteration%2?1:-1,step=group==='anatomy'?.06:key==='footYaw'?.10:.035;
+  if(iteration){const[group,key]=knobs[Math.floor((iteration-1)/2)%knobs.length],sign=iteration%2?1:-1,step=group==='anatomy'?.06:key.endsWith('FootYaw')?.10:.035;
    p[group][key]+=sign*step;if(group==='anatomy')p[group][key]=Math.max(.75,Math.min(['footWidth','footLength','kneeRadius'].includes(key)?1.6:1.4,p[group][key]));
   }
   const dir=join(out,`iteration-${String(iteration).padStart(3,'0')}`);await mkdir(dir);const profile=join(dir,'profile.json');await writeFile(profile,JSON.stringify(p,null,2)+'\n');
-  const entry={iteration,profile:p,backend:'ACTUAL production GPU pipeline ONLY',referenceMasksApproved:!!v['approved-reference-masks'],cameraLock:'v1 fixed1024² front orthographic; no camera parameters searched'};
+  const entry={iteration,profile:p,backend:'ACTUAL production GPU pipeline ONLY',referenceMasksApproved:!!v['approved-reference-masks'],cameraLock:'v2 fixed1024² canonical -Z front,30deg perspective; no camera parameters searched'};
   let capture;
   try{
    execFileSync(process.execPath,[join(root,'scripts/capture-ghosts-fit.mjs'),'--url',v.url,'--out',dir,'--reference-root',refs,'--profile',profile],{encoding:'utf8',maxBuffer:8*1024*1024});
@@ -35,8 +35,10 @@ async function main(){
   entry.noDetectedForbiddenContacts=Object.values(entry.states).every(s=>s.contacts.length===0);
   entry.numericBothIouPass=Object.values(entry.states).every(s=>s.actualGpuCapture&&s.iou>=.90);
   entry.pass=entry.referenceMasksApproved&&entry.numericBothIouPass&&entry.noDetectedForbiddenContacts;
-  entry.acceptedAsBest=entry.objective>bestObjective;
-  if(entry.acceptedAsBest){best=p;bestObjective=entry.objective;bestIteration=iteration;}
+  entry.totalIou=entry.states.flow.iou+entry.states.boxing.iou;
+  // Retained loop004 trials039/042 improved one mode with the other unchanged.
+  entry.acceptedAsBest=entry.objective>bestObjective||(entry.objective===bestObjective&&entry.totalIou>bestTotal);
+  if(entry.acceptedAsBest){best=p;bestObjective=entry.objective;bestTotal=entry.totalIou;bestIteration=iteration;}
   history.push(entry);await writeFile(join(dir,'iteration.json'),JSON.stringify(entry,null,2)+'\n');
   await writeFile(join(out,'history.json'),JSON.stringify({pass:entry.pass,backend:'actual-production-GPU',referenceMasksApproved:entry.referenceMasksApproved,bestProfile:best,bestObjective,bestIteration,contactScope:'Actual uploaded mesh/palette CPU3D contact diagnostic; human checks intended attachment/occlusion residuals',history},null,2)+'\n');
   console.log(JSON.stringify({iteration,flow:entry.states.flow.iou,boxing:entry.states.boxing.iou,contacts:!entry.noDetectedForbiddenContacts,referenceMasksApproved:entry.referenceMasksApproved,pass:entry.pass}));
