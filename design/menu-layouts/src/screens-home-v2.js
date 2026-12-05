@@ -197,12 +197,16 @@ function demo({ kit, nav }) {
   change('v2-goal-complete', 'Weekly goal reached', () => { homeV2State.completedDays = weeklyGoalState.days; }, 'Progress');
   change('v2-goal-start', 'New week', () => { homeV2State.completedDays = 0; }, 'Progress');
 }
+// Phone framing is taller than the1000px authoring frame. Keep the650px body
+// and its frozen scroll geometry; use that extra height for four separated sections.
+// Coloured surfaces have48px gaps (24px beyond the two12px glass rims).
+const MOBILE_SECTIONS = { headerY: -53, tabsY: 98, footerY: 958 };
 function header({ kit, nav, menu }, narrow) {
-  const W = narrow ? 600 : 760;
+  const W = narrow ? 600 : 760, y = narrow ? MOBILE_SECTIONS.headerY : 114;
   // Keep account and utility hit regions disjoint; utilities do not switch input.
   const profileWidth = W - 256;
-  const out = [part(kit, 'v2-header-bg', 800, 114, W, 102),
-    part(kit, 'v2-top-bar', 800 - W / 2 + profileWidth / 2, 114, profileWidth, 102, (g, width) => {
+  const out = [part(kit, 'v2-header-bg', 800, y, W, 102),
+    part(kit, 'v2-top-bar', 800 - W / 2 + profileWidth / 2, y, profileWidth, 102, (g, width) => {
       const account = state.account, name = account === 'guest' ? 'Guest' : state.handle.split('#')[0];
       avatar(g, name, 47, 51, 23); text(g, name, 84, 43, { size: 23, max: width - 92 });
       text(g, account === 'guest' ? 'Login To Save Progress' : account === 'premium' ? 'Pro Athlete' : 'Free Athlete', 84, 70, { size: narrow ? 14 : 16, color: palette.highlight, max: width - 92 });
@@ -219,7 +223,7 @@ function header({ kit, nav, menu }, narrow) {
     ['calibrate', 'calibrate', () => openSettings('home-v2-calibration')],
     ['sound', 'volume', () => openSettings('home-v2-audio')],
   ];
-  utilities.forEach(([id, icon, on], i) => out.push(part(kit, `v2-utility-${id}`, right - 208 + i * 72, 114, 64, 52,
+  utilities.forEach(([id, icon, on], i) => out.push(part(kit, `v2-utility-${id}`, right - 208 + i * 72, y, 64, 52,
     (g, w, h) => {
       if (id === 'calibrate') calibrateIcon(g, w / 2, h / 2, palette.text);
       else glyph(g, id === 'mode' ? menu.xr.active ? 'exitvr' : state.input === 'vr' ? 'headset' : 'fullscreen' : icon, w / 2, h / 2, 12, palette.text);
@@ -467,7 +471,8 @@ function settings({ kit, nav }, narrow) {
 }
 function bottom({ kit, nav }, narrow) {
   const items = [['home', 'Home', 'home'], ['search', 'Search', 'search'], ['library', 'Library', 'library'], ['lobby', 'Lobby', 'friends'], ['settings', 'Settings', 'settings']];
-  return [part(kit, 'v2-nav-bg', 800, 915, narrow ? 600 : 760, 124), ...items.map(([id, label, icon], i) => part(kit, `v2-nav-${id}`, 800 + (i - 2) * (narrow ? 108 : 142), 915, narrow ? 100 : 128, 76, (g, W) => {
+  const y = narrow ? MOBILE_SECTIONS.footerY : 915;
+  return [part(kit, 'v2-nav-bg', 800, y, narrow ? 600 : 760, 124), ...items.map(([id, label, icon], i) => part(kit, `v2-nav-${id}`, 800 + (i - 2) * (narrow ? 108 : 142), y, narrow ? 100 : 128, 76, (g, W) => {
     const panel = homeV2State.panel, ink = panel === id ? palette.highlight : palette.text;
     if (icon === 'home') {
       g.beginPath(); g.moveTo(W / 2 - 12, 24); g.lineTo(W / 2, 13); g.lineTo(W / 2 + 12, 24);
@@ -491,7 +496,8 @@ function build(ctx) {
   demo(ctx);
   const out = ctx.sharedBars ? [] : header(ctx, narrow);
   if (narrow && homeV2State.narrow === 'tabs' && panel === 'home') {
-    ['stats', 'workouts', 'community'].forEach((tab, i) => out.push(button(kit, `v2-tab-${tab}`, 800 + (i - 1) * 184, 190, 174, 42, tab === 'stats' ? 'My Progress' : tab === 'workouts' ? 'Workouts' : 'Community', () => { homeV2State.tab = tab; nav.refresh(); }, homeV2State.tab === tab, true)));
+    out.push(part(kit, 'v2-tabs-bg', 800, MOBILE_SECTIONS.tabsY, 600, 104));
+    ['stats', 'workouts', 'community'].forEach((tab, i) => out.push(button(kit, `v2-tab-${tab}`, 800 + (i - 1) * 184, MOBILE_SECTIONS.tabsY, 174, 42, tab === 'stats' ? 'My Progress' : tab === 'workouts' ? 'Workouts' : 'Community', () => { homeV2State.tab = tab; nav.refresh(); }, homeV2State.tab === tab, true)));
     if (homeV2State.tab === 'stats') out.push(...stats(ctx, 800));
     else if (homeV2State.tab === 'community') out.push(...community(ctx, 800));
     else out.push(...workouts(ctx, true, panel === 'library'));

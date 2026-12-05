@@ -2388,6 +2388,35 @@ for (const narrow of ['tabs']) {
     ok((await v2()).tab === tab && Boolean(await part(expected)), `native narrow ${tab} tab updates selected panel and draws its content`);
     const other = tab === 'stats' ? 'v2-community' : 'v2-stats';
     ok(await part(other) === null, `narrow ${tab} omits unselected panel ${other}`);
+    const sections = await page.evaluate(tab => {
+      const { kit, menu } = window.__ml, ctx = menu.context;
+      const keys = ['v2-header-bg', 'v2-tabs-bg', `v2-${tab === 'workouts' ? 'workouts' : tab === 'stats' ? 'stats' : 'community'}`, 'v2-nav-bg'];
+      const rects = keys.map(key => {
+        const i = [...kit.items].find(i => i.key === key && i.alive && !i.removing && !i.hidden && i.root.enabled);
+        if (!i) return null;
+        // Measure the actual rendered plate transform, not authored section y/h.
+        const depth = i.depth ?? 1.75, origin = ctx.worldAt(800, 500, depth);
+        const dx = ctx.worldAt(801, 500, depth).sub(origin), dy = ctx.worldAt(800, 501, depth).sub(origin);
+        const xx = dx.dot(dx), xy = dx.dot(dy), yy = dy.dot(dy), det = xx * yy - xy * xy;
+        const matrix = i.plate.getWorldTransform();
+        const corners = [[-0.5, 0.5], [0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]].map(([x, y]) => {
+          const world = matrix.transformPoint(new kit.pc.Vec3(x, y, 0));
+          const screen = ctx.camera.camera.worldToScreen(world);
+          const offset = world.clone().sub(origin), alongX = offset.dot(dx), alongY = offset.dot(dy);
+          return { x: 800 + (alongX * yy - alongY * xy) / det,
+            y: 500 + (alongY * xx - alongX * xy) / det, screenX: screen.x, screenY: screen.y };
+        });
+        return { key, left: Math.min(...corners.map(p => p.x)), right: Math.max(...corners.map(p => p.x)),
+          top: Math.min(...corners.map(p => p.y)), bottom: Math.max(...corners.map(p => p.y)),
+          onscreen: corners.every(p => p.screenX >= 0 && p.screenX <= menu.canvas.width && p.screenY >= 0 && p.screenY <= menu.canvas.height) };
+      });
+      return { rects, gaps: rects.every(Boolean) ? rects.slice(1).map((r, n) => r.top - rects[n].bottom) : [] };
+    }, tab);
+    ok(sections.rects.every(Boolean) && sections.gaps.length === 3
+      && sections.gaps.every(gap => Number.isFinite(gap) && gap >= 24 && Math.abs(gap - sections.gaps[0]) <= 1),
+    `390x844 ${tab} actual rendered Home sections have three equal gaps within1px, each>=24px with no overlap: ${JSON.stringify(sections)}`);
+    ok(sections.rects.every(r => r?.onscreen), `390x844 ${tab} all four separated sections remain inside the actual phone viewport`);
+    await checkInnerPadding('v2-tabs-bg', ['v2-tab-stats', 'v2-tab-workouts', 'v2-tab-community']);
     if (tab === 'workouts') {
       await checkFrozenRowArrows(true);
       const content = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && (/^v2-row-(prev|next)-\d+$/.test(i.key) || /^v2-card-\d+-\d+$/.test(i.key) || /^v2-row-\d+$/.test(i.key))).map(i => i.key));
