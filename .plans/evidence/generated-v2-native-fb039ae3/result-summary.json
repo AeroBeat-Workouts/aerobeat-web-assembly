@@ -1,0 +1,608 @@
+{
+  "status": "generated-mixed-three-cue-bounded-integration-pass",
+  "build": "assemblyfb039ae3-authoring7bf1625-contentf52a674-renderer475a1167-sdk7a8d3a92-generated-v2-276b30d4",
+  "productCommit": "fb039ae3adfe111745f62d57108b48c9b64feffd",
+  "driverCommit": "4d41ee98",
+  "pins": {
+    "aerobeat-web-assembly": "fb039ae3adfe111745f62d57108b48c9b64feffd",
+    "aerobeat-web-audio": "c74fcb0c1fa31074cf764d807e9398a0de997b38",
+    "aerobeat-web-content": "f52a6743c6717064afa7eacae32ce9cdf5ded55c",
+    "aerobeat-web-content-authoring": "7bf1625d65e0e8396894aacb64148f811228f94f",
+    "aerobeat-web-contracts": "5b6e536edc0a3502beeb77d0b5f6bcab66aa8f1f",
+    "aerobeat-web-cv": "c76057d2fd252e81ba46576cc912624cab8c4791",
+    "aerobeat-web-gameplay": "7a8d3a92a41ff01da9f9dc0f410f26a87de1f221",
+    "aerobeat-web-hash": "60de87b9b1b54c852dae79feb1162a7bd8c04fe6",
+    "aerobeat-web-input": "2eb22ab6ea4fb074d2c195cf46e0f57629357eea",
+    "aerobeat-web-renderer": "475a1167195cabf7ef20cc9753e42cf945265486",
+    "aerobeat-web-style": "c6f11dc24257c83153b994c7edfa8162df6f39e3",
+    "aerobeat-web-ui": "efa45a60b708c8f1d27207e8017f2ab31ed11955",
+    "aerobeat-web-vendor-beatsaver": "4c5d08d71d261e1eff6d8e26dd8bd1785da603ae",
+    "aerobeat-web-vendor-mediapipe": "8514747d20803606df862264a23bbb93794e3a53",
+    "aerobeat-web-video": "eb48431914d24daed1a9e856c1896d21c28cc33d"
+  },
+  "fixture": {
+    "path": "/home/derrick/aerobeat-engine-signs-71-20261205T003813Z-3055951/generated-fixture.aeropkg",
+    "bytes": 9735757,
+    "sha256": "276b30d44ce8f68be4430342d748b528803d435767fa78f0e18440754a54cde0"
+  },
+  "boundary": "closed service binary import + existing library refresh/selection; not UI file import",
+  "loaded": {
+    "lastError": null,
+    "packageId": "ab-songpkg-burn-the-house-down-83257b769e0a-easy",
+    "generation": 3,
+    "selected": {
+      "variantId": "ab-chart-burn-the-house-down-flow-easy",
+      "chartId": "ab-chart-burn-the-house-down-flow-easy",
+      "mode": "flow",
+      "rulesetId": "flow_colliders_v1",
+      "recipeId": null,
+      "modifierIds": [],
+      "ranked": true,
+      "localOnly": false,
+      "mapHash": {
+        "schema": "aerobeat/content_hash",
+        "version": 1,
+        "algorithm": "sha256",
+        "value": "2b1db474a86fbcfcf92f4da152d09f087ff914ff54bfefa8549fc554e2050c91"
+      },
+      "scoreIdentityHash": {
+        "schema": "aerobeat/content_hash",
+        "version": 1,
+        "algorithm": "sha256",
+        "value": "3f64bdcbc1f937b5a9900dcb98b5426c40bfedf2673aa14bb62f87f6e53bb852"
+      },
+      "provenance": {
+        "schema": "aerobeat/runtime_variant_provenance",
+        "version": 1,
+        "kind": "authored",
+        "baseVariantId": null,
+        "requestedModifierIds": [],
+        "effectiveModifierIds": []
+      }
+    },
+    "events": 137,
+    "annotations": {
+      "schema": "aerobeat.musical-variants",
+      "schemaVersion": 2,
+      "plannerVersion": "2.0.0",
+      "plans": [
+        {
+          "variant": "mixed",
+          "initialState": {
+            "mode": "flow"
+          },
+          "transitions": [
+            {
+              "authoredBeat": 118.5,
+              "cueTimeMs": 76782.60869565218,
+              "cutTimeMs": 77282.60869565218,
+              "id": "mixed:section:section-0005",
+              "sourceCandidateId": "section-0005",
+              "sourceCandidateKind": "section",
+              "state": {
+                "mode": "boxing"
+              }
+            },
+            {
+              "authoredBeat": 206.5,
+              "cueTimeMs": 134173.91304347827,
+              "cutTimeMs": 134673.91304347827,
+              "id": "mixed:section:section-0010",
+              "sourceCandidateId": "section-0010",
+              "sourceCandidateKind": "section",
+              "state": {
+                "mode": "flow"
+              }
+            },
+            {
+              "authoredBeat": 252.5,
+              "cueTimeMs": 164173.91304347827,
+              "cutTimeMs": 164673.91304347827,
+              "id": "mixed:section:section-0013",
+              "sourceCandidateId": "section-0013",
+              "sourceCandidateKind": "section",
+              "state": {
+                "mode": "boxing"
+              }
+            }
+          ]
+        },
+        {
+          "variant": "ninety",
+          "initialState": {
+            "clockPosition": 12,
+            "headingDegrees": 0
+          },
+          "transitions": []
+        },
+        {
+          "variant": "full-circle",
+          "initialState": {
+            "clockPosition": 12,
+            "headingDegrees": 0
+          },
+          "transitions": []
+        }
+      ],
+      "stanceActions": []
+    }
+  },
+  "sourceTests": "30/30 focused timeline/runtime/XR/private import; JSDoc/import/component/docs checks pass",
+  "captures": [
+    {
+      "kind": "boxing",
+      "cue": {
+        "id": "mixed:section:section-0005",
+        "kind": "boxing",
+        "startMs": 76782.60869565218,
+        "endMs": 77282.60869565218
+      },
+      "playing": true,
+      "modelNowMs": 77043.66666666667,
+      "committed": "boxing",
+      "tools": [
+        "boxing",
+        "boxing"
+      ],
+      "png": "01-boxing-playing-gpu.png"
+    },
+    {
+      "kind": "flow",
+      "cue": {
+        "id": "mixed:section:section-0010",
+        "kind": "flow",
+        "startMs": 134173.91304347827,
+        "endMs": 134673.91304347827
+      },
+      "playing": true,
+      "modelNowMs": 134424,
+      "committed": "flow",
+      "tools": [
+        "flow",
+        "flow"
+      ],
+      "png": "02-flow-playing-gpu.png"
+    },
+    {
+      "kind": "boxing",
+      "cue": {
+        "id": "mixed:section:section-0013",
+        "kind": "boxing",
+        "startMs": 164173.91304347827,
+        "endMs": 164673.91304347827
+      },
+      "playing": true,
+      "modelNowMs": 164424,
+      "committed": "boxing",
+      "tools": [
+        "boxing",
+        "boxing"
+      ],
+      "png": "03-boxing-playing-gpu.png"
+    }
+  ],
+  "natural": {
+    "frames": 3752,
+    "seen": [
+      "mixed:section:section-0005",
+      "mixed:section:section-0010",
+      "mixed:section:section-0013"
+    ],
+    "rows": [
+      {
+        "nowMs": 75975.00000000001,
+        "cue": null,
+        "mode": "flow",
+        "presentation": "flow",
+        "equipmentModes": [
+          "flow",
+          "flow"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 2.56,
+          "positionSeconds": 75.98566666666667,
+          "durationSeconds": 212.91,
+          "progress": 0.35689101811407015,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 76785.66666666667,
+        "cue": {
+          "id": "mixed:section:section-0005",
+          "kind": "boxing",
+          "startMs": 76782.60869565218,
+          "endMs": 77282.60869565218
+        },
+        "mode": "flow",
+        "presentation": "flow",
+        "equipmentModes": [
+          "flow",
+          "flow"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 3.3706666666666667,
+          "positionSeconds": 76.79633333333334,
+          "durationSeconds": 212.91,
+          "progress": 0.36069857373224995,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 77308.33333333334,
+        "cue": null,
+        "mode": "boxing",
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 3.8826666666666667,
+          "positionSeconds": 77.30833333333334,
+          "durationSeconds": 212.91,
+          "progress": 0.36310334570162667,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 134183,
+        "cue": {
+          "id": "mixed:section:section-0010",
+          "kind": "flow",
+          "startMs": 134173.91304347827,
+          "endMs": 134673.91304347827
+        },
+        "mode": "boxing",
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 60.768,
+          "positionSeconds": 134.19366666666664,
+          "durationSeconds": 212.91,
+          "progress": 0.6302835313825872,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 134684.33333333334,
+        "cue": null,
+        "mode": "flow",
+        "presentation": "flow",
+        "equipmentModes": [
+          "flow",
+          "flow"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 61.25866666666667,
+          "positionSeconds": 134.68433333333334,
+          "durationSeconds": 212.91,
+          "progress": 0.6325881045199068,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 164188.3333333333,
+        "cue": {
+          "id": "mixed:section:section-0013",
+          "kind": "boxing",
+          "startMs": 164173.91304347827,
+          "endMs": 164673.91304347827
+        },
+        "mode": "flow",
+        "presentation": "flow",
+        "equipmentModes": [
+          "flow",
+          "flow"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 90.76266666666666,
+          "positionSeconds": 164.1883333333333,
+          "durationSeconds": 212.91,
+          "progress": 0.7711630892552408,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 164689.66666666666,
+        "cue": null,
+        "mode": "boxing",
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 91.264,
+          "positionSeconds": 164.68966666666665,
+          "durationSeconds": 212.91,
+          "progress": 0.7735177618085889,
+          "playing": true
+        }
+      }
+    ],
+    "audioEnd": {
+      "contextTimeSeconds": 91.75466666666667,
+      "positionSeconds": 165.18033333333332,
+      "durationSeconds": 212.91,
+      "progress": 0.7758223349459082,
+      "playing": true
+    }
+  },
+  "restart": {
+    "lastError": null,
+    "session": {
+      "schema": "aerobeat/gameplay_session_snapshot",
+      "version": 2,
+      "sessionId": "session-954557bfb472c26",
+      "state": "playing",
+      "purpose": "play",
+      "timestampMs": 129400.10000038147,
+      "timelinePositionMs": 106.66666666666913,
+      "packageId": "ab-songpkg-burn-the-house-down-83257b769e0a-easy",
+      "chartId": "ab-chart-burn-the-house-down-flow-easy",
+      "calibrationId": "xr-play-calibration:4:1",
+      "rulesetId": "flow_colliders_v1",
+      "recipeId": null,
+      "ranked": true,
+      "pauseReason": null
+    },
+    "mode": {
+      "variant": "mixed",
+      "currentMode": "flow",
+      "cursor": 0,
+      "segmentStartMs": 0,
+      "nextTransition": {
+        "authoredBeat": 118.5,
+        "cueTimeMs": 76782.60869565218,
+        "cutTimeMs": 77282.60869565218,
+        "id": "mixed:section:section-0005",
+        "sourceCandidateId": "section-0005",
+        "sourceCandidateKind": "section",
+        "state": {
+          "mode": "boxing"
+        }
+      }
+    },
+    "heading": {
+      "variant": "ninety",
+      "currentState": {
+        "clockPosition": 12,
+        "headingDegrees": 0
+      },
+      "cursor": 0,
+      "segmentStartMs": 0,
+      "nextTransition": null
+    },
+    "audio": {
+      "contextTimeSeconds": 92.04266666666666,
+      "positionSeconds": 0.1280000000000001,
+      "durationSeconds": 212.91,
+      "progress": 0.0006011929923441836,
+      "playing": true
+    },
+    "presentation": "flow",
+    "equipmentModes": [
+      "flow",
+      "flow"
+    ],
+    "modelNowMs": 106.66666666666913,
+    "laneYaw": 0,
+    "sign": {
+      "enabled": false,
+      "active": null,
+      "parent": "aero-gameplay-lane",
+      "text": "BOXING"
+    },
+    "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+  },
+  "network": {
+    "requests": 24,
+    "errors": [],
+    "failedResponses": [],
+    "failedRequests": []
+  },
+  "cleanup": {
+    "recordedIds": [
+      "3667595",
+      "3667601",
+      "3667610",
+      "3667611",
+      "3667612",
+      "3667613",
+      "3667614",
+      "3667616",
+      "3667602",
+      "3667605",
+      "3667606",
+      "3667607",
+      "3667608",
+      "3667609",
+      "3667615",
+      "3667604",
+      "3667637",
+      "3667638",
+      "3667639",
+      "3667640",
+      "3667641",
+      "3667647",
+      "3667651",
+      "3667652",
+      "3667653",
+      "3667654",
+      "3667655",
+      "3667656",
+      "3667657",
+      "3667658",
+      "3667659",
+      "3667660",
+      "3667661",
+      "3667662",
+      "3667663",
+      "3667664",
+      "3667665",
+      "3667666",
+      "3667667",
+      "3667668",
+      "3667669",
+      "3667670",
+      "3667671",
+      "3667672",
+      "3667678",
+      "3667679",
+      "3667680",
+      "3667681",
+      "3667693",
+      "3667694",
+      "3667695",
+      "3667696",
+      "3667697",
+      "3667698",
+      "3667699",
+      "3667704",
+      "3667643",
+      "3667646",
+      "3667645",
+      "3667648",
+      "3667649",
+      "3667650",
+      "3667673",
+      "3667675",
+      "3667708",
+      "3667709",
+      "3667710",
+      "3667711",
+      "3667712",
+      "3667713",
+      "3667714",
+      "3667715",
+      "3667716",
+      "3667717",
+      "3667718",
+      "3667719",
+      "3667720",
+      "3667721",
+      "3667722",
+      "3667723",
+      "3667724",
+      "3667726",
+      "3667728",
+      "3667729",
+      "3667730",
+      "3667731",
+      "3667732",
+      "3667676",
+      "3667687",
+      "3667688",
+      "3667689",
+      "3667690",
+      "3667691",
+      "3667700",
+      "3667701",
+      "3667702",
+      "3667703",
+      "3667705",
+      "3667677",
+      "3667682",
+      "3667683",
+      "3667684",
+      "3667685",
+      "3667686",
+      "3667692",
+      "3667748",
+      "3667749",
+      "3667750",
+      "3667751",
+      "3667752",
+      "3667753",
+      "3667754",
+      "3667790",
+      "3667791",
+      "3667792",
+      "3667793",
+      "3667827",
+      "3667768",
+      "3667769",
+      "3667770",
+      "3667771",
+      "3667772",
+      "3667774",
+      "3667775",
+      "3667777",
+      "3667778",
+      "3667779",
+      "3667780",
+      "3667788",
+      "3667789",
+      "3667773",
+      "3667776",
+      "3667781",
+      "3667782",
+      "3667783",
+      "3667784",
+      "3667785",
+      "3667786",
+      "3667787",
+      "3667794",
+      "3667795",
+      "3667796",
+      "3667797",
+      "3667798",
+      "3667799",
+      "3667800",
+      "3667801",
+      "3667802",
+      "3667803",
+      "3667804",
+      "3667805",
+      "3667806",
+      "3667807",
+      "3667808",
+      "3667809",
+      "3667810",
+      "3667811",
+      "3667812",
+      "3667856",
+      "3667872",
+      "3667941",
+      "3667944",
+      "3667961",
+      "3668215",
+      "3668311",
+      "3668312",
+      "3668584",
+      "3668725",
+      "3668995",
+      "3671696",
+      "3671971"
+    ],
+    "remaining": [],
+    "stateSource": "ready.json",
+    "profile": "/tmp/playwright_chromiumdev_profile-6MFti3",
+    "profileGone": true,
+    "group": "/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-engine-signs-71-20261205T003813Z-3055951.service",
+    "cgroupGone": true,
+    "pidFiles": [],
+    "listeners": "",
+    "standingClaimReleased": false,
+    "recordedIdsCount": 171
+  },
+  "scope": "Bounded local legacy-v2 compatibility/lifecycle proof only. Fixture500ms unchanged; no approved2400ms fidelity, full scoring/results, physical Quest/knees, webcam/directional positive, installed original-row pass or public change. Prior001733 pre-context profile remains unknown, not covered by this latest-run cleanup proof."
+}

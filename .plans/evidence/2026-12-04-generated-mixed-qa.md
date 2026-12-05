@@ -1,5 +1,15 @@
 # Genuine generated Mixed-only consumer QA
 
+## Resolution — actual native PASS19:41ET December4
+
+C4's approved compatibility follow-up replaces the failed060e target with normal fb039ae3, keeping all14 dependency pins unchanged. A tiny timeline guard/type/comment change accepts the already-closed matching2/2.0.0 contract alongside3/3.0.0; no second decoder or safety/producer/timing change. The new v2 regression reproduced the exact old error before the fix. Focused timeline/runtime/XR/private-import tests pass30/30, existing checks pass, and the independent normal build transforms1380+28modules.
+
+The SAME genuine276b30d4 input now passes closed-service binary import, normal visible VR Start and all THREE actual-playing GPU captures. Both mode cuts commit to the correct two tools/presentation with held body and zero lane yaw. Pause/resume, stop/VR exit/visible menu/restart pass. One uninterrupted original-audio passage records3752frames, sees all3cues and every committed cut, and ends playing.24requests; no app, HTTP or failed-request errors. Run20261205T003813Z-3055951/driver4d41ee98. This run's171 recorded IDs/profile/cgroup/PID files/listeners are gone; standing claim retained. Complete result, summary, resource proof,3PNGs and exact runner are `.plans/evidence/generated-v2-native-fb039ae3/`.
+
+Borrowed test assumptions were corrected, not product behavior: legacy500ms window is not half of the unchanged2400ms animation; a playing GPU frame/natural collector must await real audio-playing after asynchronous resume. One earlier pre-context owned-thread affinity race was fixed by pinning that still-owned new TID and requiring the same exact8–15 mask. Early BrowserServer failure now closes and records its exact profile before readiness. The earlier001733 profile remains UNKNOWN/retained because no startup state existed; latest-run cleanup is not proof about that old path.
+
+This closes bounded.11/.13, not original feature acceptance. Frozen legacy500ms timing stays untouched and is NOT approved2400ms/V6 fidelity, directional/knee, scoring/results, physical or installed proof. Public015b4ff6 and its completed6/12 review evidence stay unchanged; original six remain0/6. Next separate.14 consumes the already-approved typed6b55 v3 positive (8mode/8ninety/end12) locally. The following failed attempts are historical diagnosis, not current results.
+
 C4 authorised this bounded local check at17:46ET December4. It uses an isolated copy of normal060eb93c, SDK7a8d3a92, renderer475a, with only the input package replaced. No public or frozen five-sign review changes. Producer package SHA276b30d44ce8f68be4430342d748b528803d435767fa78f0e18440754a54cde0 retains the original15e09Easy audio and533events. Its three generated mode cues have500ms lead; producer defect tqu6z separately tracks approved2400/600/1000 timings. No directional/knee positive or physical/scoring/full original-row acceptance is claimed.
 
 ## First actual attempt — harness diagnosis

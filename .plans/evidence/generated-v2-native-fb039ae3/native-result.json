@@ -1,0 +1,1538 @@
+{
+  "build": "assemblyfb039ae3-authoring7bf1625-contentf52a674-renderer475a1167-sdk7a8d3a92-generated-v2-276b30d4",
+  "evidence": "Bounded genuine generated schema2/planner2 integration after normal browser15e09/manual3 bootstrap. Closed service binary import + normal visible VR Start; not a UI file import. Generated fixture is local QA input, not a hosted song. Original audio/native transport and actual playing postrender MSAA-resolved GPU frames under IWER. Not full scoring/results, physical Quest, installed original-row acceptance or approved 2400ms fidelity.",
+  "knownDefect": "This legacy fixture preserves the former500ms producer cue lead. The separately delivered typed producer fixes2400ms timing; this compatibility test neither rewrites the old fixture nor claims V6 fidelity.",
+  "expectedPackageSha256": "276b30d44ce8f68be4430342d748b528803d435767fa78f0e18440754a54cde0",
+  "errors": [],
+  "warnings": [
+    "[.WebGL-0x2c00166c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x2c00166c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x2c00166c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x2c00166c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+  ],
+  "failedResponses": [],
+  "failedRequests": [],
+  "requests": [
+    {
+      "url": "http://127.0.0.1:14968/",
+      "method": "GET",
+      "type": "document"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/index-C9C6POuR.js",
+      "method": "GET",
+      "type": "script"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/index-YbUVaQxI.css",
+      "method": "GET",
+      "type": "stylesheet"
+    },
+    {
+      "url": "http://127.0.0.1:14968/private-authored-review-bootstrap.js",
+      "method": "GET",
+      "type": "script"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/gameplay/0.0.13/any-note/outlined-circle-v1.glb",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/gameplay/0.0.13/athlete-marker/sphere-v1.glb",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/gameplay/0.0.13/bomb/urchin-v1.glb",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/gameplay/0.0.13/boxing-glove/boxing-glove-v1.glb",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/gameplay/0.0.13/directional-arrow/rounded-outline-v1.glb",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/gameplay/0.0.13/flow-saber/flow-saber-v1.glb",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/gameplay/0.0.13/guard/outlined-shield-v1.glb",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/gameplay/0.0.13/knee-pad/segmented-lightwrap-v1.glb",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/gameplay/0.0.13/knee-target/hover-shell-strike-v1.glb",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/gameplay/0.0.13/track/blue-glass-v1.glb",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/gameplay/0.0.13/wall/red-glass-v1.glb",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/environments/alpine-river-valley-photosphere/1.0.0/alpine-river-valley-photosphere.jpg",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/musical-variants.json",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "https://api.beatsaver.com/maps/id/15e09",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "https://r2cdn.beatsaver.com/83257b769e0a8e00f607a88438ed6e4f1ae83b18.zip",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/conversion-worker-BaI5O3pL.js",
+      "method": "GET",
+      "type": "script"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/conversion-worker-BaI5O3pL.js",
+      "method": "GET",
+      "type": "script"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/conversion-worker-BaI5O3pL.js",
+      "method": "GET",
+      "type": "script"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/conversion-worker-BaI5O3pL.js",
+      "method": "GET",
+      "type": "script"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/conversion-worker-BaI5O3pL.js",
+      "method": "GET",
+      "type": "script"
+    }
+  ],
+  "captures": [
+    {
+      "index": 0,
+      "kind": "boxing",
+      "cue": {
+        "id": "mixed:section:section-0005",
+        "kind": "boxing",
+        "startMs": 76782.60869565218,
+        "endMs": 77282.60869565218
+      },
+      "target": 77032.60869565218,
+      "snapshot": {
+        "lastError": null,
+        "session": {
+          "schema": "aerobeat/gameplay_session_snapshot",
+          "version": 2,
+          "sessionId": "session-954557bfb472c26",
+          "state": "paused_manual",
+          "purpose": "play",
+          "timestampMs": 15251.5,
+          "timelinePositionMs": 77033,
+          "packageId": "ab-songpkg-burn-the-house-down-83257b769e0a-easy",
+          "chartId": "ab-chart-burn-the-house-down-flow-easy",
+          "calibrationId": "xr-play-calibration:2:1",
+          "rulesetId": "flow_colliders_v1",
+          "recipeId": null,
+          "ranked": true,
+          "pauseReason": "transport"
+        },
+        "mode": {
+          "variant": "mixed",
+          "currentMode": "flow",
+          "cursor": 0,
+          "segmentStartMs": 0,
+          "nextTransition": {
+            "authoredBeat": 118.5,
+            "cueTimeMs": 76782.60869565218,
+            "cutTimeMs": 77282.60869565218,
+            "id": "mixed:section:section-0005",
+            "sourceCandidateId": "section-0005",
+            "sourceCandidateKind": "section",
+            "state": {
+              "mode": "boxing"
+            }
+          }
+        },
+        "heading": {
+          "variant": "ninety",
+          "currentState": {
+            "clockPosition": 12,
+            "headingDegrees": 0
+          },
+          "cursor": 0,
+          "segmentStartMs": 0,
+          "nextTransition": null
+        },
+        "audio": {
+          "contextTimeSeconds": 0.7466666666666667,
+          "positionSeconds": 77.033,
+          "durationSeconds": 212.91,
+          "progress": 0.36181015452538634,
+          "playing": false
+        },
+        "presentation": "flow",
+        "equipmentModes": [
+          "flow",
+          "flow"
+        ],
+        "modelNowMs": 77033,
+        "laneYaw": 0,
+        "sign": {
+          "enabled": true,
+          "active": {
+            "cue": {
+              "id": "mixed:section:section-0005",
+              "kind": "boxing",
+              "startMs": 76782.60869565218,
+              "endMs": 77282.60869565218
+            },
+            "phase": 0.10432971014492674,
+            "elapsedMs": 250.3913043478242
+          },
+          "parent": "aero-gameplay-lane",
+          "text": "BOXING"
+        },
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+      },
+      "live": {
+        "state": "playing",
+        "audio": {
+          "contextTimeSeconds": 0.8213333333333334,
+          "positionSeconds": 77.07566666666666,
+          "durationSeconds": 212.91,
+          "progress": 0.362010552189501,
+          "playing": true
+        },
+        "modelNowMs": 77043.66666666667,
+        "active": {
+          "cue": {
+            "id": "mixed:section:section-0005",
+            "kind": "boxing",
+            "startMs": 76782.60869565218,
+            "endMs": 77282.60869565218
+          },
+          "phase": 0.10877415458937321,
+          "elapsedMs": 261.0579710144957
+        },
+        "enabled": true,
+        "text": "BOXING",
+        "width": 1280,
+        "height": 720
+      },
+      "png": "/home/derrick/aerobeat-engine-signs-71-20261205T003813Z-3055951/native/01-boxing-playing-gpu.png",
+      "after": {
+        "lastError": null,
+        "session": {
+          "schema": "aerobeat/gameplay_session_snapshot",
+          "version": 2,
+          "sessionId": "session-954557bfb472c26",
+          "state": "paused_manual",
+          "purpose": "play",
+          "timestampMs": 19349,
+          "timelinePositionMs": 77284,
+          "packageId": "ab-songpkg-burn-the-house-down-83257b769e0a-easy",
+          "chartId": "ab-chart-burn-the-house-down-boxing-collider-vr-easy",
+          "calibrationId": "xr-play-calibration:2:1",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "ranked": true,
+          "pauseReason": "transport"
+        },
+        "mode": {
+          "variant": "mixed",
+          "currentMode": "boxing",
+          "cursor": 1,
+          "segmentStartMs": 77282.60869565218,
+          "nextTransition": {
+            "authoredBeat": 206.5,
+            "cueTimeMs": 134173.91304347827,
+            "cutTimeMs": 134673.91304347827,
+            "id": "mixed:section:section-0010",
+            "sourceCandidateId": "section-0010",
+            "sourceCandidateKind": "section",
+            "state": {
+              "mode": "flow"
+            }
+          }
+        },
+        "heading": {
+          "variant": "ninety",
+          "currentState": {
+            "clockPosition": 12,
+            "headingDegrees": 0
+          },
+          "cursor": 0,
+          "segmentStartMs": 0,
+          "nextTransition": null
+        },
+        "audio": {
+          "contextTimeSeconds": 1.1626666666666667,
+          "positionSeconds": 77.284,
+          "durationSeconds": 212.91,
+          "progress": 0.3629890564088113,
+          "playing": false
+        },
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "modelNowMs": 77284,
+        "laneYaw": 0,
+        "sign": {
+          "enabled": false,
+          "active": null,
+          "parent": "aero-gameplay-lane",
+          "text": "BOXING"
+        },
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+      }
+    },
+    {
+      "index": 1,
+      "kind": "flow",
+      "cue": {
+        "id": "mixed:section:section-0010",
+        "kind": "flow",
+        "startMs": 134173.91304347827,
+        "endMs": 134673.91304347827
+      },
+      "target": 134423.91304347827,
+      "snapshot": {
+        "lastError": null,
+        "session": {
+          "schema": "aerobeat/gameplay_session_snapshot",
+          "version": 2,
+          "sessionId": "session-954557bfb472c26",
+          "state": "paused_manual",
+          "purpose": "play",
+          "timestampMs": 19349,
+          "timelinePositionMs": 134424,
+          "packageId": "ab-songpkg-burn-the-house-down-83257b769e0a-easy",
+          "chartId": "ab-chart-burn-the-house-down-boxing-collider-vr-easy",
+          "calibrationId": "xr-play-calibration:2:1",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "ranked": true,
+          "pauseReason": "transport"
+        },
+        "mode": {
+          "variant": "mixed",
+          "currentMode": "boxing",
+          "cursor": 1,
+          "segmentStartMs": 77282.60869565218,
+          "nextTransition": {
+            "authoredBeat": 206.5,
+            "cueTimeMs": 134173.91304347827,
+            "cutTimeMs": 134673.91304347827,
+            "id": "mixed:section:section-0010",
+            "sourceCandidateId": "section-0010",
+            "sourceCandidateKind": "section",
+            "state": {
+              "mode": "flow"
+            }
+          }
+        },
+        "heading": {
+          "variant": "ninety",
+          "currentState": {
+            "clockPosition": 12,
+            "headingDegrees": 0
+          },
+          "cursor": 0,
+          "segmentStartMs": 0,
+          "nextTransition": null
+        },
+        "audio": {
+          "contextTimeSeconds": 1.1626666666666667,
+          "positionSeconds": 134.424,
+          "durationSeconds": 212.91,
+          "progress": 0.6313653656474567,
+          "playing": false
+        },
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "modelNowMs": 134424,
+        "laneYaw": 0,
+        "sign": {
+          "enabled": true,
+          "active": {
+            "cue": {
+              "id": "mixed:section:section-0010",
+              "kind": "flow",
+              "startMs": 134173.91304347827,
+              "endMs": 134673.91304347827
+            },
+            "phase": 0.10420289855072042,
+            "elapsedMs": 250.086956521729
+          },
+          "parent": "aero-gameplay-lane",
+          "text": "FLOW"
+        },
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+      },
+      "live": {
+        "state": "playing",
+        "audio": {
+          "contextTimeSeconds": 1.216,
+          "positionSeconds": 134.44533333333334,
+          "durationSeconds": 212.91,
+          "progress": 0.6314655644795141,
+          "playing": true
+        },
+        "modelNowMs": 134424,
+        "active": {
+          "cue": {
+            "id": "mixed:section:section-0010",
+            "kind": "flow",
+            "startMs": 134173.91304347827,
+            "endMs": 134673.91304347827
+          },
+          "phase": 0.10420289855072042,
+          "elapsedMs": 250.086956521729
+        },
+        "enabled": true,
+        "text": "FLOW",
+        "width": 1280,
+        "height": 720
+      },
+      "png": "/home/derrick/aerobeat-engine-signs-71-20261205T003813Z-3055951/native/02-flow-playing-gpu.png",
+      "after": {
+        "lastError": null,
+        "session": {
+          "schema": "aerobeat/gameplay_session_snapshot",
+          "version": 2,
+          "sessionId": "session-954557bfb472c26",
+          "state": "paused_manual",
+          "purpose": "play",
+          "timestampMs": 23604.699999809265,
+          "timelinePositionMs": 134675,
+          "packageId": "ab-songpkg-burn-the-house-down-83257b769e0a-easy",
+          "chartId": "ab-chart-burn-the-house-down-flow-easy",
+          "calibrationId": "xr-play-calibration:2:1",
+          "rulesetId": "flow_colliders_v1",
+          "recipeId": null,
+          "ranked": true,
+          "pauseReason": "transport"
+        },
+        "mode": {
+          "variant": "mixed",
+          "currentMode": "flow",
+          "cursor": 2,
+          "segmentStartMs": 134673.91304347827,
+          "nextTransition": {
+            "authoredBeat": 252.5,
+            "cueTimeMs": 164173.91304347827,
+            "cutTimeMs": 164673.91304347827,
+            "id": "mixed:section:section-0013",
+            "sourceCandidateId": "section-0013",
+            "sourceCandidateKind": "section",
+            "state": {
+              "mode": "boxing"
+            }
+          }
+        },
+        "heading": {
+          "variant": "ninety",
+          "currentState": {
+            "clockPosition": 12,
+            "headingDegrees": 0
+          },
+          "cursor": 0,
+          "segmentStartMs": 0,
+          "nextTransition": null
+        },
+        "audio": {
+          "contextTimeSeconds": 1.632,
+          "positionSeconds": 134.675,
+          "durationSeconds": 212.91,
+          "progress": 0.6325442675308817,
+          "playing": false
+        },
+        "presentation": "flow",
+        "equipmentModes": [
+          "flow",
+          "flow"
+        ],
+        "modelNowMs": 134675,
+        "laneYaw": 0,
+        "sign": {
+          "enabled": false,
+          "active": null,
+          "parent": "aero-gameplay-lane",
+          "text": "FLOW"
+        },
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+      }
+    },
+    {
+      "index": 2,
+      "kind": "boxing",
+      "cue": {
+        "id": "mixed:section:section-0013",
+        "kind": "boxing",
+        "startMs": 164173.91304347827,
+        "endMs": 164673.91304347827
+      },
+      "target": 164423.91304347827,
+      "snapshot": {
+        "lastError": null,
+        "session": {
+          "schema": "aerobeat/gameplay_session_snapshot",
+          "version": 2,
+          "sessionId": "session-954557bfb472c26",
+          "state": "paused_manual",
+          "purpose": "play",
+          "timestampMs": 23604.699999809265,
+          "timelinePositionMs": 164424,
+          "packageId": "ab-songpkg-burn-the-house-down-83257b769e0a-easy",
+          "chartId": "ab-chart-burn-the-house-down-flow-easy",
+          "calibrationId": "xr-play-calibration:2:1",
+          "rulesetId": "flow_colliders_v1",
+          "recipeId": null,
+          "ranked": true,
+          "pauseReason": "transport"
+        },
+        "mode": {
+          "variant": "mixed",
+          "currentMode": "flow",
+          "cursor": 2,
+          "segmentStartMs": 134673.91304347827,
+          "nextTransition": {
+            "authoredBeat": 252.5,
+            "cueTimeMs": 164173.91304347827,
+            "cutTimeMs": 164673.91304347827,
+            "id": "mixed:section:section-0013",
+            "sourceCandidateId": "section-0013",
+            "sourceCandidateKind": "section",
+            "state": {
+              "mode": "boxing"
+            }
+          }
+        },
+        "heading": {
+          "variant": "ninety",
+          "currentState": {
+            "clockPosition": 12,
+            "headingDegrees": 0
+          },
+          "cursor": 0,
+          "segmentStartMs": 0,
+          "nextTransition": null
+        },
+        "audio": {
+          "contextTimeSeconds": 1.632,
+          "positionSeconds": 164.424,
+          "durationSeconds": 212.91,
+          "progress": 0.7722699732281246,
+          "playing": false
+        },
+        "presentation": "flow",
+        "equipmentModes": [
+          "flow",
+          "flow"
+        ],
+        "modelNowMs": 164424,
+        "laneYaw": 0,
+        "sign": {
+          "enabled": true,
+          "active": {
+            "cue": {
+              "id": "mixed:section:section-0013",
+              "kind": "boxing",
+              "startMs": 164173.91304347827,
+              "endMs": 164673.91304347827
+            },
+            "phase": 0.10420289855072042,
+            "elapsedMs": 250.086956521729
+          },
+          "parent": "aero-gameplay-lane",
+          "text": "BOXING"
+        },
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+      },
+      "live": {
+        "state": "playing",
+        "audio": {
+          "contextTimeSeconds": 1.7066666666666668,
+          "positionSeconds": 164.45600000000002,
+          "durationSeconds": 212.91,
+          "progress": 0.7724202714762107,
+          "playing": true
+        },
+        "modelNowMs": 164424,
+        "active": {
+          "cue": {
+            "id": "mixed:section:section-0013",
+            "kind": "boxing",
+            "startMs": 164173.91304347827,
+            "endMs": 164673.91304347827
+          },
+          "phase": 0.10420289855072042,
+          "elapsedMs": 250.086956521729
+        },
+        "enabled": true,
+        "text": "BOXING",
+        "width": 1280,
+        "height": 720
+      },
+      "png": "/home/derrick/aerobeat-engine-signs-71-20261205T003813Z-3055951/native/03-boxing-playing-gpu.png",
+      "after": {
+        "lastError": null,
+        "session": {
+          "schema": "aerobeat/gameplay_session_snapshot",
+          "version": 2,
+          "sessionId": "session-954557bfb472c26",
+          "state": "paused_manual",
+          "purpose": "play",
+          "timestampMs": 27872.60000038147,
+          "timelinePositionMs": 164675,
+          "packageId": "ab-songpkg-burn-the-house-down-83257b769e0a-easy",
+          "chartId": "ab-chart-burn-the-house-down-boxing-collider-vr-easy",
+          "calibrationId": "xr-play-calibration:2:1",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "ranked": true,
+          "pauseReason": "transport"
+        },
+        "mode": {
+          "variant": "mixed",
+          "currentMode": "boxing",
+          "cursor": 3,
+          "segmentStartMs": 164673.91304347827,
+          "nextTransition": null
+        },
+        "heading": {
+          "variant": "ninety",
+          "currentState": {
+            "clockPosition": 12,
+            "headingDegrees": 0
+          },
+          "cursor": 0,
+          "segmentStartMs": 0,
+          "nextTransition": null
+        },
+        "audio": {
+          "contextTimeSeconds": 2.048,
+          "positionSeconds": 164.675,
+          "durationSeconds": 212.91,
+          "progress": 0.7734488751115496,
+          "playing": false
+        },
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "modelNowMs": 164675,
+        "laneYaw": 0,
+        "sign": {
+          "enabled": false,
+          "active": null,
+          "parent": "aero-gameplay-lane",
+          "text": "BOXING"
+        },
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+      }
+    }
+  ],
+  "status": "generated-mixed-three-cue-bounded-integration-pass",
+  "fixture": {
+    "path": "/home/derrick/aerobeat-engine-signs-71-20261205T003813Z-3055951/generated-fixture.aeropkg",
+    "bytes": 9735757,
+    "sha256": "276b30d44ce8f68be4430342d748b528803d435767fa78f0e18440754a54cde0"
+  },
+  "bootstrap": {
+    "selection": {
+      "packageId": "ab-songpkg-burn-the-house-down-83257b769e0a-easy",
+      "mode": "mixed",
+      "direction": "ninety"
+    },
+    "lastError": null,
+    "schemaVersion": 3,
+    "plannerVersion": "3.0.0"
+  },
+  "packageImport": {
+    "boundary": "closed service binary import + existing library refresh/selection; not UI file import",
+    "bytes": 9735757,
+    "collectionId": "collection:4b39c60c55633ee09330d68f37f4a1ef168e17bbc9fbc3715a7508874fc14187",
+    "packageId": "ab-songpkg-burn-the-house-down-83257b769e0a-easy",
+    "flowVariantId": "ab-chart-burn-the-house-down-flow-easy"
+  },
+  "loaded": {
+    "lastError": null,
+    "packageId": "ab-songpkg-burn-the-house-down-83257b769e0a-easy",
+    "generation": 3,
+    "selected": {
+      "variantId": "ab-chart-burn-the-house-down-flow-easy",
+      "chartId": "ab-chart-burn-the-house-down-flow-easy",
+      "mode": "flow",
+      "rulesetId": "flow_colliders_v1",
+      "recipeId": null,
+      "modifierIds": [],
+      "ranked": true,
+      "localOnly": false,
+      "mapHash": {
+        "schema": "aerobeat/content_hash",
+        "version": 1,
+        "algorithm": "sha256",
+        "value": "2b1db474a86fbcfcf92f4da152d09f087ff914ff54bfefa8549fc554e2050c91"
+      },
+      "scoreIdentityHash": {
+        "schema": "aerobeat/content_hash",
+        "version": 1,
+        "algorithm": "sha256",
+        "value": "3f64bdcbc1f937b5a9900dcb98b5426c40bfedf2673aa14bb62f87f6e53bb852"
+      },
+      "provenance": {
+        "schema": "aerobeat/runtime_variant_provenance",
+        "version": 1,
+        "kind": "authored",
+        "baseVariantId": null,
+        "requestedModifierIds": [],
+        "effectiveModifierIds": []
+      }
+    },
+    "events": 137,
+    "annotations": {
+      "schema": "aerobeat.musical-variants",
+      "schemaVersion": 2,
+      "plannerVersion": "2.0.0",
+      "plans": [
+        {
+          "variant": "mixed",
+          "initialState": {
+            "mode": "flow"
+          },
+          "transitions": [
+            {
+              "authoredBeat": 118.5,
+              "cueTimeMs": 76782.60869565218,
+              "cutTimeMs": 77282.60869565218,
+              "id": "mixed:section:section-0005",
+              "sourceCandidateId": "section-0005",
+              "sourceCandidateKind": "section",
+              "state": {
+                "mode": "boxing"
+              }
+            },
+            {
+              "authoredBeat": 206.5,
+              "cueTimeMs": 134173.91304347827,
+              "cutTimeMs": 134673.91304347827,
+              "id": "mixed:section:section-0010",
+              "sourceCandidateId": "section-0010",
+              "sourceCandidateKind": "section",
+              "state": {
+                "mode": "flow"
+              }
+            },
+            {
+              "authoredBeat": 252.5,
+              "cueTimeMs": 164173.91304347827,
+              "cutTimeMs": 164673.91304347827,
+              "id": "mixed:section:section-0013",
+              "sourceCandidateId": "section-0013",
+              "sourceCandidateKind": "section",
+              "state": {
+                "mode": "boxing"
+              }
+            }
+          ]
+        },
+        {
+          "variant": "ninety",
+          "initialState": {
+            "clockPosition": 12,
+            "headingDegrees": 0
+          },
+          "transitions": []
+        },
+        {
+          "variant": "full-circle",
+          "initialState": {
+            "clockPosition": 12,
+            "headingDegrees": 0
+          },
+          "transitions": []
+        }
+      ],
+      "stanceActions": []
+    }
+  },
+  "selection": {
+    "packageId": "ab-songpkg-burn-the-house-down-83257b769e0a-easy",
+    "mode": "mixed",
+    "direction": "ninety"
+  },
+  "start": {
+    "lastError": null,
+    "session": {
+      "schema": "aerobeat/gameplay_session_snapshot",
+      "version": 2,
+      "sessionId": "session-954557bfb472c26",
+      "state": "playing",
+      "purpose": "play",
+      "timestampMs": 14636.10000038147,
+      "timelinePositionMs": 96,
+      "packageId": "ab-songpkg-burn-the-house-down-83257b769e0a-easy",
+      "chartId": "ab-chart-burn-the-house-down-flow-easy",
+      "calibrationId": "xr-play-calibration:2:1",
+      "rulesetId": "flow_colliders_v1",
+      "recipeId": null,
+      "ranked": true,
+      "pauseReason": null
+    },
+    "audio": {
+      "contextTimeSeconds": 0.14933333333333335,
+      "positionSeconds": 0.11733333333333335,
+      "durationSeconds": 212.91,
+      "progress": 0.0005510935763155012,
+      "playing": true
+    },
+    "setup": {
+      "schema": "aerobeat/game_setup",
+      "version": 3,
+      "showGameplayGrid": false,
+      "obstaclesEnabled": true,
+      "guidanceBandMode": "off",
+      "noseCameraParallaxEnabled": true,
+      "spawnDistanceOverride": {
+        "enabled": false,
+        "normalSpawnDistanceWorldUnits": 20
+      },
+      "flowCorpseFade": {
+        "enabled": true,
+        "delayMs": 150,
+        "durationMs": 500
+      },
+      "boxingCorpseFade": {
+        "enabled": true,
+        "delayMs": 150,
+        "durationMs": 500
+      },
+      "noseCameraRangeXWorldUnits": 1.1,
+      "noseCameraRangeYWorldUnits": 1.1,
+      "colliderRadius": 0.12,
+      "enforceAuthoredDirection": true,
+      "directionToleranceDegrees": 45,
+      "timingWindowMs": 180,
+      "topRowReachWU": 0.25,
+      "bottomRowReachWU": 0.25,
+      "guardCountMode": "collision",
+      "guardSpacing": 0.25,
+      "sameHandPunchMinGapMs": 0,
+      "repeatedPunchSwitchChancePercent": 0,
+      "repeatedGuardReplaceChancePercent": 0,
+      "kneeStrikesEnabled": false,
+      "kneeStrikeChancePercent": 0,
+      "boxingHeightOffsets": {
+        "straight": 0,
+        "hook": 0,
+        "uppercut": 0,
+        "guard": 0,
+        "knee": 0
+      },
+      "noseMarkerVisible": true,
+      "noseMarkerScale": 0.25,
+      "trackExtensionWorldUnits": 2,
+      "uppercutOppositeLane": false,
+      "anyOppositeLane": false,
+      "noteScalePercent": 100,
+      "obstacleScalePercent": 100,
+      "bombScalePercent": 100,
+      "markerScalePercent": 100,
+      "flowColliderVolume": {
+        "colliderVisible": false,
+        "colliderScale": 1,
+        "colliderDepthForward": 1,
+        "colliderDepthBackward": 0,
+        "colliderDepthBackwardAthleteFacing": false
+      },
+      "boxingColliderVolume": {
+        "colliderVisible": false,
+        "colliderScale": 1,
+        "colliderDepthForward": 1,
+        "colliderDepthBackward": 0,
+        "colliderDepthBackwardAthleteFacing": true
+      },
+      "kneeColliderVolume": {
+        "colliderVisible": false,
+        "colliderScale": 1,
+        "colliderDepthForward": 1,
+        "colliderDepthBackward": 1
+      },
+      "visibleWristObstacleRadius": false,
+      "wristBombColliderScale": 1,
+      "renderScale": 1,
+      "visibleToleranceRange": false,
+      "visibleColliderRadius": false,
+      "hazardVignetteIntensity": 0.6,
+      "hazardVignettePulseHz": 2,
+      "hazardVignettePulseDepth": 0.35,
+      "hazardVignetteRampMs": 150,
+      "hazardVignetteDecayMs": 400
+    },
+    "timeline": {
+      "durationMs": 207000,
+      "cues": [
+        {
+          "id": "mixed:section:section-0005",
+          "kind": "boxing",
+          "startMs": 76782.60869565218,
+          "endMs": 77282.60869565218
+        },
+        {
+          "id": "mixed:section:section-0010",
+          "kind": "flow",
+          "startMs": 134173.91304347827,
+          "endMs": 134673.91304347827
+        },
+        {
+          "id": "mixed:section:section-0013",
+          "kind": "boxing",
+          "startMs": 164173.91304347827,
+          "endMs": 164673.91304347827
+        }
+      ],
+      "initialMode": "flow",
+      "initialHeading": {
+        "clockPosition": 12,
+        "headingDegrees": 0
+      },
+      "modeTransitions": [
+        {
+          "cutTimeMs": 77282.60869565218,
+          "mode": "boxing"
+        },
+        {
+          "cutTimeMs": 134673.91304347827,
+          "mode": "flow"
+        },
+        {
+          "cutTimeMs": 164673.91304347827,
+          "mode": "boxing"
+        }
+      ],
+      "headingTransitions": [],
+      "stanceActions": []
+    },
+    "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+  },
+  "initial": {
+    "lastError": null,
+    "session": {
+      "schema": "aerobeat/gameplay_session_snapshot",
+      "version": 2,
+      "sessionId": "session-954557bfb472c26",
+      "state": "playing",
+      "purpose": "play",
+      "timestampMs": 14775.89999961853,
+      "timelinePositionMs": 234.66666666666666,
+      "packageId": "ab-songpkg-burn-the-house-down-83257b769e0a-easy",
+      "chartId": "ab-chart-burn-the-house-down-flow-easy",
+      "calibrationId": "xr-play-calibration:2:1",
+      "rulesetId": "flow_colliders_v1",
+      "recipeId": null,
+      "ranked": true,
+      "pauseReason": null
+    },
+    "mode": {
+      "variant": "mixed",
+      "currentMode": "flow",
+      "cursor": 0,
+      "segmentStartMs": 0,
+      "nextTransition": {
+        "authoredBeat": 118.5,
+        "cueTimeMs": 76782.60869565218,
+        "cutTimeMs": 77282.60869565218,
+        "id": "mixed:section:section-0005",
+        "sourceCandidateId": "section-0005",
+        "sourceCandidateKind": "section",
+        "state": {
+          "mode": "boxing"
+        }
+      }
+    },
+    "heading": {
+      "variant": "ninety",
+      "currentState": {
+        "clockPosition": 12,
+        "headingDegrees": 0
+      },
+      "cursor": 0,
+      "segmentStartMs": 0,
+      "nextTransition": null
+    },
+    "audio": {
+      "contextTimeSeconds": 0.2986666666666667,
+      "positionSeconds": 0.2666666666666667,
+      "durationSeconds": 212.91,
+      "progress": 0.001252485400717048,
+      "playing": true
+    },
+    "presentation": "flow",
+    "equipmentModes": [
+      "flow",
+      "flow"
+    ],
+    "modelNowMs": 234.66666666666666,
+    "laneYaw": 0,
+    "sign": {
+      "enabled": false,
+      "active": null,
+      "parent": "aero-gameplay-lane"
+    },
+    "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+  },
+  "selectionLock": "Authored transitions are locked until the run ends",
+  "paused": {
+    "lastError": null,
+    "session": {
+      "schema": "aerobeat/gameplay_session_snapshot",
+      "version": 2,
+      "sessionId": "session-954557bfb472c26",
+      "state": "paused_manual",
+      "purpose": "play",
+      "timestampMs": 27872.60000038147,
+      "timelinePositionMs": 164675,
+      "packageId": "ab-songpkg-burn-the-house-down-83257b769e0a-easy",
+      "chartId": "ab-chart-burn-the-house-down-boxing-collider-vr-easy",
+      "calibrationId": "xr-play-calibration:2:1",
+      "rulesetId": "boxing_collider_vr_v1",
+      "recipeId": null,
+      "ranked": true,
+      "pauseReason": "transport"
+    },
+    "mode": {
+      "variant": "mixed",
+      "currentMode": "boxing",
+      "cursor": 3,
+      "segmentStartMs": 164673.91304347827,
+      "nextTransition": null
+    },
+    "heading": {
+      "variant": "ninety",
+      "currentState": {
+        "clockPosition": 12,
+        "headingDegrees": 0
+      },
+      "cursor": 0,
+      "segmentStartMs": 0,
+      "nextTransition": null
+    },
+    "audio": {
+      "contextTimeSeconds": 2.048,
+      "positionSeconds": 164.675,
+      "durationSeconds": 212.91,
+      "progress": 0.7734488751115496,
+      "playing": false
+    },
+    "presentation": "boxing_collider",
+    "equipmentModes": [
+      "boxing",
+      "boxing"
+    ],
+    "modelNowMs": 164675,
+    "laneYaw": 0,
+    "sign": {
+      "enabled": false,
+      "active": null,
+      "parent": "aero-gameplay-lane",
+      "text": "BOXING"
+    },
+    "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+  },
+  "pauseHeld": {
+    "lastError": null,
+    "session": {
+      "schema": "aerobeat/gameplay_session_snapshot",
+      "version": 2,
+      "sessionId": "session-954557bfb472c26",
+      "state": "paused_manual",
+      "purpose": "play",
+      "timestampMs": 27872.60000038147,
+      "timelinePositionMs": 164675,
+      "packageId": "ab-songpkg-burn-the-house-down-83257b769e0a-easy",
+      "chartId": "ab-chart-burn-the-house-down-boxing-collider-vr-easy",
+      "calibrationId": "xr-play-calibration:2:1",
+      "rulesetId": "boxing_collider_vr_v1",
+      "recipeId": null,
+      "ranked": true,
+      "pauseReason": "transport"
+    },
+    "mode": {
+      "variant": "mixed",
+      "currentMode": "boxing",
+      "cursor": 3,
+      "segmentStartMs": 164673.91304347827,
+      "nextTransition": null
+    },
+    "heading": {
+      "variant": "ninety",
+      "currentState": {
+        "clockPosition": 12,
+        "headingDegrees": 0
+      },
+      "cursor": 0,
+      "segmentStartMs": 0,
+      "nextTransition": null
+    },
+    "audio": {
+      "contextTimeSeconds": 2.048,
+      "positionSeconds": 164.675,
+      "durationSeconds": 212.91,
+      "progress": 0.7734488751115496,
+      "playing": false
+    },
+    "presentation": "boxing_collider",
+    "equipmentModes": [
+      "boxing",
+      "boxing"
+    ],
+    "modelNowMs": 164675,
+    "laneYaw": 0,
+    "sign": {
+      "enabled": false,
+      "active": null,
+      "parent": "aero-gameplay-lane",
+      "text": "BOXING"
+    },
+    "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+  },
+  "resumed": {
+    "lastError": null,
+    "session": {
+      "schema": "aerobeat/gameplay_session_snapshot",
+      "version": 2,
+      "sessionId": "session-954557bfb472c26",
+      "state": "playing",
+      "purpose": "play",
+      "timestampMs": 31762.800000190735,
+      "timelinePositionMs": 164781.66666666666,
+      "packageId": "ab-songpkg-burn-the-house-down-83257b769e0a-easy",
+      "chartId": "ab-chart-burn-the-house-down-boxing-collider-vr-easy",
+      "calibrationId": "xr-play-calibration:2:1",
+      "rulesetId": "boxing_collider_vr_v1",
+      "recipeId": null,
+      "ranked": true,
+      "pauseReason": null
+    },
+    "mode": {
+      "variant": "mixed",
+      "currentMode": "boxing",
+      "cursor": 3,
+      "segmentStartMs": 164673.91304347827,
+      "nextTransition": null
+    },
+    "heading": {
+      "variant": "ninety",
+      "currentState": {
+        "clockPosition": 12,
+        "headingDegrees": 0
+      },
+      "cursor": 0,
+      "segmentStartMs": 0,
+      "nextTransition": null
+    },
+    "audio": {
+      "contextTimeSeconds": 2.1973333333333334,
+      "positionSeconds": 164.80300000000003,
+      "durationSeconds": 212.91,
+      "progress": 0.7740500681038938,
+      "playing": true
+    },
+    "presentation": "boxing_collider",
+    "equipmentModes": [
+      "boxing",
+      "boxing"
+    ],
+    "modelNowMs": 164781.66666666666,
+    "laneYaw": 0,
+    "sign": {
+      "enabled": false,
+      "active": null,
+      "parent": "aero-gameplay-lane",
+      "text": "BOXING"
+    },
+    "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+  },
+  "naturalTrace": {
+    "frames": 3752,
+    "seen": [
+      "mixed:section:section-0005",
+      "mixed:section:section-0010",
+      "mixed:section:section-0013"
+    ],
+    "rows": [
+      {
+        "nowMs": 75975.00000000001,
+        "cue": null,
+        "mode": "flow",
+        "presentation": "flow",
+        "equipmentModes": [
+          "flow",
+          "flow"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 2.56,
+          "positionSeconds": 75.98566666666667,
+          "durationSeconds": 212.91,
+          "progress": 0.35689101811407015,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 76785.66666666667,
+        "cue": {
+          "id": "mixed:section:section-0005",
+          "kind": "boxing",
+          "startMs": 76782.60869565218,
+          "endMs": 77282.60869565218
+        },
+        "mode": "flow",
+        "presentation": "flow",
+        "equipmentModes": [
+          "flow",
+          "flow"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 3.3706666666666667,
+          "positionSeconds": 76.79633333333334,
+          "durationSeconds": 212.91,
+          "progress": 0.36069857373224995,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 77308.33333333334,
+        "cue": null,
+        "mode": "boxing",
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 3.8826666666666667,
+          "positionSeconds": 77.30833333333334,
+          "durationSeconds": 212.91,
+          "progress": 0.36310334570162667,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 134183,
+        "cue": {
+          "id": "mixed:section:section-0010",
+          "kind": "flow",
+          "startMs": 134173.91304347827,
+          "endMs": 134673.91304347827
+        },
+        "mode": "boxing",
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 60.768,
+          "positionSeconds": 134.19366666666664,
+          "durationSeconds": 212.91,
+          "progress": 0.6302835313825872,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 134684.33333333334,
+        "cue": null,
+        "mode": "flow",
+        "presentation": "flow",
+        "equipmentModes": [
+          "flow",
+          "flow"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 61.25866666666667,
+          "positionSeconds": 134.68433333333334,
+          "durationSeconds": 212.91,
+          "progress": 0.6325881045199068,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 164188.3333333333,
+        "cue": {
+          "id": "mixed:section:section-0013",
+          "kind": "boxing",
+          "startMs": 164173.91304347827,
+          "endMs": 164673.91304347827
+        },
+        "mode": "flow",
+        "presentation": "flow",
+        "equipmentModes": [
+          "flow",
+          "flow"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 90.76266666666666,
+          "positionSeconds": 164.1883333333333,
+          "durationSeconds": 212.91,
+          "progress": 0.7711630892552408,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 164689.66666666666,
+        "cue": null,
+        "mode": "boxing",
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 91.264,
+          "positionSeconds": 164.68966666666665,
+          "durationSeconds": 212.91,
+          "progress": 0.7735177618085889,
+          "playing": true
+        }
+      }
+    ],
+    "audioEnd": {
+      "contextTimeSeconds": 91.75466666666667,
+      "positionSeconds": 165.18033333333332,
+      "durationSeconds": 212.91,
+      "progress": 0.7758223349459082,
+      "playing": true
+    }
+  },
+  "stopped": {
+    "lastError": null,
+    "session": {
+      "schema": "aerobeat/gameplay_session_snapshot",
+      "version": 2,
+      "sessionId": "session-954557bfb472c26",
+      "state": "completed",
+      "purpose": "play",
+      "timestampMs": 124990.5,
+      "timelinePositionMs": 165287,
+      "packageId": "ab-songpkg-burn-the-house-down-83257b769e0a-easy",
+      "chartId": "ab-chart-burn-the-house-down-boxing-collider-vr-easy",
+      "calibrationId": "xr-play-calibration:2:1",
+      "rulesetId": "boxing_collider_vr_v1",
+      "recipeId": null,
+      "ranked": true,
+      "pauseReason": null
+    },
+    "mode": {
+      "variant": "mixed",
+      "currentMode": "boxing",
+      "cursor": 3,
+      "segmentStartMs": 164673.91304347827,
+      "nextTransition": null
+    },
+    "heading": {
+      "variant": "ninety",
+      "currentState": {
+        "clockPosition": 12,
+        "headingDegrees": 0
+      },
+      "cursor": 0,
+      "segmentStartMs": 0,
+      "nextTransition": null
+    },
+    "audio": {
+      "contextTimeSeconds": 91.88266666666667,
+      "positionSeconds": 0,
+      "durationSeconds": 212.91,
+      "progress": 0,
+      "playing": false
+    },
+    "presentation": "boxing_collider",
+    "equipmentModes": [],
+    "modelNowMs": 165287,
+    "laneYaw": 0,
+    "sign": {
+      "enabled": false,
+      "active": null,
+      "parent": "aero-gameplay-lane",
+      "text": "BOXING"
+    }
+  },
+  "restarted": {
+    "lastError": null,
+    "session": {
+      "schema": "aerobeat/gameplay_session_snapshot",
+      "version": 2,
+      "sessionId": "session-954557bfb472c26",
+      "state": "playing",
+      "purpose": "play",
+      "timestampMs": 129400.10000038147,
+      "timelinePositionMs": 106.66666666666913,
+      "packageId": "ab-songpkg-burn-the-house-down-83257b769e0a-easy",
+      "chartId": "ab-chart-burn-the-house-down-flow-easy",
+      "calibrationId": "xr-play-calibration:4:1",
+      "rulesetId": "flow_colliders_v1",
+      "recipeId": null,
+      "ranked": true,
+      "pauseReason": null
+    },
+    "mode": {
+      "variant": "mixed",
+      "currentMode": "flow",
+      "cursor": 0,
+      "segmentStartMs": 0,
+      "nextTransition": {
+        "authoredBeat": 118.5,
+        "cueTimeMs": 76782.60869565218,
+        "cutTimeMs": 77282.60869565218,
+        "id": "mixed:section:section-0005",
+        "sourceCandidateId": "section-0005",
+        "sourceCandidateKind": "section",
+        "state": {
+          "mode": "boxing"
+        }
+      }
+    },
+    "heading": {
+      "variant": "ninety",
+      "currentState": {
+        "clockPosition": 12,
+        "headingDegrees": 0
+      },
+      "cursor": 0,
+      "segmentStartMs": 0,
+      "nextTransition": null
+    },
+    "audio": {
+      "contextTimeSeconds": 92.04266666666666,
+      "positionSeconds": 0.1280000000000001,
+      "durationSeconds": 212.91,
+      "progress": 0.0006011929923441836,
+      "playing": true
+    },
+    "presentation": "flow",
+    "equipmentModes": [
+      "flow",
+      "flow"
+    ],
+    "modelNowMs": 106.66666666666913,
+    "laneYaw": 0,
+    "sign": {
+      "enabled": false,
+      "active": null,
+      "parent": "aero-gameplay-lane",
+      "text": "BOXING"
+    },
+    "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+  },
+  "signoff": {
+    "lastError": null,
+    "session": {
+      "schema": "aerobeat/gameplay_session_snapshot",
+      "version": 2,
+      "sessionId": "session-954557bfb472c26",
+      "state": "completed",
+      "purpose": "play",
+      "timestampMs": 129603.69999980927,
+      "timelinePositionMs": 288.0000000000109,
+      "packageId": "ab-songpkg-burn-the-house-down-83257b769e0a-easy",
+      "chartId": "ab-chart-burn-the-house-down-flow-easy",
+      "calibrationId": "xr-play-calibration:4:1",
+      "rulesetId": "flow_colliders_v1",
+      "recipeId": null,
+      "ranked": true,
+      "pauseReason": null
+    },
+    "mode": {
+      "variant": "mixed",
+      "currentMode": "flow",
+      "cursor": 0,
+      "segmentStartMs": 0,
+      "nextTransition": {
+        "authoredBeat": 118.5,
+        "cueTimeMs": 76782.60869565218,
+        "cutTimeMs": 77282.60869565218,
+        "id": "mixed:section:section-0005",
+        "sourceCandidateId": "section-0005",
+        "sourceCandidateKind": "section",
+        "state": {
+          "mode": "boxing"
+        }
+      }
+    },
+    "heading": {
+      "variant": "ninety",
+      "currentState": {
+        "clockPosition": 12,
+        "headingDegrees": 0
+      },
+      "cursor": 0,
+      "segmentStartMs": 0,
+      "nextTransition": null
+    },
+    "audio": {
+      "contextTimeSeconds": 92.224,
+      "positionSeconds": 0,
+      "durationSeconds": 212.91,
+      "progress": 0,
+      "playing": false
+    },
+    "presentation": "flow",
+    "equipmentModes": [],
+    "modelNowMs": 288.0000000000109,
+    "laneYaw": 0,
+    "sign": {
+      "enabled": false,
+      "active": null,
+      "parent": "aero-gameplay-lane",
+      "text": "BOXING"
+    }
+  }
+}
