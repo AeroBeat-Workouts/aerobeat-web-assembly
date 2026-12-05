@@ -1,6 +1,6 @@
 # Existing theme scenery for panel review
 
-These are byte-identical copies of existing local theme images, visually inspected December 4, 2026. Nothing was generated, repainted or captured for this task. The images contain no visible humans, animals or developer text. They support a static review, not a claim that the page renders the actual theme world.
+These are byte-identical copies of existing local theme images, visually inspected December 4, 2026. Nothing was generated, repainted or captured for this task. The images contain no visible humans, animals or developer text. They support the round3 WebGL panel review, not a claim that the page instantiates the full theme world.
 
 | Local file | Original source | Source revision and limits |
 |---|---|---|
@@ -9,7 +9,7 @@ These are byte-identical copies of existing local theme images, visually inspect
 | `newyear-harbour.webp` | `aerobeat-theme-new-years/assets/preview.webp` | Asset commit `5dfc9ff6d2af3474df13b712ac95497709f15e23`; checkout `1b9fa41b170353416dcaf42a713ab1a00d262ef9`. `tools/preview.mjs` hides all menu/UI and captures the real-rendered north harbour with fireworks and balloons. |
 | `aero-panorama.jpg` | `aerobeat-theme-frutiger-aero/assets/sky/frutiger-aero-360-V4d.jpg` | Asset commit `5f2ec322cb3e4a3eb6a5be2d2bdd020383276203`; checkout `805f54ee3db3ec3866407f79ef782cb092a433e4`. Its sky README records Derrick's V4d approval, removal of the ghost tower and painted train, and no humans/animals. |
 
-Winter and Aero are 4096×2048 equirectangular panorama source images. North is at image centre. They are not rectilinear screenshots: a static CSS crop is illustrative, not identical to the game's camera projection. Aqua is a 1280×800 clean south-facing capture; New Year's is a 1280×720 clean north-facing capture. Theme Aqua/Aero picker previews were rejected here because they include menu covers depicting characters. Existing Aero east/west captures were not used because their old scenery differs from approved V4d.
+Winter and Aero are 4096×2048 equirectangular panorama source images. North is at image centre. They are not rectilinear screenshots. Round2 used illustrative CSS crops; round3 samples them through a rectilinear direction mapping in the WebGL scene. This does not claim identical camera pose, field of view or full-world parity with the game. Aqua is a 1280×800 clean south-facing capture; New Year's is a 1280×720 clean north-facing capture. Theme Aqua/Aero picker previews were rejected here because they include menu covers depicting characters. Existing Aero east/west captures were not used because their old scenery differs from approved V4d.
 
 ## Byte identities
 

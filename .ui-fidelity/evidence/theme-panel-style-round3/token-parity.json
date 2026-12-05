@@ -1,0 +1,634 @@
+[
+  {
+    "token": "v2-workouts.x",
+    "expected": 800,
+    "actual": 800,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-workouts.y",
+    "expected": 523,
+    "actual": 523,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-workouts.w",
+    "expected": 760,
+    "actual": 760,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-workouts.h",
+    "expected": 650,
+    "actual": 650,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-0-0.x",
+    "expected": 604,
+    "actual": 604,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-0-0.y",
+    "expected": 330,
+    "actual": 330,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-0-0.w",
+    "expected": 176,
+    "actual": 176,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-0-0.h",
+    "expected": 120,
+    "actual": 120,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-0-1.x",
+    "expected": 800,
+    "actual": 800,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-0-1.y",
+    "expected": 330,
+    "actual": 330,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-0-1.w",
+    "expected": 176,
+    "actual": 176,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-0-1.h",
+    "expected": 120,
+    "actual": 120,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-0-2.x",
+    "expected": 996,
+    "actual": 996,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-0-2.y",
+    "expected": 330,
+    "actual": 330,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-0-2.w",
+    "expected": 176,
+    "actual": 176,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-0-2.h",
+    "expected": 120,
+    "actual": 120,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-0.x",
+    "expected": 800,
+    "actual": 800,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-0.y",
+    "expected": 313,
+    "actual": 313,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-0.w",
+    "expected": 760,
+    "actual": 760,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-0.h",
+    "expected": 190,
+    "actual": 190,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-prev-0.x",
+    "expected": 468,
+    "actual": 468,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-prev-0.y",
+    "expected": 330,
+    "actual": 330,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-prev-0.w",
+    "expected": 44,
+    "actual": 44,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-prev-0.h",
+    "expected": 44,
+    "actual": 44,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-next-0.x",
+    "expected": 1132,
+    "actual": 1132,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-next-0.y",
+    "expected": 330,
+    "actual": 330,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-next-0.w",
+    "expected": 44,
+    "actual": 44,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-next-0.h",
+    "expected": 44,
+    "actual": 44,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-1-0.x",
+    "expected": 604,
+    "actual": 604,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-1-0.y",
+    "expected": 540,
+    "actual": 540,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-1-0.w",
+    "expected": 176,
+    "actual": 176,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-1-0.h",
+    "expected": 120,
+    "actual": 120,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-1-1.x",
+    "expected": 800,
+    "actual": 800,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-1-1.y",
+    "expected": 540,
+    "actual": 540,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-1-1.w",
+    "expected": 176,
+    "actual": 176,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-1-1.h",
+    "expected": 120,
+    "actual": 120,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-1-2.x",
+    "expected": 996,
+    "actual": 996,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-1-2.y",
+    "expected": 540,
+    "actual": 540,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-1-2.w",
+    "expected": 176,
+    "actual": 176,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-1-2.h",
+    "expected": 120,
+    "actual": 120,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-1.x",
+    "expected": 800,
+    "actual": 800,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-1.y",
+    "expected": 523,
+    "actual": 523,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-1.w",
+    "expected": 760,
+    "actual": 760,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-1.h",
+    "expected": 190,
+    "actual": 190,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-prev-1.x",
+    "expected": 468,
+    "actual": 468,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-prev-1.y",
+    "expected": 540,
+    "actual": 540,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-prev-1.w",
+    "expected": 44,
+    "actual": 44,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-prev-1.h",
+    "expected": 44,
+    "actual": 44,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-next-1.x",
+    "expected": 1132,
+    "actual": 1132,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-next-1.y",
+    "expected": 540,
+    "actual": 540,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-next-1.w",
+    "expected": 44,
+    "actual": 44,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-next-1.h",
+    "expected": 44,
+    "actual": 44,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-2-0.x",
+    "expected": 604,
+    "actual": 604,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-2-0.y",
+    "expected": 750,
+    "actual": 750,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-2-0.w",
+    "expected": 176,
+    "actual": 176,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-2-0.h",
+    "expected": 120,
+    "actual": 120,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-2-1.x",
+    "expected": 800,
+    "actual": 800,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-2-1.y",
+    "expected": 750,
+    "actual": 750,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-2-1.w",
+    "expected": 176,
+    "actual": 176,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-2-1.h",
+    "expected": 120,
+    "actual": 120,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-2-2.x",
+    "expected": 996,
+    "actual": 996,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-2-2.y",
+    "expected": 750,
+    "actual": 750,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-2-2.w",
+    "expected": 176,
+    "actual": 176,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-card-2-2.h",
+    "expected": 120,
+    "actual": 120,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-2.x",
+    "expected": 800,
+    "actual": 800,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-2.y",
+    "expected": 733,
+    "actual": 733,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-2.w",
+    "expected": 760,
+    "actual": 760,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-2.h",
+    "expected": 190,
+    "actual": 190,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-prev-2.x",
+    "expected": 468,
+    "actual": 468,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-prev-2.y",
+    "expected": 750,
+    "actual": 750,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-prev-2.w",
+    "expected": 44,
+    "actual": 44,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-prev-2.h",
+    "expected": 44,
+    "actual": 44,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-next-2.x",
+    "expected": 1132,
+    "actual": 1132,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-next-2.y",
+    "expected": 750,
+    "actual": 750,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-next-2.w",
+    "expected": 44,
+    "actual": 44,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "v2-row-next-2.h",
+    "expected": 44,
+    "actual": 44,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "COVER_SCRIM.fill",
+    "expected": "#0B4566",
+    "actual": "#0B4566",
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "COVER_SCRIM.alpha",
+    "expected": 0.75,
+    "actual": 0.75,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "COVER_SCRIM.text",
+    "expected": "#F6F9FC",
+    "actual": "#F6F9FC",
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "COVER_SCRIM.strip",
+    "expected": "#0B4566",
+    "actual": "#0B4566",
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "native.faceTextureWidth",
+    "expected": 1520,
+    "actual": 1520,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "native.faceTextureHeight",
+    "expected": 1300,
+    "actual": 1300,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "Aqua Sans loaded",
+    "expected": true,
+    "actual": true,
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "actual dark footer RGBA",
+    "expected": [
+      11,
+      69,
+      102,
+      255
+    ],
+    "actual": [
+      11,
+      69,
+      102,
+      255
+    ],
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "actual Original white fill",
+    "expected": [
+      246,
+      249,
+      252,
+      255
+    ],
+    "actual": [
+      246,
+      249,
+      252,
+      255
+    ],
+    "tolerance": "exact",
+    "pass": true
+  },
+  {
+    "token": "actual Current dark fill",
+    "expected": [
+      11,
+      69,
+      102,
+      255
+    ],
+    "actual": [
+      11,
+      69,
+      102,
+      255
+    ],
+    "tolerance": "exact",
+    "pass": true
+  }
+]

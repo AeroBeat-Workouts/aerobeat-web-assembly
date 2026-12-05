@@ -158,7 +158,7 @@ function surface(g, W, H, t) {
     paint.addColorStop(0, t.surface); paint.addColorStop(1, bottom);
   }
   rr(g, 0, 0, W, H, 18); g.fillStyle = paint; g.fill();
-  edgePaint(g, W, H, t);
+  if (!t.noFrame) edgePaint(g, W, H, t);
 }
 // Deliberately identical art for every token variant. Abstract coast, no figures.
 function scenicCover(g, W, H, index) {

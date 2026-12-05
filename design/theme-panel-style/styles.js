@@ -10,6 +10,6 @@ export const themes = [
 ];
 export const borderOptions = {
   winter:[{id:'christmas-lights',label:'Christmas lights',animated:true},{id:'peppermint',label:'Peppermint candy',animated:false}],
-  newyear:[{id:'gold-sparkle',label:'Gold sparkle',animated:false},{id:'confetti',label:'Confetti celebration',animated:false}],
-  aero:[{id:'white-lacquer',label:'White glossy edge',animated:false},{id:'chrome-cobalt',label:'Chrome & cobalt',animated:false}]
+  newyear:[{id:'gold-sparkle',label:'Gold sparkle',animated:true},{id:'confetti',label:'Confetti celebration',animated:false}],
+  aero:[{id:'aero-bevel',label:'Chrome-aqua bevel',animated:true},{id:'aero-aurora',label:'Aurora ribbons',animated:true},{id:'aero-droplets',label:'Dew & lens flare',animated:true},{id:'white-lacquer',label:'White glossy edge',animated:false},{id:'chrome-cobalt',label:'Chrome & cobalt',animated:false}]
 };

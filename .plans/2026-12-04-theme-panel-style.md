@@ -1,5 +1,41 @@
 # Home v2 theme panel style review
 
+## Round 3 — ACTIVE, approved December4 20:56
+
+Owner Lead92; Bead `aerobeat-web-assembly-zp4l4`. Coordinator434 relays Derrick's approval and same-URL publication GO: New Year gold gets subtle rising champagne bubbles and twinkling glints; Winter gets twinkling Christmas lights. BOTH must be real WebGL panels using the existing in-game rounded frame geometry, appropriate material, face decoration texture and time-driven shader—not CSS or continuously repainted 2D imitations.
+
+Extension approved via434 at21:02: add three Aero proposals while retaining the two previous options: chrome-aqua bevel/slow highlight sweep, aurora edge ribbons, and clear dewy glass/lens-flare glint. All three use the same real WebGL approach, for Derrick to choose. Native row `home-v2-theme-panel-mockups` new round3 reference invalidates the old result prospectively (same17required rows).
+
+1. DONE — Native PlayCanvas2.21.4 WebGL2 renderer uses exact Aqua roundedBox/vertex-shader sources. Gold/Winter share the static face decoration texture on the real rounded frame; shader time drives glints, bulbs and rising bubbles. Three new Aero materials are implemented. Source APIs and honest source-only mesh costs are documented. Coder `d39c908f-0804-4ee6-a1e4-fe9f2944a37e` stopped; parent owns integration. No per-ornament meshes, internal renderer RAF or per-frame texture-source uploads.
+2. DONE — Three parent-managed WebGL previews, with the extra Aqua one created only when opened. Actual scenery images are inside WebGL. Nine border choices, both Aero fills, normal Pause/reduced-motion, controls and unchanged19part Home/cover paint integrated. Camera padding50 restores the earlier apparent face size. No people, animals or developer text.
+3. DONE — Actual initial471 smoke and integrated489/502/509 checks passed. Focused QA `ac1a014c-a1bf-4bfb-a9a5-c7f075fea332` reopened all18 final desktop/phone captures, four motion frames and eight fidelity images: GO, no in-scope blocker. Parent then corrected a mirrored top-rail direction sign; QA confirmed source math, and rebuilt actual browser528 passed all15sets/19parts/18captures/all five animations, Pause/reduced-motion/stable source uploads/zero errors.86/86 retained token rules pass. Four advisory freeform diffs/metrics and explicit residuals are recorded, without a fabricated5% golden claim. README/cost/limitations updated. See round3 evidence assessment and direction-debug record.
+4. IN PROGRESS — Freeze/push owned source, sole bsgen republishes SAME review/theme-panels/ under434's GO, then actual HTTPS/Index check, close Bead and report. Public closure grows from13to17files: renderer entry/bundle and two notices added. Preserve shared HEAD/index/foreign work. No full-game release or physical performance acceptance.
+
+### UI fidelity for the approved design revision
+
+```yaml
+ui_fidelity:
+  design_truth:
+    repo: aerobeat-web-assembly
+    files: [.ui-fidelity/evidence/theme-panel-style-round2-public/desktop-newyear-gold-sparkle.png, .ui-fidelity/evidence/theme-panel-style-round2-public/desktop-winter-christmas-lights.png]
+    approved: 2026-12-04
+    revision: 3
+  viewports:
+    desktop: {width: 1440, height: 1000}
+    mobile: {width: 390, height: 844}
+  states:
+    - {state: newyear-gold-webgl, tier: freeform, mockup: {file: round2-public/desktop-newyear-gold-sparkle.png}, drive: "New Year’s → Gold sparkle"}
+    - {state: winter-lights-webgl, tier: freeform, mockup: {file: round2-public/desktop-winter-christmas-lights.png}, drive: "Winter Holidays → Christmas lights"}
+  real_app:
+    build: "native PlayCanvas bundle, existing local HTTP/browser check, then actual same public review URL"
+  human_gate: none
+```
+
+Coverage: both prior-style anchors are freeform for the explicitly requested change from2D to real WebGL depth/materials/animation. They are NOT exact pixel goldens. Retain a per-token parity table, reference-versus-real diff image/metric and residual-delta list for these anchors; the diff is advisory, never a fabricated <5% parity claim. Strict existing rules independently cover the19part face geometry, source Light/Dark paint, dark covers, loaded font and actual projected footer/fill colours. All nine option states have real screenshots/control checks; five animated choices have actual shader-change/pause/no-upload checks. Three new Aero concepts have no prior approved image (new requested proposals, not missing existing screens). Their screenshots remain candidates for Derrick's choice. No extra human gate before publication:434 relayed explicit same-URL GO.
+
+Design scope: round2 New Year gold appearance is the approved style anchor (`8ce65baf`, local/public round2 screenshots). New bubbles, real depth/lighting and twinkle are an explicitly approved design revision, not an exact old-pixel target. The other source Home layout/card paint remains rule-covered. This is a new WebGL design demonstration; no production-game parity or pixel-golden claim. Keep round2 evidence historical; update existing native row reference prospectively. Original16rows/manual/camera/physical/human gates unchanged.
+
+
 ## Round 2 — COMPLETE/PUBLISHED, approved December4 19:03
 
 Owner Lead92; follow-up Bead `aerobeat-web-assembly-xrfpp`. Derrick's feedback relayed by Coordinator434 supersedes round1's generic rims and opaque playlist-title mat. Keep the common Home geometry and other-theme scopes unchanged.
