@@ -2413,6 +2413,99 @@ async function checkPreviewV2() {
   await backToHome();
   await page.evaluate(() => { window.__ml.state.prefs.mode = 'flow'; window.__ml.state.input = 'webcam'; });
 }
+// Settings > Theme (Derrick 16:07, 0.1.4 mockup): list of themes, preview + Switch theme,
+// switching only through the theme seam (window.__ml.applyTheme / state.theme).
+const themeRows = () => page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && i.key?.startsWith('theme-row-'))
+  .map(i => ({ key: i.key, shown: !i.hidden && i.root.enabled, interactive: Boolean(i.target && !i.target.disabled && !i.disabled), strokes: window.__mlDrawnStrokes.get(i.canvas) || [] })));
+async function themeSetup() {
+  await setupV2();
+  await page.evaluate(() => { const ml = window.__ml; ml.state.admin = false; if (ml.palette.name !== 'dark') ml.applyPalette('dark'); ml.state.theme = 'frutiger-aqua'; Object.assign(ml.themeV2State, { selected: 'frutiger-aqua', offset: 0, narrowTab: 'list' }); });
+  await change('v2-nav-settings');
+  ok(!!await part('v2-settings-theme') && (await part('v2-settings-theme'))?.text.includes('Theme'), 'Settings grid has a native Theme entry');
+  await step('v2-settings-theme', 'home-v2-theme'); await checkpoint();
+}
+async function checkThemeSelector() {
+  await themeSetup();
+  await checkSettingsUtility('home-v2-theme', 'Theme');
+  ok(!!await part('v2-header-bg') && !!await part('v2-nav-bg'), 'Theme keeps the shared top and bottom bars');
+  const rows = await themeRows();
+  ok(JSON.stringify(rows.map(r => r.key)) === JSON.stringify(['theme-row-frutiger-aqua', 'theme-row-winter-holidays', 'theme-row-new-years', 'theme-row-frutiger-aero']), `non-admin Theme lists exactly the four public themes in canonical-id order: ${JSON.stringify(rows.map(r => r.key))}`);
+  ok(rows.filter(r => r.shown && r.interactive).length === 3, 'three theme rows are fully visible and selectable; the fourth scrolls');
+  const highlight = await page.evaluate(() => String(window.__ml.palette.highlight).replace(/\s/g, '').toLowerCase());
+  ok(rows.find(r => r.key === 'theme-row-frutiger-aqua')?.strokes.includes(highlight) && rows.filter(r => r.key !== 'theme-row-frutiger-aqua').every(r => !r.strokes.includes(highlight)), 'current theme row opens selected with the highlighted stroke');
+  ok((await part('theme-row-frutiger-aqua'))?.text.includes('Frutiger Aqua') && (await part('theme-row-frutiger-aqua'))?.text.includes('Current theme'), 'Frutiger Aqua row is labelled as the current theme');
+  ok((await part('theme-preview'))?.text.includes('Frutiger Aqua') && (await part('theme-switch'))?.text.includes('Current theme') && !(await part('theme-switch'))?.interactive,
+    'preview shows Frutiger Aqua with an inactive Current theme CTA');
+  const groups = await page.evaluate(() => {
+    const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled);
+    return [['theme-list', live.filter(i => /^theme-(row-|up$|down$)/.test(i.key)).map(i => i.key)], ['theme-preview', ['theme-switch']]];
+  });
+  for (const [panel, content] of groups) await checkInnerPadding(panel, content);
+  ok((await liveText()).match(/\b(?:border|bevel|aurora|droplets)\b/i) === null, 'non-admin Theme shows no border picker or admin variants');
+  await change('theme-row-winter-holidays');
+  const winterRows = await themeRows();
+  ok((await page.evaluate(() => window.__ml.themeV2State.selected)) === 'winter-holidays' && (await part('theme-preview'))?.text.includes('Winter')
+    && (await part('theme-preview'))?.text.some(t => /snow/i.test(t)), 'native Winter row selection updates the preview name and description');
+  ok(winterRows.find(r => r.key === 'theme-row-winter-holidays')?.strokes.includes(highlight) && !winterRows.find(r => r.key === 'theme-row-frutiger-aqua')?.strokes.includes(highlight), 'only the selected Winter row carries the highlighted stroke');
+  ok((await part('theme-switch'))?.text.includes('Switch theme') && (await part('theme-switch'))?.interactive && (await page.evaluate(() => window.__ml.state.theme)) === 'frutiger-aqua',
+    'selecting a row only previews it: Switch theme is offered and the theme is unchanged');
+  await change('theme-switch');
+  ok(await screen() === 'home-v2-theme' && (await page.evaluate(() => window.__ml.state.theme)) === 'winter-holidays', 'native Switch theme sets state.theme to winter-holidays through the seam');
+  ok((await part('theme-switch'))?.text.includes('Current theme') && !(await part('theme-switch'))?.interactive && (await part('theme-row-winter-holidays'))?.text.includes('Current theme'), 'after switching, Winter shows Current theme (inactive CTA)');
+  ok((await page.evaluate(() => window.__ml.palette.name)) !== 'dark', 'switching to Winter visibly changes the panel colours (stand-in token set)');
+  ok(!!await part('v2-header-bg') && !!await part('v2-nav-bg') && (await v2()).panel === 'settings', 'shared bars persist through the theme switch with Settings still active');
+  await smoothChange('theme-down', ['theme-row-'], 'theme-row-winter-holidays', 'y', 1, [{ x: 444, y: 270, w: 712, h: 468 }]);
+  ok((await page.evaluate(() => window.__ml.themeV2State.offset)) === 1 && (await part('theme-row-frutiger-aero'))?.interactive && !(await part('theme-row-frutiger-aqua'))?.interactive, 'theme Down chevron scrolls Aero into view');
+  await change('theme-up');
+  ok((await page.evaluate(() => window.__ml.themeV2State.offset)) === 0 && (await part('theme-row-frutiger-aqua'))?.interactive, 'theme Up chevron restores Frutiger Aqua');
+  await change('theme-row-frutiger-aqua');
+  ok((await part('theme-switch'))?.text.includes('Switch theme'), 'Frutiger Aqua offers Switch theme while Winter is current');
+  await change('theme-switch');
+  ok((await page.evaluate(() => window.__ml.state.theme)) === 'frutiger-aqua' && (await page.evaluate(() => window.__ml.palette.name)) === 'dark' && (await part('theme-switch'))?.text.includes('Current theme'),
+    'switching back to Frutiger Aqua restores the current Dark look and Current theme');
+  for (const [panel, content] of groups) await checkInnerPadding(panel, content);
+  // Admin athletes (Demo → Athlete: Admin) also get the three Aero border variants as rows.
+  await demoAction('account-admin'); await checkpoint();
+  const adminRows = await themeRows();
+  ok(await page.evaluate(() => window.__ml.state.admin === true) && JSON.stringify(adminRows.map(r => r.key)) === JSON.stringify(['theme-row-frutiger-aqua', 'theme-row-winter-holidays', 'theme-row-new-years', 'theme-row-frutiger-aero',
+    'theme-row-frutiger-aero--aero-bevel', 'theme-row-frutiger-aero--aero-aurora', 'theme-row-frutiger-aero--aero-droplets']), `native Demo Admin: Theme lists all seven rows: ${JSON.stringify(adminRows.map(r => r.key))}`);
+  for (let n = 0; n < 4; n++) await change('theme-down');
+  ok((await page.evaluate(() => window.__ml.themeV2State.offset)) === 4 && (await part('theme-row-frutiger-aero--aero-droplets'))?.interactive
+    && (await part('theme-row-frutiger-aero--aero-bevel'))?.text.includes('Aero Bevel') && !(await part('theme-row-frutiger-aero--aero-bevel'))?.text.some(t => t.includes('--')), 'admin rows scroll into view and show only their descriptive labels');
+  await change('theme-row-frutiger-aero--aero-aurora');
+  ok((await part('theme-preview'))?.text.includes('Aero Aurora'), 'admin variant row updates the preview');
+  await change('theme-switch');
+  ok((await page.evaluate(() => window.__ml.state.theme)) === 'frutiger-aero--aero-aurora' && (await part('theme-switch'))?.text.includes('Current theme'), 'admin Switch theme records the canonical variant id frutiger-aero--aero-aurora');
+  ok(await page.evaluate(() => window.__ml.applyTheme('not-a-theme') === false && window.__ml.state.theme === 'frutiger-aero--aero-aurora'), 'seam rejects an unknown id without changing the theme');
+  await change('theme-up');
+  await page.evaluate(() => window.__ml.applyTheme('frutiger-aqua')); await checkpoint();
+  await demoAction('account-admin'); await checkpoint();
+  ok(await page.evaluate(() => window.__ml.state.admin === false && window.__ml.state.theme === 'frutiger-aqua') && (await themeRows()).length === 4, 'Demo Admin off returns to the four public rows');
+  await backToHome();
+}
+async function checkThemeSelectorNarrow() {
+  await page.evaluate(() => { window.__ml.state.theme = 'frutiger-aqua'; });
+  await change('v2-nav-settings');
+  await step('v2-settings-theme', 'home-v2-theme'); await checkpoint();
+  const panels = ['theme-list', 'theme-preview'];
+  const live = () => page.evaluate(keys => keys.filter(key => [...window.__ml.kit.items].some(i => i.alive && !i.removing && !i.hidden && i.key === key)), panels);
+  const content = re => page.evaluate(source => { const r = new RegExp(source);
+    return [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled && !i.switcherTab && r.test(i.key ?? '')).map(i => i.key); }, re.source);
+  const sw = await switcherState('theme');
+  ok(sw.section && JSON.stringify(sw.tabs.sort()) === JSON.stringify(['theme-tab-list', 'theme-tab-preview']), `narrow Theme shows the common switcher with Themes / Preview tabs: ${JSON.stringify(sw)}`);
+  ok(JSON.stringify(await live()) === JSON.stringify(['theme-list']), 'narrow Theme opens on the theme list only');
+  for (const [tab, key, re] of [['preview', 'theme-preview', /^theme-switch$/], ['list', 'theme-list', /^theme-(row-|up$|down$)/]]) {
+    await change(`theme-tab-${tab}`);
+    ok((await page.evaluate(() => window.__ml.themeV2State.narrowTab)) === tab && JSON.stringify(await live()) === JSON.stringify([key]), `native narrow Theme ${tab} tab shows only ${key}`);
+    ok((await part(key))?.x === 800 && (await page.evaluate(k => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k)?.w, key)) === 600, `narrow Theme ${tab} panel sits at the centre position, 600 wide`);
+    await checkNarrowSections(`Theme ${tab}`, ['v2-header-bg', 'theme-tabs-bg', key, 'v2-nav-bg'], 'Theme');
+    await checkInnerPadding('theme-tabs-bg', sw.tabs);
+    await checkInnerPadding(key, await content(re));
+  }
+  await change('theme-row-new-years');
+  ok((await page.evaluate(() => window.__ml.themeV2State.narrowTab)) === 'preview' && (await part('theme-preview'))?.text.includes('New Year')
+    && (await part('theme-switch'))?.text.includes('Switch theme'), 'narrow theme row selection opens the Preview tab for that theme');
+}
 async function backToHome() {
   await step('v2-nav-home', 'home-v2');
   ok((await v2()).panel === 'home', 'shared native Home restores Home panel, not merely the shared route');
@@ -2431,6 +2524,7 @@ await checkSafetyAndData();
 await checkMoreLegal();
 await checkPalette();
 await checkPreviewV2();
+await checkThemeSelector();
 await checkSearchV2();
 await setupV2();
 await checkFrozenRowArrows();
@@ -2806,6 +2900,7 @@ for (const narrow of ['tabs']) {
   await change('preview-mode-boxing');
   ok((await page.evaluate(() => window.__ml.state.prefs.mode)) === 'boxing', 'narrow Workout panel controls still work natively');
   await change('preview-mode-flow');
+  await checkThemeSelectorNarrow();
   // A single-panel screen shows no switcher.
   await change('v2-nav-settings');
   const settingsSwitch = await switcherState('v2');
@@ -2860,12 +2955,12 @@ ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 6 && window.__
 if (new URL(url).pathname.startsWith('/review/home-v2/')) {
   const response = await page.goto(new URL('gallery.html', url).href, { waitUntil: 'load' });
   ok(response?.status() === 200 && await page.locator('h1').textContent() === 'AeroBeat · Home', 'actual public Home gallery opens with the finished AeroBeat heading');
-  ok(await page.locator('#screens > section').count() === 51 && await page.locator('#screens img').count() === 96, 'public gallery contains the intended51 states and96 actual images');
+  ok(await page.locator('#screens > section').count() === 52 && await page.locator('#screens img').count() === 98, 'public gallery contains the intended52 states and98 actual images');
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   for (let y = 0; y < height; y += 700) { await page.mouse.wheel(0, 700); await page.waitForTimeout(150); }
   await page.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 15000 });
   const broken = await page.locator('#screens img').evaluateAll(images => images.filter(i => !i.naturalWidth || !i.naturalHeight).map(i => i.src));
-  ok(broken.length === 0, `all70 public gallery images actually load in the browser: ${JSON.stringify(broken)}`);
+  ok(broken.length === 0, `all98 public gallery images actually load in the browser: ${JSON.stringify(broken)}`);
   await page.keyboard.press('Control+Home'); await page.waitForTimeout(200);
   mkdirSync(shotsOut, { recursive: true });
   await page.screenshot({ path: join(shotsOut, 'home-v2-gallery.png') });

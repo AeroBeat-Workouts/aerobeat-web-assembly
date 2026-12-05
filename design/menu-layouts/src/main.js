@@ -26,7 +26,9 @@ import { weeklyGoalState } from './screens-weekly-goal.js';
 import { homeV2UtilityScreens } from './screens-home-v2-utilities.js';
 import { previewV2Screens, previewModifiers, previewV2State } from './screens-preview-v2.js';
 import { palette, setPalette, TOKEN_SETS } from './palette.js';
-Object.assign(screens, homeV2UtilityScreens, previewV2Screens);
+import { themeV2Screens, themeV2State, THEMES } from './screens-theme-v2.js';
+import { applyTheme, bindPaletteApplier } from './theme-seam.js';
+Object.assign(screens, homeV2UtilityScreens, previewV2Screens, themeV2Screens);
 const homeV2Review = location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2';
 const nextReview = location.pathname.includes('/home-round5/') || new URLSearchParams(location.search).get('review') === 'next';
 
@@ -320,6 +322,8 @@ function applyPalette(name) {
   nav.refresh();
   return true;
 }
+// Settings > Theme switches through the theme seam, which (for now) borrows these token sets.
+bindPaletteApplier(applyPalette);
 registerDemoStates('*', () => Object.entries(TOKEN_SETS).map(([name, set]) => ({ name: `palette-${name}`, group: 'Colours',
   label: `Colours: ${set.label}${palette.name === name ? ' · selected' : ''}`,
   onSelect: () => applyPalette(name) })));
@@ -371,6 +375,8 @@ window.__ml = {
   get testMode() { return testMode; },
   /** Read-only copy of the current review colour scheme. */
   get palette() { return { ...palette }; }, applyPalette,
+  /** Settings > Theme: the single theme seam (theme-seam.js) and its review-local list state. */
+  applyTheme, themeV2State, THEMES,
   /** Every live selectable part: name, design-frame centre, size. */
   targets: () => [...kit.items].filter((it) => it.target && it.alive && !it.removing && it.want === 1).map((it) => ({ name: it.key, x: it.x, y: it.y, w: it.w, h: it.h ?? it.w, shown: it.show > 0.99 })),
   /** Selects a part by name, as a click would (hands.js rules: it must be shown and still). */

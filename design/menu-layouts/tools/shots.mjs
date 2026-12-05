@@ -286,6 +286,8 @@ SHOTS.push(
   ['home-v2-narrow-preview-workout', 'home-v2-preview', previewParams, previewState('vr', 'flow'),
     `window.__ml.previewV2State.narrowTab = 'workout'; window.__ml.nav.go('home-v2-preview', ${JSON.stringify(previewParams)});`, { width: 390, height: 844 }],
 );
+// Append-only Settings > Theme (Derrick 16:07, 0.1.4 mockup) ID 183: Winter selected while Aqua is current.
+SHOTS.push(['home-v2-theme', 'home-v2-theme', { selected: 'winter-holidays', from: 'home-v2', fromParams: { panel: 'settings' } }, { account: 'free', admin: false, theme: 'frutiger-aqua' }]);
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !RETIRED.test(l) && (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
@@ -361,7 +363,7 @@ async function show(page, [label, screen, params, patch, js]) {
     // Every standalone anchor owns its footer origin, never the previous Lobby.
     // Home fixtures may then select their explicit panel in setup JS.
     ml.homeV2State.panel = screen === 'weekly-goal' ? (params.edit ? 'settings' : 'home')
-      : screen.startsWith('settings') || ['home-v2-calibration', 'home-v2-audio', 'home-v2-achievements'].includes(screen) ? 'settings'
+      : screen.startsWith('settings') || ['home-v2-calibration', 'home-v2-audio', 'home-v2-achievements', 'home-v2-theme'].includes(screen) ? 'settings'
       : params.fromParams?.panel || params.panel || 'home';
     if (js) { (0, eval)(js); if (screen === 'results') ml.nav.go('results', params); else if (screen === 'pause') ml.nav.go('pause', params); }
     else ml.nav.go(screen, params);
@@ -618,6 +620,17 @@ for (const xr of [false, true]) {
           && Boolean(lane?.greyed) === label.endsWith('-webcam');
       }, [s[0], s[3]]);
       if (!valid) throw new Error(`Playlist preview capture contract mismatch: ${s[0]} ${mode}`);
+    }
+    if (s[0] === 'home-v2-theme') {
+      const valid = await page.evaluate(() => {
+        const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+        const ink = key => window.__mlShotText.get(live.find(i => i.key === key)?.canvas) || [];
+        return ['theme-list', 'theme-preview', 'theme-switch', 'theme-up', 'theme-down', 'theme-row-frutiger-aqua', 'theme-row-winter-holidays', 'theme-row-new-years', 'theme-row-frutiger-aero'].every(key => live.some(i => i.key === key))
+          && ml.homeV2State.panel === 'settings' && ml.state.theme === 'frutiger-aqua' && ml.themeV2State.selected === 'winter-holidays'
+          && !live.some(i => i.key?.startsWith('theme-row-frutiger-aero--'))
+          && ink('theme-preview').includes('Winter') && ink('theme-switch').includes('Switch theme') && ink('theme-row-frutiger-aqua').includes('Current theme');
+      });
+      if (!valid) throw new Error(`Theme selector capture contract mismatch: ${mode}`);
     }
     if (s[0] === 'home-v2-activity') {
       // The existing Activity anchor already contains Rio's achievement event;

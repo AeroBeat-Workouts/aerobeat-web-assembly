@@ -37,6 +37,8 @@ export function createDemoPicker({ kit, menu, nav, state, button, getInstant, se
       ...['guest', 'free', 'premium'].map((account, i) => ({ name: `account-${account}`, group: 'Athlete',
         label: `${['Guest', 'Free', 'Pro'][i]}${state.account === account ? ' · selected' : ''}`,
         onSelect: () => { setAccount(account); state.chrome?.rebuild(); nav.refresh(); } })),
+      { name: 'account-admin', group: 'Athlete', label: `Admin${state.admin ? ' · on' : ' · off'}`,
+        onSelect: () => { state.admin = !state.admin; nav.refresh(); } },
       { name: 'interaction', group: 'Interaction', label: menu.xr.active ? 'VR · tracked input' : `Selection · ${getInstant() ? 'Instant tap' : 'Hold'}`,
         onSelect: () => { if (!menu.xr.active) setInstant(!getInstant()); } },
       ...actions.values(),

@@ -124,6 +124,7 @@ export const state = {
   handle: 'sam_e#4821', score: 54, streak: 6, weekMinutes: 112,
   age: 'adult',          // 'adult' | 'teen'
   dev: false,
+  admin: false,          // admin athlete (Demo → Athlete: Admin); sees admin-only Settings > Theme rows
   friends: 'some',       // 'some' | 'none'
   personalTheme: 'frutiger-aqua',
   // per athlete: playlist detail recalls the last choices as preferences for the next playlist

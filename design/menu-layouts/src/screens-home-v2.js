@@ -454,6 +454,7 @@ function settings({ kit, nav }, narrow) {
     ['audio', 'Audio', () => open('home-v2-audio')],
     ['calibrate', 'Calibrate', () => open('home-v2-calibration')],
     ['input', 'Input', () => open('settings-input')],
+    ['theme', 'Theme', () => open('home-v2-theme')],
     ['multiplayer', 'Multiplayer', () => open('settings-multiplayer')],
     ['safety', 'Safety', () => open('settings-safety')],
     ['data', 'More', () => open('settings-data')],
@@ -465,8 +466,11 @@ function settings({ kit, nav }, narrow) {
     ['ghosts', 'Ghosts', () => nav.go('next-ghosts', { from: 'home-v2', fromParams: { panel: 'settings' } })],
   ];
   // Two columns keep every native target visible without shrinking shared bars.
-  const cell = (width - INNER * 3) / 2;
-  entries.forEach(([id, label, on], i) => out.push(button(kit, `v2-settings-${id}`, 800 + (i % 2 ? 1 : -1) * (cell + INNER) / 2, 304 + Math.floor(i / 2) * 92, cell, 58, label, on)));
+  // Rows keep the 92px pitch while they fit; more rows tighten it to stay inside the panel
+  // (last row bottom at y813, 35px above the coloured inner edge).
+  const cell = (width - INNER * 3) / 2, rowCount = Math.ceil(entries.length / 2);
+  const pitch = Math.min(92, Math.floor((784 - 304) / Math.max(1, rowCount - 1)));
+  entries.forEach(([id, label, on], i) => out.push(button(kit, `v2-settings-${id}`, 800 + (i % 2 ? 1 : -1) * (cell + INNER) / 2, 304 + Math.floor(i / 2) * pitch, cell, 58, label, on)));
   return out;
 }
 function bottom({ kit, nav }, narrow) {
