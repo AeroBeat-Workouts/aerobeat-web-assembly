@@ -29,7 +29,13 @@ Derrick chose gradual30° full-circle steps, roughly around by mid-song and back
 - Old camera/V6/public015 checks stay complete and stopped. No edits/repins/QA in frozen birthday39/ONE49. Original-six normal-menu/full-scoring/results/physical/installed acceptance remains separate.
 - No cloud generator/schema/cache/default or public deployment/index edits by this Lead. Public shell may contain normal assets but no hosted song/chart/package bytes. Publisher6364 alone performs the approved publication.
 
-## Current resume point,10:40ET
+## Current resume point,10:52ET
+
+Same ac4/SDK972 product remains built and unchanged. Driver977d3690 fixed the canonical-envelope observation; case1010/20261205T154123Z-3562550 now proves both actual native dense contacts, decoded270.759s duration, normal VR Start,0pageerrors and live clock12/1/2/3 cues. It stops after the clock4cut because our Euler-y observer aliases actual−120° to−60°, exactly reproduced with the selected PlayCanvas package. This is another test-only measurement correction, not a product patch or tolerance relaxation. All3lane observers now measure the existing local forward basis; diagnosis `.plans/debug/2026-12-05-full-circle-yaw-observer.md`.
+
+Job1010collected; owned cleanup completed, standing claim retained. NEXT syntax/math/diff check + commit/push corrected driver, then SAME compiled ac4/972/R2case. Do not rebuild product for test/docs only. Native24-cue/natural-timeline/transport/package acceptance remains pending, no physical or installed pass.
+
+### Earlier10:40 checkpoint
 
 Actual coherent productac4a8a3b/SDK972 frozen build PASS (job1000collected); other dependencies unchanged. Producer's ONE actual R2 exported native probe all4bindings PASS on972, log `.tmp/choreography-r2-native-97216575.log`/metadata809a8f5. SDK6je closed for that demonstrated source fix; normal browser proof remains here.
 
