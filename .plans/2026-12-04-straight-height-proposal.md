@@ -1,12 +1,22 @@
 # Proposal: music-led straight-punch heights
 
-Status: **APPROVED by C4 at19:39ET, queued AFTER knee QA.** Derrick's change supersedes the rare-accent limit below: make height changes frequent at energy/section shifts and local intensity rises, cap consecutive same-height straights, and retain the existing ±.40 envelope/reach/row-family/timing/safety. He will judge in play. No height code changed yet. Original proposal receipt b34e52c4-3cd1-4972-8bb8-66386ec41509. Owner: C19, reporting to C4. Bead: `aerobeat-web-assembly-4x3av`; original Flow dependency `aerobeat-web-assembly-cj4yw.8` is closed.
+Status: **SOURCE INTEGRATED; affected build and native checks next.** Owner C19, reporting to C4; Bead `aerobeat-web-assembly-4x3av`, SDK Bead `aerobeat-web-content-authoring-ur8`. Approved frequent changes replace the historical rare-accent proposal below. Preserve families, hands, lanes, counts, IDs, timing, existing placement safety and the ±.40WU envelope. No installed, musical-quality or human comfort acceptance yet. Frozen public8dcb is untouched.
 
-## Recommendation and decision
+## Integrated implementation and next check
+
+The owning SDK now contains commit `c35f10937587386b1594b3c981c3fa654c7a23b4`, tree `9c2fc63c58ff0d4c4ac0e41320607e68ef41134d`, including the preceding guard correction. It reuses matched original analysis and the normal converter/Worker/service seam. Every straight is eligible for measured RMS, section and local-rise/fall placement. At four repeated heights it chooses a safe measured alternative; flat data or safety can honestly prevent a change. Missing or empty summaries retain the old output. No new DSP, API, schema, cache, planner or default recipe was added.
+
+Focused QA found direct extreme jumps beside fixed hooks/uppercuts. The same coder corrected actual previous/following punch adjacency globally and per hand; 16 mixed-family regressions pass. Retained15e09 Easy preserves132events/45straights and now has16 height changes, longest run6, with zero newly introduced extreme edges. Six is a safety exception, not a claimed four-event guarantee. Synthetic120 gives40changes/longest4; flat120 stays middle. The actual6b55 Hard has zero straights, so it is not height proof. Parent reran focused converter and Worker/service transport checks successfully. Other relevant retained-source and type checks passed; the full suite still lacks the exact pre-existing54510 ZIP and is not reported green.
+
+The immutable55f guard case ran once at22:31 and stopped before import because its cached API rejects an ephemeral127 origin. Independent9PID/92TID/cgroup/profile/socket/port cleanup passed before inspection. Real header checks identify the existing supported dev origin `http://localhost:5173`; no API/security/proxy/publication change is needed. C4 authorized proceeding with height integration at22:41 without waiting for guard acceptance and permits one combined affected build. Next: build both existing entries normally, then exercise the genuine guard and height flows at that supported origin with the standing Spark-C resource protocol. Ordinary rendered and judged heights must agree; emulated input is not physical comfort acceptance.
+
+## Original proposal history — superseded where noted
+
+### Recommendation and decision
 
 Follow Derrick's December 4, 18:30 ET direction: use the **existing exported song analysis**, not a repeating beat-grid pattern. Combine acoustic section/energy changes with nearby measured energy to make occasional low/high straight calls among middle-height straights. Reuse the same analysis that already feeds knee and other musical-cue planning. No new digital signal processing (DSP), analysis run, paid API or regenerated chart is needed for this proposal.
 
-C4/Derrick's remaining choice is whether to approve this conservative energy-led rule for a bounded implementation/design look, or adjust how often it accents. This is not implementation approval. The previous grid recommendation is withdrawn; pitch is not proposed.
+C4 approved implementation at19:39ET with frequent changes instead of the historical rare-accent limits in steps3–4 below. Those steps are retained as proposal history, not current policy. The worker must transport existing validated original analysis through the current normal authoring/Worker/service seam, preserve ordinary event identities/counts/times/families and existing placement safety, and return actual deterministic frequency/run metrics plus tests. No commit/push until parent review. The previous beat-grid recommendation is withdrawn; pitch is not proposed.
 
 ## What actually exists
 
