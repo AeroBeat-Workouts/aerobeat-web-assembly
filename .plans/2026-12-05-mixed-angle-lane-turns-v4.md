@@ -4,7 +4,7 @@ Status: APPROVED / IN PROGRESS. Dec5 C4 approved11:49ET the joint c3da71c contra
 
 ## Current decision and next check
 
-The runtime and corrected music package are ready; default remains OFF. The full real Flow case passes all fourteen turns, fifty-six scored preparation targets, seven camera-visible grace checks, natural route, normal transport and fresh-calibration restart. Supplying the required controller T-pose fixed the test's restart input. Boxing's hook helper had a two-line variable-shadowing error; that corrected case is running now. Finish Boxing, then public QA. The live prototype stays unchanged until both complete cases pass. Source/data and emulated input are not physical Quest acceptance.
+Both complete real native cases now PASS: Flow and Boxing, all fourteen turns, scored preparation, seven camera-visible grace checks, natural route, normal transport and fresh-calibration restart. The corrected chart and runtime remain unchanged. Only ordinary controller input and a two-line test-variable error needed repair. Default remains OFF. The sole publisher received the exact frozen build for the already-approved in-place update; actual public journeys are next and still unaccepted. Source/data and emulated input are not physical Quest acceptance.
 
 ### Corrected F1 boundary and new restart diagnosis,13:55ET
 - FULL840b4b1423953dec0261706ae00c5c11615726d500ae6457293a9642bd42e075/11650204B was independently hashed/sized and adopted on the SAME frozen3899/370/562/2d8/731/29/FPfbee consumer. Newprefix edaefcb93645; source7b4643d/resultsd541ebf are pushed. No rebuild, codec change or further regeneration. Parent read all10 actual focused tests: fail0/skip0, all4 SDKbindings/defaultOFF exactR2/counterexample/actual-frozen availability PASS.
@@ -32,12 +32,12 @@ Producer bakes preparation and approach-free grace into real charts. Flow uses t
 
 ## Tasks and checks
 
-1. Ownership/plan/Beads checkpoint. DONE when explicit paths/bases and approved exact contract are recorded and pushed before product changes.
-2. SDK74r: one focused coder pass for lane-turns validation/cursor compatibility, positive variable leads and strict negative cases (zero/120, incoherent states, fields, unsafe cuts, incomplete finish). Existing authored heading/mode/knee/lifecycle checks and npm check. Parent reviews diff and actual consumer.
-3. Assembly.20: extend existing selection/types/capability snapshot, cue compiler as needed, private local chooser binding and focused tests. No visible controls or default activation. Keep legacy package import functional. README documents the opt-in and matching tuple.
-4. Freeze exact authoring/content/SDK/assembly commits in a NEW isolated normal consumer build, retaining audio731/renderer29. Use existing build and browser launcher; no alternate proof framework. Supplier owns actual unchanged-audio/replaced-chart package and native gate checks.
-5. Actual local normal chooser/library/VR Start with positive package: literal left/right30/60/90, per-cut warnings, preparation hands/cells/arrows and real native judgements, sign/new-lane visibility and approach-free grace, natural clock, end12 and pause/seek/resume/Stop/exit/restart/cleanup. Capture actual GPU frames. Controlled IWER is emulated input, not physical Quest comfort.
-6. Only after actual local PASS, hand frozen dist to sole publisher for same-prefix replacement. Independently verify exact index click/local-package/normal VR journey, public static identity/privacy and relevant native/transport behavior. Update docs/plans/Beads, commit/push completed work, report exact gaps to C4 and stop agreed checks.
+1. COMPLETE: ownership/plan/Beads checkpoint; explicit paths/bases and approved exact contract recorded and pushed before product changes.
+2. COMPLETE SDK source; final public handoff pending. SDK74r: one focused coder pass for lane-turns validation/cursor compatibility, positive variable leads and strict negative cases (zero/120, incoherent states, fields, unsafe cuts, incomplete finish). Existing authored heading/mode/knee/lifecycle checks and npm check. Parent reviews diff and actual consumer.
+3. COMPLETE source: Assembly.20 selection/capability, existing compiler, closed chooser and36focused checks. No new controls/default activation. Legacy import preserved; README documents opt-in and paired tuple.
+4. COMPLETE: frozen paired normal build/check on3899/370/562/2d8/audio731/renderer29, correctedFULL840b private package and10actual source checks. No alternate proof framework or consumer rebuild for data/driver fixes.
+5. COMPLETE actual local Flow AND Boxing: all14literalleft/right30/60/90 GPU cues/cuts;56Flow and7Boxing fresh native preparation hits; realScore20300/700; all7permode rendered graces, native180/+1000, heldbody, real audio/natural fullroute/end12/pause/seek/resume/Stop/exit/freshrestart/cleanup. Flow1131/Boxing1134 exit0. Controlled IWER is emulated input, not physical Quest comfort.
+6. IN PROGRESS: exact frozen dist handed to sole publisher6364/210 after both full cases PASS under C4GO12:30. Await actual same-prefix replacement, then independently verify public index click/localFULL840b/normal VR journeys in Flow and Boxing, static identity/privacy/native transport. Finish docs/Beads/Gitpush and exact C4 gaps; stop agreed checks once passed.
 
 ## Acceptance ownership and fidelity
 
