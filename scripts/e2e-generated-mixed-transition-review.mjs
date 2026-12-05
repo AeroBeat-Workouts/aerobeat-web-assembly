@@ -160,6 +160,7 @@ try {
  report.resumed=await observe();assert.equal(report.resumed.session.state,'playing');checkCommitted(report.resumed,'boxing');
  await pause();await seek(cues[0].startMs-1000);
  checkCommitted(await observe(),'flow');
+ await play();await page.waitForFunction(()=>document.querySelector('aero-game')?.graph.audio.getClockSnapshot().playing===true);
  // One uninterrupted real-audio passage; no seek, fake clock, heading-follow or SDK advance inside it.
  report.naturalTrace=await game.evaluate(async(g,endMs)=>{
   const app=g.graph.renderer.app,rows=[],seen=new Set();let frames=0,lastKey='';
@@ -179,7 +180,6 @@ try {
     if(now>=endMs)finish();
    }catch(error){finish(error);}};
    app.on('postrender',sample);timer=setTimeout(()=>finish(new Error('Natural original-audio segment did not reach last cut +500ms within 150s')),150000);
-   g.enqueueVisualTestPlay();g.transportIntentTail.catch(error=>finish(error));
   });
  },cuts.at(-1)+500);
  assert.deepEqual(report.naturalTrace.seen.sort(),cues.map(c=>c.id).sort());

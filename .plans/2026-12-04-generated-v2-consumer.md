@@ -48,6 +48,10 @@ Run003136Z-3050031 passes the corrected owned-affinity helpers, normal Start and
 
 Smallest fix: admit the existing postrender capture ONLY when BOTH actual gameplay and actual audio clock are playing, with the same cue active. Retain the existing audio-playing/model-window/GPU assertions and15s timeout. Do not remove the failed assertion or fake advancement. This changes test admission, not runtime/art/timing, and must now be checked by the same real three-cue run. Four helper changes are syntax checked and actually exercised; only this one-line capture admission change remains unproven.
 
+## All three isolated cues now pass; same race at natural sampler19:36ET
+
+Run003441Z-3054085 passes all THREE actual-playing GPU captures, exact mode cuts/two tools/held body, pause and resume. Natural sampling then fails immediately on the same known admission race: it registered before enqueuePlay finished starting audio. It had not begun its uninterrupted segment. Change only sampler admission: use existing play()+actual-audio-playing wait BEFORE registering the strict collector, one second before first cue. Remove the duplicate play inside the collector. Keep its per-frame playing/error/equipment/body checks, all-three visibility,150s timeout and real88s passage unchanged. This follows the already successful resume wait immediately above it and cannot turn a paused frame into accepted evidence. Restart and complete natural passage remain to be verified; no runtime rebuild/change.
+
 ## Tasks and boundaries
 
 1. Lead: claim.13 and commit/push this checkpoint BEFORE product edits; implement tiny guard/type change and focused regression, run existing timeline/runtime/XR/private-import suites and affected checks. Commit/push exact owned files.
