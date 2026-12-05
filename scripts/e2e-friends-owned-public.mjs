@@ -1,5 +1,7 @@
 // Installed privacy/birthday owner proof. Fresh genuine Cognito actors in RAM only.
-// Requires C4 actor window. Full UI journeys need the assigned Center browser; --under13-auth is API-only.
+// Requires C4 actor window. UI needs the assigned Center browser; --under13-auth is API-only.
+// --birthday-only selects the five birthday actors and skips the unrelated completed privacy journey.
+// Repin the existing target/binding to the actual birthday publication before running the revised UI.
 // AWS_PROFILE=aerobeat AEROBEAT_FRIENDS_PUBLIC_APPROVED=1 AEROBEAT_E2E_BROWSER_WS=ws://... node scripts/e2e-friends-owned-public.mjs
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -19,6 +21,8 @@ const run = `friends-${Date.now()}-${randomBytes(4).toString('hex')}`;
 const out = resolve(process.env.AEROBEAT_FRIENDS_OUT || `.tmp/${run}`);
 const actors = [], rows = new Map(), authChecks = [];
 const authOnly = process.argv.includes('--under13-auth');
+const birthdayOnly = process.argv.includes('--birthday-only');
+assert.ok(!(authOnly && birthdayOnly), 'choose either API-only or birthday-only mode');
 let before, failure, birthday, privacy, cleanup, authProof;
 const counts = { http: 0, successfulHttp: 0 };
 const aws = (...args) => { try { return JSON.parse(execFileSync('aws', [...args, '--output', 'json'], { encoding: 'utf8', stdio: ['ignore','pipe','pipe'], env: { ...process.env, AWS_PAGER: '' } }) || '{}'); } catch (e) { const code = String(e.stderr || '').match(/\((\w+)\)/)?.[1] || 'operation_failed'; throw Object.assign(new Error(`AWS ${args[0]} ${args[1]}: ${code}; private details withheld`), { code }); } };
@@ -145,21 +149,23 @@ try {
     const {runBirthdayPublic}=await import('./e2e-birthday-day-public.mjs');
     const {chromium}=await import('playwright');
     const todayParts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'numeric',day:'numeric'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
-    const a=await make('privacyA',clientId,adult), b=await make('privacyB',clientId,adult);
+    if(!birthdayOnly) {
+      const a=await make('privacyA',clientId,adult), b=await make('privacyB',clientId,adult);
+      console.log('RUN existing friends-privacy public journey; genuine own A/B tokens remain private RAM');
+      privacy=await new Promise((done,reject)=>{
+        const p=spawn(process.execPath,['scripts/e2e-integration.mjs',target,'--journey=friends-privacy'],{env:{...process.env,AEROBEAT_API_TOKEN_A:a.token,AEROBEAT_API_TOKEN_B:b.token},stdio:['ignore','pipe','pipe']});
+        let log=''; p.stdout.on('data',d=>{log+=d; process.stdout.write(d);}); p.stderr.on('data',d=>{log+=d; process.stderr.write(d);});
+        p.on('error',reject); p.on('close',code=>{ writeFile(`${out}/privacy.log`,log).then(()=>code===0?done({exitCode:code,oracle:log.split('\n').find(x=>x.startsWith('ORACLE '))}):reject(new Error(`privacy process exit${code}`))).catch(reject); });
+      });
+    }
     const tokens={};
     for(const [kind,date] of [['new',null],['legacy',adult],['known',{year:1988,month:2,day:29}],['today',{year:1988,month:Number(todayParts.month),day:Number(todayParts.day)}],['under13',{...adult,day:1}]]) tokens[kind]=(await make(kind,clientId,date)).token;
-    console.log('RUN existing friends-privacy public journey; genuine own A/B tokens remain private RAM');
-    privacy=await new Promise((done,reject)=>{
-      const p=spawn(process.execPath,['scripts/e2e-integration.mjs',target,'--journey=friends-privacy'],{env:{...process.env,AEROBEAT_API_TOKEN_A:a.token,AEROBEAT_API_TOKEN_B:b.token},stdio:['ignore','pipe','pipe']});
-      let log=''; p.stdout.on('data',d=>{log+=d; process.stdout.write(d);}); p.stderr.on('data',d=>{log+=d; process.stderr.write(d);});
-      p.on('error',reject); p.on('close',code=>{ writeFile(`${out}/privacy.log`,log).then(()=>code===0?done({exitCode:code,oracle:log.split('\n').find(x=>x.startsWith('ORACLE '))}):reject(new Error(`privacy process exit${code}`))).catch(reject); });
-    });
     birthday=await runBirthdayPublic({chromium,ws:process.env.AEROBEAT_E2E_BROWSER_WS,url:target,out:`${out}/birthday`,tokens});
-    console.log('PASS two bounded installed public journeys');
+    console.log(birthdayOnly?'PASS bounded installed birthday journey':'PASS two bounded installed public journeys');
   }
 } catch(e) { failure={message:e.message}; console.error(`FAIL owner proof: ${e.message}`); }
 finally {
   try { await clean(); } catch(e) { failure||={message:e.message}; }
-  await writeFile(`${out}/result.json`,JSON.stringify({level:'installed',served,counts,privacy,birthday,authOnly,authProof,authChecks,failure,cleanup,date:new Date().toISOString()},null,2));
+  await writeFile(`${out}/result.json`,JSON.stringify({level:'installed',served,counts,privacy,birthday,authOnly,birthdayOnly,authProof,authChecks,failure,cleanup,date:new Date().toISOString()},null,2));
 }
 process.exitCode=failure?1:0;

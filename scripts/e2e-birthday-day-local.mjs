@@ -53,6 +53,17 @@ async function press(key, kit = false) {
   await rest();
 }
 const kit = (key) => press(key, true);
+async function inlineConfirmation(label) {
+  await wait(() => {
+    const x = window.__integration;
+    const items = [...x.kitHost.kit.items].filter((it) => it.alive && !it.removing);
+    const keys = ['age-month-prev', 'age-month-next', 'age-year-down', 'age-year-up', 'age-year-down-10', 'age-year-up-10', 'age-day-prev', 'age-day-next'];
+    return x.setup.confirming && keys.every((key) => items.some((it) => it.key === key && it.disabled))
+      && ['month', 'year', 'day'].every((key) => items.some((it) => it.key === `age-${key}-value`))
+      && ['age-change', 'age-yes'].every((key) => items.some((it) => it.key === key && !it.disabled));
+  });
+  ok(true, label);
+}
 async function year(target) {
   for (let n = 0; n < 30; n++) {
     const before = (await state()).year;
@@ -127,7 +138,7 @@ try {
   await wait(() => window.__integration.setup.ageOpen);
   ok((await state()).day === null, 'new setup does not invent a day');
   await shot('setup-unknown');
-  await kit('setup-cancel');
+  await kit('age-cancel');
   await wait(() => !window.__integration.auth.signedIn && !window.__integration.setup.ageOpen);
   ok(saves('new').length === 0, 'initial Cancel signs out without age write');
 
@@ -135,28 +146,33 @@ try {
   await noGreeting('legacy unknown birthday has no Home greeting');
   await account(); await edit();
   ok((await state()).day === null && (await api.call('GET', '/v1/me', 'legacy')).body.birthday === null, 'legacy unknown day stays unknown from real own GET');
-  ok((await drawn()).includes('Day (optional)'), 'unknown day is visibly drawn by native editor');
+  ok((await drawn()).includes('Day') && (await drawn()).includes("When's your birthday?"), 'native editor draws birthday title and unknown Day placeholder');
   await shot('editor-unknown');
   let count = saves('legacy').length;
-  await kit('age-continue'); await wait(() => window.__integration.setup.confirming);
-  await wait(() => !Object.keys(window.__integration.menu.hands.targetsOnScreen()).some((n) => /^age-(month|day|year)-/.test(n)));
-  ok(saves('legacy').length === count, 'separate confirmation has no editable arrows and no write');
+  await kit('age-save'); await wait(() => window.__integration.setup.confirming);
+  await inlineConfirmation('inline confirmation retains all three values, disables every date arrow and offers Yes/Change');
+  ok(saves('legacy').length === count, 'Save opens inline confirmation without an age write');
   await shot('confirmation-unknown');
   await kit('age-change'); await wait(() => !window.__integration.setup.confirming);
-  await kit('setup-cancel'); await screen('account');
+  await kit('age-cancel'); await screen('account');
   ok(saves('legacy').length === count, 'Change then Cancel makes no unintended age write');
-  await edit(); await kit('age-continue'); await kit('age-confirm'); await screen('account');
+  await edit(); await kit('age-save'); await kit('age-yes'); await screen('account');
   await wait(() => !window.__integration.setup.ageOpen);
   const legacySave = saves('legacy').at(-1);
   ok(saves('legacy').length === count + 1 && !Object.hasOwn(legacySave.body, 'day'), 'unknown-day save omits day (never null)');
   ok((await api.call('GET', '/v1/me', 'legacy')).body.birthday === null, 'legacy month/year-only save does not invent persisted birthday');
   await edit(); await year(1988); await kit('age-day-next');
   ok((await state()).day === 1, 'native day-next explicitly selects first day');
-  await kit('age-continue'); await wait(() => window.__integration.setup.confirming);
-  await wait(() => window.__birthdayDrawn.some((x) => x.text === 'January 1 1988: is your birthday?'));
-  ok(true, 'confirmation visibly draws exact selected month/day/year');
+  await kit('age-save'); await wait(() => window.__integration.setup.confirming);
+  await inlineConfirmation('known-day confirmation keeps disabled pickers visible');
+  await wait(() => {
+    const d = new Date();
+    const prompt = d.getMonth() === 0 && d.getDate() === 1 ? 'Happy birthday!' : 'Is this date correct?';
+    return window.__birthdayDrawn.some((x) => x.text === `${prompt} January 1, 1988`);
+  });
+  ok((await drawn()).includes('1'), 'confirmation visibly draws exact selected month/day/year and numeric known day');
   await shot('confirmation-selected-day');
-  await kit('age-confirm'); await screen('account'); await wait(() => !window.__integration.setup.ageOpen);
+  await kit('age-yes'); await screen('account'); await wait(() => !window.__integration.setup.ageOpen);
   assert.deepEqual(saves('legacy').at(-1).body, { month: 1, year: 1988, day: 1 });
   ok(true, 'explicit native day reaches actual HTTP PUT payload only on Confirm');
   await persisted('legacy', { month: 1, day: 1 }, 1988);
@@ -167,23 +183,23 @@ try {
   await year(1988); await shot('editor-known-leap');
   count = saves('leap').length;
   await kit('age-year-up'); await wait(() => window.__integration.setup.year === 1989);
-  await wait(() => [...window.__integration.kitHost.kit.items].some((it) => it.alive && !it.removing && it.key === 'age-continue' && it.disabled));
-  ok((await state()).day === 29 && !(await state()).confirming && saves('leap').length === count, 'invalid leap date stays visible, Continue disabled, no write');
+  await wait(() => [...window.__integration.kitHost.kit.items].some((it) => it.alive && !it.removing && it.key === 'age-save' && it.disabled));
+  ok((await state()).day === 29 && !(await state()).confirming && saves('leap').length === count, 'invalid leap date stays visible, Save disabled, no write');
   ok((await drawn()).includes('Choose a valid day for that month and year.'), 'invalid date has actual rendered correction message');
   await shot('editor-invalid-leap');
   await kit('age-day-prev');
   ok((await state()).day === 28, 'native day arrow corrects invalid leap draft');
-  await kit('age-continue'); await wait(() => window.__integration.setup.confirming);
+  await kit('age-save'); await wait(() => window.__integration.setup.confirming);
   await shot('confirmation-corrected');
   await kit('age-change'); await wait(() => !window.__integration.setup.confirming);
   ok(saves('leap').length === count && (await state()).day === 28, 'Change preserves corrected draft without writing');
-  await kit('age-continue'); await kit('age-confirm'); await screen('account'); await wait(() => !window.__integration.setup.ageOpen);
+  await kit('age-save'); await kit('age-yes'); await screen('account'); await wait(() => !window.__integration.setup.ageOpen);
   assert.deepEqual(saves('leap').at(-1).body, { month: 2, year: 1989, day: 28 });
   ok(saves('leap').length === count + 1, 'exact corrected date saves once after explicit confirmation');
   await persisted('leap', { month: 2, day: 28 }, 1989);
   await edit(); s = await state();
   ok(s.month === 2 && s.day === 28 && s.year !== 1989, 'Account re-entry uses persisted own month/day only');
-  count = saves('leap').length; await kit('age-day-next'); await kit('setup-cancel'); await screen('account');
+  count = saves('leap').length; await kit('age-day-next'); await kit('age-cancel'); await screen('account');
   ok(saves('leap').length === count && (await api.call('GET', '/v1/me', 'leap')).body.birthday.day === 28, 'Cancel known-date edit leaves real saved value unchanged');
 
   // Browser's actual local calendar, not UTC or a manually injected product date.
@@ -195,12 +211,33 @@ try {
   await wait(() => window.__birthdayDrawn.some((x) => x.text === 'Happy Birthday!'));
   ok(await page.evaluate(() => window.__integration.auth.signedIn && window.__integration.menu.screen.id === 'home'), 'matching signed-in local calendar birthday draws Happy Birthday in existing Home Friends card');
   await shot('home-happy-birthday');
+  await account(); await edit(); await year(1988);
+  count = saves('today').length;
+  await kit('age-save');
+  await inlineConfirmation('local-today birthday still requires inline Yes/Change');
+  const todayDate = await page.evaluate(() => {
+    const s = window.__integration.setup;
+    return `${new Date(s.year, s.month - 1, s.day).toLocaleString('en-US', { month: 'long' })} ${s.day}, ${s.year}`;
+  });
+  await wait((date) => window.__birthdayDrawn.some((x) => x.text === `Happy birthday! ${date}`), todayDate);
+  ok(saves('today').length === count, 'actual local-today confirmation greets without writing before Yes');
+  await kit('age-cancel'); await screen('account');
   await open('other'); await noGreeting('nonmatching own birthday has no Home greeting'); await shot('home-no-greeting');
 
   await open('child'); await wait(() => window.__integration.setup.ageOpen);
-  await year(2020); await kit('age-continue'); await kit('age-confirm');
-  await wait(() => !window.__integration.auth.signedIn && !window.__integration.setup.ageOpen);
-  ok((await api.call('GET', '/v1/me', 'child')).status === 401, 'actual under13 save removes synthetic identity and returns to guest');
+  await year(2020); count = saves('child').length;
+  await kit('age-save'); await inlineConfirmation('under13 draft requires inline confirmation before server removal');
+  await kit('age-change'); await wait(() => !window.__integration.setup.confirming);
+  ok(saves('child').length === count && (await api.call('GET', '/v1/me', 'child')).status === 200, 'under13 Change neither writes nor erases the account');
+  await kit('age-save'); await kit('age-yes');
+  await wait(() => { const x = window.__integration; return !x.auth.signedIn && x.setup.ageOpen && x.setup.under13Notice && !x.setup.ageSaving; });
+  ok(saves('child').length === count + 1 && (await api.call('GET', '/v1/me', 'child')).status === 401, 'actual under13 Yes removes synthetic identity and signs out while explanation stays open');
+  await wait(() => window.__birthdayDrawn.some((x) => x.text === 'You need to be 13 or older to have an AeroBeat account.') && window.__birthdayDrawn.some((x) => x.text === 'You can keep playing as a guest.'));
+  await shot('under13-notice');
+  ok((await state()).ageOpen && (await state()).under13Notice, 'rendered age13+/guest explanation remains open until explicit guest continuation');
+  await kit('age-guest-continue');
+  await wait(() => { const x = window.__integration; return !x.auth.signedIn && !x.setup.ageOpen && !x.setup.under13Notice; });
+  ok(true, 'Continue as guest explicitly clears notice and age editor');
   await shot('under13-guest');
   ok(pageErrors.length === 0, 'no browser page errors');
   console.log(`Birthday local-built: ${checks}/${checks}; synthetic identity + actual reviewed API ${api.serverPin}; NOT installed/public acceptance`);

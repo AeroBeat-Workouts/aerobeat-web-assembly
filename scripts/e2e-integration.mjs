@@ -167,9 +167,9 @@ const STATES = {
   'friends-preview-progress': { compare: 'loose', threshold: MENU_THRESHOLD, masks: [[0, 0, 1280, 450]], what: 'Playlist detail (today\'s API playlist): the Your progress block bottom centre between Back and Play with a friend\'s best (upper screen masked: the daily and its art change)' },
   'friends-rights-unchecked': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[400, 0, 480, 70]], what: 'Third account step: exact rights statement, empty checkbox and disabled Continue' },
   'friends-rights-checked': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[400, 0, 480, 70]], what: 'Third account step: explicit checked checkbox and enabled Continue before save' },
-  'friends-birthday': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Birthday editor: centered month row, -10/<year>/+10 row, Continue and Cancel; December 2 approved revision' },
-  'friends-birthday-confirm': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Birthday confirm only: full month/year question, Change and Confirm, Cancel; no steppers' },
-  'friends-birthday-edit': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Account birthday re-entry explicitly says date is not retained; Cancel and Continue' },
+  'friends-birthday': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Revised birthday editor: When\'s your birthday?, equal Month/Year/Day fields, unknown Day, Save and Cancel; historical reference retained pending candidate review' },
+  'friends-birthday-confirm': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Revised inline confirmation: three date fields remain visible with disabled arrows, exact date question (Happy birthday! on local match), Yes/Change and Cancel; historical reference retained' },
+  'friends-birthday-edit': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Revised Account birthday re-entry: own month/day only, transient year, Save and Cancel, no retention disclaimer; historical reference retained' },
   'friends-birthday-account': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[400, 0, 480, 70]], what: 'Account settings: Edit birthday, SMS notifications and Sign out (intentional layout change; existing golden retained)' },
   'sms-consent-unchecked': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'SMS opt-in: consent text, initially unchecked checkbox, empty phone and disabled Send' },
   'sms-consent-checked': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'SMS opt-in: entered test phone, explicit checked consent and browser time zone, Send enabled before start' },
@@ -177,7 +177,7 @@ const STATES = {
   'friends-handle-cancellable': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[400, 185, 480, 230]], what: 'Handle suggestions (random names masked), More and Cancel' },
   'friends-age': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[460, 250, 360, 90], [200, 185, 150, 30], [200, 385, 150, 30], [930, 185, 150, 30]], what: 'First sign-in, age step, year page: Year -10, Year -1, Year +1, Next around the year (follows the current year, masked)' },
   'friends-age-month': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[460, 260, 360, 60]], what: 'Age, month page: Month −1, Month +1, Year (back), Next around "<Month> <year>" (year masked)' },
-  'friends-age-confirm': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[500, 260, 280, 80]], what: 'Age confirm: "Born February <year>?" with Yes and Change (year masked)' },
+  'friends-age-confirm': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[500, 260, 280, 80]], what: 'Historical age-confirm reference (original year-region mask retained); revised flow uses inline exact-date Is this date correct?/Happy birthday!, retained pickers and Yes/Change' },
   'friends-handle': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[200, 150, 160, 90], [200, 350, 160, 90], [940, 150, 160, 90]], what: 'Handle step: three suggested names (random, masked) and More around "Pick a handle"' },
   'home-frutiger-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [{ x: 170, y: 110, w: 400, h: 350, why: 'hero: the playlist of the day (API daily) changes every day' }], what: 'Flat home, frutiger-aqua: the live playlist of the day on the hero and three recommendations (covers from BeatSaver), Library, More, Enter VR / Use camera buttons' },
   'preview-frutiger-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat preview of rec-1 (Linkin Park): hero info, three song bubbles + "more songs", Back, Play' },
@@ -969,7 +969,7 @@ async function friendsSetup(J) {
   let ageSaves = 0;
   const ageRequest = (req) => { if (req.method() === 'PUT' && req.url().endsWith('/v1/me/age')) ageSaves++; };
   J.page.on('request', ageRequest);
-  await pressKit(J, 'setup-cancel');
+  await pressKit(J, 'age-cancel');
   must(`${J.j} 1a Cancel returns to guest without saving`, await until(J.page, () => { const x = (/** @type {any} */ (window)).__integration; return !x.auth.signedIn && !x.setup.ageOpen && x.menu.screen.id === 'home'; }, null, 15000) && ageSaves === 0);
   await J.ev((tok) => (/** @type {any} */ (window)).__integration.setApiToken(tok), t);
   await until(J.page, () => (/** @type {any} */ (window)).__integration.setup.ageOpen, null, 20000);
@@ -981,14 +981,23 @@ async function friendsSetup(J) {
   await pressKit(J, 'age-month-next'); // January → February
   const set = await J.ev(() => ({ ...(/** @type {any} */ (window)).__integration.setup }));
   must(`${J.j} 2 steppers move (Feb, 11 years back)`, set.month === 2 && set.year === new Date().getUTCFullYear() - 36, JSON.stringify(set));
-  await pressKit(J, 'age-continue');
+  await pressKit(J, 'age-save');
   await until(J.page, () => (/** @type {any} */ (window)).__integration.setup.confirming === true, null, 5000);
   await settle(J);
-  must(`${J.j} 2a confirmation has no editing controls and no save yet`, ageSaves === 0 && !(await J.ev(() => (/** @type {any} */ (window)).__integration.kitHost.names())).some((n) => /^age-(month|year)-/.test(n)));
+  must(`${J.j} 2a inline confirmation keeps all date values, disables all arrows, offers Yes/Change and has no save yet`, ageSaves === 0 && await J.ev(() => {
+    const items = [...(/** @type {any} */ (window)).__integration.kitHost.kit.items].filter((it) => it.alive && !it.removing);
+    return ['month', 'year', 'day'].every((key) => items.some((it) => it.key === `age-${key}-value`))
+      && ['age-month-prev', 'age-month-next', 'age-year-down', 'age-year-up', 'age-year-down-10', 'age-year-up-10', 'age-day-prev', 'age-day-next'].every((key) => items.some((it) => it.key === key && it.disabled))
+      && ['age-yes', 'age-change'].every((key) => items.some((it) => it.key === key && !it.disabled));
+  }));
   await shot(J, 'friends-birthday-confirm');
   await pressKit(J, 'age-change');
-  must(`${J.j} 2b Change returns to editor without saving`, ageSaves === 0 && await J.ev(() => !(/** @type {any} */ (window)).__integration.setup.confirming));
-  await pressKit(J, 'age-continue'); await pressKit(J, 'age-confirm');
+  must(`${J.j} 2b Change unlocks the editor without saving`, ageSaves === 0 && await until(J.page, () => {
+    const x = (/** @type {any} */ (window)).__integration;
+    const items = [...x.kitHost.kit.items].filter((it) => it.alive && !it.removing);
+    return !x.setup.confirming && ['age-save', 'age-month-prev', 'age-month-next', 'age-year-down', 'age-year-up', 'age-year-down-10', 'age-year-up-10', 'age-day-prev', 'age-day-next'].every((key) => items.some((it) => it.key === key && !it.disabled));
+  }, null, 5000));
+  await pressKit(J, 'age-save'); await pressKit(J, 'age-yes');
   must(`${J.j} 3 handle step after explicit birthday confirmation`, await until(J.page, () => (/** @type {any} */ (window)).__integration.setup.handleOpen, null, 20000) && ageSaves === 1);
   await settle(J, 2000); await shot(J, 'friends-handle-cancellable');
   await pressKit(J, 'setup-cancel');
@@ -1027,10 +1036,10 @@ async function friendsSetup(J) {
   await press(J, 'bubble-1');
   must(`${J.j} 6 Account opens Edit birthday`, await until(J.page, () => { const s = (/** @type {any} */ (window)).__integration.setup; return s.ageOpen && s.editing; }, null, 15000));
   await settle(J, 2000); await shot(J, 'friends-birthday-edit');
-  await pressKit(J, 'setup-cancel');
+  await pressKit(J, 'age-cancel');
   must(`${J.j} 6a Cancel edit keeps account and saves nothing`, await waitScreen(J, 'account', null, 15000) && ageSaves === 1 && await J.ev(() => (/** @type {any} */ (window)).__integration.auth.signedIn));
   await press(J, 'bubble-1'); await pressKit(J, 'age-month-next');
-  await pressKit(J, 'age-continue'); await pressKit(J, 'age-confirm');
+  await pressKit(J, 'age-save'); await pressKit(J, 'age-yes');
   must(`${J.j} 6b explicit edit saves again and returns to Account`, await until(J.page, () => { const x = (/** @type {any} */ (window)).__integration; return !x.setup.ageOpen && x.menu.screen.id === 'account'; }, null, 20000) && ageSaves === 2);
   const afterEdit = await J.ev(async () => (/** @type {any} */ (window)).__integration.auth.api.friends.me());
   must(`${J.j} 6c adult birthday edit preserves existing handle`, afterEdit.handle === me.me.handle && afterEdit.ageBand === 'adult', JSON.stringify(afterEdit));
@@ -1154,7 +1163,7 @@ async function smsConsent(J) {
   await settle(J); await shot(J, 'friends-birthday-account');
   await press(J, 'bubble-1');
   must(`${J.j} 2e birthday remains Account bubble 1`, await until(J.page, () => { const s = (/** @type {any} */ (window)).__integration.setup; return s.ageOpen && s.editing; }, null, 15000));
-  await pressKit(J, 'setup-cancel');
+  await pressKit(J, 'age-cancel');
   must(`${J.j} 2f birthday Cancel returns to Account`, await waitScreen(J, 'account'));
   await press(J, 'bubble-2');
   must(`${J.j} 3 SMS bubble 2 opens initially unchecked consent`, await until(J.page, () => { const s = (/** @type {any} */ (window)).__integration.sms; return s?.open && s.step === 'consent' && s.checked === false && !s.saving && s.available === true && typeof s.consentText === 'string' && s.consentText.length > 0; }, null, 15000));
