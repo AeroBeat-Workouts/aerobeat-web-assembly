@@ -37,14 +37,16 @@ export function fixtureBones(pc, mode, input = {}, surface, solveArm, solveLeg) 
     const ankleZ=!box&&side===0?-p.flowFootStagger:0;
     const hip=[sign*.20,pelvis[1]-.10,ankleZ*.35], kneeX=sign*p.kneeSpread, kneeZ=box?-.08:p.flowKneeZ;
     const kneeHint=[kneeX,hip[1]-Math.sqrt(Math.max(.01,.64**2-(kneeX-hip[0])**2-(kneeZ-hip[2])**2)),kneeZ];
-    // Preserve the previous actual foot-center X/Z; production has no foot X offset.
-    const ankleTarget=[sign*((box?.70:.57)+.07),floorY+.22,ankleZ];
+    // Keep the explicit foot pose, but rotate its canonical ankle offset in that foot's frame.
+    const footYaw=box?(side===0?p.boxingLeftFootYaw:p.boxingRightFootYaw):(side===0?p.flowLeftFootYaw:p.flowRightFootYaw);
+    const footCenter=[sign*((box?.70:.57)+.07),floorY+.10,ankleZ-.10];
+    const footOffset=new pc.Quat().setFromEulerAngles(0,-sign*footYaw*180/Math.PI,0).transformVector(new pc.Vec3(0,-.12,-.10)).toArray();
+    const ankleTarget=footCenter.map((v,k)=>v-footOffset[k]);
     const {knee,ankle}=solveLeg(hip,ankleTarget,sign,undefined,kneeHint.map((v,k)=>v-hip[k]));
     if(Math.hypot(...ankle.map((v,k)=>v-ankleTarget[k]))>1e-7)throw new RangeError(`ghost_fit_leg_unreachable:${mode}:${sign}`);
     limb(leg,hip,knee,size(leg)[0],size(leg)[2]); limb(leg+1,knee,ankle,size(leg+1)[0],size(leg+1)[2]);
     // Camera sees anatomical right on screen-left: its foot is more lateral.
-    const footYaw=box?(side===0?p.boxingLeftFootYaw:p.boxingRightFootYaw):(side===0?p.flowLeftFootYaw:p.flowRightFootYaw);
-    pose(leg+2,[ankle[0],ankle[1]-.12,ankle[2]-.10],size(leg+2),-sign*footYaw);
+    pose(leg+2,footCenter,size(leg+2),-sign*footYaw);
     const shoulder=[sign*.39,box?p.boxingShoulderY:p.flowShoulderY,0], elbowHint=box?[sign*.57,p.boxingElbowY,-.30]:[sign*p.flowElbow,p.flowElbowY,0];
     const wrist=box?[sign*.27,p.boxingWristY,-.45]:[sign*p.flowWrist,1.80,-.40];
     // Preserve explicit head/wrist anchors. Elbow fields choose the bend plane,

@@ -1,13 +1,15 @@
 // @ts-check
 import test from "node:test";
 import assert from "node:assert/strict";
+import { runInNewContext } from "node:vm";
+import { createGhostSession } from "../src/ghost-session.js";
 import { createAeroGameplaySessionCoordinator } from "@aerobeat/web-gameplay";
 import { createPlayMovementRecorder } from "../src/play-movement-recording.js";
 import { createUnitMovementStore } from "./movement-store-unit-fixture.js";
 import { createXrCaptureRecorder, tapGameplayCoordinator } from "../src/xr-capture.js";
 import { parseXrCapture } from "../src/xr-capture-replay.js";
 import { createXrCalibration, xrModeCalibration, xrEquipmentFrame, xrPointToJudge, xrRenderEquipmentPoses, xrHalfShoulderWidthM, xrShoulderToEyeRatio } from "../src/xr-equipment-source.js";
-import { ghostBestKey, interpolateGhost, createWebcamGhostSource, createXrGhostSource } from "../src/ghost-playback.js";
+import { ghostBestKey, interpolateGhost, createWebcamGhostSource, prepareWebcamGhostSource, createXrGhostSource } from "../src/ghost-playback.js";
 
 const identity = { schema: "aerobeat/equipment_config_identity", version: 1, algorithm: "sha256", value: "a".repeat(64) };
 const q = { x: 0, y: 0, z: 0, w: 1 };
@@ -27,8 +29,53 @@ async function webcamFixture(samples) {
   recorder.finish("completed"); await recorder.flush();
   const reads = [];
   const capture = { getCounts: () => unit.store.getCounts(), readRows: async (table, start, count) => { reads.push({ table, start, count }); return recorder.readRows(table, start, count); }, get judgements() { throw Error("Ghost must never read/replay judgements"); }, get gameplay() { throw Error("Ghost must never call gameplay"); } };
-  return { recorder, unit, reads, source: createWebcamGhostSource(capture) };
+  return { recorder, unit, reads, capture, source: createWebcamGhostSource(capture) };
 }
+
+test("selected camera raw-row load makes current gap/seek samples synchronous without changing evidence aging", async () => {
+  const times = [0,213.333,224,426.667,629.333,640,864,1376,1536,3221.333,3562.667,3776,4181.333,4256,4565.333,5130.667,5141.333,5237.333,5397.333,6741.333,7274.667,8053.333,8608,8618.667,416,597.333,608,842.667,1504,3978.667,3989.333,4128,4320,5696,5952,6186.667,6922.667,6933.333,9994.667];
+  for (const mode of ["flow", "boxing"]) {
+    const f = await webcamFixture(Array.from({ length: 106 }, (_, i) => ({ time: i * 100, wall: 10000 + i * 100, mode, offset: i / 100,
+      measurementTimestampMs: 10000 + i * 100 - (i === 41 ? 600 : 0) })));
+    try {
+      const before = structuredClone(f.unit.rows), prepared = await prepareWebcamGhostSource(f.capture), reads = f.reads.length;
+      assert.deepEqual(Object.keys(prepared), ["sample"], "public sample-only source shape is unchanged");
+      for (const ms of [...times, 1504, 1504, 9000, 224]) {
+        const frame = prepared.sample(ms);
+        assert.equal(frame instanceof Promise, false, "there is no asynchronous row/cache turn after source selection");
+        if (ms >= 4100 && ms < 4200) assert.equal(frame, null, "genuinely old measured evidence must still disappear");
+        else assert.ok(frame?.opacity > 0, `current pose at ${mode}:${ms}`);
+      }
+      assert.equal(f.reads.length, reads, "no disk reads on current-song render or either seek direction");
+      assert.deepEqual(f.unit.rows, before, "original source rows and anchors are untouched");
+      const pending = f.source.sample(1504);
+      assert.ok(pending instanceof Promise, "non-preloaded callers retain an actual async load fallback");
+      assert.deepEqual(await pending, prepared.sample(1504));
+    } finally { await f.recorder.dispose(); }
+  }
+});
+
+test("real async camera read fallback stays pending and retains the strict 150ms session cache boundary", async () => {
+  const f = await webcamFixture([{ time: 1000 }, { time: 1100, offset: .2 }]);
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const source = createWebcamGhostSource(Object.assign(Object.create(f.capture), { async readRows(...args) { await gate; return f.capture.readRows(...args); } }));
+  // Explicitly exercise the old sample-only async adapter; the normal selected
+  // source now preloads before ready instead of installing this fallback.
+  const create = runInNewContext(`(${createGhostSession.toString()})`, {
+    Promise, parsePlayMovementFile: async () => f.capture, prepareWebcamGhostSource: async () => source
+  });
+  const session = create({ store: { get: async () => ({ blob: {} }), close() {} } });
+  try {
+    session.setMode("personal_best"); await session.prepare("camera", "camera");
+    assert.equal(session.render(1000), null); assert.equal(session.render(1300), null, "real row IO is still pending");
+    assert.equal(f.reads.length, 0); release(); await new Promise(setImmediate);
+    const original = await f.source.sample(1000);
+    assert.deepEqual(session.render(1150), original, "inclusive original freshness bound");
+    assert.equal(session.render(1150.001), null, "not a relaxed threshold or stale hold");
+    await new Promise(setImmediate); session.setMode("off"); assert.equal(session.render(1150), null);
+  } finally { release(); session.dispose(); await f.recorder.dispose(); }
+});
 
 test("strict best keys distinguish chart/mode/input/rules/modifiers without modifier order noise", () => {
   const content = { packageId: "song", selectedVariant: { variantId: "v", chartId: "c", mode: "flow", rulesetId: "r", recipeId: "recipe", mapHash: { value: "m" }, scoreIdentityHash: { value: "s" }, modifierIds: ["b", "a"] } };

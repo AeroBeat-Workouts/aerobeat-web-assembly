@@ -1,7 +1,6 @@
 // @ts-check
 // Render-only recording views: no coordinator, leases, media, or input subscription.
 import { recordedEquipmentPair } from "./play-movement-recording.js";
-import { movementRows } from "./recorded-test-source.js";
 import { xrCaptureFramePoses, xrCaptureEquipmentFrame } from "./xr-capture-replay.js";
 import { createXrCalibration, xrPointToJudge, xrOrientationToJudge, xrRenderEquipmentPoses, xrHalfShoulderWidthM, xrShoulderToEyeRatio } from "./xr-equipment-source.js";
 
@@ -74,38 +73,8 @@ export function interpolateGhost(a, b, songMs) {
       orientation: rotation(pose.orientation, b.frame.equipmentPoses[i].orientation, t) })) };
 }
 
-/** Binary seek and a bounded endpoint cache; no replayed judgements or wall-clock stepping. */
-function source(count, timeAt, frameAt) {
-  const cache = new Map();
-  let left = -1, lastGood = null, previousSongMs = -Infinity;
-  const get = async i => {
-    if (i < 0 || i >= count) return null;
-    if (!cache.has(i)) {
-      const value = await frameAt(i);
-      if (cache.size >= 4) cache.delete(cache.keys().next().value);
-      cache.set(i, value);
-    }
-    return cache.get(i);
-  };
-  return Object.freeze({
-    async sample(songMs) {
-      if (!Number.isFinite(songMs) || count === 0) return null;
-      if (left < 0 || await timeAt(left) > songMs || left + 1 < count && await timeAt(left + 1) <= songMs) {
-        let lo = 0, hi = count;
-        while (lo < hi) { const mid = (lo + hi) >>> 1; if (await timeAt(mid) <= songMs) lo = mid + 1; else hi = mid; }
-        left = lo - 1;
-      }
-      if (songMs < previousSongMs) lastGood = null;
-      previousSongMs = songMs;
-      const a = await get(left), b = await get(left + 1);
-      if (a?.frame) lastGood = a;
-      return interpolateGhost(a?.frame ? a : lastGood, b, songMs);
-    }
-  });
-}
-
-// XR's parser already decoded its numeric tables before source selection. Keep
-// the same bounded endpoint cache/interpolation without promise-only memory reads.
+// Selected sources sample already decoded raw tables. Keep the same binary seek
+// and bounded endpoint cache/interpolation without promise-only memory reads.
 function loadedSource(count, timeAt, frameAt) {
   const cache = new Map();
   let left = -1, lastGood = null, previousSongMs = -Infinity;
@@ -139,18 +108,47 @@ function loadedSource(count, timeAt, frameAt) {
  * plane (x = gridX*4-.5, y = 2.5-gridY*3). Never mirror them a second time.
  * Only the render copy's Flow rotation changes; positions and recorded rows do not.
  */
+export async function prepareWebcamGhostSource(capture) {
+  if (typeof capture.readRows !== "function") return createWebcamGhostSource(capture);
+  // Only the active source's original raw tables are loaded; no normalized
+  // recording copy, new storage or persistence. Legacy arrays need no load.
+  const counts = capture.getCounts(), movement = {};
+  for (const table of ["ticks", "inputs", "equipment", "equipmentHeaders", "rawPoses"]) {
+    movement[table] = [];
+    for (let start = 0; start < counts[table]; start += 32) {
+      const count = Math.min(32, counts[table] - start), rows = await capture.readRows(table, start, count);
+      if (rows.length !== count) throw new Error(`Recording: ${table} storage read is incomplete.`);
+      movement[table].push(...rows);
+    }
+  }
+  return createWebcamGhostSource({ movement });
+}
+
 export function createWebcamGhostSource(capture) {
-  const rows = movementRows(capture);
-  const timeAt = async i => (await rows.get("ticks", i))[2] * 1000;
-  const endpointAt = async i => {
-    const tick = await rows.get("ticks", i), input = await rows.get("inputs", tick[4]);
-    const equipment = await rows.get("equipment", tick[5]);
+  if (typeof capture.readRows === "function") {
+    // Preserve the sample-only async API for callers that do not preload.
+    let loading = null;
+    return Object.freeze({ sample(songMs) {
+      loading ??= prepareWebcamGhostSource(capture);
+      return loading.then(loaded => loaded.sample(songMs));
+    } });
+  }
+  const rows = { counts: { ticks: capture.movement.ticks.length }, get(table, index) {
+    if (index === -1) return null;
+    const values = capture.movement[table];
+    if (!Number.isSafeInteger(index) || index < 0 || index >= values.length) throw new Error(`Recording: ${table} reference is invalid.`);
+    return values[index];
+  } };
+  const timeAt = i => rows.get("ticks", i)[2] * 1000;
+  const endpointAt = i => {
+    const tick = rows.get("ticks", i), input = rows.get("inputs", tick[4]);
+    const equipment = rows.get("equipment", tick[5]);
     const head = (input?.anchors ?? input?.latestEvidence?.anchors ?? []).find(p => p.anchor === "nose" && p.valid === true && p.confidence >= 0.5);
     const time = tick[2] * 1000;
     if (!head || !equipment || !Number.isFinite(head.x) || !Number.isFinite(head.y)) return { time, frame: null };
-    const headers = await rows.get("equipmentHeaders", equipment[0]);
+    const headers = rows.get("equipmentHeaders", equipment[0]);
     const poses = recordedEquipmentPair({ equipment: [[0, ...equipment.slice(1)]], equipmentHeaders: [headers] }, 0);
-    const orientation = recordedCameraHeadOrientation(await rows.get("rawPoses", tick[6]));
+    const orientation = recordedCameraHeadOrientation(rows.get("rawPoses", tick[6]));
     const measuredAt = input?.latestEvidence?.measurementTimestampMs ?? head.measurementTimestampMs;
     const poseTime = Number.isFinite(measuredAt) ? time - Math.max(0, tick[0] - measuredAt) : time;
     return { time: poseTime, binding: `${tick[7]}:${tick[8]}`, frame: { mode: poses[0].mode,
@@ -160,11 +158,11 @@ export function createWebcamGhostSource(capture) {
   };
   // One previous endpoint is enough for sequential playback. On a seek, walk
   // recorded neighbours backwards to the last valid movement, never future or
-  // previous playback history. Existing bounded row/endpoint caches still apply.
+  // previous playback history. The bounded decoded endpoint cache still applies.
   let previous = null;
   const neutral = { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 };
-  return source(rows.counts.ticks, timeAt, async i => {
-    const endpoint = await endpointAt(i);
+  return loadedSource(rows.counts.ticks, timeAt, i => {
+    const endpoint = endpointAt(i);
     if (!endpoint.frame || endpoint.frame.mode !== "flow") return endpoint;
     const orientations = [null, null];
     let cursor = endpoint;
@@ -174,7 +172,7 @@ export function createWebcamGhostSource(capture) {
         break;
       }
       if (j === 0) break;
-      const prior = await endpointAt(j - 1), dt = cursor.time - prior.time;
+      const prior = endpointAt(j - 1), dt = cursor.time - prior.time;
       if (!prior.frame || prior.binding !== cursor.binding || prior.frame.mode !== "flow" || dt < 0 || dt > 250) break;
       if (dt > 0) orientations.forEach((q, hand) => {
         if (q) return;

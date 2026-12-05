@@ -152,6 +152,30 @@ test("decoded XR renders the exact current sample immediately after large jumps 
   f.session.dispose(); await turn();
 });
 
+test("camera source is not ready until selected-row loading ends; off/reset invalidate late source selection", async () => {
+  const gates = [], disposed = [];
+  const create = runInNewContext(`(${createGhostSession.toString()})`, {
+    Promise,
+    parsePlayMovementFile: async () => ({ async dispose() { disposed.push(true); } }),
+    prepareWebcamGhostSource: async () => { const gate = deferred(); gates.push(gate); return gate.promise; }
+  });
+  const session = create({ store: { get: async () => ({ blob: {} }), close() {} } });
+  session.setMode("personal_best"); const first = session.prepare("camera", "camera"); await turn();
+  assert.equal(session.status, "Loading personal best…"); assert.equal(session.render(224), null);
+  session.setMode("off"); assert.equal(disposed.length, 1, "reset owns disposal even during row loading");
+  gates[0].resolve({ sample: songMs => ({ songMs, generation: 1 }) }); await first;
+  assert.equal(session.status, "Ghost off"); assert.equal(session.render(224), null);
+  session.setMode("personal_best"); const second = session.prepare("other", "camera"); await turn();
+  gates[1].resolve({ sample: songMs => ({ songMs, generation: 2 }) }); await second;
+  assert.equal(session.status, "Personal best ready");
+  for (const ms of [224, 426.667, 864, 4181.333, 1504, 1504]) assert.deepEqual(session.render(ms), { songMs: ms, generation: 2 });
+  const replacement = session.prepare("replacement", "camera"); await turn();
+  assert.equal(session.render(1504), null); session.reset();
+  gates[2].resolve({ sample: songMs => ({ songMs, generation: 3 }) }); await replacement;
+  assert.equal(session.render(1504), null); assert.equal(disposed.length, 3);
+  session.dispose(); await turn();
+});
+
 test("genuinely asynchronous pending samples retain 150ms rejection and generation isolation", async () => {
   // Exercise the production closure with a controlled asynchronous source only;
   // no runtime loader option or test hook is added to the product API.

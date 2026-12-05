@@ -2,7 +2,7 @@
 import { createGhostBestStore } from "./ghost-best-store.js";
 import { parsePlayMovementFile } from "./play-movement-replay.js";
 import { parseXrCapture } from "./xr-capture-replay.js";
-import { createWebcamGhostSource, createXrGhostSource } from "./ghost-playback.js";
+import { prepareWebcamGhostSource, createXrGhostSource } from "./ghost-playback.js";
 
 /** Read the existing XR format within an explicit decoded-memory budget before its existing parser. */
 async function parseGhostXr(blob) {
@@ -47,7 +47,12 @@ export function createGhostSession({ store = createGhostBestStore(), onStatus = 
         if (!record) { setStatus(remote ? "No matching friend ghost selected" : "No matching personal best yet"); return; }
         const parsed = inputKind === "xr" ? await parseGhostXr(record.blob) : await parsePlayMovementFile(record.blob);
         if (own !== epoch) { if (parsed.dispose) await parsed.dispose(); return; }
-        capture = parsed; source = inputKind === "xr" ? createXrGhostSource(parsed) : createWebcamGhostSource(parsed);
+        capture = parsed;
+        // A selected streamed camera source must finish loading its original raw
+        // rows before ready; reset/off disposes this capture while loading too.
+        const prepared = inputKind === "xr" ? createXrGhostSource(parsed) : await prepareWebcamGhostSource(parsed);
+        if (own !== epoch) return;
+        source = prepared;
         setStatus(remote ? "Friend ghost ready" : "Personal best ready");
       } catch { if (own === epoch) setStatus(remote ? "Friend ghost unavailable" : "Personal best unavailable on this device"); }
     },
@@ -66,8 +71,8 @@ export function createGhostSession({ store = createGhostBestStore(), onStatus = 
               frame = value; sampledAt = songMs;
             }).catch(failed).finally(() => { if (own === epoch) pending = false; });
           } else {
-            // Already decoded XR data supplies this exact song time now, not a
-            // previous render's cached pose. Disk-backed camera reads stay async.
+            // Selected decoded data supplies this exact song time now, not
+            // a previous render's cached pose. Truly async sources stay guarded.
             frame = sampled; sampledAt = songMs;
           }
         } catch { failed(); }
