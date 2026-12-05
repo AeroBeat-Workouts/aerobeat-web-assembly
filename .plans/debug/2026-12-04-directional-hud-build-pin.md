@@ -42,7 +42,7 @@ Remaining uncertainty: Actual new GPU/browser behavior, pending those checks.
 
 ## Subsequent actual results and assertion diagnosis
 
-The optional whole `validate-shared-hash-provenance.js` script first required direct assembly-local package aliases; those normal links were restored without installing dependencies. It then rejected the intentional frozen authoring review pin because that separate release check demands synchronization with public main. Do not promote unrelated frozen dependencies to satisfy a public-release-only check. That whole check is NOT green or the agreed private HUD gate. The normal builder's exact commit/tree/status guard is unchanged and passed:1380+28 modules, actual new main index-Bnjr5CBJ.js. No public release was attempted.
+The optional whole `validate-shared-hash-provenance.js` script first required direct assembly-local package aliases; those normal links were restored without installing dependencies. It then rejected the intentional frozen authoring review pin because that separate release check demands synchronization with public main. Do not promote unrelated frozen dependencies to satisfy a public-release-only check. That whole check is NOT green or the agreed private HUD gate. The normal builder's exact commit/tree/status guard is unchanged and passed:1380+28 modules and the actual new normal main bundle. No public release was attempted.
 
 Problem: First actual native capture fails the newly added HUD enabled assertion, not the transform or build.
 Observed symptom: Run20261205T023130Z-3147147/job514 captured the first playing native GPU frame, then asserted false!==true. Actual HUD bounds are527.500–752.500 by272.813–357.188 in1280×720, with normal Score0/Combo0 text, gameplay-lane parent and positive camera-facing dot2.667.
@@ -53,4 +53,8 @@ Failed approaches: The earlier pin correction fixed the build and is unrelated t
 Minimal reproduction/verification: Reading the absent property produces undefined even for an enabled node. Replace it with public `enabled`, syntax-check, then rerun the same genuine native16 driver against the same renderer and inspect affected screenshots.
 Corrective action: Change only the actual-frame measurement to `hud.enabled`; do not loosen the assertion or modify product code, body, head, world or camera.
 Related files: scripts/e2e-generated-typed-transition-review.mjs; installed PlayCanvas GraphNode; retained actual failed run.
-Remaining uncertainty: Actual nonzero-heading native readability and original fidelity checks still require completion.
+Remaining uncertainty at that checkpoint: Actual nonzero-heading native readability and original fidelity checks required completion.
+
+## Closed actual QA —21:50ET Dec4
+
+Assembly42d57040/renderer88dab52 with other13 frozen dependencies passed the normal build and actual native16 HUD assertions at all five headings,7652 natural audio frames/end12/full lifecycle,24requests/zeroerrors. Parent inspected actual GPU screenshots at10/11/12/1/2; the clock10 defect is corrected. Fresh same-host V6 native5/reference/composer passed the complete40-PNG/40-token/diff/metric/residual contract, max ink difference0.048637% and6px baseline HUD clearance. All176 native and239 fidelity owned IDs/profiles/cgroups/listeners are gone; standing claim retained. Final retained proof is in parent plan `.plans/evidence/directional-score-hud-42d57040/README.md`. The first fidelity composition lacked the existing native-directory comparison argument; that argument and original per-driver preloads were restored before the complete passing rerun. No further product change or public deployment. .15 complete; stop its checks. Original six remain0/6, not implied by this private local partial consumer.
