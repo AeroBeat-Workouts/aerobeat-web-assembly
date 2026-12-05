@@ -70,22 +70,22 @@ const beginCameraMotion=game=>game.evaluate(g=>{
 const tag=process.argv[2]??(profile==='mixed-ninety'?'generated-typed-private-6b55-hard':`generated-typed-private-6b55-hard-${profile}`);
 const out=`/home/derrick/.dsh/projects/aerobeat/.mixed-direction-plan/.tmp/engine-review-${tag}`;
 await mkdir(out,{recursive:true});
-const fixture=process.env.ENGINE_REVIEW_PACKAGE??(prototype?'/home/derrick/.dsh/projects/aerobeat/aerobeat-bsgen-service/.tmp/choreography-prototype-6b55-30-r1/lane-change-choreography-30-6b55-hard.aeropkg':'/home/derrick/.dsh/projects/aerobeat/aerobeat-bsgen-service/.tmp/typed-knee-priority-6b55-Hard/typed-knee-priority-6b55-hard-v3.aeropkg');
+const fixture=process.env.ENGINE_REVIEW_PACKAGE??(prototype?'/home/derrick/.dsh/projects/aerobeat/aerobeat-bsgen-service/.tmp/choreography-prototype-6b55-30-r2/final/lane-change-choreography-30-6b55-hard.aeropkg':'/home/derrick/.dsh/projects/aerobeat/aerobeat-bsgen-service/.tmp/typed-knee-priority-6b55-Hard/typed-knee-priority-6b55-hard-v3.aeropkg');
 // Actual producer handoff/converted/chart binding identity, NOT the bootstrap song ID.
-const expectedPackageId=prototype?'prototype-local-choreo30-b315db689daa-ab-songpkg-the-wall-f3bb30361fa0-hard':'ab-songpkg-the-wall-f3bb30361fa0-hard';
-const expectedSha256=prototype?'136515b99e17ee0e57edb29498486f2ea6a32445e7bf03e06381896d206ef797':'958670ecb0f07232f95e81b93c4843cf94f1ce13a9e62ebd5d8d0041b61aebf6';
+const expectedPackageId=prototype?'prototype-local-choreo30-58cad46e99bc-ab-songpkg-the-wall-f3bb30361fa0-hard':'ab-songpkg-the-wall-f3bb30361fa0-hard';
+const expectedSha256=prototype?'39474c59151bd44882d26032801dca158262917bd334d0bdd2bc9fccbb5c7c49':'958670ecb0f07232f95e81b93c4843cf94f1ce13a9e62ebd5d8d0041b61aebf6';
 const report={build:process.env.ENGINE_REVIEW_BUILD??'UNSPECIFIED actual build (parent must supply coherent tuple)',
  profile,
  evidence:`PRIVATE approved6b55Hard typed-v3 LOCAL partial consumer proof (${profile}, selected actual typed windows/cuts). Closed service binary import + normal visible VR Start after normal web BeatSaver/manual bootstrap. Original audio/native transport and playing GPU frames under IWER. Not UI package-file import, installed original-row acceptance, scoring/results, physical Quest/knees/C19, webcam, full-circle positive or V6 fidelity.`,
  kneeScope:'Three producer knee profiles are alternatives, not simultaneous actions. Observe metadata only; native knees remain OFF. No physical knee proof.',
  expectedPackageId,expectedSha256,errors:[],warnings:[],requests:[],failedResponses:[],failedRequests:[],captures:[],status:'running'};
 if(camera)report.evidence='PRIVATE genuine typed958670ec Mixed-only raw-camera local check. Closed binary import + normal Camera Start, actual MediaPipe, original audio and native GPU frames. Not physical, normal-menu, installed or both-mode scoring/results proof; original six rows remain0/6.';
-if(prototype)report.evidence='Actual producer136515b9 REAL30-degree prototype. Local UI package-file import + normal VR Start, replaced charts/original audio,24 real native cue/cuts/two circles and final12hold. IWER input is emulated, not physical Quest, true90/biggesture/grace, knees or original-six acceptance.';
+if(prototype)report.evidence='Actual corrected producerR2/final39474c59 REAL30-degree prototype. Local UI package-file import + normal VR Start, replaced charts/original audio,24 real native cue/cuts/two circles and final12hold. Native cut-clearance may retain1.4–2.0s dense-note gaps; not zero-pause/comfort proof. IWER input is emulated, not physical Quest, true90/biggesture/grace, knees or original-six acceptance.';
 let browser,page;
 try{
  const bytes=await readFile(fixture);
  report.fixture={path:fixture,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')};
- assert.equal(bytes.length,prototype?11647419:11731430);assert.equal(report.fixture.sha256,expectedSha256);
+ assert.equal(bytes.length,prototype?11708041:11731430);assert.equal(report.fixture.sha256,expectedSha256);
  browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
  const context=await browser.newContext({viewport:{width:1280,height:720}});page=await context.newPage();
  page.on('pageerror',e=>report.errors.push(e.stack??e.message));
@@ -134,14 +134,16 @@ try{
   assert.equal(report.loaded.selected.variantId,report.packageImport.selectedVariant.variantId);
  assert.deepEqual(report.loaded.selected.modifierIds,[]);if(prototype)assert.ok(report.loaded.events>0);else assert.equal(report.loaded.events,baseMode==='boxing'?280:449);
  assert.equal(annotations.schema,'aerobeat.musical-variants');assert.equal(annotations.schemaVersion,3);assert.equal(annotations.plannerVersion,'3.0.0');assert.equal(annotations.durationMs,259000);
- assert.ok(annotations.chartBindings.some(binding=>binding.packageId===expectedPackageId&&binding.chartIds.includes(prototype?'prototype-local-choreo30-b315db689daa-ab-chart-the-wall-flow-hard':'ab-chart-the-wall-flow-hard')));
+ assert.ok(annotations.chartBindings.some(binding=>binding.packageId===expectedPackageId&&binding.chartIds.includes(prototype?'prototype-local-choreo30-58cad46e99bc-ab-chart-the-wall-flow-hard':'ab-chart-the-wall-flow-hard')));
  const mixed=annotations.plans.find(p=>p.variant==='mixed'),ninety=annotations.plans.find(p=>p.variant==='ninety'),fullCircle=annotations.plans.find(p=>p.variant==='full-circle');
  if(prototype){
   assert.equal(fullCircle.transitions.length,24);assert.equal(fullCircle.cueDurationMs,600);assert.equal(annotations.policy.cueLeadMs,600);
   for(const [index,cut] of fullCircle.transitions.entries()){assert.equal(cut.state.clockPosition,(index+1)%12||12);assert.equal(cut.state.headingDegrees,((index+1)%12)*30);assert.ok(Math.abs(cut.cutTimeMs-cut.cueTimeMs-600)<.01);assert.ok(cut.cutTimeMs<annotations.durationMs);}
-  assert.ok(Math.abs(fullCircle.transitions[11].cutTimeMs-124273.25581395348)<.01);
+  assert.ok(Math.abs(fullCircle.transitions[11].cutTimeMs-123924.41860465116)<.01);
   assert.ok(Math.abs(fullCircle.transitions.at(-1).cutTimeMs-214534.88372093023)<.01);
-  report.prototype={turns:24,circuits:2,firstCircuitEndMs:fullCircle.transitions[11].cutTimeMs,finalCutMs:fullCircle.transitions.at(-1).cutTimeMs,finalForwardHoldMs:annotations.durationMs-fullCircle.transitions.at(-1).cutTimeMs,bigGestureOrGraceProof:false};
+  const native=await page.locator('aero-game').evaluate(g=>({audioDurationMs:g.graph.audio.getClockSnapshot().durationSeconds*1000,denseContacts:g.graph.content.getSnapshot().resolvedEvents.filter(e=>e.type==='note'&&[124186.04651162791,124534.88372093023].some(t=>Math.abs(e.centerTimestampMs-t)<.01)).map(e=>({id:e.eventId,hand:e.hand,centerTimestampMs:e.centerTimestampMs}))}));
+   for(const t of [124186.04651162791,124534.88372093023])assert.ok(native.denseContacts.some(e=>Math.abs(e.centerTimestampMs-t)<.01),'R2 real native Flow retains the observed original dense pair');
+   report.prototype={turns:24,circuits:2,firstCircuitEndMs:fullCircle.transitions[11].cutTimeMs,finalCutMs:fullCircle.transitions.at(-1).cutTimeMs,authoredDurationMs:annotations.durationMs,authoredFinalForwardHoldMs:annotations.durationMs-fullCircle.transitions.at(-1).cutTimeMs,...native,audioFinalForwardHoldMs:native.audioDurationMs-fullCircle.transitions.at(-1).cutTimeMs,bigGestureOrGraceProof:false};
  }else{
  assert.equal(mixed.transitions.length,8);assert.equal(ninety.transitions.length,8);
  assert.equal(annotations.plans.find(p=>p.variant==='full-circle').transitions.length,0);assert.deepEqual(annotations.stanceActions,[]);
