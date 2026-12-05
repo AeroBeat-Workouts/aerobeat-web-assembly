@@ -1189,7 +1189,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
      * The host builds and draws `entity`; every render component under it is the hit area.
      * @param {string} name Stable target name (must not clash with menu target names).
      * @param {import("playcanvas").Entity} entity Root entity of the visual.
-     * @param {{onSelect?: () => void}} [options]
+     * @param {{onSelect?: (input: 'dwell' | 'ray' | 'click') => void}} [options]
      * @returns {Readonly<ExtraTarget>} Live state (hover, arm 0..1, live, blocked) for drawing.
      */
     addTarget(name, entity, { onSelect } = {}) {
@@ -1199,9 +1199,9 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       hands.register(name, entity, {
         onHover: (/** @type {boolean} */ on) => { x.hover = on; if (!on) x.blocked = false; },
         onArm: (/** @type {number} */ p) => { x.arm = x.live && !x.blocked ? p : 0; },
-        onSelect: () => {
+        onSelect: (input) => {
           if (destroyed || !x.live || (x.blocked && performance.now() - lastClick > 80)) return;
-          onSelect?.();
+          onSelect?.(input);
         }
       });
       extras.push(x);

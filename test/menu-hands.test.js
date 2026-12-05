@@ -19,20 +19,34 @@ import { createHands, HOLD_MS } from '../src/menu/hands.js';
 
 function fixture(t) {
   let now = 0, selections = 0;
+  const inputs = [];
   t.mock.method(performance, 'now', () => now);
   const canvas = new EventTarget();
   canvas.getBoundingClientRect = () => ({ left: 10, top: 20 });
   const app = new EventEmitter(); app.graphicsDevice = { canvas };
   const hands = createHands(pc, app, null, { project: (p, out) => out.copy(p) });
   const bounds = { min: new Vec3(30, 60, 0.9), max: new Vec3(170, 140, 1.1) };
-  hands.register('between-pause', { findComponents: () => [{ enabled: true, entity: { enabled: true }, meshInstances: [{ aabb: bounds }] }] }, { onSelect: () => { selections++; } });
+  hands.register('between-pause', { findComponents: () => [{ enabled: true, entity: { enabled: true }, meshInstances: [{ aabb: bounds }] }] }, { onSelect: (input) => { selections++; inputs.push(input); } });
   const event = (type, x = 100, y = 100, pointerType = 'mouse') => {
     const e = new Event(type); Object.assign(e, { clientX: x + 10, clientY: y + 20, pointerType }); canvas.dispatchEvent(e);
   };
   const frame = (ms) => { now = ms; app.emit('update'); };
   t.after(() => hands.destroy());
-  return { hands, event, frame, count: () => selections };
+  return { hands, event, frame, inputs, count: () => selections };
 }
+
+test('selection origin distinguishes passive pointer/camera dwell from mouse/touch click and pressed ray', (t) => {
+  const f = fixture(t);
+  f.event('pointermove'); f.frame(0); f.frame(HOLD_MS);
+  f.event('click'); f.event('click', 100, 100, 'touch');
+  f.hands.setWrists([{ x: 400, y: 400 }, { x: 440, y: 400 }]); f.frame(2 * HOLD_MS);
+  f.hands.setWrists([{ x: 80, y: 100 }, { x: 120, y: 100 }]);
+  f.frame(3 * HOLD_MS); f.frame(4 * HOLD_MS);
+  f.hands.setRay({ x: 100, y: 100, pressed: false }); f.frame(5 * HOLD_MS);
+  assert.deepEqual(f.inputs, ['dwell', 'click', 'click', 'dwell']);
+  f.hands.setRay({ x: 100, y: 100, pressed: true }); f.frame(6 * HOLD_MS); f.frame(7 * HOLD_MS);
+  assert.deepEqual(f.inputs, ['dwell', 'click', 'click', 'dwell', 'ray']);
+});
 
 test('direct click consumes the pending pointer hold without suppressing a second explicit click', (t) => {
   const f = fixture(t);

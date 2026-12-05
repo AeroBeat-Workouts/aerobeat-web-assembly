@@ -32,9 +32,10 @@ export function createKit(menu, pc) {
   const registration = (it) => menu.hands.targets.find((t) => t.name === it.id);
   function syncTarget(it) {
     if (typeof it.onSelect === 'function') {
-      if (!it.target) it.target = menu.addTarget(it.id, it.root, { onSelect: () => {
+      if (!it.target) it.target = menu.addTarget(it.id, it.root, { onSelect: (input) => {
         if (!it.alive || it.show < 0.9 || it.want < 1 || it.hidden || it.disabled || it.removing) return;
-        if (it.locked) { showTip(it); return; }
+        // Upsell only on deliberate selection, never passive wrist/pointer dwell.
+        if (it.locked) { if (input === 'click' || input === 'ray') showTip(it); return; }
         it.flash = 1;
         it.onSelect?.(it);
       } });

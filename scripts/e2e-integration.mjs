@@ -1863,8 +1863,8 @@ async function round5FirstVertical(J) {
       return { ...(source ? { playlistId: p.id, playlistSource: source } : {}), songKeys };
     });
     must(`${J.j} Issue has genuine canonical selected identifiers`, Boolean(issueContext?.songKeys.length || issueContext?.playlistId));
-    // A42 and A49 observed a real locked-Theme dwell muting Issue. Reuse the
-    // existing native close path; do not bypass the modal or alter live input.
+    // Retain the historical A42 initial native close path. Category actions
+    // below have no late Premium recovery or retry.
     const issuePremiumOpen = () => ev(() => {
       const parts = [...window.__integration.round5.kit.items];
       return ['premium-tip', 'premium-close'].every((key) => parts.some((p) => p.key === key && p.alive && !p.removing && !p.hidden && p.want === 1));
@@ -1883,15 +1883,8 @@ async function round5FirstVertical(J) {
     if (J.j === 'round5-first-vertical' && !vrMode && await issuePremiumOpen()) await closeIssuePremium();
     await select('playlist-issue'); await target('issue-back'); await snapshot('issue');
     await select('issue-back'); must(`${J.j} Issue Back returns to the same playlist`, await route('preview') && await ev((id) => window.__integration.round5.playlistId === id, selectedPlaylistId));
-    let lateIssuePremiumRecovered = false;
     for (const category of ['offensive', 'broken', 'copyright', 'other']) {
       await select('playlist-issue');
-      if (J.j === 'round5-first-vertical' && !vrMode && await issuePremiumOpen()) {
-        must(`${J.j} late Issue Premium interruption occurs at most once`, !lateIssuePremiumRecovered);
-        lateIssuePremiumRecovered = true;
-        await closeIssuePremium();
-        await select('playlist-issue');
-      }
       await target('issue-' + category);
       const beforeUrl = page.url();
       // Attach rejection handling before the native action, including when the action fails.

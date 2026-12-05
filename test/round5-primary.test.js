@@ -63,7 +63,7 @@ function setup(t, tokens = {}) {
   t.after(() => kit.dispose());
   const tick = () => { for (let i = 0; i < 7; i++) app.emit('update', 0.1); };
   return { kit, targets, labels, fills, drawing, tick,
-    select(part) { const target = targets.get(part.id); if (target && !target.disabled) target.onSelect(); },
+    select(part) { const target = targets.get(part.id); if (target && !target.disabled) target.onSelect('click'); },
   };
 }
 const part = (s, name) => s.parts.find((p) => p.key === name);

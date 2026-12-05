@@ -151,7 +151,8 @@ for (const cadence of [16, 1000]) {
   }
 }
 
-test('native tracked Theme hold between Issue geometry read and click mutes Issue until native Premium close and release', (t) => {
+for (const passive of ['tracked', 'pointer']) for (const deliberate of ['mouse', 'touch', 'ray']) {
+test(`native locked control ignores ${passive} dwell; deliberate ${deliberate} still opens Premium and Upgrade works`, (t) => {
   const s = nativeSetup(t), hands = s.menu.hands, canvas = s.menu.app.graphicsDevice.canvas;
   const away = [{ x: 2000, y: 2000 }, { x: 2040, y: 2000 }];
   // Existing fixture AABB projection follows each real kit root, including modal controls.
@@ -165,8 +166,8 @@ test('native tracked Theme hold between Issue geometry read and click mutes Issu
     };
     return it;
   };
-  const click = (x, y) => {
-    const event = new Event('click'); Object.assign(event, { clientX: x, clientY: y });
+  const click = (x, y, pointerType = 'mouse') => {
+    const event = new Event('click'); Object.assign(event, { clientX: x, clientY: y, pointerType });
     canvas.dispatchEvent(event); // Production hands' registered canvas listener, never a callback substitute.
   };
   let selected = 0;
@@ -178,17 +179,36 @@ test('native tracked Theme hold between Issue geometry read and click mutes Issu
   const registration = (it) => hands.targets.find((target) => target.name === it.id);
   for (let i = 0; i < 3; i++) s.frame(1000);
   assert.equal(s.kit.items.size, 2);
-  hands.setWrists([{ x: 780, y: 580 }, { x: 820, y: 580 }]);
+  if (passive === 'tracked') hands.setWrists([{ x: 780, y: 580 }, { x: 820, y: 580 }]);
+  else { hands.setWrists(null); hands.setPointer(theme.x, theme.y); }
   const armed = s.frame(16);
   assert.equal(armed.arming, armed.ms);
   assert.equal(theme.target.hover, true);
-  // Flat49's read is valid while a different native hold is already in flight.
+  // The observed49/50 ordering must no longer interrupt another valid native control.
   assert.deepEqual(hands.targetsOnScreen()[issue.id], { left: 990, top: 130, right: 1210, bottom: 190 });
   assert.equal(issue.target.live, true); assert.equal(issue.target.blocked, false);
   assert.equal(issue.show, 1); assert.equal(issue.want, 1);
   assert.equal(Boolean(registration(issue).disabled), false);
   s.frame(HOLD_MS - 1); assert.equal(s.kit.items.size, 2);
   assert.equal(s.frame(1).consumed, theme.id);
+  s.frame(1000); s.frame(1000);
+  assert.equal(s.kit.items.size, 2, 'even a completed resting locked hold cannot open Premium');
+  assert.equal(theme.flash, 0); assert.equal(Boolean(registration(issue).disabled), false);
+  click(issue.x, issue.y); assert.equal(selected, 1, 'unrelated direct click remains available');
+  // Unlocked camera dwell must remain functional, not globally suppressed while tracking.
+  hands.setWrists(away); s.frame(16);
+  hands.setWrists([{ x: 1080, y: 160 }, { x: 1120, y: 160 }]); s.frame(16); s.frame(HOLD_MS);
+  assert.equal(selected, 2);
+  hands.setWrists(away); s.frame(16);
+  hands.setWrists([{ x: 780, y: 580 }, { x: 820, y: 580 }]); s.frame(16);
+  assert.equal(hands.tracking, true);
+  if (deliberate === 'ray') {
+    hands.setRay({ x: theme.x, y: theme.y, pressed: false }); s.frame(1000);
+    assert.equal(s.kit.items.size, 2, 'unpressed ray hover cannot open Premium');
+    hands.setRay({ x: theme.x, y: theme.y, pressed: true }); s.frame(16);
+    s.frame(HOLD_MS - 1); assert.equal(s.kit.items.size, 2);
+    s.frame(1);
+  } else click(theme.x, theme.y, deliberate);
   const modal = [...s.kit.items].filter((it) => it.key.startsWith('premium-'));
   assert.deepEqual(modal.map((it) => it.key).sort(), ['premium-close', 'premium-dim', 'premium-tip', 'premium-upgrade']);
   assert.equal(registration(issue).disabled, true);
@@ -198,23 +218,40 @@ test('native tracked Theme hold between Issue geometry read and click mutes Issu
   assert.equal(hands.targetsOnScreen()[issue.id], undefined);
   assert.equal(Boolean(issue.disabled), false, 'logical part flag does not override native modal muting');
   assert.equal(issue.target.live, true); assert.equal(issue.show, 1);
+  const flashBeforeMutedClick = issue.flash;
   click(issue.x, issue.y);
-  assert.equal(selected, 0, 'a valid earlier projection must not select through Premium');
-  assert.equal(issue.flash, 0);
+  assert.equal(selected, 2, 'a valid earlier projection must not select through deliberately opened Premium');
+  assert.equal(issue.flash, flashBeforeMutedClick, 'muted click cannot flash an earlier successful action again');
   const close = modal.find((it) => it.key === 'premium-close');
   assert.ok(hands.targetsOnScreen()[close.id]); assert.equal(close.target.live, true);
   click(close.x, close.y);
   assert.equal(registration(issue).disabled, false, 'native close restores the muted registration');
-  hands.setWrists(away); // Natural tracked release, not setEnabled/setWrists(null) or a guard reset.
+  hands.setWrists(away); // Natural tracked release, not global input suppression or a guard reset.
+  if (deliberate === 'ray') {
+    hands.setRay({ x: theme.x, y: theme.y, pressed: false }); s.frame(16); hands.setRay(null);
+  }
   const released = s.frame(1000); s.frame(16);
   assert.equal(released.consumed, null); assert.equal(released.arming, null);
   assert.ok(modal.every((it) => !it.alive)); assert.equal(s.kit.items.size, 2);
   assert.deepEqual(hands.targetsOnScreen()[issue.id], { left: 990, top: 130, right: 1210, bottom: 190 });
   assert.equal(hands.tracking, true, 'camera wrist ownership remains active for the parallel direct click');
   click(issue.x, issue.y);
-  assert.equal(selected, 1, 'restored direct click selects without any mouse-dwell prerequisite');
+  assert.equal(selected, 3, 'restored direct click selects without any mouse-dwell prerequisite');
   assert.equal(issue.flash, 1);
+  let upgraded;
+  s.kit.onUpgrade = (source) => { upgraded = source; };
+  click(theme.x, theme.y, deliberate === 'touch' ? 'touch' : 'mouse');
+  const reopened = [...s.kit.items].filter((it) => it.key.startsWith('premium-'));
+  for (const it of reopened) project(it);
+  s.frame(1000); s.frame(16);
+  const upgrade = reopened.find((it) => it.key === 'premium-upgrade');
+  assert.ok(hands.targetsOnScreen()[upgrade.id]);
+  click(upgrade.x, upgrade.y);
+  assert.equal(upgraded, theme, 'existing Upgrade receives the originating locked part');
+  assert.equal(registration(issue).disabled, false);
+  s.frame(1000); s.frame(16); assert.equal(s.kit.items.size, 2);
 });
+}
 
 test('kit reveal/hide follows normal animation time and not capped engine delta after a dropped frame', (t) => {
   const s = setup(t), it = s.kit.add({ ...part, onSelect() {} });
@@ -372,7 +409,8 @@ test('premium opens only on completed selection and applies supplier overlay to 
   const s = setup(t);
   const it = s.kit.add({ ...part, locked: true, onSelect() { assert.fail('locked callback'); } });
   s.tick(); assert.equal(s.kit.items.size, 1);
-  s.extras.get(it.id).onSelect();
+  s.extras.get(it.id).onSelect('dwell'); assert.equal(s.kit.items.size, 1);
+  s.extras.get(it.id).onSelect('click');
   assert.equal(s.kit.items.size, 5);
   assert.ok(s.views.slice(1).every((view) => view.overlay === true));
   let upgraded;
@@ -389,7 +427,7 @@ test('a premium modal keeps neighbouring-kit registrations muted across updates'
   t.after(() => other.dispose());
   const locked = s.kit.add({ ...part, locked: true, onSelect() {} });
   const neighbour = other.add({ ...part, onSelect() {} });
-  s.tick(); s.extras.get(locked.id).onSelect(); s.tick();
+  s.tick(); s.extras.get(locked.id).onSelect('click'); s.tick();
   const registration = s.menu.hands.targets.find((target) => target.name === neighbour.id);
   assert.equal(registration.disabled, true);
   s.kit.hideTip(); assert.equal(registration.disabled, false);
