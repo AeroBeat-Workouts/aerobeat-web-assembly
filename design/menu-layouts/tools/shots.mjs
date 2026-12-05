@@ -265,6 +265,14 @@ SHOTS.push(
 );
 // Append-only birthday under-13 guest notice (Derrick 21:01).
 SHOTS.push(['home-v2-birthday-under13-guest', 'age', { result: 'under13' }, { account: 'guest' }]);
+// Append-only Mixed Mode mockup for Derrick to pick a Turns placement (IDs 175–178).
+const prefs = (p) => ({ prefs: { mode: 'mixed', useTheme: true, turns: 'off', options: { obstaclesOff: false, oneHanded: false, seated: false }, ...p } });
+SHOTS.push(
+  ['home-v2-mixed-preview', 'playlist', { id: 'daily', from: 'home-v2', fromParams: { panel: 'home' } }, { account: 'premium', input: 'vr', calibrated: true, ...prefs({ turnsPlacement: 'options' }) }],
+  ['home-v2-mixed-options-turns', 'options', { id: 'daily', from: 'home-v2', fromParams: { panel: 'home' } }, { account: 'premium', input: 'vr', calibrated: true, ...prefs({ turnsPlacement: 'options', turns: 'gradual' }) }],
+  ['home-v2-mixed-turns-under-mixed', 'playlist', { id: 'daily', from: 'home-v2', fromParams: { panel: 'home' } }, { account: 'premium', input: 'vr', calibrated: true, ...prefs({ turnsPlacement: 'mixed', turns: 'gradual' }) }],
+  ['home-v2-mixed-turns-webcam', 'options', { id: 'daily', from: 'home-v2', fromParams: { panel: 'home' } }, { account: 'premium', input: 'webcam', calibrated: true, ...prefs({ turnsPlacement: 'options' }) }],
+);
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !RETIRED.test(l) && (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));

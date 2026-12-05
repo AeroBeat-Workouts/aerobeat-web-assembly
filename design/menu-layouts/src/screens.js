@@ -15,6 +15,7 @@ import { nextOptionsScreens, nextOptionsState } from './screens-next-options.js'
 import { nextFormScreens } from './screens-next-form.js';
 import { demoAction } from './demo-picker.js';
 import { homeV2Screens } from './screens-home-v2.js';
+import { hoverTip } from './v2-common.js';
 import { weeklyGoalScreens } from './screens-weekly-goal.js';
 
 const allPlaylists = () => ({ ...PLAYLISTS, ...Object.fromEntries([...LIBRARY, ...MUSIC.playlists, ...MUSIC.shared, ...discoveryPlaylists].map((p) => [p.id, p])) });
@@ -236,13 +237,20 @@ export function playlist({ kit, nav, state: st, params }) {
     T(g, p.name, W / 2, H - 24, { size: 32, align: 'center', max: W - 30 });
   } }));
   // Flow or Boxing: changing it redraws only these two and Play, not the whole screen
-  const modePills = [], redrawMode = () => { for (const it of modePills) it.set({ accent: pref.mode === it.mode }); play.set({ sub: pref.mode === 'boxing' ? 'Boxing' : 'Flow' }); };
-  for (const [m, x, label] of [['flow', 700, 'Flow'], ['boxing', 900, 'Boxing']]) {
-    const it = kit.add({ kind: 'pill', x, y: 470, w: 180, h: 62, label, icon: m, mode: m, accent: pref.mode === m, name: 'mode-' + m,
+  // Mixed Mode mockup (C4/Derrick): Mixed switches between Flow and Boxing within a song.
+  const modeLabel = () => ({ flow: 'Flow', boxing: 'Boxing', mixed: 'Mixed' })[pref.mode];
+  const modePills = [], redrawMode = () => { for (const it of modePills) it.set({ accent: pref.mode === it.mode }); play.set({ sub: modeLabel() }); if (turnsSub) nav.refresh(); };
+  for (const [m, x, label, icon] of [['flow', 610, 'Flow', 'flow'], ['boxing', 800, 'Boxing', 'boxing'], ['mixed', 990, 'Mixed', null]]) {
+    const it = kit.add({ kind: 'pill', x, y: 470, w: 170, h: 62, label, icon, mode: m, accent: pref.mode === m, name: 'mode-' + m,
       onSelect: () => { pref.mode = m; redrawMode(); } });
     modePills.push(it); parts.push(it);
   }
-  parts.push(kit.add({ kind: 'pill', x: 800, y: 580, w: 400, h: 86, name: 'theme-toggle', locked: !paid, onSelect: (it) => { pref.useTheme = !pref.useTheme; it.redraw(); }, draw: (g, W, H, it) => {
+  // Placement B: Turns as a sub-toggle directly under Mixed (only while Mixed is selected).
+  turnsPlacementDemo(nav);
+  const turnsSub = pref.turnsPlacement === 'mixed' && pref.mode === 'mixed';
+  // Sits directly below the mode row (clear of Your progress); Theme and Options move down to make room.
+  if (turnsSub) parts.push(turnsControl(kit, 800, 548, 400, 56, 'preview-turns'));
+  parts.push(kit.add({ kind: 'pill', x: 800, y: turnsSub ? 640 : 580, w: 400, h: 86, name: 'theme-toggle', locked: !paid, onSelect: (it) => { pref.useTheme = !pref.useTheme; it.redraw(); }, draw: (g, W, H, it) => {
     const img = previewImg(p.theme, () => it.alive && it.redraw());
     coverRect(g, img, 18, 14, 104, 58, 10);
     T(g, 'Use Theme', 136, 38, { size: 20, max: W - 230 });
@@ -251,7 +259,7 @@ export function playlist({ kit, nav, state: st, params }) {
     // greying the switch (kit.toggle's locked style greys the track even when it is on)
     toggle(g, W - 76, H / 2 - 15, pref.useTheme);
   } }));
-  parts.push(kit.add({ kind: 'pill', x: 800, y: 680, w: 180, h: 52, label: 'Options', icon: 'options', size: 18, name: 'options', onSelect: () => nav.go('options', { ...params, id: p.id }) }));
+  parts.push(kit.add({ kind: 'pill', x: 800, y: turnsSub ? 735 : 680, w: 180, h: 52, label: 'Options', icon: 'options', size: 18, name: 'options', onSelect: () => nav.go('options', { ...params, id: p.id }) }));
   // right: your progress and the community line
   // clear of the account chip above it (chip bottom about y 107; this panel's glass starts at y 208)
   parts.push(kit.add({ kind: 'panel', x: 1310, y: 450, w: 420, h: 460, depth: 1.8, name: 'your-progress', draw: (g, W, H) => {
@@ -277,7 +285,7 @@ export function playlist({ kit, nav, state: st, params }) {
   } }));
   // Back and Play stay where they are today: Back is the left corner pill, Play the right one
   parts.push(backCorner(kit, nav, params.from === 'library' ? 'My Music' : params.from === 'official' ? 'Official' : String(params.from).startsWith('community') ? 'Community' : 'Home'));
-  const play = kit.add({ kind: 'pill', corner: true, x: 1300, y: 830, w: 340, h: 120, label: 'Play', sub: pref.mode === 'boxing' ? 'Boxing' : 'Flow', icon: 'play', accent: true, name: 'play', disabled: !p.songs.length,
+  const play = kit.add({ kind: 'pill', corner: true, x: 1300, y: 830, w: 340, h: 120, label: 'Play', sub: modeLabel(), icon: 'play', accent: true, name: 'play', disabled: !p.songs.length,
     locked: !p.free && !paid && PLAYLISTS[p.id] && p.id !== 'daily',
     onSelect: () => { if (p.source === 'official' || p.source === 'community') discoveryState.replay.add(p.id); gameplay.start(p, pref.mode); nav.go('play', { id: p.id }); } });
   parts.push(play);
@@ -289,6 +297,26 @@ export function previewImg(themeId, onload) {
   if (previews.has(t)) return previews.get(t).complete ? previews.get(t) : null;
   const img = new Image(); img.src = `./previews/${t}.jpg`; img.onload = () => onload?.(); previews.set(t, img);
   return null;
+}
+// Lane changes ("Turns"): Off / Gradual (30° steps, full circle). Webcam can't follow a player turning
+// away, so it is unavailable there: greyed out, with a tooltip saying why.
+function turnsControl(kit, x, y, w, h, name) {
+  const pref = state.prefs, webcam = state.input !== 'vr';
+  const it = kit.add({ kind: 'pill', x, y, w, h, name, disabled: webcam,
+    onSelect: (p) => { if (webcam) return; pref.turns = pref.turns === 'off' ? 'gradual' : 'off'; p.redraw(); },
+    draw: (g, W, H) => {
+      const small = H < 60;
+      T(g, 'Lane changes', small ? 20 : 34, H / 2 + (small ? 6 : -2), { size: small ? 17 : 24, max: W * 0.5 });
+      if (!small) T(g, webcam ? 'VR only' : pref.turns === 'gradual' ? '30° steps, full circle' : 'Facing forward', 34, H / 2 + 22, { size: 15, weight: 400, color: SOFT, max: W * 0.5 });
+      T(g, webcam ? 'Off' : pref.turns === 'gradual' ? 'Gradual' : 'Off', W - (small ? 20 : 34), H / 2 + 7, { size: small ? 16 : 20, align: 'right', max: W * 0.35 });
+    } });
+  if (webcam) hoverTip(kit, it, 'Lane changes need VR. A webcam can\'t follow you when you turn away.', { width: 460, height: 72 });
+  return it;
+}
+// Review-only: compare the two Turns placements for Derrick (registered per screen build).
+function turnsPlacementDemo(nav) {
+  demoAction({ name: 'turns-in-options', group: 'Mixed Mode', label: () => `Turns in Options${state.prefs.turnsPlacement === 'options' ? ' · selected' : ''}`, onSelect: () => { state.prefs.turnsPlacement = 'options'; nav.refresh(); } });
+  demoAction({ name: 'turns-under-mixed', group: 'Mixed Mode', label: () => `Turns under Mixed${state.prefs.turnsPlacement === 'mixed' ? ' · selected' : ''}`, onSelect: () => { state.prefs.turnsPlacement = 'mixed'; state.prefs.mode = 'mixed'; nav.refresh(); } });
 }
 function options({ kit, nav, state: st }) {
   const o = st.prefs.options, paid = isPaid();
@@ -311,7 +339,9 @@ function options({ kit, nav, state: st }) {
   [['obstaclesOff', 'Obstacles off'], ['oneHanded', 'One-handed'], ['seated', 'Seated']].forEach(([k, label], i) =>
     parts.push(kit.add({ kind: 'pill', x: 800, y: 400 + i * 100, w: 460, h: 80, name: 'opt-' + k, onSelect: (it) => { o[k] = !o[k]; it.redraw(); },
       draw: (g, W, H) => { T(g, label, 34, H / 2 + 8, { size: 24, max: W - 160 }); toggle(g, W - 90, H / 2 - 15, o[k]); } })));
-  parts.push(kit.add({ kind: 'pill', x: 800, y: 720, w: 260, h: 64, label: 'Done', accent: true, name: 'opt-done', onSelect: () => nav.back() }));
+  turnsPlacementDemo(nav);
+  if (st.prefs.turnsPlacement === 'options') parts.push(turnsControl(kit, 800, 700, 460, 80, 'opt-turns'));
+  parts.push(kit.add({ kind: 'pill', x: 800, y: st.prefs.turnsPlacement === 'options' ? 800 : 720, w: 260, h: 64, label: 'Done', accent: true, name: 'opt-done', onSelect: () => nav.back() }));
   parts.push(backCorner(kit, nav));
   return parts;
 }

@@ -2137,6 +2137,32 @@ async function checkPalette() {
   ok(darkCover.min >= 4.5 && JSON.stringify(darkCover.cover) === JSON.stringify(lightCover.cover),
     `Dark uses the identical cover-title scrim with actual contrast >= 4.5: ${JSON.stringify({ min: darkCover.min, cards: darkCover.cards })}`);
 }
+async function checkMixedMode() {
+  for (const [input, placement] of [['vr', 'options'], ['vr', 'mixed'], ['webcam', 'options'], ['webcam', 'mixed']]) {
+    await setupV2();
+    await page.evaluate(([input, placement]) => { Object.assign(window.__ml.state, { input, account: 'premium', calibrated: true }); Object.assign(window.__ml.state.prefs, { mode: 'flow', turns: 'off', turnsPlacement: placement }); window.__ml.nav.go('playlist', { id: 'daily', from: 'home-v2', fromParams: { panel: 'home' } }); }, [input, placement]);
+    await checkpoint();
+    ok(['mode-flow', 'mode-boxing', 'mode-mixed'].every(Boolean) && !!await part('mode-mixed'), `${input}/${placement}: Preview offers Flow, Boxing and Mixed`);
+    await change('mode-mixed');
+    ok(await page.evaluate(() => window.__ml.state.prefs.mode === 'mixed') && (await part('play'))?.sub === 'Mixed', `${input}/${placement}: Mixed is selected natively and Play reads Mixed`);
+    const key = placement === 'mixed' ? 'preview-turns' : 'opt-turns';
+    if (placement === 'options') { ok(await part('preview-turns') === null, 'Options placement keeps the Preview free of Turns'); await step('options', 'options'); }
+    const t = await part(key);
+    ok(!!t, `${input}/${placement}: Lane changes control is shown in its placement`);
+    if (input === 'webcam') {
+      ok(t?.disabled && !t?.interactive, 'webcam: Lane changes is greyed out and not selectable');
+      await page.evaluate(k => { const i = [...window.__ml.kit.items].find(i => i.key === k && i.alive && !i.removing); if (i?.target) i.target.hover = true; }, key);
+      await page.waitForTimeout(250);
+      const tip = await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.key === 'v2-tooltip' && i.alive); return (window.__mlDrawnText.get(i?.canvas) ?? []).join(' '); });
+      ok(/need VR/.test(tip), `webcam: hover tooltip explains Lane changes need VR: ${tip}`);
+    } else {
+      await change(key);
+      ok(await page.evaluate(() => window.__ml.state.prefs.turns === 'gradual') && (await part(key))?.text.includes('Gradual'), `${placement}: native press switches Lane changes to Gradual`);
+    }
+    await page.evaluate(() => { window.__ml.state.input = 'webcam'; window.__ml.state.prefs.mode = 'flow'; window.__ml.state.prefs.turns = 'off'; });
+    await backToHome();
+  }
+}
 async function backToHome() {
   await step('v2-nav-home', 'home-v2');
   ok((await v2()).panel === 'home', 'shared native Home restores Home panel, not merely the shared route');
@@ -2154,6 +2180,7 @@ await checkMultiplayer();
 await checkSafetyAndData();
 await checkMoreLegal();
 await checkPalette();
+await checkMixedMode();
 await checkSearchV2();
 await setupV2();
 await checkFrozenRowArrows();
@@ -2462,7 +2489,7 @@ ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 6 && window.__
 if (new URL(url).pathname.startsWith('/review/home-v2/')) {
   const response = await page.goto(new URL('gallery.html', url).href, { waitUntil: 'load' });
   ok(response?.status() === 200 && await page.locator('h1').textContent() === 'AeroBeat · Home', 'actual public Home gallery opens with the finished AeroBeat heading');
-  ok(await page.locator('#screens > section').count() === 43 && await page.locator('#screens img').count() === 82, 'public gallery contains the intended43 states and82 actual images');
+  ok(await page.locator('#screens > section').count() === 47 && await page.locator('#screens img').count() === 90, 'public gallery contains the intended47 states and90 actual images');
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   for (let y = 0; y < height; y += 700) { await page.mouse.wheel(0, 700); await page.waitForTimeout(150); }
   await page.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 15000 });
