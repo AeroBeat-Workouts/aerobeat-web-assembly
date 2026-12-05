@@ -5,7 +5,7 @@ import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { isExpectedReadPixelsWarning, isExpectedPlaycanvasMeshWarning, isExpectedColliderOverlayVertexWarning } from './readpixels-console-policy.js';
-import { captureGhostCanvasMotion, captureGhostNativeFrameProfile } from './ghosts-canvas-motion.mjs';
+import { captureGhostCanvasMotion, captureGhostNativeFrameProfile, isExpectedGhostMovieDecodeAbort } from './ghosts-canvas-motion.mjs';
 import { installGhostXrRecordingDriver, exportCurrentGhostRecording } from './ghosts-recording-driver.mjs';
 import { judgeToPresentationPoint } from '@aerobeat/web-contracts/equipment-contracts';
 
@@ -88,7 +88,7 @@ try {
    const l=m.location(),hint=m.text()==='Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently'&&l.url.startsWith(new URL('assets/',url).href),row={type:m.type(),text:m.text(),location:l};
    if(hint||isExpectedReadPixelsWarning(m.type(),m.text(),l.url,l.lineNumber,l.columnNumber,url)||isExpectedPlaycanvasMeshWarning(m.type(),m.text())||isExpectedColliderOverlayVertexWarning(m.type(),m.text(),l.url))report.expectedConsole.push(row);else report.errors.push(row);
   });
-  page.on('requestfailed',r=>{if(collecting)report.errors.push({type:'requestfailed',url:r.url(),reason:r.failure()?.errorText});});
+  page.on('requestfailed',r=>{if(collecting)report.errors.push({type:'requestfailed',url:r.url(),resourceType:r.resourceType(),reason:r.failure()?.errorText});});
   page.on('response',r=>{if(collecting&&r.status()>=400)report.errors.push({type:'resource',url:r.url(),status:r.status()});});
   if(inputKind==='xr')await page.addInitScript({content:`${iwer};window.__xrDevice=new IWER.XRDevice(IWER.metaQuest2);window.__xrDevice.installRuntime({forceInstall:true});window.__vrBoxing=(()=>{${kin};return{athlete,tposeGrips,punchMotion,bodyToGrip};})();`});
   const game=page.locator('aero-game');
@@ -213,7 +213,7 @@ try {
     const start=await snapshot('paused-start');await page.waitForTimeout(500);const end=await snapshot('paused-end');
     check('manual pause freezes song-clock and rendered pose',Math.abs(end.songMs-start.songMs)<1&&!end.clock.playing&&JSON.stringify(start.ghostPose)===JSON.stringify(end.ghostPose));await shot(`${inputKind}-paused`,end);
    }
-   const final=await snapshot('final');check('no actual game or browser errors',report.errors.length===0&&!final.lastError,report.errors);report.pass=true;
+   const final=await snapshot('final');report.expectedRequests=report.errors.filter(e=>isExpectedGhostMovieDecodeAbort(e,report.nativeMotion));report.errors=report.errors.filter(e=>!isExpectedGhostMovieDecodeAbort(e,report.nativeMotion));check('no actual game or browser errors',report.errors.length===0&&!final.lastError,report.errors);report.pass=true;
   }catch(error){failed=true;report.failure={message:error.message,stack:error.stack};console.error(`FAIL ${inputKind}/${mode}: ${error.message}`);try{await shot('failure',await snapshot('failure'));}catch{}}
   finally{collecting=false;await context.close();writeFileSync(path.join(dir,`${inputKind}-result.json`),JSON.stringify(report,null,2)+'\n');}
  }

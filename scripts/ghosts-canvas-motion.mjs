@@ -1,4 +1,5 @@
 // Natural normal-Play canvas capture/profile only: never drives a pose, clock, input or judge.
+export function isExpectedGhostMovieDecodeAbort(event,movie){return Boolean(movie?.canvasOnly&&movie.naturalNormalPlay&&movie.bytes>=1024&&movie.width>0&&movie.height>0&&event.type==='requestfailed'&&event.resourceType==='media'&&event.reason==='net::ERR_ABORTED'&&typeof movie.validationBlobUrl==='string'&&movie.validationBlobUrl.startsWith('blob:')&&event.url===movie.validationBlobUrl);}
 export async function captureGhostNativeFrameProfile(page, seconds) {
   const beforeViewport=page.viewportSize();
   await page.setViewportSize({width:1832,height:1920});
@@ -34,7 +35,7 @@ export async function captureGhostCanvasMotion(page, seconds) {
       await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error('Native motion WebM decode timeout')),15000);video.onloadeddata=()=>{clearTimeout(timeout);resolve();};video.onerror=()=>{clearTimeout(timeout);reject(Error('Native motion WebM decode failed'));};video.src=url;video.load();});
       if(!video.videoWidth||!video.videoHeight)throw Error('Native motion WebM has no decoded picture');
       const bytes=new Uint8Array(await blob.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));
-      return{base64:btoa(binary),bytes:bytes.length,mimeType,width:video.videoWidth,height:video.videoHeight,startSongMs,endSongMs,wallSeconds:(performance.now()-started)/1000,canvasOnly:true,naturalNormalPlay:true};
+      return{base64:btoa(binary),bytes:bytes.length,mimeType,width:video.videoWidth,height:video.videoHeight,startSongMs,endSongMs,wallSeconds:(performance.now()-started)/1000,canvasOnly:true,naturalNormalPlay:true,validationBlobUrl:url};
     }finally{video.removeAttribute('src');video.load();URL.revokeObjectURL(url);}
   },seconds);
 }
