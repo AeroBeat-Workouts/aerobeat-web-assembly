@@ -1,6 +1,6 @@
 # Diagnose missing Boxing blocks
 
-Status: DIAGNOSIS COMPLETE, cause and smallest correction reported to C4 before any fix, receipt b34e52c4-3cd1-4972-8bb8-66386ec41509. Await paired-anchor correction direction; no product fix made. Owner: C19, reporting to C4. Bead: `aerobeat-web-assembly-atw4a`; prerequisite `aerobeat-web-assembly-cj4yw.8` is closed.
+Status: DIAGNOSIS COMPLETE, cause reported before fix (receipt b34e52c4-3cd1-4972-8bb8-66386ec41509). C4 APPROVED the singleton-to-paired anchor mapper correction at19:39ET, QUEUED AFTER knee QA. Keep radius, timing and safety; add a regression. No guard product fix made yet. Owner: C19, reporting to C4. Bead: `aerobeat-web-assembly-atw4a`; prerequisite `aerobeat-web-assembly-cj4yw.8` is closed.
 
 ## Observed problem
 

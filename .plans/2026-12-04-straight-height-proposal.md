@@ -1,6 +1,6 @@
 # Proposal: music-led straight-punch heights
 
-Status: **REVISED PROPOSAL SENT to C4 before implementation**, receipt b34e52c4-3cd1-4972-8bb8-66386ec41509. Await direction; no height code changed. Owner: C19, reporting to C4. Bead: `aerobeat-web-assembly-4x3av`; original Flow dependency `aerobeat-web-assembly-cj4yw.8` is closed.
+Status: **APPROVED by C4 at19:39ET, queued AFTER knee QA.** Derrick's change supersedes the rare-accent limit below: make height changes frequent at energy/section shifts and local intensity rises, cap consecutive same-height straights, and retain the existing ±.40 envelope/reach/row-family/timing/safety. He will judge in play. No height code changed yet. Original proposal receipt b34e52c4-3cd1-4972-8bb8-66386ec41509. Owner: C19, reporting to C4. Bead: `aerobeat-web-assembly-4x3av`; original Flow dependency `aerobeat-web-assembly-cj4yw.8` is closed.
 
 ## Recommendation and decision
 

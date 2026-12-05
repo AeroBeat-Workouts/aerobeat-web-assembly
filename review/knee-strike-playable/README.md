@@ -7,7 +7,7 @@ rejected review/history is untouched.
 
 ## Athlete flow for the positive song
 
-1. Import map **6b55** through the normal BeatSaver menu; select **Hard**.
+1. In the normal BeatSaver menu, search **The Wall Buunshin** and download map **6b55**. A fresh session selects **Hard** automatically; there is no difficulty picker. Existing athlete ratings may choose another chart, which is not this positive review case.
 2. Select ordinary Flow or ordinary Boxing, enable knee strikes and choose hands.
 3. Complete real camera/XR calibration and Start normally.
 4. The genuine analyzed knee contact is at **68s**, with preparation at64.8s,

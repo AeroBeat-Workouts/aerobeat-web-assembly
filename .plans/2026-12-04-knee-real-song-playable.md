@@ -45,3 +45,11 @@ Commit/push only coherent owned changes in each owning repository, record actual
 - Parent found the normal Vite plugin stages only the immutable11-model inventory, omitting approved package-path GLBs. The existing production asset plugin now emits those renderer-owned entries through its same byte/hash checks. Verify all three actual built files before QA; no separate art plugin or gate bypass.
 - Missing-block cause and revised real-energy height proposal were sent C4 (b34e52c4); no guard/height implementation. Sky-entry remains deferred. No browser/remote workload has started for this playable. Parent owns actual admitted two-mode run and strict cleanup; ordinary QA worker prepares connection-only native real-import driver.
 
+## Ready for actual QA —19:39ET
+
+Normal committed tuple b0769ce25c355b273d96bf7d6dbeac50892c83c6 built1378modules in1.36s; managed bash378 collected exit0. Production gates remained enabled. Actual output `.tmp/knee-real-song-build/b0769ce25c35/aerobeat-web-assembly/dist-knee-strike-playable/`, bundle index-DAhMVJOH.js. Actual emitted grabber444468B/target174444B/trail25740B match approved SHA256 and owning source bytes. Both emitted metadata JSON files match committed bytes and are referenced by the bundle. This is built-artifact proof, NOT browser/scored/human acceptance.
+
+C4 explicitly said proceed with QA. Readied two-case connection-only driver `scripts/validate-knee-real-import-browser.js`; parent corrected its legacy+.45WU input depth bias to the actual committed contact plane (xrPointToJudge confirms Z0 at forward=hitPlaneDistanceM). No product/input calibration or camera/FOV change. Fresh normal import and adaptive policy both select Hard automatically; no difficulty selector or forcing. README now states this accurately. Source-only policy execution is not browser proof.
+
+C4 also APPROVED the guard mapper correction and frequent energy-led heights with a same-height run cap, explicitly QUEUED AFTER knee QA. Those approvals supersede waiting/rare-accent wording at the earlier checkpoint. Their owning plans record constraints; no such product edit yet. Current next action is the admitted actual two-mode native real-import run, not those queued fixes.
+
