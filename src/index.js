@@ -18,7 +18,7 @@ import { boxingTargetHeightWorldY, canonicalPrototypeProfileJson } from "@aerobe
 import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web-content";
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "./knee-hand-sequence-runtime.js";
 import { sha256Hex } from "@aerobeat/web-hash";
-import { importKneeAnalysis } from "./import-knee-analysis.js";
+import { importKneeAnalysis, storedKneeAnalysis } from "./import-knee-analysis.js";
 import { createTestPresentationConfig, defaultGameplayCameraPose, defaultTestPresentationConfig, gameplayCameraPoseBounds, gameplayWorldGrid, maximumTestPresentationConfigBytes, normalizeGameplayCameraPose, normalizeTestPresentationConfig, parseTestPresentationConfig, serializeTestPresentationConfig, testPresentationConfigArtifactFilename, testPresentationConfigArtifactMimeType } from "@aerobeat/web-renderer";
 import { aeroUiIntentEventName, defineAeroUiElements, snapVisualTestVolume } from "@aerobeat/web-ui";
 import { mediaPipeDefaultModelSizeBytes } from "@aerobeat/web-vendor-mediapipe";
@@ -2915,7 +2915,11 @@ export class AeroGame extends HTMLElement {
     for (const { entry, loaded } of stored) {
       let wrapper = { package: loaded.package, packageHash: loaded.handle.packageHash };
       if (regenerate) {
-        try { wrapper = await graph.authoring.reprocessBoxing({ key: entry.packageKey, packageId: entry.packageId }, this.boxingReprocessSettings()); }
+        try {
+          const musicalKnees = await storedKneeAnalysis(loaded.package, { signal: this.activeAbort.signal });
+          if (!this.isLifecycleIntentOwner(owner)) return null;
+          wrapper = await graph.authoring.reprocessBoxing({ key: entry.packageKey, packageId: entry.packageId }, this.boxingReprocessSettings(), musicalKnees ? { musicalKnees } : {});
+        }
         catch (error) { if (error?.code !== "source_cache_unavailable") throw error; }
         if (!this.isLifecycleIntentOwner(owner)) return null;
       }
@@ -4425,7 +4429,9 @@ export class AeroGame extends HTMLElement {
     if (!ownsSelection()) return null;
     if (typeof graph.authoring.reprocessBoxing === "function" && typeof graph.content.replaceBoxingPackage === "function") {
       try {
-        const replacement = await graph.authoring.reprocessBoxing({ key: target.packageKey, packageId: target.packageId }, this.boxingReprocessSettings());
+        const musicalKnees = await storedKneeAnalysis(loaded.package, { signal: this.activeAbort.signal });
+        if (!ownsSelection()) return null;
+        const replacement = await graph.authoring.reprocessBoxing({ key: target.packageKey, packageId: target.packageId }, this.boxingReprocessSettings(), musicalKnees ? { musicalKnees } : {});
         if (!ownsSelection()) return null;
         await graph.content.replaceBoxingPackage(replacement);
       } catch (error) { if (error?.code !== "source_cache_unavailable") throw error; }

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { importKneeAnalysis } from "../src/import-knee-analysis.js";
+import { importKneeAnalysis, storedKneeAnalysis } from "../src/import-knee-analysis.js";
 const metadata = JSON.parse(await readFile(new URL("../src/knee-analysis/15e09.json", import.meta.url), "utf8"));
 const acquired = { map: { mapId: "15E09" }, sourceHash: "83257b769e0a8e00f607a88438ed6e4f1ae83b18" };
 
@@ -47,6 +47,39 @@ test("6b55 missing/wrong actual source or inconsistent acquired version never lo
   const source = { manifest: { infoPath: "Info.dat", difficulties: [{ difficulty: "Hard", path: "Hard.dat" }] }, readEntry: () => new Uint8Array([1]) };
   await assert.rejects(() => importKneeAnalysis({ ...negative, source }, { fetch }), /Info\/difficulty mismatch/);
   assert.equal(requests, 0);
+});
+
+test("persisted real source reloads original metadata for fresh regeneration, not its compiled sidecar", async () => {
+  const positive = JSON.parse(await readFile(new URL("../src/knee-analysis/6b55.json", import.meta.url), "utf8"));
+  const source = { provider: "beatsaver", sourceId: "6B55", sourceVersionHash: "e855d1a7b17904322aa3ebaf3bb002421bce568a", ...positive.sourceBinding };
+  const songPackage = { source, song: { audio: { contentHash: positive.audioContentHash } } };
+  const signal = new AbortController().signal;
+  let requests = 0;
+  const fetch = /** @type {typeof globalThis.fetch} */ (async (url, options) => {
+    requests++; assert.ok(String(url).endsWith("/knee-analysis/6b55.json")); assert.equal(options?.signal, signal); return Response.json(positive);
+  });
+  const result = await storedKneeAnalysis(songPackage, { fetch, signal });
+  assert.ok(result); assert.equal(result.sourceVersionHash, source.sourceVersionHash);
+  assert.deepEqual(result.analysis, positive.analysis); assert.deepEqual(result.sourceBinding, positive.sourceBinding);
+  assert.equal(result.lateJudgementMs, 1000); assert.equal(requests, 1);
+  assert.equal(await storedKneeAnalysis({ ...songPackage, source: { ...source, difficulty: "Expert" } }, { fetch }), null);
+  assert.equal(await storedKneeAnalysis({ ...songPackage, source: { ...source, provider: "local" } }, { fetch }), null);
+  assert.equal(await storedKneeAnalysis({ ...songPackage, source: { ...source, sourceId: "other" } }, { fetch }), null);
+  assert.equal(requests, 1);
+  for (const field of ["sourceInfoHash", "sourceDifficultyHash"]) await assert.rejects(() => storedKneeAnalysis({ ...songPackage, source: { ...source, [field]: "wrong" } }, { fetch }), /Info\/difficulty mismatch/);
+  await assert.rejects(() => storedKneeAnalysis({ ...songPackage, source: { ...source, sourceVersionHash: "archive-prefix" } }, { fetch }), /version mismatch/);
+  await assert.rejects(() => storedKneeAnalysis({ ...songPackage, song: { audio: { contentHash: "wrong" } } }, { fetch }), /audio mismatch/);
+  assert.equal(requests, 1, "mismatches must not fetch metadata or create actions");
+});
+
+test("all supported 15e09 persisted difficulties reload the same honest retained analysis", async () => {
+  const fetch = /** @type {typeof globalThis.fetch} */ (async () => Response.json(metadata));
+  for (const difficulty of ["Easy", "Normal", "Hard", "Expert", "ExpertPlus"]) {
+    const songPackage = { source: { provider: "beatsaver", sourceId: "15e09", sourceVersionHash: acquired.sourceHash, difficulty }, song: { audio: { contentHash: metadata.audioContentHash } } };
+    const result = await storedKneeAnalysis(songPackage, { fetch });
+    assert.ok(result); assert.deepEqual(result.analysis, metadata.analysis); assert.equal(result.lateJudgementMs, 1000);
+    assert.equal(await storedKneeAnalysis({ ...songPackage, source: { ...songPackage.source, sourceVersionHash: "f".repeat(40) } }, { fetch }), null);
+  }
 });
 
 test("wrong metadata identity or unavailable retained analysis fails without fallback", async () => {

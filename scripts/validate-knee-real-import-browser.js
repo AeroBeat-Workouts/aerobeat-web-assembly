@@ -44,6 +44,7 @@ async function observe(game) {
       sourceIdentity: input.sourceIdentity, tracking: input.tracking,
       latestEvidence: input.latestEvidence,
       content: { packageId: content.packageId, packageHash: content.packageHash, variant: content.selectedVariant, eventCount: content.resolvedEvents.length },
+      musicalVariants: g.graph.content.getMusicalVariants(),
       active: configuration ? { variant: configuration.selectedVariant, eventCount: configuration.resolvedEvents.length, event } : null,
       calibration: { id: g.xrPresentation?.playCalibrationId, value: g.xrPresentation?.calibration },
       setup: g.desiredGameSetup?.kneeStrikesEnabled, modifiers: g.getWorkoutModifiersSnapshot(),
@@ -130,6 +131,11 @@ try {
       await game.locator('[data-game-setup-field="kneeStrikesEnabled"]').check();
       await page.waitForFunction(() => document.querySelector('aero-game').desiredGameSetup.kneeStrikesEnabled === true);
       row.beforeStart = await observe(game);
+      assert.equal(row.beforeStart.musicalVariants?.schema, 'aerobeat.musical-variants', 'normal UI selection must retain runtime musical annotations');
+      assert.equal(row.beforeStart.musicalVariants?.schemaVersion, 2, 'normal UI selection must retain runtime schema2 knee plans');
+      const runtimePlan = row.beforeStart.musicalVariants.kneePlans.find(p => p.hands.join(',') === 'left,right');
+      assert.equal(runtimePlan?.cues.length, 1, 'runtime must retain the genuine single Both knee cue');
+      assert.deepEqual(runtimePlan.cues[0].phases, phases, 'runtime Both cue must retain its genuine song phases');
       const { locked, ...modifiers } = row.beforeStart.modifiers;
       assert.deepEqual(modifiers, { seated: false, oneHanded: null, speed: 1, mirror: false, noObstacles: false, noBombs: false }, 'fresh native Both Normal choices');
       await shot('configured');
@@ -142,9 +148,10 @@ try {
       await page.evaluate(() => { const d = window.__realKneeDevice; d.controllers.left.position.set(-.75,1.45,-.05); d.controllers.right.position.set(.75,1.45,-.05); });
       await page.waitForFunction(() => {
         const g = document.querySelector('aero-game');
-        return g.xrPresentation?.playCalibrationId && g.activeGameplayConfiguration?.resolvedEvents.some(e => e.kneeHandSequence) && g.graph.gameplay.getSnapshot().session.state === 'playing';
+        return g.xrPresentation?.playCalibrationId && g.graph.gameplay.getSnapshot().session.state === 'playing';
       }, null, { timeout: 90000 });
       row.bound = await observe(game);
+      assert.ok(row.bound.active?.event?.kneeHandSequence, 'native calibration and Start succeeded, but active gameplay has no bound knee hand sequence');
       assert.equal(row.bound.sessionInputKind, 'xr');
       assert.equal(row.bound.xrPresenting, true);
       assert.equal(row.bound.inputOwner, 'native-xr-frame');

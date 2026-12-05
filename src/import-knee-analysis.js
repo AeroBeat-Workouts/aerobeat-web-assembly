@@ -30,6 +30,31 @@ export async function importKneeAnalysis(acquired, options = {}) {
     const difficultyHash = `sha256:${await sha256Hex(source.readEntry(difficulty.path))}`;
     if (infoHash !== record.sourceBinding.sourceInfoHash || difficultyHash !== record.sourceBinding.sourceDifficultyHash) throw new Error("Acquired musical source Info/difficulty mismatch");
   }
+  return readKneeAnalysisMetadata(record, versionHash, options);
+}
+
+/** Reload the same retained metadata for a validated persisted package before regeneration.
+ * Authoring independently checks it against the actual regenerated source/audio.
+ * @param {{source?:{provider?:string,sourceId?:string,sourceVersionHash?:string|null,difficulty?:string,sourceInfoHash?:string|null,sourceDifficultyHash?:string|null},song?:{audio?:{contentHash?:string}|null}}} songPackage
+ * @param {{signal?:AbortSignal,fetch?:typeof globalThis.fetch}} [options]
+ */
+export async function storedKneeAnalysis(songPackage, options = {}) {
+  const source = songPackage.source;
+  if (source?.provider !== "beatsaver") return null;
+  const record = records.find((entry) => entry.sourceId === source.sourceId?.toLowerCase());
+  if (!record || record.sourceVersionHash && record.sourceVersionHash !== source.sourceVersionHash?.toLowerCase() || record.sourceBinding && record.sourceBinding.difficulty !== source.difficulty) return null;
+  const versionHash = source.sourceVersionHash?.toLowerCase();
+  if (!versionHash || !/^[a-f0-9]{40}$/u.test(versionHash)) throw new Error("Stored musical source version mismatch");
+  if (record.sourceBinding && (source.sourceInfoHash !== record.sourceBinding.sourceInfoHash || source.sourceDifficultyHash !== record.sourceBinding.sourceDifficultyHash)) throw new Error("Stored musical source Info/difficulty mismatch");
+  if (songPackage.song?.audio?.contentHash !== record.audioContentHash) throw new Error("Stored musical source audio mismatch");
+  return readKneeAnalysisMetadata(record, versionHash, options);
+}
+
+/** @param {(typeof records)[number]} record
+ * @param {string} versionHash
+ * @param {{signal?:AbortSignal,fetch?:typeof globalThis.fetch}} options
+ */
+async function readKneeAnalysisMetadata(record, versionHash, options) {
   const response = await (options.fetch ?? globalThis.fetch)(record.url, { signal: options.signal });
   if (!response.ok) throw new Error(`Existing musical analysis metadata unavailable (${response.status})`);
   const metadata = await response.json();
