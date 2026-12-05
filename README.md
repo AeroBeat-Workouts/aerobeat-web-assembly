@@ -71,6 +71,14 @@ a complete visible companion. Final webcam Boxing/fidelity and real backend
 integration remain in progress. Measured throttled emulator cost is not a
 physical Quest2 GPU or72Hz guarantee; see the plan for exact evidence and limits.
 
+### Import-only Ghost surface review (round 4)
+
+Build with `npx vite build --config vite.ghosts-private.config.js`. This uses the normal shared Aqua menu/game world, but bundles no song, chart, recording or personal best. The normal research chart and remote playlist feeds are excluded. Import a local Beat Saber ZIP, finish Play, then replay the same chart, mode, input and setup to see the real saved personal best. Existing records are not cleared or rewritten.
+
+The page button switches the same body between particles and shader. In VR, move the left stick left for particles or right for shader, including while paused. Stick press and A/B retain their normal actions. Physical Quest input and the complete import/replay flow still need validation; desktop/mobile startup and the real actor's reversible page control pass.
+
+The renderer pin corrects anatomical weights, separated bind geometry, profile index upload and upright neck binding, and adds song-clock secondary body motion. Head/controllers remain authoritative. This is **not approved anatomy yet**: actual production-GPU silhouette fitting is still below the required 0.90 in both modes. The fit entry is `vite.ghosts-fit.config.js`; the approved execution record and retained iteration paths are in `.plans/2026-12-04-ghosts-round4.md`. Do not publish over the protected playable before final human approval.
+
 ## BeatSaver import compatibility
 
 Beat Saber V4 is supported, but V4.1 maps carrying relative note-jump-speed

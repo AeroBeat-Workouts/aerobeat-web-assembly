@@ -1,0 +1,65 @@
+{
+  "schema": "aerobeat.reference-segmentation.v1",
+  "approval_status": "unapproved",
+  "approval_required": "Parent must visually approve body, equipment, exclusions and region boxes before binding IoU. No score-based threshold changes.",
+  "purpose": "REFERENCE SEGMENTATION ONLY. These pixel annotations must never become production vertices, traced model stand-ins, or image warps.",
+  "size": [1024, 1024],
+  "coordinates": "Original image pixels; polygon vertices inclusive; region boxes [left,top,right,bottom], right/bottom exclusive. left/right denote image side, not anatomical side.",
+  "method": "Manual semantic foreground polygons preserve dark interiors. Subtract explicit tool/equipment exclusions. Numeric cyan threshold is an inspectable independent diagnostic, NOT the body silhouette or a score-optimized cutoff. No resampling, cropping, morphology, or source rewrite.",
+  "threshold": {"minimum_max_channel": 60, "minimum_green_minus_red": 12, "minimum_blue_minus_red": 12},
+  "limitations": ["Hand annotation has approximately 2-6 pixel boundary uncertainty, especially fingers, toes, ears and antialiased cyan edges.", "Solid dark body interiors are retained by semantic polygons, not inferred from brightness. This deliberately differs from sparse glowing-line appearance.", "Boxing gloves and cuffs occlude hands and parts of forearms/torso. Body-only is VISIBLE body, not invented hidden anatomy; compare actual body with matching equipment occlusion or document the mismatch.", "Per-limb boxes overlap at joints and may include neighboring body. They are regional diagnostics, not independent anatomical labels.", "Body+equipment union is optional only for Boxing and requires the actual production gloves/cuffs in the actual mask. Flow tools are never part of person IoU.", "Masks are provisional until parent visual approval. No IoU measurements were used to select annotations or thresholds."],
+  "modes": {
+    "flow": {
+      "source": "design/ghosts/concepts/round3/b-contour-flow.png",
+      "sha256": "671fb46914c25c3509be07f0470d74e6f6a4b8d001897ac971507551b3ca7d00",
+      "foreground_polygons": [
+        [[506,69],[526,72],[542,84],[552,104],[556,133],[559,136],[558,160],[551,182],[545,195],[545,215],[551,231],[572,241],[596,251],[620,253],[637,263],[650,281],[657,302],[660,324],[659,342],[670,365],[682,390],[689,400],[705,406],[719,419],[731,433],[752,441],[759,430],[771,428],[785,432],[799,443],[804,453],[804,467],[801,481],[794,492],[783,498],[768,494],[753,483],[743,477],[719,476],[693,472],[675,465],[660,452],[647,434],[635,414],[622,391],[613,369],[606,347],[601,374],[594,397],[588,425],[585,449],[588,477],[596,509],[606,539],[615,554],[638,573],[658,600],[675,627],[686,654],[690,676],[694,699],[704,724],[712,749],[717,775],[717,800],[712,830],[709,860],[713,887],[721,909],[739,931],[754,945],[759,956],[758,965],[748,972],[732,977],[717,976],[705,971],[693,960],[682,946],[673,939],[670,925],[673,906],[675,886],[671,859],[661,830],[646,804],[638,783],[635,759],[638,735],[640,722],[627,705],[610,691],[588,680],[567,665],[549,644],[535,626],[524,619],[515,617],[505,622],[488,640],[466,660],[445,672],[423,679],[403,689],[387,703],[379,715],[389,737],[398,760],[402,782],[400,805],[393,831],[389,857],[390,881],[398,902],[400,916],[395,925],[383,928],[365,930],[344,936],[320,945],[298,949],[282,948],[273,943],[274,934],[283,925],[302,916],[319,902],[332,887],[340,871],[343,846],[340,819],[330,789],[324,762],[322,736],[320,711],[319,690],[324,674],[330,651],[342,628],[360,604],[382,580],[405,561],[422,548],[430,527],[435,504],[441,476],[443,451],[439,430],[431,405],[423,383],[414,405],[403,426],[390,446],[372,461],[353,469],[329,473],[305,475],[280,476],[270,488],[257,494],[243,492],[235,486],[231,477],[225,470],[223,459],[218,450],[224,441],[235,436],[249,432],[263,423],[272,427],[280,441],[295,435],[309,422],[320,409],[333,403],[346,401],[354,380],[363,358],[369,343],[368,328],[369,305],[376,284],[388,267],[403,258],[426,253],[448,242],[467,231],[474,219],[474,201],[464,182],[458,164],[455,145],[458,135],[458,114],[463,96],[474,81],[490,73]]
+      ],
+      "equipment_polygons": [],
+      "exclusion_polygons": [
+        [[101,81],[118,89],[251,403],[267,408],[276,422],[254,440],[233,436],[210,440],[207,428],[225,418]],
+        [[252,489],[270,482],[284,507],[266,515]],
+        [[780,408],[924,85],[939,86],[938,111],[805,420],[817,437],[810,449],[781,436],[755,424],[758,413]],
+        [[748,482],[766,492],[759,520],[740,512]]
+      ],
+      "regions": {
+        "head": [450,65,565,224], "torso": [399,210,625,617],
+        "left_upper_leg": [317,545,516,720], "right_upper_leg": [516,546,701,733],
+        "left_shin": [317,706,405,901], "right_shin": [631,717,724,920],
+        "left_foot": [266,878,405,955], "right_foot": [666,894,765,982],
+        "left_upper_arm": [344,266,425,421], "right_upper_arm": [599,259,691,425],
+        "left_forearm": [273,397,365,481], "right_forearm": [658,398,755,484],
+        "left_hand": [215,423,283,500], "right_hand": [741,426,809,503]
+      },
+      "checks": {"body_on": [[506,150],[500,440],[350,780],[674,790],[247,458],[777,460]], "body_off": [[500,800],[180,300],[850,300],[500,970],[261,503],[753,507]]}
+    },
+    "boxing": {
+      "source": "design/ghosts/concepts/round3/b-contour-boxing.png",
+      "sha256": "f0433c441e1a949532ee5b02e2f1be70ed57f78566a3a4ef2ec3c5970dcf9c51",
+      "foreground_polygons": [
+        [[511,45],[531,47],[550,59],[560,77],[566,99],[568,113],[575,112],[578,120],[577,133],[571,146],[563,151],[560,172],[569,179],[590,185],[612,197],[625,205],[647,207],[661,218],[671,235],[677,254],[679,274],[676,293],[686,314],[695,336],[701,354],[703,369],[697,381],[697,391],[689,404],[680,410],[670,408],[652,399],[635,392],[625,383],[615,361],[609,387],[602,411],[595,440],[596,465],[604,492],[618,520],[634,546],[652,575],[668,604],[680,633],[685,654],[687,680],[696,710],[711,737],[721,763],[726,788],[730,816],[735,850],[742,883],[748,912],[760,932],[778,946],[791,957],[800,964],[801,978],[796,984],[771,988],[749,988],[731,981],[725,969],[710,964],[702,955],[701,938],[696,914],[684,884],[668,854],[655,830],[649,806],[644,782],[643,756],[638,737],[624,717],[609,694],[590,673],[574,651],[557,626],[545,603],[535,577],[518,580],[505,601],[490,626],[472,647],[453,667],[434,688],[418,713],[402,737],[400,750],[403,772],[403,794],[400,819],[393,845],[381,874],[368,900],[363,923],[365,942],[361,954],[345,959],[323,961],[298,968],[271,976],[247,979],[228,976],[225,969],[228,958],[237,950],[256,942],[276,929],[294,912],[307,895],[316,874],[319,848],[320,820],[323,792],[328,765],[334,739],[335,717],[338,698],[346,681],[349,654],[357,629],[369,604],[387,576],[407,550],[425,528],[432,513],[437,490],[442,469],[447,449],[448,430],[443,409],[436,390],[427,370],[420,348],[412,372],[405,391],[392,401],[375,407],[361,413],[350,409],[342,401],[338,392],[340,380],[334,367],[333,353],[339,338],[350,321],[358,306],[366,288],[365,273],[367,255],[373,237],[384,222],[399,214],[415,209],[424,197],[443,192],[460,193],[471,199],[476,193],[467,176],[461,157],[458,138],[455,117],[456,96],[463,75],[476,58],[492,48]]
+      ],
+      "equipment_polygons": [
+        [[419,201],[432,193],[447,191],[463,194],[479,205],[489,222],[494,238],[490,255],[480,268],[467,270],[460,261],[451,279],[438,296],[431,301],[420,328],[410,357],[394,359],[378,351],[364,337],[356,323],[361,308],[377,285],[385,277],[389,257],[401,228]],
+        [[527,211],[544,196],[563,189],[581,187],[598,194],[610,208],[616,229],[624,250],[629,270],[643,286],[656,306],[658,317],[646,331],[630,342],[611,350],[598,336],[589,321],[581,307],[582,298],[570,286],[560,272],[555,258],[543,265],[530,261],[521,250],[519,235]]
+      ],
+      "glove_polygons": [
+        [[419,201],[432,193],[447,191],[463,194],[479,205],[489,222],[494,238],[490,255],[480,268],[467,270],[460,261],[451,279],[438,296],[431,301],[420,306],[404,302],[391,292],[385,277],[389,257],[401,228]],
+        [[527,211],[544,196],[563,189],[581,187],[598,194],[610,208],[616,229],[624,250],[629,270],[621,282],[607,292],[594,299],[582,298],[570,286],[560,272],[555,258],[543,265],[530,261],[521,250],[519,235]]
+      ],
+      "evaluation_policy": "Preferred binding candidate is body-equipment-union-mask with FULL actual production skin plus ACTUAL GhostActor gloves/cuffs. Never erase actual vertices. Body-only is diagnostic: fixed occlusion-mask equals reference gloves+cuffs; evaluation-mask is its binary complement, 255=evaluate. If using that diagnostic, apply the SAME fixed evaluation mask to both raster masks only and report excluded pixel count; do not infer or score hidden hand anatomy. Approval pending.",
+      "exclusion_polygons": [],
+      "regions": {
+        "head": [450,40,582,213], "torso": [414,175,630,583],
+        "left_upper_leg": [341,513,520,744], "right_upper_leg": [529,514,702,748],
+        "left_shin": [315,699,408,918], "right_shin": [636,704,753,929],
+        "left_foot": [220,897,370,985], "right_foot": [696,914,807,993],
+        "left_upper_arm": [359,205,431,338], "right_upper_arm": [609,203,688,341],
+        "left_forearm": [329,318,422,417], "right_forearm": [604,318,707,415],
+        "left_hand": [385,191,495,305], "right_hand": [518,184,632,307]
+      },
+      "region_notes": {"left_hand": "Fully occluded by glove: no visible bare-hand reference pixels; box is occlusion diagnostic only, not a hand-shape target.", "right_hand": "Fully occluded by glove: no visible bare-hand reference pixels; box is occlusion diagnostic only, not a hand-shape target."},
+      "checks": {"body_on": [[510,140],[500,440],[360,790],[690,790],[353,370],[678,370]], "body_off": [[500,800],[440,230],[570,230],[500,970],[150,500]]}
+    }
+  }
+}

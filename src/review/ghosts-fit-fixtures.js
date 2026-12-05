@@ -1,0 +1,53 @@
+// Explicit DESIGN fixtures, not recorded motion or inferred tracking truth.
+// Fixed front orthographic cameras, 1024 square/DPR1. Lock before score-driven fitting.
+export const cameras = {
+  flow: { position: [.02, 1.65, 7], target: [.02, 1.65, 0], orthoHeight: 1.875, width: 1024, height: 1024 },
+  boxing: { position: [0, 1.65, 7], target: [0, 1.65, 0], orthoHeight: 1.875, width: 1024, height: 1024 }
+};
+export const defaultProfile = { flowElbow: .60, flowWrist: .95, kneeSpread: .55, flowPelvisY: 1.53, boxingPelvisY: 1.59, footYaw: .85 };
+export const defaultAnatomy = { headWidth:1,headHeight:1,chestWidth:1,waistWidth:1,hipWidth:1,armRadius:1,thighRadius:1,calfRadius:1 };
+export const names = ['head','neck','torso','hips','left-thigh','left-shin','left-foot','right-thigh','right-shin','right-foot','left-upper-arm','left-forearm','left-hand','right-upper-arm','right-forearm','right-hand'];
+export function fixtureBones(pc, mode, input = {}, surface) {
+  const p = { ...defaultProfile, ...input }, bones = names.map(name => new pc.Entity(`fit-${name}`));
+  const size = i => { const v=new pc.Mat4().set(Array.from(surface.bindMatrices.slice(i*16,i*16+16))).getScale();return[v.x,v.y,v.z]; };
+  function pose(i, position, scale, yaw = 0, roll = 0) { const e = bones[i]; e.setLocalPosition(...position); e.setLocalScale(...scale); e.setLocalEulerAngles(0, yaw * 180 / Math.PI, roll); }
+  function limb(i, a, b, width, depth = width) { const delta = new pc.Vec3(...b.map((v,k) => v-a[k])); pose(i,a.map((v,k)=>(v+b[k])/2),[width,delta.length(),depth]); bones[i].setLocalRotation(new pc.Quat().setFromDirections(pc.Vec3.UP,delta.normalize())); }
+  const box = mode === 'boxing', head = [0,box?3.10:3.0,0], pelvis = [0,box?p.boxingPelvisY:p.flowPelvisY,0];
+  pose(0,head,size(0));
+  limb(1,[0,2.52,0],[0,head[1]-.24,0],size(1)[0],size(1)[2]);
+  pose(2,[0,2.05+(pelvis[1]-1.46),0],size(2));
+  pose(3,pelvis,size(3),0,180);
+  for (let side=0;side<2;side++) {
+    const sign=side===0?-1:1, leg=side===0?4:7, arm=side===0?10:13;
+    const hip=[sign*.20,pelvis[1]-.10,0], kneeX=sign*p.kneeSpread, kneeZ=box?.08:.16;
+    const knee=[kneeX,hip[1]-Math.sqrt(Math.max(.01,.64**2-(kneeX-hip[0])**2-kneeZ**2)),kneeZ];
+    const ankleX=sign*(box?.70:.57), ankle=[ankleX,knee[1]-Math.sqrt(Math.max(.01,.72**2-(ankleX-kneeX)**2-kneeZ**2)),0];
+    limb(leg,hip,knee,size(leg)[0],size(leg)[2]); limb(leg+1,knee,ankle,size(leg+1)[0],size(leg+1)[2]);
+    pose(leg+2,[ankle[0]+sign*.07,ankle[1]-.14,-.10],size(leg+2),-sign*p.footYaw);
+    const shoulder=[sign*.39,box?2.58:2.44,0], elbow=box?[sign*.57,2.155,.30]:[sign*p.flowElbow,1.94,0];
+    const wrist=box?[sign*.27,2.60,.45]:[sign*p.flowWrist,1.80,.40];
+    limb(arm,shoulder,elbow,size(arm)[0],size(arm)[2]); limb(arm+1,elbow,wrist,size(arm+1)[0],size(arm+1)[2]);
+    pose(arm+2,wrist,size(arm+2));
+    bones[arm+2].setLocalRotation(box?new pc.Quat().setFromDirections(new pc.Vec3(0,0,1),new pc.Vec3(...elbow.map((v,k)=>v-wrist[k])).normalize()):new pc.Quat().setFromDirections(pc.Vec3.RIGHT,new pc.Vec3(sign*.35,.94,0).normalize()));
+  }
+  return bones;
+}
+// Actual production equipment primitives/scales from GhostActor.create/setFrame.
+// Flow equipment is excluded; Boxing person-mask includes gloves + wrist cuffs.
+export function fixtureEquipment(pc, bones, mode) {
+  if(mode!=='boxing')return [];
+  return [12,15].flatMap(index=>{
+    const wrist=bones[index].getLocalPosition(),rotation=bones[index].getLocalRotation(),gloveOffset=rotation.transformVector(new pc.Vec3(0,0,-.05)),cuffOffset=rotation.transformVector(new pc.Vec3(0,0,.20));
+    const glove=new pc.Entity('fit-production-glove');glove.setLocalPosition(wrist.clone().add(gloveOffset));glove.setLocalScale(.48,.42,.58);glove.setLocalRotation(rotation);
+    const cuff=new pc.Entity('fit-production-cuff');cuff.setLocalPosition(wrist.clone().add(cuffOffset));cuff.setLocalScale(.32,.16,.32);cuff.setLocalRotation(rotation.clone().mul(new pc.Quat().setFromEulerAngles(90,0,0)));
+    return [{entity:glove,geometry:new pc.SphereGeometry({radius:.5,latitudeBands:6,longitudeBands:8})},{entity:cuff,geometry:new pc.CylinderGeometry({radius:.5,height:1,heightSegments:1,capSegments:8})}];
+  });
+}
+// Same column-major LBS as production GhostBodyRender.update/updateBounds/vertex shader.
+export function skinSurface(pc, surface, bones) {
+  const palette = new Float32Array(256), matrix = new pc.Mat4();
+  for (let i=0;i<16;i++) { matrix.mul2(bones[i].getLocalTransform(),new pc.Mat4().set(Array.from(surface.inverseBindMatrices.slice(i*16,i*16+16)))); palette.set(matrix.data,i*16); }
+  const positions = new Float32Array(surface.positions.length);
+  for (let i=0;i<positions.length/3;i++) for (let k=0;k<4;k++) { const b=surface.joints[i*4+k]*16,w=surface.weights[i*4+k],x=surface.positions[i*3],y=surface.positions[i*3+1],z=surface.positions[i*3+2]; for(let a=0;a<3;a++) positions[i*3+a]+=w*(palette[b+a]*x+palette[b+4+a]*y+palette[b+8+a]*z+palette[b+12+a]); }
+  return { positions, palette };
+}
