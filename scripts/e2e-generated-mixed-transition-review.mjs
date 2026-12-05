@@ -120,7 +120,7 @@ try {
     let timer,done=false;
     const finish=(error,value)=>{if(done)return;done=true;clearTimeout(timer);app.off('postrender',capture);error?reject(error):resolve(value);};
     const capture=()=>{
-     if(g.graph.gameplay.getSnapshot().session.state!=='playing'||r.transitionSign.active?.cue.id!==id)return;
+     if(g.graph.gameplay.getSnapshot().session.state!=='playing'||!g.graph.audio.getClockSnapshot().playing||r.transitionSign.active?.cue.id!==id)return;
      try{
       const gl=app.graphicsDevice.gl,w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,pixels=new Uint8Array(w*h*4);
       const oldRead=gl.getParameter(gl.READ_FRAMEBUFFER_BINDING),oldDraw=gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING),oldRb=gl.getParameter(gl.RENDERBUFFER_BINDING),fb=gl.createFramebuffer(),rb=gl.createRenderbuffer();
