@@ -103,8 +103,8 @@ const installPreparationDriver=(game,preparation)=>game.evaluate((g,preparation)
      from={x:cell%4+out*.6/m,d:-.1},through={x:cell%4,d:-.04},to={x:cell%4-out*.35/m,d:.3},
      dist=(a,b)=>Math.hypot(b.x-a.x,(b.d-a.d)/m),l1=dist(from,through),l2=dist(through,to),share=l1/(l1+l2);
     let lo=0,hi=1;for(let i=0;i<30;i++){const mid=(lo+hi)/2;if(mid*mid*(3-2*mid)<share)lo=mid;else hi=mid;}
-    const t=Math.max(0,Math.min(1,(now-(e.centerTimestampMs-lo*160))/160)),travel=t*t*(3-2*t)*(l1+l2),[a,b,f]=travel<=l1?[from,through,travel/l1]:[through,to,(travel-l1)/l2];
-    pose(hand,a.x+(b.x-a.x)*f,y,0,a.d+(b.d-a.d)*f);
+    const t=Math.max(0,Math.min(1,(now-(e.centerTimestampMs-lo*160))/160)),travel=t*t*(3-2*t)*(l1+l2),[a,end,f]=travel<=l1?[from,through,travel/l1]:[through,to,(travel-l1)/l2];
+    pose(hand,a.x+(end.x-a.x)*f,y,0,a.d+(end.d-a.d)*f);
    }
   }
  };
