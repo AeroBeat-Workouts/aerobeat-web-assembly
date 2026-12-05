@@ -5,6 +5,7 @@ import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { isExpectedReadPixelsWarning, isExpectedPlaycanvasMeshWarning, isExpectedColliderOverlayVertexWarning } from './readpixels-console-policy.js';
+import { captureGhostCanvasMotion, captureGhostNativeFrameProfile } from './ghosts-canvas-motion.mjs';
 import { installGhostXrRecordingDriver, exportCurrentGhostRecording } from './ghosts-recording-driver.mjs';
 import { judgeToPresentationPoint } from '@aerobeat/web-contracts/equipment-contracts';
 
@@ -40,12 +41,17 @@ function compareGhostEquipment(frame,wrists,parts){
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const flag = name => process.argv.includes(`--${name}`);
 if (flag('help')) {
- console.log('Parent-owned remote browser only: AEROBEAT_E2E_BROWSER_WS=<Playwright WS> node scripts/e2e-ghosts-ingame.mjs --url=<normal-host-review-entry> --source=camera|xr|all --mode=flow|boxing|all --out=<dir> [--record-only --timeout=600000] [--require-fixed-limbs] [--entry-url=<existing-Ghosts-page>]');
+ console.log('Parent-owned remote browser only: AEROBEAT_E2E_BROWSER_WS=<Playwright WS> node scripts/e2e-ghosts-ingame.mjs --url=<normal-host-review-entry> --source=camera|xr|all --mode=flow|boxing|all --out=<dir> [--record-only --timeout=600000] [--require-fixed-limbs] [--entry-url=<existing-Ghosts-page>] [--ghost-style=particles|shader --motion-seconds=4] [--profile-seconds=8 (1832x1920 viewport, actual buffers reported)]');
  console.log('Camera: browser must already have --use-fake-device-for-media-stream --use-fake-ui-for-media-stream --use-file-for-fake-video-capture=<whole-640x360.y4m>. The real 69.833333s/2095-frame human video loops during a 176s song; no frame holds. XR: scripted IWER poses through actual Play, not physical-headset evidence.');
  process.exit(0);
 }
 const url=arg('url'),out=path.resolve(arg('out')??'design/ghosts/evidence/ingame-local');
 const source=arg('source')??'xr',modeSelection=arg('mode')??'all',recordOnly=flag('record-only'),timeout=Number(arg('timeout')??600000),proofAfterMs=Number(arg('proof-after-ms')??3000);
+const ghostStyle=arg('ghost-style'),motionSeconds=Number(arg('motion-seconds')??0),profileSeconds=Number(arg('profile-seconds')??0);
+assert.ok(Number.isFinite(profileSeconds)&&profileSeconds>=0&&profileSeconds<=12,'--profile-seconds=0..12');
+assert.ok(ghostStyle===undefined||['particles','shader'].includes(ghostStyle),'--ghost-style=particles|shader');
+assert.ok(Number.isFinite(motionSeconds)&&motionSeconds>=0&&motionSeconds<=12,'--motion-seconds=0..12');
+assert.ok(!recordOnly||(!ghostStyle&&!motionSeconds&&!profileSeconds),'Comparison controls never affect recording-only input runs');
 assert.ok(Number.isFinite(proofAfterMs)&&proofAfterMs>=0&&proofAfterMs<=150000,'Proof time must be an original naturally reached song time');
 assert.ok(url&&/^https?:\/\//u.test(url),'Supply actual --url');
 assert.ok(['camera','xr','all'].includes(source),'--source=camera|xr|all');
@@ -176,9 +182,15 @@ try {
    }else{
     report.proofAfterMs=proofAfterMs;
      await page.waitForFunction(ms=>{const g=document.querySelector('aero-game'),r=g.graph.renderer.describe().ghost;return g.graph.gameplay.getSnapshot().session.timelinePositionMs>ms&&g.ghost.status==='Personal best ready'&&r.visible&&r.visiblePartCount>0;},proofAfterMs,{timeout:Math.max(45000,proofAfterMs+15000)});
-    check('passive actual actor frame observer installed',await game.evaluate(installGhostFrameObserver));
+    if(ghostStyle){
+      report.ghostStyle=await game.evaluate((g,style)=>{const actor=g.graph.renderer.ghostActor;actor.setStyle(style);return actor.describe();},ghostStyle);
+      check('requested comparison treatment uses one textureless body draw',report.ghostStyle.style===ghostStyle&&report.ghostStyle.bodyDrawCalls===1&&report.ghostStyle.bodyTextureCount===0,report.ghostStyle);
+     }
+     check('passive actual actor frame observer installed',await game.evaluate(installGhostFrameObserver));
      await page.waitForFunction(()=>{const o=window.__ghostFrameObservation;return o?.calls>0&&o.lastFrame?.opacity>0&&o.actor.visible;},null,{timeout:15000});
-     const samples=[];for(let i=0;i<8;i++){const s=await snapshot(`motion-${i}`);if(s.ghost.visible)samples.push(s);await page.waitForTimeout(400);}
+     const moviePromise=motionSeconds?captureGhostCanvasMotion(page,motionSeconds):null;moviePromise?.catch(()=>{});
+      const samples=[];for(let i=0;i<8;i++){const s=await snapshot(`motion-${i}`);if(s.ghost.visible)samples.push(s);await page.waitForTimeout(400);}
+      if(moviePromise){const {base64,...movie}=await moviePromise,file=`${inputKind}-motion.webm`,bytes=Buffer.from(base64,'base64');assert.equal(bytes.length,movie.bytes);assert.ok(bytes.subarray(0,4).equals(Buffer.from([0x1a,0x45,0xdf,0xa3])));writeFileSync(path.join(dir,file),bytes);report.nativeMotion={file,style:ghostStyle??'default',...movie};check('actual normal Play canvas motion video decodes with naturally advancing song time',movie.canvasOnly&&movie.naturalNormalPlay&&movie.width>0&&movie.height>0,report.nativeMotion);}
     const first=samples[0],next=samples.at(-1);
     check('matching PB is ready with advancing full-human/tool pose',samples.length>=2&&next.ghost.mode===mode&&next.ghost.actorCount===1&&next.songMs>first.songMs+500&&JSON.stringify(first.ghostPose)!==JSON.stringify(next.ghostPose),{first,next});
     const observed=samples.filter(s=>s.ghostEquipmentBoundary.observed);
@@ -194,6 +206,7 @@ try {
      check('new rig keeps four arm segment lengths fixed',base.length===4&&report.limbLengthSamples.every(s=>s.limbs.length===4&&s.limbs.every(p=>p.length>0&&Math.abs(p.length-base.find(b=>b.name===p.name)?.length)<1e-5)),report.limbLengthSamples);
     }
     await shot('advancing',next);
+     if(profileSeconds){report.nativeFrameProfile=await captureGhostNativeFrameProfile(page,profileSeconds);check('actual normal-game frame profile observes rendered frames with the body present',report.nativeFrameProfile.rows.length>=2&&report.nativeFrameProfile.rows.some(r=>r.ghostVisible&&r.bodyDrawCalls>0),{frames:report.nativeFrameProfile.rows.length,visible:report.nativeFrameProfile.rows.filter(r=>r.ghostVisible).length,canvas:report.nativeFrameProfile.canvas,xrFramebuffer:report.nativeFrameProfile.xrFramebuffer});}
     let paused=false;const deadline=Date.now()+15000;while(Date.now()<deadline&&!paused){paused=await game.evaluate(async g=>{if(!g.graph.renderer.describe().ghost.visible)return false;await g.pause('ghost_review_qa');return true;});if(!paused)await page.waitForTimeout(50);}check('real visible pose manually paused',paused);
     await page.waitForFunction(()=>document.querySelector('aero-game').graph.gameplay.getSnapshot().session.state==='paused_manual');
     await page.addStyleTag({content:'* { animation:none !important; transition:none !important; }'});

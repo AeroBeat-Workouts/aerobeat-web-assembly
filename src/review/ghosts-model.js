@@ -2,6 +2,7 @@
 // Private studio: no model geometry, pose synthesis, game state or scoring here.
 import * as pc from "playcanvas";
 import { GhostActor, normalizeGhostFrame } from "@ghost-model/production-actor";
+import { exportGhostBodyGlb } from "@ghost-model/body-surface";
 import { parseXrCapture } from "../xr-capture-replay.js";
 import { parsePlayMovementFile } from "../play-movement-replay.js";
 import { createWebcamGhostSource, createXrGhostSource } from "../ghost-playback.js";
@@ -11,16 +12,122 @@ const media = __GHOST_MODEL_MEDIA__ ?? defaultMedia;
 const $ = id => document.getElementById(id);
 const canvas = $("model-canvas");
 const actor = new GhostActor();
+// Exact downloadable geometry+skin exports from the same pinned body generator.
+// These are not estimates of runtime JS/network cost or a portable GLSL effect.
+const bodyAssets = new Map(["particles", "shader"].map(style => {
+  const bytes = exportGhostBodyGlb(style);
+  return [style, { bytes: bytes.byteLength, url: URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" })) }];
+}));
 let app, camera, source, capture, selected, playing = false, orbiting = false, busy = false;
-const initialTime = Number(new URLSearchParams(location.search).get("songMs") ?? 10000);
+const params = new URLSearchParams(location.search);
+const renderWidth = Number(params.get("width") ?? 1440), renderHeight = Number(params.get("height") ?? 1200);
+const preserveBuffer = params.get("preserve-buffer") !== "0"; // Capture default; benchmark explicitly disables preservation.
+const initialTime = Number(params.get("songMs") ?? 10000);
 let songMs = Number.isFinite(initialTime) && initialTime >= 0 ? initialTime : 10000, orbitDegrees = 0, lastTime = 0, framing = null;
-const api = window.__ghostModel = { ready: false, error: null, selectSource, renderAt, describe };
+let selectedStyle = params.get("style") ?? "particles", benchmarking = false, lastRender = null, graphicsInfo = null;
+const api = window.__ghostModel = { ready: false, error: null, selectSource, setStyle, renderAt, describe, benchmark };
+function bodyMetrics() {
+  const d = actor.describe();
+  return Object.freeze({ triangles: d.bodyTriangleCount ?? null, points: d.bodyPointCount ?? null,
+    vertices: d.bodyVertexCount ?? null, textures: d.bodyTextureCount ?? null,
+    drawCalls: lastRender?.bodyDrawCalls ?? null, equipmentDrawCalls: lastRender?.equipmentDrawCalls ?? null,
+    glbDownloadBytes: bodyAssets.get(d.style)?.bytes ?? null });
+}
+function updateMetrics() {
+  const m = bodyMetrics(), value = v => v === null ? "unavailable" : v.toLocaleString();
+  $("model-metrics").textContent = `${selectedStyle} · body triangles ${value(m.triangles)} · points ${value(m.points)} · body draws ${value(m.drawCalls)} · texture maps ${value(m.textures)} · GLB export download ${value(m.glbDownloadBytes)} bytes`;
+  const asset = bodyAssets.get(selectedStyle); $("body-download").href = asset.url; $("body-download").download = `${selectedStyle}.glb`;
+}
+async function setStyle(style) {
+  if (!["shader", "particles"].includes(style)) throw new Error("Choose shader or particles");
+  if (typeof actor.setStyle !== "function") throw new Error("Pinned production actor has no shader/particle comparison API; rebuild with the approved renderer");
+  actor.setStyle(style);
+  if (actor.describe().style !== style) throw new Error("Production actor did not apply the selected comparison style");
+  selectedStyle = style; $("style").value = style;
+  if (source) await renderAt({ songMs, orbitDegrees });
+  updateMetrics(); return describe();
+}
 function fail(error) {
   api.error = error instanceof Error ? error.message : String(error);
   $("error").textContent = api.error; playing = orbiting = false; actor.hide();
   $("status").textContent = "Not valid render evidence — fix the recording/render error before capture.";
 }
-function describe() { return { ...actor.describe(), source: selected?.id ?? null, songMs, orbitDegrees, ready: api.ready, error: api.error }; }
+function describe() { return { ...actor.describe(), style: selectedStyle, bodyMetrics: bodyMetrics(),
+  source: selected?.id ?? null, songMs, orbitDegrees, effectClockSupported: typeof actor.setEffectTime === "function", ready: api.ready, error: api.error,
+  renderSettings: app ? { width: canvas.width, height: canvas.height, pixelRatio: 1, antialias: graphicsInfo?.contextAttributes?.antialias ?? null,
+    preserveDrawingBuffer: graphicsInfo?.contextAttributes?.preserveDrawingBuffer ?? null, cameraFov: camera.camera.fov, cameraNear: camera.camera.nearClip,
+    cameraFar: camera.camera.farClip, cameraPosition: camera.getPosition().toArray(),
+    cameraRotation: camera.getRotation().toArray(), deviceType: app.graphicsDevice.deviceType, graphics: graphicsInfo } : null }; }
+function summarize(values) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b), quantile = p => {
+    const n = (sorted.length - 1) * p, lo = Math.floor(n), hi = Math.ceil(n);
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (n - lo);
+  };
+  return { samples: values.length, min: sorted[0], median: quantile(.5), p95: quantile(.95),
+    max: sorted.at(-1), mean: values.reduce((sum, v) => sum + v, 0) / values.length };
+}
+async function benchmark(options = {}) {
+  if (!api.ready || benchmarking) throw new Error("Studio must be ready and idle before benchmarking");
+  const { startSongMs = 24000, frameCount = 240, warmupFrames = 30, stepMs = 1000 / 72,
+    orbitDegrees: angle = 0, styles = ["particles", "shader"] } = options;
+  if (!Number.isInteger(frameCount) || frameCount < 2 || frameCount > 1800 || !Number.isInteger(warmupFrames) || warmupFrames < 0 || warmupFrames > 240 ||
+      !Number.isFinite(startSongMs) || startSongMs < 0 || !Number.isFinite(stepMs) || stepMs <= 0 || stepMs > 100 || !Number.isFinite(angle) ||
+      !Array.isArray(styles) || !styles.length || styles.length > 2 || styles.some(s => !["shader", "particles"].includes(s))) throw new Error("Invalid bounded benchmark settings");
+  benchmarking = true; playing = orbiting = false;
+  const controls = [...document.querySelectorAll("button,input,select")], disabled = controls.map(c => c.disabled);
+  controls.forEach(c => { c.disabled = true; });
+  const profiler = app.graphicsDevice.gpuProfiler, supportsGpu = Boolean(profiler?.ext), gpuByVersion = new Map();
+  const originalReport = profiler?.report, originallyEnabled = profiler?.enabled;
+  if (supportsGpu) {
+    // Reuse PlayCanvas's asynchronous disjoint timer queries; no readPixels,
+    // gl.finish, query spin, synchronous GPU wait, or submission-as-GPU estimate.
+    profiler.report = function(version, timings, ...rest) {
+      const result = Reflect.apply(originalReport, this, [version, timings, ...rest]);
+      if (timings) { const ms = this.passTimings.get("GpuFrame"); if (Number.isFinite(ms)) gpuByVersion.set(version, ms); }
+      return result;
+    };
+    profiler.enabled = true;
+  }
+  const results = [];
+  try {
+    while (busy) await new Promise(resolve => requestAnimationFrame(resolve));
+    for (const style of styles) {
+      await setStyle(style);
+      for (let i = 0; i < warmupFrames; i++) await renderAt({ songMs: Math.max(0, startSongMs - (warmupFrames - i) * stepMs), orbitDegrees: angle });
+      const submissions = [], renderAtWall = [], versions = [], rafIntervals = [], frameDrawCalls = [], bodyDraws = [], equipmentDraws = [], otherDraws = [];
+      let lastRaf = null, rafId, observing = true;
+      const observeRaf = time => { if (!observing) return; if (lastRaf !== null) rafIntervals.push(time - lastRaf); lastRaf = time; rafId = requestAnimationFrame(observeRaf); };
+      rafId = requestAnimationFrame(observeRaf);
+      const started = performance.now();
+      try {
+        for (let i = 0; i < frameCount; i++) {
+          const began = performance.now(); await renderAt({ songMs: startSongMs + i * stepMs, orbitDegrees: angle });
+          renderAtWall.push(performance.now() - began); submissions.push(lastRender.cpuRenderSubmissionWallMs);
+          versions.push(lastRender.renderVersion); frameDrawCalls.push(lastRender.totalStudioDrawCalls);
+          bodyDraws.push(lastRender.bodyDrawCalls); equipmentDraws.push(lastRender.equipmentDrawCalls); otherDraws.push(lastRender.otherStudioDrawCalls);
+        }
+      } finally { observing = false; cancelAnimationFrame(rafId); }
+      const measurementWallMs = performance.now() - started, drainDeadline = performance.now() + 1500;
+      while (supportsGpu && versions.some(v => !gpuByVersion.has(v)) && performance.now() < drainDeadline) await new Promise(resolve => requestAnimationFrame(resolve));
+      const gpu = versions.map(v => gpuByVersion.get(v)).filter(Number.isFinite);
+      results.push({ style, source: selected.id, startSongMs, endSongMs: startSongMs + (frameCount - 1) * stepMs,
+        frameCount, warmupFrames, stepMs, orbitDegrees: angle, measurementWallMs, bodyMetrics: bodyMetrics(), renderSettings: describe().renderSettings,
+        cpuRenderSubmissionWallMs: summarize(submissions), renderAtWallMsIncludingFrameWait: summarize(renderAtWall),
+        rafIntervalMs: summarize(rafIntervals), bodyDrawCalls: summarize(bodyDraws), equipmentDrawCalls: summarize(equipmentDraws),
+        otherStudioDrawCalls: summarize(otherDraws), totalStudioDrawCalls: summarize(frameDrawCalls),
+        gpuFrameTimerMs: summarize(gpu), gpuTimerUnavailableReason: !supportsGpu ? "EXT_disjoint_timer_query_webgl2 unavailable" : !gpu.length ? "No valid asynchronous GPU results (pending or disjoint)" : null,
+        gpuTimerMissingSamples: frameCount - gpu.length });
+      gpuByVersion.clear();
+    }
+    return { source: selected.id, results, limitations: ["Studio render includes body, held tools, floor and ruler; not an isolated in-game GPU budget.",
+      "CPU submission wall time is prerender to postrender, not GPU completion. RAF includes scheduling, source sampling and browser overhead.",
+      "Identical recorded-time sequence, framing and render resolution per style. A 72 Hz sampling step does not imply a 72 Hz display or physical Quest performance."] };
+  } finally {
+    if (supportsGpu) { profiler.enabled = originallyEnabled; profiler.report = originalReport; }
+    controls.forEach((c, i) => { c.disabled = disabled[i]; }); benchmarking = false;
+  }
+}
 const tickLabels = [];
 let ruler, floorEntity;
 function box(name, position, scale, material) {
@@ -46,13 +153,15 @@ function placeCamera() {
   }
 }
 function frameStudio() {
-  // Frame actual production body bounds without changing actor root placement or scale.
-  const instances = actor.parts.filter(e => !/hilt|blade|glove/.test(e.name)).flatMap(e => e.render?.meshInstances ?? []);
-  if (!instances.length) throw new Error("Production actor has no visible body meshes");
-  const bounds = instances[0].aabb.clone();
-  for (const instance of instances.slice(1)) bounds.add(instance.aabb);
-  const floor = bounds.getMin().y, centre = bounds.center.clone();
-  centre.y = floor + Math.max(5, bounds.halfExtents.y * 2) / 2;
+  // Reuse renderer-owned current-pose custom bounds; never duplicate skin bounds,
+  // use static bind bounds, upload vertices or reframe when switching styles.
+  if (!actor.bodyEntity || !actor.bodyInstance) throw new Error("Production actor has no current skinned body bounds for studio framing");
+  const bounds = actor.bodyInstance.aabb.clone(), floor = bounds.getMin().y;
+  for (const tool of actor.parts.slice(16)) {
+    if (tool.enabled) for (const instance of tool.render?.meshInstances ?? []) bounds.add(instance.aabb);
+  }
+  const centre = bounds.center.clone();
+  centre.y = bounds.getMin().y + Math.max(5, bounds.halfExtents.y * 2) / 2;
   framing = { centre, floor, radius: Math.max(9, bounds.halfExtents.y * 4.8) };
   floorEntity.setPosition(0, framing.floor - .025, 0);
 }
@@ -94,13 +203,19 @@ async function renderAt(options = {}) {
   const frame = await source.sample(time);
   if (!frame || frame.mode !== selected.mode) { actor.hide(); throw new Error(`No valid recorded pose at ${time}ms (${selected.id}); choose an original pose time`); }
   actor.setFrame(app, app.root, normalizeGhostFrame(frame));
+  actor.setEffectTime?.(time); // Original recording clock; seeking/pausing never advances wall-time shimmer.
   songMs = time; orbitDegrees = angle;
   if (!framing) frameStudio();
   placeCamera();
   // Wait for the real PlayCanvas frame, not just a completed source sample.
-  await new Promise(resolve => app.once("postrender", resolve));
+  await new Promise((resolve, reject) => {
+    const rendered = () => { clearTimeout(timer); resolve(); };
+    const timer = setTimeout(() => { app.off("postrender", rendered); reject(new Error("Production actor frame did not render within15seconds")); }, 15000);
+    app.once("postrender", rendered);
+  });
   $("song-ms").value = String(Math.round(songMs));
-  $("status").textContent = `${selected.id} · original pose ${Math.round(songMs)} ms · orbit ${Math.round(orbitDegrees % 360)}° · production scale ${actor.describe().presentationScale} · ruler 1 WU per tick`;
+  updateMetrics();
+  $("status").textContent = `${selected.id} · ${selectedStyle} · original pose ${Math.round(songMs)} ms · orbit ${Math.round(orbitDegrees % 360)}° · production scale ${actor.describe().presentationScale} · ruler 1 WU per tick`;
   return describe();
 }
 function addMedia() {
@@ -113,8 +228,29 @@ function addMedia() {
 }
 async function start() {
   await document.fonts.ready;
-  app = new pc.Application(canvas, { graphicsDeviceOptions: { alpha: false, antialias: true, preserveDrawingBuffer: true, deviceTypes: ["webgl2"] } });
-  app.setCanvasFillMode(pc.FILLMODE_NONE); app.setCanvasResolution(pc.RESOLUTION_FIXED, 1440, 1200); app.graphicsDevice.maxPixelRatio = 1;
+  app = new pc.Application(canvas, { graphicsDeviceOptions: { alpha: false, antialias: true, preserveDrawingBuffer: preserveBuffer, deviceTypes: ["webgl2"] } });
+  if (![renderWidth, renderHeight].every(v => Number.isInteger(v) && v >= 256 && v <= 4096)) throw new Error("Studio render width/height must be integers between 256 and 4096");
+  $("studio").style.aspectRatio = `${renderWidth}/${renderHeight}`;
+  app.setCanvasFillMode(pc.FILLMODE_NONE); app.setCanvasResolution(pc.RESOLUTION_FIXED, renderWidth, renderHeight); app.graphicsDevice.maxPixelRatio = 1;
+  const device = app.graphicsDevice, originalDraw = device.draw;
+  let renderStarted = 0, bodyPrimitive = null, equipmentPrimitives = new Set(), draws = { body: 0, equipment: 0, other: 0 };
+  // Passive actual submissions, not actor-declared counts. Match the exact mesh
+  // primitive objects passed by PlayCanvas; a failed shader increments nothing.
+  device.draw = function(...args) {
+    const before = this._drawCallsPerFrame, result = Reflect.apply(originalDraw, this, args);
+    if (this === device) { const n = this._drawCallsPerFrame - before;
+      if (n > 0) draws[args[0] === bodyPrimitive ? "body" : equipmentPrimitives.has(args[0]) ? "equipment" : "other"] += n; }
+    return result;
+  };
+  app.once("destroy", () => { device.draw = originalDraw; });
+  app.on("prerender", () => {
+    renderStarted = performance.now(); draws = { body: 0, equipment: 0, other: 0 };
+    const instance = actor.body?.instance; bodyPrimitive = instance?.mesh.primitive[instance.renderStyle] ?? null;
+    equipmentPrimitives = new Set(actor.parts.slice(16).flatMap(e => e.enabled ? (e.render?.meshInstances ?? []).map(i => i.mesh.primitive[i.renderStyle]) : []));
+  });
+  app.on("postrender", () => { lastRender = { cpuRenderSubmissionWallMs: performance.now() - renderStarted,
+    renderVersion: device.renderVersion, bodyDrawCalls: draws.body, equipmentDrawCalls: draws.equipment,
+    otherStudioDrawCalls: draws.other, totalStudioDrawCalls: device._drawCallsPerFrame }; });
   camera = new pc.Entity("studio-orbit-camera"); camera.addComponent("camera", { clearColor: new pc.Color(.035, .075, .11), fov: 42, nearClip: .05, farClip: 100 }); app.root.addChild(camera);
   const material = new pc.StandardMaterial(); material.diffuse = new pc.Color(.18, .24, .28); material.emissive = new pc.Color(.12, .16, .19); material.update();
   floorEntity = box("studio-floor", [0, -4, 0], [100, .025, 100], material);
@@ -125,15 +261,21 @@ async function start() {
     const tick = box(`ruler-${i}`, [.13, i, 0], [.28, .025, .025], rulerMat); ruler.addChild(tick);
     const label = document.createElement("span"); label.textContent = `${i} WU`; $("ruler-labels").append(label); tickLabels.push(label);
   }
-  app.start(); addMedia();
+  const gl = app.graphicsDevice.gl, debugRenderer = gl?.getExtension("WEBGL_debug_renderer_info");
+  graphicsInfo = gl ? { renderer: gl.getParameter(gl.RENDERER), vendor: gl.getParameter(gl.VENDOR),
+    contextAttributes: gl.getContextAttributes(), defaultFramebufferSamples: gl.getParameter(gl.SAMPLES),
+    unmaskedRenderer: debugRenderer ? gl.getParameter(debugRenderer.UNMASKED_RENDERER_WEBGL) : null,
+    timerQuerySupported: Boolean(app.graphicsDevice.gpuProfiler?.ext) } : null;
+  app.start(); addMedia(); await setStyle(selectedStyle);
   for (const descriptor of sources) { const option = document.createElement("option"); option.value = descriptor.id; option.textContent = descriptor.id; $("source").append(option); }
   $("source").onchange = () => { void selectSource($("source").value).catch(fail); };
+  $("style").onchange = () => { playing = orbiting = false; void setStyle($("style").value).catch(fail); };
   $("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "Pause recording" : "Play recording"; };
   $("orbit").onclick = () => { orbiting = !orbiting; $("orbit").textContent = orbiting ? "Pause orbit" : "Orbit"; };
   $("seek").onclick = () => { playing = false; void renderAt({ songMs: Number($("song-ms").value) }).catch(fail); };
   for (const button of document.querySelectorAll("[data-angle]")) button.onclick = () => { orbiting = false; void renderAt({ orbitDegrees: Number(button.dataset.angle) }).catch(fail); };
   app.on("update", dt => {
-    if ((!playing && !orbiting) || busy) return;
+    if (benchmarking || (!playing && !orbiting) || busy) return;
     const now = performance.now(), elapsed = lastTime ? Math.min(100, now - lastTime) : dt * 1000; lastTime = now; busy = true;
     void renderAt({ songMs: songMs + (playing ? elapsed : 0), orbitDegrees: orbitDegrees + (orbiting ? elapsed * .03 : 0) }).catch(fail).finally(() => { busy = false; });
   });
@@ -142,4 +284,4 @@ async function start() {
   else { fail(new Error("No genuine recording configured. Supply AEROBEAT_MODEL_XR_FLOW_CAPTURE (or CAMERA/BOXING variants) and rebuild. No model or motion is fabricated.")); }
 }
 void start().catch(fail);
-window.addEventListener("beforeunload", () => { void capture?.dispose?.(); actor.destroy(); app?.destroy(); });
+window.addEventListener("beforeunload", () => { for (const asset of bodyAssets.values()) URL.revokeObjectURL(asset.url); void capture?.dispose?.(); actor.destroy(); app?.destroy(); });

@@ -11,9 +11,10 @@ const sources = [];
 const assets = [];
 for (const inputKind of ["xr", "camera"]) for (const mode of ["flow", "boxing"]) {
   const id = `${inputKind}-${mode}`;
-  const path = process.env[`AEROBEAT_MODEL_${inputKind.toUpperCase()}_${mode.toUpperCase()}_CAPTURE`];
-  if (!path) continue;
   const suffix = inputKind === "xr" ? ".abxc.gz" : ".jsonl.gz";
+  // Approved comparison: genuine R3 XR originals; unchanged R2 camera originals.
+  const path = process.env[`AEROBEAT_MODEL_${inputKind.toUpperCase()}_${mode.toUpperCase()}_CAPTURE`]
+    ?? fileURLToPath(new URL(`design/ghosts/evidence/${inputKind === "xr" ? "round3-seeds" : "round2-seeds"}/${id}${suffix}`, root));
   if (!path.endsWith(suffix)) throw new Error(`${id}: expected original numeric ${suffix}, never webcam footage`);
   const url = `recordings/${id}${suffix}`;
   assets.push([url, readFileSync(path)]);
@@ -25,6 +26,7 @@ export default {
   base: "./", publicDir: false,
   resolve: { alias: [
     { find: "@ghost-model/production-actor", replacement: fileURLToPath(new URL("src/ghost-actor.js", renderer)) },
+    { find: "@ghost-model/body-surface", replacement: fileURLToPath(new URL("src/ghost-body.js", renderer)) },
     { find: /^playcanvas$/, replacement: pcEntry }
   ] },
   define: { __GHOST_MODEL_SOURCES__: JSON.stringify(sources), __GHOST_MODEL_MEDIA__: JSON.stringify(media) },
