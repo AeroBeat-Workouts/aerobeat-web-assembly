@@ -1,0 +1,162 @@
+{
+  "pass": true,
+  "url": "https://www.aerobeat-workouts.com/review/ghosts-concepts/",
+  "checks": [
+    {
+      "name": "HTTP200 1440",
+      "pass": true
+    },
+    {
+      "name": "six actual original1024 images 1440",
+      "pass": true,
+      "detail": [
+        {
+          "src": "a-streamline-flow.png",
+          "width": 1024,
+          "height": 1024,
+          "alt": "AI-generated A Streamline faceless cyan athlete concept for Flow, with sabers held down."
+        },
+        {
+          "src": "a-streamline-boxing.png",
+          "width": 1024,
+          "height": 1024,
+          "alt": "AI-generated A Streamline faceless cyan athlete concept for Boxing, with an almost square stance."
+        },
+        {
+          "src": "b-contour-flow.png",
+          "width": 1024,
+          "height": 1024,
+          "alt": "AI-generated B Contour faceless cyan athlete body-style concept for Flow."
+        },
+        {
+          "src": "b-contour-boxing.png",
+          "width": 1024,
+          "height": 1024,
+          "alt": "AI-generated B Contour faceless cyan athlete body-style concept for Boxing."
+        },
+        {
+          "src": "c-scanform-flow.png",
+          "width": 1024,
+          "height": 1024,
+          "alt": "AI-generated C Scanform faceless cyan athlete concept for Flow, shown in a deeper squat than the intended final pose."
+        },
+        {
+          "src": "c-scanform-boxing.png",
+          "width": 1024,
+          "height": 1024,
+          "alt": "AI-generated C Scanform faceless cyan athlete body-style concept for Boxing."
+        }
+      ]
+    },
+    {
+      "name": "responsive columns 1440",
+      "pass": true,
+      "detail": 3
+    },
+    {
+      "name": "no horizontal overflow 1440",
+      "pass": true
+    },
+    {
+      "name": "honest concept-only and human-choice labels 1440",
+      "pass": true
+    },
+    {
+      "name": "HTTP200 390",
+      "pass": true
+    },
+    {
+      "name": "six actual original1024 images 390",
+      "pass": true,
+      "detail": [
+        {
+          "src": "a-streamline-flow.png",
+          "width": 1024,
+          "height": 1024,
+          "alt": "AI-generated A Streamline faceless cyan athlete concept for Flow, with sabers held down."
+        },
+        {
+          "src": "a-streamline-boxing.png",
+          "width": 1024,
+          "height": 1024,
+          "alt": "AI-generated A Streamline faceless cyan athlete concept for Boxing, with an almost square stance."
+        },
+        {
+          "src": "b-contour-flow.png",
+          "width": 1024,
+          "height": 1024,
+          "alt": "AI-generated B Contour faceless cyan athlete body-style concept for Flow."
+        },
+        {
+          "src": "b-contour-boxing.png",
+          "width": 1024,
+          "height": 1024,
+          "alt": "AI-generated B Contour faceless cyan athlete body-style concept for Boxing."
+        },
+        {
+          "src": "c-scanform-flow.png",
+          "width": 1024,
+          "height": 1024,
+          "alt": "AI-generated C Scanform faceless cyan athlete concept for Flow, shown in a deeper squat than the intended final pose."
+        },
+        {
+          "src": "c-scanform-boxing.png",
+          "width": 1024,
+          "height": 1024,
+          "alt": "AI-generated C Scanform faceless cyan athlete body-style concept for Boxing."
+        }
+      ]
+    },
+    {
+      "name": "responsive columns 390",
+      "pass": true,
+      "detail": 1
+    },
+    {
+      "name": "no horizontal overflow 390",
+      "pass": true
+    },
+    {
+      "name": "honest concept-only and human-choice labels 390",
+      "pass": true
+    },
+    {
+      "name": "one real index button https://www.aerobeat-workouts.com/review/",
+      "pass": true
+    },
+    {
+      "name": "visible index button https://www.aerobeat-workouts.com/review/",
+      "pass": true
+    },
+    {
+      "name": "native index navigation https://www.aerobeat-workouts.com/review/",
+      "pass": true
+    },
+    {
+      "name": "one real index button https://www.aerobeat-workouts.com/review/ghosts/",
+      "pass": true
+    },
+    {
+      "name": "visible index button https://www.aerobeat-workouts.com/review/ghosts/",
+      "pass": true
+    },
+    {
+      "name": "native index navigation https://www.aerobeat-workouts.com/review/ghosts/",
+      "pass": true
+    },
+    {
+      "name": "real back navigation",
+      "pass": true
+    },
+    {
+      "name": "zero actual browser errors",
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "screenshots": [
+    "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round3-concepts-installed/desktop.png",
+    "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round3-concepts-installed/mobile.png"
+  ],
+  "errors": []
+}

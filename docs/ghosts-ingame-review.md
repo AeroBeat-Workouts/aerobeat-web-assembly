@@ -2,9 +2,9 @@
 
 ## Current round3 status
 
-Derrick **rejected the round2 model on December4 at18:42 ET**. Round3 corrects full VR controller pose, webcam Flow swing direction, calibrated proportions and athletic stances. Source and the actual build pass; actual camera/XR Flow/Boxing native rig checks also pass. These still use the historical seed clips for the rig comparison, not newly convincing VR swing proof. New genuine XR capture and the chosen final model remain pending.
+Derrick **rejected the round2 model on December4 at18:42 ET**. Round3 corrects full VR controller pose, webcam Flow swing direction, calibrated proportions and athletic stances. The actual new-seed build passes72/72 normal camera/XR Flow/Boxing checks with zero errors. Both new176-second XR captures completed genuinely; captured Flow cut medians are about98°, versus near0° before. Actual scores remain8700/146900. This is15–17Hz software XR, not physical Quest or native90Hz proof. Across32 naturally observed rendered frames, equipment root/quaternion error is0; the old angular/translucent mesh is still retained and unapproved.
 
-Six actual Spark-generated faceless cyan athlete concepts are prepared under `design/ghosts/concepts/round3/`, with a separate choice page being published through SourceOps. Derrick chooses A/B/C before final model construction. The chosen model then needs actual motion/stance/turntable/in-scene proof and explicit approval **before playable republishing**. The old playable and public game root are unchanged. See `.plans/2026-12-04-ghosts-round3.md` and `docs/ghost-playback.md`.
+Six actual Spark-generated faceless cyan athlete concepts are published at https://www.aerobeat-workouts.com/review/ghosts-concepts/ with buttons on both existing review indexes. Actual desktop/mobile/navigation checks pass18/18. **Derrick’s A/B/C choice remains pending.** After that choice, the chosen production model needs actual motion/stance/turntable/in-scene proof and explicit approval **before playable republishing**. The old playable and public game root are unchanged. See `.plans/2026-12-04-ghosts-round3.md`, `docs/ghost-playback.md`, `design/ghosts/evidence/round3-qa-summary.json` and `design/ghosts/evidence/round3-motion-metrics.json`.
 
 ## Historical round2 candidate versus published review
 

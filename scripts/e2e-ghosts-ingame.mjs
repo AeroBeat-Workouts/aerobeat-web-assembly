@@ -6,6 +6,37 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { isExpectedReadPixelsWarning, isExpectedPlaycanvasMeshWarning, isExpectedColliderOverlayVertexWarning } from './readpixels-console-policy.js';
 import { installGhostXrRecordingDriver, exportCurrentGhostRecording } from './ghosts-recording-driver.mjs';
+import { judgeToPresentationPoint } from '@aerobeat/web-contracts/equipment-contracts';
+
+// QA-only observer: forward the original call unchanged, then retain its supplied
+// normalized frame in this page only. No playback, clocks, inputs or app API added.
+function installGhostFrameObserver(g){
+ const actor=g.graph.renderer.ghostActor,observation={actor,calls:0,lastFrame:null};
+ if(typeof actor?.setFrame!=='function')return false;
+ const original=actor.setFrame;
+ actor.setFrame=function(...args){const result=Reflect.apply(original,this,args);if(this===actor){observation.lastFrame=args[2];observation.calls++;}return result;};
+ window.__ghostFrameObservation=observation;return true;
+}
+
+function compareGhostEquipment(frame,wrists,parts){
+ if(!frame||frame.opacity<=0||frame.equipmentPoses?.length!==2)return {observed:false};
+ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+ const quaternionError=(a,b)=>{
+  const keys=['x','y','z','w'],an=Math.hypot(...keys.map(k=>a[k])),bn=Math.hypot(...keys.map(k=>b[k]));
+  return Math.min(...[1,-1].map(sign=>Math.hypot(...keys.map(k=>a[k]/an-sign*b[k]/bn))));
+ };
+ const tools=frame.equipmentPoses.map(p=>{
+  const side=p.role==='left_wrist'?'left':'right',tool=wrists.find(w=>w.name===`ghost-${side}-equipment`),hand=parts.find(h=>h.name===`ghost-${side}-hand`),hilt=parts.find(h=>h.name===`ghost-${side}-hilt`);
+  if(!tool||!hand||!hilt)return {role:p.role,complete:false};
+  // Same actor-root-local convention as GhostActor.setFrame: contract projects
+  // X/Y; recorded depth and quaternion stay unchanged. Actor placement is outside
+  // these local transforms, so neither world offset nor IK is an expected anchor.
+  const projected=judgeToPresentationPoint(p.anchor),root={...projected,z:p.anchor.z},q=p.orientation,d=frame.mode==='flow'?.09*p.scale:0;
+  const handCenter={x:root.x+d*(1-2*(q.y*q.y+q.z*q.z)),y:root.y+d*2*(q.x*q.y+q.w*q.z),z:root.z+d*2*(q.x*q.z-q.w*q.y)};
+  return {role:p.role,complete:true,expected:{root,q,scale:p.scale,handCenter},actual:{root:tool.p,q:tool.q,scale:tool.scale,handCenter:hand.p,handQ:hand.q},rootErrorWU:distance(root,tool.p),quaternionError:quaternionError(q,tool.q),scaleError:Math.max(...['x','y','z'].map(k=>Math.abs(tool.scale[k]-p.scale))),handCenterErrorWU:distance(handCenter,hand.p),handQuaternionError:quaternionError(q,hand.q),...(frame.mode==='flow'?{handHiltCenterErrorWU:distance(hand.world,hilt.world)}:{})};
+ });
+ return {observed:true,mode:frame.mode,complete:tools.every(t=>t.complete),tools};
+}
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const flag = name => process.argv.includes(`--${name}`);
 if (flag('help')) {
@@ -61,10 +92,11 @@ try {
     const vec=v=>v?{x:v.x,y:v.y,z:v.z,...('w'in v?{w:v.w}:{})}:null;
     const entity=p=>({name:p.name,enabled:p.enabled,p:vec(p.getLocalPosition()),q:vec(p.getLocalRotation()),scale:vec(p.getLocalScale()),world:vec(p.getPosition()),worldQ:vec(p.getRotation())});
     const movement=g.playMovementRecorder?.snapshot?.(),track=g.graph.video.getRetainedCameraStream()?.getVideoTracks()[0];
-    const pose=g.graph.cv.getLatestPoseFrame?.();
-    return {state:s.session.state,purpose:s.session.purpose,songMs:s.session.timelinePositionMs,clock:g.graph.audio.getClockSnapshot(),score:s.scorePartitions?.[0]?.score??0,judgements:s.judgements.length,inputKind:g.sessionInputKind,packageId:g.graph.content.getSnapshot().packageId,variant:g.graph.content.getSnapshot().selectedVariant,ghostKey:g.ghostRunKey,eligible:g.ghostRunEligible,adaptiveContentDirty:g.adaptiveContentDirty,ghostMode:g.ghost.mode,ghostStatus:g.ghost.status,ghost:r.describe().ghost,ghostPose:a?.parts?.map(entity)??[],wrists:a?.wrists?.map(entity)??[],ghostRoot:a?.root?entity(a.root):null,opacity:a?.material?.getParameter('u_opacity')?.data,bandSpacing:a?.material?.getParameter('u_bandSpacing')?.data,xr:r.describe().xr,viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},lastError:g.lastError?.message??null,cv:g.graph.cv.getStatus(),camera:track?{state:track.readyState,label:track.label}:null,menuCamera:{status:x.camera?.status,readyState:x.camera?.video?.readyState,poses:x.camera?.session?.cv.getStatus().poseFrameCount??0},measuredPose:pose?{timestampMs:pose.timestampMs,landmarks:pose.landmarks}:null,devicePose:window.__xrDevice?{head:{p:vec(window.__xrDevice.position),q:vec(window.__xrDevice.quaternion)},hands:Object.fromEntries(['left','right'].map(h=>[h,{p:vec(window.__xrDevice.controllers[h].position),q:vec(window.__xrDevice.controllers[h].quaternion)}]))}:null,equipment:g.currentEquipmentPoses,recording:g.sessionInputKind==='xr'?(g.xrCapture??g.lastXrCapture)?.describe?.():movement?{status:movement.status,complete:movement.complete,finalSessionState:movement.finalSessionState,tickCount:movement.tickCount,measuredFrames:movement.measuredFrames}:null};
+    const pose=g.graph.cv.getLatestPoseFrame?.(),observation=window.__ghostFrameObservation;
+    const supplied=observation?.actor===a&&a?.visible?observation.lastFrame:null;
+    return {ghostFrameObservationCalls:observation?.calls??0,suppliedGhostEquipment:supplied?{mode:supplied.mode,opacity:supplied.opacity,equipmentPoses:supplied.equipmentPoses}:null,state:s.session.state,purpose:s.session.purpose,songMs:s.session.timelinePositionMs,clock:g.graph.audio.getClockSnapshot(),score:s.scorePartitions?.[0]?.score??0,judgements:s.judgements.length,inputKind:g.sessionInputKind,packageId:g.graph.content.getSnapshot().packageId,variant:g.graph.content.getSnapshot().selectedVariant,ghostKey:g.ghostRunKey,eligible:g.ghostRunEligible,adaptiveContentDirty:g.adaptiveContentDirty,ghostMode:g.ghost.mode,ghostStatus:g.ghost.status,ghost:r.describe().ghost,ghostPose:a?.parts?.map(entity)??[],wrists:a?.wrists?.map(entity)??[],ghostRoot:a?.root?entity(a.root):null,opacity:a?.material?.getParameter('u_opacity')?.data,bandSpacing:a?.material?.getParameter('u_bandSpacing')?.data,xr:r.describe().xr,viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},lastError:g.lastError?.message??null,cv:g.graph.cv.getStatus(),camera:track?{state:track.readyState,label:track.label}:null,menuCamera:{status:x.camera?.status,readyState:x.camera?.video?.readyState,poses:x.camera?.session?.cv.getStatus().poseFrameCount??0},measuredPose:pose?{timestampMs:pose.timestampMs,landmarks:pose.landmarks}:null,devicePose:window.__xrDevice?{head:{p:vec(window.__xrDevice.position),q:vec(window.__xrDevice.quaternion)},hands:Object.fromEntries(['left','right'].map(h=>[h,{p:vec(window.__xrDevice.controllers[h].position),q:vec(window.__xrDevice.controllers[h].quaternion)}]))}:null,equipment:g.currentEquipmentPoses,recording:g.sessionInputKind==='xr'?(g.xrCapture??g.lastXrCapture)?.describe?.():movement?{status:movement.status,complete:movement.complete,finalSessionState:movement.finalSessionState,tickCount:movement.tickCount,measuredFrames:movement.measuredFrames}:null};
    });
-   const row={name,wallMs:Date.now(),...value};report.snapshots.push(row);return row;
+   const row={name,wallMs:Date.now(),...value,ghostEquipmentBoundary:compareGhostEquipment(value.suppliedGhostEquipment,value.wrists,value.ghostPose)};report.snapshots.push(row);return row;
   };
   const shot=async(name,state)=>{await page.evaluate(()=>document.fonts.ready);const screenshot=path.join(dir,`${name}.png`);await page.screenshot({path:screenshot,animations:'disabled'});report.screenshots.push(screenshot);report.captureObservations.push({...state,name,screenshot,fontsReady:true,cssAnimationsFrozen:true});};
   // The normal native part projection and mouse / ray+trigger strategies from
@@ -144,10 +176,17 @@ try {
    }else{
     report.proofAfterMs=proofAfterMs;
      await page.waitForFunction(ms=>{const g=document.querySelector('aero-game'),r=g.graph.renderer.describe().ghost;return g.graph.gameplay.getSnapshot().session.timelinePositionMs>ms&&g.ghost.status==='Personal best ready'&&r.visible&&r.visiblePartCount>0;},proofAfterMs,{timeout:Math.max(45000,proofAfterMs+15000)});
-    const samples=[];for(let i=0;i<8;i++){const s=await snapshot(`motion-${i}`);if(s.ghost.visible)samples.push(s);await page.waitForTimeout(400);}
+    check('passive actual actor frame observer installed',await game.evaluate(installGhostFrameObserver));
+     await page.waitForFunction(()=>{const o=window.__ghostFrameObservation;return o?.calls>0&&o.lastFrame?.opacity>0&&o.actor.visible;},null,{timeout:15000});
+     const samples=[];for(let i=0;i<8;i++){const s=await snapshot(`motion-${i}`);if(s.ghost.visible)samples.push(s);await page.waitForTimeout(400);}
     const first=samples[0],next=samples.at(-1);
     check('matching PB is ready with advancing full-human/tool pose',samples.length>=2&&next.ghost.mode===mode&&next.ghost.actorCount===1&&next.songMs>first.songMs+500&&JSON.stringify(first.ghostPose)!==JSON.stringify(next.ghostPose),{first,next});
-    const names=next.ghostPose.filter(p=>p.enabled).map(p=>p.name);
+    const observed=samples.filter(s=>s.ghostEquipmentBoundary.observed);
+     check('actual supplied ghost frames observed at motion snapshots',observed.length>0,{samples:observed.length,setFrameCalls:next.ghostFrameObservationCalls});
+     const errors=['rootErrorWU','quaternionError','scaleError','handCenterErrorWU','handQuaternionError',...(mode==='flow'?['handHiltCenterErrorWU']:[])],tolerance=Object.fromEntries(errors.map(k=>[k,k.includes('Quaternion')||k==='quaternionError'?2e-5:1e-4]));
+     report.ghostEquipmentPoseErrors={frameSamples:observed.length,setFrameCalls:next.ghostFrameObservationCalls,tolerance,max:Object.fromEntries(errors.map(k=>[k,Math.max(...observed.flatMap(s=>s.ghostEquipmentBoundary.tools.map(t=>t[k]??Infinity)))]))};
+     check('supplied recorded equipment roots rotations and visible hands match actual actor transforms',observed.every(s=>s.ghostEquipmentBoundary.mode===mode&&s.ghostEquipmentBoundary.complete&&s.ghostEquipmentBoundary.tools.every(t=>errors.every(k=>Number.isFinite(t[k])&&t[k]<=tolerance[k]))),report.ghostEquipmentPoseErrors);
+     const names=next.ghostPose.filter(p=>p.enabled).map(p=>p.name);
     check('head torso hips legs and mode tools enabled (no fixed part count)', ['head','torso','hips','left-foot','right-foot'].every(n=>names.includes('ghost-'+n))&&['left','right'].every(h=>names.includes(`ghost-${h}-${mode==='flow'?'blade':'glove'}`)),names);
     report.limbLengthSamples=samples.map(s=>({songMs:s.songMs,limbs:s.ghostPose.filter(p=>/upper-arm|forearm/u.test(p.name)).map(p=>({name:p.name,length:p.scale.y}))}));
     if(flag('require-fixed-limbs')||next.ghost.presentationScale===1){

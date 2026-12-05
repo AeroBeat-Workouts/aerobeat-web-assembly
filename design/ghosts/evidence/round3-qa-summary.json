@@ -1,0 +1,1108 @@
+{
+  "sourceCommit": "6d65852a",
+  "rendererCommit": "c1f9fac0202a15fa79ef81367e4de35b4e72757e",
+  "build": "dist-ghosts-round3-new-recordings",
+  "pass": true,
+  "checks": 72,
+  "cases": [
+    {
+      "case": "camera-flow",
+      "pass": true,
+      "checks": [
+        {
+          "name": "actual review entry loads",
+          "pass": true
+        },
+        {
+          "name": "bootstrap selects real chart without starting",
+          "pass": true
+        },
+        {
+          "name": "actual normal integration host owns review",
+          "pass": true
+        },
+        {
+          "name": "native target setup-webcam in viewport",
+          "pass": true
+        },
+        {
+          "name": "native target allow-camera in viewport",
+          "pass": true
+        },
+        {
+          "name": "real video and MediaPipe before gameplay calibration",
+          "pass": true
+        },
+        {
+          "name": "native target camera-continue in viewport",
+          "pass": true
+        },
+        {
+          "name": "native target daily in viewport",
+          "pass": true
+        },
+        {
+          "name": "native target mode-flow in viewport",
+          "pass": true
+        },
+        {
+          "name": "native target play in viewport",
+          "pass": true
+        },
+        {
+          "name": "ordinary calibrated Play has correct input and mode",
+          "pass": true
+        },
+        {
+          "name": "real camera lifecycle handed to actual game CV",
+          "pass": true
+        },
+        {
+          "name": "passive actual actor frame observer installed",
+          "pass": true
+        },
+        {
+          "name": "matching PB is ready with advancing full-human/tool pose",
+          "pass": true
+        },
+        {
+          "name": "actual supplied ghost frames observed at motion snapshots",
+          "pass": true
+        },
+        {
+          "name": "supplied recorded equipment roots rotations and visible hands match actual actor transforms",
+          "pass": true
+        },
+        {
+          "name": "head torso hips legs and mode tools enabled (no fixed part count)",
+          "pass": true
+        },
+        {
+          "name": "new rig keeps four arm segment lengths fixed",
+          "pass": true
+        },
+        {
+          "name": "real visible pose manually paused",
+          "pass": true
+        },
+        {
+          "name": "manual pause freezes song-clock and rendered pose",
+          "pass": true
+        },
+        {
+          "name": "no actual game or browser errors",
+          "pass": true
+        }
+      ],
+      "errors": [],
+      "equipmentPoseErrors": {
+        "frameSamples": 8,
+        "setFrameCalls": 81,
+        "tolerance": {
+          "rootErrorWU": 0.0001,
+          "quaternionError": 0.00002,
+          "scaleError": 0.0001,
+          "handCenterErrorWU": 0.0001,
+          "handQuaternionError": 0.00002,
+          "handHiltCenterErrorWU": 0.0001
+        },
+        "max": {
+          "rootErrorWU": 0,
+          "quaternionError": 0,
+          "scaleError": 0,
+          "handCenterErrorWU": 1.1107649934270853e-16,
+          "handQuaternionError": 0,
+          "handHiltCenterErrorWU": 2.384185791015625e-7
+        }
+      },
+      "limbLengthSamples": [
+        {
+          "songMs": 24416,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 25130.666666666668,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 25706.666666666668,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5500000000000002
+            }
+          ]
+        },
+        {
+          "songMs": 26453.333333333332,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5499999999999999
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5499999999999999
+            }
+          ]
+        },
+        {
+          "songMs": 27157.333333333332,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5799999999999998
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5499999999999999
+            }
+          ]
+        },
+        {
+          "songMs": 27872,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 28490.666666666664,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5500000000000002
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 29141.333333333332,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5499999999999999
+            }
+          ]
+        }
+      ],
+      "screenshot": "design/ghosts/evidence/round3-new-recordings-boundary/camera-flow/advancing.png"
+    },
+    {
+      "case": "camera-boxing",
+      "pass": true,
+      "checks": [
+        {
+          "name": "actual review entry loads",
+          "pass": true
+        },
+        {
+          "name": "bootstrap selects real chart without starting",
+          "pass": true
+        },
+        {
+          "name": "actual normal integration host owns review",
+          "pass": true
+        },
+        {
+          "name": "native target setup-webcam in viewport",
+          "pass": true
+        },
+        {
+          "name": "native target allow-camera in viewport",
+          "pass": true
+        },
+        {
+          "name": "real video and MediaPipe before gameplay calibration",
+          "pass": true
+        },
+        {
+          "name": "native target camera-continue in viewport",
+          "pass": true
+        },
+        {
+          "name": "native target daily in viewport",
+          "pass": true
+        },
+        {
+          "name": "native target mode-boxing in viewport",
+          "pass": true
+        },
+        {
+          "name": "native target play in viewport",
+          "pass": true
+        },
+        {
+          "name": "ordinary calibrated Play has correct input and mode",
+          "pass": true
+        },
+        {
+          "name": "real camera lifecycle handed to actual game CV",
+          "pass": true
+        },
+        {
+          "name": "passive actual actor frame observer installed",
+          "pass": true
+        },
+        {
+          "name": "matching PB is ready with advancing full-human/tool pose",
+          "pass": true
+        },
+        {
+          "name": "actual supplied ghost frames observed at motion snapshots",
+          "pass": true
+        },
+        {
+          "name": "supplied recorded equipment roots rotations and visible hands match actual actor transforms",
+          "pass": true
+        },
+        {
+          "name": "head torso hips legs and mode tools enabled (no fixed part count)",
+          "pass": true
+        },
+        {
+          "name": "new rig keeps four arm segment lengths fixed",
+          "pass": true
+        },
+        {
+          "name": "real visible pose manually paused",
+          "pass": true
+        },
+        {
+          "name": "manual pause freezes song-clock and rendered pose",
+          "pass": true
+        },
+        {
+          "name": "no actual game or browser errors",
+          "pass": true
+        }
+      ],
+      "errors": [],
+      "equipmentPoseErrors": {
+        "frameSamples": 8,
+        "setFrameCalls": 103,
+        "tolerance": {
+          "rootErrorWU": 0.0001,
+          "quaternionError": 0.00002,
+          "scaleError": 0.0001,
+          "handCenterErrorWU": 0.0001,
+          "handQuaternionError": 0.00002
+        },
+        "max": {
+          "rootErrorWU": 0,
+          "quaternionError": 0,
+          "scaleError": 0,
+          "handCenterErrorWU": 0,
+          "handQuaternionError": 0
+        }
+      },
+      "limbLengthSamples": [
+        {
+          "songMs": 24714.666666666668,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5799999999999998
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5499999999999999
+            }
+          ]
+        },
+        {
+          "songMs": 25482.666666666668,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 26250.666666666668,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5500000000000002
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 27040.000000000004,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5500000000000002
+            }
+          ]
+        },
+        {
+          "songMs": 27893.333333333336,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5800000000000002
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5500000000000002
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5799999999999998
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 28800,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5500000000000002
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5799999999999998
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5499999999999999
+            }
+          ]
+        },
+        {
+          "songMs": 29525.333333333336,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5500000000000002
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.58
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.55
+            }
+          ]
+        },
+        {
+          "songMs": 30410.666666666668,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5800000000000001
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.55
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5799999999999998
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5499999999999999
+            }
+          ]
+        }
+      ],
+      "screenshot": "design/ghosts/evidence/round3-new-recordings-boundary/camera-boxing/advancing.png"
+    },
+    {
+      "case": "xr-flow",
+      "pass": true,
+      "checks": [
+        {
+          "name": "actual review entry loads",
+          "pass": true
+        },
+        {
+          "name": "bootstrap selects real chart without starting",
+          "pass": true
+        },
+        {
+          "name": "actual normal integration host owns review",
+          "pass": true
+        },
+        {
+          "name": "native target setup-vr in viewport",
+          "pass": true
+        },
+        {
+          "name": "native target enter-vr in viewport",
+          "pass": true
+        },
+        {
+          "name": "ordinary calibrated Play has correct input and mode",
+          "pass": true
+        },
+        {
+          "name": "passive actual actor frame observer installed",
+          "pass": true
+        },
+        {
+          "name": "matching PB is ready with advancing full-human/tool pose",
+          "pass": true
+        },
+        {
+          "name": "actual supplied ghost frames observed at motion snapshots",
+          "pass": true
+        },
+        {
+          "name": "supplied recorded equipment roots rotations and visible hands match actual actor transforms",
+          "pass": true
+        },
+        {
+          "name": "head torso hips legs and mode tools enabled (no fixed part count)",
+          "pass": true
+        },
+        {
+          "name": "new rig keeps four arm segment lengths fixed",
+          "pass": true
+        },
+        {
+          "name": "real visible pose manually paused",
+          "pass": true
+        },
+        {
+          "name": "manual pause freezes song-clock and rendered pose",
+          "pass": true
+        },
+        {
+          "name": "no actual game or browser errors",
+          "pass": true
+        }
+      ],
+      "errors": [],
+      "equipmentPoseErrors": {
+        "frameSamples": 8,
+        "setFrameCalls": 117,
+        "tolerance": {
+          "rootErrorWU": 0.0001,
+          "quaternionError": 0.00002,
+          "scaleError": 0.0001,
+          "handCenterErrorWU": 0.0001,
+          "handQuaternionError": 0.00002,
+          "handHiltCenterErrorWU": 0.0001
+        },
+        "max": {
+          "rootErrorWU": 0,
+          "quaternionError": 0,
+          "scaleError": 0,
+          "handCenterErrorWU": 2.2887833992611187e-16,
+          "handQuaternionError": 0,
+          "handHiltCenterErrorWU": 3.5762786865234375e-7
+        }
+      },
+      "limbLengthSamples": [
+        {
+          "songMs": 25088,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5320046619421819
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5044871794279313
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5320046619421817
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.504487179427931
+            }
+          ]
+        },
+        {
+          "songMs": 26154.666666666668,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5320046619421818
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5044871794279311
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5320046619421819
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5044871794279312
+            }
+          ]
+        },
+        {
+          "songMs": 27189.333333333332,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5320046619421819
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5044871794279311
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5320046619421819
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5044871794279311
+            }
+          ]
+        },
+        {
+          "songMs": 28085.333333333336,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5320046619421819
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5044871794279311
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5320046619421817
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.504487179427931
+            }
+          ]
+        },
+        {
+          "songMs": 29002.666666666668,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5320046619421818
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5044871794279311
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5320046619421818
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5044871794279311
+            }
+          ]
+        },
+        {
+          "songMs": 29941.333333333332,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5320046619421819
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.504487179427931
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5320046619421819
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5044871794279311
+            }
+          ]
+        },
+        {
+          "songMs": 30858.666666666668,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5320046619421819
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5044871794279312
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5320046619421819
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5044871794279311
+            }
+          ]
+        },
+        {
+          "songMs": 31850.666666666664,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.5320046619421817
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.5044871794279311
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.5320046619421819
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.5044871794279311
+            }
+          ]
+        }
+      ],
+      "screenshot": "design/ghosts/evidence/round3-new-recordings-boundary/xr-flow/advancing.png"
+    },
+    {
+      "case": "xr-boxing",
+      "pass": true,
+      "checks": [
+        {
+          "name": "actual review entry loads",
+          "pass": true
+        },
+        {
+          "name": "bootstrap selects real chart without starting",
+          "pass": true
+        },
+        {
+          "name": "actual normal integration host owns review",
+          "pass": true
+        },
+        {
+          "name": "native target setup-vr in viewport",
+          "pass": true
+        },
+        {
+          "name": "native target enter-vr in viewport",
+          "pass": true
+        },
+        {
+          "name": "ordinary calibrated Play has correct input and mode",
+          "pass": true
+        },
+        {
+          "name": "passive actual actor frame observer installed",
+          "pass": true
+        },
+        {
+          "name": "matching PB is ready with advancing full-human/tool pose",
+          "pass": true
+        },
+        {
+          "name": "actual supplied ghost frames observed at motion snapshots",
+          "pass": true
+        },
+        {
+          "name": "supplied recorded equipment roots rotations and visible hands match actual actor transforms",
+          "pass": true
+        },
+        {
+          "name": "head torso hips legs and mode tools enabled (no fixed part count)",
+          "pass": true
+        },
+        {
+          "name": "new rig keeps four arm segment lengths fixed",
+          "pass": true
+        },
+        {
+          "name": "real visible pose manually paused",
+          "pass": true
+        },
+        {
+          "name": "manual pause freezes song-clock and rendered pose",
+          "pass": true
+        },
+        {
+          "name": "no actual game or browser errors",
+          "pass": true
+        }
+      ],
+      "errors": [],
+      "equipmentPoseErrors": {
+        "frameSamples": 8,
+        "setFrameCalls": 123,
+        "tolerance": {
+          "rootErrorWU": 0.0001,
+          "quaternionError": 0.00002,
+          "scaleError": 0.0001,
+          "handCenterErrorWU": 0.0001,
+          "handQuaternionError": 0.00002
+        },
+        "max": {
+          "rootErrorWU": 0,
+          "quaternionError": 0,
+          "scaleError": 0,
+          "handCenterErrorWU": 0,
+          "handQuaternionError": 0
+        }
+      },
+      "limbLengthSamples": [
+        {
+          "songMs": 25013.333333333332,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.7784737117071758
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.7382078300671496
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.7784737117071758
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.7382078300671497
+            }
+          ]
+        },
+        {
+          "songMs": 25952,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.7784737117071758
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.7382078300671496
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.7784737117071757
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.7382078300671494
+            }
+          ]
+        },
+        {
+          "songMs": 26901.333333333332,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.7784737117071757
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.7382078300671495
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.7784737117071758
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.7382078300671496
+            }
+          ]
+        },
+        {
+          "songMs": 27808,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.7784737117071758
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.7382078300671495
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.7784737117071757
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.7382078300671495
+            }
+          ]
+        },
+        {
+          "songMs": 28714.666666666668,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.7784737117071758
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.7382078300671495
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.7784737117071759
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.7382078300671495
+            }
+          ]
+        },
+        {
+          "songMs": 29685.333333333332,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.7784737117071757
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.7382078300671493
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.7784737117071757
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.7382078300671496
+            }
+          ]
+        },
+        {
+          "songMs": 30613.333333333332,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.7784737117071758
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.7382078300671495
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.7784737117071758
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.7382078300671496
+            }
+          ]
+        },
+        {
+          "songMs": 31509.333333333336,
+          "limbs": [
+            {
+              "name": "ghost-left-upper-arm",
+              "length": 0.7784737117071757
+            },
+            {
+              "name": "ghost-left-forearm",
+              "length": 0.7382078300671493
+            },
+            {
+              "name": "ghost-right-upper-arm",
+              "length": 0.7784737117071758
+            },
+            {
+              "name": "ghost-right-forearm",
+              "length": 0.7382078300671496
+            }
+          ]
+        }
+      ],
+      "screenshot": "design/ghosts/evidence/round3-new-recordings-boundary/xr-boxing/advancing.png"
+    }
+  ],
+  "limits": "Actual private built normal Play on contained software IWER/browser.32 naturally observed frame comparisons, not every frame/full-song rendered trace, physical Quest or native90Hz proof. Rejected historical mesh retained until human concept choice; no model approval or playable publication.",
+  "containment": {
+    "beforeAndAfterAllThreads": "0-7",
+    "memoryMaxBytes": 8589934592,
+    "swapMaxBytes": 0,
+    "softwareOnly": true
+  },
+  "cleanup": {
+    "checkedAt": "2026-12-05T01:04:04.722Z",
+    "unitState": "inactive",
+    "survivingKnown": [],
+    "escaped": [],
+    "listeners": [],
+    "ownProfilesAbsent": true,
+    "controlEndpointAbsent": true
+  },
+  "conceptPage": {
+    "url": "https://www.aerobeat-workouts.com/review/ghosts-concepts/",
+    "checks": 18,
+    "errors": 0,
+    "result": "design/ghosts/evidence/round3-concepts-installed/result.json",
+    "humanChoice": "pending"
+  }
+}

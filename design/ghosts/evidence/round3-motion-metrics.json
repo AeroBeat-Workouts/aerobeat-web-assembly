@@ -1,0 +1,136 @@
+{
+  "scope": "Round3 actual recorded software-XR motion aggregates; not rendered or physical-headset acceptance",
+  "methods": {
+    "decoder": "Production parseXrCapture and xrCaptureFramePoses from src/xr-capture-replay.js; no replayXrCapture or coordinator-call execution",
+    "playingSelection": "XR table audioPlaying===1 and finite songMs; use every selected received row without resampling or interpolation",
+    "receivedRate": "(playing row count - 1) / ((last tMs - first tMs) / 1000). tMs is the recorded received-pose evidence timestamp, not a hardware refresh-rate measurement",
+    "gaps": "Consecutive selected rows, in original order. Timestamp and song-clock gaps are separate. Quantiles are nearest-rank ceil(p*n), clamped to last element",
+    "quaternions": "Normalize recorded grip quaternions; geodesic degrees = 2*acos(min(1,abs(dot(q1,q2))))*180/pi. Steps compare consecutive received rows, including gaps; range is maximum pairwise shortest quaternion separation, not accumulated angular travel",
+    "flowCutWindows": "Read recorded configureContent resolved note events without executing calls. Per hand, room=min(previous same-hand gap,next same-hand gap), duration=max(90,min(520,room*0.55)) milliseconds. Select recorded songMs within inclusive center +/- duration/2. Compute maximum pairwise quaternion separation only from captured samples inside that window. Apply identical windows to R2 baseline. No approach/recovery samples intentionally added, no scripted theoretical angle substituted",
+    "identity": "Copy safe chart/hash identity fields; partitionIdentitySha256 hashes exact recorded partitionId strings joined by newline. Original header and capture bytes are untouched",
+    "score": "Exact sum of header.final.scorePartitions[].score, with original partition scores/hits/misses retained; not recomputed or inflated",
+    "errorEvidence": "Count recorded advances with threw===1 and header calls with threw===true, without executing them. Browser errors are not stored in these captures; parent reported zero from actual runs but this analysis does not independently verify browser logs",
+    "rounding": "Numeric aggregates rounded to six decimal places; hashes and byte counts exact"
+  },
+  "limitations": [
+    "These are genuine completed captures from the software IWER XR input path, not a physical Quest recording or native 90Hz proof",
+    "Recorded motion is sparse: Flow approximately 15.28 received samples/s and Boxing approximately 17.28. Display interpolation or renderer fidelity is not measured here",
+    "Maximum pairwise quaternion separation can reflect different cut directions; it is not a single-cut amplitude",
+    "Cut windows contain 2-9 captured samples. Some cuts are weak or unobserved in captured angular range; do not claim every cut records the theoretical 110 degrees",
+    "One right-hand Flow cut has zero observed angular range; 28 of 212 Flow cut windows record less than 80 degrees and 6 less than 45 degrees",
+    "Observed Flow maximum cut-window range exceeds 110 degrees in one distribution tail; it is retained honestly as measured and is not treated as proof of one ideal scripted sweep",
+    "No coordinator replay, score adjudication, source rewrite, original-byte rewrite, raw pose rows, media, rendered endpoint proof or installed UI acceptance is included"
+  ],
+  "captures": [
+    {
+      "id": "round3Flow",
+      "bytes": 279155,
+      "sha256": "8eb8e332ab2e78dfb41fdef9f6fd2b77e32ce2ed32b67b79b62e0f1d4cd0baf1",
+      "complete": true,
+      "finalState": "completed",
+      "headerFinalScore": 8700,
+      "scorePartitions": [{"score":8700,"hits":66,"misses":146,"maxCombo":3}],
+      "identity": {
+        "inputKind":"xr","mode":"flow","chartId":"ab-chart-bad-hatter-flow-easy","rulesetId":"flow_colliders_v1",
+        "scoreIdentityHash":"c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d",
+        "mapHash":"f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9",
+        "equipmentConfigHash":"5c18953e359cc87091d605333770f0529e7d5fe8714ab768dc684d27fcf7ffd4",
+        "partitionIdentitySha256":"417bd098f779293c20dcdb6811c0ba02d596ba2410f150f55d5bed737f1fc361"
+      },
+      "clock":{"firstPlayingSongMs":106.666667,"lastPlayingSongMs":176028.229167,"playingSongSpanSeconds":175.921563,"receivedTimestampSpanSeconds":175.9473},
+      "received": {
+        "totalXrRows":2762,"playingXrRows":2690,"hz":15.282985,
+        "timestampGapMs":{"count":2689,"min":5.299999,"median":65,"p95":70.5,"max":230.7},
+        "songClockGapMs":{"count":2689,"min":0,"median":64,"p95":74.666667,"max":234.666667},
+        "nonpositiveTimestampGaps":0,"gapsOver100ms":14,"gapsOver200ms":1
+      },
+      "recordedErrors":{"coordinatorAdvanceThrows":0,"coordinatorCallThrows":0,"browserErrorsIndependentlyVerified":false},
+      "hands": {
+        "left": {
+          "validPlayingGripRows":2690,
+          "adjacentQuaternionStepDegrees":{"count":2689,"min":0,"median":0.000002,"p95":36.800354,"max":96.044153},
+          "maximumPairwiseQuaternionSeparationDegrees":179.9836,
+          "cutWindows": {
+            "events":108,"insufficientSamples":0,
+            "samplesPerWindow":{"count":108,"min":3,"median":8,"p95":9,"max":9},
+            "observedQuaternionRangeDegrees":{"count":108,"min":26.307543,"median":98.12714,"p95":106.971925,"max":112.984846},
+            "rangeUnder1Degree":0,"rangeUnder45Degrees":2,"rangeUnder80Degrees":14,"rangeAtLeast90Degrees":83,"rangeAtLeast100Degrees":45
+          }
+        },
+        "right": {
+          "validPlayingGripRows":2690,
+          "adjacentQuaternionStepDegrees":{"count":2689,"min":0,"median":0.000002,"p95":36.347552,"max":97.665225},
+          "maximumPairwiseQuaternionSeparationDegrees":179.991639,
+          "cutWindows": {
+            "events":104,"insufficientSamples":0,
+            "samplesPerWindow":{"count":104,"min":2,"median":8,"p95":8,"max":9},
+            "observedQuaternionRangeDegrees":{"count":104,"min":0,"median":98.304955,"p95":107.821537,"max":109.114903},
+            "rangeUnder1Degree":1,"rangeUnder45Degrees":4,"rangeUnder80Degrees":14,"rangeAtLeast90Degrees":75,"rangeAtLeast100Degrees":42
+          }
+        }
+      }
+    },
+    {
+      "id":"round3Boxing",
+      "bytes":293623,
+      "sha256":"b38fda1548ab28ecd474a5bf7ea5983d4862cde0ece785e15c2ece0037aa15dc",
+      "complete":true,"finalState":"completed","headerFinalScore":146900,
+      "scorePartitions":[{"score":146900,"hits":193,"misses":0,"maxCombo":193}],
+      "identity": {
+        "inputKind":"xr","mode":"boxing","chartId":"ab-chart-bad-hatter-boxing-collider-vr-easy","rulesetId":"boxing_collider_vr_v1",
+        "scoreIdentityHash":"51333e3aae2b4a7a43526485df532d6e06e17ee94656a2ca91ce9825df5f0b79",
+        "mapHash":"dbce574dbf5eea88af60113aad0e864aef9c821041f26f66e8a455a97c399d4e",
+        "equipmentConfigHash":"5c18953e359cc87091d605333770f0529e7d5fe8714ab768dc684d27fcf7ffd4",
+        "partitionIdentitySha256":"ef3c49c61fe0d72f2126ad8fb2e3ba4e95c030776f3fe071a205e5189e0474a4"
+      },
+      "clock":{"firstPlayingSongMs":96,"lastPlayingSongMs":176028.229167,"playingSongSpanSeconds":175.932229,"receivedTimestampSpanSeconds":175.9747},
+      "received": {
+        "totalXrRows":3122,"playingXrRows":3041,"hz":17.275211,
+        "timestampGapMs":{"count":3040,"min":4.1,"median":57.4,"p95":63.1,"max":207.8},
+        "songClockGapMs":{"count":3040,"min":0,"median":53.333333,"p95":64,"max":202.666667},
+        "nonpositiveTimestampGaps":0,"gapsOver100ms":16,"gapsOver200ms":1
+      },
+      "recordedErrors":{"coordinatorAdvanceThrows":0,"coordinatorCallThrows":0,"browserErrorsIndependentlyVerified":false},
+      "hands": {
+        "left":{"validPlayingGripRows":3041,"adjacentQuaternionStepDegrees":{"count":3040,"min":0,"median":0,"p95":54.810709,"max":143.894739},"maximumPairwiseQuaternionSeparationDegrees":151.949084},
+        "right":{"validPlayingGripRows":3041,"adjacentQuaternionStepDegrees":{"count":3040,"min":0,"median":0.000002,"p95":43.389829,"max":141.299409},"maximumPairwiseQuaternionSeparationDegrees":153.432645}
+      }
+    },
+    {
+      "id":"round2FlowBaseline",
+      "bytes":173158,
+      "sha256":"4e3a94f34da61a64862c6c1034ccd1fb75dc3d673ae689aea9d45ca513713ca4",
+      "complete":true,"finalState":"completed","headerFinalScore":160500,
+      "scorePartitions":[{"score":160500,"hits":212,"misses":0,"maxCombo":212}],
+      "identity": {
+        "inputKind":"xr","mode":"flow","chartId":"ab-chart-bad-hatter-flow-easy","rulesetId":"flow_colliders_v1",
+        "scoreIdentityHash":"c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d",
+        "mapHash":"f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9",
+        "equipmentConfigHash":"5c18953e359cc87091d605333770f0529e7d5fe8714ab768dc684d27fcf7ffd4",
+        "partitionIdentitySha256":"417bd098f779293c20dcdb6811c0ba02d596ba2410f150f55d5bed737f1fc361"
+      },
+      "clock":{"firstPlayingSongMs":106.666667,"lastPlayingSongMs":176028.229167,"playingSongSpanSeconds":175.921563,"receivedTimestampSpanSeconds":175.949},
+      "received": {
+        "totalXrRows":2760,"playingXrRows":2689,"hz":15.277154,
+        "timestampGapMs":{"count":2688,"min":4.3,"median":64.9,"p95":70.700001,"max":263.1},
+        "songClockGapMs":{"count":2688,"min":0,"median":64,"p95":74.666667,"max":266.666667},
+        "nonpositiveTimestampGaps":0,"gapsOver100ms":10,"gapsOver200ms":2
+      },
+      "recordedErrors":{"coordinatorAdvanceThrows":0,"coordinatorCallThrows":0,"browserErrorsIndependentlyVerified":false},
+      "hands": {
+        "left": {
+          "validPlayingGripRows":2689,
+          "adjacentQuaternionStepDegrees":{"count":2688,"min":0,"median":0,"p95":1.538967,"max":5.803985},
+          "maximumPairwiseQuaternionSeparationDegrees":33.578774,
+          "cutWindows":{"events":108,"insufficientSamples":0,"samplesPerWindow":{"count":108,"min":3,"median":8,"p95":8,"max":9},"observedQuaternionRangeDegrees":{"count":108,"min":0,"median":0,"p95":0,"max":0}}
+        },
+        "right": {
+          "validPlayingGripRows":2689,
+          "adjacentQuaternionStepDegrees":{"count":2688,"min":0,"median":0.000002,"p95":1.557344,"max":5.677443},
+          "maximumPairwiseQuaternionSeparationDegrees":32.611273,
+          "cutWindows":{"events":104,"insufficientSamples":0,"samplesPerWindow":{"count":104,"min":4,"median":8,"p95":8,"max":9},"observedQuaternionRangeDegrees":{"count":104,"min":0.000002,"median":0.000002,"p95":0.000002,"max":0.000002}}
+        }
+      }
+    }
+  ]
+}

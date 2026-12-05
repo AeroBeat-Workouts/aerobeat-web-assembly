@@ -77,6 +77,16 @@ Flow playing neighbours have unchanged grip orientation. Large startup rotations
 must not be described as actual Flow cuts. Boxing already has substantial recorded
 rotation. Interpolation cannot recover missing intermediate physical poses.
 
+## Actual round3 motion and rendered-pose results
+
+The new genuine 176-second XR runs completed through normal Play with zero browser/game errors. The original exported bytes and scores are preserved under `design/ghosts/evidence/round3-seeds/`: Flow8700 (66hits/146misses), Boxing146900. This is not perfect autoplay and scores were not inflated to the old PB.
+
+Actual received rates are15.283Hz Flow and17.275Hz Boxing, not physical90Hz. Recorded Flow cut-window median angular ranges are98.13° left and98.30° right, versus effectively0° in the R2 cut windows. Not every cut reaches the scripted110°:28/212 are below80°, six below45°, and one right-hand cut has zero observed angular range. Full methods, gaps, hashes and distributions are in `design/ghosts/evidence/round3-motion-metrics.json`.
+
+The actual compiled new-seed build passed all72 normal camera/XR Flow/Boxing checks. A passive observer forwards original actor calls unchanged and compares supplied recorded-frame equipment with actual tool roots, visible hands and Flow hilt centers. Across32 naturally observed frames, maximum root/quaternion difference was0; maximum world hilt-center error was3.58e-7 world units. Four arm segment lengths and manual-pause stability also pass. This samples the real renderer; it is not an every-frame/full-song rendered trace. See `design/ghosts/evidence/round3-qa-summary.json` and the four safe `round3-new-recordings-boundary/*/advancing.png` scene anchors.
+
+These checks retain the rejected historical mesh while validating motion and rig behavior. They are not final-model acceptance. The actual generated concept page passed18 installed desktop/mobile/navigation checks, but Derrick must still choose a concept, then approve actual chosen-model proof before playable publication. The software browser was closed; independent cleanup found no owned processes, profiles or listeners.
+
 ## Validation boundary
 
 Run focused regressions with:
