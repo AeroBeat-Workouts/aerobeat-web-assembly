@@ -1,0 +1,34 @@
+# Accept the existing generated version2 timeline
+
+Status: C4 approved18:26ET December4 after import-only priority. That priority is now actually public/native verified and frozen at015b4ff6. Parent owns Bead vzbl.13/source and .11/actual generated QA; ordinary b3d5167c prepares only the real file-import driver/helpers. Coordinator pico/session-43415b9f-d800-4133-977e-393b093a76a8. Source base3b635588 is the published product plus completed-plan documentation; review/mixed-transition-engine. No material design/scope change.
+
+## Diagnosis before code
+
+**Exact observed failure:** real generated15e09 package276b30d4 passed strict import/reload/Flow137 but visible VR Start returned `assembly_error: Unsupported authored transition annotations` in run20261204T225636Z-2976323. Audio212.91s was loaded but stayed paused/calibrating. Both failed old runs are fully cleaned.
+
+**Expected:** normal Start consumes a package-validated version2 Mixed plan, whose three genuine MODE cuts are at77.283/134.674/164.674s; its zero headings do not invent a turn/stance. Existing version3 manual stance remains unchanged.
+
+**Execution path:** genuine package import → closed content decoder accepts schema2/planner2.0.0 → actual selection mixed/ninety → visible VR Start → assembly prepares timeline → `src/authored-transition-timeline.js:20` requires version3/planner3.0.0 and throws → assembly reports error before playback. This is not a decoder corruption failure.
+
+**Most likely root cause:** the private adapter's newly narrow version guard excludes an already-supported closed producer contract. Read actual generated sidecar and exact guard; this is demonstrated, not conjecture. Version2 has no stanceActions; the existing fallback already handles its absence.
+
+**Alternatives ranked:** (1) null-direction selection was a real FIRST harness defect, fixed to ninety; second failure moved past it, so it does not explain this error. (2) corrupt package is contradicted by actual strict import/hash/reload and valid loaded chart/audio. (3) equipment/scoring problems remain unknown because Start never plays; test them after the guard fix, not speculatively.
+
+**Why previous fix failed:** correcting the nullable selection test did not change the independent product version guard. No prior product fix/retry loop.
+
+**Unknowns:** native generated-cut transitions/tools/body/transport/restart remain unproven. Actual normal new build/file-input/Start and three-cut sequence resolves them. Legacy producer500ms lead is a known separate defect; producer owns typed2400/600/1000 correction. This slice does not repair timing policy or call500ms V6 acceptance.
+
+**Minimal reproduction/verification:** feed actual package-validated version2/planner2 annotations (no stanceActions) to createAuthoredTransitionTimeline; baseline throws. Focused regression must produce actual Mixed cue/cut times and zero stance cues. Reject mismatched/unknown versions. Existing version3/native XR/normalizer tests must remain green.
+
+**Recommended smallest fix:** explicitly accept matching2/2.0.0 or3/3.0.0; type stanceActions as optional only because version2 omits it. Keep all existing duration/cut/heading/stance checks and content-owned closed schema. No second decoder, migration, synthesized stance or generic version abstraction.
+
+## Tasks and boundaries
+
+1. Lead: claim.13 and commit/push this checkpoint BEFORE product edits; implement tiny guard/type change and focused regression, run existing timeline/runtime/XR/private-import suites and affected checks. Commit/push exact owned files.
+2. Independent QA prep b3: reuse the proven generated driver and existing CLOSED authoring binary import plus existing library refresh/selection APIs. Actual source inspection found no AEROPKG UI input: the only file picker imports BeatSaver ZIP, which would reconvert/destroy sidecar identity. Do not add or invent UI. The normal manual-review bootstrap may load first; then pass genuine fixture bytes through Playwright to the existing authoring service, never mutate its stores/graph. Require selected annotations version2/three cuts/zero headings. Fixture bytes live only outside remote static dist. Label this closed-service import plus normal visible Start, NOT a normal UI file import or original-row acceptance. Native-only proven owned wrapper, no new runner/fidelity framework or browser yet.
+3. Lead: copy existing independently isolated15-repo build into `.mixed-generated-v2-review-71/build`, integrate exact new source and normal build. Preserve both published frozen dist trees. Actual standing Spark-D CPUs8–15/8GiB8cores, no GPU/Center window/new claim: genuine package→native Start→all3/modes/tools/heldbody/audio/transport/restart/natural sequence. Retain actual GPU screenshots; cleanup owned IDs/profile/cgroup/listeners and standing claim.
+4. Update evidence/README if needed, Beads and parent plan; commit/push, report actual outcome to C4. No original-row pass from this bounded partial test. Source-only green is not native acceptance.
+
+No UI, scene/HUD, head/world, package contract, policy, timing, producer, dependency, paid or public changes. ExistingV6 `ui_fidelity` is unchanged; its published artifact/40PNG approved matrix remains pinned. Generated500ms partial QA is NOT a five-sign fidelity verdict. If actual typed producer packet arrives, record it separately before a later approved broader check.
+
+Debug record: Problem=v2 excluded by private adapter; symptom=native Start assembly_error; evidence=actual loaded2/2.0.0 versus guard3/3.0.0; failed approach=test nullable-direction correction; action=matchingpair support; verification=focused regression plus actual normal built consumer; related=timeline/content closed decoder/native setup; remaining=three-cut gameplay until rerun.
