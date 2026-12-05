@@ -150,12 +150,13 @@ try{
   await game.evaluate(async(g,selection)=>{await g.setAuthoredTransitionSelection(selection);},selection);
  report.selection=await game.evaluate(g=>g.authoredTransitionSelection);
  assert.deepEqual(report.selection,selection);
- const startVisible=async()=>{
+ if(camera)await game.evaluate(g=>{window.__engineReviewCameraMedia=()=>({inputKind:g.sessionInputKind,purpose:g.graph.gameplay.getSnapshot().session.purpose,calibration:g.graph.input.getSnapshot().calibration,evidence:g.graph.input.getSnapshot().latestEvidence,cv:g.graph.cv.getStatus(),frame:g.graph.cv.getLatestPoseFrame(),tracks:g.graph.video.getRetainedCameraStream()?.getVideoTracks().map(t=>({id:t.id,state:t.readyState})),lease:g.leaseSnapshotForGameplay(),videoPaused:g.videoElement()?.paused,xr:Boolean(g.xrPresentation),audioSource:g.graph.audio.getSource()?.id});});
+  const startVisible=async()=>{
   const menu=game.locator('[data-role="menu-button"]');if(await menu.getAttribute('aria-expanded')!=='true')await menu.click();
   if(camera&&!report.cameraMotion)await beginCameraMotion(game);
   const start=camera?game.locator('aero-session-actions').getByRole('button',{name:'Start',exact:true}):game.locator('[data-role="vr-play-button"]');assert.equal(await start.isVisible(),true);await start.click();
   if(camera)await page.waitForFunction(()=>{const g=document.querySelector('aero-game');return Boolean(g?.lastError)||(g?.graph.cv.getStatus().running&&g.videoElement?.()?.readyState>=2);},null,{timeout:45000});
-  await page.waitForFunction(()=>{const g=document.querySelector('aero-game');return Boolean(g?.lastError)||(g?.graph.gameplay.getSnapshot().session.state==='playing'&&g.graph.audio.getClockSnapshot().playing);},null,{timeout:camera?45000:90000});
+  await page.waitForFunction(()=>{const g=document.querySelector('aero-game');if(g?.lastError)return true;if(!(g?.graph.gameplay.getSnapshot().session.state==='playing'&&g.graph.audio.getClockSnapshot().playing))return false;if(g.sessionInputKind==='camera'){const c=window.__engineReviewCameraMedia();if(c.evidence?.provenance!=='measured')return false;window.__engineReviewMeasuredCameraStart=c;}return true;},null,{timeout:camera?45000:90000});
  };
  const settle=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  const pause=()=>game.evaluate(async g=>{g.enqueueVisualTestPause();await g.transportIntentTail;});
@@ -166,12 +167,16 @@ try{
  await startVisible();
  report.start=await game.evaluate(g=>({lastError:g.lastError,session:g.graph.gameplay.getSnapshot().session,audio:g.graph.audio.getClockSnapshot(),setup:g.activeSessionSetup,timeline:g.authoredTransitionsForContent()?.timeline,body:JSON.stringify(g.xrPresentation?.body)}));
  assert.equal(report.start.lastError,null);assert.equal(report.start.session.state,'playing');assert.equal(report.start.audio.playing,true);
- const cameraMedia=()=>game.evaluate(g=>({inputKind:g.sessionInputKind,purpose:g.graph.gameplay.getSnapshot().session.purpose,calibration:g.graph.input.getSnapshot().calibration,evidence:g.graph.input.getSnapshot().latestEvidence,cv:g.graph.cv.getStatus(),frame:g.graph.cv.getLatestPoseFrame(),tracks:g.graph.video.getRetainedCameraStream()?.getVideoTracks().map(t=>({id:t.id,state:t.readyState})),lease:g.leaseSnapshotForGameplay(),videoPaused:g.videoElement()?.paused,xr:Boolean(g.xrPresentation),audioSource:g.graph.audio.getSource()?.id}));
+ const cameraMedia=()=>page.evaluate(()=>window.__engineReviewCameraMedia());
  if(camera){
-  report.cameraStart=await cameraMedia();const c=report.cameraStart;
+  report.cameraStart=await page.evaluate(()=>window.__engineReviewMeasuredCameraStart);const c=report.cameraStart;
   assert.equal(c.inputKind,'camera');assert.equal(c.purpose,'play');assert.equal(c.xr,false);assert.ok(c.calibration.calibrationId);assert.equal(c.evidence.provenance,'measured');
   assert.equal(c.cv.running,true);assert.equal(c.cv.selectedBackendId,'mediapipe');assert.equal(c.cv.gameplaySource,'measured');assert.ok(c.cv.poseFrameCount>0&&c.frame);assert.ok(c.tracks?.length&&c.tracks.every(t=>t.state==='live'));assert.ok(c.lease.resources.includes('camera')&&c.lease.resources.includes('audio'));assert.equal(c.audioSource,`${expectedPackageId}:audio`);
-  report.cameraMotion=await page.evaluate(()=>window.__engineReviewCameraMotion.promise);
+  // The intro offers only2 native Flow targets; use the existing dense final Flow segment.
+   const scoreStartMs=Math.ceil(modeCuts.filter(c=>c.state.mode==='flow').at(-1).cutTimeMs/1000)*1000;
+   await pause();await seek(scoreStartMs);await play();await audioPlaying();
+   report.cameraScoringStart={requestedMs:scoreStartMs,snapshot:await observe()};
+   report.cameraMotion=await page.evaluate(()=>window.__engineReviewCameraMotion.promise);
   // Keep collecting all native windows even if this raw fixture cannot hit this chart.
   report.cameraScoringGap=report.cameraMotion.continuousMotionHit?null:'No qualifying fresh authored hit with rising native score .75–4.5s after a pixel-observed cut within45s.';
  }
