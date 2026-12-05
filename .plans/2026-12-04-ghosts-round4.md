@@ -116,6 +116,7 @@ Flow reference SHA671fb46914c25c3509be07f0470d74e6f6a4b8d001897ac971507551b3ca7d
 
 ## Hardware and source rails
 
+- **Dec5 maintenance:** C4 reports Spark-C is in Chip's maintenance window until **2026-12-05 10:30 ET** for a user-manager restart. Do not start any Spark-C work before then. The separate body-decision hold remains in force after this window; its expiry is not permission to resume fitting.
 - Standing C4 SparkC claim f54952b6c61c43f79c91ed2b1958f83a; CPUs0-7,8GiB/swap0; no release by Lead. SparkB GPU is now explicitly allowed by Derrick if needed; use actual project claim/registered capacity and coordinate any active Spark Center recipe window. Start with the smallest CPU/software render loop if sufficient.
 - R7 is CLOSED: actual public round3 desktop/mobile20plays PASS; independent cleanup at23:09:44 proves0known/escapedPIDs/ports/profiles/controlfiles. Launcher exit1 was after-snapshot vanished/proc PID, not product failure; do not claim clean launcher0. Origin/tunnel stopped. No browser/control endpoint is live.
 - R3 source checkpoint76ef8e07 is pushed. Renderer round4 source838719d5ad52236587cd7a621f4e0cfb134bba82/tree6b5bae94a54736fd629c1b3afc47e684227cda7d is pushed and pinned. Keep source refs ghosts-xke31-ingame-review and ghosts-7s3p-renderer-eaf4d05; do not switch detached trees.
