@@ -537,10 +537,13 @@ for (const xr of [false, true]) {
   } else if (!await page.locator('#demo').isVisible()) throw new Error('Reusable Demo must be visible in flat view (approved Test mode UI replacement)');
   for (const s of SHOTS) {
     if (xr && s[5]) continue;
+    // Bars rebuild for a flat/narrow boundary only once a shared-bar screen shows,
+    // so rebase identities after show() (a hidden-bar onboarding screen may precede).
+    let crossed = false;
     if (!xr) {
       const before = page.viewportSize(), next = s[5] || { width: 1600, height: 1000 };
       await page.setViewportSize(next);
-      if ((before.width / before.height < 1.05) !== (next.width / next.height < 1.05)) await rebaseShotBars(page);
+      crossed = (before.width / before.height < 1.05) !== (next.width / next.height < 1.05);
     }
     const id = `${String(ALL.indexOf(s[0]) + 1).padStart(2, '0')}-${s[0]}`;
     if (xr && ['home-v2-friends-scrolled', 'home-v2-activity-scrolled'].includes(s[0])) {
@@ -561,6 +564,7 @@ for (const xr of [false, true]) {
       // Restore the named integral capture anchor only AFTER native observations.
     }
     await show(page, s);
+    if (crossed) await rebaseShotBars(page);
     const dx = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden)
       .flatMap(i => window.__mlShotText.get(i.canvas) || []).filter(t => /\b(mock|sample|fixture|placeholder|prototype|developer)\b/i.test(t)));
     if (dx.length) errors.push(`Superseded developer copy on ${s[0]} ${mode}: ${JSON.stringify(dx)}`);
