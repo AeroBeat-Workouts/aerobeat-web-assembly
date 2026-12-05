@@ -1,6 +1,15 @@
 # Ghost round 3: faithful swings, athletic stances and model choice
 
-Status: **Derrick chose B (Contour) at20:42 ET and approved a shader-versus-particle comparison before choosing the production treatment. Motion/rig steps1–3 remain verified. No final model approval or playable republish.**
+Status: **Round3 comparison published and actual public QA passed. Derrick23:16 found hips following arms, hands inside torso, wrong Flow pose and missing follow-through; body/rig REJECTED. Continue approved Round4 in `.plans/2026-12-04-ghosts-round4.md`, not this historical iteration. Effects promising is not a treatment choice/final approval. Existing playable remains unchanged.**
+
+## Final round3 checkpoint — December4,23:25 ET
+
+- Renderer6349fcd/treebf07a08 pinned build596. All8normal VR/webcam Flow/Boxing cases162checks PASS;8actual240frame studio cases and2original24–32s turntables complete. The normal-flow checks observed actor transforms and playback, but missed the deformed-mesh anatomy defects Derrick subsequently identified; do not treat them as skin/anatomy acceptance.
+- Fourteen required FREEFORM artifact sets and same-Spark canonical B references exist under `design/ghosts/evidence/round3-b-fidelity`. Old pixel metrics are advisory and cannot satisfy Round4 IoU>=0.90. Recordings/scores/strict PBs and authoritative equipment remain unchanged.
+- ONE particle-first comparison is live at https://www.aerobeat-workouts.com/review/ghosts-model/ via SourceOps a043a991, closure c7cb84e. Both existing index labels changed; all94existing playable files unchanged. Final pack30files17,070,813B; actual GLBs123428/155808B. Public QA job666 PASS, `round3-b-comparison-installed-v2/result.json`: desktop/mobile20naturalvideo plays, allstills/posters/GLBs,8measurementrows,27assetlinks each, existingindexentry,0errors/nooverflow. First663 failed an invented Back-link selector only; driver corrected to real existing-index entry, no product UI change. Failure retained separately.
+- R7TERM23:09 before23:10deadline. Launcher after-snapshot hit ENOENT on vanished/proc PID (exit1); independent checker669 PASS at23:09:44:0known/escapedPIDs/ports/profiles/controlfiles. Tunnel607 and privateorigin483 stopped; local private endpoint removed. Proofs `.tmp/round3-b-r7-{containment-before-context,cleanup-independent}.json`. C4 claim is not released.
+- Initial own-temp cleanup dry-run682 stopped with no deletions on lsof warnings for unrelated inaccessible Docker overlay/netns mounts;0GB freed at this checkpoint. Exact untracked/reproducible candidates total208,076,389B: dist-ghosts-b-candidate, dist-ghosts-b-first-smoke, dist-ghosts-round3-motion. Neither owning plan directory references them; latest builds/current playable/all references/evidence/source/plans/Beads remain. Do not pretend the failed check deleted anything.
+- Completed source checkpoint e47b01d0 is pushed. Final public QA helper, omission of decoder-only ephemeral blob URLs from readable measurements, and refreshed observed contrast notes are checkpointed with the Round4 plan. The new request supersedes waiting for a Round3 treatment choice; no goal pause/completion.
 
 ## Current approved comparison — December4,20:42 ET
 

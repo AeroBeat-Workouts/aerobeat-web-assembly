@@ -80,8 +80,11 @@ export function validateNative(report, style, source) {
   assert.equal(m.style, style); assert.equal(m.file, `${input}-motion.webm`);
   assert.equal(m.canvasOnly, true); assert.equal(m.naturalNormalPlay, true);
   assert.ok(finite(m.startSongMs) && finite(m.endSongMs) && m.endSongMs > m.startSongMs && m.wallSeconds > 0, 'Native movie must actually advance');
+  const motion = { ...m };
+  // Decoder-only ephemeral test URL is not a published media asset or useful measurement.
+  delete motion.validationBlobUrl;
   return { source, style, pass: true, checksPassed: report.checks.length, unexpectedErrors: 0,
-    admittedConsoleMessages: report.expectedConsole?.length ?? 0, actorDescription: g, motion: m };
+    admittedConsoleMessages: report.expectedConsole?.length ?? 0, actorDescription: g, motion };
 }
 
 export function validateStudio(report, manifest, style) {
