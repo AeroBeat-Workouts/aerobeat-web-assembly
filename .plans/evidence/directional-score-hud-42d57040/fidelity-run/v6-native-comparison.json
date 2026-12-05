@@ -1,0 +1,1014 @@
+{
+  "reference": "8a155b34/v6",
+  "sha": "0f0033ba863c6a5f4ec19998f16fcf04fc1094b8d0abb3d8ef1397ec7bb703c0",
+  "kind": "approved reference capture; native ink comparison only, not full-world or physical Quest acceptance",
+  "tolerancePercent": 5,
+  "states": [
+    {
+      "kind": "boxing",
+      "phase": 0.12,
+      "details": {
+        "pose": {
+          "phase": 0.12,
+          "activeHand": "left",
+          "depthConvention": "positive-away",
+          "attackFraction": 0.04,
+          "attackMs": 96,
+          "returnMs": 480,
+          "peakPhases": {
+            "left": 0.12,
+            "right": 0.59
+          },
+          "hands": [
+            {
+              "side": "left",
+              "sign": -1,
+              "x": -0.7307692307692306,
+              "y": 1.4230769230769231,
+              "z": 1.2,
+              "depth": 1.2,
+              "scale": 0.5076923076923077,
+              "jab": 1,
+              "perspective": 0.7692307692307692,
+              "sourceCenter": {
+                "x": -0.95,
+                "y": 1.85,
+                "z": 1.2
+              },
+              "worldCenter": {
+                "x": -0.95,
+                "y": 6,
+                "z": -21.4
+              },
+              "projectedCenter": {
+                "x": -0.7307692307692306,
+                "y": 1.4230769230769231
+              },
+              "projectedWorldCenter": {
+                "x": -0.7307692307692306,
+                "y": 5.573076923076924,
+                "z": -20.2
+              },
+              "textureCenter": {
+                "x": 418.46153846153845,
+                "y": 329.8461538461538
+              }
+            },
+            {
+              "side": "right",
+              "sign": 1,
+              "x": 0.95,
+              "y": 0.55,
+              "z": 0,
+              "depth": 0,
+              "scale": 0.66,
+              "jab": 0,
+              "perspective": 1,
+              "sourceCenter": {
+                "x": 0.95,
+                "y": 0.55,
+                "z": 0
+              },
+              "worldCenter": {
+                "x": 0.95,
+                "y": 4.7,
+                "z": -20.2
+              },
+              "projectedCenter": {
+                "x": 0.95,
+                "y": 0.55
+              },
+              "projectedWorldCenter": {
+                "x": 0.95,
+                "y": 4.7,
+                "z": -20.2
+              },
+              "textureCenter": {
+                "x": 633.6,
+                "y": 441.6
+              }
+            }
+          ]
+        },
+        "label": {
+          "text": "BOXING",
+          "fontSize": 0.66,
+          "textWidth": 2.5887908935546875,
+          "scale": 1,
+          "box": {
+            "x": -2.6,
+            "y": -2.45,
+            "width": 5.2,
+            "height": 0.9
+          },
+          "ink": "#ffffff",
+          "backing": null,
+          "outline": "#05080c",
+          "outlineWidth": 0.09
+        }
+      },
+      "referenceTextTokens": {
+        "text": "BOXING",
+        "font": "bold 0.66px Arial, sans-serif",
+        "fill": "#ffffff",
+        "outline": "#05080c",
+        "outlineWidth": 0.09000000357627869,
+        "align": "center",
+        "baseline": "middle",
+        "transform": [
+          128,
+          0,
+          0,
+          0,
+          0,
+          128,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          512,
+          512,
+          0,
+          1
+        ]
+      },
+      "frame": {
+        "theme": "aqua",
+        "state": "boxing",
+        "label": "BOXING",
+        "phase": 0.12,
+        "currentCycle": 0.12,
+        "cycles": {
+          "flow": 0,
+          "boxing": 0.12,
+          "arrow": 0,
+          "stance": 0
+        },
+        "durations": {
+          "flow": 2400,
+          "boxing": 2400,
+          "arrow": 600,
+          "stance": 1000
+        },
+        "playing": false,
+        "textOnCue": true,
+        "labelLayout": {
+          "text": "BOXING",
+          "fontSize": 0.66,
+          "textWidth": 2.5887908935546875,
+          "scale": 1,
+          "box": {
+            "x": -2.6,
+            "y": -2.45,
+            "width": 5.2,
+            "height": 0.9
+          },
+          "ink": "#ffffff",
+          "backing": null,
+          "outline": "#05080c",
+          "outlineWidth": 0.09
+        },
+        "pose": {
+          "phase": 0.12,
+          "activeHand": "left",
+          "depthConvention": "positive-away",
+          "attackFraction": 0.04,
+          "attackMs": 96,
+          "returnMs": 480,
+          "peakPhases": {
+            "left": 0.12,
+            "right": 0.59
+          },
+          "hands": [
+            {
+              "side": "left",
+              "sign": -1,
+              "x": -0.7307692307692306,
+              "y": 1.4230769230769231,
+              "z": 1.2,
+              "depth": 1.2,
+              "scale": 0.5076923076923077,
+              "jab": 1,
+              "perspective": 0.7692307692307692,
+              "sourceCenter": {
+                "x": -0.95,
+                "y": 1.85,
+                "z": 1.2
+              },
+              "worldCenter": {
+                "x": -0.95,
+                "y": 6,
+                "z": -21.4
+              },
+              "projectedCenter": {
+                "x": -0.7307692307692306,
+                "y": 1.4230769230769231
+              },
+              "projectedWorldCenter": {
+                "x": -0.7307692307692306,
+                "y": 5.573076923076924,
+                "z": -20.2
+              },
+              "textureCenter": {
+                "x": 418.46153846153845,
+                "y": 329.8461538461538
+              }
+            },
+            {
+              "side": "right",
+              "sign": 1,
+              "x": 0.95,
+              "y": 0.55,
+              "z": 0,
+              "depth": 0,
+              "scale": 0.66,
+              "jab": 0,
+              "perspective": 1,
+              "sourceCenter": {
+                "x": 0.95,
+                "y": 0.55,
+                "z": 0
+              },
+              "worldCenter": {
+                "x": 0.95,
+                "y": 4.7,
+                "z": -20.2
+              },
+              "projectedCenter": {
+                "x": 0.95,
+                "y": 0.55
+              },
+              "projectedWorldCenter": {
+                "x": 0.95,
+                "y": 4.7,
+                "z": -20.2
+              },
+              "textureCenter": {
+                "x": 633.6,
+                "y": 441.6
+              }
+            }
+          ]
+        },
+        "flowPose": null,
+        "boxingPose": {
+          "phase": 0.12,
+          "activeHand": "left",
+          "depthConvention": "positive-away",
+          "attackFraction": 0.04,
+          "attackMs": 96,
+          "returnMs": 480,
+          "peakPhases": {
+            "left": 0.12,
+            "right": 0.59
+          },
+          "hands": [
+            {
+              "side": "left",
+              "sign": -1,
+              "x": -0.7307692307692306,
+              "y": 1.4230769230769231,
+              "z": 1.2,
+              "depth": 1.2,
+              "scale": 0.5076923076923077,
+              "jab": 1,
+              "perspective": 0.7692307692307692,
+              "sourceCenter": {
+                "x": -0.95,
+                "y": 1.85,
+                "z": 1.2
+              },
+              "worldCenter": {
+                "x": -0.95,
+                "y": 6,
+                "z": -21.4
+              },
+              "projectedCenter": {
+                "x": -0.7307692307692306,
+                "y": 1.4230769230769231
+              },
+              "projectedWorldCenter": {
+                "x": -0.7307692307692306,
+                "y": 5.573076923076924,
+                "z": -20.2
+              },
+              "textureCenter": {
+                "x": 418.46153846153845,
+                "y": 329.8461538461538
+              }
+            },
+            {
+              "side": "right",
+              "sign": 1,
+              "x": 0.95,
+              "y": 0.55,
+              "z": 0,
+              "depth": 0,
+              "scale": 0.66,
+              "jab": 0,
+              "perspective": 1,
+              "sourceCenter": {
+                "x": 0.95,
+                "y": 0.55,
+                "z": 0
+              },
+              "worldCenter": {
+                "x": 0.95,
+                "y": 4.7,
+                "z": -20.2
+              },
+              "projectedCenter": {
+                "x": 0.95,
+                "y": 0.55
+              },
+              "projectedWorldCenter": {
+                "x": 0.95,
+                "y": 4.7,
+                "z": -20.2
+              },
+              "textureCenter": {
+                "x": 633.6,
+                "y": 441.6
+              }
+            }
+          ]
+        },
+        "stancePose": null,
+        "arrowTravel": null,
+        "planeZ": -20.2,
+        "farthestNoteZ": -16
+      },
+      "nativeInkComparison": {
+        "changedPixels": 19,
+        "totalPixels": 1048576,
+        "changedPercent": 0.001811981201171875,
+        "maxChannelDelta": 255
+      },
+      "nativeFrameTokens": {
+        "imageSize": [
+          1280,
+          720
+        ],
+        "expectedFieldRGBA": [
+          16,
+          28,
+          44,
+          255
+        ],
+        "exactFieldPixels": 11790,
+        "expectedFrontRimRGB": [
+          37,
+          143,
+          166
+        ],
+        "frontRimPixels": 1489,
+        "frontRimBoundsPx": [
+          569,
+          126,
+          710,
+          268
+        ],
+        "normalHudTopPx": 275,
+        "frontRimClearancePx": 6
+      }
+    },
+    {
+      "kind": "flow",
+      "phase": 0.8,
+      "details": {
+        "pose": {
+          "phase": 0.8,
+          "swing": 1,
+          "crossed": true,
+          "hands": [
+            {
+              "side": "left",
+              "sign": -1,
+              "x": -0.88,
+              "y": -0.86,
+              "angle": -0.6200000000000001,
+              "scale": 0.72,
+              "pivotY": -2.1
+            },
+            {
+              "side": "right",
+              "sign": 1,
+              "x": 0.88,
+              "y": -0.86,
+              "angle": 0.6200000000000001,
+              "scale": 0.72,
+              "pivotY": -2.1
+            }
+          ]
+        },
+        "label": {
+          "text": "FLOW",
+          "fontSize": 0.66,
+          "textWidth": 1.93157958984375,
+          "scale": 1,
+          "box": {
+            "x": -2.6,
+            "y": -2.45,
+            "width": 5.2,
+            "height": 0.9
+          },
+          "ink": "#ffffff",
+          "backing": null,
+          "outline": "#05080c",
+          "outlineWidth": 0.09
+        }
+      },
+      "referenceTextTokens": {
+        "text": "FLOW",
+        "font": "bold 0.66px Arial, sans-serif",
+        "fill": "#ffffff",
+        "outline": "#05080c",
+        "outlineWidth": 0.09000000357627869,
+        "align": "center",
+        "baseline": "middle",
+        "transform": [
+          128,
+          0,
+          0,
+          0,
+          0,
+          128,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          512,
+          512,
+          0,
+          1
+        ]
+      },
+      "frame": {
+        "theme": "aqua",
+        "state": "flow",
+        "label": "FLOW",
+        "phase": 0.8,
+        "currentCycle": 0.8,
+        "cycles": {
+          "flow": 0.8,
+          "boxing": 0,
+          "arrow": 0,
+          "stance": 0
+        },
+        "durations": {
+          "flow": 2400,
+          "boxing": 2400,
+          "arrow": 600,
+          "stance": 1000
+        },
+        "playing": false,
+        "textOnCue": true,
+        "labelLayout": {
+          "text": "FLOW",
+          "fontSize": 0.66,
+          "textWidth": 1.93157958984375,
+          "scale": 1,
+          "box": {
+            "x": -2.6,
+            "y": -2.45,
+            "width": 5.2,
+            "height": 0.9
+          },
+          "ink": "#ffffff",
+          "backing": null,
+          "outline": "#05080c",
+          "outlineWidth": 0.09
+        },
+        "pose": {
+          "phase": 0.8,
+          "swing": 1,
+          "crossed": true,
+          "hands": [
+            {
+              "side": "left",
+              "sign": -1,
+              "x": -0.88,
+              "y": -0.86,
+              "angle": -0.6200000000000001,
+              "scale": 0.72,
+              "pivotY": -2.1
+            },
+            {
+              "side": "right",
+              "sign": 1,
+              "x": 0.88,
+              "y": -0.86,
+              "angle": 0.6200000000000001,
+              "scale": 0.72,
+              "pivotY": -2.1
+            }
+          ]
+        },
+        "flowPose": {
+          "phase": 0.8,
+          "swing": 1,
+          "crossed": true,
+          "hands": [
+            {
+              "side": "left",
+              "sign": -1,
+              "x": -0.88,
+              "y": -0.86,
+              "angle": -0.6200000000000001,
+              "scale": 0.72,
+              "pivotY": -2.1
+            },
+            {
+              "side": "right",
+              "sign": 1,
+              "x": 0.88,
+              "y": -0.86,
+              "angle": 0.6200000000000001,
+              "scale": 0.72,
+              "pivotY": -2.1
+            }
+          ]
+        },
+        "boxingPose": null,
+        "stancePose": null,
+        "arrowTravel": null,
+        "planeZ": -20.2,
+        "farthestNoteZ": -16
+      },
+      "nativeInkComparison": {
+        "changedPixels": 0,
+        "totalPixels": 1048576,
+        "changedPercent": 0,
+        "maxChannelDelta": 0
+      },
+      "nativeFrameTokens": {
+        "imageSize": [
+          1280,
+          720
+        ],
+        "expectedFieldRGBA": [
+          16,
+          28,
+          44,
+          255
+        ],
+        "exactFieldPixels": 12456,
+        "expectedFrontRimRGB": [
+          37,
+          143,
+          166
+        ],
+        "frontRimPixels": 1515,
+        "frontRimBoundsPx": [
+          569,
+          127,
+          711,
+          268
+        ],
+        "normalHudTopPx": 275,
+        "frontRimClearancePx": 6
+      }
+    },
+    {
+      "kind": "left",
+      "phase": 0.5,
+      "details": {
+        "pose": {
+          "phase": 0.5,
+          "direction": -1,
+          "travel": 1,
+          "x": -0.65
+        },
+        "label": {
+          "text": "TURN LEFT",
+          "fontSize": 0.66,
+          "textWidth": 3.645263671875,
+          "scale": 1,
+          "box": {
+            "x": -2.6,
+            "y": -2.45,
+            "width": 5.2,
+            "height": 0.9
+          },
+          "ink": "#ffffff",
+          "backing": null,
+          "outline": "#05080c",
+          "outlineWidth": 0.09
+        }
+      },
+      "referenceTextTokens": {
+        "text": "TURN LEFT",
+        "font": "bold 0.66px Arial, sans-serif",
+        "fill": "#ffffff",
+        "outline": "#05080c",
+        "outlineWidth": 0.09000000357627869,
+        "align": "center",
+        "baseline": "middle",
+        "transform": [
+          128,
+          0,
+          0,
+          0,
+          0,
+          128,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          512,
+          512,
+          0,
+          1
+        ]
+      },
+      "frame": {
+        "theme": "aqua",
+        "state": "left",
+        "label": "TURN LEFT",
+        "phase": 0.5,
+        "currentCycle": 0.5,
+        "cycles": {
+          "flow": 0,
+          "boxing": 0,
+          "arrow": 0.5,
+          "stance": 0
+        },
+        "durations": {
+          "flow": 2400,
+          "boxing": 2400,
+          "arrow": 600,
+          "stance": 1000
+        },
+        "playing": false,
+        "textOnCue": true,
+        "labelLayout": {
+          "text": "TURN LEFT",
+          "fontSize": 0.66,
+          "textWidth": 3.645263671875,
+          "scale": 1,
+          "box": {
+            "x": -2.6,
+            "y": -2.45,
+            "width": 5.2,
+            "height": 0.9
+          },
+          "ink": "#ffffff",
+          "backing": null,
+          "outline": "#05080c",
+          "outlineWidth": 0.09
+        },
+        "pose": {
+          "phase": 0.5,
+          "direction": -1,
+          "travel": 1,
+          "x": -0.65
+        },
+        "flowPose": null,
+        "boxingPose": null,
+        "stancePose": null,
+        "arrowTravel": 1,
+        "planeZ": -20.2,
+        "farthestNoteZ": -16
+      },
+      "nativeInkComparison": {
+        "changedPixels": 1,
+        "totalPixels": 1048576,
+        "changedPercent": 0.000095367431640625,
+        "maxChannelDelta": 11
+      },
+      "nativeFrameTokens": {
+        "imageSize": [
+          1280,
+          720
+        ],
+        "expectedFieldRGBA": [
+          16,
+          28,
+          44,
+          255
+        ],
+        "exactFieldPixels": 11992,
+        "expectedFrontRimRGB": [
+          37,
+          143,
+          166
+        ],
+        "frontRimPixels": 1515,
+        "frontRimBoundsPx": [
+          569,
+          127,
+          711,
+          268
+        ],
+        "normalHudTopPx": 275,
+        "frontRimClearancePx": 6
+      }
+    },
+    {
+      "kind": "right",
+      "phase": 0.5,
+      "details": {
+        "pose": {
+          "phase": 0.5,
+          "direction": 1,
+          "travel": 1,
+          "x": 0.65
+        },
+        "label": {
+          "text": "TURN RIGHT",
+          "fontSize": 0.66,
+          "textWidth": 4.04644775390625,
+          "scale": 1,
+          "box": {
+            "x": -2.6,
+            "y": -2.45,
+            "width": 5.2,
+            "height": 0.9
+          },
+          "ink": "#ffffff",
+          "backing": null,
+          "outline": "#05080c",
+          "outlineWidth": 0.09
+        }
+      },
+      "referenceTextTokens": {
+        "text": "TURN RIGHT",
+        "font": "bold 0.66px Arial, sans-serif",
+        "fill": "#ffffff",
+        "outline": "#05080c",
+        "outlineWidth": 0.09000000357627869,
+        "align": "center",
+        "baseline": "middle",
+        "transform": [
+          128,
+          0,
+          0,
+          0,
+          0,
+          128,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          512,
+          512,
+          0,
+          1
+        ]
+      },
+      "frame": {
+        "theme": "aqua",
+        "state": "right",
+        "label": "TURN RIGHT",
+        "phase": 0.5,
+        "currentCycle": 0.5,
+        "cycles": {
+          "flow": 0,
+          "boxing": 0,
+          "arrow": 0.5,
+          "stance": 0
+        },
+        "durations": {
+          "flow": 2400,
+          "boxing": 2400,
+          "arrow": 600,
+          "stance": 1000
+        },
+        "playing": false,
+        "textOnCue": true,
+        "labelLayout": {
+          "text": "TURN RIGHT",
+          "fontSize": 0.66,
+          "textWidth": 4.04644775390625,
+          "scale": 1,
+          "box": {
+            "x": -2.6,
+            "y": -2.45,
+            "width": 5.2,
+            "height": 0.9
+          },
+          "ink": "#ffffff",
+          "backing": null,
+          "outline": "#05080c",
+          "outlineWidth": 0.09
+        },
+        "pose": {
+          "phase": 0.5,
+          "direction": 1,
+          "travel": 1,
+          "x": 0.65
+        },
+        "flowPose": null,
+        "boxingPose": null,
+        "stancePose": null,
+        "arrowTravel": 1,
+        "planeZ": -20.2,
+        "farthestNoteZ": -16
+      },
+      "nativeInkComparison": {
+        "changedPixels": 0,
+        "totalPixels": 1048576,
+        "changedPercent": 0,
+        "maxChannelDelta": 0
+      },
+      "nativeFrameTokens": {
+        "imageSize": [
+          1280,
+          720
+        ],
+        "expectedFieldRGBA": [
+          16,
+          28,
+          44,
+          255
+        ],
+        "exactFieldPixels": 11920,
+        "expectedFrontRimRGB": [
+          37,
+          143,
+          166
+        ],
+        "frontRimPixels": 1515,
+        "frontRimBoundsPx": [
+          569,
+          127,
+          711,
+          268
+        ],
+        "normalHudTopPx": 275,
+        "frontRimClearancePx": 6
+      }
+    },
+    {
+      "kind": "stance",
+      "phase": 0.25,
+      "details": {
+        "pose": {
+          "phase": 0.25,
+          "left": {
+            "x": -0.91,
+            "y": 0.36,
+            "angle": 0
+          },
+          "right": {
+            "x": 0.91,
+            "y": -0.36,
+            "angle": -0.16
+          }
+        },
+        "label": {
+          "text": "SWITCH STANCE",
+          "fontSize": 0.5967278870193933,
+          "textWidth": 4.7738037109375,
+          "scale": 1,
+          "box": {
+            "x": -2.6,
+            "y": -2.45,
+            "width": 5.2,
+            "height": 0.9
+          },
+          "ink": "#ffffff",
+          "backing": null,
+          "outline": "#05080c",
+          "outlineWidth": 0.09
+        }
+      },
+      "referenceTextTokens": {
+        "text": "SWITCH STANCE",
+        "font": "bold 0.596728px Arial, sans-serif",
+        "fill": "#ffffff",
+        "outline": "#05080c",
+        "outlineWidth": 0.09000000357627869,
+        "align": "center",
+        "baseline": "middle",
+        "transform": [
+          128,
+          0,
+          0,
+          0,
+          0,
+          128,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          512,
+          512,
+          0,
+          1
+        ]
+      },
+      "frame": {
+        "theme": "aqua",
+        "state": "stance",
+        "label": "SWITCH STANCE",
+        "phase": 0.25000000000000006,
+        "currentCycle": 0.16666666666666669,
+        "cycles": {
+          "flow": 0,
+          "boxing": 0,
+          "arrow": 0,
+          "stance": 0.16666666666666669
+        },
+        "durations": {
+          "flow": 2400,
+          "boxing": 2400,
+          "arrow": 600,
+          "stance": 1000
+        },
+        "playing": false,
+        "textOnCue": true,
+        "labelLayout": {
+          "text": "SWITCH STANCE",
+          "fontSize": 0.5967278870193933,
+          "textWidth": 4.7738037109375,
+          "scale": 1,
+          "box": {
+            "x": -2.6,
+            "y": -2.45,
+            "width": 5.2,
+            "height": 0.9
+          },
+          "ink": "#ffffff",
+          "backing": null,
+          "outline": "#05080c",
+          "outlineWidth": 0.09
+        },
+        "pose": {
+          "phase": 0.25000000000000006,
+          "left": {
+            "x": -0.91,
+            "y": 0.35999999999999993,
+            "angle": 0
+          },
+          "right": {
+            "x": 0.91,
+            "y": -0.35999999999999993,
+            "angle": -0.15999999999999998
+          }
+        },
+        "flowPose": null,
+        "boxingPose": null,
+        "stancePose": {
+          "phase": 0.25000000000000006,
+          "left": {
+            "x": -0.91,
+            "y": 0.35999999999999993,
+            "angle": 0
+          },
+          "right": {
+            "x": 0.91,
+            "y": -0.35999999999999993,
+            "angle": -0.15999999999999998
+          }
+        },
+        "arrowTravel": null,
+        "planeZ": -20.2,
+        "farthestNoteZ": -16
+      },
+      "nativeInkComparison": {
+        "changedPixels": 510,
+        "totalPixels": 1048576,
+        "changedPercent": 0.04863739013671875,
+        "maxChannelDelta": 255
+      },
+      "nativeFrameTokens": {
+        "imageSize": [
+          1280,
+          720
+        ],
+        "expectedFieldRGBA": [
+          16,
+          28,
+          44,
+          255
+        ],
+        "exactFieldPixels": 11766,
+        "expectedFrontRimRGB": [
+          37,
+          143,
+          166
+        ],
+        "frontRimPixels": 1515,
+        "frontRimBoundsPx": [
+          569,
+          127,
+          711,
+          268
+        ],
+        "normalHudTopPx": 275,
+        "frontRimClearancePx": 6
+      }
+    }
+  ]
+}
