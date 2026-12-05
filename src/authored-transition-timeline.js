@@ -15,15 +15,16 @@
  * default 2400ms mode / 600ms arrow animation runs once and holds to that end.
  * Null means no loaded authored plan; it produces the ordinary forward Flow state.
  * @param {AuthoredAnnotations|null} annotations
+ * @param {{mode:'mixed'|null,direction:'ninety'|'full-circle'|null,initialMode?:'flow'|'boxing'}} [selection]
  */
-export function createAuthoredTransitionTimeline(annotations) {
+export function createAuthoredTransitionTimeline(annotations, selection = { mode: 'mixed', direction: 'ninety' }) {
   if (annotations !== null && (annotations.schema !== 'aerobeat.musical-variants' || !((annotations.schemaVersion === 2 && annotations.plannerVersion === '2.0.0') || (annotations.schemaVersion === 3 && annotations.plannerVersion === '3.0.0')))) throw new TypeError('Unsupported authored transition annotations');
   const durationMs = annotations?.durationMs ?? 0;
   if (!nonnegative(durationMs)) throw new TypeError('Invalid authored duration');
-  const mixed = annotations?.plans.find(plan => plan.variant === 'mixed');
-  const ninety = annotations?.plans.find(plan => plan.variant === 'ninety');
-  const initialMode = mode(mixed?.initialState.mode ?? 'flow');
-  const initialHeading = heading(ninety?.initialState ?? { clockPosition: 12, headingDegrees: 0 });
+  const mixed = selection.mode === null ? null : annotations?.plans.find(plan => plan.variant === selection.mode);
+  const headingPlan = selection.direction === null ? null : annotations?.plans.find(plan => plan.variant === selection.direction);
+  const initialMode = mode(mixed?.initialState.mode ?? selection.initialMode ?? 'flow');
+  const initialHeading = heading(headingPlan?.initialState ?? { clockPosition: 12, headingDegrees: 0 });
   /** @type {RendererCue[]} */
   const cues = [];
   let previousMode = initialMode;
@@ -35,7 +36,7 @@ export function createAuthoredTransitionTimeline(annotations) {
     return Object.freeze({ cutTimeMs: cut.cutTimeMs, mode: next });
   });
   let previousHeading = initialHeading;
-  const headingTransitions = (ninety?.transitions ?? []).map(cut => {
+  const headingTransitions = (headingPlan?.transitions ?? []).map(cut => {
     checkCut(cut, durationMs);
     const next = heading(cut.state);
     // The authored clock is clockwise: 12=0, 1=30, ... 11=330.

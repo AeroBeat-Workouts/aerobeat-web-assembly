@@ -4,9 +4,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createAeroGameplaySessionCoordinator } from '@aerobeat/web-gameplay';
+import { createAeroGameplaySessionCoordinator, createAeroPrototypeProfileRegistry } from '@aerobeat/web-gameplay';
 import { isResolvedEquipmentPose } from '@aerobeat/web-contracts';
-import { authoredContentAt, authoredFrameSongMs } from '../src/authored-transition-runtime.js';
+import { authoredContentAt, authoredFrameSongMs, normalizeAuthoredTransitionSelection, assertAuthoredTransitionInput, authoredTransitionCapabilities } from '../src/authored-transition-runtime.js';
+import { gameplayFlowColliderSettings, gameplayBoxingColliderSettings } from '../src/gameplay-visual-runtime.js';
+import { defaultAeroGameSetupSnapshot } from '../src/game-setup-coordinator.js';
 import { createAuthoredTransitionTimeline, authoredTransitionStateAt, authoredXrLaneState } from '../src/authored-transition-timeline.js';
 import { activeWorkoutHand } from '../src/workout-modifiers.js';
 import { gameplayRulesetIds, flowGameplayRulesetIds, boxingGameplayRulesetIds } from '../src/gameplay-mode-selection.js';
@@ -90,6 +92,71 @@ function harness(t) {
   for (const name of ['authoredTransitionsForContent', 'authoredSessionAt', 'authoredXrCalibrationForFrame', 'equipmentModeForSession', 'resolveEquipmentPoses', 'xrPlayFrame', 'renderGameplay']) host[name] = method(name, imports);
   return { host, graph, game, body, grips, head, samples, rigs, renders, calibrationId };
 }
+
+test('production configure paths clear previous heading and Mixed state on the next run', t => {
+  const { host, graph, game } = harness(t);
+  const prepared = host.preparedAuthoredTransitions;
+  graph.profiles = createAeroPrototypeProfileRegistry();
+  graph.audio = { getStatus: () => ({ state: 'empty' }) };
+  host.applyGameSetup = () => {};
+  host.selectedScoringClockMinimum = () => undefined;
+  host.configureAuthoredTransitionGameplay = method('configureAuthoredTransitionGameplay', { gameplayFlowColliderSettings, gameplayBoxingColliderSettings, VISUAL_TEST_CONTENT_OPTIONS: { purpose: 'visual_test' } });
+  const setup = { ...defaultAeroGameSetupSnapshot, kneeStrikesEnabled: false };
+  game.seekTo(18000);
+  assert.equal(game.getSnapshot().authoredHeadingPlan.currentState.headingDegrees, 330);
+  host.configureAuthoredTransitionGameplay({ ...prepared, initial: prepared.flow, modePlan, headingPlan: null }, 'play', setup);
+  assert.equal(game.getSnapshot().authoredHeadingPlan, null, 'Mixed-forward clears outgoing heading using native configure semantics');
+  assert.equal(game.getSnapshot().authoredModePlan.currentMode, 'flow');
+  host.configureAuthoredTransitionGameplay({ ...prepared, initial: prepared.boxing, modePlan: null, headingPlan }, 'play', setup);
+  assert.equal(game.getSnapshot().authoredModePlan, null, 'standalone heading uses normal content configure');
+  assert.equal(game.getSnapshot().selectedVariant.mode, 'boxing');
+  assert.equal(host.activeGameplayConfiguration.selectedVariant.mode, 'boxing');
+  game.seekTo(18000);
+  assert.equal(game.getSnapshot().authoredHeadingPlan.currentState.headingDegrees, 330);
+  host.configureAuthoredTransitionGameplay({ ...prepared, initial: prepared.flow, modePlan, headingPlan }, 'play', setup);
+  assert.equal(game.getSnapshot().selectedVariant.mode, 'flow');
+  assert.equal(game.getSnapshot().authoredHeadingPlan.currentState.headingDegrees, 0);
+  game.configureContent(prepared.boxing);
+  assert.equal(game.getSnapshot().authoredModePlan, null);
+  assert.equal(game.getSnapshot().authoredHeadingPlan, null, 'ordinary next content clears both states without invented reset API');
+});
+
+test('production selection getter/setter keep package binding, both lock checks, ownership and null reset', async () => {
+  let locked = false, owned = true, queued;
+  const selection = { packageId: 'selection-fixture', mode: 'mixed', direction: null };
+  const cues = [];
+  const graph = { content: { getSnapshot: () => ({ state: 'ready', packageId: selection.packageId, variants: [] }), getMusicalVariants: () => null }, renderer: { setTransitionCueTimeline: value => cues.push(value) } };
+  const host = { graph, authoredTransitionSelection: null, assertConnected() {}, getWorkoutModifiersSnapshot: () => ({ locked }), isLifecycleIntentOwner: () => owned,
+    enqueueLifecycleIntent: (name, callback) => { queued = () => callback({ graph }); return Promise.resolve('queued'); } };
+  host.setAuthoredTransitionSelection = method('setAuthoredTransitionSelection', { normalizeAuthoredTransitionSelection });
+  host.getAuthoredTransitionSnapshot = method('getAuthoredTransitionSnapshot', { authoredTransitionCapabilities });
+  locked = true;
+  await assert.rejects(() => host.setAuthoredTransitionSelection(selection), /locked/);
+  assert.equal(queued, undefined, 'first lock check rejects before queueing');
+  locked = false;
+  await host.setAuthoredTransitionSelection(selection);
+  locked = true;
+  await assert.rejects(queued, /locked/);
+  assert.equal(host.authoredTransitionSelection, null, 'queued lock rejects atomically');
+  locked = false;
+  await host.setAuthoredTransitionSelection(selection); owned = false; await queued();
+  assert.equal(host.authoredTransitionSelection, null, 'superseded owner does not mutate selection');
+  owned = true; await host.setAuthoredTransitionSelection(selection); await queued();
+  assert.deepEqual(host.getAuthoredTransitionSnapshot().selection, selection);
+  assert.equal(host.getAuthoredTransitionSnapshot().locked, false);
+  locked = true; assert.equal(host.getAuthoredTransitionSnapshot().locked, true); locked = false;
+  await host.setAuthoredTransitionSelection(null); await queued();
+  assert.equal(host.getAuthoredTransitionSnapshot().selection, null);
+  assert.equal(host.preparedAuthoredTransitions, null); assert.deepEqual(cues.at(-1), []);
+});
+
+test('production Start rejects webcam heading before any resource or content operation', async () => {
+  const host = { assertConnected() {}, authoredTransitionSelection: { packageId: 'camera-reject', mode: null, direction: 'ninety' }, graph: { content: { getSnapshot: () => ({ packageId: 'camera-reject' }) } },
+    ensureOwnSurface() { assert.fail('invalid input touched surface'); }, clearRecordedTest() { assert.fail('invalid input touched recorded content'); }, enqueueLifecycleIntent() { assert.fail('invalid input entered resource lifecycle'); } };
+  const start = method('startSession', { assertAuthoredTransitionInput });
+  await assert.rejects(() => start.call(host, 'play', { input: 'camera' }), /requires VR/);
+  await assert.rejects(() => start.call(host, 'visual_test'), /requires VR/);
+});
 
 test('actual paused render bridge rebuilds native gear across forward/backward mode and absolute-heading seeks', t => {
   const h = harness(t), { host, graph, game } = h;

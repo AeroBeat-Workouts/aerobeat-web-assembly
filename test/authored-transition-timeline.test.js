@@ -18,6 +18,29 @@ function annotations() {
   };
 }
 
+test('independent timeline compilation uses only chosen plans and the actual base mode', () => {
+  for (const schemaVersion of [2, 3]) {
+    const source = annotations(); source.schemaVersion = schemaVersion; source.plannerVersion = `${schemaVersion}.0.0`;
+    if (schemaVersion === 2) delete source.stanceActions;
+    const mixed = createAuthoredTransitionTimeline(source, { mode: 'mixed', direction: null, initialMode: 'boxing' });
+    assert.equal(mixed.initialMode, 'flow', 'selected Mixed plan owns its initial mode');
+    assert.deepEqual(mixed.headingTransitions, []);
+    assert.ok(mixed.cues.every(cue => !['left', 'right'].includes(cue.kind)));
+    assert.equal(authoredTransitionStateAt(mixed, 7000).headingDegrees, 0);
+    for (const initialMode of ['flow', 'boxing']) {
+      const heading = createAuthoredTransitionTimeline(source, { mode: null, direction: 'ninety', initialMode });
+      assert.deepEqual(heading.modeTransitions, []);
+      assert.ok(heading.cues.every(cue => !['flow', 'boxing'].includes(cue.kind)));
+      assert.equal(authoredTransitionStateAt(heading, 7000).mode, initialMode);
+      assert.equal(authoredTransitionStateAt(heading, 7000).headingDegrees, 330);
+    }
+    source.plans[1].transitions = [];
+    const safe = createAuthoredTransitionTimeline(source, { mode: null, direction: 'ninety', initialMode: 'boxing' });
+    assert.deepEqual(safe.headingTransitions, [], 'empty safe plan does not fabricate turns');
+    assert.ok(safe.cues.every(cue => cue.kind === 'stance'));
+  }
+});
+
 test('maps actual v3 Mixed, ninety and stance fields to sorted native renderer cues', () => {
   const source = annotations(), before = structuredClone(source);
   const timeline = createAuthoredTransitionTimeline(source);

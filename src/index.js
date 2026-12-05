@@ -17,7 +17,7 @@ import {
 import { boxingTargetHeightWorldY, canonicalPrototypeProfileJson } from "@aerobeat/web-gameplay";
 import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web-content";
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "./knee-hand-sequence-runtime.js";
-import { normalizeAuthoredTransitionSelection, prepareAuthoredTransitionContent, authoredContentAt, authoredRenderEventsAt, authoredFrameSongMs } from "./authored-transition-runtime.js";
+import { normalizeAuthoredTransitionSelection, prepareAuthoredTransitionContent, authoredContentAt, authoredRenderEventsAt, authoredFrameSongMs, assertAuthoredTransitionInput, authoredTransitionCapabilities } from "./authored-transition-runtime.js";
 import { authoredTransitionStateAt, authoredXrLaneState } from "./authored-transition-timeline.js";
 import { sha256Hex } from "@aerobeat/web-hash";
 import { createTestPresentationConfig, defaultGameplayCameraPose, defaultTestPresentationConfig, gameplayCameraPoseBounds, gameplayWorldGrid, maximumTestPresentationConfigBytes, normalizeGameplayCameraPose, normalizeTestPresentationConfig, parseTestPresentationConfig, serializeTestPresentationConfig, testPresentationConfigArtifactFilename, testPresentationConfigArtifactMimeType } from "@aerobeat/web-renderer";
@@ -261,6 +261,12 @@ export class AeroGame extends HTMLElement {
     return bound;
   }
 
+  /** Read-only loaded capabilities and package-matching next-run selection. */
+  getAuthoredTransitionSnapshot() {
+    this.assertConnected();
+    return authoredTransitionCapabilities(this.graph.content, this.authoredTransitionSelection, this.getWorkoutModifiersSnapshot().locked);
+  }
+
   /** Explicit package-bound next-run selection; annotations alone do not enable it. */
   async setAuthoredTransitionSelection(value) {
     const selection = normalizeAuthoredTransitionSelection(value);
@@ -329,15 +335,18 @@ export class AeroGame extends HTMLElement {
     const graph = this.graph, scoring = graph.profiles.getActive("between_run_ruleset");
     const configure = (content) => ({ packageId: content.packageId, selectedVariant: content.selectedVariant, resolvedEvents: content.resolvedEvents, profileIdentity: scoring.identity, scoringSettings: scoring.settings, obstaclesEnabled: setup.obstaclesEnabled,
       ...(content.selectedVariant.mode === "flow" ? { flowColliderSettings: gameplayFlowColliderSettings(setup) } : { boxingColliderSettings: gameplayBoxingColliderSettings(setup) }) });
-    const flowConfiguration = configure(prepared.flow), boxingConfiguration = configure(prepared.boxing);
+    const initialConfiguration = configure(prepared.initial);
     this.activeSessionSetup = setup;
     this.applyGameSetup(graph, setup);
     const previous = graph.gameplay.getSnapshot().session;
     if (!["idle", "calibrating", "completed"].includes(previous.state)) graph.gameplay.stop(Math.max(performance.now(), Number(previous.timestampMs ?? 0)));
-    graph.gameplay.configureAuthoredModePlan({ plan: prepared.modePlan, flowConfiguration, boxingConfiguration, equipmentConfigIdentities: { flow: this.equipmentConfigIdentity, boxing: this.equipmentConfigIdentity } }, purpose === "visual_test" ? VISUAL_TEST_CONTENT_OPTIONS : undefined);
-    graph.gameplay.configureAuthoredHeadingPlan(prepared.headingPlan);
-    this.activeGameplayConfiguration = flowConfiguration;
-    for (const content of [prepared.flow, prepared.boxing]) {
+    const options = purpose === "visual_test" ? VISUAL_TEST_CONTENT_OPTIONS : undefined;
+    // Both existing SDK configure paths clear the prior run's mode and heading.
+    if (prepared.modePlan) graph.gameplay.configureAuthoredModePlan({ plan: prepared.modePlan, flowConfiguration: configure(prepared.flow), boxingConfiguration: configure(prepared.boxing), equipmentConfigIdentities: { flow: this.equipmentConfigIdentity, boxing: this.equipmentConfigIdentity } }, options);
+    else graph.gameplay.configureContent(initialConfiguration, options);
+    if (prepared.headingPlan) graph.gameplay.configureAuthoredHeadingPlan(prepared.headingPlan);
+    this.activeGameplayConfiguration = initialConfiguration;
+    for (const content of prepared.modePlan ? [prepared.flow, prepared.boxing] : [prepared.initial]) {
       const minimum = this.selectedScoringClockMinimum(content, setup);
       if (minimum !== undefined && ["ready", "playing", "paused", "stopped"].includes(graph.audio.getStatus().state) && graph.audio.getSource()?.id === `${prepared.packageId}:audio`) graph.audio.ensureMinimumDurationSeconds(minimum);
     }
@@ -828,6 +837,7 @@ export class AeroGame extends HTMLElement {
   async startSession(purpose, options = {}) {
     const xrInput = purpose === "play" && options.input === "xr";
     this.assertConnected();
+    if (this.authoredTransitionSelection?.packageId === this.graph.content.getSnapshot().packageId) assertAuthoredTransitionInput(this.authoredTransitionSelection, xrInput);
     if (!this.hostedVr && !this.hostedFlat) this.ensureOwnSurface();
     if (purpose !== "play" && purpose !== "visual_test") throw new TypeError("Session purpose is invalid");
     if (this.recordedTestPlayback) { this.recordedTestPlayback.pause(performance.now()); this.stopFrameLoop(); }
@@ -864,6 +874,7 @@ export class AeroGame extends HTMLElement {
         await previousTerminalTail;
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         if (options.requireDownloaded === true && !this.selectedDownloadedContentPlayable()) throw new Error("Download Music first.");
+        if (this.authoredTransitionSelection?.packageId === graph.content.getSnapshot().packageId) assertAuthoredTransitionInput(this.authoredTransitionSelection, xrInput);
         const contentPlayable = playableContent(graph.content.getSnapshot());
         this.stopFrameLoop(); this.detachPrivateCameraPresentation();
         await Promise.allSettled([graph.audio.stop(), graph.cv.stop()]);
@@ -879,7 +890,8 @@ export class AeroGame extends HTMLElement {
         if (contentPlayable) {
           const contentBeforeStart = graph.content.getSnapshot(), selected = contentBeforeStart.selectedVariant;
           if (selected?.variantId) {
-            const preferred = !this.recordedTestPrepared && (isBoxingColliderRulesetId(selected.rulesetId))
+            const headingOnly = this.authoredTransitionSelection?.packageId === contentBeforeStart.packageId && this.authoredTransitionSelection.mode === null;
+            const preferred = !headingOnly && !this.recordedTestPrepared && (isBoxingColliderRulesetId(selected.rulesetId))
               ? preferredBoxingColliderVariant(contentBeforeStart.variants, xrInput) ?? selected // Controller chart density is independent of upper-body knee actions.
               : selected;
             if (preferred.rulesetId === "boxing_collider_knee_v1") throw new Error("Legacy leg-knee charts are no longer supported. Prepare a new chart.");

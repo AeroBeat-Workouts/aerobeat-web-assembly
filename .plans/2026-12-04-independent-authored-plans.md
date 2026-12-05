@@ -6,6 +6,10 @@ Coordinator43415 approved this engine-only prerequisite on Dec4 at22:16ET (reply
 
 Work in this owning engine worktree, starting clean at b22f25fd. Do not touch the separate menu integration tree, public015 or frozen test candidates. Integration4672642e owns normal controls on menu-integration/a6daa24c+ and is busy with run48/build38. Layouts81394790 must obtain Derrick's approval for any visible placement or wording. This slice introduces no visible UI, artwork or camera/body/world change.
 
+## Observed SDK prerequisite
+
+The current SDK7a8d3a92 accepts only ninety. C4 explicitly approved extending Lead71's owned `.mixed-engine-gameplay` branch at22:27ET. Owning SDK task `aerobeat-web-gameplay-a6t` and plan `.plans/2026-12-04-full-circle-heading.md` cover canonical `full-circle` through the existing coordinator, complete12 adjacent steps, unchanged safety/locks/reset and existing regressions. Its before-code checkpoint is c5c3097. Assembly .17 must consume the actual completed SDK pin before advertising360; do not keep a misleading capability or alias a full-circle plan into ninety. Other12 dependencies and renderer88 remain frozen.
+
 ## Smallest runtime change
 
 1. Keep one package-bound selection with the same three explicit fields. Allow mode and direction to be independently off with null. Mixed-only is valid on either input. A selected90 or360 plan is VR-only; use the existing loaded plan identifiers rather than aliases. Whole selection null still means ordinary play. Reject malformed values and an object that selects nothing. Existing Mixed+ninety callers remain valid.
@@ -19,6 +23,12 @@ Work in this owning engine worktree, starting clean at b22f25fd. Do not touch th
 Commit/push this checkpoint before code. Use one bounded ordinary coder pass in existing helpers/index, focused existing regression scripts and README. No Git writes by worker. Parent reviews and runs relevant registered source tests, type/import checks and the unchanged normal exact-pin build. Source tests cover all independent combinations, actual selected stream, missing plans/charts, wrong package, webcam-direction rejection before resource acquisition, locks, null reset and unchanged existing combined selection. Keep tests in existing machinery; no new framework or speculative gate.
 
 Then parent uses the existing actual-build driver and assigned hardware slice for the smallest affected product check: independent Mixed-forward playback, independent VR heading behavior and unchanged combined behavior/transport. Reuse existing genuine controller swing helpers for scoring when applicable; do not inject scores, advance a fake clock or force calibration. Webcam evidence must be a normal camera Play journey with an existing controlled fixture, explicitly not physical. If that boundary is unavailable, record the exact gap rather than simulate acceptance. Do not rerun completed .15 HUD/fidelity checks or unrelated public/backend checks.
+
+## Source result22:42ET
+
+Product worker completed the existing runtime/timeline/index, three existing test files and README. Same three-field API now accepts independent null axes and canonical full-circle, with one frozen getAuthoredTransitionSnapshot getter. SDK dependency is now implemented in the owning source, not aliased or probed; final build must pin it. Existing native driver gained only optional mixed-forward and boxing-ninety profiles, preserving default combined selection and strict existing fixture/GPU/lifecycle assertions. No UI was added.
+
+Focused source regressions35/35 and registered JSDoc/import/component/docs/syntax checks passed. An additional preservation run initially could not resolve declared @aerobeat/web-input because its direct local test alias was absent. Parent observed that exact missing link, restored only the alias to existing unchanged frozen2eb22ab6 in the new candidate, and reran the affected modifier/equipment/recorded-Test suites:46/46,zero skips,exit0. No dependency promotion or product workaround. SDK full source checks passed separately. Product and driver source changes reviewed; coherent exact-pin build and actual independent profiles remain next. No acceptance promotion.
 
 ## Handoff and remaining acceptance
 
