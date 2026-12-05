@@ -7,15 +7,43 @@ export async function installGhostXrRecordingDriver(game) {
     const yawQ = yaw => [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
     const mul = (a, b) => [a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1], a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0], a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3], a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
     const pitchQ = deg => { const h=deg*Math.PI/360; return [Math.sin(h),0,0,Math.cos(h)]; };
+    const normal=v=>{const n=Math.hypot(...v);return v.map(x=>x/n);};
+    const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+    const turn=(v,a,t)=>{const c=Math.cos(t),s=Math.sin(t),d=v.reduce((n,x,i)=>n+x*a[i],0),k=cross(a,v);return v.map((x,i)=>x*c+k[i]*s+a[i]*d*(1-c));};
+    // Controller forward is -Z. This changes its true rotation, not saved data.
+    const gripQ=v=>v[2]>.999999?[0,1,0,0]:normal([v[1],-v[0],0,1-v[2]]);
+    const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+    const blendQ=(a,b,t)=>{const sign=a.reduce((n,x,i)=>n+x*b[i],0)<0?-1:1;return normal(a.map((x,i)=>x+(sign*b[i]-x)*t));};
     const device=window.__xrDevice, baseHead={x:device.position.x,y:device.position.y,z:device.position.z};
     let between=0, now=0;
-    const pose = (hand,jx,jy) => {
-      const c=g.xrPresentation?.calibration; if(!c)return;
-      const right=(jx-1.5)*c.cellMetres, up=c.shoulderHeightM+(jy-1)*c.cellMetres, f=c.hitPlaneDistanceM, sn=Math.sin(c.facingYawRad), co=Math.cos(c.facingYawRad), d=device.controllers[hand];
-      d.position.set(c.bodyCentreM.x+right*co-f*sn,up,c.bodyCentreM.z-right*sn-f*co);
-      // Original 60-degree scoring grip, with smooth modest rotations ONLY outside
-      // all scoring windows. Smoothstep returns to exactly the scoring grip early.
-      d.quaternion.set(...mul(yawQ(c.facingYawRad+between*.18*Math.sin(now/1700+(hand==='left'?0:1))),pitchQ(60+between*14*Math.sin(now/1300))));
+    const put = (hand,p,q) => {
+      const c=g.xrPresentation?.calibration;if(!c)return;
+      const sn=Math.sin(c.facingYawRad),co=Math.cos(c.facingYawRad),d=device.controllers[hand];
+      d.position.set(c.bodyCentreM.x+p[0]*co+p[2]*sn,p[1],c.bodyCentreM.z-p[0]*sn+p[2]*co);
+      d.quaternion.set(...mul(yawQ(c.facingYawRad),q));
+    };
+    const rest = hand => {
+      const c=g.xrPresentation.calibration,side=hand==='left'?-1:1;
+      return {p:[side*.24,c.shoulderHeightM-.25,-.32],q:gripQ(normal([side*.08,-.25,-1]))};
+    };
+    const flowCut = (hand,event,previous,next) => {
+      const c=g.xrPresentation.calibration,b=event.authoredBeat,r=rest(hand);
+      const direction=DIRS[typeof b.direction==='number'?NAMES[b.direction]:b.direction]??DIRS.down;
+      const cut=[direction[0],direction[1],0],col=b.placement%4,row=Math.floor(b.placement/4);
+      const target=[(col-1.5)*c.cellMetres,c.shoulderHeightM+(1-row)*c.cellMetres,-c.hitPlaneDistanceM];
+      const aim=normal(target.map((x,i)=>x-r.p[i])),axis=normal(cross(aim,cut));
+      const room=Math.min(previous?event.centerTimestampMs-previous.centerTimestampMs:1e9,next?next.centerTimestampMs-event.centerTimestampMs:1e9);
+      const duration=Math.max(90,Math.min(520,room*.55)),ramp=Math.min(240,Math.max(1,(room-duration)/2));
+      const progress=Math.max(0,Math.min(1,(now-event.centerTimestampMs)/duration+.5)),angle=(smooth(progress)-.5)*110*Math.PI/180;
+      const forward=turn(aim,axis,angle);
+      // Aim a point .82m along the actual 1m blade through the note at mid-cut.
+      // Unlike R2, the controller is not placed at the .9m hit plane itself.
+      const centre=target.map((x,i)=>x-aim[i]*.82);
+      const arc=centre.map((x,i)=>x+cut[i]*Math.sin(angle)*.13+aim[i]*(Math.cos(angle)-1)*.05);
+      const approach=smooth((now-(event.centerTimestampMs-duration/2-ramp))/ramp);
+      const recovery=1-smooth((now-(event.centerTimestampMs+duration/2))/ramp),weight=approach*recovery;
+      // Fit preparation/recovery between notes, without a truncated-pose teleport.
+      put(hand,r.p.map((x,i)=>x+(arc[i]-x)*weight),blendQ(r.q,gripQ(forward),weight));
     };
     let cacheSource=null, byHand={left:[],right:[]}, scoreTimes=[];
     const motions=new Map(); let frameMs=0,lastPoses=null,lastPoseMs=null;
@@ -34,15 +62,16 @@ export async function installGhostXrRecordingDriver(game) {
       now=g.graph.audio.getClockSnapshot().positionSeconds*1000;
       const nearest=scoreTimes.reduce((d,t)=>Math.min(d,Math.abs(t-now)),Infinity);
       const v=Math.max(0,Math.min(1,(nearest-450)/550));between=v*v*(3-2*v);
-      // At most 3cm translation / 5deg yaw / 3deg pitch, back at neutral before
-      // a scoring trajectory. Calibration, bounds and safety remain untouched.
-      device.position.set(baseHead.x+between*.03*Math.sin(now/1800),baseHead.y+between*.015*Math.sin(now/2100),baseHead.z+between*.025*Math.sin(now/1600));
-      device.quaternion.set(...mul(yawQ(between*.087*Math.sin(now/2000)),pitchQ(between*3*Math.sin(now/1500))));
+      // Coordinated modest lean remains present THROUGH cuts, not only rests.
+      // These are actual simulated device poses; calibration/scoring stay normal.
+      device.position.set(baseHead.x+.065*Math.sin(now/1800),baseHead.y-.025*(1+Math.sin(now/1300)),baseHead.z+.045*Math.sin(now/1600));
+      device.quaternion.set(...mul(yawQ(.11*Math.sin(now/2000)),pitchQ(5*Math.sin(now/1500))));
       const poses=g.currentEquipmentPoses;
       if(poses&&poses!==lastPoses){if(lastPoseMs!==null&&now>lastPoseMs&&now-lastPoseMs<400)frameMs=frameMs?frameMs*.9+(now-lastPoseMs)*.1:now-lastPoseMs;lastPoses=poses;lastPoseMs=now;}
       for(const hand of ['left','right']){
-        const list=byHand[hand],i=list.findIndex(e=>e.centerTimestampMs+200>=now),e=i>=0?list[i]:null;
-        if(!e){pose(hand,hand==='left'?-.6:3.6,-.7);continue;}
+        const list=byHand[hand],flow=list[0]?.authoredBeat?.type==='note';
+        const i=flow?list.findIndex((e,j)=>j===list.length-1||now<=(e.centerTimestampMs+list[j+1].centerTimestampMs)/2):list.findIndex(e=>e.centerTimestampMs+200>=now),e=i>=0?list[i]:null;
+        if(!e){const r=rest(hand);put(hand,r.p,r.q);continue;}
         const b=e.authoredBeat;
         if(b.type!=='note'){
           const c=g.xrPresentation.calibration,kin=window.__vrBoxing;let plan=motions.get(e);
@@ -55,9 +84,7 @@ export async function installGhostXrRecordingDriver(game) {
           d.position.set(c.bodyCentreM.x+r*co-f*sn,grip.position.y,c.bodyCentreM.z-r*sn-f*co);
           d.quaternion.set(...mul(mul(yawQ(c.facingYawRad),[grip.orientation.x,grip.orientation.y,grip.orientation.z,grip.orientation.w]),yawQ(between*.18*Math.sin(now/1400))));continue;
         }
-        const col=b.placement%4,row=Math.floor(b.placement/4),dir=DIRS[typeof b.direction==='number'?NAMES[b.direction]:b.direction]??DIRS.down;
-        const prev=list[i-1],next=list[i+1],room=Math.min(prev?e.centerTimestampMs-prev.centerTimestampMs:1e9,next?next.centerTimestampMs-e.centerTimestampMs:1e9),duration=Math.max(140,Math.min(360,room*.8)),length=2.4*duration/360,t=Math.max(0,Math.min(1,(now-(e.centerTimestampMs-duration/2))/duration)),s=(t-.5)*length;
-        pose(hand,col+dir[0]*s,2-row+dir[1]*s);
+        flowCut(hand,e,list[i-1],list[i+1]);
       }
     };
     clearInterval(window.__ghostSwingTimer);window.__ghostSwingTimer=setInterval(tick,4);

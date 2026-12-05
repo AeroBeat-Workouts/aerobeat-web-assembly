@@ -3,7 +3,7 @@
 import { recordedEquipmentPair } from "./play-movement-recording.js";
 import { movementRows } from "./recorded-test-source.js";
 import { xrCaptureFramePoses, xrCaptureEquipmentFrame } from "./xr-capture-replay.js";
-import { createXrCalibration, xrPointToJudge, xrOrientationToJudge, xrRenderEquipmentPoses } from "./xr-equipment-source.js";
+import { createXrCalibration, xrPointToJudge, xrOrientationToJudge, xrRenderEquipmentPoses, xrHalfShoulderWidthM, xrShoulderToEyeRatio } from "./xr-equipment-source.js";
 
 /** Strict per-chart key. A best from another mode/input/rules configuration is never selected. */
 export function ghostBestKey(content, inputKind, setup) {
@@ -63,9 +63,10 @@ export function interpolateGhost(a, b, songMs) {
   const age = songMs - a.time, gap = b ? b.time - a.time : Infinity;
   const opacity = age <= 250 ? 0.65 : 0.65 * Math.max(0, 1 - (age - 250) / 250);
   if (opacity <= 0) return null;
-  if (!b?.frame || gap <= 0 || gap > 250 || a.binding !== b.binding || a.frame.mode !== b.frame.mode) return { ...a.frame, opacity };
+  if (!b?.frame || gap <= 0 || gap > 250 || a.binding !== b.binding || a.frame.mode !== b.frame.mode ||
+      JSON.stringify(a.frame.rig) !== JSON.stringify(b.frame.rig) || a.frame.stance !== b.frame.stance) return { ...a.frame, opacity };
   const t = Math.max(0, Math.min(1, age / gap));
-  return { mode: a.frame.mode, opacity: 0.65,
+  return { ...a.frame, opacity: 0.65,
     head: { ...vector(a.frame.head, b.frame.head, t), ...(a.frame.head.orientation && b.frame.head.orientation ? { orientation: rotation(a.frame.head.orientation, b.frame.head.orientation, t) } : {}) },
     equipmentPoses: a.frame.equipmentPoses.map((pose, i) => ({ ...pose,
       anchor: vector(pose.anchor, b.frame.equipmentPoses[i].anchor, t),
@@ -103,11 +104,14 @@ function source(count, timeAt, frameAt) {
   });
 }
 
-/** Existing calibrated webcam input and final resolved equipment are already in the right source space. */
+/** Existing equipment anchors are calibrated wrists in the mirrored note-grid
+ * plane (x = gridX*4-.5, y = 2.5-gridY*3). Never mirror them a second time.
+ * Only the render copy's Flow rotation changes; positions and recorded rows do not.
+ */
 export function createWebcamGhostSource(capture) {
   const rows = movementRows(capture);
   const timeAt = async i => (await rows.get("ticks", i))[2] * 1000;
-  return source(rows.counts.ticks, timeAt, async i => {
+  const endpointAt = async i => {
     const tick = await rows.get("ticks", i), input = await rows.get("inputs", tick[4]);
     const equipment = await rows.get("equipment", tick[5]);
     const head = (input?.anchors ?? input?.latestEvidence?.anchors ?? []).find(p => p.anchor === "nose" && p.valid === true && p.confidence >= 0.5);
@@ -120,7 +124,43 @@ export function createWebcamGhostSource(capture) {
     const poseTime = Number.isFinite(measuredAt) ? time - Math.max(0, tick[0] - measuredAt) : time;
     return { time: poseTime, binding: `${tick[7]}:${tick[8]}`, frame: { mode: poses[0].mode,
       // Same calibrated top-left athlete grid as the existing equipment projection. Depth is unknown.
-      head: { x: head.x * 4 - 0.5, y: 2.5 - head.y * 3, z: 0, ...(orientation ? { orientation } : {}) }, equipmentPoses: poses } };
+      head: { x: head.x * 4 - 0.5, y: 2.5 - head.y * 3, z: 0, ...(orientation ? { orientation } : {}) },
+      ...(poses[0].mode === "boxing" ? { stance: "orthodox" } : {}), equipmentPoses: poses } };
+  };
+  // One previous endpoint is enough for sequential playback. On a seek, walk
+  // recorded neighbours backwards to the last valid movement, never future or
+  // previous playback history. Existing bounded row/endpoint caches still apply.
+  let previous = null;
+  const neutral = { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 };
+  return source(rows.counts.ticks, timeAt, async i => {
+    const endpoint = await endpointAt(i);
+    if (!endpoint.frame || endpoint.frame.mode !== "flow") return endpoint;
+    const orientations = [null, null];
+    let cursor = endpoint;
+    for (let j = i; j >= 0 && orientations.some(q => !q); j--) {
+      if (previous?.index === j && previous.binding === cursor.binding) {
+        orientations.forEach((q, hand) => { if (!q) orientations[hand] = previous.orientations[hand]; });
+        break;
+      }
+      if (j === 0) break;
+      const prior = await endpointAt(j - 1), dt = cursor.time - prior.time;
+      if (!prior.frame || prior.binding !== cursor.binding || prior.frame.mode !== "flow" || dt < 0 || dt > 250) break;
+      if (dt > 0) orientations.forEach((q, hand) => {
+        if (q) return;
+        const a = prior.frame.equipmentPoses[hand].anchor, b = cursor.frame.equipmentPoses[hand].anchor;
+        const dx = b.x - a.x, dy = b.y - a.y, distance = Math.hypot(dx, dy);
+        // Ignore numerical rest noise. The blade's local +X points along actual
+        // wrist velocity, in WU/s, not shoulder angle or the upcoming chart cut.
+        if (distance > 1e-4 && distance / (dt / 1000) > 1e-3) {
+          const half = Math.atan2(dy, dx) / 2;
+          orientations[hand] = { x: 0, y: 0, z: Math.sin(half), w: Math.cos(half) };
+        }
+      });
+      cursor = prior;
+    }
+    const resolved = orientations.map(q => q ?? neutral);
+    previous = { index: i, binding: endpoint.binding, orientations: resolved };
+    return { ...endpoint, frame: { ...endpoint.frame, equipmentPoses: endpoint.frame.equipmentPoses.map((pose, hand) => ({ ...pose, orientation: resolved[hand] })) } };
   });
 }
 
@@ -131,8 +171,16 @@ export function createXrGhostSource(capture) {
     const frame = xrCaptureEquipmentFrame(capture, i);
     if (!poses.head || !frame) return { time, frame: null };
     const ref = capture.xr(i, "calibration"), calibration = ref >= 0 ? capture.header.objects[ref] : createXrCalibration();
+    // Dimensions bind to standing calibration, never current bobbing head Y.
+    const rig = { eyeHeight: calibration.shoulderHeightM / xrShoulderToEyeRatio / calibration.cellMetres,
+      shoulderWidth: 2 * xrHalfShoulderWidthM / calibration.cellMetres,
+      armLength: (calibration.armSpanM / 2 - xrHalfShoulderWidthM) / calibration.cellMetres };
     return { time, binding: `${ref}:${capture.xr(i, "configIdentity")}`, frame: { mode: frame.equipmentPoses[0].mode,
       head: { ...xrPointToJudge(calibration, poses.head.position), orientation: xrOrientationToJudge(calibration, poses.head.orientation) },
+      ...(ref >= 0 && Object.values(rig).every(v => Number.isFinite(v) && v > 0) ? { rig } : {}),
+      // XR captures have head/grip/hand poses, not tracked feet or an explicit
+      // stance. Orthodox is a cosmetic deterministic fallback, not handedness.
+      ...(frame.equipmentPoses[0].mode === "boxing" ? { stance: "orthodox" } : {}),
       equipmentPoses: xrRenderEquipmentPoses(frame) } };
   });
 }

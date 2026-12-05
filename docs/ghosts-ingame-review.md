@@ -1,6 +1,12 @@
 # Play the in-game Ghost review
 
-## Published review versus round2 candidate
+## Current round3 status
+
+Derrick **rejected the round2 model on December4 at18:42 ET**. Round3 corrects full VR controller pose, webcam Flow swing direction, calibrated proportions and athletic stances. Source and the actual build pass; actual camera/XR Flow/Boxing native rig checks also pass. These still use the historical seed clips for the rig comparison, not newly convincing VR swing proof. New genuine XR capture and the chosen final model remain pending.
+
+Six actual Spark-generated faceless cyan athlete concepts are prepared under `design/ghosts/concepts/round3/`, with a separate choice page being published through SourceOps. Derrick chooses A/B/C before final model construction. The chosen model then needs actual motion/stance/turntable/in-scene proof and explicit approval **before playable republishing**. The old playable and public game root are unchanged. See `.plans/2026-12-04-ghosts-round3.md` and `docs/ghost-playback.md`.
+
+## Historical round2 candidate versus published review
 
 The existing review is at **https://www.aerobeat-workouts.com/review/ghosts/** → **Play in-game ghost review**. Published product source `a1107ed548e56f6c217166227b1f8845f071f563` contains two XR personal bests, Flow and Boxing. It does not yet contain the round2 human-sized model or four-input/mode candidate. The public game root is unchanged.
 

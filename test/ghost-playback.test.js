@@ -6,12 +6,12 @@ import { createPlayMovementRecorder } from "../src/play-movement-recording.js";
 import { createUnitMovementStore } from "./movement-store-unit-fixture.js";
 import { createXrCaptureRecorder, tapGameplayCoordinator } from "../src/xr-capture.js";
 import { parseXrCapture } from "../src/xr-capture-replay.js";
-import { createXrCalibration, xrModeCalibration, xrEquipmentFrame, xrPointToJudge, xrRenderEquipmentPoses } from "../src/xr-equipment-source.js";
+import { createXrCalibration, xrModeCalibration, xrEquipmentFrame, xrPointToJudge, xrRenderEquipmentPoses, xrHalfShoulderWidthM, xrShoulderToEyeRatio } from "../src/xr-equipment-source.js";
 import { ghostBestKey, interpolateGhost, createWebcamGhostSource, createXrGhostSource } from "../src/ghost-playback.js";
 
 const identity = { schema: "aerobeat/equipment_config_identity", version: 1, algorithm: "sha256", value: "a".repeat(64) };
 const q = { x: 0, y: 0, z: 0, w: 1 };
-const equipment = (offset = 0, mode = "flow") => ["left_wrist", "right_wrist"].map((role, i) => ({ role, mode, geometryIdentity: "aerobeat/saber_capsule_v1", configIdentity: identity, anchor: { x: (i ? 1 : -1) + offset, y: 1, z: -2 }, scale: 1 + offset, orientation: { ...q } }));
+const equipment = (offset = 0, mode = "flow", offsetY = 0) => ["left_wrist", "right_wrist"].map((role, i) => ({ role, mode, geometryIdentity: "aerobeat/saber_capsule_v1", configIdentity: identity, anchor: { x: (i ? 1 : -1) + offset, y: 1 + offsetY, z: -2 }, scale: 1 + offset, orientation: { ...q } }));
 const endpoint = (time, offset = 0, extra = {}) => ({ time, binding: "same", frame: { mode: "flow", head: { x: offset, y: 2, z: 0, orientation: q }, equipmentPoses: equipment(offset) }, ...extra });
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-10, `${a} != ${b}`);
 
@@ -19,10 +19,10 @@ async function webcamFixture(samples) {
   const unit = createUnitMovementStore();
   const recorder = createPlayMovementRecorder({ store: unit.store });
   for (const [i, sample] of samples.entries()) {
-    const { time, offset = 0, valid = true, confidence = .9, present = true, binding = "same", mode = "flow", wall = 10000 + i * 20, measurementTimestampMs, headMeasurementTimestampMs } = sample;
+    const { time, offset = 0, offsetY = 0, valid = true, confidence = .9, present = true, binding = "same", mode = "flow", wall = 10000 + i * 20, measurementTimestampMs, headMeasurementTimestampMs, rawPose } = sample;
     const head = { anchor: "nose", x: .25 + offset / 4, y: .2, valid, confidence, ...(headMeasurementTimestampMs === undefined ? {} : { measurementTimestampMs: headMeasurementTimestampMs }) };
     const input = { sourceIdentity: "camera", anchors: [head], ...(measurementTimestampMs === undefined ? {} : { latestEvidence: { measurementTimestampMs, provenance: measurementTimestampMs < wall ? "frozen" : "measured" } }) };
-    assert.equal(recorder.record({ timestampMs: wall, clock: { contextTimeSeconds: wall / 1000, positionSeconds: time / 1000, playing: true }, renderTimelineMs: time, sessionState: "playing", input, equipmentPoses: present ? equipment(offset, mode) : [], modelKey: [binding], configurationKey: [binding], getCalibrationModel: () => ({ calibrationId: binding }), getConfiguration: () => ({ identity }) }), true);
+    assert.equal(recorder.record({ timestampMs: wall, clock: { contextTimeSeconds: wall / 1000, positionSeconds: time / 1000, playing: true }, renderTimelineMs: time, sessionState: "playing", input, rawPose, equipmentPoses: present ? equipment(offset, mode, offsetY) : [], modelKey: [binding], configurationKey: [binding], getCalibrationModel: () => ({ calibrationId: binding }), getConfiguration: () => ({ identity }) }), true);
   }
   recorder.finish("completed"); await recorder.flush();
   const reads = [];
@@ -142,14 +142,102 @@ test("frozen webcam measurements age by measurement time despite fresh recording
   }
 });
 
+const bladeForward = q => ({ x: 1 - 2 * (q.y*q.y + q.z*q.z), y: 2 * (q.x*q.y + q.w*q.z), z: 2 * (q.x*q.z - q.w*q.y) });
+
+test("webcam Flow local blade +X follows all eight recorded calibrated wrist directions", async () => {
+  for (const [dx, dy] of [[1,0], [1,1], [0,1], [-1,1], [-1,0], [-1,-1], [0,-1], [1,-1]]) {
+    const f = await webcamFixture([{ time: 1000 }, { time: 1100, offset: dx, offsetY: dy }]);
+    try {
+      const frame = await f.source.sample(1100), length = Math.hypot(dx, dy);
+      for (const pose of frame.equipmentPoses) {
+        const direction = bladeForward(pose.orientation);
+        near(direction.x, dx / length); near(direction.y, dy / length); near(direction.z, 0);
+      }
+      assert.deepEqual(frame.equipmentPoses.map(p => p.anchor), equipment(dx, "flow", dy).map(p => p.anchor));
+      assert.deepEqual((await f.recorder.readRows("equipment", 0, 2)).map(row => row.slice(5,9)), [[0,0,0,1],[0,0,0,1]], "recorded quaternions stay byte-for-byte numeric originals");
+    } finally { await f.recorder.dispose(); }
+  }
+});
+
+test("calibrated mirrored camera mapping is not mirrored twice or read from raw shoulder angles", async () => {
+  // Preview x decreases while already mirrored calibrated judge x increases;
+  // preview y increases while judge y decreases (top-left to +Y-up mapping).
+  const rawPose = (timestampMs, x, y) => ({ sourceId: "camera", timestampMs, mirrored: true, landmarks: [{ name: "left_wrist", x, y, confidence: .9 }] });
+  const f = await webcamFixture([{ time: 1000, rawPose: rawPose(10000,.6,.3) }, { time: 1100, offset: .4, offsetY: -.3, rawPose: rawPose(10100,.5,.4) }]);
+  try {
+    const p = (await f.source.sample(1100)).equipmentPoses[0], direction = bladeForward(p.orientation);
+    near(direction.x, .8); near(direction.y, -.6);
+    near(p.anchor.x, -.6); near(p.anchor.y, .7);
+  } finally { await f.recorder.dispose(); }
+});
+
+test("stationary orientation is stable and seeks rebuild only past contiguous motion", async () => {
+  const samples = [{ time: 1000 }, { time: 1100, offsetY: -1 },
+    ...[1200,1300,1400,1500,1600,1700,1800].map(time => ({ time, offsetY: -1 })),
+    { time: 1900, offset: 1, offsetY: -1 },
+    { time: 2300, offset: 1, offsetY: -1 }, { time: 2400, offset: 1, offsetY: -1, binding: "new" }];
+  const f = await webcamFixture(samples), fresh = createWebcamGhostSource({ getCounts: () => f.unit.store.getCounts(), readRows: f.recorder.readRows });
+  try {
+    const neutral = (await f.source.sample(1000)).equipmentPoses[0].orientation;
+    near(bladeForward(neutral).y, 1);
+    const moving = (await f.source.sample(1100)).equipmentPoses[0].orientation;
+    near(bladeForward(moving).y, -1);
+    for (const time of [1200,1300,1400,1500,1600,1700,1800]) assert.deepEqual((await f.source.sample(time)).equipmentPoses[0].orientation, moving);
+    assert.deepEqual((await fresh.sample(1800)).equipmentPoses[0].orientation, moving, "direct seek reconstructs stationary history even beyond endpoint cache");
+    const later = await f.source.sample(1900); near(bladeForward(later.equipmentPoses[0].orientation).x, 1);
+    assert.deepEqual(await f.source.sample(1800), await fresh.sample(1800), "backward seek never carries future horizontal motion");
+    assert.deepEqual(await f.source.sample(1800), await f.source.sample(1800), "pause/repeat are exact");
+    near(bladeForward((await f.source.sample(2300)).equipmentPoses[0].orientation).y, 1); // gap resets motion history
+    near(bladeForward((await f.source.sample(2400)).equipmentPoses[0].orientation).y, 1); // new binding starts neutral
+    const a = await f.source.sample(1050), b = await fresh.sample(1050);
+    assert.deepEqual(a, b); near(Math.hypot(...Object.values(a.equipmentPoses[0].orientation)), 1);
+  } finally { await f.recorder.dispose(); }
+});
+
+test("rig and stance metadata survive interpolation and never blend incompatible proportions", () => {
+  const a = endpoint(1000), b = endpoint(1100, 1);
+  a.frame.rig = { eyeHeight: 3, shoulderWidth: .7, armLength: 1.1 }; b.frame.rig = { ...a.frame.rig };
+  a.frame.stance = b.frame.stance = "orthodox";
+  const middle = interpolateGhost(a,b,1050);
+  assert.deepEqual(middle.rig,a.frame.rig); assert.equal(middle.stance,"orthodox"); near(middle.head.x,.5);
+  b.frame.rig.armLength = 2; near(interpolateGhost(a,b,1050).head.x,0);
+  b.frame.rig = a.frame.rig; b.frame.stance = "southpaw"; near(interpolateGhost(a,b,1050).head.x,0);
+});
+
+test("XR rig dimensions use recorded per-mode cell metres without changing full tool poses", async () => {
+  const gameplay = tapGameplayCoordinator(createAeroGameplaySessionCoordinator({ sessionId: "ghost-rig", instanceId: "fixture" }));
+  const recorder = createXrCaptureRecorder({ coordinator: gameplay, header: { inputKind: "xr", purpose: "play" } });
+  const body = createXrCalibration({ shoulderHeightM: 1.5, armSpanM: 1.8 });
+  const expected = [];
+  for (const [i, mode] of ["flow", "boxing"].entries()) {
+    const calibration = xrModeCalibration(body, mode);
+    const options = { mode, calibration, depth: true, grips: { left: { position: { x: -.3, y: 1.4, z: -.5 }, orientation: q }, right: { position: { x: .3, y: 1.4, z: -.5 }, orientation: q } }, head: { position: { x: 0, y: 1.7, z: 0 }, orientation: q }, identity: { frameSequence: i+1, timestampMs: 10000+i*100, sourceIdentity: "xr", calibrationId: "cal" }, configIdentity: identity };
+    const frame = xrEquipmentFrame(options);
+    recorder.recordXrFrame(options, frame, { grips: options.grips }, { positionSeconds: 1+i*.1, playing: true }, body);
+    expected.push({ calibration, poses: xrRenderEquipmentPoses(frame) });
+  }
+  recorder.finish();
+  const source = createXrGhostSource(await parseXrCapture(await (await recorder.toBlob()).arrayBuffer()));
+  const flow = await source.sample(1000), boxing = await source.sample(1100);
+  for (const [i, frame] of [flow,boxing].entries()) {
+    const cell = expected[i].calibration.cellMetres;
+    near(frame.rig.eyeHeight*cell, body.shoulderHeightM/xrShoulderToEyeRatio);
+    near(frame.rig.shoulderWidth*cell,2*xrHalfShoulderWidthM); near(frame.rig.armLength*cell,body.armSpanM/2-xrHalfShoulderWidthM);
+    assert.deepEqual(frame.equipmentPoses,expected[i].poses);
+  }
+  assert.notEqual(flow.rig.eyeHeight,boxing.rig.eyeHeight);
+  assert.equal(boxing.stance,"orthodox"); assert.equal(flow.stance,undefined);
+  assert.deepEqual((await source.sample(1050)).rig,flow.rig,"no blending across mode/calibration binding");
+});
+
 test("XR ghost decodes real recorder/controller-hand choices without replaying coordinator calls", async () => {
   const gameplay = tapGameplayCoordinator(createAeroGameplaySessionCoordinator({ sessionId: "ghost-xr", instanceId: "fixture" }));
   const recorder = createXrCaptureRecorder({ coordinator: gameplay, header: { build: { version: "test" }, map: { packageId: "song" }, purpose: "play", inputKind: "xr", coordinator: { sessionId: "ghost-xr", instanceId: "fixture" } } });
   const body = createXrCalibration({ shoulderHeightM: 1.4, armSpanM: 1.6 }), calibration = xrModeCalibration(body, "flow");
   const expected = [];
   for (let i = 0; i < 2; i++) {
-    const left = { position: { x: -.3 + i * .2, y: 1.4, z: -.5 }, orientation: q }, right = { position: { x: .5 + i * .2, y: 1.2, z: -.8 }, orientation: q };
-    const options = { mode: "flow", grips: { left, right }, head: { position: { x: i * .2, y: 1.7, z: 0 }, orientation: q }, depth: true, calibration, identity: { frameSequence: i + 1, timestampMs: 10000 + i * 20, sourceIdentity: "xr", calibrationId: "cal" }, configIdentity: identity };
+    const left = { position: { x: -.3 + i * .2, y: 1.4, z: -.5 }, orientation: { x: Math.sin(i * .4), y: 0, z: 0, w: Math.cos(i * .4) } }, right = { position: { x: .5 + i * .2, y: 1.2, z: -.8 }, orientation: { x: 0, y: Math.sin(i * .6), z: 0, w: Math.cos(i * .6) } };
+    const options = { mode: "flow", grips: { left, right }, head: { position: { x: i * .2, y: 1.7 - i * .1, z: 0 }, orientation: q }, depth: true, calibration, identity: { frameSequence: i + 1, timestampMs: 10000 + i * 20, sourceIdentity: "xr", calibrationId: "cal" }, configIdentity: identity };
     const frame = xrEquipmentFrame(options); assert.ok(frame);
     // Left comes from hand tracking, right from the controller, as actually recorded.
     recorder.recordXrFrame(options, frame, { grips: { left: null, right }, hands: { left, right: null } }, { positionSeconds: 1 + i * .1, playing: true }, body);
@@ -160,7 +248,13 @@ test("XR ghost decodes real recorder/controller-hand choices without replaying c
   Object.defineProperty(capture.header, "calls", { get() { throw Error("Ghost must not replay captured coordinator calls"); } });
   const source = createXrGhostSource(capture), first = await source.sample(1000), middle = await source.sample(1050);
   near(first.head.x, expected[0].head.x);
+  assert.deepEqual(first.rig, { eyeHeight: calibration.shoulderHeightM / xrShoulderToEyeRatio / calibration.cellMetres, shoulderWidth: 2 * xrHalfShoulderWidthM / calibration.cellMetres, armLength: (calibration.armSpanM / 2 - xrHalfShoulderWidthM) / calibration.cellMetres });
+  assert.deepEqual(middle.rig, first.rig);
+  const bobbed = await source.sample(1100);
+  assert.notEqual(bobbed.head.y, first.head.y);
+  assert.deepEqual(bobbed.rig, first.rig, "head bob changes pose, never calibration-bound standing dimensions");
   assert.deepEqual(first.equipmentPoses, expected[0].equipmentPoses);
+  assert.deepEqual((await source.sample(1100)).equipmentPoses, expected[1].equipmentPoses, "full recorded VR translation and quaternion remain authoritative");
   near(middle.head.x, (expected[0].head.x + expected[1].head.x) / 2);
   for (let i = 0; i < 2; i++) near(middle.equipmentPoses[i].anchor.x, (expected[0].equipmentPoses[i].anchor.x + expected[1].equipmentPoses[i].anchor.x) / 2);
   assert.deepEqual((await source.sample(1000)).equipmentPoses, first.equipmentPoses);
