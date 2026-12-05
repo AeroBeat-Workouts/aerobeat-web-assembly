@@ -55,6 +55,16 @@ Related files/components: existing typed driver; audio-service; gameplay-equipme
 Remaining uncertainty: actual fresh scoring and eight live mode windows not yet exercised.
 ```
 
+## Second actual run — diagnosis continues,00:40 ET
+
+Run20261205T053301Z-3308291 on d74d55d3 reached real MediaPipe cpu-wasm worker inference, measured input, original audio and normal calibration/Play. The unchanged45second observer measured FOUR genuine pixel cuts, no observer/pixel errors, and zero native score/qualifying hit. Only three authored misses were observed. This recording does not guarantee hits on this chart; do not promote scoring.
+
+Two actual playing GPU mode windows passed the native state/tool checks. The third seek/resume at43.364seconds stayed in countdown for508frames/15seconds while original audio remained paused. This is a real observed boundary failure, not yet a diagnosed product cause. Required Input/CV/countdown details were missing from the timeout, so the next bounded reproduction adds read-only native input/CV/audio-sync timestamps to that SAME15second error. No criteria or deadline is relaxed. Paused T-pose recalibration, tracking recovery and countdown/audio synchronization are hypotheses until those native values distinguish them; no product fix is proposed yet.
+
+Parent inspected both actual PNGs. Both large camera cues are clipped at the top of the native viewport (BOXING icon partly lost; FLOW image also clipped). This is an observed camera presentation gap, not a visual pass or a proposed redesign. Preserve the existing approved cue and scene; determine the owning projection/placement before any correction. The images remain with the failed run, not golden candidates.
+
+All recorded IDs/profile/cgroup/listeners are gone after this run. No source product, dependency pin, public build or foreign39/49 tree changed. The actual camera result remains FAIL/partial; original six stay0/6. Parent next instruments the same real check; one bounded read-only worker may trace countdown source while parent owns the reproduction.
+
 ## Other original dependency
 
 The one C4-approved cached full-circle-only6b55 pass finished honestly negative:0cuts/0complete rotations. Normal strict export/load/reload pass,1289ordinary events/four charts/audio/root unchanged; source safety trims incomplete prefixes. Private handoff `/home/derrick/.dsh/projects/aerobeat/aerobeat-bsgen-service/.tmp/full-circle-only-6b55-20261204/full-circle-only-handoff.json`, final SHA77d60ee1e8e888b30d97be59ec11c54d357f1eecdf68e27834021f9f746aaa49. Producer cfebaa1/closure4d9abcd completed only that negative task. No pre-trim count was exposed. No retry/search/new input is authorized by that pass; C4 routes the still-missing genuine twelve-heading positive. Do not run this negative package as if it proved360.
