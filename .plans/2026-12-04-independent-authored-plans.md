@@ -8,7 +8,7 @@ Work in this owning engine worktree, starting clean at b22f25fd. Do not touch th
 
 ## Observed SDK prerequisite
 
-The current SDK7a8d3a92 accepts only ninety. C4 explicitly approved extending Lead71's owned `.mixed-engine-gameplay` branch at22:27ET. Owning SDK task `aerobeat-web-gameplay-a6t` and plan `.plans/2026-12-04-full-circle-heading.md` cover canonical `full-circle` through the existing coordinator, complete12 adjacent steps, unchanged safety/locks/reset and existing regressions. Its before-code checkpoint is c5c3097. Assembly .17 must consume the actual completed SDK pin before advertising360; do not keep a misleading capability or alias a full-circle plan into ninety. Other12 dependencies and renderer88 remain frozen.
+The starting SDK7a8d3a92 accepted only ninety. C4 explicitly approved extending Lead71's owned `.mixed-engine-gameplay` branch at22:27ET. Owning SDK task `aerobeat-web-gameplay-a6t` and plan `.plans/2026-12-04-full-circle-heading.md` cover canonical `full-circle` through the existing coordinator, complete12 adjacent steps, unchanged safety/locks/reset and existing regressions. Its before-code checkpoint is c5c3097. Assembly .17 must consume the actual completed SDK pin before advertising360; do not keep a misleading capability or alias a full-circle plan into ninety. Other12 dependencies and renderer88 remain frozen.
 
 ## Smallest runtime change
 
@@ -29,6 +29,14 @@ Then parent uses the existing actual-build driver and assigned hardware slice fo
 Product worker completed the existing runtime/timeline/index, three existing test files and README. Same three-field API now accepts independent null axes and canonical full-circle, with one frozen getAuthoredTransitionSnapshot getter. SDK dependency is now implemented in the owning source, not aliased or probed; final build must pin it. Existing native driver gained only optional mixed-forward and boxing-ninety profiles, preserving default combined selection and strict existing fixture/GPU/lifecycle assertions. No UI was added.
 
 Focused source regressions35/35 and registered JSDoc/import/component/docs/syntax checks passed. An additional preservation run initially could not resolve declared @aerobeat/web-input because its direct local test alias was absent. Parent observed that exact missing link, restored only the alias to existing unchanged frozen2eb22ab6 in the new candidate, and reran the affected modifier/equipment/recorded-Test suites:46/46,zero skips,exit0. No dependency promotion or product workaround. SDK full source checks passed separately. Product and driver source changes reviewed; coherent exact-pin build and actual independent profiles remain next. No acceptance promotion.
+
+## Actual changed-build result23:24ET
+
+Bounded slice complete and ready for normal-menu integration, not original acceptance. Coherent source999fc9c8bfc2e491558140524dbae8a0d8db45af is pushed and pins actual SDK e0e7c2605848efffe057121d6ece10ba0eed26df/tree8d28c098b138753f289925b19c899c23f1a22ff1; renderer88/other12 unchanged. Normal1380-module exact-pin build and existing private importer28-module packaging passed. No guard was loosened; no song/audio/chart archive hosted.
+
+Actual controlled native VR: Mixed-forward8windows/7704frames/no heading plan; actual VRBoxing direction-only8windows/7629frames/no Mixed or Flow substitution; existing combined16windows/7557frames on the changed tuple. All strict binding/cut/window/body/equipment/audio/lifecycle/selection-lock assertions passed,24requests/zeroerrors each. Both heading cases end12 well before259000ms chart/270759.4375ms audio; Mixed-only stays12. Parent inspected representative actual MODE/left/right PNGs. All182+169+177 owned IDs/profiles/cgroups/PID files/listeners are gone; standing claim retained. No .15/public/V6 rerun. All agreed checks passed; stop verification of this slice.
+
+Full result/PNG/repro/cleanup packet belongs to the parent plan at `/home/derrick/.dsh/projects/aerobeat/.mixed-direction-plan/.plans/evidence/independent-authored-999fc9c8/README.md`. Source checks35/35 and preservation46/46 pass; SDK checks pass separately. Actual webcam Play was not run: existing untouched-CV camera-motion runner/held5-then-real-opposite-swings6.y4m was identified, but this owned lane has no configured raw-video fixture path. Do not fake that acceptance. Existing packet has0full-circle cuts; SDK source0/12/24 is not generated/full-circle/device proof. Normal controls/scoring/results/camera/physical and genuine twelve-heading remain proper-owner original work.
 
 ## Handoff and remaining acceptance
 
