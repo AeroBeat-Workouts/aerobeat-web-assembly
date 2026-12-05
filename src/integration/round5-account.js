@@ -109,34 +109,50 @@ export function renderAccount(kit, view, actions) {
   });
 }
 
-/** Same state and ageAction IDs as the existing real birthday controller.
- * Month is 1-based, day null is unknown, invalidDate stays visible; only confirm saves.
+/** Approved birthday revision on the native kit; controller owns dates and saving.
+ * Month is 1-based, day null is unknown; Save asks, only Yes confirms persistence.
  */
 export function renderSetupBirthday(kit, view, actions) {
   return presenter(kit, view, actions, (k, v, a) => {
-    const month = MONTHS[v.month - 1] || '', parts = [];
+    const month = MONTHS[v.month - 1] || '';
+    if (v.under13Notice === true) return [
+      { kind: 'panel', name: 'age-guest-notice', x: 800, y: 380, w: 1120, h: 200,
+        draw(g, W) {
+          k.draw.T(g, 'You need to be 13 or older to have an AeroBeat account.', W / 2, 80, { size: 28, align: 'center' });
+          k.draw.T(g, 'You can keep playing as a guest.', W / 2, 132, { size: 28, weight: 400, align: 'center' });
+        } },
+      { kind: 'pill', name: 'age-guest-continue', x: 800, y: 640, w: 380, h: 70,
+        accent: true, label: 'Continue as guest', onSelect: a.cancel },
+    ];
+    const parts = [{ kind: 'panel', name: 'heading', x: 800, y: 120, w: 760, h: 70, depth: 1.9,
+      draw(g, W) { k.draw.T(g, "When's your birthday?", W / 2, 48, { size: 38, align: 'center', max: W - 40 }); } }];
+    const frozen = Boolean(v.saving || v.confirming);
     const button = (name, x, y, w, h, label, id, extra = {}) => ({ kind: 'pill', name, x, y, w, h, label, disabled: Boolean(v.saving), onSelect: () => a.action(id), ...extra });
-    if (v.confirming) {
-      parts.push(note(k, 'age-confirm-card', 800, 350, 760, 100, `${month}${v.day == null ? '' : ` ${v.day}`}, ${v.year}: is your birthday?`, 28),
-        button('age-change', 680, 500, 220, 62, 'Change', 'edit'),
-        button('age-confirm', 920, 500, 220, 62, v.saving ? 'Saving…' : 'Confirm', 'confirm', { accent: true, disabled: Boolean(v.saving || v.invalidDate) }));
-    } else {
-      parts.push(heading(k, v.editing ? 'Edit birthday' : 'What is your birthday?', '', 120));
-      if (v.editing) parts.push(note(k, 'age-edit-note', 800, 210, 1000, 56, 'Enter your birth year; we keep your age band and supplied month/day, never your birth year.', 16));
-      parts.push(note(k, 'age-month', 800, 300, 260, 90, month, 34),
-        note(k, 'age-year', 800, 420, 160, 90, String(v.year), 34),
-        note(k, 'age-day', 800, 540, 240, 90, v.day == null ? 'Day (optional)' : String(v.day), v.day == null ? 24 : 34),
-        button('age-month-prev', 600, 300, 80, 80, '', 'month-down', { icon: 'back' }),
-        button('age-month-next', 1000, 300, 80, 80, '', 'month', { icon: 'next' }),
-        button('age-year-down-10', 480, 420, 120, 60, '-10 y', 'year-down-10', { size: 18 }),
-        button('age-year-down', 660, 420, 80, 80, '', 'year-down', { icon: 'back' }),
-        button('age-year-up', 940, 420, 80, 80, '', 'year-up', { icon: 'next' }),
-        button('age-year-up-10', 1120, 420, 120, 60, '+10 y', 'year-up-10', { size: 18 }),
-        button('age-day-prev', 600, 540, 80, 80, '', 'day-down', { icon: 'back' }),
-        button('age-day-next', 1000, 540, 80, 80, '', 'day-up', { icon: 'next' }),
-        button('age-continue', 800, 690, 300, 70, 'Continue', 'continue', { accent: true, disabled: Boolean(v.saving || v.invalidDate) }));
+    for (const row of [
+      { key: 'month', y: 300, label: month, prev: 'prev', next: 'next', down: 'month-down', up: 'month' },
+      { key: 'year', y: 420, label: String(v.year), prev: 'down', next: 'up', down: 'year-down', up: 'year-up' },
+      { key: 'day', y: 540, label: v.day == null ? 'Day' : String(v.day), prev: 'prev', next: 'next', down: 'day-down', up: 'day-up' },
+    ]) {
+      parts.push({ kind: 'panel', name: `age-${row.key}-value`, x: 800, y: row.y, w: 260, h: 90, depth: 1.8,
+        draw(g, W) { k.draw.T(g, row.label, W / 2, 57, { size: 34, align: 'center', max: W - 24 }); } });
+      for (const b of [{ x: 600, label: '<', suffix: row.prev, id: row.down }, { x: 1000, label: '>', suffix: row.next, id: row.up }]) {
+        parts.push(button(`age-${row.key}-${b.suffix}`, b.x, row.y, 80, 80, '', b.id, { disabled: frozen,
+          draw(g, W) { k.draw.T(g, b.label, W / 2, 54, { size: 38, align: 'center', max: W - 24 }); } }));
+      }
     }
-    parts.push({ ...errorNote(k, v.error, 765), x: 900, w: 800 }, back(a.cancel, v.editing ? 'Account' : 'Keep playing as a guest', v.saving));
+    parts.push(button('age-year-down-10', 440, 420, 120, 60, '-10 y', 'year-down-10', { size: 18, disabled: frozen }),
+      button('age-year-up-10', 1160, 420, 120, 60, '+10 y', 'year-up-10', { size: 18, disabled: frozen }));
+    if (v.confirming) {
+      const date = `${month}${v.day == null ? '' : ` ${v.day},`} ${v.year}`;
+      parts.push({ kind: 'panel', name: 'age-confirm-card', x: 800, y: 640, w: 620, h: 76, depth: 1.7,
+        draw(g, W) { k.draw.T(g, `${v.happyBirthday === true ? 'Happy birthday!' : 'Is this date correct?'} ${date}`, W / 2, 47, { size: 24, align: 'center', max: W - 48 }); } },
+      button('age-change', 680, 720, 220, 62, 'Change', 'edit'),
+      button('age-yes', 920, 720, 220, 62, v.saving ? 'Saving…' : 'Yes', 'confirm', { accent: true, disabled: Boolean(v.saving || v.invalidDate) }));
+    } else parts.push(button('age-save', 800, 640, 300, 70, v.saving ? 'Saving…' : 'Save', 'save', { accent: true, disabled: Boolean(v.saving || v.invalidDate) }));
+    if (v.error) parts.push({ kind: 'plate', name: 'age-error', x: 800, y: 220, w: 1120, h: 48,
+      draw(g, W) { k.draw.T(g, v.error, W / 2, 31, { size: 22, weight: 400, align: 'center', max: W - 40 }); } });
+    parts.push({ kind: 'pill', name: 'age-cancel', x: 800, y: 840, w: 240, h: 64, disabled: Boolean(v.saving), onSelect: a.cancel,
+      draw(g, W) { k.draw.T(g, 'Cancel', W / 2, 42, { size: 28, align: 'center' }); } });
     return parts;
   });
 }

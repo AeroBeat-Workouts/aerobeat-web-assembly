@@ -224,9 +224,9 @@ test('guest Account uses genuine existing hosted auth and XR device entry', asyn
 test('same-route birthday uses presenter updates and keeps live native identity', () => {
   const { context: c, part } = fixture();
   const a = { action() {}, cancel() {} }, v = { month: 1, day: null, year: 2000 };
-  c.probe.showRound5('birthday', v, a); const id = part('age-month').id;
-  c.probe.showRound5('birthday', { ...v, month: 2 }, a); assert.equal(part('age-month').id, id);
-  c.probe.showRound5('home'); c.probe.showRound5('birthday', v, a); assert.notEqual(part('age-month').id, id);
+  c.probe.showRound5('birthday', v, a); const id = part('age-month-value').id;
+  c.probe.showRound5('birthday', { ...v, month: 2 }, a); assert.equal(part('age-month-value').id, id);
+  c.probe.showRound5('home'); c.probe.showRound5('birthday', v, a); assert.notEqual(part('age-month-value').id, id);
 });
 
 for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} incoming subscription keeps outgoing result, native cancel/fresh three, lifetime and sole gameplay owner`, async () => {

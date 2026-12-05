@@ -71,31 +71,138 @@ test('guest account sign-in invokes only supplied real auth action, signed-in ro
   h.select(screen, 'account-birthday'); assert.deepEqual(h.calls.at(-1), ['select', 'birthday']);
 });
 
-test('birthday preserves optional day, exact draft and existing controller action IDs', () => {
-  const h = harness(), view = Object.freeze({ ...birthday }), screen = renderSetupBirthday(h.kit, view, h.actions);
-  assert.ok(h.draw(screen).includes('Day (optional)')); assert.equal(view.day, null);
-  const expected = { 'age-month-prev': 'month-down', 'age-month-next': 'month', 'age-day-prev': 'day-down', 'age-day-next': 'day-up', 'age-year-down-10': 'year-down-10', 'age-year-down': 'year-down', 'age-year-up': 'year-up', 'age-year-up-10': 'year-up-10', 'age-continue': 'continue' };
-  for (const [name, id] of Object.entries(expected)) { h.select(screen, name); assert.deepEqual(h.calls.at(-1), ['action', id]); }
-  assert.equal(h.calls.some((c) => c[1] === 'confirm'), false);
-  screen.update({ ...birthday, day: 31, invalidDate: true, error: 'Choose a valid day.' });
-  assert.ok(h.draw(screen).includes('31')); assert.ok(h.text.includes('Choose a valid day.'));
-  assert.equal(h.target(screen, 'age-continue').disabled, true);
-  assert.equal(h.target(screen, 'age-day-prev').disabled, false);
-  screen.update({ ...birthday, day: 29, confirming: true });
-  assert.ok(h.draw(screen).includes('February 29, 2000: is your birthday?'));
-  assert.equal(screen.parts.some((p) => p.name === 'age-day-prev'), false);
-  h.select(screen, 'age-change'); h.select(screen, 'age-confirm');
-  assert.deepEqual(h.calls.slice(-2), [['action', 'edit'], ['action', 'confirm']]);
+const pickerActions = { 'age-month-prev': 'month-down', 'age-month-next': 'month', 'age-day-prev': 'day-down', 'age-day-next': 'day-up', 'age-year-down-10': 'year-down-10', 'age-year-down': 'year-down', 'age-year-up': 'year-up', 'age-year-up-10': 'year-up-10' };
+const bounds = (p) => [p.x, p.y, p.w, p.h];
+
+test('native birthday setup and editing retain the approved words, new keys and unknown day', () => {
+  for (const editing of [false, true]) {
+    const h = harness(), view = Object.freeze({ ...birthday, editing }), screen = renderSetupBirthday(h.kit, view, h.actions);
+    assert.deepEqual(h.draw(screen), ["When's your birthday?", 'February', '<', '>', '2000', '<', '>', 'Day', '<', '>', '-10 y', '+10 y', 'Save', 'Cancel']);
+    assert.equal(view.day, null);
+    for (const p of screen.parts) assert.equal(p.key, p.name);
+    assert.equal(screen.parts.some((p) => ['age-month', 'age-year', 'age-day', 'age-continue', 'age-confirm', 'back', 'age-edit-note'].includes(p.name)), false);
+    assert.deepEqual(bounds(h.target(screen, 'heading')), [800, 120, 760, 70]);
+    assert.equal(h.target(screen, 'heading').depth, 1.9);
+    assert.deepEqual(bounds(h.target(screen, 'age-save')), [800, 640, 300, 70]);
+    assert.deepEqual(bounds(h.target(screen, 'age-cancel')), [800, 840, 240, 64]);
+  }
 });
 
-test('saving birthday and invalid confirmation retain actual locks and cancellation semantics', () => {
+test('native birthday pickers use equal plates, aligned arrows and approved year jumps in both stages', () => {
+  for (const confirming of [false, true]) {
+    const h = harness(), screen = renderSetupBirthday(h.kit, { ...birthday, confirming }, h.actions);
+    for (const [key, y, prev, next] of [['month', 300, 'prev', 'next'], ['year', 420, 'down', 'up'], ['day', 540, 'prev', 'next']]) {
+      const plate = h.target(screen, `age-${key}-value`);
+      assert.deepEqual(bounds(plate), [800, y, 260, 90]);
+      assert.equal(plate.kind, 'panel'); assert.equal(plate.depth, 1.8);
+      assert.deepEqual(bounds(h.target(screen, `age-${key}-${prev}`)), [600, y, 80, 80]);
+      assert.deepEqual(bounds(h.target(screen, `age-${key}-${next}`)), [1000, y, 80, 80]);
+    }
+    for (const [name, x] of [['age-year-down-10', 440], ['age-year-up-10', 1160]]) {
+      assert.deepEqual(bounds(h.target(screen, name)), [x, 420, 120, 60]);
+      assert.equal(h.target(screen, name).size, 18);
+    }
+  }
+});
+
+test('native birthday steps and Save preserve actual controller IDs without an implicit confirm', () => {
+  const h = harness(), screen = renderSetupBirthday(h.kit, birthday, h.actions);
+  for (const [name, id] of Object.entries({ ...pickerActions, 'age-save': 'save' })) {
+    assert.equal(h.target(screen, name).kind, 'pill');
+    h.select(screen, name); assert.deepEqual(h.calls.at(-1), ['action', id]);
+  }
+  assert.equal(h.calls.some((c) => c[1] === 'confirm'), false);
+  h.select(screen, 'age-cancel'); assert.deepEqual(h.calls.at(-1), ['cancel']);
+});
+
+test('native inline confirmation for every supplied year preserves and freezes the exact pickers', () => {
+  for (const year of [2015, 2009, 2000]) for (const day of [null, 29]) {
+    const h = harness(), view = Object.freeze({ ...birthday, year, day }), screen = renderSetupBirthday(h.kit, view, h.actions);
+    const pickers = screen.parts.filter((p) => p.name.endsWith('-value') || p.name in pickerActions);
+    screen.update({ ...view, confirming: true });
+    for (const p of pickers) assert.equal(h.target(screen, p.name), p, p.name);
+    for (const name of Object.keys(pickerActions)) {
+      assert.equal(h.target(screen, name).disabled, true, name); h.select(screen, name);
+    }
+    assert.deepEqual(h.calls, []);
+    assert.ok(h.draw(screen).includes(day == null ? `Is this date correct? February ${year}` : `Is this date correct? February 29, ${year}`));
+    assert.ok(h.text.includes(day == null ? 'Day' : '29'));
+    assert.equal(screen.parts.some((p) => p.name === 'age-save'), false);
+    const prompt = h.target(screen, 'age-confirm-card');
+    assert.deepEqual(bounds(prompt), [800, 640, 620, 76]); assert.equal(prompt.depth, 1.7);
+    assert.deepEqual(bounds(h.target(screen, 'age-change')), [680, 720, 220, 62]);
+    assert.deepEqual(bounds(h.target(screen, 'age-yes')), [920, 720, 220, 62]);
+    h.select(screen, 'age-change'); h.select(screen, 'age-yes'); h.select(screen, 'age-cancel');
+    assert.deepEqual(h.calls, [['action', 'edit'], ['action', 'confirm'], ['cancel']]);
+    screen.update(view);
+    for (const p of pickers) assert.equal(h.target(screen, p.name), p);
+    for (const name of Object.keys(pickerActions)) assert.equal(h.target(screen, name).disabled, false, name);
+    assert.equal(screen.parts.some((p) => p.name === 'age-confirm-card'), false);
+    assert.equal(view.day, day);
+  }
+});
+
+test('native birthday exact dates include invalid drafts and only the supplied local birthday flag changes the prompt', () => {
+  for (const confirming of [false, true]) for (const [day, invalidDate] of [[29, false], [31, true]]) {
+    const h = harness(), screen = renderSetupBirthday(h.kit, { ...birthday, day, confirming, invalidDate }, h.actions);
+    assert.ok(h.draw(screen).includes(String(day))); assert.equal(h.text.includes('Day'), false);
+  }
+  for (const happyBirthday of [false, undefined, 'true', true]) for (const day of [null, 29]) {
+    const h = harness(), screen = renderSetupBirthday(h.kit, { ...birthday, day, confirming: true, happyBirthday }, h.actions);
+    const date = day == null ? 'February 2000' : 'February 29, 2000';
+    assert.ok(h.draw(screen).includes(`${happyBirthday === true ? 'Happy birthday!' : 'Is this date correct?'} ${date}`));
+    screen.update({ ...birthday, happyBirthday });
+    assert.equal(h.draw(screen).some((s) => s.startsWith('Happy birthday!')), false);
+  }
+});
+
+test('saving birthday and invalid confirmation retain actual locks and explicit cancellation semantics', () => {
   for (const confirming of [true, false]) {
     const h = harness(), screen = renderSetupBirthday(h.kit, { ...birthday, confirming, saving: true }, h.actions);
-    for (const p of screen.parts.filter((p) => p.onSelect)) assert.equal(p.disabled, true, p.name);
-    screen.update({ ...birthday, confirming, invalidDate: true });
-    assert.equal(h.target(screen, confirming ? 'age-confirm' : 'age-continue').disabled, true);
-    h.select(screen, 'back'); assert.deepEqual(h.calls, [['cancel']]);
+    for (const p of screen.parts.filter((p) => p.onSelect)) { assert.equal(p.disabled, true, p.name); h.select(screen, p.name); }
+    assert.deepEqual(h.calls, []); assert.ok(h.draw(screen).includes('Saving…'));
+    screen.update({ ...birthday, confirming, invalidDate: true, day: 31, error: 'Choose a valid day.' });
+    assert.equal(h.target(screen, confirming ? 'age-yes' : 'age-save').disabled, true);
+    h.select(screen, confirming ? 'age-yes' : 'age-save'); assert.deepEqual(h.calls, []);
+    for (const name of Object.keys(pickerActions)) assert.equal(h.target(screen, name).disabled, confirming);
+    assert.ok(h.draw(screen).includes('31')); assert.ok(h.text.includes('Choose a valid day.'));
+    assert.deepEqual(bounds(h.target(screen, 'age-error')), [800, 220, 1120, 48]);
+    assert.equal(h.target(screen, 'age-error').kind, 'plate');
+    if (confirming) { h.select(screen, 'age-change'); assert.deepEqual(h.calls.at(-1), ['action', 'edit']); }
+    h.select(screen, 'age-cancel'); assert.deepEqual(h.calls.at(-1), ['cancel']);
   }
+});
+
+test('native server error preserves controls and does not invent a successful privacy or save claim', () => {
+  for (const confirming of [false, true]) {
+    const h = harness(), screen = renderSetupBirthday(h.kit, { ...birthday, confirming, editing: true, error: 'Could not save. Try again.' }, h.actions);
+    assert.ok(h.draw(screen).includes('Could not save. Try again.'));
+    assert.equal(h.target(screen, confirming ? 'age-yes' : 'age-save').disabled, false);
+    assert.equal(h.text.some((s) => /birth year|age band|never|saved/i.test(s)), false);
+  }
+});
+
+test('native under-13 notice replaces the editor only for the explicit host flag and guest continuation calls cancel', () => {
+  for (const under13Notice of [false, undefined, 'true']) {
+    const h = harness(), screen = renderSetupBirthday(h.kit, { ...birthday, year: 2025, under13Notice }, h.actions);
+    assert.equal(screen.parts.some((p) => p.name === 'age-guest-continue'), false);
+    assert.ok(h.target(screen, 'age-save'));
+  }
+  const h = harness(), screen = renderSetupBirthday(h.kit, birthday, h.actions), editor = [...screen.parts];
+  const notice = { ...birthday, under13Notice: true, confirming: true, happyBirthday: true, saving: true, invalidDate: true, error: 'Old error' };
+  screen.update(notice);
+  assert.ok(editor.every((p) => h.removed.includes(p)));
+  assert.equal(screen.parts.length, 2);
+  assert.deepEqual(h.draw(screen), ['You need to be 13 or older to have an AeroBeat account.', 'You can keep playing as a guest.', 'Continue as guest']);
+  assert.deepEqual(bounds(h.target(screen, 'age-guest-notice')), [800, 380, 1120, 200]);
+  assert.equal(h.target(screen, 'age-guest-notice').kind, 'panel');
+  const guest = h.target(screen, 'age-guest-continue');
+  assert.deepEqual(bounds(guest), [800, 640, 380, 70]); assert.equal(guest.disabled, false);
+  assert.deepEqual(screen.parts.filter((p) => p.onSelect).map((p) => p.name), ['age-guest-continue']);
+  assert.deepEqual(h.calls, []);
+  screen.update(notice); assert.equal(h.target(screen, 'age-guest-continue'), guest);
+  h.select(screen, 'age-guest-continue'); assert.deepEqual(h.calls, [['cancel']]);
+  screen.remove(); screen.update(birthday); assert.equal(screen.parts.length, 0);
 });
 
 test('handle selection uses current real suggestions, preserves identities, saving and errors', () => {
@@ -137,9 +244,9 @@ test('screen lifecycle owns only its parts; content update stable, geometry repl
   assert.equal(h.removed.length, removedCount); assert.equal(screen.parts.length, 0); assert.equal(h.reveals.length, 1);
 });
 
-test('birthday controls, copy, error and Back have no overlapping design rectangles', () => {
-  for (const confirming of [false, true]) {
-    const h = harness(), screen = renderSetupBirthday(h.kit, { ...birthday, editing: true, confirming, error: 'Choose a valid day.' }, h.actions);
+test('birthday controls, copy, errors, inline confirmation, Cancel and guest notice never overlap', () => {
+  for (const confirming of [false, true]) for (const saving of [false, true]) for (const under13Notice of [false, true]) {
+    const h = harness(), screen = renderSetupBirthday(h.kit, { ...birthday, editing: true, confirming, saving, under13Notice, error: 'Choose a valid day.' }, h.actions);
     for (let i = 0; i < screen.parts.length; i++) for (const b of screen.parts.slice(i + 1)) {
       const a = screen.parts[i];
       assert.equal(Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2, false, `${a.name} overlaps ${b.name}`);
