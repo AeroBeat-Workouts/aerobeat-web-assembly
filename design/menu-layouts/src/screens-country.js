@@ -92,8 +92,8 @@ export function saveCountry(code) {
   if (c) state.country = { code: c.code, name: c.name };
   return c ? state.country : null;
 }
-/** The params Continue passes on to Multiplayer Options (unchanged from the Birthday step). */
-export const countryNext = params => ['multiplayer-options', { ageParams: params.ageParams || {}, next: params.next, nextParams: params.nextParams }];
+/** The params Next passes on to Multiplayer Options (unchanged from the Birthday step, incl. firstRun). */
+export const countryNext = params => ['multiplayer-options', { ageParams: params.ageParams || {}, next: params.next, nextParams: params.nextParams, firstRun: params.firstRun }];
 
 // ---- Layout: onboarding shell (step 'country'), everything inside the one centre panel ----
 // Centre panel 760x650 (600 narrow) at y523: title, then field, five rows and the chevrons.

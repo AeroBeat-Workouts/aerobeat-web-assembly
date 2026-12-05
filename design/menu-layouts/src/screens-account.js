@@ -317,9 +317,9 @@ const clampDay = (p) => { p.d = Math.max(1, Math.min(p.d, daysInMonth(p.m, p.y))
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const signinBack = () => [state.input && state.calibrated ? 'home' : 'setup', {}];
 const creationBack = () => { state.account = 'guest'; state.chrome.rebuild(); return signinBack(); };
-// Derrick 21:01: every date is confirmed inline; today's date reads "Happy birthday!".
+// Derrick 21:01: every date is confirmed inline. Derrick 15:56: today's date reads just "Happy Birthday!".
 const birthdayYears = (p) => { const t = new Date(), before = p.m > t.getMonth() || (p.m === t.getMonth() && p.d > t.getDate()); return t.getFullYear() - p.y - (before ? 1 : 0); };
-const birthdayPrompt = (p) => { const t = new Date(), date = `${MONTHS[p.m]} ${p.d}, ${p.y}`; return p.m === t.getMonth() && p.d === t.getDate() ? `Happy birthday! ${date}` : `Is this date correct? ${date}`; };
+const birthdayPrompt = (p) => { const t = new Date(); return p.m === t.getMonth() && p.d === t.getDate() ? 'Happy Birthday!' : `Is this date correct? ${MONTHS[p.m]} ${p.d}, ${p.y}`; };
 function commitBirthday(nav, params) {
   state.birthday = { m: params.m, d: params.d, y: params.y };
   const years = birthdayYears(params);
@@ -330,7 +330,7 @@ function commitBirthday(nav, params) {
   state.age = years < 18 ? 'teen' : 'adult'; state.chrome.rebuild();
   multiplayerPreferences();
   if (params.edit) nav.go('account', {});
-  else { const [next, nextParams] = signinReturn(params); nav.go('country', { ageParams: { ...params, confirm: false }, next, nextParams }); } // Country Back reopens the editable picker
+  else { const [next, nextParams] = signinReturn(params); nav.go('country', { ageParams: { ...params, confirm: false }, next, nextParams, firstRun: params.firstRun }); } // Country Back reopens the editable picker
 }
 /** Under-13 signup stop, inside the onboarding centre panel (no step tracker: signup ended). */
 function under13Notice(ctx) {
@@ -416,12 +416,9 @@ function age(ctx) {
     if (params.confirm) {
       // Pickers stay visible but locked while the inline confirmation is open.
       for (const it of parts) if (/^(month|year|day)(-|$)/.test(it.key ?? '')) it.disabled = true;
-      const today = new Date(), birthdayToday = params.m === today.getMonth() && params.d === today.getDate();
       parts.push(kit.add({ kind: 'panel', x: 800, y: 640, w: 620, h: 76, depth: 1.7, name: 'age-confirm-card',
-        draw: (g, W, H) => {
-          // Today's date gets "Happy birthday!" instead of the question (Derrick 21:01).
-          T(g, birthdayToday ? `Happy birthday! ${MONTHS[params.m]} ${params.d}, ${params.y}` : `Is this date correct? ${MONTHS[params.m]} ${params.d}, ${params.y}`, W / 2, H / 2 + 9, { size: 24, align: 'center', max: W - 48 });
-        } }),
+        // Same wording as signup: today's date reads just "Happy Birthday!".
+        draw: (g, W, H) => T(g, birthdayPrompt(params), W / 2, H / 2 + 9, { size: 24, align: 'center', max: W - 48 }) }),
         kit.add({ kind: 'pill', x: 680, y: 720, w: 220, h: 62, label: 'Change', name: 'age-change', onSelect: () => nav.go('age', { ...params, confirm: false }) }),
         kit.add({ kind: 'pill', x: 920, y: 720, w: 220, h: 62, accent: true, label: 'Yes', name: 'age-yes', onSelect: commit }));
     }
@@ -714,7 +711,8 @@ export const accountScreens = {
   'signin-done': { build: signinDone, transient: true, strip: false, back: (p) => p.newAccount === true ? creationBack() : signinBack() },
   'leave-vr': { build: leaveVr, strip: false, back: (p) => [p.from ?? 'home', p.fromParams ?? {}] },
   // Signup Birthday/Country use the onboarding shell; the Account birthday edit keeps the shared bars.
-  age: { build: age, strip: false, onboarding: (p) => !p.edit, back: (p) => p.edit ? ['account', {}] : creationBack() },
+  // First-run Birthday (params.firstRun, from calibration) stays a guest; its Back returns to calibration.
+  age: { build: age, strip: false, onboarding: (p) => !p.edit, back: (p) => p.edit ? ['account', {}] : p.firstRun && !p.result ? ['tpose', {}] : creationBack() },
   // Signup only: Birthday → Country → Multiplayer Options.
   country: { build: country, strip: false, onboarding: true, back: (p) => ['age', p.ageParams || {}], onXr: ({ nav }) => { nav.params.typing = false; nav.refresh(); } },
   handle: { build: handle, strip: false, back: creationBack, onXr: ({ nav }) => nav.refresh() },

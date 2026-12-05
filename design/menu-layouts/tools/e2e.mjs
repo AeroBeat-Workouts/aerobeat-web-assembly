@@ -34,7 +34,7 @@ if (homeV2Only) {
 if (nextReleaseOnly) {
   const next = new URL(url); next.searchParams.set('review', 'next');
   // Review defaults straight to next-home. Explicit startup fixture keeps the
-  // first-run journey genuine from Welcome, then native calibration reaches Home.
+  // first-run journey genuine from Welcome, then calibration and onboarding reach Home.
   next.searchParams.set('screen', 'setup'); url = next.href;
 }
 // A launchServer endpoint keeps Chromium on the assigned Spark. Closing a connected
@@ -441,8 +441,9 @@ async function checkBirthdayConfirmation() {
     await checkOnboardingShell('birthday', false, 'signup Birthday inline confirmation');
   } else ok((await part('heading'))?.text.join(' ') === "When's your birthday?" && ((await part('age-save')) === null || (await part('age-save')).hidden), 'inline confirmation keeps the birthday screen and replaces Save');
   ok((await Promise.all(['month-prev', 'month-next', 'year-dec', 'year-prev', 'year-next', 'year-inc', 'day-prev', 'day-next'].map(part))).every(p => p && !p.interactive), 'pickers are locked while confirming');
-  const expected = await page.evaluate(() => { const p = window.__ml.nav.params, t = new Date(), date = `${new Date(2000, p.m, 1).toLocaleString('en-US', { month: 'long' })} ${p.d}, ${p.y}`; return (p.m === t.getMonth() && p.d === t.getDate() ? 'Happy birthday! ' : 'Is this date correct? ') + date; });
-  ok(((await part('age-confirm-card'))?.text ?? [])[0] === expected, `confirmation reads Is this date correct? (or Happy birthday! on today) with the full date: ${expected}`);
+  // Derrick 15:56: today's date reads just "Happy Birthday!" (no date); any other date asks with the full date.
+  const expected = await page.evaluate(() => { const p = window.__ml.nav.params, t = new Date(); return p.m === t.getMonth() && p.d === t.getDate() ? 'Happy Birthday!' : `Is this date correct? ${new Date(2000, p.m, 1).toLocaleString('en-US', { month: 'long' })} ${p.d}, ${p.y}`; });
+  ok(((await part('age-confirm-card'))?.text ?? [])[0] === expected, `confirmation reads Is this date correct? <full date> (or just Happy Birthday! on today): ${expected}`);
 }
 /** Signup Birthday step: onboarding shell with Birthday current and Next enabled (a date is always set). */
 async function checkSignupBirthday(where) {
@@ -473,6 +474,31 @@ async function finishSignupMultiplayer(expect, where) {
   ok(ready.title.startsWith("You're ready") && ready.burst && ready.badge && ready.step === 'current' && !ready.next && ready.sharedBars.length === 0
     && Object.entries(draft).every(([k, v]) => ready.saved[k] === (v === true)), `${where}: Next saves, then the You're ready panel plays its burst with no Home shared bars: ${JSON.stringify(ready)}`);
   await step('ob-ready-continue', expect);
+}
+/** First run after calibration lock (Derrick 15:56): Next → Birthday (Next→Yes) → Country (Next) →
+ *  Multiplayer (Next saves) → You're ready → Continue to `home`, staying a guest throughout. */
+async function finishFirstRunOnboarding(home, where) {
+  await step('ob-next', 'age');
+  ok(await page.evaluate(() => window.__ml.nav.params.firstRun === true && window.__ml.state.account === 'guest'), `${where}: calibration Next opens the first-run Birthday step as a guest`);
+  await checkSignupBirthday(`${where} Birthday`);
+  await step('ob-next', 'age'); await checkBirthdayConfirmation();
+  const chosen = await page.evaluate(() => { const p = window.__ml.nav.params; return { m: p.m, d: p.d, y: p.y }; });
+  await step('age-yes', 'country');
+  await checkOnboardingShell('country', true, `${where} Country`);
+  await step('ob-next', 'multiplayer-options');
+  await checkOnboardingShell('multiplayer', true, `${where} Multiplayer`);
+  ok(await page.evaluate(() => window.__ml.nav.params.firstRun === true) && Boolean(await part('multiplayer-presence')) && await part('multiplayer-age') === null,
+    `${where}: the first-run guest gets the Multiplayer options, not the signed-in guard`);
+  const draft = await page.evaluate(() => ({ ...window.__ml.nav.params.draft }));
+  await step('ob-next', 'multiplayer-options');
+  await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'ob-ready-continue'), null, { timeout: 5000 }).catch(() => {});
+  await settle();
+  ok((await obTitle()).startsWith("You're ready") && (await part('ob-step-multiplayer')) !== null && await part('ob-next') === null, `${where}: Next saves, then shows You're ready`);
+  await step('ob-ready-continue', home);
+  const end = await page.evaluate(() => { const s = window.__ml.state; return { account: s.account, input: s.input, calibrated: s.calibrated, birthday: s.birthday, country: s.country, saved: { ...window.__ml.multiplayerState.preferences } }; });
+  ok(end.account === 'guest' && end.input === 'webcam' && end.calibrated && ['m', 'd', 'y'].every(k => end.birthday?.[k] === chosen[k]) && Boolean(end.country?.code)
+    && Object.keys(draft).length === 4 && Object.entries(draft).every(([k, v]) => end.saved[k] === (v === true)),
+    `${where}: first run finishes at ${home} with calibration, birthday, country and multiplayer preferences saved: ${JSON.stringify(end)}`);
 }
 async function birthdayYear(target) {
   const diff = target - Number((await part('year'))?.text[0]);
@@ -718,8 +744,8 @@ await checkText();
 await checkOnboardingShell('calibrate', false, 'calibration before lock');
 await checkCalibrationLock('first-run calibration');
 await checkOnboardingShell('calibrate', true, 'calibration after lock');
-await step('ob-next', 'home');
-ok(await page.evaluate(() => window.__ml.state.account === 'guest' && window.__ml.state.calibrated && window.__ml.state.input === 'webcam'), 'calibration with no account finishes as a guest at Home');
+await finishFirstRunOnboarding('home', 'first run');
+ok(await page.evaluate(() => window.__ml.state.account === 'guest' && window.__ml.state.calibrated && window.__ml.state.input === 'webcam'), 'first run with no account finishes as a guest at Home');
 
 console.log('Home (guest)');
 const guestChip = await part('account-chip');
@@ -1108,8 +1134,8 @@ if (discoveryOnly) {
   await click('mock-upper-body-in-view');
   await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 20000 });
   await checkCalibrationLock('focused discovery calibration');
-  await step('ob-next', 'home');
-  ok(await screen() === 'home', 'focused discovery reaches Home through genuine setup/calibration');
+  await finishFirstRunOnboarding('home', 'focused discovery');
+  ok(await screen() === 'home', 'focused discovery reaches Home through genuine setup/calibration/onboarding');
 } else {
   // The retained suite ends in a real workout. Retire it normally, never patch navigation/state.
   await step('hud-pause', 'pause');
@@ -2790,6 +2816,27 @@ for (const narrow of ['tabs']) {
 }
 await page.setViewportSize({ width: 1600, height: 1000 });
 await rebaseSharedBars();
+// Derrick 15:56: the whole first run is reachable by clicking inside Home v2, from the one Demo picker.
+console.log('Home v2 · Demo → Onboarding → Start first-run setup (native clicks end to end)');
+await setupV2({}, 'free');
+await step('onboarding-start', 'setup');
+ok(await page.evaluate(() => { const s = window.__ml.state; return s.account === 'guest' && !s.input && !s.calibrated && !s.birthday && !s.country
+  && Object.keys(window.__ml.multiplayerState.preferences).length === 0; }), 'Start first-run setup resets input, calibration, birthday, country and multiplayer as a guest');
+await checkOnboardingShell('camera', false, 'Home v2 first-run choice');
+await step('setup-webcam', 'setup');
+await checkOnboardingShell('camera', true, 'Home v2 first-run choice after Webcam');
+await step('ob-next', 'setup-webcam');
+await step('allow-camera', 'setup-webcam');
+await checkOnboardingShell('camera', false, 'Home v2 first-run framing');
+await click('mock-upper-body-in-view');
+await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 10000 }).catch(() => {});
+ok(await screen() === 'tpose', 'Home v2 first run: body in view starts calibration');
+await checkOnboardingShell('calibrate', false, 'Home v2 calibration before lock');
+await checkCalibrationLock('Home v2 first-run calibration');
+await checkOnboardingShell('calibrate', true, 'Home v2 calibration after lock');
+await finishFirstRunOnboarding('home-v2', 'Home v2 first run');
+await checkpoint();
+ok(await page.evaluate(() => window.__ml.homeV2State.panel === 'home') && Boolean(await part('v2-nav-home')), 'Home v2 first run ends on the Home panel with the shared bars');
 // Account creation starts through real Sign In and traverses the existing registration controls.
 await setupV2({}, 'guest');
 await step('v2-top-bar', 'signin');
@@ -2866,7 +2913,7 @@ await checkWebcamBounds(page, 'first-run green success');
 await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 10000 });
 ok(await screen() === 'tpose', 'upper-body success starts native T-pose'); await checkpoint();
 await checkCalibrationLock('next-release first-run calibration');
-await step('ob-next', 'next-home');
+await finishFirstRunOnboarding('next-home', 'next-release first run');
 await checkpoint();
 ok(await page.evaluate(() => window.__ml.state.calibrated && window.__ml.state.input === 'webcam'), 'native calibration completes before Home');
 for (const [i, label] of ['Popular', 'For You', 'Newest', 'Top Rated'].entries()) ok(await textHas('next-row-' + i, label), `Home has ${label} automatic row`);

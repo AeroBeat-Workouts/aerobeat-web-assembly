@@ -62,7 +62,11 @@ const OPTIONS = [
 ];
 // Signup Multiplayer step (onboarding shell): four toggles, note and Privacy policy in the
 // centre panel; Back → Country, Next saves then shows the "You're ready" finish panel.
-const signupNext = (params) => ['weekly-goal', { from: 'multiplayer-options', fromParams: { ...params, status: null, ready: false }, next: params.next || 'setup', nextParams: params.nextParams || {} }];
+// First-run onboarding (params.firstRun, after calibration) keeps the athlete a guest and its
+// Continue goes Home; account signup continues to the weekly goal.
+/** Who may save the signup step: a signed-in athlete, or the first-run guest onboarding. */
+const mayChoose = (params) => signedIn() || params.firstRun === true;
+const signupNext = (params) => params.firstRun === true ? ['home', {}] : ['weekly-goal', { from: 'multiplayer-options', fromParams: { ...params, status: null, ready: false }, next: params.next || 'setup', nextParams: params.nextParams || {} }];
 function signupOptions(ctx, band) {
   const { kit, nav, menu, params } = ctx;
   if (params.ready) {
@@ -99,7 +103,7 @@ function signupOptions(ctx, band) {
     params.status = 'saving'; nav.refresh();
     setTimeout(() => {
       if (nav.current !== 'multiplayer-options' || nav.params !== params) return;
-      if (!signedIn() || !['adult', 'teen'].includes(multiplayerAgeBand())) { restrictMultiplayer(); nav.refresh(); return; }
+      if (!mayChoose(params) || !['adult', 'teen'].includes(multiplayerAgeBand())) { restrictMultiplayer(); nav.refresh(); return; }
       if (multiplayerState.failNextSave) { multiplayerState.failNextSave = false; params.status = 'error'; nav.refresh(); return; }
       for (const key of MULTIPLAYER_KEYS) multiplayerState.preferences[key] = params.draft[key] === true;
       params.status = null; params.ready = true; nav.refresh();
@@ -111,12 +115,13 @@ function signupOptions(ctx, band) {
   return parts;
 }
 /** Country step params rebuilt from the Multiplayer params (Country Back → Birthday still works). */
-const countryParams = (p) => ({ ageParams: p.ageParams || {}, next: p.next, nextParams: p.nextParams });
+const countryParams = (p) => ({ ageParams: p.ageParams || {}, next: p.next, nextParams: p.nextParams, firstRun: p.firstRun });
 function options(ctx) {
   const { kit, nav, params = {} } = ctx;
   const signup = nav.current === 'multiplayer-options', route = nav.current;
   const band = multiplayerAgeBand();
-  if (!signedIn() || !band || band === 'under13') {
+  // Settings keeps the signed-in guard; only the signup route admits the first-run guest.
+  if (!(signup ? mayChoose(params) : signedIn()) || !band || band === 'under13') {
     restrictMultiplayer();
     const action = () => {
       if (band === 'under13') { state.account = 'guest'; state.chrome?.rebuild(); nav.go('setup'); }

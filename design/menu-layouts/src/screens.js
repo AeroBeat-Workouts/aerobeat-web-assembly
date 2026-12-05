@@ -135,7 +135,8 @@ function setupVr(ctx) {
 const setupVrScreen = { build: setupVr, strip: false, onboarding: firstRunOnly, onXr: ({ nav, menu }) => { if (menu.xr.active) nav.go('tpose', {}); } };
 
 /** T-pose calibration: the shared calibration centre panel (also Settings > Calibrate).
- * First run: lock → short celebration → Next enabled → Home (guest or signed in).
+ * First run: lock → short celebration → Next enabled → Birthday → Country → Multiplayer →
+ * You're ready → Home (Derrick 15:56). A known birthday or signed-in athlete goes straight Home.
  * Re-entry (params.then from Settings/pause): lock → celebration → back to its owner. */
 export function tpose(ctx) {
   const { nav, state: st, params } = ctx;
@@ -148,7 +149,7 @@ export function tpose(ctx) {
     else nav.go(params.then, params.thenParams ?? {});
   } });
   if (!ctx.sharedBars) ob = buildOnboarding(ctx, { step: firstRun ? 'calibrate' : null, canNext: false, onBack: () => nav.back(),
-    onNext: () => nav.home(), nextLabel: firstRun ? 'Next' : null });
+    onNext: () => (st.birthday || st.account !== 'guest' ? nav.home() : nav.go('age', { firstRun: true })), nextLabel: firstRun ? 'Next' : null });
   return [...calibration.parts, ...(ob?.parts ?? [])];
 }
 

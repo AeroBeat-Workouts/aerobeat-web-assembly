@@ -291,18 +291,27 @@ function syncTestMode() {
   if (testMode && flat()) previewLook = mountPreviewLook(menu);
   canvas.addEventListener('click', onFlatClick, true);
 }
+function setAccount(account) {
+  state.account = account;
+  nextFormState.account = account === 'premium' ? 'paid' : account;
+  for (const feature of [nextSocialState.themes, nextSocialState.ghosts]) {
+    feature.tier = account === 'premium' ? 'paid' : account;
+    feature.account = account === 'guest' ? null : 'fixture-owner';
+  }
+}
 const demo = createDemoPicker({ kit, menu, nav, state, button: demoBtn,
   getInstant: () => testMode,
   setInstant: value => { testMode = value; syncTestMode(); },
-  setAccount: account => {
-    state.account = account;
-    nextFormState.account = account === 'premium' ? 'paid' : account;
-    for (const feature of [nextSocialState.themes, nextSocialState.ghosts]) {
-      feature.tier = account === 'premium' ? 'paid' : account;
-      feature.account = account === 'guest' ? null : 'fixture-owner';
-    }
-  },
+  setAccount,
 });
+// Replays the whole first run from the Webcam/VR choice as a new guest (Derrick 15:56):
+// camera → calibration → Birthday → Country → Multiplayer → You're ready → Home.
+registerDemoStates('*', () => [{ name: 'onboarding-start', group: 'Onboarding', label: 'Start first-run setup',
+  onSelect: () => {
+    Object.assign(state, { input: null, calibrated: false, returning: false, birthday: null, age: null, country: null });
+    resetMultiplayerRegistration(); setAccount('guest'); state.chrome?.rebuild();
+    nav.go('setup', {});
+  } }]);
 // Review-only style token set. Screens read palette values at draw time: persistent
 // (keep) parts such as the shared bars and tooltip redraw in place, then the screen rebuilds.
 function applyPalette(name) {
