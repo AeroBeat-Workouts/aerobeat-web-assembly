@@ -8,17 +8,17 @@
 /** @typedef {{id:string,kind:'flow'|'boxing'|'left'|'right'|'stance',startMs:number,endMs:number,targetStance?:'left_front'|'right_front'}} RendererCue */
 /** @typedef {{shoulderHeightM:number,armSpanM:number,facingYawRad:number,hitPlaneDistanceM:number,bodyCentreM:{x:number,z:number},cellMetres:number}} Calibration */
 
-/** Build renderer windows from loaded, package-validated v2/v3 annotations.
+/** Build renderer windows from loaded, package-validated v2/v3/v4 annotations.
  * This adapter is not a second sidecar decoder: content owns binding/validation.
  * Copies retained state so neither the loader nor renderer can mutate the other.
  * Display windows are authored cue→cut, not animation lengths. The renderer's
  * default 2400ms mode / 600ms arrow animation runs once and holds to that end.
  * Null means no loaded authored plan; it produces the ordinary forward Flow state.
  * @param {AuthoredAnnotations|null} annotations
- * @param {{mode:'mixed'|null,direction:'ninety'|'full-circle'|null,initialMode?:'flow'|'boxing'}} [selection]
+ * @param {{mode:'mixed'|null,direction:'ninety'|'full-circle'|'lane-turns'|null,initialMode?:'flow'|'boxing'}} [selection]
  */
 export function createAuthoredTransitionTimeline(annotations, selection = { mode: 'mixed', direction: 'ninety' }) {
-  if (annotations !== null && (annotations.schema !== 'aerobeat.musical-variants' || !((annotations.schemaVersion === 2 && annotations.plannerVersion === '2.0.0') || (annotations.schemaVersion === 3 && annotations.plannerVersion === '3.0.0')))) throw new TypeError('Unsupported authored transition annotations');
+  if (annotations !== null && (annotations.schema !== 'aerobeat.musical-variants' || !((annotations.schemaVersion === 2 && annotations.plannerVersion === '2.0.0') || (annotations.schemaVersion === 3 && annotations.plannerVersion === '3.0.0') || (annotations.schemaVersion === 4 && annotations.plannerVersion === '4.0.0')))) throw new TypeError('Unsupported authored transition annotations');
   const durationMs = annotations?.durationMs ?? 0;
   if (!nonnegative(durationMs)) throw new TypeError('Invalid authored duration');
   const mixed = selection.mode === null ? null : annotations?.plans.find(plan => plan.variant === selection.mode);

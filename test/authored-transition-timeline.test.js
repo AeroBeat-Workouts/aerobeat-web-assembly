@@ -41,6 +41,27 @@ test('independent timeline compilation uses only chosen plans and the actual bas
   }
 });
 
+test('v4 lane-turns uses literal signed angles and independently authored warning windows', () => {
+  const clocks = [1, 3, 6, 5, 3, 12], leads = [600, 2600, 3600, 600, 2600, 3600];
+  const transitions = clocks.map((clockPosition, i) => cut(`lane-turns:${i}`, (i + 1) * 8000 - leads[i], (i + 1) * 8000, { clockPosition, headingDegrees: (clockPosition % 12) * 30 }));
+  const source = { schema: 'aerobeat.musical-variants', schemaVersion: 4, plannerVersion: '4.0.0', durationMs: 60000, stanceActions: [], plans: [{ variant: 'lane-turns', initialState: { clockPosition: 12, headingDegrees: 0 }, transitions }] };
+  const timeline = createAuthoredTransitionTimeline(source, { mode: null, direction: 'lane-turns', initialMode: 'boxing' });
+  assert.deepEqual(timeline.cues.map(cue => cue.kind), ['right', 'right', 'right', 'left', 'left', 'left']);
+  assert.deepEqual(timeline.cues.map(cue => cue.endMs - cue.startMs), leads);
+  assert.equal(timeline.initialMode, 'boxing');
+  assert.deepEqual(timeline.modeTransitions, []);
+  for (const transition of transitions) {
+    assert.equal(authoredTransitionStateAt(timeline, transition.cueTimeMs).cue.id, transition.id);
+    assert.equal(authoredTransitionStateAt(timeline, transition.cutTimeMs).headingDegrees, transition.state.headingDegrees);
+    assert.equal(authoredTransitionStateAt(timeline, transition.cutTimeMs).cue, null);
+  }
+  assert.equal(authoredTransitionStateAt(timeline, 0).headingDegrees, 0, 'seek reconstructs the initial heading');
+  assert.equal(authoredTransitionStateAt(timeline, 60000).clockPosition, 12);
+  const ordinary = createAuthoredTransitionTimeline(source, { mode: null, direction: null, initialMode: 'boxing' });
+  assert.deepEqual(ordinary.cues, [], 'loaded v4 annotations do not opt ordinary play in');
+  assert.equal(authoredTransitionStateAt(ordinary, 40000).headingDegrees, 0);
+});
+
 test('maps actual v3 Mixed, ninety and stance fields to sorted native renderer cues', () => {
   const source = annotations(), before = structuredClone(source);
   const timeline = createAuthoredTransitionTimeline(source);
@@ -85,7 +106,7 @@ test('accepts closed producer v2 Mixed cuts without inventing headings or stance
 });
 
 test('rejects unknown and mismatched producer schema/planner pairs', () => {
-  for (const [schemaVersion, plannerVersion] of [[2, '3.0.0'], [3, '2.0.0'], [1, '1.0.0'], [4, '4.0.0'], [2, '2.1.0']]) {
+  for (const [schemaVersion, plannerVersion] of [[2, '3.0.0'], [3, '2.0.0'], [1, '1.0.0'], [4, '3.0.0'], [5, '5.0.0'], [2, '2.1.0']]) {
     const source = { ...annotations(), schemaVersion, plannerVersion };
     assert.throws(() => createAuthoredTransitionTimeline(source), /Unsupported authored transition annotations/);
   }

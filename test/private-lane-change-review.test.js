@@ -8,13 +8,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bakeAuthoredVariantPlan, convertDifficulty, createAeroWebContentAuthoringService, deriveBeatSaberSpawnTiming, exportConvertedPackages } from '@aerobeat/web-content-authoring';
 import { createAeroContentRuntime } from '@aerobeat/web-content';
-import { normalizeAuthoredTransitionSelection, assertAuthoredTransitionInput } from '../src/authored-transition-runtime.js';
+import { createAeroGameplaySessionCoordinator } from '@aerobeat/web-gameplay';
+import { normalizeAuthoredTransitionSelection, assertAuthoredTransitionInput, prepareAuthoredTransitionContent, authoredTransitionCapabilities } from '../src/authored-transition-runtime.js';
 import { importLaneChangeReview } from '../src/private-lane-change-review-bootstrap.js';
 import { packageLaneChangeReview } from '../scripts/build-lane-change-review.js';
 
-let fixturePromise;
+let fixturePromise, v4FixturePromise;
 function fixture() { return fixturePromise ??= makeFixture(); }
-async function makeFixture() {
+function v4Fixture() { return v4FixturePromise ??= makeFixture(true); }
+async function makeFixture(laneTurns = false) {
   const sourceHash = `sha256:${'7'.repeat(64)}`;
   const source = { colorNotes: [{ start: 2, cell: 5, hand: 'left', direction: 1, angleOffset: 0, sourceIndex: 0 }], bombNotes: [], obstacles: [], sliders: [], burstSliders: [] };
   const converted = await convertDifficulty(source, { difficulty: 'Easy', songToken: 'synthetic-lane-import', songName: 'Synthetic Lane Import', bpm: 120,
@@ -25,15 +27,21 @@ async function makeFixture() {
   const fullCircle = bakeAuthoredVariantPlan({ variant: 'full-circle', timing, durationMs: 60000, occupiedIntervalsMs: [], policy,
     actions: Array.from({ length: 12 }, (_, i) => ({ id: `turn-${i}`, authoredBeat: 20 + i * 8 })) });
   assert.equal(fullCircle.transitions.length, 12);
-  const annotations = { schema: 'aerobeat.musical-variants', schemaVersion: 3, plannerVersion: '3.0.0', durationMs: 60000, policy, lateJudgementMs: 1000, activityIntervalsMs: [],
-    chartBindings: [{ packageId: converted.package.packageId, packageHash: converted.packageHash, chartIds: converted.package.charts.map(chart => chart.chartId).sort() }], plans: [fullCircle], stanceActions: [] };
+  const clocks = [1, 3, 6, 5, 3, 12], leads = [600, 2600, 3600, 600, 2600, 3600];
+  const heading = laneTurns ? { variant: 'lane-turns', initialState: { clockPosition: 12, headingDegrees: 0 }, transitions: clocks.map((clockPosition, i) => {
+    const sourceCandidateId = `turn-${i}`, cutTimeMs = (i + 1) * 8000;
+    return { id: `lane-turns:authored:${sourceCandidateId}`, sourceCandidateId, sourceCandidateKind: 'authored', cueTimeMs: cutTimeMs - leads[i], cutTimeMs, authoredBeat: cutTimeMs / 500, state: { clockPosition, headingDegrees: (clockPosition % 12) * 30 } };
+  }) } : fullCircle;
+  const { cueLeadMs: _legacyLead, ...v4Policy } = policy;
+  const annotations = { schema: 'aerobeat.musical-variants', schemaVersion: laneTurns ? 4 : 3, plannerVersion: laneTurns ? '4.0.0' : '3.0.0', durationMs: 60000, policy: laneTurns ? v4Policy : policy, lateJudgementMs: 1000, activityIntervalsMs: [],
+    chartBindings: [{ packageId: converted.package.packageId, packageHash: converted.packageHash, chartIds: converted.package.charts.map(chart => chart.chartId).sort() }], plans: [heading], stanceActions: [] };
   const audio = new Uint8Array([79, 103, 103, 83, 1, 2, 3]);
   const exportWith = async musicalVariants => {
     const [result] = await exportConvertedPackages({ bundle: { schema: 'aerobeat/generated-converted-charts', version: 1, songFilename: 'song.ogg', audioManifest: null,
       packages: [{ difficulty: 'Easy', packageId: converted.package.packageId, packageHash: converted.packageHash, package: converted.package }], ...(musicalVariants ? { musicalVariants } : {}) }, song: audio });
     return result.bytes;
   };
-  return { bytes: await exportWith(annotations), plain: await exportWith(null), empty: await exportWith({ ...annotations, plans: [{ ...fullCircle, transitions: [] }] }), package: converted.package, annotations, audio };
+  return { bytes: await exportWith(annotations), plain: await exportWith(null), empty: await exportWith({ ...annotations, plans: [{ ...heading, transitions: [] }] }), package: converted.package, annotations, audio };
 }
 
 async function harness(t) {
@@ -81,6 +89,44 @@ test('local bytes import unchanged through actual persistence and closed content
   assert.equal(h.calls[2][2], result.packageId);
   assert.throws(() => assertAuthoredTransitionInput(h.game.selection, false), /VR/);
   assert.doesNotThrow(() => assertAuthoredTransitionInput(h.game.selection, true));
+});
+
+test('v4 bytes bind the same variable-warning lane-turns plan through closed import and real native streams', async t => {
+  const data = await v4Fixture(), h = await harness(t), before = data.bytes.slice();
+  const result = await importLaneChangeReview(h.game, data.bytes);
+  assert.deepEqual(result, { packageId: data.package.packageId, transitionCount: 6 });
+  assert.deepEqual(data.bytes, before);
+  assert.deepEqual(h.game.selection, { packageId: result.packageId, mode: null, direction: 'lane-turns' });
+  const capabilities = authoredTransitionCapabilities(h.content, h.game.selection, false);
+  assert.deepEqual(capabilities.loadedPlans, ['lane-turns']);
+  assert.deepEqual(capabilities.supportedPlans, ['lane-turns']);
+  assert.equal(authoredTransitionCapabilities(h.content, null, false).selection, null);
+  assert.throws(() => assertAuthoredTransitionInput(h.game.selection, false), /VR/);
+  for (const rulesetId of ['flow_colliders_v1', 'boxing_collider_v1', 'boxing_collider_vr_v1']) {
+    const variant = h.content.getSnapshot().variants.find(entry => entry.rulesetId === rulesetId && !entry.modifierIds.length);
+    assert.ok(variant, rulesetId);
+    await h.content.selectVariant(variant.variantId);
+    const prepared = await prepareAuthoredTransitionContent(h.content, { selection: h.game.selection, xr: true });
+    assert.equal(prepared.headingPlan, h.content.getMusicalVariants().plans[0], 'the exact loaded plan reaches the SDK adapter');
+    assert.deepEqual(structuredClone(prepared.headingPlan), data.annotations.plans[0], 'no duration translation, new fields or microstep conversion');
+    assert.equal(prepared.modePlan, null);
+    assert.equal(prepared.initial.selectedVariant.rulesetId, rulesetId);
+    assert.deepEqual(prepared.timeline.cues.map(cue => cue.endMs - cue.startMs), [600, 2600, 3600, 600, 2600, 3600]);
+    const game = createAeroGameplaySessionCoordinator();
+    try {
+      game.configureContent({ packageId: prepared.initial.packageId, selectedVariant: prepared.initial.selectedVariant, resolvedEvents: prepared.initial.resolvedEvents });
+      game.configureAuthoredHeadingPlan(prepared.headingPlan);
+      for (const cut of prepared.headingPlan.transitions) {
+        game.seekTo(cut.cutTimeMs);
+        assert.deepEqual(game.getSnapshot().authoredHeadingPlan.currentState, structuredClone(cut.state));
+      }
+      game.seekTo(0);
+      assert.deepEqual(game.getSnapshot().authoredHeadingPlan.currentState, { clockPosition: 12, headingDegrees: 0 });
+    } finally { game.destroy(); }
+  }
+  const empty = await harness(t);
+  await assert.rejects(importLaneChangeReview(empty.game, data.empty), /nonempty lane-turns/);
+  assert.equal(empty.game.selection, null);
 });
 
 test('missing or empty full-circle plans reject before selecting content, without claiming readiness', async t => {

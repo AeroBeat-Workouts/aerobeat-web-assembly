@@ -22,8 +22,9 @@ export async function importLaneChangeReview(game, bytes) {
   const loaded = await graph.authoring.loadPackage(target.handle);
   current();
   if (loaded.package.packageId !== target.packageId) throw new Error('Imported default package binding differs from its library handle');
-  const plan = loaded.musicalVariants?.plans.find(entry => entry.variant === 'full-circle');
-  if (!plan?.transitions.length) throw new Error('The imported default package requires a nonempty full-circle plan');
+  const direction = loaded.musicalVariants?.schemaVersion === 4 ? 'lane-turns' : 'full-circle';
+  const plan = loaded.musicalVariants?.plans.find(entry => entry.variant === direction);
+  if (!plan?.transitions.length) throw new Error(`The imported default package requires a nonempty ${direction} plan`);
   await game.refreshLibrary(generation, { autoSelect: false });
   current();
   await game.requestLibrarySelection(imported.collection.collectionId, target.packageId);
@@ -31,8 +32,8 @@ export async function importLaneChangeReview(game, bytes) {
   const content = graph.content.getSnapshot();
   if (content.state !== 'ready' || content.packageId !== target.packageId) throw new Error('The imported default package was not selected');
   const annotations = graph.content.getMusicalVariants();
-  const boundPlan = annotations?.plans.find(entry => entry.variant === 'full-circle');
-  if (!boundPlan?.transitions.length) throw new Error('The selected package has no loaded nonempty full-circle plan');
+  const boundPlan = annotations?.plans.find(entry => entry.variant === direction);
+  if (!boundPlan?.transitions.length) throw new Error(`The selected package has no loaded nonempty ${direction} plan`);
   const flow = content.variants.find(variant => variant.mode === 'flow' && variant.rulesetId === 'flow_colliders_v1' && !variant.modifierIds.length);
   if (!flow) throw new Error('The imported package has no normal native Flow chart');
   await game.setWorkoutModifiers({ seated: false, oneHanded: null, speed: 1, mirror: false, noObstacles: false, noBombs: false });
@@ -50,7 +51,7 @@ export async function importLaneChangeReview(game, bytes) {
   await game.lifecycleIntentTail;
   current();
   if (graph.content.getSnapshot().packageId !== target.packageId || graph.content.getMusicalVariants() !== annotations) throw new Error('Selected content changed during lane-change preparation');
-  await game.setAuthoredTransitionSelection({ packageId: target.packageId, mode: null, direction: 'full-circle' });
+  await game.setAuthoredTransitionSelection({ packageId: target.packageId, mode: null, direction });
   current();
   return Object.freeze({ packageId: target.packageId, transitionCount: boundPlan.transitions.length });
 }

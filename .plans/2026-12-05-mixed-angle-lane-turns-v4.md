@@ -33,10 +33,29 @@ Producer bakes preparation and approach-free grace into real charts. Flow uses t
 
 ## Acceptance ownership and fidelity
 
-Live acceptance remains Lead71 session-71ffe928-8498-46be-9215-f39fd4eb9f07; new required row keys mixed-angle-native-package (local-built) and mixed-angle-published-import (installed PUBLIC WEB), linked to assembly.20/producer samd3. Do not duplicate a live matrix here. Original six remain0/6; previous REAL30 passes are historical once a new build becomes current.
+Live acceptance remains Lead71 session-71ffe928-8498-46be-9215-f39fd4eb9f07; new required row keys mixed-angle-source-package (actual numerical package build/reload/native bindings, local-built), mixed-angle-native-package (local-built) and mixed-angle-published-import (installed PUBLIC WEB), linked to assembly.20/producer samd3. Do not duplicate a live matrix here. Original six remain0/6; previous REAL30 passes are historical once a new build becomes current.
 
 ui_fidelity: existing approved Aqua/V6 sign and scene remain unchanged; no new visual-design surface. The approved Flow grid-v2 diagram governs producer note-cell/arrow choreography, not a replacement UI or new artwork. Actual placement/hand/arrow checks and GPU captures belong to local product QA. Physical comfort and final timing tuning belong to Derrick.
 
+## Source test diagnosis (12:25ET)
+
+- **Exact observed failure:** new private-import test line110 deepStrictEqual reports `[Object: null prototype]` on actual loaded plan versus plain-object fixture. All displayed fields/timestamps/states match. The other35 checks pass.
+- **Expected behavior:** the closed loader preserves the plan's wire values; it need not preserve a synthetic fixture's JavaScript prototype.
+- **Execution path:** fixture export → closed authoring562 import → content2d8 frozen normalized record → prepareAuthoredTransitionContent → direct headingPlan → strict fixture comparison.
+- **Most likely root cause:** the new assertion compared object prototypes as well as values. Existing legacy assertion in the same file already uses structuredClone for this boundary. No changed product behavior is implicated by this diff.
+- **Alternatives:** wrong values/new fields are contradicted by the exact TAP diff; wrong supplier version was the earlier distinct failure and is resolved by exact562/2d8 pins.
+- **Previous attempts:** none to repair this assertion. Updating old7bf dependencies addressed the earlier unsupported-v4 export, not this new representation mismatch.
+- **Unknowns:** subsequent native configuration assertions have not yet run. The actual producer package/browser run remains pending independently.
+- **Minimal reproduction:** run the new v4 private-import source test on paired562/2d8/370; compare its loaded null-prototype record directly to the original plain fixture.
+- **Proposed verification:** compare every cloned wire field and separately require reference identity with the loaded plan. Rerun all36 import/timeline/runtime/transport checks, including all three native streams.
+- **Recommended fix:** normalize only the test comparison's prototypes with structuredClone, as the existing legacy test does; do not change loaders, SDK validation, timing or product data.
+
+Problem: source assertion representation mismatch. Symptom: null-prototype/plain-object diff. Root cause: deepStrictEqual prototype comparison at the closed-loader boundary. Evidence: identical field diff and existing legacy clone assertion. Failed approaches: none. Corrective action: clone test values, additionally assert direct loaded-plan identity. Verification: full focused36 source checks. Related file: test/private-lane-change-review.test.js. Remaining uncertainty: unexecuted downstream native assertions and actual package/browser QA.
+
 ## Results and resume
 
-11:59ET: isolated owned worktrees created clean. Read SDK authored API and assembly README. Supplier write ownership explicitly confirmed; no foreign writer. Assembly.20 claimed; SDK74r created. No v4 product code/build/package result yet. Next is SDK coder plus parent assembly implementation after this checkpoint. Original R2 local1017/public1030 remain stopped and frozen.
+12:27ET: SDK coder finished; parent reviewed the minimal production diff. Product370e4b4020af102611aa69d8d202d414ce06d94c/tree1199c00, docsHEAD7f12630 pushed/clean, focused57/fullunit/integration/checkPASS SOURCE ONLY. Supplier paired codecs562bb3d0eb90df0360566ea9ae8a07c3caa0fa57 and2d8f7f5b6d695c8f0fa895e8112b4250cd35280a pushed/clean. Parent assembled these three pins in NEW `.mixed-angle-prototype-review-71/build`; verified direct app module links stay in that new tuple. The old R2 build is untouched. Authoring/content root has no nested authoring dependency link; the actual closed test uses one authoring service as content's persistence resolver.
+
+Parent selection/capability/compiler/private chooser/README changes now pass all36 focused closed-import/timeline/runtime/transport checks, no skips, including exact loaded-plan identity and all three native streams. A test-only prototype comparison mismatch was diagnosed above and fixed without changing product validation. Existing35 regressions remain passing. Earlier old-codec export failure was resolved by the ready paired pins. Native-driver coder92295b59 completed ONLY its owned script, commit9d3b54d7; parent diff reviewed, syntax/timeline13PASS, real new sweeps/render/grace assertions remain unrun.
+
+Next NOW: commit/push coherent parent product changes and freeze that assembly commit into the new tuple; run normal actual build and source/browser guards there. The copied minimal dependency install lacks declared Playwright, so normal check:console has not passed yet; reuse the owning canonical Playwright dependency without foreign source mutation, with no other Pico browser running. Actual producer v4 package/path/SHA still pending; supplier owns generation. Then use C4-assigned Spark window for actual positive native Flow/Boxing profile and only thereafter publication/public journey. New tracker455887 has all three v4 rows pending; no new built/installed acceptance claimed. Original R2 local1017/public1030 and old review sources remain stopped/frozen.

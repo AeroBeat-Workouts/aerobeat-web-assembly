@@ -11,7 +11,7 @@ export function normalizeAuthoredTransitionSelection(value) {
   if (Reflect.ownKeys(fields).length !== 3 || !["packageId", "mode", "direction"].every(key => fields[key]?.enumerable && "value" in fields[key])) throw new TypeError("Authored transition selection requires packageId, mode and direction");
   const packageId = fields.packageId.value;
   const mode = fields.mode.value, direction = fields.direction.value;
-  if (typeof packageId !== "string" || !packageId || packageId.length > 512 || ![null, "mixed"].includes(mode) || ![null, "ninety", "full-circle"].includes(direction) || (mode === null && direction === null)) throw new TypeError("Expected one package's selected authored mode and/or direction plans");
+  if (typeof packageId !== "string" || !packageId || packageId.length > 512 || ![null, "mixed"].includes(mode) || ![null, "ninety", "full-circle", "lane-turns"].includes(direction) || (mode === null && direction === null)) throw new TypeError("Expected one package's selected authored mode and/or direction plans");
   return Object.freeze({ packageId, mode, direction });
 }
 
@@ -81,7 +81,7 @@ export function authoredTransitionCapabilities(content, selection, locked) {
   const loadedPlans = ready ? (content.getMusicalVariants()?.plans ?? []).map(plan => plan.variant) : [];
   const nativeStreams = ready ? snapshot.variants.filter(variant => [gameplayRulesetIds.flow, gameplayRulesetIds.boxingCollider, gameplayRulesetIds.boxingColliderVr].includes(variant.rulesetId)).map(({ variantId, mode, rulesetId }) => Object.freeze({ variantId, mode, rulesetId })) : [];
   const hasFlow = nativeStreams.some(stream => stream.mode === "flow"), hasBoxing = nativeStreams.some(stream => stream.mode === "boxing");
-  const supportedPlans = loadedPlans.filter(variant => variant === "mixed" ? hasFlow && hasBoxing : ["ninety", "full-circle"].includes(variant) && nativeStreams.length > 0);
+  const supportedPlans = loadedPlans.filter(variant => variant === "mixed" ? hasFlow && hasBoxing : ["ninety", "full-circle", "lane-turns"].includes(variant) && nativeStreams.length > 0);
   return Object.freeze({ packageId, loadedPlans: Object.freeze(loadedPlans), supportedPlans: Object.freeze(supportedPlans), nativeStreams: Object.freeze(nativeStreams), selection: packageId !== null && selection?.packageId === packageId ? selection : null, locked });
 }
 
