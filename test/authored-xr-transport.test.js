@@ -17,7 +17,7 @@ const production = await readFile(new URL('../src/index.js', import.meta.url), '
 // Class methods end at column two. Execute each complete production method
 // unchanged; do not recreate its control flow or test source strings for a fix.
 function method(name, imports) {
-  const start = production.indexOf(`\n  ${name}(`);
+  const start = [production.indexOf(`\n  ${name}(`), production.indexOf(`\n  async ${name}(`)].find(index => index >= 0) ?? -1;
   assert.ok(start >= 0, `production ${name} exists`);
   const end = production.indexOf('\n  }\n', start);
   assert.ok(end > start, `production ${name} closes`);
@@ -188,5 +188,68 @@ test('actual playing seek refreshes at committed time, while continuous sampled 
     assert.equal(gear, cache.renderPoses);
     assert.equal(gear.length, 2);
     assert.equal(game.getSnapshot(), snapshot);
+  }
+});
+
+test('actual Stop clears the current authored cue after async ownership checks, retaining selection for restart', async t => {
+  for (const replaceGraphDuringRelease of [false, true]) {
+    const { host, graph, game } = harness(t);
+    const prepared = host.preparedAuthoredTransitions;
+    const selection = Object.freeze({ packageId: prepared.packageId, mode: 'mixed', direction: 'ninety' });
+    const timelines = [];
+    let releaseEntered, finishRelease, leaseUpdates = 0;
+    const entered = new Promise(resolve => { releaseEntered = resolve; });
+    const released = new Promise(resolve => { finishRelease = resolve; });
+    const leases = { async release() { releaseEntered(); await released; }, snapshot: () => ({}) };
+    // Native coordinator owns seek/Stop. Only unrelated browser/media adapters
+    // and lease publication are bounded stubs, as in the existing method harness.
+    graph.gameplay = { ...game, setLeaseSnapshot() { leaseUpdates += 1; } };
+    graph.audio = { async stop() {} }; graph.cv = { async stop() {} }; graph.video = { pause() {} };
+    graph.renderer.setTransitionCueTimeline = cues => { timelines.push(cues); };
+    Object.assign(host, {
+      connectedGeneration: 1, leaseParticipant: {}, authoredTransitionSelection: selection,
+      transportIntentTail: Promise.resolve(), sessionActionGeneration: 0,
+      assertConnected() {}, finishAdaptiveSong() {}, resetTestEquipmentAuthoringState() {},
+      stopFrameLoop() {}, detachPrivateCameraPresentation() {}, videoElement: () => null,
+      isCurrent: (generation, currentGraph) => generation === host.connectedGeneration && currentGraph === host.graph,
+      syncContentPlayback() {}, publish() {}, getSnapshot: () => game.getSnapshot()
+    });
+    host.syncAuthoredTransitionPresentation = method('syncAuthoredTransitionPresentation', {});
+    host.stop = method('stop', { aeroGameMediaLeaseCoordinator: leases });
+    game.seekTo(8800); // An actual paused native song time inside the BOXING cue.
+    host.syncAuthoredTransitionPresentation(prepared);
+    assert.equal(timelines.at(-1), prepared.timeline.cues);
+    const stopping = host.stop();
+    await entered;
+    assert.equal(host.preparedAuthoredTransitions, prepared, 'async release is not yet owned/settled');
+    assert.equal(timelines.length, 1, 'do not clear presentation before the final ownership check');
+    let nextPrepared;
+    if (replaceGraphDuringRelease) {
+      const nextGraph = { ...graph, renderer: { setTransitionCueTimeline() { assert.fail('stale Stop touched replacement renderer'); } } };
+      nextPrepared = { ...prepared, graph: nextGraph };
+      host.graph = nextGraph; host.preparedAuthoredTransitions = nextPrepared; host.presentedAuthoredTransitions = nextPrepared;
+    }
+    finishRelease(); await stopping;
+    assert.equal(host.authoredTransitionSelection, selection, 'Stop preserves the opted-in selection');
+    if (replaceGraphDuringRelease) {
+      assert.equal(host.preparedAuthoredTransitions, nextPrepared, 'stale Stop preserves replacement preparation');
+      assert.equal(host.presentedAuthoredTransitions, nextPrepared);
+      assert.equal(timelines.length, 1); assert.equal(leaseUpdates, 0);
+      continue;
+    }
+    assert.equal(game.getSnapshot().session.state, 'completed', 'actual native Stop is executed');
+    assert.equal(host.preparedAuthoredTransitions, null);
+    assert.equal(host.authoredTransitionsForContent(), null);
+    assert.deepEqual(timelines.at(-1), [], 'renderer receives an empty cue timeline, not a DOM hide');
+    assert.equal(host.presentedAuthoredTransitions, null); assert.equal(host.presentedTransitionTheme, 'aqua');
+    assert.equal(leaseUpdates, 1);
+    // Execute the exact production presentation helper at the later redraw seam.
+    host.syncAuthoredTransitionPresentation(host.authoredTransitionsForContent());
+    assert.equal(timelines.length, 2, 'stopped redraw cannot reinstall the old prepared cue');
+    // Normal Start may prepare the still-selected content again. Even the same
+    // preparation identity must reinstall its cues after Stop cleared the cache.
+    host.preparedAuthoredTransitions = prepared;
+    host.syncAuthoredTransitionPresentation(host.authoredTransitionsForContent());
+    assert.equal(timelines.length, 3); assert.equal(timelines.at(-1), prepared.timeline.cues);
   }
 });

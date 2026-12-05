@@ -1270,6 +1270,8 @@ export class AeroGame extends HTMLElement {
     try { graph.gameplay.stop(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0))); } catch { /* not configured */ }
     await aeroGameMediaLeaseCoordinator.release(participant);
     if (!this.isCurrent(generation, graph)) return this.getSnapshot();
+    this.preparedAuthoredTransitions = null;
+    this.syncAuthoredTransitionPresentation(null);
     graph.gameplay.setLeaseSnapshot(aeroGameMediaLeaseCoordinator.snapshot()); this.syncContentPlayback(); this.publish("session_changed");
     return this.getSnapshot();
   }
