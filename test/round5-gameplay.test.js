@@ -25,12 +25,13 @@ function fixture(t, tokens = {}) {
   t.after(() => { if (previous === undefined) delete globalThis.document; else globalThis.document = previous; });
   const app = new EventEmitter(); app.root = new Entity(); const targets = new Map();
   const menu = { app, hands: { targets: [] },
-    context: { pxAt: () => 1, worldAt: () => new Vec3(), cameraRotation: {}, texture: () => ({ destroy() {} }) },
+    context: { time: 0, pxAt: () => 1, worldAt: () => new Vec3(), cameraRotation: {}, texture: () => ({ destroy() {} }) },
     theme: { parts: { tokens, create: () => ({ build: ({ w, h }) => ({ plateSize: [w, h], setTexture() {}, update() {}, setOverlay() {}, dispose() {} }), dispose() {} }) } },
     addTarget(name, entity, { onSelect }) { const p = { name, onSelect, arm: 0, live: true }; targets.set(name, p); this.hands.targets.push(p); return p; },
     removeTarget(id) { targets.delete(id); this.hands.targets = this.hands.targets.filter((p) => p.name !== id); },
     onDestroy: () => () => {},
   };
+  app.on('update', (dt) => { menu.context.time += dt; });
   const kit = createKit(menu, { Entity, Vec3 }); t.after(() => kit.dispose());
   const tick = () => { for (let i = 0; i < 7; i++) app.emit('update', 0.1); };
   return { kit, targets, tick, text, fills, arcs, rectangles,

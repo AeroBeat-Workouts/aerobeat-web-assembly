@@ -38,7 +38,7 @@ function setup(t, view = {}, suppliedActions = null) {
   const app = new EventEmitter(); app.root = new Entity();
   const extras = new Map(), calls = [], views = [];
   const menu = { app, hands: { targets: [] },
-    context: { pxAt: () => 1, worldAt: (x, y, z) => new Vec3(x, y, z), cameraRotation: {}, texture(canvas) { return { canvas, destroy() {} }; } },
+    context: { time: 0, pxAt: () => 1, worldAt: (x, y, z) => new Vec3(x, y, z), cameraRotation: {}, texture(canvas) { return { canvas, destroy() {} }; } },
     theme: { parts: { tokens: { typeface: 'Device Fixture Sans', palette: { lagoon: '#135790', ink: '#246802' }, soft: '#556677' }, create() { return { build(options) {
       const v = { plateSize: [options.w, options.h], setTexture() {}, update() {}, setOverlay() {}, dispose() {} }; views.push(v); return v;
     }, dispose() {} }; } } },
@@ -46,6 +46,7 @@ function setup(t, view = {}, suppliedActions = null) {
     removeTarget(id) { const index = this.hands.targets.findIndex((p) => p.name === id); if (index >= 0) this.hands.targets.splice(index, 1); return extras.delete(id); },
     onDestroy() { return () => {}; },
   };
+  app.on('update', (dt) => { menu.context.time += dt; });
   const kit = createKit(menu, { Entity, Vec3 }); t.after(() => kit.dispose());
   const actions = suppliedActions || Object.fromEntries(['cancel', 'retry', 'openBrowser'].map((name) => [name, () => calls.push(name)]));
   const screen = renderDeviceSignIn(kit, view, actions); screen.reveal({ delay: 0 }); t.mock.timers.tick(1000);

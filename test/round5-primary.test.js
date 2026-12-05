@@ -47,7 +47,7 @@ function setup(t, tokens = {}) {
   const app = new EventEmitter(); app.root = new Entity();
   const targets = new Map();
   const menu = { app, hands: { targets: [] },
-    context: { pxAt: () => 1, worldAt: () => new Vec3(), cameraRotation: {}, texture: () => ({ destroy() {} }) },
+    context: { time: 0, pxAt: () => 1, worldAt: () => new Vec3(), cameraRotation: {}, texture: () => ({ destroy() {} }) },
     theme: { parts: { tokens, create: () => ({
       build: ({ w, h }) => ({ plateSize: [w, h], setTexture() {}, update() {}, setOverlay() {}, dispose() {} }), dispose() {},
     }) } },
@@ -58,6 +58,7 @@ function setup(t, tokens = {}) {
     removeTarget(id) { targets.delete(id); this.hands.targets = this.hands.targets.filter((it) => it.name !== id); },
     onDestroy: () => () => {},
   };
+  app.on('update', (dt) => { menu.context.time += dt; });
   const kit = createKit(menu, { Entity, Vec3 });
   t.after(() => kit.dispose());
   const tick = () => { for (let i = 0; i < 7; i++) app.emit('update', 0.1); };

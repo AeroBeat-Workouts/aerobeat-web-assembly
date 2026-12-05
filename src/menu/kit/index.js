@@ -231,11 +231,14 @@ export function createKit(menu, pc) {
   }
 
   const tmp = new pc.Vec3();
+  let lastTime = ctx.time;
   function update(dt) {
     if (disposed) return;
+    // Use the runtime's elapsed animation clock, not the engine's capped delta.
+    const elapsed = ctx.time - lastTime; lastTime = ctx.time;
     dt = Math.min(0.1, dt);
     for (const it of [...items]) {
-      it.show = it.want > it.show ? Math.min(it.want, it.show + dt / 0.5) : Math.max(it.want, it.show - dt / 0.32);
+      it.show = it.want > it.show ? Math.min(it.want, it.show + elapsed / 0.5) : Math.max(it.want, it.show - elapsed / 0.32);
       if (it.removing && it.show <= 0) { destroy(it); continue; }
       syncTarget(it);
       const vis = it.show > 0.001 && !it.hidden;

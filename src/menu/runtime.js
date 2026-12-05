@@ -630,8 +630,9 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   app.on("update", () => {
     if (destroyed) return;
     const now = performance.now() / 1000;
-    const dt = Math.min(0.1, now - last); last = now;
-    ctx.time += dt;
+    const elapsed = now - last; last = now;
+    const dt = Math.min(0.1, elapsed); // Keep physics and smoothing bounded, not animation deadlines.
+    ctx.time += elapsed;
     const time = ctx.time;
     ctx.headPosition.copy(cam.getPosition());
     sky?.setPosition(ctx.headPosition);
@@ -643,13 +644,13 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
 
     // hero reward beat, then the hero glides to the centre
     if (beatT >= 0) {
-      beatT += dt;
+      beatT += elapsed;
       if (beatT >= BEAT) { beatT = -1; goTo({ id: "preview", index: 0 }); }
     }
     if (playT >= 0) {
-      playT += dt;
+      playT += elapsed;
       if (screen.id === "hidden") playT = -1;
-      if (playT > PLAY_RETURN && playT - dt <= PLAY_RETURN && screen.id === "preview") heroSwap = { tex: PL[screen.index].info, t0: time, swapped: false };
+      if (playT > PLAY_RETURN && playT - elapsed <= PLAY_RETURN && screen.id === "preview") heroSwap = { tex: PL[screen.index].info, t0: time, swapped: false };
       if (playT > PLAY_END) playT = -1;
     }
     const moving = busy();
@@ -685,7 +686,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       o.hoverAmt += ((o.hover && o.live ? 1 : 0) - o.hoverAmt) * Math.min(1, dt * 10);
       o.armSm += ((o.beat ? 1 : o.arm) - o.armSm) * Math.min(1, dt * 9);
       o.flashRaw = Math.max(0, o.flashRaw - dt * 2.5);
-      if (o.dipT >= 0) o.dipT += dt;
+      if (o.dipT >= 0) o.dipT += elapsed;
 
       // progress shown on the target, the lap head, and the band strength
       let prog = o.arm, head = 0, band = 1;

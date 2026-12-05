@@ -3,6 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { createKit } from '../src/menu/kit/index.js';
 import { createDrawing } from '../src/menu/kit/drawing.js';
 
@@ -36,7 +38,7 @@ function setup(t, partsTokens = {}) {
   const app = new EventEmitter(); app.root = new Entity();
   let supplierDisposals = 0;
   const menu = { app, hands: { targets: [] },
-    context: { pxAt: () => 1, worldAt: (x, y, z) => new Vec3(x, y, z), cameraRotation: {},
+    context: { time: 0, pxAt: () => 1, worldAt: (x, y, z) => new Vec3(x, y, z), cameraRotation: {},
       texture(canvas) { const texture = { canvas, destroyCount: 0, destroy() { this.destroyCount++; } }; textures.push(texture); return texture; } },
     theme: { parts: { tokens: partsTokens, create(context) {
       assert.equal(context.menu, menu); assert.equal(context.app, app);
@@ -65,11 +67,80 @@ function setup(t, partsTokens = {}) {
   };
   const kit = createKit(menu, { Entity, Vec3 });
   t.after(() => kit.dispose());
-  return { menu, kit, views, textures, extras, removed, callbacks,
+  const frame = (elapsed, dt = elapsed) => { menu.context.time += elapsed; app.emit('update', dt); };
+  return { menu, kit, views, textures, extras, removed, callbacks, frame,
     supplierDisposals: () => supplierDisposals,
-    tick(n = 6) { for (let i = 0; i < n; i++) app.emit('update', 0.1); } };
+    tick(n = 6) { for (let i = 0; i < n; i++) frame(0.1); } };
 }
 const part = { kind: 'pill', x: 800, y: 500, w: 320, h: 120, name: 'action', label: 'Back', corner: true };
+
+test('kit reveal/hide follows normal animation time and not capped engine delta after a dropped frame', (t) => {
+  const s = setup(t), it = s.kit.add({ ...part, onSelect() {} });
+  s.frame(0.05); assert.ok(Math.abs(it.show - 0.1) < 1e-12);
+  it.target.hover = true;
+  s.frame(0.05); assert.equal(it.target.blocked, true);
+  it.flash = 1;
+  s.frame(1, 0.1); // Engine delta may already be capped; ctx.time retains real elapsed time.
+  assert.equal(it.show, 1);
+  assert.equal(it.flash, 0.75, 'feedback smoothing still uses bounded delta');
+  assert.equal(it.target.blocked, true, 'full reveal never clears the resting-pointer gate');
+  it.flash = 1; s.frame(1, 1); assert.equal(it.flash, 0.75, 'kit also caps an uncapped engine delta');
+  s.kit.remove(it); s.frame(1, 0.1);
+  assert.equal(it.alive, false); assert.equal(s.extras.has(it.id), false);
+});
+test('kit normal frames retain reveal duration and disabled/hidden selection guards', (t) => {
+  let selected = 0;
+  const s = setup(t), it = s.kit.add({ ...part, onSelect() { selected++; } });
+  for (let i = 0; i < 4; i++) s.frame(0.1);
+  assert.ok(Math.abs(it.show - 0.8) < 1e-12);
+  s.extras.get(it.id).onSelect(); assert.equal(selected, 0, 'partial reveal remains ineligible');
+  s.frame(0.1); assert.equal(it.show, 1);
+  it.set({ disabled: true }); s.extras.get(it.id).onSelect(); assert.equal(selected, 0);
+  it.set({ disabled: false, hidden: true }); s.extras.get(it.id).onSelect(); assert.equal(selected, 0);
+  it.set({ hidden: false }); s.extras.get(it.id).onSelect(); assert.equal(selected, 1);
+});
+test('actual runtime frame deadlines catch up, while smoothing/physics and native guards stay bounded', () => {
+  const source = readFileSync(new URL('../src/menu/runtime.js', import.meta.url), 'utf8');
+  const timing = source.slice(source.indexOf('const BEAT ='), source.indexOf('/** Software rasterisers'));
+  const loop = source.slice(source.indexOf('  let busyUntil ='), source.indexOf('  const rayTmp ='));
+  assert.ok(timing && loop.includes('app.on("update"'));
+  const app = new EventEmitter(), ctx = { time: 0, readyAt: 0, headPosition: new Vec3() }, steps = [];
+  const base = { copy() {}, clone() { return this; }, lerp() {} };
+  const hero = { role: 'hero', base, spots: { home: base, center: base }, root: {}, handle: {}, segs: [],
+    show0: 0, visible: false, hover: true, live: false, arm: 0.8, hoverAmt: 0, armSm: 0, flashRaw: 1, dipT: 0 };
+  const motion = { show: { duration: 0.5, ease: (k) => k }, hide: { duration: 0.32, ease: (k) => k },
+    showDelay: 0, hideStagger: 0, showStagger: 0, glide: { delay: 0, duration: 0.5 }, swap: { out: 0.1, in: 0.1 } };
+  const context = vm.createContext({ app, ctx, hero, objs: [hero], recs: [], bubbles: [],
+    library: {}, more: {}, back: {}, play: {}, screen: { id: 'boot' }, destroyed: false,
+    PL: [{ key: 'first', info: 'info' }], PLACE: {}, TEX: { heroHome: 'home', heroCue: 'cue' },
+    theme: { motion, targets: { hero: { setContent() {}, update(_ctx, _o, dt) { steps.push(dt); } } },
+      update(_ctx, dt) { steps.push(dt); } },
+    cam: { getPosition: () => new Vec3() }, xr: null, hands: { tracking: false, setRay() {} },
+    verbs: { active: true, wrists() {}, update(dt) { steps.push(dt); } },
+    placeWrists(dt) { steps.push(dt); }, updateVrStrokes() {}, updateExitVr() {},
+    clock: 0, performance: { now: () => context.clock },
+  });
+  // Execute the owning flow and COMPLETE update callback, not a copied clock/predicate.
+  vm.runInContext(`${timing}\n${loop}\nglobalThis.flow = { goTo, busy, extras,
+    beat: () => beatT, play: () => playT, setBeat: () => { beatT = 0; }, setPlay: () => { playT = 0; } };`, context);
+  const flow = context.flow, extra = { hover: true, live: false, arm: 0.7, blocked: false };
+  flow.extras.push(extra); flow.goTo({ id: 'home' });
+  const frame = (ms) => { context.clock += ms; app.emit('update'); };
+  frame(10);
+  assert.equal(flow.busy(), true); assert.equal(extra.live, false); assert.equal(extra.arm, 0);
+  frame(1000);
+  assert.ok(Math.abs(ctx.time - 1.01) < 1e-12); assert.equal(hero.show, 1); assert.equal(hero.content, 'home');
+  assert.equal(flow.busy(), false); assert.equal(extra.live, true); assert.equal(extra.blocked, true);
+  assert.equal(hero.blocked, true); assert.ok(Math.abs(hero.flashRaw - 0.725) < 1e-12);
+  assert.ok(steps.every((dt) => dt <= 0.1), 'all theme, wrist and verb physics deltas remain capped');
+  flow.setBeat(); frame(1000);
+  assert.equal(flow.beat(), -1); assert.equal(context.screen.id, 'preview', 'reward beat does not stretch across dropped frames');
+  flow.setPlay(); frame(1700); assert.ok(Math.abs(flow.play() - 1.7) < 1e-12);
+  frame(300); assert.equal(flow.play(), -1, 'Play feedback ends on elapsed animation time');
+  assert.equal(hero.dipT, -1, 'dip feedback deadline also completes');
+  flow.goTo({ id: 'hidden' }); frame(1000);
+  assert.equal(hero.live, false); assert.equal(hero.handle.disabled, true, 'hidden native target remains ineligible');
+});
 
 test('malformed supplier/view reports a clear shape error without falling back or leaking a root', (t) => {
   const s = setup(t), pc = { Entity, Vec3 };
