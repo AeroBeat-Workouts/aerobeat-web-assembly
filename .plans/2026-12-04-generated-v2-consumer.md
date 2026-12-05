@@ -1,6 +1,8 @@
 # Accept the existing generated version2 timeline
 
-Status: C4 approved18:26ET December4 after import-only priority. That priority is now actually public/native verified and frozen at015b4ff6. Parent owns Bead vzbl.13/source and .11/actual generated QA; ordinary b3d5167c prepares only the real file-import driver/helpers. Coordinator pico/session-43415b9f-d800-4133-977e-393b093a76a8. Source base3b635588 is the published product plus completed-plan documentation; review/mixed-transition-engine. No material design/scope change.
+Status: **COMPLETE19:41ET December4.** Product fb039ae3 fixes the closed v2/v3 guard with only type/comment/guard changes;30/30 focused tests and existing checks pass. The independent normal1380+28module build passes actual genuine-v2 closed-service import→visible VR Start→all THREE real playing GPU cues/cuts/tools/body→3752 uninterrupted original-audio frames→pause/resume/stop/VR exit/menu/restart. Run20261205T003813Z-3055951, driver4d41ee98,24requests/zero app/HTTP/request errors. All171 recorded IDs and this run's profile/cgroup/listeners are gone; standing claim retained. Prior001733's early profile remains UNKNOWN, not covered by this successful cleanup. Evidence `.mixed-direction-plan/.plans/evidence/generated-v2-native-fb039ae3/`. No original-row/500ms-fidelity claim or public change; next separate.14 tests already-approved typed6b55 v3.
+
+Authority: C4 approved18:26ET December4 after import-only priority. That priority is now actually public/native verified and frozen at015b4ff6. Parent owns Bead vzbl.13/source and .11/actual generated QA; ordinary b3d5167c prepared only the closed-service import driver/helpers (not a file-picker UI). Coordinator pico/session-43415b9f-d800-4133-977e-393b093a76a8. Source base3b635588 is the published product plus completed-plan documentation; review/mixed-transition-engine. No material design/scope change.
 
 ## Diagnosis before code
 
