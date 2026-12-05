@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { computeReleaseFingerprint } from "./scripts/release-fingerprint.js";
 import { environmentAssetFiles } from "./src/environment-asset-catalog.js";
+import { gameplayAssets } from "../aerobeat-web-renderer/src/gameplay-assets.js";
 
 const basePath = process.env.AEROBEAT_BASE_PATH ?? "/";
 const tailscaleHost = "derrick-alienware-aurora-r13.tail613fcb.ts.net";
@@ -52,6 +53,14 @@ export default {
         const source = readFileSync(new URL(asset.path, rendererGameplayRoot));
         if (source.byteLength !== asset.bytes || createHash("sha256").update(source).digest("hex") !== asset.sha256) throw new Error(`Linked renderer gameplay asset drifted: ${asset.path}`);
         this.emitFile({ type: "asset", fileName: `assets/gameplay/0.0.13/${asset.path}`, source });
+      }
+      // Approved knee models are package-owned, outside the immutable 0.0.13 inventory.
+      // Stage them through the same native asset/hash path, not a review-only copy.
+      for (const asset of gameplayAssets) {
+        if (!("packagePath" in asset)) continue;
+        const source = readFileSync(new URL(`../aerobeat-web-renderer/${asset.packagePath}`, import.meta.url));
+        if (source.byteLength !== asset.bytes || createHash("sha256").update(source).digest("hex") !== asset.sha256) throw new Error(`Linked renderer gameplay asset drifted: ${asset.packagePath}`);
+        this.emitFile({ type: "asset", fileName: asset.packagePath, source });
       }
       for (const asset of environmentAssetFiles) {
         const source = readFileSync(new URL(`./${asset.path}`, import.meta.url));
