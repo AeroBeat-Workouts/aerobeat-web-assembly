@@ -151,6 +151,71 @@ for (const cadence of [16, 1000]) {
   }
 }
 
+test('native tracked Theme hold between Issue geometry read and click mutes Issue until native Premium close and release', (t) => {
+  const s = nativeSetup(t), hands = s.menu.hands, canvas = s.menu.app.graphicsDevice.canvas;
+  const away = [{ x: 2000, y: 2000 }, { x: 2040, y: 2000 }];
+  // Existing fixture AABB projection follows each real kit root, including modal controls.
+  const project = (it) => {
+    it.root.findComponents = () => {
+      const p = it.root.getPosition(), h = it.h ?? it.w;
+      return [{ enabled: true, entity: it.root, meshInstances: [{ aabb: {
+        min: new Vec3(p.x - it.w / 2, p.y - h / 2, 0.9),
+        max: new Vec3(p.x + it.w / 2, p.y + h / 2, 1.1),
+      } }] }];
+    };
+    return it;
+  };
+  const click = (x, y) => {
+    const event = new Event('click'); Object.assign(event, { clientX: x, clientY: y });
+    canvas.dispatchEvent(event); // Production hands' registered canvas listener, never a callback substitute.
+  };
+  let selected = 0;
+  hands.setWrists(away);
+  const theme = project(s.kit.add({ kind: 'pill', name: 'theme-toggle', x: 800, y: 580, w: 400, h: 86,
+    locked: true, onSelect() { assert.fail('locked Theme must not run its paid action'); } }));
+  const issue = project(s.kit.add({ kind: 'pill', name: 'playlist-issue', x: 1100, y: 160, w: 220, h: 60,
+    onSelect() { selected++; } }));
+  const registration = (it) => hands.targets.find((target) => target.name === it.id);
+  for (let i = 0; i < 3; i++) s.frame(1000);
+  assert.equal(s.kit.items.size, 2);
+  hands.setWrists([{ x: 780, y: 580 }, { x: 820, y: 580 }]);
+  const armed = s.frame(16);
+  assert.equal(armed.arming, armed.ms);
+  assert.equal(theme.target.hover, true);
+  // Flat49's read is valid while a different native hold is already in flight.
+  assert.deepEqual(hands.targetsOnScreen()[issue.id], { left: 990, top: 130, right: 1210, bottom: 190 });
+  assert.equal(issue.target.live, true); assert.equal(issue.target.blocked, false);
+  assert.equal(issue.show, 1); assert.equal(issue.want, 1);
+  assert.equal(Boolean(registration(issue).disabled), false);
+  s.frame(HOLD_MS - 1); assert.equal(s.kit.items.size, 2);
+  assert.equal(s.frame(1).consumed, theme.id);
+  const modal = [...s.kit.items].filter((it) => it.key.startsWith('premium-'));
+  assert.deepEqual(modal.map((it) => it.key).sort(), ['premium-close', 'premium-dim', 'premium-tip', 'premium-upgrade']);
+  assert.equal(registration(issue).disabled, true);
+  for (const it of modal) project(it);
+  // As in49, allow the next real hands update to rebuild its modal-filtered hit cache.
+  s.frame(1000); s.frame(16);
+  assert.equal(hands.targetsOnScreen()[issue.id], undefined);
+  assert.equal(Boolean(issue.disabled), false, 'logical part flag does not override native modal muting');
+  assert.equal(issue.target.live, true); assert.equal(issue.show, 1);
+  click(issue.x, issue.y);
+  assert.equal(selected, 0, 'a valid earlier projection must not select through Premium');
+  assert.equal(issue.flash, 0);
+  const close = modal.find((it) => it.key === 'premium-close');
+  assert.ok(hands.targetsOnScreen()[close.id]); assert.equal(close.target.live, true);
+  click(close.x, close.y);
+  assert.equal(registration(issue).disabled, false, 'native close restores the muted registration');
+  hands.setWrists(away); // Natural tracked release, not setEnabled/setWrists(null) or a guard reset.
+  const released = s.frame(1000); s.frame(16);
+  assert.equal(released.consumed, null); assert.equal(released.arming, null);
+  assert.ok(modal.every((it) => !it.alive)); assert.equal(s.kit.items.size, 2);
+  assert.deepEqual(hands.targetsOnScreen()[issue.id], { left: 990, top: 130, right: 1210, bottom: 190 });
+  assert.equal(hands.tracking, true, 'camera wrist ownership remains active for the parallel direct click');
+  click(issue.x, issue.y);
+  assert.equal(selected, 1, 'restored direct click selects without any mouse-dwell prerequisite');
+  assert.equal(issue.flash, 1);
+});
+
 test('kit reveal/hide follows normal animation time and not capped engine delta after a dropped frame', (t) => {
   const s = setup(t), it = s.kit.add({ ...part, onSelect() {} });
   s.frame(0.05); assert.ok(Math.abs(it.show - 0.1) < 1e-12);
