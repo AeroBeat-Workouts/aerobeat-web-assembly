@@ -28,6 +28,12 @@ Matching2/2.0.0 and3/3.0.0 support is a three-line guard/type/comment edit. The 
 
 QA driver and eight native-only helpers are prepared and syntax/adapter tested, not yet browser-tested. The separate15-repo build has been copied with an independent assembly .git directory. Next integrate the committed source and normal build, then actual Spark native3; do not label source tests as that result.
 
+## Actual native retry diagnosis19:15ET
+
+Run20261205T001236Z-3038972 confirms the PRODUCT fix: genuine closed-service import/version2/Flow137 and visible native Start/original212.91s audio playing now pass; first BOXING sign is enabled with correct ID/text and held body. No page/HTTP/request errors. QA then fails its borrowed assertion `abs(active.phase-.5)<.002`.
+
+Observed elapsed250.391ms/phase0.1043297101 proves renderer phase uses its unchanged2400ms animation, NOT the legacy500ms authored window. `transition-cue-model.js` defaults mode duration2400 and clamps elapsed/duration. Expected is elapsed/2400, not0.5; half of a500ms window is only0.104 of the full motion. Audio-seek drift is contradicted by target77032.609 vs actual77033 (<1ms); unsupported-version hypothesis is contradicted by actual playing and correct cue. Minimal reproduction is this first midpoint capture. Correct only the test expectation to actual animation duration and retain exact500ms cue/cut checks; never stretch product timing or claim V6 fidelity for the old fixture. Verify all three real native cuts, GPU frames, natural sequence and transport/restart in one retry. Remaining uncertainty is everything after this first capture, not Start compatibility.
+
 ## Tasks and boundaries
 
 1. Lead: claim.13 and commit/push this checkpoint BEFORE product edits; implement tiny guard/type change and focused regression, run existing timeline/runtime/XR/private-import suites and affected checks. Commit/push exact owned files.

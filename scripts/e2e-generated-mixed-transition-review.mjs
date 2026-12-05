@@ -9,7 +9,7 @@ const expectedPackageSha256='276b30d44ce8f68be4430342d748b528803d435767fa78f0e18
 const fixture=process.env.ENGINE_REVIEW_PACKAGE??'/home/derrick/.dsh/projects/aerobeat/.mixed-generated-review-71/build/aerobeat-web-assembly/dist/transition-review.aeropkg';
 const report={build:process.env.ENGINE_REVIEW_BUILD??'parent-supplied isolated generated-v2 consumer build',
  evidence:'Bounded genuine generated schema2/planner2 integration after normal browser15e09/manual3 bootstrap. Closed service binary import + normal visible VR Start; not a UI file import. Generated fixture is local QA input, not a hosted song. Original audio/native transport and actual playing postrender MSAA-resolved GPU frames under IWER. Not full scoring/results, physical Quest, installed original-row acceptance or approved 2400ms fidelity.',
- knownDefect:'Producer tqu6z: generated cue lead is 500ms, not approved 2400ms. This driver observes it without fixing it.',
+ knownDefect:'This legacy fixture preserves the former500ms producer cue lead. The separately delivered typed producer fixes2400ms timing; this compatibility test neither rewrites the old fixture nor claims V6 fidelity.',
  expectedPackageSha256,errors:[],warnings:[],failedResponses:[],failedRequests:[],requests:[],captures:[],status:'running'};
 let browser,page;
 try {
@@ -110,7 +110,9 @@ try {
   const capture={index,kind:cue.kind,cue,target,snapshot};report.captures.push(capture);
   assert.equal(snapshot.session.state,'paused_manual');assert.equal(snapshot.lastError,null);
   assert.equal(snapshot.sign?.enabled,true);assert.equal(snapshot.sign.active.cue.id,cue.id);assert.equal(snapshot.sign.active.cue.kind,cue.kind);
-  assert.ok(Math.abs(snapshot.sign.active.phase-.5)<.002);assert.equal(snapshot.sign.parent,'aero-gameplay-lane');
+  // Animation keeps approved2400ms mode duration; this legacy cue window is only500ms.
+   assert.ok(Math.abs(snapshot.sign.active.elapsedMs-(target-cue.startMs))<2);
+   assert.ok(Math.abs(snapshot.sign.active.phase-snapshot.sign.active.elapsedMs/2400)<1e-8);assert.equal(snapshot.sign.parent,'aero-gameplay-lane');
   assert.equal(snapshot.sign.text,cue.kind.toUpperCase());assert.equal(snapshot.body,report.start.body);assert.ok(Math.abs(snapshot.laneYaw)<.01);
   const live=await game.evaluate(async(g,id)=>{
    const r=g.graph.renderer,app=r.app;
