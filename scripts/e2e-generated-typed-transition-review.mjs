@@ -137,7 +137,12 @@ try{
       if(pixels[3]===0)throw Error('Native framebuffer capture is empty');
       const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d'),image=ctx.createImageData(w,h);
       for(let y=0;y<h;y++)image.data.set(pixels.subarray((h-1-y)*w*4,(h-y)*w*4),y*w*4);ctx.putImageData(image,0,0);
-      finish(null,{width:w,height:h,png:canvas.toDataURL('image/png'),snapshot:{lastError:g.lastError,session:s.session,mode:s.authoredModePlan,heading:s.authoredHeadingPlan,audio,modelNowMs:r.lastModel.nowMs,presentation:r.lastModel.presentation,equipmentModes:g.currentEquipmentPoses.map(p=>p.mode),laneYaw:r.gameplayLaneRoot.getLocalEulerAngles().y,body:JSON.stringify(g.xrPresentation.body),sign:{enabled:r.transitionSign.root.enabled,active:r.transitionSign.active,parent:r.transitionSign.root.parent?.name}}});
+      // .15: bind readability to this actual native frame, not DOM or a second scene.
+       const hud=r.xrHud?.entity,camera=r.cameraEntity?.camera,pc=r.playcanvas,viewport={width:w,height:h};
+       if(!hud||!camera)throw Error('Playing native score HUD missing');
+       const corners=[[-.5,-.5],[-.5,.5],[.5,-.5],[.5,.5]].map(([x,z])=>{const p=camera.camera.worldToScreen(hud.getWorldTransform().transformPoint(new pc.Vec3(x,0,z)),w,h);return{x:p.x,y:p.y};});
+       const hudProof={enabled:Boolean(hud.enabledInHierarchy&&hud.render?.enabled),parent:hud.parent?.name,text:r.xrHud.drawnKey,viewport:{width:viewport.width,height:viewport.height},bounds:{left:Math.min(...corners.map(p=>p.x)),right:Math.max(...corners.map(p=>p.x)),top:Math.min(...corners.map(p=>p.y)),bottom:Math.max(...corners.map(p=>p.y))},facingCamera:hud.up.dot(new pc.Vec3().sub2(r.cameraEntity.getPosition(),hud.getPosition()))};
+       finish(null,{width:w,height:h,png:canvas.toDataURL('image/png'),snapshot:{lastError:g.lastError,session:s.session,mode:s.authoredModePlan,heading:s.authoredHeadingPlan,audio,modelNowMs:r.lastModel.nowMs,presentation:r.lastModel.presentation,equipmentModes:g.currentEquipmentPoses.map(p=>p.mode),laneYaw:r.gameplayLaneRoot.getLocalEulerAngles().y,body:JSON.stringify(g.xrPresentation.body),hud:hudProof,sign:{enabled:r.transitionSign.root.enabled,active:r.transitionSign.active,parent:r.transitionSign.root.parent?.name}}});
      }catch(error){finish(error);}
     };
     app.on('postrender',capture);timer=setTimeout(()=>{const current=g.graph.renderer;finish(new Error('No actual playing native GPU frame for '+id+' '+JSON.stringify({frames,transport,first,last,fresh:{state:g.graph.gameplay.getSnapshot().session.state,audio:g.graph.audio.getClockSnapshot(),modelNowMs:current.lastModel?.nowMs,cueId:current.transitionSign?.active?.cue.id,enabled:current.transitionSign?.root.enabled,sameApp:app===current.app,xrPresent:Boolean(g.xrPresentation)}})));},15000);
@@ -146,7 +151,11 @@ try{
   },cue.id);
   const {png,...proof}=live;capture.live=proof;
   capture.png=`${out}/${String(index+1).padStart(2,'0')}-${cue.kind}-playing-gpu.png`;await writeFile(capture.png,Buffer.from(png.split(',')[1],'base64'));
-  verify(live.snapshot,live.snapshot.modelNowMs);assert.equal(live.snapshot.session.state,'playing');assert.equal(live.snapshot.audio.playing,true);assert.equal(live.snapshot.sign.active.cue.id,cue.id);
+  const hud=live.snapshot.hud,bounds=hud.bounds,hudLabel=`${cue.id} clock${live.snapshot.heading.currentState.clockPosition} ${JSON.stringify(hud)}`;
+   assert.equal(hud.enabled,true,hudLabel);assert.ok(hud.text.startsWith('normal')&&hud.text.includes('Score '),hudLabel);assert.ok(hud.facingCamera>0,hudLabel);
+   assert.ok(Object.values(bounds).every(Number.isFinite)&&hud.viewport.width>0&&hud.viewport.height>0,hudLabel);
+   assert.ok(bounds.left>=0&&bounds.right<=hud.viewport.width&&bounds.top>=0&&bounds.bottom<=hud.viewport.height&&bounds.right>bounds.left&&bounds.bottom>bounds.top,'Native score HUD clipped: '+hudLabel);
+   verify(live.snapshot,live.snapshot.modelNowMs);assert.equal(live.snapshot.session.state,'playing');assert.equal(live.snapshot.audio.playing,true);assert.equal(live.snapshot.sign.active.cue.id,cue.id);
   assert.ok(live.snapshot.modelNowMs>=cue.startMs&&live.snapshot.modelNowMs<cue.endMs);
   await pause();await followHeading(cue.endMs+1);await seek(cue.endMs+1);
   capture.after=await observe();verify(capture.after,cue.endMs+1);
