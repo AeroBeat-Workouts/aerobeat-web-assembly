@@ -229,10 +229,16 @@ try{
   const live=await game.evaluate(async(g,{id,camera:cameraInput})=>{
    const r=g.graph.renderer,app=r.app;
    return await new Promise((resolve,reject)=>{
-    let timer,done=false,frames=0,first=null,last=null,transport='not enqueued';const finish=(error,value)=>{if(done)return;done=true;clearTimeout(timer);app.off('postrender',capture);error?reject(error):resolve(value);};
+    let timer,done=false,frames=0,first=null,last=null,transport='not enqueued',lastSignature=null;const transitions=[],gateCounts={pending:0,unaligned:0,unsafeInput:0},finish=(error,value)=>{if(done)return;done=true;clearTimeout(timer);app.off('postrender',capture);error?reject(error):resolve(value);};
     const capture=()=>{
      const s=g.graph.gameplay.getSnapshot(),audio=g.graph.audio.getClockSnapshot();
      frames++;last={state:s.session.state,audio,modelNowMs:r.lastModel?.nowMs,cueId:r.transitionSign.active?.cue.id,enabled:r.transitionSign.root.enabled,sameApp:app===g.graph.renderer.app};first??=last;
+      if(cameraInput){
+       const input=g.graph.input.getSnapshot(),pending=Boolean(g.audioSyncPending),aligned=audio.playing===false&&Number(audio.positionSeconds)*1000===Number(s.session.timelinePositionMs??0),unsafe=Boolean(input.tracking.gameplayPaused||input.tracking.freshCalibrationRequired||input.countdownFrozen);
+       if(s.session.state==='countdown'){if(pending)gateCounts.pending++;if(!aligned)gateCounts.unaligned++;if(unsafe)gateCounts.unsafeInput++;}
+       const signature=JSON.stringify([s.session.state,s.countdown.state,s.countdown.reason,input.calibration.calibrationId,input.calibration.readiness,input.calibration.releaseRequired,input.tracking.gameplayPaused,input.tracking.anchorsFrozen,pending,aligned]);
+       if(signature!==lastSignature){lastSignature=signature;if(transitions.length<32)transitions.push({wallNowMs:performance.now(),session:s.session,countdown:s.countdown,audio,pending,aligned,deltaMs:Number(audio.positionSeconds)*1000-Number(s.session.timelinePositionMs??0),inputTimestampMs:input.timestampMs,calibration:input.calibration,tracking:input.tracking,countdownFrozen:input.countdownFrozen,cv:g.graph.cv.getStatus()});}
+      }
      // Both native states must be admitted; session.playing alone races audio resume.
      if(s.session.state!=='playing'||!audio.playing||r.transitionSign.active?.cue.id!==id)return;
      try{
@@ -257,10 +263,10 @@ try{
        const corners=[[-.5,-.5],[-.5,.5],[.5,-.5],[.5,.5]].map(([x,z])=>{const p=camera.camera.worldToScreen(hud.getWorldTransform().transformPoint(new pc.Vec3(x,0,z)),w,h);return{x:p.x,y:p.y};});
        hudProof={enabled:Boolean(hud.enabled&&hud.render?.enabled),parent:hud.parent?.name,text:r.xrHud.drawnKey,viewport:{width:viewport.width,height:viewport.height},bounds:{left:Math.min(...corners.map(p=>p.x)),right:Math.max(...corners.map(p=>p.x)),top:Math.min(...corners.map(p=>p.y)),bottom:Math.max(...corners.map(p=>p.y))},facingCamera:hud.up.dot(new pc.Vec3().sub2(r.cameraEntity.getPosition(),hud.getPosition()))};
        }
-       finish(null,{width:w,height:h,png:canvas.toDataURL('image/png'),snapshot:{lastError:g.lastError,session:s.session,mode:s.authoredModePlan,heading:s.authoredHeadingPlan,selectedVariant:s.selectedVariant,audio,modelNowMs:r.lastModel.nowMs,presentation:r.lastModel.presentation,equipmentModes:g.currentEquipmentPoses.map(p=>p.mode),laneYaw:r.gameplayLaneRoot.getLocalEulerAngles().y,body:JSON.stringify(g.xrPresentation?.body),hud:hudProof,signBounds,sign:{enabled:r.transitionSign.root.enabled,active:r.transitionSign.active,parent:r.transitionSign.root.parent?.name}}});
+       finish(null,{diagnostics:cameraInput?{frames,gateCounts,transitions}:null,width:w,height:h,png:canvas.toDataURL('image/png'),snapshot:{lastError:g.lastError,session:s.session,mode:s.authoredModePlan,heading:s.authoredHeadingPlan,selectedVariant:s.selectedVariant,audio,modelNowMs:r.lastModel.nowMs,presentation:r.lastModel.presentation,equipmentModes:g.currentEquipmentPoses.map(p=>p.mode),laneYaw:r.gameplayLaneRoot.getLocalEulerAngles().y,body:JSON.stringify(g.xrPresentation?.body),hud:hudProof,signBounds,sign:{enabled:r.transitionSign.root.enabled,active:r.transitionSign.active,parent:r.transitionSign.root.parent?.name}}});
      }catch(error){finish(error);}
     };
-    app.on('postrender',capture);timer=setTimeout(()=>{const current=g.graph.renderer;finish(new Error('No actual playing native GPU frame for '+id+' '+JSON.stringify({frames,transport,first,last,fresh:{session:g.graph.gameplay.getSnapshot().session,countdown:g.graph.gameplay.getSnapshot().countdown,state:g.graph.gameplay.getSnapshot().session.state,audio:g.graph.audio.getClockSnapshot(),modelNowMs:current.lastModel?.nowMs,cueId:current.transitionSign?.active?.cue.id,enabled:current.transitionSign?.root.enabled,sameApp:app===current.app,xrPresent:Boolean(g.xrPresentation),input:g.graph.input.getSnapshot(),cv:g.graph.cv.getStatus(),wallNowMs:performance.now(),lastFreshPoseAtMs:g.lastFreshPoseAtMs,audioSyncPending:g.audioSyncPending}})));},15000);
+    app.on('postrender',capture);timer=setTimeout(()=>{const current=g.graph.renderer;finish(new Error('No actual playing native GPU frame for '+id+' '+JSON.stringify({frames,transport,first,last,gateCounts,transitions,fresh:{session:g.graph.gameplay.getSnapshot().session,countdown:g.graph.gameplay.getSnapshot().countdown,state:g.graph.gameplay.getSnapshot().session.state,audio:g.graph.audio.getClockSnapshot(),modelNowMs:current.lastModel?.nowMs,cueId:current.transitionSign?.active?.cue.id,enabled:current.transitionSign?.root.enabled,sameApp:app===current.app,xrPresent:Boolean(g.xrPresentation),input:g.graph.input.getSnapshot(),cv:g.graph.cv.getStatus(),wallNowMs:performance.now(),lastFreshPoseAtMs:g.lastFreshPoseAtMs,audioSyncPending:g.audioSyncPending}})));},15000);
     g.enqueueVisualTestPlay();transport='pending';g.transportIntentTail.then(()=>{transport='resolved';},error=>{transport='rejected';finish(error);});
    });
   },{id:cue.id,camera});
@@ -369,5 +375,5 @@ try{
  assert.deepEqual(report.errors,[]);assert.deepEqual(report.failedResponses,[]);assert.deepEqual(report.failedRequests,[]);
  if(camera){assert.equal(report.cameraMotion.pixelError,null);assert.equal(report.cameraMotion.observerError,null);assert.ok(report.cameraMotion.continuousMotionHit,report.cameraScoringGap);}
  report.status=profile==='mixed-ninety'?'generated-typed-v3-private-sixteen-cue-local-partial-consumer-pass':`generated-typed-v3-private-${profile}-eight-cue-local-partial-consumer-pass`;
-}catch(error){report.status='fail';report.failure=error.stack??String(error);process.exitCode=1;if(page)await page.screenshot({path:`${out}/failure.png`,fullPage:true}).catch(e=>{report.failureScreenshotError=String(e);});}
+}catch(error){report.status='fail';report.failure=error.stack??String(error);if(report.failure.includes('No actual playing native GPU frame')){try{const message=error.message??String(error);report.nativeFrameFailure=JSON.parse(message.slice(message.indexOf('{"frames"'),message.lastIndexOf('}')+1));}catch(parseError){report.nativeFrameFailureParseError=String(parseError);}}process.exitCode=1;if(page)await page.screenshot({path:`${out}/failure.png`,fullPage:true}).catch(e=>{report.failureScreenshotError=String(e);});}
 finally{if(browser)try{await browser.close();}catch(error){report.cleanupError=error.stack??String(error);report.status='fail';process.exitCode=1;}await writeFile(`${out}/result.json`,JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));}
