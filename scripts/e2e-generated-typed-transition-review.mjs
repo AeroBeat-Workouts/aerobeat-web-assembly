@@ -536,7 +536,19 @@ try{
  report.stopped=await observe();assert.equal(report.stopped.audio.playing,false);
  if(camera){report.cameraStopped=await cameraMedia();assert.equal(report.cameraStopped.cv.running,false);assert.equal(report.cameraStopped.videoPaused,true);assert.deepEqual(report.cameraStopped.lease.resources,[]);}
  // Last genuine turn ends forward; no world/body/camera reset is injected for restart.
- await startVisible();report.restarted=await observe();
+ // Preparation sweeps park physical IWER hands low; standalone re-entry needs
+ // an ordinary controller T-pose again, never injected product calibration.
+ const restartInput=mixedAngle?()=>game.evaluate(g=>{
+  const d=window.__engineReviewXr,p=g.xrPresentation,s=g.graph.gameplay.getSnapshot();
+  return{head:{x:d.position.x,y:d.position.y,z:d.position.z},grips:Object.fromEntries(['left','right'].map(hand=>{const v=d.controllers[hand].position;return[hand,{x:v.x,y:v.y,z:v.z}];})),nativeGrips:g.graph.renderer.getXrGripPoses(),session:s.session,inputCalibration:g.graph.input.getSnapshot().calibration,playCalibrationId:p?.playCalibrationId??null,tposeSinceMs:p?.tposeSinceMs??null};
+ }):null;
+ if(mixedAngle){
+  report.mixedAngle.restartInput={before:await restartInput()};
+  await game.evaluate(()=>{const d=window.__engineReviewXr;d.controllers.left.position.set(-.75,1.45,-.05);d.controllers.right.position.set(.75,1.45,-.05);});
+ }
+ if(mixedAngle){try{await startVisible();}finally{report.mixedAngle.restartInput.after=await restartInput();}}
+ else await startVisible();
+ report.restarted=await observe();
  assert.equal(report.restarted.lastError,null);assert.equal(report.restarted.session.state,'playing');assert.equal(report.restarted.audio.playing,true);
  if(camera){report.cameraRestarted=await page.evaluate(()=>window.__engineReviewMeasuredCameraStart);assert.equal(report.cameraRestarted.cv.running,true);assert.equal(report.cameraRestarted.evidence.provenance,'measured');assert.equal(report.cameraRestarted.inputKind,'camera');assert.equal(report.cameraRestarted.purpose,'play');assert.ok(report.cameraRestarted.lease.resources.includes('camera'));assert.ok(report.cameraRestarted.tracks?.every(t=>t.state==='live'));}
  assert.ok(report.restarted.session.timelinePositionMs<expectedCues[0].endMs);verifyPlans(report.restarted,{mode:initialMode,...(headingPlan?.initialState??forward)});
