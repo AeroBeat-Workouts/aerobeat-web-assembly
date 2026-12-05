@@ -1,6 +1,6 @@
 # Birthday screens — actual build39 candidates
 
-These nine PNGs are **candidates awaiting Derrick's review**, not approved references. They are live in the existing [Birthday screens gallery](https://www.aerobeat-workouts.com/review/birthday-screens/), replacing the displayed build35 set. Publisher proofa7479def95889fad43d83c7d64494b26c5c19a46 is pushed. The Lead independently verified the gallery, review-index link and all nine exact PNG bodies at December5,00:34:20.890 America/New_York: both pages200, every image200/imagePNG and byte-identical to source8e8a77d4,5978361PNGbytes total. The old candidate files and all existing references remain unchanged.
+These nine PNGs are **superseded historical candidates**, not approved references. Derrick moved birthday review to Layouts' home-v2 demo on December5 at15:56; no approval will come on this gallery set. Integration's `da54-9yt` queues the exact “Happy Birthday!” prompt with no appended date for0.1.4 only, not0.1.3. At the recorded publication check they were live in the existing [Birthday screens gallery](https://www.aerobeat-workouts.com/review/birthday-screens/), replacing the displayed build35 set. That gallery is no longer the approval target. Publisher proofa7479def95889fad43d83c7d64494b26c5c19a46 is pushed. The Lead independently verified the gallery, review-index link and all nine exact PNG bodies at December5,00:34:20.890 America/New_York: both pages200, every image200/imagePNG and byte-identical to source8e8a77d4,5978361PNGbytes total. The old candidate files and all existing references remain unchanged.
 
 ## What was checked
 
@@ -20,7 +20,7 @@ All five test identities and34 exact owned rows were read absent. Their partitio
 - SparkA Chromium151.0.7922.34 /Playwright1.62.1;1280×720,DPR1; flat view, America/New_York; no masks or resizing. The reference fixture explicitly selects the mock's dark palette. A native palette-name fact was not retained, so color parity is not assumed.
 - Every candidate is a byte-for-byte copy of its actual screenshot. The Lead opened all nine and found the required text and controls readable without clipping.
 
-## The nine current candidates
+## The nine historical candidates
 
 1. [New-account setup, day unknown](candidates/birthday-day-served39-setup-unknown.png).
 2. [Account editor, day unknown](candidates/birthday-day-served39-editor-unknown.png).
@@ -38,4 +38,4 @@ The [comparison artifact package](birthday39-fidelity/) contains six canonical r
 
 The native observations contain explicit missing font/color paint facts. Source geometry matches the registered picker coordinates, but missing live text tokens are not assumed to match. The known Cancel/Back, heading, guest-panel and chevron differences remain disclosed. Optional-day, invalid-date and Home states also retain their declared reference gaps.
 
-**No fidelity verdict, aesthetic approval, golden promotion or combined-release acceptance is claimed.** Functional evidence is recorded only in Task Lead `session-ce35fc1e-a1ed-4f9f-a4e3-7aca101cac2f`'s native tracker row `friends-birthday-day-greeting`, bound to actual39. The other required rows retain their own evidence; they are not relabeled by this package. Human review remains `da54-gke`; delivery work is `da54-8gw`. Observed comparator/native-paint capture gaps are filed separately as `da54-7sc`, without inventing a candidate-publication gate or claiming fidelity completion.
+**No fidelity verdict, aesthetic approval, golden promotion or combined-release acceptance is claimed.** Functional evidence is recorded only in Task Lead `session-ce35fc1e-a1ed-4f9f-a4e3-7aca101cac2f`'s native tracker row `friends-birthday-day-greeting`, bound to actual39. The other required rows retain their own evidence; they are not relabeled by this package. Delivery `da54-8gw` is complete. Gallery review `da54-gke` and its old comparator-capture follow-up `da54-7sc` are superseded by the December5 home-v2 review direction, not approved or fixed. Their invalid-context metrics and unknown paint facts remain historical. Future0.1.4 checks must bind the updated home-v2 reference; they cannot inherit a fidelity pass from this package.
