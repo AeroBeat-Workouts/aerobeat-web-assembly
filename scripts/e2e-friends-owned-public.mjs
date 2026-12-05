@@ -1,5 +1,5 @@
 // Installed privacy/birthday owner proof. Fresh genuine Cognito actors in RAM only.
-// Requires C4 actor window + explicit assigned Center browser; never launches a browser.
+// Requires C4 actor window. Full UI journeys need the assigned Center browser; --under13-auth is API-only.
 // AWS_PROFILE=aerobeat AEROBEAT_FRIENDS_PUBLIC_APPROVED=1 AEROBEAT_E2E_BROWSER_WS=ws://... node scripts/e2e-friends-owned-public.mjs
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -14,7 +14,7 @@ process.env.AWS_PROFILE ||= 'aerobeat'; process.env.AWS_REGION ||= 'us-east-1';
 const doc = DynamoDBDocumentClient.from(new DynamoDBClient({ region: 'us-east-1' }));
 const API = 'https://api.aerobeat-workouts.com', pool = 'us-east-1_5vfqfRKzQ';
 const target = 'https://www.aerobeat-workouts.com/review/integration/integration.html?v=0.1.3-86ce644e6757cbea';
-const binding = { assembly: '972a9803', fingerprint: '86ce644e6757cbeaaab6370b9f0eea2c35c4ff0418fd6fc95409136d68cbde21', asset: 'integration-DzzWdjnM.js', sha256: 'f4bff697d0e160c2e40fa198227e8b9f336fc6b6c7d31fcf092356922e81e7d9', source: 'Integration/C4 served35 internal QA handoff; compiled web-api SDK is not the installed API service receipt', installedApiTuple: { service: '87ddd2b65948d28fefdfba4e8ec72ffc24388c6f', vendor: 'c9d8d690781e757b95362b1b8ccd3d836df5c498', cognito: 'aa5f21c190624b4ea1712026a459337d45a6557b', lambdaCodeSha256: 'cRTgyoTkOUl38sqXA6TysB5e1+7SFoGJ7hhdZMz/GQ4=', lambdaRevision: 'd08d13ae-6718-4762-a97a-4e8068f6d485', workerEc2LaunchTemplate: 63, evidence: 'Backend2 owner actual deployed Active/Successful read Dec4 16:27:55 ET; pool-scoped AdminDeleteUser+AdminGetUser only, boundary unchanged. Owner receipt, not independently read by this runner. API-only code/policy change; worker unchanged. LT63 remains the earlier worker receipt, not a CFN template version.' } };
+const binding = { assembly: '972a9803', fingerprint: '86ce644e6757cbeaaab6370b9f0eea2c35c4ff0418fd6fc95409136d68cbde21', asset: 'integration-DzzWdjnM.js', sha256: 'f4bff697d0e160c2e40fa198227e8b9f336fc6b6c7d31fcf092356922e81e7d9', source: 'Integration/C4 served35 internal QA handoff; compiled web-api SDK is not the installed API service receipt', installedApiTuple: { service: '10faff7eef65697a5aee916dbd5e441202adaddf', vendor: 'c9d8d690781e757b95362b1b8ccd3d836df5c498', cognito: 'aa5f21c190624b4ea1712026a459337d45a6557b', lambdaCodeSha256: 'm3yN0pmjaqRMdFi7oSeDIykk8KjwqEiQSY+1MO+0e2o=', lambdaRevision: '69a2b61b-4536-4854-9cf9-5708f58287d9', workerEc2LaunchTemplate: 63, evidence: 'Backend2 actual deployed Active/Successful read Dec4 20:38:40 ET, retention daks5; code only, no policy/env/worker/client change. Owner receipt, not independently read by this runner. LT63 remains the earlier worker receipt, not a CFN template version.' } };
 const run = `friends-${Date.now()}-${randomBytes(4).toString('hex')}`;
 const out = resolve(process.env.AEROBEAT_FRIENDS_OUT || `.tmp/${run}`);
 const actors = [], rows = new Map(), authChecks = [];
@@ -95,7 +95,8 @@ async function clean() {
   assert.equal(errors.length,0,'owned cleanup errors; see safe result');
 }
 await mkdir(out,{recursive:true});
-const served=await preflight();
+// Auth-only QA exercises the installed API, not a potentially newer frontend publication.
+const served=authOnly?{target:API,installedApiTuple:binding.installedApiTuple,source:'Backend2 deployed receipt; API-only regression, no frontend/browser assertion',observed:new Date().toISOString()}:await preflight();
 await writeFile(`${out}/served.json`,JSON.stringify(served,null,2));
 if(process.argv.includes('--preflight')) process.exit(0);
 assert.equal(process.env.AEROBEAT_FRIENDS_PUBLIC_APPROVED,'1','require explicit approved actor window');
@@ -109,6 +110,16 @@ try {
     const fresh=await make('fresh',clientId,null), existing=await make('exist',clientId,adult), erased=await make('under13',clientId,{...adult,day:1});
     assert.equal((await call('GET','/v1/me',fresh)).athleteId,fresh.id,'fresh live user remains usable');
     assert.equal((await call('GET','/v1/me',existing)).athleteId,existing.id,'existing live user retains original athlete');
+    await call('PUT','/v1/me/age',erased,{year:2010,month:1,day:1});
+    await call('PUT','/v1/me/age',erased,{year:1988,month:1,day:1});
+    const seededRows=await query('aerobeat-social','pk',`ath#${erased.id}`);
+    const rights=seededRows.find(r=>r.sk==='rights');
+    const ageAudits=seededRows.filter(r=>String(r.sk).startsWith('audit#')&&r.d?.action==='age_band_changed');
+    authProof.preErasure={athleteId:erased.id,rights,ageAudits};
+    console.log('AUTH populated before erasure',JSON.stringify(authProof.preErasure));
+    assert.ok(rights,'owned music-rights row exists before erasure');
+    assert.ok(ageAudits.length>=2&&ageAudits.some(r=>r.d.from==='adult'&&r.d.to==='teen')&&ageAudits.some(r=>r.d.from==='teen'&&r.d.to==='adult'),'multiple adult-to-teen-to-adult audits exist before erasure');
+    for(const r of seededRows) key('aerobeat-social',{pk:r.pk,sk:r.sk});
     assert.equal((await call('PUT','/v1/me/age',erased,{year:2020,month:1,day:1})).removed,true,'under13 removes owned account');
     try { aws('cognito-idp','admin-get-user','--user-pool-id',pool,'--username',erased.email); throw Error('erased owned Cognito user remains'); }
     catch(e) { if(e.code!=='UserNotFoundException') throw e; authProof.cognitoUserAbsent=true; }
@@ -119,6 +130,7 @@ try {
       const absence={after,athleteAbsent:!await get('aerobeat-athletes',{athleteId:erased.id}),identityAbsent:!await get('aerobeat-athletes',{athleteId:`ident#cognito:${erased.sub}`}),emailAbsent:!await get('aerobeat-athletes',{athleteId:`email#${erased.email}`}),socialRows,activityRows:(await query('aerobeat-activity','athleteId',erased.id)).length};
       authProof.absenceChecks.push(absence); console.log('AUTH exact own state',JSON.stringify(absence));
       assert.ok(absence.athleteAbsent&&absence.identityAbsent&&absence.emailAbsent&&absence.activityRows===0,'erased owned athlete/identity/email/activity remain absent');
+      assert.equal(socialRows.filter(r=>r.pk===`ath#${erased.id}`&&(r.sk==='rights'||String(r.sk).startsWith('audit#'))).length,0,'owned rights and all audit rows absent before/after original-JWT replay');
       return absence;
     }
     const baseline=await erasedState('before original-JWT replay');
