@@ -3,6 +3,7 @@
 import * as pc from 'playcanvas';
 import { GhostBodyRender } from '@ghost-fit/render';
 import { generateGhostBodySurface } from '@ghost-fit/body';
+import { alignGhostLegFrames } from '@ghost-fit/actor';
 import { fixtureBones, fixtureEquipment, cameras, skinSurface } from './ghosts-fit-fixtures.js';
 const canvas=document.querySelector('#fit');
 const app=new pc.Application(canvas,{graphicsDeviceOptions:{alpha:false,antialias:false,preserveDrawingBuffer:true}});
@@ -16,6 +17,8 @@ async function render(mode,profile={anatomy:{},pose:{}}) {
   for(const b of bones)b.destroy();for(const e of equipment){e.entity.destroy();e.mesh.destroy();}body?.destroy();
   const surface=generateGhostBodySurface(profile.anatomy??{});
   bones=fixtureBones(pc,mode,profile.pose??{},surface);for(const b of bones)root.addChild(b);
+  alignGhostLegFrames(bones[4],bones[5],bones[6]);
+  alignGhostLegFrames(bones[7],bones[8],bones[9]);
   body=new GhostBodyRender(app.graphicsDevice,root,app,surface);body.setSolidMask(true);
   equipment=fixtureEquipment(pc,bones,mode).map(e=>{const mesh=new pc.Mesh(app.graphicsDevice);mesh.setPositions(e.geometry.positions);mesh.setNormals(e.geometry.normals);mesh.setIndices(e.geometry.indices);mesh.update(pc.PRIMITIVE_TRIANGLES);e.entity.addComponent('render',{meshInstances:[new pc.MeshInstance(mesh,solid,e.entity)]});root.addChild(e.entity);return{entity:e.entity,mesh};});
   const c=cameras[mode];camera.setPosition(...c.position);camera.lookAt(...c.target);camera.camera.orthoHeight=c.orthoHeight;

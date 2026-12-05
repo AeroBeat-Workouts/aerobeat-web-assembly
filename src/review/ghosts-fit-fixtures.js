@@ -4,14 +4,18 @@ export const cameras = {
   flow: { position: [.02, 1.65, 7], target: [.02, 1.65, 0], orthoHeight: 1.875, width: 1024, height: 1024 },
   boxing: { position: [0, 1.65, 7], target: [0, 1.65, 0], orthoHeight: 1.875, width: 1024, height: 1024 }
 };
-export const defaultProfile = { flowElbow: .60, flowWrist: .95, kneeSpread: .55, flowPelvisY: 1.53, boxingPelvisY: 1.59, footYaw: .85 };
-export const defaultAnatomy = { headWidth:1,headHeight:1,chestWidth:1,waistWidth:1,hipWidth:1,armRadius:1,thighRadius:1,calfRadius:1 };
+export const defaultProfile = { flowElbow: .60, flowWrist: .95, kneeSpread: .55, flowPelvisY: 1.53, boxingPelvisY: 1.59, footYaw: .85, flowShoulderY:2.44, boxingShoulderY:2.58, boxingElbowY:2.155 };
+export const defaultAnatomy = { headWidth:1,headHeight:1,chestWidth:1,waistWidth:1,hipWidth:1,armRadius:1,thighRadius:1,calfRadius:1,footWidth:1,footLength:1,kneeRadius:1,shoulderCapHeight:1 };
 export const names = ['head','neck','torso','hips','left-thigh','left-shin','left-foot','right-thigh','right-shin','right-foot','left-upper-arm','left-forearm','left-hand','right-upper-arm','right-forearm','right-hand'];
 export function fixtureBones(pc, mode, input = {}, surface) {
   const p = { ...defaultProfile, ...input }, bones = names.map(name => new pc.Entity(`fit-${name}`));
   const size = i => { const v=new pc.Mat4().set(Array.from(surface.bindMatrices.slice(i*16,i*16+16))).getScale();return[v.x,v.y,v.z]; };
   function pose(i, position, scale, yaw = 0, roll = 0) { const e = bones[i]; e.setLocalPosition(...position); e.setLocalScale(...scale); e.setLocalEulerAngles(0, yaw * 180 / Math.PI, roll); }
-  function limb(i, a, b, width, depth = width) { const delta = new pc.Vec3(...b.map((v,k) => v-a[k])); pose(i,a.map((v,k)=>(v+b[k])/2),[width,delta.length(),depth]); bones[i].setLocalRotation(new pc.Quat().setFromDirections(pc.Vec3.UP,delta.normalize())); }
+  function limb(i, a, b, width, depth = width) {
+    const delta = new pc.Vec3(...b.map((v,k) => v-a[k]));
+    pose(i,a.map((v,k)=>(v+b[k])/2),[width,delta.length(),depth]);
+    bones[i].setLocalRotation(new pc.Quat().setFromDirections(pc.Vec3.UP,delta.normalize()));
+  }
   const box = mode === 'boxing', head = [0,box?3.10:3.0,0], pelvis = [0,box?p.boxingPelvisY:p.flowPelvisY,0];
   pose(0,head,size(0));
   limb(1,[0,2.52,0],[0,head[1]-.24,0],size(1)[0],size(1)[2]);
@@ -24,7 +28,7 @@ export function fixtureBones(pc, mode, input = {}, surface) {
     const ankleX=sign*(box?.70:.57), ankle=[ankleX,knee[1]-Math.sqrt(Math.max(.01,.72**2-(ankleX-kneeX)**2-kneeZ**2)),0];
     limb(leg,hip,knee,size(leg)[0],size(leg)[2]); limb(leg+1,knee,ankle,size(leg+1)[0],size(leg+1)[2]);
     pose(leg+2,[ankle[0]+sign*.07,ankle[1]-.14,-.10],size(leg+2),-sign*p.footYaw);
-    const shoulder=[sign*.39,box?2.58:2.44,0], elbow=box?[sign*.57,2.155,.30]:[sign*p.flowElbow,1.94,0];
+    const shoulder=[sign*.39,box?p.boxingShoulderY:p.flowShoulderY,0], elbow=box?[sign*.57,p.boxingElbowY,.30]:[sign*p.flowElbow,1.94,0];
     const wrist=box?[sign*.27,2.60,.45]:[sign*p.flowWrist,1.80,.40];
     limb(arm,shoulder,elbow,size(arm)[0],size(arm)[2]); limb(arm+1,elbow,wrist,size(arm+1)[0],size(arm+1)[2]);
     pose(arm+2,wrist,size(arm+2));

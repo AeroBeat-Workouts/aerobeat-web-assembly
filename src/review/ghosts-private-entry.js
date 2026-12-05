@@ -30,8 +30,8 @@ input.addEventListener('change', async () => {
  importButton.disabled = true; status.textContent = `Importing ${file.name} in this browser…`;
  try {
   await game.importLocalZip(file);
-  window.__integration.menu.goTo({ id: 'library' });
-  status.textContent = 'Imported. Choose your map in Library, then Play. No matching ghost appears until you finish a run.';
+  // Keep the normal input Setup and menu layers in charge.
+  status.textContent = 'Imported. Finish input setup, then Settings → More → Library and choose your map to Play. No matching ghost appears until you finish a run.';
  } catch (error) { status.textContent = `Import failed: ${error instanceof Error ? error.message : String(error)}`; }
  finally { importButton.disabled = false; input.value = ''; }
 });
