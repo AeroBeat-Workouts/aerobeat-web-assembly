@@ -5,7 +5,7 @@ import { weeklyGoalState } from './screens-weekly-goal.js';
 import { buildComingSoon } from './coming-soon.js';
 import { demoAction } from './demo-picker.js';
 import { palette, fillPanel } from './palette.js';
-import { hoverTip, scrollFadeMask } from './v2-common.js';
+import { hoverTip, scrollFadeMask, panelSwitcher, isNarrow, narrowFramedScreens, NARROW } from './v2-common.js';
 import { buildSearchV2 } from './screens-search-v2.js';
 
 // All state here is review-local. No friend, ranking, goal or reaction service is called.
@@ -199,8 +199,8 @@ function demo({ kit, nav }) {
 }
 // Phone framing is taller than the1000px authoring frame. Keep the650px body
 // and its frozen scroll geometry; use that extra height for four separated sections.
-// Coloured surfaces have48px gaps (24px beyond the two12px glass rims).
-const MOBILE_SECTIONS = { headerY: -53, tabsY: 98, footerY: 958 };
+// Coloured surfaces have48px gaps (24px beyond the two12px glass rims). Common: v2-common NARROW.
+const MOBILE_SECTIONS = { headerY: NARROW.headerY, tabsY: NARROW.sectionY, footerY: NARROW.footerY };
 function header({ kit, nav, menu }, narrow) {
   const W = narrow ? 600 : 760, y = narrow ? MOBILE_SECTIONS.headerY : 114;
   // Keep account and utility hit regions disjoint; utilities do not switch input.
@@ -484,20 +484,22 @@ function bottom({ kit, nav }, narrow) {
 }
 /** Existing bars only; the owning shell controls keep/reveal and redraw lifecycle. */
 export function buildHomeV2Bars(ctx) {
-  const narrow = !ctx.menu.xr.active && innerWidth / innerHeight < 1.05;
+  const narrow = isNarrow(ctx.menu);
   return [...header(ctx, narrow), ...bottom(ctx, narrow)];
 }
 function build(ctx) {
   scrollMotions.clear(); scrollParts.clear(); workoutRowMotion = null;
   resetCamera(); pointsPart = null;
   const { kit, nav, menu, params } = ctx;
-  const narrow = !menu.xr.active && innerWidth / innerHeight < 1.05;
+  const narrow = isNarrow(menu);
   const panel = params.panel || homeV2State.panel; homeV2State.panel = panel;
   demo(ctx);
   const out = ctx.sharedBars ? [] : header(ctx, narrow);
   if (narrow && homeV2State.narrow === 'tabs' && panel === 'home') {
-    out.push(part(kit, 'v2-tabs-bg', 800, MOBILE_SECTIONS.tabsY, 600, 104));
-    ['stats', 'workouts', 'community'].forEach((tab, i) => out.push(button(kit, `v2-tab-${tab}`, 800 + (i - 1) * 184, MOBILE_SECTIONS.tabsY, 174, 42, tab === 'stats' ? 'My Progress' : tab === 'workouts' ? 'Workouts' : 'Community', () => { homeV2State.tab = tab; nav.refresh(); }, homeV2State.tab === tab, true)));
+    // Common mobile panel switcher (v2-common): keys v2-tabs-bg / v2-tab-<key>.
+    out.push(...panelSwitcher(ctx, { id: 'v2', selected: homeV2State.tab,
+      tabs: [{ key: 'stats', label: 'My Progress' }, { key: 'workouts', label: 'Workouts' }, { key: 'community', label: 'Community' }],
+      onSelect: tab => { homeV2State.tab = tab; nav.refresh(); } }));
     if (homeV2State.tab === 'stats') out.push(...stats(ctx, 800));
     else if (homeV2State.tab === 'community') out.push(...community(ctx, 800));
     else out.push(...workouts(ctx, true, panel === 'library'));
@@ -523,18 +525,25 @@ export function attachHomeV2(menu, nav) {
   runtime = { menu, nav, position: camera.getPosition().clone(), rotation: camera.getRotation().clone(), active: false,
     tanBase: Math.tan(camera.camera.fov * Math.PI / 360) * Math.min(1, innerWidth / innerHeight / 1.6) };
   const tick = () => {
-    const active = nav.current === 'home-v2';
+    // Home v2 plus every screen that adopted the common narrow panel switcher.
+    const active = narrowFramedScreens.has(nav.current);
     if (!active) { if (runtime.active) resetCamera(); runtime.active = false; return; }
     runtime.active = true;
-    const now = performance.now();
-    for (const motion of scrollMotions) motion.tick(now);
-    // Keep content and arrow planes on their clipping coordinates, without the
-    // kit's hover lift taking their pixels outside the stationary mask.
-    for (const it of scrollParts) if (it.alive && it.show >= 0.99) it.root.setPosition(it.base);
-    if (!menu.xr.active && innerWidth / innerHeight < 1.05) {
+    if (nav.current === 'home-v2') {
+      const now = performance.now();
+      for (const motion of scrollMotions) motion.tick(now);
+      // Keep content and arrow planes on their clipping coordinates, without the
+      // kit's hover lift taking their pixels outside the stationary mask.
+      for (const it of scrollParts) if (it.alive && it.show >= 0.99) it.root.setPosition(it.base);
+    }
+    // A framed screen resized back to wide (or a non-Home screen that does not reset on
+    // build) returns to the normal full-frame camera once.
+    if (!isNarrow(menu) && runtime.narrowed) { runtime.narrowed = false; resetCamera(); }
+    if (isNarrow(menu)) {
+      runtime.narrowed = true;
       // The shared runtime fits all1600px on phones. These comparisons intentionally
       // frame one panel instead, while leaving the same world and real targets intact.
-      const mode = homeV2State.panel === 'home' ? homeV2State.narrow : 'tabs';
+      const mode = nav.current === 'home-v2' && homeV2State.panel === 'home' ? homeV2State.narrow : 'tabs';
       const viewWidth = mode === 'tabs' ? 640 : 800;
       camera.camera.fov = 2 * Math.atan(runtime.tanBase * (viewWidth / 1000) / (innerWidth / innerHeight)) * 180 / Math.PI;
       if (mode === 'pan') camera.setPosition(runtime.position.x + homeV2State.bodyX * 580 * menu.context.pxAt(1.8), runtime.position.y, runtime.position.z);
@@ -545,13 +554,13 @@ export function attachHomeV2(menu, nav) {
     }
   };
   const onKey = e => {
-    if (nav.current !== 'home-v2' || menu.xr.active || innerWidth / innerHeight >= 1.05 || homeV2State.narrow === 'tabs' || /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName)) return;
+    if (nav.current !== 'home-v2' || !isNarrow(menu) || homeV2State.narrow === 'tabs' || /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName)) return;
     if (['ArrowLeft', 'a', 'A', 'ArrowRight', 'd', 'D', 'ArrowDown', 's', 'S'].includes(e.key)) {
       homeV2State.bodyX = ['ArrowLeft', 'a', 'A'].includes(e.key) ? -1 : ['ArrowRight', 'd', 'D'].includes(e.key) ? 1 : 0;
       e.preventDefault();
     }
   };
-  const onResize = () => { if (nav.current === 'home-v2') nav.refresh(); };
+  const onResize = () => { if (narrowFramedScreens.has(nav.current)) nav.refresh(); };
   const onWheel = e => {
     if (nav.current !== 'home-v2' || homeV2State.view !== 'two-rows' || Math.abs(e.deltaY) < 10) return;
     if (![...scrollMotions].some(m => m !== workoutRowMotion && m.busy)) workoutRowMotion?.move(e.deltaY > 0 ? 1 : -1);

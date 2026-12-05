@@ -24,7 +24,7 @@ import { homeV2State, homeV2Activity, homeV2ActivityEvent, attachHomeV2, buildHo
 import { searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG } from './screens-search-v2.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
 import { homeV2UtilityScreens } from './screens-home-v2-utilities.js';
-import { previewV2Screens, previewModifiers } from './screens-preview-v2.js';
+import { previewV2Screens, previewModifiers, previewV2State } from './screens-preview-v2.js';
 import { palette, setPalette, TOKEN_SETS } from './palette.js';
 Object.assign(screens, homeV2UtilityScreens, previewV2Screens);
 const homeV2Review = location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2';
@@ -358,7 +358,7 @@ window.__ml = {
   nav, kit, menu, state, discoveryState, feedbackState, discoveryPlaylists, nextHomeState, nextSocialState, nextOptionsState, nextFormState, screens: Object.keys(screens),
   demo, registerDemoStates, homeV2State, homeV2Activity, homeV2ActivityEvent, weeklyGoalState,
   multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration,
-  searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG, previewModifiers,
+  searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG, previewModifiers, previewV2State,
   get testMode() { return testMode; },
   /** Read-only copy of the current review colour scheme. */
   get palette() { return { ...palette }; }, applyPalette,

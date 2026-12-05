@@ -3,7 +3,7 @@
 import { FONT, T, rr, glyph, coverRect, wrapLines } from './kit.js';
 import { state, cover, PLAYLISTS } from './data.js';
 import { homeV2Chevron } from './screens-home-v2.js';
-import { hoverTip, scrollFadeMask } from './v2-common.js';
+import { hoverTip, scrollFadeMask, panelSwitcher, NARROW } from './v2-common.js';
 import { keyboard } from './screens-account.js';
 import { palette, fillPanel } from './palette.js';
 
@@ -173,7 +173,8 @@ function mover(menu, it, viewport) {
     it.hidden = absent || !(left < v.x + v.w && left + it.w > v.x && top < v.y + v.h && top + it.h > v.y);
     const full = left >= v.x - 0.01 && left + it.w <= v.x + v.w + 0.01 && top >= v.y - 0.01 && top + it.h <= v.y + v.h + 0.01;
     setDisabled(menu, it, busy || !full || it.hidden);
-    it.fade = it.disabled ? 1 / 0.45 : 1; // Inactive partial rows must not dim the artwork.
+    // Inactive partial rows must not dim the artwork; baseFade keeps an intentional grey (e.g. VR-only rows).
+    it.fade = (it.disabled ? 1 / 0.45 : 1) * (it.baseFade ?? 1);
     const crop = full ? 'full' : [Math.max(0, v.x - left), Math.max(0, v.y - top), Math.min(it.w, v.x + v.w - left), Math.min(it.h, v.y + v.h - top)].join(',');
     if (!it.hidden && crop !== lastCrop) it.redraw();
     lastCrop = it.hidden ? null : crop;
@@ -260,14 +261,16 @@ function filtersChanged() {
 }
 
 // ---- Left: Filters ----------------------------------------------------------------------------
-function filters(ctx, x) {
-  const { kit, menu } = ctx, left = x - 156, out = [];
-  const owner = panel(kit, 'search-filters', x, 360, (g, W) => {
+// Width 360 beside Results; 600 alone on narrow phones (same 24px coloured-inner padding).
+function filters(ctx, x, width = 360) {
+  const { kit, menu } = ctx, inner = width - 48, left = x - inner / 2, out = [];
+  const segW = inner / SOURCES.length, tabPitch = (inner - 48) / (TABS.length - 1);
+  const owner = panel(kit, 'search-filters', x, width, (g, W) => {
     rr(g, 24, 24, W - 48, 40, 20); g.fillStyle = palette.rowFill; g.fill();
     divider(g, 140, W); divider(g, 566, W);
   });
   out.push(owner);
-  const segments = SOURCES.map(([key, label], i) => plate(kit, `search-source-${key}`, x - 104 + i * 104, 242, 104, 40, (g, W, H) => {
+  const segments = SOURCES.map(([key, label], i) => plate(kit, `search-source-${key}`, x + (i - (SOURCES.length - 1) / 2) * segW, 242, segW, 40, (g, W, H) => {
     const on = searchV2State.source === key;
     if (on) { rr(g, 3, 3, W - 6, H - 6, 17); g.fillStyle = palette.text; g.fill(); }
     text(g, label, W / 2, H / 2 + 5, { size: 15, align: 'center', color: on ? palette.panelFill : palette.text, max: W - 12 });
@@ -278,7 +281,7 @@ function filters(ctx, x) {
   }, { depth: 1.69 }));
   out.push(...segments);
   const tabs = TABS.map(([key, label], i) => {
-    const tab = plate(kit, `search-tab-${key}`, left + 24 + i * 52.8, 302, 48, 48, (g, W, H) => {
+    const tab = plate(kit, `search-tab-${key}`, left + 24 + i * tabPitch, 302, 48, 48, (g, W, H) => {
       const on = searchV2State.tab === key;
       if (on) { rr(g, 1, 1, W - 2, H - 2, 14); g.fillStyle = palette.selectedFill; g.fill(); }
       tabIcon(g, key, W / 2, H / 2, on ? palette.highlight : palette.text);
@@ -287,10 +290,10 @@ function filters(ctx, x) {
     return tab;
   });
   out.push(...tabs);
-  const title = plate(kit, 'search-filter-title', x, 360, 312, 28, (g) =>
-    text(g, TABS.find(t => t[0] === searchV2State.tab)[1].toUpperCase(), 0, 20, { size: 15, color: palette.mutedText, max: 312 }));
+  const title = plate(kit, 'search-filter-title', x, 360, inner, 28, (g) =>
+    text(g, TABS.find(t => t[0] === searchV2State.tab)[1].toUpperCase(), 0, 20, { size: 15, color: palette.mutedText, max: inner }));
   const placeholder = { artist: 'Search artists', creator: 'Search creators', search: 'Playlists or songs' };
-  const field = plate(kit, 'search-field', x, 410, 312, 56, (g, W, H, it) => {
+  const field = plate(kit, 'search-field', x, 410, inner, 56, (g, W, H, it) => {
     const focused = (input && document.activeElement === input && typing?.field === it) || (searchV2State.typing && FIELD_TABS.has(searchV2State.tab));
     rr(g, 1, 1, W - 2, H - 2, 16); g.fillStyle = palette.rowFill; g.fill();
     g.strokeStyle = focused ? palette.highlight : palette.mutedText; g.lineWidth = 2; g.stroke();
@@ -301,19 +304,19 @@ function filters(ctx, x) {
     if (focused) { g.fillStyle = palette.highlight; g.fillRect(48 + (q ? w : 0) + 2, H / 2 - 11, 2, 22); }
   }, () => startTyping(ctx, field), { depth: 1.69, hidden: !FIELD_TABS.has(searchV2State.tab) });
   setDisabled(menu, field, field.hidden);
-  const hint = plate(kit, 'search-hint', x, 482, 312, 40, (g) =>
-    text(g, 'Matches playlist and song names.', 0, 24, { size: 15, weight: 400, color: palette.mutedText, max: 312 }), undefined, { hidden: searchV2State.tab !== 'search' });
+  const hint = plate(kit, 'search-hint', x, 482, inner, 40, (g) =>
+    text(g, 'Matches playlist and song names.', 0, 24, { size: 15, weight: 400, color: palette.mutedText, max: inner }), undefined, { hidden: searchV2State.tab !== 'search' });
   views.field = field;
   out.push(title, field, hint);
 
-  const viewport = { x: left, y: 382, w: 312, h: 374 };
+  const viewport = { x: left, y: 382, w: inner, h: 374 };
   let items = searchV2FilterItems();
   const visible = () => FIELD_TABS.has(searchV2State.tab) ? 4 : 5;
   const rows = [], places = [];
   const list = motion(menu, owner, () => Math.max(0, items.length - visible()), n => { searchV2State.filterOffset = n; },
     (value, busy) => places.forEach((place, i) => place(x, viewport.y + 34 + (i - value) * 76, busy, i >= items.length)));
   for (let i = 0; i < POOL_ROWS; i++) {
-    const row = plate(kit, `search-radio-${i}`, x, viewport.y + 34 + i * 76, 312, 68, (g, W, H) => {
+    const row = plate(kit, `search-radio-${i}`, x, viewport.y + 34 + i * 76, inner, 68, (g, W, H) => {
       const item = items[i]; if (!item) return;
       const key = searchV2State.tab === 'search' ? undefined : searchV2State[searchV2State.tab];
       const on = item.key === key, ink = on ? palette.text : palette.disabled;
@@ -414,9 +417,10 @@ function resultsPanel(ctx, x, width, narrow) {
 }
 
 // ---- Right: Details -----------------------------------------------------------------------------
-function detail(ctx, x) {
-  const { kit, menu, nav } = ctx, left = x - 156, out = [];
-  const owner = panel(kit, 'search-detail', x, 360, (g, W, H) => {
+// Width 360 beside Results; 600 alone on narrow phones (same 24px coloured-inner padding).
+function detail(ctx, x, width = 360) {
+  const { kit, menu, nav } = ctx, inner = width - 48, left = x - inner / 2, out = [];
+  const owner = panel(kit, 'search-detail', x, width, (g, W, H) => {
     const p = selected();
     if (!p) { text(g, 'Choose a workout', W / 2, H / 2, { size: 20, color: palette.mutedText, align: 'center', max: W - 48 }); return; }
     text(g, fit(g, p.name, W - 48 - 52, 26), 24, 48, { size: 26, max: W - 48 - 52 });
@@ -424,7 +428,7 @@ function detail(ctx, x) {
     text(g, `${p.total} · ${p.songs.length} song${p.songs.length === 1 ? '' : 's'}`, W / 2, 306, { size: 14, weight: 400, color: palette.mutedText, align: 'center', max: W - 48 });
     divider(g, 566, W);
   });
-  const bookmark = plate(kit, 'search-bookmark', x + 134, 244, 44, 44, (g, W, H) => {
+  const bookmark = plate(kit, 'search-bookmark', x + inner / 2 - 22, 244, 44, 44, (g, W, H) => {
     const p = selected(), saved = Boolean(p && searchV2State.saved.has(p.id)), cx = W / 2, cy = H / 2;
     g.beginPath(); g.moveTo(cx - 8, cy - 11); g.lineTo(cx + 8, cy - 11); g.lineTo(cx + 8, cy + 11); g.lineTo(cx, cy + 5); g.lineTo(cx - 8, cy + 11); g.closePath();
     g.lineJoin = 'round'; g.lineWidth = 2.2; g.strokeStyle = saved ? palette.highlight : palette.text; g.stroke();
@@ -436,12 +440,12 @@ function detail(ctx, x) {
     bookmark.redraw();
   }, { depth: 1.69 });
   hoverTip(kit, bookmark, () => selected() && searchV2State.saved.has(selected().id) ? 'Remove bookmark' : 'Bookmark', { width: 200, height: 52 });
-  const workout = plate(kit, 'search-workout', x, 454, 312, 56, (g, W, H) => {
+  const workout = plate(kit, 'search-workout', x, 454, inner, 56, (g, W, H) => {
     rr(g, 0, 0, W, H, H / 2); g.fillStyle = palette.cta; g.fill();
     T(g, 'Select', W / 2, H / 2 + 8, { size: 23, color: palette.ctaText, align: 'center', max: W - 40 });
   // Select always opens the Playlist preview first; only the preview's Workout starts gameplay.
   }, () => { const p = selected(); if (!p) return; nav.go('home-v2-preview', { id: p.id, from: 'home-v2', fromParams: { panel: 'search' } }); }, { depth: 1.69 });
-  const desc = plate(kit, 'search-desc-more', x, 542, 312, 48, (g, W) => {
+  const desc = plate(kit, 'search-desc-more', x, 542, inner, 48, (g, W) => {
     const p = selected(); if (!p) return;
     const lines = wrapLines(g, p.description, W, { size: 15, weight: 400 });
     const second = lines.length > 2 ? fit(g, lines.slice(1).join(' ') + '…', W, 15, 400) : lines[1];
@@ -450,13 +454,13 @@ function detail(ctx, x) {
   }, () => openPopup(ctx), { depth: 1.69 });
   hoverTip(kit, desc, 'Read more', { width: 180, height: 52 });
   out.push(owner, bookmark, workout, desc);
-  const viewport = { x: left, y: 592, w: 312, h: 164 };
+  const viewport = { x: left, y: 592, w: inner, h: 164 };
   const rows = [], places = [];
   const songs = () => selected()?.songs ?? [];
   const list = motion(menu, owner, () => Math.max(0, songs().length - 3), n => { searchV2State.songsOffset = n; },
     (value, busy) => places.forEach((place, i) => place(x, viewport.y + 24 + (i - value) * 58, busy, i >= songs().length)));
   for (let i = 0; i < MAX_SONGS; i++) {
-    const row = plate(kit, `search-song-${i}`, x, viewport.y + 24 + i * 58, 312, 48, (g, W) => {
+    const row = plate(kit, `search-song-${i}`, x, viewport.y + 24 + i * 58, inner, 48, (g, W) => {
       const s = songs()[i]; if (!s) return;
       text(g, fit(g, s.title, W - 64, 17), 0, 18, { size: 17, max: W - 64 });
       text(g, fit(g, s.artist, W - 64, 13, 400), 0, 38, { size: 13, weight: 400, color: palette.mutedText, max: W - 64 });
@@ -523,11 +527,14 @@ export function buildSearchV2(ctx, narrow = false) {
   recompute();
   const out = [];
   if (narrow) {
-    [['filters', 'Filters'], ['results', 'Results'], ['detail', 'Details']].forEach(([tab, label], i) => out.push(plate(kit, `search-narrow-${tab}`, 800 + (i - 1) * 184, 190, 174, 42,
-      (g, W, H) => text(g, label, W / 2, H / 2 + 6, { size: 18, align: 'center', color: searchV2State.narrowTab === tab ? palette.highlight : palette.text, max: W - 18 }),
-      () => { searchV2State.narrowTab = tab; nav.refresh(); }, { depth: 1.69 })));
-    const tab = searchV2State.narrowTab;
-    out.push(...(tab === 'filters' ? filters(ctx, 800) : tab === 'detail' ? detail(ctx, 800) : resultsPanel(ctx, 800, 600, true)));
+    // Common mobile panel switcher (v2-common): search-tabs-bg + search-tab-filters|results|detail.
+    // Only the selected panel is built, 600 wide at the centre position.
+    if (!['filters', 'results', 'detail'].includes(searchV2State.narrowTab)) searchV2State.narrowTab = 'results';
+    out.push(...panelSwitcher(ctx, { id: 'search', selected: searchV2State.narrowTab,
+      tabs: [{ key: 'filters', label: 'Filters' }, { key: 'results', label: 'Results' }, { key: 'detail', label: 'Playlist' }],
+      onSelect: tab => { searchV2State.narrowTab = tab; nav.refresh(); } }));
+    const tab = searchV2State.narrowTab, { x, width } = NARROW;
+    out.push(...(tab === 'filters' ? filters(ctx, x, width) : tab === 'detail' ? detail(ctx, x, width) : resultsPanel(ctx, x, width, true)));
   } else out.push(...filters(ctx, 220), ...resultsPanel(ctx, 800, 760, false), ...detail(ctx, 1380));
   return out;
 }

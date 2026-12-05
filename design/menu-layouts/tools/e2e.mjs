@@ -2295,6 +2295,7 @@ async function checkPreviewV2() {
   const navParams = await page.evaluate(() => structuredClone(window.__ml.nav.params));
   ok(navParams.id === chosen && navParams.from === 'home-v2' && navParams.fromParams?.panel === 'search', `Search Select opens home-v2-preview for the selected playlist with Search as its origin: ${JSON.stringify(navParams)}`);
   ok(!!await part('preview-modifiers') && !!await part('preview-workout') && !!await part('preview-playlist'), 'Playlist preview draws Modifiers, Workout and playlist panels');
+  ok((await prefs()).modifiers.knees === true && await page.evaluate(() => window.__ml.state.prefs.modifiers.knees === true), 'Knee strikes defaults ON (state.prefs.modifiers.knees)');
   ok(!!await part('v2-header-bg') && !!await part('v2-nav-bg') && await part('v2-stats') === null && await part('v2-community') === null, 'Playlist preview keeps the shared bars without Home side panels');
   const searchNav = await surface('v2-nav-search'), homeNav = await surface('v2-nav-home');
   ok((await v2()).panel === 'search' && searchNav?.ink.some(r => r.text === 'Search' && r.color !== homeNav?.ink.find(t => t.text === 'Home')?.color), 'footer keeps the Search highlight it came from');
@@ -2330,12 +2331,39 @@ async function checkPreviewV2() {
   const groups = await page.evaluate(() => {
     const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled);
     return [
-      ['preview-modifiers', live.filter(i => /^preview-mod-/.test(i.key)).map(i => i.key)],
+      ['preview-modifiers', live.filter(i => /^preview-(mod-|modifiers-(up|down)$)/.test(i.key)).map(i => i.key)],
       ['preview-workout', live.filter(i => /^preview-(mode-|difficulty$|theme$|progress$)/.test(i.key)).map(i => i.key)],
       ['preview-playlist', live.filter(i => /^preview-(bookmark$|workout-cta$|song-\d+$|songs-(up|down)$)/.test(i.key)).map(i => i.key)],
     ];
   });
   for (const [panel, content] of groups) await checkInnerPadding(panel, content);
+  // Knee strikes (C4 15:23): seventh Modifiers row, reached by the clipped list's own chevron.
+  const modViewport = [{ x: 64, y: 292, w: 312, h: 460 }];
+  ok(await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-knees'); return Boolean(i?.hidden); }),
+    'Knee strikes row starts below the six visible Modifiers rows');
+  await smoothChange('preview-modifiers-down', ['preview-mod-'], 'preview-mod-knees', 'y', 1, modViewport);
+  const knees = await part('preview-mod-knees');
+  ok(knees && !knees.hidden && knees.interactive && knees.text.includes('Knee strikes') && knees.text.includes('Knee strikes in every song'),
+    `Modifiers scrolls to a native Knee strikes row, drawn ON: ${JSON.stringify(knees?.text)}`);
+  await checkInnerPadding('preview-modifiers', await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled && /^preview-(mod-|modifiers-(up|down)$)/.test(i.key)).map(i => i.key)));
+  ok((await prefs()).mode === 'mixed' && (await prefs()).modifiers.knees === true, 'Knee strikes stays ON with Mixed selected');
+  await change('preview-mod-knees');
+  ok((await prefs()).modifiers.knees === false && (await part('preview-mod-knees'))?.text.includes('Knee strikes off'), 'native press turns Knee strikes OFF');
+  for (const mode of ['boxing', 'mixed']) await change(`preview-mode-${mode}`);
+  ok((await prefs()).modifiers.knees === false, 'selecting Boxing then Mixed leaves Knee strikes OFF (no auto change)');
+  await change('preview-mod-knees');
+  ok((await prefs()).modifiers.knees === true && (await part('preview-mod-knees'))?.text.includes('Knee strikes in every song'), 'second native press turns Knee strikes back ON');
+  await change('preview-mode-flow'); await change('preview-mode-mixed');
+  const kneesMixed = await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-knees'); return i && { greyed: Boolean(i.greyed), fade: i.fade, disabled: Boolean(i.disabled) }; });
+  ok((await prefs()).modifiers.knees === true && kneesMixed && !kneesMixed.greyed && !kneesMixed.disabled && kneesMixed.fade === 1, `Mixed never greys or disables Knee strikes: ${JSON.stringify(kneesMixed)}`);
+  await change('preview-modifiers-up');
+  ok(await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-lane90'); return i && !i.hidden && !i.disabled; }), 'Modifiers Up restores the first rows');
+  await change('preview-mod-lane90');
+  await change('preview-modifiers-down');
+  ok((await prefs()).modifiers.lane === '90' && (await prefs()).modifiers.knees === true && (await part('preview-mod-knees'))?.interactive, 'Knee strikes stays ON and available alongside lane changes');
+  await change('preview-modifiers-up');
+  await change('preview-mod-lane90');
+  ok((await prefs()).modifiers.lane === 'off', 'lane change restored to off after the Knee strikes checks');
   const songsBefore = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && !i.disabled && i.key?.startsWith('preview-song-')).map(i => i.key).sort());
   await smoothChange('preview-songs-down', ['preview-song-'], 'preview-song-1', 'y', 1, [{ x: 1224, y: 536, w: 312, h: 222 }]);
   const songsAfter = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && !i.disabled && i.key?.startsWith('preview-song-')).map(i => i.key).sort());
@@ -2596,6 +2624,47 @@ const lowerRows = await page.evaluate(() => [...window.__ml.kit.items].filter(i 
 ok(JSON.stringify(firstRows) !== JSON.stringify(lowerRows), 'two-row Down scrolls to different visible category rows');
 await smoothChange('v2-rows-up', ['v2-card-'], 'v2-card-1-1', 'y', -1, verticalViewports);
 ok(JSON.stringify(firstRows) === await page.evaluate(() => JSON.stringify([...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.key?.startsWith('v2-card-')).map(i => i.key).sort())), 'two-row Up restores the initial rows');
+// Common mobile panel switcher (src/v2-common.js panelSwitcher): header, switcher section,
+// the single selected centre panel and footer have three equal measured gaps on a phone.
+async function narrowSections(keys) {
+  return page.evaluate(keys => {
+    const { kit, menu } = window.__ml, ctx = menu.context;
+    const rects = keys.map(key => {
+      const i = [...kit.items].find(i => i.key === key && i.alive && !i.removing && !i.hidden && i.root.enabled);
+      if (!i) return null;
+      // Measure the actual rendered plate transform, not authored section y/h.
+      const depth = i.depth ?? 1.75, origin = ctx.worldAt(800, 500, depth);
+      const dx = ctx.worldAt(801, 500, depth).sub(origin), dy = ctx.worldAt(800, 501, depth).sub(origin);
+      const xx = dx.dot(dx), xy = dx.dot(dy), yy = dy.dot(dy), det = xx * yy - xy * xy;
+      const matrix = i.plate.getWorldTransform();
+      const corners = [[-0.5, 0.5], [0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]].map(([x, y]) => {
+        const world = matrix.transformPoint(new kit.pc.Vec3(x, y, 0));
+        const screen = ctx.camera.camera.worldToScreen(world);
+        const offset = world.clone().sub(origin), alongX = offset.dot(dx), alongY = offset.dot(dy);
+        return { x: 800 + (alongX * yy - alongY * xy) / det,
+          y: 500 + (alongY * xx - alongX * xy) / det, screenX: screen.x, screenY: screen.y };
+      });
+      return { key, left: Math.min(...corners.map(p => p.x)), right: Math.max(...corners.map(p => p.x)),
+        top: Math.min(...corners.map(p => p.y)), bottom: Math.max(...corners.map(p => p.y)),
+        // worldToScreen returns CSS pixels of the canvas element.
+        onscreen: corners.every(p => { const c = document.getElementById('c'); return p.screenX >= -1 && p.screenX <= c.clientWidth + 1 && p.screenY >= -1 && p.screenY <= c.clientHeight + 1; }) };
+    });
+    return { rects, gaps: rects.every(Boolean) ? rects.slice(1).map((r, n) => r.top - rects[n].bottom) : [] };
+  }, keys);
+}
+async function checkNarrowSections(label, keys, screenName) {
+  const sections = await narrowSections(keys);
+  ok(sections.rects.every(Boolean) && sections.gaps.length === 3
+    && sections.gaps.every(gap => Number.isFinite(gap) && gap >= 24 && Math.abs(gap - sections.gaps[0]) <= 1),
+  `390x844 ${label} actual rendered ${screenName} sections have three equal gaps within1px, each>=24px with no overlap: ${JSON.stringify(sections)}`);
+  ok(sections.rects.every(r => r?.onscreen), `390x844 ${label} all four separated ${screenName} sections remain inside the actual phone viewport`);
+}
+/** Live switcher tabs and centre panels: exactly one tab per panel, one panel built. */
+const switcherState = id => page.evaluate(id => {
+  const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+  return { section: live.some(i => i.key === `${id}-tabs-bg`), tabs: live.filter(i => i.switcherTab).map(i => i.key),
+    anySection: live.filter(i => /-tabs-bg$/.test(i.key ?? '')).map(i => i.key) };
+}, id);
 await page.setViewportSize({ width: 390, height: 844 });
 await rebaseSharedBars();
 await setupV2();
@@ -2612,35 +2681,7 @@ for (const narrow of ['tabs']) {
     ok((await v2()).tab === tab && Boolean(await part(expected)), `native narrow ${tab} tab updates selected panel and draws its content`);
     const other = tab === 'stats' ? 'v2-community' : 'v2-stats';
     ok(await part(other) === null, `narrow ${tab} omits unselected panel ${other}`);
-    const sections = await page.evaluate(tab => {
-      const { kit, menu } = window.__ml, ctx = menu.context;
-      const keys = ['v2-header-bg', 'v2-tabs-bg', `v2-${tab === 'workouts' ? 'workouts' : tab === 'stats' ? 'stats' : 'community'}`, 'v2-nav-bg'];
-      const rects = keys.map(key => {
-        const i = [...kit.items].find(i => i.key === key && i.alive && !i.removing && !i.hidden && i.root.enabled);
-        if (!i) return null;
-        // Measure the actual rendered plate transform, not authored section y/h.
-        const depth = i.depth ?? 1.75, origin = ctx.worldAt(800, 500, depth);
-        const dx = ctx.worldAt(801, 500, depth).sub(origin), dy = ctx.worldAt(800, 501, depth).sub(origin);
-        const xx = dx.dot(dx), xy = dx.dot(dy), yy = dy.dot(dy), det = xx * yy - xy * xy;
-        const matrix = i.plate.getWorldTransform();
-        const corners = [[-0.5, 0.5], [0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]].map(([x, y]) => {
-          const world = matrix.transformPoint(new kit.pc.Vec3(x, y, 0));
-          const screen = ctx.camera.camera.worldToScreen(world);
-          const offset = world.clone().sub(origin), alongX = offset.dot(dx), alongY = offset.dot(dy);
-          return { x: 800 + (alongX * yy - alongY * xy) / det,
-            y: 500 + (alongY * xx - alongX * xy) / det, screenX: screen.x, screenY: screen.y };
-        });
-        return { key, left: Math.min(...corners.map(p => p.x)), right: Math.max(...corners.map(p => p.x)),
-          top: Math.min(...corners.map(p => p.y)), bottom: Math.max(...corners.map(p => p.y)),
-          // worldToScreen returns CSS pixels of the canvas element.
-          onscreen: corners.every(p => { const c = document.getElementById('c'); return p.screenX >= -1 && p.screenX <= c.clientWidth + 1 && p.screenY >= -1 && p.screenY <= c.clientHeight + 1; }) };
-      });
-      return { rects, gaps: rects.every(Boolean) ? rects.slice(1).map((r, n) => r.top - rects[n].bottom) : [] };
-    }, tab);
-    ok(sections.rects.every(Boolean) && sections.gaps.length === 3
-      && sections.gaps.every(gap => Number.isFinite(gap) && gap >= 24 && Math.abs(gap - sections.gaps[0]) <= 1),
-    `390x844 ${tab} actual rendered Home sections have three equal gaps within1px, each>=24px with no overlap: ${JSON.stringify(sections)}`);
-    ok(sections.rects.every(r => r?.onscreen), `390x844 ${tab} all four separated sections remain inside the actual phone viewport`);
+    await checkNarrowSections(`${tab}`, ['v2-header-bg', 'v2-tabs-bg', `v2-${tab === 'workouts' ? 'workouts' : tab === 'stats' ? 'stats' : 'community'}`, 'v2-nav-bg'], 'Home');
     await checkInnerPadding('v2-tabs-bg', ['v2-tab-stats', 'v2-tab-workouts', 'v2-tab-community']);
     if (tab === 'workouts') {
       await checkFrozenRowArrows(true);
@@ -2667,6 +2708,86 @@ for (const narrow of ['tabs']) {
     ok((await v2()).bodyX === 0 && JSON.stringify(await cameraPose()) === JSON.stringify(centre), `${narrow} centre input restores the camera`);
   }
 }
+// Common switcher on the other multi-panel screens (Derrick 15:08): one tab per panel,
+// only the selected panel built at the centre, the same equal measured gaps and24px padding.
+{
+  const panelLive = keys => page.evaluate(keys => keys.filter(key => [...window.__ml.kit.items]
+    .some(i => i.alive && !i.removing && !i.hidden && i.key === key)), keys);
+  const contentOf = pattern => page.evaluate(source => {
+    const re = new RegExp(source);
+    return [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled && !i.switcherTab && re.test(i.key ?? '')).map(i => i.key);
+  }, pattern.source);
+  await setupV2({}, 'premium');
+  await page.evaluate(() => {
+    const ml = window.__ml;
+    ml.state.input = 'vr';
+    Object.assign(ml.searchV2State, { source: 'all', tab: 'genre', genre: null, artist: null, creator: null, tag: null, time: null,
+      query: { artist: '', creator: '', search: '' }, selected: null, saved: new Set(), filterOffset: 0, resultsOffset: 0, songsOffset: 0, popup: false, typing: false, narrowTab: 'results' });
+    ml.previewV2State.narrowTab = 'workout';
+  });
+  await change('v2-nav-search');
+  const searchPanels = { filters: 'search-filters', results: 'search-results', detail: 'search-detail' };
+  const searchContent = {
+    filters: /^search-(source-|tab-(genre|artist|creator|tag|time|search)$|filter-title$|field$|hint$|radio-|filter-(up|down)$)/,
+    results: /^search-(results-header$|results-empty$|result-\d+$|results-(up|down)$)/,
+    detail: /^search-(bookmark$|workout$|desc-more$|song-\d+$|songs-(up|down)$)/,
+  };
+  const searchSwitch = await switcherState('search');
+  ok(searchSwitch.section && JSON.stringify(searchSwitch.tabs.sort()) === JSON.stringify(['search-tab-detail', 'search-tab-filters', 'search-tab-results']),
+    `narrow Search shows the common switcher with one tab per panel: ${JSON.stringify(searchSwitch)}`);
+  for (const tab of ['filters', 'detail', 'results']) {
+    await change(`search-tab-${tab}`);
+    const shown = await panelLive(Object.values(searchPanels));
+    ok((await page.evaluate(() => window.__ml.searchV2State.narrowTab)) === tab && JSON.stringify(shown) === JSON.stringify([searchPanels[tab]]),
+      `native narrow Search ${tab} tab shows only ${searchPanels[tab]}: ${JSON.stringify(shown)}`);
+    ok((await part(searchPanels[tab]))?.x === 800 && (await page.evaluate(k => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k)?.w, searchPanels[tab])) === 600,
+      `narrow Search ${tab} panel sits at the centre position, 600 wide`);
+    await checkNarrowSections(`Search ${tab}`, ['v2-header-bg', 'search-tabs-bg', searchPanels[tab], 'v2-nav-bg'], 'Search');
+    await checkInnerPadding('search-tabs-bg', searchSwitch.tabs);
+    await checkInnerPadding(searchPanels[tab], await contentOf(searchContent[tab]));
+  }
+  // Selecting a result on narrow opens the Playlist tab; Select then opens the preview.
+  await change('search-result-1');
+  ok((await page.evaluate(() => window.__ml.searchV2State.narrowTab)) === 'detail' && !!await part('search-detail'), 'narrow result selection switches to the Playlist tab');
+  await step('search-workout', 'home-v2-preview'); await checkpoint();
+  const previewPanels = { modifiers: 'preview-modifiers', workout: 'preview-workout', playlist: 'preview-playlist' };
+  const previewContent = {
+    modifiers: /^preview-(mod-|modifiers-(up|down)$)/,
+    workout: /^preview-(mode-|difficulty$|theme$|progress$)/,
+    playlist: /^preview-(bookmark$|workout-cta$|song-\d+$|songs-(up|down)$)/,
+  };
+  const previewSwitch = await switcherState('preview');
+  ok(previewSwitch.section && JSON.stringify(previewSwitch.tabs.sort()) === JSON.stringify(['preview-tab-modifiers', 'preview-tab-playlist', 'preview-tab-workout']),
+    `narrow Playlist Preview shows the common switcher with one tab per panel: ${JSON.stringify(previewSwitch)}`);
+  ok(JSON.stringify(await panelLive(Object.values(previewPanels))) === JSON.stringify(['preview-workout']), 'narrow Playlist Preview opens on the Workout panel only');
+  for (const tab of ['modifiers', 'playlist', 'workout']) {
+    await change(`preview-tab-${tab}`);
+    const shown = await panelLive(Object.values(previewPanels));
+    ok((await page.evaluate(() => window.__ml.previewV2State.narrowTab)) === tab && JSON.stringify(shown) === JSON.stringify([previewPanels[tab]]),
+      `native narrow Preview ${tab} tab shows only ${previewPanels[tab]}: ${JSON.stringify(shown)}`);
+    ok((await part(previewPanels[tab]))?.x === 800 && (await page.evaluate(k => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k)?.w, previewPanels[tab])) === 600,
+      `narrow Preview ${tab} panel sits at the centre position, 600 wide`);
+    await checkNarrowSections(`Preview ${tab}`, ['v2-header-bg', 'preview-tabs-bg', previewPanels[tab], 'v2-nav-bg'], 'Playlist Preview');
+    await checkInnerPadding('preview-tabs-bg', previewSwitch.tabs);
+    await checkInnerPadding(previewPanels[tab], await contentOf(previewContent[tab]));
+    if (tab === 'modifiers') {
+      // Seventh row (Knee strikes) scrolls into the 552-wide clipped list with the same padding.
+      await change('preview-modifiers-down');
+      ok((await part('preview-mod-knees'))?.interactive, 'narrow Modifiers scrolls to the native Knee strikes row');
+      await checkInnerPadding('preview-modifiers', await contentOf(previewContent.modifiers));
+    }
+  }
+  await change('preview-mode-boxing');
+  ok((await page.evaluate(() => window.__ml.state.prefs.mode)) === 'boxing', 'narrow Workout panel controls still work natively');
+  await change('preview-mode-flow');
+  // A single-panel screen shows no switcher.
+  await change('v2-nav-settings');
+  const settingsSwitch = await switcherState('v2');
+  ok(!!await part('v2-settings') && settingsSwitch.anySection.length === 0 && settingsSwitch.tabs.length === 0,
+    `narrow single-panel Settings shows no panel switcher: ${JSON.stringify(settingsSwitch)}`);
+  await backToHome();
+  await page.evaluate(() => { window.__ml.state.input = 'webcam'; window.__ml.previewV2State.narrowTab = 'workout'; });
+}
 await page.setViewportSize({ width: 1600, height: 1000 });
 await rebaseSharedBars();
 // Account creation starts through real Sign In and traverses the existing registration controls.
@@ -2692,7 +2813,7 @@ ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 6 && window.__
 if (new URL(url).pathname.startsWith('/review/home-v2/')) {
   const response = await page.goto(new URL('gallery.html', url).href, { waitUntil: 'load' });
   ok(response?.status() === 200 && await page.locator('h1').textContent() === 'AeroBeat · Home', 'actual public Home gallery opens with the finished AeroBeat heading');
-  ok(await page.locator('#screens > section').count() === 49 && await page.locator('#screens img').count() === 94, 'public gallery contains the intended49 states and94 actual images');
+  ok(await page.locator('#screens > section').count() === 51 && await page.locator('#screens img').count() === 96, 'public gallery contains the intended51 states and96 actual images');
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   for (let y = 0; y < height; y += 700) { await page.mouse.wheel(0, 700); await page.waitForTimeout(150); }
   await page.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 15000 });

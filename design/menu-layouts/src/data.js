@@ -128,8 +128,9 @@ export const state = {
   personalTheme: 'frutiger-aqua',
   // per athlete: playlist detail recalls the last choices as preferences for the next playlist
   // modifiers: Playlist preview (lane 'off' | '90' | '360'); obstacles/oneHanded/seated mirror options.
+  // knees: Knee strikes On/Off (default On), independent of mode and lane changes (C4 15:23).
   prefs: { mode: 'flow', useTheme: true, options: { obstaclesOff: false, oneHanded: false, seated: false },
-    modifiers: { lane: 'off', obstacles: true, noBombs: false, oneHanded: false, seated: false } },
+    modifiers: { lane: 'off', obstacles: true, noBombs: false, oneHanded: false, seated: false, knees: true } },
   comfort: { seated: false, reducedMotion: false },
   audio: { music: 8, sfx: 6 },
   privacy: { capture: true, friends: true, shareWorkouts: true, shareStreak: true, shareMinutes: true, shareBests: true, shareScore: true, handleSearch: true, country: true },

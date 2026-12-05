@@ -1,6 +1,50 @@
 // Shared review UI artwork. No service calls or permission changes.
+//
+// ---- Shared-kit API (planned move into @aerobeat/web-ui menu-kit) ----------------------------
+// Everything exported here depends only on the kit part factory (`kit.add`), `T`/`rr`/`wrapLines`
+// and the palette tokens, so it can move as one module.
+//   hoverTip(kit, part, text | (part) => text, { width, height, depth, gap })
+//       One floating, non-interactive tooltip per kit, positioned over the hovered part.
+//   scrollFadeMask(g, W, H, viewport, { axis, edge, start, end })
+//       Alpha-fades painted content at a clipped viewport's crossed edges (pixels only).
+//   NARROW                 Phone (flat portrait) geometry, in 1600x1000 design pixels:
+//       header bar y-53 h102 · switcher section y98 h104 · centre panel y523 h650 (198..848)
+//       · footer y958 h124; all 600 wide at x800. Coloured surfaces keep equal 48px gaps.
+//   isNarrow(menu)         true below the breakpoint: !menu.xr.active && innerWidth/innerHeight < 1.05.
+//   narrowFramedScreens    Screen ids whose narrow camera frames ONE 600px panel (Home v2 adds
+//       its own id; screens using panelSwitcher add theirs). Other screens keep the full frame.
+//   panelSwitcher(ctx, { id, tabs: [{ key, label }], selected, onSelect(key) })
+//       Returns [section, ...tabs]: themed section `<id>-tabs-bg` (600x104 at y98) and text-only
+//       tab plates `<id>-tab-<key>` (highlight ink when selected). onSelect owns state + refresh.
+// Rule: below the breakpoint, a screen with more than one panel shows panelSwitcher and builds
+// ONLY the selected panel at the centre position (x800, 600 wide, 24px coloured-inner padding);
+// single-panel screens show no switcher. Wide flat and VR layouts are unchanged.
 import { T, rr, wrapLines } from './kit.js';
-import { palette } from './palette.js';
+import { palette, fillPanel } from './palette.js';
+
+export const NARROW = Object.freeze({
+  breakpoint: 1.05, width: 600, inner: 24, x: 800,
+  headerY: -53, headerH: 102,
+  sectionY: 98, sectionH: 104,
+  panelY: 523, panelH: 650, top: 198, bottom: 848,
+  footerY: 958, footerH: 124,
+});
+/** Flat phone-portrait layout (never in XR). */
+export function isNarrow(menu) { return !menu.xr.active && innerWidth / innerHeight < NARROW.breakpoint; }
+/** Screens framed on one 600px narrow panel (see attachHomeV2 camera tick). */
+export const narrowFramedScreens = new Set(['home-v2']);
+/** Common mobile panel switcher between the top bar and the centre panel. */
+export function panelSwitcher({ kit }, { id, tabs, selected, onSelect }) {
+  const n = tabs.length;
+  // Three tabs keep Home's approved 174px tabs on a 184px pitch; more tabs share the 552px inner width.
+  const step = Math.min(184, (NARROW.width - NARROW.inner * 2 + 10) / n), w = step - 10;
+  const section = kit.add({ kind: 'panel', name: `${id}-tabs-bg`, x: NARROW.x, y: NARROW.sectionY, w: NARROW.width, h: NARROW.sectionH,
+    depth: 1.8, draw: (g, W, H) => fillPanel(g, W, H) });
+  return [section, ...tabs.map(({ key, label }, i) => kit.add({ kind: 'plate', noMat: true, name: `${id}-tab-${key}`,
+    x: NARROW.x + (i - (n - 1) / 2) * step, y: NARROW.sectionY, w, h: 42, depth: 1.69, switcherTab: key,
+    draw: (g, W, H) => T(g, label, W / 2, H / 2 + 6, { size: 18, align: 'center', color: key === selected ? palette.highlight : palette.text, max: W - 18 }),
+    onSelect: () => onSelect?.(key) }))];
+}
 
 const tooltips = new WeakMap();
 

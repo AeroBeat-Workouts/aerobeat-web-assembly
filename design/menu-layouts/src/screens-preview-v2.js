@@ -7,7 +7,7 @@ import { gameplay } from './gameplay.js';
 import { homeV2State, homeV2Chevron } from './screens-home-v2.js';
 import { SEARCH_CATALOG, searchV2State, searchV2Scroll } from './screens-search-v2.js';
 import { playlistById, previewImg } from './screens.js';
-import { hoverTip } from './v2-common.js';
+import { hoverTip, panelSwitcher, isNarrow, narrowFramedScreens, NARROW } from './v2-common.js';
 import { palette, fillPanel } from './palette.js';
 
 const TOP = 198, BOTTOM = 848, INNER = 24; // Shared Home v2 panel band (650 tall, centred at y523).
@@ -18,6 +18,11 @@ const MODES = [
   ['mixed', 'Mixed', 'Switches between Flow and Boxing within each song.'],
 ];
 const modeInfo = m => MODES.find(x => x[0] === m) ?? MODES[0];
+/** Review-local narrow-phone state: which single panel the common switcher shows. */
+export const previewV2State = { narrowTab: 'workout' };
+const NARROW_TABS = [{ key: 'modifiers', label: 'Modifiers' }, { key: 'workout', label: 'Workout' }, { key: 'playlist', label: 'Playlist' }];
+// Narrow phones frame one 600px panel, like Home v2 (camera tick in screens-home-v2.js).
+narrowFramedScreens.add('home-v2-preview');
 
 /** Same data source as Search, then every other review playlist by id. */
 export function previewPlaylist(id) { return SEARCH_CATALOG.find(p => p.id === id) ?? playlistById(id); }
@@ -26,9 +31,11 @@ export function previewPlaylist(id) { return SEARCH_CATALOG.find(p => p.id === i
 export function previewModifiers() {
   const pref = state.prefs;
   const o = pref.options ??= { obstaclesOff: false, oneHanded: false, seated: false };
-  const m = pref.modifiers ??= { lane: 'off', obstacles: true, noBombs: false, oneHanded: false, seated: false };
+  const m = pref.modifiers ??= { lane: 'off', obstacles: true, noBombs: false, oneHanded: false, seated: false, knees: true };
   if (!['off', '90', '360'].includes(m.lane)) m.lane = 'off';
   m.noBombs = Boolean(m.noBombs);
+  // Knee strikes default On; independent of mode and lane changes (never auto-off or greyed).
+  m.knees = m.knees !== false;
   // prefs.options stays the source of truth for the three choices it already owns.
   m.obstacles = !o.obstaclesOff; m.oneHanded = Boolean(o.oneHanded); m.seated = Boolean(o.seated);
   return m;
@@ -40,6 +47,12 @@ function writeModifiers(m) {
 
 // ---- Drawing helpers ------------------------------------------------------------------------
 const text = (g, s, x, y, opt = {}) => T(g, s, x, y, { color: palette.text, ...opt });
+/** First candidate that fits max at this font (no ellipsis, so no overflow record). */
+function choose(g, candidates, max, size, weight = 400) {
+  g.save(); g.font = `${weight} ${size}px ${FONT}`;
+  const t = candidates.find(c => g.measureText(c).width <= max) ?? candidates[candidates.length - 1];
+  g.restore(); return t;
+}
 function fit(g, s, max, size, weight = 700) {
   g.save(); g.font = `${weight} ${size}px ${FONT}`;
   let t = String(s);
@@ -65,9 +78,14 @@ const plate = (kit, name, x, y, w, h, draw, onSelect, extra = {}) =>
   kit.add({ kind: 'plate', noMat: true, name, x, y, w, h, depth: 1.7, draw, onSelect, ...extra });
 
 // ---- Left: Modifiers --------------------------------------------------------------------------
-function modifiersPanel({ kit }, x) {
-  const m = previewModifiers(), webcam = state.input !== 'vr';
-  const out = [panel(kit, 'preview-modifiers', x, 360, (g, W) => {
+// Width 360 on the wide band; 600 alone on narrow phones (same 24px coloured-inner padding).
+// Seven rows: six 70px rows fit a clipped viewport above the chevrons; the list scrolls by one
+// row with the shared Search/preview tween, crop and edge fade.
+const MOD_VIEW = { y: 292, h: 460, rowH: 70, pitch: 78, visible: 6 };
+function modifiersPanel(ctx, x, width = 360) {
+  const { kit, menu } = ctx, { mover, motion } = searchV2Scroll;
+  const m = previewModifiers(), webcam = state.input !== 'vr', inner = width - INNER * 2;
+  const out = [panel(kit, 'preview-modifiers', x, width, (g, W) => {
     text(g, 'Modifiers', INNER, 48, { size: 25, max: W - 48 });
     text(g, 'Change how every song plays.', INNER, 76, { size: 15, weight: 400, color: palette.mutedText, max: W - 48 });
   })];
@@ -78,10 +96,13 @@ function modifiersPanel({ kit }, x) {
     ['nobombs', 'No Bombs', () => 'Skip the bombs in Flow', () => m.noBombs, () => { m.noBombs = !m.noBombs; }],
     ['onehanded', 'One-handed', () => 'Play with one arm', () => m.oneHanded, () => { m.oneHanded = !m.oneHanded; }],
     ['seated', 'Seated', () => 'Moves stay within reach', () => m.seated, () => { m.seated = !m.seated; }],
+    ['knees', 'Knee strikes', () => m.knees ? 'Knee strikes in every song' : 'Knee strikes off', () => m.knees, () => { m.knees = !m.knees; }],
   ];
+  const viewport = { x: x - inner / 2, y: MOD_VIEW.y, w: inner, h: MOD_VIEW.h }, places = [];
+  const rowY = i => viewport.y + MOD_VIEW.rowH / 2 + i * MOD_VIEW.pitch;
   const parts = rows.map(([key, label, sub, on, toggle, lane], i) => {
     const grey = Boolean(lane && webcam);
-    const it = plate(kit, `preview-mod-${key}`, x, 334 + i * 82, 312, 74, (g, W, H) => {
+    const it = plate(kit, `preview-mod-${key}`, x, rowY(i), inner, MOD_VIEW.rowH, (g, W, H) => {
       const value = !grey && on();
       rr(g, 1, 1, W - 2, H - 2, 16); g.strokeStyle = value ? palette.text : palette.disabled; g.lineWidth = 2; g.stroke();
       text(g, label, 20, 32, { size: 18, max: W - 104 });
@@ -92,17 +113,24 @@ function modifiersPanel({ kit }, x) {
       if (grey) return;
       toggle(); writeModifiers(m);
       (lane ? parts.slice(0, 2) : [it]).forEach(p => p.redraw());
-    }, { fade: grey ? 0.5 : 1, greyed: grey });
+    }, { fade: grey ? 0.5 : 1, baseFade: grey ? 0.5 : 1, greyed: grey });
     if (grey) hoverTip(kit, it, LANE_TIP, { width: 460, height: 76 });
+    places.push(mover(menu, it, viewport));
     return it;
   });
-  out.push(...parts);
+  const list = motion(menu, out[0], () => Math.max(0, parts.length - MOD_VIEW.visible), () => {},
+    (value, busy) => places.forEach((place, i) => place(x, rowY(i - value), busy)));
+  list.arrows = [homeV2Chevron(ctx, 'preview-modifiers-up', x - 36, 794, 'up', false, () => list.move(-1)),
+    homeV2Chevron(ctx, 'preview-modifiers-down', x + 36, 794, 'down', false, () => list.move(1))];
+  out.push(...parts, ...list.arrows);
+  list.reset(0);
   return out;
 }
 
 // ---- Centre: Workout --------------------------------------------------------------------------
-function workoutPanel({ kit }, x, p, views) {
-  const pref = state.prefs, o = pref.options, paid = isPaid(), width = 760, inner = width - INNER * 2;
+// Width 760 on the wide band; 600 alone on narrow phones.
+function workoutPanel({ kit }, x, p, views, width = 760) {
+  const pref = state.prefs, o = pref.options, paid = isPaid(), inner = width - INNER * 2;
   o.difficulty ??= 'auto';
   const out = [panel(kit, 'preview-workout', x, width, (g, W) => {
     text(g, 'Workout', INNER, 48, { size: 25, max: W - 48 });
@@ -126,8 +154,11 @@ function workoutPanel({ kit }, x, p, views) {
   const difficulty = plate(kit, 'preview-difficulty', x, 494, inner, 84, (g, W, H) => {
     rowBackground(g, W, H);
     const lv = level();
-    text(g, 'Difficulty', INNER, 38, { size: 20, max: 280 });
-    text(g, lv ? 'Fixed level' : 'Automatic · follows your athlete score', INNER, 62, { size: 14, weight: 400, color: palette.mutedText, max: 300 });
+    // Labels stop 12px before the first level dot (narrow rows are 552 wide, not 712).
+    const labelMax = Math.min(300, W - 252 - 9 - 12 - INNER);
+    text(g, 'Difficulty', INNER, 38, { size: 20, max: Math.min(280, labelMax) });
+    const sub = lv ? 'Fixed level' : choose(g, ['Automatic · follows your athlete score', 'Automatic · follows your score', 'Automatic'], labelMax, 14);
+    text(g, sub, INNER, 62, { size: 14, weight: 400, color: palette.mutedText, max: labelMax });
     for (let k = 0; k < 5; k++) {
       g.beginPath(); g.arc(W - 252 + k * 28, H / 2, 9, 0, Math.PI * 2);
       if (lv && k < lv) { g.fillStyle = palette.highlight; g.fill(); } else { g.strokeStyle = palette.disabled; g.lineWidth = 2; g.stroke(); }
@@ -154,10 +185,10 @@ function workoutPanel({ kit }, x, p, views) {
       return;
     }
     [['Last', p.last], ['Best', p.best]].forEach(([label, r], i) => {
-      const left = INNER + i * (W - INNER * 2) / 2;
-      text(g, label.toUpperCase(), left, 32, { size: 14, color: palette.mutedText, max: 200 });
-      text(g, fmt(r.score), left, 66, { size: 28, max: 200 });
-      text(g, `${r.accuracy}% · ${r.when}`, left, 90, { size: 14, weight: 400, color: palette.mutedText, max: 260 });
+      const column = (W - INNER * 2) / 2, left = INNER + i * column, max = Math.min(260, column - 12);
+      text(g, label.toUpperCase(), left, 32, { size: 14, color: palette.mutedText, max: Math.min(200, max) });
+      text(g, fmt(r.score), left, 66, { size: 28, max: Math.min(200, max) });
+      text(g, `${r.accuracy}% · ${r.when}`, left, 90, { size: 14, weight: 400, color: palette.mutedText, max });
     });
   });
   out.push(...segments, note, difficulty, theme, progress);
@@ -165,17 +196,18 @@ function workoutPanel({ kit }, x, p, views) {
 }
 
 // ---- Right: the playlist (Search detail style) ------------------------------------------------
-function playlistPanel(ctx, x, p, views) {
-  const { kit, menu, nav, params } = ctx, left = x - 156, { mover, motion } = searchV2Scroll;
+// Width 360 on the wide band; 600 alone on narrow phones.
+function playlistPanel(ctx, x, p, views, width = 360) {
+  const { kit, menu, nav, params } = ctx, inner = width - INNER * 2, left = x - inner / 2, { mover, motion } = searchV2Scroll;
   const songs = p.songs, n = songs.length;
-  const owner = panel(kit, 'preview-playlist', x, 360, (g, W) => {
+  const owner = panel(kit, 'preview-playlist', x, width, (g, W) => {
     text(g, fit(g, p.name, W - 48 - 52, 26), INNER, 48, { size: 26, max: W - 48 - 52 });
     coverRect(g, cover(p.cover), W / 2 - 70, 72, 140, 140, 16);
     text(g, `${modeInfo(state.prefs.mode)[1]} · ${p.total} · ${n} song${n === 1 ? '' : 's'}`, W / 2, 314, { size: 14, weight: 400, color: palette.mutedText, align: 'center', max: W - 48 });
     divider(g, 334, W); divider(g, 566, W);
   });
   views.playlist = owner;
-  const bookmark = plate(kit, 'preview-bookmark', x + 134, 244, 44, 44, (g, W, H) => {
+  const bookmark = plate(kit, 'preview-bookmark', x + inner / 2 - 22, 244, 44, 44, (g, W, H) => {
     const saved = searchV2State.saved.has(p.id), cx = W / 2, cy = H / 2;
     g.beginPath(); g.moveTo(cx - 8, cy - 11); g.lineTo(cx + 8, cy - 11); g.lineTo(cx + 8, cy + 11); g.lineTo(cx, cy + 5); g.lineTo(cx - 8, cy + 11); g.closePath();
     g.lineJoin = 'round'; g.lineWidth = 2.2; g.strokeStyle = saved ? palette.highlight : palette.text; g.stroke();
@@ -187,18 +219,18 @@ function playlistPanel(ctx, x, p, views) {
   }, { depth: 1.69 });
   hoverTip(kit, bookmark, () => searchV2State.saved.has(p.id) ? 'Remove bookmark' : 'Bookmark', { width: 200, height: 52 });
   const locked = Boolean(!p.free && !isPaid() && PLAYLISTS[p.id] && p.id !== 'daily');
-  const cta = plate(kit, 'preview-workout-cta', x, 454, 312, 60, (g, W, H) => {
+  const cta = plate(kit, 'preview-workout-cta', x, 454, inner, 60, (g, W, H) => {
     rr(g, 0, 0, W, H, H / 2); g.fillStyle = palette.cta; g.fill();
     T(g, 'Workout', W / 2, H / 2 + 9, { size: 25, color: palette.ctaText, align: 'center', max: W - 40 });
   }, () => { gameplay.start(p, state.prefs.mode); nav.go('play', { id: p.id }); }, { depth: 1.69, disabled: !n, locked });
   const out = [owner, bookmark, cta];
-  const viewport = { x: left, y: 536, w: 312, h: 222 };
+  const viewport = { x: left, y: 536, w: inner, h: 222 };
   const rows = [], places = [];
   // Four 48px rows fit the viewport; longer playlists scroll by one row.
   const list = motion(menu, owner, () => Math.max(0, n - 4), () => {},
     (value, busy) => places.forEach((place, i) => place(x, viewport.y + 24 + (i - value) * 58, busy)));
   songs.forEach((s, i) => {
-    const row = plate(kit, `preview-song-${i}`, x, viewport.y + 24 + i * 58, 312, 48, (g, W) => {
+    const row = plate(kit, `preview-song-${i}`, x, viewport.y + 24 + i * 58, inner, 48, (g, W) => {
       text(g, fit(g, s.title, W - 64, 17), 0, 18, { size: 17, max: W - 64 });
       text(g, fit(g, s.artist, W - 64, 13, 400), 0, 38, { size: 13, weight: 400, color: palette.mutedText, max: W - 64 });
       text(g, s.length, W, 18, { size: 15, weight: 400, align: 'right', max: 56 });
@@ -219,6 +251,14 @@ function build(ctx) {
   homeV2State.panel = params.fromParams?.panel ?? 'home';
   searchV2Scroll.ensureTicker(menu);
   const p = previewPlaylist(params.id), views = {};
+  if (isNarrow(menu)) {
+    // Common mobile panel switcher (v2-common): preview-tabs-bg + preview-tab-<key>.
+    // Only the selected panel is built, 600 wide at the centre position.
+    if (!NARROW_TABS.some(t => t.key === previewV2State.narrowTab)) previewV2State.narrowTab = 'workout';
+    const tab = previewV2State.narrowTab, { x, width } = NARROW;
+    return [...panelSwitcher(ctx, { id: 'preview', tabs: NARROW_TABS, selected: tab, onSelect: key => { previewV2State.narrowTab = key; ctx.nav.refresh(); } }),
+      ...(tab === 'modifiers' ? modifiersPanel(ctx, x, width) : tab === 'playlist' ? playlistPanel(ctx, x, p, views, width) : workoutPanel(ctx, x, p, views, width))];
+  }
   return [...modifiersPanel(ctx, 220), ...workoutPanel(ctx, 800, p, views), ...playlistPanel(ctx, 1380, p, views)];
 }
 export const previewV2Screens = {

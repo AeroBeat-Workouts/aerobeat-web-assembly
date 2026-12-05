@@ -280,6 +280,12 @@ SHOTS.push(
 SHOTS.push(['home-v2-signup-country', 'country', { ageParams: { m: 4, d: 1, y: 1994 }, next: 'account' }, { account: 'free', age: 'adult', birthday: { y: 1994, m: 4, d: 1 }, country: null }]);
 // Append-only signup finish (ID 180): Multiplayer Next saves, then the onboarding "You're ready" panel.
 SHOTS.push(['home-v2-signup-ready', 'multiplayer-options', { ready: true, ageParams: { m: 4, d: 1, y: 1994 }, next: 'account' }, { account: 'free', age: 'adult', birthday: { y: 1994, m: 4, d: 1 } }]);
+// Append-only common narrow panel switcher (Derrick 15:08) IDs 181–182; flat 390x844 only.
+SHOTS.push(
+  ['home-v2-narrow-search-results', 'home-v2', { panel: 'search' }, { account: 'free' }, searchFixture({ narrowTab: 'results' }), { width: 390, height: 844 }],
+  ['home-v2-narrow-preview-workout', 'home-v2-preview', previewParams, previewState('vr', 'flow'),
+    `window.__ml.previewV2State.narrowTab = 'workout'; window.__ml.nav.go('home-v2-preview', ${JSON.stringify(previewParams)});`, { width: 390, height: 844 }],
+);
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !RETIRED.test(l) && (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
@@ -585,7 +591,21 @@ for (const xr of [false, true]) {
       }, s[0]);
       if (!valid) throw new Error(`Search capture contract mismatch: ${s[0]} ${mode}`);
     }
-    if (s[1] === 'home-v2-preview') {
+    if (s[0] === 'home-v2-narrow-search-results' || s[0] === 'home-v2-narrow-preview-workout') {
+      // Common narrow switcher: section + one tab per panel, and ONLY the selected panel built.
+      const valid = await page.evaluate(label => {
+        const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+        const has = key => live.some(i => i.key === key);
+        const search = label.includes('search'), id = search ? 'search' : 'preview';
+        const panels = search ? ['search-filters', 'search-results', 'search-detail'] : ['preview-modifiers', 'preview-workout', 'preview-playlist'];
+        const selected = search ? 'search-results' : 'preview-workout';
+        const tabs = live.filter(i => i.switcherTab).map(i => i.key);
+        return has(`${id}-tabs-bg`) && tabs.length === 3 && tabs.every(k => k.startsWith(`${id}-tab-`))
+          && panels.filter(has).join() === selected
+          && (search ? ml.searchV2State.narrowTab === 'results' && has('search-result-0') : ml.previewV2State.narrowTab === 'workout' && has('preview-mode-flow'));
+      }, s[0]);
+      if (!valid) throw new Error(`Narrow panel switcher capture contract mismatch: ${s[0]} ${mode}`);
+    } else if (s[1] === 'home-v2-preview') {
       const valid = await page.evaluate(([label, patch]) => {
         const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
         const lane = live.find(i => i.key === 'preview-mod-lane90');
