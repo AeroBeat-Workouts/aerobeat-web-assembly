@@ -1,6 +1,18 @@
 # Ghost round 3: faithful swings, athletic stances and model choice
 
-Status: **Motion and rig source verified in the actual build. Generated choices published and browser-tested. Awaiting Derrick’s A/B/C choice. No chosen-model approval or playable republish.**
+Status: **Derrick chose B (Contour) at20:42 ET and approved a shader-versus-particle comparison before choosing the production treatment. Motion/rig steps1–3 remain verified. No final model approval or playable republish.**
+
+## Current approved comparison — December4,20:42 ET
+
+Derrick’s20:46 clarification: he is **mostly interested in particles**, while still wanting both. Show particles first and prioritize dot density/size, subtle shimmer/flow and limb readability through fast swings. Keep points attached to the same skinned surface; cosmetic brightness flow must not invent recorded joint motion or continue advancing through paused song time.
+
+Build one shared unisex B-silhouette skinned body on the existing verified pose rig and original recorded motion. Compare (a) cyan holographic/Fresnel shader, under6,000 triangles, no texture maps, one body draw call; (b) a few thousand GPU points sampled from that exact same skinned surface, one body draw call. No separate male/female models. Keep tool anchors/quaternions, body dimensions and motion identical. The old body currently uses posed parts rather than a GPU-skinned mesh; promote those same verified transforms to a shared skin, not a second motion solver.
+
+Report actual triangles/points, body GLB download bytes, draw calls and measured frame times under documented Quest-class render settings. Report limb readability in motion. The assigned Spark C browser is software rendered: resolution/CPU throttling and IWER do not turn its measurements into physical Quest GPU performance. Report that limitation beside the numbers, not as a new gate or a reason to postpone the actual comparison.
+
+Publish ONE shader/particle comparison review page through SourceOps with turntables plus real in-scene VR/webcam views, actual numbers and an existing-index button. Derrick picks the treatment, then approves its production proof before playable publication. Pin B Flow `design/ghosts/concepts/round3/b-contour-flow.png` and B Boxing `b-contour-boxing.png` (clean seed4311) as FREEFORM silhouette/proportion/colour design truth; intentional shader-versus-dot surface differences are approved. Keep reference/actual/diff metrics and residuals honest; generated images are not literal tracked poses.
+
+Owners: ordinary renderer worker f8b189dc owns the shared body and both GPU treatments in `.ghosts-renderer`; ordinary assembly worker a0c80e68 owns comparison studio/measurement integration only. Parent owns source pin/build, actual assigned Spark C checks/captures, review-page integration/publication handoff, native acceptance and documentation. Standing claim f54952b6c61c43f79c91ed2b1958f83a remains C4-owned, CPU0–7,8GiB/swap0. No new GPU-model window is granted. Checkpoint ad177273 is pushed before implementation.
 
 Owner: pico/session-ac7c7ec8-461f-4036-a216-16f142311665. Coordinator: pico/session-43415b9f-d800-4133-977e-393b093a76a8. Beads ofpsj/0rkgj remain active. PhysicalVR kx9vq remains open. Preserve the current detached worktree/ref and other owners.
 
@@ -23,7 +35,7 @@ Expected path: real input → original per-frame capture → recorded-clock samp
 5. **Production model:** implement selected design; capture actual turntable/front-side-back, motion/stances and real-scale camera/XR scene proof. Obtain explicit Derrick approval before same-link playable publication, then run public four-case native checks.
 6. **Documentation:** retain FREEFORM fidelity references/residuals, native acceptance rows, Beads and focused regressions; commit/push coherent work. R2 model proof is historical, not R3 approval.
 
-ui_fidelity: **FREEFORM cyan-A family.** The generated options are not yet approved design truth. Pin the actual chosen reference after the human answer and record production residuals. Do not substitute timeout or an agent decision for either human gate.
+ui_fidelity: **FREEFORM B Contour, revision2, approved December4 at20:42 ET via C4’s actual human relay.** References: B Flow and clean4311 B Boxing PNGs in `design/ghosts/concepts/round3/`. Canonical views: studio1440×1200, actual camera/XR gameplay1440×1200; public review desktop1440×1200/mobile390×844. States: particle and shader front/side/back turntable plus original-motion camera/XR Flow/Boxing scene anchors. Require error-free actual rendering/screenshots, per-token parity record (faceless cyan silhouette, connected athlete proportions, no textures), reference/actual/diff artifact with advisory metric and explicit residual list. Particle-dot versus shader-surface treatments are intentionally different, not exact pixel copies of generated art. Human gates: treatment choice after one comparison page, then explicit production proof approval before playable publication. Never substitute timeout or an agent decision.
 
 ## Verified checkpoint — December4,20:07 ET
 
