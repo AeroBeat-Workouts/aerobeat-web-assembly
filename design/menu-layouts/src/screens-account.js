@@ -317,8 +317,8 @@ function age({ kit, nav, params }) {
   params.m ??= state.birthday?.m ?? 4; params.y ??= state.birthday?.y ?? 1994;
   params.d ??= state.birthday?.d ?? 1; clampDay(params);
   if (params.result === 'under13') {
-    return [heading(kit, 800, 260, 'You need to be 13 or older to have an AeroBeat account.', 'You can keep playing as a guest.'),
-      kit.add({ kind: 'pill', x: 800, y: 460, w: 380, h: 70, accent: true, label: 'Continue as guest', name: 'age-guest', onSelect: () => { const [id, p] = creationBack(); nav.go(id, p); } }),
+    return [heading(kit, 800, 380, 'You need to be 13 or older to have an AeroBeat account.', 'You can keep playing as a guest.'),
+      kit.add({ kind: 'pill', x: 800, y: 640, w: 380, h: 70, accent: true, label: 'Continue as guest', name: 'age-guest-continue', onSelect: () => { const [id, p] = creationBack(); nav.go(id, p); } }),
       backCorner(kit, nav)];
   }
   const parts = [];
@@ -352,18 +352,18 @@ function age({ kit, nav, params }) {
       kit.add({ kind: 'pill', x: 1160, y: 420, w: 120, h: 60, label: '+10 y', size: 18, name: 'year-inc', onSelect: setY(10) }),
       kit.add({ kind: 'pill', x: 600, y: 540, w: 80, h: 80, icon: 'back', name: 'day-prev', onSelect: setD(-1) }), day,
       kit.add({ kind: 'pill', x: 1000, y: 540, w: 80, h: 80, icon: 'next', name: 'day-next', onSelect: setD(1) }),
-      kit.add({ kind: 'pill', x: 800, y: 690, w: 300, h: 70, accent: true, label: 'Save', name: 'age-save', onSelect: () => nav.go('age', { ...params, confirm: true }), hidden: !!params.confirm }));
+      kit.add({ kind: 'pill', x: 800, y: 640, w: 300, h: 70, accent: true, label: 'Save', name: 'age-save', onSelect: () => nav.go('age', { ...params, confirm: true }), hidden: !!params.confirm }));
     if (params.confirm) {
       // Pickers stay visible but locked while the inline confirmation is open.
       for (const it of parts) if (/^(month|year|day)(-|$)/.test(it.key ?? '')) it.disabled = true;
       const today = new Date(), birthdayToday = params.m === today.getMonth() && params.d === today.getDate();
-      parts.push(kit.add({ kind: 'panel', x: 800, y: 660, w: 620, h: birthdayToday ? 108 : 80, depth: 1.7, name: 'age-confirm-card',
+      parts.push(kit.add({ kind: 'panel', x: 800, y: 640, w: 620, h: 76, depth: 1.7, name: 'age-confirm-card',
         draw: (g, W, H) => {
-          T(g, `Is this date correct? ${MONTHS[params.m]} ${params.d}, ${params.y}`, W / 2, birthdayToday ? 44 : H / 2 + 9, { size: 24, align: 'center', max: W - 48 });
-          if (birthdayToday) T(g, 'Happy birthday!', W / 2, 82, { size: 22, align: 'center', max: W - 48 });
+          // Today's date gets "Happy birthday!" instead of the question (Derrick 21:01).
+          T(g, birthdayToday ? `Happy birthday! ${MONTHS[params.m]} ${params.d}, ${params.y}` : `Is this date correct? ${MONTHS[params.m]} ${params.d}, ${params.y}`, W / 2, H / 2 + 9, { size: 24, align: 'center', max: W - 48 });
         } }),
-        kit.add({ kind: 'pill', x: 680, y: 780, w: 220, h: 62, label: 'Change', name: 'age-confirm-change', onSelect: () => nav.go('age', { ...params, confirm: false }) }),
-        kit.add({ kind: 'pill', x: 920, y: 780, w: 220, h: 62, accent: true, label: 'Yes', name: 'age-confirm-yes', onSelect: commit }));
+        kit.add({ kind: 'pill', x: 680, y: 720, w: 220, h: 62, label: 'Change', name: 'age-change', onSelect: () => nav.go('age', { ...params, confirm: false }) }),
+        kit.add({ kind: 'pill', x: 920, y: 720, w: 220, h: 62, accent: true, label: 'Yes', name: 'age-yes', onSelect: commit }));
     }
   }
   parts.push(backCorner(kit, nav, params.edit ? 'Account' : 'Keep playing as a guest'));
