@@ -57,3 +57,11 @@ Corrective action: add null accessor to no-annotation test double only.
 Verification test: existing validate-playwright-console-noise.js, assertions unchanged.
 Related files/components: console fixture and composeSelectedKneeContent.
 Remaining uncertainty: subsequent assertion outcome and actual prototype browser journey.
+
+## Second observed fixture defect,09:44ET
+
+The null accessor removed the first TypeError. The unchanged runner then reaches `Content changed during knee composition`, index.js916. This is a different failed assertion with the same stale-double cause: factory contentSnapshot194 constructs a new `resolvedEvents: []` on every read. Runtime913–916 captures base events, awaits composition, and checks stable event-array identity. Its real service preserves this identity until content changes; this factory changes it on every read despite unchanged generation/selection.
+
+Expected: ordinary unchanged fixture events remain the same immutable array. Execution: fake Start -> composeSelectedKneeContent -> second fake getSnapshot -> different empty array -> native stale-content rejection. Wrong real dependencies/private entry remain contradicted by factory injection and the same explicit stack. No production fix or assertion suppression is appropriate. Unknown: assertions after this stale-double check have not yet completed.
+
+Verification/fix proposed before editing: allocate one frozen empty resolvedEvents array inside factory, use it in each snapshot, and rerun the existing console check. Keep knee behavior and all stale-content assertions enabled; do not turn knee handling off to skip the path. This corrects the double's identity semantics, not the native guard. New private UI/product b9fe986a remains unchanged and does not need rebuilding.
