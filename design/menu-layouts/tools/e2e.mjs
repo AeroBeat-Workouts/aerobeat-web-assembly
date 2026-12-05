@@ -2150,9 +2150,12 @@ async function checkMixedMode() {
     const t = await part(key);
     ok(!!t, `${input}/${placement}: Lane changes control is shown in its placement`);
     if (input === 'webcam') {
-      ok(t?.disabled && !t?.interactive, 'webcam: Lane changes is greyed out and not selectable');
-      await page.evaluate(k => { const i = [...window.__ml.kit.items].find(i => i.key === k && i.alive && !i.removing); if (i?.target) i.target.hover = true; }, key);
-      await page.waitForTimeout(250);
+      const greyed = await page.evaluate(k => [...window.__ml.kit.items].find(i => i.key === k && i.alive && !i.removing)?.greyed, key);
+      await change(key);
+      ok(greyed && await page.evaluate(() => window.__ml.state.prefs.turns === 'off'), 'webcam: Lane changes is greyed out and a press does not turn it on');
+      const r = await page.evaluate(k => { const i = [...window.__ml.kit.items].find(i => i.key === k && i.alive && !i.removing); const q = window.__ml.menu.hands.targetsOnScreen()[i.id]; return q && { x: (q.left + q.right) / 2, y: (q.top + q.bottom) / 2 }; }, key);
+      if (r) await page.mouse.move(r.x, r.y);
+      await page.waitForTimeout(400);
       const tip = await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.key === 'v2-tooltip' && i.alive); return (window.__mlDrawnText.get(i?.canvas) ?? []).join(' '); });
       ok(/need VR/.test(tip), `webcam: hover tooltip explains Lane changes need VR: ${tip}`);
     } else {

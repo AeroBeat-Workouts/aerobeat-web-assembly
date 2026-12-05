@@ -239,7 +239,7 @@ export function playlist({ kit, nav, state: st, params }) {
   // Flow or Boxing: changing it redraws only these two and Play, not the whole screen
   // Mixed Mode mockup (C4/Derrick): Mixed switches between Flow and Boxing within a song.
   const modeLabel = () => ({ flow: 'Flow', boxing: 'Boxing', mixed: 'Mixed' })[pref.mode];
-  const modePills = [], redrawMode = () => { for (const it of modePills) it.set({ accent: pref.mode === it.mode }); play.set({ sub: modeLabel() }); if (turnsSub) nav.refresh(); };
+  const modePills = [], redrawMode = () => { for (const it of modePills) it.set({ accent: pref.mode === it.mode }); play.set({ sub: modeLabel() }); if (pref.turnsPlacement === 'mixed') nav.refresh(); };
   for (const [m, x, label, icon] of [['flow', 610, 'Flow', 'flow'], ['boxing', 800, 'Boxing', 'boxing'], ['mixed', 990, 'Mixed', null]]) {
     const it = kit.add({ kind: 'pill', x, y: 470, w: 170, h: 62, label, icon, mode: m, accent: pref.mode === m, name: 'mode-' + m,
       onSelect: () => { pref.mode = m; redrawMode(); } });
@@ -302,7 +302,8 @@ export function previewImg(themeId, onload) {
 // away, so it is unavailable there: greyed out, with a tooltip saying why.
 function turnsControl(kit, x, y, w, h, name) {
   const pref = state.prefs, webcam = state.input !== 'vr';
-  const it = kit.add({ kind: 'pill', x, y, w, h, name, disabled: webcam,
+  // Greyed (not kit-disabled) on webcam, so the hover tooltip can still explain why; presses do nothing.
+  const it = kit.add({ kind: 'pill', x, y, w, h, name, greyed: webcam, fade: webcam ? 0.5 : 1,
     onSelect: (p) => { if (webcam) return; pref.turns = pref.turns === 'off' ? 'gradual' : 'off'; p.redraw(); },
     draw: (g, W, H) => {
       const small = H < 60;
