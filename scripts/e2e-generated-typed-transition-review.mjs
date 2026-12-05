@@ -42,7 +42,7 @@ const beginCameraMotion=game=>game.evaluate(g=>{
  }catch(error){result.pixelError=String(error);finish();}};
  attach();
  try{unsubscribe=g.graph.gameplay.subscribe(state=>{if(finished)return;try{
-  const now=performance.now(),previousScore=result.afterScore,currentScore=score(state),input=g.graph.input.getSnapshot(),cv={status:g.graph.cv.getStatus(),frame:g.graph.cv.getLatestPoseFrame()},clock=g.graph.audio.getClockSnapshot(),rate=g.graph.audio.getPlaybackRate();
+  const now=performance.now(),previousScore=result.afterScore,currentScore=score(state),input=g.graph.input.getSnapshot(),cv={status:g.graph.cv.getStatus(),frame:g.graph.cv.getLatestPoseFrame()},clock=g.graph.audio.getClockSnapshot(),rate=g.getWorkoutModifiersSnapshot().speed;
   result.afterScore=currentScore;
   const secondsSinceObservedCut=anchor&&lastFrame?lastFrame.mediaTime-anchor.mediaTime:null;
   const media={sourceKind:video?.srcObject?'MediaStream (file-loop offset unknown)':'unavailable',lastVideoFrame:lastFrame?{...lastFrame}:null,pixelCutAnchor:anchor?{...anchor}:null,secondsSinceObservedCut,safePhase:Boolean(anchor&&lastFrame&&now-lastFrame.observedAtMs<=500&&secondsSinceObservedCut>=.75&&secondsSinceObservedCut<=4.5)};
@@ -208,7 +208,8 @@ try{
   const expected=stateAt(ms);verifyPlans(snapshot,expected);
   assert.equal(snapshot.lastError,null);
 
-  assert.deepEqual(snapshot.equipmentModes,[expected.mode,expected.mode]);assert.equal(snapshot.presentation,expected.mode==='boxing'?'boxing_collider':'flow');
+  // Normal camera Play hides measured equipment while paused; XR retains grips.
+   assert.deepEqual(snapshot.equipmentModes,camera&&snapshot.session.state==='paused_manual'?[]:[expected.mode,expected.mode]);assert.equal(snapshot.presentation,expected.mode==='boxing'?'boxing_collider':'flow');
   const yaw=expected.headingDegrees>180?360-expected.headingDegrees:-expected.headingDegrees;
   assert.ok(Math.abs(((snapshot.laneYaw-yaw+540)%360)-180)<.01);
   if(!camera)assert.equal(snapshot.body,report.start.body,'Held committed calibration/body changed');

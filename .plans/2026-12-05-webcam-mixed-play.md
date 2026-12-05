@@ -34,6 +34,27 @@ Coder c17e322b-8dc6-4dee-8885-677cd9f39f85 completed the optional camera adaptat
 
 Normal Stop intentionally keeps a reusable camera stream while stopping CV/video and releasing the gameplay lease. The camera check therefore verifies stopped CV/paused video/empty lease, a normal fresh restart, and ended tracks only after normal component disconnect. This is the existing product lifecycle, not a test waiver. Child .18.1 stays open until the integrated commit is returned. No actual camera outcome is claimed yet.
 
+## First actual run diagnosis —00:28 ET
+
+- **Observed failure:** Run20261205T052315Z-3299944/b1856e74 exited1 in22.5seconds. Observer immediately threw `TypeError: g.graph.audio.getPlaybackRate is not a function`; the first paused-camera verification then expected `[flow,flow]` but received `[]`. All owned IDs/profile/cgroup/PID files/listeners are confirmed gone; standing claim retained.
+- **Expected/path:** Closed real import and normal Camera Start succeeded. Snapshot shows native Play/playing, calibration1, original audio playing and real camera lease/tracks. The observer subscribes before Start; its initial callback calls an API absent from the frozen audio tuple. The subsequent normal pause/seek reaches an assertion inherited from XR.
+- **Root causes/evidence:** These are two test-adapter assumptions, not an observed product regression. Frozen audio-service.js260–274 exposes getClockSnapshot but no getPlaybackRate. The normal modifier snapshot exposes configured speed, which is1 for this unchanged case. gameplay-equipment-records.js28–34 intentionally returns no camera Play equipment while paused; XR has its own retained-grip path in index.js3883–3890.
+- **Alternatives:** Failed CV initialization is contradicted by real calibration/playing and no native error; missing pose confidence might affect later playing frames but does not explain the explicit paused-state exclusion. No previous fix was tried. Actual qualifying hits and eight windows remain unknown because the harness stopped early.
+- **Minimal reproduction/verification:** The same `mixed-camera` GO on the frozen999/e0 build reproduces both adapter calls. Reuse this affected real check after correcting only the observer's configured rate read and the paused-camera equipment expectation. Playing camera and all XR states must still require both actual tools. Keep500ms/.75–4.5s/45s/15s bounds unchanged.
+- **Recommended fix:** Read `getWorkoutModifiersSnapshot().speed`; assert empty equipment only for paused camera Play, with the prior pair requirement everywhere else. No product change, repin, rebuild or timeout waiver.
+
+```text
+Problem: first real camera profile aborts in its observer and paused assertion.
+Observed symptom: missing audio getter; [] versus two paused Flow tools.
+Root cause: legacy-audio and XR-paused assumptions copied into camera adapter.
+Evidence: actual run log plus frozen audio export and equipment-state guard.
+Failed approaches: none; first actual run.
+Corrective action: use existing configured speed and explicit normal paused-camera expectation.
+Verification test: same actual mixed-camera GO, unchanged frozen product and strict raw-motion bounds.
+Related files/components: existing typed driver; audio-service; gameplay-equipment-records.
+Remaining uncertainty: actual fresh scoring and eight live mode windows not yet exercised.
+```
+
 ## Other original dependency
 
 The one C4-approved cached full-circle-only6b55 pass finished honestly negative:0cuts/0complete rotations. Normal strict export/load/reload pass,1289ordinary events/four charts/audio/root unchanged; source safety trims incomplete prefixes. Private handoff `/home/derrick/.dsh/projects/aerobeat/aerobeat-bsgen-service/.tmp/full-circle-only-6b55-20261204/full-circle-only-handoff.json`, final SHA77d60ee1e8e888b30d97be59ec11c54d357f1eecdf68e27834021f9f746aaa49. Producer cfebaa1/closure4d9abcd completed only that negative task. No pre-trim count was exposed. No retry/search/new input is authorized by that pass; C4 routes the still-missing genuine twelve-heading positive. Do not run this negative package as if it proved360.
