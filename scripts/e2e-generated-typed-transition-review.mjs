@@ -7,9 +7,64 @@ const profiles={
  'mixed-ninety':{mode:'mixed',direction:'ninety',baseMode:'flow'},
  'mixed-forward':{mode:'mixed',direction:null,baseMode:'flow'},
  'boxing-ninety':{mode:null,direction:'ninety',baseMode:'boxing'},
+ 'mixed-camera':{mode:'mixed',direction:null,baseMode:'flow'},
 };
 assert.ok(Object.hasOwn(profiles,profile),'Unknown ENGINE_REVIEW_PROFILE: '+profile);
 const {mode,direction,baseMode}=profiles[profile];
+const camera=profile==='mixed-camera';
+// Read-only adaptation of the raw observer in e2e-accessibility-modifiers.mjs349–459.
+// Install BEFORE Start so calibration's held video can establish the cut anchor.
+const beginCameraMotion=game=>game.evaluate(g=>{
+ const started=performance.now(),result={observer:'synchronous gameplay.subscribe + RVFC80x45',beforeScore:0,afterScore:0,observations:[],pixelAnchors:[],continuousMotionHit:null,pixelError:null,observerError:null,phaseLimitation:'No stable-pixels-to-motion cut observed.',last:null};
+ let finished=false,unsubscribe=()=>{},callbackId=null,rafId=null,video=null,anchor=null,lastFrame=null,lastPixels=null,stableSince=null,resolve;
+ const promise=new Promise(r=>{resolve=r;});
+ const finish=()=>{if(finished)return;finished=true;clearTimeout(timeout);unsubscribe();if(rafId!==null)cancelAnimationFrame(rafId);if(callbackId!==null&&video)video.cancelVideoFrameCallback(callbackId);result.elapsedMs=performance.now()-started;resolve(result);};
+ const timeout=setTimeout(finish,45000);
+ window.__engineReviewCameraMotion={promise,finish};
+ const score=s=>s.scorePartitions.filter(p=>!String(p.partitionId).endsWith('|input:xr')).reduce((n,p)=>n+Number(p.score??0),0);
+ const before=g.graph.gameplay.getSnapshot(),seen=new Set(before.judgements.filter(j=>!j.shadow).map(j=>`${j.eventId}:${j.result}`));
+ result.beforeScore=result.afterScore=score(before);
+ const attach=()=>{if(finished)return;try{
+  const surface=g.getCameraPreviewSurface?.();video=surface instanceof HTMLVideoElement?surface:surface?.videoElement??surface?.video??g.videoElement?.();
+  if(!(video instanceof HTMLVideoElement)||video.readyState<2){rafId=requestAnimationFrame(attach);return;}
+  if(typeof video.requestVideoFrameCallback!=='function')throw Error('Actual video frame callback unavailable');
+  const canvas=new OffscreenCanvas(80,45),pixels=canvas.getContext('2d',{willReadFrequently:true});if(!pixels)throw Error('Raw pixel readback unavailable');pixels.imageSmoothingEnabled=false;
+  const onFrame=(now,metadata)=>{if(finished)return;try{
+   pixels.drawImage(video,0,0,80,45);const data=pixels.getImageData(0,0,80,45).data,mediaTime=metadata.mediaTime;
+   const gap=lastFrame?mediaTime-lastFrame.mediaTime:null,dense=lastFrame&&gap>0&&gap<=.5&&now-lastFrame.observedAtMs<=500;
+   const same=dense&&lastPixels&&data.every((value,index)=>value===lastPixels[index]);
+   if(!dense){stableSince=mediaTime;anchor=null;result.phaseLimitation='Video callback gap/rollback invalidated cut phase.';}
+   else if(same)stableSince??=lastFrame.mediaTime;
+   else{if(stableSince!==null&&lastFrame.mediaTime-stableSince>=1.5){anchor={mediaTime,observedAtMs:now,stableSeconds:lastFrame.mediaTime-stableSince,transitionUncertaintySeconds:gap};result.pixelAnchors.push(anchor);result.phaseLimitation='Measured cut; no qualifying native authored hit in .75–4.5s window.';}stableSince=null;}
+   lastPixels=data;lastFrame={mediaTime,observedAtMs:now,presentedFrames:metadata.presentedFrames};callbackId=video.requestVideoFrameCallback(onFrame);
+  }catch(error){result.pixelError=String(error);anchor=null;finish();}};
+  callbackId=video.requestVideoFrameCallback(onFrame);
+ }catch(error){result.pixelError=String(error);finish();}};
+ attach();
+ try{unsubscribe=g.graph.gameplay.subscribe(state=>{if(finished)return;try{
+  const now=performance.now(),previousScore=result.afterScore,currentScore=score(state),input=g.graph.input.getSnapshot(),cv={status:g.graph.cv.getStatus(),frame:g.graph.cv.getLatestPoseFrame()},clock=g.graph.audio.getClockSnapshot(),rate=g.graph.audio.getPlaybackRate();
+  result.afterScore=currentScore;
+  const secondsSinceObservedCut=anchor&&lastFrame?lastFrame.mediaTime-anchor.mediaTime:null;
+  const media={sourceKind:video?.srcObject?'MediaStream (file-loop offset unknown)':'unavailable',lastVideoFrame:lastFrame?{...lastFrame}:null,pixelCutAnchor:anchor?{...anchor}:null,secondsSinceObservedCut,safePhase:Boolean(anchor&&lastFrame&&now-lastFrame.observedAtMs<=500&&secondsSinceObservedCut>=.75&&secondsSinceObservedCut<=4.5)};
+  result.last={session:state.session,media,score:currentScore,cv};
+  for(const judgement of state.judgements.filter(j=>!j.shadow)){
+   const key=`${judgement.eventId}:${judgement.result}`;if(seen.has(key))continue;seen.add(key);
+   // Mixed keeps both native streams in the prepared content; the ordinary content
+   // snapshot is restored to the initial stream and cannot identify Boxing hits.
+   const segment=g.authoredTransitionsForContent()?.segments.find(s=>s.content.selectedVariant.variantId===state.selectedVariant?.variantId&&s.content.resolvedEvents.some(e=>e.eventId===judgement.eventId));
+   const event=segment?.content.resolvedEvents.find(e=>e.eventId===judgement.eventId);
+   const evidenceAgeMs=Number.isFinite(judgement.evidenceTimestampMs)?now-judgement.evidenceTimestampMs:null;
+   const committedAgeMs=Number.isFinite(judgement.committedTimelinePositionMs)&&rate>0?(state.session.timelinePositionMs-judgement.committedTimelinePositionMs)/rate:null;
+   const fresh=evidenceAgeMs!==null&&evidenceAgeMs>=0&&evidenceAgeMs<=500&&committedAgeMs!==null&&committedAgeMs>=0&&committedAgeMs<=500;
+   const observation=structuredClone({judgement,event:event??null,mode:state.selectedVariant?.mode,variant:state.selectedVariant,firstSeenAtMs:now,evidenceAgeMs,committedAgeMs,fresh,media,score:currentScore,previousScore});result.observations.push(observation);
+   if(judgement.result==='hit'){
+    observation.hitEvidence=structuredClone({cv,input,equipment:g.currentEquipmentPoses,session:state.session,clock});
+    if(event?.authoredBeat&&fresh&&media.safePhase&&input.latestEvidence?.provenance==='measured'&&state.session.purpose==='play'&&state.session.state==='playing'&&clock.playing&&currentScore>0&&currentScore>previousScore){result.continuousMotionHit=observation;result.phaseLimitation=null;finish();}
+   }
+  }
+ }catch(error){result.observerError=String(error);finish();}});if(finished)unsubscribe();
+ }catch(error){result.observerError=String(error);finish();}
+});
 const tag=process.argv[2]??(profile==='mixed-ninety'?'generated-typed-private-6b55-hard':`generated-typed-private-6b55-hard-${profile}`);
 const out=`/home/derrick/.dsh/projects/aerobeat/.mixed-direction-plan/.tmp/engine-review-${tag}`;
 await mkdir(out,{recursive:true});
@@ -22,6 +77,7 @@ const report={build:process.env.ENGINE_REVIEW_BUILD??'UNSPECIFIED actual build (
  evidence:`PRIVATE approved6b55Hard typed-v3 LOCAL partial consumer proof (${profile}, selected actual typed windows/cuts). Closed service binary import + normal visible VR Start after normal web BeatSaver/manual bootstrap. Original audio/native transport and playing GPU frames under IWER. Not UI package-file import, installed original-row acceptance, scoring/results, physical Quest/knees/C19, webcam, full-circle positive or V6 fidelity.`,
  kneeScope:'Three producer knee profiles are alternatives, not simultaneous actions. Observe metadata only; native knees remain OFF. No physical knee proof.',
  expectedPackageId,expectedSha256,errors:[],warnings:[],requests:[],failedResponses:[],failedRequests:[],captures:[],status:'running'};
+if(camera)report.evidence='PRIVATE genuine typed958670ec Mixed-only raw-camera local check. Closed binary import + normal Camera Start, actual MediaPipe, original audio and native GPU frames. Not physical, normal-menu, installed or both-mode scoring/results proof; original six rows remain0/6.';
 let browser,page;
 try{
  const bytes=await readFile(fixture);
@@ -34,8 +90,10 @@ try{
  page.on('request',r=>{if(report.requests.length<1000)report.requests.push({url:r.url(),method:r.method(),type:r.resourceType()});});
  page.on('response',r=>{if(r.status()>=400)report.failedResponses.push({status:r.status(),url:r.url()});});
  page.on('requestfailed',r=>report.failedRequests.push({url:r.url(),failure:r.failure()}));
+ if(!camera){
  const iwer=await readFile('/home/derrick/.dsh/projects/aerobeat/aerobeat-theme-frutiger-aero/node_modules/iwer/build/iwer.min.js','utf8');
  await page.addInitScript({content:`${iwer}\n;(()=>{const d=new IWER.XRDevice(IWER.metaQuest2);d.installRuntime({forceInstall:true});d.position.set(0,1.7,0);d.controllers.left.position.set(-.75,1.45,-.05);d.controllers.right.position.set(.75,1.45,-.05);window.__engineReviewXr=d;})();`});
+ }
  await page.goto('http://127.0.0.1:4187/',{waitUntil:'load',timeout:60000});
  await page.waitForFunction(()=>Boolean(document.querySelector('aero-game')?.authoredTransitionSelection)||Boolean(document.querySelector('aero-game')?.lastError),null,{timeout:120000});
  const game=page.locator('aero-game');
@@ -94,8 +152,10 @@ try{
  assert.deepEqual(report.selection,selection);
  const startVisible=async()=>{
   const menu=game.locator('[data-role="menu-button"]');if(await menu.getAttribute('aria-expanded')!=='true')await menu.click();
-  const start=game.locator('[data-role="vr-play-button"]');assert.equal(await start.isVisible(),true);await start.click();
-  await page.waitForFunction(()=>{const g=document.querySelector('aero-game');return Boolean(g?.lastError)||(g?.graph.gameplay.getSnapshot().session.state==='playing'&&g.graph.audio.getClockSnapshot().playing);},null,{timeout:90000});
+  if(camera&&!report.cameraMotion)await beginCameraMotion(game);
+  const start=camera?game.locator('aero-session-actions').getByRole('button',{name:'Start',exact:true}):game.locator('[data-role="vr-play-button"]');assert.equal(await start.isVisible(),true);await start.click();
+  if(camera)await page.waitForFunction(()=>{const g=document.querySelector('aero-game');return Boolean(g?.lastError)||(g?.graph.cv.getStatus().running&&g.videoElement?.()?.readyState>=2);},null,{timeout:45000});
+  await page.waitForFunction(()=>{const g=document.querySelector('aero-game');return Boolean(g?.lastError)||(g?.graph.gameplay.getSnapshot().session.state==='playing'&&g.graph.audio.getClockSnapshot().playing);},null,{timeout:camera?45000:90000});
  };
  const settle=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  const pause=()=>game.evaluate(async g=>{g.enqueueVisualTestPause();await g.transportIntentTail;});
@@ -106,6 +166,15 @@ try{
  await startVisible();
  report.start=await game.evaluate(g=>({lastError:g.lastError,session:g.graph.gameplay.getSnapshot().session,audio:g.graph.audio.getClockSnapshot(),setup:g.activeSessionSetup,timeline:g.authoredTransitionsForContent()?.timeline,body:JSON.stringify(g.xrPresentation?.body)}));
  assert.equal(report.start.lastError,null);assert.equal(report.start.session.state,'playing');assert.equal(report.start.audio.playing,true);
+ const cameraMedia=()=>game.evaluate(g=>({inputKind:g.sessionInputKind,purpose:g.graph.gameplay.getSnapshot().session.purpose,calibration:g.graph.input.getSnapshot().calibration,evidence:g.graph.input.getSnapshot().latestEvidence,cv:g.graph.cv.getStatus(),frame:g.graph.cv.getLatestPoseFrame(),tracks:g.graph.video.getRetainedCameraStream()?.getVideoTracks().map(t=>({id:t.id,state:t.readyState})),lease:g.leaseSnapshotForGameplay(),videoPaused:g.videoElement()?.paused,xr:Boolean(g.xrPresentation),audioSource:g.graph.audio.getSource()?.id}));
+ if(camera){
+  report.cameraStart=await cameraMedia();const c=report.cameraStart;
+  assert.equal(c.inputKind,'camera');assert.equal(c.purpose,'play');assert.equal(c.xr,false);assert.ok(c.calibration.calibrationId);assert.equal(c.evidence.provenance,'measured');
+  assert.equal(c.cv.running,true);assert.equal(c.cv.selectedBackendId,'mediapipe');assert.equal(c.cv.gameplaySource,'measured');assert.ok(c.cv.poseFrameCount>0&&c.frame);assert.ok(c.tracks?.length&&c.tracks.every(t=>t.state==='live'));assert.ok(c.lease.resources.includes('camera')&&c.lease.resources.includes('audio'));assert.equal(c.audioSource,`${expectedPackageId}:audio`);
+  report.cameraMotion=await page.evaluate(()=>window.__engineReviewCameraMotion.promise);
+  // Keep collecting all native windows even if this raw fixture cannot hit this chart.
+  report.cameraScoringGap=report.cameraMotion.continuousMotionHit?null:'No qualifying fresh authored hit with rising native score .75–4.5s after a pixel-observed cut within45s.';
+ }
  assert.equal(report.start.setup.spawnDistanceOverride.enabled,false);assert.equal(report.start.setup.kneeStrikesEnabled,false);
  assert.ok(Math.abs(report.start.audio.durationSeconds-270.759456)<.15);
  assert.deepEqual(report.start.timeline.cues,expectedCues);assert.equal(report.start.timeline.modeTransitions.length,modeCuts.length);assert.equal(report.start.timeline.headingTransitions.length,headingCuts.length);assert.deepEqual(report.start.timeline.stanceActions,[]);
@@ -115,12 +184,14 @@ try{
  // Same controlled IWER head/controller input as approved native-five. This does NOT
  // assign XR body/calibration, renderer lane/rig, gameplay heading, or world/camera state.
  const followHeading=async ms=>{
+  if(camera)return;
   const heading=stateAt(ms).headingDegrees,yaw=heading>180?360-heading:-heading;
   await page.evaluate(({yaw,p})=>{const d=window.__engineReviewXr,a=yaw*Math.PI/180,c=Math.cos(a),s=Math.sin(a);d.position.set(p.x-p.x*c-p.z*s,1.7,p.z+p.x*s-p.z*c);d.quaternion.set(0,Math.sin(a/2),0,Math.cos(a/2));for(const[hand,x]of[['left',-.75],['right',.75]]){d.controllers[hand].position.set(p.x+(x-p.x)*c+(-.05-p.z)*s,1.45,p.z-(x-p.x)*s+(-.05-p.z)*c);d.controllers[hand].quaternion.set(0,Math.sin(a/2),0,Math.cos(a/2));}},{yaw,p:JSON.parse(report.start.body).bodyCentreM});
  };
  // SDK snapshots expose absent authored plans as null; ordinary mode comes from selectedVariant.
  const verifyPlans=(snapshot,expected)=>{
   assert.equal(snapshot.selectedVariant.mode,expected.mode);
+  if(camera)assert.equal(snapshot.selectedVariant.rulesetId,expected.mode==='boxing'?'boxing_collider_v1':'flow_colliders_v1');
   if(modePlan)assert.equal(snapshot.mode.currentMode,expected.mode);
   else{
    assert.equal(snapshot.mode,null,'Unselected SDK mode plan must be absent');
@@ -139,7 +210,8 @@ try{
 
   assert.deepEqual(snapshot.equipmentModes,[expected.mode,expected.mode]);assert.equal(snapshot.presentation,expected.mode==='boxing'?'boxing_collider':'flow');
   const yaw=expected.headingDegrees>180?360-expected.headingDegrees:-expected.headingDegrees;
-  assert.ok(Math.abs(((snapshot.laneYaw-yaw+540)%360)-180)<.01);assert.equal(snapshot.body,report.start.body,'Held committed calibration/body changed');
+  assert.ok(Math.abs(((snapshot.laneYaw-yaw+540)%360)-180)<.01);
+  if(!camera)assert.equal(snapshot.body,report.start.body,'Held committed calibration/body changed');
   if(expected.cue){
    assert.equal(snapshot.sign?.enabled,true);assert.equal(snapshot.sign.active.cue.id,expected.cue.id);assert.equal(snapshot.sign.active.cue.kind,expected.cue.kind);
    assert.equal(snapshot.sign.parent,'aero-gameplay-lane');
@@ -153,7 +225,7 @@ try{
   const target=(cue.startMs+cue.endMs)/2;await followHeading(target);await seek(target);
   const snapshot=await observe();verify(snapshot,target);assert.equal(snapshot.session.state,'paused_manual');assert.equal(snapshot.audio.playing,false);
   const capture={index,cue,target,snapshot};report.captures.push(capture);
-  const live=await game.evaluate(async(g,id)=>{
+  const live=await game.evaluate(async(g,{id,camera:cameraInput})=>{
    const r=g.graph.renderer,app=r.app;
    return await new Promise((resolve,reject)=>{
     let timer,done=false,frames=0,first=null,last=null,transport='not enqueued';const finish=(error,value)=>{if(done)return;done=true;clearTimeout(timer);app.off('postrender',capture);error?reject(error):resolve(value);};
@@ -170,23 +242,28 @@ try{
       const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d'),image=ctx.createImageData(w,h);
       for(let y=0;y<h;y++)image.data.set(pixels.subarray((h-1-y)*w*4,(h-y)*w*4),y*w*4);ctx.putImageData(image,0,0);
       // .15: bind readability to this actual native frame, not DOM or a second scene.
+       let hudProof=null;
+       if(!cameraInput){
        const hud=r.xrHud?.entity,camera=r.cameraEntity?.camera,pc=r.playcanvas,viewport={width:w,height:h};
        if(!hud||!camera)throw Error('Playing native score HUD missing');
        const corners=[[-.5,-.5],[-.5,.5],[.5,-.5],[.5,.5]].map(([x,z])=>{const p=camera.camera.worldToScreen(hud.getWorldTransform().transformPoint(new pc.Vec3(x,0,z)),w,h);return{x:p.x,y:p.y};});
-       const hudProof={enabled:Boolean(hud.enabled&&hud.render?.enabled),parent:hud.parent?.name,text:r.xrHud.drawnKey,viewport:{width:viewport.width,height:viewport.height},bounds:{left:Math.min(...corners.map(p=>p.x)),right:Math.max(...corners.map(p=>p.x)),top:Math.min(...corners.map(p=>p.y)),bottom:Math.max(...corners.map(p=>p.y))},facingCamera:hud.up.dot(new pc.Vec3().sub2(r.cameraEntity.getPosition(),hud.getPosition()))};
-       finish(null,{width:w,height:h,png:canvas.toDataURL('image/png'),snapshot:{lastError:g.lastError,session:s.session,mode:s.authoredModePlan,heading:s.authoredHeadingPlan,selectedVariant:s.selectedVariant,audio,modelNowMs:r.lastModel.nowMs,presentation:r.lastModel.presentation,equipmentModes:g.currentEquipmentPoses.map(p=>p.mode),laneYaw:r.gameplayLaneRoot.getLocalEulerAngles().y,body:JSON.stringify(g.xrPresentation.body),hud:hudProof,sign:{enabled:r.transitionSign.root.enabled,active:r.transitionSign.active,parent:r.transitionSign.root.parent?.name}}});
+       hudProof={enabled:Boolean(hud.enabled&&hud.render?.enabled),parent:hud.parent?.name,text:r.xrHud.drawnKey,viewport:{width:viewport.width,height:viewport.height},bounds:{left:Math.min(...corners.map(p=>p.x)),right:Math.max(...corners.map(p=>p.x)),top:Math.min(...corners.map(p=>p.y)),bottom:Math.max(...corners.map(p=>p.y))},facingCamera:hud.up.dot(new pc.Vec3().sub2(r.cameraEntity.getPosition(),hud.getPosition()))};
+       }
+       finish(null,{width:w,height:h,png:canvas.toDataURL('image/png'),snapshot:{lastError:g.lastError,session:s.session,mode:s.authoredModePlan,heading:s.authoredHeadingPlan,selectedVariant:s.selectedVariant,audio,modelNowMs:r.lastModel.nowMs,presentation:r.lastModel.presentation,equipmentModes:g.currentEquipmentPoses.map(p=>p.mode),laneYaw:r.gameplayLaneRoot.getLocalEulerAngles().y,body:JSON.stringify(g.xrPresentation?.body),hud:hudProof,sign:{enabled:r.transitionSign.root.enabled,active:r.transitionSign.active,parent:r.transitionSign.root.parent?.name}}});
      }catch(error){finish(error);}
     };
     app.on('postrender',capture);timer=setTimeout(()=>{const current=g.graph.renderer;finish(new Error('No actual playing native GPU frame for '+id+' '+JSON.stringify({frames,transport,first,last,fresh:{state:g.graph.gameplay.getSnapshot().session.state,audio:g.graph.audio.getClockSnapshot(),modelNowMs:current.lastModel?.nowMs,cueId:current.transitionSign?.active?.cue.id,enabled:current.transitionSign?.root.enabled,sameApp:app===current.app,xrPresent:Boolean(g.xrPresentation)}})));},15000);
     g.enqueueVisualTestPlay();transport='pending';g.transportIntentTail.then(()=>{transport='resolved';},error=>{transport='rejected';finish(error);});
    });
-  },cue.id);
+  },{id:cue.id,camera});
   const {png,...proof}=live;capture.live=proof;
   capture.png=`${out}/${String(index+1).padStart(2,'0')}-${cue.kind}-playing-gpu.png`;await writeFile(capture.png,Buffer.from(png.split(',')[1],'base64'));
+  if(!camera){
   const hud=live.snapshot.hud,bounds=hud.bounds,hudLabel=`${cue.id} clock${headingPlan?live.snapshot.heading.currentState.clockPosition:12} ${JSON.stringify(hud)}`;
    assert.equal(hud.enabled,true,hudLabel);assert.ok(hud.text.startsWith('normal')&&hud.text.includes('Score '),hudLabel);assert.ok(hud.facingCamera>0,hudLabel);
    assert.ok(Object.values(bounds).every(Number.isFinite)&&hud.viewport.width>0&&hud.viewport.height>0,hudLabel);
    assert.ok(bounds.left>=0&&bounds.right<=hud.viewport.width&&bounds.top>=0&&bounds.bottom<=hud.viewport.height&&bounds.right>bounds.left&&bounds.bottom>bounds.top,'Native score HUD clipped: '+hudLabel);
+   }
    verify(live.snapshot,live.snapshot.modelNowMs);assert.equal(live.snapshot.session.state,'playing');assert.equal(live.snapshot.audio.playing,true);assert.equal(live.snapshot.sign.active.cue.id,cue.id);
   assert.ok(live.snapshot.modelNowMs>=cue.startMs&&live.snapshot.modelNowMs<cue.endMs);
   await pause();await followHeading(cue.endMs+1);await seek(cue.endMs+1);
@@ -202,13 +279,13 @@ try{
  await followHeading(naturalStartMs);await seek(naturalStartMs);verify(await observe(),naturalStartMs);
  // Admit audio BEFORE installing natural sampler; keep every after-start check strict.
  await play();await audioPlaying();
- report.naturalTrace=await game.evaluate(async(g,{modePlan,headingPlan,initialMode,selectedVariant,cues,endMs,timeoutMs,heldBody})=>{
-  const app=g.graph.renderer.app,d=window.__engineReviewXr,p=JSON.parse(heldBody).bodyCentreM,rows=[],seen=new Set();let frames=0,lastKey='',lastYaw=null;
+ report.naturalTrace=await game.evaluate(async(g,{modePlan,headingPlan,initialMode,selectedVariant,cues,endMs,timeoutMs,heldBody,camera})=>{
+  const app=g.graph.renderer.app,d=window.__engineReviewXr,p=camera?null:JSON.parse(heldBody).bodyCentreM,rows=[],seen=new Set();let frames=0,lastKey='',lastYaw=null;
   return await new Promise((resolve,reject)=>{
    let timer,done=false;const finish=error=>{if(done)return;done=true;clearTimeout(timer);app.off('postrender',sample);error?reject(error):resolve({frames,seen:[...seen],rows,audioEnd:g.graph.audio.getClockSnapshot()});};
    const sample=()=>{try{
     const r=g.graph.renderer,s=g.graph.gameplay.getSnapshot(),now=r.lastModel.nowMs,audio=g.graph.audio.getClockSnapshot(),mode=s.selectedVariant.mode,heading=s.authoredHeadingPlan?.currentState??null;
-    const equipmentModes=g.currentEquipmentPoses.map(x=>x.mode),body=JSON.stringify(g.xrPresentation.body),laneYaw=r.gameplayLaneRoot.getLocalEulerAngles().y,presentation=r.lastModel.presentation;
+    const equipmentModes=g.currentEquipmentPoses.map(x=>x.mode),body=JSON.stringify(g.xrPresentation?.body),laneYaw=r.gameplayLaneRoot.getLocalEulerAngles().y,presentation=r.lastModel.presentation;
     let expectedMode=initialMode,expectedHeading=headingPlan?.initialState??{clockPosition:12,headingDegrees:0};
     for(const cut of modePlan?.transitions??[])if(cut.cutTimeMs<=now)expectedMode=cut.state.mode;
     for(const cut of headingPlan?.transitions??[])if(cut.cutTimeMs<=now)expectedHeading=cut.state;
@@ -223,7 +300,8 @@ try{
      else if(s.authoredHeadingPlan!==null)throw Error('Natural unselected heading plan active');
     if(equipmentModes.length!==2||equipmentModes.some(m=>m!==mode)||presentation!==(mode==='boxing'?'boxing_collider':'flow'))throw Error('Natural two-tool/presentation mismatch');
     const yaw=expectedHeading.headingDegrees>180?360-expectedHeading.headingDegrees:-expectedHeading.headingDegrees;
-    if(Math.abs(((laneYaw-yaw+540)%360)-180)>.01||body!==heldBody)throw Error('Natural common lane/held calibration-body mismatch');
+    if(Math.abs(((laneYaw-yaw+540)%360)-180)>.01||!camera&&body!==heldBody)throw Error('Natural common lane/held calibration-body mismatch');
+    if(camera&&s.selectedVariant.rulesetId!==(mode==='boxing'?'boxing_collider_v1':'flow_colliders_v1'))throw Error('Camera selected a non-camera collider variant');
     if((cue?.id??null)!==(expectedCue?.id??null))throw Error('Natural typed cue visibility mismatch at '+now);
     if(cue){
      seen.add(cue.id);const animation=['boxing','flow'].includes(cue.kind)?2400:600,active=r.transitionSign.active;
@@ -232,12 +310,12 @@ try{
     const key=JSON.stringify([cue?.id??null,mode,heading,equipmentModes]);
     if(key!==lastKey||now>=endMs){rows.push({nowMs:now,cue:cue??null,mode,heading,presentation,equipmentModes,laneYaw,body,audio});lastKey=key;}
     // Controlled IWER headset/controller input only, exactly the existing native-five follow.
-    if(yaw!==lastYaw){const a=yaw*Math.PI/180,c=Math.cos(a),sn=Math.sin(a);d.position.set(p.x-p.x*c-p.z*sn,1.7,p.z+p.x*sn-p.z*c);d.quaternion.set(0,Math.sin(a/2),0,Math.cos(a/2));for(const[hand,x]of[['left',-.75],['right',.75]]){d.controllers[hand].position.set(p.x+(x-p.x)*c+(-.05-p.z)*sn,1.45,p.z-(x-p.x)*sn+(-.05-p.z)*c);d.controllers[hand].quaternion.set(0,Math.sin(a/2),0,Math.cos(a/2));}lastYaw=yaw;}
+    if(!camera&&yaw!==lastYaw){const a=yaw*Math.PI/180,c=Math.cos(a),sn=Math.sin(a);d.position.set(p.x-p.x*c-p.z*sn,1.7,p.z+p.x*sn-p.z*c);d.quaternion.set(0,Math.sin(a/2),0,Math.cos(a/2));for(const[hand,x]of[['left',-.75],['right',.75]]){d.controllers[hand].position.set(p.x+(x-p.x)*c+(-.05-p.z)*sn,1.45,p.z-(x-p.x)*sn+(-.05-p.z)*c);d.controllers[hand].quaternion.set(0,Math.sin(a/2),0,Math.cos(a/2));}lastYaw=yaw;}
     if(now>=endMs)finish();
    }catch(error){finish(error);}};
    app.on('postrender',sample);timer=setTimeout(()=>finish(new Error('Actual original-audio typed passage exceeded derived timeout '+timeoutMs)),timeoutMs);
   });
- },{modePlan,headingPlan,initialMode,selectedVariant:report.loaded.selected,cues:expectedCues,endMs:naturalEndMs,timeoutMs,heldBody:report.start.body});
+ },{modePlan,headingPlan,initialMode,selectedVariant:report.loaded.selected,cues:expectedCues,endMs:naturalEndMs,timeoutMs,heldBody:report.start.body,camera});
  assert.deepEqual(report.naturalTrace.seen.sort(),expectedCues.map(c=>c.id).sort());
  for(const [index,cue]of expectedCues.entries()){
   const nextStart=expectedCues[index+1]?.startMs??Infinity;
@@ -249,11 +327,13 @@ try{
  if(headingPlan){assert.equal(end.heading.clockPosition,12);assert.equal(end.heading.headingDegrees,0);}else assert.equal(end.heading,null);
   assert.equal(end.mode,stateAt(end.nowMs).mode);assert.equal(end.cue,null);
  assert.ok(end.nowMs>=naturalEndMs&&end.nowMs<annotations.durationMs&&end.nowMs<report.start.audio.durationSeconds*1000);assert.equal(report.naturalTrace.audioEnd.playing,true);
- await game.evaluate(async g=>{await g.stop();await g.exitVr();});await page.waitForFunction(()=>!document.querySelector('aero-game')?.xrPresentation);
+ await game.evaluate(async(g,camera)=>{await g.stop();if(!camera)await g.exitVr();},camera);await page.waitForFunction(()=>!document.querySelector('aero-game')?.xrPresentation);
  report.stopped=await observe();assert.equal(report.stopped.audio.playing,false);
+ if(camera){report.cameraStopped=await cameraMedia();assert.equal(report.cameraStopped.cv.running,false);assert.equal(report.cameraStopped.videoPaused,true);assert.deepEqual(report.cameraStopped.lease.resources,[]);}
  // Last genuine turn ends forward; no world/body/camera reset is injected for restart.
  await startVisible();report.restarted=await observe();
  assert.equal(report.restarted.lastError,null);assert.equal(report.restarted.session.state,'playing');assert.equal(report.restarted.audio.playing,true);
+ if(camera){report.cameraRestarted=await cameraMedia();assert.equal(report.cameraRestarted.cv.running,true);assert.equal(report.cameraRestarted.evidence.provenance,'measured');assert.equal(report.cameraRestarted.inputKind,'camera');assert.equal(report.cameraRestarted.purpose,'play');assert.ok(report.cameraRestarted.lease.resources.includes('camera'));assert.ok(report.cameraRestarted.tracks?.every(t=>t.state==='live'));}
  assert.ok(report.restarted.session.timelinePositionMs<expectedCues[0].endMs);verifyPlans(report.restarted,{mode:initialMode,...(headingPlan?.initialState??forward)});
  assert.deepEqual(report.restarted.equipmentModes,[initialMode,initialMode]);assert.equal(report.restarted.presentation,initialMode==='boxing'?'boxing_collider':'flow');
   if(headingPlan){assert.equal(report.restarted.heading.currentState.clockPosition,12);assert.equal(report.restarted.heading.currentState.headingDegrees,0);}else assert.equal(report.restarted.heading,null);
@@ -262,11 +342,19 @@ try{
  // be visible during restart. Compare it to the real clock instead of requiring no sign.
  const restartedCue=expectedCues.find(c=>c.startMs<=report.restarted.modelNowMs&&report.restarted.modelNowMs<c.endMs);
  assert.equal(report.restarted.sign?.enabled??false,Boolean(restartedCue));if(restartedCue)assert.equal(report.restarted.sign.active.cue.id,restartedCue.id);
- await game.evaluate(async g=>{await g.stop();await g.exitVr();});await page.waitForFunction(()=>!document.querySelector('aero-game')?.xrPresentation);
- const menu=game.locator('[data-role="menu-button"]');if(await menu.getAttribute('aria-expanded')!=='true')await menu.click();assert.equal(await game.locator('[data-role="vr-play-button"]').isVisible(),true);
+ await game.evaluate(async(g,camera)=>{await g.stop();if(!camera)await g.exitVr();},camera);await page.waitForFunction(()=>!document.querySelector('aero-game')?.xrPresentation);
+ const menu=game.locator('[data-role="menu-button"]');if(await menu.getAttribute('aria-expanded')!=='true')await menu.click();assert.equal(await (camera?game.locator('aero-session-actions').getByRole('button',{name:'Start',exact:true}):game.locator('[data-role="vr-play-button"]')).isVisible(),true);
  report.signoff=await observe();assert.equal(report.signoff.audio.playing,false);assert.equal(report.signoff.sign?.enabled??false,false);
  const origin=new URL(page.url()).origin;assert.deepEqual(report.requests.filter(r=>{const u=new URL(r.url);return u.origin===origin&&/\.aeropkg$/i.test(u.pathname);}),[],'Private binary must remain outside static dist');
+ if(camera){
+  report.cameraSignoff=await cameraMedia();assert.equal(report.cameraSignoff.cv.running,false);assert.equal(report.cameraSignoff.videoPaused,true);assert.deepEqual(report.cameraSignoff.lease.resources,[]);
+  // Normal Stop intentionally retains the reusable camera stream; disconnect ends tracks.
+  await game.evaluate(g=>{window.__engineReviewCameraCleanup={g,graph:g.graph,tracks:g.graph.video.getRetainedCameraStream()?.getVideoTracks()??[]};g.remove();});
+  await page.waitForFunction(()=>{const {g,graph,tracks}=window.__engineReviewCameraCleanup;return !graph.cv.getStatus().running&&tracks.every(t=>t.readyState==='ended')&&g.leaseSnapshotForGameplay().resources.length===0;},null,{timeout:30000});
+  report.cameraDisconnected=await page.evaluate(()=>{const {g,graph,tracks}=window.__engineReviewCameraCleanup;return{cv:graph.cv.getStatus(),tracks:tracks.map(t=>({id:t.id,state:t.readyState})),lease:g.leaseSnapshotForGameplay()};});
+ }
  assert.deepEqual(report.errors,[]);assert.deepEqual(report.failedResponses,[]);assert.deepEqual(report.failedRequests,[]);
+ if(camera){assert.equal(report.cameraMotion.pixelError,null);assert.equal(report.cameraMotion.observerError,null);assert.ok(report.cameraMotion.continuousMotionHit,report.cameraScoringGap);}
  report.status=profile==='mixed-ninety'?'generated-typed-v3-private-sixteen-cue-local-partial-consumer-pass':`generated-typed-v3-private-${profile}-eight-cue-local-partial-consumer-pass`;
 }catch(error){report.status='fail';report.failure=error.stack??String(error);process.exitCode=1;if(page)await page.screenshot({path:`${out}/failure.png`,fullPage:true}).catch(e=>{report.failureScreenshotError=String(e);});}
 finally{if(browser)try{await browser.close();}catch(error){report.cleanupError=error.stack??String(error);report.status='fail';process.exitCode=1;}await writeFile(`${out}/result.json`,JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));}

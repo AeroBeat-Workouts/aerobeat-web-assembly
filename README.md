@@ -34,6 +34,8 @@ The private entry attaches the manual sidecar in browser-local storage using the
 
 Focused source checks are `node --test test/authored-transition-timeline.test.js test/authored-transition-runtime.test.js test/authored-xr-transport.test.js test/private-authored-review.test.js`. They cover independent choices, selected native streams/modifiers, missing plans/charts, webcam rejection, locks/ownership/null reset and native cross-run cleanup. Real converter/export/binary-loader/content/SDK fixtures are source evidence, not genuine-song, visual-fidelity, normal-menu or physical-device acceptance. The owning integration lane must pin the matching content, gameplay and renderer changes and validate the actual normal app, audio, Start and existing Aqua theme. Winter/NewYear engine palettes remain untested. Fresh-generator acceptance remains separate from this explicitly hand-authored review.
 
+The existing private typed consumer driver `scripts/e2e-generated-typed-transition-review.mjs` has an optional `ENGINE_REVIEW_PROFILE=mixed-camera` check. It uses normal Camera Start and real inference on the existing raw recording, never injected poses. Its pixel-observed cut/fresh authored-hit checks exclude recording seams. Use the owning plan `.plans/2026-12-05-webcam-mixed-play.md` and the assigned launcher; the default and independent VR profiles are unchanged. This is local consumer evidence, not normal-menu, physical or installed acceptance.
+
 ## Menu integration build (branch `menu-integration`)
 
 This branch puts the shared menu (`src/menu`) in front of the real game. main keeps the current UI until Derrick approves the switch. Plan: `.plans/2026-12-01-menu-integration.md`.
