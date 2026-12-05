@@ -178,14 +178,14 @@ export function celebrationBurst(kit, name, x, y, label) {
 }
 
 /**
- * Calibration centre panel shared by first-run calibration (tpose) and Settings > Calibrate.
+ * Calibration centre panel shared by first-run calibration (tpose) and Settings > Recalibrate.
  * The existing 3s T-pose ring fills; on lock the ring flashes, a short "Locked!" burst plays,
- * then onLock() runs (first run: enable Next; Settings: mark calibrated; re-entry: return).
+ * then onLock() runs (first run: enable Next; Settings: mark calibrated and return to Settings).
  * @returns {{ parts: object[], panel: object, ring: object, burst: object }}
  */
 export function calibrationPanel(ctx, { name = 'ob-panel', title = 'Calibrate', subtitle, onLock } = {}) {
   const { kit, state: st } = ctx;
-  subtitle ??= st.input === 'vr' ? 'Arms out to the sides. This happens once per session.' : 'Upper body only. Head, both shoulders and playing arms in view.';
+  subtitle ??= st.input === 'vr' ? 'Arms out to the sides. You only need to do this once.' : 'Upper body only. Head, both shoulders and playing arms in view.';
   const panel = onboardingPanel(kit, name, null, { title, subtitle });
   panel.calibrationPanel = true;
   const ringY = 548;

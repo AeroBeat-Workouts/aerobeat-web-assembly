@@ -26,7 +26,9 @@ if (nextReleaseOnly && homeV2Only) throw new Error('Choose one focused capture f
 const only = process.argv.slice(arg ? 3 : 2).filter(a => !['--new-first', '--next-release-only', '--home-v2-only'].includes(a));
 let server = null, url = arg;
 if (!url) { const s = await serve(); server = s.server; url = s.url.replace('/components/', '/menu-layouts/'); }
+// Home v2 review launch opens first-run setup for a new player; captures start from Home itself.
 if (homeV2Only) { const home = new URL(url); home.searchParams.set('review', 'home-v2'); url = home.href; }
+if (homeV2Only || new URL(url).pathname.includes('/home-v2/')) { const home = new URL(url); home.searchParams.set('screen', 'home-v2'); url = home.href; }
 
 // Explicit screenshot fixture setup, NOT native-input or service proof. Keep this
 // inventory representative rather than multiplying every tier/modifier combination.
@@ -72,8 +74,8 @@ const searchFixture = (patch = {}) => `
 // [label, screen, params, state patch, setup js, optional flat viewport]
 // A narrow anchor runs once, in the sequential flat context, never as a misleading XR duplicate.
 export const SHOTS = [
-  ['welcome', 'setup', {}, { account: 'guest', returning: false }],
-  ['welcome-back', 'setup', {}, { account: 'free', returning: false }],
+  ['welcome', 'setup', {}, { account: 'guest' }],
+  ['welcome-back', 'setup', {}, { account: 'free' }],
   ['setup-webcam-permission', 'setup-webcam', {}, {}],
   ['setup-webcam-framing', 'setup-webcam', { step: 'framing' }, {}],
   ['setup-webcam-upper-body-alias', 'setup-webcam', { step: 'torso' }, {}],
@@ -288,6 +290,8 @@ SHOTS.push(
 );
 // Append-only Settings > Theme (Derrick 16:07, 0.1.4 mockup) ID 183: Winter selected while Aqua is current.
 SHOTS.push(['home-v2-theme', 'home-v2-theme', { selected: 'winter-holidays', from: 'home-v2', fromParams: { panel: 'settings' } }, { account: 'free', admin: false, theme: 'frutiger-aqua' }]);
+// Append-only webcam out-of-frame prompt (Derrick 16:53) ID 184: calibrated webcam player on Home.
+SHOTS.push(['home-v2-frame-prompt', 'home-v2', {}, { account: 'free', input: 'webcam', calibrated: true, outOfFrame: true }, v2Fixture()]);
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !RETIRED.test(l) && (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
@@ -359,7 +363,8 @@ async function show(page, [label, screen, params, patch, js]) {
     // Colours default to Dark; light-* states select Light through the same Demo hook.
     if (ml.palette.name !== (patch.palette ?? 'dark')) ml.applyPalette(patch.palette ?? 'dark');
     const { palette: _palette, ...statePatch } = patch;
-    Object.assign(ml.state, statePatch); ml.state.chrome.rebuild();
+    // The out-of-frame review flag belongs only to the state that asks for it.
+    Object.assign(ml.state, { outOfFrame: false }, statePatch); ml.state.chrome.rebuild();
     // Every standalone anchor owns its footer origin, never the previous Lobby.
     // Home fixtures may then select their explicit panel in setup JS.
     ml.homeV2State.panel = screen === 'weekly-goal' ? (params.edit ? 'settings' : 'home')
@@ -634,6 +639,15 @@ for (const xr of [false, true]) {
           && ink('theme-preview').includes('Winter') && ink('theme-switch').includes('Switch theme') && ink('theme-row-frutiger-aqua').includes('Current theme');
       });
       if (!valid) throw new Error(`Theme selector capture contract mismatch: ${mode}`);
+    }
+    if (s[0] === 'home-v2-frame-prompt') {
+      const valid = await page.evaluate(() => {
+        const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+        const prompt = live.filter(i => i.key === 'frame-prompt');
+        return prompt.length === 1 && !prompt[0].target && ml.state.input === 'webcam' && ml.state.calibrated && ml.homeV2State.panel === 'home'
+          && JSON.stringify(window.__mlShotText.get(prompt[0].canvas) || []) === JSON.stringify(['Step back into frame']);
+      });
+      if (!valid) throw new Error(`Frame prompt capture contract mismatch: ${mode}`);
     }
     if (s[0] === 'home-v2-activity') {
       // The existing Activity anchor already contains Rio's achievement event;

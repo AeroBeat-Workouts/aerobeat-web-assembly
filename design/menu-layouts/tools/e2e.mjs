@@ -1998,22 +1998,32 @@ async function checkUtilities() {
   ok(await page.evaluate(() => !!document.fullscreenElement), 'webcam single mode action enters actual browser Fullscreen');
   await click('v2-utility-mode');
   await page.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 });
+  await hoverTooltip('v2-utility-calibrate', 'Recalibrate', 'v2-header-bg');
   await step('v2-utility-calibrate', 'home-v2-calibration'); await checkpoint();
-  await checkSettingsUtility('home-v2-calibration', 'Calibrate');
-  ok(await page.evaluate(input => window.__ml.state.input === input, input), 'Calibrate preserves the selected input without reselection');
-  await checkInnerPadding('v2-calibrate-panel', ['tpose-ring', 'v2-calibrate-again']);
+  await checkSettingsUtility('home-v2-calibration', 'Recalibrate');
+  ok(await page.evaluate(input => window.__ml.state.input === input, input), 'Recalibrate preserves the selected input without reselection');
+  await checkInnerPadding('v2-calibrate-panel', ['tpose-ring']);
   ok(await page.evaluate(() => {
     const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing);
     const panel = live.find(i => i.key === 'v2-calibrate-panel');
     return Boolean(panel?.calibrationPanel && panel.v2Centre && panel.w === 760 && panel.h === 650 && panel.y === 523)
       && live.some(i => i.key === 'tpose-ring') && live.some(i => i.key === 'ob-celebrate')
       && !live.some(i => i.key === 'ob-tracker' || i.key === 'ob-next' || i.key === 'ob-back');
-  }), 'Settings>Calibrate reuses the onboarding calibration centre panel, keeping shared bars instead of the onboarding tracker/Back/Next');
-  await checkCalibrationLock('Settings>Calibrate', false);
+  }), 'Settings>Recalibrate reuses the onboarding calibration centre panel, keeping shared bars instead of the onboarding tracker/Back/Next');
+  ok(await part('v2-calibrate-again') === null, 'one-time calibration: no separate Calibrate again action');
+  await checkCalibrationLock('Settings>Recalibrate', false);
   await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'tpose-ring' && i.done), null, { timeout: 5000 });
-  ok(await screen() === 'home-v2-calibration' && (await part('tpose-ring'))?.text.includes('Calibrated'), 'existing mockup progress completes in Settings>Calibrate without leaving the page');
-  await change('v2-calibrate-again');
-  ok((await part('tpose-ring'))?.text.includes('Hold a T-pose'), 'native Calibrate again refreshes the existing progress path');
+  ok((await part('tpose-ring'))?.text.includes('Calibrated'), 'Settings>Recalibrate progress completes and shows Calibrated');
+  await page.waitForFunction(() => window.__screen === 'home-v2' && window.__ml.homeV2State.panel === 'settings', null, { timeout: 8000 }).catch(() => {});
+  await checkpoint();
+  ok(await screen() === 'home-v2' && (await v2()).panel === 'settings' && await page.evaluate(() => window.__ml.state.calibrated), 'Settings>Recalibrate returns to Settings after the lock celebration');
+  // The Settings grid entry is labelled Recalibrate and opens the same panel.
+  ok((await part('v2-settings-calibrate'))?.text.includes('Recalibrate'), 'Settings grid entry reads Recalibrate');
+  await step('v2-settings-calibrate', 'home-v2-calibration');
+  ok(!!await part('v2-calibrate-panel') && (await liveText()).includes('Recalibrate'), 'Settings > Recalibrate opens the calibration panel');
+  await page.waitForFunction(() => window.__screen === 'home-v2' && window.__ml.homeV2State.panel === 'settings', null, { timeout: 10000 }).catch(() => {});
+  await checkpoint();
+  ok(await screen() === 'home-v2' && (await v2()).panel === 'settings', 'Settings > Recalibrate lock returns to Settings');
   await backToHome();
   await step('v2-utility-sound', 'home-v2-audio'); await checkpoint();
   await checkSettingsUtility('home-v2-audio', 'Audio');
@@ -2405,8 +2415,11 @@ async function checkPreviewV2() {
     await hoverTooltip(key, 'Lane changes need VR. A webcam can\'t follow you when you turn away.', 'preview-modifiers');
   }
   ok((await part('preview-mod-obstacles'))?.interactive, 'webcam: other modifiers stay available');
+  const workoutLog = await page.evaluate(() => window.__screenLog.length);
   await step('preview-workout-cta', 'play');
   ok(await page.evaluate(id => String(window.__ml.nav.params.id) === String(id), chosen), 'Workout CTA starts gameplay on the previewed playlist');
+  ok(await page.evaluate(n => JSON.stringify(window.__screenLog.slice(n)) === JSON.stringify(['play']), workoutLog),
+    'calibrated player: Workout goes straight to play with no setup or calibration route');
   await step('hud-pause', 'pause');
   await step('pause-quit', 'confirm');
   await step('confirm-yes', 'results');
@@ -2911,6 +2924,60 @@ for (const narrow of ['tabs']) {
 }
 await page.setViewportSize({ width: 1600, height: 1000 });
 await rebaseSharedBars();
+// Derrick 16:53: calibration is one-time. A returning player goes straight to Home.
+console.log('Home v2 · Demo → Onboarding → Return as calibrated player');
+await setupV2({}, 'free');
+await demoAction('onboarding-start'); await settle();
+ok(await screen() === 'setup', 'first-run Demo resets to the Webcam/VR choice');
+const returnLog = await page.evaluate(() => window.__screenLog.length);
+await demoAction('onboarding-return'); await checkpoint();
+ok(await screen() === 'home-v2' && (await v2()).panel === 'home', 'Return as calibrated player lands on the Home panel');
+ok(await page.evaluate(n => { const s = window.__ml.state, log = window.__screenLog.slice(n);
+  return s.input === 'webcam' && s.calibrated === true && Boolean(s.birthday) && Boolean(s.country?.code)
+    && !log.some(id => ['setup', 'setup-webcam', 'setup-vr', 'tpose', 'home-v2-calibration'].includes(id)); }, returnLog),
+  'returning player is webcam, calibrated, with birthday and country, and never routes through setup or calibration');
+// Independent case: a Pro webcam player with a clean Search state reaches a playable preview.
+await setupV2({}, 'premium');
+await page.evaluate(() => Object.assign(window.__ml.searchV2State, { source: 'all', tab: 'genre', genre: null, artist: null, creator: null, tag: null, time: null,
+  query: { artist: '', creator: '', search: '' }, selected: null, saved: new Set(), filterOffset: 0, resultsOffset: 0, songsOffset: 0, popup: false, typing: false, narrowTab: 'results' }));
+// Webcam only: a light, non-blocking out-of-frame prompt instead of a calibration screen.
+console.log('Home v2 · Demo → Webcam: out of frame');
+const framePrompt = async () => page.evaluate(() => {
+  const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'frame-prompt');
+  return i ? { hidden: Boolean(i.hidden), target: Boolean(i.target), text: window.__mlDrawnText.get(i.canvas) || [] } : null;
+});
+const promptShown = p => !!p && !p.hidden && !p.target && JSON.stringify(p.text) === JSON.stringify(['Step back into frame']);
+const promptHidden = p => !p || p.hidden;
+await demoAction('webcam-out-of-frame'); await checkpoint();
+ok(promptShown(await framePrompt()) && await screen() === 'home-v2', 'webcam out of frame: Home shows only the non-interactive "Step back into frame" pill');
+ok(await page.evaluate(() => window.__screenLog.at(-1) === 'home-v2' && window.__screen === 'home-v2'), 'out-of-frame prompt does not navigate to a calibration screen');
+await change('v2-nav-search');
+await step('search-workout', 'home-v2-preview');
+ok(promptShown(await framePrompt()), 'webcam out of frame: Playlist preview shows the prompt');
+await step('preview-workout-cta', 'play');
+ok(promptShown(await framePrompt()), 'webcam out of frame: gameplay shows the prompt');
+await step('hud-pause', 'pause'); await step('pause-quit', 'confirm'); await step('confirm-yes', 'results');
+await backToHome();
+ok(promptShown(await framePrompt()), 'prompt returns with the player on Home');
+await page.evaluate(() => { window.__ml.state.input = 'vr'; window.__ml.nav.refresh(); }); await checkpoint();
+ok(promptHidden(await framePrompt()), 'VR input never shows the webcam out-of-frame prompt');
+await page.evaluate(() => { window.__ml.state.input = 'webcam'; window.__ml.nav.refresh(); }); await checkpoint();
+ok(promptShown(await framePrompt()), 'switching back to webcam restores the prompt while the flag is on');
+await demoAction('webcam-out-of-frame'); await checkpoint();
+ok(promptHidden(await framePrompt()) && await page.evaluate(() => !window.__ml.state.outOfFrame), 'clearing out of frame hides the prompt');
+// Launch routing: a new player opens on the first-run choice; a returning player opens on Home.
+for (const [returning, expected] of [[false, 'setup'], [true, 'home-v2']]) {
+  const launch = await context.newPage();
+  try {
+    const u = new URL(url); u.searchParams.delete('screen'); u.searchParams.set('review', 'home-v2');
+    if (returning) u.searchParams.set('returning', '1'); else u.searchParams.delete('returning');
+    await launch.goto(u.href, { waitUntil: 'load' });
+    await launch.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
+    const r = await launch.evaluate(() => ({ screen: window.__screen, log: [...window.__screenLog], panel: window.__ml.homeV2State.panel }));
+    ok(r.screen === expected && (!returning || (r.panel === 'home' && !r.log.some(id => ['setup', 'tpose'].includes(id)))),
+      `${returning ? 'returning (input + calibrated)' : 'new'} player launch opens ${expected}: ${JSON.stringify(r)}`);
+  } finally { await launch.close(); }
+}
 // Derrick 15:56: the whole first run is reachable by clicking inside Home v2, from the one Demo picker.
 console.log('Home v2 · Demo → Onboarding → Start first-run setup (native clicks end to end)');
 await setupV2({}, 'free');
@@ -2955,12 +3022,12 @@ ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 6 && window.__
 if (new URL(url).pathname.startsWith('/review/home-v2/')) {
   const response = await page.goto(new URL('gallery.html', url).href, { waitUntil: 'load' });
   ok(response?.status() === 200 && await page.locator('h1').textContent() === 'AeroBeat · Home', 'actual public Home gallery opens with the finished AeroBeat heading');
-  ok(await page.locator('#screens > section').count() === 52 && await page.locator('#screens img').count() === 98, 'public gallery contains the intended52 states and98 actual images');
+  ok(await page.locator('#screens > section').count() === 53 && await page.locator('#screens img').count() === 100, 'public gallery contains the intended53 states and100 actual images');
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   for (let y = 0; y < height; y += 700) { await page.mouse.wheel(0, 700); await page.waitForTimeout(150); }
   await page.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 15000 });
   const broken = await page.locator('#screens img').evaluateAll(images => images.filter(i => !i.naturalWidth || !i.naturalHeight).map(i => i.src));
-  ok(broken.length === 0, `all98 public gallery images actually load in the browser: ${JSON.stringify(broken)}`);
+  ok(broken.length === 0, `all100 public gallery images actually load in the browser: ${JSON.stringify(broken)}`);
   await page.keyboard.press('Control+Home'); await page.waitForTimeout(200);
   mkdirSync(shotsOut, { recursive: true });
   await page.screenshot({ path: join(shotsOut, 'home-v2-gallery.png') });

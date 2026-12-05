@@ -47,8 +47,9 @@ function audio(ctx) {
   }
   return out;
 }
-// Settings > Calibrate reuses the onboarding calibration centre panel (calibrationPanel):
+// Settings > Recalibrate reuses the onboarding calibration centre panel (calibrationPanel):
 // same Home centre frame, ring, lock celebration. Shared bars stay (it is a Settings page).
+// Calibration is one-time (Derrick 16:53); after the lock celebration it returns to Settings.
 function calibrate(ctx) {
   const { kit, nav, menu, params } = ctx;
   homeV2State.panel = 'settings';
@@ -56,10 +57,10 @@ function calibrate(ctx) {
   const subtitle = input === 'vr' ? 'Hold your arms out to the sides with your controllers.' : input === 'webcam' ? 'Keep your head, shoulders and playing arms in view.' : 'Choose your input in Settings before calibrating.';
   const name = 'v2-calibrate-panel';
   if (!['vr', 'webcam'].includes(input)) {
-    return [onboardingPanel(kit, name, null, { title: 'Calibrate', subtitle }), action(kit, 'v2-calibrate-input', 525, 'Input settings', () => nav.go('settings-input'))];
+    return [onboardingPanel(kit, name, null, { title: 'Recalibrate', subtitle }), action(kit, 'v2-calibrate-input', 525, 'Input settings', () => nav.go('settings-input'))];
   }
   if (input === 'vr' && !menu.xr.active) {
-    const out = [onboardingPanel(kit, name, null, { title: 'Calibrate', subtitle })];
+    const out = [onboardingPanel(kit, name, null, { title: 'Recalibrate', subtitle })];
     const status = kit.add({ kind: 'plate', noMat: true, name: 'v2-calibrate-vr-note', x: 800, y: 470, w: 700, h: 72, depth: 1.7,
       draw: (g, W) => T(g, menu.xr.available ? 'Enter VR to calibrate in your headset.' : 'Connect your headset to calibrate in VR.', W / 2, 42, { size: 23, weight: 400, color: palette.text, align: 'center', max: W - 48 }) });
     out.push(status);
@@ -72,10 +73,13 @@ function calibrate(ctx) {
     return out;
   }
   // Opening this page never changes selected input or requests microphone/camera access.
-  const calibration = calibrationPanel({ ...ctx, params }, { name, title: 'Calibrate', subtitle, onLock: () => {
-    if (nav.current === 'home-v2-calibration' && nav.params === ownerParams) { state.calibrated = true; state.returning = true; }
+  const calibration = calibrationPanel({ ...ctx, params }, { name, title: 'Recalibrate', subtitle, onLock: () => {
+    if (nav.current !== 'home-v2-calibration' || nav.params !== ownerParams) return;
+    state.calibrated = true;
+    // Hold "Calibrated" for a beat after the Locked! burst, then return to Settings.
+    setTimeout(() => { if (nav.current === 'home-v2-calibration' && nav.params === ownerParams) nav.go('home-v2', { panel: 'settings' }); }, 1000);
   } });
-  return [...calibration.parts, action(kit, 'v2-calibrate-again', 786, 'Calibrate again', () => nav.refresh())];
+  return calibration.parts;
 }
 function achievements({ kit, params }) {
   homeV2State.panel = 'settings';

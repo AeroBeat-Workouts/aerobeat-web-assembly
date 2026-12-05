@@ -124,7 +124,7 @@ function options(ctx) {
   if (!(signup ? mayChoose(params) : signedIn()) || !band || band === 'under13') {
     restrictMultiplayer();
     const action = () => {
-      if (band === 'under13') { state.account = 'guest'; state.chrome?.rebuild(); nav.go('setup'); }
+      if (band === 'under13') { state.account = 'guest'; state.chrome?.rebuild(); nav.go(state.input && state.calibrated ? 'home' : 'setup'); }
       else nav.go('age', { ...params, edit: !signup });
     };
     if (signup) {

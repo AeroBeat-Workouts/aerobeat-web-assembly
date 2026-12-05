@@ -119,7 +119,7 @@ export const REQUESTS = [{ handle: 'mika#2204' }, { handle: 'tess_o#8150' }];
 /** Mockup state: who is playing, how, and what they have chosen. Persisted per page load only. */
 export const state = {
   input: null,           // 'webcam' | 'vr' (set on setup)
-  returning: false,      // a returning athlete skips setup choices
+  calibrated: false,     // one-time: set on first-run calibration (or Settings > Recalibrate); with input, launch opens Home
   account: 'guest',      // 'guest' | 'free' | 'premium'
   handle: 'sam_e#4821', score: 54, streak: 6, weekMinutes: 112,
   age: 'adult',          // 'adult' | 'teen'

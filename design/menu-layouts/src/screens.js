@@ -46,10 +46,10 @@ const backCorner = (kit, nav, sub = null) => kit.add({ kind: 'pill', corner: tru
 // First run shows the step tracker and Back/Next bars instead of the Home shared bars. Re-entry
 // from Settings/pause (params.from / params.then) keeps the owning page's chrome: Home v2 shared
 // bars when present, otherwise a Back-only shell bar. Sign-in is not offered here: it happens
-// after calibration from the main menu.
+// after calibration from the main menu. Calibration is one-time (Derrick 16:53): a returning
+// player starts at Home (main.js) and only reaches this choice again from Settings.
 function setup(ctx) {
   const { kit, nav, state: st } = ctx;
-  if (st.returning && st.input) { setTimeout(() => nav.go(st.input === 'vr' ? 'setup-vr' : 'tpose'), 50); return []; }
   const known = st.account !== 'guest', geo = onboardingGeometry(ctx.menu);
   const panel = onboardingPanel(kit, 'ob-panel', null, { title: known ? `Welcome Back, ${st.handle.split('#')[0]}` : 'Welcome To AeroBeat', subtitle: 'How are you working out today?' });
   const ob = buildOnboarding(ctx, { step: 'camera', canNext: Boolean(st.input),
@@ -134,7 +134,7 @@ function setupVr(ctx) {
 }
 const setupVrScreen = { build: setupVr, strip: false, onboarding: firstRunOnly, onXr: ({ nav, menu }) => { if (menu.xr.active) nav.go('tpose', {}); } };
 
-/** T-pose calibration: the shared calibration centre panel (also Settings > Calibrate).
+/** T-pose calibration: the shared calibration centre panel (also Settings > Recalibrate).
  * First run: lock → short celebration → Next enabled → Birthday → Country → Multiplayer →
  * You're ready → Home (Derrick 15:56). A known birthday or signed-in athlete goes straight Home.
  * Re-entry (params.then from Settings/pause): lock → celebration → back to its owner. */
@@ -144,7 +144,7 @@ export function tpose(ctx) {
   let ob = null;
   const calibration = calibrationPanel(ctx, { title: 'Calibrate', onLock: () => {
     if (nav.current !== 'tpose' || nav.params !== params) return;
-    st.calibrated = true; st.returning = true;
+    st.calibrated = true;
     if (firstRun) ob?.setCanNext(true);
     else nav.go(params.then, params.thenParams ?? {});
   } });

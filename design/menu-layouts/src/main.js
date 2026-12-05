@@ -127,6 +127,7 @@ const nav = {
       if (id !== 'home-v2' && !content.some(it => it.v2Centre)) frameReviewContent(content);
     }
     reviewBars.sync(sharedBars, buildContext);
+    framePrompt.sync();
     demo.ready();
     // Include interiors omitted from a screen's return array as well as its
     // visible panels. Group after framing; keep:true shared bars stay invariant.
@@ -172,6 +173,30 @@ const syncReviewBars = () => {
   if (nav.current) reviewBars.sync(reviewMenu(nav.current, nav.params), { kit, nav, ctx, menu, state, params: nav.params, pc, sharedBars: true });
 };
 window.addEventListener('resize', syncReviewBars);
+
+// Webcam only (Derrick 16:53): when framing fails, a light "Step back into frame" pill near
+// the top centre instead of a calibration screen. Review flag state.outOfFrame (Demo).
+// No target: it never intercepts selection. keep:true so it stays put across screens.
+const FRAME_PROMPT_SCREENS = new Set(['home-v2', 'home-v2-preview', 'play', 'between']);
+const framePrompt = (() => {
+  let part = null, xr = null;
+  return {
+    sync() {
+      const on = Boolean(state.outOfFrame) && state.input === 'webcam' && FRAME_PROMPT_SCREENS.has(nav.current);
+      if (part && xr !== menu.xr.active) { kit.remove(part); part = null; }
+      if (on && !part) {
+        xr = menu.xr.active;
+        part = kit.add({ kind: 'plate', noMat: true, name: 'frame-prompt', x: 800, y: 190, w: 300, h: 56, depth: 1.2, order: 450, keep: true,
+          draw: (g, W, H) => {
+            kitRr(g, 0, 0, W, H, H / 2); g.fillStyle = palette.tooltipFill; g.fill();
+            kitRr(g, 1, 1, W - 2, H - 2, H / 2 - 1); g.strokeStyle = palette.tooltipOutline; g.lineWidth = 2; g.stroke();
+            kitT(g, 'Step back into frame', W / 2, H / 2 + 7, { size: 20, align: 'center', color: palette.tooltipText, max: W - 40 });
+          } });
+        kit.reveal([part], { delay: 0 });
+      } else if (part) { part.hidden = !on; if (on) part.redraw(); }
+    },
+  };
+})();
 
 // ---------------------------------------------------------------------------------------------
 // Always-there chrome: the system strip (bottom centre) and the account chip (top right)
@@ -231,8 +256,8 @@ const chrome = (() => {
     get parts() { return parts; },
   };
 })();
-import { glyph as kitGlyph, T as kitT } from './kit.js';
-menu.xr.onChange(() => { chrome.rebuild(); syncReviewBars(); screens[nav.current]?.onXr?.({ kit, nav, state, menu }); });
+import { glyph as kitGlyph, T as kitT, rr as kitRr } from './kit.js';
+menu.xr.onChange(() => { chrome.rebuild(); syncReviewBars(); framePrompt.sync(); screens[nav.current]?.onXr?.({ kit, nav, state, menu }); });
 document.addEventListener('fullscreenchange', () => { chrome.rebuild(); syncReviewBars(); });
 kit.onUpgrade = () => nav.go('upgrade');
 state.chrome = chrome;
@@ -306,14 +331,26 @@ const demo = createDemoPicker({ kit, menu, nav, state, button: demoBtn,
   setInstant: value => { testMode = value; syncTestMode(); },
   setAccount,
 });
+// Calibration is one-time (Derrick 16:53): the Webcam/VR choice and calibration happen on first
+// run or from Settings > Recalibrate. A returning player (input chosen and calibrated) starts at Home.
+const returningPlayer = () => Boolean(state.input && state.calibrated);
+/** Review fixture for a player who finished first run earlier: webcam, calibrated, birthday and country. */
+function markReturningPlayer() {
+  Object.assign(state, { input: 'webcam', calibrated: true, birthday: state.birthday ?? { y: 1994, m: 4, d: 1 }, age: state.age ?? 'adult',
+    country: state.country ?? { code: 'US', name: 'United States' } });
+}
 // Replays the whole first run from the Webcam/VR choice as a new guest (Derrick 15:56):
 // camera → calibration → Birthday → Country → Multiplayer → You're ready → Home.
 registerDemoStates('*', () => [{ name: 'onboarding-start', group: 'Onboarding', label: 'Start first-run setup',
   onSelect: () => {
-    Object.assign(state, { input: null, calibrated: false, returning: false, birthday: null, age: null, country: null });
+    Object.assign(state, { input: null, calibrated: false, birthday: null, age: null, country: null });
     resetMultiplayerRegistration(); setAccount('guest'); state.chrome?.rebuild();
     nav.go('setup', {});
-  } }]);
+  } },
+{ name: 'onboarding-return', group: 'Onboarding', label: 'Return as calibrated player',
+  onSelect: () => { markReturningPlayer(); homeV2State.panel = 'home'; nav.go('home', {}); } },
+{ name: 'webcam-out-of-frame', group: 'Onboarding', label: () => `Webcam: out of frame${state.outOfFrame ? ' · on' : ' · off'}`,
+  onSelect: () => { state.outOfFrame = !state.outOfFrame; framePrompt.sync(); } }]);
 // Review-only style token set. Screens read palette values at draw time: persistent
 // (keep) parts such as the shared bars and tooltip redraw in place, then the screen rebuilds.
 function applyPalette(name) {
@@ -355,16 +392,16 @@ menu.destroy = () => {
 };
 
 // ---------------------------------------------------------------------------------------------
-// Start: the loading screen, then setup (or straight home for a returning athlete)
+// Start: the loading screen, then first-run setup (or straight Home for a returning player)
 // ---------------------------------------------------------------------------------------------
 setProgress(1, 'Ready');
 setTimeout(() => progressEl.classList.add('done'), 250);
 const Q = new URLSearchParams(location.search);
 if (Q.get('account')) state.account = Q.get('account');
-if (Q.get('returning') === '1') state.returning = true;
+if (Q.get('returning') === '1') markReturningPlayer();
 const start = Q.get('screen');
 const detachHomeV2 = attachHomeV2(menu, nav);
-nav.go(start && screens[start] ? start : homeV2Review ? 'home-v2' : nextReview ? 'next-home' : 'setup', Q.get('params') ? JSON.parse(Q.get('params')) : {});
+nav.go(start && screens[start] ? start : homeV2Review ? (returningPlayer() ? 'home' : 'setup') : nextReview ? 'next-home' : 'setup', Q.get('params') ? JSON.parse(Q.get('params')) : {});
 
 // Probe hooks for shots.mjs and e2e.mjs
 window.__ml = {

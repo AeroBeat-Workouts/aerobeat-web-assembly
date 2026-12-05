@@ -228,7 +228,7 @@ function header({ kit, nav, menu }, narrow) {
       if (id === 'calibrate') calibrateIcon(g, w / 2, h / 2, palette.text);
       else glyph(g, id === 'mode' ? menu.xr.active ? 'exitvr' : state.input === 'vr' ? 'headset' : 'fullscreen' : icon, w / 2, h / 2, 12, palette.text);
     }, on, { kind: 'plate', noMat: true, depth: 1.68 })));
-  hoverTip(kit, out.find(it => it.key === 'v2-utility-calibrate'), 'Calibrate', { width: 180, height: 52 });
+  hoverTip(kit, out.find(it => it.key === 'v2-utility-calibrate'), 'Recalibrate', { width: 200, height: 52 });
   return out;
 }
 // T-pose figure inside a dashed frame: the calibration pose.
@@ -452,7 +452,7 @@ function settings({ kit, nav }, narrow) {
   const open = route => { homeV2State.panel = 'settings'; nav.go(route, { from: 'home-v2', fromParams: { panel: 'settings' } }); };
   const entries = [
     ['audio', 'Audio', () => open('home-v2-audio')],
-    ['calibrate', 'Calibrate', () => open('home-v2-calibration')],
+    ['calibrate', 'Recalibrate', () => open('home-v2-calibration')],
     ['input', 'Input', () => open('settings-input')],
     ['theme', 'Theme', () => open('home-v2-theme')],
     ['multiplayer', 'Multiplayer', () => open('settings-multiplayer')],
