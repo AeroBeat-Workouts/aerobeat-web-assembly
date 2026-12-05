@@ -375,17 +375,13 @@ async function playlistPreview(selector, id, tab) {
   ok((await part('back'))?.sub === 'My Music', 'preview Back names My Music');
 }
 async function checkBirthdayConfirmation() {
-  ok(Boolean(await part('age-change') && await part('age-confirm') && await part('age-confirm-card')), 'birthday confirmation shows Change and Confirm');
-  const editor = ['heading', 'month-prev', 'month', 'month-next', 'year-dec', 'year-prev', 'year', 'year-next', 'year-inc', 'day-prev', 'day', 'day-next', 'age-continue'];
-  ok((await Promise.all(editor.map(part))).every((p) => p === null), 'birthday confirmation has no editing controls');
-  const expected = await page.evaluate(() => {
-    const p = window.__ml.nav.params, today = new Date();
-    const month = new Date(2000, p.m, 1).toLocaleString('en-US', { month: 'long' });
-    return { date: `${month} ${p.d}, ${p.y}: is your birthday?`, happy: p.m === today.getMonth() && p.d === today.getDate() };
-  });
-  const text = (await part('age-confirm-card'))?.text.join(' ') ?? '';
-  ok(text.includes(expected.date), 'birthday confirmation renders full month, day and year');
-  ok(text.includes('Happy Birthday!') === expected.happy, 'Happy Birthday appears if and only if month/day is today');
+  ok(Boolean(await part('age-confirm-change') && await part('age-confirm-yes') && await part('age-confirm-card')), 'Save shows the inline confirmation with Change and Yes');
+  ok((await part('heading'))?.text.join(' ') === "When's your birthday?" && await part('age-save') === null, 'inline confirmation keeps the birthday screen and replaces Save');
+  ok((await Promise.all(['month-prev', 'month-next', 'year-dec', 'year-prev', 'year-next', 'year-inc', 'day-prev', 'day-next'].map(part))).every(p => p && !p.interactive), 'pickers are locked while confirming');
+  const expected = await page.evaluate(() => { const p = window.__ml.nav.params, t = new Date(); return { date: `Is this date correct? ${new Date(2000, p.m, 1).toLocaleString('en-US', { month: 'long' })} ${p.d}, ${p.y}`, happy: p.m === t.getMonth() && p.d === t.getDate() }; });
+  const text = (await part('age-confirm-card'))?.text ?? [];
+  ok(text[0] === expected.date, 'confirmation asks Is this date correct? with the full entered date');
+  ok(text.includes('Happy birthday!') === expected.happy, 'Happy birthday! appears if and only if the date is today');
 }
 async function birthdayYear(target) {
   const diff = target - Number((await part('year'))?.text[0]);
@@ -614,8 +610,8 @@ await step('signin-account-path', 'signin');
 ok((await part('signin-flat'))?.label === 'Continue to sign up', 'new hosted path offers sign up');
 await step('signin-flat', 'handle');
 await handleAndAvatar();
-await step('age-continue', 'age'); await checkBirthdayConfirmation();
-await step('age-confirm', 'multiplayer-options');
+await step('age-save', 'age'); await checkBirthdayConfirmation();
+await step('age-confirm-yes', 'multiplayer-options');
 ok((await part('multiplayer-cancel'))?.label === 'Edit birthday' && (await part('multiplayer-cancel'))?.interactive, 'signup retains its native Edit birthday return control');
 await step('multiplayer-save', 'weekly-goal');
 await step('weekly-goal-3', 'weekly-goal'); await step('weekly-goal-save', 'setup');
@@ -629,11 +625,11 @@ ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'canceling 
 await step('setup-signin', 'signin'); await step('signin-account-path', 'signin');
 await step('signin-flat', 'handle'); await handleAndAvatar();
 await birthdayYear(await page.evaluate(() => new Date().getFullYear() - 10));
-await step('age-continue', 'age'); await checkBirthdayConfirmation();
+await step('age-save', 'age'); await checkBirthdayConfirmation();
 const under13Before = await page.evaluate(() => ({ log: window.__screenLog.length, birthday: JSON.stringify(window.__ml.state.birthday), goal: window.__ml.weeklyGoalState.days }));
-await step('age-confirm', 'age');
-ok(await page.evaluate(() => window.__ml.nav.params.result === 'under13') && (await part('heading'))?.text.join(' ').includes('accounts are for 13 and over')
-  && (await part('age-guest'))?.interactive && await part('age-confirm') === null && await part('weekly-goal-save') === null,
+await step('age-confirm-yes', 'age');
+ok(await page.evaluate(() => window.__ml.nav.params.result === 'under13') && (await part('heading'))?.text.join(' ').includes('You need to be 13 or older to have an AeroBeat account.') && (await part('age-guest'))?.label === 'Continue as guest'
+  && (await part('age-guest'))?.interactive && await part('age-confirm-yes') === null && await part('weekly-goal-save') === null,
   'under-13 Confirm displays the age block and native guest recovery, not weekly goal or another Confirm');
 ok(await page.evaluate(before => !window.__screenLog.slice(before.log).includes('weekly-goal')
   && JSON.stringify(window.__ml.state.birthday) === before.birthday && window.__ml.weeklyGoalState.days === before.goal, under13Before),
@@ -782,13 +778,15 @@ await step('day-next', 'age');
 ok(Number((await part('day'))?.text[0]) === 29, 'leap century2000 allows February29');
 await step('year-prev', 'age');
 ok(Number((await part('day'))?.text[0]) === 28, 'year change clamps February29 to28 in1999');
-await step('age-continue', 'age'); await checkBirthdayConfirmation();
-await step('age-change', 'age');
-ok(Boolean(await part('year') && await part('age-continue')) && await part('age-confirm') === null, 'Change returns to the birthday editor');
+await birthdayYear(await page.evaluate(() => new Date().getFullYear() - 10));
+await step('age-save', 'age'); await checkBirthdayConfirmation();
+await step('age-confirm-change', 'age');
+ok(Boolean(await part('year') && await part('age-save')) && await part('age-confirm-yes') === null && (await part('year-next'))?.interactive, 'Change returns to the editable birthday picker');
 await step('back', 'home');
 ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'birthday Back resets account creation to guest');
 await guestSignin(); await codeApproved();
-await step('age-continue', 'age'); await checkBirthdayConfirmation();
+await birthdayYear(await page.evaluate(() => new Date().getFullYear() - 10));
+await step('age-save', 'age'); await checkBirthdayConfirmation();
 await step('back', 'home');
 ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'birthday confirmation Back cancels account creation and resets guest');
 await guestSignin(); await codeApproved(false);
@@ -801,13 +799,9 @@ await step('back', 'home');
 ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'avatar Back resets account creation to guest');
 await guestSignin(); await codeApproved();
 await birthdayToday();
-await step('day-next', 'age');
-await step('age-continue', 'age'); await checkBirthdayConfirmation();
-await step('age-change', 'age');
-await step('day-prev', 'age');
-await step('age-continue', 'age'); await checkBirthdayConfirmation();
 const selectedBirthday = await page.evaluate(() => { const p = window.__ml.nav.params; return { m: p.m, d: p.d, y: p.y }; });
-await step('age-confirm', 'multiplayer-options');
+await step('age-save', 'age'); await checkBirthdayConfirmation();
+await step('age-confirm-yes', 'multiplayer-options');
 ok((await part('multiplayer-cancel'))?.label === 'Edit birthday' && (await part('multiplayer-cancel'))?.interactive, 'signup retains its native Edit birthday return control');
 await step('multiplayer-save', 'weekly-goal');
 await step('weekly-goal-3', 'weekly-goal'); await step('weekly-goal-save', 'account');
@@ -820,20 +814,17 @@ ok((await part('account-chip'))?.interactive === true, 'signed-in account chip i
 await step('account-chip', 'account');
 ok(Boolean(await part('account-progress')), 'detailed progress lives in Account');
 await step('account-birthday', 'age');
-await step('age-continue', 'age'); await checkBirthdayConfirmation();
-await step('age-change', 'age');
 await step('day-next', 'age');
-await step('age-continue', 'age'); await checkBirthdayConfirmation();
 await step('back', 'account');
 ok(await page.evaluate(() => window.__ml.state.account === 'free'), 'canceling an existing athlete birthday edit keeps the signed-in account');
 // Saving an eligible birthday edit skips new-account weekly-goal onboarding.
 await step('account-birthday', 'age');
 await birthdayYear(await page.evaluate(() => new Date().getFullYear() - 25));
 await step('day-next', 'age');
-await step('age-continue', 'age'); await checkBirthdayConfirmation();
 const editedBirthday = await page.evaluate(() => { const p = window.__ml.nav.params; return { m: p.m, d: p.d, y: p.y }; });
 const ageEditBefore = await page.evaluate(() => ({ log: window.__screenLog.length, goal: window.__ml.weeklyGoalState.days }));
-await step('age-confirm', 'account');
+await step('age-save', 'age'); await checkBirthdayConfirmation();
+await step('age-confirm-yes', 'account');
 ok(await page.evaluate(birthday => ['m', 'd', 'y'].every(k => window.__ml.state.birthday?.[k] === birthday[k])
   && window.__ml.state.account === 'free', editedBirthday), 'eligible birthday-edit Confirm persists the edited full DOB and signed-in account');
 ok(await page.evaluate(before => !window.__screenLog.slice(before.log).includes('weekly-goal')
@@ -2431,8 +2422,8 @@ await step('v2-top-bar', 'signin');
 await click('signin-account-path'); await settle();
 ok(await page.evaluate(() => window.__ml.nav.params.newAccount === true), 'native Demo selects new-account return');
 await step('signin-flat', 'handle'); await handleAndAvatar();
-await step('age-continue', 'age'); await checkBirthdayConfirmation();
-await step('age-confirm', 'multiplayer-options');
+await step('age-save', 'age'); await checkBirthdayConfirmation();
+await step('age-confirm-yes', 'multiplayer-options');
 ok((await part('multiplayer-cancel'))?.label === 'Edit birthday' && (await part('multiplayer-cancel'))?.interactive, 'signup retains its native Edit birthday return control');
 await step('multiplayer-save', 'weekly-goal');
 await change('weekly-goal-6'); await step('weekly-goal-save', 'home-v2');
