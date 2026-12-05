@@ -1,0 +1,19 @@
+MainPID=0
+ControlGroup=
+Id=aerobeat-engine-signs-71-20261205T041713Z-3247895.service
+ActiveState=inactive
+SubState=dead
+
+Id=aerobeat-engine-signs-71-20261205T041713Z-3247895-stop.timer
+ActiveState=active
+SubState=waiting
+
+MainPID=0
+ControlGroup=
+Id=aerobeat-engine-signs-71-20261205T041713Z-3247895-stop.service
+ActiveState=inactive
+SubState=dead
+Failed to stop aerobeat-engine-signs-71-20261205T041713Z-3247895.service: Unit aerobeat-engine-signs-71-20261205T041713Z-3247895.service not loaded.
+Failed to stop aerobeat-engine-signs-71-20261205T041713Z-3247895-stop.service: Unit aerobeat-engine-signs-71-20261205T041713Z-3247895-stop.service not loaded.
+Failed to reset failed state of unit aerobeat-engine-signs-71-20261205T041713Z-3247895.service: Unit aerobeat-engine-signs-71-20261205T041713Z-3247895.service not loaded.
+Failed to reset failed state of unit aerobeat-engine-signs-71-20261205T041713Z-3247895-stop.service: Unit aerobeat-engine-signs-71-20261205T041713Z-3247895-stop.service not loaded.

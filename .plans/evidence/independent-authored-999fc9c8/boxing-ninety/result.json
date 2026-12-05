@@ -1,0 +1,4413 @@
+{
+  "build": "assembly999fc9c8-sdkE0e7c260-renderer88dab52-other12frozen-private-independent",
+  "profile": "boxing-ninety",
+  "evidence": "PRIVATE approved6b55Hard typed-v3 LOCAL partial consumer proof (boxing-ninety, 8 selected actual typed windows/cuts). Closed service binary import + normal visible VR Start after normal web BeatSaver/manual bootstrap. Original audio/native transport and playing GPU frames under IWER. Not UI package-file import, installed original-row acceptance, scoring/results, physical Quest/knees/C19, webcam, full-circle positive or V6 fidelity.",
+  "kneeScope": "Three producer knee profiles are alternatives, not simultaneous actions. Observe metadata only; native knees remain OFF. No physical knee proof.",
+  "expectedPackageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+  "expectedSha256": "958670ecb0f07232f95e81b93c4843cf94f1ce13a9e62ebd5d8d0041b61aebf6",
+  "errors": [],
+  "warnings": [
+    "[.WebGL-0x1c0017a600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x1c0017a600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x1c0017a600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x1c0017a600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+  ],
+  "requests": [
+    {
+      "url": "http://127.0.0.1:14968/",
+      "method": "GET",
+      "type": "document"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/index-IQ6ycrZ1.js",
+      "method": "GET",
+      "type": "script"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/index-YbUVaQxI.css",
+      "method": "GET",
+      "type": "stylesheet"
+    },
+    {
+      "url": "http://127.0.0.1:14968/private-authored-review-bootstrap.js",
+      "method": "GET",
+      "type": "script"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/gameplay/0.0.13/any-note/outlined-circle-v1.glb",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/gameplay/0.0.13/athlete-marker/sphere-v1.glb",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/gameplay/0.0.13/bomb/urchin-v1.glb",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/gameplay/0.0.13/boxing-glove/boxing-glove-v1.glb",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/gameplay/0.0.13/directional-arrow/rounded-outline-v1.glb",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/gameplay/0.0.13/flow-saber/flow-saber-v1.glb",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/gameplay/0.0.13/guard/outlined-shield-v1.glb",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/gameplay/0.0.13/knee-pad/segmented-lightwrap-v1.glb",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/gameplay/0.0.13/knee-target/hover-shell-strike-v1.glb",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/gameplay/0.0.13/track/blue-glass-v1.glb",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/gameplay/0.0.13/wall/red-glass-v1.glb",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/environments/alpine-river-valley-photosphere/1.0.0/alpine-river-valley-photosphere.jpg",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/musical-variants.json",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "https://api.beatsaver.com/maps/id/15e09",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "https://r2cdn.beatsaver.com/83257b769e0a8e00f607a88438ed6e4f1ae83b18.zip",
+      "method": "GET",
+      "type": "fetch"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/conversion-worker-BaI5O3pL.js",
+      "method": "GET",
+      "type": "script"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/conversion-worker-BaI5O3pL.js",
+      "method": "GET",
+      "type": "script"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/conversion-worker-BaI5O3pL.js",
+      "method": "GET",
+      "type": "script"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/conversion-worker-BaI5O3pL.js",
+      "method": "GET",
+      "type": "script"
+    },
+    {
+      "url": "http://127.0.0.1:14968/assets/conversion-worker-BaI5O3pL.js",
+      "method": "GET",
+      "type": "script"
+    }
+  ],
+  "failedResponses": [],
+  "failedRequests": [],
+  "captures": [
+    {
+      "index": 0,
+      "cue": {
+        "id": "ninety:section:section-0001",
+        "kind": "right",
+        "startMs": 2975.5813953488373,
+        "endMs": 3575.5813953488373
+      },
+      "target": 3275.5813953488373,
+      "snapshot": {
+        "lastError": null,
+        "session": {
+          "schema": "aerobeat/gameplay_session_snapshot",
+          "version": 2,
+          "sessionId": "session-8ab323c47005a4d5",
+          "state": "paused_manual",
+          "purpose": "play",
+          "timestampMs": 17321.5,
+          "timelinePositionMs": 3276,
+          "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "calibrationId": "xr-play-calibration:3:1",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "ranked": true,
+          "pauseReason": "transport"
+        },
+        "mode": null,
+        "heading": {
+          "variant": "ninety",
+          "currentState": {
+            "clockPosition": 12,
+            "headingDegrees": 0
+          },
+          "cursor": 0,
+          "segmentStartMs": 0,
+          "nextTransition": {
+            "authoredBeat": 10.25,
+            "cueTimeMs": 2975.5813953488373,
+            "cutTimeMs": 3575.5813953488373,
+            "id": "ninety:section:section-0001",
+            "sourceCandidateId": "section-0001",
+            "sourceCandidateKind": "section",
+            "state": {
+              "clockPosition": 1,
+              "headingDegrees": 30
+            }
+          }
+        },
+        "selectedVariant": {
+          "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "mode": "boxing",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "modifierIds": [],
+          "ranked": true,
+          "localOnly": false,
+          "mapHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+          },
+          "scoreIdentityHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+          },
+          "provenance": {
+            "schema": "aerobeat/runtime_variant_provenance",
+            "version": 1,
+            "kind": "authored",
+            "baseVariantId": null,
+            "requestedModifierIds": [],
+            "effectiveModifierIds": []
+          }
+        },
+        "audio": {
+          "contextTimeSeconds": 0.4266666666666667,
+          "positionSeconds": 3.276,
+          "durationSeconds": 270.7594375,
+          "progress": 0.012099301247809691,
+          "playing": false
+        },
+        "modelNowMs": 3276,
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "sign": {
+          "enabled": true,
+          "active": {
+            "cue": {
+              "id": "ninety:section:section-0001",
+              "kind": "right",
+              "startMs": 2975.5813953488373,
+              "endMs": 3575.5813953488373
+            },
+            "phase": 0.5006976744186045,
+            "elapsedMs": 300.4186046511627
+          },
+          "parent": "aero-gameplay-lane"
+        }
+      },
+      "live": {
+        "width": 1280,
+        "height": 720,
+        "snapshot": {
+          "lastError": null,
+          "session": {
+            "schema": "aerobeat/gameplay_session_snapshot",
+            "version": 2,
+            "sessionId": "session-8ab323c47005a4d5",
+            "state": "playing",
+            "purpose": "play",
+            "timestampMs": 21004.5,
+            "timelinePositionMs": 3276,
+            "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+            "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "calibrationId": "xr-play-calibration:3:1",
+            "rulesetId": "boxing_collider_vr_v1",
+            "recipeId": null,
+            "ranked": true,
+            "pauseReason": null
+          },
+          "mode": null,
+          "heading": {
+            "variant": "ninety",
+            "currentState": {
+              "clockPosition": 12,
+              "headingDegrees": 0
+            },
+            "cursor": 0,
+            "segmentStartMs": 0,
+            "nextTransition": {
+              "authoredBeat": 10.25,
+              "cueTimeMs": 2975.5813953488373,
+              "cutTimeMs": 3575.5813953488373,
+              "id": "ninety:section:section-0001",
+              "sourceCandidateId": "section-0001",
+              "sourceCandidateKind": "section",
+              "state": {
+                "clockPosition": 1,
+                "headingDegrees": 30
+              }
+            }
+          },
+          "selectedVariant": {
+            "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "mode": "boxing",
+            "rulesetId": "boxing_collider_vr_v1",
+            "recipeId": null,
+            "modifierIds": [],
+            "ranked": true,
+            "localOnly": false,
+            "mapHash": {
+              "schema": "aerobeat/content_hash",
+              "version": 1,
+              "algorithm": "sha256",
+              "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+            },
+            "scoreIdentityHash": {
+              "schema": "aerobeat/content_hash",
+              "version": 1,
+              "algorithm": "sha256",
+              "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+            },
+            "provenance": {
+              "schema": "aerobeat/runtime_variant_provenance",
+              "version": 1,
+              "kind": "authored",
+              "baseVariantId": null,
+              "requestedModifierIds": [],
+              "effectiveModifierIds": []
+            }
+          },
+          "audio": {
+            "contextTimeSeconds": 0.45866666666666667,
+            "positionSeconds": 3.276,
+            "durationSeconds": 270.7594375,
+            "progress": 0.012099301247809691,
+            "playing": true
+          },
+          "modelNowMs": 3276,
+          "presentation": "boxing_collider",
+          "equipmentModes": [
+            "boxing",
+            "boxing"
+          ],
+          "laneYaw": 0,
+          "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+          "hud": {
+            "enabled": true,
+            "parent": "aero-gameplay-lane",
+            "text": "normal\nScore 0\nCombo 0 x1",
+            "viewport": {
+              "width": 1280,
+              "height": 720
+            },
+            "bounds": {
+              "left": 527.4999979770705,
+              "right": 752.5000020229288,
+              "top": 272.81252397299744,
+              "bottom": 357.18752073547836
+            },
+            "facingCamera": 4.200219392776493
+          },
+          "sign": {
+            "enabled": true,
+            "active": {
+              "cue": {
+                "id": "ninety:section:section-0001",
+                "kind": "right",
+                "startMs": 2975.5813953488373,
+                "endMs": 3575.5813953488373
+              },
+              "phase": 0.5006976744186045,
+              "elapsedMs": 300.4186046511627
+            },
+            "parent": "aero-gameplay-lane"
+          }
+        }
+      },
+      "png": "/home/derrick/aerobeat-engine-signs-71-20261205T040840Z-3241847/native/01-right-playing-gpu.png",
+      "after": {
+        "lastError": null,
+        "session": {
+          "schema": "aerobeat/gameplay_session_snapshot",
+          "version": 2,
+          "sessionId": "session-8ab323c47005a4d5",
+          "state": "paused_manual",
+          "purpose": "play",
+          "timestampMs": 21395.39999961853,
+          "timelinePositionMs": 3577,
+          "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "calibrationId": "xr-play-calibration:3:1",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "ranked": true,
+          "pauseReason": "transport"
+        },
+        "mode": null,
+        "heading": {
+          "variant": "ninety",
+          "currentState": {
+            "clockPosition": 1,
+            "headingDegrees": 30
+          },
+          "cursor": 1,
+          "segmentStartMs": 3575.5813953488373,
+          "nextTransition": {
+            "authoredBeat": 40.75,
+            "cueTimeMs": 13615.116279069767,
+            "cutTimeMs": 14215.116279069767,
+            "id": "ninety:section:section-0003",
+            "sourceCandidateId": "section-0003",
+            "sourceCandidateKind": "section",
+            "state": {
+              "clockPosition": 2,
+              "headingDegrees": 60
+            }
+          }
+        },
+        "selectedVariant": {
+          "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "mode": "boxing",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "modifierIds": [],
+          "ranked": true,
+          "localOnly": false,
+          "mapHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+          },
+          "scoreIdentityHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+          },
+          "provenance": {
+            "schema": "aerobeat/runtime_variant_provenance",
+            "version": 1,
+            "kind": "authored",
+            "baseVariantId": null,
+            "requestedModifierIds": [],
+            "effectiveModifierIds": []
+          }
+        },
+        "audio": {
+          "contextTimeSeconds": 0.8533333333333334,
+          "positionSeconds": 3.577,
+          "durationSeconds": 270.7594375,
+          "progress": 0.013210989182971693,
+          "playing": false
+        },
+        "modelNowMs": 3577,
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": -29.999999999999996,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "sign": {
+          "enabled": false,
+          "active": null,
+          "parent": "aero-gameplay-lane"
+        }
+      }
+    },
+    {
+      "index": 1,
+      "cue": {
+        "id": "ninety:section:section-0003",
+        "kind": "right",
+        "startMs": 13615.116279069767,
+        "endMs": 14215.116279069767
+      },
+      "target": 13915.116279069767,
+      "snapshot": {
+        "lastError": null,
+        "session": {
+          "schema": "aerobeat/gameplay_session_snapshot",
+          "version": 2,
+          "sessionId": "session-8ab323c47005a4d5",
+          "state": "paused_manual",
+          "purpose": "play",
+          "timestampMs": 21395.39999961853,
+          "timelinePositionMs": 13915,
+          "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "calibrationId": "xr-play-calibration:3:1",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "ranked": true,
+          "pauseReason": "transport"
+        },
+        "mode": null,
+        "heading": {
+          "variant": "ninety",
+          "currentState": {
+            "clockPosition": 1,
+            "headingDegrees": 30
+          },
+          "cursor": 1,
+          "segmentStartMs": 3575.5813953488373,
+          "nextTransition": {
+            "authoredBeat": 40.75,
+            "cueTimeMs": 13615.116279069767,
+            "cutTimeMs": 14215.116279069767,
+            "id": "ninety:section:section-0003",
+            "sourceCandidateId": "section-0003",
+            "sourceCandidateKind": "section",
+            "state": {
+              "clockPosition": 2,
+              "headingDegrees": 60
+            }
+          }
+        },
+        "selectedVariant": {
+          "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "mode": "boxing",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "modifierIds": [],
+          "ranked": true,
+          "localOnly": false,
+          "mapHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+          },
+          "scoreIdentityHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+          },
+          "provenance": {
+            "schema": "aerobeat/runtime_variant_provenance",
+            "version": 1,
+            "kind": "authored",
+            "baseVariantId": null,
+            "requestedModifierIds": [],
+            "effectiveModifierIds": []
+          }
+        },
+        "audio": {
+          "contextTimeSeconds": 0.8533333333333334,
+          "positionSeconds": 13.915,
+          "durationSeconds": 270.7594375,
+          "progress": 0.051392483779997514,
+          "playing": false
+        },
+        "modelNowMs": 13915,
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": -29.999999999999996,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "sign": {
+          "enabled": true,
+          "active": {
+            "cue": {
+              "id": "ninety:section:section-0003",
+              "kind": "right",
+              "startMs": 13615.116279069767,
+              "endMs": 14215.116279069767
+            },
+            "phase": 0.499806201550388,
+            "elapsedMs": 299.8837209302328
+          },
+          "parent": "aero-gameplay-lane"
+        }
+      },
+      "live": {
+        "width": 1280,
+        "height": 720,
+        "snapshot": {
+          "lastError": null,
+          "session": {
+            "schema": "aerobeat/gameplay_session_snapshot",
+            "version": 2,
+            "sessionId": "session-8ab323c47005a4d5",
+            "state": "playing",
+            "purpose": "play",
+            "timestampMs": 25393.29999923706,
+            "timelinePositionMs": 13915,
+            "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+            "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "calibrationId": "xr-play-calibration:3:1",
+            "rulesetId": "boxing_collider_vr_v1",
+            "recipeId": null,
+            "ranked": true,
+            "pauseReason": null
+          },
+          "mode": null,
+          "heading": {
+            "variant": "ninety",
+            "currentState": {
+              "clockPosition": 1,
+              "headingDegrees": 30
+            },
+            "cursor": 1,
+            "segmentStartMs": 3575.5813953488373,
+            "nextTransition": {
+              "authoredBeat": 40.75,
+              "cueTimeMs": 13615.116279069767,
+              "cutTimeMs": 14215.116279069767,
+              "id": "ninety:section:section-0003",
+              "sourceCandidateId": "section-0003",
+              "sourceCandidateKind": "section",
+              "state": {
+                "clockPosition": 2,
+                "headingDegrees": 60
+              }
+            }
+          },
+          "selectedVariant": {
+            "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "mode": "boxing",
+            "rulesetId": "boxing_collider_vr_v1",
+            "recipeId": null,
+            "modifierIds": [],
+            "ranked": true,
+            "localOnly": false,
+            "mapHash": {
+              "schema": "aerobeat/content_hash",
+              "version": 1,
+              "algorithm": "sha256",
+              "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+            },
+            "scoreIdentityHash": {
+              "schema": "aerobeat/content_hash",
+              "version": 1,
+              "algorithm": "sha256",
+              "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+            },
+            "provenance": {
+              "schema": "aerobeat/runtime_variant_provenance",
+              "version": 1,
+              "kind": "authored",
+              "baseVariantId": null,
+              "requestedModifierIds": [],
+              "effectiveModifierIds": []
+            }
+          },
+          "audio": {
+            "contextTimeSeconds": 0.8853333333333333,
+            "positionSeconds": 13.915,
+            "durationSeconds": 270.7594375,
+            "progress": 0.051392483779997514,
+            "playing": true
+          },
+          "modelNowMs": 13915,
+          "presentation": "boxing_collider",
+          "equipmentModes": [
+            "boxing",
+            "boxing"
+          ],
+          "laneYaw": -29.999999999999996,
+          "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+          "hud": {
+            "enabled": true,
+            "parent": "aero-gameplay-lane",
+            "text": "normal\nScore 0\nCombo 0 x1",
+            "viewport": {
+              "width": 1280,
+              "height": 720
+            },
+            "bounds": {
+              "left": 527.4999983230874,
+              "right": 752.4999793116851,
+              "top": 272.81253023122906,
+              "bottom": 357.1875209419914
+            },
+            "facingCamera": 4.200219459893182
+          },
+          "sign": {
+            "enabled": true,
+            "active": {
+              "cue": {
+                "id": "ninety:section:section-0003",
+                "kind": "right",
+                "startMs": 13615.116279069767,
+                "endMs": 14215.116279069767
+              },
+              "phase": 0.499806201550388,
+              "elapsedMs": 299.8837209302328
+            },
+            "parent": "aero-gameplay-lane"
+          }
+        }
+      },
+      "png": "/home/derrick/aerobeat-engine-signs-71-20261205T040840Z-3241847/native/02-right-playing-gpu.png",
+      "after": {
+        "lastError": null,
+        "session": {
+          "schema": "aerobeat/gameplay_session_snapshot",
+          "version": 2,
+          "sessionId": "session-8ab323c47005a4d5",
+          "state": "paused_manual",
+          "purpose": "play",
+          "timestampMs": 25825.79999923706,
+          "timelinePositionMs": 14216,
+          "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "calibrationId": "xr-play-calibration:3:1",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "ranked": true,
+          "pauseReason": "transport"
+        },
+        "mode": null,
+        "heading": {
+          "variant": "ninety",
+          "currentState": {
+            "clockPosition": 2,
+            "headingDegrees": 60
+          },
+          "cursor": 2,
+          "segmentStartMs": 14215.116279069767,
+          "nextTransition": {
+            "authoredBeat": 76.5,
+            "cueTimeMs": 26086.04651162791,
+            "cutTimeMs": 26686.04651162791,
+            "id": "ninety:section:section-0004",
+            "sourceCandidateId": "section-0004",
+            "sourceCandidateKind": "section",
+            "state": {
+              "clockPosition": 1,
+              "headingDegrees": 30
+            }
+          }
+        },
+        "selectedVariant": {
+          "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "mode": "boxing",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "modifierIds": [],
+          "ranked": true,
+          "localOnly": false,
+          "mapHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+          },
+          "scoreIdentityHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+          },
+          "provenance": {
+            "schema": "aerobeat/runtime_variant_provenance",
+            "version": 1,
+            "kind": "authored",
+            "baseVariantId": null,
+            "requestedModifierIds": [],
+            "effectiveModifierIds": []
+          }
+        },
+        "audio": {
+          "contextTimeSeconds": 1.3226666666666667,
+          "positionSeconds": 14.216,
+          "durationSeconds": 270.7594375,
+          "progress": 0.05250417171515951,
+          "playing": false
+        },
+        "modelNowMs": 14216,
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": -59.99999999999999,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "sign": {
+          "enabled": false,
+          "active": null,
+          "parent": "aero-gameplay-lane"
+        }
+      }
+    },
+    {
+      "index": 2,
+      "cue": {
+        "id": "ninety:section:section-0004",
+        "kind": "left",
+        "startMs": 26086.04651162791,
+        "endMs": 26686.04651162791
+      },
+      "target": 26386.04651162791,
+      "snapshot": {
+        "lastError": null,
+        "session": {
+          "schema": "aerobeat/gameplay_session_snapshot",
+          "version": 2,
+          "sessionId": "session-8ab323c47005a4d5",
+          "state": "paused_manual",
+          "purpose": "play",
+          "timestampMs": 25825.79999923706,
+          "timelinePositionMs": 26386,
+          "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "calibrationId": "xr-play-calibration:3:1",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "ranked": true,
+          "pauseReason": "transport"
+        },
+        "mode": null,
+        "heading": {
+          "variant": "ninety",
+          "currentState": {
+            "clockPosition": 2,
+            "headingDegrees": 60
+          },
+          "cursor": 2,
+          "segmentStartMs": 14215.116279069767,
+          "nextTransition": {
+            "authoredBeat": 76.5,
+            "cueTimeMs": 26086.04651162791,
+            "cutTimeMs": 26686.04651162791,
+            "id": "ninety:section:section-0004",
+            "sourceCandidateId": "section-0004",
+            "sourceCandidateKind": "section",
+            "state": {
+              "clockPosition": 1,
+              "headingDegrees": 30
+            }
+          }
+        },
+        "selectedVariant": {
+          "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "mode": "boxing",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "modifierIds": [],
+          "ranked": true,
+          "localOnly": false,
+          "mapHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+          },
+          "scoreIdentityHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+          },
+          "provenance": {
+            "schema": "aerobeat/runtime_variant_provenance",
+            "version": 1,
+            "kind": "authored",
+            "baseVariantId": null,
+            "requestedModifierIds": [],
+            "effectiveModifierIds": []
+          }
+        },
+        "audio": {
+          "contextTimeSeconds": 1.3226666666666667,
+          "positionSeconds": 26.386,
+          "durationSeconds": 270.7594375,
+          "progress": 0.09745182012353679,
+          "playing": false
+        },
+        "modelNowMs": 26386,
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": -59.99999999999999,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "sign": {
+          "enabled": true,
+          "active": {
+            "cue": {
+              "id": "ninety:section:section-0004",
+              "kind": "left",
+              "startMs": 26086.04651162791,
+              "endMs": 26686.04651162791
+            },
+            "phase": 0.49992248062015276,
+            "elapsedMs": 299.95348837209167
+          },
+          "parent": "aero-gameplay-lane"
+        }
+      },
+      "live": {
+        "width": 1280,
+        "height": 720,
+        "snapshot": {
+          "lastError": null,
+          "session": {
+            "schema": "aerobeat/gameplay_session_snapshot",
+            "version": 2,
+            "sessionId": "session-8ab323c47005a4d5",
+            "state": "playing",
+            "purpose": "play",
+            "timestampMs": 29759.099999427795,
+            "timelinePositionMs": 26386,
+            "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+            "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "calibrationId": "xr-play-calibration:3:1",
+            "rulesetId": "boxing_collider_vr_v1",
+            "recipeId": null,
+            "ranked": true,
+            "pauseReason": null
+          },
+          "mode": null,
+          "heading": {
+            "variant": "ninety",
+            "currentState": {
+              "clockPosition": 2,
+              "headingDegrees": 60
+            },
+            "cursor": 2,
+            "segmentStartMs": 14215.116279069767,
+            "nextTransition": {
+              "authoredBeat": 76.5,
+              "cueTimeMs": 26086.04651162791,
+              "cutTimeMs": 26686.04651162791,
+              "id": "ninety:section:section-0004",
+              "sourceCandidateId": "section-0004",
+              "sourceCandidateKind": "section",
+              "state": {
+                "clockPosition": 1,
+                "headingDegrees": 30
+              }
+            }
+          },
+          "selectedVariant": {
+            "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "mode": "boxing",
+            "rulesetId": "boxing_collider_vr_v1",
+            "recipeId": null,
+            "modifierIds": [],
+            "ranked": true,
+            "localOnly": false,
+            "mapHash": {
+              "schema": "aerobeat/content_hash",
+              "version": 1,
+              "algorithm": "sha256",
+              "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+            },
+            "scoreIdentityHash": {
+              "schema": "aerobeat/content_hash",
+              "version": 1,
+              "algorithm": "sha256",
+              "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+            },
+            "provenance": {
+              "schema": "aerobeat/runtime_variant_provenance",
+              "version": 1,
+              "kind": "authored",
+              "baseVariantId": null,
+              "requestedModifierIds": [],
+              "effectiveModifierIds": []
+            }
+          },
+          "audio": {
+            "contextTimeSeconds": 1.3653333333333333,
+            "positionSeconds": 26.396666666666665,
+            "durationSeconds": 270.7594375,
+            "progress": 0.09749121548779502,
+            "playing": true
+          },
+          "modelNowMs": 26386,
+          "presentation": "boxing_collider",
+          "equipmentModes": [
+            "boxing",
+            "boxing"
+          ],
+          "laneYaw": -59.99999999999999,
+          "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+          "hud": {
+            "enabled": true,
+            "parent": "aero-gameplay-lane",
+            "text": "normal\nScore 0\nCombo 0 x1",
+            "viewport": {
+              "width": 1280,
+              "height": 720
+            },
+            "bounds": {
+              "left": 527.5000114692962,
+              "right": 752.5000096740677,
+              "top": 272.81252377363256,
+              "bottom": 357.18752073435905
+            },
+            "facingCamera": 4.200219387259622
+          },
+          "sign": {
+            "enabled": true,
+            "active": {
+              "cue": {
+                "id": "ninety:section:section-0004",
+                "kind": "left",
+                "startMs": 26086.04651162791,
+                "endMs": 26686.04651162791
+              },
+              "phase": 0.49992248062015276,
+              "elapsedMs": 299.95348837209167
+            },
+            "parent": "aero-gameplay-lane"
+          }
+        }
+      },
+      "png": "/home/derrick/aerobeat-engine-signs-71-20261205T040840Z-3241847/native/03-left-playing-gpu.png",
+      "after": {
+        "lastError": null,
+        "session": {
+          "schema": "aerobeat/gameplay_session_snapshot",
+          "version": 2,
+          "sessionId": "session-8ab323c47005a4d5",
+          "state": "paused_manual",
+          "purpose": "play",
+          "timestampMs": 30127.599999427795,
+          "timelinePositionMs": 26687,
+          "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "calibrationId": "xr-play-calibration:3:1",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "ranked": true,
+          "pauseReason": "transport"
+        },
+        "mode": null,
+        "heading": {
+          "variant": "ninety",
+          "currentState": {
+            "clockPosition": 1,
+            "headingDegrees": 30
+          },
+          "cursor": 3,
+          "segmentStartMs": 26686.04651162791,
+          "nextTransition": {
+            "authoredBeat": 104.75,
+            "cueTimeMs": 35940.6976744186,
+            "cutTimeMs": 36540.6976744186,
+            "id": "ninety:section:section-0005",
+            "sourceCandidateId": "section-0005",
+            "sourceCandidateKind": "section",
+            "state": {
+              "clockPosition": 12,
+              "headingDegrees": 0
+            }
+          }
+        },
+        "selectedVariant": {
+          "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "mode": "boxing",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "modifierIds": [],
+          "ranked": true,
+          "localOnly": false,
+          "mapHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+          },
+          "scoreIdentityHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+          },
+          "provenance": {
+            "schema": "aerobeat/runtime_variant_provenance",
+            "version": 1,
+            "kind": "authored",
+            "baseVariantId": null,
+            "requestedModifierIds": [],
+            "effectiveModifierIds": []
+          }
+        },
+        "audio": {
+          "contextTimeSeconds": 1.728,
+          "positionSeconds": 26.687,
+          "durationSeconds": 270.7594375,
+          "progress": 0.09856350805869879,
+          "playing": false
+        },
+        "modelNowMs": 26687,
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": -29.999999999999996,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "sign": {
+          "enabled": false,
+          "active": null,
+          "parent": "aero-gameplay-lane"
+        }
+      }
+    },
+    {
+      "index": 3,
+      "cue": {
+        "id": "ninety:section:section-0005",
+        "kind": "left",
+        "startMs": 35940.6976744186,
+        "endMs": 36540.6976744186
+      },
+      "target": 36240.6976744186,
+      "snapshot": {
+        "lastError": null,
+        "session": {
+          "schema": "aerobeat/gameplay_session_snapshot",
+          "version": 2,
+          "sessionId": "session-8ab323c47005a4d5",
+          "state": "paused_manual",
+          "purpose": "play",
+          "timestampMs": 30127.599999427795,
+          "timelinePositionMs": 36241,
+          "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "calibrationId": "xr-play-calibration:3:1",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "ranked": true,
+          "pauseReason": "transport"
+        },
+        "mode": null,
+        "heading": {
+          "variant": "ninety",
+          "currentState": {
+            "clockPosition": 1,
+            "headingDegrees": 30
+          },
+          "cursor": 3,
+          "segmentStartMs": 26686.04651162791,
+          "nextTransition": {
+            "authoredBeat": 104.75,
+            "cueTimeMs": 35940.6976744186,
+            "cutTimeMs": 36540.6976744186,
+            "id": "ninety:section:section-0005",
+            "sourceCandidateId": "section-0005",
+            "sourceCandidateKind": "section",
+            "state": {
+              "clockPosition": 12,
+              "headingDegrees": 0
+            }
+          }
+        },
+        "selectedVariant": {
+          "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "mode": "boxing",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "modifierIds": [],
+          "ranked": true,
+          "localOnly": false,
+          "mapHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+          },
+          "scoreIdentityHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+          },
+          "provenance": {
+            "schema": "aerobeat/runtime_variant_provenance",
+            "version": 1,
+            "kind": "authored",
+            "baseVariantId": null,
+            "requestedModifierIds": [],
+            "effectiveModifierIds": []
+          }
+        },
+        "audio": {
+          "contextTimeSeconds": 1.728,
+          "positionSeconds": 36.241,
+          "durationSeconds": 270.7594375,
+          "progress": 0.13384944338274452,
+          "playing": false
+        },
+        "modelNowMs": 36241,
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": -29.999999999999996,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "sign": {
+          "enabled": true,
+          "active": {
+            "cue": {
+              "id": "ninety:section:section-0005",
+              "kind": "left",
+              "startMs": 35940.6976744186,
+              "endMs": 36540.6976744186
+            },
+            "phase": 0.5005038759689948,
+            "elapsedMs": 300.3023255813969
+          },
+          "parent": "aero-gameplay-lane"
+        }
+      },
+      "live": {
+        "width": 1280,
+        "height": 720,
+        "snapshot": {
+          "lastError": null,
+          "session": {
+            "schema": "aerobeat/gameplay_session_snapshot",
+            "version": 2,
+            "sessionId": "session-8ab323c47005a4d5",
+            "state": "playing",
+            "purpose": "play",
+            "timestampMs": 34080.39999961853,
+            "timelinePositionMs": 36251.666666666664,
+            "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+            "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "calibrationId": "xr-play-calibration:3:1",
+            "rulesetId": "boxing_collider_vr_v1",
+            "recipeId": null,
+            "ranked": true,
+            "pauseReason": null
+          },
+          "mode": null,
+          "heading": {
+            "variant": "ninety",
+            "currentState": {
+              "clockPosition": 1,
+              "headingDegrees": 30
+            },
+            "cursor": 3,
+            "segmentStartMs": 26686.04651162791,
+            "nextTransition": {
+              "authoredBeat": 104.75,
+              "cueTimeMs": 35940.6976744186,
+              "cutTimeMs": 36540.6976744186,
+              "id": "ninety:section:section-0005",
+              "sourceCandidateId": "section-0005",
+              "sourceCandidateKind": "section",
+              "state": {
+                "clockPosition": 12,
+                "headingDegrees": 0
+              }
+            }
+          },
+          "selectedVariant": {
+            "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "mode": "boxing",
+            "rulesetId": "boxing_collider_vr_v1",
+            "recipeId": null,
+            "modifierIds": [],
+            "ranked": true,
+            "localOnly": false,
+            "mapHash": {
+              "schema": "aerobeat/content_hash",
+              "version": 1,
+              "algorithm": "sha256",
+              "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+            },
+            "scoreIdentityHash": {
+              "schema": "aerobeat/content_hash",
+              "version": 1,
+              "algorithm": "sha256",
+              "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+            },
+            "provenance": {
+              "schema": "aerobeat/runtime_variant_provenance",
+              "version": 1,
+              "kind": "authored",
+              "baseVariantId": null,
+              "requestedModifierIds": [],
+              "effectiveModifierIds": []
+            }
+          },
+          "audio": {
+            "contextTimeSeconds": 1.7706666666666666,
+            "positionSeconds": 36.251666666666665,
+            "durationSeconds": 270.7594375,
+            "progress": 0.13388883874700275,
+            "playing": true
+          },
+          "modelNowMs": 36251.666666666664,
+          "presentation": "boxing_collider",
+          "equipmentModes": [
+            "boxing",
+            "boxing"
+          ],
+          "laneYaw": -29.999999999999996,
+          "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+          "hud": {
+            "enabled": true,
+            "parent": "aero-gameplay-lane",
+            "text": "normal\nScore 0\nCombo 0 x1",
+            "viewport": {
+              "width": 1280,
+              "height": 720
+            },
+            "bounds": {
+              "left": 527.4999983230874,
+              "right": 752.4999793116851,
+              "top": 272.81253023122906,
+              "bottom": 357.1875209419914
+            },
+            "facingCamera": 4.200219459893182
+          },
+          "sign": {
+            "enabled": true,
+            "active": {
+              "cue": {
+                "id": "ninety:section:section-0005",
+                "kind": "left",
+                "startMs": 35940.6976744186,
+                "endMs": 36540.6976744186
+              },
+              "phase": 0.5182816537467685,
+              "elapsedMs": 310.9689922480611
+            },
+            "parent": "aero-gameplay-lane"
+          }
+        }
+      },
+      "png": "/home/derrick/aerobeat-engine-signs-71-20261205T040840Z-3241847/native/04-left-playing-gpu.png",
+      "after": {
+        "lastError": null,
+        "session": {
+          "schema": "aerobeat/gameplay_session_snapshot",
+          "version": 2,
+          "sessionId": "session-8ab323c47005a4d5",
+          "state": "paused_manual",
+          "purpose": "play",
+          "timestampMs": 34428.79999923706,
+          "timelinePositionMs": 36542,
+          "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "calibrationId": "xr-play-calibration:3:1",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "ranked": true,
+          "pauseReason": "transport"
+        },
+        "mode": null,
+        "heading": {
+          "variant": "ninety",
+          "currentState": {
+            "clockPosition": 12,
+            "headingDegrees": 0
+          },
+          "cursor": 4,
+          "segmentStartMs": 36540.6976744186,
+          "nextTransition": {
+            "authoredBeat": 154,
+            "cueTimeMs": 53120.93023255814,
+            "cutTimeMs": 53720.93023255814,
+            "id": "ninety:section:section-0007",
+            "sourceCandidateId": "section-0007",
+            "sourceCandidateKind": "section",
+            "state": {
+              "clockPosition": 11,
+              "headingDegrees": 330
+            }
+          }
+        },
+        "selectedVariant": {
+          "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "mode": "boxing",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "modifierIds": [],
+          "ranked": true,
+          "localOnly": false,
+          "mapHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+          },
+          "scoreIdentityHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+          },
+          "provenance": {
+            "schema": "aerobeat/runtime_variant_provenance",
+            "version": 1,
+            "kind": "authored",
+            "baseVariantId": null,
+            "requestedModifierIds": [],
+            "effectiveModifierIds": []
+          }
+        },
+        "audio": {
+          "contextTimeSeconds": 2.112,
+          "positionSeconds": 36.542,
+          "durationSeconds": 270.7594375,
+          "progress": 0.13496113131790652,
+          "playing": false
+        },
+        "modelNowMs": 36542,
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "sign": {
+          "enabled": false,
+          "active": null,
+          "parent": "aero-gameplay-lane"
+        }
+      }
+    },
+    {
+      "index": 4,
+      "cue": {
+        "id": "ninety:section:section-0007",
+        "kind": "left",
+        "startMs": 53120.93023255814,
+        "endMs": 53720.93023255814
+      },
+      "target": 53420.93023255814,
+      "snapshot": {
+        "lastError": null,
+        "session": {
+          "schema": "aerobeat/gameplay_session_snapshot",
+          "version": 2,
+          "sessionId": "session-8ab323c47005a4d5",
+          "state": "paused_manual",
+          "purpose": "play",
+          "timestampMs": 34428.79999923706,
+          "timelinePositionMs": 53421,
+          "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "calibrationId": "xr-play-calibration:3:1",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "ranked": true,
+          "pauseReason": "transport"
+        },
+        "mode": null,
+        "heading": {
+          "variant": "ninety",
+          "currentState": {
+            "clockPosition": 12,
+            "headingDegrees": 0
+          },
+          "cursor": 4,
+          "segmentStartMs": 36540.6976744186,
+          "nextTransition": {
+            "authoredBeat": 154,
+            "cueTimeMs": 53120.93023255814,
+            "cutTimeMs": 53720.93023255814,
+            "id": "ninety:section:section-0007",
+            "sourceCandidateId": "section-0007",
+            "sourceCandidateKind": "section",
+            "state": {
+              "clockPosition": 11,
+              "headingDegrees": 330
+            }
+          }
+        },
+        "selectedVariant": {
+          "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "mode": "boxing",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "modifierIds": [],
+          "ranked": true,
+          "localOnly": false,
+          "mapHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+          },
+          "scoreIdentityHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+          },
+          "provenance": {
+            "schema": "aerobeat/runtime_variant_provenance",
+            "version": 1,
+            "kind": "authored",
+            "baseVariantId": null,
+            "requestedModifierIds": [],
+            "effectiveModifierIds": []
+          }
+        },
+        "audio": {
+          "contextTimeSeconds": 2.112,
+          "positionSeconds": 53.421,
+          "durationSeconds": 270.7594375,
+          "progress": 0.19730060194116042,
+          "playing": false
+        },
+        "modelNowMs": 53421,
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "sign": {
+          "enabled": true,
+          "active": {
+            "cue": {
+              "id": "ninety:section:section-0007",
+              "kind": "left",
+              "startMs": 53120.93023255814,
+              "endMs": 53720.93023255814
+            },
+            "phase": 0.5001162790697709,
+            "elapsedMs": 300.0697674418625
+          },
+          "parent": "aero-gameplay-lane"
+        }
+      },
+      "live": {
+        "width": 1280,
+        "height": 720,
+        "snapshot": {
+          "lastError": null,
+          "session": {
+            "schema": "aerobeat/gameplay_session_snapshot",
+            "version": 2,
+            "sessionId": "session-8ab323c47005a4d5",
+            "state": "playing",
+            "purpose": "play",
+            "timestampMs": 38314.79999923706,
+            "timelinePositionMs": 53421,
+            "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+            "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "calibrationId": "xr-play-calibration:3:1",
+            "rulesetId": "boxing_collider_vr_v1",
+            "recipeId": null,
+            "ranked": true,
+            "pauseReason": null
+          },
+          "mode": null,
+          "heading": {
+            "variant": "ninety",
+            "currentState": {
+              "clockPosition": 12,
+              "headingDegrees": 0
+            },
+            "cursor": 4,
+            "segmentStartMs": 36540.6976744186,
+            "nextTransition": {
+              "authoredBeat": 154,
+              "cueTimeMs": 53120.93023255814,
+              "cutTimeMs": 53720.93023255814,
+              "id": "ninety:section:section-0007",
+              "sourceCandidateId": "section-0007",
+              "sourceCandidateKind": "section",
+              "state": {
+                "clockPosition": 11,
+                "headingDegrees": 330
+              }
+            }
+          },
+          "selectedVariant": {
+            "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "mode": "boxing",
+            "rulesetId": "boxing_collider_vr_v1",
+            "recipeId": null,
+            "modifierIds": [],
+            "ranked": true,
+            "localOnly": false,
+            "mapHash": {
+              "schema": "aerobeat/content_hash",
+              "version": 1,
+              "algorithm": "sha256",
+              "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+            },
+            "scoreIdentityHash": {
+              "schema": "aerobeat/content_hash",
+              "version": 1,
+              "algorithm": "sha256",
+              "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+            },
+            "provenance": {
+              "schema": "aerobeat/runtime_variant_provenance",
+              "version": 1,
+              "kind": "authored",
+              "baseVariantId": null,
+              "requestedModifierIds": [],
+              "effectiveModifierIds": []
+            }
+          },
+          "audio": {
+            "contextTimeSeconds": 2.144,
+            "positionSeconds": 53.421,
+            "durationSeconds": 270.7594375,
+            "progress": 0.19730060194116042,
+            "playing": true
+          },
+          "modelNowMs": 53421,
+          "presentation": "boxing_collider",
+          "equipmentModes": [
+            "boxing",
+            "boxing"
+          ],
+          "laneYaw": 0,
+          "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+          "hud": {
+            "enabled": true,
+            "parent": "aero-gameplay-lane",
+            "text": "normal\nScore 0\nCombo 0 x1",
+            "viewport": {
+              "width": 1280,
+              "height": 720
+            },
+            "bounds": {
+              "left": 527.4999979770705,
+              "right": 752.5000020229288,
+              "top": 272.81252397299744,
+              "bottom": 357.18752073547836
+            },
+            "facingCamera": 4.200219392776493
+          },
+          "sign": {
+            "enabled": true,
+            "active": {
+              "cue": {
+                "id": "ninety:section:section-0007",
+                "kind": "left",
+                "startMs": 53120.93023255814,
+                "endMs": 53720.93023255814
+              },
+              "phase": 0.5001162790697709,
+              "elapsedMs": 300.0697674418625
+            },
+            "parent": "aero-gameplay-lane"
+          }
+        }
+      },
+      "png": "/home/derrick/aerobeat-engine-signs-71-20261205T040840Z-3241847/native/05-left-playing-gpu.png",
+      "after": {
+        "lastError": null,
+        "session": {
+          "schema": "aerobeat/gameplay_session_snapshot",
+          "version": 2,
+          "sessionId": "session-8ab323c47005a4d5",
+          "state": "paused_manual",
+          "purpose": "play",
+          "timestampMs": 38714,
+          "timelinePositionMs": 53722,
+          "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "calibrationId": "xr-play-calibration:3:1",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "ranked": true,
+          "pauseReason": "transport"
+        },
+        "mode": null,
+        "heading": {
+          "variant": "ninety",
+          "currentState": {
+            "clockPosition": 11,
+            "headingDegrees": 330
+          },
+          "cursor": 5,
+          "segmentStartMs": 53720.93023255814,
+          "nextTransition": {
+            "authoredBeat": 199,
+            "cueTimeMs": 68818.6046511628,
+            "cutTimeMs": 69418.6046511628,
+            "id": "ninety:drop:drop-0001",
+            "sourceCandidateId": "drop-0001",
+            "sourceCandidateKind": "drop",
+            "state": {
+              "clockPosition": 10,
+              "headingDegrees": 300
+            }
+          }
+        },
+        "selectedVariant": {
+          "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "mode": "boxing",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "modifierIds": [],
+          "ranked": true,
+          "localOnly": false,
+          "mapHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+          },
+          "scoreIdentityHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+          },
+          "provenance": {
+            "schema": "aerobeat/runtime_variant_provenance",
+            "version": 1,
+            "kind": "authored",
+            "baseVariantId": null,
+            "requestedModifierIds": [],
+            "effectiveModifierIds": []
+          }
+        },
+        "audio": {
+          "contextTimeSeconds": 2.5493333333333332,
+          "positionSeconds": 53.722,
+          "durationSeconds": 270.7594375,
+          "progress": 0.19841228987632242,
+          "playing": false
+        },
+        "modelNowMs": 53722,
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 29.999999999999996,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "sign": {
+          "enabled": false,
+          "active": null,
+          "parent": "aero-gameplay-lane"
+        }
+      }
+    },
+    {
+      "index": 5,
+      "cue": {
+        "id": "ninety:drop:drop-0001",
+        "kind": "left",
+        "startMs": 68818.6046511628,
+        "endMs": 69418.6046511628
+      },
+      "target": 69118.6046511628,
+      "snapshot": {
+        "lastError": null,
+        "session": {
+          "schema": "aerobeat/gameplay_session_snapshot",
+          "version": 2,
+          "sessionId": "session-8ab323c47005a4d5",
+          "state": "paused_manual",
+          "purpose": "play",
+          "timestampMs": 38714,
+          "timelinePositionMs": 69119,
+          "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "calibrationId": "xr-play-calibration:3:1",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "ranked": true,
+          "pauseReason": "transport"
+        },
+        "mode": null,
+        "heading": {
+          "variant": "ninety",
+          "currentState": {
+            "clockPosition": 11,
+            "headingDegrees": 330
+          },
+          "cursor": 5,
+          "segmentStartMs": 53720.93023255814,
+          "nextTransition": {
+            "authoredBeat": 199,
+            "cueTimeMs": 68818.6046511628,
+            "cutTimeMs": 69418.6046511628,
+            "id": "ninety:drop:drop-0001",
+            "sourceCandidateId": "drop-0001",
+            "sourceCandidateKind": "drop",
+            "state": {
+              "clockPosition": 10,
+              "headingDegrees": 300
+            }
+          }
+        },
+        "selectedVariant": {
+          "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "mode": "boxing",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "modifierIds": [],
+          "ranked": true,
+          "localOnly": false,
+          "mapHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+          },
+          "scoreIdentityHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+          },
+          "provenance": {
+            "schema": "aerobeat/runtime_variant_provenance",
+            "version": 1,
+            "kind": "authored",
+            "baseVariantId": null,
+            "requestedModifierIds": [],
+            "effectiveModifierIds": []
+          }
+        },
+        "audio": {
+          "contextTimeSeconds": 2.5493333333333332,
+          "positionSeconds": 69.119,
+          "durationSeconds": 270.7594375,
+          "progress": 0.2552782670779481,
+          "playing": false
+        },
+        "modelNowMs": 69119,
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 29.999999999999996,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "sign": {
+          "enabled": true,
+          "active": {
+            "cue": {
+              "id": "ninety:drop:drop-0001",
+              "kind": "left",
+              "startMs": 68818.6046511628,
+              "endMs": 69418.6046511628
+            },
+            "phase": 0.5006589147286771,
+            "elapsedMs": 300.39534883720626
+          },
+          "parent": "aero-gameplay-lane"
+        }
+      },
+      "live": {
+        "width": 1280,
+        "height": 720,
+        "snapshot": {
+          "lastError": null,
+          "session": {
+            "schema": "aerobeat/gameplay_session_snapshot",
+            "version": 2,
+            "sessionId": "session-8ab323c47005a4d5",
+            "state": "playing",
+            "purpose": "play",
+            "timestampMs": 42576.29999923706,
+            "timelinePositionMs": 69119,
+            "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+            "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "calibrationId": "xr-play-calibration:3:1",
+            "rulesetId": "boxing_collider_vr_v1",
+            "recipeId": null,
+            "ranked": true,
+            "pauseReason": null
+          },
+          "mode": null,
+          "heading": {
+            "variant": "ninety",
+            "currentState": {
+              "clockPosition": 11,
+              "headingDegrees": 330
+            },
+            "cursor": 5,
+            "segmentStartMs": 53720.93023255814,
+            "nextTransition": {
+              "authoredBeat": 199,
+              "cueTimeMs": 68818.6046511628,
+              "cutTimeMs": 69418.6046511628,
+              "id": "ninety:drop:drop-0001",
+              "sourceCandidateId": "drop-0001",
+              "sourceCandidateKind": "drop",
+              "state": {
+                "clockPosition": 10,
+                "headingDegrees": 300
+              }
+            }
+          },
+          "selectedVariant": {
+            "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "mode": "boxing",
+            "rulesetId": "boxing_collider_vr_v1",
+            "recipeId": null,
+            "modifierIds": [],
+            "ranked": true,
+            "localOnly": false,
+            "mapHash": {
+              "schema": "aerobeat/content_hash",
+              "version": 1,
+              "algorithm": "sha256",
+              "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+            },
+            "scoreIdentityHash": {
+              "schema": "aerobeat/content_hash",
+              "version": 1,
+              "algorithm": "sha256",
+              "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+            },
+            "provenance": {
+              "schema": "aerobeat/runtime_variant_provenance",
+              "version": 1,
+              "kind": "authored",
+              "baseVariantId": null,
+              "requestedModifierIds": [],
+              "effectiveModifierIds": []
+            }
+          },
+          "audio": {
+            "contextTimeSeconds": 2.5813333333333333,
+            "positionSeconds": 69.119,
+            "durationSeconds": 270.7594375,
+            "progress": 0.2552782670779481,
+            "playing": true
+          },
+          "modelNowMs": 69119,
+          "presentation": "boxing_collider",
+          "equipmentModes": [
+            "boxing",
+            "boxing"
+          ],
+          "laneYaw": 29.999999999999996,
+          "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+          "hud": {
+            "enabled": true,
+            "parent": "aero-gameplay-lane",
+            "text": "normal\nScore 0\nCombo 0 x1",
+            "viewport": {
+              "width": 1280,
+              "height": 720
+            },
+            "bounds": {
+              "left": 527.5000114638606,
+              "right": 752.5000076812877,
+              "top": 272.8125245437283,
+              "bottom": 357.18752075920065
+            },
+            "facingCamera": 4.200219372625927
+          },
+          "sign": {
+            "enabled": true,
+            "active": {
+              "cue": {
+                "id": "ninety:drop:drop-0001",
+                "kind": "left",
+                "startMs": 68818.6046511628,
+                "endMs": 69418.6046511628
+              },
+              "phase": 0.5006589147286771,
+              "elapsedMs": 300.39534883720626
+            },
+            "parent": "aero-gameplay-lane"
+          }
+        }
+      },
+      "png": "/home/derrick/aerobeat-engine-signs-71-20261205T040840Z-3241847/native/06-left-playing-gpu.png",
+      "after": {
+        "lastError": null,
+        "session": {
+          "schema": "aerobeat/gameplay_session_snapshot",
+          "version": 2,
+          "sessionId": "session-8ab323c47005a4d5",
+          "state": "paused_manual",
+          "purpose": "play",
+          "timestampMs": 42914.699999809265,
+          "timelinePositionMs": 69420,
+          "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "calibrationId": "xr-play-calibration:3:1",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "ranked": true,
+          "pauseReason": "transport"
+        },
+        "mode": null,
+        "heading": {
+          "variant": "ninety",
+          "currentState": {
+            "clockPosition": 10,
+            "headingDegrees": 300
+          },
+          "cursor": 6,
+          "segmentStartMs": 69418.6046511628,
+          "nextTransition": {
+            "authoredBeat": 492,
+            "cueTimeMs": 171027.90697674418,
+            "cutTimeMs": 171627.90697674418,
+            "id": "ninety:drop:drop-0006",
+            "sourceCandidateId": "drop-0006",
+            "sourceCandidateKind": "drop",
+            "state": {
+              "clockPosition": 11,
+              "headingDegrees": 330
+            }
+          }
+        },
+        "selectedVariant": {
+          "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "mode": "boxing",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "modifierIds": [],
+          "ranked": true,
+          "localOnly": false,
+          "mapHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+          },
+          "scoreIdentityHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+          },
+          "provenance": {
+            "schema": "aerobeat/runtime_variant_provenance",
+            "version": 1,
+            "kind": "authored",
+            "baseVariantId": null,
+            "requestedModifierIds": [],
+            "effectiveModifierIds": []
+          }
+        },
+        "audio": {
+          "contextTimeSeconds": 2.9226666666666667,
+          "positionSeconds": 69.42,
+          "durationSeconds": 270.7594375,
+          "progress": 0.2563899550131101,
+          "playing": false
+        },
+        "modelNowMs": 69420,
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 59.99999999999999,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "sign": {
+          "enabled": false,
+          "active": null,
+          "parent": "aero-gameplay-lane"
+        }
+      }
+    },
+    {
+      "index": 6,
+      "cue": {
+        "id": "ninety:drop:drop-0006",
+        "kind": "right",
+        "startMs": 171027.90697674418,
+        "endMs": 171627.90697674418
+      },
+      "target": 171327.90697674418,
+      "snapshot": {
+        "lastError": null,
+        "session": {
+          "schema": "aerobeat/gameplay_session_snapshot",
+          "version": 2,
+          "sessionId": "session-8ab323c47005a4d5",
+          "state": "paused_manual",
+          "purpose": "play",
+          "timestampMs": 42914.699999809265,
+          "timelinePositionMs": 171328,
+          "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "calibrationId": "xr-play-calibration:3:1",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "ranked": true,
+          "pauseReason": "transport"
+        },
+        "mode": null,
+        "heading": {
+          "variant": "ninety",
+          "currentState": {
+            "clockPosition": 10,
+            "headingDegrees": 300
+          },
+          "cursor": 6,
+          "segmentStartMs": 69418.6046511628,
+          "nextTransition": {
+            "authoredBeat": 492,
+            "cueTimeMs": 171027.90697674418,
+            "cutTimeMs": 171627.90697674418,
+            "id": "ninety:drop:drop-0006",
+            "sourceCandidateId": "drop-0006",
+            "sourceCandidateKind": "drop",
+            "state": {
+              "clockPosition": 11,
+              "headingDegrees": 330
+            }
+          }
+        },
+        "selectedVariant": {
+          "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "mode": "boxing",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "modifierIds": [],
+          "ranked": true,
+          "localOnly": false,
+          "mapHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+          },
+          "scoreIdentityHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+          },
+          "provenance": {
+            "schema": "aerobeat/runtime_variant_provenance",
+            "version": 1,
+            "kind": "authored",
+            "baseVariantId": null,
+            "requestedModifierIds": [],
+            "effectiveModifierIds": []
+          }
+        },
+        "audio": {
+          "contextTimeSeconds": 2.9226666666666667,
+          "positionSeconds": 171.328,
+          "durationSeconds": 270.7594375,
+          "progress": 0.6327683407157323,
+          "playing": false
+        },
+        "modelNowMs": 171328,
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 59.99999999999999,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "sign": {
+          "enabled": true,
+          "active": {
+            "cue": {
+              "id": "ninety:drop:drop-0006",
+              "kind": "right",
+              "startMs": 171027.90697674418,
+              "endMs": 171627.90697674418
+            },
+            "phase": 0.5001550387596945,
+            "elapsedMs": 300.09302325581666
+          },
+          "parent": "aero-gameplay-lane"
+        }
+      },
+      "live": {
+        "width": 1280,
+        "height": 720,
+        "snapshot": {
+          "lastError": null,
+          "session": {
+            "schema": "aerobeat/gameplay_session_snapshot",
+            "version": 2,
+            "sessionId": "session-8ab323c47005a4d5",
+            "state": "playing",
+            "purpose": "play",
+            "timestampMs": 46791.79999923706,
+            "timelinePositionMs": 171328,
+            "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+            "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "calibrationId": "xr-play-calibration:3:1",
+            "rulesetId": "boxing_collider_vr_v1",
+            "recipeId": null,
+            "ranked": true,
+            "pauseReason": null
+          },
+          "mode": null,
+          "heading": {
+            "variant": "ninety",
+            "currentState": {
+              "clockPosition": 10,
+              "headingDegrees": 300
+            },
+            "cursor": 6,
+            "segmentStartMs": 69418.6046511628,
+            "nextTransition": {
+              "authoredBeat": 492,
+              "cueTimeMs": 171027.90697674418,
+              "cutTimeMs": 171627.90697674418,
+              "id": "ninety:drop:drop-0006",
+              "sourceCandidateId": "drop-0006",
+              "sourceCandidateKind": "drop",
+              "state": {
+                "clockPosition": 11,
+                "headingDegrees": 330
+              }
+            }
+          },
+          "selectedVariant": {
+            "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "mode": "boxing",
+            "rulesetId": "boxing_collider_vr_v1",
+            "recipeId": null,
+            "modifierIds": [],
+            "ranked": true,
+            "localOnly": false,
+            "mapHash": {
+              "schema": "aerobeat/content_hash",
+              "version": 1,
+              "algorithm": "sha256",
+              "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+            },
+            "scoreIdentityHash": {
+              "schema": "aerobeat/content_hash",
+              "version": 1,
+              "algorithm": "sha256",
+              "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+            },
+            "provenance": {
+              "schema": "aerobeat/runtime_variant_provenance",
+              "version": 1,
+              "kind": "authored",
+              "baseVariantId": null,
+              "requestedModifierIds": [],
+              "effectiveModifierIds": []
+            }
+          },
+          "audio": {
+            "contextTimeSeconds": 2.965333333333333,
+            "positionSeconds": 171.33866666666665,
+            "durationSeconds": 270.7594375,
+            "progress": 0.6328077360799904,
+            "playing": true
+          },
+          "modelNowMs": 171328,
+          "presentation": "boxing_collider",
+          "equipmentModes": [
+            "boxing",
+            "boxing"
+          ],
+          "laneYaw": 59.99999999999999,
+          "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+          "hud": {
+            "enabled": true,
+            "parent": "aero-gameplay-lane",
+            "text": "normal\nScore 0\nCombo 0 x1",
+            "viewport": {
+              "width": 1280,
+              "height": 720
+            },
+            "bounds": {
+              "left": 527.5000040524619,
+              "right": 752.4999959734291,
+              "top": 272.81252599493706,
+              "bottom": 357.1875208053378
+            },
+            "facingCamera": 4.200219280955116
+          },
+          "sign": {
+            "enabled": true,
+            "active": {
+              "cue": {
+                "id": "ninety:drop:drop-0006",
+                "kind": "right",
+                "startMs": 171027.90697674418,
+                "endMs": 171627.90697674418
+              },
+              "phase": 0.5001550387596945,
+              "elapsedMs": 300.09302325581666
+            },
+            "parent": "aero-gameplay-lane"
+          }
+        }
+      },
+      "png": "/home/derrick/aerobeat-engine-signs-71-20261205T040840Z-3241847/native/07-right-playing-gpu.png",
+      "after": {
+        "lastError": null,
+        "session": {
+          "schema": "aerobeat/gameplay_session_snapshot",
+          "version": 2,
+          "sessionId": "session-8ab323c47005a4d5",
+          "state": "paused_manual",
+          "purpose": "play",
+          "timestampMs": 47160.699999809265,
+          "timelinePositionMs": 171629,
+          "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "calibrationId": "xr-play-calibration:3:1",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "ranked": true,
+          "pauseReason": "transport"
+        },
+        "mode": null,
+        "heading": {
+          "variant": "ninety",
+          "currentState": {
+            "clockPosition": 11,
+            "headingDegrees": 330
+          },
+          "cursor": 7,
+          "segmentStartMs": 171627.90697674418,
+          "nextTransition": {
+            "authoredBeat": 519.25,
+            "cueTimeMs": 180533.72093023255,
+            "cutTimeMs": 181133.72093023255,
+            "id": "ninety:section:section-0020",
+            "sourceCandidateId": "section-0020",
+            "sourceCandidateKind": "section",
+            "state": {
+              "clockPosition": 12,
+              "headingDegrees": 0
+            }
+          }
+        },
+        "selectedVariant": {
+          "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "mode": "boxing",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "modifierIds": [],
+          "ranked": true,
+          "localOnly": false,
+          "mapHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+          },
+          "scoreIdentityHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+          },
+          "provenance": {
+            "schema": "aerobeat/runtime_variant_provenance",
+            "version": 1,
+            "kind": "authored",
+            "baseVariantId": null,
+            "requestedModifierIds": [],
+            "effectiveModifierIds": []
+          }
+        },
+        "audio": {
+          "contextTimeSeconds": 3.328,
+          "positionSeconds": 171.629,
+          "durationSeconds": 270.7594375,
+          "progress": 0.6338800286508942,
+          "playing": false
+        },
+        "modelNowMs": 171629,
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 29.999999999999996,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "sign": {
+          "enabled": false,
+          "active": null,
+          "parent": "aero-gameplay-lane"
+        }
+      }
+    },
+    {
+      "index": 7,
+      "cue": {
+        "id": "ninety:section:section-0020",
+        "kind": "right",
+        "startMs": 180533.72093023255,
+        "endMs": 181133.72093023255
+      },
+      "target": 180833.72093023255,
+      "snapshot": {
+        "lastError": null,
+        "session": {
+          "schema": "aerobeat/gameplay_session_snapshot",
+          "version": 2,
+          "sessionId": "session-8ab323c47005a4d5",
+          "state": "paused_manual",
+          "purpose": "play",
+          "timestampMs": 47160.699999809265,
+          "timelinePositionMs": 180834,
+          "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "calibrationId": "xr-play-calibration:3:1",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "ranked": true,
+          "pauseReason": "transport"
+        },
+        "mode": null,
+        "heading": {
+          "variant": "ninety",
+          "currentState": {
+            "clockPosition": 11,
+            "headingDegrees": 330
+          },
+          "cursor": 7,
+          "segmentStartMs": 171627.90697674418,
+          "nextTransition": {
+            "authoredBeat": 519.25,
+            "cueTimeMs": 180533.72093023255,
+            "cutTimeMs": 181133.72093023255,
+            "id": "ninety:section:section-0020",
+            "sourceCandidateId": "section-0020",
+            "sourceCandidateKind": "section",
+            "state": {
+              "clockPosition": 12,
+              "headingDegrees": 0
+            }
+          }
+        },
+        "selectedVariant": {
+          "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "mode": "boxing",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "modifierIds": [],
+          "ranked": true,
+          "localOnly": false,
+          "mapHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+          },
+          "scoreIdentityHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+          },
+          "provenance": {
+            "schema": "aerobeat/runtime_variant_provenance",
+            "version": 1,
+            "kind": "authored",
+            "baseVariantId": null,
+            "requestedModifierIds": [],
+            "effectiveModifierIds": []
+          }
+        },
+        "audio": {
+          "contextTimeSeconds": 3.328,
+          "positionSeconds": 180.834,
+          "durationSeconds": 270.7594375,
+          "progress": 0.667876996900616,
+          "playing": false
+        },
+        "modelNowMs": 180834,
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 29.999999999999996,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "sign": {
+          "enabled": true,
+          "active": {
+            "cue": {
+              "id": "ninety:section:section-0020",
+              "kind": "right",
+              "startMs": 180533.72093023255,
+              "endMs": 181133.72093023255
+            },
+            "phase": 0.5004651162790833,
+            "elapsedMs": 300.27906976745
+          },
+          "parent": "aero-gameplay-lane"
+        }
+      },
+      "live": {
+        "width": 1280,
+        "height": 720,
+        "snapshot": {
+          "lastError": null,
+          "session": {
+            "schema": "aerobeat/gameplay_session_snapshot",
+            "version": 2,
+            "sessionId": "session-8ab323c47005a4d5",
+            "state": "playing",
+            "purpose": "play",
+            "timestampMs": 50984.89999961853,
+            "timelinePositionMs": 180834,
+            "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+            "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "calibrationId": "xr-play-calibration:3:1",
+            "rulesetId": "boxing_collider_vr_v1",
+            "recipeId": null,
+            "ranked": true,
+            "pauseReason": null
+          },
+          "mode": null,
+          "heading": {
+            "variant": "ninety",
+            "currentState": {
+              "clockPosition": 11,
+              "headingDegrees": 330
+            },
+            "cursor": 7,
+            "segmentStartMs": 171627.90697674418,
+            "nextTransition": {
+              "authoredBeat": 519.25,
+              "cueTimeMs": 180533.72093023255,
+              "cutTimeMs": 181133.72093023255,
+              "id": "ninety:section:section-0020",
+              "sourceCandidateId": "section-0020",
+              "sourceCandidateKind": "section",
+              "state": {
+                "clockPosition": 12,
+                "headingDegrees": 0
+              }
+            }
+          },
+          "selectedVariant": {
+            "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+            "mode": "boxing",
+            "rulesetId": "boxing_collider_vr_v1",
+            "recipeId": null,
+            "modifierIds": [],
+            "ranked": true,
+            "localOnly": false,
+            "mapHash": {
+              "schema": "aerobeat/content_hash",
+              "version": 1,
+              "algorithm": "sha256",
+              "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+            },
+            "scoreIdentityHash": {
+              "schema": "aerobeat/content_hash",
+              "version": 1,
+              "algorithm": "sha256",
+              "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+            },
+            "provenance": {
+              "schema": "aerobeat/runtime_variant_provenance",
+              "version": 1,
+              "kind": "authored",
+              "baseVariantId": null,
+              "requestedModifierIds": [],
+              "effectiveModifierIds": []
+            }
+          },
+          "audio": {
+            "contextTimeSeconds": 3.3706666666666667,
+            "positionSeconds": 180.84466666666665,
+            "durationSeconds": 270.7594375,
+            "progress": 0.6679163922648741,
+            "playing": true
+          },
+          "modelNowMs": 180834,
+          "presentation": "boxing_collider",
+          "equipmentModes": [
+            "boxing",
+            "boxing"
+          ],
+          "laneYaw": 29.999999999999996,
+          "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+          "hud": {
+            "enabled": true,
+            "parent": "aero-gameplay-lane",
+            "text": "normal\nScore 0\nCombo 0 x1",
+            "viewport": {
+              "width": 1280,
+              "height": 720
+            },
+            "bounds": {
+              "left": 527.5000114638606,
+              "right": 752.5000076812877,
+              "top": 272.8125245437283,
+              "bottom": 357.18752075920065
+            },
+            "facingCamera": 4.200219372625927
+          },
+          "sign": {
+            "enabled": true,
+            "active": {
+              "cue": {
+                "id": "ninety:section:section-0020",
+                "kind": "right",
+                "startMs": 180533.72093023255,
+                "endMs": 181133.72093023255
+              },
+              "phase": 0.5004651162790833,
+              "elapsedMs": 300.27906976745
+            },
+            "parent": "aero-gameplay-lane"
+          }
+        }
+      },
+      "png": "/home/derrick/aerobeat-engine-signs-71-20261205T040840Z-3241847/native/08-right-playing-gpu.png",
+      "after": {
+        "lastError": null,
+        "session": {
+          "schema": "aerobeat/gameplay_session_snapshot",
+          "version": 2,
+          "sessionId": "session-8ab323c47005a4d5",
+          "state": "paused_manual",
+          "purpose": "play",
+          "timestampMs": 51356.29999923706,
+          "timelinePositionMs": 181135,
+          "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "calibrationId": "xr-play-calibration:3:1",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "ranked": true,
+          "pauseReason": "transport"
+        },
+        "mode": null,
+        "heading": {
+          "variant": "ninety",
+          "currentState": {
+            "clockPosition": 12,
+            "headingDegrees": 0
+          },
+          "cursor": 8,
+          "segmentStartMs": 181133.72093023255,
+          "nextTransition": null
+        },
+        "selectedVariant": {
+          "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+          "mode": "boxing",
+          "rulesetId": "boxing_collider_vr_v1",
+          "recipeId": null,
+          "modifierIds": [],
+          "ranked": true,
+          "localOnly": false,
+          "mapHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+          },
+          "scoreIdentityHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+          },
+          "provenance": {
+            "schema": "aerobeat/runtime_variant_provenance",
+            "version": 1,
+            "kind": "authored",
+            "baseVariantId": null,
+            "requestedModifierIds": [],
+            "effectiveModifierIds": []
+          }
+        },
+        "audio": {
+          "contextTimeSeconds": 3.7333333333333334,
+          "positionSeconds": 181.135,
+          "durationSeconds": 270.7594375,
+          "progress": 0.6689886848357779,
+          "playing": false
+        },
+        "modelNowMs": 181135,
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "sign": {
+          "enabled": false,
+          "active": null,
+          "parent": "aero-gameplay-lane"
+        }
+      }
+    }
+  ],
+  "status": "generated-typed-v3-private-boxing-ninety-eight-cue-local-partial-consumer-pass",
+  "fixture": {
+    "path": "/home/derrick/aerobeat-engine-signs-71-20261205T040840Z-3241847/generated-fixture.aeropkg",
+    "bytes": 11731430,
+    "sha256": "958670ecb0f07232f95e81b93c4843cf94f1ce13a9e62ebd5d8d0041b61aebf6"
+  },
+  "bootstrap": {
+    "lastError": null,
+    "selection": {
+      "packageId": "ab-songpkg-burn-the-house-down-83257b769e0a-easy",
+      "mode": "mixed",
+      "direction": "ninety"
+    },
+    "schemaVersion": 3
+  },
+  "packageImport": {
+    "boundary": "closed service binary import + normal library selection; not UI file import",
+    "collectionId": "collection:acdf4444b9a4f432a475697178ac46c21af15511425dc9dcee65fc78fd94454e",
+    "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+    "selectedVariant": {
+      "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+      "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+      "mode": "boxing",
+      "rulesetId": "boxing_collider_vr_v1",
+      "recipeId": null,
+      "modifierIds": [],
+      "ranked": true,
+      "localOnly": false,
+      "mapHash": {
+        "schema": "aerobeat/content_hash",
+        "version": 1,
+        "algorithm": "sha256",
+        "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+      },
+      "scoreIdentityHash": {
+        "schema": "aerobeat/content_hash",
+        "version": 1,
+        "algorithm": "sha256",
+        "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+      },
+      "provenance": {
+        "schema": "aerobeat/runtime_variant_provenance",
+        "version": 1,
+        "kind": "authored",
+        "baseVariantId": null,
+        "requestedModifierIds": [],
+        "effectiveModifierIds": []
+      }
+    },
+    "bytes": 11731430
+  },
+  "loaded": {
+    "lastError": null,
+    "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+    "generation": 4,
+    "selected": {
+      "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+      "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+      "mode": "boxing",
+      "rulesetId": "boxing_collider_vr_v1",
+      "recipeId": null,
+      "modifierIds": [],
+      "ranked": true,
+      "localOnly": false,
+      "mapHash": {
+        "schema": "aerobeat/content_hash",
+        "version": 1,
+        "algorithm": "sha256",
+        "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+      },
+      "scoreIdentityHash": {
+        "schema": "aerobeat/content_hash",
+        "version": 1,
+        "algorithm": "sha256",
+        "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+      },
+      "provenance": {
+        "schema": "aerobeat/runtime_variant_provenance",
+        "version": 1,
+        "kind": "authored",
+        "baseVariantId": null,
+        "requestedModifierIds": [],
+        "effectiveModifierIds": []
+      }
+    },
+    "events": 280,
+    "annotations": {
+      "activityIntervalsMs": [],
+      "chartBindings": [
+        {
+          "chartIds": [
+            "ab-chart-the-wall-boxing-collider-hard",
+            "ab-chart-the-wall-boxing-collider-knee-hard",
+            "ab-chart-the-wall-boxing-collider-vr-hard",
+            "ab-chart-the-wall-flow-hard"
+          ],
+          "packageHash": "sha256:7f1d195ad31c2a136f72673c4964f0bebcb632d82a2d54d42ed5655783dfb326",
+          "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard"
+        }
+      ],
+      "durationMs": 259000,
+      "kneePlans": [
+        {
+          "cues": [
+            {
+              "actionType": "knee_drop_left",
+              "endpointSide": "left",
+              "eventId": "knee:left:drop:drop-0001",
+              "hands": [
+                "left"
+              ],
+              "phases": {
+                "contactMs": 68000,
+                "descentStartMs": 67400,
+                "holdStartMs": 66800,
+                "prepareStartMs": 64800,
+                "recoveryEndMs": 68800
+              },
+              "placement": {
+                "kind": "calibrated_upper_reach",
+                "side": "left"
+              },
+              "sourceCandidateId": "drop-0001"
+            }
+          ],
+          "durations": {
+            "descentMs": 600,
+            "holdMs": 600,
+            "prepareMs": 2000,
+            "recoveryMs": 800
+          },
+          "hands": [
+            "left"
+          ],
+          "reservations": [
+            {
+              "endMs": 68800,
+              "eventId": "knee:left:drop:drop-0001",
+              "hands": [
+                "left"
+              ],
+              "startMs": 64800
+            }
+          ]
+        },
+        {
+          "cues": [
+            {
+              "actionType": "knee_drop_left",
+              "endpointSide": "left",
+              "eventId": "knee:left+right:drop:drop-0001",
+              "hands": [
+                "left",
+                "right"
+              ],
+              "phases": {
+                "contactMs": 68000,
+                "descentStartMs": 67400,
+                "holdStartMs": 66800,
+                "prepareStartMs": 64800,
+                "recoveryEndMs": 68800
+              },
+              "placement": {
+                "kind": "calibrated_upper_reach",
+                "side": "left"
+              },
+              "sourceCandidateId": "drop-0001"
+            }
+          ],
+          "durations": {
+            "descentMs": 600,
+            "holdMs": 600,
+            "prepareMs": 2000,
+            "recoveryMs": 800
+          },
+          "hands": [
+            "left",
+            "right"
+          ],
+          "reservations": [
+            {
+              "endMs": 68800,
+              "eventId": "knee:left+right:drop:drop-0001",
+              "hands": [
+                "left",
+                "right"
+              ],
+              "startMs": 64800
+            }
+          ]
+        },
+        {
+          "cues": [
+            {
+              "actionType": "knee_drop_right",
+              "endpointSide": "right",
+              "eventId": "knee:right:drop:drop-0001",
+              "hands": [
+                "right"
+              ],
+              "phases": {
+                "contactMs": 68000,
+                "descentStartMs": 67400,
+                "holdStartMs": 66800,
+                "prepareStartMs": 64800,
+                "recoveryEndMs": 68800
+              },
+              "placement": {
+                "kind": "calibrated_upper_reach",
+                "side": "right"
+              },
+              "sourceCandidateId": "drop-0001"
+            }
+          ],
+          "durations": {
+            "descentMs": 600,
+            "holdMs": 600,
+            "prepareMs": 2000,
+            "recoveryMs": 800
+          },
+          "hands": [
+            "right"
+          ],
+          "reservations": [
+            {
+              "endMs": 68800,
+              "eventId": "knee:right:drop:drop-0001",
+              "hands": [
+                "right"
+              ],
+              "startMs": 64800
+            }
+          ]
+        }
+      ],
+      "lateJudgementMs": 1000,
+      "plannerVersion": "3.0.0",
+      "plans": [
+        {
+          "cueDurationMs": 2400,
+          "initialState": {
+            "mode": "flow"
+          },
+          "transitions": [
+            {
+              "authoredBeat": 7,
+              "cueTimeMs": 41.8604651162791,
+              "cutTimeMs": 2441.860465116279,
+              "id": "mixed:section:section-0001",
+              "sourceCandidateId": "section-0001",
+              "sourceCandidateKind": "section",
+              "state": {
+                "mode": "boxing"
+              }
+            },
+            {
+              "authoredBeat": 73.25,
+              "cueTimeMs": 23152.325581395347,
+              "cutTimeMs": 25552.325581395347,
+              "id": "mixed:section:section-0004",
+              "sourceCandidateId": "section-0004",
+              "sourceCandidateKind": "section",
+              "state": {
+                "mode": "flow"
+              }
+            },
+            {
+              "authoredBeat": 127.75,
+              "cueTimeMs": 42163.95348837209,
+              "cutTimeMs": 44563.95348837209,
+              "id": "mixed:section:section-0006",
+              "sourceCandidateId": "section-0006",
+              "sourceCandidateKind": "section",
+              "state": {
+                "mode": "boxing"
+              }
+            },
+            {
+              "authoredBeat": 150.75,
+              "cueTimeMs": 50187.20930232558,
+              "cutTimeMs": 52587.20930232558,
+              "id": "mixed:section:section-0007",
+              "sourceCandidateId": "section-0007",
+              "sourceCandidateKind": "section",
+              "state": {
+                "mode": "flow"
+              }
+            },
+            {
+              "authoredBeat": 223.75,
+              "cueTimeMs": 75652.32558139534,
+              "cutTimeMs": 78052.32558139534,
+              "id": "mixed:section:section-0010",
+              "sourceCandidateId": "section-0010",
+              "sourceCandidateKind": "section",
+              "state": {
+                "mode": "boxing"
+              }
+            },
+            {
+              "authoredBeat": 488.75,
+              "cueTimeMs": 168094.18604651163,
+              "cutTimeMs": 170494.18604651163,
+              "id": "mixed:drop:drop-0006",
+              "sourceCandidateId": "drop-0006",
+              "sourceCandidateKind": "drop",
+              "state": {
+                "mode": "flow"
+              }
+            },
+            {
+              "authoredBeat": 516,
+              "cueTimeMs": 177600,
+              "cutTimeMs": 180000,
+              "id": "mixed:section:section-0020",
+              "sourceCandidateId": "section-0020",
+              "sourceCandidateKind": "section",
+              "state": {
+                "mode": "boxing"
+              }
+            },
+            {
+              "authoredBeat": 547.75,
+              "cueTimeMs": 188675.58139534883,
+              "cutTimeMs": 191075.58139534883,
+              "id": "mixed:section:section-0021",
+              "sourceCandidateId": "section-0021",
+              "sourceCandidateKind": "section",
+              "state": {
+                "mode": "flow"
+              }
+            }
+          ],
+          "variant": "mixed"
+        },
+        {
+          "cueDurationMs": 600,
+          "initialState": {
+            "clockPosition": 12,
+            "headingDegrees": 0
+          },
+          "transitions": [
+            {
+              "authoredBeat": 10.25,
+              "cueTimeMs": 2975.5813953488373,
+              "cutTimeMs": 3575.5813953488373,
+              "id": "ninety:section:section-0001",
+              "sourceCandidateId": "section-0001",
+              "sourceCandidateKind": "section",
+              "state": {
+                "clockPosition": 1,
+                "headingDegrees": 30
+              }
+            },
+            {
+              "authoredBeat": 40.75,
+              "cueTimeMs": 13615.116279069767,
+              "cutTimeMs": 14215.116279069767,
+              "id": "ninety:section:section-0003",
+              "sourceCandidateId": "section-0003",
+              "sourceCandidateKind": "section",
+              "state": {
+                "clockPosition": 2,
+                "headingDegrees": 60
+              }
+            },
+            {
+              "authoredBeat": 76.5,
+              "cueTimeMs": 26086.04651162791,
+              "cutTimeMs": 26686.04651162791,
+              "id": "ninety:section:section-0004",
+              "sourceCandidateId": "section-0004",
+              "sourceCandidateKind": "section",
+              "state": {
+                "clockPosition": 1,
+                "headingDegrees": 30
+              }
+            },
+            {
+              "authoredBeat": 104.75,
+              "cueTimeMs": 35940.6976744186,
+              "cutTimeMs": 36540.6976744186,
+              "id": "ninety:section:section-0005",
+              "sourceCandidateId": "section-0005",
+              "sourceCandidateKind": "section",
+              "state": {
+                "clockPosition": 12,
+                "headingDegrees": 0
+              }
+            },
+            {
+              "authoredBeat": 154,
+              "cueTimeMs": 53120.93023255814,
+              "cutTimeMs": 53720.93023255814,
+              "id": "ninety:section:section-0007",
+              "sourceCandidateId": "section-0007",
+              "sourceCandidateKind": "section",
+              "state": {
+                "clockPosition": 11,
+                "headingDegrees": 330
+              }
+            },
+            {
+              "authoredBeat": 199,
+              "cueTimeMs": 68818.6046511628,
+              "cutTimeMs": 69418.6046511628,
+              "id": "ninety:drop:drop-0001",
+              "sourceCandidateId": "drop-0001",
+              "sourceCandidateKind": "drop",
+              "state": {
+                "clockPosition": 10,
+                "headingDegrees": 300
+              }
+            },
+            {
+              "authoredBeat": 492,
+              "cueTimeMs": 171027.90697674418,
+              "cutTimeMs": 171627.90697674418,
+              "id": "ninety:drop:drop-0006",
+              "sourceCandidateId": "drop-0006",
+              "sourceCandidateKind": "drop",
+              "state": {
+                "clockPosition": 11,
+                "headingDegrees": 330
+              }
+            },
+            {
+              "authoredBeat": 519.25,
+              "cueTimeMs": 180533.72093023255,
+              "cutTimeMs": 181133.72093023255,
+              "id": "ninety:section:section-0020",
+              "sourceCandidateId": "section-0020",
+              "sourceCandidateKind": "section",
+              "state": {
+                "clockPosition": 12,
+                "headingDegrees": 0
+              }
+            }
+          ],
+          "variant": "ninety"
+        },
+        {
+          "cueDurationMs": 600,
+          "initialState": {
+            "clockPosition": 12,
+            "headingDegrees": 0
+          },
+          "transitions": [],
+          "variant": "full-circle"
+        }
+      ],
+      "policy": {
+        "beatStep": 0.25,
+        "cueLeadMs": 2400,
+        "maximumShiftMs": 2000,
+        "minimumSpacingMs": 8000,
+        "recoveryMs": 500
+      },
+      "schema": "aerobeat.musical-variants",
+      "schemaVersion": 3,
+      "stanceActions": []
+    }
+  },
+  "expectedCues": [
+    {
+      "id": "ninety:section:section-0001",
+      "kind": "right",
+      "startMs": 2975.5813953488373,
+      "endMs": 3575.5813953488373
+    },
+    {
+      "id": "ninety:section:section-0003",
+      "kind": "right",
+      "startMs": 13615.116279069767,
+      "endMs": 14215.116279069767
+    },
+    {
+      "id": "ninety:section:section-0004",
+      "kind": "left",
+      "startMs": 26086.04651162791,
+      "endMs": 26686.04651162791
+    },
+    {
+      "id": "ninety:section:section-0005",
+      "kind": "left",
+      "startMs": 35940.6976744186,
+      "endMs": 36540.6976744186
+    },
+    {
+      "id": "ninety:section:section-0007",
+      "kind": "left",
+      "startMs": 53120.93023255814,
+      "endMs": 53720.93023255814
+    },
+    {
+      "id": "ninety:drop:drop-0001",
+      "kind": "left",
+      "startMs": 68818.6046511628,
+      "endMs": 69418.6046511628
+    },
+    {
+      "id": "ninety:drop:drop-0006",
+      "kind": "right",
+      "startMs": 171027.90697674418,
+      "endMs": 171627.90697674418
+    },
+    {
+      "id": "ninety:section:section-0020",
+      "kind": "right",
+      "startMs": 180533.72093023255,
+      "endMs": 181133.72093023255
+    }
+  ],
+  "expectedWindowCount": 8,
+  "selection": {
+    "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+    "mode": null,
+    "direction": "ninety"
+  },
+  "start": {
+    "lastError": null,
+    "session": {
+      "schema": "aerobeat/gameplay_session_snapshot",
+      "version": 2,
+      "sessionId": "session-8ab323c47005a4d5",
+      "state": "playing",
+      "purpose": "play",
+      "timestampMs": 17029.599999427795,
+      "timelinePositionMs": 106.66666666666667,
+      "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+      "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+      "calibrationId": "xr-play-calibration:3:1",
+      "rulesetId": "boxing_collider_vr_v1",
+      "recipeId": null,
+      "ranked": true,
+      "pauseReason": null
+    },
+    "audio": {
+      "contextTimeSeconds": 0.14933333333333335,
+      "positionSeconds": 0.128,
+      "durationSeconds": 270.7594375,
+      "progress": 0.0004727443710987914,
+      "playing": true
+    },
+    "setup": {
+      "schema": "aerobeat/game_setup",
+      "version": 3,
+      "showGameplayGrid": false,
+      "obstaclesEnabled": true,
+      "guidanceBandMode": "off",
+      "noseCameraParallaxEnabled": true,
+      "spawnDistanceOverride": {
+        "enabled": false,
+        "normalSpawnDistanceWorldUnits": 20
+      },
+      "flowCorpseFade": {
+        "enabled": true,
+        "delayMs": 150,
+        "durationMs": 500
+      },
+      "boxingCorpseFade": {
+        "enabled": true,
+        "delayMs": 150,
+        "durationMs": 500
+      },
+      "noseCameraRangeXWorldUnits": 1.1,
+      "noseCameraRangeYWorldUnits": 1.1,
+      "colliderRadius": 0.12,
+      "enforceAuthoredDirection": true,
+      "directionToleranceDegrees": 45,
+      "timingWindowMs": 180,
+      "topRowReachWU": 0.25,
+      "bottomRowReachWU": 0.25,
+      "guardCountMode": "collision",
+      "guardSpacing": 0.25,
+      "sameHandPunchMinGapMs": 0,
+      "repeatedPunchSwitchChancePercent": 0,
+      "repeatedGuardReplaceChancePercent": 0,
+      "kneeStrikesEnabled": false,
+      "kneeStrikeChancePercent": 0,
+      "boxingHeightOffsets": {
+        "straight": 0,
+        "hook": 0,
+        "uppercut": 0,
+        "guard": 0,
+        "knee": 0
+      },
+      "noseMarkerVisible": true,
+      "noseMarkerScale": 0.25,
+      "trackExtensionWorldUnits": 2,
+      "uppercutOppositeLane": false,
+      "anyOppositeLane": false,
+      "noteScalePercent": 100,
+      "obstacleScalePercent": 100,
+      "bombScalePercent": 100,
+      "markerScalePercent": 100,
+      "flowColliderVolume": {
+        "colliderVisible": false,
+        "colliderScale": 1,
+        "colliderDepthForward": 1,
+        "colliderDepthBackward": 0,
+        "colliderDepthBackwardAthleteFacing": false
+      },
+      "boxingColliderVolume": {
+        "colliderVisible": false,
+        "colliderScale": 1,
+        "colliderDepthForward": 1,
+        "colliderDepthBackward": 0,
+        "colliderDepthBackwardAthleteFacing": true
+      },
+      "kneeColliderVolume": {
+        "colliderVisible": false,
+        "colliderScale": 1,
+        "colliderDepthForward": 1,
+        "colliderDepthBackward": 1
+      },
+      "visibleWristObstacleRadius": false,
+      "wristBombColliderScale": 1,
+      "renderScale": 1,
+      "visibleToleranceRange": false,
+      "visibleColliderRadius": false,
+      "hazardVignetteIntensity": 0.6,
+      "hazardVignettePulseHz": 2,
+      "hazardVignettePulseDepth": 0.35,
+      "hazardVignetteRampMs": 150,
+      "hazardVignetteDecayMs": 400
+    },
+    "timeline": {
+      "durationMs": 259000,
+      "cues": [
+        {
+          "id": "ninety:section:section-0001",
+          "kind": "right",
+          "startMs": 2975.5813953488373,
+          "endMs": 3575.5813953488373
+        },
+        {
+          "id": "ninety:section:section-0003",
+          "kind": "right",
+          "startMs": 13615.116279069767,
+          "endMs": 14215.116279069767
+        },
+        {
+          "id": "ninety:section:section-0004",
+          "kind": "left",
+          "startMs": 26086.04651162791,
+          "endMs": 26686.04651162791
+        },
+        {
+          "id": "ninety:section:section-0005",
+          "kind": "left",
+          "startMs": 35940.6976744186,
+          "endMs": 36540.6976744186
+        },
+        {
+          "id": "ninety:section:section-0007",
+          "kind": "left",
+          "startMs": 53120.93023255814,
+          "endMs": 53720.93023255814
+        },
+        {
+          "id": "ninety:drop:drop-0001",
+          "kind": "left",
+          "startMs": 68818.6046511628,
+          "endMs": 69418.6046511628
+        },
+        {
+          "id": "ninety:drop:drop-0006",
+          "kind": "right",
+          "startMs": 171027.90697674418,
+          "endMs": 171627.90697674418
+        },
+        {
+          "id": "ninety:section:section-0020",
+          "kind": "right",
+          "startMs": 180533.72093023255,
+          "endMs": 181133.72093023255
+        }
+      ],
+      "initialMode": "boxing",
+      "initialHeading": {
+        "clockPosition": 12,
+        "headingDegrees": 0
+      },
+      "modeTransitions": [],
+      "headingTransitions": [
+        {
+          "cutTimeMs": 3575.5813953488373,
+          "clockPosition": 1,
+          "headingDegrees": 30
+        },
+        {
+          "cutTimeMs": 14215.116279069767,
+          "clockPosition": 2,
+          "headingDegrees": 60
+        },
+        {
+          "cutTimeMs": 26686.04651162791,
+          "clockPosition": 1,
+          "headingDegrees": 30
+        },
+        {
+          "cutTimeMs": 36540.6976744186,
+          "clockPosition": 12,
+          "headingDegrees": 0
+        },
+        {
+          "cutTimeMs": 53720.93023255814,
+          "clockPosition": 11,
+          "headingDegrees": 330
+        },
+        {
+          "cutTimeMs": 69418.6046511628,
+          "clockPosition": 10,
+          "headingDegrees": 300
+        },
+        {
+          "cutTimeMs": 171627.90697674418,
+          "clockPosition": 11,
+          "headingDegrees": 330
+        },
+        {
+          "cutTimeMs": 181133.72093023255,
+          "clockPosition": 12,
+          "headingDegrees": 0
+        }
+      ],
+      "stanceActions": []
+    },
+    "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+  },
+  "selectionLock": "Authored transitions are locked until the run ends",
+  "paused": {
+    "lastError": null,
+    "session": {
+      "schema": "aerobeat/gameplay_session_snapshot",
+      "version": 2,
+      "sessionId": "session-8ab323c47005a4d5",
+      "state": "paused_manual",
+      "purpose": "play",
+      "timestampMs": 51356.29999923706,
+      "timelinePositionMs": 181135,
+      "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+      "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+      "calibrationId": "xr-play-calibration:3:1",
+      "rulesetId": "boxing_collider_vr_v1",
+      "recipeId": null,
+      "ranked": true,
+      "pauseReason": "transport"
+    },
+    "mode": null,
+    "heading": {
+      "variant": "ninety",
+      "currentState": {
+        "clockPosition": 12,
+        "headingDegrees": 0
+      },
+      "cursor": 8,
+      "segmentStartMs": 181133.72093023255,
+      "nextTransition": null
+    },
+    "selectedVariant": {
+      "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+      "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+      "mode": "boxing",
+      "rulesetId": "boxing_collider_vr_v1",
+      "recipeId": null,
+      "modifierIds": [],
+      "ranked": true,
+      "localOnly": false,
+      "mapHash": {
+        "schema": "aerobeat/content_hash",
+        "version": 1,
+        "algorithm": "sha256",
+        "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+      },
+      "scoreIdentityHash": {
+        "schema": "aerobeat/content_hash",
+        "version": 1,
+        "algorithm": "sha256",
+        "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+      },
+      "provenance": {
+        "schema": "aerobeat/runtime_variant_provenance",
+        "version": 1,
+        "kind": "authored",
+        "baseVariantId": null,
+        "requestedModifierIds": [],
+        "effectiveModifierIds": []
+      }
+    },
+    "audio": {
+      "contextTimeSeconds": 3.7333333333333334,
+      "positionSeconds": 181.135,
+      "durationSeconds": 270.7594375,
+      "progress": 0.6689886848357779,
+      "playing": false
+    },
+    "modelNowMs": 181135,
+    "presentation": "boxing_collider",
+    "equipmentModes": [
+      "boxing",
+      "boxing"
+    ],
+    "laneYaw": 0,
+    "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+    "sign": {
+      "enabled": false,
+      "active": null,
+      "parent": "aero-gameplay-lane"
+    }
+  },
+  "pauseHeld": {
+    "lastError": null,
+    "session": {
+      "schema": "aerobeat/gameplay_session_snapshot",
+      "version": 2,
+      "sessionId": "session-8ab323c47005a4d5",
+      "state": "paused_manual",
+      "purpose": "play",
+      "timestampMs": 51356.29999923706,
+      "timelinePositionMs": 181135,
+      "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+      "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+      "calibrationId": "xr-play-calibration:3:1",
+      "rulesetId": "boxing_collider_vr_v1",
+      "recipeId": null,
+      "ranked": true,
+      "pauseReason": "transport"
+    },
+    "mode": null,
+    "heading": {
+      "variant": "ninety",
+      "currentState": {
+        "clockPosition": 12,
+        "headingDegrees": 0
+      },
+      "cursor": 8,
+      "segmentStartMs": 181133.72093023255,
+      "nextTransition": null
+    },
+    "selectedVariant": {
+      "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+      "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+      "mode": "boxing",
+      "rulesetId": "boxing_collider_vr_v1",
+      "recipeId": null,
+      "modifierIds": [],
+      "ranked": true,
+      "localOnly": false,
+      "mapHash": {
+        "schema": "aerobeat/content_hash",
+        "version": 1,
+        "algorithm": "sha256",
+        "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+      },
+      "scoreIdentityHash": {
+        "schema": "aerobeat/content_hash",
+        "version": 1,
+        "algorithm": "sha256",
+        "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+      },
+      "provenance": {
+        "schema": "aerobeat/runtime_variant_provenance",
+        "version": 1,
+        "kind": "authored",
+        "baseVariantId": null,
+        "requestedModifierIds": [],
+        "effectiveModifierIds": []
+      }
+    },
+    "audio": {
+      "contextTimeSeconds": 3.7333333333333334,
+      "positionSeconds": 181.135,
+      "durationSeconds": 270.7594375,
+      "progress": 0.6689886848357779,
+      "playing": false
+    },
+    "modelNowMs": 181135,
+    "presentation": "boxing_collider",
+    "equipmentModes": [
+      "boxing",
+      "boxing"
+    ],
+    "laneYaw": 0,
+    "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+    "sign": {
+      "enabled": false,
+      "active": null,
+      "parent": "aero-gameplay-lane"
+    }
+  },
+  "resumed": {
+    "lastError": null,
+    "session": {
+      "schema": "aerobeat/gameplay_session_snapshot",
+      "version": 2,
+      "sessionId": "session-8ab323c47005a4d5",
+      "state": "playing",
+      "purpose": "play",
+      "timestampMs": 55298.5,
+      "timelinePositionMs": 181241.6666666667,
+      "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+      "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+      "calibrationId": "xr-play-calibration:3:1",
+      "rulesetId": "boxing_collider_vr_v1",
+      "recipeId": null,
+      "ranked": true,
+      "pauseReason": null
+    },
+    "mode": null,
+    "heading": {
+      "variant": "ninety",
+      "currentState": {
+        "clockPosition": 12,
+        "headingDegrees": 0
+      },
+      "cursor": 8,
+      "segmentStartMs": 181133.72093023255,
+      "nextTransition": null
+    },
+    "selectedVariant": {
+      "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+      "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+      "mode": "boxing",
+      "rulesetId": "boxing_collider_vr_v1",
+      "recipeId": null,
+      "modifierIds": [],
+      "ranked": true,
+      "localOnly": false,
+      "mapHash": {
+        "schema": "aerobeat/content_hash",
+        "version": 1,
+        "algorithm": "sha256",
+        "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+      },
+      "scoreIdentityHash": {
+        "schema": "aerobeat/content_hash",
+        "version": 1,
+        "algorithm": "sha256",
+        "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+      },
+      "provenance": {
+        "schema": "aerobeat/runtime_variant_provenance",
+        "version": 1,
+        "kind": "authored",
+        "baseVariantId": null,
+        "requestedModifierIds": [],
+        "effectiveModifierIds": []
+      }
+    },
+    "audio": {
+      "contextTimeSeconds": 3.8826666666666667,
+      "positionSeconds": 181.25233333333333,
+      "durationSeconds": 270.7594375,
+      "progress": 0.6694220338426184,
+      "playing": true
+    },
+    "modelNowMs": 181241.6666666667,
+    "presentation": "boxing_collider",
+    "equipmentModes": [
+      "boxing",
+      "boxing"
+    ],
+    "laneYaw": 0,
+    "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+    "sign": {
+      "enabled": false,
+      "active": null,
+      "parent": "aero-gameplay-lane"
+    }
+  },
+  "naturalSpan": {
+    "startMs": 1975.5813953488373,
+    "endMs": 181633.72093023255,
+    "timeoutMs": 239659
+  },
+  "naturalTrace": {
+    "frames": 7629,
+    "seen": [
+      "ninety:drop:drop-0001",
+      "ninety:drop:drop-0006",
+      "ninety:section:section-0001",
+      "ninety:section:section-0003",
+      "ninety:section:section-0004",
+      "ninety:section:section-0005",
+      "ninety:section:section-0007",
+      "ninety:section:section-0020"
+    ],
+    "rows": [
+      {
+        "nowMs": 2114.6666666666665,
+        "cue": null,
+        "mode": "boxing",
+        "heading": {
+          "clockPosition": 12,
+          "headingDegrees": 0
+        },
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 4.181333333333333,
+          "positionSeconds": 2.1146666666666665,
+          "durationSeconds": 270.7594375,
+          "progress": 0.007810130964194615,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 2978.6666666666674,
+        "cue": {
+          "id": "ninety:section:section-0001",
+          "kind": "right",
+          "startMs": 2975.5813953488373,
+          "endMs": 3575.5813953488373
+        },
+        "mode": "boxing",
+        "heading": {
+          "clockPosition": 12,
+          "headingDegrees": 0
+        },
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 5.045333333333334,
+          "positionSeconds": 2.9786666666666672,
+          "durationSeconds": 270.7594375,
+          "progress": 0.01100115546911146,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 3576.0000000000005,
+        "cue": null,
+        "mode": "boxing",
+        "heading": {
+          "clockPosition": 1,
+          "headingDegrees": 30
+        },
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": -29.999999999999996,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 5.642666666666667,
+          "positionSeconds": 3.5760000000000005,
+          "durationSeconds": 270.7594375,
+          "progress": 0.013207295867572485,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 13634.666666666668,
+        "cue": {
+          "id": "ninety:section:section-0003",
+          "kind": "right",
+          "startMs": 13615.116279069767,
+          "endMs": 14215.116279069767
+        },
+        "mode": "boxing",
+        "heading": {
+          "clockPosition": 1,
+          "headingDegrees": 30
+        },
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": -29.999999999999996,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 15.712,
+          "positionSeconds": 13.645333333333333,
+          "durationSeconds": 270.7594375,
+          "progress": 0.05039651972734407,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 14242.666666666668,
+        "cue": null,
+        "mode": "boxing",
+        "heading": {
+          "clockPosition": 2,
+          "headingDegrees": 60
+        },
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": -59.99999999999999,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 16.309333333333335,
+          "positionSeconds": 14.242666666666668,
+          "durationSeconds": 270.7594375,
+          "progress": 0.052602660125805105,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 26093.333333333332,
+        "cue": {
+          "id": "ninety:section:section-0004",
+          "kind": "left",
+          "startMs": 26086.04651162791,
+          "endMs": 26686.04651162791
+        },
+        "mode": "boxing",
+        "heading": {
+          "clockPosition": 2,
+          "headingDegrees": 60
+        },
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": -59.99999999999999,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 28.170666666666666,
+          "positionSeconds": 26.104,
+          "durationSeconds": 270.7594375,
+          "progress": 0.09641030518095976,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 26690.666666666664,
+        "cue": null,
+        "mode": "boxing",
+        "heading": {
+          "clockPosition": 1,
+          "headingDegrees": 30
+        },
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": -29.999999999999996,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 28.75733333333333,
+          "positionSeconds": 26.690666666666665,
+          "durationSeconds": 270.7594375,
+          "progress": 0.09857705021516255,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 35959.99999999999,
+        "cue": {
+          "id": "ninety:section:section-0005",
+          "kind": "left",
+          "startMs": 35940.6976744186,
+          "endMs": 36540.6976744186
+        },
+        "mode": "boxing",
+        "heading": {
+          "clockPosition": 1,
+          "headingDegrees": 30
+        },
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": -29.999999999999996,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 38.026666666666664,
+          "positionSeconds": 35.959999999999994,
+          "durationSeconds": 270.7594375,
+          "progress": 0.13281162175556668,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 36568,
+        "cue": null,
+        "mode": "boxing",
+        "heading": {
+          "clockPosition": 12,
+          "headingDegrees": 0
+        },
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 38.63466666666667,
+          "positionSeconds": 36.568,
+          "durationSeconds": 270.7594375,
+          "progress": 0.13505715751828595,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 53133.333333333336,
+        "cue": {
+          "id": "ninety:section:section-0007",
+          "kind": "left",
+          "startMs": 53120.93023255814,
+          "endMs": 53720.93023255814
+        },
+        "mode": "boxing",
+        "heading": {
+          "clockPosition": 12,
+          "headingDegrees": 0
+        },
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 55.2,
+          "positionSeconds": 53.13333333333333,
+          "durationSeconds": 270.7594375,
+          "progress": 0.1962381582113212,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 53741.33333333333,
+        "cue": null,
+        "mode": "boxing",
+        "heading": {
+          "clockPosition": 11,
+          "headingDegrees": 330
+        },
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 29.999999999999996,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 55.818666666666665,
+          "positionSeconds": 53.751999999999995,
+          "durationSeconds": 270.7594375,
+          "progress": 0.19852308933829868,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 68824,
+        "cue": {
+          "id": "ninety:drop:drop-0001",
+          "kind": "left",
+          "startMs": 68818.6046511628,
+          "endMs": 69418.6046511628
+        },
+        "mode": "boxing",
+        "heading": {
+          "clockPosition": 11,
+          "headingDegrees": 330
+        },
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 29.999999999999996,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 70.90133333333333,
+          "positionSeconds": 68.83466666666666,
+          "durationSeconds": 270.7594375,
+          "progress": 0.2542281343994396,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 69432,
+        "cue": null,
+        "mode": "boxing",
+        "heading": {
+          "clockPosition": 10,
+          "headingDegrees": 300
+        },
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 59.99999999999999,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 71.49866666666667,
+          "positionSeconds": 69.432,
+          "durationSeconds": 270.7594375,
+          "progress": 0.25643427479790065,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 171032,
+        "cue": {
+          "id": "ninety:drop:drop-0006",
+          "kind": "right",
+          "startMs": 171027.90697674418,
+          "endMs": 171627.90697674418
+        },
+        "mode": "boxing",
+        "heading": {
+          "clockPosition": 10,
+          "headingDegrees": 300
+        },
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 59.99999999999999,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 173.10933333333332,
+          "positionSeconds": 171.04266666666666,
+          "durationSeconds": 270.7594375,
+          "progress": 0.6317145147218245,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 171650.66666666666,
+        "cue": null,
+        "mode": "boxing",
+        "heading": {
+          "clockPosition": 11,
+          "headingDegrees": 330
+        },
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 29.999999999999996,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 173.71733333333333,
+          "positionSeconds": 171.65066666666667,
+          "durationSeconds": 270.7594375,
+          "progress": 0.6339600504845437,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 180536,
+        "cue": {
+          "id": "ninety:section:section-0020",
+          "kind": "right",
+          "startMs": 180533.72093023255,
+          "endMs": 181133.72093023255
+        },
+        "mode": "boxing",
+        "heading": {
+          "clockPosition": 11,
+          "headingDegrees": 330
+        },
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 29.999999999999996,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 182.61333333333334,
+          "positionSeconds": 180.54666666666668,
+          "durationSeconds": 270.7594375,
+          "progress": 0.6668157842759098,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 181154.66666666666,
+        "cue": null,
+        "mode": "boxing",
+        "heading": {
+          "clockPosition": 12,
+          "headingDegrees": 0
+        },
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 183.22133333333332,
+          "positionSeconds": 181.15466666666666,
+          "durationSeconds": 270.7594375,
+          "progress": 0.669061320038629,
+          "playing": true
+        }
+      },
+      {
+        "nowMs": 181634.6666666667,
+        "cue": null,
+        "mode": "boxing",
+        "heading": {
+          "clockPosition": 12,
+          "headingDegrees": 0
+        },
+        "presentation": "boxing_collider",
+        "equipmentModes": [
+          "boxing",
+          "boxing"
+        ],
+        "laneYaw": 0,
+        "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+        "audio": {
+          "contextTimeSeconds": 183.712,
+          "positionSeconds": 181.64533333333333,
+          "durationSeconds": 270.7594375,
+          "progress": 0.6708735067945077,
+          "playing": true
+        }
+      }
+    ],
+    "audioEnd": {
+      "contextTimeSeconds": 183.712,
+      "positionSeconds": 181.64533333333333,
+      "durationSeconds": 270.7594375,
+      "progress": 0.6708735067945077,
+      "playing": true
+    }
+  },
+  "stopped": {
+    "lastError": null,
+    "session": {
+      "schema": "aerobeat/gameplay_session_snapshot",
+      "version": 2,
+      "sessionId": "session-8ab323c47005a4d5",
+      "state": "completed",
+      "purpose": "play",
+      "timestampMs": 238764.5999994278,
+      "timelinePositionMs": 181752,
+      "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+      "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+      "calibrationId": "xr-play-calibration:3:1",
+      "rulesetId": "boxing_collider_vr_v1",
+      "recipeId": null,
+      "ranked": true,
+      "pauseReason": null
+    },
+    "mode": null,
+    "heading": {
+      "variant": "ninety",
+      "currentState": {
+        "clockPosition": 12,
+        "headingDegrees": 0
+      },
+      "cursor": 8,
+      "segmentStartMs": 181133.72093023255,
+      "nextTransition": null
+    },
+    "selectedVariant": {
+      "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+      "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+      "mode": "boxing",
+      "rulesetId": "boxing_collider_vr_v1",
+      "recipeId": null,
+      "modifierIds": [],
+      "ranked": true,
+      "localOnly": false,
+      "mapHash": {
+        "schema": "aerobeat/content_hash",
+        "version": 1,
+        "algorithm": "sha256",
+        "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+      },
+      "scoreIdentityHash": {
+        "schema": "aerobeat/content_hash",
+        "version": 1,
+        "algorithm": "sha256",
+        "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+      },
+      "provenance": {
+        "schema": "aerobeat/runtime_variant_provenance",
+        "version": 1,
+        "kind": "authored",
+        "baseVariantId": null,
+        "requestedModifierIds": [],
+        "effectiveModifierIds": []
+      }
+    },
+    "audio": {
+      "contextTimeSeconds": 183.82933333333332,
+      "positionSeconds": 0,
+      "durationSeconds": 270.7594375,
+      "progress": 0,
+      "playing": false
+    },
+    "modelNowMs": 181752,
+    "presentation": "boxing_collider",
+    "equipmentModes": [],
+    "laneYaw": 0,
+    "sign": {
+      "enabled": false,
+      "active": null,
+      "parent": "aero-gameplay-lane"
+    }
+  },
+  "restarted": {
+    "lastError": null,
+    "session": {
+      "schema": "aerobeat/gameplay_session_snapshot",
+      "version": 2,
+      "sessionId": "session-8ab323c47005a4d5",
+      "state": "playing",
+      "purpose": "play",
+      "timestampMs": 243160.5999994278,
+      "timelinePositionMs": 117.33333333333462,
+      "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+      "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+      "calibrationId": "xr-play-calibration:5:1",
+      "rulesetId": "boxing_collider_vr_v1",
+      "recipeId": null,
+      "ranked": true,
+      "pauseReason": null
+    },
+    "mode": null,
+    "heading": {
+      "variant": "ninety",
+      "currentState": {
+        "clockPosition": 12,
+        "headingDegrees": 0
+      },
+      "cursor": 0,
+      "segmentStartMs": 0,
+      "nextTransition": {
+        "authoredBeat": 10.25,
+        "cueTimeMs": 2975.5813953488373,
+        "cutTimeMs": 3575.5813953488373,
+        "id": "ninety:section:section-0001",
+        "sourceCandidateId": "section-0001",
+        "sourceCandidateKind": "section",
+        "state": {
+          "clockPosition": 1,
+          "headingDegrees": 30
+        }
+      }
+    },
+    "selectedVariant": {
+      "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+      "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+      "mode": "boxing",
+      "rulesetId": "boxing_collider_vr_v1",
+      "recipeId": null,
+      "modifierIds": [],
+      "ranked": true,
+      "localOnly": false,
+      "mapHash": {
+        "schema": "aerobeat/content_hash",
+        "version": 1,
+        "algorithm": "sha256",
+        "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+      },
+      "scoreIdentityHash": {
+        "schema": "aerobeat/content_hash",
+        "version": 1,
+        "algorithm": "sha256",
+        "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+      },
+      "provenance": {
+        "schema": "aerobeat/runtime_variant_provenance",
+        "version": 1,
+        "kind": "authored",
+        "baseVariantId": null,
+        "requestedModifierIds": [],
+        "effectiveModifierIds": []
+      }
+    },
+    "audio": {
+      "contextTimeSeconds": 183.97866666666667,
+      "positionSeconds": 0.12800000000001432,
+      "durationSeconds": 270.7594375,
+      "progress": 0.00047274437109884424,
+      "playing": true
+    },
+    "modelNowMs": 117.33333333333462,
+    "presentation": "boxing_collider",
+    "equipmentModes": [
+      "boxing",
+      "boxing"
+    ],
+    "laneYaw": 0,
+    "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+    "sign": {
+      "enabled": false,
+      "active": null,
+      "parent": "aero-gameplay-lane"
+    }
+  },
+  "signoff": {
+    "lastError": null,
+    "session": {
+      "schema": "aerobeat/gameplay_session_snapshot",
+      "version": 2,
+      "sessionId": "session-8ab323c47005a4d5",
+      "state": "completed",
+      "purpose": "play",
+      "timestampMs": 243315.0999994278,
+      "timelinePositionMs": 245.33333333334895,
+      "packageId": "ab-songpkg-the-wall-f3bb30361fa0-hard",
+      "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+      "calibrationId": "xr-play-calibration:5:1",
+      "rulesetId": "boxing_collider_vr_v1",
+      "recipeId": null,
+      "ranked": true,
+      "pauseReason": null
+    },
+    "mode": null,
+    "heading": {
+      "variant": "ninety",
+      "currentState": {
+        "clockPosition": 12,
+        "headingDegrees": 0
+      },
+      "cursor": 0,
+      "segmentStartMs": 0,
+      "nextTransition": {
+        "authoredBeat": 10.25,
+        "cueTimeMs": 2975.5813953488373,
+        "cutTimeMs": 3575.5813953488373,
+        "id": "ninety:section:section-0001",
+        "sourceCandidateId": "section-0001",
+        "sourceCandidateKind": "section",
+        "state": {
+          "clockPosition": 1,
+          "headingDegrees": 30
+        }
+      }
+    },
+    "selectedVariant": {
+      "variantId": "ab-chart-the-wall-boxing-collider-vr-hard",
+      "chartId": "ab-chart-the-wall-boxing-collider-vr-hard",
+      "mode": "boxing",
+      "rulesetId": "boxing_collider_vr_v1",
+      "recipeId": null,
+      "modifierIds": [],
+      "ranked": true,
+      "localOnly": false,
+      "mapHash": {
+        "schema": "aerobeat/content_hash",
+        "version": 1,
+        "algorithm": "sha256",
+        "value": "9e7239f21d7b01d300162ec4be133841dc0fb507e6a24dde8d153fc697cd0ebb"
+      },
+      "scoreIdentityHash": {
+        "schema": "aerobeat/content_hash",
+        "version": 1,
+        "algorithm": "sha256",
+        "value": "401220a5ad3cbed45f5c66765d04446e252ffed1bbe0240fa7732fd9bf1fa237"
+      },
+      "provenance": {
+        "schema": "aerobeat/runtime_variant_provenance",
+        "version": 1,
+        "kind": "authored",
+        "baseVariantId": null,
+        "requestedModifierIds": [],
+        "effectiveModifierIds": []
+      }
+    },
+    "audio": {
+      "contextTimeSeconds": 184.11733333333333,
+      "positionSeconds": 0,
+      "durationSeconds": 270.7594375,
+      "progress": 0,
+      "playing": false
+    },
+    "modelNowMs": 245.33333333334895,
+    "presentation": "boxing_collider",
+    "equipmentModes": [],
+    "laneYaw": 0,
+    "sign": {
+      "enabled": false,
+      "active": null,
+      "parent": "aero-gameplay-lane"
+    }
+  }
+}

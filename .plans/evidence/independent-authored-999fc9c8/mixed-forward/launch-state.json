@@ -1,0 +1,8 @@
+{
+  "launcherPid": 3979092,
+  "browserPid": 3979119,
+  "profile": "/tmp/playwright_chromiumdev_profile-uvEGhO",
+  "affinity": {
+    "group": "/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-engine-signs-71-20261205T035928Z-3228220.service"
+  }
+}

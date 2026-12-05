@@ -1,0 +1,9 @@
+dist.tar: OK
+driver.mjs: OK
+driver-preflight.mjs: OK
+launch-signs.mjs: OK
+pin-owned.mjs: OK
+serve-signs.mjs: OK
+run-signs.sh: OK
+cleanup-owned.sh: OK
+generated-fixture.aeropkg: OK
