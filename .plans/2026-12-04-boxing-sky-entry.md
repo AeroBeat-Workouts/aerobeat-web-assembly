@@ -1,6 +1,6 @@
 # Restore Boxing's drop-from-sky entry
 
-Status: queued behind the Flow knee fix. Owner: C19, reporting to C4. Bead: `aerobeat-web-assembly-40jkz`, blocked by `aerobeat-web-assembly-cj4yw.8`.
+Status: DEFERRED behind the primary playable knee slice to avoid renderer conflicts. C4 prioritized this at18:21, then relayed actual model approval and next playable direction at18:25. Owner: C19, reporting to C4. Bead: `aerobeat-web-assembly-40jkz`; prerequisite `aerobeat-web-assembly-cj4yw.8` is closed. No sky-entry product edit has begun; an actual runtime check still needs its current assignment.
 
 ## Approved result
 

@@ -5,7 +5,9 @@ import { xrHalfShoulderWidthM } from "./xr-equipment-source.js";
 /** C19 INITIAL DEVICE-TEST values, not measured defaults or overhead ROM. */
 export const initialKneeHandSequenceTuning = Object.freeze({
   reachFraction: 0.85,
-  gripSeparationWU: 0.24,
+  // Approved .70-WU rings occupy the two middle slots, one cell apart.
+  // The reach-disk checks below still qualify both actual hand positions.
+  gripSeparationWU: 1,
   endpointSideFraction: 0.6,
   terminalDropFraction: 0.4,
   holdDurationMs: 300,

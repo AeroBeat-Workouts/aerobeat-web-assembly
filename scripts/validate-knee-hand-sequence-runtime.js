@@ -183,6 +183,10 @@ check("XR actual two-controller T-pose gives strict shared reachable geometry wi
   const before = JSON.stringify({ committed, e });
   const config = createXr(e, committed);
   xrWithinReach(config, committed, e);
+  // Actual .70-WU approved rings must not collapse into the old .24-WU pair.
+  close(config.trails.left[0].x, 1);
+  close(config.trails.right[0].x, 2);
+  assert.ok(config.trails.right[0].x - config.trails.left[0].x > 0.70);
   assert.deepEqual(Object.keys(config).sort(), Object.keys(create(e, model())).sort());
   for (const key of Object.keys(config).filter(key => key !== "trails")) assert.equal(config[key], tuning[key]);
   assert.equal(Object.isFrozen(config.trails.left[0]), true);

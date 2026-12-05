@@ -1,0 +1,2582 @@
+{
+  "schema": "aerobeat.import-musical-analysis",
+  "version": 1,
+  "sourceId": "6b55",
+  "sourceBinding": {
+    "difficulty": "Hard",
+    "sourceInfoHash": "sha256:3a0bf0a007729fa0c593a553d552dd6e82ab9e146ed0db657ab2f5c7f473d8da",
+    "sourceDifficultyHash": "sha256:4d39c97f36da2064895870c19b88d51394ef15ebf3fb7298f5d6be6fc7a0ea90"
+  },
+  "audioContentHash": "sha256:beb038528522b98dd48b8d8db456c5258093ac7047dec69590ed2010cf8835af",
+  "provenance": {
+    "analyzerCommit": "261aef3ba8d1fe95ded771258b006e6e90090dcf",
+    "serviceCommit": "23912e058d94cfab169b31f2451b3d863de2d370",
+    "originalAnalysisSha256": "8f1b7cf15ea232713ef5c49264bbac9d4d12d5662d236ec020fd689c4693efbf"
+  },
+  "analysis": {
+    "schema": "bsgen.musical-analysis",
+    "schemaVersion": 1,
+    "algorithm": "sustained-energy-band-flux",
+    "algorithmVersion": "1.0.0",
+    "parameters": {
+      "frameSeconds": 0.1,
+      "blockFrames": 5,
+      "comparisonWindowBlocks": 4,
+      "minimumChangeSpacingSeconds": 4,
+      "maximumEnergyBins": 128,
+      "bandEdgesHz": [
+        0,
+        150,
+        400,
+        1000,
+        2500,
+        6000
+      ],
+      "sectionEnergyRatio": 1.6,
+      "sectionTimbreDistance": 0.55,
+      "dropEnergyRatio": 1.35,
+      "dropBassPowerRatio": 1.3,
+      "dropOnsetIncrease": 0.01
+    },
+    "timing": {
+      "sampleRate": 44100,
+      "sampleCount": 11940492,
+      "durationSourceSeconds": 270.7594557823129,
+      "audioLeadInSeconds": 0,
+      "actualFrameSeconds": 0.1,
+      "candidateResolutionSeconds": 0.5,
+      "beatMapping": "explicit-chart-time-interpolation-no-extrapolation",
+      "beatCount": 0,
+      "beatChartRangeSeconds": null
+    },
+    "energy": {
+      "normalization": "relative-to-song-peak-rms",
+      "bins": [
+        {
+          "start": {
+            "sourceSeconds": 0,
+            "chartSeconds": 0,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 2.5,
+            "chartSeconds": 2.5,
+            "beat": null
+          },
+          "rmsRelative": 0.16161840817868356,
+          "peakRelative": 0.3497892988760541
+        },
+        {
+          "start": {
+            "sourceSeconds": 2.5,
+            "chartSeconds": 2.5,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 5,
+            "chartSeconds": 5,
+            "beat": null
+          },
+          "rmsRelative": 0.1919595295822831,
+          "peakRelative": 0.36049971644042916
+        },
+        {
+          "start": {
+            "sourceSeconds": 5,
+            "chartSeconds": 5,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 7.5,
+            "chartSeconds": 7.5,
+            "beat": null
+          },
+          "rmsRelative": 0.19148801910812815,
+          "peakRelative": 0.3311332024221038
+        },
+        {
+          "start": {
+            "sourceSeconds": 7.5,
+            "chartSeconds": 7.5,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 10,
+            "chartSeconds": 10,
+            "beat": null
+          },
+          "rmsRelative": 0.28112229130295946,
+          "peakRelative": 0.3733565449273867
+        },
+        {
+          "start": {
+            "sourceSeconds": 10,
+            "chartSeconds": 10,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 12.5,
+            "chartSeconds": 12.5,
+            "beat": null
+          },
+          "rmsRelative": 0.31494589799588174,
+          "peakRelative": 0.36372825843555356
+        },
+        {
+          "start": {
+            "sourceSeconds": 12.5,
+            "chartSeconds": 12.5,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 15,
+            "chartSeconds": 15,
+            "beat": null
+          },
+          "rmsRelative": 0.4206361268517041,
+          "peakRelative": 0.6163847063901641
+        },
+        {
+          "start": {
+            "sourceSeconds": 15,
+            "chartSeconds": 15,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 17.5,
+            "chartSeconds": 17.5,
+            "beat": null
+          },
+          "rmsRelative": 0.32091741418280534,
+          "peakRelative": 0.4166366869654115
+        },
+        {
+          "start": {
+            "sourceSeconds": 17.5,
+            "chartSeconds": 17.5,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 20,
+            "chartSeconds": 20,
+            "beat": null
+          },
+          "rmsRelative": 0.33263612965779704,
+          "peakRelative": 0.4290915045538504
+        },
+        {
+          "start": {
+            "sourceSeconds": 20,
+            "chartSeconds": 20,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 22.5,
+            "chartSeconds": 22.5,
+            "beat": null
+          },
+          "rmsRelative": 0.3216512729294347,
+          "peakRelative": 0.3583690128174397
+        },
+        {
+          "start": {
+            "sourceSeconds": 22.5,
+            "chartSeconds": 22.5,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 25,
+            "chartSeconds": 25,
+            "beat": null
+          },
+          "rmsRelative": 0.37505705347340895,
+          "peakRelative": 0.4757966247898872
+        },
+        {
+          "start": {
+            "sourceSeconds": 25,
+            "chartSeconds": 25,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 27.5,
+            "chartSeconds": 27.5,
+            "beat": null
+          },
+          "rmsRelative": 0.3441800003141172,
+          "peakRelative": 0.44296913947690675
+        },
+        {
+          "start": {
+            "sourceSeconds": 27.5,
+            "chartSeconds": 27.5,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 30,
+            "chartSeconds": 30,
+            "beat": null
+          },
+          "rmsRelative": 0.3297568539964895,
+          "peakRelative": 0.415040091724544
+        },
+        {
+          "start": {
+            "sourceSeconds": 30,
+            "chartSeconds": 30,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 32.5,
+            "chartSeconds": 32.5,
+            "beat": null
+          },
+          "rmsRelative": 0.3390280386583145,
+          "peakRelative": 0.3861649918789575
+        },
+        {
+          "start": {
+            "sourceSeconds": 32.5,
+            "chartSeconds": 32.5,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 35,
+            "chartSeconds": 35,
+            "beat": null
+          },
+          "rmsRelative": 0.3572409390187377,
+          "peakRelative": 0.5745571711996728
+        },
+        {
+          "start": {
+            "sourceSeconds": 35,
+            "chartSeconds": 35,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 37.5,
+            "chartSeconds": 37.5,
+            "beat": null
+          },
+          "rmsRelative": 0.5233123291064836,
+          "peakRelative": 0.5488158881953628
+        },
+        {
+          "start": {
+            "sourceSeconds": 37.5,
+            "chartSeconds": 37.5,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 40,
+            "chartSeconds": 40,
+            "beat": null
+          },
+          "rmsRelative": 0.5642779044999269,
+          "peakRelative": 0.5869681673979403
+        },
+        {
+          "start": {
+            "sourceSeconds": 40,
+            "chartSeconds": 40,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 42.5,
+            "chartSeconds": 42.5,
+            "beat": null
+          },
+          "rmsRelative": 0.5536302979912444,
+          "peakRelative": 0.5839411450975834
+        },
+        {
+          "start": {
+            "sourceSeconds": 42.5,
+            "chartSeconds": 42.5,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 45,
+            "chartSeconds": 45,
+            "beat": null
+          },
+          "rmsRelative": 0.5269553240139873,
+          "peakRelative": 0.5697212827991722
+        },
+        {
+          "start": {
+            "sourceSeconds": 45,
+            "chartSeconds": 45,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 47.5,
+            "chartSeconds": 47.5,
+            "beat": null
+          },
+          "rmsRelative": 0.4798047010417122,
+          "peakRelative": 0.592058431974343
+        },
+        {
+          "start": {
+            "sourceSeconds": 47.5,
+            "chartSeconds": 47.5,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 50,
+            "chartSeconds": 50,
+            "beat": null
+          },
+          "rmsRelative": 0.5475444775838043,
+          "peakRelative": 0.5754475190831151
+        },
+        {
+          "start": {
+            "sourceSeconds": 50,
+            "chartSeconds": 50,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 52.5,
+            "chartSeconds": 52.5,
+            "beat": null
+          },
+          "rmsRelative": 0.5415264007709084,
+          "peakRelative": 0.5826409198414609
+        },
+        {
+          "start": {
+            "sourceSeconds": 52.5,
+            "chartSeconds": 52.5,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 55,
+            "chartSeconds": 55,
+            "beat": null
+          },
+          "rmsRelative": 0.4241270580113775,
+          "peakRelative": 0.5195221251470817
+        },
+        {
+          "start": {
+            "sourceSeconds": 55,
+            "chartSeconds": 55,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 57.5,
+            "chartSeconds": 57.5,
+            "beat": null
+          },
+          "rmsRelative": 0.4285576918479817,
+          "peakRelative": 0.724236472984395
+        },
+        {
+          "start": {
+            "sourceSeconds": 57.5,
+            "chartSeconds": 57.5,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 60,
+            "chartSeconds": 60,
+            "beat": null
+          },
+          "rmsRelative": 0.7210181337162053,
+          "peakRelative": 0.7425370291679626
+        },
+        {
+          "start": {
+            "sourceSeconds": 60,
+            "chartSeconds": 60,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 62.5,
+            "chartSeconds": 62.5,
+            "beat": null
+          },
+          "rmsRelative": 0.63126362962224,
+          "peakRelative": 0.6741020914403517
+        },
+        {
+          "start": {
+            "sourceSeconds": 62.5,
+            "chartSeconds": 62.5,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 65,
+            "chartSeconds": 65,
+            "beat": null
+          },
+          "rmsRelative": 0.6511791156431073,
+          "peakRelative": 0.6732116636273375
+        },
+        {
+          "start": {
+            "sourceSeconds": 65,
+            "chartSeconds": 65,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 67.5,
+            "chartSeconds": 67.5,
+            "beat": null
+          },
+          "rmsRelative": 0.6101085560886061,
+          "peakRelative": 0.6880718314677883
+        },
+        {
+          "start": {
+            "sourceSeconds": 67.5,
+            "chartSeconds": 67.5,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 70,
+            "chartSeconds": 70,
+            "beat": null
+          },
+          "rmsRelative": 0.6240875308437863,
+          "peakRelative": 0.7337430923459578
+        },
+        {
+          "start": {
+            "sourceSeconds": 70,
+            "chartSeconds": 70,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 72.5,
+            "chartSeconds": 72.5,
+            "beat": null
+          },
+          "rmsRelative": 0.6699708005555998,
+          "peakRelative": 0.7300747633654018
+        },
+        {
+          "start": {
+            "sourceSeconds": 72.5,
+            "chartSeconds": 72.5,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 75,
+            "chartSeconds": 75,
+            "beat": null
+          },
+          "rmsRelative": 0.6416374305751033,
+          "peakRelative": 0.6720009194176558
+        },
+        {
+          "start": {
+            "sourceSeconds": 75,
+            "chartSeconds": 75,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 77,
+            "chartSeconds": 77,
+            "beat": null
+          },
+          "rmsRelative": 0.6591124844300776,
+          "peakRelative": 0.6832620939908155
+        },
+        {
+          "start": {
+            "sourceSeconds": 77,
+            "chartSeconds": 77,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 79,
+            "chartSeconds": 79,
+            "beat": null
+          },
+          "rmsRelative": 0.541137502155958,
+          "peakRelative": 0.6787090855775303
+        },
+        {
+          "start": {
+            "sourceSeconds": 79,
+            "chartSeconds": 79,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 81,
+            "chartSeconds": 81,
+            "beat": null
+          },
+          "rmsRelative": 0.4801073398170483,
+          "peakRelative": 0.5914382782122006
+        },
+        {
+          "start": {
+            "sourceSeconds": 81,
+            "chartSeconds": 81,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 83,
+            "chartSeconds": 83,
+            "beat": null
+          },
+          "rmsRelative": 0.5145954457757494,
+          "peakRelative": 0.580468021012837
+        },
+        {
+          "start": {
+            "sourceSeconds": 83,
+            "chartSeconds": 83,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 85,
+            "chartSeconds": 85,
+            "beat": null
+          },
+          "rmsRelative": 0.5482530115406389,
+          "peakRelative": 0.5777864524695074
+        },
+        {
+          "start": {
+            "sourceSeconds": 85,
+            "chartSeconds": 85,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 87,
+            "chartSeconds": 87,
+            "beat": null
+          },
+          "rmsRelative": 0.5636130170852988,
+          "peakRelative": 0.58917804394498
+        },
+        {
+          "start": {
+            "sourceSeconds": 87,
+            "chartSeconds": 87,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 89,
+            "chartSeconds": 89,
+            "beat": null
+          },
+          "rmsRelative": 0.5722965098326408,
+          "peakRelative": 0.6051214980836244
+        },
+        {
+          "start": {
+            "sourceSeconds": 89,
+            "chartSeconds": 89,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 91,
+            "chartSeconds": 91,
+            "beat": null
+          },
+          "rmsRelative": 0.46156804890359077,
+          "peakRelative": 0.5633227993569003
+        },
+        {
+          "start": {
+            "sourceSeconds": 91,
+            "chartSeconds": 91,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 93,
+            "chartSeconds": 93,
+            "beat": null
+          },
+          "rmsRelative": 0.5849268417743289,
+          "peakRelative": 0.7038092141262604
+        },
+        {
+          "start": {
+            "sourceSeconds": 93,
+            "chartSeconds": 93,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 95,
+            "chartSeconds": 95,
+            "beat": null
+          },
+          "rmsRelative": 0.5922972514002204,
+          "peakRelative": 0.6637828125753309
+        },
+        {
+          "start": {
+            "sourceSeconds": 95,
+            "chartSeconds": 95,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 97,
+            "chartSeconds": 97,
+            "beat": null
+          },
+          "rmsRelative": 0.5839893512550477,
+          "peakRelative": 0.6418658931384061
+        },
+        {
+          "start": {
+            "sourceSeconds": 97,
+            "chartSeconds": 97,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 99,
+            "chartSeconds": 99,
+            "beat": null
+          },
+          "rmsRelative": 0.4681324024810479,
+          "peakRelative": 0.5579989066315726
+        },
+        {
+          "start": {
+            "sourceSeconds": 99,
+            "chartSeconds": 99,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 101,
+            "chartSeconds": 101,
+            "beat": null
+          },
+          "rmsRelative": 0.37527879344627646,
+          "peakRelative": 0.43453840320005227
+        },
+        {
+          "start": {
+            "sourceSeconds": 101,
+            "chartSeconds": 101,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 103,
+            "chartSeconds": 103,
+            "beat": null
+          },
+          "rmsRelative": 0.6430363824878619,
+          "peakRelative": 0.9253329002829477
+        },
+        {
+          "start": {
+            "sourceSeconds": 103,
+            "chartSeconds": 103,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 105,
+            "chartSeconds": 105,
+            "beat": null
+          },
+          "rmsRelative": 0.734946060866154,
+          "peakRelative": 0.8325317544250357
+        },
+        {
+          "start": {
+            "sourceSeconds": 105,
+            "chartSeconds": 105,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 107,
+            "chartSeconds": 107,
+            "beat": null
+          },
+          "rmsRelative": 0.6688933493218926,
+          "peakRelative": 0.7589118188563543
+        },
+        {
+          "start": {
+            "sourceSeconds": 107,
+            "chartSeconds": 107,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 109,
+            "chartSeconds": 109,
+            "beat": null
+          },
+          "rmsRelative": 0.6848860462371077,
+          "peakRelative": 0.7487726756556347
+        },
+        {
+          "start": {
+            "sourceSeconds": 109,
+            "chartSeconds": 109,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 111,
+            "chartSeconds": 111,
+            "beat": null
+          },
+          "rmsRelative": 0.7007462379445133,
+          "peakRelative": 0.8107367691947072
+        },
+        {
+          "start": {
+            "sourceSeconds": 111,
+            "chartSeconds": 111,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 113,
+            "chartSeconds": 113,
+            "beat": null
+          },
+          "rmsRelative": 0.6093061598051943,
+          "peakRelative": 0.8110210401234487
+        },
+        {
+          "start": {
+            "sourceSeconds": 113,
+            "chartSeconds": 113,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 115,
+            "chartSeconds": 115,
+            "beat": null
+          },
+          "rmsRelative": 0.7555809388104392,
+          "peakRelative": 0.9438542843751304
+        },
+        {
+          "start": {
+            "sourceSeconds": 115,
+            "chartSeconds": 115,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 117,
+            "chartSeconds": 117,
+            "beat": null
+          },
+          "rmsRelative": 0.7083811957143856,
+          "peakRelative": 0.8176890246697205
+        },
+        {
+          "start": {
+            "sourceSeconds": 117,
+            "chartSeconds": 117,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 119,
+            "chartSeconds": 119,
+            "beat": null
+          },
+          "rmsRelative": 0.6614197790589313,
+          "peakRelative": 0.7457663386143089
+        },
+        {
+          "start": {
+            "sourceSeconds": 119,
+            "chartSeconds": 119,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 121,
+            "chartSeconds": 121,
+            "beat": null
+          },
+          "rmsRelative": 0.6983176794419873,
+          "peakRelative": 0.7772139799018748
+        },
+        {
+          "start": {
+            "sourceSeconds": 121,
+            "chartSeconds": 121,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 123,
+            "chartSeconds": 123,
+            "beat": null
+          },
+          "rmsRelative": 0.6861551604785325,
+          "peakRelative": 0.792004901359754
+        },
+        {
+          "start": {
+            "sourceSeconds": 123,
+            "chartSeconds": 123,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 125,
+            "chartSeconds": 125,
+            "beat": null
+          },
+          "rmsRelative": 0.6105191407326391,
+          "peakRelative": 1
+        },
+        {
+          "start": {
+            "sourceSeconds": 125,
+            "chartSeconds": 125,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 127,
+            "chartSeconds": 127,
+            "beat": null
+          },
+          "rmsRelative": 0.7430499867150075,
+          "peakRelative": 0.8454057820769927
+        },
+        {
+          "start": {
+            "sourceSeconds": 127,
+            "chartSeconds": 127,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 129,
+            "chartSeconds": 129,
+            "beat": null
+          },
+          "rmsRelative": 0.6978580408653668,
+          "peakRelative": 0.7836538916091079
+        },
+        {
+          "start": {
+            "sourceSeconds": 129,
+            "chartSeconds": 129,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 131,
+            "chartSeconds": 131,
+            "beat": null
+          },
+          "rmsRelative": 0.6826726263771773,
+          "peakRelative": 0.7649237610831984
+        },
+        {
+          "start": {
+            "sourceSeconds": 131,
+            "chartSeconds": 131,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 133,
+            "chartSeconds": 133,
+            "beat": null
+          },
+          "rmsRelative": 0.7014951767889531,
+          "peakRelative": 0.787851068586653
+        },
+        {
+          "start": {
+            "sourceSeconds": 133,
+            "chartSeconds": 133,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 135,
+            "chartSeconds": 135,
+            "beat": null
+          },
+          "rmsRelative": 0.6093646221333574,
+          "peakRelative": 0.7940057897272839
+        },
+        {
+          "start": {
+            "sourceSeconds": 135,
+            "chartSeconds": 135,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 137,
+            "chartSeconds": 137,
+            "beat": null
+          },
+          "rmsRelative": 0.7578207669871357,
+          "peakRelative": 0.9191585158120634
+        },
+        {
+          "start": {
+            "sourceSeconds": 137,
+            "chartSeconds": 137,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 139,
+            "chartSeconds": 139,
+            "beat": null
+          },
+          "rmsRelative": 0.7217821946121793,
+          "peakRelative": 0.8219258499804439
+        },
+        {
+          "start": {
+            "sourceSeconds": 139,
+            "chartSeconds": 139,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 141,
+            "chartSeconds": 141,
+            "beat": null
+          },
+          "rmsRelative": 0.6744407551878279,
+          "peakRelative": 0.7617203115558651
+        },
+        {
+          "start": {
+            "sourceSeconds": 141,
+            "chartSeconds": 141,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 143,
+            "chartSeconds": 143,
+            "beat": null
+          },
+          "rmsRelative": 0.6923599753271116,
+          "peakRelative": 0.8024265240653101
+        },
+        {
+          "start": {
+            "sourceSeconds": 143,
+            "chartSeconds": 143,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 145,
+            "chartSeconds": 145,
+            "beat": null
+          },
+          "rmsRelative": 0.6929939762119851,
+          "peakRelative": 0.7496757564215086
+        },
+        {
+          "start": {
+            "sourceSeconds": 145,
+            "chartSeconds": 145,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 147,
+            "chartSeconds": 147,
+            "beat": null
+          },
+          "rmsRelative": 0.426188692652154,
+          "peakRelative": 0.7502256813109889
+        },
+        {
+          "start": {
+            "sourceSeconds": 147,
+            "chartSeconds": 147,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 149,
+            "chartSeconds": 149,
+            "beat": null
+          },
+          "rmsRelative": 0.77983757144369,
+          "peakRelative": 0.85798894534982
+        },
+        {
+          "start": {
+            "sourceSeconds": 149,
+            "chartSeconds": 149,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 151,
+            "chartSeconds": 151,
+            "beat": null
+          },
+          "rmsRelative": 0.7721082671910626,
+          "peakRelative": 0.8559126742270239
+        },
+        {
+          "start": {
+            "sourceSeconds": 151,
+            "chartSeconds": 151,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 153,
+            "chartSeconds": 153,
+            "beat": null
+          },
+          "rmsRelative": 0.780809621240599,
+          "peakRelative": 0.8633889539552043
+        },
+        {
+          "start": {
+            "sourceSeconds": 153,
+            "chartSeconds": 153,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 155,
+            "chartSeconds": 155,
+            "beat": null
+          },
+          "rmsRelative": 0.7758899346394446,
+          "peakRelative": 0.8558116346671909
+        },
+        {
+          "start": {
+            "sourceSeconds": 155,
+            "chartSeconds": 155,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 157,
+            "chartSeconds": 157,
+            "beat": null
+          },
+          "rmsRelative": 0.633753360517927,
+          "peakRelative": 0.8235319740107561
+        },
+        {
+          "start": {
+            "sourceSeconds": 157,
+            "chartSeconds": 157,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 159,
+            "chartSeconds": 159,
+            "beat": null
+          },
+          "rmsRelative": 0.585386295796562,
+          "peakRelative": 0.8381936506647603
+        },
+        {
+          "start": {
+            "sourceSeconds": 159,
+            "chartSeconds": 159,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 161,
+            "chartSeconds": 161,
+            "beat": null
+          },
+          "rmsRelative": 0.7588779346457839,
+          "peakRelative": 0.8126936435450361
+        },
+        {
+          "start": {
+            "sourceSeconds": 161,
+            "chartSeconds": 161,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 163,
+            "chartSeconds": 163,
+            "beat": null
+          },
+          "rmsRelative": 0.7599031117709351,
+          "peakRelative": 0.8587657777563124
+        },
+        {
+          "start": {
+            "sourceSeconds": 163,
+            "chartSeconds": 163,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 165,
+            "chartSeconds": 165,
+            "beat": null
+          },
+          "rmsRelative": 0.7672721404674939,
+          "peakRelative": 0.8367259782072423
+        },
+        {
+          "start": {
+            "sourceSeconds": 165,
+            "chartSeconds": 165,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 167,
+            "chartSeconds": 167,
+            "beat": null
+          },
+          "rmsRelative": 0.7434428835397695,
+          "peakRelative": 0.84055991894296
+        },
+        {
+          "start": {
+            "sourceSeconds": 167,
+            "chartSeconds": 167,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 169,
+            "chartSeconds": 169,
+            "beat": null
+          },
+          "rmsRelative": 0.43653347838834927,
+          "peakRelative": 0.7681567515431987
+        },
+        {
+          "start": {
+            "sourceSeconds": 169,
+            "chartSeconds": 169,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 171,
+            "chartSeconds": 171,
+            "beat": null
+          },
+          "rmsRelative": 0.4166490107744848,
+          "peakRelative": 0.6245367243764525
+        },
+        {
+          "start": {
+            "sourceSeconds": 171,
+            "chartSeconds": 171,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 173,
+            "chartSeconds": 173,
+            "beat": null
+          },
+          "rmsRelative": 0.5222248574109405,
+          "peakRelative": 0.6449303684696646
+        },
+        {
+          "start": {
+            "sourceSeconds": 173,
+            "chartSeconds": 173,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 175,
+            "chartSeconds": 175,
+            "beat": null
+          },
+          "rmsRelative": 0.5318712272947868,
+          "peakRelative": 0.5996596275115289
+        },
+        {
+          "start": {
+            "sourceSeconds": 175,
+            "chartSeconds": 175,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 177,
+            "chartSeconds": 177,
+            "beat": null
+          },
+          "rmsRelative": 0.49028186015506137,
+          "peakRelative": 0.6171489271700281
+        },
+        {
+          "start": {
+            "sourceSeconds": 177,
+            "chartSeconds": 177,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 179,
+            "chartSeconds": 179,
+            "beat": null
+          },
+          "rmsRelative": 0.4473488590174443,
+          "peakRelative": 0.5492953331651734
+        },
+        {
+          "start": {
+            "sourceSeconds": 179,
+            "chartSeconds": 179,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 181,
+            "chartSeconds": 181,
+            "beat": null
+          },
+          "rmsRelative": 0.4099126409070312,
+          "peakRelative": 0.6514419170856066
+        },
+        {
+          "start": {
+            "sourceSeconds": 181,
+            "chartSeconds": 181,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 183,
+            "chartSeconds": 183,
+            "beat": null
+          },
+          "rmsRelative": 0.4639912386700659,
+          "peakRelative": 0.5566191954567798
+        },
+        {
+          "start": {
+            "sourceSeconds": 183,
+            "chartSeconds": 183,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 185,
+            "chartSeconds": 185,
+            "beat": null
+          },
+          "rmsRelative": 0.47387220440328975,
+          "peakRelative": 0.5201541604556319
+        },
+        {
+          "start": {
+            "sourceSeconds": 185,
+            "chartSeconds": 185,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 187,
+            "chartSeconds": 187,
+            "beat": null
+          },
+          "rmsRelative": 0.4546959673288823,
+          "peakRelative": 0.5301874383507734
+        },
+        {
+          "start": {
+            "sourceSeconds": 187,
+            "chartSeconds": 187,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 189,
+            "chartSeconds": 189,
+            "beat": null
+          },
+          "rmsRelative": 0.4785141963561107,
+          "peakRelative": 0.5348441341819773
+        },
+        {
+          "start": {
+            "sourceSeconds": 189,
+            "chartSeconds": 189,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 191,
+            "chartSeconds": 191,
+            "beat": null
+          },
+          "rmsRelative": 0.4997773578870919,
+          "peakRelative": 0.5670823578395185
+        },
+        {
+          "start": {
+            "sourceSeconds": 191,
+            "chartSeconds": 191,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 193,
+            "chartSeconds": 193,
+            "beat": null
+          },
+          "rmsRelative": 0.2793349756607585,
+          "peakRelative": 0.5964620586032784
+        },
+        {
+          "start": {
+            "sourceSeconds": 193,
+            "chartSeconds": 193,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 195,
+            "chartSeconds": 195,
+            "beat": null
+          },
+          "rmsRelative": 0.6173497261179599,
+          "peakRelative": 0.6482540220790819
+        },
+        {
+          "start": {
+            "sourceSeconds": 195,
+            "chartSeconds": 195,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 197,
+            "chartSeconds": 197,
+            "beat": null
+          },
+          "rmsRelative": 0.6041946378102013,
+          "peakRelative": 0.6348169032430279
+        },
+        {
+          "start": {
+            "sourceSeconds": 197,
+            "chartSeconds": 197,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 199,
+            "chartSeconds": 199,
+            "beat": null
+          },
+          "rmsRelative": 0.5917964286364905,
+          "peakRelative": 0.6221940437514007
+        },
+        {
+          "start": {
+            "sourceSeconds": 199,
+            "chartSeconds": 199,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 201,
+            "chartSeconds": 201,
+            "beat": null
+          },
+          "rmsRelative": 0.5621199073018933,
+          "peakRelative": 0.5845111959912813
+        },
+        {
+          "start": {
+            "sourceSeconds": 201,
+            "chartSeconds": 201,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 203,
+            "chartSeconds": 203,
+            "beat": null
+          },
+          "rmsRelative": 0.516101323239539,
+          "peakRelative": 0.5988501455423415
+        },
+        {
+          "start": {
+            "sourceSeconds": 203,
+            "chartSeconds": 203,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 205,
+            "chartSeconds": 205,
+            "beat": null
+          },
+          "rmsRelative": 0.5354490651668907,
+          "peakRelative": 0.709834529050383
+        },
+        {
+          "start": {
+            "sourceSeconds": 205,
+            "chartSeconds": 205,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 207,
+            "chartSeconds": 207,
+            "beat": null
+          },
+          "rmsRelative": 0.6202779442970114,
+          "peakRelative": 0.6900310839168203
+        },
+        {
+          "start": {
+            "sourceSeconds": 207,
+            "chartSeconds": 207,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 209,
+            "chartSeconds": 209,
+            "beat": null
+          },
+          "rmsRelative": 0.6028614745818845,
+          "peakRelative": 0.6660404736054936
+        },
+        {
+          "start": {
+            "sourceSeconds": 209,
+            "chartSeconds": 209,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 211,
+            "chartSeconds": 211,
+            "beat": null
+          },
+          "rmsRelative": 0.568467560645148,
+          "peakRelative": 0.621338646767948
+        },
+        {
+          "start": {
+            "sourceSeconds": 211,
+            "chartSeconds": 211,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 213,
+            "chartSeconds": 213,
+            "beat": null
+          },
+          "rmsRelative": 0.43409624480176084,
+          "peakRelative": 0.4973039166057362
+        },
+        {
+          "start": {
+            "sourceSeconds": 213,
+            "chartSeconds": 213,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 215,
+            "chartSeconds": 215,
+            "beat": null
+          },
+          "rmsRelative": 0.48799493554493384,
+          "peakRelative": 0.9562349848341621
+        },
+        {
+          "start": {
+            "sourceSeconds": 215,
+            "chartSeconds": 215,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 217,
+            "chartSeconds": 217,
+            "beat": null
+          },
+          "rmsRelative": 0.7438658262437106,
+          "peakRelative": 0.9050531217863221
+        },
+        {
+          "start": {
+            "sourceSeconds": 217,
+            "chartSeconds": 217,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 219,
+            "chartSeconds": 219,
+            "beat": null
+          },
+          "rmsRelative": 0.7192379093720391,
+          "peakRelative": 0.7939318460958484
+        },
+        {
+          "start": {
+            "sourceSeconds": 219,
+            "chartSeconds": 219,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 221,
+            "chartSeconds": 221,
+            "beat": null
+          },
+          "rmsRelative": 0.6756081866720168,
+          "peakRelative": 0.7693093773005248
+        },
+        {
+          "start": {
+            "sourceSeconds": 221,
+            "chartSeconds": 221,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 223,
+            "chartSeconds": 223,
+            "beat": null
+          },
+          "rmsRelative": 0.6970972535909499,
+          "peakRelative": 0.76194660197898
+        },
+        {
+          "start": {
+            "sourceSeconds": 223,
+            "chartSeconds": 223,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 225,
+            "chartSeconds": 225,
+            "beat": null
+          },
+          "rmsRelative": 0.6673072119503646,
+          "peakRelative": 0.7759251677255686
+        },
+        {
+          "start": {
+            "sourceSeconds": 225,
+            "chartSeconds": 225,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 227,
+            "chartSeconds": 227,
+            "beat": null
+          },
+          "rmsRelative": 0.687899123711357,
+          "peakRelative": 0.9299889187154329
+        },
+        {
+          "start": {
+            "sourceSeconds": 227,
+            "chartSeconds": 227,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 229,
+            "chartSeconds": 229,
+            "beat": null
+          },
+          "rmsRelative": 0.7326097435349037,
+          "peakRelative": 0.8265639532313231
+        },
+        {
+          "start": {
+            "sourceSeconds": 229,
+            "chartSeconds": 229,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 231,
+            "chartSeconds": 231,
+            "beat": null
+          },
+          "rmsRelative": 0.69375885261076,
+          "peakRelative": 0.8028314443193864
+        },
+        {
+          "start": {
+            "sourceSeconds": 231,
+            "chartSeconds": 231,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 233,
+            "chartSeconds": 233,
+            "beat": null
+          },
+          "rmsRelative": 0.6801794425663428,
+          "peakRelative": 0.8051174543357543
+        },
+        {
+          "start": {
+            "sourceSeconds": 233,
+            "chartSeconds": 233,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 235,
+            "chartSeconds": 235,
+            "beat": null
+          },
+          "rmsRelative": 0.6987702261163955,
+          "peakRelative": 0.8604398520758257
+        },
+        {
+          "start": {
+            "sourceSeconds": 235,
+            "chartSeconds": 235,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 237,
+            "chartSeconds": 237,
+            "beat": null
+          },
+          "rmsRelative": 0.5314346047574906,
+          "peakRelative": 0.7716914995747182
+        },
+        {
+          "start": {
+            "sourceSeconds": 237,
+            "chartSeconds": 237,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 239,
+            "chartSeconds": 239,
+            "beat": null
+          },
+          "rmsRelative": 0.6658108472602653,
+          "peakRelative": 0.8743337054066318
+        },
+        {
+          "start": {
+            "sourceSeconds": 239,
+            "chartSeconds": 239,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 241,
+            "chartSeconds": 241,
+            "beat": null
+          },
+          "rmsRelative": 0.7189245940566513,
+          "peakRelative": 0.8434930076111216
+        },
+        {
+          "start": {
+            "sourceSeconds": 241,
+            "chartSeconds": 241,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 243,
+            "chartSeconds": 243,
+            "beat": null
+          },
+          "rmsRelative": 0.6631221311850779,
+          "peakRelative": 0.7876605204764617
+        },
+        {
+          "start": {
+            "sourceSeconds": 243,
+            "chartSeconds": 243,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 245,
+            "chartSeconds": 245,
+            "beat": null
+          },
+          "rmsRelative": 0.7114217141820209,
+          "peakRelative": 0.8208566015522808
+        },
+        {
+          "start": {
+            "sourceSeconds": 245,
+            "chartSeconds": 245,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 247,
+            "chartSeconds": 247,
+            "beat": null
+          },
+          "rmsRelative": 0.7182275724617555,
+          "peakRelative": 0.7910875620014636
+        },
+        {
+          "start": {
+            "sourceSeconds": 247,
+            "chartSeconds": 247,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 249,
+            "chartSeconds": 249,
+            "beat": null
+          },
+          "rmsRelative": 0.5644458510607185,
+          "peakRelative": 0.8912632114911622
+        },
+        {
+          "start": {
+            "sourceSeconds": 249,
+            "chartSeconds": 249,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 251,
+            "chartSeconds": 251,
+            "beat": null
+          },
+          "rmsRelative": 0.7518430494340309,
+          "peakRelative": 0.8499899198785501
+        },
+        {
+          "start": {
+            "sourceSeconds": 251,
+            "chartSeconds": 251,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 253,
+            "chartSeconds": 253,
+            "beat": null
+          },
+          "rmsRelative": 0.6898383976805238,
+          "peakRelative": 0.748516710046983
+        },
+        {
+          "start": {
+            "sourceSeconds": 253,
+            "chartSeconds": 253,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 255,
+            "chartSeconds": 255,
+            "beat": null
+          },
+          "rmsRelative": 0.6833704939429114,
+          "peakRelative": 0.7487954155303717
+        },
+        {
+          "start": {
+            "sourceSeconds": 255,
+            "chartSeconds": 255,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 257,
+            "chartSeconds": 257,
+            "beat": null
+          },
+          "rmsRelative": 0.7113224152614929,
+          "peakRelative": 0.7667710432738281
+        },
+        {
+          "start": {
+            "sourceSeconds": 257,
+            "chartSeconds": 257,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 259,
+            "chartSeconds": 259,
+            "beat": null
+          },
+          "rmsRelative": 0.5900198807823551,
+          "peakRelative": 0.7833400438394104
+        },
+        {
+          "start": {
+            "sourceSeconds": 259,
+            "chartSeconds": 259,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 261,
+            "chartSeconds": 261,
+            "beat": null
+          },
+          "rmsRelative": 0.2978627956108934,
+          "peakRelative": 0.3560089527930752
+        },
+        {
+          "start": {
+            "sourceSeconds": 261,
+            "chartSeconds": 261,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 263,
+            "chartSeconds": 263,
+            "beat": null
+          },
+          "rmsRelative": 0.23631307027923326,
+          "peakRelative": 0.3347766936508008
+        },
+        {
+          "start": {
+            "sourceSeconds": 263,
+            "chartSeconds": 263,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 265,
+            "chartSeconds": 265,
+            "beat": null
+          },
+          "rmsRelative": 0.0947898394289137,
+          "peakRelative": 0.13298908093834078
+        },
+        {
+          "start": {
+            "sourceSeconds": 265,
+            "chartSeconds": 265,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 267,
+            "chartSeconds": 267,
+            "beat": null
+          },
+          "rmsRelative": 0.07712276359050857,
+          "peakRelative": 0.14455673351974155
+        },
+        {
+          "start": {
+            "sourceSeconds": 267,
+            "chartSeconds": 267,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 269,
+            "chartSeconds": 269,
+            "beat": null
+          },
+          "rmsRelative": 0.03263552666078737,
+          "peakRelative": 0.05743429110390554
+        },
+        {
+          "start": {
+            "sourceSeconds": 269,
+            "chartSeconds": 269,
+            "beat": null
+          },
+          "end": {
+            "sourceSeconds": 270.7594557823129,
+            "chartSeconds": 270.7594557823129,
+            "beat": null
+          },
+          "rmsRelative": 0.0077721636943720905,
+          "peakRelative": 0.012059528507017631
+        }
+      ]
+    },
+    "sections": [
+      {
+        "id": "section-0000",
+        "start": {
+          "sourceSeconds": 0,
+          "chartSeconds": 0,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 2,
+          "chartSeconds": 2,
+          "beat": null
+        },
+        "strength": 0,
+        "confidence": 0,
+        "reasons": [
+          "source_start"
+        ]
+      },
+      {
+        "id": "section-0001",
+        "start": {
+          "sourceSeconds": 2,
+          "chartSeconds": 2,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 7.5,
+          "chartSeconds": 7.5,
+          "beat": null
+        },
+        "strength": 0.49515533074976176,
+        "confidence": 0.49515533074976176,
+        "reasons": [
+          "sustained_rms_increase"
+        ]
+      },
+      {
+        "id": "section-0002",
+        "start": {
+          "sourceSeconds": 7.5,
+          "chartSeconds": 7.5,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 12.5,
+          "chartSeconds": 12.5,
+          "beat": null
+        },
+        "strength": 0.4395871296625155,
+        "confidence": 0.4395871296625155,
+        "reasons": [
+          "sustained_rms_increase",
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0003",
+        "start": {
+          "sourceSeconds": 12.5,
+          "chartSeconds": 12.5,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 25.5,
+          "chartSeconds": 25.5,
+          "beat": null
+        },
+        "strength": 0.7082432720040922,
+        "confidence": 0.7082432720040922,
+        "reasons": [
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0004",
+        "start": {
+          "sourceSeconds": 25.5,
+          "chartSeconds": 25.5,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 35,
+          "chartSeconds": 35,
+          "beat": null
+        },
+        "strength": 0.3555898935507553,
+        "confidence": 0.3555898935507553,
+        "reasons": [
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0005",
+        "start": {
+          "sourceSeconds": 35,
+          "chartSeconds": 35,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 44.5,
+          "chartSeconds": 44.5,
+          "beat": null
+        },
+        "strength": 0.8543401225889599,
+        "confidence": 0.8543401225889599,
+        "reasons": [
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0006",
+        "start": {
+          "sourceSeconds": 44.5,
+          "chartSeconds": 44.5,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 52.5,
+          "chartSeconds": 52.5,
+          "beat": null
+        },
+        "strength": 0.5867367547061615,
+        "confidence": 0.5867367547061615,
+        "reasons": [
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0007",
+        "start": {
+          "sourceSeconds": 52.5,
+          "chartSeconds": 52.5,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 56.5,
+          "chartSeconds": 56.5,
+          "beat": null
+        },
+        "strength": 0.3765276201935266,
+        "confidence": 0.3765276201935266,
+        "reasons": [
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0008",
+        "start": {
+          "sourceSeconds": 56.5,
+          "chartSeconds": 56.5,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 68.5,
+          "chartSeconds": 68.5,
+          "beat": null
+        },
+        "strength": 0.8010619797594138,
+        "confidence": 0.8010619797594138,
+        "reasons": [
+          "sustained_rms_increase",
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0009",
+        "start": {
+          "sourceSeconds": 68.5,
+          "chartSeconds": 68.5,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 78,
+          "chartSeconds": 78,
+          "beat": null
+        },
+        "strength": 0.6697129490515004,
+        "confidence": 0.6697129490515004,
+        "reasons": [
+          "sustained_rms_increase",
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0010",
+        "start": {
+          "sourceSeconds": 78,
+          "chartSeconds": 78,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 91,
+          "chartSeconds": 91,
+          "beat": null
+        },
+        "strength": 0.6776705818832612,
+        "confidence": 0.6776705818832612,
+        "reasons": [
+          "sustained_rms_decrease",
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0011",
+        "start": {
+          "sourceSeconds": 91,
+          "chartSeconds": 91,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 97.5,
+          "chartSeconds": 97.5,
+          "beat": null
+        },
+        "strength": 0.3708892460558483,
+        "confidence": 0.3708892460558483,
+        "reasons": [
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0012",
+        "start": {
+          "sourceSeconds": 97.5,
+          "chartSeconds": 97.5,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 101.5,
+          "chartSeconds": 101.5,
+          "beat": null
+        },
+        "strength": 0.37903721788884387,
+        "confidence": 0.37903721788884387,
+        "reasons": [
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0013",
+        "start": {
+          "sourceSeconds": 101.5,
+          "chartSeconds": 101.5,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 113,
+          "chartSeconds": 113,
+          "beat": null
+        },
+        "strength": 0.7555390008594567,
+        "confidence": 0.7555390008594567,
+        "reasons": [
+          "sustained_rms_increase",
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0014",
+        "start": {
+          "sourceSeconds": 113,
+          "chartSeconds": 113,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 135.5,
+          "chartSeconds": 135.5,
+          "beat": null
+        },
+        "strength": 0.5575441841036747,
+        "confidence": 0.5575441841036747,
+        "reasons": [
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0015",
+        "start": {
+          "sourceSeconds": 135.5,
+          "chartSeconds": 135.5,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 147,
+          "chartSeconds": 147,
+          "beat": null
+        },
+        "strength": 0.5454784944580078,
+        "confidence": 0.5454784944580078,
+        "reasons": [
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0016",
+        "start": {
+          "sourceSeconds": 147,
+          "chartSeconds": 147,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 156,
+          "chartSeconds": 156,
+          "beat": null
+        },
+        "strength": 0.8465805493556295,
+        "confidence": 0.8465805493556295,
+        "reasons": [
+          "sustained_rms_increase",
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0017",
+        "start": {
+          "sourceSeconds": 156,
+          "chartSeconds": 156,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 170,
+          "chartSeconds": 170,
+          "beat": null
+        },
+        "strength": 0.7790339166723518,
+        "confidence": 0.7790339166723518,
+        "reasons": [
+          "sustained_rms_decrease",
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0018",
+        "start": {
+          "sourceSeconds": 170,
+          "chartSeconds": 170,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 175.5,
+          "chartSeconds": 175.5,
+          "beat": null
+        },
+        "strength": 0.8789234265608737,
+        "confidence": 0.8789234265608737,
+        "reasons": [
+          "sustained_rms_increase",
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0019",
+        "start": {
+          "sourceSeconds": 175.5,
+          "chartSeconds": 175.5,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 180,
+          "chartSeconds": 180,
+          "beat": null
+        },
+        "strength": 0.3747270365551335,
+        "confidence": 0.3747270365551335,
+        "reasons": [
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0020",
+        "start": {
+          "sourceSeconds": 180,
+          "chartSeconds": 180,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 191,
+          "chartSeconds": 191,
+          "beat": null
+        },
+        "strength": 0.7500200825604474,
+        "confidence": 0.7500200825604474,
+        "reasons": [
+          "sustained_rms_decrease",
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0021",
+        "start": {
+          "sourceSeconds": 191,
+          "chartSeconds": 191,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 204,
+          "chartSeconds": 204,
+          "beat": null
+        },
+        "strength": 0.7634355845861497,
+        "confidence": 0.7634355845861497,
+        "reasons": [
+          "sustained_rms_decrease",
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0022",
+        "start": {
+          "sourceSeconds": 204,
+          "chartSeconds": 204,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 210.5,
+          "chartSeconds": 210.5,
+          "beat": null
+        },
+        "strength": 0.6632030294326244,
+        "confidence": 0.6632030294326244,
+        "reasons": [
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0023",
+        "start": {
+          "sourceSeconds": 210.5,
+          "chartSeconds": 210.5,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 214.5,
+          "chartSeconds": 214.5,
+          "beat": null
+        },
+        "strength": 0.3243243478820719,
+        "confidence": 0.3243243478820719,
+        "reasons": [
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0024",
+        "start": {
+          "sourceSeconds": 214.5,
+          "chartSeconds": 214.5,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 226,
+          "chartSeconds": 226,
+          "beat": null
+        },
+        "strength": 0.7457505155538232,
+        "confidence": 0.7457505155538232,
+        "reasons": [
+          "sustained_rms_increase",
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0025",
+        "start": {
+          "sourceSeconds": 226,
+          "chartSeconds": 226,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 237.5,
+          "chartSeconds": 237.5,
+          "beat": null
+        },
+        "strength": 0.5907951622393263,
+        "confidence": 0.5907951622393263,
+        "reasons": [
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0026",
+        "start": {
+          "sourceSeconds": 237.5,
+          "chartSeconds": 237.5,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 248.5,
+          "chartSeconds": 248.5,
+          "beat": null
+        },
+        "strength": 0.7664521569464701,
+        "confidence": 0.7664521569464701,
+        "reasons": [
+          "sustained_rms_increase",
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0027",
+        "start": {
+          "sourceSeconds": 248.5,
+          "chartSeconds": 248.5,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 258,
+          "chartSeconds": 258,
+          "beat": null
+        },
+        "strength": 0.6762900733389301,
+        "confidence": 0.6762900733389301,
+        "reasons": [
+          "sustained_rms_increase",
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0028",
+        "start": {
+          "sourceSeconds": 258,
+          "chartSeconds": 258,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 263,
+          "chartSeconds": 263,
+          "beat": null
+        },
+        "strength": 0.6019375701612184,
+        "confidence": 0.6019375701612184,
+        "reasons": [
+          "sustained_rms_decrease",
+          "sustained_spectral_band_change"
+        ]
+      },
+      {
+        "id": "section-0029",
+        "start": {
+          "sourceSeconds": 263,
+          "chartSeconds": 263,
+          "beat": null
+        },
+        "end": {
+          "sourceSeconds": 270.7594557823129,
+          "chartSeconds": 270.7594557823129,
+          "beat": null
+        },
+        "strength": 0.13320739703818155,
+        "confidence": 0.13320739703818155,
+        "reasons": [
+          "sustained_rms_decrease"
+        ]
+      }
+    ],
+    "drops": [
+      {
+        "id": "drop-0000",
+        "sourceSeconds": 12,
+        "chartSeconds": 12,
+        "beat": null,
+        "strength": 0.17839487626335992,
+        "confidence": 0.17839487626335992,
+        "reasons": [
+          "sustained_bass_power_increase",
+          "increased_onset_activity",
+          "sustained_energy_release"
+        ]
+      },
+      {
+        "id": "drop-0001",
+        "sourceSeconds": 68,
+        "chartSeconds": 68,
+        "beat": null,
+        "strength": 0.17188284760040615,
+        "confidence": 0.17188284760040615,
+        "reasons": [
+          "sustained_bass_power_increase",
+          "increased_onset_activity",
+          "sustained_energy_release"
+        ]
+      },
+      {
+        "id": "drop-0002",
+        "sourceSeconds": 79.5,
+        "chartSeconds": 79.5,
+        "beat": null,
+        "strength": 0.033246870403962445,
+        "confidence": 0.033246870403962445,
+        "reasons": [
+          "sustained_bass_power_increase",
+          "increased_onset_activity",
+          "sustained_energy_release"
+        ]
+      },
+      {
+        "id": "drop-0003",
+        "sourceSeconds": 101.5,
+        "chartSeconds": 101.5,
+        "beat": null,
+        "strength": 0.5159821375642816,
+        "confidence": 0.5159821375642816,
+        "reasons": [
+          "sustained_bass_power_increase",
+          "increased_onset_activity",
+          "sustained_energy_release"
+        ]
+      },
+      {
+        "id": "drop-0004",
+        "sourceSeconds": 147,
+        "chartSeconds": 147,
+        "beat": null,
+        "strength": 0.4161342197834046,
+        "confidence": 0.4161342197834046,
+        "reasons": [
+          "sustained_bass_power_increase",
+          "increased_onset_activity",
+          "sustained_energy_release"
+        ]
+      },
+      {
+        "id": "drop-0005",
+        "sourceSeconds": 158.5,
+        "chartSeconds": 158.5,
+        "beat": null,
+        "strength": 0.3826765034302218,
+        "confidence": 0.3826765034302218,
+        "reasons": [
+          "sustained_bass_power_increase",
+          "increased_onset_activity",
+          "sustained_energy_release"
+        ]
+      },
+      {
+        "id": "drop-0006",
+        "sourceSeconds": 170,
+        "chartSeconds": 170,
+        "beat": null,
+        "strength": 0.044343734109735314,
+        "confidence": 0.044343734109735314,
+        "reasons": [
+          "sustained_bass_power_increase",
+          "increased_onset_activity",
+          "sustained_energy_release"
+        ]
+      },
+      {
+        "id": "drop-0007",
+        "sourceSeconds": 192.5,
+        "chartSeconds": 192.5,
+        "beat": null,
+        "strength": 0.24236509569476153,
+        "confidence": 0.24236509569476153,
+        "reasons": [
+          "sustained_bass_power_increase",
+          "increased_onset_activity",
+          "sustained_energy_release"
+        ]
+      },
+      {
+        "id": "drop-0008",
+        "sourceSeconds": 204,
+        "chartSeconds": 204,
+        "beat": null,
+        "strength": 0.1684881159299742,
+        "confidence": 0.1684881159299742,
+        "reasons": [
+          "sustained_bass_power_increase",
+          "increased_onset_activity",
+          "sustained_energy_release"
+        ]
+      },
+      {
+        "id": "drop-0009",
+        "sourceSeconds": 214.5,
+        "chartSeconds": 214.5,
+        "beat": null,
+        "strength": 0.43033312532378326,
+        "confidence": 0.43033312532378326,
+        "reasons": [
+          "sustained_bass_power_increase",
+          "increased_onset_activity",
+          "sustained_energy_release"
+        ]
+      },
+      {
+        "id": "drop-0010",
+        "sourceSeconds": 226,
+        "chartSeconds": 226,
+        "beat": null,
+        "strength": 0.313337356601413,
+        "confidence": 0.313337356601413,
+        "reasons": [
+          "sustained_bass_power_increase",
+          "increased_onset_activity",
+          "sustained_energy_release"
+        ]
+      },
+      {
+        "id": "drop-0011",
+        "sourceSeconds": 237.5,
+        "chartSeconds": 237.5,
+        "beat": null,
+        "strength": 0.38542232483576955,
+        "confidence": 0.38542232483576955,
+        "reasons": [
+          "sustained_bass_power_increase",
+          "increased_onset_activity",
+          "sustained_energy_release"
+        ]
+      },
+      {
+        "id": "drop-0012",
+        "sourceSeconds": 249,
+        "chartSeconds": 249,
+        "beat": null,
+        "strength": 0.29941706661943507,
+        "confidence": 0.29941706661943507,
+        "reasons": [
+          "sustained_bass_power_increase",
+          "increased_onset_activity",
+          "sustained_energy_release"
+        ]
+      }
+    ],
+    "limitations": [
+      "Acoustic sections are not semantic musical labels.",
+      "Scores are heuristic, not calibrated probabilities.",
+      "Gradual, compressed or bass-poor transitions may be missed."
+    ]
+  }
+}

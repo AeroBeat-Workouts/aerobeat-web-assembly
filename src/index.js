@@ -18,6 +18,7 @@ import { boxingTargetHeightWorldY, canonicalPrototypeProfileJson } from "@aerobe
 import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web-content";
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "./knee-hand-sequence-runtime.js";
 import { sha256Hex } from "@aerobeat/web-hash";
+import { importKneeAnalysis } from "./import-knee-analysis.js";
 import { createTestPresentationConfig, defaultGameplayCameraPose, defaultTestPresentationConfig, gameplayCameraPoseBounds, gameplayWorldGrid, maximumTestPresentationConfigBytes, normalizeGameplayCameraPose, normalizeTestPresentationConfig, parseTestPresentationConfig, serializeTestPresentationConfig, testPresentationConfigArtifactFilename, testPresentationConfigArtifactMimeType } from "@aerobeat/web-renderer";
 import { aeroUiIntentEventName, defineAeroUiElements, snapVisualTestVolume } from "@aerobeat/web-ui";
 import { mediaPipeDefaultModelSizeBytes } from "@aerobeat/web-vendor-mediapipe";
@@ -1983,7 +1984,11 @@ export class AeroGame extends HTMLElement {
     const converter = graph.profiles.getActive("converter_regeneration");
     let result;
     this.importAcquisitionSnapshot = null;
-    try { result = await graph.authoring.convertAllStandardAndPersist(acquired.source, {
+    try {
+      const musicalKnees = await importKneeAnalysis(acquired, { signal: this.activeAbort.signal });
+      if (!ownsImport()) return null;
+      result = await graph.authoring.convertAllStandardAndPersist(acquired.source, {
+      ...(musicalKnees ? { musicalKnees, expectedAudioContentHash: musicalKnees.audioContentHash } : {}),
       sourceProvider: dataValue(raw, "sourceProvider") === "local" ? "local" : "beatsaver",
       sourceId: boundedString(dataValue(raw, "sourceId"), boundedString(acquired.map?.mapId, "local")),
       sourceVersionHash: acquired.sourceHash,
