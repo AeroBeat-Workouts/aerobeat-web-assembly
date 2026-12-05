@@ -58,7 +58,10 @@ menu.app.on('update', (dt) => gameplay.tick(kit, nav, Math.min(0.1, dt)));
 // so Back always goes to the same place however the athlete arrived.
 // Gameplay-owned HUD, pause, countdown and stop confirmation retain their controls.
 // Every other canvas menu in this review shares the same persistent bars.
-const reviewMenu = id => homeV2Review && !['play', 'pause', 'between', 'confirm'].includes(id);
+// First-run onboarding routes (screen `onboarding: true | (params) => boolean`) replace the
+// shared bars with their own step tracker and Back/Next bars (src/onboarding-shell.js).
+const onboardingRoute = (id, params = {}) => { const o = screens[id]?.onboarding; return typeof o === 'function' ? o(params) : Boolean(o); };
+const reviewMenu = (id, params) => homeV2Review && !['play', 'pause', 'between', 'confirm'].includes(id) && !onboardingRoute(id, params);
 function disableReviewTarget(it, disabled) {
   it.disabled = disabled;
   const target = menu.hands.targets.find(t => t.name === it.id);
@@ -103,7 +106,7 @@ const nav = {
     demo.close();
     kit.clear();
     nav.current = id; nav.params = params;
-    const sharedBars = reviewMenu(id);
+    const sharedBars = reviewMenu(id, params);
     const buildContext = { kit, nav, ctx, menu, state, params, pc, sharedBars };
     demo.begin(buildContext);
     const before = new Set(kit.items);
@@ -117,7 +120,8 @@ const nav = {
           kit.remove(it);
         }
       }
-      if (id !== 'home-v2') frameReviewContent(content);
+      // Bodies already authored on the Home centre frame (onboardingPanel) need no refit.
+      if (id !== 'home-v2' && !content.some(it => it.v2Centre)) frameReviewContent(content);
     }
     reviewBars.sync(sharedBars, buildContext);
     demo.ready();
@@ -162,7 +166,7 @@ const reviewBars = (() => {
   };
 })();
 const syncReviewBars = () => {
-  if (nav.current) reviewBars.sync(reviewMenu(nav.current), { kit, nav, ctx, menu, state, params: nav.params, pc, sharedBars: true });
+  if (nav.current) reviewBars.sync(reviewMenu(nav.current, nav.params), { kit, nav, ctx, menu, state, params: nav.params, pc, sharedBars: true });
 };
 window.addEventListener('resize', syncReviewBars);
 

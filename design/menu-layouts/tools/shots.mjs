@@ -273,6 +273,10 @@ SHOTS.push(
   ['home-v2-mixed-turns-under-mixed', 'playlist', { id: 'daily', from: 'home-v2', fromParams: { panel: 'home' } }, { account: 'premium', input: 'vr', calibrated: true, ...prefs({ turnsPlacement: 'mixed', turns: 'gradual' }) }],
   ['home-v2-mixed-turns-webcam', 'options', { id: 'daily', from: 'home-v2', fromParams: { panel: 'home' } }, { account: 'premium', input: 'webcam', calibrated: true, ...prefs({ turnsPlacement: 'options' }) }],
 );
+// Append-only signup Country step after Birthday (ID 179); default comes from the browser locale.
+SHOTS.push(['home-v2-signup-country', 'country', { ageParams: { m: 4, d: 1, y: 1994 }, next: 'account' }, { account: 'free', age: 'adult', birthday: { y: 1994, m: 4, d: 1 }, country: null }]);
+// Append-only signup finish (ID 180): Multiplayer Next saves, then the onboarding "You're ready" panel.
+SHOTS.push(['home-v2-signup-ready', 'multiplayer-options', { ready: true, ageParams: { m: 4, d: 1, y: 1994 }, next: 'account' }, { account: 'free', age: 'adult', birthday: { y: 1994, m: 4, d: 1 } }]);
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !RETIRED.test(l) && (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
@@ -594,7 +598,9 @@ for (const xr of [false, true]) {
         const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
         const expected = screen === 'home-v2-calibration' ? ['v2-calibrate-panel']
           : screen === 'home-v2-audio' ? ['v2-audio-panel', 'v2-audio-music-value', 'v2-audio-sfx-value']
-          : ['multiplayer-options', 'settings-multiplayer'].includes(screen) ? ['multiplayer-panel', 'multiplayer-presence', 'multiplayer-movement', 'multiplayer-friendsCanJoin', 'multiplayer-voice']
+          : screen === 'multiplayer-options' && params.ready ? ['ob-panel', 'ob-ready-badge', 'ob-ready-continue', 'ob-tracker', 'ob-back']
+          : screen === 'multiplayer-options' ? ['ob-panel', 'ob-tracker', 'ob-next', 'multiplayer-presence', 'multiplayer-movement', 'multiplayer-friendsCanJoin', 'multiplayer-voice']
+          : screen === 'settings-multiplayer' ? ['multiplayer-panel', 'multiplayer-presence', 'multiplayer-movement', 'multiplayer-friendsCanJoin', 'multiplayer-voice']
           : screen === 'settings-safety' ? ['safety-mute', 'safety-block', 'safety-report']
           : screen === 'settings-data' ? ['data-download', 'data-delete', 'data-policy']
           : screen === 'safety-confirm' ? ['safety-confirm-cancel', 'safety-confirm-yes'] : ['data-delete-confirm', 'account-rights-done'];
@@ -619,6 +625,8 @@ for (const xr of [false, true]) {
       const bars = await page.evaluate(() => {
         if (!window.__mlShotBars) return null; // Other review families keep their own chrome.
         const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+        // Onboarding routes (signup Birthday/Country/Multiplayer, first-run setup) replace the shared bars.
+        if (live.some(i => i.key === 'ob-nav')) return window.__mlShotBars.some(b => live.some(i => i.key === b.key)) ? false : null;
         const modeKeys = ['v2-utility-fullscreen', 'v2-utility-vr', 'v2-utility-mode'];
         const expectedMode = 'v2-utility-mode';
         if (live.filter(i => modeKeys.includes(i.key)).length !== 1 || !live.some(i => i.key === expectedMode)

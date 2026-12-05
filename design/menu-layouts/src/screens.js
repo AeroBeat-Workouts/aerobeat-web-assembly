@@ -17,6 +17,8 @@ import { demoAction } from './demo-picker.js';
 import { homeV2Screens } from './screens-home-v2.js';
 import { hoverTip } from './v2-common.js';
 import { weeklyGoalScreens } from './screens-weekly-goal.js';
+import { palette } from './palette.js';
+import { buildOnboarding, onboardingPanel, onboardingButton, onboardingChoice, onboardingGeometry, calibrationPanel, firstRunOnly } from './onboarding-shell.js';
 
 const allPlaylists = () => ({ ...PLAYLISTS, ...Object.fromEntries([...LIBRARY, ...MUSIC.playlists, ...MUSIC.shared, ...discoveryPlaylists].map((p) => [p.id, p])) });
 export const playlistById = (id) => allPlaylists()[id] ?? PLAYLISTS.daily;
@@ -40,32 +42,43 @@ export function heading(kit, x, y, text, sub, maxW = 1100) {
 const backCorner = (kit, nav, sub = null) => kit.add({ kind: 'pill', corner: true, x: 300, y: 830, w: 320, h: 120, label: 'Back', sub, icon: 'back', name: 'back', onSelect: () => nav.back() });
 
 // ---------------------------------------------------------------------------------------------
-// 1. Loading and setup
+// 1. Loading and setup: the onboarding shell (common Home v2 panel kit, palette tokens)
 // ---------------------------------------------------------------------------------------------
-function setup({ kit, nav, state: st }) {
+// First run shows the step tracker and Back/Next bars instead of the Home shared bars. Re-entry
+// from Settings/pause (params.from / params.then) keeps the owning page's chrome: Home v2 shared
+// bars when present, otherwise a Back-only shell bar. Sign-in is not offered here: it happens
+// after calibration from the main menu.
+function setup(ctx) {
+  const { kit, nav, state: st } = ctx;
   if (st.returning && st.input) { setTimeout(() => nav.go(st.input === 'vr' ? 'setup-vr' : 'tpose'), 50); return []; }
-  const known = st.account !== 'guest';
-  return [
-    heading(kit, 800, 190, known ? `Welcome Back, ${st.handle.split('#')[0]}` : 'Welcome To AeroBeat', 'How are you working out today?'),
-    kit.add({ kind: 'bubble', x: 610, y: 480, w: 260, icon: 'webcam', label: 'Webcam', name: 'setup-webcam', onSelect: () => { st.input = 'webcam'; nav.go('setup-webcam'); } }),
-    kit.add({ kind: 'bubble', x: 990, y: 480, w: 260, icon: 'headset', label: 'VR', name: 'setup-vr', onSelect: () => { st.input = 'vr'; nav.go('setup-vr'); } }),
-    // one of the two places to sign in (the account chip on every menu screen is the other)
-    known
-      ? kit.add({ kind: 'pill', x: 800, y: 730, w: 320, h: 60, icon: 'account', label: 'Switch Account', size: 20, name: 'setup-switch', onSelect: () => nav.go('signin', { from: 'setup' }) })
-      : kit.add({ kind: 'pill', x: 800, y: 730, w: 260, h: 60, icon: 'account', label: 'Sign In', size: 20, name: 'setup-signin', onSelect: () => nav.go('signin', { from: 'setup' }) }),
-  ];
+  const known = st.account !== 'guest', geo = onboardingGeometry(ctx.menu);
+  const panel = onboardingPanel(kit, 'ob-panel', null, { title: known ? `Welcome Back, ${st.handle.split('#')[0]}` : 'Welcome To AeroBeat', subtitle: 'How are you working out today?' });
+  const ob = buildOnboarding(ctx, { step: 'camera', canNext: Boolean(st.input),
+    // Back exists only when re-choosing input after calibration (Settings > Input).
+    onBack: st.input && st.calibrated ? () => nav.back() : null,
+    onNext: () => { if (st.input) nav.go(st.input === 'vr' ? 'setup-vr' : 'setup-webcam'); } });
+  const tileW = (geo.w - 72) / 2, dx = tileW / 2 + 12, tiles = [];
+  const choose = (input) => { st.input = input; for (const t of tiles) t.set({ selected: t.input === input }); ob.setCanNext(true); };
+  for (const [input, x, icon, label, sub] of [['webcam', 800 - dx, 'webcam', 'Webcam', 'Play with your camera'], ['vr', 800 + dx, 'headset', 'VR', 'Play in your headset']]) {
+    const tile = onboardingChoice(kit, `setup-${input}`, x, 588, tileW, 360, { icon, label, sub, selected: st.input === input, onSelect: () => choose(input) });
+    tile.input = input; tiles.push(tile);
+  }
+  return [panel, ...tiles, ...ob.parts];
 }
-function setupWebcam({ kit, nav, params, state: st }) {
+function setupWebcam(ctx) {
+  const { kit, nav, params, state: st } = ctx;
   // Old torso links now open the single upper-body framing flow, not a second play mode.
   const step = params.step === 'torso' ? 'framing' : params.step ?? 'permission';
   const again = (step) => nav.go('setup-webcam', { ...params, step });
-  const parts = [heading(kit, 800, 140, 'Webcam setup', 'UPPER BODY ONLY · camera, framing, then a T-pose')];
+  const firstRun = firstRunOnly(params), geo = onboardingGeometry(ctx.menu);
   const ok = step === 'framing-ok';
-  const preview = kit.add({ kind: 'panel', x: 800, y: 440, w: 560, h: 340, depth: 1.8, name: 'camera-preview', draw: (g, W, H) => {
+  const toTpose = () => { st.input = 'webcam'; nav.go('tpose', { then: params.from, thenParams: params.fromParams ?? {} }); };
+  const parts = [onboardingPanel(kit, 'ob-panel', null, { title: 'Webcam setup', subtitle: 'Upper body only · camera, framing, then a T-pose' })];
+  const preview = kit.add({ kind: 'plate', noMat: true, x: 800, y: 476, w: Math.min(560, geo.w - 48), h: 290, depth: 1.75, name: 'camera-preview', draw: (g, W, H) => {
     if (step === 'permission' || step === 'blocked') {
-      glyph(g, 'webcam', W / 2, 100, 44);
-      T(g, step === 'blocked' ? 'The camera is blocked' : 'AeroBeat needs your camera', W / 2, 200, { size: 24, align: 'center', max: W - 40 });
-      T(g, step === 'blocked' ? 'Allow it in the address bar, then try again.' : 'Tracking stays local; recording is a separate opt-in.', W / 2, 236, { size: 18, weight: 400, align: 'center', color: SOFT, max: W - 40 });
+      glyph(g, 'webcam', W / 2, 90, 44, palette.text);
+      T(g, step === 'blocked' ? 'The camera is blocked' : 'AeroBeat needs your camera', W / 2, 190, { size: 24, align: 'center', color: palette.text, max: W - 40 });
+      T(g, step === 'blocked' ? 'Allow it in the address bar, then try again.' : 'Tracking stays local; recording is a separate opt-in.', W / 2, 226, { size: 18, weight: 400, align: 'center', color: palette.mutedText, max: W - 40 });
       return;
     }
     // Upper-body UI schematic, not theme content or a real camera/detection result.
@@ -82,81 +95,62 @@ function setupWebcam({ kit, nav, params, state: st }) {
     g.moveTo(-120, -55); g.lineTo(-80, -55); g.lineTo(-40, -55); g.lineTo(40, -55); g.lineTo(80, -55); g.lineTo(120, -55);
     g.stroke(); g.restore();
     g.setLineDash([10, 8]); g.lineWidth = guideStroke; g.strokeStyle = ok ? '#3FDDB0' : C.sun; rr(g, guide.x, guide.y, guide.w, guide.h, 14); g.stroke(); g.setLineDash([]);
-    // the status line sits on the panel's own mat, below the camera picture
+    // the status line sits on its own pill, below the camera picture
     const msg = ok ? 'Upper body in view: starting T-pose' : 'Keep your head and arms inside the guide';
     sunPill(g, msg, W / 2, H - 62, 17, { align: 'center', fill: ok ? '#BFF3E3' : C.sun });
   } });
   parts.push(preview);
   if (step === 'permission') {
-    parts.push(kit.add({ kind: 'pill', x: 800, y: 690, w: 320, h: 66, accent: true, label: 'Allow camera', icon: 'webcam', name: 'allow-camera', onSelect: () => again('framing') }));
+    parts.push(onboardingButton(kit, 'allow-camera', 800, 700, 320, 64, 'Allow camera', () => again('framing'), { primary: true, icon: 'webcam' }));
     mockPill(kit, 800, 790, 'Camera blocked', () => again('blocked'));
   } else if (step === 'blocked') {
-    parts.push(kit.add({ kind: 'pill', x: 800, y: 690, w: 260, h: 60, label: 'Try again', name: 'camera-retry', onSelect: () => again('permission') }));
+    parts.push(onboardingButton(kit, 'camera-retry', 800, 700, 280, 64, 'Try again', () => again('permission')));
   } else {
-    parts.push(kit.add({ kind: 'panel', x: 800, y: 670, w: 840, h: 100, depth: 1.75, name: 'camera-framing-help', draw: (g, W) => {
-      T(g, 'Show your nose/head, both shoulders, and playing elbows and wrists.', W / 2, 28, { size: 19, weight: 400, align: 'center', max: W - 40 });
+    parts.push(kit.add({ kind: 'plate', noMat: true, x: 800, y: 712, w: geo.w - 48, h: 148, depth: 1.75, name: 'camera-framing-help', draw: (g, W, H) => {
+      rr(g, 0, 0, W, H, 14); g.fillStyle = palette.rowFill; g.fill();
       const arm = (params.from === 'next-settings' || params.from === 'home-v2') ? nextOptionsState.oneHanded : st.prefs.options.oneHanded ? 'selected' : 'off';
       const armHelp = arm === 'left' ? 'Left elbow and wrist required; right arm optional.' : arm === 'right' ? 'Right elbow and wrist required; left arm optional.' : 'One-handed: only the selected arm is required; the other arm is optional.';
-      T(g, arm !== 'off' ? armHelp : 'Two-handed: keep both elbows and both wrists in view.', W / 2, 55, { size: 18, weight: 400, align: 'center', max: W - 40 });
-      T(g, 'Knees are not tracked. Knee strikes become an overhead two-hand grab.', W / 2, 82, { size: 18, weight: 400, align: 'center', max: W - 40 });
+      const lines = ['Show your nose/head, both shoulders, and playing elbows and wrists.', arm !== 'off' ? armHelp : 'Two-handed: keep both elbows and both wrists in view.', 'Knees are not tracked. Knee strikes become an overhead two-hand grab.']
+        .flatMap((text) => wrapLines(g, text, W - 48, { size: 18, weight: 400 })).slice(0, 6);
+      const y0 = H / 2 - (lines.length - 1) * 11 + 6;
+      lines.forEach((line, i) => T(g, line, W / 2, y0 + i * 22, { size: 18, weight: 400, align: 'center', color: palette.text, max: W - 40 }));
     } }));
     if (step === 'framing') mockPill(kit, 800, 760, 'Upper body in view', () => again('framing-ok'), 320);
-    if (ok) setTimeout(() => {
-      if (nav.current === 'setup-webcam' && nav.params === params) {
-        st.input = 'webcam'; nav.go('tpose', { then: params.from });
-      }
-    }, 1600);
+    // Existing design: the T-pose starts on its own once the body is in view; Next is also live.
+    if (ok) setTimeout(() => { if (nav.current === 'setup-webcam' && nav.params === params) toTpose(); }, 1600);
   }
-  parts.push(backCorner(kit, nav));
+  if (!ctx.sharedBars) parts.push(...buildOnboarding(ctx, { step: firstRun ? 'camera' : null, canNext: ok, onBack: () => nav.back(), onNext: toTpose }).parts);
   return parts;
 }
-function setupVr({ kit, nav, menu }) {
-  const parts = [heading(kit, 800, 200, 'VR setup', 'Put on your headset and press Enter VR.', 900)];
-  if (menu.xr.active) {
-    parts.push(kit.add({ kind: 'pill', x: 800, y: 470, w: 360, h: 70, accent: true, label: 'Next: T-pose', name: 'to-tpose', onSelect: () => nav.go('tpose') }));
-  } else {
-    parts.push(kit.add({ kind: 'bubble', x: 800, y: 470, w: 260, icon: 'headset', label: 'Enter VR', name: 'enter-vr', accent: true,
+function setupVr(ctx) {
+  const { kit, nav, menu, params } = ctx;
+  const parts = [onboardingPanel(kit, 'ob-panel', null, { title: 'VR setup', subtitle: menu.xr.active ? 'You are in VR. Choose Next to calibrate.' : 'Put on your headset and press Enter VR.' })];
+  if (!menu.xr.active) {
+    parts.push(onboardingChoice(kit, 'enter-vr', 800, 560, 360, 300, { icon: 'headset', label: 'Enter VR', sub: menu.xr.available ? 'Start your headset session' : 'Connect a headset to continue',
       onSelect: () => (menu.xr.available ? menu.xr.enter().catch(() => {}) : nav.go('tpose')) }));
     demoAction({ kit, name: 'setup-vr-calibrate', label: 'Continue to calibration', onSelect: () => nav.go('tpose') });
   }
+  if (!ctx.sharedBars) parts.push(...buildOnboarding(ctx, { step: firstRunOnly(params) ? 'camera' : null, canNext: menu.xr.active, onBack: () => nav.back(), onNext: () => nav.go('tpose') }).parts);
   return parts;
 }
-const setupVrScreen = { build: setupVr, strip: false, onXr: ({ nav, menu }) => { if (menu.xr.active) nav.go('tpose', {}); } };
+const setupVrScreen = { build: setupVr, strip: false, onboarding: firstRunOnly, onXr: ({ nav, menu }) => { if (menu.xr.active) nav.go('tpose', {}); } };
 
-/** T-pose calibration: hold the pose; a band of sunlight fills the ring; then home. */
-export function tpose({ kit, nav, state: st, params }) {
-  const embedded = params.embeddedSettings === true, ownerParams = nav.params;
-  const ring = kit.add({ kind: 'ring', x: 800, y: embedded ? 530 : 450, w: embedded ? 360 : 480, name: 'tpose-ring', draw: (g, W, H, it) => {
-    const r = W / 2;
-    g.save(); g.translate(r, r - 28); g.scale(0.82, 0.82); g.strokeStyle = C.ink; g.lineWidth = 9; g.lineCap = 'round';
-    g.beginPath(); g.arc(0, -82, 20, 0, 7); g.fillStyle = C.ink; g.fill();
-    g.beginPath(); g.moveTo(-105, -45); g.lineTo(105, -45); g.moveTo(0, -58); g.lineTo(0, 25); g.stroke(); g.restore();
-    T(g, it.done ? 'Calibrated' : 'Hold a T-pose', r, W - 56, { size: embedded ? 22 : 24, align: 'center', max: W * (embedded ? 0.68 : 0.55) });
+/** T-pose calibration: the shared calibration centre panel (also Settings > Calibrate).
+ * First run: lock → short celebration → Next enabled → Home (guest or signed in).
+ * Re-entry (params.then from Settings/pause): lock → celebration → back to its owner. */
+export function tpose(ctx) {
+  const { nav, state: st, params } = ctx;
+  const firstRun = firstRunOnly(params);
+  let ob = null;
+  const calibration = calibrationPanel(ctx, { title: 'Calibrate', onLock: () => {
+    if (nav.current !== 'tpose' || nav.params !== params) return;
+    st.calibrated = true; st.returning = true;
+    if (firstRun) ob?.setCanNext(true);
+    else nav.go(params.then, params.thenParams ?? {});
   } });
-  ring.accent = false;
-  const parts = embedded ? [ring] : [heading(kit, 800, 120, 'Calibration', st.input === 'vr' ? 'Arms out to the sides. This happens once per session.' : 'Upper body only. Head, both shoulders and playing arms in view.'), ring, backCorner(kit, nav)];
-  let k = 0;
-  const tick = setInterval(() => {
-    if (!ring.alive || ring.removing) { clearInterval(tick); return; }
-    k += 0.05 / 3;     // 3 s
-    for (const m of ring.glassMats) m.setParameter('uProg', Math.min(1, k));
-    ring.armSm = 0;
-    if (k >= 1) {
-      clearInterval(tick); ring.done = true; ring.redraw();
-      if (embedded) {
-        if (nav.current === 'home-v2-calibration' && nav.params === ownerParams) { st.calibrated = true; st.returning = true; }
-        return;
-      }
-      setTimeout(() => {
-        if (nav.current !== 'tpose' || nav.params !== params) return;
-        st.calibrated = true; st.returning = true;
-        if (params.then) nav.go(params.then, params.thenParams ?? {}); else nav.home();
-      }, 700);
-    }
-  }, 50);
-  // the kit drives uProg from the hold; keep ours by flagging the ring as an accent-free display
-  ring.manualProg = true;
-  return parts;
+  if (!ctx.sharedBars) ob = buildOnboarding(ctx, { step: firstRun ? 'calibrate' : null, canNext: false, onBack: () => nav.back(),
+    onNext: () => nav.home(), nextLabel: firstRun ? 'Next' : null });
+  return [...calibration.parts, ...(ob?.parts ?? [])];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -351,10 +345,10 @@ function options({ kit, nav, state: st }) {
 // 4-5. Gameplay, pause, results (gameplay.js owns the stand-in highway and the panels)
 // ---------------------------------------------------------------------------------------------
 export const screens = {
-  setup: { build: setup, strip: false },
-  'setup-webcam': { build: setupWebcam, strip: false, back: (p) => [p.from ?? 'setup', p.fromParams ?? {}] },
+  setup: { build: setup, strip: false, onboarding: true },
+  'setup-webcam': { build: setupWebcam, strip: false, onboarding: firstRunOnly, back: (p) => [p.from ?? 'setup', p.fromParams ?? {}] },
   'setup-vr': { ...setupVrScreen, back: () => ['setup', {}] },
-  tpose: { build: tpose, strip: false, back: (p) => p.then ? [p.then, p.thenParams ?? {}] : state.input === 'vr' ? ['setup-vr', {}] : ['setup-webcam', { step: 'framing' }] },
+  tpose: { build: tpose, strip: false, onboarding: firstRunOnly, back: (p) => p.then ? [p.then, p.thenParams ?? {}] : state.input === 'vr' ? ['setup-vr', {}] : ['setup-webcam', { step: 'framing' }] },
   home: { build: home },
   search: { build: search, back: () => ['home', {}] },
   playlist: { build: playlist, back: (p) => [p.from ?? 'home', p.fromParams ?? {}] },

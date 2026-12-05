@@ -238,6 +238,63 @@ const part = (name) => page.evaluate((n) => {
   return it ? { kind: it.kind, h: it.h, label: it.label, sub: it.sub, icon: it.icon, hidden: Boolean(it.hidden), x: it.x, y: it.y, accent: Boolean(it.accent), locked: Boolean(it.locked), disabled: Boolean(it.disabled), interactive: Boolean(it.target && !it.target.disabled && !it.disabled),
     text: window.__mlDrawnText.get(it.canvas) ?? [], fills: window.__mlDrawnFills.get(it.canvas) ?? [] } : null;
 }, name);
+// Onboarding shell (src/onboarding-shell.js): tracker, one centre panel and Back/Next bars
+// on the Home v2 frames, with no Home shared bars or side panels. Reads live parts only.
+const ONBOARDING_ORDER = ['camera', 'calibrate', 'birthday', 'country', 'multiplayer'];
+async function checkOnboardingShell(current, nextEnabled, where) {
+  const r = await page.evaluate((order) => {
+    const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+    const find = k => live.find(i => i.key === k);
+    const box = i => i && { x: i.x, y: i.y, w: i.w, h: i.h };
+    const hit = i => i && window.__ml.menu.hands.targets.find(t => t.name === i.id);
+    const next = find('ob-next');
+    return { steps: order.map(id => find(`ob-step-${id}`)?.stepState ?? null),
+      tracker: box(find('ob-tracker')), nav: box(find('ob-nav')), panel: box(find('ob-panel')), back: Boolean(find('ob-back')),
+      next: next && { disabled: Boolean(next.disabled), hit: hit(next)?.disabled ?? null },
+      sharedBars: live.filter(i => /^v2-(header-bg|nav-bg|top-bar|utility-|nav-)/.test(i.key ?? '')).map(i => i.key),
+      sidePanels: live.filter(i => ['v2-stats', 'v2-community'].includes(i.key)).map(i => i.key) };
+  }, ONBOARDING_ORDER);
+  const idx = ONBOARDING_ORDER.indexOf(current);
+  ok(r.steps.every((s, i) => s === (i < idx ? 'done' : i === idx ? 'current' : 'todo')), `${where}: tracker shows ${current} current, earlier steps completed: ${JSON.stringify(r.steps)}`);
+  ok(Boolean(r.tracker && r.nav && r.panel) && r.tracker.x === 800 && r.tracker.h === 102 && [760, 600].includes(r.tracker.w)
+    && r.nav.w === r.tracker.w && r.nav.h === 124 && r.panel.w === r.tracker.w && r.panel.h === 650 && r.panel.y === 523,
+    `${where}: tracker, single centre panel and Back/Next bar use the Home v2 frames: ${JSON.stringify({ tracker: r.tracker, nav: r.nav, panel: r.panel })}`);
+  ok(r.back && Boolean(r.next) && r.next.disabled === !nextEnabled && (r.next.hit === null || r.next.hit === !nextEnabled),
+    `${where}: Back and Next present; Next ${nextEnabled ? 'enabled' : 'disabled until the step is complete'}: ${JSON.stringify(r.next)}`);
+  ok(r.sharedBars.length === 0 && r.sidePanels.length === 0, `${where}: onboarding shows no Home shared bars or side panels: ${JSON.stringify(r)}`);
+}
+/** Records whether Next is live while the framing step reports the upper body in view
+ * (the existing 1.6s auto-advance can leave before a settled check would run). */
+const watchFramingNext = () => page.evaluate(() => {
+  window.__mlFramingNext = null;
+  const t = setInterval(() => {
+    const ml = window.__ml;
+    if (ml.nav.current !== 'setup-webcam' || ml.nav.params.step !== 'framing-ok') return;
+    const n = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === 'ob-next' && i.show >= 0.99);
+    if (n) { window.__mlFramingNext = !n.disabled; clearInterval(t); }
+  }, 20);
+  setTimeout(() => clearInterval(t), 15000);
+});
+/** Calibration lock: the short celebration plays with Next still disabled, then Next enables. */
+async function checkCalibrationLock(where, withNext = true) {
+  await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'ob-celebrate' && !i.hidden && i.burst > 0), null, { timeout: 8000 }).catch(() => {});
+  const during = await page.evaluate(() => {
+    const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing), find = k => live.find(i => i.key === k);
+    const b = find('ob-celebrate'), n = find('ob-next'), ring = find('tpose-ring');
+    return { visible: Boolean(b && !b.hidden), text: (b && window.__mlDrawnText.get(b.canvas)) || [], next: n ? n.disabled : null, done: Boolean(ring?.done) };
+  });
+  ok(during.visible && during.done && during.text.includes('Locked!') && (!withNext || during.next === true),
+    `${where}: calibration lock plays the short Locked! celebration${withNext ? ' before Next enables' : ''}: ${JSON.stringify(during)}`);
+  if (!withNext) return;
+  await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'ob-next' && !i.disabled), null, { timeout: 5000 }).catch(() => {});
+  const after = await page.evaluate(() => {
+    const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing), find = k => live.find(i => i.key === k);
+    const b = find('ob-celebrate'), n = find('ob-next');
+    return { hidden: Boolean(b?.hidden), celebratedAt: b?.celebratedAt, enabledAt: n?.enabledAt, enabled: Boolean(n && !n.disabled) };
+  });
+  ok(after.enabled && after.hidden && Number.isFinite(after.celebratedAt) && after.enabledAt - after.celebratedAt >= 700 && after.enabledAt - after.celebratedAt <= 2000,
+    `${where}: celebration lasts about0.8s, then Next is enabled: ${JSON.stringify(after)}`);
+}
 async function checkHome(signedIn) {
   await settle();
   ok(await part('strip-account') === null, 'no duplicate Account strip button');
@@ -374,12 +431,48 @@ async function playlistPreview(selector, id, tab) {
     .some((i) => (window.__mlDrawnText.get(i.canvas) ?? []).includes(title)), title), `preview renders ${title}, not a fallback playlist`);
   ok((await part('back'))?.sub === 'My Music', 'preview Back names My Music');
 }
+/** Title drawn on the onboarding centre panel (signup steps). */
+const obTitle = async () => [...new Set((await part('ob-panel'))?.text ?? [])].join(' '); // a redraw repeats the same texts
 async function checkBirthdayConfirmation() {
-  ok(Boolean(await part('age-change') && await part('age-yes') && await part('age-confirm-card')), 'Save shows the inline confirmation with Change and Yes');
-  ok((await part('heading'))?.text.join(' ') === "When's your birthday?" && ((await part('age-save')) === null || (await part('age-save')).hidden), 'inline confirmation keeps the birthday screen and replaces Save');
+  const signup = await page.evaluate(() => !window.__ml.nav.params.edit);
+  ok(Boolean(await part('age-change') && await part('age-yes') && await part('age-confirm-card')), `${signup ? 'Next' : 'Save'} shows the inline confirmation with Change and Yes`);
+  if (signup) {
+    ok((await obTitle()).startsWith("When's your birthday?") && await part('age-save') === null && await part('heading') === null, 'signup confirmation stays inside the onboarding Birthday panel (no Save, no legacy heading)');
+    await checkOnboardingShell('birthday', false, 'signup Birthday inline confirmation');
+  } else ok((await part('heading'))?.text.join(' ') === "When's your birthday?" && ((await part('age-save')) === null || (await part('age-save')).hidden), 'inline confirmation keeps the birthday screen and replaces Save');
   ok((await Promise.all(['month-prev', 'month-next', 'year-dec', 'year-prev', 'year-next', 'year-inc', 'day-prev', 'day-next'].map(part))).every(p => p && !p.interactive), 'pickers are locked while confirming');
   const expected = await page.evaluate(() => { const p = window.__ml.nav.params, t = new Date(), date = `${new Date(2000, p.m, 1).toLocaleString('en-US', { month: 'long' })} ${p.d}, ${p.y}`; return (p.m === t.getMonth() && p.d === t.getDate() ? 'Happy birthday! ' : 'Is this date correct? ') + date; });
   ok(((await part('age-confirm-card'))?.text ?? [])[0] === expected, `confirmation reads Is this date correct? (or Happy birthday! on today) with the full date: ${expected}`);
+}
+/** Signup Birthday step: onboarding shell with Birthday current and Next enabled (a date is always set). */
+async function checkSignupBirthday(where) {
+  ok((await obTitle()) === "When's your birthday?" && await part('age-save') === null && await part('back') === null, `${where}: Birthday asks only When's your birthday? inside the onboarding panel; Next replaces Save`);
+  await checkOnboardingShell('birthday', true, where);
+}
+/** Signup Multiplayer step → Back to Country → Next → save → "You're ready" → Continue to `expect`. */
+async function finishSignupMultiplayer(expect, where) {
+  await checkOnboardingShell('multiplayer', true, `${where} Multiplayer`);
+  ok((await obTitle()).startsWith('Multiplayer Options') && Boolean(await part('multiplayer-privacy')) && await part('multiplayer-save') === null && await part('multiplayer-cancel') === null,
+    `${where}: signup Multiplayer toggles and Privacy policy sit in the onboarding panel; Next replaces Save and continue`);
+  await step('ob-back', 'country');
+  await checkOnboardingShell('country', true, `${where} Country (Multiplayer Back)`);
+  await step('ob-next', 'multiplayer-options');
+  const draft = await page.evaluate(() => ({ ...window.__ml.nav.params.draft }));
+  await step('ob-next', 'multiplayer-options');
+  await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'ob-ready-continue'), null, { timeout: 5000 }).catch(() => {});
+  await page.waitForFunction(() => Number.isFinite([...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'ob-ready-celebrate')?.celebratedAt), null, { timeout: 5000 }).catch(() => {});
+  await settle();
+  const ready = await page.evaluate(() => {
+    const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden), all = [...window.__ml.kit.items].filter(i => i.alive && !i.removing);
+    return { title: (window.__mlDrawnText.get(live.find(i => i.key === 'ob-panel')?.canvas) || []).join(' '),
+      burst: Number.isFinite(all.find(i => i.key === 'ob-ready-celebrate')?.celebratedAt), badge: live.some(i => i.key === 'ob-ready-badge'),
+      step: live.find(i => i.key === 'ob-step-multiplayer')?.stepState, next: live.some(i => i.key === 'ob-next'),
+      sharedBars: live.filter(i => /^v2-(header-bg|nav-bg|top-bar|utility-|nav-)/.test(i.key ?? '')).map(i => i.key),
+      saved: { ...window.__ml.multiplayerState.preferences } };
+  });
+  ok(ready.title.startsWith("You're ready") && ready.burst && ready.badge && ready.step === 'current' && !ready.next && ready.sharedBars.length === 0
+    && Object.entries(draft).every(([k, v]) => ready.saved[k] === (v === true)), `${where}: Next saves, then the You're ready panel plays its burst with no Home shared bars: ${JSON.stringify(ready)}`);
+  await step('ob-ready-continue', expect);
 }
 async function birthdayYear(target) {
   const diff = target - Number((await part('year'))?.text[0]);
@@ -504,31 +597,35 @@ ok(await testMode.isVisible(), 'reusable Demo is visible in flat mode (approved 
 ok(await testMode.getAttribute('aria-pressed') === 'true', 'Test mode defaults ON');
 const toggleBounds = await testMode.boundingBox();
 ok(Boolean(toggleBounds) && Math.abs(toggleBounds.x - 16) <= 1 && Math.abs(toggleBounds.y - 16) <= 1, 'Test mode is at the approved top-left 16px inset');
-let inputTarget = await targetPoint('setup-signin');
-ok(Boolean(inputTarget), 'immediate-click regression uses the actual setup Sign In target');
+await checkOnboardingShell('camera', false, 'first-run choice before choosing');
+await click('setup-webcam'); await settle();
+ok(await screen() === 'setup' && await page.evaluate(() => window.__ml.state.input === 'webcam'), 'choosing Webcam selects it in place; Next proceeds');
+await checkOnboardingShell('camera', true, 'first-run choice after choosing Webcam');
+let inputTarget = await targetPoint('ob-next');
+ok(Boolean(inputTarget), 'immediate-click regression uses the actual onboarding Next target');
 if (inputTarget) {
   const before = await page.evaluate(() => window.__screenLog.length);
   await page.mouse.click(inputTarget.x, inputTarget.y);
   await page.mouse.move(2, 2); await page.mouse.move(-10, -10);
   // A click must navigate before the 520ms hold could complete, not merely eventually.
   await page.waitForFunction((n) => window.__mlInputClicks.some((e) => e.trusted && e.button === 0 && e.logLength === n + 1), before, { timeout: 2000 }).catch(() => {});
-  ok(await screen() === 'signin' && await page.evaluate((n) => window.__mlInputClicks.some((e) => e.trusted && e.button === 0
-    && e.pointerType === 'mouse' && e.screen === 'signin' && e.logLength === n + 1 && e.elapsed < 520), before), 'short left click navigates immediately with Test mode ON (before a hold can complete)');
+  ok(await screen() === 'setup-webcam' && await page.evaluate((n) => window.__mlInputClicks.some((e) => e.trusted && e.button === 0
+    && e.pointerType === 'mouse' && e.screen === 'setup-webcam' && e.logLength === n + 1 && e.elapsed < 520), before), 'short left click navigates immediately with Test mode ON (before a hold can complete)');
   await page.waitForTimeout(1000); await settle();
-  ok(await page.evaluate((n) => JSON.stringify(window.__screenLog.slice(n)) === JSON.stringify(['signin']), before), 'one short click causes exactly one activation, including after the hold interval');
-  await step('back', 'setup');
+  ok(await page.evaluate((n) => JSON.stringify(window.__screenLog.slice(n)) === JSON.stringify(['setup-webcam']), before), 'one short click causes exactly one activation, including after the hold interval');
+  await step('ob-back', 'setup');
 }
 const lookLog = await page.evaluate(() => window.__screenLog.length);
 const initialAngles = await cameraAngles();
-inputTarget = await targetPoint('setup-signin');
+inputTarget = await targetPoint('ob-next');
 const rightStart = await emptyPoint(inputTarget);
 ok(Boolean(rightStart && inputTarget), 'right-drag starts in genuinely empty scenery beside a live UI target');
 if (rightStart && inputTarget) {
   await page.mouse.move(rightStart.x, rightStart.y); await page.mouse.down({ button: 'right' });
   await page.mouse.move(rightStart.x + 12, rightStart.y, { steps: 3 });
   // Cross the currently projected UI, not a stale design-coordinate approximation.
-  const crossing = await targetPoint('setup-signin');
-  ok(Boolean(crossing), 'right-drag crosses a currently projected Sign In target');
+  const crossing = await targetPoint('ob-next');
+  ok(Boolean(crossing), 'right-drag crosses a currently projected Next target');
   if (crossing) await page.mouse.move(crossing.x, crossing.y, { steps: 6 });
   await page.waitForTimeout(1000);
   await page.mouse.up({ button: 'right' }); await page.mouse.move(-10, -10);
@@ -566,18 +663,18 @@ try {
     ok(angleDistance(await cameraAngles(), canceledAngles) < 0.05, 'ordinary mouse motion after touch cancel does not rotate the camera');
     await page.mouse.move(-10, -10); await resetView();
   }
-  const tapTarget = await targetPoint('setup-signin');
+  const tapTarget = await targetPoint('ob-next');
   ok(Boolean(tapTarget), 'touch tap uses the actual projected UI target after cancel');
   if (tapTarget) {
     const before = await cameraAngles(), log = await page.evaluate(() => window.__screenLog.length);
     await sendTouch('touchStart', tapTarget); await sendTouch('touchEnd');
     await page.waitForFunction((n) => window.__mlInputClicks.some((e) => e.trusted && e.pointerType === 'touch' && e.logLength === n + 1), log, { timeout: 2000 }).catch(() => {});
-    ok(await screen() === 'signin' && await page.evaluate((n) => window.__mlInputClicks.some((e) => e.trusted && e.pointerType === 'touch'
-      && e.screen === 'signin' && e.logLength === n + 1 && e.elapsed < 520), log), 'short touch tap immediately selects UI instead of starting scenery look (before a hold can complete)');
+    ok(await screen() === 'setup-webcam' && await page.evaluate((n) => window.__mlInputClicks.some((e) => e.trusted && e.pointerType === 'touch'
+      && e.screen === 'setup-webcam' && e.logLength === n + 1 && e.elapsed < 520), log), 'short touch tap immediately selects UI instead of starting scenery look (before a hold can complete)');
     ok(angleDistance(await cameraAngles(), before) < 0.05, 'touch tap on UI leaves the camera unchanged');
     await page.waitForTimeout(800); await settle();
-    ok(await page.evaluate((n) => JSON.stringify(window.__screenLog.slice(n)) === JSON.stringify(['signin']), log), 'tap after canceled drag activates exactly once without inherited suppression');
-    await step('back', 'setup');
+    ok(await page.evaluate((n) => JSON.stringify(window.__screenLog.slice(n)) === JSON.stringify(['setup-webcam']), log), 'tap after canceled drag activates exactly once without inherited suppression');
+    await step('ob-back', 'setup');
   }
 } finally {
   await touch.send('Emulation.setTouchEmulationEnabled', { enabled: false });
@@ -596,61 +693,33 @@ ok(await testMode.getAttribute('aria-pressed') === 'true', 'real OFF/ON toggles 
 // Focus flags never alter the default full old + new gate.
 if (!homeV2Only && !nextReleaseOnly && !betweenOnly && !testModeOnly && !discoveryOnly && !guestReactionOnly) {
 await settle(); await checkText();
-await step('setup-signin', 'signin');
-await step('back', 'setup');
-ok(await page.evaluate(() => window.__ml.state.account === 'guest' && !window.__ml.state.calibrated), 'welcome sign-in Back preserves uncalibrated guest setup');
-await step('setup-signin', 'signin');
-await returningSignin('hosted', 'setup');
-await step('setup-switch', 'signin');
-await returningSignin('code', 'setup');
-await step('setup-switch', 'signin');
-await step('signin-account-path', 'signin');
-ok((await part('signin-flat'))?.label === 'Continue to sign up', 'new hosted path offers sign up');
-await step('signin-flat', 'handle');
-await handleAndAvatar();
-await step('age-save', 'age'); await checkBirthdayConfirmation();
-await step('age-yes', 'multiplayer-options');
-ok((await part('multiplayer-cancel'))?.label === 'Edit birthday' && (await part('multiplayer-cancel'))?.interactive, 'signup retains its native Edit birthday return control');
-await step('multiplayer-save', 'weekly-goal');
-await step('weekly-goal-3', 'weekly-goal'); await step('weekly-goal-save', 'setup');
-ok(await page.evaluate(() => window.__ml.state.account === 'free' && !window.__ml.state.calibrated), 'new hosted signup completes Handle→Avatar→Birthday but still requires setup');
-await step('setup-switch', 'signin');
-await step('signin-account-path', 'signin');
-await step('signin-flat', 'handle');
-await step('back', 'setup');
-ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'canceling hosted signup restores guest setup');
-// A real under-13 registration attempt must stop before weekly-goal onboarding.
-await step('setup-signin', 'signin'); await step('signin-account-path', 'signin');
-await step('signin-flat', 'handle'); await handleAndAvatar();
-await birthdayYear(await page.evaluate(() => new Date().getFullYear() - 10));
-await step('age-save', 'age'); await checkBirthdayConfirmation();
-const under13Before = await page.evaluate(() => ({ log: window.__screenLog.length, birthday: JSON.stringify(window.__ml.state.birthday), goal: window.__ml.weeklyGoalState.days }));
-await step('age-yes', 'age');
-ok(await page.evaluate(() => window.__ml.nav.params.result === 'under13') && (await part('heading'))?.text.join(' ').includes('You need to be 13 or older to have an AeroBeat account.') && (await part('age-guest-continue'))?.label === 'Continue as guest'
-  && (await part('age-guest-continue'))?.interactive && await part('age-yes') === null && await part('weekly-goal-save') === null,
-  'under-13 Confirm displays the age block and native guest recovery, not weekly goal or another Confirm');
-ok(await page.evaluate(before => !window.__screenLog.slice(before.log).includes('weekly-goal')
-  && JSON.stringify(window.__ml.state.birthday) === before.birthday && window.__ml.weeklyGoalState.days === before.goal, under13Before),
-  'under-13 rejection does not persist the refused birthday or change/enter weekly goal');
-await step('age-guest-continue', 'setup');
-ok(await page.evaluate(() => window.__ml.state.account === 'guest' && !window.__ml.state.calibrated), 'native under-13 guest recovery restores uncalibrated guest setup');
-await step('setup-webcam', 'setup-webcam');
+console.log('Onboarding shell (first run)');
+ok(await part('setup-signin') === null && await part('setup-switch') === null
+  && !(await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden).flatMap(i => window.__mlDrawnText.get(i.canvas) || []))).some(t => /sign in|switch account/i.test(t)),
+  'Sign In / Switch Account are absent from the Webcam/VR choice screen');
+await step('ob-next', 'setup-webcam');
+await checkOnboardingShell('camera', false, 'camera permission');
 await step('mock-camera-blocked', 'setup-webcam');
 ok((await part('camera-preview'))?.text.includes('The camera is blocked'), 'permission blocked shows recovery guidance');
 await step('camera-retry', 'setup-webcam');
 await step('allow-camera', 'setup-webcam');
+await checkOnboardingShell('camera', false, 'framing before the upper body is in view');
 ok(await page.evaluate(() => window.__ml.demo.actions.some(a => a.name === 'mock-upper-body-in-view')) && await part('torso-continue') === null, 'single upper-body framing replaces obsolete torso choice');
-await step('back', 'setup');
-await step('setup-signin', 'signin');
-await step('back', 'setup');
-ok(await page.evaluate(() => window.__ml.state.input === 'webcam' && !window.__ml.state.calibrated), 'choosing webcam without calibration does not let sign-in Back bypass setup');
-await step('setup-webcam', 'setup-webcam');
+await step('ob-back', 'setup');
+ok(await page.evaluate(() => window.__ml.state.input === 'webcam' && !window.__ml.state.calibrated), 'Back from framing returns to the choice without calibrating');
+await step('ob-next', 'setup-webcam');
 await step('allow-camera', 'setup-webcam');
+await watchFramingNext();
 await click('mock-upper-body-in-view');
 await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 10000 }).catch(() => {});
+ok(await page.evaluate(() => window.__mlFramingNext === true), 'Next enables once the upper body is in view');
 ok(await screen() === 'tpose', 'body in view → T-pose starts on its own');
-await page.waitForFunction(() => window.__screen === 'home', null, { timeout: 15000 }).catch(() => {});
-ok(await screen() === 'home', 'T-pose completes → home');
+await checkText();
+await checkOnboardingShell('calibrate', false, 'calibration before lock');
+await checkCalibrationLock('first-run calibration');
+await checkOnboardingShell('calibrate', true, 'calibration after lock');
+await step('ob-next', 'home');
+ok(await page.evaluate(() => window.__ml.state.account === 'guest' && window.__ml.state.calibrated && window.__ml.state.input === 'webcam'), 'calibration with no account finishes as a guest at Home');
 
 console.log('Home (guest)');
 const guestChip = await part('account-chip');
@@ -664,6 +733,61 @@ await guestSignin();
 await returningSignin('hosted', 'account');
 await step('back', 'home');
 await signout();
+// Sign-in no longer appears on the choice screen: after calibration it starts from the main menu.
+await guestSignin();
+await returningSignin('code', 'account');
+await step('back', 'home'); await signout();
+await guestSignin();
+await step('signin-account-path', 'signin');
+ok((await part('signin-flat'))?.label === 'Continue to sign up', 'new hosted path offers sign up');
+await step('signin-flat', 'handle');
+await handleAndAvatar();
+await checkSignupBirthday('hosted signup Birthday');
+await step('ob-next', 'age'); await checkBirthdayConfirmation();
+await step('age-yes', 'country');
+// Signup country: onboarding panel title only, locale default, native field filter and radio selection.
+ok((await obTitle()) === 'Where do you live?' && await part('heading') === null && await part('country-continue') === null, 'country step asks only "Where do you live?" inside the onboarding panel');
+await checkOnboardingShell('country', true, 'hosted signup Country');
+const localeRegion = await page.evaluate(() => { try { return new Intl.Locale(navigator.language).maximize().region; } catch { return null; } });
+const countryRows = () => page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && /^country-row-\d+$/.test(i.key))
+  .sort((a, b) => a.y - b.y).map(i => (window.__mlDrawnText.get(i.canvas) || []).join(' ')));
+const preselected = await page.evaluate(() => window.__ml.nav.params.code);
+const expectedName = await page.evaluate(code => ({ US: 'United States', CA: 'Canada', GB: 'United Kingdom' })[code] ?? null, preselected);
+ok(preselected === (localeRegion || 'US') && (await countryRows()).some(t => !expectedName || t.includes(expectedName)), `country is preselected from the device locale and scrolled into view: ${preselected} (${localeRegion})`);
+const unfiltered = await countryRows();
+await click('country-field'); await page.keyboard.insertText('Can'); await page.keyboard.press('Enter'); await settle();
+const filtered = await countryRows();
+ok(await page.evaluate(() => window.__ml.nav.params.query) === 'Can' && filtered[0]?.includes('Canada') && filtered.every(t => /can/i.test(t))
+  && unfiltered.some(t => !/can/i.test(t)), `native country field narrows rows to matches with Canada first: ${JSON.stringify({ unfiltered, filtered })}`);
+await click('country-row-0'); await settle();
+ok(await page.evaluate(() => window.__ml.nav.params.code) === 'CA', 'selecting a country row selects only that country');
+await step('ob-next', 'multiplayer-options');
+ok(await page.evaluate(() => window.__ml.state.country?.code === 'CA' && window.__ml.state.country?.name === 'Canada'), 'Next saves the selected country before Multiplayer Options');
+await finishSignupMultiplayer('weekly-goal', 'hosted signup');
+await step('weekly-goal-3', 'weekly-goal'); await step('weekly-goal-save', 'account');
+ok(await page.evaluate(() => window.__ml.state.account === 'free' && window.__ml.state.calibrated), 'new hosted signup after calibration completes Handle→Avatar→Birthday and returns to its Account origin');
+await step('back', 'home'); await signout();
+await guestSignin();
+await step('signin-account-path', 'signin');
+await step('signin-flat', 'handle');
+await step('back', 'home');
+ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'canceling hosted signup restores guest Home');
+// A real under-13 registration attempt must stop before weekly-goal onboarding.
+await guestSignin(); await step('signin-account-path', 'signin');
+await step('signin-flat', 'handle'); await handleAndAvatar();
+await birthdayYear(await page.evaluate(() => new Date().getFullYear() - 10));
+await step('ob-next', 'age'); await checkBirthdayConfirmation();
+const under13Before = await page.evaluate(() => ({ log: window.__screenLog.length, birthday: JSON.stringify(window.__ml.state.birthday), goal: window.__ml.weeklyGoalState.days }));
+await step('age-yes', 'age');
+ok(await page.evaluate(() => window.__ml.nav.params.result === 'under13') && (await obTitle()).includes('You need to be 13 or older to have an AeroBeat account.') && (await obTitle()).includes('You can keep playing as a guest.')
+  && (await part('age-guest-continue'))?.text.includes('Continue as guest') && await part('ob-tracker') === null && await part('v2-nav-bg') === null
+  && (await part('age-guest-continue'))?.interactive && await part('age-yes') === null && await part('weekly-goal-save') === null,
+  'under-13 Confirm displays the age block and native guest recovery, not weekly goal or another Confirm');
+ok(await page.evaluate(before => !window.__screenLog.slice(before.log).includes('weekly-goal')
+  && JSON.stringify(window.__ml.state.birthday) === before.birthday && window.__ml.weeklyGoalState.days === before.goal, under13Before),
+  'under-13 rejection does not persist the refused birthday or change/enter weekly goal');
+await step('age-guest-continue', 'home');
+ok(await page.evaluate(() => window.__ml.state.account === 'guest' && window.__ml.state.calibrated), 'native under-13 guest recovery returns to guest Home');
 const lockedSearch = await page.evaluate(() => {
   const it = [...window.__ml.kit.items].find((i) => i.key === 'search' && i.alive && !i.removing);
   const r = it && window.__ml.menu.hands.targetsOnScreen()[it.id];
@@ -750,7 +874,7 @@ await step('results-home', 'home');
 
 console.log('Sign in (device code), birthday, cancellation, handle');
 await guestSignin(); await codeApproved();
-ok((await part('heading'))?.text.includes("When's your birthday?"), "birthday editor asks only When's your birthday?");
+await checkSignupBirthday('device-code signup Birthday');
 ok(await page.evaluate(() => { const w = ['month', 'year', 'day'].map(k => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k)?.w); const x = ['month-prev', 'year-prev', 'day-prev', 'month-next', 'year-next', 'day-next'].map(k => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k)?.x); return w.every(v => v === w[0]) && x.slice(0, 3).every(v => v === x[0]) && x.slice(3).every(v => v === x[3]); }), 'Year, Month and Day pickers are equal width with aligned chevrons (Derrick 20:56)');
 const initialYear = Number((await part('year'))?.text[0]);
 ok(Number.isInteger(initialYear) && initialYear > 1900, 'birthday editor renders an initial year');
@@ -777,15 +901,16 @@ ok(Number((await part('day'))?.text[0]) === 29, 'leap century2000 allows Februar
 await step('year-prev', 'age');
 ok(Number((await part('day'))?.text[0]) === 28, 'year change clamps February29 to28 in1999');
 await birthdayYear(await page.evaluate(() => new Date().getFullYear() - 10));
-await step('age-save', 'age'); await checkBirthdayConfirmation();
+await step('ob-next', 'age'); await checkBirthdayConfirmation();
 await step('age-change', 'age');
-ok(Boolean(await part('year') && await part('age-save')) && await part('age-yes') === null && (await part('year-next'))?.interactive, 'Change returns to the editable birthday picker');
-await step('back', 'home');
+ok(Boolean(await part('year')) && await part('age-yes') === null && (await part('year-next'))?.interactive, 'Change returns to the editable birthday picker');
+await checkOnboardingShell('birthday', true, 'Birthday after Change (Next enabled again)');
+await step('ob-back', 'home');
 ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'birthday Back resets account creation to guest');
 await guestSignin(); await codeApproved();
 await birthdayYear(await page.evaluate(() => new Date().getFullYear() - 10));
-await step('age-save', 'age'); await checkBirthdayConfirmation();
-await step('back', 'home');
+await step('ob-next', 'age'); await checkBirthdayConfirmation();
+await step('ob-back', 'home');
 ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'birthday confirmation Back cancels account creation and resets guest');
 await guestSignin(); await codeApproved(false);
 await step('back', 'home');
@@ -798,10 +923,13 @@ ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'avatar Bac
 await guestSignin(); await codeApproved();
 await birthdayToday();
 const selectedBirthday = await page.evaluate(() => { const p = window.__ml.nav.params; return { m: p.m, d: p.d, y: p.y }; });
-await step('age-save', 'age'); await checkBirthdayConfirmation();
-await step('age-yes', 'multiplayer-options');
-ok((await part('multiplayer-cancel'))?.label === 'Edit birthday' && (await part('multiplayer-cancel'))?.interactive, 'signup retains its native Edit birthday return control');
-await step('multiplayer-save', 'weekly-goal');
+await step('ob-next', 'age'); await checkBirthdayConfirmation();
+await step('age-yes', 'country');
+await step('ob-back', 'age');
+ok(await page.evaluate(b => ['m', 'd', 'y'].every(k => window.__ml.nav.params[k] === b[k]), selectedBirthday), 'Country Back returns to Birthday with the chosen date');
+await step('ob-next', 'age'); await step('age-yes', 'country');
+await step('ob-next', 'multiplayer-options');
+await finishSignupMultiplayer('weekly-goal', 'device-code signup');
 await step('weekly-goal-3', 'weekly-goal'); await step('weekly-goal-save', 'account');
 ok(await page.evaluate((birthday) => ['m', 'd', 'y'].every((k) => window.__ml.state.birthday?.[k] === birthday[k]), selectedBirthday), 'Confirm saves the full selected month/day/year');
 ok(await page.evaluate(() => window.__ml.state.account === 'free' && window.__ml.state.handle.startsWith('glass_kitex#') && window.__ml.state.avatar === 'leaf'), 'new Handle→Avatar→Birthday signup returns signed-in to its Account origin');
@@ -975,10 +1103,12 @@ await step('play', 'play');
 if (!homeV2Only && !nextReleaseOnly && !betweenOnly && !testModeOnly && !guestReactionOnly) {
 console.log('Official / Community discovery (physical native targets)');
 if (discoveryOnly) {
-  await step('setup-webcam', 'setup-webcam');
+  await step('setup-webcam', 'setup'); await step('ob-next', 'setup-webcam');
   await step('allow-camera', 'setup-webcam');
   await click('mock-upper-body-in-view');
-  await page.waitForFunction(() => window.__screen === 'home', null, { timeout: 20000 });
+  await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 20000 });
+  await checkCalibrationLock('focused discovery calibration');
+  await step('ob-next', 'home');
   ok(await screen() === 'home', 'focused discovery reaches Home through genuine setup/calibration');
 } else {
   // The retained suite ends in a real workout. Retire it normally, never patch navigation/state.
@@ -1846,6 +1976,14 @@ async function checkUtilities() {
   await checkSettingsUtility('home-v2-calibration', 'Calibrate');
   ok(await page.evaluate(input => window.__ml.state.input === input, input), 'Calibrate preserves the selected input without reselection');
   await checkInnerPadding('v2-calibrate-panel', ['tpose-ring', 'v2-calibrate-again']);
+  ok(await page.evaluate(() => {
+    const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing);
+    const panel = live.find(i => i.key === 'v2-calibrate-panel');
+    return Boolean(panel?.calibrationPanel && panel.v2Centre && panel.w === 760 && panel.h === 650 && panel.y === 523)
+      && live.some(i => i.key === 'tpose-ring') && live.some(i => i.key === 'ob-celebrate')
+      && !live.some(i => i.key === 'ob-tracker' || i.key === 'ob-next' || i.key === 'ob-back');
+  }), 'Settings>Calibrate reuses the onboarding calibration centre panel, keeping shared bars instead of the onboarding tracker/Back/Next');
+  await checkCalibrationLock('Settings>Calibrate', false);
   await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'tpose-ring' && i.done), null, { timeout: 5000 });
   ok(await screen() === 'home-v2-calibration' && (await part('tpose-ring'))?.text.includes('Calibrated'), 'existing mockup progress completes in Settings>Calibrate without leaving the page');
   await change('v2-calibrate-again');
@@ -2358,6 +2496,7 @@ for (const panel of ['search', 'library', 'lobby', 'settings']) {
     ok((await v2()).panel === 'settings' && await page.evaluate(() => window.__ml.weeklyGoalState.days === 4), 'shared Settings cancels the unsaved goal and restores Settings origin');
     await step('v2-settings-camera', 'setup-webcam');
     ok((await part('allow-camera'))?.interactive, 'Settings camera retains permission before framing');
+    ok(await part('ob-tracker') === null && await part('ob-next') === null && Boolean(await part('v2-nav-settings')), 'Settings camera re-entry keeps the Home shared bars, not the first-run tracker');
     await step('allow-camera', 'setup-webcam');
     ok((await part('camera-framing-help'))?.text.join(' ').includes('nose/head, both shoulders'), 'Home v2 Settings camera uses shared backed framing guidance');
     await step('v2-nav-settings', 'home-v2');
@@ -2481,10 +2620,16 @@ await step('v2-top-bar', 'signin');
 await click('signin-account-path'); await settle();
 ok(await page.evaluate(() => window.__ml.nav.params.newAccount === true), 'native Demo selects new-account return');
 await step('signin-flat', 'handle'); await handleAndAvatar();
-await step('age-save', 'age'); await checkBirthdayConfirmation();
-await step('age-yes', 'multiplayer-options');
-ok((await part('multiplayer-cancel'))?.label === 'Edit birthday' && (await part('multiplayer-cancel'))?.interactive, 'signup retains its native Edit birthday return control');
-await step('multiplayer-save', 'weekly-goal');
+await checkSignupBirthday('Home v2 signup Birthday');
+await checkInnerPadding('ob-panel', ['month', 'year', 'day', 'month-prev', 'month-next', 'year-dec', 'year-prev', 'year-next', 'year-inc', 'day-prev', 'day-next']);
+await step('ob-next', 'age'); await checkBirthdayConfirmation();
+await checkInnerPadding('ob-panel', ['age-confirm-card', 'age-change', 'age-yes']);
+await step('age-yes', 'country');
+await checkOnboardingShell('country', true, 'Home v2 signup Country');
+await checkInnerPadding('ob-panel', await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.key?.startsWith('country-')).map(i => i.key)));
+await step('ob-next', 'multiplayer-options');
+await checkInnerPadding('ob-panel', await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.key?.startsWith('multiplayer-')).map(i => i.key)));
+await finishSignupMultiplayer('weekly-goal', 'Home v2 signup');
 await change('weekly-goal-6'); await step('weekly-goal-save', 'home-v2');
 ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 6 && window.__ml.state.account === 'free'), 'new account chooses a shared six-day weekly goal before returning Home');
 // The separately published review also delivers its browsable image gallery.
@@ -2492,7 +2637,7 @@ ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 6 && window.__
 if (new URL(url).pathname.startsWith('/review/home-v2/')) {
   const response = await page.goto(new URL('gallery.html', url).href, { waitUntil: 'load' });
   ok(response?.status() === 200 && await page.locator('h1').textContent() === 'AeroBeat · Home', 'actual public Home gallery opens with the finished AeroBeat heading');
-  ok(await page.locator('#screens > section').count() === 47 && await page.locator('#screens img').count() === 90, 'public gallery contains the intended47 states and90 actual images');
+  ok(await page.locator('#screens > section').count() === 49 && await page.locator('#screens img').count() === 94, 'public gallery contains the intended49 states and94 actual images');
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   for (let y = 0; y < height; y += 700) { await page.mouse.wheel(0, 700); await page.waitForTimeout(150); }
   await page.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 15000 });
@@ -2528,23 +2673,24 @@ async function setupFixture(route, params = {}, patch = {}) {
 }
 // First-run permission, blocked recovery, framing Back and automatic calibration.
 ok(await screen() === 'setup', 'next review starts at native first-run Welcome');
-await step('setup-webcam', 'setup-webcam');
+await step('setup-webcam', 'setup'); await step('ob-next', 'setup-webcam');
 await step('mock-camera-blocked', 'setup-webcam');
 ok(await textHas('camera-preview', 'The camera is blocked'), 'blocked permission does not claim camera access');
 await step('camera-retry', 'setup-webcam');
 await step('allow-camera', 'setup-webcam');
 ok(await textHas('camera-framing-help', 'Knees are not tracked.') && await textHas('camera-framing-help', 'overhead two-hand grab'), 'first-run requires upper body and explains replacement for knees');
-ok((await part('camera-framing-help'))?.kind === 'panel'
+ok(['panel', 'plate'].includes((await part('camera-framing-help'))?.kind) && (await part('camera-framing-help'))?.fills.length > 0
   && await textHas('camera-framing-help', 'nose/head, both shoulders')
   && await textHas('camera-framing-help', 'Two-handed: keep both elbows and both wrists in view.'), 'first-run defaults to backed head/both-shoulders/both-playing-arms guidance');
 ok(await part('mock-only-torso-in-view') === null && await part('torso-continue') === null, 'no obsolete torso-only choice');
-await step('back', 'setup');
-await step('setup-webcam', 'setup-webcam'); await step('allow-camera', 'setup-webcam');
+await step('ob-back', 'setup');
+await step('ob-next', 'setup-webcam'); await step('allow-camera', 'setup-webcam');
 await click('mock-upper-body-in-view');
 await checkWebcamBounds(page, 'first-run green success');
 await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 10000 });
 ok(await screen() === 'tpose', 'upper-body success starts native T-pose'); await checkpoint();
-await page.waitForFunction(() => window.__screen === 'next-home', null, { timeout: 15000 });
+await checkCalibrationLock('next-release first-run calibration');
+await step('ob-next', 'next-home');
 await checkpoint();
 ok(await page.evaluate(() => window.__ml.state.calibrated && window.__ml.state.input === 'webcam'), 'native calibration completes before Home');
 for (const [i, label] of ['Popular', 'For You', 'Newest', 'Top Rated'].entries()) ok(await textHas('next-row-' + i, label), `Home has ${label} automatic row`);
@@ -2634,7 +2780,7 @@ await step('next-options-back', 'next-preview'); await step('next-back', 'next-h
 // Settings entry is native: the source framing fixture is NOT used for this journey.
 await step('next-more', 'next-more'); await step('next-more-0', 'next-settings'); await step('next-settings-0', 'setup-webcam');
 ok(await textHas('camera-framing-help', 'Knees are not tracked.') && await page.evaluate(() => window.__ml.demo.actions.some(a => a.name === 'mock-upper-body-in-view')), 'Settings uses the same upper-body framing instructions');
-ok((await part('camera-framing-help'))?.kind === 'panel'
+ok(['panel', 'plate'].includes((await part('camera-framing-help'))?.kind) && (await part('camera-framing-help'))?.fills.length > 0
   && await textHas('camera-framing-help', 'nose/head, both shoulders')
   && await textHas('camera-framing-help', 'Left elbow and wrist required')
   && await textHas('camera-framing-help', 'right arm optional')

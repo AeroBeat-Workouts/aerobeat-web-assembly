@@ -10,6 +10,10 @@ import { heading, mockPill } from './screens.js';
 import qrcode from './vendor/qrcode.js';
 import { demoAction } from './demo-picker.js';
 import { multiplayerScreens, multiplayerPreferences, restrictMultiplayer, resetMultiplayerRegistration } from './screens-multiplayer.js';
+import { country } from './screens-country.js';
+import { buildOnboarding, onboardingPanel, onboardingButton, onboardingGeometry, setOnboardingEnabled } from './onboarding-shell.js';
+import { homeV2Chevron } from './screens-home-v2.js';
+import { palette } from './palette.js';
 export { multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration } from './screens-multiplayer.js';
 
 const backCorner = (kit, nav, sub = null) => kit.add({ kind: 'pill', corner: true, x: 300, y: 830, w: 320, h: 120, label: 'Back', sub, icon: 'back', name: 'back', onSelect: () => nav.back() });
@@ -299,7 +303,7 @@ function signinDone({ nav, params }) {
   setTimeout(() => {
     if (nav.current !== 'signin-done' || nav.params !== params) return;
     if (params.newAccount === true) {
-      state.birthday = null; state.age = null; resetMultiplayerRegistration();
+      state.birthday = null; state.age = null; state.country = null; resetMultiplayerRegistration();
       nav.go('handle', { from: params.from, fromParams: params.fromParams });
     }
     else { const [id, p] = signinReturn(params); nav.go(id, p); }
@@ -313,28 +317,84 @@ const clampDay = (p) => { p.d = Math.max(1, Math.min(p.d, daysInMonth(p.m, p.y))
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const signinBack = () => [state.input && state.calibrated ? 'home' : 'setup', {}];
 const creationBack = () => { state.account = 'guest'; state.chrome.rebuild(); return signinBack(); };
-function age({ kit, nav, params }) {
+// Derrick 21:01: every date is confirmed inline; today's date reads "Happy birthday!".
+const birthdayYears = (p) => { const t = new Date(), before = p.m > t.getMonth() || (p.m === t.getMonth() && p.d > t.getDate()); return t.getFullYear() - p.y - (before ? 1 : 0); };
+const birthdayPrompt = (p) => { const t = new Date(), date = `${MONTHS[p.m]} ${p.d}, ${p.y}`; return p.m === t.getMonth() && p.d === t.getDate() ? `Happy birthday! ${date}` : `Is this date correct? ${date}`; };
+function commitBirthday(nav, params) {
+  state.birthday = { m: params.m, d: params.d, y: params.y };
+  const years = birthdayYears(params);
+  if (years < 13) {
+    restrictMultiplayer(); state.age = 'under13'; state.account = 'guest'; state.chrome.rebuild();
+    nav.go('age', { result: 'under13' }); return;
+  }
+  state.age = years < 18 ? 'teen' : 'adult'; state.chrome.rebuild();
+  multiplayerPreferences();
+  if (params.edit) nav.go('account', {});
+  else { const [next, nextParams] = signinReturn(params); nav.go('country', { ageParams: { ...params, confirm: false }, next, nextParams }); } // Country Back reopens the editable picker
+}
+/** Under-13 signup stop, inside the onboarding centre panel (no step tracker: signup ended). */
+function under13Notice(ctx) {
+  const { kit, nav } = ctx;
+  const leave = () => { const [id, p] = creationBack(); nav.go(id, p); };
+  const panel = onboardingPanel(kit, 'ob-panel', (g, W) => {
+    const lines = wrapLines(g, 'You need to be 13 or older to have an AeroBeat account.', W - 80, { size: 30, weight: 700 });
+    lines.forEach((line, i) => T(g, line, W / 2, 210 + i * 40, { size: 30, align: 'center', color: palette.text, max: W - 80 }));
+    T(g, 'You can keep playing as a guest.', W / 2, 210 + lines.length * 40 + 24, { size: 20, weight: 400, align: 'center', color: palette.mutedText, max: W - 80 });
+  });
+  return [panel, onboardingButton(kit, 'age-guest-continue', 800, 640, 340, 64, 'Continue as guest', leave, { primary: true }),
+    ...buildOnboarding(ctx, { step: null, nextLabel: null, onBack: () => nav.back() }).parts];
+}
+/** Signup Birthday step: pickers and the inline confirmation live in the onboarding centre panel. */
+function signupBirthday(ctx) {
+  const { kit, nav, params, menu } = ctx;
+  const { narrow } = onboardingGeometry(menu), confirming = Boolean(params.confirm);
+  const parts = [onboardingPanel(kit, 'ob-panel', null, { title: "When's your birthday?" })];
+  // Month / Year / Day: equal 260px values, chevrons just inside them, ±10 years outside Year.
+  // Narrow (600) keeps the ±10 buttons 24px inside the coloured fill.
+  const ROWS = { month: 345, year: 445, day: 545 }, CHEV = 130 + 14 + 22, TEN_W = narrow ? 70 : 110;
+  const TEN = CHEV + 22 + 14 + TEN_W / 2;
+  const value = (name, text) => kit.add({ kind: 'plate', noMat: true, name, x: 800, y: ROWS[name], w: 260, h: 80, depth: 1.7,
+    draw: (g, W, H) => { rr(g, 0, 0, W, H, 16); g.fillStyle = palette.rowFill; g.fill(); T(g, text(), W / 2, H / 2 + 12, { size: 34, align: 'center', color: palette.text, max: W - 24 }); } });
+  const month = value('month', () => MONTHS[params.m]), year = value('year', () => String(params.y)), day = value('day', () => String(params.d));
+  const adjustDay = () => { const before = params.d; clampDay(params); if (before !== params.d) day.redraw(); };
+  const setM = (d) => () => { params.m = (params.m + d + 12) % 12; month.redraw(); adjustDay(); };
+  const setY = (d) => () => { params.y += d; year.redraw(); adjustDay(); };
+  const setD = (d) => () => { params.d = (params.d - 1 + d + daysInMonth(params.m, params.y)) % daysInMonth(params.m, params.y) + 1; day.redraw(); };
+  const chev = (name, row, dir, fn) => homeV2Chevron({ kit, menu }, name, dir === 'left' ? 800 - CHEV : 800 + CHEV, ROWS[row], dir, confirming, fn);
+  const ten = (name, dir, label, fn) => {
+    const it = kit.add({ kind: 'plate', noMat: true, name, x: 800 + dir * TEN, y: ROWS.year, w: TEN_W, h: 56, depth: 1.69,
+      draw: (g, W, H, item) => { rr(g, 0, 0, W, H, 16); g.fillStyle = palette.rowFill; g.fill();
+        T(g, label, W / 2, H / 2 + 7, { size: 18, align: 'center', color: item.disabled ? palette.disabled : palette.text, max: W - 16 }); },
+      onSelect: () => { if (!it.disabled) fn(); } });
+    setOnboardingEnabled(kit, it, !confirming);
+    return it;
+  };
+  parts.push(chev('month-prev', 'month', 'left', setM(-1)), month, chev('month-next', 'month', 'right', setM(1)),
+    ten('year-dec', -1, '-10 y', setY(-10)), chev('year-prev', 'year', 'left', setY(-1)), year,
+    chev('year-next', 'year', 'right', setY(1)), ten('year-inc', 1, '+10 y', setY(10)),
+    chev('day-prev', 'day', 'left', setD(-1)), day, chev('day-next', 'day', 'right', setD(1)));
+  if (confirming) {
+    const w = narrow ? 552 : 640;
+    parts.push(kit.add({ kind: 'plate', noMat: true, name: 'age-confirm-card', x: 800, y: 650, w, h: 64, depth: 1.7,
+      draw: (g, W, H) => { rr(g, 0, 0, W, H, 16); g.fillStyle = palette.selectedFill; g.fill();
+        T(g, birthdayPrompt(params), W / 2, H / 2 + 8, { size: narrow ? 21 : 24, align: 'center', color: palette.text, max: W - 48 }); } }),
+      onboardingButton(kit, 'age-change', 800 - 120, 745, 220, 60, 'Change', () => nav.go('age', { ...params, confirm: false })),
+      onboardingButton(kit, 'age-yes', 800 + 120, 745, 220, 60, 'Yes', () => commitBirthday(nav, params), { primary: true }));
+  }
+  // A date is always set, so Next is enabled except while the inline confirmation is open.
+  parts.push(...buildOnboarding(ctx, { step: 'birthday', canNext: !confirming, onBack: () => nav.back(),
+    onNext: () => nav.go('age', { ...params, confirm: true }) }).parts);
+  return parts;
+}
+function age(ctx) {
+  const { kit, nav, params } = ctx;
   params.m ??= state.birthday?.m ?? 4; params.y ??= state.birthday?.y ?? 1994;
   params.d ??= state.birthday?.d ?? 1; clampDay(params);
-  if (params.result === 'under13') {
-    return [heading(kit, 800, 380, 'You need to be 13 or older to have an AeroBeat account.', 'You can keep playing as a guest.'),
-      kit.add({ kind: 'pill', x: 800, y: 640, w: 380, h: 70, accent: true, label: 'Continue as guest', name: 'age-guest-continue', onSelect: () => { const [id, p] = creationBack(); nav.go(id, p); } }),
-      backCorner(kit, nav)];
-  }
+  if (params.result === 'under13') return under13Notice(ctx);
+  if (!params.edit) return signupBirthday(ctx);
   const parts = [];
   // Derrick 21:01: Save shows an inline "Is this date correct?" (Yes / Change) for every date.
-  const years = () => { const t = new Date(), before = params.m > t.getMonth() || (params.m === t.getMonth() && params.d > t.getDate()); return t.getFullYear() - params.y - (before ? 1 : 0); };
-  const commit = () => {
-    state.birthday = { m: params.m, d: params.d, y: params.y };
-    if (years() < 13) {
-      restrictMultiplayer(); state.age = 'under13'; state.account = 'guest'; state.chrome.rebuild();
-      nav.go('age', { result: 'under13' }); return;
-    }
-    state.age = years() < 18 ? 'teen' : 'adult'; state.chrome.rebuild();
-    multiplayerPreferences();
-    if (params.edit) nav.go('account', {});
-    else { const [next, nextParams] = signinReturn(params); nav.go('multiplayer-options', { ageParams: { ...params }, next, nextParams }); }
-  };
+  const commit = () => commitBirthday(nav, params);
   {
     parts.push(heading(kit, 800, 120, 'When\'s your birthday?'));
     const month = kit.add({ kind: 'panel', x: 800, y: 300, w: 260, h: 90, depth: 1.8, name: 'month', draw: (g, W, H) => T(g, MONTHS[params.m], W / 2, H / 2 + 12, { size: 34, align: 'center', max: W - 24 }) });
@@ -653,7 +713,10 @@ export const accountScreens = {
   signin: { build: signin, back: signinBack },
   'signin-done': { build: signinDone, transient: true, strip: false, back: (p) => p.newAccount === true ? creationBack() : signinBack() },
   'leave-vr': { build: leaveVr, strip: false, back: (p) => [p.from ?? 'home', p.fromParams ?? {}] },
-  age: { build: age, strip: false, back: (p) => p.edit ? ['account', {}] : creationBack() },
+  // Signup Birthday/Country use the onboarding shell; the Account birthday edit keeps the shared bars.
+  age: { build: age, strip: false, onboarding: (p) => !p.edit, back: (p) => p.edit ? ['account', {}] : creationBack() },
+  // Signup only: Birthday → Country → Multiplayer Options.
+  country: { build: country, strip: false, onboarding: true, back: (p) => ['age', p.ageParams || {}], onXr: ({ nav }) => { nav.params.typing = false; nav.refresh(); } },
   handle: { build: handle, strip: false, back: creationBack, onXr: ({ nav }) => nav.refresh() },
   avatar: { build: avatar, strip: false, back: creationBack },
   upgrade: { build: upgrade, back: to('home') },

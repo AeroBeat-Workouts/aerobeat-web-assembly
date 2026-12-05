@@ -1,7 +1,7 @@
 import { C, T, rr } from './kit.js';
 import { state } from './data.js';
 import { homeV2State, homeV2Chevron } from './screens-home-v2.js';
-import { tpose } from './screens.js';
+import { onboardingPanel, calibrationPanel } from './onboarding-shell.js';
 import { palette, fillPanel } from './palette.js';
 
 function panel(kit, name, title, subtitle, draw) {
@@ -47,16 +47,20 @@ function audio(ctx) {
   }
   return out;
 }
+// Settings > Calibrate reuses the onboarding calibration centre panel (calibrationPanel):
+// same Home centre frame, ring, lock celebration. Shared bars stay (it is a Settings page).
 function calibrate(ctx) {
-  const { kit, nav, menu } = ctx;
+  const { kit, nav, menu, params } = ctx;
   homeV2State.panel = 'settings';
-  const input = state.input;
+  const input = state.input, ownerParams = nav.params;
   const subtitle = input === 'vr' ? 'Hold your arms out to the sides with your controllers.' : input === 'webcam' ? 'Keep your head, shoulders and playing arms in view.' : 'Choose your input in Settings before calibrating.';
-  const out = [panel(kit, 'v2-calibrate-panel', 'Calibrate', subtitle)];
+  const name = 'v2-calibrate-panel';
   if (!['vr', 'webcam'].includes(input)) {
-    out.push(action(kit, 'v2-calibrate-input', 525, 'Input settings', () => nav.go('settings-input')));
-  } else if (input === 'vr' && !menu.xr.active) {
-    const status = kit.add({ kind: 'plate', noMat: true, name: 'v2-calibrate-vr-note', x: 800, y: 470, w: 720, h: 72, depth: 1.7,
+    return [onboardingPanel(kit, name, null, { title: 'Calibrate', subtitle }), action(kit, 'v2-calibrate-input', 525, 'Input settings', () => nav.go('settings-input'))];
+  }
+  if (input === 'vr' && !menu.xr.active) {
+    const out = [onboardingPanel(kit, name, null, { title: 'Calibrate', subtitle })];
+    const status = kit.add({ kind: 'plate', noMat: true, name: 'v2-calibrate-vr-note', x: 800, y: 470, w: 700, h: 72, depth: 1.7,
       draw: (g, W) => T(g, menu.xr.available ? 'Enter VR to calibrate in your headset.' : 'Connect your headset to calibrate in VR.', W / 2, 42, { size: 23, weight: 400, color: palette.text, align: 'center', max: W - 48 }) });
     out.push(status);
     if (menu.xr.available) out.push(action(kit, 'v2-calibrate-enter-vr', 590, 'Enter VR', () => {
@@ -65,13 +69,13 @@ function calibrate(ctx) {
         status.set({ draw: (g, W) => T(g, 'VR could not start. Check your headset and try again.', W / 2, 42, { size: 22, color: palette.text, align: 'center', max: W - 48 }) });
       });
     }));
-  } else {
-    // Use the existing mockup's T-pose progression, not a second calibration model.
-    // Opening this page never changes selected input or requests microphone/camera access.
-    out.push(...tpose({ ...ctx, params: { ...ctx.params, embeddedSettings: true } }));
-    out.push(action(kit, 'v2-calibrate-again', 775, 'Calibrate again', () => nav.refresh()));
+    return out;
   }
-  return out;
+  // Opening this page never changes selected input or requests microphone/camera access.
+  const calibration = calibrationPanel({ ...ctx, params }, { name, title: 'Calibrate', subtitle, onLock: () => {
+    if (nav.current === 'home-v2-calibration' && nav.params === ownerParams) { state.calibrated = true; state.returning = true; }
+  } });
+  return [...calibration.parts, action(kit, 'v2-calibrate-again', 786, 'Calibrate again', () => nav.refresh())];
 }
 function achievements({ kit, params }) {
   homeV2State.panel = 'settings';

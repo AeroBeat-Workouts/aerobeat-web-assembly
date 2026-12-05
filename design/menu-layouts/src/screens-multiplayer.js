@@ -1,7 +1,9 @@
 // Review-local account preferences and safety actions. No network or media access.
-import { SOFT, T, toggle, wrapLines } from './kit.js';
+import { SOFT, T, rr, toggle, wrapLines } from './kit.js';
 import { state, FRIENDS, signedIn } from './data.js';
 import { demoAction } from './demo-picker.js';
+import { palette } from './palette.js';
+import { buildOnboarding, onboardingPanel, onboardingButton, onboardingGeometry, readyPanel } from './onboarding-shell.js';
 
 export const MULTIPLAYER_KEYS = ['presence', 'movement', 'friendsCanJoin', 'voice'];
 export const multiplayerState = {
@@ -58,17 +60,77 @@ const OPTIONS = [
   ['friendsCanJoin', 'Friends Can Join Workouts', 'Accepted friends can join; their friends may also be in the room.'],
   ['voice', 'Voice', 'People in your room hear you only after you enable your microphone.'],
 ];
-function options({ kit, nav, params = {} }) {
+// Signup Multiplayer step (onboarding shell): four toggles, note and Privacy policy in the
+// centre panel; Back → Country, Next saves then shows the "You're ready" finish panel.
+const signupNext = (params) => ['weekly-goal', { from: 'multiplayer-options', fromParams: { ...params, status: null, ready: false }, next: params.next || 'setup', nextParams: params.nextParams || {} }];
+function signupOptions(ctx, band) {
+  const { kit, nav, menu, params } = ctx;
+  if (params.ready) {
+    return [...readyPanel(ctx, { onContinue: () => nav.go(...signupNext(params)) }).parts,
+      ...buildOnboarding(ctx, { step: 'multiplayer', nextLabel: null, onBack: () => nav.go('multiplayer-options', { ...params, ready: false, status: null }) }).parts];
+  }
+  params.draft ??= multiplayerPreferences();
+  const busy = params.status === 'saving', { w, narrow } = onboardingGeometry(menu), inner = w - 48;
+  const subtitle = band === 'teen' ? 'Start with everything off. Turn on only what you want to use.' : 'Choose what you share. You can change these options in Settings.';
+  const parts = [onboardingPanel(kit, 'ob-panel', null, { title: 'Multiplayer Options', subtitle })];
+  // Panel 198–848: rows from 354 (below a two-line subtitle), note, then Privacy policy ≥24px above the fill edge.
+  const ROW_H = 80, PITCH = 88, ROW_TOP = 198 + 156;
+  OPTIONS.forEach(([key, label, sub], i) => {
+    const it = kit.add({ kind: 'plate', noMat: true, name: 'multiplayer-' + key, x: 800, y: ROW_TOP + ROW_H / 2 + i * PITCH, w: inner, h: ROW_H, depth: 1.72, disabled: busy,
+      draw: (g, W, H) => {
+        rr(g, 0, 0, W, H, 16); g.fillStyle = palette.rowFill; g.fill();
+        T(g, label, 24, narrow ? 31 : 34, { size: 22, color: palette.text, max: W - 120 });
+        wrapLines(g, sub, W - 120, { size: narrow ? 14 : 16, weight: 400 }).slice(0, narrow ? 2 : 1).forEach((line, n) =>
+          T(g, line, 24, (narrow ? 53 : 60) + n * 17, { size: narrow ? 14 : 16, weight: 400, color: palette.mutedText, max: W - 120 }));
+        toggle(g, W - 24 - 54, H / 2 - 15, params.draft[key]);
+      }, onSelect: () => { if (!busy) { params.draft[key] = !params.draft[key]; it.redraw(); } } });
+    parts.push(it);
+  });
+  const noteY = ROW_TOP + 3 * PITCH + ROW_H + 28;
+  const note = params.status === 'error' ? ['Could not save. Your changes are still here. Try again.']
+    : ['Saving never opens your microphone or camera. On room entry, choose', 'Enable microphone or Continue muted. Device permission is separate.'];
+  parts.push(kit.add({ kind: 'plate', noMat: true, name: params.status === 'error' ? 'multiplayer-save-error' : 'multiplayer-permission-note', x: 800, y: noteY, w: inner, h: 52, depth: 1.71,
+    draw: (g, W) => note.forEach((line, n) => T(g, line, 24, 20 + n * 20 + (note.length === 1 ? 10 : 0), { size: narrow ? 13 : 15, weight: note.length === 1 ? 700 : 400,
+      color: params.status === 'error' ? '#FF8A80' : palette.mutedText, max: W - 48 })) }));
+  const privacy = onboardingButton(kit, 'multiplayer-privacy', 800, noteY + 58, 260, 48, 'Privacy policy', () => nav.go('privacy-policy', { from: 'multiplayer-options', fromParams: params }), { enabled: !busy });
+  parts.push(privacy);
+  const save = () => {
+    if (params.status === 'saving') return;
+    params.status = 'saving'; nav.refresh();
+    setTimeout(() => {
+      if (nav.current !== 'multiplayer-options' || nav.params !== params) return;
+      if (!signedIn() || !['adult', 'teen'].includes(multiplayerAgeBand())) { restrictMultiplayer(); nav.refresh(); return; }
+      if (multiplayerState.failNextSave) { multiplayerState.failNextSave = false; params.status = 'error'; nav.refresh(); return; }
+      for (const key of MULTIPLAYER_KEYS) multiplayerState.preferences[key] = params.draft[key] === true;
+      params.status = null; params.ready = true; nav.refresh();
+    }, 350);
+  };
+  parts.push(...buildOnboarding(ctx, { step: 'multiplayer', canNext: !busy, nextLabel: busy ? 'Saving…' : 'Next',
+    onBack: () => nav.go('country', countryParams(params)), onNext: save }).parts);
+  demoAction({ kit, name: 'multiplayer-save-failure', label: 'Save unavailable', onSelect: () => { multiplayerState.failNextSave = true; save(); } });
+  return parts;
+}
+/** Country step params rebuilt from the Multiplayer params (Country Back → Birthday still works). */
+const countryParams = (p) => ({ ageParams: p.ageParams || {}, next: p.next, nextParams: p.nextParams });
+function options(ctx) {
+  const { kit, nav, params = {} } = ctx;
   const signup = nav.current === 'multiplayer-options', route = nav.current;
   const band = multiplayerAgeBand();
   if (!signedIn() || !band || band === 'under13') {
     restrictMultiplayer();
+    const action = () => {
+      if (band === 'under13') { state.account = 'guest'; state.chrome?.rebuild(); nav.go('setup'); }
+      else nav.go('age', { ...params, edit: !signup });
+    };
+    if (signup) {
+      return [onboardingPanel(kit, 'ob-panel', null, { title: 'Multiplayer Options', subtitle: band === 'under13' ? 'AeroBeat accounts are for ages 13 and over.' : 'Complete your birthday before choosing multiplayer options.' }),
+        onboardingButton(kit, 'multiplayer-age', 800, 420, 440, 64, band === 'under13' ? 'Keep playing as a guest' : 'Continue to birthday', action, { primary: true }),
+        ...buildOnboarding(ctx, { step: 'multiplayer', nextLabel: null, onBack: () => nav.back() }).parts];
+    }
     return [panel(kit, 'Multiplayer Options', band === 'under13' ? 'AeroBeat accounts are for ages 13 and over.' : 'Complete your birthday before choosing multiplayer options.'),
-      button(kit, 'multiplayer-age', band === 'under13' ? 'Keep playing as a guest' : 'Continue to birthday', 800, 420, 440, () => {
-        if (band === 'under13') { state.account = 'guest'; state.chrome?.rebuild(); nav.go('setup'); }
-        else nav.go('age', { ...params, edit: !signup });
-      })];
+      button(kit, 'multiplayer-age', band === 'under13' ? 'Keep playing as a guest' : 'Continue to birthday', 800, 420, 440, action)];
   }
+  if (signup) return signupOptions(ctx, band);
   params.draft ??= multiplayerPreferences();
   const busy = params.status === 'saving';
   const parts = [panel(kit, 'Multiplayer Options', band === 'teen' ? 'Start with everything off. Turn on only what you want to use.' : 'Choose what you share. You can change these options in Settings.')];
@@ -82,7 +144,7 @@ function options({ kit, nav, params = {} }) {
     parts.push(it);
   });
   if (params.status !== 'error') parts.push(text(kit, 'multiplayer-permission-note', ['Saving never opens your microphone or camera. On room entry, choose', 'Enable microphone or Continue muted. Device permission is separate.'], 680, 80));
-  // One action row: Cancel/Edit birthday · Privacy policy · Save, with clear gaps.
+  // One action row: Cancel · Privacy policy · Save, with clear gaps.
   const privacy = policyLink(kit, nav, route, params, 770, 800);
   privacy.disabled = busy;
   parts.push(privacy);
@@ -94,12 +156,11 @@ function options({ kit, nav, params = {} }) {
       if (!signedIn() || !['adult', 'teen'].includes(multiplayerAgeBand())) { restrictMultiplayer(); nav.refresh(); return; }
       if (multiplayerState.failNextSave) { multiplayerState.failNextSave = false; params.status = 'error'; nav.refresh(); return; }
       for (const key of MULTIPLAYER_KEYS) multiplayerState.preferences[key] = params.draft[key] === true;
-      if (signup) nav.go('weekly-goal', { from: route, fromParams: { ...params, status: null }, next: params.next || 'setup', nextParams: params.nextParams || {} });
-      else nav.go(...target(params));
+      nav.go(...target(params));
     }, 350);
   };
-  parts.push(button(kit, 'multiplayer-save', busy ? 'Saving…' : signup ? 'Save and continue' : 'Save', 1130, 770, 320, save, { accent: true, disabled: busy }));
-  parts.push(button(kit, 'multiplayer-cancel', signup ? 'Edit birthday' : 'Cancel', 470, 770, 280, () => nav.go(...(signup ? ['age', params.ageParams || {}] : target(params)))));
+  parts.push(button(kit, 'multiplayer-save', busy ? 'Saving…' : 'Save', 1130, 770, 320, save, { accent: true, disabled: busy }));
+  parts.push(button(kit, 'multiplayer-cancel', 'Cancel', 470, 770, 280, () => nav.go(...target(params))));
   // The save error takes the note's place so nothing overlaps the action row.
   if (params.status === 'error') parts.push(kit.add({ kind: 'plate', name: 'multiplayer-save-error', x: 800, y: 680, w: 1060, h: 80, depth: 1.71,
     draw: (g, W, H) => T(g, 'Could not save. Your changes are still here. Try again.', 24, H / 2 + 6, { size: 18, color: '#B3261E', max: W - 48 }) }));
@@ -187,7 +248,8 @@ function policy({ kit, nav, params = {} }) {
     }), button(kit, 'privacy-policy-done', 'Done', 800, 775, 300, () => nav.go(...target(params)))];
 }
 export const multiplayerScreens = {
-  'multiplayer-options': { build: options, back: p => ['age', p.ageParams || {}] },
+  // Signup step 'multiplayer' uses the onboarding shell (no Home shared bars); Back → Country.
+  'multiplayer-options': { build: options, strip: false, onboarding: true, back: p => ['country', countryParams(p)] },
   'settings-multiplayer': { build: options, back: target },
   'settings-safety': { build: safety, back: () => ['settings', {}] },
   'safety-confirm': { build: safetyConfirm, back: p => ['settings-safety', { handle: p.handle }] },
