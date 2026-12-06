@@ -243,6 +243,39 @@ test('actual endNative uses REC for all four slots workouts and pause/quit for t
   assert.deepEqual(routes, Array(5).fill('workout-feedback')); assert.equal(worlds, 5);
 });
 
+for (const finalStatus of ['SUCCEEDED', 'FAILED']) {
+  test(`actual finalizer gate waits through RUNNING and ${finalStatus === 'SUCCEEDED' ? 'accepts SUCCEEDED' : 'rejects FAILED'}`, async () => {
+    let calls = 0, waits = 0;
+    const run = vm.runInNewContext(`(async () => {
+      ${between('const terminal =', '// Fixed operation names')}
+      ${between("step = 'finalize-provider';", '    let aj;')}
+      return fj;
+    })`, {
+      assert, step: 'preflight', camera: { cloudFinalization: { id: 'owned-finalize' } },
+      owner: { id: 'owned-owner' }, id: 'owned-session', deviceId: 'front-device',
+      async describe(job, expected) {
+        assert.equal(job, 'owned-finalize');
+        const ownership = { kind: 'finalize', athleteId: 'owned-owner', sessionId: 'owned-session', deviceId: 'front-device' };
+        assert.equal(Object.keys(expected).length, 4);
+        for (const [key, value] of Object.entries(ownership)) assert.equal(expected[key], value);
+        return { jobId: job, status: ++calls === 1 ? 'RUNNING' : finalStatus };
+      },
+      async until(label, poll, limit) {
+        waits++;
+        assert.equal(label, 'finalize-provider-terminal'); assert.equal(limit, 300000);
+        assert.equal(await poll(), false, 'durable media with RUNNING provider must not pass');
+        assert.equal(await poll(), true, 'the actual terminal state ends polling');
+      }
+    });
+    if (finalStatus === 'FAILED') {
+      await assert.rejects(run(), { name: 'AssertionError', actual: 'FAILED', expected: 'SUCCEEDED' });
+    } else {
+      assert.equal((await run()).status, 'SUCCEEDED');
+    }
+    assert.equal(calls, 2); assert.equal(waits, 1);
+  });
+}
+
 test('passive recorder observer forwards constructor and counts native events without replacing methods', () => {
   class NativeRecorder {
     static isTypeSupported() { return true; }

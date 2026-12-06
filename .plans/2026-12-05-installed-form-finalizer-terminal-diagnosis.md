@@ -1,5 +1,7 @@
 # Private-library driver: durable video is not provider completion
 
+Source correction complete December6 00:01 ET, after this complete diagnosis was committed/pushedc82b81f9. Parent used the existing deadline-bounded terminal wait and retained success/ownership checks. All15focused source checks, syntax and diff checks pass; the two added tests execute the actual gate through RUNNING→SUCCEEDED and RUNNING→FAILED. No next native case has run, and these results do not establish the original assertion value or installed private-library acceptance. C4's one-case approval and stop-on-next-timing-failure rule below remain binding.
+
 ## Exact observed failure
 
 The approved slots-only case failed before the first private-playback check. Actual run: `recording-form-1796531897058-3d0d3cb3af43`, runner `9e6f0fa364155ee9d33833fcf8e28535f466fb51`, unchanged client83 and live API1wSV/revision30840e79. The retained failure is exactly:

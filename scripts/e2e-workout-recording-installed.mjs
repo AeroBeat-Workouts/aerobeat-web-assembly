@@ -517,7 +517,11 @@ async function save(owner, foreign, index, saved) {
     step = 'analysis-ledger-read';
     const admission = (await store.read(PROJECT)).analysisAdmission?.jobs?.[jobKey(owner, id, deviceId)];
     step = 'finalize-provider';
-    const fj = await describe(camera.cloudFinalization.id, { kind: 'finalize', athleteId: owner.id, sessionId: id, deviceId });
+    let fj;
+    await until('finalize-provider-terminal', async () => {
+      fj = await describe(camera.cloudFinalization.id, { kind: 'finalize', athleteId: owner.id, sessionId: id, deviceId });
+      return terminal(fj.status);
+    }, 300000);
     assert.equal(fj.status, 'SUCCEEDED');
     let aj;
     if (admission?.providerId) {
