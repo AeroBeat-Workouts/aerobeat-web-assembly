@@ -4,40 +4,19 @@
 // Every owned asset is hash-checked as in the friend game; unlike the signed friend game it does not
 // require clean sibling trees, because it is a review build of a branch.
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { readFileSync, readdirSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { extname } from "node:path";
 import { environmentAssetFiles } from "./src/environment-asset-catalog.js";
+import { collectRendererBuildAssets } from "./scripts/renderer-build-assets.js";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, symlinkSync } from "node:fs";
-import { releaseDependencyPins } from "./scripts/release-fingerprint.js";
+import { prepareIntegrationSuppliers } from "./scripts/integration-suppliers.js";
 
 const root = new URL("./", import.meta.url);
 const rootPath = realpathSync(fileURLToPath(root));
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const pkg = JSON.parse(readFileSync(new URL("package.json", root), "utf8"));
-// The four integration-only suppliers outside the friend-game release pins, at their approved 0.1.3 commits.
-const integrationOnlyCommits = Object.freeze({
-  "@aerobeat/web-cv": "c76057d2fd252e81ba46576cc912624cab8c4791",
-  "@aerobeat/web-style": "c6f11dc24257c83153b994c7edfa8162df6f39e3",
-  "@aerobeat/web-vendor-mediapipe": "8514747d20803606df862264a23bbb93794e3a53",
-  "@aerobeat/web-video": "eb48431914d24daed1a9e856c1896d21c28cc33d"
-});
-const packages = Object.entries(pkg.dependencies ?? {}).filter(([, spec]) => typeof spec === "string" && spec.startsWith("file:")).map(([name, spec]) => {
-  const sibling = realpathSync(fileURLToPath(new URL(`${spec.slice(5)}/`, root)));
-  // Every supplier is consumed at its approved commit (a git archive snapshot), never from a live
-  // sibling HEAD. A stale or newer sibling can bundle successfully but change behaviour.
-  const commit = releaseDependencyPins.find((p) => p.name === name)?.commit ?? integrationOnlyCommits[name];
-  if (!commit) throw new Error(`Integration supplier has no approved commit: ${name}`);
-  const snapshot = fileURLToPath(new URL(`.tmp/theme-snapshots/${sibling.split("/").pop()}/`, root));
-  rmSync(snapshot, { recursive: true, force: true }); mkdirSync(snapshot, { recursive: true });
-  execFileSync("sh", ["-c", `git -C "$1" archive "$2" | tar -x -C "$3"`, "sh", sibling, commit, snapshot]);
-  // Third-party packages (playcanvas, fflate, @mediapipe/tasks-vision) come from the sibling's install.
-  if (existsSync(`${sibling}/node_modules`)) symlinkSync(`${sibling}/node_modules`, `${snapshot}/node_modules`, "dir");
-  const path = realpathSync(snapshot);
-  const owned = JSON.parse(readFileSync(`${path}/package.json`, "utf8"));
-  if (owned.name !== name) throw new Error(`Integration package ownership drift: ${name}`);
-  return { name, path, commit, exports: owned.exports ?? {} };
-});
+const packages = prepareIntegrationSuppliers(rootPath);
 const aliases = packages.flatMap(({ name, path, exports: exported }) => {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
   return [
@@ -48,10 +27,9 @@ const aliases = packages.flatMap(({ name, path, exports: exported }) => {
   ];
 });
 
-const gameplayRoot = new URL("../aerobeat-web-renderer/assets/gameplay/0.0.13/", root);
-const inventoryBytes = readFileSync(new URL("inventory.v1.json", gameplayRoot));
-if (sha256(inventoryBytes) !== "77e90badd35b8e21460045f05ab669d624bd6249b1b248609f32778b48660123") throw new Error("Integration gameplay inventory drift");
-const inventory = JSON.parse(inventoryBytes);
+const rendererPackage = packages.find(({ name }) => name === "@aerobeat/web-renderer");
+if (!rendererPackage) throw new Error("Integration gameplay assets have no pinned renderer supplier");
+const gameplayAssets = collectRendererBuildAssets(rendererPackage.path, { includeMetadata: true });
 function checked(url, bytes, digest) {
   const content = readFileSync(url);
   if (content.byteLength !== bytes || sha256(content) !== digest) throw new Error(`Integration asset drift: ${url.pathname}`);
@@ -68,7 +46,7 @@ const mediaFiles = [
 const mediaDigest = sha256(Buffer.from(mediaFiles.map(([name, url]) => { const c = readFileSync(url); return `${name}\t${c.byteLength}\t${sha256(c)}\n`; }).join("")));
 if (mediaFiles.length !== 8 || mediaDigest !== "73dce3877d951dff100ed46655b82143d6644b1e1308164b8feab48dda0fee9b") throw new Error("Integration MediaPipe inventory drift");
 const assets = [
-  ...inventory.payload.map((entry) => [`assets/gameplay/0.0.13/${entry.path}`, checked(new URL(entry.path, gameplayRoot), entry.bytes, entry.sha256)]),
+  ...gameplayAssets,
   ...environmentAssetFiles.map((entry) => [entry.path, checked(new URL(entry.path, root), entry.bytes, entry.sha256)]),
   ["favicon.ico", favicon], ...mediaFiles.map(([name, url]) => [name, readFileSync(url)])
 ];
@@ -84,11 +62,14 @@ for (const { name, path } of packages.filter(({ name }) => name.startsWith("@aer
   for (const file of tracked) {
     // Docs and unused card sets (integration.html sets aerobeat-cards=off) stay out. PNGs ship: a theme
     // may load one at runtime (frutiger-aero 0.3+ assets/train/train.png).
-    // Both suppliers own this metadata-only picker file. Emit each below at its
-    // existing catalog-specific URL instead of flattening two different previews.
-    if (/\.md$/u.test(file) || file.includes("/cards") || file === "assets/preview.jpg") continue;
-    if (themeFiles.has(file) || assets.some(([n]) => n === file)) throw new Error(`Integration asset name clash: ${file} (${name})`);
-    themeFiles.set(file, readFileSync(`${path}/${file}`));
+    // Every supplier owns a metadata-only picker file. Emit each below at its
+    // existing catalog-specific URL instead of flattening different previews.
+    if (/\.md$/u.test(file) || file.includes("/cards") || /^assets\/preview\.(?:jpg|webp)$/u.test(file)) continue;
+    const bytes = readFileSync(`${path}/${file}`);
+    // Themes may share an identical font/licence file (Selawik, Aqua Sans); different bytes still clash.
+    const shared = themeFiles.get(file);
+    if ((shared && !shared.equals(bytes)) || assets.some(([n]) => n === file)) throw new Error(`Integration asset name clash: ${file} (${name})`);
+    themeFiles.set(file, bytes);
   }
 }
 assets.push(...themeFiles);
@@ -97,7 +78,7 @@ for (const entry of JSON.parse(readFileSync(new URL("src/integration/theme-catal
   if (assets.some(([n]) => n === entry.previewUrl)) throw new Error(`Integration asset name clash: ${entry.previewUrl}`);
   const supplier = packages.find(({ name }) => name === `@aerobeat/theme-${entry.id}`);
   if (!supplier) throw new Error(`Integration preview has no theme supplier: ${entry.id}`);
-  assets.push([entry.previewUrl, readFileSync(`${supplier.path}/assets/preview.jpg`)]);
+  assets.push([entry.previewUrl, readFileSync(`${supplier.path}/assets/preview${extname(entry.previewUrl)}`)]);
 }
 const fingerprint = sha256(Buffer.from(JSON.stringify(sources)));
 export const integrationSources = sources;

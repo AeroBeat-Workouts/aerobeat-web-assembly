@@ -3,6 +3,7 @@
 // Contract: @aerobeat/web-contracts/theme-kit-contracts (aerobeat-web-contracts main c0c5d75,
 // docs/decisions/theme-kit-contract.md "Playlist themes and the paid-athlete picker").
 import test from "node:test";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { isThemeCatalog, themeCatalogProblems } from "@aerobeat/web-contracts/theme-kit-contracts";
@@ -21,7 +22,7 @@ function memoryStorage() {
 test("the bundled catalog satisfies the contract and lists only this build's themes", () => {
   assert.deepEqual(themeCatalogProblems(catalog), []);
   assert.equal(isThemeCatalog(catalog), true);
-  assert.deepEqual(catalog.themes.map((t) => t.id), ["frutiger-aqua", "frutiger-aero"]);
+  assert.deepEqual(catalog.themes.map((t) => t.id), ["frutiger-aqua", "frutiger-aero", "winter-holidays", "new-years"]);
   assert.ok(catalog.themes.some((t) => t.id === DEFAULT_THEME_ID));
   // The rules bite: a bad catalog is reported.
   assert.ok(themeCatalogProblems({ ...catalog, themes: [...catalog.themes, { ...catalog.themes[0] }] }).some((p) => /listed twice/u.test(p)));
@@ -62,9 +63,9 @@ test("resolution: playing a playlist uses its theme; with none, paid gets the pe
 
 test("resolution: unknown ids are skipped, never an error; reason names them", () => {
   const base = { catalog, defaultThemeId: DEFAULT_THEME_ID, context: /** @type {const} */ ("playlist") };
-  const unknownPlaylist = resolveTheme({ ...base, athleteTier: "admin", athleteThemeId: "frutiger-aero", playlistThemeId: "winter-holidays" });
+  const unknownPlaylist = resolveTheme({ ...base, athleteTier: "admin", athleteThemeId: "frutiger-aero", playlistThemeId: "retired-world" });
   assert.deepEqual([unknownPlaylist.themeId, unknownPlaylist.source], ["frutiger-aero", "athlete"]);
-  assert.match(unknownPlaylist.reason, /"winter-holidays" is not in the catalog/u);
+  assert.match(unknownPlaylist.reason, /"retired-world" is not in the catalog/u);
   const both = resolveTheme({ ...base, athleteTier: "paid", athleteThemeId: "retired", playlistThemeId: "typo-theme" });
   assert.deepEqual([both.themeId, both.source], [DEFAULT_THEME_ID, "default"]);
   assert.match(both.reason, /"typo-theme" is not in the catalog.*"retired" is not in the catalog/u);
@@ -88,17 +89,19 @@ test("a free athlete's saved choice is ignored, not deleted, and returns on upgr
   // Upgrade again: the choice is back.
   assert.equal(resolveTheme({ context: "home", catalog, defaultThemeId: DEFAULT_THEME_ID, athleteTier: "paid", athleteThemeId: readAthleteThemeId(storage) }).themeId, "frutiger-aero");
   // A paid pick of a theme outside the catalog saves nothing.
-  assert.equal(saveAthleteThemeId(storage, { tier: "paid", themeId: "winter-holidays", catalog }), false);
+  assert.equal(saveAthleteThemeId(storage, { tier: "paid", themeId: "retired-world", catalog }), false);
+  // An admin-only kit style row is not a catalog world and is never saved as one.
+  assert.equal(saveAthleteThemeId(storage, { tier: "admin", themeId: "winter-holidays--peppermint", catalog }), false);
 });
 
-test("Settings place: locked (Premium) for guests and free athletes, pickable for paid", () => {
+test("Settings place: all tiers view every theme unlocked; switching stays separately paid", () => {
   for (const tier of [null, "free"]) {
     const place = settingsPlaceSpec({ catalog, tier, currentId: "frutiger-aqua" });
-    assert.deepEqual(place.items.map((it) => [it.themeId, it.sub, it.locked]), [["frutiger-aqua", "Premium", true], ["frutiger-aero", "Premium", true]]);
+    assert.deepEqual(place.items.map((it) => [it.themeId, it.sub, it.locked]), [["frutiger-aqua", "Current theme", false], ["frutiger-aero", "View theme", false], ["winter-holidays", "View theme", false], ["new-years", "View theme", false]]);
     assert.deepEqual(place.lines, ["Theme", "Frutiger Aqua"]);
   }
   const paid = settingsPlaceSpec({ catalog, tier: "paid", currentId: "frutiger-aero" });
-  assert.deepEqual(paid.items.map((it) => [it.title, it.sub, it.locked]), [["Frutiger Aqua", "Switch theme", false], ["Frutiger Aero", "Current theme", false]]);
+  assert.deepEqual(paid.items.map((it) => [it.title, it.sub, it.locked]), [["Frutiger Aqua", "View theme", false], ["Frutiger Aero", "Current theme", false], ["Winter Holidays", "View theme", false], ["New Year's", "View theme", false]]);
 });
 
 test("playlist theme toggle: per playlist, paid only to set, kept whatever the tier, unset = contract default (on)", () => {
@@ -121,8 +124,20 @@ test("playlist theme toggle: per playlist, paid only to set, kept whatever the t
   assert.equal(readPlaylistThemeToggle(storage, "p1"), undefined);
 });
 
-test("catalog previews: every previewUrl is a committed JPEG the build ships", () => {
-  for (const t of catalog.themes) {
+test("catalog previews: Aqua/Aero committed JPEGs; seasonal worlds use their published package WebP (no transcode)", () => {
+  const seasonal = { "winter-holidays": [80294, "5be60557562b293d072fce1c27e00e9748e061f637d0ff6229dcfbe71d430c0b"],
+    "new-years": [45886, "208cbe0d9d4771ab703d10371ae8aa3bbfb97f1e16ed6ae86cbb75b50d992a2f"] };
+  for (const t of catalog.themes.filter((entry) => seasonal[entry.id])) {
+    const [bytes, sha] = seasonal[t.id];
+    assert.equal(t.previewUrl, `theme-previews/${t.id}.webp`);
+    const manifest = JSON.parse(readFileSync(new URL(`../node_modules/@aerobeat/theme-${t.id}/theme.json`, import.meta.url), "utf8"));
+    assert.deepEqual([t.name, t.themeVersion, t.occasion, t.menuStyle], [manifest.name, manifest.themeVersion, manifest.occasion, manifest.menuStyle]);
+    assert.deepEqual([manifest.preview.url, manifest.preview.bytes, manifest.preview.sha256], ["assets/preview.webp", bytes, sha]);
+    const image = readFileSync(new URL(`../node_modules/@aerobeat/theme-${t.id}/assets/preview.webp`, import.meta.url));
+    assert.equal(image.byteLength, bytes); assert.equal(createHash("sha256").update(image).digest("hex"), sha);
+    assert.equal(image.subarray(8, 12).toString("latin1"), "WEBP");
+  }
+  for (const t of catalog.themes.filter((entry) => !seasonal[entry.id])) {
     const bytes = readFileSync(new URL(`../src/integration/${t.previewUrl}`, import.meta.url));
     assert.equal(t.previewUrl, `theme-previews/${t.id}.jpg`);
     assert.deepEqual([...bytes.subarray(0, 3)], [0xff, 0xd8, 0xff], `${t.previewUrl} is a JPEG`);

@@ -39,7 +39,7 @@ test("paid: four tabs, Songs first with the counter and five rows per page", () 
   const { mk, host, names } = setup();
   mk.show();
   assert.equal(mk.tab, "songs");
-  for (const id of ["songs", "add", "playlists", "shared"]) assert.equal(host.part("music-tab-" + id)?.locked, false);
+  for (const id of ["songs", "add", "playlists", "shared"]) assert.equal(host.part("music-tab-" + id)?.locked ?? false, false);
   assert.equal(host.part("music-tab-songs")?.accent, true);
   assert.deepEqual(texts.get("music-counter")?.[1], "212 of 500 songs");
   assert.equal(names().filter((n) => n.startsWith("music-row-")).length, SONGS_PER_PAGE);
@@ -83,16 +83,33 @@ test("songs paging: More / Up walk every page; the last page holds the rest", ()
   noOverflow("songs paging");
 });
 
-test("free signed-in athlete: opens on Shared with me, other tabs crowned, shared Play works", () => {
+test("free signed-in athlete: music actions unlocked without crowns", () => {
   const { mk, host, calls, press } = setup({ tier: "free" });
   mk.show("songs");
-  assert.equal(mk.tab, "shared");
-  assert.equal(host.part("music-tab-shared")?.accent, true); assert.equal(host.part("music-tab-shared")?.locked, false);
-  for (const id of ["songs", "add", "playlists"]) assert.equal(host.part("music-tab-" + id)?.locked, true, `${id} crowned`);
-  assert.ok(host.part("music-free-note"));
+  assert.equal(mk.tab, "songs");
+  for (const id of ["songs", "add", "playlists", "shared"]) assert.equal(host.part("music-tab-" + id)?.locked ?? false, false);
+  assert.equal(host.part("music-retry-2")?.locked ?? false, false);
+  press("music-retry-2"); assert.equal(calls.at(-1)?.[0], "retry");
+  press("music-row-0"); assert.equal(host.part("music-song-play"), undefined);
+  assert.equal(host.part("music-row-3")?.onSelect, undefined, "removed remains nonselectable");
+  press("music-row-1");
+  assert.ok(!host.part("music-song-play")?.locked);
+  press("music-song-play"); assert.equal(calls.at(-1)?.[0], "playSong");
+  press("music-tab-playlists"); assert.equal(mk.tab, "playlists");
+  assert.equal(host.part("music-pl-new")?.locked ?? false, false);
+  assert.equal(host.part("music-pl-share")?.locked ?? false, false);
+  press("music-pl-new"); assert.equal(calls.at(-1)?.[0], "newPlaylist");
+  press("music-pl-share"); assert.equal(calls.at(-1)?.[0], "share");
+  assert.ok(!host.part("music-pl-play")?.locked);
+  press("music-pl-play"); assert.deepEqual(calls.at(-1)?.[1][1], { shared: false });
+  press("music-tab-shared"); assert.equal(mk.tab, "shared");
   assert.equal(texts.get("music-shared-0")?.[1], "from sam#4801 · 3 songs");
   press("music-shared-play-0"); assert.equal(calls.at(-1)?.[0], "playPlaylist"); assert.deepEqual(calls.at(-1)?.[1][1], { shared: true });
-  noOverflow("free shared");
+  assert.equal(host.part("music-free-note"), undefined);
+  mk.show("add"); assert.equal(mk.tab, "add");
+  assert.equal(host.part("music-add-open")?.locked ?? false, false);
+  press("music-add-open"); assert.deepEqual(calls.at(-1), ["add", [{ xr: false }]]);
+  noOverflow("free playback");
 });
 
 test("guest: a sign-in note only; Back closes and calls onClose", () => {
@@ -134,6 +151,23 @@ test("add song: flat opens the host's form; VR says Add songs from a browser; a 
   const full = setup({ v }); full.mk.show("add");
   assert.equal(full.host.part("music-add-open")?.disabled, true);
   noOverflow("add");
+});
+
+test("free actions honor zero and finite quotas, unlimited playlists, and VR capability", () => {
+  const v = view(); v.limits.maxSongs = 0; v.limits.maxPlaylists = 0; v.usage.songs = 0;
+  const denied = setup({ tier: "free", v });
+  denied.mk.show("add"); assert.equal(denied.host.part("music-add-open")?.disabled, true);
+  denied.mk.show("playlists"); assert.equal(denied.host.part("music-pl-new")?.disabled, true);
+  v.limits.maxSongs = 1; v.usage.songs = 1;
+  denied.mk.show("add"); assert.equal(denied.host.part("music-add-open")?.disabled, true);
+  v.limits.maxPlaylists = v.playlists.length;
+  denied.mk.show("playlists"); assert.equal(denied.host.part("music-pl-new")?.disabled, true);
+  v.limits.maxPlaylists = null;
+  denied.mk.refresh(); assert.equal(denied.host.part("music-pl-new")?.disabled, false);
+  const vr = setup({ tier: "free", xr: true }); vr.mk.show("add");
+  assert.equal(vr.host.part("music-add-open"), undefined);
+  vr.press("music-add-browser"); assert.deepEqual(vr.calls.at(-1), ["add", [{ xr: true }]]);
+  noOverflow("free quotas and VR");
 });
 
 test("refresh() redraws with the latest view; empty and loading states fit", () => {

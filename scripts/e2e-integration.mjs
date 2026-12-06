@@ -73,6 +73,7 @@ import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-capture-observation.mjs';
 import { witnessedCameraContinue, witnessedBetweenResume, witnessedDisabledOptions } from './round5-checkpoint-witness.mjs';
+import { installVrLegibilityObserver, loadPublicVrThresholds, captureVrLegibility } from './vr-legibility-observation.mjs';
 
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const projects = path.resolve(repo, '..');
@@ -84,14 +85,20 @@ const urlArg = flag('local') === true ? '' : args.find((a) => !a.startsWith('--'
 // Reuses the actual built entry, camera fixture, IWER runtime, results and disposal below.
 // PNGs/probes are capture evidence, NOT approved mockup parity or physical-headset proof.
 const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam', 'advance', 'controls', 'auth', 'vr-signin', 'vr-advance', 'friends-setup', 'friends', 'friends-privacy', 'sms-consent', 'round5-first-vertical'];
-const round5Mode = String(flag('round5-mode') ?? 'flat');
+// Opt-in only: --journey=quest2-legibility --round5-play-mode=flow|boxing [--round5-between].
+// Uses the unchanged native first-vertical admission/input journey, but Quest2 and privacy-safe angular results.
+const quest2Legibility = String(flag('journey') ?? '').split(',').includes('quest2-legibility');
+const round5Mode = quest2Legibility ? 'vr' : String(flag('round5-mode') ?? 'flat');
 const round5PlayMode = String(flag('round5-play-mode') ?? 'flow');
 const round5Input = String(flag('round5-input') ?? 'mouse');
 if (!['flat', 'vr'].includes(round5Mode) || !['flow', 'boxing'].includes(round5PlayMode) || !['mouse', 'touch'].includes(round5Input) || (round5Mode === 'vr' && round5Input === 'touch')) throw new Error('Invalid Round5 mode/play-mode/input combination');
 const journeyFlag = String(flag('journey') ?? 'all');
 const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
 // The focused camera diagnosis is opt-in, never a substitute for the full default suite.
-if (!journeys.every((j) => ALL.includes(j) || j === 'round5-camera' || j === 'round5-settings-version' || j === 'round5-account-capture' || j === 'round5-startup')) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
+if (!journeys.every((j) => ALL.includes(j) || j === 'round5-camera' || j === 'round5-settings-version' || j === 'round5-account-capture' || j === 'round5-startup' || j === 'quest2-legibility')) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
+if (quest2Legibility && (journeys.length !== 1 || flag('round5-mode') === 'flat')) throw new Error('quest2-legibility requires its own native VR journey');
+// Fail before browser launch when the approved public metrics have not been published/intaken.
+const quest2Thresholds = quest2Legibility ? await loadPublicVrThresholds() : null;
 // Explicit fixture clearance is an operator acknowledgement, not an authorization grant.
 // This config never inspects token inputs for existing/default journeys; missing inputs fail before launch.
 function accountCaptureConfig(names, readFlag, env) {
@@ -127,7 +134,11 @@ const FIXED_CSP = "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-u
 // ---------- reporting ----------
 const results = [];
 let currentJourney = '';
-const step = (name, pass, detail = '') => { results.push({ journey: currentJourney, name, pass }); console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail ? ' :: ' + detail : ''}`); return pass; };
+const step = (name, pass, detail = '') => {
+  // Existing native driver diagnostics can contain poses/text. The angular journey logs no such details.
+  if (currentJourney === 'quest2-legibility') { name = `quest2-legibility checkpoint-${results.length + 1}`; detail = ''; }
+  results.push({ journey: currentJourney, name, pass }); console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail ? ' :: ' + detail : ''}`); return pass;
+};
 class StepFailure extends Error {}
 const must = (name, pass, detail = '') => { if (!step(name, pass, detail)) throw new StepFailure(name); };
 
@@ -282,7 +293,8 @@ const expectedApiAnswer = (m) => /^Failed to load resource: the server responded
 /** One fresh browser context per journey. */
 async function openJourney(journey, { touch = false, xr = false, camera = false, captureViewport = viewport } = {}) {
   const context = await browser.newContext({ viewport: captureViewport, reducedMotion: 'reduce', ...(touch ? { hasTouch: true } : {}) });
-  if (round5CaptureObservation) {
+  if (journey === 'quest2-legibility') await context.addInitScript(installVrLegibilityObserver);
+  if (round5CaptureObservation && journey !== 'quest2-legibility') {
     await context.addInitScript(installRound5CanvasObserver);
     await context.addInitScript(() => addEventListener('DOMContentLoaded', () => {
       const style = document.createElement('style');
@@ -294,17 +306,23 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
   if (camera || journey === 'flat-play' || journey === 'flat-test' || journey === 'library') await context.grantPermissions(['camera', 'microphone'], { origin: new URL(url).origin }).catch(() => {});
   if (xr) {
     if (!existsSync(iwerPath)) throw new Error(`IWER emulator not found at ${iwerPath} (set AEROBEAT_IWER)`);
-    await context.addInitScript({ content: `${readFileSync(iwerPath, 'utf8')}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();\n;(${recordXrSessions.toString()})();` });
+    await context.addInitScript({ content: `${readFileSync(iwerPath, 'utf8')}\n;(() => { const profile = IWER.${journey === 'quest2-legibility' ? 'metaQuest2' : 'metaQuest3'}; if (!profile) throw new Error('Required IWER profile unavailable'); const d = new IWER.XRDevice(profile); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();\n;(${recordXrSessions.toString()})();` });
   }
   // Every status note the page shows (#note auto-hides), for failure details.
   await context.addInitScript(() => { const w = /** @type {any} */ (window); w.__notes = []; addEventListener('DOMContentLoaded', () => { const n = document.getElementById('note'); if (n) new MutationObserver(() => { if (n.textContent) w.__notes.push(n.textContent); }).observe(n, { childList: true, characterData: true, subtree: true }); }); });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(`${e.message}${e.stack ? ` @ ${e.stack.split('\n').slice(1, 3).map((l) => l.trim()).join(' < ')}` : ''}`));
-  page.on('console', (m) => { if (m.type() === 'error' && !expectedApiAnswer(m)) errors.push(`${m.text().slice(0, 300)} @ ${m.location().url.split(/[?#]/u)[0]}`); else if (m.type() === 'warning' && /^VR:|aerobeat/iu.test(m.text())) console.log(`  page console: ${m.text().slice(0, 200)}`); });
+  page.on('console', (m) => { if (m.type() === 'error' && !expectedApiAnswer(m)) errors.push(`${m.text().slice(0, 300)} @ ${m.location().url.split(/[?#]/u)[0]}`); else if (journey !== 'quest2-legibility' && m.type() === 'warning' && /^VR:|aerobeat/iu.test(m.text())) console.log(`  page console: ${m.text().slice(0, 200)}`); });
   const sleep = (ms) => page.waitForTimeout(ms);
   const ev = (fn, arg) => page.evaluate(fn, arg);
+  const legibility = [];
   const shot = async (state) => {
+    if (journey === 'quest2-legibility') {
+      // Flat onboarding is still driven unchanged, but is not VR legibility evidence.
+      if (await ev(() => Boolean(window.__integration?.menu?.xr?.active))) legibility.push({ checkpoint: state, ...await captureVrLegibility(page, quest2Thresholds) });
+      return; // Do not persist Canvas contents, poses/profiles or the existing broad driver probes.
+    }
     let buf = Buffer.alloc(0), observation = null;
     for (let i = 0; i < 40; i++) {
       if (round5CaptureObservation) {
@@ -318,7 +336,7 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
     if (observation) writeFileSync(path.join(outDir, `${state}.observation.json`), JSON.stringify({ ...observation, screenshot: `${state}.png`, build: buildInfo }, null, 2));
     captures.push({ state, buf });
   };
-  return { context, page, errors, sleep, ev, shot, j: journey };
+  return { context, page, errors, sleep, ev, shot, legibility, j: journey };
 }
 
 // Signed-in settings-theme/auth fixtures must have genuinely completed birthday, handle and
@@ -1499,7 +1517,7 @@ async function round5FirstVertical(J) {
     await ev((key) => window.__xrDevice.controllers.right.updateButtonValue(key, 0), key); await sleep(300);
     inputs.push({ type: 'iwer-button', key });
   };
-  const select = async (key, allowDisabled = false) => {
+  const select = async (key, allowDisabled = false, beforeInput = null) => {
     const p = await target(key, allowDisabled);
     const inVr = await ev(() => Boolean(window.__integration.menu.xr.active));
     if (inVr) {
@@ -1531,6 +1549,7 @@ async function round5FirstVertical(J) {
         return hovered;
       }, p.id, 6000));
       if (key === 'opt-difficulty') must(`${J.j} ray hover alone cannot open Premium`, await ev(() => ![...window.__integration.round5.kit.items].some((p) => p.key === 'premium-tip' && !p.removing)));
+      beforeInput?.(p);
       await trigger(1);
       try {
         if (allowDisabled) await sleep(900);
@@ -1544,10 +1563,12 @@ async function round5FirstVertical(J) {
       inputs.push({ type: 'iwer-ray-trigger', key, id: p.id, disabled: p.disabled });
     } else {
       must(`${J.j} ${key} projects inside the genuine viewport/native target`, p.inNativeHit && p.x > 0 && p.x < p.width && p.y > 0 && p.y < p.height, JSON.stringify(p));
-      if (round5Input === 'touch') await page.touchscreen.tap(p.x, p.y);
+      if (round5Input === 'touch') { beforeInput?.(p); await page.touchscreen.tap(p.x, p.y); }
       else {
         const mark = (phase) => inputAttempts.push({ key, id: p.id, phase, epochMs: Date.now() });
         mark('mouse-move-start');
+        // Mouse movement itself can start native dwell; arm without an intervening await.
+        beforeInput?.(p);
         await page.mouse.move(p.x, p.y);
         mark('mouse-move-resolved');
         // Genuine camera wrists own hover while tracking; click remains a parallel native path (hands.js237–241).
@@ -1707,8 +1728,9 @@ async function round5FirstVertical(J) {
             show: p.show, want: p.want, hidden: p.hidden, disabled: p.disabled, removing: p.removing, flash: p.flash } : null };
         observation.state = state; // Latest native-only state for release readiness, even after the history cap.
         const key = JSON.stringify(state), now = performance.now();
-        if (events.length < 500 && (key !== last || now - lastAt >= 100)) {
+        if (key !== last || now - lastAt >= 100) {
           events.push({ ms: Math.round(now), epochMs: Date.now(), frame: frames, ...state }); last = key; lastAt = now;
+          if (events.length > 500) events.shift();
         }
       });
       observation.dispose = () => { off(); offGameplay?.(); offGameplay = null; };
@@ -1749,7 +1771,7 @@ async function round5FirstVertical(J) {
       await snapshot('webcam-permission');
       // Capture this generation while still hidden, BEFORE Allow can start native
       // camera input. A fresh mark after the four-pose wait would miss real consumption.
-      const cameraCheckpoint = J.j === 'round5-first-vertical' ? await ev(() => {
+      const cameraCheckpoint = (J.j === 'round5-first-vertical' || accountOnly) ? await ev(() => {
         const x = window.__integration;
         const p = [...x.round5.kit.items].find((p) => p.key === 'camera-continue' && p.alive && !p.removing);
         return { route: x.round5.route, id: p?.id ?? null, startedAt: performance.now() };
@@ -1888,13 +1910,37 @@ async function round5FirstVertical(J) {
     if (J.j === 'round5-first-vertical' && !vrMode && await issuePremiumOpen()) await closeIssuePremium();
     await select('playlist-issue'); await target('issue-back'); await snapshot('issue');
     await select('issue-back'); must(`${J.j} Issue Back returns to the same playlist`, await route('preview') && await ev((id) => window.__integration.round5.playlistId === id, selectedPlaylistId));
+    // Diagnostics never echo an unsafe URL or unapproved query value, even on failure.
+    const popupUrlDiagnostic = (href) => {
+      const allowed = ['category', 'playlistId', 'playlistSource', 'songKey'];
+      try {
+        const u = new URL(href), entries = [...u.searchParams];
+        const approvedValue = ([key, value]) => key === 'category' ? ['offensive', 'broken', 'copyright', 'other'].includes(value)
+          : key === 'playlistId' ? Boolean(issueContext.playlistId) && value === issueContext.playlistId
+          : key === 'playlistSource' ? ['aerobeat', 'beatsaver'].includes(value) && value === issueContext.playlistSource
+          : key === 'songKey' && issueContext.songKeys.includes(value);
+        const safe = u.origin === 'https://www.aerobeat-workouts.com' && !u.username && !u.password && !u.hash
+          && ['/help/report/', '/help/copyright/'].includes(u.pathname) && entries.every(approvedValue);
+        return safe ? { href: u.href } : { redacted: true, queryKeys: entries.map(([key]) => allowed.includes(key) ? key : '[unapproved]') };
+      } catch { return { redacted: true, queryKeys: [] }; }
+    };
     for (const category of ['offensive', 'broken', 'copyright', 'other']) {
       await select('playlist-issue');
       await target('issue-' + category);
       const beforeUrl = page.url();
-      // Attach rejection handling before the native action, including when the action fails.
-      const popupPromise = J.context.waitForEvent('page', { timeout: 15000 }).then((popup) => ({ popup, error: null }), (error) => ({ popup: null, error }));
-      await select('issue-' + category);
+      let popupPromise;
+      const diagnostic = {};
+      await select('issue-' + category, false, (p) => {
+        // First page AFTER this actual input boundary; never scan for a matching later page.
+        diagnostic.boundaryObservedAtEpochMs = Date.now();
+        diagnostic.nativeAttempt = { id: p.id, startedAt: p.attemptStartedAt };
+        popupPromise = J.context.waitForEvent('page', { timeout: 15000 }).then((popup) => {
+          // Driver observation times, NOT browser creation/navigation timestamps.
+          diagnostic.pageEventObservedAtEpochMs = Date.now();
+          diagnostic.initialUrl = { observedAtEpochMs: Date.now(), ...popupUrlDiagnostic(popup.url()) };
+          return { popup, error: null };
+        }, (error) => ({ popup: null, error }));
+      });
       const opened = await popupPromise;
       if (opened.error) throw opened.error;
       const popup = opened.popup;
@@ -1906,12 +1952,22 @@ async function round5FirstVertical(J) {
         if (issueContext.playlistId) { expected.searchParams.set('playlistId', issueContext.playlistId); expected.searchParams.set('playlistSource', issueContext.playlistSource); }
         for (const key of issueContext.songKeys) expected.searchParams.append('songKey', key);
         const actual = new URL(popup.url());
+        diagnostic.expected = popupUrlDiagnostic(expected.href);
+        diagnostic.actual = { observedAtEpochMs: Date.now(), ...popupUrlDiagnostic(actual.href) };
+        diagnostic.nativeWitness = await ev(() => {
+          const o = window.__round5RayObservation;
+          const consumed = o?.events.findLast((e) => e.consumed);
+          return { observedAtMs: performance.now(), attemptId: o?.attempt?.id ?? null,
+            attemptStartedAt: o?.attempt?.startedAt ?? null, attemptConsumed: o?.attempt?.consumed ?? false,
+            currentConsumedId: o?.state?.consumed ?? null,
+            lastConsumed: consumed ? { id: consumed.consumed, ms: consumed.ms, frame: consumed.frame } : null };
+        });
         const noOpener = await popup.evaluate(() => window.opener === null);
         const allowed = ['category', 'playlistId', 'playlistSource', 'songKey'];
         const safe = [...actual.searchParams.keys()].every((key) => allowed.includes(key)) && !actual.hash && !actual.username && !actual.password;
         const check = { category, correctCanonicalUrl: actual.href === expected.href, noOpener, safeAllowlist: safe, gameStayed: page.url() === beforeUrl };
-        popupChecks.push(check);
-        must(`${J.j} ${category} opens actual canonical website in isolated tab; no token/form submission`, Object.values(check).slice(1).every(Boolean), JSON.stringify(check));
+        popupChecks.push({ ...check, diagnostic });
+        must(`${J.j} ${category} opens actual canonical website in isolated tab; no token/form submission`, Object.values(check).slice(1).every(Boolean), JSON.stringify({ ...check, diagnostic }));
       } finally { await popup.close(); }
       // A website handoff may leave the chooser open or return to preview. Only native Back is used.
       if (!(await route('preview', 300))) { await select('issue-back'); must(`${J.j} Issue closes back to preview`, await route('preview')); }
@@ -2042,14 +2098,34 @@ async function round5FirstVertical(J) {
     const { events: rayEvents, attempt: lastAttempt, betweenReadiness } = await ev(() => { const o = window.__round5RayObservation; o?.dispose(); return { events: o?.events ?? [], attempt: o?.attempt ?? null,
       betweenReadiness: (window.__round5BetweenReadiness ?? []).map(({ id, samples, last, truncated }) => ({ id, samples, last, truncated })) }; }).catch(() => ({ events: [], attempt: null, betweenReadiness: [] }));
     const cameraEvents = await ev(() => { const o = window.__round5CameraObservation; o?.dispose(); return [...(o?.events ?? []), ...(window.__round5ClickEvents ?? [])]; }).catch(() => []);
-    writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : accountOnly ? 'fixture-account-capture' : startupOnly ? 'startup-only' : 'first-vertical', cameraLaunch, cameraEvents, rayEvents, lastAttempt, betweenReadiness, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, inputAttempts, probes, popupChecks }, null, 2));
+    if (J.j !== 'quest2-legibility') writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : accountOnly ? 'fixture-account-capture' : startupOnly ? 'startup-only' : 'first-vertical', cameraLaunch, cameraEvents, rayEvents, lastAttempt, betweenReadiness, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, inputAttempts, probes, popupChecks }, null, 2));
+  }
+}
+
+async function quest2LegibilityJourney(J) {
+  try {
+    await round5FirstVertical(J); // same genuine native setup, calibration, controls and release ordering
+  } finally {
+    const samples = J.legibility;
+    const required = ['setup-vr', 'home', 'preview', 'options', 'premium', 'calibration', 'playing', 'paused', 'results', 'home-return'];
+    if (process.argv.includes('--round5-between')) required.push('between-paused');
+    const missing = required.filter(label => !samples.some(sample => sample.checkpoint.endsWith(`-${label}`)));
+    const coverage = new Set(samples.flatMap(sample => sample.coverage));
+    const gaps = [...new Set(samples.flatMap(sample => sample.unsupported))];
+    for (const source of ['menu-kit', 'native-hud', 'native-feedback']) if (!coverage.has(source)) gaps.push(`${source.toUpperCase().replaceAll('-', '_')}_NOT_OBSERVED`);
+    if (!samples.some(sample => sample.rows.some(row => row.kind === 'text'))) gaps.push('EMPTY_TEXT');
+    if (!samples.some(sample => sample.rows.some(row => row.kind === 'target' || row.kind === 'hand'))) gaps.push('EMPTY_TARGETS');
+    const pass = samples.length > 0 && missing.length === 0 && gaps.length === 0 && samples.every(sample => sample.pass);
+    writeFileSync(path.join(outDir, 'quest2-legibility.json'), JSON.stringify({ scope: 'native-first-vertical-sampled-states', profile: 'IWER Meta Quest 2', physicalHeadset: false, pass, missing, unsupported: gaps, samples }, null, 2));
+    step('quest2-legibility angular sampled-state coverage', pass);
   }
 }
 
 const shot = (J, state) => J.shot(state);
-const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'round5-first-vertical': round5FirstVertical, 'round5-camera': round5FirstVertical, 'round5-startup': round5FirstVertical, 'round5-settings-version': round5FirstVertical, 'round5-account-capture': round5FirstVertical };
+const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'quest2-legibility': quest2LegibilityJourney, 'round5-first-vertical': round5FirstVertical, 'round5-camera': round5FirstVertical, 'round5-startup': round5FirstVertical, 'round5-settings-version': round5FirstVertical, 'round5-account-capture': round5FirstVertical };
 const OPTIONS = { 'round5-camera': { camera: true, captureViewport: { width: 1600, height: 1000 } }, touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, webcam: { camera: true },
   'round5-first-vertical': { xr: round5Mode === 'vr', camera: round5Mode === 'flat', touch: round5Input === 'touch', captureViewport: round5Mode === 'vr' ? { width: 1280, height: 800 } : { width: 1600, height: 1000 } } };
+OPTIONS['quest2-legibility'] = { xr: true, camera: false, captureViewport: { width: 1600, height: 1000 } };
 OPTIONS['round5-startup'] = OPTIONS['round5-first-vertical'];
 OPTIONS['round5-settings-version'] = OPTIONS['round5-first-vertical'];
 OPTIONS['round5-account-capture'] = OPTIONS['round5-first-vertical'];
@@ -2065,15 +2141,15 @@ try {
     try {
       J = await openJourney(journey, OPTIONS[journey] ?? {});
       const timeoutMinutes = journey === 'vr-advance' ||
-        (journey === 'round5-first-vertical' && process.argv.includes('--round5-between')) ? 12 : 8;
+        ((journey === 'round5-first-vertical' || journey === 'quest2-legibility') && process.argv.includes('--round5-between')) ? 12 : 8;
       const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error(`journey timed out after ${timeoutMinutes} min`)), timeoutMinutes * 60000));
       await Promise.race([RUN[journey](J), timeout]);
     } catch (error) {
       if (!(error instanceof StepFailure)) step(`${journey} unexpected error`, false, error instanceof Error ? error.stack?.split('\n').slice(0, 3).join(' | ') : String(error));
       else if (!results.some((r) => r.name === error.message)) step(`${journey} aborted`, false, error.message);
-      if (J) { const buf = await J.page.screenshot().catch(() => null); if (buf) writeFileSync(path.join(outDir, `failure-${journey}.png`), buf); }
+      if (J && journey !== 'quest2-legibility') { const buf = await J.page.screenshot().catch(() => null); if (buf) writeFileSync(path.join(outDir, `failure-${journey}.png`), buf); }
     } finally {
-      if (J) { pageErrors.push(...J.errors.map((e) => `[${journey}] ${e}`)); await J.context.close().catch(() => {}); }
+      if (J) { pageErrors.push(...J.errors.map((e) => journey === 'quest2-legibility' ? '[quest2-legibility] NATIVE_PAGE_ERROR' : `[${journey}] ${e}`)); await J.context.close().catch(() => {}); }
       journeyTimes[journey] = Math.round((Date.now() - started) / 1000);
     }
   }

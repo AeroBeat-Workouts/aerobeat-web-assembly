@@ -1,3 +1,4 @@
+// @ts-check
 // SOURCE ONLY: executes the actual standalone script with DOM/camera/recorder doubles.
 // No browser, real camera, encoded-video validity or screenshot acceptance is claimed.
 import test from 'node:test';
@@ -60,7 +61,8 @@ async function fixture(options = {}) {
 }
 
 test('page has exactly the two requested controls, local assets, uncut preview and complete readable script', () => {
-  assert.equal((html.match(/<button\b/g) ?? []).length, 2);
+  const openingTags = [...html.matchAll(/<([a-z][a-z0-9-]*)\b/g)];
+  assert.equal(openingTags.filter(([, name]) => name === 'button').length, 2);
   assert.match(html, /id="record"[^>]*disabled>Record/);
   assert.match(html, /id="download"[^>]*disabled>Download video/);
   assert.match(html, /<video[^>]*autoplay muted playsinline/);

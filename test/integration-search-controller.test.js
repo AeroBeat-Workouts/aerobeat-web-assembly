@@ -1,0 +1,234 @@
+// @ts-check
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { AeroBeatSaverVendorService } from '@aerobeat/web-vendor-beatsaver';
+import { createSearchController } from '../src/integration/search-controller.js';
+
+const HASH_A = 'a'.repeat(40);
+const HASH_B = 'b'.repeat(40);
+function map(id = 'ab12') {
+  return { id, name: 'Provider title', metadata: { songName: 'Real DTO song', songAuthorName: 'Artist', levelAuthorName: 'Mapper', bpm: 120, duration: 180 },
+    versions: [HASH_A, HASH_B].map((hash) => ({ hash: hash.toUpperCase(), key: id, downloadURL: `https://cdn.beatsaver.com/${hash}.zip`, coverURL: `https://cdn.beatsaver.com/${hash}.jpg`, diffs: [{ characteristic: 'Standard', difficulty: 'Expert', notes: 123 }] })) };
+}
+function collection(docs = [map()], page = 0, pages = 3, total = 41) { return { docs, info: { page, pages, total } }; }
+function deferred() {
+  let resolve;
+  const promise = new Promise((done) => { resolve = done; });
+  return { promise, resolve: (value) => resolve(value) };
+}
+function harness(responder) {
+  const calls = [];
+  const changes = [];
+  const selections = [];
+  const vendor = new AeroBeatSaverVendorService({ maxRetries: 0, fetch: async (url, init) => {
+    calls.push({ url: new URL(String(url)), init });
+    return responder(calls.at(-1), calls.length);
+  } });
+  const controller = createSearchController({ vendor, onChange: (value) => changes.push(value), onSelect: (value) => selections.push(value) });
+  return { vendor, controller, calls, changes, selections };
+}
+const json = (value) => Response.json(value);
+
+test('initial state is idle and has no fetch or selection side effects', () => {
+  const h = harness(() => { throw new Error('unexpected fetch'); });
+  assert.deepEqual(h.controller.snapshot, { query: '', tags: [], order: 'Relevance', page: 0, pages: 0, total: null, results: [], selected: null, versionHash: null, loading: false, error: '', canNext: false, canPrevious: false });
+  assert.equal(h.controller.select(), null);
+  assert.equal(h.calls.length, 0);
+  assert.equal(h.changes.length, 0);
+  assert.equal(h.selections.length, 0);
+});
+
+test('actual public SDK builds credential-free query, normalizes data, pages and resets order', async () => {
+  const h = harness(({ url }) => json(collection([map()], Number(url.pathname.split('/').at(-1)))));
+  let normalized;
+  const search = h.vendor.searchMaps.bind(h.vendor);
+  h.vendor.searchMaps = async (...args) => { normalized = await search(...args); return normalized; };
+  const pending = h.controller.search('  hello & music  ');
+  assert.equal(h.controller.snapshot.loading, true);
+  await pending;
+  const first = h.calls[0];
+  assert.equal(first.url.origin, 'https://api.beatsaver.com');
+  assert.equal(first.url.pathname, '/search/text/0');
+  assert.deepEqual(Object.fromEntries(first.url.searchParams), { q: 'hello & music', pageSize: '20', order: 'Relevance' });
+  assert.equal(first.init.method, 'GET');
+  assert.equal(first.init.credentials, 'omit');
+  assert.equal(first.init.headers.Accept, 'application/json');
+  assert.equal(h.controller.snapshot.results, normalized.maps);
+  const result = h.controller.snapshot.results[0];
+  assert.equal(result.mapId, 'AB12');
+  assert.equal(result.providerId, 'beatsaver');
+  assert.equal(result.songName, 'Real DTO song');
+  assert.equal(result.versions[0].hash, HASH_A);
+  assert.equal(result.versions[0].difficulties[0].notes, 123);
+  assert.equal(h.controller.snapshot.total, 41);
+  assert.equal(h.controller.snapshot.pages, 3);
+  assert.equal(h.controller.snapshot.canNext, true);
+  await h.controller.setPage(1);
+  assert.equal(h.calls[1].url.pathname, '/search/text/1');
+  assert.equal(h.controller.snapshot.page, 1);
+  assert.equal(h.controller.snapshot.canPrevious, true);
+  await h.controller.setPage(999);
+  assert.equal(h.calls[2].url.pathname, '/search/text/2');
+  assert.equal(h.controller.snapshot.canNext, false);
+  await h.controller.setOrder('Rating');
+  assert.equal(h.calls[3].url.pathname, '/search/text/0');
+  assert.equal(h.calls[3].url.searchParams.get('order'), 'Rating');
+  await h.controller.setOrder('Popularity');
+  assert.equal(h.calls.length, 4);
+  assert.equal(h.selections.length, 0);
+  assert.equal(h.changes.at(-1), h.controller.snapshot);
+});
+
+test('actual observed provider info without page preserves the requested SDK page',async()=>{
+  // One approved public read returned info:{total:349,pages:18,duration:.002}, without page.
+  const h=harness(()=>json({docs:[map()],info:{total:349,pages:18,duration:.002}}));
+  await h.controller.search('Daft Punk');await h.controller.setPage(1);
+  assert.equal(h.calls[1].url.pathname,'/search/text/1');assert.equal(h.controller.snapshot.page,1);
+  assert.equal(h.controller.snapshot.pages,18);assert.equal(h.controller.snapshot.total,349);
+  assert.equal(h.controller.snapshot.canPrevious,true);assert.equal(h.controller.snapshot.canNext,true);
+});
+
+test('real provider tags reset paging and persist through search, order and page requests', async () => {
+  const h = harness(() => json(collection([{ ...map(), tags: ['electronic', 'dance'] }])));
+  await h.controller.search('music');
+  await h.controller.setPage(2);
+  const tags = [' electronic ', '', 'dance'];
+  await h.controller.setTags(tags);
+  tags.push('not adopted');
+  assert.deepEqual(h.controller.snapshot.tags, ['electronic', 'dance']);
+  assert.equal(h.controller.snapshot.page, 0);
+  assert.deepEqual(h.controller.snapshot.results[0].tags, ['electronic', 'dance']);
+  await h.controller.setPage(1);
+  await h.controller.setOrder('Latest');
+  await h.controller.search('new query');
+  for (const call of h.calls.slice(2)) {
+    assert.equal(call.url.searchParams.get('tags'), 'electronic,dance');
+    assert.equal(call.url.searchParams.has('genre'), false);
+  }
+  assert.equal(h.calls[2].url.pathname, '/search/text/0');
+  assert.equal(h.calls[3].url.pathname, '/search/text/1');
+  assert.equal(h.controller.snapshot.total, 41); // Provider total, not a local tag-filter count.
+  await h.controller.setTags([]);
+  assert.deepEqual(h.controller.snapshot.tags, []);
+  assert.equal(h.calls.at(-1).url.searchParams.has('tags'), false);
+  assert.equal(h.selections.length, 0);
+});
+
+test('detail and version choices preserve SDK identity; only explicit Select hands off', async () => {
+  const h = harness(({ url }) => json(url.pathname.startsWith('/search/') ? collection() : map()));
+  let detail;
+  const get = h.vendor.getMapById.bind(h.vendor);
+  h.vendor.getMapById = async (...args) => { detail = await get(...args); return detail; };
+  await h.controller.search('song');
+  await h.controller.highlight(h.controller.snapshot.results[0].mapId);
+  assert.equal(h.calls[1].url.pathname, '/maps/id/AB12');
+  assert.equal(h.controller.snapshot.selected, detail);
+  assert.equal(h.controller.snapshot.versionHash, HASH_A);
+  h.controller.selectVersion(HASH_B.toUpperCase());
+  assert.equal(h.controller.snapshot.versionHash, HASH_B);
+  assert.equal(h.selections.length, 0);
+  const selection = h.controller.select();
+  assert.deepEqual(Object.keys(selection), ['provider', 'mapId', 'versionHash', 'map', 'version']);
+  assert.equal(selection.provider, 'beatsaver');
+  assert.equal(selection.mapId, 'AB12');
+  assert.equal(selection.map, detail);
+  assert.equal(selection.version, detail.versions[1]);
+  assert.equal(h.selections[0], selection);
+  assert.equal(h.calls.length, 2); // No acquire, recipe, generator or Play request.
+  h.controller.selectVersion('missing');
+  assert.match(h.controller.snapshot.error, /unavailable/);
+  assert.equal(h.controller.select(), null);
+  h.controller.selectVersion(HASH_A);
+  assert.equal(h.controller.snapshot.error, '');
+  await h.controller.search('different');
+  assert.equal(h.controller.snapshot.selected, null);
+  assert.equal(h.controller.snapshot.versionHash, null);
+});
+
+test('empty results and negative/nonfinite pages do not invent navigation', async () => {
+  const h = harness(() => json(collection([], 0, 0, 0)));
+  await h.controller.search('');
+  assert.equal(h.controller.snapshot.total, 0);
+  assert.equal(h.controller.snapshot.canNext, false);
+  assert.equal(h.controller.snapshot.canPrevious, false);
+  await h.controller.setPage(-1);
+  await h.controller.setPage(Infinity);
+  await h.controller.setPage(1);
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.controller.select(), null);
+});
+
+test('provider errors clear loading and allow a subsequent search', async () => {
+  const h = harness((_, count) => count === 1 ? new Response('', { status: 503 }) : json(collection()));
+  await h.controller.search('failed');
+  assert.match(h.controller.snapshot.error, /503/);
+  assert.equal(h.controller.snapshot.loading, false);
+  assert.equal(h.controller.snapshot.total, null);
+  await h.controller.search('retry');
+  assert.equal(h.controller.snapshot.error, '');
+  assert.equal(h.controller.snapshot.results.length, 1);
+});
+
+test('superseded search aborts transport and cannot overwrite newer results', async () => {
+  const oldBody = deferred();
+  const bodyStarted = deferred();
+  const h = harness((_, count) => count === 1 ? { ok: true, status: 200, url: '', json() { bodyStarted.resolve(); return oldBody.promise; } } : json(collection([map('cd34')])));
+  const old = h.controller.search('old');
+  await bodyStarted.promise;
+  await h.controller.search('new');
+  assert.equal(h.calls[0].init.signal.aborted, true);
+  const current = h.controller.snapshot;
+  oldBody.resolve(collection([map('ef56')]));
+  await old;
+  assert.equal(h.controller.snapshot, current);
+  assert.equal(current.results[0].mapId, 'CD34');
+  assert.equal(current.query, 'new');
+});
+
+test('superseded detail and search reset cannot restore old highlighted selection', async () => {
+  const oldBody = deferred();
+  const bodyStarted = deferred();
+  const h = harness(({ url }) => url.pathname === '/maps/id/ab12' ? { ok: true, status: 200, url: '', json() { bodyStarted.resolve(); return oldBody.promise; } } : json(url.pathname.startsWith('/search/') ? collection() : map('cd34')));
+  const old = h.controller.highlight('ab12');
+  await bodyStarted.promise;
+  await h.controller.highlight('cd34');
+  assert.equal(h.calls[0].init.signal.aborted, true);
+  oldBody.resolve(map());
+  await old;
+  assert.equal(h.controller.snapshot.selected.mapId, 'CD34');
+  await h.controller.search('reset');
+  assert.equal(h.controller.snapshot.selected, null);
+  assert.equal(h.selections.length, 0);
+});
+
+test('detail error is visible and cannot select an earlier map', async () => {
+  const h = harness((_, count) => count === 1 ? json(map()) : new Response('', { status: 404 }));
+  await h.controller.highlight('ab12');
+  await h.controller.highlight('missing');
+  assert.equal(h.controller.snapshot.selected, null);
+  assert.match(h.controller.snapshot.error, /404/);
+  assert.equal(h.controller.snapshot.loading, false);
+  assert.equal(h.controller.select(), null);
+});
+
+test('dispose aborts outstanding fetch, stops callbacks and makes all actions inert', async () => {
+  const pendingFetch = deferred();
+  const h = harness(() => pendingFetch.promise);
+  const pending = h.controller.search('pending');
+  const notifications = h.changes.length;
+  h.controller.dispose();
+  assert.equal(h.calls[0].init.signal.aborted, true);
+  await pending;
+  pendingFetch.resolve(json(collection()));
+  await h.controller.search('ignored');
+  await h.controller.highlight('ab12');
+  await h.controller.setOrder('Latest');
+  await h.controller.setPage(1);
+  h.controller.selectVersion(HASH_A);
+  assert.equal(h.controller.select(), null);
+  h.controller.dispose();
+  assert.equal(h.controller.snapshot.loading, false);
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.changes.length, notifications);
+  assert.equal(h.selections.length, 0);
+});

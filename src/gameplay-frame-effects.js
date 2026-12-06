@@ -14,6 +14,7 @@
 //   HAZARD_GLOW_DECAY_MS = 600.
 
 import { canonicalWorldUnitsPerMs } from "./gameplay-visual-runtime.js";
+import { boxingTargetHeightWorldY } from "@aerobeat/web-gameplay";
 // 0.0.59 B15: the shared row-reach mapping — the SAME contract function the
 // renderer uses for boxing_collider presentation rows (presentationRowY →
 // boxingColliderRowY) and the gameplay judge plane (boxingColliderTargetCenter).
@@ -23,6 +24,34 @@ import { boxingColliderRowY } from "@aerobeat/web-contracts/gameplay-contracts";
 // spawn at the NOTE'S rendered position, which is the presentation grid, NOT the
 // judge-plane column convention (placement % 4).
 import { gameplayWorldGrid } from "@aerobeat/web-renderer";
+
+/**
+ * Latest committed tier caption, on the SAME song clock as rendererFrame.
+ * Genuine recorded Play replay uses the native visual_test namespace; only its
+ * existing owner may opt in. Ordinary Test's synthetic renderer feedback never enters here.
+ * The native ledger is append-ordered and clears on seek/reset; never retain an
+ * older effect or turn an absent/future commit into a fresh age-zero result.
+ * The presenter owns expiry. Native target feedback keeps its independent 350ms
+ * lifetime; the evidenced ledger age may outlive that visual without a new cache.
+ * @param {{session?:{purpose?:string},judgements?:readonly {sessionPurpose?:string,shadow?:boolean,result?:string,tier?:string,committedTimelinePositionMs?:unknown}[]}} gameplay
+ * @param {number} nowMs
+ * @param {boolean} [recordedReplay=false]
+ * @returns {Readonly<{label:string,ageSec:number}>|null}
+ */
+export function projectHostedGameplayFeedback(gameplay, nowMs, recordedReplay = false) {
+  const purpose = gameplay?.session?.purpose;
+  if ((purpose !== "play" && !(recordedReplay && purpose === "visual_test")) || !Number.isFinite(nowMs) || nowMs < 0) return null;
+  const judgement = Array.isArray(gameplay.judgements) ? gameplay.judgements.at(-1) : null;
+  const commitMs = judgement?.committedTimelinePositionMs;
+  if (!judgement || judgement.sessionPurpose !== purpose || judgement.shadow !== false ||
+      (judgement.result !== "hit" && judgement.result !== "miss") || typeof commitMs !== "number" ||
+      !Number.isFinite(commitMs) || commitMs < 0 || commitMs > nowMs) return null;
+  const ageMs = nowMs - commitMs;
+  // Caption the actual scoring tier, not the legacy renderer's non-Flow Almost→Good alias.
+  const label = judgement.tier === "great" ? "Great" : judgement.tier === "good" ? "Good" :
+    judgement.tier === "almost" ? "Almost" : judgement.tier === "miss" ? "Miss" : null;
+  return label === null ? null : Object.freeze({ label, ageSec: ageMs / 1000 });
+}
 
 /** p5pr: live aftermath entries retained per frame (the 7-beat FIFO cap). */
 const AFTERMATH_LIVE_CAP = 7;
@@ -164,11 +193,14 @@ function guardSpawnPositionsForEvent(event) {
 }
 
 /** Keep Play and Test aftermath at the live Boxer target height, without changing Flow spawns. */
-function atBoxingHeight(position, mapping, tuning) {
+function atBoxingHeight(position, mapping, tuning, event, hand = mapping.hand) {
   if (tuning === null || mapping.family === "flow") return position;
   const family = mapping.family === "guard" ? "guard" : mapping.mode;
-  const offset = tuning.offsets[family];
-  return typeof offset === "number" ? { ...position, y: tuning.shoulderWorldY + offset } : position;
+  const beat = isRecord(event.authoredBeat) ? event.authoredBeat : {};
+  const spatialTarget = isRecord(beat.spatialTarget) ? beat.spatialTarget : {};
+  const guardTarget = isRecord(beat.guardTarget) ? beat.guardTarget : {};
+  const placement = mapping.family === "guard" ? guardTarget[hand === "right" ? "rightCell" : "leftCell"] : spatialTarget.targetCell;
+  return typeof tuning.offsets[family] === "number" ? { ...position, y: boxingTargetHeightWorldY(placement, family, tuning) } : position;
 }
 
 /** Convert a canonical 4×3 grid cell to its world position at Z=0. */
@@ -262,7 +294,7 @@ function normalizeSpawnRowReach(reach) {
  * @param {boolean} [visualTestSyntheticFeedbackEnabled] Enables only the
  * renderer-local Visual Test even-feedbackIndex synthetic aftermath branch;
  * defaults true. Real Play hit aftermath is independent of this option.
- * @param {Readonly<{shoulderWorldY:number,offsets:Readonly<Record<string,number>>}>|null} [boxingHeightTuning] Current live shoulder-relative Boxing Y; absent for Flow and legacy.
+ * @param {Readonly<{shoulderWorldY:number,offsets:Readonly<Record<string,number>>,tierSpacingWorldUnits?:number,rowReach?:Readonly<{topRowReachWU:number,bottomRowReachWU:number}>}>|null} [boxingHeightTuning] Current live shoulder-relative Boxing Y; absent for Flow and legacy.
  */
 export function projectAftermathEntries(events, gameplay, nowMs, targets, renderEventIndex, rowReach = null, acceptedFlowSliceT = null, visualTestSyntheticFeedbackEnabled = true, boxingHeightTuning = null) {
   const judgementsValue = recordValue(gameplay, "judgements");
@@ -307,7 +339,7 @@ export function projectAftermathEntries(events, gameplay, nowMs, targets, render
         family: mapping.family,
         hand: mapping.hand,
         mode: mapping.mode,
-        spawn: atBoxingHeight(spawnForEvent(event, rowReach), mapping, boxingHeightTuning),
+        spawn: atBoxingHeight(spawnForEvent(event, rowReach), mapping, boxingHeightTuning, event),
         seed: aftermathSeedForTargetId(eventId),
         ...(mapping.shape ? { shape: mapping.shape } : {}),
         ...(direction !== null ? { direction } : {}),
@@ -361,10 +393,10 @@ export function projectAftermathEntries(events, gameplay, nowMs, targets, render
           // (left + right) at the authored cell positions — instead of one
           // central bonk. The renderer tints each per hand and desaturates.
           const positions = guardSpawnPositionsForEvent(event);
-          candidates.push({ commitMs, targetId, entry: { ...baseEntry, hand: "left", spawn: atBoxingHeight(positions.left, mapping, boxingHeightTuning) } });
-          candidates.push({ commitMs, targetId: `${targetId}#r`, entry: { ...baseEntry, hand: "right", spawn: atBoxingHeight(positions.right, mapping, boxingHeightTuning) } });
+          candidates.push({ commitMs, targetId, entry: { ...baseEntry, hand: "left", spawn: atBoxingHeight(positions.left, mapping, boxingHeightTuning, event, "left") } });
+          candidates.push({ commitMs, targetId: `${targetId}#r`, entry: { ...baseEntry, hand: "right", spawn: atBoxingHeight(positions.right, mapping, boxingHeightTuning, event, "right") } });
         } else {
-          candidates.push({ commitMs, targetId, entry: { ...baseEntry, spawn: atBoxingHeight(spawnForEvent(event, rowReach), mapping, boxingHeightTuning) } });
+          candidates.push({ commitMs, targetId, entry: { ...baseEntry, spawn: atBoxingHeight(spawnForEvent(event, rowReach), mapping, boxingHeightTuning, event) } });
         }
       }
     }

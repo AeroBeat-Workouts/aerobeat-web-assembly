@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { computeReleaseFingerprint } from "./scripts/release-fingerprint.js";
 import { environmentAssetFiles } from "./src/environment-asset-catalog.js";
+import { collectRendererBuildAssets } from "./scripts/renderer-build-assets.js";
 
 const basePath = process.env.AEROBEAT_BASE_PATH ?? "/";
 const tailscaleHost = "derrick-alienware-aurora-r13.tail613fcb.ts.net";
@@ -18,14 +19,11 @@ export const viteAllowedFileSystemRoots = Object.freeze([assemblyRoot, ...Object
     if (ownedPackage.name !== packageName) throw new Error(`Linked dependency ownership mismatch for ${packageName}`);
     return fileURLToPath(packageRoot);
   })]);
-const rendererGameplayRoot = new URL("../aerobeat-web-renderer/assets/gameplay/0.0.13/", import.meta.url);
-const rendererGameplayInventoryBytes = readFileSync(new URL("inventory.v1.json", rendererGameplayRoot));
-if (createHash("sha256").update(rendererGameplayInventoryBytes).digest("hex") !== "77e90badd35b8e21460045f05ab669d624bd6249b1b248609f32778b48660123") throw new Error("Linked renderer gameplay inventory hash drifted");
-const rendererGameplayProofBytes = readFileSync(new URL("proof.v1.json", rendererGameplayRoot));
-if (createHash("sha256").update(rendererGameplayProofBytes).digest("hex") !== "0bbf78d723babd15150b8dfbf544f5b289673bdf98f9ddc738c46fa682d1ebdb") throw new Error("Linked renderer gameplay proof hash drifted");
-const rendererGameplayInventory = JSON.parse(rendererGameplayInventoryBytes.toString("utf8"));
-const rendererGameplayGlbs = rendererGameplayInventory.payload.filter((entry) => entry.path.endsWith(".glb"));
-if (rendererGameplayGlbs.length !== 11) throw new Error("Linked renderer gameplay GLB inventory drifted");
+// Use the same selected file dependency as the default assembly; provenance below stays strict.
+const rendererSpec = packageJson.dependencies?.["@aerobeat/web-renderer"];
+if (typeof rendererSpec !== "string" || !rendererSpec.startsWith("file:")) throw new Error("Linked renderer asset source is missing");
+const rendererRoot = fileURLToPath(new URL(`${rendererSpec.slice(5).replace(/\/$/u, "")}/`, import.meta.url));
+const rendererGameplayAssets = collectRendererBuildAssets(rendererRoot);
 const sourceFingerprint = computeReleaseFingerprint(new URL(".", import.meta.url).pathname);
 const buildStamp = `source:${sourceFingerprint}`;
 const cacheBust = `${packageJson.version}-${sourceFingerprint.slice(0, 16)}`;
@@ -48,10 +46,8 @@ export default {
   plugins: [{
     name: "aerobeat-owned-runtime-assets",
     buildStart() {
-      for (const asset of rendererGameplayGlbs) {
-        const source = readFileSync(new URL(asset.path, rendererGameplayRoot));
-        if (source.byteLength !== asset.bytes || createHash("sha256").update(source).digest("hex") !== asset.sha256) throw new Error(`Linked renderer gameplay asset drifted: ${asset.path}`);
-        this.emitFile({ type: "asset", fileName: `assets/gameplay/0.0.13/${asset.path}`, source });
+      for (const [fileName, source] of rendererGameplayAssets) {
+        this.emitFile({ type: "asset", fileName, source });
       }
       for (const asset of environmentAssetFiles) {
         const source = readFileSync(new URL(`./${asset.path}`, import.meta.url));

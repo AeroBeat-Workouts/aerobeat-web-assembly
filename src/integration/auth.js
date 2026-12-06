@@ -61,6 +61,9 @@ export function createAuth({ location = globalThis.location, history = globalThi
   let tokenSet = () => {};
   const tokenReady = new Promise((resolve) => { tokenSet = () => resolve(undefined); });
   const redirect = authRedirect(location);
+  // True only after this adapter's genuine callback exchange succeeds, never
+  // merely because a prior browser/device session is present.
+  let completedRedirect = false;
   const cognito = createSignIn({ ...AEROBEAT_COGNITO, redirectUri: redirect.redirectUri, logoutUri: redirect.logoutUri });
   const provider = {
     /** @param {{provider?: string}} [o] */
@@ -68,7 +71,7 @@ export function createAuth({ location = globalThis.location, history = globalThi
     // this origin and sends the athlete back to this page, carried in `state` (web-vendor-cognito 5730d85).
     beginSignIn: (o) => cognito.beginSignIn(redirect.registered ? o : { ...o, returnPath: location.pathname + location.search }),
     /** @param {string} url */
-    completeSignIn: (url) => cognito.completeSignIn(url),
+    completeSignIn: async (url) => { await cognito.completeSignIn(url); completedRedirect = true; },
     getToken: async () => override ?? (await device.getToken()) ?? cognito.getToken(),
     // Device and E2E-only sessions sign out locally; Cognito sessions use hosted logout.
     signOut: async () => { const wasOverride = override !== null; override = null; const wasDevice = device.signedIn; device.clear(); if ((!wasDevice && !wasOverride) || cognito.isSignedIn()) await cognito.signOut(); }
@@ -83,6 +86,8 @@ export function createAuth({ location = globalThis.location, history = globalThi
   return {
     api,
     redirect,
+    /** A successful callback exchange performed on this page, not a cached login. */
+    get completedRedirect() { return completedRedirect; },
     /** The signed-in athlete's tier from /v1/me ("free" | "paid" | "admin"), or null for a guest. */
     get tier() { return api.athlete?.tier ?? null; },
     get athlete() { return api.athlete; },

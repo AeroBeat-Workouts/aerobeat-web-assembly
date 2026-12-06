@@ -4,8 +4,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { defaultWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds } from "../src/workout-modifiers.js";
 
 const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+const abortablePreparation = Function(`${source.slice(source.indexOf('function abortablePreparation('), source.indexOf('// One private, run-local'))}; return abortablePreparation;`)();
 const between = (start, end) => {
   const index = source.indexOf(start);
   assert.notEqual(index, -1, start);
@@ -17,9 +19,12 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
   const tasks = [], events = [], hud = [];
   let now = 100, freshnessCalls = 0, freshness = async () => true;
   const methods = [
+    between("  preparedKneeForContent(", "  /** Bind once from genuine"),
+    between("  authoredTransitionsForContent(", "  /** Prospective native stream"),
+    between("  syncAuthoredTransitionPresentation(", "  configureAuthoredTransitionGameplay("),
     between("  runHostedFlatFrame(", "  /** One completion"),
     between("  updateHostedCompletion(", "  /**\n   * End a hosted run"),
-    between("  async endHostedPlay(", "  /** The PlayCanvas module"),
+    between("  endHostedPlay(", "  /** The PlayCanvas module"),
     between("  releaseHostedVr(", "  /** Re-attach"),
     between("  runXrFrame(", "  /** Controllers first"),
     between("  pollXrButtons(", "  /** The in-world HUD"),
@@ -29,20 +34,21 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
     between("  async startSession(", "  /** Await the initial action-owned audio")
   ].join("\n");
   const { Native, families } = vm.runInNewContext(`const preparedNextFamilies = new WeakMap(); class Native { ${methods} }; ({Native, families: preparedNextFamilies});`, {
-    Symbol, JSON, performance: { now: () => now }, document: { hidden: false },
+    Symbol, JSON, abortablePreparation, defaultWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds, performance: { now: () => now }, document: { hidden: false },
     setTimeout: (callback) => { tasks.push(callback); },
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
     comboMultiplierLabel: () => "x1",
     // Parent owns the actual freshness implementation; this stub supplies its record-or-null contract.
     freshNextFamily: async (current) => { assert.equal(current, game); freshnessCalls++; const result = await freshness(); return result === true ? prepared : result || null; },
     gameplayRulesetIds: { flow: "flow", boxingColliderKnee: "knee" }, isBoxingColliderRulesetId: () => false,
-    playableContent: () => true, XR_PLAY_START_REQUEST: {},
+    playableContent: () => true, XR_PLAY_START_REQUEST: {}, PLAY_START_REQUEST: { schema: 'aerobeat/gameplay_session_start', version: 1, purpose: 'play' }, createLiveCameraSourceDescriptor: value => value,
     aeroGameMediaLeaseCoordinator: { async release() {}, snapshot: () => ({ generation: 1 }), async requestActionResources() { return { generation: 1 }; } }
   });
   const snapshot = { session: { state: "completed", purpose: "play", packageId: "current" }, scorePartitions: [{ score: 456, combo: 7, maxCombo: 9, hits: 10, misses: 1 }], countdown: { value: 3 } };
   const authoringSnapshot = {}, controller = new AbortController(), host = { app: { xr: { session: {} } }, camera: {} };
   const content = { state: "ready", packageId: "current", selectedVariant: { rulesetId: "fixture" }, resolvedEvents: [] };
   const graph = {
+    input: {}, // This XR fixture has no webcam chosen-hand capability; never synthesize it.
     content: { getSnapshot: () => content }, profiles: { getActive: () => ({ identity: {}, settings: {} }) },
     authoring: { getSnapshot: () => authoringSnapshot },
     gameplay: { getSnapshot: () => snapshot, stop() { snapshot.session.state = "stopped"; }, setLeaseSnapshot() {},
@@ -339,4 +345,523 @@ for (const scenario of ["abort", "different-song", "different-host", "test", "st
   if (scenario === "stop") { await f.game.stop(); f.snapshot.session.state = "countdown"; }
   f.game.syncXrHud(f.graph);
   assert.equal(Boolean(f.hud.at(-1)?.lines.includes("Song complete")), false);
+});
+
+// Exact facade methods, with controlled vendor/renderer/media ports. Source evidence only.
+function preparationNative(imports = {}) {
+  const names = ['prepareBeatSaverById', 'convertAcquired', 'enqueueLifecycleIntent', 'enqueueImportIntent', 'importProgressSnapshot', 'isLifecycleIntentOwner', 'refreshLibrary', 'requestLibrarySelection',
+    'playInHosted', 'playInHostedVr', 'playInVr', 'settlePlayableSelection', 'startWhenPlayable', 'awaitHostedGameplayReady', 'runHostedFlatFrame', 'runXrFrame', 'isSessionCurrent', 'isActionIntentOwner'];
+  const methods = names.map(name => {
+    const start = [source.indexOf(`\n  ${name}(`), source.indexOf(`\n  async ${name}(`)].find(i => i >= 0);
+    assert.ok(start >= 0, name);
+    const match = source.slice(start + 1).search(/\n  (?:async )?[\w$]+\(/);
+    const end = start + 1 + match;
+    return source.slice(start, end);
+  }).join('\n');
+  const helpers = ['dataValue', 'boundedString', 'boundedIdentifier', 'stringList'].map(name => source.split('\n').find(line => line.startsWith(`function ${name}(`))).join('\n')
+    + '\n' + between('async function readLibrarySnapshot(', '/** Full-container, reconnectable')
+    + '\n' + between('function productLibraryPackages(', 'function currentDpr(');
+  const dependencies = { abortablePreparation, freshNextFamily: async () => null, HOSTED_SELECTION_SETTLE_MS: 30000, safeData: value => structuredClone(value), importKneeAnalysis: async () => null,
+    packageCarriesConverterProfile: () => true, errorCode: () => 'error', errorMessage: String,
+    importedSelectionTarget: value => value, AeroGame: {}, document: { hidden: false }, ...imports };
+  return Function(...Object.keys(dependencies), `${helpers}; return class Native { ${methods} };`)(...Object.values(dependencies));
+}
+const deferred = () => { let resolve, reject; const promise = new Promise((r, j) => { resolve = r; reject = j; }); return { promise, resolve, reject }; };
+const turn = () => new Promise(resolve => setImmediate(resolve));
+function importPreparationFixture(overrides = {}, imports = {}) {
+  const Native = preparationNative(imports), game = new Native(), controller = new AbortController();
+  const result = { collection: { collectionId: 'cached-collection' }, defaultPackage: { packageId: 'cached-package', handle: { key: 'cached' } }, packages: [{}] };
+  const acquired = { map: { mapId: '238a' }, sourceHash: 'a'.repeat(40), source: {} };
+  const authoring = { getSnapshot: () => ({ state: 'idle' }), async convertAllStandardAndPersist() { return result; }, async loadPackage() { return { package: {} }; }, ...overrides.authoring };
+  const vendor = { async getMapById() { return { mapId: '238a' }; }, async acquireVersion() { return acquired; }, ...overrides.vendor };
+  const forbidden = () => assert.fail('background preparation mutated active selection/transport');
+  const graph = { authoring, vendor, profiles: { getActive: () => ({ profile: { profileId: 'converter' } }), select: forbidden } };
+  for (const name of ['content', 'audio', 'gameplay']) Object.defineProperty(graph, name, { get: forbidden });
+  Object.assign(game, { graph, activeAbort: new AbortController(), connectedGeneration: 1, lifecycleIntentGeneration: 0, lifecycleIntentTail: Promise.resolve(),
+    browsedMaps: new Map(), desiredGameSetup: { guardSpacing: 'standard' }, libraryView: { selectedPackageId: 'outgoing' }, sessionGeneration: 7, sessionStartRequested: true,
+    assertConnected() {}, isCurrent: (generation, candidate) => generation === 1 && candidate === graph,
+    renderPresenters() {}, emitGameEvent() {}, getSnapshot: () => ({}), invalidatePendingSessionStart: forbidden, stopPreview: forbidden,
+    refreshLibrary: forbidden, selectLibraryPackage: forbidden });
+  return { game, graph, authoring, vendor, acquired, result, controller };
+}
+
+test('native fallback prepares the actual persisted identity without publishing or selecting current content', async () => {
+  const { createAeroWebContentAuthoringService, createMemoryPersistenceAdapter } = await import('@aerobeat/web-content-authoring');
+  const { inspectBeatSaverArchive, computeBeatSaverMapHash } = await import('@aerobeat/web-vendor-beatsaver');
+  const { createAeroPrototypeProfileRegistry, canonicalPrototypeProfileJson } = await import('@aerobeat/web-gameplay');
+  // Retained local archive, also used by import-knee-analysis.test.js. No HTTP acquisition.
+  const archive = readFileSync(process.env.AEROBEAT_KNEE_6B55_ARCHIVE ?? new URL('../../aerobeat-web-assembly/.tmp/6b55/m.zip', import.meta.url));
+  const bundle = await inspectBeatSaverArchive(archive), sourceHash = await computeBeatSaverMapHash(bundle);
+  const persistence = createMemoryPersistenceAdapter(), authoring = createAeroWebContentAuthoringService({ persistence });
+  const registry = createAeroPrototypeProfileRegistry();
+  const profileCheck = Function('canonicalPrototypeProfileJson', 'dataValue', `${between('function packageCarriesConverterProfile(', '/** Return keyboard-focusable')}; return packageCarriesConverterProfile;`)(canonicalPrototypeProfileJson, (value, key) => value?.[key]);
+  const f = importPreparationFixture({}, { packageCarriesConverterProfile: profileCheck });
+  f.graph.authoring = authoring;
+  f.game.desiredGameSetup = (await import('../src/game-setup-coordinator.js')).getGameSetupSnapshot();
+  f.graph.profiles.getActive = registry.getActive;
+  // Synthetic provider identity isolates this source contract from retained musical metadata.
+  f.vendor.acquireVersion = async (_map, _version, options) => { options.onProgress({ phase: 'download', loadedBytes: archive.byteLength, totalBytes: archive.byteLength }); return { map: { mapId: 'source-fixture' }, sourceHash, source: bundle }; };
+  const before = f.game.libraryView, progress = []; let checkpoints = 0;
+  try {
+    const selection = await f.game.prepareBeatSaverById('source-fixture', { signal: f.controller.signal, checkpoint: async () => { checkpoints++; }, onProgress: p => progress.push(p) });
+    const collections = await authoring.listCollections();
+    assert.ok(collections.some(collection => collection.collectionId === selection.collectionId));
+    const stored = (await authoring.listPackages()).find(row => row.packageId === selection.packageId);
+    assert.ok(stored, 'returned package is really persisted, not a fabricated selection');
+    assert.ok((await authoring.loadPackage({ key: stored.key, packageId: stored.packageId })).package);
+    assert.equal(f.game.libraryView, before); assert.equal(f.game.sessionGeneration, 7); assert.equal(f.game.sessionStartRequested, true);
+    assert.ok(checkpoints >= 4); assert.ok(progress.some(p => p.phase === 'download' && p.loadedBytes === archive.byteLength));
+    assert.ok(progress.some(p => p.phase === 'converting')); assert.ok(progress.every(p => !Object.hasOwn(p, 'percent')));
+
+    // Actual13: persisted does not mean published. Exercise the actual app's first
+    // foreground fallback, real SDK persistence/readback, and native exact-pair guard.
+    // Only the final content/audio activation port is controlled; no playback claim.
+    const { createNextSongPreparation } = await import('../src/integration/next-song.js');
+    const { createRunRecipe, selectedApiRecipe } = await import('../src/integration/run-recipe.js');
+    const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+    const binding = app.slice(app.indexOf('const nextSong = createNextSongPreparation('), app.indexOf('/** GET /v1/inbox'));
+    const Native = Object.getPrototypeOf(f.game), selected = [];
+    f.game.refreshLibrary = Native.refreshLibrary;
+    f.game.libraryView = { collections: [], selectedCollectionId: null, selectedPackageId: null };
+    f.game.librarySelectionGeneration = 0;
+    f.game.invalidatePendingSessionStart = () => {};
+    f.game.stopPreview = () => {};
+    f.game.selectLibraryPackage = async target => { selected.push(target); return target; };
+    const next = vm.runInNewContext(`${binding}\nnextSong`, {
+      createNextSongPreparation, selectedApiRecipe, game: f.game,
+      apiContent: { isApiSong: () => true, prepare: async () => null },
+    });
+    const run = { recipe: createRunRecipe({ mode: 'flow', lane: 'off', knees: true }) };
+    const prepared = await next.take(run, { id: 'source-fixture' }, 'playlist', { signal: f.controller.signal });
+    assert.equal(prepared.collectionId, selection.collectionId);
+    assert.equal(prepared.packageId, selection.packageId, 'foreground must retain the exact persisted default, not choose any difficulty');
+    assert.equal(f.game.libraryView.selectedPackageId, null, 'publication does not activate content ahead of hosted Play');
+    const activated = await f.game.requestLibrarySelection(prepared.collectionId, prepared.packageId);
+    assert.equal(activated.packageId, prepared.packageId);
+    assert.equal(selected.length, 1);
+    const persisted = (await authoring.listPackages()).find(row => row.packageId === prepared.packageId);
+    assert.equal(selected[0].packageKey, persisted.key);
+    await assert.rejects(f.game.requestLibrarySelection(prepared.collectionId, `${prepared.packageId}-missing`), /Downloaded difficulty is unavailable/);
+    await assert.rejects(f.game.requestLibrarySelection('wrong-collection', prepared.packageId), /Downloaded difficulty is unavailable/);
+    assert.equal(selected.length, 1, 'the real exact-pair guard rejects alternatives before activation');
+
+    const cancelledAuthoring = createAeroWebContentAuthoringService({ persistence: createMemoryPersistenceAdapter() });
+    const cancelled = importPreparationFixture();
+    cancelled.game.desiredGameSetup = f.game.desiredGameSetup;
+    cancelled.graph.profiles.getActive = registry.getActive;
+    cancelled.vendor.acquireVersion = f.vendor.acquireVersion;
+    cancelled.graph.authoring = { ...cancelledAuthoring, convertAllStandardAndPersist: (...args) => {
+      const result = cancelledAuthoring.convertAllStandardAndPersist(...args); // Real async profile normalization precedes signal listener attachment.
+      cancelled.controller.abort();
+      return result;
+    } };
+    try {
+      await assert.rejects(cancelled.game.prepareBeatSaverById('source-fixture', { signal: cancelled.controller.signal }), { name: 'AbortError' });
+      await cancelled.game.lifecycleIntentTail;
+      assert.equal((await cancelledAuthoring.listPackages()).length, 0, 'abort in producer normalization cannot leave a late persisted import');
+      assert.equal(cancelledAuthoring.getSnapshot().state, 'cancelled');
+    } finally { cancelledAuthoring.destroy(); }
+  } finally { authoring.destroy(); }
+});
+
+for (const stage of ['metadata', 'archive', 'conversion']) test(`native fallback abort propagates through ${stage} and cannot select after late completion`, async () => {
+  const pending = deferred(), entered = deferred(), signals = [];
+  const port = async (...args) => { const options = args.at(-1); signals.push(options.signal); entered.resolve(); return pending.promise; };
+  const f = importPreparationFixture(stage === 'metadata' ? { vendor: { getMapById: port } } : stage === 'archive' ? { vendor: { acquireVersion: port } } : { authoring: { convertAllStandardAndPersist: port } });
+  const preparing = f.game.prepareBeatSaverById('238a', { signal: f.controller.signal });
+  await entered.promise; f.controller.abort();
+  await assert.rejects(preparing, { name: 'AbortError' });
+  assert.ok(signals.length); assert.equal(signals[0].aborted, true);
+  pending.resolve(stage === 'metadata' ? { mapId: '238a' } : stage === 'archive' ? f.acquired : f.result);
+  await f.game.lifecycleIntentTail;
+  assert.equal(f.game.sessionGeneration, 7); assert.equal(f.game.libraryView.selectedPackageId, 'outgoing');
+});
+
+test('native fallback preserves converter provenance rejection and forwards checkpoint cancellation', async () => {
+  const f = importPreparationFixture({}, { packageCarriesConverterProfile: () => false });
+  await assert.rejects(f.game.prepareBeatSaverById('238a'), /converter provenance/);
+  const g = importPreparationFixture(); let calls = 0;
+  await assert.rejects(g.game.prepareBeatSaverById('238a', { signal: g.controller.signal, checkpoint() { if (++calls === 2) g.controller.abort(); } }), { name: 'AbortError' });
+});
+
+function hostedPreparationFixture(xr, { selectionWait, startWait } = {}) {
+  const Native = preparationNative(), game = new Native(), controller = new AbortController(), calls = [];
+  const snapshot = { session: { state: 'idle', purpose: 'play' } };
+  const graph = { gameplay: { getSnapshot: () => snapshot }, content: { getSnapshot: () => ({ state: 'ready', packageId: 'next' }) },
+    renderer: { attachHosted() {}, startHostedFlat() {} } };
+  const host = { app: { xr: { active: true } }, camera: { camera: {} } };
+  Object.assign(game, { graph, activeAbort: new AbortController(), connectedGeneration: 1, sessionGeneration: 1, hostedVr: null, hostedFlat: null, xrPresentation: null,
+    libraryView: { selectedCollectionId: 'next', selectedPackageId: 'next' }, lifecycleIntentTail: Promise.resolve(), downloadedPlayable: () => true,
+    isCurrent: (generation, candidate) => generation === 1 && candidate === graph, stopFrameLoop() {},
+    requestLibrarySelection: async () => { calls.push('select'); if (selectionWait) await selectionWait.promise; },
+    enterVr: async () => { game.xrPresentation = {}; }, setMenuOpen() { calls.push('menu'); },
+    async startSession(_purpose, options) { calls.push(options.signal); if (startWait) await abortablePreparation(startWait.promise, options.signal); options.signal.throwIfAborted(); game.sessionStartRequested = true; game.activeSessionAction = 'start'; calls.push('start'); },
+    handleError(error) { calls.push(error); }, async endHostedPlay() { calls.push('end'); game.hostedVr = game.hostedFlat = game.xrPresentation = null; game.sessionStartRequested = false; } });
+  return { game, graph, host, controller, calls, run: () => xr ? game.playInHostedVr(host, { collectionId: 'next', packageId: 'next' }, { signal: controller.signal }) : game.playInHosted(host, { collectionId: 'next', packageId: 'next' }, { signal: controller.signal }) };
+}
+for (const xr of [false, true]) for (const stage of ['selection', 'body']) test(`native ${xr ? 'VR' : 'flat'} hosted ${stage} wait aborts promptly without a late start`, async () => {
+  const pending = deferred();
+  const f = hostedPreparationFixture(xr, stage === 'selection' ? { selectionWait: pending } : { startWait: pending });
+  const running = f.run(); await turn(); f.controller.abort();
+  await assert.rejects(running, { name: 'AbortError' });
+  assert.equal(f.calls.filter(call => call === 'end').length, 1);
+  if (stage === 'body') assert.equal(f.calls.find(call => call instanceof AbortSignal)?.aborted, true);
+  pending.resolve(); await turn();
+  assert.ok(!f.calls.includes('start')); assert.equal(f.game.hostedVr, null); assert.equal(f.game.hostedFlat, null);
+});
+for (const xr of [false, true]) test(`native ${xr ? 'VR' : 'flat'} stale hosted owner cannot stop or park a newer run`, async () => {
+  const pending = deferred(), f = hostedPreparationFixture(xr, { selectionWait: pending });
+  const running = f.run(); await turn();
+  const newer = { ...f.host }; f.game[xr ? 'hostedVr' : 'hostedFlat'] = newer;
+  f.controller.abort(); await assert.rejects(running, { name: 'AbortError' });
+  pending.resolve(); await turn();
+  assert.equal(f.game[xr ? 'hostedVr' : 'hostedFlat'], newer);
+  assert.ok(!f.calls.includes('end')); assert.ok(!f.calls.includes('start'));
+});
+for (const stage of ['camera', 'video', 'cv']) test(`actual native Start cancels ${stage} readiness before requestStart and cannot commit late`, async () => {
+  const f = fixture({ xr: false }), pending = deferred(), entered = deferred(), controller = new AbortController();
+  let starts = 0, rollbacks = 0, cameraSignal; const progress = [];
+  f.snapshot.session.state = 'idle';
+  f.graph.gameplay.requestStart = () => { starts++; };
+  f.graph.video.getRetainedCameraStream = () => stage === 'camera' ? null : {};
+  f.graph.video.requestCamera = async (_source, options) => { cameraSignal = options.signal; entered.resolve(); await pending.promise; return { status: 'granted' }; };
+  f.graph.video.play = async () => { if (stage === 'video') { entered.resolve(); await pending.promise; } };
+  Object.assign(f.game, { attachRetainedCamera() {}, startCv: async () => { if (stage === 'cv') { entered.resolve(); await pending.promise; } },
+    watchPublicModelDownload: () => () => {}, async rollbackUncommittedMediaAction() { rollbacks++; } });
+  const starting = f.game.startSession('play', { signal: controller.signal, onProgress: value => progress.push(value) });
+  await entered.promise; controller.abort();
+  await assert.rejects(starting, { name: 'AbortError' });
+  assert.equal(rollbacks, 1); assert.equal(starts, 0); assert.equal(f.game.sessionStartRequested, false);
+  if (stage === 'camera') assert.equal(cameraSignal, controller.signal);
+  assert.ok(progress.some(value => value.phase === ({ camera: 'camera-acquisition', video: 'video-readiness', cv: 'tracking-model' })[stage]));
+  assert.ok(progress.every(value => !Object.hasOwn(value, 'percent')));
+  pending.resolve(); await turn(); assert.equal(starts, 0);
+});
+for (const xr of [false, true]) test(`actual ${xr ? 'VR' : 'flat'} hosted end cannot park a replacement while stop settles`, async () => {
+  const f = fixture({ xr }), pending = deferred();
+  f.game.stop = () => pending.promise;
+  const ending = f.game.endHostedPlay('host');
+  const newer = { ...f.host }; f.game[xr ? 'hostedVr' : 'hostedFlat'] = newer;
+  pending.resolve(); await ending;
+  assert.equal(f.game[xr ? 'hostedVr' : 'hostedFlat'], newer);
+  assert.ok(!f.events.includes('park'));
+});
+
+test('native fallback carries cancellation to actual vendor fetch body after response headers', async () => {
+  const { BeatSaverTransport } = await import('@aerobeat/web-vendor-beatsaver');
+  const entered = deferred(); let fetchSignal, cancelled = false;
+  // The browser fetch/body is the controlled port; the vendor transport is real. No HTTP occurs.
+  const transport = new BeatSaverTransport({ fetch: async (_url, options) => {
+    fetchSignal = options.signal;
+    const body = new ReadableStream({ start(controller) { options.signal.addEventListener('abort', () => { cancelled = true; controller.error(options.signal.reason); }, { once: true }); } });
+    entered.resolve(); return new Response(body, { status: 200 });
+  }, maxRetries: 0 });
+  const f = importPreparationFixture({ vendor: { acquireVersion: (_map, _version, options) => transport.getBytes(new URL('https://synthetic.invalid/map.zip'), options) } });
+  const preparing = f.game.prepareBeatSaverById('238a', { signal: f.controller.signal });
+  await entered.promise; await turn(); f.controller.abort();
+  await assert.rejects(preparing, { name: 'AbortError' });
+  await f.game.lifecycleIntentTail;
+  assert.equal(fetchSignal.aborted, true); assert.equal(cancelled, true);
+});
+
+test('actual native Start reports body state without inventing tracking readiness', async () => {
+  const f = fixture(), progress = [];
+  f.graph.gameplay.requestStart = () => { f.snapshot.session.state = 'calibrating'; };
+  await f.game.startSession('play', { input: 'xr', onProgress: value => progress.push(value) });
+  assert.equal(progress.find(value => value.phase === 'body-readiness')?.state, 'calibrating');
+  assert.equal(f.snapshot.session.state, 'calibrating', 'progress cannot skip T-pose, create fresh input or advance native state');
+});
+function actualEnterVr(overrides = {}) {
+  const dependencies = { createXrCalibration: () => ({}), xrModeCalibration: () => ({}), xrRendererRig: () => ({}),
+    CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } }, document: { hidden: false }, ...overrides };
+  return Function(...Object.keys(dependencies), `return ({${between('  async enterVr(', '  /** Warm verified packages')}}).enterVr;`)(...Object.values(dependencies));
+}
+function xrAttachFixture({ pending, tasks = [] } = {}) {
+  const f = hostedPreparationFixture(true), events = []; let callbacks;
+  f.game.enterVr = actualEnterVr({ setTimeout: callback => tasks.push(callback) });
+  f.graph.renderer.startXrPresentation = async value => { callbacks = value; await pending?.promise; };
+  f.graph.renderer.parkHosted = () => events.push('park');
+  Object.assign(f.game, { equipmentModeForSession: () => 'flow', testAutomaticFeedbackEnabled: false, frameTimer: 0,
+    syncVrButton() {}, runXrFrame() {}, renderEquipmentConfigControls() {}, measureContainer() {}, releaseHostedVr() { events.push('release'); },
+    dispatchEvent: value => events.push(value) });
+  return { ...f, events, callbacks: () => callbacks };
+}
+test('late native XR attach completion and stale onEnd cannot mutate a newer owner', async () => {
+  const pending = deferred(), f = xrAttachFixture({ pending });
+  const running = f.run(); await turn(); f.controller.abort();
+  await assert.rejects(running, { name: 'AbortError' });
+  const newerHost = { ...f.host }, newerPresentation = {}, newerLoop = {};
+  f.game.hostedVr = newerHost; f.game.xrPresentation = newerPresentation; f.game.frameLoop = newerLoop; f.game.frameTimer = 17;
+  pending.resolve(); await turn(); f.callbacks().onEnd();
+  assert.equal(f.game.hostedVr, newerHost); assert.equal(f.game.xrPresentation, newerPresentation);
+  assert.equal(f.game.frameLoop, newerLoop); assert.equal(f.game.frameTimer, 17); assert.equal(f.events.length, 0);
+});
+test('queued native XR-end park is scoped to the ended owner, never its replacement', async () => {
+  const tasks = [], f = xrAttachFixture({ tasks });
+  await f.run(); f.callbacks().onEnd();
+  assert.equal(tasks.length, 1);
+  const newerHost = { ...f.host }; f.game.hostedVr = newerHost; f.game.xrPresentation = {};
+  tasks.shift()();
+  assert.equal(f.game.hostedVr, newerHost); assert.ok(!f.events.includes('park')); assert.ok(!f.events.includes('release'));
+});
+test('signal-bearing native selection preserves its existing30s bound', async () => {
+  let now = 0; const timers = [], progress = [];
+  const Native = preparationNative({ performance: { now: () => now }, setTimeout: (callback, delay) => {
+    timers.push(delay); queueMicrotask(() => { now += delay; callback(); }); return 1;
+  }, clearTimeout() {} });
+  const f = hostedPreparationFixture(false);
+  f.game.settlePlayableSelection = Native.prototype.settlePlayableSelection;
+  f.game.startWhenPlayable = Native.prototype.startWhenPlayable;
+  f.game.downloadedPlayable = () => false;
+  f.game.pendingLibrarySelection = deferred().promise;
+  await assert.rejects(f.game.startWhenPlayable('play', { signal: f.controller.signal, onProgress: value => progress.push(value) }, 1, f.graph, null, () => true), /hosted_song_not_ready.*30 s/);
+  assert.deepEqual(timers, [30000]); assert.ok(!f.calls.includes('start'));
+  assert.deepEqual(progress, [{ phase: 'selection-settling' }]);
+});
+for (const xr of [false, true]) test(`native ${xr ? 'VR' : 'flat'} hosted start forwards actual stages through third options`, async () => {
+  const f = hostedPreparationFixture(xr), progress = [];
+  await f.game[xr ? 'playInHostedVr' : 'playInHosted'](f.host, { collectionId: 'incoming', packageId: 'incoming-package' }, { signal: f.controller.signal, onProgress: value => progress.push(value) });
+  const phases = progress.map(value => value.phase);
+  assert.ok(phases.includes('host-attach')); assert.ok(phases.includes('selection-settling')); assert.ok(phases.includes('session-start'));
+  if (xr) assert.ok(phases.includes('xr-presentation'));
+  assert.ok(progress.every(value => !Object.hasOwn(value, 'percent')));
+});
+for (const xr of [false, true]) test(`actual ${xr ? 'XR' : 'flat'} host frames cannot restage outgoing Flow while incoming Boxing selection awaits`, async () => {
+  const selection = deferred(), f = hostedPreparationFixture(xr), draws = []; let selected = 'flow';
+  f.game.frameTimer = 0;
+  Object.assign(f.game, { observeEnvironmentLoad() {}, renderGameplay: () => draws.push(selected), equipmentModeForSession: () => 'flow',
+    pollXrButtons() {}, updateHostedCompletion() {}, syncXrHud() {}, syncAthleteDevOverlay() {},
+    enterVr: async () => { f.game.xrPresentation = { recentred: true, generation: 1, mode: 'flow', fadeInFromMs: null }; },
+    requestLibrarySelection: async () => { await selection.promise; selected = 'boxing'; } });
+  const starting = f.run(); await turn();
+  const frame = () => xr ? f.game.runXrFrame(f.graph, f.game.xrPresentation) : f.game.runHostedFlatFrame(f.graph, 1);
+  frame(); frame();
+  assert.deepEqual(draws, [], 'pending host frames must not draw outgoing chart or equipment');
+  selection.resolve(); await starting;
+  frame(); assert.deepEqual(draws, ['boxing'], 'actual incoming native Start releases normal drawing');
+});
+for (const xr of [false, true]) test(`native ${xr ? 'XR' : 'flat'} incoming preparation cannot complete the retired outgoing session`, async () => {
+  const f = fixture({ xr }); f.host.preparing = true;
+  f.game.sessionGeneration += 1; // Actual content retirement occurs before incoming requestStart.
+  f.game.updateHostedCompletion(f.graph);
+  f.time(10000); f.frame(); await f.flush();
+  assert.equal(f.tasks.length, 0); assert.equal(ended(f).length, 0); assert.ok(!f.events.includes('park'));
+  assert.equal(f.game.hostedCompletion, null);
+});
+for (const xr of [false, true]) test(`actual nonselecting preparation preserves live ${xr ? 'XR' : 'flat'} owner, audio, field and glove resources`, async () => {
+  const f = fixture({ xr, prepared: false }), p = importPreparationFixture(), Native = preparationNative(), conversion = deferred();
+  for (const method of ['prepareBeatSaverById', 'convertAcquired', 'enqueueLifecycleIntent', 'enqueueImportIntent', 'importProgressSnapshot', 'isLifecycleIntentOwner', 'isSessionCurrent']) f.game[method] = Native.prototype[method];
+  f.graph.vendor = p.vendor; f.graph.authoring = p.authoring; f.graph.profiles = p.graph.profiles;
+  f.graph.authoring.convertAllStandardAndPersist = () => conversion.promise;
+  const source = {}, field = { enabled: true }, glove = { enabled: true }; let audioPosition = 1000;
+  Object.assign(f.graph.audio, { source, getStatus: () => ({ state: 'playing', positionSeconds: audioPosition / 1000 }), stop: () => assert.fail('prefetch stopped live audio') });
+  Object.assign(f.graph.renderer, { field, glove, attachHosted: () => assert.fail('prefetch reattached the field'), parkHosted: () => assert.fail('prefetch parked the field'), detach: () => assert.fail('prefetch disposed the field') });
+  Object.assign(f.game, { activeAbort: new AbortController(), browsedMaps: new Map(), lifecycleIntentGeneration: 0, lifecycleIntentTail: Promise.resolve(),
+    runDisplayFrame() { audioPosition += 20; f.events.push('live-frame'); }, syncXrHud() {}, activeSessionAction: 'start' });
+  f.snapshot.session.state = 'playing';
+  const owner = { sessionGeneration: f.game.sessionGeneration, actionGeneration: f.game.sessionActionGeneration, host: f.host, presentation: f.game.xrPresentation, renderer: f.graph.renderer };
+  const assertLive = () => {
+    assert.equal(f.game.isSessionCurrent(owner.sessionGeneration, 1, f.graph), true);
+    assert.equal(f.game.sessionActionGeneration, owner.actionGeneration); assert.equal(f.game[xr ? 'hostedVr' : 'hostedFlat'], owner.host);
+    assert.equal(f.game.xrPresentation, owner.presentation); assert.equal(f.graph.renderer, owner.renderer);
+    assert.equal(f.graph.audio.source, source); assert.equal(f.graph.audio.getStatus().state, 'playing');
+    assert.equal(f.graph.renderer.field, field); assert.equal(f.graph.renderer.glove, glove); assert.equal(field.enabled, true); assert.equal(glove.enabled, true);
+    assert.equal(f.snapshot.session.state, 'playing'); assert.equal(f.game.sessionStartRequested, true);
+  };
+  f.frame(); const preparing = f.game.prepareBeatSaverById('238a', { signal: p.controller.signal });
+  await turn(); assertLive(); f.frame(); f.frame();
+  conversion.resolve(p.result); await preparing; assertLive(); f.frame();
+  assert.equal(audioPosition, 1080); assert.equal(f.events.filter(value => value === 'live-frame').length, 4);
+  assert.ok(!f.events.includes('park')); assert.equal(f.game.lifecycleIntentActiveGeneration, 0);
+});
+test('native completion event follows park/release; its finally cannot clear a replacement host', async () => {
+  const f = fixture(), replacement = {};
+  f.game.dispatchEvent = event => { f.events.push(event); if (event.type === 'aerobeat-hosted-play-end') f.game.hostedVr = replacement; };
+  await f.game.endHostedPlay('completed');
+  assert.equal(f.game.hostedVr, replacement); assert.equal(f.events.filter(value => value === 'park').length, 1);
+  assert.ok(f.events.indexOf('park') < f.events.indexOf(ended(f)[0]));
+});
+for (const cancelPreparation of [false, true]) test(`actual nonselecting preparation ${cancelPreparation ? 'abort' : 'enqueue'} cannot supersede native Start awaiting body readiness`, async () => {
+  const f = fixture({ xr: false }), p = importPreparationFixture(), Native = preparationNative();
+  const pending = deferred(), entered = deferred(), signal = new AbortController(); let owner, starts = 0, rollbacks = 0, metadataCalls = 0;
+  for (const method of ['prepareBeatSaverById', 'convertAcquired', 'enqueueImportIntent', 'importProgressSnapshot', 'isLifecycleIntentOwner', 'isActionIntentOwner', 'isSessionCurrent']) f.game[method] = Native.prototype[method];
+  f.game.enqueueLifecycleIntent = function (kind, operation) {
+    return Native.prototype.enqueueLifecycleIntent.call(this, kind, current => { if (kind === 'session-start') owner = current; return operation(current); });
+  };
+  const metadata = p.vendor.getMapById; p.vendor.getMapById = (...args) => { metadataCalls++; return metadata(...args); };
+  Object.assign(f.graph, { vendor: p.vendor, authoring: p.authoring, profiles: p.graph.profiles });
+  Object.assign(f.game, { activeAbort: new AbortController(), browsedMaps: new Map(), lifecycleIntentGeneration: 0, lifecycleIntentTail: Promise.resolve(),
+    attachRetainedCamera() {}, beginPlayMovementRecording() {}, watchPublicModelDownload: () => () => {}, startCv: async () => { entered.resolve(); await pending.promise; },
+    async rollbackUncommittedMediaAction() { rollbacks++; } });
+  f.snapshot.session.state = 'idle'; f.graph.video.getRetainedCameraStream = () => ({}); f.graph.video.play = async () => {};
+  f.graph.gameplay.requestStart = () => { starts++; f.snapshot.session.state = 'countdown'; };
+  const starting = f.game.startSession('play', { signal: signal.signal }); await entered.promise;
+  const sessionGeneration = f.game.sessionGeneration, actionGeneration = f.game.sessionActionGeneration;
+  assert.equal(f.game.isActionIntentOwner(owner, sessionGeneration, actionGeneration), true);
+  const preparing = f.game.prepareBeatSaverById('238a', { signal: p.controller.signal }); await turn();
+  assert.ok(f.game.lifecycleIntentGeneration > owner.generation, 'a later import has genuinely queued');
+  assert.equal(f.game.isActionIntentOwner(owner, sessionGeneration, actionGeneration), true, 'pending Start remains native action owner');
+  assert.equal(metadataCalls, 0, 'background import cannot interleave before native Start commits');
+  if (cancelPreparation) { p.controller.abort(); await assert.rejects(preparing, { name: 'AbortError' }); }
+  assert.equal(f.game.isActionIntentOwner(owner, sessionGeneration, actionGeneration), true);
+  assert.equal(signal.signal.aborted, false); assert.equal(f.game.activeAbort.signal.aborted, false);
+  pending.resolve(); await starting; if (!cancelPreparation) await preparing; await f.game.lifecycleIntentTail;
+  assert.equal(starts, 1); assert.equal(rollbacks, 0); assert.equal(metadataCalls, cancelPreparation ? 0 : 1);
+  assert.equal(f.game.sessionGeneration, sessionGeneration); assert.equal(f.game.sessionActionGeneration, actionGeneration);
+  assert.equal(f.game.sessionStartRequested, true); assert.equal(f.game.activeSessionAction, 'start'); assert.equal(f.snapshot.session.state, 'countdown');
+});
+test('actual renderer parked same-app reuse retains world and glove identities without asset reload', async () => {
+  const { AeroPlayCanvasRenderer } = await import('@aerobeat/web-renderer');
+  const renderer = new AeroPlayCanvasRenderer(); const pc = renderer.playcanvas;
+  // Controlled host/graphics ports; real renderer park/unpark and real PlayCanvas entities, no app/GPU startup.
+  const app = Object.create(pc.AppBase.prototype), rig = new pc.Entity('controlled-rig'), camera = new pc.Entity('controlled-camera');
+  Object.defineProperty(app, 'graphicsDevice', { value: { canvas: {} } });
+  Object.defineProperty(app, 'scene', { value: { ambientLight: new pc.Color(.1, .2, .3), exposure: .8 } });
+  Object.defineProperty(camera, 'camera', { value: { layers: [101, 9], gammaCorrection: 1, toneMapping: 1 } });
+  rig._enabledInHierarchy = true; // Synthetic host replaces AppBase.root's enabled hierarchy.
+  const root = new pc.Entity('aero-gameplay-world'); rig.addChild(root);
+  const field = new pc.Entity('retained-track'), glove = new pc.Entity('retained-glove'); root.addChild(field); root.addChild(glove);
+  Object.assign(renderer, { app, cameraEntity: camera, hostedWorldRoot: root, gameplayGridLayer: { id: 101 },
+    hosted: { rig, parked: false, flat: null, restore: { gammaCorrection: 1, toneMapping: 1, ambient: new pc.Color(.1, .2, .3), exposure: .8 } },
+    trackRamp: { entity: field }, equipmentPools: new Map([['glove', [glove]]]) });
+  renderer.gameplayAssetLoader.preload = () => assert.fail('reuse reloaded assets');
+  renderer.detach = () => assert.fail('reuse disposed retained world');
+  renderer.parkHosted();
+  assert.equal(root.enabled, false); assert.equal(field.enabled, false); assert.equal(glove.enabled, false);
+  renderer.attachHosted({ app, camera, parent: rig });
+  assert.equal(renderer.hostedWorldRoot, root); assert.equal(renderer.trackRamp.entity, field); assert.equal(renderer.equipmentPools.get('glove')[0], glove);
+  assert.equal(root.enabled, true); assert.equal(renderer.hostedWorldReuses, 1);
+});
+function hostedReadinessFixture(xr, initialState = 'calibrating') {
+  const f = hostedPreparationFixture(xr), snapshot = f.graph.gameplay.getSnapshot(), listeners = new Set(), progress = [];
+  const setState = state => { snapshot.session.state = state; for (const listener of [...listeners]) listener(snapshot); };
+  const start = f.game.startSession.bind(f.game);
+  Object.assign(f.graph.gameplay, { subscribe(listener) { listeners.add(listener); listener(snapshot); return () => listeners.delete(listener); },
+    stop: () => setState('stopped'), setLeaseSnapshot() {} });
+  f.graph.audio = { async stop() { f.calls.push('audio-stop'); } }; f.graph.cv = { async stop() {} }; f.graph.video = { pause() {} };
+  const native = fixture({ xr }).game;
+  Object.assign(f.game, { frameTimer: 0, isConnected: true, lifecycle: 'connected', sessionActionGeneration: 1,
+    startSession: async (...args) => { await start(...args); setState(initialState); },
+    enterVr: async () => { f.game.xrPresentation = { recentred: true, generation: 1, mode: 'flow', fadeInFromMs: null }; },
+    observeEnvironmentLoad() {}, renderGameplay() { f.calls.push('native-frame'); }, equipmentModeForSession: () => 'flow', pollXrButtons() {}, updateHostedCompletion() {}, syncXrHud() {}, syncAthleteDevOverlay() {},
+    endHostedPlay: native.endHostedPlay, stop: native.stop, releaseHostedVr: native.releaseHostedVr,
+    assertConnected() {}, finishAdaptiveSong() {}, resetTestEquipmentAuthoringState() {}, detachPrivateCameraPresentation() {}, syncAuthoredTransitionPresentation() {},
+    syncContentPlayback() {}, publish() {}, videoElement: () => ({}), getSnapshot: () => snapshot, syncVrButton() {}, dispatchEvent(event) { f.calls.push(event.type); } });
+  f.graph.renderer.parkHosted = () => { f.calls.push('park'); f.game.xrPresentation = null; };
+  const run = (options = {}) => {
+    const arguments_ = [f.host, { collectionId: 'next', packageId: 'next' }, { signal: f.controller.signal, onProgress: value => progress.push(value), ...options }];
+    return xr ? f.game.playInHostedVr(...arguments_) : f.game.playInHosted(...arguments_);
+  };
+  return { ...f, snapshot, listeners, progress, setState, run, frame: () => xr ? f.game.runXrFrame(f.graph, f.game.xrPresentation) : f.game.runHostedFlatFrame(f.graph, 1) };
+}
+for (const xr of [false, true]) {
+  test(`native ${xr ? 'XR' : 'flat'} hosted default still resolves at calibrating Start commit`, async () => {
+    const f = hostedReadinessFixture(xr); await f.run();
+    assert.equal(f.snapshot.session.state, 'calibrating'); assert.equal(f.listeners.size, 0); assert.ok(!f.calls.includes('park'));
+  });
+  for (const ready of ['countdown', 'playing']) test(`native ${xr ? 'XR' : 'flat'} awaitReady waits existing ${ready} while calibration frames continue`, async () => {
+    const f = hostedReadinessFixture(xr); let resolved = false;
+    const starting = f.run({ awaitReady: true }).then(() => { resolved = true; }); await turn();
+    assert.equal(resolved, false); assert.equal(f.listeners.size, 1); assert.equal(f.snapshot.session.state, 'calibrating');
+    assert.equal((f.game.hostedVr ?? f.game.hostedFlat).preparing, false, 'Start committed; existing native calibration frames must not be suppressed');
+    f.frame(); assert.ok(f.calls.includes('native-frame'));
+    f.setState(ready); await starting;
+    assert.equal(f.listeners.size, 0); assert.deepEqual(f.progress.filter(value => value.phase === 'body-readiness').map(value => value.state), ['calibrating', ready]);
+    assert.ok(!f.calls.includes('park'));
+  });
+  test(`native ${xr ? 'XR' : 'flat'} awaitReady abort stops and parks its still-calibrating host before rejecting`, async () => {
+    const f = hostedReadinessFixture(xr), starting = f.run({ awaitReady: true }); await turn();
+    f.controller.abort(); await assert.rejects(starting, { name: 'AbortError' });
+    assert.equal(f.listeners.size, 0); assert.equal(f.snapshot.session.state, 'stopped'); assert.equal(f.game.sessionStartRequested, false);
+    assert.equal(f.game.hostedVr ?? f.game.hostedFlat, null); assert.ok(f.calls.includes('audio-stop')); assert.equal(f.calls.filter(value => value === 'park').length, 1);
+    const count = f.progress.length; f.setState('countdown'); assert.equal(f.progress.length, count, 'no late progress after abort');
+  });
+  test(`native ${xr ? 'XR' : 'flat'} stale awaitReady abort cannot stop or park replacement host`, async () => {
+    const f = hostedReadinessFixture(xr), starting = f.run({ awaitReady: true }); await turn();
+    const replacement = { app: {}, camera: {} }; f.game[xr ? 'hostedVr' : 'hostedFlat'] = replacement;
+    f.controller.abort(); await assert.rejects(starting, { name: 'AbortError' });
+    assert.equal(f.game[xr ? 'hostedVr' : 'hostedFlat'], replacement); assert.equal(f.listeners.size, 0);
+    assert.ok(!f.calls.includes('audio-stop')); assert.ok(!f.calls.includes('park'));
+  });
+  for (const token of ['sessionGeneration', 'sessionActionGeneration']) test(`native ${xr ? 'XR' : 'flat'} stale readiness cannot tear down newer ${token} in the same host`, async () => {
+    const f = hostedReadinessFixture(xr), starting = f.run({ awaitReady: true }); await turn();
+    const owner = f.game.hostedVr ?? f.game.hostedFlat; f.game[token] += 1; f.setState('countdown');
+    await assert.rejects(starting, { name: 'AbortError' }); assert.equal(f.listeners.size, 0);
+    assert.equal(f.game.hostedVr ?? f.game.hostedFlat, owner); assert.equal(f.game.sessionStartRequested, true);
+    assert.ok(!f.calls.includes('audio-stop')); assert.ok(!f.calls.includes('park'));
+  });
+  test(`native ${xr ? 'XR' : 'flat'} old readiness abort preserves successor action in the same host`, async () => {
+    const f = hostedReadinessFixture(xr), starting = f.run({ awaitReady: true }); await turn();
+    const owner = f.game.hostedVr ?? f.game.hostedFlat; f.game.sessionGeneration += 1; f.controller.abort();
+    await assert.rejects(starting, { name: 'AbortError' }); assert.equal(f.listeners.size, 0);
+    assert.equal(f.game.hostedVr ?? f.game.hostedFlat, owner); assert.ok(!f.calls.includes('audio-stop')); assert.ok(!f.calls.includes('park'));
+  });
+  test(`native ${xr ? 'XR' : 'flat'} awaitReady handles synchronous ready subscription without retaining listener`, async () => {
+    const f = hostedReadinessFixture(xr, 'countdown'); await f.run({ awaitReady: true }); assert.equal(f.listeners.size, 0);
+  });
+  test(`native ${xr ? 'XR' : 'flat'} awaitReady abort during synchronous progress removes its subscription`, async () => {
+    const f = hostedReadinessFixture(xr, 'countdown');
+    await assert.rejects(f.run({ awaitReady: true, onProgress(value) { if (value.phase === 'body-readiness') f.controller.abort(); } }), { name: 'AbortError' });
+    assert.equal(f.listeners.size, 0); assert.equal(f.game.hostedVr ?? f.game.hostedFlat, null); assert.ok(f.calls.includes('park'));
+  });
+  test(`native ${xr ? 'XR' : 'flat'} awaitReady honors cancellation before its ready continuation returns`, async () => {
+    const f = hostedReadinessFixture(xr), starting = f.run({ awaitReady: true }); await turn();
+    f.setState('countdown'); f.controller.abort(); await assert.rejects(starting, { name: 'AbortError' });
+    assert.equal(f.listeners.size, 0); assert.ok(f.calls.includes('park'));
+  });
+  test(`native ${xr ? 'XR' : 'flat'} readiness notification cannot resolve or end a replacement owner`, async () => {
+    const f = hostedReadinessFixture(xr), starting = f.run({ awaitReady: true }); await turn();
+    const replacement = {}; f.game[xr ? 'hostedVr' : 'hostedFlat'] = replacement; f.setState('countdown');
+    await assert.rejects(starting, { name: 'AbortError' }); assert.equal(f.listeners.size, 0);
+    assert.equal(f.game[xr ? 'hostedVr' : 'hostedFlat'], replacement); assert.ok(!f.calls.includes('park')); assert.ok(!f.calls.includes('audio-stop'));
+  });
+  test(`native ${xr ? 'XR' : 'flat'} awaitReady rejects native stop instead of claiming tracking readiness`, async () => {
+    const f = hostedReadinessFixture(xr), starting = f.run({ awaitReady: true }); await turn();
+    f.setState('stopped'); await assert.rejects(starting, /hosted_start_not_ready: stopped/);
+    assert.equal(f.listeners.size, 0); assert.equal(f.game.hostedVr ?? f.game.hostedFlat, null); assert.ok(f.calls.includes('park'));
+  });
+}
+for (const xr of [false, true]) {
+  test(`native ${xr ? 'XR' : 'flat'} concurrent end callers await the same pending stop and park`, async () => {
+    const f = fixture({ xr }), stop = deferred(); let stops = 0, secondDone = false;
+    f.game.stop = () => { stops++; return stop.promise; };
+    const first = f.game.endHostedPlay('host'), shared = f.game.endHostedPlay('host'); assert.equal(shared, first);
+    const second = shared.then(() => { secondDone = true; });
+    try {
+      await turn(); assert.equal(secondDone, false, 'a navigation caller cannot finish while signal cleanup still waits for stop');
+      assert.equal(stops, 1); assert.ok(!f.events.includes('park'));
+    } finally { stop.resolve(); await Promise.all([first, second]); }
+    assert.equal(f.events.filter(value => value === 'park').length, 1); assert.equal(ended(f).length, 1);
+    assert.ok(f.events.indexOf('park') < f.events.indexOf(ended(f)[0])); assert.equal(f.game.hostedPlayEnding, false);
+  });
+  test(`native ${xr ? 'XR' : 'flat'} concurrent end callers both receive stop failure after owned park`, async () => {
+    const f = fixture({ xr }), stop = deferred(); f.game.stop = () => stop.promise;
+    const first = f.game.endHostedPlay('host'), second = f.game.endHostedPlay('host');
+    const results = Promise.allSettled([first, second]); await turn(); assert.ok(!f.events.includes('park'));
+    const error = new Error('owned-stop-failed'); stop.reject(error);
+    const settled = await results; assert.deepEqual(settled.map(value => value.status), ['rejected', 'rejected']);
+    assert.ok(settled.every(value => value.reason === error)); assert.equal(f.events.filter(value => value === 'park').length, 1);
+    assert.equal(f.game.hostedPlayEnding, false); assert.equal(f.game.hostedPlayEndPromise, null);
+  });
+  test(`native ${xr ? 'XR' : 'flat'} pending end cannot release or park a replacement owner`, async () => {
+    const f = fixture({ xr }), stop = deferred(); f.game.stop = () => stop.promise;
+    const first = f.game.endHostedPlay('host'), joined = f.game.endHostedPlay('host'); await turn();
+    const replacement = { ...f.host }; f.game[xr ? 'hostedVr' : 'hostedFlat'] = replacement;
+    stop.resolve(); await Promise.all([first, joined]);
+    assert.equal(f.game[xr ? 'hostedVr' : 'hostedFlat'], replacement); assert.ok(!f.events.includes('park')); assert.equal(ended(f).length, 0);
+  });
+}
+test('awaitReady observes the actual gameplay coordinator calibrating to countdown, without a new readiness condition', async () => {
+  const { createAeroGameplaySessionCoordinator } = await import('@aerobeat/web-gameplay');
+  const coordinator = createAeroGameplaySessionCoordinator({ sessionId: 'native-await-ready' });
+  const hash = value => ({ schema: 'aerobeat/content_hash', version: 1, algorithm: 'sha256', value: value.repeat(64) });
+  coordinator.configureContent({ packageId: 'song', selectedVariant: { variantId: 'flow', chartId: 'flow-chart', mode: 'flow', rulesetId: 'flow_colliders_v1', recipeId: null, ranked: false, localOnly: true, modifierIds: [], mapHash: hash('a'), scoreIdentityHash: hash('b') }, resolvedEvents: [] });
+  coordinator.requestStart(0); assert.equal(coordinator.getSnapshot().session.state, 'calibrating');
+  const f = hostedReadinessFixture(false), owner = {}; f.graph.gameplay = coordinator; f.game.hostedFlat = owner;
+  const states = []; const waiting = f.game.awaitHostedGameplayReady(f.graph, 1, owner, { signal: f.controller.signal, onProgress: value => states.push(value.state) });
+  coordinator.advance({ timestampMs: 1, clock: { positionSeconds: 0, contextTimeSeconds: 0, playing: false }, input: {
+    sourceIdentity: 'camera', calibration: { calibrationId: 'cal', readiness: 'countdown' }, tracking: { gameplayPaused: false, freshCalibrationRequired: false }, countdownFrozen: false, latestEvidence: null, straightQualifications: [] } });
+  // Existing native input loop requests the already-calibrated countdown; the observer never does.
+  assert.equal(coordinator.requestStart(1).accepted, true);
+  await waiting; assert.deepEqual(states, ['calibrating', 'countdown']); coordinator.destroy();
 });

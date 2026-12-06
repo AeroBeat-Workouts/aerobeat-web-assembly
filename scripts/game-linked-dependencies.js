@@ -7,7 +7,7 @@
  * fourteen `@aerobeat/web-*` linked packages, so their inventory checks
  * exclude exactly these names and still reject any other dependency.
  */
-export const menuThemeDependencyNames = Object.freeze(["@aerobeat/theme-frutiger-aero", "@aerobeat/theme-frutiger-aqua", "@aerobeat/web-api", "@aerobeat/web-vendor-cognito"]);
+export const menuThemeDependencyNames = Object.freeze(["@aerobeat/theme-frutiger-aero", "@aerobeat/theme-frutiger-aqua", "@aerobeat/theme-new-years", "@aerobeat/theme-winter-holidays", "@aerobeat/web-api", "@aerobeat/web-vendor-cognito"]);
 
 /**
  * Return the assembly dependency entries that belong to the game builds.

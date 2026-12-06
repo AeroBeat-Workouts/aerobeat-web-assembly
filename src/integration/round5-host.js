@@ -3,8 +3,12 @@
 import { createKit } from '../menu/kit/index.js';
 
 /** A replaceable screen host on the existing menu world. */
-export function createRound5Host({ menu, pc, makeKit = createKit }) {
-  let kit = null, screen = null, route = null, disposed = false;
+export function createRound5Host({ menu, pc, makeKit = createKit, makeSharedKit = makeKit,
+  sharedRoutes = ['home', 'preview', 'search', 'settings', 'account', 'options', 'more', 'privacy', 'themes', 'paused', 'between'] }) {
+  // Register a migrated route only when its actual renderer binding is installed.
+  // App ownership may defer that binding; never put an old renderer inside a new frame.
+  const shared = new Set(sharedRoutes);
+  let kit = null, kitFactory = null, screen = null, route = null, disposed = false;
   const saved = new Map();
   function suppressStock() {
     if (!screen || disposed) return;
@@ -40,7 +44,11 @@ export function createRound5Host({ menu, pc, makeKit = createKit }) {
     show(id, build) {
       if (disposed) return;
       screen?.remove();
-      kit ??= makeKit(menu, pc);
+      const factory = shared.has(id) ? makeSharedKit : makeKit;
+      // One live kit. Retire the prior supplier before crossing the migration seam.
+      if (kit && kitFactory !== factory) { kit.dispose(); kit = null; }
+      kitFactory = factory;
+      kit ??= factory(menu, pc);
       kit.clear();
       route = id; screen = build(kit);
       suppressStock(); screen.reveal({ delay: 0.15 });

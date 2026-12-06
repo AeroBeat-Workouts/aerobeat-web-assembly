@@ -3,8 +3,8 @@
 //
 //   Library   A "My Music" item opens the glass kit: Songs, Add song, My playlists, Shared with me.
 //             The renderer is constructed lazily by the app on the shared Friends kit host.
-//             Free athletes get Shared with me only (the rest locked with Premium); guests see
-//             the item locked.
+//             Signed-in athletes can play their own and shared music; guests see a Sign in note.
+//             Adding, creating, sharing and retrying are free for signed-in athletes.
 //   Songs     A library song is an API song: provider "upload", mapId = the file's SHA-256. It plays
 //             like any API playlist song (api-content.js prepare: package, then GET …/audio).
 //   Add song  Flat only (VR says "Add songs from a browser"): a small DOM overlay. A file is hashed
@@ -37,7 +37,6 @@ const MIME_EXT = /** @type {Record<string, string>} */ ({ "audio/mpeg": "mp3", "
 
 /** @param {unknown} v @returns {Record<string, unknown>} */
 const obj = (v) => (v && typeof v === "object" ? /** @type {Record<string, unknown>} */ (v) : {});
-const premium = (/** @type {string | null} */ tier) => tier === "paid" || tier === "admin";
 const plural = (/** @type {number} */ n, /** @type {string} */ word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** The API's file extension for a file (its name first, then its type), or null. @param {{name: string, type?: string}} file */
@@ -90,8 +89,7 @@ export const songsPlaylist = (view) => toMusicPlaylist({ id: "my-music-songs", t
  * @returns {PlaceItem}
  */
 export function libraryItem(tier, view) {
-  if (tier === null) return { title: "My Music", sub: "Sign in", mm: "locked", locked: true };
-  if (!premium(tier)) return { title: "My Music", sub: "Shared with me", mm: "open" };
+  if (tier === null) return { title: "My Music", sub: "Sign in", mm: "open" };
   return { title: "My Music", sub: plural(readySongs(view).length, "song"), mm: "open" };
 }
 
@@ -190,14 +188,19 @@ const OVERLAY_CSS = `
  *   createRenderer: (callbacks: Omit<import('./my-music-kit.js').MusicKitOptions, 'host'>) => Pick<ReturnType<typeof import('./my-music-kit.js').createMusicKit>, 'show' | 'refresh' | 'close' | 'open' | 'tab'>,
  *   learnCopyright: () => void, play: (playlist: CatalogPlaylist, xr: boolean) => void, onChange?: () => void, fetch?: typeof fetch, document?: Document}} o
  */
-export function createMyMusic({ request, say, getMenu, tier, createRenderer, learnCopyright, play, onChange = () => {}, fetch: fetchImpl = globalThis.fetch.bind(globalThis), document: doc = globalThis.document }) {
+export function createMyMusic({ request: accountRequest, say, getMenu, tier, createRenderer, learnCopyright, play, onChange = () => {}, fetch: fetchImpl = globalThis.fetch.bind(globalThis), document: doc = globalThis.document }) {
+  /** Every private request rechecks identity, including submits/polls after sign-out. @type {Request} */
+  const request = (path, options) => {
+    if (tier() === null) return Promise.reject(new Error("Sign in to use My Music (Settings → Sign in)."));
+    return accountRequest(path, options);
+  };
   const state = { view: /** @type {MusicView | null} */ (null), progress: "", busy: false, error: "" };
   const xrActive = () => Boolean(getMenu()?.xr?.active);
   /** @type {ReturnType<typeof createRenderer> | null} */
   let renderer = null;
   async function draw() { renderer?.refresh(); onChange(); }
   const browserAction = (/** @type {() => void} */ action) => {
-    if (!premium(tier())) { say("Your own songs and playlists are part of AeroBeat Premium."); return; }
+    if (tier() === null) { say("Sign in to use My Music (Settings → Sign in)."); return; }
     if (xrActive()) { say("Do this from a browser."); return; }
     action();
   };
@@ -205,18 +208,25 @@ export function createMyMusic({ request, say, getMenu, tier, createRenderer, lea
     return (renderer ??= createRenderer({
       getView: () => state.view, getTier: tier, isXr: xrActive,
       onAdd: () => browserAction(openAdd), onNewPlaylist: () => browserAction(openNewPlaylist),
-      onShare: (p) => browserAction(() => openShare(p.id)),
+      onShare: (p) => browserAction(() => {
+        const found = state.view?.playlists.find((x) => x.id === p.id && x.owner === p.owner);
+        if (found) openShare(found.id, found.owner);
+      }),
       onPlaySong: (s) => {
         const song = readySongs(state.view).find((x) => x.sha === s.sha);
-        if (!premium(tier()) || !song) return;
+        if (tier() === null || !song) return;
         playMusic(toMusicPlaylist({ id: `my-music-${song.sha}`, title: song.title, songs: [{ provider: song.provider, mapId: song.mapId }] }, state.view?.songs ?? []));
       },
       onPlayPlaylist: (p, { shared }) => {
-        const list = shared ? state.view?.sharedWithMe : premium(tier()) ? state.view?.playlists : [];
+        if (tier() === null) return;
+        const list = shared ? state.view?.sharedWithMe : state.view?.playlists;
         const found = list?.find((x) => x.id === p.id && x.owner === p.owner);
         if (found) playMusic(toMusicPlaylist(found, state.view?.songs ?? []));
       },
-      onRetry: (s) => { if (premium(tier()) && s.sha) void retry(s.sha); },
+      onRetry: (s) => {
+        const found = state.view?.songs.find((x) => x.sha === s.sha && x.sha && !x.removed && x.state !== "removed");
+        if (tier() !== null && found) void retry(found.sha);
+      },
       onLearnCopyright: learnCopyright,
       onClose: () => { closeOverlay(); void getMenu()?.goTo({ id: "library" }); }
     }));
@@ -243,8 +253,8 @@ export function createMyMusic({ request, say, getMenu, tier, createRenderer, lea
   function onItem(item) {
     const d = obj(item.data), mm = typeof d.mm === "string" ? d.mm : "";
     if (!mm) return false;
-    if (mm === "locked" || tier() === null) { say(tier() === null ? "Sign in to use My Music (Settings → Sign in)." : `${String(d.title)} is part of AeroBeat Premium.`); return true; }
-    if (mm === "open") { ensureRenderer().show("songs"); void refresh(); return true; }
+    if (tier() === null) { say("Sign in to use My Music (Settings → Sign in)."); return true; }
+    if (mm === "open" || mm === "locked") { ensureRenderer().show("songs"); void refresh(); return true; }
     return false;
   }
 
@@ -304,7 +314,7 @@ export function createMyMusic({ request, say, getMenu, tier, createRenderer, lea
     update();
     c.addEventListener("submit", (event) => {
       event.preventDefault();
-      if (add.disabled) return;
+      if (tier() === null || add.disabled) return;
       state.busy = true; state.error = ""; update();
       const f = file.files?.[0] ?? null;
       void (async () => {
@@ -344,6 +354,7 @@ export function createMyMusic({ request, say, getMenu, tier, createRenderer, lea
     const again = /** @type {HTMLButtonElement} */ (el(/** @type {HTMLElement} */ (form.querySelector(".mm-row")), "button", { type: "button", "data-mm": "retry" }, "Try again"));
     form.querySelector(".mm-row")?.prepend(again);
     again.addEventListener("click", () => {
+      if (tier() === null || !state.view?.songs.some((s) => s.sha === song.sha && !s.removed && s.state !== "removed")) return;
       again.disabled = true; state.busy = true;
       void (async () => {
         try { await retrySong({ request, sha: song.sha }); progress(line, "Making your maps…"); await waitAndShow((s) => s.sha === song.sha, line, form); }
@@ -366,11 +377,13 @@ export function createMyMusic({ request, say, getMenu, tier, createRenderer, lea
     const update = () => { ok.disabled = state.busy || !title.value.trim() || !boxes.some((b) => b.checked); };
     title.addEventListener("input", update); for (const b of boxes) b.addEventListener("change", update); update();
     c.addEventListener("submit", (event) => {
-      event.preventDefault(); if (ok.disabled) return;
+      event.preventDefault(); if (tier() === null || ok.disabled) return;
       state.busy = true; update();
       void (async () => {
         try {
-          await request("/v1/music/playlists", { method: "POST", body: { title: title.value.trim(), songs: boxes.filter((b) => b.checked).map((b) => ({ provider: "upload", mapId: b.value })) } });
+          const selected = boxes.filter((b) => b.checked), current = readySongs(state.view);
+          if (selected.some((b) => !current.some((s) => s.sha === b.value))) throw new Error("A selected song is no longer ready in your library.");
+          await request("/v1/music/playlists", { method: "POST", body: { title: title.value.trim(), songs: selected.map((b) => ({ provider: "upload", mapId: b.value })) } });
           await refresh();
           progress(line, `Created ${title.value.trim()}.`);
           closeOverlay(); renderer?.show("playlists");
@@ -380,8 +393,9 @@ export function createMyMusic({ request, say, getMenu, tier, createRenderer, lea
     });
   }
 
-  function openShare(/** @type {string} */ id) {
-    const playlist = state.view?.playlists.find((p) => p.id === id);
+  function openShare(/** @type {string} */ id, /** @type {string} */ owner) {
+    const playlist = state.view?.playlists.find((p) => p.id === id && p.owner === owner);
+    if (tier() === null || !playlist) return;
     const c = card(`Share ${playlist?.title ?? "playlist"}`);
     const list = el(c, "div", { class: "mm-list", "data-mm": "friends" }, "Loading friends…");
     const line = el(c, "p", { class: "mm-progress", role: "status", "data-mm": "progress" });
@@ -400,7 +414,7 @@ export function createMyMusic({ request, say, getMenu, tier, createRenderer, lea
       } catch (error) { list.textContent = error instanceof Error ? error.message : String(error); }
     })();
     c.addEventListener("submit", (event) => {
-      event.preventDefault(); if (ok.disabled || !playlist) return;
+      event.preventDefault(); if (tier() === null || ok.disabled || !state.view?.playlists.some((p) => p.id === id && p.owner === owner)) return;
       ok.disabled = true;
       void (async () => {
         try {

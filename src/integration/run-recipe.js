@@ -1,0 +1,60 @@
+// @ts-check
+
+/** @typedef {{mode: 'flow'|'boxing'|'mixed', lane: 'off'|'90'|'360', knees?: boolean}} PreviewChoices */
+/** @typedef {Readonly<{musicalVariants: Readonly<{profile: 'selected-v1', mode: PreviewChoices['mode'], lane: PreviewChoices['lane'], knees: boolean}>}>} RunRecipe */
+/** @typedef {Readonly<{packageId: string, mode: null|'mixed', direction: null|'lane-turns'|'full-circle'}>} AuthoredSelection */
+/** @typedef {{packageId?: string}|null|undefined} PreparedSelection */
+/** @typedef {{setAuthoredTransitionSelection?: (selection: AuthoredSelection|null) => Promise<AuthoredSelection|null>}} AuthoredGame */
+
+/** Copy only the three independent Preview axes, synchronously before any run await.
+ * @param {PreviewChoices} choices @returns {RunRecipe}
+ */
+export function createRunRecipe(choices) {
+  if (!choices || !['flow', 'boxing', 'mixed'].includes(choices.mode) || !['off', '90', '360'].includes(choices.lane) || (choices.knees !== undefined && typeof choices.knees !== 'boolean')) throw new TypeError('Invalid run recipe axes');
+  return Object.freeze({ musicalVariants: Object.freeze({ profile: 'selected-v1', mode: choices.mode, lane: choices.lane, knees: choices.knees ?? true }) });
+}
+
+/** Validate without copying: both prepare paths must retain the owning run's snapshot.
+ * @param {RunRecipe} recipe
+ */
+function variants(recipe) {
+  const value = recipe?.musicalVariants;
+  if (!value || value.profile !== 'selected-v1' || !['flow', 'boxing', 'mixed'].includes(value.mode) || !['off', '90', '360'].includes(value.lane) || typeof value.knees !== 'boolean') throw new TypeError('Invalid run recipe snapshot');
+  return value;
+}
+
+/** Baseline Flow/Boxing + lanes Off stays on the ordinary guest path, for either
+ * native knee toggle. Only Mixed or authored lanes requests the API extension.
+ * @param {RunRecipe} recipe @returns {RunRecipe|undefined}
+ */
+export function selectedApiRecipe(recipe) {
+  const value = variants(recipe);
+  return value.mode === 'mixed' || value.lane !== 'off' ? recipe : undefined;
+}
+
+/** Map the same run recipe to its genuine prepared package, never a provider id.
+ * Native gameplay mode and knees remain the host's existing setup responsibility.
+ * @param {RunRecipe} recipe @param {PreparedSelection} prepared @returns {AuthoredSelection|null}
+ */
+export function authoredSelectionForRun(recipe, prepared) {
+  const value = variants(recipe);
+  if (selectedApiRecipe(recipe) === undefined) return null;
+  const packageId = prepared?.packageId;
+  if (typeof packageId !== 'string' || !packageId.trim() || packageId.length > 512) throw new Error('Selected workout requires a prepared packageId');
+  return Object.freeze({ packageId, mode: value.mode === 'mixed' ? 'mixed' : null,
+    direction: value.lane === '90' ? 'lane-turns' : value.lane === '360' ? 'full-circle' : null });
+}
+
+/** Bind the incoming package before normal hosted Play activates/validates it.
+ * The current snapshot can still describe the outgoing package: do not pre-gate
+ * against it. Baseline clears stale selection; never swallow native errors.
+ * @param {AuthoredGame} game @param {RunRecipe} recipe @param {PreparedSelection} prepared
+ * @returns {Promise<AuthoredSelection|null>}
+ */
+export async function applyRunAuthoredSelection(game, recipe, prepared) {
+  const selection = authoredSelectionForRun(recipe, prepared);
+  if (typeof game?.setAuthoredTransitionSelection !== 'function') throw new Error('Native authored selection is unsupported');
+  const result = await game.setAuthoredTransitionSelection(selection);
+  if (selection === null ? result !== null : !result || result.packageId !== selection.packageId || result.mode !== selection.mode || result.direction !== selection.direction) throw new Error('Native authored selection was not applied');
+  return selection;
+}

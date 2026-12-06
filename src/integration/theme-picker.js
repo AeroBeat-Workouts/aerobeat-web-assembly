@@ -6,7 +6,8 @@
 // isThemePickerTier, resolveTheme and themeCatalogProblems come from there; this module adds only
 // the host's storage and Settings helpers. resolveTheme: home and menus show a paid athlete's
 // personal theme (free and guests: the default); playing a playlist shows the playlist's theme
-// (paid athletes can turn that off per playlist; the toggle UI is not built yet, so it is on).
+// (paid athletes can turn that off per playlist). Guest/free starts ignore cached overrides:
+// defined playlist themes apply automatically; without one, the current running world is kept.
 // Catalog previewUrl: theme-previews/<id>.jpg, 640x360 home shots committed under
 // src/integration/theme-previews/ and shipped next to the page (the pinned theme packages have no
 // manifest preview yet; replace them with the theme's own `preview` when its pin carries one).
@@ -52,21 +53,20 @@ export function saveAthleteThemeId(storage, { tier, themeId, catalog }) {
 }
 
 /**
- * The Settings place: one item per catalog theme. Picker tiers see "Current theme" / "Switch
- * theme"; guests and free athletes see every theme locked ("Premium").
+ * The Settings place: every catalog theme is available to view for every tier.
+ * Switching is admitted separately by saveAthleteThemeId and the host's Switch action.
  * @param {{catalog: ThemeCatalog, tier: string | null, currentId: string}} input
  * @returns {{title: string, lines: string[], items: {title: string, sub: string, action: "theme", themeId: string, locked: boolean}[]}}
  */
 export function settingsPlaceSpec({ catalog, tier, currentId }) {
-  const picker = isThemePickerTier(tier);
   const current = catalog.themes.find((t) => t.id === currentId);
   return {
     title: "Settings",
     lines: ["Theme", current?.name ?? currentId],
     items: catalog.themes.map((t) => ({
       title: t.name,
-      sub: !picker ? "Premium" : t.id === currentId ? "Current theme" : "Switch theme",
-      action: "theme", themeId: t.id, locked: !picker
+      sub: t.id === currentId ? "Current theme" : "View theme",
+      action: "theme", themeId: t.id, locked: false
     }))
   };
 }

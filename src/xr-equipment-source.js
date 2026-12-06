@@ -146,7 +146,8 @@ function judgeGrip(mode, grip, calibration) {
  *   scale?: number,
  *   head?: unknown,
  *   depth?: boolean,
- *   readiness?: "countdown"|"ready"
+ *   readiness?: "countdown"|"ready",
+ *   activeHand?: "left"|"right"|null
  * }>} options
  */
 export function xrEquipmentFrame(options) {
@@ -155,8 +156,10 @@ export function xrEquipmentFrame(options) {
   if (!identity || !Number.isSafeInteger(identity.frameSequence) || identity.frameSequence < 1 || !finite(identity.timestampMs) || identity.timestampMs < 0 || typeof identity.sourceIdentity !== "string" || typeof identity.calibrationId !== "string") throw new TypeError("xr_evidence_identity_invalid");
   const calibration = options.calibration ?? createXrCalibration();
   const scale = options.scale ?? (mode === "flow" ? xrSaberScale(calibration) : DEFAULT_SCALE[mode]);
-  if (!isGripPose(grips?.left) || !isGripPose(grips?.right)) return null;
-  const hands = /** @type {const} */ (["left", "right"]).map((hand) => Object.freeze({ role: /** @type {"left_wrist"|"right_wrist"} */ (`${hand}_wrist`), ...judgeGrip(mode, /** @type {XrGripPose} */ (grips[hand]), calibration) }));
+  if (options.activeHand !== undefined && options.activeHand !== null && options.activeHand !== "left" && options.activeHand !== "right") throw new TypeError("xr_active_hand_invalid");
+  const selectedHands = options.activeHand ? [options.activeHand] : /** @type {const} */ (["left", "right"]);
+  if (selectedHands.some((hand) => !isGripPose(grips?.[hand]))) return null;
+  const hands = selectedHands.map((hand) => Object.freeze({ role: /** @type {"left_wrist"|"right_wrist"} */ (`${hand}_wrist`), ...judgeGrip(mode, /** @type {XrGripPose} */ (grips[hand]), calibration) }));
   const anchors = Object.freeze(hands.map(({ role, point }) => {
     const x = (point.x + 0.5) / 4; const y = (2.5 - point.y) / 3;
     const onGrid = x >= 0 && x <= 1 && y >= 0 && y <= 1;
@@ -184,7 +187,7 @@ export function xrEquipmentFrame(options) {
     geometryIdentity: mode === "flow" ? saberCapsuleGeometry.identity : gloveObbGeometry.identity,
     configIdentity
   })));
-  return Object.freeze({ input, equipmentPoses, judgeDepth: Object.freeze({ left: hands[0].point.z, right: hands[1].point.z }) });
+  return Object.freeze({ input, equipmentPoses, judgeDepth: Object.freeze({ left: hands.find((hand) => hand.role === "left_wrist")?.point.z ?? 0, right: hands.find((hand) => hand.role === "right_wrist")?.point.z ?? 0 }) });
 }
 
 /**
@@ -250,8 +253,22 @@ export function xrRenderEquipmentPoses(frame) {
  * is their midpoint.
  * @param {Readonly<{left: unknown, right: unknown}>} grips
  * @param {Readonly<{position: XrVector3}>|null} head
+ * @param {{activeHand?: "left"|"right"|null,seated?:boolean}} [options]
  */
-export function xrTposeCalibration(grips, head) {
+export function xrTposeCalibration(grips, head, options = {}) {
+  if (options.activeHand === "left" || options.activeHand === "right") {
+    const grip = grips?.[options.activeHand];
+    if (!isGripPose(grip) || !head?.position || ![head.position.x, head.position.y, head.position.z].every(finite)) return null;
+    const point = /** @type {XrGripPose} */ (grip).position;
+    const side = options.activeHand === "left" ? -1 : 1;
+    const dx = (point.x - head.position.x) * side, dz = (point.z - head.position.z) * side;
+    const halfSpan = Math.hypot(dx, dz);
+    // Infer grid extent from the one measured extended arm, never a second pose.
+    if (halfSpan < 0.4 || halfSpan > 1.2 || point.y > head.position.y + 0.05 || point.y < head.position.y - 0.6) return null;
+    const facingYawRad = Math.atan2(-dz, dx);
+    const forward = { x: -Math.sin(facingYawRad), z: -Math.cos(facingYawRad) };
+    return createXrCalibration({ shoulderHeightM: point.y, armSpanM: halfSpan * 2, facingYawRad, bodyCentreM: { x: head.position.x - forward.x * xrEyesAheadOfShouldersM, z: head.position.z - forward.z * xrEyesAheadOfShouldersM } });
+  }
   if (!isGripPose(grips?.left) || !isGripPose(grips?.right)) return null;
   const l = /** @type {XrGripPose} */ (grips.left).position; const r = /** @type {XrGripPose} */ (grips.right).position;
   const dx = r.x - l.x; const dz = r.z - l.z; const span = Math.hypot(dx, dz);
@@ -267,7 +284,7 @@ export function xrTposeCalibration(grips, head) {
   // times the Drillis & Contini ratio 0.818 / 0.936, the body centre under the head and just behind
   // the eyes, and the arm reach as each grip's distance from its own shoulder joint. The controllers
   // still give the facing; their height and midpoint no longer move the targets.
-  const shoulderHeightM = headPosition.y * xrShoulderToEyeRatio;
+  const shoulderHeightM = options.seated === true ? shoulder : headPosition.y * xrShoulderToEyeRatio;
   const forward = { x: -Math.sin(facingYawRad), z: -Math.cos(facingYawRad) }, right = { x: Math.cos(facingYawRad), z: -Math.sin(facingYawRad) };
   const bodyCentreM = { x: headPosition.x - forward.x * xrEyesAheadOfShouldersM, z: headPosition.z - forward.z * xrEyesAheadOfShouldersM };
   const reach = (/** @type {XrVector3} */ grip, /** @type {number} */ side) => Math.hypot(grip.x - (bodyCentreM.x + right.x * side * xrHalfShoulderWidthM), grip.y - shoulderHeightM, grip.z - (bodyCentreM.z + right.z * side * xrHalfShoulderWidthM));

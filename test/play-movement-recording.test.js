@@ -18,6 +18,9 @@ function inspect(recorder) {
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { buildAbJudgementCapture } from "../src/ab-judgement-capture.js";
+import { authoredContentAt, authoredFrameSongMs } from "../src/authored-transition-runtime.js";
+import { authoredTransitionStateAt } from "../src/authored-transition-timeline.js";
+import { workoutEquipmentPosesMatch } from "../src/workout-modifiers.js";
 
 const identity = { schema: "aerobeat/equipment_config_identity", version: 1, algorithm: "sha256", value: "a".repeat(64) };
 const poses = () => ["left_wrist", "right_wrist"].map((role, i) => ({ role, mode: "flow", geometryIdentity: "aerobeat/saber_capsule_v1", configIdentity: identity, anchor: { x: i + .5, y: .75, z: 0 }, scale: 2, orientation: { x: 0, y: 0, z: 0, w: 1 } }));
@@ -112,6 +115,8 @@ test("capture failures are explicit and never escape into gameplay", () => {
 // implementation. Device/render services are fixtures; this is source-only proof.
 const assemblySource = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
 const lifecycleSource = assemblySource.slice(assemblySource.indexOf("  beginPlayMovementRecording(graph) {"), assemblySource.indexOf("  stopFrameLoop() {"));
+const authoredSessionSource = assemblySource.slice(assemblySource.indexOf("  authoredTransitionsForContent() {"), assemblySource.indexOf("  authoredXrCalibrationForFrame("));
+const kneeBindingSource = assemblySource.slice(assemblySource.indexOf("  preparedKneeForContent("), assemblySource.indexOf("  async composeSelectedKneeContent("));
 function lifecycleFixture(initialState = "calibrating") {
   let now = 0, input = frame().input, raw = frame().rawPose, model = { calibrationId: "initial" }, modelReads = 0;
   let session = { state: initialState, purpose: "play", timestampMs: 0 }, safety = { ready: false };
@@ -137,8 +142,9 @@ function lifecycleFixture(initialState = "calibrating") {
       requestStart: () => { if (safety.ready) session = { ...session, state: "countdown" }; }
     }
   };
-  const Owner = runInNewContext(`(class { ${lifecycleSource} })`, {
+  const Owner = runInNewContext(`(class { ${authoredSessionSource} ${kneeBindingSource} ${lifecycleSource} })`, {
     createPlayMovementRecorder, buildAbJudgementCapture,
+    authoredContentAt, authoredFrameSongMs, authoredTransitionStateAt, workoutEquipmentPosesMatch,
     appMetadata: { packageVersion: "test", buildStamp: "test" },
     getGameSetupSnapshot: () => ({}), performance: { now: () => now },
     audioClockAlignedWithGameplay: () => true,

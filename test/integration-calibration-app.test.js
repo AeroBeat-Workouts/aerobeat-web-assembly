@@ -1,0 +1,204 @@
+// @ts-check
+// Focused tests execute the actual app hook functions, not a second onboarding
+// implementation. Native boundary stubs observe requests; they do NOT prove CV/XR.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
+import { isBodyMetricsProfile } from "@aerobeat/web-input";
+import { isXrBodyMetrics } from "../src/xr-body-metrics.js";
+import { createCalibrationProfile, calibrationMetrics } from "../src/integration/calibration-profile.js";
+
+const source = await readFile(new URL("../src/integration/app.js", import.meta.url), "utf8");
+function hook(name) {
+  const start = source.search(new RegExp(`^(?:async )?function ${name}\\(`, "m"));
+  assert.ok(start >= 0, name);
+  const rest = source.slice(start), next = rest.slice(rest.indexOf("\n") + 1).search(/^(?:async )?function \w+\(/m);
+  return next < 0 ? rest : rest.slice(0, rest.indexOf("\n") + 1 + next);
+}
+const webcam = { version: 1, units: "projected_world", shoulderWidthWorldUnits: 1.2,
+  shoulderToWristWorldUnits: { left: 1.8, right: 1.9 }, padding: { left: 0.1, right: 0.1, top: 0.1, bottom: 0.1 } };
+const envelope = () => ({ schemaVersion: 1, profiles: { webcam: structuredClone(webcam) } });
+const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
+function host() {
+  const rows = new Map(), calls = [], routes = [];
+  const profile = createCalibrationProfile({ storage: { getItem: (key) => rows.get(key) ?? null, setItem: (key, value) => rows.set(key, value), removeItem: (key) => rows.delete(key) }, native: { webcam: isBodyMetricsProfile, xr: isXrBodyMetrics } });
+  const transient = new Map(), sessionStorage = { getItem: (key) => transient.get(key) ?? null, setItem: (key, value) => transient.set(key, value), removeItem: (key) => transient.delete(key) };
+  const ui = { redirectDraft: null, complete: false, busy: false, recalibrating: false, error: "", status: "", generation: 0, accountId: null, accountBand: null, accountTask: null, explicitSignIn: false, savedCommit: null, native: null, requestKey: null, returning: false, framingOk: false, inGame: false, lastPoll: 0 };
+  const game = { snapshot: { source: "webcam", status: "pending", calibrationId: null, measuredProfile: null }, framing: { fresh: true, fullBodyVisible: true }, measured: null,
+    modifiers: { oneHanded: null, seated: false, mirror: false },
+    getWorkoutModifiersSnapshot() { return this.modifiers; },
+    getBodyCalibrationSnapshot() { return this.snapshot; }, getBodyFramingSnapshot() { return this.framing; },
+    captureBodyMetrics() { return this.measured; },
+    async requestBodyCalibration(request) { calls.push(request); this.snapshot = { source: request.source, status: "pending", calibrationId: null, measuredProfile: null }; return this.snapshot; },
+    async cancelBodyCalibration() { calls.push("cancel"); return this.snapshot; },
+  };
+  const notices = [], downloads = [];
+  const auth = { athlete: null, completedRedirect: false, async signOut() { calls.push("sign-out"); auth.athlete = null; }, api: { async request() { throw new Error("unexpected account request"); } } };
+  const vertical = { route: "setup", input: null, account: null, accountBusy: false, deletionAthleteId: null }, context = vm.createContext({ calibrationUi: ui, calibrationProfile: profile, game, auth, authReady: Promise.resolve(), vertical,
+    sessionStorage, SIGN_IN_CALIBRATION_KEY: "aerobeat.calibration.explicit-sign-in.v1", ACCOUNT_DELETION_NOTICE_KEY: "aerobeat.account.deletion-notice.v1", calibrationMetrics, isBodyMetricsProfile, isXrBodyMetrics,
+    menu: { xr: { active: false }, app: {}, context: { camera: {} }, rig: {} }, state: { mode: "menu" }, starting: false,
+    round5Host: { active: true, update() {} }, saveAccountJson: (data) => downloads.push(data),
+    stopMenuCamera() {}, refreshRound5() {}, gameplayMode: () => "flow", applyAthlete() {},
+    showRound5(route) { routes.push(route); vertical.route = route; }, say(text) { notices.push(text); }, message: (e) => e.message, Date, JSON, Error });
+  const names = ["nativeCalibrationIsCurrent", "hasSavedSetupCalibration", "clearSignInCalibrationDraft", "takeSignInCalibrationDraft", "stageSignInCalibrationDraft", "adoptSignInCalibrationDraft", "webcamView", "calibrationSource", "calibrationConfigurationKey", "beginCalibrationSetup", "persistCurrentBodyCalibration", "pollCalibrationSetup", "chooseCalibrationInput", "finishCalibrationSetup", "requestRecalibration", "cancelCalibrationSetup", "applyCalibrationAccount", "closeCalibrationForPlay", "dataAccountId", "updateAccountDataView", "downloadAccountData", "confirmAccountDeletion", "showAccountDeletionNotice", "deleteAccountData"];
+  vm.runInContext(names.map(hook).join("\n"), context);
+  return { ui, profile, calls, routes, game, auth, vertical, transient, notices, downloads, run: (code) => vm.runInContext(code, context) };
+}
+test("actual input choice persists locally and requests genuine native setup before Home", async () => {
+  const h = host(); h.run('chooseCalibrationInput("webcam")');
+  assert.equal(h.profile.inputMode(), "webcam"); assert.equal(h.vertical.route, "setup-webcam");
+  await h.run("beginCalibrationSetup()");
+  assert.equal(h.calls[0].source, "webcam"); assert.equal(Object.hasOwn(h.calls[0], "profile"), false);
+  assert.equal(h.calls[0].host.app, h.run("menu.app"));
+  assert.equal(h.calls[0].host.camera, h.run("menu.context.camera"));
+  assert.equal(h.calls[0].host.parent, h.run("menu.rig"));
+  h.run("finishCalibrationSetup()"); assert.equal(h.routes.includes("home"), false);
+});
+test("actual return restores saved profile; framing fail is prompt-only, recovery never requests T-pose", async () => {
+  const h = host(); h.profile.setInputMode("webcam"); await h.profile.saveMeasured(envelope(), { calibrationMethod: "measured_t_pose" });
+  h.vertical.route = "setup-webcam"; await h.run("beginCalibrationSetup()");
+  assert.deepEqual(h.calls[0].profile, webcam);
+  h.game.snapshot = { source: "webcam", status: "restored", fresh: true, tracking: true, calibrationId: "restored-1", measuredProfile: null };
+  h.game.framing.fullBodyVisible = false; h.run("pollCalibrationSetup()");
+  assert.equal(h.ui.status, "step back into frame"); assert.equal(h.run("webcamView().continueEnabled"), false);
+  assert.equal(h.routes.includes("home"), false);
+  h.game.framing.fullBodyVisible = true; h.ui.lastPoll = 0; h.run("pollCalibrationSetup()");
+  assert.equal(h.vertical.route, "home"); assert.equal(h.calls.length, 1);
+  assert.deepEqual(h.profile.metrics(), envelope());
+});
+test("actual measured path saves only the native current capture, independent of full-body prompt", async () => {
+  const h = host(); h.run('chooseCalibrationInput("webcam")'); await h.run("beginCalibrationSetup()");
+  h.game.snapshot = { source: "webcam", status: "measured", fresh: true, tracking: true, calibrationId: "measured-1", measuredProfile: webcam };
+  h.game.measured = webcam; h.game.framing.fullBodyVisible = false;
+  h.run("pollCalibrationSetup()"); await flush();
+  assert.equal(h.ui.complete, true); assert.deepEqual(h.profile.metrics(), envelope());
+  h.run("finishCalibrationSetup()"); assert.equal(h.vertical.route, "home");
+});
+test("actual under13 account binding makes zero metric profile requests and stores local capture", async () => {
+  const h = host(); h.auth.athlete = { athleteId: "child", ageRequired: false, friends: { ageBand: "under13" } };
+  await h.run("applyCalibrationAccount()");
+  h.game.snapshot = { source: "webcam", status: "measured", fresh: true, tracking: true, calibrationId: "local-only", measuredProfile: webcam }; h.game.measured = webcam;
+  assert.equal(await h.run("persistCurrentBodyCalibration()"), true); assert.deepEqual(h.profile.exportLocal().bodyMetrics, envelope());
+});
+test("actual explicit sign-in uses fresh capture only, respects existing remote profile and response path", async () => {
+  for (const existing of [false, true]) {
+    const h = host(); h.auth.athlete = { athleteId: "adult", ageRequired: false, friends: { ageBand: "adult" } }; h.ui.explicitSignIn = true;
+    h.game.snapshot = { source: "webcam", status: "measured", fresh: true, tracking: true, calibrationId: "current-native", measuredProfile: webcam }; h.game.measured = webcam;
+    const paths = []; h.auth.api.request = async (path, options) => { paths.push([path, options]); return { status: 200, body: path === "/v1/me" ? { athleteId: "adult", prefs: { bodyMetrics: existing ? envelope() : null } } : { prefs: { bodyMetrics: envelope() } } }; };
+    await h.run("applyCalibrationAccount()");
+    assert.equal(paths.length, existing ? 1 : 2); assert.deepEqual(h.profile.metrics(), envelope());
+    if (!existing) assert.deepEqual(paths[1][1].body.bodyMetrics, envelope());
+  }
+});
+test("actual sign-in never uploads guest cache when native capture is no longer current", async () => {
+  const h = host(); await h.profile.saveMeasured(envelope(), { calibrationMethod: "measured_t_pose" });
+  h.auth.athlete = { athleteId: "adult", ageRequired: false, friends: { ageBand: "adult" } }; h.ui.explicitSignIn = true;
+  const paths = []; h.auth.api.request = async (path) => { paths.push(path); return { status: 200, body: { athleteId: "adult", prefs: {} } }; };
+  await h.run("applyCalibrationAccount()"); assert.deepEqual(paths, ["/v1/me"]); assert.equal(h.profile.metrics(), null);
+});
+test("actual Recalibrate cancels without replacing saved metrics and requests native restore again", async () => {
+  const h = host(); h.profile.setInputMode("webcam"); await h.profile.saveMeasured(envelope(), { calibrationMethod: "measured_t_pose" }); h.ui.complete = true;
+  h.run("requestRecalibration()"); await flush();
+  assert.equal(Object.hasOwn(h.calls[0], "profile"), false); await h.run("cancelCalibrationSetup()"); await flush();
+  assert.ok(h.calls.includes("cancel")); assert.deepEqual(h.calls.at(-1).profile, webcam); assert.deepEqual(h.profile.metrics(), envelope());
+});
+test("actual missing compatible profile leaves Home for visible genuine calibration", async () => {
+  const h = host(); h.profile.setInputMode("webcam"); h.vertical.route = "home"; h.ui.complete = true;
+  await h.run("beginCalibrationSetup()");
+  assert.equal(h.vertical.route, "setup-webcam"); assert.equal(Object.hasOwn(h.calls[0], "profile"), false); assert.equal(h.ui.complete, false);
+});
+test("redirect bridge stages only the fresh measured capture and immediately consumes storage", async () => {
+  const h = host(); await h.profile.saveMeasured(envelope(), { calibrationMethod: "measured_t_pose" });
+  h.run("stageSignInCalibrationDraft()"); assert.equal(h.transient.size, 0, "never stage older guest cache");
+  h.game.snapshot = { source: "webcam", status: "measured", fresh: true, tracking: true, calibrationId: "explicit-sign-in", measuredProfile: webcam }; h.game.measured = webcam;
+  h.run("stageSignInCalibrationDraft()"); assert.equal(h.transient.size, 1);
+  assert.deepEqual(JSON.parse([...h.transient.values()][0]), envelope(), "only profile geometry, no auth data or URL state");
+  h.ui.redirectDraft = h.run("takeSignInCalibrationDraft()");
+  assert.equal(h.transient.size, 0); assert.deepEqual(h.ui.redirectDraft, envelope());
+});
+test("redirect bridge waits for actual callback plus age gate, then adopts once only if cloud mode absent", async () => {
+  for (const existing of [false, true]) {
+    const h = host(); h.ui.redirectDraft = envelope(); h.auth.completedRedirect = true;
+    h.auth.athlete = { athleteId: "callback-adult", ageRequired: true, friends: { ageBand: "adult" } };
+    await h.run("applyCalibrationAccount()"); assert.deepEqual(h.ui.redirectDraft, envelope(), "age gate retains in-memory candidate only");
+    h.auth.athlete = { athleteId: "callback-adult", ageRequired: false, friends: { ageBand: "adult" } };
+    const paths = []; h.auth.api.request = async (path) => { paths.push(path); return { status: 200, body: path === "/v1/me" ? { athleteId: "callback-adult", prefs: { bodyMetrics: existing ? envelope() : null } } : { prefs: { bodyMetrics: envelope() } } }; };
+    await h.run("applyCalibrationAccount()");
+    assert.equal(paths.length, existing ? 1 : 2); assert.equal(h.ui.redirectDraft, null); assert.deepEqual(h.profile.metrics(), envelope());
+  }
+});
+test("redirect bridge rejects a stored login without actual callback and never uploads under13", async () => {
+  for (const band of ["adult", "under13"]) {
+    const h = host(); h.ui.redirectDraft = envelope(); h.auth.completedRedirect = false;
+    h.auth.athlete = { athleteId: "no-callback", ageRequired: false, friends: { ageBand: band } };
+    const paths = []; h.auth.api.request = async (path) => { paths.push(path); return { status: 200, body: { athleteId: "no-callback", prefs: {} } }; };
+    await h.run("applyCalibrationAccount()");
+    assert.deepEqual(paths, band === "adult" ? ["/v1/me"] : []); assert.equal(h.ui.redirectDraft, null);
+  }
+});
+test("actual account export downloads real JSON including prefs and private file links, not an audio archive", async () => {
+  const h = host(); h.auth.athlete = { athleteId: "adult", ageRequired: false, friends: { ageBand: "adult" } }; h.vertical.route = "account";
+  const exported = { schemaVersion: 1, exportedAt: "2026-12-05T23:00:00Z", account: { athleteId: "adult", prefs: { bodyMetrics: envelope() } }, files: [{ kind: "audio", key: "owned", downloadUrl: "https://private.example/owned", expiresIn: 3600 }] };
+  const paths = []; h.auth.api.request = async (path) => { paths.push(path); return { status: 200, body: exported }; };
+  await h.run("downloadAccountData()");
+  assert.deepEqual(paths, ["/v1/me/data"]); assert.deepEqual(h.downloads, [exported]); assert.ok(h.notices.some((text) => text.includes("one hour")));
+});
+test("actual DELETE200 and DELETE202 both clear local account state/sign out; pending identity closure stays honest", async () => {
+  for (const status of [200, 202]) {
+    const h = host(); h.profile.setInputMode("webcam"); await h.profile.saveMeasured(envelope(), { calibrationMethod: "measured_t_pose" }); h.ui.complete = true;
+    h.auth.athlete = { athleteId: "adult", ageRequired: false, friends: { ageBand: "adult" } }; h.vertical.route = "account";
+    const requests = []; h.auth.api.request = async (path, options) => { requests.push([path, options]); return { status, body: status === 200 ? { deleted: true, retention: {} } : { deleted: false, deletionPending: true } }; };
+    await h.run("deleteAccountData()"); assert.equal(requests.length, 0, "explicit confirmation is required");
+    h.run("confirmAccountDeletion()"); await h.run("deleteAccountData()");
+    assert.equal(requests.length, 1); assert.equal(requests[0][0], "/v1/me"); assert.equal(requests[0][1].method, "DELETE");
+    assert.equal(h.auth.athlete, null); assert.equal(h.profile.metrics(), null); assert.equal(h.profile.inputMode(), null); assert.equal(h.ui.complete, false); assert.ok(h.calls.includes("sign-out"));
+    h.run("showAccountDeletionNotice()"); assert.equal(h.transient.size, 0);
+    assert.ok(h.notices.at(-1).includes(status === 202 ? "still pending" : "was deleted"));
+  }
+});
+test("actual failed DELETE preserves credentials, saved metrics and a retryable confirmation", async () => {
+  const h = host(); await h.profile.saveMeasured(envelope(), { calibrationMethod: "measured_t_pose" }); h.ui.complete = true;
+  const athlete = { athleteId: "adult", ageRequired: false, friends: { ageBand: "adult" } }; h.auth.athlete = athlete; h.vertical.route = "account";
+  h.auth.api.request = async () => { throw new Error("retryable service failure"); };
+  h.run("confirmAccountDeletion()"); await h.run("deleteAccountData()");
+  assert.equal(h.auth.athlete, athlete); assert.equal(h.ui.complete, true); assert.deepEqual(h.profile.metrics(), envelope()); assert.equal(h.vertical.accountBusy, false);
+  assert.match(h.vertical.account.error, /can retry/); assert.equal(h.calls.includes("sign-out"), false);
+});
+test("actual under13 and special admin-token account actions make no data calls", async () => {
+  for (const athlete of [{ athleteId: "child", ageRequired: false, friends: { ageBand: "under13" } }, { athleteId: "admin-token", ageRequired: false, friends: { ageBand: "adult" } }]) {
+    const h = host(); h.auth.athlete = athlete; h.vertical.route = "account";
+    await h.run("downloadAccountData()"); h.run("confirmAccountDeletion()"); await h.run("deleteAccountData()");
+    assert.equal(h.downloads.length, 0); assert.equal(h.calls.length, 0);
+  }
+});
+test("actual setup admission requires current fresh tracking even with a genuine measured candidate", async () => {
+  for (const flags of [{ fresh: false, tracking: true }, { fresh: true, tracking: false }, { fresh: false, tracking: false }]) {
+    const h = host(); h.ui.complete = true;
+    h.game.snapshot = { source: "webcam", status: "measured", calibrationId: "prior-native", measuredProfile: webcam, ...flags }; h.game.measured = webcam;
+    h.run("stageSignInCalibrationDraft()"); assert.equal(h.transient.size, 0, "sign-in requires current tracking, not merely the retained candidate");
+    h.run("finishCalibrationSetup()"); assert.equal(h.routes.includes("home"), false); assert.equal(h.ui.complete, false);
+    assert.equal(h.game.snapshot.measuredProfile, webcam, "flow rejection does not destroy measured geometry");
+  }
+});
+test("actual XR setup retains the native owner/candidate through temporary loss and resumes without another request", async () => {
+  const h = host(), xr = { version: 1, units: "metres", armSpanM: 1.6, shoulderHeightM: 1.4, eyeToShoulderM: .25, spanMeasurement: "both" };
+  h.profile.setInputMode("vr"); h.vertical.route = "setup-vr"; h.run("menu.xr.active = true");
+  await h.run("beginCalibrationSetup()");
+  const requestKey = h.ui.requestKey;
+  h.game.snapshot = { source: "xr", status: "measured", fresh: true, tracking: true, calibrationId: "real-xr-commit", measuredProfile: xr }; h.game.measured = xr;
+  h.ui.lastPoll = 0; h.run("pollCalibrationSetup()"); await flush();
+  assert.equal(h.ui.complete, true); assert.deepEqual(h.profile.metrics(), { schemaVersion: 1, profiles: { xr } });
+  h.game.snapshot = { source: "xr", status: "pending", fresh: false, tracking: false, calibrationId: null, measuredProfile: xr };
+  h.ui.lastPoll = 0; h.run("pollCalibrationSetup()"); h.run("finishCalibrationSetup()");
+  assert.equal(h.ui.complete, true, "a successful genuine save remains complete during tracking loss");
+  assert.ok(h.ui.continueIntent); assert.equal(h.ui.requestKey, requestKey); assert.equal(h.calls.length, 1); assert.equal(h.routes.includes("home"), false);
+  h.game.snapshot = { source: "xr", status: "measured", fresh: true, tracking: true, calibrationId: "real-xr-commit", measuredProfile: xr };
+  h.ui.lastPoll = 0; h.run("pollCalibrationSetup()");
+  assert.equal(h.ui.continueIntent, null); assert.equal(h.routes.filter(route => route === "home").length, 1);
+  assert.equal(h.ui.complete, true); assert.equal(h.routes.at(-1), "home"); assert.equal(h.calls.length, 1, "no replacement owner or repeated T-pose request");
+});
+test("actual Play closes native pre-song ownership without a per-playlist T-pose request", async () => {
+  const h = host(); h.profile.setInputMode("webcam"); h.ui.complete = true;
+  assert.equal(await h.run("closeCalibrationForPlay(false)"), true); assert.deepEqual(h.calls, ["cancel"]);
+});

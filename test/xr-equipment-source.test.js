@@ -5,7 +5,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createAeroGameplaySessionCoordinator, defaultBoxingColliderSettings, defaultFlowColliderSettings } from "@aerobeat/web-gameplay";
 import { isGameplayEvidenceSnapshot, resolveSaberCapsule } from "@aerobeat/web-contracts";
-import { createXrCalibration, defaultXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrPointToJudge, xrRenderEquipmentPoses, xrMergeHandInput, xrRendererRig, xrSaberScale, xrSaberTipFromGripM, xrTposeCalibration } from "../src/xr-equipment-source.js";
+import { createXrCalibration, defaultXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrPointToJudge, xrRenderEquipmentPoses, xrMergeHandInput, xrModeCalibration, xrRendererRig, xrSaberScale, xrSaberTipFromGripM, xrTposeCalibration } from "../src/xr-equipment-source.js";
+import { createXrKneeHandSequenceRuntimeConfig } from "../src/knee-hand-sequence-runtime.js";
+import { activeWorkoutHand, workoutEquipmentPosesMatch } from "../src/workout-modifiers.js";
 
 const HASH = "a".repeat(64);
 const CONFIG_IDENTITY = Object.freeze({ schema: "aerobeat/equipment_config_identity", version: 1, algorithm: "sha256", value: "c".repeat(64) });
@@ -365,3 +367,106 @@ test("VR Boxing approach bounce: zero-bounce config keeps a target at its judged
   }
   assert.ok(Math.abs(drawnY(c, beat) - anchorY) < 1e-9 && Math.abs(drawnY(vr, beat) - anchorY) < 1e-9, "both at the judged height on the beat");
 });
+
+// Source-only XR reference-space fixtures, not physical controller acceptance.
+for (const activeHand of /** @type {const} */ (["left", "right"])) {
+  test(`global Onehand ${activeHand} calibrates and emits only the actually supplied required controller`, () => {
+    const head = { position: { x: 0, y: 1.7, z: 0 } };
+    const grip = { position: { x: activeHand === "left" ? -0.8 : 0.8, y: 1.4, z: 0 }, orientation: IDENTITY };
+    const grips = { left: null, right: null, [activeHand]: grip };
+    assert.equal(xrTposeCalibration(grips, head), null, "both wrists remain required without explicit global Onehand");
+    const committed = xrTposeCalibration(grips, head, { activeHand });
+    assert.ok(committed);
+    assert.equal(committed.shoulderHeightM, grip.position.y);
+    assert.equal(committed.armSpanM, 1.6, "grid extent is derived from the actual selected arm");
+    assert.equal(xrTposeCalibration(grips, null, { activeHand }), null, "no headset fallback calibration");
+    const options = { mode: /** @type {const} */ ("boxing"), grips, calibration: committed, head, depth: true, configIdentity: CONFIG_IDENTITY, identity: { frameSequence: 1, timestampMs: 20, sourceIdentity: "xr-onehand:1", calibrationId: `committed-${activeHand}` } };
+    assert.equal(xrEquipmentFrame(options), null, "a singleton action cannot itself weaken global wrist requirements");
+    const frame = xrEquipmentFrame({ ...options, activeHand });
+    assert.ok(frame);
+    assert.equal(isGameplayEvidenceSnapshot(frame.input.latestEvidence), true);
+    assert.equal(frame.input.latestEvidence.provenance, "measured");
+    assert.deepEqual(frame.equipmentPoses.map((pose) => pose.role), [`${activeHand}_wrist`]);
+    assert.deepEqual(frame.input.latestEvidence.anchors.filter((anchor) => anchor.anchor.endsWith("_wrist")).map((anchor) => anchor.anchor), [`${activeHand}_wrist`]);
+    const rendered = xrRenderEquipmentPoses(frame);
+    assert.equal(rendered.length, 1, "no inactive controller pose is invented");
+    assert.equal(rendered[0].anchor.z, frame.judgeDepth[activeHand]);
+    const other = activeHand === "left" ? "right" : "left";
+    const lost = { left: null, right: null, [other]: grip };
+    assert.equal(xrTposeCalibration(lost, head, { activeHand }), null);
+    assert.equal(xrEquipmentFrame({ ...options, grips: lost, activeHand }), null, "the other real controller cannot replace the required controller");
+    assert.throws(() => Reflect.apply(xrEquipmentFrame, null, [{ ...options, activeHand: "both" }]), /xr_active_hand_invalid/u);
+  });
+}
+
+test("Seated T-pose uses measured shoulder height without weakening ordinary both-controller requirements", () => {
+  const head = { position: { x: 0, y: 1.7, z: 0 } };
+  const grips = { left: { position: { x: -0.8, y: 1.15, z: 0 }, orientation: IDENTITY }, right: { position: { x: 0.8, y: 1.15, z: 0 }, orientation: IDENTITY } };
+  const seated = xrTposeCalibration(grips, head, { seated: true });
+  const standing = xrTposeCalibration(grips, head);
+  assert.ok(seated && standing);
+  assert.equal(seated.shoulderHeightM, 1.15);
+  assert.equal(standing.shoulderHeightM, 1.7 * (0.818 / 0.936), "ordinary standing calibration remains unchanged");
+  assert.equal(xrTposeCalibration({ ...grips, right: null }, head, { seated: true }), null);
+  const invalid = { ...grips, right: { ...grips.right, position: { ...grips.right.position, y: 0.5 } } };
+  assert.equal(xrTposeCalibration(invalid, head, { seated: true }), null, "Seated does not relax the existing T-pose validity checks");
+});
+
+// Joined production-module source regression: real XR conversion and canonical
+// factory feed the normal coordinator. Reference-space samples are fixtures,
+// not a device claim, and there is no alternate judge or injected score.
+for (const [mode, chosen, seated] of /** @type {const} */ ([["flow", null, false], ["boxing", null, true], ["boxing", "left", false], ["flow", "right", true]])) {
+  test(`XR canonical frame-to-factory-to-native-score: ${mode}, ${chosen ?? "both"}, seated=${seated}`, () => {
+    for (const lateMs of [0, 10]) {
+      const modifierIds = ["knee_drop_upper_body_v1", ...(chosen ? [`one_handed_${chosen}`] : []), ...(seated ? ["seated"] : [])].sort();
+      const selectedVariant = { ...variant(mode), modifierIds, scoreIdentityHash: { schema: "aerobeat/content_hash", version: 1, algorithm: "sha256", value: "c".repeat(64) } };
+      const activeHand = activeWorkoutHand(selectedVariant.modifierIds);
+      const hands = activeHand ? [activeHand] : ["left", "right"];
+      const head = { position: { x: 0, y: 1.7, z: 0 } };
+      const tposeGrips = { left: null, right: null, ...Object.fromEntries(hands.map(hand => [hand, { position: { x: hand === "left" ? -0.8 : 0.8, y: seated ? 1.15 : 1.4, z: 0 }, orientation: IDENTITY }])) };
+      const body = xrTposeCalibration(tposeGrips, head, { activeHand, seated });
+      assert.ok(body);
+      const measured = xrModeCalibration(body, mode), calibrationId = `xr-source-fixture-${mode}-${chosen ?? "both"}`;
+      const action = { schema: "aerobeat/resolved_content_event", version: 3, eventId: "xr-canonical-drop", variantId: selectedVariant.variantId, chartId: selectedVariant.chartId, sourceEventIds: ["source-drop"], authoredBeat: null, type: "knee_drop_left", endpointSide: "left", placement: { kind: "calibrated_upper_reach", side: "left" }, hands, centerTimestampMs: 5000, phases: { prepareStartMs: 1800, holdStartMs: 3800, descentStartMs: 4400, contactMs: 5000, recoveryEndMs: 5800 } };
+      const runtime = createXrKneeHandSequenceRuntimeConfig(action, { calibrationId, calibration: measured, activeHand });
+      assert.ok(runtime, "only geometry derived from the actual supplied T-pose is bound");
+      const coordinator = createAeroGameplaySessionCoordinator({ sessionId: "xr-canonical-source", instanceId: INSTANCE, countdownStepMs: 1, reprojectEquipmentPose: xrIdentityEquipmentProjector });
+      try {
+        coordinator.configureContent({ packageId: "xr-canonical-source-fixture", selectedVariant, resolvedEvents: [{ ...action, kneeHandSequence: runtime }] });
+        coordinator.setLeaseSnapshot(AUDIO_ONLY_LEASE);
+        let frameSequence = 0;
+        const advance = (songMs, timestampMs, playing) => {
+          const progress = Math.max(0, Math.min(1, (songMs - 4400) / (600 + lateMs)));
+          const grips = { left: null, right: null, ...Object.fromEntries(hands.map(hand => {
+            const trail = runtime.trails[hand], start = trail[0], end = trail.at(-1);
+            assert.ok(end);
+            const x = start.x + (end.x - start.x) * progress, y = start.y + (end.y - start.y) * progress;
+            return [hand, { position: { x: measured.bodyCentreM.x + (x - 1.5) * measured.cellMetres, y: measured.shoulderHeightM + (y - 1) * measured.cellMetres, z: measured.bodyCentreM.z - measured.hitPlaneDistanceM }, orientation: IDENTITY }];
+          })) };
+          const frame = xrEquipmentFrame({ mode, grips, head, activeHand, depth: true, calibration: measured, configIdentity: CONFIG_IDENTITY, identity: { frameSequence: ++frameSequence, timestampMs, sourceIdentity: "xr-source-fixture:1", calibrationId } });
+          assert.ok(frame);
+          assert.equal(workoutEquipmentPosesMatch(frame.equipmentPoses, selectedVariant.modifierIds), true);
+          assert.equal(frame.equipmentPoses.length, hands.length, "no inactive hand is synthesized");
+          coordinator.advance({ timestampMs, clock: { positionSeconds: songMs / 1000, contextTimeSeconds: timestampMs / 1000, playing }, input: frame.input, equipmentPoses: frame.equipmentPoses, lease: AUDIO_ONLY_LEASE });
+        };
+        advance(0, WALL_OFFSET_MS, false);
+        assert.equal(coordinator.requestStart(WALL_OFFSET_MS, { schema: "aerobeat/gameplay_session_start", version: 1, purpose: "play", input: "xr" }).accepted, true);
+        for (const offset of [1, 2, 3]) advance(0, WALL_OFFSET_MS + offset, false);
+        assert.equal(coordinator.getSnapshot().session.state, "playing");
+        for (let songMs = 1800; songMs <= 4950; songMs += 50) advance(songMs, WALL_OFFSET_MS + songMs + 10, true);
+        advance(5000 + lateMs, WALL_OFFSET_MS + 5010 + lateMs, true);
+        const judgement = coordinator.getJudgements()[0], partition = coordinator.getScorePartitions()[0];
+        assert.ok(judgement && partition, "normal coordinator emits a scored canonical judgement");
+        assert.equal(judgement.result, "hit");
+        assert.equal(judgement.timingOffsetMs, lateMs);
+        assert.equal(judgement.tier, mode === "flow" || lateMs === 0 ? "great" : "good");
+        assert.equal(partition.score, mode === "flow" || lateMs === 0 ? 100 : 50);
+        assert.equal(partition.hits, 1);
+        assert.deepEqual(partition.modifierIds, modifierIds);
+        advance(5040 + lateMs, WALL_OFFSET_MS + 5050 + lateMs, true);
+        assert.equal(coordinator.getJudgements().length, 1);
+        assert.deepEqual(coordinator.getScorePartitions()[0], partition, "score is recorded exactly once");
+      } finally { coordinator.destroy(); }
+    }
+  });
+}

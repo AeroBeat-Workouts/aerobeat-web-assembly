@@ -57,14 +57,16 @@ export function witnessedDisabledOptions(before, after, expected, attempt, event
     || !Array.isArray(attempt.timeline) || !attempt.timeline.some((e) => ['click', 'touch'].includes(e.kind))
     || attempt.timeline.some((e) => e.consumed !== false || e.disabled !== true || e.route !== 'options'
       || !Number.isFinite(e.ms) || e.ms < expected.attemptStartedAt || e.ms > after.ms)) return false;
-  // Existing observer appends changed native states and stops at500; never infer
-  // absent actions from a capped trace or missing snapshot boundary frame.
-  if (!Array.isArray(events) || events.length >= 500 || !Number.isInteger(before.nativeFrame) || !Number.isInteger(after.nativeFrame)) return false;
+  // The rolling observer retains at most500 rows. Both boundary frames must
+  // survive eviction; never infer absent actions from a frozen or missing window.
+  if (!Array.isArray(events) || events.length > 500 || !Number.isInteger(before.nativeFrame) || !Number.isInteger(after.nativeFrame)) return false;
   const start = events.findIndex((e) => e.frame === before.nativeFrame);
   const end = events.findIndex((e) => e.frame === after.nativeFrame);
   // Frame-history ms is Math.round(now); compare its bounds in that same format.
   const beforeMs = Math.round(before.ms), afterMs = Math.round(after.ms);
-  if (start < 0 || end < start || events[start].ms > beforeMs || events[end].ms > afterMs) return false;
+  const lastInputMs = Math.round(Math.max(...attempt.timeline.map((e) => e.ms)));
+  if (start < 0 || end <= start || events[start].ms > beforeMs || events[end].ms > afterMs
+    || events[end].ms < lastInputMs) return false;
   const eligible = (e) => e.route === 'options' && e.moving === false && e.part?.id === obstacles.id
     && e.part.live === true && e.part.blocked === false && e.part.disabled === false
     && !e.part.hidden && !e.part.removing && e.part.show >= 0.99 && e.part.want === 1;

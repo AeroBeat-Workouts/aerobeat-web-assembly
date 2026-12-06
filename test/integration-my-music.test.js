@@ -42,11 +42,12 @@ test("songs become API maps: provider upload, mapId = sha, title from the librar
   assert.equal(shared.name, "Friend mix");
 });
 
-test("Library item by tier: guest locked; free can open shares; paid sees ready song count", () => {
+test("Library item: guests see Sign in without a paid crown; signed-in tiers see ready count", () => {
   const v = readView(body);
-  assert.deepEqual(libraryItem(null, null), { title: "My Music", sub: "Sign in", mm: "locked", locked: true });
+  assert.deepEqual(libraryItem(null, null), { title: "My Music", sub: "Sign in", mm: "open" });
   assert.equal(libraryItem("free", null).mm, "open");
   assert.equal(libraryItem("paid", v).sub, "1 song");
+  assert.equal(libraryItem("free", v).sub, "1 song");
   const removed = readView({ songs: [{ sha: SHA_A, state: "ready", removed: { reason: "copyright" } }] });
   assert.deepEqual(removed.songs[0].removed, { reason: "copyright" });
   assert.deepEqual(readySongs(removed), []);
@@ -137,7 +138,7 @@ test("waitForSong polls GET /v1/music until the song is ready", async () => {
 function controller(tierValue = "paid", xr = false) {
   const events = [], plays = [], requests = [];
   let callbacks, currentTier = tierValue, made = 0;
-  const renderer = { open: false, tab: "songs", show(tab) { this.tab = currentTier === "free" ? "shared" : tab; this.open = true; events.push("show"); }, refresh() { events.push("refresh"); }, close() { this.open = false; events.push("close"); } };
+  const renderer = { open: false, tab: "songs", show(tab) { this.tab = tab; this.open = true; events.push("show"); }, refresh() { events.push("refresh"); }, close() { this.open = false; events.push("close"); } };
   const ctl = createMyMusic({
     request: async (path, options) => { requests.push([path, options]); return { status: 200, body }; },
     say: (text) => events.push(text), getMenu: () => ({ xr: { active: xr }, goTo: ({ id }) => events.push(id) }),
@@ -179,23 +180,92 @@ test("renderer Play uses existing music conversion and closes before the game st
   assert.equal(c.events.at(-1), "copyright");
 });
 
-test("free renderer plays original shared API songs but refuses paid song playback", async () => {
+test("free renderer plays owned and shared music while retaining identity, readiness and guest boundaries", async () => {
   const c = controller("free");
   await c.ctl.refresh();
   c.ctl.onItem({ screen: "library", data: { mm: "open" }, xr: false });
-  assert.equal(c.renderer.tab, "shared");
-  c.callbacks.onPlaySong(c.ctl.state.view.songs[0]);
-  assert.equal(c.plays.length, 0);
-  c.callbacks.onPlayPlaylist(c.ctl.state.view.sharedWithMe[0], { shared: true });
-  assert.equal(c.plays[0][0].source, "my-music");
-  assert.equal(c.plays[0][0].maps[0].id, `upload:${SHA_C}`);
-  assert.equal(c.plays[0][0].name, "Friend mix");
-  c.callbacks.onPlayPlaylist({ ...c.ctl.state.view.sharedWithMe[0], owner: "other" }, { shared: true });
-  assert.equal(c.plays.length, 1, "owner remains part of shared identity");
+  await new Promise((resolve) => setImmediate(resolve)); // Settle the normal onItem refresh before sign-out.
+  assert.equal(c.renderer.tab, "songs");
+  const v = c.ctl.state.view;
+  c.callbacks.onPlaySong(v.songs[0]);
+  assert.equal(c.plays[0][0].maps[0].id, `upload:${SHA_A}`);
+  for (const song of [v.songs[1], v.songs[3], { ...v.songs[0], sha: "unknown" }]) c.callbacks.onPlaySong(song);
+  assert.equal(c.plays.length, 1, "unready, removed and unknown songs cannot play");
+  c.callbacks.onPlayPlaylist(v.playlists[0], { shared: false });
+  assert.equal(c.plays[1][0].name, "Mix");
+  c.callbacks.onPlayPlaylist(v.sharedWithMe[0], { shared: true });
+  assert.equal(c.plays[2][0].name, "Friend mix");
+  for (const shared of [false, true]) {
+    const p = shared ? v.sharedWithMe[0] : v.playlists[0];
+    c.callbacks.onPlayPlaylist({ ...p, owner: "other" }, { shared });
+    c.callbacks.onPlayPlaylist({ ...p, id: "unknown" }, { shared });
+  }
+  assert.equal(c.plays.length, 3, "playlist id and owner remain required");
+  const before = c.requests.length;
+  c.callbacks.onShare({ ...v.playlists[0], owner: "other" });
+  c.callbacks.onShare({ ...v.playlists[0], id: "unknown" });
+  c.callbacks.onRetry(v.songs[3]); c.callbacks.onRetry({ sha: "unknown" });
+  assert.equal(c.requests.length, before, "invalid share/retry identities issue no request");
+  c.setTier(null);
+  c.callbacks.onAdd(); c.callbacks.onNewPlaylist(); c.callbacks.onShare(v.playlists[0]); c.callbacks.onRetry(v.songs[0]);
+  c.callbacks.onPlaySong(v.songs[0]);
+  c.callbacks.onPlayPlaylist(v.playlists[0], { shared: false });
+  c.callbacks.onPlayPlaylist(v.sharedWithMe[0], { shared: true });
+  assert.equal(c.plays.length, 3, "stale callbacks cannot play private music after sign-out");
+  await c.ctl.refresh();
+  assert.equal(c.ctl.state.view, null);
+  assert.equal(c.requests.length, before, "guest refresh makes no private request");
 });
 
-test("renderer retry calls existing POST then redraws ready result", async () => {
-  const c = controller();
+test("free DOM Add/Create/Share open normally; guest submissions and stale ownership are rejected", async () => {
+  // Only the form methods used by this controller; no browser or real API.
+  const element = (tag) => ({
+    tag, children: [], events: {}, attrs: {}, value: "", checked: false, disabled: false,
+    appendChild(child) { this.children.push(child); return child; },
+    replaceChildren() { this.children = []; },
+    setAttribute(key, value) { this.attrs[key] = value; },
+    addEventListener(type, fn) { this.events[type] = fn; },
+    querySelector(selector) {
+      const match = (node) => selector.startsWith("[data-mm=") ? node.attrs["data-mm"] === selector.slice(9, -1) : selector.startsWith(".") ? node.className === selector.slice(1) : node.tag === selector;
+      const walk = (node) => { for (const child of node.children) { if (match(child)) return child; const found = walk(child); if (found) return found; } return null; };
+      return walk(this);
+    }
+  });
+  const doc = { head: element("head"), body: element("body"), createElement: element };
+  let tier = "free", callbacks;
+  const calls = [], notes = [];
+  const renderer = { show() {}, refresh() {}, close() {} };
+  const ctl = createMyMusic({ document: doc, tier: () => tier, getMenu: () => ({ xr: { active: false } }),
+    say: (text) => notes.push(text), play() {}, learnCopyright() {}, createRenderer: (c) => { callbacks = c; return renderer; },
+    request: async (path, options) => { calls.push([path, options]); return { status: 200, body }; } });
+  await ctl.refresh(); ctl.onItem({ data: { mm: "open" }, screen: "library", xr: false });
+  await new Promise((resolve) => setImmediate(resolve));
+  const find = (key) => doc.body.querySelector(`[data-mm=${key}]`);
+  const form = () => doc.body.querySelector("form");
+  const submit = () => form().events.submit({ preventDefault() {} });
+  callbacks.onAdd(); assert.ok(find("file")); assert.equal(find("submit").disabled, true, "rights and source required");
+  find("link").value = "https://www.youtube.com/watch?v=9bZkp7q19f0";
+  find("link").events.input(); assert.equal(find("submit").disabled, true, "rights are still required");
+  find("rights").checked = true; find("rights").events.change(); assert.equal(find("submit").disabled, false);
+  tier = null; const before = calls.length; submit(); assert.equal(calls.length, before, "guest Add cannot submit");
+  tier = "free"; callbacks.onNewPlaylist(); find("playlist-title").value = "Free mix"; find("playlist-title").events.input(); submit();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(calls.some(([path, o]) => path === "/v1/music/playlists" && o?.method === "POST"));
+  const own = ctl.state.view.playlists[0];
+  callbacks.onShare({ ...own, owner: "other" }); assert.equal(find("friends"), null, "foreign owner cannot open Share");
+  callbacks.onShare(own); await new Promise((resolve) => setImmediate(resolve)); assert.ok(find("friends")); submit();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(calls.some(([path, o]) => path === "/v1/music/playlists/p1/shares" && o?.method === "PUT"));
+  callbacks.onNewPlaylist(); find("playlist-title").value = "Guest mix"; find("playlist-title").events.input();
+  tier = null; const signedOut = calls.length; submit();
+  callbacks.onAdd(); callbacks.onNewPlaylist(); callbacks.onShare(own); callbacks.onRetry(ctl.state.view.songs[0]);
+  assert.equal(calls.length, signedOut, "all private entry points remain signed-in only");
+  assert.ok(notes.some((text) => text.includes("Sign in")));
+  assert.ok(!notes.some((text) => text.includes("Premium")));
+});
+
+test("free renderer retry calls existing POST then redraws ready result", async () => {
+  const c = controller("free");
   await c.ctl.refresh();
   c.ctl.onItem({ screen: "library", data: { mm: "open" }, xr: false });
   c.callbacks.onRetry(c.ctl.state.view.songs[0]);

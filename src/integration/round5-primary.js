@@ -92,12 +92,12 @@ export function renderHome(kit, view, actions) {
         const lines = wrapLines(g, p?.name ?? status(s.view), W * 0.66, { size: 20, weight: 700 }).slice(0, 2);
         lines.forEach((line, j) => T(g, line, r, 102 + j * 22, { size: 20, align: 'center', max: W * 0.68 }));
         T(g, p?.kind ?? '', r, 104 + lines.length * 22, { size: 14, weight: 400, align: 'center', color: SOFT, max: W * 0.56 });
-      } }, (v) => ({ locked: v.paid !== true, disabled: Boolean(v.loading || !v.cards?.[i]) }));
+      } }, (v) => ({ locked: false, disabled: Boolean(v.loading || !v.cards?.[i]) }));
   });
   s.add({ kind: 'bubble', x: 300, y: 820, w: 210, label: 'Library', icon: 'library', name: 'library',
-    onSelect: () => actions.library() }, (v) => ({ locked: v.signedIn !== true }));
+    onSelect: () => actions.library() });
   s.add({ kind: 'bubble', x: 1300, y: 820, w: 210, label: 'Search', icon: 'search', name: 'search',
-    onSelect: () => actions.search() }, (v) => ({ locked: v.paid !== true }));
+    onSelect: () => actions.search() });
   return s;
 }
 

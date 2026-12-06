@@ -7,6 +7,7 @@ import { cpSync, existsSync, lstatSync, readFileSync, readdirSync, realpathSync,
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { releaseDependencyPins, validateReleaseDependencyStatus } from "./release-fingerprint.js";
+import { collectRendererBuildAssets } from "./renderer-build-assets.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const parent = resolve(root, "..");
@@ -24,30 +25,47 @@ const release = "0.0.13";
 const releaseTree = "71a96a79a6f4f325e6c1919814e54689b06ee189";
 const inventoryHash = "77e90badd35b8e21460045f05ab669d624bd6249b1b248609f32778b48660123";
 const proofHash = "0bbf78d723babd15150b8dfbf544f5b289673bdf98f9ddc738c46fa682d1ebdb";
+const packageJson = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
+const rendererDependency = packageJson.dependencies?.["@aerobeat/web-renderer"];
+const snapshotRelativePath = `.tmp/theme-snapshots/${rendererPin.directory}`;
+assert.ok(["file:../aerobeat-web-renderer", `file:${snapshotRelativePath}`].includes(rendererDependency), "assembly renderer dependency must be the exact admitted file link");
+const selectedRenderer = resolve(root, rendererDependency.slice("file:".length));
+const ownedSnapshot = resolve(root, snapshotRelativePath);
 const arguments_ = process.argv.slice(2);
 const sourceIndex = arguments_.indexOf("--source");
-const source = resolve(sourceIndex >= 0 ? arguments_[sourceIndex + 1] ?? "" : canonicalRenderer);
+const source = resolve(sourceIndex >= 0 ? arguments_[sourceIndex + 1] ?? "" : selectedRenderer);
 const modeArguments = sourceIndex >= 0 ? arguments_.toSpliced(sourceIndex, 2) : arguments_;
 if (![[], ["verify"], ["sync"]].some((expected) => expected.length === modeArguments.length && expected.every((value, index) => value === modeArguments[index])) || (sourceIndex >= 0 && !arguments_[sourceIndex + 1])) throw new Error("Usage: node scripts/sync-gameplay-assets.js [sync|verify] [--source PATH]");
 const mode = modeArguments[0] ?? "verify";
-if (mode === "sync" && source !== canonicalRenderer) throw new Error("sync accepts only the canonical linked renderer source");
+if (mode === "sync" && source !== selectedRenderer) throw new Error("sync accepts only the selected linked renderer source");
 
-const packageJson = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
 const packageLock = JSON.parse(readFileSync(resolve(root, "package-lock.json"), "utf8"));
-assert.equal(packageJson.dependencies?.["@aerobeat/web-renderer"], "file:../aerobeat-web-renderer", "assembly renderer dependency must be the exact committed file link");
-assert.equal(packageLock.packages?.[""]?.dependencies?.["@aerobeat/web-renderer"], "file:../aerobeat-web-renderer", "assembly renderer lock dependency drifted");
-assert.equal(packageLock.packages?.["node_modules/@aerobeat/web-renderer"]?.resolved, "../aerobeat-web-renderer", "installed renderer lock resolution drifted");
+assert.equal(packageLock.packages?.[""]?.dependencies?.["@aerobeat/web-renderer"], rendererDependency, "assembly renderer lock dependency drifted");
+assert.equal(packageLock.packages?.["node_modules/@aerobeat/web-renderer"]?.resolved, rendererDependency.slice("file:".length), "installed renderer lock resolution drifted");
 assert.equal(packageLock.packages?.["node_modules/@aerobeat/web-renderer"]?.link, true, "installed renderer lock entry must remain a link");
 const installedRenderer = resolve(root, "node_modules/@aerobeat/web-renderer");
 assert.equal(lstatSync(installedRenderer).isSymbolicLink(), true, "installed renderer dependency must be a symlink");
-assert.equal(realpathSync(installedRenderer), canonicalRenderer, "installed renderer dependency must resolve to the canonical checkout");
+assert.equal(realpathSync(selectedRenderer), selectedRenderer, "selected renderer dependency must not redirect outside its admitted path");
+assert.equal(realpathSync(installedRenderer), selectedRenderer, "installed renderer dependency must resolve to the selected source");
 
-assert.equal(git(source, "rev-parse", "HEAD"), rendererCommit, "renderer source commit drifted");
-assert.equal(git(source, "rev-parse", "HEAD^{tree}"), rendererTree, "renderer source tree drifted");
-validateReleaseDependencyStatus(gitRaw(source, "status", "--porcelain=v1", "-z", "--untracked-files=all"), "renderer gameplay source");
-assert.equal(git(source, "rev-parse", `HEAD:assets/gameplay/${release}`), releaseTree, "renderer gameplay release tree drifted");
-assert.equal(git(source, "rev-parse", `HEAD:assets/gameplay/${historicalRelease}`), historicalTree, "renderer historical gameplay release drifted");
-assert.equal(git(source, "rev-parse", `HEAD:assets/gameplay/${earlierRelease}`), earlierTree, "renderer earlier gameplay release drifted");
+// Only the exact owned archive directory may omit Git metadata. Its entire tracked
+// content must equal the pinned Git tree; canonical HEAD is only an object store.
+const archivedSource = source === ownedSnapshot && selectedRenderer === ownedSnapshot;
+if (archivedSource) {
+  assert.equal(realpathSync(source), ownedSnapshot, "renderer snapshot path drifted");
+  assert.equal(git(canonicalRenderer, "rev-parse", `${rendererCommit}^{tree}`), rendererTree, "renderer source tree drifted");
+  verifySnapshot();
+} else {
+  assert.equal(git(source, "rev-parse", "HEAD"), rendererCommit, "renderer source commit drifted");
+  assert.equal(git(source, "rev-parse", "HEAD^{tree}"), rendererTree, "renderer source tree drifted");
+  validateReleaseDependencyStatus(gitRaw(source, "status", "--porcelain=v1", "-z", "--untracked-files=all"), "renderer gameplay source");
+}
+const objectStore = archivedSource ? canonicalRenderer : source;
+assert.equal(git(objectStore, "rev-parse", `${rendererCommit}:assets/gameplay/${release}`), releaseTree, "renderer gameplay release tree drifted");
+assert.equal(git(objectStore, "rev-parse", `${rendererCommit}:assets/gameplay/${historicalRelease}`), historicalTree, "renderer historical gameplay release drifted");
+assert.equal(git(objectStore, "rev-parse", `${rendererCommit}:assets/gameplay/${earlierRelease}`), earlierTree, "renderer earlier gameplay release drifted");
+// Byte/hash checks also cover all three additive canonical knee GLBs.
+collectRendererBuildAssets(source);
 const sourceRoot = resolve(source, "assets/gameplay", release);
 const payloadRoot = resolve(root, "assets/gameplay");
 const targetRoot = resolve(payloadRoot, release);
@@ -89,6 +107,29 @@ verifyTree(targetRoot, "assembly payload");
 assert.deepEqual(directories(payloadRoot), [earlierRelease, historicalRelease, release], "assembly gameplay payload must preserve both predecessors beside the active release");
 console.log(`Gameplay package ${mode} passed: renderer ${rendererCommit}/${rendererTree}, release tree ${releaseTree}, exact ${expectedFiles.length} files.`);
 
+function verifySnapshot() {
+  const entries = gitRaw(canonicalRenderer, "ls-tree", "-r", "-z", rendererCommit).split("\0").filter(Boolean).map((entry) => {
+    const match = /^(100644|100755) blob ([0-9a-f]{40})\t([\s\S]+)$/u.exec(entry);
+    assert.ok(match, `Unsupported renderer snapshot tree member: ${entry}`);
+    return { mode: match[1], blob: match[2], path: match[3] };
+  });
+  // npm may install dependencies here; they are not part of the renderer Git tree.
+  const actual = readdirSync(source, { withFileTypes: true }).filter((entry) => entry.name !== "node_modules").flatMap((entry) => {
+    if (entry.isDirectory()) return filesUnder(source, entry.name);
+    assert.ok(entry.isFile(), `Unsupported renderer snapshot member: ${entry.name}`);
+    return [entry.name];
+  }).sort();
+  assert.deepEqual(actual, entries.map((entry) => entry.path).sort(), "renderer snapshot exact inventory drifted");
+  for (const entry of entries) {
+    const path = resolve(source, entry.path);
+    const bytes = readFileSync(path);
+    // Compare the actual bytes with their pinned Git blob identity, without a
+    // receipt or an archive-side commit marker that could describe other bytes.
+    const blob = createHash("sha1").update(`blob ${bytes.byteLength}\0`).update(bytes).digest("hex");
+    assert.equal(blob, entry.blob, `renderer snapshot source content drifted: ${entry.path}`);
+    assert.equal(Boolean(statSync(path).mode & 0o111), entry.mode === "100755", `renderer snapshot file mode drifted: ${entry.path}`);
+  }
+}
 function verifyTree(directory, label) {
   assert.equal(statSync(directory).isDirectory(), true, `${label} is missing`);
   const actual = filesUnder(directory);

@@ -14,7 +14,15 @@ import {
   prototypeJudgementDefaults,
   rulesetIds
 } from "@aerobeat/web-contracts";
-import { canonicalPrototypeProfileJson } from "@aerobeat/web-gameplay";
+import { boxingTargetHeightWorldY, canonicalPrototypeProfileJson } from "@aerobeat/web-gameplay";
+import { isBodyMetricsProfile } from "@aerobeat/web-input";
+import { captureXrBodyMetrics, isXrBodyMetrics, restoreXrBodyMetrics } from "./xr-body-metrics.js";
+import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web-content";
+import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "./knee-hand-sequence-runtime.js";
+import { activeWorkoutHand, defaultWorkoutModifiers, normalizeWorkoutModifiers, workoutEquipmentPosesMatch, workoutModifierIds, workoutRuntimeModifierIds } from "./workout-modifiers.js";
+import { importKneeAnalysis, storedKneeAnalysis } from "./import-knee-analysis.js";
+import { normalizeAuthoredTransitionSelection, prepareAuthoredTransitionContent, bindAuthoredTransitionContent, authoredContentAt, authoredRenderEventsAt, authoredFrameSongMs, assertAuthoredTransitionInput, authoredTransitionCapabilities } from "./authored-transition-runtime.js";
+import { authoredTransitionStateAt, authoredXrLaneState } from "./authored-transition-timeline.js";
 import { sha256Hex } from "@aerobeat/web-hash";
 import { createTestPresentationConfig, defaultGameplayCameraPose, defaultTestPresentationConfig, gameplayCameraPoseBounds, gameplayWorldGrid, maximumTestPresentationConfigBytes, normalizeGameplayCameraPose, normalizeTestPresentationConfig, parseTestPresentationConfig, serializeTestPresentationConfig, testPresentationConfigArtifactFilename, testPresentationConfigArtifactMimeType } from "@aerobeat/web-renderer";
 import { aeroUiIntentEventName, defineAeroUiElements, snapVisualTestVolume } from "@aerobeat/web-ui";
@@ -59,9 +67,9 @@ import { createPrivatePerformanceRecorder } from "./private-performance-recorder
 import { createAeroGameServiceGraph, lockedProductionCvProfile } from "./service-graph.js";
 import { createSessionTargetIndex, guidanceBeatTimestamps, projectSessionTargets } from "./session-render-projection.js";
 import { scoringClockMinimumDurationSeconds } from "./scoring-clock-minimum.js";
-import { canonicalWorldUnitsPerMs, gameplayBoxingColliderSettings, gameplayFlowColliderSettings, gameplayKneeColliderSettings, rendererGameplayVisualConfig, rendererVisualScales, rendererVisualScalesId, sanitizedNoseCameraDeflection, selectedNormalSpawnDistanceWorldUnits } from "./gameplay-visual-runtime.js";
+import { canonicalWorldUnitsPerMs, gameplayBoxingColliderSettings, gameplayFlowColliderSettings, rendererGameplayVisualConfig, rendererVisualScales, rendererVisualScalesId, sanitizedNoseCameraDeflection, selectedNormalSpawnDistanceWorldUnits } from "./gameplay-visual-runtime.js";
 import { effectivePortraitTrackExtensionWorldUnits } from "./portrait-track-coverage.js";
-import { isRecord, projectAftermathEntries, projectHazardContactEvents } from "./gameplay-frame-effects.js";
+import { isRecord, projectAftermathEntries, projectHazardContactEvents, projectHostedGameplayFeedback } from "./gameplay-frame-effects.js";
 import { gameplayEquipmentRecords } from "./gameplay-equipment-records.js";
 import { equipmentColliderAnchors } from "./equipment-collider-anchors.js";
 import { boxingUpcomingActions, createGloveRotationTracker, gloveMotionVector, selectGloveState } from "./glove-rotation-states.js";
@@ -147,9 +155,6 @@ const EQUIPMENT_CONTROL_GROUPS = Object.freeze([
 ]);
 const EQUIPMENT_CONTROL_PATHS = new Set(EQUIPMENT_CONTROL_GROUPS.flatMap((group) => group.controls.map((control) => control.path)));
 const DEFAULT_KNEE_PAD_ROTATIONS = Object.freeze({lowered:Object.freeze({x:0,y:0,z:0}),raised:Object.freeze({x:0,y:0,z:0})});
-// Visual Test has no camera: these leg outlines preview pad tuning only. They
-// never enter measured kneePose evidence or the gameplay scoring frame.
-const TEST_KNEE_PREVIEW_JOINTS = Object.freeze({left:Object.freeze({hip:{x:.25,y:.5},knee:{x:.25,y:5/6},ankle:{x:.25,y:7/6}}),right:Object.freeze({hip:{x:.75,y:.5},knee:{x:.75,y:5/6},ankle:{x:.75,y:.5}})});
 let instanceSequence = 0;
 
 defineAeroUiElements();
@@ -171,6 +176,19 @@ function equipmentConfigCandidate(config, path, value) {
   for (const key of keys.slice(0, -1)) target = target[key];
   target[keys.at(-1)] = value;
   return validateEquipmentConfig(candidate);
+}
+
+/** Cancel an owned wait promptly; the producer also receives the signal where supported.
+ * @template T @param {PromiseLike<T>|T} operation @param {AbortSignal|undefined} signal @returns {Promise<T>}
+ */
+function abortablePreparation(operation, signal) {
+  if (!signal) return Promise.resolve(operation);
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason ?? new DOMException("Preparation aborted", "AbortError"));
+    signal.addEventListener("abort", abort, { once: true });
+    Promise.resolve(operation).then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+    if (signal.aborted) abort();
+  });
 }
 
 // One private, run-local next family. No prepared packages leak into the public game snapshot.
@@ -240,6 +258,98 @@ function applyLibrarySnapshot(game, snapshot, generation, graph, preferences, au
 
 /** Full-container, reconnectable AeroBeat game root. */
 export class AeroGame extends HTMLElement {
+  /** Match the actual selected base stream, not a new snapshot object from playback publication. */
+  preparedKneeForContent(content = this.graph?.content.getSnapshot()) {
+    const prepared = this.preparedKneeContent;
+    if (!prepared) return null;
+    if (prepared.graph !== this.graph || content?.state !== "ready" || content.generation !== prepared.base.generation || content.packageId !== prepared.base.packageId) {
+      this.preparedKneeContent = null;
+      return null;
+    }
+    // Keep the outgoing owned stream for a pending swap, never as the new source.
+    if (content.selectedVariant?.variantId !== prepared.base.selectedVariant.variantId || content.resolvedEvents !== prepared.base.resolvedEvents) return null;
+    return prepared;
+  }
+
+  /** Bind once from genuine committed input geometry, while no scored timeline exists. */
+  bindPreparedKneeContent(graph, timestampMs) {
+    const authored = this.authoredTransitionsForContent();
+    if (authored?.kneeContent) {
+      if (authored.kneesBound) return true;
+      if (graph !== this.graph || !this.sessionStartRequested || graph.gameplay.getSnapshot().session.state !== "calibrating") return false;
+      const inputKind = this.sessionInputKind;
+      if (inputKind === "xr" && (!this.xrPresentation?.playCalibrationId || !this.xrPresentation?.body)) return false;
+      const bound = bindAuthoredTransitionContent(authored, (content) => this.bindKneeRuntimeContent(content, inputKind, [],
+        inputKind === "xr" ? xrModeCalibration(this.xrPresentation.body, content.selectedVariant.mode) : undefined));
+      if (bound === null) return false;
+      this.preparedAuthoredTransitions = bound;
+      this.configureGameplayFromContent(false, "play");
+      graph.gameplay.requestStart(timestampMs, inputKind === "xr" ? XR_PLAY_START_REQUEST : PLAY_START_REQUEST);
+      return true;
+    }
+    const prepared = this.preparedKneeForContent();
+    if (!prepared || prepared.bound) return true;
+    if (graph !== this.graph || !this.sessionStartRequested || graph.gameplay.getSnapshot().session.state !== "calibrating") return false;
+    prepared.bound = this.bindKneeRuntimeContent(prepared.canonical, prepared.inputKind);
+    if (prepared.bound === null) return false;
+    this.configureGameplayFromContent(false, "play");
+    graph.gameplay.requestStart(timestampMs, prepared.inputKind === "xr" ? XR_PLAY_START_REQUEST : PLAY_START_REQUEST);
+    return true;
+  }
+
+  /** The same canonical compositor is used for fresh Start and future selections. */
+  async composeSelectedKneeContent(base, setup = this.desiredGameSetup) {
+    const variant = base.selectedVariant, annotations = this.graph.content.getMusicalVariants();
+    const supportsKnee = (variant?.mode === "boxing" && ["boxing_collider_v1", "boxing_collider_vr_v1"].includes(variant.rulesetId))
+      || (variant?.mode === "flow" && variant.rulesetId === "flow_colliders_v1");
+    if (!setup.kneeStrikesEnabled || !supportsKnee || ![2, 3, 4].includes(annotations?.schemaVersion) || !annotations.kneePlans) return base;
+    const hand = activeWorkoutHand(variant.modifierIds), hands = hand === null ? ["left", "right"] : [hand];
+    const plan = annotations.kneePlans.find((entry) => entry.hands.length === hands.length && entry.hands.every((side, index) => side === hands[index]));
+    if (!plan) return base;
+    const own = base.resolvedEvents.filter((event) => event.variantId === variant.variantId && event.chartId === variant.chartId);
+    const ordinary = own.length === base.resolvedEvents.length ? base : { ...base, resolvedEvents: own };
+    const composed = await composeKneeTimedActions(ordinary, transformMusicalKneeCues(plan.cues, variant.modifierIds));
+    return composed === ordinary ? base : composed;
+  }
+
+  /** Never bind an already owned event again, even if calibration has changed. */
+  bindKneeRuntimeContent(content, inputKind, retained = [], calibration = this.xrPresentation?.calibration) {
+    const model = inputKind === "camera" ? this.graph.input.getCalibrationModel() : null;
+    const committed = inputKind === "xr" ? { calibrationId: this.xrPresentation?.playCalibrationId, calibration, activeHand: activeWorkoutHand(content.selectedVariant.modifierIds) } : null;
+    const owned = new Set(retained.map((event) => event.eventId)), events = [...retained];
+    for (const event of content.resolvedEvents) {
+      if (owned.has(event.eventId)) continue;
+      if (event.type !== "knee_drop_left" && event.type !== "knee_drop_right") { events.push(event); continue; }
+      const kneeHandSequence = inputKind === "xr" ? createXrKneeHandSequenceRuntimeConfig(event, committed) : createKneeHandSequenceRuntimeConfig(event, model);
+      if (kneeHandSequence === null) return null;
+      events.push(Object.freeze({ ...event, kneeHandSequence }));
+    }
+    return Object.freeze({ ...content, resolvedEvents: Object.freeze(events.sort((a, b) => a.centerTimestampMs - b.centerTimestampMs || (String(a.eventId) < String(b.eventId) ? -1 : String(a.eventId) > String(b.eventId) ? 1 : 0))) });
+  }
+
+  /** Compose only incoming truth; the SDK remains the owner of old reducers/scores. */
+  async prepareFutureKneeContent(switchAtMs = null) {
+    const graph = this.graph, base = graph.content.getSnapshot(), session = graph.gameplay.getSnapshot(), runGeneration = this.sessionGeneration;
+    const prior = this.preparedKneeContent?.bound ?? this.activeGameplayConfiguration;
+    const canonical = await this.composeSelectedKneeContent(base, this.activeSessionSetup ?? this.desiredGameSetup);
+    const current = graph.content.getSnapshot();
+    if (graph !== this.graph || this.sessionGeneration !== runGeneration || current.generation !== base.generation || current.packageId !== base.packageId || current.selectedVariant?.variantId !== base.selectedVariant.variantId || current.resolvedEvents !== base.resolvedEvents) throw new Error("Content changed during knee composition");
+    const now = Number(session.session.timelinePositionMs), judged = new Set(session.judgedEventIds ?? (session.judgements ?? []).map((entry) => entry.eventId));
+    const active = new Set(session.activeEventIds ?? []), knees = new Set((session.kneeHandSequences ?? []).map((entry) => entry.eventId));
+    const retained = (prior?.resolvedEvents ?? []).filter((event) => {
+      if (switchAtMs !== null) return event.centerTimestampMs < switchAtMs;
+      const begun = knees.has(event.eventId) || event.phases && event.phases.prepareStartMs <= now && now < event.phases.recoveryEndMs;
+      const sameMode = prior.selectedVariant?.mode === canonical.selectedVariant.mode && prior.selectedVariant?.rulesetId === canonical.selectedVariant.rulesetId;
+      return begun || sameMode && (event.centerTimestampMs <= now || judged.has(event.eventId) || active.has(event.eventId));
+    });
+    if (canonical === base && !retained.some((event) => event.type === "knee_drop_left" || event.type === "knee_drop_right")) { this.preparedKneeContent = null; return base; }
+    const incoming = canonical.resolvedEvents.filter((event) => event.variantId === canonical.selectedVariant.variantId && event.chartId === canonical.selectedVariant.chartId && (switchAtMs === null || event.centerTimestampMs >= switchAtMs));
+    const bound = this.bindKneeRuntimeContent({ ...canonical, resolvedEvents: incoming }, this.sessionInputKind, retained);
+    if (bound === null) throw new Error("Genuine committed calibration is required to bind future knee actions");
+    this.preparedKneeContent = { graph, base, canonical, bound, inputKind: this.sessionInputKind };
+    return bound;
+  }
+
   constructor() {
     super();
     this.instanceId = this.getAttribute("instance-id") || `aero-game-${++instanceSequence}`;
@@ -268,7 +378,8 @@ export class AeroGame extends HTMLElement {
     this.xrPresentation = null;
     /** @type {{app:any,camera:any,parent?:any}|null} Host scene while playing inside a VR menu's session (playInHostedVr). */
     this.hostedVr = null;
-    this.hostedPlayEnding = false; /** @type {string|null} */ this.hostedPlayEndReason = null; /** @type {number|null} */ this.hostedCompletedAtMs = null;
+    this.hostedPlayEnding = false; /** @type {Promise<void>|null} */ this.hostedPlayEndPromise = null; /** @type {object|null} */ this.hostedPlayEndOwner = null;
+    /** @type {string|null} */ this.hostedPlayEndReason = null; /** @type {number|null} */ this.hostedCompletedAtMs = null;
     this.hostedCompletion = null; this.hostedContinuationFeedback = null;
     /** Flat hosted run (playInHosted without XR): the host scene and the purpose. @type {{app:any,camera:any,parent?:any,purpose:"play"|"visual_test"}|null} */
     this.hostedFlat = null;
@@ -305,7 +416,12 @@ export class AeroGame extends HTMLElement {
     this.renderSpawnDistanceWorldUnits = null;
     this.desiredGameSetup = getGameSetupSnapshot();
     this.activeSessionSetup = null;
-    this.activeGameplayConfiguration = null;
+    this.activeGameplayConfiguration = null; this.preparedKneeContent = null;
+    this.authoredTransitionSelection = null;
+    this.preparedAuthoredTransitions = null;
+    this.authoredEquipmentFrameKey = null;
+    this.presentedAuthoredTransitions = null;
+    this.presentedTransitionTheme = null;
     /** @type {ReturnType<typeof createPlayMovementRecorder> | null} */
     this.playMovementRecorder = null;
     this.playMovementRecordingSessionGeneration = -1;
@@ -530,7 +646,7 @@ export class AeroGame extends HTMLElement {
     this.connectedGeneration += 1;
     this.lifecycle = "connected";
     this.activeAbort = new AbortController(); this.audioSyncPending = false;
-    this.latestPoseTimestampMs = -1; this.lastFreshPoseAtMs = -Infinity; this.lastInputAdvanceAtMs = -Infinity; this.lastContentSyncAtMs = -Infinity; this.runtimeUiSignature = ""; this.contentPresenterSignature = ""; this.desiredGameSetup=getGameSetupSnapshot(); this.activeSessionSetup=null; this.activeGameplayConfiguration=null; this.endPlayMovementRecording("stopped", true); this.playMovementRecorder=null; this.playMovementRecordingSessionGeneration=-1; this.playMovementCameraSurface=null; this.lastAppliedScaleId=null; this.gameSetupDrafts.clear();
+    this.latestPoseTimestampMs = -1; this.lastFreshPoseAtMs = -Infinity; this.lastInputAdvanceAtMs = -Infinity; this.lastContentSyncAtMs = -Infinity; this.runtimeUiSignature = ""; this.contentPresenterSignature = ""; this.desiredGameSetup=getGameSetupSnapshot(); this.activeSessionSetup=null; this.activeGameplayConfiguration=null;this.preparedKneeContent=null; this.endPlayMovementRecording("stopped", true); this.playMovementRecorder=null; this.playMovementRecordingSessionGeneration=-1; this.playMovementCameraSurface=null; this.lastAppliedScaleId=null; this.gameSetupDrafts.clear();
     this.menuOpen = true; this.menuPauseArmed = false; this.menuDisposition = "none"; this.menuTransitionGeneration += 1; this.menuPauseTail = Promise.resolve(); this.terminalServiceTail = Promise.resolve(); this.terminalReconciledSessionGeneration = -1; this.menuStarting = false; this.sessionStartRequested = false; this.sessionGeneration += 1; this.sessionActionGeneration += 1; this.sessionActionIntentOrdinal = 0; this.pendingSessionActionOrdinal = 0; this.pendingSessionAction = ""; this.activeSessionAction = ""; this.audioSyncTail = Promise.resolve(); this.lifecycleIntentGeneration += 1; this.lifecycleIntentActiveGeneration = 0; this.lifecycleIntentTail = Promise.resolve(null); this.transportIntentTail = Promise.resolve(); this.desiredTransportSeekMs = null; this.transportSeekQueued = false; this.environmentMode = "aero"; this.cameraCompositeMode = null; this.selectedEnvironmentId = defaultEnvironmentAssetId; this.environmentConfigs = new Map(environmentAssetCatalog.map((entry) => [entry.descriptor.id, entry.defaultConfig])); this.environmentControlsCollapsed = false; this.environmentPickerRequest = null; this.environmentStatus = ""; this.environmentLoadState = "idle"; this.resetEnvironmentLoadObservation(); this.environmentConfigInput().value = ""; this.musicPrerequisite = ""; this.pendingLibrarySelection = null; this.menuFocusRestore = null; this.debugCameraControlPointers.clear(); this.debugCameraSpeedMode = "normal"; this.debugCameraUiSignature = ""; this.debugCameraPosePickerRequest = null; this.cameraPoseInput().value = ""; this.testPresentationConfig = defaultTestPresentationConfig; this.invalidateTestPresentationPicker(); this.testPresentationAuthoringEnabled = false; this.testPresentationStatus = ""; this.equipmentConfig = validateEquipmentConfig(equipmentConfigDefaults); this.equipmentConfigDraft = this.equipmentConfig; this.equipmentConfigStatus = ""; this.kneePadRotationTuning = DEFAULT_KNEE_PAD_ROTATIONS; this.testEquipmentVisible = true; this.testAutomaticFeedbackEnabled = true; this.testEquipmentMouseHand = "right"; this.testEquipmentPointerPosition = null; this.testEquipmentTouchPointerId = null;
     this.equipmentConfigIdentity = null; this.equipmentConfigIdentityGeneration += 1; this.equipmentConfigCommitTail = Promise.resolve(false); this.visualTestInteractionEpoch = 0; this.visualTestInteractionActivationMs = null; this.visualTestEvidenceFrameSequence = 0; this.visualTestEvidenceTimestampMs = -1; this.currentEquipmentPoses = Object.freeze([]); this.lastValidEquipmentPoses = Object.freeze([]);
     this.stopPreview({ render: false });
@@ -602,6 +718,53 @@ export class AeroGame extends HTMLElement {
     this.graph.video.injectCameraStream(stream, { source, ownership: "host-owned" });
     this.attachRetainedCamera();
     return this.getSnapshot();
+  }
+
+  /** Full next-run choices; no preference store or mid-run evidence rewrite. */
+  getWorkoutModifiersSnapshot() {
+    const state = this.graph?.gameplay.getSnapshot().session.state;
+    const locked = Boolean(this.menuStarting || this.pendingSessionAction || this.sessionStartRequested && !["idle", "stopped", "completed"].includes(state) || ["calibrating", "countdown", "playing", "paused_manual", "paused_tracking"].includes(state));
+    return Object.freeze({ ...(this.workoutModifiers ?? defaultWorkoutModifiers), locked });
+  }
+
+  /** Replace all six choices atomically between runs; omissions restore defaults. @param {unknown} value */
+  async setWorkoutModifiers(value) {
+    this.assertConnected();
+    if (this.getWorkoutModifiersSnapshot().locked) throw new Error("Workout modifiers are locked until the run ends");
+    const next = normalizeWorkoutModifiers(value);
+    this.invalidatePendingSessionStart();
+    return this.enqueueLifecycleIntent("workout-modifiers", async (owner) => {
+      if (!this.isLifecycleIntentOwner(owner)) return this.getWorkoutModifiersSnapshot();
+      if (this.getWorkoutModifiersSnapshot().locked) throw new Error("Workout modifiers are locked until the run ends");
+      if (next.oneHanded !== null && typeof owner.graph.input.setActiveHand !== "function") throw new Error("Chosen-hand input support is unavailable");
+      if (next.speed !== 1 && typeof owner.graph.audio.setPlaybackRate !== "function") throw new Error("Playback speed support is unavailable");
+      const before = this.workoutModifiers ?? defaultWorkoutModifiers;
+      if (before.seated !== next.seated && typeof owner.graph.input.resetCalibration !== "function") throw new Error("Seated calibration support is unavailable");
+      const content = owner.graph.content.getSnapshot(), selected = content.selectedVariant;
+      // Native original-pitch support may refuse a non-1x rate before any selection.
+      if (typeof owner.graph.audio.setPlaybackRate === "function") owner.graph.audio.setPlaybackRate(next.speed);
+      try {
+        if (selected) {
+          this.syncContentPlayback();
+          await owner.graph.content.selectVariant(selected.provenance?.baseVariantId ?? selected.variantId, { modifierIds: [...(selected.provenance?.requestedModifierIds ?? []).filter(id => !workoutRuntimeModifierIds.includes(id)), ...workoutModifierIds(next, selected.mode)].sort() });
+          if (!this.isLifecycleIntentOwner(owner)) return this.getWorkoutModifiersSnapshot();
+        }
+      } catch (error) {
+        if (this.isLifecycleIntentOwner(owner) && typeof owner.graph.audio.setPlaybackRate === "function") owner.graph.audio.setPlaybackRate(before.speed);
+        throw error;
+      }
+      this.workoutModifiers = next;
+      this.preparedKneeContent = null;
+      this.preparedAuthoredTransitions = null;
+      this.authoredEquipmentFrameKey = null;
+      this.syncAuthoredTransitionPresentation(null);
+      this.renderGameSetupControls();
+      if (typeof owner.graph.input.setActiveHand === "function") owner.graph.input.setActiveHand(next.oneHanded);
+      if (before.seated !== next.seated) owner.graph.input.resetCalibration("explicit_reset");
+      if ((before.oneHanded !== next.oneHanded || before.seated !== next.seated) && this.xrPresentation) { this.xrPresentation.playCalibrationId = null; this.xrPresentation.keptCalibration = false; this.xrPresentation.tposeSinceMs = null; }
+      if (selected) this.configureGameplayFromContent(false);
+      return this.getWorkoutModifiersSnapshot();
+    });
   }
 
   async start() { return this.startSession("play", { requireDownloaded: false }); }
@@ -678,10 +841,115 @@ export class AeroGame extends HTMLElement {
     this.testEquipmentTouchPointerId = null;
   }
 
+  /** Lifecycle only; entitlement remains the existing menu/API owner's responsibility. */
+  authoredTransitionLocked() {
+    const state = this.graph?.gameplay.getSnapshot().session.state;
+    return Boolean(this.menuStarting || this.sessionStartRequested && !["idle", "stopped", "completed"].includes(state));
+  }
+
+  /** Read-only loaded capabilities and package-matching next-run selection. */
+  getAuthoredTransitionSnapshot() {
+    this.assertConnected();
+    return authoredTransitionCapabilities(this.graph.content, this.authoredTransitionSelection, this.authoredTransitionLocked());
+  }
+
+  /** Explicit package-bound next-run selection; annotations alone never enable it. */
+  async setAuthoredTransitionSelection(value) {
+    const selection = normalizeAuthoredTransitionSelection(value);
+    this.assertConnected();
+    if (this.authoredTransitionLocked()) throw new Error("Authored transitions are locked until the run ends");
+    return this.enqueueLifecycleIntent("authored-transition-select", async (owner) => {
+      if (!this.isLifecycleIntentOwner(owner)) return this.authoredTransitionSelection;
+      if (this.authoredTransitionLocked()) throw new Error("Authored transitions are locked until the run ends");
+      this.authoredTransitionSelection = selection;
+      this.preparedAuthoredTransitions = null;
+      this.authoredEquipmentFrameKey = null;
+      this.syncAuthoredTransitionPresentation(null);
+      return selection;
+    });
+  }
+
+  authoredTransitionsForContent() {
+    const prepared = this.preparedAuthoredTransitions;
+    if (!prepared || prepared.graph !== this.graph) return null;
+    const content = this.graph.content.getSnapshot();
+    return content.state === "ready" && content.packageId === prepared.packageId && content.generation === prepared.generation ? prepared : null;
+  }
+
+  /** Prospective native stream at exact audio time, before the cut frame is judged. */
+  authoredSessionAt(session, songMs) {
+    const prepared = this.authoredTransitionsForContent();
+    if (!prepared) return session;
+    const selected = authoredContentAt(prepared, songMs).selectedVariant;
+    const heading = authoredTransitionStateAt(prepared.timeline, songMs).headingDegrees;
+    const key = `${selected.mode}:${heading}`;
+    if (key !== this.authoredEquipmentFrameKey) {
+      this.authoredEquipmentFrameKey = key;
+      this.lastValidEquipmentPoses = Object.freeze([]);
+      this.currentEquipmentPoses = Object.freeze([]);
+      this.xrEquipment = null;
+    }
+    return { ...session, rulesetId: selected.rulesetId, mode: selected.mode };
+  }
+
+  authoredXrCalibrationForFrame(mode, songMs) {
+    const presentation = this.xrPresentation, prepared = this.authoredTransitionsForContent();
+    if (!prepared) return presentation.calibration;
+    if (presentation.mode !== mode) {
+      presentation.mode = mode;
+      presentation.calibration = xrModeCalibration(presentation.body, mode);
+      this.graph.renderer.setXrRig(xrRendererRig(presentation.calibration));
+    }
+    const heading = authoredTransitionStateAt(prepared.timeline, songMs).headingDegrees;
+    return authoredXrLaneState(presentation.calibration, heading).calibration;
+  }
+
+  syncAuthoredTransitionPresentation(prepared) {
+    // Existing approved engine Aqua sign; no invented native environment selection.
+    const theme = "aqua";
+    const hidden = Boolean((this.hostedVr || this.hostedFlat) && this.hostedXrHudVisible === false);
+    // Reuse the existing presentation marker for visibility; no per-frame timeline rebuild.
+    const presentedTheme = hidden ? null : theme;
+    if (prepared === this.presentedAuthoredTransitions && presentedTheme === this.presentedTransitionTheme) return;
+    const renderer = this.graph.renderer;
+    if (prepared && typeof renderer.setTransitionCueTimeline !== "function") throw new Error("Renderer does not support authored transition cues");
+    renderer.setTransitionCueTimeline?.(hidden ? [] : prepared?.timeline.cues ?? [], { theme });
+    this.presentedAuthoredTransitions = prepared;
+    this.presentedTransitionTheme = presentedTheme;
+  }
+
+  configureAuthoredTransitionGameplay(prepared, purpose, setup) {
+    if (!this.equipmentConfigIdentity) throw new Error("Authored transitions require the real equipment identity before Start");
+    const graph = this.graph, scoring = graph.profiles.getActive("between_run_ruleset");
+    if (prepared.modePlan && typeof graph.gameplay.configureAuthoredModePlan !== "function" || prepared.headingPlan && typeof graph.gameplay.configureAuthoredHeadingPlan !== "function") throw new Error("Gameplay runtime does not support the selected authored transition plans");
+    const configure = (content) => ({ packageId: content.packageId, selectedVariant: content.selectedVariant, resolvedEvents: content.resolvedEvents, profileIdentity: scoring.identity, scoringSettings: scoring.settings, obstaclesEnabled: setup.obstaclesEnabled,
+      ...(content.selectedVariant.mode === "flow" ? { flowColliderSettings: gameplayFlowColliderSettings(setup) } : { boxingColliderSettings: gameplayBoxingColliderSettings(setup) }) });
+    const initialConfiguration = configure(prepared.initial);
+    this.activeSessionSetup = setup;
+    this.applyGameSetup(graph, setup);
+    const previous = graph.gameplay.getSnapshot().session;
+    if (!["idle", "calibrating", "completed"].includes(previous.state)) graph.gameplay.stop(Math.max(performance.now(), Number(previous.timestampMs ?? 0)));
+    const options = purpose === "visual_test" ? VISUAL_TEST_CONTENT_OPTIONS : undefined;
+    if (prepared.modePlan) graph.gameplay.configureAuthoredModePlan({ plan: prepared.modePlan, flowConfiguration: configure(prepared.flow), boxingConfiguration: configure(prepared.boxing), equipmentConfigIdentities: { flow: this.equipmentConfigIdentity, boxing: this.equipmentConfigIdentity } }, options);
+    else graph.gameplay.configureContent(initialConfiguration, options);
+    if (prepared.headingPlan) graph.gameplay.configureAuthoredHeadingPlan(prepared.headingPlan);
+    this.activeGameplayConfiguration = initialConfiguration;
+    for (const content of prepared.modePlan ? [prepared.flow, prepared.boxing] : [prepared.initial]) {
+      const minimum = this.selectedScoringClockMinimum(content, setup);
+      if (minimum !== undefined && ["ready", "playing", "paused", "stopped"].includes(graph.audio.getStatus().state) && graph.audio.getSource()?.id === `${prepared.packageId}:audio`) graph.audio.ensureMinimumDurationSeconds(minimum);
+    }
+  }
+
   /** Start or restart one exact purpose from song time zero. Every accepted call owns one serialized action ordinal and one fresh gameplay generation. @param {"play"|"visual_test"} purpose @param {{requireDownloaded?:boolean,transportAlreadySerialized?:boolean,input?:"camera"|"xr"}} [options] */
   async startSession(purpose, options = {}) {
+    options.signal?.throwIfAborted();
+    const wait = (operation) => options.signal ? abortablePreparation(operation, options.signal) : operation;
     const xrInput = purpose === "play" && options.input === "xr";
     this.assertConnected();
+    if (this.authoredTransitionSelection?.packageId === this.graph.content.getSnapshot().packageId) {
+      assertAuthoredTransitionInput(this.authoredTransitionSelection, xrInput);
+      if (this.recordedTestPrepared) throw new Error("Recorded Test cannot replace an authored transition run");
+    }
     if (!this.hostedVr && !this.hostedFlat) this.ensureOwnSurface();
     if (purpose !== "play" && purpose !== "visual_test") throw new TypeError("Session purpose is invalid");
     if (this.recordedTestPlayback) { this.recordedTestPlayback.pause(performance.now()); this.stopFrameLoop(); }
@@ -697,58 +965,93 @@ export class AeroGame extends HTMLElement {
     if (purpose === "play") this.lastAthleteResult = null;
     const difficulty = this.athleteDifficulty;
     let adaptivePrepareError = null;
-    const adaptivePrepare = purpose === "play" && !this.recordedTestPrepared ? this.enqueueLifecycleIntent("adaptive-prepare", (owner) => this.prepareAdaptiveSong(owner, xrInput ? "xr" : "camera", difficulty).catch((error) => { this.adaptivePrepared = null; if (difficulty.mode === "fixed") adaptivePrepareError = error; console.warn("Adaptive difficulty off for this song:", error instanceof Error ? error.message : String(error)); return null; })) : this.adaptiveContentDirty ? this.enqueueLifecycleIntent("adaptive-restore", (owner) => this.restoreSplicedContent(owner).catch((error) => { this.handleError(error); return null; })) : null;
+    const adaptivePrepare = purpose === "play" && !this.recordedTestPrepared && this.authoredTransitionSelection?.packageId !== graph.content.getSnapshot().packageId ? this.enqueueLifecycleIntent("adaptive-prepare", (owner) => this.prepareAdaptiveSong(owner, xrInput ? "xr" : "camera", difficulty).catch((error) => { this.adaptivePrepared = null; if (difficulty.mode === "fixed") adaptivePrepareError = error; console.warn("Adaptive difficulty off for this song:", error instanceof Error ? error.message : String(error)); return null; })) : this.adaptiveContentDirty ? this.enqueueLifecycleIntent("adaptive-restore", (owner) => this.restoreSplicedContent(owner).catch((error) => { this.handleError(error); return null; })) : null;
     if (!adaptivePrepare) this.adaptivePrepared = null;
     const intent = this.enqueueLifecycleIntent(`session-${action}`, async (owner) => {
+      if (this.bodyCalibration?.running) await this.cancelBodyCalibration();
       const participant = this.leaseParticipant; const sessionGeneration = ++this.sessionGeneration;
+      this.preparedKneeContent = null;
       const previousTransportTail = this.transportIntentTail; const previousTerminalTail = this.terminalServiceTail; const previousMenuPauseTail = this.menuPauseTail; const previousAudioSyncTail = this.audioSyncTail;
       // Atomic mode swap: the outgoing mode's transport truth (sessionStartRequested/activeSessionAction) is NOT cleared here — it flips only at the commit point below, so the old transport stays visible until the new session commits.
       this.stopPreview(); this.menuTransitionGeneration += 1; this.menuPauseTail = Promise.resolve(); this.desiredTransportSeekMs = null; this.transportSeekQueued = false; this.transportIntentTail = Promise.resolve(); this.terminalReconciledSessionGeneration = -1; this.menuDisposition = "none"; this.menuPauseArmed = false;
       let mediaLeaseGeneration = null; let mediaLeaseAcquired = false; let retainedCameraBefore = null; let cameraAcquisitionAttempted = false; let videoPlayAttempted = false; let cvStartAttempted = false; let gameplayStartAttempted = false; let sessionCommitted = false; let operationError = null; let ownershipBailed = false;
       // Ownership bails: a SUPERSEDED action (a newer ordinal was accepted) is a clean no-op. But the NEWEST accepted action must never silently abandon an in-flight restart — UNLESS it was deliberately invalidated by a user intent (profile/gesture selection calls invalidatePendingSessionStart, which clears pendingSessionActionOrdinal and menuStarting); that path already restored coherent idle truth, so we honor it as a clean no-op too. A genuine ownership race on the newest still-active action sets ownershipBailed=true so its finally rolls back media and restores actionable idle.
       const deliberatelyInvalidated = () => this.pendingSessionActionOrdinal !== actionIntentOrdinal && !this.menuStarting;
-      const checkOwnership = () => { if (this.isActionIntentOwner(owner, sessionGeneration, actionGeneration)) return undefined; if (actionIntentOrdinal === this.sessionActionIntentOrdinal && !deliberatelyInvalidated()) { ownershipBailed = true; return undefined; } return this.getSnapshot(); };
+      const checkOwnership = () => { options.signal?.throwIfAborted(); if (this.isActionIntentOwner(owner, sessionGeneration, actionGeneration)) return undefined; if (actionIntentOrdinal === this.sessionActionIntentOrdinal && !deliberatelyInvalidated()) { ownershipBailed = true; return undefined; } return this.getSnapshot(); };
       try {
         if (checkOwnership()) return this.getSnapshot();
         if (adaptivePrepareError) throw adaptivePrepareError;
-        if (options.transportAlreadySerialized !== true) await previousTransportTail;
-        await previousAudioSyncTail;
+        if (options.transportAlreadySerialized !== true) await wait(previousTransportTail);
+        await wait(previousAudioSyncTail);
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         this.audioSyncPending = false;
-        await previousMenuPauseTail;
+        await wait(previousMenuPauseTail);
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
-        await previousTerminalTail;
+        await wait(previousTerminalTail);
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         if (options.requireDownloaded === true && !this.selectedDownloadedContentPlayable()) throw new Error("Download Music first.");
+        if (this.authoredTransitionSelection?.packageId === graph.content.getSnapshot().packageId) {
+          assertAuthoredTransitionInput(this.authoredTransitionSelection, xrInput);
+          if (this.recordedTestPrepared) throw new Error("Recorded Test cannot replace an authored transition run");
+        }
         const contentPlayable = playableContent(graph.content.getSnapshot());
         this.stopFrameLoop(); this.detachPrivateCameraPresentation();
-        await Promise.allSettled([graph.audio.stop(), graph.cv.stop()]);
+        await wait(Promise.allSettled([graph.audio.stop(), graph.cv.stop()]));
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         graph.video.pause(this.videoElement());
-        if (typeof graph.audio.seek === "function") await graph.audio.seek(0);
+        if (typeof graph.audio.seek === "function") await wait(graph.audio.seek(0));
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
-        await this.ensureEquipmentConfigIdentity();
+        await wait(this.ensureEquipmentConfigIdentity());
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
+        if (!this.recordedTestPrepared) {
+          const choices = this.workoutModifiers ?? defaultWorkoutModifiers;
+          if (choices.oneHanded !== null && typeof graph.input.setActiveHand !== "function") throw new Error("Chosen-hand input support is unavailable");
+          if (choices.speed !== 1 && typeof graph.audio.setPlaybackRate !== "function") throw new Error("Playback speed support is unavailable");
+          if (typeof graph.audio.setPlaybackRate === "function") graph.audio.setPlaybackRate(choices.speed);
+        }
         // A paused mode switch is deliberately future-only for the old run. A
         // fresh Play/Test starts at zero, so replace that truncated snapshot
         // with the full chosen chart (including its requested modifiers).
         if (contentPlayable) {
           const contentBeforeStart = graph.content.getSnapshot(), selected = contentBeforeStart.selectedVariant;
           if (selected?.variantId) {
-            const preferred = !this.recordedTestPrepared && (isBoxingColliderRulesetId(selected.rulesetId))
-              ? preferredBoxingColliderVariant(contentBeforeStart.variants, xrInput ? false : this.desiredGameSetup.kneeStrikesEnabled, xrInput) ?? selected // VR controllers: the VR chart (no knees, 200 ms floor; m5ix.25)
+            const headingOnly = this.authoredTransitionSelection?.packageId === contentBeforeStart.packageId && this.authoredTransitionSelection.mode === null;
+            const preferred = !headingOnly && !this.recordedTestPrepared && (isBoxingColliderRulesetId(selected.rulesetId))
+              ? preferredBoxingColliderVariant(contentBeforeStart.variants, false, xrInput) ?? selected // Upper-body knee actions compose onto the ordinary controller/webcam chart.
               : selected;
             graph.content.setPlaybackState({state:"idle",positionMs:0,judgedEventIds:[],activeEventIds:[]});
-            await graph.content.selectVariant(preferred.provenance?.baseVariantId || preferred.variantId, {modifierIds:selected.provenance?.requestedModifierIds ?? []});
+            const requested = this.recordedTestPrepared ? selected.provenance?.requestedModifierIds ?? [] : [...(selected.provenance?.requestedModifierIds ?? []).filter(id => !workoutRuntimeModifierIds.includes(id)), ...workoutModifierIds(this.workoutModifiers ?? defaultWorkoutModifiers, preferred.mode)].sort();
+            await graph.content.selectVariant(preferred.provenance?.baseVariantId || preferred.variantId, {modifierIds:requested});
             if (ownershipBailed || checkOwnership()) return this.getSnapshot();
           }
         }
+        if (purpose === "play" && contentPlayable && this.desiredGameSetup.kneeStrikesEnabled && this.authoredTransitionSelection?.packageId !== graph.content.getSnapshot().packageId) {
+          const base = graph.content.getSnapshot(), composed = await this.composeSelectedKneeContent(base);
+          if (ownershipBailed || checkOwnership()) return this.getSnapshot();
+          const current = graph.content.getSnapshot();
+          if (current.packageId !== base.packageId || current.selectedVariant?.variantId !== base.selectedVariant.variantId || current.resolvedEvents !== base.resolvedEvents) throw new Error("Content changed during knee composition");
+          if (composed !== base) this.preparedKneeContent = { graph, base, canonical: composed, bound: null, inputKind: xrInput ? "xr" : "camera" };
+        }
+        this.preparedAuthoredTransitions = null;
+        this.authoredEquipmentFrameKey = null;
+        if (contentPlayable && this.authoredTransitionSelection?.packageId === graph.content.getSnapshot().packageId) {
+          const prepared = await prepareAuthoredTransitionContent(graph.content, { selection: this.authoredTransitionSelection, xr: xrInput,
+            workoutModifiers: this.workoutModifiers ?? defaultWorkoutModifiers,
+            ...(purpose === "play" ? { composeKneeContent: (content) => this.composeSelectedKneeContent(content) } : {}) });
+          if (ownershipBailed || checkOwnership()) return this.getSnapshot();
+          this.preparedAuthoredTransitions = { ...prepared, graph };
+        }
+        this.syncAuthoredTransitionPresentation(this.authoredTransitionsForContent());
         const adaptivePlan = purpose === "play" ? this.adaptivePrepared : null; this.adaptivePrepared = null;
         let adaptiveSiblings = adaptivePlan?.difficulty.mode === "fixed" ? new Map() : null;
         if (adaptivePlan && adaptivePlan.difficulty.mode !== "fixed" && graph.content.getSnapshot().siblingCharts) {
           try {
             adaptiveSiblings = new Map();
-            for (const entry of adaptivePlan.collection.difficulties) { const chart = await graph.content.getSiblingChartEvents(entry.difficultyId); adaptiveSiblings.set(entry.difficultyId, { difficulty: chart.difficulty, packageId: chart.packageId, resolvedEvents: chart.resolvedEvents }); }
+            for (const entry of adaptivePlan.collection.difficulties) {
+              const chart = await graph.content.getSiblingChartEvents(entry.difficultyId);
+              const composed = await this.composeSelectedKneeContent({ ...graph.content.getSnapshot(), packageId: chart.packageId, selectedVariant: chart.variant, resolvedEvents: chart.resolvedEvents });
+              adaptiveSiblings.set(entry.difficultyId, { difficulty: chart.difficulty, packageId: chart.packageId, resolvedEvents: composed.resolvedEvents });
+            }
           } catch (error) { adaptiveSiblings = null; console.warn("Adaptive difficulty off for this song:", error instanceof Error ? error.message : String(error)); }
           if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         }
@@ -759,6 +1062,7 @@ export class AeroGame extends HTMLElement {
           if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         }
         this.invalidateVisualTestInteraction();
+        if (!this.recordedTestPrepared && typeof graph.input.setActiveHand === "function") graph.input.setActiveHand(activeWorkoutHand(graph.content.getSnapshot().selectedVariant?.modifierIds ?? []));
         if (contentPlayable) this.configureGameplayFromContent(false, purpose,true);
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         const resources = purpose === "visual_test" || xrInput ? Object.freeze(["audio"]) : Object.freeze(["camera", "audio"]);
@@ -771,17 +1075,24 @@ export class AeroGame extends HTMLElement {
           retainedCameraBefore = graph.video.getRetainedCameraStream();
           if (!retainedCameraBefore) {
             cameraAcquisitionAttempted = true;
-            const result = await graph.video.requestCamera(createLiveCameraSourceDescriptor({ sourceId: "aero.mediapipe.live", mirrored: true }), { signal: this.activeAbort.signal });
+            options.onProgress?.({ phase: "camera-acquisition" });
+            if (ownershipBailed || checkOwnership()) return this.getSnapshot();
+            const result = await wait(graph.video.requestCamera(createLiveCameraSourceDescriptor({ sourceId: "aero.mediapipe.live", mirrored: true }), { signal: options.signal ?? this.activeAbort.signal }));
             if (ownershipBailed || checkOwnership()) return this.getSnapshot();
             if (result.status !== "granted") throw new Error(result.message);
           }
           this.attachRetainedCamera();
-          videoPlayAttempted = true; await graph.video.play(this.videoElement());
+          options.onProgress?.({ phase: "video-readiness" });
+          if (ownershipBailed || checkOwnership()) return this.getSnapshot();
+          videoPlayAttempted = true; await wait(graph.video.play(this.videoElement()));
+          if (ownershipBailed || checkOwnership()) return this.getSnapshot();
+          if (this.bodyCalibration?.source === "webcam") this.restoreBodyCalibrationForPlay();
+          options.onProgress?.({ phase: "tracking-model" });
           if (ownershipBailed || checkOwnership()) return this.getSnapshot();
           cvStartAttempted = true;
           const cvOperation = this.startCv();
           const stopModelDownloadRepaint = this.watchPublicModelDownload(owner, sessionGeneration, actionGeneration, actionIntentOrdinal);
-          try { await cvOperation; } finally { stopModelDownloadRepaint(); }
+          try { await wait(cvOperation); } finally { stopModelDownloadRepaint(); }
         } else {
           graph.video.pause(this.videoElement());
           this.detachPrivateCameraPresentation();
@@ -797,7 +1108,12 @@ export class AeroGame extends HTMLElement {
         if (action === "test") { this.testEquipmentVisible = true; this.resetTestEquipmentAuthoringState({ render:false }); }
         if (action === "test") this.visualTestTransportArmedOrdinal = this.sessionActionIntentOrdinal;
         if (purpose === "visual_test" && this.recordedTestPrepared) this.beginRecordedTestPlayback(graph);
-        else { this.beginXrCapture(graph, purpose, xrInput); graph.gameplay.requestStart(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0)), purpose === "visual_test" ? VISUAL_TEST_START_REQUEST : xrInput ? XR_PLAY_START_REQUEST : PLAY_START_REQUEST); }
+        else {
+          this.beginXrCapture(graph, purpose, xrInput);
+          const authored = this.authoredTransitionsForContent();
+          if (!this.preparedKneeForContent() && (!authored?.kneeContent || authored.kneesBound)) graph.gameplay.requestStart(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0)), purpose === "visual_test" ? VISUAL_TEST_START_REQUEST : xrInput ? XR_PLAY_START_REQUEST : PLAY_START_REQUEST);
+        }
+        options.onProgress?.({ phase: "body-readiness", state: graph.gameplay.getSnapshot().session.state });
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         if (this.recordedTestPlayback) await graph.audio.pause();
         else await this.commitInitialAudioForAction(owner, sessionGeneration, actionGeneration);
@@ -816,7 +1132,7 @@ export class AeroGame extends HTMLElement {
           try { await this.rollbackUncommittedMediaAction(graph, participant, mediaLeaseGeneration, mediaLeaseAcquired, retainedCameraBefore, cameraAcquisitionAttempted, gameplayStartAttempted); }
           catch (error) { rollbackError = error; }
         }
-        if (!sessionCommitted && this.isSessionCurrent(sessionGeneration, connectionGeneration, graph)) { this.sessionStartRequested = false; this.activeSessionAction = ""; }
+        if (!sessionCommitted && this.isSessionCurrent(sessionGeneration, connectionGeneration, graph)) { this.preparedKneeContent = null; this.sessionStartRequested = false; this.activeSessionAction = ""; }
         if (this.isCurrent(connectionGeneration, graph) && this.pendingSessionActionOrdinal === actionIntentOrdinal) { this.pendingSessionActionOrdinal = 0; this.pendingSessionAction = ""; this.menuStarting = false; this.renderPresenters(); }
         if (!operationError && rollbackError) throw rollbackError;
       }
@@ -878,6 +1194,7 @@ export class AeroGame extends HTMLElement {
 
   async resume() {
     this.assertConnected();
+    if (this.bodyCalibration?.pausedOwner && this.bodyCalibration.running && this.isPausedBodyCalibrationCurrent(this.bodyCalibration)) throw new Error("Finish or cancel paused calibration before resuming");
     if (this.recordedTestPlayback) { await this.resumeRecordedTest(); return this.getSnapshot(); }
     const connectionGeneration = this.connectedGeneration; const sessionGeneration = this.sessionGeneration; const graph = this.graph; const participant = this.leaseParticipant;
     const visualTest = graph.gameplay.getSnapshot().session.purpose === "visual_test"; const xrInput = !visualTest && this.sessionInputKind === "xr"; const retainedCameraBefore = graph.video.getRetainedCameraStream();
@@ -1096,6 +1413,9 @@ export class AeroGame extends HTMLElement {
     try { graph.gameplay.stop(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0))); } catch { /* not configured */ }
     await aeroGameMediaLeaseCoordinator.release(participant);
     if (!this.isCurrent(generation, graph)) return this.getSnapshot();
+    this.preparedAuthoredTransitions = null;
+    this.authoredEquipmentFrameKey = null;
+    this.syncAuthoredTransitionPresentation(null);
     graph.gameplay.setLeaseSnapshot(aeroGameMediaLeaseCoordinator.snapshot()); this.syncContentPlayback(); this.publish("session_changed");
     return this.getSnapshot();
   }
@@ -1108,6 +1428,337 @@ export class AeroGame extends HTMLElement {
     this.resetEnvironmentLoadObservation(); this.observeEnvironmentLoad();
     this.publish("calibration_changed");
     return this.getSnapshot();
+  }
+
+  /** Source-specific, read-only pre-song calibration state; never gameplay readiness. */
+  getBodyCalibrationSnapshot() {
+    const state = this.bodyCalibration;
+    if (!state) return Object.freeze({ source: null, status: "idle", fresh: false, tracking: false, calibrationId: null, measuredProfile: null });
+    const limit = state.source === "xr" ? XR_LOSS_PAUSE_MS : state.graph.input.getCalibrationModel().interpretation.calibrationDefaults.trackingLossPauseMs;
+    const age = performance.now() - state.measuredAt;
+    const fresh = state.running && state.graph === this.graph && (!state.pausedOwner || this.isPausedBodyCalibrationCurrent(state)) && !document.hidden && age >= 0 && age < limit;
+    const tracking = fresh && (state.source === "webcam" ? state.graph.input.captureBodyMetrics() !== null :
+      state.trackingCurrent === true && state.host.app.xr.active && state.host.app.xr.session === state.xrSession);
+    const status = ["measured", "restored"].includes(state.status) && !tracking ? "pending" : state.status;
+    return Object.freeze({ source: state.source, status, fresh, tracking, calibrationId: tracking ? state.calibrationId : null,
+      measuredProfile: this.captureBodyMetrics(state.source) });
+  }
+
+  /** Return only the genuine measured-commit candidate; current tracking is separate. */
+  captureBodyMetrics(source) {
+    const state = this.bodyCalibration;
+    return state && state.source === source && state.graph === this.graph ? state.measuredProfile : null;
+  }
+
+  /** Independent native full-body landmark visibility, not an upper-body Play gate. */
+  getBodyFramingSnapshot() {
+    this.assertConnected();
+    const snapshot = this.graph.input.getFramingSnapshot();
+    const age = performance.now() - snapshot.measuredAt;
+    const limit = this.graph.input.getCalibrationModel().interpretation.calibrationDefaults.trackingLossPauseMs;
+    if (!snapshot.fresh || snapshot.measuredAt !== null && age >= 0 && age < limit) return snapshot;
+    return Object.freeze({ ...snapshot, fresh: false, fullBodyVisible: false,
+      visible: Object.freeze(Object.fromEntries(snapshot.requiredAnchorNames.map(name => [name, false]))),
+      confidence: Object.freeze(Object.fromEntries(snapshot.requiredAnchorNames.map(name => [name, null]))) });
+  }
+
+  /** End only the pre-song owner; keep committed native geometry for the next Play. */
+  async cancelBodyCalibration() {
+    const state = this.bodyCalibration;
+    if (!state || !state.running && !state.resourcesActive) return this.getBodyCalibrationSnapshot();
+    state.running = false;
+    state.resourcesActive = false;
+    if (state.pausedOwner) {
+      // This operation borrowed the current run's resources, not a separate lease.
+      // An old completion/cleanup must never stop a replacement run's camera.
+      const current = () => this.isPausedBodyCalibrationCurrent(state);
+      if (state.status === "pending") state.status = "cancelled";
+      const choices = this.workoutModifiers ?? defaultWorkoutModifiers;
+      const restorePrior = state.status === "cancelled" && state.priorProfile && current() &&
+        state.activeHand === choices.oneHanded && state.seated === choices.seated;
+      if (restorePrior && state.source === "xr") {
+        // Existing xrPlayFrame must validate NEW head/controllers before it can
+        // re-anchor these proportions and create its own new native commit ID.
+        const presentation = state.pausedOwner.presentation;
+        presentation.bodyMetricsProfile = state.priorProfile; presentation.bodyMetricsHand = state.activeHand; presentation.bodyMetricsSeated = state.seated;
+        presentation.keptCalibration = true;
+      }
+      if (current() && state.source === "webcam") {
+        if (state.status === "cancelled") {
+          state.graph.input.resetCalibration("explicit_reset");
+          if (restorePrior && state.priorCameraIdentity === this.lastCameraIdentity) state.graph.input.restoreBodyMetrics(state.priorProfile);
+        }
+        this.detachPrivateCameraPresentation();
+        await state.graph.cv.stop();
+        if (current()) state.graph.video.pause(this.videoElement());
+      }
+      return this.getBodyCalibrationSnapshot();
+    }
+    if (state.status === "pending" || state.status === "cancelled") {
+      state.status = "cancelled";
+      if (state.source === "webcam") state.graph.input.resetCalibration("explicit_reset");
+    }
+    if (state.frameHandle !== null) cancelAnimationFrame(state.frameHandle);
+    if (state.onFrame) state.host.app.off("update", state.onFrame);
+    if (state.source === "webcam") {
+      const participant = this.leaseParticipant;
+      await state.graph.cv.stop();
+      if (state.graph === this.graph) state.graph.video.pause(this.videoElement());
+      if (state.leaseGeneration !== undefined) await aeroGameMediaLeaseCoordinator.releaseOwnedGeneration(participant, state.leaseGeneration);
+    }
+    return this.getBodyCalibrationSnapshot();
+  }
+
+  /** Re-request saved native proportions for the next real camera frame, not cached readiness. */
+  restoreBodyCalibrationForPlay() {
+    const state = this.bodyCalibration, choices = this.workoutModifiers ?? defaultWorkoutModifiers;
+    if (!state || state.source !== "webcam" || state.graph !== this.graph || !["measured", "restored"].includes(state.status) ||
+        !state.nativeProfile || state.cameraIdentity !== this.lastCameraIdentity || state.activeHand !== choices.oneHanded || state.seated !== choices.seated) return false;
+    this.graph.input.restoreBodyMetrics(state.nativeProfile);
+    return true;
+  }
+
+  /** Native first-run/manual calibration without a song, audio, or gameplay configuration. */
+  async requestBodyCalibration({ source, profile = null, host = null } = {}) {
+    this.assertConnected();
+    if (!["webcam", "xr"].includes(source)) throw new TypeError("Choose webcam or xr body calibration");
+    if (profile !== null && !(source === "webcam" ? isBodyMetricsProfile(profile) : isXrBodyMetrics(profile))) throw new TypeError("Invalid source-specific body profile");
+    if (this.sessionStartRequested || this.menuStarting) throw new Error("Stop the workout before body calibration");
+    if (source === "xr" && (!host?.app?.xr?.active || !host?.camera || !host.app.xr.session)) throw new Error("Body calibration requires a current XR host session");
+    return this.enqueueLifecycleIntent("body-calibration", async (owner) => {
+      await this.cancelBodyCalibration();
+      if (!this.isLifecycleIntentOwner(owner)) return this.getBodyCalibrationSnapshot();
+      const graph = owner.graph, choices = this.workoutModifiers ?? defaultWorkoutModifiers;
+      const state = { source, profile, host, graph, status: "pending", running: true, calibrationId: null, measuredProfile: null,
+        measuredAt: -Infinity, tposeSinceMs: null, frameHandle: null, onFrame: null, lastPoseTimestamp: null,
+        activeHand: choices.oneHanded, seated: choices.seated, xrSession: host?.app?.xr?.session ?? null, cameraIdentity: null, poseIdentity: null };
+      this.bodyCalibration = state;
+      try {
+        if (source === "webcam") {
+          if (typeof graph.input.restoreBodyMetrics !== "function" || typeof graph.input.captureBodyMetrics !== "function") throw new Error("Native body metrics input support is unavailable");
+          if (document.hidden) throw new Error("Body calibration requires a visible page");
+          // Existing lease policy always includes audio authority; no audio source is
+          // loaded, decoded, started, sought, or used by this calibration-only path.
+          const lease = await aeroGameMediaLeaseCoordinator.requestActionResources(this.leaseParticipant, Object.freeze(["camera", "audio"]));
+          state.leaseGeneration = lease.generation; state.resourcesActive = true;
+          if (!this.isLifecycleIntentOwner(owner) || !state.running) { await this.cancelBodyCalibration(); return this.getBodyCalibrationSnapshot(); }
+          const retained = graph.video.getRetainedCameraStream();
+          if (!retained || !retained.getVideoTracks().some(track => track.readyState === "live")) {
+            const result = await graph.video.requestCamera(createLiveCameraSourceDescriptor({ sourceId: "aero.mediapipe.live", mirrored: true }), { signal: this.activeAbort.signal });
+            if (result.status !== "granted") throw new Error(result.message || "Camera unavailable");
+          }
+          if (!this.isLifecycleIntentOwner(owner) || !state.running) { await this.cancelBodyCalibration(); return this.getBodyCalibrationSnapshot(); }
+          this.attachRetainedCamera();
+          await graph.video.play(this.videoElement());
+          if (!this.isLifecycleIntentOwner(owner) || !state.running) { await this.cancelBodyCalibration(); return this.getBodyCalibrationSnapshot(); }
+          // Initial metadata belongs to this owner, not a later camera change.
+          this.updateCameraIdentity(graph.video.describeSurface(this.videoElement()));
+          graph.input.setActiveHand(state.activeHand);
+          graph.input.setMidGameRecalibrationEnabled(true);
+          graph.input.resetCalibration("explicit_reset");
+          state.cameraIdentity = this.lastCameraIdentity;
+          if (profile !== null) graph.input.restoreBodyMetrics(profile);
+          // This path deliberately bypasses startCv's outgoing Visual Test purpose check.
+          // It owns only the existing live video/CV service, never a gameplay session.
+          await graph.cv.start(this.activeCvSource);
+          if (!this.isLifecycleIntentOwner(owner) || !state.running) { await this.cancelBodyCalibration(); return this.getBodyCalibrationSnapshot(); }
+          const tick = () => {
+            if (!state.running) return;
+            this.runBodyCalibrationFrame(state, performance.now());
+            if (state.running) state.frameHandle = requestAnimationFrame(tick);
+          };
+          state.frameHandle = requestAnimationFrame(tick);
+        } else {
+          this.hostedVrCalibration = null;
+          state.onFrame = () => this.runBodyCalibrationFrame(state, performance.now());
+          host.app.on("update", state.onFrame);
+        }
+      } catch (error) { await this.cancelBodyCalibration(); throw error; }
+      return this.getBodyCalibrationSnapshot();
+    });
+  }
+
+  /** Consume current native measurements only; this pump never advances gameplay/audio. */
+  runBodyCalibrationFrame(state, now) {
+    if (!state.running || this.bodyCalibration !== state) return;
+    const graph = state.graph, choices = this.workoutModifiers ?? defaultWorkoutModifiers;
+    if (graph !== this.graph || document.hidden || state.activeHand !== choices.oneHanded || state.seated !== choices.seated) {
+      state.status = "cancelled"; state.measuredProfile = null; this.hostedVrCalibration = null;
+      void this.cancelBodyCalibration(); return;
+    }
+    if (state.source === "webcam") {
+      if (aeroGameMediaLeaseCoordinator.snapshot().ownerInstanceId !== this.instanceId) { state.status = "pending"; void this.cancelBodyCalibration(); return; }
+      const surface = graph.video.describeSurface(this.videoElement());
+      this.updateCameraIdentity(surface);
+      if (this.lastCameraIdentity !== state.cameraIdentity) { state.status = "pending"; void this.cancelBodyCalibration(); return; }
+      const frame = graph.cv.getLatestPoseFrame();
+      if (frame && frame.timestampMs !== state.lastPoseTimestamp) {
+        // A changed pose/mirror identity must cancel a queued restore, not silently re-request it.
+        const identity = `${frame.sourceId}|${frame.mirrored}`;
+        if (state.poseIdentity !== null && state.poseIdentity !== identity) { state.status = "pending"; void this.cancelBodyCalibration(); return; }
+        state.poseIdentity = identity; state.lastPoseTimestamp = frame.timestampMs;
+        graph.input.processPoseSample(frame, { sourceAspectRatio: surface.sourceAspectRatio, sourceChangeId: this.lastCameraIdentity });
+      } else graph.input.advanceTime(now);
+      const model = graph.input.getCalibrationModel();
+      if (!model.freshCalibrationRequired && graph.input.captureBodyMetrics() !== null) {
+        state.calibrationId = model.calibrationId;
+        state.measuredAt = state.lastPoseTimestamp;
+        state.nativeProfile = state.profile ?? graph.input.captureBodyMetrics();
+        if (state.profile === null && model.calibrationMethod === "measured_t_pose" && state.measuredProfile === null) state.measuredProfile = graph.input.captureBodyMetrics();
+        state.status = model.calibrationMethod === "measured_t_pose" ? "measured" : "restored";
+      } else { state.status = "pending"; state.calibrationId = null; }
+      return;
+    }
+    state.trackingCurrent = false;
+    const xr = state.host.app.xr;
+    if (!xr.active || xr.session !== state.xrSession) { state.status = "pending"; this.hostedVrCalibration = null; void this.cancelBodyCalibration(); return; }
+    if (!xr.views?.list?.length) { state.tposeSinceMs = null; if (now - state.measuredAt >= XR_LOSS_PAUSE_MS) this.hostedVrCalibration = null; return; }
+    const sources = (xr.input?.inputSources ?? []).filter(input => input.grip && !input.hand && (state.activeHand ? input.handedness === state.activeHand : ["left", "right"].includes(input.handedness)));
+    if (state.xrSources && (state.xrSources.length !== sources.length || state.xrSources.some((input, index) => input !== sources[index]))) {
+      state.status = "pending"; this.hostedVrCalibration = null; void this.cancelBodyCalibration(); return;
+    }
+    if (sources.length) state.xrSources = sources;
+    const pose = (p, q) => p && q ? { position: { x: p.x, y: p.y, z: p.z }, orientation: { x: q.x, y: q.y, z: q.z, w: q.w } } : null;
+    const head = pose(state.host.camera.getLocalPosition(), state.host.camera.getLocalRotation());
+    const grips = { left: null, right: null };
+    for (const input of xr.input?.inputSources ?? []) {
+      if (["left", "right"].includes(input.handedness) && input.grip && !input.hand) grips[input.handedness] = pose(input.getLocalPosition?.(), input.getLocalRotation?.());
+    }
+    const current = { head, grips, activeHand: state.activeHand };
+    const profile = state.profile ?? state.measuredProfile;
+    const restored = profile && restoreXrBodyMetrics(profile, current);
+    const body = profile ? restored?.calibration : xrTposeCalibration(grips, head, { activeHand: state.activeHand, seated: state.seated });
+    if (!body) {
+      state.tposeSinceMs = null;
+      if (now - state.measuredAt >= XR_LOSS_PAUSE_MS) { state.status = "pending"; state.calibrationId = null; this.hostedVrCalibration = null; }
+      return;
+    }
+    state.trackingCurrent = true;
+    if (state.status !== "pending") { state.measuredAt = now; return; }
+    if (profile === null) {
+      if (state.tposeSinceMs === null) { state.tposeSinceMs = now; return; }
+      if (now - state.tposeSinceMs < XR_TPOSE_HOLD_MS) return;
+    }
+    const seq = (this.bodyCalibrationSequence ?? 0) + 1; this.bodyCalibrationSequence = seq;
+    const calibrationId = `${this.instanceId}:body-calibration:${seq}`;
+    const measuredProfile = profile === null ? captureXrBodyMetrics({ committed: true, calibrationId, calibration: body, ...current, seated: state.seated }) : state.measuredProfile;
+    if (profile === null && measuredProfile === null) return;
+    state.calibrationId = calibrationId; state.measuredProfile = measuredProfile; state.measuredAt = now;
+    state.status = profile === null ? "measured" : "restored";
+    // Only same-session geometry is retained. Play reanchors from CURRENT poses and
+    // creates its own fresh ID/evidence before the existing native safety gates.
+    this.hostedVrCalibration = { session: state.xrSession, body, mode: "flow", seq,
+      bodyMetricsProfile: state.profile ?? measuredProfile, activeHand: state.activeHand, seated: state.seated };
+  }
+
+  /** Pause-only capability: borrow the admitted run, never acquire another lease/session. */
+  canRequestPausedBodyCalibration() {
+    const graph = this.graph, host = this.hostedVr ?? this.hostedFlat;
+    const calibration = this.bodyCalibration;
+    if (!graph || !host || host.preparing || this.hostedPlayEnding || document.hidden ||
+        (calibration?.running && (!calibration.pausedOwner || this.isPausedBodyCalibrationCurrent(calibration))) ||
+        !this.sessionStartRequested || this.activeSessionAction !== "start" || !this.isCurrent(this.connectedGeneration, graph)) return false;
+    const session = graph.gameplay.getSnapshot().session;
+    if (session.purpose !== "play" || session.state !== "paused_manual" || !["camera", "xr"].includes(this.sessionInputKind)) return false;
+    if (this.sessionInputKind === "xr") return Boolean(this.hostedVr && this.xrPresentation && host.app.xr.active && host.app.xr.session && this.equipmentModeForSession(session));
+    const lease = aeroGameMediaLeaseCoordinator.snapshot();
+    return lease.ownerInstanceId === this.instanceId && Boolean(graph.video.getRetainedCameraStream()?.getVideoTracks().some(track => track.readyState === "live"));
+  }
+
+  /** Exact native run/host ownership, including while asynchronous camera start/stop settles. */
+  isPausedBodyCalibrationCurrent(state) {
+    const owner = state.pausedOwner, graph = state.graph;
+    if (!owner || this.bodyCalibration !== state || !this.isSessionCurrent(owner.sessionGeneration, owner.connectionGeneration, graph) ||
+        (this.hostedVr ?? this.hostedFlat) !== owner.host || this.hostedPlayEnding || document.hidden ||
+        !this.sessionStartRequested || this.activeSessionAction !== "start" || this.sessionInputKind !== owner.inputKind) return false;
+    const session = graph.gameplay.getSnapshot().session;
+    if (session.purpose !== "play" || session.state !== "paused_manual") return false;
+    if (state.source === "xr") return this.xrPresentation === owner.presentation && state.host.app.xr.active && state.host.app.xr.session === state.xrSession;
+    const lease = aeroGameMediaLeaseCoordinator.snapshot();
+    return lease.ownerInstanceId === this.instanceId && lease.generation === owner.leaseGeneration;
+  }
+
+  /** Start a NEW measured hold in the current paused run; the existing host tick consumes frames. */
+  async requestPausedBodyCalibration() {
+    this.assertConnected();
+    if (!this.canRequestPausedBodyCalibration()) throw new Error("Paused body calibration is unavailable");
+    const graph = this.graph, host = this.hostedVr ?? this.hostedFlat, choices = this.workoutModifiers ?? defaultWorkoutModifiers;
+    const source = this.sessionInputKind === "xr" ? "xr" : "webcam", previous = this.bodyCalibration;
+    const compatiblePrevious = previous?.source === source && previous.graph === graph && previous.activeHand === choices.oneHanded && previous.seated === choices.seated &&
+      previous.cameraIdentity === this.lastCameraIdentity && (!previous.pausedOwner || this.isPausedBodyCalibrationCurrent(previous));
+    // Geometry only. Never feed this into the NEW hold; Cancel may re-request it
+    // through the normal current-pose restore path, without old readiness/IDs.
+    const priorProfile = source === "webcam" ? graph.input.captureBodyMetrics() ?? (compatiblePrevious ? previous.nativeProfile ?? previous.priorProfile : null) :
+      this.xrPresentation.bodyMetricsHand === choices.oneHanded && this.xrPresentation.bodyMetricsSeated === choices.seated ? this.xrPresentation.bodyMetricsProfile : null;
+    const state = { source, profile: null, priorProfile, priorCameraIdentity: this.lastCameraIdentity, host, graph, status: "pending", running: true, resourcesActive: true,
+      calibrationId: null, measuredProfile: null, measuredAt: -Infinity, tposeSinceMs: null,
+      frameHandle: null, onFrame: null, lastPoseTimestamp: null, activeHand: choices.oneHanded, seated: choices.seated,
+      xrSession: source === "xr" ? host.app.xr.session : null, cameraIdentity: null, poseIdentity: null,
+      pausedOwner: { host, presentation: this.xrPresentation, inputKind: this.sessionInputKind,
+        connectionGeneration: this.connectedGeneration, sessionGeneration: this.sessionGeneration,
+        leaseGeneration: aeroGameMediaLeaseCoordinator.snapshot().generation } };
+    this.bodyCalibration = state;
+    try {
+      if (source === "xr") {
+        // No video/CV/camera recovery or XR enter path is reachable from this branch.
+        this.hostedVrCalibration = null;
+        const presentation = this.xrPresentation;
+        presentation.playCalibrationId = null; presentation.tposeSinceMs = null; presentation.keptCalibration = false;
+        presentation.bodyMetricsProfile = null; presentation.recalibrate = false;
+      } else {
+        this.attachRetainedCamera();
+        await graph.video.play(this.videoElement());
+        if (!state.running || !this.isPausedBodyCalibrationCurrent(state)) {
+          if (this.bodyCalibration === state) await this.cancelPausedBodyCalibration();
+          return this.getBodyCalibrationSnapshot();
+        }
+        this.updateCameraIdentity(graph.video.describeSurface(this.videoElement()));
+        state.cameraIdentity = this.lastCameraIdentity;
+        graph.input.setActiveHand(state.activeHand);
+        graph.input.setMidGameRecalibrationEnabled(true);
+        graph.input.resetCalibration("explicit_reset");
+        await graph.cv.start(this.activeCvSource);
+        if (!state.running || !this.isPausedBodyCalibrationCurrent(state)) {
+          // No cleanup against a newer owner. Its own lifecycle owns that stream.
+          if (this.bodyCalibration === state) await this.cancelPausedBodyCalibration();
+        }
+      }
+      return this.getBodyCalibrationSnapshot();
+    } catch (error) {
+      if (this.bodyCalibration === state) await this.cancelPausedBodyCalibration();
+      throw error;
+    }
+  }
+
+  /** Called by the ALREADY mounted menu update; no additional loop or synthetic samples. */
+  advancePausedBodyCalibration() {
+    const state = this.bodyCalibration;
+    if (!state?.pausedOwner || !state.running) return this.getBodyCalibrationSnapshot();
+    if (!this.isPausedBodyCalibrationCurrent(state)) {
+      state.status = "cancelled"; state.running = false; state.resourcesActive = false;
+      return this.getBodyCalibrationSnapshot();
+    }
+    this.runBodyCalibrationFrame(state, performance.now());
+    const snapshot = this.getBodyCalibrationSnapshot();
+    if (state.source === "xr" && state.appliedCalibrationId !== snapshot.calibrationId && state.measuredProfile &&
+        ["measured", "restored"].includes(snapshot.status) && snapshot.fresh && snapshot.tracking && this.isPausedBodyCalibrationCurrent(state)) {
+      const presentation = state.pausedOwner.presentation, body = this.hostedVrCalibration.body;
+      const mode = this.equipmentModeForSession(state.graph.gameplay.getSnapshot().session);
+      presentation.body = body; presentation.mode = mode; presentation.calibration = xrModeCalibration(body, mode);
+      presentation.playCalibrationSeq += 1;
+      presentation.playCalibrationId = `xr-play-calibration:${this.sessionGeneration}:${presentation.playCalibrationSeq}`;
+      presentation.tposeSinceMs = null; presentation.lostSinceMs = null; presentation.recalibrate = false; presentation.recentred = true;
+      presentation.bodyMetricsProfile = state.measuredProfile; presentation.bodyMetricsHand = state.activeHand; presentation.bodyMetricsSeated = state.seated;
+      state.graph.renderer.setXrRig(xrRendererRig(presentation.calibration));
+      state.appliedCalibrationId = snapshot.calibrationId;
+    }
+    return snapshot;
+  }
+
+  /** End only this borrowed calibration owner, leaving the actual run paused. */
+  async cancelPausedBodyCalibration() {
+    if (!this.bodyCalibration?.pausedOwner) return this.getBodyCalibrationSnapshot();
+    return this.cancelBodyCalibration();
   }
 
   /** Recover the active Play transport, not just its calibration label. Serialized with Start/selection so no stale camera operation can commit after a newer action. */
@@ -1298,8 +1949,11 @@ export class AeroGame extends HTMLElement {
   }
 
   async performSelectVariant(variantId, modifierIds, owner) {
-    const graph = owner.graph;
+    const graph = owner.graph, content = graph.content.getSnapshot();
     if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
+    const target = content.variants.find(entry => entry.variantId === variantId);
+    if (target?.rulesetId === "boxing_collider_knee_v1") throw new Error("Legacy leg-knee charts are no longer supported. Prepare a new chart.");
+    if (!this.recordedTestPrepared) modifierIds = [...modifierIds.filter(id => !workoutRuntimeModifierIds.includes(id)), ...workoutModifierIds(this.workoutModifiers ?? defaultWorkoutModifiers, (target ?? content.selectedVariant)?.mode)].sort();
     this.syncContentPlayback();
     const gameplay = graph.gameplay.getSnapshot();
     const configured = gameplay.session?.packageId === graph.content.getSnapshot().packageId;
@@ -1309,6 +1963,17 @@ export class AeroGame extends HTMLElement {
       else await graph.content.selectVariant(variantId, { modifierIds });
     } catch (error) { if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot(); throw error; }
     if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
+    if (futureOnly && this.gameplayContentPurpose() === "play") {
+      const prior = this.preparedKneeContent;
+      try { await this.prepareFutureKneeContent(); }
+      catch (error) {
+        if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
+        await graph.content.swapFutureVariant(content.selectedVariant.provenance?.baseVariantId || content.selectedVariant.variantId, { modifierIds: content.selectedVariant.provenance?.requestedModifierIds ?? [] });
+        this.preparedKneeContent = prior ? { ...prior, base: graph.content.getSnapshot() } : null;
+        throw error;
+      }
+      if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
+    }
     const selectedRecipeId = graph.content.getSnapshot().selectedVariant?.recipeId;
     if (conversionRecipeIds.includes(selectedRecipeId)) this.lastBoxingRecipeId = selectedRecipeId;
     if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
@@ -1338,6 +2003,7 @@ export class AeroGame extends HTMLElement {
   /** Resolve independent bounded gameplay axes to one exact authored variant. */
   async selectGameplayAxes(rulesetId, recipeId = this.lastBoxingRecipeId) {
     this.assertConnected();
+    if (rulesetId === "boxing_collider_knee_v1") throw new Error("Legacy leg-knee charts are no longer supported. Prepare a new chart.");
     if (!rulesetIds.includes(rulesetId)) throw new TypeError("Gameplay ruleset intent is invalid");
     if (boxingGameplayRulesetIds.includes(rulesetId) && !conversionRecipeIds.includes(recipeId)) throw new TypeError("Boxing conversion intent is invalid");
     if (!boxingGameplayRulesetIds.includes(rulesetId) && !flowGameplayRulesetIds.includes(rulesetId)) throw new TypeError("Gameplay ruleset intent is invalid");
@@ -1354,7 +2020,7 @@ export class AeroGame extends HTMLElement {
         return this.getSnapshot();
       }
       const target = isBoxingColliderRulesetId(rulesetId)
-        ? preferredBoxingColliderVariant(content.variants, this.desiredGameSetup.kneeStrikesEnabled)
+        ? preferredBoxingColliderVariant(content.variants, false)
         : exactGameplayVariant(content.variants, rulesetId, recipeId);
       if (!target?.variantId) {
         if (isBoxingColliderRulesetId(rulesetId)) {
@@ -1470,6 +2136,36 @@ export class AeroGame extends HTMLElement {
       if (!this.isLifecycleIntentOwner(owner)) return null;
       return this.convertAcquired(acquired, authoringOptions, owner);
     });
+  }
+
+  /** Acquire, validate and persist fallback content without selecting a profile/song or touching transport.
+   * The caller owns the deadline. Refresh/select the returned identity only at foreground handoff.
+   * @param {string} mapId @param {{signal?:AbortSignal,checkpoint?:()=>Promise<void>|void,onProgress?:(progress:object)=>void}} [options]
+   * @returns {Promise<{collectionId:string,packageId:string}>}
+   */
+  async prepareBeatSaverById(mapId, { signal: callerSignal, checkpoint, onProgress } = {}) {
+    this.assertConnected();
+    const safeMapId = boundedIdentifier(mapId, "BeatSaver map ID");
+    const signal = callerSignal ? AbortSignal.any([callerSignal, this.activeAbort.signal]) : this.activeAbort.signal;
+    signal.throwIfAborted();
+    const result = this.enqueueImportIntent("beatsaver-id-prepare", async (owner) => {
+      const check = async () => { signal.throwIfAborted(); await abortablePreparation(checkpoint?.(), signal); signal.throwIfAborted(); if (!this.isLifecycleIntentOwner(owner)) throw new DOMException("Preparation stale", "AbortError"); };
+      await check();
+      let map = this.browsedMaps.get(safeMapId.toUpperCase());
+      if (!map) {
+        onProgress?.({ phase: "metadata" }); signal.throwIfAborted();
+        map = await abortablePreparation(owner.graph.vendor.getMapById(safeMapId, { signal }), signal);
+      }
+      await check();
+      const acquired = await abortablePreparation(owner.graph.vendor.acquireVersion(safeData(map, 0, 64), undefined, { signal,
+        onProgress: (progress) => { if (!signal.aborted && this.isLifecycleIntentOwner(owner)) onProgress?.(progress); } }), signal);
+      await check();
+      const converted = await this.convertAcquired(acquired, undefined, owner, undefined, { signal, checkpoint, onProgress, deferSelection: true });
+      await check();
+      if (!converted) throw new DOMException("Preparation stale", "AbortError");
+      return Object.freeze({ collectionId: converted.collection.collectionId, packageId: converted.defaultPackage.packageId });
+    });
+    return abortablePreparation(result, signal);
   }
 
   async importLocalZip(input, authoringOptions) {
@@ -1903,14 +2599,30 @@ export class AeroGame extends HTMLElement {
     this.bridge = createAeroGameIframeBridge({ parentWindow: globalThis.parent, instanceId: this.instanceId, expectedOrigin, onConnect: () => this.emitGameEvent("ready", { snapshot: this.getSnapshot() }), onCommand: (command) => { Promise.resolve(this.executeCommand(command)).catch((error) => this.handleError(error)); }, onError: (error) => this.handleError(error) });
   }
 
-  async convertAcquired(acquired, options, owner, replaceCollectionId) {
+  async convertAcquired(acquired, options, owner, replaceCollectionId, preparation = {}) {
     const generation = this.connectedGeneration; const graph = this.graph;
-    const ownsImport = () => owner ? this.isLifecycleIntentOwner(owner) : this.isCurrent(generation, graph);
+    const signal = preparation.signal ?? this.activeAbort.signal;
+    const wait = (operation) => preparation.signal ? abortablePreparation(operation, signal) : operation;
+    const ownsImport = () => { signal.throwIfAborted(); return owner ? this.isLifecycleIntentOwner(owner) : this.isCurrent(generation, graph); };
     const raw = options === undefined ? Object.freeze({}) : safeData(options, 0, 32);
     const converter = graph.profiles.getActive("converter_regeneration");
     let result;
     this.importAcquisitionSnapshot = null;
-    try { result = await graph.authoring.convertAllStandardAndPersist(acquired.source, {
+    let unsubscribeProgress;
+    try {
+      if (!ownsImport()) return null;
+      await wait(preparation.checkpoint?.());
+      if (!ownsImport()) return null;
+      const musicalKnees = await wait(importKneeAnalysis(acquired, { signal }));
+      if (!ownsImport()) return null;
+      if (preparation.signal || preparation.onProgress) unsubscribeProgress = graph.authoring.subscribe?.((snapshot) => {
+        // The producer normalizes its converter profile before attaching the external signal.
+        // Keep this exact queued job observed until it settles, including an abort in that gap.
+        if (signal.aborted) { if (snapshot.state === "inspecting") graph.authoring.cancel?.(snapshot.jobId); return; }
+        if (owner ? this.isLifecycleIntentOwner(owner) : this.isCurrent(generation, graph)) preparation.onProgress?.({ phase: snapshot.state });
+      });
+      result = await graph.authoring.convertAllStandardAndPersist(acquired.source, {
+      ...(musicalKnees ? { musicalKnees, expectedAudioContentHash: musicalKnees.audioContentHash } : {}),
       sourceProvider: dataValue(raw, "sourceProvider") === "local" ? "local" : "beatsaver",
       sourceId: boundedString(dataValue(raw, "sourceId"), boundedString(acquired.map?.mapId, "local")),
       sourceVersionHash: acquired.sourceHash,
@@ -1920,12 +2632,15 @@ export class AeroGame extends HTMLElement {
       // Cache source difficulties locally so lane controls can reprocess without a download.
       cacheSourceEntries: true,
       converterSettings: Object.freeze({ guardSpacing: this.desiredGameSetup.guardSpacing, ...(this.desiredGameSetup.sameHandPunchMinGapMs > 0 ? { sameHandPunchMinGapMs: this.desiredGameSetup.sameHandPunchMinGapMs } : {}), ...(this.desiredGameSetup.repeatedPunchSwitchChancePercent > 0 ? { repeatedPunchSwitchChancePercent: this.desiredGameSetup.repeatedPunchSwitchChancePercent } : {}), ...(this.desiredGameSetup.repeatedGuardReplaceChancePercent > 0 ? { repeatedGuardReplaceChancePercent: this.desiredGameSetup.repeatedGuardReplaceChancePercent } : {}), ...(this.desiredGameSetup.kneeStrikeChancePercent > 0 ? { kneeStrikeChancePercent: this.desiredGameSetup.kneeStrikeChancePercent } : {}), uppercutOppositeLane: this.desiredGameSetup.uppercutOppositeLane, anyOppositeLane: this.desiredGameSetup.anyOppositeLane }),
-      signal: this.activeAbort.signal
+      signal
     }); } catch (error) { if (!ownsImport()) return null; throw error; }
+    finally { unsubscribeProgress?.(); }
     if (!ownsImport()) return null;
-    const defaultLoaded = await graph.authoring.loadPackage(result.defaultPackage.handle);
+    const defaultLoaded = await wait(graph.authoring.loadPackage(result.defaultPackage.handle));
     if (!ownsImport()) return null;
     if (!packageCarriesConverterProfile(defaultLoaded.package, converter.profile)) throw new Error("Authored package converter provenance is incomplete");
+    // Same validated persisted result as foreground import, with deferred library publication.
+    if (preparation.deferSelection === true) return result;
     graph.profiles.select(converter.profile.profileId, { sessionState: profileSessionState(graph.gameplay.getSnapshot()), regeneratedPackageProfileHash: converter.profile.contentHash });
     if (!ownsImport()) return null;
     this.emitGameEvent("import_changed", { collectionId: result.collection.collectionId, packageCount: result.packages.length });
@@ -2016,8 +2731,17 @@ export class AeroGame extends HTMLElement {
 
   /** Configure content for the explicit action purpose, preserving active Visual Test truth without entering Play calibration. @param {boolean} futureOnly @param {"play"|"visual_test"} [purpose] @param {boolean} [bindDesiredSetup] */
   configureGameplayFromContent(futureOnly, purpose = this.gameplayContentPurpose(),bindDesiredSetup=false) {
-    const content = this.graph.content.getSnapshot();
+    const authored = this.authoredTransitionsForContent();
+    if (authored) {
+      if (futureOnly) throw new Error("Authored transition streams are locked for the run");
+      this.configureAuthoredTransitionGameplay(authored, purpose, bindDesiredSetup || !this.activeSessionSetup ? this.desiredGameSetup : this.activeSessionSetup);
+      return;
+    }
+    const baseContent = this.graph.content.getSnapshot();
+    const prepared = purpose === "play" ? this.preparedKneeForContent(baseContent) : null;
+    const content = prepared?.bound ?? baseContent;
     if (content.state !== "ready" || !content.selectedVariant) return;
+    if (content.selectedVariant.rulesetId === "boxing_collider_knee_v1" || content.resolvedEvents.some(event => event.type === "knee_left" || event.type === "knee_right")) throw new Error("Legacy leg-knee charts are no longer supported. Prepare a new chart.");
     if (this.recordedTestPrepared && content.packageId !== this.recordedTestPrepared.content.packageId) void this.clearRecordedTest(false);
     if (purpose === "visual_test" && this.recordedTestPrepared) {
       assertRecordedContentMatches(this.recordedTestPrepared.capture, content);
@@ -2054,13 +2778,14 @@ export class AeroGame extends HTMLElement {
     // snapshot, it is a genuine content/variant inconsistency. Pass it through
     // untouched so gameplay's strict validator still rejects it rather than
     // silently degrading to an empty chart.
-    const resolvedEvents = selectedVariantEvents.length > 0 ? selectedVariantEvents : content.resolvedEvents;
+    // A bound future stream can contain only retained outgoing owners, never rebind them.
+    const resolvedEvents = prepared || selectedVariantEvents.length > 0 ? selectedVariantEvents : content.resolvedEvents;
     // Run-locked settings and the desired next-run settings can each require a
     // later clock deadline; extending does not alter an active music node.
     if (futureOnly && this.activeSessionSetup) this.extendSelectedScoringClock(this.activeSessionSetup);
     this.extendSelectedScoringClock(setup);
     if (futureOnly && setup !== this.desiredGameSetup) this.extendSelectedScoringClock(this.desiredGameSetup);
-    const configuration = { packageId: content.packageId, selectedVariant: content.selectedVariant, resolvedEvents, profileIdentity: scoring.identity, scoringSettings: scoring.settings, obstaclesEnabled:setup.obstaclesEnabled, ...(content.selectedVariant.rulesetId === gameplayRulesetIds.flow ? { ...(!futureOnly ? { flowColliderSettings: gameplayFlowColliderSettings(setup) } : {}) } : {}), ...(!futureOnly && isBoxingColliderRulesetId(content.selectedVariant.rulesetId) ? { boxingColliderSettings: gameplayBoxingColliderSettings(setup) } : {}), ...(!futureOnly && content.selectedVariant.rulesetId === gameplayRulesetIds.boxingColliderKnee ? { kneeColliderSettings: gameplayKneeColliderSettings(setup) } : {}) };
+    const configuration = { packageId: content.packageId, selectedVariant: content.selectedVariant, resolvedEvents, profileIdentity: scoring.identity, scoringSettings: scoring.settings, obstaclesEnabled:setup.obstaclesEnabled, ...(content.selectedVariant.rulesetId === gameplayRulesetIds.flow ? { ...(!futureOnly ? { flowColliderSettings: gameplayFlowColliderSettings(setup) } : {}) } : {}), ...(!futureOnly && isBoxingColliderRulesetId(content.selectedVariant.rulesetId) ? { boxingColliderSettings: gameplayBoxingColliderSettings(setup) } : {}) };
     if (futureOnly) this.graph.gameplay.applyFutureContent(configuration);
     else {
       // A new package cannot inherit the outgoing song's active Test transport.
@@ -2410,26 +3135,27 @@ export class AeroGame extends HTMLElement {
         const awaitingAudioFreeze = ["calibrating", "paused_tracking", "countdown"].includes(beforeAdvance.state) && (this.audioSyncPending || !audioClockAlignedWithGameplay(beforeAdvance, audioClock));
         let frameEquipmentPoses = null;
         if (!awaitingAudioStart && !awaitingAudioFreeze) {
-          const sampledTestFrame = visualTest ? (this.xrPresentation ? this.xrTestProductionFrame(graph, beforeAdvance, audioClock, frameNow) : this.visualTestProductionFrame(beforeAdvance, audioClock, frameNow)) : null;
+          const prospectiveSession = this.authoredSessionAt(beforeAdvance, authoredFrameSongMs(beforeAdvance, audioClock));
+          const sampledTestFrame = visualTest ? (this.xrPresentation ? this.xrTestProductionFrame(graph, prospectiveSession, audioClock, frameNow) : this.visualTestProductionFrame(prospectiveSession, audioClock, frameNow)) : null;
           // Sampling affects the visible Test webcam even when feedback is synthetic.
           // Only automatic-feedback OFF admits its evidence to production scoring.
           const productionTestFrame = this.testAutomaticFeedbackEnabled === false ? sampledTestFrame : null;
-          const xrPlayFrame = xrPlay ? this.xrPlayFrame(graph, beforeAdvance, frameNow, audioClock) : null;
+          const xrPlayFrame = xrPlay ? this.xrPlayFrame(graph, prospectiveSession, frameNow, audioClock) : null;
           const input = visualTest ? productionTestFrame?.input : xrPlay ? xrPlayFrame?.input : graph.input.getSnapshot();
           const poseInput = visualTest ? (sampledTestFrame?.preview ?? testEquipmentInput(this.testEquipmentMouseHand, this.testEquipmentPointerPosition)) : input;
           const measuredTimestampMs = !visualTest && Number.isFinite(input?.latestEvidence?.measurementTimestampMs) ? Number(input.latestEvidence.measurementTimestampMs) : frameNow;
           const advanceTimestampMs = Math.max(frameNow, measuredTimestampMs, Number(productionTestFrame?.timestampMs ?? 0), Number(beforeAdvance.timestampMs ?? 0));
-          const poseFrame = this.rendererFrame();
-          frameEquipmentPoses = this.resolveEquipmentPoses(graph, beforeAdvance, poseInput, poseFrame);
+          if (!visualTest) this.bindPreparedKneeContent(graph, advanceTimestampMs);
+          const poseFrame = this.rendererFrame(prospectiveSession === beforeAdvance ? null : authoredFrameSongMs(beforeAdvance, audioClock));
+          frameEquipmentPoses = this.resolveEquipmentPoses(graph, prospectiveSession, poseInput, poseFrame);
           this.currentEquipmentPoses = frameEquipmentPoses;
-          // B1.1 (7aew): hold the last valid (length-2) poses so a pre-freeze
-          // low-confidence/no-frame window never drops active play to zero
-          // poses (which tripped the coordinator's two-pose requirement and
-          // froze gameplay while the audio clock advanced). Markers freeze at
-          // the last known position; beats + music stay in sync.
-          if (frameEquipmentPoses.length === 2) this.lastValidEquipmentPoses = frameEquipmentPoses;
-          const equipmentMode = this.equipmentModeForSession(beforeAdvance);
-          const advanceEquipmentPoses = frameEquipmentPoses.length === 2 ? frameEquipmentPoses : (beforeAdvance.state === "playing" && this.lastValidEquipmentPoses.length === 2 ? this.lastValidEquipmentPoses : null);
+          // Only the global chosen-hand modifier changes required wrist roles.
+          // Keep the existing pre-freeze hold policy without inventing an inactive hand.
+          const equipmentModifierIds = graph.gameplay.getSnapshot().selectedVariant?.modifierIds ?? [];
+          const freshEquipmentValid = workoutEquipmentPosesMatch(frameEquipmentPoses, equipmentModifierIds);
+          if (freshEquipmentValid) this.lastValidEquipmentPoses = frameEquipmentPoses;
+          const equipmentMode = this.equipmentModeForSession(prospectiveSession);
+          const advanceEquipmentPoses = freshEquipmentValid ? frameEquipmentPoses : (beforeAdvance.state === "playing" && workoutEquipmentPosesMatch(this.lastValidEquipmentPoses, equipmentModifierIds) && this.lastValidEquipmentPoses.every(pose => pose.mode === equipmentMode) ? this.lastValidEquipmentPoses : null);
           if (typeof graph.gameplay.setBoxingHeightTuning === "function") graph.gameplay.setBoxingHeightTuning(this.boxingHeightTuning(graph));
           // Equipment resolution above updates the current shoulder pivots.
           // Reuse the pure Flow field only inside this synchronous advance;
@@ -2456,7 +3182,7 @@ export class AeroGame extends HTMLElement {
               if (poseInput?.tracking?.anchorsFrozen === true || poseInput?.latestEvidence?.provenance === "frozen") equipmentCounts.freshHeldPair += 1;
             }
           }
-          if (!visualTest && this.sessionStartRequested && graph.gameplay.getSnapshot().session.state === "calibrating" && graph.gameplay.getSnapshot().safety.ready) {
+          if (!visualTest && this.sessionStartRequested && (!this.preparedKneeForContent() || this.preparedKneeContent.bound !== null) && (!this.authoredTransitionsForContent()?.kneeContent || this.authoredTransitionsForContent().kneesBound) && graph.gameplay.getSnapshot().session.state === "calibrating" && graph.gameplay.getSnapshot().safety.ready) {
             graph.gameplay.requestStart(advanceTimestampMs);
             // requestStart is not an advance. Snapshot the exact first-ready
             // input/model/settings now; ticks begin with the next actual advance.
@@ -2533,28 +3259,48 @@ export class AeroGame extends HTMLElement {
    * with an in-world "Loading" panel, and plays it.
    * @param {{collectionId?:string,packageId?:string,maps?:ReadonlyArray<{id?:string,name?:string}>}} [selection]
    */
-  async playInVr(selection = {}) {
+  async playInVr(selection = {}, options = {}) {
+    const signal = options.signal;
+    signal?.throwIfAborted();
+    const wait = (operation) => signal ? abortablePreparation(operation, signal) : operation;
     const graph = this.graph; if (!graph || this.xrPresentation) return;
     const generation = this.connectedGeneration;
+    const active = () => { signal?.throwIfAborted(); return Boolean(this.xrPresentation) && (!options.hostedOwner || this.hostedVr === options.hostedOwner); };
     const wanted = typeof selection?.collectionId === "string" ? selection : null;
     const map = !wanted && Array.isArray(selection?.maps) ? selection.maps.find((entry) => typeof entry?.id === "string" && entry.id) ?? null : null;
     try {
       // Hosted (one scene with the VR menu): no fade from black, the menu's world stays in view.
       const pendingSelection = this.pendingLibrarySelection;
-      await this.enterVr({ play: true, anySong: wanted !== null || map !== null || Boolean(pendingSelection), fadeIn: !this.hostedVr && (wanted !== null || map !== null) });
+      options.onProgress?.({ phase: "xr-presentation" });
+      signal?.throwIfAborted();
+      await wait(this.enterVr({ play: true, signal, hostedOwner: options.hostedOwner, anySong: wanted !== null || map !== null || Boolean(pendingSelection), fadeIn: !this.hostedVr && (wanted !== null || map !== null) }));
       // A tap while the library selection was still settling: VR started in the gesture; wait for the song.
-      if (pendingSelection && this.xrPresentation && this.isCurrent(generation, graph)) { this.xrLoadingLabel = "Selecting song"; try { await pendingSelection.catch(() => null); } finally { this.xrLoadingLabel = null; } }
+      if (pendingSelection && active() && this.isCurrent(generation, graph)) { this.xrLoadingLabel = "Selecting song"; try { await wait(pendingSelection.catch(() => null)); } finally { if (!options.hostedOwner || this.hostedVr === options.hostedOwner) this.xrLoadingLabel = null; } }
       let target = null;
-      if (wanted && this.xrPresentation && this.isCurrent(generation, graph)) { target = wanted; await this.requestLibrarySelection(wanted.collectionId, wanted.packageId); }
-      if (map && this.xrPresentation && this.isCurrent(generation, graph)) {
+      if (wanted && active() && this.isCurrent(generation, graph)) { target = wanted; await wait(this.requestLibrarySelection(wanted.collectionId, wanted.packageId)); }
+      if (map && active() && this.isCurrent(generation, graph)) {
         this.xrLoadingLabel = String(map.name ?? map.id).slice(0, 48);
-        try { target = importedSelectionTarget(await this.importBeatSaverById(map.id)); }
-        finally { this.xrLoadingLabel = null; }
+        try {
+          if (signal) {
+            target = await this.prepareBeatSaverById(map.id, { signal, onProgress: options.onProgress });
+            await wait(this.refreshLibrary(generation, { autoSelect: false }));
+            signal.throwIfAborted();
+            if (!active()) return;
+            await wait(this.requestLibrarySelection(target.collectionId, target.packageId));
+          } else target = importedSelectionTarget(await this.importBeatSaverById(map.id));
+        } finally { if (!options.hostedOwner || this.hostedVr === options.hostedOwner) this.xrLoadingLabel = null; }
       }
-      if (!this.xrPresentation || !this.isCurrent(generation, graph)) return;
-      await this.startWhenPlayable("play", { input: "xr" }, generation, graph, target, () => Boolean(this.xrPresentation));
-      if (this.isCurrent(generation, graph) && this.sessionStartRequested && this.activeSessionAction === "start") this.setMenuOpen(false, { freshSession: true });
-    } catch (error) { if (this.isCurrent(generation, graph)) { this.handleError(error); if (this.hostedVr) { this.hostedPlayEnding = true; try { graph.renderer.parkHosted?.(); } finally { this.hostedPlayEnding = false; } this.releaseHostedVr(); } else await this.exitVr(); } }
+      if (!active() || !this.isCurrent(generation, graph)) return;
+      await wait(this.startWhenPlayable("play", { input: "xr", onProgress: options.onProgress, ...(signal ? { signal } : {}) }, generation, graph, target, active));
+      if (active() && this.isCurrent(generation, graph) && this.sessionStartRequested && this.activeSessionAction === "start") {
+        if (options.hostedOwner) options.hostedOwner.preparing = false;
+        this.setMenuOpen(false, { freshSession: true });
+      }
+    } catch (error) {
+      // Hosted cleanup belongs to playInHostedVr's exact owner, never a newer host.
+      if (options.hostedOwner) throw error;
+      if (this.isCurrent(generation, graph)) { this.handleError(error); if (this.hostedVr) { this.hostedPlayEnding = true; try { graph.renderer.parkHosted?.(); } finally { this.hostedPlayEnding = false; } this.releaseHostedVr(); } else await this.exitVr(); }
+    }
   }
 
   /**
@@ -2567,13 +3313,18 @@ export class AeroGame extends HTMLElement {
    * song is selected at all (startSession then reports "Download Music first.").
    * @param {number} generation @param {AeroGame["graph"]} graph @param {{collectionId:string,packageId?:string}|null} target @param {number} deadline @param {() => boolean} active
    */
-  async settlePlayableSelection(generation, graph, target, deadline, active) {
-    const live = () => this.isCurrent(generation, graph) && active();
+  async settlePlayableSelection(generation, graph, target, deadline, active, signal) {
+    signal?.throwIfAborted();
+    const wait = (operation) => signal ? abortablePreparation(operation, signal) : operation;
+    const live = () => { signal?.throwIfAborted(); return this.isCurrent(generation, graph) && active(); };
     for (let reselected = 0; ;) {
       const remaining = () => Math.max(0, deadline - performance.now());
       const pending = this.pendingLibrarySelection;
       let timer = 0;
-      try { await Promise.race([Promise.all([pending ? pending.catch(() => null) : null, this.lifecycleIntentTail]), new Promise((resolve) => { timer = setTimeout(resolve, remaining()); })]); }
+      try {
+        const settled = Promise.all([pending ? pending.catch(() => null) : null, this.lifecycleIntentTail]);
+        await wait(Promise.race([settled, new Promise((resolve) => { timer = setTimeout(resolve, remaining()); })]));
+      }
       finally { clearTimeout(timer); }
       if (!live()) return false;
       if (this.downloadedPlayable()) return true;
@@ -2583,9 +3334,9 @@ export class AeroGame extends HTMLElement {
       const collection = view.collections.find((entry) => entry.collectionId === wantedId) ?? null;
       const packageId = target?.packageId && collection?.difficulties.some((entry) => entry.packageId === target.packageId) ? target.packageId : view.selectedCollectionId === wantedId && view.selectedPackageId ? view.selectedPackageId : collection?.activePackageId;
       if (!wantedId) return false;
-      if (!collection) { if (!target || reselected++ >= 3) return false; await this.refreshLibrary(generation, { autoSelect: false }).catch(() => null); continue; }
+      if (!collection) { if (!target || reselected++ >= 3) return false; await wait(this.refreshLibrary(generation, { autoSelect: false }).catch(() => null)); continue; }
       if (reselected++ >= 3) throw new Error("hosted_song_not_ready: the song could not be selected");
-      await this.requestLibrarySelection(collection.collectionId, packageId).catch(() => null);
+      await wait(this.requestLibrarySelection(collection.collectionId, packageId).catch(() => null));
     }
   }
 
@@ -2593,16 +3344,20 @@ export class AeroGame extends HTMLElement {
    * Hosted start (flat and VR): start the session only once the selection is settled and playable, and
    * start again when the selection moved under a start that had not committed yet (a library selection
    * cancels a pending start; the content it replaces fails "Download Music first."). Bounded.
-   * @param {"play"|"visual_test"} purpose @param {{input?:"camera"|"xr"}} options @param {number} generation @param {AeroGame["graph"]} graph
+   * @param {"play"|"visual_test"} purpose @param {{input?:"camera"|"xr",signal?:AbortSignal,onProgress?:(progress:object)=>void}} options @param {number} generation @param {AeroGame["graph"]} graph
    * @param {{collectionId:string,packageId?:string}|null} target @param {() => boolean} active
    */
   async startWhenPlayable(purpose, options, generation, graph, target, active) {
+    // Preserve the existing selection bound; the host's signal covers the whole preparation.
     const deadline = performance.now() + HOSTED_SELECTION_SETTLE_MS;
     for (let attempt = 1; ; attempt++) {
-      await this.settlePlayableSelection(generation, graph, target, deadline, active);
+      options.signal?.throwIfAborted();
+      options.onProgress?.({ phase: "selection-settling" });
+      await this.settlePlayableSelection(generation, graph, target, deadline, active, options.signal);
+      options.signal?.throwIfAborted();
       if (!this.isCurrent(generation, graph) || !active()) return;
       const moved = () => attempt < 3 && performance.now() < deadline && this.isCurrent(generation, graph) && active() && (Boolean(this.pendingLibrarySelection) || !this.downloadedPlayable());
-      try { await this.startSession(purpose, { ...options, requireDownloaded: true }); }
+      try { options.onProgress?.({ phase: "session-start" }); options.signal?.throwIfAborted(); await this.startSession(purpose, { ...options, requireDownloaded: true }); }
       catch (error) { if (error instanceof Error && error.message === "Download Music first." && moved()) continue; throw error; }
       if (this.sessionStartRequested || !moved()) return;
     }
@@ -2622,15 +3377,38 @@ export class AeroGame extends HTMLElement {
    * recalibrate from the pause panel).
    * @param {{app:any,camera:any,parent?:any}} host
    * @param {Parameters<AeroGame["playInVr"]>[0]} [selection]
+   * @param {{signal?:AbortSignal,awaitReady?:boolean,onProgress?:(progress:object)=>void}} [options] By default resolves at Start commit; awaitReady waits native countdown/playing under the caller's whole-preparation deadline. Abort parks only this owner, never the host XR session.
    */
-  async playInHostedVr(host, selection = {}) {
-    const graph = this.graph;
-    if (!graph || this.xrPresentation || this.hostedVr || this.hostedFlat || typeof graph.renderer.attachHosted !== "function") throw new Error("hosted_vr_unavailable");
+  async playInHostedVr(host, selection = {}, options = {}) {
+    const signal = options.signal ? AbortSignal.any([options.signal, this.activeAbort.signal]) : this.activeAbort.signal;
+    signal.throwIfAborted();
+    const graph = this.graph, generation = this.connectedGeneration;
+    if (!graph || this.xrPresentation || this.hostedVr || this.hostedFlat || this.hostedPlayEnding || typeof graph.renderer.attachHosted !== "function") throw new Error("hosted_vr_unavailable");
     if (!host?.app?.xr?.active) throw new Error("xr_host_not_presenting");
+    options.onProgress?.({ phase: "host-attach" });
+    signal.throwIfAborted();
     graph.renderer.attachHosted(host);
     this.hostedXrHudVisible = true;
-    this.hostedVr = host; this.hostedAttachSessionGeneration = this.sessionGeneration;
-    await this.playInVr(selection);
+    graph.renderer.setFeedbackTextVisible?.(true);
+    this.removeAttribute?.("data-hosted-native-hud-hidden");
+    const owner = { ...host, preparing: true };
+    this.hostedVr = owner; this.hostedAttachSessionGeneration = this.sessionGeneration;
+    let readinessOwner = null;
+    try {
+      await abortablePreparation(this.playInVr(selection, { signal, hostedOwner: owner, onProgress: options.onProgress }), signal);
+      signal.throwIfAborted();
+      if (options.awaitReady === true) {
+        readinessOwner = { sessionGeneration: this.sessionGeneration, actionGeneration: this.sessionActionGeneration };
+        await this.awaitHostedGameplayReady(graph, generation, owner, { signal, onProgress: options.onProgress });
+        signal.throwIfAborted();
+      }
+    } catch (error) {
+      if (this.isCurrent(generation, graph) && this.hostedVr === owner && (!readinessOwner || (this.sessionGeneration === readinessOwner.sessionGeneration && this.sessionActionGeneration === readinessOwner.actionGeneration))) {
+        if (!signal.aborted) this.handleError(error);
+        await this.endHostedPlay("host");
+      }
+      throw error;
+    }
   }
 
   /** Whether playInHostedVr can run the next song of a playlist in the same host session (playlist advance). */
@@ -2648,35 +3426,104 @@ export class AeroGame extends HTMLElement {
    * { reason, summary, hosted: "flat" } fires; the host camera's pose comes back.
    * @param {{app:any,camera:any,parent?:any}} host
    * @param {Parameters<AeroGame["playInVr"]>[0]} [selection]
-   * @param {{purpose?:"play"|"visual_test"}} [options]
+   * @param {{purpose?:"play"|"visual_test",signal?:AbortSignal,awaitReady?:boolean,onProgress?:(progress:object)=>void}} [options] By default resolves at Start commit; awaitReady waits native countdown/playing under the caller's whole-preparation deadline.
    */
   async playInHosted(host, selection = {}, options = {}) {
+    const signal = options.signal ? AbortSignal.any([options.signal, this.activeAbort.signal]) : this.activeAbort.signal;
+    signal.throwIfAborted();
     const graph = this.graph, purpose = options?.purpose === "visual_test" ? "visual_test" : "play";
     // The next song of a playlist may start before the previous run's automatic end: end it first.
-    if (this.hostedFlat && !this.hostedPlayEnding) await this.endHostedPlay(graph?.gameplay.getSnapshot().session.state === "completed" ? "completed" : "host");
-    if (!graph || this.xrPresentation || this.hostedVr || this.hostedFlat || typeof graph.renderer.startHostedFlat !== "function") throw new Error("hosted_unavailable");
+    if (this.hostedFlat && !this.hostedPlayEnding) await abortablePreparation(this.endHostedPlay(graph?.gameplay.getSnapshot().session.state === "completed" ? "completed" : "host"), signal);
+    signal.throwIfAborted();
+    if (!graph || this.xrPresentation || this.hostedVr || this.hostedFlat || this.hostedPlayEnding || typeof graph.renderer.startHostedFlat !== "function") throw new Error("hosted_unavailable");
     if (!host?.app || !host?.camera?.camera) throw new Error("hosted_requires_app_camera");
     const generation = this.connectedGeneration;
     const wanted = typeof selection?.collectionId === "string" ? selection : null;
     const map = !wanted && Array.isArray(selection?.maps) ? selection.maps.find((entry) => typeof entry?.id === "string" && entry.id) ?? null : null;
     this.stopFrameLoop();
+    options.onProgress?.({ phase: "host-attach" });
+    signal.throwIfAborted();
     graph.renderer.attachHosted(host);
-    this.hostedFlat = { ...host, purpose }; this.hostedAttachSessionGeneration = this.sessionGeneration;
+    this.hostedXrHudVisible = true;
+    graph.renderer.setFeedbackTextVisible?.(true);
+    this.removeAttribute?.("data-hosted-native-hud-hidden");
+    const owner = { ...host, purpose, preparing: true };
+    this.hostedFlat = owner; this.hostedAttachSessionGeneration = this.sessionGeneration;
+    const active = () => this.hostedFlat === owner && !signal.aborted;
+    let readinessOwner = null;
     try {
-      graph.renderer.startHostedFlat({ onFrame: () => this.runHostedFlatFrame(graph, generation) });
-      let target = null;
-      if (wanted) { target = wanted; await this.requestLibrarySelection(wanted.collectionId, wanted.packageId); }
-      if (map) target = importedSelectionTarget(await this.importBeatSaverById(map.id));
-      if (!this.hostedFlat || !this.isCurrent(generation, graph)) return;
-      await this.startWhenPlayable(purpose, {}, generation, graph, target, () => Boolean(this.hostedFlat));
-      if (this.isCurrent(generation, graph) && this.sessionStartRequested) this.setMenuOpen(false, { freshSession: true });
+      graph.renderer.startHostedFlat({ onFrame: () => { if (active()) this.runHostedFlatFrame(graph, generation); } });
+      let target = wanted;
+      if (map) {
+        target = await this.prepareBeatSaverById(map.id, { signal, onProgress: options.onProgress });
+        signal.throwIfAborted();
+        if (!active() || !this.isCurrent(generation, graph)) return;
+        await abortablePreparation(this.refreshLibrary(generation, { autoSelect: false }), signal);
+      }
+      signal.throwIfAborted();
+      if (!active() || !this.isCurrent(generation, graph)) return;
+      if (target) await abortablePreparation(this.requestLibrarySelection(target.collectionId, target.packageId), signal);
+      signal.throwIfAborted();
+      if (!active() || !this.isCurrent(generation, graph)) return;
+      await abortablePreparation(this.startWhenPlayable(purpose, { signal, onProgress: options.onProgress }, generation, graph, target, active), signal);
+      signal.throwIfAborted();
+      if (!active() || !this.isCurrent(generation, graph)) return;
+      if (this.sessionStartRequested) { owner.preparing = false; this.setMenuOpen(false, { freshSession: true }); }
       if (!this.sessionStartRequested) throw new Error(this.lastError?.message ?? "hosted_start_failed");
-    } catch (error) { if (this.isCurrent(generation, graph)) { this.handleError(error); await this.endHostedPlay("host"); } throw error; }
+      if (options.awaitReady === true) {
+        readinessOwner = { sessionGeneration: this.sessionGeneration, actionGeneration: this.sessionActionGeneration };
+        await this.awaitHostedGameplayReady(graph, generation, owner, { signal, onProgress: options.onProgress });
+        signal.throwIfAborted();
+      }
+    } catch (error) {
+      if (this.isCurrent(generation, graph) && this.hostedFlat === owner && (!readinessOwner || (this.sessionGeneration === readinessOwner.sessionGeneration && this.sessionActionGeneration === readinessOwner.actionGeneration))) {
+        if (!signal.aborted) this.handleError(error);
+        await this.endHostedPlay("host");
+      }
+      throw error;
+    }
+  }
+
+  /** Observe native readiness without adding calibration criteria or another deadline.
+   * @param {NonNullable<AeroGame["graph"]>} graph @param {number} generation @param {object} owner
+   * @param {{signal?:AbortSignal,onProgress?:(progress:object)=>void}} [options] @returns {Promise<void>}
+   */
+  async awaitHostedGameplayReady(graph, generation, owner, { signal, onProgress } = {}) {
+    signal?.throwIfAborted();
+    const sessionGeneration = this.sessionGeneration, actionGeneration = this.sessionActionGeneration;
+    return new Promise((resolve, reject) => {
+      let unsubscribe = () => {}, settled = false, lastState;
+      const finish = (error) => {
+        if (settled) return;
+        settled = true; signal?.removeEventListener("abort", onAbort); unsubscribe();
+        if (error) reject(error); else resolve();
+      };
+      const onAbort = () => finish(signal.reason);
+      signal?.addEventListener("abort", onAbort, { once: true });
+      const observe = (snapshot) => {
+        if (settled) return;
+        try {
+          if (!this.isCurrent(generation, graph) || this.sessionGeneration !== sessionGeneration || this.sessionActionGeneration !== actionGeneration || (this.hostedVr ?? this.hostedFlat) !== owner) {
+            finish(new DOMException("Hosted preparation was superseded", "AbortError")); return;
+          }
+          const state = snapshot.session.state;
+          if (state !== lastState) { lastState = state; onProgress?.({ phase: "body-readiness", state }); }
+          if (state === "countdown" || state === "playing") finish();
+          else if (["idle", "stopped", "completed", "destroyed", "error"].includes(state)) finish(new Error(`hosted_start_not_ready: ${state}`));
+        } catch (error) { finish(error); }
+      };
+      try {
+        unsubscribe = graph.gameplay.subscribe(observe);
+        // subscribe notifies synchronously, including ready/aborted initial snapshots.
+        if (settled) unsubscribe();
+        else if (signal?.aborted) onAbort();
+      } catch (error) { finish(error); }
+    });
   }
 
   /** Flat hosted: one gameplay frame per host update; a finished run ends the hosted play. */
   runHostedFlatFrame(graph, generation) {
-    if (!this.hostedFlat || this.hostedPlayEnding || !this.isCurrent(generation, graph) || document.hidden) return;
+    if (!this.hostedFlat || this.hostedFlat.preparing || this.hostedPlayEnding || !this.isCurrent(generation, graph) || document.hidden) return;
     if (this.frameTimer !== 0) this.runDisplayFrame(graph); else { this.observeEnvironmentLoad(graph); this.renderGameplay(graph); }
     this.updateHostedCompletion(graph);
   }
@@ -2684,7 +3531,7 @@ export class AeroGame extends HTMLElement {
   /** One completion owner for flat/XR frames; all freshness work and ending stay off the frame stack. */
   updateHostedCompletion(graph) {
     const session = graph.gameplay.getSnapshot().session, host = this.hostedVr ?? this.hostedFlat;
-    if (!host || this.hostedPlayEnding || this.sessionGeneration === this.hostedAttachSessionGeneration || session.state !== "completed") {
+    if (!host || host.preparing || this.hostedPlayEnding || this.sessionGeneration === this.hostedAttachSessionGeneration || session.state !== "completed") {
       this.hostedCompletion = null; this.hostedCompletedAtMs = null;
       return;
     }
@@ -2749,42 +3596,114 @@ export class AeroGame extends HTMLElement {
    * after the completed dwell (or immediately when a validated next family is ready), reason "completed",
    * and from the pause panel's "Menu"
    * (reason "menu"). The element's own canvas is re-attached only when it plays on its own again.
-   * @param {"completed"|"menu"|"host"|"stopped"} [reason]
+   * Concurrent calls for this owner share one cleanup promise; stop/park failures reject it.
+   * @param {"completed"|"menu"|"host"|"stopped"} [reason] @returns {Promise<void>}
    */
-  async endHostedPlay(reason = "host") {
-    if ((!this.hostedVr && !this.hostedFlat) || this.hostedPlayEnding) return;
-    this.hostedPlayEnding = true;
+  endHostedPlay(reason = "host") {
+    const hostedOwner = this.hostedVr ?? this.hostedFlat, graph = this.graph;
+    if (this.hostedPlayEndPromise && (!hostedOwner || this.hostedPlayEndOwner === hostedOwner)) return this.hostedPlayEndPromise;
+    if (!hostedOwner || this.hostedPlayEnding) return Promise.resolve();
+    this.hostedPlayEnding = true; this.hostedPlayEndOwner = hostedOwner;
     if (reason !== "completed") this.hostedContinuationFeedback = null;
-    try {
-      const graph = this.graph;
-      this.finishAdaptiveSong(reason === "completed" ? "completed" : "stopped");
-      const summary = graph ? (() => { const g = graph.gameplay.getSnapshot(), p = Array.isArray(g.scorePartitions) ? g.scorePartitions[0] : null; return { score: Number(p?.score ?? 0), maxCombo: Number(p?.maxCombo ?? 0), hits: Number(p?.hits ?? 0), misses: Number(p?.misses ?? 0), state: g.session.state, athlete: this.lastAthleteResult }; })() : null;
-      // detach() in hosted mode finishes the gameplay presentation without ending the host session;
-      // its onEnd handler (see enterVr) clears xrPresentation and fires aerobeat-xr-change.
-      this.hostedPlayEndReason = reason;
-      const flat = Boolean(this.hostedFlat);
-      if (this.isConnected && this.lifecycle === "connected" && reason !== "completed" && reason !== "stopped") await this.stop().catch(() => {});
-      // Keep the T-pose for the next song in this host session (playlist advance).
-      const presentation = this.xrPresentation, xrSession = this.hostedVr?.app?.xr?.session ?? null;
-      if (presentation && presentation.playCalibrationId !== null && xrSession) this.hostedVrCalibration = { session: xrSession, body: presentation.body, mode: presentation.mode, seq: presentation.playCalibrationSeq };
-      if (flat) this.stopFrameLoop();
-      this.graph?.renderer.parkHosted?.();
-      this.releaseHostedVr();
-      this.dispatchEvent(new CustomEvent("aerobeat-hosted-play-end", { detail: { reason, summary, ...(flat ? { hosted: "flat" } : {}) } }));
-    } finally { this.hostedPlayEnding = false; this.hostedPlayEndReason = null; }
+    // Publish the shared promise before work can notify another Exit/Skip caller.
+    const cleanup = Promise.resolve().then(async () => {
+      try {
+        if (this.graph !== graph || (this.hostedVr ?? this.hostedFlat) !== hostedOwner) return;
+        this.finishAdaptiveSong(reason === "completed" ? "completed" : "stopped");
+        const summary = graph ? (() => { const g = graph.gameplay.getSnapshot(), p = Array.isArray(g.scorePartitions) ? g.scorePartitions[0] : null; return { score: Number(p?.score ?? 0), maxCombo: Number(p?.maxCombo ?? 0), hits: Number(p?.hits ?? 0), misses: Number(p?.misses ?? 0), state: g.session.state, athlete: this.lastAthleteResult }; })() : null;
+        this.hostedPlayEndReason = reason;
+        const flat = Boolean(this.hostedFlat);
+        let stopFailure = null;
+        if (this.isConnected && this.lifecycle === "connected" && reason !== "completed" && reason !== "stopped") {
+          try { await this.stop(); } catch (error) { stopFailure = { error }; }
+        }
+        if (this.graph !== graph || (this.hostedVr ?? this.hostedFlat) !== hostedOwner) return;
+        // Keep the T-pose for the next song in this host session (playlist advance).
+        const presentation = this.xrPresentation, xrSession = this.hostedVr?.app?.xr?.session ?? null;
+        if (presentation && presentation.playCalibrationId !== null && xrSession) this.hostedVrCalibration = { session: xrSession, body: presentation.body, mode: presentation.mode, seq: presentation.playCalibrationSeq };
+        if (flat) this.stopFrameLoop();
+        this.graph?.renderer.parkHosted?.();
+        this.releaseHostedVr();
+        this.dispatchEvent(new CustomEvent("aerobeat-hosted-play-end", { detail: { reason, summary, ...(flat ? { hosted: "flat" } : {}) } }));
+        if (stopFailure) throw stopFailure.error;
+      } finally {
+        if (this.hostedPlayEndPromise === cleanup) {
+          this.hostedPlayEndPromise = null; this.hostedPlayEndOwner = null;
+          this.hostedPlayEnding = false; this.hostedPlayEndReason = null;
+        }
+      }
+    });
+    this.hostedPlayEndPromise = cleanup;
+    return cleanup;
   }
 
   /**
-   * Let a hosted XR card own presentation without changing native controller input or the world.
-   * Native HUD is visible by default. Pass false while the card is mounted, true when it leaves.
+   * Lightweight current hosted Play/recorded-Play HUD; null outside an admitted run.
+   * Missing native fields stay null. Score/combo are the unique native score-owning
+   * partition (the start chart across live swaps), never an invented total across modes/settings. Level uses the
+   * existing host 1..5 convention (Easy..ExpertPlus), from the served chart only.
+   * Feedback captions the actual committed tier; its age uses renderer song time.
+   */
+  getHostedGameplayHudSnapshot() {
+    const graph = this.graph, host = this.hostedVr ?? this.hostedFlat;
+    if (!graph || !host || host.preparing || this.hostedPlayEnding || !this.sessionStartRequested ||
+        !this.isCurrent(this.connectedGeneration, graph)) return null;
+    const gameplay = graph.gameplay.getSnapshot(), session = gameplay.session;
+    const replay = session.purpose === "visual_test" && this.activeSessionAction === "test" && this.recordedTestPrepared && this.recordedTestPlayback
+      ? this.recordedTestPlayback.getSnapshot() : null;
+    if ((session.purpose !== "play" && !replay) || !["countdown", "playing", "paused_manual", "paused_tracking"].includes(session.state)) return null;
+    const variant = gameplay.selectedVariant, profile = gameplay.profileIdentity, settings = gameplay.scoringSettings;
+    // The SDK deliberately carries the starting chart's score/combo across live swaps.
+    // Mixed mode transitions instead publish their mode-local variant/profile.
+    // Ambiguous equipment/collider partitions have no public current selector.
+    const anchor = Array.isArray(gameplay.chartSwaps) ? gameplay.chartSwaps[0]?.fromChartId : null;
+    const scoreChartId = typeof anchor === "string" && anchor ? anchor : null;
+    const candidates = variant && profile && settings && Array.isArray(gameplay.scorePartitions) ? gameplay.scorePartitions.filter((entry) =>
+      entry.chartId === (scoreChartId ?? variant.chartId) && entry.rulesetId === variant.rulesetId && entry.recipeId === variant.recipeId &&
+      (scoreChartId !== null || (entry.variantId === variant.variantId && entry.mapHash?.value === variant.mapHash?.value && entry.scoreIdentityHash?.value === variant.scoreIdentityHash?.value)) &&
+      Array.isArray(entry.modifierIds) && Array.isArray(variant.modifierIds) && entry.modifierIds.length === variant.modifierIds.length && entry.modifierIds.every((id, index) => id === variant.modifierIds[index]) &&
+      entry.profileId === profile.profileId && entry.profileVersion === profile.profileVersion && entry.profileHash === profile.contentHash &&
+      entry.profileClass === profile.class && entry.regenerationRequired === profile.regenerationRequired &&
+      ["hitPoints", "missPenalty", "comboBonusPerHit"].every((key) => entry.scoringSettings?.[key] === settings[key])) : [];
+    const partition = candidates.length === 1 ? candidates[0] : null;
+    const nowMs = session.timelinePositionMs, hasTime = typeof nowMs === "number" && Number.isFinite(nowMs) && nowMs >= 0;
+    const content = graph.content.getSnapshot(), clock = graph.audio.getClockSnapshot?.();
+    const metadataDuration = content.packageId === session.packageId ? content.song?.durationSec : null;
+    const duration = typeof clock?.durationSeconds === "number" && Number.isFinite(clock.durationSeconds) && clock.durationSeconds > 0 ? clock.durationSeconds : metadataDuration;
+    const prepared = hasTime ? this.authoredTransitionsForContent() : null;
+    const cue = prepared ? authoredTransitionStateAt(prepared.timeline, nowMs).cue : null;
+    const sign = cue ? Object.freeze({ kind: cue.kind,
+      label: cue.kind === "flow" ? "FLOW" : cue.kind === "boxing" ? "BOXING" : cue.kind === "left" ? "TURN LEFT" : cue.kind === "right" ? "TURN RIGHT" : "SWITCH STANCE",
+      direction: cue.kind === "left" || cue.kind === "right" ? cue.kind : null }) : null;
+    const run = this.adaptiveRun?.sessionGeneration === this.sessionGeneration ? this.adaptiveRun : null;
+    const servedPackageId = Array.isArray(gameplay.chartSwaps) ? gameplay.chartSwaps.at(-1)?.toPackageId ?? session.packageId : session.packageId;
+    const difficulty = run?.servedDifficulty ?? libraryPackageTarget(this.libraryView?.collections ?? [], servedPackageId)?.difficultyId;
+    const servedLevel = difficultyLevels[difficulty];
+    return Object.freeze({
+      score: typeof partition?.score === "number" && Number.isFinite(partition.score) ? partition.score : null,
+      combo: typeof partition?.combo === "number" && Number.isFinite(partition.combo) ? partition.combo : null,
+      sign, level: Number.isFinite(servedLevel) ? servedLevel - 1 : null,
+      positionSec: hasTime ? nowMs / 1000 : null,
+      durationSec: typeof duration === "number" && Number.isFinite(duration) && duration >= 0 ? duration : null,
+      feedback: hasTime && session.state === "playing" && (!replay || (replay.playing && !replay.rebuilding && !replay.complete && replay.frame))
+        ? projectHostedGameplayFeedback(gameplay, nowMs, Boolean(replay)) : null
+    });
+  }
+
+  /**
+   * Let a mounted hosted card own score HUD/authored signs in VR or 2D without changing input or target effects.
+   * Native feedback text is suppressed only when the renderer exposes optional setFeedbackTextVisible.
+   * Native UI is visible by default. Pass false only while the shared HUD is mounted, true when it leaves.
    * Non-hosted presentation is unaffected; host release/disconnect restores the default.
    * @param {boolean} [visible=true]
    */
   setHostedXrHudVisible(visible = true) {
-    const next = Boolean(visible);
-    if (this.hostedXrHudVisible === next) return;
+    const next = Boolean(visible), changed = this.hostedXrHudVisible !== next;
     this.hostedXrHudVisible = next;
-    if (this.hostedVr && this.xrPresentation && this.graph) this.syncXrHud(this.graph);
+    this.toggleAttribute?.("data-hosted-native-hud-hidden", Boolean((this.hostedVr || this.hostedFlat) && !next));
+    this.graph?.renderer?.setFeedbackTextVisible?.(!((this.hostedVr || this.hostedFlat) && !next));
+    if (this.graph) this.syncAuthoredTransitionPresentation?.(this.authoredTransitionsForContent?.() ?? null);
+    if (changed && (this.hostedVr || this.hostedFlat) && this.xrPresentation && this.graph) this.syncXrHud(this.graph);
   }
 
   /** The PlayCanvas module the game renders with; a VR menu sharing the scene (playInHostedVr) must be built with it. */
@@ -2797,6 +3716,8 @@ export class AeroGame extends HTMLElement {
    */
   releaseHostedVr() {
     this.hostedXrHudVisible = true;
+    this.graph?.renderer?.setFeedbackTextVisible?.(true);
+    this.removeAttribute?.("data-hosted-native-hud-hidden");
     if (!this.hostedVr && !this.hostedFlat) return;
     this.hostedVr = null; this.hostedFlat = null; this.hostedCompletedAtMs = null; this.hostedCompletion = null;
     this.syncVrButton();
@@ -2819,7 +3740,7 @@ export class AeroGame extends HTMLElement {
     const presentation = { generation, body: createXrCalibration(), mode: startMode, calibration: xrModeCalibration(createXrCalibration(), startMode), recentred: false, automaticFeedback: this.testAutomaticFeedbackEnabled, playCalibrationId: null, playCalibrationSeq: 0, tposeSinceMs: null, lostSinceMs: null, pausePressed: false, resumePressed: false, stickPressed: false, recalibrate: false, menuSinceMs: null, exiting: false, fadeInFromMs: options.fadeIn === true ? -1 : null };
     // Next song in the same hosted session: keep the athlete's T-pose (no new prompt).
     const kept = this.hostedVr && this.hostedVrCalibration && this.hostedVrCalibration.session === (this.hostedVr.app?.xr?.session ?? null) ? this.hostedVrCalibration : null;
-    if (kept) { presentation.body = kept.body; presentation.mode = kept.mode; presentation.calibration = xrModeCalibration(kept.body, kept.mode); presentation.recentred = true; presentation.playCalibrationSeq = kept.seq; presentation.keptCalibration = true; }
+    if (kept) { presentation.body = kept.body; presentation.mode = kept.mode; presentation.calibration = xrModeCalibration(kept.body, kept.mode); presentation.recentred = true; presentation.playCalibrationSeq = kept.seq; presentation.keptCalibration = true; presentation.bodyMetricsProfile = kept.bodyMetricsProfile ?? null; presentation.bodyMetricsHand = kept.activeHand; presentation.bodyMetricsSeated = kept.seated; }
     else this.hostedVrCalibration = null;
     this.xrHudKey = ""; this.xrDevPanelKey = "";
     this.xrPresentation = presentation;
@@ -2831,8 +3752,10 @@ export class AeroGame extends HTMLElement {
         rig: xrRendererRig(presentation.calibration),
         onFrame: () => this.runXrFrame(graph, presentation),
         onEnd: () => {
-          if (this.xrPresentation === presentation) this.xrPresentation = null;
-          this.xrEquipment = null; this.xrHudKey = ""; this.hostedXrHudVisible = true; this.xrDevPanelKey = ""; if (this.athleteDevOverlay) this.athleteDevOverlay.hidden = false;
+          if (this.xrPresentation !== presentation) return;
+          this.xrPresentation = null;
+          this.xrEquipment = null; this.xrHudKey = ""; this.hostedXrHudVisible = true; this.removeAttribute?.("data-hosted-native-hud-hidden"); this.xrDevPanelKey = ""; if (this.athleteDevOverlay) this.athleteDevOverlay.hidden = false;
+          if (this.isCurrent(generation, graph)) graph.renderer.setFeedbackTextVisible?.(true);
           this.dispatchEvent(new CustomEvent("aerobeat-xr-change", { detail: { presenting: false, ...(this.hostedVr ? { hosted: true } : {}) } }));
           // Leaving VR mid-run pauses camera-free Play; Enter VR and A / X resume it.
           const ended = this.isCurrent(generation, graph) ? graph.gameplay.getSnapshot().session : null;
@@ -2842,11 +3765,13 @@ export class AeroGame extends HTMLElement {
           const running = this.frameTimer !== 0;
           this.frameTimer = 0;
           // The host session ended (Exit VR) during a hosted run: park the world; a new session asks for a new T-pose.
-          if (this.hostedVr && !this.hostedPlayEnding) { this.hostedVrCalibration = null; setTimeout(() => { if (this.hostedVr) { this.graph?.renderer.parkHosted?.(); this.releaseHostedVr(); } }, 0); }
+          if (this.hostedVr && !this.hostedPlayEnding) { const hostedOwner = this.hostedVr; this.hostedVrCalibration = null; setTimeout(() => { if (this.isCurrent(generation, graph) && this.hostedVr === hostedOwner && !this.xrPresentation) { graph.renderer.parkHosted?.(); this.releaseHostedVr(); } }, 0); }
           if (this.isCurrent(generation, graph) && running && !document.hidden && !this.hostedVr) this.startFrameLoop();
           this.measureContainer(); this.syncVrButton();
         }
       });
+      options.signal?.throwIfAborted();
+      if (this.xrPresentation !== presentation || options.hostedOwner && this.hostedVr !== options.hostedOwner) return;
       this.dispatchEvent(new CustomEvent("aerobeat-xr-change", { detail: { presenting: true } }));
       // The window loop yields to the XR session; frameTimer keeps meaning "gameplay frames are running".
       const loop = this.frameLoop; this.frameLoop = null; loop?.stop(); this.frameTimer = windowLoopActive ? 1 : 0;
@@ -2888,7 +3813,11 @@ export class AeroGame extends HTMLElement {
         let wrapper = { package: loaded.package, packageHash: loaded.handle.packageHash };
         if (typeof graph.authoring.reprocessBoxing === "function") {
           await checkpoint(); check();
-          try { wrapper = await graph.authoring.reprocessBoxing(handle, JSON.parse(prepared.settings)); }
+          try {
+            const musicalKnees = await storedKneeAnalysis(loaded.package, { signal });
+            check();
+            wrapper = await graph.authoring.reprocessBoxing(handle, JSON.parse(prepared.settings), musicalKnees ? { musicalKnees } : {});
+          }
           catch (error) { if (error?.code !== "source_cache_unavailable") throw error; }
           check();
         }
@@ -3000,7 +3929,11 @@ export class AeroGame extends HTMLElement {
     for (const { entry, loaded } of stored) {
       let wrapper = { package: loaded.package, packageHash: loaded.handle.packageHash };
       if (regenerate) {
-        try { wrapper = await graph.authoring.reprocessBoxing({ key: entry.packageKey, packageId: entry.packageId }, this.boxingReprocessSettings()); }
+        try {
+          const musicalKnees = await storedKneeAnalysis(loaded.package, { signal: this.activeAbort.signal });
+          if (!this.isLifecycleIntentOwner(owner)) return null;
+          wrapper = await graph.authoring.reprocessBoxing({ key: entry.packageKey, packageId: entry.packageId }, this.boxingReprocessSettings(), musicalKnees ? { musicalKnees } : {});
+        }
         catch (error) { if (error?.code !== "source_cache_unavailable") throw error; }
         if (!this.isLifecycleIntentOwner(owner)) return null;
       }
@@ -3027,8 +3960,34 @@ export class AeroGame extends HTMLElement {
     const tempo = timing?.tempoSegments;
     if (plan.difficulty.mode !== "fixed" && (!Array.isArray(tempo) || tempo.length !== 1 || (timing.stopSegments?.length ?? 0) > 0 || !(Number(tempo[0].bpm) > 0))) { this.adaptiveNote = "adaptive difficulty off: song has tempo changes"; return; }
     const beatsPerBar = Number(timing?.timeSignatureSegments?.[0]?.numerator) || 4;
+    let served = plan.start.difficultyId, pending = null;
+    const restore = async (difficulty, options, prepared) => {
+      await graph.content.swapSiblingChart(difficulty, options);
+      this.preparedKneeContent = prepared ? { ...prepared, base: graph.content.getSnapshot() } : null;
+      served = difficulty; pending = null;
+    };
+    const content = {
+      getSnapshot: () => this.preparedKneeForContent()?.bound ?? graph.content.getSnapshot(),
+      swapSiblingChart: async (difficulty, options) => {
+        if (pending && difficulty === pending.from) return restore(difficulty, options, pending.prepared);
+        const previous = this.preparedKneeContent, from = served;
+        await graph.content.swapSiblingChart(difficulty, options);
+        try { await this.prepareFutureKneeContent(options.switchAtMs); }
+        catch (error) { await restore(from, options, previous); throw error; }
+        pending = { from, prepared: previous }; served = difficulty;
+      }
+    };
+    const gameplay = {
+      getSnapshot: () => graph.gameplay.getSnapshot(),
+      applyLiveChartSwap: (configuration) => {
+        const result = graph.gameplay.applyLiveChartSwap(configuration);
+        pending = null;
+        this.activeGameplayConfiguration = { ...this.activeGameplayConfiguration, ...configuration };
+        return result;
+      }
+    };
     this.adaptiveRun = createAdaptiveSongRun(plan, {
-      content: graph.content, gameplay: graph.gameplay, siblings, sessionGeneration,
+      content, gameplay, siblings, sessionGeneration,
       timing: { bpm: Number(tempo?.[0]?.bpm) || 120, offsetMs: Number(timing?.anchorMs) || 0, beatsPerBar },
       // Everything already drawn must stay: switch beyond the longest presentation lead (spawn + sky prelude).
       visibleLeadMs: () => Math.max(Number(this.renderEventIndex?.maximumPresentationLeadMs) || 0, (this.renderSpawnDistanceWorldUnits ?? 0) / canonicalWorldUnitsPerMs, 1000),
@@ -3255,7 +4214,7 @@ export class AeroGame extends HTMLElement {
     const timestampMs = Math.max(Number(frameNow), Number(session.timestampMs ?? 0), this.visualTestEvidenceTimestampMs + 0.001);
     const sourceIdentity = `xr-controller-source:${this.sessionGeneration}:${this.visualTestInteractionEpoch}`;
     const calibrationId = `xr-calibration:${this.sessionGeneration}:${this.visualTestInteractionEpoch}`;
-    const frameOptions = { mode, grips: this.xrInputPoses(graph), head: graph.renderer.getXrViewerPose(), calibration: presentation.calibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId }, configIdentity: this.equipmentConfigIdentity };
+    const frameOptions = { mode, grips: this.xrInputPoses(graph), head: graph.renderer.getXrViewerPose(), calibration: this.authoredXrCalibrationForFrame(mode, authoredFrameSongMs(session, audioClock)), identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId }, configIdentity: this.equipmentConfigIdentity };
     const frame = xrEquipmentFrame(frameOptions);
     this.xrCapture?.recordXrFrame(frameOptions, frame, this.xrRawInput, audioClock, presentation.body);
     if (!frame) { this.xrEquipment = null; return null; }
@@ -3279,7 +4238,7 @@ export class AeroGame extends HTMLElement {
 
   /** One display frame per XRFrame (frame-callback time, never predictedDisplayTime). */
   runXrFrame(graph, presentation) {
-    if (this.xrPresentation !== presentation || !this.isCurrent(presentation.generation, graph)) return;
+    if (this.xrPresentation !== presentation || this.hostedVr?.preparing || !this.isCurrent(presentation.generation, graph)) return;
     if (!presentation.recentred) {
       const head = graph.renderer.getXrViewerPose?.();
       if (head) { presentation.body = xrCalibrationFromHead(head); presentation.calibration = xrModeCalibration(presentation.body, presentation.mode); presentation.recentred = true; graph.renderer.setXrRig(xrRendererRig(presentation.calibration)); }
@@ -3345,7 +4304,7 @@ export class AeroGame extends HTMLElement {
       else if (session.state === "completed") hud = { lines: ["Song complete", score] };
       else if (session.state === "playing") hud = { lines: [score, `Combo ${combo} ${comboMultiplierLabel(combo)}`] };
     } else if (session.purpose === "visual_test" && this.sessionStartRequested) hud = session.state === "paused_manual" ? { lines: [`Paused  Test  ${score}`, "A / X: resume", "Stick click: recenter", "B / Y: exit VR"] } : { lines: [`Test  ${score}`] };
-    if (this.hostedVr && this.hostedXrHudVisible === false) hud = null;
+    if ((this.hostedVr || this.hostedFlat) && this.hostedXrHudVisible === false) hud = null;
     const key = JSON.stringify(hud);
     if (key !== this.xrHudKey) { this.xrHudKey = key; graph.renderer.setXrHud(hud); }
   }
@@ -3359,29 +4318,34 @@ export class AeroGame extends HTMLElement {
     const presentation = this.xrPresentation, mode = this.equipmentModeForSession(session);
     if (!presentation || mode === null || this.equipmentConfigIdentity === null || this.menuOpen) { this.xrEquipment = null; return null; }
     const grips = this.xrInputPoses(graph), head = graph.renderer.getXrViewerPose();
+    const modifiers = graph.content.getSnapshot().selectedVariant?.modifierIds ?? [];
+    const activeHand = activeWorkoutHand(modifiers), seated = modifiers.includes("seated");
     const sourceIdentity = `xr-play-source:${this.sessionGeneration}`;
     const empty = Object.freeze([]);
     if (presentation.recalibrate) { presentation.recalibrate = false; if (presentation.playCalibrationId !== null) { const lost = presentation.playCalibrationId; presentation.playCalibrationId = null; presentation.tposeSinceMs = null; this.xrEquipment = null; return { input: Object.freeze({ sourceIdentity, calibration: Object.freeze({ calibrationId: lost, readiness: "paused_tracking" }), tracking: Object.freeze({ gameplayPaused: true, freshCalibrationRequired: true }), countdownFrozen: false, latestEvidence: null, straightQualifications: empty }) }; } }
     // Next song in the same hosted session (m5ix.20): the previous song's T-pose is the calibration.
-    if (presentation.playCalibrationId === null && presentation.keptCalibration) {
+    if (presentation.bodyMetricsProfile && (presentation.bodyMetricsHand !== activeHand || presentation.bodyMetricsSeated !== seated)) { presentation.keptCalibration = false; presentation.bodyMetricsProfile = null; }
+    const restoredBody = presentation.keptCalibration && presentation.bodyMetricsProfile ? restoreXrBodyMetrics(presentation.bodyMetricsProfile, { head, grips, activeHand }) : null;
+    if (presentation.playCalibrationId === null && presentation.keptCalibration && (!presentation.bodyMetricsProfile || restoredBody)) {
+      if (restoredBody) presentation.body = restoredBody.calibration;
       presentation.keptCalibration = false; presentation.mode = mode; presentation.calibration = xrModeCalibration(presentation.body, mode); presentation.playCalibrationSeq += 1; presentation.tposeSinceMs = null; presentation.lostSinceMs = null;
       presentation.playCalibrationId = `xr-play-calibration:${this.sessionGeneration}:${presentation.playCalibrationSeq}`;
-      console.info(`[aerobeat] VR T-pose calibration kept from the previous song: shoulders ${presentation.body.shoulderHeightM.toFixed(2)} m, arm span ${presentation.body.armSpanM.toFixed(2)} m; ${mode}`);
+      console.info(`[aerobeat] VR calibration restored from saved proportions; ${mode}`);
       graph.renderer.setXrRig(xrRendererRig(presentation.calibration));
     }
     if (presentation.playCalibrationId === null) {
-      const tposeBody = xrTposeCalibration(grips, head), tpose = tposeBody && xrModeCalibration(tposeBody, mode);
+      const tposeBody = xrTposeCalibration(grips, head, { activeHand, seated }), tpose = tposeBody && xrModeCalibration(tposeBody, mode);
       if (!tpose) presentation.tposeSinceMs = null;
       else if (presentation.tposeSinceMs === null) presentation.tposeSinceMs = frameNow;
       else if (frameNow - presentation.tposeSinceMs >= XR_TPOSE_HOLD_MS) {
-        console.info(`[aerobeat] VR T-pose calibration: shoulders ${tposeBody.shoulderHeightM.toFixed(2)} m, arm span ${tposeBody.armSpanM.toFixed(2)} m, head ${head ? head.position.y.toFixed(2) : "?"} m; ${mode}: cell ${tpose.cellMetres.toFixed(3)} m, hit plane ${tpose.hitPlaneDistanceM.toFixed(2)} m`);
+        console.info(`[aerobeat] VR calibration measured from the current held pose; ${mode}`);
         presentation.body = /** @type {NonNullable<typeof tposeBody>} */ (tposeBody); presentation.mode = mode; presentation.calibration = tpose; presentation.recentred = true; presentation.playCalibrationSeq += 1; presentation.tposeSinceMs = null; presentation.lostSinceMs = null;
         presentation.playCalibrationId = `xr-play-calibration:${this.sessionGeneration}:${presentation.playCalibrationSeq}`;
         graph.renderer.setXrRig(xrRendererRig(tpose));
       }
     }
     const timestampMs = Math.max(Number(frameNow), Number(session.timestampMs ?? 0), this.visualTestEvidenceTimestampMs + 0.001);
-    const frameOptions = { mode, grips, head, depth: true, calibration: presentation.calibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId: presentation.playCalibrationId ?? "xr-play-uncalibrated" }, configIdentity: this.equipmentConfigIdentity };
+    const frameOptions = { mode, grips, head, activeHand, depth: true, calibration: this.authoredXrCalibrationForFrame(mode, authoredFrameSongMs(session, audioClock)), identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId: presentation.playCalibrationId ?? "xr-play-uncalibrated" }, configIdentity: this.equipmentConfigIdentity };
     const frame = xrEquipmentFrame(frameOptions);
     this.xrCapture?.recordXrFrame(frameOptions, frame, this.xrRawInput, audioClock, presentation.body);
     if (presentation.playCalibrationId === null) {
@@ -3484,24 +4448,23 @@ export class AeroGame extends HTMLElement {
     if (graph.renderer.testPresentationConfig !== wanted) graph.renderer.setTestPresentationConfig(wanted);
   }
 
-  /** The captured T-pose shoulder is stable until the next calibration; offsets are live Game Setup truth. */
+  /** Calibrated anchor and live family offsets share the effective run's authored row reach. */
   boxingHeightTuning(graph=this.graph) {
+    const setup=this.recordedTestPlayback ? this.recordedTestFrame?.binding.renderSetup ?? this.recordedTestPrepared.bindings[0].renderSetup : this.activeSessionSetup ?? this.desiredGameSetup;
+    const rowReach={topRowReachWU:setup.topRowReachWU,bottomRowReachWU:setup.bottomRowReachWU};
     // VR (Play and Test in VR): the headset calibration puts judge Y = 1 at the athlete's shoulders; Boxing
-    // targets sit at the upper chest below it (m5ix.26). Judge and renderer both read this value.
-    if(this.xrPresentation&&!this.recordedTestPlayback)return {shoulderWorldY:xrBoxingTargetWorldY(this.xrPresentation.calibration),offsets:this.desiredGameSetup.boxingHeightOffsets};
+    // targets sit at the upper chest below it (m5ix.26). Judge, renderer and aftermath share this anchor and row pair.
+    if(this.xrPresentation&&!this.recordedTestPlayback)return {shoulderWorldY:xrBoxingTargetWorldY(this.xrPresentation.calibration),offsets:this.desiredGameSetup.boxingHeightOffsets,rowReach};
     const captured=this.recordedTestPlayback ? this.recordedTestFrame?.input?.calibratedShoulderWorldY ?? this.recordedTestFrame?.calibrationModel?.calibratedShoulderWorldY : graph?.input.getSnapshot().calibratedShoulderWorldY;
-    return {shoulderWorldY:typeof captured==="number"&&Number.isFinite(captured)?captured:1,offsets:(this.recordedTestPlayback ? this.recordedTestFrame?.binding.renderSetup ?? this.recordedTestPrepared.bindings[0].renderSetup : this.desiredGameSetup)?.boxingHeightOffsets ?? this.desiredGameSetup.boxingHeightOffsets};
+    return {shoulderWorldY:typeof captured==="number"&&Number.isFinite(captured)?captured:1,offsets:(this.recordedTestPlayback ? setup : this.desiredGameSetup)?.boxingHeightOffsets ?? this.desiredGameSetup.boxingHeightOffsets,rowReach};
   }
 
-  /** Only the selected Boxing mode's Knee strikes toggle affects T-pose eligibility. */
+  /** Upper-body knee actions use committed arm calibration and measured wrists, never legs. */
   syncKneeCalibrationRequirement(graph=this.graph) {
-    if (!graph || typeof graph.input.setKneeVisibilityRequired !== "function") return;
-    const session = graph.gameplay.getSnapshot().session;
-    const activeRun = Boolean(session?.packageId) && !["idle", "stopped", "completed"].includes(session.state);
-    const setup = activeRun && this.activeSessionSetup ? this.activeSessionSetup : this.desiredGameSetup;
-    const ruleset = graph.content.getSnapshot().selectedVariant?.rulesetId ?? this.lastGameplayRulesetId;
-    const boxing = isBoxingColliderRulesetId(ruleset);
-    graph.input.setKneeVisibilityRequired(boxing && setup.kneeStrikesEnabled && this.sessionInputKind !== "xr");
+    if (!graph) return;
+    const modifiers = graph.content.getSnapshot().selectedVariant?.modifierIds ?? [];
+    if (typeof graph.input.setActiveHand === "function") graph.input.setActiveHand(activeWorkoutHand(modifiers));
+    if (typeof graph.input.setKneeVisibilityRequired === "function") graph.input.setKneeVisibilityRequired(false);
   }
 
   applyGameSetup(graph=this.graph,setup=this.desiredGameSetup) {
@@ -3537,14 +4500,18 @@ export class AeroGame extends HTMLElement {
     return effectivePortraitTrackExtensionWorldUnits(configured,{widthCssPx,heightCssPx,cameraZ,nearClip,projectNearEdgeY:(z)=>camera.worldToScreen({x:0,y:gameplayWorldGrid.floorY-.08,z}).y});
   }
 
-  rendererFrame() {
-    const contentService=this.graph.content,content = contentService.getSnapshot(); const gameplay = this.graph.gameplay.getSnapshot(); const session = gameplay.session;
-    const selected = content.selectedVariant; const nowMs = Number(session.timelinePositionMs ?? 0),runSetup=this.activeSessionSetup??this.desiredGameSetup;const setup={...runSetup,boxingHeightOffsets:this.desiredGameSetup.boxingHeightOffsets,obstaclesEnabled:this.desiredGameSetup.obstaclesEnabled,guidanceBandMode:this.desiredGameSetup.guidanceBandMode,showGameplayGrid:this.desiredGameSetup.showGameplayGrid,noteScalePercent:this.desiredGameSetup.noteScalePercent,obstacleScalePercent:this.desiredGameSetup.obstacleScalePercent,bombScalePercent:selected?.rulesetId===gameplayRulesetIds.flow?runSetup.bombScalePercent:this.desiredGameSetup.bombScalePercent,markerScalePercent:this.desiredGameSetup.markerScalePercent,noseMarkerVisible:this.desiredGameSetup.noseMarkerVisible,noseMarkerScale:this.desiredGameSetup.noseMarkerScale,trackExtensionWorldUnits:this.desiredGameSetup.trackExtensionWorldUnits};
+  rendererFrame(prospectiveSongMs = null) {
+    const contentService=this.graph.content,baseContent = contentService.getSnapshot(); const gameplay = this.graph.gameplay.getSnapshot(); const session = gameplay.session;
+    const nowMs = Number(prospectiveSongMs ?? session.timelinePositionMs ?? 0), authored = this.authoredTransitionsForContent();
+    const prepared = this.preparedKneeForContent(baseContent);
+    const content = authored ? authoredContentAt(authored, nowMs) : prepared?.bound ?? prepared?.canonical ?? baseContent;
+    this.syncAuthoredTransitionPresentation(authored);
+    const selected = content.selectedVariant; const runSetup=this.activeSessionSetup??this.desiredGameSetup;const setup={...runSetup,boxingHeightOffsets:this.desiredGameSetup.boxingHeightOffsets,obstaclesEnabled:this.desiredGameSetup.obstaclesEnabled,guidanceBandMode:this.desiredGameSetup.guidanceBandMode,showGameplayGrid:this.desiredGameSetup.showGameplayGrid,noteScalePercent:this.desiredGameSetup.noteScalePercent,obstacleScalePercent:this.desiredGameSetup.obstacleScalePercent,bombScalePercent:selected?.rulesetId===gameplayRulesetIds.flow?runSetup.bombScalePercent:this.desiredGameSetup.bombScalePercent,markerScalePercent:this.desiredGameSetup.markerScalePercent,noseMarkerVisible:this.desiredGameSetup.noseMarkerVisible,noseMarkerScale:this.desiredGameSetup.noseMarkerScale,trackExtensionWorldUnits:this.desiredGameSetup.trackExtensionWorldUnits};
     if (this.recordedTestPlayback) Object.assign(setup, this.recordedTestFrame?.binding.renderSetup ?? this.recordedTestPrepared.bindings[0].renderSetup);
     const presentation = rendererPresentationForVariant(selected),heightTuning=this.boxingHeightTuning(this.graph),timingWindowMs=selected?.rulesetId===gameplayRulesetIds.flow||presentation==="boxing_collider"?setup.timingWindowMs:prototypeJudgementDefaults.timingWindowAfterMs;
     const spawnDistanceWorldUnits=selectedNormalSpawnDistanceWorldUnits(/** @type {Record<PropertyKey,unknown>} */(contentService),content,setup);
     const renderProjection=/** @type {Record<PropertyKey,unknown>} */(contentService)[INTERNAL_CONTENT_RENDER_PROJECTION];
-    const projected=typeof renderProjection==="function"?renderProjection.call(contentService):null;
+    const projected=authored?authoredRenderEventsAt(authored,nowMs):prepared?content.resolvedEvents:typeof renderProjection==="function"?renderProjection.call(contentService):null;
     const events = Array.isArray(projected)?projected:Array.isArray(content.resolvedEvents) ? content.resolvedEvents : [];
     if (events !== this.renderEventSource || this.renderPresentationConfig !== this.testPresentationConfig || !Object.is(this.renderSpawnDistanceWorldUnits,spawnDistanceWorldUnits)) {
       this.renderEventSource = events; this.renderPresentationConfig = this.testPresentationConfig; this.renderSpawnDistanceWorldUnits=spawnDistanceWorldUnits;
@@ -3555,7 +4522,7 @@ export class AeroGame extends HTMLElement {
       else if (this.renderEventIndex.timingMismatchCount > 0) this.setTestPresentationStatus("Trajectory timing mismatch; straight approach retained.", true);
       else if (this.renderEventIndex.leadLimited) this.setTestPresentationStatus("Lead limited to 10 s for this tempo.");
     }
-    const targets = projectSessionTargets(events, gameplay, nowMs, this.renderEventIndex, timingWindowMs, this.testAutomaticFeedbackEnabled, (presentation==="flow"?setup.flowColliderVolume:setup.boxingColliderVolume).colliderDepthBackward).filter((target)=>setup.obstaclesEnabled||target.kind!=="obstacle").map((target)=>{if(presentation!=="boxing_collider")return target;const family=target.kind==="knee"?"knee":target.kind==="guard"?"guard":target.kind==="punch"?target.family:null;return family&&Object.hasOwn(heightTuning.offsets,family)?{...target,heightWorldY:heightTuning.shoulderWorldY+heightTuning.offsets[family]}:target;});
+    const targets = projectSessionTargets(events, gameplay, nowMs, this.renderEventIndex, timingWindowMs, this.testAutomaticFeedbackEnabled, (presentation==="flow"?setup.flowColliderVolume:setup.boxingColliderVolume).colliderDepthBackward).filter((target)=>setup.obstaclesEnabled||target.kind!=="obstacle").map((target)=>{if(presentation!=="boxing_collider")return target;const family=target.kind==="knee"?"knee":target.kind==="guard"?"guard":target.kind==="punch"?target.family:null;return family&&Object.hasOwn(heightTuning.offsets,family)?{...target,heightWorldY:boxingTargetHeightWorldY(target.cell??target.cells?.[0],family,heightTuning)}:target;});
     // p5pr: hit-success aftermath FIFO (assembly-owned) — only resolved HIT
     // outcomes produce entries; misses/obstacles/bombs never appear.
     // 0.0.55 W2: pass the deterministic render event index so Test-mode committed
@@ -3634,23 +4601,13 @@ export class AeroGame extends HTMLElement {
     // band has scrolled all the way through the glass's near extension.
     const trackExtensionWorldUnits=this.visualTrackExtensionWorldUnits(setup.trackExtensionWorldUnits,presentation);
     const beatGuidance=guidanceBeatTimestamps(this.renderEventIndex,Math.max(0,nowMs-trackExtensionWorldUnits/canonicalWorldUnitsPerMs),72/canonicalWorldUnitsPerMs);
-    const kneeEnabled=selected?.rulesetId===gameplayRulesetIds.boxingColliderKnee&&session.rulesetId===gameplayRulesetIds.boxingColliderKnee;
-    const inputSnapshot=kneeEnabled&&!this.menuOpen&&!document.hidden?(this.recordedTestPlayback?this.recordedTestFrame?.input:session.purpose==="play"?this.graph.input.getSnapshot():null):null;
-    const inputEvidence=inputSnapshot?.latestEvidence?.provenance==="measured"?inputSnapshot.latestEvidence:null;
-    const kneePose=inputEvidence?.kneePose;
-    const kneeAge=(this.recordedTestPlayback?this.recordedTestFrame?.timestampMs:performance.now())-Number(kneePose?.measurementTimestampMs);
-    const measuredKneePose=kneePose?.schema==="aerobeat/measured_knee_pose"&&kneePose.calibrationId===inputEvidence?.calibrationId&&Number.isFinite(kneeAge)&&kneeAge>=0&&kneeAge<=150?kneePose:null;
-    const kneeJoints={left:null,right:null};for(const leg of measuredKneePose?.legs??[])if((leg.side==="left"||leg.side==="right")&&kneeJoints[leg.side]===null)kneeJoints[leg.side]={hip:leg.hip,knee:leg.knee,ankle:leg.ankle};
-    // A knee wearable only needs a measured hip and knee; the ankle remains
-    // mandatory for the separate hit-bearing kneePose above. Both paths keep
-    // the same 150 ms measured-frame and calibration/source provenance gates.
-    const visualPose=inputSnapshot?.latestKneeVisualPose;
-    const visualAge=(this.recordedTestPlayback?this.recordedTestFrame?.timestampMs:performance.now())-Number(visualPose?.measurementTimestampMs);
-    const measuredVisualPose=visualPose?.schema==="aerobeat/measured_knee_visual_pose"&&visualPose.calibrationId===inputEvidence?.calibrationId&&visualPose.measuredSourceFrameId===inputEvidence?.measuredSourceFrameId&&Number.isFinite(visualAge)&&visualAge>=0&&visualAge<=150?visualPose:null;
-    const kneeVisualJoints={left:null,right:null};for(const leg of measuredVisualPose?.legs??[])if((leg.side==="left"||leg.side==="right")&&kneeVisualJoints[leg.side]===null)kneeVisualJoints[leg.side]={hip:leg.hip,knee:leg.knee,ankle:leg.ankle};
+    // Draw the coordinator's exact trails/view; never infer knee progress from CV joints.
+    const kneeHandSequences = !this.menuOpen && !document.hidden ? (gameplay.kneeHandSequences ?? []) : [];
+    const kneeEnabled = kneeHandSequences.length > 0;
     return {
       presentation, nowMs, targets,
-      kneeEnabled,kneeJoints,kneeVisualJoints,kneePadRotationTuning:this.recordedTestFrame?.binding.kneePadRotations??this.kneePadRotationTuning,kneeColliderSettings:setup.kneeColliderVolume,
+      ...(authored && this.xrPresentation ? { gameplayLaneFrame: authoredXrLaneState(this.xrPresentation.calibration, authoredTransitionStateAt(authored.timeline, nowMs).headingDegrees).lane } : {}),
+      kneeEnabled, kneeHandSequences,
       timingWindowBeforeMs: timingWindowMs,
       timingWindowAfterMs: timingWindowMs,
       colliderSettings:{...(presentation==="flow"?setup.flowColliderVolume:setup.boxingColliderVolume),visibleWristObstacleRadius:setup.visibleWristObstacleRadius,wristBombColliderScale:setup.wristBombColliderScale},
@@ -3775,7 +4732,9 @@ export class AeroGame extends HTMLElement {
     this.splineProjectionVisualTest = visualTest;
     const boxingStateOrientations = equipmentMode === "boxing" ? this.computeBoxingStateRotations(graph, frame) : null;
     const flowQuaternionTargets = equipmentMode === "flow" ? this.computeFlowQuaternionTargets(graph, poseInput, visualTest) : null;
-    return gameplayEquipmentRecords(this.menuOpen, session, poseInput, equipmentMode, boxingStateOrientations, flowQuaternionTargets, this.equipmentConfig, this.equipmentConfigIdentity);
+    const records = gameplayEquipmentRecords(this.menuOpen, session, poseInput, equipmentMode, boxingStateOrientations, flowQuaternionTargets, this.equipmentConfig, this.equipmentConfigIdentity);
+    const activeHand = activeWorkoutHand(graph.content.getSnapshot().selectedVariant?.modifierIds ?? []);
+    return activeHand === null ? records : Object.freeze(records.filter((pose) => pose.role === `${activeHand}_wrist`));
   }
 
   /** Test-only input cadence; zero leaves the native update rate unchanged. */
@@ -3813,7 +4772,8 @@ export class AeroGame extends HTMLElement {
   }
 
   renderGameplay(graph = this.graph, equipmentOverride = null) {
-    if (!graph) return null;
+    // Hosted attach precedes incoming selection. Never restage the outgoing field during that wait.
+    if (!graph || (this.hostedVr ?? this.hostedFlat)?.preparing) return null;
     // Notes/walls/markers remain live visual tuning. Flow bomb size now defines
     // physical core reach, so its mesh and collision size share the run binding.
     const activeBombSetup = this.activeSessionSetup && graph.gameplay.getSnapshot().session.rulesetId === gameplayRulesetIds.flow;
@@ -3827,6 +4787,15 @@ export class AeroGame extends HTMLElement {
     // quaternion field, so one frozen pose is both beam and analytic hit volume.
     const snapshot = graph.gameplay.getSnapshot();
     const session = snapshot.session;
+    if (this.xrPresentation && this.sessionInputKind === "xr" && session.purpose !== "visual_test" && this.authoredTransitionsForContent()) {
+      const previousFrameKey = this.authoredEquipmentFrameKey;
+      const renderSession = this.authoredSessionAt(session, session.timelinePositionMs);
+      if (this.frameTimer === 0 || previousFrameKey !== this.authoredEquipmentFrameKey) {
+        // Transport renders rebuild real grips in the committed lane without scoring.
+        this.xrPlayFrame(graph, renderSession, performance.now(), null);
+        equipmentOverride = null;
+      }
+    }
     graph.renderer.setGameplayCameraPose("flow", this.cameraPoses.flow);
     graph.renderer.setGameplayCameraPose("boxing", this.cameraPoses.boxing);
     this.syncXrBoxingPresentationConfig(graph);
@@ -3835,17 +4804,9 @@ export class AeroGame extends HTMLElement {
     // independently persisted per-mode fade controls.
     frame.aftermathFadeByMode = { flow:visualSetup.flowCorpseFade, boxing:visualSetup.boxingCorpseFade };
     const visualTest = session?.purpose === "visual_test";
-    if (visualTest && !this.recordedTestPlayback && frame.kneeEnabled && session?.state === "playing" && this.testEquipmentVisible && !this.menuOpen && !document.hidden) {
-      // Explicit renderer-only Test preview: preserve authored knee targets while
-      // omitting measured joints entirely. No preview point can score a hit.
-      delete frame.kneeJoints;
-      delete frame.kneeVisualJoints;
-      frame.kneePreview=true;
-      frame.kneePreviewJoints=TEST_KNEE_PREVIEW_JOINTS;
-    }
     const fallbackInput = this.recordedTestPlayback ? this.recordedTestFrame?.input : visualTest ? (session?.state === "playing" && this.testWebcamFps > 0 && this.sampledTestEquipmentPreview ? this.sampledTestEquipmentPreview : testEquipmentInput(this.testEquipmentMouseHand, this.testEquipmentPointerPosition)) : graph.input.getSnapshot();
     const xrPlaySession = !visualTest && this.sessionInputKind === "xr";
-    const xrRender = (visualTest || xrPlaySession) && this.xrPresentation && this.xrEquipment?.renderPoses.length === 2 ? this.xrEquipment.renderPoses : null;
+    const xrRender = (visualTest || xrPlaySession) && this.xrPresentation && this.xrEquipment?.renderPoses.length > 0 ? this.xrEquipment.renderPoses : null;
     const resolved = xrRender ?? equipmentOverride ?? this.resolveEquipmentPoses(graph, session, fallbackInput, frame);
     const equipment = visualTest && !this.testEquipmentVisible ? Object.freeze([]) : resolved;
     this.currentEquipmentPoses = resolved;
@@ -4503,7 +5464,9 @@ export class AeroGame extends HTMLElement {
     if (!ownsSelection()) return null;
     if (prepared?.activatedPackageId !== target.packageId && typeof graph.authoring.reprocessBoxing === "function" && typeof graph.content.replaceBoxingPackage === "function") {
       try {
-        const replacement = await graph.authoring.reprocessBoxing({ key: target.packageKey, packageId: target.packageId }, this.boxingReprocessSettings());
+        const musicalKnees = await storedKneeAnalysis(loaded.package, { signal: this.activeAbort.signal });
+        if (!ownsSelection()) return null;
+        const replacement = await graph.authoring.reprocessBoxing({ key: target.packageKey, packageId: target.packageId }, this.boxingReprocessSettings(), musicalKnees ? { musicalKnees } : {});
         if (!ownsSelection()) return null;
         await graph.content.replaceBoxingPackage(replacement);
       } catch (error) { if (error?.code !== "source_cache_unavailable") throw error; }
@@ -4516,7 +5479,7 @@ export class AeroGame extends HTMLElement {
     const equivalent = flowGameplayRulesetIds.includes(retainedRulesetId)
       ? content.variants.find((variant) => variant.rulesetId === retainedRulesetId && (variant.recipeId===null||variant.recipeId===undefined))
       : isBoxingColliderRulesetId(retainedRulesetId)
-        ? preferredBoxingColliderVariant(content.variants, this.desiredGameSetup.kneeStrikesEnabled)
+        ? preferredBoxingColliderVariant(content.variants, false)
         : content.variants.find((variant) => variant.rulesetId === retainedRulesetId && variant.recipeId === retainedRecipeId)
           ?? content.variants.find((variant) => variant.rulesetId === retainedRulesetId);
     const fallback = content.variants.find((variant) => variant.rulesetId === gameplayRulesetIds.flow) ?? content.variants[0];
@@ -4527,7 +5490,7 @@ export class AeroGame extends HTMLElement {
     if (this.pendingRetainedModeFallback) {
       const pending = this.pendingRetainedModeFallback; this.pendingRetainedModeFallback = null;
       const targetVariant = isBoxingColliderRulesetId(pending.rulesetId)
-        ? preferredBoxingColliderVariant(content.variants, this.desiredGameSetup.kneeStrikesEnabled)
+        ? preferredBoxingColliderVariant(content.variants, false)
         : exactGameplayVariant(content.variants, pending.rulesetId, pending.recipeId);
       if (!targetVariant?.variantId) {
         const reason = Object.freeze({ code: "boxing_collider_reimport_required", message: BOXING_REIMPORT_MESSAGES.boxing_collider_reimport_required });
@@ -4536,7 +5499,7 @@ export class AeroGame extends HTMLElement {
         this.renderPresenters();
       }
     }
-    if (flowReimportReason(this.lastError) || (this.lastError?.code === "boxing_collider_reimport_required" && preferredBoxingColliderVariant(content.variants, this.desiredGameSetup.kneeStrikesEnabled))) {
+    if (flowReimportReason(this.lastError) || (this.lastError?.code === "boxing_collider_reimport_required" && preferredBoxingColliderVariant(content.variants, false))) {
       this.lastError = null; this.renderPresenters();
     }
     return Object.freeze({ collectionId: target.collectionId, packageId: target.packageId, generation: selectionGeneration });
@@ -5221,14 +6184,17 @@ export class AeroGame extends HTMLElement {
   fullscreenSnapshot() { return Object.freeze({ schema: "aerobeat/fullscreen_snapshot", version: 1, supported: typeof this.requestFullscreen === "function", active: document.fullscreenElement === this, requestPending: this.fullscreenPending, errorCode: this.fullscreenError }); }
 
   teardown(finalState) {
+    if (this.bodyCalibration?.running) void this.cancelBodyCalibration().catch(() => {});
     this.hostedXrHudVisible = true;
+    this.graph?.renderer?.setFeedbackTextVisible?.(true);
+    this.removeAttribute?.("data-hosted-native-hud-hidden");
     this.hostedCompletion = null; this.hostedContinuationFeedback = null;
     this.importAcquisitionSnapshot = null;
     if (this.lifecycle !== "connected") { this.lifecycle = finalState; return; }
     this.adaptiveRun = null; this.adaptivePrepared = null; this.adaptiveContentDirty = false; this.hideAthleteDevOverlay();
     this.stopPreview({ render: false });
     this.resetTestEquipmentAuthoringState({ render:false });
-    this.connectedGeneration += 1; this.visibilityGeneration += 1; this.sessionActionGeneration += 1; this.sessionGeneration += 1; this.pendingSessionActionOrdinal = 0; this.pendingSessionAction = ""; this.visualTestTransportArmedOrdinal = -1; this.menuStarting = false; this.audioSyncTail = Promise.resolve(); this.audioSyncPending = false; this.lifecycleIntentGeneration += 1; this.lifecycleIntentActiveGeneration = 0; this.lifecycleIntentTail = Promise.resolve(null); this.librarySelectionGeneration += 1; this.pendingLibrarySelection = null; this.resetEnvironmentLoadObservation(); this.renderEventSource = null; this.renderEventIndex = null; this.renderPresentationConfig = null; this.renderSpawnDistanceWorldUnits = null; this.testPresentationConfig = defaultTestPresentationConfig; this.testPresentationStatus = ""; this.invalidateTestPresentationPicker(); this.testPresentationAuthoringEnabled = false; this.equipmentConfig = validateEquipmentConfig(equipmentConfigDefaults); this.equipmentConfigDraft = this.equipmentConfig; this.equipmentConfigStatus = ""; this.kneePadRotationTuning = DEFAULT_KNEE_PAD_ROTATIONS; this.testEquipmentVisible = false; this.desiredTransportSeekMs = null; this.transportSeekQueued = false; this.transportIntentTail = Promise.resolve(); this.endPlayMovementRecording("stopped", true); this.playMovementRecorder = null; this.playMovementRecordingSessionGeneration = -1; this.playMovementCameraSurface = null; this.activeGameplayConfiguration = null; this.lifecycle = finalState; this.activeAbort.abort(); this.detachPrivateCameraPresentation(); this.stopFrameLoop();
+    this.connectedGeneration += 1; this.visibilityGeneration += 1; this.sessionActionGeneration += 1; this.sessionGeneration += 1; this.pendingSessionActionOrdinal = 0; this.pendingSessionAction = ""; this.visualTestTransportArmedOrdinal = -1; this.menuStarting = false; this.audioSyncTail = Promise.resolve(); this.audioSyncPending = false; this.lifecycleIntentGeneration += 1; this.lifecycleIntentActiveGeneration = 0; this.lifecycleIntentTail = Promise.resolve(null); this.librarySelectionGeneration += 1; this.pendingLibrarySelection = null; this.resetEnvironmentLoadObservation(); this.renderEventSource = null; this.renderEventIndex = null; this.renderPresentationConfig = null; this.renderSpawnDistanceWorldUnits = null; this.testPresentationConfig = defaultTestPresentationConfig; this.testPresentationStatus = ""; this.invalidateTestPresentationPicker(); this.testPresentationAuthoringEnabled = false; this.equipmentConfig = validateEquipmentConfig(equipmentConfigDefaults); this.equipmentConfigDraft = this.equipmentConfig; this.equipmentConfigStatus = ""; this.kneePadRotationTuning = DEFAULT_KNEE_PAD_ROTATIONS; this.testEquipmentVisible = false; this.desiredTransportSeekMs = null; this.transportSeekQueued = false; this.transportIntentTail = Promise.resolve(); this.endPlayMovementRecording("stopped", true); this.playMovementRecorder = null; this.playMovementRecordingSessionGeneration = -1; this.playMovementCameraSurface = null; this.activeGameplayConfiguration = null; this.preparedKneeContent = null; this.lifecycle = finalState; this.activeAbort.abort(); this.detachPrivateCameraPresentation(); this.stopFrameLoop();
     this.resizeObserver?.disconnect(); this.resizeObserver = null;
     document.removeEventListener("visibilitychange", this.boundVisibility); document.removeEventListener("fullscreenchange", this.boundFullscreen); globalThis.removeEventListener("resize", this.boundFullscreen); document.removeEventListener("pointermove", this.boundBottomUiPointer); document.removeEventListener("pointerdown", this.boundBottomUiPointerDown); for(const type of ["pointerup","pointercancel"]) document.removeEventListener(type, this.boundBottomUiPointerRelease); document.removeEventListener("touchend", this.boundBottomUiPointerRelease); document.removeEventListener("touchcancel", this.boundBottomUiPointerRelease);
     this.canvasElement().removeEventListener("webglcontextrestored", this.boundEnvironmentContextRestored);
@@ -5523,7 +6489,7 @@ function template() { return `<style>
    distance test. Applied to the DOM UI layers only, never the .renderer 3D
    canvas. --aero-ui-scale is set on :host by the assembly (persisted). */
 .hud,.drawer,.menu-button,.status,.transient-cue,.debug-camera-controls,.backdrop,.hud-presenter{zoom:var(--aero-ui-scale,1)}
-.flow-hud.play-calibration-hidden{display:none!important}.play-calibration-checklist{font-family:system-ui,sans-serif;position:absolute;z-index:24;left:50%;top:calc(18% + clamp(78px,10vw,90px) + 12px);transform:translateX(-50%);width:min(92vw,420px);max-height:calc(100% - 18% - clamp(78px,10vw,90px) - 27px);overflow:auto;overscroll-behavior:contain;pointer-events:none;border:1px solid #ffffff57;border-radius:12px;background:#03131fee;box-shadow:0 16px 48px #0008;padding:12px 14px 13px;color:#eaf9ff}.play-calibration-checklist header{padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid #ffffff38}.checklist-eyebrow{font:800 10px/1.3 system-ui;text-transform:uppercase;letter-spacing:.12em;color:#87e2f0}.play-calibration-checklist h2{font:800 17px/1.15 system-ui;margin:3px 0}.play-calibration-checklist p{font:600 11px/1.35 system-ui;color:#bbd8df;margin:2px 0 0}.checklist-rows{list-style:none;padding:0;margin:0;display:grid;gap:3px}.checklist-row{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:24px;font:650 12px/1.2 system-ui}.checklist-icon{width:16px;height:16px;border:1.5px solid #86dbd1;border-radius:4px;display:grid;place-items:center;color:#081d27;background:#82ddc2;font:900 12px/1 system-ui}.checklist-value{color:#9af0d0;font:800 11px/1 system-ui}.checklist-row[data-state=missing] .checklist-icon{background:#432724;border-color:#ffb390;color:#ffcaac}.checklist-row[data-state=missing] .checklist-value{color:#ffbf9e}.checklist-row[data-state=waiting] .checklist-icon{background:#1b3541;border-color:#87b0bf;color:#a4d8e5}.checklist-row[data-state=waiting] .checklist-value{color:#b4d0dd}.checklist-row[data-state=holding] .checklist-icon{background:#31512d;border-color:#c7ed78;color:#eaffbb}.checklist-row[data-state=holding] .checklist-value{color:#dbf39a}.checklist-row[data-state=done] .checklist-icon{background:#b9f4c3;color:#082b25}.checklist-row[data-state=done] .checklist-value{color:#d5ffda}.checklist-divider{border-top:1px solid #ffffff38;margin:7px 0}.checklist-progress{height:4px;border-radius:4px;background:#375160;margin:7px 0 0;overflow:hidden}.checklist-progress>span{display:block;height:100%;background:#d7f88f;width:var(--progress,0%)}.checklist-foot{display:flex;justify-content:space-between;gap:8px;margin-top:6px;color:#c4dfe3;font:700 10px/1.3 system-ui}.hud:has(.play-calibration-checklist:not([hidden])) .transient-cue::before{content:'PLAY CALIBRATION';display:block;font:700 11px/1.25 system-ui;letter-spacing:.08em;color:#a2d8e5;text-shadow:none;margin:0 0 5px}@media(max-height:480px){.hud:has(.play-calibration-checklist:not([hidden])) .transient-cue{top:9%;left:25%;right:auto;margin:0;transform:translateX(-50%);font-size:clamp(22px,4vw,30px)}.play-calibration-checklist{top:calc(9% + 56px);left:auto;right:10px;transform:none;width:min(57vw,440px);max-height:calc(91% - 56px - 8px);padding:3px 11px 6px}.play-calibration-checklist header{padding-bottom:3px;margin-bottom:3px}.checklist-row{min-height:16px;gap:6px}.checklist-rows{gap:0}.checklist-divider{margin:3px 0}.checklist-progress{margin-top:3px}.checklist-foot{margin-top:2px}.play-calibration-checklist h2{font-size:14px}.play-calibration-checklist p{font-size:10px}}\n</style><div class="game"><aero-background-environment class="environment"></aero-background-environment><video data-role="media" class="media"></video><audio data-role="preview" preload="none" hidden></audio><canvas data-role="renderer" class="renderer" style="touch-action:none"></canvas><div class="hud"><aero-calibration-badge class="hud-presenter" aria-hidden="true"></aero-calibration-badge><aero-tracking-pause class="hud-presenter" aria-hidden="true"></aero-tracking-pause><aero-resume-countdown class="hud-presenter" aria-hidden="true"></aero-resume-countdown><aero-flow-hud class="hud-presenter flow-hud" aria-hidden="true"></aero-flow-hud><div data-role="transient-cue" class="transient-cue" role="status" aria-live="polite" hidden></div>${playCalibrationChecklistTemplate()}<div data-role="fps-counter" class="fps-counter" aria-label="Frames per second counter; click to hide">-- fps</div></div><aero-visual-test-transport data-role="visual-test-transport"></aero-visual-test-transport><aside data-role="debug-camera-controls" class="debug-camera-controls" role="group" aria-label="Visual Test authoring controls" aria-describedby="debug-camera-state environment-config-status test-presentation-status equipment-config-status" aria-hidden="true" hidden><button class="debug-controls-collapse" data-action="debug-controls-collapse" type="button" aria-controls="visual-test-authoring-body" aria-expanded="true" aria-label="Collapse Visual Test controls">⌄</button><div id="visual-test-authoring-body" data-role="visual-test-authoring-body" class="visual-test-authoring-body"><div class="debug-camera-grid" role="group" aria-label="Camera movement"><button data-action="debug-camera-move" data-debug-camera-intent="forward" type="button" aria-label="Move camera forward" aria-keyshortcuts="W" aria-pressed="false"><span aria-hidden="true">F</span></button><button data-action="debug-camera-move" data-debug-camera-intent="back" type="button" aria-label="Move camera back" aria-keyshortcuts="S" aria-pressed="false"><span aria-hidden="true">B</span></button><button data-action="debug-camera-move" data-debug-camera-intent="up" type="button" aria-label="Move camera up" aria-keyshortcuts="E" aria-pressed="false"><span aria-hidden="true">U</span></button><button data-action="debug-camera-speed" type="button" aria-label="Camera movement speed Normal. Activate Boost." aria-pressed="false"><span data-role="debug-camera-speed-symbol" aria-hidden="true">N</span></button><button data-action="debug-camera-move" data-debug-camera-intent="left" type="button" aria-label="Move camera left" aria-keyshortcuts="A" aria-pressed="false"><span aria-hidden="true">L</span></button><button data-action="debug-camera-move" data-debug-camera-intent="right" type="button" aria-label="Move camera right" aria-keyshortcuts="D" aria-pressed="false"><span aria-hidden="true">R</span></button><button data-action="debug-camera-move" data-debug-camera-intent="down" type="button" aria-label="Move camera down" aria-keyshortcuts="Q" aria-pressed="false"><span aria-hidden="true">D</span></button></div><div class="debug-camera-actions" role="group" aria-label="Camera pose actions"><button data-action="debug-camera-reset" type="button" aria-label="Reset camera"><span aria-hidden="true">↺ Reset</span></button><button data-action="debug-camera-load" type="button" aria-label="Load camera pose"><span aria-hidden="true">Load</span></button><button data-action="debug-camera-export" type="button" aria-label="Export camera pose"><span aria-hidden="true">Export</span></button></div><output id="debug-camera-state" data-role="debug-camera-state" aria-live="polite" aria-label="Camera look not captured; movement speed Normal; 0 active movement intents.">○ · Normal</output><output data-role="debug-camera-pose-status" aria-live="polite"></output><section class="environment-authoring" aria-label="Environment alignment"><label for="environment-asset-select">Environment</label><select id="environment-asset-select" data-action="environment-asset-select">${environmentAssetOptions()}</select><output data-role="environment-background-mode">Background: Aero</output><div class="environment-fields"><label for="environment-position-x">Position X</label><input id="environment-position-x" data-environment-field="position-x" type="number" min="-30" max="30" step="any" aria-describedby="environment-position-x-value"><span id="environment-position-x-value" class="environment-value"><output for="environment-position-x" data-environment-output="position-x"></output></span><label for="environment-position-y">Position Y</label><input id="environment-position-y" data-environment-field="position-y" type="number" min="-30" max="30" step="any" aria-describedby="environment-position-y-value"><span id="environment-position-y-value" class="environment-value"><output for="environment-position-y" data-environment-output="position-y"></output></span><label for="environment-position-z">Position Z</label><input id="environment-position-z" data-environment-field="position-z" type="number" min="-30" max="30" step="any" aria-describedby="environment-position-z-value"><span id="environment-position-z-value" class="environment-value"><output for="environment-position-z" data-environment-output="position-z"></output></span><label for="environment-pitch">Pitch</label><input id="environment-pitch" data-environment-field="pitch" type="range" min="-180" max="180" step="any" aria-describedby="environment-pitch-value"><span id="environment-pitch-value" class="environment-value"><output for="environment-pitch" data-environment-output="pitch"></output><span aria-label=" degrees">°</span></span><label for="environment-yaw">Yaw</label><input id="environment-yaw" data-environment-field="yaw" type="range" min="-180" max="180" step="any" aria-describedby="environment-yaw-value"><span id="environment-yaw-value" class="environment-value"><output for="environment-yaw" data-environment-output="yaw"></output><span aria-label=" degrees">°</span></span><label for="environment-roll">Roll</label><input id="environment-roll" data-environment-field="roll" type="range" min="-180" max="180" step="any" aria-describedby="environment-roll-value"><span id="environment-roll-value" class="environment-value"><output for="environment-roll" data-environment-output="roll"></output><span aria-label=" degrees">°</span></span><label for="environment-scale">Sphere radius scale</label><input id="environment-scale" data-environment-field="scale" type="range" min="0.25" max="4" step="any" aria-describedby="environment-scale-value"><span id="environment-scale-value" class="environment-value"><output for="environment-scale" data-environment-output="scale"></output></span></div><div class="environment-actions"><button data-action="environment-config-load" type="button">Load config</button><button data-action="environment-config-save" type="button">Save config</button><button data-action="environment-asset-retry" type="button">Retry</button></div><output data-role="environment-config-status" id="environment-config-status" role="status" aria-live="polite"></output></section><fieldset class="test-presentation-authoring"><legend>Beats</legend><p id="test-presentation-help">Presentation-only. Values apply on the next frame.</p><label for="test-presentation-lead">Lead (beats)</label><input id="test-presentation-lead" data-test-presentation-field="bounceLeadBeats" type="number" min="0.25" max="8" step="any" value="4" aria-describedby="test-presentation-lead-help"><small id="test-presentation-lead-help">0.25 to 8 beats</small><label for="test-presentation-height">Height (world units)</label><input id="test-presentation-height" data-test-presentation-field="bounceHeightWorldUnits" type="number" min="0" max="1.5" step="any" value="0.9" aria-describedby="test-presentation-height-help"><small id="test-presentation-height-help">0 to 1.5 world units</small><label for="test-presentation-apex">Apex (%)</label><input id="test-presentation-apex" data-test-presentation-field="bounceApexPercent" type="number" min="15" max="85" step="any" value="40" aria-describedby="test-presentation-apex-help"><small id="test-presentation-apex-help">15% to 85%</small><label for="test-presentation-rise">Rise easing</label><select id="test-presentation-rise" data-test-presentation-field="bounceRiseEasing"><option>linear</option><option>in_quad</option><option selected>out_quad</option><option>in_out_sine</option></select><label for="test-presentation-fall">Fall easing</label><select id="test-presentation-fall" data-test-presentation-field="bounceFallEasing"><option>linear</option><option selected>in_quad</option><option>out_quad</option><option>in_out_sine</option></select><label>Normal spawn distance <input data-test-presentation-field="normalSpawnDistanceWorldUnits" type="number" min="3" max="72" step="any"></label><label>Sky mode <select data-test-presentation-field="skyMode"><option value="off">Off</option><option value="prelude">Prelude</option></select></label><label>Sky prelude height <input data-test-presentation-field="skyPreludeHeightWorldUnits" type="number" min="0" max="50" step="any"></label><label>Sky prelude duration ms <input data-test-presentation-field="skyPreludeDurationMs" type="number" min="100" max="10000" step="any"></label><label>Sky prelude easing <select data-test-presentation-field="skyPreludeEasing"><option value="linear">Linear</option><option value="in_quad">In quad</option><option value="out_quad">Out quad</option><option value="in_out_sine">In/out sine</option></select></label><label>Boxing lane separation <input data-test-presentation-field="boxingLaneSeparationWorldUnits" type="number" min="1.7" max="4" step="any"></label><div class="environment-actions"><button data-action="test-presentation-reset" data-test-presentation-action type="button">Reset beats</button><button data-action="test-presentation-load" data-test-presentation-action type="button">Load beats JSON</button><button data-action="test-presentation-save" data-test-presentation-action type="button">Save beats JSON</button></div><output data-role="test-presentation-status" id="test-presentation-status" role="status" aria-live="polite"></output></fieldset><fieldset class="equipment-authoring"><legend>Equipment config</legend><p id="equipment-config-help">Tune private Test equipment live. Export deterministic YAML to bake finalized defaults.</p><label class="equipment-preview-toggle"><input type="checkbox" data-equipment-preview-toggle="true" disabled>Show hand equipment in Test</label><label class="equipment-preview-toggle"><input type="checkbox" data-test-automatic-feedback-toggle="true" checked disabled>Automatic GREAT/MISS feedback</label><label>Simulated webcam FPS (0 = native)<input type="number" min="0" max="60" step="any" value="0"
+.flow-hud.play-calibration-hidden,:host([data-hosted-native-hud-hidden]) .flow-hud{display:none!important}.play-calibration-checklist{font-family:system-ui,sans-serif;position:absolute;z-index:24;left:50%;top:calc(18% + clamp(78px,10vw,90px) + 12px);transform:translateX(-50%);width:min(92vw,420px);max-height:calc(100% - 18% - clamp(78px,10vw,90px) - 27px);overflow:auto;overscroll-behavior:contain;pointer-events:none;border:1px solid #ffffff57;border-radius:12px;background:#03131fee;box-shadow:0 16px 48px #0008;padding:12px 14px 13px;color:#eaf9ff}.play-calibration-checklist header{padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid #ffffff38}.checklist-eyebrow{font:800 10px/1.3 system-ui;text-transform:uppercase;letter-spacing:.12em;color:#87e2f0}.play-calibration-checklist h2{font:800 17px/1.15 system-ui;margin:3px 0}.play-calibration-checklist p{font:600 11px/1.35 system-ui;color:#bbd8df;margin:2px 0 0}.checklist-rows{list-style:none;padding:0;margin:0;display:grid;gap:3px}.checklist-row{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:24px;font:650 12px/1.2 system-ui}.checklist-icon{width:16px;height:16px;border:1.5px solid #86dbd1;border-radius:4px;display:grid;place-items:center;color:#081d27;background:#82ddc2;font:900 12px/1 system-ui}.checklist-value{color:#9af0d0;font:800 11px/1 system-ui}.checklist-row[data-state=missing] .checklist-icon{background:#432724;border-color:#ffb390;color:#ffcaac}.checklist-row[data-state=missing] .checklist-value{color:#ffbf9e}.checklist-row[data-state=waiting] .checklist-icon{background:#1b3541;border-color:#87b0bf;color:#a4d8e5}.checklist-row[data-state=waiting] .checklist-value{color:#b4d0dd}.checklist-row[data-state=holding] .checklist-icon{background:#31512d;border-color:#c7ed78;color:#eaffbb}.checklist-row[data-state=holding] .checklist-value{color:#dbf39a}.checklist-row[data-state=done] .checklist-icon{background:#b9f4c3;color:#082b25}.checklist-row[data-state=done] .checklist-value{color:#d5ffda}.checklist-divider{border-top:1px solid #ffffff38;margin:7px 0}.checklist-progress{height:4px;border-radius:4px;background:#375160;margin:7px 0 0;overflow:hidden}.checklist-progress>span{display:block;height:100%;background:#d7f88f;width:var(--progress,0%)}.checklist-foot{display:flex;justify-content:space-between;gap:8px;margin-top:6px;color:#c4dfe3;font:700 10px/1.3 system-ui}.hud:has(.play-calibration-checklist:not([hidden])) .transient-cue::before{content:'PLAY CALIBRATION';display:block;font:700 11px/1.25 system-ui;letter-spacing:.08em;color:#a2d8e5;text-shadow:none;margin:0 0 5px}@media(max-height:480px){.hud:has(.play-calibration-checklist:not([hidden])) .transient-cue{top:9%;left:25%;right:auto;margin:0;transform:translateX(-50%);font-size:clamp(22px,4vw,30px)}.play-calibration-checklist{top:calc(9% + 56px);left:auto;right:10px;transform:none;width:min(57vw,440px);max-height:calc(91% - 56px - 8px);padding:3px 11px 6px}.play-calibration-checklist header{padding-bottom:3px;margin-bottom:3px}.checklist-row{min-height:16px;gap:6px}.checklist-rows{gap:0}.checklist-divider{margin:3px 0}.checklist-progress{margin-top:3px}.checklist-foot{margin-top:2px}.play-calibration-checklist h2{font-size:14px}.play-calibration-checklist p{font-size:10px}}\n</style><div class="game"><aero-background-environment class="environment"></aero-background-environment><video data-role="media" class="media"></video><audio data-role="preview" preload="none" hidden></audio><canvas data-role="renderer" class="renderer" style="touch-action:none"></canvas><div class="hud"><aero-calibration-badge class="hud-presenter" aria-hidden="true"></aero-calibration-badge><aero-tracking-pause class="hud-presenter" aria-hidden="true"></aero-tracking-pause><aero-resume-countdown class="hud-presenter" aria-hidden="true"></aero-resume-countdown><aero-flow-hud class="hud-presenter flow-hud" aria-hidden="true"></aero-flow-hud><div data-role="transient-cue" class="transient-cue" role="status" aria-live="polite" hidden></div>${playCalibrationChecklistTemplate()}<div data-role="fps-counter" class="fps-counter" aria-label="Frames per second counter; click to hide">-- fps</div></div><aero-visual-test-transport data-role="visual-test-transport"></aero-visual-test-transport><aside data-role="debug-camera-controls" class="debug-camera-controls" role="group" aria-label="Visual Test authoring controls" aria-describedby="debug-camera-state environment-config-status test-presentation-status equipment-config-status" aria-hidden="true" hidden><button class="debug-controls-collapse" data-action="debug-controls-collapse" type="button" aria-controls="visual-test-authoring-body" aria-expanded="true" aria-label="Collapse Visual Test controls">⌄</button><div id="visual-test-authoring-body" data-role="visual-test-authoring-body" class="visual-test-authoring-body"><div class="debug-camera-grid" role="group" aria-label="Camera movement"><button data-action="debug-camera-move" data-debug-camera-intent="forward" type="button" aria-label="Move camera forward" aria-keyshortcuts="W" aria-pressed="false"><span aria-hidden="true">F</span></button><button data-action="debug-camera-move" data-debug-camera-intent="back" type="button" aria-label="Move camera back" aria-keyshortcuts="S" aria-pressed="false"><span aria-hidden="true">B</span></button><button data-action="debug-camera-move" data-debug-camera-intent="up" type="button" aria-label="Move camera up" aria-keyshortcuts="E" aria-pressed="false"><span aria-hidden="true">U</span></button><button data-action="debug-camera-speed" type="button" aria-label="Camera movement speed Normal. Activate Boost." aria-pressed="false"><span data-role="debug-camera-speed-symbol" aria-hidden="true">N</span></button><button data-action="debug-camera-move" data-debug-camera-intent="left" type="button" aria-label="Move camera left" aria-keyshortcuts="A" aria-pressed="false"><span aria-hidden="true">L</span></button><button data-action="debug-camera-move" data-debug-camera-intent="right" type="button" aria-label="Move camera right" aria-keyshortcuts="D" aria-pressed="false"><span aria-hidden="true">R</span></button><button data-action="debug-camera-move" data-debug-camera-intent="down" type="button" aria-label="Move camera down" aria-keyshortcuts="Q" aria-pressed="false"><span aria-hidden="true">D</span></button></div><div class="debug-camera-actions" role="group" aria-label="Camera pose actions"><button data-action="debug-camera-reset" type="button" aria-label="Reset camera"><span aria-hidden="true">↺ Reset</span></button><button data-action="debug-camera-load" type="button" aria-label="Load camera pose"><span aria-hidden="true">Load</span></button><button data-action="debug-camera-export" type="button" aria-label="Export camera pose"><span aria-hidden="true">Export</span></button></div><output id="debug-camera-state" data-role="debug-camera-state" aria-live="polite" aria-label="Camera look not captured; movement speed Normal; 0 active movement intents.">○ · Normal</output><output data-role="debug-camera-pose-status" aria-live="polite"></output><section class="environment-authoring" aria-label="Environment alignment"><label for="environment-asset-select">Environment</label><select id="environment-asset-select" data-action="environment-asset-select">${environmentAssetOptions()}</select><output data-role="environment-background-mode">Background: Aero</output><div class="environment-fields"><label for="environment-position-x">Position X</label><input id="environment-position-x" data-environment-field="position-x" type="number" min="-30" max="30" step="any" aria-describedby="environment-position-x-value"><span id="environment-position-x-value" class="environment-value"><output for="environment-position-x" data-environment-output="position-x"></output></span><label for="environment-position-y">Position Y</label><input id="environment-position-y" data-environment-field="position-y" type="number" min="-30" max="30" step="any" aria-describedby="environment-position-y-value"><span id="environment-position-y-value" class="environment-value"><output for="environment-position-y" data-environment-output="position-y"></output></span><label for="environment-position-z">Position Z</label><input id="environment-position-z" data-environment-field="position-z" type="number" min="-30" max="30" step="any" aria-describedby="environment-position-z-value"><span id="environment-position-z-value" class="environment-value"><output for="environment-position-z" data-environment-output="position-z"></output></span><label for="environment-pitch">Pitch</label><input id="environment-pitch" data-environment-field="pitch" type="range" min="-180" max="180" step="any" aria-describedby="environment-pitch-value"><span id="environment-pitch-value" class="environment-value"><output for="environment-pitch" data-environment-output="pitch"></output><span aria-label=" degrees">°</span></span><label for="environment-yaw">Yaw</label><input id="environment-yaw" data-environment-field="yaw" type="range" min="-180" max="180" step="any" aria-describedby="environment-yaw-value"><span id="environment-yaw-value" class="environment-value"><output for="environment-yaw" data-environment-output="yaw"></output><span aria-label=" degrees">°</span></span><label for="environment-roll">Roll</label><input id="environment-roll" data-environment-field="roll" type="range" min="-180" max="180" step="any" aria-describedby="environment-roll-value"><span id="environment-roll-value" class="environment-value"><output for="environment-roll" data-environment-output="roll"></output><span aria-label=" degrees">°</span></span><label for="environment-scale">Sphere radius scale</label><input id="environment-scale" data-environment-field="scale" type="range" min="0.25" max="4" step="any" aria-describedby="environment-scale-value"><span id="environment-scale-value" class="environment-value"><output for="environment-scale" data-environment-output="scale"></output></span></div><div class="environment-actions"><button data-action="environment-config-load" type="button">Load config</button><button data-action="environment-config-save" type="button">Save config</button><button data-action="environment-asset-retry" type="button">Retry</button></div><output data-role="environment-config-status" id="environment-config-status" role="status" aria-live="polite"></output></section><fieldset class="test-presentation-authoring"><legend>Beats</legend><p id="test-presentation-help">Presentation-only. Values apply on the next frame.</p><label for="test-presentation-lead">Lead (beats)</label><input id="test-presentation-lead" data-test-presentation-field="bounceLeadBeats" type="number" min="0.25" max="8" step="any" value="4" aria-describedby="test-presentation-lead-help"><small id="test-presentation-lead-help">0.25 to 8 beats</small><label for="test-presentation-height">Height (world units)</label><input id="test-presentation-height" data-test-presentation-field="bounceHeightWorldUnits" type="number" min="0" max="1.5" step="any" value="0.9" aria-describedby="test-presentation-height-help"><small id="test-presentation-height-help">0 to 1.5 world units</small><label for="test-presentation-apex">Apex (%)</label><input id="test-presentation-apex" data-test-presentation-field="bounceApexPercent" type="number" min="15" max="85" step="any" value="40" aria-describedby="test-presentation-apex-help"><small id="test-presentation-apex-help">15% to 85%</small><label for="test-presentation-rise">Rise easing</label><select id="test-presentation-rise" data-test-presentation-field="bounceRiseEasing"><option>linear</option><option>in_quad</option><option selected>out_quad</option><option>in_out_sine</option></select><label for="test-presentation-fall">Fall easing</label><select id="test-presentation-fall" data-test-presentation-field="bounceFallEasing"><option>linear</option><option selected>in_quad</option><option>out_quad</option><option>in_out_sine</option></select><label>Normal spawn distance <input data-test-presentation-field="normalSpawnDistanceWorldUnits" type="number" min="3" max="72" step="any"></label><label>Sky mode <select data-test-presentation-field="skyMode"><option value="off">Off</option><option value="prelude">Prelude</option></select></label><label>Sky prelude height <input data-test-presentation-field="skyPreludeHeightWorldUnits" type="number" min="0" max="50" step="any"></label><label>Sky prelude duration ms <input data-test-presentation-field="skyPreludeDurationMs" type="number" min="100" max="10000" step="any"></label><label>Sky prelude easing <select data-test-presentation-field="skyPreludeEasing"><option value="linear">Linear</option><option value="in_quad">In quad</option><option value="out_quad">Out quad</option><option value="in_out_sine">In/out sine</option></select></label><label>Boxing lane separation <input data-test-presentation-field="boxingLaneSeparationWorldUnits" type="number" min="1.7" max="4" step="any"></label><div class="environment-actions"><button data-action="test-presentation-reset" data-test-presentation-action type="button">Reset beats</button><button data-action="test-presentation-load" data-test-presentation-action type="button">Load beats JSON</button><button data-action="test-presentation-save" data-test-presentation-action type="button">Save beats JSON</button></div><output data-role="test-presentation-status" id="test-presentation-status" role="status" aria-live="polite"></output></fieldset><fieldset class="equipment-authoring"><legend>Equipment config</legend><p id="equipment-config-help">Tune private Test equipment live. Export deterministic YAML to bake finalized defaults.</p><label class="equipment-preview-toggle"><input type="checkbox" data-equipment-preview-toggle="true" disabled>Show hand equipment in Test</label><label class="equipment-preview-toggle"><input type="checkbox" data-test-automatic-feedback-toggle="true" checked disabled>Automatic GREAT/MISS feedback</label><label>Simulated webcam FPS (0 = native)<input type="number" min="0" max="60" step="any" value="0"
  data-test-webcam-fps="true" aria-label="Simulated webcam FPS" disabled></label><fieldset class="equipment-mouse-hand"><legend>Mouse or touch-controlled hand</legend><div><label><input type="radio" name="equipment-mouse-hand" value="off" data-equipment-mouse-hand="off" checked disabled>Off</label><label><input type="radio" name="equipment-mouse-hand" value="left" data-equipment-mouse-hand="left" disabled>Left</label><label><input type="radio" name="equipment-mouse-hand" value="right" data-equipment-mouse-hand="right" disabled>Right</label></div></fieldset><div class="equipment-actions"><button data-role="recording-load" data-action="recording-load" type="button" disabled>Load Recording</button><input data-role="recording-file" type="file" accept="application/json,application/gzip,.json,.jsonl.gz,.gz" hidden></div><output data-role="recording-status" role="status" aria-live="polite"></output>${equipmentControlMarkup()}<div class="equipment-actions"><button data-action="equipment-config-reset" data-equipment-config-action disabled type="button">Reset</button><button data-action="equipment-config-export" data-equipment-config-action disabled type="button">Export YAML</button></div><output data-role="equipment-config-status" id="equipment-config-status" role="status" aria-live="polite"></output></fieldset></div></aside><span data-role="status" class="status" aria-live="polite">Connecting…</span><button data-role="menu-button" data-action="menu-toggle" data-menu-state="closed" class="menu-button" type="button" aria-label="Open configuration menu" aria-controls="aero-game-drawer" aria-expanded="false"><span class="menu-icon" aria-hidden="true"><span class="menu-icon-line"></span></span></button><button data-role="menu-backdrop" data-action="menu-backdrop" class="backdrop" type="button" aria-label="Close configuration menu" hidden></button><section id="aero-game-drawer" data-role="drawer" class="drawer" role="dialog" aria-modal="true" aria-label="Game configuration" tabindex="-1" hidden><div data-role="drawer-surface" class="drawer-surface"><div class="drawer-version-row"><p class="drawer-version" data-role="app-version"></p><button data-role="download-data" data-action="download-data" class="drawer-version-action" type="button" disabled aria-label="Download the judgement record for the finished run">Download Data</button></div><aero-session-actions class="start-action"></aero-session-actions><div class="drawer-content"><section class="drawer-section" data-section="gameplay" aria-labelledby="drawer-gameplay-heading"><h2 id="drawer-gameplay-heading">Gameplay</h2><aero-prototype-selector compact scope="gameplay"></aero-prototype-selector></section><section class="drawer-section" data-section="visuals" aria-labelledby="drawer-visuals-heading"><h2 id="drawer-visuals-heading">Visuals</h2><fieldset class="environment-choice"><legend>Environment</legend><div class="environment-options" role="radiogroup" aria-label="Environment"><label class="environment-option"><input data-action="environment-select" type="radio" name="environment" value="aero" checked> <span>Aero</span></label><label class="environment-option"><input data-action="environment-select" type="radio" name="environment" value="camera"> <span>Camera</span></label></div></fieldset></section><section class="drawer-section" data-section="display" aria-labelledby="drawer-display-heading"><h2 id="drawer-display-heading">Display</h2><div class="game-setup-select-row"><label for="ui-scale-select">UI scale (menus &amp; HUD only)</label><select id="ui-scale-select" data-action="ui-scale-select" aria-label="UI scale preset"></select></div><div class="game-setup-select-row"><label for="render-quality-select">Gameplay render quality</label><select id="render-quality-select" data-action="render-quality-select" data-game-setup-field="renderScale" aria-label="Gameplay render quality"><option value="1">Full (1.0)</option><option value="0.75">High (0.75)</option><option value="0.5">Medium (0.5)</option><option value="0.25">Low (0.25)</option></select></div></section><section class="drawer-section" data-section="music" aria-labelledby="drawer-music-heading" tabindex="-1"><h2 id="drawer-music-heading">Music</h2><p data-role="music-prerequisite" class="drawer-action" role="alert" hidden></p><aero-beatsaver-browser compact></aero-beatsaver-browser><aero-content-import-progress compact></aero-content-import-progress><aero-content-library compact></aero-content-library></section><section class="drawer-section" data-section="info" aria-labelledby="drawer-info-heading"><h2 id="drawer-info-heading">Info</h2><p data-role="info-action" class="drawer-action" role="alert" hidden></p></section></div></div></section></div>`; }
 
 /** @param {AeroGame} host @param {string} selector @param {unknown} snapshot */

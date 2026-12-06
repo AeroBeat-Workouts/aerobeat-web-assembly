@@ -85,6 +85,7 @@ export function createDeviceSession({ fetch: fetchImpl = globalThis.fetch.bind(g
  */
 export async function runDeviceSignIn({ session, fetch: fetchImpl = globalThis.fetch.bind(globalThis), base = API_BASE, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), onStart = () => {}, onPoll = () => {}, signal = { cancelled: false } }) {
   const started = await post(fetchImpl, base, "/v1/auth/device", {});
+  if (signal.cancelled) return "cancelled";
   const b = started.body;
   if (started.status !== 200 || typeof b.deviceCode !== "string" || typeof b.userCode !== "string") return "error";
   /** @type {DeviceStart} */
@@ -98,7 +99,8 @@ export async function runDeviceSignIn({ session, fetch: fetchImpl = globalThis.f
     if (Date.now() > deadline) return "expired";
     /** @type {Answer} */
     let answer;
-    try { answer = await post(fetchImpl, base, "/v1/auth/device/token", { deviceCode: start.deviceCode }); } catch { onPoll("network"); continue; }
+    try { answer = await post(fetchImpl, base, "/v1/auth/device/token", { deviceCode: start.deviceCode }); } catch { if (signal.cancelled) return "cancelled"; onPoll("network"); continue; }
+    if (signal.cancelled) return "cancelled";
     if (answer.status === 200) return session.store(answer.body) ? "approved" : "error";
     const code = String(answer.body.code ?? answer.status);
     onPoll(code);

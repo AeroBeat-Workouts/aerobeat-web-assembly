@@ -6,11 +6,82 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { createHash } from "node:crypto";
 import { collectionBatch } from "../src/integration/library-import.js";
-import { backgroundSongTask, createNextSongPreparation } from "../src/integration/next-song.js";
+import { backgroundSongTask, createNextSongPreparation, songPreparationWait } from "../src/integration/next-song.js";
+import { createRunRecipe, applyRunAuthoredSelection } from '../src/integration/run-recipe.js';
+import { createSongPreparation } from '../src/integration/song-preparation.js';
+import { defaultWorkoutModifiers } from '../src/workout-modifiers.js';
 import { createGuestAthleteRatingStore, emptyAthleteRatingState, planAdaptiveSong } from "../src/athlete-adaptive.js";
+import { storedKneeAnalysis } from "../src/import-knee-analysis.js";
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
-function deferred() { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; }
+function deferred() { let resolve, reject; const promise = new Promise((r, j) => { resolve = r; reject = j; }); return { promise, resolve, reject }; }
+
+test('cold foreground is an owned abortable slot; clear rejects without waiting for a late provider', { timeout: 1000 }, async () => {
+  const entered = deferred(), late = deferred(); let signal, consumes = 0;
+  const next = createNextSongPreparation(async (_map, _via, options) => { signal = options.signal; entered.resolve(); return late.promise; }, async () => { consumes++; });
+  const pending = next.take({}, {}, 'daily'); await entered.promise;
+  next.clear();
+  await assert.rejects(pending, { name: 'AbortError' });
+  assert.equal(signal.aborted, true);
+  late.resolve('stale'); await tick(); assert.equal(consumes, 0);
+});
+
+test('external whole-operation abort reaches foreground signal/checkpoint with exact reason, no retry', { timeout: 1000 }, async () => {
+  const controller = new AbortController(), entered = deferred(), reason = new Error('whole preparation deadline'); let options, calls = 0;
+  const next = createNextSongPreparation(async (_map, _via, value) => { calls++; options = value; entered.resolve(); return new Promise(() => {}); });
+  const pending = next.take({}, {}, 'playlist', { signal: controller.signal }); await entered.promise;
+  controller.abort(reason);
+  await assert.rejects(pending, error => error === reason);
+  assert.equal(options.signal.reason, reason);
+  assert.throws(() => options.checkpoint(), error => error === reason);
+  assert.equal(calls, 1);
+});
+
+test('prefetch replays copied actual progress then streams observations; stale callbacks are ignored', async () => {
+  const entered = deferred(), pending = deferred(), run = {}, map = {}; let report;
+  const next = createNextSongPreparation(async (_map, _via, options) => {
+    report = options.onProgress;
+    const actual = { phase: 'download', loadedBytes: 3, totalBytes: 10 };
+    report(actual); actual.loadedBytes = 999; entered.resolve(); return pending.promise;
+  });
+  next.start(run, map, 'daily'); await entered.promise;
+  const observations = [];
+  const take = next.take(run, map, 'daily', { onProgress: progress => observations.push(progress) });
+  assert.deepEqual(observations, [{ phase: 'download', loadedBytes: 3, totalBytes: 10 }]);
+  assert.ok(Object.isFrozen(observations[0]));
+  report({ phase: 'import' }); assert.deepEqual(observations[1], { phase: 'import' });
+  next.clear(); await assert.rejects(take, { name: 'AbortError' });
+  report({ phase: 'late' }); pending.resolve('old'); await tick(); assert.equal(observations.length, 2);
+});
+
+test('already aborted take cancels matching prefetch; explicit background cancellation never retries', async () => {
+  const entered = deferred(), run = {}, map = {}, controller = new AbortController(); let signal, calls = 0;
+  const next = createNextSongPreparation(async (_map, _via, options) => { calls++; signal = options.signal; entered.resolve(); return new Promise(() => {}); });
+  next.start(run, map, 'daily'); await entered.promise; controller.abort();
+  await assert.rejects(next.take(run, map, 'daily', { signal: controller.signal }), { name: 'AbortError' });
+  assert.equal(signal.aborted, true); assert.equal(calls, 1);
+  const explicit = createNextSongPreparation(async () => { calls++; throw new DOMException('cancelled by provider', 'AbortError'); });
+  explicit.start(run, map, 'daily');
+  await assert.rejects(explicit.take(run, map, 'daily'), { name: 'AbortError' });
+  assert.equal(calls, 2);
+});
+
+test('replacement aborts foreground by exact map object, including equal provider ids', async () => {
+  const entered = deferred(), old = deferred(), run = {}, first = { id: 'same' }, second = { id: 'same' }; let signal;
+  const next = createNextSongPreparation(async (map, _via, options) => { if (map === first) { signal = options.signal; entered.resolve(); return old.promise; } return 'new'; });
+  const stale = next.take(run, first, 'daily'); await entered.promise;
+  assert.equal(await next.take(run, second, 'daily'), 'new');
+  await assert.rejects(stale, { name: 'AbortError' }); assert.equal(signal.aborted, true);
+  old.resolve('old');
+});
+
+test('concurrent take joins one correct prefetch consumption', async () => {
+  const run = {}, map = {}; let consumes = 0, calls = 0;
+  const next = createNextSongPreparation(async () => { calls++; return 'ready'; }, async () => { consumes++; });
+  next.start(run, map, 'daily');
+  assert.deepEqual(await Promise.all([next.take(run, map, 'daily'), next.take(run, map, 'daily')]), ['ready', 'ready']);
+  assert.equal(calls, 1); assert.equal(consumes, 1);
+});
 
 test("one next song prepares before advance, in a real host task, without changing the current run", async () => {
   const current = { packageId: "current", chart: [1, 2], calibration: "tpose", audio: "current", score: 5, adaptation: "current" };
@@ -49,7 +120,7 @@ test("short-song advance waits for the same preparation, not a second import", a
 test("stop, skip and replacement isolate late preparation even for the same song ID", async () => {
   const pending = deferred(), entered = deferred(), run = {}, map = { id: "same" };
   const next = createNextSongPreparation(async (_map, _via, options) => {
-    if (!options) return "foreground";
+    if (!options.background) return "foreground";
     entered.resolve(); await pending.promise;
     return "old result";
   });
@@ -63,8 +134,8 @@ test("stop, skip and replacement isolate late preparation even for the same song
 test("background failure retries the unchanged foreground fallback; unavailable packages remain null", async () => {
   const entered = deferred(), run = {}, map = {}, calls = [];
   const next = createNextSongPreparation(async (_map, via, options) => {
-    calls.push([via, Boolean(options)]);
-    if (options) { entered.resolve(); throw new Error("background unavailable"); }
+    calls.push([via, options.background]);
+    if (options.background) { entered.resolve(); throw new Error("background unavailable"); }
     return null;
   });
   next.start(run, map, "daily"); await entered.promise;
@@ -115,26 +186,251 @@ test("actual next preparation progresses DURING N even when idle scheduler withh
 
 // Join the ACTUAL producer and hosted-start methods to the ACTUAL update callback.
 // Do not fabricate fields on run: doing so hid the nonexistent advance flag regression.
-function producedHostRun({ xr = false, hostedAdvance = true, active = true, purpose = "play", single = false } = {}) {
-  const app = readFileSync(new URL("../src/integration/app.js", import.meta.url), "utf8");
-  const source = app.slice(app.indexOf("async function startRun("), app.indexOf("async function playDownloaded("));
-  const maps = [{ id: "current", songName: "Current" }, { id: "next", songName: "Next" }, { id: "not-next", songName: "Later" }];
-  const playlist = { maps }, state = { mode: "menu", run: null }, calls = [];
-  const snapshot = { session: { state: "playing", purpose } }, startingHost = deferred(), entered = deferred();
+function producedHostRun({ xr = false, hostedAdvance = true, active = true, purpose = 'play', single = false,
+  choices = { mode: 'flow', lane: 'off', knees: true }, calibrationGate = Promise.resolve(), downloaded = false, extraMap = false } = {}) {
+  const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+  // Execute the actual producer, preparation, native-entry ordering, recovery and
+  // visibility guards. Only SDK/DOM boundaries are spies, not copied algorithms.
+  const source = app.slice(app.indexOf('function paidWorkoutAccess('), app.indexOf('async function selectMode(')) +
+    app.slice(app.indexOf('async function startRun('), app.indexOf('// Game → menu'));
+  const calibrationStart = app.indexOf('async function closeCalibrationForPlay(');
+  const closeCalibration = app.slice(calibrationStart, app.indexOf('\n}\n', calibrationStart) + 3);
+  const recovery = app.slice(app.indexOf('function gameRunActive('), app.indexOf('function showFlatGameplay('));
+  const sync = app.slice(app.indexOf('function syncBetween('), app.indexOf('function leaveRound5('));
+  const back = app.slice(app.indexOf('function backToMenu('), app.indexOf('async function showResults('));
+  const endHandler = app.slice(app.indexOf('game.addEventListener("aerobeat-hosted-play-end"'), app.indexOf('// Leaving VR during'));
+  const ending = app.slice(app.indexOf('function songEnded('), app.indexOf('// Flat and VR: hosted teardown'));
+  const maps = [{ id: 'current', songName: 'Current' }, { id: 'next', songName: 'Next' }, { id: 'not-next', songName: 'Later' }, ...(extraMap ? [{ id: 'fourth', songName: 'Fourth' }] : [])];
+  const playlist = { name: 'Unit playlist', maps }, state = { mode: 'menu', run: null, athleteTier: 'paid' }, calls = [], views = [], mounts = [], hostCalls = [], takes = [], authored = [], setups = [], ended = [], finishes = [];
+  const snapshot = { session: { state: 'playing', purpose } }, startingHost = deferred(), entered = deferred(), hosting = { promise: startingHost.promise };
+  const flatUi = {}, listeners = {}, cleanup = { promise: Promise.resolve() }, endCalls = [], updates = [], notes = [];
   let clears = 0;
-  const host = async () => { entered.resolve(); await startingHost.promise; };
-  const game = { hostedAdvance, graph: { gameplay: { getSnapshot: () => snapshot } }, playInHosted: host, playInHostedVr: host };
-  const api = vm.runInNewContext(`let starting = false; ${source}; ({startRun, update: prepareNextSong});`, {
-    state, game, Date, content: { playlistOfTheDay: playlist, sources: { playlistOfTheDay: "api-daily" } },
-    menu: { xr: { active }, app: {}, context: { camera: {} }, rig: {}, setHidden() {} },
-    applyPlaylistTheme: async () => {}, stopMenuCamera() {}, showHosted() {}, say() {}, backToMenu() { throw new Error("unexpected start failure"); },
-    syncDifficulty() {}, flatUi: {}, leaveRound5() {}, mountFlatGameplay() {},
-    apiContent: { isApiSong: () => true, playlistStarted() {} },
-    nextSong: { clear() { clears++; }, take: async () => ({ collectionId: "current", packageId: "current" }), start: (...args) => calls.push(args) }
+  const host = async (host, selection, options) => { hostCalls.push({ host, selection, options }); entered.resolve(); await hosting.promise; };
+  const menu = { xr: { active: xr && active }, app: {}, context: { camera: {} }, rig: {}, hidden: false, setHidden(value) { this.hidden = value; } };
+  const game = { hostedAdvance, graph: { gameplay: { getSnapshot: () => snapshot } }, playInHosted: host, playInHostedVr: host,
+    getWorkoutModifiersSnapshot: () => ({ ...defaultWorkoutModifiers, locked: false }),
+    cancelBodyCalibration: async () => calibrationGate, setAuthoredTransitionSelection: async value => { authored.push(value); return value; },
+    endHostedPlay: async reason => { endCalls.push(reason); await cleanup.promise; },
+    addEventListener: (name, callback) => { listeners[name] = callback; } };
+  const api = vm.runInNewContext(`let starting = false; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler};
+    ({startRun, playDownloaded, playSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay, update: prepareNextSong});`, {
+    createRunRecipe, applyRunAuthoredSelection, createSongPreparation, DOMException,
+    calibrationUi: { busy: false, complete: true }, calibrationProfile: { inputMode: () => xr ? 'vr' : 'webcam' },
+    state, game, Date, content: { playlistOfTheDay: playlist, sources: { playlistOfTheDay: 'api-daily' } }, menu,
+    previewChoices: () => choices, gameplayMode: () => 'flow', getGameSetupSnapshot: () => ({ kneeStrikesEnabled: choices.knees }), setGameSetupSnapshot: setup => setups.push(setup),
+    getAudioMixSnapshot: () => ({ musicVolume: 1, sfxVolume: 1 }), imageFor: value => value ?? null,
+    applyPlaylistTheme: async () => {}, stopMenuCamera() {}, showHosted() {}, say: note => notes.push(note), message: error => error.message,
+    syncDifficulty() {}, flatUi, leaveRound5() {}, kitHost: null, mountFlatGameplay: run => mounts.push(run),
+    showFlatGameplay: (phase, view) => { flatUi.phase = phase; flatUi.view = view; views.push({ phase, view }); },
+    refreshLibraryPlace() {}, showRound5() {}, showResults() {}, dispatchEvent() {}, CustomEvent: class {}, backButton: { click() {} },
+    round5Host: { update: view => updates.push(view) },
+    apiContent: { isApiSong: () => true, playlistStarted() {}, playlistFinished: (...args) => finishes.push(args), songEnded: event => ended.push(event) },
+    nextSong: { clear() { clears++; }, take: async (...args) => { takes.push(args); return { collectionId: 'current', packageId: 'current' }; }, start: (...args) => calls.push(args) }
   });
-  const started = single ? api.startRun(purpose, playlist, maps[0], xr) : api.startRun(purpose, playlist, maps[0], xr, maps);
-  return { ...api, state, snapshot, calls, maps, started, startingHost, entered, clears: () => clears };
+  const data = { collectionId: 'library', packageId: 'downloaded', title: 'Downloaded' };
+  const started = downloaded ? api.playDownloaded(data, xr, purpose) : single ? api.startRun(purpose, playlist, maps[0], xr) : api.startRun(purpose, playlist, maps[0], xr, maps);
+  return { ...api, state, snapshot, calls, maps, playlist, started, startingHost, entered, hosting, hostCalls, takes, authored, setups, views, mounts, choices, flatUi, listeners, ended, finishes, menu, cleanup, endCalls, updates, notes, clears: () => clears };
 }
+
+test('actual playlist and downloaded producers freeze choices before calibration await and share one native-start signal', { timeout: 2000 }, async (t) => {
+  for (const downloaded of [false, true]) {
+    const calibration = deferred(), choices = { mode: 'mixed', lane: '360', knees: false };
+    const f = producedHostRun({ downloaded, choices, calibrationGate: calibration.promise });
+    t.after(() => f.state.run?.preparation?.operation.cancel());
+    assert.equal(f.state.run, null, 'producer is still waiting for real calibration ownership release');
+    Object.assign(choices, { mode: 'flow', lane: 'off', knees: true });
+    calibration.resolve(); await f.entered.promise;
+    const run = f.state.run;
+    assert.deepEqual(run.recipe, { musicalVariants: { profile: 'selected-v1', mode: 'mixed', lane: '360', knees: false } });
+    assert.ok(Object.isFrozen(run.recipe) && Object.isFrozen(run.recipe.musicalVariants));
+    assert.deepEqual(f.authored, [{ packageId: 'current', mode: 'mixed', direction: 'full-circle' }]);
+    assert.equal(f.setups[0].kneeStrikesEnabled, false);
+    assert.equal(f.takes[0][0], run);
+    assert.equal(f.takes[0][1], run.map);
+    assert.equal(f.takes[0][3].signal, run.preparation.operation.signal);
+    assert.equal(f.hostCalls[0].options.signal, f.takes[0][3].signal, 'same whole deadline reaches normal hosted startup');
+    assert.equal(f.hostCalls[0].options.purpose, 'play');
+    assert.equal(f.hostCalls[0].options.awaitReady, true, 'normal startup waits for actual SDK readiness');
+    assert.equal(f.hostCalls[0].host.app, f.menu.app);
+    assert.equal(f.hostCalls[0].host.camera, f.menu.context.camera);
+    assert.equal(f.hostCalls[0].host.parent, f.menu.rig);
+    f.startingHost.resolve(); await f.started;
+    assert.equal(f.mounts[0], run);
+  }
+});
+
+test('actual startup failure retains Between recovery and ignores outgoing native completion; Retry uses same recipe', { timeout: 2000 }, async (t) => {
+  const f = producedHostRun(); t.after(() => f.state.run?.preparation?.operation.cancel());
+  await f.entered.promise;
+  const run = f.state.run, recipe = run.recipe, failure = new Error('private native transport detail');
+  f.startingHost.reject(failure); await f.started;
+  assert.equal(run.preparation.status, 'error');
+  assert.equal(f.hostCalls[0].options.signal.reason, failure);
+  const view = f.views.at(-1);
+  assert.equal(view.phase, 'between');
+  assert.equal(view.view.preparing, true); assert.equal(view.view.canRetry, true);
+  assert.equal(view.view.canSkip, true); assert.equal(view.view.canCancel, true);
+  assert.equal(view.view.busy, false); assert.equal(view.view.error.includes('private'), false);
+  f.syncFlatGameplay({ session: { state: 'completed' } });
+  f.listeners['aerobeat-hosted-play-end']({ detail: { reason: 'completed', summary: { score: 999 } } });
+  assert.equal(f.flatUi.phase, 'between'); assert.equal(f.ended.length, 0);
+  assert.equal(run.songs.length, 0); assert.equal(f.mounts.length, 0);
+  f.hosting.promise = Promise.resolve();
+  f.retrySongPreparation(); await tick();
+  assert.equal(run.recipe, recipe); assert.equal(run.preparation, null);
+  assert.equal(run.hostedStarted, true); assert.deepEqual(f.mounts, [run]);
+  assert.equal(f.hostCalls.length, 2); assert.equal(run.songs.length, 0);
+});
+
+test('actual Skip advances unplayed song without a completion; preparation Exit cancels without inventing a result', { timeout: 2000 }, async (t) => {
+  const f = producedHostRun(); t.after(() => f.state.run?.preparation?.operation.cancel());
+  await f.entered.promise; const run = f.state.run;
+  f.startingHost.reject(new Error('unit failed startup')); await f.started;
+  const second = deferred(); f.hosting.promise = second.promise;
+  const skipCleanup = deferred(); f.cleanup.promise = skipCleanup.promise;
+  const skipping = f.skipPreparingSong(); await tick();
+  assert.equal(run.exiting, true); assert.equal(run.position, 0); assert.equal(run.map, f.maps[0]);
+  assert.equal(f.hostCalls.length, 1, 'next Play cannot race pending native cleanup');
+  assert.equal(f.state.mode, 'game'); assert.equal(f.finishes.length, 0);
+  skipCleanup.resolve(); await skipping; await tick();
+  assert.equal(run.position, 1); assert.equal(run.map, f.maps[1]);
+  assert.equal(run.songs.length, 0); assert.equal(f.ended.length, 0);
+  assert.equal(f.finishes.length, 0); assert.equal(f.hostCalls.length, 2);
+  const signal = f.hostCalls[1].options.signal;
+  const exitCleanup = deferred(); f.cleanup.promise = exitCleanup.promise;
+  f.endWorkout(); await tick();
+  assert.equal(signal.aborted, true); assert.equal(run.exiting, true);
+  assert.equal(f.state.mode, 'game'); assert.equal(f.state.run, run, 'preparing Exit must not expose menus early');
+  assert.equal(f.finishes.length, 0);
+  exitCleanup.resolve(); await tick();
+  assert.equal(f.state.mode, 'menu'); assert.equal(f.state.run, null);
+  assert.equal(run.songs.length, 0); assert.equal(f.ended.length, 0);
+  assert.equal(f.finishes[0][1].partial, true); assert.equal(f.finishes[0][1].points, 0);
+  second.resolve(); await tick(); assert.equal(f.mounts.length, 0);
+});
+
+test('actual cancelled hosted startup and late progress cannot mount or finish a new preparing owner', { timeout: 2000 }, async (t) => {
+  const f = producedHostRun(); t.after(() => f.state.run?.preparation?.operation.cancel());
+  await f.entered.promise; const old = f.state.run, oldOptions = f.hostCalls[0].options;
+  f.backToMenu(); await f.started;
+  assert.equal(oldOptions.signal.aborted, true); assert.equal(f.mounts.length, 0);
+  const second = deferred(); f.hosting.promise = second.promise;
+  const nextStarted = f.startRun('play', f.playlist, f.maps[0], false, f.maps);
+  await tick(); const incoming = f.state.run, preparation = incoming.preparation;
+  assert.notEqual(incoming, old); assert.equal(f.hostCalls.length, 2);
+  oldOptions.onProgress({ phase: 'late old native startup', loadedBytes: 999 });
+  f.startingHost.resolve(); await tick();
+  f.listeners['aerobeat-hosted-play-end']({ detail: { reason: 'completed', summary: { score: 999 } } });
+  assert.equal(f.state.run, incoming); assert.equal(incoming.preparation, preparation);
+  assert.notEqual(preparation.phase, 'late old native startup');
+  assert.equal(f.mounts.length, 0); assert.equal(f.ended.length, 0); assert.equal(incoming.songs.length, 0);
+  second.resolve(); await nextStarted;
+  assert.deepEqual(f.mounts, [incoming]); assert.equal(incoming.hostedStarted, true);
+});
+
+for (const xr of [false, true]) test(`actual ${xr ? 'XR' : 'flat'} active Exit captures score before delayed cleanup and records the real queue index`, async () => {
+  const f = producedHostRun({ xr }); await f.entered.promise;
+  f.startingHost.reject(new Error('first startup failed')); await f.started;
+  const second = deferred(); f.hosting.promise = second.promise;
+  await f.skipPreparingSong(); await tick();
+  const run = f.state.run;
+  second.resolve(); await tick();
+  assert.equal(run.position, 1); assert.equal(run.preparation, null);
+  assert.equal(f.hostCalls[1].options.awaitReady, true); assert.equal(run.songs.length, 0);
+  const partition = Object.freeze({ score: 137, hits: 9, misses: 2, maxCombo: 6 });
+  f.snapshot.scorePartitions = [partition];
+  const cleanup = deferred(); f.cleanup.promise = cleanup.promise;
+  const exiting = f.exitActiveWorkout();
+  assert.equal(run.exiting, true); assert.deepEqual(f.endCalls, ['host', 'host']);
+  assert.equal(f.state.mode, 'game'); assert.equal(f.state.run, run);
+  assert.equal(run.position, 1); assert.equal(run.songs.length, 0);
+  assert.equal(f.finishes.length, 0); assert.equal(f.ended.length, 0);
+  assert.equal(f.updates.at(-1).busy, true); assert.equal(f.updates.at(-1).canCancel, false);
+  const viewCount = f.views.length;
+  f.listeners['aerobeat-hosted-play-end']({ detail: { reason: 'completed', summary: { score: 9999 } } });
+  f.syncFlatGameplay({ session: { state: 'completed' } });
+  assert.equal(run.songs.length, 0, 'cleanup end must not record a completed song');
+  assert.equal(f.views.length, viewCount); assert.equal(f.state.mode, 'game');
+  f.snapshot.scorePartitions = [{ score: 0, hits: 0 }];
+  cleanup.resolve(); await exiting;
+  assert.equal(f.state.mode, 'menu'); assert.equal(f.state.run, null);
+  assert.equal(run.position, 1, 'Exit never rewrites position to queue.length');
+  assert.equal(run.songs.length, 1); assert.equal(run.songs[0].index, 1);
+  assert.equal(run.songs[0].map, f.maps[1]); assert.equal(run.songs[0].end, 'stopped');
+  assert.equal(run.songs[0].score, 137); assert.equal(run.songs[0].hits, 9);
+  assert.equal(run.songs[0].misses, 2); assert.equal(run.songs[0].maxCombo, 6);
+  assert.equal(f.state.lastResult.index, 1); assert.equal(f.ended.length, 1);
+  assert.equal(f.finishes.length, 1); assert.equal(f.finishes[0][1].partial, true); assert.equal(f.finishes[0][1].points, 137);
+});
+
+test('actual preparation cleanup failure keeps recovery controls and permits another Skip', async () => {
+  const f = producedHostRun(); await f.entered.promise;
+  const run = f.state.run, cleanup = deferred(); f.cleanup.promise = cleanup.promise;
+  const skipping = f.skipPreparingSong();
+  assert.equal(run.exiting, true); assert.equal(f.updates.at(-1).canSkip, false);
+  const count = f.views.length;
+  f.takes[0][3].onProgress({ phase: 'rendering', loadedBytes: 999 });
+  f.refreshSongPreparation();
+  f.listeners['aerobeat-hosted-play-end']({ detail: { reason: 'completed', summary: { score: 9999 } } });
+  assert.equal(f.views.length, count); assert.equal(run.songs.length, 0);
+  cleanup.reject(new Error('native cleanup failed')); await skipping; await f.started;
+  assert.equal(f.state.mode, 'game'); assert.equal(f.state.run, run);
+  assert.equal(run.position, 0); assert.equal(run.map, f.maps[0]); assert.equal(run.exiting, false);
+  assert.equal(f.flatUi.busy, false); assert.equal(run.preparation.status, 'error');
+  assert.equal(f.views.at(-1).view.canRetry, true); assert.equal(f.views.at(-1).view.canSkip, true);
+  assert.equal(f.views.at(-1).view.canCancel, true); assert.equal(f.views.at(-1).view.busy, false);
+  assert.equal(f.hostCalls.length, 1); assert.equal(f.finishes.length, 0); assert.equal(f.ended.length, 0);
+  assert.ok(f.notes.some(note => /Could not exit/.test(note)));
+  const second = deferred(); f.hosting.promise = second.promise; f.cleanup.promise = Promise.resolve();
+  await f.skipPreparingSong(); await tick();
+  assert.equal(run.position, 1); assert.equal(f.hostCalls.length, 2); assert.equal(run.songs.length, 0);
+  second.resolve(); await tick(); assert.equal(f.mounts.length, 1);
+});
+
+test('actual sparse skipped queue retains true completedIndices and Between outgoing index', async () => {
+  const f = producedHostRun({ extraMap: true }); await f.entered.promise;
+  f.startingHost.resolve(); await f.started;
+  const second = deferred(); f.hosting.promise = second.promise;
+  f.listeners['aerobeat-hosted-play-end']({ detail: { reason: 'completed', summary: { score: 10 } } });
+  await tick(); const run = f.state.run;
+  assert.equal(run.position, 1); assert.equal(run.songs.length, 1);
+  const third = deferred(); f.hosting.promise = third.promise;
+  await f.skipPreparingSong(); await tick();
+  assert.equal(run.position, 2); assert.equal(run.songs.length, 1);
+  third.resolve(); await tick(); second.resolve(); await tick();
+  assert.equal(f.mounts.length, 2, 'skipped late native startup cannot mount');
+  const fourth = deferred(); f.hosting.promise = fourth.promise;
+  f.listeners['aerobeat-hosted-play-end']({ detail: { reason: 'completed', summary: { score: 30 } } });
+  await tick();
+  assert.equal(run.position, 3); assert.equal(run.songs.length, 2);
+  assert.deepEqual(Array.from(f.flatGameView().completedIndices), [0, 2]);
+  assert.equal(f.views.at(-1).view.lastSong.title, 'Later', 'preparation summary uses recorded queue index');
+  fourth.resolve(); await tick();
+  f.syncFlatGameplay({ session: { state: 'countdown' }, countdown: { state: 'active', value: 3 } });
+  const view = f.views.at(-1).view;
+  assert.equal(view.outgoingSummary, run.songs[1]); assert.equal(view.outgoingSummary.index, 2);
+  assert.equal(view.lastSong.title, 'Later'); assert.equal(view.nextSong.title, 'Fourth');
+  assert.deepEqual(Array.from(view.completedIndices), [0, 2]);
+  assert.equal(view.score, 30); assert.equal(view.remainingSec, 3); assert.equal(f.ended.length, 2);
+});
+
+test('actual delayed old Exit cleanup cannot dismiss a newer real producer run', async () => {
+  const f = producedHostRun(); await f.entered.promise;
+  f.startingHost.resolve(); await f.started;
+  const oldRun = f.state.run, cleanup = deferred(); f.cleanup.promise = cleanup.promise;
+  const exiting = f.exitActiveWorkout(); assert.equal(oldRun.exiting, true);
+  f.backToMenu();
+  const incoming = deferred(); f.hosting.promise = incoming.promise;
+  const started = f.startRun('play', f.playlist, f.maps[0], false, f.maps); await tick();
+  const newRun = f.state.run; assert.notEqual(newRun, oldRun);
+  const finishCount = f.finishes.length;
+  cleanup.resolve(); await exiting;
+  assert.equal(f.state.mode, 'game'); assert.equal(f.state.run, newRun);
+  assert.equal(oldRun.songs.length, 0); assert.equal(newRun.songs.length, 0);
+  assert.equal(f.finishes.length, finishCount); assert.equal(f.ended.length, 0);
+  incoming.resolve(); await started;
+  assert.equal(f.mounts.length, 2); assert.equal(f.mounts[1], newRun);
+});
 
 test("actual produced playlist run reaches playing update and prepares exactly next once", async () => {
   for (const xr of [false, true]) {
@@ -194,8 +490,10 @@ test("host wiring only starts next preparation during actual playing and clears 
   assert.match(prepare, /session\.state !== "playing"\) return/);
   assert.match(prepare, /nextSong\.start\(run, next, via\)/);
   assert.doesNotMatch(prepare, /requestLibrarySelection|playInHosted|prepareAdaptiveSong|startSession/);
-  assert.match(app, /function backToMenu\(\) \{\s*nextSong\.clear\(\)/);
-  assert.match(app, /selection = await nextSong\.take\(run, map, via\)/);
+  const back = app.slice(app.indexOf('function backToMenu()'), app.indexOf('async function showResults('));
+  assert.match(back, /nextSong\.clear\(\)/);
+  assert.match(back, /run\?\.preparation\?\.operation\.cancel\(\)/);
+  assert.match(app, /selection = await nextSong\.take\(run, map, via, options\)/);
   assert.match(app, /game\.refreshLibrary\(undefined, \{ autoSelect: false, preparedSelection: selection \}\)/);
 });
 
@@ -262,7 +560,7 @@ function familyConsumer(audio = null, preparedSong = null) {
   const projections = between('function productLibraryPackages(', 'function currentDpr(');
   const scalars = source.split('\n').filter((line) => line.startsWith('function boundedString(') || line.startsWith('function dataValue(')).join('\n');
   const { Consumer } = vm.runInNewContext(`${scalars}\n${projections}\n${between('const preparedNextFamilies =', 'export class AeroGame')}\nclass Consumer {${methods}}; ({Consumer});`, {
-    Symbol, WeakMap, JSON, DOMException, performance, Date, planAdaptiveSong,
+    Symbol, WeakMap, JSON, DOMException, performance, Date, planAdaptiveSong, storedKneeAnalysis,
     contentSource: (value) => value, playableContent: () => true,
     rulesetIds: [flow], conversionRecipeIds: [], boxingGameplayRulesetIds: [], flowGameplayRulesetIds: [flow], gameplayRulesetIds: { flow },
     stringList: (value) => value, isBoxingColliderRulesetId: () => false, flowReimportReason: () => false, reimportReason: () => null,
@@ -271,13 +569,13 @@ function familyConsumer(audio = null, preparedSong = null) {
   });
   const game = new Consumer();
   Object.assign(game, {
-    graph, connectedGeneration: 1, librarySelectionGeneration: 1,
+    graph, activeAbort: new AbortController(), connectedGeneration: 1, librarySelectionGeneration: 1,
     desiredGameSetup: { guardSpacing: 1, sameHandPunchMinGapMs: 0, uppercutOppositeLane: false, anyOppositeLane: false },
     libraryView: { selectedCollectionId: "next", collections: [{ collectionId: "current", difficulties: [] }, { collectionId: "next", difficulties: entries }] },
     athleteRatingStore: createGuestAthleteRatingStore(null),
     assertConnected() {}, isCurrent: (generation, current) => generation === game.connectedGeneration && current === graph, isLifecycleIntentOwner: (owner) => owner.graph === graph,
     getSnapshot: () => snapshot, contentLoadOptions: () => ({}),
-    ...(audio ? { activeAbort: new AbortController(), selectedScoringClockMinimum: () => 240 } : { async loadSelectedAudio() { events.push("audio"); } }), synchronizeConverterProvenance() { events.push("provenance"); },
+    ...(audio ? { selectedScoringClockMinimum: () => 240 } : { async loadSelectedAudio() { events.push("audio"); } }), synchronizeConverterProvenance() { events.push("provenance"); },
     configureGameplayFromContent() { events.push("configure"); }, syncContentPlayback() {}, publish() {}, renderPresenters() { renders += 1; }
   });
   const warm = (controller = new AbortController(), checkpoint = async () => {}) => game[Symbol.for("aerobeat.web-assembly.internal-next-package-family")](selection, { signal: controller.signal, checkpoint });
@@ -356,7 +654,7 @@ test("actual consumer methods use the real audio producer contract, including re
     async decodeAudioData() { decodes++; return { duration: 234 }; },
     createBuffer() { return { duration: 1 / 44100 }; },
     createBufferSource() {
-      const node = { buffer: null, onended: null, connect() {}, disconnect() {}, start() {}, stop() {} };
+      const node = { buffer: null, playbackRate: { value: 1 }, onended: null, connect() {}, disconnect() {}, start() {}, stop() {} };
       nodes.push(node); return node;
     }
   };
@@ -422,7 +720,7 @@ test("actual authoring persistence and audio producers cover all late-rated sibl
   const context = { currentTime: 0, state: "running", destination: {},
     async resume() { context.state = "running"; }, async suspend() { context.state = "suspended"; },
     async decodeAudioData() { decodes++; return { duration: 234 }; }, createBuffer() { return { duration: 1 / 44100 }; },
-    createBufferSource() { return { buffer: null, onended: null, connect() {}, disconnect() {}, start() {}, stop() {} }; }
+    createBufferSource() { return { buffer: null, playbackRate: { value: 1 }, onended: null, connect() {}, disconnect() {}, start() {}, stop() {} }; }
   };
   const audio = createAeroWebAudioService({ audioContext: context, hashBytes: async (bytes) => hash(new Uint8Array(bytes)) });
   const hasAudio = Boolean(audio[Symbol.for("aerobeat.web-audio.internal-next-source")]);
@@ -676,8 +974,9 @@ test("actual API prepare retains the imported selection when warming is unavaila
   const source = readFileSync(new URL("../src/integration/api-content.js", import.meta.url), "utf8");
   const prepare = source.slice(source.indexOf("async (map, via, background) =>"), source.indexOf("\n    /** @param {CatalogPlaylist} playlist */", source.indexOf("async (map, via, background) =>"))).trim().replace(/,$/, "");
   const selection = { collectionId: "next", packageId: "next-Easy" }, controller = new AbortController(), events = [];
-  const run = vm.runInNewContext(`(${prepare})`, {
-    Symbol, api: {}, ports: {}, say() {},
+  const checkpoint = source.slice(source.indexOf('async function songCheckpoint('), source.indexOf('\n/** Report only'));
+  const run = vm.runInNewContext(`${checkpoint}\n(${prepare})`, {
+    Symbol, songPreparationWait, api: {}, ports: {}, say() {},
     prepareApiSong: async () => { events.push("pick/import"); return selection; },
     game: { async [Symbol.for("aerobeat.web-assembly.internal-next-package-family")](value) { assert.equal(value, selection); events.push("warm"); throw new Error("stale"); } }
   });

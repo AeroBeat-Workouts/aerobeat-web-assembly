@@ -27,6 +27,32 @@
       },
       "menuStyle": "panels",
       "previewUrl": "theme-previews/frutiger-aero.jpg"
+    },
+    {
+      "id": "winter-holidays",
+      "name": "Winter Holidays",
+      "manifestUrl": "themes/winter-holidays/theme.json",
+      "themeVersion": "0.1.0",
+      "occasion": {
+        "kind": "holiday",
+        "from": "2026-12-18",
+        "to": "2027-01-01"
+      },
+      "menuStyle": "panels",
+      "previewUrl": "theme-previews/winter-holidays.webp"
+    },
+    {
+      "id": "new-years",
+      "name": "New Year's",
+      "manifestUrl": "themes/new-years/theme.json",
+      "themeVersion": "0.1.0",
+      "occasion": {
+        "kind": "holiday",
+        "from": "2026-12-28",
+        "to": "2027-01-04"
+      },
+      "menuStyle": "bubbles",
+      "previewUrl": "theme-previews/new-years.webp"
     }
   ]
 }

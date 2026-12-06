@@ -8,10 +8,10 @@
 // it) and every action is a callback; this file makes no API call, holds no token and starts no run.
 // Draw helpers come from ./kit/adapter.js; the screens open through its createKitHost.
 //
-// Tiers (`getTier()`): "paid" / "admin" get every tab. A signed-in free athlete opens on Shared with
-// me; Songs, Add song and My playlists carry the Premium crown (the kit shows "Part of AeroBeat
-// Premium" + Upgrade, wired by the host's kit.onUpgrade). A guest (null) gets a sign-in note.
-import { T, rr, crown, SOFT, C } from "./kit/adapter.js";
+// Signed-in athletes can browse and play Songs, My playlists and Shared with me.
+// Add song, New playlist, Share and Try again are free, subject to actual service limits.
+// A guest (null) gets a sign-in note.
+import { T, rr, SOFT, C } from "./kit/adapter.js";
 import { REMOVED_SONG_TEXT, isRemovedSong } from "./dmca-ui.js";
 
 /**
@@ -42,8 +42,6 @@ const X = 960, W = 900;            // the content column, right of the tabs
 export const SONGS_PER_PAGE = 5, LISTS_PER_PAGE = 4;
 const MINT = "#BFF3E3", ROSE = "#F8C9C4";
 
-/** Paid athletes (and admins) have all of My Music. @param {string | null} tier */
-export const isPremium = (tier) => tier === "paid" || tier === "admin";
 /** A removed song (API state "removed" or a `removed` record). @param {KitSong} s */
 export const isRemoved = (s) => isRemovedSong(s);
 /** The status pill of a library song: [label, fill] (null when removed). @param {KitSong} s @returns {[string, string] | null} */
@@ -99,14 +97,14 @@ export function createMusicKit(o) {
 
   /** @param {{kit: Record<string, any>}} a */
   function build({ kit }) {
-    const tier = getTier(), paid = isPremium(tier), view = getView();
+    const tier = getTier(), view = getView();
     /** @param {Record<string, unknown>} part */ const add = (part) => kit.add(part);
     const heading = (/** @type {number} */ y, /** @type {string} */ text, /** @type {string} [sub] */ sub) => add({ kind: "plate", x: 800, y, w: 760, h: sub ? 110 : 70, depth: 1.9, noMat: true, name: "music-heading",
       draw: /** @type {Draw} */ ((g, w) => { T(g, text, w / 2, 44, { size: 40, align: "center", max: w - 40 }); if (sub) T(g, sub, w / 2, 88, { size: 20, weight: 400, align: "center", color: SOFT, max: w - 40 }); }) });
     const back = () => add({ kind: "dome", x: 230, y: 820, w: 300, h: 200, icon: "back", label: "Back", sub: "Library", name: "music-back", onSelect: () => { api.close(); fire(o.onClose); } });
     /** A one-line text panel in the content column. */
-    const note = (/** @type {number} */ y, /** @type {string} */ text, /** @type {string} */ name, { h = 64, size = 19, w = W, crowned = false } = {}) => add({ kind: "panel", x: X, y, w, h, depth: 1.8, name,
-      draw: /** @type {Draw} */ ((g, Wd, H) => { if (crowned) crown(g, 40, H / 2, 13); T(g, text, crowned ? 66 : 30, H / 2 + size * 0.36, { size, weight: 400, max: Wd - (crowned ? 96 : 60) }); }) });
+    const note = (/** @type {number} */ y, /** @type {string} */ text, /** @type {string} */ name, { h = 64, size = 19, w = W } = {}) => add({ kind: "panel", x: X, y, w, h, depth: 1.8, name,
+      draw: /** @type {Draw} */ ((g, Wd, H) => { T(g, text, 30, H / 2 + size * 0.36, { size, weight: 400, max: Wd - 60 }); }) });
     /** The counter strip at the top of the content column. */
     const top = (/** @type {string} */ left, /** @type {string | null} */ right, /** @type {string} */ name) => add({ kind: "panel", x: X, y: 178, w: W, h: 56, depth: 1.8, name,
       draw: /** @type {Draw} */ ((g, Wd, H) => { const rw = right ? T(g, right, Wd - 30, H / 2 + 6, { size: 16, weight: 400, align: "right", color: SOFT, max: Wd * 0.5 }) : 0; T(g, left, 30, H / 2 + 7, { size: 20, max: Wd - 90 - rw }); }) });
@@ -116,15 +114,15 @@ export function createMusicKit(o) {
       add({ kind: "pill", x: x + 115, y, w: 220, h: 54, label: `More (${page + 1}/${pages})`, size: 18, name: `${name}-more`, disabled: page >= pages - 1, onSelect: () => { go(page + 1); api.refresh(); } })];
 
     if (tier === null) return [heading(260, "My Music", "Sign in to play playlists friends share with you."), back()];
-    const tab = paid ? st.tab : "shared";
+    const tab = st.tab;
     const parts = [heading(80, "My Music")];
     TABS.forEach(([id, label], i) => parts.push(add({ kind: "pill", x: 260, y: 170 + i * 74, w: 260, h: 58, label, size: 20, accent: id === tab, name: "music-tab-" + id,
-      locked: !paid && id !== "shared", onSelect: () => { st.tab = id; st.sel = null; api.refresh(); } })));
+      onSelect: () => { st.tab = id; st.sel = null; api.refresh(); } })));
     if (!view) parts.push(note(270, "Loading your music…", "music-loading"));
     else if (tab === "songs") parts.push(...songsTab(view));
     else if (tab === "add") parts.push(...addTab(view));
     else if (tab === "playlists") parts.push(...playlistsTab(view));
-    else parts.push(...sharedTab(view, paid));
+    else parts.push(...sharedTab(view));
     parts.push(back());
     return parts;
 
@@ -163,8 +161,9 @@ export function createMusicKit(o) {
     // ---- Add song: the host's DOM form (flat) or "Add songs from a browser" (VR) -------------------
     /** @param {KitView} v */
     function addTab(v) {
-      const xr = isXr(), max = Number(v.limits?.maxSongs ?? 0), used = Number(v.usage?.songs ?? 0), full = max > 0 && used >= max;
-      const out = [top(`${used} of ${max} songs`, "Up to 12 new songs a day", "music-counter")];
+      const xr = isXr(), max = Number(v.limits?.maxSongs ?? 0), used = Number(v.usage?.songs ?? 0), full = used >= max;
+      const daily = v.limits?.dailyNewSongs;
+      const out = [top(`${used} of ${max} songs`, typeof daily === "number" ? `Up to ${daily} new songs a day` : null, "music-counter")];
       /** @param {string} title @param {string[]} lines */
       const card = (title, lines) => add({ kind: "panel", x: X, y: 330, w: W, h: 170, depth: 1.8, name: "music-add-note", draw: /** @type {Draw} */ ((g, Wd) => {
         T(g, title, 36, 56, { size: 26, max: Wd - 72 }); lines.forEach((l, i) => T(g, l, 36, 96 + i * 32, { size: 19, weight: 400, max: Wd - 72 })); }) });
@@ -173,7 +172,7 @@ export function createMusicKit(o) {
         out.push(add({ kind: "pill", x: X, y: 480, w: 360, h: 70, accent: true, icon: "browser", label: "Open in browser", name: "music-add-browser", onSelect: () => fire(o.onAdd, { xr: true }) }));
       } else {
         out.push(card(full ? "Your library is full" : "Add a song from a file or a YouTube link",
-          full ? [`You have ${used} of ${max} songs.`, "Remove a song to add another."] : ["MP3, M4A, OGG, FLAC, WAV or WebM, up to 64 MB.", "We make the maps; a new song counts toward 12 new songs a day."]));
+          full ? [`You have ${used} of ${max} songs.`, "Remove a song to add another."] : ["MP3, M4A, OGG, FLAC, WAV or WebM, up to 64 MB.", "We make the maps; service storage and daily limits apply."]));
         out.push(add({ kind: "pill", x: X, y: 480, w: 420, h: 76, accent: !full, disabled: full, label: "Choose file / Paste link", size: 22, name: "music-add-open", onSelect: () => fire(o.onAdd, { xr: false }) }));
       }
       return out;
@@ -196,7 +195,7 @@ export function createMusicKit(o) {
       const yNew = list.length ? 258 + Math.min(LISTS_PER_PAGE, list.length - page * LISTS_PER_PAGE) * 84 : 370;
       out.push(...pager(X - 250, yNew + 6, page, pages, "music-pl", (p) => { st.listPage = p; st.pl = null; }));
       out.push(add({ kind: "pill", x: X - 250, y: yNew + (pages > 1 ? 80 : 6), w: 300, h: 58, label: "+ New playlist", size: 19, name: "music-pl-new",
-        disabled: max > 0 && list.length >= max, onSelect: () => fire(o.onNewPlaylist) }));
+        disabled: v.limits?.maxPlaylists !== null && list.length >= max, onSelect: () => fire(o.onNewPlaylist) }));
       if (cur) {
         const titles = cur.songs.map((s, i) => { const own = library.find((x) => x.sha === s.mapId); return { title: own?.title ?? `Song ${i + 1}`, gone: own ? isRemoved(own) : false }; });
         out.push(add({ kind: "panel", x: X + 250, y: 430, w: 400, h: 416, depth: 1.8, name: "music-pl-detail", draw: /** @type {Draw} */ ((g, Wd, H) => {
@@ -216,12 +215,12 @@ export function createMusicKit(o) {
     }
 
     // ---- Shared with me: friends' playlists, each with Play (any tier) -------------------------------
-    /** @param {KitView} v @param {boolean} premium */
-    function sharedTab(v, premium) {
+    /** @param {KitView} v */
+    function sharedTab(v) {
       const list = v.sharedWithMe ?? [];
       st.sharedPage = clampPage(st.sharedPage, list.length, LISTS_PER_PAGE);
       const page = st.sharedPage, pages = pagesOf(list.length, LISTS_PER_PAGE);
-      const out = [top("Playlists your friends shared with you", premium ? plural(list.length, "playlist") : "Free accounts can play them", "music-shared-counter")];
+      const out = [top("Playlists your friends shared with you", plural(list.length, "playlist"), "music-shared-counter")];
       if (!list.length) out.push(note(270, "Nothing shared with you yet. Friends can share their playlists.", "music-shared-empty"));
       list.slice(page * LISTS_PER_PAGE, (page + 1) * LISTS_PER_PAGE).forEach((p, k) => {
         const i = page * LISTS_PER_PAGE + k, y = 270 + k * 96;
@@ -231,13 +230,12 @@ export function createMusicKit(o) {
         out.push(add({ kind: "pill", x: X + 330, y, w: 200, h: 62, icon: "play", label: "Play", size: 20, accent: k === 0, disabled: !p.songs.length, name: "music-shared-play-" + i, onSelect: () => fire(o.onPlayPlaylist, p, { shared: true }) }));
       });
       out.push(...pager(X - 135, 660, page, pages, "music-shared", (p) => { st.sharedPage = p; }));
-      if (!premium) out.push(note(760, "Your own songs, uploads and playlists are part of AeroBeat Premium.", "music-free-note", { crowned: true, size: 18 }));
       return out;
     }
   }
 
   const api = {
-    /** Opens My Music on a tab (free athletes always get Shared with me). @param {MusicTab} [tab] */
+    /** Opens My Music on any tab for signed-in athletes. @param {MusicTab} [tab] */
     show(tab) { if (tab) { st.tab = tab; st.sel = null; } st.shown = true; host.show(build); },
     /** Redraws with the latest getView()/getTier() (after a poll, an add, a share). */
     refresh() { if (st.shown && host.open) host.show(build); },
@@ -245,7 +243,7 @@ export function createMusicKit(o) {
     close() { if (!st.shown) return; st.shown = false; host.close(); },
     get open() { return st.shown && host.open; },
     /** The tab on screen (after the tier rule). */
-    get tab() { return isPremium(getTier()) ? st.tab : "shared"; },
+    get tab() { return st.tab; },
     /** Test hook: the internal paging/selection state. */
     get state() { return { ...st }; },
   };

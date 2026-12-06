@@ -6,12 +6,19 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createRound5Host } from '../src/integration/round5-host.js';
+import { isBodyMetricsProfile } from '@aerobeat/web-input';
+import { isXrBodyMetrics } from '../src/xr-body-metrics.js';
+import { createCalibrationProfile, GUEST_CALIBRATION_KEY } from '../src/integration/calibration-profile.js';
+import { ONBOARDING_V2_ROUTES } from '../src/integration/onboarding-v2.js';
 import { buildIdentityText } from '../src/integration/build-identity.js';
+import { createRunRecipe } from '../src/integration/run-recipe.js';
+import { homeCardView, feedView } from '../src/integration/friends.js';
 import { accountSummarySpec, renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from '../src/integration/round5-primary.js';
 import { renderIssueChooser, playlistIssueContext, issueFormUrl } from '../src/integration/round5-issue.js';
 import { renderSettings, renderAccount, renderSetupBirthday, renderSetupHandle, renderSetupRights } from '../src/integration/round5-account.js';
-import { renderPlaying, renderPaused, renderBetween } from '../src/integration/round5-gameplay.js';
 import { renderDeviceSignIn } from '../src/integration/round5-account-extra.js';
+import { themeList, setTheme } from '@aerobeat/web-ui/menu-kit';
+import { saveAthleteThemeId, isThemePickerTier, resolveTheme, readAthleteThemeId, readPlaylistThemeToggle } from '../src/integration/theme-picker.js';
 
 const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
 const block = source.slice(source.indexOf('function bindRound5('), source.indexOf('// Menu → game'));
@@ -19,6 +26,11 @@ const thumbnailImports = [...source.matchAll(/import (round5(?:Aqua|Aero)Preview
 const thumbnailBinding = source.split('\n').find(line => line.startsWith('const round5ThemePreviews ='));
 const tierStart = source.indexOf('function tierLabel(');
 const tierLabelSource = source.slice(tierStart, source.indexOf('\n', tierStart));
+// Actual native handlers, not duplicate Privacy logic in a fixture.
+const privacyBindingsSource = ['function privacyPlace()', 'async function toggleCapture()', 'async function toggleRegion()'].map(prefix => {
+  const start = source.indexOf(prefix); assert.ok(start > 0, prefix);
+  return source.slice(start, source.indexOf('\n}', start) + 2);
+}).join('\n');
 let kitSerial = 0;
 function kitFixture() {
   const items = new Set(), serial = kitSerial++;
@@ -42,7 +54,10 @@ function menuFixture() {
     hidden: false, screen: { id: 'home', index: 0 }, hiddenCalls: [],
     setHidden(value) { this.hiddenCalls.push(value); this.hidden = value; this.screen = { id: value ? 'hidden' : 'home' }; },
     goTo(value) { this.screen = value; this.hidden = false; },
+    places: new Map(), placeCalls: [],
+    async setPlace(id, spec) { this.placeCalls.push([id, spec]); this.places.set(id, spec); await this.beforeSetPlace?.(id, spec); },
     tick() { for (const fn of [...updates]) fn(); },
+    changeXr(active) { this.xr.active = active; for (const fn of [...xrListeners]) fn(); },
     destroy() { for (const fn of [...destroyed]) fn(); },
   };
 }
@@ -51,40 +66,216 @@ function fixture() {
   const daily = { id: 'daily-real', name: 'Real daily', source: 'aerobeat-api', maps: [{ id: 'map-real', songName: 'Real song', artist: 'Real artist' }] };
   const snapshot = { obstaclesEnabled: true, untouched: 'existing setup' };
   const mix = { musicVolume: 0.5, sfxVolume: 0.5 };
+  const modifiers = { seated:false,oneHanded:null,speed:1,mirror:false,noObstacles:false,noBombs:false };
+  // Host-intent tests start AFTER native setup for a RETURNING player. The real
+  // controller loads stored geometry; permission/readyState never completes setup.
+  // First-run/measurement/tracking admission is exercised by the actual hooks
+  // in integration-calibration-app.test.js, not by this host/rendering fixture.
+  const webcam = { version: 1, units: 'projected_world', shoulderWidthWorldUnits: 1.2,
+    shoulderToWristWorldUnits: { left: 1.8, right: 1.9 }, padding: { left: .1, right: .1, top: .1, bottom: .1 } };
+  const stored = new Map([[GUEST_CALIBRATION_KEY, JSON.stringify({ schemaVersion: 1, profiles: { webcam } })]]);
+  const calibrationProfile = createCalibrationProfile({ storage: { getItem: key => stored.get(key) ?? null,
+    setItem: (key, value) => stored.set(key, value), removeItem: key => stored.delete(key) }, native: { webcam: isBodyMetricsProfile, xr: isXrBodyMetrics } });
+  calibrationProfile.setInputMode('webcam');
+  let nativeCalibration = { source: 'webcam', status: 'restored', fresh: true, tracking: true, calibrationId: 'host-post-setup', measuredProfile: null };
+  // Explicit host view/intent spies, not common-kit artwork. The actual renderer
+  // is exercised in integration-settings-v2.test.js; retain all prior host assertions.
+  const settingsIntentSpy = (name, display) => (kit, view, actions) => {
+    calls.push([name + '-render', view, actions]);
+    const screen = display(kit, view, actions), update = screen.update.bind(screen);
+    screen.update = next => { calls.push([name + '-update', next]); update(next); };
+    return screen;
+  };
+  // Utility host intent spies only; public artwork/lifetime is covered by the15 component tests.
+  const utilityIntentSpy = name => (kit, view, actions) => {
+    calls.push([name + '-render', view, actions]);
+    const entries = name === 'more-v2' ? ['settings', 'library'] : view.rows.map(row => row.id);
+    const parts = entries.map(id => kit.add({ key: name === 'more-v2' ? `more-${id}` : name === 'themes-v2' ? `theme-row-${id}` : `privacy-${id}`,
+      onSelect: () => name === 'more-v2' ? actions[id]() : actions.select(id) }));
+    return { parts, reveal() {}, update(next) { calls.push([name + '-update', next]); }, remove() { for (const p of parts) kit.remove(p); } };
+  };
+  // These spies record the current public gameplay view/actions and lifetime only.
+  // No legacy gameplay display, synthetic control IDs, capability simulation or artwork.
+  const gameplayIntentSpy = name => (_kit, view, actions) => {
+    const screen = { parts: [], view, actions, removed: 0, reveal() {},
+      update(next) { if (next) this.view = next; calls.push([name + '-update', this.view, actions, screen]); },
+      remove() { this.removed++; calls.push([name + '-remove', screen]); } };
+    calls.push([name + '-render', view, actions, screen]);
+    return screen;
+  };
   const context = {
-    menu, pc: {}, round5Host: null, vertical: { route: 'setup', difficulty: 'auto', error: '', busy: false, page: 0 },
+    renderMoreV2: utilityIntentSpy('more-v2'), renderPrivacyV2: utilityIntentSpy('privacy-v2'),
+    renderSettingsV2: settingsIntentSpy('settings-v2', renderSettings),
+    renderAccountV2: settingsIntentSpy('account-v2', renderAccount),
+    renderOptionsV2: settingsIntentSpy('options-v2', renderOptions),
+    // Host intent/lifetime spies only; actual shared gameplay parts are covered in integration-gameplay-v2.test.js.
+    renderPlayingV2: gameplayIntentSpy('playing-v2'),
+    renderPausedV2: gameplayIntentSpy('paused-v2'),
+    renderBetweenV2: gameplayIntentSpy('between-v2'),
+    calibrationProfile, starting: false, authReady: Promise.resolve(),
+    calibrationUi: { complete: true, busy: false, recalibrating: false, error: '', status: '', generation: 0,
+      lastPoll: 0, requestKey: null, native: nativeCalibration, accountId: null, accountBand: null, accountEligible: false,
+      accountTask: Promise.resolve(), returning: true, framingOk: false, inGame: false },
+    menu, pc: {}, round5Host: null, vertical: { route: 'home', difficulty: 'auto', error: '', busy: false, page: 0 },
     buildIdentityText, settingsIdentity: { product: '0.1.3', commit: 'b9c341d6392355f158a83e942d43a17e02a0d360' },
     flatUi: { phase: null, run: null, map: null, session: null, view: null, busy: false },
     backButton: { hidden: false, click() { calls.push(['menu']); } },
     getAudioMixSnapshot: () => ({ ...mix }), setAudioMixSnapshot(value) { Object.assign(mix, value); calls.push(['mix', value]); },
-    state: { mode: 'menu', athleteTier: 'paid', premium: { archive: [], forYou: [] } }, content: { playlistOfTheDay: daily, recommended: [] }, covers: new Map(),
+    state: { mode: 'menu', athleteTier: 'paid', prefs: { regionOptOut: false }, premium: { archive: [], forYou: [] } }, content: { playlistOfTheDay: daily, recommended: [] }, covers: new Map(),
     camera: { session: null, video: { readyState: 0 }, busy: false, status: '', setVisible(on) { calls.push(['camera-visible', on]); } },
     friendsCtl: null, kitHost: null, overlays: { reset() {} },
     window: { open(...args) { calls.push(['popup', ...args]); } }, stopMenuCamera() { calls.push(['camera-stop']); },
-    auth: { athlete: null, async signIn() { calls.push(['sign-in']); } },
+    auth: { athlete: null, async signIn() { calls.push(['sign-in']); }, api: { async request(path, options) { calls.push(['privacy-api', path, options]); } } },
     themeCatalog: JSON.parse(readFileSync(new URL('../src/integration/theme-catalog.json', import.meta.url), 'utf8')),
     ...Object.fromEntries(thumbnailImports.map(([, name, path]) => [name, new URL(path, new URL('../src/integration/app.js', import.meta.url)).href])),
-    currentThemeId: 'frutiger-aqua', registry: { current: () => ({ id: context.currentThemeId }) },
+    currentThemeId: 'frutiger-aqua', registry: { current: () => ({ id: context.currentThemeId }),
+      get: (id) => ['frutiger-aqua', 'frutiger-aero', 'winter-holidays', 'new-years'].includes(id) ? { id } : null },
+    // Real public kit style API and real picker storage rules; the switcher spy records world swaps only.
+    themeList, setTheme, saveAthleteThemeId, isThemePickerTier, renderThemesV2: utilityIntentSpy('themes-v2'),
+    switcher: { async show(id) { calls.push(['world', id]); context.currentThemeId = id; context.syncKitTheme(); } },
     pickerStorage: () => null, readPlaylistThemeToggle: () => true,
     savePlaylistThemeToggle(...args) { calls.push(['theme-toggle', ...args]); },
     getGameSetupSnapshot: () => snapshot, setGameSetupSnapshot(value) { Object.assign(snapshot, value); calls.push(['setup', value]); },
-    game: { getSnapshot() { calls.push(['snapshot']); return { services: { gameplay: context.flatUi.session } }; }, hostedXrHudVisible: true, setHostedXrHudVisible(visible) { this.hostedXrHudVisible = visible; calls.push(['xr-hud-visible', visible]); }, lastGameplayRulesetId: 'flow_colliders_v1', setAthleteDifficulty(value, { paid }) { calls.push(['difficulty', value, paid]); return paid ? value : 'auto'; },
+    game: { getHostedGameplayHudSnapshot() { return { score: 4321, positionSec: 12.34, durationSec: 90 }; },
+      getSnapshot() { calls.push(['snapshot']); return { services: { gameplay: context.flatUi.session } }; }, hostedXrHudVisible: true, setHostedXrHudVisible(visible) { this.hostedXrHudVisible = visible; calls.push(['xr-hud-visible', visible]); }, lastGameplayRulesetId: 'flow_colliders_v1', setAthleteDifficulty(value, { paid }) { calls.push(['difficulty', value, paid]); return paid ? value : 'auto'; },
+      captureSettings: { optedOut: false, async setOptedOut(value) { calls.push(['capture-opt-out', value]); this.optedOut = value; } },
+      // Existing public native boundaries only. A new request is pending until
+      // native tracking arrives; this fixture never invents measured capture.
+      getBodyCalibrationSnapshot() { return { ...nativeCalibration }; },
+      getBodyFramingSnapshot() { return { fresh: false, fullBodyVisible: false }; },
+      captureBodyMetrics() { return null; },
+      async requestBodyCalibration(request) { calls.push(['body-calibration', request]); nativeCalibration = { source: request.source, status: 'pending', fresh: false, tracking: false, calibrationId: null, measuredProfile: null }; return { ...nativeCalibration }; },
+      async cancelBodyCalibration() { nativeCalibration = { ...nativeCalibration, status: 'cancelled', fresh: false, tracking: false }; return { ...nativeCalibration }; },
+      getWorkoutModifiersSnapshot() { return {...modifiers,locked:false}; },
+      async setWorkoutModifiers(next) {Object.assign(modifiers,next);calls.push(['modifiers',next]);},
       async selectGameplayAxes(id) { calls.push(['axes', id]); this.lastGameplayRulesetId = id; } },
-    createRound5Host: (o) => createRound5Host({ ...o, makeKit: () => kit }),
-    accountSummarySpec, renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam, renderPlaying, renderPaused, renderBetween, renderDeviceSignIn,
+    // This VM checks host intents, not Home artwork. Actual Home composition is checked separately.
+    createMenuKit: () => kit, attachSharedMenuFraming: (_menu, _host, _visible, refresh) => { context.framingRefresh = refresh; return () => {}; }, renderHomeV2: renderHome,
+    ONBOARDING_V2_ROUTES,
+    // Intent/view spy, NOT the public component or artwork. Real renderer/layout
+    // coverage lives in integration-onboarding-v2.test.js. Legacy displays below
+    // only let host tests select existing intent targets and inspect host lifetime.
+    renderOnboardingV2(kit, route, view, actions) {
+      assert.ok(ONBOARDING_V2_ROUTES.includes(route));
+      calls.push(['onboarding-render', route, view, actions]);
+      const displays = { setup: renderSetup, 'setup-webcam': renderSetupWebcam,
+        birthday: renderSetupBirthday, handle: renderSetupHandle, rights: renderSetupRights };
+      // XR intent is inspected through actions, not a fabricated native display.
+      const screen = route === 'setup-vr' ? { parts: [], reveal() {}, remove() {}, update() {} } : displays[route](kit, view, actions);
+      const update = screen.update.bind(screen), remove = screen.remove.bind(screen);
+      screen.update = next => { calls.push(['onboarding-update', route, next]); update(next); };
+      screen.remove = () => { calls.push(['onboarding-remove', route]); remove(); };
+      return screen;
+    },
+    renderPreviewV2(kit, view, actions) {
+      const s=renderPlaylistPreview(kit,view,actions);
+      s.parts.push(kit.add({key:'playlist-issue',onSelect:actions.issue}));
+      return s;
+    },
+    homeCardView, feedView, isRemovedSong: () => false,
+    createRound5Host: (o) => createRound5Host({ ...o, makeKit: o.makeSharedKit }),
+    accountSummarySpec, renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam, renderDeviceSignIn,
     renderIssueChooser, playlistIssueContext, issueFormUrl, renderSettings, renderAccount, renderSetupBirthday, renderSetupHandle, renderSetupRights,
     Image: class {}, HTMLVideoElement: class {},
     document: { querySelector() { return { click() { calls.push(['camera']); } }; } },
+    nextSong: { clear() { calls.push(['next-clear']); } },
+    async playSong(run) { calls.push(['play-song', run, run.map, run.recipe]); },
+    backToMenu() { calls.push(['back-to-menu']); },
+    songEnded(...args) { calls.push(['song-ended', ...args]); },
     async startRun(...args) { calls.push(['play', ...args]); }, openRemovedPlaylist(p) { calls.push(['removed', p]); },
     applyHomeTheme() {}, previewPlaylist: () => daily, showAccountPlace() {}, startDeviceSignIn() { calls.push(['device']); },
     message: (e) => String(e), say(s) { calls.push(['say', s]); }, isLocalBirthday: () => false,
   };
   vm.createContext(context);
-  vm.runInContext(`${thumbnailBinding}\n${block}\n${tierLabelSource}\nthis.probe = {bindRound5, showRound5, selectPlaylist, playlistView, syncDifficulty, refreshRound5, leaveRound5, mountFlatGameplay, flatGameCommand, syncFlatGameplay};`, context);
+  vm.runInContext(`${thumbnailBinding}\n${block}\n${tierLabelSource}\n${privacyBindingsSource}\nthis.probe = {syncKitTheme, themesView, selectThemeRow, bindRound5, showRound5, selectPlaylist, playlistView, previewChoices, previewRecipe, selectMode, selectPreviewLane, selectPreviewKnees, selectPreviewModifier, syncDifficulty, refreshRound5, leaveRound5, mountFlatGameplay, flatGameView, showFlatGameplay, flatGameCommand, syncBetween, syncFlatGameplay, stopHostedForNavigation, skipPreparingSong, exitActiveWorkout, refreshSongPreparation};`, context);
+  vm.runInContext('calibrationUi.requestKey = calibrationConfigurationKey();', context);
+  context.syncKitTheme = context.probe.syncKitTheme;
   context.probe.bindRound5(menu);
   const part = (name) => [...kit.items].find((p) => p.key === name);
   return { context, menu, kit, calls, daily, snapshot, part };
 }
+
+test('actual playlist theme applies for every tier, ignores unpaid cached overrides, and retains VR guard', async () => {
+  const start = source.indexOf('async function applyPlaylistTheme(');
+  const implementation = source.slice(start, source.indexOf('\n}', start) + 2);
+  for (const tier of [null, 'free', 'paid', 'admin']) for (const xr of [false, true])
+    for (const themeId of ['new-years', null]) for (const on of [false, true]) {
+      let current = 'winter-holidays'; const switches = [];
+      const c = vm.createContext({ state:{athleteTier:tier}, menu:{xr:{active:false}},
+        registry:{current:() => ({id:current}), get:() => ({})},
+        switcher:{async show(id) { switches.push(id); current = id; }},
+        isThemePickerTier, resolveTheme, readAthleteThemeId, readPlaylistThemeToggle,
+        pickerStorage:() => ({getItem:key => key === 'aerobeat.playInPlaylistTheme' ? JSON.stringify({'music-free':on}) : null}),
+        DEFAULT_THEME_ID:'frutiger-aqua',
+        themeCatalog:JSON.parse(readFileSync(new URL('../src/integration/theme-catalog.json', import.meta.url),'utf8')) });
+      vm.runInContext(implementation, c);
+      await c.applyPlaylistTheme(Object.freeze({id:'music-free',themeId}), xr);
+      const paid = isThemePickerTier(tier);
+      const wanted = paid ? (themeId && on ? themeId : 'frutiger-aqua') : (themeId || 'winter-holidays');
+      assert.equal(current, xr ? 'winter-holidays' : wanted);
+      assert.deepEqual(switches, !xr && wanted !== 'winter-holidays' ? [wanted] : []);
+      assert.equal(c.state.theme.themeId, wanted);
+    }
+});
+
+test('guest and free music Play reaches the real run boundaries; Boxing and modifiers still require real paid tier', async () => {
+  for (const tier of [null, 'free']) {
+    const {context: c, daily, part, calls} = fixture();
+    c.state.athleteTier = tier;
+    c.probe.showRound5('home');
+    for (const id of ['library', 'search']) assert.equal(Boolean(part(id).locked), false);
+    c.myMusic = { libraryItem: () => ({title:'My Music', sub:'Sign in'}) };
+    c.isRemovedSong = song => Boolean(song.removed);
+    c.removedSongItem = song => ({title:'Removed', removedSong:song});
+    c.game.libraryView = {songs:[{songName:'Downloaded', collectionId:'saved', activePackageId:'package'}]};
+    c.state.premium.archive = [daily];
+    const libraryStart = source.indexOf('function libraryPlace(');
+    vm.runInContext(source.slice(libraryStart, source.indexOf('\n}', libraryStart) + 2), c);
+    const library = c.libraryPlace();
+    assert.ok(library.items.some(item => item.collectionId === 'saved'));
+    assert.ok(library.items.filter(item => item.action === 'premium').every(item => !item.locked));
+    c.readPlaylistThemeToggle = () => false; // A previous paid override cannot disable a guest playlist theme.
+    c.probe.selectPlaylist({...daily, themeId:'new-years'});
+    assert.equal(c.round5Host.route, 'preview');
+    assert.equal(Boolean(part('play').locked), false);
+    assert.equal(part('theme-toggle').locked, true);
+    assert.equal(c.primaryView().useTheme, true, 'defined playlist theme is truthfully On despite stale cached Off');
+    part('theme-toggle').onSelect();
+    assert.equal(calls.some(call => call[0] === 'theme-toggle'), false, 'unpaid theme action cannot write a toggle');
+    part('play').onSelect();
+    assert.ok(calls.some(call => call[0] === 'play'), 'ordinary guest/free playlist Play is not a paywall');
+    await c.probe.selectMode('boxing');
+    assert.equal(c.game.lastGameplayRulesetId, 'flow_colliders_v1');
+    await c.probe.selectPreviewModifier('noBombs', true);
+    assert.equal(c.game.getWorkoutModifiersSnapshot().noBombs, false);
+
+    c.createRunRecipe = createRunRecipe;
+    c.closeCalibrationForPlay = async () => true;
+    c.applyPlaylistTheme = async () => {};
+    c.nextSong = {clear() {}}; c.apiContent = {playlistStarted() {}};
+    const played = []; c.playSong = async run => played.push(run);
+    for (const prefix of ['async function startRun(', 'async function playDownloaded(']) {
+      const start = source.indexOf(prefix);
+      vm.runInContext(source.slice(start, source.indexOf('\n}', start) + 2), c);
+    }
+    await c.startRun('play', daily, daily.maps[0], false);
+    await c.playDownloaded({collectionId:'downloaded', packageId:'real-package', title:'Downloaded song'}, false);
+    assert.equal(played.length, 2, 'both actual start functions admit baseline Flow');
+    c.game.lastGameplayRulesetId = 'boxing_collider_v1';
+    await c.startRun('play', daily, daily.maps[0], false);
+    await c.playDownloaded({collectionId:'downloaded', packageId:'real-package', title:'Downloaded song'}, false);
+    assert.equal(played.length, 2, 'stale paid mode cannot bypass either Play boundary');
+    c.game.lastGameplayRulesetId = 'flow_colliders_v1';
+    c.state.athleteTier = 'paid'; await c.probe.selectPreviewModifier('noBombs', true);
+    c.state.athleteTier = tier;
+    await c.startRun('play', daily, daily.maps[0], false);
+    await c.playDownloaded({collectionId:'downloaded', packageId:'real-package', title:'Downloaded song'}, false);
+    assert.equal(played.length, 2, 'stale paid modifiers cannot bypass either Play boundary');
+    c.state.athleteTier = 'paid';
+    await c.playDownloaded({collectionId:'downloaded', packageId:'real-package', title:'Downloaded song'}, false);
+    assert.equal(played.length, 3, 'genuine paid modifiers remain playable');
+  }
+});
 
 test('preview binds both actual current theme identities to the original standalone thumbnails', () => {
   const { context: c, daily } = fixture();
@@ -107,15 +298,43 @@ test('preview binds both actual current theme identities to the original standal
   assert.equal(c.probe.playlistView({ ...daily, themeId: 'frutiger-aqua' }).themeName, 'Frutiger Aqua', 'an actual playlist theme retains precedence');
 });
 
-test('approved Issue placement clears unchanged paid account and hero geometry', () => {
-  const { context: c, daily, part } = fixture();
+test('Preview host delegates Issue without overlaying legacy account/utility chrome', () => {
+  const { context: c, daily, part, calls } = fixture();
   c.auth.athlete = { friends: { handle: 'ActualAthlete#1234' } }; c.probe.selectPlaylist(daily);
-  const issue = part('playlist-issue'), account = part('account-chip'), hero = part('playlist-cover');
-  assert.deepEqual([issue.x,issue.y,issue.w,issue.h,issue.kind,issue.size], [1100,160,220,60,'pill',20]);
-  assert.deepEqual([account.x,account.y,account.w,account.h,account.depth], [1390,96,320,130,1.75]);
-  assert.deepEqual([hero.x,hero.y,hero.w,hero.h,hero.depth], [800,250,380,300,2.1]);
-  for (const original of [account, hero]) assert.equal(
-    Math.abs(issue.x-original.x) < (issue.w+original.w)/2 && Math.abs(issue.y-original.y) < (issue.h+original.h)/2, false);
+  assert.equal(typeof part('playlist-issue').onSelect,'function');
+  for (const key of ['account-chip','strip-fullscreen','strip-settings']) assert.equal(part(key),undefined);
+  assert.equal(calls.some(call=>call[0]==='popup'),false);
+  // Actual v2 Issue geometry is checked with the real Preview composition, not this VM double.
+});
+
+test('real Preview preserves default-On and explicit-Off knees through every mode/lane choice without fabricated chart readiness', async()=>{
+  const f=fixture(),c=f.context;c.probe.selectPlaylist(f.daily);
+  assert.equal(c.probe.previewChoices().knees,true);
+  assert.equal(JSON.stringify(c.probe.previewRecipe()),JSON.stringify({musicalVariants:{profile:'selected-v1',mode:'flow',lane:'off',knees:true}}));
+  c.probe.selectPreviewLane('90');assert.equal(c.probe.previewChoices().lane,'off','webcam cannot turn away');
+  c.menu.xr.active=true;c.probe.selectPreviewKnees(false);
+  for(const mode of ['flow','boxing','mixed'])for(const lane of ['off','90','360']){
+    await c.probe.selectMode(mode);c.probe.selectPreviewLane(lane);
+    assert.deepEqual({...c.probe.previewChoices()},{mode,lane,knees:false});
+    assert.equal(JSON.stringify(c.probe.previewRecipe()),JSON.stringify({musicalVariants:{profile:'selected-v1',mode,lane,knees:false}}),'exact approved selector, not six unrelated runtime modifiers');
+    if(mode==='mixed'||lane!=='off'){
+      f.part('play').onSelect();assert.equal(f.calls.some(v=>v[0]==='play'),false,'pending generated recipe must not silently play ordinary charts');
+    }
+  }
+  assert.ok(f.calls.filter(v=>v[0]==='axes').every(v=>['flow_colliders_v1','boxing_collider_v1'].includes(v[1])));
+  assert.equal(f.snapshot.untouched,'existing setup');
+});
+
+test('real Preview modifier requests preserve all native fields and use native owner rather than changing readiness',async()=>{
+  const f=fixture(),c=f.context;c.probe.selectPlaylist(f.daily);
+  await c.probe.selectPreviewModifier('noObstacles',true);
+  await c.probe.selectPreviewModifier('noBombs',true);
+  await c.probe.selectPreviewModifier('oneHanded','right');
+  await c.probe.selectPreviewModifier('seated',true);
+  assert.deepEqual({...c.game.getWorkoutModifiersSnapshot()},{seated:true,oneHanded:'right',speed:1,mirror:false,noObstacles:true,noBombs:true,locked:false});
+  assert.equal(f.snapshot.obstaclesEnabled,false);assert.equal(f.snapshot.untouched,'existing setup');
+  assert.equal(f.calls.filter(v=>v[0]==='modifiers').length,4);
+  assert.equal(f.calls.some(v=>v[0]==='play'||v[0]==='camera'),false);
 });
 
 test('host binds existing build identity to the same noninteractive Settings footer in flat and XR', () => {
@@ -148,14 +367,12 @@ test('production host suppresses only stock, restores legacy and disposes subscr
   assert.equal(kit.disposals, 1); assert.equal(menu.updates.size, 0); assert.equal(menu.destroyListeners.size, 0);
 });
 
-test('default Setup → real camera → Home → preview → Options never starts; only explicit Play starts', () => {
+test('post-native-setup Home → preview → Options never starts; only explicit Play starts', () => {
   const f = fixture(), { context: c, part, calls } = f;
-  assert.equal(c.round5Host.route, 'setup'); part('setup-webcam').onSelect();
-  part('allow-camera').onSelect(); assert.equal(calls.filter(([k]) => k === 'camera').length, 1);
-  part('camera-continue').onSelect(); assert.equal(c.round5Host.route, 'setup-webcam');
-  c.camera.session = {}; part('camera-continue').onSelect();
-  assert.equal(c.round5Host.route, 'setup-webcam', 'session alone is not a decoded camera frame');
-  c.camera.video.readyState = 2; part('camera-continue').onSelect();
+  // First-run and fresh native Continue gates belong to the actual calibration
+  // hook suite. Camera permission/decoded video cannot establish calibration.
+  assert.equal(c.calibrationProfile.inputMode(), 'webcam');
+  assert.equal(c.camera.video.readyState, 0);
   assert.equal(c.round5Host.route, 'home'); part('daily').onSelect();
   assert.equal(c.round5Host.route, 'preview'); part('options').onSelect();
   assert.equal(c.round5Host.route, 'options'); part('opt-difficulty').onSelect();
@@ -202,8 +419,10 @@ test('effective fixed difficulty synchronously clears on free/admin/guest; optio
     assert.equal(c.vertical.difficulty, 'auto'); assert.equal(part('opt-difficulty').locked, true);
     assert.equal(part('opt-oneHanded').disabled, true);
   }
-  assert.match(source, /async function applyAthlete\(\) \{\s*state.athleteTier = auth.tier;\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
-  assert.match(source, /async function playSong\(run\) \{\s*syncDifficulty\(\);/);
+  // Account-profile binding now precedes the existing reset; the synchronous
+  // tier normalizer above and the playSong guard below retain their coverage.
+  assert.match(source, /async function applyAthlete\(\) \{\s*state.athleteTier = auth.tier;\s*await applyCalibrationAccount\(\)\.catch\([^\n]+\);\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
+  assert.match(source, /async function playSong\(run\) \{\s*if \(state\.run !== run\) return;\s*syncDifficulty\(\);/);
 });
 
 test('legacy Library/More and results Back re-enter production Home without another world', () => {
@@ -221,12 +440,51 @@ test('guest Account uses genuine existing hosted auth and XR device entry', asyn
   c.menu.xr.active = true; part('account-signin').onSelect(); assert.ok(calls.some(([k]) => k === 'device'));
 });
 
-test('same-route birthday uses presenter updates and keeps live native identity', () => {
-  const { context: c, part } = fixture();
+test('host dispatch updates the same onboarding presenter and disposes it on route exit (intent spy only)', () => {
+  const { context: c, part, calls } = fixture();
   const a = { action() {}, cancel() {} }, v = { month: 1, day: null, year: 2000 };
   c.probe.showRound5('birthday', v, a); const id = part('age-month-value').id;
+  assert.equal(calls.filter(call => call[0] === 'onboarding-render' && call[1] === 'birthday').length, 1);
   c.probe.showRound5('birthday', { ...v, month: 2 }, a); assert.equal(part('age-month-value').id, id);
-  c.probe.showRound5('home'); c.probe.showRound5('birthday', v, a); assert.notEqual(part('age-month-value').id, id);
+  assert.equal(calls.filter(call => call[0] === 'onboarding-update').at(-1)[2].month, 2);
+  assert.equal(calls.filter(call => call[0] === 'onboarding-remove').length, 0);
+  c.probe.showRound5('home'); assert.equal(calls.filter(call => call[0] === 'onboarding-remove').length, 1);
+  c.probe.showRound5('birthday', v, a); assert.notEqual(part('age-month-value').id, id);
+});
+
+test('host binds all six public onboarding routes to actual actions without manufacturing native readiness', () => {
+  const { context: c, calls } = fixture();
+  const actions = { action() {}, cancel() {}, pick() {}, more() {}, toggle() {}, save() {} };
+  const view = { month: 1, day: null, year: 2000, names: ['Existing#1234'], checked: false };
+  const expected = { setup: ['selectInput', 'signIn', 'switchAccount'], 'setup-webcam': ['allowCamera', 'retry', 'back', 'continue'],
+    'setup-vr': ['enterVr', 'back'], birthday: ['action', 'cancel'], handle: ['pick', 'more', 'cancel'], rights: ['toggle', 'save', 'cancel'] };
+  for (const route of ONBOARDING_V2_ROUTES) {
+    c.probe.showRound5(route, view, actions);
+    const rendered = calls.filter(call => call[0] === 'onboarding-render' && call[1] === route).at(-1);
+    assert.ok(rendered, `actual host dispatches ${route} to the public binding`);
+    assert.notEqual(rendered[2].firstRun, true, 'post-native host fixture is not first-run artwork evidence');
+    for (const name of expected[route]) assert.equal(typeof rendered[3][name], 'function', `${route}.${name}`);
+  }
+  c.probe.showRound5('setup');
+  const setup = calls.filter(call => call[0] === 'onboarding-render' && call[1] === 'setup').at(-1);
+  setup[3].selectInput('vr');
+  assert.equal(c.calibrationProfile.inputMode(), 'vr'); assert.equal(c.calibrationUi.complete, false);
+  assert.equal(c.round5Host.route, 'setup-vr');
+  assert.equal(calls.some(call => call[0] === 'play'), false, 'input choice cannot manufacture gameplay readiness');
+});
+
+test('onboarding host view and actual Continue reject lost native tracking while preserving stored geometry', () => {
+  const { context: c, calls } = fixture(), saved = c.calibrationProfile.metrics();
+  const pending = Object.freeze({ source: 'webcam', status: 'pending', fresh: false, tracking: false, calibrationId: null, measuredProfile: null });
+  // Existing public boundary only: geometry was previously restored, but the
+  // current frame is no longer fresh. No native method/helper grants readiness.
+  c.game.getBodyCalibrationSnapshot = () => pending; c.calibrationUi.native = pending;
+  c.probe.showRound5('setup-webcam');
+  const rendered = calls.filter(call => call[0] === 'onboarding-render' && call[1] === 'setup-webcam').at(-1);
+  assert.ok(rendered); assert.equal(rendered[2].continueEnabled, false);
+  rendered[3].continue();
+  assert.equal(c.round5Host.route, 'setup-webcam'); assert.equal(c.calibrationUi.complete, false);
+  assert.deepEqual(c.calibrationProfile.metrics(), saved); assert.equal(calls.some(call => call[0] === 'play'), false);
 });
 
 for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} incoming subscription keeps outgoing result, native cancel/fresh three, lifetime and sole gameplay owner`, async () => {
@@ -235,63 +493,60 @@ for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} incoming subscriptio
   run.queue.push(next); run.songs.push({ map: run.map, end: 'completed', score: 987, hits: 7, misses: 1, maxCombo: 5 }); run.position = 1; run.map = next;
   let listener, subscriptions = 0, disposals = 0;
   const snapshot = (state, value, timestampMs = 0) => ({ session: { state }, countdown: { state: value === 3 ? 'three' : value === 1 ? 'one' : 'cancelled', value, timestampMs } });
-  c.game.graph = { gameplay: { subscribe(fn) { subscriptions++; listener = fn; fn(snapshot('countdown', 3)); return () => { disposals++; }; } } };
+  c.game.graph = { gameplay: { getSnapshot: () => snapshot('countdown', 3), subscribe(fn) { subscriptions++; listener = fn; fn(snapshot('countdown', 3)); return () => { disposals++; }; } } };
   f.menu.tick(); c.probe.mountFlatGameplay(run);
   assert.equal(c.round5Host.route, 'between'); assert.equal(c.flatUi.view.remainingSec, 3); assert.equal(c.flatUi.view.score, 987);
-  assert.equal(c.game.hostedXrHudVisible, !xr, 'only mounted XR Between replaces the native HUD');
+  assert.equal(c.game.hostedXrHudVisible, false, 'only mounted XR Between replaces the native HUD');
   assert.equal(c.flatUi.view.lastSong.title, 'Real song'); assert.equal(c.flatUi.view.nextSong.title, 'Incoming');
   assert.equal(c.flatUi.view.minutesSoFar, undefined); assert.equal(c.flatUi.view.movesLastSong, undefined); assert.equal(c.flatUi.view.caloriesEstimate, undefined);
-  const view = c.flatUi.view, id = f.part('between-panel').id;
+  const screen = gameplayScreen(f, 'between');
   for (let i = 0; i < 20; i++) { listener(snapshot('countdown', 3, i)); f.menu.tick(); }
-  assert.equal(subscriptions, 1); assert.equal(c.flatUi.view, view); assert.equal(f.part('between-panel').id, id);
+  assert.equal(subscriptions, 1); assert.equal(c.flatUi.view.remainingSec, 3); assert.equal(gameplayScreen(f, 'between'), screen);
   listener(snapshot('countdown', 1)); assert.equal(c.flatUi.view.remainingSec, 1);
   let pauses = 0, resumes = 0;
   c.game.pause = async (reason) => { pauses++; assert.equal(reason, 'round5_pause'); return { services: { gameplay: snapshot('paused_manual', null) } }; };
   c.game.resume = async () => { resumes++; return { services: { gameplay: snapshot('countdown', 3) } }; };
-  f.part('between-pause').onSelect(); await flush();
-  assert.equal(c.round5Host.route, 'between'); assert.equal(c.flatUi.view.countdownPaused, true); assert.equal(c.flatUi.view.remainingSec, undefined);
-  assert.equal(c.game.hostedXrHudVisible, !xr, 'Pause does not hand presentation back while the card remains');
-  f.part('between-pause').onSelect(); await flush();
+  await c.probe.flatGameCommand('pause');
+  assert.equal(c.round5Host.route, 'paused'); assert.equal(c.flatUi.view.remainingSec, undefined);
+  assert.equal(c.game.hostedXrHudVisible, false, 'Pause does not hand presentation back while the card remains');
+  await c.probe.flatGameCommand('resume');
   assert.equal(pauses, 1); assert.equal(resumes, 1); assert.equal(c.flatUi.view.remainingSec, 3); assert.equal(c.flatUi.view.countdownPaused, false);
-  assert.equal(c.game.hostedXrHudVisible, !xr, 'Resume countdown keeps the same host presentation owner');
+  assert.equal(c.game.hostedXrHudVisible, false, 'Resume countdown keeps the same host presentation owner');
   assert.equal(c.flatUi.view.xr, xr); assert.equal(c.flatUi.view.outgoingSummary, run.songs[0]);
-  assert.equal(run.position, 1); assert.equal(run.map, next); assert.equal(f.part('between-panel').id, id);
-  assert.equal(f.part('between-next').hidden, true); assert.equal(f.part('hud-pause'), undefined);
-  listener(snapshot('playing', null)); assert.equal(c.round5Host.route, xr ? null : 'playing');
-  assert.equal(c.game.hostedXrHudVisible, true, 'leaving Between restores native HUD before ordinary gameplay Pause');
-  listener(snapshot('countdown', 3)); assert.equal(c.round5Host.route, xr ? null : 'playing', 'later manual resume is not another between-song transition');
-  if (xr) {
-    assert.equal(f.menu.hidden, true); assert.equal(c.round5Host.active, false);
-    listener(snapshot('paused_manual', null)); f.menu.tick();
-    assert.equal(c.round5Host.route, 'paused', 'ordinary native XR Pause now mounts the registered Pause card');
-    assert.equal(c.game.hostedXrHudVisible, false);
-    assert.equal(f.part('hud-pause'), undefined); assert.ok(f.part('pause-resume'));
-    assert.equal(f.menu.stock.root.enabled, false); assert.equal(f.menu.stock.handle.disabled, true);
-    const reads = f.calls.filter((p) => p[0] === 'snapshot').length;
-    for (let i = 0; i < 20; i++) { listener(snapshot('paused_manual', null)); f.menu.tick(); }
-    assert.equal(f.calls.filter((p) => p[0] === 'snapshot').length, reads, 'no per-frame full snapshots');
-    listener(snapshot('countdown', 3));
-    assert.equal(c.round5Host.route, null); assert.equal(c.game.hostedXrHudVisible, true);
-    assert.equal(f.menu.hidden, true);
-  }
+  assert.equal(run.position, 1); assert.equal(run.map, next);
+  assert.equal(screen.removed, 1, 'Pause retires the prior Between once');
+  assert.equal(c.flatUi.view.nextReady, false, 'native countdown is not a public Start-now capability');
+  assert.equal(c.flatUi.view.progressPercent, undefined);
+  listener(snapshot('playing', null)); assert.equal(c.round5Host.route, 'playing');
+  assert.equal(c.game.hostedXrHudVisible, false, 'shared Playing replaces the native bitmap HUD in both modes');
+  assert.equal(screen.removed, 1);
+  listener(snapshot('countdown', 3)); assert.equal(c.round5Host.route, 'between', 'every genuine native countdown remains visible without advancing the song');
+  assert.equal(f.menu.hidden, false); assert.equal(f.menu.stock.root.enabled, false); assert.equal(f.menu.stock.handle.disabled, true);
+  listener(snapshot('paused_manual', null)); f.menu.tick();
+  assert.equal(c.round5Host.route, 'paused'); assert.equal(c.game.hostedXrHudVisible, false);
+  assert.equal(typeof gameplayActions(f, 'paused').resume, 'function');
+  const reads = f.calls.filter((p) => p[0] === 'snapshot').length;
+  for (let i = 0; i < 20; i++) { listener(snapshot('paused_manual', null)); f.menu.tick(); }
+  assert.equal(f.calls.filter((p) => p[0] === 'snapshot').length, reads, 'no per-frame full snapshots');
+  listener(snapshot('countdown', 3));
+  assert.equal(c.round5Host.route, 'between'); assert.equal(c.game.hostedXrHudVisible, false);
   c.round5Host.dispose(); assert.equal(disposals, 1);
   f.menu.destroy(); assert.equal(disposals, 1); listener(snapshot('countdown', 1)); assert.equal(c.round5Host.active, false);
 });
 
-for (const phase of ['between', 'paused']) for (const cleanup of ['leave', 'dispose', 'menu-destroy', 'invalid-run', 'stopped']) test(`mounted XR ${phase} returns native HUD ownership on ${cleanup}`, () => {
+for (const phase of ['playing', 'between', 'paused']) for (const cleanup of ['leave', 'dispose', 'menu-destroy', 'invalid-run']) test(`mounted XR ${phase} returns native HUD ownership on ${cleanup}`, () => {
   const f = fixture(), c = f.context, run = runFixture(f, true);
   if (phase === 'between') {
     const next = { id: 'next-real', songName: 'Incoming' };
     run.queue.push(next); run.songs.push({ map: run.map, end: 'completed' }); run.position = 1; run.map = next;
     c.flatUi.session = { session: { state: 'countdown' }, countdown: { state: 'three', value: 3 } };
     c.probe.mountFlatGameplay(run);
-  } else c.probe.syncFlatGameplay({ session: { state: 'paused_manual' } });
+  } else if (phase === 'paused') c.probe.syncFlatGameplay({ session: { state: 'paused_manual' } });
   assert.equal(c.round5Host.route, phase); assert.equal(c.game.hostedXrHudVisible, false);
   if (cleanup === 'leave') c.probe.leaveRound5();
   if (cleanup === 'dispose') c.round5Host.dispose();
   if (cleanup === 'menu-destroy') f.menu.destroy();
   if (cleanup === 'invalid-run') { c.state.run = null; f.menu.tick(); }
-  if (cleanup === 'stopped') c.probe.syncFlatGameplay({ session: { state: 'stopped' } });
   assert.equal(c.round5Host.active, false); assert.equal(c.game.hostedXrHudVisible, true);
   if (cleanup === 'dispose') {
     c.probe.mountFlatGameplay(run);
@@ -300,8 +555,33 @@ for (const phase of ['between', 'paused']) for (const cleanup of ['leave', 'disp
   }
 });
 
+for (const replacement of ['menu', 'host', 'both']) for (const cleanup of ['dispose', 'destroy']) test(`stale ${cleanup} cannot restore HUD after ${replacement} replacement`, () => {
+  const f = fixture(), c = f.context;
+  runFixture(f, true);
+  const oldHost = c.round5Host, oldDestroy = [...f.menu.destroyListeners].at(-1), oldTick = [...f.menu.updates].at(-1);
+  let staleListener, unsubscribed = 0;
+  c.game.graph = { gameplay: { subscribe(fn) { staleListener = fn; return () => { unsubscribed++; }; } } };
+  f.menu.tick();
+  const oldListener = staleListener;
+  const replacementMenu = replacement === 'host' ? f.menu : menuFixture();
+  c.menu = replacementMenu;
+  if (replacement !== 'menu') c.probe.bindRound5(replacementMenu);
+  // Replacement presentation already owns the native HUD visibility.
+  c.game.setHostedXrHudVisible(false);
+  const owner = c.round5Host, route = owner.route, writes = f.calls.filter(v => v[0] === 'xr-hud-visible').length;
+  const retire = cleanup === 'dispose' ? () => oldHost.dispose() : oldDestroy;
+  retire(); retire();
+  oldListener({ session: { state: 'paused_manual' } });
+  oldTick();
+  assert.equal(unsubscribed, 1);
+  assert.equal(c.game.hostedXrHudVisible, false);
+  assert.equal(f.calls.filter(v => v[0] === 'xr-hud-visible').length, writes, 'stale callbacks never write replacement HUD ownership');
+  assert.equal(c.round5Host, owner);
+  if (replacement !== 'menu') assert.equal(owner.route, route);
+});
+
 function runFixture(f, xr = false) {
-  const c = f.context, run = { xr, map: f.daily.maps[0], playlist: f.daily, queue: f.daily.maps, position: 0, songs: [] };
+  const c = f.context, run = { xr, purpose: 'play', recipe: createRunRecipe({ mode: 'flow', lane: 'off', knees: true }), map: f.daily.maps[0], playlist: f.daily, queue: [...f.daily.maps], position: 0, songs: [] };
   c.probe.leaveRound5(); c.state.mode = 'game'; c.state.run = run; f.menu.xr.active = xr; f.menu.setHidden(true);
   c.flatUi.session = { session: { state: 'playing', timelinePositionMs: 12340 }, scorePartitions: [{ score: 4321 }] };
   c.probe.mountFlatGameplay(run);
@@ -309,94 +589,301 @@ function runFixture(f, xr = false) {
 }
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-test('XR Pause binds only public supported actions and releases presentation on native Resume', async () => {
-  const f = fixture(), { context: c, part, menu, calls } = f;
+function gameplayScreen(f, phase) {
+  const call = f.calls.findLast(v => v[0] === phase + '-v2-render');
+  assert.ok(call, `actual host selected public ${phase}V2`);
+  return call[3];
+}
+function gameplayActions(f, phase) { return gameplayScreen(f, phase).actions; }
+
+test('XR Pause binds supported public intents, never camera recovery, and resumes into shared Playing', async () => {
+  const f = fixture(), { context: c, menu, calls } = f;
   c.game.forceCalibrate = () => { throw new Error('camera recovery must never run in XR'); };
   c.game.exitVr = async () => { calls.push(['exit-vr']); };
-  c.game.resume = async () => { calls.push(['resume']); return { services: { gameplay: { session: { state: 'countdown' }, countdown: { value: 3 } } } }; };
+  c.game.resume = async () => { calls.push(['resume']); return { services: { gameplay: { session: { state: 'playing' } } } }; };
   runFixture(f, true);
   c.probe.syncFlatGameplay({ session: { state: 'paused_manual', timelinePositionMs: 12340 }, scorePartitions: [{ score: 4321 }] });
-  const resumeId = part('pause-resume').id;
+  const screen = gameplayScreen(f, 'paused'), actions = screen.actions;
   assert.equal(c.flatUi.view.xr, true); assert.equal(c.flatUi.view.score, 4321);
-  assert.equal(part('pause-fullscreen'), undefined); assert.equal(c.game.hostedXrHudVisible, false);
-  for (const key of ['pause-restart', 'pause-calibrate', 'pause-recenter', 'rewind', 'seek-25', 'seek-50', 'seek-75', 'pause-song-0']) {
-    assert.equal(part(key).disabled, true); assert.ok(part(key).sub); part(key).onSelect();
-  }
-  await c.probe.flatGameCommand('calibrate');
-  part('vol-music').onSelect(); assert.equal(c.getAudioMixSnapshot().musicVolume, 0.7);
-  part('vol-sfx').onSelect(); assert.equal(c.getAudioMixSnapshot().sfxVolume, 0.7);
-  part('pause-exitvr').onSelect(); part('pause-quit').onSelect(); await flush();
-  assert.equal(calls.filter(([key]) => key === 'exit-vr').length, 1);
-  assert.equal(calls.filter(([key]) => key === 'menu').length, 1);
+  assert.equal(c.game.hostedXrHudVisible, false);
+  assert.equal(c.flatUi.view.canRecalibrate, false);
+  assert.equal(actions.recalibrate, undefined, 'missing native paused-calibration API stays unavailable');
+  for (const command of ['calibrate', 'recalibrate', 'recenter', 'rewind', 'seek', 'songJump', 'bogus']) await c.probe.flatGameCommand(command);
+  assert.equal(calls.filter(([key]) => key === 'resume').length, 0, 'unknown/unsupported commands must not fall through to Resume');
+  actions.volume('music', 7); assert.equal(c.getAudioMixSnapshot().musicVolume, 0.7);
+  actions.volume('sfx', 7); assert.equal(c.getAudioMixSnapshot().sfxVolume, 0.7);
   for (let i = 0; i < 20; i++) menu.tick();
-  assert.equal(part('pause-resume').id, resumeId); assert.equal(menu.extra.disabled, false);
-  assert.equal(calls.filter(([key]) => key === 'snapshot').length, 1, 'full snapshot once on Pause transition only');
-  part('pause-resume').onSelect(); await flush();
+  assert.equal(gameplayScreen(f, 'paused'), screen); assert.equal(menu.extra.disabled, false);
+  const reads = calls.filter(([key]) => key === 'snapshot').length;
+  actions.resume(); await flush();
   assert.equal(calls.filter(([key]) => key === 'resume').length, 1);
-  assert.equal(calls.filter(([key]) => key === 'snapshot').length, 1, 'reuse Resume return instead of another snapshot');
-  assert.equal(c.round5Host.route, null); assert.equal(c.game.hostedXrHudVisible, true); assert.equal(menu.hidden, true);
+  assert.equal(calls.filter(([key]) => key === 'snapshot').length, reads, 'reuse Resume return instead of another snapshot');
+  assert.equal(c.round5Host.route, 'playing'); assert.equal(c.game.hostedXrHudVisible, false); assert.equal(menu.hidden, false);
 });
 
-test('both queued XR start paths bind the native incoming observer after the existing hosted start', () => {
-  const start = source.indexOf('  if (xr) {\n    // One VR scene:');
-  const beatSaver = source.slice(start, source.indexOf('\n  state.mode = "game";', start));
-  assert.match(beatSaver, /await game\.playInHostedVr\([\s\S]*?if \(state\.run === run && run\.map === map\) mountFlatGameplay\(run\)/);
-  const imported = source.slice(source.indexOf('async function playLibrarySong('), source.indexOf('async function playDownloaded('));
-  assert.match(imported, /if \(run\.xr\) await game\.playInHostedVr\(/);
-  assert.match(imported, /\n    }\n    if \(state\.run === run\) mountFlatGameplay\(run\);/);
+test('unified queued start binds native incoming observer only after owned ready hosted start', () => {
+  const play = source.slice(source.indexOf('async function playSong('), source.indexOf('async function playDownloaded('));
+  assert.match(play, /await playLibrarySong\(run, selection, options, check\);\s*check\(\);/);
+  assert.match(play, /if \(!owns\(\)\) return;\s*run\.preparation = null;\s*run\.hostedStarted = true;\s*say\(""\);\s*mountFlatGameplay\(run\);/);
+  assert.match(play, /const playOptions = \{ \.\.\.options, purpose: run\.purpose, awaitReady: true \}/);
+  assert.match(play, /if \(run\.xr\) await game\.playInHostedVr\(host, selection, playOptions\);\s*else await game\.playInHosted\(host, selection, playOptions\);\s*check\(\);/);
 });
 
-test('flat native Pause/Resume/Menu use public lifecycle once and preserve exact hud geometry/native input', async () => {
-  const f = fixture(), { context: c, menu, calls, part, kit } = f;
+test('flat public Playing/Pause intents reuse lifecycle snapshots and the same shared kit/native input', async () => {
+  const f = fixture(), { context: c, menu, calls, kit } = f;
   c.game.pause = async (reason) => { calls.push(['pause', reason]); return { services: { gameplay: { session: { state: 'paused_manual', timelinePositionMs: 12340 }, scorePartitions: [{ score: 4321 }] }, audio: { durationSeconds: 90 } } }; };
   c.game.resume = async () => { calls.push(['resume']); return { services: { gameplay: { session: { state: 'countdown', timelinePositionMs: 12340 } } } }; };
   c.game.getSnapshot = () => { throw new Error('must reuse pause return, not take another snapshot'); };
-  runFixture(f); const pause = part('hud-pause');
-  assert.deepEqual([pause.x, pause.y, pause.w, pause.h, pause.depth], [260, 892, 440, 74, 1.55]);
+  runFixture(f);
   assert.equal(menu.hidden, false); assert.equal(c.backButton.hidden, true);
-  pause.onSelect(); await flush();
+  assert.equal(c.flatUi.view.canPause, true);
+  gameplayActions(f, 'playing').pause(); await flush();
   assert.equal(c.round5Host.route, 'paused'); assert.equal(c.flatUi.view.score, 4321);
   assert.equal(c.flatUi.view.positionSec, 12.34); assert.equal(c.flatUi.view.durationSec, 90);
   assert.equal(c.flatUi.view.playlist.songs[0].title, 'Real song');
-  assert.equal(part('pause-restart').disabled, true); assert.equal(part('rewind').disabled, true);
-  part('vol-music').onSelect(); assert.equal(c.getAudioMixSnapshot().musicVolume, 0.7);
+  assert.equal(c.flatUi.view.canRecalibrate, false);
+  assert.equal(gameplayActions(f, 'paused').recalibrate, undefined);
+  gameplayActions(f, 'paused').volume('music', 7); assert.equal(c.getAudioMixSnapshot().musicVolume, 0.7);
   for (let i = 0; i < 20; i++) menu.tick();
   assert.equal(menu.stock.root.enabled, false); assert.equal(menu.stock.handle.disabled, true); assert.equal(menu.extra.disabled, false);
-  part('pause-resume').onSelect(); await flush(); assert.equal(c.round5Host.route, 'playing');
-  part('hud-pause').onSelect(); await flush(); part('pause-quit').onSelect();
-  assert.equal(calls.filter(([k]) => k === 'menu').length, 1);
-  assert.equal(calls.filter(([k]) => k === 'pause').length, 2); assert.equal(calls.filter(([k]) => k === 'resume').length, 1);
+  gameplayActions(f, 'paused').resume(); await flush(); assert.equal(c.round5Host.route, 'between');
+  assert.equal(c.flatUi.view.remainingSec, undefined, 'missing native countdown value stays unavailable');
+  assert.equal(calls.filter(([k]) => k === 'pause').length, 1); assert.equal(calls.filter(([k]) => k === 'resume').length, 1);
   assert.equal(c.round5Host.kit, kit); assert.deepEqual(menu.hiddenCalls, [true, false]);
 });
 
-test('flat pause stale completion cannot replace a newer menu; XR keeps its sole existing owner', async () => {
-  const f = fixture(), { context: c, menu, part } = f;
+for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} stale Pause completion cannot replace a newer menu`, async () => {
+  const f = fixture(), { context: c } = f;
   let finish; c.game.pause = () => new Promise((resolve) => { finish = resolve; });
-  runFixture(f); part('hud-pause').onSelect();
+  runFixture(f, xr); gameplayActions(f, 'playing').pause();
   c.state.mode = 'menu'; c.state.run = null; c.probe.showRound5('home');
   finish({ services: { gameplay: { session: { state: 'paused_manual' } } } }); await flush();
   assert.equal(c.round5Host.route, 'home');
-  const run = runFixture(f); run.xr = true; menu.xr.active = true; menu.tick();
-  assert.equal(c.round5Host.active, false); assert.equal(part('hud-pause'), undefined);
 });
 
-test('external flat pause snapshots once on transition; completed preserves genuine dwell without a fabricated clock', () => {
-  const f = fixture(), { context: c, menu } = f; runFixture(f);
+for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} external Pause reads no repeated full snapshot; completed/stopped retain genuine dwell`, () => {
+  const f = fixture(), { context: c, menu } = f; runFixture(f, xr);
   let reads = 0;
   c.game.getSnapshot = () => { reads++; return { services: { gameplay: { session: { state: 'paused_manual', timelinePositionMs: 2000 } } } }; };
   c.probe.syncFlatGameplay({ session: { state: 'paused_manual', timelinePositionMs: 2000 } });
+  const transitionReads = reads;
   c.probe.syncFlatGameplay({ session: { state: 'paused_manual', timelinePositionMs: 2000 } });
   for (let i = 0; i < 20; i++) menu.tick();
-  assert.equal(reads, 1); assert.equal(c.round5Host.route, 'paused');
-  c.probe.syncFlatGameplay({ session: { state: 'completed' } });
-  assert.equal(c.round5Host.active, false); assert.equal(menu.hidden, true);
-  assert.equal(c.state.mode, 'game', 'authoritative hosted-end still owns advancement');
+  assert.ok(transitionReads <= 1); assert.equal(reads, transitionReads, 'no repeated full snapshot after Pause transition'); assert.equal(c.round5Host.route, 'paused');
+  for (const state of ['completed', 'stopped']) {
+    c.probe.syncFlatGameplay({ session: { state } }); menu.tick();
+    assert.equal(c.round5Host.active, true); assert.equal(c.round5Host.route, 'between'); assert.equal(menu.hidden, false);
+    assert.equal(c.game.hostedXrHudVisible, false);
+    assert.equal(c.flatUi.view.loadingPhase, state === 'completed' ? 'Song complete' : 'Workout stopped');
+    assert.equal(c.flatUi.view.remainingSec, undefined);
+    assert.equal(c.state.mode, 'game', 'authoritative hosted-end still owns advancement');
+    assert.equal(f.calls.some(v => ['song-ended', 'play-song'].includes(v[0])), false);
+  }
+});
+
+for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} actual Playing binds lightweight native HUD values and clears unknown feedback without full frame snapshots`, () => {
+  const f = fixture(), c = f.context;
+  let hud = Object.freeze({ score: 8765, combo: 12, sign: Object.freeze({ kind: 'left', label: 'TURN LEFT', direction: 'left' }),
+    level: 3, positionSec: 8.25, durationSec: 91, feedback: Object.freeze({ label: 'Good', ageSec: 0.23 }) });
+  let reads = 0;
+  c.game.getHostedGameplayHudSnapshot = () => { reads++; return hud; };
+  c.game.getSnapshot = () => { throw new Error('Playing must never read the full game snapshot'); };
+  runFixture(f, xr);
+  const screen = gameplayScreen(f, 'playing');
+  for (const key of ['score', 'combo', 'sign', 'level', 'positionSec', 'durationSec', 'feedback']) assert.deepEqual(c.flatUi.view[key], hud[key], key);
+  assert.equal(c.game.hostedXrHudVisible, false);
+  const mountReads = reads, updateCount = f.menu.updates.size;
+  for (let i = 0; i < 20; i++) f.menu.tick();
+  assert.equal(gameplayScreen(f, 'playing'), screen, 'updates do not remount the shared presenter');
+  assert.equal(c.round5Host.active, true); assert.equal(c.round5Host.route, 'playing');
+  assert.equal(c.game.hostedXrHudVisible, false, 'XR ticks never restore the native HUD over common Playing');
+  assert.equal(reads, mountReads + 20, 'existing tick reads the lightweight HUD once per frame');
+  assert.equal(f.menu.updates.size, updateCount, 'no additional listener or render loop');
+  hud = { ...hud, score: 9000, positionSec: 9.75, feedback: { label: 'Good', ageSec: 0.51 } };
+  f.menu.tick();
+  assert.equal(screen.view, c.flatUi.view); assert.equal(screen.view.score, 9000); assert.equal(screen.view.positionSec, 9.75);
+  assert.equal(c.flatUi.view.feedback.ageSec, 0.51, 'real age is refreshed by the existing tick, never reset');
+  hud = null;
+  c.flatUi.session = { session: { state: 'playing' }, scorePartitions: [{ score: 999999 }] };
+  f.menu.tick();
+  for (const key of ['score', 'positionSec', 'durationSec', 'combo', 'sign', 'level', 'feedback']) assert.ok(c.flatUi.view[key] == null, `${key} remains unknown, not synthetic or stale`);
+  assert.notEqual(c.flatUi.view.score, 999999, 'an arbitrary native partition is not the HUD score owner');
+  delete c.game.getHostedGameplayHudSnapshot;
+  f.menu.tick();
+  for (const key of ['score', 'positionSec', 'durationSec', 'combo', 'sign', 'level', 'feedback']) assert.ok(screen.view[key] == null, `${key} stays unavailable when the public method is missing`);
+  assert.equal(c.game.hostedXrHudVisible, false); assert.equal(c.round5Host.active, true);
+});
+
+for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} initial native countdown is visible Between with no fabricated timer or outgoing result`, () => {
+  const f = fixture(), c = f.context, run = runFixture(f, xr);
+  c.flatUi.session = { session: { state: 'countdown' }, countdown: { state: 'three', value: 3 } };
+  c.probe.mountFlatGameplay(run);
+  assert.equal(c.round5Host.route, 'between'); assert.equal(c.game.hostedXrHudVisible, false);
+  assert.equal(c.flatUi.view.remainingSec, 3); assert.equal(c.flatUi.view.nextReady, false, 'no public Start-now action');
+  assert.equal(c.flatUi.view.nextSong.title, 'Real song'); assert.equal(c.flatUi.view.nextSongIndex, 0);
+  for (const key of ['lastSong', 'outgoingSummary', 'progressPercent', 'minutesSoFar', 'movesLastSong', 'caloriesEstimate']) assert.ok(c.flatUi.view[key] == null, key);
+  for (let i = 0; i < 20; i++) f.menu.tick();
+  assert.equal(c.flatUi.view.remainingSec, 3, 'only native countdown events may advance the number');
+  c.probe.syncFlatGameplay({ session: { state: 'countdown' }, countdown: { state: 'one', value: 1 } });
+  assert.equal(c.flatUi.view.remainingSec, 1);
+  c.probe.syncFlatGameplay({ session: { state: 'playing' } });
+  assert.equal(c.round5Host.route, 'playing'); assert.equal(run.songs.length, 0);
+});
+
+function navigationFixture(xr) {
+  const f = fixture(), c = f.context;
+  c.game.hostedAdvance = true;
+  c.game.endHostedPlay = async reason => { f.calls.push(['end-hosted', reason]); };
+  c.game.resume = async () => { throw new Error('navigation must not auto-resume the outgoing song'); };
+  const run = runFixture(f, xr), prior = { id: 'prior', songName: 'Completed prior' }, next = { id: 'next', songName: 'Actual next' };
+  run.queue = [prior, run.map, next]; run.position = 1;
+  const history = Object.freeze({ index: 0, map: prior, end: 'completed', score: 987, hits: 7 });
+  run.songs.push(history);
+  c.probe.mountFlatGameplay(run);
+  c.probe.syncFlatGameplay({ session: { state: 'paused_manual' } });
+  return { ...f, run, history, next };
+}
+
+for (const xr of [false, true]) for (const action of ['restart', 'nextSong']) test(`${xr ? 'XR' : 'flat'} actual Pause ${action} single-flights native stop, preserves prior history and SAME immutable recipe`, async () => {
+  const f = navigationFixture(xr), c = f.context, { run, history } = f, recipe = run.recipe, oldMap = run.map;
+  let finish;
+  c.game.endHostedPlay = reason => new Promise(resolve => { f.calls.push(['end-hosted', reason]); finish = resolve; });
+  let cancelled = 0;
+  run.preparation = { status: 'loading', operation: { cancel() { cancelled++; } } };
+  const actions = gameplayActions(f, 'paused');
+  assert.equal(typeof actions[action], 'function');
+  if (action === 'nextSong') assert.equal(c.flatUi.view.canNextSong, true);
+  actions[action]();
+  assert.equal(f.calls.filter(v => v[0] === 'end-hosted').length, 0, 'a stale Pause action cannot replace preparation');
+  assert.equal(cancelled, 0);
+  run.preparation = null;
+  actions[action](); actions[action]();
+  assert.equal(f.calls.filter(v => v[0] === 'end-hosted').length, 1); assert.equal(cancelled, 0);
+  assert.equal(f.calls.filter(v => v[0] === 'next-clear').length, 1);
+  assert.equal(f.calls.filter(v => v[0] === 'play-song').length, 0);
+  assert.equal(run.exiting, true);
+  const view = c.flatUi.view;
+  c.probe.syncFlatGameplay({ session: { state: 'completed' }, scorePartitions: [{ score: 1000000 }] });
+  assert.equal(c.flatUi.view, view, 'native events while exiting cannot replace the navigation owner');
+  finish(); await flush();
+  const plays = f.calls.filter(v => v[0] === 'play-song'); assert.equal(plays.length, 1);
+  assert.equal(plays[0][1], run); assert.equal(plays[0][2], action === 'restart' ? oldMap : f.next);
+  assert.equal(plays[0][3], recipe); assert.equal(run.recipe, recipe); assert.ok(Object.isFrozen(recipe));
+  assert.equal(run.position, action === 'restart' ? 1 : 2);
+  assert.deepEqual(run.songs, [history], 'no erased prior result or invented skipped/completed score');
+});
+
+for (const stale of ['run', 'map']) test(`navigation completion cannot launch playback after ${stale} replacement`, async () => {
+  const f = navigationFixture(false), c = f.context;
+  let finish; c.game.endHostedPlay = () => new Promise(resolve => { finish = resolve; });
+  gameplayActions(f, 'paused').nextSong();
+  if (stale === 'run') c.state.run = { ...f.run };
+  else f.run.map = { id: 'replacement-map' };
+  finish(); await flush();
+  assert.equal(f.calls.filter(v => v[0] === 'play-song').length, 0);
+  assert.equal(f.run.position, 1); assert.deepEqual(f.run.songs, [f.history]);
+});
+
+test('native stop rejection preserves current map/history, clears single-flight and never auto-resumes', async () => {
+  const f = navigationFixture(false), c = f.context, map = f.run.map, recipe = f.run.recipe;
+  c.game.endHostedPlay = async () => { throw new Error('native stop rejected'); };
+  gameplayActions(f, 'paused').restart(); await flush();
+  assert.equal(f.run.map, map); assert.equal(f.run.position, 1); assert.equal(f.run.recipe, recipe);
+  assert.deepEqual(f.run.songs, [f.history]); assert.equal(f.run.exiting, false); assert.equal(c.flatUi.busy, false);
+  assert.equal(f.calls.filter(v => v[0] === 'play-song').length, 0);
+  assert.ok(f.calls.some(v => v[0] === 'say' && /Could not/.test(v[1])));
+});
+
+for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} actual preparation Skip cancels once and routes the next native countdown through Between`, async () => {
+  const f = navigationFixture(xr), c = f.context, recipe = f.run.recipe;
+  let cancelled = 0;
+  f.run.preparation = { status: 'loading', dirty: true, phase: 'Downloading', loadedBytes: 50, totalBytes: 100,
+    operation: { cancel() { cancelled++; } } };
+  c.probe.refreshSongPreparation();
+  assert.equal(c.round5Host.route, 'between'); assert.equal(c.flatUi.view.canSkip, true);
+  assert.equal(c.flatUi.view.loadingPhase, 'Downloading'); assert.equal(c.flatUi.view.loadedBytes, 50);
+  assert.equal(c.flatUi.view.progressPercent, undefined, 'download byte ratio is not whole-operation percent');
+  assert.equal(c.flatUi.view.remainingSec, undefined, 'loading has no fabricated countdown');
+  await c.probe.skipPreparingSong();
+  assert.equal(cancelled, 1); assert.equal(f.run.map, f.next); assert.equal(f.run.recipe, recipe);
+  assert.deepEqual(f.run.songs, [f.history]);
+  f.run.preparation = null;
+  c.flatUi.session = { session: { state: 'countdown' }, countdown: { state: 'three', value: 3 } };
+  c.probe.mountFlatGameplay(f.run);
+  assert.equal(c.round5Host.route, 'between'); assert.equal(c.flatUi.view.remainingSec, 3);
+  assert.equal(c.flatUi.view.nextSong.title, 'Actual next');
+  assert.notEqual(c.flatUi.view.lastSong?.title, 'Real song', 'skipped current song has no invented completed summary');
+});
+
+test('actual preparing Exit single-flights native stop and cancellation without synthesizing a score', async () => {
+  const f = navigationFixture(false), c = f.context;
+  c.game.graph = { gameplay: { getSnapshot() { return { scorePartitions: [{ score: 123 }] }; } } };
+  let finish, cancelled = 0;
+  c.game.endHostedPlay = () => new Promise(resolve => { f.calls.push(['end-hosted']); finish = resolve; });
+  f.run.preparation = { operation: { cancel() { cancelled++; } } };
+  const first = c.probe.exitActiveWorkout(), duplicate = c.probe.exitActiveWorkout();
+  assert.equal(f.calls.filter(v => v[0] === 'end-hosted').length, 1); assert.equal(cancelled, 1);
+  finish(); await Promise.all([first, duplicate]);
+  assert.equal(f.calls.filter(v => v[0] === 'back-to-menu').length, 1);
+  assert.equal(f.calls.filter(v => v[0] === 'song-ended').length, 0);
+  assert.deepEqual(f.run.songs, [f.history]);
+});
+
+test('XR navigation without public hostedAdvance remains unavailable even with a real stop method and next song', async () => {
+  const f = navigationFixture(true), c = f.context;
+  c.game.hostedAdvance = false;
+  c.probe.showFlatGameplay('playing', c.probe.flatGameView());
+  c.probe.syncFlatGameplay({ session: { state: 'paused_manual' } });
+  const actions = gameplayActions(f, 'paused');
+  assert.equal(c.flatUi.view.canNextSong, false);
+  assert.equal(actions.restart, undefined); assert.equal(actions.nextSong, undefined);
+  await c.probe.flatGameCommand('restart'); await c.probe.flatGameCommand('nextSong');
+  assert.equal(f.calls.some(v => ['end-hosted', 'play-song', 'camera'].includes(v[0])), false);
+});
+
+test('Pause missing real native actions and last-song Next remain honestly unavailable', async () => {
+  const f = fixture(), c = f.context;
+  c.game.forceCalibrate = () => { throw new Error('camera recovery is not return-to-Pause recalibration'); };
+  runFixture(f); c.probe.syncFlatGameplay({ session: { state: 'paused_manual' } });
+  const actions = gameplayActions(f, 'paused');
+  assert.equal(c.flatUi.view.canNextSong, false); assert.equal(c.flatUi.view.canRecalibrate, false);
+  assert.equal(actions.nextSong, undefined); assert.equal(actions.restart, undefined); assert.equal(actions.recalibrate, undefined);
+  await c.probe.flatGameCommand('restart'); await c.probe.flatGameCommand('nextSong');
+  assert.equal(f.calls.filter(v => v[0] === 'play-song').length, 0);
+});
+
+test('registered actual onboarding routes retain one shared kit and retire it before an unported route',()=>{
+  const menu=menuFixture(),shared=[],legacy=[],screens=[];
+  const host=createRound5Host({menu,pc:{},sharedRoutes:['home','preview',...ONBOARDING_V2_ROUTES],
+    makeSharedKit(){const kit=kitFixture();shared.push(kit);return kit;},
+    makeKit(){const kit=kitFixture();legacy.push(kit);return kit;}});
+  const build=kit=>{
+    const p=kit.add({kind:'panel',key:'host-lifetime-only'}),screen={parts:[p],removed:0,
+      remove(){this.removed++;kit.remove(p);},reveal(){},update(){}};screens.push(screen);return screen;
+  };
+  for(const route of ['setup','setup-webcam','setup-vr','birthday','handle','rights','home','preview']){
+    host.show(route,build);assert.equal(host.route,route);assert.equal(host.kit,shared[0]);
+    assert.equal(shared.length,1);assert.equal(legacy.length,0);assert.equal(menu.stock.root.enabled,false);
+  }
+  assert.ok(screens.slice(0,-1).every(s=>s.removed===1));assert.equal(shared[0].disposals,0);
+  host.show('settings',build);assert.equal(shared[0].disposals,1);assert.equal(legacy.length,1);
+  host.show('setup-webcam',build);assert.equal(legacy[0].disposals,1);assert.equal(shared.length,2);
+  host.suspend();assert.equal(menu.stock.root.enabled,true);assert.equal(menu.extra.disabled,false);
+  host.dispose();assert.equal(shared[1].disposals,1);assert.equal(menu.updates.size,0);
+});
+
+test('unbound onboarding stays on the old supplier until the owner installs its real renderer binding',()=>{
+  const menu=menuFixture(),legacy=kitFixture(),shared=kitFixture();
+  const host=createRound5Host({menu,pc:{},makeKit:()=>legacy,makeSharedKit:()=>shared});
+  host.show('setup',()=>({remove(){},reveal(){},update(){}}));
+  assert.equal(host.kit,legacy,'constructor opt-in prevents an old renderer inside a common frame');
+  host.dispose();assert.equal(legacy.disposals,1);assert.equal(shared.disposals,0);
 });
 
 function installDevice(f) {
   const c = f.context, pending = [];
   c.deviceFlow = { signal: null, start: null, polls: [], result: null };
-  c.auth.device = {}; c.auth.deviceSignedIn = async () => { f.calls.push(['device-approved']); };
+  c.auth.device = {}; c.auth.deviceSignedIn = async () => { f.calls.push(['device-approved']); c.auth.athlete = { athleteId: 'actual-approved-fixture' }; };
   c.applyAthlete = async () => {}; c.tierLabel = () => 'Free';
   c.runDeviceSignIn = (options) => new Promise((resolve) => pending.push({ options, resolve }));
   const start = source.indexOf('async function startDeviceSignIn()');
@@ -422,4 +909,338 @@ test('device presenter uses display-only actual controller values; pending/cance
   assert.equal(c.vertical.device.status, 'expired'); assert.equal(part('signin-new-code').disabled, false);
   const third = c.deviceProbe.startDeviceSignIn(); pending[2].resolve('approved'); await third;
   assert.equal(c.round5Host.route, 'settings'); assert.equal(f.calls.filter(([k]) => k === 'device-approved').length, 1);
+});
+
+test('actual Settings/Account/Options bindings pass real identity/intents and return before legacy chrome', () => {
+  const f = fixture(), c = f.context;
+  c.auth.athlete = { athleteId: 'source-athlete', friends: { handle: 'ActualAthlete#1234' } };
+  c.vertical.error = 'Unrelated playlist error';
+  for (const route of ['settings', 'account', 'options']) {
+    const supplied = route === 'account' ? { signedIn: true, rows: [{ id: 'download-data', label: 'Download my data' }] } : null;
+    c.probe.showRound5(route, supplied);
+    const call = f.calls.findLast(v => v[0] === route + '-v2-render'), view = call[1], actions = call[2];
+    assert.equal(view.signedIn, true); assert.equal(view.paid, true);
+    assert.equal(view.handle, 'ActualAthlete#1234'); assert.equal(view.tierLabel, 'Premium');
+    for (const key of ['account-chip', 'strip-fullscreen', 'strip-settings']) assert.equal(f.part(key), undefined);
+    for (const name of ['home', 'search', 'library', 'friends', 'account', 'settings', 'calibrate', 'fullscreen']) assert.equal(typeof actions[name], 'function');
+    if (route === 'settings') {
+      assert.ok(view.groups.some(v => v.id === 'privacy')); assert.equal(view.error, undefined);
+      const themeEntry = view.groups.find(v => v.id === 'theme');
+      assert.equal(themeEntry.label, 'Theme'); assert.notEqual(themeEntry.icon, 'crown'); assert.ok(!themeEntry.locked);
+    }
+    if (route === 'account') { assert.equal(view.rows[0].id, 'download-data'); assert.equal(view.error, undefined); }
+  }
+  c.probe.refreshRound5();
+  const updated = f.calls.findLast(v => v[0] === 'options-v2-update')[1];
+  assert.equal(updated.handle, 'ActualAthlete#1234'); assert.equal(updated.tierLabel, 'Premium');
+  c.auth.athlete = null; c.probe.showRound5('settings');
+  assert.equal(f.calls.findLast(v => v[0] === 'settings-v2-render')[1].groups.some(v => v.id === 'privacy'), false);
+});
+
+test('real async Account snapshots and every patch receive current metadata; native reframe retains actual rows', async () => {
+  const f = fixture(), c = f.context;
+  c.auth.athlete = { athleteId: 'source-athlete', ageRequired: false, friends: { handle: 'ActualAthlete#1234', ageBand: 'adult' } };
+  c.auth.api = { friends: { async me() { return { handle: 'ActualAthlete#1234', code: 'SYNTHETIC', ageBand: 'adult' }; } } };
+  const account = source.slice(source.indexOf('async function showAccountPlace()'), source.indexOf('function saveAccountJson('));
+  vm.runInContext(`${account}\nthis.accountProbe = {showAccountPlace,updateAccountDataView};`, c);
+  c.vertical.error = 'Unrelated playlist error';
+  const pending = c.accountProbe.showAccountPlace();
+  assert.equal(f.calls.findLast(v => v[0] === 'account-v2-render')[1].saving, true);
+  await pending;
+  for (const id of ['download-data', 'delete-account', 'sms']) assert.ok(c.vertical.account.rows.some(v => v.id === id));
+  c.accountProbe.updateAccountDataView({ saving: true, error: 'Actual export failure' });
+  c.accountProbe.updateAccountDataView({ saving: false, rows: [{ id: 'delete-confirm', label: 'Delete my account' }, { id: 'delete-cancel', label: 'Keep my account' }] });
+  const updates = f.calls.filter(v => v[0] === 'account-v2-update').map(v => v[1]);
+  assert.equal(updates.length, 3);
+  for (const view of updates) { assert.equal(view.signedIn, true); assert.equal(view.paid, true); assert.equal(view.handle, 'ActualAthlete#1234'); assert.equal(view.tierLabel, 'Premium'); }
+  assert.equal(updates[0].error, undefined); assert.equal(updates[1].error, 'Actual export failure');
+  c.framingRefresh();
+  const reframed = f.calls.findLast(v => v[0] === 'account-v2-render')[1];
+  assert.equal(reframed.rows[0].id, 'delete-confirm'); assert.equal(reframed.error, 'Actual export failure');
+  assert.equal(c.round5Host.route, 'account'); assert.equal(c.calibrationUi.native.fresh, true);
+});
+
+test('activated More/Privacy/Themes retain the same shared factory/framing', () => {
+  const menu = menuFixture(), legacy = [], shared = [];
+  const factory = into => () => { const kit = kitFixture(); into.push(kit); return kit; };
+  const host = createRound5Host({ menu, pc: {}, makeKit: factory(legacy), makeSharedKit: factory(shared) });
+  const build = () => ({ parts: [], update() {}, remove() {}, reveal() {} });
+  host.show('library', build);
+  for (const route of ['more', 'privacy', 'settings', 'account', 'options']) { host.show(route, build); assert.equal(host.kit, shared[0]); }
+  assert.equal(legacy.length, 1); assert.equal(legacy[0].disposals, 1); assert.equal(shared.length, 1);
+  host.show('themes', build); assert.equal(host.kit, shared[0]); assert.equal(shared[0].disposals, 0); assert.equal(legacy.length, 1);
+  const framing = readFileSync(new URL('../src/integration/home-kit.js', import.meta.url), 'utf8');
+  assert.match(framing, /framedScreens: new Set\(\['home', 'preview', 'search', 'settings', 'account', 'options', 'more', 'privacy', 'themes', \.\.\.ONBOARDING_V2_ROUTES\]\)/);
+  const routes = source.match(/sharedRoutes: \[([^\]]+)\]/)?.[1];
+  assert.ok(routes);
+  for (const route of ['home', 'preview', 'search', 'settings', 'account', 'options', 'more', 'privacy', 'themes', 'playing', 'paused', 'between']) assert.ok(routes.includes(`"${route}"`), `shared route ${route}`);
+  assert.ok(routes.includes('...ONBOARDING_V2_ROUTES'));
+  assert.match(source, /import \{ renderMoreV2, renderPrivacyV2, renderThemesV2 \} from "\.\/utilities-v2\.js"/);
+  assert.match(source, /import \{ createTextEntry, setTheme, themeList \} from "@aerobeat\/web-ui\/menu-kit"/);
+  host.dispose();
+});
+
+test('actual More preserves identity/navigation and only Settings/Library native intents without old chrome', () => {
+  const f = fixture(), c = f.context;
+  c.auth.athlete = { friends: { handle: 'ActualAthlete#1234' } };
+  c.probe.showRound5('more'); const call = f.calls.findLast(v => v[0] === 'more-v2-render');
+  assert.equal(call[1].signedIn, true); assert.equal(call[1].paid, true); assert.equal(call[1].handle, 'ActualAthlete#1234');
+  assert.equal(call[1].tierLabel, 'Premium'); assert.equal(c.round5Host.kit, f.kit);
+  for (const key of ['account-chip', 'strip-fullscreen', 'strip-settings']) assert.equal(f.part(key), undefined);
+  for (const key of ['home', 'search', 'library', 'friends', 'settings', 'account', 'calibrate', 'fullscreen', 'back']) assert.equal(typeof call[2][key], 'function');
+  f.part('more-settings').onSelect(); assert.equal(c.round5Host.route, 'settings');
+  c.probe.showRound5('more'); f.part('more-library').onSelect(); assert.equal(c.round5Host.active, false); assert.equal(f.menu.screen.id, 'library');
+  assert.equal(f.calls.some(v => v[0] === 'privacy-api' || v[0] === 'capture-opt-out' || v[0] === 'body-calibration'), false);
+});
+
+test('actual Settings destination opens shared Privacy from actual two-row native place, never Friends privacy', async () => {
+  const f = fixture(), c = f.context;
+  c.auth.athlete = { ageRequired: false, friends: { handle: 'ActualAthlete#1234' } };
+  c.probe.showRound5('settings');
+  f.calls.findLast(v => v[0] === 'settings-v2-render')[2].select('privacy'); await flush();
+  assert.equal(c.round5Host.route, 'privacy'); assert.equal(c.round5Host.kit, f.kit);
+  const call = f.calls.findLast(v => v[0] === 'privacy-v2-render'), view = call[1];
+  assert.equal(view.signedIn, true); assert.equal(view.paid, true); assert.equal(view.handle, 'ActualAthlete#1234');
+  assert.deepEqual(Array.from(view.rows, row => row.id), ['capture', 'region']);
+  assert.equal(view.rows[0].label, 'Share my play data'); assert.equal(view.rows[1].label, 'Show my country');
+  assert.equal(view.rows[0].on, true); assert.equal(view.rows[1].on, true);
+  assert.equal(f.menu.places.get('privacy').items[2].action, 'friends', 'native place retains its separately owned real Friends destination');
+  for (const key of ['account-chip', 'strip-fullscreen', 'strip-settings']) assert.equal(f.part(key), undefined);
+  assert.equal(f.calls.some(v => v[0] === 'privacy-api' || v[0] === 'capture-opt-out'), false, 'opening Privacy performs no save');
+  call[2].back(); assert.equal(c.round5Host.route, 'settings');
+  c.probe.leaveRound5(); f.menu.goTo({ id: 'privacy' }); f.menu.tick(); assert.equal(c.round5Host.route, 'privacy', 'native reentry also selects shared destination');
+});
+
+test('actual Privacy async capture/setPlace and region handlers keep complete current native view through refresh/reframe', async () => {
+  const f = fixture(), c = f.context;
+  c.auth.athlete = { friends: { handle: 'ActualAthlete#1234' } }; c.probe.showRound5('privacy');
+  let finishCapture, finishPlace;
+  c.game.captureSettings.setOptedOut = value => new Promise(resolve => {
+    f.calls.push(['capture-opt-out', value]); finishCapture = () => { c.game.captureSettings.optedOut = value; resolve(); };
+  });
+  const actions = f.calls.findLast(v => v[0] === 'privacy-v2-render')[2], pending = actions.select('capture');
+  let view = f.calls.findLast(v => v[0] === 'privacy-v2-update')[1];
+  assert.equal(view.saving, true); assert.equal(view.rows[0].on, true, 'pending request never optimistically changes actual opt-out');
+  await actions.select('region'); assert.equal(f.calls.filter(v => v[0] === 'privacy-api').length, 0, 'one native privacy save at a time');
+  c.framingRefresh(); view = f.calls.findLast(v => v[0] === 'privacy-v2-render')[1];
+  assert.equal(view.saving, true); assert.equal(view.handle, 'ActualAthlete#1234'); assert.equal(view.rows[0].on, true);
+  for (const xr of [true, false]) {
+    f.menu.changeXr(xr); view = f.calls.findLast(v => v[0] === 'privacy-v2-render')[1];
+    assert.equal(view.saving, true); assert.equal(view.rows[0].on, true); assert.equal(view.rows[1].on, true);
+    assert.equal(view.handle, 'ActualAthlete#1234'); assert.equal(c.round5Host.kit, f.kit);
+  }
+  f.menu.beforeSetPlace = () => new Promise(resolve => { finishPlace = resolve; });
+  finishCapture(); await flush(); assert.equal(typeof finishPlace, 'function');
+  c.probe.refreshRound5(); view = f.calls.findLast(v => v[0] === 'privacy-v2-update')[1];
+  assert.equal(view.saving, true); assert.equal(view.rows[0].on, false, 'actual persisted native value can refresh while native setPlace is pending');
+  finishPlace(); await pending; f.menu.beforeSetPlace = null;
+  view = f.calls.findLast(v => v[0] === 'privacy-v2-update')[1];
+  assert.equal(view.saving, false); assert.equal(view.rows[0].on, false); assert.equal(view.rows[1].on, true);
+  assert.equal(view.paid, true); assert.equal(view.tierLabel, 'Premium'); assert.equal(c.round5Host.route, 'privacy');
+  const capture = f.calls.find(v => v[0] === 'capture-opt-out'); assert.equal(capture[1], true);
+  await f.calls.findLast(v => v[0] === 'privacy-v2-render')[2].select('region');
+  const api = f.calls.find(v => v[0] === 'privacy-api');
+  assert.equal(api[1], '/v1/me/prefs'); assert.equal(api[2].method, 'PUT'); assert.equal(api[2].body.regionOptOut, true);
+  view = f.calls.findLast(v => v[0] === 'privacy-v2-update')[1]; assert.equal(view.rows[1].on, false); assert.equal(view.saving, false);
+  c.framingRefresh(); view = f.calls.findLast(v => v[0] === 'privacy-v2-render')[1]; assert.equal(view.rows[0].on, false); assert.equal(view.rows[1].on, false);
+  assert.equal(c.calibrationUi.native.fresh, true); assert.equal(c.calibrationUi.complete, true);
+  assert.equal(f.calls.some(v => v[0] === 'body-calibration' || v[0] === 'play'), false);
+});
+
+test('actual Privacy failed native save retains old values; completion after route exit never steals current screen', async () => {
+  const f = fixture(), c = f.context;
+  c.probe.showRound5('privacy'); let complete;
+  c.auth.api.request = (path, options) => new Promise((resolve, reject) => { f.calls.push(['privacy-api', path, options]); complete = () => reject(new Error('Native preference failed')); });
+  const pending = f.calls.findLast(v => v[0] === 'privacy-v2-render')[2].select('region');
+  c.probe.showRound5('more'); complete(); await pending;
+  assert.equal(c.round5Host.route, 'more'); assert.equal(c.state.prefs.regionOptOut, false); assert.equal(c.vertical.privacySaving, false);
+  c.probe.showRound5('privacy'); const view = f.calls.findLast(v => v[0] === 'privacy-v2-render')[1];
+  assert.equal(view.rows[1].on, true); assert.equal(view.saving, false);
+  assert.ok(f.calls.some(v => v[0] === 'say' && /Could not change the country setting/.test(v[1])));
+});
+
+test('Themes: four real catalog worlds via the existing picker/world switch; admin variants only for genuine admin tier', async () => {
+  const storage = new Map();
+  const { context: c, calls, menu } = fixture();
+  c.pickerStorage = () => ({ getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) });
+  const bases = ['frutiger-aqua', 'winter-holidays', 'new-years', 'frutiger-aero'];
+  const ids = () => c.probe.themesView().rows.map(row => row.id);
+  // Every tier can browse the four published worlds; only Switch is paid.
+  assert.deepEqual(ids(), bases);
+  assert.ok(c.probe.themesView().rows.every(row => row.locked === false && !row.adminOnly));
+  for (const tier of [null, 'free']) {
+    c.state.athleteTier = tier;
+    assert.deepEqual(ids(), bases);
+    assert.ok(c.probe.themesView().rows.every(row => row.locked === false && row.sub === ''));
+    assert.equal(c.probe.themesView().switchLocked, true);
+    await c.probe.selectThemeRow('new-years');
+    assert.match(c.probe.themesView().error, /Switching themes.*Premium/);
+    await c.probe.selectThemeRow('frutiger-aqua');
+    assert.match(c.probe.themesView().error, /Switching themes.*Premium/, 'same-base actions cannot bypass the paid Switch guard');
+    assert.equal(calls.some(call => call[0] === 'world'), false, `${tier}: no world switch or grant`);
+    assert.equal(storage.size, 0);
+  }
+  // Seasonal previews are the real catalog URLs, not demo art.
+  c.state.athleteTier = 'paid';
+  assert.equal(c.probe.themesView().rows.find(row => row.id === 'winter-holidays').previewImage, 'theme-previews/winter-holidays.webp');
+  // Settings opens the shared Themes route, rendered by the common utility module.
+  c.probe.showRound5('themes');
+  assert.equal(c.round5Host.route, 'themes');
+  const rendered = calls.findLast(call => call[0] === 'themes-v2-render');
+  assert.deepEqual(rendered[1].rows.map(row => row.id), bases);
+  // A base switch: existing picker storage plus the existing world switcher, once.
+  await c.probe.selectThemeRow('winter-holidays');
+  assert.deepEqual(calls.filter(call => call[0] === 'world'), [['world', 'winter-holidays']]);
+  assert.equal(storage.get('aerobeat.athleteThemeId'), 'winter-holidays');
+  assert.equal(c.probe.themesView().currentId, 'winter-holidays');
+  // Paid cannot apply an admin style even by id.
+  await c.probe.selectThemeRow('winter-holidays--peppermint');
+  assert.equal(c.probe.themesView().currentId, 'winter-holidays');
+  // Genuine admin: variants appear (mapped by public baseId); same-base style never rebuilds the world.
+  c.state.athleteTier = 'admin';
+  const admin = c.probe.themesView().rows;
+  assert.equal(admin.length, themeList().length);
+  assert.ok(admin.filter(row => row.adminOnly).every(row => bases.includes(row.baseId) && row.locked === false));
+  await c.probe.selectThemeRow('winter-holidays--peppermint');
+  assert.equal(calls.filter(call => call[0] === 'world').length, 1, 'same-base variant restyles only');
+  assert.equal(c.probe.themesView().currentId, 'winter-holidays--peppermint');
+  assert.equal(storage.get('aerobeat.athleteThemeId'), 'winter-holidays', 'only the base world is persisted');
+  // A cross-base variant: one existing world switch, then the public style on the new world.
+  await c.probe.selectThemeRow('frutiger-aero--aero-aurora');
+  assert.deepEqual(calls.filter(call => call[0] === 'world').map(call => call[1]), ['winter-holidays', 'frutiger-aero']);
+  assert.equal(c.probe.themesView().currentId, 'frutiger-aero--aero-aurora');
+  assert.equal(storage.get('aerobeat.athleteThemeId'), 'frutiger-aero');
+  // Losing the real admin tier withdraws the variant at once; the base world stays.
+  c.state.athleteTier = 'paid'; c.probe.syncKitTheme();
+  assert.equal(c.probe.themesView().currentId, 'frutiger-aero');
+  assert.deepEqual(ids(), bases);
+  // VR: no world swap from Themes (the fade-to-black swap seam is unchanged); a same-base style is allowed.
+  c.state.athleteTier = 'admin'; menu.xr.active = true;
+  await c.probe.selectThemeRow('new-years');
+  assert.equal(calls.filter(call => call[0] === 'world').length, 2);
+  assert.match(c.probe.themesView().error, /Leave VR/);
+  await c.probe.selectThemeRow('frutiger-aero--chrome-cobalt');
+  assert.equal(c.probe.themesView().currentId, 'frutiger-aero--chrome-cobalt');
+  menu.xr.active = false; setTheme('frutiger-aqua');
+});
+
+test('Themes source binding: four registered default imports, shared route, Settings entry and no legacy theme place', () => {
+  for (const [name, id] of [['frutigerAqua', 'theme-frutiger-aqua'], ['frutigerAero', 'theme-frutiger-aero'], ['winterHolidays', 'theme-winter-holidays'], ['newYears', 'theme-new-years']]) {
+    assert.match(source, new RegExp(`import ${name} from "@aerobeat/${id}";`));
+    assert.match(source, new RegExp(`registry\\.register\\(${name}\\);`));
+  }
+  assert.match(source, /if \(id === "theme"\) showRound5\("themes"\);/);
+  assert.doesNotMatch(source, /legacyPlace\("themes"\)|setPlace\("themes"/);
+  assert.match(source, /if \(xr \|\| menu\?\.xr\?\.active\) return;   \/\/ VR: no switch until the fade-to-black swap exists/);
+});
+
+// App intent/lifetime/persistence tests use explicit native boundary observations;
+// only body-calibration-facade.test.js exercises the actual native measured hold.
+function pausedCalibrationFixture(xr=false) {
+  const f=fixture(),c=f.context,calls=f.calls;
+  let native={source:xr?'xr':'webcam',status:'pending',fresh:false,tracking:false,calibrationId:null,measuredProfile:null};
+  const measured=xr?{version:1,units:'metres',armSpanM:1.6,shoulderHeightM:1.45,eyeToShoulderM:.25,spanMeasurement:'both'}:
+    {version:1,units:'projected_world',shoulderWidthWorldUnits:1.3,shoulderToWristWorldUnits:{left:1.8,right:1.9},padding:{left:.1,right:.1,top:.1,bottom:.1}};
+  Object.assign(c.game,{
+    canRequestPausedBodyCalibration:()=>true,
+    async requestPausedBodyCalibration(){calls.push(['paused-calibration-request']);return native;},
+    advancePausedBodyCalibration(){calls.push(['paused-calibration-tick']);return native;},
+    async cancelPausedBodyCalibration(){calls.push(['paused-calibration-cancel']);},
+    getBodyCalibrationSnapshot:()=>({...native}),captureBodyMetrics:()=>native.measuredProfile,
+    forceCalibrate(){assert.fail('camera recovery is not paused calibration');},
+    async resume(){assert.fail('recalibration must never resume');},
+  });
+  const run=runFixture(f,xr);
+  c.probe.syncFlatGameplay({session:{state:'paused_manual',timelinePositionMs:12340},scorePartitions:[{score:4321}]});
+  return Object.assign(f,{run,measured,setNative(patch){native={...native,...patch};},
+    complete(){native={source:xr?'xr':'webcam',status:'measured',fresh:true,tracking:true,calibrationId:'new-measured-native',measuredProfile:measured};}});
+}
+const pausedCalibrationActions=f=>f.calls.findLast(row=>row[0]==='onboarding-render')[3];
+
+for(const xr of [false,true])test(`${xr?'XR':'webcam'} Pause recalibration reuses common view, requires NEW/current measured completion and returns SAME Pause without Resume`,async()=>{
+  const f=pausedCalibrationFixture(xr),c=f.context,world=c.currentThemeId,run=f.run,prior=c.calibrationProfile.metrics();
+  assert.equal(c.flatUi.view.canRecalibrate,true);
+  const beforeCalls=f.calls.length;
+  gameplayActions(f,'paused').recalibrate();await flush();
+  assert.equal(c.round5Host.route,xr?'setup-vr':'setup-webcam');
+  assert.equal(f.calls.filter(row=>row[0]==='paused-calibration-request').length,1);
+  const view=f.calls.findLast(row=>row[0]==='onboarding-render')[2];
+  assert.equal(view.recalibrating,true);assert.equal(view.firstRun,false);assert.equal(view.continueEnabled,false);
+  for(const bad of [
+    {status:'restored',fresh:true,tracking:true,calibrationId:'cached',measuredProfile:f.measured},
+    {status:'measured',fresh:false,tracking:true},
+    {status:'measured',fresh:true,tracking:false},
+    {status:'measured',fresh:true,tracking:true,calibrationId:null},
+    {status:'measured',fresh:true,tracking:true,calibrationId:'new',measuredProfile:null},
+  ]){f.setNative(bad);f.menu.tick();await flush();assert.equal(c.round5Host.route,xr?'setup-vr':'setup-webcam');}
+  assert.deepEqual(c.calibrationProfile.metrics(),prior,'invalid/cached observations cannot replace persistence');
+  pausedCalibrationActions(f).continue?.();pausedCalibrationActions(f).enterVr?.();await flush();
+  assert.equal(c.flatUi.busy,true);
+  f.complete();f.menu.tick();await flush();f.menu.tick();await flush();
+  assert.equal(c.round5Host.route,'paused');assert.equal(c.flatUi.busy,false);assert.equal(c.flatUi.calibration,null);
+  assert.equal(c.state.run,run);assert.equal(c.state.run.map,run.map);assert.equal(c.currentThemeId,world);
+  assert.equal(c.flatUi.session.session.state,'paused_manual');assert.equal(c.flatUi.session.session.timelinePositionMs,12340);
+  assert.deepEqual(c.calibrationProfile.metrics().profiles[xr?'xr':'webcam'],f.measured);
+  assert.equal(f.calls.filter(row=>row[0]==='paused-calibration-cancel').length,1);
+  assert.equal(f.calls.slice(beforeCalls).some(row=>['world','play-song','camera','body-calibration','exit-vr'].includes(row[0])),false);
+});
+
+for(const xr of [false,true])test(`${xr?'XR':'webcam'} paused calibration Back and startup error return Pause without changing saved profile`,async()=>{
+  const f=pausedCalibrationFixture(xr),c=f.context,prior=c.calibrationProfile.metrics();
+  gameplayActions(f,'paused').recalibrate();await flush();
+  pausedCalibrationActions(f).back();await flush();
+  assert.equal(c.round5Host.route,'paused');assert.deepEqual(c.calibrationProfile.metrics(),prior);
+  c.game.requestPausedBodyCalibration=async()=>{throw new Error('native unavailable');};
+  gameplayActions(f,'paused').recalibrate();await flush();
+  assert.equal(c.round5Host.route,'paused');assert.equal(c.flatUi.busy,false);assert.deepEqual(c.calibrationProfile.metrics(),prior);
+  assert.ok(f.calls.some(row=>row[0]==='say'&&row[1].includes('native unavailable')));
+});
+
+for(const change of ['run','map','menu','host','exit','dispose','destroy'])test(`paused calibration late start/completion cannot affect ${change} replacement`,async()=>{
+  const f=pausedCalibrationFixture(true),c=f.context;let finish;
+  c.game.requestPausedBodyCalibration=()=>new Promise(resolve=>{finish=resolve;});
+  gameplayActions(f,'paused').recalibrate();const prior=c.calibrationProfile.metrics(),oldHost=c.round5Host;
+  if(change==='run')c.state.run={...f.run};
+  if(change==='map')f.run.map={...f.run.map};
+  if(change==='menu')c.menu=menuFixture();
+  if(change==='host')c.round5Host={active:false,update(){assert.fail('old flow touched replacement host');}};
+  if(change==='exit')f.run.exiting=true;
+  if(change==='dispose')oldHost.dispose();
+  if(change==='destroy')f.menu.destroy();
+  f.complete();finish();await flush();f.menu.tick();await flush();
+  assert.deepEqual(c.calibrationProfile.metrics(),prior,'stale start cannot persist or navigate');
+  assert.equal(f.calls.filter(row=>row[0]==='paused-v2-render').length,1,'never rebuilds old Pause after owner change/disposal');
+});
+
+test('paused persistence delay waits for same current native generation; rejection returns Pause honestly',async()=>{
+  const f=pausedCalibrationFixture(),c=f.context;let save;
+  c.calibrationProfile.saveMeasured=()=>new Promise(resolve=>{save=resolve;});
+  gameplayActions(f,'paused').recalibrate();await flush();f.complete();f.menu.tick();await flush();
+  f.setNative({fresh:false,tracking:false});save();await flush();f.menu.tick();await flush();
+  assert.equal(c.round5Host.route,'setup-webcam','network completion cannot substitute for current native tracking');
+  f.setNative({fresh:true,tracking:true});f.menu.tick();await flush();assert.equal(c.round5Host.route,'paused');
+  c.calibrationProfile.saveMeasured=async()=>{throw new Error('storage unavailable');};
+  gameplayActions(f,'paused').recalibrate();await flush();f.complete();f.menu.tick();await flush();
+  assert.equal(c.round5Host.route,'paused');assert.equal(c.flatUi.busy,false);
+  assert.ok(f.calls.some(row=>row[0]==='say'&&row[1].includes('storage unavailable')));
+});
+
+test('XR same-request measured candidate may finish only on genuine current recovery after save',async()=>{
+  const f=pausedCalibrationFixture(true),c=f.context;let save;
+  c.calibrationProfile.saveMeasured=()=>new Promise(resolve=>{save=resolve;});
+  gameplayActions(f,'paused').recalibrate();await flush();f.complete();f.menu.tick();await flush();
+  f.setNative({status:'pending',fresh:false,tracking:false,calibrationId:null});save();await flush();f.menu.tick();
+  assert.equal(c.round5Host.route,'setup-vr');
+  f.setNative({status:'restored',fresh:true,tracking:true,calibrationId:'current-recovered-native'});f.menu.tick();await flush();
+  assert.equal(c.round5Host.route,'paused');assert.equal(c.state.run,f.run);
+});
+
+test('late save completion cannot navigate or unbusy a new run after paused calibration exit',async()=>{
+  const f=pausedCalibrationFixture(),c=f.context;let save;
+  c.calibrationProfile.saveMeasured=()=>new Promise(resolve=>{save=resolve;});
+  gameplayActions(f,'paused').recalibrate();await flush();f.complete();f.menu.tick();await flush();
+  c.state.run={...f.run};c.flatUi.busy=true;
+  f.menu.tick();await flush();save();await flush();
+  assert.equal(c.flatUi.busy,true,'new run preparation remains owned by new run');
+  assert.equal(f.calls.filter(row=>row[0]==='paused-v2-render').length,1);
 });

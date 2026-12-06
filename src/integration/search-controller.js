@@ -1,0 +1,138 @@
+// @ts-check
+
+/** @typedef {import('@aerobeat/web-vendor-beatsaver').AeroBeatSaverVendorService} Vendor */
+/** @typedef {Awaited<ReturnType<Vendor['getMapById']>>} MapRecord */
+/** @typedef {Readonly<{query:string, tags:readonly string[], order:string, page:number, pages:number, total:number|null, results:readonly MapRecord[], selected:MapRecord|null, versionHash:string|null, loading:boolean, error:string, canNext:boolean, canPrevious:boolean}>} SearchSnapshot */
+/** @typedef {{provider:'beatsaver', mapId:string, versionHash:string, map:MapRecord, version:MapRecord['versions'][number]}} Selection */
+
+const ORDERS = new Set(['Relevance', 'Latest', 'Rating', 'Curated', 'Random', 'Duration']);
+
+/**
+ * Inject Root's normal graph.vendor. This controller only reads provider metadata;
+ * explicit select() is the sole handoff to the host. Pages are zero-based.
+ * No requests or initial notification occur until an action is taken.
+ * @param {{vendor:Vendor, onSelect?:(selection:Selection)=>unknown, onChange?:(snapshot:SearchSnapshot)=>void}} options
+ */
+export function createSearchController({ vendor, onSelect, onChange }) {
+  /** @type {SearchSnapshot} */
+  let state = Object.freeze({ query: '', tags: Object.freeze([]), order: 'Relevance', page: 0, pages: 0,
+    total: null, results: Object.freeze([]), selected: null, versionHash: null,
+    loading: false, error: '', canNext: false, canPrevious: false });
+  let disposed = false;
+  let searchGeneration = 0;
+  let detailGeneration = 0;
+  /** @type {AbortController|null} */
+  let searchAbort = null;
+  /** @type {AbortController|null} */
+  let detailAbort = null;
+
+  /** @param {Partial<SearchSnapshot>} patch */
+  function publish(patch) {
+    if (disposed) return;
+    const next = { ...state, ...patch };
+    next.loading = searchAbort !== null || detailAbort !== null;
+    next.canPrevious = next.page > 0;
+    next.canNext = next.pages > 0 && next.page + 1 < next.pages;
+    state = Object.freeze(next);
+    onChange?.(state);
+  }
+  function cancelDetail() {
+    detailGeneration += 1;
+    detailAbort?.abort();
+    detailAbort = null;
+  }
+  /** @param {unknown} error */
+  function message(error) { return error instanceof Error ? error.message : String(error); }
+
+  /** @param {string} query @param {string} order @param {number} page @param {readonly string[]} [tags] */
+  async function load(query, order, page, tags = state.tags) {
+    if (disposed) return;
+    const generation = ++searchGeneration;
+    searchAbort?.abort();
+    cancelDetail();
+    const abort = new AbortController();
+    searchAbort = abort;
+    publish({ query, tags, order, page, pages: 0, total: null, results: Object.freeze([]), selected: null, versionHash: null, error: '' });
+    try {
+      const collection = await vendor.searchMaps({ text: query, order, page, tags }, { signal: abort.signal });
+      if (disposed || generation !== searchGeneration) return;
+      searchAbort = null;
+      publish({ results: collection.maps, pages: collection.pages, total: collection.total });
+    } catch (error) {
+      if (disposed || generation !== searchGeneration) return;
+      searchAbort = null;
+      publish({ error: message(error) });
+    }
+  }
+
+  return {
+    get snapshot() { return state; },
+    /** @param {string} query */
+    search(query) { return load(String(query).trim().slice(0, 256), state.order, 0); },
+    /** Real provider tags, not local genre facets. @param {readonly string[]} tags */
+    setTags(tags) {
+      if (disposed) return Promise.resolve();
+      if (!Array.isArray(tags) || tags.some((tag) => typeof tag !== 'string')) throw new TypeError('Tags must be an array of strings');
+      const normalized = Object.freeze(tags.map((tag) => tag.trim().slice(0, 64)).filter(Boolean).slice(0, 16));
+      return load(state.query, state.order, 0, normalized);
+    },
+    /** @param {number} page */
+    setPage(page) {
+      if (disposed || !Number.isFinite(page)) return Promise.resolve();
+      const target = Math.max(0, Math.min(Math.trunc(page), Math.max(0, state.pages - 1)));
+      if (target === state.page) return Promise.resolve();
+      return load(state.query, state.order, target);
+    },
+    /** @param {string} order */
+    setOrder(order) {
+      if (disposed || !ORDERS.has(order) || order === state.order) return Promise.resolve();
+      return load(state.query, order, 0);
+    },
+    /** Fetch full detail, retaining the service's normalized map and versions verbatim. @param {string} mapId */
+    async highlight(mapId) {
+      if (disposed || searchAbort !== null) return;
+      cancelDetail();
+      const generation = detailGeneration;
+      const abort = new AbortController();
+      detailAbort = abort;
+      publish({ selected: null, versionHash: null, error: '' });
+      try {
+        const map = await vendor.getMapById(mapId, { signal: abort.signal });
+        if (disposed || generation !== detailGeneration) return;
+        detailAbort = null;
+        publish({ selected: map, versionHash: map.versions[0]?.hash ?? null });
+      } catch (error) {
+        if (disposed || generation !== detailGeneration) return;
+        detailAbort = null;
+        publish({ error: message(error) });
+      }
+    },
+    /** @param {string} hash */
+    selectVersion(hash) {
+      if (disposed || !state.selected) return;
+      const normalized = String(hash).trim().toLowerCase();
+      const version = state.selected.versions.find((item) => item.hash === normalized);
+      if (!version) { publish({ error: 'Requested BeatSaver version is unavailable' }); return; }
+      publish({ versionHash: version.hash, error: '' });
+    },
+    select() {
+      if (disposed || state.loading || state.error || !state.selected) return null;
+      const map = state.selected;
+      const version = map.versions.find((item) => item.hash === state.versionHash);
+      if (!version) return null;
+      /** @type {Selection} */
+      const selection = { provider: 'beatsaver', mapId: map.mapId, versionHash: version.hash, map, version };
+      onSelect?.(selection);
+      return selection;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      searchGeneration += 1;
+      searchAbort?.abort();
+      searchAbort = null;
+      cancelDetail();
+      state = Object.freeze({ ...state, loading: false });
+    }
+  };
+}

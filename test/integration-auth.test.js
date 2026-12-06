@@ -53,6 +53,7 @@ test("signed in (stored session): tier from /v1/me; the token goes on API calls"
   assert.equal(auth.tier, "paid");
   assert.equal(auth.signedIn, true);
   assert.deepEqual(f.calls, ["/v1/me auth"]);
+  assert.equal(auth.completedRedirect, false, "cached authentication is not a callback");
   await auth.tokenReady;
   await auth.signOut();
   assert.ok(f.calls.includes("signout"), "a stored Cognito session still uses hosted logout");
@@ -80,6 +81,7 @@ test("a sign-in redirect back to the registered page completes and keeps the pag
   const auth = createAuth({ location, history: { replaceState: (_d, _t, u) => { replaced.push(u); } }, fetch: f.fetchImpl, createSignIn: f.createSignIn });
   await auth.ready(1000);
   assert.ok(f.calls.includes("complete"));
+  assert.equal(auth.completedRedirect, true, "only successful callback exchange marks the redirect complete");
   assert.deepEqual(replaced, ["/review/integration/"]);
   assert.equal(auth.tier, "paid");
 });
@@ -94,4 +96,13 @@ test("sign-in from an unregistered page sends its return path for the /auth/call
   const b = createAuth({ location: reg.location, history: reg.history, fetch: reg.fetchImpl, createSignIn: reg.createSignIn });
   await b.signIn();
   assert.ok(reg.calls.some((c) => c.startsWith("begin") && !c.includes("returnPath")), JSON.stringify(reg.calls));
+});
+
+test("failed callback exchange never enables the explicit calibration draft bridge", async () => {
+  const f = fakes({ stored: "paid-token", tiers: { "paid-token": "paid" } });
+  const location = { ...f.location, href: "http://localhost:5173/review/integration/?code=bad&state=bad" };
+  const auth = createAuth({ location, history: f.history, fetch: f.fetchImpl, createSignIn: (options) => ({ ...f.createSignIn(options), completeSignIn: async () => { throw new Error("callback refused"); } }) });
+  await auth.ready(1000);
+  assert.equal(auth.completedRedirect, false);
+  assert.equal(auth.athlete, null);
 });

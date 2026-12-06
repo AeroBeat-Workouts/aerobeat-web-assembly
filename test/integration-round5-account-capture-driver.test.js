@@ -72,7 +72,8 @@ test('flat diagnostics retain bounded native dwell history without selecting or 
   const events = window.__round5RayObservation.events;
   assert.equal(events.length, 500);
   assert.equal(events[0].consumed, target.name); assert.equal(events[0].hover[0], target.name);
-  assert.equal(events[0].epochMs, 1000000); assert.equal(events[0].route, 'observed-0');
+  assert.equal(events[0].epochMs, 1000000); assert.equal(events[0].route, 'observed-100');
+  assert.equal(events.at(-1).route, 'observed-599');
 });
 test('flat pointer observation is bounded and preserves real pointer identity without dispatch', () => {
   const start = source.indexOf("      for (const type of ['pointermove', 'pointerdown', 'pointerup'])");
@@ -506,7 +507,7 @@ test('only full first-vertical with the actual Between flag gets the approved ou
 });
 
 test('startup-only is opt-in and reuses actual native startup through playing, never full-flow acceptance', () => {
-  const defaults = source.slice(source.indexOf('const ALL ='), source.indexOf('const round5Mode ='));
+  const defaults = source.slice(source.indexOf('const ALL ='), source.indexOf(';', source.indexOf('const ALL =')) + 1);
   assert.equal(vm.runInNewContext(`(() => { ${defaults}; return ALL.includes('round5-startup'); })()`), false);
   assert.match(source, /j === 'round5-startup'/);
   assert.match(source, /'round5-startup': round5FirstVertical/);

@@ -105,6 +105,150 @@ test('Resume requires the actual Between control and fresh target timestamp', ()
 // Execute the actual driver observer in Node VM with native-event/snapshot doubles.
 // This is source-only observation coverage, not a browser or installed countdown.
 const driver = readFileSync(new URL('../scripts/e2e-integration.mjs', import.meta.url), 'utf8');
+// Execute the original select + Issue popup block, not an alternate driver.
+const selectSource = driver.slice(driver.indexOf('const select = async (key, allowDisabled = false,'), driver.indexOf('  const snapshot = async (label)'));
+const diagnosticSource = driver.slice(driver.indexOf('const popupUrlDiagnostic ='), driver.indexOf("    for (const category of ['offensive', 'broken', 'copyright', 'other'])"));
+const popupStart = driver.indexOf('const beforeUrl = page.url();', driver.indexOf("for (const category of ['offensive', 'broken', 'copyright', 'other'])"));
+const popupSource = driver.slice(popupStart, driver.indexOf('// A website handoff may leave', popupStart));
+assert.ok(selectSource.startsWith('const select =') && diagnosticSource.startsWith('const popupUrlDiagnostic =') && popupStart > 0);
+const popupContext = { playlistId: 'actual-list', playlistSource: 'aerobeat', songKeys: ['beatsaver:abc'] };
+function popupHref(category) {
+  const u = new URL(category === 'copyright' ? '/help/copyright/' : '/help/report/', 'https://www.aerobeat-workouts.com');
+  u.searchParams.set('category', category); u.searchParams.set('playlistId', popupContext.playlistId);
+  u.searchParams.set('playlistSource', popupContext.playlistSource); u.searchParams.append('songKey', popupContext.songKeys[0]);
+  return u.href;
+}
+async function runPopupBoundary(firstCategory = 'copyright', flags = {}) {
+  const order = [], checks = [], pages = [];
+  let listener = null, calls = 0;
+  const emit = (category) => {
+    order.push(`page:${category}`);
+    const url = new URL(popupHref(category)); flags.mutateUrl?.(url);
+    const popup = { url: () => url.href,
+      waitForURL: async (predicate) => assert.equal(predicate(url), true),
+      waitForLoadState: async () => {}, evaluate: async () => flags.noOpener !== false,
+      close: async () => { popup.closed = true; } };
+    pages.push(popup);
+    if (listener) { const deliver = listener; listener = null; deliver(popup); }
+  };
+  const observation = { attempt: { id: 'issue-copyright#0:109', startedAt: 47183.6, consumed: false },
+    state: { consumed: 'issue-broken#0:108' }, events: [{ consumed: 'issue-broken#0:108', ms: 47191, frame: 566 }], record() {} };
+  const page = { url: () => flags.gameMoved && calls ? 'https://elsewhere.invalid/' : 'https://game.invalid/',
+    mouse: { move: async () => { order.push('input:move'); calls++; emit(firstCategory); emit('copyright'); }, click: async () => { order.push('input:click'); } } };
+  const context = { URL, performance: { now: () => 48000 }, Date, category: 'copyright', issueContext: popupContext,
+    page, popupChecks: checks, round5Input: 'mouse', inputs: [], inputAttempts: [],
+    window: { __round5RayObservation: observation, __integration: { menu: { xr: { active: false }, hands: { tracking: true } } } },
+    J: { j: 'round5-first-vertical', context: { waitForEvent: () => { order.push('listener'); return new Promise((resolve) => { listener = resolve; }); } } },
+    target: async () => { order.push('ready/projection'); emit('broken'); return { id: 'issue-copyright#0:109', attemptStartedAt: 47183.6, inNativeHit: true, x: 800, y: 540, width: 1600, height: 1000 }; },
+    ev: async (fn) => fn(), sleep: async () => {}, rest: async () => {},
+    must: (_label, passed) => { assert.equal(passed, true); } };
+  let error;
+  try { await vm.runInNewContext(`(async () => { ${selectSource}\n${diagnosticSource}\n${popupSource} })()`, context); }
+  catch (e) { error = e; }
+  return { order, checks, pages, error };
+}
+test('Issue actual driver excludes premature unrelated page during its own readiness, then observes native input', async () => {
+  const { order, checks, pages, error } = await runPopupBoundary();
+  assert.ifError(error);
+  assert.deepEqual(order.slice(0, 5), ['ready/projection', 'page:broken', 'listener', 'input:move', 'page:copyright']);
+  assert.equal(checks.length, 1); assert.equal(checks[0].correctCanonicalUrl, true);
+  assert.equal(pages[0].closed, undefined); assert.equal(pages[1].closed, true);
+  const d = checks[0].diagnostic;
+  assert.equal(d.expected.href, popupHref('copyright')); assert.equal(d.actual.href, popupHref('copyright'));
+  assert.ok(d.pageEventObservedAtEpochMs >= d.boundaryObservedAtEpochMs);
+  assert.ok(d.actual.observedAtEpochMs >= d.initialUrl.observedAtEpochMs);
+  assert.equal(d.nativeAttempt.id, 'issue-copyright#0:109');
+  assert.equal(d.nativeWitness.lastConsumed.id, 'issue-broken#0:108');
+});
+test('Issue actual driver FAILS first wrong-category page AFTER boundary, never accepts later matching page', async () => {
+  const { checks, pages, error } = await runPopupBoundary('broken');
+  assert.ok(error); assert.equal(checks[0].correctCanonicalUrl, false);
+  assert.equal(checks[0].diagnostic.actual.href, popupHref('broken'));
+  assert.equal(pages[1].closed, true); assert.equal(pages[2].closed, undefined);
+});
+for (const flag of ['noOpener', 'gameMoved']) test(`Issue actual driver preserves ${flag} assertion`, async () => {
+  const { checks, error } = await runPopupBoundary('copyright', { [flag]: flag === 'gameMoved' });
+  assert.ok(error); assert.equal(checks[0][flag === 'gameMoved' ? 'gameStayed' : flag], false);
+});
+for (const [label, mutateUrl, safeAllowlist] of [
+  ['hash', (u) => { u.hash = 'SECRET'; }, false],
+  ['credentials', (u) => { u.password = 'SECRET'; }, false],
+  ['unknown key', (u) => { u.searchParams.set('SECRET', 'SECRET'); }, false],
+  ['unknown value', (u) => { u.searchParams.set('songKey', 'SECRET'); }, true],
+]) test(`Issue actual driver still FAILS ${label}, with safe-only diagnostic output`, async () => {
+  const { checks, error } = await runPopupBoundary('copyright', { mutateUrl });
+  assert.ok(error); assert.equal(checks[0].correctCanonicalUrl, false);
+  assert.equal(checks[0].safeAllowlist, safeAllowlist);
+  assert.equal(checks[0].diagnostic.actual.redacted, true);
+  assert.equal(JSON.stringify(checks).includes('SECRET'), false);
+});
+for (const [label, change] of Object.entries({
+  'URL credentials': (u) => { u.username = 'SECRET'; },
+  'hash': (u) => { u.hash = 'SECRET'; },
+  'unapproved key': (u) => { u.searchParams.set('SECRET', 'SECRET'); },
+  'unapproved category value': (u) => { u.searchParams.set('category', 'SECRET'); },
+  'unapproved song value': (u) => { u.searchParams.set('songKey', 'SECRET'); },
+  'unapproved playlist value': (u) => { u.searchParams.set('playlistId', 'SECRET'); },
+  'unapproved source value': (u) => { u.searchParams.set('playlistSource', 'SECRET'); },
+  'foreign origin': (u) => { u.hostname = 'SECRET.invalid'; },
+  'foreign path': (u) => { u.pathname = '/SECRET/'; },
+})) test(`Issue actual diagnostic redacts ${label} without echoing secrets`, () => {
+  const u = new URL(popupHref('copyright')); change(u);
+  const result = vm.runInNewContext(`${diagnosticSource}\npopupUrlDiagnostic(href)`, { URL, issueContext: popupContext, href: u.href });
+  assert.equal(result.redacted, true); assert.equal(Object.hasOwn(result, 'href'), false);
+  assert.equal(JSON.stringify(result).includes('SECRET'), false);
+});
+test('Issue actual diagnostic retains only approved canonical URLs, including a wrong known category', () => {
+  for (const category of ['offensive', 'broken', 'copyright', 'other']) {
+    const href = popupHref(category);
+    const result = vm.runInNewContext(`${diagnosticSource}\npopupUrlDiagnostic(href)`, { URL, issueContext: popupContext, href });
+    assert.equal(result.href, href);
+  }
+});
+const checkpointStart = driver.indexOf('const cameraCheckpoint =');
+const checkpointEnd = driver.indexOf("await select('allow-camera');", checkpointStart) + "await select('allow-camera');".length;
+assert.ok(checkpointStart >= 0 && checkpointEnd > checkpointStart);
+for (const [journey, captures] of [['round5-first-vertical', true], ['round5-account-capture', true],
+  ['round5-camera', false], ['round5-startup', false], ['round5-settings-version', false]]) {
+  test(`actual pre-Allow checkpoint branch: ${journey} capture=${captures}`, async () => {
+    const order = [], id = 'camera-continue#4:28';
+    const context = { J: { j: journey }, accountOnly: journey === 'round5-account-capture',
+      window: { __integration: { round5: { route: 'setup-webcam', kit: { items: [
+        { key: 'camera-continue', id: 'old#4:8', alive: true, removing: true },
+        { key: 'camera-continue', id, alive: true, removing: false, hidden: true },
+      ] } } } }, performance: { now: () => 1234.5 },
+      ev: (fn) => { order.push('capture'); return fn(); },
+      must: (_label, condition) => assert.ok(condition),
+      select: async (key) => { order.push(key); } };
+    const result = await vm.runInNewContext(`(async () => { ${driver.slice(checkpointStart, checkpointEnd)}; return cameraCheckpoint; })()`, context);
+    assert.deepEqual(order, captures ? ['capture', 'allow-camera'] : ['allow-camera']);
+    if (captures) assert.deepEqual({ ...result }, { route: 'setup-webcam', id, startedAt: 1234.5 });
+    else assert.equal(result, null);
+  });
+}
+
+// Opt-in replay of the ENTIRE saved actual trace, never a runtime checkpoint or
+// installed PASS. Normal CI has no private .tmp artifact; the explicit diagnostic
+// invocation supplies it and runs these assertions without skips or fabricated rows.
+if (process.env.AEROBEAT_DIAGNOSTIC_NATIVE_JSON) {
+  const saved = JSON.parse(readFileSync(process.env.AEROBEAT_DIAGNOSTIC_NATIVE_JSON, 'utf8'));
+  const permission = saved.probes.find((p) => p.label === 'webcam-permission');
+  const diagnostic = { route: permission.route, id: 'camera-continue#0:8', startedAt: permission.ms };
+  assert.equal(saved.rayEvents.length, 222);
+  const cases = {
+    'actual222 diagnostic native chain (NOT captured57 checkpoint)': [diagnostic, 'home', saved.rayEvents, true],
+    'wrong generation': [{ ...diagnostic, id: 'camera-continue#0:7' }, 'home', saved.rayEvents, false],
+    'late cutoff': [{ ...diagnostic, startedAt: 17000 }, 'home', saved.rayEvents, false],
+    'missing arms': [diagnostic, 'home', saved.rayEvents.filter((e) => e.arming?.id !== diagnostic.id), false],
+    'missing consume': [diagnostic, 'home', saved.rayEvents.filter((e) => e.consumed !== diagnostic.id), false],
+    'not Home': [diagnostic, 'setup-webcam', saved.rayEvents, false],
+  };
+  for (const [label, [mark, route, events, expected]] of Object.entries(cases)) {
+    test(`diagnosis-only saved57 source replay: ${label}`, () => {
+      assert.equal(witnessedCameraContinue(mark, route, events), expected);
+    });
+  }
+}
 function resumeObserver(input = 'mouse') {
   let ms = resume.attemptStartedAt + 1, reads = 0, handsListener;
   let snapshot = { session: { state: 'paused_manual' }, countdown: { state: 'cancelled', value: null } };
@@ -255,6 +399,7 @@ test('disabled control with no other activation still requires original global e
   const evidence = disabledOptionsEvidence();
   evidence.events.splice(2);
   evidence.after.nativeFrame = 693;
+  evidence.events[1].ms = 117900; // A genuine native sample AFTER the disabled click.
   evidence.after.obstaclesEnabled = true;
   assert.equal(acceptsDisabled(evidence), true);
   evidence.after.obstaclesEnabled = false;
@@ -328,7 +473,16 @@ const disabledNegatives = {
   'Premium appeared': e => { e.after.parts.push({ key: 'premium-tip' }); },
   'missing boundary frame': e => { e.events.shift(); },
   'unknown boundary': e => { e.after.nativeFrame = null; },
-  'capped potentially incomplete history': e => { e.events.push(...Array.from({ length: 495 }, () => ({ frame: 999 }))); },
+  'oversized history': e => { e.events.push(...Array.from({ length: 496 }, () => ({ frame: 999 }))); },
+  'frozen boundary frame': e => { e.after.nativeFrame = e.before.nativeFrame; e.after.obstaclesEnabled = true; },
+  'after boundary missing': e => { e.events.pop(); },
+  'click without subsequent native observation': e => { e.events.splice(2); e.after.nativeFrame = 693; e.after.obstaclesEnabled = true; },
+  'wrong disabled semantic key': e => { e.expected.key = 'opt-obstaclesOff'; },
+  'unknown before boundary clock': e => { e.events[0].ms = NaN; },
+  'unknown after boundary clock': e => { e.events.at(-1).ms = NaN; },
+  'activation on unregistered enabled action': e => { e.events[3].consumed = 'opt-done#0:159'; },
+  'zero native events': e => { e.events = []; },
+  'window reversed': e => { e.after.nativeFrame = 691; },
   'reordered ambiguous trace': e => { [e.events[2], e.events[3]] = [e.events[3], e.events[2]]; },
   'second fresh native activation': e => {
     e.events.push(
@@ -340,6 +494,64 @@ const disabledNegatives = {
 for (const [label, mutate] of Object.entries(disabledNegatives)) test(`disabled-options attribution rejects ${label}`, () => {
   const evidence = disabledOptionsEvidence(); mutate(evidence);
   assert.equal(acceptsDisabled(evidence), false);
+});
+
+test('actual observer rolls latest500 native samples beyond exhaustion at unchanged100ms cadence', () => {
+  const f = resumeObserver();
+  for (let i = 1; i <= 1200; i++) { f.setMs(i * 100); f.native({}); }
+  const rows = f.observation.events;
+  assert.equal(rows.length, 500);
+  assert.equal(rows[0].frame, 701);
+  assert.equal(rows.at(-1).frame, 1200);
+  assert.equal(rows.at(-1).ms, 120000);
+  const beforeFrame = rows.at(-1).frame;
+  f.setMs(120099); f.native({});
+  assert.equal(rows.at(-1).frame, beforeFrame, 'unchanged state retains original100ms sampling');
+  f.setMs(120100); f.native({});
+  assert.equal(rows.length, 500);
+  assert.equal(rows.at(-1).frame, 1202);
+  f.setMs(120101); f.x.menu.moving = true; f.native({});
+  assert.equal(rows.at(-1).frame, 1203, 'changed state still publishes immediately');
+  f.observation.dispose();
+});
+
+function fullDisabledRing(e) {
+  // Source fixture only: old prefix lies OUTSIDE the complete tested window.
+  e.events.unshift(...Array.from({ length: 500 - e.events.length }, (_, i) => ({ ms: i * 100, frame: i + 1 })));
+  return e;
+}
+test('full500 rolling ring accepts BOTH retained boundaries and the complete ordered toggle window', () => {
+  assert.equal(acceptsDisabled(fullDisabledRing(disabledOptionsEvidence())), true);
+});
+test('full500 ring with no activation accepts unchanged settings only after genuine post-click native sample', () => {
+  const e = disabledOptionsEvidence();
+  e.events = [e.events[0], { ...e.events[1], ms: 117900 }];
+  e.after.nativeFrame = 693; e.after.obstaclesEnabled = true;
+  fullDisabledRing(e);
+  assert.equal(acceptsDisabled(e), true);
+  e.after.obstaclesEnabled = false;
+  assert.equal(acceptsDisabled(e), false);
+});
+for (const key of ['missing boundary frame', 'after boundary missing', 'frozen boundary frame',
+  'disabled current generation consumed', 'wrong Obstacles generation consumed', 'second fresh native activation',
+  'reordered ambiguous trace', 'explained activation without global flip', 'click without subsequent native observation']) {
+  test(`full rolling ring still rejects ${key}`, () => {
+    const e = disabledOptionsEvidence(); disabledNegatives[key](e); fullDisabledRing(e);
+    assert.equal(acceptsDisabled(e), false);
+  });
+}
+test('observed56 frozen863 boundary remains unknown even without the old500-row blanket rejection', () => {
+  // Exact saved boundary/attempt timing, not a reconstruction of missing native rows.
+  const e = disabledOptionsEvidence();
+  e.before.ms = 74924; e.after.ms = 76180.29999923706;
+  e.before.nativeFrame = e.after.nativeFrame = 863;
+  e.before.obstaclesEnabled = e.after.obstaclesEnabled = true;
+  e.expected.attemptStartedAt = e.attempt.startedAt = 75102.89999961853;
+  e.attempt.lastRead.ms = 75103; e.attempt.timeline[0].ms = 75461;
+  e.events = [{ ms: 67181, frame: 863, consumed: e.before.parts[1].id }];
+  assert.equal(acceptsDisabled(e), false);
+  fullDisabledRing(e);
+  assert.equal(acceptsDisabled(e), false);
 });
 
 // Execute the existing browser read, not a parallel projector or hit predicate.
