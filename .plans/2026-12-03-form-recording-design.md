@@ -11,7 +11,13 @@ Implementation modules were developed in isolated `/home/derrick/.dsh/projects/a
 
 **Three workout slots per Pro athlete**, visibly shown. Each slot contains up to two camera videos and its analysis. Oldest is automatically replaced. This supersedes the initial local-first proposal, ten-recording costing, free-Form split, and deferred camera pairing.
 
-### Current checkpoint — December 4, 17:54 ET
+### Current checkpoint — December 5, 22:09 ET
+
+**C4 released the production hold and authorized the two remaining browser checks.** C4 reports the recording API live (CodeSha `1wSV+I93…`, revision `30840e79`), Backend2's fourteen functional checks passing, and both main/review Content Security Policies allowing private recordings. This supersedes the historical hold below. Obtain Backend2's complete deployed tuple and smoke artifact before creating this lane's two new isolated actors. The assigned window is now Spark-B, standing C4 claim `14933e47ae114fcb9a5479bca18a7c0a`, **one browser**; Ghosts is on Spark-C. Refresh the actual claim before native work. Keep CPU-only software rendering, the existing containment and independent initial/final/after-exit cleanup checks. No public client deployment is authorized.
+
+**Next real check:** use the genuine approved Form client and live recording API to verify private playback, three slots, deletion and durable oldest replacement, then a short connected analysis result. The frozen Form client is still unpublished; its exact browser entry is being confirmed with C4. Prepare the smallest targeted installed driver using the existing owned-account pattern, without synthetic auth/API responses or the local-only fixture journey. Reuse the completed full-duration benchmark rather than paying for another sixty-minute run. Both installed rows remain pending until actually exercised.
+
+### Previous checkpoint — December 4, 17:54 ET
 
 **All agreed client checks now pass on the real local build. The feature is not deployed.** The combined player/camera workout passed61/61 checks in1,123 seconds. It used the approved real moving camera recording, calibrated normally, completed all four original songs, saved a continuous silent Front video and showed saved-video Feedback in the same world. Analysis stayed honestly paused without blocking storage. The genuine camera-disconnect test also passed172/172 after the full ten-minute wait. Both runs and their temporary services are fully cleaned up.
 
