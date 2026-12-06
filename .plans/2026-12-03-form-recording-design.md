@@ -11,7 +11,17 @@ Implementation modules were developed in isolated `/home/derrick/.dsh/projects/a
 
 **Three workout slots per Pro athlete**, visibly shown. Each slot contains up to two camera videos and its analysis. Oldest is automatically replaced. This supersedes the initial local-first proposal, ten-recording costing, free-Form split, and deferred camera pairing.
 
-### Current checkpoint — December 5, 22:34 ET
+### Current checkpoint — December 5, 23:04 ET
+
+**Live analysis passed; one required library check remains.** The genuine installed browser case used unchanged client83 and driver4bf837aa against the exact live API. Its first92.7-second silent recording played privately and produced real versioned analysis:19actual scored hits,354sampled frames, four measurements with confidence and$0.00168 settled analysis compute. The real Feedback screen correctly calls these partial2D estimates, not a medical or form grade. Parent viewed the actual playback screenshot.
+
+The case stopped during its second workout with a generic Error after Feedback-saving. Both second provider jobs ultimately succeeded, but the failing operation was not retained. Three slots, durable fourth replacement and native workout deletion are still unverified. The owning acceptance tracker is now432937: one of two installed rows passes; five of six required rows are ever-proven, retaining the original four local-build records without relabeling them as installed or rerunning them. Overall case exit1 is preserved.
+
+**All test accounts and processes are cleaned up.** Both accounts passed real deletion, original-token401 and no profile recreation; aliases and owned media are absent. All14owned jobs succeeded, global history was preserved and the future self-deleting cleanup schedule is reported. The FIRST final unmodified native proof passed109threads/10PIDs; exact native absence and Parent's independent own-Pico AFTEREXIT proof passed. C4 retains its standing hardware claim. Diagnostic archives contain only the launcher and log, not browser state or camera media.
+
+The source-only diagnosis is `.plans/2026-12-05-installed-form-second-workout-diagnosis.md`. Exact runtime cause remains unknown. The strongest candidate is a confirmed driver assumption error: it throws when it sees a normal reserved submission before the provider ID has been saved. The smallest correction is to keep polling, keep cleanup held while the ID is unknown, and retain fixed safe operation labels. Do not change product behavior or claim this candidate caused the original Error. Parent recorded this diagnosis before any correction. Next: source regression and this small driver correction, then a separately authorized focused native case for the remaining library row. No retry or new model run has been started.
+
+### Execution authorization and prepared run — December 5, 22:34 ET
 
 **C4 released the production hold and authorized the two remaining browser checks.** C4 reports the recording API live (CodeSha `1wSV+I93…`, revision `30840e79`), Backend2's fourteen functional checks passing, and both main/review Content Security Policies allowing private recordings. This supersedes the historical hold below. Backend2's complete deployed tuple and smoke artifacts have now been received and read; no actor was created during preparation. The assigned window is now Spark-B, standing C4 claim `14933e47ae114fcb9a5479bca18a7c0a`, **one browser**; Ghosts is on Spark-C. Refresh the actual claim before native work. Keep CPU-only software rendering, the existing containment and independent initial/final/after-exit cleanup checks. No public client deployment is authorized.
 
