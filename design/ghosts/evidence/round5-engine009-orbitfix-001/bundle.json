@@ -1,0 +1,41 @@
+{
+  "root": "dist-ghosts-r5-rig009-orbitfix",
+  "exactProvidedAssets": true,
+  "files": [
+    {
+      "file": "assets/ghosts-r5-C6djALsS.js",
+      "bytes": 2356504,
+      "sha256": "f8ad026937f49a49640dc9d8b36be2ca87ee2a1d82c600a8403d0bf7e1792ed2"
+    },
+    {
+      "file": "assets/ghosts-r5-Cf8ZCe5j.css",
+      "bytes": 1495,
+      "sha256": "271bc8fd7d2857ca42db6790b615dd0442a386b166a1930c689b6e9f765dfdd0"
+    },
+    {
+      "file": "assets/high.glb",
+      "bytes": 5128268,
+      "sha256": "2e0607d2d49ac3b9ec80b781ab9b85aaeb9067d4cc4e439afdc2f76ba24f5f74"
+    },
+    {
+      "file": "assets/low.glb",
+      "bytes": 172760,
+      "sha256": "80630c58b2d2c772da52395ec9f8784813769d6d6a184d99996a2ce5e53413c3"
+    },
+    {
+      "file": "ghosts-r5.html",
+      "bytes": 2575,
+      "sha256": "14fba0bd7d388c7460fd18dd0106f3ec0df211ff43eb2fd8a9743bcc388f8af6"
+    },
+    {
+      "file": "references/b-contour-boxing.png",
+      "bytes": 949367,
+      "sha256": "f0433c441e1a949532ee5b02e2f1be70ed57f78566a3a4ef2ec3c5970dcf9c51"
+    },
+    {
+      "file": "references/b-contour-flow.png",
+      "bytes": 1092817,
+      "sha256": "671fb46914c25c3509be07f0470d74e6f6a4b8d001897ac971507551b3ca7d00"
+    }
+  ]
+}

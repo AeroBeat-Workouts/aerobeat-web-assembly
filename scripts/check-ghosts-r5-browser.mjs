@@ -19,7 +19,7 @@ function listen(page){page.on('pageerror',e=>result.errors.push({type:'pageerror
 async function ready(page){assert.equal((await page.goto(url,{waitUntil:'load',timeout:60000})).status(),200);await page.waitForFunction(()=>window.__ghostR5&&(window.__ghostR5.ready||window.__ghostR5.error),{},{timeout:60000});const d=await page.evaluate(()=>window.__ghostR5.whenReady);assert.equal(d.error,null);assert.equal(d.ready,true);return d;}
 async function click(page,selector,key,value){await page.locator(selector).click();await page.waitForFunction(({key,value})=>window.__ghostR5.describe()[key]===value,{key,value});await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));assert.equal(await page.locator(selector).getAttribute('aria-pressed'),'true');}
 async function screenshot(page,name,full=false){const path=resolve(out,name+'.png');if(full)await page.screenshot({path,fullPage:true});else await page.locator('#model').screenshot({path});return path;}
-async function pixels(page){return page.evaluate(async()=>{const c=document.querySelector('#model'),gl=c.getContext('webgl2'),p=new Uint8Array(c.width*c.height*4);gl.readPixels(0,0,c.width,c.height,gl.RGBA,gl.UNSIGNED_BYTE,p);const digest=await crypto.subtle.digest('SHA-256',p);return{sha256:Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join(''),nonBlackPixels:p.reduce((n,v,i)=>n+(i%4===0&&(p[i]||p[i+1]||p[i+2])?1:0),0),state:window.__ghostR5.describe()};});}
+async function pixels(page){return page.evaluate(async()=>{const c=document.querySelector('#model'),gl=c.getContext('webgl2'),p=new Uint8Array(c.width*c.height*4);gl.readPixels(0,0,c.width,c.height,gl.RGBA,gl.UNSIGNED_BYTE,p);const digest=await crypto.subtle.digest('SHA-256',p);return{sha256:Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join(''),nonBlackPixels:p.reduce((n,v,i)=>n+(i%4===0&&(p[i]||p[i+1]||p[i+2])?1:0),0),bottom8NonBlackPixels:p.subarray(0,c.width*8*4).reduce((n,v,i)=>n+(i%4===0&&(p[i]||p[i+1]||p[i+2])?1:0),0),state:window.__ghostR5.describe()};});}
 function front(d){assert.deepEqual(d.camera.position,[0,Math.fround(1.65),-7]);assert.deepEqual(d.camera.target,[0,1.65,0]);assert.equal(d.camera.fov,30);assert.equal(d.orbiting,false);assert.equal(d.effectTimeMs,10000);}
 try{
  browser=await chromium.connect(ws);
@@ -45,7 +45,7 @@ try{
    await page.evaluate(async({mode,lod})=>{const api=window.__ghostR5;await api.setStyle('mesh');await api.setMode(mode);await api.setLod(lod);await api.front();await api.pause(false);},{mode,lod});
    await page.waitForFunction(()=>window.__ghostR5.describe().orbitRadians>=Math.PI/2,undefined,{timeout:30000});
    await page.evaluate(()=>window.__ghostR5.pause(true));
-   const view=await pixels(page);assert.equal(view.state.orbiting,false);assert.equal(view.state.effectTimeMs,10000);assert.ok(view.nonBlackPixels>100);
+   const view=await pixels(page);assert.equal(view.state.orbiting,false);assert.equal(view.state.effectTimeMs,10000);assert.ok(view.nonBlackPixels>100);assert.equal(view.bottom8NonBlackPixels,0,'Real orbit side must retain eight native black bottom rows');
    result.sideViews.push({mode,lod,...view,screenshot:await screenshot(page,`desktop-${mode}-${lod}-mesh-side`)});
   }
  }

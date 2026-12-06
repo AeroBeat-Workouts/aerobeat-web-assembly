@@ -1,8 +1,10 @@
 # R5 actual high/low rig — ready for engine review
 
-## Current corrected assets:007
+## Current corrected review assets:009
 
-Use `rig-build-007/high.glb` (150,178 triangles) and `rig-build-007/low.glb` (5,990 triangles). Both pass the actual importer/bone-stream checks. A bounded front-pelvis polish removes the genital detail observed in005; actual front/side clay views were inspected. Exact vertex skin/bind arrays remain unchanged. See `rig-build-007/README.md`, `rig-validation.json` inside007, and `preservation.json` there. Original005 and interim006 are retained, not overwritten. Engine-GPU and final visual acceptance remain Lead-owned.
+Use `rig-build-009/high.glb` (150,178 triangles) and `rig-build-009/low.glb` (5,990 triangles). Both pass the actual importer/bone-stream checks.009 corrects the observed inward lower-leg rest axes and existing outward foot yaw, keeping exact007 skin/bind/index arrays and its neutral pelvis. Actual rest and unchanged-native-palette Flow/Boxing front/side clay were inspected. See `rig-build-009/README.md`, `rig-validation.json` and `preservation-alignment.json` there, plus the diagnosis in sibling evidence directory `round5-foot-fit-001/`. Engine-GPU, final anatomy and .90 full-person silhouette acceptance remain Lead-owned. All originals/trials remain;008 was not promoted because it also slightly nudged hanging fingertips, corrected in009.
+
+007 is the retained accepted neutral-pelvis checkpoint. See `rig-build-007/README.md` for that earlier bounded cleanup;009 preserves it without further pelvis changes.
 
 ## Original005 derivation record
 

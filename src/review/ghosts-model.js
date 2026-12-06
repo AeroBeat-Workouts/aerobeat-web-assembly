@@ -11,13 +11,31 @@ const sources = __GHOST_MODEL_SOURCES__;
 const media = __GHOST_MODEL_MEDIA__ ?? defaultMedia;
 const $ = id => document.getElementById(id);
 const canvas = $("model-canvas");
+const bodyDownloadLabel = $("body-download").textContent;
 const actor = new GhostActor();
 // Exact downloadable geometry+skin exports from the same pinned body generator.
 // These are not estimates of runtime JS/network cost or a portable GLSL effect.
+let importedBody = false;
 const bodyAssets = new Map(["particles", "shader"].map(style => {
   const bytes = exportGhostBodyGlb(style);
   return [style, { bytes: bytes.byteLength, url: URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" })) }];
 }));
+// Private recorded-motion QA only. Both styles consume this same supplied skin.
+// Parse-before-mutation belongs to the production actor, never a studio fallback.
+async function setBodyGlb(bytes) {
+  if (typeof actor.setBodyGlb !== "function") throw new Error("Pinned actor does not support imported skins");
+  actor.setBodyGlb(bytes);
+  importedBody = bytes != null;
+  for (const style of ["particles", "shader"]) {
+    URL.revokeObjectURL(bodyAssets.get(style).url);
+    const data = importedBody ? bytes : exportGhostBodyGlb(style);
+    bodyAssets.set(style, { bytes: data.byteLength, url: URL.createObjectURL(new Blob([data], { type: "model/gltf-binary" })) });
+  }
+  framing = null;
+  if (source) await renderAt({ songMs, orbitDegrees });
+  updateMetrics();
+  return describe();
+}
 let app, camera, source, capture, selected, playing = false, orbiting = false, busy = false;
 const params = new URLSearchParams(location.search);
 const renderWidth = Number(params.get("width") ?? 1440), renderHeight = Number(params.get("height") ?? 1200);
@@ -25,7 +43,13 @@ const preserveBuffer = params.get("preserve-buffer") !== "0"; // Capture default
 const initialTime = Number(params.get("songMs") ?? 10000);
 let songMs = Number.isFinite(initialTime) && initialTime >= 0 ? initialTime : 10000, orbitDegrees = 0, lastTime = 0, framing = null;
 let selectedStyle = params.get("style") ?? "particles", benchmarking = false, lastRender = null, graphicsInfo = null;
-const api = window.__ghostModel = { ready: false, error: null, selectSource, setStyle, renderAt, describe, benchmark };
+const api = window.__ghostModel = { ready: false, error: null, selectSource, setStyle, setBodyGlb, renderAt, describe, benchmark,
+  // Read actual native transforms for before/after-import recording regression.
+  getPoseState: () => ({ root: actor.root ? Array.from(actor.root.getWorldTransform().data) : null,
+    parts: actor.parts.map(part => Array.from(part.getLocalTransform().data)),
+    wrists: actor.wrists.map(part => Array.from(part.getLocalTransform().data)),
+    palette: actor.body ? Array.from(actor.body.palette) : null })
+};
 function bodyMetrics() {
   const d = actor.describe();
   return Object.freeze({ triangles: d.bodyTriangleCount ?? null, points: d.bodyPointCount ?? null,
@@ -36,7 +60,8 @@ function bodyMetrics() {
 function updateMetrics() {
   const m = bodyMetrics(), value = v => v === null ? "unavailable" : v.toLocaleString();
   $("model-metrics").textContent = `${selectedStyle} · body triangles ${value(m.triangles)} · points ${value(m.points)} · body draws ${value(m.drawCalls)} · texture maps ${value(m.textures)} · GLB export download ${value(m.glbDownloadBytes)} bytes`;
-  const asset = bodyAssets.get(selectedStyle); $("body-download").href = asset.url; $("body-download").download = `${selectedStyle}.glb`;
+  const asset = bodyAssets.get(selectedStyle); $("body-download").href = asset.url; $("body-download").download = importedBody ? "supplied-source-skin.glb" : `${selectedStyle}.glb`;
+  $("body-download").textContent = importedBody ? "Download supplied source skin (shared by both styles)" : bodyDownloadLabel;
 }
 async function setStyle(style) {
   if (!["shader", "particles"].includes(style)) throw new Error("Choose shader or particles");
@@ -52,7 +77,7 @@ function fail(error) {
   $("error").textContent = api.error; playing = orbiting = false; actor.hide();
   $("status").textContent = "Not valid render evidence — fix the recording/render error before capture.";
 }
-function describe() { return { ...actor.describe(), style: selectedStyle, bodyMetrics: bodyMetrics(),
+function describe() { return { ...actor.describe(), style: selectedStyle, bodyMetrics: bodyMetrics(), bodySource: importedBody ? "imported-glb" : "generated",
   source: selected?.id ?? null, songMs, orbitDegrees, effectClockSupported: typeof actor.setEffectTime === "function", ready: api.ready, error: api.error,
   renderSettings: app ? { width: canvas.width, height: canvas.height, pixelRatio: 1, antialias: graphicsInfo?.contextAttributes?.antialias ?? null,
     preserveDrawingBuffer: graphicsInfo?.contextAttributes?.preserveDrawingBuffer ?? null, cameraFov: camera.camera.fov, cameraNear: camera.camera.nearClip,

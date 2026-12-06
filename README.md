@@ -71,6 +71,14 @@ a complete visible companion. Final webcam Boxing/fidelity and real backend
 integration remain in progress. Measured throttled emulator cost is not a
 physical Quest2 GPU or72Hz guarantee; see the plan for exact evidence and limits.
 
+### R5 generated-model evaluation (not adopted)
+
+`ghosts-r5.html` is an isolated, real-engine model comparison—not the playable game or a recording. It uses the production skin renderer, with Mesh/Particles/Shader, High/Low, camera rotation and a separate original-concept panel. It contains no songs, charts, recordings or personal bests. Missing model inputs produce an explicit error, never a substitute body.
+
+Build a supplied pair with `node scripts/build-ghosts-r5-review.mjs --high <high.glb> --low <low.glb> --out <output-directory>`. The build checks the exact16-joint bind contract and requires Low below6,000 triangles. The current corrected pair is in `design/ghosts/evidence/round5-rig-001/rig-build-009/`; the active plan is `.plans/2026-12-05-ghosts-round5-image-to-3d.md`. Plain TRELLIS shape extraction never calls nvdiffrast; this is not a blanket model-license ruling.
+
+The original0.90 silhouette targets still apply. Anatomy is **not accepted**, and no shared default or protected playable is replaced. Actual browser checks use software WebGL; they are not physical Quest performance proof. The separate private recording studio can accept a supplied skin through `__ghostModel.setBodyGlb(bytes)` when built with `AEROBEAT_MODEL_RENDERER_ROOT`; its downloaded source skin follows the supplied bytes. **Never publish that recording bundle.**
+
 ### Import-only Ghost surface review (round 4)
 
 Build with `npx vite build --config vite.ghosts-private.config.js`. This uses the normal shared Aqua menu/game world, but bundles no song, chart, recording or personal best. The normal research chart and remote playlist feeds are excluded. Import a local Beat Saber ZIP and finish the normal input setup. As a guest, open Settings → More → Library (Home Library requires sign-in), select the imported map, finish Play, then replay the same chart, mode, input and setup to see the real saved personal best. Existing records are not cleared or rewritten.

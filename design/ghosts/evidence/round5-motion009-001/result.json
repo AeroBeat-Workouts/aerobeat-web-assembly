@@ -1,0 +1,1353 @@
+{
+  "pass": true,
+  "level": "local-built actual software WebGL; not hardware GPU or Quest",
+  "body": {
+    "path": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-rig-001/rig-build-009/low.glb",
+    "bytes": 172760,
+    "sha256": "80630c58b2d2c772da52395ec9f8784813769d6d6a184d99996a2ce5e53413c3"
+  },
+  "cases": [
+    {
+      "source": "xr-flow",
+      "pass": true,
+      "baseline": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "shader",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 5152,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 2578,
+        "bodyBoneCount": 16,
+        "bodyTextureCount": 0,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1,
+        "bodyMetrics": {
+          "triangles": 5152,
+          "points": 0,
+          "vertices": 2578,
+          "textures": 0,
+          "drawCalls": 1,
+          "equipmentDrawCalls": 4,
+          "glbDownloadBytes": 150080
+        },
+        "bodySource": "generated",
+        "source": "xr-flow",
+        "songMs": 24000,
+        "orbitDegrees": 0,
+        "effectClockSupported": true,
+        "ready": true,
+        "error": null,
+        "renderSettings": {
+          "width": 1000,
+          "height": 900,
+          "pixelRatio": 1,
+          "antialias": false,
+          "preserveDrawingBuffer": true,
+          "cameraFov": 42,
+          "cameraNear": 0.05,
+          "cameraFar": 100,
+          "cameraPosition": [
+            -3.267019510269165,
+            1.0669102668762207,
+            -12.886966705322266
+          ],
+          "cameraRotation": [
+            1.331051352101532e-11,
+            0.9999036004736618,
+            0.013884875217585947,
+            -9.5854161324832e-10
+          ],
+          "deviceType": "webgl2",
+          "graphics": {
+            "renderer": "WebKit WebGL",
+            "vendor": "WebKit",
+            "contextAttributes": {
+              "alpha": false,
+              "antialias": false,
+              "depth": true,
+              "desynchronized": false,
+              "failIfMajorPerformanceCaveat": false,
+              "powerPreference": "high-performance",
+              "premultipliedAlpha": true,
+              "preserveDrawingBuffer": true,
+              "stencil": true,
+              "xrCompatible": false
+            },
+            "defaultFramebufferSamples": 0,
+            "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+            "timerQuerySupported": true
+          }
+        }
+      },
+      "imported": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "shader",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 5990,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 2982,
+        "bodyBoneCount": 16,
+        "bodyTextureCount": 0,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1,
+        "bodyMetrics": {
+          "triangles": 5990,
+          "points": 0,
+          "vertices": 2982,
+          "textures": 0,
+          "drawCalls": 1,
+          "equipmentDrawCalls": 4,
+          "glbDownloadBytes": 172760
+        },
+        "bodySource": "imported-glb",
+        "source": "xr-flow",
+        "songMs": 24000,
+        "orbitDegrees": 0,
+        "effectClockSupported": true,
+        "ready": true,
+        "error": null,
+        "renderSettings": {
+          "width": 1000,
+          "height": 900,
+          "pixelRatio": 1,
+          "antialias": false,
+          "preserveDrawingBuffer": true,
+          "cameraFov": 42,
+          "cameraNear": 0.05,
+          "cameraFar": 100,
+          "cameraPosition": [
+            -3.284656524658203,
+            1.0477972030639648,
+            -12.867383003234863
+          ],
+          "cameraRotation": [
+            8.729605633685203e-11,
+            0.9999036005124405,
+            0.013884872424964743,
+            -6.286528477036757e-9
+          ],
+          "deviceType": "webgl2",
+          "graphics": {
+            "renderer": "WebKit WebGL",
+            "vendor": "WebKit",
+            "contextAttributes": {
+              "alpha": false,
+              "antialias": false,
+              "depth": true,
+              "desynchronized": false,
+              "failIfMajorPerformanceCaveat": false,
+              "powerPreference": "high-performance",
+              "premultipliedAlpha": true,
+              "preserveDrawingBuffer": true,
+              "stencil": true,
+              "xrCompatible": false
+            },
+            "defaultFramebufferSamples": 0,
+            "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+            "timerQuerySupported": true
+          }
+        }
+      },
+      "originalPoseUnchanged": true,
+      "paletteChanged": true,
+      "sourceDownloadParity": true,
+      "start": {
+        "path": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-motion009-001/xr-flow-shader-start.png",
+        "sha256": "3fc276a1767e3cf7595a93d8a178f462c2e8cfc7ed272a73f12347a750b04504"
+      },
+      "end": {
+        "path": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-motion009-001/xr-flow-shader-moved.png",
+        "sha256": "67e357d18572779a483a67f5088baa894c2884fe6c01e68c20a70d0800adc03d"
+      },
+      "particles": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "particles",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 0,
+        "bodyPointCount": 2982,
+        "bodyVertexCount": 2982,
+        "bodyBoneCount": 16,
+        "bodyTextureCount": 0,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1,
+        "bodyMetrics": {
+          "triangles": 0,
+          "points": 2982,
+          "vertices": 2982,
+          "textures": 0,
+          "drawCalls": 1,
+          "equipmentDrawCalls": 4,
+          "glbDownloadBytes": 172760
+        },
+        "bodySource": "imported-glb",
+        "source": "xr-flow",
+        "songMs": 24500,
+        "orbitDegrees": 0,
+        "effectClockSupported": true,
+        "ready": true,
+        "error": null,
+        "renderSettings": {
+          "width": 1000,
+          "height": 900,
+          "pixelRatio": 1,
+          "antialias": false,
+          "preserveDrawingBuffer": true,
+          "cameraFov": 42,
+          "cameraNear": 0.05,
+          "cameraFar": 100,
+          "cameraPosition": [
+            -3.284656524658203,
+            1.0477972030639648,
+            -12.867383003234863
+          ],
+          "cameraRotation": [
+            8.729605633685203e-11,
+            0.9999036005124405,
+            0.013884872424964743,
+            -6.286528477036757e-9
+          ],
+          "deviceType": "webgl2",
+          "graphics": {
+            "renderer": "WebKit WebGL",
+            "vendor": "WebKit",
+            "contextAttributes": {
+              "alpha": false,
+              "antialias": false,
+              "depth": true,
+              "desynchronized": false,
+              "failIfMajorPerformanceCaveat": false,
+              "powerPreference": "high-performance",
+              "premultipliedAlpha": true,
+              "preserveDrawingBuffer": true,
+              "stencil": true,
+              "xrCompatible": false
+            },
+            "defaultFramebufferSamples": 0,
+            "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+            "timerQuerySupported": true
+          }
+        }
+      },
+      "paused": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "shader",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 5990,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 2982,
+        "bodyBoneCount": 16,
+        "bodyTextureCount": 0,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1,
+        "bodyMetrics": {
+          "triangles": 5990,
+          "points": 0,
+          "vertices": 2982,
+          "textures": 0,
+          "drawCalls": 1,
+          "equipmentDrawCalls": 4,
+          "glbDownloadBytes": 172760
+        },
+        "bodySource": "imported-glb",
+        "source": "xr-flow",
+        "songMs": 24783.399999809266,
+        "orbitDegrees": 0,
+        "effectClockSupported": true,
+        "ready": true,
+        "error": null,
+        "renderSettings": {
+          "width": 1000,
+          "height": 900,
+          "pixelRatio": 1,
+          "antialias": false,
+          "preserveDrawingBuffer": true,
+          "cameraFov": 42,
+          "cameraNear": 0.05,
+          "cameraFar": 100,
+          "cameraPosition": [
+            -3.284656524658203,
+            1.0477972030639648,
+            -12.867383003234863
+          ],
+          "cameraRotation": [
+            8.729605633685203e-11,
+            0.9999036005124405,
+            0.013884872424964743,
+            -6.286528477036757e-9
+          ],
+          "deviceType": "webgl2",
+          "graphics": {
+            "renderer": "WebKit WebGL",
+            "vendor": "WebKit",
+            "contextAttributes": {
+              "alpha": false,
+              "antialias": false,
+              "depth": true,
+              "desynchronized": false,
+              "failIfMajorPerformanceCaveat": false,
+              "powerPreference": "high-performance",
+              "premultipliedAlpha": true,
+              "preserveDrawingBuffer": true,
+              "stencil": true,
+              "xrCompatible": false
+            },
+            "defaultFramebufferSamples": 0,
+            "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+            "timerQuerySupported": true
+          }
+        }
+      }
+    },
+    {
+      "source": "xr-boxing",
+      "pass": true,
+      "baseline": {
+        "visible": true,
+        "mode": "boxing",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "shader",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 5152,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 2578,
+        "bodyBoneCount": 16,
+        "bodyTextureCount": 0,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1,
+        "bodyMetrics": {
+          "triangles": 5152,
+          "points": 0,
+          "vertices": 2578,
+          "textures": 0,
+          "drawCalls": 1,
+          "equipmentDrawCalls": 4,
+          "glbDownloadBytes": 150080
+        },
+        "bodySource": "generated",
+        "source": "xr-boxing",
+        "songMs": 24000,
+        "orbitDegrees": 0,
+        "effectClockSupported": true,
+        "ready": true,
+        "error": null,
+        "renderSettings": {
+          "width": 1000,
+          "height": 900,
+          "pixelRatio": 1,
+          "antialias": false,
+          "preserveDrawingBuffer": true,
+          "cameraFov": 42,
+          "cameraNear": 0.05,
+          "cameraFar": 100,
+          "cameraPosition": [
+            -3.2376163005828857,
+            -0.36673837900161743,
+            -15.05698299407959
+          ],
+          "cameraRotation": [
+            4.1387515227292345e-11,
+            0.999939295931883,
+            0.011018368810776289,
+            -3.756000846753566e-9
+          ],
+          "deviceType": "webgl2",
+          "graphics": {
+            "renderer": "WebKit WebGL",
+            "vendor": "WebKit",
+            "contextAttributes": {
+              "alpha": false,
+              "antialias": false,
+              "depth": true,
+              "desynchronized": false,
+              "failIfMajorPerformanceCaveat": false,
+              "powerPreference": "high-performance",
+              "premultipliedAlpha": true,
+              "preserveDrawingBuffer": true,
+              "stencil": true,
+              "xrCompatible": false
+            },
+            "defaultFramebufferSamples": 0,
+            "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+            "timerQuerySupported": true
+          }
+        }
+      },
+      "imported": {
+        "visible": true,
+        "mode": "boxing",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "shader",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 5990,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 2982,
+        "bodyBoneCount": 16,
+        "bodyTextureCount": 0,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1,
+        "bodyMetrics": {
+          "triangles": 5990,
+          "points": 0,
+          "vertices": 2982,
+          "textures": 0,
+          "drawCalls": 1,
+          "equipmentDrawCalls": 4,
+          "glbDownloadBytes": 172760
+        },
+        "bodySource": "imported-glb",
+        "source": "xr-boxing",
+        "songMs": 24000,
+        "orbitDegrees": 0,
+        "effectClockSupported": true,
+        "ready": true,
+        "error": null,
+        "renderSettings": {
+          "width": 1000,
+          "height": 900,
+          "pixelRatio": 1,
+          "antialias": false,
+          "preserveDrawingBuffer": true,
+          "cameraFov": 42,
+          "cameraNear": 0.05,
+          "cameraFar": 100,
+          "cameraPosition": [
+            -3.218944787979126,
+            -0.40342745184898376,
+            -15.149100303649902
+          ],
+          "cameraRotation": [
+            -5.27223242910021e-11,
+            0.9999400776747678,
+            0.010947194150980404,
+            4.815769668562783e-9
+          ],
+          "deviceType": "webgl2",
+          "graphics": {
+            "renderer": "WebKit WebGL",
+            "vendor": "WebKit",
+            "contextAttributes": {
+              "alpha": false,
+              "antialias": false,
+              "depth": true,
+              "desynchronized": false,
+              "failIfMajorPerformanceCaveat": false,
+              "powerPreference": "high-performance",
+              "premultipliedAlpha": true,
+              "preserveDrawingBuffer": true,
+              "stencil": true,
+              "xrCompatible": false
+            },
+            "defaultFramebufferSamples": 0,
+            "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+            "timerQuerySupported": true
+          }
+        }
+      },
+      "originalPoseUnchanged": true,
+      "paletteChanged": true,
+      "sourceDownloadParity": true,
+      "start": {
+        "path": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-motion009-001/xr-boxing-shader-start.png",
+        "sha256": "0a1dd8b181cfeb68cff454974d07594aea08101119979f31a4ce4914b2899338"
+      },
+      "end": {
+        "path": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-motion009-001/xr-boxing-shader-moved.png",
+        "sha256": "dfd0e2311f5ca0d768b05bed79abd7cb4557482c7954102b3b7b8cf0a21e54d9"
+      },
+      "particles": {
+        "visible": true,
+        "mode": "boxing",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "particles",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 0,
+        "bodyPointCount": 2982,
+        "bodyVertexCount": 2982,
+        "bodyBoneCount": 16,
+        "bodyTextureCount": 0,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1,
+        "bodyMetrics": {
+          "triangles": 0,
+          "points": 2982,
+          "vertices": 2982,
+          "textures": 0,
+          "drawCalls": 1,
+          "equipmentDrawCalls": 4,
+          "glbDownloadBytes": 172760
+        },
+        "bodySource": "imported-glb",
+        "source": "xr-boxing",
+        "songMs": 24500,
+        "orbitDegrees": 0,
+        "effectClockSupported": true,
+        "ready": true,
+        "error": null,
+        "renderSettings": {
+          "width": 1000,
+          "height": 900,
+          "pixelRatio": 1,
+          "antialias": false,
+          "preserveDrawingBuffer": true,
+          "cameraFov": 42,
+          "cameraNear": 0.05,
+          "cameraFar": 100,
+          "cameraPosition": [
+            -3.218944787979126,
+            -0.40342745184898376,
+            -15.149100303649902
+          ],
+          "cameraRotation": [
+            -5.27223242910021e-11,
+            0.9999400776747678,
+            0.010947194150980404,
+            4.815769668562783e-9
+          ],
+          "deviceType": "webgl2",
+          "graphics": {
+            "renderer": "WebKit WebGL",
+            "vendor": "WebKit",
+            "contextAttributes": {
+              "alpha": false,
+              "antialias": false,
+              "depth": true,
+              "desynchronized": false,
+              "failIfMajorPerformanceCaveat": false,
+              "powerPreference": "high-performance",
+              "premultipliedAlpha": true,
+              "preserveDrawingBuffer": true,
+              "stencil": true,
+              "xrCompatible": false
+            },
+            "defaultFramebufferSamples": 0,
+            "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+            "timerQuerySupported": true
+          }
+        }
+      },
+      "paused": {
+        "visible": true,
+        "mode": "boxing",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "shader",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 5990,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 2982,
+        "bodyBoneCount": 16,
+        "bodyTextureCount": 0,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1,
+        "bodyMetrics": {
+          "triangles": 5990,
+          "points": 0,
+          "vertices": 2982,
+          "textures": 0,
+          "drawCalls": 1,
+          "equipmentDrawCalls": 4,
+          "glbDownloadBytes": 172760
+        },
+        "bodySource": "imported-glb",
+        "source": "xr-boxing",
+        "songMs": 24817.600000572205,
+        "orbitDegrees": 0,
+        "effectClockSupported": true,
+        "ready": true,
+        "error": null,
+        "renderSettings": {
+          "width": 1000,
+          "height": 900,
+          "pixelRatio": 1,
+          "antialias": false,
+          "preserveDrawingBuffer": true,
+          "cameraFov": 42,
+          "cameraNear": 0.05,
+          "cameraFar": 100,
+          "cameraPosition": [
+            -3.218944787979126,
+            -0.40342745184898376,
+            -15.149100303649902
+          ],
+          "cameraRotation": [
+            -5.27223242910021e-11,
+            0.9999400776747678,
+            0.010947194150980404,
+            4.815769668562783e-9
+          ],
+          "deviceType": "webgl2",
+          "graphics": {
+            "renderer": "WebKit WebGL",
+            "vendor": "WebKit",
+            "contextAttributes": {
+              "alpha": false,
+              "antialias": false,
+              "depth": true,
+              "desynchronized": false,
+              "failIfMajorPerformanceCaveat": false,
+              "powerPreference": "high-performance",
+              "premultipliedAlpha": true,
+              "preserveDrawingBuffer": true,
+              "stencil": true,
+              "xrCompatible": false
+            },
+            "defaultFramebufferSamples": 0,
+            "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+            "timerQuerySupported": true
+          }
+        }
+      }
+    },
+    {
+      "source": "camera-flow",
+      "pass": true,
+      "baseline": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "shader",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 5152,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 2578,
+        "bodyBoneCount": 16,
+        "bodyTextureCount": 0,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1,
+        "bodyMetrics": {
+          "triangles": 5152,
+          "points": 0,
+          "vertices": 2578,
+          "textures": 0,
+          "drawCalls": 1,
+          "equipmentDrawCalls": 4,
+          "glbDownloadBytes": 150080
+        },
+        "bodySource": "generated",
+        "source": "camera-flow",
+        "songMs": 24000,
+        "orbitDegrees": 0,
+        "effectClockSupported": true,
+        "ready": true,
+        "error": null,
+        "renderSettings": {
+          "width": 1000,
+          "height": 900,
+          "pixelRatio": 1,
+          "antialias": false,
+          "preserveDrawingBuffer": true,
+          "cameraFov": 42,
+          "cameraNear": 0.05,
+          "cameraFar": 100,
+          "cameraPosition": [
+            -4.184875011444092,
+            0.3271612823009491,
+            -13.649319648742676
+          ],
+          "cameraRotation": [
+            -5.095116270530751e-11,
+            0.9999067730195261,
+            0.013654496317243048,
+            3.731109088274692e-9
+          ],
+          "deviceType": "webgl2",
+          "graphics": {
+            "renderer": "WebKit WebGL",
+            "vendor": "WebKit",
+            "contextAttributes": {
+              "alpha": false,
+              "antialias": false,
+              "depth": true,
+              "desynchronized": false,
+              "failIfMajorPerformanceCaveat": false,
+              "powerPreference": "high-performance",
+              "premultipliedAlpha": true,
+              "preserveDrawingBuffer": true,
+              "stencil": true,
+              "xrCompatible": false
+            },
+            "defaultFramebufferSamples": 0,
+            "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+            "timerQuerySupported": true
+          }
+        }
+      },
+      "imported": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "shader",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 5990,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 2982,
+        "bodyBoneCount": 16,
+        "bodyTextureCount": 0,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1,
+        "bodyMetrics": {
+          "triangles": 5990,
+          "points": 0,
+          "vertices": 2982,
+          "textures": 0,
+          "drawCalls": 1,
+          "equipmentDrawCalls": 4,
+          "glbDownloadBytes": 172760
+        },
+        "bodySource": "imported-glb",
+        "source": "camera-flow",
+        "songMs": 24000,
+        "orbitDegrees": 0,
+        "effectClockSupported": true,
+        "ready": true,
+        "error": null,
+        "renderSettings": {
+          "width": 1000,
+          "height": 900,
+          "pixelRatio": 1,
+          "antialias": false,
+          "preserveDrawingBuffer": true,
+          "cameraFov": 42,
+          "cameraNear": 0.05,
+          "cameraFar": 100,
+          "cameraPosition": [
+            -4.164881229400635,
+            0.3063664734363556,
+            -13.664401054382324
+          ],
+          "cameraRotation": [
+            1.5283985960091002e-10,
+            0.9999077810293784,
+            0.013580479995370445,
+            -1.1253339829982186e-8
+          ],
+          "deviceType": "webgl2",
+          "graphics": {
+            "renderer": "WebKit WebGL",
+            "vendor": "WebKit",
+            "contextAttributes": {
+              "alpha": false,
+              "antialias": false,
+              "depth": true,
+              "desynchronized": false,
+              "failIfMajorPerformanceCaveat": false,
+              "powerPreference": "high-performance",
+              "premultipliedAlpha": true,
+              "preserveDrawingBuffer": true,
+              "stencil": true,
+              "xrCompatible": false
+            },
+            "defaultFramebufferSamples": 0,
+            "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+            "timerQuerySupported": true
+          }
+        }
+      },
+      "originalPoseUnchanged": true,
+      "paletteChanged": true,
+      "sourceDownloadParity": true,
+      "start": {
+        "path": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-motion009-001/camera-flow-shader-start.png",
+        "sha256": "437e70d6a134bbda855677f40d4068f65bb6096b225640a67366469aa5e50614"
+      },
+      "end": {
+        "path": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-motion009-001/camera-flow-shader-moved.png",
+        "sha256": "2e9392be2c75e0290d4b2d6ada78d8e2e2c17e410307c3d60b35f3aee4dcdb1e"
+      },
+      "particles": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "particles",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 0,
+        "bodyPointCount": 2982,
+        "bodyVertexCount": 2982,
+        "bodyBoneCount": 16,
+        "bodyTextureCount": 0,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1,
+        "bodyMetrics": {
+          "triangles": 0,
+          "points": 2982,
+          "vertices": 2982,
+          "textures": 0,
+          "drawCalls": 1,
+          "equipmentDrawCalls": 4,
+          "glbDownloadBytes": 172760
+        },
+        "bodySource": "imported-glb",
+        "source": "camera-flow",
+        "songMs": 24500,
+        "orbitDegrees": 0,
+        "effectClockSupported": true,
+        "ready": true,
+        "error": null,
+        "renderSettings": {
+          "width": 1000,
+          "height": 900,
+          "pixelRatio": 1,
+          "antialias": false,
+          "preserveDrawingBuffer": true,
+          "cameraFov": 42,
+          "cameraNear": 0.05,
+          "cameraFar": 100,
+          "cameraPosition": [
+            -4.164881229400635,
+            0.3063664734363556,
+            -13.664401054382324
+          ],
+          "cameraRotation": [
+            1.5283985960091002e-10,
+            0.9999077810293784,
+            0.013580479995370445,
+            -1.1253339829982186e-8
+          ],
+          "deviceType": "webgl2",
+          "graphics": {
+            "renderer": "WebKit WebGL",
+            "vendor": "WebKit",
+            "contextAttributes": {
+              "alpha": false,
+              "antialias": false,
+              "depth": true,
+              "desynchronized": false,
+              "failIfMajorPerformanceCaveat": false,
+              "powerPreference": "high-performance",
+              "premultipliedAlpha": true,
+              "preserveDrawingBuffer": true,
+              "stencil": true,
+              "xrCompatible": false
+            },
+            "defaultFramebufferSamples": 0,
+            "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+            "timerQuerySupported": true
+          }
+        }
+      },
+      "paused": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "shader",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 5990,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 2982,
+        "bodyBoneCount": 16,
+        "bodyTextureCount": 0,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1,
+        "bodyMetrics": {
+          "triangles": 5990,
+          "points": 0,
+          "vertices": 2982,
+          "textures": 0,
+          "drawCalls": 1,
+          "equipmentDrawCalls": 4,
+          "glbDownloadBytes": 172760
+        },
+        "bodySource": "imported-glb",
+        "source": "camera-flow",
+        "songMs": 24850.30000038147,
+        "orbitDegrees": 0,
+        "effectClockSupported": true,
+        "ready": true,
+        "error": null,
+        "renderSettings": {
+          "width": 1000,
+          "height": 900,
+          "pixelRatio": 1,
+          "antialias": false,
+          "preserveDrawingBuffer": true,
+          "cameraFov": 42,
+          "cameraNear": 0.05,
+          "cameraFar": 100,
+          "cameraPosition": [
+            -4.164881229400635,
+            0.3063664734363556,
+            -13.664401054382324
+          ],
+          "cameraRotation": [
+            1.5283985960091002e-10,
+            0.9999077810293784,
+            0.013580479995370445,
+            -1.1253339829982186e-8
+          ],
+          "deviceType": "webgl2",
+          "graphics": {
+            "renderer": "WebKit WebGL",
+            "vendor": "WebKit",
+            "contextAttributes": {
+              "alpha": false,
+              "antialias": false,
+              "depth": true,
+              "desynchronized": false,
+              "failIfMajorPerformanceCaveat": false,
+              "powerPreference": "high-performance",
+              "premultipliedAlpha": true,
+              "preserveDrawingBuffer": true,
+              "stencil": true,
+              "xrCompatible": false
+            },
+            "defaultFramebufferSamples": 0,
+            "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+            "timerQuerySupported": true
+          }
+        }
+      }
+    },
+    {
+      "source": "camera-boxing",
+      "pass": true,
+      "baseline": {
+        "visible": true,
+        "mode": "boxing",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "shader",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 5152,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 2578,
+        "bodyBoneCount": 16,
+        "bodyTextureCount": 0,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1,
+        "bodyMetrics": {
+          "triangles": 5152,
+          "points": 0,
+          "vertices": 2578,
+          "textures": 0,
+          "drawCalls": 1,
+          "equipmentDrawCalls": 4,
+          "glbDownloadBytes": 150080
+        },
+        "bodySource": "generated",
+        "source": "camera-boxing",
+        "songMs": 24000,
+        "orbitDegrees": 0,
+        "effectClockSupported": true,
+        "ready": true,
+        "error": null,
+        "renderSettings": {
+          "width": 1000,
+          "height": 900,
+          "pixelRatio": 1,
+          "antialias": false,
+          "preserveDrawingBuffer": true,
+          "cameraFov": 42,
+          "cameraNear": 0.05,
+          "cameraFar": 100,
+          "cameraPosition": [
+            -3.7159669399261475,
+            0.30129075050354004,
+            -13.460762977600098
+          ],
+          "cameraRotation": [
+            2.1036782112837927e-11,
+            0.9999036005124405,
+            0.013884872424964743,
+            -1.5149403318097208e-9
+          ],
+          "deviceType": "webgl2",
+          "graphics": {
+            "renderer": "WebKit WebGL",
+            "vendor": "WebKit",
+            "contextAttributes": {
+              "alpha": false,
+              "antialias": false,
+              "depth": true,
+              "desynchronized": false,
+              "failIfMajorPerformanceCaveat": false,
+              "powerPreference": "high-performance",
+              "premultipliedAlpha": true,
+              "preserveDrawingBuffer": true,
+              "stencil": true,
+              "xrCompatible": false
+            },
+            "defaultFramebufferSamples": 0,
+            "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+            "timerQuerySupported": true
+          }
+        }
+      },
+      "imported": {
+        "visible": true,
+        "mode": "boxing",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "shader",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 5990,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 2982,
+        "bodyBoneCount": 16,
+        "bodyTextureCount": 0,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1,
+        "bodyMetrics": {
+          "triangles": 5990,
+          "points": 0,
+          "vertices": 2982,
+          "textures": 0,
+          "drawCalls": 1,
+          "equipmentDrawCalls": 4,
+          "glbDownloadBytes": 172760
+        },
+        "bodySource": "imported-glb",
+        "source": "camera-boxing",
+        "songMs": 24000,
+        "orbitDegrees": 0,
+        "effectClockSupported": true,
+        "ready": true,
+        "error": null,
+        "renderSettings": {
+          "width": 1000,
+          "height": 900,
+          "pixelRatio": 1,
+          "antialias": false,
+          "preserveDrawingBuffer": true,
+          "cameraFov": 42,
+          "cameraNear": 0.05,
+          "cameraFar": 100,
+          "cameraPosition": [
+            -3.7545464038848877,
+            0.27627524733543396,
+            -13.475628852844238
+          ],
+          "cameraRotation": [
+            1.4935004210026357e-11,
+            0.999903600525367,
+            0.01388487149409101,
+            -1.0755278206326589e-9
+          ],
+          "deviceType": "webgl2",
+          "graphics": {
+            "renderer": "WebKit WebGL",
+            "vendor": "WebKit",
+            "contextAttributes": {
+              "alpha": false,
+              "antialias": false,
+              "depth": true,
+              "desynchronized": false,
+              "failIfMajorPerformanceCaveat": false,
+              "powerPreference": "high-performance",
+              "premultipliedAlpha": true,
+              "preserveDrawingBuffer": true,
+              "stencil": true,
+              "xrCompatible": false
+            },
+            "defaultFramebufferSamples": 0,
+            "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+            "timerQuerySupported": true
+          }
+        }
+      },
+      "originalPoseUnchanged": true,
+      "paletteChanged": true,
+      "sourceDownloadParity": true,
+      "start": {
+        "path": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-motion009-001/camera-boxing-shader-start.png",
+        "sha256": "7e9084d6522701ae95767f2b9b4203d16df5545fa4756b4f63f33fe5663bed2e"
+      },
+      "end": {
+        "path": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-motion009-001/camera-boxing-shader-moved.png",
+        "sha256": "7865baa5e5ee27d7168a75bfdfa79efedc2f5d2c410396c6ae505909fc7621cc"
+      },
+      "particles": {
+        "visible": true,
+        "mode": "boxing",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "particles",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 0,
+        "bodyPointCount": 2982,
+        "bodyVertexCount": 2982,
+        "bodyBoneCount": 16,
+        "bodyTextureCount": 0,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1,
+        "bodyMetrics": {
+          "triangles": 0,
+          "points": 2982,
+          "vertices": 2982,
+          "textures": 0,
+          "drawCalls": 1,
+          "equipmentDrawCalls": 4,
+          "glbDownloadBytes": 172760
+        },
+        "bodySource": "imported-glb",
+        "source": "camera-boxing",
+        "songMs": 24500,
+        "orbitDegrees": 0,
+        "effectClockSupported": true,
+        "ready": true,
+        "error": null,
+        "renderSettings": {
+          "width": 1000,
+          "height": 900,
+          "pixelRatio": 1,
+          "antialias": false,
+          "preserveDrawingBuffer": true,
+          "cameraFov": 42,
+          "cameraNear": 0.05,
+          "cameraFar": 100,
+          "cameraPosition": [
+            -3.7545464038848877,
+            0.27627524733543396,
+            -13.475628852844238
+          ],
+          "cameraRotation": [
+            1.4935004210026357e-11,
+            0.999903600525367,
+            0.01388487149409101,
+            -1.0755278206326589e-9
+          ],
+          "deviceType": "webgl2",
+          "graphics": {
+            "renderer": "WebKit WebGL",
+            "vendor": "WebKit",
+            "contextAttributes": {
+              "alpha": false,
+              "antialias": false,
+              "depth": true,
+              "desynchronized": false,
+              "failIfMajorPerformanceCaveat": false,
+              "powerPreference": "high-performance",
+              "premultipliedAlpha": true,
+              "preserveDrawingBuffer": true,
+              "stencil": true,
+              "xrCompatible": false
+            },
+            "defaultFramebufferSamples": 0,
+            "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+            "timerQuerySupported": true
+          }
+        }
+      },
+      "paused": {
+        "visible": true,
+        "mode": "boxing",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "shader",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 5990,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 2982,
+        "bodyBoneCount": 16,
+        "bodyTextureCount": 0,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1,
+        "bodyMetrics": {
+          "triangles": 5990,
+          "points": 0,
+          "vertices": 2982,
+          "textures": 0,
+          "drawCalls": 1,
+          "equipmentDrawCalls": 4,
+          "glbDownloadBytes": 172760
+        },
+        "bodySource": "imported-glb",
+        "source": "camera-boxing",
+        "songMs": 24783.09999961853,
+        "orbitDegrees": 0,
+        "effectClockSupported": true,
+        "ready": true,
+        "error": null,
+        "renderSettings": {
+          "width": 1000,
+          "height": 900,
+          "pixelRatio": 1,
+          "antialias": false,
+          "preserveDrawingBuffer": true,
+          "cameraFov": 42,
+          "cameraNear": 0.05,
+          "cameraFar": 100,
+          "cameraPosition": [
+            -3.7545464038848877,
+            0.27627524733543396,
+            -13.475628852844238
+          ],
+          "cameraRotation": [
+            1.4935004210026357e-11,
+            0.999903600525367,
+            0.01388487149409101,
+            -1.0755278206326589e-9
+          ],
+          "deviceType": "webgl2",
+          "graphics": {
+            "renderer": "WebKit WebGL",
+            "vendor": "WebKit",
+            "contextAttributes": {
+              "alpha": false,
+              "antialias": false,
+              "depth": true,
+              "desynchronized": false,
+              "failIfMajorPerformanceCaveat": false,
+              "powerPreference": "high-performance",
+              "premultipliedAlpha": true,
+              "preserveDrawingBuffer": true,
+              "stencil": true,
+              "xrCompatible": false
+            },
+            "defaultFramebufferSamples": 0,
+            "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+            "timerQuerySupported": true
+          }
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "contextsClosed": true
+}

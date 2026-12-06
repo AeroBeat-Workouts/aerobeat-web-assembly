@@ -1,0 +1,157 @@
+{
+  "high": {
+    "vertices": 75466,
+    "triangles": 150178,
+    "bytes": 5128268,
+    "changedVertices": 23913,
+    "changedAtYAtLeast1_20": 0,
+    "changedArmVertices": 0,
+    "yChanged": 0,
+    "legDiffersFrom008": 0,
+    "maxDisplacementWU": 0.2634445355744409,
+    "bindsIdentical": true,
+    "inverseBindsIdentical": true,
+    "jointsIdentical": true,
+    "weightsIdentical": true,
+    "indicesIdentical": true
+  },
+  "low": {
+    "vertices": 2982,
+    "triangles": 5990,
+    "bytes": 172760,
+    "changedVertices": 882,
+    "changedAtYAtLeast1_20": 0,
+    "changedArmVertices": 0,
+    "yChanged": 0,
+    "legDiffersFrom008": 0,
+    "maxDisplacementWU": 0.26302425232243043,
+    "bindsIdentical": true,
+    "inverseBindsIdentical": true,
+    "jointsIdentical": true,
+    "weightsIdentical": true,
+    "indicesIdentical": true
+  },
+  "alignment": {
+    "left": {
+      "beforeAnkleXZ": [
+        -0.16365633775289867,
+        0.1635624410319204
+      ],
+      "afterAnkleXZ": [
+        -0.20058027417793067,
+        0.004536809071379055
+      ],
+      "beforeKneeXZ": [
+        -0.19120714942917708,
+        -0.0016483691580957073
+      ],
+      "afterKneeXZ": [
+        -0.20060956037332678,
+        -0.0036777270078773732
+      ],
+      "beforeSoleYawDegrees": 20.494624921167745,
+      "afterSoleYawDegrees": 3.927862678946847e-7,
+      "poses": {
+        "flow": {
+          "beforeAxisErrorWU": 0.16755158327675415,
+          "afterAxisErrorWU": 0.004573768106978611,
+          "beforeFootMean": [
+            -0.5474363585806782,
+            0.07524134016954427,
+            -0.32992300344920306
+          ],
+          "afterFootMean": [
+            -0.6909940668514797,
+            0.07976739017888672,
+            -0.43225508335954654
+          ],
+          "nativeFootRoot": [
+            -0.6399999856948853,
+            0.10000000149011612,
+            -0.4000000059604645
+          ]
+        },
+        "boxing": {
+          "beforeAxisErrorWU": 0.16755159282708634,
+          "afterAxisErrorWU": 0.00457376826873883,
+          "beforeFootMean": [
+            -0.6800767670136801,
+            0.0729002496044348,
+            -0.02197181140141336
+          ],
+          "afterFootMean": [
+            -0.8280818725224608,
+            0.07923888003956873,
+            -0.11781671838053959
+          ],
+          "nativeFootRoot": [
+            -0.7699999809265137,
+            0.10000000149011612,
+            -0.10000000149011612
+          ]
+        }
+      }
+    },
+    "right": {
+      "beforeAnkleXZ": [
+        0.12879890786010875,
+        0.2087312671230751
+      ],
+      "afterAnkleXZ": [
+        0.19919677917416237,
+        0.003939798744960273
+      ],
+      "beforeKneeXZ": [
+        0.1871235693553879,
+        0.05490511407893651
+      ],
+      "afterKneeXZ": [
+        0.2006044200883776,
+        -0.0031025638618004656
+      ],
+      "beforeSoleYawDegrees": -18.176646495818193,
+      "afterSoleYawDegrees": 6.217506336365005e-7,
+      "poses": {
+        "flow": {
+          "beforeAxisErrorWU": 0.22054100946977356,
+          "afterAxisErrorWU": 0.004020842906284371,
+          "beforeFootMean": [
+            0.4999836932801636,
+            0.0776961625742412,
+            -0.069730021141486
+          ],
+          "afterFootMean": [
+            0.7148788273334503,
+            0.07533196521287139,
+            -0.11275828318786119
+          ],
+          "nativeFootRoot": [
+            0.6399999856948853,
+            0.10000000149011612,
+            -0.10000000149011612
+          ]
+        },
+        "boxing": {
+          "beforeAxisErrorWU": 0.22054101493232486,
+          "afterAxisErrorWU": 0.004020843015330203,
+          "beforeFootMean": [
+            0.6359293215726254,
+            0.07053098203641908,
+            -0.07343744608548128
+          ],
+          "afterFootMean": [
+            0.8502996965978272,
+            0.07915977792285339,
+            -0.11673923836987929
+          ],
+          "nativeFootRoot": [
+            0.7699999809265137,
+            0.10000000149011612,
+            -0.10000000149011612
+          ]
+        }
+      }
+    }
+  },
+  "nativePaletteMatchesActualUpload": true
+}

@@ -1,0 +1,84 @@
+{
+  "pass": true,
+  "comparedAgainst": "round5-engine009-001/result.json",
+  "fronts": [
+    {
+      "sha256": "448c8eb15dab50886fdf31933b9ecc2029adc67d189d199fe3a65b604c872fb0",
+      "identicalPrior009": true
+    },
+    {
+      "sha256": "cfd13df921c5b6ccfa9e00af738663f279d10044b4c3198fb2df80e3b238d3f9",
+      "identicalPrior009": true
+    },
+    {
+      "sha256": "dc41227ad6df72f4e5d302d800419d8a0335648d681337bf368f2542a768b5ae",
+      "identicalPrior009": true
+    },
+    {
+      "sha256": "d15200306e42f23e0f3657b30c6a7827589f505c43fc92eb627fe5d77cb389fc",
+      "identicalPrior009": true
+    },
+    {
+      "sha256": "b76d66355c4822c8749d1e4cdc39db24709de3d37b1c23853e52472f275f5abd",
+      "identicalPrior009": true
+    },
+    {
+      "sha256": "f1cf918e2719ca04732395429848b6d82bab6327f3413d6c2dec5b86735ea681",
+      "identicalPrior009": true
+    },
+    {
+      "sha256": "f853fefe572a6e2e7a134e5d91a406b44e036f4f78124b247bbe87ec0f2e2854",
+      "identicalPrior009": true
+    },
+    {
+      "sha256": "d6f22c4fe2bb7c7a7294baf5a2df322292d1bbea3b9cf407fc319eb08f34a4dc",
+      "identicalPrior009": true
+    },
+    {
+      "sha256": "65ba881f8618a3546882eb700ec53ce602ff1f53c63acbaa0373fea81416bae3",
+      "identicalPrior009": true
+    },
+    {
+      "sha256": "98432c30b57ac3f6c86b072fc52166df415748f6c00a7404af414d19359bfaf8",
+      "identicalPrior009": true
+    },
+    {
+      "sha256": "61b03cb631de22f3298acd9647d7790601bee39a31cc344e398aad0cda2fee6f",
+      "identicalPrior009": true
+    },
+    {
+      "sha256": "6fd66093efec0802f01d6930bd8d8acf7ee52b4b529131f3b2ebbc42c3e862da",
+      "identicalPrior009": true
+    }
+  ],
+  "sides": [
+    {
+      "mode": "flow",
+      "lod": "low",
+      "angle": 1.5865850000000006,
+      "radius": 7.999750624679865,
+      "bottom8NonBlackPixels": 0
+    },
+    {
+      "mode": "flow",
+      "lod": "high",
+      "angle": 1.592465,
+      "radius": 7.999530472461284,
+      "bottom8NonBlackPixels": 0
+    },
+    {
+      "mode": "boxing",
+      "lod": "low",
+      "angle": 1.586584999999997,
+      "radius": 7.999750624679865,
+      "bottom8NonBlackPixels": 0
+    },
+    {
+      "mode": "boxing",
+      "lod": "high",
+      "angle": 1.6041199999999973,
+      "radius": 7.998889980142081,
+      "bottom8NonBlackPixels": 0
+    }
+  ]
+}

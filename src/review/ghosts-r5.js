@@ -42,7 +42,8 @@ function renderPose(){
   });
 }
 function positionCamera(){
-  const c=cameras[mode];camera.setPosition(7*Math.sin(angle),c.position[1],-7*Math.cos(angle));camera.lookAt(...c.target);camera.camera.fov=c.fov;
+  // Retain the locked front/back radius; give side-view toes perspective clearance.
+  const c=cameras[mode],radius=7+Math.sin(angle)**2;camera.setPosition(radius*Math.sin(angle),c.position[1],-radius*Math.cos(angle));camera.lookAt(...c.target);camera.camera.fov=c.fov;
 }
 function updateUi(){
   for(const group of ['style','lod','mode'])for(const button of document.querySelectorAll(`[data-${group}]`))button.setAttribute('aria-pressed',String(button.dataset[group]===({style,lod,mode})[group]));

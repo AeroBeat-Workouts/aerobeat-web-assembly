@@ -4,6 +4,7 @@ import argparse
 import json
 import math
 from pathlib import Path
+from itertools import product
 from PIL import Image, ImageDraw
 
 
@@ -21,6 +22,25 @@ def ray(origin,direction,triangle):
     return distance if distance>1e-7 else None
 
 
+def contact_cells(box):
+    # Pad both indexed/query bounds conservatively. The original1e-6 AABB
+    # predicate below remains authoritative; floor also handles negative cells.
+    return product(*(range(math.floor((lo-1e-6)/.1),
+                           math.floor((hi+1e-6)/.1)+1) for lo,hi in box))
+
+
+def contact_grid(triangles):
+    grid={}
+    for index,(_,_,box) in enumerate(triangles):
+        for cell in contact_cells(box): grid.setdefault(cell,[]).append(index)
+    return grid
+
+
+def contact_candidates(box,grid):
+    # One pair only, in its original trunk order, even across multiple cells.
+    return sorted({index for cell in contact_cells(box) for index in grid.get(cell,())})
+
+
 def contacts(vertices,indices,labels):
     """Actual nonadjacent triangle crossings + torso-part ray containment diagnostics."""
     groups={i:[] for i in range(16)}
@@ -28,12 +48,14 @@ def contacts(vertices,indices,labels):
         ids=indices[n:n+3]; group=max(set(labels[i] for i in ids),key=lambda g:sum(labels[i]==g for i in ids))
         tri=[vertices[i] for i in ids]; box=[(min(p[k] for p in tri),max(p[k] for p in tri)) for k in range(3)]
         groups[group].append((ids,tri,box))
+    grids={trunk:contact_grid(groups[trunk]) for trunk in [2,3]}
     findings=[]
     for limb in [11,12,14,15]:
         for trunk in [2,3]:
             crossing=0
             for ids,a,boxa in groups[limb]:
-                for other,b,boxb in groups[trunk]:
+                for index in contact_candidates(boxa,grids[trunk]):
+                    other,b,boxb=groups[trunk][index]
                     if set(ids)&set(other) or any(x[1]<y[0]-1e-6 or y[1]<x[0]-1e-6 for x,y in zip(boxa,boxb)): continue
                     found=False
                     for source,target in [(a,b),(b,a)]:

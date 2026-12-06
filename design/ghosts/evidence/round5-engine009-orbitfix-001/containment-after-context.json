@@ -1,0 +1,118 @@
+{
+  "softwareOnly": true,
+  "physicalQuestProof": false,
+  "hardwareGpuProof": false,
+  "recordedAt": "2026-12-06T02:21:05.823Z",
+  "node": "v22.23.5",
+  "playwright": "1.62.1",
+  "browserPid": 2675035,
+  "unit": "aerobeat-ghosts-ofpsj-round4-r13.service",
+  "mine": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-ghosts-ofpsj-round4-r13.service\n",
+  "memoryMax": "8589934592",
+  "swapMax": "0",
+  "processes": [
+    {
+      "pid": 2675023,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-ghosts-ofpsj-round4-r13.service\n",
+      "tasks": [
+        {
+          "tid": 2675023,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2675024,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2675025,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2675026,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2675027,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2675028,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2675029,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2675031,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2675032,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2675033,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2675034,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "/home/derrick/aerobeat-menu-int/node/bin/node",
+        "/home/derrick/aerobeat-ghosts-ofpsj-20261205-r13/browser.cjs",
+        "/home/derrick/aerobeat-ghosts-ofpsj-20261205-r13"
+      ]
+    },
+    {
+      "pid": 2675035,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-ghosts-ofpsj-round4-r13.service\n",
+      "tasks": [
+        {
+          "tid": 2675035,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2675088,
+          "mask": "0-7"
+        }
+      ],
+      "argv": []
+    },
+    {
+      "pid": 2675042,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-ghosts-ofpsj-round4-r13.service\n",
+      "tasks": [
+        {
+          "tid": 2675042,
+          "mask": "0-7"
+        }
+      ],
+      "argv": []
+    },
+    {
+      "pid": 2675043,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-ghosts-ofpsj-round4-r13.service\n",
+      "tasks": [
+        {
+          "tid": 2675043,
+          "mask": "0-7"
+        }
+      ],
+      "argv": []
+    },
+    {
+      "pid": 2675067,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-ghosts-ofpsj-round4-r13.service\n",
+      "tasks": [
+        {
+          "tid": 2675067,
+          "mask": "0-7"
+        }
+      ],
+      "argv": []
+    }
+  ]
+}

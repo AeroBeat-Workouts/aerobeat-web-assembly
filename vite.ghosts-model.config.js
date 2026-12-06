@@ -1,9 +1,11 @@
-// Private studio only: consume the existing pinned actor without repinning or public API changes.
+// Private studio only. Keep its default pin; an explicit renderer root is local QA only.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 const root = new URL("./", import.meta.url);
-const renderer = new URL(".tmp/theme-snapshots/aerobeat-web-renderer/", root);
+const renderer = new URL(process.env.AEROBEAT_MODEL_RENDERER_ROOT
+  ? `${process.env.AEROBEAT_MODEL_RENDERER_ROOT.replace(/\/+$/, "")}/`
+  : ".tmp/theme-snapshots/aerobeat-web-renderer/", root);
 const requireRenderer = createRequire(new URL("package.json", renderer));
 // Resolve the same PlayCanvas package used by the pinned production actor.
 const pcEntry = requireRenderer.resolve("playcanvas/build/playcanvas/src/index.js");

@@ -1,0 +1,2141 @@
+{
+  "pass": true,
+  "evidenceLevel": "local-built actual software WebGL; not hardware GPU or Quest",
+  "url": "http://127.0.0.1:37242/review/ghosts-r5.html",
+  "errors": [],
+  "desktop": [
+    {
+      "state": {
+        "ready": true,
+        "error": null,
+        "style": "mesh",
+        "lod": "low",
+        "mode": "flow",
+        "orbiting": false,
+        "orbitRadians": 0,
+        "comparison": false,
+        "effectTimeMs": 10000,
+        "designFixtureNotRecorded": true,
+        "evaluationOnly": true,
+        "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+        "metrics": {
+          "vertices": 2982,
+          "triangleCount": 5990,
+          "drawnTriangles": 5990,
+          "drawnPoints": 0,
+          "maps": 0,
+          "bodyDraws": 1,
+          "equipmentDraws": 0,
+          "glbBytes": 172760
+        },
+        "assets": {
+          "high": {
+            "url": "./assets/high.glb",
+            "bytes": 5128268
+          },
+          "low": {
+            "url": "./assets/low.glb",
+            "bytes": 172760
+          }
+        },
+        "camera": {
+          "position": [
+            0,
+            1.649999976158142,
+            -7
+          ],
+          "target": [
+            0,
+            1.65,
+            0
+          ],
+          "fov": 30,
+          "lockedFront": true
+        },
+        "renderSettings": {
+          "width": 1024,
+          "height": 1024,
+          "pixelRatio": 1,
+          "deviceType": "webgl2",
+          "antialias": false
+        },
+        "uploadedStreamInfo": {
+          "triangleIndexFormat": 1,
+          "indexCount": 17970,
+          "vertexCount": 2982,
+          "pointCount": 2982,
+          "jointType": "unnormalized-uint8x4",
+          "weightType": "float32x4",
+          "boneCount": 16,
+          "selectedPrimitive": "triangles"
+        }
+      },
+      "parities": {
+        "positions": true,
+        "normals": true,
+        "joints": true,
+        "weights": true
+      },
+      "indexParity": true,
+      "maxIndex": 2981,
+      "paletteLength": 256,
+      "finiteMatrices": true,
+      "actualDraws": [
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 17970
+        }
+      ],
+      "pixels": {
+        "sha256": "448c8eb15dab50886fdf31933b9ecc2029adc67d189d199fe3a65b604c872fb0",
+        "nonBlackPixels": 179576,
+        "bottom8NonBlackPixels": 0
+      },
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-engine009-orbitfix-001/desktop-flow-low-mesh.png"
+    },
+    {
+      "state": {
+        "ready": true,
+        "error": null,
+        "style": "particles",
+        "lod": "low",
+        "mode": "flow",
+        "orbiting": false,
+        "orbitRadians": 0,
+        "comparison": false,
+        "effectTimeMs": 10000,
+        "designFixtureNotRecorded": true,
+        "evaluationOnly": true,
+        "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+        "metrics": {
+          "vertices": 2982,
+          "triangleCount": 5990,
+          "drawnTriangles": 0,
+          "drawnPoints": 2982,
+          "maps": 0,
+          "bodyDraws": 1,
+          "equipmentDraws": 0,
+          "glbBytes": 172760
+        },
+        "assets": {
+          "high": {
+            "url": "./assets/high.glb",
+            "bytes": 5128268
+          },
+          "low": {
+            "url": "./assets/low.glb",
+            "bytes": 172760
+          }
+        },
+        "camera": {
+          "position": [
+            0,
+            1.649999976158142,
+            -7
+          ],
+          "target": [
+            0,
+            1.65,
+            0
+          ],
+          "fov": 30,
+          "lockedFront": true
+        },
+        "renderSettings": {
+          "width": 1024,
+          "height": 1024,
+          "pixelRatio": 1,
+          "deviceType": "webgl2",
+          "antialias": false
+        },
+        "uploadedStreamInfo": {
+          "triangleIndexFormat": 1,
+          "indexCount": 17970,
+          "vertexCount": 2982,
+          "pointCount": 2982,
+          "jointType": "unnormalized-uint8x4",
+          "weightType": "float32x4",
+          "boneCount": 16,
+          "selectedPrimitive": "points"
+        }
+      },
+      "parities": {
+        "positions": true,
+        "normals": true,
+        "joints": true,
+        "weights": true
+      },
+      "indexParity": true,
+      "maxIndex": 2981,
+      "paletteLength": 256,
+      "finiteMatrices": true,
+      "actualDraws": [
+        {
+          "method": "drawArrays",
+          "mode": 0,
+          "count": 2982
+        }
+      ],
+      "pixels": {
+        "sha256": "cfd13df921c5b6ccfa9e00af738663f279d10044b4c3198fb2df80e3b238d3f9",
+        "nonBlackPixels": 32922,
+        "bottom8NonBlackPixels": 0
+      },
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-engine009-orbitfix-001/desktop-flow-low-particles.png"
+    },
+    {
+      "state": {
+        "ready": true,
+        "error": null,
+        "style": "shader",
+        "lod": "low",
+        "mode": "flow",
+        "orbiting": false,
+        "orbitRadians": 0,
+        "comparison": false,
+        "effectTimeMs": 10000,
+        "designFixtureNotRecorded": true,
+        "evaluationOnly": true,
+        "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+        "metrics": {
+          "vertices": 2982,
+          "triangleCount": 5990,
+          "drawnTriangles": 5990,
+          "drawnPoints": 0,
+          "maps": 0,
+          "bodyDraws": 1,
+          "equipmentDraws": 0,
+          "glbBytes": 172760
+        },
+        "assets": {
+          "high": {
+            "url": "./assets/high.glb",
+            "bytes": 5128268
+          },
+          "low": {
+            "url": "./assets/low.glb",
+            "bytes": 172760
+          }
+        },
+        "camera": {
+          "position": [
+            0,
+            1.649999976158142,
+            -7
+          ],
+          "target": [
+            0,
+            1.65,
+            0
+          ],
+          "fov": 30,
+          "lockedFront": true
+        },
+        "renderSettings": {
+          "width": 1024,
+          "height": 1024,
+          "pixelRatio": 1,
+          "deviceType": "webgl2",
+          "antialias": false
+        },
+        "uploadedStreamInfo": {
+          "triangleIndexFormat": 1,
+          "indexCount": 17970,
+          "vertexCount": 2982,
+          "pointCount": 2982,
+          "jointType": "unnormalized-uint8x4",
+          "weightType": "float32x4",
+          "boneCount": 16,
+          "selectedPrimitive": "triangles"
+        }
+      },
+      "parities": {
+        "positions": true,
+        "normals": true,
+        "joints": true,
+        "weights": true
+      },
+      "indexParity": true,
+      "maxIndex": 2981,
+      "paletteLength": 256,
+      "finiteMatrices": true,
+      "actualDraws": [
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 17970
+        }
+      ],
+      "pixels": {
+        "sha256": "dc41227ad6df72f4e5d302d800419d8a0335648d681337bf368f2542a768b5ae",
+        "nonBlackPixels": 179576,
+        "bottom8NonBlackPixels": 0
+      },
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-engine009-orbitfix-001/desktop-flow-low-shader.png"
+    },
+    {
+      "state": {
+        "ready": true,
+        "error": null,
+        "style": "mesh",
+        "lod": "high",
+        "mode": "flow",
+        "orbiting": false,
+        "orbitRadians": 0,
+        "comparison": false,
+        "effectTimeMs": 10000,
+        "designFixtureNotRecorded": true,
+        "evaluationOnly": true,
+        "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+        "metrics": {
+          "vertices": 75466,
+          "triangleCount": 150178,
+          "drawnTriangles": 150178,
+          "drawnPoints": 0,
+          "maps": 0,
+          "bodyDraws": 1,
+          "equipmentDraws": 0,
+          "glbBytes": 5128268
+        },
+        "assets": {
+          "high": {
+            "url": "./assets/high.glb",
+            "bytes": 5128268
+          },
+          "low": {
+            "url": "./assets/low.glb",
+            "bytes": 172760
+          }
+        },
+        "camera": {
+          "position": [
+            0,
+            1.649999976158142,
+            -7
+          ],
+          "target": [
+            0,
+            1.65,
+            0
+          ],
+          "fov": 30,
+          "lockedFront": true
+        },
+        "renderSettings": {
+          "width": 1024,
+          "height": 1024,
+          "pixelRatio": 1,
+          "deviceType": "webgl2",
+          "antialias": false
+        },
+        "uploadedStreamInfo": {
+          "triangleIndexFormat": 2,
+          "indexCount": 450534,
+          "vertexCount": 75466,
+          "pointCount": 75466,
+          "jointType": "unnormalized-uint8x4",
+          "weightType": "float32x4",
+          "boneCount": 16,
+          "selectedPrimitive": "triangles"
+        }
+      },
+      "parities": {
+        "positions": true,
+        "normals": true,
+        "joints": true,
+        "weights": true
+      },
+      "indexParity": true,
+      "maxIndex": 75465,
+      "paletteLength": 256,
+      "finiteMatrices": true,
+      "actualDraws": [
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 450534
+        }
+      ],
+      "pixels": {
+        "sha256": "d15200306e42f23e0f3657b30c6a7827589f505c43fc92eb627fe5d77cb389fc",
+        "nonBlackPixels": 181250,
+        "bottom8NonBlackPixels": 0
+      },
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-engine009-orbitfix-001/desktop-flow-high-mesh.png"
+    },
+    {
+      "state": {
+        "ready": true,
+        "error": null,
+        "style": "particles",
+        "lod": "high",
+        "mode": "flow",
+        "orbiting": false,
+        "orbitRadians": 0,
+        "comparison": false,
+        "effectTimeMs": 10000,
+        "designFixtureNotRecorded": true,
+        "evaluationOnly": true,
+        "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+        "metrics": {
+          "vertices": 75466,
+          "triangleCount": 150178,
+          "drawnTriangles": 0,
+          "drawnPoints": 75466,
+          "maps": 0,
+          "bodyDraws": 1,
+          "equipmentDraws": 0,
+          "glbBytes": 5128268
+        },
+        "assets": {
+          "high": {
+            "url": "./assets/high.glb",
+            "bytes": 5128268
+          },
+          "low": {
+            "url": "./assets/low.glb",
+            "bytes": 172760
+          }
+        },
+        "camera": {
+          "position": [
+            0,
+            1.649999976158142,
+            -7
+          ],
+          "target": [
+            0,
+            1.65,
+            0
+          ],
+          "fov": 30,
+          "lockedFront": true
+        },
+        "renderSettings": {
+          "width": 1024,
+          "height": 1024,
+          "pixelRatio": 1,
+          "deviceType": "webgl2",
+          "antialias": false
+        },
+        "uploadedStreamInfo": {
+          "triangleIndexFormat": 2,
+          "indexCount": 450534,
+          "vertexCount": 75466,
+          "pointCount": 75466,
+          "jointType": "unnormalized-uint8x4",
+          "weightType": "float32x4",
+          "boneCount": 16,
+          "selectedPrimitive": "points"
+        }
+      },
+      "parities": {
+        "positions": true,
+        "normals": true,
+        "joints": true,
+        "weights": true
+      },
+      "indexParity": true,
+      "maxIndex": 75465,
+      "paletteLength": 256,
+      "finiteMatrices": true,
+      "actualDraws": [
+        {
+          "method": "drawArrays",
+          "mode": 0,
+          "count": 75466
+        }
+      ],
+      "pixels": {
+        "sha256": "b76d66355c4822c8749d1e4cdc39db24709de3d37b1c23853e52472f275f5abd",
+        "nonBlackPixels": 180953,
+        "bottom8NonBlackPixels": 0
+      },
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-engine009-orbitfix-001/desktop-flow-high-particles.png"
+    },
+    {
+      "state": {
+        "ready": true,
+        "error": null,
+        "style": "shader",
+        "lod": "high",
+        "mode": "flow",
+        "orbiting": false,
+        "orbitRadians": 0,
+        "comparison": false,
+        "effectTimeMs": 10000,
+        "designFixtureNotRecorded": true,
+        "evaluationOnly": true,
+        "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+        "metrics": {
+          "vertices": 75466,
+          "triangleCount": 150178,
+          "drawnTriangles": 150178,
+          "drawnPoints": 0,
+          "maps": 0,
+          "bodyDraws": 1,
+          "equipmentDraws": 0,
+          "glbBytes": 5128268
+        },
+        "assets": {
+          "high": {
+            "url": "./assets/high.glb",
+            "bytes": 5128268
+          },
+          "low": {
+            "url": "./assets/low.glb",
+            "bytes": 172760
+          }
+        },
+        "camera": {
+          "position": [
+            0,
+            1.649999976158142,
+            -7
+          ],
+          "target": [
+            0,
+            1.65,
+            0
+          ],
+          "fov": 30,
+          "lockedFront": true
+        },
+        "renderSettings": {
+          "width": 1024,
+          "height": 1024,
+          "pixelRatio": 1,
+          "deviceType": "webgl2",
+          "antialias": false
+        },
+        "uploadedStreamInfo": {
+          "triangleIndexFormat": 2,
+          "indexCount": 450534,
+          "vertexCount": 75466,
+          "pointCount": 75466,
+          "jointType": "unnormalized-uint8x4",
+          "weightType": "float32x4",
+          "boneCount": 16,
+          "selectedPrimitive": "triangles"
+        }
+      },
+      "parities": {
+        "positions": true,
+        "normals": true,
+        "joints": true,
+        "weights": true
+      },
+      "indexParity": true,
+      "maxIndex": 75465,
+      "paletteLength": 256,
+      "finiteMatrices": true,
+      "actualDraws": [
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 450534
+        }
+      ],
+      "pixels": {
+        "sha256": "f1cf918e2719ca04732395429848b6d82bab6327f3413d6c2dec5b86735ea681",
+        "nonBlackPixels": 181250,
+        "bottom8NonBlackPixels": 0
+      },
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-engine009-orbitfix-001/desktop-flow-high-shader.png"
+    },
+    {
+      "state": {
+        "ready": true,
+        "error": null,
+        "style": "mesh",
+        "lod": "low",
+        "mode": "boxing",
+        "orbiting": false,
+        "orbitRadians": 0,
+        "comparison": false,
+        "effectTimeMs": 10000,
+        "designFixtureNotRecorded": true,
+        "evaluationOnly": true,
+        "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+        "metrics": {
+          "vertices": 2982,
+          "triangleCount": 5990,
+          "drawnTriangles": 5990,
+          "drawnPoints": 0,
+          "maps": 0,
+          "bodyDraws": 1,
+          "equipmentDraws": 4,
+          "glbBytes": 172760
+        },
+        "assets": {
+          "high": {
+            "url": "./assets/high.glb",
+            "bytes": 5128268
+          },
+          "low": {
+            "url": "./assets/low.glb",
+            "bytes": 172760
+          }
+        },
+        "camera": {
+          "position": [
+            0,
+            1.649999976158142,
+            -7
+          ],
+          "target": [
+            0,
+            1.65,
+            0
+          ],
+          "fov": 30,
+          "lockedFront": true
+        },
+        "renderSettings": {
+          "width": 1024,
+          "height": 1024,
+          "pixelRatio": 1,
+          "deviceType": "webgl2",
+          "antialias": false
+        },
+        "uploadedStreamInfo": {
+          "triangleIndexFormat": 1,
+          "indexCount": 17970,
+          "vertexCount": 2982,
+          "pointCount": 2982,
+          "jointType": "unnormalized-uint8x4",
+          "weightType": "float32x4",
+          "boneCount": 16,
+          "selectedPrimitive": "triangles"
+        }
+      },
+      "parities": {
+        "positions": true,
+        "normals": true,
+        "joints": true,
+        "weights": true
+      },
+      "indexParity": true,
+      "maxIndex": 2981,
+      "paletteLength": 256,
+      "finiteMatrices": true,
+      "actualDraws": [
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 17970
+        },
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 84
+        },
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 288
+        },
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 84
+        },
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 288
+        }
+      ],
+      "pixels": {
+        "sha256": "f853fefe572a6e2e7a134e5d91a406b44e036f4f78124b247bbe87ec0f2e2854",
+        "nonBlackPixels": 182856,
+        "bottom8NonBlackPixels": 0
+      },
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-engine009-orbitfix-001/desktop-boxing-low-mesh.png"
+    },
+    {
+      "state": {
+        "ready": true,
+        "error": null,
+        "style": "particles",
+        "lod": "low",
+        "mode": "boxing",
+        "orbiting": false,
+        "orbitRadians": 0,
+        "comparison": false,
+        "effectTimeMs": 10000,
+        "designFixtureNotRecorded": true,
+        "evaluationOnly": true,
+        "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+        "metrics": {
+          "vertices": 2982,
+          "triangleCount": 5990,
+          "drawnTriangles": 0,
+          "drawnPoints": 2982,
+          "maps": 0,
+          "bodyDraws": 1,
+          "equipmentDraws": 4,
+          "glbBytes": 172760
+        },
+        "assets": {
+          "high": {
+            "url": "./assets/high.glb",
+            "bytes": 5128268
+          },
+          "low": {
+            "url": "./assets/low.glb",
+            "bytes": 172760
+          }
+        },
+        "camera": {
+          "position": [
+            0,
+            1.649999976158142,
+            -7
+          ],
+          "target": [
+            0,
+            1.65,
+            0
+          ],
+          "fov": 30,
+          "lockedFront": true
+        },
+        "renderSettings": {
+          "width": 1024,
+          "height": 1024,
+          "pixelRatio": 1,
+          "deviceType": "webgl2",
+          "antialias": false
+        },
+        "uploadedStreamInfo": {
+          "triangleIndexFormat": 1,
+          "indexCount": 17970,
+          "vertexCount": 2982,
+          "pointCount": 2982,
+          "jointType": "unnormalized-uint8x4",
+          "weightType": "float32x4",
+          "boneCount": 16,
+          "selectedPrimitive": "points"
+        }
+      },
+      "parities": {
+        "positions": true,
+        "normals": true,
+        "joints": true,
+        "weights": true
+      },
+      "indexParity": true,
+      "maxIndex": 2981,
+      "paletteLength": 256,
+      "finiteMatrices": true,
+      "actualDraws": [
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 84
+        },
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 288
+        },
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 84
+        },
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 288
+        },
+        {
+          "method": "drawArrays",
+          "mode": 0,
+          "count": 2982
+        }
+      ],
+      "pixels": {
+        "sha256": "d6f22c4fe2bb7c7a7294baf5a2df322292d1bbea3b9cf407fc319eb08f34a4dc",
+        "nonBlackPixels": 61817,
+        "bottom8NonBlackPixels": 0
+      },
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-engine009-orbitfix-001/desktop-boxing-low-particles.png"
+    },
+    {
+      "state": {
+        "ready": true,
+        "error": null,
+        "style": "shader",
+        "lod": "low",
+        "mode": "boxing",
+        "orbiting": false,
+        "orbitRadians": 0,
+        "comparison": false,
+        "effectTimeMs": 10000,
+        "designFixtureNotRecorded": true,
+        "evaluationOnly": true,
+        "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+        "metrics": {
+          "vertices": 2982,
+          "triangleCount": 5990,
+          "drawnTriangles": 5990,
+          "drawnPoints": 0,
+          "maps": 0,
+          "bodyDraws": 1,
+          "equipmentDraws": 4,
+          "glbBytes": 172760
+        },
+        "assets": {
+          "high": {
+            "url": "./assets/high.glb",
+            "bytes": 5128268
+          },
+          "low": {
+            "url": "./assets/low.glb",
+            "bytes": 172760
+          }
+        },
+        "camera": {
+          "position": [
+            0,
+            1.649999976158142,
+            -7
+          ],
+          "target": [
+            0,
+            1.65,
+            0
+          ],
+          "fov": 30,
+          "lockedFront": true
+        },
+        "renderSettings": {
+          "width": 1024,
+          "height": 1024,
+          "pixelRatio": 1,
+          "deviceType": "webgl2",
+          "antialias": false
+        },
+        "uploadedStreamInfo": {
+          "triangleIndexFormat": 1,
+          "indexCount": 17970,
+          "vertexCount": 2982,
+          "pointCount": 2982,
+          "jointType": "unnormalized-uint8x4",
+          "weightType": "float32x4",
+          "boneCount": 16,
+          "selectedPrimitive": "triangles"
+        }
+      },
+      "parities": {
+        "positions": true,
+        "normals": true,
+        "joints": true,
+        "weights": true
+      },
+      "indexParity": true,
+      "maxIndex": 2981,
+      "paletteLength": 256,
+      "finiteMatrices": true,
+      "actualDraws": [
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 84
+        },
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 288
+        },
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 84
+        },
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 288
+        },
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 17970
+        }
+      ],
+      "pixels": {
+        "sha256": "65ba881f8618a3546882eb700ec53ce602ff1f53c63acbaa0373fea81416bae3",
+        "nonBlackPixels": 182856,
+        "bottom8NonBlackPixels": 0
+      },
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-engine009-orbitfix-001/desktop-boxing-low-shader.png"
+    },
+    {
+      "state": {
+        "ready": true,
+        "error": null,
+        "style": "mesh",
+        "lod": "high",
+        "mode": "boxing",
+        "orbiting": false,
+        "orbitRadians": 0,
+        "comparison": false,
+        "effectTimeMs": 10000,
+        "designFixtureNotRecorded": true,
+        "evaluationOnly": true,
+        "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+        "metrics": {
+          "vertices": 75466,
+          "triangleCount": 150178,
+          "drawnTriangles": 150178,
+          "drawnPoints": 0,
+          "maps": 0,
+          "bodyDraws": 1,
+          "equipmentDraws": 4,
+          "glbBytes": 5128268
+        },
+        "assets": {
+          "high": {
+            "url": "./assets/high.glb",
+            "bytes": 5128268
+          },
+          "low": {
+            "url": "./assets/low.glb",
+            "bytes": 172760
+          }
+        },
+        "camera": {
+          "position": [
+            0,
+            1.649999976158142,
+            -7
+          ],
+          "target": [
+            0,
+            1.65,
+            0
+          ],
+          "fov": 30,
+          "lockedFront": true
+        },
+        "renderSettings": {
+          "width": 1024,
+          "height": 1024,
+          "pixelRatio": 1,
+          "deviceType": "webgl2",
+          "antialias": false
+        },
+        "uploadedStreamInfo": {
+          "triangleIndexFormat": 2,
+          "indexCount": 450534,
+          "vertexCount": 75466,
+          "pointCount": 75466,
+          "jointType": "unnormalized-uint8x4",
+          "weightType": "float32x4",
+          "boneCount": 16,
+          "selectedPrimitive": "triangles"
+        }
+      },
+      "parities": {
+        "positions": true,
+        "normals": true,
+        "joints": true,
+        "weights": true
+      },
+      "indexParity": true,
+      "maxIndex": 75465,
+      "paletteLength": 256,
+      "finiteMatrices": true,
+      "actualDraws": [
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 450534
+        },
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 84
+        },
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 288
+        },
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 84
+        },
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 288
+        }
+      ],
+      "pixels": {
+        "sha256": "98432c30b57ac3f6c86b072fc52166df415748f6c00a7404af414d19359bfaf8",
+        "nonBlackPixels": 183759,
+        "bottom8NonBlackPixels": 0
+      },
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-engine009-orbitfix-001/desktop-boxing-high-mesh.png"
+    },
+    {
+      "state": {
+        "ready": true,
+        "error": null,
+        "style": "particles",
+        "lod": "high",
+        "mode": "boxing",
+        "orbiting": false,
+        "orbitRadians": 0,
+        "comparison": false,
+        "effectTimeMs": 10000,
+        "designFixtureNotRecorded": true,
+        "evaluationOnly": true,
+        "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+        "metrics": {
+          "vertices": 75466,
+          "triangleCount": 150178,
+          "drawnTriangles": 0,
+          "drawnPoints": 75466,
+          "maps": 0,
+          "bodyDraws": 1,
+          "equipmentDraws": 4,
+          "glbBytes": 5128268
+        },
+        "assets": {
+          "high": {
+            "url": "./assets/high.glb",
+            "bytes": 5128268
+          },
+          "low": {
+            "url": "./assets/low.glb",
+            "bytes": 172760
+          }
+        },
+        "camera": {
+          "position": [
+            0,
+            1.649999976158142,
+            -7
+          ],
+          "target": [
+            0,
+            1.65,
+            0
+          ],
+          "fov": 30,
+          "lockedFront": true
+        },
+        "renderSettings": {
+          "width": 1024,
+          "height": 1024,
+          "pixelRatio": 1,
+          "deviceType": "webgl2",
+          "antialias": false
+        },
+        "uploadedStreamInfo": {
+          "triangleIndexFormat": 2,
+          "indexCount": 450534,
+          "vertexCount": 75466,
+          "pointCount": 75466,
+          "jointType": "unnormalized-uint8x4",
+          "weightType": "float32x4",
+          "boneCount": 16,
+          "selectedPrimitive": "points"
+        }
+      },
+      "parities": {
+        "positions": true,
+        "normals": true,
+        "joints": true,
+        "weights": true
+      },
+      "indexParity": true,
+      "maxIndex": 75465,
+      "paletteLength": 256,
+      "finiteMatrices": true,
+      "actualDraws": [
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 84
+        },
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 288
+        },
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 84
+        },
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 288
+        },
+        {
+          "method": "drawArrays",
+          "mode": 0,
+          "count": 75466
+        }
+      ],
+      "pixels": {
+        "sha256": "61b03cb631de22f3298acd9647d7790601bee39a31cc344e398aad0cda2fee6f",
+        "nonBlackPixels": 181351,
+        "bottom8NonBlackPixels": 0
+      },
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-engine009-orbitfix-001/desktop-boxing-high-particles.png"
+    },
+    {
+      "state": {
+        "ready": true,
+        "error": null,
+        "style": "shader",
+        "lod": "high",
+        "mode": "boxing",
+        "orbiting": false,
+        "orbitRadians": 0,
+        "comparison": false,
+        "effectTimeMs": 10000,
+        "designFixtureNotRecorded": true,
+        "evaluationOnly": true,
+        "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+        "metrics": {
+          "vertices": 75466,
+          "triangleCount": 150178,
+          "drawnTriangles": 150178,
+          "drawnPoints": 0,
+          "maps": 0,
+          "bodyDraws": 1,
+          "equipmentDraws": 4,
+          "glbBytes": 5128268
+        },
+        "assets": {
+          "high": {
+            "url": "./assets/high.glb",
+            "bytes": 5128268
+          },
+          "low": {
+            "url": "./assets/low.glb",
+            "bytes": 172760
+          }
+        },
+        "camera": {
+          "position": [
+            0,
+            1.649999976158142,
+            -7
+          ],
+          "target": [
+            0,
+            1.65,
+            0
+          ],
+          "fov": 30,
+          "lockedFront": true
+        },
+        "renderSettings": {
+          "width": 1024,
+          "height": 1024,
+          "pixelRatio": 1,
+          "deviceType": "webgl2",
+          "antialias": false
+        },
+        "uploadedStreamInfo": {
+          "triangleIndexFormat": 2,
+          "indexCount": 450534,
+          "vertexCount": 75466,
+          "pointCount": 75466,
+          "jointType": "unnormalized-uint8x4",
+          "weightType": "float32x4",
+          "boneCount": 16,
+          "selectedPrimitive": "triangles"
+        }
+      },
+      "parities": {
+        "positions": true,
+        "normals": true,
+        "joints": true,
+        "weights": true
+      },
+      "indexParity": true,
+      "maxIndex": 75465,
+      "paletteLength": 256,
+      "finiteMatrices": true,
+      "actualDraws": [
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 84
+        },
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 288
+        },
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 84
+        },
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 288
+        },
+        {
+          "method": "drawElements",
+          "mode": 4,
+          "count": 450534
+        }
+      ],
+      "pixels": {
+        "sha256": "6fd66093efec0802f01d6930bd8d8acf7ee52b4b529131f3b2ebbc42c3e862da",
+        "nonBlackPixels": 183759,
+        "bottom8NonBlackPixels": 0
+      },
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-engine009-orbitfix-001/desktop-boxing-high-shader.png"
+    }
+  ],
+  "mobile": {
+    "state": {
+      "ready": true,
+      "error": null,
+      "style": "mesh",
+      "lod": "low",
+      "mode": "flow",
+      "orbiting": false,
+      "orbitRadians": 0,
+      "comparison": true,
+      "effectTimeMs": 10000,
+      "designFixtureNotRecorded": true,
+      "evaluationOnly": true,
+      "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+      "metrics": {
+        "vertices": 2982,
+        "triangleCount": 5990,
+        "drawnTriangles": 5990,
+        "drawnPoints": 0,
+        "maps": 0,
+        "bodyDraws": 1,
+        "equipmentDraws": 0,
+        "glbBytes": 172760
+      },
+      "assets": {
+        "high": {
+          "url": "./assets/high.glb",
+          "bytes": 5128268
+        },
+        "low": {
+          "url": "./assets/low.glb",
+          "bytes": 172760
+        }
+      },
+      "camera": {
+        "position": [
+          0,
+          1.649999976158142,
+          -7
+        ],
+        "target": [
+          0,
+          1.65,
+          0
+        ],
+        "fov": 30,
+        "lockedFront": true
+      },
+      "renderSettings": {
+        "width": 1024,
+        "height": 1024,
+        "pixelRatio": 1,
+        "deviceType": "webgl2",
+        "antialias": false
+      },
+      "uploadedStreamInfo": {
+        "triangleIndexFormat": 1,
+        "indexCount": 17970,
+        "vertexCount": 2982,
+        "pointCount": 2982,
+        "jointType": "unnormalized-uint8x4",
+        "weightType": "float32x4",
+        "boneCount": 16,
+        "selectedPrimitive": "triangles"
+      }
+    },
+    "viewport": 390,
+    "scrollWidth": 390,
+    "buttons": [
+      {
+        "text": "Mesh",
+        "width": 66.125,
+        "height": 44,
+        "disabled": false
+      },
+      {
+        "text": "Particles",
+        "width": 91.453125,
+        "height": 44,
+        "disabled": false
+      },
+      {
+        "text": "Shader",
+        "width": 80.6875,
+        "height": 44,
+        "disabled": false
+      },
+      {
+        "text": "Low",
+        "width": 55.515625,
+        "height": 44,
+        "disabled": false
+      },
+      {
+        "text": "High",
+        "width": 60.78125,
+        "height": 44,
+        "disabled": false
+      },
+      {
+        "text": "Flow design pose",
+        "width": 161.90625,
+        "height": 44,
+        "disabled": false
+      },
+      {
+        "text": "Boxing design pose",
+        "width": 179.859375,
+        "height": 44,
+        "disabled": false
+      },
+      {
+        "text": "Resume orbit",
+        "width": 130.484375,
+        "height": 44,
+        "disabled": false
+      },
+      {
+        "text": "Front",
+        "width": 64.46875,
+        "height": 44,
+        "disabled": false
+      },
+      {
+        "text": "Hide concept comparison",
+        "width": 227.875,
+        "height": 44,
+        "disabled": false
+      }
+    ],
+    "conceptVisible": true,
+    "screenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-engine009-orbitfix-001/mobile-comparison.png",
+    "canvasScreenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-engine009-orbitfix-001/mobile-flow-low-mesh.png",
+    "boxingScreenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-engine009-orbitfix-001/mobile-boxing-comparison.png"
+  },
+  "camera": {
+    "pass": true,
+    "orbitStart": {
+      "sha256": "448c8eb15dab50886fdf31933b9ecc2029adc67d189d199fe3a65b604c872fb0",
+      "nonBlackPixels": 179576,
+      "bottom8NonBlackPixels": 0,
+      "state": {
+        "ready": true,
+        "error": null,
+        "style": "mesh",
+        "lod": "low",
+        "mode": "flow",
+        "orbiting": false,
+        "orbitRadians": 0,
+        "comparison": false,
+        "effectTimeMs": 10000,
+        "designFixtureNotRecorded": true,
+        "evaluationOnly": true,
+        "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+        "metrics": {
+          "vertices": 2982,
+          "triangleCount": 5990,
+          "drawnTriangles": 5990,
+          "drawnPoints": 0,
+          "maps": 0,
+          "bodyDraws": 1,
+          "equipmentDraws": 0,
+          "glbBytes": 172760
+        },
+        "assets": {
+          "high": {
+            "url": "./assets/high.glb",
+            "bytes": 5128268
+          },
+          "low": {
+            "url": "./assets/low.glb",
+            "bytes": 172760
+          }
+        },
+        "camera": {
+          "position": [
+            0,
+            1.649999976158142,
+            -7
+          ],
+          "target": [
+            0,
+            1.65,
+            0
+          ],
+          "fov": 30,
+          "lockedFront": true
+        },
+        "renderSettings": {
+          "width": 1024,
+          "height": 1024,
+          "pixelRatio": 1,
+          "deviceType": "webgl2",
+          "antialias": false
+        },
+        "uploadedStreamInfo": {
+          "triangleIndexFormat": 1,
+          "indexCount": 17970,
+          "vertexCount": 2982,
+          "pointCount": 2982,
+          "jointType": "unnormalized-uint8x4",
+          "weightType": "float32x4",
+          "boneCount": 16,
+          "selectedPrimitive": "triangles"
+        }
+      }
+    },
+    "orbitAfter": {
+      "sha256": "68970b514b7ec855ae24a96f2f493e12836c33862fdbbd8fc064ffe5482f9030",
+      "nonBlackPixels": 168192,
+      "bottom8NonBlackPixels": 0,
+      "state": {
+        "ready": true,
+        "error": null,
+        "style": "mesh",
+        "lod": "low",
+        "mode": "flow",
+        "orbiting": true,
+        "orbitRadians": 0.4141550000000011,
+        "comparison": false,
+        "effectTimeMs": 10000,
+        "designFixtureNotRecorded": true,
+        "evaluationOnly": true,
+        "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+        "metrics": {
+          "vertices": 2982,
+          "triangleCount": 5990,
+          "drawnTriangles": 5990,
+          "drawnPoints": 0,
+          "maps": 0,
+          "bodyDraws": 1,
+          "equipmentDraws": 0,
+          "glbBytes": 172760
+        },
+        "assets": {
+          "high": {
+            "url": "./assets/high.glb",
+            "bytes": 5128268
+          },
+          "low": {
+            "url": "./assets/low.glb",
+            "bytes": 172760
+          }
+        },
+        "camera": {
+          "position": [
+            2.882082462310791,
+            1.649999976158142,
+            -6.556445121765137
+          ],
+          "target": [
+            0,
+            1.65,
+            0
+          ],
+          "fov": 30,
+          "lockedFront": false
+        },
+        "renderSettings": {
+          "width": 1024,
+          "height": 1024,
+          "pixelRatio": 1,
+          "deviceType": "webgl2",
+          "antialias": false
+        },
+        "uploadedStreamInfo": {
+          "triangleIndexFormat": 1,
+          "indexCount": 17970,
+          "vertexCount": 2982,
+          "pointCount": 2982,
+          "jointType": "unnormalized-uint8x4",
+          "weightType": "float32x4",
+          "boneCount": 16,
+          "selectedPrimitive": "triangles"
+        }
+      }
+    },
+    "pauseStart": {
+      "sha256": "740f6c602a647fbbb6a00747431bdc0e76ca79136600f44c5c5bebf5378c2a07",
+      "nonBlackPixels": 165214,
+      "bottom8NonBlackPixels": 0,
+      "state": {
+        "ready": true,
+        "error": null,
+        "style": "mesh",
+        "lod": "low",
+        "mode": "flow",
+        "orbiting": false,
+        "orbitRadians": 0.46665500000000115,
+        "comparison": false,
+        "effectTimeMs": 10000,
+        "designFixtureNotRecorded": true,
+        "evaluationOnly": true,
+        "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+        "metrics": {
+          "vertices": 2982,
+          "triangleCount": 5990,
+          "drawnTriangles": 5990,
+          "drawnPoints": 0,
+          "maps": 0,
+          "bodyDraws": 1,
+          "equipmentDraws": 0,
+          "glbBytes": 172760
+        },
+        "assets": {
+          "high": {
+            "url": "./assets/high.glb",
+            "bytes": 5128268
+          },
+          "low": {
+            "url": "./assets/low.glb",
+            "bytes": 172760
+          }
+        },
+        "camera": {
+          "position": [
+            3.240375280380249,
+            1.649999976158142,
+            -6.432316780090332
+          ],
+          "target": [
+            0,
+            1.65,
+            0
+          ],
+          "fov": 30,
+          "lockedFront": false
+        },
+        "renderSettings": {
+          "width": 1024,
+          "height": 1024,
+          "pixelRatio": 1,
+          "deviceType": "webgl2",
+          "antialias": false
+        },
+        "uploadedStreamInfo": {
+          "triangleIndexFormat": 1,
+          "indexCount": 17970,
+          "vertexCount": 2982,
+          "pointCount": 2982,
+          "jointType": "unnormalized-uint8x4",
+          "weightType": "float32x4",
+          "boneCount": 16,
+          "selectedPrimitive": "triangles"
+        }
+      }
+    },
+    "pauseAfter": {
+      "sha256": "740f6c602a647fbbb6a00747431bdc0e76ca79136600f44c5c5bebf5378c2a07",
+      "nonBlackPixels": 165214,
+      "bottom8NonBlackPixels": 0,
+      "state": {
+        "ready": true,
+        "error": null,
+        "style": "mesh",
+        "lod": "low",
+        "mode": "flow",
+        "orbiting": false,
+        "orbitRadians": 0.46665500000000115,
+        "comparison": false,
+        "effectTimeMs": 10000,
+        "designFixtureNotRecorded": true,
+        "evaluationOnly": true,
+        "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+        "metrics": {
+          "vertices": 2982,
+          "triangleCount": 5990,
+          "drawnTriangles": 5990,
+          "drawnPoints": 0,
+          "maps": 0,
+          "bodyDraws": 1,
+          "equipmentDraws": 0,
+          "glbBytes": 172760
+        },
+        "assets": {
+          "high": {
+            "url": "./assets/high.glb",
+            "bytes": 5128268
+          },
+          "low": {
+            "url": "./assets/low.glb",
+            "bytes": 172760
+          }
+        },
+        "camera": {
+          "position": [
+            3.240375280380249,
+            1.649999976158142,
+            -6.432316780090332
+          ],
+          "target": [
+            0,
+            1.65,
+            0
+          ],
+          "fov": 30,
+          "lockedFront": false
+        },
+        "renderSettings": {
+          "width": 1024,
+          "height": 1024,
+          "pixelRatio": 1,
+          "deviceType": "webgl2",
+          "antialias": false
+        },
+        "uploadedStreamInfo": {
+          "triangleIndexFormat": 1,
+          "indexCount": 17970,
+          "vertexCount": 2982,
+          "pointCount": 2982,
+          "jointType": "unnormalized-uint8x4",
+          "weightType": "float32x4",
+          "boneCount": 16,
+          "selectedPrimitive": "triangles"
+        }
+      }
+    },
+    "front": {
+      "sha256": "448c8eb15dab50886fdf31933b9ecc2029adc67d189d199fe3a65b604c872fb0",
+      "nonBlackPixels": 179576,
+      "bottom8NonBlackPixels": 0,
+      "state": {
+        "ready": true,
+        "error": null,
+        "style": "mesh",
+        "lod": "low",
+        "mode": "flow",
+        "orbiting": false,
+        "orbitRadians": 0,
+        "comparison": false,
+        "effectTimeMs": 10000,
+        "designFixtureNotRecorded": true,
+        "evaluationOnly": true,
+        "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+        "metrics": {
+          "vertices": 2982,
+          "triangleCount": 5990,
+          "drawnTriangles": 5990,
+          "drawnPoints": 0,
+          "maps": 0,
+          "bodyDraws": 1,
+          "equipmentDraws": 0,
+          "glbBytes": 172760
+        },
+        "assets": {
+          "high": {
+            "url": "./assets/high.glb",
+            "bytes": 5128268
+          },
+          "low": {
+            "url": "./assets/low.glb",
+            "bytes": 172760
+          }
+        },
+        "camera": {
+          "position": [
+            0,
+            1.649999976158142,
+            -7
+          ],
+          "target": [
+            0,
+            1.65,
+            0
+          ],
+          "fov": 30,
+          "lockedFront": true
+        },
+        "renderSettings": {
+          "width": 1024,
+          "height": 1024,
+          "pixelRatio": 1,
+          "deviceType": "webgl2",
+          "antialias": false
+        },
+        "uploadedStreamInfo": {
+          "triangleIndexFormat": 1,
+          "indexCount": 17970,
+          "vertexCount": 2982,
+          "pointCount": 2982,
+          "jointType": "unnormalized-uint8x4",
+          "weightType": "float32x4",
+          "boneCount": 16,
+          "selectedPrimitive": "triangles"
+        }
+      }
+    },
+    "comparison": {
+      "sha256": "448c8eb15dab50886fdf31933b9ecc2029adc67d189d199fe3a65b604c872fb0",
+      "nonBlackPixels": 179576,
+      "bottom8NonBlackPixels": 0,
+      "state": {
+        "ready": true,
+        "error": null,
+        "style": "mesh",
+        "lod": "low",
+        "mode": "flow",
+        "orbiting": false,
+        "orbitRadians": 0,
+        "comparison": true,
+        "effectTimeMs": 10000,
+        "designFixtureNotRecorded": true,
+        "evaluationOnly": true,
+        "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+        "metrics": {
+          "vertices": 2982,
+          "triangleCount": 5990,
+          "drawnTriangles": 5990,
+          "drawnPoints": 0,
+          "maps": 0,
+          "bodyDraws": 1,
+          "equipmentDraws": 0,
+          "glbBytes": 172760
+        },
+        "assets": {
+          "high": {
+            "url": "./assets/high.glb",
+            "bytes": 5128268
+          },
+          "low": {
+            "url": "./assets/low.glb",
+            "bytes": 172760
+          }
+        },
+        "camera": {
+          "position": [
+            0,
+            1.649999976158142,
+            -7
+          ],
+          "target": [
+            0,
+            1.65,
+            0
+          ],
+          "fov": 30,
+          "lockedFront": true
+        },
+        "renderSettings": {
+          "width": 1024,
+          "height": 1024,
+          "pixelRatio": 1,
+          "deviceType": "webgl2",
+          "antialias": false
+        },
+        "uploadedStreamInfo": {
+          "triangleIndexFormat": 1,
+          "indexCount": 17970,
+          "vertexCount": 2982,
+          "pointCount": 2982,
+          "jointType": "unnormalized-uint8x4",
+          "weightType": "float32x4",
+          "boneCount": 16,
+          "selectedPrimitive": "triangles"
+        }
+      }
+    },
+    "separation": {
+      "separate": true,
+      "visible": true,
+      "natural": [
+        1024,
+        1024
+      ],
+      "overlap": 0,
+      "url": "http://127.0.0.1:37242/review/references/b-contour-flow.png"
+    },
+    "screenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-engine009-orbitfix-001/desktop-comparison.png"
+  },
+  "contextsClosed": true,
+  "initial": {
+    "ready": true,
+    "error": null,
+    "style": "mesh",
+    "lod": "low",
+    "mode": "flow",
+    "orbiting": true,
+    "orbitRadians": 0.034999999999999996,
+    "comparison": false,
+    "effectTimeMs": 10000,
+    "designFixtureNotRecorded": true,
+    "evaluationOnly": true,
+    "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+    "metrics": {
+      "vertices": 2982,
+      "triangleCount": 5990,
+      "drawnTriangles": 5990,
+      "drawnPoints": 0,
+      "maps": 0,
+      "bodyDraws": 1,
+      "equipmentDraws": 0,
+      "glbBytes": 172760
+    },
+    "assets": {
+      "high": {
+        "url": "./assets/high.glb",
+        "bytes": 5128268
+      },
+      "low": {
+        "url": "./assets/low.glb",
+        "bytes": 172760
+      }
+    },
+    "camera": {
+      "position": [
+        0.24499283730983734,
+        1.649999976158142,
+        -6.996936798095703
+      ],
+      "target": [
+        0,
+        1.65,
+        0
+      ],
+      "fov": 30,
+      "lockedFront": false
+    },
+    "renderSettings": {
+      "width": 1024,
+      "height": 1024,
+      "pixelRatio": 1,
+      "deviceType": "webgl2",
+      "antialias": false
+    },
+    "uploadedStreamInfo": {
+      "triangleIndexFormat": 1,
+      "indexCount": 17970,
+      "vertexCount": 2982,
+      "pointCount": 2982,
+      "jointType": "unnormalized-uint8x4",
+      "weightType": "float32x4",
+      "boneCount": 16,
+      "selectedPrimitive": "triangles"
+    }
+  },
+  "renderer": {
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+    "vendor": "Google Inc. (Google)"
+  },
+  "sideViews": [
+    {
+      "mode": "flow",
+      "lod": "low",
+      "sha256": "80c799f60f6648b9e1246c6fa7d845d2bb054b2c1d29b063bb9b451837eb0a8b",
+      "nonBlackPixels": 80186,
+      "bottom8NonBlackPixels": 0,
+      "state": {
+        "ready": true,
+        "error": null,
+        "style": "mesh",
+        "lod": "low",
+        "mode": "flow",
+        "orbiting": false,
+        "orbitRadians": 1.5865850000000006,
+        "comparison": false,
+        "effectTimeMs": 10000,
+        "designFixtureNotRecorded": true,
+        "evaluationOnly": true,
+        "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+        "metrics": {
+          "vertices": 2982,
+          "triangleCount": 5990,
+          "drawnTriangles": 5990,
+          "drawnPoints": 0,
+          "maps": 0,
+          "bodyDraws": 1,
+          "equipmentDraws": 0,
+          "glbBytes": 172760
+        },
+        "assets": {
+          "high": {
+            "url": "./assets/high.glb",
+            "bytes": 5128268
+          },
+          "low": {
+            "url": "./assets/low.glb",
+            "bytes": 172760
+          }
+        },
+        "camera": {
+          "position": [
+            7.998753547668457,
+            1.649999976158142,
+            0.12630020081996918
+          ],
+          "target": [
+            0,
+            1.65,
+            0
+          ],
+          "fov": 30,
+          "lockedFront": false
+        },
+        "renderSettings": {
+          "width": 1024,
+          "height": 1024,
+          "pixelRatio": 1,
+          "deviceType": "webgl2",
+          "antialias": false
+        },
+        "uploadedStreamInfo": {
+          "triangleIndexFormat": 1,
+          "indexCount": 17970,
+          "vertexCount": 2982,
+          "pointCount": 2982,
+          "jointType": "unnormalized-uint8x4",
+          "weightType": "float32x4",
+          "boneCount": 16,
+          "selectedPrimitive": "triangles"
+        }
+      },
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-engine009-orbitfix-001/desktop-flow-low-mesh-side.png"
+    },
+    {
+      "mode": "flow",
+      "lod": "high",
+      "sha256": "48e81c2f5a4566c72deb63cb41ff8ef778cec36330ec737e93e59769ba200e51",
+      "nonBlackPixels": 80960,
+      "bottom8NonBlackPixels": 0,
+      "state": {
+        "ready": true,
+        "error": null,
+        "style": "mesh",
+        "lod": "high",
+        "mode": "flow",
+        "orbiting": false,
+        "orbitRadians": 1.592465,
+        "comparison": false,
+        "effectTimeMs": 10000,
+        "designFixtureNotRecorded": true,
+        "evaluationOnly": true,
+        "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+        "metrics": {
+          "vertices": 75466,
+          "triangleCount": 150178,
+          "drawnTriangles": 150178,
+          "drawnPoints": 0,
+          "maps": 0,
+          "bodyDraws": 1,
+          "equipmentDraws": 0,
+          "glbBytes": 5128268
+        },
+        "assets": {
+          "high": {
+            "url": "./assets/high.glb",
+            "bytes": 5128268
+          },
+          "low": {
+            "url": "./assets/low.glb",
+            "bytes": 172760
+          }
+        },
+        "camera": {
+          "position": [
+            7.997652530670166,
+            1.649999976158142,
+            0.17332564294338226
+          ],
+          "target": [
+            0,
+            1.65,
+            0
+          ],
+          "fov": 30,
+          "lockedFront": false
+        },
+        "renderSettings": {
+          "width": 1024,
+          "height": 1024,
+          "pixelRatio": 1,
+          "deviceType": "webgl2",
+          "antialias": false
+        },
+        "uploadedStreamInfo": {
+          "triangleIndexFormat": 2,
+          "indexCount": 450534,
+          "vertexCount": 75466,
+          "pointCount": 75466,
+          "jointType": "unnormalized-uint8x4",
+          "weightType": "float32x4",
+          "boneCount": 16,
+          "selectedPrimitive": "triangles"
+        }
+      },
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-engine009-orbitfix-001/desktop-flow-high-mesh-side.png"
+    },
+    {
+      "mode": "boxing",
+      "lod": "low",
+      "sha256": "35354592195601efec35ce3b5e2c5853948809e442202078533b8bb74b5052e8",
+      "nonBlackPixels": 86696,
+      "bottom8NonBlackPixels": 0,
+      "state": {
+        "ready": true,
+        "error": null,
+        "style": "mesh",
+        "lod": "low",
+        "mode": "boxing",
+        "orbiting": false,
+        "orbitRadians": 1.586584999999997,
+        "comparison": false,
+        "effectTimeMs": 10000,
+        "designFixtureNotRecorded": true,
+        "evaluationOnly": true,
+        "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+        "metrics": {
+          "vertices": 2982,
+          "triangleCount": 5990,
+          "drawnTriangles": 5990,
+          "drawnPoints": 0,
+          "maps": 0,
+          "bodyDraws": 1,
+          "equipmentDraws": 4,
+          "glbBytes": 172760
+        },
+        "assets": {
+          "high": {
+            "url": "./assets/high.glb",
+            "bytes": 5128268
+          },
+          "low": {
+            "url": "./assets/low.glb",
+            "bytes": 172760
+          }
+        },
+        "camera": {
+          "position": [
+            7.998753547668457,
+            1.649999976158142,
+            0.12630020081996918
+          ],
+          "target": [
+            0,
+            1.65,
+            0
+          ],
+          "fov": 30,
+          "lockedFront": false
+        },
+        "renderSettings": {
+          "width": 1024,
+          "height": 1024,
+          "pixelRatio": 1,
+          "deviceType": "webgl2",
+          "antialias": false
+        },
+        "uploadedStreamInfo": {
+          "triangleIndexFormat": 1,
+          "indexCount": 17970,
+          "vertexCount": 2982,
+          "pointCount": 2982,
+          "jointType": "unnormalized-uint8x4",
+          "weightType": "float32x4",
+          "boneCount": 16,
+          "selectedPrimitive": "triangles"
+        }
+      },
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-engine009-orbitfix-001/desktop-boxing-low-mesh-side.png"
+    },
+    {
+      "mode": "boxing",
+      "lod": "high",
+      "sha256": "c0c57dc8b28caa1f8be5b02c48853bfd920329a164f27fbc4b706937014e6b78",
+      "nonBlackPixels": 87882,
+      "bottom8NonBlackPixels": 0,
+      "state": {
+        "ready": true,
+        "error": null,
+        "style": "mesh",
+        "lod": "high",
+        "mode": "boxing",
+        "orbiting": false,
+        "orbitRadians": 1.6041199999999973,
+        "comparison": false,
+        "effectTimeMs": 10000,
+        "designFixtureNotRecorded": true,
+        "evaluationOnly": true,
+        "rendererRevision": "283d2da21e335a4a8a08b76a8a81241e9ca88730",
+        "metrics": {
+          "vertices": 75466,
+          "triangleCount": 150178,
+          "drawnTriangles": 150178,
+          "drawnPoints": 0,
+          "maps": 0,
+          "bodyDraws": 1,
+          "equipmentDraws": 4,
+          "glbBytes": 5128268
+        },
+        "assets": {
+          "high": {
+            "url": "./assets/high.glb",
+            "bytes": 5128268
+          },
+          "low": {
+            "url": "./assets/low.glb",
+            "bytes": 172760
+          }
+        },
+        "camera": {
+          "position": [
+            7.994449138641357,
+            1.649999976158142,
+            0.26650306582450867
+          ],
+          "target": [
+            0,
+            1.65,
+            0
+          ],
+          "fov": 30,
+          "lockedFront": false
+        },
+        "renderSettings": {
+          "width": 1024,
+          "height": 1024,
+          "pixelRatio": 1,
+          "deviceType": "webgl2",
+          "antialias": false
+        },
+        "uploadedStreamInfo": {
+          "triangleIndexFormat": 2,
+          "indexCount": 450534,
+          "vertexCount": 75466,
+          "pointCount": 75466,
+          "jointType": "unnormalized-uint8x4",
+          "weightType": "float32x4",
+          "boneCount": 16,
+          "selectedPrimitive": "triangles"
+        }
+      },
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-engine009-orbitfix-001/desktop-boxing-high-mesh-side.png"
+    }
+  ]
+}
