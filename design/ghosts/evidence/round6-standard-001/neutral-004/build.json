@@ -1,0 +1,40 @@
+{
+  "stage": "neutral",
+  "source": "procedural",
+  "topology": {
+    "high": {
+      "vertices": 52610,
+      "faces": 52608,
+      "components": 1,
+      "open_edges": 0,
+      "nonmanifold_edges": 0,
+      "inconsistent_edges": 0,
+      "degenerate_faces": 0,
+      "signed_volume": 0.43918515737735714,
+      "triangles": 105216
+    },
+    "low": {
+      "vertices": 2902,
+      "faces": 5800,
+      "components": 1,
+      "open_edges": 0,
+      "nonmanifold_edges": 0,
+      "inconsistent_edges": 0,
+      "degenerate_faces": 0,
+      "signed_volume": 0.43807110880048733,
+      "triangles": 5800
+    }
+  },
+  "topology_pass": true,
+  "budget_pass": true,
+  "images": [
+    "high-neutral-front.png",
+    "high-neutral-side.png",
+    "high-neutral-back.png",
+    "high-neutral-threequarter.png",
+    "low-neutral-front.png",
+    "low-neutral-side.png",
+    "low-neutral-back.png",
+    "low-neutral-threequarter.png"
+  ]
+}
