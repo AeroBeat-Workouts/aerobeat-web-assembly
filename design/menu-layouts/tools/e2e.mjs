@@ -2773,8 +2773,10 @@ async function checkGameplayV2() {
   // Between: loading fills over a few seconds, reaches ready, then Start now plays.
   await demoAction('between-loading'); await checkpoint();
   ok(await screen() === 'between' && (await runState()).between?.phase === 'loading', 'Demo → Between: loading shows the loading state');
+  // Start from a known early point so a slow capture can't let the load finish before sampling.
+  await page.evaluate(() => { Object.assign(window.__mlRun.between, { progress: 0.1, hold: false }); });
   const p0 = (await runState()).between.progress;
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(400);
   const p1 = (await runState()).between?.progress ?? 0;
   ok(p1 > p0 && p1 < 1, `Between progress increases over time: ${p0.toFixed(2)} → ${p1.toFixed(2)}`);
   // Freeze mid-load so the drawn percentage is read from a settled frame, not a moving bar.
