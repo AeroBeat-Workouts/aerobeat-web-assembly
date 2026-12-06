@@ -35,12 +35,12 @@ To keep those sizes, panels show fewer rows and scroll more instead of shrinking
 Five labelled items at 40 px do not fit the 760 bar, so the bar widens to 960 for both options, the same treatment Pause got at 900. That keeps nav labels at 40 and the stacked icon-over-label design. Targets stay at least 75 px with 25 px gaps. On phones the labels step down to 25 so all five items fit the narrow column. Shots 217 and 218 show each option with More open.
 
 **Themes (Derrick 08:46, 09:04):**
-- **Settings → Theme:** guests and free accounts can browse and preview every theme. Only the manual **Switch theme** is Pro; it shows the kit crown and Pro tip, and the current theme stays.
+- **Settings → Theme:** guests and free accounts can browse and preview every theme. Only the manual **Switch theme** is Pro; it shows the kit crown and the Premium tip ("Part of AeroBeat Premium"), and the current theme stays.
 - **Playlist themes:** a playlist's own theme applies for everyone. On Playlist Preview, **Use Theme** is ON and locked for guest and free accounts: it shows the crown, the tooltip "Premium can turn off playlist themes", and the Premium tip if pressed. Premium can toggle it.
 - The mockup models this as the effective preference only; the stand-in workout does not swap the world theme.
 - Create, Upload and Share have no locks.
 
-**Free content (Derrick 08:06, binding):** guests and free accounts get full Search, Library, bookmarking, previews and song play, with no crown or lock, and Flow is free. Only Boxing, Mixed (which includes Boxing) and the gameplay modifier rows show the crown and Pro tip; non-Pro plays the free Flow mode with no modifiers. Every Home card and Activity cover opens the Home v2 Playlist preview. Difficulty and Use Theme are free here. Shot 216 shows the free-account preview.
+**Free content (Derrick 08:06, binding):** guests and free accounts get full Search, Library, bookmarking, previews and song play, with no crown or lock, and Flow is free. Only Boxing, Mixed (which includes Boxing) and the gameplay modifier rows show the crown and Premium tip; non-Pro plays the free Flow mode with no modifiers. Every Home card and Activity cover opens the Home v2 Playlist preview. Difficulty and Use Theme are free here. Shot 216 shows the free-account preview.
 
 ## Gameplay HUD, Pause and Between (0.1.4, Derrick December 5, 21:37/21:43)
 

@@ -224,10 +224,9 @@ function community(ctx, x = 1380, W = 360) {
   const tabW = (rowW - TARGET_GAP) / 2;
   for (const [i, tab] of ['friends', 'activity'].entries()) {
     const label = tab === 'friends' ? 'Friends' : 'Activity', on = homeV2State.community === tab;
-    out.push(part(kit, `v2-community-${tab}`, x + (i ? 1 : -1) * (tabW + TARGET_GAP) / 2, 262, tabW, TARGET_MIN, (g, PW, PH) => {
-      const size = fitSize('Activity', PW - 16, H3);
-      text(g, label, PW / 2, PH / 2 + size * 0.36, { size, align: 'center', color: on ? palette.highlight : palette.text, max: PW - 8 });
-    }, () => { homeV2State.community = tab; nav.refresh(); }, { kind: 'plate', noMat: true, depth: 1.69 }));
+    // Kit text-only tab (button tab=true) at the largest size <= H3 where "Activity" fits.
+    out.push(button(kit, `v2-community-${tab}`, x + (i ? 1 : -1) * (tabW + TARGET_GAP) / 2, 262, tabW, TARGET_MIN, label,
+      () => { homeV2State.community = tab; nav.refresh(); }, on, true, { labelSize: fitSize('Activity', tabW - 18, H3) }));
   }
   const arrowsY = COMMUNITY_VIEW.arrowsY;
   if (homeV2State.community === 'friends') {
@@ -376,10 +375,7 @@ function settings(ctx, narrow) {
   });
   entries.forEach(([id, label, on], i) => {
     const row = Math.floor(i / cols), x = 800 - inner / 2 + cell / 2 + (i % cols) * (cell + TARGET_GAP);
-    const it = part(kit, `v2-settings-${id}`, x, top + TARGET_MIN / 2 + (row - homeV2State.settingsOffset) * pitch, cell, TARGET_MIN, (g, W, H) => {
-      rowBackground(g, W, H);
-      text(g, label, W / 2, H / 2 + size * 0.36, { size, align: 'center', max: W - 24 });
-    }, on, { kind: 'plate', noMat: true, depth: 1.69 });
+    const it = button(kit, `v2-settings-${id}`, x, top + TARGET_MIN / 2 + (row - homeV2State.settingsOffset) * pitch, cell, TARGET_MIN, label, on, false, false, { labelSize: size });
     out.push(it); moving.push({ place: movingPart(ctx, it, viewport), x, row });
   });
   const ax = 800 + inner / 2 - TARGET_MIN / 2;
@@ -526,20 +522,8 @@ export function buildHomeV2Bars(ctx) {
     if (key === 'create' || key === 'recordings') { homeV2State.panel = key; nav.go(`home-v2-${key}`, { panel: key }); }
     else enter(nav, key);
   } };
+  // Kit header: account metrics (24px inset) and the 360 two-line utility tip are kit defaults.
   const header = kitHeader(ctx, narrow, { account, utilities });
-  // Kit gap: the shared header draws its account label at BODY on a 102-tall bar, so its ink sits
-  // 22px from the bar edge. Same avatar/copy, metrics that keep >= 24px padding and >= 25px text.
-  const topBar = header.find(it => it.key === 'v2-top-bar');
-  if (topBar) topBar.redraw((g, W, H) => {
-    g.beginPath(); g.arc(47, H / 2, 23, 0, Math.PI * 2); g.fillStyle = palette.avatarFill; g.fill();
-    text(g, account.initial, 47, H / 2 + 12, { size: 33, align: 'center' });
-    // Name 30 (cap top >= 24 from the bar edge), status 25; underscore/descenders clear the status line.
-    text(g, clipped(g, account.label, W - 92, 30), 84, 46, { size: 30, max: W - 92 });
-    text(g, clipped(g, account.subLabel, W - 92, TEXT_MIN), 84, 73, { size: TEXT_MIN, color: palette.highlight, max: W - 92 });
-  });
-  // The Recalibrate tooltip needs a wider plate than the kit's 180 default for its 25px label.
-  const calibrate = header.find(it => it.key === 'v2-utility-calibrate');
-  if (calibrate) hoverTip(kit, calibrate, 'Recalibrate', { width: 240 });
   const bars = [...header, ...navBar(ctx, narrow, navigation)];
   return Object.assign(bars, {
     // Only existing IDs change ink/actions; original targets, tips and geometry stay fixed.

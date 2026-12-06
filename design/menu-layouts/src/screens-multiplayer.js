@@ -160,7 +160,7 @@ function toggleRow(ctx, params, busy, [key, label, sub], x, y, w, h) {
       const names = labelLines(W, label), subTop = 52 + (names.length - 1) * 46 + 36;
       names.forEach((line, n) => T(g, line, PAD, 52 + n * 46, { size: BODY, color: palette.text, max: labelRoom(W) }));
       wrap(sub, W - PAD * 2, TEXT_MIN).forEach((line, n) => T(g, line, PAD, subTop + n * 32, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W - PAD * 2 }));
-      g.save(); g.translate(W - PAD - 54 * SWITCH, 39 - 15 * SWITCH); g.scale(SWITCH, SWITCH); toggle(g, 0, 0, params.draft[key]); g.restore();
+      toggle(g, W - PAD - 54 * SWITCH, 39 - 15 * SWITCH, params.draft[key], { scale: SWITCH });
     }, onSelect: () => { if (!busy) { params.draft[key] = !params.draft[key]; it.redraw(); } } });
   disableTarget(ctx.menu, it, busy);
   return it;

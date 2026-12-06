@@ -2422,7 +2422,9 @@ async function checkFreeContent() {
     await page.evaluate(() => window.__ml.kit.hideTip()); await settle();
     await hoverTooltip('preview-theme', 'Premium can turn off playlist themes', 'preview-workout');
     await change('preview-mode-boxing');
-    ok(Boolean(await part('premium-tip')) && await page.evaluate(() => window.__ml.state.prefs.mode) !== 'boxing', `${account} Boxing shows the Pro tip and does not change the mode`);
+    { const tip = await part('premium-tip');
+      ok(Boolean(tip) && tip.text.join(' ').replace(/\s+/g, ' ').includes('Part of AeroBeat Premium') && await page.evaluate(() => window.__ml.state.prefs.mode) !== 'boxing',
+        `${account} Boxing shows the full "Part of AeroBeat Premium" tip and does not change the mode: ${JSON.stringify(tip?.text)}`); }
     await page.evaluate(() => window.__ml.kit.hideTip()); await settle();
     await step('preview-workout-cta', 'play');
     ok(await page.evaluate(() => window.__mlRun.mode === 'flow'), `${account} Workout CTA plays the song in Flow (free)`);
@@ -2575,7 +2577,7 @@ async function themeSetup() {
   await step('v2-settings-theme', 'home-v2-theme'); await checkpoint();
 }
 async function checkThemeFree() {
-  // Derrick 08:46: guests/free view and preview ALL themes; only Switch theme is Pro (crown + Pro tip).
+  // Derrick 08:46: guests/free view and preview ALL themes; only Switch theme is Premium (crown + Premium tip).
   for (const account of ['guest', 'free']) {
     await setupV2({}, account);
     await page.evaluate(() => { const ml = window.__ml; ml.state.admin = false; ml.state.theme = 'frutiger-aqua'; Object.assign(ml.themeV2State, { selected: 'frutiger-aqua', offset: 0, narrowTab: 'list' }); });
@@ -2585,7 +2587,7 @@ async function checkThemeFree() {
     await change('theme-row-winter-holidays');
     ok(await previewShows(await kitLabel('winter-holidays')) && JSON.stringify(await locked()) === JSON.stringify(['theme-switch']), `${account} previews Winter; only Switch theme is locked: ${JSON.stringify(await locked())}`);
     await click('theme-switch'); await settle();
-    ok(Boolean(await part('premium-tip')) && await page.evaluate(() => window.__ml.state.theme) === 'frutiger-aqua', `${account} Switch theme shows the Pro tip and keeps the current theme`);
+    ok(Boolean(await part('premium-tip')) && await page.evaluate(() => window.__ml.state.theme) === 'frutiger-aqua', `${account} Switch theme shows the Premium tip and keeps the current theme`);
     await page.evaluate(() => window.__ml.kit.hideTip()); await settle();
   }
 }

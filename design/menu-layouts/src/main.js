@@ -270,14 +270,6 @@ const chrome = (() => {
 menu.xr.onChange(() => { chrome.rebuild(); syncReviewBars(); framePrompt.sync(); screens[nav.current]?.onXr?.({ kit, nav, state, menu }); });
 document.addEventListener('fullscreenchange', () => { chrome.rebuild(); syncReviewBars(); });
 kit.onUpgrade = () => nav.go('upgrade');
-// Kit gap: the shared Premium tip clips "Part of AeroBeat Premium" at TEXT_MIN in its 400-wide panel.
-// Home v2 names the tier Pro; repaint the live tip once with copy that fits (same panel and targets).
-if (homeV2Review) menu.app.on('update', () => {
-  for (const it of kit.items) if (it.key === 'premium-tip' && it.alive && !it.removing && !it.proCopy) {
-    it.proCopy = true;
-    it.redraw((g, W) => { kitCrown(g, 38, 52, 16); kitT(g, 'Part of AeroBeat Pro', 70, 59, { size: 25, max: W - 96 }); });
-  }
-});
 state.chrome = chrome;
 
 // ---------------------------------------------------------------------------------------------

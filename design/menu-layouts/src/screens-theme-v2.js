@@ -145,7 +145,7 @@ function previewPanel(ctx, x, width, views) {
   }, () => { if (state.theme !== selectedTheme().id) applyTheme(selectedTheme().id); }, { depth: 1.69, locked: !isPaid() });
   views.preview = { update() {
     const current = state.theme === selectedTheme().id;
-    // Viewing and previewing every theme is free; only Switch theme is Pro (kit crown + Pro tip).
+    // Viewing and previewing every theme is free; only Switch theme is Premium (kit crown + Premium tip).
     cta.locked = !isPaid() && !current;
     owner.redraw();
     // The current theme's CTA is inactive but stays legible (no extra kit dimming).
