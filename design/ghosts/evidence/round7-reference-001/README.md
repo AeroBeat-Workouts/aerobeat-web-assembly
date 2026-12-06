@@ -8,7 +8,7 @@ No modelling or approval is implied by generation.
 
 The Lead opened all four actual images: trial005 front plus trial006 profile/back/front-three-quarter. Separate view-specific2D guides fix the spread-arm profile error and preserve broad neutral T silhouettes. They remain mostly flat: the side end-on hand proxy is unresolved, back direction and the exact three-quarter angle are ambiguous, and all depth/hidden shapes are inferred. No qualified-reference or human approval is claimed. See `trial-006-view-guides/README.md` for the current result and exact cleanup.
 
-Bsgen has the complete exact set with those disclosures and original B separate. Installed publication checks and Derrick's explicit decision are pending. All006 jobs were collected and owned processes/units/cgroups/GPU compute were absent at10:16:21; standing claims retained. No further inference, modelling or scoring. The sections below are dated historical results, not current commands.
+Bsgen has the complete exact set with those disclosures and original B separate. The exact set is live at https://www.aerobeat-workouts.com/review/ghosts-r7-reference/. Installed desktop/mobile/index functional checks passed3/3 and the Lead opened the actual screenshots; only Derrick's explicit reference decision is pending. All006 jobs were collected and owned processes/units/cgroups/GPU compute were absent at10:16:21; standing claims retained. No further inference, modelling or scoring. The sections below are dated historical results, not current commands.
 
 ## Prior batch status at09:51 ET
 

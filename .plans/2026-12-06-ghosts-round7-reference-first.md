@@ -4,13 +4,13 @@ Approved by Derrick at 07:57 December 6, relayed by C4. Owner: Task Lead pico/se
 
 Owning worktree: `/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate`. Keep the detached HEAD and push `HEAD:ghosts-xke31-ingame-review`; do not switch branches. Preserve unrelated dirty work.
 
-## Current result — 10:24 December 6
+## Current result — installed preview ready for Derrick's decision
 
 The Lead personally opened all four provisional images: trial005 front, then trial006 profile, back and front-three-quarter. The separate 2D guides fix trial005's spread-arm profile error and preserve the B-derived broad outline, neutral surface and horizontal T-pose projections.
 
 These are mostly flat, guide-conditioned FLUX silhouettes, not a verified volumetric turnaround. The profile's outlined end-on hand proxy remains unresolved. Back direction and the exact three-quarter angle are visually ambiguous. Depth, hidden contours, neutral lengths, hands/feet and shortening are authored inferences, not measured 3D. Flatness alone is not an added front-view style gate. No qualified-reference, design, model or score acceptance is claimed.
 
-All four exact images were handed to bsgen (pico/session-6364dc40-67fe-4170-9abf-f676429d7b6c) for a clearly disclosed approval preview with the original B Flow/Boxing images separate. The initial front/profile preparation was held rather than published with missing views. The complete set was handed off in message94a107e1; C4 received milestone320a6533. Installed publication, desktop/mobile proof and Derrick's explicit decision are still pending. No live R7 URL is claimed here.
+All four exact images were handed to bsgen (pico/session-6364dc40-67fe-4170-9abf-f676429d7b6c) for a clearly disclosed approval preview with the original B Flow/Boxing images separate. The initial front/profile preparation was held rather than published with missing views. The complete set was handed off in message94a107e1; C4 received milestone320a6533. The complete set is now published at https://www.aerobeat-workouts.com/review/ghosts-r7-reference/ with a fourth review-index card. Actual installed functional QA passed3/3 (website QAba3dcb76/staticf26a2e4a/publication4c624ad7), not art approval. The Lead personally opened desktop/mobile/index screenshots10:42, read result.json pass:true/errors:[], and independently fetched all six HTTP200 images with the four candidate hashes unchanged (1901 exit0). All frames, warnings and original-image controls are visible. C4 received ready-for-human-decision milestonebb0c49d6. Only Derrick's explicit reference decision remains pending.
 
 **STOP before Blender, TRELLIS, body modelling, rigging or scoring until Derrick explicitly approves the exact references.** Publication, an agent answer or a timeout is not that approval.
 
@@ -36,8 +36,8 @@ All four exact images were handed to bsgen (pico/session-6364dc40-67fe-4170-9abf
 ## Executable milestones
 
 1. DONE — bounded guide preparation and trial006 inference/actual-image inspection. Both ordinary workers have finished. No model/download/install/ControlNet/nvdiffrast was used.
-2. IN PROGRESS — bsgen integrates the complete exact provisional set into the existing approval shell. Verify actual served image bytes, layout/controls, desktop/mobile screenshots, network and errors. Keep all limitations visible; preserve R5/R6/default/private data. Lead reviews returned actual screenshots before a live-URL claim.
-3. WAITING FOR DERRICK — C4 presents the exact set and its limitations. Record the explicit human decision; never infer approval from publication or silence. No modelling before this gate.
+2. DONE — complete exact set published; website functionalQA3/3 installed. Lead opened actual desktop/mobile/index screenshots and read the result/physical cleanup, plus independent parent1901 HTTP/byte check. All limitations remain visible; R5/R6/default/private data preserved. Teardown logging-onlyP2 is nonblocking and raw evidence retained; all nine owned browser PIDs/profile/root/unit/port/tunnel absent.
+3. IN PROGRESS, WAITING FOR DERRICK — C4 has the exact set, its limitations and Lead-reviewed installed proof in milestonebb0c49d6. Record the explicit human decision; never infer approval from publication or silence. No modelling before this gate.
 4. AFTER APPROVAL ONLY — ordinary workers build two candidates in parallel: Blender modelling against approved image backdrops with stepwise silhouette overlays; and TRELLIS shape-only extraction, NEVER nvdiffrast, cleaned in Blender. No generic thin mannequin shortcut. Use the proper R6 31-joint hierarchy, twists, wrists/hands and normalized weights, not merely joint names.
 5. AFTER BOTH CANDIDATES — high/low models, low below6000 triangles, bone-rotation-only Flow/Boxing poses. Inspect four views BEFORE original fixed-camera/concept-B/mask0.90 scores. Keep every original criterion unchanged and publish an honest side-by-side comparison through bsgen. No final-art, recorded31 retargeting or Quest claim.
 6. ONGOING — update README/Beads at real milestones, commit only completed owned work, push and verify the exact remote. Preserve every R4/R5/R6 result and public/default/playable/private recording byte.
@@ -52,4 +52,4 @@ The image worker owned only generation/evidence; the guide worker owned the smal
 
 Completed source/evidence pushed and exact-remote verified:9e28d77b (morning failures), bccc5750 (measured front guide), b8211745 (verified early clearance),80e5bff1 (closed005/new view-preserving CLI),6591f9a712e9293f71ef1cccfa3209d201408847 (all2D guides and closed006side/back). Parent jobs1874/1885/1887 collected exit0. Final006three-quarter/root-summary cleanup evidence and current docs were pushed/exact-remote verified at199ec12fa5cbcd363018517a0f8fcd1e23b3dc25; parent1896 collected exit0. This documentation follow-up makes the current resume point explicit.
 
-Next: review bsgen's actual installed page/screenshots and report the precise approval link to C4. Wait for Derrick's explicit reference decision; do not start either 3D candidate. Hourly timer19 remains armed while this assignment is open. No scheduled noon wait remains.
+Next: await Derrick's explicit decision on the exact installed references through C4. The Lead has already reviewed the installed page/screenshots and supplied the approval link. Do not start either 3D candidate, retry inference or infer approval from silence. Hourly timer19 remains armed while this assignment is open. No scheduled noon wait remains.

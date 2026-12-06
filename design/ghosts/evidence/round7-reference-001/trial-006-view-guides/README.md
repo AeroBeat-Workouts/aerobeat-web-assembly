@@ -8,7 +8,7 @@ The profile fixes trial005's explicit camera/pose error: arms no longer spread a
 
 These are **provisional silhouette reference candidates**, not an accepted or verified 3D turnaround. They are mostly flat. The profile's outlined shoulder circle is an unresolved end-on hand proxy. Back direction and exact three-quarter angle are not independently verified. Depth, hidden contours, neutral lengths, hands/feet and shortening are authored inferences, not measured B geometry. Do not hide those caveats or claim consistent reconstructed volume.
 
-The Lead opened profile10:05, back10:12 and three-quarter10:17 December6 ET. Alongside the previously opened trial005 front, the exact set was handed to bsgen for a disclosed approval preview. No installed-page or explicit Derrick approval exists yet. No body model, rig, TRELLIS or score was produced. **Stop modelling until Derrick approves the exact references.**
+The Lead opened profile10:05, back10:12 and three-quarter10:17 December6 ET. Alongside the previously opened trial005 front, the exact set was handed to bsgen for a disclosed approval preview. The exact set is now published at https://www.aerobeat-workouts.com/review/ghosts-r7-reference/. Installed functional QA passed3/3; the Lead opened actual desktop/mobile/index screenshots and independently verified all four served candidate hashes. Website QAba3dcb76/staticf26a2e4a/publication4c624ad7 is separate from art acceptance. Explicit Derrick approval is still pending, requested through C4 milestonebb0c49d6. No body model, rig, TRELLIS or score was produced. **Stop modelling until Derrick approves the exact references.**
 
 ## Calls and artifacts
 
