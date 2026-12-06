@@ -81,11 +81,13 @@ Build a supplied pair with `node scripts/build-ghosts-r5-review.mjs --high <high
 
 The original 0.90 silhouette targets still apply. Anatomy is **not accepted**, and no shared default or protected playable is replaced. Actual browser checks use software WebGL; they are not physical Quest performance proof. The separate private recording studio can accept a supplied skin through `__ghostModel.setBodyGlb(bytes)` when built with `AEROBEAT_MODEL_RENDERER_ROOT`; its downloaded source skin follows the supplied bytes. **Never publish that recording bundle.**
 
-### R6 standard character rebuild (in progress)
+### R6 standard-rig evaluation (not adopted)
 
-R5's torn rear thigh, claw hands and twisted wrists require a clean character, not another silhouette-only adjustment. R6 starts with a watertight neutral body, a real hierarchical skeleton with twist/wrist/hand bones and proper weights, then poses the same mesh by bone rotations. Every high/low neutral and posed iteration is inspected in front, side, back and three-quarter views before scoring. No R6 body has been accepted or published yet. Active plan: `.plans/2026-12-05-ghosts-round6-standard-character.md`.
+[Open the R6 evaluation](https://www.aerobeat-workouts.com/review/ghosts-r6/). Candidate005 replaces R5's broken deformation with a connected watertight neutral body and a real31-joint hierarchy, including working forearm twists, wrists and hands. Flow and Boxing use authored bone rotations only. Lead, artist and QA each inspected all24 actual high/low neutral and posed front, side, back and three-quarter views before scoring. The production engine checks passed with no browser errors. Knee shading, inner-elbow folds, low-detail faceting and simple mannequin/mittens remain visible; this is not final anatomy or grip approval.
 
-The same isolated build script accepts the explicit `standard-v1` GLB contract. Supplied static `Flow` and `Boxing` clips are bone rotations, not recordings or live motion retargeting. The R6 view leaves hands unobscured by the old fixture's gloves; its inspection API also supports neutral/rest and four exact camera views. Low remains below6,000 triangles with zero maps and one body draw. The existing protected playable, native recording driver and all R4/R5 evidence remain unchanged.
+**All original0.90 silhouette targets still fail.** Low scores0.598 Flow/0.502 Boxing; high0.600/0.502—worse fit than009. Original masks and camera are unchanged. The public005 entry is byte-verified; full installed desktop/mobile checks are still pending. One bounded006 correction of bone rotations only is in progress and is not published. Active plan: `.plans/2026-12-05-ghosts-round6-standard-character.md`.
+
+The same isolated build script accepts the explicit `standard-v1` GLB contract. Supplied static `Flow` and `Boxing` clips are not recordings or live motion retargeting. The R6 view leaves hands unobscured by the old fixture's gloves; its inspection API supports neutral/rest and four exact camera views. High has105,216 triangles; low has5,800, zero maps and one body draw. Shipping does not call nvdiffrast. Public009, the protected playable/default, native recording driver and all R4/R5 evidence remain unchanged. Software WebGL is not hardware GPU or Quest proof.
 
 ### Import-only Ghost surface review (round 4)
 
