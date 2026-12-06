@@ -89,6 +89,12 @@ The original 0.90 silhouette targets still apply. Anatomy is **not accepted**, a
 
 The same isolated build script accepts the explicit `standard-v1` GLB contract. Supplied static `Flow` and `Boxing` clips are not recordings or live motion retargeting. The R6 view leaves hands unobscured by the old fixture's gloves; its inspection API supports neutral/rest and four exact camera views. High has105,216 triangles; low has5,800, zero maps and one body draw. Shipping does not call nvdiffrast. Public009, the protected playable/default, native recording driver and all R4/R5 evidence remain unchanged. Software WebGL is not hardware GPU or Quest proof.
 
+### R7 reference-first correction (awaiting design approval)
+
+Derrick's December6 review found the R6 base too thin: it had not been modelled against the reference proportions. The old R5 generated reference also used an A-pose and retained male muscle detail. R7 starts with new, consistent athletic **unisex T-pose front, side, back and three-quarter references** matching concept B's build, shoulder width, limb thickness and head size. They must have a smooth neutral surface without anatomy lines.
+
+The references will be published for **Derrick's explicit approval before any modelling**. Only after approval will Blender modelling against those image backdrops and a separate TRELLIS shape-only reconstruction be compared on the same standard rig. R6/006 and all previous evidence remain unchanged. Plan: `.plans/2026-12-06-ghosts-round7-reference-first.md`.
+
 ### Import-only Ghost surface review (round 4)
 
 Build with `npx vite build --config vite.ghosts-private.config.js`. This uses the normal shared Aqua menu/game world, but bundles no song, chart, recording or personal best. The normal research chart and remote playlist feeds are excluded. Import a local Beat Saber ZIP and finish the normal input setup. As a guest, open Settings → More → Library (Home Library requires sign-in), select the imported map, finish Play, then replay the same chart, mode, input and setup to see the real saved personal best. Existing records are not cleared or rewritten.
