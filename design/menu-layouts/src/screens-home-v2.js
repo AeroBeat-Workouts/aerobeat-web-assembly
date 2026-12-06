@@ -348,7 +348,7 @@ function community(ctx, x = 1380, W = 360) {
   return out;
 }
 // Settings: H2 title with Up/Down beside it, then five visible rows of 75px buttons, 25px apart
-// (two columns wide, one narrow) scrolling through all thirteen entries.
+// (two columns wide, one narrow) scrolling through all fourteen entries.
 function settings(ctx, narrow) {
   const { kit, nav, menu } = ctx;
   const width = narrow ? 600 : 760, inner = width - INNER * 2, cols = narrow ? 1 : 2;
@@ -360,6 +360,7 @@ function settings(ctx, narrow) {
     ['calibrate', 'Recalibrate', () => open('home-v2-calibration')],
     ['input', 'Input', () => open('settings-input')],
     ['theme', 'Theme', () => open('home-v2-theme')],
+    ['avatar', 'Avatar', () => open('home-v2-avatar')],
     ['multiplayer', 'Multiplayer', () => open('settings-multiplayer')],
     ['safety', 'Safety', () => open('settings-safety')],
     ['data', 'More', () => open('settings-data')],

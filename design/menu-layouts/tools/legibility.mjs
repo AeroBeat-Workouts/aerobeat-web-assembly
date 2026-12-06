@@ -129,6 +129,8 @@ export const FIXTURES = {
   'settings-data': endRun + st(signedIn) + v2({ panel: 'settings' }) + go('settings-data', settings),
   'safety-confirm': endRun + st(signedIn) + v2({ panel: 'settings' }) + go('safety-confirm', { action: 'block', handle: 'sam#4821', fromParams: { panel: 'settings' } }),
   'data-delete': endRun + st(signedIn) + v2({ panel: 'settings' }) + go('account-data-delete', { confirm: true, fromParams: { panel: 'settings' } }),
+  'settings-avatar': endRun + st(signedIn) + v2({ panel: 'settings' }) + `window.__ml.resetAvatarV2(); window.__ml.avatarV2State.hold = 0.6;` + go('home-v2-avatar', settings),
+  'settings-avatar-icons': endRun + st(signedIn) + v2({ panel: 'settings' }) + `window.__ml.resetAvatarV2(); Object.assign(window.__ml.avatarV2State, { tab: 'icon', iconOffset: 2, hold: 0.6 });` + go('home-v2-avatar', settings),
   recordings: endRun + st({ ...signedIn, account: 'premium' }) + `window.__ml.resetRecordingsV2();` + go('home-v2-recordings', {}),
   pause: endRun + st({ ...signedIn, account: 'premium', input: 'vr' }) + `window.__mlStart('daily', true); window.__ml.nav.go('pause', {});`,
   between: endRun + st({ ...signedIn, account: 'premium', input: 'vr' }) + `window.__mlBetweenV2({ phase: 'loading', progress: 0.62, hold: true });`,
@@ -154,7 +156,7 @@ export const FIXTURES = {
 /** The approved legibility scope (the e2e lint fails on any of these). */
 export const LINT_SCREENS = Object.keys(FIXTURES);
 /** Framing sweep screens: Home, Search, Preview, Theme, Settings, Pause, Between and every ceremony screen. */
-export const SWEEP_SCREENS = ['home', 'home-nav-b', 'search', 'preview', 'theme', 'settings', 'pause', 'between',
+export const SWEEP_SCREENS = ['home', 'home-nav-b', 'search', 'preview', 'theme', 'settings', 'settings-avatar', 'settings-avatar-icons', 'pause', 'between',
   'ob-choice', 'ob-camera', 'ob-framing', 'ob-vr', 'ob-calibrate', 'ob-birthday', 'ob-under13', 'ob-country', 'ob-multiplayer', 'ob-ready', 'signin', 'handle', 'avatar'];
 export const SWEEP_VIEWPORTS = [
   ...Array.from({ length: 11 }, (_, i) => ({ width: 320 + i * 160, height: 900 })),

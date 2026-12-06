@@ -34,6 +34,12 @@ To keep those sizes, panels show fewer rows and scroll more instead of shrinking
 
 Five labelled items at 40 px do not fit the 760 bar, so the bar widens to 960 for both options, the same treatment Pause got at 900. That keeps nav labels at 40 and the stacked icon-over-label design. Targets stay at least 75 px with 25 px gaps. On phones the labels step down to 25 so all five items fit the narrow column. Shots 217 and 218 show each option with More open.
 
+**Settings → Avatar (Derrick 12:19, for discussion; `src/screens-avatar-v2.js`, route `home-v2-avatar`):** three panels.
+- **Left:** Search-style **Avatar** / **Icon** tabs. Avatar picks the model (male or female athlete) and suit, accent and glow swatches. Icon is one scrolling list in this order: **Free**, then **Paid** (kit crown; selecting opens the Premium tip), then **Achievements** (earned ones selectable; locked ones show what earns them, e.g. "Finish 10 workouts").
+- **Centre:** **Your ghost**, a stand-in humanoid built from the kit's own glass bubbles and pills. The review plays a gentle idle/mirroring loop. In the product the ghost binds to the live pose: webcam landmarks on Webcam, head and controller poses in VR.
+- **Right:** **What others see**: icon, handle, tier, level, points and recent activity.
+- Phones use the panel switcher (Customise · Ghost · Profile). All art is placeholder; nothing is saved. Shots 219 (Avatar tab) and 220 (Icon tab).
+
 **Themes (Derrick 08:46, 09:04):**
 - **Settings → Theme:** guests and free accounts can browse and preview every theme. Only the manual **Switch theme** is Pro; it shows the kit crown and the Premium tip ("Part of AeroBeat Premium"), and the current theme stays.
 - **Playlist themes:** a playlist's own theme applies for everyone. On Playlist Preview, **Use Theme** is ON and locked for guest and free accounts: it shows the crown, the tooltip "Premium can turn off playlist themes", and the Premium tip if pressed. Premium can toggle it.

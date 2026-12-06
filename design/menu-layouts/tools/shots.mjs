@@ -333,6 +333,11 @@ SHOTS.push(['home-v2-preview-free', 'home-v2-preview', previewParams, { ...previ
 // Append-only bottom-nav comparison (Derrick 08:46): Nav A / Nav B on Home with More open, flat + VR.
 const navFixture = option => v2Fixture({ navOption: option });
 SHOTS.push(['home-v2-nav-a', 'home-v2', {}, { account: 'free' }, navFixture('a')], ['home-v2-nav-b', 'home-v2', {}, { account: 'free' }, navFixture('b')]);
+// Append-only Settings > Avatar (Derrick Dec 6 12:19) IDs 219-220: Avatar tab and Icon tab (scrolled to Paid +
+// Achievements), free account. The ghost loop is frozen at one pose (hold) so flat and VR match.
+const avatarFixture = patch => `Object.assign(window.__ml.homeV2State, { navOption: 'a' }); window.__ml.resetAvatarV2(); Object.assign(window.__ml.avatarV2State, ${JSON.stringify({ hold: 0.6, ...patch })}); window.__ml.nav.go('home-v2-avatar', { from: 'home-v2', fromParams: { panel: 'settings' } });`;
+SHOTS.push(['home-v2-avatar', 'home-v2-avatar', {}, { account: 'free', input: 'webcam', calibrated: true }, avatarFixture({})],
+  ['home-v2-avatar-icons', 'home-v2-avatar', {}, { account: 'free', input: 'webcam', calibrated: true }, avatarFixture({ tab: 'icon', iconOffset: 2 })]);
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !RETIRED.test(l) && (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
@@ -410,7 +415,7 @@ async function show(page, [label, screen, params, patch, js]) {
     // Every standalone anchor owns its footer origin, never the previous Lobby.
     // Home fixtures may then select their explicit panel in setup JS.
     ml.homeV2State.panel = screen === 'weekly-goal' ? (params.edit ? 'settings' : 'home')
-      : screen.startsWith('settings') || ['home-v2-calibration', 'home-v2-audio', 'home-v2-achievements', 'home-v2-theme'].includes(screen) ? 'settings'
+      : screen.startsWith('settings') || ['home-v2-calibration', 'home-v2-audio', 'home-v2-achievements', 'home-v2-theme', 'home-v2-avatar'].includes(screen) ? 'settings'
       : params.fromParams?.panel || params.panel || 'home';
     if (js) { (0, eval)(js); if (screen === 'results') ml.nav.go('results', params); else if (screen === 'pause') ml.nav.go('pause', params); }
     else ml.nav.go(screen, params);
@@ -719,6 +724,17 @@ for (const xr of [false, true]) {
         return keys.every(key => live.some(i => i.key === key)) && live.some(i => i.key === 'v2-nav-more');
       }, xr || !s[5] ? expected : expected.slice(1, 2));
       if (!valid) throw new Error(`Create/Recordings capture contract mismatch: ${s[0]} ${mode}`);
+    }
+    if (s[0].startsWith('home-v2-avatar')) {
+      const icons = s[0] === 'home-v2-avatar-icons';
+      const valid = await page.evaluate(icons => {
+        const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+        const has = key => live.some(i => i.key === key);
+        return ml.avatarV2State.tab === (icons ? 'icon' : 'avatar') && ml.homeV2State.panel === 'settings'
+          && (ml.isNarrow() || ['avatar-edit', 'avatar-ghost', 'avatar-profile', 'avatar-fig-head'].every(has))
+          && (icons ? ['avatar-sec-paid', 'avatar-sec-achievements'].every(has) : ['avatar-model-male', 'avatar-suit-aqua'].every(has));
+      }, icons);
+      if (!valid) throw new Error(`Avatar capture contract mismatch: ${s[0]} ${mode}`);
     }
     if (s[0] === 'home-v2-frame-prompt') {
       const valid = await page.evaluate(() => {
