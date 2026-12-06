@@ -1,8 +1,8 @@
-# Trial005 guide conditioning — prepared, NOT launched
+# Trial005 guide conditioning — execution plan
 
 ## Resource and approval boundary
 
-CPU-only local preparation completed08:53 ET Dec6. No SSH, B/C access, native unit, Torch/model import, inference, install or download occurred in this preparation. Parent resumes the worker only AFTER Form actually clears Spark-B at12:00 ET or later; noon alone is not clearance. Use C4 claim14933e47ae114fcb9a5479bca18a7c0a, same existing Klein4B/cache/environment, one workload, CPUs0–7,110GiB/noSwap and existing host-memory watchdog. C remainsgpu:false. No polling agent/job is scheduled.
+CPU-only local preparation completed08:53 ET Dec6. No SSH, B/C access, native unit, Torch/model import, inference, install or download occurred in this preparation. The original12:00 estimate is superseded: C4 confirmed Form finished09:28 with cleanup verified and explicitly released Spark-B09:32. Parent resumed the worker for this bounded batch now, subject to fresh preflight; the clock alone is never clearance. Use C4 claim14933e47ae114fcb9a5479bca18a7c0a, same existing Klein4B/cache/environment, one workload, CPUs0–7,110GiB/noSwap and existing host-memory watchdog. C remainsgpu:false. No polling agent/job is scheduled.
 
 Parent accepted `front-guide.png` ONLY as input for a conditioning test. SHA256 `3b36dce5c361a623742d8982be44a7671b8ea5a68d7adf9a832dce99ac0c2298`. It measures B's outer proportions but infers neutral lengths, shoulder joints/depth and generic hands/feet; torso/upper arms deliberately fuller. It is not exact design truth, a3Dmodel or a Derrick-approved reference. Input-image downsampling inside the existing pipeline is not a guarantee of pixel-boundary fidelity.
 
@@ -43,4 +43,4 @@ Existing watchdog stops host used≥102GiB or available<8GiB. Native/runtime cap
 - Checks asserted Torch/diffusers/transformers/Pillow were NOT imported. Exact guide SHA256 matched above.
 - `git diff --check`:PASS. No actual model test or inference result claimed.
 
-Guide mode uses the existing image-conditioning API, a short positive shading/preservation prompt and honest `guideFront`/inputStatus/reference hash metadata. Legacy prompts/modes remain available. Only helper and this note changed; guide assets/README and parent plan untouched. Parent owns integration/commit; nothing staged. Beadkgjil: preparation ready, awaiting actual12:00+ resource clearance.
+Guide mode uses the existing image-conditioning API, a short positive shading/preservation prompt and honest `guideFront`/inputStatus/reference hash metadata. Legacy prompts/modes remain available. Only helper and this note changed; guide assets/README and parent plan untouched. Parent owns integration/commit; nothing staged. Beadkgjil: C4 verified actual Form completion/cleanup and released B09:32; parent resumed the bounded trial005 worker09:34. The earlier noon estimate is superseded. Actual inference results belong in the new trial005 evidence, not these source-only preparation checks.
