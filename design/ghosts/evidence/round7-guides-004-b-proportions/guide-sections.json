@@ -1,0 +1,156 @@
+[
+  {
+    "view": "front",
+    "bounds": [
+      134,
+      166,
+      1403,
+      1371
+    ],
+    "measurements": {
+      "head": {
+        "axis": "horizontal",
+        "row": 250,
+        "width": 126,
+        "target": 126
+      },
+      "torso": {
+        "axis": "horizontal",
+        "row": 548,
+        "width": 230,
+        "target": 229
+      },
+      "waist": {
+        "axis": "horizontal",
+        "row": 700,
+        "width": 174,
+        "target": 173
+      },
+      "hips": {
+        "axis": "horizontal",
+        "row": 784,
+        "width": 240,
+        "target": 239
+      },
+      "upper_arm": {
+        "axis": "vertical",
+        "column": 1030,
+        "width": 74,
+        "target": 74
+      },
+      "forearm": {
+        "axis": "vertical",
+        "column": 1175,
+        "width": 68,
+        "target": 68
+      },
+      "thigh": {
+        "axis": "horizontal",
+        "row": 902,
+        "widths": [
+          130,
+          130
+        ],
+        "target": 129
+      },
+      "calf": {
+        "axis": "horizontal",
+        "row": 1124,
+        "widths": [
+          98,
+          98
+        ],
+        "target": 97
+      }
+    },
+    "sha256": "1a46a4bce06f473fd6613ac70712e0bc3c88f06c0892a02a6316a46814454140"
+  },
+  {
+    "view": "side",
+    "bounds": [
+      618,
+      166,
+      859,
+      1371
+    ],
+    "measurements": {},
+    "sha256": "35375f233f35a2a364e4b1422b7bd1f30f05c61806fdab4f9959d14222ccefdc"
+  },
+  {
+    "view": "back",
+    "bounds": [
+      134,
+      166,
+      1403,
+      1371
+    ],
+    "measurements": {
+      "head": {
+        "axis": "horizontal",
+        "row": 250,
+        "width": 126,
+        "target": 126
+      },
+      "torso": {
+        "axis": "horizontal",
+        "row": 548,
+        "width": 230,
+        "target": 229
+      },
+      "waist": {
+        "axis": "horizontal",
+        "row": 700,
+        "width": 174,
+        "target": 173
+      },
+      "hips": {
+        "axis": "horizontal",
+        "row": 784,
+        "width": 240,
+        "target": 239
+      },
+      "upper_arm": {
+        "axis": "vertical",
+        "column": 1030,
+        "width": 74,
+        "target": 74
+      },
+      "forearm": {
+        "axis": "vertical",
+        "column": 1175,
+        "width": 68,
+        "target": 68
+      },
+      "thigh": {
+        "axis": "horizontal",
+        "row": 902,
+        "widths": [
+          130,
+          130
+        ],
+        "target": 129
+      },
+      "calf": {
+        "axis": "horizontal",
+        "row": 1124,
+        "widths": [
+          98,
+          98
+        ],
+        "target": 97
+      }
+    },
+    "sha256": "6995cedaf3d36022c8a336d2f521b973df4dc8e09cf0b6f3f3d2d36837940405"
+  },
+  {
+    "view": "three-quarter",
+    "bounds": [
+      256,
+      166,
+      1210,
+      1371
+    ],
+    "measurements": {},
+    "sha256": "007fe8d26051b3cf1eaa312e4bd9fab0e9f23ea99bcff38ec02fd339108bbc92"
+  }
+]
