@@ -28,6 +28,12 @@ TEXT_FRONT = ('Full-body exact FRONT orthographic view of one solid smooth andro
               'Opaque matte neutral light grey, evenly lit on plain white. '
               'Entire head, hands and feet inside generous margins. '
               'Neutral sculptural mannequin, not an anatomical study.')
+GUIDE_FRONT = ('Gently shade the PROVIDED solid silhouette as one smooth featureless neutral matte mannequin. '
+               'Preserve its exact outer build, oval head, shoulder and limb widths, framing and scale. '
+               'Keep the horizontal straight-arm capital-T pose and straight parallel legs exactly as provided. '
+               'A single seamless gently convex plain torso and abdomen, continuous featureless surface. '
+               'Opaque neutral light grey, soft even illumination on plain white. '
+               'One exact FRONT orthographic full-body view, entire head, hands and feet inside the provided margins.')
 DIRECTIONS = {
     'side': 'ROTATE this same mannequin exactly 90 degrees to face LEFT. Strict LEFT SIDE PROFILE: near and far shoulders overlap; torso and head edge-on. Arms remain in the world-space T-pose, pointing toward and away from the camera, foreshortened and overlapping in projection, not spread across the picture. ',
     'back': 'ROTATE this same mannequin exactly 180 degrees. Strict straight-on BACK view: back of head and back of torso visible, no chest or face. ',
@@ -41,15 +47,33 @@ KEEP = ('Keep the identical smooth neutral ungendered athletic body, proportions
         'orthographic-style soft light, matte light grey on pure white.')
 
 
-def main():
+def parse_args(argv=None):
     p = argparse.ArgumentParser()
     p.add_argument('reference')
     p.add_argument('output')
     p.add_argument('--view', required=True, choices=['front', 'side', 'back', 'three-quarter'])
     p.add_argument('--seed', type=int, required=True)
-    p.add_argument('--text-only', action='store_true', help='Front only; reference must be -; passes image=None')
-    args = p.parse_args()
-    assert not args.text_only or (args.view == 'front' and args.reference == '-')
+    modes = p.add_mutually_exclusive_group()
+    modes.add_argument('--text-only', action='store_true', help='Front only; reference must be -; passes image=None')
+    modes.add_argument('--guide-front', action='store_true', help='Front only; shade provided measured 2D guide, not approved design truth')
+    args = p.parse_args(argv)
+    if args.text_only and (args.view != 'front' or args.reference != '-'):
+        p.error('--text-only requires --view front and reference -')
+    if args.guide_front and (args.view != 'front' or args.reference == '-'):
+        p.error('--guide-front requires --view front and a guide image reference')
+    return args
+
+
+def select_prompt(args):
+    if args.guide_front:
+        return GUIDE_FRONT
+    if args.text_only:
+        return TEXT_FRONT
+    return FRONT if args.view == 'front' else DIRECTIONS[args.view] + KEEP
+
+
+def main():
+    args = parse_args()
     assert socket.gethostname().split('.')[0] == 'dgx-spark-b'
     assert set(os.sched_getaffinity(0)) <= set(range(8))
     out = Path(args.output)
@@ -59,12 +83,13 @@ def main():
     from diffusers import Flux2KleinPipeline
     torch.set_num_threads(4)
     torch.set_num_interop_threads(1)
-    prompt = TEXT_FRONT if args.text_only else (FRONT if args.view == 'front' else DIRECTIONS[args.view] + KEEP)
+    prompt = select_prompt(args)
     manifest = {'model': 'FLUX.2-klein-4B', 'license': 'Apache-2.0',
                 'reference': None if args.text_only else args.reference,
                 'referenceSha256': None if args.text_only else hashlib.sha256(Path(args.reference).read_bytes()).hexdigest(),
-                'textOnly': args.text_only,
-                'inputStatus': ('text-only-no-reference-image' if args.text_only else
+                'textOnly': args.text_only, 'guideFront': args.guide_front,
+                'inputStatus': ('measured-B-2D-guide-inferred-lengths-fuller-torso-generic-extremities-not-design-truth' if args.guide_front else
+                                'text-only-no-reference-image' if args.text_only else
                                 'failed-trial002-front-edit-input-not-design-truth' if args.view == 'front' else
                                 'parent-inspected-front-for-angle-continuation-not-modelling-approval'),
                 'view': args.view, 'prompt': prompt, 'seed': args.seed, 'steps': 4, 'guidance': 1.0,

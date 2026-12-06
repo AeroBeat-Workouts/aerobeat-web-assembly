@@ -1,0 +1,410 @@
+{
+  "purpose": "Measured-source-informed 2D FLUX conditioning guide; NOT approved anatomy, final reference or 3D model.",
+  "source_measurement_method": "Manual outer-contour endpoint readings on actual original PNGs; approximately +/-4 px per endpoint (up to ~8 px width uncertainty). No glow, interior cyan lines, equipment or muscle edges used as body contour.",
+  "sources": {
+    "flow": {
+      "path": "design/ghosts/concepts/round3/b-contour-flow.png",
+      "sha256": "671fb46914c25c3509be07f0470d74e6f6a4b8d001897ac971507551b3ca7d00",
+      "head_top_bottom": [
+        [
+          507,
+          68
+        ],
+        [
+          507,
+          220
+        ]
+      ],
+      "head_height_px": 152.0,
+      "measurements": {
+        "head_outer": {
+          "endpoints_px": [
+            [
+              455,
+              140
+            ],
+            [
+              559,
+              140
+            ]
+          ],
+          "outer_width_px": 104.0,
+          "ratio_to_same_view_head_width": 1.0
+        },
+        "shoulder_outer_span": {
+          "endpoints_px": [
+            [
+              367,
+              300
+            ],
+            [
+              660,
+              300
+            ]
+          ],
+          "outer_width_px": 293.0,
+          "ratio_to_same_view_head_width": 2.817
+        },
+        "torso_lower_chest": {
+          "endpoints_px": [
+            [
+              420,
+              380
+            ],
+            [
+              609,
+              380
+            ]
+          ],
+          "outer_width_px": 189.0,
+          "ratio_to_same_view_head_width": 1.817
+        },
+        "waist": {
+          "endpoints_px": [
+            [
+              442,
+              460
+            ],
+            [
+              585,
+              460
+            ]
+          ],
+          "outer_width_px": 143.0,
+          "ratio_to_same_view_head_width": 1.375
+        },
+        "hip_transition": {
+          "endpoints_px": [
+            [
+              420,
+              548
+            ],
+            [
+              617,
+              548
+            ]
+          ],
+          "outer_width_px": 197.0,
+          "ratio_to_same_view_head_width": 1.894
+        },
+        "upper_arm_image_left_oblique": {
+          "endpoints_px": [
+            [
+              355,
+              378
+            ],
+            [
+              411,
+              401
+            ]
+          ],
+          "outer_width_px": 60.54,
+          "ratio_to_same_view_head_width": 0.582
+        },
+        "upper_arm_image_right_oblique": {
+          "endpoints_px": [
+            [
+              615,
+              383
+            ],
+            [
+              672,
+              361
+            ]
+          ],
+          "outer_width_px": 61.1,
+          "ratio_to_same_view_head_width": 0.587
+        },
+        "forearm_image_left_oblique": {
+          "endpoints_px": [
+            [
+              309,
+              417
+            ],
+            [
+              326,
+              474
+            ]
+          ],
+          "outer_width_px": 59.48,
+          "ratio_to_same_view_head_width": 0.572
+        },
+        "forearm_image_right_oblique": {
+          "endpoints_px": [
+            [
+              702,
+              415
+            ],
+            [
+              683,
+              465
+            ]
+          ],
+          "outer_width_px": 53.49,
+          "ratio_to_same_view_head_width": 0.514
+        },
+        "thigh_image_left_oblique": {
+          "endpoints_px": [
+            [
+              363,
+              601
+            ],
+            [
+              454,
+              664
+            ]
+          ],
+          "outer_width_px": 110.68,
+          "ratio_to_same_view_head_width": 1.064
+        },
+        "thigh_image_right_oblique": {
+          "endpoints_px": [
+            [
+              580,
+              651
+            ],
+            [
+              671,
+              603
+            ]
+          ],
+          "outer_width_px": 102.88,
+          "ratio_to_same_view_head_width": 0.989
+        },
+        "calf_image_left_horizontal": {
+          "endpoints_px": [
+            [
+              325,
+              780
+            ],
+            [
+              402,
+              780
+            ]
+          ],
+          "outer_width_px": 77.0,
+          "ratio_to_same_view_head_width": 0.74
+        },
+        "calf_image_right_horizontal": {
+          "endpoints_px": [
+            [
+              635,
+              790
+            ],
+            [
+              717,
+              790
+            ]
+          ],
+          "outer_width_px": 82.0,
+          "ratio_to_same_view_head_width": 0.788
+        }
+      }
+    },
+    "boxing": {
+      "path": "design/ghosts/concepts/round3/b-contour-boxing.png",
+      "sha256": "f0433c441e1a949532ee5b02e2f1be70ed57f78566a3a4ef2ec3c5970dcf9c51",
+      "head_top_bottom": [
+        [
+          511,
+          44
+        ],
+        [
+          511,
+          210
+        ]
+      ],
+      "occlusion_note": "Gloves/cuffs and folded arms obstruct reliable arm/upper-chest sections; no arm thickness is claimed from this view.",
+      "head_height_px": 166.0,
+      "measurements": {
+        "head_outer_excluding_visible_ear": {
+          "endpoints_px": [
+            [
+              455,
+              110
+            ],
+            [
+              570,
+              110
+            ]
+          ],
+          "outer_width_px": 115.0,
+          "ratio_to_same_view_head_width": 1.0
+        },
+        "shoulder_outer_span": {
+          "endpoints_px": [
+            [
+              365,
+              260
+            ],
+            [
+              679,
+              260
+            ]
+          ],
+          "outer_width_px": 314.0,
+          "ratio_to_same_view_head_width": 2.73
+        },
+        "torso_lower_chest": {
+          "endpoints_px": [
+            [
+              427,
+              360
+            ],
+            [
+              615,
+              360
+            ]
+          ],
+          "outer_width_px": 188.0,
+          "ratio_to_same_view_head_width": 1.635
+        },
+        "waist": {
+          "endpoints_px": [
+            [
+              447,
+              430
+            ],
+            [
+              594,
+              430
+            ]
+          ],
+          "outer_width_px": 147.0,
+          "ratio_to_same_view_head_width": 1.278
+        },
+        "hip_transition": {
+          "endpoints_px": [
+            [
+              429,
+              515
+            ],
+            [
+              624,
+              515
+            ]
+          ],
+          "outer_width_px": 195.0,
+          "ratio_to_same_view_head_width": 1.696
+        },
+        "thigh_image_left_oblique": {
+          "endpoints_px": [
+            [
+              389,
+              570
+            ],
+            [
+              486,
+              625
+            ]
+          ],
+          "outer_width_px": 111.51,
+          "ratio_to_same_view_head_width": 0.97
+        },
+        "calf_image_left_horizontal": {
+          "endpoints_px": [
+            [
+              320,
+              790
+            ],
+            [
+              400,
+              790
+            ]
+          ],
+          "outer_width_px": 80.0,
+          "ratio_to_same_view_head_width": 0.696
+        },
+        "calf_image_right_horizontal": {
+          "endpoints_px": [
+            [
+              646,
+              790
+            ],
+            [
+              726,
+              790
+            ]
+          ],
+          "outer_width_px": 80.0,
+          "ratio_to_same_view_head_width": 0.696
+        }
+      }
+    }
+  },
+  "inference_limits": [
+    "Posed/foreshortened views do not establish neutral limb lengths, exact joint centers, standing height, side/depth or hidden contours.",
+    "Oblique arm/thigh sections approximate local perpendicular thickness; horizontal calf sections are projected widths, not true diameters.",
+    "Shoulder spans include rounded deltoid caps, not shoulder-joint spacing; hip sections are posed torso/thigh transitions, not an anatomical pelvis measurement.",
+    "Front symmetry, straight lengths, neutral hands and forward feet are authored inferences; no R5, generated R7 or R6 mesh anatomy used."
+  ],
+  "guide_authored_px": {
+    "size": [
+      1536,
+      1536
+    ],
+    "fill_rgb": [
+      193,
+      193,
+      193
+    ],
+    "head_width": 128,
+    "head_height": 184,
+    "head_to_sole_height": 1200,
+    "rounded_shoulder_envelope_approx": 364,
+    "torso_lower_chest_approx": 280,
+    "waist": 192,
+    "hip_transition_approx": 244,
+    "upper_arm_section": 88,
+    "elbow_section": 74,
+    "forearm_section": 74,
+    "thigh_section_approx": 136,
+    "knee_section": 104,
+    "calf_section": 100,
+    "ankle_section": 68,
+    "leg_center_x": [
+      688,
+      848
+    ],
+    "shoulder_elbow_wrist_centers": {
+      "left_shoulder": [
+        632,
+        458
+      ],
+      "left_elbow": [
+        436,
+        458
+      ],
+      "left_wrist": [
+        256,
+        458
+      ],
+      "right_shoulder": [
+        904,
+        458
+      ],
+      "right_elbow": [
+        1100,
+        458
+      ],
+      "right_wrist": [
+        1280,
+        458
+      ]
+    }
+  },
+  "tests": {
+    "generator": "PASS",
+    "full_frame_nonwhite_bounds_xyxy_exclusive": [
+      134,
+      166,
+      1402,
+      1371
+    ],
+    "minimum_margin_px": 134,
+    "horizontal_joint_centers_y": 458,
+    "exact_left_right_pixel_symmetry": true,
+    "opaque_RGB": true
+  },
+  "acceptance": "Parent must visually judge against originals; coordinate/raster checks DO NOT accept proportions."
+}
