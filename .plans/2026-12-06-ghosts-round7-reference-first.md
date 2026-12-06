@@ -4,7 +4,19 @@ Approved by Derrick at 07:57 December 6, relayed by C4. Owner: Task Lead pico/se
 
 Owning worktree: `/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate`. Keep the detached HEAD and push `HEAD:ghosts-xke31-ingame-review`; do not switch branches. Preserve unrelated dirty work.
 
-## Current assignment — masculine concept-B comparison, authorized12:11
+## Current assignment — re-pose the original B character, authorized13:15
+
+Derrick's new direction, relayed by C4 at13:15, replaces the generic silhouette/neutral-wording method. Use the ORIGINAL masculine concept B render as the actual image input. Re-pose that same character into a front-facing horizontal-arm T-pose with existing FLUX.2 image/reference editing. Keep B's exact build, proportions, surface style and look. Do not use neutral/unisex wording or discard the original reference. A licence-clean alternative editing model is allowed if existing FLUX cannot do it, but do not install or select one speculatively. Spark-B claim14933e47 remains the assigned resource.
+
+Front first. The Lead will compare actual shoulder, waist, hip, upper-arm and thigh thickness against B, distinguishing pose/foreshortening changes from build changes. Publish the proposed front directly beside original B on the same R7 page for Derrick's explicit starting-point approval. Only after that approval do other views and modelling proceed. Preserving B's material/look supersedes the earlier requirement to erase its surface styling; this is not approval of an earlier generic mannequin.
+
+Bounded execution: use original `b-contour-flow.png` SHA671fb46914c25c3509be07f0470d74e6f6a4b8d001897ac971507551b3ca7d00 as the first actual input, not a guide. Flow has the clearer waist/arms than the guarded Boxing pose. Lead reopened both originals13:16. Ordinary worker9f prepares one minimal front-only opt-in concept-B edit prompt path in the existing single-view script, preserving historical defaults; inspect source/tests before any load. Trial010, first seed7120617, at most THREE front attempts under 'a few attempts' authorization, with actual parent inspection and physical cleanup/fresh preflight between calls. No automatic retries, retouch, other angles or modelling. Existing native110GiB/noSwap900sec/watchdog850sec/ALL actual kernel threads0–7/102GiB-used-or-available<8GiB guard and Cgpu:false remain. If the first edit succeeds, do not consume the remaining allowance.
+
+Documentation and delivery: checkpoint the amended plan and minimal helper before inference; retain every actual attempt/input hash/full prompt/run/resource/cleanup result. Hand bsgen the inspected edit plus original B, label it a proposed starting point rather than exact approved geometry, and verify the actual installed page. Preserve earlier unisex/masculine comparison assets and failed attempts; they are history, not the new starting point. No new feature or general prompt framework.
+
+Previous front-only fallback: own closed009 evidence and docs are checkpointed65b24ad6/pushed/exactremote/1989exit0. Bsgen reports it live13:12; Lead independently fetched exact front SHA4557a079. Its installed browser QA was underway when this new direction arrived. Finish collecting that result, but it cannot approve the new B edit.
+
+## Previous assignment — masculine concept-B comparison, authorized12:11
 
 Derrick reviewed the installed unisex set: it reads more humanoid, but does not match concept B's silhouette1:1. C4 relayed his new request at12:12: make a second FOUR-view T-pose set faithful to the MASCULINE concept B's build, muscle mass and proportions, with a smooth mannequin surface and no explicit anatomy detail. Use the same guided per-view method and Spark-B claim14933e47. Publish beside the preserved unisex set on the same R7 page so he can choose. This is not approval of either set and does not open modelling. A feminine athlete, avatar selection and Settings colors are later context, not this slice.
 
