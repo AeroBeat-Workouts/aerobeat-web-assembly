@@ -2,8 +2,9 @@
 // preview with Switch theme (right). Shared bars stay; Settings stays highlighted.
 // Switching goes through the single theme seam (theme-seam.js); nothing else changes theme.
 import { FONT, T, rr, coverRect, wrapLines, palette, panelSwitcher, isNarrow, narrowFramedScreens, NARROW,
-  INNER, text, part, homeV2Chevron, disableTarget as setDisabled } from '@aerobeat/web-ui/menu-kit';
-import { state } from './data.js';
+  INNER, text, part, homeV2Chevron, disableTarget as setDisabled,
+  TEXT_MIN, BODY, H2, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
+import { state, isPaid } from './data.js';
 import { homeV2State } from './screens-home-v2.js';
 import { searchV2Scroll } from './screens-search-v2.js';
 import { applyTheme, themeRows } from './theme-seam.js';
@@ -65,29 +66,40 @@ const plate = (kit, name, x, y, w, h, draw, onSelect, extra = {}) =>
   part(kit, name, x, y, w, h, draw, onSelect, { kind: 'plate', noMat: true, depth: 1.7, ...extra });
 const selectedTheme = () => { const themes = visibleThemes(); return themes.find(t => t.id === themeV2State.selected) ?? themes[0]; };
 
-// ---- Centre: the theme list (Search result-row style, full-bleed art) ---------------------------
-// Three 148px rows fill the clipped viewport above the chevrons; further rows scroll into view.
-const LIST = { y: 270, h: 468, rowH: 148, pitch: 160, visible: 3 };
+// ---- Geometry (design px): 75 targets, 25 between them, 24 coloured-inner padding ----------------
+const HIT = TARGET_MIN, GAP = TARGET_GAP, PITCH = HIT + GAP, ROW0 = TOP + INNER;
+/** Wide: list and preview side by side, centred on the frame (20 between). Narrow: one 600 panel. */
+const WIDE = { list: { x: 510, w: 760 }, preview: { x: 1190, w: 560 } };
+
+// ---- Left: the theme list (Search result-row style, full-bleed art) -----------------------------
+// Header (title, note, chevrons), then three 142px rows 25 apart; further rows scroll into view.
+const LIST = { y: ROW0 + PITCH, rowH: 142, pitch: 142 + GAP, visible: 3 };
+LIST.h = LIST.visible * LIST.rowH + (LIST.visible - 1) * GAP;
 function listPanel(ctx, x, width, views, narrow) {
-  const { kit, menu, nav } = ctx, { mover, motion } = searchV2Scroll, inner = width - INNER * 2;
-  const owner = panel(kit, 'theme-list', x, width, (g, W) => {
-    text(g, 'Theme', INNER, 48, { size: 25, max: W * 0.4 });
-    text(g, 'Changes the look of every menu', W - INNER, 47, { size: 15, weight: 400, color: palette.mutedText, align: 'right', max: W * 0.55 });
+  const { kit, menu, nav } = ctx, { mover, motion } = searchV2Scroll, inner = width - INNER * 2, left = x - inner / 2;
+  const headW = inner - 2 * PITCH;
+  const owner = panel(kit, 'theme-list', x, width, (g) => {
+    text(g, 'Theme', INNER, INNER + 42, { size: H2, max: headW });
+    text(g, 'The look of every menu', INNER, INNER + 72, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: headW });
   });
-  const viewport = { x: x - inner / 2, y: LIST.y, w: inner, h: LIST.h }, places = [];
+  const viewport = { x: left, y: LIST.y, w: inner, h: LIST.h }, places = [];
   const rowY = i => viewport.y + LIST.rowH / 2 + i * LIST.pitch;
   const themes = visibleThemes();
   const rows = themes.map((t, i) => {
     const row = plate(kit, `theme-row-${t.id}`, x, rowY(i), inner, LIST.rowH, (g, W, H, it) => {
-      themeArt(g, t, it, 0, 0, W, H, 14);
+      themeArt(g, t, it, 0, 0, W, H, 16);
       // Fixed dark scrim strip (never themed) so the name reads on any art.
-      const sc = palette.cover, strip = 56;
-      g.save(); rr(g, 0, 0, W, H, 14); g.clip();
+      const sc = palette.cover, current = state.theme === t.id, tagW = current ? 190 : 0, max = W - INNER * 2 - tagW;
+      // Long variant names (admin list) step down to TEXT_MIN, then wrap to two lines; never cut.
+      let size = BODY;
+      g.save(); while (size > TEXT_MIN) { g.font = `700 ${size}px ${FONT}`; if (g.measureText(t.name).width <= max) break; size--; } g.restore();
+      const lines = wrapLines(g, t.name, max, { size, weight: 700 }).slice(0, 2), lineH = size * 1.2;
+      const strip = Math.max(60, lines.length * lineH + 18);
+      g.save(); rr(g, 0, 0, W, H, 16); g.clip();
       g.globalAlpha = sc.alpha; g.fillStyle = sc.strip; g.fillRect(0, H - strip, W, strip); g.restore();
-      const current = state.theme === t.id, tagW = current ? 150 : 0;
-      text(g, fit(g, t.name, W - 48 - tagW, 24), INNER, H - strip / 2 + 8, { size: 24, color: sc.text, max: W - 48 - tagW });
-      if (current) text(g, 'Current theme', W - INNER, H - strip / 2 + 6, { size: 15, weight: 400, color: sc.mutedText, align: 'right', max: tagW - 8 });
-      if (themeV2State.selected === t.id) { rr(g, 1.5, 1.5, W - 3, H - 3, 13); g.strokeStyle = palette.highlight; g.lineWidth = 3; g.stroke(); }
+      lines.forEach((line, n) => text(g, fit(g, line, max, size), INNER, H - strip / 2 + size * 0.36 + (n - (lines.length - 1) / 2) * lineH, { size, color: sc.text, max }));
+      if (current) text(g, 'Current theme', W - INNER, H - strip / 2 + TEXT_MIN * 0.36, { size: TEXT_MIN, weight: 400, color: sc.mutedText, align: 'right', max: tagW - 8 });
+      if (themeV2State.selected === t.id) { rr(g, 1.5, 1.5, W - 3, H - 3, 15); g.strokeStyle = palette.highlight; g.lineWidth = 3; g.stroke(); }
     }, () => {
       themeV2State.selected = t.id;
       if (narrow) { themeV2State.narrowTab = 'preview'; nav.refresh(); return; }
@@ -99,33 +111,42 @@ function listPanel(ctx, x, width, views, narrow) {
   });
   const list = motion(menu, owner, () => Math.max(0, themes.length - LIST.visible), n => { themeV2State.offset = n; },
     (value, busy) => places.forEach((place, i) => place(x, rowY(i - value), busy)));
-  list.arrows = [homeV2Chevron(ctx, 'theme-up', x - 36, 802, 'up', false, () => list.move(-1)),
-    homeV2Chevron(ctx, 'theme-down', x + 36, 802, 'down', false, () => list.move(1))];
+  const right = left + inner, cy = ROW0 + HIT / 2;
+  list.arrows = [homeV2Chevron(ctx, 'theme-up', right - PITCH - HIT / 2, cy, 'up', false, () => list.move(-1)),
+    homeV2Chevron(ctx, 'theme-down', right - HIT / 2, cy, 'down', false, () => list.move(1))];
   list.reset(themeV2State.offset);
   return [owner, ...rows, ...list.arrows];
 }
 
 // ---- Right: the selected theme's preview and Switch theme (Search detail style) -----------------
 function previewPanel(ctx, x, width, views) {
-  // Large art: at least 240 tall (wide crops the 16:9 image slightly at the sides).
-  const { kit, menu } = ctx, inner = width - INNER * 2, artH = Math.max(240, Math.round(inner * 9 / 16));
+  // Large 16:9 art (capped so the description and CTA keep their room).
+  const { kit, menu } = ctx, inner = width - INNER * 2, artH = Math.min(300, Math.round(inner * 9 / 16));
+  const artTop = INNER + HIT + 12, DESC = 30;
+  const ctaTop = BOTTOM - INNER - HIT;
   const owner = panel(kit, 'theme-preview', x, width, (g, W, H, it) => {
     const t = selectedTheme();
-    text(g, fit(g, t.name, W - 48, 26), INNER, 48, { size: 26, max: W - 48 });
-    themeArt(g, t, it, INNER, 72, inner, artH, 16);
-    wrapLines(g, t.description, W - 48, { size: 17, weight: 400 }).slice(0, 2)
-      .forEach((line, i) => text(g, line, INNER, 72 + artH + 40 + i * 24, { size: 17, weight: 400, color: palette.mutedText, max: W - 48 }));
+    text(g, fit(g, t.name, inner, H2), INNER, INNER + 50, { size: H2, max: inner });
+    themeArt(g, t, it, INNER, artTop, inner, artH, 16);
+    const room = Math.max(1, Math.floor((ctaTop - TOP - GAP - (artTop + artH + 16)) / (DESC * 1.3)));
+    const lines = wrapLines(g, t.description, inner, { size: DESC, weight: 400 });
+    const shown = lines.length > room ? [...lines.slice(0, room - 1), fit(g, lines.slice(room - 1).join(' ') + '…', inner, DESC, 400)] : lines;
+    shown.forEach((line, i) => text(g, line, INNER, artTop + artH + 16 + DESC * 1.3 * (i + 0.8), { size: DESC, weight: 400, color: palette.mutedText, max: inner }));
   });
-  // The CTA follows the two description lines (Search detail order: art, text, action).
-  const cta = plate(kit, 'theme-switch', x, TOP + 72 + artH + 164, inner, 60, (g, W, H) => {
+  // The CTA sits at the panel foot (Search detail order: art, text, action).
+  const cta = plate(kit, 'theme-switch', x, ctaTop + HIT / 2, inner, HIT, (g, W, H, item) => {
     const current = state.theme === selectedTheme().id;
     rr(g, 0, 0, W, H, H / 2);
     if (current) { g.fillStyle = palette.rowFill; g.fill(); }
     else { g.fillStyle = palette.cta; g.fill(); }
-    T(g, current ? 'Current theme' : 'Switch theme', W / 2, H / 2 + 9, { size: 25, color: current ? palette.mutedText : palette.ctaText, align: 'center', max: W - 40 });
-  }, () => { if (state.theme !== selectedTheme().id) applyTheme(selectedTheme().id); }, { depth: 1.69 });
+    // Pro (Derrick 08:46): the kit crown badge sits in the right end; the label keeps clear of it.
+    const room = item.locked ? W - 120 : W - 40;
+    T(g, current ? 'Current theme' : 'Switch theme', item.locked ? 40 + room / 2 : W / 2, H / 2 + BODY * 0.36, { size: BODY, color: current ? palette.mutedText : palette.ctaText, align: 'center', max: room });
+  }, () => { if (state.theme !== selectedTheme().id) applyTheme(selectedTheme().id); }, { depth: 1.69, locked: !isPaid() });
   views.preview = { update() {
     const current = state.theme === selectedTheme().id;
+    // Viewing and previewing every theme is free; only Switch theme is Pro (kit crown + Pro tip).
+    cta.locked = !isPaid() && !current;
     owner.redraw();
     // The current theme's CTA is inactive but stays legible (no extra kit dimming).
     setDisabled(menu, cta, current); cta.fade = current ? 1 / 0.45 : 1; cta.redraw();
@@ -160,7 +181,7 @@ function build(ctx) {
       onSelect: key => { themeV2State.narrowTab = key; nav.refresh(); } }),
       ...(tab === 'preview' ? previewPanel(ctx, x, width, views) : listPanel(ctx, x, width, views, true))];
   }
-  return [...listPanel(ctx, 800, 760, views, false), ...previewPanel(ctx, 1380, 360, views)];
+  return [...listPanel(ctx, WIDE.list.x, WIDE.list.w, views, false), ...previewPanel(ctx, WIDE.preview.x, WIDE.preview.w, views)];
 }
 export const themeV2Screens = {
   'home-v2-theme': { build, back: () => ['home-v2', { panel: 'settings' }] },

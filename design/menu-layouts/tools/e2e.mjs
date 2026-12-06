@@ -6,9 +6,11 @@
 // Default url: a local server over design/. Pass https://www.aerobeat-workouts.com/review/menu-layouts/
 // to run on the published page. Each step clicks a named part where it is drawn (its projected
 // screen rectangle from the runtime's hit test) and checks the screen that follows. Exit 1 on failure.
-import { serve, pw, GPU_ARGS } from '../../components/serve.mjs';
+import { serve, pw, GPU_ARGS, iwerPath } from '../../components/serve.mjs';
 import { checkAccountChipBounds } from './account-chip-bounds.mjs';
 import { checkWebcamBounds } from './webcam-bounds.mjs';
+import { installLegibilityHooks, lint, lintClean, lintSummary, frame, frameClean, showFixture, LINT_SCREENS, SWEEP_SCREENS, SWEEP_VIEWPORTS } from './legibility.mjs';
+import { readFileSync } from 'node:fs';
 
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -48,6 +50,7 @@ let pass = 0, fail = 0;
 try {
 const page = await context.newPage();
 page.on('pageerror', (e) => errors.push(e.message));
+if (homeV2Only) await installLegibilityHooks(page);
 page.on('console', (m) => { if (m.type() === 'error') errors.push(`${m.text()} @ ${m.location().url || '(unknown resource URL)'}`); });
 // Observe text and fill colours sent to the real canvas renderer, without injecting state.
 await page.addInitScript(() => {
@@ -241,15 +244,29 @@ const part = (name) => page.evaluate((n) => {
 // Onboarding shell (src/onboarding-shell.js): tracker, one centre panel and Back/Next bars
 // on the Home v2 frames, with no Home shared bars or side panels. Reads live parts only.
 const ONBOARDING_ORDER = ['camera', 'calibrate', 'birthday', 'country', 'multiplayer'];
+// WCAG contrast for drawn canvas colours ('#rrggbb' or 'rgb(a)(...)').
+const rgbOf = c => { const s = String(c).trim(); if (s.startsWith('#')) { const h = s.length === 4 ? s.slice(1).split('').map(x => x + x).join('') : s.slice(1, 7); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); } return (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number); };
+const lumOf = c => { const [r, g, b] = rgbOf(c).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contrastRatio = (a, b) => { const [x, y] = [lumOf(a), lumOf(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const mixColour = (a, b, alpha) => { const [p, q] = [rgbOf(a), rgbOf(b)]; return `rgb(${p.map((v, i) => Math.round(v * alpha + q[i] * (1 - alpha))).join(',')})`; };
+const sameColour = (a, b) => Boolean(a && b) && rgbOf(a).every((v, i) => Math.abs(v - rgbOf(b)[i]) <= 1);
 async function checkOnboardingShell(current, nextEnabled, where) {
   const r = await page.evaluate((order) => {
     const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
     const find = k => live.find(i => i.key === k);
     const box = i => i && { x: i.x, y: i.y, w: i.w, h: i.h };
     const hit = i => i && window.__ml.menu.hands.targets.find(t => t.name === i.id);
-    const next = find('ob-next');
-    return { steps: order.map(id => find(`ob-step-${id}`)?.stepState ?? null),
-      tracker: box(find('ob-tracker')), nav: box(find('ob-nav')), panel: box(find('ob-panel')), back: Boolean(find('ob-back')),
+    const next = find('ob-next'), back = find('ob-back');
+    // Drawn colours of the real canvases: Next's first fill and label ink, Back's stroke and label ink.
+    const inkOf = (i, label) => (window.__mlDrawnInk.get(i?.canvas) || []).filter(r => r.text === label).at(-1)?.color ?? null;
+    const colours = {
+      nextFill: (window.__mlDrawnFills.get(next?.canvas) || []).at(-1) ?? null, nextInk: next && inkOf(next, next.obLabel),
+      backStroke: (window.__mlDrawnStrokes.get(back?.canvas) || []).at(-1) ?? null, backInk: back && inkOf(back, back.obLabel),
+      text: window.__ml.palette.text, panel: window.__ml.palette.panelFill,
+    };
+    return { steps: order.map(id => find(`ob-step-${id}`)?.stepState ?? null), colours,
+      tracker: box(find('ob-tracker')), nav: box(find('ob-nav')), panel: box(find('ob-panel')),
+      back: back ? { live: Boolean(hit(back)) && !hit(back).disabled && !back.disabled } : null,
       next: next && { disabled: Boolean(next.disabled), hit: hit(next)?.disabled ?? null },
       sharedBars: live.filter(i => /^v2-(header-bg|nav-bg|top-bar|utility-|nav-)/.test(i.key ?? '')).map(i => i.key),
       sidePanels: live.filter(i => ['v2-stats', 'v2-community'].includes(i.key)).map(i => i.key) };
@@ -259,8 +276,12 @@ async function checkOnboardingShell(current, nextEnabled, where) {
   ok(Boolean(r.tracker && r.nav && r.panel) && r.tracker.x === 800 && r.tracker.h === 102 && [760, 600].includes(r.tracker.w)
     && r.nav.w === r.tracker.w && r.nav.h === 124 && r.panel.w === r.tracker.w && r.panel.h === 650 && r.panel.y === 523,
     `${where}: tracker, single centre panel and Back/Next bar use the Home v2 frames: ${JSON.stringify({ tracker: r.tracker, nav: r.nav, panel: r.panel })}`);
-  ok(r.back && Boolean(r.next) && r.next.disabled === !nextEnabled && (r.next.hit === null || r.next.hit === !nextEnabled),
-    `${where}: Back and Next present; Next ${nextEnabled ? 'enabled' : 'disabled until the step is complete'}: ${JSON.stringify(r.next)}`);
+  ok(Boolean(r.next) && r.next.disabled === !nextEnabled && (r.next.hit === null || r.next.hit === !nextEnabled) && (!r.back || r.back.live),
+    `${where}: Next ${nextEnabled ? 'enabled' : 'disabled until the step is complete'}; Back is live or hidden (no disabled placeholder): ${JSON.stringify({ next: r.next, back: r.back })}`);
+  // Review 09:13: Next always uses the CTA fill (dimmed 50% when disabled), Back is a solid light-ink outline.
+  const c = r.colours, fillRatio = c.nextFill && c.nextInk ? contrastRatio(c.nextInk, nextEnabled ? c.nextFill : mixColour(c.nextFill, c.panel, 0.5)) : 0;
+  ok(fillRatio >= (nextEnabled ? 4.5 : 3), `${where}: Next label contrast on its ${nextEnabled ? 'CTA' : 'dimmed CTA'} fill is >= ${nextEnabled ? '4.5' : '3'}:1 (${fillRatio.toFixed(2)}): ${JSON.stringify(c)}`);
+  if (r.back) ok(sameColour(c.backStroke, c.text) && sameColour(c.backInk, c.text), `${where}: Back is a solid outline with full text-colour label: ${JSON.stringify(c)}`);
   ok(r.sharedBars.length === 0 && r.sidePanels.length === 0, `${where}: onboarding shows no Home shared bars or side panels: ${JSON.stringify(r)}`);
 }
 /** Records whether Next is live while the framing step reports the upper body in view
@@ -410,7 +431,9 @@ async function guestSignin() {
 }
 async function handleAndAvatar() {
   await step('suggest-1', 'handle');
-  await step('key-x', 'handle');
+  // Flat Handle uses the kit's hidden text input (same path as Search/Country), not world keys.
+  await click('handle-field'); await page.keyboard.insertText('x'); await page.keyboard.press('Enter'); await settle();
+  ok(await screen() === 'handle', 'typing on Handle stays on handle');
   await step('handle-save', 'avatar');
   ok(await page.evaluate(() => window.__ml.nav.params.avatar === 'cat'), 'avatar picker defaults to the premade cat');
   for (const name of ['cat', 'dog', 'bolt', 'star', 'orb', 'diamond', 'leaf', 'flower']) ok(Boolean(await part('avatar-' + name)), `premade placeholder ${name} is present`);
@@ -819,7 +842,7 @@ await step('back', 'home'); await signout();
 await guestSignin();
 await step('signin-account-path', 'signin');
 await step('signin-flat', 'handle');
-await step('back', 'home');
+await step('ob-back', 'home');
 ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'canceling hosted signup restores guest Home');
 // A real under-13 registration attempt must stop before weekly-goal onboarding.
 await guestSignin(); await step('signin-account-path', 'signin');
@@ -962,12 +985,12 @@ await step('ob-next', 'age'); await checkBirthdayConfirmation();
 await step('ob-back', 'home');
 ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'birthday confirmation Back cancels account creation and resets guest');
 await guestSignin(); await codeApproved(false);
-await step('back', 'home');
+await step('ob-back', 'home');
 ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'handle Back resets account creation to guest');
 await guestSignin(); await codeApproved(false);
 await step('suggest-0', 'handle');
 await step('handle-save', 'avatar');
-await step('back', 'home');
+await step('ob-back', 'home');
 ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'avatar Back resets account creation to guest');
 await guestSignin(); await codeApproved();
 await birthdayToday();
@@ -1571,8 +1594,23 @@ const v2 = () => page.evaluate(() => structuredClone(window.__ml.homeV2State));
 const liveText = () => page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden)
   .flatMap(i => window.__mlDrawnText.get(i.canvas) || []).join(' '));
 const cards = row => page.evaluate(row => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && !i.disabled && i.root.enabled && i.key?.startsWith(`v2-card-${row}-`)).map(i => i.key).sort(), row);
+// VR legibility lint (Derrick/C4 Dec 6 00:30–00:47) on every visited screen of the approved scope:
+// drawn text >= 25, live targets >= 75x75, >= 25 between adjacent targets (tools/legibility.mjs).
+const LINT_ROUTES = new Set(['home-v2', 'home-v2-preview', 'home-v2-theme', 'home-v2-audio', 'home-v2-achievements', 'home-v2-calibration',
+  'home-v2-create', 'home-v2-recordings', 'settings-multiplayer', 'settings-safety', 'settings-data', 'safety-confirm', 'safety-report',
+  'account-data-download', 'account-data-delete', 'privacy-policy', 'pause', 'pause-calibration', 'between', 'confirm',
+  'setup', 'setup-webcam', 'setup-vr', 'tpose', 'age', 'country', 'multiplayer-options', 'signin', 'handle', 'avatar']);
+const lintSeen = new Map();
+async function checkLegibility() {
+  const s = await screen();
+  if (!LINT_ROUTES.has(s)) return;
+  const r = await lint(page), key = `${s}:${JSON.stringify([r.texts, r.targets, r.gaps])}`;
+  if (lintSeen.has(key)) return; // one assertion per distinct screen result keeps the log readable
+  lintSeen.set(key, true);
+  ok(lintClean(r), `legibility on ${s}: text >= 25, targets >= 75, gaps >= 25${lintClean(r) ? '' : ' ' + lintSummary(r)}`);
+}
 async function checkpoint() {
-  await settle(); await checkText();
+  await settle(); await checkText(); await checkLegibility();
   if (!['play', 'pause', 'pause-calibration', 'between', 'confirm'].includes(await screen())) {
     ok(!await page.locator('#vr').isVisible(), 'Home review menus hide the redundant floating VR control');
     ok(await page.evaluate(() => {
@@ -1586,6 +1624,7 @@ async function checkpoint() {
   }
 }
 async function change(name) { await click(name); await checkpoint(); }
+async function checkpointNoBars() { await settle(); await checkText(); await checkLegibility(); }
 async function hoverTooltip(key, expected, panelKey) {
   const before = (await part(panelKey))?.text;
   const point = await page.evaluate(key => {
@@ -1682,7 +1721,7 @@ async function checkInnerPadding(panelKey, contentKeys) {
 }
 async function checkFrozenRowArrows(narrow = false, two = false) {
   for (let row = 0; row < (two ? 2 : 3); row++) for (const [direction, x] of [['prev', narrow ? 548 : 468], ['next', narrow ? 1052 : 1132]]) {
-    const a = await surface(`v2-row-${direction}-${row}`), y = two ? 369 + row * 305 : 330 + row * 210;
+    const a = await surface(`v2-row-${direction}-${row}`), y = two ? 355 + row * 290 : 330 + row * 210;
     ok(!!a && a.x === x && a.y === y, `R2 ${narrow ? 'narrow' : 'wide'} ${direction} row${row} position stays ${x}/${y}; enlarge the panel, not the buttons`);
   }
 }
@@ -1700,11 +1739,11 @@ async function checkModeAction(input) {
 async function checkFooter() {
   const result = await page.evaluate(() => {
     const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
-    const nav = live.filter(i => /^v2-nav-(home|search|library|settings|more)$/.test(i.key)), rects = window.__ml.menu.hands.targetsOnScreen();
+    const nav = live.filter(i => /^v2-nav-(?!bg$)/.test(i.key)), rects = window.__ml.menu.hands.targetsOnScreen();
     const panels = live.filter(i => i.kind === 'panel' && i.glassMats.length && i.y > 850);
     return { panels: panels.map(i => i.key), controls: nav.map(i => ({ key: i.key, glass: i.glassMats.length, native: !!i.target && !i.disabled && !!rects[i.id] })) };
   });
-  ok(result.panels.length === 1 && result.controls.length === 5 && result.controls.every(i => i.glass === 0 && i.native), `one combined footer panel retains five genuine native targets: ${JSON.stringify(result)}`);
+  ok(result.panels.length === 1 && result.controls.length === 5 && result.controls.every(i => i.glass === 0 && i.native), `one combined footer panel retains five genuine native targets (Nav A: Home, Search, Library, Settings, More): ${JSON.stringify(result)}`);
   if (result.panels.length === 1) await checkInnerPadding(result.panels[0], result.controls.map(i => i.key));
 }
 async function checkStatsBaseline() {
@@ -1902,7 +1941,7 @@ async function setupV2(patch = {}, account = 'free') {
     window.__ml.state.account = account;
     window.__ml.state.input = 'webcam';
     window.__ml.state.calibrated = true;
-    Object.assign(window.__ml.homeV2State, structuredClone(window.__mlV2Seed), { view: 'three-rows', narrow: 'tabs', bodyX: 0, panel: 'home', tab: 'workouts', community: 'friends', feed: 'ready' }, patch);
+    Object.assign(window.__ml.homeV2State, structuredClone(window.__mlV2Seed), { navOption: 'a', view: 'three-rows', narrow: 'tabs', bodyX: 0, panel: 'home', tab: 'workouts', community: 'friends', feed: 'ready' }, patch);
     window.__ml.nav.go('home-v2', {});
   }, [patch, account]);
   await checkpoint();
@@ -2248,11 +2287,11 @@ async function checkSearchV2() {
   await change('search-popup-close');
   ok(!(await searchState()).popup && await part('search-popup') === null, 'native Close dismisses the description popup');
   const songBefore = JSON.stringify(await rows('search-song-'));
-  await smoothChange('search-songs-down', ['search-song-'], 'search-song-1', 'y', 1, [{ x: 1224, y: 592, w: 312, h: 164 }]);
+  await smoothChange('search-songs-down', ['search-song-'], 'search-song-1', 'y', 1, [{ x: 1134, y: 632, w: 322, h: 175 }]);
   ok((await searchState()).songsOffset === 1 && JSON.stringify(await rows('search-song-')) !== songBefore, 'song chevron reveals different actual song entries');
   await change('search-songs-up');
-  await smoothChange('search-results-down', ['search-result-'], 'search-result-1', 'y', 1, [{ x: 444, y: 270, w: 712, h: 494 }]);
-  ok((await searchState()).resultsOffset === 1 && (await rows('search-result-')).some(r => r.key === 'search-result-5'), 'results chevron changes the actual result window');
+  await smoothChange('search-results-down', ['search-result-'], 'search-result-1', 'y', 1, [{ x: 534, y: 322, w: 532, h: 475 }]);
+  ok((await searchState()).resultsOffset === 1 && (await rows('search-result-')).some(r => r.key === 'search-result-4'), 'results chevron changes the actual result window');
   await change('search-results-up');
   const initialRadios = await rows('search-radio-'), selectedInk = initialRadios.find(r => r.key === 'search-radio-0')?.strokes[0];
   ok(!!selectedInk && selectedInk !== '#708392', 'selected radio has a distinct actual stroke colour');
@@ -2264,15 +2303,16 @@ async function checkSearchV2() {
       && radioRows.filter(r => r.key !== key).every(r => r.strokes.every(c => c === '#708392')), `${genre} radio selection is one-at-a-time in state and actual white/disabled strokes`);
   }
   await change('search-radio-0');
-  await smoothChange('search-filter-down', ['search-radio-'], 'search-radio-1', 'y', 1, [{ x: 64, y: 382, w: 312, h: 374 }]);
-  ok((await searchState()).filterOffset === 1 && (await rows('search-radio-')).some(r => r.text.includes('Latin')), 'filter chevron scrolls to new Genre entries');
+  await smoothChange('search-filter-down', ['search-radio-'], 'search-radio-1', 'y', 1, [{ x: 44, y: 522, w: 322, h: 275 }]);
+  // Three visible rows (VR legibility, Derrick 00:40): one step reveals Hip-Hop (row 3).
+  ok((await searchState()).filterOffset === 1 && (await rows('search-radio-')).some(r => r.text.includes('Hip-Hop')), 'filter chevron scrolls to new Genre entries');
   await change('search-filter-up');
   await change('search-tab-time');
   const timeLabels = (await rows('search-radio-')).flatMap(r => r.text);
-  await change('search-filter-down'); timeLabels.push(...(await rows('search-radio-')).flatMap(r => r.text));
+  for (let i = 0; i < 3; i++) { await change('search-filter-down'); timeLabels.push(...(await rows('search-radio-')).flatMap(r => r.text)); }
   const buckets = [...new Set(timeLabels.filter(t => t !== 'Any length'))];
   ok(JSON.stringify(buckets) === JSON.stringify(['Under 5 min', '5–15 min', '15–30 min', '30–45 min', '45+ min']), `Time draws exactly the five specified buckets: ${JSON.stringify(buckets)}`);
-  await change('search-filter-up');
+  for (let i = 0; i < 3; i++) await change('search-filter-up');
   for (const source of ['aerobeat', 'beatsaver', 'all']) { await change(`search-source-${source}`); ok((await searchState()).source === source, `native Source ${source} changes the selected catalogue source`); }
   await change('search-tab-creator'); await click('search-field');
   await page.keyboard.insertText('kite'); await page.keyboard.press('Enter'); await checkpoint();
@@ -2350,6 +2390,46 @@ async function checkPalette() {
   ok(darkCover.min >= 4.5 && JSON.stringify(darkCover.cover) === JSON.stringify(lightCover.cover),
     `Dark uses the identical cover-title scrim with actual contrast >= 4.5: ${JSON.stringify({ min: darkCover.min, cards: darkCover.cards })}`);
 }
+// Binding rule (Derrick 08:06): guests and free accounts get full Search, Library and song play; Flow
+// is free. Only Boxing (and Mixed, which includes Boxing) and the gameplay modifiers are Pro.
+async function checkFreeContent() {
+  const lockedLive = () => page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.locked).map(i => i.key));
+  for (const account of ['guest', 'free']) {
+    await setupV2({}, account);
+    ok((await lockedLive()).length === 0, `${account} Home has no crown/lock on cards, rows or nav: ${JSON.stringify(await lockedLive())}`);
+    await change('v2-nav-library');
+    ok((await v2()).panel === 'library' && (await lockedLive()).length === 0 && (await cards(0)).length > 0, `${account} Library is open with no crown/lock`);
+    // Derrick 08:46: Create, Upload and Share are free; no lock anywhere in Create.
+    await change('v2-nav-more'); await step('v2-more-create', 'home-v2-create'); await checkpoint();
+    for (const tab of ['playlists', 'new', 'upload']) {
+      if (await part(`create-tab-${tab}`)) await change(`create-tab-${tab}`);
+      ok((await lockedLive()).length === 0, `${account} Create · ${tab} has no crown/lock: ${JSON.stringify(await lockedLive())}`);
+    }
+    await change('v2-nav-search');
+    ok((await v2()).panel === 'search' && (await lockedLive()).length === 0, `${account} Search is open with no crown/lock: ${JSON.stringify(await lockedLive())}`);
+    await step('search-workout', 'home-v2-preview');
+    const locks = await lockedLive();
+    const expected = ['preview-mode-boxing', 'preview-mode-mixed', 'preview-theme', ...['lane90', 'lane360', 'obstacles', 'nobombs'].map(k => `preview-mod-${k}`)];
+    ok(expected.every(k => locks.includes(k)) && locks.every(k => /^preview-(mode-(boxing|mixed)|mod-|theme$)/.test(k))
+      && !locks.includes('preview-workout-cta') && !locks.includes('preview-mode-flow') && !locks.includes('preview-difficulty'),
+      `${account} Preview locks only Boxing, Mixed, Use Theme (kept ON) and the modifier rows: ${JSON.stringify(locks)}`);
+    // Derrick 09:04: the playlist theme applies for everyone; guest/free cannot turn Use Theme off.
+    await page.evaluate(() => { window.__ml.state.prefs.useTheme = true; });
+    await click('preview-theme'); await settle();
+    const themeRow = await part('preview-theme');
+    ok(Boolean(await part('premium-tip')) && await page.evaluate(() => window.__ml.state.prefs.useTheme === true) && themeRow?.text.includes('Use Theme'),
+      `${account} cannot turn Use Theme off: the press shows the Premium tip and the playlist theme stays ON`);
+    await page.evaluate(() => window.__ml.kit.hideTip()); await settle();
+    await hoverTooltip('preview-theme', 'Premium can turn off playlist themes', 'preview-workout');
+    await change('preview-mode-boxing');
+    ok(Boolean(await part('premium-tip')) && await page.evaluate(() => window.__ml.state.prefs.mode) !== 'boxing', `${account} Boxing shows the Pro tip and does not change the mode`);
+    await page.evaluate(() => window.__ml.kit.hideTip()); await settle();
+    await step('preview-workout-cta', 'play');
+    ok(await page.evaluate(() => window.__mlRun.mode === 'flow'), `${account} Workout CTA plays the song in Flow (free)`);
+    await step('hud-pause', 'pause'); await step('pause-exit', 'confirm'); await step('confirm-yes', 'results');
+    await backToHome();
+  }
+}
 async function checkPreviewV2() {
   // Playlist preview (Derrick 13:38): Modifiers, Workout and the playlist, reached from Search.
   await setupV2({}, 'premium');
@@ -2383,6 +2463,12 @@ async function checkPreviewV2() {
   ok((await part('preview-mode-note'))?.text.some(t => t.includes('smooth arcs')) && (await part('preview-workout-cta'))?.text.includes('Workout'), 'Workout CTA and mode description are drawn');
   await change('preview-difficulty');
   ok((await prefs()).options.difficulty === 1 && (await part('preview-difficulty'))?.text.includes('Level 1'), 'Pro Difficulty steps from Automatic to Level 1');
+  // Derrick 09:04: Premium can turn the playlist theme off and back on.
+  ok((await part('preview-theme'))?.locked === false && (await prefs()).useTheme === true, 'Premium Use Theme starts ON and unlocked');
+  await change('preview-theme');
+  ok((await prefs()).useTheme === false && !(await part('premium-tip')), 'Premium turns Use Theme off natively');
+  await change('preview-theme');
+  ok((await prefs()).useTheme === true, 'Premium turns Use Theme back on');
   await page.evaluate(() => { window.__ml.state.prefs.options.difficulty = 'auto'; });
   await change('preview-mode-mixed');
   ok((await part('preview-mode-note'))?.text.some(t => t.includes('Switches between Flow and Boxing')), 'Mixed explains it switches between Flow and Boxing within a song');
@@ -2396,13 +2482,22 @@ async function checkPreviewV2() {
   ok(!(await prefs()).modifiers.obstacles && (await prefs()).options.obstaclesOff && (await part('preview-mod-obstacles'))?.text.includes('Obstacles off'), 'Obstacles toggles off (Obstacles off), synced to prefs.options');
   await change('preview-mod-obstacles');
   ok((await prefs()).modifiers.obstacles && !(await prefs()).options.obstaclesOff, 'Obstacles toggles back on');
+  // Four visible Modifiers rows (VR legibility): One-handed and Seated are on the second page.
   for (const [key, field] of [['nobombs', 'noBombs'], ['onehanded', 'oneHanded'], ['seated', 'seated']]) {
+    if (key === 'onehanded') {
+      await change('preview-modifiers-down');
+      // The page tween must land before the next native press (its rows enable only when fully inside).
+      await page.waitForFunction(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-onehanded');
+        return i && !i.hidden && !i.disabled && window.__ml.menu.hands.targetsOnScreen()[i.id]; }, null, { timeout: 5000 }).catch(() => {});
+    }
     await change(`preview-mod-${key}`);
     const on = await prefs();
     await change(`preview-mod-${key}`);
     const off = await prefs();
     ok(on.modifiers[field] === true && off.modifiers[field] === false && (field === 'noBombs' || (on.options[field] === true && off.options[field] === false)), `${field} toggles on and off natively`);
   }
+  await change('preview-modifiers-up');
+  await page.waitForFunction(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-lane90'); return i && !i.hidden && !i.disabled; }, null, { timeout: 5000 }).catch(() => {});
   const groups = await page.evaluate(() => {
     const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled);
     return [
@@ -2413,9 +2508,9 @@ async function checkPreviewV2() {
   });
   for (const [panel, content] of groups) await checkInnerPadding(panel, content);
   // Knee strikes (C4 15:23): seventh Modifiers row, reached by the clipped list's own chevron.
-  const modViewport = [{ x: 64, y: 292, w: 312, h: 460 }];
+  const modViewport = [await page.evaluate(() => window.__ml.previewV2State.viewports.modifiers)];
   ok(await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-knees'); return Boolean(i?.hidden); }),
-    'Knee strikes row starts below the six visible Modifiers rows');
+    'Knee strikes row starts below the four visible Modifiers rows');
   await smoothChange('preview-modifiers-down', ['preview-mod-'], 'preview-mod-knees', 'y', 1, modViewport);
   const knees = await part('preview-mod-knees');
   ok(knees && !knees.hidden && knees.interactive && knees.text.includes('Knee strikes') && knees.text.includes('Knee strikes in every song'),
@@ -2440,9 +2535,9 @@ async function checkPreviewV2() {
   await change('preview-mod-lane90');
   ok((await prefs()).modifiers.lane === 'off', 'lane change restored to off after the Knee strikes checks');
   const songsBefore = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && !i.disabled && i.key?.startsWith('preview-song-')).map(i => i.key).sort());
-  await smoothChange('preview-songs-down', ['preview-song-'], 'preview-song-1', 'y', 1, [{ x: 1224, y: 536, w: 312, h: 222 }]);
+  await smoothChange('preview-songs-down', ['preview-song-'], 'preview-song-1', 'y', 1, [await page.evaluate(() => window.__ml.previewV2State.viewports.songs)]);
   const songsAfter = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && !i.disabled && i.key?.startsWith('preview-song-')).map(i => i.key).sort());
-  ok(JSON.stringify(songsAfter) !== JSON.stringify(songsBefore) && songsAfter.includes('preview-song-4'), 'song chevron scrolls the playlist rows');
+  ok(JSON.stringify(songsAfter) !== JSON.stringify(songsBefore) && songsAfter.some(k => !songsBefore.includes(k)), 'song chevron scrolls the playlist rows');
   await change('preview-songs-up');
   // Webcam: lane rows stay hoverable but greyed, and presses do nothing.
   await page.evaluate(() => { window.__ml.state.input = 'webcam'; window.__ml.nav.refresh(); });
@@ -2473,11 +2568,26 @@ const previewShows = async label => ((await part('theme-preview'))?.text ?? []).
 const themeRows = () => page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && i.key?.startsWith('theme-row-'))
   .map(i => ({ key: i.key, shown: !i.hidden && i.root.enabled, interactive: Boolean(i.target && !i.target.disabled && !i.disabled), strokes: window.__mlDrawnStrokes.get(i.canvas) || [] })));
 async function themeSetup() {
-  await setupV2();
+  await setupV2({}, 'premium');
   await page.evaluate(() => { const ml = window.__ml; ml.state.admin = false; if (ml.palette.name !== 'dark') ml.applyPalette('dark'); ml.state.theme = 'frutiger-aqua'; Object.assign(ml.themeV2State, { selected: 'frutiger-aqua', offset: 0, narrowTab: 'list' }); });
   await change('v2-nav-settings');
   ok(!!await part('v2-settings-theme') && (await part('v2-settings-theme'))?.text.includes('Theme'), 'Settings grid has a native Theme entry');
   await step('v2-settings-theme', 'home-v2-theme'); await checkpoint();
+}
+async function checkThemeFree() {
+  // Derrick 08:46: guests/free view and preview ALL themes; only Switch theme is Pro (crown + Pro tip).
+  for (const account of ['guest', 'free']) {
+    await setupV2({}, account);
+    await page.evaluate(() => { const ml = window.__ml; ml.state.admin = false; ml.state.theme = 'frutiger-aqua'; Object.assign(ml.themeV2State, { selected: 'frutiger-aqua', offset: 0, narrowTab: 'list' }); });
+    await change('v2-nav-settings'); await step('v2-settings-theme', 'home-v2-theme'); await checkpoint();
+    const locked = () => page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.locked).map(i => i.key));
+    ok((await themeRows()).every(r => r.interactive || !r.shown) && !(await locked()).length, `${account} Theme: every row is viewable with no lock while the current theme is selected`);
+    await change('theme-row-winter-holidays');
+    ok(await previewShows(await kitLabel('winter-holidays')) && JSON.stringify(await locked()) === JSON.stringify(['theme-switch']), `${account} previews Winter; only Switch theme is locked: ${JSON.stringify(await locked())}`);
+    await click('theme-switch'); await settle();
+    ok(Boolean(await part('premium-tip')) && await page.evaluate(() => window.__ml.state.theme) === 'frutiger-aqua', `${account} Switch theme shows the Pro tip and keeps the current theme`);
+    await page.evaluate(() => window.__ml.kit.hideTip()); await settle();
+  }
 }
 async function checkThemeSelector() {
   await themeSetup();
@@ -2509,7 +2619,7 @@ async function checkThemeSelector() {
   ok((await part('theme-switch'))?.text.includes('Current theme') && !(await part('theme-switch'))?.interactive && (await part('theme-row-winter-holidays'))?.text.includes('Current theme'), 'after switching, Winter shows Current theme (inactive CTA)');
   ok(await page.evaluate(() => window.__ml.palette.panelFill.toLowerCase() !== '#0b4566'), 'switching to Winter visibly changes the panel colours (kit setTheme tokens)');
   ok(!!await part('v2-header-bg') && !!await part('v2-nav-bg') && (await v2()).panel === 'settings', 'shared bars persist through the theme switch with Settings still active');
-  await smoothChange('theme-down', ['theme-row-'], 'theme-row-winter-holidays', 'y', 1, [{ x: 444, y: 270, w: 712, h: 468 }]);
+  await smoothChange('theme-down', ['theme-row-'], 'theme-row-winter-holidays', 'y', 1, [{ x: 154, y: 322, w: 712, h: 476 }]);
   ok((await page.evaluate(() => window.__ml.themeV2State.offset)) === 1 && (await part('theme-row-frutiger-aero'))?.interactive && !(await part('theme-row-frutiger-aqua'))?.interactive, 'theme Down chevron scrolls Aero into view');
   await change('theme-up');
   ok((await page.evaluate(() => window.__ml.themeV2State.offset)) === 0 && (await part('theme-row-frutiger-aqua'))?.interactive, 'theme Up chevron restores Frutiger Aqua');
@@ -2712,7 +2822,9 @@ await checkSafetyAndData();
 await checkMoreLegal();
 await checkPalette();
 await checkPreviewV2();
+await checkFreeContent();
 await checkThemeSelector();
+await checkThemeFree();
 await checkSearchV2();
 await checkGameplayV2();
 await setupV2();
@@ -2742,16 +2854,19 @@ for (let row = 0; row < 3; row++) {
   ok(!!title && !!first && title.ink.some(t => t.align === 'left' && Math.abs(title.x - title.w / 2 + t.x - (first.x - first.w / 2)) <= 1), `row ${row} title aligns with its first card left edge`);
   for (const direction of ['prev', 'next']) await circularArrow(`v2-row-${direction}-${row}`);
   await edgeClick(`v2-row-prev-${row}`, v2);
-  ok(before.length >= 3 && before.length <= 4, `row ${row} draws three to four cards`);
-  const viewport = [{ x: 516, y: 270 + row * 210, w: 568, h: 120 }];
+  // VR legibility (Derrick 00:40): two larger cards per wide row, 25px+ from cards and arrows.
+  ok(before.length === 2, `row ${row} draws two legible cards`);
+  const viewport = [{ x: 531.5, y: 270 + row * 210, w: 537, h: 120 }];
   await smoothChange(`v2-row-next-${row}`, [`v2-card-${row}-`], before[1], 'x', -1, viewport);
   ok(JSON.stringify(await cards(row)) !== JSON.stringify(before), `row ${row} Next changes visible absolute card indices`);
   await checkArrowClearance(row);
   await smoothChange(`v2-row-prev-${row}`, [`v2-card-${row}-`], before[1], 'x', 1, viewport);
   ok(JSON.stringify(await cards(row)) === JSON.stringify(before), `row ${row} Previous restores its original cards`);
-  for (let n = 0; n < 8 && !(await part(`v2-row-next-${row}`))?.disabled; n++) await change(`v2-row-next-${row}`);
+  // Arrows disable while a row tween runs, so read the committed offset (8 cards, 2 visible: limit 6), not the arrow.
+  const atLimit = async dir => { await settle(); const o = await page.evaluate(row => window.__ml.homeV2State.rowOffsets[row], row); return dir === 'next' ? o >= 6 : o <= 0; };
+  for (let n = 0; n < 8 && !(await atLimit('next')); n++) await change(`v2-row-next-${row}`);
   await edgeClick(`v2-row-next-${row}`, v2);
-  for (let n = 0; n < 8 && !(await part(`v2-row-prev-${row}`))?.disabled; n++) await change(`v2-row-prev-${row}`);
+  for (let n = 0; n < 8 && !(await atLimit('prev')); n++) await change(`v2-row-prev-${row}`);
   ok(JSON.stringify(await cards(row)) === JSON.stringify(before), `row ${row} native reverse scroll restores cards after the far limit`);
 }
 const previewCard = (await cards(0))[0];
@@ -2763,17 +2878,24 @@ if (previewCard) {
 }
 async function scrollFeed(feed) {
   const offset = `${feed}Offset`, prefix = feed === 'friends' ? 'v2-friend-' : 'v2-activity-';
-  const visible = () => page.evaluate(prefix => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.key?.startsWith(prefix)
+  // Fully landed entries only: a scroll-cropped (partly visible) entry is disabled by the kit mover,
+  // and one-entry Activity pages are briefly two partial entries mid-tween.
+  const landed = () => page.evaluate(prefix => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && !i.disabled && i.key?.startsWith(prefix)
     && (prefix !== 'v2-activity-' || /^v2-activity-\d+$/.test(i.key))).sort((a, b) => a.y - b.y).map(i => i.key), prefix);
+  const visible = async () => {
+    await page.waitForFunction(prefix => { const k = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.key?.startsWith(prefix)
+      && (prefix !== 'v2-activity-' || /^v2-activity-\d+$/.test(i.key))); return k.length > 0 && k.every(i => !i.disabled); }, prefix, { timeout: 3000 }).catch(() => {});
+    return landed();
+  };
   const initial = await visible(), seen = new Set(initial);
   const panel = await surface('v2-community');
-  const viewports = [{ x: panel.x - 146, y: feed === 'friends' ? 285 : 276, w: 292, h: feed === 'friends' ? 402 : 492 }];
+  const viewports = [{ x: panel.x - 156, y: feed === 'friends' ? 316 : 312, w: 312, h: feed === 'friends' ? 358 : 420 }];
   const movingPrefixes = feed === 'friends' ? ['v2-friend-', 'v2-join-'] : ['v2-react-', 'v2-activity-cover-', 'v2-activity-achievement-', ...[0, 1, 2, 3, 4].map(i => `v2-activity-${i}`)];
   for (const direction of ['up', 'down']) await circularArrow(`v2-${feed}-${direction}`);
   await edgeClick(`v2-${feed}-up`, v2);
   for (let n = 0; n < 10 && !(await part(`v2-${feed}-down`))?.disabled; n++) {
     const before = await visible(), start = (await v2())[offset];
-    if (n === 0) await smoothChange(`v2-${feed}-down`, movingPrefixes, before[1], 'y', 1, viewports);
+    if (n === 0) await smoothChange(`v2-${feed}-down`, movingPrefixes, before[1] ?? before[0], 'y', 1, viewports);
     else await change(`v2-${feed}-down`);
     const after = await visible(); after.forEach(key => seen.add(key));
     const current = (await v2())[offset];
@@ -2784,9 +2906,11 @@ async function scrollFeed(feed) {
   ok(seen.size > initial.length, `${feed} native scrolling reveals previously hidden entries`);
   await edgeClick(`v2-${feed}-down`, v2);
   if (feed === 'friends') ok((await part('v2-friend-lee'))?.text.includes('1 day ago'), 'last Friends page retains Lee last-online time');
+  // Arrows are disabled while a tween runs; let each page land (visible() waits) before re-reading the limit.
   for (let n = 0; n < 10 && !(await part(`v2-${feed}-up`))?.disabled; n++) {
-    if (n === 0) await smoothChange(`v2-${feed}-up`, movingPrefixes, (await visible())[1], 'y', -1, viewports);
+    if (n === 0) { const v = await visible(); await smoothChange(`v2-${feed}-up`, movingPrefixes, v[1] ?? v[0], 'y', -1, viewports); }
     else await change(`v2-${feed}-up`);
+    await visible();
   }
   ok((await v2())[offset] === 0 && JSON.stringify(await visible()) === JSON.stringify(initial), `${feed} Up restores the original entries and offset`);
   return seen;
@@ -2806,15 +2930,18 @@ for (const [type, glyph] of [['heart', '♥'], ['applause', '👏'], ['fire', '�
   if (ink) icons.push({ width: (ink.right - ink.left) / 2, height: (ink.bottom - ink.top) / 2 });
 }
 ok(icons.length === 3 && icons.every(r => Math.abs(r.width - 24) <= 0.5 && Math.abs(r.height - 24) <= 0.5), `three reaction icons have equal24px actual rendered ink: ${JSON.stringify(icons)}`);
-await step('v2-activity-cover-0', 'playlist'); await checkpoint();
+await step('v2-activity-cover-0', 'home-v2-preview'); await checkpoint();
 ok(await page.evaluate(() => !!window.__ml.nav.params.id), 'right Activity cover opens its actual playlist preview');
 await backToHome(); await change('v2-community-activity');
+// Wide Activity shows one legible entry per page (VR legibility): page to Rio's achievement.
+await change('v2-activity-down');
 await observeAchievementFlash();
 await step('v2-activity-achievement-1', 'home-v2-achievements'); await checkpoint();
 ok(await page.evaluate(() => window.__ml.nav.params.achievementId === 'first-steps'), 'native achievement icon opens Achievements with the specific earned item');
 await checkAchievementFlash('native Activity entry');
 await checkInnerPadding('v2-achievements-panel', ['v2-achievement-first-steps', 'v2-achievement-aero']);
 await backToHome(); await change('v2-community-activity');
+if (!(await part('v2-activity-up'))?.disabled) await change('v2-activity-up');
 await scrollFeed('activity');
 await change('v2-activity-down'); await change('v2-activity-down');
 ok((await part('v2-activity-3'))?.text.includes('Finished'), 'no qualifying level/achievement/highscore falls back to Finished playlist');
@@ -2877,9 +3004,10 @@ ok(await page.evaluate(() => {
 }), 'empty Friends invitation is in front of its depth-tested parent, never coplanar in stereo');
 await demoAction('v2-friends-mixed'); await checkpoint();
 for (const panel of ['search', 'library', 'lobby', 'settings']) {
-  // Lobby now lives in the bottom-nav More menu (Derrick Dec 6 00:30, seven sections).
-  if (panel === 'lobby') { await click('v2-nav-more'); await settle(); }
-  await click(panel === 'lobby' ? 'v2-more-lobby' : `v2-nav-${panel}`); await checkpoint();
+  // Library and Lobby live in the bottom-nav More menu (Derrick Dec 6 00:30/00:40, seven sections).
+  const viaMore = panel === 'lobby';
+  if (viaMore) { await click('v2-nav-more'); await settle(); }
+  await click(viaMore ? `v2-more-${panel}` : `v2-nav-${panel}`); await checkpoint();
   ok(await screen() !== 'home-v2' || (await v2()).panel === panel, `${panel} native navigation changes screen or selected panel`);
   if (panel === 'lobby') ok((await liveText()).includes('COMING SOON'), 'Lobby displays its reusable Coming Soon state');
   if (panel === 'library') ok(await part('v2-stats') === null && await part('v2-community') === null, 'Library omits Home-only statistics and community sidebars');
@@ -2924,12 +3052,12 @@ for (const feed of ['loading', 'empty', 'error']) {
 }
 ok(messages.every(Boolean) && new Set(messages).size === 3, 'loading, empty and error draw distinct visible states');
 await change('v2-retry');
-ok((await v2()).feed === 'ready' && (await cards(0)).length === 3, 'native Retry restores ready cards');
+ok((await v2()).feed === 'ready' && (await cards(0)).length === 2, 'native Retry restores ready cards');
 await demoAction('v2-two-rows'); await checkpoint();
 await checkFrozenRowArrows(false, true);
 ok((await v2()).view === 'two-rows', 'native Demo selects the two-row comparison');
 const firstRows = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.key?.startsWith('v2-card-')).map(i => i.key).sort());
-const verticalViewports = [{ x: 516, y: 270, w: 568, h: 198 }, { x: 516, y: 575, w: 568, h: 198 }];
+const verticalViewports = [{ x: 531.5, y: 270, w: 537, h: 170 }, { x: 531.5, y: 560, w: 537, h: 170 }];
 await smoothChange('v2-rows-down', ['v2-card-'], 'v2-card-1-1', 'y', 1, verticalViewports);
 const lowerRows = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.key?.startsWith('v2-card-')).map(i => i.key).sort());
 ok(JSON.stringify(firstRows) !== JSON.stringify(lowerRows), 'two-row Down scrolls to different visible category rows');
@@ -2998,11 +3126,11 @@ for (const narrow of ['tabs']) {
       await checkFrozenRowArrows(true);
       const content = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && (/^v2-row-(prev|next)-\d+$/.test(i.key) || /^v2-card-\d+-\d+$/.test(i.key) || /^v2-row-\d+$/.test(i.key))).map(i => i.key));
       await checkInnerPadding('v2-workouts', content);
-      const before = await cards(0), viewport = [{ x: 596, y: 270, w: 408, h: 120 }];
-      ok(before.length === 2, 'narrow workout row exposes exactly two fully unclipped cards');
-      await smoothChange('v2-row-next-0', ['v2-card-0-'], before[1], 'x', -1, viewport);
+      const before = await cards(0), viewport = [{ x: 611.5, y: 270, w: 377, h: 120 }];
+      ok(before.length === 1, 'narrow workout row exposes exactly one fully unclipped legible card');
+      await smoothChange('v2-row-next-0', ['v2-card-0-'], before[0], 'x', -1, viewport);
       await checkArrowClearance(0);
-      await smoothChange('v2-row-prev-0', ['v2-card-0-'], before[1], 'x', 1, viewport);
+      await smoothChange('v2-row-prev-0', ['v2-card-0-'], before[0], 'x', 1, viewport);
       ok(JSON.stringify(await cards(0)) === JSON.stringify(before), 'narrow smooth row scroll restores visible identities');
     }
   }
@@ -3198,12 +3326,44 @@ await change('weekly-goal-6'); await step('weekly-goal-save', 'home-v2');
 ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 6 && window.__ml.state.account === 'free'), 'new account chooses a shared six-day weekly goal before returning Home');
 // CREATE / RECORDINGS discussion mockups (Derrick Dec 6 00:30): both are reached through the
 // bottom-nav More menu with native clicks; every sub-tab renders its panels; no drawn text in
-// these screens is under 22 design px; delete asks for confirmation before it removes a slot.
+// these screens is under 25 design px (Derrick 00:40); delete asks for confirmation before it removes a slot.
+// Bottom-nav comparison (Derrick 08:46): Demo → Navigation → Nav A / Nav B, each linted and with the right More.
+async function checkNavOptions(panelsShown) {
+  const expected = { a: { bar: ['home', 'search', 'library', 'settings', 'more'], more: ['create', 'recordings', 'lobby'] },
+    b: { bar: ['home', 'search', 'recordings', 'settings', 'more'], more: ['library', 'create', 'lobby'] } };
+  const widths = [];
+  for (const option of ['b', 'a']) {
+    await demoAction(`nav-${option}`); await checkpointNoBars();
+    const nav = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && /^v2-nav-/.test(i.key) && i.key !== 'v2-nav-bg').sort((a, b) => a.x - b.x)
+      .map(i => ({ key: i.key.slice(7), x: i.x, w: i.w, h: i.h, sizes: (window.__mlDrawnInk.get(i.canvas) || []).map(r => parseFloat(String(r.font).match(/(\d+(?:\.\d+)?)px/)?.[1])) })));
+    const bg = await part('v2-nav-bg'); widths.push(await page.evaluate(() => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-nav-bg')?.w));
+    const gaps = nav.slice(1).map((n, i) => (n.x - n.w / 2) - (nav[i].x + nav[i].w / 2));
+    ok(JSON.stringify(nav.map(n => n.key)) === JSON.stringify(expected[option].bar) && nav.every(n => n.w >= 75 && n.h >= 75 && n.sizes.every(z => z >= 40)) && gaps.every(g => g >= 25 - 0.01) && !!bg,
+      `Nav ${option.toUpperCase()}: bar ${expected[option].bar.join(' · ')}, 40px labels, targets >= 75, gaps >= 25: ${JSON.stringify({ nav: nav.map(n => [n.key, Math.round(n.w), n.sizes]), gaps: gaps.map(Math.round) })}`);
+    const r = await lint(page);
+    ok(lintClean(r), `Nav ${option.toUpperCase()} Home passes the legibility lint${lintClean(r) ? '' : ' ' + lintSummary(r)}`);
+    await click('v2-nav-more'); await settle();
+    const rows = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && /^v2-more-(?!menu$)/.test(i.key)).sort((a, b) => a.y - b.y)
+      .map(i => ({ key: i.key.slice(8), h: i.h, y: i.y, sizes: (window.__mlDrawnInk.get(i.canvas) || []).map(r => parseFloat(String(r.font).match(/(\d+(?:\.\d+)?)px/)?.[1])) })));
+    ok(await panelsShown(['v2-more-menu']) && JSON.stringify(rows.map(r => r.key)) === JSON.stringify(expected[option].more)
+      && rows.every(r => r.h >= 75 && r.sizes.every(z => z >= 40)) && rows.slice(1).every((r, i) => r.y - r.h / 2 - (rows[i].y + rows[i].h / 2) >= 25 - 0.01),
+      `Nav ${option.toUpperCase()} More lists ${expected[option].more.join(', ')} (40px, >= 75 tall, >= 25 apart): ${JSON.stringify(rows.map(r => [r.key, r.h, r.sizes]))}`);
+    const m = await lint(page);
+    ok(lintClean(m), `Nav ${option.toUpperCase()} open More passes the legibility lint${lintClean(m) ? '' : ' ' + lintSummary(m)}`);
+    const pick = option === 'b' ? 'library' : 'recordings';
+    await step(`v2-more-${pick}`, pick === 'library' ? 'home-v2' : 'home-v2-recordings'); await checkpointNoBars();
+    ok((await v2()).panel === pick, `Nav ${option.toUpperCase()} More → ${pick} opens it with More highlighted`);
+    await step('v2-nav-home', 'home-v2'); await checkpointNoBars();
+  }
+  ok(widths.length === 2 && widths[0] === widths[1] && widths[0] > 760, `both nav options share one widened bar width (${widths.join(' / ')})`);
+  // Nav switches rebuild the persistent bars (new geometry); rebase identities on the default option A.
+  await rebaseSharedBars();
+}
 async function checkCreateRecordings() {
   console.log('Home v2 · CREATE and RECORDINGS via bottom-nav More');
   const smallText = (prefix = '') => page.evaluate(prefix => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled && i.key !== 'v2-tooltip' && (i.key ?? '').startsWith(prefix))
     .flatMap(i => (window.__mlDrawnInk.get(i.canvas) || []).map(r => ({ key: i.key, text: r.text, size: parseFloat(String(r.font).match(/(\d+(?:\.\d+)?)px/)?.[1]) })))
-    .filter(r => !(r.size >= 22)).slice(0, 8), prefix);
+    .filter(r => !(r.size >= 25)).slice(0, 8), prefix);
   const targets = () => page.evaluate(() => {
     const rects = window.__ml.menu.hands.targetsOnScreen();
     return [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.target && !i.disabled && rects[i.id] && !/^(v2-utility|v2-top-bar)/.test(i.key))
@@ -3215,11 +3375,10 @@ async function checkCreateRecordings() {
   const nav = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && /^v2-nav-/.test(i.key) && i.key !== 'v2-nav-bg')
     .map(i => ({ key: i.key, x: i.x, w: i.w, h: i.h, sizes: (window.__mlDrawnInk.get(i.canvas) || []).map(r => parseFloat(String(r.font).match(/(\d+(?:\.\d+)?)px/)?.[1])) })).sort((a, b) => a.x - b.x));
   const gaps = nav.slice(1).map((n, i) => (n.x - n.w / 2) - (nav[i].x + nav[i].w / 2));
-  ok(nav.length === 5 && nav.every(n => n.w >= 75 && n.h >= 75 && n.sizes.length && n.sizes.every(z => z >= 32)) && gaps.every(g => g >= 25 - 0.01),
-    `bottom nav: five items (Home, Search, Library, Settings, More), labels >= 32px, targets >= 75x75, gaps >= 25: ${JSON.stringify({ nav: nav.map(n => [n.key, Math.round(n.w), n.h, n.sizes]), gaps: gaps.map(Math.round) })}`);
+  ok(nav.length === 5 && nav.every(n => n.w >= 75 && n.h >= 75 && n.sizes.length && n.sizes.every(z => z >= 40)) && gaps.every(g => g >= 25 - 0.01),
+    `bottom nav (Nav A): five items, labels >= 40px, targets >= 75x75, gaps >= 25: ${JSON.stringify({ nav: nav.map(n => [n.key, Math.round(n.w), n.h, n.sizes]), gaps: gaps.map(Math.round) })}`);
+  await checkNavOptions(panelsShown);
   await click('v2-nav-more'); await settle();
-  ok(await panelsShown(['v2-more-menu', 'v2-more-create', 'v2-more-recordings', 'v2-more-lobby']), 'More opens a small themed menu listing Create, Recordings and Lobby');
-  ok((await smallText('v2-more-')).length === 0, `More menu text is >= 22px: ${JSON.stringify(await smallText('v2-more-'))}`);
   await step('v2-more-create', 'home-v2-create'); await checkpoint();
   const moreNav = await surface('v2-nav-more'), homeNavInk = (await surface('v2-nav-home'))?.ink.find(t => t.text === 'Home')?.color;
   ok((await v2()).panel === 'create' && !!moreNav?.ink.some(r => r.text === 'More' && r.color !== homeNavInk), 'Create keeps More highlighted in the shared footer');
@@ -3229,7 +3388,7 @@ async function checkCreateRecordings() {
     await change(`create-tab-${tab}`);
     ok(await page.evaluate(() => window.__ml.createV2State.tab) === tab && await panelsShown(keys), `Create · ${tab} renders ${keys.join(', ')}`);
     const small = await smallText(), tiny = await targets();
-    ok(small.length === 0, `Create · ${tab}: no drawn text under 22 design px: ${JSON.stringify(small)}`);
+    ok(small.length === 0, `Create · ${tab}: no drawn text under 25 design px: ${JSON.stringify(small)}`);
     ok(tiny.length === 0, `Create · ${tab}: every live target is >= 75x75: ${JSON.stringify(tiny)}`);
   }
   // One light behaviour per page: upload gate, add-to-draft, reorder and one-tap replace.
@@ -3244,6 +3403,30 @@ async function checkCreateRecordings() {
   await change('create-tab-dmca');
   await change('create-replace-0');
   ok(await page.evaluate(() => window.__ml.createV2State.strikes[0].resolved === 'Open Water') && (await part('create-strike-0'))?.text.join(' ').includes('Resolved'), 'one tap on Replace resolves the strike with that song');
+  // BeatSaver mix (Derrick 01:17), behind ALLOW_BEATSAVER_MIX in screens-create-v2.js.
+  if (await page.evaluate(() => window.__ml.createV2State.allowBeatSaverMix === true)) {
+    await change('create-tab-new');
+    ok(await panelsShown(['create-source-all', 'create-source-aerobeat', 'create-source-beatsaver']), 'New playlist: source filter offers All sources / AeroBeat / BeatSaver');
+    await change('create-source-beatsaver');
+    const row = await part('create-catalog-0'), t = await page.evaluate(() => window.__ml.createV2State);
+    ok(t.source === 'beatsaver' && row?.text.includes('BeatSaver') && row.text.some(x => /^Mapped by \S+/.test(x)), `BeatSaver filter: results show the BeatSaver badge and mapper credit: ${JSON.stringify(row?.text)}`);
+    await change('create-add-0');
+    const draft = await page.evaluate(() => window.__ml.createV2State.draft.songs.map(s => ({ source: s.source, mapper: s.mapper, title: s.title })));
+    const block = await part('create-draft-song-0');
+    ok(draft.length === 1 && draft[0].source === 'beatsaver' && block?.text.includes('BeatSaver') && block.text.includes(`Mapped by ${draft[0].mapper}`),
+      `a BeatSaver track can be added; the new playlist shows its badge and "Mapped by" credit: ${JSON.stringify({ draft, text: block?.text })}`);
+    await change('create-source-aerobeat');
+    ok(!(await part('create-catalog-0'))?.text.includes('BeatSaver'), 'AeroBeat filter hides BeatSaver tracks');
+    await change('create-add-0');
+    ok(await page.evaluate(() => { const d = window.__ml.createV2State.draft.songs; return d.length === 2 && d.some(s => s.source === 'beatsaver') && d.some(s => s.source === 'aerobeat'); }), 'one playlist mixes AeroBeat and BeatSaver songs');
+    await change('create-draft-save');
+    const saved = await page.evaluate(() => window.__ml.createV2State.playlists[0]);
+    ok(await page.evaluate(() => window.__ml.createV2State.tab) === 'playlists' && saved.songs.some(s => s.source === 'beatsaver'), 'Save keeps the BeatSaver map in the new playlist');
+    const editorRow = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && /^create-song-\d$/.test(i.key))
+      .map(i => window.__mlDrawnText.get(i.canvas) || []).find(t => t.includes('BeatSaver')));
+    ok(!!editorRow && editorRow.some(x => /^Mapped by \S+/.test(x)), `My playlists editor shows the BeatSaver badge and mapper on that track: ${JSON.stringify(editorRow)}`);
+    await page.evaluate(() => window.__ml.resetCreateV2()); await page.evaluate(() => window.__ml.nav.refresh()); await checkpoint();
+  }
   await change('create-tab-playlists');
   const before = await page.evaluate(() => window.__ml.createV2State.playlists[0].songs.slice(0, 2).map(s => s.title));
   await change('create-song-down-0');
@@ -3257,7 +3440,7 @@ async function checkCreateRecordings() {
     await change(`rec-tab-${tab}`);
     ok(await panelsShown(keys), `Recordings · ${tab} renders ${keys.join(', ')}`);
     const small = await smallText(), tiny = await targets();
-    ok(small.length === 0, `Recordings · ${tab}: no drawn text under 22 design px: ${JSON.stringify(small)}`);
+    ok(small.length === 0, `Recordings · ${tab}: no drawn text under 25 design px: ${JSON.stringify(small)}`);
     ok(tiny.length === 0, `Recordings · ${tab}: every live target is >= 75x75: ${JSON.stringify(tiny)}`);
   }
   await change('rec-play');
@@ -3292,6 +3475,62 @@ if (new URL(url).pathname.startsWith('/review/home-v2/')) {
   await page.keyboard.press('Control+Home'); await page.waitForTimeout(200);
   mkdirSync(shotsOut, { recursive: true });
   await page.screenshot({ path: join(shotsOut, 'home-v2-gallery.png') });
+}
+// ---- VR legibility lint over every approved fixture + continuous framing viewport sweep ----------
+console.log('Home v2 · legibility lint (all approved screens) and continuous framing sweep');
+await page.setViewportSize({ width: 1600, height: 1000 }); await settle();
+for (const name of LINT_SCREENS) {
+  await showFixture(page, name); await page.waitForTimeout(60);
+  const r = await lint(page);
+  ok(lintClean(r), `legibility fixture ${name} (${r.screen})${lintClean(r) ? '' : ' ' + lintSummary(r)}`);
+}
+// Every viewport × the sweep screens. Geometry is built synchronously by nav.go; framing snaps on read.
+for (const vp of SWEEP_VIEWPORTS) {
+  await page.setViewportSize({ width: vp.width, height: vp.height }); await page.waitForTimeout(120);
+  const bad = [];
+  for (const name of SWEEP_SCREENS) {
+    await showFixture(page, name);
+    const f = await frame(page);
+    if (!frameClean(f)) bad.push({ name, screen: f.screen, outside: f.outside.slice(0, 3), overlaps: f.overlaps, narrow: f.narrow, widest: f.widest });
+    if (vp.named && f.narrow) { const r = await lint(page); if (!lintClean(r)) bad.push({ name, lint: lintSummary(r) }); }
+  }
+  ok(bad.length === 0, `framing ${vp.width}x${vp.height}: ${SWEEP_SCREENS.length} screens inside the viewport (24px fit), no panel overlap, narrow (kit isNarrow) single panel >= 90% width${bad.length ? ' ' + JSON.stringify(bad.slice(0, 4)) : ''}`);
+}
+await page.setViewportSize({ width: 1600, height: 1000 }); await page.waitForTimeout(150);
+// IWER VR: world-fixed (no flat zoom); every sweep screen sits inside the 1600x1000 design frame.
+{
+  const xrContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  try {
+    const xp = await xrContext.newPage();
+    xp.on('pageerror', e => errors.push(`vr: ${e.message}`));
+    await installLegibilityHooks(xp);
+    await xp.addInitScript({ content: readFileSync(iwerPath, 'utf8') + `;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
+    await xp.goto(url + (url.includes('?') ? '&' : '?') + 'e2e=1', { waitUntil: 'load' });
+    await xp.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
+    await showFixture(xp, 'home'); await xp.evaluate(() => { window.__ml.state.input = 'vr'; window.__ml.nav.refresh(); });
+    // Same native entry as shots.mjs: wait for the emulated runtime and a settled menu, then click.
+    await xp.waitForFunction(() => window.__ml.menu.xr.available, null, { timeout: 15000 }).catch(() => {});
+    let entered = false;
+    for (let attempt = 0; attempt < 3 && !entered; attempt++) {
+      await xp.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }).catch(() => {}); await xp.waitForTimeout(400);
+      const t = await xp.evaluate(() => { const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === 'v2-utility-mode'); const r = it && window.__ml.menu.hands.targetsOnScreen()[it.id]; return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }; });
+      if (t) { await xp.mouse.click(t.x, t.y); await xp.mouse.move(-10, -10); }
+      entered = await xp.waitForFunction(() => window.__ml.menu.xr.active, null, { timeout: 8000 }).then(() => true).catch(() => false);
+    }
+    ok(entered, 'IWER VR entered through the native Home mode utility');
+    if (entered) {
+      const fov0 = await xp.evaluate(() => window.__ml.menu.context.camera.camera.fov);
+      const bad = [];
+      for (const name of [...new Set([...SWEEP_SCREENS, ...LINT_SCREENS])].filter(n => !/^(ob-camera|ob-framing|ob-vr|ob-choice)$/.test(n))) {
+        await showFixture(xp, name); await xp.waitForTimeout(40);
+        const f = await frame(xp), r = await lint(xp);
+        if (!frameClean(f) || !lintClean(r)) bad.push({ name, screen: f.screen, outside: f.outside.slice(0, 3), overlaps: f.overlaps, lint: lintClean(r) ? null : lintSummary(r) });
+      }
+      const fov1 = await xp.evaluate(() => window.__ml.menu.context.camera.camera.fov);
+      ok(bad.length === 0, `IWER VR: every screen inside the world-fixed 1600x1000 frame, no overlap, legibility lint clean${bad.length ? ' ' + JSON.stringify(bad.slice(0, 4)) : ''}`);
+      ok(Math.abs(fov1 - fov0) < 1e-6, `VR stays world-fixed: flat fit framing never touches the XR camera (${fov0} → ${fov1})`);
+    }
+  } finally { await xrContext.close(); }
 }
 } // Home v2 focused journeys
 

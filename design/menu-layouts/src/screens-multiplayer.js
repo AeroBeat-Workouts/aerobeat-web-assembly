@@ -1,8 +1,10 @@
 // Review-local account preferences and safety actions. No network or media access.
-import { SOFT, T, rr, toggle, wrapLines, palette, buildOnboarding, onboardingPanel, onboardingButton,
-  onboardingGeometry, readyPanel } from '@aerobeat/web-ui/menu-kit';
+import { FONT, T, rr, toggle, wrapLines, palette, onboardingPanel, onboardingGeometry, readyPanel, part, isNarrow, NARROW,
+  homeV2Chevron, disableTarget, TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
 import { state, FRIENDS, signedIn } from './data.js';
+import { buildOnboardingNav } from './onboarding-nav.js';
 import { demoAction } from './demo-picker.js';
+import { searchV2Scroll } from './screens-search-v2.js';
 
 export const MULTIPLAYER_KEYS = ['presence', 'movement', 'friendsCanJoin', 'voice'];
 export const multiplayerState = {
@@ -37,28 +39,143 @@ export function resetMultiplayerRegistration() {
   multiplayerState.preferences = {}; multiplayerState.initializedBand = null;
 }
 const target = p => [p.from || 'settings', p.fromParams || {}];
-const button = (kit, name, label, x, y, w, onSelect, extra = {}) => kit.add({ kind: 'pill', name, label, x, y, w, h: 60, depth: 1.7, onSelect, ...extra });
-function panel(kit, title, subtitle) {
-  return kit.add({ kind: 'panel', name: 'multiplayer-panel', x: 800, y: 485, w: 1160, h: 720, depth: 1.8,
-    draw: (g, W) => {
-      T(g, title, 48, 72, { size: 34, max: W - 96 });
-      T(g, subtitle, 48, 112, { size: 19, weight: 400, color: SOFT, max: W - 96 });
-    } });
+
+// ---- Centre-frame page kit (VR legibility, Derrick/C4 Dec 6 00:30–00:47) ---------------------------
+// Every page is one v2Centre panel filling the shared band (y 198–848) so the review shell never
+// rescales it: 1300 wide for list/grid pages, 760 for short cards, NARROW.width (600) on phones.
+// Text uses the kit tokens (title H2 45, body BODY 38, minimum TEXT_MIN 25); every live target is
+// TARGET_MIN (75) tall with TARGET_GAP (25) between neighbours. Shared with screens-home-v2-utilities.js.
+export const BAND = Object.freeze({ top: 198, bottom: 848 });
+export const PAGE = Object.freeze({ wide: 1300, card: 760, pad: 24 });
+const PAD = PAGE.pad;
+let measureContext = null;
+const mg = () => (measureContext ??= document.createElement('canvas').getContext('2d'));
+export function textWidth(value, size, weight = 700) { const g = mg(); g.font = `${weight} ${size}px ${FONT}`; return g.measureText(String(value)).width; }
+export const wrap = (value, max, size, weight = 400) => wrapLines(mg(), value, max, { size, weight });
+const ink = key => key === 'error' ? (palette.name === 'light' ? '#B3261E' : '#FF8A80') : palette[key] ?? palette.text;
+export const pageWidth = (menu, wide = PAGE.wide) => isNarrow(menu) ? NARROW.width : wide;
+
+/** One band-filling page panel: title (H2, H3 if long) and up to two subtitle lines; draw(g, W, H, page).
+ * Returns the panel with `page` = { left, inner, contentTop, contentBottom } in design px. */
+export function page(ctx, name, { title, subtitle, w = pageWidth(ctx.menu), draw } = {}) {
+  const max = w - PAD * 2, size = textWidth(title, H2) <= max ? H2 : H3;
+  const lines = subtitle ? wrap(subtitle, max, TEXT_MIN).slice(0, 2) : [];
+  const info = { left: 800 - w / 2 + PAD, inner: max, contentTop: BAND.top + (lines.length ? 130 + (lines.length - 1) * 32 : 96), contentBottom: BAND.bottom - PAD };
+  const it = part(ctx.kit, name, 800, (BAND.top + BAND.bottom) / 2, w, BAND.bottom - BAND.top, (g, W, H, item) => {
+    T(g, title, PAD, 66, { size, color: palette.text, max });
+    lines.forEach((line, i) => T(g, line, PAD, 106 + i * 32, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max }));
+    draw?.(g, W, H, info);
+  }, undefined, { v2Centre: true });
+  it.page = info;
+  return it;
 }
-function text(kit, name, lines, y, h = 100) {
-  return kit.add({ kind: 'plate', name, x: 800, y, w: 1060, h, depth: 1.72,
-    // 24px inset; the line block is vertically centred in its rounded row.
-    draw: (g, W) => { const y0 = (h - lines.length * 26 + 35) / 2; lines.forEach((line, i) => T(g, line, 24, y0 + i * 26, { size: 18, weight: 400, max: W - 48 })); } });
+/** A TARGET_MIN-tall button; the label shrinks toward TEXT_MIN only when it would not fit.
+ * `label` stays on the part (e2e reads it); a disabled button keeps legible muted ink. */
+export function pageButton(ctx, name, label, x, y, w, onSelect, { primary = false, disabled = false, size = BODY } = {}) {
+  const it = ctx.kit.add({ kind: 'plate', noMat: true, name, label, x, y, w: Math.max(TARGET_MIN, w), h: TARGET_MIN, depth: 1.69, disabled,
+    draw: (g, W, H, item) => {
+      const text = item.label ?? label, filled = primary && !item.disabled;
+      item.fade = item.disabled ? 1 / 0.45 : 1;
+      rr(g, 0, 0, W, H, 18); g.fillStyle = filled ? palette.cta : palette.rowFill; g.fill();
+      let s = size; while (s > TEXT_MIN && textWidth(text, s) > W - 40) s--;
+      T(g, text, W / 2, H / 2 + s * 0.36, { size: s, align: 'center', color: filled ? palette.ctaText : item.disabled ? palette.mutedText : palette.text, max: W - 24 });
+    }, onSelect: () => { if (!it.disabled) onSelect?.(); } });
+  disableTarget(ctx.menu, it, disabled);
+  return it;
 }
-function policyLink(kit, nav, from, fromParams, y = 680, x = 800) {
-  return button(kit, 'multiplayer-privacy', 'Privacy policy', x, y, 280, () => nav.go('privacy-policy', { from, fromParams }));
+/** Wrap text items ({ text, size, weight, color }) into baseline-positioned lines. */
+export function layoutLines(items, width, pad = 0) {
+  const lines = []; let y = pad;
+  for (const { text, size = BODY, weight = 400, color = 'text' } of items) {
+    for (const line of wrap(text, width, size, weight)) {
+      lines.push({ text: line, size, weight, color, y: y + size * 0.95 }); y += size * 1.32;
+    }
+  }
+  return { lines, h: y + pad };
 }
+/** An informational text plate (optionally on a row fill) sized to its wrapped lines. */
+export function textPlate(ctx, name, x, top, w, items, { fill = false, align = 'left' } = {}) {
+  const inset = fill ? PAD : 0, { lines, h } = layoutLines(items, w - inset * 2, fill ? 18 : 0);
+  const it = ctx.kit.add({ kind: 'plate', noMat: true, name, x, y: top + h / 2, w, h, depth: 1.72, draw: (g, W) => {
+    if (fill) { rr(g, 0, 0, W, h, 16); g.fillStyle = palette.rowFill; g.fill(); }
+    for (const l of lines) T(g, l.text, align === 'center' ? W / 2 : inset, l.y, { size: l.size, weight: l.weight, color: ink(l.color), align, max: W - inset * 2 });
+  } });
+  it.blockH = h;
+  return it;
+}
+/** A clipped vertical list (kit movingPart/scrollMotion through the shared Search registries).
+ * items: [{ h: width => height, make: (x, y, w, h) => part }]. When the items overflow `h`, the
+ * list narrows by one chevron column and up/down chevrons (`${id}-up|down`) scroll one item. */
+export function scrollList(ctx, { id, owner, x, top, w, h, items, store = {}, busy = false }) {
+  const measure = width => { const hs = items.map(it => it.h(width)); return { hs, total: hs.reduce((a, b) => a + b, 0) + TARGET_GAP * (hs.length - 1) }; };
+  let listW = w, { hs, total } = measure(w);
+  const scroll = total > h + 0.5;
+  if (scroll) { listW = w - TARGET_MIN - TARGET_GAP; ({ hs, total } = measure(listW)); }
+  const left = x - w / 2, lx = left + listW / 2, tops = [];
+  hs.reduce((acc, ih) => { tops.push(acc); return acc + ih + TARGET_GAP; }, 0);
+  const parts = items.map((it, i) => it.make(lx, top + tops[i] + hs[i] / 2, listW, hs[i]));
+  if (!scroll) return parts;
+  const { mover, motion, ensureTicker } = searchV2Scroll;
+  ensureTicker(ctx.menu);
+  let limit = 0; while (limit < items.length - 1 && total - tops[limit] > h + 0.5) limit++;
+  const viewport = { x: left, y: top, w: listW, h };
+  const pos = v => { const i = Math.floor(v); return i >= limit ? tops[limit] : tops[i] + (tops[i + 1] - tops[i]) * (v - i); };
+  const places = parts.map(p => mover(ctx.menu, p, viewport));
+  const m = motion(ctx.menu, owner, () => limit, n => { store.offset = n; },
+    (v, moving) => places.forEach((place, i) => place(lx, top + tops[i] + hs[i] / 2 - pos(v), moving || busy)));
+  const ax = left + w - TARGET_MIN / 2;
+  m.arrows = [homeV2Chevron(ctx, `${id}-up`, ax, top + TARGET_MIN / 2, 'up', false, () => m.move(-1)),
+    homeV2Chevron(ctx, `${id}-down`, ax, top + h - TARGET_MIN / 2, 'down', false, () => m.move(1))];
+  m.reset(Math.min(limit, store.offset ?? 0));
+  return [...parts, ...m.arrows];
+}
+/** The action row at the bottom of a page panel: buttons share the inner width with TARGET_GAP gaps. */
+export const ACTION_Y = BAND.bottom - PAD - TARGET_MIN / 2;
+export function actionRow(ctx, pagePart, specs, { y = ACTION_Y, maxW = 400 } = {}) {
+  const { left, inner } = pagePart.page, n = specs.length;
+  const w = Math.min(maxW, (inner - TARGET_GAP * (n - 1)) / n);
+  // Spread: first at the left edge, last at the right edge (a single button is centred).
+  const step = n > 1 ? (inner - w) / (n - 1) : 0;
+  return specs.map(([name, label, onSelect, opts], i) => pageButton(ctx, name, label, n > 1 ? left + w / 2 + i * step : 800, y, w, onSelect, opts));
+}
+
+// ---- Multiplayer toggles ------------------------------------------------------------------------
 const OPTIONS = [
   ['presence', 'Live presence', 'Accepted friends see when you are online and your shared workout activity.'],
   ['movement', 'Live movement', 'People in your room see your live figure, not camera video.'],
   ['friendsCanJoin', 'Friends Can Join Workouts', 'Accepted friends can join; their friends may also be in the room.'],
   ['voice', 'Voice', 'People in your room hear you only after you enable your microphone.'],
 ];
+const NOTE = 'Saving never opens your microphone or camera. On room entry, choose Enable microphone or Continue muted. Device permission is separate.';
+const SWITCH = 1.4; // the kit's 54×30 switch, drawn 40% larger
+// Label lines (BODY, bold) wrap beside the switch; the description (TEXT_MIN) uses the full width.
+const labelRoom = w => w - PAD * 3 - 54 * SWITCH;
+const labelLines = (w, label) => wrap(label, labelRoom(w), BODY, 700);
+const rowHeight = (w, label, sub) => 52 + (labelLines(w, label).length - 1) * 46 + 36 + (wrap(sub, w - PAD * 2, TEXT_MIN).length - 1) * 32 + PAD;
+/** One toggle row: label (BODY) with the switch on its right, the description (TEXT_MIN) below. */
+function toggleRow(ctx, params, busy, [key, label, sub], x, y, w, h) {
+  const it = ctx.kit.add({ kind: 'plate', noMat: true, name: 'multiplayer-' + key, x, y, w, h, depth: 1.72, disabled: busy,
+    draw: (g, W, H) => {
+      rr(g, 0, 0, W, H, 16); g.fillStyle = palette.rowFill; g.fill();
+      const names = labelLines(W, label), subTop = 52 + (names.length - 1) * 46 + 36;
+      names.forEach((line, n) => T(g, line, PAD, 52 + n * 46, { size: BODY, color: palette.text, max: labelRoom(W) }));
+      wrap(sub, W - PAD * 2, TEXT_MIN).forEach((line, n) => T(g, line, PAD, subTop + n * 32, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W - PAD * 2 }));
+      g.save(); g.translate(W - PAD - 54 * SWITCH, 39 - 15 * SWITCH); g.scale(SWITCH, SWITCH); toggle(g, 0, 0, params.draft[key]); g.restore();
+    }, onSelect: () => { if (!busy) { params.draft[key] = !params.draft[key]; it.redraw(); } } });
+  disableTarget(ctx.menu, it, busy);
+  return it;
+}
+const noteItems = params => params.status === 'error'
+  ? [{ text: 'Could not save. Your changes are still here. Try again.', size: TEXT_MIN, weight: 700, color: 'error' }]
+  : [{ text: NOTE, size: TEXT_MIN, color: 'mutedText' }];
+const noteName = params => params.status === 'error' ? 'multiplayer-save-error' : 'multiplayer-permission-note';
+/** List items for the clipped toggle list: four rows, the note and Privacy policy. */
+function optionItems(ctx, params, busy, privacy) {
+  return [...OPTIONS.map(option => ({ h: w => rowHeight(w, option[1], option[2]), make: (x, y, w, h) => toggleRow(ctx, params, busy, option, x, y, w, h) })),
+    { h: w => layoutLines(noteItems(params), w).h, make: (x, y, w, h) => textPlate(ctx, noteName(params), x, y - h / 2, w, noteItems(params)) },
+    { h: () => TARGET_MIN, make: (x, y, w) => pageButton(ctx, 'multiplayer-privacy', 'Privacy policy', x, y, Math.min(w, 420), privacy, { disabled: busy }) }];
+}
+
 // Signup Multiplayer step (onboarding shell): four toggles, note and Privacy policy in the
 // centre panel; Back → Country, Next saves then shows the "You're ready" finish panel.
 // First-run onboarding (params.firstRun, after calibration) keeps the athlete a guest and its
@@ -66,37 +183,24 @@ const OPTIONS = [
 /** Who may save the signup step: a signed-in athlete, or the first-run guest onboarding. */
 const mayChoose = (params) => signedIn() || params.firstRun === true;
 const signupNext = (params) => params.firstRun === true ? ['home', {}] : ['weekly-goal', { from: 'multiplayer-options', fromParams: { ...params, status: null, ready: false }, next: params.next || 'setup', nextParams: params.nextParams || {} }];
+const listStore = {};
 function signupOptions(ctx, band) {
   const { kit, nav, menu, params } = ctx;
   if (params.ready) {
     return [...readyPanel(ctx, { onContinue: () => nav.go(...signupNext(params)) }).parts,
-      ...buildOnboarding(ctx, { step: 'multiplayer', nextLabel: null, onBack: () => nav.go('multiplayer-options', { ...params, ready: false, status: null }) }).parts];
+      ...buildOnboardingNav(ctx, { step: 'multiplayer', nextLabel: null, onBack: () => nav.go('multiplayer-options', { ...params, ready: false, status: null }) }).parts];
   }
+  if (params !== listStore.params) { listStore.params = params; listStore.offset = 0; }
   params.draft ??= multiplayerPreferences();
-  const busy = params.status === 'saving', { w, narrow } = onboardingGeometry(menu), inner = w - 48;
+  const busy = params.status === 'saving', { w } = onboardingGeometry(menu);
   const subtitle = band === 'teen' ? 'Start with everything off. Turn on only what you want to use.' : 'Choose what you share. You can change these options in Settings.';
-  const parts = [onboardingPanel(kit, 'ob-panel', null, { title: 'Multiplayer Options', subtitle })];
-  // Panel 198–848: rows from 354 (below a two-line subtitle), note, then Privacy policy ≥24px above the fill edge.
-  const ROW_H = 80, PITCH = 88, ROW_TOP = 198 + 156;
-  OPTIONS.forEach(([key, label, sub], i) => {
-    const it = kit.add({ kind: 'plate', noMat: true, name: 'multiplayer-' + key, x: 800, y: ROW_TOP + ROW_H / 2 + i * PITCH, w: inner, h: ROW_H, depth: 1.72, disabled: busy,
-      draw: (g, W, H) => {
-        rr(g, 0, 0, W, H, 16); g.fillStyle = palette.rowFill; g.fill();
-        T(g, label, 24, narrow ? 31 : 34, { size: 22, color: palette.text, max: W - 120 });
-        wrapLines(g, sub, W - 120, { size: narrow ? 14 : 16, weight: 400 }).slice(0, narrow ? 2 : 1).forEach((line, n) =>
-          T(g, line, 24, (narrow ? 53 : 60) + n * 17, { size: narrow ? 14 : 16, weight: 400, color: palette.mutedText, max: W - 120 }));
-        toggle(g, W - 24 - 54, H / 2 - 15, params.draft[key]);
-      }, onSelect: () => { if (!busy) { params.draft[key] = !params.draft[key]; it.redraw(); } } });
-    parts.push(it);
-  });
-  const noteY = ROW_TOP + 3 * PITCH + ROW_H + 28;
-  const note = params.status === 'error' ? ['Could not save. Your changes are still here. Try again.']
-    : ['Saving never opens your microphone or camera. On room entry, choose', 'Enable microphone or Continue muted. Device permission is separate.'];
-  parts.push(kit.add({ kind: 'plate', noMat: true, name: params.status === 'error' ? 'multiplayer-save-error' : 'multiplayer-permission-note', x: 800, y: noteY, w: inner, h: 52, depth: 1.71,
-    draw: (g, W) => note.forEach((line, n) => T(g, line, 24, 20 + n * 20 + (note.length === 1 ? 10 : 0), { size: narrow ? 13 : 15, weight: note.length === 1 ? 700 : 400,
-      color: params.status === 'error' ? '#FF8A80' : palette.mutedText, max: W - 48 })) }));
-  const privacy = onboardingButton(kit, 'multiplayer-privacy', 800, noteY + 58, 260, 48, 'Privacy policy', () => nav.go('privacy-policy', { from: 'multiplayer-options', fromParams: params }), { enabled: !busy });
-  parts.push(privacy);
+  const panel = onboardingPanel(kit, 'ob-panel', null, { title: 'Multiplayer Options', subtitle });
+  // onboardingPanel: H3 title at 62, up to two TEXT_MIN subtitle lines at 100/132 (40 px inset).
+  const lines = wrap(subtitle, w - 80, TEXT_MIN).slice(0, 2).length;
+  const top = BAND.top + 130 + (lines - 1) * 32;
+  const privacy = () => nav.go('privacy-policy', { from: 'multiplayer-options', fromParams: params });
+  const parts = [panel, ...scrollList(ctx, { id: 'multiplayer-list', owner: panel, x: 800, top, w: w - PAD * 2, h: BAND.bottom - PAD - top,
+    items: optionItems(ctx, params, busy, privacy), store: listStore, busy })];
   const save = () => {
     if (params.status === 'saving') return;
     params.status = 'saving'; nav.refresh();
@@ -108,7 +212,7 @@ function signupOptions(ctx, band) {
       params.status = null; params.ready = true; nav.refresh();
     }, 350);
   };
-  parts.push(...buildOnboarding(ctx, { step: 'multiplayer', canNext: !busy, nextLabel: busy ? 'Saving…' : 'Next',
+  parts.push(...buildOnboardingNav(ctx, { step: 'multiplayer', canNext: !busy, nextLabel: busy ? 'Saving…' : 'Next',
     onBack: () => nav.go('country', countryParams(params)), onNext: save }).parts);
   demoAction({ kit, name: 'multiplayer-save-failure', label: 'Save unavailable', onSelect: () => { multiplayerState.failNextSave = true; save(); } });
   return parts;
@@ -116,7 +220,7 @@ function signupOptions(ctx, band) {
 /** Country step params rebuilt from the Multiplayer params (Country Back → Birthday still works). */
 const countryParams = (p) => ({ ageParams: p.ageParams || {}, next: p.next, nextParams: p.nextParams, firstRun: p.firstRun });
 function options(ctx) {
-  const { kit, nav, params = {} } = ctx;
+  const { kit, nav, menu, params = {} } = ctx;
   const signup = nav.current === 'multiplayer-options', route = nav.current;
   const band = multiplayerAgeBand();
   // Settings keeps the signed-in guard; only the signup route admits the first-run guest.
@@ -126,32 +230,25 @@ function options(ctx) {
       if (band === 'under13') { state.account = 'guest'; state.chrome?.rebuild(); nav.go(state.input && state.calibrated ? 'home' : 'setup'); }
       else nav.go('age', { ...params, edit: !signup });
     };
+    const subtitle = band === 'under13' ? 'AeroBeat accounts are for ages 13 and over.' : 'Complete your birthday before choosing multiplayer options.';
+    const label = band === 'under13' ? 'Keep playing as a guest' : 'Continue to birthday';
     if (signup) {
-      return [onboardingPanel(kit, 'ob-panel', null, { title: 'Multiplayer Options', subtitle: band === 'under13' ? 'AeroBeat accounts are for ages 13 and over.' : 'Complete your birthday before choosing multiplayer options.' }),
-        onboardingButton(kit, 'multiplayer-age', 800, 420, 440, 64, band === 'under13' ? 'Keep playing as a guest' : 'Continue to birthday', action, { primary: true }),
-        ...buildOnboarding(ctx, { step: 'multiplayer', nextLabel: null, onBack: () => nav.back() }).parts];
+      const w = onboardingGeometry(menu).w - PAD * 2;
+      return [onboardingPanel(kit, 'ob-panel', null, { title: 'Multiplayer Options', subtitle }),
+        pageButton(ctx, 'multiplayer-age', label, 800, 420, Math.min(w, 520), action, { primary: true }),
+        ...buildOnboardingNav(ctx, { step: 'multiplayer', nextLabel: null, onBack: () => nav.back() }).parts];
     }
-    return [panel(kit, 'Multiplayer Options', band === 'under13' ? 'AeroBeat accounts are for ages 13 and over.' : 'Complete your birthday before choosing multiplayer options.'),
-      button(kit, 'multiplayer-age', band === 'under13' ? 'Keep playing as a guest' : 'Continue to birthday', 800, 420, 440, action)];
+    const p = page(ctx, 'multiplayer-panel', { title: 'Multiplayer Options', subtitle, w: pageWidth(menu, PAGE.card) });
+    return [p, pageButton(ctx, 'multiplayer-age', label, 800, p.page.contentTop + 24 + TARGET_MIN / 2, Math.min(p.page.inner, 520), action, { primary: true })];
   }
   if (signup) return signupOptions(ctx, band);
+  if (params !== listStore.params) { listStore.params = params; listStore.offset = 0; }
   params.draft ??= multiplayerPreferences();
   const busy = params.status === 'saving';
-  const parts = [panel(kit, 'Multiplayer Options', band === 'teen' ? 'Start with everything off. Turn on only what you want to use.' : 'Choose what you share. You can change these options in Settings.')];
-  OPTIONS.forEach(([key, label, sub], i) => {
-    const it = kit.add({ kind: 'plate', name: 'multiplayer-' + key, x: 800, y: 318 + i * 90, w: 1060, h: 84, depth: 1.72, disabled: busy,
-      draw: (g, W) => {
-        T(g, label, 24, 36, { size: 23, max: W - 176 });
-        T(g, sub, 24, 62, { size: 17, weight: 400, color: SOFT, max: W - 176 });
-        toggle(g, W - 96, 26, params.draft[key]);
-      }, onSelect: () => { if (!busy) { params.draft[key] = !params.draft[key]; it.redraw(); } } });
-    parts.push(it);
-  });
-  if (params.status !== 'error') parts.push(text(kit, 'multiplayer-permission-note', ['Saving never opens your microphone or camera. On room entry, choose', 'Enable microphone or Continue muted. Device permission is separate.'], 680, 80));
-  // One action row: Cancel · Privacy policy · Save, with clear gaps.
-  const privacy = policyLink(kit, nav, route, params, 770, 800);
-  privacy.disabled = busy;
-  parts.push(privacy);
+  // Wide grid: 1400 so 'Friends Can Join Workouts' (BODY) stays on one line beside its switch.
+  const p = page(ctx, 'multiplayer-panel', { title: 'Multiplayer Options', w: pageWidth(menu, 1400),
+    subtitle: band === 'teen' ? 'Start with everything off. Turn on only what you want to use.' : 'Choose what you share. You can change these options in Settings.' });
+  const parts = [p], { left, inner, contentTop } = p.page, privacy = () => nav.go('privacy-policy', { from: route, fromParams: params });
   const save = () => {
     if (params.status === 'saving') return;
     params.status = 'saving'; nav.refresh();
@@ -163,93 +260,153 @@ function options(ctx) {
       nav.go(...target(params));
     }, 350);
   };
-  parts.push(button(kit, 'multiplayer-save', busy ? 'Saving…' : 'Save', 1130, 770, 320, save, { accent: true, disabled: busy }));
-  parts.push(button(kit, 'multiplayer-cancel', 'Cancel', 470, 770, 280, () => nav.go(...target(params))));
-  // The save error takes the note's place so nothing overlaps the action row.
-  if (params.status === 'error') parts.push(kit.add({ kind: 'plate', name: 'multiplayer-save-error', x: 800, y: 680, w: 1060, h: 80, depth: 1.71,
-    draw: (g, W, H) => T(g, 'Could not save. Your changes are still here. Try again.', 24, H / 2 + 6, { size: 18, color: '#B3261E', max: W - 48 }) }));
+  const cancel = ['multiplayer-cancel', 'Cancel', () => nav.go(...target(params))];
+  const saveSpec = ['multiplayer-save', busy ? 'Saving…' : 'Save', save, { primary: true, disabled: busy }];
+  if (isNarrow(menu)) {
+    // Phone: the toggles, note and Privacy policy scroll above Cancel · Save.
+    parts.push(...scrollList(ctx, { id: 'multiplayer-list', owner: p, x: 800, top: contentTop, w: inner, h: ACTION_Y - TARGET_MIN / 2 - TARGET_GAP - contentTop,
+      items: optionItems(ctx, params, busy, privacy), store: listStore, busy }));
+    parts.push(...actionRow(ctx, p, [cancel, saveSpec]));
+  } else {
+    // Wide: a 2×2 toggle grid, the note (or save error), then Cancel · Privacy policy · Save.
+    const colW = (inner - TARGET_GAP) / 2;
+    const rowH = [0, 1].map(r => Math.max(...OPTIONS.slice(r * 2, r * 2 + 2).map(o => rowHeight(colW, o[1], o[2]))));
+    OPTIONS.forEach((option, i) => {
+      const r = Math.floor(i / 2), c = i % 2, y = contentTop + (r ? rowH[0] + TARGET_GAP : 0) + rowH[r] / 2;
+      parts.push(toggleRow(ctx, params, busy, option, left + colW / 2 + c * (colW + TARGET_GAP), y, colW, rowH[r]));
+    });
+    parts.push(textPlate(ctx, noteName(params), 800, contentTop + rowH[0] + rowH[1] + TARGET_GAP + 20, inner, noteItems(params)));
+    parts.push(...actionRow(ctx, p, [cancel, ['multiplayer-privacy', 'Privacy policy', privacy, { disabled: busy }], saveSpec]));
+  }
   demoAction({ kit, name: 'multiplayer-save-failure', label: 'Save unavailable', onSelect: () => { multiplayerState.failNextSave = true; save(); } });
   return parts;
 }
-function safety({ kit, nav, params = {} }) {
+function safety(ctx) {
+  const { nav, menu, params = {} } = ctx, narrow = isNarrow(menu);
   const selected = params.handle || FRIENDS[0]?.handle;
-  const parts = [panel(kit, 'Safety', 'Choose an athlete to manage mute, block and report options.')];
-  if (!selected) return [...parts, text(kit, 'safety-empty', ['No athletes to manage.'], 390)];
-  FRIENDS.slice(0, 3).forEach((f, i) => parts.push(button(kit, 'safety-athlete-' + i, f.handle, 450 + i * 350, 324, 320,
-    () => nav.go('settings-safety', { handle: f.handle }), { accent: f.handle === selected })));
+  const p = page(ctx, 'multiplayer-panel', { title: 'Safety', subtitle: 'Choose an athlete to manage mute, block and report options.' });
+  const { left, inner, contentTop } = p.page;
+  if (!selected) return [p, textPlate(ctx, 'safety-empty', 800, contentTop + 24, inner, [{ text: 'No athletes to manage.', size: BODY }])];
+  const third = (inner - TARGET_GAP * 2) / 3, colX = i => left + third / 2 + i * (third + TARGET_GAP);
+  const parts = [p];
+  FRIENDS.slice(0, 3).forEach((f, i) => parts.push(pageButton(ctx, 'safety-athlete-' + i, f.handle, colX(i), contentTop + TARGET_MIN / 2, third,
+    () => nav.go('settings-safety', { handle: f.handle }), { primary: f.handle === selected })));
   const muted = multiplayerState.muted.has(selected), blocked = multiplayerState.blocked.has(selected);
-  parts.push(text(kit, 'safety-status', [selected, `${muted ? 'Muted' : 'Not muted'} · ${blocked ? 'Blocked' : 'Not blocked'}`], 415, 92));
-  parts.push(button(kit, 'safety-mute', muted ? 'Unmute' : 'Mute', 450, 510, 300, () => {
+  // Phones: the selected chip already names the athlete, so the status card shows only the state.
+  const gap = narrow ? TARGET_GAP : 30, statusTop = contentTop + TARGET_MIN + gap;
+  const stateLine = { text: `${muted ? 'Muted' : 'Not muted'} · ${blocked ? 'Blocked' : 'Not blocked'}`, size: BODY, color: narrow ? 'text' : 'mutedText' };
+  const status = textPlate(ctx, 'safety-status', 800, statusTop, inner, narrow ? [stateLine] : [{ text: selected, size: H2, weight: 700 }, stateLine], { fill: true });
+  parts.push(status);
+  const actionsY = statusTop + status.blockH + gap + TARGET_MIN / 2;
+  parts.push(pageButton(ctx, 'safety-mute', muted ? 'Unmute' : 'Mute', colX(0), actionsY, third, () => {
     muted ? multiplayerState.muted.delete(selected) : multiplayerState.muted.add(selected); nav.refresh();
   }));
-  parts.push(button(kit, 'safety-block', blocked ? 'Unblock' : 'Block', 800, 510, 300, () => nav.go('safety-confirm', { handle: selected, action: blocked ? 'unblock' : 'block' })));
-  parts.push(button(kit, 'safety-report', 'Report', 1150, 510, 300, () => nav.go('safety-report', { handle: selected })));
-  parts.push(text(kit, 'safety-history', [multiplayerState.reports.some(r => r.handle === selected) ? 'Report could not be sent. Try again later.' : 'Choose Report to select a reason before sending.', 'In a live room, use Mute, Block, Report or Leave whenever you need to.'], 626, 92));
+  parts.push(pageButton(ctx, 'safety-block', blocked ? 'Unblock' : 'Block', colX(1), actionsY, third, () => nav.go('safety-confirm', { handle: selected, action: blocked ? 'unblock' : 'block' })));
+  parts.push(pageButton(ctx, 'safety-report', 'Report', colX(2), actionsY, third, () => nav.go('safety-report', { handle: selected })));
+  parts.push(textPlate(ctx, 'safety-history', 800, actionsY + TARGET_MIN / 2 + gap, inner, [
+    { text: multiplayerState.reports.some(r => r.handle === selected) ? 'Report could not be sent. Try again later.' : 'Choose Report to select a reason before sending.', size: TEXT_MIN, weight: 700 },
+    { text: 'In a live room, use Mute, Block, Report or Leave whenever you need to.', size: TEXT_MIN, color: 'mutedText' }]));
   return parts;
 }
-function safetyConfirm({ kit, nav, params }) {
+function safetyConfirm(ctx) {
+  const { nav, menu, params } = ctx;
   const report = params.action === 'report', unblock = params.action === 'unblock';
   const back = () => nav.go('settings-safety', { handle: params.handle });
-  return [panel(kit, report ? 'Send this report?' : `${unblock ? 'Unblock' : 'Block'} ${params.handle}?`, report ? 'Check the athlete and reason before sending.' : 'Confirm your blocked-list change.'),
-    text(kit, 'safety-confirm-body', report ? [params.handle, params.reason, 'You can cancel and choose another reason.'] :
-      [unblock ? 'Remove this athlete from your blocked list?' : 'Add this athlete to your blocked list?'], 410, 130),
-    button(kit, 'safety-confirm-cancel', 'Cancel', 590, 650, 300, back),
-    button(kit, 'safety-confirm-yes', report ? 'Send report' : unblock ? 'Unblock' : 'Block', 1010, 650, 300, () => {
-      if (report) multiplayerState.reports.push({ handle: params.handle, reason: params.reason });
-      else if (unblock) multiplayerState.blocked.delete(params.handle);
-      else multiplayerState.blocked.add(params.handle);
-      back();
-    }, { accent: true })];
+  const p = page(ctx, 'multiplayer-panel', { w: pageWidth(menu, PAGE.card), title: report ? 'Send this report?' : `${unblock ? 'Unblock' : 'Block'} ${params.handle}?`,
+    subtitle: report ? 'Check the athlete and reason before sending.' : 'Confirm your blocked-list change.' });
+  const body = report ? [{ text: params.handle, size: BODY, weight: 700 }, { text: params.reason, size: BODY, color: 'highlight', weight: 700 },
+    { text: 'You can cancel and choose another reason.', size: TEXT_MIN, color: 'mutedText' }]
+    : [{ text: unblock ? 'Remove this athlete from your blocked list?' : 'Add this athlete to your blocked list?', size: BODY }];
+  return [p, textPlate(ctx, 'safety-confirm-body', 800, p.page.contentTop + 24, p.page.inner, body, { fill: true }),
+    ...actionRow(ctx, p, [['safety-confirm-cancel', 'Cancel', back],
+      ['safety-confirm-yes', report ? 'Send report' : unblock ? 'Unblock' : 'Block', () => {
+        if (report) multiplayerState.reports.push({ handle: params.handle, reason: params.reason });
+        else if (unblock) multiplayerState.blocked.delete(params.handle);
+        else multiplayerState.blocked.add(params.handle);
+        back();
+      }, { primary: true }]])];
 }
-function safetyReport({ kit, nav, params }) {
-  return [panel(kit, `Report ${params.handle}`, 'Choose a reason. You can check it before sending.'),
-    ...['Offensive handle', 'Harassment', 'Cheating'].map((reason, i) => button(kit, 'safety-reason-' + i, reason, 800, 355 + i * 95, 800,
-      () => nav.go('safety-confirm', { ...params, action: 'report', reason })))];
+function safetyReport(ctx) {
+  const { nav, menu, params } = ctx;
+  const p = page(ctx, 'multiplayer-panel', { w: pageWidth(menu, PAGE.card), title: `Report ${params.handle}`, subtitle: 'Choose a reason. You can check it before sending.' });
+  return [p, ...['Offensive handle', 'Harassment', 'Cheating'].map((reason, i) => pageButton(ctx, 'safety-reason-' + i, reason, 800,
+    p.page.contentTop + 24 + TARGET_MIN / 2 + i * (TARGET_MIN + TARGET_GAP), p.page.inner, () => nav.go('safety-confirm', { ...params, action: 'report', reason })))];
 }
 // Existing canonical destinations confirmed by the website owner.
 export const accountLegalUrls = {
   terms: 'https://www.aerobeat-workouts.com/legal/terms/',
   copyright: 'https://www.aerobeat-workouts.com/help/copyright/',
 };
-function data({ kit, nav }) {
+const dataStore = {};
+function data(ctx) {
+  const { nav, menu } = ctx, narrow = isNarrow(menu);
   const openLegal = key => { if (accountLegalUrls[key]) window.open(accountLegalUrls[key], '_blank', 'noopener,noreferrer'); };
-  return [panel(kit, 'More', 'Privacy, legal information and account data, in one place.'),
-    // Two columns with clear gaps: legal on the left, sharing and account data on the right.
-    button(kit, 'data-terms', 'Terms', 525, 345, 500, () => openLegal('terms'), { disabled: !accountLegalUrls.terms }),
-    button(kit, 'data-policy', 'Privacy Policy', 525, 455, 500, () => nav.go('privacy-policy', { from: 'settings-data' })),
-    button(kit, 'data-copyright', 'Copyright / DMCA', 525, 565, 500, () => openLegal('copyright'), { disabled: !accountLegalUrls.copyright }),
-    button(kit, 'data-sharing', 'Sharing & privacy', 1075, 345, 500, () => nav.go('privacy')),
-    button(kit, 'data-download', 'Download my data', 1075, 455, 500, () => nav.go('account-data-download')),
-    button(kit, 'data-delete', 'Delete my account', 1075, 565, 500, () => nav.go('account-data-delete')),
-    text(kit, 'data-review-note', ['Your sharing preferences and device permissions are separate.', 'You control what you share in Multiplayer Options.'], 720, 80)];
+  const w = pageWidth(menu), colW = (w - PAD * 2 - TARGET_GAP) / 2;
+  const p = page(ctx, 'multiplayer-panel', { title: 'More', subtitle: 'Privacy, legal information and account data, in one place.', w,
+    draw: (g, W, H, info) => {
+      if (narrow) return;
+      const y = info.contentTop - BAND.top + H3 * 0.95;
+      T(g, 'Legal', PAD, y, { size: H3, color: palette.text, max: colW });
+      T(g, 'Your data', PAD + colW + TARGET_GAP, y, { size: H3, color: palette.text, max: colW });
+    } });
+  const { left, inner, contentTop } = p.page;
+  const legal = [['data-terms', 'Terms', () => openLegal('terms'), { disabled: !accountLegalUrls.terms }],
+    ['data-policy', 'Privacy Policy', () => nav.go('privacy-policy', { from: 'settings-data' })],
+    ['data-copyright', 'Copyright / DMCA', () => openLegal('copyright'), { disabled: !accountLegalUrls.copyright }]];
+  const yours = [['data-sharing', 'Sharing & privacy', () => nav.go('privacy')],
+    ['data-download', 'Download my data', () => nav.go('account-data-download')],
+    ['data-delete', 'Delete my account', () => nav.go('account-data-delete')]];
+  const note = [{ text: 'Your sharing preferences and device permissions are separate. You control what you share in Multiplayer Options.', size: TEXT_MIN, color: 'mutedText' }];
+  if (narrow) {
+    const button = ([name, label, onSelect, opts]) => ({ h: () => TARGET_MIN, make: (x, y, bw) => pageButton(ctx, name, label, x, y, bw, onSelect, opts) });
+    return [p, ...scrollList(ctx, { id: 'data-list', owner: p, x: 800, top: contentTop, w: inner, h: BAND.bottom - PAD - contentTop, store: dataStore,
+      items: [...yours, ...legal].map(button).concat([{ h: bw => layoutLines(note, bw).h, make: (x, y, bw, h) => textPlate(ctx, 'data-review-note', x, y - h / 2, bw, note) }]) })];
+  }
+  // Wide: Legal (left) and Your data (right) columns under H3 headings, then the note.
+  const top = contentTop + 64, y = i => top + TARGET_MIN / 2 + i * (TARGET_MIN + TARGET_GAP);
+  return [p, ...legal.map(([n, l, s, o], i) => pageButton(ctx, n, l, left + colW / 2, y(i), colW, s, o)),
+    ...yours.map(([n, l, s, o], i) => pageButton(ctx, n, l, left + colW * 1.5 + TARGET_GAP, y(i), colW, s, o)),
+    textPlate(ctx, 'data-review-note', 800, y(2) + TARGET_MIN / 2 + 32, inner, note)];
 }
-function rights({ kit, nav, params = {} }) {
+function rights(ctx) {
+  const { nav, menu, params = {} } = ctx, narrow = isNarrow(menu);
   const deleting = nav.current === 'account-data-delete';
   const lines = deleting ? ['Deleting an account removes access to its profile and social features.', 'Check this choice carefully. Your account has not been deleted.'] :
     ['Account download is unavailable. Please try again later.', 'No account archive has been downloaded.'];
-  return [panel(kit, deleting ? 'Delete my account' : 'Download my data', deleting ? 'Review this choice before continuing.' : 'Keep a copy of your account information.'),
-    text(kit, 'account-rights-explanation', lines, 415, 140),
-    ...(deleting && !params.confirm ? [button(kit, 'data-delete-review', 'Review deletion', 800, 610, 420, () => nav.go('account-data-delete', { confirm: true }))] : []),
-    ...(deleting && params.confirm ? [
-      button(kit, 'data-delete-confirm', 'Delete my account', 800, 565, 420, () => {
-        params.status = 'unavailable'; nav.refresh();
-      }, { disabled: params.status === 'unavailable' }),
-      ...(params.status === 'unavailable' ? [text(kit, 'data-delete-unavailable', ['Account deletion is unavailable. Your account has not been deleted.'], 635, 60)] : []),
-    ] : []),
-    button(kit, 'account-rights-done', deleting ? 'Keep my account' : 'Done', 800, 710, 440, () => nav.go('settings-data'))];
+  const p = page(ctx, 'multiplayer-panel', { w: pageWidth(menu, PAGE.card), title: deleting ? 'Delete my account' : 'Download my data',
+    subtitle: deleting ? 'Review this choice before continuing.' : 'Keep a copy of your account information.' });
+  const { inner, contentTop } = p.page, size = narrow ? 30 : BODY;
+  const explanation = textPlate(ctx, 'account-rights-explanation', 800, contentTop + 12, inner, lines.map((text, i) => ({ text, size, color: i ? 'mutedText' : 'text' })), { fill: true });
+  const below = contentTop + 12 + explanation.blockH + TARGET_GAP, w = Math.min(inner, 480);
+  const parts = [p, explanation];
+  if (deleting && !params.confirm) parts.push(pageButton(ctx, 'data-delete-review', 'Review deletion', 800, below + TARGET_MIN / 2, w, () => nav.go('account-data-delete', { confirm: true })));
+  if (deleting && params.confirm) {
+    parts.push(pageButton(ctx, 'data-delete-confirm', 'Delete my account', 800, below + TARGET_MIN / 2, w, () => {
+      params.status = 'unavailable'; nav.refresh();
+    }, { disabled: params.status === 'unavailable' }));
+    if (params.status === 'unavailable') parts.push(textPlate(ctx, 'data-delete-unavailable', 800, below + TARGET_MIN + 16, inner,
+      [{ text: 'Account deletion is unavailable. Your account has not been deleted.', size: TEXT_MIN, weight: 700, color: 'error' }], { align: 'center' }));
+  }
+  parts.push(pageButton(ctx, 'account-rights-done', deleting ? 'Keep my account' : 'Done', 800, ACTION_Y, w, () => nav.go('settings-data'), { primary: true }));
+  return parts;
 }
-function policy({ kit, nav, params = {} }) {
-  return [panel(kit, 'Privacy policy', 'Understand your sharing choices and device permissions.'),
-    kit.add({ kind: 'plate', name: 'privacy-policy-copy', x: 800, y: 490, w: 1060, h: 380, depth: 1.72, draw: (g, W) => {
-      const paragraphs = ['Choose what you share in Multiplayer Options. You can change these choices in Settings.',
-        'Live presence is for accepted friends. Live movement and voice are for people in the room, who may include friends of friends. Saving a preference does not grant device permissions or start sharing.',
-        'Microphone access needs a separate local action and device permission when entering a room. You can continue muted.',
-        'Find Download my data and Delete my account in Settings, under More. Read the full privacy policy in your browser for more about your account information.'];
-      let y = 30;
-      for (const p of paragraphs) { for (const line of wrapLines(g, p, W - 24, { size: 20 })) { T(g, line, 12, y, { size: 20, weight: 400, max: W - 24 }); y += 28; } y += 18; }
-    } }), button(kit, 'privacy-policy-open', 'Read full privacy policy', 800, 700, 520, () => {
+const POLICY = ['Choose what you share in Multiplayer Options. You can change these choices in Settings.',
+  'Live presence is for accepted friends. Live movement and voice are for people in the room, who may include friends of friends. Saving a preference does not grant device permissions or start sharing.',
+  'Microphone access needs a separate local action and device permission when entering a room. You can continue muted.',
+  'Find Download my data and Delete my account in Settings, under More. Read the full privacy policy in your browser for more about your account information.'];
+const policyStore = {};
+function policy(ctx) {
+  const { nav, params = {} } = ctx;
+  if (params !== policyStore.params) { policyStore.params = params; policyStore.offset = 0; }
+  const p = page(ctx, 'multiplayer-panel', { title: 'Privacy policy', subtitle: 'Understand your sharing choices and device permissions.' });
+  const { contentTop, inner } = p.page, size = isNarrow(ctx.menu) ? 30 : BODY;
+  // Paragraph plates scroll in the clipped list; the first keeps the privacy-policy-copy key.
+  const items = POLICY.map((text, i) => ({ h: w => layoutLines([{ text, size }], w).h,
+    make: (x, y, w, h) => textPlate(ctx, i ? `privacy-policy-copy-${i}` : 'privacy-policy-copy', x, y - h / 2, w, [{ text, size }]) }));
+  return [p, ...scrollList(ctx, { id: 'privacy-policy-list', owner: p, x: 800, top: contentTop, w: inner, h: ACTION_Y - TARGET_MIN / 2 - TARGET_GAP - contentTop, items, store: policyStore }),
+    ...actionRow(ctx, p, [['privacy-policy-open', isNarrow(ctx.menu) ? 'Full policy' : 'Read full privacy policy', () => {
       window.open('https://www.aerobeat-workouts.com/legal/privacy/', '_blank', 'noopener,noreferrer');
-    }), button(kit, 'privacy-policy-done', 'Done', 800, 775, 300, () => nav.go(...target(params)))];
+    }], ['privacy-policy-done', 'Done', () => nav.go(...target(params)), { primary: true }]], { maxW: 520 })];
 }
 export const multiplayerScreens = {
   // Signup step 'multiplayer' uses the onboarding shell (no Home shared bars); Back → Country.

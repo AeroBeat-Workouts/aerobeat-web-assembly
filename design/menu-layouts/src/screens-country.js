@@ -1,8 +1,10 @@
 // Signup: "Where do you live?" between Birthday and Multiplayer Options.
 // Review-local only: the choice is kept in page state; no location or account service is called.
 // The default comes from the device locale (Intl), never from a location permission.
-import { T, glyph, rr, scrollFadeMask, palette, buildOnboarding, onboardingPanel, onboardingGeometry, homeV2Chevron, disableTarget as setDisabled } from '@aerobeat/web-ui/menu-kit';
+import { T, glyph, rr, wrapLines, scrollFadeMask, palette, buildOnboarding, onboardingPanel, onboardingGeometry, homeV2Chevron, disableTarget as setDisabled,
+  FONT, TEXT_MIN, BODY, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
 import { state } from './data.js';
+import { buildOnboardingNav } from './onboarding-nav.js';
 
 // ISO 3166-1 alpha-2 codes with common English short names, sorted alphabetically.
 export const COUNTRIES = [
@@ -91,11 +93,19 @@ export function saveCountry(code) {
 export const countryNext = params => ['multiplayer-options', { ageParams: params.ageParams || {}, next: params.next, nextParams: params.nextParams, firstRun: params.firstRun }];
 
 // ---- Layout: onboarding shell (step 'country'), everything inside the one centre panel ----
-// Centre panel 760x650 (600 narrow) at y523: title, then field, five rows and the chevrons.
-// Every control keeps at least 24px from the coloured fill; Back/Next live in the shell bar.
+// Centre panel 760x650 (600 narrow) at y523: title, then the field and four TARGET_MIN rows with
+// the up/down chevrons in a column to their right. Every control keeps at least 24px from the
+// coloured fill and TARGET_GAP from its neighbours; Back/Next live in the shell bar.
 const PANEL_Y = 523, PANEL_H = 650, TOP = PANEL_Y - PANEL_H / 2;
-const FIELD_Y = TOP + 96 + 28, ROW_TOP = FIELD_Y + 28 + 20, ROW_H = 58, PITCH = 66, VISIBLE = 5;
-const ACTION_Y = ROW_TOP + (VISIBLE - 1) * PITCH + ROW_H + 18 + 22; // chevrons under the list
+const ROW_H = TARGET_MIN, PITCH = TARGET_MIN + TARGET_GAP, VISIBLE = 4;
+const FIELD_Y = TOP + 90 + ROW_H / 2, ROW_TOP = FIELD_Y + ROW_H / 2 + TARGET_GAP;
+let measureG = null;
+/** Row label: one line at BODY/30 when it fits, else up to two TEXT_MIN lines. */
+function rowLines(name, room) {
+  const g = (measureG ??= document.createElement('canvas').getContext('2d'));
+  for (const size of [BODY, 30]) { g.font = `700 ${size}px ${FONT}`; if (g.measureText(name).width <= room) return { size, lines: [name] }; }
+  return { size: TEXT_MIN, lines: wrapLines(g, name, room, { size: TEXT_MIN, weight: 700 }).slice(0, 2) };
+}
 
 const plate = (kit, name, x, y, w, h, draw, onSelect, extra = {}) =>
   kit.add({ kind: 'plate', noMat: true, name, x, y, w, h, depth: 1.7, draw, onSelect, ...extra });
@@ -108,7 +118,8 @@ function stopTyping() { cancel?.(); cancel = null; typingField = null; }
 export function country(ctx) {
   const { kit, nav, menu, params, textEntry } = ctx;
   const vr = Boolean(menu.xr.active), keys = vr && params.typing;
-  const INNER = onboardingGeometry(menu).w - 48;
+  const INNER = onboardingGeometry(menu).w - 48, ROW_W = INNER - TARGET_MIN - TARGET_GAP, ROW_X = 800 - INNER / 2 + ROW_W / 2;
+  const CHEV_X = 800 + INNER / 2 - TARGET_MIN / 2;
   stopTyping();
   params.query ??= '';
   params.code ??= initialCountryCode();
@@ -121,14 +132,14 @@ export function country(ctx) {
   const limit = () => Math.max(0, matches.length - VISIBLE);
   const parts = [onboardingPanel(kit, 'ob-panel', null, { title: 'Where do you live?' })];
 
-  const field = plate(kit, 'country-field', 800, FIELD_Y, INNER, 56, (g, W, H, it) => {
+  const field = plate(kit, 'country-field', 800, FIELD_Y, INNER, ROW_H, (g, W, H, it) => {
     const focused = keys || (Boolean(cancel) && typingField === it);
     rr(g, 1, 1, W - 2, H - 2, 16); g.fillStyle = palette.rowFill; g.fill();
     g.strokeStyle = focused ? palette.highlight : palette.mutedText; g.lineWidth = 2; g.stroke();
-    glyph(g, 'search', 28, H / 2, 9, palette.mutedText);
-    const q = params.query;
-    const w = T(g, q || 'Search countries', 48, H / 2 + 6, { size: 18, weight: q ? 700 : 400, color: q ? palette.text : palette.mutedText, max: W - 72 });
-    if (focused) { g.fillStyle = palette.highlight; g.fillRect(48 + (q ? w : 0) + 2, H / 2 - 11, 2, 22); }
+    glyph(g, 'search', 34, H / 2, 11, palette.mutedText);
+    const q = params.query, size = q ? BODY : 30;
+    const w = T(g, q || 'Search countries', 62, H / 2 + size * 0.36, { size, weight: q ? 700 : 400, color: q ? palette.text : palette.mutedText, max: W - 86 });
+    if (focused) { g.fillStyle = palette.highlight; g.fillRect(62 + (q ? w : 0) + 3, H / 2 - 16, 3, 32); }
   }, () => {
     if (vr) { if (!params.typing) { params.typing = true; nav.refresh(); } return; }
     stopTyping();
@@ -154,14 +165,16 @@ export function country(ctx) {
       onChange: value => setQuery(value), onSubmit: end, onCancel: end });
   } else {
     for (let i = 0; i < VISIBLE; i++) {
-      const row = plate(kit, `country-row-${i}`, 800, ROW_TOP + ROW_H / 2 + i * PITCH, INNER, ROW_H, (g, W, H) => {
+      const row = plate(kit, `country-row-${i}`, ROW_X, ROW_TOP + ROW_H / 2 + i * PITCH, ROW_W, ROW_H, (g, W, H) => {
         const c = shown[i]; if (!c) return;
         const on = c.code === params.code;
         if (on) { rr(g, 1, 1, W - 2, H - 2, 16); g.fillStyle = palette.selectedFill; g.fill(); }
         rr(g, 1, 1, W - 2, H - 2, 16); g.strokeStyle = on ? palette.highlight : palette.disabled; g.lineWidth = 2; g.stroke();
-        g.beginPath(); g.arc(34, H / 2, 9, 0, Math.PI * 2); g.strokeStyle = on ? palette.highlight : palette.text; g.stroke();
-        if (on) { g.beginPath(); g.arc(34, H / 2, 4.5, 0, Math.PI * 2); g.fillStyle = palette.highlight; g.fill(); }
-        T(g, c.name, 58, H / 2 + 7, { size: 20, color: palette.text, max: W - 58 - 24 });
+        g.beginPath(); g.arc(36, H / 2, 12, 0, Math.PI * 2); g.strokeStyle = on ? palette.highlight : palette.text; g.stroke();
+        if (on) { g.beginPath(); g.arc(36, H / 2, 6, 0, Math.PI * 2); g.fillStyle = palette.highlight; g.fill(); }
+        const { size, lines } = rowLines(c.name, W - 66 - 20);
+        const y0 = H / 2 + size * 0.36 - (lines.length - 1) * (size + 3) / 2;
+        lines.forEach((line, k) => T(g, line, 66, y0 + k * (size + 3), { size, color: palette.text, max: W - 66 - 16 }));
         // Edge fades say the list continues beyond the visible rows.
         const above = i === 0 && params.offset > 0, below = i === VISIBLE - 1 && params.offset < limit();
         if (above || below) scrollFadeMask(g, W, H, { x: 0, y: 0, w: W, h: H }, { axis: 'y', start: above, end: below, edge: 18 });
@@ -172,11 +185,11 @@ export function country(ctx) {
       });
       rows.push(row);
     }
-    empty = plate(kit, 'country-empty', 800, ROW_TOP + 60, INNER, 60, (g, W) =>
-      T(g, 'No countries found', W / 2, 36, { size: 20, color: palette.mutedText, align: 'center', max: W }));
+    empty = plate(kit, 'country-empty', ROW_X, ROW_TOP + 60, ROW_W, 60, (g, W) =>
+      T(g, 'No countries found', W / 2, 40, { size: 30, color: palette.mutedText, align: 'center', max: W }));
     const page = VISIBLE - 1;
-    arrows.push(homeV2Chevron({ kit, menu }, 'country-up', 764, ACTION_Y, 'up', true, () => scroll(-page)),
-      homeV2Chevron({ kit, menu }, 'country-down', 836, ACTION_Y, 'down', true, () => scroll(page)));
+    arrows.push(homeV2Chevron({ kit, menu }, 'country-up', CHEV_X, ROW_TOP + ROW_H / 2, 'up', true, () => scroll(-page)),
+      homeV2Chevron({ kit, menu }, 'country-down', CHEV_X, ROW_TOP + ROW_H / 2 + (VISIBLE - 1) * PITCH, 'down', true, () => scroll(page)));
     parts.push(...rows, empty, ...arrows);
   }
   function scroll(delta) {
@@ -194,7 +207,7 @@ export function country(ctx) {
   update();
 
   // Next (ob-next) replaces Continue: enabled while a known country is selected.
-  const ob = buildOnboarding(ctx, { step: 'country', canNext: Boolean(COUNTRIES.find(c => c.code === params.code)),
+  const ob = buildOnboardingNav(ctx, { step: 'country', canNext: Boolean(COUNTRIES.find(c => c.code === params.code)),
     onBack: () => { stopTyping(); nav.back(); },
     onNext: () => {
       if (!saveCountry(params.code)) return;

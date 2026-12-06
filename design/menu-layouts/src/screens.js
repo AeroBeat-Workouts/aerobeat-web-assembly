@@ -2,11 +2,13 @@
 // Layout is on the 1600x1000 design frame. The system strip sits bottom centre (y 930-990) and the
 // account chip top right; screens keep clear of both.
 import { C, SOFT, T, glyph, crown, crownBadge, coverDisc, coverRect, hairline, sunPill, toggle, wrapLines, rr, mat,
-  palette, buildOnboarding, onboardingPanel, onboardingButton, onboardingChoice, onboardingGeometry, firstRunOnly } from '@aerobeat/web-ui/menu-kit';
+  palette, buildOnboarding, onboardingPanel, onboardingButton, onboardingChoice, onboardingGeometry, firstRunOnly,
+  TEXT_MIN, BODY, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
 import { PLAYLISTS, LIBRARY, MUSIC, FRIENDS, state, isPaid, signedIn } from './data.js';
+import { buildOnboardingNav } from './onboarding-nav.js';
 import { cover } from './data.js';
 import { gameplay } from './gameplay.js';
-import { accountScreens } from './screens-account.js';
+import { accountScreens, fitSize, measureLines } from './screens-account.js';
 import { musicScreens } from './screens-music.js';
 import { discoveryScreens, discoveryPlaylists, discoveryState } from './screens-discovery.js';
 import { feedbackScreens } from './screens-feedback.js';
@@ -52,14 +54,20 @@ function setup(ctx) {
   const { kit, nav, state: st } = ctx;
   const known = st.account !== 'guest', geo = onboardingGeometry(ctx.menu);
   const panel = onboardingPanel(kit, 'ob-panel', null, { title: known ? `Welcome Back, ${st.handle.split('#')[0]}` : 'Welcome To AeroBeat', subtitle: 'How are you working out today?' });
-  const ob = buildOnboarding(ctx, { step: 'camera', canNext: Boolean(st.input),
+  const ob = buildOnboardingNav(ctx, { step: 'camera', canNext: Boolean(st.input),
     // Back exists only when re-choosing input after calibration (Settings > Input).
     onBack: st.input && st.calibrated ? () => nav.back() : null,
     onNext: () => { if (st.input) nav.go(st.input === 'vr' ? 'setup-vr' : 'setup-webcam'); } });
-  const tileW = (geo.w - 72) / 2, dx = tileW / 2 + 12, tiles = [];
+  // Two tiles inside the 24px inner padding, TARGET_GAP apart: side by side on wide frames,
+  // stacked on phones so each subtitle keeps its full copy at the legible size.
+  const tiles = [], stack = geo.narrow;
+  // Stacked: the band below the title (y 340) to the panel's inner edge (y 824) holds two 230 tiles.
+  const tileW = stack ? geo.w - 48 : (geo.w - 48 - TARGET_GAP) / 2, tileH = stack ? 230 : 360;
+  const at = i => stack ? [800, 340 + tileH / 2 + i * (tileH + TARGET_GAP)] : [800 + (i - 0.5) * (tileW + TARGET_GAP), 588];
   const choose = (input) => { st.input = input; for (const t of tiles) t.set({ selected: t.input === input }); ob.setCanNext(true); };
-  for (const [input, x, icon, label, sub] of [['webcam', 800 - dx, 'webcam', 'Webcam', 'Play with your camera'], ['vr', 800 + dx, 'headset', 'VR', 'Play in your headset']]) {
-    const tile = onboardingChoice(kit, `setup-${input}`, x, 588, tileW, 360, { icon, label, sub, selected: st.input === input, onSelect: () => choose(input) });
+  for (const [i, [input, icon, label, sub]] of [['webcam', 'webcam', 'Webcam', 'Play with your camera'], ['vr', 'headset', 'VR', 'Play in your headset']].entries()) {
+    const [x, y] = at(i);
+    const tile = onboardingChoice(kit, `setup-${input}`, x, y, tileW, tileH, { icon, label, sub, selected: st.input === input, onSelect: () => choose(input) });
     tile.input = input; tiles.push(tile);
   }
   return [panel, ...tiles, ...ob.parts];
@@ -70,14 +78,26 @@ function setupWebcam(ctx) {
   const step = params.step === 'torso' ? 'framing' : params.step ?? 'permission';
   const again = (step) => nav.go('setup-webcam', { ...params, step });
   const firstRun = firstRunOnly(params), geo = onboardingGeometry(ctx.menu);
-  const ok = step === 'framing-ok';
+  const ok = step === 'framing-ok', asking = step === 'permission' || step === 'blocked';
   const toTpose = () => { st.input = 'webcam'; nav.go('tpose', { then: params.from, thenParams: params.fromParams ?? {} }); };
-  const parts = [onboardingPanel(kit, 'ob-panel', null, { title: 'Webcam setup', subtitle: 'Upper body only · camera, framing, then a T-pose' })];
-  const preview = kit.add({ kind: 'plate', noMat: true, x: 800, y: 476, w: Math.min(560, geo.w - 48), h: 290, depth: 1.75, name: 'camera-preview', draw: (g, W, H) => {
-    if (step === 'permission' || step === 'blocked') {
-      glyph(g, 'webcam', W / 2, 90, 44, palette.text);
-      T(g, step === 'blocked' ? 'The camera is blocked' : 'AeroBeat needs your camera', W / 2, 190, { size: 24, align: 'center', color: palette.text, max: W - 40 });
-      T(g, step === 'blocked' ? 'Allow it in the address bar, then try again.' : 'Tracking stays local; recording is a separate opt-in.', W / 2, 226, { size: 18, weight: 400, align: 'center', color: palette.mutedText, max: W - 40 });
+  const inner = geo.w - 48, panelTop = geo.panelY - geo.panelH / 2, innerBottom = panelTop + geo.panelH - 24;
+  const parts = [onboardingPanel(kit, 'ob-panel', null, { title: 'Webcam setup', subtitle: asking ? 'Upper body only · camera, framing, then a T-pose' : 'Upper body only' })];
+  // Framing help first: its wrapped height decides how tall the camera picture can be.
+  const arm = (params.from === 'next-settings' || params.from === 'home-v2') ? nextOptionsState.oneHanded : st.prefs.options.oneHanded ? 'selected' : 'off';
+  const armHelp = arm === 'left' ? 'Left elbow and wrist required; right arm optional.' : arm === 'right' ? 'Right elbow and wrist required; left arm optional.' : 'One-handed: only the selected arm is required; the other arm is optional.';
+  const help = ['Show your nose/head, both shoulders, and playing elbows and wrists.', arm !== 'off' ? armHelp : 'Two-handed: keep both elbows and both wrists in view.', 'Knees are not tracked. Knee strikes become an overhead two-hand grab.']
+    .flatMap((text) => measureLines(text, inner - 48, { size: TEXT_MIN, weight: 400 }));
+  const helpH = help.length * 31 + 30, helpTop = innerBottom - helpH;
+  const pvTop = panelTop + 120, pvH = asking ? 260 : helpTop - 18 - pvTop;
+  const pvW = asking ? inner : Math.min(560, inner);
+  const preview = kit.add({ kind: 'plate', noMat: true, x: 800, y: asking ? 480 : pvTop + pvH / 2, w: pvW, h: pvH, depth: 1.75, name: 'camera-preview', draw: (g, W, H) => {
+    if (asking) {
+      glyph(g, 'webcam', W / 2, 62, 40, palette.text);
+      const title = step === 'blocked' ? 'The camera is blocked' : 'AeroBeat needs your camera';
+      const size = fitSize(title, W - 40, { sizes: [BODY, 34, 30, TEXT_MIN] });
+      T(g, title, W / 2, 152, { size, align: 'center', color: palette.text, max: W - 40 });
+      wrapLines(g, step === 'blocked' ? 'Allow it in the address bar, then try again.' : 'Tracking stays local; recording is a separate opt-in.', W - 40, { size: TEXT_MIN, weight: 400 }).slice(0, 2)
+        .forEach((line, i) => T(g, line, W / 2, 198 + i * 32, { size: TEXT_MIN, weight: 400, align: 'center', color: palette.mutedText, max: W - 40 }));
       return;
     }
     // Upper-body UI schematic, not theme content or a real camera/detection result.
@@ -95,30 +115,28 @@ function setupWebcam(ctx) {
     g.stroke(); g.restore();
     g.setLineDash([10, 8]); g.lineWidth = guideStroke; g.strokeStyle = ok ? '#3FDDB0' : C.sun; rr(g, guide.x, guide.y, guide.w, guide.h, 14); g.stroke(); g.setLineDash([]);
     // the status line sits on its own pill, below the camera picture
-    const msg = ok ? 'Upper body in view: starting T-pose' : 'Keep your head and arms inside the guide';
-    sunPill(g, msg, W / 2, H - 62, 17, { align: 'center', fill: ok ? '#BFF3E3' : C.sun });
+    const msg = ok ? 'In view: starting T-pose' : 'Keep head and arms in the guide';
+    sunPill(g, msg, W / 2, H - 62, TEXT_MIN, { align: 'center', fill: ok ? '#BFF3E3' : C.sun });
   } });
   parts.push(preview);
+  const btn = (name, label, onSelect, opts = {}) => onboardingButton(kit, name, 800, 680, 360, 75, label, onSelect,
+    { labelSize: fitSize(label, 360 - (opts.icon ? 76 : 24), { sizes: [BODY, 34, 30, TEXT_MIN] }), ...opts });
   if (step === 'permission') {
-    parts.push(onboardingButton(kit, 'allow-camera', 800, 700, 320, 64, 'Allow camera', () => again('framing'), { primary: true, icon: 'webcam' }));
+    parts.push(btn('allow-camera', 'Allow camera', () => again('framing'), { primary: true, icon: 'webcam' }));
     mockPill(kit, 800, 790, 'Camera blocked', () => again('blocked'));
   } else if (step === 'blocked') {
-    parts.push(onboardingButton(kit, 'camera-retry', 800, 700, 280, 64, 'Try again', () => again('permission')));
+    parts.push(btn('camera-retry', 'Try again', () => again('permission')));
   } else {
-    parts.push(kit.add({ kind: 'plate', noMat: true, x: 800, y: 712, w: geo.w - 48, h: 148, depth: 1.75, name: 'camera-framing-help', draw: (g, W, H) => {
+    parts.push(kit.add({ kind: 'plate', noMat: true, x: 800, y: helpTop + helpH / 2, w: inner, h: helpH, depth: 1.75, name: 'camera-framing-help', draw: (g, W, H) => {
       rr(g, 0, 0, W, H, 14); g.fillStyle = palette.rowFill; g.fill();
-      const arm = (params.from === 'next-settings' || params.from === 'home-v2') ? nextOptionsState.oneHanded : st.prefs.options.oneHanded ? 'selected' : 'off';
-      const armHelp = arm === 'left' ? 'Left elbow and wrist required; right arm optional.' : arm === 'right' ? 'Right elbow and wrist required; left arm optional.' : 'One-handed: only the selected arm is required; the other arm is optional.';
-      const lines = ['Show your nose/head, both shoulders, and playing elbows and wrists.', arm !== 'off' ? armHelp : 'Two-handed: keep both elbows and both wrists in view.', 'Knees are not tracked. Knee strikes become an overhead two-hand grab.']
-        .flatMap((text) => wrapLines(g, text, W - 48, { size: 18, weight: 400 })).slice(0, 6);
-      const y0 = H / 2 - (lines.length - 1) * 11 + 6;
-      lines.forEach((line, i) => T(g, line, W / 2, y0 + i * 22, { size: 18, weight: 400, align: 'center', color: palette.text, max: W - 40 }));
+      const y0 = H / 2 - (help.length - 1) * 31 / 2 + 9;
+      help.forEach((line, i) => T(g, line, W / 2, y0 + i * 31, { size: TEXT_MIN, weight: 400, align: 'center', color: palette.text, max: W - 40 }));
     } }));
     if (step === 'framing') mockPill(kit, 800, 760, 'Upper body in view', () => again('framing-ok'), 320);
     // Existing design: the T-pose starts on its own once the body is in view; Next is also live.
     if (ok) setTimeout(() => { if (nav.current === 'setup-webcam' && nav.params === params) toTpose(); }, 1600);
   }
-  if (!ctx.sharedBars) parts.push(...buildOnboarding(ctx, { step: firstRun ? 'camera' : null, canNext: ok, onBack: () => nav.back(), onNext: toTpose }).parts);
+  if (!ctx.sharedBars) parts.push(...buildOnboardingNav(ctx, { step: firstRun ? 'camera' : null, canNext: ok, onBack: () => nav.back(), onNext: toTpose }).parts);
   return parts;
 }
 function setupVr(ctx) {
@@ -129,7 +147,7 @@ function setupVr(ctx) {
       onSelect: () => (menu.xr.available ? menu.xr.enter().catch(() => {}) : nav.go('tpose')) }));
     demoAction({ kit, name: 'setup-vr-calibrate', label: 'Continue to calibration', onSelect: () => nav.go('tpose') });
   }
-  if (!ctx.sharedBars) parts.push(...buildOnboarding(ctx, { step: firstRunOnly(params) ? 'camera' : null, canNext: menu.xr.active, onBack: () => nav.back(), onNext: () => nav.go('tpose') }).parts);
+  if (!ctx.sharedBars) parts.push(...buildOnboardingNav(ctx, { step: firstRunOnly(params) ? 'camera' : null, canNext: menu.xr.active, onBack: () => nav.back(), onNext: () => nav.go('tpose') }).parts);
   return parts;
 }
 const setupVrScreen = { build: setupVr, strip: false, onboarding: firstRunOnly, onXr: ({ nav, menu }) => { if (menu.xr.active) nav.go('tpose', {}); } };
@@ -151,7 +169,7 @@ export function tpose(ctx) {
     if (firstRun) ob?.setCanNext(true);
     else nav.go(params.then, params.thenParams ?? {});
   } });
-  if (!ctx.sharedBars) ob = buildOnboarding(ctx, { step: firstRun ? 'calibrate' : null, canNext: false, onBack: () => nav.back(),
+  if (!ctx.sharedBars) ob = buildOnboardingNav(ctx, { step: firstRun ? 'calibrate' : null, canNext: false, onBack: () => nav.back(),
     onNext: () => (st.birthday || st.account !== 'guest' ? nav.home() : nav.go('age', { firstRun: true })), nextLabel: firstRun ? 'Next' : null });
   return [...calibration.parts, ...(ob?.parts ?? [])];
 }

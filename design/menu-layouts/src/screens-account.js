@@ -5,8 +5,10 @@
 // a setting that changes re-renders only its own part (`it.redraw()`), never the whole screen.
 // Text always sits on a mat or panel and always fits its part (`T(..., { max })`).
 import { C, SOFT, T, glyph, crown, hairline, sunPill, toggle, rr, wrapLines, coverRect, buildOnboarding,
-  onboardingPanel, onboardingButton, onboardingGeometry, setOnboardingEnabled, palette, homeV2Chevron, keyboard } from '@aerobeat/web-ui/menu-kit';
+  onboardingPanel, onboardingButton, onboardingGeometry, setOnboardingEnabled, palette, homeV2Chevron, keyboard,
+  FONT, TEXT_MIN, BODY, H3, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
 import { state, THEMES, FRIENDS, FEED, REACTIONS, REQUESTS, isPaid, signedIn } from './data.js';
+import { buildOnboardingNav } from './onboarding-nav.js';
 import { heading, mockPill } from './screens.js';
 import qrcode from './vendor/qrcode.js';
 import { demoAction } from './demo-picker.js';
@@ -42,6 +44,28 @@ function row(kit, x, y, w, { name, label, sub, value, on, locked, lockLabel, onS
     if (s) T(g, s, 28, H / 2 + 20, { size: 14, weight: 400, color: SOFT, max: W - 28 - right });
   } });
 }
+// Token-sized layout helpers for the centre-panel screens (VR legibility, Dec 6).
+let measureG = null;
+function measure() { return (measureG ??= document.createElement('canvas').getContext('2d')); }
+/** The largest token size in `sizes` whose single line fits `room` (else the smallest). */
+export function fitSize(text, room, { sizes = [BODY, 34, 30, TEXT_MIN], weight = 700 } = {}) {
+  const g = measure();
+  for (const size of sizes) { g.font = `${weight} ${size}px ${FONT}`; if (g.measureText(text).width <= room) return size; }
+  return sizes[sizes.length - 1];
+}
+/** Word-wrapped lines measured off-screen (layout decides heights before drawing). */
+export function measureLines(text, maxW, opts) { return wrapLines(measure(), text, maxW, opts); }
+/** A TARGET_MIN-tall onboarding button whose label uses the largest size that fits. */
+function obBtn(kit, name, x, y, w, label, onSelect, opts = {}) {
+  return onboardingButton(kit, name, x, y, w, TARGET_MIN, label, onSelect, { labelSize: fitSize(label, w - (opts.icon ? 76 : 24)), ...opts });
+}
+/** Centre-panel frame numbers: top edge, inner width (24px padding) and a half column. */
+function centre(menu) {
+  const geo = onboardingGeometry(menu), inner = geo.w - 48;
+  return { ...geo, top: geo.panelY - geo.panelH / 2, inner, half: (inner - TARGET_GAP) / 2 };
+}
+/** Legacy (non-Home v2) Back corner, clear of the 760-wide centre panel. */
+const panelBackCorner = (kit, nav, sub = null) => kit.add({ kind: 'pill', corner: true, x: 220, y: 830, w: 300, h: 120, label: 'Back', sub, icon: 'back', name: 'back', onSelect: () => nav.back() });
 /** Flips a boolean in `obj` and redraws only the selected row. */
 const flipRow = (obj, k) => (it) => { obj[k] = !obj[k]; it.redraw(); };
 
@@ -230,38 +254,47 @@ function signin({ kit, nav, menu, params }) {
   const status = params.status ?? 'waiting';
   const again = (patch) => nav.go('signin', { ...params, ...patch });
   const complete = () => nav.go('signin-done', { ...params });
-  let hosted = null;
   const hostedLabel = () => params.newAccount === true ? 'Continue to sign up' : 'Continue to sign in';
   demoAction({ kit, name: 'signin-account-path', label: params.newAccount === true ? 'Returning account' : 'New account',
     onSelect: () => again({ newAccount: params.newAccount !== true }) });
+  const geo = centre(menu), { top, inner, half } = geo;
+  const privacy = (x, y, w) => obBtn(kit, 'signin-privacy', x, y, w, 'Privacy policy', () => nav.go('privacy-policy', { from: 'signin', fromParams: params }));
   if (!vr) {
-    hosted = kit.add({ kind: 'pill', x: 800, y: 330, w: 420, h: 80, accent: true, icon: 'browser', label: hostedLabel(), name: 'signin-flat', onSelect: complete });
-    return [heading(kit, 800, 150, 'Sign in'), hosted,
-      kit.add({ kind: 'pill', x: 800, y: 440, w: 420, h: 64, label: 'Use a code instead', name: 'signin-code', onSelect: () => again({ vr: true }) }),
-      kit.add({ kind: 'pill', x: 800, y: 550, w: 420, h: 60, label: 'Privacy policy', name: 'signin-privacy', onSelect: () => nav.go('privacy-policy', { from: 'signin', fromParams: params }) }),
-      backCorner(kit, nav)];
+    const panel = onboardingPanel(kit, 'signin-panel', (g, W) => {
+      wrapLines(g, 'AeroBeat opens its sign-in page in your browser.', W - 80, { size: TEXT_MIN, weight: 400 }).slice(0, 2)
+        .forEach((line, i) => T(g, line, W / 2, 560 + i * 32, { size: TEXT_MIN, weight: 400, align: 'center', color: palette.mutedText, max: W - 80 }));
+    }, { title: 'Sign in', subtitle: 'Keep your athlete score, streak and friends.' });
+    const hosted = obBtn(kit, 'signin-flat', 800, top + 220, inner, hostedLabel(), complete, { primary: true, icon: 'browser' });
+    hosted.label = hostedLabel();
+    const code = obBtn(kit, 'signin-code', 800, top + 330, inner, 'Use a code instead', () => again({ vr: true }));
+    const policy = privacy(800, top + 440, inner);
+    return [panel, hosted, code, policy, panelBackCorner(kit, nav)];
   }
-  const code = 'K7QM';
-  const parts = [heading(kit, 800, 110, 'Sign in')];
-  parts.push(kit.add({ kind: 'panel', x: 800, y: 400, w: 820, h: 400, depth: 1.75, name: 'device-code', draw: (g, W) => {
-    const tw = W - 360;
-    T(g, 'On your phone or computer, go to', 40, 64, { size: 22, weight: 400, max: tw });
-    T(g, 'aerobeat-workouts.com/link', 40, 104, { size: 30, max: tw });
-    T(g, 'and enter', 40, 150, { size: 22, weight: 400, max: tw });
-    for (let k = 0; k < 4; k++) { rr(g, 40 + k * 96, 172, 84, 104, 16); g.fillStyle = status === 'expired' ? '#EEF2F4' : '#fff'; g.fill(); g.lineWidth = 2; g.strokeStyle = C.lagoon; g.stroke();
-      T(g, code[k], 82 + k * 96, 248, { size: 64, align: 'center', color: status === 'expired' ? SOFT : C.ink, max: 76 }); }
+  const code = 'K7QM', narrow = geo.narrow;
+  const bw = narrow ? 70 : 84, bh = narrow ? 90 : 104, q = narrow ? 160 : 200, boxY = 222;
+  const statusY = narrow ? boxY + q + 14 : boxY + bh + 18, row1 = narrow ? 485 : 470, row2 = narrow ? 585 : 570;
+  const parts = [onboardingPanel(kit, 'signin-panel', null, { title: 'Sign in' })];
+  parts.push(kit.add({ kind: 'plate', noMat: true, x: 800, y: top + 325, w: geo.w, h: 650, depth: 1.75, name: 'device-code', draw: (g, W) => {
+    const url = 'aerobeat-workouts.com/link';
+    T(g, 'On your phone or computer, go to', 40, 112, { size: TEXT_MIN, weight: 400, color: palette.text, max: W - 80 });
+    T(g, url, 40, 160, { size: fitSize(url, W - 80), color: palette.text, max: W - 80 });
+    T(g, 'and enter this code', 40, 202, { size: TEXT_MIN, weight: 400, color: palette.text, max: W - 80 });
+    for (let k = 0; k < 4; k++) {
+      rr(g, 40 + k * (bw + 12), boxY, bw, bh, 16); g.fillStyle = status === 'expired' ? '#EEF2F4' : '#fff'; g.fill(); g.lineWidth = 2; g.strokeStyle = C.lagoon; g.stroke();
+      T(g, code[k], 40 + k * (bw + 12) + bw / 2, boxY + bh / 2 + 22, { size: narrow ? 56 : 64, align: 'center', color: status === 'expired' ? SOFT : C.ink, max: bw - 8 });
+    }
     const msg = { waiting: 'Waiting for you to approve…', expired: 'This code expired. Get a new one.', done: 'Signed in' }[status];
-    if (status === 'waiting') sunPill(g, msg, 40, 312, 17); else T(g, msg, 40, 336, { size: 20, max: tw });
-    qr(g, `https://aerobeat-workouts.com/link?code=${code}`, W - 300, 60, 260);
-
+    if (status === 'waiting') sunPill(g, msg, 40, statusY, TEXT_MIN);
+    else T(g, msg, 40, statusY + 32, { size: TEXT_MIN, color: palette.text, max: W - 80 });
+    qr(g, `https://aerobeat-workouts.com/link?code=${code}`, W - 40 - q, boxY, q);
   } }));
-  parts.push(kit.add({ kind: 'pill', x: 640, y: 680, w: 360, h: 66, icon: 'browser', label: 'Open in browser', name: 'signin-open-browser',
-    onSelect: () => nav.go('leave-vr', { why: 'sign in', from: 'signin', fromParams: { ...params } }) }));
-  if (status === 'expired') parts.push(kit.add({ kind: 'pill', x: 1000, y: 680, w: 280, h: 66, accent: true, label: 'New code', name: 'signin-new-code', onSelect: () => again({ status: 'waiting' }) }));
-  parts.push(kit.add({ kind: 'pill', x: 800, y: 760, w: 360, h: 60, label: 'Privacy policy', name: 'signin-privacy', onSelect: () => nav.go('privacy-policy', { from: 'signin', fromParams: params }) }));
+  const left = 800 - half / 2 - TARGET_GAP / 2, right = 800 + half / 2 + TARGET_GAP / 2;
+  parts.push(obBtn(kit, 'signin-open-browser', left, top + row1, half, 'Open in browser', () => nav.go('leave-vr', { why: 'sign in', from: 'signin', fromParams: { ...params } }), narrow ? {} : { icon: 'browser' }));
+  parts.push(privacy(right, top + row1, half));
+  if (status === 'expired') parts.push(obBtn(kit, 'signin-new-code', 800, top + row2, half, 'New code', () => again({ status: 'waiting' }), { primary: true }));
   mockPill(kit, 1180, 860, 'Approved on phone', complete);
   mockPill(kit, 1180, 800, 'Code expires', () => again({ status: 'expired' }));
-  parts.push(backCorner(kit, nav));
+  parts.push(panelBackCorner(kit, nav));
   return parts;
 }
 function leaveVr({ kit, nav, params, menu }) {
@@ -307,27 +340,33 @@ function commitBirthday(nav, params) {
 }
 /** Under-13 signup stop, inside the onboarding centre panel (no step tracker: signup ended). */
 function under13Notice(ctx) {
-  const { kit, nav } = ctx;
+  const { kit, nav, menu } = ctx;
+  const { top, inner } = centre(menu);
   const leave = () => { const [id, p] = creationBack(); nav.go(id, p); };
   const panel = onboardingPanel(kit, 'ob-panel', (g, W) => {
-    const lines = wrapLines(g, 'You need to be 13 or older to have an AeroBeat account.', W - 80, { size: 30, weight: 700 });
-    lines.forEach((line, i) => T(g, line, W / 2, 210 + i * 40, { size: 30, align: 'center', color: palette.text, max: W - 80 }));
-    T(g, 'You can keep playing as a guest.', W / 2, 210 + lines.length * 40 + 24, { size: 20, weight: 400, align: 'center', color: palette.mutedText, max: W - 80 });
+    const lines = wrapLines(g, 'You need to be 13 or older to have an AeroBeat account.', W - 80, { size: H3, weight: 700 });
+    lines.forEach((line, i) => T(g, line, W / 2, 190 + i * 52, { size: H3, align: 'center', color: palette.text, max: W - 80 }));
+    const sub = wrapLines(g, 'You can keep playing as a guest.', W - 80, { size: 30, weight: 400 });
+    sub.forEach((line, i) => T(g, line, W / 2, 190 + lines.length * 52 + 30 + i * 40, { size: 30, weight: 400, align: 'center', color: palette.mutedText, max: W - 80 }));
   });
-  return [panel, onboardingButton(kit, 'age-guest-continue', 800, 640, 340, 64, 'Continue as guest', leave, { primary: true }),
-    ...buildOnboarding(ctx, { step: null, nextLabel: null, onBack: () => nav.back() }).parts];
+  return [panel, obBtn(kit, 'age-guest-continue', 800, top + 500, Math.min(inner, 420), 'Continue as guest', leave, { primary: true }),
+    ...buildOnboardingNav(ctx, { step: null, nextLabel: null, onBack: () => nav.back() }).parts];
 }
 /** Signup Birthday step: pickers and the inline confirmation live in the onboarding centre panel. */
 function signupBirthday(ctx) {
   const { kit, nav, params, menu } = ctx;
-  const { narrow } = onboardingGeometry(menu), confirming = Boolean(params.confirm);
+  const { narrow, inner, top } = centre(menu), confirming = Boolean(params.confirm);
   const parts = [onboardingPanel(kit, 'ob-panel', null, { title: "When's your birthday?" })];
-  // Month / Year / Day: equal 260px values, chevrons just inside them, ±10 years outside Year.
-  // Narrow (600) keeps the ±10 buttons 24px inside the coloured fill.
-  const ROWS = { month: 345, year: 445, day: 545 }, CHEV = 130 + 14 + 22, TEN_W = narrow ? 70 : 110;
-  const TEN = CHEV + 22 + 14 + TEN_W / 2;
-  const value = (name, text) => kit.add({ kind: 'plate', noMat: true, name, x: 800, y: ROWS[name], w: 260, h: 80, depth: 1.7,
-    draw: (g, W, H) => { rr(g, 0, 0, W, H, 16); g.fillStyle = palette.rowFill; g.fill(); T(g, text(), W / 2, H / 2 + 12, { size: 34, align: 'center', color: palette.text, max: W - 24 }); } });
+  // Month / Year / Day: equal 260px values with TARGET_MIN chevrons TARGET_GAP outside them.
+  // Wide: ±10 years sit outside the Year chevrons on the same row. Narrow (600) has no room for
+  // that, so ±10 get their own row under Year (still left/right of the Year chevrons).
+  const VALUE_W = 260, CHEV = VALUE_W / 2 + TARGET_GAP + TARGET_MIN / 2;
+  const ROWS = narrow ? { month: top + 120, year: top + 220, ten: top + 320, day: top + 420, card: top + 500, actions: top + 588 }
+    : { month: top + 132, year: top + 232, ten: top + 232, day: top + 332, card: top + 432, actions: top + 547 };
+  const TEN_W = narrow ? 150 : inner / 2 - CHEV - TARGET_MIN / 2 - TARGET_GAP - 4;
+  const TEN = narrow ? inner / 2 - TEN_W / 2 : CHEV + TARGET_MIN / 2 + TARGET_GAP + TEN_W / 2;
+  const value = (name, text) => kit.add({ kind: 'plate', noMat: true, name, x: 800, y: ROWS[name], w: VALUE_W, h: TARGET_MIN, depth: 1.7,
+    draw: (g, W, H) => { rr(g, 0, 0, W, H, 16); g.fillStyle = palette.rowFill; g.fill(); T(g, text(), W / 2, H / 2 + 13, { size: BODY, align: 'center', color: palette.text, max: W - 24 }); } });
   const month = value('month', () => MONTHS[params.m]), year = value('year', () => String(params.y)), day = value('day', () => String(params.d));
   const adjustDay = () => { const before = params.d; clampDay(params); if (before !== params.d) day.redraw(); };
   const setM = (d) => () => { params.m = (params.m + d + 12) % 12; month.redraw(); adjustDay(); };
@@ -335,30 +374,34 @@ function signupBirthday(ctx) {
   const setD = (d) => () => { params.d = (params.d - 1 + d + daysInMonth(params.m, params.y)) % daysInMonth(params.m, params.y) + 1; day.redraw(); };
   const chev = (name, row, dir, fn) => homeV2Chevron({ kit, menu }, name, dir === 'left' ? 800 - CHEV : 800 + CHEV, ROWS[row], dir, confirming, fn);
   const ten = (name, dir, label, fn) => {
-    const it = kit.add({ kind: 'plate', noMat: true, name, x: 800 + dir * TEN, y: ROWS.year, w: TEN_W, h: 56, depth: 1.69,
+    const size = fitSize(label, TEN_W - 16, { sizes: [BODY, 30, TEXT_MIN] });
+    const it = kit.add({ kind: 'plate', noMat: true, name, x: 800 + dir * TEN, y: ROWS.ten, w: TEN_W, h: TARGET_MIN, depth: 1.69,
       draw: (g, W, H, item) => { rr(g, 0, 0, W, H, 16); g.fillStyle = palette.rowFill; g.fill();
-        T(g, label, W / 2, H / 2 + 7, { size: 18, align: 'center', color: item.disabled ? palette.disabled : palette.text, max: W - 16 }); },
+        T(g, label, W / 2, H / 2 + size * 0.36, { size, align: 'center', color: item.disabled ? palette.disabled : palette.text, max: W - 16 }); },
       onSelect: () => { if (!it.disabled) fn(); } });
     setOnboardingEnabled(kit, it, !confirming);
     return it;
   };
   parts.push(chev('month-prev', 'month', 'left', setM(-1)), month, chev('month-next', 'month', 'right', setM(1)),
-    ten('year-dec', -1, '-10 y', setY(-10)), chev('year-prev', 'year', 'left', setY(-1)), year,
-    chev('year-next', 'year', 'right', setY(1)), ten('year-inc', 1, '+10 y', setY(10)),
+    ten('year-dec', -1, '−10', setY(-10)), chev('year-prev', 'year', 'left', setY(-1)), year,
+    chev('year-next', 'year', 'right', setY(1)), ten('year-inc', 1, '+10', setY(10)),
     chev('day-prev', 'day', 'left', setD(-1)), day, chev('day-next', 'day', 'right', setD(1)));
   if (confirming) {
-    const w = narrow ? 552 : 640;
-    parts.push(kit.add({ kind: 'plate', noMat: true, name: 'age-confirm-card', x: 800, y: 650, w, h: 64, depth: 1.7,
+    const prompt = birthdayPrompt(params), room = inner - 32;
+    const size = fitSize(prompt, room, { sizes: [BODY, 30, TEXT_MIN] }), weight = measureFits(prompt, room, size, 700) ? 700 : 400;
+    const half = (inner - TARGET_GAP) / 2;
+    parts.push(kit.add({ kind: 'plate', noMat: true, name: 'age-confirm-card', x: 800, y: ROWS.card, w: inner, h: narrow ? 52 : 64, depth: 1.7,
       draw: (g, W, H) => { rr(g, 0, 0, W, H, 16); g.fillStyle = palette.selectedFill; g.fill();
-        T(g, birthdayPrompt(params), W / 2, H / 2 + 8, { size: narrow ? 21 : 24, align: 'center', color: palette.text, max: W - 48 }); } }),
-      onboardingButton(kit, 'age-change', 800 - 120, 745, 220, 60, 'Change', () => nav.go('age', { ...params, confirm: false })),
-      onboardingButton(kit, 'age-yes', 800 + 120, 745, 220, 60, 'Yes', () => commitBirthday(nav, params), { primary: true }));
+        T(g, prompt, W / 2, H / 2 + size * 0.36, { size, weight, align: 'center', color: palette.text, max: W - 24 }); } }),
+      obBtn(kit, 'age-change', 800 - half / 2 - TARGET_GAP / 2, ROWS.actions, half, 'Change', () => nav.go('age', { ...params, confirm: false })),
+      obBtn(kit, 'age-yes', 800 + half / 2 + TARGET_GAP / 2, ROWS.actions, half, 'Yes', () => commitBirthday(nav, params), { primary: true }));
   }
   // A date is always set, so Next is enabled except while the inline confirmation is open.
-  parts.push(...buildOnboarding(ctx, { step: 'birthday', canNext: !confirming, onBack: () => nav.back(),
+  parts.push(...buildOnboardingNav(ctx, { step: 'birthday', canNext: !confirming, onBack: () => nav.back(),
     onNext: () => nav.go('age', { ...params, confirm: true }) }).parts);
   return parts;
 }
+function measureFits(text, room, size, weight) { const g = measure(); g.font = `${weight} ${size}px ${FONT}`; return g.measureText(text).width <= room; }
 function age(ctx) {
   const { kit, nav, params } = ctx;
   params.m ??= state.birthday?.m ?? 4; params.y ??= state.birthday?.y ?? 1994;
@@ -405,54 +448,68 @@ function age(ctx) {
 // demonstration only, not production moderation; Speak and Quest typing also use canned values.
 const SUGGEST = ['tidal_fox', 'glass_kite', 'sunny_wave', 'blue_otter_7'];
 const REFUSED = "That handle isn't allowed; please choose another";
-function handle({ kit, nav, params, menu }) {
+// Text entry (flat): the kit's shared query entry (ctx.textEntry), a hidden DOM input focused by
+// tapping the drawn field, like Search and Country. VR: Keyboard (Quest system keyboard) and Speak.
+let handleTyping = null;
+function stopHandleTyping() { handleTyping?.(); handleTyping = null; }
+function handle(ctx) {
+  const { kit, nav, params, menu, textEntry } = ctx;
   const vr = menu.xr.active || params.vr;
+  stopHandleTyping();
   params.name ??= '';
   const valid = () => /^[A-Za-z0-9_]{3,16}$/.test(params.name);
-  const parts = [heading(kit, 800, 100, 'Pick a handle', 'Friends see you as name#4821. 3–16 letters, digits or _.')];
-  const field = kit.add({ kind: 'panel', x: 800, y: 210, w: 560, h: 80, depth: 1.75, name: 'handle-field', draw: (g, W, H) => {
-    const tw = T(g, '#4821', W - 28, H / 2 + 10, { size: 26, weight: 400, align: 'right', color: SOFT, max: 90 });
-    T(g, params.name || 'Type, speak or pick one', 28, H / 2 + 10, { size: 30, weight: params.name ? 700 : 400, color: params.name ? C.ink : SOFT, max: W - 70 - tw });
+  const { top, inner, half } = centre(menu);
+  const panel = onboardingPanel(kit, 'ob-panel', null, { title: 'Pick a handle', subtitle: 'Friends see you as name#4821. 3–16 letters, digits or _.' });
+  const field = kit.add({ kind: 'plate', noMat: true, x: 800, y: top + 205, w: inner, h: TARGET_MIN + 5, depth: 1.7, name: 'handle-field', draw: (g, W, H) => {
+    rr(g, 1, 1, W - 2, H - 2, 16); g.fillStyle = palette.rowFill; g.fill();
+    g.strokeStyle = handleTyping ? palette.highlight : palette.mutedText; g.lineWidth = 2; g.stroke();
+    const tw = T(g, '#4821', W - 24, H / 2 + 11, { size: 30, weight: 400, align: 'right', color: palette.mutedText, max: 100 });
+    const nw = T(g, params.name || (vr ? 'Type, speak or pick one' : 'Tap to type, or pick one'), 24, H / 2 + 13,
+      { size: params.name ? BODY : TEXT_MIN, weight: params.name ? 700 : 400, color: params.name ? palette.text : palette.mutedText, max: W - 72 - tw });
+    if (handleTyping) { g.fillStyle = palette.highlight; g.fillRect(24 + (params.name ? nw : 0) + 3, H / 2 - 16, 3, 32); }
+  }, onSelect: vr ? undefined : () => {
+    stopHandleTyping();
+    const end = () => { handleTyping = null; if (field.alive && !field.removing) field.redraw(); };
+    handleTyping = textEntry.requestQuery({ value: params.name, label: 'Handle', maxLength: 16,
+      onChange: (value) => { if (field.alive && !field.removing) setName(value.replace(/\s+/g, '_')); }, onSubmit: end, onCancel: end });
+    field.redraw();
   } });
   // Birthday is collected later, so do not infer a new athlete's age from the previous account.
   const statusText = () => params.err ?? (params.heard ? `Heard: “${params.heard}”` : '');
-  const status = kit.add({ kind: 'panel', x: 800, y: 282, w: 760, h: 44, depth: 1.75, name: 'handle-status', draw: (g, W, H) =>
-    T(g, statusText(), W / 2, H / 2 + 6, { size: 17, weight: params.err ? 700 : 400, align: 'center', color: params.err ? '#B3261E' : C.ink, max: W - 40 }) });
+  const status = kit.add({ kind: 'plate', noMat: true, x: 800, y: top + 272, w: inner, h: 40, depth: 1.7, name: 'handle-status', draw: (g, W, H) =>
+    T(g, statusText(), W / 2, H / 2 + 9, { size: TEXT_MIN, weight: params.err ? 700 : 400, align: 'center', color: params.err ? '#B3261E' : palette.text, max: W - 24 }) });
   status.hidden = !statusText();
-  const save = kit.add({ kind: 'pill', x: 800, y: 710, w: 300, h: 66, accent: valid(), disabled: !valid(), label: 'Save handle', name: 'handle-save', onSelect: () => {
+  const third = (inner - 2 * TARGET_GAP) / 3, actionsY = top + 547;
+  const saveW = vr ? third : half, saveX = 800 + inner / 2 - saveW / 2;
+  const save = obBtn(kit, 'handle-save', saveX, actionsY, saveW, 'Save handle', () => {
     if (/bad|rude/i.test(params.name)) setName(params.name, { err: REFUSED });
-    else { state.handle = params.name + '#4821'; state.chrome.rebuild(); nav.go('avatar', { from: params.from, fromParams: params.fromParams }); }
-  } });
+    else { stopHandleTyping(); state.handle = params.name + '#4821'; state.chrome.rebuild(); nav.go('avatar', { from: params.from, fromParams: params.fromParams }); }
+  }, { primary: true, enabled: valid() });
   function setName(name, { err = null, heard = null } = {}) {
     params.name = name.slice(0, 16); params.err = err; params.heard = heard;
     field.redraw(); status.redraw(); status.hidden = !statusText();
-    save.set({ accent: valid(), disabled: !valid() });
+    setOnboardingEnabled(kit, save, valid());
   }
-  parts.push(field, status);
-  SUGGEST.forEach((s, i) => parts.push(kit.add({ kind: 'pill', x: 470 + i * 220, y: 355, w: 200, h: 52, label: s, size: 18, name: 'suggest-' + i, onSelect: () => setName(s) })));
-  // dictation (mock): the athlete says "glass kite"; spaces become underscores
-  const speak = (x, y, w) => kit.add({ kind: 'pill', x, y, w, h: 60, icon: 'mic', label: 'Speak', size: 20, name: 'handle-mic',
-    onSelect: () => { const heard = 'glass kite'; setName(heard.trim().replace(/\s+/g, '_'), { heard }); } });
-  if (vr) {
-    parts.push(kit.add({ kind: 'pill', x: 800, y: 470, w: 420, h: 66, label: 'Type with Quest keyboard', size: 20, name: 'handle-system-keyboard',
-      onSelect: () => setName('tidal_fox') }));
-    parts.push(speak(800, 560, 240));
-  } else {
-    parts.push(...keyboard(kit, { x: 800, y: 440, onKey: (k) => setName(k === 'back' ? params.name.slice(0, -1) : params.name + k) }));
-    parts.push(speak(1250, 440, 180));
-  }
+  const parts = [panel, field, status];
+  // Suggestions: a 2×2 grid of TARGET_MIN buttons, TARGET_GAP apart.
+  SUGGEST.forEach((s, i) => parts.push(obBtn(kit, 'suggest-' + i, 800 + (i % 2 ? 1 : -1) * (half + TARGET_GAP) / 2, top + 347 + Math.floor(i / 2) * (TARGET_MIN + TARGET_GAP), half, s, () => setName(s))));
+  // dictation (canned): the athlete says "glass kite"; spaces become underscores
+  const speak = (x, w) => obBtn(kit, 'handle-mic', x, actionsY, w, 'Speak', () => { const heard = 'glass kite'; setName(heard.trim().replace(/\s+/g, '_'), { heard }); }, { icon: 'mic' });
+  const left = 800 - inner / 2;
+  if (vr) parts.push(obBtn(kit, 'handle-system-keyboard', left + third / 2, actionsY, third, 'Keyboard', () => setName('tidal_fox')), speak(800, third));
+  else parts.push(speak(left + half / 2, half));
   parts.push(save);
   mockPill(kit, 1250, 860, 'Handle refused', () => setName('rude_word', { err: REFUSED }));
-  parts.push(backCorner(kit, nav, 'Keep playing as a guest'));
+  parts.push(...buildOnboardingNav(ctx, { step: null, nextLabel: null, onBack: () => { stopHandleTyping(); nav.back(); } }).parts);
   return parts;
 }
 
 // New account, step 2: premade placeholder art only. No photo, upload, or generated-image path.
 const AVATARS = [
-  ['pets', 'Pets', [['cat', 'Aqua cat'], ['dog', 'Lagoon pup']]],
-  ['icons', 'Icons', [['bolt', 'Energy bolt'], ['star', 'Sun star']]],
-  ['shapes', 'Shapes', [['orb', 'Glass orb'], ['diamond', 'Aqua gem']]],
-  ['nature', 'Nature', [['leaf', 'Fresh leaf'], ['flower', 'Sun bloom']]],
+  ['pets', 'Pets', [['cat', 'Cat'], ['dog', 'Pup']]],
+  ['icons', 'Icons', [['bolt', 'Bolt'], ['star', 'Star']]],
+  ['shapes', 'Shapes', [['orb', 'Orb'], ['diamond', 'Gem']]],
+  ['nature', 'Nature', [['leaf', 'Leaf'], ['flower', 'Bloom']]],
 ];
 function avatarArt(g, id, x, y) {
   g.save(); g.translate(x, y); g.fillStyle = C.lagoon; g.strokeStyle = C.ink; g.lineWidth = 3;
@@ -479,23 +536,36 @@ export function drawMockAvatar(g, cx, cy, r, avatar = state.avatar) {
   avatarArt(g, avatar, 0, 0);
   g.restore();
 }
-function avatar({ kit, nav, params }) {
+function avatar(ctx) {
+  const { kit, nav, params, menu } = ctx;
   params.avatar ??= 'cat';
-  const parts = [heading(kit, 800, 110, 'Pick an avatar', 'Choose your AeroBeat avatar')];
+  const { top, inner } = centre(menu);
+  const parts = [onboardingPanel(kit, 'ob-panel', null, { title: 'Pick an avatar' })];
   const choices = new Map();
+  // Four category columns, two tiles each; columns TARGET_GAP apart inside the 24px padding.
+  const colW = (inner - 3 * TARGET_GAP) / 4, tileH = 150;
   AVATARS.forEach(([category, label, options], col) => {
-    const x = 380 + col * 280;
-    parts.push(note(kit, x, 230, 230, label, { name: 'avatar-category-' + category, weight: 700 }));
-    options.forEach(([id, label], i) => {
-      const it = kit.add({ kind: 'panel', x, y: 370 + i * 190, w: 230, h: 160, depth: 1.8, name: 'avatar-' + id, accent: params.avatar === id,
-        draw: (g, W) => { avatarArt(g, id, W / 2, 62); T(g, label, W / 2, 133, { size: 20, align: 'center', max: W - 36 }); },
-        onSelect: () => { const previous = params.avatar; params.avatar = id; choices.get(previous)?.set({ accent: false }); it.set({ accent: true }); } });
+    const x = 800 - inner / 2 + colW / 2 + col * (colW + TARGET_GAP);
+    const size = fitSize(label, colW - 8, { sizes: [30, TEXT_MIN] });
+    parts.push(kit.add({ kind: 'plate', noMat: true, x, y: top + 112, w: colW, h: 44, depth: 1.7, name: 'avatar-category-' + category,
+      draw: (g, W, H) => T(g, label, W / 2, H / 2 + size * 0.36, { size, align: 'center', color: palette.mutedText, max: W - 4 }) }));
+    options.forEach(([id, name], i) => {
+      const it = kit.add({ kind: 'plate', noMat: true, x, y: top + 214 + i * (tileH + TARGET_GAP), w: colW, h: tileH, depth: 1.7, name: 'avatar-' + id, selected: params.avatar === id,
+        draw: (g, W, H, item) => {
+          rr(g, 0, 0, W, H, 18); g.fillStyle = item.selected ? palette.selectedFill : palette.rowFill; g.fill();
+          if (item.selected) { rr(g, 1.5, 1.5, W - 3, H - 3, 17); g.strokeStyle = palette.highlight; g.lineWidth = 3; g.stroke(); }
+          avatarArt(g, id, W / 2, 58);
+          T(g, name, W / 2, H - 20, { size: fitSize(name, W - 16, { sizes: [30, TEXT_MIN] }), align: 'center', color: palette.text, max: W - 12 });
+        },
+        onSelect: () => { const previous = params.avatar; params.avatar = id; choices.get(previous)?.set({ selected: false, accent: false }); it.set({ selected: true, accent: true }); } });
+      it.accent = params.avatar === id;
       choices.set(id, it); parts.push(it);
     });
   });
-  parts.push(kit.add({ kind: 'pill', x: 800, y: 730, w: 300, h: 70, accent: true, label: 'Continue', name: 'avatar-continue', onSelect: () => {
+  parts.push(obBtn(kit, 'avatar-continue', 800, top + 567, Math.min(inner, 360), 'Continue', () => {
     state.avatar = params.avatar; state.chrome.rebuild(); nav.go('age', { from: params.from, fromParams: params.fromParams });
-  } }), backCorner(kit, nav, 'Keep playing as a guest'));
+  }, { primary: true }));
+  parts.push(...buildOnboardingNav(ctx, { step: null, nextLabel: null, onBack: () => nav.back() }).parts);
   return parts;
 }
 
@@ -688,8 +758,9 @@ export const accountScreens = {
   age: { build: age, strip: false, onboarding: (p) => !p.edit, back: (p) => p.edit ? ['account', {}] : p.firstRun && !p.result ? ['tpose', {}] : creationBack() },
   // Signup only: Birthday → Country → Multiplayer Options.
   country: { build: country, strip: false, onboarding: true, back: (p) => ['age', p.ageParams || {}], onXr: ({ nav }) => { nav.params.typing = false; nav.refresh(); } },
-  handle: { build: handle, strip: false, back: creationBack, onXr: ({ nav }) => nav.refresh() },
-  avatar: { build: avatar, strip: false, back: creationBack },
+  // Signup Handle/Avatar use the onboarding shell (centre panel + Back bar, no step tracker).
+  handle: { build: handle, strip: false, onboarding: true, back: creationBack, onXr: ({ nav }) => nav.refresh() },
+  avatar: { build: avatar, strip: false, onboarding: true, back: creationBack },
   upgrade: { build: upgrade, back: to('home') },
   'upgrade-done': { build: upgradeDone, back: to('home') },
   manage: { build: manage, back: to('account') },

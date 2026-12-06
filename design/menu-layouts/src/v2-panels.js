@@ -2,9 +2,10 @@
 // 00:30). Built only from shared-kit parts and the approved VR legibility tokens: text >= 22 design
 // px (body 28, titles 38), selectable targets >= 75x75 with >= 25 px spacing. No services.
 import { FONT, rr, glyph, wrapLines, palette, part, rowBackground, text, clipped, disableTarget, isNarrow, NARROW,
-  TEXT_MIN, BODY, H2, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
+  TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
 
-export const SIZE = Object.freeze({ title: H2, body: BODY, small: TEXT_MIN, target: TARGET_MIN, gap: TARGET_GAP, inner: 24 });
+// Derrick 00:40: text >= 25, body 38, section/nav labels 40, panel titles 45 (kit TEXT_MIN/BODY/H3/H2).
+export const SIZE = Object.freeze({ title: H2, section: H3, body: BODY, small: TEXT_MIN, target: TARGET_MIN, gap: TARGET_GAP, inner: 24 });
 /** The shared panel band between the Home v2 bars (650 tall, centred at y523). */
 export const BAND = Object.freeze({ top: 198, bottom: 848 });
 /** Optional sub-page strip at the top of the band; panels then start at BODY_TOP. */
@@ -87,7 +88,7 @@ export function subPageStrip(ctx, { id, tabs, selected, onSelect }) {
   const w = (inner - TARGET_GAP * (tabs.length - 1)) / tabs.length;
   const out = [part(kit, `${id}-strip`, 800, y, width, STRIP.h, undefined, undefined, { v2Centre: true })];
   tabs.forEach(({ key, label, short }, i) => out.push(btn(kit, `${id}-tab-${key}`, 800 - inner / 2 + w / 2 + i * (w + TARGET_GAP), y, w, TARGET_MIN,
-    narrow ? short : label, () => onSelect(key), { state: () => ({ selected: key === selected }), size: narrow ? TEXT_MIN : BODY })));
+    narrow ? short : label, () => onSelect(key), { state: () => ({ selected: key === selected }), size: narrow ? TEXT_MIN : H3 })));
   return out;
 }
 /** Panel heading: a 38px title plus an optional 22px subtitle line. */

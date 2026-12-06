@@ -1,0 +1,202 @@
+// VR legibility lint + continuous-framing sweep for the Home v2 review (Derrick/C4 Dec 6 00:30–00:47).
+// Used by e2e.mjs (--home-v2-only) and runnable alone for fast layout iteration:
+//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/legibility.mjs [--screens a,b] [--viewports 390x844,1600x1000] [--lint-only|--frame-only] [--shot DIR]
+// Lint (design px on the 1600×1000 / 40° frame): every drawn text >= TEXT_MIN, every live selectable
+// target >= TARGET_MIN in both axes, and >= TARGET_GAP between adjacent targets. Text sizes come from
+// the real canvas fillText font × its transform × the part's world scale, recorded by an init hook.
+// Framing: every active part's corners lie inside the viewport, the large panels do not overlap and
+// a narrow single centre panel spans >= 90% of the viewport width. Fixtures only choose states.
+export const TEXT_MIN = 25, TARGET_MIN = 75, TARGET_GAP = 25;
+
+/** Record the effective font size of every fillText per canvas (chains any existing wrapper). */
+export async function installLegibilityHooks(page) {
+  await page.addInitScript(() => {
+    window.__mlTextSize = new WeakMap();
+    const fillText = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+      const px = Number(/(\d+(?:\.\d+)?)px/.exec(this.font)?.[1] ?? 0), t = this.getTransform();
+      const rows = window.__mlTextSize.get(this.canvas) ?? [];
+      rows.push({ text: String(text), px, k: Math.sqrt(Math.abs(t.a * t.d - t.b * t.c)) });
+      window.__mlTextSize.set(this.canvas, rows);
+      return fillText.call(this, text, ...args);
+    };
+  });
+}
+
+// Parts that never define legibility/framing: the review Demo picker, premium tip overlay.
+const IGNORE = '^(demo-|premium-)';
+
+/** Current-screen lint. Returns { screen, texts, targets, gaps } with offending entries only. */
+export function lint(page) {
+  return page.evaluate(([TEXT_MIN, TARGET_MIN, TARGET_GAP, IGNORE]) => {
+    const ml = window.__ml, menu = ml.menu, ignore = new RegExp(IGNORE);
+    const live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.want === 1 && !ignore.test(i.key ?? ''));
+    const scaleOf = i => i.root.getLocalScale().x / i.px;
+    const texts = []; let seen = 0;
+    for (const i of live) {
+      if (!i.canvas) continue;
+      const S = i.canvas.width / (i.plateSize?.[0] ?? i.w), s = scaleOf(i);
+      for (const r of window.__mlTextSize?.get(i.canvas) ?? []) {
+        if (!/[\p{L}\p{N}]/u.test(r.text)) continue; // icons/emoji glyphs are not text
+        seen++;
+        const size = r.px * r.k / S * s;
+        if (size < TEXT_MIN - 0.3) texts.push({ part: i.key, text: r.text.slice(0, 40), size: Math.round(size * 10) / 10 });
+      }
+    }
+    const rect = i => {
+      const p = menu.designProject(i.base), s = scaleOf(i), w = i.w * s, h = (i.h ?? i.w) * s;
+      return { key: i.key, l: p.x - w / 2, r: p.x + w / 2, t: p.y - h / 2, b: p.y + h / 2, w, h };
+    };
+    const hands = menu.hands.targets;
+    const sel = live.filter(i => i.target && !i.disabled && !hands.find(t => t.name === i.id)?.disabled && i.key !== 'v2-tooltip').map(rect);
+    const targets = sel.filter(r => r.w < TARGET_MIN - 0.5 || r.h < TARGET_MIN - 0.5).map(r => ({ part: r.key, w: Math.round(r.w), h: Math.round(r.h) }));
+    const gaps = [];
+    for (let a = 0; a < sel.length; a++) for (let b = a + 1; b < sel.length; b++) {
+      const A = sel[a], B = sel[b];
+      const gx = Math.max(B.l - A.r, A.l - B.r), gy = Math.max(B.t - A.b, A.t - B.b);
+      // Adjacent = their extents overlap on one axis; diagonal neighbours count by distance.
+      const gap = gx < 0 && gy < 0 ? Math.max(gx, gy) : gx < 0 ? gy : gy < 0 ? gx : Math.hypot(gx, gy);
+      if (gap < TARGET_GAP - 0.5) gaps.push({ a: A.key, b: B.key, gap: Math.round(gap * 10) / 10 });
+    }
+    return { screen: window.__screen, seen, live: live.length, sel: sel.length, texts, targets, gaps };
+  }, [TEXT_MIN, TARGET_MIN, TARGET_GAP, IGNORE]);
+}
+export const lintClean = r => r.seen > 0 && !r.texts.length && !r.targets.length && !r.gaps.length;
+export const lintSummary = r => JSON.stringify({ texts: r.texts.slice(0, 6), targets: r.targets.slice(0, 6), gaps: r.gaps.slice(0, 6), n: [r.texts.length, r.targets.length, r.gaps.length], seen: r.seen, sel: r.sel });
+
+/** Current-screen framing on the real camera. Flat: CSS px of the viewport; XR: the design frame. */
+export function frame(page) {
+  return page.evaluate(() => {
+    const ml = window.__ml, menu = ml.menu, xr = menu.xr.active;
+    if (!xr) ml.framing.snap();
+    const rects = ml.framing.rects();
+    const W = xr ? 1600 : innerWidth, H = xr ? 1000 : innerHeight;
+    // Flat: the camera is a pure fov zoom about the design centre; read the actual fov back.
+    const cam = menu.context.camera.camera, TAN = menu.context.pxAt(1) * 500;
+    const half = xr ? 500 : 500 * Math.tan(cam.fov * Math.PI / 360) / TAN, k = xr ? 1 : (H / 2) / half;
+    const toScreen = r => ({ ...r, l: W / 2 + (r.left - 800) * k, r: W / 2 + (r.right - 800) * k, t: H / 2 + (r.top - 500) * k, b: H / 2 + (r.bottom - 500) * k });
+    const all = rects.map(toScreen);
+    const outside = all.filter(r => r.l < -0.5 || r.t < -0.5 || r.r > W + 0.5 || r.b > H + 0.5)
+      .map(r => ({ part: r.key, l: Math.round(r.l), t: Math.round(r.t), r: Math.round(r.r), b: Math.round(r.b) }));
+    // Large panels (the panel set): drawn extents without glass padding must not overlap.
+    const pad = 12 * k;
+    const panels = all.filter(r => r.kind === 'panel' && (r.right - r.left) >= 300 && (r.bottom - r.top) >= 300)
+      .map(r => ({ key: r.key, l: r.l + pad, r: r.r - pad, t: r.t + pad, b: r.b - pad, gl: r.l, gr: r.r }));
+    const overlaps = [];
+    for (let a = 0; a < panels.length; a++) for (let b = a + 1; b < panels.length; b++) {
+      const A = panels[a], B = panels[b];
+      const ix = Math.min(A.r, B.r) - Math.max(A.l, B.l), iy = Math.min(A.b, B.b) - Math.max(A.t, B.t);
+      const contains = (P, Q) => P.l <= Q.l + 1 && P.r >= Q.r - 1 && P.t <= Q.t + 1 && P.b >= Q.b - 1;
+      if (ix > 0.5 && iy > 0.5 && !contains(A, B) && !contains(B, A)) overlaps.push([A.key, B.key]);
+    }
+    // Wherever the kit builds its narrow single-panel composition (isNarrow; NARROW.breakpoint 0.6 since
+    // producer 18d996b), that panel must fill >= 90% of the viewport width.
+    const narrow = !xr && ml.isNarrow();
+    const widest = panels.reduce((m, p) => Math.max(m, (p.gr - p.gl) / W), 0);
+    return { screen: window.__screen, xr, narrow, W, H, half: Math.round(half), parts: all.length, panels: panels.map(p => p.key), outside, overlaps, widest: Math.round(widest * 1000) / 1000 };
+  });
+}
+export const frameClean = f => f.parts > 0 && !f.outside.length && !f.overlaps.length && (!f.narrow || f.widest >= 0.9);
+
+// --- Fixtures: state selection only (the e2e journeys prove native input). -------------------------
+const v2 = (patch = {}) => `Object.assign(window.__ml.homeV2State, { navOption: 'a', view: 'three-rows', narrow: 'tabs', panel: 'home', tab: 'workouts', community: 'friends', friends: 'mixed', feed: 'ready', friendsOffset: 0, activityOffset: 0, rowOffsets: [0, 0, 0], firstRow: 0 }, ${JSON.stringify(patch)});`;
+const go = (screen, params = {}) => `window.__ml.nav.go(${JSON.stringify(screen)}, ${JSON.stringify(params)});`;
+const st = (patch) => `Object.assign(window.__ml.state, { outOfFrame: false }, ${JSON.stringify(patch)}); window.__ml.state.chrome?.rebuild();`;
+const endRun = `if (['play','pause','pause-calibration','between','confirm'].includes(window.__ml.nav.current)) window.__ml.nav.go('results', { played: 0, quit: true });`;
+const settings = { from: 'home-v2', fromParams: { panel: 'settings' } };
+const signedIn = { account: 'free', input: 'webcam', calibrated: true, age: 'adult', birthday: { y: 1994, m: 4, d: 1 }, country: { code: 'US', name: 'United States' } };
+const firstRun = { account: 'guest', input: null, calibrated: false, birthday: null, age: null, country: null };
+const preview = { id: 'search-1', from: 'home-v2', fromParams: { panel: 'search' } };
+export const FIXTURES = {
+  home: endRun + st(signedIn) + v2() + go('home-v2', { panel: 'home' }),
+  'home-nav-b': endRun + st(signedIn) + v2({ navOption: 'b' }) + go('home-v2', { panel: 'home' }),
+  'theme-free': endRun + st({ ...signedIn, account: 'guest' }) + v2({ panel: 'settings' }) + go('home-v2-theme', { selected: 'winter-holidays', ...settings }),
+  'home-activity': endRun + st(signedIn) + v2({ community: 'activity' }) + go('home-v2', { panel: 'home' }),
+  'home-stats': endRun + st(signedIn) + v2({ tab: 'stats' }) + go('home-v2', { panel: 'home' }),
+  'home-community': endRun + st(signedIn) + v2({ tab: 'community' }) + go('home-v2', { panel: 'home' }),
+  library: endRun + st(signedIn) + v2({ panel: 'library' }) + go('home-v2', { panel: 'library' }),
+  search: endRun + st(signedIn) + v2({ panel: 'search' }) + go('home-v2', { panel: 'search' }),
+  preview: endRun + st({ ...signedIn, account: 'premium', input: 'vr' }) + v2({ panel: 'search' }) + go('home-v2-preview', preview),
+  'preview-free': endRun + st({ ...signedIn, input: 'vr' }) + v2({ panel: 'search' }) + go('home-v2-preview', preview),
+  'preview-modifiers': endRun + st({ ...signedIn, account: 'premium', input: 'vr' }) + v2({ panel: 'search' }) + `window.__ml.previewV2State.narrowTab = 'modifiers';` + go('home-v2-preview', preview),
+  theme: endRun + st(signedIn) + v2({ panel: 'settings' }) + go('home-v2-theme', { selected: 'winter-holidays', ...settings }),
+  settings: endRun + st(signedIn) + v2({ panel: 'settings' }) + go('home-v2', { panel: 'settings' }),
+  audio: endRun + st(signedIn) + v2({ panel: 'settings' }) + go('home-v2-audio', settings),
+  achievements: endRun + st(signedIn) + v2({ panel: 'settings' }) + go('home-v2-achievements', { achievementId: 'first-steps', from: 'home-v2', fromParams: { panel: 'home' } }),
+  recalibrate: endRun + st(signedIn) + v2({ panel: 'settings' }) + go('home-v2-calibration', settings),
+  'settings-multiplayer': endRun + st(signedIn) + v2({ panel: 'settings' }) + go('settings-multiplayer', settings),
+  'settings-safety': endRun + st(signedIn) + v2({ panel: 'settings' }) + go('settings-safety', settings),
+  'settings-data': endRun + st(signedIn) + v2({ panel: 'settings' }) + go('settings-data', settings),
+  'safety-confirm': endRun + st(signedIn) + v2({ panel: 'settings' }) + go('safety-confirm', { action: 'block', handle: 'sam#4821', fromParams: { panel: 'settings' } }),
+  'data-delete': endRun + st(signedIn) + v2({ panel: 'settings' }) + go('account-data-delete', { confirm: true, fromParams: { panel: 'settings' } }),
+  recordings: endRun + st({ ...signedIn, account: 'premium' }) + `window.__ml.resetRecordingsV2();` + go('home-v2-recordings', {}),
+  pause: endRun + st({ ...signedIn, account: 'premium', input: 'vr' }) + `window.__mlStart('daily', true); window.__ml.nav.go('pause', {});`,
+  between: endRun + st({ ...signedIn, account: 'premium', input: 'vr' }) + `window.__mlBetweenV2({ phase: 'loading', progress: 0.62, hold: true });`,
+  'between-error': endRun + st({ ...signedIn, account: 'premium', input: 'vr' }) + `window.__mlBetweenV2({ phase: 'error' });`,
+  confirm: endRun + st({ ...signedIn, account: 'premium', input: 'vr' }) + `window.__mlStart('daily', true); window.__ml.nav.go('confirm', { title: 'Exit this workout?', body: 'You go to Results. Songs you did not play are not counted.', yes: 'Exit', onYes: () => {}, onNo: () => {} });`,
+  // First-run ceremony (onboarding shell) and signup.
+  'ob-choice': endRun + st(firstRun) + go('setup', {}),
+  'ob-camera': endRun + st({ ...firstRun, input: 'webcam' }) + go('setup-webcam', {}),
+  'ob-framing': endRun + st({ ...firstRun, input: 'webcam' }) + go('setup-webcam', { step: 'framing' }),
+  'ob-vr': endRun + st({ ...firstRun, input: 'vr' }) + go('setup-vr', {}),
+  'ob-calibrate': endRun + st({ ...firstRun, input: 'webcam' }) + go('tpose', {}),
+  'ob-birthday': endRun + st({ ...firstRun, input: 'webcam', calibrated: true }) + go('age', { m: 4, d: 1, y: 1994, firstRun: true }),
+  'ob-birthday-confirm': endRun + st({ ...firstRun, input: 'webcam', calibrated: true }) + go('age', { m: 4, d: 1, y: 1994, firstRun: true, confirm: true }),
+  'ob-under13': endRun + st({ ...firstRun, input: 'webcam', calibrated: true }) + go('age', { result: 'under13' }),
+  'ob-country': endRun + st({ ...firstRun, input: 'webcam', calibrated: true, age: 'adult', birthday: { y: 1994, m: 4, d: 1 } }) + go('country', { ageParams: { m: 4, d: 1, y: 1994 }, firstRun: true }),
+  'ob-multiplayer': endRun + st({ ...firstRun, input: 'webcam', calibrated: true, age: 'adult', birthday: { y: 1994, m: 4, d: 1 } }) + go('multiplayer-options', { ageParams: { m: 4, d: 1, y: 1994 }, firstRun: true }),
+  'ob-ready': endRun + st({ ...firstRun, input: 'webcam', calibrated: true, age: 'adult', birthday: { y: 1994, m: 4, d: 1 } }) + go('multiplayer-options', { ready: true, ageParams: { m: 4, d: 1, y: 1994 }, firstRun: true }),
+  signin: endRun + st({ account: 'guest', input: 'webcam', calibrated: true }) + go('signin', { from: 'home-v2', fromParams: { panel: 'home' } }),
+  'signin-code': endRun + st({ account: 'guest', input: 'webcam', calibrated: true }) + go('signin', { vr: true, from: 'home-v2', fromParams: { panel: 'home' } }),
+  handle: endRun + st({ account: 'free', input: 'webcam', calibrated: true, age: 'adult' }) + go('handle', { name: 'tidal_fox', newAccount: true }),
+  avatar: endRun + st({ account: 'free', input: 'webcam', calibrated: true, age: 'adult' }) + go('avatar', { avatar: 'leaf', newAccount: true }),
+};
+/** The approved legibility scope (the e2e lint fails on any of these). */
+export const LINT_SCREENS = Object.keys(FIXTURES);
+/** Framing sweep screens: Home, Search, Preview, Theme, Settings, Pause, Between and every ceremony screen. */
+export const SWEEP_SCREENS = ['home', 'home-nav-b', 'search', 'preview', 'theme', 'settings', 'pause', 'between',
+  'ob-choice', 'ob-camera', 'ob-framing', 'ob-vr', 'ob-calibrate', 'ob-birthday', 'ob-under13', 'ob-country', 'ob-multiplayer', 'ob-ready', 'signin', 'handle', 'avatar'];
+export const SWEEP_VIEWPORTS = [
+  ...Array.from({ length: 11 }, (_, i) => ({ width: 320 + i * 160, height: 900 })),
+  ...[[390, 844], [360, 780], [430, 932], [768, 1024], [1024, 768], [1280, 800], [900, 900], [1366, 768], [1600, 1000], [2560, 1080]].map(([width, height]) => ({ width, height, named: true })),
+];
+
+/** Apply a fixture synchronously (geometry, targets and canvases are built inside nav.go). */
+export async function showFixture(page, name) {
+  const js = FIXTURES[name];
+  if (!js) throw new Error(`Unknown legibility fixture: ${name}`);
+  await page.evaluate(js => { window.__ml.kit.hideTip?.(); (0, eval)(js); }, js);
+}
+
+// ---- Standalone runner -------------------------------------------------------------------------
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const { serve, pw, GPU_ARGS } = await import('../../components/serve.mjs');
+  const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
+  const screens = opt('--screens')?.split(',') ?? LINT_SCREENS;
+  const viewports = opt('--viewports')?.split(',').map(v => { const [width, height] = v.split('x').map(Number); return { width, height }; }) ?? [{ width: 1600, height: 1000 }, { width: 390, height: 844 }];
+  if (opt('--shot')) (await import('node:fs')).mkdirSync(opt('--shot'), { recursive: true });
+  const { server, url } = await serve();
+  const browser = await pw.chromium.launch({ args: GPU_ARGS });
+  let bad = 0;
+  try {
+    const context = await browser.newContext({ viewport: viewports[0] });
+    const page = await context.newPage();
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await installLegibilityHooks(page);
+    await page.goto(url.replace('/components/', '/menu-layouts/') + '?review=home-v2&screen=home-v2&e2e=1');
+    await page.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
+    for (const vp of viewports) {
+      await page.setViewportSize(vp); await page.waitForTimeout(300);
+      for (const s of screens) {
+        await showFixture(page, s); await page.waitForTimeout(80);
+        const l = await lint(page), f = await frame(page);
+        const okL = argv.includes('--frame-only') || lintClean(l), okF = argv.includes('--lint-only') || frameClean(f);
+        if (!okL || !okF) bad++;
+        if (opt('--shot')) { await page.waitForTimeout(700); await page.screenshot({ path: `${opt('--shot')}/${s}-${vp.width}x${vp.height}.png` }); }
+        console.log(`${okL && okF ? 'ok  ' : 'FAIL'} ${vp.width}x${vp.height} ${s} (${l.screen})${okL ? '' : ' lint ' + lintSummary(l)}${okF ? '' : ' frame ' + JSON.stringify({ outside: f.outside.slice(0, 4), overlaps: f.overlaps, widest: f.widest, half: f.half })}`);
+      }
+    }
+    if (errors.length) { bad++; console.log('page errors', errors.slice(0, 5)); }
+  } finally { await browser.close(); server.close(); }
+  process.exit(bad ? 1 : 0);
+}

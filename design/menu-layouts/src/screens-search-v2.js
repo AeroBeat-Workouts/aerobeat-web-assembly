@@ -1,7 +1,8 @@
 // Home v2 Search: Filters (left), Results (centre), Details (right). Review-local
 // fake catalogue only; no search, bookmark or playlist service is called.
-import { FONT, T, rr, glyph, coverRect, wrapLines, palette, fillPanel, hoverTip, panelSwitcher, NARROW, text, part,
-  homeV2Chevron, disableTarget as setDisabled, movingPart, scrollMotion, attachScrollTicker } from '@aerobeat/web-ui/menu-kit';
+import { FONT, T, rr, glyph, coverRect, wrapLines, palette, fillPanel, hoverTip, panelSwitcher, NARROW, text, part, INNER,
+  homeV2Chevron, disableTarget as setDisabled, movingPart, scrollMotion, attachScrollTicker,
+  TEXT_MIN, BODY, H2, H3, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
 import { state, cover, PLAYLISTS } from './data.js';
 
 const TOP = 198, BOTTOM = 848; // Shared Home v2 panel band (650 tall, centred at y523).
@@ -103,7 +104,13 @@ function fit(g, s, max, size, weight = 700) {
   }
   g.restore(); return t;
 }
-const divider = (g, y, W) => { g.fillStyle = palette.divider; g.fillRect(24, y, W - 48, 1.5); };
+let measureCtx = null;
+function measure(s, size, weight = 700) {
+  measureCtx ??= document.createElement('canvas').getContext('2d');
+  measureCtx.font = `${weight} ${size}px ${FONT}`; return measureCtx.measureText(String(s)).width;
+}
+// Legibility grid (design px): 75 targets, 25 between them, 24 coloured-inner padding.
+const PAD = INNER, GAP = TARGET_GAP, HIT = TARGET_MIN, PITCH = HIT + GAP;
 const panel = (kit, name, x, w, draw) => part(kit, name, x, (TOP + BOTTOM) / 2, w, BOTTOM - TOP, draw);
 const plate = (kit, name, x, y, w, h, draw, onSelect, extra = {}) =>
   part(kit, name, x, y, w, h, draw, onSelect, { kind: 'plate', noMat: true, depth: 1.7, ...extra });
@@ -177,72 +184,99 @@ function filtersChanged() {
   views.detail?.update();
 }
 
+// ---- Geometry ----------------------------------------------------------------------------------
+/** Wide three-panel layout across the 1600 frame (20 between panels). Narrow: one 600 panel. */
+const WIDE = { filters: { x: 255, w: 470 }, results: { x: 800, w: 580 }, detail: { x: 1345, w: 470 } };
+const ROW0 = TOP + PAD; // First content row top (222).
+const mid = top => top + HIT / 2;
+
 // ---- Left: Filters ----------------------------------------------------------------------------
-// Width 360 beside Results; 600 alone on narrow phones (same 24px coloured-inner padding).
-function filters(ctx, x, width = 360) {
-  const { kit, menu } = ctx, inner = width - 48, left = x - inner / 2, out = [];
-  const segW = inner / SOURCES.length, tabPitch = (inner - 48) / (TABS.length - 1);
+// Sources (one row), six labelled tabs (3×2), then the radio list with its chevrons in the right column.
+function filters(ctx, x, width) {
+  const { kit, menu } = ctx, inner = width - PAD * 2, left = x - inner / 2, out = [];
+  const tabsTop = ROW0 + PITCH, listTop = tabsTop + 2 * PITCH; // 322, 522
   const owner = panel(kit, 'search-filters', x, width, (g, W) => {
-    rr(g, 24, 24, W - 48, 40, 20); g.fillStyle = palette.rowFill; g.fill();
-    divider(g, 140, W); divider(g, 566, W);
+    g.fillStyle = palette.divider; g.fillRect(PAD, listTop - TOP - GAP / 2 - 0.75, W - PAD * 2, 1.5);
   });
   out.push(owner);
-  const segments = SOURCES.map(([key, label], i) => plate(kit, `search-source-${key}`, x + (i - (SOURCES.length - 1) / 2) * segW, 242, segW, 40, (g, W, H) => {
-    const on = searchV2State.source === key;
-    if (on) { rr(g, 3, 3, W - 6, H - 6, 17); g.fillStyle = palette.text; g.fill(); }
-    text(g, label, W / 2, H / 2 + 5, { size: 15, align: 'center', color: on ? palette.panelFill : palette.text, max: W - 12 });
-  }, () => {
-    searchV2State.source = key;
-    if (searchV2State.tag && !SEARCH_TAGS.some(t => t.label === searchV2State.tag && (key === 'all' || t.source === key))) searchV2State.tag = null;
-    segments.forEach(s => s.redraw()); views.filters.update(false); filtersChanged();
-  }, { depth: 1.69 }));
+  // Source segments: widths follow their labels, all >= 75 with 25 between.
+  const natural = SOURCES.map(([, label]) => measure(label, TEXT_MIN));
+  const avail = inner - GAP * (SOURCES.length - 1);
+  let extra = (avail - natural.reduce((a, b) => a + b, 0)) / SOURCES.length;
+  const floor = natural.filter(w => w + extra < HIT);
+  if (floor.length) extra = (avail - HIT * floor.length - natural.filter(w => w + extra >= HIT).reduce((a, b) => a + b, 0)) / (SOURCES.length - floor.length);
+  const segW = natural.map(w => Math.max(HIT, w + extra));
+  let cursor = left;
+  const segments = SOURCES.map(([key, label], i) => {
+    const sx = cursor + segW[i] / 2; cursor += segW[i] + GAP;
+    return plate(kit, `search-source-${key}`, sx, mid(ROW0), segW[i], HIT, (g, W, H) => {
+      const on = searchV2State.source === key;
+      rr(g, 1, 1, W - 2, H - 2, H / 2);
+      if (on) { g.fillStyle = palette.text; g.fill(); } else { g.fillStyle = palette.rowFill; g.fill(); }
+      text(g, label, W / 2, H / 2 + TEXT_MIN * 0.36, { size: TEXT_MIN, align: 'center', color: on ? palette.panelFill : palette.text, max: W - 8 });
+    }, () => {
+      searchV2State.source = key;
+      if (searchV2State.tag && !SEARCH_TAGS.some(t => t.label === searchV2State.tag && (key === 'all' || t.source === key))) searchV2State.tag = null;
+      segments.forEach(s => s.redraw()); views.filters.update(false); filtersChanged();
+    }, { depth: 1.69 });
+  });
   out.push(...segments);
+  // Tabs: icon over label, three per row.
+  const tabW = (inner - GAP * 2) / 3;
   const tabs = TABS.map(([key, label], i) => {
-    const tab = plate(kit, `search-tab-${key}`, left + 24 + i * tabPitch, 302, 48, 48, (g, W, H) => {
-      const on = searchV2State.tab === key;
-      if (on) { rr(g, 1, 1, W - 2, H - 2, 14); g.fillStyle = palette.selectedFill; g.fill(); }
-      tabIcon(g, key, W / 2, H / 2, on ? palette.highlight : palette.text);
+    const tab = plate(kit, `search-tab-${key}`, left + tabW / 2 + (i % 3) * (tabW + GAP), mid(tabsTop + Math.floor(i / 3) * PITCH), tabW, HIT, (g, W, H) => {
+      const on = searchV2State.tab === key, ink = on ? palette.highlight : palette.text;
+      rr(g, 1, 1, W - 2, H - 2, 16);
+      if (on) { g.fillStyle = palette.selectedFill; g.fill(); } else { g.strokeStyle = palette.divider; g.lineWidth = 2; g.stroke(); }
+      tabIcon(g, key, W / 2, 24, ink);
+      text(g, label, W / 2, H - 12, { size: TEXT_MIN, align: 'center', color: ink, max: W - 8 });
     }, () => setTab(key), { depth: 1.69 });
-    hoverTip(kit, tab, label, { width: 160, height: 52 });
+    hoverTip(kit, tab, label, { width: 220, height: HIT });
     return tab;
   });
   out.push(...tabs);
-  const title = plate(kit, 'search-filter-title', x, 360, inner, 28, (g) =>
-    text(g, TABS.find(t => t[0] === searchV2State.tab)[1].toUpperCase(), 0, 20, { size: 15, color: palette.mutedText, max: inner }));
   const placeholder = { artist: 'Search artists', creator: 'Search creators', search: 'Playlists or songs' };
-  const field = plate(kit, 'search-field', x, 410, inner, 56, (g, W, H, it) => {
+  const FIELD = 32;
+  const field = plate(kit, 'search-field', x, mid(listTop), inner, HIT, (g, W, H, it) => {
     const focused = Boolean(cancel) && typingField === it;
-    rr(g, 1, 1, W - 2, H - 2, 16); g.fillStyle = palette.rowFill; g.fill();
+    rr(g, 1, 1, W - 2, H - 2, 18); g.fillStyle = palette.rowFill; g.fill();
     g.strokeStyle = focused ? palette.highlight : palette.mutedText; g.lineWidth = 2; g.stroke();
-    glyph(g, 'search', 28, H / 2, 9, palette.mutedText);
+    glyph(g, 'search', 32, H / 2, 11, palette.mutedText);
     const q = searchV2State.query[searchV2State.tab] ?? '';
-    const shown = q ? fit(g, q, W - 76, 18) : placeholder[searchV2State.tab] ?? '';
-    const w = text(g, shown, 48, H / 2 + 6, { size: 18, weight: q ? 700 : 400, color: q ? palette.text : palette.mutedText, max: W - 72 });
-    if (focused) { g.fillStyle = palette.highlight; g.fillRect(48 + (q ? w : 0) + 2, H / 2 - 11, 2, 22); }
+    const shown = q ? fit(g, q, W - 84, FIELD) : placeholder[searchV2State.tab] ?? '';
+    const w = text(g, shown, 60, H / 2 + FIELD * 0.36, { size: FIELD, weight: q ? 700 : 400, color: q ? palette.text : palette.mutedText, max: W - 80 });
+    if (focused) { g.fillStyle = palette.highlight; g.fillRect(60 + (q ? w : 0) + 2, H / 2 - 16, 2, 32); }
   }, () => startTyping(ctx, field), { depth: 1.69, hidden: !FIELD_TABS.has(searchV2State.tab) });
   setDisabled(menu, field, field.hidden);
-  const hint = plate(kit, 'search-hint', x, 482, inner, 40, (g) =>
-    text(g, 'Matches playlist and song names.', 0, 24, { size: 15, weight: 400, color: palette.mutedText, max: inner }), undefined, { hidden: searchV2State.tab !== 'search' });
+  const hintW = inner - PITCH;
+  const hint = plate(kit, 'search-hint', left + hintW / 2, mid(listTop + PITCH), hintW, HIT, (g, W) =>
+    wrapLines(g, 'Matches playlist and song names.', W, { size: TEXT_MIN, weight: 400 }).slice(0, 2)
+      .forEach((line, i) => text(g, line, 0, 30 + i * 34, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W })),
+  undefined, { hidden: searchV2State.tab !== 'search' });
   views.field = field;
-  out.push(title, field, hint);
+  out.push(field, hint);
 
-  const viewport = { x: left, y: 382, w: inner, h: 374 };
+  // Radio rows: 75 tall, 25 apart; three visible (two under the text field).
+  const rowW = inner - PITCH, rowX = left + rowW / 2;
+  const viewport = { x: left, y: listTop, w: rowW, h: 3 * HIT + 2 * GAP };
   let items = searchV2FilterItems();
-  const visible = () => FIELD_TABS.has(searchV2State.tab) ? 4 : 5;
+  const visible = () => FIELD_TABS.has(searchV2State.tab) ? 2 : 3;
   const rows = [], places = [];
   const list = motion(menu, owner, () => Math.max(0, items.length - visible()), n => { searchV2State.filterOffset = n; },
-    (value, busy) => places.forEach((place, i) => place(x, viewport.y + 34 + (i - value) * 76, busy, i >= items.length)));
+    (value, busy) => places.forEach((place, i) => place(rowX, viewport.y + HIT / 2 + (i - value) * PITCH, busy, i >= items.length)));
   for (let i = 0; i < POOL_ROWS; i++) {
-    const row = plate(kit, `search-radio-${i}`, x, viewport.y + 34 + i * 76, inner, 68, (g, W, H) => {
+    const row = plate(kit, `search-radio-${i}`, rowX, viewport.y + HIT / 2 + i * PITCH, rowW, HIT, (g, W, H) => {
       const item = items[i]; if (!item) return;
       const key = searchV2State.tab === 'search' ? undefined : searchV2State[searchV2State.tab];
       const on = item.key === key, ink = on ? palette.text : palette.disabled;
-      rr(g, 1, 1, W - 2, H - 2, 16); g.strokeStyle = ink; g.lineWidth = 2; g.stroke();
-      g.beginPath(); g.arc(34, H / 2, 9, 0, Math.PI * 2); g.stroke();
-      if (on) { g.beginPath(); g.arc(34, H / 2, 4.5, 0, Math.PI * 2); g.fillStyle = palette.text; g.fill(); }
-      const subW = item.sub ? 76 : 0;
-      text(g, fit(g, item.label, W - 78 - subW, 17), 54, H / 2 + 6, { size: 17, max: W - 78 - subW });
-      if (item.sub) text(g, item.sub, W - 24, H / 2 + 5, { size: 13, weight: 400, color: palette.mutedText, align: 'right', max: subW - 6 });
+      rr(g, 1, 1, W - 2, H - 2, 18); g.strokeStyle = ink; g.lineWidth = 2; g.stroke();
+      g.beginPath(); g.arc(36, H / 2, 11, 0, Math.PI * 2); g.stroke();
+      if (on) { g.beginPath(); g.arc(36, H / 2, 5.5, 0, Math.PI * 2); g.fillStyle = palette.text; g.fill(); }
+      const max = W - 64 - 16;
+      if (item.sub) {
+        text(g, fit(g, item.label, max, 28), 64, 32, { size: 28, max });
+        text(g, item.sub, 64, 63, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max });
+      } else text(g, fit(g, item.label, max, 30), 64, H / 2 + 11, { size: 30, max });
     }, () => {
       const item = items[i]; if (!item || searchV2State.tab === 'search') return;
       searchV2State[searchV2State.tab] = item.key;
@@ -252,12 +286,14 @@ function filters(ctx, x, width = 360) {
     rows.push(row); places.push(mover(menu, row, viewport));
   }
   out.push(...rows);
-  list.arrows = [homeV2Chevron(ctx, 'search-filter-up', x - 36, 794, 'up', false, () => list.move(-1)),
-    homeV2Chevron(ctx, 'search-filter-down', x + 36, 794, 'down', false, () => list.move(1))];
+  // Chevrons share the right column beside the bottom two rows (both list heights end at 797).
+  const chevX = left + inner - HIT / 2, bottom = viewport.y + viewport.h;
+  list.arrows = [homeV2Chevron(ctx, 'search-filter-up', chevX, bottom - PITCH - HIT / 2, 'up', false, () => list.move(-1)),
+    homeV2Chevron(ctx, 'search-filter-down', chevX, bottom - HIT / 2, 'down', false, () => list.move(1))];
   out.push(...list.arrows);
   views.filters = { update(reset) {
-    const field = FIELD_TABS.has(searchV2State.tab);
-    viewport.y = field ? 452 : 382; viewport.h = field ? 304 : 374;
+    const withField = FIELD_TABS.has(searchV2State.tab);
+    viewport.y = withField ? listTop + PITCH : listTop; viewport.h = withField ? 2 * HIT + GAP : 3 * HIT + 2 * GAP;
     items = searchV2FilterItems();
     list.reset(reset ? 0 : searchV2State.filterOffset);
     rows.forEach((r, k) => { if (k < items.length && !r.hidden) r.redraw(); });
@@ -266,7 +302,7 @@ function filters(ctx, x, width = 360) {
     if (searchV2State.tab === key) return;
     stopTyping();
     searchV2State.tab = key;
-    tabs.forEach(t => t.redraw()); title.redraw();
+    tabs.forEach(t => t.redraw());
     field.hidden = !FIELD_TABS.has(key); setDisabled(menu, field, field.hidden); field.redraw();
     hint.hidden = key !== 'search';
     views.filters.update(true);
@@ -276,39 +312,40 @@ function filters(ctx, x, width = 360) {
 }
 
 // ---- Centre: Results ----------------------------------------------------------------------------
+// Header (title, count, chevrons) then four 100px rows, 25 apart.
 function resultsPanel(ctx, x, width, narrow) {
-  const { kit, menu, nav } = ctx, inner = width - 48, out = [];
-  const owner = panel(kit, 'search-results', x, width, (g, W) => divider(g, 574, W));
-  const header = plate(kit, 'search-results-header', x, 238, inner, 32, (g, W) => {
-    text(g, 'Results', 0, 24, { size: 24, max: W * 0.4 });
+  const { kit, menu, nav } = ctx, inner = width - PAD * 2, left = x - inner / 2, out = [];
+  const owner = panel(kit, 'search-results', x, width);
+  const headW = inner - 2 * PITCH;
+  const header = plate(kit, 'search-results-header', left + headW / 2, ROW0 + 40, headW, 80, (g, W) => {
+    text(g, 'Results', 0, 40, { size: H2, max: W });
     const n = results.length;
-    text(g, `${n} workout${n === 1 ? '' : 's'} · Most popular first`, W, 23, { size: 15, weight: 400, color: palette.mutedText, align: 'right', max: W * 0.58 });
+    text(g, `${n} workout${n === 1 ? '' : 's'} · Popular first`, 0, 72, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W });
   });
-  const empty = plate(kit, 'search-results-empty', x, 470, inner, 110, (g, W) => {
-    text(g, 'No workouts found', W / 2, 44, { size: 22, align: 'center', max: W });
-    text(g, 'Try a different filter or search.', W / 2, 80, { size: 16, weight: 400, color: palette.mutedText, align: 'center', max: W });
+  const ROW_H = 100, ROW_P = ROW_H + GAP, VISIBLE = 4;
+  const viewport = { x: left, y: ROW0 + PITCH, w: inner, h: VISIBLE * ROW_H + (VISIBLE - 1) * GAP };
+  const empty = plate(kit, 'search-results-empty', x, viewport.y + 120, inner, 130, (g, W) => {
+    text(g, 'No workouts found', W / 2, 50, { size: H3, align: 'center', max: W });
+    text(g, 'Try a different filter or search.', W / 2, 100, { size: TEXT_MIN, weight: 400, color: palette.mutedText, align: 'center', max: W });
   }, undefined, { hidden: results.length > 0 });
   out.push(owner, header, empty);
-  const viewport = { x: x - inner / 2, y: 270, w: inner, h: 494 };
   const rows = [], places = [];
-  // Five 88px rows fit the viewport exactly; overflow scrolls by one row.
-  const list = motion(menu, owner, () => Math.max(0, results.length - 5), n => { searchV2State.resultsOffset = n; },
-    (value, busy) => places.forEach((place, i) => place(x, viewport.y + 47 + (i - value) * 100, busy, searchV2State.typing || i >= results.length)));
+  const list = motion(menu, owner, () => Math.max(0, results.length - VISIBLE), n => { searchV2State.resultsOffset = n; },
+    (value, busy) => places.forEach((place, i) => place(x, viewport.y + ROW_H / 2 + (i - value) * ROW_P, busy, searchV2State.typing || i >= results.length)));
   for (let i = 0; i < SEARCH_CATALOG.length; i++) {
-    const row = plate(kit, `search-result-${i}`, x, viewport.y + 47 + i * 100, inner, 88, (g, W, H) => {
+    const row = plate(kit, `search-result-${i}`, x, viewport.y + ROW_H / 2 + i * ROW_P, inner, ROW_H, (g, W, H) => {
       const p = results[i]; if (!p) return;
-      rr(g, 0, 0, W, H, 14); g.fillStyle = palette.rowFill; g.fill();
-      coverRect(g, cover(p.cover), 0, 0, H, H, 14); // Full-bleed art, distinct from text padding.
-      if (p.id === searchV2State.selected) { rr(g, 1, 1, W - 2, H - 2, 14); g.strokeStyle = palette.text; g.lineWidth = 2; g.stroke(); }
-      const textW = W - H - 24 - 24 - 104, q = searchV2State.query.search.trim().toLowerCase();
+      rr(g, 0, 0, W, H, 16); g.fillStyle = palette.rowFill; g.fill();
+      coverRect(g, cover(p.cover), 0, 0, H, H, 16); // Full-bleed art, distinct from text padding.
+      if (p.id === searchV2State.selected) { rr(g, 1, 1, W - 2, H - 2, 16); g.strokeStyle = palette.text; g.lineWidth = 2; g.stroke(); }
+      const tx = H + 24, textW = W - tx - 20, q = searchV2State.query.search.trim().toLowerCase();
       const song = q && !p.name.toLowerCase().includes(q) ? p.songs.find(s => s.title.toLowerCase().includes(q)) : null;
-      text(g, fit(g, p.name, textW, 20), H + 24, 40, { size: 20, max: textW });
+      text(g, fit(g, p.name, textW, 30), tx, 34, { size: 30, max: textW });
       const sub = song ? `Includes ${song.title}` : `${p.creator} · ${p.genre} · ${p.songs.length} song${p.songs.length === 1 ? '' : 's'}`;
-      text(g, fit(g, sub, textW, 15, 400), H + 24, 64, { size: 15, weight: 400, color: palette.mutedText, max: textW });
-      text(g, p.total, W - 24, 40, { size: 17, align: 'right', max: 96 });
+      text(g, fit(g, sub, textW, TEXT_MIN, 400), tx, 63, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: textW });
       const label = p.source === 'beatsaver' ? 'BeatSaver' : 'AeroBeat';
-      const lw = text(g, label, W - 24, 64, { size: 13, weight: 400, color: palette.mutedText, align: 'right', max: 80 });
-      if (p.source === 'beatsaver' && uploaderIcon.complete && uploaderIcon.naturalWidth) g.drawImage(uploaderIcon, W - 24 - lw - 22, 50, 16, 16);
+      const tw = text(g, `${p.total} · ${label}`, tx, 91, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: textW - 30 });
+      if (p.source === 'beatsaver' && uploaderIcon.complete && uploaderIcon.naturalWidth) g.drawImage(uploaderIcon, tx + tw + 8, 72, 22, 22);
     }, () => {
       const p = results[i]; if (!p) return;
       searchV2State.selected = p.id;
@@ -319,8 +356,9 @@ function resultsPanel(ctx, x, width, narrow) {
     rows.push(row); places.push(mover(menu, row, viewport));
   }
   out.push(...rows);
-  list.arrows = [homeV2Chevron(ctx, 'search-results-up', x - 36, 802, 'up', false, () => list.move(-1)),
-    homeV2Chevron(ctx, 'search-results-down', x + 36, 802, 'down', false, () => list.move(1))];
+  const right = left + inner;
+  list.arrows = [homeV2Chevron(ctx, 'search-results-up', right - PITCH - HIT / 2, mid(ROW0), 'up', false, () => list.move(-1)),
+    homeV2Chevron(ctx, 'search-results-down', right - HIT / 2, mid(ROW0), 'down', false, () => list.move(1))];
   out.push(...list.arrows);
   views.results = { update(reset) {
     header.redraw();
@@ -334,21 +372,27 @@ function resultsPanel(ctx, x, width, narrow) {
 }
 
 // ---- Right: Details -----------------------------------------------------------------------------
-// Width 360 beside Results; 600 alone on narrow phones (same 24px coloured-inner padding).
-function detail(ctx, x, width = 360) {
-  const { kit, menu, nav } = ctx, inner = width - 48, left = x - inner / 2, out = [];
+// Name + bookmark, cover with facts, Select, two-line description (opens the popup), songs.
+function detail(ctx, x, width) {
+  const { kit, menu, nav } = ctx, inner = width - PAD * 2, left = x - inner / 2, out = [];
+  const COVER = 110, coverTop = ROW0 + HIT + 12; // 309
+  const ctaTop = coverTop + COVER + 13, descTop = ctaTop + PITCH, songsTop = descTop + PITCH; // 432, 532, 632
   const owner = panel(kit, 'search-detail', x, width, (g, W, H) => {
     const p = selected();
-    if (!p) { text(g, 'Choose a workout', W / 2, H / 2, { size: 20, color: palette.mutedText, align: 'center', max: W - 48 }); return; }
-    text(g, fit(g, p.name, W - 48 - 52, 26), 24, 48, { size: 26, max: W - 48 - 52 });
-    coverRect(g, cover(p.cover), W / 2 - 70, 72, 140, 140, 16);
-    text(g, `${p.total} · ${p.songs.length} song${p.songs.length === 1 ? '' : 's'}`, W / 2, 306, { size: 14, weight: 400, color: palette.mutedText, align: 'center', max: W - 48 });
-    divider(g, 566, W);
+    if (!p) { text(g, 'Choose a workout', W / 2, H / 2, { size: BODY, color: palette.mutedText, align: 'center', max: W - PAD * 2 }); return; }
+    const nameW = W - PAD * 2 - PITCH;
+    text(g, fit(g, p.name, nameW, BODY), PAD, PAD + HIT / 2 + 13, { size: BODY, max: nameW });
+    const ct = coverTop - TOP;
+    coverRect(g, cover(p.cover), PAD, ct, COVER, COVER, 16);
+    const fx = PAD + COVER + 24, fw = W - fx - PAD;
+    text(g, `${p.total} · ${p.songs.length} song${p.songs.length === 1 ? '' : 's'}`, fx, ct + 30, { size: TEXT_MIN, max: fw });
+    text(g, fit(g, `By ${p.creator}`, fw, TEXT_MIN, 400), fx, ct + 66, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: fw });
+    text(g, `${p.genre} · ${p.source === 'beatsaver' ? 'BeatSaver' : 'AeroBeat'}`, fx, ct + 102, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: fw });
   });
-  const bookmark = plate(kit, 'search-bookmark', x + inner / 2 - 22, 244, 44, 44, (g, W, H) => {
+  const bookmark = plate(kit, 'search-bookmark', left + inner - HIT / 2, mid(ROW0), HIT, HIT, (g, W, H) => {
     const p = selected(), saved = Boolean(p && searchV2State.saved.has(p.id)), cx = W / 2, cy = H / 2;
-    g.beginPath(); g.moveTo(cx - 8, cy - 11); g.lineTo(cx + 8, cy - 11); g.lineTo(cx + 8, cy + 11); g.lineTo(cx, cy + 5); g.lineTo(cx - 8, cy + 11); g.closePath();
-    g.lineJoin = 'round'; g.lineWidth = 2.2; g.strokeStyle = saved ? palette.highlight : palette.text; g.stroke();
+    g.beginPath(); g.moveTo(cx - 11, cy - 15); g.lineTo(cx + 11, cy - 15); g.lineTo(cx + 11, cy + 15); g.lineTo(cx, cy + 7); g.lineTo(cx - 11, cy + 15); g.closePath();
+    g.lineJoin = 'round'; g.lineWidth = 2.6; g.strokeStyle = saved ? palette.highlight : palette.text; g.stroke();
     if (saved) { g.fillStyle = palette.highlight; g.fill(); }
   }, () => {
     const p = selected(); if (!p) return;
@@ -356,39 +400,43 @@ function detail(ctx, x, width = 360) {
     if (searchV2State.saved.has(p.id)) searchV2State.saved.delete(p.id); else searchV2State.saved.add(p.id);
     bookmark.redraw();
   }, { depth: 1.69 });
-  hoverTip(kit, bookmark, () => selected() && searchV2State.saved.has(selected().id) ? 'Remove bookmark' : 'Bookmark', { width: 200, height: 52 });
-  const workout = plate(kit, 'search-workout', x, 454, inner, 56, (g, W, H) => {
+  hoverTip(kit, bookmark, () => selected() && searchV2State.saved.has(selected().id) ? 'Remove bookmark' : 'Bookmark', { width: 300, height: HIT });
+  const workout = plate(kit, 'search-workout', x, mid(ctaTop), inner, HIT, (g, W, H) => {
     rr(g, 0, 0, W, H, H / 2); g.fillStyle = palette.cta; g.fill();
-    T(g, 'Select', W / 2, H / 2 + 8, { size: 23, color: palette.ctaText, align: 'center', max: W - 40 });
+    T(g, 'Select', W / 2, H / 2 + BODY * 0.36, { size: BODY, color: palette.ctaText, align: 'center', max: W - 40 });
   // Select always opens the Playlist preview first; only the preview's Workout starts gameplay.
   }, () => { const p = selected(); if (!p) return; nav.go('home-v2-preview', { id: p.id, from: 'home-v2', fromParams: { panel: 'search' } }); }, { depth: 1.69 });
-  const desc = plate(kit, 'search-desc-more', x, 542, inner, 48, (g, W) => {
+  const desc = plate(kit, 'search-desc-more', x, mid(descTop), inner, HIT, (g, W) => {
     const p = selected(); if (!p) return;
-    const lines = wrapLines(g, p.description, W, { size: 15, weight: 400 });
-    const second = lines.length > 2 ? fit(g, lines.slice(1).join(' ') + '…', W, 15, 400) : lines[1];
-    text(g, lines[0] ?? '', 0, 16, { size: 15, weight: 400, max: W });
-    if (second) text(g, second, 0, 38, { size: 15, weight: 400, color: palette.mutedText, max: W });
+    const lines = wrapLines(g, p.description, W, { size: TEXT_MIN, weight: 400 });
+    const second = lines.length > 2 ? fit(g, lines.slice(1).join(' ') + '…', W, TEXT_MIN, 400) : lines[1];
+    text(g, lines[0] ?? '', 0, 28, { size: TEXT_MIN, weight: 400, max: W });
+    if (second) text(g, second, 0, 64, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W });
   }, () => openPopup(ctx), { depth: 1.69 });
-  hoverTip(kit, desc, 'Read more', { width: 180, height: 52 });
+  hoverTip(kit, desc, 'Read more', { width: 240, height: HIT });
   out.push(owner, bookmark, workout, desc);
-  const viewport = { x: left, y: 592, w: inner, h: 164 };
+  // Songs: two 75px rows beside the chevron column.
+  const rowW = inner - PITCH, rowX = left + rowW / 2;
+  const viewport = { x: left, y: songsTop, w: rowW, h: 2 * HIT + GAP };
   const rows = [], places = [];
   const songs = () => selected()?.songs ?? [];
-  const list = motion(menu, owner, () => Math.max(0, songs().length - 3), n => { searchV2State.songsOffset = n; },
-    (value, busy) => places.forEach((place, i) => place(x, viewport.y + 24 + (i - value) * 58, busy, i >= songs().length)));
+  const list = motion(menu, owner, () => Math.max(0, songs().length - 2), n => { searchV2State.songsOffset = n; },
+    (value, busy) => places.forEach((place, i) => place(rowX, viewport.y + HIT / 2 + (i - value) * PITCH, busy, i >= songs().length)));
   for (let i = 0; i < MAX_SONGS; i++) {
-    const row = plate(kit, `search-song-${i}`, x, viewport.y + 24 + i * 58, inner, 48, (g, W) => {
+    const row = plate(kit, `search-song-${i}`, rowX, viewport.y + HIT / 2 + i * PITCH, rowW, HIT, (g, W) => {
       const s = songs()[i]; if (!s) return;
-      text(g, fit(g, s.title, W - 64, 17), 0, 18, { size: 17, max: W - 64 });
-      text(g, fit(g, s.artist, W - 64, 13, 400), 0, 38, { size: 13, weight: 400, color: palette.mutedText, max: W - 64 });
-      text(g, s.length, W, 18, { size: 15, weight: 400, align: 'right', max: 56 });
+      const lenW = 64, max = W - lenW - 12;
+      text(g, fit(g, s.title, max, 28), 0, 30, { size: 28, max });
+      text(g, fit(g, s.artist, max, TEXT_MIN, 400), 0, 64, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max });
+      text(g, s.length, W, 30, { size: TEXT_MIN, weight: 400, align: 'right', max: lenW });
     });
-    hoverTip(kit, row, () => { const s = songs()[i]; return s ? `${s.title} · ${s.artist}` : ''; }, { width: 320, height: 56 });
+    hoverTip(kit, row, () => { const s = songs()[i]; return s ? `${s.title} · ${s.artist}` : ''; }, { width: 420 });
     rows.push(row); places.push(mover(menu, row, viewport));
   }
   out.push(...rows);
-  list.arrows = [homeV2Chevron(ctx, 'search-songs-up', x - 36, 794, 'up', false, () => list.move(-1)),
-    homeV2Chevron(ctx, 'search-songs-down', x + 36, 794, 'down', false, () => list.move(1))];
+  const chevX = left + inner - HIT / 2;
+  list.arrows = [homeV2Chevron(ctx, 'search-songs-up', chevX, mid(songsTop), 'up', false, () => list.move(-1)),
+    homeV2Chevron(ctx, 'search-songs-down', chevX, mid(songsTop + PITCH), 'down', false, () => list.move(1))];
   out.push(...list.arrows);
   let shownId;
   views.detail = { update() {
@@ -404,20 +452,25 @@ function detail(ctx, x, width = 360) {
 }
 
 // ---- Full description popup (in-world, like discovery-reaction-popup) ------------------------------
+// 600 wide on the panel band so it fits the narrow phone frame too; body 38 (34 past seven lines).
 function openPopup(ctx) {
   const { kit, menu } = ctx, p = selected();
   if (!p || searchV2State.popup) return;
   stopTyping();
   searchV2State.popup = true;
-  const pop = kit.add({ kind: 'panel', name: 'search-popup', x: 800, y: 523, w: 600, h: 420, depth: 1.35,
+  const W0 = 600, H0 = BOTTOM - TOP, Y = (TOP + BOTTOM) / 2, M = 32; // Covers the centre panel exactly.
+  const pop = kit.add({ kind: 'panel', name: 'search-popup', x: 800, y: Y, w: W0, h: H0, depth: 1.35,
     draw: (g, W, H) => {
       fillPanel(g, W, H);
-      text(g, fit(g, p.name, W - 64, 26), 32, 56, { size: 26, max: W - 64 });
-      wrapLines(g, p.description, W - 64, { size: 18, weight: 400 }).slice(0, 8)
-        .forEach((line, i) => text(g, line, 32, 100 + i * 28, { size: 18, weight: 400, max: W - 64 }));
+      text(g, fit(g, p.name, W - M * 2, H2), M, M + 46, { size: H2, max: W - M * 2 });
+      let size = BODY, lines = wrapLines(g, p.description, W - M * 2, { size, weight: 400 });
+      if (lines.length > 7) { size = 34; lines = wrapLines(g, p.description, W - M * 2, { size, weight: 400 }); }
+      const pitch = Math.round(size * 1.28);
+      lines.slice(0, Math.floor((H - M * 2 - 46 - 24 - HIT - GAP) / pitch))
+        .forEach((line, i) => text(g, line, M, M + 46 + 24 + pitch * (i + 0.8), { size, weight: 400, max: W - M * 2 }));
     } });
-  const close = plate(kit, 'search-popup-close', 800, 683, 200, 52, (g, W, H) =>
-    text(g, 'Close', W / 2, H / 2 + 7, { size: 20, color: palette.highlight, align: 'center', max: W - 24 }), () => closePopup(), { depth: 1.3 });
+  const close = plate(kit, 'search-popup-close', 800, Y + H0 / 2 - M - HIT / 2, 240, HIT, (g, W, H) =>
+    text(g, 'Close', W / 2, H / 2 + BODY * 0.36, { size: BODY, color: palette.highlight, align: 'center', max: W - 24 }), () => closePopup(), { depth: 1.3 });
   // Underlying controls stay inactive while the popup is open; Close restores them.
   const muted = menu.hands.targets.filter(t => !t.disabled && t.name !== close.id && t.name !== pop.id);
   for (const t of muted) t.disabled = true;
@@ -452,6 +505,7 @@ export function buildSearchV2(ctx, narrow = false) {
       onSelect: tab => { searchV2State.narrowTab = tab; nav.refresh(); } }));
     const tab = searchV2State.narrowTab, { x, width } = NARROW;
     out.push(...(tab === 'filters' ? filters(ctx, x, width) : tab === 'detail' ? detail(ctx, x, width) : resultsPanel(ctx, x, width, true)));
-  } else out.push(...filters(ctx, 220), ...resultsPanel(ctx, 800, 760, false), ...detail(ctx, 1380));
+  } else out.push(...filters(ctx, WIDE.filters.x, WIDE.filters.w), ...resultsPanel(ctx, WIDE.results.x, WIDE.results.w, false),
+    ...detail(ctx, WIDE.detail.x, WIDE.detail.w));
   return out;
 }

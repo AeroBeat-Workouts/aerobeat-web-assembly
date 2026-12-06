@@ -13,6 +13,8 @@ import { checkWebcamBounds } from './webcam-bounds.mjs';
 import { checkAccountChipBounds } from './account-chip-bounds.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
+// The kit's narrow (phone) breakpoint, read from the producer so tools never drift from it.
+const NARROW_BREAKPOINT = Number(/breakpoint:\s*([\d.]+)/.exec(readFileSync(join(here, '../../../../aerobeat-web-ui/src/menu-kit/v2-common.js'), 'utf8'))[1]);
 // Public-boundary captures may be retained separately from the published gallery.
 const out = process.env.SHOTS_OUT || join(here, '../shots');
 // Recheck all real states without rewriting already-current images; all validators remain active.
@@ -59,7 +61,7 @@ const pendingForm = (status) => ({ id: 'capture-pending', owner: 'review-owner',
 
 // Home v2 fixtures initialise named visual anchors only; E2E proves native interactions.
 const v2Fixture = (patch = {}) => nextFixture('home-v2', 'homeV2State', {
-  view: 'three-rows', narrow: 'tabs', bodyX: 0, panel: 'home', tab: 'workouts', community: 'friends', friends: 'mixed', feed: 'ready', friendsOffset: 0, activityOffset: 0, rowOffsets: [0, 0, 0], firstRow: 0, ...patch,
+  navOption: 'a', view: 'three-rows', narrow: 'tabs', bodyX: 0, panel: 'home', tab: 'workouts', community: 'friends', friends: 'mixed', feed: 'ready', friendsOffset: 0, activityOffset: 0, rowOffsets: [0, 0, 0], firstRow: 0, ...patch,
 });
 // Search anchors reset the exact exported review state, including nested query
 // and Set identity. Popup is opened after settling through its existing control.
@@ -213,7 +215,8 @@ export const SHOTS = [
   ['home-v2-free', 'home-v2', {}, { account: 'free' }, v2Fixture()],
   ['home-v2-pro', 'home-v2', {}, { account: 'premium' }, v2Fixture()],
   ...['loading', 'empty', 'error'].map(feed => [`home-v2-${feed}`, 'home-v2', {}, { account: 'free' }, v2Fixture({ feed })]),
-  ['home-v2-activity', 'home-v2', {}, { account: 'free' }, v2Fixture({ community: 'activity' })],
+  // Wide Activity shows one legible entry per page (VR legibility): page 2 is Rio's achievement.
+  ['home-v2-activity', 'home-v2', {}, { account: 'free' }, v2Fixture({ community: 'activity', activityOffset: 1 })],
   ['home-v2-friends-offline', 'home-v2', {}, { account: 'free' }, v2Fixture({ friends: 'offline' })],
   ['home-v2-friends-empty', 'home-v2', {}, { account: 'free' }, v2Fixture({ friends: 'empty' })],
   ['home-v2-two-rows', 'home-v2', {}, { account: 'premium' }, v2Fixture({ view: 'two-rows' })],
@@ -228,8 +231,9 @@ export const SHOTS = [
   ...['stats', 'workouts', 'community'].map(tab => [`home-v2-narrow-tabs-${tab}`, 'home-v2', {}, { account: 'free' }, v2Fixture({ narrow: 'tabs', tab }), { width: 390, height: 844 }]),
   // Append round2 anchors: original25 state IDs/40 historical image provenance
   // stay unchanged. These are new actual captures, not relabelled older images.
-  ['home-v2-friends-scrolled', 'home-v2', {}, { account: 'free' }, v2Fixture({ friendsOffset: 1 })],
-  ['home-v2-activity-scrolled', 'home-v2', {}, { account: 'free' }, v2Fixture({ community: 'activity', activityOffset: 1 })],
+  // Three legible Friends rows (VR legibility): the last page (offset 2) shows Lee.
+  ['home-v2-friends-scrolled', 'home-v2', {}, { account: 'free' }, v2Fixture({ friendsOffset: 2 })],
+  ['home-v2-activity-scrolled', 'home-v2', {}, { account: 'free' }, v2Fixture({ community: 'activity', activityOffset: 3 })],
   // Both playlist-detail families now retain the shared review bars. These
   // append-only anchors keep all historical capture IDs unchanged.
   ['home-v2-preview', 'next-preview', { id: 'next-for-you', from: 'home-v2', fromParams: { panel: 'home' } }, { account: 'premium', input: 'webcam', calibrated: true }],
@@ -302,13 +306,32 @@ SHOTS.push(
   ['home-v2-between-error', 'between', {}, { account: 'premium', input: 'vr', calibrated: true }, "window.__mlBetweenV2({ phase: 'error' });"],
 );
 // Append-only CREATE / RECORDINGS discussion mockups (Derrick Dec 6 00:30) IDs 189-194.
-const createFixture = tab => `window.__ml.resetCreateV2(); window.__ml.createV2State.tab = ${JSON.stringify(tab)}; window.__ml.nav.go('home-v2-create', {});`;
+// New playlist shows a mixed draft (AeroBeat + BeatSaver, Derrick 01:17) when the mix flag is on.
+const createFixture = tab => `window.__ml.resetCreateV2(); window.__ml.createV2State.tab = ${JSON.stringify(tab)};${tab === 'new' ? ' if (window.__ml.ALLOW_BEATSAVER_MIX) window.__ml.mixedDraftV2();' : ''} window.__ml.nav.go('home-v2-create', {});`;
 const recordingsFixture = (tab, t = 0) => `window.__ml.resetRecordingsV2(); Object.assign(window.__ml.recordingsV2State, { tab: ${JSON.stringify(tab)}, t: ${t} }); window.__ml.nav.go('home-v2-recordings', {});`;
 SHOTS.push(
   ...[['playlists', 'playlists'], ['new', 'new'], ['upload', 'upload'], ['dmca', 'dmca']].map(([id, tab]) => [`home-v2-create-${id}`, 'home-v2-create', {}, { account: 'premium' }, createFixture(tab)]),
   ['home-v2-recordings', 'home-v2-recordings', {}, { account: 'premium' }, recordingsFixture('library')],
   ['home-v2-recordings-playback', 'home-v2-recordings', {}, { account: 'premium' }, recordingsFixture('playback', 318)],
 );
+// Append-only VR legibility republish set (Derrick/C4 Dec 6 00:30–00:47) IDs 195+: the onboarding
+// Webcam/VR choice on the standard frame (flat + VR), then flat viewport variants of the onboarding
+// choice, Home, Search and Preview at the required republish sizes (continuous fit framing).
+const firstRunChoice = { account: 'guest', input: null, calibrated: false, birthday: null, age: null, country: null };
+SHOTS.push(['home-v2-onboarding-choice', 'setup', {}, firstRunChoice]);
+export const LEGIBILITY_VIEWPORTS = [[360, 780], [768, 1024], [900, 900], [1024, 768], [2560, 1080]];
+for (const [width, height] of LEGIBILITY_VIEWPORTS) SHOTS.push(
+  [`home-v2-onboarding-choice-${width}x${height}`, 'setup', {}, firstRunChoice, null, { width, height }],
+  [`home-v2-home-${width}x${height}`, 'home-v2', {}, { account: 'free' }, v2Fixture(), { width, height }],
+  [`home-v2-search-${width}x${height}`, 'home-v2', { panel: 'search' }, { account: 'free' }, searchFixture({ narrowTab: 'results' }), { width, height }],
+  [`home-v2-preview-${width}x${height}`, 'home-v2-preview', previewParams, previewState('vr', 'flow'),
+    `window.__ml.previewV2State.narrowTab = 'workout'; window.__ml.nav.go('home-v2-preview', ${JSON.stringify(previewParams)});`, { width, height }],
+);
+// Append-only free-account Playlist preview (Derrick 08:06): Flow/Workout free; Boxing, Mixed and modifiers crowned.
+SHOTS.push(['home-v2-preview-free', 'home-v2-preview', previewParams, { ...previewState('vr', 'flow'), account: 'free' }]);
+// Append-only bottom-nav comparison (Derrick 08:46): Nav A / Nav B on Home with More open, flat + VR.
+const navFixture = option => v2Fixture({ navOption: option });
+SHOTS.push(['home-v2-nav-a', 'home-v2', {}, { account: 'free' }, navFixture('a')], ['home-v2-nav-b', 'home-v2', {}, { account: 'free' }, navFixture('b')]);
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !RETIRED.test(l) && (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
@@ -358,7 +381,7 @@ async function open(xr) {
     if (window.__ml.nextFormState) window.__mlShotFormSeed = structuredClone(window.__ml.nextFormState);
     if (location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2') {
       // Mode glyph/action changes with selected input/XR; its root is invariant.
-      const keys = ['v2-top-bar', 'v2-utility-mode', 'v2-utility-calibrate', 'v2-utility-sound', ...['home', 'search', 'library', 'settings', 'more'].map(n => `v2-nav-${n}`)];
+      const keys = ['v2-top-bar', 'v2-utility-mode', 'v2-utility-calibrate', 'v2-utility-sound', ...['home', 'search', 'settings', 'more'].map(n => `v2-nav-${n}`)];
       window.__mlShotBars = keys.map(key => {
         const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
         if (!i) throw new Error(`Missing shared bar item: ${key}`);
@@ -393,6 +416,18 @@ async function show(page, [label, screen, params, patch, js]) {
   await page.waitForTimeout(400);
   await page.waitForFunction(() => window.__ml.settled(), null, { timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(500);
+  if (label.startsWith('home-v2-nav-')) {
+    // Open More through its real callback once the bar has settled, then verify the option's contents.
+    if (!await page.evaluate(() => window.__ml.select('v2-nav-more'))) throw new Error('More control unavailable');
+    await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'v2-more-menu' && i.show >= 1));
+    await page.waitForTimeout(150);
+    const ok = await page.evaluate(option => {
+      const keys = k => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && k.test(i.key ?? '')).sort((a, b) => a.x - b.x || a.y - b.y).map(i => i.key);
+      const want = option === 'b' ? { bar: 'home,search,recordings,settings,more', more: 'library,create,lobby' } : { bar: 'home,search,library,settings,more', more: 'create,recordings,lobby' };
+      return keys(/^v2-nav-(?!bg$)/).map(k => k.slice(7)).join() === want.bar && keys(/^v2-more-(?!menu$)/).map(k => k.slice(8)).join() === want.more;
+    }, label.slice(-1));
+    if (!ok) throw new Error(`Nav option capture contract mismatch: ${label}`);
+  }
   if (label === 'home-v2-search-description') {
     // Fixture setup via the real existing callback, not fabricated popup state.
     if (!await page.evaluate(() => window.__ml.select('search-desc-more')))
@@ -467,6 +502,8 @@ async function checkBackBounds(page, label) {
 async function nativeXrScroll(page, key, prefixes, contentKey, axis, direction, viewport) {
   // Reuse the existing components E2E's IWER controller ray + trigger. Only
   // hardware pose/button state is supplied; normal XR input/hold guards run.
+  // The preceding scroll's tween must finish (its arrows re-enable) before the next press.
+  await page.waitForFunction(key => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === key && i.target && !i.disabled), key, { timeout: 5000 }).catch(() => {});
   await page.evaluate(({ key, prefixes, contentKey, viewport }) => {
     const ml = window.__ml, menu = ml.menu, dev = window.__xrDevice;
     if (!menu.xr.active) throw new Error('Native scroll check requires actual XR');
@@ -559,6 +596,7 @@ for (const xr of [false, true]) {
     await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'demo-open'), null, { timeout: 15000 });
     await page.evaluate(() => { const p = -6 * Math.PI / 360; window.__xrDevice.quaternion.set(Math.sin(p), 0, 0, Math.cos(p)); });
   } else if (!await page.locator('#demo').isVisible()) throw new Error('Reusable Demo must be visible in flat view (approved Test mode UI replacement)');
+  let pendingRebase = false;
   for (const s of SHOTS) {
     if (xr && s[5]) continue;
     // Bars rebuild for a flat/narrow boundary only once a shared-bar screen shows,
@@ -567,28 +605,35 @@ for (const xr of [false, true]) {
     if (!xr) {
       const before = page.viewportSize(), next = s[5] || { width: 1600, height: 1000 };
       await page.setViewportSize(next);
-      crossed = (before.width / before.height < 1.05) !== (next.width / next.height < 1.05);
+      crossed = (before.width / before.height < NARROW_BREAKPOINT) !== (next.width / next.height < NARROW_BREAKPOINT);
     }
     const id = `${String(ALL.indexOf(s[0]) + 1).padStart(2, '0')}-${s[0]}`;
     if (xr && ['home-v2-friends-scrolled', 'home-v2-activity-scrolled'].includes(s[0])) {
       const feed = s[0].includes('friends') ? 'friends' : 'activity';
       await show(page, ['home-v2-native-xr-scroll', 'home-v2', {}, { account: 'free' }, v2Fixture({ community: feed })]);
       if (feed === 'friends') {
-        const viewport = { x: 516, y: 270, w: 568, h: 120 };
+        const viewport = { x: 531.5, y: 270, w: 537, h: 120 };
         await nativeXrScroll(page, 'v2-row-next-0', ['v2-card-0-'], 'v2-card-0-1', 'x', -1, viewport);
         await nativeXrScroll(page, 'v2-row-prev-0', ['v2-card-0-'], 'v2-card-0-1', 'x', 1, viewport);
       }
       const x = await page.evaluate(() => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-community').x);
-      // Same clip windows as screens-home-v2.js (Friends285/402, Activity276/492).
-      const viewport = { x: x - 146, y: feed === 'friends' ? 285 : 276, w: 292, h: feed === 'friends' ? 402 : 492 };
+      // Same clip windows as screens-home-v2.js COMMUNITY_VIEW (Friends 316/358, Activity 312/420).
+      const viewport = { x: x - 156, y: feed === 'friends' ? 316 : 312, w: 312, h: feed === 'friends' ? 358 : 420 };
       const prefixes = feed === 'friends' ? ['v2-friend-', 'v2-join-'] : ['v2-react-', 'v2-activity-cover-', 'v2-activity-achievement-', ...[0, 1, 2, 3, 4].map(i => `v2-activity-${i}`)];
       const content = feed === 'friends' ? 'v2-friend-rio' : 'v2-activity-1';
       await nativeXrScroll(page, `v2-${feed}-down`, prefixes, content, 'y', -1, viewport);
       await nativeXrScroll(page, `v2-${feed}-up`, prefixes, content, 'y', 1, viewport);
       // Restore the named integral capture anchor only AFTER native observations.
     }
+    const navBefore = await page.evaluate(() => window.__ml.homeV2State.navOption);
     await show(page, s);
-    if (crossed) await rebaseShotBars(page);
+    if (await page.evaluate(() => window.__ml.homeV2State.navOption) !== navBefore) await rebaseShotBars(page);
+    // Bars rebuild at a flat/narrow crossing only when a shared-bar screen shows; an onboarding
+    // screen at the new size defers it, so keep the rebase pending until bars are visible.
+    if (crossed) pendingRebase = true;
+    if (pendingRebase && !await page.evaluate(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && !i.hidden && i.key === 'ob-nav'))) {
+      await rebaseShotBars(page); pendingRebase = false;
+    }
     const dx = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden)
       .flatMap(i => window.__mlShotText.get(i.canvas) || []).filter(t => /\b(mock|sample|fixture|placeholder|prototype|developer)\b/i.test(t)));
     if (dx.length) errors.push(`Superseded developer copy on ${s[0]} ${mode}: ${JSON.stringify(dx)}`);
@@ -605,8 +650,10 @@ for (const xr of [false, true]) {
         const live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
         const has = key => live.some(i => i.key === key);
         const ink = key => window.__mlShotText.get(live.find(i => i.key === key)?.canvas) || [];
+        const narrow = window.__ml.isNarrow();
         if (!state || ml.homeV2State.panel !== 'search'
-          || !['search-filters', 'search-results', 'search-detail', 'search-result-0', 'search-bookmark', 'search-workout'].every(has)) return false;
+          || !(narrow ? ['search-results', 'search-result-0'] : ['search-filters', 'search-results', 'search-detail', 'search-result-0', 'search-bookmark', 'search-workout']).every(has)) return false;
+        if (/-\d+x\d+$/.test(label)) return state.tab === 'genre' && !state.popup;
         if (label.endsWith('-creator')) return state.source === 'beatsaver' && state.tab === 'creator'
           && state.query.creator === 'kite' && state.creator === 'kitebeat' && state.selected === 'search-4'
           && ink('search-result-0').includes('Neon Fern Rush') && ink('search-result-1').includes('Little Thunder');
@@ -619,7 +666,8 @@ for (const xr of [false, true]) {
       }, s[0]);
       if (!valid) throw new Error(`Search capture contract mismatch: ${s[0]} ${mode}`);
     }
-    if (s[0] === 'home-v2-narrow-search-results' || s[0] === 'home-v2-narrow-preview-workout') {
+    const narrowVariant = Boolean(s[5]) && s[5].width / s[5].height < NARROW_BREAKPOINT && /^home-v2-(search|preview)-\d+x\d+$/.test(s[0]);
+    if (s[0] === 'home-v2-narrow-search-results' || s[0] === 'home-v2-narrow-preview-workout' || narrowVariant) {
       // Common narrow switcher: section + one tab per panel, and ONLY the selected panel built.
       const valid = await page.evaluate(label => {
         const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
@@ -633,13 +681,16 @@ for (const xr of [false, true]) {
           && (search ? ml.searchV2State.narrowTab === 'results' && has('search-result-0') : ml.previewV2State.narrowTab === 'workout' && has('preview-mode-flow'));
       }, s[0]);
       if (!valid) throw new Error(`Narrow panel switcher capture contract mismatch: ${s[0]} ${mode}`);
-    } else if (s[1] === 'home-v2-preview') {
+    } else if (s[1] === 'home-v2-preview' || /^home-v2-preview-\d+x\d+$/.test(s[0])) {
       const valid = await page.evaluate(([label, patch]) => {
         const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
         const lane = live.find(i => i.key === 'preview-mod-lane90');
         return ['preview-modifiers', 'preview-workout', 'preview-playlist', 'preview-workout-cta', 'preview-mode-flow', 'preview-song-0'].every(key => live.some(i => i.key === key))
           && ml.homeV2State.panel === 'search' && ml.state.prefs.mode === patch.prefs.mode && ml.previewModifiers().lane === patch.prefs.modifiers.lane
-          && Boolean(lane?.greyed) === label.endsWith('-webcam');
+          && Boolean(lane?.greyed) === label.endsWith('-webcam')
+          // Free content (Derrick 08:06): the Workout CTA and Flow are never locked; non-Pro locks only Boxing/Mixed/modifiers.
+          && !live.some(i => ['preview-workout-cta', 'preview-mode-flow', 'preview-difficulty'].includes(i.key) && i.locked)
+          && (patch.account === 'premium' ? !live.some(i => i.locked) : ['preview-mode-boxing', 'preview-mode-mixed', 'preview-theme', 'preview-mod-lane90'].every(k => live.some(i => i.key === k && i.locked)));
       }, [s[0], s[3]]);
       if (!valid) throw new Error(`Playlist preview capture contract mismatch: ${s[0]} ${mode}`);
     }
@@ -717,7 +768,10 @@ for (const xr of [false, true]) {
           : screen === 'settings-safety' ? ['safety-mute', 'safety-block', 'safety-report']
           : screen === 'settings-data' ? ['data-download', 'data-delete', 'data-policy']
           : screen === 'safety-confirm' ? ['safety-confirm-cancel', 'safety-confirm-yes'] : ['data-delete-confirm', 'account-rights-done'];
-        return expected.every(key => live.some(i => i.key === key))
+        // Legible rows scroll (VR legibility): every expected part is built; the list's first row is visible.
+        const built = [...ml.kit.items].filter(i => i.alive && !i.removing);
+        return expected.every(key => built.some(i => i.key === key)) && live.some(i => i.key === expected[0])
+          && (!expected.includes('multiplayer-presence') || live.some(i => i.key === 'multiplayer-presence'))
           && ml.homeV2State.panel === (screen === 'multiplayer-options' ? 'home' : 'settings')
           && (!params.draft || Object.entries(params.draft).every(([key, value]) => ml.nav.params.draft[key] === value));
       }, [s[1], s[2]]);
@@ -728,7 +782,7 @@ for (const xr of [false, true]) {
       const valid = await page.evaluate(feed => {
         const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
         const offset = window.__ml.homeV2State[`${feed}Offset`];
-        return offset === 1 && live.some(i => i.key === `v2-${feed}-up` && !i.disabled)
+        return offset === (feed === 'friends' ? 2 : 3) && live.some(i => i.key === `v2-${feed}-up` && !i.disabled)
           && live.some(i => i.key === (feed === 'friends' ? 'v2-friend-lee' : 'v2-activity-3'))
           && !live.some(i => i.key === (feed === 'friends' ? 'v2-friend-sam' : 'v2-activity-0'));
       }, feed);

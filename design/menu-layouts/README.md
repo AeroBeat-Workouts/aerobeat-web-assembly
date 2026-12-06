@@ -10,6 +10,38 @@ The last correction tightens only the three Home hit regions through the existin
 
 **Instant selection is the current design default.** A plain click or tap selects immediately. Right-mouse drag or touch drag on empty scenery rotates the camera; double-click empty scenery resets it. **Demo → Selection** switches between instant tap and the original hold path. VR keeps tracked-input control rather than exposing a flat-input toggle. Historical public pins may still show the older Test mode button.
 
+## VR legibility and framing re-layout (Derrick/C4 December 6, 00:30–00:47) — local candidate, not published
+
+Every Home v2 screen is re-laid out with the shared kit's VR tokens. Sizes are design px on the 1600×1000 frame, which spans 40° vertically, so 1 px = 0.04°:
+- **Text:** at least 25 px. Body rows are 38, section and nav labels 40, panel titles 45.
+- **Targets:** every live selectable target is at least 75×75, with at least 25 px between neighbours.
+
+To keep those sizes, panels show fewer rows and scroll more instead of shrinking text. For example: two cards per wide workout row (one on phones), five Settings rows with arrows, four Preview modifier rows per page, and three Search filter rows.
+
+**Pause** is one 900×650 panel with two 412.5-wide columns. Onboarding **Next** always uses the filled call-to-action colour; while disabled it is the same fill at 50% opacity, with label contrast of at least 3:1. **Back** is a solid 3 px light-ink outline with a full-colour label, and is hidden on steps with no Back action. Both are 75 tall. e2e checks that Next's label contrast is at least 4.5:1 when enabled.
+
+**Flat framing** follows one continuous rule (`src/framing-fit.js`): the camera zoom fits the active panels with at least 24 px margin at every aspect ratio. VR is world-fixed and unchanged.
+
+**Checks:** `tools/legibility.mjs` checks text size, target size and spacing, and framing. `e2e.mjs --home-v2-only` runs it on every visited screen and on all approved states, across a viewport sweep and in IWER VR.
+
+**Narrow layout:** the single centre panel with a tab switcher applies at phone aspects only. The kit sets its narrow breakpoint at 0.6 (producer `18d996b`), so tablets and square screens use the wide compositions. Each narrow single panel fills at least 90% of the phone width.
+
+**Screenshots:** `shots.mjs` appends ID 195 (onboarding choice) and IDs 196–215: onboarding choice, Home, Search and Preview at 360×780, 768×1024, 900×900, 1024×768 and 2560×1080.
+
+**Bottom navigation comparison (Derrick 08:46):** use **Demo → Navigation** to switch between two options.
+- **Nav A** (default): Home · Search · Library · Settings · More, where More lists Create, Recordings and Lobby.
+- **Nav B**: Home · Search · Recordings · Settings · More, where More lists Library, Create and Lobby.
+
+Five labelled items at 40 px do not fit the 760 bar, so the bar widens to 960 for both options, the same treatment Pause got at 900. That keeps nav labels at 40 and the stacked icon-over-label design. Targets stay at least 75 px with 25 px gaps. On phones the labels step down to 25 so all five items fit the narrow column. Shots 217 and 218 show each option with More open.
+
+**Themes (Derrick 08:46, 09:04):**
+- **Settings → Theme:** guests and free accounts can browse and preview every theme. Only the manual **Switch theme** is Pro; it shows the kit crown and Pro tip, and the current theme stays.
+- **Playlist themes:** a playlist's own theme applies for everyone. On Playlist Preview, **Use Theme** is ON and locked for guest and free accounts: it shows the crown, the tooltip "Premium can turn off playlist themes", and the Premium tip if pressed. Premium can toggle it.
+- The mockup models this as the effective preference only; the stand-in workout does not swap the world theme.
+- Create, Upload and Share have no locks.
+
+**Free content (Derrick 08:06, binding):** guests and free accounts get full Search, Library, bookmarking, previews and song play, with no crown or lock, and Flow is free. Only Boxing, Mixed (which includes Boxing) and the gameplay modifier rows show the crown and Pro tip; non-Pro plays the free Flow mode with no modifiers. Every Home card and Activity cover opens the Home v2 Playlist preview. Difficulty and Use Theme are free here. Shot 216 shows the free-account preview.
+
 ## Gameplay HUD, Pause and Between (0.1.4, Derrick December 5, 21:37/21:43)
 
 In the Home v2 review, gameplay uses the common panel kit, so themes and Light/Dark colours apply. **HUD:** a large score plate (`hud-score`) with a sign plate below it (`hud-sign`: lane change such as "Turn left 90°", or the mode, Flow/Boxing). Both are world-space panels standing behind the far end of the highway, on the same plane (z −20 m; the highway ends at −16 m), so in VR they stay in the world rather than following the head. In flat view they keep the usual composition above the track. The lower-left playlist panel and one **Pause workout** control remain. **Pause** is one centre panel: Resume, Restart song (resets the song timer and score), Next song (Results after the last song), Recalibrate (the shared one-time calibration panel, then back to Pause), Music/Sound Effects, and one **Exit workout**. The only Fullscreen/Exit VR action is the shared top bar's mode utility; the rest of the bars hide. **Between songs** shows the next song and a loading bar with a percentage that fills over about 3 s, then a 5 s countdown with Start now. Its error state reads "Couldn't load the next song." with Retry, Skip song and Exit workout. **Demo → Workout** offers *Between: loading* and *Between: load error*. Loading, errors and the sign schedule are simulated. The retained non-v2 reviews keep their original gameplay panels.

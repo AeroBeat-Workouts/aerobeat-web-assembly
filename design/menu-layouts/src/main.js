@@ -9,7 +9,7 @@ import * as pc from 'playcanvas';
 import { createMenu } from '@aerobeat/menu';
 import { mountPreviewLook } from '@aerobeat/menu/preview-look';
 import theme from '@aerobeat/theme-aqua';
-import { createKit, createTextEntry, palette, setPalette, TOKEN_SETS, glyph as kitGlyph, T as kitT, rr as kitRr } from '@aerobeat/web-ui/menu-kit';
+import { createKit, createTextEntry, isNarrow, palette, setPalette, TOKEN_SETS, glyph as kitGlyph, crown as kitCrown, T as kitT, rr as kitRr } from '@aerobeat/web-ui/menu-kit';
 import { state } from './data.js';
 import { screens, playlistById } from './screens.js';
 import { gameplay } from './gameplay.js';
@@ -21,15 +21,16 @@ import { nextSocialState } from './screens-next-social.js';
 import { nextOptionsState } from './screens-next-options.js';
 import { nextFormState } from './screens-next-form.js';
 import { createDemoPicker, registerDemoStates } from './demo-picker.js';
-import { homeV2State, homeV2Activity, homeV2ActivityEvent, attachHomeV2, buildHomeV2Bars, refreshHomeV2Bars } from './screens-home-v2.js';
+import { homeV2State, homeV2Activity, homeV2ActivityEvent, attachHomeV2, buildHomeV2Bars, refreshHomeV2Bars, NAV_OPTIONS, navMore } from './screens-home-v2.js';
 import { searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG } from './screens-search-v2.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
 import { homeV2UtilityScreens } from './screens-home-v2-utilities.js';
 import { previewV2Screens, previewModifiers, previewV2State } from './screens-preview-v2.js';
 import { themeV2Screens, themeV2State } from './screens-theme-v2.js';
-import { createV2Screens, createV2State, resetCreateV2 } from './screens-create-v2.js';
+import { createV2Screens, createV2State, resetCreateV2, mixedDraftV2, ALLOW_BEATSAVER_MIX } from './screens-create-v2.js';
 import { recordingsV2Screens, recordingsV2State, resetRecordingsV2 } from './screens-recordings-v2.js';
 import { applyTheme, bindThemeRefresh, themeRows } from './theme-seam.js';
+import { attachFitFraming, FRAME_MARGIN } from './framing-fit.js';
 Object.assign(screens, homeV2UtilityScreens, previewV2Screens, themeV2Screens, createV2Screens, recordingsV2Screens);
 const homeV2Review = location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2';
 const nextReview = location.pathname.includes('/home-round5/') || new URLSearchParams(location.search).get('review') === 'next';
@@ -161,8 +162,9 @@ const reviewBars = (() => {
   return {
     sync(on, buildContext, pauseOnly = false) {
       if (!homeV2Review) return;
-      const narrow = !menu.xr.active && innerWidth / innerHeight < 1.05;
-      const nextGeometry = narrow;
+      const narrow = isNarrow(menu);
+      // Bars rebuild at the narrow boundary and when Demo → Navigation switches the bottom-nav option.
+      const nextGeometry = `${narrow}:${homeV2State.navOption}`;
       if (on && (!parts.length || geometry !== nextGeometry)) {
         for (const it of parts) { it.hidden = true; disableReviewTarget(it, true); kit.remove(it); }
         parts = buildHomeV2Bars(buildContext);
@@ -195,11 +197,11 @@ const framePrompt = (() => {
       if (part && xr !== menu.xr.active) { kit.remove(part); part = null; }
       if (on && !part) {
         xr = menu.xr.active;
-        part = kit.add({ kind: 'plate', noMat: true, name: 'frame-prompt', x: 800, y: 190, w: 300, h: 56, depth: 1.2, order: 450, keep: true,
+        part = kit.add({ kind: 'plate', noMat: true, name: 'frame-prompt', x: 800, y: 190, w: 400, h: 64, depth: 1.2, order: 450, keep: true,
           draw: (g, W, H) => {
             kitRr(g, 0, 0, W, H, H / 2); g.fillStyle = palette.tooltipFill; g.fill();
             kitRr(g, 1, 1, W - 2, H - 2, H / 2 - 1); g.strokeStyle = palette.tooltipOutline; g.lineWidth = 2; g.stroke();
-            kitT(g, 'Step back into frame', W / 2, H / 2 + 7, { size: 20, align: 'center', color: palette.tooltipText, max: W - 40 });
+            kitT(g, 'Step back into frame', W / 2, H / 2 + 9, { size: 25, align: 'center', color: palette.tooltipText, max: W - 40 });
           } });
         kit.reveal([part], { delay: 0 });
       } else if (part) { part.hidden = !on; if (on) part.redraw(); }
@@ -268,6 +270,14 @@ const chrome = (() => {
 menu.xr.onChange(() => { chrome.rebuild(); syncReviewBars(); framePrompt.sync(); screens[nav.current]?.onXr?.({ kit, nav, state, menu }); });
 document.addEventListener('fullscreenchange', () => { chrome.rebuild(); syncReviewBars(); });
 kit.onUpgrade = () => nav.go('upgrade');
+// Kit gap: the shared Premium tip clips "Part of AeroBeat Premium" at TEXT_MIN in its 400-wide panel.
+// Home v2 names the tier Pro; repaint the live tip once with copy that fits (same panel and targets).
+if (homeV2Review) menu.app.on('update', () => {
+  for (const it of kit.items) if (it.key === 'premium-tip' && it.alive && !it.removing && !it.proCopy) {
+    it.proCopy = true;
+    it.redraw((g, W) => { kitCrown(g, 38, 52, 16); kitT(g, 'Part of AeroBeat Pro', 70, 59, { size: 25, max: W - 96 }); });
+  }
+});
 state.chrome = chrome;
 
 // ---------------------------------------------------------------------------------------------
@@ -349,6 +359,10 @@ function markReturningPlayer() {
 }
 // Replays the whole first run from the Webcam/VR choice as a new guest (Derrick 15:56):
 // camera → calibration → Birthday → Country → Multiplayer → You're ready → Home.
+// Bottom-nav comparison (Derrick 08:46): Nav A / Nav B, review-local; the shared bars rebuild on change.
+if (homeV2Review) registerDemoStates('*', () => Object.entries(NAV_OPTIONS).map(([key, o]) => ({ name: `nav-${key}`, group: 'Navigation',
+  label: () => `${o.label}: ${o.items.filter(i => i.key !== 'more').map(i => i.label).join(' · ')} · More${homeV2State.navOption === key ? ' · selected' : ''}`,
+  onSelect: () => { homeV2State.navOption = key; nav.refresh(); } })));
 registerDemoStates('*', () => [{ name: 'onboarding-start', group: 'Onboarding', label: 'Start first-run setup',
   onSelect: () => {
     Object.assign(state, { input: null, calibrated: false, birthday: null, age: null, country: null });
@@ -386,6 +400,7 @@ syncTestMode();
 const destroyMenu = menu.destroy.bind(menu);
 menu.destroy = () => {
   detachHomeV2();
+  framing();
   textEntry.dispose();
   previewLook?.dispose(); previewLook = null;
   offTestXr();
@@ -411,21 +426,27 @@ if (Q.get('account')) state.account = Q.get('account');
 if (Q.get('returning') === '1') markReturningPlayer();
 const start = Q.get('screen');
 const detachHomeV2 = attachHomeV2(menu, nav);
+// One continuous flat framing rule for every menu at every aspect (framing-fit.js). VR is untouched.
+const framing = attachFitFraming(menu, kit, nav);
 nav.go(start && screens[start] ? start : homeV2Review ? (returningPlayer() ? 'home' : 'setup') : nextReview ? 'next-home' : 'setup', Q.get('params') ? JSON.parse(Q.get('params')) : {});
 
 // Probe hooks for shots.mjs and e2e.mjs
 window.__ml = {
   nav, kit, menu, state, discoveryState, feedbackState, discoveryPlaylists, nextHomeState, nextSocialState, nextOptionsState, nextFormState, screens: Object.keys(screens),
-  demo, registerDemoStates, homeV2State, homeV2Activity, homeV2ActivityEvent, weeklyGoalState,
+  demo, registerDemoStates, homeV2State, homeV2Activity, homeV2ActivityEvent, weeklyGoalState, NAV_OPTIONS, navMore,
   multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration,
   searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG, previewModifiers, previewV2State,
   get testMode() { return testMode; },
+  /** Continuous flat framing: snap(), rects() and the fitted visible half-height (design px). */
+  framing, FRAME_MARGIN,
+  /** The kit's narrow (phone) composition decision for the current viewport. */
+  isNarrow: () => isNarrow(menu),
   /** Read-only copy of the current review colour scheme. */
   get palette() { return { ...palette }; }, applyPalette,
   /** Settings > Theme: the single theme seam (theme-seam.js) and its review-local list state. */
   applyTheme, themeV2State, themeRows,
   /** Home v2 CREATE / RECORDINGS discussion mockups (review-local fixtures). */
-  createV2State, resetCreateV2, recordingsV2State, resetRecordingsV2,
+  createV2State, resetCreateV2, mixedDraftV2, ALLOW_BEATSAVER_MIX, recordingsV2State, resetRecordingsV2,
   /** Every live selectable part: name, design-frame centre, size. */
   targets: () => [...kit.items].filter((it) => it.target && it.alive && !it.removing && it.want === 1).map((it) => ({ name: it.key, x: it.x, y: it.y, w: it.w, h: it.h ?? it.w, shown: it.show > 0.99 })),
   /** Selects a part by name, as a click would (hands.js rules: it must be shown and still). */

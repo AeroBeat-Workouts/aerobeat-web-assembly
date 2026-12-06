@@ -8,7 +8,8 @@
 // button under the panel (everything else lives in the pause panel), "Exit workout" instead of
 // "Quit playlist", and an interstitial between songs (Up next, progress, stats, a 10 s countdown).
 import { C, SOFT, T, glyph, coverDisc, hairline, sunPill, rr, makeCanvas, wrapLines,
-  FONT, palette, fillPanel, part, text, onboardingButton, setOnboardingEnabled, homeV2Chevron, disableTarget } from '@aerobeat/web-ui/menu-kit';
+  FONT, palette, fillPanel, part, text, onboardingButton, setOnboardingEnabled, homeV2Chevron, disableTarget,
+  TEXT_MIN, BODY, H2, TARGET_MIN } from '@aerobeat/web-ui/menu-kit';
 import { state, signedIn, isPaid, FRIENDS, PLAYLISTS } from './data.js';
 import { cover } from './data.js';
 import { demoAction, registerDemoStates } from './demo-picker.js';
@@ -29,7 +30,8 @@ const run = {
   between: null,         // between songs: { left (s), paused, last: { sec, moves, level } } while on the 'between' screen
 };
 /** A Premium athlete's fixed difficulty (Options): level 1-5, or null for Automatic (free athletes always). */
-const fixedLevel = () => { const d = state.prefs?.options?.difficulty; return isPaid() && Number.isInteger(d) && d >= 1 && d <= 5 ? d : null; };
+// Home v2 (Derrick 08:06): difficulty is free; the retained reviews keep their Premium fixed level.
+const fixedLevel = () => { const d = state.prefs?.options?.difficulty; return (V2 || isPaid()) && Number.isInteger(d) && d >= 1 && d <= 5 ? d : null; };
 const EXIT_CONFIRM = { title: 'Exit this workout?', body: 'You go to Results. Songs you did not play are not counted.', yes: 'Exit' };
 
 function noteCanvas(color, dir, boxing) {
@@ -364,7 +366,8 @@ const hitCount = () => Math.max(0, Math.floor((run.t * 3.2 - 1.8) / 1.9) + 1);
 const ink = { text: () => palette.text, muted: () => palette.mutedText };
 /** The current sign: lane changes (VR modifier on) alternate with the mode sign. Mock schedule. */
 function currentSign() {
-  const t = run.t, lane = state.prefs?.modifiers?.lane;
+  // Gameplay modifiers are Pro (Derrick 08:06): non-Pro plays without lane changes.
+  const t = run.t, lane = isPaid() ? state.prefs?.modifiers?.lane : 'off';
   const mode = run.mode === 'mixed' ? (Math.floor(t / 12) % 2 ? 'Boxing' : 'Flow') : run.mode === 'boxing' ? 'Boxing' : 'Flow';
   if ((lane === '90' || lane === '360') && Math.floor(t / 6) % 2 === 1) {
     const right = Math.floor(t / 12) % 2 === 1, deg = lane === '360' ? 180 : 90;
@@ -393,7 +396,7 @@ function buildPlayingV2({ kit, nav }) {
     g.save(); g.font = `700 ${24 * K}px ${FONT}`; const cw = g.measureText(c).width + 30 * K; g.restore();
     rr(g, W - 30 * K - cw, 88 * K, cw, 40 * K, 20 * K); g.fillStyle = palette.cta; g.fill();
     T(g, c, W - 30 * K - cw / 2, 116 * K, { size: 24 * K, align: 'center', color: palette.ctaText });
-    text(g, 'Combo', W - 30 * K - cw / 2, 76 * K, { size: 15 * K, align: 'center', color: ink.muted() });
+    text(g, 'Combo', W - 30 * K - cw / 2, 76 * K, { size: 16 * K, align: 'center', color: ink.muted() });
   });
   let shown = currentSign();
   const sign = plate('sign', 'hud-sign', (g, W) => {
@@ -418,28 +421,29 @@ function buildPlayingV2({ kit, nav }) {
   parts.push(feedback);
   run.feedbackPart = feedback; run.hitN = hitCount(); run.fb = null;
   // Lower left: the playlist panel (current song, timeline, level) and one Pause control.
-  const PX = 260, PY = 650, PW = 440, PH = 230;
+  // VR legibility (Dec 6): every line >= TEXT_MIN (25), title 30, the Pause button label BODY (38).
+  const PX = 300, PY = 636, PW = 520, PH = 272;
   const panel = part(kit, 'hud-panel', PX, PY, PW, PH, (g, W) => {
     const s = p.songs[run.song], next = p.songs[run.song + 1], k = songProgress();
-    text(g, p.name, 24, 40, { size: 22, max: W - 170 });
-    text(g, `Song ${run.song + 1} of ${p.songs.length}`, W - 24, 40, { size: 15, align: 'right', color: ink.muted(), max: 130 });
-    coverDisc(g, cover(s.cover), 46, 90, 22);
-    text(g, s.title, 80, 86, { size: 20, max: W - 104 });
-    text(g, s.artist, 80, 108, { size: 15, weight: 400, color: ink.muted(), max: W - 104 });
-    rr(g, 24, 132, W - 48, 10, 5); g.fillStyle = palette.progressTrack; g.fill();
-    rr(g, 24, 132, Math.max(10, (W - 48) * k), 10, 5); g.fillStyle = palette.highlight; g.fill();
-    text(g, 'Level', 24, 178, { size: 15, weight: 400, color: ink.muted() });
-    for (let d = 0; d < 5; d++) { g.beginPath(); g.arc(84 + d * 24, 173, 8, 0, 7); if (d < run.level) { g.fillStyle = palette.highlight; g.fill(); } g.lineWidth = 1.5; g.strokeStyle = palette.disabled; g.stroke(); }
-    text(g, `${fmt(s.sec * k)} / ${s.length}`, W - 24, 178, { size: 16, weight: 400, align: 'right', color: ink.muted(), max: 140 });
-    text(g, next ? `Next: ${next.title}` : 'Last song', 24, 212, { size: 15, weight: 400, color: ink.muted(), max: W - 48 });
+    const countW = text(g, `Song ${run.song + 1} of ${p.songs.length}`, W - 24, 44, { size: TEXT_MIN, weight: 400, align: 'right', color: ink.muted(), max: 180 });
+    text(g, p.name, 24, 44, { size: 30, max: W - 72 - countW });
+    coverDisc(g, cover(s.cover), 50, 106, 26);
+    text(g, s.title, 90, 102, { size: 30, max: W - 114 });
+    text(g, s.artist, 90, 134, { size: TEXT_MIN, weight: 400, color: ink.muted(), max: W - 114 });
+    rr(g, 24, 156, W - 48, 10, 5); g.fillStyle = palette.progressTrack; g.fill();
+    rr(g, 24, 156, Math.max(10, (W - 48) * k), 10, 5); g.fillStyle = palette.highlight; g.fill();
+    const levelW = text(g, 'Level', 24, 208, { size: TEXT_MIN, weight: 400, color: ink.muted() });
+    for (let d = 0; d < 5; d++) { g.beginPath(); g.arc(24 + levelW + 24 + d * 28, 199, 9, 0, 7); if (d < run.level) { g.fillStyle = palette.highlight; g.fill(); } g.lineWidth = 1.5; g.strokeStyle = palette.disabled; g.stroke(); }
+    text(g, `${fmt(s.sec * k)} / ${s.length}`, W - 24, 208, { size: TEXT_MIN, weight: 400, align: 'right', color: ink.muted(), max: 170 });
+    text(g, next ? `Next: ${next.title}` : 'Last song', 24, 250, { size: TEXT_MIN, weight: 400, color: ink.muted(), max: W - 48 });
   }, undefined, { depth: 1.6 });
   panel.fade = 0.55;
   // A glass panel (not a bare row) so the control reads over the world, in every colour set.
-  const pauseBtn = part(kit, 'hud-pause', PX, PY + PH / 2 + 56, PW, 72, (g, W, H) => {
-    g.save(); g.font = `700 24px ${FONT}`; const tw = g.measureText('Pause workout').width; g.restore();
-    const x0 = W / 2 - (tw + 36) / 2;
-    glyph(g, 'pause', x0 + 10, H / 2, 11, palette.text);
-    text(g, 'Pause workout', x0 + 36, H / 2 + 8, { size: 24, max: W - 60 });
+  const pauseBtn = part(kit, 'hud-pause', PX, PY + PH / 2 + 25 + 44, PW, 88, (g, W, H) => {
+    g.save(); g.font = `700 ${BODY}px ${FONT}`; const tw = g.measureText('Pause workout').width; g.restore();
+    const x0 = W / 2 - (tw + 44) / 2;
+    glyph(g, 'pause', x0 + 12, H / 2, 13, palette.text);
+    text(g, 'Pause workout', x0 + 44, H / 2 + 13, { size: BODY, max: W - 70 });
   }, () => pause(nav), { depth: 1.55 });
   pauseBtn.fade = 0.6;
   parts.push(panel, pauseBtn);
@@ -457,8 +461,21 @@ function buildPlayingV2({ kit, nav }) {
 // Pause: one centre panel on the Home frame. Only the shared top bar's mode utility stays (the one
 // Fullscreen / Exit VR action; main.js hides the rest of the bars); the pause panel owns Resume,
 // Restart song, Next song, Recalibrate, Audio and the one Exit workout.
-const CENTRE = { x: 800, y: 523, w: 760, h: 650, top: 198, inner: 24 }, AUDIO_Y = 626;
+// VR legibility (Integration agreement, Dec 6): one 900×650 centre panel on the band (y 198–848) with
+// two 412.5-wide columns and 25 px gaps (900 = 2 × 412.5 + 3 × 25). Rows are 75-high targets 25 apart;
+// text uses the kit tokens (titles 45, body 38, secondary 30, minimum 25).
+const CENTRE = { x: 800, y: 523, w: 900, h: 650, top: 198, inner: 25 };
 const cellW = (CENTRE.w - CENTRE.inner * 3) / 2, colX = (i) => CENTRE.x + (i ? 1 : -1) * (cellW + CENTRE.inner) / 2;
+const ROW_H = TARGET_MIN, PAD = CENTRE.inner + 20, SMALL = 30;   // PAD: text inset inside row fills
+/** Panel-local y (0 = panel top) → design-frame y. */
+const atY = (py) => CENTRE.top + py;
+/** Largest of `sizes` at which `s` fits in `max` (falls back to the last, never below TEXT_MIN). */
+function fitSize(g, s, max, sizes = [SMALL, TEXT_MIN], weight = 700) {
+  g.save();
+  const size = sizes.find(z => { g.font = `${weight} ${z}px ${FONT}`; return g.measureText(s).width <= max; }) ?? sizes[sizes.length - 1];
+  g.restore(); return size;
+}
+const PAUSE_ROWS = [250, 350, 450, 550];   // panel-local tops: two button rows, audio, Exit workout
 function centrePanel(kit, name, draw) {
   return kit.add({ kind: 'panel', name, x: CENTRE.x, y: CENTRE.y, w: CENTRE.w, h: CENTRE.h, depth: 1.8, v2Centre: true,
     draw: (g, W, H, it) => { fillPanel(g, W, H); draw(g, W, H, it); } });
@@ -470,29 +487,41 @@ function nextSong(nav) {
   run.song++; run.t = 0; run.songStartScore = run.score; run.paused = false; nav.go('play', {}, {});
 }
 function exitConfirm(nav, back) { nav.go('confirm', { ...EXIT_CONFIRM, onYes: () => { run.between = null; finish(nav, true); }, onNo: back }); }
+/** The current/next song card (rows 95–95+h): cover, title (body), artist line and a right column. */
+function songCard(g, W, song, y, h, sub, right = null) {
+  rr(g, CENTRE.inner, y, W - CENTRE.inner * 2, h, 16); g.fillStyle = palette.rowFill; g.fill();
+  const r = 34, rightW = right ? 230 : 0;
+  coverDisc(g, cover(song.cover), PAD + r, y + 52, r);
+  const x = PAD + r * 2 + 20;
+  text(g, song.title, x, y + 50, { size: BODY, max: W - x - PAD - rightW });
+  text(g, sub, x, y + 91, { size: SMALL, weight: 400, color: palette.mutedText, max: W - x - PAD - rightW });
+  if (right) right.forEach((line, i) => text(g, line, W - PAD, y + 50 + i * 41, { size: SMALL, weight: 400, align: 'right', color: i ? palette.mutedText : palette.text, max: rightW - 10 }));
+}
 function buildPausedV2({ kit, nav, menu }) {
   const p = run.playlist, s = p.songs[run.song];
+  const chevronX = (x0) => ({ next: x0 + cellW - TARGET_MIN / 2, value: x0 + cellW - TARGET_MIN - 25, prev: x0 + cellW - TARGET_MIN * 1.5 - 50 });
   const parts = [centrePanel(kit, 'pause-panel', (g, W) => {
-    const nameW = text(g, p.name, 40, 62, { size: 30, max: 380 });
-    g.save(); g.font = `700 16px ${FONT}`; const pw = g.measureText('Paused').width + 26; g.restore();
-    rr(g, 40 + nameW + 14, 38, pw, 32, 16); g.fillStyle = palette.cta; g.fill();
-    T(g, 'Paused', 40 + nameW + 14 + pw / 2, 60, { size: 16, align: 'center', color: palette.ctaText });
-    text(g, run.score.toLocaleString('en-US'), W - 40, 62, { size: 28, align: 'right', max: 180 });
-    rr(g, 24, 92, W - 48, 112, 16); g.fillStyle = palette.rowFill; g.fill();
-    coverDisc(g, cover(s.cover), 72, 138, 24);
-    text(g, s.title, 110, 132, { size: 22, max: W - 330 });
-    text(g, s.artist, 110, 158, { size: 16, weight: 400, color: palette.mutedText, max: W - 330 });
-    text(g, `${fmt(run.t)} / ${s.length}`, W - 48, 132, { size: 18, weight: 400, align: 'right', max: 160 });
-    text(g, `Song ${run.song + 1} of ${p.songs.length}`, W - 48, 158, { size: 16, weight: 400, align: 'right', color: palette.mutedText, max: 160 });
-    rr(g, 48, 180, W - 96, 8, 4); g.fillStyle = palette.progressTrack; g.fill();
-    rr(g, 48, 180, Math.max(8, (W - 96) * songProgress()), 8, 4); g.fillStyle = palette.highlight; g.fill();
-    // Audio: Music and Sound Effects share Settings > Audio's values (0-10, step 2)
-    for (const [i, label] of ['Music', 'Sound Effects'].entries()) {
-      const x0 = CENTRE.inner + i * (cellW + CENTRE.inner);
-      rr(g, x0, AUDIO_Y - CENTRE.top - 36, cellW, 72, 16); g.fillStyle = palette.rowFill; g.fill();
-      text(g, label, x0 + 20, AUDIO_Y - CENTRE.top + 7, { size: 19, max: 150 });
+    // Header: playlist name, Paused badge, score.
+    const nameW = text(g, p.name, PAD, 72, { size: H2, max: 380 });
+    g.save(); g.font = `700 ${TEXT_MIN}px ${FONT}`; const pw = g.measureText('Paused').width + 32; g.restore();
+    const bx = PAD + nameW + 18;
+    rr(g, bx, 40, pw, 42, 21); g.fillStyle = palette.cta; g.fill();
+    T(g, 'Paused', bx + pw / 2, 70, { size: TEXT_MIN, align: 'center', color: palette.ctaText });
+    text(g, run.score.toLocaleString('en-US'), W - PAD, 72, { size: H2, align: 'right', max: 260 });
+    // Current song card with its progress.
+    songCard(g, W, s, 95, 130, s.artist, [`${fmt(run.t)} / ${s.length}`, `Song ${run.song + 1} of ${p.songs.length}`]);
+    rr(g, PAD, 203, W - PAD * 2, 8, 4); g.fillStyle = palette.progressTrack; g.fill();
+    rr(g, PAD, 203, Math.max(8, (W - PAD * 2) * songProgress()), 8, 4); g.fillStyle = palette.highlight; g.fill();
+    // Audio: Music and Sound Effects share Settings > Audio's values (0-10, step 2).
+    const labels = ['Music', 'Sound Effects'];
+    const room = chevronX(0).prev - TARGET_MIN / 2 + 19 - 12 - 20;   // up to the prev chevron's ring
+    const labelSize = Math.min(...labels.map(l => fitSize(g, l, room)));
+    for (const [i, label] of labels.entries()) {
+      const x0 = CENTRE.inner + i * (cellW + CENTRE.inner), y0 = PAUSE_ROWS[2];
+      rr(g, x0, y0, cellW, ROW_H, 16); g.fillStyle = palette.rowFill; g.fill();
+      text(g, label, x0 + 20, y0 + ROW_H / 2 + labelSize * 0.36, { size: labelSize, max: room });
     }
-    g.fillStyle = palette.divider; g.fillRect(24, 694 - CENTRE.top, W - 48, 1.5);
+    g.fillStyle = palette.divider; g.fillRect(CENTRE.inner, PAUSE_ROWS[3] - 13, W - CENTRE.inner * 2, 1.5);
   })];
   const buttons = [
     ['pause-resume', 'Resume', 'resume', () => { run.paused = false; nav.go('play', {}, {}); }, true],
@@ -500,21 +529,23 @@ function buildPausedV2({ kit, nav, menu }) {
     ['pause-next', 'Next song', 'skip', () => nextSong(nav)],
     ['pause-recalibrate', 'Recalibrate', 'calibrate', () => nav.go('pause-calibration', {}, {})],
   ];
-  buttons.forEach(([name, label, icon, on, primary], i) => parts.push(onboardingButton(kit, name, colX(i % 2), 450 + Math.floor(i / 2) * 84, cellW, 64, label, on, { icon, primary: Boolean(primary) })));
+  buttons.forEach(([name, label, icon, on, primary], i) => parts.push(onboardingButton(kit, name, colX(i % 2), atY(PAUSE_ROWS[Math.floor(i / 2)] + ROW_H / 2), cellW, ROW_H, label, on,
+    { icon, primary: Boolean(primary), labelSize: BODY })));
   for (const [i, key] of ['music', 'sfx'].entries()) {
-    const x0 = CENTRE.x - CENTRE.w / 2 + CENTRE.inner + i * (cellW + CENTRE.inner), y = AUDIO_Y;
-    const value = kit.add({ kind: 'plate', noMat: true, name: `pause-${key}-value`, x: x0 + cellW - 86, y, w: 52, h: 48, depth: 1.7,
-      draw: (g, W, H) => text(g, String(state.audio[key]), W / 2, H / 2 + 10, { size: 26, align: 'center', max: W - 4 }) });
+    const x0 = CENTRE.x - CENTRE.w / 2 + CENTRE.inner + i * (cellW + CENTRE.inner), y = atY(PAUSE_ROWS[2] + ROW_H / 2), cx = chevronX(x0);
+    const value = kit.add({ kind: 'plate', noMat: true, name: `pause-${key}-value`, x: cx.value, y, w: 50, h: ROW_H, depth: 1.7,
+      draw: (g, W, H) => text(g, String(state.audio[key]), W / 2, H / 2 + 13, { size: BODY, align: 'center', max: W }) });
     let prev, next;
     const step = (d) => {
       state.audio[key] = Math.max(0, Math.min(10, state.audio[key] + d)); value.redraw();
       for (const [it, off] of [[prev, state.audio[key] <= 0], [next, state.audio[key] >= 10]]) if (disableTarget(menu, it, off)) it.redraw();
     };
-    prev = homeV2Chevron({ kit, menu }, `pause-${key}-prev`, x0 + cellW - 138, y, 'left', state.audio[key] <= 0, () => step(-2));
-    next = homeV2Chevron({ kit, menu }, `pause-${key}-next`, x0 + cellW - 34, y, 'right', state.audio[key] >= 10, () => step(2));
+    prev = homeV2Chevron({ kit, menu }, `pause-${key}-prev`, cx.prev, y, 'left', state.audio[key] <= 0, () => step(-2));
+    next = homeV2Chevron({ kit, menu }, `pause-${key}-next`, cx.next, y, 'right', state.audio[key] >= 10, () => step(2));
     parts.push(value, prev, next);
   }
-  parts.push(onboardingButton(kit, 'pause-exit', CENTRE.x, 750, cellW, 64, 'Exit workout', () => exitConfirm(nav, () => nav.go('pause', {}, {})), { icon: 'quit' }));
+  parts.push(onboardingButton(kit, 'pause-exit', CENTRE.x, atY(PAUSE_ROWS[3] + ROW_H / 2), cellW, ROW_H, 'Exit workout', () => exitConfirm(nav, () => nav.go('pause', {}, {})),
+    { icon: 'quit', labelSize: BODY }));
   return parts;
 }
 // Pause > Recalibrate reuses the one-time calibration panel, then returns to Pause after the lock.
@@ -531,49 +562,54 @@ function buildPauseCalibration(ctx) {
 // seconds (mock), then a short ready countdown. An error state offers Retry, Skip song and Exit.
 const LOAD_S = 3, READY_S = 5;
 function betweenRecord(phase = 'loading', progress = 0) { return { phase, progress, left: READY_S, hold: false }; }
+const BETWEEN_PROGRESS_Y = 250, BETWEEN_STATS_Y = 395, BETWEEN_BUTTONS_Y = 550;   // panel-local tops
+let measureCtx = null;
+/** Off-screen 2D context for label fitting before a part draws. */
+const measure = () => (measureCtx ??= document.createElement('canvas').getContext('2d'));
 function buildBetweenV2({ kit, nav }) {
   const p = run.playlist, b = run.between, next = p.songs[run.song], last = b.last, parts = [];
   parts.push(centrePanel(kit, 'between-panel', (g, W) => {
-    text(g, 'Up next', 40, 62, { size: 32, max: W - 80 });
-    text(g, `Song ${run.song + 1} of ${p.songs.length} · ${p.name}`, 40, 100, { size: 20, weight: 400, color: palette.mutedText, max: W - 80 });
-    rr(g, 24, 124, W - 48, 132, 16); g.fillStyle = palette.rowFill; g.fill();
-    coverDisc(g, cover(next.cover), 96, 190, 46);
-    text(g, next.title, 168, 182, { size: 30, max: W - 210 });
-    text(g, `${next.artist} · ${next.length}`, 168, 216, { size: 19, weight: 400, color: palette.mutedText, max: W - 210 });
+    const titleW = text(g, 'Up next', PAD, 72, { size: H2, max: 300 });
+    text(g, `Song ${run.song + 1} of ${p.songs.length} · ${p.name}`, W - PAD, 72, { size: SMALL, weight: 400, align: 'right', color: palette.mutedText, max: W - PAD * 2 - titleW - 30 });
+    songCard(g, W, next, 95, 130, `${next.artist} · ${next.length}`);
     if (last) {
-      const opt = STATS[run.statsOption], colW = (W - 80) / 3;
-      text(g, `Last song: ${p.songs[run.song - 1]?.title ?? ''}`, 40, 440, { size: 17, color: palette.mutedText, max: W - 260 });
-      text(g, opt.name, W - 40, 440, { size: 15, weight: 400, align: 'right', color: palette.mutedText, max: 200 });
+      const opt = STATS[run.statsOption], y0 = BETWEEN_STATS_Y, colW = (W - PAD * 2) / 3;
+      text(g, `Last song: ${p.songs[run.song - 1]?.title ?? ''}`, PAD, y0 + 22, { size: TEXT_MIN, color: palette.mutedText, max: W - PAD * 2 - 220 });
+      text(g, opt.name, W - PAD, y0 + 22, { size: TEXT_MIN, weight: 400, align: 'right', color: palette.mutedText, max: 200 });
+      g.fillStyle = palette.divider; g.fillRect(PAD, y0 + 38, W - PAD * 2, 1.5);
       opt.rows(b).forEach(([k, v], i) => {
-        const x = 40 + i * colW;
-        text(g, k, x, 472, { size: 15, weight: 400, color: palette.mutedText, max: colW - 16 });
-        if (v === null) for (let d = 0; d < 5; d++) { g.beginPath(); g.arc(x + 10 + d * 24, 498, 8, 0, 7); if (d < last.level) { g.fillStyle = palette.highlight; g.fill(); } g.lineWidth = 1.5; g.strokeStyle = palette.disabled; g.stroke(); }
-        else text(g, v, x, 510, { size: 30, max: colW - 16 });
+        const x = PAD + i * colW;
+        text(g, k, x, y0 + 74, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: colW - 16 });
+        if (v === null) for (let d = 0; d < 5; d++) { g.beginPath(); g.arc(x + 12 + d * 30, y0 + 104, 10, 0, 7); if (d < last.level) { g.fillStyle = palette.highlight; g.fill(); } g.lineWidth = 2; g.strokeStyle = palette.disabled; g.stroke(); }
+        else text(g, v, x, y0 + 116, { size: BODY, max: colW - 16 });
       });
     }
   }));
-  const bar = kit.add({ kind: 'plate', noMat: true, name: 'between-progress', x: CENTRE.x, y: 518, w: CENTRE.w - 48, h: 104, depth: 1.7,
+  const bar = kit.add({ kind: 'plate', noMat: true, name: 'between-progress', x: CENTRE.x, y: atY(BETWEEN_PROGRESS_Y + 65), w: CENTRE.w - CENTRE.inner * 2, h: 130, depth: 1.7,
     draw: (g, W) => {
-      const pct = Math.round(b.progress * 100), err = b.phase === 'error';
+      const pct = Math.round(b.progress * 100), err = b.phase === 'error', x0 = PAD - CENTRE.inner;
       const label = err ? 'Couldn\u2019t load the next song.' : b.phase === 'ready' ? `Ready · starting in ${Math.ceil(b.left)}` : 'Loading next song…';
-      if (err) { g.beginPath(); g.arc(28, 30, 14, 0, 7); g.fillStyle = palette.cta; g.fill(); T(g, '!', 28, 38, { size: 20, align: 'center', color: palette.ctaText }); }
-      text(g, label, err ? 54 : 16, 38, { size: 22, max: W - 120 });
-      text(g, `${pct}%`, W - 16, 38, { size: 22, align: 'right', color: err ? palette.mutedText : palette.highlight, max: 90 });
-      rr(g, 16, 58, W - 32, 16, 8); g.fillStyle = palette.progressTrack; g.fill();
-      if (b.progress > 0) { rr(g, 16, 58, Math.max(16, (W - 32) * b.progress), 16, 8); g.fillStyle = err ? palette.disabled : palette.highlight; g.fill(); }
-      if (err) text(g, 'Check your connection, then try again or skip this song.', 16, 98, { size: 16, weight: 400, color: palette.mutedText, max: W - 32 });
+      if (err) { g.beginPath(); g.arc(x0 + 18, 30, 18, 0, 7); g.fillStyle = palette.cta; g.fill(); T(g, '!', x0 + 18, 40, { size: TEXT_MIN + 3, align: 'center', color: palette.ctaText }); }
+      text(g, label, err ? x0 + 50 : x0, 43, { size: BODY, max: W - x0 * 2 - 150 });
+      text(g, `${pct}%`, W - x0, 43, { size: BODY, align: 'right', color: err ? palette.mutedText : palette.highlight, max: 120 });
+      rr(g, x0, 64, W - x0 * 2, 16, 8); g.fillStyle = palette.progressTrack; g.fill();
+      if (b.progress > 0) { rr(g, x0, 64, Math.max(16, (W - x0 * 2) * b.progress), 16, 8); g.fillStyle = err ? palette.disabled : palette.highlight; g.fill(); }
+      const hint = err ? 'Check your connection, then try again or skip this song.' : b.phase === 'ready' ? 'Start now, or the song starts by itself.' : 'Starts by itself when the song is ready.';
+      text(g, hint, x0, 118, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W - x0 * 2 });
     } });
   bar.betweenPhase = b.phase;
   parts.push(bar);
   const back = () => nav.go('between', {}, {});
+  const by = atY(BETWEEN_BUTTONS_Y + ROW_H / 2);
   if (b.phase === 'error') {
     const w3 = (CENTRE.w - CENTRE.inner * 4) / 3, x3 = (i) => CENTRE.x - CENTRE.w / 2 + CENTRE.inner + w3 / 2 + i * (w3 + CENTRE.inner);
-    parts.push(onboardingButton(kit, 'between-retry', x3(0), 770, w3, 64, 'Retry', () => { Object.assign(b, betweenRecord('loading', 0)); back(); }, { icon: 'restart', primary: true }));
-    parts.push(onboardingButton(kit, 'between-skip', x3(1), 770, w3, 64, 'Skip song', () => skipBetween(nav), { icon: 'skip' }));
-    parts.push(onboardingButton(kit, 'between-exit', x3(2), 770, w3, 64, 'Exit workout', () => exitConfirm(nav, back), { icon: 'quit' }));
+    const labelSize = Math.min(...['Retry', 'Skip song', 'Exit workout'].map(l => fitSize(measure(), l, w3 - 76, [BODY, SMALL, TEXT_MIN])));
+    parts.push(onboardingButton(kit, 'between-retry', x3(0), by, w3, ROW_H, 'Retry', () => { Object.assign(b, betweenRecord('loading', 0)); back(); }, { icon: 'restart', primary: true, labelSize }));
+    parts.push(onboardingButton(kit, 'between-skip', x3(1), by, w3, ROW_H, 'Skip song', () => skipBetween(nav), { icon: 'skip', labelSize }));
+    parts.push(onboardingButton(kit, 'between-exit', x3(2), by, w3, ROW_H, 'Exit workout', () => exitConfirm(nav, back), { icon: 'quit', labelSize }));
   } else {
-    const start = onboardingButton(kit, 'between-next', colX(1), 770, cellW, 64, 'Start now', () => startNext(nav), { icon: 'play', primary: true, enabled: b.phase === 'ready' });
-    parts.push(onboardingButton(kit, 'between-exit', colX(0), 770, cellW, 64, 'Exit workout', () => exitConfirm(nav, back), { icon: 'quit' }), start);
+    const start = onboardingButton(kit, 'between-next', colX(1), by, cellW, ROW_H, 'Start now', () => startNext(nav), { icon: 'play', primary: true, enabled: b.phase === 'ready', labelSize: BODY });
+    parts.push(onboardingButton(kit, 'between-exit', colX(0), by, cellW, ROW_H, 'Exit workout', () => exitConfirm(nav, back), { icon: 'quit', labelSize: BODY }), start);
     run.betweenStart = start; run.betweenKit = kit;
   }
   [['A', 'Workout'], ['B', 'Streak & score'], ['C', 'Effort']].forEach(([option, label]) => demoAction({ name: 'stats-' + option, label: `Between songs · ${label}`, group: 'Workout',
@@ -628,15 +664,18 @@ window.__mlRun = run;
 /** A confirm card: question, Yes (accent) and Cancel. */
 function buildConfirm({ kit, nav, params }) {
   if (V2) {
+    // Exit confirm (Home v2): an 800×400 card on the band centre; title 45, body 38, 75-high buttons 25 apart.
     const no = () => (params.onNo ? params.onNo() : nav.back());
+    const CW = 800, CH = 350, CY = 523, bw = (CW - CENTRE.inner * 3) / 2, by = CY + CH / 2 - CENTRE.inner - ROW_H / 2;
     return [
-      kit.add({ kind: 'panel', name: 'confirm-card', x: 800, y: 470, w: 640, h: 300, depth: 1.8, draw: (g, W, H) => {
+      kit.add({ kind: 'panel', name: 'confirm-card', x: 800, y: CY, w: CW, h: CH, depth: 1.8, v2Centre: true, draw: (g, W, H) => {
         fillPanel(g, W, H);
-        text(g, params.title, W / 2, 70, { size: 30, align: 'center', max: W - 48 });
-        wrapLines(g, params.body, W - 96, { size: 20 }).slice(0, 2).forEach((l, i) => text(g, l, W / 2, 118 + i * 28, { size: 20, weight: 400, align: 'center', color: palette.mutedText, max: W - 48 }));
+        text(g, params.title, W / 2, 82, { size: fitSize(g, params.title, W - PAD * 2, [H2, BODY, SMALL]), align: 'center', max: W - PAD * 2 });
+        const size = wrapLines(g, params.body, W - PAD * 2, { size: BODY }).length <= 2 ? BODY : SMALL;
+        wrapLines(g, params.body, W - PAD * 2, { size }).slice(0, 3).forEach((l, i, a) => text(g, l, W / 2, (a.length > 2 ? 136 : 146) + i * (size + 10), { size, weight: 400, align: 'center', color: palette.mutedText, max: W - PAD * 2 }));
       } }),
-      onboardingButton(kit, 'confirm-no', 800 - 146, 562, 268, 64, 'Cancel', no),
-      onboardingButton(kit, 'confirm-yes', 800 + 146, 562, 268, 64, params.yes ?? 'Yes', () => params.onYes(), { primary: true }),
+      onboardingButton(kit, 'confirm-no', 800 - (bw + CENTRE.inner) / 2, by, bw, ROW_H, 'Cancel', no, { labelSize: BODY }),
+      onboardingButton(kit, 'confirm-yes', 800 + (bw + CENTRE.inner) / 2, by, bw, ROW_H, params.yes ?? 'Yes', () => params.onYes(), { primary: true, labelSize: BODY }),
     ];
   }
   return [

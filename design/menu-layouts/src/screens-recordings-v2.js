@@ -11,7 +11,7 @@ import { SIZE, BODY_TOP, BAND, COLUMNS, narrowColumn, fit, panel, plate, btn, re
 const ROUTE = 'home-v2-recordings';
 narrowFramedScreens.add(ROUTE);
 const H = BAND.bottom - BODY_TOP;
-export const RECORDING_TABS = [{ key: 'library', label: 'Library', short: 'Library' }, { key: 'playback', label: 'Playback', short: 'Playback' }];
+export const RECORDING_TABS = [{ key: 'library', label: 'Saved', short: 'Saved' }, { key: 'playback', label: 'Playback', short: 'Playback' }];
 const NARROW_TABS = {
   library: [{ key: 'slots', label: 'Slots' }, { key: 'summary', label: 'Summary' }, { key: 'manage', label: 'Manage' }],
   playback: [{ key: 'info', label: 'Info' }, { key: 'watch', label: 'Watch' }, { key: 'moments', label: 'Moments' }],
@@ -153,7 +153,7 @@ function infoPanel(ctx, x, w, views) {
     fit(g, r.views, SIZE.inner, 186, TEXT_MIN, W - SIZE.inner * 2, { weight: 400, color: palette.mutedText });
     fit(g, `Form score ${r.score}`, SIZE.inner, 232, BODY, W - SIZE.inner * 2, { color: palette.highlight });
   });
-  const library = btn(kit, 'rec-to-library', x, rowCentre(BODY_TOP, 3), inner, TARGET_MIN, 'Library', () => {
+  const library = btn(kit, 'rec-to-library', x, rowCentre(BODY_TOP, 3), inner, TARGET_MIN, 'All saved', () => {
     Object.assign(s, { tab: 'library', playing: false }); nav.refresh();
   }, { icon: 'library' });
   views.info = [owner, library];
@@ -163,7 +163,7 @@ function watchPanel(ctx, x, w, views) {
   const { kit, menu } = ctx, s = recordingsV2State, inner = w - SIZE.inner * 2;
   const owner = panel(kit, 'rec-player', x, BODY_TOP, w, H, (g, W) => {
     const r = current();
-    if (!r) { heading(g, W, 'Nothing to play', 'Choose a recording in Library'); return; }
+    if (!r) { heading(g, W, 'Nothing to play', 'Choose a recording in Saved'); return; }
     heading(g, W, r.title, 'You (white) with your best run as a ghost (gold)');
     stage(g, SIZE.inner, 108, W - SIZE.inner * 2, 196, s.t * 1.7);
     const track = W - SIZE.inner * 2, k = r.sec ? s.t / r.sec : 0;

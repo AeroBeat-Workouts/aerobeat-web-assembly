@@ -72,22 +72,49 @@ const states = [
 ['187-home-v2-between-loading','Between songs · Loading'],
 ['188-home-v2-between-error','Between songs · Couldn\'t load'],
 ['189-home-v2-create-playlists','Create · My playlists'],
-['190-home-v2-create-new','Create · New playlist'],
+['190-home-v2-create-new','Create · New playlist · AeroBeat + BeatSaver'],
 ['191-home-v2-create-upload','Create · Upload music'],
 ['192-home-v2-create-dmca','Create · DMCA strikes'],
-['193-home-v2-recordings','Recordings · Library'],
+['193-home-v2-recordings','Recordings · Saved'],
 ['194-home-v2-recordings-playback','Recordings · Playback'],
+// VR legibility re-layout (Derrick/C4 Dec 6 00:30–00:47): continuous fit framing at the republish sizes.
+['195-home-v2-onboarding-choice','First run · Webcam or VR'],
+['196-home-v2-onboarding-choice-360x780','First run · Webcam or VR · 360×780',[360,780]],
+['197-home-v2-home-360x780','Home · 360×780',[360,780]],
+['198-home-v2-search-360x780','Search · 360×780',[360,780]],
+['199-home-v2-preview-360x780','Playlist preview · 360×780',[360,780]],
+['200-home-v2-onboarding-choice-768x1024','First run · Webcam or VR · 768×1024',[768,1024]],
+['201-home-v2-home-768x1024','Home · 768×1024',[768,1024]],
+['202-home-v2-search-768x1024','Search · 768×1024',[768,1024]],
+['203-home-v2-preview-768x1024','Playlist preview · 768×1024',[768,1024]],
+['204-home-v2-onboarding-choice-900x900','First run · Webcam or VR · 900×900',[900,900]],
+['205-home-v2-home-900x900','Home · 900×900',[900,900]],
+['206-home-v2-search-900x900','Search · 900×900',[900,900]],
+['207-home-v2-preview-900x900','Playlist preview · 900×900',[900,900]],
+['208-home-v2-onboarding-choice-1024x768','First run · Webcam or VR · 1024×768',[1024,768]],
+['209-home-v2-home-1024x768','Home · 1024×768',[1024,768]],
+['210-home-v2-search-1024x768','Search · 1024×768',[1024,768]],
+['211-home-v2-preview-1024x768','Playlist preview · 1024×768',[1024,768]],
+['212-home-v2-onboarding-choice-2560x1080','First run · Webcam or VR · 2560×1080',[2560,1080]],
+['213-home-v2-home-2560x1080','Home · 2560×1080',[2560,1080]],
+['214-home-v2-search-2560x1080','Search · 2560×1080',[2560,1080]],
+['215-home-v2-preview-2560x1080','Playlist preview · 2560×1080',[2560,1080]],
+['216-home-v2-preview-free','Playlist preview · Free account (Boxing, Mixed and modifiers are Pro)'],
+['217-home-v2-nav-a','Bottom nav A · Home · Search · Library · Settings · More (Create, Recordings, Lobby)'],
+['218-home-v2-nav-b','Bottom nav B · Home · Search · Recordings · Settings · More (Library, Create, Lobby)'],
 ];
 const root = document.getElementById('screens');
-for (const [name, title, phone] of states) {
+for (const [name, title, size] of states) {
+  // size: true = 390×844 phone; [w, h] = a single flat capture at that viewport.
+  const phone = Boolean(size), [vw, vh] = Array.isArray(size) ? size : [390, 844];
   const section = document.createElement('section'); section.id = name;
   const heading = document.createElement('h2'); heading.textContent = title; section.append(heading);
-  const grid = document.createElement('div'); grid.className = phone ? 'phone' : 'pair';
+  const grid = document.createElement('div'); grid.className = phone ? (vw / vh < 1.05 ? 'phone' : 'pair') : 'pair';
   for (const mode of phone ? ['flat'] : ['flat','vr']) {
     const figure = document.createElement('figure'), link = document.createElement('a'), image = document.createElement('img'), caption = document.createElement('figcaption');
-    image.src = `./shots/${name}-${mode}.jpg`; image.alt = `${title} · ${phone ? 'Narrow' : mode === 'vr' ? 'VR' : 'Desktop'}`; image.loading = 'lazy';
-    image.width = phone ? 390 : mode === 'vr' ? 1280 : 1600; image.height = phone ? 844 : mode === 'vr' ? 800 : 1000;
-    link.href = image.src; link.append(image); caption.textContent = phone ? 'Narrow' : mode === 'vr' ? 'VR' : 'Desktop';
+    image.src = `./shots/${name}-${mode}.jpg`; image.alt = `${title} · ${phone ? (Array.isArray(size) ? `${vw}×${vh}` : 'Narrow') : mode === 'vr' ? 'VR' : 'Desktop'}`; image.loading = 'lazy';
+    image.width = phone ? vw : mode === 'vr' ? 1280 : 1600; image.height = phone ? vh : mode === 'vr' ? 800 : 1000;
+    link.href = image.src; link.append(image); caption.textContent = phone ? (Array.isArray(size) ? `Flat ${vw}×${vh}` : 'Narrow') : mode === 'vr' ? 'VR' : 'Desktop';
     figure.append(link,caption); grid.append(figure);
   }
   section.append(grid); root.append(section);

@@ -1,4 +1,4 @@
-import { C, SOFT, T, rr } from '@aerobeat/web-ui/menu-kit';
+import { C, SOFT, T, rr, BODY, H2 } from '@aerobeat/web-ui/menu-kit';
 
 /** Construction hat only: no character or additional scene content. */
 function constructionHat(g, cx, cy, size) {
@@ -25,10 +25,10 @@ export function buildComingSoon({ kit, nav, params = {}, title = 'Lobby',
   from = params.from || 'home', fromParams = params.fromParams || {} }) {
   const out = [kit.add({ kind: 'panel', name: `${name}-panel`, x, y, w, h, depth: 1.8,
     draw: (g, W, H) => {
-      T(g, title, W / 2, H * 0.15, { size: 32, align: 'center', max: W - 80 });
+      T(g, title, W / 2, H * 0.15, { size: H2, align: 'center', max: W - 80 });
       constructionHat(g, W / 2, H * 0.41, Math.min(130, W * 0.22, H * 0.32));
-      T(g, 'COMING SOON', W / 2, H * 0.72, { size: 38, align: 'center', max: W - 80 });
-      T(g, message, W / 2, H * 0.85, { size: 22, weight: 400, color: SOFT, align: 'center', max: W - 80 });
+      T(g, 'COMING SOON', W / 2, H * 0.72, { size: BODY, align: 'center', max: W - 80 });
+      T(g, message, W / 2, H * 0.85, { size: 30, weight: 400, color: SOFT, align: 'center', max: W - 80 });
     } })];
   if (showBack) out.push(kit.add({ kind: 'pill', corner: true, name: `${name}-back`,
     x: 300, y: 830, w: 320, h: 120, label: 'Back', icon: 'back',
