@@ -1,6 +1,6 @@
 # Ghost R5 — image-to-3D body and engine review
 
-Status: evaluation published and functional; body fit still fails. Automated tuning STOPPED by C4 after conditional slice011 found no justified correction. Await C4/Derrick direction on the hand-modeling fallback. Approved bounded R5 route, relayed by C4 Dec5 18:42 ET. Derrick rejects R4's~83% fit. Owner Lead session-ac7c7ec8-461f-4036-a216-16f142311665; Coordinator pico/session-43415b9f-d800-4133-977e-393b093a76a8. Same goal and parent Bead aerobeat-web-assembly-ofpsj. Work in this detached runtime-candidate tree; do not switch branches or disturb other owners' work.
+Status: evaluation published and functional; body fit still fails. Automated tuning STOPPED by C4 after conditional slice011 found no justified correction. Historical R5 work is superseded by Derrick's23:00 standard-character direction, now executing in `.plans/2026-12-05-ghosts-round6-standard-character.md` (Beadyddvd). Do not resume old16-affine tuning. Approved bounded R5 route, relayed by C4 Dec5 18:42 ET. Derrick rejects R4's~83% fit. Owner Lead session-ac7c7ec8-461f-4036-a216-16f142311665; Coordinator pico/session-43415b9f-d800-4133-977e-393b093a76a8. Same goal and parent Bead aerobeat-web-assembly-ofpsj. Work in this detached runtime-candidate tree; do not switch branches or disturb other owners' work.
 
 ## Delivery and next executable step
 

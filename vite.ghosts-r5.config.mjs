@@ -16,8 +16,12 @@ if(high&&low){
   for(const [lod,path] of [['high',high],['low',low]]){
     const bytes=readFileSync(resolve(path)),surface=importGhostBodyGlb(bytes);
     if(lod==='low'&&surface.indices.length/3>=6000)throw new Error('Low R5 body must be strictly below6000 triangles');
-    const fileName=`assets/${lod}.glb`;files.push({fileName,source:bytes});manifest[lod]={url:`./${fileName}`,bytes:bytes.byteLength};
+    // Importer above validates GLB structure; retain its explicit rig discriminator for the viewer.
+    const document=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString('utf8'));
+    const rig=document.asset?.extras?.aerobeatRig??'affine16-v1',boneCount=document.skins[0].joints.length;
+    const fileName=`assets/${lod}.glb`;files.push({fileName,source:bytes});manifest[lod]={url:`./${fileName}`,bytes:bytes.byteLength,rig,boneCount};
   }
+  if(manifest.high.rig!==manifest.low.rig||manifest.high.boneCount!==manifest.low.boneCount)throw new Error('High and low bodies must share the same rig contract');
 }
 export default {
   root,base:'./',publicDir:false,

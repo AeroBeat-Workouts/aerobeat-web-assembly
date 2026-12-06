@@ -8,10 +8,11 @@ import { fixtureBones, fixtureEquipment, cameras } from './ghosts-fit-fixtures.j
 import './ghosts-r5.css';
 
 const $=id=>document.getElementById(id),canvas=$('model'),assets=__GHOST_R5_ASSETS__;
-const surfaces=new Map(),effectTimeMs=10000;
+const surfaces=new Map(),effectTimeMs=10000,standardRig=assets?.low?.rig==='standard-v1';
+const poseCamera=()=>cameras[mode==='rest'?'flow':mode];
 let app,camera,root,body,bones=[],equipment=[],equipmentMaterial;
-let style='mesh',lod='low',mode='flow',orbiting=true,angle=0,comparison=false,disposed=false;
-const api=window.__ghostR5={ready:false,error:null,whenReady:null,setStyle,setLod,setMode,pause,front,setComparison,describe,getUploadedStreams};
+let style='mesh',lod='low',mode='flow',orbiting=true,angle=0,comparison=false,disposed=false,solidMask=false;
+const api=window.__ghostR5={ready:false,error:null,whenReady:null,setStyle,setLod,setMode,setView,setSolidMask,pause,front,setComparison,describe,getUploadedStreams};
 function assertReady(){if(!api.ready)throw new Error(api.error??'R5 model not ready');}
 const settle=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 function fail(error){
@@ -28,12 +29,22 @@ function disposeScene(){
 function renderPose(){
   // Loaded imported streams only. No generated/procedural body on missing assets.
   const surface=surfaces.get(lod).surface;
+  if(standardRig){
+    disposeScene();
+    body=new GhostBodyRender(app.graphicsDevice,root,app,surface);
+    body.setStyle(style);body.setEffectTime(effectTimeMs);body.setSolidMask(solidMask);
+    // Actual exported hierarchical rotation clip, never the old affine fixture.
+    body.setBodyPose(mode==='rest'?null:mode==='flow'?'Flow':'Boxing');
+    body.update([],1);
+    // Leave hands unobscured: old fixture boxing gear is not part of this new rig.
+    return;
+  }
   const nextBones=fixtureBones(pc,mode,{},surface,solveGhostArm,solveGhostLeg);
   for(const bone of nextBones)root.addChild(bone);
   alignGhostLegFrames(nextBones[4],nextBones[5],nextBones[6]);alignGhostLegFrames(nextBones[7],nextBones[8],nextBones[9]);
   disposeScene();bones=nextBones;
   body=new GhostBodyRender(app.graphicsDevice,root,app,surface);
-  body.setStyle(style);body.setEffectTime(effectTimeMs);body.update(bones,1);
+  body.setStyle(style);body.setEffectTime(effectTimeMs);body.setSolidMask(solidMask);body.update(bones,1);
   equipment=fixtureEquipment(pc,bones,mode).map(item=>{
     const mesh=new pc.Mesh(app.graphicsDevice);mesh.setPositions(item.geometry.positions);mesh.setNormals(item.geometry.normals);mesh.setIndices(item.geometry.indices);mesh.update(pc.PRIMITIVE_TRIANGLES);
     const instance=new pc.MeshInstance(mesh,equipmentMaterial,item.entity);instance.castShadow=false;instance.receiveShadow=false;
@@ -43,27 +54,29 @@ function renderPose(){
 }
 function positionCamera(){
   // Retain the locked front/back radius; give side-view toes perspective clearance.
-  const c=cameras[mode],radius=7+Math.sin(angle)**2;camera.setPosition(radius*Math.sin(angle),c.position[1],-radius*Math.cos(angle));camera.lookAt(...c.target);camera.camera.fov=c.fov;
+  const c=poseCamera(),radius=7+Math.sin(angle)**2;camera.setPosition(radius*Math.sin(angle),c.position[1],-radius*Math.cos(angle));camera.lookAt(...c.target);camera.camera.fov=c.fov;
 }
 function updateUi(){
   for(const group of ['style','lod','mode'])for(const button of document.querySelectorAll(`[data-${group}]`))button.setAttribute('aria-pressed',String(button.dataset[group]===({style,lod,mode})[group]));
   $('pause').setAttribute('aria-pressed',String(!orbiting));$('pause').textContent=orbiting?'Pause orbit':'Resume orbit';
   $('reference').setAttribute('aria-pressed',String(comparison));$('reference').textContent=comparison?'Hide concept comparison':'Show concept comparison';
   $('concept-panel').hidden=!comparison;$('views').classList.toggle('comparing',comparison);
-  $('concept').src=`./references/b-contour-${mode}.png`;$('concept').alt=`Original concept B ${mode==='flow'?'Flow':'Boxing'} illustration, separate from the actual rendered body`;
+  const referenceMode=mode==='rest'?'flow':mode;
+  $('concept').src=`./references/b-contour-${referenceMode}.png`;$('concept').alt=`Original concept B ${referenceMode==='flow'?'Flow':'Boxing'} illustration, separate from the actual rendered body`;
   const m=metrics();$('metrics').textContent=`${lod==='low'?'Low':'High'} / ${style} · ${m.vertices.toLocaleString()} vertices · ${m.triangleCount.toLocaleString()} mesh triangles · ${m.drawnTriangles.toLocaleString()} triangles or ${m.drawnPoints.toLocaleString()} points selected · ${m.maps} maps · ${m.bodyDraws} body draw + ${m.equipmentDraws} Boxing equipment draws · ${m.glbBytes.toLocaleString()} GLB bytes`;
-  $('status').textContent=`${mode==='flow'?'Flow':'Boxing'} static design pose · inferred rig, not recordings · ${orbiting?'camera orbiting':'camera paused'}${comparison?' · separate concept comparison':''}`;
+  $('status').textContent=`${mode==='rest'?'Neutral rest':mode==='flow'?'Flow':'Boxing'} static design pose · ${standardRig?`${assets[lod].boneCount}-joint standard rig, bone rotations only`:'inferred rig'}, not recordings · ${orbiting?'camera orbiting':'camera paused'}${comparison?' · separate concept comparison':''}`;
 }
 function metrics(){
   const data=surfaces.get(lod),surface=data?.surface;
   return {vertices:surface?surface.positions.length/3:0,triangleCount:surface?surface.indices.length/3:0,drawnTriangles:surface&&style!=='particles'?surface.indices.length/3:0,drawnPoints:surface&&style==='particles'?surface.points.positions.length/3:0,maps:0,bodyDraws:body?1:0,equipmentDraws:equipment.length,glbBytes:data?.bytes??0};
 }
 function describe(){
-  return {ready:api.ready,error:api.error,style,lod,mode,orbiting,orbitRadians:angle,comparison,effectTimeMs,designFixtureNotRecorded:true,evaluationOnly:true,
+  return {ready:api.ready,error:api.error,style,lod,mode,orbiting,orbitRadians:angle,comparison,effectTimeMs,solidMask,designFixtureNotRecorded:true,evaluationOnly:true,
     rendererRevision:__GHOST_R5_RENDERER_REVISION__,metrics:metrics(),assets:assets??null,
-    camera:camera?{position:camera.getPosition().toArray(),target:[...cameras[mode].target],fov:camera.camera.fov,lockedFront:angle===0}:null,
+    rig:standardRig?'standard-v1':'affine16-v1',bodyPoseSource:standardRig?(mode==='rest'?'gltf-rest':'authored-rotation-clip'):'design-affine-fixture',bodyPlacement:body?.entity.getLocalPosition().toArray()??null,
+    camera:camera?{position:camera.getPosition().toArray(),target:[...poseCamera().target],fov:camera.camera.fov,lockedFront:angle===0}:null,
     renderSettings:{width:canvas.width,height:canvas.height,pixelRatio:1,deviceType:app?.graphicsDevice.deviceType??null,antialias:app?.graphicsDevice.gl?.getContextAttributes()?.antialias??null},
-    uploadedStreamInfo:body?{triangleIndexFormat:body.meshes[0].indexBuffer[0].format,indexCount:body.surface.indices.length,vertexCount:body.surface.positions.length/3,pointCount:body.surface.points.positions.length/3,jointType:'unnormalized-uint8x4',weightType:'float32x4',boneCount:16,selectedPrimitive:style==='particles'?'points':'triangles'}:null};
+    uploadedStreamInfo:body?{triangleIndexFormat:body.meshes[0].indexBuffer[0].format,indexCount:body.surface.indices.length,vertexCount:body.surface.positions.length/3,pointCount:body.surface.points.positions.length/3,jointType:'unnormalized-uint8x4',weightType:'float32x4',boneCount:assets?.[lod]?.boneCount??16,selectedPrimitive:style==='particles'?'points':'triangles'}:null};
 }
 // Read the actual PlayCanvas uploads; no substitute geometry or calculated GPU pixels.
 function getUploadedStreams(){
@@ -75,16 +88,25 @@ function getUploadedStreams(){
   };
   const triangles=read(body.meshes[0]),points=read(body.meshes[1]);
   const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
-  return {triangles,points,palette:Array.from(body.palette),bindMatrices:Array.from(body.surface.bindMatrices),inverseBindMatrices:Array.from(body.surface.inverseBindMatrices),
+  return {triangles,points,palette:Array.from(body.palette),modelMatrix:Array.from(body.entity.getWorldTransform().data),jointNames:body.surface.standardRig?.names??null,bindMatrices:Array.from(body.surface.bindMatrices),inverseBindMatrices:Array.from(body.surface.inverseBindMatrices),
     streamParity:Object.fromEntries(['positions','normals','joints','weights'].map(key=>[key,same(triangles[key],body.surface[key])&&same(points[key],body.surface.points[key])&&same(points[key],triangles[key])])),indexParity:same(triangles.indices,body.surface.indices),...describe().uploadedStreamInfo};
 }
+// Inspection/scoring API only: same production skin, opaque white fragment, no pose change.
+async function setSolidMask(value){assertReady();if(typeof value!=='boolean'||(value&&style!=='mesh'))throw new TypeError('Solid mask requires Mesh and a boolean');solidMask=value;body.setSolidMask(value);await settle();return describe();}
 async function setStyle(value){assertReady();if(!['mesh','particles','shader'].includes(value))throw new TypeError('R5 style must be mesh, particles or shader');body.setStyle(value);style=value;updateUi();await settle();return describe();}
 async function setLod(value){assertReady();if(!['low','high'].includes(value))throw new TypeError('R5 detail must be low or high');if(lod!==value){lod=value;renderPose();}updateUi();await settle();return describe();}
-async function setMode(value){assertReady();if(!['flow','boxing'].includes(value))throw new TypeError('R5 pose must be flow or boxing');if(mode!==value){mode=value;renderPose();}if(comparison){angle=0;orbiting=false;positionCamera();}updateUi();await settle();return describe();}
+async function setMode(value){assertReady();if(!(standardRig?['rest','flow','boxing']:['flow','boxing']).includes(value))throw new TypeError('Unsupported supplied-body pose');if(mode!==value){mode=value;renderPose();}if(mode==='rest')comparison=false;if(comparison){angle=0;orbiting=false;}positionCamera();updateUi();await settle();return describe();}
 async function pause(value=true){assertReady();if(typeof value!=='boolean')throw new TypeError('R5 pause must be boolean');orbiting=!value;if(orbiting&&comparison)comparison=false;updateUi();await settle();return describe();}
-async function front(){assertReady();angle=0;orbiting=false;positionCamera();updateUi();await settle();return describe();}
+async function setView(value){assertReady();const views={front:0,side:Math.PI/2,back:Math.PI,threeQuarter:Math.PI/4};if(!Object.hasOwn(views,value))throw new TypeError('View must be front, side, back or threeQuarter');angle=views[value];orbiting=false;if(value!=='front')comparison=false;positionCamera();updateUi();await settle();return describe();}
+async function front(){return setView('front');}
 async function setComparison(value){assertReady();if(typeof value!=='boolean')throw new TypeError('R5 comparison must be boolean');comparison=value;if(value){angle=0;orbiting=false;positionCamera();}updateUi();await settle();return describe();}
 async function boot(){
+  if(standardRig){
+    document.title='Ghost R6 — standard-rig model evaluation';
+    document.querySelector('header .eyebrow').textContent='AeroBeat · R6 evaluation';
+    document.querySelector('header p:last-child').textContent='Clean neutral mesh · standard hierarchical skeleton · authored bone rotations. Not recordings or gameplay.';
+    canvas.setAttribute('aria-label','Real GPU-skinned R6 standard-rig body turntable');
+  }
   if(!assets?.high||!assets?.low)throw new Error('High and low R5 GLBs were not supplied. Build with --high and --low; this source-only bundle cannot display a body.');
   for(const key of ['low','high']){
     const response=await fetch(assets[key].url);if(!response.ok)throw new Error(`R5 ${key} GLB unavailable (${response.status})`);
