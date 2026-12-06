@@ -11,7 +11,13 @@ Implementation modules were developed in isolated `/home/derrick/.dsh/projects/a
 
 **Three workout slots per Pro athlete**, visibly shown. Each slot contains up to two camera videos and its analysis. Oldest is automatically replaced. This supersedes the initial local-first proposal, ten-recording costing, free-Form split, and deferred camera pairing.
 
-### Current checkpoint — December 6, 01:42 ET
+### Current checkpoint — December 6, 08:33 ET
+
+Local preparation has resumed for the ONE approved daytime Spark-B case. C4 authorized a start between09:00 and12:00 ET, standing claim14933e47, a new owned pair, unchanged bounds and full cleanup. Target09:15 ET. No browser, account or case starts before09:00.
+
+The tested observer is functional sourcee59755d8; clean pushed checkpointc17bf1ab contains only later date clarification. Frozen client83 is still clean and built. The original capture remains724044648bytes/mode600/SHA260c8679. Fresh registry facts confirm C4's standing Spark-B claim is present and reachable; gpu=true does not authorize GPU use. Memory retrieval is healthy local-vector. Child169 prepares only local copies of the prior guarded recipes; Parent reviews and launches. No product fix is justified yet, and the private-library row remains failed. Next: review the copied recipes, then exercise the existing build in the approved window and preserve the actual End observations and cleanup results. No extra case, paid benchmark, new QA framework or public client activation.
+
+### Prior checkpoint — December 6, 01:42 ET
 
 **The second workout still cannot be proved endable. No more cases tonight.** The approved `qa0020-slots` case used unchanged runner2dd3/client83/live API1wSV-revision30840e79. First save and private playback passed:1,557,404 silent bytes, three chunks,640×360, native GET200/decoded currentTime0.617791/foreign404/providerSUCCEEDED. Parent viewed the actual Feedback screenshot: video plays while analysis is processing. This is not three-slot acceptance or a new completed-analysis benchmark. The second distinct session started, then failed with `TimeoutError`, stage `native-workout-2`, step `native-end`. No second finalize/three slots/durable fourth/native Delete passed.
 
