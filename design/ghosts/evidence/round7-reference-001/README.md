@@ -4,6 +4,12 @@ Owner: image worker for parent `session-ac7c7ec8-461f-4036-a216-16f142311665`.
 Bead: `aerobeat-web-assembly-kgjil`, child of `aerobeat-web-assembly-yddvd`.
 No modelling or approval is implied by generation.
 
+## Current batch status09:51 ET
+
+Trial005 used the measured2D T guide after C4's verified early Form clearance09:32. Its front preserves the required outline/pose/smoothness, but its one strict-profile transfer turns head/torso left while leaving both arms spread across the image plane. Parent opened both originals; this is a real projection failure, not a flat-front style gate. Batch STOPPED after2/4 calls; no back/3Q/repair loop/publication/models. Full raw evidence is in `trial-005-guide-front/`; physical cleanup09:45:41 and all jobs collected/claim retained. No complete usable four-view set or human approval exists.
+
+C4 approved09:51 separate2D profile/back/FRONT3Q guides and one conditioned call per view after parent inspection, with depth explicitly inferred. New support guides are under round7-guides-002, not replacements for historical outputs. The older sections below preserve their actual decisions/results; old noon estimates and stopped-batch instructions are not current execution commands.
+
 ## Batch status at08:42 ET — all four attempts rejected
 
 Lead personally opened both raw sheets, the single-front image edit and the different text-only front. ZERO usable approval references were produced. Trial003 retained male anatomy/low arms; trial004 used `image=None` but added sculpted pectorals/abs/navel and a briefs seam. See `trial-003-single-views/README.md` and `trial-004-text-front/README.md` for actual inputs/results and final cleanup. All eight generation/watchdog PIDs, native units/cgroups and GPU compute were physically absent by08:31–08:36; claim retained before Form09:00. Every job is collected. No publication, angle inference after failed fronts, modelling or scoring.

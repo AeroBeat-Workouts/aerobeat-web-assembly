@@ -1,0 +1,7 @@
+dgx-spark-b
+2026-12-06T09:42:00-05:00
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       6.6Gi        80Gi       3.8Mi        36Gi       115Gi
+Swap:           15Gi       2.0Gi        14Gi
+pid, process_name, used_gpu_memory [MiB]
+47eae6ac5f35147fcd0059df0d2c9fbca03bb3d1d9f90a2043de2418034959c0  /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial-005-guide-front/front/front.png

@@ -1,0 +1,14 @@
+2026-12-06T09:42:52-05:00
+MainPID=836012
+ControlGroup=/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-guide005-side.service
+EffectiveCPUs=0-7
+AllowedCPUs=0-7
+MemoryMax=118111600640
+MemorySwapMax=0
+CPUAffinity=0-7
+ActiveState=active
+ 836011  836010 systemd-run --user --pipe --wait --unit=aerobeat-r7-guide005-side -p AllowedCPUs=0-7 -p CPUAffinity=0-7 -p MemoryMax=110G -p MemorySwapMax=0 -p KillMode=control-group -p TimeoutStopSec=20s -p RuntimeMaxSec=900s /usr/bin/python3 /home/derrick/aerobeat-asset-pilot/ghosts-r5-001/ghosts-r5-run-stage.py --log /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial005-side-memory.jsonl --timeout 850 -- /usr/bin/env OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 MKL_NUM_THREADS=4 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 /home/derrick/aerobeat-remix/venv/bin/python /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/ghosts-r7-flux-single-view.py /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial-005-guide-front/front/front.png /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial-005-guide-front/side --view side --seed 7120606
+ 836012  833150 /usr/bin/python3 /home/derrick/aerobeat-asset-pilot/ghosts-r5-001/ghosts-r5-run-stage.py --log /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial005-side-memory.jsonl --timeout 850 -- /usr/bin/env OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 MKL_NUM_THREADS=4 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 /home/derrick/aerobeat-remix/venv/bin/python /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/ghosts-r7-flux-single-view.py /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial-005-guide-front/front/front.png /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial-005-guide-front/side --view side --seed 7120606
+ 836013  836012 /home/derrick/aerobeat-remix/venv/bin/python /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/ghosts-r7-flux-single-view.py /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial-005-guide-front/front/front.png /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial-005-guide-front/side --view side --seed 7120606
+pid, process_name, used_gpu_memory [MiB]
+836013, /home/derrick/aerobeat-remix/venv/bin/python, 4018 MiB

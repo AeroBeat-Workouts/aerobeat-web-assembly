@@ -91,7 +91,7 @@ The same isolated build script accepts the explicit `standard-v1` GLB contract. 
 
 ### R7 reference-first correction (in progress)
 
-The first four FLUX attempts were personally inspected and rejected; **no usable references are published or awaiting Derrick's decision yet**. A measured 2D T-pose guide is prepared from concept B's outer proportions. Form finished early at09:28; C4 verified cleanup and released Spark-B at09:32, so the next bounded guide-conditioned FLUX batch is now in progress. No modelling has begun.
+The first four FLUX attempts were personally inspected and rejected; **no usable references are published or awaiting Derrick's decision yet**. The measured 2D guide preserved the front's required outline, T-pose and smoothness. Its profile transfer failed: head/torso turned sideways but arms still spanned the image plane. That batch stopped and Spark-B was physically clean09:45. C4 approved separate 2D profile/back/front-three-quarter guides, inspected before one conditioned call per view; depth remains explicitly inferred. No modelling has begun.
 
 Derrick's December6 review found the R6 base too thin: it had not been modelled against the reference proportions. The old R5 generated reference also used an A-pose and retained male muscle detail. R7 starts with new, consistent athletic **unisex T-pose front, side, back and three-quarter references** matching concept B's build, shoulder width, limb thickness and head size. They must have a smooth neutral surface without anatomy lines.
 

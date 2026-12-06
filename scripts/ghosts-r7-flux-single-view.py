@@ -34,6 +34,17 @@ GUIDE_FRONT = ('Gently shade the PROVIDED solid silhouette as one smooth feature
                'A single seamless gently convex plain torso and abdomen, continuous featureless surface. '
                'Opaque neutral light grey, soft even illumination on plain white. '
                'One exact FRONT orthographic full-body view, entire head, hands and feet inside the provided margins.')
+GUIDE_VIEWS = {
+    'front': 'Preserve the provided exact FRONT orthographic view. ',
+    'side': 'Preserve the provided strict LEFT SIDE PROFILE: shoulders and arms end-on and overlapping, legs superimposed exactly as drawn. ',
+    'back': 'Preserve the provided strict straight-on BACK view: back of head and torso, exactly as drawn. ',
+    'three-quarter': 'Preserve the provided FRONT LEFT THREE-QUARTER view: front of torso and one side visible, exactly as drawn. ',
+}
+GUIDE_SURFACE = ('Gently shade this PROVIDED view-specific solid silhouette as one smooth featureless neutral matte mannequin. '
+                 'Keep the identical camera, outline, body build, head and limb widths, pose, framing and scale. '
+                 'Retain only the appendages shown in the guide, with the same overlaps. '
+                 'A seamless plain torso and abdomen, blank head and continuous surface without anatomy detail. '
+                 'Opaque neutral light grey, soft even light on plain white; all extremities inside the same margins.')
 DIRECTIONS = {
     'side': 'ROTATE this same mannequin exactly 90 degrees to face LEFT. Strict LEFT SIDE PROFILE: near and far shoulders overlap; torso and head edge-on. Arms remain in the world-space T-pose, pointing toward and away from the camera, foreshortened and overlapping in projection, not spread across the picture. ',
     'back': 'ROTATE this same mannequin exactly 180 degrees. Strict straight-on BACK view: back of head and back of torso visible, no chest or face. ',
@@ -56,15 +67,20 @@ def parse_args(argv=None):
     modes = p.add_mutually_exclusive_group()
     modes.add_argument('--text-only', action='store_true', help='Front only; reference must be -; passes image=None')
     modes.add_argument('--guide-front', action='store_true', help='Front only; shade provided measured 2D guide, not approved design truth')
+    modes.add_argument('--guide-view', action='store_true', help='Shade provided guide in selected view without rotation; depth is inferred')
     args = p.parse_args(argv)
     if args.text_only and (args.view != 'front' or args.reference != '-'):
         p.error('--text-only requires --view front and reference -')
     if args.guide_front and (args.view != 'front' or args.reference == '-'):
         p.error('--guide-front requires --view front and a guide image reference')
+    if args.guide_view and args.reference == '-':
+        p.error('--guide-view requires a view-specific guide image reference')
     return args
 
 
 def select_prompt(args):
+    if args.guide_view:
+        return GUIDE_VIEWS[args.view] + GUIDE_SURFACE
     if args.guide_front:
         return GUIDE_FRONT
     if args.text_only:
@@ -88,7 +104,9 @@ def main():
                 'reference': None if args.text_only else args.reference,
                 'referenceSha256': None if args.text_only else hashlib.sha256(Path(args.reference).read_bytes()).hexdigest(),
                 'textOnly': args.text_only, 'guideFront': args.guide_front,
-                'inputStatus': ('measured-B-2D-guide-inferred-lengths-fuller-torso-generic-extremities-not-design-truth' if args.guide_front else
+                'guideView': args.guide_view, 'inferredDepth': args.guide_view,
+                'inputStatus': ('view-specific-2D-guide-inferred-depth-and-hidden-contours-not-design-truth' if args.guide_view else
+                                'measured-B-2D-guide-inferred-lengths-fuller-torso-generic-extremities-not-design-truth' if args.guide_front else
                                 'text-only-no-reference-image' if args.text_only else
                                 'failed-trial002-front-edit-input-not-design-truth' if args.view == 'front' else
                                 'parent-inspected-front-for-angle-continuation-not-modelling-approval'),

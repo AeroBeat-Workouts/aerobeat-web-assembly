@@ -1,0 +1,18 @@
+dgx-spark-b
+2026-12-06T09:35:08-05:00
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       6.5Gi        80Gi       3.8Mi        36Gi       115Gi
+Swap:           15Gi       2.0Gi        14Gi
+pid, process_name, used_gpu_memory [MiB]
+    PID    PPID COMMAND         COMMAND
+   1581       1 polkitd         /usr/lib/polkit-1/polkitd --no-debug
+3757138 3757022 gnome-shell     /usr/bin/gnome-shell
+    617       1 systemd-journal /usr/lib/systemd/systemd-journald
+3757254 3757138 mutter-x11-fram /usr/libexec/mutter-x11-frames
+3756921 3756916 Xorg            /usr/lib/xorg/Xorg vt1 -displayfd 3 -auth /run/user/126/gdm/Xauthority -nolisten tcp -background none -noreset -keeptty -novtswitch -verbose 3
+   2409       1 dockerd         /usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock
+1340981       1 tailscaled      /usr/sbin/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641
+2906748       1 snapd           /snap/snapd/current/usr/lib/snapd/snapd
+   9934       1 fwupd           /usr/libexec/fwupd/fwupd
+   2114       1 containerd      /usr/bin/containerd
+3757523       1 gjs             /usr/bin/gjs -m /usr/share/gnome-shell/org.gnome.ScreenSaver
