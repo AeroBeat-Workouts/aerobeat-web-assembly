@@ -97,3 +97,7 @@ test/
 
 # Design explorations, style comps and theme review copies: reviewed in place, never shipped.
 design/
+
+# Local session database and repository-only menu QA runner are never runtime payload.
+:memory:.ses
+tools/menu-kit-e2e.mjs

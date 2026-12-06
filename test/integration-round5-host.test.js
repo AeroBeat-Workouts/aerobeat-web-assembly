@@ -22,6 +22,8 @@ import { saveAthleteThemeId, isThemePickerTier, resolveTheme, readAthleteThemeId
 
 const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
 const block = source.slice(source.indexOf('function bindRound5('), source.indexOf('// Menu → game'));
+const resultsSource = source.slice(source.indexOf('function resultsView('), source.indexOf('/** Keep the menu world rendering;'));
+const itemSource = source.slice(source.indexOf('function onItem('), source.indexOf('function previewPlaylist('));
 const thumbnailImports = [...source.matchAll(/import (round5(?:Aqua|Aero)Preview) from "([^"]+)";/g)];
 const thumbnailBinding = source.split('\n').find(line => line.startsWith('const round5ThemePreviews ='));
 const tierStart = source.indexOf('function tierLabel(');
@@ -112,6 +114,7 @@ function fixture() {
     renderPlayingV2: gameplayIntentSpy('playing-v2'),
     renderPausedV2: gameplayIntentSpy('paused-v2'),
     renderBetweenV2: gameplayIntentSpy('between-v2'),
+    renderResultsV2: gameplayIntentSpy('results-v2'),
     calibrationProfile, starting: false, authReady: Promise.resolve(),
     calibrationUi: { complete: true, busy: false, recalibrating: false, error: '', status: '', generation: 0,
       lastPoll: 0, requestKey: null, native: nativeCalibration, accountId: null, accountBand: null, accountEligible: false,
@@ -187,6 +190,7 @@ function fixture() {
     message: (e) => String(e), say(s) { calls.push(['say', s]); }, isLocalBirthday: () => false,
   };
   vm.createContext(context);
+  vm.runInContext(resultsSource, context);
   vm.runInContext(`${thumbnailBinding}\n${block}\n${tierLabelSource}\n${privacyBindingsSource}\nthis.probe = {syncKitTheme, themesView, selectThemeRow, bindRound5, showRound5, selectPlaylist, playlistView, previewChoices, previewRecipe, selectMode, selectPreviewLane, selectPreviewKnees, selectPreviewModifier, syncDifficulty, refreshRound5, leaveRound5, mountFlatGameplay, flatGameView, showFlatGameplay, flatGameCommand, syncBetween, syncFlatGameplay, stopHostedForNavigation, skipPreparingSong, exitActiveWorkout, refreshSongPreparation};`, context);
   vm.runInContext('calibrationUi.requestKey = calibrationConfigurationKey();', context);
   context.syncKitTheme = context.probe.syncKitTheme;
@@ -194,6 +198,67 @@ function fixture() {
   const part = (name) => [...kit.items].find((p) => p.key === name);
   return { context, menu, kit, calls, daily, snapshot, part };
 }
+
+function resultsFixture(xr = false, multiple = false) {
+  const f = fixture(), c = f.context;
+  c.menu.xr.active = xr;
+  const map = { id: 'real-result', songName: 'Actual song', cover: null }, maps = [map, { id: 'next' }];
+  c.state.lastResult = { purpose: 'play', map, playlist: { id: 'actual-list', name: 'Actual playlist', source: 'aerobeat-api', maps },
+    total: multiple ? 2 : 1, score: 21, hits: 8, misses: 2, end: 'stopped',
+    songs: [{ map, end: 'completed', score: 30 }, { map: maps[1], end: 'stopped', score: 21 }] };
+  c.myMusic = { onItem: () => false };
+  c.playDownloaded = async (...args) => f.calls.push(['downloaded', ...args]);
+  vm.runInContext(itemSource, c);
+  return f;
+}
+
+test('actual Results mounts common route immediately, preserves real summary and routes existing replay/Test/Home policies', async () => {
+  for (const xr of [false, true]) for (const multiple of [false, true]) {
+    const f = resultsFixture(xr, multiple), c = f.context, r = c.state.lastResult;
+    c.createFriendsController = () => ({ resultsLine: async () => 'Real friends result', homeCard: () => null, state: {} });
+    await c.showResults();
+    assert.equal(c.round5Host.route, 'results'); assert.equal(c.vertical.route, 'results');
+    const screen = gameplayScreen(f, 'results');
+    assert.equal(screen.view.title, multiple ? 'Actual playlist' : 'Actual song');
+    assert.equal(screen.view.score, multiple ? 51 : 21); assert.equal(screen.view.end, 'stopped');
+    assert.equal(screen.view.hits, 8); assert.equal(screen.view.misses, 2);
+    assert.equal(screen.view.completedCount, 1); assert.equal(screen.view.total, multiple ? 2 : 1);
+    assert.equal(screen.view.friendLine, multiple ? 'Real friends result' : null);
+    assert.equal(f.calls.some(v => v[0] === 'place' && v[1] === 'results'), false);
+    assert.equal(f.menu.screen.id, 'home', 'common route does not navigate native menu or replace world');
+    screen.actions.again();
+    let play = f.calls.findLast(v => v[0] === 'play');
+    assert.equal(play[1], 'play'); assert.equal(play[2], r.playlist); assert.equal(play[3], r.map); assert.equal(play[4], xr);
+    if (multiple) assert.equal(play[5], r.playlist.maps);
+    screen.actions.test(); play = f.calls.findLast(v => v[0] === 'play'); assert.equal(play[1], 'visual_test'); assert.equal(play[3], r.map);
+    r.purpose = 'visual_test'; screen.actions.again(); assert.equal(f.calls.findLast(v => v[0] === 'play')[1], 'visual_test');
+    r.map.library = { collectionId: 'actual-collection', packageId: 'actual-package' };
+    screen.actions.test(); assert.equal(f.calls.findLast(v => v[0] === 'downloaded')[1], r.map.library);
+    screen.actions.home(); assert.equal(c.round5Host.route, 'home');
+    const n = f.calls.filter(v => v[0] === 'play').length; screen.actions.again();
+    assert.equal(f.calls.filter(v => v[0] === 'play').length, n, 'retired result action is inert');
+    assert.equal(f.calls.some(v => v[0] === 'world'), false);
+  }
+});
+
+test('actual Results cannot expose legacy orb while waiting for friends or steal a newer route/run/menu', async () => {
+  assert.doesNotMatch(resultsSource, /setPlace|goTo|leaveRound5/);
+  assert.match(source.match(/sharedRoutes: \[([^\]]+)\]/)[1], /"results"/);
+  for (const stale of ['route', 'result', 'menu', 'host']) {
+    const f = resultsFixture(false, true), c = f.context; let resolve;
+    c.createFriendsController = () => ({ resultsLine: () => new Promise(r => { resolve = r; }), homeCard: () => null, state: {} });
+    const pending = c.showResults();
+    assert.equal(c.round5Host.route, 'results', 'mounted BEFORE optional network yield');
+    assert.equal(gameplayScreen(f, 'results').view.friendLine, null);
+    if (stale === 'route') c.probe.showRound5('home');
+    else if (stale === 'result') c.state.lastResult = { ...c.state.lastResult };
+    else if (stale === 'menu') c.menu = { ...c.menu };
+    else c.round5Host = { active: true, route: 'results', update() { throw new Error('stale friend response updated new host'); } };
+    const updates = f.calls.filter(v => v[0] === 'results-v2-update').length;
+    resolve('Late friends result'); await pending;
+    assert.equal(f.calls.filter(v => v[0] === 'results-v2-update').length, updates);
+  }
+});
 
 test('actual playlist theme applies for every tier, ignores unpaid cached overrides, and retains VR guard', async () => {
   const start = source.indexOf('async function applyPlaylistTheme(');

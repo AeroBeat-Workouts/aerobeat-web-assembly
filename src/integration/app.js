@@ -36,7 +36,7 @@ import { createMusicKit } from "./my-music-kit.js";
 import { HELP_COPYRIGHT_PATH } from "./dmca-ui.js";
 import { browserRegion } from "@aerobeat/web-api";
 import { runDeviceSignIn } from "./device-sign-in.js";
-import { renderPlayingV2, renderPausedV2, renderBetweenV2 } from "./gameplay-v2.js";
+import { renderPlayingV2, renderPausedV2, renderBetweenV2, renderResultsV2 } from "./gameplay-v2.js";
 import { renderDeviceSignIn } from "./round5-account-extra.js";
 import { DEFAULT_THEME_ID, isThemePickerTier, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "./theme-picker.js";
 import themeCatalogJson from "./theme-catalog.json";
@@ -251,13 +251,13 @@ function hideGameControls() {
 
 function bindRound5(m) {
   round5Host = createRound5Host({ menu: m, pc, makeSharedKit: createMenuKit,
-    sharedRoutes: ["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "playing", "paused", "between", ...ONBOARDING_V2_ROUTES] });
+    sharedRoutes: ["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "playing", "paused", "between", "results", ...ONBOARDING_V2_ROUTES] });
   const host = round5Host;
   const offHomeFraming = attachSharedMenuFraming(m, host,
     () => state.mode === "menu" && !m.hidden,
     () => {
       if (state.mode !== "menu") return;
-      if (["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes"].includes(host.route)) showRound5(host.route);
+      if (["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "results"].includes(host.route)) showRound5(host.route);
       else if (ONBOARDING_V2_ROUTES.includes(host.route)) host.screen?.update();
     });
   let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false;
@@ -971,7 +971,8 @@ async function selectPreviewModifier(key, value) {
 function refreshRound5() {
   if (!round5Host?.active) return;
   if (vertical.route === "search" && vertical.searchXr !== Boolean(menu.xr.active)) { showRound5("search"); return; }
-  if (["home", "preview", "search", "options"].includes(vertical.route)) round5Host.update(primaryView());
+  if (vertical.route === "results") round5Host.update(resultsView());
+  else if (["home", "preview", "search", "options"].includes(vertical.route)) round5Host.update(primaryView());
   else if (vertical.route === "setup-webcam") round5Host.update(onboardingView("setup-webcam", webcamView()));
   else if (vertical.route === "setup-vr") round5Host.update(vrSetupView());
   else if (vertical.route === "privacy") round5Host.update(privacyMenuView());
@@ -1036,11 +1037,19 @@ function showRound5(route, supplied = null, actions = null) {
   if (kitHost?.open) kitHost.close();
   if (menu.hidden) menu.setHidden(false);
   vertical.route = route;
-  const view = primaryView();
+  const view = route === "results" ? supplied ?? resultsView() : primaryView();
   round5Host.show(route, (kit) => {
     kit.onUpgrade = () => say("This choice is part of AeroBeat Premium.");
     let screen;
-    if (route === "home") {
+    if (route === "results") {
+      const result = state.lastResult;
+      const current = () => state.mode === "menu" && state.lastResult === result && round5Host.route === "results";
+      return renderResultsV2(kit, view, {
+        again: () => { if (current()) onItem({ screen: "results", data: { action: "again" }, xr: Boolean(menu.xr.active) }); },
+        test: () => { if (current()) onItem({ screen: "results", data: { action: "test" }, xr: Boolean(menu.xr.active) }); },
+        home: () => { if (current()) showRound5("home"); },
+      });
+    } else if (route === "home") {
       screen = renderHomeV2(kit, view, {
         selectPlaylist, library: () => legacyPlace("library"), search: () => showRound5("search"),
         account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"),
@@ -1540,24 +1549,28 @@ function backToMenu() {
   else showRound5("home");
 }
 
+function resultsView() {
+  const r = state.lastResult;
+  if (!r) return {};
+  return { title: r.total > 1 ? r.playlist.name : r.map.songName, coverImage: imageFor(r.map.cover), end: r.end,
+    score: r.total > 1 ? r.songs.reduce((t, song) => t + (song.score ?? 0), 0) : r.score,
+    hits: r.hits, misses: r.misses, total: r.total,
+    completedCount: r.songs.filter(song => song.end === "completed").length, friendLine: vertical.resultsFriendLine };
+}
 async function showResults() {
-  const r = /** @type {Record<string, any>} */ (state.lastResult);
-  // Friends: one line after a finished API playlist ("You beat sam's best…" / "sam's best: 48,200").
-  const total = r.songs.reduce((/** @type {number} */ t, /** @type {Record<string, any>} */ x) => t + (x.score ?? 0), 0);
-  const friendLine = r.total > 1 && r.playlist?.source === "aerobeat-api" ? await (friendsCtl ??= createFriendsController({ api: auth.api })).resultsLine(r.playlist.id, total).catch(() => null) : null;
-  await menu.setPlace("results", {
-    title: r.total > 1 ? r.playlist.name : r.map.songName,
-    lines: r.total > 1
-      ? [`${r.songs.filter((x) => x.end === "completed").length} of ${r.total} songs`, `Score ${total}`, ...(friendLine ? [friendLine] : [])]
-      : [r.end === "completed" ? `Score ${r.score}` : "Stopped", `${r.hits} hits · ${r.misses} misses`],
-    art: r.map.cover,
-    items: [
-      { title: "Play again", sub: r.map.songName, action: "again" },
-      { title: "Test", sub: "Practice view", action: "test" }
-    ]
-  });
-  leaveRound5();
-  menu.goTo({ id: "results" });
+  const r = state.lastResult, ownerMenu = menu, ownerHost = round5Host;
+  if (!r || state.mode !== "menu") return;
+  vertical.resultsFriendLine = null;
+  // Mount synchronously, BEFORE the optional network lookup can yield. Stock
+  // signs stay suppressed by this same shared host; the world is not replaced.
+  showRound5("results", resultsView());
+  if (r.total <= 1 || r.playlist?.source !== "aerobeat-api") return;
+  const total = r.songs.reduce((t, song) => t + (song.score ?? 0), 0);
+  const friendLine = await (friendsCtl ??= createFriendsController({ api: auth.api })).resultsLine(r.playlist.id, total).catch(() => null);
+  if (state.mode !== "menu" || state.lastResult !== r || menu !== ownerMenu || round5Host !== ownerHost ||
+      !ownerHost.active || ownerHost.route !== "results") return;
+  vertical.resultsFriendLine = friendLine;
+  ownerHost.update(resultsView());
 }
 
 /** Keep the menu world rendering; show only the game's HUD over it. @param {boolean} on */

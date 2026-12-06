@@ -97,6 +97,17 @@ export default {
   plugins: [{
     name: "integration-owned-assets", apply: "build",
     buildStart() { for (const [fileName, source] of assets) this.emitFile({ type: "asset", fileName, source }); }
+  }, {
+    name: "integration-owned-favicon", apply: "serve",
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        if ((request.url ?? "").split("?")[0] !== "/favicon.ico") return next();
+        response.statusCode = 200;
+        response.setHeader("content-type", "image/x-icon");
+        response.setHeader("cache-control", "no-store");
+        response.end(favicon);
+      });
+    }
   }],
   server: { host: "127.0.0.1", port: 5210, strictPort: true, fs: { strict: true, allow: [rootPath, ...packages.map(({ path }) => path)] } },
   build: { outDir: "dist-integration", emptyOutDir: true, assetsInlineLimit: 0, target: "es2022", rollupOptions: { input: { integration: fileURLToPath(new URL("integration.html", root)) } } }

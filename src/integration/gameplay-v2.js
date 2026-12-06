@@ -2,7 +2,7 @@
 // Layouts gameplay31ef9ecb presentation; the real host owns every run/action/value.
 // No mock world, notes, sign schedule, calibration owner or autonomous countdown.
 // Complete update(next) replaces the view; update() retains it for framing only.
-import { part, onboardingButton, homeV2Chevron, disableTarget, text, palette,
+import { part, onboardingButton, homeV2Chevron, disableTarget, text, fitText, palette,
   rr, glyph, coverDisc, FONT, TEXT_MIN, BODY, H3, H2, H1,
   TARGET_MIN, TARGET_HAND, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
 
@@ -84,7 +84,7 @@ function screen(kit, initial, actions, build, shape = () => null) {
         } };
         p = spec.chevron ? homeV2Chevron({ kit: buttonKit, menu: kit.menu }, spec.name, spec.x, spec.y, spec.chevron, initial.disabled, select)
           : onboardingButton(buttonKit, spec.name, spec.x, spec.y, spec.w, spec.h,
-            spec.label ?? '', select, { primary: Boolean(spec.accent), icon: spec.icon ?? null, labelSize: spec.labelSize ?? TEXT_MIN, enabled: initial.obEnabled, depth: spec.depth ?? 1.69 });
+            spec.label ?? '', select, { primary: Boolean(spec.accent), icon: spec.icon ?? null, labelSize: spec.labelSize ?? TEXT_MIN, fit: Boolean(spec.fit), enabled: initial.obEnabled, depth: spec.depth ?? 1.69 });
       }
       return s.track(p, values, buttonPatch);
     },
@@ -145,7 +145,7 @@ export function renderPausedV2(kit, view, actions = {}) {
       ['Music', 'SFX'].forEach((label, i) => {
         const x = GAP + i * (cellW + GAP);
         rr(g, x, audioY - TOP - TARGET_HAND / 2, cellW, TARGET_HAND, 16); g.fillStyle = palette.rowFill; g.fill();
-        text(g, label, x + 16, audioY - TOP + BODY * 0.36, { size: BODY, max: cellW - (2 * TARGET_HAND + 2 * GAP + 52) - 16 });
+        fitText(g, label, x + 16, audioY - TOP + BODY * 0.36, { size: BODY, minSize: TEXT_MIN, color: palette.text, max: cellW - (2 * TARGET_HAND + 2 * GAP + 52) - 16 });
       });
     }, v => { const song = current(v); return [v.playlist?.name, v.score, song?.coverImage, song?.title, song?.artist,
       time(v.positionSec), song?.length ?? time(duration(v)), progress(v), index(v), songs(v).length]; });
@@ -226,6 +226,30 @@ export function renderBetweenV2(kit, view, actions = {}) {
         v => ({ label: preparing(v) ? 'Skip song' : 'Start now', icon: preparing(v) ? 'skip' : 'play' }), () => [], v => preparing(v) && v.canSkip === true);
     }
   }, errorMode);
+}
+
+// Existing Results, migrated to the same common panel and button primitives.
+// No run computation or replay policy lives here: all values/actions are host-owned.
+export function renderResultsV2(kit, view, actions = {}) {
+  return screen(kit, view, actions, s => {
+    const W = 900, H = 650, X = 800, Y = 523, GAP = TARGET_GAP;
+    s.add({ name: 'results-panel', x: X, y: Y, w: W, h: H, depth: 1.8 }, g => {
+      const v = s.view;
+      text(g, v.title ?? '—', 40, 66, { size: H2, max: W - 80 });
+      coverDisc(g, v.coverImage, 112, 180, 64);
+      text(g, v.end === 'completed' ? 'Completed' : v.end === 'stopped' ? 'Stopped' : '', 216, 150,
+        { size: BODY, color: palette.mutedText, max: W - 256 });
+      text(g, Number.isFinite(v.score) ? `Score ${v.score.toLocaleString('en-US')}` : 'Score —', 216, 218, { size: H1, max: W - 256 });
+      if (!(v.total > 1)) text(g, `${known(v.hits) ? v.hits : '—'} hits · ${known(v.misses) ? v.misses : '—'} misses`, 40, 316,
+        { size: BODY, max: W - 80 });
+      if (v.total > 1) text(g, `${v.completedCount} of ${v.total} songs`, 40, 384, { size: BODY, max: W - 80 });
+      if (v.friendLine) text(g, v.friendLine, 40, 452, { size: BODY, color: palette.mutedText, max: W - 80 });
+    }, v => [v.title, v.coverImage, v.end, v.score, v.hits, v.misses, v.total, v.completedCount, v.friendLine]);
+    const w = (W - 4 * GAP) / 3, y = Y + H / 2 - GAP - TARGET_HAND / 2;
+    [['again', 'Play again', 'restart'], ['test', 'Test', 'play'], ['home', 'Back Home', 'home']].forEach(([id, label, icon], i) =>
+      s.action({ name: `results-${id}`, x: X + (i - 1) * (w + GAP), y, w, h: TARGET_HAND,
+        label, icon, labelSize: BODY, fit: id === 'home', accent: i === 0 }, id));
+  });
 }
 
 // Confirmed3118e873 feedback animation, driven ONLY by genuine host event age.

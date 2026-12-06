@@ -858,6 +858,43 @@ test("actual refresh falls back for absent, aborted, changed or foreign prepared
   assert.equal(f.reads.packages, 1, "no preparation uses the unchanged normal read");
 });
 
+test("actual refresh stops after deferred freshness when its graph is destroyed or replaced", async () => {
+  for (const reconnect of [false, true]) {
+    const f = familyConsumer();
+    await f.warm();
+    const pending = deferred(), entered = deferred();
+    f.freshness.isCurrent = async () => { entered.resolve(); return pending.promise; };
+    f.game.isCurrent = (generation, graph) => generation === f.game.connectedGeneration && graph === f.game.graph;
+    const work = f.game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: f.selection });
+    await entered.promise;
+    f.game.connectedGeneration += 1;
+    f.game.graph = reconnect ? { authoring: {} } : null;
+    let destroyedReads = 0;
+    for (const method of ["getSnapshot", "listPackages", "listCollections", "estimateStorage", "getCollectionReimportSource"]) {
+      f.graph.authoring[method] = () => { destroyedReads += 1; throw new Error("Authoring service is destroyed"); };
+    }
+    const before = f.game.libraryView, renders = f.renders();
+    pending.resolve(true);
+    await work;
+    assert.equal(destroyedReads, 0, reconnect ? "reconnect cannot read the replaced graph" : "teardown cannot read the destroyed graph");
+    assert.equal(f.game.libraryView, before);
+    assert.equal(f.renders(), renders);
+  }
+});
+
+test("actual no-family connection refresh stops after immediate detach or reconnect", async () => {
+  for (const reconnect of [false, true]) {
+    const f = familyConsumer();
+    f.game.isCurrent = (generation, graph) => generation === f.game.connectedGeneration && graph === f.game.graph;
+    const work = f.game.refreshLibrary();
+    f.game.connectedGeneration += 1;
+    f.game.graph = reconnect ? { authoring: {} } : null;
+    await work;
+    assert.deepEqual(f.reads, { packages: 0, collections: 0, storage: 0, sources: [] });
+    assert.equal(f.renders(), 0);
+  }
+});
+
 test("ordinary refresh keeps foreground auto-selection and captures autoSelect before its async reads", async () => {
   const f = familyConsumer();
   f.game.requestLibrarySelection = async (...ids) => { f.events.push(["request-library", ...ids]); };

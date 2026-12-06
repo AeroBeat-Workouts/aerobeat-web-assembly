@@ -50,20 +50,33 @@ const expectedHistoricalGameplayPaths = expectedGameplayPaths.map((path) => path
 const currentGameplayPaths = [...JSON.parse(readFileSync("assets/gameplay/0.0.13/inventory.v1.json", "utf8")).payload.map((entry) => `assets/gameplay/0.0.13/${entry.path}`), "assets/gameplay/0.0.13/inventory.v1.json", "assets/gameplay/0.0.13/proof.v1.json"].sort();
 assert.equal(currentGameplayPaths.length, 23, "additive knee gameplay release inventory drifted");
 const ids = environmentAssetCatalog.map((entry) => entry.descriptor.id);
-const rendererRoot = resolve(root, "../aerobeat-web-renderer");
-// The renderer pin is the release pin (scripts/release-fingerprint.js, rewritten by scripts/release/tuple.js pin).
+const integrationProfile = process.env.AEROBEAT_TEST_PROFILE === "integration";
+const configFile = integrationProfile ? "vite.integration.config.js" : "vite.config.js";
+const rendererRepository = resolve(root, "../aerobeat-web-renderer");
+// Release validates live HEAD/cleanliness. Private integration validates the
+// selected archive against the SAME approved pin, never a foreign working HEAD.
 const rendererPin = releaseDependencyPins.find((pin) => pin.name === "@aerobeat/web-renderer");
 if (!rendererPin) throw new Error("no @aerobeat/web-renderer release pin");
 const rendererCommit = rendererPin.commit;
 const rendererTree = rendererPin.tree;
-assert.equal(git(rendererRoot, ["rev-parse", "HEAD"]), rendererCommit, "linked renderer commit drifted");
-assert.equal(git(rendererRoot, ["rev-parse", "HEAD^{tree}"]), rendererTree, "linked renderer tree drifted");
-validateReleaseDependencyStatus(gitRaw(rendererRoot, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]), "linked renderer");
-assert.equal(git(rendererRoot, ["rev-parse", "HEAD:assets/gameplay/0.0.12"]), "2ba5fc46f8aea74a1bc6e55a40a4d0b8bebfa36f", "linked gameplay raw tree drifted");
-assert.deepEqual(git(rendererRoot, ["ls-tree", "-r", "--name-only", "HEAD", "assets/gameplay/0.0.12"]).split("\n"), expectedGameplayPaths, "linked gameplay member inventory drifted");
+const rendererRef = integrationProfile ? rendererCommit : "HEAD";
+const rendererRoot = integrationProfile ? resolve(root, ".tmp/theme-snapshots", rendererPin.directory) : rendererRepository;
+if (integrationProfile) {
+  assert.equal(packageJson.dependencies[rendererPin.name], `file:.tmp/theme-snapshots/${rendererPin.directory}`, "integration renderer source drifted");
+  assert.equal(JSON.parse(readFileSync(resolve(rendererRoot, "package.json"), "utf8")).name, rendererPin.name, "integration renderer ownership drifted");
+}
+assert.equal(git(rendererRepository, ["rev-parse", rendererRef]), rendererCommit, "linked renderer commit drifted");
+assert.equal(git(rendererRepository, ["rev-parse", `${rendererRef}^{tree}`]), rendererTree, "linked renderer tree drifted");
+if (!integrationProfile) validateReleaseDependencyStatus(gitRaw(rendererRepository, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]), "linked renderer");
+assert.equal(git(rendererRepository, ["rev-parse", `${rendererRef}:assets/gameplay/0.0.12`]), "2ba5fc46f8aea74a1bc6e55a40a4d0b8bebfa36f", "linked gameplay raw tree drifted");
+assert.deepEqual(git(rendererRepository, ["ls-tree", "-r", "--name-only", rendererRef, "assets/gameplay/0.0.12"]).split("\n"), expectedGameplayPaths, "linked gameplay member inventory drifted");
 for (const path of expectedGameplayPaths) assert.deepEqual(readFileSync(path), readFileSync(resolve(rendererRoot, path)), `assembly historical gameplay member drifted: ${path}`);
-assert.deepEqual(git(rendererRoot, ["ls-tree", "-r", "--name-only", "HEAD", "assets/gameplay/0.0.13"]).split("\n"), currentGameplayPaths, "linked knee gameplay inventory drifted");
+assert.deepEqual(git(rendererRepository, ["ls-tree", "-r", "--name-only", rendererRef, "assets/gameplay/0.0.13"]).split("\n"), currentGameplayPaths, "linked knee gameplay inventory drifted");
 for (const path of currentGameplayPaths) assert.deepEqual(readFileSync(path), readFileSync(resolve(rendererRoot, path)), `assembly current gameplay member drifted: ${path}`);
+if (integrationProfile) for (const path of ["package.json", "src/gameplay-assets.js", ...expectedGameplayPaths, ...currentGameplayPaths]) {
+  const pinned = execFileSync("git", ["-C", rendererRepository, "show", `${rendererCommit}:${path}`], { maxBuffer: 16 * 1024 * 1024 });
+  assert.deepEqual(readFileSync(resolve(rendererRoot, path)), pinned, `integration renderer snapshot drifted: ${path}`);
+}
 const rendererGameplaySource = readFileSync(resolve(rendererRoot, "src/gameplay-assets.js"), "utf8");
 assert.match(rendererGameplaySource, /gameplayAssetReleaseVersion="0\.0\.13"/u);
 assert.match(rendererGameplaySource, /gameplayAssetSourceCommit="54e83d89264b2cedbdcc616ddd7c8b386ac9e204"/u);
@@ -215,7 +228,7 @@ const fingerprintEnvironment = listReleaseFingerprintInputs(root).map((path) => 
 assert.deepEqual(fingerprintEnvironment, expectedPaths);
 assert.equal(expectedPaths.some((path) => /(?:\.ply$|(?:^|\/)(?:pos|neg)_[xyz]\.png$|\.ya?ml$)/iu.test(path)), false);
 
-const result = await build({ logLevel:"silent", build:{ write:false } });
+const result = await build({ configFile, logLevel:"silent", build:{ write:false } });
 const outputs = (Array.isArray(result) ? result : [result]).flatMap((entry) => entry.output);
 const builtText = outputs.filter((entry) => entry.type === "chunk" || typeof entry.source === "string").map((entry) => entry.type === "chunk" ? entry.code : String(entry.source)).join("\n");
 assert.doesNotMatch(builtText, /At centered position, sphere radius scale does not change angular view or zoom\.|Environment transform applied\./u, "removed environment copy leaked into build output");

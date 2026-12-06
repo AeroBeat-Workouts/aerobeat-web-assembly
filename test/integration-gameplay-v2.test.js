@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { bindMenuTheme, setPalette, palette, TEXT_MIN, BODY, H3, H2, H1, TARGET_MIN, TARGET_HAND, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
 import * as aqua from '@aerobeat/theme-frutiger-aqua/primitives';
 import * as gameplay from '../src/integration/gameplay-v2.js';
-const { renderPausedV2, renderBetweenV2, renderPlayingV2 } = gameplay;
+const { renderPausedV2, renderBetweenV2, renderPlayingV2, renderResultsV2 } = gameplay;
 bindMenuTheme(aqua);
 const renderers = [renderPausedV2, renderBetweenV2, renderPlayingV2];
 const cover = Object.freeze({ width: 640, height: 360 });
@@ -23,9 +23,14 @@ function vector(x = 0, y = 0, z = 0) {
     set(x, y, z) { this.setCalls.push([x, y, z]); Object.assign(this, { x, y, z }); return this; } };
 }
 // Opt-in synchronous eager capture reuses the same draw observation as manual draws.
-function paintPart(p) {
+function paintPart(p, { fontSensitive = false } = {}) {
   const painted = [], texts = [], images = [], arcs = [], strokes = [], fills = [], outlines = []; let shape;
-  const g = new Proxy({ measureText(s) { return { width: String(s).length * 7 }; },
+  // Synthetic advances, NOT browser Canvas/font proof. Unlike the legacy7px
+  // double, this model forces real public painters to measure the selected size.
+  const g = new Proxy({ measureText(s) {
+    const size = Number(/([\d.]+)px/.exec(String(this.font))?.[1] ?? 16);
+    return { width: String(s).length * (fontSensitive ? size * .6 : 7) };
+  },
     fillText(s, x, y) { painted.push(String(s)); texts.push({ text: String(s), x, y, ink: this.fillStyle, font: this.font }); },
     strokeText(text, x, y) { outlines.push({ text: String(text), x, y, ink: this.strokeStyle, width: this.lineWidth, font: this.font }); },
     drawImage(img) { images.push(img); }, arc(...args) { arcs.push(args); },
@@ -47,7 +52,12 @@ function fixture(render, patch = {}, callbacks = {}, { eager = false } = {}) {
   } };
   const menu = { xr: { active: Boolean(patch.xr) }, hands: { targets: [] }, context: ctx,
     app: { on(_event, fn) { listeners.add(fn); }, off(_event, fn) { listeners.delete(fn); } } };
-  const snapshot = p => ({ disabled: p.disabled, obEnabled: p.obEnabled, icon: p.icon, sub: p.sub, fade: p.fade, hidden: p.hidden, feedbackLabel: p.feedbackLabel, output: paintPart(p) });
+  const snapshot = p => {
+    // The pinned helper owns primary disabled fade during draw. Observe final
+    // metadata AFTER the same eager paint rather than sampling half a draw.
+    const output = paintPart(p);
+    return { disabled: p.disabled, obEnabled: p.obEnabled, icon: p.icon, sub: p.sub, fade: p.fade, hidden: p.hidden, feedbackLabel: p.feedbackLabel, output };
+  };
   const kit = { menu, ctx, items, onDispose(fn) { disposals.push(fn); },
     add(spec) {
       const p = { ...spec, id: `${spec.name}#${serial++}`, alive: true, show: 1, want: 1, mats: [], redraws: 0, sets: 0,
@@ -95,6 +105,64 @@ function guarded(f, names) {
   assert.deepEqual(f.calls, []);
 }
 const pauseActions = ['pause-resume', 'pause-restart', 'pause-next', 'pause-recalibrate', 'pause-exit'];
+
+test('font-size-sensitive public paints fit full Music and Back Home without moving targets or lowering the25px floor', () => {
+  const sizeOf = t => Number(/([\d.]+)px/.exec(t.font)?.[1]);
+  const fits = (output, label, max) => {
+    assert.ok(label.length * BODY * .6 > max, 'model reproduces preferred-size overflow');
+    const painted = output.texts.find(t => t.text === label);
+    assert.ok(painted, `full ${label}, not an ellipsis`);
+    const size = sizeOf(painted);
+    assert.ok(size >= TEXT_MIN && size < BODY, `${label}: measured fit between floor and preferred size`);
+    assert.ok(label.length * size * .6 <= max, 'complete measured copy fits its unchanged slot');
+    assert.ok(label.length * (size + 1) * .6 > max, 'public fitting keeps largest whole-pixel size that fits');
+    return painted;
+  };
+  for (const xr of [false, true]) {
+    setPalette(xr ? 'dark' : 'light');
+    const pause = fixture(renderPausedV2, { xr });
+    const results = fixture(renderResultsV2, { xr }, { home() {} });
+    try {
+      geometry(pause, 'pause-panel', [800, 523, 900, 650]);
+      const music = fits(paintPart(pause.find('pause-panel'), { fontSensitive: true }), 'Music', 106.5);
+      assert.equal(music.x, TARGET_GAP + 16); assert.equal(music.ink, palette.text, 'existing Light/Dark ink is retained');
+      const sfx = paintPart(pause.find('pause-panel'), { fontSensitive: true }).texts.find(t => t.text === 'SFX');
+      assert.equal(sizeOf(sfx), BODY, 'short existing label retains preferred38px');
+      const home = results.find('results-home');
+      assert.equal(home.w, (900 - 4 * TARGET_GAP) / 3); assert.equal(home.h, TARGET_HAND);
+      fits(paintPart(home, { fontSensitive: true }), 'Back Home', home.w - 96);
+      assert.equal(results.find('results-again').w, home.w);
+      results.press('results-home');
+      const before = results.counts(); results.screen.update({ ...results.view }); unchanged(results, before);
+    } finally { pause.cleanup(); results.cleanup(); setPalette('light'); }
+  }
+});
+
+test('Results uses common panel/art/actual summaries and exactly three guarded public actions', () => {
+  for (const xr of [false, true]) for (const total of [1, 3]) {
+    const calls = [], actions = Object.fromEntries(['again', 'test', 'home'].map(key => [key, () => calls.push(key)]));
+    const f = fixture(renderResultsV2, { xr, title: 'Actual result', coverImage: cover, end: 'stopped', score: 0,
+      hits: 0, misses: 4, total, completedCount: 1, friendLine: 'Real friend line' }, actions, { eager: true });
+    try {
+      assert.deepEqual([...f.items].map(p => p.name), ['results-panel', 'results-again', 'results-test', 'results-home']);
+      geometry(f, 'results-panel', [800, 523, 900, 650]);
+      for (const label of ['Actual result', 'Stopped', 'Score 0', total > 1 ? '1 of 3 songs' : '0 hits · 4 misses', 'Real friend line', 'Play again', 'Test', 'Back Home'])
+        assert.ok(f.draw().painted.includes(label), label);
+      assert.equal(f.draw().painted.includes('0 hits · 4 misses'), total === 1, 'last-song counts are not presented as playlist totals');
+      assert.deepEqual(f.draw('results-panel').images, [cover]);
+      const before = f.counts(); f.screen.update({ ...f.view }); unchanged(f, before);
+      for (const key of ['again', 'test', 'home']) f.press(`results-${key}`);
+      assert.deepEqual(calls, ['again', 'test', 'home']);
+      const old = f.find('results-again'); f.screen.update({ busy: true }); old.onSelect();
+      assert.equal(calls.length, 3); assert.ok(!f.draw().painted.includes('Actual result'));
+      assert.deepEqual(f.draw('results-panel').images, []);
+      f.screen.update({ end: 'completed', score: 123, hits: 2, misses: 1 });
+      assert.ok(f.draw().painted.includes('Completed')); assert.ok(f.draw().painted.includes('Score 123'));
+      f.screen.update({ score: -12 }); assert.ok(f.draw().painted.includes('Score -12'), 'real signed score is not dropped');
+      f.screen.remove(); old.onSelect(); assert.equal(calls.length, 3);
+    } finally { f.cleanup(); }
+  }
+});
 
 test('public final metrics are consumed and presenters use public primitives, never legacy/design/private imports', () => {
   assert.deepEqual([TEXT_MIN, BODY, H3, H2, H1, TARGET_MIN, TARGET_HAND, TARGET_GAP], [25, 38, 40, 45, 55, 75, 94, 25]);
@@ -445,7 +513,10 @@ test('eager first paint contains enabled/disabled metadata and real common ink; 
         assert.ok(first.output.texts.some(text => text.text === 'Restart song' && text.ink === palette.disabled));
         const resume = f.find('pause-resume'); assert.equal(resume.paints[0].obEnabled, true);
         f.screen.update({ ...f.view, busy: true }); assert.equal(resume.obEnabled, false);
-        assert.ok(resume.paints.at(-1).output.texts.some(text => text.text === 'Resume' && text.ink === palette.disabled));
+        // Current public primary style chooses a contrasting theme ink rather
+        // than ordinary disabled ink, and cancels the kit's whole-part fade.
+        assert.ok(resume.paints.at(-1).output.texts.some(text => text.text === 'Resume' && [palette.text, palette.ctaText].includes(text.ink)));
+        assert.equal(resume.paints.at(-1).fade, 1 / .45);
       }
       t.diagnostic(JSON.stringify({ renderer: render.name, initialPaints: initial, constructorExtraPaints: extra, sourceOnly: true }));
     } finally { f.cleanup(); }

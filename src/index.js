@@ -5540,6 +5540,7 @@ export class AeroGame extends HTMLElement {
     const graph = this.graph; if (!graph) return;
     const autoSelect = dataValue(preferences, "autoSelect") !== false;
     const prepared = await freshNextFamily(this);
+    if (!this.isCurrent(generation, graph)) return;
     let snapshot = null;
     if (prepared?.librarySnapshot && dataValue(preferences, "preparedSelection") === prepared.selection && !autoSelect
       && prepared.graph === graph && prepared.generation === generation && !prepared.signal.aborted
