@@ -2596,6 +2596,27 @@ async function checkGameplayV2() {
   ok(Boolean(hud) && hud.score.y > hud.sign.y && hud.score.screenY + hud.score.h / 2 <= hud.sign.screenY - hud.sign.h / 2, 'score plate sits above the sign plate (world and design frame)');
   ok(Boolean(hud) && hud.score.w >= 880 && hud.sign.w >= 880 && hud.score.h >= 240 && hud.sign.h >= 180 && !hud.targets, `HUD plates are LARGE (≥880 design units wide) and never intercept selection: ${JSON.stringify(hud && [hud.score.w, hud.score.h, hud.sign.w, hud.sign.h])}`);
   ok(Boolean(hud) && hud.text.includes('SCORE') && ['MODE', 'LANE CHANGE'].some(t => hud.text.includes(t)), `score and sign plates draw their labels: ${JSON.stringify(hud?.text)}`);
+  // Hit feedback: after a judged hit, words pop up in the world near the note lane's far end
+  // (z -12..-20), centred above the highway and below the sign plate, LARGE, then fade out.
+  // Freeze the song clock (__mlFast 0) right after one hit is judged, so the pop/fade runs alone.
+  const fast0 = await page.evaluate(() => { const r = window.__mlRun, f = window.__mlFast; r.feedbackHold = null; r.fb = null; r.hitN = 0; r.t = 10; window.__mlFast = 0; return f ?? null; });
+  await page.waitForFunction(() => { const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'hud-feedback'); return it && !it.hidden && it.root.enabled && it.feedbackLabel; }, null, { timeout: 3000 }).catch(() => {});
+  const fb = await page.evaluate(() => {
+    const items = [...window.__ml.kit.items], live = key => items.find(i => i.alive && !i.removing && i.key === key);
+    const f = live('hud-feedback'), s = live('hud-sign'), w = window.__mlRun.world;
+    if (!f || !s) return null;
+    const p = f.root.getPosition(), sp = s.root.getPosition(), labels = ['Perfect!', 'Great!', 'Good', 'Miss'];
+    return { visible: !f.hidden && f.root.enabled, label: f.feedbackLabel, known: labels.includes(f.feedbackLabel), z: p.z, x: p.x, y: p.y, signY: sp.y,
+      screenTop: f.y - f.h / 2, signBottom: s.y + s.h / 2, w: f.w, h: f.h, highwayY: w.root.getPosition().y, noMat: Boolean(f.noMat),
+      targets: Boolean(window.__ml.menu.hands.targetsOnScreen()[f.id]), text: window.__mlDrawnText.get(f.canvas) || [] };
+  });
+  ok(Boolean(fb?.visible && fb.known && fb.text.includes(fb.label)), `hud-feedback appears after a judged hit: ${JSON.stringify(fb && { label: fb.label, text: fb.text })}`);
+  ok(Boolean(fb) && fb.z <= -12 && fb.z >= -20, `hud-feedback stands in the world at note-lane depth (z −12..−20): z ${fb?.z.toFixed(2)}`);
+  ok(Boolean(fb) && fb.y < fb.signY && fb.screenTop >= fb.signBottom && fb.y > fb.highwayY && Math.abs(fb.x) < 0.05, `hud-feedback is centred above the highway, below hud-sign: ${JSON.stringify(fb && { x: fb.x.toFixed(2), y: fb.y.toFixed(2), signY: fb.signY.toFixed(2), top: fb.screenTop, signBottom: fb.signBottom })}`);
+  ok(Boolean(fb) && fb.w >= 300 && fb.noMat && !fb.targets, `hud-feedback is large (≥300 design units), plate-free and never a target: ${fb?.w}×${fb?.h}`);
+  await page.waitForFunction(() => { const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'hud-feedback'); return it && (it.hidden || (it.fade ?? 1) < 0.05); }, null, { timeout: 2500 }).catch(() => {});
+  const faded = await page.evaluate(fast0 => { const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'hud-feedback'); const out = it && { hidden: it.hidden, fade: it.fade, label: it.feedbackLabel }; if (fast0 === null) delete window.__mlFast; else window.__mlFast = fast0; return out; }, fast0);
+  ok(Boolean(faded) && (faded.hidden || faded.fade < 0.05), `hud-feedback fades out after its pop: ${JSON.stringify(faded)}`);
   // The lane-change sign appears on the mock schedule while VR 90° lane changes are on.
   await page.evaluate(() => { window.__mlRun.t = 6.5; });
   await page.waitForFunction(() => /^Turn (left|right) 90°$/.test([...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'hud-sign')?.signLabel ?? ''), null, { timeout: 3000 }).catch(() => {});

@@ -350,8 +350,17 @@ function buildBetween({ kit, nav }) {
 const HUD_Z = -20, HUD_K = 1.6;
 // Sign bottom stays above the horizon (y 470) so far notes (y 1.0-1.45 m, below eye height) never cover it.
 const HUD = { score: { x: 800, y: 146, w: 900, h: 250 }, sign: { x: 800, y: 376, w: 900, h: 185 } };
-/** Camera depth at which design point (sx, sy) lands on world plane z = HUD_Z. */
-const depthAtZ = (ctx, sx, sy) => HUD_Z / ctx.rayAt(sx, sy).z;
+/** Camera depth at which design point (sx, sy) lands on world plane z (default HUD_Z). */
+const depthAtZ = (ctx, sx, sy, z = HUD_Z) => z / ctx.rayAt(sx, sy).z;
+// Hit feedback (Derrick 23:58: too close to read in VR). Notes are judged at the hit line near the
+// athlete (z -1.2, where they wrap); the words stand out in the world near the note lane's far end
+// (z -14, the highway ends at -16), centred above the highway and below the sign plate. Text is
+// about the sign label's angular size, outlined in the panel colour, with no plate behind it. Order 21:
+// drawn after the notes (20, no depth write) so passing far notes never cover the word.
+const FB = { x: 800, y: 540, w: 620, h: 130, z: -14, life: 0.5 };
+const FB_SEQ = ['Perfect!', 'Great!', 'Good', 'Great!', 'Miss', 'Perfect!', 'Good', 'Great!'];
+/** Notes judged so far: one note crosses the hit line every 1.9 m of travel (stand-in highway, 3.2 m/s). */
+const hitCount = () => Math.max(0, Math.floor((run.t * 3.2 - 1.8) / 1.9) + 1);
 const ink = { text: () => palette.text, muted: () => palette.mutedText };
 /** The current sign: lane changes (VR modifier on) alternate with the mode sign. Mock schedule. */
 function currentSign() {
@@ -397,6 +406,17 @@ function buildPlayingV2({ kit, nav }) {
   });
   sign.signLabel = shown.label;
   parts.push(score, sign);
+  // Hit feedback: world-space words at the far end of the note lane; tick() pops and fades them.
+  const feedback = part(kit, 'hud-feedback', FB.x, FB.y, FB.w, FB.h, (g, W, H, it) => {
+    const label = it.feedbackLabel ?? '';
+    const color = label === 'Miss' ? palette.mutedText : label === 'Good' ? palette.text : palette.highlight;
+    g.save(); g.font = `800 ${84}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.lineJoin = 'round'; g.lineWidth = 12; g.strokeStyle = palette.panelFill; g.strokeText(label, W / 2, H / 2 + 30); g.restore();
+    T(g, label, W / 2, H / 2 + 30, { size: 84, weight: 800, align: 'center', color, max: W - 24 });
+  }, undefined, { noMat: true, kind: 'plate', depth: depthAtZ(kit.ctx, FB.x, FB.y, FB.z), order: 21, hudPlate: true, hidden: true });
+  feedback.feedbackLabel = '';
+  parts.push(feedback);
+  run.feedbackPart = feedback; run.hitN = hitCount(); run.fb = null;
   // Lower left: the playlist panel (current song, timeline, level) and one Pause control.
   const PX = 260, PY = 650, PW = 440, PH = 230;
   const panel = part(kit, 'hud-panel', PX, PY, PW, PH, (g, W) => {
@@ -669,7 +689,7 @@ function buildResults({ kit, nav, params }) {
 export const gameplay = {
   run,
   start(playlist, mode) {
-    Object.assign(run, { playlist, mode, song: 0, t: 0, playing: true, paused: false, score: 0, songStartScore: 0, combo: 1, level: fixedLevel() ?? 3, skipped: false, rewound: false });
+    Object.assign(run, { playlist, mode, song: 0, t: 0, playing: true, paused: false, score: 0, songStartScore: 0, combo: 1, level: fixedLevel() ?? 3, skipped: false, rewound: false, feedbackHold: null, fb: null });
   },
   screens: {
     play: { build: (a) => { const w = ensureWorld(a.kit); w.root.enabled = true; run.paused = false; run.playing = true; return [...(V2 ? buildPlayingV2(a) : buildPlaying(a)), finishDemo(a)]; }, strip: false, transient: true,
@@ -696,12 +716,15 @@ export const gameplay = {
         run.scoreT = (run.scoreT ?? 0) - dt;
         if (run.scoreT <= 0) { run.redrawScore?.(); run.scoreT = 0.25; }
         run.redrawSign?.();
+        const n = hitCount();
+        if (n !== run.hitN) { run.hitN = n; run.fb = { label: FB_SEQ[(n - 1 + FB_SEQ.length) % FB_SEQ.length], age: 0 }; }
       }
       // glance: the panel is semi-transparent until a pointer is over it
       const over = (run.glanceParts ?? []).some((it) => it.target?.hover);
       const fly = Boolean(window.__mlHudFocus);
       for (const it of run.glanceParts ?? []) it.fade = over || fly ? 1 : 0.5;
     }
+    if (V2 && nav.current === 'play') tickFeedback(dt);
     // between songs: the countdown runs unless paused, then the next song starts
     if (nav.current === 'between' && run.between?.phase) tickBetweenV2(nav, dt);
     else if (nav.current === 'between' && run.between && !run.between.paused) {
@@ -726,6 +749,26 @@ window.__mlBetween = (opts = {}) => {
   songDone(ml.nav);
   if (opts.paused && run.between) { run.between.paused = true; ml.nav.go('between', {}, {}); }
 };
+/**
+ * Hit feedback pop and fade on real time (not __mlFast): pops in over 0.12 s, holds, fades out by
+ * FB.life (0.5 s). `run.feedbackHold` (shots) freezes one label fully visible.
+ */
+function tickFeedback(dt) {
+  const it = run.feedbackPart;
+  if (!it?.alive || it.removing) return;
+  const hold = run.feedbackHold;
+  if (hold) run.fb = { label: hold, age: 0.2 };
+  else if (run.fb) run.fb.age += dt;
+  const fb = run.fb, on = Boolean(fb) && fb.age < FB.life;
+  it.hidden = !on;
+  if (!on) { run.fb = null; it.fade = 0; return; }
+  if (it.feedbackLabel !== fb.label) { it.feedbackLabel = fb.label; it.redraw(); }
+  const k = Math.min(1, fb.age / 0.12), c = 1.70158;
+  const pop = 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2);   // ease-out-back
+  const s = 0.6 + 0.4 * pop;
+  it.inner.setLocalScale(s, s, 1);
+  it.fade = fb.age < 0.3 ? 1 : Math.max(0, 1 - (fb.age - 0.3) / (FB.life - 0.3));
+}
 function finishDemo({ nav }) {
   return demoAction({ name: 'finish-playlist', label: 'Workout · Playlist completed', onSelect: () => finish(nav) });
 }

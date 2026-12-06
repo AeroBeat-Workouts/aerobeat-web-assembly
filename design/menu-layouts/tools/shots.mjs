@@ -296,7 +296,7 @@ SHOTS.push(['home-v2-frame-prompt', 'home-v2', {}, { account: 'free', input: 'we
 // The HUD fixture sits at t=30.5 s with VR 90° lane changes on, so the sign reads "Turn left 90°".
 const runFixture = "window.__ml.state.prefs.modifiers = { ...(window.__ml.state.prefs.modifiers || {}), lane: '90' }; window.__mlStart('daily');";
 SHOTS.push(
-  ['home-v2-play-hud', 'play', { id: 'daily' }, { account: 'premium', input: 'vr', calibrated: true }, `${runFixture} window.__mlRun.t = 30.5;`],
+  ['home-v2-play-hud', 'play', { id: 'daily' }, { account: 'premium', input: 'vr', calibrated: true }, `${runFixture} window.__mlRun.t = 30.5; window.__mlRun.feedbackHold = 'Great!';`],
   ['home-v2-pause', 'pause', {}, { account: 'premium', input: 'vr', calibrated: true }, "window.__mlStart('daily', true);"],
   ['home-v2-between-loading', 'between', {}, { account: 'premium', input: 'vr', calibrated: true }, "window.__mlBetweenV2({ phase: 'loading', progress: 0.62, hold: true });"],
   ['home-v2-between-error', 'between', {}, { account: 'premium', input: 'vr', calibrated: true }, "window.__mlBetweenV2({ phase: 'error' });"],
@@ -666,7 +666,8 @@ for (const xr of [false, true]) {
         if (label === 'home-v2-play-hud') {
           const [score, sign] = ['hud-score', 'hud-sign'].map(k => live.find(i => i.key === k)?.root.getPosition());
           return score && sign && score.z < window.__mlRun.world.farZ && Math.abs(score.z - sign.z) < 0.01 && score.y > sign.y
-            && ink('hud-sign').includes('Turn left 90°') && has('hud-pause') && has('hud-panel');
+            && ink('hud-sign').includes('Turn left 90°') && has('hud-pause') && has('hud-panel')
+            && has('hud-feedback') && ink('hud-feedback').includes('Great!');
         }
         if (label === 'home-v2-pause') return ['pause-panel', 'pause-resume', 'pause-restart', 'pause-next', 'pause-recalibrate', 'pause-exit', 'v2-utility-mode'].every(has)
           && live.filter(i => (window.__mlShotText.get(i.canvas) || []).some(t => t === 'Exit workout')).length === 1 && !has('v2-nav-home');
