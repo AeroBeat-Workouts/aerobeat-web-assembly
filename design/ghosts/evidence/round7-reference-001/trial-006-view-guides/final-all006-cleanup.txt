@@ -1,0 +1,46 @@
+2026-12-06T10:16:21-05:00
+UNIT side
+MainPID=0
+Result=success
+ActiveState=inactive
+cgroup absent
+UNIT back
+MainPID=0
+Result=success
+ActiveState=inactive
+cgroup absent
+UNIT three-quarter
+MainPID=0
+Result=success
+ActiveState=inactive
+cgroup absent
+PID 838845 absent
+PID 838846 absent
+PID 840648 absent
+PID 840649 absent
+PID 843074 absent
+PID 843075 absent
+Sun Dec  6 10:16:21 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.173.02             Driver Version: 580.173.02     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GB10                    On  |   0000000F:01:00.0 Off |                  N/A |
+| N/A   46C    P8              3W /  N/A  | Not Supported          |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|    0   N/A  N/A         3756921      G   /usr/lib/xorg/Xorg                       18MiB |
+|    0   N/A  N/A         3757138      G   /usr/bin/gnome-shell                      6MiB |
++-----------------------------------------------------------------------------------------+
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       6.6Gi        80Gi       3.7Mi        36Gi       115Gi
+Swap:           15Gi       2.0Gi        14Gi

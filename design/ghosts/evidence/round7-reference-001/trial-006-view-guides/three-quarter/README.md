@@ -1,0 +1,15 @@
+#006 FRONT-three-quarter — final bounded call, no further inference
+
+Parent opened actual guide10:01 ET Dec6 and authorized this FINALviewcall10:12 after opening back output. Back accepted ONLY as provisional `back-intended` silhouette: dorsal orientation unverified. Side accepted ONLY provisional silhouette/preview candidate: outlined end-on arm/hand proxy and inferred depth remain ambiguous. Closed side/back files unchanged.
+
+Actual `three-quarter.png`,1536square, SHA256 `9b7b7d88c1aa98b1666eadcbbfba7875f8897975044b72ab269777eeb1ec317e`. Worker opened full actual PNG and sent parent exact local path10:15:47. Smooth featureless neutral body/head, full margins, horizontal shortened arms; far arm behind torso with an occlusion/shading seam, near/far legs overlap, toes point left. Guide-like mostly flat, head/torso close to frontal; precise FRONT35–40deg direction not independently verified. No added face/anatomy/extraappendages. Parent must inspect actual output. No full-qualified four-view reference, calibrated body volume or human art/modelling approval claimed.
+
+Input ONLY parent-opened three-quarter guide SHA256 `2fef3532bcde66479829f400b9c382bd5cc1126aeaccdf4c3f8995b84ea11a97`, matched local/remote/actual generation metadata. Approximate35–40deg is authored2D/inferred depth, not calibrated3D. Existing unchanged helper `--guide-view --view three-quarter --seed7120609`, same offlineKlein4B/cache/1536/4steps/guidance1/bfloat16/CUDA. No rotation request/005 inputs. Actual prompt/hash/view and guideView+inferredDepth true in generation.json. Guide assets/README untouched.
+
+Fresh10:13 hostname dgx-spark-b/115GiBavailable/computeempty/nohelper preflight. SameC4Bclaim14933e47,110GiB/noSwap/CPUs0–7/native900sec/watchdog850sec,102GiBhostused-or-available<8GiB guard. Native constraints and ALL13 live actual kernel-thread affinities0–7 independently captured in parent directory's three-quarter-live-processes.txt/three-quarter-all-thread-affinity.json. Torch4/inter-op1.
+
+Managed bash-1886 collected exit0;104.43seconds, finished10:15:16.55watchdog samples: max hostused32.733GiB/minavailable88.957GiB/hostswapdelta0. Prompt/run/resource metadata and logs preserved.
+
+FINAL ALL006 physical cleanup10:16:21 ET, `../final-all006-cleanup.txt`: all THREE side/back/three-quarter native units inactive/MainPID0/Resultsuccess and all cgroups absent. Exact six watchdog/model PIDs838845/838846,840648/840649,843074/843075 absent; no escaped helper. GPUcomputeempty/0%P8/unchangedXorg18MiB+GNOME6MiBdisplayonly,115GiBavailable. All three managed jobs collected; no task workload remains. Standing claim retained; no unrelated process stopped. Inert owned remote inputs/outputs/logs retained and useful evidence copied locally.
+
+Authorized view-specific batch complete: exactly ONE each side/back/FRONT3Q; NO further calls/repairs/frontregeneration/models/rig/TRELLIS/scoring/publication/install/download. Parent owns preview/acceptance/disclosures/integration and human modelling gate. Only new three-quarter evidence and all006 cleanup added; source/005/closedsideback/guideassets stable, nothing staged.
