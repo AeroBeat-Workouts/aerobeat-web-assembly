@@ -1,0 +1,355 @@
+{
+  "result": "PASS",
+  "evidenceLevel": "offline actual asset buffers; no GPU/browser/installed proof",
+  "epsilon": 0.000002,
+  "assets": {
+    "high": {
+      "file": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-rig-001/rig-build-007/high.glb",
+      "bytes": 5128272,
+      "importer": "PASS: one identity mesh, 16 sibling default-bind joints; no textures/animations",
+      "result": "PASS",
+      "vertices": 75466,
+      "triangles": 150178,
+      "indexType": "Uint32Array",
+      "bounds": {
+        "min": [
+          -0.7941619157791138,
+          -0.22052541375160217,
+          -0.3236875534057617
+        ],
+        "max": [
+          0.7941617369651794,
+          3.1999473571777344,
+          0.32373785972595215
+        ],
+        "dimensions": [
+          1.5883236527442932,
+          3.4204727709293365,
+          0.6474254131317139
+        ]
+      },
+      "lowerBodyRegion": "(y < 1.25 AND abs(x) < .55) OR (y < 1.8 AND abs(x) < .30)",
+      "rigidHandInteriorCoverage": [
+        {
+          "joint": 12,
+          "name": "left-hand",
+          "center": [
+            -0.7200000286102295,
+            1.3899999856948853,
+            0
+          ],
+          "radius": 0.09,
+          "vertices": 717,
+          "rigidOwnVertices": 717,
+          "rigidCoverage": 1
+        },
+        {
+          "joint": 15,
+          "name": "right-hand",
+          "center": [
+            0.7200000286102295,
+            1.3899999856948853,
+            0
+          ],
+          "radius": 0.09,
+          "vertices": 459,
+          "rigidOwnVertices": 459,
+          "rigidCoverage": 1
+        }
+      ],
+      "handCoverageNote": "Reported only within radius .09 of canonical centers; no fingertip-region assertion.",
+      "checks": [
+        {
+          "name": "triangle budget",
+          "pass": true
+        },
+        {
+          "name": "four weight and normal streams",
+          "pass": true
+        },
+        {
+          "name": "finite positions",
+          "pass": true
+        },
+        {
+          "name": "exact point copy positions",
+          "pass": true
+        },
+        {
+          "name": "finite normals",
+          "pass": true
+        },
+        {
+          "name": "exact point copy normals",
+          "pass": true
+        },
+        {
+          "name": "finite joints",
+          "pass": true
+        },
+        {
+          "name": "exact point copy joints",
+          "pass": true
+        },
+        {
+          "name": "finite weights",
+          "pass": true
+        },
+        {
+          "name": "exact point copy weights",
+          "pass": true
+        },
+        {
+          "name": "indices in range",
+          "pass": true
+        },
+        {
+          "name": "default binds",
+          "pass": true,
+          "detail": {
+            "bindDifference": 0,
+            "inverseDifference": 0
+          }
+        },
+        {
+          "name": "bind inverse identity",
+          "pass": true,
+          "detail": 3.0847695597913116e-7
+        },
+        {
+          "name": "normalized nonnegative weights and joint range",
+          "pass": true,
+          "detail": 4.470348358154297e-8
+        },
+        {
+          "name": "unit normals",
+          "pass": true,
+          "detail": 1.1146167300246645e-7
+        },
+        {
+          "name": "rest position error",
+          "pass": true,
+          "detail": 2.1838288644104864e-7
+        },
+        {
+          "name": "canonical bounds and dimensions",
+          "pass": true,
+          "detail": {
+            "min": [
+              -0.7941619157791138,
+              -0.22052541375160217,
+              -0.3236875534057617
+            ],
+            "max": [
+              0.7941617369651794,
+              3.1999473571777344,
+              0.32373785972595215
+            ],
+            "dimensions": [
+              1.5883236527442932,
+              3.4204727709293365,
+              0.6474254131317139
+            ],
+            "units": "canonical root-local WU"
+          }
+        },
+        {
+          "name": "nonempty conservative lower body",
+          "pass": true,
+          "detail": 32004
+        },
+        {
+          "name": "zero lower-body arm influence",
+          "pass": true,
+          "detail": 0
+        },
+        {
+          "name": "finite posed positions and cofactor normals",
+          "pass": true,
+          "detail": {
+            "cases": 16
+          }
+        },
+        {
+          "name": "arm-only lower-body displacement exactly zero",
+          "pass": true,
+          "detail": 0
+        }
+      ]
+    },
+    "low": {
+      "file": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round5-rig-001/rig-build-007/low.glb",
+      "bytes": 172760,
+      "importer": "PASS: one identity mesh, 16 sibling default-bind joints; no textures/animations",
+      "result": "PASS",
+      "vertices": 2982,
+      "triangles": 5990,
+      "indexType": "Uint16Array",
+      "bounds": {
+        "min": [
+          -0.7916136384010315,
+          -0.21996155381202698,
+          -0.32284364104270935
+        ],
+        "max": [
+          0.7910479307174683,
+          3.1999709606170654,
+          0.3251822292804718
+        ],
+        "dimensions": [
+          1.5826615691184998,
+          3.4199325144290924,
+          0.6480258703231812
+        ]
+      },
+      "lowerBodyRegion": "(y < 1.25 AND abs(x) < .55) OR (y < 1.8 AND abs(x) < .30)",
+      "rigidHandInteriorCoverage": [
+        {
+          "joint": 12,
+          "name": "left-hand",
+          "center": [
+            -0.7200000286102295,
+            1.3899999856948853,
+            0
+          ],
+          "radius": 0.09,
+          "vertices": 29,
+          "rigidOwnVertices": 29,
+          "rigidCoverage": 1
+        },
+        {
+          "joint": 15,
+          "name": "right-hand",
+          "center": [
+            0.7200000286102295,
+            1.3899999856948853,
+            0
+          ],
+          "radius": 0.09,
+          "vertices": 15,
+          "rigidOwnVertices": 15,
+          "rigidCoverage": 1
+        }
+      ],
+      "handCoverageNote": "Reported only within radius .09 of canonical centers; no fingertip-region assertion.",
+      "checks": [
+        {
+          "name": "triangle budget",
+          "pass": true
+        },
+        {
+          "name": "four weight and normal streams",
+          "pass": true
+        },
+        {
+          "name": "finite positions",
+          "pass": true
+        },
+        {
+          "name": "exact point copy positions",
+          "pass": true
+        },
+        {
+          "name": "finite normals",
+          "pass": true
+        },
+        {
+          "name": "exact point copy normals",
+          "pass": true
+        },
+        {
+          "name": "finite joints",
+          "pass": true
+        },
+        {
+          "name": "exact point copy joints",
+          "pass": true
+        },
+        {
+          "name": "finite weights",
+          "pass": true
+        },
+        {
+          "name": "exact point copy weights",
+          "pass": true
+        },
+        {
+          "name": "indices in range",
+          "pass": true
+        },
+        {
+          "name": "default binds",
+          "pass": true,
+          "detail": {
+            "bindDifference": 0,
+            "inverseDifference": 0
+          }
+        },
+        {
+          "name": "bind inverse identity",
+          "pass": true,
+          "detail": 3.0847695597913116e-7
+        },
+        {
+          "name": "normalized nonnegative weights and joint range",
+          "pass": true,
+          "detail": 4.470348358154297e-8
+        },
+        {
+          "name": "unit normals",
+          "pass": true,
+          "detail": 9.920108068328659e-8
+        },
+        {
+          "name": "rest position error",
+          "pass": true,
+          "detail": 2.2076983441365883e-7
+        },
+        {
+          "name": "canonical bounds and dimensions",
+          "pass": true,
+          "detail": {
+            "min": [
+              -0.7916136384010315,
+              -0.21996155381202698,
+              -0.32284364104270935
+            ],
+            "max": [
+              0.7910479307174683,
+              3.1999709606170654,
+              0.3251822292804718
+            ],
+            "dimensions": [
+              1.5826615691184998,
+              3.4199325144290924,
+              0.6480258703231812
+            ],
+            "units": "canonical root-local WU"
+          }
+        },
+        {
+          "name": "nonempty conservative lower body",
+          "pass": true,
+          "detail": 1216
+        },
+        {
+          "name": "zero lower-body arm influence",
+          "pass": true,
+          "detail": 0
+        },
+        {
+          "name": "finite posed positions and cofactor normals",
+          "pass": true,
+          "detail": {
+            "cases": 16
+          }
+        },
+        {
+          "name": "arm-only lower-body displacement exactly zero",
+          "pass": true,
+          "detail": 0
+        }
+      ]
+    }
+  }
+}

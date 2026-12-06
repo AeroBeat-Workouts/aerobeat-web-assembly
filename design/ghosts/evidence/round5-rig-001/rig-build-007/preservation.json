@@ -1,0 +1,28 @@
+{
+  "high": {
+    "vertices": 75466,
+    "triangles": 150178,
+    "changedVertices": 2382,
+    "changedOutsideAnteriorPatch": 0,
+    "maxDisplacementWU": 0.08498841550940502,
+    "recomputedNormalVertices": 18030,
+    "bindsIdentical": true,
+    "inverseBindsIdentical": true,
+    "jointsIdentical": true,
+    "weightsIdentical": true,
+    "topologyIdentical": false
+  },
+  "low": {
+    "vertices": 2982,
+    "triangles": 5990,
+    "changedVertices": 89,
+    "changedOutsideAnteriorPatch": 0,
+    "maxDisplacementWU": 0.08135344268950548,
+    "recomputedNormalVertices": 219,
+    "bindsIdentical": true,
+    "inverseBindsIdentical": true,
+    "jointsIdentical": true,
+    "weightsIdentical": true,
+    "topologyIdentical": true
+  }
+}

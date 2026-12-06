@@ -10,13 +10,15 @@ import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
 const root=fileURLToPath(new URL('../',import.meta.url));
 async function main(){
- const {values:v}=parseArgs({options:{url:{type:'string'},out:{type:'string'},profile:{type:'string'},'reference-root':{type:'string'},help:{type:'boolean',short:'h'}}});
- if(v.help){console.log('Usage: AEROBEAT_E2E_BROWSER_WS=<assigned endpoint> node scripts/capture-ghosts-fit.mjs --url=<built ghosts-fit.html> --out=<QA directory> --reference-root=<segmentation attempt> [--profile=<profile or history JSON>]\nONLY after explicit ParentGO. Sequential1024x1024/DPR1 actual production solid-skin and unchanged reference captures on same host. Exact production/CPU bonepalette parity; actual GPU masks/scores/errors retained. Not particlecoverage/recordedmotion/finalapproval. No launch/publication/hardware allocation.');return;}
+ const {values:v}=parseArgs({options:{url:{type:'string'},out:{type:'string'},profile:{type:'string'},body:{type:'string'},'reference-root':{type:'string'},help:{type:'boolean',short:'h'}}});
+ if(v.help){console.log('Usage: AEROBEAT_E2E_BROWSER_WS=<assigned endpoint> node scripts/capture-ghosts-fit.mjs --url=<built ghosts-fit.html> --out=<QA directory> --reference-root=<segmentation attempt> [--profile=<profile or history JSON>] [--body=<rigged GLB path>]\nOptional --body imports those exact bytes into the same production GPU skin; only pose fields apply, never a procedural fallback.\nONLY after explicit ParentGO. Sequential1024x1024/DPR1 actual production solid-skin and unchanged reference captures on same host. Exact production/CPU bonepalette parity; actual GPU masks/scores/errors retained. Not particlecoverage/recordedmotion/finalapproval. No launch/publication/hardware allocation.');return;}
  assert.ok(v.url&&v.out&&v['reference-root'],'--url/--out/--reference-root required');const ws=process.env.AEROBEAT_E2E_BROWSER_WS;assert.ok(ws,'Assigned browser endpoint required');
  const url=new URL(v.url),out=resolve(v.out),refs=resolve(v['reference-root']);await mkdir(out,{recursive:true});
  const input=v.profile?JSON.parse(await readFile(v.profile,'utf8')):{},profile=input.bestProfile??input;
+ const body=v.body?await readFile(v.body):null;
+ const bodyInfo=body?{path:resolve(v.body),bytes:body.length,sha256:createHash('sha256').update(body).digest('hex'),anatomyProfileIgnored:true}:null;
  const require=createRequire(join(process.env.AEROBEAT_QA_REPO??'/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly','package.json')),{chromium}=require('playwright');
- const report={pass:false,url:url.href,kind:'actual-production-solid-skin-not-particles',fixture:'explicit static concepts, NOT recordedmotion',profile,cases:[]};let browser;
+ const report={pass:false,url:url.href,kind:'actual-production-solid-skin-not-particles',fixture:'explicit static concepts, NOT recordedmotion',profile,body:bodyInfo,cases:[]};let browser;
  try{
   browser=await chromium.connect(ws);
   for(const mode of ['flow','boxing']){
@@ -26,7 +28,9 @@ async function main(){
    for(const [event,fn]of Object.entries(handlers))page.on(event,fn);
    try{
     assert.equal((await page.goto(url.href,{waitUntil:'load',timeout:60000})).status(),200);await page.waitForFunction(()=>window.__ghostFit?.ready);
+    if(body)row.bodyImport=await page.evaluate(encoded=>window.__ghostFit.setBodyGlb(Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))),body.toString('base64'));
     row.actual=await page.evaluate(({mode,profile})=>window.__ghostFit.render(mode,profile),{mode,profile});
+    if(body)assert.equal(row.actual.geometrySource,'imported-glb','Never capture a procedural fallback for requested GLB');
     await page.locator('#fit').screenshot({path:join(folder,'render.png')});
     await writeFile(join(folder,'uploaded-mesh.json'),JSON.stringify(row.actual.uploadedMesh));delete row.actual.uploadedMesh;
     assert.equal(row.actual.width,1024);assert.equal(row.actual.height,1024);assert.equal(row.actual.dpr,1);assert.equal(row.actual.antialias,false);

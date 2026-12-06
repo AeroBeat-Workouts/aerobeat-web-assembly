@@ -1,6 +1,6 @@
 # Ghost round 4: correct anatomy, measured silhouette fit, Quest review
 
-Status: **Requested best049 view toggle DELIVERED with installed desktop/mobile functional PASS. h8pd7 only is complete; parent ofpsj/body acceptance stays open. Await C4/Derrick's body decision without polling. No new fitting/rendering, accepted body, .90 target change, default adoption or protected playable publication.** Owner pico/session-ac7c7ec8-461f-4036-a216-16f142311665; Coordinator pico/session-43415b9f-d800-4133-977e-393b093a76a8. Existing Beads ofpsj/0rkgj remain active. Keep both detached source worktrees and pushed refs; no branch switch.
+Status: **R4 body FAILED: Derrick rejected the~83% fit Dec5 18:38/18:41. The requested best049 view toggle remains DELIVERED with installed desktop/mobile functional PASS (h8pd7). Preserve this complete history; no R4 anatomy/default adoption. Active work is the newly approved `.plans/2026-12-05-ghosts-round5-image-to-3d.md`; parent ofpsj stays open.** Owner pico/session-ac7c7ec8-461f-4036-a216-16f142311665; Coordinator pico/session-43415b9f-d800-4133-977e-393b093a76a8. Existing Beads ofpsj/0rkgj remain active. Keep both detached source worktrees and pushed refs; no branch switch.
 
 ## Current slice — best049 view toggle (h8pd7)
 

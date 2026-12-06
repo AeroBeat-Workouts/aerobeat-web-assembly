@@ -25,7 +25,7 @@ export function fixtureBones(pc, mode, input = {}, surface, solveArm, solveLeg) 
   const pelvisDrop=waist[1]-.13-pelvis[1];
   // Same existing GhostActor concept-pose bounds; independent hip is a drop, not trunk stretch.
   if(!Number.isFinite(pelvisDrop)||pelvisDrop<-.2||pelvisDrop>.25)throw new RangeError(`ghost_fit_pelvis_drop_invalid:${mode}`);
-  const headBase=[0,head[1]-.24*surface.profile.headHeight,0];
+  const headBase=[0,head[1]-.24*(surface.profile?.headHeight??1),0];
   if(headBase[1]<=chest[1])throw new RangeError(`ghost_fit_neck_unreachable:${mode}`);
   pose(0,head,size(0));
   limb(1,chest,headBase,size(1)[0],size(1)[2]);
