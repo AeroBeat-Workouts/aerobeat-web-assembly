@@ -101,7 +101,13 @@ async function clean() {
 }
 await mkdir(out,{recursive:true});
 // Auth-only QA exercises the installed API, not a potentially newer frontend publication.
-const served=authOnly?{target:API,installedApiTuple:binding.installedApiTuple,source:'Backend2 deployed receipt; API-only regression, no frontend/browser assertion',observed:new Date().toISOString()}:await preflight();
+const apiDeployment=authOnly?aws('lambda','get-function-configuration','--function-name','aerobeat-api'):null;
+const served=authOnly?{
+  target:API,
+  installedApiTuple:{lambdaCodeSha256:apiDeployment.CodeSha256,lambdaRevision:apiDeployment.RevisionId,state:apiDeployment.State,lastUpdateStatus:apiDeployment.LastUpdateStatus,lastModified:apiDeployment.LastModified},
+  source:'Direct deployed Lambda GetFunctionConfiguration read; API-only regression, no frontend/browser assertion',
+  observed:new Date().toISOString()
+}:await preflight();
 await writeFile(`${out}/served.json`,JSON.stringify(served,null,2));
 if(process.argv.includes('--preflight')) process.exit(0);
 assert.equal(process.env.AEROBEAT_FRIENDS_PUBLIC_APPROVED,'1','require explicit approved actor window');
