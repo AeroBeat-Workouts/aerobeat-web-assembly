@@ -43,3 +43,13 @@ Corrective action: bounded single-view front master and angle edits using existi
 Verification test: personally inspect actual front first, then strict profile, before completing four views.
 Related files/components: R7 FLUX script and round7-reference-001 trials.
 Remaining uncertainty: whether this model can meet the neutral surface and cross-view consistency requirements.
+
+## New evidence at08:23 — single-image edit also fails
+
+Lead personally opened trial003's full front PNG. It still has the same separated pectorals/nipples/navel, lowered elbows/wrists and bent/splayed legs. The model run exited0 but the requested geometric changes did not happen. Therefore four-view coupling alone does NOT explain the surface/pose failure. Strong preservation of image-conditioned anatomy/pose is now the leading hypothesis; an inability of the model to interpret the requested unisex T-pose remains an alternative.
+
+The discriminating check was ONE text-only front with the existing same model and no conditioning image. Lead opened its actual trial004 PNG at08:31: it also FAILS, with male pectoral/nipple/ab/navel detail, a briefs seam and low/bent arms. Thus conditioning preservation is NOT a sufficient explanation either. The entire morning batch stopped; no fifth front/angle inference. GPU/PIDs/cgroups were physically clean08:31–08:36 ahead09:00.
+
+Read-only installed-source checks found the actual distilled Flux2KleinPipeline/Qwen3 architecture, four-step configuration and exact prompt delivery. Same cached tokenizer/chat template counted509/359/202/148 tokens for the four actual prompts against512: none was truncated. Trial004 passed image=None and the installed code skipped conditioning. These findings reject wrong pipeline class, dropped/truncated instructions and a retained image as explanations; an appearance/instruction-following limitation is still a hypothesis, not a proven model defect.
+
+C4 approved a new measured2D guide strategy08:33, then selected B only after Form clears at12:00 or later. The guide supplies explicit shoulder/limb/head outer widths and true-T joint positions without anatomical shading. One conditioned front will test whether the model follows those spatial constraints without reintroducing anatomy. Parent inspects the guide before inference and the front before other views. No new model/ControlNet download or 3D modelling. If geometry matches but muscle shading returns, appearance bias is implicated; if pose/shape diverge, image-space control is insufficient. Neither outcome is assumed now.

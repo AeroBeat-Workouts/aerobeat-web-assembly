@@ -89,7 +89,9 @@ The original 0.90 silhouette targets still apply. Anatomy is **not accepted**, a
 
 The same isolated build script accepts the explicit `standard-v1` GLB contract. Supplied static `Flow` and `Boxing` clips are not recordings or live motion retargeting. The R6 view leaves hands unobscured by the old fixture's gloves; its inspection API supports neutral/rest and four exact camera views. High has105,216 triangles; low has5,800, zero maps and one body draw. Shipping does not call nvdiffrast. Public009, the protected playable/default, native recording driver and all R4/R5 evidence remain unchanged. Software WebGL is not hardware GPU or Quest proof.
 
-### R7 reference-first correction (awaiting design approval)
+### R7 reference-first correction (in progress)
+
+The first four FLUX attempts were personally inspected and rejected; **no usable references are published or awaiting Derrick's decision yet**. A measured 2D T-pose guide is being prepared from concept B's outer proportions. The next bounded FLUX batch waits until Form clears Spark-B at12:00 or later. No modelling has begun.
 
 Derrick's December6 review found the R6 base too thin: it had not been modelled against the reference proportions. The old R5 generated reference also used an A-pose and retained male muscle detail. R7 starts with new, consistent athletic **unisex T-pose front, side, back and three-quarter references** matching concept B's build, shoulder width, limb thickness and head size. They must have a smooth neutral surface without anatomy lines.
 

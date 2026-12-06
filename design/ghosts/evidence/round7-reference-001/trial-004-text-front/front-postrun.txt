@@ -1,0 +1,8 @@
+2026-12-06T08:30:51-05:00
+MainPID=0
+Result=success
+ActiveState=inactive
+pid, process_name, used_gpu_memory [MiB]
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       6.6Gi        80Gi       3.8Mi        36Gi       115Gi
+Swap:           15Gi       2.0Gi        14Gi
