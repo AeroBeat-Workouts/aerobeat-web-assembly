@@ -422,7 +422,54 @@ async function nativePlayback(id) {
   step = 'playback-pause'; await select('recording-video-pause');
   return result;
 }
-async function endNative(index) {
+// Passive, fixed-field view projection only: viewState can be Feedback-projected,
+// NOT raw controller state. No app callbacks/hooks or internal target.live access.
+async function recBoundarySnapshot(index, ownedId) {
+  const unavailable = { unavailable: true };
+  let timer;
+  try {
+    const budget = Math.min(500, Math.max(0, workDeadline - Date.now()));
+    if (!budget) return unavailable;
+    timer = new AbortController();
+    return await Promise.race([page.evaluate(({ index, ownedId }) => {
+      const x = window.__integration, view = x?.workoutRecording, menu = x?.menu;
+      const targets = menu?.hands?.targets ?? [];
+      const isRec = t => typeof t?.name === 'string' && t.name.startsWith('workout-recording-status#');
+      const target = targets.find(t => isRec(t) && !t.disabled && t.entity?.enabled) ?? targets.find(isRec);
+      let inside = null;
+      if (target?.entity && menu?.context?.camera?.camera) try {
+        const point = menu.context.camera.camera.worldToScreen(target.entity.getPosition());
+        const hit = menu.hands.targetsOnScreen()[target.name];
+        inside = Boolean(hit && point.x >= hit.left && point.x <= hit.right && point.y >= hit.top && point.y <= hit.bottom);
+      } catch { /* Geometry unavailable, not proof of an outside click. */ }
+      const bool = value => typeof value === 'boolean' ? value : null;
+      const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+      const owned = typeof ownedId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ownedId);
+      const states = ['idle', 'ready', 'scheduled', 'recording', 'paused', 'saving', 'saved', 'ended',
+        'failed', 'disposed', 'uploading', 'processing', 'partial', 'unavailable'];
+      const errors = ['account_required', 'start_too_late', 'camera_start_failed', 'missing_start_time',
+        'camera_resume_failed', 'heartbeat_failed', 'camera_enable_failed', 'playlist_start_failed',
+        'playlist_end_failed', 'device_lost', 'upload_backpressure', 'upload_failed', 'capacity_limit',
+        'finalize_failed', 'camera_arm_failed', 'encoder_start_failed', 'encoder_stopped',
+        'encoder_error', 'encoder_stop_timeout', 'encoder_stop_failed',
+        'encoder_pause_failed', 'encoder_resume_failed'];
+      const media = window.__installedMedia?.[index];
+      return { unavailable: false,
+        recordingId: owned && view?.recordingId === ownedId ? ownedId : null,
+        recordingIdMatchesOwned: Boolean(owned && view?.recordingId === ownedId),
+        viewState: states.includes(view?.state) ? view.state : null,
+        errorCode: view?.errorCode == null ? null : errors.includes(view.errorCode) ? view.errorCode : 'other',
+        cameraMode: ['play-front', 'front-only', 'side-only'].includes(view?.cameraMode) ? view.cameraMode : null,
+        cameraArmed: bool(view?.cameraArmed), menuMoving: bool(menu?.moving),
+        feedbackRoute: x?.round5?.route === 'workout-feedback', targetPresent: Boolean(target),
+        targetDisabled: bool(target?.disabled), targetEntityEnabled: bool(target?.entity?.enabled), targetInside: inside,
+        native: media ? { starts: count(media.starts), stops: count(media.stops), chunks: count(media.chunks),
+          bytes: count(media.bytes), startTrusted: bool(media.startTrusted), stopTrusted: bool(media.stopTrusted) } : null };
+    }, { index, ownedId }), delay(budget, unavailable, { signal: timer.signal, ref: false })]);
+  } catch { return unavailable; }
+  finally { timer?.abort(); }
+}
+async function endNative(index, recBoundary) {
   step = 'native-end';
   if (!slotsOnly && index === 0) {
     await select('hud-pause');
@@ -439,6 +486,8 @@ async function endNative(index) {
         inside: Boolean(hit && point.x >= hit.left && point.x <= hit.right && point.y >= hit.top && point.y <= hit.bottom) };
     });
     assert.ok(pt?.inside); await page.mouse.click(pt.x, pt.y, { delay: 80 });
+    if (recBoundary) recBoundary.after = { ...await recBoundarySnapshot(index, recBoundary.ownedRecordingId),
+      endRequestSeen: recBoundary.endObservation.requestSeen, endResponseStatus: recBoundary.endObservation.responseStatus };
   }
   await route('workout-feedback'); await sameWorld();
 }
@@ -453,13 +502,36 @@ async function save(owner, foreign, index, saved) {
   }, index), 30000, 200);
   if (!index) await shot('armed-silent-front');
   // Observe actual finalize response, without delaying it or routing/substituting a request.
-  let finalizeResolve;
+  let finalizeResolve, ownedRecordingId = null, ownedEndRequest = null, recBoundary;
+  const usesRec = slotsOnly || index !== 0;
+  // The actual client SDK posts /sessions/{ownedId}/end; no body inspection is needed.
+  // Null status means no response observed within this save's window, NOT no eventual response.
+  const endObservation = { requestSeen: false, responseStatus: null, windowClosed: false, unavailable: false };
+  const observeEndRequest = request => {
+    if (!usesRec || !ownedRecordingId) return;
+    try {
+      if (request.method() !== 'POST' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ownedRecordingId)) return;
+      const u = new URL(request.url()); // Classification in RAM only; never persist URL/headers/body.
+      if (u.origin === API && !u.username && !u.password && !u.search && !u.hash &&
+          u.pathname === `${BASE}/sessions/${ownedRecordingId}/end`) {
+        ownedEndRequest = request; endObservation.requestSeen = true;
+      }
+    } catch { endObservation.unavailable = true; }
+  };
   const finalized = new Promise(resolve => { finalizeResolve = resolve; });
   const observeFinalize = response => {
+    if (ownedEndRequest) try {
+      if (response.request() === ownedEndRequest) {
+        const status = response.status();
+        if (Number.isInteger(status) && status >= 100 && status <= 599) endObservation.responseStatus = status;
+        else endObservation.unavailable = true;
+      }
+    } catch { endObservation.unavailable = true; }
     try { const u = new URL(response.url());
       if (u.origin === API && /\/devices\/[^/]+\/finalize$/.test(u.pathname) && response.status() === 200) finalizeResolve(true);
     } catch {} // No URLs/messages are retained.
   };
+  page.on('request', observeEndRequest);
   page.on('response', observeFinalize);
   try {
     await select('recording-play');
@@ -470,6 +542,7 @@ async function save(owner, foreign, index, saved) {
     }, index), 150000, 200);
     const id = await page.evaluate(() => window.__integration.workoutRecording.recordingId);
     assert.ok(typeof id === 'string' && id && !sessions.has(id));
+    ownedRecordingId = id; // End classification starts only once this save owns its actual ID.
     sessions.add(id); owner.sessionIds ??= new Set(); owner.sessionIds.add(id);
     if (!slotsOnly && !index) {
       await until('genuine-CV-calibration-playing', () => page.evaluate(() => {
@@ -493,7 +566,28 @@ async function save(owner, foreign, index, saved) {
       }, grant.url);
       assert.ok(old.status === 200 && old.bytes > 0); check('fourth-pending-oldest-readable-before-finalization');
     }
-    await endNative(index);
+    if (usesRec) {
+      recBoundary = { ownedRecordingId: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id : null,
+        before: { ...await recBoundarySnapshot(index, id), endRequestSeen: endObservation.requestSeen,
+          endResponseStatus: endObservation.responseStatus }, endObservation };
+      (proof.recBoundaries ??= []).push(recBoundary); // At most four saves; no per-poll/event timeline.
+    }
+    try {
+      await endNative(index, recBoundary); // Existing geometry, click, route timeout and assertions are unchanged.
+    } catch (error) {
+      if (recBoundary) {
+        recBoundary.failure = { ...await recBoundarySnapshot(index, id),
+          endRequestSeen: endObservation.requestSeen, endResponseStatus: endObservation.responseStatus };
+        recBoundary.failureScreenshotCaptured = false;
+        const timeout = Math.min(3000, Math.max(0, workDeadline - Date.now()));
+        if (timeout > 0) try {
+          const name = `workout-${index + 1}-rec-boundary-failure.png`;
+          await page.screenshot({ path: join(out, name), timeout });
+          proof.screenshots.push(name); recBoundary.failureScreenshotCaptured = true;
+        } catch { /* A diagnostic failure must never replace the original End failure. */ }
+      }
+      throw error;
+    }
     let dispatched = false; finalized.then(() => { dispatched = true; });
     step = 'finalize-response'; await until('actual-finalize-dispatch-response', () => dispatched, 60000, 100);
     step = 'snapshot'; await shot(`workout-${index + 1}-feedback-saving`);
@@ -584,7 +678,10 @@ async function save(owner, foreign, index, saved) {
       finalizeJobId: fj.jobId, analysisJobId: aj?.jobId ?? null });
     check(slotsOnly ? `native-workout-${index + 1}-silent-save-owner-playback-foreign404`
       : `native-workout-${index + 1}-silent-save-connected-analysis-owner-playback-foreign404`);
-  } finally { page.off('response', observeFinalize); }
+  } finally {
+    page.off('request', observeEndRequest); page.off('response', observeFinalize);
+    endObservation.windowClosed = true; // Detached before outer context/account cleanup, even on failure.
+  }
 }
 
 try {

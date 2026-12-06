@@ -299,3 +299,176 @@ test('passive recorder observer forwards constructor and counts native events wi
   assert.deepEqual(JSON.parse(JSON.stringify(window.__installedMedia)), [{ audioTracks: 0, videoTracks: 1,
     starts: 1, stops: 1, bytes: 42, chunks: 1, startTrusted: true, stopTrusted: true }]);
 });
+
+const OWNED_RECORDING_ID = '11111111-1111-4111-8111-111111111111';
+const PRIVATE_VALUE = 'https://private.invalid/video?token=private-token';
+const plain = value => JSON.parse(JSON.stringify(value));
+function recSnapshotHarness() {
+  let evaluations = 0, actions = 0;
+  const signals = [], budgets = [];
+  const target = { name: 'workout-recording-status#end', disabled: false,
+    entity: { enabled: true, getPosition: () => ({}) }, onSelect() { actions++; } };
+  Object.defineProperty(target, 'live', { get() { throw new Error('internal live is not exposed'); } });
+  const window = { __integration: {
+    workoutRecording: { recordingId: OWNED_RECORDING_ID, state: 'recording', errorCode: null,
+      cameraMode: 'play-front', cameraArmed: true, status: PRIVATE_VALUE, playback: { url: PRIVATE_VALUE } },
+    round5: { route: 'hud' },
+    menu: { moving: false, hands: { targets: [target],
+      targetsOnScreen: () => ({ [target.name]: { left: 10, right: 30, top: 10, bottom: 30 } }) },
+    context: { camera: { camera: { worldToScreen: () => ({ x: 20, y: 20 }) } } } }
+  }, __installedMedia: [{ starts: 1, stops: 1 }, { starts: 1, stops: 0, chunks: 3, bytes: 42,
+    startTrusted: true, stopTrusted: false, src: PRIVATE_VALUE }] };
+  const context = vm.createContext({ window, AbortController, Date: { now: () => 100 }, workDeadline: 1000,
+    page: { evaluate(fn, arg) { evaluations++; return Promise.resolve(fn(arg)); } },
+    delay(ms, _value, { signal }) { budgets.push(ms); signals.push(signal); return new Promise(() => {}); } });
+  const snapshot = vm.runInContext(`(${between('async function recBoundarySnapshot(', 'async function endNative(')})`, context);
+  return { window, context, target, signals, budgets, snapshot: (index = 1, id = OWNED_RECORDING_ID) => snapshot(index, id),
+    get evaluations() { return evaluations; }, get actions() { return actions; } };
+}
+
+test('actual REC snapshot is passive, fixed-field and explicitly a projected view, not raw controller state', async () => {
+  const h = recSnapshotHarness(), value = plain(await h.snapshot());
+  assert.deepEqual(value, { unavailable: false, recordingId: OWNED_RECORDING_ID, recordingIdMatchesOwned: true,
+    viewState: 'recording', errorCode: null, cameraMode: 'play-front', cameraArmed: true, menuMoving: false,
+    feedbackRoute: false, targetPresent: true, targetDisabled: false, targetEntityEnabled: true, targetInside: true,
+    native: { starts: 1, stops: 0, chunks: 3, bytes: 42, startTrusted: true, stopTrusted: false } });
+  assert.equal(h.actions, 0); assert.equal(h.evaluations, 1);
+  assert.deepEqual(h.budgets, [500]); assert.ok(h.signals.every(signal => signal.aborted));
+  assert.ok(!JSON.stringify(value).includes(PRIVATE_VALUE));
+  assert.equal('state' in value, false, 'do not mislabel a Feedback-projected view as controller state');
+  assert.equal('targetLive' in value, false, 'hands target does not expose runtime target.live');
+});
+
+test('actual REC snapshot preserves known failure codes but drops hostile IDs, state and nonfinite fields', async () => {
+  const h = recSnapshotHarness(), view = h.window.__integration.workoutRecording;
+  for (const code of ['heartbeat_failed', 'device_lost', 'upload_failed',
+    'camera_arm_failed', 'encoder_start_failed', 'encoder_stopped']) {
+    view.state = 'failed'; view.errorCode = code;
+    const value = plain(await h.snapshot());
+    assert.equal(value.viewState, 'failed'); assert.equal(value.errorCode, code);
+  }
+  Object.assign(view, { recordingId: PRIVATE_VALUE, state: PRIVATE_VALUE, errorCode: PRIVATE_VALUE,
+    cameraMode: PRIVATE_VALUE, cameraArmed: PRIVATE_VALUE });
+  Object.assign(h.window.__installedMedia[1], { starts: -1, stops: Infinity, chunks: NaN, bytes: 2 ** 53,
+    startTrusted: PRIVATE_VALUE, stopTrusted: PRIVATE_VALUE });
+  h.target.disabled = PRIVATE_VALUE; h.window.__integration.menu.moving = PRIVATE_VALUE;
+  const value = plain(await h.snapshot());
+  assert.equal(value.recordingId, null); assert.equal(value.recordingIdMatchesOwned, false);
+  assert.equal(value.viewState, null); assert.equal(value.errorCode, 'other'); assert.equal(value.cameraMode, null);
+  assert.equal(value.cameraArmed, null); assert.equal(value.menuMoving, null); assert.equal(value.targetDisabled, null);
+  assert.deepEqual(value.native, { starts: null, stops: null, chunks: null, bytes: null, startTrusted: null, stopTrusted: null });
+  assert.ok(!JSON.stringify(value).includes(PRIVATE_VALUE));
+});
+
+test('actual REC snapshot is unavailable rather than throwing on read failure or exhausted work budget', async () => {
+  const expired = recSnapshotHarness(); expired.context.workDeadline = 100;
+  assert.deepEqual(plain(await expired.snapshot()), { unavailable: true });
+  assert.equal(expired.evaluations, 0); assert.equal(expired.budgets.length, 0);
+  const broken = recSnapshotHarness(); broken.context.page.evaluate = async () => { throw new Error(PRIVATE_VALUE); };
+  assert.deepEqual(plain(await broken.snapshot()), { unavailable: true });
+  assert.ok(broken.signals.every(signal => signal.aborted));
+  const short = recSnapshotHarness(); short.context.workDeadline = 350;
+  await short.snapshot(); assert.deepEqual(short.budgets, [250]);
+  const hung = recSnapshotHarness(); let timerSignal;
+  hung.context.page.evaluate = () => new Promise(() => {});
+  hung.context.delay = async (_ms, value, options) => {
+    timerSignal = options.signal; assert.equal(options.ref, false); return value;
+  };
+  assert.deepEqual(plain(await hung.snapshot()), { unavailable: true }, 'the bounded timer can win over a hung read');
+  assert.equal(timerSignal.aborted, true);
+});
+
+function endObserverHarness(slotsOnly = true, index = 1) {
+  const listeners = new Map(), removed = [];
+  const context = vm.createContext({ slotsOnly, index, URL, API: 'https://api.example.invalid', BASE: '/v1/workout-recordings',
+    page: { on(name, fn) { listeners.set(name, fn); }, off(name, fn) {
+      assert.equal(listeners.get(name), fn); listeners.delete(name); removed.push(name);
+    } } });
+  const initialization = between('  let finalizeResolve, ownedRecordingId', "  try {\n    await select('recording-play');");
+  const closing = between("    page.off('request', observeEndRequest);", '\n  }\n}\n\ntry {');
+  const observer = vm.runInContext(`(() => { ${initialization}
+    return { observation: endObservation, finalized, setOwned(id) { ownedRecordingId = id; }, close() { ${closing}
+    } };
+  })()`, context);
+  observer.setOwned(OWNED_RECORDING_ID);
+  return { ...observer, removed, listeners, emit: (event, value) => listeners.get(event)?.(value) };
+}
+function endRequest(url = `https://api.example.invalid/v1/workout-recordings/sessions/${OWNED_RECORDING_ID}/end`, method = 'POST') {
+  return { url: () => url, method: () => method,
+    headers() { throw new Error('must never read headers'); }, postDataJSON() { throw new Error('must never read body'); } };
+}
+
+test('actual save observer classifies only owned POST End, uses request identity and closes before cleanup', async () => {
+  const h = endObserverHarness(), endpoint = `https://api.example.invalid/v1/workout-recordings/sessions/${OWNED_RECORDING_ID}/end`;
+  for (const request of [endRequest(endpoint, 'GET'), endRequest(`${endpoint}?token=private-token`),
+    endRequest(`${endpoint}#private-token`), endRequest(endpoint.replace('api.example.invalid', 'foreign.invalid')),
+    endRequest(endpoint.replace(OWNED_RECORDING_ID, '22222222-2222-4222-8222-222222222222'))]) h.emit('request', request);
+  assert.equal(h.observation.requestSeen, false);
+  const actual = endRequest(); h.emit('request', actual);
+  assert.equal(h.observation.requestSeen, true); assert.equal(h.observation.responseStatus, null, 'pending is not absence of End');
+  const response = (request, status, url = endpoint) => ({ request: () => request, status: () => status, url: () => url });
+  h.emit('response', response(endRequest(), 200));
+  assert.equal(h.observation.responseStatus, null, 'same URL on another request is not the observed native response');
+  h.emit('response', response(actual, 503)); assert.equal(h.observation.responseStatus, 503);
+  h.emit('response', response(endRequest(), 200, endpoint.replace(/\/end$/, '/devices/front/finalize')));
+  assert.equal(await h.finalized, true, 'existing finalizer observation remains independent');
+  assert.equal(h.observation.responseStatus, 503);
+  h.close(); assert.deepEqual(h.removed, ['request', 'response']); assert.equal(h.listeners.size, 0);
+  assert.equal(h.observation.windowClosed, true);
+  h.emit('response', response(actual, 200)); assert.equal(h.observation.responseStatus, 503, 'cleanup cannot be misclassified later');
+  assert.ok(!JSON.stringify(h.observation).includes('private-token'));
+  const fullFirst = endObserverHarness(false, 0); fullFirst.emit('request', endRequest());
+  assert.equal(fullFirst.observation.requestSeen, false); fullFirst.close();
+});
+
+test('actual REC failure wrapper screenshots before teardown and rethrows the same error even if capture fails', async () => {
+  for (const capture of ['success', 'failure', 'expired']) {
+    const events = [], original = Object.assign(new Error(PRIVATE_VALUE), { name: 'TimeoutError' });
+    const proof = { screenshots: [] }, observation = { requestSeen: false, responseStatus: null };
+    const context = vm.createContext({ usesRec: true, recBoundary: undefined, id: OWNED_RECORDING_ID, index: 1,
+      proof, endObservation: observation, workDeadline: capture === 'expired' ? 100 : 10000, Date: { now: () => 100 },
+      out: '/owned/results', join,
+      recBoundarySnapshot: async () => { events.push('snapshot'); return { unavailable: false, viewState: 'recording' }; },
+      endNative: async () => { events.push('native-end'); throw original; },
+      page: { screenshot: async ({ path, timeout }) => {
+        events.push('screenshot'); assert.equal(path, '/owned/results/workout-2-rec-boundary-failure.png');
+        assert.equal(timeout, 3000); if (capture === 'failure') throw new Error(PRIVATE_VALUE);
+      } },
+      after() { events.push('outer-cleanup'); } });
+    const operation = vm.runInContext(`(async () => { try {
+      ${between('    if (usesRec) {\n      recBoundary =', '    let dispatched = false;')}
+    } finally { after(); } })`, context);
+    await assert.rejects(operation(), error => error === original);
+    assert.deepEqual(events, capture === 'expired' ? ['snapshot', 'native-end', 'snapshot', 'outer-cleanup']
+      : ['snapshot', 'native-end', 'snapshot', 'screenshot', 'outer-cleanup']);
+    assert.equal(proof.recBoundaries.length, 1);
+    const record = proof.recBoundaries[0];
+    assert.equal(record.ownedRecordingId, OWNED_RECORDING_ID);
+    assert.equal(record.before.endRequestSeen, false); assert.equal(record.failure.endRequestSeen, false);
+    assert.equal(record.failureScreenshotCaptured, capture === 'success');
+    assert.deepEqual(proof.screenshots, capture === 'success' ? ['workout-2-rec-boundary-failure.png'] : []);
+    assert.ok(!JSON.stringify(proof).includes(PRIVATE_VALUE));
+  }
+});
+
+test('actual REC after snapshot follows the unchanged click and precedes the route wait', async () => {
+  const h = recSnapshotHarness(), events = [];
+  h.window.__integration.menu.app = { graphicsDevice: { canvas: { width: 100, height: 100,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }) } } };
+  const boundary = { ownedRecordingId: OWNED_RECORDING_ID,
+    endObservation: { requestSeen: true, responseStatus: null } };
+  Object.assign(h.context, { slotsOnly: true, step: 'preflight', assert,
+    recBoundarySnapshot: async (index, id) => {
+      assert.equal(index, 1); assert.equal(id, OWNED_RECORDING_ID); events.push('after');
+      return { unavailable: false, viewState: 'uploading' };
+    }, route: async name => {
+      assert.equal(name, 'workout-feedback'); assert.equal(boundary.after.viewState, 'uploading'); events.push('route');
+    }, sameWorld: async () => { events.push('same-world'); } });
+  h.context.page.mouse = { click: async (x, y, options) => {
+    assert.equal(x, 20); assert.equal(y, 20); assert.equal(options.delay, 80); events.push('click');
+  } };
+  const end = vm.runInContext(`(${between('async function endNative(', 'async function save(')})`, h.context);
+  await end(1, boundary);
+  assert.deepEqual(events, ['click', 'after', 'route', 'same-world']);
+  assert.equal(boundary.after.endRequestSeen, true); assert.equal(boundary.after.endResponseStatus, null);
+});
