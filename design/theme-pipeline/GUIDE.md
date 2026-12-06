@@ -21,6 +21,7 @@ Sources of truth, in order. If this guide disagrees with one of them, the source
 
 | What | Where |
 |---|---|
+| Standing geometry and asset-review rules (all themes; overrides older conflicting placement examples) | [THEME-RULES.md](THEME-RULES.md), Derrick's December 5 floor/sky/nearby/material/platform/static-face and iterative views + VR rules |
 | The manifest contract (every field and limit) | `aerobeat-web-contracts` `src/theme-kit-contracts.js`; rationale in `docs/decisions/theme-kit-contract.md` |
 | The menu theme contract (the code side) | `aerobeat-web-contracts` `src/menu-theme-contracts.js`; the code guide is "How to create an AeroBeat menu theme" at the end of `aerobeat-web-assembly/src/menu/README.md` |
 | Verbs (the toys) | `aerobeat-web-assembly/src/menu/README.md`, section "Verbs" |

@@ -4,6 +4,8 @@ These scripts take one AeroBeat theme from brief to publish, the same way every 
 Plan: `aerobeat-web-assembly/.plans/2026-12-01-theme-kit.md` (section 3 is the pipeline, section 4 the checklist). Bead `aerobeat-web-assembly-4pgr`.
 New to themes? Start with [GUIDE.md](GUIDE.md), "How to make an AeroBeat theme": it gives every step in order, with setup. This README is the tool reference.
 
+**Standing rules:** read [THEME-RULES.md](THEME-RULES.md) before building or reviewing any theme. Derrick's December 5 rules require real floor geometry, a VR-sharp skybox, nearby/animated geometry or particles, separate material meshes, a solid join-hiding athlete platform, visible-face-only static geometry with sampled no-hole coverage, and iterative per-asset angle plus VR review. They supersede conflicting older impostor guidance. Complete its review checklist alongside the existing 25-line runner; a green runner alone does not establish these new visual checks.
+
 **Where the tools are.** This folder is on `aerobeat-web-assembly` `main` (integrated at `f09ce1a`); see `GUIDE.md` step 0. The tools find `aerobeat-web-contracts` and theme repos as siblings of the assembly checkout.
 
 | File | What it does |

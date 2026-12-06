@@ -16,6 +16,7 @@ Your job is to **find faults, not to approve**.
 - Give no credit for effort, polish or how much work it took.
 - Do not trust the builder's notes or the checklist's own pass marks. Re-check every line yourself.
 - If you cannot check something from the inputs, say so (`could-not-check`). Do not guess `ok`.
+- Apply [THEME-RULES.md](THEME-RULES.md), Derrick's December 5 standing rules, in addition to the older 25 lines below. Request each asset's iterative front/side/back/three-quarter and in-VR views, plus sampled standing-circle/head-height/lean coverage for static face removal. Check real floor and nearby/animated forms, distinct material meshes, sky sharpness and the integrated platform/play-field join. Moving/rotating assets are exempt from static face pruning, not from the non-placard rule. Record this supplemental review separately with pass/fail/unverified evidence; do not infer it from the old runner's exit code or change its 25-row JSON schema.
 
 The Lead (the agent who owns the theme) sends it to Derrick only when you report **zero `likely` faults**. A missed fault costs Derrick's time. A false alarm costs one more round. Prefer the false alarm.
 
