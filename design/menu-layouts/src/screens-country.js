@@ -89,8 +89,25 @@ export function saveCountry(code) {
   if (c) state.country = { code: c.code, name: c.name };
   return c ? state.country : null;
 }
-/** The params Next passes on to Multiplayer Options (unchanged from the Birthday step, incl. firstRun). */
-export const countryNext = params => ['multiplayer-options', { ageParams: params.ageParams || {}, next: params.next, nextParams: params.nextParams, firstRun: params.firstRun }];
+/** First under-13 account markets (Derrick Dec 5 16:46): US, Canada, UK and the 27 EU Member States.
+ * Each EU row has its own consent age server-side; the client only routes. Other under-13s stay guests. */
+export const CHILD_MARKETS = new Set(['US', 'CA', 'GB', 'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT',
+  'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE']);
+/** Child signup tracker: the parent step replaces Multiplayer (shown only once the child reaches it,
+ * so Birthday and Country look the same for every age). */
+export const CHILD_STEPS = Object.freeze([
+  { id: 'camera', label: 'Camera' }, { id: 'calibrate', label: 'Calibrate' }, { id: 'birthday', label: 'Birthday' },
+  { id: 'country', label: 'Country' }, { id: 'parent', label: 'Parent' },
+]);
+/** Next from Country. 13+: Multiplayer Options (unchanged params, incl. firstRun). Under 13: a child-account
+ * market asks for a parent; any other country keeps the child a guest (no guessed threshold). */
+export function countryNext(params) {
+  if (state.age === 'under13') {
+    return CHILD_MARKETS.has(state.country?.code) ? ['u13-parent', { countryParams: params }]
+      : ['age', { result: 'under13', country: state.country?.name, countryParams: params }];
+  }
+  return ['multiplayer-options', { ageParams: params.ageParams || {}, next: params.next, nextParams: params.nextParams, firstRun: params.firstRun }];
+}
 
 // ---- Layout: onboarding shell (step 'country'), everything inside the one centre panel ----
 // Centre panel 760x650 (600 narrow) at y523: title, then the field and four TARGET_MIN rows with

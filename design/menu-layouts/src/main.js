@@ -30,9 +30,10 @@ import { themeV2Screens, themeV2State } from './screens-theme-v2.js';
 import { createV2Screens, createV2State, resetCreateV2, mixedDraftV2, ALLOW_BEATSAVER_MIX } from './screens-create-v2.js';
 import { recordingsV2Screens, recordingsV2State, resetRecordingsV2 } from './screens-recordings-v2.js';
 import { avatarV2Screens, avatarV2State, resetAvatarV2, AVATAR_ICONS } from './screens-avatar-v2.js';
+import { under13Screens, u13State, resetU13, becomeChild, becomeParent, parentAllows, childAccount, SAMPLE_GRANTS, CHILD_MARKETS } from './screens-under13.js';
 import { applyTheme, bindThemeRefresh, themeRows } from './theme-seam.js';
 import { attachFitFraming, FRAME_MARGIN } from './framing-fit.js';
-Object.assign(screens, homeV2UtilityScreens, previewV2Screens, themeV2Screens, createV2Screens, recordingsV2Screens, avatarV2Screens);
+Object.assign(screens, homeV2UtilityScreens, previewV2Screens, themeV2Screens, createV2Screens, recordingsV2Screens, avatarV2Screens, under13Screens);
 const homeV2Review = location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2';
 const nextReview = location.pathname.includes('/home-round5/') || new URLSearchParams(location.search).get('review') === 'next';
 
@@ -444,6 +445,8 @@ window.__ml = {
   createV2State, resetCreateV2, mixedDraftV2, ALLOW_BEATSAVER_MIX, recordingsV2State, resetRecordingsV2,
   /** Home v2 Settings > Avatar discussion mockup (review-local). */
   avatarV2State, resetAvatarV2, AVATAR_ICONS,
+  /** Under-13 child accounts with parental consent (review-local mockup, no provider or service). */
+  u13State, resetU13, becomeChild, becomeParent, parentAllows, childAccount, SAMPLE_GRANTS, CHILD_MARKETS,
   /** Every live selectable part: name, design-frame centre, size. */
   targets: () => [...kit.items].filter((it) => it.target && it.alive && !it.removing && it.want === 1).map((it) => ({ name: it.key, x: it.x, y: it.y, w: it.w, h: it.h ?? it.w, shown: it.show > 0.99 })),
   /** Selects a part by name, as a click would (hands.js rules: it must be shown and still). */

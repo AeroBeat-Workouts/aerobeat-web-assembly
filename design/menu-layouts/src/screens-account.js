@@ -331,7 +331,11 @@ function commitBirthday(nav, params) {
   const years = birthdayYears(params);
   if (years < 13) {
     restrictMultiplayer(); state.age = 'under13'; state.account = 'guest'; state.chrome.rebuild();
-    nav.go('age', { result: 'under13' }); return;
+    // Under-13 accounts need a parent (Dec 5): the same Country step as everyone, then Ask a parent
+    // in US/CA/GB/EU markets. An Account birthday edit still stops here.
+    if (params.edit) { nav.go('age', { result: 'under13' }); return; }
+    const [next, nextParams] = signinReturn(params);
+    nav.go('country', { ageParams: { ...params, confirm: false }, next, nextParams, firstRun: params.firstRun }); return;
   }
   state.age = years < 18 ? 'teen' : 'adult'; state.chrome.rebuild();
   multiplayerPreferences();
@@ -343,8 +347,11 @@ function under13Notice(ctx) {
   const { kit, nav, menu } = ctx;
   const { top, inner } = centre(menu);
   const leave = () => { const [id, p] = creationBack(); nav.go(id, p); };
+  // From Country (a country without child accounts yet) or an Account birthday edit.
+  const where = ctx.params.country;
+  const headline = where ? `Accounts for kids under 13 aren't ready in ${where} yet.` : 'You need to be 13 or older to have an AeroBeat account.';
   const panel = onboardingPanel(kit, 'ob-panel', (g, W) => {
-    const lines = wrapLines(g, 'You need to be 13 or older to have an AeroBeat account.', W - 80, { size: H3, weight: 700 });
+    const lines = wrapLines(g, headline, W - 80, { size: H3, weight: 700 });
     lines.forEach((line, i) => T(g, line, W / 2, 190 + i * 52, { size: H3, align: 'center', color: palette.text, max: W - 80 }));
     const sub = wrapLines(g, 'You can keep playing as a guest.', W - 80, { size: 30, weight: 400 });
     sub.forEach((line, i) => T(g, line, W / 2, 190 + lines.length * 52 + 30 + i * 40, { size: 30, weight: 400, align: 'center', color: palette.mutedText, max: W - 80 }));
@@ -756,7 +763,7 @@ export const accountScreens = {
   'leave-vr': { build: leaveVr, strip: false, back: (p) => [p.from ?? 'home', p.fromParams ?? {}] },
   // Signup Birthday/Country use the onboarding shell; the Account birthday edit keeps the shared bars.
   // First-run Birthday (params.firstRun, from calibration) stays a guest; its Back returns to calibration.
-  age: { build: age, strip: false, onboarding: (p) => !p.edit, back: (p) => p.edit ? ['account', {}] : p.firstRun && !p.result ? ['tpose', {}] : creationBack() },
+  age: { build: age, strip: false, onboarding: (p) => !p.edit, back: (p) => p.edit ? ['account', {}] : p.countryParams ? ['country', p.countryParams] : p.firstRun && !p.result ? ['tpose', {}] : creationBack() },
   // Signup only: Birthday → Country → Multiplayer Options.
   country: { build: country, strip: false, onboarding: true, back: (p) => ['age', p.ageParams || {}], onXr: ({ nav }) => { nav.params.typing = false; nav.refresh(); } },
   // Signup Handle/Avatar use the onboarding shell (centre panel + Back bar, no step tracker).

@@ -850,16 +850,17 @@ await step('signin-flat', 'handle'); await handleAndAvatar();
 await birthdayYear(await page.evaluate(() => new Date().getFullYear() - 10));
 await step('ob-next', 'age'); await checkBirthdayConfirmation();
 const under13Before = await page.evaluate(() => ({ log: window.__screenLog.length, birthday: JSON.stringify(window.__ml.state.birthday), goal: window.__ml.weeklyGoalState.days }));
-await step('age-yes', 'age');
-ok(await page.evaluate(() => window.__ml.nav.params.result === 'under13') && (await obTitle()).includes('You need to be 13 or older to have an AeroBeat account.') && (await obTitle()).includes('You can keep playing as a guest.')
-  && (await part('age-guest-continue'))?.text.includes('Continue as guest') && await part('ob-tracker') === null && await part('v2-nav-bg') === null
-  && (await part('age-guest-continue'))?.interactive && await part('age-yes') === null && await part('weekly-goal-save') === null,
-  'under-13 Confirm displays the age block and native guest recovery, not weekly goal or another Confirm');
-ok(await page.evaluate(before => !window.__screenLog.slice(before.log).includes('weekly-goal')
-  && JSON.stringify(window.__ml.state.birthday) === before.birthday && window.__ml.weeklyGoalState.days === before.goal, under13Before),
-  'under-13 rejection does not persist the refused birthday or change/enter weekly goal');
-await step('age-guest-continue', 'home');
-ok(await page.evaluate(() => window.__ml.state.account === 'guest' && window.__ml.state.calibrated), 'native under-13 guest recovery returns to guest Home');
+// Dec 5 child accounts: under 13 continues to the same Country step, then Ask a parent (US/CA/GB/EU).
+await step('age-yes', 'country');
+await click('country-field'); await page.keyboard.insertText('United States'); await page.keyboard.press('Enter'); await settle();
+await click('country-row-0'); await settle();
+await step('ob-next', 'u13-parent');
+ok((await obTitle()).startsWith('Ask a parent') && await part('multiplayer-presence') === null && await part('weekly-goal-save') === null
+  && await page.evaluate(() => window.__ml.state.account === 'guest'), 'under-13 Confirm continues to Country then Ask a parent as a guest, not Multiplayer or weekly goal');
+ok(await page.evaluate(before => !window.__screenLog.slice(before.log).includes('weekly-goal') && window.__ml.weeklyGoalState.days === before.goal, under13Before),
+  'under-13 signup does not enter or change the weekly goal');
+await step('u13-guest', 'home');
+ok(await page.evaluate(() => window.__ml.state.account === 'guest' && window.__ml.state.calibrated), 'native under-13 Play as guest returns to guest Home');
 const lockedSearch = await page.evaluate(() => {
   const it = [...window.__ml.kit.items].find((i) => i.key === 'search' && i.alive && !i.removing);
   const r = it && window.__ml.menu.hands.targetsOnScreen()[it.id];
@@ -1599,7 +1600,8 @@ const cards = row => page.evaluate(row => [...window.__ml.kit.items].filter(i =>
 const LINT_ROUTES = new Set(['home-v2', 'home-v2-preview', 'home-v2-theme', 'home-v2-audio', 'home-v2-achievements', 'home-v2-calibration',
   'home-v2-create', 'home-v2-recordings', 'home-v2-avatar', 'settings-multiplayer', 'settings-safety', 'settings-data', 'safety-confirm', 'safety-report',
   'account-data-download', 'account-data-delete', 'privacy-policy', 'pause', 'pause-calibration', 'between', 'confirm',
-  'setup', 'setup-webcam', 'setup-vr', 'tpose', 'age', 'country', 'multiplayer-options', 'signin', 'handle', 'avatar']);
+  'setup', 'setup-webcam', 'setup-vr', 'tpose', 'age', 'country', 'multiplayer-options', 'signin', 'handle', 'avatar',
+  'u13-parent', 'u13-pending', 'u13-approved', 'u13-parent-dashboard', 'u13-parent-confirm']);
 const lintSeen = new Map();
 async function checkLegibility() {
   const s = await screen();
@@ -2820,6 +2822,7 @@ for (const [account, label] of [['guest', 'Guest'], ['free', 'Free Athlete'], ['
 }
 await checkCreateRecordings();
 await checkAvatar();
+await checkUnder13Accounts();
 await checkPanelAnimation();
 await checkUtilities();
 await checkMultiplayer();
@@ -3402,7 +3405,8 @@ async function checkAvatar() {
   ok(Boolean(await part('premium-tip')) && (await av()).icon === 'bolt', 'selecting a paid icon opens "Part of AeroBeat Premium" and keeps the current icon');
   await click('premium-close'); await settle();
   ok(await part('premium-tip') === null, 'Premium tip closes');
-  for (let n = 0; n < 6 && !(await part('avatar-ach-first-steps'))?.interactive; n++) await change('avatar-icons-down');
+  // Click Down only while it is live: the list may already rest at its end (avoids a click on a disabled arrow).
+  for (let n = 0; n < 6 && !(await part('avatar-ach-first-steps'))?.interactive; n++) { if ((await part('avatar-icons-down'))?.interactive) await change('avatar-icons-down'); else await settle(); }
   ok((await part('avatar-ach-first-steps'))?.interactive === true, 'an earned achievement icon is selectable');
   await click('avatar-ach-first-steps'); await checkpoint();
   ok((await av()).icon === 'first-steps', 'an earned achievement icon becomes your icon');
@@ -3420,6 +3424,122 @@ async function checkAvatar() {
   await setupV2({}, 'premium'); await change('v2-nav-settings'); await step('v2-settings-avatar', 'home-v2-avatar');
   ok((await part('avatar-icon-rocket'))?.locked === false, 'Premium sees paid icons without a crown');
   await page.evaluate(() => window.__ml.resetAvatarV2());
+}
+// Under-13 child accounts with parental consent (plan 2026-12-04 under13 §2–7, Bead z16y6; mockup):
+// Birthday (under 13) → Country → Ask a parent (email, Send) → Waiting (Check again / Resend / Change email /
+// Play as guest) → You're all set → Home; Country outside US/CA/GB/EU stays guest; parent dashboard toggles
+// drive the child's "Managed by your parent" locks; Withdraw consent ends sharing. Native clicks throughout.
+async function checkUnder13Accounts() {
+  console.log('Home v2 · Under-13 child accounts (parent consent)');
+  const saved = await page.evaluate(() => { const s = window.__ml.state; return structuredClone({ account: s.account, input: s.input, calibrated: s.calibrated,
+    birthday: s.birthday, age: s.age, country: s.country, handle: s.handle, avatar: s.avatar, prefs: window.__ml.multiplayerState.preferences, band: window.__ml.multiplayerState.initializedBand }); });
+  const u13 = () => page.evaluate(() => structuredClone(window.__ml.u13State));
+  const media = await page.evaluate(() => window.__mlMediaRequests.length);
+  // 1. Child signup from Demo: Birthday (10 years old) → Yes → Country (the same step every age sees).
+  await demoAction('u13-demo-start'); await checkpointNoBars();
+  ok(await screen() === 'age' && (await obTitle()).startsWith("When's your birthday?"), 'Demo → Under-13 → Start child signup opens the neutral Birthday step');
+  await step('ob-next', 'age'); await step('age-yes', 'country'); await checkpointNoBars();
+  ok(await page.evaluate(() => window.__ml.state.age === 'under13' && window.__ml.state.account === 'guest') && (await part('ob-step-multiplayer')) !== null,
+    'an under-13 birthday continues to the same Country step (tracker unchanged), still a guest');
+  await click('country-field'); await page.keyboard.insertText('United States'); await page.keyboard.press('Enter'); await settle();
+  await click('country-row-0'); await settle();
+  ok(await page.evaluate(() => window.__ml.nav.params.code) === 'US', 'native country search selects United States');
+  await step('ob-next', 'u13-parent'); await checkpointNoBars();
+  ok((await obTitle()).startsWith('Ask a parent') && (await part('ob-step-parent'))?.text.includes('Parent') && (await part('ob-next'))?.text.includes('Send')
+    && (await part('ob-next'))?.interactive === false && await part('multiplayer-presence') === null,
+    'US under-13: Ask a parent replaces Multiplayer Options (Parent step, Send disabled until an email)');
+  ok((await part('u13-parent-info'))?.text.join(' ').includes('Nothing is shared until') && !!(await part('u13-guest'))?.interactive && !!(await part('u13-privacy'))?.interactive,
+    'kid-friendly explanation, Play as guest and Privacy policy on the parent step');
+  await click('u13-email-field'); await page.keyboard.insertText('parent@'); await page.keyboard.press('Enter'); await settle();
+  ok((await part('u13-email-status'))?.hidden === false && (await part('ob-next'))?.interactive === false, 'an incomplete email shows "Check the email address." and keeps Send disabled');
+  await click('u13-email-field'); await page.keyboard.insertText('example.com'); await page.keyboard.press('Enter'); await settle();
+  ok(await page.evaluate(() => window.__ml.nav.params.email) === 'parent@example.com' && (await part('ob-next'))?.interactive === true, 'native typing enters the parent email and enables Send');
+  await step('ob-next', 'u13-pending'); await checkpointNoBars();
+  ok((await obTitle()).includes('Waiting for your parent') && (await obTitle()).includes('p•••@example.com') && !(await obTitle()).includes('parent@example.com')
+    && (await u13()).consent === 'pending' && await page.evaluate(() => window.__ml.state.account === 'guest'),
+    'Send shows Waiting for your parent with a masked address; the child is still a guest (no account before consent)');
+  await click('u13-check'); await checkpointNoBars();
+  ok((await part('u13-pending-status'))?.text.join(' ').includes('Not yet') && await screen() === 'u13-pending', 'Check again before consent says Not yet');
+  await click('u13-resend'); await checkpointNoBars();
+  ok((await part('u13-resend'))?.interactive === false && (await part('u13-pending-status'))?.text.join(' ').includes('again'), 'Resend email works once, then disables');
+  await step('u13-change', 'u13-parent');
+  ok(await page.evaluate(() => window.__ml.nav.params.email) === 'parent@example.com', 'Change email reopens the parent step with the address');
+  await step('ob-next', 'u13-pending');
+  // 2. The parent approves (Demo stands in for the parent's email + Kai test flow): Check again → You're all set.
+  await demoAction('u13-demo-parent-approves'); await settle();
+  await step('u13-check', 'u13-approved'); await checkpointNoBars();
+  await page.waitForFunction(() => Number.isFinite([...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'ob-ready-celebrate')?.celebratedAt), null, { timeout: 5000 }).catch(() => {});
+  const features = (await part('u13-approved-features'))?.text.join(' ') ?? '';
+  ok((await obTitle()).startsWith("You're all set!") && /Friends/.test(features) && /Live movement/.test(features) && !/Voice/.test(features) && features.includes('Everything else is off'),
+    `You're all set names what the parent turned on: ${features}`);
+  ok(await page.evaluate(() => window.__ml.childAccount() && window.__ml.state.account === 'free'), 'consent approved: a private child account now exists');
+  await step('ob-ready-continue', 'home-v2'); await checkpoint();
+  // 3. Child Settings > Multiplayer Options: parent-denied rows are locked "Managed by your parent" (no crowns).
+  await change('v2-nav-settings'); await step('v2-settings-multiplayer', 'settings-multiplayer'); await checkpoint();
+  const child = async key => { const p = await part(`u13-child-${key}`); return p && { interactive: p.interactive, locked: p.locked, managed: p.text.includes('Managed by your parent') }; };
+  ok((await child('voice'))?.managed && !(await child('voice')).interactive && !(await child('voice')).locked && (await child('ghosts'))?.managed,
+    'child Settings: Voice and Saved ghosts are locked "Managed by your parent" (not Premium crowns)');
+  ok((await child('friends'))?.interactive && !(await child('friends')).managed && (await u13()).child.friends === false, 'parent-allowed Friends is the child\'s own choice and starts OFF');
+  await change('u13-child-friends');
+  ok((await u13()).child.friends === true, 'the child turns Friends on themselves');
+  // 4. Parent dashboard (the parent's own adult account): toggles change the child's locks.
+  await demoAction('u13-demo-dashboard'); await checkpoint();
+  ok(await screen() === 'u13-parent-dashboard' && (await part('u13-dash-child'))?.text.includes('Given Dec 5, 2026')
+    && (await part('u13-dash-data'))?.text.some(t => t.includes('3 workouts')) && !!(await part('u13-withdraw'))?.interactive && !!(await part('u13-download'))?.interactive,
+    'Parent dashboard: child, consent status, activity summary, Download, Delete and Withdraw');
+  const perm = key => page.evaluate(k => window.__ml.u13State.parent[k], key);
+  ok(await perm('voice') === false, 'Voice starts off for the parent');
+  for (let n = 0; n < 4 && !(await part('u13-perm-voice'))?.interactive; n++) await change('u13-perms-down');
+  await change('u13-perm-voice');
+  ok(await perm('voice') === true, 'parent turns Voice on with a native click');
+  await demoAction('u13-demo-child-settings'); await checkpoint();
+  ok(await screen() === 'settings-multiplayer' && (await child('voice'))?.interactive && !(await child('voice')).managed, 'the child\'s Voice row unlocks after the parent allows it');
+  await demoAction('u13-demo-dashboard'); await checkpoint();
+  for (let n = 0; n < 4 && !(await part('u13-perm-friends'))?.interactive; n++) await change('u13-perms-up');
+  await change('u13-perm-friends');
+  ok(await perm('friends') === false && (await u13()).child.friends === false && (await part('u13-perm-rooms'))?.text.includes('Turn on Friends first.'),
+    'parent turns Friends off: rooms need Friends, and the child\'s own Friends choice is switched off too');
+  await demoAction('u13-demo-child-settings'); await checkpoint();
+  const managed = await Promise.all(['friends', 'presence', 'friendsCanJoin', 'movement', 'voice', 'ghosts'].map(child));
+  ok(managed.every(r => r?.managed && !r.interactive), `with Friends off every child row is Managed by your parent: ${JSON.stringify(managed)}`);
+  // 5. Withdraw consent from the dashboard.
+  await demoAction('u13-demo-dashboard'); await checkpoint();
+  await step('u13-withdraw', 'u13-parent-confirm'); await checkpoint();
+  ok((await part('u13-confirm-body'))?.text.join(' ').includes('Sharing stops now'), 'Withdraw asks for confirmation and explains what stops');
+  await step('u13-confirm-cancel', 'u13-parent-dashboard');
+  ok((await u13()).consent === 'approved', 'Cancel keeps consent');
+  await step('u13-withdraw', 'u13-parent-confirm'); await step('u13-confirm-yes', 'u13-parent-dashboard'); await checkpoint();
+  ok((await u13()).consent === 'withdrawn' && (await part('u13-dash-child'))?.text.includes('Withdrawn') && (await part('u13-withdraw'))?.interactive === false
+    && !!(await part('u13-perms-ended')), 'Withdraw consent ends the account: status Withdrawn, permissions gone, actions disabled');
+  // 6. Demo states render: Consent pending / approved; link ran out; parent said not now.
+  await demoAction('u13-demo-pending'); await checkpointNoBars();
+  ok(await screen() === 'u13-pending' && (await obTitle()).includes('Waiting for your parent'), 'Demo → Consent pending renders the waiting state');
+  await demoAction('u13-demo-expired'); await checkpointNoBars();
+  ok((await obTitle()).includes('The email ran out') && !!(await part('u13-send-again'))?.interactive, 'expired link offers Send again, Change email and Play as guest');
+  await click('u13-send-again'); await checkpointNoBars();
+  ok((await u13()).consent === 'pending', 'Send again returns to waiting');
+  await demoAction('u13-demo-declined'); await checkpointNoBars();
+  ok((await obTitle()).includes('Your parent said not now') && (await u13()).email === '' && !!(await part('u13-guest'))?.interactive, 'parent declined: no account, email removed, guest play offered');
+  await step('u13-guest', 'home-v2');
+  ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'Play as guest returns to guest Home');
+  await demoAction('u13-demo-approved'); await checkpointNoBars();
+  ok(await screen() === 'u13-approved' && (await obTitle()).startsWith("You're all set!"), 'Demo → Consent approved renders You\'re all set');
+  // 7. A country without child accounts yet keeps the under-13 a guest (no guessed threshold).
+  await demoAction('u13-demo-start'); await step('ob-next', 'age'); await step('age-yes', 'country');
+  await click('country-field'); await page.keyboard.insertText('Japan'); await page.keyboard.press('Enter'); await settle();
+  await click('country-row-0'); await settle();
+  await step('ob-next', 'age'); await checkpointNoBars();
+  ok((await obTitle()).includes("aren't ready in Japan yet") && !!(await part('age-guest-continue'))?.interactive && (await u13()).consent === 'none',
+    'outside US/CA/GB/EU an under-13 stays a guest: no parent email is collected');
+  await step('ob-back', 'country');
+  ok(await screen() === 'country', 'Back returns to Country to correct the choice');
+  ok(await page.evaluate(n => window.__mlMediaRequests.length === n, media), 'the under-13 flows never request camera or microphone');
+  await page.evaluate(saved => {
+    const ml = window.__ml; ml.resetU13();
+    const { prefs, band, ...rest } = saved; Object.assign(ml.state, rest);
+    ml.multiplayerState.preferences = prefs; ml.multiplayerState.initializedBand = band; ml.state.chrome?.rebuild();
+  }, saved);
+  await setupV2();
 }
 async function checkCreateRecordings() {
   console.log('Home v2 · CREATE and RECORDINGS via bottom-nav More');
@@ -3528,12 +3648,12 @@ async function checkCreateRecordings() {
 if (new URL(url).pathname.startsWith('/review/home-v2/')) {
   const response = await page.goto(new URL('gallery.html', url).href, { waitUntil: 'load' });
   ok(response?.status() === 200 && await page.locator('h1').textContent() === 'AeroBeat · Home', 'actual public Home gallery opens with the finished AeroBeat heading');
-  ok(await page.locator('#screens > section').count() === 87 && await page.locator('#screens img').count() === 148, 'public gallery contains the intended87 states and148 actual images');
+  ok(await page.locator('#screens > section').count() === 94 && await page.locator('#screens img').count() === 162, 'public gallery contains the intended94 states and162 actual images');
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   for (let y = 0; y < height; y += 700) { await page.mouse.wheel(0, 700); await page.waitForTimeout(150); }
   await page.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 15000 });
   const broken = await page.locator('#screens img').evaluateAll(images => images.filter(i => !i.naturalWidth || !i.naturalHeight).map(i => i.src));
-  ok(broken.length === 0, `all148 public gallery images actually load in the browser: ${JSON.stringify(broken)}`);
+  ok(broken.length === 0, `all162 public gallery images actually load in the browser: ${JSON.stringify(broken)}`);
   await page.keyboard.press('Control+Home'); await page.waitForTimeout(200);
   mkdirSync(shotsOut, { recursive: true });
   await page.screenshot({ path: join(shotsOut, 'home-v2-gallery.png') });

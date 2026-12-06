@@ -106,6 +106,8 @@ const endRun = `if (['play','pause','pause-calibration','between','confirm'].inc
 const settings = { from: 'home-v2', fromParams: { panel: 'settings' } };
 const signedIn = { account: 'free', input: 'webcam', calibrated: true, age: 'adult', birthday: { y: 1994, m: 4, d: 1 }, country: { code: 'US', name: 'United States' } };
 const firstRun = { account: 'guest', input: null, calibrated: false, birthday: null, age: null, country: null };
+/** Under-13 review state: consent plus the sample parent grants (friends, rooms, movement). */
+const u13 = (consent, patch = {}) => `window.__ml.resetU13(); Object.assign(window.__ml.u13State, { consent: ${JSON.stringify(consent)} }, ${JSON.stringify(patch)}); Object.assign(window.__ml.u13State.parent, window.__ml.SAMPLE_GRANTS);`;
 const preview = { id: 'search-1', from: 'home-v2', fromParams: { panel: 'search' } };
 export const FIXTURES = {
   home: endRun + st(signedIn) + v2() + go('home-v2', { panel: 'home' }),
@@ -152,12 +154,24 @@ export const FIXTURES = {
   'signin-code': endRun + st({ account: 'guest', input: 'webcam', calibrated: true }) + go('signin', { vr: true, from: 'home-v2', fromParams: { panel: 'home' } }),
   handle: endRun + st({ account: 'free', input: 'webcam', calibrated: true, age: 'adult' }) + go('handle', { name: 'tidal_fox', newAccount: true }),
   avatar: endRun + st({ account: 'free', input: 'webcam', calibrated: true, age: 'adult' }) + go('avatar', { avatar: 'leaf', newAccount: true }),
+  // Under-13 child accounts (plan 2026-12-04 under13; Bead z16y6): child signup, consent states, parent and child views.
+  'u13-parent-email': endRun + u13('pending', { email: '' }) + `window.__ml.becomeChild('none');` + go('u13-parent', { email: 'parent@example.com' }),
+  'u13-pending': endRun + u13('pending', { email: 'parent@example.com' }) + `window.__ml.becomeChild('pending');` + go('u13-pending', {}),
+  'u13-expired': endRun + u13('expired', { email: 'parent@example.com' }) + `window.__ml.becomeChild('expired');` + go('u13-pending', {}),
+  'u13-declined': endRun + u13('declined') + `window.__ml.becomeChild('declined');` + go('u13-pending', {}),
+  'u13-approved': endRun + u13('approved', { email: 'parent@example.com' }) + `window.__ml.becomeChild('approved');` + go('u13-approved', {}),
+  'u13-parent-dashboard': endRun + u13('approved') + `window.__ml.becomeParent();` + v2({ panel: 'settings' }) + go('u13-parent-dashboard', {}),
+  'u13-parent-dashboard-data': endRun + u13('approved', { dashTab: 'data' }) + `window.__ml.becomeParent();` + v2({ panel: 'settings' }) + go('u13-parent-dashboard', {}),
+  'u13-parent-confirm': endRun + u13('approved') + `window.__ml.becomeParent();` + v2({ panel: 'settings' }) + go('u13-parent-confirm', { action: 'withdraw' }),
+  'u13-child-settings': endRun + u13('approved') + `window.__ml.becomeChild('approved');` + v2({ panel: 'settings' }) + go('settings-multiplayer', settings),
+  'u13-not-ready': endRun + st({ ...firstRun, input: 'webcam', calibrated: true, age: 'under13' }) + go('age', { result: 'under13', country: 'Japan', countryParams: { ageParams: { m: 0, d: 15, y: 2016 }, firstRun: true } }),
 };
 /** The approved legibility scope (the e2e lint fails on any of these). */
 export const LINT_SCREENS = Object.keys(FIXTURES);
 /** Framing sweep screens: Home, Search, Preview, Theme, Settings, Pause, Between and every ceremony screen. */
 export const SWEEP_SCREENS = ['home', 'home-nav-b', 'search', 'preview', 'theme', 'settings', 'settings-avatar', 'settings-avatar-icons', 'pause', 'between',
-  'ob-choice', 'ob-camera', 'ob-framing', 'ob-vr', 'ob-calibrate', 'ob-birthday', 'ob-under13', 'ob-country', 'ob-multiplayer', 'ob-ready', 'signin', 'handle', 'avatar'];
+  'ob-choice', 'ob-camera', 'ob-framing', 'ob-vr', 'ob-calibrate', 'ob-birthday', 'ob-under13', 'ob-country', 'ob-multiplayer', 'ob-ready', 'signin', 'handle', 'avatar',
+  'u13-parent-email', 'u13-pending', 'u13-expired', 'u13-declined', 'u13-approved', 'u13-parent-dashboard', 'u13-parent-dashboard-data', 'u13-parent-confirm', 'u13-child-settings', 'u13-not-ready'];
 export const SWEEP_VIEWPORTS = [
   ...Array.from({ length: 11 }, (_, i) => ({ width: 320 + i * 160, height: 900 })),
   ...[[390, 844], [360, 780], [430, 932], [768, 1024], [1024, 768], [1280, 800], [900, 900], [1366, 768], [1600, 1000], [2560, 1080]].map(([width, height]) => ({ width, height, named: true })),

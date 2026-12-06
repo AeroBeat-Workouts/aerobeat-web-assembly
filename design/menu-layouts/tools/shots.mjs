@@ -338,6 +338,18 @@ SHOTS.push(['home-v2-nav-a', 'home-v2', {}, { account: 'free' }, navFixture('a')
 const avatarFixture = patch => `Object.assign(window.__ml.homeV2State, { navOption: 'a' }); window.__ml.resetAvatarV2(); Object.assign(window.__ml.avatarV2State, ${JSON.stringify({ hold: 0.6, ...patch })}); window.__ml.nav.go('home-v2-avatar', { from: 'home-v2', fromParams: { panel: 'settings' } });`;
 SHOTS.push(['home-v2-avatar', 'home-v2-avatar', {}, { account: 'free', input: 'webcam', calibrated: true }, avatarFixture({})],
   ['home-v2-avatar-icons', 'home-v2-avatar', {}, { account: 'free', input: 'webcam', calibrated: true }, avatarFixture({ tab: 'icon', iconOffset: 2 })]);
+// Append-only under-13 child accounts with parental consent (plan 2026-12-04 under13; Bead z16y6) IDs 221-225:
+// parent email, waiting, all set, the parent's dashboard and the child's Settings with parent-managed locks.
+const u13Fixture = (consent, who, route, params = {}, patch = {}) => `Object.assign(window.__ml.homeV2State, { navOption: 'a' }); window.__ml.resetU13();
+  Object.assign(window.__ml.u13State, { consent: ${JSON.stringify(consent)}, email: 'parent@example.com' }, ${JSON.stringify(patch)}); Object.assign(window.__ml.u13State.parent, window.__ml.SAMPLE_GRANTS);
+  window.__ml.${who === 'parent' ? 'becomeParent()' : `becomeChild(${JSON.stringify(consent === 'none' ? 'none' : consent)})`}; window.__ml.nav.go(${JSON.stringify(route)}, ${JSON.stringify(params)});`;
+SHOTS.push(
+  ['home-v2-u13-parent-email', 'u13-parent', {}, { account: 'guest', input: 'webcam', calibrated: true }, u13Fixture('none', 'child', 'u13-parent', { email: 'parent@example.com' })],
+  ['home-v2-u13-pending', 'u13-pending', {}, { account: 'guest', input: 'webcam', calibrated: true }, u13Fixture('pending', 'child', 'u13-pending')],
+  ['home-v2-u13-approved', 'u13-approved', {}, { account: 'free', input: 'webcam', calibrated: true }, u13Fixture('approved', 'child', 'u13-approved')],
+  ['home-v2-u13-parent-dashboard', 'u13-parent-dashboard', {}, { account: 'free', input: 'webcam', calibrated: true }, u13Fixture('approved', 'parent', 'u13-parent-dashboard')],
+  ['home-v2-u13-child-settings', 'settings-multiplayer', {}, { account: 'free', input: 'webcam', calibrated: true }, u13Fixture('approved', 'child', 'settings-multiplayer', { from: 'home-v2', fromParams: { panel: 'settings' } })],
+);
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !RETIRED.test(l) && (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
@@ -415,7 +427,7 @@ async function show(page, [label, screen, params, patch, js]) {
     // Every standalone anchor owns its footer origin, never the previous Lobby.
     // Home fixtures may then select their explicit panel in setup JS.
     ml.homeV2State.panel = screen === 'weekly-goal' ? (params.edit ? 'settings' : 'home')
-      : screen.startsWith('settings') || ['home-v2-calibration', 'home-v2-audio', 'home-v2-achievements', 'home-v2-theme', 'home-v2-avatar'].includes(screen) ? 'settings'
+      : screen.startsWith('settings') || ['home-v2-calibration', 'home-v2-audio', 'home-v2-achievements', 'home-v2-theme', 'home-v2-avatar', 'u13-parent-dashboard'].includes(screen) ? 'settings'
       : params.fromParams?.panel || params.panel || 'home';
     if (js) { (0, eval)(js); if (screen === 'results') ml.nav.go('results', params); else if (screen === 'pause') ml.nav.go('pause', params); }
     else ml.nav.go(screen, params);
@@ -725,6 +737,16 @@ for (const xr of [false, true]) {
       }, xr || !s[5] ? expected : expected.slice(1, 2));
       if (!valid) throw new Error(`Create/Recordings capture contract mismatch: ${s[0]} ${mode}`);
     }
+    if (s[0].startsWith('home-v2-u13-')) {
+      const want = { 'home-v2-u13-parent-email': ['u13-email-field', 'ob-step-parent'], 'home-v2-u13-pending': ['u13-check', 'u13-pending-status'],
+        'home-v2-u13-approved': ['u13-approved-features', 'ob-ready-continue'], 'home-v2-u13-parent-dashboard': ['u13-dash-child', 'u13-withdraw'],
+        'home-v2-u13-child-settings': ['u13-child-voice', 'u13-child-friends'] }[s[0]];
+      const valid = await page.evaluate(want => {
+        const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+        return want.every(k => live.some(i => i.key === k || (window.__ml.isNarrow() && /^u13-(dash|withdraw|child)/.test(k))));
+      }, want);
+      if (!valid) throw new Error(`Under-13 capture contract mismatch: ${s[0]} ${mode}`);
+    }
     if (s[0].startsWith('home-v2-avatar')) {
       const icons = s[0] === 'home-v2-avatar-icons';
       const valid = await page.evaluate(icons => {
@@ -775,7 +797,8 @@ for (const xr of [false, true]) {
       });
       if (!valid) throw new Error(`Activity achievement anchor missing: ${mode}`);
     }
-    if (['home-v2-calibration', 'home-v2-audio', 'multiplayer-options', 'settings-multiplayer', 'settings-safety', 'settings-data', 'safety-confirm', 'account-data-delete'].includes(s[1])) {
+    // The child's Settings (home-v2-u13-child-settings) has its own under-13 contract above.
+    if (['home-v2-calibration', 'home-v2-audio', 'multiplayer-options', 'settings-multiplayer', 'settings-safety', 'settings-data', 'safety-confirm', 'account-data-delete'].includes(s[1]) && !s[0].startsWith('home-v2-u13-')) {
       const valid = await page.evaluate(([screen, params]) => {
         const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
         const expected = screen === 'home-v2-calibration' ? ['v2-calibrate-panel']
