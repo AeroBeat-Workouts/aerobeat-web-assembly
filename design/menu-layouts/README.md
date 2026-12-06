@@ -193,15 +193,19 @@ Live service5b268a1 validates every handle update: 3–16 ASCII letters, digits 
 ## How it is built
 
 - One scene. The shared menu runtime (`src/menu`, taken from the Frutiger Aqua review copy in `../theme-demo/frutiger-aqua/`) runs the real theme: sky, sea, glass shapes, wrist markers, VR rays and the hold rules. Its own 12 targets stay hidden.
-- Every screen is built from glass parts (`src/kit.js`): panels, pills, bubbles, domes and the ring, all on the theme's own shaders, meshes, palette and Aqua Sans. Each selectable part is registered with `menu.addTarget`, so mouse clicks, webcam wrists and VR rays select it on the runtime's rules (hover, then a 520 ms hold).
+- Every screen is built from glass parts from the shared menu kit (`@aerobeat/web-ui/menu-kit`, read from the sibling `aerobeat-web-ui` checkout at build time; `src/bind-theme.js` binds the frutiger-aqua review copy's services to it): panels, pills, bubbles, domes and the ring, all on the theme's own shaders, meshes, palette and Aqua Sans. Each selectable part is registered with `menu.addTarget`, so mouse clicks, webcam wrists and VR rays select it on the runtime's rules (hover, then a 520 ms hold).
 - Parts bubble up out of the sea when a screen opens and sink back when it closes. Gameplay, pause and results happen in the same place.
-- **Text-overflow check.** Every label is drawn through `T()` in `kit.js`, which measures it against its part. A label that had to be cut, that runs past its panel, or that leaves a bubble's white disc is recorded in `window.__mlOverflow`; `tools/e2e.mjs` checks each screen it visits and fails on any.
-- `build.mjs` bundles everything into `index.html` + `assets/` with Vite. Nothing loads from sibling repos at run time.
+- **Text-overflow check.** Every label is drawn through the kit's `T()`, which measures it against its part. A label that had to be cut, that runs past its panel, or that leaves a bubble's white disc is recorded in `window.__mlOverflow`; `tools/e2e.mjs` checks each screen it visits and fails on any.
+- `build.mjs` bundles everything into `index.html` + `assets/` with Vite; its alias maps `@aerobeat/web-ui/menu-kit` to `../../../aerobeat-web-ui/src/menu-kit/index.js`. Nothing loads from sibling repos at run time.
+- **No local kit copies.** Kit parts, palette tokens, bars, chevrons, scroll/crop/fade, tooltips, the narrow switcher and the onboarding shell come only from the shared kit. Missing kit features are added in `aerobeat-web-ui`, not here.
+- **Theme seam.** `src/theme-seam.js` `applyTheme(id)` calls the kit's `setTheme(id)`; Settings > Theme lists the kit's `themeList()` rows (admin-only rows need the review admin flag).
 
 | File | What |
 |---|---|
 | `src/main.js` | Boot, navigation (`nav.go`, `nav.back`), the system strip and account chip, Enter VR, probe hooks |
-| `src/kit.js` | The glass parts, the Premium tip, show/hide motion, icons |
+| `src/bind-theme.js` | Binds the theme's palette, font, shaders and meshes to the shared kit (imported first) |
+| `src/theme-seam.js` | The single theme switch (kit `setTheme`/`themeList`) |
+| `src/mock-calibration.js` | Review-only stand-in that drives the kit's host-driven calibration panel |
 | `src/screens.js` | Setup, T-pose, home, playlist detail, options |
 | `src/gameplay.js` | Stand-in highway and notes, the gameplay panel, pause, confirm, results |
 | `src/screens-account.js` | Settings, account, privacy, notifications, sign-in, handle, avatar, birthday, payment, friends |

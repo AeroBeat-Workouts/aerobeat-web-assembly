@@ -1,9 +1,8 @@
 // Review-local account preferences and safety actions. No network or media access.
-import { SOFT, T, rr, toggle, wrapLines } from './kit.js';
+import { SOFT, T, rr, toggle, wrapLines, palette, buildOnboarding, onboardingPanel, onboardingButton,
+  onboardingGeometry, readyPanel } from '@aerobeat/web-ui/menu-kit';
 import { state, FRIENDS, signedIn } from './data.js';
 import { demoAction } from './demo-picker.js';
-import { palette } from './palette.js';
-import { buildOnboarding, onboardingPanel, onboardingButton, onboardingGeometry, readyPanel } from './onboarding-shell.js';
 
 export const MULTIPLAYER_KEYS = ['presence', 'movement', 'friendsCanJoin', 'voice'];
 export const multiplayerState = {

@@ -1,45 +1,42 @@
 // Home v2 Settings > Theme: a scrolling list of themes (centre) and the selected theme's
 // preview with Switch theme (right). Shared bars stay; Settings stays highlighted.
 // Switching goes through the single theme seam (theme-seam.js); nothing else changes theme.
-import { FONT, T, rr, coverRect, wrapLines } from './kit.js';
+import { FONT, T, rr, coverRect, wrapLines, palette, panelSwitcher, isNarrow, narrowFramedScreens, NARROW,
+  INNER, text, part, homeV2Chevron, disableTarget as setDisabled } from '@aerobeat/web-ui/menu-kit';
 import { state } from './data.js';
-import { homeV2State, homeV2Chevron } from './screens-home-v2.js';
+import { homeV2State } from './screens-home-v2.js';
 import { searchV2Scroll } from './screens-search-v2.js';
-import { panelSwitcher, isNarrow, narrowFramedScreens, NARROW } from './v2-common.js';
-import { palette, fillPanel } from './palette.js';
-import { applyTheme } from './theme-seam.js';
+import { applyTheme, themeRows } from './theme-seam.js';
 
-const TOP = 198, BOTTOM = 848, INNER = 24; // Shared Home v2 panel band (650 tall, centred at y523).
-/** Settings > Theme list, in display order, keyed by canonical theme id (theme-seam.js).
- * `preview` names the no-UI image in public/previews. Admin rows are the Aero border
- * variants, shown only to admin athletes (state.admin); there is no public border picker. */
-const AERO = { preview: 'frutiger-aero', gradient: ['#8FD3F4', '#5DBB3F'] };
-export const THEMES = [
-  { id: 'frutiger-aqua', name: 'Frutiger Aqua', description: 'Clear water and bright clouds over a calm sea.', preview: 'frutiger-aqua', gradient: ['#7CC8F0', '#2EC9CF'] },
-  { id: 'winter-holidays', name: 'Winter', description: 'Snowy pines, cabin lights and a glowing tree.', preview: 'winter-holidays', gradient: ['#0E4C6B', '#DCEAF2'] },
-  { id: 'new-years', name: 'New Year', description: 'Fireworks over a city skyline on the night sea.', preview: 'new-years', gradient: ['#141B4D', '#4A2E7A'] },
-  { id: 'frutiger-aero', name: 'Aero', description: 'Green meadows, glass towers and floating bubbles.', ...AERO },
-  { id: 'frutiger-aero--aero-bevel', name: 'Aero Bevel', description: 'Aero with bevelled glass panel edges.', admin: true, ...AERO },
-  { id: 'frutiger-aero--aero-aurora', name: 'Aero Aurora', description: 'Aero with softly glowing aurora panel edges.', admin: true, ...AERO },
-  { id: 'frutiger-aero--aero-droplets', name: 'Aero Droplets', description: 'Aero with water droplets along the panel edges.', admin: true, ...AERO },
-];
-/** Themes this athlete can see: admin-only rows need state.admin. */
-export const visibleThemes = () => THEMES.filter(t => !t.admin || state.admin);
+const TOP = 198, BOTTOM = 848; // Shared Home v2 panel band (650 tall, centred at y523).
+/** Mockup-only copy and loading/fallback gradients per base theme. Rows, ids, labels, admin
+ * flags and preview images come from the shared kit's themeList() via the theme seam. */
+const BASE_ART = {
+  'frutiger-aqua': { description: 'Clear water and bright clouds over a calm sea.', gradient: ['#7CC8F0', '#2EC9CF'] },
+  'winter-holidays': { description: 'Snowy pines, cabin lights and a glowing tree.', gradient: ['#0E4C6B', '#DCEAF2'] },
+  'new-years': { description: 'Fireworks over a city skyline on the night sea.', gradient: ['#141B4D', '#4A2E7A'] },
+  'frutiger-aero': { description: 'Green meadows, glass towers and floating bubbles.', gradient: ['#8FD3F4', '#5DBB3F'] },
+};
+const FALLBACK_ART = { description: '', gradient: ['#7CC8F0', '#2EC9CF'] };
+/** Themes this athlete can see: the kit rows (admin-only rows need state.admin), with local art copy. */
+export const visibleThemes = () => themeRows().map(row => ({ ...row, name: row.label, ...(BASE_ART[row.baseId] ?? FALLBACK_ART) }));
 /** Review-local Settings > Theme state: highlighted row, list offset, narrow tab. */
 export const themeV2State = { selected: 'frutiger-aqua', offset: 0, narrowTab: 'list' };
 narrowFramedScreens.add('home-v2-theme');
 
-// ---- Preview images (one load each; every live part using one redraws when it arrives) ----------
+// ---- Preview images (one load per URL; every live part using one redraws when it arrives) ------
 const images = new Map(), waiting = new Map();
 function themeImage(t, part) {
-  let img = images.get(t.id);
+  if (!t.previewImage) return null; // No host preview: the gradient fallback below.
+  let img = images.get(t.previewImage);
   if (!img) {
-    img = new Image(); images.set(t.id, img); waiting.set(t.id, new Set());
-    img.onload = () => { for (const it of waiting.get(t.id)) if (it.alive && !it.removing) it.redraw(); waiting.get(t.id).clear(); };
-    img.src = `./previews/${t.preview}.jpg`;
+    const key = t.previewImage;
+    img = new Image(); images.set(key, img); waiting.set(key, new Set());
+    img.onload = () => { for (const it of waiting.get(key)) if (it.alive && !it.removing) it.redraw(); waiting.get(key).clear(); };
+    img.src = key;
   }
   if (img.complete && img.naturalWidth) return img;
-  waiting.get(t.id).add(part);
+  waiting.get(t.previewImage).add(part);
   return null;
 }
 /** The theme's image, or a themed gradient while it loads (or if it is missing). */
@@ -53,7 +50,6 @@ function themeArt(g, t, part, x, y, w, h, r) {
 }
 
 // ---- Drawing helpers --------------------------------------------------------------------------
-const text = (g, s, x, y, opt = {}) => T(g, s, x, y, { color: palette.text, ...opt });
 function fit(g, s, max, size, weight = 700) {
   g.save(); g.font = `${weight} ${size}px ${FONT}`;
   let t = String(s);
@@ -64,19 +60,10 @@ function fit(g, s, max, size, weight = 700) {
   g.restore(); return t;
 }
 // v2Centre: authored on the Home frame already, so the shell does not refit it.
-function panel(kit, name, x, w, draw) {
-  return kit.add({ kind: 'panel', name, x, y: (TOP + BOTTOM) / 2, w, h: BOTTOM - TOP, depth: 1.8, v2Centre: true,
-    draw: (g, W, H, it) => { fillPanel(g, W, H); draw?.(g, W, H, it); } });
-}
+const panel = (kit, name, x, w, draw) => part(kit, name, x, (TOP + BOTTOM) / 2, w, BOTTOM - TOP, draw, undefined, { v2Centre: true });
 const plate = (kit, name, x, y, w, h, draw, onSelect, extra = {}) =>
-  kit.add({ kind: 'plate', noMat: true, name, x, y, w, h, depth: 1.7, draw, onSelect, ...extra });
-function setDisabled(menu, it, disabled) {
-  it.disabled = disabled;
-  const target = menu.hands.targets.find(t => t.name === it.id);
-  if (target) target.disabled = disabled;
-  if (disabled && it.target) { it.target.hover = false; it.target.arm = 0; }
-}
-const selectedTheme = () => visibleThemes().find(t => t.id === themeV2State.selected) ?? THEMES[0];
+  part(kit, name, x, y, w, h, draw, onSelect, { kind: 'plate', noMat: true, depth: 1.7, ...extra });
+const selectedTheme = () => { const themes = visibleThemes(); return themes.find(t => t.id === themeV2State.selected) ?? themes[0]; };
 
 // ---- Centre: the theme list (Search result-row style, full-bleed art) ---------------------------
 // Three 148px rows fill the clipped viewport above the chevrons; further rows scroll into view.

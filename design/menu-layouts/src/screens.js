@@ -1,7 +1,8 @@
 // Screens: each builds its glass parts for the kit and returns them (main.js reveals them).
 // Layout is on the 1600x1000 design frame. The system strip sits bottom centre (y 930-990) and the
 // account chip top right; screens keep clear of both.
-import { C, SOFT, T, glyph, crown, crownBadge, coverDisc, coverRect, hairline, sunPill, toggle, wrapLines, rr, mat } from './kit.js';
+import { C, SOFT, T, glyph, crown, crownBadge, coverDisc, coverRect, hairline, sunPill, toggle, wrapLines, rr, mat,
+  palette, buildOnboarding, onboardingPanel, onboardingButton, onboardingChoice, onboardingGeometry, firstRunOnly } from '@aerobeat/web-ui/menu-kit';
 import { PLAYLISTS, LIBRARY, MUSIC, FRIENDS, state, isPaid, signedIn } from './data.js';
 import { cover } from './data.js';
 import { gameplay } from './gameplay.js';
@@ -14,10 +15,9 @@ import { nextSocialScreens } from './screens-next-social.js';
 import { nextOptionsScreens, nextOptionsState } from './screens-next-options.js';
 import { nextFormScreens } from './screens-next-form.js';
 import { demoAction } from './demo-picker.js';
+import { mockCalibrationPanel } from './mock-calibration.js';
 import { homeV2Screens } from './screens-home-v2.js';
 import { weeklyGoalScreens } from './screens-weekly-goal.js';
-import { palette } from './palette.js';
-import { buildOnboarding, onboardingPanel, onboardingButton, onboardingChoice, onboardingGeometry, calibrationPanel, firstRunOnly } from './onboarding-shell.js';
 
 const allPlaylists = () => ({ ...PLAYLISTS, ...Object.fromEntries([...LIBRARY, ...MUSIC.playlists, ...MUSIC.shared, ...discoveryPlaylists].map((p) => [p.id, p])) });
 export const playlistById = (id) => allPlaylists()[id] ?? PLAYLISTS.daily;
@@ -142,7 +142,9 @@ export function tpose(ctx) {
   const { nav, state: st, params } = ctx;
   const firstRun = firstRunOnly(params);
   let ob = null;
-  const calibration = calibrationPanel(ctx, { title: 'Calibrate', onLock: () => {
+  // Approved mockup copy: calibration is one-time (Derrick 16:53).
+  const subtitle = st.input === 'vr' ? 'Arms out to the sides. You only need to do this once.' : undefined;
+  const calibration = mockCalibrationPanel(ctx, { title: 'Calibrate', subtitle, onLock: () => {
     if (nav.current !== 'tpose' || nav.params !== params) return;
     st.calibrated = true;
     if (firstRun) ob?.setCanNext(true);

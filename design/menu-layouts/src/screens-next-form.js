@@ -1,6 +1,6 @@
 // Design candidate only. No media, permissions, network, storage or backend calls.
 // Parent registers nextFormScreens. All fixture controls use the shared Round5 kit.
-import { C, SOFT, T, wrapLines, rr } from './kit.js';
+import { C, SOFT, T, wrapLines, rr } from '@aerobeat/web-ui/menu-kit';
 import { demoAction } from './demo-picker.js';
 import { state } from './data.js';
 

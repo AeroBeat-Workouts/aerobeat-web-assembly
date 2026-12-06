@@ -7,7 +7,7 @@
 // combo top right, 5 level dots. Derrick's menu review (2026-12-02): one large "Pause workout"
 // button under the panel (everything else lives in the pause panel), "Exit workout" instead of
 // "Quit playlist", and an interstitial between songs (Up next, progress, stats, a 10 s countdown).
-import { C, SOFT, T, glyph, coverDisc, hairline, sunPill, rr, makeCanvas, wrapLines } from './kit.js';
+import { C, SOFT, T, glyph, coverDisc, hairline, sunPill, rr, makeCanvas, wrapLines } from '@aerobeat/web-ui/menu-kit';
 import { state, signedIn, isPaid, FRIENDS } from './data.js';
 import { cover } from './data.js';
 import { demoAction } from './demo-picker.js';

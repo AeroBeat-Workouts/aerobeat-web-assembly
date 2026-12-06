@@ -1,6 +1,6 @@
 // Design candidates only. No services, persistence, grants, theme swaps or uploads.
 // Parent merges nextSocialScreens into its registry under More → Settings.
-import { T, SOFT, wrapLines } from './kit.js';
+import { T, SOFT, wrapLines } from '@aerobeat/web-ui/menu-kit';
 import { heading } from './screens.js';
 import { demoAction } from './demo-picker.js';
 import { state } from './data.js';

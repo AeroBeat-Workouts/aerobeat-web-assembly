@@ -1,6 +1,6 @@
 // Fake data for the menu layouts mockup. Generic names and procedural covers only (no real bands,
 // games or songs), so screenshots can be shared. Nothing here calls an API.
-import { makeCanvas } from './kit.js';
+import { makeCanvas } from '@aerobeat/web-ui/menu-kit';
 
 const SONGS = ['Sunrise Run', 'Blue Horizon', 'Glass Garden', 'Cloud Steps', 'Tidal Drift', 'Paper Comet', 'Lantern Bay', 'Soft Static',
   'Orbit Lane', 'Morning Signal', 'Silver Tide', 'Open Water', 'Bright Meadow', 'Long Echo', 'Northern Glow', 'High Tide',

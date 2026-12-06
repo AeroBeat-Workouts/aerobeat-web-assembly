@@ -1,6 +1,6 @@
 // Next-release design candidate only. No persistence, entitlement API or gameplay binding.
 // Parent registers nextOptionsScreens; heading's existing circular live binding is intentional.
-import { T, SOFT } from './kit.js';
+import { T, SOFT } from '@aerobeat/web-ui/menu-kit';
 import { state, isPaid } from './data.js';
 import { heading } from './screens.js';
 import { demoAction } from './demo-picker.js';

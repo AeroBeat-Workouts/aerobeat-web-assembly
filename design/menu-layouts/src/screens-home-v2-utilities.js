@@ -1,8 +1,7 @@
-import { C, T, rr } from './kit.js';
+import { C, T, rr, onboardingPanel, palette, fillPanel, homeV2Chevron, disableTarget } from '@aerobeat/web-ui/menu-kit';
 import { state } from './data.js';
-import { homeV2State, homeV2Chevron } from './screens-home-v2.js';
-import { onboardingPanel, calibrationPanel } from './onboarding-shell.js';
-import { palette, fillPanel } from './palette.js';
+import { mockCalibrationPanel } from './mock-calibration.js';
+import { homeV2State } from './screens-home-v2.js';
 
 function panel(kit, name, title, subtitle, draw) {
   return kit.add({ kind: 'panel', name, x: 800, y: 525, w: 960, h: 620, depth: 1.8,
@@ -17,13 +16,7 @@ function action(kit, name, y, label, onSelect) {
   return kit.add({ kind: 'plate', noMat: true, name, x: 800, y, w: 360, h: 66, depth: 1.69,
     draw: (g, W, H) => T(g, label, W / 2, H / 2 + 8, { size: 22, color: palette.highlight, align: 'center', max: W - 48 }), onSelect });
 }
-function disable(menu, it, value) {
-  it.disabled = value;
-  const target = menu.hands.targets.find(t => t.name === it.id);
-  if (target) target.disabled = value;
-  if (value && it.target) { it.target.hover = false; it.target.arm = 0; }
-  it.redraw();
-}
+function disable(menu, it, value) { disableTarget(menu, it, value); it.redraw(); }
 function audio(ctx) {
   const { kit, menu } = ctx;
   homeV2State.panel = 'settings';
@@ -73,7 +66,7 @@ function calibrate(ctx) {
     return out;
   }
   // Opening this page never changes selected input or requests microphone/camera access.
-  const calibration = calibrationPanel({ ...ctx, params }, { name, title: 'Recalibrate', subtitle, onLock: () => {
+  const calibration = mockCalibrationPanel({ ...ctx, params }, { name, title: 'Recalibrate', subtitle, onLock: () => {
     if (nav.current !== 'home-v2-calibration' || nav.params !== ownerParams) return;
     state.calibrated = true;
     // Hold "Calibrated" for a beat after the Locked! burst, then return to Settings.

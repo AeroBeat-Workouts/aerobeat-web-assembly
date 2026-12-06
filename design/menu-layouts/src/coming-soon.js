@@ -1,4 +1,4 @@
-import { C, SOFT, T, rr } from './kit.js';
+import { C, SOFT, T, rr } from '@aerobeat/web-ui/menu-kit';
 
 /** Construction hat only: no character or additional scene content. */
 function constructionHat(g, cx, cy, size) {

@@ -1,39 +1,34 @@
 // Theme seam: the ONE place the menus switch theme. Settings > Theme calls applyTheme(id).
 //
-// Ids are the canonical theme ids. An admin-only border variant is `<theme>--<border>`,
-// e.g. frutiger-aero--aero-bevel = theme frutiger-aero with border aero-bevel. There is no
-// public border picker: variants are separate admin-only rows in Settings > Theme.
+// Ids and rows come from the shared kit (@aerobeat/web-ui/menu-kit): themeList() returns
+// { id, baseId, label, border, adminOnly, previewImage }. An admin-only border variant is a
+// separate row such as frutiger-aero--aero-aurora; there is no public border picker.
+// applyTheme calls the kit's setTheme(id), which reskins every live part (including the
+// persistent shared bars) in place. Panel borders and shaders belong to that producer: do NOT
+// add border or shader code to this mockup.
 //
-// Today (review mockup): each theme borrows one of the existing review token sets in
-// palette.js through main.js applyPalette, so the panels visibly change; state.theme
-// records the chosen id. Frutiger Aqua is the current Dark look.
-//
-// Later: once the shared producer lands, this function calls
-//   setTheme(theme, { border })   from '@aerobeat/web-ui/menu-kit'
-// (theme/border split from the id below) instead of applyPalette. Panel borders and
-// shaders belong to that producer: do NOT add border or shader code to this mockup.
+// Review mockup only: state.admin is a demo flag that hides admin rows; it is NOT an
+// entitlement check. A real host enforces its account policy when listing and saving ids.
+import { setTheme, themeList } from '@aerobeat/web-ui/menu-kit';
 import { state } from './data.js';
 
-/** Canonical ids, in Settings > Theme list order. The last three are admin-only. */
-export const THEME_IDS = ['frutiger-aqua', 'winter-holidays', 'new-years', 'frutiger-aero',
-  'frutiger-aero--aero-bevel', 'frutiger-aero--aero-aurora', 'frutiger-aero--aero-droplets'];
-// Temporary stand-in: base theme id -> existing palette.js token set name.
-const STAND_IN_PALETTE = { 'frutiger-aqua': 'dark', 'winter-holidays': 'light', 'new-years': 'dark', 'frutiger-aero': 'light' };
-
 state.theme ??= 'frutiger-aqua';
-let applyPalette = null;
+let refresh = null;
+// This host's own no-UI preview images (public/previews, made by tools/previews.mjs). Variant
+// rows inherit their base theme's preview from the kit; a missing image stays null.
+const PREVIEWS = ['frutiger-aqua', 'winter-holidays', 'new-years', 'frutiger-aero']
+  .map(id => ({ id, previewImage: `./previews/${id}.jpg` }));
 
-/** main.js passes its applyPalette (redraws persistent bars, then refreshes the screen). */
-export function bindPaletteApplier(fn) { applyPalette = fn; }
+/** main.js passes its screen refresh (the current screen rebuilds for its own labels). */
+export function bindThemeRefresh(fn) { refresh = fn; }
 
-/** Base theme and optional border for an id (frutiger-aero--aero-bevel → frutiger-aero / aero-bevel). */
-export function splitThemeId(id) { const [theme, border = null] = String(id).split('--'); return { theme, border }; }
+/** Kit theme rows this athlete may see (admin-only rows need the review admin flag). */
+export const themeRows = () => themeList(PREVIEWS).filter(row => !row.adminOnly || state.admin);
 
 /** Switch the menu theme. Returns false for an unknown id (nothing changes). */
 export function applyTheme(id) {
-  if (!THEME_IDS.includes(id)) return false;
-  const { theme } = splitThemeId(id); // border is for the future setTheme(theme, { border }) call.
-  state.theme = id; // Record first: the palette refresh rebuilds the current screen.
-  applyPalette?.(STAND_IN_PALETTE[theme]);
+  if (!setTheme(id)) return false;
+  state.theme = id; // Record first: the refresh rebuilds the current screen.
+  refresh?.();
   return true;
 }

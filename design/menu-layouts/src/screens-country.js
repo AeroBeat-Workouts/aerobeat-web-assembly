@@ -1,13 +1,8 @@
 // Signup: "Where do you live?" between Birthday and Multiplayer Options.
 // Review-local only: the choice is kept in page state; no location or account service is called.
 // The default comes from the device locale (Intl), never from a location permission.
-import { T, glyph, rr } from './kit.js';
+import { T, glyph, rr, scrollFadeMask, palette, buildOnboarding, onboardingPanel, onboardingGeometry, homeV2Chevron, disableTarget as setDisabled } from '@aerobeat/web-ui/menu-kit';
 import { state } from './data.js';
-import { keyboard } from './screens-account.js';
-import { homeV2Chevron } from './screens-home-v2.js';
-import { scrollFadeMask } from './v2-common.js';
-import { palette } from './palette.js';
-import { buildOnboarding, onboardingPanel, onboardingGeometry } from './onboarding-shell.js';
 
 // ISO 3166-1 alpha-2 codes with common English short names, sorted alphabetically.
 export const COUNTRIES = [
@@ -104,36 +99,14 @@ const ACTION_Y = ROW_TOP + (VISIBLE - 1) * PITCH + ROW_H + 18 + 22; // chevrons 
 
 const plate = (kit, name, x, y, w, h, draw, onSelect, extra = {}) =>
   kit.add({ kind: 'plate', noMat: true, name, x, y, w, h, depth: 1.7, draw, onSelect, ...extra });
-function setDisabled(menu, it, disabled) {
-  const changed = it.disabled !== disabled;
-  it.disabled = disabled;
-  const target = menu.hands.targets.find(t => t.name === it.id);
-  if (target) target.disabled = disabled;
-  if (disabled && it.target) { it.target.hover = false; it.target.arm = 0; }
-  return changed;
-}
 
-// Flat text entry: one hidden DOM input, focused by tapping the drawn field.
-let input = null, typing = null;
-function domInput() {
-  if (input) return input;
-  input = document.createElement('input');
-  Object.assign(input, { type: 'search', id: 'country-input', autocomplete: 'off', spellcheck: false });
-  input.setAttribute('aria-label', 'Search countries');
-  input.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;pointer-events:none;';
-  input.addEventListener('input', () => typing?.set(input.value));
-  input.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') input.blur(); });
-  for (const type of ['focus', 'blur']) input.addEventListener(type, () => { if (typing?.field.alive) typing.field.redraw(); });
-  document.body.appendChild(input);
-  return input;
-}
-function stopTyping() {
-  if (input && document.activeElement === input) input.blur();
-  typing = null;
-}
+// Text entry: the kit's shared query entry (ctx.textEntry). Flat: hidden DOM input focused by
+// tapping the drawn field. XR: its world keyboard replaces the list until Done.
+let cancel = null, typingField = null;
+function stopTyping() { cancel?.(); cancel = null; typingField = null; }
 
 export function country(ctx) {
-  const { kit, nav, menu, params } = ctx;
+  const { kit, nav, menu, params, textEntry } = ctx;
   const vr = Boolean(menu.xr.active), keys = vr && params.typing;
   const INNER = onboardingGeometry(menu).w - 48;
   stopTyping();
@@ -149,7 +122,7 @@ export function country(ctx) {
   const parts = [onboardingPanel(kit, 'ob-panel', null, { title: 'Where do you live?' })];
 
   const field = plate(kit, 'country-field', 800, FIELD_Y, INNER, 56, (g, W, H, it) => {
-    const focused = keys || (input && document.activeElement === input && typing?.field === it);
+    const focused = keys || (Boolean(cancel) && typingField === it);
     rr(g, 1, 1, W - 2, H - 2, 16); g.fillStyle = palette.rowFill; g.fill();
     g.strokeStyle = focused ? palette.highlight : palette.mutedText; g.lineWidth = 2; g.stroke();
     glyph(g, 'search', 28, H / 2, 9, palette.mutedText);
@@ -158,8 +131,12 @@ export function country(ctx) {
     if (focused) { g.fillStyle = palette.highlight; g.fillRect(48 + (q ? w : 0) + 2, H / 2 - 11, 2, 22); }
   }, () => {
     if (vr) { if (!params.typing) { params.typing = true; nav.refresh(); } return; }
-    typing = { field, set: v => { if (!field.alive || field.removing) { stopTyping(); return; } setQuery(v); } };
-    const el = domInput(); el.value = params.query; el.focus({ preventScroll: true }); field.redraw();
+    stopTyping();
+    typingField = field;
+    const end = () => { cancel = null; typingField = null; if (field.alive && !field.removing) field.redraw(); };
+    cancel = textEntry.requestQuery({ value: params.query, label: 'Search countries', maxLength: 40,
+      onChange: value => { if (field.alive && !field.removing) setQuery(value); }, onSubmit: end, onCancel: end });
+    field.redraw();
   }, { depth: 1.69 });
   parts.push(field);
 
@@ -171,10 +148,10 @@ export function country(ctx) {
   const rows = [], arrows = [];
   let empty = null;
   if (keys) {
-    // VR: the shared world keyboard replaces the list until Done.
-    parts.push(...keyboard(kit, { x: 800, y: ROW_TOP + 40, onKey: k => setQuery(k === 'back' ? params.query.slice(0, -1) : params.query + (k === '_' ? ' ' : k)) }));
-    parts.push(kit.add({ kind: 'pill', name: 'country-keyboard-done', x: 800, y: ROW_TOP + 250, w: 220, h: 58, label: 'Done', size: 21, depth: 1.7,
-      onSelect: () => { params.typing = false; nav.refresh(); } }));
+    // VR: the kit's world keyboard (and its Done) replaces the list until Done or cancel.
+    const end = () => { cancel = null; if (nav.current === 'country' && nav.params === params) { params.typing = false; nav.refresh(); } };
+    cancel = textEntry.requestQuery({ value: params.query, label: 'Search countries', maxLength: 40,
+      onChange: value => setQuery(value), onSubmit: end, onCancel: end });
   } else {
     for (let i = 0; i < VISIBLE; i++) {
       const row = plate(kit, `country-row-${i}`, 800, ROW_TOP + ROW_H / 2 + i * PITCH, INNER, ROW_H, (g, W, H) => {

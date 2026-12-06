@@ -4,11 +4,12 @@
 // One scene: the shared menu runtime runs the frutiger-aqua place (sky, sea, glass shapes) for the
 // whole session. Screens are sets of glass parts (kit.js) that bubble up out of the sea and sink
 // back; gameplay and results happen in the same place. Nothing changes scene.
+import './bind-theme.js'; // first: binds the theme before any screen module evaluates
 import * as pc from 'playcanvas';
 import { createMenu } from '@aerobeat/menu';
 import { mountPreviewLook } from '@aerobeat/menu/preview-look';
 import theme from '@aerobeat/theme-aqua';
-import { createKit } from './kit.js';
+import { createKit, createTextEntry, palette, setPalette, TOKEN_SETS, glyph as kitGlyph, T as kitT, rr as kitRr } from '@aerobeat/web-ui/menu-kit';
 import { state } from './data.js';
 import { screens, playlistById } from './screens.js';
 import { gameplay } from './gameplay.js';
@@ -20,14 +21,13 @@ import { nextSocialState } from './screens-next-social.js';
 import { nextOptionsState } from './screens-next-options.js';
 import { nextFormState } from './screens-next-form.js';
 import { createDemoPicker, registerDemoStates } from './demo-picker.js';
-import { homeV2State, homeV2Activity, homeV2ActivityEvent, attachHomeV2, buildHomeV2Bars } from './screens-home-v2.js';
+import { homeV2State, homeV2Activity, homeV2ActivityEvent, attachHomeV2, buildHomeV2Bars, refreshHomeV2Bars } from './screens-home-v2.js';
 import { searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG } from './screens-search-v2.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
 import { homeV2UtilityScreens } from './screens-home-v2-utilities.js';
 import { previewV2Screens, previewModifiers, previewV2State } from './screens-preview-v2.js';
-import { palette, setPalette, TOKEN_SETS } from './palette.js';
-import { themeV2Screens, themeV2State, THEMES } from './screens-theme-v2.js';
-import { applyTheme, bindPaletteApplier } from './theme-seam.js';
+import { themeV2Screens, themeV2State } from './screens-theme-v2.js';
+import { applyTheme, bindThemeRefresh, themeRows } from './theme-seam.js';
 Object.assign(screens, homeV2UtilityScreens, previewV2Screens, themeV2Screens);
 const homeV2Review = location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2';
 const nextReview = location.pathname.includes('/home-round5/') || new URLSearchParams(location.search).get('review') === 'next';
@@ -52,6 +52,8 @@ menu.app.on('update', () => {
   menu.exitVr.enabled = false; if (exitVrHandle) exitVrHandle.disabled = true;
 });
 const kit = createKit(menu, pc);
+// ONE shared query entry for this kit (hidden DOM input flat, world keyboard in XR); screens get it as ctx.textEntry.
+const textEntry = createTextEntry(kit, menu);
 menu.app.on('update', (dt) => gameplay.tick(kit, nav, Math.min(0.1, dt)));
 
 // ---------------------------------------------------------------------------------------------
@@ -110,7 +112,7 @@ const nav = {
     kit.clear();
     nav.current = id; nav.params = params;
     const sharedBars = reviewMenu(id, params);
-    const buildContext = { kit, nav, ctx, menu, state, params, pc, sharedBars };
+    const buildContext = { kit, nav, ctx, menu, state, params, pc, sharedBars, textEntry };
     demo.begin(buildContext);
     const before = new Set(kit.items);
     screens[id].build(buildContext);
@@ -162,10 +164,8 @@ const reviewBars = (() => {
         geometry = nextGeometry;
         kit.reveal(parts, { delay: 0, stagger: 0.04 });
       }
-      for (const it of parts) {
-        it.hidden = !on; disableReviewTarget(it, !on);
-        if (on) it.redraw();
-      }
+      for (const it of parts) { it.hidden = !on; disableReviewTarget(it, !on); }
+      if (on) refreshHomeV2Bars(parts, buildContext);
     },
   };
 })();
@@ -256,7 +256,6 @@ const chrome = (() => {
     get parts() { return parts; },
   };
 })();
-import { glyph as kitGlyph, T as kitT, rr as kitRr } from './kit.js';
 menu.xr.onChange(() => { chrome.rebuild(); syncReviewBars(); framePrompt.sync(); screens[nav.current]?.onXr?.({ kit, nav, state, menu }); });
 document.addEventListener('fullscreenchange', () => { chrome.rebuild(); syncReviewBars(); });
 kit.onUpgrade = () => nav.go('upgrade');
@@ -359,8 +358,9 @@ function applyPalette(name) {
   nav.refresh();
   return true;
 }
-// Settings > Theme switches through the theme seam, which (for now) borrows these token sets.
-bindPaletteApplier(applyPalette);
+// Settings > Theme switches through the theme seam (kit setTheme reskins every part in place);
+// the current screen then rebuilds for its own state (e.g. Current theme labels).
+bindThemeRefresh(() => nav.refresh());
 registerDemoStates('*', () => Object.entries(TOKEN_SETS).map(([name, set]) => ({ name: `palette-${name}`, group: 'Colours',
   label: `Colours: ${set.label}${palette.name === name ? ' · selected' : ''}`,
   onSelect: () => applyPalette(name) })));
@@ -377,6 +377,7 @@ syncTestMode();
 const destroyMenu = menu.destroy.bind(menu);
 menu.destroy = () => {
   detachHomeV2();
+  textEntry.dispose();
   previewLook?.dispose(); previewLook = null;
   offTestXr();
   demo.destroy();
@@ -413,7 +414,7 @@ window.__ml = {
   /** Read-only copy of the current review colour scheme. */
   get palette() { return { ...palette }; }, applyPalette,
   /** Settings > Theme: the single theme seam (theme-seam.js) and its review-local list state. */
-  applyTheme, themeV2State, THEMES,
+  applyTheme, themeV2State, themeRows,
   /** Every live selectable part: name, design-frame centre, size. */
   targets: () => [...kit.items].filter((it) => it.target && it.alive && !it.removing && it.want === 1).map((it) => ({ name: it.key, x: it.x, y: it.y, w: it.w, h: it.h ?? it.w, shown: it.show > 0.99 })),
   /** Selects a part by name, as a click would (hands.js rules: it must be shown and still). */

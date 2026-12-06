@@ -1,16 +1,15 @@
 // Home v2 Playlist preview: the pre-workout screen. Modifiers (left), Workout options (centre)
 // and the playlist (right), on the shared Home v2 panel band. Review-local preferences only;
 // no playlist, save, entitlement or tracking service is called.
-import { FONT, T, rr, coverRect } from './kit.js';
+import { FONT, T, rr, coverRect, palette, hoverTip, panelSwitcher, isNarrow, narrowFramedScreens, NARROW,
+  INNER, text, rowBackground, part, homeV2Chevron } from '@aerobeat/web-ui/menu-kit';
 import { state, cover, isPaid, signedIn, PLAYLISTS } from './data.js';
 import { gameplay } from './gameplay.js';
-import { homeV2State, homeV2Chevron } from './screens-home-v2.js';
+import { homeV2State } from './screens-home-v2.js';
 import { SEARCH_CATALOG, searchV2State, searchV2Scroll } from './screens-search-v2.js';
 import { playlistById, previewImg } from './screens.js';
-import { hoverTip, panelSwitcher, isNarrow, narrowFramedScreens, NARROW } from './v2-common.js';
-import { palette, fillPanel } from './palette.js';
 
-const TOP = 198, BOTTOM = 848, INNER = 24; // Shared Home v2 panel band (650 tall, centred at y523).
+const TOP = 198, BOTTOM = 848; // Shared Home v2 panel band (650 tall, centred at y523).
 const LANE_TIP = 'Lane changes need VR. A webcam can\'t follow you when you turn away.';
 const MODES = [
   ['flow', 'Flow', 'Sweep through the notes in smooth arcs.'],
@@ -46,7 +45,6 @@ function writeModifiers(m) {
 }
 
 // ---- Drawing helpers ------------------------------------------------------------------------
-const text = (g, s, x, y, opt = {}) => T(g, s, x, y, { color: palette.text, ...opt });
 /** First candidate that fits max at this font (no ellipsis, so no overflow record). */
 function choose(g, candidates, max, size, weight = 400) {
   g.save(); g.font = `${weight} ${size}px ${FONT}`;
@@ -63,19 +61,15 @@ function fit(g, s, max, size, weight = 700) {
   g.restore(); return t;
 }
 const divider = (g, y, W) => { g.fillStyle = palette.divider; g.fillRect(INNER, y, W - INNER * 2, 1.5); };
-const rowBackground = (g, W, H) => { rr(g, 0, 0, W, H, 14); g.fillStyle = palette.rowFill; g.fill(); };
 function switchArt(g, x, y, on) {
   rr(g, x, y, 52, 30, 15);
   if (on) { g.fillStyle = palette.highlight; g.fill(); } else { g.strokeStyle = palette.disabled; g.lineWidth = 2; g.stroke(); }
   g.beginPath(); g.arc(on ? x + 37 : x + 15, y + 15, 10, 0, Math.PI * 2); g.fillStyle = on ? palette.panelFill : palette.disabled; g.fill();
 }
 // v2Centre: authored on the Home frame already, so the shell does not refit it.
-function panel(kit, name, x, w, draw) {
-  return kit.add({ kind: 'panel', name, x, y: (TOP + BOTTOM) / 2, w, h: BOTTOM - TOP, depth: 1.8, v2Centre: true,
-    draw: (g, W, H, it) => { fillPanel(g, W, H); draw?.(g, W, H, it); } });
-}
+const panel = (kit, name, x, w, draw) => part(kit, name, x, (TOP + BOTTOM) / 2, w, BOTTOM - TOP, draw, undefined, { v2Centre: true });
 const plate = (kit, name, x, y, w, h, draw, onSelect, extra = {}) =>
-  kit.add({ kind: 'plate', noMat: true, name, x, y, w, h, depth: 1.7, draw, onSelect, ...extra });
+  part(kit, name, x, y, w, h, draw, onSelect, { kind: 'plate', noMat: true, depth: 1.7, ...extra });
 
 // ---- Left: Modifiers --------------------------------------------------------------------------
 // Width 360 on the wide band; 600 alone on narrow phones (same 24px coloured-inner padding).

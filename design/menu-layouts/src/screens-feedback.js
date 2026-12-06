@@ -1,5 +1,5 @@
 // Community/Official review only. Shared Round5 playlist parts and explicit Back routing.
-import { C, SOFT, T, wrapLines } from './kit.js';
+import { C, SOFT, T, wrapLines } from '@aerobeat/web-ui/menu-kit';
 import { state, signedIn, isPaid } from './data.js';
 import { playlist, playlistById, heading, mockPill } from './screens.js';
 import { discoveryState } from './screens-discovery.js';

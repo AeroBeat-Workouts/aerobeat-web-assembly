@@ -1,11 +1,11 @@
-import { FONT, T, rr, glyph, coverRect } from './kit.js';
+import { rr, coverRect, palette, hoverTip, panelSwitcher, isNarrow, narrowFramedScreens,
+  INNER, text, clipped, avatar, check, rowBackground, part, button, chevron as kitChevron, buildHomeV2Bars as kitBars,
+  disableTarget, movingPart as kitMovingPart, scrollMotion as kitScrollMotion } from '@aerobeat/web-ui/menu-kit';
 import { state, cover, PLAYLISTS, LIBRARY } from './data.js';
 import { nextPlaylists } from './screens-next-home.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
 import { buildComingSoon } from './coming-soon.js';
 import { demoAction } from './demo-picker.js';
-import { palette, fillPanel } from './palette.js';
-import { hoverTip, scrollFadeMask, panelSwitcher, isNarrow, narrowFramedScreens, NARROW } from './v2-common.js';
 import { buildSearchV2 } from './screens-search-v2.js';
 
 // All state here is review-local. No friend, ranking, goal or reaction service is called.
@@ -45,11 +45,6 @@ export function homeV2ActivityEvent(a) {
   if (a.achievement) return 'Achievement earned';
   return a.highScore ? 'New High Score' : 'Finished playlist';
 }
-// Shared coloured-inner minimum. The glass outside the full-canvas fill is not padding.
-const INNER = 24;
-function rowBackground(g, W, H) {
-  rr(g, 0, 0, W, H, 14); g.fillStyle = palette.rowFill; g.fill();
-}
 // Normalize actual ink bounds, not nominal emoji font size. Every icon occupies24px.
 function reactionIcon(g, label, x, y, color) {
   g.save(); g.font = '32px sans-serif'; g.textBaseline = 'alphabetic';
@@ -59,134 +54,18 @@ function reactionIcon(g, label, x, y, color) {
   g.fillStyle = color; g.fillText(label, m.actualBoundingBoxLeft - w / 2, m.actualBoundingBoxAscent - h / 2); g.restore();
 }
 let runtime = null, pointsPart = null;
-const text = (g, s, x, y, opt = {}) => T(g, s, x, y, { color: palette.text, ...opt });
-function clipped(g, value, max, size) {
-  g.save(); g.font = `700 ${size}px ${FONT}`;
-  let s = String(value); if (g.measureText(s).width > max) {
-    while (s.length > 1 && g.measureText(s + '…').width > max) s = s.slice(0, -1);
-    s += '…';
-  }
-  g.restore(); return s;
-}
 export function compactPoints(value) {
   if (value < 1000) return String(value);
   const unit = value >= 999500000 ? 1e9 : value >= 999500 ? 1e6 : 1000;
   const n = value / unit;
   return `${n < 10 ? n.toFixed(1).replace(/\.0$/, '') : Math.round(n)}${unit === 1e9 ? 'B' : unit === 1e6 ? 'M' : 'K'}`;
 }
-function avatar(g, name, x, y, radius = 19) {
-  g.beginPath(); g.arc(x, y, radius, 0, Math.PI * 2); g.fillStyle = palette.avatarFill; g.fill();
-  text(g, name.slice(0, 1).toUpperCase(), x, y + radius * 0.35, { size: radius, align: 'center' });
-}
-function check(g, x, y, yes, radius = 10) {
-  g.beginPath(); g.arc(x, y, radius, 0, Math.PI * 2); g.strokeStyle = yes ? palette.highlight : palette.disabled; g.lineWidth = 2; g.stroke();
-  if (yes) { g.beginPath(); g.moveTo(x - 5, y); g.lineTo(x - 1, y + 4); g.lineTo(x + 6, y - 5); g.stroke(); }
-}
-function part(kit, name, x, y, w, h, draw, onSelect, extra = {}) {
-  return kit.add({ kind: 'panel', name, x, y, w, h, depth: 1.8, draw: (g, W, H, it) => { if (!extra.noMat) fillPanel(g, W, H); draw?.(g, W, H, it); }, onSelect, ...extra });
-}
-function button(kit, name, x, y, w, h, label, onSelect, selected = false, tab = false) {
-  return part(kit, name, x, y, w, h, (g, W, H) => {
-    // Actions get the translucent row backing; in-panel tabs stay text-only (approved tab style).
-    if (!tab) rowBackground(g, W, H);
-    if (selected && !tab) { rr(g, 1, 1, W - 2, H - 2, 13); g.strokeStyle = palette.highlight; g.lineWidth = 2; g.stroke(); }
-    text(g, label, W / 2, H / 2 + 6, { size: 18, align: 'center', color: selected ? palette.highlight : palette.text, max: W - 18 });
-  }, onSelect, { kind: 'plate', noMat: true, depth: 1.69 });
-}
+// Host-owned scroll registries for the shared kit tween/crop (ticked by attachHomeV2).
 const scrollMotions = new Set(), scrollParts = new Set();
-function disableTarget(menu, it, disabled) {
-  const changed = it.disabled !== disabled;
-  it.disabled = disabled;
-  const target = menu.hands.targets.find(t => t.name === it.id);
-  if (target) target.disabled = disabled;
-  if (disabled && it.target) { it.target.hover = false; it.target.arm = 0; }
-  return changed;
-}
-// Each moving plate crops its actual texture to the fixed viewport(s). Partial
-// plates cannot select: native hit meshes never claim the transparent crop area.
-function movingPart({ menu }, it, viewports) {
-  const draw = it.draw, origin = { x: it.x, y: it.y, base: it.base.clone() };
-  let lastCrop = null;
-  const ctx = menu.context, dx = ctx.worldAt(it.x + 1, it.y, it.depth).sub(it.base), dy = ctx.worldAt(it.x, it.y + 1, it.depth).sub(it.base);
-  it.draw = (g, W, H, item) => {
-    g.save(); g.beginPath();
-    for (const v of viewports) g.rect(v.x - (item.x - W / 2), v.y - (item.y - H / 2), v.w, v.h);
-    g.clip(); draw?.(g, W, H, item);
-    const left = item.x - W / 2, top = item.y - H / 2;
-    for (const v of viewports) {
-      const local = { x: v.x - left, y: v.y - top, w: v.w, h: v.h };
-      // Only crossed edges fade: a fully visible resting card/row stays opaque.
-      // The existing clip and native full-visibility target guard remain intact.
-      scrollFadeMask(g, W, H, local, { axis: 'x', start: left < v.x - 0.01, end: left + W > v.x + v.w + 0.01 });
-      scrollFadeMask(g, W, H, local, { axis: 'y', start: top < v.y - 0.01, end: top + H > v.y + v.h + 0.01 });
-    }
-    g.restore();
-  };
-  scrollParts.add(it);
-  return (x, y, busy = false) => {
-    it.x = x; it.y = y;
-    const ox = x - origin.x, oy = y - origin.y;
-    it.base.set(origin.base.x + dx.x * ox + dy.x * oy, origin.base.y + dx.y * ox + dy.y * oy, origin.base.z + dx.z * ox + dy.z * oy);
-    const left = x - it.w / 2, top = y - it.h / 2;
-    it.hidden = !viewports.some(v => left < v.x + v.w && left + it.w > v.x && top < v.y + v.h && top + it.h > v.y);
-    const full = viewports.some(v => left >= v.x - 0.01 && left + it.w <= v.x + v.w + 0.01 && top >= v.y - 0.01 && top + it.h <= v.y + v.h + 0.01);
-    disableTarget(menu, it, busy || !full || it.hidden);
-    // Inactive moving hit regions must not dim the scrolling artwork.
-    it.fade = it.disabled ? 1 / 0.45 : 1;
-    // Fully visible plates reuse their textures while translating; only an
-    // actual changed edge crop needs a new canvas/texture.
-    const crop = full ? 'full' : viewports.map(v => [Math.max(0, v.x - left), Math.max(0, v.y - top), Math.min(it.w, v.x + v.w - left), Math.min(it.h, v.y + v.h - top)].join(',')).join(';');
-    if (!it.hidden && crop !== lastCrop) it.redraw();
-    lastCrop = it.hidden ? null : crop;
-    it.root.enabled = !it.hidden && it.show > 0.001;
-    if (it.show >= 0.99) it.root.setPosition(it.base);
-  };
-}
-// One bounded tween per viewport. Commit logical offsets immediately; physical
-// positions ease between them for300ms. Controls are redrawn, never rebuilt.
-function scrollMotion(menu, initial, limit, commit, apply) {
-  const m = { value: initial, target: initial, busy: false, arrows: [], start: 0, from: initial,
-    paint() {
-      apply(m.value, m.busy);
-      m.arrows.forEach((it, i) => {
-        const disabled = m.busy || (i === 0 ? m.target === 0 : m.target === limit);
-        if (disableTarget(menu, it, disabled)) it.redraw();
-      });
-    },
-    move(delta) {
-      if (m.busy) return;
-      const next = Math.max(0, Math.min(limit, m.target + delta));
-      if (next === m.target) return;
-      m.from = m.value; m.target = next; m.start = performance.now(); m.busy = true;
-      commit(next); m.paint();
-    },
-    tick(now) {
-      if (!m.busy) return;
-      const p = Math.min(1, Math.max(0, (now - m.start) / 300)), ease = p * p * (3 - 2 * p);
-      m.value = m.from + (m.target - m.from) * ease;
-      if (p === 1) m.busy = false;
-      m.paint();
-    },
-  };
-  scrollMotions.add(m); return m;
-}
-// One no-fill circle/chevron for every row and feed direction. Plate bounds are
-// the actual hit region: unlike glass panels they add no padded slab geometry.
-function chevron({ kit, menu }, name, x, y, direction, disabled, onSelect) {
-  const it = kit.add({ kind: 'plate', noMat: true, name, x, y, w: 44, h: 44, depth: 1.69, disabled,
-    draw: (g, W, H, item) => {
-      const cx = W / 2, cy = H / 2;
-      g.strokeStyle = item.disabled ? palette.disabled : palette.text; g.lineWidth = 2.5;
-      g.lineCap = 'round'; g.lineJoin = 'round';
-      g.beginPath(); g.arc(cx, cy, 18, 0, Math.PI * 2); g.stroke();
-      const angle = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[direction];
-      g.save(); g.translate(cx, cy); g.rotate(angle);
-      g.beginPath(); g.moveTo(-4, -7); g.lineTo(4, 0); g.lineTo(-4, 7); g.stroke(); g.restore();
-    }, onSelect });
-  disableTarget(menu, it, disabled); scrollParts.add(it);
-  return it;
-}
-export { chevron as homeV2Chevron };
+const movingPart = (ctx, it, viewports) => kitMovingPart(ctx, it, viewports, scrollParts);
+const scrollMotion = (menu, initial, limit, commit, apply) => kitScrollMotion(menu, initial, limit, commit, apply, scrollMotions);
+// Arrow planes also stay on their clip coordinates (no hover lift outside the panel band).
+function chevron(ctx, ...args) { const it = kitChevron(ctx, ...args); scrollParts.add(it); return it; }
 function enter(nav, panel = 'home') { homeV2State.panel = panel; nav.go('home-v2', { panel }); }
 function demo({ kit, nav }) {
   const change = (name, label, fn, group) => demoAction({ kit, name, label, group, onSelect: () => { fn(); nav.refresh(); } });
@@ -196,49 +75,6 @@ function demo({ kit, nav }) {
   for (const friends of ['mixed', 'offline', 'empty']) change(`v2-friends-${friends}`, `Friends: ${friends === 'mixed' ? 'online and offline' : friends}`, () => { homeV2State.friends = friends; homeV2State.friendsOffset = 0; }, 'Community');
   change('v2-goal-complete', 'Weekly goal reached', () => { homeV2State.completedDays = weeklyGoalState.days; }, 'Progress');
   change('v2-goal-start', 'New week', () => { homeV2State.completedDays = 0; }, 'Progress');
-}
-// Phone framing is taller than the1000px authoring frame. Keep the650px body
-// and its frozen scroll geometry; use that extra height for four separated sections.
-// Coloured surfaces have48px gaps (24px beyond the two12px glass rims). Common: v2-common NARROW.
-const MOBILE_SECTIONS = { headerY: NARROW.headerY, tabsY: NARROW.sectionY, footerY: NARROW.footerY };
-function header({ kit, nav, menu }, narrow) {
-  const W = narrow ? 600 : 760, y = narrow ? MOBILE_SECTIONS.headerY : 114;
-  // Keep account and utility hit regions disjoint; utilities do not switch input.
-  const profileWidth = W - 256;
-  const out = [part(kit, 'v2-header-bg', 800, y, W, 102),
-    part(kit, 'v2-top-bar', 800 - W / 2 + profileWidth / 2, y, profileWidth, 102, (g, width) => {
-      const account = state.account, name = account === 'guest' ? 'Guest' : state.handle.split('#')[0];
-      avatar(g, name, 47, 51, 23); text(g, name, 84, 43, { size: 23, max: width - 92 });
-      text(g, account === 'guest' ? 'Login To Save Progress' : account === 'premium' ? 'Pro Athlete' : 'Free Athlete', 84, 70, { size: narrow ? 14 : 16, color: palette.highlight, max: width - 92 });
-    }, () => nav.go(state.account === 'guest' ? 'signin' : 'account', { from: nav.current || 'home-v2', fromParams: { ...nav.params } }), { kind: 'plate', noMat: true, depth: 1.79 })];
-  const right = 800 + W / 2;
-  const openSettings = route => { homeV2State.panel = 'settings'; nav.go(route, { from: 'home-v2', fromParams: { panel: 'settings' } }); };
-  const utilities = [
-    // Persistent root: input can change in Settings without rebuilding the bars.
-    ['mode', null, () => {
-      const action = menu.xr.active ? menu.xr.exit() : state.input === 'vr' ? menu.xr.enter()
-        : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-      action.catch(() => {});
-    }],
-    ['calibrate', 'calibrate', () => openSettings('home-v2-calibration')],
-    ['sound', 'volume', () => openSettings('home-v2-audio')],
-  ];
-  utilities.forEach(([id, icon, on], i) => out.push(part(kit, `v2-utility-${id}`, right - 208 + i * 72, y, 64, 52,
-    (g, w, h) => {
-      if (id === 'calibrate') calibrateIcon(g, w / 2, h / 2, palette.text);
-      else glyph(g, id === 'mode' ? menu.xr.active ? 'exitvr' : state.input === 'vr' ? 'headset' : 'fullscreen' : icon, w / 2, h / 2, 12, palette.text);
-    }, on, { kind: 'plate', noMat: true, depth: 1.68 })));
-  hoverTip(kit, out.find(it => it.key === 'v2-utility-calibrate'), 'Recalibrate', { width: 200, height: 52 });
-  return out;
-}
-// T-pose figure inside a dashed frame: the calibration pose.
-function calibrateIcon(g, x, y, ink) {
-  g.save(); g.strokeStyle = ink; g.fillStyle = ink; g.lineWidth = 2.2; g.lineCap = 'round';
-  g.setLineDash([3, 3]); g.strokeRect(x - 14, y - 14, 28, 28); g.setLineDash([]);
-  g.beginPath(); g.arc(x, y - 7, 3, 0, Math.PI * 2); g.fill();
-  g.beginPath(); g.moveTo(x - 9, y - 2); g.lineTo(x + 9, y - 2); g.moveTo(x, y - 3); g.lineTo(x, y + 4);
-  g.moveTo(x, y + 4); g.lineTo(x - 4, y + 10); g.moveTo(x, y + 4); g.lineTo(x + 4, y + 10); g.stroke();
-  g.restore();
 }
 function stats({ kit, nav }, x = 220) {
   const guest = state.account === 'guest', done = guest ? 0 : homeV2State.completedDays;
@@ -473,23 +309,38 @@ function settings({ kit, nav }, narrow) {
   entries.forEach(([id, label, on], i) => out.push(button(kit, `v2-settings-${id}`, 800 + (i % 2 ? 1 : -1) * (cell + INNER) / 2, 304 + Math.floor(i / 2) * pitch, cell, 58, label, on)));
   return out;
 }
-function bottom({ kit, nav }, narrow) {
-  const items = [['home', 'Home', 'home'], ['search', 'Search', 'search'], ['library', 'Library', 'library'], ['lobby', 'Lobby', 'friends'], ['settings', 'Settings', 'settings']];
-  const y = narrow ? MOBILE_SECTIONS.footerY : 915;
-  return [part(kit, 'v2-nav-bg', 800, y, narrow ? 600 : 760, 124), ...items.map(([id, label, icon], i) => part(kit, `v2-nav-${id}`, 800 + (i - 2) * (narrow ? 108 : 142), y, narrow ? 100 : 128, 76, (g, W) => {
-    const panel = homeV2State.panel, ink = panel === id ? palette.highlight : palette.text;
-    if (icon === 'home') {
-      g.beginPath(); g.moveTo(W / 2 - 12, 24); g.lineTo(W / 2, 13); g.lineTo(W / 2 + 12, 24);
-      g.moveTo(W / 2 - 9, 22); g.lineTo(W / 2 - 9, 35); g.lineTo(W / 2 + 9, 35); g.lineTo(W / 2 + 9, 22);
-      g.strokeStyle = ink; g.lineWidth = 2.5; g.lineJoin = 'round'; g.stroke();
-    } else glyph(g, icon, W / 2, 24, 12, ink);
-    text(g, label, W / 2, 60, { size: 18, align: 'center', color: panel === id ? palette.highlight : palette.text });
-  }, () => enter(nav, id), { kind: 'plate', noMat: true, depth: 1.7 }))];
+const NAV_ITEMS = [['home', 'Home', 'home'], ['search', 'Search', 'search'], ['library', 'Library', 'library'], ['lobby', 'Lobby', 'friends'], ['settings', 'Settings', 'settings']]
+  .map(([key, label, icon]) => ({ key, label, icon }));
+/** The shared kit's Home v2 header and footer, fed with review-local account copy and actions. */
+export function buildHomeV2Bars(ctx, { withTips = true } = {}) {
+  const { nav, menu } = ctx;
+  const name = () => state.account === 'guest' ? 'Guest' : state.handle.split('#')[0];
+  // Getters: the persistent bars redraw in place, so copy is read at draw time.
+  const account = {
+    get label() { return name(); },
+    get initial() { return name().slice(0, 1).toUpperCase(); },
+    get subLabel() { return state.account === 'guest' ? 'Login To Save Progress' : state.account === 'premium' ? 'Pro Athlete' : 'Free Athlete'; },
+    onSelect: () => nav.go(state.account === 'guest' ? 'signin' : 'account', { from: nav.current || 'home-v2', fromParams: { ...nav.params } }),
+  };
+  const openSettings = route => { homeV2State.panel = 'settings'; nav.go(route, { from: 'home-v2', fromParams: { panel: 'settings' } }); };
+  const utilities = [
+    { id: 'mode', icon: menu.xr.active ? 'exitvr' : state.input === 'vr' ? 'headset' : 'fullscreen', onSelect: () => {
+      const action = menu.xr.active ? menu.xr.exit() : state.input === 'vr' ? menu.xr.enter()
+        : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+      action.catch(() => {});
+    } },
+    { id: 'calibrate', icon: 'calibrate', tip: withTips ? 'Recalibrate' : undefined, onSelect: () => openSettings('home-v2-calibration') },
+    { id: 'sound', icon: 'volume', onSelect: () => openSettings('home-v2-audio') },
+  ];
+  return kitBars(ctx, { account, utilities, items: NAV_ITEMS, selected: homeV2State.panel, onSelect: key => enter(nav, key) });
 }
-/** Existing bars only; the owning shell controls keep/reveal and redraw lifecycle. */
-export function buildHomeV2Bars(ctx) {
-  const narrow = isNarrow(ctx.menu);
-  return [...header(ctx, narrow), ...bottom(ctx, narrow)];
+/** Redraw persistent (keep) bars in place for the current panel, input and XR mode.
+ * STOPGAP for a producer gap: kit bars capture `selected` and utility icons at build time.
+ * Draw callbacks come from the kit's own bars (built against a part-recording stub, so no
+ * entities, targets or tooltips are created); the persistent roots keep their identity. */
+export function refreshHomeV2Bars(parts, ctx) {
+  const fresh = buildHomeV2Bars({ ...ctx, kit: { menu: ctx.menu, add: o => o } }, { withTips: false });
+  for (const it of parts) { const f = fresh.find(o => o.name === it.key); if (f) it.redraw(f.draw); else it.redraw(); }
 }
 function build(ctx) {
   scrollMotions.clear(); scrollParts.clear(); workoutRowMotion = null;
@@ -498,7 +349,9 @@ function build(ctx) {
   const narrow = isNarrow(menu);
   const panel = params.panel || homeV2State.panel; homeV2State.panel = panel;
   demo(ctx);
-  const out = ctx.sharedBars ? [] : header(ctx, narrow);
+  // Standalone (non-shell) use builds the shared bars with the body; the shell keeps them persistent.
+  const bars = ctx.sharedBars ? [] : buildHomeV2Bars(ctx);
+  const out = bars.filter(it => !it.key?.startsWith('v2-nav-'));
   if (narrow && homeV2State.narrow === 'tabs' && panel === 'home') {
     // Common mobile panel switcher (v2-common): keys v2-tabs-bg / v2-tab-<key>.
     out.push(...panelSwitcher(ctx, { id: 'v2', selected: homeV2State.tab,
@@ -512,7 +365,7 @@ function build(ctx) {
   else if (panel === 'settings') out.push(...settings(ctx, narrow));
   else if (panel === 'search') out.push(...buildSearchV2(ctx, narrow));
   else out.push(...buildComingSoon({ ...ctx, title: 'Lobby', name: `v2-${panel}`, x: 800, y: 523, w: narrow ? 560 : 720, h: 610, showBack: false, from: 'home-v2' }));
-  if (!ctx.sharedBars) out.push(...bottom(ctx, narrow));
+  out.push(...bars.filter(it => it.key?.startsWith('v2-nav-')));
   return out;
 }
 export const homeV2Screens = { 'home-v2': { build, back: () => ['home-v2', { panel: 'home' }], strip: false } };

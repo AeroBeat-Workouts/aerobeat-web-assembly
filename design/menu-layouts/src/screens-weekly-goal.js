@@ -1,5 +1,5 @@
 // Shared by account creation, Settings and the Home goal summary.
-import { C, SOFT, T, glyph } from './kit.js';
+import { C, SOFT, T, glyph } from '@aerobeat/web-ui/menu-kit';
 
 export const weeklyGoalState = { days: 3 };
 const validDays = value => Number.isInteger(value) && value >= 1 && value <= 7;

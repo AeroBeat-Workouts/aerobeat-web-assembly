@@ -1,9 +1,9 @@
 // Round5 discovery mock only. No API, uploads, moderation or real publication.
 // Parent registers this registry and resolves discoveryPlaylists in its common preview.
-import { T, SOFT, coverDisc } from './kit.js';
+import { T, SOFT, coverDisc } from '@aerobeat/web-ui/menu-kit';
 import { PLAYLISTS, MUSIC, cover, isPaid, state } from './data.js';
 import { heading } from './screens.js';
-import { keyboard } from './screens-account.js';
+import { keyboard } from '@aerobeat/web-ui/menu-kit';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const TITLES = ['Fresh Start', 'Blue Horizon', 'Spring Steps', 'Open Water', 'Bright Meadow', 'Summer Signal', 'Tidal Drift', 'Salt Air', 'Golden Hour', 'Lantern Bay', 'Northern Glow', 'Winter Lights'];

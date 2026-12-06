@@ -9,10 +9,10 @@
 // Adding a song is a flat-screen action: "Choose file / Paste link" opens a small DOM form (file
 // picker, YouTube link, title, artist and the required rights box). In VR the tab says "Add songs
 // from a browser" and goes through the same "Leaving VR" step as sign-in.
-import { C, SOFT, T, coverDisc, hairline, sunPill, toggle, wrapLines } from './kit.js';
+import { C, SOFT, T, coverDisc, hairline, sunPill, toggle, wrapLines } from '@aerobeat/web-ui/menu-kit';
 import { MUSIC, FRIENDS, state, isPaid, signedIn, cover } from './data.js';
 import { heading } from './screens.js';
-import { keyboard } from './screens-account.js';
+import { keyboard } from '@aerobeat/web-ui/menu-kit';
 import { gameplay } from './gameplay.js';
 import { demoAction } from './demo-picker.js';
 

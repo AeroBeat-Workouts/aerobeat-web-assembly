@@ -8,11 +8,14 @@ import { rmSync } from 'node:fs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const demo = resolve(here, '../theme-demo/frutiger-aqua');   // the review copy (runtime + theme)
+// Shared menu kit producer (aerobeat-web-ui, package export './menu-kit'), read from its checkout.
+const webUi = resolve(here, '../../../aerobeat-web-ui');
 rmSync(resolve(here, 'assets'), { recursive: true, force: true });
 await build({
   root: resolve(here, 'src'), base: './', logLevel: 'warn', configFile: false,
   publicDir: resolve(here, 'src/public'),
   resolve: { alias: [
+    { find: /^@aerobeat\/web-ui\/menu-kit$/, replacement: resolve(webUi, 'src/menu-kit/index.js') },
     { find: /^playcanvas$/, replacement: resolve(demo, 'lib/playcanvas.min.mjs') },
     { find: '@aerobeat/web-contracts/menu-theme-contracts', replacement: resolve(demo, 'lib/contracts/menu-theme-contracts.js') },
     { find: /^@aerobeat\/menu$/, replacement: resolve(demo, 'lib/menu/index.js') },

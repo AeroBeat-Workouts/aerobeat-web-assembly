@@ -183,7 +183,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
       state.consumed = fired;
       state.arming = null;
       fired.onArm?.(0);
-      fired.onSelect?.();
+      fired.onSelect?.('dwell');
     }
     emit();
   }
@@ -211,7 +211,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
       state.consumed = agree;
       state.arming = null;
       agree.onArm?.(0);
-      agree.onSelect?.();
+      agree.onSelect?.('ray');
     }
     emit();
   }
@@ -238,7 +238,12 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
   const onClick = (e) => {
     const p = pointerFromEvent(e);
     const hit = best(overlapped(p, state.rects ?? []));
-    hit?.onSelect?.();
+    if (!hit?.onSelect) return;
+    // Direct selection also consumes the resting hold on this target. Otherwise
+    // the same pointer's emulated wrists can select it again after HOLD_MS.
+    state.consumed = hit;
+    cancelArming();
+    hit.onSelect('click');
   };
   canvas.addEventListener('pointermove', onMove, { passive: true });
   canvas.addEventListener('pointerleave', onLeave);
@@ -251,7 +256,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
      * Register a world-space target.
      * @param {string} name stable name, used by the capture script ("hero" is required)
      * @param {import("playcanvas").Entity} entity root entity; all render components under it form the hit area
-     * @param {{onHover?:(on:boolean)=>void, onArm?:(progress:number)=>void, onSelect?:()=>void, inset?:number}} handlers
+     * @param {{onHover?:(on:boolean)=>void, onArm?:(progress:number)=>void, onSelect?:(input:'dwell'|'ray'|'click')=>void, inset?:number}} handlers
      */
     register(name, entity, handlers = {}) {
       const target = { name, entity, hovered: false, ...handlers };

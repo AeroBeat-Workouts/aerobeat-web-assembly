@@ -4,16 +4,14 @@
 // Contracts (main.js): no history. Each screen names its own Back target (`back(params, state)`);
 // a setting that changes re-renders only its own part (`it.redraw()`), never the whole screen.
 // Text always sits on a mat or panel and always fits its part (`T(..., { max })`).
-import { C, SOFT, T, glyph, crown, hairline, sunPill, toggle, rr, wrapLines, coverRect } from './kit.js';
+import { C, SOFT, T, glyph, crown, hairline, sunPill, toggle, rr, wrapLines, coverRect, buildOnboarding,
+  onboardingPanel, onboardingButton, onboardingGeometry, setOnboardingEnabled, palette, homeV2Chevron, keyboard } from '@aerobeat/web-ui/menu-kit';
 import { state, THEMES, FRIENDS, FEED, REACTIONS, REQUESTS, isPaid, signedIn } from './data.js';
 import { heading, mockPill } from './screens.js';
 import qrcode from './vendor/qrcode.js';
 import { demoAction } from './demo-picker.js';
 import { multiplayerScreens, multiplayerPreferences, restrictMultiplayer, resetMultiplayerRegistration } from './screens-multiplayer.js';
 import { country } from './screens-country.js';
-import { buildOnboarding, onboardingPanel, onboardingButton, onboardingGeometry, setOnboardingEnabled } from './onboarding-shell.js';
-import { homeV2Chevron } from './screens-home-v2.js';
-import { palette } from './palette.js';
 export { multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration } from './screens-multiplayer.js';
 
 const backCorner = (kit, nav, sub = null) => kit.add({ kind: 'pill', corner: true, x: 300, y: 830, w: 320, h: 120, label: 'Back', sub, icon: 'back', name: 'back', onSelect: () => nav.back() });
@@ -46,31 +44,6 @@ function row(kit, x, y, w, { name, label, sub, value, on, locked, lockLabel, onS
 }
 /** Flips a boolean in `obj` and redraws only the selected row. */
 const flipRow = (obj, k) => (it) => { obj[k] = !obj[k]; it.redraw(); };
-
-// ---------------------------------------------------------------------------------------------
-// The world-space keyboard: a generic part other screens can reuse. Big keys for wrists and rays.
-// onKey(ch) gets a character, 'back' or nothing for the digits toggle (handled here).
-// ---------------------------------------------------------------------------------------------
-const KEY_ROWS = ['qwertyuiop', 'asdfghjkl_', 'zxcvbnm'];
-const DIGITS = '1234567890';
-export function keyboard(kit, { x = 800, y = 440, onKey }) {
-  let digits = false;
-  const keys = [];
-  KEY_ROWS.forEach((r, ri) => [...r].forEach((ch, ci) => {
-    const shown = () => (digits && ri === 0 ? DIGITS[ci] : ch);
-    const k = kit.add({ kind: 'pill', x: x - (r.length - 1) * 33 + ci * 66, y: y + ri * 70, w: 58, h: 58, label: ch, size: 24, name: 'key-' + ch, depth: 1.7,
-      onSelect: () => onKey(shown()) });
-    k.shown = shown; keys.push(k);
-  }));
-  keys.push(kit.add({ kind: 'pill', x: x + 320, y: y + 140, w: 120, h: 58, label: '⌫', size: 24, name: 'key-back', depth: 1.7, onSelect: () => onKey('back') }));
-  const dig = kit.add({ kind: 'pill', x: x - 320, y: y + 140, w: 120, h: 58, label: '123', size: 20, name: 'key-digits', depth: 1.7, onSelect: () => {
-    digits = !digits;
-    for (const k of keys) if (k.shown) k.set({ label: k.shown() });
-    dig.set({ label: digits ? 'abc' : '123' });
-  } });
-  keys.push(dig);
-  return keys;
-}
 
 // ---------------------------------------------------------------------------------------------
 // Settings: group bubbles; each group is its own page (more than 4 items per page)

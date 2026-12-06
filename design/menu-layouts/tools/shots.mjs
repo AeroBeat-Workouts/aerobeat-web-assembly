@@ -636,7 +636,7 @@ for (const xr of [false, true]) {
           && built.some(i => i.key === 'theme-row-frutiger-aero')
           && ml.homeV2State.panel === 'settings' && ml.state.theme === 'frutiger-aqua' && ml.themeV2State.selected === 'winter-holidays'
           && !built.some(i => i.key?.startsWith('theme-row-frutiger-aero--'))
-          && ink('theme-preview').includes('Winter') && ink('theme-switch').includes('Switch theme') && ink('theme-row-frutiger-aqua').includes('Current theme');
+          && ink('theme-preview').includes(ml.themeRows().find(r => r.id === 'winter-holidays')?.label) && ink('theme-switch').includes('Switch theme') && ink('theme-row-frutiger-aqua').includes('Current theme');
       });
       if (!valid) throw new Error(`Theme selector capture contract mismatch: ${mode}`);
     }

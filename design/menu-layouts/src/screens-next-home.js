@@ -1,5 +1,5 @@
 // Next-release design candidate. Public For You metadata snapshot, never private library data.
-import { T, SOFT, coverRect } from './kit.js';
+import { T, SOFT, coverRect } from '@aerobeat/web-ui/menu-kit';
 import { PLAYLISTS, state, isPaid, cover } from './data.js';
 import { heading } from './screens.js';
 import publicSample from './for-you-sample.json';

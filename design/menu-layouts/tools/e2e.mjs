@@ -1807,11 +1807,11 @@ async function smoothChange(name, movingPrefixes, movingKey, axis, direction, vi
     const content = live().find(i => i.key === movingKey);
     if (!content) throw new Error(`Missing moving content: ${movingKey}`);
     const statics = live().filter(i => !i.hidden && !moving(i)).map(i => ({ i, root: i.root, base: i.base.clone(), p: i.root.getPosition().clone() }));
-    const frames = [], probe = { frames, clipped: 0, fades: [], leaks: [], partialTargets: [], staticChanged: [], content };
+    const t0 = performance.now(), frames = [], probe = { frames, clipped: 0, fades: [], leaks: [], partialTargets: [], staticChanged: [], content };
     window.__mlScrollProbe = probe;
     const sample = () => {
       const p = content.root.getPosition();
-      frames.push({ x: p.x, y: p.y });
+      frames.push({ x: p.x, y: p.y, t: performance.now() - t0 });
       for (const s of statics) {
         const p = s.i.root.getPosition();
         // Native button hover lift may move its root slightly. Its base and
@@ -1834,10 +1834,24 @@ async function smoothChange(name, movingPrefixes, movingKey, axis, direction, vi
         if (leak) probe.leaks.push(i.key);
       }
     };
-    sample();
+    // Edge fades exist only while content is partially clipped, i.e. during the ~300ms tween
+    // (resting rows sit fully inside their viewport). Until the first proof, also read the ramp
+    // on every rendered frame, not only at the 50ms position samples, so slow frames cannot skip
+    // every frame where painted pixels cross an edge (aerobeat-web-assembly-993li). Same proof
+    // and thresholds; reading stops at the first proof to keep frames (and the tween) unthrottled.
+    const sampleFades = () => {
+      if (probe.fades.length) return;
+      for (const i of live().filter(i => moving(i) && !i.hidden)) {
+        const left = i.x - i.w / 2, top = i.y - i.h / 2;
+        if (viewports.some(v => left >= v.x && left + i.w <= v.x + v.w && top >= v.y && top + i.h <= v.y + v.h)) continue;
+        if (probe.fades.length < 4) probe.fades.push(...window.__mlRenderedFadeRamp(i, viewports));
+      }
+    };
+    sample(); sampleFades();
     window.addEventListener('click', () => {
       const start = performance.now(); let previous = -Infinity;
       const tick = now => {
+        sampleFades();
         if (now - previous >= 50) { sample(); previous = now; }
         if (now - start < 750) requestAnimationFrame(tick); else probe.done = true;
       };
@@ -1851,7 +1865,7 @@ async function smoothChange(name, movingPrefixes, movingKey, axis, direction, vi
     return { frames: p.frames, clipped: p.clipped, fades: p.fades, leaks: [...new Set(p.leaks)], partialTargets: [...new Set(p.partialTargets)], staticChanged: [...new Set(p.staticChanged)] };
   });
   const values = probe.frames.map(p => p[axis]), first = values[0], last = values.at(-1), delta = last - first;
-  ok(delta * direction > 0 && values.some(v => (v - first) / delta > 0.02 && (v - first) / delta < 0.98), `${name} moves actual content smoothly in the pressed direction through an intermediate position`);
+  ok(delta * direction > 0 && values.some(v => (v - first) / delta > 0.02 && (v - first) / delta < 0.98), `${name} moves actual content smoothly in the pressed direction through an intermediate position${values.some(v => (v - first) / delta > 0.02 && (v - first) / delta < 0.98) ? '' : `: ${JSON.stringify(probe.frames.map(f => [Math.round(f.t), +(f[axis] - first).toFixed(4)]))}`}`);
   ok(probe.staticChanged.length === 0, `${name} retains static panel/title/button roots and positions (no screen rebuild): ${JSON.stringify(probe.staticChanged)}`);
   ok(probe.clipped > 0 && probe.leaks.length === 0, `${name} actual partial content texture is clipped to its viewport: ${JSON.stringify(probe.leaks)}`);
   ok(probe.partialTargets.length === 0, `${name} partial clipped targets cannot select: ${JSON.stringify(probe.partialTargets)}`);
@@ -2428,6 +2442,9 @@ async function checkPreviewV2() {
 }
 // Settings > Theme (Derrick 16:07, 0.1.4 mockup): list of themes, preview + Switch theme,
 // switching only through the theme seam (window.__ml.applyTheme / state.theme).
+const kitLabel = id => page.evaluate(id => window.__ml.themeRows().find(r => r.id === id)?.label, id);
+// The preview title is fitted to its panel: accept the full kit label or its ellipsised start.
+const previewShows = async label => ((await part('theme-preview'))?.text ?? []).some(t => t === label || (t.endsWith('…') && label.startsWith(t.slice(0, -1))));
 const themeRows = () => page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && i.key?.startsWith('theme-row-'))
   .map(i => ({ key: i.key, shown: !i.hidden && i.root.enabled, interactive: Boolean(i.target && !i.target.disabled && !i.disabled), strokes: window.__mlDrawnStrokes.get(i.canvas) || [] })));
 async function themeSetup() {
@@ -2457,7 +2474,7 @@ async function checkThemeSelector() {
   ok((await liveText()).match(/\b(?:border|bevel|aurora|droplets)\b/i) === null, 'non-admin Theme shows no border picker or admin variants');
   await change('theme-row-winter-holidays');
   const winterRows = await themeRows();
-  ok((await page.evaluate(() => window.__ml.themeV2State.selected)) === 'winter-holidays' && (await part('theme-preview'))?.text.includes('Winter')
+  ok((await page.evaluate(() => window.__ml.themeV2State.selected)) === 'winter-holidays' && await previewShows(await kitLabel('winter-holidays'))
     && (await part('theme-preview'))?.text.some(t => /snow/i.test(t)), 'native Winter row selection updates the preview name and description');
   ok(winterRows.find(r => r.key === 'theme-row-winter-holidays')?.strokes.includes(highlight) && !winterRows.find(r => r.key === 'theme-row-frutiger-aqua')?.strokes.includes(highlight), 'only the selected Winter row carries the highlighted stroke');
   ok((await part('theme-switch'))?.text.includes('Switch theme') && (await part('theme-switch'))?.interactive && (await page.evaluate(() => window.__ml.state.theme)) === 'frutiger-aqua',
@@ -2465,7 +2482,7 @@ async function checkThemeSelector() {
   await change('theme-switch');
   ok(await screen() === 'home-v2-theme' && (await page.evaluate(() => window.__ml.state.theme)) === 'winter-holidays', 'native Switch theme sets state.theme to winter-holidays through the seam');
   ok((await part('theme-switch'))?.text.includes('Current theme') && !(await part('theme-switch'))?.interactive && (await part('theme-row-winter-holidays'))?.text.includes('Current theme'), 'after switching, Winter shows Current theme (inactive CTA)');
-  ok((await page.evaluate(() => window.__ml.palette.name)) !== 'dark', 'switching to Winter visibly changes the panel colours (stand-in token set)');
+  ok(await page.evaluate(() => window.__ml.palette.panelFill.toLowerCase() !== '#0b4566'), 'switching to Winter visibly changes the panel colours (kit setTheme tokens)');
   ok(!!await part('v2-header-bg') && !!await part('v2-nav-bg') && (await v2()).panel === 'settings', 'shared bars persist through the theme switch with Settings still active');
   await smoothChange('theme-down', ['theme-row-'], 'theme-row-winter-holidays', 'y', 1, [{ x: 444, y: 270, w: 712, h: 468 }]);
   ok((await page.evaluate(() => window.__ml.themeV2State.offset)) === 1 && (await part('theme-row-frutiger-aero'))?.interactive && !(await part('theme-row-frutiger-aqua'))?.interactive, 'theme Down chevron scrolls Aero into view');
@@ -2474,19 +2491,21 @@ async function checkThemeSelector() {
   await change('theme-row-frutiger-aqua');
   ok((await part('theme-switch'))?.text.includes('Switch theme'), 'Frutiger Aqua offers Switch theme while Winter is current');
   await change('theme-switch');
-  ok((await page.evaluate(() => window.__ml.state.theme)) === 'frutiger-aqua' && (await page.evaluate(() => window.__ml.palette.name)) === 'dark' && (await part('theme-switch'))?.text.includes('Current theme'),
+  ok((await page.evaluate(() => window.__ml.state.theme)) === 'frutiger-aqua' && (await page.evaluate(() => window.__ml.palette.name === 'dark' && window.__ml.palette.panelFill.toLowerCase() === '#0b4566')) && (await part('theme-switch'))?.text.includes('Current theme'),
     'switching back to Frutiger Aqua restores the current Dark look and Current theme');
   for (const [panel, content] of groups) await checkInnerPadding(panel, content);
-  // Admin athletes (Demo → Athlete: Admin) also get the three Aero border variants as rows.
+  // Admin athletes (Demo → Athlete: Admin) also get every kit border variant as its own row.
   await demoAction('account-admin'); await checkpoint();
   const adminRows = await themeRows();
-  ok(await page.evaluate(() => window.__ml.state.admin === true) && JSON.stringify(adminRows.map(r => r.key)) === JSON.stringify(['theme-row-frutiger-aqua', 'theme-row-winter-holidays', 'theme-row-new-years', 'theme-row-frutiger-aero',
-    'theme-row-frutiger-aero--aero-bevel', 'theme-row-frutiger-aero--aero-aurora', 'theme-row-frutiger-aero--aero-droplets']), `native Demo Admin: Theme lists all seven rows: ${JSON.stringify(adminRows.map(r => r.key))}`);
-  for (let n = 0; n < 4; n++) await change('theme-down');
-  ok((await page.evaluate(() => window.__ml.themeV2State.offset)) === 4 && (await part('theme-row-frutiger-aero--aero-droplets'))?.interactive
-    && (await part('theme-row-frutiger-aero--aero-bevel'))?.text.includes('Aero Bevel') && !(await part('theme-row-frutiger-aero--aero-bevel'))?.text.some(t => t.includes('--')), 'admin rows scroll into view and show only their descriptive labels');
+  const kitRows = await page.evaluate(() => window.__ml.themeRows().map(r => ({ id: r.id, label: r.label, adminOnly: r.adminOnly })));
+  ok(await page.evaluate(() => window.__ml.state.admin === true) && kitRows.some(r => r.adminOnly) && JSON.stringify(adminRows.map(r => r.key)) === JSON.stringify(kitRows.map(r => `theme-row-${r.id}`)),
+    `native Demo Admin: Theme lists every kit themeList() row, variants included: ${JSON.stringify(adminRows.map(r => r.key))}`);
+  const aurora = kitRows.findIndex(r => r.id === 'frutiger-aero--aero-aurora'), auroraLabel = kitRows[aurora]?.label;
+  for (let n = 0; n < aurora - 2; n++) await change('theme-down');
+  ok((await page.evaluate(() => window.__ml.themeV2State.offset)) === aurora - 2 && (await part('theme-row-frutiger-aero--aero-aurora'))?.interactive
+    && (await part('theme-row-frutiger-aero--aero-aurora'))?.text.includes(auroraLabel) && !(await part('theme-row-frutiger-aero--aero-aurora'))?.text.some(t => t.includes('--')), `admin rows scroll into view and show only their kit labels: ${auroraLabel}`);
   await change('theme-row-frutiger-aero--aero-aurora');
-  ok((await part('theme-preview'))?.text.includes('Aero Aurora'), 'admin variant row updates the preview');
+  ok(await previewShows(auroraLabel), 'admin variant row updates the preview');
   await change('theme-switch');
   ok((await page.evaluate(() => window.__ml.state.theme)) === 'frutiger-aero--aero-aurora' && (await part('theme-switch'))?.text.includes('Current theme'), 'admin Switch theme records the canonical variant id frutiger-aero--aero-aurora');
   ok(await page.evaluate(() => window.__ml.applyTheme('not-a-theme') === false && window.__ml.state.theme === 'frutiger-aero--aero-aurora'), 'seam rejects an unknown id without changing the theme');
@@ -2516,7 +2535,7 @@ async function checkThemeSelectorNarrow() {
     await checkInnerPadding(key, await content(re));
   }
   await change('theme-row-new-years');
-  ok((await page.evaluate(() => window.__ml.themeV2State.narrowTab)) === 'preview' && (await part('theme-preview'))?.text.includes('New Year')
+  ok((await page.evaluate(() => window.__ml.themeV2State.narrowTab)) === 'preview' && await previewShows(await kitLabel('new-years'))
     && (await part('theme-switch'))?.text.includes('Switch theme'), 'narrow theme row selection opens the Preview tab for that theme');
 }
 async function backToHome() {

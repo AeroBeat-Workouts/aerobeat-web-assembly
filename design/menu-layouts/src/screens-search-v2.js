@@ -1,11 +1,8 @@
 // Home v2 Search: Filters (left), Results (centre), Details (right). Review-local
 // fake catalogue only; no search, bookmark or playlist service is called.
-import { FONT, T, rr, glyph, coverRect, wrapLines } from './kit.js';
+import { FONT, T, rr, glyph, coverRect, wrapLines, palette, fillPanel, hoverTip, panelSwitcher, NARROW, text, part,
+  homeV2Chevron, disableTarget as setDisabled, movingPart, scrollMotion, attachScrollTicker } from '@aerobeat/web-ui/menu-kit';
 import { state, cover, PLAYLISTS } from './data.js';
-import { homeV2Chevron } from './screens-home-v2.js';
-import { hoverTip, scrollFadeMask, panelSwitcher, NARROW } from './v2-common.js';
-import { keyboard } from './screens-account.js';
-import { palette, fillPanel } from './palette.js';
 
 const TOP = 198, BOTTOM = 848; // Shared Home v2 panel band (650 tall, centred at y523).
 const uploaderIcon = new Image();
@@ -97,7 +94,6 @@ function recompute() {
 const selected = () => SEARCH_CATALOG.find(p => p.id === searchV2State.selected) ?? null;
 
 // ---- Drawing helpers ------------------------------------------------------------------------
-const text = (g, s, x, y, opt = {}) => T(g, s, x, y, { color: palette.text, ...opt });
 function fit(g, s, max, size, weight = 700) {
   g.save(); g.font = `${weight} ${size}px ${FONT}`;
   let t = String(s);
@@ -108,12 +104,9 @@ function fit(g, s, max, size, weight = 700) {
   g.restore(); return t;
 }
 const divider = (g, y, W) => { g.fillStyle = palette.divider; g.fillRect(24, y, W - 48, 1.5); };
-function panel(kit, name, x, w, draw) {
-  return kit.add({ kind: 'panel', name, x, y: (TOP + BOTTOM) / 2, w, h: BOTTOM - TOP, depth: 1.8,
-    draw: (g, W, H, it) => { fillPanel(g, W, H); draw?.(g, W, H, it); } });
-}
+const panel = (kit, name, x, w, draw) => part(kit, name, x, (TOP + BOTTOM) / 2, w, BOTTOM - TOP, draw);
 const plate = (kit, name, x, y, w, h, draw, onSelect, extra = {}) =>
-  kit.add({ kind: 'plate', noMat: true, name, x, y, w, h, depth: 1.7, draw, onSelect, ...extra });
+  part(kit, name, x, y, w, h, draw, onSelect, { kind: 'plate', noMat: true, depth: 1.7, ...extra });
 function tabIcon(g, kind, cx, cy, ink) {
   g.save(); g.strokeStyle = ink; g.fillStyle = ink; g.lineWidth = 2.4; g.lineCap = 'round'; g.lineJoin = 'round';
   if (kind === 'genre') {
@@ -131,95 +124,21 @@ function tabIcon(g, kind, cx, cy, ink) {
   g.restore();
 }
 
-// ---- Clipped scrolling (same 300ms tween, real crop and full-visibility targets as Home) -------
+// ---- Clipped scrolling: the shared kit tween/crop/fade; this module owns the registries ----------
+// Search, Playlist preview and Theme share these host-owned Sets and one ticker per runtime.
 const motions = new Set(), movers = new Set();
 let tickerMenu = null;
 function ensureTicker(menu) {
   if (tickerMenu === menu) return;
-  tickerMenu = menu;
-  menu.app.on('update', () => {
-    const now = performance.now();
-    for (const m of motions) { if (!m.owner.alive) motions.delete(m); else m.tick(now); }
-    // Keep moving planes on their clip coordinates (no hover lift outside the mask).
-    for (const it of movers) { if (!it.alive) movers.delete(it); else if (it.show >= 0.99) it.root.setPosition(it.base); }
-  });
-}
-function setDisabled(menu, it, disabled) {
-  const changed = it.disabled !== disabled;
-  it.disabled = disabled;
-  const target = menu.hands.targets.find(t => t.name === it.id);
-  if (target) target.disabled = disabled;
-  if (disabled && it.target) { it.target.hover = false; it.target.arm = 0; }
-  return changed;
+  tickerMenu = menu; attachScrollTicker(menu, motions, movers);
 }
 /** viewport is read live, so a list can move its window when the tab changes. */
-function mover(menu, it, viewport) {
-  const draw = it.draw, origin = { x: it.x, y: it.y, base: it.base.clone() };
-  const c = menu.context, dx = c.worldAt(it.x + 1, it.y, it.depth).sub(it.base), dy = c.worldAt(it.x, it.y + 1, it.depth).sub(it.base);
-  let lastCrop = null;
-  it.draw = (g, W, H, item) => {
-    const left = item.x - W / 2, top = item.y - H / 2, v = viewport;
-    const local = { x: v.x - left, y: v.y - top, w: v.w, h: v.h };
-    g.save(); g.beginPath(); g.rect(local.x, local.y, local.w, local.h); g.clip(); draw?.(g, W, H, item);
-    scrollFadeMask(g, W, H, local, { axis: 'y', start: top < v.y - 0.01, end: top + H > v.y + v.h + 0.01 });
-    g.restore();
-  };
-  movers.add(it);
-  return (x, y, busy = false, absent = false) => {
-    it.x = x; it.y = y;
-    const ox = x - origin.x, oy = y - origin.y, v = viewport;
-    it.base.set(origin.base.x + dx.x * ox + dy.x * oy, origin.base.y + dx.y * ox + dy.y * oy, origin.base.z + dx.z * ox + dy.z * oy);
-    const left = x - it.w / 2, top = y - it.h / 2;
-    it.hidden = absent || !(left < v.x + v.w && left + it.w > v.x && top < v.y + v.h && top + it.h > v.y);
-    const full = left >= v.x - 0.01 && left + it.w <= v.x + v.w + 0.01 && top >= v.y - 0.01 && top + it.h <= v.y + v.h + 0.01;
-    setDisabled(menu, it, busy || !full || it.hidden);
-    // Inactive partial rows must not dim the artwork; baseFade keeps an intentional grey (e.g. VR-only rows).
-    it.fade = (it.disabled ? 1 / 0.45 : 1) * (it.baseFade ?? 1);
-    const crop = full ? 'full' : [Math.max(0, v.x - left), Math.max(0, v.y - top), Math.min(it.w, v.x + v.w - left), Math.min(it.h, v.y + v.h - top)].join(',');
-    if (!it.hidden && crop !== lastCrop) it.redraw();
-    lastCrop = it.hidden ? null : crop;
-    it.root.enabled = !it.hidden && it.show > 0.001;
-    if (it.show >= 0.99) it.root.setPosition(it.base);
-  };
-}
-function motion(menu, owner, limit, commit, apply) {
-  const m = { owner, value: 0, target: 0, from: 0, start: 0, busy: false, arrows: [], limit,
-    paint() {
-      apply(m.value, m.busy);
-      const lim = m.limit();
-      m.arrows.forEach((it, i) => { if (setDisabled(menu, it, m.busy || (i === 0 ? m.target <= 0 : m.target >= lim))) it.redraw(); });
-    },
-    reset(v) { m.value = m.target = m.from = Math.max(0, Math.min(m.limit(), v)); m.busy = false; commit(m.target); m.paint(); },
-    move(delta) {
-      if (m.busy) return;
-      const next = Math.max(0, Math.min(m.limit(), m.target + delta));
-      if (next === m.target) return;
-      m.from = m.value; m.target = next; m.start = performance.now(); m.busy = true; commit(next); m.paint();
-    },
-    tick(now) {
-      if (!m.busy) return;
-      const p = Math.min(1, Math.max(0, (now - m.start) / 300));
-      m.value = m.from + (m.target - m.from) * p * p * (3 - 2 * p);
-      if (p === 1) m.busy = false;
-      m.paint();
-    } };
-  motions.add(m); return m;
-}
+const mover = (menu, it, viewport) => movingPart({ menu }, it, viewport, movers);
+const motion = (menu, owner, limit, commit, apply) => scrollMotion(menu, 0, limit, commit, apply, motions, owner);
 
-// ---- Text entry: hidden DOM input (flat) or the shared world keyboard (VR) ----------------------
-let input = null, typing = null, views = {};
-function domInput() {
-  if (input) return input;
-  input = document.createElement('input');
-  Object.assign(input, { type: 'search', id: 'search-v2-input', autocomplete: 'off', spellcheck: false });
-  input.setAttribute('aria-label', 'Search');
-  input.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;pointer-events:none;';
-  input.addEventListener('input', () => typing?.set(input.value));
-  input.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') input.blur(); });
-  for (const type of ['focus', 'blur']) input.addEventListener(type, () => { if (typing?.field.alive) typing.field.redraw(); });
-  document.body.appendChild(input);
-  return input;
-}
+// ---- Text entry: the kit's shared query entry (hidden DOM input flat, world keyboard in XR) ------
+// ctx.textEntry is the ONE entry for this kit. `cancel` is the active request's silent cleanup.
+let views = {}, cancel = null, typingField = null;
 function setQuery(value) {
   const tab = searchV2State.tab;
   if (!FIELD_TABS.has(tab)) return;
@@ -228,30 +147,24 @@ function setQuery(value) {
   views.filters?.update(true);
   if (tab === 'search') filtersChanged();
 }
-function stopTyping() {
-  if (input && document.activeElement === input) input.blur();
-  typing = null;
-  if (views.keyboard) { for (const k of views.keyboard) views.kit.remove(k); views.keyboard = null; }
+/** The request ended (Done/Enter/blur submit, Escape cancel, or a silent stop). */
+function endTyping() {
+  cancel = null;
+  const field = typingField; typingField = null;
+  if (field?.alive && !field.removing) field.redraw();
   if (searchV2State.typing) { searchV2State.typing = false; views.results?.update(false); }
 }
+function stopTyping() { cancel?.(); endTyping(); }
 function startTyping(ctx, field) {
-  const { kit, menu } = ctx;
-  if (menu.xr.active) {
-    if (views.keyboard) return;
-    // The existing world-space keyboard temporarily replaces the result rows.
-    searchV2State.typing = true; views.results?.update(false);
-    const keys = keyboard(kit, { x: 800, y: 420, onKey: k => {
-      const q = searchV2State.query[searchV2State.tab] ?? '';
-      setQuery(k === 'back' ? q.slice(0, -1) : q + (k === '_' ? ' ' : k));
-    } });
-    keys.push(kit.add({ kind: 'pill', name: 'search-keyboard-done', x: 800, y: 680, w: 220, h: 58, label: 'Done', size: 21, depth: 1.7, onSelect: () => stopTyping() }));
-    views.keyboard = keys; kit.reveal(keys, { delay: 0 });
-    return;
-  }
-  typing = { field, set: v => { if (!field.alive || field.removing) { stopTyping(); return; } setQuery(v); } };
-  const el = domInput();
-  el.value = searchV2State.query[searchV2State.tab] ?? '';
-  el.focus({ preventScroll: true });
+  const { menu, textEntry } = ctx;
+  if (menu.xr.active && cancel) return;
+  stopTyping();
+  // XR: the world keyboard temporarily replaces the result rows.
+  if (menu.xr.active) { searchV2State.typing = true; views.results?.update(false); }
+  typingField = field;
+  cancel = textEntry.requestQuery({ value: searchV2State.query[searchV2State.tab] ?? '', label: 'Search', maxLength: 32,
+    onChange: value => { if (field.alive && !field.removing) setQuery(value); },
+    onSubmit: endTyping, onCancel: endTyping });
   field.redraw();
 }
 function filtersChanged() {
@@ -294,7 +207,7 @@ function filters(ctx, x, width = 360) {
     text(g, TABS.find(t => t[0] === searchV2State.tab)[1].toUpperCase(), 0, 20, { size: 15, color: palette.mutedText, max: inner }));
   const placeholder = { artist: 'Search artists', creator: 'Search creators', search: 'Playlists or songs' };
   const field = plate(kit, 'search-field', x, 410, inner, 56, (g, W, H, it) => {
-    const focused = (input && document.activeElement === input && typing?.field === it) || (searchV2State.typing && FIELD_TABS.has(searchV2State.tab));
+    const focused = Boolean(cancel) && typingField === it;
     rr(g, 1, 1, W - 2, H - 2, 16); g.fillStyle = palette.rowFill; g.fill();
     g.strokeStyle = focused ? palette.highlight : palette.mutedText; g.lineWidth = 2; g.stroke();
     glyph(g, 'search', 28, H / 2, 9, palette.mutedText);
@@ -514,15 +427,15 @@ function openPopup(ctx) {
   }
 }
 
-/** Clipped scrolling shared with the Playlist preview (same tween, crop and fade). */
+/** Host scroll registries + kit helpers shared with the Playlist preview and Theme screens. */
 export const searchV2Scroll = { mover, motion, ensureTicker };
 
 /** Search body for Home v2. The shell supplies the shared top/bottom bars. */
 export function buildSearchV2(ctx, narrow = false) {
   const { kit, nav, menu } = ctx;
-  // Previous parts are already cleared by the shell: drop their views before blurring.
-  views = { kit }; typing = null; searchV2State.popup = false; searchV2State.typing = false;
-  if (input && document.activeElement === input) input.blur();
+  // Previous parts are already cleared by the shell: end any request silently, then drop their views.
+  cancel?.(); cancel = null; typingField = null;
+  views = { kit }; searchV2State.popup = false; searchV2State.typing = false;
   motions.clear(); movers.clear(); ensureTicker(menu);
   recompute();
   const out = [];
