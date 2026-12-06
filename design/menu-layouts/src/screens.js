@@ -1,7 +1,7 @@
 // Screens: each builds its glass parts for the kit and returns them (main.js reveals them).
 // Layout is on the 1600x1000 design frame. The system strip sits bottom centre (y 930-990) and the
 // account chip top right; screens keep clear of both.
-import { C, SOFT, T, glyph, crown, crownBadge, coverDisc, coverRect, hairline, sunPill, toggle, wrapLines, rr, mat,
+import { C, SOFT, T, fitText, glyph, crown, crownBadge, coverDisc, coverRect, hairline, sunPill, toggle, wrapLines, rr, mat,
   palette, buildOnboarding, onboardingPanel, onboardingButton, onboardingChoice, onboardingGeometry, firstRunOnly,
   TEXT_MIN, BODY, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
 import { PLAYLISTS, LIBRARY, MUSIC, FRIENDS, state, isPaid, signedIn } from './data.js';
@@ -94,8 +94,7 @@ function setupWebcam(ctx) {
     if (asking) {
       glyph(g, 'webcam', W / 2, 62, 40, palette.text);
       const title = step === 'blocked' ? 'The camera is blocked' : 'AeroBeat needs your camera';
-      const size = fitSize(title, W - 40, { sizes: [BODY, 34, 30, TEXT_MIN] });
-      T(g, title, W / 2, 152, { size, align: 'center', color: palette.text, max: W - 40 });
+      fitText(g, title, W / 2, 152, { size: BODY, align: 'center', color: palette.text, max: W - 40 });
       wrapLines(g, step === 'blocked' ? 'Allow it in the address bar, then try again.' : 'Tracking stays local; recording is a separate opt-in.', W - 40, { size: TEXT_MIN, weight: 400 }).slice(0, 2)
         .forEach((line, i) => T(g, line, W / 2, 198 + i * 32, { size: TEXT_MIN, weight: 400, align: 'center', color: palette.mutedText, max: W - 40 }));
       return;

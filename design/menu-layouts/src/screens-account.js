@@ -4,7 +4,7 @@
 // Contracts (main.js): no history. Each screen names its own Back target (`back(params, state)`);
 // a setting that changes re-renders only its own part (`it.redraw()`), never the whole screen.
 // Text always sits on a mat or panel and always fits its part (`T(..., { max })`).
-import { C, SOFT, T, glyph, crown, hairline, sunPill, toggle, rr, wrapLines, coverRect, buildOnboarding,
+import { C, SOFT, T, fitText, glyph, crown, hairline, sunPill, toggle, rr, wrapLines, coverRect, buildOnboarding,
   onboardingPanel, onboardingButton, onboardingGeometry, setOnboardingEnabled, palette, homeV2Chevron, keyboard,
   FONT, TEXT_MIN, BODY, H3, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
 import { state, THEMES, FRIENDS, FEED, REACTIONS, REQUESTS, isPaid, signedIn } from './data.js';
@@ -277,7 +277,7 @@ function signin({ kit, nav, menu, params }) {
   parts.push(kit.add({ kind: 'plate', noMat: true, x: 800, y: top + 325, w: geo.w, h: 650, depth: 1.75, name: 'device-code', draw: (g, W) => {
     const url = 'aerobeat-workouts.com/link';
     T(g, 'On your phone or computer, go to', 40, 112, { size: TEXT_MIN, weight: 400, color: palette.text, max: W - 80 });
-    T(g, url, 40, 160, { size: fitSize(url, W - 80), color: palette.text, max: W - 80 });
+    fitText(g, url, 40, 160, { size: BODY, color: palette.text, max: W - 80 });
     T(g, 'and enter this code', 40, 202, { size: TEXT_MIN, weight: 400, color: palette.text, max: W - 80 });
     for (let k = 0; k < 4; k++) {
       rr(g, 40 + k * (bw + 12), boxY, bw, bh, 16); g.fillStyle = status === 'expired' ? '#EEF2F4' : '#fff'; g.fill(); g.lineWidth = 2; g.strokeStyle = C.lagoon; g.stroke();
@@ -448,7 +448,7 @@ function age(ctx) {
 // demonstration only, not production moderation; Speak and Quest typing also use canned values.
 const SUGGEST = ['tidal_fox', 'glass_kite', 'sunny_wave', 'blue_otter_7'];
 const REFUSED = "That handle isn't allowed; please choose another";
-// Text entry (flat): the kit's shared query entry (ctx.textEntry), a hidden DOM input focused by
+// Text entry (flat): the kit's shared entry in name mode (ctx.textEntry.requestName), a hidden DOM input focused by
 // tapping the drawn field, like Search and Country. VR: Keyboard (Quest system keyboard) and Speak.
 let handleTyping = null;
 function stopHandleTyping() { handleTyping?.(); handleTyping = null; }
@@ -470,7 +470,8 @@ function handle(ctx) {
   }, onSelect: vr ? undefined : () => {
     stopHandleTyping();
     const end = () => { handleTyping = null; if (field.alive && !field.removing) field.redraw(); };
-    handleTyping = textEntry.requestQuery({ value: params.name, label: 'Handle', maxLength: 16,
+    // Kit name mode: literal '_' is kept (VR key and desktop typing); spaces still map to '_'.
+    handleTyping = textEntry.requestName({ value: params.name, label: 'Handle', maxLength: 16,
       onChange: (value) => { if (field.alive && !field.removing) setName(value.replace(/\s+/g, '_')); }, onSubmit: end, onCancel: end });
     field.redraw();
   } });
@@ -555,7 +556,7 @@ function avatar(ctx) {
           rr(g, 0, 0, W, H, 18); g.fillStyle = item.selected ? palette.selectedFill : palette.rowFill; g.fill();
           if (item.selected) { rr(g, 1.5, 1.5, W - 3, H - 3, 17); g.strokeStyle = palette.highlight; g.lineWidth = 3; g.stroke(); }
           avatarArt(g, id, W / 2, 58);
-          T(g, name, W / 2, H - 20, { size: fitSize(name, W - 16, { sizes: [30, TEXT_MIN] }), align: 'center', color: palette.text, max: W - 12 });
+          fitText(g, name, W / 2, H - 20, { size: 30, align: 'center', color: palette.text, max: W - 16 });
         },
         onSelect: () => { const previous = params.avatar; params.avatar = id; choices.get(previous)?.set({ selected: false, accent: false }); it.set({ selected: true, accent: true }); } });
       it.accent = params.avatar === id;

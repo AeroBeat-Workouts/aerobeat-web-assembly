@@ -9,7 +9,7 @@ import * as pc from 'playcanvas';
 import { createMenu } from '@aerobeat/menu';
 import { mountPreviewLook } from '@aerobeat/menu/preview-look';
 import theme from '@aerobeat/theme-aqua';
-import { createKit, createTextEntry, isNarrow, palette, setPalette, TOKEN_SETS, glyph as kitGlyph, crown as kitCrown, T as kitT, rr as kitRr } from '@aerobeat/web-ui/menu-kit';
+import { NARROW, createKit, createTextEntry, isNarrow, palette, setPalette, TOKEN_SETS, glyph as kitGlyph, crown as kitCrown, T as kitT, rr as kitRr } from '@aerobeat/web-ui/menu-kit';
 import { state } from './data.js';
 import { screens, playlistById } from './screens.js';
 import { gameplay } from './gameplay.js';
@@ -166,6 +166,7 @@ const reviewBars = (() => {
       // Bars rebuild at the narrow boundary and when Demo → Navigation switches the bottom-nav option.
       const nextGeometry = `${narrow}:${homeV2State.navOption}`;
       if (on && (!parts.length || geometry !== nextGeometry)) {
+        parts.dispose?.();   // kit bars: close the More modal and release its dispose hook first
         for (const it of parts) { it.hidden = true; disableReviewTarget(it, true); kit.remove(it); }
         parts = buildHomeV2Bars(buildContext);
         for (const it of parts) it.keep = true;
@@ -433,6 +434,7 @@ window.__ml = {
   framing, FRAME_MARGIN,
   /** The kit's narrow (phone) composition decision for the current viewport. */
   isNarrow: () => isNarrow(menu),
+  narrowBreakpoint: NARROW.breakpoint,
   /** Read-only copy of the current review colour scheme. */
   get palette() { return { ...palette }; }, applyPalette,
   /** Settings > Theme: the single theme seam (theme-seam.js) and its review-local list state. */

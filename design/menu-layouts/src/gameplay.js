@@ -9,6 +9,7 @@
 // "Quit playlist", and an interstitial between songs (Up next, progress, stats, a 10 s countdown).
 import { C, SOFT, T, glyph, coverDisc, hairline, sunPill, rr, makeCanvas, wrapLines,
   FONT, palette, fillPanel, part, text, onboardingButton, setOnboardingEnabled, homeV2Chevron, disableTarget,
+  progressBar, buttonRow, fitText,
   TEXT_MIN, BODY, H2, TARGET_MIN } from '@aerobeat/web-ui/menu-kit';
 import { state, signedIn, isPaid, FRIENDS, PLAYLISTS } from './data.js';
 import { cover } from './data.js';
@@ -563,15 +564,20 @@ function buildPauseCalibration(ctx) {
 const LOAD_S = 3, READY_S = 5;
 function betweenRecord(phase = 'loading', progress = 0) { return { phase, progress, left: READY_S, hold: false }; }
 const BETWEEN_PROGRESS_Y = 250, BETWEEN_STATS_Y = 395, BETWEEN_BUTTONS_Y = 550;   // panel-local tops
-let measureCtx = null;
-/** Off-screen 2D context for label fitting before a part draws. */
-const measure = () => (measureCtx ??= document.createElement('canvas').getContext('2d'));
+/** Copy for the kit progressBar in each Between phase. */
+function betweenCopy(b) {
+  const error = b.phase === 'error';
+  return { value: b.progress, error,
+    label: error ? 'Couldn\u2019t load the next song.' : b.phase === 'ready' ? `Ready · starting in ${Math.ceil(b.left)}` : 'Loading next song…',
+    hint: error ? 'Check your connection, then try again or skip this song.' : b.phase === 'ready' ? 'Start now, or the song starts by itself.' : 'Starts by itself when the song is ready.' };
+}
 function buildBetweenV2({ kit, nav }) {
   const p = run.playlist, b = run.between, next = p.songs[run.song], last = b.last, parts = [];
   parts.push(centrePanel(kit, 'between-panel', (g, W) => {
     const titleW = text(g, 'Up next', PAD, 72, { size: H2, max: 300 });
     text(g, `Song ${run.song + 1} of ${p.songs.length} · ${p.name}`, W - PAD, 72, { size: SMALL, weight: 400, align: 'right', color: palette.mutedText, max: W - PAD * 2 - titleW - 30 });
     songCard(g, W, next, 95, 130, `${next.artist} · ${next.length}`);
+    if (b.phase === 'error') glyph(g, 'warning', CENTRE.inner + 38, BETWEEN_PROGRESS_Y + 30, 18, palette.ctaText);
     if (last) {
       const opt = STATS[run.statsOption], y0 = BETWEEN_STATS_Y, colW = (W - PAD * 2) / 3;
       text(g, `Last song: ${p.songs[run.song - 1]?.title ?? ''}`, PAD, y0 + 22, { size: TEXT_MIN, color: palette.mutedText, max: W - PAD * 2 - 220 });
@@ -585,28 +591,22 @@ function buildBetweenV2({ kit, nav }) {
       });
     }
   }));
-  const bar = kit.add({ kind: 'plate', noMat: true, name: 'between-progress', x: CENTRE.x, y: atY(BETWEEN_PROGRESS_Y + 65), w: CENTRE.w - CENTRE.inner * 2, h: 130, depth: 1.7,
-    draw: (g, W) => {
-      const pct = Math.round(b.progress * 100), err = b.phase === 'error', x0 = PAD - CENTRE.inner;
-      const label = err ? 'Couldn\u2019t load the next song.' : b.phase === 'ready' ? `Ready · starting in ${Math.ceil(b.left)}` : 'Loading next song…';
-      if (err) { g.beginPath(); g.arc(x0 + 18, 30, 18, 0, 7); g.fillStyle = palette.cta; g.fill(); T(g, '!', x0 + 18, 40, { size: TEXT_MIN + 3, align: 'center', color: palette.ctaText }); }
-      text(g, label, err ? x0 + 50 : x0, 43, { size: BODY, max: W - x0 * 2 - 150 });
-      text(g, `${pct}%`, W - x0, 43, { size: BODY, align: 'right', color: err ? palette.mutedText : palette.highlight, max: 120 });
-      rr(g, x0, 64, W - x0 * 2, 16, 8); g.fillStyle = palette.progressTrack; g.fill();
-      if (b.progress > 0) { rr(g, x0, 64, Math.max(16, (W - x0 * 2) * b.progress), 16, 8); g.fillStyle = err ? palette.disabled : palette.highlight; g.fill(); }
-      const hint = err ? 'Check your connection, then try again or skip this song.' : b.phase === 'ready' ? 'Start now, or the song starts by itself.' : 'Starts by itself when the song is ready.';
-      text(g, hint, x0, 118, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W - x0 * 2 });
-    } });
+  // Kit progressBar (host-driven fraction, % and hint). The load error adds the kit warning glyph
+  // on the panel left of the bar, which shifts right to make room.
+  const err = b.phase === 'error', shift = err ? 50 : 0;
+  const progress = progressBar({ kit }, { name: 'between-progress', x: CENTRE.x + shift / 2, y: atY(BETWEEN_PROGRESS_Y + 65),
+    w: CENTRE.w - CENTRE.inner * 2 - shift, ...betweenCopy(b) });
+  const bar = progress.part;
   bar.betweenPhase = b.phase;
   parts.push(bar);
   const back = () => nav.go('between', {}, {});
   const by = atY(BETWEEN_BUTTONS_Y + ROW_H / 2);
   if (b.phase === 'error') {
-    const w3 = (CENTRE.w - CENTRE.inner * 4) / 3, x3 = (i) => CENTRE.x - CENTRE.w / 2 + CENTRE.inner + w3 / 2 + i * (w3 + CENTRE.inner);
-    const labelSize = Math.min(...['Retry', 'Skip song', 'Exit workout'].map(l => fitSize(measure(), l, w3 - 76, [BODY, SMALL, TEXT_MIN])));
-    parts.push(onboardingButton(kit, 'between-retry', x3(0), by, w3, ROW_H, 'Retry', () => { Object.assign(b, betweenRecord('loading', 0)); back(); }, { icon: 'restart', primary: true, labelSize }));
-    parts.push(onboardingButton(kit, 'between-skip', x3(1), by, w3, ROW_H, 'Skip song', () => skipBetween(nav), { icon: 'skip', labelSize }));
-    parts.push(onboardingButton(kit, 'between-exit', x3(2), by, w3, ROW_H, 'Exit workout', () => exitConfirm(nav, back), { icon: 'quit', labelSize }));
+    // Kit buttonRow: label-measured Retry / Skip song / Exit workout sharing the largest fitting size.
+    const actions = { retry: () => { Object.assign(b, betweenRecord('loading', 0)); back(); }, skip: () => skipBetween(nav), exit: () => exitConfirm(nav, back) };
+    parts.push(...buttonRow({ kit }, { name: 'between', x: CENTRE.x, y: by, w: CENTRE.w - CENTRE.inner * 2,
+      rows: [{ key: 'retry', label: 'Retry', icon: 'restart', primary: true }, { key: 'skip', label: 'Skip song', icon: 'skip' }, { key: 'exit', label: 'Exit workout', icon: 'quit' }],
+      onSelect: key => actions[key]() }).parts);
   } else {
     const start = onboardingButton(kit, 'between-next', colX(1), by, cellW, ROW_H, 'Start now', () => startNext(nav), { icon: 'play', primary: true, enabled: b.phase === 'ready', labelSize: BODY });
     parts.push(onboardingButton(kit, 'between-exit', colX(0), by, cellW, ROW_H, 'Exit workout', () => exitConfirm(nav, back), { icon: 'quit', labelSize: BODY }), start);
@@ -614,7 +614,7 @@ function buildBetweenV2({ kit, nav }) {
   }
   [['A', 'Workout'], ['B', 'Streak & score'], ['C', 'Effort']].forEach(([option, label]) => demoAction({ name: 'stats-' + option, label: `Between songs · ${label}`, group: 'Workout',
     onSelect: () => { run.statsOption = option; back(); } }));
-  run.redrawBetween = () => bar.alive && bar.redraw();
+  run.redrawBetween = () => progress.update(betweenCopy(b));
   return parts;
 }
 /** Skip the song that failed to load: load the one after it (or Results after the last). */
@@ -670,7 +670,7 @@ function buildConfirm({ kit, nav, params }) {
     return [
       kit.add({ kind: 'panel', name: 'confirm-card', x: 800, y: CY, w: CW, h: CH, depth: 1.8, v2Centre: true, draw: (g, W, H) => {
         fillPanel(g, W, H);
-        text(g, params.title, W / 2, 82, { size: fitSize(g, params.title, W - PAD * 2, [H2, BODY, SMALL]), align: 'center', max: W - PAD * 2 });
+        fitText(g, params.title, W / 2, 82, { size: H2, minSize: SMALL, align: 'center', color: palette.text, max: W - PAD * 2 });
         const size = wrapLines(g, params.body, W - PAD * 2, { size: BODY }).length <= 2 ? BODY : SMALL;
         wrapLines(g, params.body, W - PAD * 2, { size }).slice(0, 3).forEach((l, i, a) => text(g, l, W / 2, (a.length > 2 ? 136 : 146) + i * (size + 10), { size, weight: 400, align: 'center', color: palette.mutedText, max: W - PAD * 2 }));
       } }),

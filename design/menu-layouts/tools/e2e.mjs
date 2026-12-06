@@ -3347,9 +3347,9 @@ async function checkNavOptions(panelsShown) {
     const r = await lint(page);
     ok(lintClean(r), `Nav ${option.toUpperCase()} Home passes the legibility lint${lintClean(r) ? '' : ' ' + lintSummary(r)}`);
     await click('v2-nav-more'); await settle();
-    const rows = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && /^v2-more-(?!menu$)/.test(i.key)).sort((a, b) => a.y - b.y)
+    const rows = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && /^v2-more-/.test(i.key)).sort((a, b) => a.y - b.y)
       .map(i => ({ key: i.key.slice(8), h: i.h, y: i.y, sizes: (window.__mlDrawnInk.get(i.canvas) || []).map(r => parseFloat(String(r.font).match(/(\d+(?:\.\d+)?)px/)?.[1])) })));
-    ok(await panelsShown(['v2-more-menu']) && JSON.stringify(rows.map(r => r.key)) === JSON.stringify(expected[option].more)
+    ok(await panelsShown(['v2-more']) && JSON.stringify(rows.map(r => r.key)) === JSON.stringify(expected[option].more)
       && rows.every(r => r.h >= 75 && r.sizes.every(z => z >= 40)) && rows.slice(1).every((r, i) => r.y - r.h / 2 - (rows[i].y + rows[i].h / 2) >= 25 - 0.01),
       `Nav ${option.toUpperCase()} More lists ${expected[option].more.join(', ')} (40px, >= 75 tall, >= 25 apart): ${JSON.stringify(rows.map(r => [r.key, r.h, r.sizes]))}`);
     const m = await lint(page);

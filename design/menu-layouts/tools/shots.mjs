@@ -14,7 +14,8 @@ import { checkAccountChipBounds } from './account-chip-bounds.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 // The kit's narrow (phone) breakpoint, read from the producer so tools never drift from it.
-const NARROW_BREAKPOINT = Number(/breakpoint:\s*([\d.]+)/.exec(readFileSync(join(here, '../../../../aerobeat-web-ui/src/menu-kit/v2-common.js'), 'utf8'))[1]);
+// Read from the running kit build (window.__ml.narrowBreakpoint), not a source path, so remote runs work.
+let NARROW_BREAKPOINT = 0.6;
 // Public-boundary captures may be retained separately from the published gallery.
 const out = process.env.SHOTS_OUT || join(here, '../shots');
 // Recheck all real states without rewriting already-current images; all validators remain active.
@@ -377,6 +378,7 @@ async function open(xr) {
     ;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
+  NARROW_BREAKPOINT = await page.evaluate(() => window.__ml.narrowBreakpoint ?? 0.6);
   await page.evaluate(() => {
     if (window.__ml.nextFormState) window.__mlShotFormSeed = structuredClone(window.__ml.nextFormState);
     if (location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2') {
@@ -419,12 +421,12 @@ async function show(page, [label, screen, params, patch, js]) {
   if (label.startsWith('home-v2-nav-')) {
     // Open More through its real callback once the bar has settled, then verify the option's contents.
     if (!await page.evaluate(() => window.__ml.select('v2-nav-more'))) throw new Error('More control unavailable');
-    await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'v2-more-menu' && i.show >= 1));
+    await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'v2-more' && i.show >= 1));
     await page.waitForTimeout(150);
     const ok = await page.evaluate(option => {
       const keys = k => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && k.test(i.key ?? '')).sort((a, b) => a.x - b.x || a.y - b.y).map(i => i.key);
       const want = option === 'b' ? { bar: 'home,search,recordings,settings,more', more: 'library,create,lobby' } : { bar: 'home,search,library,settings,more', more: 'create,recordings,lobby' };
-      return keys(/^v2-nav-(?!bg$)/).map(k => k.slice(7)).join() === want.bar && keys(/^v2-more-(?!menu$)/).map(k => k.slice(8)).join() === want.more;
+      return keys(/^v2-nav-(?!bg$)/).map(k => k.slice(7)).join() === want.bar && keys(/^v2-more-/).map(k => k.slice(8)).join() === want.more;
     }, label.slice(-1));
     if (!ok) throw new Error(`Nav option capture contract mismatch: ${label}`);
   }

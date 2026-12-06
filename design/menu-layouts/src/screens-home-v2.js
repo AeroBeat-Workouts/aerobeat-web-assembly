@@ -1,6 +1,6 @@
 import { rr, coverRect, palette, hoverTip, panelSwitcher, isNarrow, narrowFramedScreens,
-  INNER, text, clipped, avatar, check, rowBackground, part, button, chevron as kitChevron, header as kitHeader,
-  disableTarget, movingPart as kitMovingPart, scrollMotion as kitScrollMotion, glyph, FONT, MOBILE_SECTIONS,
+  INNER, text, clipped, avatar, check, rowBackground, part, button, chevron as kitChevron, buildHomeV2Bars as kitBars, NAV_OPTIONS,
+  disableTarget, movingPart as kitMovingPart, scrollMotion as kitScrollMotion, FONT,
   wrapLines, TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
 import { state, cover, PLAYLISTS, LIBRARY } from './data.js';
 import { nextPlaylists } from './screens-next-home.js';
@@ -78,7 +78,14 @@ function demo({ kit, nav }) {
   change('v2-goal-complete', 'Weekly goal reached', () => { homeV2State.completedDays = weeklyGoalState.days; }, 'Progress');
   change('v2-goal-start', 'New week', () => { homeV2State.completedDays = 0; }, 'Progress');
 }
-// Largest size in [preferred .. TEXT_MIN] at which a bold label fits maxW (never below TEXT_MIN).
+let measureCanvas = null;
+function labelWidth(label, size) {
+  measureCanvas ??= document.createElement('canvas').getContext('2d');
+  measureCanvas.font = `700 ${size}px ${FONT}`;
+  return measureCanvas.measureText(label).width;
+}
+// Largest size in [preferred .. TEXT_MIN] at which a bold label fits maxW (never below TEXT_MIN); used
+// to pick one shared labelSize for kit buttons before they draw.
 function fitSize(label, maxW, preferred = BODY) {
   for (let size = preferred; size > TEXT_MIN; size -= 1) if (labelWidth(label, size) <= maxW) return size;
   return TEXT_MIN;
@@ -385,118 +392,13 @@ function settings(ctx, narrow) {
   return out;
 }
 const modeIcon = menu => menu.xr.active ? 'exitvr' : state.input === 'vr' ? 'headset' : 'fullscreen';
-// Bottom navigation (Derrick Dec 6 00:30, minimums 00:40; comparison 08:46). Two options, chosen in
-// Demo → Navigation: A = Home · Search · Library · Settings · More (More: Create, Recordings, Lobby);
-// B = Home · Search · Recordings · Settings · More (More: Library, Create, Lobby). Five labelled items
-// at H3 (40) do not fit the 760 bar, so the bar widens (as Pause went to 900) to the width the longer
-// option needs, and BOTH options use that same width: 960 wide (VR and flat). Phones use the largest
-// label size >= TEXT_MIN that fits; at 25 the five items need ~610, so the phone bar is ~610 wide.
-// Targets >= 75x75, >= 25px apart. See docs/create-recordings-proposal.md.
-const item = ([key, label, icon]) => ({ key, label, icon });
-export const NAV_OPTIONS = {
-  a: { label: 'Nav A', items: [['home', 'Home', 'home'], ['search', 'Search', 'search'], ['library', 'Library', 'library'], ['settings', 'Settings', 'settings'], ['more', 'More', 'more']].map(item),
-    more: [['create', 'Create', 'create'], ['recordings', 'Recordings', 'record'], ['lobby', 'Lobby', 'friends']].map(item) },
-  b: { label: 'Nav B', items: [['home', 'Home', 'home'], ['search', 'Search', 'search'], ['recordings', 'Recordings', 'record'], ['settings', 'Settings', 'settings'], ['more', 'More', 'more']].map(item),
-    more: [['library', 'Library', 'library'], ['create', 'Create', 'create'], ['lobby', 'Lobby', 'friends']].map(item) },
-};
-const navOption = () => NAV_OPTIONS[homeV2State.navOption] ?? NAV_OPTIONS.a;
+// Bottom navigation (Derrick Dec 6 00:30, minimums 00:40; comparison 08:46): the kit's measured
+// footer (NAV_OPTIONS a/b, 40px labels, More modal). Wide uses the approved 960 bar for both options;
+// phones omit width so the kit adapts (labels step down to 25, never below). Demo → Navigation sets navOption.
+export { NAV_OPTIONS };
 /** The current option's More contents (exported for E2E/shots). */
-export const navMore = () => navOption().more;
-const moreKeys = () => new Set(navMore().map(i => i.key));
-const NAV_LABEL = { wide: H3, narrow: TEXT_MIN };
-// Phones drop the label padding so five items at TEXT_MIN need only ~610 (the 600 panel still fills >= 90%).
-const NAV_PAD = { wide: 16, narrow: 0 };
-function navIcon(g, icon, cx, cy, ink) {
-  g.save(); g.strokeStyle = ink; g.fillStyle = ink; g.lineWidth = 2.6; g.lineCap = 'round'; g.lineJoin = 'round';
-  if (icon === 'home') {
-    g.beginPath(); g.moveTo(cx - 12, cy); g.lineTo(cx, cy - 11); g.lineTo(cx + 12, cy);
-    g.moveTo(cx - 9, cy - 2); g.lineTo(cx - 9, cy + 11); g.lineTo(cx + 9, cy + 11); g.lineTo(cx + 9, cy - 2); g.stroke();
-  } else if (icon === 'more') { for (const dx of [-10, 0, 10]) { g.beginPath(); g.arc(cx + dx, cy, 3.2, 0, Math.PI * 2); g.fill(); } }
-  else if (icon === 'create') {
-    g.beginPath(); g.arc(cx, cy, 12, 0, Math.PI * 2); g.stroke();
-    g.beginPath(); g.moveTo(cx - 6, cy); g.lineTo(cx + 6, cy); g.moveTo(cx, cy - 6); g.lineTo(cx, cy + 6); g.stroke();
-  } else if (icon === 'record') {
-    g.beginPath(); g.arc(cx, cy, 12, 0, Math.PI * 2); g.stroke();
-    g.beginPath(); g.arc(cx, cy, 6, 0, Math.PI * 2); g.fill();
-  } else glyph(g, icon, cx, cy, 12, ink);
-  g.restore();
-}
-let measureCanvas = null;
-function labelWidth(label, size) {
-  measureCanvas ??= document.createElement('canvas').getContext('2d');
-  measureCanvas.font = `700 ${size}px ${FONT}`;
-  return measureCanvas.measureText(label).width;
-}
-/** Each item is its label plus padding (never under TARGET_MIN), TARGET_GAP apart; spare width is shared.
- * The bar width is the same for both options: the longer option's need at the label size, rounded to 20. */
-export function navLayout(narrow) {
-  const pad = narrow ? NAV_PAD.narrow : NAV_PAD.wide;
-  const widthsAt = (items, size) => items.map(i => Math.max(TARGET_MIN, Math.ceil(labelWidth(i.label, size)) + pad));
-  const need = (items, size) => widthsAt(items, size).reduce((a, w) => a + w, 0) + TARGET_GAP * (items.length - 1);
-  const needAll = size => Math.max(...Object.values(NAV_OPTIONS).map(o => need(o.items, size)));
-  let size = NAV_LABEL.wide;
-  // Phones: the 600 column first; step the label down (never below TEXT_MIN) until the longer option fits.
-  if (narrow) while (size > NAV_LABEL.narrow && needAll(size) > 600 - INNER * 2) size--;
-  const W = narrow ? Math.max(600, Math.ceil(needAll(size) + INNER * 2)) : Math.max(760, Math.ceil((needAll(size) + INNER * 2) / 20) * 20), inner = W - INNER * 2;
-  const NAV_ITEMS = navOption().items, widths = widthsAt(NAV_ITEMS, size);
-  const spare = inner - widths.reduce((a, w) => a + w, 0) - TARGET_GAP * (NAV_ITEMS.length - 1);
-  const items = []; let x = 800 - inner / 2;
-  NAV_ITEMS.forEach((item, i) => {
-    const w = widths[i] + spare / NAV_ITEMS.length;
-    items.push({ ...item, x: x + w / 2, w }); x += w + TARGET_GAP;
-  });
-  return { W, size, gap: TARGET_GAP, items };
-}
-const more = { parts: [], muted: [] };
-function closeMore(menu) {
-  for (const it of more.parts) if (it.alive && !it.removing) runtimeKit?.remove(it);
-  for (const t of more.muted) if (menu.hands.targets.includes(t)) t.disabled = false;
-  more.parts = []; more.muted = [];
-}
-let runtimeKit = null;
-const moreOpen = () => more.parts.some(it => it.alive && !it.removing);
-function openMore(ctx, anchor, narrow, onPick) {
-  const { kit, menu } = ctx; runtimeKit = kit;
-  closeMore(menu);
-  const NAV_MORE = navMore(), barW = navLayout(narrow).W;
-  const w = 380, h = INNER * 2 + NAV_MORE.length * TARGET_MIN + (NAV_MORE.length - 1) * TARGET_GAP;
-  const barTop = (narrow ? MOBILE_SECTIONS.footerY : 915) - 62;
-  const x = Math.min(anchor.x, 800 + barW / 2 - w / 2), y = barTop - 20 - h / 2;
-  const front = it => { for (const m of it.mats) { m.depthTest = false; m.depthWrite = false; m.update(); } return it; };
-  const box = front(part(kit, 'v2-more-menu', x, y, w, h, undefined, undefined, { depth: 1.3, order: 480 }));
-  const rows = NAV_MORE.map(({ key, label, icon }, i) => front(part(kit, `v2-more-${key}`, x, y - h / 2 + INNER + TARGET_MIN / 2 + i * (TARGET_MIN + TARGET_GAP), w - INNER * 2, TARGET_MIN, (g, W, H) => {
-    const on = homeV2State.panel === key, ink = on ? palette.highlight : palette.text;
-    rowBackground(g, W, H);
-    if (on) { g.beginPath(); g.roundRect(1.5, 1.5, W - 3, H - 3, 13); g.strokeStyle = palette.highlight; g.lineWidth = 3; g.stroke(); }
-    navIcon(g, icon, 46, H / 2, ink);
-    text(g, label, 82, H / 2 + H3 * 0.36, { size: H3, color: ink, max: W - 100 });
-  }, () => { closeMore(menu); onPick(key); }, { kind: 'plate', noMat: true, depth: 1.25, order: 490 })));
-  more.parts = [box, ...rows];
-  const own = new Set([...rows.map(r => r.id), anchor.id]);
-  more.muted = menu.hands.targets.filter(t => !t.disabled && !own.has(t.name));
-  for (const t of more.muted) t.disabled = true;
-  kit.reveal(more.parts, { delay: 0 });
-}
-function navBar(ctx, narrow, navigation) {
-  const { kit } = ctx, y = narrow ? MOBILE_SECTIONS.footerY : 915, { W, size, items } = navLayout(narrow);
-  const selected = key => navigation.selected === key || (key === 'more' && moreKeys().has(navigation.selected));
-  const out = [part(kit, 'v2-nav-bg', 800, y, W, 124)];
-  for (const item of items) {
-    const it = part(kit, `v2-nav-${item.key}`, item.x, y, item.w, 92, (g, PW) => {
-      const ink = selected(item.key) || (item.key === 'more' && moreOpen()) ? palette.highlight : palette.text;
-      navIcon(g, item.icon, PW / 2, 24, ink);
-      // Baseline keeps descenders (Settings) >= 24px inside the bar's coloured inner edge.
-      text(g, item.label, PW / 2, 73, { size, align: 'center', color: ink });
-    }, () => {
-      if (item.key !== 'more') { closeMore(ctx.menu); navigation.onSelect(item.key); return; }
-      if (moreOpen()) closeMore(ctx.menu); else openMore(ctx, it, narrow, navigation.onSelect);
-      it.redraw();
-    }, { kind: 'plate', noMat: true, depth: 1.7 });
-    out.push(it);
-  }
-  return out;
-}
-/** Shared header (kit) plus the review's seven-section footer, fed with review-local copy and actions. */
+export const navMore = () => (NAV_OPTIONS[homeV2State.navOption] ?? NAV_OPTIONS.a).more;
+/** The kit's shared Home v2 bars, fed with review-local copy and actions. */
 export function buildHomeV2Bars(ctx) {
   const { nav, menu, kit } = ctx;
   const name = () => state.account === 'guest' ? 'Guest' : state.handle.split('#')[0];
@@ -518,31 +420,15 @@ export function buildHomeV2Bars(ctx) {
     { id: 'sound', icon: 'volume', onSelect: () => openSettings('home-v2-audio') },
   ];
   const narrow = isNarrow(menu);
-  const navigation = { selected: homeV2State.panel, onSelect: key => {
-    if (key === 'create' || key === 'recordings') { homeV2State.panel = key; nav.go(`home-v2-${key}`, { panel: key }); }
-    else enter(nav, key);
-  } };
-  // Kit header: account metrics (24px inset) and the 360 two-line utility tip are kit defaults.
-  const header = kitHeader(ctx, narrow, { account, utilities });
-  const bars = [...header, ...navBar(ctx, narrow, navigation)];
-  return Object.assign(bars, {
-    // Only existing IDs change ink/actions; original targets, tips and geometry stay fixed.
-    update(patch = {}) {
-      if (Object.hasOwn(patch, 'selected')) navigation.selected = patch.selected;
-      for (const utility of patch.utilities ?? []) {
-        const live = utilities.find(item => item.id === utility.id);
-        if (live && Object.hasOwn(utility, 'icon')) live.icon = utility.icon;
-      }
-      for (const item of bars) if (item.alive && !item.removing) item.redraw();
-    },
-  });
+  // Kit header (24px-inset account metrics, 360 two-line utility tip) and measured footer + More modal.
+  return kitBars(ctx, { account, utilities, navOption: homeV2State.navOption, labelSize: H3,
+    ...(narrow ? {} : { width: 960 }), selected: homeV2State.panel, onSelect: key => {
+      if (key === 'create' || key === 'recordings') { homeV2State.panel = key; nav.go(`home-v2-${key}`, { panel: key }); }
+      else enter(nav, key);
+    } });
 }
 /** Redraw the persistent shared bars in place for the current panel, input and XR mode. */
 export function refreshHomeV2Bars(bars, { menu }) {
-  if (!moreOpen()) {
-    for (const t of more.muted) if (menu.hands.targets.includes(t)) t.disabled = false;
-    more.parts = []; more.muted = [];
-  }
   bars.update({ selected: homeV2State.panel, utilities: [{ id: 'mode', icon: modeIcon(menu) }] });
 }
 function build(ctx) {

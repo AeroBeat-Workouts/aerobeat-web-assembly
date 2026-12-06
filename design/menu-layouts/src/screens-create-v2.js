@@ -6,6 +6,7 @@
  * switches the mix off: false hides the source filter and every BeatSaver track. */
 export const ALLOW_BEATSAVER_MIX = true;
 import { coverRect, palette, panelSwitcher, isNarrow, narrowFramedScreens, rowBackground, rr, glyph, text, FONT,
+  checkbox, progressBar, arrowScrollList,
   TEXT_MIN, BODY, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
 import { cover, MUSIC } from './data.js';
 import { homeV2State } from './screens-home-v2.js';
@@ -114,6 +115,13 @@ function trackLines(g, W, t, title, detail) {
   if (badge) sourceBadge(g, W - 16, 6, 'right');
   fit(g, isBeatSaver(t) ? `${mappedBy(t)} · ${t.length ?? fmtTime(t.sec)}` : detail, 20, 63, TEXT_MIN, W - 40, { weight: 400, color: palette.mutedText });
 }
+/** Largest size <= start (floor TEXT_MIN) at which every bold label fits `room`: one shared kit labelSize. */
+let fitG = null;
+function labelSizeFor(labels, room, start = BODY) {
+  fitG ??= document.createElement('canvas').getContext('2d');
+  const fits = size => { fitG.font = `700 ${size}px ${FONT}`; return labels.every(l => fitG.measureText(String(l)).width <= room); };
+  let size = start; while (size > TEXT_MIN && !fits(size)) size--; return size;
+}
 let cancelEntry = null, uploadTimer = null;
 function stopEntry() { cancelEntry?.(); cancelEntry = null; }
 function stopUpload() { clearTimeout(uploadTimer); uploadTimer = null; }
@@ -121,12 +129,6 @@ function entry(ctx, { value, label, maxLength = 28, onChange, onEnd }) {
   stopEntry();
   cancelEntry = ctx.textEntry.requestQuery({ value, label, maxLength, onChange,
     onSubmit: () => { cancelEntry = null; onEnd?.(); }, onCancel: () => { cancelEntry = null; onEnd?.(); } });
-}
-/** Side-panel list: title only, three rows from y80, paging arrows on row 3. */
-function sideArrows(kit, name, x, top, offset, limit, onMove) {
-  const y = rowCentre(top, 3);
-  return [arrowBtn(kit, `${name}-up`, x - 50, y, 'up', () => onMove(-1), () => offset() <= 0),
-    arrowBtn(kit, `${name}-down`, x + 50, y, 'down', () => onMove(1), () => offset() >= limit())];
 }
 /** Centre-panel paging arrows in the heading's top-right corner. */
 function cornerArrows(kit, name, x, w, top, offset, limit, onMove) {
@@ -140,16 +142,15 @@ const RESERVE = 2 * TARGET_MIN + TARGET_GAP + 24;
 // ---- a) My playlists ---------------------------------------------------------------------------
 function playlistsList(ctx, x, w, views) {
   const { kit, menu } = ctx, s = createV2State, inner = w - SIZE.inner * 2;
-  const limit = () => Math.max(0, s.playlists.length - 3);
   const out = [panel(kit, 'create-playlists-list', x, BODY_TOP, w, H, (g, W) => heading(g, W, 'Your playlists'))];
-  const rows = [0, 1, 2].map(i => {
-    const at = () => s.playlists[s.listOffset + i];
-    return listRow(kit, `create-playlist-${i}`, x, rowCentre(BODY_TOP, i), inner, {
-      title: () => at()?.name ?? '', detail: () => at() ? minutes(at().songs) : '', selected: () => at()?.id === s.selected,
-      hidden: () => !at() }, () => { stopEntry(); s.selected = at().id; s.songOffset = 0; refresh(menu, views); });
-  });
-  const arrows = sideArrows(kit, 'create-playlists', x, BODY_TOP, () => s.listOffset, limit, d => { s.listOffset = Math.max(0, Math.min(limit(), s.listOffset + d)); refresh(menu, views); });
-  views.list = [...rows, ...arrows];
+  // Kit arrowScrollList: three native row slots from y80 with Up/Down paging on row 3.
+  const rows = () => s.playlists.map(p => ({ key: p.id, label: p.name }));
+  const list = arrowScrollList(ctx, { name: 'create-playlists', x, y: rowCentre(BODY_TOP, 0), w: inner, rows: rows(), visibleRows: 3,
+    offset: s.listOffset, selected: s.selected, labelSize: labelSizeFor(s.playlists.map(p => p.name), inner - 48),
+    onSelect: id => { stopEntry(); s.selected = id; s.songOffset = 0; refresh(menu, views); },
+    onMove: offset => { s.listOffset = offset; } });
+  list.rows[0].kitSync = () => { list.update({ rows: rows(), offset: s.listOffset, selected: s.selected }); };
+  views.list = list.parts;
   return [...out, ...views.list];
 }
 function playlistEditor(ctx, x, w, views) {
@@ -327,23 +328,22 @@ function uploadPanel(ctx, x, w, views) {
     u.file = FILES[u.file === FILES[0] ? 1 : 0]; if (u.phase !== 'idle') Object.assign(u, { phase: 'idle', progress: 0 });
     refresh(menu, views);
   }, { icon: 'music', state: () => ({ label: u.file ? `${u.file.name} · ${u.file.length} · ${u.file.size}` : 'Choose an audio file', disabled: busy() }) });
-  const rights = plate(kit, 'create-upload-rights', x, rowCentre(BODY_TOP, 1, CENTRE_FIRST), inner, TARGET_MIN, (g, W, Hh) => {
-    rowBackground(g, W, Hh);
-    rr(g, 20, Hh / 2 - 18, 36, 36, 8); g.strokeStyle = u.rights ? palette.highlight : palette.text; g.lineWidth = 3; g.stroke();
-    if (u.rights) glyph(g, 'check', 38, Hh / 2, 11, palette.highlight);
-    fit(g, 'I have the rights to upload this music', 76, Hh / 2 + BODY * 0.36, BODY, W - 96);
-  }, () => { u.rights = !u.rights; refresh(menu, views); }, { depth: 1.69 });
-  attach(menu, rights, { disabled: busy });
-  const status = plate(kit, 'create-upload-status', x, rowCentre(BODY_TOP, 2, CENTRE_FIRST), inner, TARGET_MIN, (g, W) => {
-    const [title, sub] = UPLOAD_COPY[u.phase] ?? UPLOAD_COPY.idle;
-    const pct = u.phase === 'uploading' ? ` ${Math.round(u.progress * 100)}%` : '';
-    fit(g, title + pct, 0, 30, BODY, W, { color: u.phase === 'failed' ? palette.heart ?? palette.text : u.phase === 'ready' ? palette.highlight : palette.text });
-    if (u.phase === 'uploading' || u.phase === 'processing') {
-      rr(g, 0, 44, W, 12, 6); g.fillStyle = palette.progressTrack; g.fill();
-      rr(g, 0, 44, Math.max(12, W * (u.phase === 'processing' ? 1 : u.progress)), 12, 6); g.fillStyle = palette.highlight; g.fill();
-    } else fit(g, sub, 0, 64, TEXT_MIN, W, { weight: 400, color: palette.mutedText });
-  });
-  const action = btn(kit, 'create-upload-action', x, rowCentre(BODY_TOP, 3, CENTRE_FIRST), inner, TARGET_MIN, 'Upload', () => {
+  // Kit checkbox (rights acknowledgement) and kit progressBar (upload status). Host owns the state.
+  const rights = checkbox(ctx, { name: 'create-upload-rights', x, y: rowCentre(BODY_TOP, 1, CENTRE_FIRST), w: inner,
+    label: 'I have the rights to upload this music', checked: u.rights, disabled: busy(),
+    labelSize: labelSizeFor(['I have the rights to upload this music'], inner - 96),
+    onChange: checked => { u.rights = checked; refresh(menu, views); } });
+  const statusCopy = () => {
+    const [label, hint] = UPLOAD_COPY[u.phase] ?? UPLOAD_COPY.idle;
+    return { label, hint, error: u.phase === 'failed', value: u.phase === 'uploading' ? u.progress : ['processing', 'ready'].includes(u.phase) ? 1 : 0 };
+  };
+  // The 130-tall bar fills the gap between the rights row and the action; its ink clears both.
+  const status = progressBar(ctx, { name: 'create-upload-status', x, y: rowCentre(BODY_TOP, 2, CENTRE_FIRST) + 2, w: inner, ...statusCopy(),
+    labelSize: labelSizeFor(Object.values(UPLOAD_COPY).map(([label]) => label), inner - 190) });
+  rights.part.kitSync = () => rights.update({ checked: u.rights, disabled: busy() });
+  status.part.kitSync = () => status.update(statusCopy());
+  // 4px lower than the row grid: the action keeps exactly 24px inner padding and clears the 130-tall bar.
+  const action = btn(kit, 'create-upload-action', x, rowCentre(BODY_TOP, 3, CENTRE_FIRST) + 4, inner, TARGET_MIN, 'Upload', () => {
     if (busy()) { stopUpload(); Object.assign(u, { phase: 'idle', progress: 0 }); }
     else if (u.phase === 'ready') Object.assign(u, { file: null, rights: false, phase: 'idle', progress: 0 });
     else { Object.assign(u, { phase: 'uploading', progress: 0 }); runUpload(menu, views); }
@@ -351,7 +351,7 @@ function uploadPanel(ctx, x, w, views) {
   }, { primary: true, state: () => ({
     label: busy() ? 'Cancel upload' : u.phase === 'ready' ? 'Upload another song' : u.phase === 'failed' ? 'Try again' : 'Upload',
     disabled: u.phase === 'idle' && !(u.file && u.rights) }) });
-  views.upload = [owner, file, rights, status, action];
+  views.upload = [owner, file, rights.part, status.part, action];
   return views.upload;
 }
 
@@ -406,7 +406,12 @@ function strikeInfo(ctx, x, w, views) {
 }
 
 // ---- Screen ------------------------------------------------------------------------------------
-function refresh(menu, views) { redrawAll(menu, Object.values(views).flat()); }
+function refresh(menu, views) {
+  const parts = Object.values(views).flat();
+  // Kit controls own their state sync; redraw the local v2-panels parts in place.
+  for (const it of parts) if (it?.kitSync && it.alive && !it.removing) it.kitSync();
+  redrawAll(menu, parts.filter(it => !it?.kitSync));
+}
 const PAGES = {
   playlists: [['list', playlistsList], ['edit', playlistEditor], ['preview', playlistPreview]],
   new: [['catalog', catalogFilters], ['songs', catalogResultsPanel], ['playlist', draftPanel]],

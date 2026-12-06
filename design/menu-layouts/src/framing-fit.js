@@ -11,7 +11,7 @@ import { isNarrow } from '@aerobeat/web-ui/menu-kit';
 export const FRAME_MARGIN = 24;
 /** Only parts on the menu plane count; world HUD plates (z -20) do not. */
 const MENU_DEPTH = 2.5;
-const OVERLAY = /^(demo-|premium-|v2-tooltip$|v2-more-|frame-prompt$|ob-celebrate$|ob-ready-celebrate$|hud-)/;
+const OVERLAY = /^(demo-|premium-|v2-tooltip$|v2-more($|-)|frame-prompt$|ob-celebrate$|ob-ready-celebrate$|hud-)/;
 const GAMEPLAY = new Set(['play']);
 
 /** Design-frame rectangles (including glass padding) of the parts that define the frame. */
