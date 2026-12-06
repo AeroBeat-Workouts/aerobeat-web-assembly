@@ -52,10 +52,13 @@ GUIDE_MASCULINE_SURFACE = ('Gently shade this PROVIDED view-specific silhouette 
                            'One continuous smooth neutral featureless surface, plain torso and abdomen, blank head, '
                            'without explicit anatomy detail or painted muscle lines. '
                            'Opaque matte light grey, soft even light on plain white; all extremities inside the provided margins.')
-CONCEPT_B_EDIT = ('Re-pose this exact depicted concept B character into a straight-on full-body horizontal-arm T-pose. '
-                  'Preserve this character identity, build, proportions, widths, muscle distribution, material style and look, '
-                  'with the same background. Straight arms sideways at shoulder height, elbows and wrists on one horizontal line. '
-                  'Straight parallel legs, all head, hands and feet inside the frame. No equipment.')
+CONCEPT_B_EDIT = ('Change only the pose of this exact depicted concept B character. '
+                  'Strict front-view T-pose: both upper arms and forearms completely straight sideways at shoulder height; '
+                  'shoulder joints, elbows, wrists and hands all on the same horizontal line. '
+                  'Legs straight vertically below hips, knees extended, feet parallel pointing forward, '
+                  'with a small hip-width gap; no wide stance or bent knees. '
+                  'Preserve the exact character identity, build, proportions, muscle widths and distribution, '
+                  'material style, cyan linework, look and background. All head, hands and feet inside the frame. No equipment.')
 DIRECTIONS = {
     'side': 'ROTATE this same mannequin exactly 90 degrees to face LEFT. Strict LEFT SIDE PROFILE: near and far shoulders overlap; torso and head edge-on. Arms remain in the world-space T-pose, pointing toward and away from the camera, foreshortened and overlapping in projection, not spread across the picture. ',
     'back': 'ROTATE this same mannequin exactly 180 degrees. Strict straight-on BACK view: back of head and back of torso visible, no chest or face. ',

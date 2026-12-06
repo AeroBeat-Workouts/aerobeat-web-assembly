@@ -1,4 +1,23 @@
-#010 original concept B edit, attempt1 — parent comparison pending
+#010 original concept B edit, attempt1 — inspected; pose rejected
+
+The Lead opened the actual image13:24 and rejected its sloped/bent arms and splayed legs as a strict T-pose. A read-only comparison worker independently reopened the original and this exact result. B's dark material, cyan segmentation, rounded musculature and lighting language are recognizable; the edit is much closer to B than the earlier flat guides. It is not a1:1 build claim.
+
+Observed widths divided by each image's own head width (original104px; edit145px):
+
+| Section | Original B | Edit010 | Actual-edit endpoints |
+|---|---:|---:|---|
+| Shoulder caps |2.817|3.186|(518,402)–(980,402),462px|
+| Lower torso |1.817|1.903|(613,550)–(889,550),276px|
+| Waist |1.375|1.469|(648,650)–(861,650),213px|
+| Hip transition |1.894|1.855|(623,805)–(892,805),269px|
+| Upper arms |.582–.587|.604–.626|left(478,427)–(500,515); right(1036,433)–(1015,518)|
+| Left forearm |.514–.572|.482|(300,463)–(311,532),69.87px|
+| Thighs |.989–1.064|.973–.979|left(577,951)–(716,980); right(807,979)–(945,950)|
+| Calves |.740–.788|.772–.786|left(550,1190)–(662,1190); right(860,1190)–(974,1190)|
+
+These are approximate manual outer-contour endpoints, excluding glow/interior seams, about±4px per endpoint/±8px per width. Edit head endpoints are(683,220)–(828,220). Source arms/thighs are bent and oblique; chosen torso/hip sections are approximate anatomical matches, not equal-row correspondence. The observed broader shoulder projection(~13%) and fuller waist(~7%), leaner forearm/thigh projection and close calf ratios are not proven volume changes. Raised-arm projection especially changes the shoulder-cap span. Do not label a passing numeric build match or approved starting point; the pose failure already prevents acceptance.
+
+The following preserves the original generation handoff.
 
 Actual `front.png`,1536square, SHA256 `0995cb86c544a39ec4ffc5a495ab436e6e568d85cb50384524d7202e58a6ebb8`. Worker opened full actual PNG and sent parent13:23:43 ET Dec6. OriginalBcyan contour/dark material/background and substantial rounded shoulder/arm/thigh/calf look restored, NOT a neutral authored silhouette. Front-facing, all head/hands/feet insideframe, equipmentabsent. BUT strictT/parallelleg constraint FAIL: arms slope down from shoulders to wrists/elbows mildlybent, legs wide/splayed and feetturnout. Pecs/nipples/navel retained under NEW human direction preserveBsurface/look; earlier neutral-surface gate no longer applied. Worker does not claim exactBwidths/identity, parent compares directly against original before success or nextattempt.
 
