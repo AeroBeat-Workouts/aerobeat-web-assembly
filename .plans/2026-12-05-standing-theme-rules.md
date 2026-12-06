@@ -1,11 +1,11 @@
 # Standing theme geometry and asset review rules
 
-Status: documentation/audit delivered in `cc68932d`; December 6 projected-text addendum delivered in `7cc2b275`. Chip shared-skill handoff is unconfirmed.
+Status: documentation/audit delivered in `cc68932d`; projected-text addendum delivered in `7cc2b275`. Chip reports shared skill-source publication `f21fe56c`; live convergence remains unverified.
 Owner: Lead92, reporting to Coordinator434. Original Bead: `aerobeat-web-assembly-6f7lq` (initial tracker `8bfly`, redirected). Addendum Bead: `aerobeat-web-assembly-ppyv8`.
 
 ## Current decision and next check
 
-C4's approved projected-text addition is published as `7cc2b2752253f80188c368dd1f78f69f3da778eb`, clean against upstream at01:16. The canonical rule and author/reviewer notes require theme/world text to meet TEXT_MIN25 design px, equivalent to1.0° apparent height, alongside contrast. Await changed consumer evidence and chip's shared-skill application; do not repeat passed docs checks. The chip pin request was accepted at its destination but timed out before a delivery response. It may have arrived. No blind retry. Shared-skill publication remains its owner's action. The dirty canonical assembly checkout remains untouched.
+C4's approved projected-text addition is published as `7cc2b2752253f80188c368dd1f78f69f3da778eb`, clean against upstream at01:16. The canonical rule and author/reviewer notes require theme/world text to meet TEXT_MIN25 design px, equivalent to1.0° apparent height, alongside contrast. Await changed consumer evidence; do not repeat passed docs checks. At01:22 chip session-e49afda9-57c8-4756-8a8e-61130c29c3e1 reported guidance pushed to shared main `f21fe56c9fe6e999da07a923e93501c536c91380`, referencing canonical `7cc2b275`. It reports content/diff checks,26 source tests, four guidance checks and remote SHA verification. This resolves the earlier uncertain source handoff without a retry. These are the owner's reported results, not independent Lead92 verification or live skill convergence. C4 was informed. The dirty canonical assembly checkout remains untouched.
 
 ## Goal and scope
 
