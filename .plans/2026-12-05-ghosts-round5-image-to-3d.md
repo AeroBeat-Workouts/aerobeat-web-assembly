@@ -1,6 +1,6 @@
 # Ghost R5 — image-to-3D body and engine review
 
-Status: approved bounded R5 route, relayed by C4 Dec5 18:42 ET. Derrick rejects R4's~83% fit. Owner Lead session-ac7c7ec8-461f-4036-a216-16f142311665; Coordinator pico/session-43415b9f-d800-4133-977e-393b093a76a8. Same goal and parent Bead aerobeat-web-assembly-ofpsj. Work in this detached runtime-candidate tree; do not switch branches or disturb other owners' work.
+Status: evaluation published and functional; body fit still fails. Continue measured physical cleanup, not another generation loop. Approved bounded R5 route, relayed by C4 Dec5 18:42 ET. Derrick rejects R4's~83% fit. Owner Lead session-ac7c7ec8-461f-4036-a216-16f142311665; Coordinator pico/session-43415b9f-d800-4133-977e-393b093a76a8. Same goal and parent Bead aerobeat-web-assembly-ofpsj. Work in this detached runtime-candidate tree; do not switch branches or disturb other owners' work.
 
 ## Delivery and next executable step
 
@@ -19,13 +19,23 @@ Produce one shared, rigged concept-B body in high/low polygon versions, score bo
 - Lead: turnaround/pilot integration, final rig/import verification, silhouette results and C4 reporting.
 - Ordinary worker: recover existing skeleton, exporter and low-poly budget; implement bounded rig/import support after the mesh is available.
 - Chip Spark Center (chip/session-0c20067c-e726-47ae-b07c-ffe81bedf425 and its Coordinator): installed pilot/shims, alpha-preserving/nvdiffrast-free export guidance and compatible GPU window. Reuse their work; no new installation or blanket license claim.
-- bsgen (pico/session-6364dc40-67fe-4170-9abf-f676429d7b6c): later review-page publication/index ownership. No public R5 mesh/artifact yet.
+- bsgen (pico/session-6364dc40-67fe-4170-9abf-f676429d7b6c): delivered009 review/index and actual installed3/3 checks. Owns future qualified evaluation updates; no010 update is requested.
 
 ## Preserved boundaries
 
 Retain EVERY R4/R5 trial, render, mask, overlay, score and partial. R4 best049 remains FAIL, never adopted; its four-image toggle is delivered. Keep all original recording/PB bytes/scores/strict identities, camera evidence-age/async guards, natural song-clock lag and grounded poses. No hosted audio/chart/recordings or fabricated first-run PB. Menu/theme/world/privacy and protected playable stay unchanged. Unqualified/restricted-path output stays internal evaluation. The approved nvdiffrast-free shape pipeline and bsgen evaluation review may proceed without another routine approval.
 
-## Current checkpoint — Dec5 21:47 ET
+## Current checkpoint — Dec5 22:30 ET
+
+**The public009 evaluation works; the body is not accepted.** Bsgen published the exact seven-file bundle and index card (895c7d3). Independent installed index/desktop/mobile checks pass3/3 (6440536), including24 style/detail/pose cases and zero browser errors. This Lead read the actual results and desktop/mobile screenshots. The page stays an evaluation, second on the21-card index after Quest40. Private recordings, playable/default and current CSP are unchanged. Native acceptance remains owned by this session: **4/26 required passes current;16/26 ever-proven**, not an estimate of code completion. Original body/Quest/human gates remain required.
+
+**010 is retained, not promoted.** The one physical hand/foot/muscle pass validates on both meshes and passes actual original-recording motion4/4 and engine UI5/5. All four unchanged silhouette tests still fail0.90: low Flow0.7652146219608077/Boxing0.7735789965646336; high0.7641022340809972/0.7734322092917145. Flow is worse than009; slightly better Boxing does not make the shared pair an improvement. Actual hand inspection still shows separated prongs, thick wrists and joint folds; high holes/speckles remain.009 remains the published candidate. The private010 bundle is not a publication request.
+
+**Next product slice:** worker3af checks whether the remaining calf/knee/thigh surface is materially displaced from the standard bone axes. Actual overlays suggest outward calf/thigh drift, but this is a hypothesis, not permission to center natural muscle volume blindly. Use the existing section diagnosis and saved real palettes. If demonstrated, make one011physical alignment correction from009, preserving accepted feet/floor, pelvis/head/arms, binds, weights and indices; otherwise return measured findings and the next smallest repair. No new generation, pose/camera/mask changes, scalar search or new fitting framework. Parent measures the result through the unchanged renderer.
+
+C010 run is cleanly stopped22:25, before22:30 deadline. Fresh independent check: current9PIDs all absent, unit inactive, no escaped profile/cgroup processes or ports; profiles/control endpoint gone. Local tunnel/HTTP server stopped and all jobs collected. C4 now grants standing future C0–7/8GiB/no-swap/single-browser windows coordinated with bsgen. B remains one CPU workload under its existing110GiB/no-swap and host102GiB-used/8GiB-available guards; no new model workload.
+
+### Previous checkpoint — Dec5 21:47 ET
 
 Source **a71958a0** is pushed and remote-verified. Exact seven-file009-orbitfix bundle was handed to bsgen/ho5a7 at21:27. [The R5 evaluation is now live](https://www.aerobeat-workouts.com/review/ghosts-r5/): publisher confirms all7 files/9,703,786bytes HTTP200 and exact manifest parity. The review index has21cards, R5second after higher-priority Quest40; every old card remains. Installed index/desktop/mobile controls/screenshots are still being checked, so installed success is NOT claimed. Their missing default Node was resolved by providing the existing `/home/derrick/aerobeat-menu-int/node/bin/node`; no installation was needed. Current native acceptance owner remains this Lead, exact build `ghosts-r5-rig009-sdk283d2da-uiC6djALsS`: **3/26 current required passes;15/26 ever-proven**, with both concept rows explicitly FAIL for009. This is not3/26 completion of just the new review; old runtime/Quest/human requirements remain required and are not relabelled current.
 

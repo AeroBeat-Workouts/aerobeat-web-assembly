@@ -1,0 +1,24 @@
+{
+  "checkedAt": "2026-12-06T03:25:57.267Z",
+  "unit": "aerobeat-ghosts-ofpsj-round4-r13.service",
+  "unitState": "inactive",
+  "knownPids": [
+    2778387,
+    2778399,
+    2778401,
+    2778403,
+    2778406,
+    2778407,
+    2778427,
+    2778430,
+    2778440
+  ],
+  "survivingKnown": [],
+  "escaped": [],
+  "listeners": [],
+  "ownProfilesAbsent": true,
+  "controlEndpointAbsent": true,
+  "softwareOnly": true,
+  "ownedGpuProcessesAbsent": true,
+  "retained": "Only own launcher and before/after/cleanup metadata; no running work, profiles or listeners."
+}

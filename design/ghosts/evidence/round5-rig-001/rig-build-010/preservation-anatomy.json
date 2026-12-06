@@ -1,0 +1,78 @@
+{
+  "high": {
+    "vertices": 75466,
+    "triangles": 150178,
+    "bytes": 5128272,
+    "canonicalBindsAndIBMsExact009": true,
+    "indicesChanged": 0,
+    "changedVertices": 30061,
+    "skinChangedVertices": 6609,
+    "nonArmSkinChangedVertices": 0,
+    "preservedPelvisCoreChangedVertices": 0,
+    "headNeckChangedVertices": 0,
+    "maxDisplacementWU": 0.2995637326559408,
+    "actualNativeFootLowestY": {
+      "flow": {
+        "6": 0.0018565064743386404,
+        "9": -0.0008122939012292125
+      },
+      "boxing": {
+        "6": 0.0020818200724346428,
+        "9": 0.0034192315499183765
+      }
+    },
+    "bodyPrimitives": 1,
+    "maps": 0
+  },
+  "low": {
+    "vertices": 2982,
+    "triangles": 5990,
+    "bytes": 172760,
+    "canonicalBindsAndIBMsExact009": true,
+    "indicesChanged": 0,
+    "changedVertices": 1200,
+    "skinChangedVertices": 315,
+    "nonArmSkinChangedVertices": 0,
+    "preservedPelvisCoreChangedVertices": 0,
+    "headNeckChangedVertices": 0,
+    "maxDisplacementWU": 0.2935099522502459,
+    "actualNativeFootLowestY": {
+      "flow": {
+        "6": 0.0029275644956767584,
+        "9": -0.00015264222494960726
+      },
+      "boxing": {
+        "6": 0.0023249101248644525,
+        "9": 0.0036712173330266957
+      }
+    },
+    "bodyPrimitives": 1,
+    "maps": 0
+  },
+  "footSections": {
+    "left": {
+      "ankleXZ": [
+        -0.2003797599234518,
+        0.005284552525792016
+      ],
+      "kneeXZ": [
+        -0.200383398622254,
+        -0.0035526121386498227
+      ],
+      "soleYawDegrees": 0.4439344282192311,
+      "ankleProxyError": 0.005298180159008835
+    },
+    "right": {
+      "ankleXZ": [
+        0.19920269522206993,
+        0.003961818914627936
+      ],
+      "kneeXZ": [
+        0.20028201215916627,
+        -0.0029522644903473088
+      ],
+      "soleYawDegrees": -0.4109566011575105,
+      "ankleProxyError": 0.004041250304202129
+    }
+  }
+}

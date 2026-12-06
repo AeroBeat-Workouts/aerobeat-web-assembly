@@ -1,0 +1,287 @@
+{
+  "source_blend": "/w/ghosts-r5-001/rig-build-009/rig.blend",
+  "native_palette_source": "/w/ghosts-r5-001/after009.json",
+  "method": "one physical sculpt: closed grip, shorter forefoot, localized muscle bellies, bounded arm-join relaxation",
+  "high_sculpt": {
+    "operations": {
+      "forefoot": 5513,
+      "calf_belly": 3630,
+      "adductor_belly": 2442,
+      "closed_grip": 10951
+    },
+    "relaxed_arm_join_vertices": 7794,
+    "maximum_displacement_wu": 0.2995637335448452,
+    "changed_vertices": 30061
+  },
+  "high": {
+    "file": "high.glb",
+    "bytes": 5128272,
+    "vertices": 75466,
+    "triangles": 150178,
+    "bounds": [
+      [
+        -0.800089955329895,
+        -0.22052541375160217,
+        -0.37037044763565063
+      ],
+      [
+        0.8601402640342712,
+        3.1999473571777344,
+        0.2977631092071533
+      ]
+    ]
+  },
+  "high_rest_previews": {
+    "bounds": [
+      [
+        -0.800089955329895,
+        -0.22052541375160217,
+        -0.37037044763565063
+      ],
+      [
+        0.8601402640342712,
+        3.1999473571777344,
+        0.2977631092071533
+      ]
+    ],
+    "extent": [
+      1.6602302193641663,
+      3.4204727709293365,
+      0.668133556842804
+    ],
+    "provisional_up_axis": 1,
+    "vertices": 75466,
+    "triangles": 150019,
+    "cameras": [
+      {
+        "image": "high-00.png",
+        "position": [
+          0.03002515435218811,
+          1.90016770362854,
+          8.514878273010254
+        ],
+        "azimuth_degrees": 0
+      },
+      {
+        "image": "high-01.png",
+        "position": [
+          6.076623439788818,
+          1.90016770362854,
+          6.0102949142456055
+        ],
+        "azimuth_degrees": 45
+      },
+      {
+        "image": "high-02.png",
+        "position": [
+          8.581207275390625,
+          1.90016770362854,
+          -0.03630366921424866
+        ],
+        "azimuth_degrees": 90
+      },
+      {
+        "image": "high-03.png",
+        "position": [
+          6.076623439788818,
+          1.90016770362854,
+          -6.082901954650879
+        ],
+        "azimuth_degrees": 135
+      },
+      {
+        "image": "high-04.png",
+        "position": [
+          0.03002515435218811,
+          1.90016770362854,
+          -8.587485313415527
+        ],
+        "azimuth_degrees": 180
+      },
+      {
+        "image": "high-05.png",
+        "position": [
+          -6.016573429107666,
+          1.90016770362854,
+          -6.082901954650879
+        ],
+        "azimuth_degrees": 225
+      },
+      {
+        "image": "high-06.png",
+        "position": [
+          -8.521156311035156,
+          1.90016770362854,
+          -0.03630366921424866
+        ],
+        "azimuth_degrees": 270
+      },
+      {
+        "image": "high-07.png",
+        "position": [
+          -6.016573429107666,
+          1.90016770362854,
+          6.0102949142456055
+        ],
+        "azimuth_degrees": 315
+      }
+    ]
+  },
+  "low_sculpt": {
+    "operations": {
+      "forefoot": 197,
+      "calf_belly": 124,
+      "adductor_belly": 85,
+      "closed_grip": 482
+    },
+    "relaxed_arm_join_vertices": 322,
+    "maximum_displacement_wu": 0.29350994865946217,
+    "changed_vertices": 1200
+  },
+  "low": {
+    "file": "low.glb",
+    "bytes": 172760,
+    "vertices": 2982,
+    "triangles": 5990,
+    "bounds": [
+      [
+        -0.798185408115387,
+        -0.21996155381202698,
+        -0.36974361538887024
+      ],
+      [
+        0.8574391603469849,
+        3.1999709606170654,
+        0.2978839874267578
+      ]
+    ]
+  },
+  "low_rest_previews": {
+    "bounds": [
+      [
+        -0.798185408115387,
+        -0.21996155381202698,
+        -0.36974361538887024
+      ],
+      [
+        0.8574391603469849,
+        3.1999709606170654,
+        0.2978839874267578
+      ]
+    ],
+    "extent": [
+      1.6556245684623718,
+      3.4199325144290924,
+      0.667627602815628
+    ],
+    "provisional_up_axis": 1,
+    "vertices": 2982,
+    "triangles": 5990,
+    "cameras": [
+      {
+        "image": "low-00.png",
+        "position": [
+          0.02962687611579895,
+          1.9003965854644775,
+          8.513901710510254
+        ],
+        "azimuth_degrees": 0
+      },
+      {
+        "image": "low-01.png",
+        "position": [
+          6.075270652770996,
+          1.9003965854644775,
+          6.009714126586914
+        ],
+        "azimuth_degrees": 45
+      },
+      {
+        "image": "low-02.png",
+        "position": [
+          8.579458236694336,
+          1.9003965854644775,
+          -0.03592981398105621
+        ],
+        "azimuth_degrees": 90
+      },
+      {
+        "image": "low-03.png",
+        "position": [
+          6.075270652770996,
+          1.9003965854644775,
+          -6.081573486328125
+        ],
+        "azimuth_degrees": 135
+      },
+      {
+        "image": "low-04.png",
+        "position": [
+          0.02962687611579895,
+          1.9003965854644775,
+          -8.585761070251465
+        ],
+        "azimuth_degrees": 180
+      },
+      {
+        "image": "low-05.png",
+        "position": [
+          -6.016016960144043,
+          1.9003965854644775,
+          -6.081573486328125
+        ],
+        "azimuth_degrees": 225
+      },
+      {
+        "image": "low-06.png",
+        "position": [
+          -8.520204544067383,
+          1.9003965854644775,
+          -0.03592981398105621
+        ],
+        "azimuth_degrees": 270
+      },
+      {
+        "image": "low-07.png",
+        "position": [
+          -6.016016960144043,
+          1.9003965854644775,
+          6.009714126586914
+        ],
+        "azimuth_degrees": 315
+      }
+    ]
+  },
+  "posed_camera": {
+    "front": [
+      0,
+      1.65,
+      -7
+    ],
+    "side": [
+      7,
+      1.65,
+      0
+    ],
+    "target": [
+      0,
+      1.65,
+      0
+    ],
+    "vertical_fov_degrees": 30,
+    "resolution": [
+      1024,
+      1024
+    ]
+  },
+  "posed_previews": [
+    "high-flow-front.png",
+    "high-flow-side.png",
+    "high-boxing-front.png",
+    "high-boxing-side.png",
+    "low-flow-front.png",
+    "low-flow-side.png",
+    "low-boxing-front.png",
+    "low-boxing-side.png"
+  ]
+}

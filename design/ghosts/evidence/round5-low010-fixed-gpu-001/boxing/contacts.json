@@ -1,0 +1,7 @@
+{
+  "tested_pairs": "forearm/hand joints11,12,14,15 versus torso/hips2,3; adjacent faces excluded",
+  "findings": [],
+  "no_detected_unintended_contacts": true,
+  "limitations": "Torso partition ray containment is diagnostic; seam/open-part ambiguity requires visual review. Shoulder attachments/leg-pelvis joins are intentionally not forbidden pairs.",
+  "scope": "CPU3D diagnostic of actual uploaded production mesh/palette, not binding image acceptance"
+}
