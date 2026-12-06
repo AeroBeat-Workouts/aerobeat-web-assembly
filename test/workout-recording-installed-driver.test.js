@@ -11,7 +11,11 @@ function between(start, end) {
   assert.ok(a >= 0 && b > a, `actual helper boundary: ${start}`);
   return source.slice(a, b);
 }
-const failure = vm.runInNewContext(`(${between('function failure(', 'function remaining()')})`);
+function projectFailure(step, error, stage = 'native-workout-2') {
+  const context = vm.createContext({ selectedStep: step });
+  return vm.runInContext(`(() => { ${between('const SAFE_STEPS =', 'function remaining()')}
+    step = selectedStep; return failure; })()`, context)(stage, error);
+}
 
 test('frozen static handler uses supplied root/loopback port, MIME and private-video CSP without API relay', async () => {
   let handler, listening; const reads = [];
@@ -46,19 +50,33 @@ test('frozen static handler uses supplied root/loopback port, MIME and private-v
   assert.equal(reads.length, before, 'no API proxy or outside-root file read');
 });
 
-test('error projection excludes messages, stacks, response bodies and capabilities', () => {
-  const secret = 'private-token-or-signed-url';
-  const result = failure('native-setup', { name: 'AssertionError', message: secret, stack: secret,
-    response: { token: secret }, actual: secret, expected: secret });
-  assert.deepEqual(JSON.parse(JSON.stringify(result)), { stage: 'native-setup', status: 'failed', errorType: 'AssertionError' });
-  assert.ok(!JSON.stringify(result).includes(secret));
-  assert.equal(failure('setup', { name: `Error:${secret}` }).errorType, 'operation_failed');
+test('error projection retains only stage/status/type and an allowlisted global operation', () => {
+  const secret = 'https://private.invalid/video?token=private-token';
+  const error = { name: 'AssertionError', message: secret, stack: secret, src: secret, url: secret,
+    headers: { authorization: secret }, body: secret, response: { token: secret }, actual: secret, expected: secret,
+    step: secret, safeHttp: { method: 'GET', path: secret, status: 404, expected: 200 } };
+  for (const step of ['job-inventory-own', 'job-inventory-ledger', 'job-inventory-participants',
+    'cleanup-provider-jobs', 'cleanup-ledger', 'cleanup-owned-state', 'settlement-own', 'settlement-ledger',
+    'native-media-read', 'playback-ready', 'playback-get', 'playback-pause']) {
+    const result = projectFailure(step, error);
+    assert.deepEqual(JSON.parse(JSON.stringify(result)),
+      { stage: 'native-workout-2', status: 'failed', errorType: 'AssertionError', step });
+    assert.ok(!JSON.stringify(result).includes(secret));
+  }
+  assert.equal(projectFailure('preflight', { name: `Error:${secret}` }).errorType, 'operation_failed');
 });
 
-test('safe HTTP diagnostics preserve route/status without raw responses', () => {
-  const safeHttp = { method: 'GET', path: '/v1/workout-recordings/owned', status: 404, expected: 200 };
-  assert.deepEqual(JSON.parse(JSON.stringify(failure('save', { name: 'ApiStatusError', safeHttp, message: 'secret' }))),
-    { stage: 'save', status: 'failed', errorType: 'ApiStatusError', http: safeHttp });
+test('HTTP errors drop even safeHttp objects and hostile global operation labels', () => {
+  const secret = 'https://private.invalid/credential';
+  const error = { name: 'ApiStatusError', safeHttp: { method: 'GET', path: secret, status: 404, expected: 200 },
+    message: secret, stack: secret, src: secret, url: secret, headers: { authorization: secret }, body: secret,
+    response: { headers: secret, body: secret }, step: 'playback-get' };
+  for (const step of [secret, 'playback-get?token=secret', 'unknown-operation', undefined]) {
+    assert.deepEqual(JSON.parse(JSON.stringify(projectFailure(step, error, 'save'))),
+      { stage: 'save', status: 'failed', errorType: 'ApiStatusError' });
+  }
+  assert.deepEqual(JSON.parse(JSON.stringify(projectFailure('playback-get', error, 'save'))),
+    { stage: 'save', status: 'failed', errorType: 'ApiStatusError', step: 'playback-get' });
 });
 
 test('cleanup discovery paginates the repaired 100-result inventory and retains only owned cleanup jobs', async () => {
@@ -83,6 +101,64 @@ test('cleanup discovery paginates the repaired 100-result inventory and retains 
   assert.equal(lists[0].filters[0].values[0], '123');
 });
 
+// Evaluate only these actual declarations with in-memory dependencies, never the runner entry point.
+function inventoryFixture(kind) {
+  const actor = { id: 'owned' }, jobs = new Map(), sessions = new Set();
+  const proof = { pendingSubmissionSeen: { analysis: false, finalize: false } };
+  const pendingDevice = kind === 'finalize' ? { cloudFinalization: { name: 'submitting' } } : {};
+  const own = { sessions: { session: { devices: {
+    pending: pendingDevice,
+    known: { cloudFinalization: { id: 'known-finalize' } }
+  } } } };
+  const ledger = { analysisAdmission: { jobs: {
+    'session:known': { providerId: 'known-analysis', status: 'finished' },
+    ...(kind === 'analysis' ? { 'session:pending': { providerName: 'submitting', status: 'finished' } } : {})
+  } }, recordingCloudPending: {} };
+  const context = vm.createContext({ jobs, sessions, proof, step: 'preflight', store: { async read(id) { return id === 'project' ? ledger : own; } },
+    PROJECT: 'project', jobKey: (_a, id, device) => `${id}:${device}`,
+    terminal: status => ['SUCCEEDED', 'FAILED'].includes(status), describe: async () => ({ status: 'SUCCEEDED' }) });
+  vm.runInContext(`${between('async function observeJobs(', 'async function discoverCleanupJobs(')}
+    ${between('async function reconciled(', 'async function assertOwnedAccountAbsent(')}`, context);
+  return { actor, jobs, sessions, proof, context, resolveSubmission() {
+    if (kind === 'analysis') ledger.analysisAdmission.jobs['session:pending'].providerId = 'new-analysis';
+    else pendingDevice.cloudFinalization.id = 'new-finalize';
+  } };
+}
+
+for (const kind of ['analysis', 'finalize']) {
+  test(`actual inventory tolerates pending ${kind}, collects known jobs and observes the later ID`, async () => {
+    const fixture = inventoryFixture(kind);
+    const { actor, context, jobs, sessions, proof } = fixture;
+    assert.equal(await context.observeJobs(actor), true);
+    assert.deepEqual([...jobs.keys()].sort(), ['known-analysis', 'known-finalize']);
+    for (const [id, job] of jobs) assert.deepEqual(JSON.parse(JSON.stringify(job)), {
+      kind: id === 'known-analysis' ? 'analyze' : 'finalize', athleteId: 'owned', sessionId: 'session', deviceId: 'known'
+    });
+    assert.equal(proof.pendingSubmissionSeen[kind === 'analysis' ? 'finalize' : 'analysis'], false);
+    assert.deepEqual([...sessions], ['session']);
+    assert.deepEqual([...actor.sessionIds], ['session']);
+    assert.equal(proof.pendingSubmissionSeen[kind], true);
+    fixture.resolveSubmission();
+    assert.equal(await context.observeJobs(actor), false);
+    assert.ok(jobs.has(kind === 'analysis' ? 'new-analysis' : 'new-finalize'));
+    assert.equal(proof.pendingSubmissionSeen[kind], true, 'pending observation remains in proof');
+  });
+
+  test(`actual reconciliation holds cleanup for pending ${kind} despite terminal jobs and settled reservations`, async () => {
+    const fixture = inventoryFixture(kind);
+    assert.equal(await fixture.context.reconciled(fixture.actor), false);
+    fixture.resolveSubmission();
+    assert.equal(await fixture.context.reconciled(fixture.actor), true);
+  });
+}
+
+test('actual inventory returns false without an actor ID or store', async () => {
+  const fixture = inventoryFixture('analysis');
+  assert.equal(await fixture.context.observeJobs({}), false);
+  vm.runInContext('store = undefined', fixture.context);
+  assert.equal(await fixture.context.observeJobs(fixture.actor), false);
+});
+
 test('reconciliation does not erase an account with a running provider or unsettled reservation', async () => {
   const jobs = new Map([['job', { athleteId: 'owned' }]]);
   let status = 'RUNNING', admissionStatus = 'reserved', pending = false;
@@ -102,6 +178,69 @@ test('reconciliation does not erase an account with a running provider or unsett
   assert.equal(await reconciled({ id: 'owned' }), false);
   pending = false;
   assert.equal(await reconciled({ id: 'owned' }), true);
+});
+
+test('actual slots/full settlement and UI branches preserve media gates and honest missing-analysis proof', async () => {
+  const camera = { role: 'front', kind: 'player', finalized: true, videoKey: 'owned-video' };
+  const session = { committed: true, devices: { front: camera } }, ledger = {};
+  const ui = { frontAvailable: true, sideAvailable: false, busy: false, state: 'processing', slots: [{ id: 'session' }] };
+  const context = vm.createContext({ slotsOnly: true, step: 'preflight', owner: { id: 'owned' }, id: 'session',
+    PROJECT: 'project', saved: ['session'], pending: true, session, camera,
+    store: { async read(id) { return id === 'project' ? ledger : { sessions: { session } }; } },
+    jobKey: () => 'key', until: async (_label, fn) => fn(), window: { __integration: { workoutRecording: ui } } });
+  vm.runInContext(`observeJobs = async () => pending; page = { evaluate: (fn, arg) => fn(arg) };
+    settle = async () => { return ${between("await until(slotsOnly ? 'durable-finalized-video'", "step = 'durable-media-read'").trim()} };
+    ready = async () => { return ${between("await until('real-feedback-front-and-library-slots'", "step = 'ui-read'").trim()} };`, context);
+  for (const admission of [undefined, { status: 'reserved' }]) {
+    ledger.analysisAdmission = { jobs: { key: admission } };
+    assert.equal(await context.settle(), true, 'slots passes absent/pending analysis with durable media');
+  }
+  for (const field of ['committed', 'finalized', 'videoKey']) {
+    const target = field === 'committed' ? session : camera, prior = target[field]; target[field] = false;
+    assert.equal(await context.settle(), false, `slots requires ${field}`); target[field] = prior;
+  }
+  assert.equal(await context.ready(), true, 'slots allows processing with available front media');
+  context.slotsOnly = false;
+  assert.equal(await context.settle(), false, 'full holds pending submission');
+  context.pending = false;
+  assert.ok(!await context.settle(), 'full holds incomplete analysis');
+  camera.analysisCompleted = true;
+  assert.equal(await context.settle(), false, 'full holds reserved admission');
+  ledger.analysisAdmission.jobs.key.status = 'finished'; assert.equal(await context.settle(), true);
+  assert.equal(await context.ready(), false, 'full holds processing UI');
+  ui.state = 'ready'; assert.equal(await context.ready(), true);
+  ui.frontAvailable = false;
+  for (const mode of [true, false]) { context.slotsOnly = mode; assert.equal(await context.ready(), false); }
+  Object.assign(context, { slotsOnly: true, proof: { sessions: [] }, deviceId: 'front', media: {}, playback: {}, ui: {},
+    feedback: {}, admission: undefined, aj: undefined, fj: { jobId: 'finalize' } });
+  camera.analysisCompleted = false;
+  vm.runInContext(between('proof.sessions.push({ id, deviceId, state:', 'check(slotsOnly ?'), context);
+  const recorded = JSON.parse(JSON.stringify(context.proof.sessions[0]));
+  assert.deepEqual(recorded.analysis, { required: false, completed: false, status: 'not_reported', version: null,
+    views: [], observations: 0, admissionStatus: 'not_observed', providerStatus: 'not_observed' });
+  assert.equal(recorded.analysisJobId, null); assert.equal(recorded.finalizeJobId, 'finalize');
+});
+
+test('actual endNative uses REC for all four slots workouts and pause/quit for the first full workout', async () => {
+  const selected = [], clicks = [], routes = []; let worlds = 0;
+  const canvas = { width: 100, height: 100, getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }) };
+  const target = { name: 'workout-recording-status#end', entity: { enabled: true, getPosition: () => ({}) } };
+  const context = vm.createContext({ slotsOnly: true, step: 'preflight', assert, clicks,
+    select: async name => selected.push(name), until: async (_label, fn) => assert.equal(await fn(), true),
+    route: async name => routes.push(name), sameWorld: async () => { worlds++; },
+    window: { __integration: {
+      menu: { hands: { targets: [target], targetsOnScreen: () => ({ [target.name]: { left: 0, top: 0, right: 100, bottom: 100 } }) },
+        app: { graphicsDevice: { canvas } }, context: { camera: { camera: { worldToScreen: () => ({ x: 25, y: 50 }) } } } },
+      game: { graph: { gameplay: { getSnapshot: () => ({ session: { state: 'paused_manual' } }) } } }
+    } } });
+  vm.runInContext('page = { evaluate: fn => fn(), mouse: { click: async (x, y) => clicks.push([x, y]) } };', context);
+  const end = vm.runInContext(`(${between('async function endNative(', 'async function save(')})`, context);
+  for (let index = 0; index < 4; index++) await end(index);
+  assert.deepEqual(JSON.parse(JSON.stringify(clicks)), [[25, 50], [25, 50], [25, 50], [25, 50]]);
+  assert.deepEqual(selected, []);
+  context.slotsOnly = false; await end(0);
+  assert.deepEqual(selected, ['hud-pause', 'pause-quit']); assert.equal(clicks.length, 4);
+  assert.deepEqual(routes, Array(5).fill('workout-feedback')); assert.equal(worlds, 5);
 });
 
 test('passive recorder observer forwards constructor and counts native events without replacing methods', () => {

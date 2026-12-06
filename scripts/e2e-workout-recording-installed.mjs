@@ -33,9 +33,10 @@ const vendorRequire = createRequire(join(vendor, 'package.json'));
 const argv = process.argv.slice(2);
 function option(name) { const at = argv.indexOf(name); return at < 0 ? undefined : argv[at + 1]; }
 const url = option('--url') ?? 'http://localhost:5173/review/integration/';
+const slotsOnly = argv.includes('--slots-only'); // Approved library-only case; automatic analysis is not disabled.
 let validArgs = true;
 for (let i = 0; i < argv.length; i++) {
-  if (argv[i] === '--run') continue;
+  if (['--run', '--slots-only'].includes(argv[i])) continue;
   if (['--url', '--out'].includes(argv[i]) && argv[i + 1] && !argv[i + 1].startsWith('--')) { i++; continue; }
   validArgs = false;
 }
@@ -51,8 +52,8 @@ const out = resolve(option('--out'));
 const run = `recording-form-${Date.now()}-${randomBytes(6).toString('hex')}`;
 const began = Date.now(), workDeadline = began + 1000000, cleanupDeadline = began + 1480000;
 const actors = [], sessions = new Set(), jobs = new Map();
-const proof = { level: 'installed', run, expectedCodeSha256: SHA, checks: [], screenshots: [],
-  sessions: [], jobs: [], cleanup: {}, status: 'running',
+const proof = { level: 'installed', run, mode: slotsOnly ? 'slots-only' : 'full', expectedCodeSha256: SHA, checks: [], screenshots: [],
+  sessions: [], jobs: [], cleanup: {}, status: 'running', pendingSubmissionSeen: { analysis: false, finalize: false },
   limits: ['Short early-ended native workouts, not a new full-duration benchmark.',
     'No purchase/physical-camera/medical or pixel-golden claim.'] };
 let stage = 'preflight', store, env, beforeLedger, flagsBefore, doc, cognito, batch, s3, athletes;
@@ -64,11 +65,21 @@ const check = name => { proof.checks.push(name); console.log(`PASS ${name}`); };
 const hash = v => createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const jobKey = (a, id, device) => hash([a.id, id, device]);
 const terminal = status => ['SUCCEEDED', 'FAILED'].includes(status);
+// Fixed operation names only; retain no error messages/stacks, URLs, headers or bodies.
+const SAFE_STEPS = new Set(['preflight', 'native-session', 'native-end', 'finalize-response',
+  'job-inventory-own', 'job-inventory-ledger', 'job-inventory-participants',
+  'settlement-own', 'settlement-ledger', 'durable-media-read', 'analysis-ledger-read',
+  'finalize-provider', 'analysis-provider', 'feedback-get', 'feedback-check',
+  'foreign-feedback', 'foreign-playback', 'missing-side', 'slot-list', 'oldest-before-finalize',
+  'ui-refresh', 'ui-ready', 'ui-read', 'native-media-read', 'same-world', 'snapshot',
+  'playback-id', 'playback-select', 'playback-ready', 'playback-get', 'playback-pause',
+  'library-slots', 'owner-delete', 'cleanup-reconcile', 'cleanup-provider-jobs',
+  'cleanup-ledger', 'cleanup-owned-state', 'cleanup-pending', 'cleanup-account', 'cleanup-media']);
+let step = 'preflight';
 function failure(where, error) {
-  // Never serialize SDK/Playwright/fetch/assert messages, stacks or raw responses.
   return { stage: where, status: 'failed',
     errorType: /^[A-Za-z][A-Za-z0-9]{0,63}$/.test(error?.name ?? '') ? error.name : 'operation_failed',
-    ...(error?.safeHttp ? { http: error.safeHttp } : {}) };
+    ...(SAFE_STEPS.has(step) ? { step } : {}) };
 }
 function remaining() {
   if (stopping && !cleaning) throw new Error('Graceful interruption');
@@ -149,18 +160,24 @@ async function make(kind) {
   return a;
 }
 async function observeJobs(a) {
-  if (!a.id || !store) return;
-  const own = await store.read(a.id), ledger = (await store.read(PROJECT)).analysisAdmission;
+  if (!a.id || !store) return false;
+  step = 'job-inventory-own'; const own = await store.read(a.id);
+  step = 'job-inventory-ledger'; const ledger = (await store.read(PROJECT)).analysisAdmission;
+  step = 'job-inventory-participants';
+  let pending = false;
   for (const [id, session] of Object.entries(own.sessions)) {
     sessions.add(id); a.sessionIds ??= new Set(); a.sessionIds.add(id);
     for (const [deviceId, device] of Object.entries(session.devices ?? {})) {
       if (device.cloudFinalization?.id) jobs.set(device.cloudFinalization.id, { kind: 'finalize', athleteId: a.id, sessionId: id, deviceId });
       const admitted = ledger?.jobs?.[jobKey(a, id, deviceId)];
       if (admitted?.providerId) jobs.set(admitted.providerId, { kind: 'analyze', athleteId: a.id, sessionId: id, deviceId });
-      if (admitted && !admitted.providerId) throw new Error('Owned uncertain analysis submission remains held');
-      if (device.cloudFinalization && !device.cloudFinalization.id) throw new Error('Owned uncertain finalization remains held');
+      // Normal submission also persists a reservation/name before its provider ID.
+      // Keep inventorying known jobs; never erase a pending or uncertain submission.
+      if (admitted && !admitted.providerId) { pending = true; proof.pendingSubmissionSeen.analysis = true; }
+      if (device.cloudFinalization && !device.cloudFinalization.id) { pending = true; proof.pendingSubmissionSeen.finalize = true; }
     }
   }
+  return pending;
 }
 async function discoverCleanupJobs(a) {
   let cursor;
@@ -203,12 +220,15 @@ async function describe(id, expected) {
   jobs.set(id, { ...expected, status: j.status }); return j;
 }
 async function reconciled(a) {
-  await observeJobs(a);
+  if (await observeJobs(a)) return false;
+  step = 'cleanup-provider-jobs';
   for (const [id, expected] of jobs) if (expected.athleteId === a.id && !terminal((await describe(id, expected)).status)) return false;
-  const ledger = (await store.read(PROJECT)).analysisAdmission, own = await store.read(a.id);
+  step = 'cleanup-ledger'; const ledger = (await store.read(PROJECT)).analysisAdmission;
+  step = 'cleanup-owned-state'; const own = await store.read(a.id);
   for (const [id, session] of Object.entries(own.sessions)) for (const deviceId of Object.keys(session.devices ?? {})) {
     const admission = ledger?.jobs?.[jobKey(a, id, deviceId)]; if (admission && admission.status !== 'finished') return false;
   }
+  step = 'cleanup-pending';
   return !Object.values((await store.read(PROJECT)).recordingCloudPending ?? {}).some(p => p.athleteId === a.id);
 }
 async function assertOwnedAccountAbsent(a) {
@@ -251,10 +271,12 @@ async function cleanup() {
   } catch (error) { a.recoveryFailed = true; errors.push(failure(`owned-id-recovery-${a.kind}`, error)); }
   for (const a of actors.filter(a => a.id)) try {
     // Never erase identifiers/media while a provider submission or reservation is unresolved.
-    await until('owned-jobs-terminal-and-settled', () => reconciled(a));
+    step = 'cleanup-reconcile'; await until('owned-jobs-terminal-and-settled', () => reconciled(a));
+    step = 'cleanup-owned-state';
     const ownSessionIds = [...new Set([...Object.keys((await store.read(a.id)).sessions), ...(a.sessionIds ?? [])])];
     // Use the real account deletion on success AND on failures, not trusted row erasure as proof.
-    if (!a.apiDeleted) await deleteOwnAccount(a);
+    step = 'cleanup-account'; if (!a.apiDeleted) await deleteOwnAccount(a);
+    step = 'cleanup-media';
     await until('owned-late-put-cleanup', async () => (await store.read(a.id)).cleanup.length === 0, 600000);
     await until('owned-scheduled-cleanup-reconciled', async () => {
       const schedules = await ownedSchedules(a);
@@ -377,14 +399,17 @@ async function sameWorld() {
   }, world));
 }
 async function nativePlayback(id) {
+  step = 'playback-id';
   assert.equal(await page.evaluate(() => window.__integration.workoutRecording.recordingId), id);
-  await select('recording-front');
+  step = 'playback-select'; await select('recording-front');
+  step = 'playback-ready';
   await until('native-private-video-ready-playing', () => page.evaluate(() => {
     const x = window.__integration, root = x.menu.app.root.findByName('workout-private-video');
     const video = root?.render?.meshInstances?.[0]?.material?.emissiveMap?.getSource?.();
     return Boolean(x.workoutRecording.playback && video && !video.srcObject && video.readyState >= 2 &&
       video.videoWidth > 0 && !video.paused && video.currentTime > .1);
   }), 30000, 200);
+  step = 'playback-get';
   const result = await page.evaluate(async () => {
     const root = window.__integration.menu.app.root.findByName('workout-private-video');
     const video = root.render.meshInstances[0].material.emissiveMap.getSource();
@@ -394,11 +419,12 @@ async function nativePlayback(id) {
       readyState: video.readyState, currentTime: video.currentTime };
   });
   assert.equal(result.status, 200); assert.ok(result.bytes > 0);
-  await select('recording-video-pause');
+  step = 'playback-pause'; await select('recording-video-pause');
   return result;
 }
 async function endNative(index) {
-  if (index === 0) {
+  step = 'native-end';
+  if (!slotsOnly && index === 0) {
     await select('hud-pause');
     await until('actual-paused-player', () => page.evaluate(() => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'), 10000, 200);
     await select('pause-quit');
@@ -417,7 +443,7 @@ async function endNative(index) {
   await route('workout-feedback'); await sameWorld();
 }
 async function save(owner, foreign, index, saved) {
-  stage = `native-workout-${index + 1}`; console.log(`START native-workout-${index + 1}`);
+  stage = `native-workout-${index + 1}`; step = 'native-session'; console.log(`START native-workout-${index + 1}`);
   if (index) { await select('recording-back'); await openForm(); }
   await select('recording-enable');
   await until('explicit-consent-armed-not-started', () => page.evaluate(index => {
@@ -445,7 +471,7 @@ async function save(owner, foreign, index, saved) {
     const id = await page.evaluate(() => window.__integration.workoutRecording.recordingId);
     assert.ok(typeof id === 'string' && id && !sessions.has(id));
     sessions.add(id); owner.sessionIds ??= new Set(); owner.sessionIds.add(id);
-    if (!index) {
+    if (!slotsOnly && !index) {
       await until('genuine-CV-calibration-playing', () => page.evaluate(() => {
         const g = window.__integration.game.graph;
         return g.cv.getStatus().poseFrameCount > 3 && g.gameplay.getSnapshot().session?.state === 'playing';
@@ -454,6 +480,7 @@ async function save(owner, foreign, index, saved) {
       assert.equal(await page.evaluate(() => window.__integration.game.graph.gameplay.getSnapshot().session?.state), 'playing');
     } else await hold(4000);
     if (index === 3) {
+      step = 'oldest-before-finalize';
       assert.deepEqual((await call('GET', BASE, owner)).slots.map(s => s.id), saved);
       const own = await store.read(owner.id); assert.ok(!own.sessions[id].committed);
       assert.equal(own.sessions[id].replacesId, saved[0]);
@@ -468,66 +495,91 @@ async function save(owner, foreign, index, saved) {
     }
     await endNative(index);
     let dispatched = false; finalized.then(() => { dispatched = true; });
-    await until('actual-finalize-dispatch-response', () => dispatched, 60000, 100);
-    await shot(`workout-${index + 1}-feedback-saving`);
-    await until('connected-finalize-analysis-and-settlement', async () => {
-      await observeJobs(owner);
-      const own = await store.read(owner.id), s = own.sessions[id];
+    step = 'finalize-response'; await until('actual-finalize-dispatch-response', () => dispatched, 60000, 100);
+    step = 'snapshot'; await shot(`workout-${index + 1}-feedback-saving`);
+    await until(slotsOnly ? 'durable-finalized-video' : 'connected-finalize-analysis-and-settlement', async () => {
+      const pending = await observeJobs(owner);
+      step = 'settlement-own'; const own = await store.read(owner.id), s = own.sessions[id];
       const camera = Object.entries(s?.devices ?? {}).find(([, d]) => d.role === 'front' && d.kind === 'player');
       if (!camera) return false;
+      // Library-only acceptance does not wait for automatic model work. Cleanup still
+      // reconciles every pending submission, provider job and reservation before deletion.
+      if (slotsOnly) return s.committed && camera[1].finalized && Boolean(camera[1].videoKey);
+      if (pending) return false;
+      step = 'settlement-ledger';
       const admission = (await store.read(PROJECT)).analysisAdmission?.jobs?.[jobKey(owner, id, camera[0])];
       return s.committed && camera[1].analysisCompleted && admission?.status === 'finished';
     }, 300000);
-    const own = await store.read(owner.id), session = own.sessions[id];
+    step = 'durable-media-read'; const own = await store.read(owner.id), session = own.sessions[id];
     const cameras = Object.entries(session.devices).filter(([, d]) => d.role === 'front' && d.kind === 'player');
     assert.equal(cameras.length, 1);
-    const [deviceId, camera] = cameras[0], admission = (await store.read(PROJECT)).analysisAdmission.jobs[jobKey(owner, id, deviceId)];
+    const [deviceId, camera] = cameras[0];
+    step = 'analysis-ledger-read';
+    const admission = (await store.read(PROJECT)).analysisAdmission?.jobs?.[jobKey(owner, id, deviceId)];
+    step = 'finalize-provider';
     const fj = await describe(camera.cloudFinalization.id, { kind: 'finalize', athleteId: owner.id, sessionId: id, deviceId });
-    const aj = await describe(admission.providerId, { kind: 'analyze', athleteId: owner.id, sessionId: id, deviceId });
-    assert.equal(fj.status, 'SUCCEEDED'); assert.equal(aj.status, 'SUCCEEDED');
-    assert.ok(admission.chargedMicrousd > 0 && admission.chargedMicrousd <= admission.reserved);
-    assert.ok(['ready', 'partial', 'insufficient_visibility'].includes(camera.analysis.status));
+    assert.equal(fj.status, 'SUCCEEDED');
+    let aj;
+    if (admission?.providerId) {
+      step = 'analysis-provider';
+      aj = await describe(admission.providerId, { kind: 'analyze', athleteId: owner.id, sessionId: id, deviceId });
+    }
+    if (!slotsOnly) {
+      assert.equal(aj?.status, 'SUCCEEDED');
+      assert.ok(admission.chargedMicrousd > 0 && admission.chargedMicrousd <= admission.reserved);
+      assert.ok(['ready', 'partial', 'insufficient_visibility'].includes(camera.analysis.status));
+    }
     assert.equal(session.reason, 'early_end'); assert.ok(camera.finalized && camera.videoKey);
-    const feedback = await call('GET', `${BASE}/${id}`, owner);
+    step = 'feedback-get'; const feedback = await call('GET', `${BASE}/${id}`, owner);
+    step = 'feedback-check';
     assert.equal(feedback.cameraCount, 1);
     assert.ok(feedback.views.some(v => v.view === 'front' && ['complete', 'partial'].includes(v.state)));
-    assert.ok(['ready', 'partial', 'insufficient_visibility'].includes(feedback.analysis.status));
-    assert.equal(feedback.analysis.version, 'modest2d-v2');
-    assert.ok(feedback.analysis.views.some(v => v.view === 'front' && v.schemaVersion === 1 &&
-      v.metricVersion === 'modest2d-v2' && typeof v.modelVersion === 'string' && v.modelVersion.length > 0));
-    for (const observation of feedback.analysis.observations ?? [])
-      assert.ok(Number.isFinite(observation.confidence) && observation.confidence >= 0 && observation.confidence <= 1);
-    await call('GET', `${BASE}/${id}`, foreign, undefined, 404);
-    await call('GET', `${BASE}/${id}/playback?view=front`, foreign, undefined, 404);
-    await call('GET', `${BASE}/${id}/playback?view=side`, owner, undefined, 404);
-    saved.push(id);
+    if (!slotsOnly) {
+      assert.ok(['ready', 'partial', 'insufficient_visibility'].includes(feedback.analysis.status));
+      assert.equal(feedback.analysis.version, 'modest2d-v2');
+      assert.ok(feedback.analysis.views.some(v => v.view === 'front' && v.schemaVersion === 1 &&
+        v.metricVersion === 'modest2d-v2' && typeof v.modelVersion === 'string' && v.modelVersion.length > 0));
+      for (const observation of feedback.analysis.observations ?? [])
+        assert.ok(Number.isFinite(observation.confidence) && observation.confidence >= 0 && observation.confidence <= 1);
+    }
+    step = 'foreign-feedback'; await call('GET', `${BASE}/${id}`, foreign, undefined, 404);
+    step = 'foreign-playback'; await call('GET', `${BASE}/${id}/playback?view=front`, foreign, undefined, 404);
+    step = 'missing-side'; await call('GET', `${BASE}/${id}/playback?view=side`, owner, undefined, 404);
+    step = 'slot-list'; saved.push(id);
     if (saved.length > 3) { const replaced = saved.shift(); await call('GET', `${BASE}/${replaced}/playback?view=front`, owner, undefined, 404); }
     const list = await call('GET', BASE, owner); assert.equal(list.limit, 3);
     assert.deepEqual(list.slots.map(s => s.id), saved);
-    await select('recording-refresh');
-    await until('real-feedback-front-and-library-slots', () => page.evaluate(saved => {
+    step = 'ui-refresh'; await select('recording-refresh');
+    step = 'ui-ready';
+    await until('real-feedback-front-and-library-slots', () => page.evaluate(({ saved, slotsOnly }) => {
       const s = window.__integration.workoutRecording;
-      return s.frontAvailable && !s.sideAvailable && !s.busy && !['uploading', 'processing'].includes(s.state) &&
+      return s.frontAvailable && !s.sideAvailable && !s.busy && (slotsOnly || !['uploading', 'processing'].includes(s.state)) &&
         JSON.stringify(s.slots.map(s => s.id)) === JSON.stringify(saved);
-    }, saved), 30000, 200);
+    }, { saved, slotsOnly }), 30000, 200);
+    step = 'ui-read';
     const ui = await page.evaluate(() => {
       const s = window.__integration.workoutRecording;
       return { state: s.state, status: s.status, observations: s.observations.length, slots: s.slots.map(s => s.id) };
     });
-    if ((feedback.analysis.observations ?? []).some(o => ['lean', 'guard', 'relativeHandActivity', 'armBalance'].includes(o.metric)))
+    if (!slotsOnly && (feedback.analysis.observations ?? []).some(o => ['lean', 'guard', 'relativeHandActivity', 'armBalance'].includes(o.metric)))
       assert.ok(ui.observations > 0, 'actual measured analysis must reach native Feedback');
-    const media = await page.evaluate(index => window.__installedMedia[index], index);
+    step = 'native-media-read'; const media = await page.evaluate(index => window.__installedMedia[index], index);
     assert.ok(media.starts === 1 && media.stops === 1 && media.startTrusted && media.stopTrusted &&
       media.audioTracks === 0 && media.videoTracks === 1 && media.bytes > 0 && media.chunks > 0);
-    const playback = await nativePlayback(id); await shot(`workout-${index + 1}-feedback-private-playback`);
-    await sameWorld();
+    const playback = await nativePlayback(id);
+    step = 'snapshot'; await shot(`workout-${index + 1}-feedback-private-playback`);
+    step = 'same-world'; await sameWorld();
     proof.sessions.push({ id, deviceId, state: session.state, reason: session.reason, media, playback, ui,
-      analysis: { status: feedback.analysis.status, version: feedback.analysis.version,
-        views: feedback.analysis.views.map(v => ({ view: v.view, schemaVersion: v.schemaVersion,
+      analysis: { required: !slotsOnly, completed: camera.analysisCompleted === true,
+        status: feedback.analysis?.status ?? 'not_reported', version: feedback.analysis?.version ?? null,
+        views: (feedback.analysis?.views ?? []).map(v => ({ view: v.view, schemaVersion: v.schemaVersion,
           metricVersion: v.metricVersion, modelVersion: v.modelVersion, sampling: v.sampling })),
-        observations: feedback.analysis.observations?.length ?? 0,
-        chargedMicrousd: admission.chargedMicrousd }, finalizeJobId: fj.jobId, analysisJobId: aj.jobId });
-    check(`native-workout-${index + 1}-silent-save-connected-analysis-owner-playback-foreign404`);
+        observations: feedback.analysis?.observations?.length ?? 0,
+        admissionStatus: admission?.status ?? 'not_observed', providerStatus: aj?.status ?? 'not_observed',
+        ...(admission?.status === 'finished' ? { chargedMicrousd: admission.chargedMicrousd } : {}) },
+      finalizeJobId: fj.jobId, analysisJobId: aj?.jobId ?? null });
+    check(slotsOnly ? `native-workout-${index + 1}-silent-save-owner-playback-foreign404`
+      : `native-workout-${index + 1}-silent-save-connected-analysis-owner-playback-foreign404`);
   } finally { page.off('response', observeFinalize); }
 }
 
@@ -611,7 +663,10 @@ try {
   const saved = [];
   for (let index = 0; index < 4; index++) await save(owner, foreign, index, saved);
   assert.equal(saved.length, 3); check('three-slots-durable-fourth-replacement');
-  await select('recording-back'); await openForm();
+  // Do not delete owned rows/media while automatic analysis is still unresolved.
+  // This is cleanup reconciliation, not a model-success or analysis benchmark gate.
+  if (slotsOnly) await until('owned-jobs-terminal-and-settled', () => reconciled(owner));
+  step = 'library-slots'; await select('recording-back'); await openForm();
   await until('actual-three-library-slot-buttons', () => page.evaluate(saved => {
     const x = window.__integration;
     return Boolean(x.workoutRecording.replacesLabel) && JSON.stringify(x.workoutRecording.slots.map(s => s.id)) === JSON.stringify(saved) && [0, 1, 2].every(i =>
@@ -619,7 +674,7 @@ try {
   }, saved), 30000, 200);
   await shot('library-three-slots-next-replaces-oldest');
   await select('recording-slot-2'); await route('workout-feedback');
-  await select('recording-delete');
+  step = 'owner-delete'; await select('recording-delete');
   await until('native-delete-slot-and-private-playback', async () => {
     const slots = (await call('GET', BASE, owner)).slots.map(s => s.id);
     return JSON.stringify(slots) === JSON.stringify(saved.slice(0, -1));
