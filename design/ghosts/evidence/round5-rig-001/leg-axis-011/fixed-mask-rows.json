@@ -1,0 +1,472 @@
+{
+  "flow": {
+    "left": {
+      "ankle": {
+        "row": 900,
+        "boneAxisX": 671.0515161755325,
+        "reference004": {
+          "boundsX": [
+            674,
+            718
+          ],
+          "midpointX": 696.0,
+          "axisMinusMidpointX": -24.94848382446753
+        },
+        "009": {
+          "boundsX": [
+            646,
+            693
+          ],
+          "midpointX": 669.5,
+          "axisMinusMidpointX": 1.5515161755324698
+        },
+        "010": {
+          "boundsX": [
+            645,
+            693
+          ],
+          "midpointX": 669.0,
+          "axisMinusMidpointX": 2.05151617553247
+        }
+      },
+      "midcalf": {
+        "row": 802,
+        "boneAxisX": 671.3553106829814,
+        "reference004": {
+          "boundsX": [
+            645,
+            717
+          ],
+          "midpointX": 681.0,
+          "axisMinusMidpointX": -9.64468931701856
+        },
+        "009": {
+          "boundsX": [
+            625,
+            699
+          ],
+          "midpointX": 662.0,
+          "axisMinusMidpointX": 9.35531068298144
+        },
+        "010": {
+          "boundsX": [
+            614,
+            699
+          ],
+          "midpointX": 656.5,
+          "axisMinusMidpointX": 14.85531068298144
+        }
+      },
+      "knee": {
+        "row": 718,
+        "boneAxisX": 671.6163962372391,
+        "reference004": {
+          "boundsX": [
+            637,
+            702
+          ],
+          "midpointX": 669.5,
+          "axisMinusMidpointX": 2.116396237239087
+        },
+        "009": {
+          "boundsX": [
+            630,
+            710
+          ],
+          "midpointX": 670.0,
+          "axisMinusMidpointX": 1.616396237239087
+        },
+        "010": {
+          "boundsX": [
+            628,
+            710
+          ],
+          "midpointX": 669.0,
+          "axisMinusMidpointX": 2.616396237239087
+        }
+      },
+      "midthigh": {
+        "row": 645,
+        "boneAxisX": 619.3509822950996,
+        "reference004": {
+          "boundsX": [
+            550,
+            682
+          ],
+          "midpointX": 616.0,
+          "axisMinusMidpointX": 3.350982295099584
+        },
+        "009": {
+          "boundsX": [
+            560,
+            681
+          ],
+          "midpointX": 620.5,
+          "axisMinusMidpointX": -1.149017704900416
+        },
+        "010": {
+          "boundsX": [
+            558,
+            681
+          ],
+          "midpointX": 619.5,
+          "axisMinusMidpointX": -0.149017704900416
+        }
+      }
+    },
+    "right": {
+      "ankle": {
+        "row": 885,
+        "boneAxisX": 361.1370856182191,
+        "reference004": {
+          "boundsX": [
+            333,
+            392
+          ],
+          "midpointX": 362.5,
+          "axisMinusMidpointX": -1.3629143817809108
+        },
+        "009": {
+          "boundsX": [
+            338,
+            384
+          ],
+          "midpointX": 361.0,
+          "axisMinusMidpointX": 0.13708561821908916
+        },
+        "010": {
+          "boundsX": [
+            338,
+            384
+          ],
+          "midpointX": 361.0,
+          "axisMinusMidpointX": 0.13708561821908916
+        }
+      },
+      "midcalf": {
+        "row": 794,
+        "boneAxisX": 357.30817945365317,
+        "reference004": {
+          "boundsX": [
+            332,
+            401
+          ],
+          "midpointX": 366.5,
+          "axisMinusMidpointX": -9.191820546346833
+        },
+        "009": {
+          "boundsX": [
+            332,
+            403
+          ],
+          "midpointX": 367.5,
+          "axisMinusMidpointX": -10.191820546346833
+        },
+        "010": {
+          "boundsX": [
+            332,
+            414
+          ],
+          "midpointX": 373.0,
+          "axisMinusMidpointX": -15.691820546346833
+        }
+      },
+      "knee": {
+        "row": 713,
+        "boneAxisX": 353.8866614850024,
+        "reference004": {
+          "boundsX": [
+            320,
+            380
+          ],
+          "midpointX": 350.0,
+          "axisMinusMidpointX": 3.886661485002378
+        },
+        "009": {
+          "boundsX": [
+            314,
+            390
+          ],
+          "midpointX": 352.0,
+          "axisMinusMidpointX": 1.886661485002378
+        },
+        "010": {
+          "boundsX": [
+            314,
+            391
+          ],
+          "midpointX": 352.5,
+          "axisMinusMidpointX": 1.386661485002378
+        }
+      },
+      "midthigh": {
+        "row": 641,
+        "boneAxisX": 406.2867953772389,
+        "reference004": {
+          "boundsX": [
+            335,
+            487
+          ],
+          "midpointX": 411.0,
+          "axisMinusMidpointX": -4.713204622761111
+        },
+        "009": {
+          "boundsX": [
+            343,
+            472
+          ],
+          "midpointX": 407.5,
+          "axisMinusMidpointX": -1.2132046227611113
+        },
+        "010": {
+          "boundsX": [
+            343,
+            473
+          ],
+          "midpointX": 408.0,
+          "axisMinusMidpointX": -1.7132046227611113
+        }
+      }
+    },
+    "centerCrotchLastPersonRow": {
+      "reference004": 618,
+      "009": 574,
+      "010": 574
+    }
+  },
+  "boxing": {
+    "left": {
+      "ankle": {
+        "row": 884,
+        "boneAxisX": 696.2683959629464,
+        "reference004": {
+          "boundsX": [
+            684,
+            742
+          ],
+          "midpointX": 713.0,
+          "axisMinusMidpointX": -16.731604037053557
+        },
+        "009": {
+          "boundsX": [
+            671,
+            719
+          ],
+          "midpointX": 695.0,
+          "axisMinusMidpointX": 1.2683959629464425
+        },
+        "010": {
+          "boundsX": [
+            670,
+            719
+          ],
+          "midpointX": 694.5,
+          "axisMinusMidpointX": 1.7683959629464425
+        }
+      },
+      "midcalf": {
+        "row": 792,
+        "boneAxisX": 683.2408725204606,
+        "reference004": {
+          "boundsX": [
+            646,
+            727
+          ],
+          "midpointX": 686.5,
+          "axisMinusMidpointX": -3.2591274795394156
+        },
+        "009": {
+          "boundsX": [
+            637,
+            710
+          ],
+          "midpointX": 673.5,
+          "axisMinusMidpointX": 9.740872520460584
+        },
+        "010": {
+          "boundsX": [
+            626,
+            710
+          ],
+          "midpointX": 668.0,
+          "axisMinusMidpointX": 15.240872520460584
+        }
+      },
+      "knee": {
+        "row": 711,
+        "boneAxisX": 671.6889050905659,
+        "reference004": {
+          "boundsX": [
+            620,
+            697
+          ],
+          "midpointX": 658.5,
+          "axisMinusMidpointX": 13.188905090565868
+        },
+        "009": {
+          "boundsX": [
+            628,
+            710
+          ],
+          "midpointX": 669.0,
+          "axisMinusMidpointX": 2.688905090565868
+        },
+        "010": {
+          "boundsX": [
+            625,
+            710
+          ],
+          "midpointX": 667.5,
+          "axisMinusMidpointX": 4.188905090565868
+        }
+      },
+      "midthigh": {
+        "row": 640,
+        "boneAxisX": 618.7894372570905,
+        "reference004": {
+          "boundsX": [
+            567,
+            682
+          ],
+          "midpointX": 624.5,
+          "axisMinusMidpointX": -5.710562742909474
+        },
+        "009": {
+          "boundsX": [
+            560,
+            679
+          ],
+          "midpointX": 619.5,
+          "axisMinusMidpointX": -0.7105627429094739
+        },
+        "010": {
+          "boundsX": [
+            557,
+            679
+          ],
+          "midpointX": 618.0,
+          "axisMinusMidpointX": 0.7894372570905261
+        }
+      }
+    },
+    "right": {
+      "ankle": {
+        "row": 885,
+        "boneAxisX": 328.96669205370233,
+        "reference004": {
+          "boundsX": [
+            311,
+            375
+          ],
+          "midpointX": 343.0,
+          "axisMinusMidpointX": -14.033307946297668
+        },
+        "009": {
+          "boundsX": [
+            305,
+            352
+          ],
+          "midpointX": 328.5,
+          "axisMinusMidpointX": 0.4666920537023316
+        },
+        "010": {
+          "boundsX": [
+            305,
+            352
+          ],
+          "midpointX": 328.5,
+          "axisMinusMidpointX": 0.4666920537023316
+        }
+      },
+      "midcalf": {
+        "row": 792,
+        "boneAxisX": 340.87627906535374,
+        "reference004": {
+          "boundsX": [
+            323,
+            403
+          ],
+          "midpointX": 363.0,
+          "axisMinusMidpointX": -22.123720934646258
+        },
+        "009": {
+          "boundsX": [
+            315,
+            388
+          ],
+          "midpointX": 351.5,
+          "axisMinusMidpointX": -10.623720934646258
+        },
+        "010": {
+          "boundsX": [
+            315,
+            399
+          ],
+          "midpointX": 357.0,
+          "axisMinusMidpointX": -16.123720934646258
+        }
+      },
+      "knee": {
+        "row": 710,
+        "boneAxisX": 351.40988767117716,
+        "reference004": {
+          "boundsX": [
+            336,
+            420
+          ],
+          "midpointX": 378.0,
+          "axisMinusMidpointX": -26.59011232882284
+        },
+        "009": {
+          "boundsX": [
+            311,
+            391
+          ],
+          "midpointX": 351.0,
+          "axisMinusMidpointX": 0.4098876711771595
+        },
+        "010": {
+          "boundsX": [
+            311,
+            393
+          ],
+          "midpointX": 352.0,
+          "axisMinusMidpointX": -0.5901123288228405
+        }
+      },
+      "midthigh": {
+        "row": 639,
+        "boneAxisX": 404.7576637805915,
+        "reference004": {
+          "boundsX": [
+            354,
+            479
+          ],
+          "midpointX": 416.5,
+          "axisMinusMidpointX": -11.742336219408514
+        },
+        "009": {
+          "boundsX": [
+            341,
+            470
+          ],
+          "midpointX": 405.5,
+          "axisMinusMidpointX": -0.7423362194085144
+        },
+        "010": {
+          "boundsX": [
+            341,
+            471
+          ],
+          "midpointX": 406.0,
+          "axisMinusMidpointX": -1.2423362194085144
+        }
+      }
+    },
+    "centerCrotchLastPersonRow": {
+      "reference004": 590,
+      "009": 572,
+      "010": 572
+    }
+  }
+}
