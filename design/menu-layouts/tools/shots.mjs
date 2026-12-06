@@ -660,7 +660,7 @@ for (const xr of [false, true]) {
           && state.query.creator === 'kite' && state.creator === 'kitebeat' && state.selected === 'search-4'
           && ink('search-result-0').includes('Neon Fern Rush') && ink('search-result-1').includes('Little Thunder');
         if (label.endsWith('-time')) return state.tab === 'time' && state.time === null
-          && ink('search-radio-1').includes('Under 5 min') && ink('search-radio-4').includes('30–45 min');
+          && ink('search-radio-1').includes('Under 5 min'); // 3 filter rows fit at the VR legibility size; later rows scroll
         if (label.endsWith('-description')) return state.popup === true && state.selected === 'search-1'
           && has('search-popup') && has('search-popup-close') && ink('search-popup').includes('Harbour Sprint');
         return state.tab === 'genre' && state.source === 'all' && state.genre === null
