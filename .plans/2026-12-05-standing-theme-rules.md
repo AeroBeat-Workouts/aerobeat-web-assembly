@@ -1,11 +1,11 @@
 # Standing theme geometry and asset review rules
 
-Status: approved documentation/audit slice, in progress.
-Owner: Lead92, reporting to Coordinator434. Bead: `aerobeat-web-assembly-6f7lq` (initial tracker `8bfly`, redirected).
+Status: original documentation/audit delivered in `cc68932d`; approved December 6 projected-text addendum in progress.
+Owner: Lead92, reporting to Coordinator434. Original Bead: `aerobeat-web-assembly-6f7lq` (initial tracker `8bfly`, redirected). Addendum Bead: `aerobeat-web-assembly-ppyv8`.
 
 ## Current decision and next check
 
-Publish the December 5 rules in the clean owned `theme-kit-pipeline` worktree/branch. Coordinator434 explicitly redirected publication away from the dirty canonical assembly checkout at 23:29; it has not been edited. Coordinator will add its assembly-plan pointer separately. Next check: read the rules against Derrick's 23:25 and 23:29 wording, check documentation links/diff, then commit and push only owned documentation on the current branch.
+C4 approved a small projected-text addition at December 6, 01:07: theme/world text must meet menu-kit TEXT_MIN25 design px, equivalent to1.0° apparent height, alongside contrast. Update the canonical rules and local authoring/reviewer note, check the actual documentation diff, and push only these owned docs on `theme-kit-pipeline`. Send chip's DSH Coordinator one line with the published pin for its theme-builder skill. Shared skill publication remains that owner's action. The dirty canonical assembly checkout remains untouched.
 
 ## Goal and scope
 
@@ -43,3 +43,11 @@ Filed owner-assigned repairs, all linked as discovered from `6f7lq`:
 Recommendation: owner repairs the likely rule mismatches before presenting affected themes to Derrick, in 0.1.4 or later as coordinated. No current sky-sharpness, stereo defect or whole-theme visual verdict was inferred from absent evidence. Particle effects were not blanket-banned. Required iterative views, static no-hole coverage and actual integrated VR checks remain open with the theme owner. Initial duplicate `8bfly` closed as redirected; canonical dirty assembly untouched.
 
 Chip's 106-line skill draft was read locally; wording GO with explicit Aero mountain example and the canonical branch-aware source pointer. Chip reported applying both additions. Shared skill publication remains its owning Coordinator's action. No other jobs or workers remain.
+
+## December 6 projected-text addendum
+
+Bead `ppyv8` is linked as discovered from `6f7lq`. Canonical rules, authoring guide and reviewer note now require theme/world text at least1.0° apparent height at intended reading viewpoints. This is the shared menu-kit TEXT_MIN25 design px on the1600×1000 / approximately40° vertical frame. Source font pixels or mesh-local size alone do not establish apparent size. Keep the existing contrast backing and4.5:1 normal /3:1 qualifying-large contrast. No new checker, runtime source, theme repair or acceptance pass is added.
+
+The four-path documentation diff, canonical references, unchanged upstream base and `git diff --check` passed at01:15. Only the approved rule and its existing author/reviewer instructions changed; geometry, contrast thresholds and all other QA requirements remain. Publish this documentation commit, then close `ppyv8` implementation-only and record its exact pin in that Bead. Send C4 and chip DSH Coordinator the same pin. The previous chip skill Lead is archived; current discovery returned chip session-fcb19f60-c8c6-4dde-800d-95b1276e6fbf as the DSH Coordinator contact. No remote skill file has been edited or claimed published here.
+
+Screenshots and executable build checks are not applicable to this documentation-only addition. Actual projected size and contrast remain theme-owner visual checks. Native acceptance remains in Lead92 session92; no passing rows are gained by documentation changes.

@@ -1,4 +1,4 @@
-# Standing theme geometry and visual review rules
+# Standing theme geometry, text and visual review rules
 
 Derrick's standing rules, December 5, 2026, 23:25 and 23:29, relayed by Coordinator434. These apply to **all themes**, including existing Aqua, Aero, Winter Holidays and New Year's. They supersede older placement guidance wherever it permits a floor, nearby or animated impostor. An impostor is a flat picture used in place of the depicted object.
 
@@ -11,6 +11,8 @@ Derrick's standing rules, December 5, 2026, 23:25 and 23:29, relayed by Coordina
 5. **The athlete stands on a solid platform mesh that hides where the play field joins it.** Verify the combined platform and play field, not the platform alone. Preserve the existing non-rotating floor requirement. Solid means an opaque, depth-occluding platform from the allowed play area; it does not require storing a never-visible underside.
 6. **Static theme geometry keeps only faces the athlete can see.** Remove back faces and faces never visible from the play area: the athlete's standing circle, including turning, head height and lean, plus a small margin. This is not one fixed forward camera. Then perform a **coverage check**: render from sample viewpoints around that area and show that no hole is visible. Restore a face if its removal exposes a hole. This rule does **not** apply to assets that rotate or move. Backface culling alone is not removal of retained mesh faces.
 7. **Every asset gets iterative visual review before Derrick sees it:** front, side, back and three-quarter (3/4) renders, plus an in-VR check. For intentionally open-backed static scenery, the back view records the intended omission; the play-area coverage views must still show no holes. Inspect the actual asset in its theme as well as its isolated shape. Record whether VR evidence is from a headset or emulated stereo; do not call emulation a physical-headset check. A mono render or source test alone is not a VR check.
+
+8. **Theme and world text must meet the shared VR size minimum as well as contrast.** Its apparent height at the intended reading viewpoints must be at least **1.0°**, equivalent to menu-kit `TEXT_MIN = 25` design px on the 1600×1000 / approximately 40° vertical frame. Check the actual projection at the intended distance and allowed reading poses, not only a texture's font size or a mesh's local units. Scale or remove tiny world labels; higher texture resolution alone does not make them larger to the athlete. Keep the existing contrast backing and at least 4.5:1 for normal text or 3:1 for qualifying large text. Size and contrast are separate requirements. This projected-size addition was approved by Coordinator434 on December 6, following Derrick's larger-text revision. The shared token source is `@aerobeat/web-ui/menu-kit`; do not retain the superseded 22px minimum.
 
 ## Review checklist
 
@@ -25,6 +27,7 @@ Use this with the existing common-issues checklist, not instead of it. Record **
 | Platform/play-field join | The athlete has a solid platform and the integrated track join is hidden across the allowed eye-height/lean range. A floor-only render does not settle this. |
 | Static face removal and coverage | Record the standing circle, head-height/lean range and small margin used. Remove provably unseen faces; sample viewpoints around that envelope, with turns, and show no holes. Retain needed faces. Do not apply static-only pruning to moving/rotating assets. |
 | Iterative asset review | For each asset, retain the front/side/back/three-quarter views through corrections, plus the in-VR result before Derrick's review. Label headset versus emulated evidence honestly. |
+| Projected text size and contrast | Theme/world text is at least 1.0° apparent height at its intended reading views, equivalent to shared `TEXT_MIN = 25` design px. Check the actual distance/projection and contrast backing. A large source texture or font parameter alone does not establish this. Keep normal-text 4.5:1 and qualifying-large-text 3:1 contrast. |
 
 The existing `checklist.mjs` produces the older **25-line** checklist. Its exit code, manifest placement declarations, menu goldens and panorama crops do not automatically check these new requirements. Attach this completed review alongside its output. No new automated geometry or VR checker is claimed here.
 
