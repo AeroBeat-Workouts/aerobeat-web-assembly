@@ -4,7 +4,13 @@ Owner: image worker for parent `session-ac7c7ec8-461f-4036-a216-16f142311665`.
 Bead: `aerobeat-web-assembly-kgjil`, child of `aerobeat-web-assembly-yddvd`.
 No modelling or approval is implied by generation.
 
-## Current batch status09:51 ET
+## Current result at10:29 ET — provisional set handed for approval preview
+
+The Lead opened all four actual images: trial005 front plus trial006 profile/back/front-three-quarter. Separate view-specific2D guides fix the spread-arm profile error and preserve broad neutral T silhouettes. They remain mostly flat: the side end-on hand proxy is unresolved, back direction and the exact three-quarter angle are ambiguous, and all depth/hidden shapes are inferred. No qualified-reference or human approval is claimed. See `trial-006-view-guides/README.md` for the current result and exact cleanup.
+
+Bsgen has the complete exact set with those disclosures and original B separate. Installed publication checks and Derrick's explicit decision are pending. All006 jobs were collected and owned processes/units/cgroups/GPU compute were absent at10:16:21; standing claims retained. No further inference, modelling or scoring. The sections below are dated historical results, not current commands.
+
+## Prior batch status at09:51 ET
 
 Trial005 used the measured2D T guide after C4's verified early Form clearance09:32. Its front preserves the required outline/pose/smoothness, but its one strict-profile transfer turns head/torso left while leaving both arms spread across the image plane. Parent opened both originals; this is a real projection failure, not a flat-front style gate. Batch STOPPED after2/4 calls; no back/3Q/repair loop/publication/models. Full raw evidence is in `trial-005-guide-front/`; physical cleanup09:45:41 and all jobs collected/claim retained. No complete usable four-view set or human approval exists.
 

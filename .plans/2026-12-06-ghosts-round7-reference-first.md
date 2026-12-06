@@ -50,6 +50,6 @@ The image worker owned only generation/evidence; the guide worker owned the smal
 
 ## Checkpoint and exact resume point
 
-Completed source/evidence pushed and exact-remote verified:9e28d77b (morning failures), bccc5750 (measured front guide), b8211745 (verified early clearance),80e5bff1 (closed005/new view-preserving CLI),6591f9a712e9293f71ef1cccfa3209d201408847 (all2D guides and closed006side/back). Parent jobs1874/1885/1887 collected exit0. Final006three-quarter/root-summary cleanup evidence and these current docs are the next scoped checkpoint.
+Completed source/evidence pushed and exact-remote verified:9e28d77b (morning failures), bccc5750 (measured front guide), b8211745 (verified early clearance),80e5bff1 (closed005/new view-preserving CLI),6591f9a712e9293f71ef1cccfa3209d201408847 (all2D guides and closed006side/back). Parent jobs1874/1885/1887 collected exit0. Final006three-quarter/root-summary cleanup evidence and current docs were pushed/exact-remote verified at199ec12fa5cbcd363018517a0f8fcd1e23b3dc25; parent1896 collected exit0. This documentation follow-up makes the current resume point explicit.
 
-Next: finish that checkpoint, then review bsgen's actual installed page/screenshots and report the precise approval link to C4. Wait for Derrick's explicit reference decision; do not start either 3D candidate. Hourly timer19 remains armed while this assignment is open. No scheduled noon wait remains.
+Next: review bsgen's actual installed page/screenshots and report the precise approval link to C4. Wait for Derrick's explicit reference decision; do not start either 3D candidate. Hourly timer19 remains armed while this assignment is open. No scheduled noon wait remains.
