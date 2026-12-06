@@ -1,0 +1,230 @@
+{
+  "model": "FLUX.2-klein-4B",
+  "license": "Apache-2.0",
+  "reference": "/home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/original-b-contour-flow.png",
+  "referenceSha256": "671fb46914c25c3509be07f0470d74e6f6a4b8d001897ac971507551b3ca7d00",
+  "textOnly": false,
+  "guideFront": false,
+  "guideView": false,
+  "inferredDepth": false,
+  "build": "source-concept-B-character",
+  "conceptBedit": true,
+  "shapeIdentity": "original-concept-B-character-build-and-surface-style",
+  "inputStatus": "original-concept-B-image-repose-preserve-character-build-surface-style-not-yet-approved",
+  "view": "front",
+  "prompt": "Image 1 is the exact character identity, build, proportions and material style, cyan linework and look. Image 2 provides joint positions ONLY; ignore image 2 appearance, background and line widths. Re-pose the image 1 character into the image 2 front-view T-pose while preserving image 1 muscle widths, distribution, style and background. Both arms completely straight sideways at shoulder height, shoulder joints, elbows, wrists and hands on the same horizontal line. Legs vertically below hips, knees extended, feet parallel forward with a small hip-width gap. All head, hands and feet inside the frame. No equipment.",
+  "seed": 7120619,
+  "steps": 4,
+  "guidance": 1.0,
+  "size": [
+    1536,
+    1536
+  ],
+  "dtype": "bfloat16",
+  "device": "cuda",
+  "pid": 1052536,
+  "affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "torchThreads": 4,
+  "torchInteropThreads": 1,
+  "started": "2026-12-06T13:46:08-0500",
+  "status": "generated-not-approved",
+  "orderedImageInputs": [
+    {
+      "path": "/home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/original-b-contour-flow.png",
+      "sha256": "671fb46914c25c3509be07f0470d74e6f6a4b8d001897ac971507551b3ca7d00",
+      "role": "original-B-character-build-material-style"
+    },
+    {
+      "path": "/home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/stick-t-pose-012.png",
+      "sha256": "bbaa275c419fe13216f8e3a3166650ecd44e78e865bc893cb2c9b91a0ad93520",
+      "role": "joint-positions-only-not-body-widths-or-appearance"
+    }
+  ],
+  "threadsAfterLoad": [
+    {
+      "tid": 1052536,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 1052537,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 1052538,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 1052539,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 1052541,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 1052545,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 1052546,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 1052547,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 1052548,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 1052549,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 1052550,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 1052551,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 1052556,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    }
+  ],
+  "elapsedSeconds": 133.76,
+  "finished": "2026-12-06T13:48:22-0500",
+  "actualSize": [
+    1536,
+    1536
+  ],
+  "maxCudaAllocatedBytes": 21826444288
+}
