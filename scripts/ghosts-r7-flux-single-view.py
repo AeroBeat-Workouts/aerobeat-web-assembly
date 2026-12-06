@@ -52,6 +52,10 @@ GUIDE_MASCULINE_SURFACE = ('Gently shade this PROVIDED view-specific silhouette 
                            'One continuous smooth neutral featureless surface, plain torso and abdomen, blank head, '
                            'without explicit anatomy detail or painted muscle lines. '
                            'Opaque matte light grey, soft even light on plain white; all extremities inside the provided margins.')
+CONCEPT_B_EDIT = ('Re-pose this exact depicted concept B character into a straight-on full-body horizontal-arm T-pose. '
+                  'Preserve this character identity, build, proportions, widths, muscle distribution, material style and look, '
+                  'with the same background. Straight arms sideways at shoulder height, elbows and wrists on one horizontal line. '
+                  'Straight parallel legs, all head, hands and feet inside the frame. No equipment.')
 DIRECTIONS = {
     'side': 'ROTATE this same mannequin exactly 90 degrees to face LEFT. Strict LEFT SIDE PROFILE: near and far shoulders overlap; torso and head edge-on. Arms remain in the world-space T-pose, pointing toward and away from the camera, foreshortened and overlapping in projection, not spread across the picture. ',
     'back': 'ROTATE this same mannequin exactly 180 degrees. Strict straight-on BACK view: back of head and back of torso visible, no chest or face. ',
@@ -67,8 +71,9 @@ KEEP = ('Keep the identical smooth neutral ungendered athletic body, proportions
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser()
-    p.add_argument('reference')
+    p.add_argument('reference', nargs='?')
     p.add_argument('output')
+    p.add_argument('--reference', dest='reference_option', help='Actual source image; alternative to positional reference')
     p.add_argument('--view', required=True, choices=['front', 'side', 'back', 'three-quarter'])
     p.add_argument('--seed', type=int, required=True)
     p.add_argument('--build', choices=['unisex', 'masculine'], default='unisex',
@@ -77,7 +82,16 @@ def parse_args(argv=None):
     modes.add_argument('--text-only', action='store_true', help='Front only; reference must be -; passes image=None')
     modes.add_argument('--guide-front', action='store_true', help='Front only; shade provided measured 2D guide, not approved design truth')
     modes.add_argument('--guide-view', action='store_true', help='Shade provided guide in selected view without rotation; depth is inferred')
+    modes.add_argument('--concept-b-edit', action='store_true', help='Front only; re-pose original concept B image preserving character and surface style')
     args = p.parse_args(argv)
+    if args.reference_option is not None:
+        if args.reference is not None:
+            p.error('supply positional reference OR --reference, not both')
+        args.reference = args.reference_option
+    if args.reference is None:
+        p.error('an image reference or text-only reference - is required')
+    if args.concept_b_edit and (args.view != 'front' or args.reference == '-' or not Path(args.reference).is_file()):
+        p.error('--concept-b-edit requires --view front and an existing original concept B image reference')
     if args.text_only and (args.view != 'front' or args.reference != '-'):
         p.error('--text-only requires --view front and reference -')
     if args.guide_front and (args.view != 'front' or args.reference == '-'):
@@ -90,6 +104,8 @@ def parse_args(argv=None):
 
 
 def select_prompt(args):
+    if args.concept_b_edit:
+        return CONCEPT_B_EDIT
     if args.guide_view:
         surface = GUIDE_MASCULINE_SURFACE if args.build == 'masculine' else GUIDE_SURFACE
         return GUIDE_VIEWS[args.view] + surface
@@ -117,8 +133,11 @@ def main():
                 'referenceSha256': None if args.text_only else hashlib.sha256(Path(args.reference).read_bytes()).hexdigest(),
                 'textOnly': args.text_only, 'guideFront': args.guide_front,
                 'guideView': args.guide_view, 'inferredDepth': args.guide_view,
-                'build': args.build,
-                'inputStatus': ('view-specific-2D-guide-inferred-depth-and-hidden-contours-not-design-truth' if args.guide_view else
+                'build': 'source-concept-B-character' if args.concept_b_edit else args.build,
+                'conceptBedit': args.concept_b_edit,
+                'shapeIdentity': 'original-concept-B-character-build-and-surface-style' if args.concept_b_edit else 'provided-input-or-selected-prompt-not-approved-design',
+                'inputStatus': ('original-concept-B-image-repose-preserve-character-build-surface-style-not-yet-approved' if args.concept_b_edit else
+                                'view-specific-2D-guide-inferred-depth-and-hidden-contours-not-design-truth' if args.guide_view else
                                 'measured-B-2D-guide-inferred-lengths-fuller-torso-generic-extremities-not-design-truth' if args.guide_front else
                                 'text-only-no-reference-image' if args.text_only else
                                 'failed-trial002-front-edit-input-not-design-truth' if args.view == 'front' else
