@@ -75,9 +75,11 @@ physical Quest2 GPU or72Hz guarantee; see the plan for exact evidence and limits
 
 `ghosts-r5.html` is an isolated, real-engine model comparison—not the playable game or a recording. It uses the production skin renderer, with Mesh/Particles/Shader, High/Low, camera rotation and a separate original-concept panel. It contains no songs, charts, recordings or personal bests. Missing model inputs produce an explicit error, never a substitute body.
 
-Build a supplied pair with `node scripts/build-ghosts-r5-review.mjs --high <high.glb> --low <low.glb> --out <output-directory>`. The build checks the exact16-joint bind contract and requires Low below6,000 triangles. The current corrected pair is in `design/ghosts/evidence/round5-rig-001/rig-build-009/`; the active plan is `.plans/2026-12-05-ghosts-round5-image-to-3d.md`. Plain TRELLIS shape extraction never calls nvdiffrast; this is not a blanket model-license ruling.
+[Open the R5 evaluation](https://www.aerobeat-workouts.com/review/ghosts-r5/). The current low-detail body scores about0.776 in Flow and0.769 in Boxing: both **fail the unchanged0.90 target**. Public browser verification is in progress; HTTP delivery alone is not installed acceptance.
 
-The original0.90 silhouette targets still apply. Anatomy is **not accepted**, and no shared default or protected playable is replaced. Actual browser checks use software WebGL; they are not physical Quest performance proof. The separate private recording studio can accept a supplied skin through `__ghostModel.setBodyGlb(bytes)` when built with `AEROBEAT_MODEL_RENDERER_ROOT`; its downloaded source skin follows the supplied bytes. **Never publish that recording bundle.**
+Build a supplied pair with `node scripts/build-ghosts-r5-review.mjs --high <high.glb> --low <low.glb> --out <output-directory>`. The build checks the exact 16-joint bind contract and requires Low below 6,000 triangles. The current corrected pair is in `design/ghosts/evidence/round5-rig-001/rig-build-009/`; the active plan is `.plans/2026-12-05-ghosts-round5-image-to-3d.md`. Plain TRELLIS shape extraction never calls nvdiffrast; this is not a blanket model-license ruling.
+
+The original 0.90 silhouette targets still apply. Anatomy is **not accepted**, and no shared default or protected playable is replaced. Actual browser checks use software WebGL; they are not physical Quest performance proof. The separate private recording studio can accept a supplied skin through `__ghostModel.setBodyGlb(bytes)` when built with `AEROBEAT_MODEL_RENDERER_ROOT`; its downloaded source skin follows the supplied bytes. **Never publish that recording bundle.**
 
 ### Import-only Ghost surface review (round 4)
 
