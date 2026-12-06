@@ -301,6 +301,14 @@ SHOTS.push(
   ['home-v2-between-loading', 'between', {}, { account: 'premium', input: 'vr', calibrated: true }, "window.__mlBetweenV2({ phase: 'loading', progress: 0.62, hold: true });"],
   ['home-v2-between-error', 'between', {}, { account: 'premium', input: 'vr', calibrated: true }, "window.__mlBetweenV2({ phase: 'error' });"],
 );
+// Append-only CREATE / RECORDINGS discussion mockups (Derrick Dec 6 00:30) IDs 189-194.
+const createFixture = tab => `window.__ml.resetCreateV2(); window.__ml.createV2State.tab = ${JSON.stringify(tab)}; window.__ml.nav.go('home-v2-create', {});`;
+const recordingsFixture = (tab, t = 0) => `window.__ml.resetRecordingsV2(); Object.assign(window.__ml.recordingsV2State, { tab: ${JSON.stringify(tab)}, t: ${t} }); window.__ml.nav.go('home-v2-recordings', {});`;
+SHOTS.push(
+  ...[['playlists', 'playlists'], ['new', 'new'], ['upload', 'upload'], ['dmca', 'dmca']].map(([id, tab]) => [`home-v2-create-${id}`, 'home-v2-create', {}, { account: 'premium' }, createFixture(tab)]),
+  ['home-v2-recordings', 'home-v2-recordings', {}, { account: 'premium' }, recordingsFixture('library')],
+  ['home-v2-recordings-playback', 'home-v2-recordings', {}, { account: 'premium' }, recordingsFixture('playback', 318)],
+);
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !RETIRED.test(l) && (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
@@ -350,7 +358,7 @@ async function open(xr) {
     if (window.__ml.nextFormState) window.__mlShotFormSeed = structuredClone(window.__ml.nextFormState);
     if (location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2') {
       // Mode glyph/action changes with selected input/XR; its root is invariant.
-      const keys = ['v2-top-bar', 'v2-utility-mode', 'v2-utility-calibrate', 'v2-utility-sound', ...['home', 'search', 'library', 'lobby', 'settings'].map(n => `v2-nav-${n}`)];
+      const keys = ['v2-top-bar', 'v2-utility-mode', 'v2-utility-calibrate', 'v2-utility-sound', ...['home', 'search', 'library', 'settings', 'more'].map(n => `v2-nav-${n}`)];
       window.__mlShotBars = keys.map(key => {
         const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
         if (!i) throw new Error(`Missing shared bar item: ${key}`);
@@ -648,6 +656,16 @@ for (const xr of [false, true]) {
           && ink('theme-preview').includes(ml.themeRows().find(r => r.id === 'winter-holidays')?.label) && ink('theme-switch').includes('Switch theme') && ink('theme-row-frutiger-aqua').includes('Current theme');
       });
       if (!valid) throw new Error(`Theme selector capture contract mismatch: ${mode}`);
+    }
+    if (s[0].startsWith('home-v2-create-') || s[0].startsWith('home-v2-recordings')) {
+      const expected = { 'home-v2-create-playlists': ['create-playlists-list', 'create-editor', 'create-preview'], 'home-v2-create-new': ['create-catalog-filters', 'create-catalog-results', 'create-draft'],
+        'home-v2-create-upload': ['create-upload', 'create-upload-rights', 'create-upload-action'], 'home-v2-create-dmca': ['create-strikes', 'create-replace', 'create-strike-info'],
+        'home-v2-recordings': ['rec-slots', 'rec-summary', 'rec-manage'], 'home-v2-recordings-playback': ['rec-info', 'rec-player', 'rec-moments'] }[s[0]];
+      const valid = await page.evaluate(keys => {
+        const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+        return keys.every(key => live.some(i => i.key === key)) && live.some(i => i.key === 'v2-nav-more');
+      }, xr || !s[5] ? expected : expected.slice(1, 2));
+      if (!valid) throw new Error(`Create/Recordings capture contract mismatch: ${s[0]} ${mode}`);
     }
     if (s[0] === 'home-v2-frame-prompt') {
       const valid = await page.evaluate(() => {

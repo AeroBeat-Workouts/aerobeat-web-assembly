@@ -101,7 +101,7 @@ await page.addInitScript(() => {
     const p = (x, y) => ({ x: transform.a * x + transform.c * y + transform.e, y: transform.b * x + transform.d * y + transform.f });
     const a = p(args[0] - m.actualBoundingBoxLeft, args[1] - m.actualBoundingBoxAscent);
     const b = p(args[0] + m.actualBoundingBoxRight, args[1] + m.actualBoundingBoxDescent);
-    ink.push({ text: String(text), x: args[0], y: args[1], align: this.textAlign,
+    ink.push({ text: String(text), x: args[0], y: args[1], align: this.textAlign, font: this.font,
       baseline: p(args[0], args[1]).y, left: a.x, top: a.y, right: b.x, bottom: b.y, color: this.fillStyle });
     window.__mlDrawnInk.set(this.canvas, ink);
     return fillText.call(this, text, ...args);
@@ -1546,7 +1546,7 @@ try {
 if (homeV2Only) {
 console.log('Home v2 · fixtures initialise independent cases; journeys use native mouse targets');
 // The single mode action retains its root as input/XR changes.
-const sharedBarKeys = ['v2-top-bar', 'v2-utility-mode', 'v2-utility-calibrate', 'v2-utility-sound', ...['home', 'search', 'library', 'lobby', 'settings'].map(n => `v2-nav-${n}`)];
+const sharedBarKeys = ['v2-top-bar', 'v2-utility-mode', 'v2-utility-calibrate', 'v2-utility-sound', ...['home', 'search', 'library', 'settings', 'more'].map(n => `v2-nav-${n}`)];
 await page.evaluate(keys => {
   window.__mlV2Seed = structuredClone(window.__ml.homeV2State); window.__mlV2World = window.__ml.menu;
   window.__mlV2BarRoots = keys.map(key => {
@@ -1700,7 +1700,7 @@ async function checkModeAction(input) {
 async function checkFooter() {
   const result = await page.evaluate(() => {
     const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
-    const nav = live.filter(i => /^v2-nav-(home|search|library|lobby|settings)$/.test(i.key)), rects = window.__ml.menu.hands.targetsOnScreen();
+    const nav = live.filter(i => /^v2-nav-(home|search|library|settings|more)$/.test(i.key)), rects = window.__ml.menu.hands.targetsOnScreen();
     const panels = live.filter(i => i.kind === 'panel' && i.glassMats.length && i.y > 850);
     return { panels: panels.map(i => i.key), controls: nav.map(i => ({ key: i.key, glass: i.glassMats.length, native: !!i.target && !i.disabled && !!rects[i.id] })) };
   });
@@ -2704,6 +2704,7 @@ for (const [account, label] of [['guest', 'Guest'], ['free', 'Free Athlete'], ['
   await demoAction(`account-${account === 'premium' ? 'free' : 'premium'}`); await checkpoint();
   ok(await page.evaluate(account => window.__ml.state.account !== account, account), 'native Demo tier action changes the displayed account');
 }
+await checkCreateRecordings();
 await checkPanelAnimation();
 await checkUtilities();
 await checkMultiplayer();
@@ -2876,7 +2877,9 @@ ok(await page.evaluate(() => {
 }), 'empty Friends invitation is in front of its depth-tested parent, never coplanar in stereo');
 await demoAction('v2-friends-mixed'); await checkpoint();
 for (const panel of ['search', 'library', 'lobby', 'settings']) {
-  await click(`v2-nav-${panel}`); await checkpoint();
+  // Lobby now lives in the bottom-nav More menu (Derrick Dec 6 00:30, seven sections).
+  if (panel === 'lobby') { await click('v2-nav-more'); await settle(); }
+  await click(panel === 'lobby' ? 'v2-more-lobby' : `v2-nav-${panel}`); await checkpoint();
   ok(await screen() !== 'home-v2' || (await v2()).panel === panel, `${panel} native navigation changes screen or selected panel`);
   if (panel === 'lobby') ok((await liveText()).includes('COMING SOON'), 'Lobby displays its reusable Coming Soon state');
   if (panel === 'library') ok(await part('v2-stats') === null && await part('v2-community') === null, 'Library omits Home-only statistics and community sidebars');
@@ -3193,17 +3196,99 @@ await checkInnerPadding('ob-panel', await page.evaluate(() => [...window.__ml.ki
 await finishSignupMultiplayer('weekly-goal', 'Home v2 signup');
 await change('weekly-goal-6'); await step('weekly-goal-save', 'home-v2');
 ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 6 && window.__ml.state.account === 'free'), 'new account chooses a shared six-day weekly goal before returning Home');
+// CREATE / RECORDINGS discussion mockups (Derrick Dec 6 00:30): both are reached through the
+// bottom-nav More menu with native clicks; every sub-tab renders its panels; no drawn text in
+// these screens is under 22 design px; delete asks for confirmation before it removes a slot.
+async function checkCreateRecordings() {
+  console.log('Home v2 · CREATE and RECORDINGS via bottom-nav More');
+  const smallText = (prefix = '') => page.evaluate(prefix => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled && i.key !== 'v2-tooltip' && (i.key ?? '').startsWith(prefix))
+    .flatMap(i => (window.__mlDrawnInk.get(i.canvas) || []).map(r => ({ key: i.key, text: r.text, size: parseFloat(String(r.font).match(/(\d+(?:\.\d+)?)px/)?.[1]) })))
+    .filter(r => !(r.size >= 22)).slice(0, 8), prefix);
+  const targets = () => page.evaluate(() => {
+    const rects = window.__ml.menu.hands.targetsOnScreen();
+    return [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.target && !i.disabled && rects[i.id] && !/^(v2-utility|v2-top-bar)/.test(i.key))
+      .filter(i => i.w < 75 || (i.h ?? i.w) < 75).map(i => [i.key, i.w, i.h]);
+  });
+  const panelsShown = keys => page.evaluate(keys => keys.every(k => [...window.__ml.kit.items].some(i => i.alive && !i.removing && !i.hidden && i.key === k)), keys);
+  await setupV2({}, 'premium');
+  await page.evaluate(() => { window.__ml.resetCreateV2(); window.__ml.createV2State.tab = 'playlists'; window.__ml.resetRecordingsV2(); window.__ml.recordingsV2State.tab = 'library'; });
+  const nav = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && /^v2-nav-/.test(i.key) && i.key !== 'v2-nav-bg')
+    .map(i => ({ key: i.key, x: i.x, w: i.w, h: i.h, sizes: (window.__mlDrawnInk.get(i.canvas) || []).map(r => parseFloat(String(r.font).match(/(\d+(?:\.\d+)?)px/)?.[1])) })).sort((a, b) => a.x - b.x));
+  const gaps = nav.slice(1).map((n, i) => (n.x - n.w / 2) - (nav[i].x + nav[i].w / 2));
+  ok(nav.length === 5 && nav.every(n => n.w >= 75 && n.h >= 75 && n.sizes.length && n.sizes.every(z => z >= 32)) && gaps.every(g => g >= 25 - 0.01),
+    `bottom nav: five items (Home, Search, Library, Settings, More), labels >= 32px, targets >= 75x75, gaps >= 25: ${JSON.stringify({ nav: nav.map(n => [n.key, Math.round(n.w), n.h, n.sizes]), gaps: gaps.map(Math.round) })}`);
+  await click('v2-nav-more'); await settle();
+  ok(await panelsShown(['v2-more-menu', 'v2-more-create', 'v2-more-recordings', 'v2-more-lobby']), 'More opens a small themed menu listing Create, Recordings and Lobby');
+  ok((await smallText('v2-more-')).length === 0, `More menu text is >= 22px: ${JSON.stringify(await smallText('v2-more-'))}`);
+  await step('v2-more-create', 'home-v2-create'); await checkpoint();
+  const moreNav = await surface('v2-nav-more'), homeNavInk = (await surface('v2-nav-home'))?.ink.find(t => t.text === 'Home')?.color;
+  ok((await v2()).panel === 'create' && !!moreNav?.ink.some(r => r.text === 'More' && r.color !== homeNavInk), 'Create keeps More highlighted in the shared footer');
+  const createPanels = { playlists: ['create-playlists-list', 'create-editor', 'create-preview'], new: ['create-catalog-filters', 'create-catalog-results', 'create-draft'],
+    upload: ['create-upload', 'create-upload-file', 'create-upload-rights', 'create-upload-action'], dmca: ['create-strikes', 'create-replace', 'create-strike-info'] };
+  for (const [tab, keys] of Object.entries(createPanels)) {
+    await change(`create-tab-${tab}`);
+    ok(await page.evaluate(() => window.__ml.createV2State.tab) === tab && await panelsShown(keys), `Create · ${tab} renders ${keys.join(', ')}`);
+    const small = await smallText(), tiny = await targets();
+    ok(small.length === 0, `Create · ${tab}: no drawn text under 22 design px: ${JSON.stringify(small)}`);
+    ok(tiny.length === 0, `Create · ${tab}: every live target is >= 75x75: ${JSON.stringify(tiny)}`);
+  }
+  // One light behaviour per page: upload gate, add-to-draft, reorder and one-tap replace.
+  await change('create-tab-upload');
+  ok((await part('create-upload-action'))?.interactive === false, 'Upload stays disabled until a file is chosen and rights are confirmed');
+  await change('create-upload-file'); await change('create-upload-rights');
+  ok((await part('create-upload-action'))?.interactive === true, 'file + rights confirmation enables Upload');
+  await change('create-upload-action');
+  await page.waitForFunction(() => window.__ml.createV2State.upload.phase !== 'idle', null, { timeout: 3000 }).catch(() => {});
+  ok(['uploading', 'processing', 'ready'].includes(await page.evaluate(() => window.__ml.createV2State.upload.phase)), 'Upload starts the simulated upload/processing states');
+  await change('create-upload-action');
+  await change('create-tab-dmca');
+  await change('create-replace-0');
+  ok(await page.evaluate(() => window.__ml.createV2State.strikes[0].resolved === 'Open Water') && (await part('create-strike-0'))?.text.join(' ').includes('Resolved'), 'one tap on Replace resolves the strike with that song');
+  await change('create-tab-playlists');
+  const before = await page.evaluate(() => window.__ml.createV2State.playlists[0].songs.slice(0, 2).map(s => s.title));
+  await change('create-song-down-0');
+  ok(JSON.stringify(await page.evaluate(() => window.__ml.createV2State.playlists[0].songs.slice(0, 2).map(s => s.title))) === JSON.stringify(before.reverse()), 'My playlists: move down reorders the first two songs');
+  // RECORDINGS
+  await click('v2-nav-more'); await settle();
+  await step('v2-more-recordings', 'home-v2-recordings'); await checkpoint();
+  ok((await v2()).panel === 'recordings', 'Recordings is reached from the More menu');
+  const recPanels = { library: ['rec-slots', 'rec-summary', 'rec-manage', 'rec-slot-0', 'rec-slot-1', 'rec-slot-2'], playback: ['rec-info', 'rec-player', 'rec-moments', 'rec-play', 'rec-rewind', 'rec-forward'] };
+  for (const [tab, keys] of Object.entries(recPanels)) {
+    await change(`rec-tab-${tab}`);
+    ok(await panelsShown(keys), `Recordings · ${tab} renders ${keys.join(', ')}`);
+    const small = await smallText(), tiny = await targets();
+    ok(small.length === 0, `Recordings · ${tab}: no drawn text under 22 design px: ${JSON.stringify(small)}`);
+    ok(tiny.length === 0, `Recordings · ${tab}: every live target is >= 75x75: ${JSON.stringify(tiny)}`);
+  }
+  await change('rec-play');
+  await page.waitForTimeout(600);
+  const t = await page.evaluate(() => window.__ml.recordingsV2State.t);
+  ok(t > 0 && (await part('rec-play'))?.text.includes('Pause'), `Play advances the scrubber and becomes Pause: t=${t}`);
+  await change('rec-play');
+  await change('rec-moment-1');
+  ok(await page.evaluate(() => window.__ml.recordingsV2State.t === 318), 'a form moment jumps playback to that time');
+  await change('rec-tab-library');
+  ok((await part('rec-slot-2'))?.text.join(' ').includes('Empty'), 'library shows two filled slots and one empty slot');
+  await change('rec-delete');
+  ok(await panelsShown(['rec-delete-confirm', 'rec-delete-cancel']) && (await part('rec-manage'))?.text.join(' ').includes('Delete it?'), `Delete asks for confirmation first: ${JSON.stringify((await part('rec-manage'))?.text)}`);
+  await change('rec-delete-cancel');
+  ok(await page.evaluate(() => window.__ml.recordingsV2State.slots[0]?.title === 'Harbour Sprint'), 'Keep it cancels without deleting');
+  await change('rec-delete'); await change('rec-delete-confirm');
+  ok(await page.evaluate(() => window.__ml.recordingsV2State.slots[0] === null) && (await part('rec-slot-0'))?.text.join(' ').includes('Empty'), 'confirmed delete empties the slot');
+  await page.evaluate(() => window.__ml.resetRecordingsV2());
+  await backToHome();
+}
 // The separately published review also delivers its browsable image gallery.
 // Stay in this existing real-browser suite; scroll naturally so lazy images load.
 if (new URL(url).pathname.startsWith('/review/home-v2/')) {
   const response = await page.goto(new URL('gallery.html', url).href, { waitUntil: 'load' });
   ok(response?.status() === 200 && await page.locator('h1').textContent() === 'AeroBeat · Home', 'actual public Home gallery opens with the finished AeroBeat heading');
-  ok(await page.locator('#screens > section').count() === 57 && await page.locator('#screens img').count() === 108, 'public gallery contains the intended57 states and108 actual images');
+  ok(await page.locator('#screens > section').count() === 63 && await page.locator('#screens img').count() === 120, 'public gallery contains the intended63 states and120 actual images');
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   for (let y = 0; y < height; y += 700) { await page.mouse.wheel(0, 700); await page.waitForTimeout(150); }
   await page.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 15000 });
   const broken = await page.locator('#screens img').evaluateAll(images => images.filter(i => !i.naturalWidth || !i.naturalHeight).map(i => i.src));
-  ok(broken.length === 0, `all108 public gallery images actually load in the browser: ${JSON.stringify(broken)}`);
+  ok(broken.length === 0, `all120 public gallery images actually load in the browser: ${JSON.stringify(broken)}`);
   await page.keyboard.press('Control+Home'); await page.waitForTimeout(200);
   mkdirSync(shotsOut, { recursive: true });
   await page.screenshot({ path: join(shotsOut, 'home-v2-gallery.png') });

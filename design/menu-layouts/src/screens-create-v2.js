@@ -1,0 +1,383 @@
+// Home v2 CREATE (Derrick Dec 6 00:30): a discussion mockup with four sub-pages as tabs:
+// My playlists, New playlist, Upload music and DMCA strikes. Static review-local fixtures only;
+// nothing is uploaded, saved, reported or replaced on any service.
+import { coverRect, palette, panelSwitcher, isNarrow, narrowFramedScreens, rowBackground, rr, glyph,
+  TEXT_MIN, BODY, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
+import { cover, MUSIC } from './data.js';
+import { homeV2State } from './screens-home-v2.js';
+import { SEARCH_CATALOG } from './screens-search-v2.js';
+import { demoAction } from './demo-picker.js';
+import { SIZE, BODY_TOP, BAND, COLUMNS, narrowColumn, fit, panel, plate, btn, arrowBtn, redrawAll, subPageStrip,
+  heading, prose, listRow, attach, rowCentre, ROW, fmtTime, divider } from './v2-panels.js';
+
+const ROUTE = 'home-v2-create';
+narrowFramedScreens.add(ROUTE);
+const H = BAND.bottom - BODY_TOP; // Panel height under the sub-page strip (527).
+export const CREATE_TABS = [
+  { key: 'playlists', label: 'My playlists', short: 'Mine' },
+  { key: 'new', label: 'New playlist', short: 'New' },
+  { key: 'upload', label: 'Upload music', short: 'Upload' },
+  { key: 'dmca', label: 'DMCA strikes', short: 'DMCA' },
+];
+const NARROW_TABS = {
+  playlists: [{ key: 'list', label: 'Playlists' }, { key: 'edit', label: 'Edit' }, { key: 'preview', label: 'Preview' }],
+  new: [{ key: 'catalog', label: 'Catalog' }, { key: 'songs', label: 'Songs' }, { key: 'playlist', label: 'Playlist' }],
+  upload: [],
+  dmca: [{ key: 'strikes', label: 'Strikes' }, { key: 'replace', label: 'Replace' }, { key: 'about', label: 'About' }],
+};
+
+// ---- Fixtures ----------------------------------------------------------------------------------
+const ready = MUSIC.songs.filter(s => s.state === 'ready');
+const mine = (id, name, from, n) => ({ id, name, cover: (from % 8) + 1, songs: ready.slice(from, from + n).map(s => ({ ...s })) });
+function seedPlaylists() {
+  return [
+    ...MUSIC.playlists.map(p => ({ id: p.id, name: p.name, cover: p.cover, songs: p.songs.map(s => ({ ...s })) })),
+    mine('mine-4', 'Weekend Long Ride', 30, 12), mine('mine-5', 'Stretch & Breathe', 50, 5),
+  ];
+}
+const genreOf = new Map();
+for (const p of SEARCH_CATALOG) for (const s of p.songs) if (!genreOf.has(s.title)) genreOf.set(s.title, p.genre);
+export const CREATE_CATALOG = [...new Map(SEARCH_CATALOG.flatMap(p => p.songs).map(s => [s.title, s])).values()]
+  .map((s, i) => ({ id: `cat-${i}`, title: s.title, artist: s.artist, sec: s.sec, genre: genreOf.get(s.title) ?? 'Pop' }));
+const GENRES = ['All', 'Pop', 'Electronic', 'Dance', 'Indie', 'Rock'];
+const FILES = [{ name: 'harbour-run.mp3', length: '4:12', size: '9.6 MB' }, { name: 'morning-tide.wav', length: '3:48', size: '38 MB' }];
+function seedStrikes() {
+  const alt = (title, artist, sec, why) => ({ title, artist, sec, why });
+  return [
+    { id: 'strike-1', playlist: 'Harbour Mornings', song: { title: 'Blue Horizon', artist: 'Lumen Choir' }, date: 'Dec 2', resolved: null,
+      replacements: [alt('Open Water', 'Harbor Nine', 214, 'Same tempo · Pop'), alt('Bright Meadow', 'Mira Vale', 198, 'Similar energy'), alt('High Tide', 'Night Ferry', 226, 'Same mood · Pop')] },
+    { id: 'strike-2', playlist: 'Lunch Sprint', song: { title: 'Paper Comet', artist: 'The Glass Kites' }, date: 'Nov 28', resolved: null,
+      replacements: [alt('Neon Fern', 'Studio A', 187, 'Same tempo · Rock'), alt('Little Thunder', 'Harbor Nine', 203, 'Similar energy'), alt('Salt Air', 'Lumen Choir', 232, 'Same key')] },
+    { id: 'strike-3', playlist: 'Cool Down', song: { title: 'Soft Static', artist: 'Mira Vale' }, date: 'Nov 20', resolved: 'Long Echo',
+      replacements: [alt('Long Echo', 'Night Ferry', 240, 'Same tempo · Indie'), alt('Quiet Engine', 'Studio A', 221, 'Calm finish'), alt('Last Light', 'Mira Vale', 208, 'Same mood')] },
+  ];
+}
+/** Review-local CREATE state (exported for screenshot fixtures and E2E). */
+export const createV2State = {
+  tab: 'playlists', narrowTab: { playlists: 'edit', new: 'songs', upload: '', dmca: 'replace' },
+  playlists: seedPlaylists(), selected: 'mine-1', listOffset: 0, songOffset: 0,
+  draft: { name: 'My new mix', songs: [] }, genre: 'All', query: '', catalogOffset: 0,
+  upload: { file: null, rights: false, phase: 'idle', progress: 0 },
+  strikes: seedStrikes(), strike: 'strike-1',
+};
+const original = new Map(createV2State.playlists.map(p => [p.id, JSON.stringify({ name: p.name, songs: p.songs.map(s => s.id) })]));
+/** Restore every CREATE fixture (Demo and E2E), keeping the chosen tab. */
+export function resetCreateV2() {
+  Object.assign(createV2State, { playlists: seedPlaylists(), selected: 'mine-1', listOffset: 0, songOffset: 0,
+    draft: { name: 'My new mix', songs: [] }, genre: 'All', query: '', catalogOffset: 0,
+    upload: { file: null, rights: false, phase: 'idle', progress: 0 }, strikes: seedStrikes(), strike: 'strike-1' });
+}
+const selectedPlaylist = () => createV2State.playlists.find(p => p.id === createV2State.selected) ?? createV2State.playlists[0];
+const minutes = songs => `${songs.length} song${songs.length === 1 ? '' : 's'} · ${Math.max(1, Math.round(songs.reduce((a, s) => a + s.sec, 0) / 60))} min`;
+const changed = p => original.get(p.id) !== JSON.stringify({ name: p.name, songs: p.songs.map(s => s.id) });
+const catalogResults = () => CREATE_CATALOG.filter(s => (createV2State.genre === 'All' || s.genre === createV2State.genre)
+  && (!createV2State.query || `${s.title} ${s.artist}`.toLowerCase().includes(createV2State.query.toLowerCase())));
+
+// ---- Shared bits -------------------------------------------------------------------------------
+let cancelEntry = null, uploadTimer = null;
+function stopEntry() { cancelEntry?.(); cancelEntry = null; }
+function stopUpload() { clearTimeout(uploadTimer); uploadTimer = null; }
+function entry(ctx, { value, label, maxLength = 28, onChange, onEnd }) {
+  stopEntry();
+  cancelEntry = ctx.textEntry.requestQuery({ value, label, maxLength, onChange,
+    onSubmit: () => { cancelEntry = null; onEnd?.(); }, onCancel: () => { cancelEntry = null; onEnd?.(); } });
+}
+/** Side-panel list: title only, three rows from y80, paging arrows on row 3. */
+function sideArrows(kit, name, x, top, offset, limit, onMove) {
+  const y = rowCentre(top, 3);
+  return [arrowBtn(kit, `${name}-up`, x - 50, y, 'up', () => onMove(-1), () => offset() <= 0),
+    arrowBtn(kit, `${name}-down`, x + 50, y, 'down', () => onMove(1), () => offset() >= limit())];
+}
+/** Centre-panel paging arrows in the heading's top-right corner. */
+function cornerArrows(kit, name, x, w, top, offset, limit, onMove) {
+  const right = x + w / 2 - SIZE.inner - TARGET_MIN / 2, y = top + SIZE.inner + TARGET_MIN / 2;
+  return [arrowBtn(kit, `${name}-up`, right - TARGET_MIN - TARGET_GAP, y, 'up', () => onMove(-1), () => offset() <= 0),
+    arrowBtn(kit, `${name}-down`, right, y, 'down', () => onMove(1), () => offset() >= limit())];
+}
+const CENTRE_FIRST = 124; // Centre rows clear the corner arrows (top 24..99) by 25.
+const RESERVE = 2 * TARGET_MIN + TARGET_GAP + 24;
+
+// ---- a) My playlists ---------------------------------------------------------------------------
+function playlistsList(ctx, x, w, views) {
+  const { kit, menu } = ctx, s = createV2State, inner = w - SIZE.inner * 2;
+  const limit = () => Math.max(0, s.playlists.length - 3);
+  const out = [panel(kit, 'create-playlists-list', x, BODY_TOP, w, H, (g, W) => heading(g, W, 'Your playlists'))];
+  const rows = [0, 1, 2].map(i => {
+    const at = () => s.playlists[s.listOffset + i];
+    return listRow(kit, `create-playlist-${i}`, x, rowCentre(BODY_TOP, i), inner, {
+      title: () => at()?.name ?? '', detail: () => at() ? minutes(at().songs) : '', selected: () => at()?.id === s.selected,
+      hidden: () => !at() }, () => { stopEntry(); s.selected = at().id; s.songOffset = 0; refresh(menu, views); });
+  });
+  const arrows = sideArrows(kit, 'create-playlists', x, BODY_TOP, () => s.listOffset, limit, d => { s.listOffset = Math.max(0, Math.min(limit(), s.listOffset + d)); refresh(menu, views); });
+  views.list = [...rows, ...arrows];
+  return [...out, ...views.list];
+}
+function playlistEditor(ctx, x, w, views) {
+  const { kit, menu } = ctx, s = createV2State, inner = w - SIZE.inner * 2, left = x - inner / 2;
+  const limit = () => Math.max(0, selectedPlaylist().songs.length - 4);
+  const owner = panel(kit, 'create-editor', x, BODY_TOP, w, H, (g, W) => {
+    const p = selectedPlaylist();
+    heading(g, W, p.name, `${minutes(p.songs)} · reorder or remove songs`, RESERVE);
+  });
+  const textW = inner - 3 * TARGET_MIN - 3 * TARGET_GAP;
+  const parts = [];
+  for (let i = 0; i < 4; i++) {
+    const y = rowCentre(BODY_TOP, i, CENTRE_FIRST), song = () => selectedPlaylist().songs[s.songOffset + i];
+    const index = () => s.songOffset + i, gone = () => !song();
+    const move = d => { const list = selectedPlaylist().songs, n = index(); [list[n], list[n + d]] = [list[n + d], list[n]]; refresh(menu, views); };
+    parts.push(attach(menu, plate(kit, `create-song-${i}`, left + textW / 2, y, textW, TARGET_MIN, (g, W, Hh) => {
+      const t = song(); if (!t) return;
+      rowBackground(g, W, Hh);
+      fit(g, `${index() + 1}. ${t.title}`, 20, 33, BODY, W - 40);
+      fit(g, `${t.artist} · ${t.length}`, 20, 63, TEXT_MIN, W - 40, { weight: 400, color: palette.mutedText });
+    }), { hidden: gone }),
+    arrowBtn(kit, `create-song-up-${i}`, x + inner / 2 - 2 * (TARGET_MIN + TARGET_GAP) - TARGET_MIN / 2, y, 'up', () => move(-1), () => !song() || index() === 0),
+    arrowBtn(kit, `create-song-down-${i}`, x + inner / 2 - (TARGET_MIN + TARGET_GAP) - TARGET_MIN / 2, y, 'down', () => move(1), () => !song() || index() >= selectedPlaylist().songs.length - 1),
+    btn(kit, `create-song-remove-${i}`, x + inner / 2 - TARGET_MIN / 2, y, TARGET_MIN, TARGET_MIN, '', () => {
+      selectedPlaylist().songs.splice(index(), 1); s.songOffset = Math.min(s.songOffset, limit()); refresh(menu, views);
+    }, { icon: 'close', state: () => ({ disabled: !song() || selectedPlaylist().songs.length <= 1 }) }));
+    for (const it of parts.slice(-3)) attach(menu, it, { hidden: gone });
+  }
+  const arrows = cornerArrows(kit, 'create-songs', x, w, BODY_TOP, () => s.songOffset, limit, d => { s.songOffset = Math.max(0, Math.min(limit(), s.songOffset + d)); refresh(menu, views); });
+  views.editor = [owner, ...parts, ...arrows];
+  return views.editor;
+}
+function playlistPreview(ctx, x, w, views) {
+  const { kit, menu } = ctx, s = createV2State, inner = w - SIZE.inner * 2;
+  const owner = panel(kit, 'create-preview', x, BODY_TOP, w, H, (g, W) => {
+    const p = selectedPlaylist();
+    heading(g, W, 'Preview');
+    coverRect(g, cover(p.cover), SIZE.inner, 84, 96, 96, 14);
+    fit(g, changed(p) ? 'Saved' : 'No changes', SIZE.inner + 116, 140, TEXT_MIN, W - SIZE.inner * 2 - 116, { weight: 400, color: palette.highlight });
+    fit(g, p.name, SIZE.inner, 216, BODY, W - SIZE.inner * 2);
+    fit(g, minutes(p.songs), SIZE.inner, 248, TEXT_MIN, W - SIZE.inner * 2, { weight: 400, color: palette.mutedText });
+  });
+  const rename = btn(kit, 'create-rename', x, rowCentre(BODY_TOP, 2), inner, TARGET_MIN, 'Rename', () => {
+    const p = selectedPlaylist();
+    entry(ctx, { value: p.name, label: 'Playlist name', onChange: v => { p.name = v || p.name; refresh(menu, views); }, onEnd: () => refresh(menu, views) });
+    refresh(menu, views);
+  }, { state: () => ({ selected: Boolean(cancelEntry), label: cancelEntry ? 'Type a new name' : 'Rename' }) });
+  const undo = btn(kit, 'create-undo', x, rowCentre(BODY_TOP, 3), inner, TARGET_MIN, 'Undo changes', () => {
+    const p = selectedPlaylist(), seed = seedPlaylists().find(q => q.id === p.id);
+    if (seed) Object.assign(p, { name: seed.name, songs: seed.songs });
+    s.songOffset = 0; refresh(menu, views);
+  }, { state: () => ({ disabled: !changed(selectedPlaylist()) }) });
+  views.preview = [owner, rename, undo];
+  return views.preview;
+}
+
+// ---- b) New playlist ---------------------------------------------------------------------------
+function catalogFilters(ctx, x, w, views) {
+  const { kit, menu } = ctx, s = createV2State, inner = w - SIZE.inner * 2;
+  const out = [panel(kit, 'create-catalog-filters', x, BODY_TOP, w, H, (g, W) => heading(g, W, 'Catalog'))];
+  const field = btn(kit, 'create-catalog-search', x, rowCentre(BODY_TOP, 0), inner, TARGET_MIN, '', () => {
+    entry(ctx, { value: s.query, label: 'Search songs', maxLength: 24, onChange: v => { s.query = v; s.catalogOffset = 0; refresh(menu, views); }, onEnd: () => refresh(menu, views) });
+    refresh(menu, views);
+  }, { icon: 'search', state: () => ({ label: s.query || (cancelEntry ? 'Typing…' : 'Search'), selected: Boolean(cancelEntry) }) });
+  const cell = (inner - TARGET_GAP) / 2;
+  const chips = GENRES.map((genre, i) => btn(kit, `create-genre-${genre.toLowerCase()}`, x + (i % 2 ? 1 : -1) * (cell + TARGET_GAP) / 2,
+    rowCentre(BODY_TOP, 1 + Math.floor(i / 2)), cell, TARGET_MIN, genre === 'Electronic' ? 'EDM' : genre, () => { s.genre = genre; s.catalogOffset = 0; refresh(menu, views); },
+    { size: TEXT_MIN, state: () => ({ selected: s.genre === genre }) }));
+  views.filters = [field, ...chips];
+  return [...out, ...views.filters];
+}
+function catalogResultsPanel(ctx, x, w, views) {
+  const { kit, menu } = ctx, s = createV2State, inner = w - SIZE.inner * 2, left = x - inner / 2;
+  const limit = () => Math.max(0, catalogResults().length - 4);
+  const owner = panel(kit, 'create-catalog-results', x, BODY_TOP, w, H, (g, W) => {
+    const n = catalogResults().length;
+    heading(g, W, 'Songs', n ? `${n} song${n === 1 ? '' : 's'} in AeroBeat · most popular first` : 'No songs match. Try another genre.', RESERVE);
+  });
+  const addW = 160, textW = inner - addW - TARGET_GAP, parts = [];
+  for (let i = 0; i < 4; i++) {
+    const y = rowCentre(BODY_TOP, i, CENTRE_FIRST), song = () => catalogResults()[s.catalogOffset + i], gone = () => !song();
+    const added = () => s.draft.songs.some(d => d.id === song()?.id);
+    parts.push(attach(menu, plate(kit, `create-catalog-${i}`, left + textW / 2, y, textW, TARGET_MIN, (g, W, Hh) => {
+      const t = song(); if (!t) return;
+      rowBackground(g, W, Hh);
+      fit(g, t.title, 20, 33, BODY, W - 40);
+      fit(g, `${t.artist} · ${t.genre} · ${fmtTime(t.sec)}`, 20, 63, TEXT_MIN, W - 40, { weight: 400, color: palette.mutedText });
+    }), { hidden: gone }),
+    attach(menu, btn(kit, `create-add-${i}`, x + inner / 2 - addW / 2, y, addW, TARGET_MIN, 'Add', () => {
+      s.draft.songs.push({ ...song() }); refresh(menu, views);
+    }, { icon: 'check', state: () => ({ label: added() ? 'Added' : 'Add', icon: added() ? 'check' : null, selected: added(), disabled: !song() || added() }) }), { hidden: gone }));
+  }
+  const arrows = cornerArrows(kit, 'create-catalog', x, w, BODY_TOP, () => s.catalogOffset, limit, d => { s.catalogOffset = Math.max(0, Math.min(limit(), s.catalogOffset + d)); refresh(menu, views); });
+  views.results = [owner, ...parts, ...arrows];
+  return views.results;
+}
+function draftPanel(ctx, x, w, views) {
+  const { kit, menu, nav } = ctx, s = createV2State, inner = w - SIZE.inner * 2, left = x - inner / 2;
+  const owner = panel(kit, 'create-draft', x, BODY_TOP, w, H, (g, W) => heading(g, W, 'New playlist'));
+  const name = btn(kit, 'create-draft-name', x, rowCentre(BODY_TOP, 0), inner, TARGET_MIN, '', () => {
+    entry(ctx, { value: s.draft.name, label: 'Playlist name', onChange: v => { s.draft.name = v || s.draft.name; refresh(menu, views); }, onEnd: () => refresh(menu, views) });
+    refresh(menu, views);
+  }, { state: () => ({ label: cancelEntry ? 'Type a name' : `${s.draft.name} · ${s.draft.songs.length}`, selected: Boolean(cancelEntry) }) });
+  const textW = inner - TARGET_MIN - TARGET_GAP, recent = i => s.draft.songs[s.draft.songs.length - 1 - i];
+  const rows = [0, 1].flatMap(i => {
+    const y = rowCentre(BODY_TOP, 1 + i);
+    return [plate(kit, `create-draft-song-${i}`, left + textW / 2, y, textW, TARGET_MIN, (g, W, Hh) => {
+      const t = recent(i);
+      if (!t) { if (i === 0) prose(g, 'Add songs from the catalog', 0, 30, W, { limit: 2 }); return; }
+      rowBackground(g, W, Hh);
+      fit(g, t.title, 20, 33, BODY, W - 40);
+      fit(g, i === 1 && s.draft.songs.length > 2 ? `${t.artist} · +${s.draft.songs.length - 2} more` : t.artist, 20, 63, TEXT_MIN, W - 40, { weight: 400, color: palette.mutedText });
+    }),
+    attach(menu, btn(kit, `create-draft-remove-${i}`, x + inner / 2 - TARGET_MIN / 2, y, TARGET_MIN, TARGET_MIN, '', () => {
+      s.draft.songs.splice(s.draft.songs.length - 1 - i, 1); refresh(menu, views);
+    }, { icon: 'close' }), { hidden: () => !recent(i) })];
+  });
+  const save = btn(kit, 'create-draft-save', x, rowCentre(BODY_TOP, 3), inner, TARGET_MIN, 'Save playlist', () => {
+    const id = `mine-new-${s.playlists.length + 1}`;
+    s.playlists.unshift({ id, name: s.draft.name, cover: (s.playlists.length % 8) + 1, songs: s.draft.songs.map(t => ({ ...t, length: fmtTime(t.sec) })) });
+    original.set(id, JSON.stringify({ name: s.draft.name, songs: s.draft.songs.map(t => t.id) }));
+    Object.assign(s, { selected: id, listOffset: 0, songOffset: 0, tab: 'playlists', draft: { name: 'My new mix', songs: [] } });
+    nav.refresh();
+  }, { primary: true, state: () => ({ disabled: !s.draft.songs.length }) });
+  views.draft = [owner, name, ...rows, save];
+  return views.draft;
+}
+
+// ---- c) Upload music ---------------------------------------------------------------------------
+const UPLOAD_COPY = {
+  idle: ['Choose a file and confirm your rights', 'Your song is mapped for Flow and Boxing after upload.'],
+  uploading: ['Uploading', 'Keep AeroBeat open until the upload finishes.'],
+  processing: ['Making your maps…', 'This takes about a minute. You can keep browsing.'],
+  ready: ['Ready to play', 'Added to your songs in Library.'],
+  failed: ['Upload failed', 'The connection dropped. Your file was not saved.'],
+};
+function runUpload(menu, views) {
+  stopUpload();
+  const u = createV2State.upload;
+  const tick = () => {
+    if (!views.upload?.[0]?.alive) return stopUpload();
+    if (u.phase === 'uploading') { u.progress = Math.min(1, u.progress + 0.08); if (u.progress >= 1) u.phase = 'processing'; }
+    else if (u.phase === 'processing') u.phase = 'ready';
+    refresh(menu, views);
+    if (['uploading', 'processing'].includes(u.phase)) uploadTimer = setTimeout(tick, u.phase === 'processing' ? 2200 : 160);
+  };
+  uploadTimer = setTimeout(tick, 160);
+}
+function uploadPanel(ctx, x, w, views) {
+  const { kit, menu } = ctx, u = createV2State.upload, inner = w - SIZE.inner * 2;
+  const busy = () => ['uploading', 'processing'].includes(u.phase);
+  const owner = panel(kit, 'create-upload', x, BODY_TOP, w, H, (g, W) =>
+    heading(g, W, 'Upload music', `${MUSIC.songs.length} of ${MUSIC.maxSongs} songs · MP3, WAV or FLAC up to 15 minutes`));
+  const file = btn(kit, 'create-upload-file', x, rowCentre(BODY_TOP, 0, CENTRE_FIRST), inner, TARGET_MIN, '', () => {
+    u.file = FILES[u.file === FILES[0] ? 1 : 0]; if (u.phase !== 'idle') Object.assign(u, { phase: 'idle', progress: 0 });
+    refresh(menu, views);
+  }, { icon: 'music', state: () => ({ label: u.file ? `${u.file.name} · ${u.file.length} · ${u.file.size}` : 'Choose an audio file', disabled: busy() }) });
+  const rights = plate(kit, 'create-upload-rights', x, rowCentre(BODY_TOP, 1, CENTRE_FIRST), inner, TARGET_MIN, (g, W, Hh) => {
+    rowBackground(g, W, Hh);
+    rr(g, 20, Hh / 2 - 18, 36, 36, 8); g.strokeStyle = u.rights ? palette.highlight : palette.text; g.lineWidth = 3; g.stroke();
+    if (u.rights) glyph(g, 'check', 38, Hh / 2, 11, palette.highlight);
+    fit(g, 'I have the rights to upload this music', 76, Hh / 2 + BODY * 0.36, BODY, W - 96);
+  }, () => { u.rights = !u.rights; refresh(menu, views); }, { depth: 1.69 });
+  attach(menu, rights, { disabled: busy });
+  const status = plate(kit, 'create-upload-status', x, rowCentre(BODY_TOP, 2, CENTRE_FIRST), inner, TARGET_MIN, (g, W) => {
+    const [title, sub] = UPLOAD_COPY[u.phase] ?? UPLOAD_COPY.idle;
+    const pct = u.phase === 'uploading' ? ` ${Math.round(u.progress * 100)}%` : '';
+    fit(g, title + pct, 0, 30, BODY, W, { color: u.phase === 'failed' ? palette.heart ?? palette.text : u.phase === 'ready' ? palette.highlight : palette.text });
+    if (u.phase === 'uploading' || u.phase === 'processing') {
+      rr(g, 0, 44, W, 12, 6); g.fillStyle = palette.progressTrack; g.fill();
+      rr(g, 0, 44, Math.max(12, W * (u.phase === 'processing' ? 1 : u.progress)), 12, 6); g.fillStyle = palette.highlight; g.fill();
+    } else fit(g, sub, 0, 64, TEXT_MIN, W, { weight: 400, color: palette.mutedText });
+  });
+  const action = btn(kit, 'create-upload-action', x, rowCentre(BODY_TOP, 3, CENTRE_FIRST), inner, TARGET_MIN, 'Upload', () => {
+    if (busy()) { stopUpload(); Object.assign(u, { phase: 'idle', progress: 0 }); }
+    else if (u.phase === 'ready') Object.assign(u, { file: null, rights: false, phase: 'idle', progress: 0 });
+    else { Object.assign(u, { phase: 'uploading', progress: 0 }); runUpload(menu, views); }
+    refresh(menu, views);
+  }, { primary: true, state: () => ({
+    label: busy() ? 'Cancel upload' : u.phase === 'ready' ? 'Upload another song' : u.phase === 'failed' ? 'Try again' : 'Upload',
+    disabled: u.phase === 'idle' && !(u.file && u.rights) }) });
+  views.upload = [owner, file, rights, status, action];
+  return views.upload;
+}
+
+// ---- d) DMCA strikes ---------------------------------------------------------------------------
+const currentStrike = () => createV2State.strikes.find(k => k.id === createV2State.strike) ?? createV2State.strikes[0];
+function strikesList(ctx, x, w, views) {
+  const { kit, menu } = ctx, s = createV2State, inner = w - SIZE.inner * 2;
+  const out = [panel(kit, 'create-strikes', x, BODY_TOP, w, H, (g, W) => {
+    heading(g, W, 'Strikes');
+    const open = s.strikes.filter(k => !k.resolved).length;
+    prose(g, open ? `${open} open on your playlists` : 'All strikes resolved', SIZE.inner, rowCentre(0, 3) - 8, W - SIZE.inner * 2, { limit: 1 });
+  })];
+  const rows = s.strikes.slice(0, 3).map((k, i) => listRow(kit, `create-strike-${i}`, x, rowCentre(BODY_TOP, i), inner, {
+    title: () => k.playlist, detail: () => k.resolved ? `Resolved · ${k.resolved}` : `${k.song.title} · ${k.date}`,
+    selected: () => s.strike === k.id, mark: () => k.resolved ? 'check' : null }, () => { s.strike = k.id; refresh(menu, views); }));
+  views.strikes = [out[0], ...rows];
+  return views.strikes;
+}
+function replacementsPanel(ctx, x, w, views) {
+  const { kit, menu } = ctx, inner = w - SIZE.inner * 2, left = x - inner / 2;
+  const owner = panel(kit, 'create-replace', x, BODY_TOP, w, H, (g, W) => {
+    const k = currentStrike();
+    heading(g, W, k.song.title, `${k.song.artist} · in ${k.playlist}`);
+    prose(g, `Removed after a copyright notice on ${k.date}. Pick a similar song already in AeroBeat to replace it.`, SIZE.inner, 128, W - SIZE.inner * 2, { limit: 2 });
+  });
+  const replaceW = 180, textW = inner - replaceW - TARGET_GAP, parts = [];
+  for (let i = 0; i < 3; i++) {
+    const y = rowCentre(BODY_TOP, i, 180), alt = () => currentStrike().replacements[i], picked = () => currentStrike().resolved === alt().title;
+    parts.push(plate(kit, `create-replacement-${i}`, left + textW / 2, y, textW, TARGET_MIN, (g, W, Hh) => {
+      rowBackground(g, W, Hh);
+      fit(g, alt().title, 20, 33, BODY, W - 40, { color: picked() ? palette.highlight : palette.text });
+      fit(g, `${alt().artist} · ${alt().why} · ${fmtTime(alt().sec)}`, 20, 63, TEXT_MIN, W - 40, { weight: 400, color: palette.mutedText });
+    }),
+    btn(kit, `create-replace-${i}`, x + inner / 2 - replaceW / 2, y, replaceW, TARGET_MIN, 'Replace', () => {
+      currentStrike().resolved = alt().title; refresh(menu, views);
+    }, { state: () => ({ label: picked() ? 'Replaced' : 'Replace', icon: picked() ? 'check' : null, selected: picked(), disabled: picked() }) }));
+  }
+  views.replace = [owner, ...parts];
+  return views.replace;
+}
+function strikeInfo(ctx, x, w, views) {
+  const owner = panel(ctx.kit, 'create-strike-info', x, BODY_TOP, w, H, (g, W) => {
+    heading(g, W, 'About strikes');
+    let y = prose(g, 'A strike means a rights holder asked us to remove a song. It stops playing in every playlist that used it.', SIZE.inner, 104, W - SIZE.inner * 2, { limit: 5 });
+    y = prose(g, 'Replacing it keeps your workout the same length and feel. Replacements are songs other athletes already uploaded with rights.', SIZE.inner, y + 18, W - SIZE.inner * 2, { limit: 6 });
+    divider(g, H - 92, W);
+    const k = currentStrike();
+    fit(g, k.resolved ? 'Status: Resolved' : 'Status: Open', SIZE.inner, H - 46, BODY, W - SIZE.inner * 2, { color: k.resolved ? palette.highlight : palette.text });
+  });
+  views.info = [owner];
+  return views.info;
+}
+
+// ---- Screen ------------------------------------------------------------------------------------
+function refresh(menu, views) { redrawAll(menu, Object.values(views).flat()); }
+const PAGES = {
+  playlists: [['list', playlistsList], ['edit', playlistEditor], ['preview', playlistPreview]],
+  new: [['catalog', catalogFilters], ['songs', catalogResultsPanel], ['playlist', draftPanel]],
+  upload: [['upload', uploadPanel]],
+  dmca: [['strikes', strikesList], ['replace', replacementsPanel], ['about', strikeInfo]],
+};
+function demo({ kit, nav, menu }, views) {
+  const change = (name, label, fn) => demoAction({ kit, name, label, group: 'Create', onSelect: () => { fn(); nav.refresh(); } });
+  for (const [phase, label] of [['idle', 'Upload: ready to choose'], ['uploading', 'Upload: uploading 62%'], ['processing', 'Upload: making maps'], ['ready', 'Upload: ready'], ['failed', 'Upload: failed']])
+    change(`create-upload-${phase}`, label, () => { stopUpload(); createV2State.tab = 'upload';
+      Object.assign(createV2State.upload, phase === 'idle' ? { file: null, rights: false, phase, progress: 0 } : { file: FILES[0], rights: true, phase, progress: phase === 'uploading' ? 0.62 : 1 }); });
+  change('create-reset', 'Create: reset playlists and strikes', resetCreateV2);
+}
+function build(ctx) {
+  const { menu, nav } = ctx, s = createV2State, narrow = isNarrow(menu);
+  stopEntry(); stopUpload();
+  homeV2State.panel = 'create';
+  if (!PAGES[s.tab]) s.tab = 'playlists';
+  const views = {};
+  demo(ctx, views);
+  // A screen rebuilt mid-upload resumes the simulated progress.
+  if (['uploading', 'processing'].includes(s.upload.phase) && s.tab === 'upload' && !ctx.params.still) queueMicrotask(() => runUpload(menu, views));
+  const strip = subPageStrip(ctx, { id: 'create', tabs: CREATE_TABS, selected: s.tab, onSelect: key => { s.tab = key; nav.refresh(); } });
+  const page = PAGES[s.tab];
+  if (narrow) {
+    const tabs = NARROW_TABS[s.tab], { x, w } = narrowColumn();
+    if (tabs.length && !tabs.some(t => t.key === s.narrowTab[s.tab])) s.narrowTab[s.tab] = tabs[1]?.key ?? tabs[0].key;
+    const [, fn] = page.find(([key]) => key === s.narrowTab[s.tab]) ?? page[0];
+    return [...panelSwitcher(ctx, { id: 'create', tabs, selected: s.narrowTab[s.tab], onSelect: key => { s.narrowTab[s.tab] = key; nav.refresh(); } }), ...strip, ...fn(ctx, x, w, views)];
+  }
+  if (page.length === 1) return [...strip, ...page[0][1](ctx, COLUMNS.centre.x, COLUMNS.centre.w, views)];
+  return [...strip, ...page.flatMap(([, fn], i) => fn(ctx, [COLUMNS.left, COLUMNS.centre, COLUMNS.right][i].x, [COLUMNS.left, COLUMNS.centre, COLUMNS.right][i].w, views))];
+}
+export const createV2Screens = { [ROUTE]: { build, back: () => ['home-v2', { panel: 'home' }] } };

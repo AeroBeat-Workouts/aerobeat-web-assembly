@@ -27,8 +27,10 @@ import { weeklyGoalState } from './screens-weekly-goal.js';
 import { homeV2UtilityScreens } from './screens-home-v2-utilities.js';
 import { previewV2Screens, previewModifiers, previewV2State } from './screens-preview-v2.js';
 import { themeV2Screens, themeV2State } from './screens-theme-v2.js';
+import { createV2Screens, createV2State, resetCreateV2 } from './screens-create-v2.js';
+import { recordingsV2Screens, recordingsV2State, resetRecordingsV2 } from './screens-recordings-v2.js';
 import { applyTheme, bindThemeRefresh, themeRows } from './theme-seam.js';
-Object.assign(screens, homeV2UtilityScreens, previewV2Screens, themeV2Screens);
+Object.assign(screens, homeV2UtilityScreens, previewV2Screens, themeV2Screens, createV2Screens, recordingsV2Screens);
 const homeV2Review = location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2';
 const nextReview = location.pathname.includes('/home-round5/') || new URLSearchParams(location.search).get('review') === 'next';
 
@@ -422,6 +424,8 @@ window.__ml = {
   get palette() { return { ...palette }; }, applyPalette,
   /** Settings > Theme: the single theme seam (theme-seam.js) and its review-local list state. */
   applyTheme, themeV2State, themeRows,
+  /** Home v2 CREATE / RECORDINGS discussion mockups (review-local fixtures). */
+  createV2State, resetCreateV2, recordingsV2State, resetRecordingsV2,
   /** Every live selectable part: name, design-frame centre, size. */
   targets: () => [...kit.items].filter((it) => it.target && it.alive && !it.removing && it.want === 1).map((it) => ({ name: it.key, x: it.x, y: it.y, w: it.w, h: it.h ?? it.w, shown: it.show > 0.99 })),
   /** Selects a part by name, as a click would (hands.js rules: it must be shown and still). */

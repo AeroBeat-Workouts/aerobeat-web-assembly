@@ -1,6 +1,7 @@
 import { rr, coverRect, palette, hoverTip, panelSwitcher, isNarrow, narrowFramedScreens,
-  INNER, text, clipped, avatar, check, rowBackground, part, button, chevron as kitChevron, buildHomeV2Bars as kitBars,
-  disableTarget, movingPart as kitMovingPart, scrollMotion as kitScrollMotion } from '@aerobeat/web-ui/menu-kit';
+  INNER, text, clipped, avatar, check, rowBackground, part, button, chevron as kitChevron, header as kitHeader,
+  disableTarget, movingPart as kitMovingPart, scrollMotion as kitScrollMotion, glyph, FONT, MOBILE_SECTIONS,
+  TEXT_MIN, BODY, H3, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
 import { state, cover, PLAYLISTS, LIBRARY } from './data.js';
 import { nextPlaylists } from './screens-next-home.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
@@ -310,9 +311,99 @@ function settings({ kit, nav }, narrow) {
   return out;
 }
 const modeIcon = menu => menu.xr.active ? 'exitvr' : state.input === 'vr' ? 'headset' : 'fullscreen';
-const NAV_ITEMS = [['home', 'Home', 'home'], ['search', 'Search', 'search'], ['library', 'Library', 'library'], ['lobby', 'Lobby', 'friends'], ['settings', 'Settings', 'settings']]
+// Bottom navigation (Derrick Dec 6 00:30): seven sections under the VR legibility minimums
+// (labels >= 32 design px, targets >= 75x75, >= 25px apart). Seven labelled items cannot fit
+// the 760 bar (Recordings alone is ~178px at 32px), so four direct items plus More, whose small
+// themed menu lists Create, Recordings and Lobby. See docs/create-recordings-proposal.md.
+const NAV_ITEMS = [['home', 'Home', 'home'], ['search', 'Search', 'search'], ['library', 'Library', 'library'], ['settings', 'Settings', 'settings'], ['more', 'More', 'more']]
   .map(([key, label, icon]) => ({ key, label, icon }));
-/** The shared kit's Home v2 header and footer, fed with review-local account copy and actions. */
+export const NAV_MORE = [['create', 'Create', 'create'], ['recordings', 'Recordings', 'record'], ['lobby', 'Lobby', 'friends']]
+  .map(([key, label, icon]) => ({ key, label, icon }));
+const MORE_KEYS = new Set(NAV_MORE.map(i => i.key));
+// Brief floor (32) in VR/flat; the flat phone bar uses the 22px floor so five items keep 25px gaps.
+const NAV_LABEL = { wide: 32, narrow: 22 };
+function navIcon(g, icon, cx, cy, ink) {
+  g.save(); g.strokeStyle = ink; g.fillStyle = ink; g.lineWidth = 2.6; g.lineCap = 'round'; g.lineJoin = 'round';
+  if (icon === 'home') {
+    g.beginPath(); g.moveTo(cx - 12, cy); g.lineTo(cx, cy - 11); g.lineTo(cx + 12, cy);
+    g.moveTo(cx - 9, cy - 2); g.lineTo(cx - 9, cy + 11); g.lineTo(cx + 9, cy + 11); g.lineTo(cx + 9, cy - 2); g.stroke();
+  } else if (icon === 'more') { for (const dx of [-10, 0, 10]) { g.beginPath(); g.arc(cx + dx, cy, 3.2, 0, Math.PI * 2); g.fill(); } }
+  else if (icon === 'create') {
+    g.beginPath(); g.arc(cx, cy, 12, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.moveTo(cx - 6, cy); g.lineTo(cx + 6, cy); g.moveTo(cx, cy - 6); g.lineTo(cx, cy + 6); g.stroke();
+  } else if (icon === 'record') {
+    g.beginPath(); g.arc(cx, cy, 12, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.arc(cx, cy, 6, 0, Math.PI * 2); g.fill();
+  } else glyph(g, icon, cx, cy, 12, ink);
+  g.restore();
+}
+let measureCanvas = null;
+function labelWidth(label, size) {
+  measureCanvas ??= document.createElement('canvas').getContext('2d');
+  measureCanvas.font = `700 ${size}px ${FONT}`;
+  return measureCanvas.measureText(label).width;
+}
+/** Each item is its label plus 16px (never under TARGET_MIN), TARGET_GAP apart; spare width is shared. */
+export function navLayout(narrow) {
+  const W = narrow ? 600 : 760, inner = W - INNER * 2, size = narrow ? NAV_LABEL.narrow : NAV_LABEL.wide;
+  const widths = NAV_ITEMS.map(i => Math.max(TARGET_MIN, Math.ceil(labelWidth(i.label, size)) + 16));
+  const spare = inner - widths.reduce((a, w) => a + w, 0) - TARGET_GAP * (NAV_ITEMS.length - 1);
+  const gap = spare >= 0 ? TARGET_GAP : Math.max(0, TARGET_GAP + spare / (NAV_ITEMS.length - 1));
+  const items = []; let x = 800 - inner / 2;
+  NAV_ITEMS.forEach((item, i) => {
+    const w = widths[i] + Math.max(0, spare) / NAV_ITEMS.length;
+    items.push({ ...item, x: x + w / 2, w }); x += w + gap;
+  });
+  return { W, size, gap, items };
+}
+const more = { parts: [], muted: [] };
+function closeMore(menu) {
+  for (const it of more.parts) if (it.alive && !it.removing) runtimeKit?.remove(it);
+  for (const t of more.muted) if (menu.hands.targets.includes(t)) t.disabled = false;
+  more.parts = []; more.muted = [];
+}
+let runtimeKit = null;
+const moreOpen = () => more.parts.some(it => it.alive && !it.removing);
+function openMore(ctx, anchor, narrow, onPick) {
+  const { kit, menu } = ctx; runtimeKit = kit;
+  closeMore(menu);
+  const w = 380, h = INNER * 2 + NAV_MORE.length * TARGET_MIN + (NAV_MORE.length - 1) * TARGET_GAP;
+  const barTop = (narrow ? MOBILE_SECTIONS.footerY : 915) - 62;
+  const x = Math.min(anchor.x, 800 + (narrow ? 300 : 380) - w / 2), y = barTop - 20 - h / 2;
+  const front = it => { for (const m of it.mats) { m.depthTest = false; m.depthWrite = false; m.update(); } return it; };
+  const box = front(part(kit, 'v2-more-menu', x, y, w, h, undefined, undefined, { depth: 1.3, order: 480 }));
+  const rows = NAV_MORE.map(({ key, label, icon }, i) => front(part(kit, `v2-more-${key}`, x, y - h / 2 + INNER + TARGET_MIN / 2 + i * (TARGET_MIN + TARGET_GAP), w - INNER * 2, TARGET_MIN, (g, W, H) => {
+    const on = homeV2State.panel === key, ink = on ? palette.highlight : palette.text;
+    rowBackground(g, W, H);
+    if (on) { g.beginPath(); g.roundRect(1.5, 1.5, W - 3, H - 3, 13); g.strokeStyle = palette.highlight; g.lineWidth = 3; g.stroke(); }
+    navIcon(g, icon, 46, H / 2, ink);
+    text(g, label, 82, H / 2 + BODY * 0.36, { size: BODY, color: ink, max: W - 100 });
+  }, () => { closeMore(menu); onPick(key); }, { kind: 'plate', noMat: true, depth: 1.25, order: 490 })));
+  more.parts = [box, ...rows];
+  const own = new Set([...rows.map(r => r.id), anchor.id]);
+  more.muted = menu.hands.targets.filter(t => !t.disabled && !own.has(t.name));
+  for (const t of more.muted) t.disabled = true;
+  kit.reveal(more.parts, { delay: 0 });
+}
+function navBar(ctx, narrow, navigation) {
+  const { kit } = ctx, y = narrow ? MOBILE_SECTIONS.footerY : 915, { W, size, items } = navLayout(narrow);
+  const selected = key => navigation.selected === key || (key === 'more' && MORE_KEYS.has(navigation.selected));
+  const out = [part(kit, 'v2-nav-bg', 800, y, W, 124)];
+  for (const item of items) {
+    const it = part(kit, `v2-nav-${item.key}`, item.x, y, item.w, TARGET_MIN + 1, (g, PW) => {
+      const ink = selected(item.key) || (item.key === 'more' && moreOpen()) ? palette.highlight : palette.text;
+      navIcon(g, item.icon, PW / 2, 20, ink);
+      text(g, item.label, PW / 2, size === NAV_LABEL.wide ? 64 : 62, { size, align: 'center', color: ink });
+    }, () => {
+      if (item.key !== 'more') { closeMore(ctx.menu); navigation.onSelect(item.key); return; }
+      if (moreOpen()) closeMore(ctx.menu); else openMore(ctx, it, narrow, navigation.onSelect);
+      it.redraw();
+    }, { kind: 'plate', noMat: true, depth: 1.7 });
+    out.push(it);
+  }
+  return out;
+}
+/** Shared header (kit) plus the review's seven-section footer, fed with review-local copy and actions. */
 export function buildHomeV2Bars(ctx) {
   const { nav, menu } = ctx;
   const name = () => state.account === 'guest' ? 'Guest' : state.handle.split('#')[0];
@@ -333,10 +424,30 @@ export function buildHomeV2Bars(ctx) {
     { id: 'calibrate', icon: 'calibrate', tip: 'Recalibrate', onSelect: () => openSettings('home-v2-calibration') },
     { id: 'sound', icon: 'volume', onSelect: () => openSettings('home-v2-audio') },
   ];
-  return kitBars(ctx, { account, utilities, items: NAV_ITEMS, selected: homeV2State.panel, onSelect: key => enter(nav, key) });
+  const narrow = isNarrow(menu);
+  const navigation = { selected: homeV2State.panel, onSelect: key => {
+    if (key === 'create' || key === 'recordings') { homeV2State.panel = key; nav.go(`home-v2-${key}`, { panel: key }); }
+    else enter(nav, key);
+  } };
+  const bars = [...kitHeader(ctx, narrow, { account, utilities }), ...navBar(ctx, narrow, navigation)];
+  return Object.assign(bars, {
+    // Only existing IDs change ink/actions; original targets, tips and geometry stay fixed.
+    update(patch = {}) {
+      if (Object.hasOwn(patch, 'selected')) navigation.selected = patch.selected;
+      for (const utility of patch.utilities ?? []) {
+        const live = utilities.find(item => item.id === utility.id);
+        if (live && Object.hasOwn(utility, 'icon')) live.icon = utility.icon;
+      }
+      for (const item of bars) if (item.alive && !item.removing) item.redraw();
+    },
+  });
 }
 /** Redraw the persistent shared bars in place for the current panel, input and XR mode. */
 export function refreshHomeV2Bars(bars, { menu }) {
+  if (!moreOpen()) {
+    for (const t of more.muted) if (menu.hands.targets.includes(t)) t.disabled = false;
+    more.parts = []; more.muted = [];
+  }
   bars.update({ selected: homeV2State.panel, utilities: [{ id: 'mode', icon: modeIcon(menu) }] });
 }
 function build(ctx) {
