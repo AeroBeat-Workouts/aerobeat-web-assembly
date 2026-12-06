@@ -1,0 +1,39 @@
+2026-12-06T13:02:53-05:00
+UNIT front
+MainPID=0
+Result=success
+ActiveState=inactive
+cgroup absent
+UNIT side
+MainPID=0
+Result=success
+ActiveState=inactive
+cgroup absent
+PID 995832 absent
+PID 995833 absent
+PID 997432 absent
+PID 997433 absent
+Sun Dec  6 13:02:53 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.173.02             Driver Version: 580.173.02     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GB10                    On  |   0000000F:01:00.0 Off |                  N/A |
+| N/A   45C    P8              3W /  N/A  | Not Supported          |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|    0   N/A  N/A         3756921      G   /usr/lib/xorg/Xorg                       18MiB |
+|    0   N/A  N/A         3757138      G   /usr/bin/gnome-shell                      6MiB |
++-----------------------------------------------------------------------------------------+
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       6.5Gi        80Gi       3.8Mi        36Gi       115Gi
+Swap:           15Gi       2.0Gi        14Gi
