@@ -1,0 +1,216 @@
+{
+  "model": "FLUX.2-klein-4B",
+  "license": "Apache-2.0",
+  "reference": "/home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/masculine-front-guide-003.png",
+  "referenceSha256": "e8144322d3038a7a6309ba7eae13df47898a41c94d527f82aa491719deca850b",
+  "textOnly": false,
+  "guideFront": false,
+  "guideView": true,
+  "inferredDepth": true,
+  "build": "unisex",
+  "inputStatus": "view-specific-2D-guide-inferred-depth-and-hidden-contours-not-design-truth",
+  "view": "front",
+  "prompt": "Preserve the provided exact FRONT orthographic view. Gently shade this PROVIDED view-specific solid silhouette as one smooth featureless neutral matte mannequin. Keep the identical camera, outline, body build, head and limb widths, pose, framing and scale. Retain only the appendages shown in the guide, with the same overlaps. A seamless plain torso and abdomen, blank head and continuous surface without anatomy detail. Opaque neutral light grey, soft even light on plain white; all extremities inside the same margins.",
+  "seed": 7120611,
+  "steps": 4,
+  "guidance": 1.0,
+  "size": [
+    1536,
+    1536
+  ],
+  "dtype": "bfloat16",
+  "device": "cuda",
+  "pid": 991475,
+  "affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "torchThreads": 4,
+  "torchInteropThreads": 1,
+  "started": "2026-12-06T12:32:04-0500",
+  "status": "generated-not-approved",
+  "threadsAfterLoad": [
+    {
+      "tid": 991475,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 991476,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 991477,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 991478,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 991480,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 991484,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 991485,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 991486,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 991487,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 991488,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 991489,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 991490,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 991495,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    }
+  ],
+  "elapsedSeconds": 131.21,
+  "finished": "2026-12-06T12:34:16-0500",
+  "actualSize": [
+    1536,
+    1536
+  ],
+  "maxCudaAllocatedBytes": 21824347136
+}

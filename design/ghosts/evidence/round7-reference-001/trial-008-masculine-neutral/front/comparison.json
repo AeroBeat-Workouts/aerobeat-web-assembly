@@ -1,0 +1,10 @@
+{
+  "comparisonShape": "MASCULINE conceptB build/mass comparison",
+  "guide": "round7-guides-003-masculine/front-guide.png",
+  "guideSha256": "e8144322d3038a7a6309ba7eae13df47898a41c94d527f82aa491719deca850b",
+  "promptBuildSelector": "unisex",
+  "promptSelectorMeaning": "Existing neutral GUIDE_SURFACE wording ONLY; NOT shape identity or old unisex guide",
+  "depthStatus": "Author-inferred 2D guide, not calibrated 3D or exact conceptB hidden geometry",
+  "outputSha256": "8eff1f633f41a559514230ce34a315376002184ac7c3f03e8645735ea33ef106",
+  "parentDisposition": "Actual PNG inspection pending; no full-reference or modelling approval"
+}
