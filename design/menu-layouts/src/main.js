@@ -66,7 +66,11 @@ menu.app.on('update', (dt) => gameplay.tick(kit, nav, Math.min(0.1, dt)));
 // First-run onboarding routes (screen `onboarding: true | (params) => boolean`) replace the
 // shared bars with their own step tracker and Back/Next bars (src/onboarding-shell.js).
 const onboardingRoute = (id, params = {}) => { const o = screens[id]?.onboarding; return typeof o === 'function' ? o(params) : Boolean(o); };
-const reviewMenu = (id, params) => homeV2Review && !['play', 'pause', 'between', 'confirm'].includes(id) && !onboardingRoute(id, params);
+const reviewMenu = (id, params) => homeV2Review && !['play', 'pause', 'pause-calibration', 'between', 'confirm'].includes(id) && !onboardingRoute(id, params);
+// Pause (0.1.4): only the shared top bar stays, so its mode utility is the ONE Fullscreen / Exit VR
+// action. Calibrate/Sound utilities and footer navigation hide (Pause owns Recalibrate and Audio).
+const pauseBarsRoute = id => homeV2Review && ['pause', 'pause-calibration'].includes(id);
+const PAUSE_BAR_KEYS = new Set(['v2-header-bg', 'v2-utility-mode']);
 function disableReviewTarget(it, disabled) {
   it.disabled = disabled;
   const target = menu.hands.targets.find(t => t.name === it.id);
@@ -128,7 +132,7 @@ const nav = {
       // Bodies already authored on the Home centre frame (onboardingPanel) need no refit.
       if (id !== 'home-v2' && !content.some(it => it.v2Centre)) frameReviewContent(content);
     }
-    reviewBars.sync(sharedBars, buildContext);
+    reviewBars.sync(sharedBars || pauseBarsRoute(id), buildContext, pauseBarsRoute(id));
     framePrompt.sync();
     demo.ready();
     // Include interiors omitted from a screen's return array as well as its
@@ -153,7 +157,7 @@ window.__screenLog = [];
 const reviewBars = (() => {
   let parts = [], geometry = null;
   return {
-    sync(on, buildContext) {
+    sync(on, buildContext, pauseOnly = false) {
       if (!homeV2Review) return;
       const narrow = !menu.xr.active && innerWidth / innerHeight < 1.05;
       const nextGeometry = narrow;
@@ -164,13 +168,16 @@ const reviewBars = (() => {
         geometry = nextGeometry;
         kit.reveal(parts, { delay: 0, stagger: 0.04 });
       }
-      for (const it of parts) { it.hidden = !on; disableReviewTarget(it, !on); }
+      for (const it of parts) {
+        const show = on && (!pauseOnly || PAUSE_BAR_KEYS.has(it.key));
+        it.hidden = !show; disableReviewTarget(it, !show);
+      }
       if (on) refreshHomeV2Bars(parts, buildContext);
     },
   };
 })();
 const syncReviewBars = () => {
-  if (nav.current) reviewBars.sync(reviewMenu(nav.current, nav.params), { kit, nav, ctx, menu, state, params: nav.params, pc, sharedBars: true });
+  if (nav.current) reviewBars.sync(reviewMenu(nav.current, nav.params) || pauseBarsRoute(nav.current), { kit, nav, ctx, menu, state, params: nav.params, pc, sharedBars: true }, pauseBarsRoute(nav.current));
 };
 window.addEventListener('resize', syncReviewBars);
 

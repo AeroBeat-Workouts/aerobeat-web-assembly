@@ -292,6 +292,15 @@ SHOTS.push(
 SHOTS.push(['home-v2-theme', 'home-v2-theme', { selected: 'winter-holidays', from: 'home-v2', fromParams: { panel: 'settings' } }, { account: 'free', admin: false, theme: 'frutiger-aqua' }]);
 // Append-only webcam out-of-frame prompt (Derrick 16:53) ID 184: calibrated webcam player on Home.
 SHOTS.push(['home-v2-frame-prompt', 'home-v2', {}, { account: 'free', input: 'webcam', calibrated: true, outOfFrame: true }, v2Fixture()]);
+// Append-only 0.1.4 gameplay HUD, Pause and Between/loading (Derrick 21:37/21:43) IDs 185-188.
+// The HUD fixture sits at t=30.5 s with VR 90° lane changes on, so the sign reads "Turn left 90°".
+const runFixture = "window.__ml.state.prefs.modifiers = { ...(window.__ml.state.prefs.modifiers || {}), lane: '90' }; window.__mlStart('daily');";
+SHOTS.push(
+  ['home-v2-play-hud', 'play', { id: 'daily' }, { account: 'premium', input: 'vr', calibrated: true }, `${runFixture} window.__mlRun.t = 30.5;`],
+  ['home-v2-pause', 'pause', {}, { account: 'premium', input: 'vr', calibrated: true }, "window.__mlStart('daily', true);"],
+  ['home-v2-between-loading', 'between', {}, { account: 'premium', input: 'vr', calibrated: true }, "window.__mlBetweenV2({ phase: 'loading', progress: 0.62, hold: true });"],
+  ['home-v2-between-error', 'between', {}, { account: 'premium', input: 'vr', calibrated: true }, "window.__mlBetweenV2({ phase: 'error' });"],
+);
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !RETIRED.test(l) && (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
@@ -648,6 +657,24 @@ for (const xr of [false, true]) {
           && JSON.stringify(window.__mlShotText.get(prompt[0].canvas) || []) === JSON.stringify(['Step back into frame']);
       });
       if (!valid) throw new Error(`Frame prompt capture contract mismatch: ${mode}`);
+    }
+    if (['home-v2-play-hud', 'home-v2-pause', 'home-v2-between-loading', 'home-v2-between-error'].includes(s[0])) {
+      const valid = await page.evaluate(label => {
+        const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+        const has = key => live.some(i => i.key === key);
+        const ink = key => (window.__mlShotText.get(live.find(i => i.key === key)?.canvas) || []).join(' ');
+        if (label === 'home-v2-play-hud') {
+          const [score, sign] = ['hud-score', 'hud-sign'].map(k => live.find(i => i.key === k)?.root.getPosition());
+          return score && sign && score.z < window.__mlRun.world.farZ && Math.abs(score.z - sign.z) < 0.01 && score.y > sign.y
+            && ink('hud-sign').includes('Turn left 90°') && has('hud-pause') && has('hud-panel');
+        }
+        if (label === 'home-v2-pause') return ['pause-panel', 'pause-resume', 'pause-restart', 'pause-next', 'pause-recalibrate', 'pause-exit', 'v2-utility-mode'].every(has)
+          && live.filter(i => (window.__mlShotText.get(i.canvas) || []).some(t => t === 'Exit workout')).length === 1 && !has('v2-nav-home');
+        const b = window.__mlRun.between;
+        if (label === 'home-v2-between-loading') return b?.phase === 'loading' && ink('between-progress').includes('62%') && has('between-exit') && has('between-next');
+        return b?.phase === 'error' && ink('between-progress').includes('Couldn\u2019t load the next song.') && ['between-retry', 'between-skip', 'between-exit'].every(has);
+      }, s[0]);
+      if (!valid) throw new Error(`Gameplay v2 capture contract mismatch: ${s[0]} ${mode}`);
     }
     if (s[0] === 'home-v2-activity') {
       // The existing Activity anchor already contains Rio's achievement event;

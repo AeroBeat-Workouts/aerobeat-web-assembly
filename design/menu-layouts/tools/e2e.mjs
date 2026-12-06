@@ -1573,7 +1573,7 @@ const liveText = () => page.evaluate(() => [...window.__ml.kit.items].filter(i =
 const cards = row => page.evaluate(row => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && !i.disabled && i.root.enabled && i.key?.startsWith(`v2-card-${row}-`)).map(i => i.key).sort(), row);
 async function checkpoint() {
   await settle(); await checkText();
-  if (!['play', 'pause', 'between', 'confirm'].includes(await screen())) {
+  if (!['play', 'pause', 'pause-calibration', 'between', 'confirm'].includes(await screen())) {
     ok(!await page.locator('#vr').isVisible(), 'Home review menus hide the redundant floating VR control');
     ok(await page.evaluate(() => {
       const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
@@ -2460,7 +2460,7 @@ async function checkPreviewV2() {
   ok(await page.evaluate(n => JSON.stringify(window.__screenLog.slice(n)) === JSON.stringify(['play']), workoutLog),
     'calibrated player: Workout goes straight to play with no setup or calibration route');
   await step('hud-pause', 'pause');
-  await step('pause-quit', 'confirm');
+  await step('pause-exit', 'confirm');
   await step('confirm-yes', 'results');
   await backToHome();
   await page.evaluate(() => { window.__ml.state.prefs.mode = 'flow'; window.__ml.state.input = 'webcam'; });
@@ -2568,6 +2568,112 @@ async function backToHome() {
   ok((await v2()).panel === 'home', 'shared native Home restores Home panel, not merely the shared route');
   await checkpoint();
 }
+// 0.1.4 gameplay (Derrick 21:37/21:43): world-space HUD plates behind the track, one-panel Pause
+// with working actions, and Between/loading with progress and an error state (common panel kit).
+const runState = () => page.evaluate(() => { const r = window.__mlRun; return { song: r.song, t: r.t, score: r.score, start: r.songStartScore, songs: r.playlist?.songs.length, between: r.between && { phase: r.between.phase, progress: r.between.progress } }; });
+const liveInk = () => page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled)
+  .map(i => ({ key: i.key, text: window.__mlDrawnText.get(i.canvas) || [] })));
+async function checkGameplayV2() {
+  await setupV2({}, 'premium');
+  await page.evaluate(() => { const ml = window.__ml; ml.state.input = 'vr'; ml.state.prefs.mode = 'flow'; ml.previewModifiers(); ml.state.prefs.modifiers.lane = '90'; });
+  await change('v2-nav-search');
+  await step('search-workout', 'home-v2-preview');
+  await step('preview-workout-cta', 'play');
+  // HUD: score and sign plates stand in the world beyond the highway's far end, on one plane.
+  const hud = await page.evaluate(() => {
+    const live = key => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
+    const rect = it => it && window.__ml.menu.hands.targetsOnScreen()[it.id];
+    const [score, sign] = ['hud-score', 'hud-sign'].map(live);
+    const w = window.__mlRun.world, far = w.root.getPosition().z + w.farZ;
+    const pos = it => it && it.root.getPosition();
+    return score && sign && { far, score: { z: pos(score).z, y: pos(score).y, screenY: score.y, h: score.h, w: score.w, enabled: score.root.enabled },
+      sign: { z: pos(sign).z, y: pos(sign).y, screenY: sign.y, h: sign.h, w: sign.w, enabled: sign.root.enabled, label: sign.signLabel },
+      targets: Boolean(rect(score) || rect(sign)), text: [...(window.__mlDrawnText.get(score.canvas) || []), ...(window.__mlDrawnText.get(sign.canvas) || [])] };
+  });
+  ok(Boolean(hud?.score.enabled && hud?.sign.enabled), 'gameplay shows the hud-score and hud-sign world plates');
+  ok(Boolean(hud) && hud.score.z < hud.far - 1 && hud.sign.z < hud.far - 1, `HUD plates sit behind the track (world z further than the highway end): ${JSON.stringify(hud && { far: hud.far, score: hud.score.z, sign: hud.sign.z })}`);
+  ok(Boolean(hud) && Math.abs(hud.score.z - hud.sign.z) < 0.01, 'score and sign plates share one world depth');
+  ok(Boolean(hud) && hud.score.y > hud.sign.y && hud.score.screenY + hud.score.h / 2 <= hud.sign.screenY - hud.sign.h / 2, 'score plate sits above the sign plate (world and design frame)');
+  ok(Boolean(hud) && hud.score.w >= 880 && hud.sign.w >= 880 && hud.score.h >= 240 && hud.sign.h >= 180 && !hud.targets, `HUD plates are LARGE (≥880 design units wide) and never intercept selection: ${JSON.stringify(hud && [hud.score.w, hud.score.h, hud.sign.w, hud.sign.h])}`);
+  ok(Boolean(hud) && hud.text.includes('SCORE') && ['MODE', 'LANE CHANGE'].some(t => hud.text.includes(t)), `score and sign plates draw their labels: ${JSON.stringify(hud?.text)}`);
+  // The lane-change sign appears on the mock schedule while VR 90° lane changes are on.
+  await page.evaluate(() => { window.__mlRun.t = 6.5; });
+  await page.waitForFunction(() => /^Turn (left|right) 90°$/.test([...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'hud-sign')?.signLabel ?? ''), null, { timeout: 3000 }).catch(() => {});
+  ok(/^Turn (left|right) 90°$/.test((await page.evaluate(() => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'hud-sign')?.signLabel)) ?? ''), 'lane-change sign reads "Turn left/right 90°" while lane changes are on');
+  // Pause via the existing HUD control; restart resets the song timer and score.
+  await page.evaluate(() => { window.__mlRun.t = 40; window.__mlRun.score = 36000; });
+  await page.waitForTimeout(600);
+  await step('hud-pause', 'pause');
+  const paused = await liveInk();
+  ok(['pause-resume', 'pause-restart', 'pause-next', 'pause-recalibrate', 'pause-exit', 'pause-music-next', 'pause-sfx-next'].every(k => paused.some(i => i.key === k)), 'Pause has Resume, Restart song, Next song, Recalibrate, audio and Exit workout');
+  ok(paused.filter(i => i.text.includes('Exit workout')).length === 1, 'Pause has exactly one Exit workout');
+  ok(!paused.some(i => i.text.some(t => /Exit VR|Fullscreen/.test(t))) && !paused.some(i => /^pause-(exitvr|fullscreen|recenter|quit|calibrate)$/.test(i.key ?? '')), 'Pause has no duplicate Exit VR / Fullscreen action');
+  ok(paused.filter(i => i.key === 'v2-utility-mode').length === 1 && !paused.some(i => /^v2-(utility-(calibrate|sound)|nav-)/.test(i.key ?? '')), 'the shared bar mode utility is the only Fullscreen / Exit VR action during Pause');
+  ok(paused.filter(i => i.key && (i.key === 'pause-panel')).length === 1 && await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.kind === 'panel' && i.key?.startsWith('pause')).length === 1), 'Pause is one centre panel');
+  const beforeRestart = await runState();
+  await step('pause-restart', 'play');
+  const restarted = await runState();
+  ok(beforeRestart.t >= 40 && restarted.t < 5 && restarted.song === beforeRestart.song, `Restart song resets the song timer: ${beforeRestart.t.toFixed(1)} → ${restarted.t.toFixed(1)}`);
+  ok(restarted.score < beforeRestart.score && restarted.score - restarted.start < 6000, `Restart song resets the score to the song start: ${beforeRestart.score} → ${restarted.score} (start ${restarted.start})`);
+  // Next song advances the song index.
+  await step('hud-pause', 'pause');
+  const beforeNext = await runState();
+  await step('pause-next', 'play');
+  const advanced = await runState();
+  ok(advanced.song === beforeNext.song + 1 && advanced.t < 5, `Next song advances the song index: ${beforeNext.song} → ${advanced.song}`);
+  // Recalibrate opens the shared calibration panel and returns to Pause after the lock.
+  await step('hud-pause', 'pause');
+  await step('pause-recalibrate', 'pause-calibration');
+  ok(Boolean(await part('pause-calibrate-panel')) && Boolean(await part('tpose-ring')), 'Recalibrate reuses the one-time calibration panel and ring');
+  await page.waitForFunction(() => window.__screen === 'pause', null, { timeout: 10000 }).catch(() => {});
+  ok(await screen() === 'pause', 'Recalibrate returns to Pause after the lock');
+  await checkpoint();
+  // Resume, then Exit workout (confirm → Cancel returns to Pause; Exit → Results).
+  await step('pause-resume', 'play');
+  await step('hud-pause', 'pause');
+  await step('pause-exit', 'confirm');
+  await step('confirm-no', 'pause');
+  await step('pause-exit', 'confirm');
+  await step('confirm-yes', 'results');
+  // Next song on the last song finishes the playlist (Results).
+  await page.evaluate(() => { window.__mlStart('daily', true); window.__mlRun.song = window.__mlRun.playlist.songs.length - 1; window.__ml.nav.go('pause', {}); });
+  await checkpoint();
+  await step('pause-next', 'results');
+  // Between: loading fills over a few seconds, reaches ready, then Start now plays.
+  await demoAction('between-loading'); await checkpoint();
+  ok(await screen() === 'between' && (await runState()).between?.phase === 'loading', 'Demo → Between: loading shows the loading state');
+  const p0 = (await runState()).between.progress;
+  await page.waitForTimeout(800);
+  const p1 = (await runState()).between?.progress ?? 0;
+  ok(p1 > p0 && p1 < 1, `Between progress increases over time: ${p0.toFixed(2)} → ${p1.toFixed(2)}`);
+  ok((await part('between-progress'))?.text.some(t => /^\d+%$/.test(t)) && (await part('between-next'))?.disabled, 'progress bar shows a percentage and Start now waits for the song');
+  await page.waitForFunction(() => window.__mlRun.between?.phase === 'ready', null, { timeout: 8000 }).catch(() => {});
+  ok((await runState()).between?.phase === 'ready' && (await part('between-progress'))?.text.includes('100%') && (await part('between-next'))?.interactive, 'loading reaches ready (100%) and enables Start now');
+  const readySong = (await runState()).song;
+  await step('between-next', 'play');
+  ok((await runState()).song === readySong, 'Start now plays the loaded next song');
+  // Between: load error shows a clear message with Retry / Skip song / Exit workout.
+  await demoAction('between-error'); await checkpoint();
+  const err = await part('between-progress');
+  ok(await screen() === 'between' && (await runState()).between?.phase === 'error' && err?.text.includes('Couldn\u2019t load the next song.'), 'Demo → Between: load error shows "Couldn’t load the next song."');
+  ok(['between-retry', 'between-skip', 'between-exit'].every(Boolean) && (await part('between-retry'))?.interactive && (await part('between-skip'))?.interactive && (await part('between-exit'))?.interactive && await part('between-next') === null, 'error state offers Retry, Skip song and Exit workout');
+  ok((await liveInk()).filter(i => i.text.includes('Exit workout')).length === 1, 'Between error has exactly one Exit workout');
+  await step('between-retry', 'between');
+  const retried = await runState();
+  await page.waitForTimeout(500);
+  ok(retried.between?.phase === 'loading' && (await runState()).between?.progress > retried.between.progress, 'Retry returns to loading and progress fills again');
+  await demoAction('between-error'); await checkpoint();
+  const beforeSkip = await runState();
+  await step('between-skip', 'between');
+  ok((await runState()).song === beforeSkip.song + 1 && (await runState()).between?.phase === 'loading', 'Skip song loads the song after the failed one');
+  await demoAction('between-error'); await checkpoint();
+  await step('between-exit', 'confirm');
+  await step('confirm-no', 'between');
+  await step('between-exit', 'confirm');
+  await step('confirm-yes', 'results');
+  await backToHome();
+  await page.evaluate(() => { const ml = window.__ml; ml.state.input = 'webcam'; ml.state.prefs.modifiers.lane = 'off'; });
+}
 for (const [account, label] of [['guest', 'Guest'], ['free', 'Free Athlete'], ['premium', 'Pro Athlete']]) {
   await setupV2({}, account);
   ok((await liveText()).includes(label), `${label} is actually drawn on Home v2`);
@@ -2583,6 +2689,7 @@ await checkPalette();
 await checkPreviewV2();
 await checkThemeSelector();
 await checkSearchV2();
+await checkGameplayV2();
 await setupV2();
 await checkFrozenRowArrows();
 await checkStatsBaseline();
@@ -3000,7 +3107,7 @@ await step('search-workout', 'home-v2-preview');
 ok(promptShown(await framePrompt()), 'webcam out of frame: Playlist preview shows the prompt');
 await step('preview-workout-cta', 'play');
 ok(promptShown(await framePrompt()), 'webcam out of frame: gameplay shows the prompt');
-await step('hud-pause', 'pause'); await step('pause-quit', 'confirm'); await step('confirm-yes', 'results');
+await step('hud-pause', 'pause'); await step('pause-exit', 'confirm'); await step('confirm-yes', 'results');
 await backToHome();
 ok(promptShown(await framePrompt()), 'prompt returns with the player on Home');
 await page.evaluate(() => { window.__ml.state.input = 'vr'; window.__ml.nav.refresh(); }); await checkpoint();
@@ -3067,12 +3174,12 @@ ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 6 && window.__
 if (new URL(url).pathname.startsWith('/review/home-v2/')) {
   const response = await page.goto(new URL('gallery.html', url).href, { waitUntil: 'load' });
   ok(response?.status() === 200 && await page.locator('h1').textContent() === 'AeroBeat · Home', 'actual public Home gallery opens with the finished AeroBeat heading');
-  ok(await page.locator('#screens > section').count() === 53 && await page.locator('#screens img').count() === 100, 'public gallery contains the intended53 states and100 actual images');
+  ok(await page.locator('#screens > section').count() === 57 && await page.locator('#screens img').count() === 108, 'public gallery contains the intended57 states and108 actual images');
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   for (let y = 0; y < height; y += 700) { await page.mouse.wheel(0, 700); await page.waitForTimeout(150); }
   await page.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 15000 });
   const broken = await page.locator('#screens img').evaluateAll(images => images.filter(i => !i.naturalWidth || !i.naturalHeight).map(i => i.src));
-  ok(broken.length === 0, `all100 public gallery images actually load in the browser: ${JSON.stringify(broken)}`);
+  ok(broken.length === 0, `all108 public gallery images actually load in the browser: ${JSON.stringify(broken)}`);
   await page.keyboard.press('Control+Home'); await page.waitForTimeout(200);
   mkdirSync(shotsOut, { recursive: true });
   await page.screenshot({ path: join(shotsOut, 'home-v2-gallery.png') });

@@ -7,10 +7,15 @@
 // combo top right, 5 level dots. Derrick's menu review (2026-12-02): one large "Pause workout"
 // button under the panel (everything else lives in the pause panel), "Exit workout" instead of
 // "Quit playlist", and an interstitial between songs (Up next, progress, stats, a 10 s countdown).
-import { C, SOFT, T, glyph, coverDisc, hairline, sunPill, rr, makeCanvas, wrapLines } from '@aerobeat/web-ui/menu-kit';
-import { state, signedIn, isPaid, FRIENDS } from './data.js';
+import { C, SOFT, T, glyph, coverDisc, hairline, sunPill, rr, makeCanvas, wrapLines,
+  FONT, palette, fillPanel, part, text, onboardingButton, setOnboardingEnabled, homeV2Chevron, disableTarget } from '@aerobeat/web-ui/menu-kit';
+import { state, signedIn, isPaid, FRIENDS, PLAYLISTS } from './data.js';
 import { cover } from './data.js';
-import { demoAction } from './demo-picker.js';
+import { demoAction, registerDemoStates } from './demo-picker.js';
+import { mockCalibrationPanel } from './mock-calibration.js';
+
+// Home v2 review (0.1.4, Derrick 21:37/21:43): HUD, Pause and Between/loading use the common panel kit.
+const V2 = location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2';
 
 const NOTE = { L: '#2EC9CF', R: '#FF8A5B' };   // theme kit fixture colours (left/right hand)
 const PLAYFIELD = 'rgba(40,150,255,';
@@ -19,6 +24,7 @@ const fmt = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).pad
 const run = {
   playlist: null, mode: 'flow', song: 0, t: 0, playing: false, paused: false, score: 0, combo: 1, level: 3,
   skipped: false, rewound: false, played: 0, world: null, notes: [], volume: { music: 8, sfx: 6 },
+  songStartScore: 0,     // score when the current song started (Restart song returns to it)
   statsOption: 'A',      // between songs: which stats option the mockup shows (A Workout, B Streak & score, C Effort)
   between: null,         // between songs: { left (s), paused, last: { sec, moves, level } } while on the 'between' screen
 };
@@ -81,7 +87,7 @@ void main(){ vec4 t = texture2D(uTex, vec2(vUv.x, fract(1.0 - vUv.y + uScroll)))
     ctx.addRender(e, ctx.quad, kinds.flow[hand + dir], 20);
     notes.push({ e, hand, dir, x, y, z0: -3 - i * 1.9 });
   }
-  run.world = { root, notes, kinds, trackMat };
+  run.world = { root, notes, kinds, trackMat, farZ: H.far };
   root.enabled = false;
   return run.world;
 }
@@ -268,12 +274,12 @@ const STATS = {
 /** Ends the current song and opens the interstitial (or Results after the last song). */
 function songDone(nav) {
   const s = run.playlist.songs[run.song];
-  run.between = { left: BETWEEN_S, paused: false, last: { sec: s.sec, moves: Math.round(s.sec * (run.mode === 'boxing' ? 1.1 : 0.9)), level: run.level } };
+  run.between = { left: BETWEEN_S, paused: false, ...(V2 ? betweenRecord() : {}), last: { sec: s.sec, moves: Math.round(s.sec * (run.mode === 'boxing' ? 1.1 : 0.9)), level: run.level } };
   run.t = 0; run.song++; run.level = fixedLevel() ?? Math.min(5, run.level + (run.song % 2));   // a fixed level stays put
   if (run.song >= run.playlist.songs.length) { run.song = run.playlist.songs.length - 1; run.between = null; finish(nav); return; }
   nav.go('between', {}, {});
 }
-function startNext(nav) { run.between = null; run.paused = false; nav.go('play', {}, {}); }
+function startNext(nav) { run.between = null; run.paused = false; run.songStartScore = run.score; nav.go('play', {}, {}); }
 
 function buildBetween({ kit, nav }) {
   const p = run.playlist, b = run.between, next = p.songs[run.song];
@@ -333,8 +339,286 @@ function buildBetween({ kit, nav }) {
   return parts;
 }
 
+// ---------------------------------------------------------------------------------------------
+// Home v2 review (0.1.4, Derrick 21:37/21:43): HUD, Pause and Between/loading in the common
+// panel kit (fillPanel/palette/onboardingButton), so themes and Light/Dark colours apply.
+// ---------------------------------------------------------------------------------------------
+// World-space HUD plates: score and signs stand in the gameplay world BEHIND the highway's far end
+// (z -16), all on one world plane (z -20). They are ordinary kit panels placed by camera depth, so
+// flat view keeps the design-frame composition while VR sees large real plates ~20 m away.
+// Derrick 22:58: LARGE. Plates are 900 design units wide; content scales with HUD_K.
+const HUD_Z = -20, HUD_K = 1.6;
+// Sign bottom stays above the horizon (y 470) so far notes (y 1.0-1.45 m, below eye height) never cover it.
+const HUD = { score: { x: 800, y: 146, w: 900, h: 250 }, sign: { x: 800, y: 376, w: 900, h: 185 } };
+/** Camera depth at which design point (sx, sy) lands on world plane z = HUD_Z. */
+const depthAtZ = (ctx, sx, sy) => HUD_Z / ctx.rayAt(sx, sy).z;
+const ink = { text: () => palette.text, muted: () => palette.mutedText };
+/** The current sign: lane changes (VR modifier on) alternate with the mode sign. Mock schedule. */
+function currentSign() {
+  const t = run.t, lane = state.prefs?.modifiers?.lane;
+  const mode = run.mode === 'mixed' ? (Math.floor(t / 12) % 2 ? 'Boxing' : 'Flow') : run.mode === 'boxing' ? 'Boxing' : 'Flow';
+  if ((lane === '90' || lane === '360') && Math.floor(t / 6) % 2 === 1) {
+    const right = Math.floor(t / 12) % 2 === 1, deg = lane === '360' ? 180 : 90;
+    return { kind: 'Lane change', label: `Turn ${right ? 'right' : 'left'} ${deg}°`, dir: right ? 'right' : 'left' };
+  }
+  return { kind: 'Mode', label: mode, dir: null };
+}
+function turnArrow(g, cx, cy, dir, color, k = 1) {
+  g.save(); g.translate(cx, cy); g.scale(dir === 'right' ? -k : k, k);
+  g.strokeStyle = color; g.lineWidth = 9; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(22, 26); g.lineTo(22, -2); g.quadraticCurveTo(22, -14, 10, -14); g.lineTo(-20, -14); g.stroke();
+  g.beginPath(); g.moveTo(-6, -30); g.lineTo(-22, -14); g.lineTo(-6, 2); g.stroke(); g.restore();
+}
+function buildPlayingV2({ kit, nav }) {
+  const p = run.playlist, parts = [], K = HUD_K;
+  // order 16: after the sea/reflections, before the highway (17) and notes (20), which are nearer
+  // and do not write depth, so they composite over the far plates in VR as they should.
+  const plate = (key, name, draw) => {
+    const r = HUD[key];
+    return part(kit, name, r.x, r.y, r.w, r.h, draw, undefined, { depth: depthAtZ(kit.ctx, r.x, r.y), order: 16, hudPlate: true });
+  };
+  const score = plate('score', 'hud-score', (g, W) => {
+    text(g, 'SCORE', W / 2, 40 * K, { size: 20 * K, align: 'center', color: ink.muted() });
+    text(g, run.score.toLocaleString('en-US'), W / 2, 120 * K, { size: 80 * K, align: 'center', max: W - 200 * K });
+    const c = `×${run.combo}`;
+    g.save(); g.font = `700 ${24 * K}px ${FONT}`; const cw = g.measureText(c).width + 30 * K; g.restore();
+    rr(g, W - 30 * K - cw, 88 * K, cw, 40 * K, 20 * K); g.fillStyle = palette.cta; g.fill();
+    T(g, c, W - 30 * K - cw / 2, 116 * K, { size: 24 * K, align: 'center', color: palette.ctaText });
+    text(g, 'Combo', W - 30 * K - cw / 2, 76 * K, { size: 15 * K, align: 'center', color: ink.muted() });
+  });
+  let shown = currentSign();
+  const sign = plate('sign', 'hud-sign', (g, W) => {
+    const s = shown;
+    text(g, s.kind.toUpperCase(), W / 2, 34 * K, { size: 18 * K, align: 'center', color: ink.muted() });
+    g.save(); g.font = `700 ${52 * K}px ${FONT}`; const tw = g.measureText(s.label).width; g.restore();
+    const iw = s.dir ? 64 * K : 0, x0 = W / 2 - (tw + iw) / 2;
+    if (s.dir) turnArrow(g, x0 + 26 * K, 78 * K, s.dir, palette.highlight, K);
+    text(g, s.label, x0 + iw + tw / 2, 96 * K, { size: 52 * K, align: 'center', color: s.dir ? palette.highlight : palette.text, max: W - 40 * K });
+  });
+  sign.signLabel = shown.label;
+  parts.push(score, sign);
+  // Lower left: the playlist panel (current song, timeline, level) and one Pause control.
+  const PX = 260, PY = 650, PW = 440, PH = 230;
+  const panel = part(kit, 'hud-panel', PX, PY, PW, PH, (g, W) => {
+    const s = p.songs[run.song], next = p.songs[run.song + 1], k = songProgress();
+    text(g, p.name, 24, 40, { size: 22, max: W - 170 });
+    text(g, `Song ${run.song + 1} of ${p.songs.length}`, W - 24, 40, { size: 15, align: 'right', color: ink.muted(), max: 130 });
+    coverDisc(g, cover(s.cover), 46, 90, 22);
+    text(g, s.title, 80, 86, { size: 20, max: W - 104 });
+    text(g, s.artist, 80, 108, { size: 15, weight: 400, color: ink.muted(), max: W - 104 });
+    rr(g, 24, 132, W - 48, 10, 5); g.fillStyle = palette.progressTrack; g.fill();
+    rr(g, 24, 132, Math.max(10, (W - 48) * k), 10, 5); g.fillStyle = palette.highlight; g.fill();
+    text(g, 'Level', 24, 178, { size: 15, weight: 400, color: ink.muted() });
+    for (let d = 0; d < 5; d++) { g.beginPath(); g.arc(84 + d * 24, 173, 8, 0, 7); if (d < run.level) { g.fillStyle = palette.highlight; g.fill(); } g.lineWidth = 1.5; g.strokeStyle = palette.disabled; g.stroke(); }
+    text(g, `${fmt(s.sec * k)} / ${s.length}`, W - 24, 178, { size: 16, weight: 400, align: 'right', color: ink.muted(), max: 140 });
+    text(g, next ? `Next: ${next.title}` : 'Last song', 24, 212, { size: 15, weight: 400, color: ink.muted(), max: W - 48 });
+  }, undefined, { depth: 1.6 });
+  panel.fade = 0.55;
+  // A glass panel (not a bare row) so the control reads over the world, in every colour set.
+  const pauseBtn = part(kit, 'hud-pause', PX, PY + PH / 2 + 56, PW, 72, (g, W, H) => {
+    g.save(); g.font = `700 24px ${FONT}`; const tw = g.measureText('Pause workout').width; g.restore();
+    const x0 = W / 2 - (tw + 36) / 2;
+    glyph(g, 'pause', x0 + 10, H / 2, 11, palette.text);
+    text(g, 'Pause workout', x0 + 36, H / 2 + 8, { size: 24, max: W - 60 });
+  }, () => pause(nav), { depth: 1.55 });
+  pauseBtn.fade = 0.6;
+  parts.push(panel, pauseBtn);
+  run.redraw = () => panel.alive && panel.redraw();
+  run.redrawScore = () => score.alive && score.redraw();
+  run.redrawSign = () => {
+    const next = currentSign();
+    if (!sign.alive || next.label === shown.label) return;
+    shown = next; sign.signLabel = next.label; sign.redraw();
+  };
+  run.glanceParts = [panel, pauseBtn];
+  return parts;
+}
+
+// Pause: one centre panel on the Home frame. Only the shared top bar's mode utility stays (the one
+// Fullscreen / Exit VR action; main.js hides the rest of the bars); the pause panel owns Resume,
+// Restart song, Next song, Recalibrate, Audio and the one Exit workout.
+const CENTRE = { x: 800, y: 523, w: 760, h: 650, top: 198, inner: 24 }, AUDIO_Y = 626;
+const cellW = (CENTRE.w - CENTRE.inner * 3) / 2, colX = (i) => CENTRE.x + (i ? 1 : -1) * (cellW + CENTRE.inner) / 2;
+function centrePanel(kit, name, draw) {
+  return kit.add({ kind: 'panel', name, x: CENTRE.x, y: CENTRE.y, w: CENTRE.w, h: CENTRE.h, depth: 1.8, v2Centre: true,
+    draw: (g, W, H, it) => { fillPanel(g, W, H); draw(g, W, H, it); } });
+}
+function restartSong(nav) { run.t = 0; run.score = run.songStartScore; run.combo = 1; run.paused = false; nav.go('play', {}, {}); }
+function nextSong(nav) {
+  run.skipped = true;
+  if (run.song >= run.playlist.songs.length - 1) { finish(nav); return; }
+  run.song++; run.t = 0; run.songStartScore = run.score; run.paused = false; nav.go('play', {}, {});
+}
+function exitConfirm(nav, back) { nav.go('confirm', { ...EXIT_CONFIRM, onYes: () => { run.between = null; finish(nav, true); }, onNo: back }); }
+function buildPausedV2({ kit, nav, menu }) {
+  const p = run.playlist, s = p.songs[run.song];
+  const parts = [centrePanel(kit, 'pause-panel', (g, W) => {
+    const nameW = text(g, p.name, 40, 62, { size: 30, max: 380 });
+    g.save(); g.font = `700 16px ${FONT}`; const pw = g.measureText('Paused').width + 26; g.restore();
+    rr(g, 40 + nameW + 14, 38, pw, 32, 16); g.fillStyle = palette.cta; g.fill();
+    T(g, 'Paused', 40 + nameW + 14 + pw / 2, 60, { size: 16, align: 'center', color: palette.ctaText });
+    text(g, run.score.toLocaleString('en-US'), W - 40, 62, { size: 28, align: 'right', max: 180 });
+    rr(g, 24, 92, W - 48, 112, 16); g.fillStyle = palette.rowFill; g.fill();
+    coverDisc(g, cover(s.cover), 72, 138, 24);
+    text(g, s.title, 110, 132, { size: 22, max: W - 330 });
+    text(g, s.artist, 110, 158, { size: 16, weight: 400, color: palette.mutedText, max: W - 330 });
+    text(g, `${fmt(run.t)} / ${s.length}`, W - 48, 132, { size: 18, weight: 400, align: 'right', max: 160 });
+    text(g, `Song ${run.song + 1} of ${p.songs.length}`, W - 48, 158, { size: 16, weight: 400, align: 'right', color: palette.mutedText, max: 160 });
+    rr(g, 48, 180, W - 96, 8, 4); g.fillStyle = palette.progressTrack; g.fill();
+    rr(g, 48, 180, Math.max(8, (W - 96) * songProgress()), 8, 4); g.fillStyle = palette.highlight; g.fill();
+    // Audio: Music and Sound Effects share Settings > Audio's values (0-10, step 2)
+    for (const [i, label] of ['Music', 'Sound Effects'].entries()) {
+      const x0 = CENTRE.inner + i * (cellW + CENTRE.inner);
+      rr(g, x0, AUDIO_Y - CENTRE.top - 36, cellW, 72, 16); g.fillStyle = palette.rowFill; g.fill();
+      text(g, label, x0 + 20, AUDIO_Y - CENTRE.top + 7, { size: 19, max: 150 });
+    }
+    g.fillStyle = palette.divider; g.fillRect(24, 694 - CENTRE.top, W - 48, 1.5);
+  })];
+  const buttons = [
+    ['pause-resume', 'Resume', 'resume', () => { run.paused = false; nav.go('play', {}, {}); }, true],
+    ['pause-restart', 'Restart song', 'restart', () => restartSong(nav)],
+    ['pause-next', 'Next song', 'skip', () => nextSong(nav)],
+    ['pause-recalibrate', 'Recalibrate', 'calibrate', () => nav.go('pause-calibration', {}, {})],
+  ];
+  buttons.forEach(([name, label, icon, on, primary], i) => parts.push(onboardingButton(kit, name, colX(i % 2), 450 + Math.floor(i / 2) * 84, cellW, 64, label, on, { icon, primary: Boolean(primary) })));
+  for (const [i, key] of ['music', 'sfx'].entries()) {
+    const x0 = CENTRE.x - CENTRE.w / 2 + CENTRE.inner + i * (cellW + CENTRE.inner), y = AUDIO_Y;
+    const value = kit.add({ kind: 'plate', noMat: true, name: `pause-${key}-value`, x: x0 + cellW - 86, y, w: 52, h: 48, depth: 1.7,
+      draw: (g, W, H) => text(g, String(state.audio[key]), W / 2, H / 2 + 10, { size: 26, align: 'center', max: W - 4 }) });
+    let prev, next;
+    const step = (d) => {
+      state.audio[key] = Math.max(0, Math.min(10, state.audio[key] + d)); value.redraw();
+      for (const [it, off] of [[prev, state.audio[key] <= 0], [next, state.audio[key] >= 10]]) if (disableTarget(menu, it, off)) it.redraw();
+    };
+    prev = homeV2Chevron({ kit, menu }, `pause-${key}-prev`, x0 + cellW - 138, y, 'left', state.audio[key] <= 0, () => step(-2));
+    next = homeV2Chevron({ kit, menu }, `pause-${key}-next`, x0 + cellW - 34, y, 'right', state.audio[key] >= 10, () => step(2));
+    parts.push(value, prev, next);
+  }
+  parts.push(onboardingButton(kit, 'pause-exit', CENTRE.x, 750, cellW, 64, 'Exit workout', () => exitConfirm(nav, () => nav.go('pause', {}, {})), { icon: 'quit' }));
+  return parts;
+}
+// Pause > Recalibrate reuses the one-time calibration panel, then returns to Pause after the lock.
+function buildPauseCalibration(ctx) {
+  const { nav } = ctx, owner = nav.params;
+  const here = () => nav.current === 'pause-calibration' && nav.params === owner;
+  const subtitle = state.input === 'vr' ? 'Hold your arms out to the sides with your controllers.' : 'Keep your head, shoulders and playing arms in view.';
+  return mockCalibrationPanel(ctx, { name: 'pause-calibrate-panel', title: 'Recalibrate', subtitle,
+    onLock: () => { if (here()) state.calibrated = true; },
+    onCelebrated: () => { if (here()) setTimeout(() => { if (here()) nav.go('pause', {}, {}); }, 1000); } }).parts;
+}
+
+// Between / loading the next song: next title, a progress bar with percentage that fills over a few
+// seconds (mock), then a short ready countdown. An error state offers Retry, Skip song and Exit.
+const LOAD_S = 3, READY_S = 5;
+function betweenRecord(phase = 'loading', progress = 0) { return { phase, progress, left: READY_S, hold: false }; }
+function buildBetweenV2({ kit, nav }) {
+  const p = run.playlist, b = run.between, next = p.songs[run.song], last = b.last, parts = [];
+  parts.push(centrePanel(kit, 'between-panel', (g, W) => {
+    text(g, 'Up next', 40, 62, { size: 32, max: W - 80 });
+    text(g, `Song ${run.song + 1} of ${p.songs.length} · ${p.name}`, 40, 100, { size: 20, weight: 400, color: palette.mutedText, max: W - 80 });
+    rr(g, 24, 124, W - 48, 132, 16); g.fillStyle = palette.rowFill; g.fill();
+    coverDisc(g, cover(next.cover), 96, 190, 46);
+    text(g, next.title, 168, 182, { size: 30, max: W - 210 });
+    text(g, `${next.artist} · ${next.length}`, 168, 216, { size: 19, weight: 400, color: palette.mutedText, max: W - 210 });
+    if (last) {
+      const opt = STATS[run.statsOption], colW = (W - 80) / 3;
+      text(g, `Last song: ${p.songs[run.song - 1]?.title ?? ''}`, 40, 440, { size: 17, color: palette.mutedText, max: W - 260 });
+      text(g, opt.name, W - 40, 440, { size: 15, weight: 400, align: 'right', color: palette.mutedText, max: 200 });
+      opt.rows(b).forEach(([k, v], i) => {
+        const x = 40 + i * colW;
+        text(g, k, x, 472, { size: 15, weight: 400, color: palette.mutedText, max: colW - 16 });
+        if (v === null) for (let d = 0; d < 5; d++) { g.beginPath(); g.arc(x + 10 + d * 24, 498, 8, 0, 7); if (d < last.level) { g.fillStyle = palette.highlight; g.fill(); } g.lineWidth = 1.5; g.strokeStyle = palette.disabled; g.stroke(); }
+        else text(g, v, x, 510, { size: 30, max: colW - 16 });
+      });
+    }
+  }));
+  const bar = kit.add({ kind: 'plate', noMat: true, name: 'between-progress', x: CENTRE.x, y: 518, w: CENTRE.w - 48, h: 104, depth: 1.7,
+    draw: (g, W) => {
+      const pct = Math.round(b.progress * 100), err = b.phase === 'error';
+      const label = err ? 'Couldn\u2019t load the next song.' : b.phase === 'ready' ? `Ready · starting in ${Math.ceil(b.left)}` : 'Loading next song…';
+      if (err) { g.beginPath(); g.arc(28, 30, 14, 0, 7); g.fillStyle = palette.cta; g.fill(); T(g, '!', 28, 38, { size: 20, align: 'center', color: palette.ctaText }); }
+      text(g, label, err ? 54 : 16, 38, { size: 22, max: W - 120 });
+      text(g, `${pct}%`, W - 16, 38, { size: 22, align: 'right', color: err ? palette.mutedText : palette.highlight, max: 90 });
+      rr(g, 16, 58, W - 32, 16, 8); g.fillStyle = palette.progressTrack; g.fill();
+      if (b.progress > 0) { rr(g, 16, 58, Math.max(16, (W - 32) * b.progress), 16, 8); g.fillStyle = err ? palette.disabled : palette.highlight; g.fill(); }
+      if (err) text(g, 'Check your connection, then try again or skip this song.', 16, 98, { size: 16, weight: 400, color: palette.mutedText, max: W - 32 });
+    } });
+  bar.betweenPhase = b.phase;
+  parts.push(bar);
+  const back = () => nav.go('between', {}, {});
+  if (b.phase === 'error') {
+    const w3 = (CENTRE.w - CENTRE.inner * 4) / 3, x3 = (i) => CENTRE.x - CENTRE.w / 2 + CENTRE.inner + w3 / 2 + i * (w3 + CENTRE.inner);
+    parts.push(onboardingButton(kit, 'between-retry', x3(0), 770, w3, 64, 'Retry', () => { Object.assign(b, betweenRecord('loading', 0)); back(); }, { icon: 'restart', primary: true }));
+    parts.push(onboardingButton(kit, 'between-skip', x3(1), 770, w3, 64, 'Skip song', () => skipBetween(nav), { icon: 'skip' }));
+    parts.push(onboardingButton(kit, 'between-exit', x3(2), 770, w3, 64, 'Exit workout', () => exitConfirm(nav, back), { icon: 'quit' }));
+  } else {
+    const start = onboardingButton(kit, 'between-next', colX(1), 770, cellW, 64, 'Start now', () => startNext(nav), { icon: 'play', primary: true, enabled: b.phase === 'ready' });
+    parts.push(onboardingButton(kit, 'between-exit', colX(0), 770, cellW, 64, 'Exit workout', () => exitConfirm(nav, back), { icon: 'quit' }), start);
+    run.betweenStart = start; run.betweenKit = kit;
+  }
+  [['A', 'Workout'], ['B', 'Streak & score'], ['C', 'Effort']].forEach(([option, label]) => demoAction({ name: 'stats-' + option, label: `Between songs · ${label}`, group: 'Workout',
+    onSelect: () => { run.statsOption = option; back(); } }));
+  run.redrawBetween = () => bar.alive && bar.redraw();
+  return parts;
+}
+/** Skip the song that failed to load: load the one after it (or Results after the last). */
+function skipBetween(nav) {
+  run.skipped = true;
+  if (run.song >= run.playlist.songs.length - 1) { run.between = null; finish(nav); return; }
+  run.song++; Object.assign(run.between, betweenRecord('loading', 0)); nav.go('between', {}, {});
+}
+function tickBetweenV2(nav, dt) {
+  const b = run.between, k = dt * (window.__mlFast ?? 1);
+  if (b.phase === 'loading' && !b.hold) {
+    const before = Math.round(b.progress * 100);
+    b.progress = Math.min(1, b.progress + k / LOAD_S);
+    if (b.progress >= 1) {
+      b.phase = 'ready'; b.left = READY_S;
+      if (run.betweenStart?.alive && !run.betweenStart.removing) setOnboardingEnabled(run.betweenKit, run.betweenStart, true);
+      run.redrawBetween?.();
+    } else if (Math.round(b.progress * 100) !== before) run.redrawBetween?.();
+  } else if (b.phase === 'ready' && !b.hold) {
+    const before = Math.ceil(b.left);
+    b.left = Math.max(0, b.left - k);
+    if (Math.ceil(b.left) !== before) run.redrawBetween?.();
+    if (b.left <= 0) startNext(nav);
+  }
+}
+/** Review hook (Demo, shots, E2E): end the current song and show Between in `phase` (loading | error). */
+function showBetweenV2(nav, { phase = 'loading', progress = phase === 'error' ? 0.45 : 0, hold = false } = {}) {
+  if (!run.playlist || !run.playing) gameplay.start(PLAYLISTS.daily, state.prefs?.mode ?? 'flow');
+  if (run.song >= run.playlist.songs.length - 1) run.song = 0;
+  run.score = Math.max(run.score, 9200); run.paused = false; run.playing = true;
+  run.t = run.playlist.songs[run.song].sec;
+  songDone(nav);
+  if (!run.between) return;
+  Object.assign(run.between, { phase, progress, hold });
+  nav.go('between', {}, {});
+}
+if (V2) {
+  registerDemoStates('*', ({ nav }) => [
+    { name: 'between-loading', group: 'Workout', label: 'Between: loading', onSelect: () => showBetweenV2(nav, { phase: 'loading' }) },
+    { name: 'between-error', group: 'Workout', label: 'Between: load error', onSelect: () => showBetweenV2(nav, { phase: 'error' }) },
+  ]);
+}
+window.__mlBetweenV2 = (opts = {}) => showBetweenV2(window.__ml.nav, opts);
+/** Read-only probe of the current run (shots, E2E). */
+window.__mlRun = run;
+
 /** A confirm card: question, Yes (accent) and Cancel. */
 function buildConfirm({ kit, nav, params }) {
+  if (V2) {
+    const no = () => (params.onNo ? params.onNo() : nav.back());
+    return [
+      kit.add({ kind: 'panel', name: 'confirm-card', x: 800, y: 470, w: 640, h: 300, depth: 1.8, draw: (g, W, H) => {
+        fillPanel(g, W, H);
+        text(g, params.title, W / 2, 70, { size: 30, align: 'center', max: W - 48 });
+        wrapLines(g, params.body, W - 96, { size: 20 }).slice(0, 2).forEach((l, i) => text(g, l, W / 2, 118 + i * 28, { size: 20, weight: 400, align: 'center', color: palette.mutedText, max: W - 48 }));
+      } }),
+      onboardingButton(kit, 'confirm-no', 800 - 146, 562, 268, 64, 'Cancel', no),
+      onboardingButton(kit, 'confirm-yes', 800 + 146, 562, 268, 64, params.yes ?? 'Yes', () => params.onYes(), { primary: true }),
+    ];
+  }
   return [
     kit.add({ kind: 'panel', x: 800, y: 420, w: 620, h: 220, depth: 1.5, name: 'confirm-card', draw: (g, W) => {
       T(g, params.title, W / 2, 70, { size: 28, align: 'center', max: W - 40 });
@@ -385,13 +669,15 @@ function buildResults({ kit, nav, params }) {
 export const gameplay = {
   run,
   start(playlist, mode) {
-    Object.assign(run, { playlist, mode, song: 0, t: 0, playing: true, paused: false, score: 0, combo: 1, level: fixedLevel() ?? 3, skipped: false, rewound: false });
+    Object.assign(run, { playlist, mode, song: 0, t: 0, playing: true, paused: false, score: 0, songStartScore: 0, combo: 1, level: fixedLevel() ?? 3, skipped: false, rewound: false });
   },
   screens: {
-    play: { build: (a) => { const w = ensureWorld(a.kit); w.root.enabled = true; run.paused = false; run.playing = true; return [...buildPlaying(a), finishDemo(a)]; }, strip: false, transient: true,
+    play: { build: (a) => { const w = ensureWorld(a.kit); w.root.enabled = true; run.paused = false; run.playing = true; return [...(V2 ? buildPlayingV2(a) : buildPlaying(a)), finishDemo(a)]; }, strip: false, transient: true,
       onXr: ({ nav }) => nav.go('play', {}, {}) },
-    pause: { build: (a) => { run.paused = true; return buildPaused(a); }, strip: false, transient: true, onXr: ({ nav }) => nav.go('pause', {}, {}) },
-    between: { build: (a) => { const w = ensureWorld(a.kit); w.root.enabled = true; run.paused = true; return buildBetween(a); }, strip: false, transient: true,
+    pause: { build: (a) => { run.paused = true; return V2 ? buildPausedV2(a) : buildPaused(a); }, strip: false, transient: true, onXr: ({ nav }) => nav.go('pause', {}, {}) },
+    'pause-calibration': { build: (a) => { run.paused = true; return buildPauseCalibration(a); }, strip: false, transient: true, back: () => ['pause', {}],
+      onXr: ({ nav }) => nav.go('pause', {}, {}) },
+    between: { build: (a) => { const w = ensureWorld(a.kit); w.root.enabled = true; run.paused = true; return V2 && run.between?.phase ? buildBetweenV2(a) : buildBetween(a); }, strip: false, transient: true,
       onXr: ({ nav }) => nav.go('between', {}, {}) },
     confirm: { build: buildConfirm, strip: false, back: (p) => (p.backTo ?? ['home', {}]) },
     results: { build: (a) => { run.world && (run.world.root.enabled = false); return buildResults(a); }, back: () => ['home', {}] },
@@ -406,13 +692,19 @@ export const gameplay = {
       if (run.t >= s.sec) { songDone(nav); return; }
       run.redrawT = (run.redrawT ?? 0) - dt;
       if (run.redrawT <= 0) { run.redraw?.(); run.redrawT = 0.5; }
+      if (V2) {
+        run.scoreT = (run.scoreT ?? 0) - dt;
+        if (run.scoreT <= 0) { run.redrawScore?.(); run.scoreT = 0.25; }
+        run.redrawSign?.();
+      }
       // glance: the panel is semi-transparent until a pointer is over it
       const over = (run.glanceParts ?? []).some((it) => it.target?.hover);
       const fly = Boolean(window.__mlHudFocus);
       for (const it of run.glanceParts ?? []) it.fade = over || fly ? 1 : 0.5;
     }
     // between songs: the countdown runs unless paused, then the next song starts
-    if (nav.current === 'between' && run.between && !run.between.paused) {
+    if (nav.current === 'between' && run.between?.phase) tickBetweenV2(nav, dt);
+    else if (nav.current === 'between' && run.between && !run.between.paused) {
       const before = Math.ceil(run.between.left);
       run.between.left = Math.max(0, run.between.left - dt * (window.__mlFast ?? 1));
       if (Math.ceil(run.between.left) !== before) run.redrawBetween?.();
