@@ -11,7 +11,15 @@ Implementation modules were developed in isolated `/home/derrick/.dsh/projects/a
 
 **Three workout slots per Pro athlete**, visibly shown. Each slot contains up to two camera videos and its analysis. Oldest is automatically replaced. This supersedes the initial local-first proposal, ten-recording costing, free-Form split, and deferred camera pairing.
 
-### Current checkpoint — December 5, 23:33 ET
+### Current checkpoint — December 5, 23:57 ET
+
+The remaining library row still does not pass. The separately approved `qa2310-slots` case failed during its first save: `AssertionError`, fixed step `finalize-provider`. It did not reach private playback or the three-slot/fourth/delete checks. No product defect or exact assertion value is established. The new complete diagnosis is `.plans/2026-12-05-installed-form-finalizer-terminal-diagnosis.md`, written BEFORE the next source correction. The source confirms a separate driver timing flaw: committed video can be visible before Batch reports terminal success. The narrowed case asserts success immediately; the original full case normally waits longer for analysis first.
+
+All test resources are closed. Two owned accounts were deleted through the real API with old-token401/no rebootstrap; aliases/media/rows are absent, three owned jobs SUCCEEDED, and global charges/history remain. The future self-deleting backstop `ab-rec-clean-0f90cd9044f5dc104e9770da4046ab72a338d608`, due1796618340000, remains intentionally. Raw wrapper result is `case=1 first_final_proof=0 cleanup_or_absence_failed=0`. FIRST final UNMODIFIED passed23:45:40.040 ET,106threads/10PIDs; all10 native PIDs, units, full group/root/profile/ports are absent. Parent's independent own-Pico AFTEREXIT proof passed23:49:25.280 ET: unit/MainPID0/full group/all5 recorded critical PIDs/ports absent. Jobs1556/1562 collected. Source remains clean pushed9e6f0fa3 pending the diagnosed correction.
+
+C4 at23:53 approved the smallest actual-terminal-await fix and its regression, followed by ONE fresh remaining-slots case under the same limits, a new owned pair and cleanup. **If that case fails on another driver-timing issue, STOP and report the pattern before any further fix.** No other new case is authorized. Parent implements only the diagnosed wait using existing helpers; the SUCCEEDED/ownership/deadline gates remain. Child169 prepares fresh ignored `qa2355-slots` recipes only, root`/tmp/fr2355-slots`, ports45793/46793/45693/reverse5173. Driver/window stay PENDING until Parent's regression, review and clean commit. No next native browser/auth/model case has started. C4 owns/releases14933; the current owner-confirmed availability is authoritative, not the previously pruned registry projections or unsupported exact free-byte claims.
+
+### Prior preparation — December 5, 23:33 ET
 
 **Live analysis passed; one required library check remains.** The genuine installed browser case used unchanged client83 and driver4bf837aa against the exact live API. Its first92.7-second silent recording played privately and produced real versioned analysis:19actual scored hits,354sampled frames, four measurements with confidence and$0.00168 settled analysis compute. The real Feedback screen correctly calls these partial2D estimates, not a medical or form grade. Parent viewed the actual playback screenshot.
 
