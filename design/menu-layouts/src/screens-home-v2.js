@@ -309,10 +309,11 @@ function settings({ kit, nav }, narrow) {
   entries.forEach(([id, label, on], i) => out.push(button(kit, `v2-settings-${id}`, 800 + (i % 2 ? 1 : -1) * (cell + INNER) / 2, 304 + Math.floor(i / 2) * pitch, cell, 58, label, on)));
   return out;
 }
+const modeIcon = menu => menu.xr.active ? 'exitvr' : state.input === 'vr' ? 'headset' : 'fullscreen';
 const NAV_ITEMS = [['home', 'Home', 'home'], ['search', 'Search', 'search'], ['library', 'Library', 'library'], ['lobby', 'Lobby', 'friends'], ['settings', 'Settings', 'settings']]
   .map(([key, label, icon]) => ({ key, label, icon }));
 /** The shared kit's Home v2 header and footer, fed with review-local account copy and actions. */
-export function buildHomeV2Bars(ctx, { withTips = true } = {}) {
+export function buildHomeV2Bars(ctx) {
   const { nav, menu } = ctx;
   const name = () => state.account === 'guest' ? 'Guest' : state.handle.split('#')[0];
   // Getters: the persistent bars redraw in place, so copy is read at draw time.
@@ -324,23 +325,19 @@ export function buildHomeV2Bars(ctx, { withTips = true } = {}) {
   };
   const openSettings = route => { homeV2State.panel = 'settings'; nav.go(route, { from: 'home-v2', fromParams: { panel: 'settings' } }); };
   const utilities = [
-    { id: 'mode', icon: menu.xr.active ? 'exitvr' : state.input === 'vr' ? 'headset' : 'fullscreen', onSelect: () => {
+    { id: 'mode', icon: modeIcon(menu), onSelect: () => {
       const action = menu.xr.active ? menu.xr.exit() : state.input === 'vr' ? menu.xr.enter()
         : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
       action.catch(() => {});
     } },
-    { id: 'calibrate', icon: 'calibrate', tip: withTips ? 'Recalibrate' : undefined, onSelect: () => openSettings('home-v2-calibration') },
+    { id: 'calibrate', icon: 'calibrate', tip: 'Recalibrate', onSelect: () => openSettings('home-v2-calibration') },
     { id: 'sound', icon: 'volume', onSelect: () => openSettings('home-v2-audio') },
   ];
   return kitBars(ctx, { account, utilities, items: NAV_ITEMS, selected: homeV2State.panel, onSelect: key => enter(nav, key) });
 }
-/** Redraw persistent (keep) bars in place for the current panel, input and XR mode.
- * STOPGAP for a producer gap: kit bars capture `selected` and utility icons at build time.
- * Draw callbacks come from the kit's own bars (built against a part-recording stub, so no
- * entities, targets or tooltips are created); the persistent roots keep their identity. */
-export function refreshHomeV2Bars(parts, ctx) {
-  const fresh = buildHomeV2Bars({ ...ctx, kit: { menu: ctx.menu, add: o => o } }, { withTips: false });
-  for (const it of parts) { const f = fresh.find(o => o.name === it.key); if (f) it.redraw(f.draw); else it.redraw(); }
+/** Redraw the persistent shared bars in place for the current panel, input and XR mode. */
+export function refreshHomeV2Bars(bars, { menu }) {
+  bars.update({ selected: homeV2State.panel, utilities: [{ id: 'mode', icon: modeIcon(menu) }] });
 }
 function build(ctx) {
   scrollMotions.clear(); scrollParts.clear(); workoutRowMotion = null;

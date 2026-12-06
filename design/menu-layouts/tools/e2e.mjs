@@ -275,15 +275,37 @@ const watchFramingNext = () => page.evaluate(() => {
   }, 20);
   setTimeout(() => clearInterval(t), 15000);
 });
-/** Calibration lock: the short celebration plays with Next still disabled, then Next enables. */
-async function checkCalibrationLock(where, withNext = true) {
-  await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'ob-celebrate' && !i.hidden && i.burst > 0), null, { timeout: 8000 }).catch(() => {});
-  const during = await page.evaluate(() => {
-    const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing), find = k => live.find(i => i.key === k);
-    const b = find('ob-celebrate'), n = find('ob-next'), ring = find('tpose-ring');
-    return { visible: Boolean(b && !b.hidden), text: (b && window.__mlDrawnText.get(b.canvas)) || [], next: n ? n.disabled : null, done: Boolean(ring?.done) };
+/** Start recording the Locked! burst on every rendered frame. Call before the action that opens
+ * calibration: the mock lock fires ~3s after the screen builds and the burst lasts ~0.8s, so a
+ * single later sample can land after it has finished. Recording stops once the burst hides again
+ * on the still-locked calibration screen (the kit then calls onCelebrated) or after 20s. */
+async function watchCalibrationLock() {
+  await page.evaluate(() => {
+    const probe = window.__mlCalibrationProbe = { frames: [], finished: false };
+    const end = performance.now() + 20000;
+    const tick = () => {
+      const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing), find = k => live.find(i => i.key === k);
+      const b = find('ob-celebrate'), n = find('ob-next'), ring = find('tpose-ring');
+      if (b && !b.hidden && b.burst > 0) {
+        probe.frames.push({ text: [...(window.__mlDrawnText.get(b.canvas) || [])], next: n ? n.disabled : null, done: Boolean(ring?.done) });
+      } else if (probe.frames.length) { probe.finished = true; probe.endedHidden = Boolean(b?.hidden && ring?.done); return; }
+      if (performance.now() < end) requestAnimationFrame(tick); else probe.finished = true;
+    };
+    requestAnimationFrame(tick);
   });
-  ok(during.visible && during.done && during.text.includes('Locked!') && (!withNext || during.next === true),
+}
+/** Calibration lock: the short celebration plays (every frame of it with the ring locked and Next
+ * still disabled), then Next enables. Requires watchCalibrationLock() before calibration opened. */
+async function checkCalibrationLock(where, withNext = true) {
+  await page.waitForFunction(() => window.__mlCalibrationProbe?.finished === true, null, { timeout: 25000 }).catch(() => {});
+  const during = await page.evaluate(() => {
+    // Consume the probe so a check without its own watchCalibrationLock() fails instead of reusing it.
+    const { frames = [], finished = false, endedHidden = false } = window.__mlCalibrationProbe ?? {};
+    window.__mlCalibrationProbe = null;
+    return { visible: frames.length > 0, frames: frames.length, finished, endedHidden, text: [...new Set(frames.flatMap(f => f.text))],
+      done: frames.length > 0 && frames.every(f => f.done), next: frames.length ? frames.every(f => f.next === true) : null };
+  });
+  ok(during.visible && during.finished && during.endedHidden && during.done && during.text.includes('Locked!') && (!withNext || during.next === true),
     `${where}: calibration lock plays the short Locked! celebration${withNext ? ' before Next enables' : ''}: ${JSON.stringify(during)}`);
   if (!withNext) return;
   await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'ob-next' && !i.disabled), null, { timeout: 5000 }).catch(() => {});
@@ -736,6 +758,7 @@ ok(await page.evaluate(() => window.__ml.state.input === 'webcam' && !window.__m
 await step('ob-next', 'setup-webcam');
 await step('allow-camera', 'setup-webcam');
 await watchFramingNext();
+await watchCalibrationLock();
 await click('mock-upper-body-in-view');
 await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 10000 }).catch(() => {});
 ok(await page.evaluate(() => window.__mlFramingNext === true), 'Next enables once the upper body is in view');
@@ -1131,6 +1154,7 @@ console.log('Official / Community discovery (physical native targets)');
 if (discoveryOnly) {
   await step('setup-webcam', 'setup'); await step('ob-next', 'setup-webcam');
   await step('allow-camera', 'setup-webcam');
+  await watchCalibrationLock();
   await click('mock-upper-body-in-view');
   await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 20000 });
   await checkCalibrationLock('focused discovery calibration');
@@ -2013,6 +2037,7 @@ async function checkUtilities() {
   await click('v2-utility-mode');
   await page.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 });
   await hoverTooltip('v2-utility-calibrate', 'Recalibrate', 'v2-header-bg');
+  await watchCalibrationLock();
   await step('v2-utility-calibrate', 'home-v2-calibration'); await checkpoint();
   await checkSettingsUtility('home-v2-calibration', 'Recalibrate');
   ok(await page.evaluate(input => window.__ml.state.input === input, input), 'Recalibrate preserves the selected input without reselection');
@@ -3009,6 +3034,7 @@ await checkOnboardingShell('camera', true, 'Home v2 first-run choice after Webca
 await step('ob-next', 'setup-webcam');
 await step('allow-camera', 'setup-webcam');
 await checkOnboardingShell('camera', false, 'Home v2 first-run framing');
+await watchCalibrationLock();
 await click('mock-upper-body-in-view');
 await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 10000 }).catch(() => {});
 ok(await screen() === 'tpose', 'Home v2 first run: body in view starts calibration');
@@ -3089,6 +3115,7 @@ ok(['panel', 'plate'].includes((await part('camera-framing-help'))?.kind) && (aw
 ok(await part('mock-only-torso-in-view') === null && await part('torso-continue') === null, 'no obsolete torso-only choice');
 await step('ob-back', 'setup');
 await step('ob-next', 'setup-webcam'); await step('allow-camera', 'setup-webcam');
+await watchCalibrationLock();
 await click('mock-upper-body-in-view');
 await checkWebcamBounds(page, 'first-run green success');
 await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 10000 });

@@ -66,11 +66,12 @@ function calibrate(ctx) {
     return out;
   }
   // Opening this page never changes selected input or requests microphone/camera access.
+  const current = () => nav.current === 'home-v2-calibration' && nav.params === ownerParams;
   const calibration = mockCalibrationPanel({ ...ctx, params }, { name, title: 'Recalibrate', subtitle, onLock: () => {
-    if (nav.current !== 'home-v2-calibration' || nav.params !== ownerParams) return;
-    state.calibrated = true;
-    // Hold "Calibrated" for a beat after the Locked! burst, then return to Settings.
-    setTimeout(() => { if (nav.current === 'home-v2-calibration' && nav.params === ownerParams) nav.go('home-v2', { panel: 'settings' }); }, 1000);
+    if (current()) state.calibrated = true;
+  }, onCelebrated: () => {
+    // The Locked! burst has finished; hold "Calibrated" for a beat, then return to Settings.
+    if (current()) setTimeout(() => { if (current()) nav.go('home-v2', { panel: 'settings' }); }, 1000);
   } });
   return calibration.parts;
 }

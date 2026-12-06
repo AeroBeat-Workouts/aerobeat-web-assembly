@@ -1,18 +1,13 @@
 // Review-only stand-in for the real calibration service (no camera or pose tracking).
 // The shared kit's calibrationPanel is host-driven (setProgress / setLocked). This fixture fills
-// the ring over 3 s, reports the lock, and lets the ~0.8 s Locked! celebration play before the
-// screen's own follow-up (first run: enable Next; Settings: return), as the approved flow shows.
+// the ring over 3 s and reports the lock; the kit then plays the ~0.8 s Locked! celebration and
+// calls onCelebrated, where the screen runs its follow-up (first run: enable Next; Settings: return).
 import { calibrationPanel } from '@aerobeat/web-ui/menu-kit';
 
 const FILL_MS = 3000;
 
-export function mockCalibrationPanel(ctx, { onLock, ...options } = {}) {
-  const calibration = calibrationPanel(ctx, { ...options, onLock: () => {
-    // The kit has just started the Locked! burst in this same call. Restart it at once with a
-    // completion callback (the kit exposes no celebration-finished hook), so the follow-up runs
-    // only after the burst has actually finished and hidden.
-    calibration.burst.play(() => { if (calibration.ring.alive && !calibration.ring.removing) onLock?.(); });
-  } });
+export function mockCalibrationPanel(ctx, options = {}) {
+  const calibration = calibrationPanel(ctx, options);
   const start = performance.now();
   const tick = setInterval(() => {
     const { ring } = calibration;

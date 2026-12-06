@@ -142,11 +142,12 @@ export function tpose(ctx) {
   const { nav, state: st, params } = ctx;
   const firstRun = firstRunOnly(params);
   let ob = null;
-  // Approved mockup copy: calibration is one-time (Derrick 16:53).
-  const subtitle = st.input === 'vr' ? 'Arms out to the sides. You only need to do this once.' : undefined;
-  const calibration = mockCalibrationPanel(ctx, { title: 'Calibrate', subtitle, onLock: () => {
-    if (nav.current !== 'tpose' || nav.params !== params) return;
-    st.calibrated = true;
+  const current = () => nav.current === 'tpose' && nav.params === params;
+  // The kit's default subtitle is the approved one-time copy (Derrick 16:53).
+  const calibration = mockCalibrationPanel(ctx, { title: 'Calibrate', onLock: () => {
+    if (current()) st.calibrated = true;
+  }, onCelebrated: () => {
+    if (!current()) return;
     if (firstRun) ob?.setCanNext(true);
     else nav.go(params.then, params.thenParams ?? {});
   } });
