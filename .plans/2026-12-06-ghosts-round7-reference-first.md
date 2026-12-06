@@ -4,7 +4,15 @@ Approved by Derrick at 07:57 December 6, relayed by C4. Owner: Task Lead pico/se
 
 Owning worktree: `/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate`. Keep the detached HEAD and push `HEAD:ghosts-xke31-ingame-review`; do not switch branches. Preserve unrelated dirty work.
 
-## Current result — installed preview ready for Derrick's decision
+## Current assignment — masculine concept-B comparison, authorized12:11
+
+Derrick reviewed the installed unisex set: it reads more humanoid, but does not match concept B's silhouette1:1. C4 relayed his new request at12:12: make a second FOUR-view T-pose set faithful to the MASCULINE concept B's build, muscle mass and proportions, with a smooth mannequin surface and no explicit anatomy detail. Use the same guided per-view method and Spark-B claim14933e47. Publish beside the preserved unisex set on the same R7 page so he can choose. This is not approval of either set and does not open modelling. A feminine athlete, avatar selection and Settings colors are later context, not this slice.
+
+Preparation Bead yddvd.4 is claimed by the Lead. Ordinary guide worker d3eb49df owns new pure2D `round7-guides-003-masculine` source/assets/assumptions and must inspect both actual B originals. Ordinary inference worker9f783ec9 owns minimal opt-in masculine prompts and new `trial-007-masculine` evidence. Both are running. Preserve all current default/unisex prompts/assets/output. Lead reopened both original B images12:13: broad rounded deltoids, heavy upper arms and thighs/calves, thick upper chest tapering to the waist—not the earlier fuller-waist unisex reinterpretation.
+
+Next: inspect the new front guide and its actual measurements against B, then authorize ONE conditioned front call after fresh hardware/process/headroom checks. Personally inspect the actual front before authorizing the other separately inspected view guides. Exactly one call per view; no correction loop, new weights/install/ControlNet or modelling. Same native110GiB/noSwap900sec/watchdog850sec/all actual kernel threads0–7/host-used102GiB-or-available<8GiB safeguards; Cgpu:false. Visible guide assumptions distinguish observed contour measures from inferred neutral lengths/depth/hidden shapes. A posed illustration cannot establish a measured hidden3D turnaround; do not label that uncertainty as exact geometric proof.
+
+## Preserved unisex result — installed preview reviewed by Derrick
 
 The Lead personally opened all four provisional images: trial005 front, then trial006 profile, back and front-three-quarter. The separate 2D guides fix trial005's spread-arm profile error and preserve the B-derived broad outline, neutral surface and horizontal T-pose projections.
 
