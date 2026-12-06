@@ -134,18 +134,10 @@ function ensureTicker(menu) {
 }
 /** viewport is read live, so a list can move its window when the tab changes. */
 const mover = (menu, it, viewport) => movingPart({ menu }, it, viewport, movers);
-// The kit tween is wall-clock based, so one long frame (a first-scroll GPU texture hitch of
-// ~250ms) would land straight on the end and the rows would jump. Advance at most MAX_STEP of
-// tween time per rendered frame: a hitch pauses the slide instead of skipping it.
-const MAX_STEP = 50;
+// The kit's scrollMotion caps tween advance per frame (menu-kit 8f009ad), so a first-scroll
+// GPU hitch pauses the slide instead of skipping it.
 function motion(menu, owner, limit, commit, apply) {
-  const m = scrollMotion(menu, 0, limit, commit, apply, motions, owner), tick = m.tick;
-  let last = null;
-  m.tick = now => {
-    if (m.busy && last !== null && now - last > MAX_STEP) m.start += now - last - MAX_STEP;
-    last = now; tick(now);
-  };
-  return m;
+  return scrollMotion(menu, 0, limit, commit, apply, motions, owner);
 }
 
 // ---- Text entry: the kit's shared query entry (hidden DOM input flat, world keyboard in XR) ------
