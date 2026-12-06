@@ -9,15 +9,16 @@ import {execFileSync} from 'node:child_process';
 const root=resolve('.'),out=resolve(process.env.AEROBEAT_R6_SCORE_OUT??'design/ghosts/evidence/round6-score005-001');
 const url=process.env.AEROBEAT_R6_QA_URL??'http://127.0.0.1:37242/review/ghosts-r5.html';
 const ws=(await readFile(process.env.AEROBEAT_R6_ENDPOINT_FILE??'.tmp/round5-browser-endpoint.txt','utf8')).trim();
-const disposition=JSON.parse(await readFile('design/ghosts/evidence/round6-engine005-001/result.json','utf8'));
+const engineEvidence=resolve(process.env.AEROBEAT_R6_ENGINE_EVIDENCE??'design/ghosts/evidence/round6-engine005-001');
+const disposition=JSON.parse(await readFile(join(engineEvidence,'result.json'),'utf8'));
 assert.ok(disposition.pass&&disposition.captureComplete&&disposition.contextsClosed);
-// Explicit parent body inspection must precede scoring, not just the functional result.
-await readFile('design/ghosts/evidence/round6-engine005-001/lead-disposition.md','utf8');
+// Each actual candidate needs its own pre-score inspection, never a previous pair's pass.
+await readFile(join(engineEvidence,'lead-disposition.md'),'utf8');
 const {chromium}=createRequire('/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/package.json')('playwright');
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const report={capturePass:false,numericAllPass:false,finalBodyApproval:false,cases:[],errors:[],contextsClosed:false,
  scope:'Actual standard-v1 production skin, original concept masks/camera, no fitting/affine16/retargeting. Software WebGL, not Quest.',
- bodyReview:'round6-engine005-001/lead-disposition.md; all24 originals inspected before this run',
+ bodyReview:`${engineEvidence}/lead-disposition.md; all24 originals inspected before this run`,
  cameraLock:{position:[0,1.65,-7],target:[0,1.65,0],fov:30,width:1024,height:1024,dpr:1,antialias:false}};
 await mkdir(out);let browser,context,page;
 const clean=e=>String(e?.message??e).replaceAll(ws,'[assigned endpoint]');
