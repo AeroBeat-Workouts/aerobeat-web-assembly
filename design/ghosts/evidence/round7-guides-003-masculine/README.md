@@ -2,6 +2,12 @@
 
 Derrick requested a masculine comparison at12:11 December6, relayed by C4. These four direct2D drawings emphasize B's deltoids, chest volume, arm/thigh/calf mass and V taper without drawing surface anatomy. They do not claim a pixel1:1 neutral silhouette from posed originals. Parent owns Bead aerobeat-web-assembly-yddvd.4, guide judgment, any inference, integration and commit/push.
 
+## Read first: B fidelity is not “increase every width”
+
+The front is accepted by the parent only as one conditioning INPUT, not numerical1:1 or design approval. B's observed taper and mass distribution remain the target. Flow observed shoulder/head=2.817, sampled lower-chest/head=1.817, waist/head=1.375 and upper-arm/head=.582/.587. New guide actual lower-chest/head=2.413, waist/head=1.381 and sampled upper-arm/head=.794; its deltoid transition/head≈3.111 is authored, not measured neutral B. Thus the new guide deliberately overstates chest/arm mass relative to the sampled source. Pose uncertainty does **not** establish that deviation as correct. Parent should compare the visual taper and distribution rather than equate larger widths with fidelity.
+
+The older README's authored design notes (lower chest/head≈2.19, waist/head1.50, upper arm/head.688) already described fullness beyond the source. The tables below instead use ACTUAL old-raster sections (2.250,1.516,.648 at the stated rows/columns), not those approximate design notes. Their small differences are section/rounding differences, not new source observations. Every neutral T-pose conversion, joint placement, depth and hidden contour remains an inference. No guide is a measured neutral-body reconstruction.
+
 ## What changed from unisex
 
 This is a newly authored front/profile contour, not the unisex shape relabelled. The new front gives deltoid caps and arm shafts more fullness, broadens the upper torso, tightens the waist and reduces the hip flare. Thighs/calves are fuller with smooth knee/ankle transitions. Headheight184, crown168, sole1368 and horizontal arm center y458 stay fixed for comparison. Head width is126 rather than128. New upperarm/forearm sections are100/96 pixels versus83/76 in the actual older raster at the same x sections. Thighs146 versus137, calves112 versus100, waist174 versus194, hip transition223 versus248. The new outline reads as a stronger upper-body V rather than the old broad-hipped unisex outline.
