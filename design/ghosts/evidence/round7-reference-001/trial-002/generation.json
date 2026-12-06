@@ -1,0 +1,265 @@
+{
+  "model": "FLUX.2-klein-4B",
+  "license": "Apache-2.0",
+  "modelPath": "/home/derrick/aerobeat-remix/klein-4b",
+  "references": [
+    {
+      "path": "/home/derrick/aerobeat-asset-pilot/ghosts-r5-001/input/b-contour-flow.png",
+      "sha256": "671fb46914c25c3509be07f0470d74e6f6a4b8d001897ac971507551b3ca7d00"
+    },
+    {
+      "path": "/home/derrick/aerobeat-asset-pilot/ghosts-r5-001/input/b-contour-boxing.png",
+      "sha256": "f0433c441e1a949532ee5b02e2f1be70ed57f78566a3a4ef2ec3c5970dcf9c51"
+    }
+  ],
+  "correctionSheet": "/home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial-001/sheet-raw.png",
+  "defects": "The first sheet is too muscular and male, retains faint decorative body lines, has bent/spread legs, drooping back arms, a false side view, and a rear rather than FRONT three-quarter view. REMOVE these defects. Reduce bulging shoulders, chest and biceps while retaining substantial athletic limb thickness. All front and back wrists must be at exact shoulder height. Smooth featureless neutral torso, completely blank surface with no markings.",
+  "conditioningInputs": [
+    "/home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial-001/sheet-raw.png"
+  ],
+  "prompt": "Edit this four-view sheet, retaining its identity, scale and medium solid athletic unisex proportions. Correct the following defects while keeping ALL four views and full hands/feet inside their own quadrant: The first sheet is too muscular and male, retains faint decorative body lines, has bent/spread legs, drooping back arms, a false side view, and a rear rather than FRONT three-quarter view. REMOVE these defects. Reduce bulging shoulders, chest and biceps while retaining substantial athletic limb thickness. All front and back wrists must be at exact shoulder height. Smooth featureless neutral torso, completely blank surface with no markings.. In particular the pose MUST be a literal T in front and back, wrists exactly at shoulder height, elbows straight; the side must be strict profile with arms pointing along the viewing axis; three-quarter must show a clear 45-degree angle. Make the body entirely smooth and neutral, with no chest/muscle/anatomy lines or gendered features. White background.  Required 2x2 layout: top left FRONT, top right LEFT PROFILE, bottom left BACK, bottom right FRONT THREE-QUARTER (not rear). Same height and build in each. Replace prominent separated pectoral masses with ONE gently convex neutral torso, like a seamless unisex shop-window mannequin with solid athletic limbs. No painted lines, seams, ears, bellybutton, nipples, muscle divisions or grooves. In the strict side view both arms extend toward/away from the camera and overlap in projection; do not spread them across the image in a false frontal T. Back and front arms form one straight horizontal line through both shoulder joints. Legs straight, parallel, neutral; feet slightly apart and pointing forward.",
+  "seed": 7120602,
+  "steps": 4,
+  "guidance": 1.0,
+  "size": [
+    1536,
+    1536
+  ],
+  "dtype": "bfloat16",
+  "device": "cuda",
+  "pid": 726020,
+  "affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "torchThreads": 4,
+  "torchInteropThreads": 1,
+  "started": "2026-12-06T08:10:54-0500",
+  "status": "generated-not-approved",
+  "threadsAfterLoad": [
+    {
+      "tid": 726020,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 726021,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 726022,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 726023,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 726025,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 726029,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 726030,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 726031,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 726032,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 726033,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 726034,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 726035,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 726040,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    }
+  ],
+  "crops": [
+    {
+      "view": "front",
+      "box": [
+        0,
+        0,
+        768,
+        768
+      ],
+      "path": "front.png"
+    },
+    {
+      "view": "side",
+      "box": [
+        768,
+        0,
+        1536,
+        768
+      ],
+      "path": "side.png"
+    },
+    {
+      "view": "back",
+      "box": [
+        0,
+        768,
+        768,
+        1536
+      ],
+      "path": "back.png"
+    },
+    {
+      "view": "three-quarter",
+      "box": [
+        768,
+        768,
+        1536,
+        1536
+      ],
+      "path": "three-quarter.png"
+    }
+  ],
+  "elapsedSeconds": 136.17,
+  "finished": "2026-12-06T08:13:10-0500",
+  "actualSize": [
+    1536,
+    1536
+  ],
+  "maxCudaAllocatedBytes": 21824347136
+}

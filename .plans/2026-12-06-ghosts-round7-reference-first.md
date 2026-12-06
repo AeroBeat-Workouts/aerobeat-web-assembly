@@ -4,6 +4,8 @@ Approved by Derrick at07:57 Dec6, relayed by C4. Owner: Task Lead pico/session-a
 
 ## Current decision and next result
 
+At08:19, two FLUX sheet runs have completed but FAIL visual requirements. Lead opened both actual raw sheets and rejected them: surviving pectoral anatomy, wrong side/three-quarter cameras and drooping arms. Both runs were physically clean by08:15; no publication or modelling followed. A new bounded individual-view strategy is now assigned to the same verified worker: generate ONE smooth front T-pose master first, then parent opens it before authorizing the other three single-view angle edits. Stop if that front fails; GPU cleanup target08:50, hard deadline09:00. Diagnosis: `.plans/2026-12-06-ghosts-round7-reference-diagnosis.md`. Generation child Bead: aerobeat-web-assembly-kgjil.
+
 R6 used a generic thin hand-modelled base rather than matching the references. The old R5 turnaround is also unsuitable: A-pose, male, too muscular and a stray chest line. Neither is R7 design truth.
 
 Generate a consistent front, side, back and three-quarter T-pose reference of an athletic UNISEX mannequin. Match concept B's build, shoulder width, limb thickness and head size, without copying anatomy details. Use a smooth neutral surface, no muscle/chest lines, plain background and orthographic-style views. Lead must inspect the actual images. Publish the references through bsgen for Derrick's APPROVAL, then STOP. No modelling, rigging or new body scoring before that approval.
