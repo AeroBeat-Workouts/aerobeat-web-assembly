@@ -14,6 +14,9 @@ def main():
     p.add_argument("flow_reference")
     p.add_argument("boxing_reference")
     p.add_argument("output")
+    p.add_argument("--front-master")
+    p.add_argument("--views", nargs="+", choices=["front", "side", "back", "three-quarter"],
+                   default=["front", "side", "back", "three-quarter"])
     args = p.parse_args()
     out = Path(args.output)
     out.mkdir(parents=True, exist_ok=False)
@@ -31,9 +34,9 @@ def main():
     )
     views = [
         ("front", "Exact straight-on FRONT view, the mannequin faces the camera."),
-        ("side", "Exact LEFT SIDE profile view of this identical mannequin; keep its A-pose and proportions unchanged."),
+        ("side", "ROTATE the mannequin in image 1 NINETY DEGREES. It faces the LEFT EDGE of the picture. Show a strict SIDE PROFILE, with near and far shoulders overlapping and chest seen edge-on, not front-on. This is a new camera angle, not a copy of the frontal image."),
         ("back", "Exact straight-on BACK view of this identical mannequin, back of head and shoulders visible."),
-        ("three-quarter", "FRONT LEFT THREE-QUARTER view of this identical mannequin, camera at 45 degrees."),
+        ("three-quarter", "ROTATE the mannequin in image 1 FORTY-FIVE DEGREES toward the left edge. Show a clear THREE-QUARTER angle: one shoulder nearer and larger, the other receding, visible side of torso and head. Not a straight frontal image."),
     ]
     manifest = {"model": "FLUX.2-klein-4B", "references": [args.flow_reference, args.boxing_reference], "views": []}
     t0 = time.time()
@@ -41,9 +44,13 @@ def main():
         str(Path.home() / "aerobeat-remix/klein-4b"), torch_dtype=torch.bfloat16
     ).to("cuda")
     print(f"STAGE loaded {time.time()-t0:.1f}s", flush=True)
-    front = None
+    front = Image.open(args.front_master).convert("RGB") if args.front_master else None
+    manifest["frontMaster"] = args.front_master
     for i, (name, direction) in enumerate(views):
-        prompt = common + direction
+        if name not in args.views:
+            continue
+        # Angle is the actual edit, so put it before repeated identity details.
+        prompt = direction + " " + common
         image = pipe(image=refs if front is None else front, prompt=prompt,
                      width=1024, height=1024, num_inference_steps=4, guidance_scale=1.0,
                      generator=torch.Generator("cuda").manual_seed(51049 + i)).images[0]
