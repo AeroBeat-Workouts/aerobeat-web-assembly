@@ -77,6 +77,7 @@ def parse_args(argv=None):
     p.add_argument('reference', nargs='?')
     p.add_argument('output')
     p.add_argument('--reference', dest='reference_option', help='Actual source image; alternative to positional reference')
+    p.add_argument('--pose-reference', help='Concept-B front edit only; second image supplies joint positions, not appearance')
     p.add_argument('--view', required=True, choices=['front', 'side', 'back', 'three-quarter'])
     p.add_argument('--seed', type=int, required=True)
     p.add_argument('--build', choices=['unisex', 'masculine'], default='unisex',
@@ -95,6 +96,8 @@ def parse_args(argv=None):
         p.error('an image reference or text-only reference - is required')
     if args.concept_b_edit and (args.view != 'front' or args.reference == '-' or not Path(args.reference).is_file()):
         p.error('--concept-b-edit requires --view front and an existing original concept B image reference')
+    if args.pose_reference and (not args.concept_b_edit or not Path(args.pose_reference).is_file()):
+        p.error('--pose-reference requires --concept-b-edit front and an existing pose chart image')
     if args.text_only and (args.view != 'front' or args.reference != '-'):
         p.error('--text-only requires --view front and reference -')
     if args.guide_front and (args.view != 'front' or args.reference == '-'):
@@ -108,6 +111,14 @@ def parse_args(argv=None):
 
 def select_prompt(args):
     if args.concept_b_edit:
+        if args.pose_reference:
+            return ('Image 1 is the exact character identity, build, proportions and material style, cyan linework and look. '
+                    'Image 2 provides joint positions ONLY; ignore image 2 appearance, background and line widths. '
+                    'Re-pose the image 1 character into the image 2 front-view T-pose while preserving image 1 muscle widths, '
+                    'distribution, style and background. Both arms completely straight sideways at shoulder height, '
+                    'shoulder joints, elbows, wrists and hands on the same horizontal line. '
+                    'Legs vertically below hips, knees extended, feet parallel forward with a small hip-width gap. '
+                    'All head, hands and feet inside the frame. No equipment.')
         return CONCEPT_B_EDIT
     if args.guide_view:
         surface = GUIDE_MASCULINE_SURFACE if args.build == 'masculine' else GUIDE_SURFACE
@@ -117,6 +128,15 @@ def select_prompt(args):
     if args.text_only:
         return TEXT_FRONT
     return FRONT if args.view == 'front' else DIRECTIONS[args.view] + KEEP
+
+
+def load_conditioning(args, image_module):
+    if args.text_only:
+        return None
+    original = image_module.open(args.reference).convert('RGB')
+    if args.pose_reference:
+        return [original, image_module.open(args.pose_reference).convert('RGB')]
+    return original
 
 
 def main():
@@ -150,6 +170,11 @@ def main():
                 'pid': os.getpid(), 'affinity': sorted(os.sched_getaffinity(0)),
                 'torchThreads': torch.get_num_threads(), 'torchInteropThreads': torch.get_num_interop_threads(),
                 'started': time.strftime('%Y-%m-%dT%H:%M:%S%z'), 'status': 'started'}
+    if args.pose_reference:
+        manifest['orderedImageInputs'] = [
+            {'path': path, 'sha256': hashlib.sha256(Path(path).read_bytes()).hexdigest(), 'role': role}
+            for path, role in [(args.reference, 'original-B-character-build-material-style'),
+                               (args.pose_reference, 'joint-positions-only-not-body-widths-or-appearance')]]
     (out/'generation.json').write_text(json.dumps(manifest, indent=2)+'\n')
     print(json.dumps(manifest), flush=True)
     start = time.monotonic()
@@ -158,7 +183,7 @@ def main():
     manifest['threadsAfterLoad'] = [{'tid': int(t.name), 'affinity': sorted(os.sched_getaffinity(int(t.name)))}
                                     for t in Path('/proc/self/task').iterdir()]
     assert all(set(t['affinity']) <= set(range(8)) for t in manifest['threadsAfterLoad'])
-    conditioning = None if args.text_only else Image.open(args.reference).convert('RGB')
+    conditioning = load_conditioning(args, Image)
     image = pipe(image=conditioning, prompt=prompt,
                  width=1536, height=1536, num_inference_steps=4, guidance_scale=1.0,
                  generator=torch.Generator('cuda').manual_seed(args.seed)).images[0]
