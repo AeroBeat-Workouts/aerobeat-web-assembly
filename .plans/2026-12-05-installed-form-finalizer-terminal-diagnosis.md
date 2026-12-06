@@ -1,6 +1,6 @@
 # Private-library driver: durable video is not provider completion
 
-Source correction complete December6 00:01 ET, after this complete diagnosis was committed/pushedc82b81f9. Parent used the existing deadline-bounded terminal wait and retained success/ownership checks. All15focused source checks, syntax and diff checks pass; the two added tests execute the actual gate through RUNNING→SUCCEEDED and RUNNING→FAILED. No next native case has run, and these results do not establish the original assertion value or installed private-library acceptance. C4's one-case approval and stop-on-next-timing-failure rule below remain binding.
+Source correction complete December6 00:01 ET, after this complete diagnosis was committed/pushedc82b81f9. Parent used the existing deadline-bounded terminal wait and retained success/ownership checks. All15focused source checks, syntax and diff checks pass; the two added tests execute the actual gate through RUNNING→SUCCEEDED and RUNNING→FAILED. The later qa0020 case passed its first actual provider/playback path but timed out at the second native End. See `.plans/2026-12-06-installed-repeat-workout-end-diagnosis.md`. The15 source checks do not establish the original assertion value or installed private-library acceptance. C4's one-case approval was consumed; its December6 decision is read-only diagnosis and no more cases tonight.
 
 ## Exact observed failure
 
