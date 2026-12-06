@@ -1,11 +1,11 @@
 # Standing theme geometry and asset review rules
 
-Status: original documentation/audit delivered in `cc68932d`; approved December 6 projected-text addendum in progress.
+Status: documentation/audit delivered in `cc68932d`; December 6 projected-text addendum delivered in `7cc2b275`. Chip shared-skill handoff is unconfirmed.
 Owner: Lead92, reporting to Coordinator434. Original Bead: `aerobeat-web-assembly-6f7lq` (initial tracker `8bfly`, redirected). Addendum Bead: `aerobeat-web-assembly-ppyv8`.
 
 ## Current decision and next check
 
-C4 approved a small projected-text addition at December 6, 01:07: theme/world text must meet menu-kit TEXT_MIN25 design px, equivalent to1.0° apparent height, alongside contrast. Update the canonical rules and local authoring/reviewer note, check the actual documentation diff, and push only these owned docs on `theme-kit-pipeline`. Send chip's DSH Coordinator one line with the published pin for its theme-builder skill. Shared skill publication remains that owner's action. The dirty canonical assembly checkout remains untouched.
+C4's approved projected-text addition is published as `7cc2b2752253f80188c368dd1f78f69f3da778eb`, clean against upstream at01:16. The canonical rule and author/reviewer notes require theme/world text to meet TEXT_MIN25 design px, equivalent to1.0° apparent height, alongside contrast. Await changed consumer evidence and chip's shared-skill application; do not repeat passed docs checks. The chip pin request was accepted at its destination but timed out before a delivery response. It may have arrived. No blind retry. Shared-skill publication remains its owner's action. The dirty canonical assembly checkout remains untouched.
 
 ## Goal and scope
 
@@ -15,9 +15,9 @@ This slice changes no theme runtime, manifest, asset, release pin, frozen candid
 
 ## Tasks
 
-1. In progress — Publish the seven standing rules plus an evidence-oriented human checklist; update README/guide/reviewer links. Parent owns all edits.
-2. In progress — Two bounded read-only QA children inspect two themes each. Aqua/Aero child `28feaa58-168b-4ee7-9497-58addd7c0504`; seasonal child `22058f7f-8aed-4688-9699-01ae57858c9c`. Both IDs verified running after launch. File findings only where source demonstrates a requirement mismatch; distinguish missing reviews from actual defects. Check upstream/source changes before retaining a finding.
-3. Pending — Validate documentation, push current branch, send canonical text/path/commit to C4 and chip skill Lead, and exact issue IDs to menu-themes. Close documentation implementation only.
+1. Complete — Published the seven standing rules plus an evidence-oriented human checklist and README/guide/reviewer links in `cc68932d`; projected-text rule added in `7cc2b275`. Parent owns all edits.
+2. Complete — Two bounded read-only QA children inspected two themes each. Aqua/Aero child `28feaa58-168b-4ee7-9497-58addd7c0504`; seasonal child `22058f7f-8aed-4688-9699-01ae57858c9c`. Both IDs verified running after launch. File findings only where source demonstrates a requirement mismatch; distinguish missing reviews from actual defects. Check upstream/source changes before retaining a finding.
+3. Complete producer delivery — Documentation validated and pushed, implementation Beads closed, C4 notified and repair IDs sent to menu-themes. Chip received the earlier rule text; the latest exact-pin request has uncertain delivery. No remote skill publication is claimed.
 4. Pending outside this slice — Menu-themes fixes source and performs the required iterative angle/VR and static coverage checks. Existing Lead92 actual-menu/manual acceptance remains pending; its native tracker is not a theme-source compliance tracker and gains no passes from this work.
 
 ## References and authority
@@ -49,5 +49,7 @@ Chip's 106-line skill draft was read locally; wording GO with explicit Aero moun
 Bead `ppyv8` is linked as discovered from `6f7lq`. Canonical rules, authoring guide and reviewer note now require theme/world text at least1.0° apparent height at intended reading viewpoints. This is the shared menu-kit TEXT_MIN25 design px on the1600×1000 / approximately40° vertical frame. Source font pixels or mesh-local size alone do not establish apparent size. Keep the existing contrast backing and4.5:1 normal /3:1 qualifying-large contrast. No new checker, runtime source, theme repair or acceptance pass is added.
 
 The four-path documentation diff, canonical references, unchanged upstream base and `git diff --check` passed at01:15. Only the approved rule and its existing author/reviewer instructions changed; geometry, contrast thresholds and all other QA requirements remain. Publish this documentation commit, then close `ppyv8` implementation-only and record its exact pin in that Bead. Send C4 and chip DSH Coordinator the same pin. The previous chip skill Lead is archived; current discovery returned chip session-fcb19f60-c8c6-4dde-800d-95b1276e6fbf as the DSH Coordinator contact. No remote skill file has been edited or claimed published here.
+
+Delivery: `7cc2b2752253f80188c368dd1f78f69f3da778eb`, clean upstream01:16. `ppyv8` closed implementation-only and Dolt-pushed01:17. C4's completion message was accepted. The chip fleet call timed out after15s in destination-work: destination accepted the request, so delivery may have occurred, but there is no confirmed delivery response. No blind retry was made. C4 received that correction. No jobs or live workers remain. Same active goal/session continues for original actual/manual gates.
 
 Screenshots and executable build checks are not applicable to this documentation-only addition. Actual projected size and contrast remain theme-owner visual checks. Native acceptance remains in Lead92 session92; no passing rows are gained by documentation changes.
