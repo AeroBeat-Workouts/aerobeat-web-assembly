@@ -2646,7 +2646,10 @@ async function checkGameplayV2() {
   await page.waitForTimeout(800);
   const p1 = (await runState()).between?.progress ?? 0;
   ok(p1 > p0 && p1 < 1, `Between progress increases over time: ${p0.toFixed(2)} → ${p1.toFixed(2)}`);
+  // Freeze mid-load so the drawn percentage is read from a settled frame, not a moving bar.
+  await page.evaluate(() => { window.__mlRun.between.hold = true; }); await settle();
   ok((await part('between-progress'))?.text.some(t => /^\d+%$/.test(t)) && (await part('between-next'))?.disabled, 'progress bar shows a percentage and Start now waits for the song');
+  await page.evaluate(() => { window.__mlRun.between.hold = false; });
   await page.waitForFunction(() => window.__mlRun.between?.phase === 'ready', null, { timeout: 8000 }).catch(() => {});
   ok((await runState()).between?.phase === 'ready' && (await part('between-progress'))?.text.includes('100%') && (await part('between-next'))?.interactive, 'loading reaches ready (100%) and enables Start now');
   const readySong = (await runState()).song;
