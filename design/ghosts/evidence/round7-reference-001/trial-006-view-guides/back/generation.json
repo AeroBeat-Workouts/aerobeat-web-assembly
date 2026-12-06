@@ -1,0 +1,215 @@
+{
+  "model": "FLUX.2-klein-4B",
+  "license": "Apache-2.0",
+  "reference": "/home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/back-guide-002.png",
+  "referenceSha256": "46a5946b127c2be5bc54c5502f6db208ee89bc730eb5c52205555c1fd746d7c4",
+  "textOnly": false,
+  "guideFront": false,
+  "guideView": true,
+  "inferredDepth": true,
+  "inputStatus": "view-specific-2D-guide-inferred-depth-and-hidden-contours-not-design-truth",
+  "view": "back",
+  "prompt": "Preserve the provided strict straight-on BACK view: back of head and torso, exactly as drawn. Gently shade this PROVIDED view-specific solid silhouette as one smooth featureless neutral matte mannequin. Keep the identical camera, outline, body build, head and limb widths, pose, framing and scale. Retain only the appendages shown in the guide, with the same overlaps. A seamless plain torso and abdomen, blank head and continuous surface without anatomy detail. Opaque neutral light grey, soft even light on plain white; all extremities inside the same margins.",
+  "seed": 7120608,
+  "steps": 4,
+  "guidance": 1.0,
+  "size": [
+    1536,
+    1536
+  ],
+  "dtype": "bfloat16",
+  "device": "cuda",
+  "pid": 840649,
+  "affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "torchThreads": 4,
+  "torchInteropThreads": 1,
+  "started": "2026-12-06T10:07:50-0500",
+  "status": "generated-not-approved",
+  "threadsAfterLoad": [
+    {
+      "tid": 840649,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 840650,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 840651,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 840652,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 840654,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 840658,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 840659,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 840660,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 840661,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 840662,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 840663,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 840664,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "tid": 840669,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    }
+  ],
+  "elapsedSeconds": 132.55,
+  "finished": "2026-12-06T10:10:03-0500",
+  "actualSize": [
+    1536,
+    1536
+  ],
+  "maxCudaAllocatedBytes": 21824347136
+}
