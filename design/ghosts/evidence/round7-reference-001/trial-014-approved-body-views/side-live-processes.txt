@@ -1,0 +1,14 @@
+2026-12-06T19:49:48-05:00
+MainPID=1346304
+ControlGroup=/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-approved014-side.service
+EffectiveCPUs=0-7
+AllowedCPUs=0-7
+MemoryMax=118111600640
+MemorySwapMax=0
+CPUAffinity=0-7
+ActiveState=active
+1346302 1346301 systemd-run --user --pipe --wait --unit=aerobeat-r7-approved014-side -p AllowedCPUs=0-7 -p CPUAffinity=0-7 -p MemoryMax=110G -p MemorySwapMax=0 -p KillMode=control-group -p TimeoutStopSec=20s -p RuntimeMaxSec=900s /usr/bin/python3 /home/derrick/aerobeat-asset-pilot/ghosts-r5-001/ghosts-r5-run-stage.py --log /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial014-side-memory.jsonl --timeout 850 -- /usr/bin/env OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 MKL_NUM_THREADS=4 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 /home/derrick/aerobeat-remix/venv/bin/python /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/ghosts-r7-flux-single-view.py /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial-014-approved-body-views/side --reference /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial-012-concept-b-pose-reference/front/front.png --approved-body-view --view side --seed 7120621
+1346304 1345436 /usr/bin/python3 /home/derrick/aerobeat-asset-pilot/ghosts-r5-001/ghosts-r5-run-stage.py --log /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial014-side-memory.jsonl --timeout 850 -- /usr/bin/env OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 MKL_NUM_THREADS=4 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 /home/derrick/aerobeat-remix/venv/bin/python /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/ghosts-r7-flux-single-view.py /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial-014-approved-body-views/side --reference /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial-012-concept-b-pose-reference/front/front.png --approved-body-view --view side --seed 7120621
+1346305 1346304 /home/derrick/aerobeat-remix/venv/bin/python /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/ghosts-r7-flux-single-view.py /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial-014-approved-body-views/side --reference /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial-012-concept-b-pose-reference/front/front.png --approved-body-view --view side --seed 7120621
+pid, process_name, used_gpu_memory [MiB]
+1346305, /home/derrick/aerobeat-remix/venv/bin/python, 3010 MiB

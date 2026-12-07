@@ -4,7 +4,15 @@ Approved by Derrick at 07:57 December 6, relayed by C4. Owner: Task Lead pico/se
 
 Owning worktree: `/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate`. Keep the detached HEAD and push `HEAD:ghosts-xke31-ingame-review`; do not switch branches. Preserve unrelated dirty work.
 
-## Current continuation — approved012 body; hands corrected in Blender (19:34)
+## Current continuation — front-fit Blender model, then true turnaround (C4 approved19:55)
+
+The first approved012-conditioned side edit014 also failed its projection: headleft, torsofront-three-quarter, arms spread across the image rather than overlapping end-on. The Lead opened the actual1536²PNG at19:52 and read the actual source/prompt manifest and all31 final cleanup lines. Source012ab550a19 is correct; outputf82d59c3 is not a side reference or an approved3Q substitute. Onecall133.53sec/exit0; physicalcleanup19:52:46 unitinactive/MainPID0/success,1346304/1346305 and cgroup absent, GPUcomputeempty115GiB. No back/3Q or retry followed. The completed diagnosis is `trial-014-approved-body-views/side/diagnostic.md`; model composition failed despite correct routing, and no deterministic full-body camera rotation has been demonstrated with this image-edit recipe.
+
+C4 explicitly approved the simpler route at19:55: fit a Blender model to approved012front, with proper hands, render side/back/3Q from that ACTUAL mesh, inspect FOUR neutral views, THEN pose and score. No further2D angle loop and no failed013/014 reference input/publication. This expressly replaces the earlier four-image-input-before-Blender sequence. Hidden depths are authored/inferred, not measured original3D truth. Preserve the approved body's build/proportions, proper R6 skeleton and all original score thresholds.
+
+Worker a835 is adapting only the small R7 builder for an explicit front-fit run: exact012front required, no faked other references, canonical actual4view renders, frontoverlay and actualhandcloseups. Known012 ratios now calibrate arm/torso/thigh/calf volumes rather than generic defaults. Parent source review/checkpoint precedes the first actual neutral-only CPU Blender run on the existing Bclaim/0–7/32GiB/noSwap/freshpreflight. No poses/GLBexports/scores before actual four-neutral-view inspection. .8 owns model+hands; kgjil records the stopped image-view attempt and its approved replacement by actual mesh turnaround. Website012 approval text is live; the Lead opened actualdesktop/mobilecaptures, with final cleanup/QAcommit still awaited.012images/history remain intact; no failed013was uploaded.
+
+### Earlier19:34 continuation — approved012 body; hands corrected in Blender
 
 The ONE authorized2D hand attempt013 failed. The Lead opened actual wholefront/raw hand atlas19:32: left fingers splay downward and clip at the mask, right fingers curl/downturn. Both worker and parent actual RGB checks confirm ZERO changes outside the binary hand-mask union. Source012 is unchanged. The Lead read all31 final cleanup lines:19:33:01 unitinactive/MainPID0/success,1344158/1344159 and cgroup absent, GPUcomputeempty/displayonly24MiB/115GiBavailable. Job2121collectedexit0;124.79sec/peakhost29.425GiB/minavailable92.265GiB/no swapdelta/13actualthreads0–7/guardsunchanged.
 
