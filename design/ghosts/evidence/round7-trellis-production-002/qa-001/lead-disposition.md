@@ -1,0 +1,7 @@
+# Production002 pre-score body review
+
+The assigned parent explicitly confirmed personally opening ALL24 actual production002 Mesh originals (Rest/Flow/Boxing × HIGH/LOW × front/side/back/threeQuarter), plus desktop/mobile screenshots, before authorizing ONE final unchanged original-B scorer. The implementing Lead also personally opened all26 images and recorded the faults in the production002 README. This manual disposition is recorded before that scorer's first invocation; the raw QA result is not rewritten.
+
+QA001 is functional PASS: captureComplete/contextsClosed true, errors[],24Mesh+12styles. Exact new pair: HIGH087c1d1d31b8293c71c5bf20fe4e0293f69dc3e8b591bdc92f178f150c0cf2a2; LOW149dd4bb20ab2ea799373263af37c7957b14b24fcb645e01caa53100e48cb7aa. Source97c8ffbd6738da119fb34d50d8fb65fefb264c50, pinned renderer453d94aa162b4b3a16f3b3922e8787877b3d6082, actual dist-ghosts-r7-trellis-production-002. Prior QA physical cleanup independently qualified03:14:04ET.
+
+No detached limb or full-body collapse observed. HIGH reconstruction ripples and lumpy joins, LOW faceting/angular elbow wedges/knee crease-slits, tilted feet/raised heels and stiff OPEN palms remain. ART NOT QUALIFIED. Measurement GO is not art approval, another QA/authoring loop or retry permission. All four original0.90 thresholds/masks/cameras remain unchanged. If still well under0.90, STOP for C4→Derrick rather than another candidate or score.

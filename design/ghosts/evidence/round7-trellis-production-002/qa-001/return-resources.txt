@@ -1,0 +1,9 @@
+MemoryPeak=633827328
+MemorySwapPeak=0
+EffectiveCPUs=0-7
+MemoryMax=8589934592
+MemorySwapMax=0
+CPUAffinity=0-7
+               total        used        free      shared  buff/cache   available
+Mem:     130661138432  9053749248 106101686272     4591616 16683708416 121607389184
+Swap:    17179865088  4968546304 12211318784

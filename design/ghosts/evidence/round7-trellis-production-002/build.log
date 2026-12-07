@@ -1,0 +1,23 @@
+vite v8.2.2 building client environment for production...
+transforming...
+[plugin rolldown:vite-resolve] Module "node:worker_threads" has been externalized for browser compatibility, imported by "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-renderer/node_modules/playcanvas/build/playcanvas/src/framework/parsers/draco-worker.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:worker_threads" has been externalized for browser compatibility, imported by "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-renderer/node_modules/playcanvas/build/playcanvas/src/scene/gsplat-unified/gsplat-unified-sort-worker.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:worker_threads" has been externalized for browser compatibility, imported by "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-renderer/node_modules/playcanvas/build/playcanvas/src/scene/gsplat/gsplat-sort-worker.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+✓ 1221 modules transformed.
+rendering chunks...
+computing gzip size...
+dist-ghosts-r7-trellis-production-002/ghosts-r5.html                       2.57 kB │ gzip:   1.15 kB
+dist-ghosts-r7-trellis-production-002/assets/low.glb                     201.11 kB
+dist-ghosts-r7-trellis-production-002/references/b-contour-boxing.png    949.36 kB
+dist-ghosts-r7-trellis-production-002/references/b-contour-flow.png    1,092.81 kB
+dist-ghosts-r7-trellis-production-002/assets/high.glb                  3,185.44 kB
+dist-ghosts-r7-trellis-production-002/assets/ghosts-r5-Cf8ZCe5j.css        1.49 kB │ gzip:   0.74 kB
+dist-ghosts-r7-trellis-production-002/assets/ghosts-r5-DLyhaNCc.js     2,361.97 kB │ gzip: 609.75 kB
+
+✓ built in 709ms
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+{"result":"BUILT","kind":"supplied-model evaluation bundle; actual GPU QA pending","out":"/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/dist-ghosts-r7-trellis-production-002","entry":"ghosts-r5.html","api":"window.__ghostR5","browserRun":false}

@@ -1,0 +1,6 @@
+MemoryPeak=113868800
+MemorySwapPeak=0
+EffectiveCPUs=
+MemoryMax=8589934592
+MemorySwapMax=0
+CPUAffinity=0-7

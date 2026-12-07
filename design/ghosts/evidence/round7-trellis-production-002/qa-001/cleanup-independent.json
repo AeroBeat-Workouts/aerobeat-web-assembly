@@ -1,0 +1,36 @@
+{
+  "host": "dgx-spark-c",
+  "at": 1796631244.5695376,
+  "observedOwnedPids": [
+    42812,
+    42813,
+    42825,
+    42827,
+    42829,
+    42832,
+    42833,
+    42853,
+    42856,
+    42866,
+    43464,
+    43465,
+    43494
+  ],
+  "presentOwnedPids": [],
+  "observedOwnedTidCount": 127,
+  "presentOwnedTids": [],
+  "scopePresent": false,
+  "ports": {
+    "37381": 111,
+    "37382": 111
+  },
+  "remoteLeafPresent": false,
+  "allObservedThreadsCpu0to7": true,
+  "threadSamples": [
+    71,
+    125,
+    91
+  ],
+  "hostMeminfo": "MemTotal:       127598768 kB\nMemFree:        103848400 kB\nMemAvailable:   118978756 kB\nBuffers:          594008 kB\nCached:         14998836 kB\nSwapCached:      2622520 kB\nActive:          5225640 kB\nInactive:       13730376 kB\nActive(anon):    2794004 kB\nInactive(anon):   578104 kB\nActive(file):    2431636 kB\nInactive(file): 13152272 kB\nUnevictable:       23292 kB\nMlocked:           23292 kB\nSwapTotal:      16777212 kB\nSwapFree:       11925116 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:              9792 kB\nWriteback:             0 kB\nAnonPages:       3356000 kB\nMapped:           353180 kB\nShmem:              4448 kB\nKReclaimable:     687868 kB\nSlab:            1289876 kB\nSReclaimable:     687868 kB\nSUnreclaim:       602008 kB\nKernelStack:       14640 kB\nShadowCallStack:    3596 kB\nPageTables:        37328 kB\nSecPageTables:     38016 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:    80576596 kB\nCommitted_AS:    9701436 kB\nVmallocTotal:   135288315904 kB\nVmallocUsed:      117324 kB\nVmallocChunk:          0 kB\nPercpu:            56880 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:      4096 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:    765952 kB\nFilePmdMapped:         0 kB\nCmaTotal:              0 kB\nCmaFree:               0 kB\nBalloon:               0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\n",
+  "gpuProcesses": ""
+}
