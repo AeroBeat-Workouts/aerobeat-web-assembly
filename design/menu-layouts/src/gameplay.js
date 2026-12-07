@@ -352,7 +352,7 @@ function buildBetween({ kit, nav }) {
 // Derrick 22:58: LARGE. Plates are 900 design units wide; content scales with HUD_K.
 const HUD_Z = -20, HUD_K = 1.6;
 // Sign bottom stays above the horizon (y 470) so far notes (y 1.0-1.45 m, below eye height) never cover it.
-const HUD = { score: { x: 800, y: 146, w: 900, h: 250 }, sign: { x: 800, y: 431, w: 900, h: 300 } }; // V6 sign art fills the height: 300 keeps it LARGE
+const HUD = { score: { x: 800, y: 146, w: 900, h: 250 }, sign: { x: 800, y: 405, w: 900, h: 250 } }; // V6 sign art fills the height; ends above the hit-feedback band
 /** Camera depth at which design point (sx, sy) lands on world plane z (default HUD_Z). */
 const depthAtZ = (ctx, sx, sy, z = HUD_Z) => z / ctx.rayAt(sx, sy).z;
 // Hit feedback (Derrick 23:58: too close to read in VR). Notes are judged at the hit line near the
@@ -360,7 +360,7 @@ const depthAtZ = (ctx, sx, sy, z = HUD_Z) => z / ctx.rayAt(sx, sy).z;
 // (z -14, the highway ends at -16), centred above the highway and below the sign plate. Text is
 // about the sign label's angular size, outlined in the panel colour, with no plate behind it. Order 21:
 // drawn after the notes (20, no depth write) so passing far notes never cover the word.
-const FB = { x: 800, y: 650, w: 620, h: 130, z: -14, life: 0.5 };
+const FB = { x: 800, y: 600, w: 620, h: 130, z: -14, life: 0.5 };
 const FB_SEQ = ['Perfect!', 'Great!', 'Good', 'Great!', 'Miss', 'Perfect!', 'Good', 'Great!'];
 /** Notes judged so far: one note crosses the hit line every 1.9 m of travel (stand-in highway, 3.2 m/s). */
 const hitCount = () => Math.max(0, Math.floor((run.t * 3.2 - 1.8) / 1.9) + 1);
