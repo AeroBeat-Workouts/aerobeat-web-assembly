@@ -1,0 +1,29 @@
+{
+  "host": "dgx-spark-c",
+  "at": 1796623657.6682477,
+  "observedOwnedPids": [
+    4129694,
+    4129695,
+    4129707,
+    4129709,
+    4129711,
+    4129714,
+    4129715,
+    4129735,
+    4129738,
+    4129748
+  ],
+  "presentOwnedPids": [],
+  "scopePresent": false,
+  "privatePortConnectResults": {
+    "37361": 111,
+    "37362": 111
+  },
+  "remoteLeafPresent": false,
+  "afterActualProcesses": 10,
+  "afterActualThreads": 93,
+  "allAfterThreadsCpu0to7": true,
+  "hostMeminfo": "MemTotal:       127598768 kB\nMemFree:        103883116 kB\nMemAvailable:   119009320 kB\nBuffers:          592316 kB\nCached:         14996680 kB\nSwapCached:      2618560 kB\nActive:          5217296 kB\nInactive:       13727948 kB\nActive(anon):    2787068 kB\nInactive(anon):   578104 kB\nActive(file):    2430228 kB\nInactive(file): 13149844 kB\nUnevictable:       23292 kB\nMlocked:           23292 kB\nSwapTotal:      16777212 kB\nSwapFree:       11925116 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:              9664 kB\nWriteback:             0 kB\nAnonPages:       3348596 kB\nMapped:           351072 kB\nShmem:              4436 kB\nKReclaimable:     687552 kB\nSlab:            1289512 kB\nSReclaimable:     687552 kB\nSUnreclaim:       601960 kB\nKernelStack:       14416 kB\nShadowCallStack:    3616 kB\nPageTables:        36408 kB\nSecPageTables:     38016 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:    80576596 kB\nCommitted_AS:    9697012 kB\nVmallocTotal:   135288315904 kB\nVmallocUsed:      117116 kB\nVmallocChunk:          0 kB\nPercpu:            56400 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:      4096 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:    765952 kB\nFilePmdMapped:         0 kB\nCmaTotal:              0 kB\nCmaFree:               0 kB\nBalloon:               0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\n",
+  "gpuProcesses": "",
+  "scope": "LoadState=not-found\nActiveState=inactive\nSubState=dead\n"
+}

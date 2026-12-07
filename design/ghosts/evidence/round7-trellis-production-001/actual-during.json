@@ -1,0 +1,612 @@
+{
+  "time": 1796623242.6489189,
+  "memory": {
+    "memory.max": "8589934592",
+    "memory.swap.max": "0",
+    "memory.current": "545984512",
+    "memory.peak": "573743104",
+    "cpuset.cpus.effective": "0-7"
+  },
+  "processes": [
+    {
+      "pid": 4129694,
+      "name": "node",
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-001.service",
+      "tasks": [
+        {
+          "tid": 4129694,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129696,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129697,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129698,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129699,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129700,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129701,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129703,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129704,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129705,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129706,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 4129695,
+      "name": "python3",
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-001.service",
+      "tasks": [
+        {
+          "tid": 4129695,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 4129707,
+      "name": "chrome",
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-001.service",
+      "tasks": [
+        {
+          "tid": 4129707,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129713,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129716,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129717,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129718,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129719,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129720,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129721,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129722,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129723,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129724,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129725,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129726,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129727,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129728,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129729,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129730,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129731,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129732,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129733,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129734,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129749,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129750,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129751,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129752,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129755,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129759,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129760,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129761,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129762,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129764,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129765,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 4129709,
+      "name": "chrome_crashpad",
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-001.service",
+      "tasks": [
+        {
+          "tid": 4129709,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129712,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 4129711,
+      "name": "chrome_crashpad",
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-001.service",
+      "tasks": [
+        {
+          "tid": 4129711,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 4129714,
+      "name": "chrome",
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-001.service",
+      "tasks": [
+        {
+          "tid": 4129714,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 4129715,
+      "name": "chrome",
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-001.service",
+      "tasks": [
+        {
+          "tid": 4129715,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 4129735,
+      "name": "chrome",
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-001.service",
+      "tasks": [
+        {
+          "tid": 4129735,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129737,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129788,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129789,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129790,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129791,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129792,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129793,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129794,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129795,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129796,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129797,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129798,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129799,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129800,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129801,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129802,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129803,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129804,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129805,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129806,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129807,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129808,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129809,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129810,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130559,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130583,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 4129738,
+      "name": "chrome",
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-001.service",
+      "tasks": [
+        {
+          "tid": 4129738,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129739,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129740,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129741,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129742,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129743,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129744,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129745,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129746,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129747,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129766,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129767,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 4129748,
+      "name": "chrome",
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-001.service",
+      "tasks": [
+        {
+          "tid": 4129748,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129753,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129754,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129756,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129757,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129758,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129763,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4129773,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 4130544,
+      "name": "chrome",
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-001.service",
+      "tasks": [
+        {
+          "tid": 4130544,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130546,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130547,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130549,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130550,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130551,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130552,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130558,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130560,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 4130545,
+      "name": "chrome",
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-001.service",
+      "tasks": [
+        {
+          "tid": 4130545,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130548,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130553,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130554,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130555,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130556,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130557,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130561,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130562,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130566,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130567,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130568,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130569,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130570,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130572,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130571,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 4130576,
+      "name": "chrome",
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-001.service",
+      "tasks": [
+        {
+          "tid": 4130576,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130577,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130578,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130579,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130580,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4130581,
+          "mask": "0-7"
+        }
+      ]
+    }
+  ],
+  "host_meminfo": "MemTotal:       127598768 kB\nMemFree:        103327500 kB\nMemAvailable:   118474052 kB\nBuffers:          592268 kB\nCached:         15017084 kB\nSwapCached:      2618192 kB\nActive:          5738388 kB\nInactive:       13737520 kB\nActive(anon):    3297420 kB\nInactive(anon):   578104 kB\nActive(file):    2440968 kB\nInactive(file): 13159416 kB\nUnevictable:       23292 kB\nMlocked:           23292 kB\nSwapTotal:      16777212 kB\nSwapFree:       11925116 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:             14816 kB\nWriteback:             0 kB\nAnonPages:       3858692 kB\nMapped:           630312 kB\nShmem:              4480 kB\nKReclaimable:     687588 kB\nSlab:            1289612 kB\nSReclaimable:     687588 kB\nSUnreclaim:       602024 kB\nKernelStack:       16832 kB\nShadowCallStack:    4248 kB\nPageTables:        46868 kB\nSecPageTables:     38016 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:    80576596 kB\nCommitted_AS:   11782848 kB\nVmallocTotal:   135288315904 kB\nVmallocUsed:      119700 kB\nVmallocChunk:          0 kB\nPercpu:            56160 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:      4096 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:    765952 kB\nFilePmdMapped:         0 kB\nCmaTotal:              0 kB\nCmaFree:               0 kB\nBalloon:               0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\n"
+}

@@ -1,0 +1,7 @@
+MainPID=857281
+MemoryCurrent=93036544
+EffectiveCPUs=
+MemoryMax=8589934592
+MemorySwapMax=0
+CPUAffinity=0-7
+ActiveState=active

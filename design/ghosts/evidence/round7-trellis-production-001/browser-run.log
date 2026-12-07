@@ -1,0 +1,8 @@
+Running as unit: aerobeat-r7-trellis-production-001.service; invocation ID: e76c8f910d304196bafa47b57813e9c3
+READY: own full memory cgroup and every actual startup thread0–7 verified; software-only.
+Finished with result: success
+Main processes terminated with: code=exited/status=0
+Service runtime: 7min 20.681s
+CPU time consumed: 5min 31.406s
+Memory peak: 632.8M
+Memory swap peak: 0B

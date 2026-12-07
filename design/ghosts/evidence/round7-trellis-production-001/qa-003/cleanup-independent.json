@@ -1,0 +1,26 @@
+{
+  "host": "dgx-spark-c",
+  "at": 1796624272.0617762,
+  "observedOwnedPids": [
+    4133269,
+    4133270,
+    4133282,
+    4133284,
+    4133286,
+    4133289,
+    4133290,
+    4133311,
+    4133314,
+    4133315
+  ],
+  "presentOwnedPids": [],
+  "scopePresent": false,
+  "ports": {
+    "37361": 111,
+    "37362": 111
+  },
+  "remoteLeafPresent": false,
+  "finalActualThreads": 95,
+  "allFinalThreadsCpu0to7": true,
+  "hostMeminfo": "MemTotal:       127598768 kB\nMemFree:        103879356 kB\nMemAvailable:   119005936 kB\nBuffers:          592540 kB\nCached:         14996760 kB\nSwapCached:      2620812 kB\nActive:          5221216 kB\nInactive:       13728240 kB\nActive(anon):    2790988 kB\nInactive(anon):   578104 kB\nActive(file):    2430228 kB\nInactive(file): 13150136 kB\nUnevictable:       23292 kB\nMlocked:           23292 kB\nSwapTotal:      16777212 kB\nSwapFree:       11925116 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:              9336 kB\nWriteback:             0 kB\nAnonPages:       3352096 kB\nMapped:           350608 kB\nShmem:              4448 kB\nKReclaimable:     687636 kB\nSlab:            1289584 kB\nSReclaimable:     687636 kB\nSUnreclaim:       601948 kB\nKernelStack:       14544 kB\nShadowCallStack:    3716 kB\nPageTables:        36008 kB\nSecPageTables:     38016 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:    80576596 kB\nCommitted_AS:    9701348 kB\nVmallocTotal:   135288315904 kB\nVmallocUsed:      117360 kB\nVmallocChunk:          0 kB\nPercpu:            56400 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:      4096 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:    765952 kB\nFilePmdMapped:         0 kB\nCmaTotal:              0 kB\nCmaFree:               0 kB\nBalloon:               0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\n"
+}

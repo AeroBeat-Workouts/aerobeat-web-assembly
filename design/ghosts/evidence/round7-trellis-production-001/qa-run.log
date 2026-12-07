@@ -1,0 +1,32 @@
+Running as unit: aerobeat-r7-trellis-qa-001.service; invocation ID: 0bd60283ee6c4cdc90da1d6ab76f996d
+CAPTURE Mesh rest/high/front
+CAPTURE Mesh rest/high/side
+CAPTURE Mesh rest/high/back
+CAPTURE Mesh rest/high/threeQuarter
+CAPTURE Mesh rest/low/front
+CAPTURE Mesh rest/low/side
+CAPTURE Mesh rest/low/back
+CAPTURE Mesh rest/low/threeQuarter
+CAPTURE Mesh flow/high/front
+CAPTURE Mesh flow/high/side
+CAPTURE Mesh flow/high/back
+CAPTURE Mesh flow/high/threeQuarter
+CAPTURE Mesh flow/low/front
+CAPTURE Mesh flow/low/side
+CAPTURE Mesh flow/low/back
+CAPTURE Mesh flow/low/threeQuarter
+CAPTURE Mesh boxing/high/front
+CAPTURE Mesh boxing/high/side
+CAPTURE Mesh boxing/high/back
+CAPTURE Mesh boxing/high/threeQuarter
+CAPTURE Mesh boxing/low/front
+CAPTURE Mesh boxing/low/side
+CAPTURE Mesh boxing/low/back
+CAPTURE Mesh boxing/low/threeQuarter
+{"pass":false,"captureComplete":false,"meshViews":24,"styles":12,"errors":[{"type":"console","message":"Failed to load resource: the server responded with a status of 404 (File not found)"}],"failure":"ENOENT: no such file or directory, open '/home/derrick/design/ghosts/concepts/round3/b-contour-flow.png'","contextsClosed":true,"out":"/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round7-trellis-production-001"}
+Finished with result: exit-code
+Main processes terminated with: code=exited/status=1
+Service runtime: 32.801s
+CPU time consumed: 1.146s
+Memory peak: 105.1M
+Memory swap peak: 0B

@@ -1,0 +1,14 @@
+MainPID=4129694
+ControlGroup=/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-001.service
+MemoryCurrent=270123008
+MemoryPeak=663580672
+MemorySwapCurrent=0
+MemorySwapPeak=0
+EffectiveCPUs=0-7
+AllowedCPUs=0-7
+MemoryMax=8589934592
+MemorySwapMax=0
+CPUAffinity=0-7
+               total        used        free      shared  buff/cache   available
+Mem:     130661138432  9065840640 106093793280     4587520 16679501824 121595297792
+Swap:    17179865088  4968546304 12211318784
