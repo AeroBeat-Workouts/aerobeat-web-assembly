@@ -1,0 +1,17 @@
+systemd-run --user --pipe --wait --unit=aerobeat-r7-trellis-001 \
+  -p AllowedCPUs=0-7 -p CPUAffinity=0-7 -p MemoryMax=110G -p MemorySwapMax=0 \
+  -p KillMode=control-group -p TimeoutStopSec=20s -p RuntimeMaxSec=900s \
+  /usr/bin/python3 /home/derrick/aerobeat-asset-pilot/ghosts-r5-001/ghosts-r5-run-stage.py \
+  --log /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trellis-001-memory.jsonl \
+  --timeout 850 --container aerobeat-r7-trellis-001 -- \
+  docker run --rm --pull=never --network=none --name aerobeat-r7-trellis-001 \
+  --memory=110g --memory-swap=110g --cpuset-cpus=0-7 --gpus all --ipc=host --ulimit memlock=-1 \
+  -v /home/derrick/aerobeat-asset-pilot:/w -v /usr/local/cuda-13.0:/usr/local/cuda:ro -w /w \
+  -e HF_HOME=/w/hf -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e HOME=/w/home \
+  -e OMP_NUM_THREADS=4 -e OPENBLAS_NUM_THREADS=4 -e MKL_NUM_THREADS=4 -e PYTHONUNBUFFERED=1 \
+  -e PYTHONPATH=/w/shim:/w/src/TRELLIS.2 -e ATTN_BACKEND=flash_attn -e SPARSE_ATTN_BACKEND=flash_attn \
+  sha256:272362ad83946ee92df8610d4f8a885d47e456314f07a457f41a337bffee2924 \
+  python -c 'import runpy,sys,torch; torch.set_num_threads(4); torch.set_num_interop_threads(1); sys.argv=["/w/ghosts-r5-001/ghosts-r5-trellis-geometry.py","/w/ghosts-r7-reference-001/trial-012-concept-b-pose-reference/front/front.png","/w/ghosts-r7-reference-001/trellis-geometry-001","--seed","42","--pipeline-type","1024_cascade"]; runpy.run_path(sys.argv[0],run_name="__main__")'
+
+date: invalid date ‘2026-12-06 20:35:00 America/New_York’
+bash: line 1: test: : integer expression expected

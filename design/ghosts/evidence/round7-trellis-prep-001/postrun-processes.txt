@@ -1,0 +1,1 @@
+3cd38b1d1a0c5d27a2b5e20e1d0cf3f85123f6df77bb8b69c83ffd28c03c4eed  /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trellis-geometry-001/master.ply

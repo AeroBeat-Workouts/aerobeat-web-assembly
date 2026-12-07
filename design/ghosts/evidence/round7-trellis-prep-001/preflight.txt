@@ -1,0 +1,9 @@
+dgx-spark-b
+2026-12-06T20:33:40-05:00
+               total        used        free      shared  buff/cache   available
+Mem:     130663165952  7044026368 86495866880     4022272 38902747136 123619139584
+Swap:    17179865088  2114514944 15065350144
+pid, process_name, used_gpu_memory [MiB]
+1403035 bash -c hostname; date -Is; free -b; docker ps --format "{{.Names}} {{.Status}}"; nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv; pgrep -af "[g]hosts-r[567].*\.py|[b]lender.*background" || true; sha256sum /home/derrick/aerobeat-asset-pilot/ghosts-r5-001/ghosts-r5-trellis-geometry.py /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial-012-concept-b-pose-reference/front/front.png; test ! -e /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trellis-geometry-001; test ! -e /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trellis-001-memory.jsonl
+0811105cde04fcab16d506ec9e6853eedbedac8f64b103eb00d288cedb89ff1e  /home/derrick/aerobeat-asset-pilot/ghosts-r5-001/ghosts-r5-trellis-geometry.py
+ab550a19a6a902665b812bbf68aae5a8aed2a1c892bf4acc75240b61b4a4a228  /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial-012-concept-b-pose-reference/front/front.png

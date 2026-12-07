@@ -1,0 +1,12 @@
+2026-12-06T20:35:17-05:00
+RuntimeMaxUSec=14min 10s
+MainPID=1403451
+ControlGroup=/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-001.service
+EffectiveCPUs=0-7
+AllowedCPUs=0-7
+MemoryMax=118111600640
+MemorySwapMax=0
+CPUAffinity=0-7
+ActiveState=active
+PID=1403496 CgroupParent= Cpuset=0-7 Memory=118111600640 MemorySwap=118111600640 Network=none Image=sha256:272362ad83946ee92df8610d4f8a885d47e456314f07a457f41a337bffee2924
+pid, process_name, used_gpu_memory [MiB]

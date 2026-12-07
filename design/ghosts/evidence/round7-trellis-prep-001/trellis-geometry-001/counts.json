@@ -1,0 +1,17 @@
+{
+  "vertices": 1091164,
+  "faces": 2183112,
+  "input": "/w/ghosts-r7-reference-001/trial-012-concept-b-pose-reference/front/front.png",
+  "seed": 42,
+  "pipeline_type": "1024_cascade",
+  "resolution": 1024,
+  "preprocessing_size": [
+    910,
+    910
+  ],
+  "seconds": 98.44775916077197,
+  "peak_torch_allocated_bytes": 3368844800,
+  "mesh": "master.ply",
+  "processed": false,
+  "textured": false
+}
