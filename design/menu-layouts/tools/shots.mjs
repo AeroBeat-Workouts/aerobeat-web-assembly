@@ -544,8 +544,10 @@ async function rebaseShotBars(page) {
   await page.waitForTimeout(500);
   await page.evaluate(() => {
     if (!window.__mlShotBars) return;
-    window.__mlShotBars = window.__mlShotBars.map(({ key }) => {
-      const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
+    // A resize can switch between all nav items and the phone's More overflow: nav keys are optional.
+    const live = key => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
+    window.__mlShotBars = window.__mlShotBars.filter(({ key }) => !key.startsWith('v2-nav-') || live(key)).map(({ key }) => {
+      const i = live(key);
       if (!i) throw new Error(`Missing resized shared bar item: ${key}`);
       return { key, id: i.id, root: i.root };
     });
