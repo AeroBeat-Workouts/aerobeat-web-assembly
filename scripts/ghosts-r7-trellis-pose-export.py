@@ -13,6 +13,55 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[1]
 
+# One hand-authored TRELLIS stance, informed by SCORE001, not a fit/search.
+# Keep Flow's upper arm/torso and both poses' forearm pronation unchanged.
+POSE_REVISION='trellis-alignment-002'
+POSE_TARGETS={
+    'Flow':dict(fore=(.68,-.10,-.73),hand=(.35,-.80,-.48),ankleX=.60,
+                kneePole=(.25,0,-1),stanceDepth=.16,ankleZ=(.16,-.08),footYawDegrees=(25,20)),
+    'Boxing':dict(ankleX=.64,kneePole=(.15,0,-1),stanceDepth=.10,
+                  ankleZ=(.10,-.08),footYawDegrees=(55,25)),
+}
+
+
+def pose_function(existing,lib,namespace,meshes=None):
+    base=existing.load_pose(namespace)
+    for name,target in POSE_TARGETS.items():namespace['TARGETS'][name].update(target)
+    if meshes is None:return base  # Source-only loading never imports bpy/mathutils.
+    placements={name:lib.root_translation(name) for name in ('Neutral','Flow','Boxing')}
+    lib.root_translation=lambda name:placements[name]
+
+    def apply_pose(rig,name):
+        base(rig,name)  # Reuse unchanged torso/arm FK and serial elbow/wrist handling.
+        target=namespace['TARGETS'][name];Vector=namespace['Vector'];Quaternion=namespace['Quaternion']
+        for index,(side,s) in enumerate((('Left',1),('Right',-1))):
+            thigh=rig.pose.bones[side+'UpLeg'];shin=rig.pose.bones[side+'Leg'];hip=thigh.head.copy()
+            rest=rig.data.bones[side+'Foot'].head_local
+            # Less Boxing knee flexion and a staggered, not translated, stance.
+            ankle=Vector((s*target['ankleX'],rest.y+target['stanceDepth'],target['ankleZ'][index]))
+            pole=target['kneePole'];pole=(s*pole[0],pole[1],pole[2])
+            knee=Vector(lib._two_bone_knee(hip,ankle,thigh.bone.length,shin.bone.length,pole))
+            lib._aim_world(rig,side+'UpLeg',knee-hip)
+            lib._set_world_quaternion(rig,side+'Leg',lib._transport_world(thigh.matrix.to_quaternion(),ankle-knee))
+            yaw=Quaternion((0,1,0),-s*math.radians(target['footYawDegrees'][index]))
+            for suffix in ('Foot','ToeBase'):
+                bone=side+suffix
+                lib._set_world_quaternion(rig,bone,yaw@rig.data.bones[bone].matrix_local.to_quaternion())
+            if (rig.pose.bones[side+'Foot'].head-ankle).length>1e-4:
+                raise ValueError('R7 ankle failed unstretched rotation-only solve')
+        # Physical common floor of the ACTUAL deformed pair, not an image offset.
+        # Root X/Z remain zero; placement is exported outside the skin palette.
+        bpy=namespace['bpy'];bpy.context.view_layer.update();graph=bpy.context.evaluated_depsgraph_get()
+        floor=math.inf
+        for obj in meshes.values():
+            evaluated=obj.evaluated_get(graph);mesh=evaluated.to_mesh()
+            try:floor=min(floor,min((evaluated.matrix_world@v.co).y for v in mesh.vertices))
+            finally:evaluated.to_mesh_clear()
+        if not math.isfinite(floor):raise ValueError('Cannot ground empty/nonfinite posed pair')
+        placements[name]=[0,-floor,0]
+        return {p.name:list(p.rotation_quaternion) for p in rig.pose.bones}
+    return apply_pose
+
 
 def module(path,name):
     spec=importlib.util.spec_from_file_location(name,path)
@@ -53,7 +102,7 @@ def body_state(obj):
 
 
 def source_check(existing,lib):
-    namespace={};pose=existing.load_pose(namespace);review=review_function({})
+    namespace={};pose=pose_function(existing,lib,namespace);review=review_function({})
     assert callable(pose) and callable(review)
     assert set(namespace['TARGETS'])=={'Flow','Boxing'}
     assert namespace['TARGETS']['Flow']['shaftRollDegrees']==15
@@ -66,9 +115,20 @@ def source_check(existing,lib):
         assert callable(getattr(lib,name))
     tree=ast.parse(Path(__file__).read_text())
     assert not any(isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and n.func.attr in ('build_armature','skin_mesh') for n in ast.walk(tree))
+    reaches={};spec={n:(h,t) for n,_,h,t in lib.bone_spec()}
+    for name,target in POSE_TARGETS.items():
+        for index,(side,s) in enumerate((('Left',1),('Right',-1))):
+            hip=spec[side+'UpLeg'][0];rest=spec[side+'Foot'][0]
+            ankle=(s*target['ankleX'],rest[1]+target['stanceDepth'],target['ankleZ'][index])
+            pole=target['kneePole'];pole=(s*pole[0],pole[1],pole[2])
+            lengths=[math.dist(*spec[side+n]) for n in ('UpLeg','Leg')]
+            knee=lib._two_bone_knee(hip,ankle,*lengths,pole)
+            assert abs(math.dist(hip,knee)-lengths[0])<1e-8 and abs(math.dist(knee,ankle)-lengths[1])<1e-8
+            reaches[name+side]={'hip':hip,'knee':knee,'ankle':ankle,'lengths':lengths}
     assert 'bpy' not in sys.modules
     print(json.dumps({'sourceOnly':True,'bpyLoaded':False,'actualDictCallTargetsLoaded':True,
                       'existingRenderFunctionExtracted':True,'existingExportFunctionsImported':True,
+                      'poseRevision':POSE_REVISION,'unstretchedLegs':reaches,
                       'jointNamesAndHierarchy':31,'nativeInputPosesExportsImages':'NOT RUN'}))
 
 
@@ -76,7 +136,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--input',type=Path);parser.add_argument('--out',type=Path)
     parser.add_argument('--self-check',action='store_true')
-    parser.add_argument('--low-elbow-024',action='store_true',help='Saved rig only: widen LOW elbow helper half-lobe .14 to .24; preserve HIGH/rest/geometry/006 poses')
+    parser.add_argument('--low-elbow-024',action='store_true',help='Saved rig only: widen LOW elbow helper half-lobe .14 to .24; preserve HIGH/rest/geometry; R7-local pose revision is reported separately')
     args=parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else None)
     existing=module(ROOT/'scripts/ghosts-r7-reference-blender.py','r7_pose_reuse')
     lib=existing.rig_module()
@@ -124,7 +184,7 @@ def main():
     for action in list(bpy.data.actions):
         if action.name in ('Flow','Boxing'):bpy.data.actions.remove(action)
     namespace={'riglib':lib,'bpy':bpy,'Vector':Vector,'Quaternion':Quaternion,'math':math}
-    lib.apply_pose=existing.load_pose(namespace)
+    lib.apply_pose=pose_function(existing,lib,namespace,meshes)
     render_four=review_function({'bpy':bpy,'Vector':Vector,'Matrix':Matrix})
     args.out.mkdir(parents=True,exist_ok=False);out=args.out
     (out/'rig-contract.json').write_text(json.dumps(contract,indent=2)+'\n')
@@ -135,7 +195,8 @@ def main():
     scene.render.image_settings.file_format='PNG';scene.render.film_transparent=False;scene.use_nodes=False
     scene.world=scene.world or bpy.data.worlds.new('R6 world');scene.world.color=(.18,.18,.18)
     scene.view_settings.view_transform='Standard';scene.view_settings.exposure=-.7
-    report={'source':str(args.input),'targets':namespace['TARGETS'],'images':[],
+    report={'source':str(args.input),'poseRevision':POSE_REVISION,'targets':namespace['TARGETS'],'images':[],
+            'grounding':'Common actual deformed high/low minimum Y; rigid Y only outside palette',
             'diagnosticCamera':'Blender 768x768 ORTHO4.15; NOT production 1024 perspective FOV30',
             'productionRendererScoring':'NOT RUN','root_translation':{}}
     if elbow_report is not None:report['lowElbowCorrection']=elbow_report
