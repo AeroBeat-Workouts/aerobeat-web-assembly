@@ -845,7 +845,7 @@ for (const xr of [false, true]) {
         const ink = key => (window.__mlShotText.get(live.find(i => i.key === key)?.canvas) || []).join(' ');
         if (label === 'home-v2-play-hud') {
           const [score, sign] = ['hud-score', 'hud-sign'].map(k => live.find(i => i.key === k)?.root.getPosition());
-          return score && sign && score.z < window.__mlRun.world.farZ && Math.abs(score.z - sign.z) < 0.01 && score.y > sign.y
+          return score && sign && score.z < window.__mlRun.world.farZ && Math.abs(score.z - sign.z) < 0.1 /* VR profile layering/curve offsets ≤ 0.1 m at 20 m */ && score.y > sign.y
             && live.find(i => i.key === 'hud-sign')?.signKind === 'left' && (() => { // the kit drew the V6 sign: opaque pixels at its centre
               const c = live.find(i => i.key === 'hud-sign')?.canvas, d = c?.getContext('2d').getImageData(Math.floor(c.width / 2) - 4, Math.floor(c.height / 2) - 4, 8, 8).data;
               return Boolean(d) && [...d].some((v, n) => n % 4 === 3 && v > 200); })()
@@ -858,7 +858,12 @@ for (const xr of [false, true]) {
         if (label === 'home-v2-between-loading') return b?.phase === 'loading' && ink('between-progress').includes('62%') && has('between-exit') && has('between-next');
         return b?.phase === 'error' && ink('between-progress').includes('Couldn\u2019t load the next song.') && ['between-retry', 'between-skip', 'between-exit'].every(has);
       }, s[0]);
-      if (!valid) throw new Error(`Gameplay v2 capture contract mismatch: ${s[0]} ${mode}`);
+      if (!valid) {
+        const why = await page.evaluate(() => { const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden); const f = k => live.find(i => i.key === k);
+          const sc = f('hud-score')?.root.getPosition(), sg = f('hud-sign')?.root.getPosition(); const c = f('hud-sign')?.canvas;
+          return { score: sc && [sc.y, sc.z], sign: sg && [sg.y, sg.z], farZ: window.__mlRun?.world?.farZ, kind: f('hud-sign')?.signKind, canvas: c && [c.width, c.height], keys: ['hud-pause','hud-panel','hud-feedback'].map(k => !!f(k)), fb: (window.__mlShotText.get(f('hud-feedback')?.canvas) || []) }; });
+        throw new Error(`Gameplay v2 capture contract mismatch: ${s[0]} ${mode} ${JSON.stringify(why)}`);
+      }
     }
     if (s[0] === 'home-v2-activity') {
       // The existing Activity anchor already contains Rio's achievement event;

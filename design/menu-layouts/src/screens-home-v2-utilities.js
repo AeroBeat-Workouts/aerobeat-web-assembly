@@ -3,7 +3,7 @@ import { TEXT_MIN, BODY, H2, H3, TARGET_MIN, TARGET_GAP } from './tokens.js';
 import { state } from './data.js';
 import { mockCalibrationPanel, CALIBRATION_VR_COPY } from './mock-calibration.js';
 import { homeV2State } from './screens-home-v2.js';
-import { page, pageButton, pageWidth, PAGE, wrap, textWidth } from './screens-multiplayer.js';
+import { page, pageButton, pageWidth, PAGE, wrap, textWidth, BAND } from './screens-multiplayer.js';
 
 // Centre-frame pages (VR legibility, Derrick/C4 Dec 6 00:30–00:47): one v2Centre card panel in
 // the shared band (760 wide, 600 on phones), title H2, body tokens, 75 px targets with 25 px gaps.
@@ -15,7 +15,7 @@ function audio(ctx) {
   const ROW_H = 125, PITCH = ROW_H + TARGET_GAP, rows = [['music', 'Music'], ['sfx', 'Sound Effects']];
   const p = page(ctx, 'v2-audio-panel', { title: 'Audio', subtitle: 'Set your music and sound effects volume.', w: pageWidth(menu, PAGE.card),
     draw: (g, W, H, info) => rows.forEach(([, label], i) => {
-      const top = info.contentTop - 198 + 16 + i * PITCH;
+      const top = info.contentTop - BAND.top + 16 + i * PITCH;
       rr(g, PAD, top, W - PAD * 2, ROW_H, 16); g.fillStyle = palette.rowFill; g.fill();
       // Room left of the chevron/value/chevron group (300 wide); the label steps down from H3 only on phones.
       const max = W - PAD * 4 - 300 - PAD;

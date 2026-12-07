@@ -428,7 +428,7 @@ export function buildHomeV2Bars(ctx) {
   const account = {
     get label() { return name(); },
     get initial() { return name().slice(0, 1).toUpperCase(); },
-    get subLabel() { return state.account === 'guest' ? 'Login To Save Progress' : state.account === 'premium' ? 'Pro Athlete' : 'Free Athlete'; },
+    get subLabel() { return state.account === 'guest' ? 'Log in to save' : state.account === 'premium' ? 'Pro Athlete' : 'Free Athlete'; },
     onSelect: () => nav.go(state.account === 'guest' ? 'signin' : 'account', { from: nav.current || 'home-v2', fromParams: { ...nav.params } }),
   };
   const openSettings = route => { homeV2State.panel = 'settings'; nav.go(route, { from: 'home-v2', fromParams: { panel: 'settings' } }); };

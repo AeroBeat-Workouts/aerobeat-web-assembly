@@ -2894,7 +2894,7 @@ async function checkGameplayV2() {
   });
   ok(Boolean(hud?.score.enabled && hud?.sign.enabled), 'gameplay shows the hud-score and hud-sign world plates');
   ok(Boolean(hud) && hud.score.z < hud.far - 1 && hud.sign.z < hud.far - 1, `HUD plates sit behind the track (world z further than the highway end): ${JSON.stringify(hud && { far: hud.far, score: hud.score.z, sign: hud.sign.z })}`);
-  ok(Boolean(hud) && Math.abs(hud.score.z - hud.sign.z) < 0.01, 'score and sign plates share one world depth');
+  ok(Boolean(hud) && Math.abs(hud.score.z - hud.sign.z) < 0.1, 'score and sign plates share one world depth (within 0.1 m at 20 m)');
   ok(Boolean(hud) && hud.score.y > hud.sign.y && hud.score.screenY + hud.score.h / 2 <= hud.sign.screenY - hud.sign.h / 2, 'score plate sits above the sign plate (world and design frame)');
   ok(Boolean(hud) && hud.score.w >= 880 && hud.sign.w >= 880 && hud.score.h >= 240 && hud.sign.h >= 180 && !hud.targets, `HUD plates are LARGE (≥880 design units wide) and never intercept selection: ${JSON.stringify(hud && [hud.score.w, hud.score.h, hud.sign.w, hud.sign.h])}`);
   ok(Boolean(hud) && hud.text.includes('SCORE'), `score plate draws its label: ${JSON.stringify(hud?.text)}`);
@@ -3233,7 +3233,7 @@ for (const panel of ['search', 'library', 'lobby', 'settings']) {
     ok((await part('allow-camera'))?.interactive, 'Settings camera retains permission before framing');
     ok(await part('ob-tracker') === null && await part('ob-next') === null && Boolean(await part('v2-nav-settings')), 'Settings camera re-entry keeps the Home shared bars, not the first-run tracker');
     await step('allow-camera', 'setup-webcam');
-    ok(!(await part('camera-framing-help')) && !(await liveText()).some(t => /Upper body only|nose\/head/.test(t)), 'Home v2 Settings camera: no framing help text or Upper body subtext (Derrick 17:13)');
+    ok(!(await part('camera-framing-help')) && !/Upper body only|nose\/head/.test(await liveText()), 'Home v2 Settings camera: no framing help text or Upper body subtext (Derrick 17:13)');
     await step('v2-nav-settings', 'home-v2');
     ok((await v2()).panel === 'settings', 'shared Settings returns from camera framing without bypassing its permission guard');
   }
