@@ -3996,22 +3996,25 @@ await page.setViewportSize({ width: 1600, height: 1000 }); await page.waitForTim
       await xp.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'v2-utility-sound' && i.target?.hover), null, { timeout: 5000 }).catch(() => {});
       const press = aimed && await xp.evaluate(async () => {
         const ml = window.__ml, it = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-utility-sound');
-        const hover = Boolean(it.target?.hover), n = window.__screenLog.length, start = performance.now();
-        // Time the navigation itself (screen-log push), not the next animation frame: building the new
-        // screen can stall that frame for several hundred ms after an immediate select.
-        let arm = 0, navAt = null; const push = window.__screenLog.push;
+        const hover = Boolean(it.target?.hover), n = window.__screenLog.length, xr = ml.menu.xr, selects0 = xr.selects, start = performance.now();
+        // Time from the runtime's WebXR selectstart (xr.selects increments when the press reaches it) to the
+        // navigation itself (screen-log push). Under load the emulator delivers the press a frame or more after
+        // updateButtonValue, and the next screen's build stalls its frame: neither is selection latency.
+        let arm = 0, navAt = null, pressAt = null; const push = window.__screenLog.push;
         window.__screenLog.push = function (...a) { navAt ??= performance.now(); return push.apply(this, a); };
         window.__xrDevice.controllers.right.updateButtonValue('trigger', 1);
-        await new Promise(done => { const f = () => { arm = Math.max(arm, it.target?.arm ?? 0); window.__screen !== 'home-v2' || performance.now() - start > 2000 ? done() : requestAnimationFrame(f); }; requestAnimationFrame(f); });
+        await new Promise(done => { const f = () => { arm = Math.max(arm, it.target?.arm ?? 0); if (pressAt === null && xr.selects > selects0) pressAt = performance.now();
+          window.__screen !== 'home-v2' || performance.now() - start > 2000 ? done() : requestAnimationFrame(f); }; requestAnimationFrame(f); });
         window.__screenLog.push = push;
-        const elapsed = (navAt ?? performance.now()) - start;
+        // selectstart and the select it drives land in the same frame, so the screen-log push may precede the poll: clamp.
+        const elapsed = navAt === null ? Infinity : Math.max(0, navAt - (pressAt === null ? start : Math.min(pressAt, navAt)));
         await new Promise(r => setTimeout(r, 300));
         window.__xrDevice.controllers.right.updateButtonValue('trigger', 0);
         await new Promise(r => setTimeout(r, 300));
-        return { hover, elapsed, arm, screen: window.__screen, log: window.__screenLog.slice(n), input: ml.menu.hands.input };
+        return { hover, elapsed, arm, presses: xr.selects - selects0, screen: window.__screen, log: window.__screenLog.slice(n), input: ml.menu.hands.input };
       });
-      ok(Boolean(press) && press.hover && press.screen === 'home-v2-audio' && press.elapsed < 200 && press.arm === 0 && press.log.length === 1 && press.input === 'xr',
-        `IWER XR trigger press selects immediately (< 200 ms, no hold, once per press): ${JSON.stringify(press)}`);
+      ok(Boolean(press) && press.hover && press.screen === 'home-v2-audio' && press.elapsed < 200 && press.arm === 0 && press.presses === 1 && press.log.length === 1 && press.input === 'xr',
+        `IWER XR trigger press selects immediately (selectstart → navigation < 200 ms, no hold, once per press): ${JSON.stringify(press)}`);
       await xp.evaluate(() => window.__xrDevice.controllers.right.quaternion.set(0, 1, 0, 0));
       const fov0 = await xp.evaluate(() => window.__ml.menu.context.camera.camera.fov);
       const bad = [];
