@@ -109,6 +109,9 @@ const firstRun = { account: 'guest', input: null, calibrated: false, birthday: n
 /** Under-13 review state: consent plus the sample parent grants (friends, rooms, movement). */
 const u13 = (consent, patch = {}) => `window.__ml.resetU13(); Object.assign(window.__ml.u13State, { consent: ${JSON.stringify(consent)} }, ${JSON.stringify(patch)}); Object.assign(window.__ml.u13State.parent, window.__ml.SAMPLE_GRANTS);`;
 const preview = { id: 'search-1', from: 'home-v2', fromParams: { panel: 'search' } };
+const FRONT = 'front:camera-a:position-1', SIDE = 'side:camera-b:position-1';
+const slot = (id, views) => ({ id, owner: 'review-owner', title: `Workout ${id}`, views, setup: views.length > 1 ? [FRONT, SIDE] : [FRONT], status: 'Ready', partial: false, analysis: true });
+const SLOTS = [slot('03', ['Front', 'Side']), slot('02', ['Front']), slot('01', ['Front'])];
 export const FIXTURES = {
   home: endRun + st(signedIn) + v2() + go('home-v2', { panel: 'home' }),
   'home-nav-b': endRun + st(signedIn) + v2({ navOption: 'b' }) + go('home-v2', { panel: 'home' }),
@@ -201,16 +204,58 @@ export const FIXTURES = {
   privacy: endRun + st(signedIn) + v2() + go('privacy', {}),
   'privacy-teen': endRun + st({ ...signedIn, age: 'teen' }) + v2() + go('privacy', {}),
   ...Object.fromEntries(['next-options', 'next-themes', 'next-form', 'next-ghosts'].map(id => [id, endRun + st(signedIn) + v2({ panel: 'settings' }) + go(id, settings)])),
+  // Next-release Settings pages re-laid out to the legibility tokens: every tab, sub-view and dense state.
+  ...nextPages(),
 };
-/** Common-kit style only: the retained next-review Settings pages (Workout options, Themes, Form & Record,
- * Ghosts) now paint with the shared kit but keep their dense pre-legibility layout (follow-up re-layout). */
-export const STYLE_ONLY = new Set(['next-options', 'next-themes', 'next-form', 'next-ghosts']);
+function nextPages() {
+  const opt = patch => `Object.assign(window.__ml.nextOptionsState, { phase: 'ready', seated: false, oneHanded: 'off', noObstacles: false, noBombs: false, knees: true, speed: 1, mirror: false, mode: 'flow', difficulty: 'auto' }, ${JSON.stringify(patch)});`;
+  const form = patch => `Object.assign(window.__ml.nextFormState, { account: 'paid', page: 'setup', preview: false, side: false, position: 1, compare: false, notice: '', deleting: false, playing: false, recording: null, pending: null, selected: '03', view: 'Front', consent: {}, permission: { front: 'Not requested', side: 'Not requested' } }, ${JSON.stringify(patch)}); window.__ml.nextFormState.slots = ${JSON.stringify(SLOTS)};`;
+  const allowed = { consent: { 'review-owner:front': true, 'review-owner:side': true }, permission: { front: 'Allowed', side: 'Allowed' } };
+  const pend = status => `window.__ml.nextFormState.pending = { id: 'fixture-pending', owner: 'review-owner', title: 'Latest workout', views: ['Front', 'Side'], setup: [], status: ${JSON.stringify(status)}, finalized: false, partial: false, analysis: true };`;
+  const ghost = patch => `Object.assign(window.__ml.nextSocialState.ghosts, { tier: 'free', account: 'fixture-owner', source: 'off', localBest: true, friend: 'accepted', eligibleCurrentRun: true, busy: false, currentStatus: 'unshared', manage: false, selectedRunId: 'older-run', ownedRuns: [{ id: 'older-run', label: 'Earlier shared run', status: 'shared' }] }, ${JSON.stringify(patch)});`;
+  const theme = patch => `Object.assign(window.__ml.nextSocialState.themes, { tier: 'free', account: 'fixture-owner', collection: 'ready', earnedThemeIds: [], completedWorkouts: 0, savedThemeId: 'aqua' }, ${JSON.stringify(patch)});`;
+  const at = (account, js, id, params = {}) => endRun + st({ ...signedIn, account }) + v2({ panel: 'settings' }) + js + go(id, { ...settings, ...params });
+  return {
+    'next-options-free-comfort': at('free', opt({ seated: true, oneHanded: 'left' }), 'next-options', { nkTab: 'comfort' }),
+    'next-options-pro-boxing': at('premium', opt({ mode: 'boxing', difficulty: 4, speed: 0.75, noBombs: true }), 'next-options'),
+    'next-options-boxing-comfort': at('premium', opt({ mode: 'boxing', noBombs: true }), 'next-options', { nkTab: 'comfort' }),
+    'next-options-locked': at('premium', opt({ phase: 'pause', difficulty: 3, speed: 1.25 }), 'next-options'),
+    'next-options-locked-comfort': at('premium', opt({ phase: 'pause', mirror: true }), 'next-options', { nkTab: 'comfort' }),
+    'next-options-summary': at('free', opt({ phase: 'stopped', mode: 'boxing', difficulty: 4, mirror: true }), 'next-options', { nkTab: 'summary' }),
+    'next-themes-earned-pro': at('premium', theme({ tier: 'paid', earnedThemeIds: ['frutiger-aero', 'winter-holidays', 'new-years'], completedWorkouts: 5, savedThemeId: 'frutiger-aero' }), 'next-themes'),
+    'next-themes-failed': at('premium', theme({ tier: 'paid', collection: 'failed', savedThemeId: 'frutiger-aero' }), 'next-themes'),
+    'next-themes-rules': at('free', theme({}), 'next-themes', { nkTab: 'rules' }),
+    'next-ghosts-friend': at('premium', ghost({ tier: 'paid', source: 'friend' }), 'next-ghosts'),
+    'next-ghosts-revoked': at('premium', ghost({ tier: 'paid', friend: 'revoked' }), 'next-ghosts'),
+    'next-ghosts-sharing': at('free', ghost({}), 'next-ghosts', { nkTab: 'sharing' }),
+    'next-ghosts-manage': at('free', ghost({ manage: true, currentStatus: 'shared', ownedRuns: [{ id: 'older-run', label: 'Earlier shared run', status: 'shared' }, { id: 'current-run', label: 'Current completed run', status: 'shared' }] }), 'next-ghosts', { nkTab: 'sharing' }),
+    'next-ghosts-guest': at('guest', ghost({ tier: 'guest', account: null, eligibleCurrentRun: false }), 'next-ghosts', { nkTab: 'sharing' }),
+    'next-form-free': at('free', form({ account: 'free' }), 'next-form'),
+    'next-form-two-cameras': at('premium', form({ ...allowed, side: true, compare: true }), 'next-form'),
+    'next-form-preview-one': at('premium', form({ ...allowed, preview: true }), 'next-form'),
+    'next-form-preview-two': at('premium', form({ ...allowed, side: true, preview: true }), 'next-form'),
+    'next-form-slots': at('premium', form({ page: 'workouts' }), 'next-form'),
+    'next-recording': at('premium', form({ ...allowed }) + `window.__ml.nextFormState.recording = { started: Date.now(), offset: 62, paused: false, gap: true, source: 'camera', views: ['Front', 'Side'], setup: [], compare: false, unavailable: false };`, 'next-recording'),
+    'next-recording-unavailable': at('premium', form({ ...allowed }) + `window.__ml.nextFormState.recording = { started: Date.now(), offset: 62, paused: true, gap: false, source: 'headset', views: ['Front', 'Side'], setup: [], compare: false, unavailable: true };`, 'next-recording'),
+    'next-recording-inactive': at('premium', form({}), 'next-recording'),
+    'next-feedback-ready': at('premium', form({}), 'next-feedback'),
+    'next-feedback-uploading': at('premium', form({}) + pend('Uploading'), 'next-feedback'),
+    'next-feedback-failed': at('premium', form({}) + pend('Upload failed'), 'next-feedback'),
+    'next-feedback-delete': at('premium', form({ deleting: true }), 'next-feedback'),
+    'next-feedback-downgraded': at('free', form({ account: 'downgraded' }), 'next-feedback'),
+    'next-feedback-empty': at('guest', form({ account: 'guest' }), 'next-feedback'),
+  };
+}
+/** Fixtures exempt from the legibility lint (none: the next-review Settings pages were re-laid out to the tokens). */
+export const STYLE_ONLY = new Set();
 /** The approved legibility scope (the e2e lint fails on any of these). */
 export const LINT_SCREENS = Object.keys(FIXTURES).filter(n => !STYLE_ONLY.has(n));
-/** Framing sweep screens: Home, Search, Preview, Theme, Settings, Pause, Between and every ceremony screen. */
+/** Framing sweep screens: Home, Search, Preview, Theme, Settings, Pause, Between, every ceremony screen and the next-release Settings pages. */
 export const SWEEP_SCREENS = ['home', 'home-nav-b', 'search', 'preview', 'theme', 'settings', 'settings-avatar', 'settings-avatar-icons', 'pause', 'between',
   'ob-choice', 'ob-camera', 'ob-framing', 'ob-vr', 'ob-calibrate', 'ob-birthday', 'ob-under13', 'ob-country', 'ob-multiplayer', 'ob-ready', 'signin', 'handle', 'avatar',
-  'u13-parent-email', 'u13-pending', 'u13-expired', 'u13-declined', 'u13-approved', 'u13-parent-dashboard', 'u13-parent-dashboard-data', 'u13-parent-confirm', 'u13-child-settings', 'u13-not-ready', 'u13-family', 'u13-family-two', 'u13-dashboard-sibling', 'u13-teen-parent-email'];
+  'u13-parent-email', 'u13-pending', 'u13-expired', 'u13-declined', 'u13-approved', 'u13-parent-dashboard', 'u13-parent-dashboard-data', 'u13-parent-confirm', 'u13-child-settings', 'u13-not-ready', 'u13-family', 'u13-family-two', 'u13-dashboard-sibling', 'u13-teen-parent-email',
+  'next-options', 'next-options-free-comfort', 'next-options-summary', 'next-themes', 'next-themes-rules', 'next-ghosts', 'next-ghosts-manage',
+  'next-form', 'next-form-two-cameras', 'next-form-preview-two', 'next-form-slots', 'next-recording', 'next-feedback-ready', 'next-feedback-delete'];
 export const SWEEP_VIEWPORTS = [
   ...Array.from({ length: 11 }, (_, i) => ({ width: 320 + i * 160, height: 900 })),
   ...[[390, 844], [360, 780], [430, 932], [768, 1024], [1024, 768], [1280, 800], [900, 900], [1366, 768], [1600, 1000], [2560, 1080]].map(([width, height]) => ({ width, height, named: true })),

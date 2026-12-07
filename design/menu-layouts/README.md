@@ -18,6 +18,8 @@ Every Home v2 screen is re-laid out with the shared kit's VR tokens. Sizes are d
 
 To keep those sizes, panels show fewer rows and scroll more instead of shrinking text. For example: two cards per wide workout row (one on phones), five Settings rows with arrows, four Preview modifier rows per page, and three Search filter rows.
 
+**Next-release Settings pages** (Workout options, Themes & achievements, Ghosts, Form & Record with Recording and Feedback) follow the same tokens (C4, December 7). Each is one 1300-wide page panel in the shared band (600 on phones), built with `src/next-kit.js` `nkPage()`. Dense pages split into tabs: Options has Workout · Comfort · Summary, Themes has Collection · Rules, Ghosts has Ghost · Sharing, and Form keeps Camera setup · 3 workout slots. Rows that still do not fit move to further pages behind the kit's circular up/down chevrons. Text is never shrunk below the tokens. Control keys and behaviour are unchanged. These pages are now in the legibility lint and the framing sweep, with fixtures for every tab and state. Shots 238–245 show them.
+
 **Pause** is one 900×650 panel with two 412.5-wide columns. Onboarding **Next** always uses the filled call-to-action colour; while disabled it is the same fill at 50% opacity, with label contrast of at least 3:1. **Back** is a solid 3 px light-ink outline with a full-colour label, and is hidden on steps with no Back action. Both are 75 tall. e2e checks that Next's label contrast is at least 4.5:1 when enabled.
 
 **Flat framing** follows one continuous rule (`src/framing-fit.js`): the camera zoom fits the active panels with at least 24 px margin at every aspect ratio. VR is world-fixed and unchanged.

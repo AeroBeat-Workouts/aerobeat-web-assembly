@@ -1,7 +1,6 @@
 // Next-release design candidate only. No persistence, entitlement API or gameplay binding.
 // Parent registers nextOptionsScreens.
-import { T } from '@aerobeat/web-ui/menu-kit';
-import { nkPanel, nkHeading, nkButton, ink } from './next-kit.js';
+import { nkPage, withoutPage } from './next-kit.js';
 import { state, isPaid } from './data.js';
 import { demoAction } from './demo-picker.js';
 
@@ -40,26 +39,23 @@ export const nextOptionsState = {
   },
 };
 
-const backTarget = (p = {}) => p.id ? ['next-preview', { ...p }] : ['next-home', {}];
-// Common kit look (next-kit.js): fillPanel panels and palette plates; geometry and keys unchanged.
-const panel = (kit, name, x, y, w, h, lines) => nkPanel(kit, 'next-options-' + name, x, y, w, h,
-  (g, W) => lines.forEach((line, i) => T(g, line, 24, 24 + i * 22,
-    { size: i ? 17 : 21, weight: i ? 400 : 700, color: ink(i ? 'muted' : 'text'), max: W - 48 })), { depth: 1.85 });
-function choice(kit, name, x, y, w, label, action, { selected = false, reason = '', pro = false, h = 52, showReason = true } = {}) {
-  return nkButton(kit, { name: 'next-options-' + name, x, y, w, h,
-    disabled: Boolean(reason), accent: selected,
+const backTarget = (p = {}) => p.id ? ['next-preview', withoutPage(p)] : ['next-home', {}];
+// Common kit page (next-kit.js) at the VR legibility tokens: three tabs (Workout · Comfort · Summary), one
+// row per option group with its choices; whole rows page behind the kit chevrons where a tab is too tall.
+// Keys are unchanged: info rows next-options-<group>-info, choices next-options-<choice>.
+function choice(name, label, action, { selected = false, reason = '', pro = false, showReason = true } = {}) {
+  return { name: 'next-options-' + name, label, disabled: Boolean(reason), accent: selected,
     // A native crown icon, without kit.locked's unrelated Premium/Upgrade modal.
-    icon: pro ? 'crown' : undefined, label, sub: showReason && reason ? reason : undefined, size: 18,
-    onSelect: () => { if (!reason) action(); },
-  });
+    icon: pro ? 'crown' : undefined, sub: showReason && reason ? reason : undefined,
+    onSelect: () => { if (!reason) action(); } };
 }
-function options({ kit, nav, params = {} }) {
+function options(ctx) {
+  const { kit, nav, params = {} } = ctx;
   const s = nextOptionsState, e = s.effective, paid = isPaid();
-  const rerender = () => nav.go('next-options', { ...params });
+  const rerender = () => nav.go('next-options', { ...nav.params });
   const change = (mutate) => { if (s.locked) return; mutate(); rerender(); };
   const lock = s.locked ? 'Stop to change' : '';
   const proReason = lock || (!paid ? 'Pro required' : '');
-  const parts = [nkHeading(kit, 800, 70, 'Workout options', 'Choose your next workout')];
 
   [['ready', 'Ready to start'], ['calibration', 'Calibrating'], ['play', 'Workout running'],
     ['pause', 'Workout paused'], ['stopped', 'Workout stopped']].forEach(([phase, label]) => {
@@ -71,90 +67,62 @@ function options({ kit, nav, params = {} }) {
   demoAction({ kit, name: 'next-options-mock-account', label: paid ? 'Options · Switch to Free Athlete' : 'Options · Switch to Pro Athlete',
     onSelect: () => { state.account = paid ? 'free' : 'premium'; state.chrome?.rebuild(); rerender(); } });
 
-  parts.push(panel(kit, 'seated-info', 440, 280, 620, 176, [
-    'Seated & overhead grabs · Free',
-    'Former knee strikes → overhead two-hand grabs.',
-    'Overhead grabs are available seated or standing.',
-  ]));
-  parts.push(choice(kit, 'seated', 290, 324, 270, `Seated · ${s.seated ? 'On' : 'Off'}`, () => change(() => {
-    s.seated = !s.seated;
-  }), { selected: s.seated, reason: lock, h: 62 }));
   const kneeReason = lock || (e.mode !== 'boxing' ? 'Boxing only' : '');
-  parts.push(choice(kit, 'knees', 590, 324, 280, `Overhead grabs · ${e.knees ? 'On' : 'Off'}`,
-    () => change(() => { s.knees = !s.knees; }), { selected: e.knees, reason: kneeReason, h: 62 }));
-
-  parts.push(panel(kit, 'one-handed-info', 440, 440, 620, 130, [
-    'One-handed · Free',
-    s.mirror ? 'Turn saved Mirror off first; no automatic switching.' : 'All hand targets use your selected wrist.',
-  ]));
-  ['off', 'left', 'right'].forEach((wrist, i) => parts.push(choice(kit, 'one-handed-' + wrist,
-    240 + i * 200, 468, 180, wrist === 'off' ? 'Off' : `${wrist === 'left' ? 'Left' : 'Right'} wrist`,
-    () => change(() => { if (wrist !== 'off' && s.mirror) return; s.oneHanded = wrist; }),
-    { selected: s.oneHanded === wrist, reason: lock || (wrist !== 'off' && s.mirror ? 'Saved Mirror is on' : '') })));
-
-  parts.push(panel(kit, 'obstacles-info', 440, 565, 620, 110, [
-    'No Obstacles · Free',
-    e.mode === 'flow' ? 'Removes Flow walls.' : 'Removes Boxing squat / weave obstacles.',
-  ]));
-  parts.push(choice(kit, 'no-obstacles', 440, 590, 250, s.noObstacles ? 'On' : 'Off',
-    () => change(() => { s.noObstacles = !s.noObstacles; }), { selected: s.noObstacles, reason: lock }));
-
-  parts.push(panel(kit, 'bombs-info', 440, 685, 620, 110, [
-    'No Bombs · Free',
-    e.mode === 'flow' ? 'Removes Flow bombs.' : `Flow only. Saved choice: ${s.noBombs ? 'On' : 'Off'}; not applied here.`,
-  ]));
-  parts.push(choice(kit, 'no-bombs', 440, 710, 290, e.mode === 'flow' ? (s.noBombs ? 'On' : 'Off') : 'Not applicable',
-    () => change(() => { if (s.effective.mode === 'flow') s.noBombs = !s.noBombs; }),
-    { selected: e.mode === 'flow' && s.noBombs, reason: e.mode !== 'flow' ? 'Flow only · not a Pro lock' : lock }));
-
-  parts.push(panel(kit, 'mode-info', 1160, 250, 620, 116, [
-    'Workout mode', !paid && s.mode === 'boxing' ? 'Free uses Flow; saved Boxing preference is retained.' : 'Flow is Free. Boxing is Pro.',
-  ]));
-  parts.push(choice(kit, 'mode-flow', 1010, 276, 270, 'Flow · Free',
-    () => change(() => { s.mode = 'flow'; }), { selected: e.mode === 'flow', reason: lock }));
-  parts.push(choice(kit, 'mode-boxing', 1310, 276, 270, 'Boxing · Pro',
-    () => change(() => { if (isPaid()) s.mode = 'boxing'; }), { selected: e.mode === 'boxing', reason: proReason, pro: true }));
-
-  parts.push(panel(kit, 'difficulty-info', 1160, 391, 620, 150, [
-    'Difficulty', 'Automatic is Free. Fixed levels 1–5 are Pro.',
-    proReason ? `Fixed 1–5: ${proReason}. Saved: ${s.difficulty === 'auto' ? 'Automatic' : 'level ' + s.difficulty}.` : 'Automatic follows your usual difficulty.',
-  ]));
-  parts.push(choice(kit, 'difficulty-auto', 978, 428, 208, 'Automatic · Free',
-    () => change(() => { s.difficulty = 'auto'; }), { selected: e.difficulty === 'auto', reason: lock }));
-  for (let level = 1; level <= 5; level++) parts.push(choice(kit, 'difficulty-' + level,
-    1128 + (level - 1) * 68, 428, 62, String(level),
-    () => change(() => { if (isPaid()) s.difficulty = level; }),
-    // Reasons sit on a separate backed panel: too narrow to fit beneath each digit.
-    { selected: e.difficulty === level, reason: proReason, pro: true, showReason: false }));
-
-  parts.push(panel(kit, 'speed-info', 1160, 544, 620, 132, [
-    'Speed · Pro', '0.75× / 1× / 1.25× · original pitch preserved.',
-    proReason || 'Choose your pace for the next run.',
-  ]));
-  [0.75, 1, 1.25].forEach((speed, i) => parts.push(choice(kit, 'speed-' + String(speed).replace('.', '-'),
-    960 + i * 200, 583, 180, `${speed}× · Pro`,
-    () => change(() => { if (isPaid()) s.speed = speed; }), { selected: e.speed === speed, reason: proReason, pro: true })));
-
   const mirrorReason = lock || (s.oneHanded !== 'off' ? 'Turn One-handed off first' : !paid && !s.mirror ? 'Pro required' : '');
-  parts.push(panel(kit, 'mirror-info', 1160, 685, 620, 110, [
-    'Mirror · Pro', mirrorReason || (!paid && s.mirror ? 'Free: effectively Off. Select to clear the saved On choice.' : 'Reverses the layout. Cannot combine with One-handed.'),
-  ]));
-  parts.push(choice(kit, 'mirror', 1160, 710, 310, `Mirror · ${!paid && s.mirror ? 'Saved On' : e.mirror ? 'On' : 'Off'}`,
-    () => change(() => { if ((isPaid() || s.mirror) && s.oneHanded === 'off') s.mirror = !s.mirror; }),
-    { selected: e.mirror, reason: mirrorReason, pro: true }));
-
-  parts.push(panel(kit, 'preferences', 1040, 842, 900, 166, [
-    `This workout: ${e.mode === 'flow' ? 'Flow' : 'Boxing'} · ${e.difficulty === 'auto' ? 'Automatic' : 'Fixed ' + e.difficulty} · ${e.speed}×`,
-    `Your usual workout: ${s.learned.mode === 'flow' ? 'Flow' : 'Boxing'} · level ${s.learned.difficulty}.`,
-    `Saved: ${s.mode === 'flow' ? 'Flow' : 'Boxing'} · ${s.difficulty === 'auto' ? 'Automatic' : 'Fixed ' + s.difficulty} · ${s.speed}× · Mirror ${s.mirror ? 'On' : 'Off'}.`,
-    s.locked ? 'Stop your workout to change options. Your preferences are kept.' : 'Ready to change. Your preferences are kept after stopping.',
-    'Free Athlete: Flow / Automatic / 1× / Mirror off.',
-    'Misses already let you continue. Upper-body tracking only; no knee tracking.',
-  ]));
+  const workout = [
+    { key: 'next-options-mode-info', title: 'Workout mode',
+      detail: [!paid && s.mode === 'boxing' ? 'Free uses Flow; saved Boxing preference is retained.' : 'Flow is Free. Boxing is Pro.'],
+      choices: [choice('mode-flow', 'Flow · Free', () => change(() => { s.mode = 'flow'; }), { selected: e.mode === 'flow', reason: lock }),
+        choice('mode-boxing', 'Boxing · Pro', () => change(() => { if (isPaid()) s.mode = 'boxing'; }), { selected: e.mode === 'boxing', reason: proReason, pro: true })] },
+    { key: 'next-options-difficulty-info', title: 'Difficulty',
+      detail: ['Automatic is Free. Fixed levels 1–5 are Pro.',
+        proReason ? `Fixed 1–5: ${proReason}. Saved: ${s.difficulty === 'auto' ? 'Automatic' : 'level ' + s.difficulty}.` : 'Automatic follows your usual difficulty.'],
+      choices: [choice('difficulty-auto', 'Automatic · Free', () => change(() => { s.difficulty = 'auto'; }), { selected: e.difficulty === 'auto', reason: lock }),
+        // Reasons sit in the row text: too narrow to fit beneath each digit.
+        ...[1, 2, 3, 4, 5].map(level => choice('difficulty-' + level, String(level), () => change(() => { if (isPaid()) s.difficulty = level; }),
+          { selected: e.difficulty === level, reason: proReason, showReason: false }))] },
+    { key: 'next-options-speed-info', title: 'Speed · Pro',
+      detail: ['0.75× / 1× / 1.25× · original pitch preserved.', proReason || 'Choose your pace for the next run.'],
+      choices: [0.75, 1, 1.25].map(speed => choice('speed-' + String(speed).replace('.', '-'), `${speed}× · Pro`,
+        () => change(() => { if (isPaid()) s.speed = speed; }), { selected: e.speed === speed, reason: proReason, pro: true })) },
+    { key: 'next-options-mirror-info', title: 'Mirror · Pro',
+      detail: [mirrorReason || (!paid && s.mirror ? 'Free: effectively Off. Select to clear the saved On choice.' : 'Reverses the layout. Cannot combine with One-handed.')],
+      choices: [choice('mirror', `Mirror · ${!paid && s.mirror ? 'Saved On' : e.mirror ? 'On' : 'Off'}`,
+        () => change(() => { if ((isPaid() || s.mirror) && s.oneHanded === 'off') s.mirror = !s.mirror; }), { selected: e.mirror, reason: mirrorReason, pro: true })] },
+  ];
+  const comfort = [
+    { key: 'next-options-seated-info', title: 'Seated & overhead grabs · Free',
+      detail: ['Former knee strikes → overhead two-hand grabs.', 'Overhead grabs are available seated or standing.'],
+      choices: [choice('seated', `Seated · ${s.seated ? 'On' : 'Off'}`, () => change(() => { s.seated = !s.seated; }), { selected: s.seated, reason: lock }),
+        choice('knees', `Overhead grabs · ${e.knees ? 'On' : 'Off'}`, () => change(() => { s.knees = !s.knees; }), { selected: e.knees, reason: kneeReason })] },
+    { key: 'next-options-one-handed-info', title: 'One-handed · Free',
+      detail: [s.mirror ? 'Turn saved Mirror off first; no automatic switching.' : 'All hand targets use your selected wrist.'],
+      choices: ['off', 'left', 'right'].map(wrist => choice('one-handed-' + wrist, wrist === 'off' ? 'Off' : `${wrist === 'left' ? 'Left' : 'Right'} wrist`,
+        () => change(() => { if (wrist !== 'off' && s.mirror) return; s.oneHanded = wrist; }),
+        { selected: s.oneHanded === wrist, reason: lock || (wrist !== 'off' && s.mirror ? 'Saved Mirror is on' : '') })) },
+    { key: 'next-options-obstacles-info', title: 'No Obstacles · Free',
+      detail: [e.mode === 'flow' ? 'Removes Flow walls.' : 'Removes Boxing squat / weave obstacles.'],
+      choices: [choice('no-obstacles', s.noObstacles ? 'On' : 'Off', () => change(() => { s.noObstacles = !s.noObstacles; }), { selected: s.noObstacles, reason: lock })] },
+    { key: 'next-options-bombs-info', title: 'No Bombs · Free',
+      detail: [e.mode === 'flow' ? 'Removes Flow bombs.' : `Flow only. Saved choice: ${s.noBombs ? 'On' : 'Off'}; not applied here.`],
+      choices: [choice('no-bombs', e.mode === 'flow' ? (s.noBombs ? 'On' : 'Off') : 'Not applicable',
+        () => change(() => { if (s.effective.mode === 'flow') s.noBombs = !s.noBombs; }),
+        { selected: e.mode === 'flow' && s.noBombs, reason: e.mode !== 'flow' ? 'Flow only · not a Pro lock' : lock })] },
+  ];
+  const summary = [
+    { key: 'next-options-preferences', title: `This workout: ${e.mode === 'flow' ? 'Flow' : 'Boxing'} · ${e.difficulty === 'auto' ? 'Automatic' : 'Fixed ' + e.difficulty} · ${e.speed}×`,
+      detail: [`Your usual workout: ${s.learned.mode === 'flow' ? 'Flow' : 'Boxing'} · level ${s.learned.difficulty}.`,
+        `Saved: ${s.mode === 'flow' ? 'Flow' : 'Boxing'} · ${s.difficulty === 'auto' ? 'Automatic' : 'Fixed ' + s.difficulty} · ${s.speed}× · Mirror ${s.mirror ? 'On' : 'Off'}.`,
+        { text: s.locked ? 'Stop your workout to change options. Your preferences are kept.' : 'Ready to change. Your preferences are kept after stopping.', color: 'text' }] },
+    { key: 'next-options-free-note', title: 'Free Athlete',
+      detail: ['Flow / Automatic / 1× / Mirror off.', 'Misses already let you continue. Upper-body tracking only; no knee tracking.'] },
+  ];
+  const tabs = [{ key: 'workout', label: 'Workout' }, { key: 'comfort', label: 'Comfort' }, { key: 'summary', label: 'Summary' }];
+  const tab = tabs.some(t => t.key === params.nkTab) ? params.nkTab : 'workout';
   const [route, backParams] = backTarget(params);
-  parts.push(nkButton(kit, { name: 'next-options-back', x: 300, y: 830, w: 320, h: 120, label: 'Back', icon: 'back', sub: params.id ? 'Preview' : 'Home',
-    size: 34, onSelect: () => nav.go(route, backParams) }));
-  return parts;
+  return nkPage(ctx, { prefix: 'next-options', title: 'Workout options', tabs, tab,
+    rows: tab === 'comfort' ? comfort : tab === 'summary' ? summary : workout,
+    back: { sub: params.id ? 'Preview' : 'Home', onSelect: () => nav.go(route, backParams) } }).parts;
 }
 
 export const nextOptionsScreens = {

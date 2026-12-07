@@ -361,7 +361,7 @@ SHOTS.push(
   ['home-v2-birthday-edit', 'age', {}, signedV2, legacyPort('age', { edit: true, confirm: true, m: 4, d: 1, y: 1994 })],
   ['home-v2-upgrade', 'upgrade', {}, signedV2, legacyPort('upgrade', {})],
   ['home-v2-results', 'results', { played: 4, quit: false }, signedV2, "window.__mlStart('daily', true)"],
-  ['home-v2-next-options', 'next-options', {}, signedV2, legacyPort('next-options', { from: 'home-v2', fromParams: { panel: 'settings' } })],
+  ['home-v2-next-options', 'next-options', { from: 'home-v2', fromParams: { panel: 'settings' } }, signedV2, legacyPort('next-options', { from: 'home-v2', fromParams: { panel: 'settings' } })],
 );
 // Append-only under-13 decisions (Derrick Dec 6 17:01): parent's Settings > Family (1 and 2 linked children),
 // a child's dashboard with read-only permissions and the Kai Family Connect link, and a 14-year-old in Germany
@@ -376,6 +376,24 @@ SHOTS.push(
   ['home-v2-u13-dashboard-kai', 'u13-parent-dashboard', {}, signedFamily, familyFixture(2, 'u13-parent-dashboard', { child: 'pip-lark' })],
   ['home-v2-u13-teen-parent', 'u13-parent', {}, { account: 'guest', input: 'webcam', calibrated: true, age: 'teen',
     birthday: { y: new Date().getFullYear() - 15, m: 0, d: 2 }, country: { code: 'DE', name: 'Germany' } }, `window.__ml.resetU13(); window.__ml.nav.go('u13-parent', { email: 'parent@example.de' });`],
+);
+// Append-only next-release Settings pages re-laid out to the legibility tokens (C4 Dec 7) IDs 238-245:
+// Workout options (Comfort tab), Themes, Ghosts (Ghost and Sharing tabs), Form & Record setup and camera
+// preview, Recording and private Feedback. 233 keeps its label and now shows the Workout tab.
+const nextSettings = { from: 'home-v2', fromParams: { panel: 'settings' } };
+const nextPage = (route, js = '', params = {}) => legacyPort(route, { ...nextSettings, ...params }, js);
+const formSeed = patch => `Object.assign(window.__ml.nextFormState, structuredClone(window.__mlShotFormSeed), { preview: false, notice: '' }, ${JSON.stringify(patch)});`;
+const formOn = { consent: { 'review-owner:front': true, 'review-owner:side': true }, permission: { front: 'Allowed', side: 'Allowed' } };
+const signedPro = { account: 'premium', input: 'webcam', calibrated: true };
+SHOTS.push(
+  ['home-v2-next-options-comfort', 'next-options', nextSettings, signedV2, nextPage('next-options', `Object.assign(window.__ml.nextOptionsState, { phase: 'ready', seated: true, oneHanded: 'left', mirror: false, mode: 'flow' });`, { nkTab: 'comfort' })],
+  ['home-v2-next-themes', 'next-themes', nextSettings, signedPro, nextPage('next-themes', `Object.assign(window.__ml.nextSocialState.themes, { tier: 'paid', account: 'fixture-owner', collection: 'ready', earnedThemeIds: ['frutiger-aero', 'winter-holidays', 'new-years'], completedWorkouts: 5, savedThemeId: 'frutiger-aero' });`)],
+  ['home-v2-next-ghosts', 'next-ghosts', nextSettings, signedPro, nextPage('next-ghosts', `Object.assign(window.__ml.nextSocialState.ghosts, { tier: 'paid', account: 'fixture-owner', source: 'friend', localBest: true, friend: 'accepted', eligibleCurrentRun: true, busy: false, currentStatus: 'unshared', manage: false });`)],
+  ['home-v2-next-ghosts-sharing', 'next-ghosts', nextSettings, signedV2, nextPage('next-ghosts', `Object.assign(window.__ml.nextSocialState.ghosts, { tier: 'free', account: 'fixture-owner', source: 'off', eligibleCurrentRun: true, busy: false, currentStatus: 'unshared', manage: false });`, { nkTab: 'sharing' })],
+  ['home-v2-next-form', 'next-form', nextSettings, signedPro, nextPage('next-form', formSeed({ account: 'paid', page: 'setup', side: true, consent: { 'review-owner:front': true }, permission: { front: 'Allowed', side: 'Not requested' } }))],
+  ['home-v2-next-form-preview', 'next-form', nextSettings, signedPro, nextPage('next-form', formSeed({ account: 'paid', page: 'setup', side: true, preview: true, ...formOn }))],
+  ['home-v2-next-recording', 'next-recording', nextSettings, signedPro, nextPage('next-recording', formSeed({ account: 'paid', ...formOn }) + ` window.__ml.nextFormState.recording = { started: Date.now(), offset: 754, paused: false, gap: false, source: 'camera', views: ['Front', 'Side'], setup: [], compare: false, unavailable: false };`)],
+  ['home-v2-next-feedback', 'next-feedback', nextSettings, signedPro, nextPage('next-feedback', formSeed({ account: 'paid', selected: '03', pending: null, view: 'Front', playing: false, deleting: false }))],
 );
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
