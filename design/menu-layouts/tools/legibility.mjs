@@ -164,6 +164,13 @@ export const FIXTURES = {
   'u13-parent-dashboard-data': endRun + u13('approved', { dashTab: 'data' }) + `window.__ml.becomeParent();` + v2({ panel: 'settings' }) + go('u13-parent-dashboard', {}),
   'u13-parent-confirm': endRun + u13('approved') + `window.__ml.becomeParent();` + v2({ panel: 'settings' }) + go('u13-parent-confirm', { action: 'withdraw' }),
   'u13-child-settings': endRun + u13('approved') + `window.__ml.becomeChild('approved');` + v2({ panel: 'settings' }) + go('settings-multiplayer', settings),
+  // Derrick 17:01: a parent's own adult account with linked children (Settings > Family → dashboard), and a
+  // 14-year-old in Germany (mock Kai consent age 16) on the same parent-consent flow.
+  'u13-settings-family': endRun + u13('approved') + `window.__ml.becomeParent(1);` + v2({ panel: 'settings' }) + go('home-v2', { panel: 'settings' }),
+  'u13-family': endRun + u13('approved') + `window.__ml.becomeParent(1);` + v2({ panel: 'settings' }) + go('u13-family', settings),
+  'u13-family-two': endRun + u13('approved') + `window.__ml.becomeParent(2);` + v2({ panel: 'settings' }) + go('u13-family', settings),
+  'u13-dashboard-sibling': endRun + u13('approved') + `window.__ml.becomeParent(2);` + v2({ panel: 'settings' }) + go('u13-parent-dashboard', { child: 'pip-lark' }),
+  'u13-teen-parent-email': endRun + st({ ...firstRun, input: 'webcam', calibrated: true, age: 'teen', birthday: { y: new Date().getFullYear() - 15, m: 0, d: 2 }, country: { code: 'DE', name: 'Germany' } }) + `window.__ml.resetU13();` + go('u13-parent', { email: 'parent@example.de' }),
   'u13-not-ready': endRun + st({ ...firstRun, input: 'webcam', calibrated: true, age: 'under13' }) + go('age', { result: 'under13', country: 'Japan', countryParams: { ageParams: { m: 0, d: 15, y: 2016 }, firstRun: true } }),
   // Common-kit style audit (Derrick Dec 6 16:46): every other screen reachable in the Home v2 review.
   results: endRun + st(signedIn) + `window.__mlStart('daily', true); window.__ml.nav.go('results', { played: 1.4, quit: true });`,
@@ -203,7 +210,7 @@ export const LINT_SCREENS = Object.keys(FIXTURES).filter(n => !STYLE_ONLY.has(n)
 /** Framing sweep screens: Home, Search, Preview, Theme, Settings, Pause, Between and every ceremony screen. */
 export const SWEEP_SCREENS = ['home', 'home-nav-b', 'search', 'preview', 'theme', 'settings', 'settings-avatar', 'settings-avatar-icons', 'pause', 'between',
   'ob-choice', 'ob-camera', 'ob-framing', 'ob-vr', 'ob-calibrate', 'ob-birthday', 'ob-under13', 'ob-country', 'ob-multiplayer', 'ob-ready', 'signin', 'handle', 'avatar',
-  'u13-parent-email', 'u13-pending', 'u13-expired', 'u13-declined', 'u13-approved', 'u13-parent-dashboard', 'u13-parent-dashboard-data', 'u13-parent-confirm', 'u13-child-settings', 'u13-not-ready'];
+  'u13-parent-email', 'u13-pending', 'u13-expired', 'u13-declined', 'u13-approved', 'u13-parent-dashboard', 'u13-parent-dashboard-data', 'u13-parent-confirm', 'u13-child-settings', 'u13-not-ready', 'u13-family', 'u13-family-two', 'u13-dashboard-sibling', 'u13-teen-parent-email'];
 export const SWEEP_VIEWPORTS = [
   ...Array.from({ length: 11 }, (_, i) => ({ width: 320 + i * 160, height: 900 })),
   ...[[390, 844], [360, 780], [430, 932], [768, 1024], [1024, 768], [1280, 800], [900, 900], [1366, 768], [1600, 1000], [2560, 1080]].map(([width, height]) => ({ width, height, named: true })),

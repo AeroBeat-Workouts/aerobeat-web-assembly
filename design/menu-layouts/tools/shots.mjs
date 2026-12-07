@@ -363,6 +363,20 @@ SHOTS.push(
   ['home-v2-results', 'results', { played: 4, quit: false }, signedV2, "window.__mlStart('daily', true)"],
   ['home-v2-next-options', 'next-options', {}, signedV2, legacyPort('next-options', { from: 'home-v2', fromParams: { panel: 'settings' } })],
 );
+// Append-only under-13 decisions (Derrick Dec 6 17:01): parent's Settings > Family (1 and 2 linked children),
+// a child's dashboard with read-only permissions and the Kai Family Connect link, and a 14-year-old in Germany
+// (mock Kai consent age 16) on the parent step.
+const familyFixture = (children, route, params = {}) => `Object.assign(window.__ml.homeV2State, { navOption: 'a' }); window.__ml.resetU13();
+  Object.assign(window.__ml.u13State, { consent: 'approved', email: 'parent@example.com' }); Object.assign(window.__ml.u13State.parent, window.__ml.SAMPLE_GRANTS);
+  window.__ml.becomeParent(${children}); window.__ml.nav.go(${JSON.stringify(route)}, ${JSON.stringify(params)});`;
+const signedFamily = { account: 'free', input: 'webcam', calibrated: true };
+SHOTS.push(
+  ['home-v2-u13-settings-family', 'home-v2', { panel: 'settings' }, signedFamily, familyFixture(1, 'home-v2', { panel: 'settings' })],
+  ['home-v2-u13-family', 'u13-family', {}, signedFamily, familyFixture(2, 'u13-family', { from: 'home-v2', fromParams: { panel: 'settings' } })],
+  ['home-v2-u13-dashboard-kai', 'u13-parent-dashboard', {}, signedFamily, familyFixture(2, 'u13-parent-dashboard', { child: 'pip-lark' })],
+  ['home-v2-u13-teen-parent', 'u13-parent', {}, { account: 'guest', input: 'webcam', calibrated: true, age: 'teen',
+    birthday: { y: new Date().getFullYear() - 15, m: 0, d: 2 }, country: { code: 'DE', name: 'Germany' } }, `window.__ml.resetU13(); window.__ml.nav.go('u13-parent', { email: 'parent@example.de' });`],
+);
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !RETIRED.test(l) && (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
@@ -440,7 +454,7 @@ async function show(page, [label, screen, params, patch, js]) {
     // Every standalone anchor owns its footer origin, never the previous Lobby.
     // Home fixtures may then select their explicit panel in setup JS.
     ml.homeV2State.panel = screen === 'weekly-goal' ? (params.edit ? 'settings' : 'home')
-      : screen.startsWith('settings') || ['home-v2-calibration', 'home-v2-audio', 'home-v2-achievements', 'home-v2-theme', 'home-v2-avatar', 'u13-parent-dashboard'].includes(screen) ? 'settings'
+      : screen.startsWith('settings') || ['home-v2-calibration', 'home-v2-audio', 'home-v2-achievements', 'home-v2-theme', 'home-v2-avatar', 'u13-parent-dashboard', 'u13-family'].includes(screen) ? 'settings'
       : params.fromParams?.panel || params.panel || 'home';
     if (js) { (0, eval)(js); if (screen === 'results') ml.nav.go('results', params); else if (screen === 'pause') ml.nav.go('pause', params); }
     else ml.nav.go(screen, params);
@@ -753,7 +767,9 @@ for (const xr of [false, true]) {
     if (s[0].startsWith('home-v2-u13-')) {
       const want = { 'home-v2-u13-parent-email': ['u13-email-field', 'ob-step-parent'], 'home-v2-u13-pending': ['u13-check', 'u13-pending-status'],
         'home-v2-u13-approved': ['u13-approved-features', 'ob-ready-continue'], 'home-v2-u13-parent-dashboard': ['u13-dash-child', 'u13-withdraw'],
-        'home-v2-u13-child-settings': ['u13-child-voice', 'u13-child-friends'] }[s[0]];
+        'home-v2-u13-child-settings': ['u13-child-voice', 'u13-child-friends'],
+        'home-v2-u13-settings-family': ['v2-settings-family'], 'home-v2-u13-family': ['u13-family-child-tidal-fox', 'u13-family-child-pip-lark'],
+        'home-v2-u13-dashboard-kai': ['u13-dash-child', 'u13-kai-link'], 'home-v2-u13-teen-parent': ['u13-email-field', 'ob-step-parent'] }[s[0]];
       const valid = await page.evaluate(want => {
         const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
         return want.every(k => live.some(i => i.key === k || (window.__ml.isNarrow() && /^u13-(dash|withdraw|child)/.test(k))));

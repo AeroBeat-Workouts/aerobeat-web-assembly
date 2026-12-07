@@ -16,6 +16,7 @@ import { multiplayerScreens, multiplayerPreferences, restrictMultiplayer, resetM
   page, pageButton, textPlate, layoutLines, wrap, textWidth, pageWidth, PAGE } from './screens-multiplayer.js';
 import { searchV2Scroll } from './screens-search-v2.js';
 import { country } from './screens-country.js';
+import { needsParentConsent, kaiConsentAge } from './kai-mock.js';
 export { multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration } from './screens-multiplayer.js';
 
 const val = (v) => (typeof v === 'function' ? v() : v);
@@ -458,6 +459,13 @@ const birthdayPrompt = (p) => { const t = new Date(); return p.m === t.getMonth(
 function commitBirthday(nav, params) {
   state.birthday = { m: params.m, d: params.d, y: params.y };
   const years = birthdayYears(params);
+  // Who needs a parent depends on the region's consent age (mock Kai, Derrick 17:01): signup decides at
+  // Country (countryNext). An Account birthday edit already knows the country, so it stops here when
+  // the new date is under that age (13 everywhere at minimum).
+  if (params.edit && years >= 13 && needsParentConsent()) {
+    restrictMultiplayer(); state.age = years < 18 ? 'teen' : 'adult'; state.account = 'guest'; state.chrome.rebuild();
+    nav.go('age', { result: 'under13', consentAge: kaiConsentAge(state.country?.code, state.country?.region) }); return;
+  }
   if (years < 13) {
     restrictMultiplayer(); state.age = 'under13'; state.account = 'guest'; state.chrome.rebuild();
     // Under-13 accounts need a parent (Dec 5): the same Country step as everyone, then Ask a parent
@@ -478,7 +486,8 @@ function under13Notice(ctx) {
   const leave = () => { const [id, p] = creationBack(); nav.go(id, p); };
   // From Country (a country without child accounts yet) or an Account birthday edit.
   const where = ctx.params.country;
-  const headline = where ? `Accounts for kids under 13 aren't ready in ${where} yet.` : 'You need to be 13 or older to have an AeroBeat account.';
+  const minAge = ctx.params.consentAge ?? 13;
+  const headline = where ? `Accounts for kids under ${minAge} aren't ready in ${where} yet.` : `You need to be ${minAge} or older to have an AeroBeat account.`;
   const panel = onboardingPanel(kit, 'ob-panel', (g, W) => {
     const lines = wrapLines(g, headline, W - 80, { size: H3, weight: 700 });
     lines.forEach((line, i) => T(g, line, W / 2, 190 + i * 52, { size: H3, align: 'center', color: palette.text, max: W - 80 }));

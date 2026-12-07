@@ -349,6 +349,10 @@ function community(ctx, x = 1380, W = 360) {
 }
 // Settings: H2 title with Up/Down beside it, then five visible rows of 75px buttons, 25px apart
 // (two columns wide, one narrow) scrolling through all fourteen entries.
+/** Extra Settings rows supplied by other review modules (e.g. Family for a parent with linked children).
+ * provider(ctx) returns [[id, label, onSelect], ...]; rows appear first, before Audio. */
+const settingsProviders = new Set();
+export function registerSettingsEntries(provider) { settingsProviders.add(provider); return () => settingsProviders.delete(provider); }
 function settings(ctx, narrow) {
   const { kit, nav, menu } = ctx;
   const width = narrow ? 600 : 760, inner = width - INNER * 2, cols = narrow ? 1 : 2;
@@ -356,6 +360,7 @@ function settings(ctx, narrow) {
   const out = [part(kit, 'v2-settings', 800, 523, width, 650, (g) => text(g, 'Settings', INNER, headY - 198 + 16, { size: H2 }))];
   const open = route => { homeV2State.panel = 'settings'; nav.go(route, { from: 'home-v2', fromParams: { panel: 'settings' } }); };
   const entries = [
+    ...[...settingsProviders].flatMap(provider => provider(ctx) ?? []),
     ['audio', 'Audio', () => open('home-v2-audio')],
     ['calibrate', 'Recalibrate', () => open('home-v2-calibration')],
     ['input', 'Input', () => open('settings-input')],

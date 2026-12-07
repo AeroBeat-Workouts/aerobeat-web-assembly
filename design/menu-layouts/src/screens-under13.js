@@ -9,6 +9,10 @@
 //   Child view: Settings > Multiplayer Options locks parent-denied rows with "Managed by your parent".
 // Review-local only: no email is sent, and no consent provider (k-ID Kai), account or data service is
 // called. Effective access = consent AND the parent's permission AND the child's own choice.
+// Derrick Dec 6 17:01: (a) anyone under their region's consent age (mock Kai, kai-mock.js; teens too)
+// uses this flow; (b) the parent email in VR uses the kit world keyboard in email mode; (c) a parent's own
+// adult account with linked children gets Settings > Family → the dashboard, whose consent permissions are
+// changed in Kai Family Connect (external link, mocked); (d) France's child agreement is not modelled.
 import { T, rr, glyph, toggle, palette, onboardingPanel, onboardingGeometry, onboardingButton, setOnboardingEnabled,
   celebrationBurst, panelSwitcher, isNarrow, narrowFramedScreens, NARROW,
   TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
@@ -22,6 +26,8 @@ import { homeV2State } from './screens-home-v2.js';
 import { CHILD_STEPS } from './screens-country.js';
 export { CHILD_STEPS, CHILD_MARKETS } from './screens-country.js';
 import { panel, prose } from './v2-panels.js';
+import { needsParentConsent, kaiConsentAge, ageYears } from './kai-mock.js';
+import { registerSettingsEntries } from './screens-home-v2.js';
 
 const PAD = PAGE.pad;
 // ---- Review-local state ---------------------------------------------------------------------------
@@ -44,8 +50,14 @@ export const CHILD_OPTIONS = [
   ['voice', 'voice', 'Voice', 'Your room hears you when your mic is on.'],
   ['ghosts', 'ghosts', 'Saved ghosts', 'Friends can race your saved replays.'],
 ];
-export const CHILD = Object.freeze({ handle: 'tidal_fox#2207', name: 'tidal_fox', avatar: 'cat' });
+export const CHILD = Object.freeze({ id: 'tidal-fox', handle: 'tidal_fox#2207', name: 'tidal_fox', avatar: 'cat', country: 'United States', age: 10 });
 export const PARENT = Object.freeze({ handle: 'jordan_p#1180' });
+/** A second linked child (Demo → Parent signed in · 2 children). Static mock record: consent given, its
+ * permissions read from Kai Family Connect. The first child (CHILD) is the live signup flow's u13State. */
+export const SIBLING = Object.freeze({ id: 'pip-lark', handle: 'pip_lark#3391', name: 'pip_lark', avatar: 'leaf', country: 'United States', age: 12,
+  consent: 'approved', parent: { friends: true, rooms: false, movement: false, voice: false, ghosts: true }, week: '1 workout · 18 min' });
+/** Mock Kai Family Connect (k-ID's parent portal). Consent permissions are changed there, not in AeroBeat. */
+export const KAI_FAMILY_CONNECT_URL = 'https://family.k-id.com/';
 /** The parent's choices in the review's "parent approves" step (friends, rooms and movement on). */
 export const SAMPLE_GRANTS = Object.freeze({ friends: true, rooms: true, movement: true, voice: false, ghosts: false });
 const off = keys => Object.fromEntries(keys.map(k => [k, false]));
@@ -53,16 +65,25 @@ export const u13State = {
   /** none | pending | expired | declined | approved | withdrawn | deleted */
   consent: 'none', email: '', status: null, resent: false, parentReady: false, downloaded: false,
   parent: off(PARENT_PERMISSIONS.map(([k]) => k)), child: off(CHILD_OPTIONS.map(([k]) => k)), dashTab: 'child',
+  /** The signed-in adult's linked children (ids): [] for most adults; Settings > Family appears when any. */
+  linked: [], kaiOpened: 0, sibling: null,
 };
 export function resetU13() {
   Object.assign(u13State, { consent: 'none', email: '', status: null, resent: false, parentReady: false, downloaded: false, dashTab: 'child',
-    parent: off(PARENT_PERMISSIONS.map(([k]) => k)), child: off(CHILD_OPTIONS.map(([k]) => k)) });
+    parent: off(PARENT_PERMISSIONS.map(([k]) => k)), child: off(CHILD_OPTIONS.map(([k]) => k)), linked: [], kaiOpened: 0, sibling: freshSibling() });
 }
+function freshSibling() { return { consent: SIBLING.consent, parent: { ...SIBLING.parent }, downloaded: false }; }
+u13State.sibling = freshSibling();
+/** A linked child's profile plus its mutable consent record (the first child is the live signup's u13State). */
+const childRecord = id => id === SIBLING.id ? { profile: SIBLING, rec: u13State.sibling } : { profile: CHILD, rec: u13State };
+export const linkedChildren = () => u13State.linked.map(childRecord);
+/** A parent signed into their own adult account with at least one linked child sees Settings > Family. */
+export const isLinkedParent = () => signedIn() && state.handle === PARENT.handle && u13State.linked.length > 0;
 /** The parent allows this capability (rooms/movement/voice also need Friends). */
 export const parentAllows = key => u13State.consent === 'approved' && u13State.parent[key] === true
   && (!NEEDS_FRIENDS.has(key) || u13State.parent.friends === true);
 /** A signed-in, consented under-13 account (the child's own device). */
-export const childAccount = () => signedIn() && multiplayerAgeBand() === 'under13' && u13State.consent === 'approved';
+export const childAccount = () => signedIn() && needsParentConsent() && u13State.consent === 'approved';
 export const validEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v));
 /** p•••@example.com: the pending screen never shows the whole address. */
 export const maskEmail = e => { const [user, domain] = String(e).split('@'); return domain ? `${user.slice(0, 1)}•••@${domain}` : String(e); };
@@ -71,15 +92,19 @@ const US = { code: 'US', name: 'United States' };
 /** Review fixture: this device is the child's (signed in only once consent is approved). */
 export function becomeChild(consent = u13State.consent) {
   u13State.consent = consent;
-  Object.assign(state, { input: state.input ?? 'webcam', calibrated: true, birthday: childBirthday(), age: 'under13', country: state.country ?? US,
+  // A minor who signed up keeps their own birthday/country (e.g. a 14-year-old in Germany); fixtures use a 10-year-old.
+  const keep = state.birthday && needsParentConsent();
+  Object.assign(state, { input: state.input ?? 'webcam', calibrated: true, birthday: keep ? state.birthday : childBirthday(),
+    age: keep ? state.age : 'under13', country: state.country ?? US,
     account: consent === 'approved' ? 'free' : 'guest', handle: CHILD.handle, avatar: CHILD.avatar });
   restrictMultiplayer();
   state.chrome?.rebuild();
 }
-/** Review fixture: this device is the parent's own adult account. */
-export function becomeParent() {
+/** Review fixture: this device is the parent's own adult account, linked to `children` (1 or 2). */
+export function becomeParent(children = Math.max(1, u13State.linked.length)) {
   Object.assign(state, { input: state.input ?? 'webcam', calibrated: true, birthday: { y: 1986, m: 6, d: 9 }, age: 'adult', country: US,
     account: 'free', handle: PARENT.handle });
+  u13State.linked = children > 1 ? [CHILD.id, SIBLING.id] : [CHILD.id];
   state.chrome?.rebuild();
 }
 const playAsGuest = nav => { state.account = 'guest'; state.chrome?.rebuild(); nav.go(state.input && state.calibrated ? 'home' : 'setup', {}); };
@@ -89,43 +114,42 @@ const obBtn = (kit, name, x, y, w, label, onSelect, opts = {}) =>
   onboardingButton(kit, name, x, y, w, TARGET_MIN, label, onSelect, { labelSize: fitSize(label, w - (opts.icon ? 76 : 24)), ...opts });
 
 // ---- Ask a parent (signup step 'parent') ---------------------------------------------------------
-// Flat: the kit's shared text entry (name mode keeps every character; hidden DOM input, tap the
-// field). VR: the kit world keyboard has no @ or ., so Keyboard opens the Quest system keyboard
-// (the review fills a canned address, as the Handle step does).
+// The kit's shared text entry in email mode (Derrick 17:01; producer c97560b): flat, a hidden type=email
+// input focused by tapping the field; VR, the world keyboard with @ and . keys (no Quest system keyboard).
+// While the VR keyboard is up it replaces the info and buttons, as Country does.
 let typing = null;
 const stopTyping = () => { typing?.(); typing = null; };
+const EMAIL_MAX = 128;
 function askParent(ctx) {
   const { kit, nav, menu, params, textEntry } = ctx;
-  const vr = Boolean(menu.xr.active);
+  const vr = Boolean(menu.xr.active), keys = vr && params.typing;
   stopTyping();
   params.email ??= u13State.email;
   const { top, inner, half, narrow } = centre(menu);
-  const panelPart = onboardingPanel(kit, 'ob-panel', null, { title: 'Ask a parent', subtitle: 'Ask your parent to finish setting up your account.' });
-  const field = kit.add({ kind: 'plate', noMat: true, name: 'u13-email-field', x: 800, y: top + 200, w: inner, h: TARGET_MIN + 5, depth: 1.7, draw: (g, W, H) => {
+  const panelPart = onboardingPanel(kit, 'ob-panel', null, keys ? { title: 'Ask a parent' } : { title: 'Ask a parent', subtitle: 'Ask your parent to finish setting up your account.' });
+  const fieldY = keys ? top + 125 : top + 200;
+  const field = kit.add({ kind: 'plate', noMat: true, name: 'u13-email-field', x: 800, y: fieldY, w: inner, h: TARGET_MIN + 5, depth: 1.7, draw: (g, W, H) => {
+    const focused = keys || Boolean(typing);
     rr(g, 1, 1, W - 2, H - 2, 16); g.fillStyle = palette.rowFill; g.fill();
-    g.strokeStyle = typing ? palette.highlight : palette.mutedText; g.lineWidth = 2; g.stroke();
+    g.strokeStyle = focused ? palette.highlight : palette.mutedText; g.lineWidth = 2; g.stroke();
     const value = params.email, size = value ? fitSize(value, W - 60, { sizes: [BODY, 34, 30, TEXT_MIN] }) : 30;
-    const w = T(g, value || (vr ? "Your parent's email" : "Tap to type your parent's email"), 24, H / 2 + size * 0.36,
+    const w = T(g, value || (vr ? "Select to type your parent's email" : "Tap to type your parent's email"), 24, H / 2 + size * 0.36,
       { size, weight: value ? 700 : 400, color: value ? palette.text : palette.mutedText, max: W - 48 });
-    if (typing) { g.fillStyle = palette.highlight; g.fillRect(24 + (value ? w : 0) + 3, H / 2 - 16, 3, 32); }
-  }, onSelect: vr ? undefined : () => {
+    if (focused) { g.fillStyle = palette.highlight; g.fillRect(24 + (value ? w : 0) + 3, H / 2 - 16, 3, 32); }
+  }, onSelect: () => {
+    if (vr) { if (!params.typing) { params.typing = true; nav.refresh(); } return; }
     stopTyping();
     const end = () => { typing = null; if (field.alive && !field.removing) { field.redraw(); syncStatus(); } };
-    typing = textEntry.requestName({ value: params.email, label: "Parent's email", maxLength: 64,
-      onChange: value => { if (field.alive && !field.removing) setEmail(value.replace(/\s+/g, '')); }, onSubmit: end, onCancel: end });
+    typing = textEntry.requestQuery({ mode: 'email', value: params.email, label: 'Parent email', maxLength: EMAIL_MAX,
+      onChange: value => { if (field.alive && !field.removing) setEmail(value); }, onSubmit: end, onCancel: end });
     field.redraw();
   } });
-  const statusText = () => params.email && !typing && !validEmail(params.email) ? 'Check the email address.' : '';
+  const statusText = () => params.email && !typing && !keys && !validEmail(params.email) ? 'Check the email address.' : '';
   const status = kit.add({ kind: 'plate', noMat: true, name: 'u13-email-status', x: 800, y: top + 262, w: inner, h: 40, depth: 1.7, draw: (g, W, H) =>
     T(g, statusText(), W / 2, H / 2 + 9, { size: TEXT_MIN, align: 'center', color: palette.name === 'light' ? '#B3261E' : '#FF8A80', max: W - 24 }) });
   const syncStatus = () => { status.hidden = !statusText(); if (!status.hidden) status.redraw(); };
   syncStatus();
-  const size = narrow ? TEXT_MIN : 30;
-  const info = textPlate(ctx, 'u13-parent-info', 800, top + 292, inner, [
-    { text: "We'll email your parent once. Nothing is shared until they say yes.", size },
-    { text: 'They choose what you can use. Friends and voice start off.', size },
-    { text: 'You can play as a guest while you wait.', size, color: 'mutedText' }]);
-  const ob = buildOnboardingNav(ctx, { step: 'parent', steps: CHILD_STEPS, canNext: validEmail(params.email), nextLabel: 'Send',
+  const ob = buildOnboardingNav(ctx, { step: 'parent', steps: CHILD_STEPS, canNext: validEmail(params.email) && !keys, nextLabel: 'Send',
     onBack: () => { stopTyping(); nav.back(); },
     onNext: () => {
       if (!validEmail(params.email)) return;
@@ -134,24 +158,28 @@ function askParent(ctx) {
       nav.go('u13-pending', { countryParams: params.countryParams });
     } });
   function setEmail(value) {
-    params.email = value.slice(0, 64);
+    params.email = value.replace(/\s+/g, '').slice(0, EMAIL_MAX);
     field.redraw(); syncStatus();
-    ob.setCanNext(validEmail(params.email));
+    ob.setCanNext(validEmail(params.email) && !keys);
   }
+  if (keys) {
+    // VR: the kit world keyboard (email mode adds @ and .) and its Done replace the info and buttons.
+    const end = () => { typing = null; if (nav.current === 'u13-parent' && nav.params === params) { params.typing = false; nav.refresh(); } };
+    typing = textEntry.requestQuery({ mode: 'email', value: params.email, label: 'Parent email', maxLength: EMAIL_MAX,
+      onChange: value => setEmail(value), onSubmit: end, onCancel: end });
+    return [panelPart, field, ...ob.parts];
+  }
+  const size = narrow ? TEXT_MIN : 30;
+  const info = textPlate(ctx, 'u13-parent-info', 800, top + 292, inner, [
+    { text: "We'll email your parent once. Nothing is shared until they say yes.", size },
+    { text: 'They choose what you can use. Friends and voice start off.', size },
+    { text: 'You can play as a guest while you wait.', size, color: 'mutedText' }]);
   const privacy = () => { stopTyping(); nav.go('privacy-policy', { from: 'u13-parent', fromParams: params }); };
   const guest = () => { stopTyping(); playAsGuest(nav); };
   const y = top + 547, left = 800 - inner / 2;
-  const parts = [panelPart, field, status, info];
-  if (vr) {
-    const third = (inner - 2 * TARGET_GAP) / 3;
-    parts.push(obBtn(kit, 'u13-email-keyboard', left + third / 2, y, third, 'Keyboard', () => setEmail('parent@example.com')),
-      obBtn(kit, 'u13-privacy', 800, y, third, 'Privacy policy', privacy),
-      obBtn(kit, 'u13-guest', left + inner - third / 2, y, third, 'Play as guest', guest));
-  } else {
-    parts.push(obBtn(kit, 'u13-privacy', left + half / 2, y, half, 'Privacy policy', privacy),
-      obBtn(kit, 'u13-guest', left + inner - half / 2, y, half, 'Play as guest', guest));
-  }
-  return [...parts, ...ob.parts];
+  return [panelPart, field, status, info,
+    obBtn(kit, 'u13-privacy', left + half / 2, y, half, 'Privacy policy', privacy),
+    obBtn(kit, 'u13-guest', left + inner - half / 2, y, half, 'Play as guest', guest), ...ob.parts];
 }
 
 // ---- Waiting for your parent (also: link ran out, parent said not now) --------------------------
@@ -235,83 +263,99 @@ function approvedScreen(ctx) {
   return [...parts, ...buildOnboardingNav(ctx, { step: 'parent', steps: CHILD_STEPS, nextLabel: null, onBack: null }).parts];
 }
 
-// ---- Parent dashboard (the parent's own adult account) --------------------------------------------
-const DASH = 'u13-parent-dashboard';
+// ---- Parent: Settings > Family and the dashboard (the parent's own adult account) -----------------
+// Derrick 17:01: a parent signed into a normal adult account sees Settings > Family whenever children
+// are linked. Family lists each child; selecting one opens that child's dashboard. Consent permissions
+// live in Kai Family Connect (k-ID's parent portal): the dashboard shows them read-only with one
+// external-link row (mocked). Activity/data, Download data, Delete account and Withdraw consent stay here.
+const DASH = 'u13-parent-dashboard', FAMILY = 'u13-family';
 narrowFramedScreens.add(DASH);
 const H = BAND.bottom - BAND.top;
 const WIDE = { child: { x: 255, w: 450 }, perms: { x: 800, w: 600 }, data: { x: 1345, w: 450 } };
-const consentLine = () => ({ approved: 'Given Dec 5, 2026', withdrawn: 'Withdrawn', deleted: 'Account deleted' }[u13State.consent] ?? 'Waiting for you');
+const consentLine = rec => ({ approved: 'Given Dec 5, 2026', withdrawn: 'Withdrawn', deleted: 'Account deleted' }[rec.consent] ?? 'Waiting for you');
+/** This record's parent allows the capability (rooms/movement/voice also need Friends). */
+const recAllows = (rec, key) => rec.consent === 'approved' && rec.parent[key] === true && (!NEEDS_FRIENDS.has(key) || rec.parent.friends === true);
+/** The dashboard's child: params.child, else the first linked child (the live signup child). */
+const dashChild = params => childRecord(u13State.linked.includes(params?.child) ? params.child : CHILD.id);
 /** Largest of the given sizes whose single line fits. */
 const sizeFor = (value, room, sizes, weight = 700) => sizes.find(s => textWidth(value, s, weight) <= room) ?? sizes.at(-1);
-function childPanel(ctx, x, w) {
+function childPanel(ctx, x, w, { profile, rec }) {
   return panel(ctx.kit, 'u13-dash-child', x, BAND.top, w, H, (g, W) => {
     const inner = W - PAD * 2;
     T(g, 'Your child', PAD, 69, { size: H2, color: palette.text, max: inner });
     rr(g, PAD, 96, inner, 130, 18); g.fillStyle = palette.cardFill; g.fill();
     g.beginPath(); g.arc(PAD + 24 + 44, 161, 44, 0, Math.PI * 2); g.fillStyle = palette.rowFill; g.fill();
-    drawMockAvatar(g, PAD + 24 + 44, 161, 32, CHILD.avatar);
+    drawMockAvatar(g, PAD + 24 + 44, 161, 32, profile.avatar);
     const tx = PAD + 24 + 88 + 24, room = PAD + inner - 20 - tx;
-    T(g, CHILD.name, tx, 146, { size: sizeFor(CHILD.name, room, [H3, BODY, 30]), color: palette.text, max: room });
+    T(g, profile.name, tx, 146, { size: sizeFor(profile.name, room, [H3, BODY, 30]), color: palette.text, max: room });
     T(g, 'Child account', tx, 178, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: room });
-    T(g, 'United States', tx, 208, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: room });
-    const ended = ['withdrawn', 'deleted'].includes(u13State.consent);
+    T(g, profile.country, tx, 208, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: room });
+    const ended = ['withdrawn', 'deleted'].includes(rec.consent);
     T(g, 'Consent', PAD, 268, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: inner });
-    T(g, consentLine(), PAD, 308, { size: BODY, color: ended ? palette.mutedText : palette.highlight, max: inner });
+    T(g, consentLine(rec), PAD, 308, { size: BODY, color: ended ? palette.mutedText : palette.highlight, max: inner });
     T(g, ended ? 'Data deleted within 30 days.' : 'Private progress is always on.', PAD, 340, { size: TEXT_MIN, weight: 400, color: palette.text, max: inner });
     T(g, 'Accepted friends', PAD, 392, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: inner });
-    const friends = parentAllows('friends') ? ['sam_e', 'rio_k'] : [ended ? 'None' : 'Friends is off'];
+    const friends = recAllows(rec, 'friends') ? (profile === CHILD ? ['sam_e', 'rio_k'] : ['juno_b']) : [ended ? 'None' : 'Friends is off'];
     friends.forEach((name, i) => T(g, name, PAD, 428 + i * 34, { size: 30, color: palette.text, max: inner }));
     prose(g, "You don't approve each friend. Your child accepts friends with a private code and can remove or block them.", PAD, 512, inner,
       { size: TEXT_MIN, lineH: 32, limit: 4 });
   });
 }
 const SWITCH = 1.4;
-const permLabelRoom = w => w - PAD * 3 - 54 * SWITCH;
-const blockedPerm = key => NEEDS_FRIENDS.has(key) && !u13State.parent.friends;
-const permDesc = (key, sub) => blockedPerm(key) ? 'Turn on Friends first.' : sub;
-const permHeight = (w, [key, label, sub]) => 52 + (wrap(label, permLabelRoom(w), BODY, 700).length - 1) * 46 + 36 + (wrap(permDesc(key, sub), w - PAD * 2, TEXT_MIN).length - 1) * 32 + PAD;
-function permRow(ctx, rows, [key, label, sub], x, y, w, h) {
-  const it = ctx.kit.add({ kind: 'plate', noMat: true, name: `u13-perm-${key}`, x, y, w, h, depth: 1.72, draw: (g, W, Hh) => {
-    const blocked = blockedPerm(key), on = u13State.parent[key] === true && !blocked;
+const permLabelRoom = w => w - PAD * 3 - 110;
+const blockedPerm = (rec, key) => NEEDS_FRIENDS.has(key) && !rec.parent.friends;
+const permDesc = (rec, key, sub) => blockedPerm(rec, key) ? 'Needs Friends.' : sub;
+const permHeight = (rec, w, [key, label, sub]) => 52 + (wrap(label, permLabelRoom(w), BODY, 700).length - 1) * 46 + 36 + (wrap(permDesc(rec, key, sub), w - PAD * 2, TEXT_MIN).length - 1) * 32 + PAD;
+/** One read-only permission row: what Kai Family Connect currently allows (no in-app toggle). */
+function permRow(ctx, rec, [key, label, sub], x, y, w, h) {
+  return ctx.kit.add({ kind: 'plate', noMat: true, name: `u13-perm-${key}`, x, y, w, h, depth: 1.72, draw: (g, W, Hh) => {
+    const on = recAllows(rec, key);
     rr(g, 0, 0, W, Hh, 16); g.fillStyle = palette.rowFill; g.fill();
     const names = wrap(label, permLabelRoom(W), BODY, 700), subTop = 52 + (names.length - 1) * 46 + 36;
-    names.forEach((line, n) => T(g, line, PAD, 52 + n * 46, { size: BODY, color: blocked ? palette.mutedText : palette.text, max: permLabelRoom(W) }));
-    const desc = permDesc(key, sub);
-    wrap(desc, W - PAD * 2, TEXT_MIN).forEach((line, n) => T(g, line, PAD, subTop + n * 32, { size: TEXT_MIN, weight: blocked ? 700 : 400, color: blocked ? palette.text : palette.mutedText, max: W - PAD * 2 }));
-    toggle(g, W - PAD - 54 * SWITCH, 39 - 15 * SWITCH, on, { scale: SWITCH, locked: blocked });
-  }, onSelect: () => {
-    if (blockedPerm(key) || u13State.consent !== 'approved') return;
-    u13State.parent[key] = !u13State.parent[key];
-    // The parent's permission is a ceiling: turning one off also turns the child's choice off.
-    for (const [childKey, parentKey] of CHILD_OPTIONS) if (!parentAllows(parentKey)) u13State.child[childKey] = false;
-    if (key === 'friends') ctx.nav.refresh(); else it.redraw();
+    names.forEach((line, n) => T(g, line, PAD, 52 + n * 46, { size: BODY, color: on ? palette.text : palette.mutedText, max: permLabelRoom(W) }));
+    wrap(permDesc(rec, key, sub), W - PAD * 2, TEXT_MIN).forEach((line, n) => T(g, line, PAD, subTop + n * 32, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W - PAD * 2 }));
+    T(g, on ? 'On' : 'Off', W - PAD, 52, { size: BODY, align: 'right', color: on ? palette.highlight : palette.mutedText, max: 100 });
   } });
-  rows.push(it);
-  return it;
+}
+/** Opens Kai Family Connect (mocked): a new browser tab flat; in VR, the existing Leaving VR step first. */
+function openKai(ctx) {
+  const { nav, menu } = ctx;
+  u13State.kaiOpened++;
+  if (menu.xr.active) nav.go('leave-vr', { why: 'open Kai Family Connect', from: nav.current, fromParams: { ...nav.params } });
+  else window.open(KAI_FAMILY_CONNECT_URL, '_blank', 'noopener,noreferrer');
 }
 const permStore = {};
-function permsPanel(ctx, x, w) {
-  const name = CHILD.name, inner = w - PAD * 2, title = `What ${name} can use`;
-  const subtitle = 'Everything starts off. Your child still chooses what is on.';
+function permsPanel(ctx, x, w, { profile, rec }) {
+  const name = profile.name, inner = w - PAD * 2, title = `What ${name} can use`;
+  const subtitle = 'Set by you in Kai Family Connect. Your child still chooses what is on.';
   const lines = wrap(subtitle, inner, TEXT_MIN).slice(0, 2), titleSize = textWidth(title, H2) <= inner ? H2 : H3;
   const owner = panel(ctx.kit, 'u13-dash-perms', x, BAND.top, w, H, g => {
     T(g, title, PAD, 66, { size: titleSize, color: palette.text, max: inner });
     lines.forEach((line, i) => T(g, line, PAD, 106 + i * 32, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: inner }));
   });
   const top = BAND.top + 130 + (lines.length - 1) * 32;
-  if (u13State.consent !== 'approved') {
+  if (rec.consent !== 'approved') {
     return [owner, textPlate(ctx, 'u13-perms-ended', x, top + 12, inner, [{ text: 'Nothing is shared. Consent was withdrawn.', size: 30, weight: 700 },
       { text: 'Your child can still play as a guest.', size: TEXT_MIN, color: 'mutedText' }], { fill: true })];
   }
-  const rows = [];
-  const items = PARENT_PERMISSIONS.map(p => ({ h: width => permHeight(width, p),
-    make: (px, py, pw, ph) => permRow(ctx, rows, p, px, py, pw, ph) }));
-  if (permStore.route !== DASH) { permStore.route = DASH; permStore.offset = 0; }
-  return [owner, ...scrollList(ctx, { id: 'u13-perms', owner, x, top, w: inner, h: BAND.bottom - PAD - top, items, store: permStore })];
+  // External link row (kit button styling, browser glyph): the only way to change consent permissions.
+  const linkY = BAND.bottom - PAD - TARGET_MIN / 2;
+  const kai = ctx.kit.add({ kind: 'plate', noMat: true, name: 'u13-kai-link', x, y: linkY, w: inner, h: TARGET_MIN, depth: 1.69, external: KAI_FAMILY_CONNECT_URL,
+    draw: (g, W, Hh) => {
+      rr(g, 0, 0, W, Hh, 18); g.fillStyle = palette.rowFill; g.fill();
+      rr(g, 1, 1, W - 2, Hh - 2, 17); g.strokeStyle = palette.highlight; g.lineWidth = 2; g.stroke();
+      const label = 'Change in Kai Family Connect', size = sizeFor(label, W - 120, [30, TEXT_MIN]);
+      T(g, label, PAD, Hh / 2 + size * 0.36, { size, color: palette.text, max: W - 120 });
+      glyph(g, 'browser', W - PAD - 18, Hh / 2, 13, palette.highlight);
+    }, onSelect: () => openKai(ctx) });
+  const items = PARENT_PERMISSIONS.map(p => ({ h: width => permHeight(rec, width, p), make: (px, py, pw, ph) => permRow(ctx, rec, p, px, py, pw, ph) }));
+  const key = `${DASH}:${profile.id}`;
+  if (permStore.route !== key) { permStore.route = key; permStore.offset = 0; }
+  return [owner, ...scrollList(ctx, { id: 'u13-perms', owner, x, top, w: inner, h: linkY - TARGET_MIN / 2 - TARGET_GAP - top, items, store: permStore }), kai];
 }
-function dataPanel(ctx, x, w) {
-  const { nav, menu } = ctx, inner = w - PAD * 2, ended = u13State.consent !== 'approved';
-  const rows = [['This week', ended ? 'No activity' : '3 workouts · 64 min'], ['Saved', ended ? 'Being deleted' : 'Workouts, scores, friends'], ['Never saved', 'Camera video or voice']];
+function dataPanel(ctx, x, w, { profile, rec }) {
+  const { nav } = ctx, inner = w - PAD * 2, ended = rec.consent !== 'approved';
+  const rows = [['This week', ended ? 'No activity' : profile.week ?? '3 workouts · 64 min'], ['Saved', ended ? 'Being deleted' : 'Workouts, scores, friends'], ['Never saved', 'Camera video or voice']];
   const owner = panel(ctx.kit, 'u13-dash-data', x, BAND.top, w, H, g => {
     T(g, 'Activity & data', PAD, 69, { size: sizeFor('Activity & data', inner, [H2, H3]), color: palette.text, max: inner });
     rows.forEach(([label, value], i) => {
@@ -320,44 +364,84 @@ function dataPanel(ctx, x, w) {
       T(g, value, PAD, y + 34, { size: sizeFor(value, inner, [30, TEXT_MIN]), color: palette.text, max: inner });
     });
   });
-  const bx = x, btn = (i, key, label, onSelect, opts) => pageButton(ctx, key, label, bx, BAND.bottom - PAD - TARGET_MIN / 2 - (2 - i) * (TARGET_MIN + TARGET_GAP), inner, onSelect, opts);
-  const download = btn(0, 'u13-download', u13State.downloaded ? 'Download ready · 24 h' : 'Download data', () => {
-    u13State.downloaded = true; download.label = 'Download ready · 24 h'; download.redraw();
-  }, { disabled: u13State.consent === 'deleted' });
+  const btn = (i, key, label, onSelect, opts) => pageButton(ctx, key, label, x, BAND.bottom - PAD - TARGET_MIN / 2 - (2 - i) * (TARGET_MIN + TARGET_GAP), inner, onSelect, opts);
+  const download = btn(0, 'u13-download', rec.downloaded ? 'Download ready · 24 h' : 'Download data', () => {
+    rec.downloaded = true; download.label = 'Download ready · 24 h'; download.redraw();
+  }, { disabled: rec.consent === 'deleted' });
   return [owner, download,
-    btn(1, 'u13-delete', 'Delete account', () => nav.go('u13-parent-confirm', { action: 'delete' }), { disabled: ended }),
-    btn(2, 'u13-withdraw', 'Withdraw consent', () => nav.go('u13-parent-confirm', { action: 'withdraw' }), { disabled: ended })];
+    btn(1, 'u13-delete', 'Delete account', () => nav.go('u13-parent-confirm', { action: 'delete', child: profile.id }), { disabled: ended }),
+    btn(2, 'u13-withdraw', 'Withdraw consent', () => nav.go('u13-parent-confirm', { action: 'withdraw', child: profile.id }), { disabled: ended })];
 }
 function dashboard(ctx) {
-  const { nav, menu } = ctx;
+  const { nav, menu, params = {} } = ctx;
   homeV2State.panel = 'settings';
+  const child = dashChild(params);
+  // Review stand-in for the parent's changes in Kai Family Connect: flip one permission and come back.
+  for (const [key, label] of PARENT_PERMISSIONS) demoAction({ name: `u13-kai-${key}`, group: 'Kai Family Connect',
+    label: `Kai: ${label} · ${child.rec.parent[key] ? 'on → off' : 'off → on'}`, onSelect: () => {
+      child.rec.parent[key] = !child.rec.parent[key];
+      // The parent's permission is a ceiling: turning one off also turns the child's own choice off.
+      if (child.rec === u13State) for (const [childKey, parentKey] of CHILD_OPTIONS) if (!parentAllows(parentKey)) u13State.child[childKey] = false;
+      nav.refresh();
+    } });
   if (isNarrow(menu)) {
     const tabs = [{ key: 'child', label: 'Child' }, { key: 'perms', label: 'Features' }, { key: 'data', label: 'Data' }];
     if (!tabs.some(t => t.key === u13State.dashTab)) u13State.dashTab = 'child';
     const { x, width } = NARROW, t = u13State.dashTab;
-    const body = t === 'perms' ? permsPanel(ctx, x, width) : t === 'data' ? dataPanel(ctx, x, width) : [childPanel(ctx, x, width)];
+    const body = t === 'perms' ? permsPanel(ctx, x, width, child) : t === 'data' ? dataPanel(ctx, x, width, child) : [childPanel(ctx, x, width, child)];
     return [...panelSwitcher(ctx, { id: 'u13-dash', tabs, selected: t, onSelect: key => { u13State.dashTab = key; nav.refresh(); } }), ...body];
   }
-  return [childPanel(ctx, WIDE.child.x, WIDE.child.w), ...permsPanel(ctx, WIDE.perms.x, WIDE.perms.w), ...dataPanel(ctx, WIDE.data.x, WIDE.data.w)];
+  return [childPanel(ctx, WIDE.child.x, WIDE.child.w, child), ...permsPanel(ctx, WIDE.perms.x, WIDE.perms.w, child), ...dataPanel(ctx, WIDE.data.x, WIDE.data.w, child)];
+}
+/** Settings > Family: one row per linked child; selecting one opens that child's dashboard. */
+function family(ctx) {
+  const { kit, nav, menu } = ctx;
+  homeV2State.panel = 'settings';
+  const kids = linkedChildren();
+  const p = page(ctx, 'u13-family-panel', { w: pageWidth(menu, PAGE.card), title: 'Family',
+    subtitle: kids.length > 1 ? 'Your linked children. Select one to see their dashboard.' : 'Your linked child. Select to see their dashboard.' });
+  const { inner, contentTop } = p.page, ROW = 130;
+  const out = [p];
+  kids.forEach(({ profile, rec }, i) => {
+    const ended = rec.consent !== 'approved';
+    out.push(kit.add({ kind: 'plate', noMat: true, name: `u13-family-child-${profile.id}`, x: 800, y: contentTop + 12 + ROW / 2 + i * (ROW + TARGET_GAP), w: inner, h: ROW, depth: 1.7,
+      draw: (g, W, Hh) => {
+        rr(g, 0, 0, W, Hh, 18); g.fillStyle = palette.rowFill; g.fill();
+        g.beginPath(); g.arc(PAD + 44, Hh / 2, 44, 0, Math.PI * 2); g.fillStyle = palette.cardFill; g.fill();
+        drawMockAvatar(g, PAD + 44, Hh / 2, 32, profile.avatar);
+        const tx = PAD + 88 + PAD, room = W - tx - 70;
+        T(g, profile.name, tx, Hh / 2 - 6, { size: sizeFor(profile.name, room, [H3, BODY, 30]), color: palette.text, max: room });
+        T(g, `Age ${profile.age} · ${ended ? consentLine(rec) : 'Consent given'}`, tx, Hh / 2 + 32, { size: TEXT_MIN, weight: 400, color: ended ? palette.mutedText : palette.highlight, max: room });
+        g.save(); g.translate(W - PAD - 18, Hh / 2); g.strokeStyle = palette.text; g.lineWidth = 3; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(-6, -12); g.lineTo(6, 0); g.lineTo(-6, 12); g.stroke(); g.restore();
+      }, onSelect: () => nav.go(DASH, { child: profile.id, from: FAMILY }) }));
+  });
+  const noteTop = contentTop + 12 + kids.length * (ROW + TARGET_GAP);
+  out.push(textPlate(ctx, 'u13-family-note', 800, noteTop, inner, [
+    { text: 'You change what each child can use in Kai Family Connect. Data, downloads and deleting stay here.', size: TEXT_MIN, color: 'mutedText' }]));
+  return out;
 }
 function confirmScreen(ctx) {
   const { nav, menu, params } = ctx;
   homeV2State.panel = 'settings';
-  const del = params.action === 'delete', name = CHILD.name;
+  const { profile, rec } = dashChild(params), del = params.action === 'delete', name = profile.name;
   const p = page(ctx, 'u13-confirm-panel', { w: pageWidth(menu, PAGE.card), title: del ? `Delete ${name}'s account?` : 'Withdraw consent?',
     subtitle: del ? 'This cannot be undone.' : 'You can give consent again later.' });
   const body = del
     ? [{ text: 'Saved workouts, friends and settings are deleted within 30 days.', size: BODY }, { text: 'Copies friends already downloaded cannot be recalled.', size: TEXT_MIN, color: 'mutedText' }]
     : [{ text: `${name} can no longer use this account. Sharing stops now.`, size: BODY }, { text: 'Their data is deleted within 30 days. They can still play as a guest.', size: TEXT_MIN, color: 'mutedText' }];
-  const back = () => nav.go(DASH, {});
+  const back = () => nav.go(DASH, { child: profile.id });
   return [p, textPlate(ctx, 'u13-confirm-body', 800, p.page.contentTop + 12, p.page.inner, body, { fill: true }),
     ...actionRow(ctx, p, [['u13-confirm-cancel', 'Cancel', back], ['u13-confirm-yes', del ? 'Delete account' : 'Withdraw', () => {
-      u13State.consent = del ? 'deleted' : 'withdrawn';
-      for (const k of Object.keys(u13State.parent)) u13State.parent[k] = false;
-      for (const k of Object.keys(u13State.child)) u13State.child[k] = false;
+      rec.consent = del ? 'deleted' : 'withdrawn';
+      for (const k of Object.keys(rec.parent)) rec.parent[k] = false;
+      if (rec === u13State) for (const k of Object.keys(u13State.child)) u13State.child[k] = false;
       back();
     }, { primary: true }]])];
 }
+// Settings > Family appears only for a signed-in parent with linked children (first, before Audio).
+registerSettingsEntries(({ nav }) => isLinkedParent()
+  ? [['family', 'Family', () => { homeV2State.panel = 'settings'; nav.go(FAMILY, { from: 'home-v2', fromParams: { panel: 'settings' } }); }]] : []);
 
 // ---- Child Settings > Multiplayer Options: parent-managed rows are locked ---------------------------
 const childLabelRoom = w => w - PAD * 3 - 54 * SWITCH;
@@ -418,9 +502,17 @@ registerDemoStates('*', ({ nav }) => [
   { name: 'u13-demo-approved', group: 'Under-13', label: 'Consent approved', onSelect: () => {
     resetU13(); u13State.email = 'parent@example.com'; Object.assign(u13State.parent, SAMPLE_GRANTS); becomeChild('approved'); nav.go('u13-approved', {});
   } },
+  { name: 'u13-demo-parent-signed-in', group: 'Under-13', label: 'Parent signed in', onSelect: () => {
+    if (!['approved', 'withdrawn', 'deleted'].includes(u13State.consent)) { u13State.consent = 'approved'; u13State.email ||= 'parent@example.com'; Object.assign(u13State.parent, SAMPLE_GRANTS); }
+    becomeParent(1); homeV2State.panel = 'settings'; nav.go('home-v2', { panel: 'settings' });
+  } },
+  { name: 'u13-demo-parent-two', group: 'Under-13', label: 'Parent signed in · 2 children', onSelect: () => {
+    if (!['approved', 'withdrawn', 'deleted'].includes(u13State.consent)) { u13State.consent = 'approved'; u13State.email ||= 'parent@example.com'; Object.assign(u13State.parent, SAMPLE_GRANTS); }
+    becomeParent(2); homeV2State.panel = 'settings'; nav.go(FAMILY, { from: 'home-v2', fromParams: { panel: 'settings' } });
+  } },
   { name: 'u13-demo-dashboard', group: 'Under-13', label: 'Parent dashboard', onSelect: () => {
     if (!['approved', 'withdrawn', 'deleted'].includes(u13State.consent)) { u13State.consent = 'approved'; u13State.email ||= 'parent@example.com'; }
-    becomeParent(); nav.go(DASH, {});
+    becomeParent(); nav.go(DASH, { child: CHILD.id });
   } },
   { name: 'u13-demo-child-settings', group: 'Under-13', label: 'Child settings', onSelect: () => {
     if (u13State.consent !== 'approved') { u13State.consent = 'approved'; u13State.email ||= 'parent@example.com'; }
@@ -432,12 +524,13 @@ registerDemoStates('*', ({ nav }) => [
 const adultMultiplayer = multiplayerScreens['settings-multiplayer'];
 export const under13Screens = {
   // Signup (onboarding shell), after Country: Back returns to Country with its own params.
-  'u13-parent': { build: askParent, strip: false, onboarding: true, back: p => ['country', p.countryParams || {}], onXr: ({ nav }) => nav.refresh() },
+  'u13-parent': { build: askParent, strip: false, onboarding: true, back: p => ['country', p.countryParams || {}], onXr: ({ nav }) => { nav.params.typing = false; nav.refresh(); } },
   'u13-pending': { build: pendingScreen, strip: false, onboarding: true, back: p => ['u13-parent', { email: u13State.email, countryParams: p.countryParams }] },
   'u13-approved': { build: approvedScreen, strip: false, onboarding: true, back: () => ['home', {}] },
   // Parent's view (shared Home v2 bars).
-  [DASH]: { build: dashboard, back: () => ['home-v2', { panel: 'settings' }] },
-  'u13-parent-confirm': { build: confirmScreen, back: () => [DASH, {}] },
+  [FAMILY]: { build: family, back: () => ['home-v2', { panel: 'settings' }] },
+  [DASH]: { build: dashboard, back: p => isLinkedParent() ? [FAMILY, { from: 'home-v2', fromParams: { panel: 'settings' } }] : ['home-v2', { panel: 'settings' }] },
+  'u13-parent-confirm': { build: confirmScreen, back: p => [DASH, { child: p.child }] },
   // A consented child's Settings > Multiplayer Options; everyone else keeps the adult/teen page.
   'settings-multiplayer': { ...adultMultiplayer, build: ctx => childAccount() ? childOptions(ctx) : adultMultiplayer.build(ctx) },
 };

@@ -3484,28 +3484,44 @@ async function checkUnder13Accounts() {
   ok((await child('friends'))?.interactive && !(await child('friends')).managed && (await u13()).child.friends === false, 'parent-allowed Friends is the child\'s own choice and starts OFF');
   await change('u13-child-friends');
   ok((await u13()).child.friends === true, 'the child turns Friends on themselves');
-  // 4. Parent dashboard (the parent's own adult account): toggles change the child's locks.
-  await demoAction('u13-demo-dashboard'); await checkpoint();
-  ok(await screen() === 'u13-parent-dashboard' && (await part('u13-dash-child'))?.text.includes('Given Dec 5, 2026')
+  // 4. Parent signed in (their own adult account, Derrick 17:01): Settings > Family → the child's dashboard.
+  // Consent permissions are read-only here and change in Kai Family Connect (external link, mocked).
+  await demoAction('u13-demo-parent-signed-in'); await checkpoint();
+  ok(await screen() === 'home-v2' && (await v2()).panel === 'settings' && !!(await part('v2-settings-family'))?.interactive, 'Parent signed in: Settings shows Family (linked child)');
+  await step('v2-settings-family', 'u13-family'); await checkpoint();
+  ok(!!(await part('u13-family-child-tidal-fox'))?.interactive && await part('u13-family-child-pip-lark') === null && (await part('u13-family-child-tidal-fox'))?.text.some(t => t.includes('tidal_fox')),
+    'Family lists the one linked child');
+  await step('u13-family-child-tidal-fox', 'u13-parent-dashboard'); await checkpoint();
+  ok((await part('u13-dash-child'))?.text.includes('Given Dec 5, 2026')
     && (await part('u13-dash-data'))?.text.some(t => t.includes('3 workouts')) && !!(await part('u13-withdraw'))?.interactive && !!(await part('u13-download'))?.interactive,
-    'Parent dashboard: child, consent status, activity summary, Download, Delete and Withdraw');
+    'selecting the child opens the dashboard: consent status, activity summary, Download, Delete and Withdraw stay in-app');
   const perm = key => page.evaluate(k => window.__ml.u13State.parent[k], key);
-  ok(await perm('voice') === false, 'Voice starts off for the parent');
-  for (let n = 0; n < 4 && !(await part('u13-perm-voice'))?.interactive; n++) await change('u13-perms-down');
-  await change('u13-perm-voice');
-  ok(await perm('voice') === true, 'parent turns Voice on with a native click');
+  const permRows = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && /^u13-perm-/.test(i.key ?? '')).map(i => ({ key: i.key, target: Boolean(i.target) })));
+  ok(permRows.length > 0 && permRows.every(r => !r.target) && await perm('voice') === false, `permission rows are read-only (no in-app toggles): ${JSON.stringify(permRows)}`);
+  const opened = await page.evaluate(() => window.__mlOpenedIssues.length);
+  await click('u13-kai-link'); await settle();
+  ok(await page.evaluate(n => window.__mlOpenedIssues.slice(n).some(o => o.url.includes('family.k-id.com') && o.target === '_blank'), opened) && await screen() === 'u13-parent-dashboard',
+    'Change in Kai Family Connect opens the external portal (mock URL, new tab); AeroBeat stays on the dashboard');
+  // Kai Family Connect itself is external; Demo stands in for the parent's change there.
+  await demoAction('u13-kai-voice'); await checkpoint();
+  ok(await perm('voice') === true && (await part('u13-perm-voice'))?.text.includes('On'), 'Kai change (mock): Voice on is reflected read-only on the dashboard');
   await demoAction('u13-demo-child-settings'); await checkpoint();
   ok(await screen() === 'settings-multiplayer' && (await child('voice'))?.interactive && !(await child('voice')).managed, 'the child\'s Voice row unlocks after the parent allows it');
   await demoAction('u13-demo-dashboard'); await checkpoint();
-  for (let n = 0; n < 4 && !(await part('u13-perm-friends'))?.interactive; n++) await change('u13-perms-up');
-  await change('u13-perm-friends');
-  ok(await perm('friends') === false && (await u13()).child.friends === false && (await part('u13-perm-rooms'))?.text.includes('Turn on Friends first.'),
-    'parent turns Friends off: rooms need Friends, and the child\'s own Friends choice is switched off too');
+  await demoAction('u13-kai-friends'); await checkpoint();
+  ok(await perm('friends') === false && (await u13()).child.friends === false && (await part('u13-perm-rooms'))?.text.includes('Needs Friends.'),
+    'parent turns Friends off in Kai: rooms need Friends, and the child\'s own Friends choice is switched off too');
   await demoAction('u13-demo-child-settings'); await checkpoint();
   const managed = await Promise.all(['friends', 'presence', 'friendsCanJoin', 'movement', 'voice', 'ghosts'].map(child));
   ok(managed.every(r => r?.managed && !r.interactive), `with Friends off every child row is Managed by your parent: ${JSON.stringify(managed)}`);
-  // 5. Withdraw consent from the dashboard.
-  await demoAction('u13-demo-dashboard'); await checkpoint();
+  // 5. Two linked children: Family lists both; each opens its own dashboard. Then withdraw consent.
+  await demoAction('u13-demo-parent-two'); await checkpoint();
+  ok(await screen() === 'u13-family' && !!(await part('u13-family-child-tidal-fox'))?.interactive && !!(await part('u13-family-child-pip-lark'))?.interactive,
+    'Parent signed in · 2 children: Family lists both linked children');
+  await step('u13-family-child-pip-lark', 'u13-parent-dashboard'); await checkpoint();
+  ok((await part('u13-dash-child'))?.text.includes('pip_lark') && (await part('u13-dash-data'))?.text.some(t => t.includes('1 workout')), 'the second child opens their own dashboard');
+  await step('v2-nav-settings', 'home-v2'); await step('v2-settings-family', 'u13-family');
+  await step('u13-family-child-tidal-fox', 'u13-parent-dashboard'); await checkpoint();
   await step('u13-withdraw', 'u13-parent-confirm'); await checkpoint();
   ok((await part('u13-confirm-body'))?.text.join(' ').includes('Sharing stops now'), 'Withdraw asks for confirmation and explains what stops');
   await step('u13-confirm-cancel', 'u13-parent-dashboard');
@@ -3526,6 +3542,22 @@ async function checkUnder13Accounts() {
   ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'Play as guest returns to guest Home');
   await demoAction('u13-demo-approved'); await checkpointNoBars();
   ok(await screen() === 'u13-approved' && (await obTitle()).startsWith("You're all set!"), 'Demo → Consent approved renders You\'re all set');
+  // 6b. VR parent email (Derrick 17:01): the kit world keyboard in email mode (@ and . keys), no Quest system keyboard.
+  await demoAction('u13-demo-start'); await step('ob-next', 'age'); await step('age-yes', 'country');
+  await step('ob-next', 'u13-parent'); await checkpointNoBars();
+  ok(await part('u13-email-keyboard') === null, 'no Quest system-keyboard fallback on the parent step');
+  // 6c. Mock Kai consent age: a 14-year-old in Germany (16) uses the parent flow; in the US (13) they choose Multiplayer.
+  for (const [code, name, expected] of [['DE', 'Germany', 'u13-parent'], ['US', 'United States', 'multiplayer-options']]) {
+    await demoAction('u13-demo-start'); await checkpointNoBars();
+    for (let n = 0; n < 4; n++) { await click('year-prev'); await settle(); } // the Demo child is 10 (born Jan 15): 4 years earlier is 14
+    await step('ob-next', 'age'); await step('age-yes', 'country');
+    await click('country-field'); await page.keyboard.insertText(name); await page.keyboard.press('Enter'); await settle();
+    await click('country-row-0'); await settle();
+    await step('ob-next', expected); await checkpointNoBars();
+    const years = await page.evaluate(() => { const b = window.__ml.state.birthday, t = new Date(); return t.getFullYear() - b.y - (b.m > t.getMonth() || (b.m === t.getMonth() && b.d > t.getDate()) ? 1 : 0); });
+    ok(years === 14 && await screen() === expected && await page.evaluate(() => window.__ml.state.account === 'guest'),
+      `age 14 in ${name} (mock Kai consent age ${code === 'DE' ? 16 : 13}) → ${expected}`);
+  }
   // 7. A country without child accounts yet keeps the under-13 a guest (no guessed threshold).
   await demoAction('u13-demo-start'); await step('ob-next', 'age'); await step('age-yes', 'country');
   await click('country-field'); await page.keyboard.insertText('Japan'); await page.keyboard.press('Enter'); await settle();
@@ -3716,6 +3748,18 @@ await page.setViewportSize({ width: 1600, height: 1000 }); await page.waitForTim
       const fov1 = await xp.evaluate(() => window.__ml.menu.context.camera.camera.fov);
       ok(bad.length === 0, `IWER VR: every screen inside the world-fixed 1600x1000 frame, no overlap, legibility lint clean${bad.length ? ' ' + JSON.stringify(bad.slice(0, 4)) : ''}`);
       ok(Math.abs(fov1 - fov0) < 1e-6, `VR stays world-fixed: flat fit framing never touches the XR camera (${fov0} → ${fov1})`);
+      // Parent email in VR (Derrick 17:01): the field opens the kit world keyboard in email mode (@ and . keys);
+      // there is no Quest system-keyboard fallback. Fixture selects the state; the kit keys type the address.
+      await showFixture(xp, 'u13-parent-email'); await xp.evaluate(() => { window.__ml.nav.params.email = ''; window.__ml.nav.refresh(); });
+      await xp.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }).catch(() => {});
+      await xp.evaluate(() => window.__ml.select('u13-email-field'));
+      await xp.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'key-@'), null, { timeout: 5000 }).catch(() => {});
+      await xp.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }).catch(() => {});
+      const typed = await xp.evaluate(() => { for (const k of ['key-p', 'key-@', 'key-a', 'key-.', 'key-c', 'key-o']) window.__ml.select(k); return window.__ml.nav.params.email; });
+      const vrEmail = await xp.evaluate(() => ({ keys: ['key-@', 'key-.', 'email-keyboard-done'].every(k => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === k)),
+        system: [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'u13-email-keyboard') }));
+      ok(vrEmail.keys && !vrEmail.system && typed === 'p@a.co', `VR parent email uses the kit email keyboard (@ and . keys, Done), no system keyboard: typed ${typed}`);
+      await xp.evaluate(() => window.__ml.select('email-keyboard-done'));
     }
   } finally { await xrContext.close(); }
 }

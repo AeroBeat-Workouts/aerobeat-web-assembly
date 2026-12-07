@@ -5,6 +5,8 @@ import { T, glyph, rr, wrapLines, scrollFadeMask, palette, buildOnboarding, onbo
   FONT, TEXT_MIN, BODY, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
 import { state } from './data.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
+import { kaiConsentAge, needsParentConsent } from './kai-mock.js';
+import { restrictMultiplayer } from './screens-multiplayer.js';
 
 // ISO 3166-1 alpha-2 codes with common English short names, sorted alphabetically.
 export const COUNTRIES = [
@@ -89,8 +91,9 @@ export function saveCountry(code) {
   if (c) state.country = { code: c.code, name: c.name };
   return c ? state.country : null;
 }
-/** First under-13 account markets (Derrick Dec 5 16:46): US, Canada, UK and the 27 EU Member States.
- * Each EU row has its own consent age server-side; the client only routes. Other under-13s stay guests. */
+/** Where child (parent-consent) accounts are supported (Derrick Dec 5 16:46): US, Canada, UK and the 27 EU
+ * Member States. This table only answers "is a child account supported here"; WHO needs a parent comes from
+ * the region's consent age (mock Kai, kai-mock.js; Derrick Dec 6 17:01). Elsewhere a minor stays a guest. */
 export const CHILD_MARKETS = new Set(['US', 'CA', 'GB', 'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT',
   'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE']);
 /** Child signup tracker: the parent step replaces Multiplayer (shown only once the child reaches it,
@@ -99,12 +102,14 @@ export const CHILD_STEPS = Object.freeze([
   { id: 'camera', label: 'Camera' }, { id: 'calibrate', label: 'Calibrate' }, { id: 'birthday', label: 'Birthday' },
   { id: 'country', label: 'Country' }, { id: 'parent', label: 'Parent' },
 ]);
-/** Next from Country. 13+: Multiplayer Options (unchanged params, incl. firstRun). Under 13: a child-account
- * market asks for a parent; any other country keeps the child a guest (no guessed threshold). */
+/** Next from Country. Anyone under their region's consent age (mock Kai; teens included, e.g. 14 in Germany)
+ * needs a parent: a child-account market asks for one; any other country keeps them a guest. Everyone else
+ * continues to Multiplayer Options (unchanged params, incl. firstRun). A minor here is never signed in. */
 export function countryNext(params) {
-  if (state.age === 'under13') {
+  if (needsParentConsent()) {
+    restrictMultiplayer(); if (state.account !== 'guest') { state.account = 'guest'; state.chrome?.rebuild(); }
     return CHILD_MARKETS.has(state.country?.code) ? ['u13-parent', { countryParams: params }]
-      : ['age', { result: 'under13', country: state.country?.name, countryParams: params }];
+      : ['age', { result: 'under13', country: state.country?.name, consentAge: kaiConsentAge(state.country?.code), countryParams: params }];
   }
   return ['multiplayer-options', { ageParams: params.ageParams || {}, next: params.next, nextParams: params.nextParams, firstRun: params.firstRun }];
 }
