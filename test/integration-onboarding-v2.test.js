@@ -152,7 +152,8 @@ test('webcam displays actual status/frame and never fabricates readiness or prog
   t.after(() => f.cleanup());
   const ring = f.find('tpose-ring'); assert.ok(ring?.manualProg);
   assert.equal(Boolean(ring.done), false); assert.deepEqual(f.calls, []);
-  assert.ok(f.materialWrites.some(([name, parameter, value]) => name === 'tpose-ring' && parameter === 'uProg' && value === 0.37));
+  assert.equal(ring.kind, 'plate'); assert.equal(ring.noMat, true, 'approved ring uses the flat public Canvas painter');
+  assert.equal(ring.progress, 0.37, 'only the actual host fraction drives the public ring');
   assert.ok(paintedText(f).text.join('\n').includes('step back into frame'));
   assert.equal(paintedText(f).images.length, 0, 'no video fixture is fabricated');
   const image = { width: 640, height: 480 };
@@ -331,12 +332,16 @@ test('unchanged views retain static textures and native targets on every onboard
   }
 });
 
-test('held-progress-only updates write the real ring material without repainting static textures', t => {
+test('held-progress updates repaint only the changed public Canvas ring and retain static textures/targets', t => {
   const f = fixture('setup-webcam', { patch: { step: 'framing', progress: 0 } }); t.after(() => f.cleanup());
-  const before = new Map(f.redraws), writes = f.materialWrites.length, ring = f.find('tpose-ring');
+  const before = new Map(f.redraws), targets = f.menu.hands.targets.slice(), ring = f.find('tpose-ring');
   for (let i = 1; i <= 30; i++) f.screen.update({ ...f.view, progress: i / 40 });
-  assert.deepEqual(f.redraws, before, 'the critical hold interval must not repaint static panels OR the progress ring canvas');
-  assert.ok(f.materialWrites.length > writes, 'public setProgress still advances shader uniforms');
+  for (const p of f.items) assert.equal(f.redraws.get(p.id), before.get(p.id) + (p === ring ? 30 : 0), `${p.name}: only changed progress repaints its ring`);
+  assert.equal(ring.progress, 0.75);
+  const changed = new Map(f.redraws);
+  for (let i = 0; i < 30; i++) f.screen.update({ ...f.view, progress: 0.75 });
+  assert.deepEqual(f.redraws, changed, 'unchanged progress never repaints even the ring');
+  assert.deepEqual(f.menu.hands.targets, targets, 'native targets remain unchanged');
   assert.equal(f.find('tpose-ring'), ring); assert.equal(Boolean(ring.done), false);
   enabled(f, 'camera-continue', false); assert.deepEqual(f.calls, []);
 });

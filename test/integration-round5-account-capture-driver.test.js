@@ -33,7 +33,7 @@ test('free capture reads only its supplied opaque input; paid also needs genuine
 });
 test('account input validation executes before server, fixture generation and browser launch', () => {
   const at = source.indexOf('const accountCapture = accountCaptureConfig');
-  for (const code of ['const y4m = fakeCamera()', 'await startServer()', 'await chromium.connect(']) assert.ok(at < source.indexOf(code), code);
+  for (const code of ['const y4m = vrSmoke ? null : fakeCamera()', 'await startServer()', 'await chromium.connect(']) assert.ok(at < source.indexOf(code), code);
 });
 test('opt-in uses sanctioned hook, real server tier and native selection, never direct product writes', () => {
   const flow = source.slice(source.indexOf('    if (accountOnly) {'), source.indexOf('    if (settingsOnly) {'));
@@ -515,7 +515,7 @@ test('startup-only is opt-in and reuses actual native startup through playing, n
   const start = source.indexOf('async function round5FirstVertical(');
   const flow = source.slice(start, source.indexOf('const shot =', start));
   assert.match(flow, /startupOnly = J\.j === 'round5-startup'/);
-  const skipped = flow.slice(flow.indexOf('if (!startupOnly) {'), flow.indexOf("await sameWorld(startupOnly ? 'startup preview'"));
+  const skipped = flow.slice(flow.indexOf('if (!startupOnly && !vrSmoke) {'), flow.indexOf("await sameWorld(startupOnly ? 'startup preview'"));
   assert.match(skipped, /select\('playlist-issue'\)/); assert.match(skipped, /select\('options'\)/); assert.match(skipped, /select\('opt-done'\)/);
   assert.doesNotMatch(skipped, /select\('play'\)|waitForRun/);
   const cut = flow.indexOf("if (startupOnly) { noErrors(J, 'startup-only:");
@@ -550,7 +550,8 @@ test('first hosted scene failure retains already-read startup diagnostics withou
 });
 
 test('natural Between drive admits XR through unchanged native selection, checks fresh three and restores stock XR owner', () => {
-  const flow = source.slice(source.indexOf("    if (process.argv.includes('--round5-between')) {"), source.indexOf("      await button('b-button');"));
+  const start = source.indexOf("    if (process.argv.includes('--round5-between')) {");
+  const flow = source.slice(start, source.indexOf("      await button('b-button');", start));
   assert.doesNotMatch(flow, /!vrMode\s*&&|game\.(pause|resume)\(|startRun\(|dispatchEvent\(|\.fulfill\(/);
   assert.equal((flow.match(/await select\('between-pause'\)/g) ?? []).length, 2);
   assert.match(flow, /g\.countdown\?\.value === 3/);

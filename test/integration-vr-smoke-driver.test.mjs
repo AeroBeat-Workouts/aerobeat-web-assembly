@@ -1,0 +1,270 @@
+// @ts-check
+// Source-only driver tests: no browser, server, integration config or supplier staging.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const source = readFileSync(new URL('../scripts/e2e-integration.mjs', import.meta.url), 'utf8');
+const driver = source.slice(source.indexOf('function installVrSmokeSwings()'), source.indexOf('// Round5 observes the production kit;'));
+function harness() {
+  let tick, render, disposed = false;
+  const poses = [], quaternions = [];
+  const controller = hand => ({ position: { set: (...p) => poses.push({ hand, p }) }, quaternion: { set: (...q) => quaternions.push(q) } });
+  const state = { session: { state: 'playing' }, judgements: [], scorePartitions: [{ score: 0 }] };
+  const chart = Object.freeze({ resolvedEvents: Object.freeze([Object.freeze({ centerTimestampMs: 1000,
+    authoredBeat: Object.freeze({ type: 'note', hand: 'right', placement: 6, direction: 'up' }) })]) });
+  const renderer = { describe: () => ({ feedbackTextVisible: false }), feedbackPool: [{ root: { enabled: false } }] };
+  const hud = { key: 'hud-feedback', alive: true, removing: false, hidden: false, show: 1, feedbackLabel: '', canvas: { toDataURL: () => 'data:image/png;base64,aHVk' } };
+  const app = { graphicsDevice: { canvas: { toDataURL: () => 'data:image/png;base64,eHI=' } },
+    on: (name, fn) => { assert.equal(name, 'postrender'); render = fn; },
+    off: (name, fn) => { assert.equal(name, 'postrender'); assert.equal(fn, render); disposed = true; } };
+  const calibration = Object.freeze({ cellMetres: .6, shoulderHeightM: 1.4, hitPlaneDistanceM: .9,
+    facingYawRad: 0, bodyCentreM: Object.freeze({ x: 0, z: 0 }) });
+  const game = Object.freeze({ xrPresentation: Object.freeze({ calibration }), graph: Object.freeze({ renderer,
+    gameplay: Object.freeze({ getSnapshot: () => state }), content: Object.freeze({ getSnapshot: () => chart }),
+    audio: Object.freeze({ getClockSnapshot: () => Object.freeze({ positionSeconds: 1 }) }) }) });
+  const window = { __integration: { game, menu: { app }, round5: { kit: { items: [hud] } } },
+    __captureVrSmokeFrame: inRender => { assert.equal(inRender, true); return { canvasPng: 'data:image/png;base64,eHI=', leftEyePng: 'data:image/png;base64,bGVmdA==', nonblackPixels: 10 }; },
+    __xrDevice: { controllers: { left: controller('left'), right: controller('right') } } };
+  const context = vm.createContext({ window, setInterval: (fn, ms) => { assert.equal(ms, 4); tick = fn; return 42; },
+    clearInterval: timer => assert.equal(timer, 42) });
+  vm.runInContext(`${driver}\ninstallVrSmokeSwings();`, context);
+  return { window, state, hud, renderer, poses, quaternions, tick: () => tick(), render: () => render(), disposed: () => disposed };
+}
+
+test('existing Flow formula moves only IWER controllers using real chart/audio/calibration reads', () => {
+  const h = harness(); h.tick();
+  assert.deepEqual(h.poses, [{ hand: 'right', p: [.3, 1.4, -.9] }]);
+  assert.ok(Math.abs(Math.hypot(...h.quaternions[0]) - 1) < 1e-12);
+  assert.equal(h.window.__vrSmokeSwings.hit, null);
+  h.state.session.state = 'paused_manual'; h.tick();
+  assert.equal(h.poses.length, 1, 'paused ticks cannot move controllers');
+});
+
+test('hit observation needs a real non-shadow hit AND visible common feedback', () => {
+  const h = harness(); h.hud.feedbackLabel = 'Good'; h.render();
+  assert.equal(h.window.__vrSmokeSwings.hit, null);
+  h.state.judgements.push({ eventId: 'shadow', result: 'hit', shadow: true }); h.render();
+  assert.equal(h.window.__vrSmokeSwings.hit, null);
+  h.state.judgements.push({ eventId: 'native-note', result: 'hit', shadow: false });
+  h.hud.hidden = true; h.render(); assert.equal(h.window.__vrSmokeSwings.hit, null);
+  h.hud.hidden = false; h.state.scorePartitions[0].score = 100; h.render();
+  const hit = h.window.__vrSmokeSwings.hit;
+  assert.equal(hit.eventId, 'native-note'); assert.equal(hit.score, 100);
+  assert.equal(hit.label, 'Good'); assert.equal(hit.nativeWordsVisible, false);
+  assert.equal(hit.nativeWordRootsVisible, 0);
+  assert.equal(hit.canvasPng, 'data:image/png;base64,eHI=');
+  assert.equal(hit.feedbackCanvasPng, 'data:image/png;base64,aHVk');
+  h.state.scorePartitions[0].score = 200; h.render();
+  assert.equal(hit.score, 100, 'first observed frame remains unchanged');
+  h.window.__vrSmokeSwings.dispose(); assert.equal(h.disposed(), true);
+});
+
+test('native duplicate-word state is reported honestly, never coerced to hidden', () => {
+  const h = harness(); h.renderer.describe = () => ({ feedbackTextVisible: true });
+  h.renderer.feedbackPool[0].root.enabled = true;
+  h.hud.feedbackLabel = 'Great'; h.state.judgements.push({ eventId: 'note', result: 'hit' }); h.render();
+  assert.equal(h.window.__vrSmokeSwings.hit.nativeWordsVisible, true);
+  assert.equal(h.window.__vrSmokeSwings.hit.nativeWordRootsVisible, 1);
+});
+
+test('smoke is opt-in guest Flow only and preserves default journeys', () => {
+  const config = source.slice(source.indexOf("const vrSmoke ="), source.indexOf('const quest2Thresholds'));
+  const run = overrides => vm.runInNewContext(config, { flag: name => name === 'round5-vr-smoke' ? true : undefined,
+    journeys: ['round5-first-vertical'], round5Mode: 'vr', round5PlayMode: 'flow', urlArg: 'http://built.invalid/integration.html',
+    process: { env: { AEROBEAT_E2E_BROWSER_WS: 'ws://owned.invalid/browser' } }, ...overrides });
+  assert.doesNotThrow(() => run({}));
+  for (const overrides of [{ journeys: ['vr'] }, { journeys: ['round5-first-vertical', 'home'] }, { round5Mode: 'flat' }, { round5PlayMode: 'boxing' }]) assert.throws(() => run(overrides), /requires/);
+  assert.throws(() => run({ urlArg: '' }), /no local server\/browser fallback/);
+  assert.throws(() => run({ process: { env: {} } }), /no local server\/browser fallback/);
+  assert.doesNotThrow(() => run({ flag: () => undefined, round5Mode: 'flat' }));
+  assert.match(source, /const y4m = vrSmoke \? null : fakeCamera\(\)/);
+});
+
+function frameHarness({ black = false, leftBlack = false, readError = false, webgl2 = true, defaultLayer = false } = {}) {
+  const calls = [], canvases = [], viewport = { x: 1, y: 0, z: 2, w: 1 };
+  let render, timeout, removed = 0;
+  const gl = { FRAMEBUFFER: 1, FRAMEBUFFER_BINDING: 2, FRAMEBUFFER_COMPLETE: 3, RGBA: 4, UNSIGNED_BYTE: 5,
+    ...(webgl2 ? { READ_FRAMEBUFFER: 6, READ_FRAMEBUFFER_BINDING: 7, PIXEL_PACK_BUFFER: 8, PIXEL_PACK_BUFFER_BINDING: 9 } : {}),
+    getParameter: key => key === 9 ? 'old-pack' : 'old-read',
+    bindFramebuffer: (...args) => calls.push(['bind', ...args]),
+    bindBuffer: (...args) => calls.push(['pack', ...args]), checkFramebufferStatus: () => 3,
+    readPixels: (x, y, w, h, format, type, out) => {
+      calls.push(['read', x, y, w, h, format, type]);
+      if (readError) throw new Error('read failed');
+      for (let i = 0; i < out.length; i += 4) { out[i] = black || (leftBlack && (i === 4 || i === 8)) ? 0 : (i / 4 + 1) * 10; out[i + 3] = 255; }
+    } };
+  const app = { graphicsDevice: { gl }, xr: { active: true, session: { renderState: { baseLayer: {
+    framebuffer: defaultLayer ? null : 'actual-xr', framebufferWidth: 4, framebufferHeight: 2 } } }, views: { list: [{ eye: 'left', viewport }] } },
+    on: (name, fn) => { assert.equal(name, 'postrender'); render = fn; },
+    off: (name, fn) => { assert.equal(name, 'postrender'); assert.equal(fn, render); removed++; } };
+  const document = { createElement: name => {
+    assert.equal(name, 'canvas');
+    const canvas = { width: 0, height: 0, image: null, crop: null,
+      getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+        putImageData: image => { canvas.image = image; }, drawImage: (...args) => { canvas.crop = args; } }),
+      toDataURL: () => 'data:image/png;base64,test' }; canvases.push(canvas); return canvas;
+  } };
+  const start = source.indexOf('function captureVrSmokeFrame('), end = source.indexOf('function installVrSmokeResumeObserver()', start);
+  const capture = vm.runInNewContext(`(${source.slice(start, end).trim()})`, { window: { __integration: { menu: { app } } }, document,
+    setTimeout: (fn, ms) => { assert.equal(ms, 10000); timeout = fn; return 9; }, clearTimeout: id => assert.equal(id, 9) });
+  return { capture, calls, canvases, viewport, render: () => render(), timeout: () => timeout(), removed: () => removed };
+}
+
+test('XR pixels come from the public layer during postrender, flipped and cropped to the actual nonhalf viewport', async () => {
+  const h = frameHarness(); const pending = h.capture();
+  assert.equal(h.calls.length, 0, 'no asynchronous compositor/default Canvas read');
+  h.render(); const frame = await pending;
+  assert.equal(h.removed(), 1); assert.equal(frame.width, 4); assert.equal(frame.height, 2);
+  assert.equal(frame.nonblackPixels, 8); assert.equal(frame.goldenApproval, false);
+  assert.deepEqual(h.calls, [['bind', 6, 'actual-xr'], ['pack', 8, null], ['read', 0, 0, 4, 2, 4, 5], ['pack', 8, 'old-pack'], ['bind', 6, 'old-read']]);
+  assert.deepEqual(Array.from(h.canvases[0].image.data).filter((_, i) => i % 4 === 0), [50, 60, 70, 80, 10, 20, 30, 40]);
+  assert.deepEqual(h.canvases[1].crop.slice(1), [1, 1, 2, 1, 0, 0, 2, 1]);
+  assert.equal(h.canvases[1].crop[0], h.canvases[0]);
+});
+
+test('XR capture rejects black/read errors and invalid viewport, restoring prior GL state even on failure', () => {
+  for (const options of [{ black: true }, { leftBlack: true }, { readError: true }]) {
+    const h = frameHarness(options);
+    assert.throws(() => h.capture(true), options.readError ? /read failed/ : /all black/);
+    assert.deepEqual(h.calls.slice(-2), [['pack', 8, 'old-pack'], ['bind', 6, 'old-read']]);
+    assert.equal(h.canvases.length, 0, 'no fabricated replacement image');
+  }
+  const invalid = frameHarness(); invalid.viewport.x = 4;
+  assert.throws(() => invalid.capture(true), /viewport outside/); assert.equal(invalid.calls.length, 0);
+  const legacy = frameHarness({ webgl2: false, defaultLayer: true }); legacy.capture(true);
+  assert.deepEqual(legacy.calls, [['bind', 1, null], ['read', 0, 0, 4, 2, 4, 5], ['bind', 1, 'old-read']]);
+});
+
+test('missing rendered XR frames fail and retire the one-shot listener', async () => {
+  const h = frameHarness(); const pending = h.capture(); h.timeout();
+  await assert.rejects(pending, /No rendered XR frame/); assert.equal(h.removed(), 1); assert.equal(h.calls.length, 0);
+});
+
+test('transient hit capture errors are surfaced once, not retried or replaced with a Canvas screenshot', () => {
+  const h = harness(); let calls = 0;
+  h.window.__captureVrSmokeFrame = () => { calls++; throw new Error('all black'); };
+  h.hud.feedbackLabel = 'Great'; h.state.judgements.push({ eventId: 'native', result: 'hit' });
+  h.render(); h.render(); assert.equal(calls, 1); assert.match(h.window.__vrSmokeSwings.captureError, /all black/);
+  assert.equal(h.window.__vrSmokeSwings.hit, null);
+});
+
+test('Resume observer subscribes read-only, retains bounded cause transitions and disposes without wrapping methods', () => {
+  let listener, off = 0;
+  const snapshot = Object.freeze({ session: Object.freeze({ state: 'playing', timestampMs: 10 }) });
+  const gameplay = Object.freeze({ getSnapshot: () => snapshot, subscribe: fn => { listener = fn; return () => off++; } });
+  const audio = Object.freeze({ getStatus: () => ({ state: 'paused' }), getClockSnapshot: () => ({ positionSeconds: 8, playing: false }) });
+  const window = { __integration: { game: Object.freeze({ graph: Object.freeze({ gameplay, audio }), audioSyncPending: true }),
+    round5: { route: 'playing' }, menu: { app: { xr: { session: { visibilityState: 'visible' } } } } } };
+  const start = source.indexOf('function installVrSmokeResumeObserver()'), end = source.indexOf('function installVrSmokeSwings()', start);
+  vm.runInNewContext(`${source.slice(start, end)}\ninstallVrSmokeResumeObserver();`, { window, document: { visibilityState: 'visible' }, performance: { now: () => 12 } });
+  const o = window.__vrSmokeResumeBoundary; listener(snapshot); assert.equal(o.events.length, 1);
+  listener(Object.freeze({ session: Object.freeze({ state: 'paused_manual', pauseReason: 'audio_clock_not_playing', timestampMs: 11 }) }));
+  assert.equal(o.events[1].pauseReason, 'audio_clock_not_playing'); assert.equal(o.events[1].audioSyncPending, true);
+  assert.ok(o.events[1].callsite.length <= 6); assert.equal(o.events[1].rayPressed, null);
+  for (let i = 0; i < 40; i++) listener({ session: { state: i % 2 ? 'playing' : 'paused_manual', pauseReason: String(i) } });
+  assert.equal(o.events.length, 32); assert.equal(o.truncated, true);
+  assert.doesNotMatch(JSON.stringify(o.events), /positionM|quaternion|auth|token|chart/);
+  o.dispose(); listener(snapshot); assert.equal(off, 1); assert.equal(o.events.length, 32);
+  assert.equal(window.__integration.game.graph.gameplay, gameplay);
+});
+
+test('actual Preview uses public keys and native Flow, not legacy accent; old mode contract remains', () => {
+  const preview = readFileSync(new URL('../src/integration/preview-v2.js', import.meta.url), 'utf8');
+  assert.ok(preview.includes('plate(`preview-mode-${key}`'));
+  assert.ok(preview.includes("plate('preview-workout-cta'"));
+  assert.ok(preview.includes('()=>request(actions.play)'));
+  assert.ok(source.includes("await select((vrSmoke ? 'preview-mode-' : 'mode-') + round5PlayMode)"));
+  assert.ok(source.includes("await select(vrSmoke ? 'preview-workout-cta' : 'play')"));
+  const start = source.indexOf('({ mode, smoke }) => {');
+  const end = source.indexOf('}, { mode: round5PlayMode, smoke: vrSmoke }', start) + 1;
+  assert.ok(start > 0 && end > start);
+  const p = { key: 'preview-mode-flow', disabled: false, removing: false, accent: false };
+  const game = { lastGameplayRulesetId: 'flow_colliders_v1' };
+  const selected = vm.runInNewContext(`(${source.slice(start, end)})`, { window: { __integration: { round5: { kit: { items: [p] } }, game } } });
+  assert.equal(selected({ mode: 'flow', smoke: true }), true, 'public Canvas selected mode has no accent');
+  game.lastGameplayRulesetId = 'boxing_collider_v1';
+  assert.equal(selected({ mode: 'flow', smoke: true }), false, 'exact native Flow remains mandatory');
+  game.lastGameplayRulesetId = 'flow_colliders_v1'; p.disabled = true;
+  assert.equal(selected({ mode: 'flow', smoke: true }), false);
+  p.disabled = false; p.removing = true;
+  assert.equal(selected({ mode: 'flow', smoke: true }), false);
+  p.removing = false; p.key = 'mode-flow';
+  assert.equal(selected({ mode: 'flow', smoke: true }), false, 'legacy key cannot satisfy public Preview');
+  assert.equal(selected({ mode: 'flow', smoke: false }), false, 'old mode still requires accent');
+  p.accent = true;
+  assert.equal(selected({ mode: 'flow', smoke: false }), true);
+});
+
+test('early entry uses existing raw XR capture before sameWorld/probe and never invents missing Flow cue', async () => {
+  const wait = source.indexOf('actual calibration reaches playing (never forced ready)');
+  const start = source.indexOf('async () => {\n        const frame = await window.__captureVrSmokeFrame()', wait);
+  const end = source.indexOf('\n      });', start) + 8;
+  const sameWorld = source.indexOf("await sameWorld('hosted gameplay'", wait);
+  assert.ok(start > wait && end < sameWorld);
+  const body = source.slice(start, end);
+  assert.doesNotMatch(body, /\.setTransition|\.renderGameplay|\.update\(|setTimeout|setInterval/);
+  let captured = 0;
+  const renderer = { transitionCueTimeline: { cues: [] }, transitionSign: null };
+  const game = { graph: { renderer, gameplay: { getSnapshot: () => ({ session: { state: 'playing' } }) },
+    audio: { getClockSnapshot: () => ({ positionSeconds: .17 }) } }, presentedAuthoredTransitions: null };
+  const window = { __integration: { game }, __captureVrSmokeFrame: async () => { captured++; return { canvasPng: 'actual-full', leftEyePng: 'actual-eye', candidate: true }; } };
+  const capture = vm.runInNewContext(`(${body})`, { window });
+  const missing = await capture();
+  assert.equal(captured, 1); assert.equal(missing.canvasPng, 'actual-full'); assert.equal(missing.leftEyePng, 'actual-eye');
+  assert.equal(missing.nativeCue.preparedInitialFlow, null); assert.equal(missing.nativeCue.rendererInitialFlow, false);
+  assert.equal(missing.nativeCue.activeKind, null); assert.equal(missing.nativeCue.signEnabled, false);
+  const cue = Object.freeze({ kind: 'flow', startMs: 0, endMs: 2400 });
+  game.presentedAuthoredTransitions = { timeline: { cues: [cue] } }; renderer.transitionCueTimeline.cues = [cue];
+  renderer.transitionSign = { root: { enabled: true }, active: { cue, phase: .2 } };
+  const actual = await capture();
+  assert.equal(actual.nativeCue.preparedInitialFlow, true); assert.equal(actual.nativeCue.rendererInitialFlow, true);
+  assert.equal(actual.nativeCue.activeKind, 'flow'); assert.equal(actual.nativeCue.activePhase, .2);
+  assert.equal(actual.nativeCue.audioSecondsAfterReadback, .17);
+  for (const name of ['playing-entry-canvas.png', 'playing-entry-left-eye.png', 'playing-entry-frame.json']) assert.ok(source.includes(name));
+});
+
+test('opt-in never calls camera fixture generation; default still calls its original helper', () => {
+  const start = source.indexOf('const y4m =');
+  const declaration = source.slice(start, source.indexOf(';', start) + 1);
+  let calls = 0;
+  const evaluate = vrSmoke => vm.runInNewContext(`${declaration}\ny4m`, { vrSmoke,
+    fakeCamera: () => { calls++; if (vrSmoke) throw new Error('camera must not run in VR smoke'); return 'existing-default-fixture'; } });
+  assert.equal(evaluate(true), null); assert.equal(calls, 0);
+  assert.equal(evaluate(false), 'existing-default-fixture'); assert.equal(calls, 1);
+});
+
+test('smoke keeps genuine input, no writes/mocks, current Results and candidate-only capture boundary', () => {
+  const smoke = source.slice(source.indexOf('    if (vrSmoke) {\n      const native'), source.indexOf("    if (process.argv.includes('--round5-between')) {", source.indexOf('    if (vrSmoke) {\n      const native')));
+  assert.match(smoke, /await ev\(installVrSmokeSwings\)/);
+  assert.match(smoke, /await select\('pause-resume'\)/);
+  const gameplay = readFileSync(new URL('../src/integration/gameplay-v2.js', import.meta.url), 'utf8');
+  assert.ok(gameplay.includes("['resume', 'Resume'"));
+  assert.ok(gameplay.includes("name: 'pause-exit'"));
+  assert.ok(gameplay.includes("name: 'results-panel'"));
+  assert.ok(gameplay.includes("['home', 'Back Home', 'home']"));
+  assert.match(smoke, /await select\('pause-exit'\)/);
+  assert.doesNotMatch(smoke, /pause-quit/);
+  assert.match(smoke, /await select\('results-home'\)/);
+  assert.match(smoke, /Math\.abs\(still\.seconds - held\.seconds\) < \.1/);
+  assert.match(smoke, /result\.end === 'stopped'/);
+  assert.doesNotMatch(smoke, /result\.end === 'completed'|\['completed', 'stopped'\]\.includes\(result\.end\)/);
+  assert.match(smoke, /!x\.state\.run && x\.state\.mode === 'menu' && x\.game\.graph\.audio\.getStatus\(\)\.state === 'stopped'/);
+  const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+  const exit = app.slice(app.indexOf('async function exitActiveWorkout()'), app.indexOf('function endWorkout()'));
+  assert.match(exit, /await stopHostedForNavigation\(run\)/);
+  assert.match(exit, /songEnded\(run, "stopped", partition \?\? \{\}\)/);
+  assert.match(app, /state\.lastResult = \{ purpose: run\.purpose, map: run\.map, playlist: run\.playlist, \.\.\.result/);
+  assert.doesNotMatch(smoke + driver, /\.onSelect\(|\.pause\(|\.resume\(|\.setApiToken\(|forcedDifficulty|\.advance\(|\.startSession\(/);
+  assert.match(source, /\['GET', 'HEAD', 'OPTIONS'\]\.includes\(route\.request\(\)\.method\(\)\)/);
+  assert.match(source, /route\.abort\('blockedbyclient'\)/);
+  assert.doesNotMatch(source.slice(source.indexOf('  if (vrSmoke) await context.route'), source.indexOf("  if (journey === 'quest2-legibility' || vrSmoke)")), /fulfill/);
+  const ring = source.indexOf("await snapshot('setup-vr-native-ring')");
+  assert.ok(ring > 0 && ring < source.indexOf('native pre-Home controller T-pose is measured and current'));
+  assert.ok(ring < source.indexOf("await snapshot('setup-vr')", ring));
+  assert.match(source, /v\.eye === 'left'/);
+  assert.match(source, /physicalHeadset: false, candidate: true/);
+  assert.match(source, /await ev\(\(\) => window\.__vrSmokeSwings\?\.dispose\(\)\)/);
+  assert.match(source, /\$\{prefix\}-resume-boundary\.json/);
+});

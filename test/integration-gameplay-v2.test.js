@@ -106,6 +106,23 @@ function guarded(f, names) {
 }
 const pauseActions = ['pause-resume', 'pause-restart', 'pause-next', 'pause-recalibrate', 'pause-exit'];
 
+test('Pause time and song-count metadata add one pixel after actual IWER minimum-angle miss without moving the panel', () => {
+  for (const xr of [false, true]) {
+    const f = fixture(renderPausedV2, { xr });
+    try {
+      geometry(f, 'pause-panel', [800, 523, 900, 650]);
+      const labels = f.draw('pause-panel').texts.filter(t => t.y === 104 || t.y === 134);
+      assert.equal(labels.length, 2);
+      for (const label of labels) {
+        assert.equal(Number(/([\d.]+)px/.exec(label.font)?.[1]), TEXT_MIN + 1);
+        assert.equal(label.x, 860, 'unchanged right-hand metadata anchor');
+      }
+      assert.match(labels[0].text, /0:30/); assert.equal(labels[1].text, 'Song 3 of 8');
+      assert.equal(TEXT_MIN, 25, 'public floor is not changed');
+    } finally { f.cleanup(); }
+  }
+});
+
 test('font-size-sensitive public paints fit full Music and Back Home without moving targets or lowering the25px floor', () => {
   const sizeOf = t => Number(/([\d.]+)px/.exec(t.font)?.[1]);
   const fits = (output, label, max) => {
@@ -369,19 +386,17 @@ test('Between ready time is actual display-only, never defaults to mock five sec
   } finally { f.cleanup(); }
 });
 
-test('Playing uses supplied score/combo/sign and two real ray projections on shared z=-20 plane, with only approved feedback', () => {
+test('Playing keeps score/combo on shared z=-20 plane and leaves approved V6 signs to native renderer', () => {
   const f = fixture(renderPlayingV2, { score: 0, combo: 0, level: 0, canPause: true, sign: { kind: 'turn', label: 'Turn left', direction: 'left' } }, {}, { eager: true });
   try {
-    assert.deepEqual([...f.items].map(p => p.name).sort(), ['hud-feedback', 'hud-panel', 'hud-pause', 'hud-score', 'hud-sign']);
-    geometry(f, 'hud-score', [800, 146, 900, 250]); geometry(f, 'hud-sign', [800, 376, 900, 185]);
+    assert.deepEqual([...f.items].map(p => p.name).sort(), ['hud-feedback', 'hud-panel', 'hud-pause', 'hud-score']);
+    geometry(f, 'hud-score', [800, 146, 900, 250]);
     geometry(f, 'hud-panel', [260, 650, 440, 230]); geometry(f, 'hud-pause', [260, 821, 440, TARGET_MIN]);
-    for (const name of ['hud-score', 'hud-sign']) {
-      const p = f.find(name), ray = f.kit.ctx.rayAt(p.x, p.y);
-      assert.ok(Math.abs(p.depth * ray.z + 20) < 1e-10); assert.equal(p.order, 16);
-    }
-    assert.notEqual(f.find('hud-score').depth, f.find('hud-sign').depth);
+    const p = f.find('hud-score'), ray = f.kit.ctx.rayAt(p.x, p.y);
+    assert.ok(Math.abs(p.depth * ray.z + 20) < 1e-10); assert.equal(p.order, 16);
     assert.ok(f.draw('hud-score').painted.includes('0')); assert.ok(f.draw('hud-score').painted.includes('×0'));
-    assert.ok(f.draw('hud-sign').painted.includes('TURN')); assert.ok(f.draw('hud-sign').painted.includes('Turn left'));
+    assert.doesNotMatch(readFileSync(new URL('../src/integration/gameplay-v2.js', import.meta.url), 'utf8'),
+      /hud-sign|signLabel|s\.view\.sign/, 'no invented sign plate or copied sign art');
     assert.equal(f.find('hud-panel').paints[0].fade, 0.55); assert.equal(f.find('hud-pause').paints[0].fade, 0.6);
     assert.deepEqual(f.calls, []);
   } finally { f.cleanup(); }
@@ -392,11 +407,11 @@ test('Playing owning-part updates and empty replacement never retain score/sign 
   try {
     let before = f.counts(); f.screen.update({ ...f.view, combo: 2, score: 0 }); unchanged(f, before, p => p.name !== 'hud-score');
     before = f.counts(); f.screen.update({ ...f.view, combo: 2, score: 0, sign: { kind: 'turn', label: 'Turn right', direction: 'right' } });
-    unchanged(f, before, p => p.name !== 'hud-sign');
+    unchanged(f, before, undefined);
     const latest = { ...f.view, combo: 2, score: 0, sign: { kind: 'turn', label: 'Turn right', direction: 'right' } };
     before = f.counts(); f.screen.update({ ...latest, sign: { ...latest.sign } }); unchanged(f, before);
     f.screen.update({}); assert.ok(!f.draw('hud-score').painted.includes('0')); assert.ok(!f.draw('hud-score').painted.includes('×2'));
-    assert.ok(!f.draw('hud-sign').painted.includes('Turn right')); assert.deepEqual(f.draw('hud-panel').images, []);
+    assert.deepEqual(f.draw('hud-panel').images, []);
   } finally { f.cleanup(); }
 });
 

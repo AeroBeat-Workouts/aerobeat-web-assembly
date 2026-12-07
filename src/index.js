@@ -905,17 +905,16 @@ export class AeroGame extends HTMLElement {
   }
 
   syncAuthoredTransitionPresentation(prepared) {
-    // Existing approved engine Aqua sign; no invented native environment selection.
-    const theme = "aqua";
-    const hidden = Boolean((this.hostedVr || this.hostedFlat) && this.hostedXrHudVisible === false);
-    // Reuse the existing presentation marker for visibility; no per-frame timeline rebuild.
-    const presentedTheme = hidden ? null : theme;
-    if (prepared === this.presentedAuthoredTransitions && presentedTheme === this.presentedTransitionTheme) return;
+    // The common HUD owns score/text, not the approved native V6 signs.
+    // Hosted play uses the actual shared menu world; standalone uses its active kit.
+    const worldId = (this.hostedVr ?? this.hostedFlat)?.theme?.id ?? this.themeKitSettings?.id;
+    const theme = worldId === "winter-holidays" ? "winter" : worldId === "new-years" ? "newyear" : "aqua";
+    if (prepared === this.presentedAuthoredTransitions && theme === this.presentedTransitionTheme) return;
     const renderer = this.graph.renderer;
     if (prepared && typeof renderer.setTransitionCueTimeline !== "function") throw new Error("Renderer does not support authored transition cues");
-    renderer.setTransitionCueTimeline?.(hidden ? [] : prepared?.timeline.cues ?? [], { theme });
+    renderer.setTransitionCueTimeline?.(prepared?.timeline.cues ?? [], { theme });
     this.presentedAuthoredTransitions = prepared;
-    this.presentedTransitionTheme = presentedTheme;
+    this.presentedTransitionTheme = theme;
   }
 
   configureAuthoredTransitionGameplay(prepared, purpose, setup) {
@@ -3375,7 +3374,7 @@ export class AeroGame extends HTMLElement {
    * (e.g. {reason:"completed"}): the parked world comes back as it was (no rebuild) and the T-pose
    * calibration of the previous song is kept (a new T-pose only after Exit VR, a new session or a
    * recalibrate from the pause panel).
-   * @param {{app:any,camera:any,parent?:any}} host
+   * @param {{app:any,camera:any,parent?:any,theme?:{id:string}}} host Shared menu theme identifies the actual world for native signs.
    * @param {Parameters<AeroGame["playInVr"]>[0]} [selection]
    * @param {{signal?:AbortSignal,awaitReady?:boolean,onProgress?:(progress:object)=>void}} [options] By default resolves at Start commit; awaitReady waits native countdown/playing under the caller's whole-preparation deadline. Abort parks only this owner, never the host XR session.
    */
@@ -3424,7 +3423,7 @@ export class AeroGame extends HTMLElement {
    * {maps:[{id}]} (a BeatSaver map imported first), or {} for the current song. When the run ends
    * (completed, stopped, or endHostedPlay) the world is parked and aerobeat-hosted-play-end
    * { reason, summary, hosted: "flat" } fires; the host camera's pose comes back.
-   * @param {{app:any,camera:any,parent?:any}} host
+   * @param {{app:any,camera:any,parent?:any,theme?:{id:string}}} host Shared menu theme identifies the actual world for native signs.
    * @param {Parameters<AeroGame["playInVr"]>[0]} [selection]
    * @param {{purpose?:"play"|"visual_test",signal?:AbortSignal,awaitReady?:boolean,onProgress?:(progress:object)=>void}} [options] By default resolves at Start commit; awaitReady waits native countdown/playing under the caller's whole-preparation deadline.
    */
@@ -3691,7 +3690,7 @@ export class AeroGame extends HTMLElement {
   }
 
   /**
-   * Let a mounted hosted card own score HUD/authored signs in VR or 2D without changing input or target effects.
+   * Let a mounted hosted card own score HUD in VR or 2D without changing native V6 signs, input or target effects.
    * Native feedback text is suppressed only when the renderer exposes optional setFeedbackTextVisible.
    * Native UI is visible by default. Pass false only while the shared HUD is mounted, true when it leaves.
    * Non-hosted presentation is unaffected; host release/disconnect restores the default.

@@ -326,26 +326,48 @@ test("actual SDK's retained last commit supplies genuine ~800ms age without chan
   } finally { native.coordinator.destroy(); }
 });
 
-for (const xr of [false, true]) test(`existing public renderer sign setter hides/restores authored UI in hosted ${xr ? "VR" : "2D"}`, () => {
+// C4 Dec6 18:30 supersedes transition clearing: common HUD hides score/text ONLY.
+for (const xr of [false, true]) test(`approved native V6 timeline stays active under common HUD in hosted ${xr ? "VR" : "2D"}`, () => {
   const f = fixture({ xr }), prepared = f.game.preparedAuthoredTransitions;
   f.game.syncAuthoredTransitionPresentation(prepared);
   assert.equal(f.nativeSign.transitionCueTimeline.cues.length, 1);
   f.game.setHostedXrHudVisible(false);
-  assert.equal(f.nativeSign.transitionCueTimeline.cues.length, 0);
-  assert.equal(f.signHides(), 2, "the actual public SDK setter immediately hides an already-drawn sign, even without a new frame");
+  assert.equal(f.nativeSign.transitionCueTimeline.cues.length, 1);
+  assert.equal(f.signHides(), 1, "HUD visibility does not reset an already-drawn native V6 sign");
   const updates = f.signs.length;
   f.game.syncAuthoredTransitionPresentation(prepared); f.game.setHostedXrHudVisible(false);
   assert.equal(f.signs.length, updates, "existing presentation marker prevents per-frame native timeline rebuilds");
   const next = { ...prepared, timeline: timeline("left") }; f.game.preparedAuthoredTransitions = next;
   f.game.syncAuthoredTransitionPresentation(next);
-  assert.equal(f.nativeSign.transitionCueTimeline.cues.length, 0, "new prepared timeline cannot resurrect hidden UI");
-  assert.equal(f.game.getHostedGameplayHudSnapshot().sign.kind, "left", "shared HUD still receives actual cue; gameplay/source timeline is untouched");
+  assert.equal(f.nativeSign.transitionCueTimeline.cues[0].kind, "left", "new genuine cues remain visible with old score/text hidden");
+  assert.equal(f.game.getHostedGameplayHudSnapshot().sign.kind, "left", "gameplay/source timeline is untouched");
   assert.equal(next.timeline.cues.length, 1); assert.equal(prepared.timeline.cues.length, 1);
   f.game.setHostedXrHudVisible(true);
   assert.equal(f.nativeSign.transitionCueTimeline.cues[0].kind, "left");
   assert.equal(f.signs.at(-1).options.theme, "aqua");
   f.game.hostedVr = null; f.game.hostedFlat = null; f.game.setHostedXrHudVisible(false);
   assert.equal(f.nativeSign.transitionCueTimeline.cues[0].kind, "left", "non-hosted sign behavior remains native");
+  f.game.preparedAuthoredTransitions = null; f.game.setHostedXrHudVisible(false);
+  assert.equal(f.nativeSign.transitionCueTimeline.cues.length, 0, "native cleanup still clears a missing prepared timeline");
+});
+
+for (const xr of [false, true]) test(`native signs use actual shared world theme in ${xr ? "VR" : "2D"}`, () => {
+  const f = fixture({ xr }), host = f.game.hostedVr ?? f.game.hostedFlat;
+  f.game.themeKitSettings = { id: "new-years" };
+  for (const [id, theme] of [["frutiger-aqua", "aqua"], ["frutiger-aero", "aqua"], ["winter-holidays", "winter"], ["new-years", "newyear"]]) {
+    host.theme = { id };
+    f.game.setHostedXrHudVisible(false);
+    assert.equal(f.nativeSign.transitionCueTimeline.theme, theme);
+    assert.deepEqual(plain(f.nativeSign.transitionCueTimeline.cues), plain(f.game.preparedAuthoredTransitions.timeline.cues));
+  }
+  f.game.hostedVr = null; f.game.hostedFlat = null;
+  f.game.syncAuthoredTransitionPresentation(f.game.preparedAuthoredTransitions);
+  assert.equal(f.nativeSign.transitionCueTimeline.theme, "newyear", "standalone falls back to its actual active kit");
+});
+
+test("host attaches actual published menu.theme with the same app/camera/rig", async () => {
+  const app = await readFile(new URL("../src/integration/app.js", import.meta.url), "utf8");
+  assert.match(app, /const host = \{ app: menu\.app, camera: menu\.context\.camera, parent: menu\.rig, theme: menu\.theme \}/);
 });
 
 // Proposed successor API is an explicit contract stub here, NOT installed glyph-hide evidence.
@@ -376,11 +398,12 @@ for (const xr of [false, true]) test(`actual new ${xr ? "VR" : "2D"} attach rest
   f.graph.renderer.attachHosted = () => events.push("attach");
   f.graph.renderer.startHostedFlat = () => {};
   f.graph.renderer.setFeedbackTextVisible = (value) => events.push(value);
-  if (xr) await f.game.playInHostedVr({ app: { xr: { active: true } }, camera: {} });
-  else await f.game.playInHosted({ app: {}, camera: { camera: {} } });
+  const theme = { id: "winter-holidays" };
+  if (xr) await f.game.playInHostedVr({ app: { xr: { active: true } }, camera: {}, theme });
+  else await f.game.playInHosted({ app: {}, camera: { camera: {} }, theme });
   assert.deepEqual(events, ["attach", true]);
   assert.equal(f.game.hostedXrHudVisible, true);
-  assert.ok(f.game.hostedVr || f.game.hostedFlat);
+  assert.equal((f.game.hostedVr ?? f.game.hostedFlat).theme, theme, "native attach keeps the actual shared-world theme, not a copy or guess");
 });
 
 for (const xr of [false, true]) test(`stale ${xr ? "VR" : "2D"} end cannot restore a replacement owner's feedback text`, async () => {

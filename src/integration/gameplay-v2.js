@@ -137,10 +137,12 @@ export function renderPausedV2(kit, view, actions = {}) {
       text(g, 'Paused', 141 + nameW + 14 + badgeW / 2, 69, { size: TEXT_MIN, align: 'center', color: palette.ctaText });
       text(g, known(v.score) ? v.score.toLocaleString('en-US') : '—', W - 40, 69, { size: H1, align: 'right', max: 180 });
       text(g, [song?.title ?? '—', song?.artist].filter(Boolean).join(' · '), 141, 118, { size: BODY, max: W - 374 });
+      // Actual IWER metadata at25px measured0.989/0.998° against the public1° minimum.
+      // One additional pixel keeps the approved panel/field geometry and public floor unchanged.
       text(g, `${time(v.positionSec)} / ${song?.length ?? time(duration(v))}`, W - 40, 104,
-        { size: TEXT_MIN, weight: 400, align: 'right', max: 168 });
+        { size: TEXT_MIN + 1, weight: 400, align: 'right', max: 168 });
       text(g, index(v) === null ? 'Song —' : `Song ${index(v) + 1} of ${songs(v).length}`, W - 40, 134,
-        { size: TEXT_MIN, align: 'right', color: palette.mutedText, max: 168 });
+        { size: TEXT_MIN + 1, align: 'right', color: palette.mutedText, max: 168 });
       progressBar(g, 141, 137, W - 374, 8, progress(v));
       ['Music', 'SFX'].forEach((label, i) => {
         const x = GAP + i * (cellW + GAP);
@@ -263,8 +265,8 @@ const feedbackState = v => {
 };
 
 // Optional host-bound Playing presenter. kit.ctx.rayAt is the real shared menu
-// projection API: each far plate is independently placed on the SAME z=-20 plane.
-// Host supplies score/combo/sign/position/duration/level/pause plus real feedback:
+// projection API: the far score plate is placed on the SAME z=-20 plane.
+// Host supplies score/combo/position/duration/level/pause plus real feedback:
 // {label,ageSec}. Feedback has no hit target, backing plate or generated events.
 export function renderPlayingV2(kit, view, actions = {}) {
   let feedback, lastScale;
@@ -280,22 +282,7 @@ export function renderPlayingV2(kit, view, actions = {}) {
       text(g, combo, w - 30 * K - cw / 2, 116 * K, { size: H3, align: 'center', color: palette.ctaText });
       text(g, 'Combo', w - 30 * K - cw / 2, 76 * K, { size: TEXT_MIN, align: 'center', color: palette.mutedText });
     }, v => [v.score, v.combo]);
-    s.add({ name: 'hud-sign', x: 800, y: 376, w: 900, h: 185, depth: depth(800, 376), order: 16, hudPlate: true }, (g, w) => {
-      const sign = s.view.sign;
-      text(g, typeof sign?.kind === 'string' ? sign.kind.toUpperCase() : '', w / 2, 34 * K,
-        { size: TEXT_MIN * K, align: 'center', color: palette.mutedText });
-      const direction = sign?.direction === 'left' || sign?.direction === 'right' ? sign.direction : null;
-      const label = typeof sign?.label === 'string' && sign.label ? sign.label : '—';
-      g.save(); g.font = `700 ${H1 * K}px ${FONT}`; const tw = Math.min(w - 40 * K - (direction ? 64 * K : 0), g.measureText(label).width); g.restore();
-      const iw = direction ? 64 * K : 0, x0 = w / 2 - (tw + iw) / 2;
-      if (direction) {
-        g.save(); g.translate(x0 + 26 * K, 78 * K); g.scale(direction === 'right' ? -K : K, K);
-        g.strokeStyle = palette.highlight; g.lineWidth = 9; g.lineCap = 'round'; g.lineJoin = 'round';
-        g.beginPath(); g.moveTo(22, 26); g.lineTo(22, -2); g.quadraticCurveTo(22, -14, 10, -14); g.lineTo(-20, -14); g.stroke();
-        g.beginPath(); g.moveTo(-6, -30); g.lineTo(-22, -14); g.lineTo(-6, 2); g.stroke(); g.restore();
-      }
-      text(g, label, x0 + iw + tw / 2, 96 * K, { size: H1 * K, align: 'center', color: direction ? palette.highlight : palette.text, max: w - 40 * K - iw });
-    }, v => [v.sign?.kind, v.sign?.label, v.sign?.direction], v => ({ signLabel: typeof v.sign?.label === 'string' ? v.sign.label : '' }));
+    // Transition signs remain the genuine renderer V6 timeline, never a text plate.
     const initialFeedback = feedbackState(s.view);
     feedback = s.add({ name: 'hud-feedback', kind: 'plate', noMat: true, x: 800, y: 540, w: 620, h: 130,
       depth: -14 / kit.ctx.rayAt(800, 540).z, order: 21, hudPlate: true,

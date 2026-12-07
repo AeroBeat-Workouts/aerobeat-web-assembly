@@ -98,7 +98,12 @@ const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
 if (!journeys.every((j) => ALL.includes(j) || j === 'round5-camera' || j === 'round5-settings-version' || j === 'round5-account-capture' || j === 'round5-startup' || j === 'quest2-legibility')) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
 if (quest2Legibility && (journeys.length !== 1 || flag('round5-mode') === 'flat')) throw new Error('quest2-legibility requires its own native VR journey');
 // Fail before browser launch when the approved public metrics have not been published/intaken.
-const quest2Thresholds = quest2Legibility ? await loadPublicVrThresholds() : null;
+// Focused private-review smoke: existing Round5 runner, real guest Flow, no account/options detours.
+// Root supplies its built entry URL and sole owned Playwright browser. Captures are candidates only.
+const vrSmoke = flag('round5-vr-smoke') === true;
+if (vrSmoke && (journeys.length !== 1 || journeys[0] !== 'round5-first-vertical' || round5Mode !== 'vr' || round5PlayMode !== 'flow' || flag('round5-between'))) throw new Error('--round5-vr-smoke requires --journey=round5-first-vertical --round5-mode=vr --round5-play-mode=flow (no Between)');
+if (vrSmoke && (!urlArg || !process.env.AEROBEAT_E2E_BROWSER_WS)) throw new Error('VR smoke requires an explicit built URL and Root-owned AEROBEAT_E2E_BROWSER_WS; no local server/browser fallback');
+const quest2Thresholds = quest2Legibility || vrSmoke ? await loadPublicVrThresholds() : null;
 // Explicit fixture clearance is an operator acknowledgement, not an authorization grant.
 // This config never inspects token inputs for existing/default journeys; missing inputs fail before launch.
 function accountCaptureConfig(names, readFlag, env) {
@@ -267,7 +272,7 @@ function recordXrSessions() {
 // ---------- main ----------
 let server = null, url = urlArg;
 if (!url) { const started = await startServer(); server = started.server; url = started.url; }
-const y4m = fakeCamera();
+const y4m = vrSmoke ? null : fakeCamera(); // VR smoke never generates or uses a recording.
 console.log(`target ${url}${server ? ' (local static server for dist-integration, public CSP)' : ''}; journeys: ${journeys.join(', ')}; out .tmp/integration-e2e/${runLabel}`);
 const gl = flag('gpu') === true ? ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 // A shared Spark Playwright server keeps heavy rendering off the coordinator host.
@@ -293,7 +298,13 @@ const expectedApiAnswer = (m) => /^Failed to load resource: the server responded
 /** One fresh browser context per journey. */
 async function openJourney(journey, { touch = false, xr = false, camera = false, captureViewport = viewport } = {}) {
   const context = await browser.newContext({ viewport: captureViewport, reducedMotion: 'reduce', ...(touch ? { hasTouch: true } : {}) });
-  if (journey === 'quest2-legibility') await context.addInitScript(installVrLegibilityObserver);
+  if (vrSmoke) await context.route('**/*', async route => {
+    // Guest smoke is read-only real network, never a mocked response or generation/write call.
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())) { await route.abort('blockedbyclient'); return; }
+    await route.continue();
+  });
+  if (journey === 'quest2-legibility' || vrSmoke) await context.addInitScript(installVrLegibilityObserver);
+  if (vrSmoke) await context.addInitScript({ content: `window.__captureVrSmokeFrame = ${captureVrSmokeFrame.toString()};` });
   if (round5CaptureObservation && journey !== 'quest2-legibility') {
     await context.addInitScript(installRound5CanvasObserver);
     await context.addInitScript(() => addEventListener('DOMContentLoaded', () => {
@@ -306,7 +317,7 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
   if (camera || journey === 'flat-play' || journey === 'flat-test' || journey === 'library') await context.grantPermissions(['camera', 'microphone'], { origin: new URL(url).origin }).catch(() => {});
   if (xr) {
     if (!existsSync(iwerPath)) throw new Error(`IWER emulator not found at ${iwerPath} (set AEROBEAT_IWER)`);
-    await context.addInitScript({ content: `${readFileSync(iwerPath, 'utf8')}\n;(() => { const profile = IWER.${journey === 'quest2-legibility' ? 'metaQuest2' : 'metaQuest3'}; if (!profile) throw new Error('Required IWER profile unavailable'); const d = new IWER.XRDevice(profile); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();\n;(${recordXrSessions.toString()})();` });
+    await context.addInitScript({ content: `${readFileSync(iwerPath, 'utf8')}\n;(() => { const profile = IWER.${journey === 'quest2-legibility' || vrSmoke ? 'metaQuest2' : 'metaQuest3'}; if (!profile) throw new Error('Required IWER profile unavailable'); const d = new IWER.XRDevice(profile); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();\n;(${recordXrSessions.toString()})();` });
   }
   // Every status note the page shows (#note auto-hides), for failure details.
   await context.addInitScript(() => { const w = /** @type {any} */ (window); w.__notes = []; addEventListener('DOMContentLoaded', () => { const n = document.getElementById('note'); if (n) new MutationObserver(() => { if (n.textContent) w.__notes.push(n.textContent); }).observe(n, { childList: true, characterData: true, subtree: true }); }); });
@@ -322,6 +333,17 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
       // Flat onboarding is still driven unchanged, but is not VR legibility evidence.
       if (await ev(() => Boolean(window.__integration?.menu?.xr?.active))) legibility.push({ checkpoint: state, ...await captureVrLegibility(page, quest2Thresholds) });
       return; // Do not persist Canvas contents, poses/profiles or the existing broad driver probes.
+    }
+    if (vrSmoke && await ev(() => Boolean(window.__integration?.menu?.xr?.active))) {
+      const angular = await captureVrLegibility(page, quest2Thresholds);
+      // Retain unsupported font/coverage codes as limitations, not a fabricated legibility pass.
+      legibility.push({ checkpoint: state, ...angular });
+      writeFileSync(path.join(outDir, `${state}.legibility.json`), JSON.stringify({ simulatedVR: true, physicalHeadset: false, candidate: true, ...angular }, null, 2));
+      const { canvasPng, leftEyePng, ...frame } = await ev(() => window.__captureVrSmokeFrame());
+      writeFileSync(path.join(outDir, `${state}-canvas.png`), Buffer.from(canvasPng.split(',')[1], 'base64'));
+      writeFileSync(path.join(outDir, `${state}-left-eye.png`), Buffer.from(leftEyePng.split(',')[1], 'base64'));
+      writeFileSync(path.join(outDir, `${state}-frame.json`), JSON.stringify(frame, null, 2));
+      must(`${state} actual nonblack XR layer readback with native left-eye viewport`, frame.nonblackPixels > 0 && frame.leftNonblackPixels > 0);
     }
     let buf = Buffer.alloc(0), observation = null;
     for (let i = 0; i < 40; i++) {
@@ -1413,6 +1435,133 @@ async function friendsPrivacy(J) {
   noErrors(J, 'final');
 }
 
+// Pose-only Flow motion reused from installEveryNoteDriver in e2e-vr-visual-test.mjs.
+// Reads real chart/calibration/audio; writes ONLY the allowed IWER controller poses.
+// Browser-side readback of the actual rendered XR layer, never the asynchronous DOM compositor.
+function captureVrSmokeFrame(inPostrender = false) {
+  const app = window.__integration.menu.app;
+  if (!inPostrender) return new Promise((resolve, reject) => {
+    const done = () => {
+      app.off('postrender', done); clearTimeout(timer);
+      try { resolve(captureVrSmokeFrame(true)); } catch (error) { reject(error); }
+    };
+    const timer = setTimeout(() => { app.off('postrender', done); reject(new Error('No rendered XR frame for capture')); }, 10000);
+    app.on('postrender', done);
+  });
+  const gl = app.graphicsDevice.gl, layer = app.xr.session?.renderState.baseLayer;
+  if (!gl || !app.xr.active || !layer) throw new Error('Public XR WebGL layer unavailable for actual frame capture');
+  const width = layer.framebufferWidth, height = layer.framebufferHeight;
+  const v = app.xr.views.list.find(v => v.eye === 'left')?.viewport;
+  if (!v || ![width, height, v.x, v.y, v.z, v.w].every(Number.isInteger)
+    || width <= 0 || height <= 0 || v.z <= 0 || v.w <= 0 || v.x < 0 || v.y < 0
+    || v.x + v.z > width || v.y + v.w > height) throw new Error('Actual XR left-eye viewport outside layer framebuffer');
+  const pixels = new Uint8Array(width * height * 4), webgl2 = gl.READ_FRAMEBUFFER !== undefined;
+  const target = webgl2 ? gl.READ_FRAMEBUFFER : gl.FRAMEBUFFER;
+  const previous = gl.getParameter(webgl2 ? gl.READ_FRAMEBUFFER_BINDING : gl.FRAMEBUFFER_BINDING);
+  const pack = webgl2 ? gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING) : null;
+  try {
+    gl.bindFramebuffer(target, layer.framebuffer);
+    if (webgl2) gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    if (gl.checkFramebufferStatus(target) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('Actual XR framebuffer is incomplete');
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+  } finally {
+    if (webgl2) gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack);
+    gl.bindFramebuffer(target, previous);
+  }
+  let nonblackPixels = 0;
+  for (let i = 0; i < pixels.length; i += 4) if (pixels[i] > 3 || pixels[i + 1] > 3 || pixels[i + 2] > 3) nonblackPixels++;
+  if (!nonblackPixels) throw new Error('Actual XR readback is all black: capture failure, not visual acceptance');
+  let leftNonblackPixels = 0;
+  for (let y = v.y; y < v.y + v.w; y++) for (let x = v.x; x < v.x + v.z; x++) {
+    const i = (y * width + x) * 4;
+    if (pixels[i] > 3 || pixels[i + 1] > 3 || pixels[i + 2] > 3) leftNonblackPixels++;
+  }
+  if (!leftNonblackPixels) throw new Error('Actual XR left-eye readback is all black: capture failure, not visual acceptance');
+  const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
+  const ctx = canvas.getContext('2d'), image = ctx.createImageData(width, height), row = width * 4;
+  for (let y = 0; y < height; y++) image.data.set(pixels.subarray((height - 1 - y) * row, (height - y) * row), y * row);
+  ctx.putImageData(image, 0, 0);
+  const eye = document.createElement('canvas'); eye.width = v.z; eye.height = v.w;
+  eye.getContext('2d').drawImage(canvas, v.x, height - v.y - v.w, v.z, v.w, 0, 0, v.z, v.w);
+  return { canvasPng: canvas.toDataURL('image/png'), leftEyePng: eye.toDataURL('image/png'), width, height,
+    leftViewport: { x: v.x, y: v.y, width: v.z, height: v.w }, nonblackPixels, leftNonblackPixels,
+    source: 'public XRWebGLLayer framebuffer at app postrender', simulatedVR: true, candidate: true, goldenApproval: false };
+}
+
+function installVrSmokeResumeObserver() {
+  const x = window.__integration, g = x.game, graph = g.graph;
+  const observation = { events: [], truncated: false }, max = 32;
+  let signature = '', disposed = false;
+  const observe = snapshot => {
+    if (disposed) return;
+    try {
+      const s = snapshot.session, audio = graph.audio.getStatus(), clock = graph.audio.getClockSnapshot();
+      const key = JSON.stringify([s.state, s.pauseReason ?? null, audio.state]);
+      if (key === signature) return;
+      signature = key;
+      const ray = window.__round5RayObservation;
+      observation.events.push({ ms: performance.now(), nativeMs: s.timestampMs, state: s.state,
+        pauseReason: s.pauseReason ?? null, route: x.round5.route, audio: audio.state,
+        seconds: clock.positionSeconds, clockPlaying: clock.playing, audioSyncPending: Boolean(g.audioSyncPending),
+        rayPressed: ray?.state?.ray?.pressed ?? null, consumed: ray?.attempt?.consumed ?? null,
+        pauseButtonLatch: Boolean(g.xrPresentation?.pausePressed), resumeButtonLatch: Boolean(g.xrPresentation?.resumePressed),
+        visibility: document.visibilityState, xrVisibility: x.menu.app.xr.session?.visibilityState ?? null,
+        callsite: s.state === 'paused_manual' ? (new Error().stack ?? '').split('\n').slice(1, 7).map(line => line.replace(/https?:\/\/[^\s)]+/gu, '<built-source>')) : [] });
+      if (observation.events.length > max) { observation.events.shift(); observation.truncated = true; }
+    } catch (error) { observation.error = error.name; }
+  };
+  const off = graph.gameplay.subscribe(observe);
+  observation.dispose = () => { disposed = true; off(); };
+  window.__vrSmokeResumeBoundary = observation;
+  observe(graph.gameplay.getSnapshot());
+}
+
+function installVrSmokeSwings() {
+  const x = window.__integration, g = x.game, app = x.menu.app;
+  const dirs = [[0, 1], [0, -1], [-1, 0], [1, 0], [-Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, Math.SQRT1_2], [-Math.SQRT1_2, -Math.SQRT1_2], [Math.SQRT1_2, -Math.SQRT1_2]];
+  const names = ['up', 'down', 'left', 'right', 'up-left', 'up-right', 'down-left', 'down-right'];
+  const observation = { hit: null, dispose: null };
+  const tick = () => {
+    const c = g.xrPresentation?.calibration;
+    if (!c || g.graph.gameplay.getSnapshot().session?.state !== 'playing') return;
+    const now = g.graph.audio.getClockSnapshot().positionSeconds * 1000;
+    for (const hand of ['left', 'right']) {
+      const list = g.graph.content.getSnapshot().resolvedEvents.filter(e => e.authoredBeat?.type === 'note' && e.authoredBeat.hand === hand && Number.isInteger(e.authoredBeat.placement)).sort((a, b) => a.centerTimestampMs - b.centerTimestampMs);
+      const i = list.findIndex(e => e.centerTimestampMs + 200 >= now), e = list[i];
+      if (!e) continue;
+      const b = e.authoredBeat, dir = dirs[typeof b.direction === 'number' ? b.direction : names.indexOf(b.direction)] ?? dirs[1];
+      const room = Math.min(i > 0 ? e.centerTimestampMs - list[i - 1].centerTimestampMs : 1e9, list[i + 1] ? list[i + 1].centerTimestampMs - e.centerTimestampMs : 1e9);
+      const duration = Math.max(140, Math.min(360, room * .8));
+      const s = (Math.max(0, Math.min(1, (now - (e.centerTimestampMs - duration / 2)) / duration)) - .5) * 2.4 * duration / 360;
+      const right = (b.placement % 4 + dir[0] * s - 1.5) * c.cellMetres;
+      const up = c.shoulderHeightM + (2 - Math.floor(b.placement / 4) + dir[1] * s - 1) * c.cellMetres;
+      const sn = Math.sin(c.facingYawRad), co = Math.cos(c.facingYawRad), f = c.hitPlaneDistanceM;
+      const controller = window.__xrDevice.controllers[hand];
+      controller.position.set(c.bodyCentreM.x + right * co - f * sn, up, c.bodyCentreM.z - right * sn - f * co);
+      const y = c.facingYawRad / 2, p = Math.PI / 6;
+      controller.quaternion.set(Math.cos(y) * Math.sin(p), Math.sin(y) * Math.cos(p), -Math.sin(y) * Math.sin(p), Math.cos(y) * Math.cos(p));
+    }
+  };
+  const postrender = () => {
+    if (observation.hit || observation.captureError) return;
+    const s = g.graph.gameplay.getSnapshot(), hit = s.judgements.find(j => !j.shadow && j.result === 'hit');
+    const hud = [...x.round5.kit.items].find(p => p.key === 'hud-feedback' && p.alive && !p.removing && !p.hidden && p.show > 0);
+    if (!hit || !['Great', 'Good', 'Almost'].includes(hud?.feedbackLabel)) return;
+    const renderer = g.graph.renderer;
+    try {
+      const { canvasPng, leftEyePng, ...frame } = window.__captureVrSmokeFrame(true);
+      observation.hit = { eventId: hit.eventId, result: hit.result, score: s.scorePartitions.reduce((n, p) => n + Number(p.score ?? 0), 0),
+        label: hud.feedbackLabel, nativeWordsVisible: renderer.describe().feedbackTextVisible,
+        nativeWordRootsVisible: renderer.feedbackPool.filter(row => row.root.enabled).length,
+        canvasPng, leftEyePng, frame, feedbackCanvasPng: hud.canvas.toDataURL('image/png') };
+    } catch (error) { observation.captureError = String(error); }
+  };
+  const timer = setInterval(tick, 4);
+  app.on('postrender', postrender);
+  observation.dispose = () => { clearInterval(timer); app.off('postrender', postrender); };
+  window.__vrSmokeSwings = observation;
+}
+
 // Round5 observes the production kit; unlike pressKit (legacy overlays), IDs are
 // resolved by stable semantic key and filtered for the current live part generation.
 async function round5FirstVertical(J) {
@@ -1763,6 +1912,16 @@ async function round5FirstVertical(J) {
       await select('enter-vr');
       must(`${J.j} actual IWER session entered`, await until(page, () => window.__integration.menu.xr.active));
       await ev(() => { const d = window.__xrDevice; d.position.set(0, 1.6, 0); d.quaternion.set(0, 0, 0, 1); });
+      if (vrSmoke) {
+        // Actual supplier calibration ring before the T-pose, then measured setup below.
+        // Capture native UI only; never synthesize progress or an approved fidelity verdict.
+        await snapshot('setup-vr-native-ring');
+        await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+        must(`${J.j} native pre-Home controller T-pose is measured and current`, await until(page, () => {
+          const s = window.__integration.game.getBodyCalibrationSnapshot();
+          return s.source === 'xr' && s.status === 'measured' && s.fresh === true && s.tracking === true && Boolean(s.calibrationId);
+        }, null, 30000));
+      }
       await sleep(1200); await snapshot('setup-vr');
       await select('enter-vr');
     } else {
@@ -1872,12 +2031,19 @@ async function round5FirstVertical(J) {
       await target('settings-version', true); await snapshot('settings-version-remount');
       await sameWorld('Settings remount'); noErrors(J, 'settings-version'); return;
     }
-    // For You is genuinely Premium; a fresh guest uses the available real Daily.
-    await select('daily'); must(`${J.j} native card opens preview, never starts a run`, await route('preview') && (await probe('preview-open')).mode === 'menu');
-    await select('mode-' + round5PlayMode);
-    must(`${J.j} actual ${round5PlayMode} mode selected`, await until(page, (mode) => { const x = window.__integration, p = [...x.round5.kit.items].find((p) => p.key === 'mode-' + mode && !p.removing); return p?.accent === true && !p.disabled && x.game.lastGameplayRulesetId === (mode === 'boxing' ? 'boxing_collider_v1' : 'flow_colliders_v1'); }, round5PlayMode));
+    // Smoke selects an existing public recommendation through its genuine Home card.
+    // No queue, package, entitlement or fixture is injected; network/provider errors stay failures.
+    await select(vrSmoke ? 'foryou-recommended' : 'daily'); must(`${J.j} native card opens preview, never starts a run`, await route('preview') && (await probe('preview-open')).mode === 'menu');
+    await select((vrSmoke ? 'preview-mode-' : 'mode-') + round5PlayMode);
+    // Public Preview paints selection from host view.mode, not the legacy part.accent field.
+    // Still select through the real ray and require the exact native gameplay ruleset.
+    must(`${J.j} actual ${round5PlayMode} mode selected`, await until(page, ({ mode, smoke }) => {
+      const x = window.__integration, p = [...x.round5.kit.items].find(p => p.key === (smoke ? 'preview-mode-' : 'mode-') + mode && !p.removing);
+      return Boolean(p && !p.disabled && (smoke || p.accent === true)
+        && x.game.lastGameplayRulesetId === (mode === 'boxing' ? 'boxing_collider_v1' : 'flow_colliders_v1'));
+    }, { mode: round5PlayMode, smoke: vrSmoke }));
     await snapshot('preview');
-    if (!startupOnly) {
+    if (!startupOnly && !vrSmoke) {
     const selectedPlaylistId = await ev(() => window.__integration.round5.playlistId);
     const issuePart = (await probe('issue-affordance')).parts.find((p) => p.key === 'playlist-issue');
     must(`${J.j} actual Issue affordance uses approved position`, issuePart?.x === 1100 && issuePart?.y === 160);
@@ -2003,8 +2169,11 @@ async function round5FirstVertical(J) {
     }
     await sameWorld(startupOnly ? 'startup preview' : 'preview/options/Issue return');
     let map = await ev(() => { const x = window.__integration, p = [x.content.playlistOfTheDay, ...x.content.recommended].find((p) => p.id === x.round5.playlistId); return p.maps[0].id; });
-    await select('play');
-    if (vrMode) {
+    await select(vrSmoke ? 'preview-workout-cta' : 'play');
+    if (vrSmoke) {
+      // Existing saved native setup may go straight to countdown; never demand another calibration.
+      await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+    } else if (vrMode) {
       await grips([-0.2, 1, -0.2], [0.2, 1, -0.2]);
       must(`${J.j} genuine VR Play waits for T-pose`, await until(page, () => { const g = window.__integration.game, s = g.graph.gameplay.getSnapshot().session, xr = g.graph.renderer.describe().xr; return Boolean(g.hostedVr && xr.presenting && s?.state === 'calibrating' && xr.hud.lines.join(' ').includes('T-pose')); }, null, 150000));
       await snapshot('calibration'); await sameWorld('VR hosted calibration', true);
@@ -2020,8 +2189,88 @@ async function round5FirstVertical(J) {
       must(`${J.j} actual game camera CV runs after camera handoff`, await until(page, () => window.__integration.game.graph.cv.getStatus().poseFrameCount > 3, null, 120000));
     }
     must(`${J.j} actual calibration reaches playing (never forced ready)`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing', null, 120000));
+    if (vrSmoke) {
+      // First raw rendered frame: no sameWorld/probe/angular RPC before this early V6 candidate.
+      const { canvasPng, leftEyePng, ...entry } = await ev(async () => {
+        const frame = await window.__captureVrSmokeFrame(), g = window.__integration.game, r = g.graph.renderer;
+        const prepared = g.presentedAuthoredTransitions?.timeline, rendered = r.transitionCueTimeline;
+        const initialFlow = timeline => timeline ? timeline.cues.some(c => c.kind === 'flow' && c.startMs === 0 && c.endMs > 0) : null;
+        return { ...frame, nativeCue: { audioSecondsAfterReadback: g.graph.audio.getClockSnapshot().positionSeconds,
+          session: g.graph.gameplay.getSnapshot().session?.state, preparedCueCount: prepared?.cues.length ?? null,
+          preparedInitialFlow: initialFlow(prepared), rendererCueCount: rendered?.cues.length ?? null,
+          rendererInitialFlow: initialFlow(rendered), signEnabled: r.transitionSign?.root.enabled ?? false,
+          activeKind: r.transitionSign?.active?.cue.kind ?? null, activePhase: r.transitionSign?.active?.phase ?? null } };
+      });
+      writeFileSync(path.join(outDir, `${prefix}-playing-entry-canvas.png`), Buffer.from(canvasPng.split(',')[1], 'base64'));
+      writeFileSync(path.join(outDir, `${prefix}-playing-entry-left-eye.png`), Buffer.from(leftEyePng.split(',')[1], 'base64'));
+      writeFileSync(path.join(outDir, `${prefix}-playing-entry-frame.json`), JSON.stringify(entry, null, 2));
+      console.log(`OBS early native V6 candidate (no invented cue/sign): ${JSON.stringify(entry.nativeCue)}`);
+    }
     await sameWorld('hosted gameplay', true); await snapshot('playing');
     if (startupOnly) { noErrors(J, 'startup-only: not full first-vertical/Between/flows'); return; }
+    if (vrSmoke) {
+      const native = () => ev(() => {
+        const x = window.__integration, g = x.game, c = g.graph.audio.getClockSnapshot();
+        const content = g.graph.content.getSnapshot(), session = g.graph.gameplay.getSnapshot().session;
+        return { generation: g.sessionGeneration, map: x.state.run?.map.id ?? null,
+          packageId: content.packageId ?? null, versionHash: content.lineage?.sourceVersionHash ?? null,
+          sessionId: session?.sessionId ?? null, audioSource: g.graph.audio.getSource()?.id ?? null, guest: !x.auth.signedIn,
+          session: session?.state, pauseReason: session?.pauseReason ?? null, audio: g.graph.audio.getStatus().state,
+          seconds: c.positionSeconds, clockPlaying: c.playing, route: x.round5.route,
+          active: x.menu.xr.active, requests: window.__xrRec.calls.length, ends: window.__xrRec.ends };
+      });
+      const playing = await native(); await sleep(1200); const advanced = await native();
+      must(`${J.j} real guest native Flow audio advances in one IWER session`, playing.guest && advanced.guest
+        && playing.map === map && advanced.map === map && playing.generation === advanced.generation
+        && Boolean(playing.sessionId) && advanced.sessionId === playing.sessionId && Boolean(playing.packageId)
+        && advanced.packageId === playing.packageId && advanced.audioSource === `${playing.packageId}:audio`
+        && advanced.audio === 'playing' && advanced.clockPlaying && advanced.seconds > playing.seconds + .25
+        && advanced.active && advanced.requests === 1 && advanced.ends === 0, JSON.stringify({ playing, advanced }));
+      await ev(installVrSmokeSwings);
+      must(`${J.j} genuine IWER controller hit reaches common-kit feedback`, await until(page, () => Boolean(window.__vrSmokeSwings.hit || window.__vrSmokeSwings.captureError), null, 90000));
+      must(`${J.j} native hit XR readback succeeded`, await ev(() => !window.__vrSmokeSwings.captureError), await ev(() => window.__vrSmokeSwings.captureError ?? ''));
+      const hitAngular = await captureVrLegibility(page, quest2Thresholds);
+      J.legibility.push({ checkpoint: `${prefix}-hit-feedback`, ...hitAngular });
+      const hit = await ev(() => { const o = window.__vrSmokeSwings; o.dispose(); return o.hit; });
+      for (const key of ['canvasPng', 'leftEyePng', 'feedbackCanvasPng']) {
+        writeFileSync(path.join(outDir, `${prefix}-hit-${key}.png`), Buffer.from(hit[key].split(',')[1], 'base64')); delete hit[key];
+      }
+      must(`${J.j} scored native hit has one common feedback word and no duplicate native words`, hit.result === 'hit' && hit.score > 0
+        && ['Great', 'Good', 'Almost'].includes(hit.label) && hit.nativeWordsVisible === false && hit.nativeWordRootsVisible === 0, JSON.stringify(hit));
+      await snapshot('after-hit');
+      await ev(installVrSmokeResumeObserver);
+      await button('b-button');
+      must(`${J.j} B opens genuine common-kit held Pause`, await route('paused') && await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
+      await target('pause-resume'); await target('pause-exit');
+      const held = await native(); await snapshot('paused'); await sleep(1200); const still = await native();
+      must(`${J.j} Pause holds same native song and stopped audio clock`, still.session === 'paused_manual' && still.generation === playing.generation
+        && held.map === map && still.map === map && still.sessionId === playing.sessionId
+        && still.audioSource === playing.audioSource && !still.clockPlaying && Math.abs(still.seconds - held.seconds) < .1, JSON.stringify({ held, still }));
+      await select('pause-resume');
+      must(`${J.j} native Resume reaches playing`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing', null, 30000));
+      const resumed = await native(); await sleep(1200); const resumedLater = await native();
+      must(`${J.j} Resume advances same native song/audio`, resumedLater.generation === playing.generation && resumedLater.map === map
+        && resumedLater.sessionId === playing.sessionId && resumedLater.audioSource === playing.audioSource
+        && resumedLater.audio === 'playing' && resumedLater.seconds > resumed.seconds + .25, JSON.stringify({ resumed, resumedLater }));
+      await sameWorld('smoke Resume', true); await snapshot('resumed');
+      await button('b-button'); must(`${J.j} second Pause is genuine`, await route('paused'));
+      await select('pause-exit');
+      must(`${J.j} Exit reaches common-kit Results with no run`, await route('results') && await until(page, () => {
+        const x = window.__integration;
+        return !x.state.run && x.state.mode === 'menu' && x.game.graph.audio.getStatus().state === 'stopped'
+          && [...x.round5.kit.items].some(p => p.key === 'results-panel' && p.alive && !p.removing && !p.hidden);
+      }));
+      const result = await ev(() => { const x = window.__integration; return { map: x.state.lastResult?.map.id,
+        end: x.state.lastResult?.end, requests: window.__xrRec.calls.length, ends: window.__xrRec.ends, active: x.menu.xr.active }; });
+      // Explicit Exit: app.exitActiveWorkout calls songEnded(run, 'stopped'); not natural completion.
+      must(`${J.j} Results preserves real map/world and original XR session`, result.map === map && result.end === 'stopped'
+        && result.active && result.requests === 1 && result.ends === 0, JSON.stringify(result));
+      await sameWorld('smoke Results'); await snapshot('results');
+      writeFileSync(path.join(outDir, `${prefix}-smoke.json`), JSON.stringify({ simulatedVR: true, physicalHeadset: false,
+        goldenApproval: false, playing, advanced, hit, held, still, resumed, resumedLater, result, legibility: J.legibility }, null, 2));
+      await select('results-home'); must(`${J.j} common-kit Back Home`, await route('home'));
+      await sameWorld('smoke final Home'); await snapshot('home-return'); noErrors(J, 'VR smoke'); return;
+    }
     if (process.argv.includes('--round5-between')) {
       must(`${J.j} natural Between has a genuine queued next song in this mode`, await ev(() => window.__integration.state.run.queue.length > 1));
       const outgoingMap = map;
@@ -2094,11 +2343,19 @@ async function round5FirstVertical(J) {
   } finally {
     await probe('final-or-failure').catch(() => {});
     if (vrMode) await trigger(0).catch(() => {});
+    if (vrSmoke) {
+      await ev(() => window.__vrSmokeSwings?.dispose()).catch(() => {});
+      const boundary = await ev(() => {
+        const o = window.__vrSmokeResumeBoundary; o?.dispose();
+        return o ? { events: o.events, truncated: o.truncated, error: o.error ?? null } : null;
+      }).catch(() => null);
+      if (boundary) writeFileSync(path.join(outDir, `${prefix}-resume-boundary.json`), JSON.stringify(boundary, null, 2));
+    }
     await world?.dispose();
     const { events: rayEvents, attempt: lastAttempt, betweenReadiness } = await ev(() => { const o = window.__round5RayObservation; o?.dispose(); return { events: o?.events ?? [], attempt: o?.attempt ?? null,
       betweenReadiness: (window.__round5BetweenReadiness ?? []).map(({ id, samples, last, truncated }) => ({ id, samples, last, truncated })) }; }).catch(() => ({ events: [], attempt: null, betweenReadiness: [] }));
     const cameraEvents = await ev(() => { const o = window.__round5CameraObservation; o?.dispose(); return [...(o?.events ?? []), ...(window.__round5ClickEvents ?? [])]; }).catch(() => []);
-    if (J.j !== 'quest2-legibility') writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : accountOnly ? 'fixture-account-capture' : startupOnly ? 'startup-only' : 'first-vertical', cameraLaunch, cameraEvents, rayEvents, lastAttempt, betweenReadiness, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, inputAttempts, probes, popupChecks }, null, 2));
+    if (J.j !== 'quest2-legibility' && !vrSmoke) writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : accountOnly ? 'fixture-account-capture' : startupOnly ? 'startup-only' : 'first-vertical', cameraLaunch, cameraEvents, rayEvents, lastAttempt, betweenReadiness, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, inputAttempts, probes, popupChecks }, null, 2));
   }
 }
 
@@ -2135,6 +2392,7 @@ try {
   for (const journey of journeys) {
     currentJourney = journey;
     console.log(`--- journey: ${journey} ---`);
+    if (vrSmoke) console.log('SCOPE simulatedVR/IWER Quest2 guest Flow smoke; functional checkpoints only. Angular samples and PNGs are readability/golden candidates, NOT physicalQuest or approved visual acceptance.');
     if (journey === 'round5-startup') console.log('SCOPE startup-only: genuine Setup/Webcam/Home/Daily/Play/calibration/playing; NOT full first-vertical/Between/flows');
     const started = Date.now();
     let J = null;

@@ -1444,7 +1444,7 @@ async function playLibrarySong(run, selection, options, check) {
   check();
   // Only normal native Play selects/validates the incoming package. No outgoing
   // snapshot gate or early package activation is used to approve this selector.
-  const host = { app: menu.app, camera: menu.context.camera, parent: menu.rig };
+  const host = { app: menu.app, camera: menu.context.camera, parent: menu.rig, theme: menu.theme };
   const playOptions = { ...options, purpose: run.purpose, awaitReady: true };
   options.onProgress({ phase: "Starting workout" });
   if (run.xr) await game.playInHostedVr(host, selection, playOptions);
