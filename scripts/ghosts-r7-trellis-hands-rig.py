@@ -137,7 +137,7 @@ def attach_hand(obj,side,cut,p,lib):
 def render_views(meshes,out,views):
     import bpy
     from mathutils import Matrix,Vector
-    scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=12
+    scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=64
     scene.render.threads_mode='FIXED';scene.render.threads=4;scene.render.image_settings.file_format='PNG'
     scene.render.film_transparent=False;scene.use_nodes=False;scene.world.color=(.12,.12,.12)
     camera=bpy.data.objects.new('TRELLIS review camera',bpy.data.cameras.new('TRELLIS review camera'))

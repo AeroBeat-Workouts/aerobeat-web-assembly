@@ -37,7 +37,7 @@ python3 -B scripts/ghosts-r7-trellis-hands-rig.py --check-inputs \
   --right-cut-x "$RIGHT_WRIST_X" --out "$FRESH_HANDS_OUTPUT"
 ```
 
-The later native call uses those arguments without `--check-inputs`. Current prep authorizes no remote staging, Blender/model/native/GPU load. Positive actual input check remains pending the three real files; no fabricated fixture is a substitute.
+The later native call uses those arguments without `--check-inputs`. Parent raised the hand-review render to64 CPU samples because the actual12-sample body003 views are visibly grainy; geometry and cameras are unchanged. This improves inspection, not model or scoring acceptance. Current prep authorizes no remote staging, Blender/model/native/GPU load. Positive actual input check remains pending the three real files; no fabricated fixture is a substitute.
 
 ## Minimal future remote layout
 
