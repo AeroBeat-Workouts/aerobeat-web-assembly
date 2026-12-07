@@ -1,6 +1,6 @@
 # Shared menu runtime (`src/menu`)
 
-The AeroBeat menu that every theme shares. It owns screens, targets and interaction rules; a theme ([contract](../../../aerobeat-web-contracts/src/menu-theme-contracts.js)) only draws and animates. Not wired into the live game yet: `aero-game` and its UI are untouched.
+The AeroBeat menu world and input runtime that every theme shares. A theme ([contract](../../../aerobeat-web-contracts/src/menu-theme-contracts.js)) draws and animates. The production integration uses `createMenu({ ..., stockUi: false })`: the common kit owns every screen, and stock theme menu targets are never built, registered or warmed up—not briefly rendered and hidden later. The runtime still owns the world, hands and XR session. Standalone theme previews keep the default stock controls.
 
 Theme authors: skip to [How to create an AeroBeat menu theme](#how-to-create-an-aerobeat-menu-theme).
 

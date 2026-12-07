@@ -195,7 +195,7 @@ let starting = false;
 const switcher = createThemeSwitcher({
   registry, container: layer,
   start: async (theme, canvas) => {
-    const m = await createMenu({ pc, canvas, theme, content, coverUrl: (p) => p, onPlay, onItem });
+    const m = await createMenu({ pc, canvas, theme, content, coverUrl: (p) => p, stockUi: false, onPlay, onItem });
     // The switcher has destroyed the old menu/app. Retire its overlays (including pending
     // playlist reads) and rebind the shared host before any new-menu update can draw Friends.
     overlays?.destroy(); overlays = null;

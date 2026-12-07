@@ -92,6 +92,7 @@ function detectSoftware() {
  * @param {MenuContentData} options.content Playlist data.
  * @param {(path: string) => string} options.coverUrl Resolves content cover paths.
  * @param {boolean} [options.nativePixelRatio] Keep the real devicePixelRatio under software rendering (alignment probe).
+ * @param {boolean} [options.stockUi] Build the theme's stock menu targets. False when a host owns every screen.
  * @param {(item: MenuPlayItem) => void} [options.onPlay] Called once each time Play is selected on a
  *   playlist preview. In VR it runs inside the WebXR "select" event of the trigger or pinch release
  *   that follows the hold (a user activation), so it may end the menu's session with
@@ -99,7 +100,7 @@ function detectSoftware() {
  * @param {(item: MenuItemSelection) => void} [options.onItem] Called once each time a song item is
  *   selected on a preview or place (it still dips and flashes). In VR it runs inside the XR select event.
  */
-export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, onPlay, onItem }) {
+export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, stockUi = true, onPlay, onItem }) {
   assertMenuTheme(theme);
   if (!String(pc.version).startsWith("2.21.")) console.warn(`menu runtime expects PlayCanvas 2.21.x, got ${pc.version}`);
   let lists = prepareMenuContent(content, coverUrl);
@@ -521,6 +522,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   function want(s) {
     /** @type {Map<Target, {visible: boolean, key?: string, at?: "home" | "center", tex?: unknown}>} */
     const m = new Map();
+    if (!stockUi) return m; // Host-owned screens never mount or revive stock menu targets.
     /** @param {Target} o @param {{key: string, at?: "home" | "center", tex: unknown}} n */
     const set = (o, n) => m.set(o, { visible: true, ...n });
     if (s.id === "hidden") return m;     // setHidden(true): every target sinks away, the world stays
@@ -699,20 +701,22 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
 
     }
 
-    // hero content: "Keep holding" while the hold is past the threshold; in-place content swaps
-    if (screen.id === "home" && !heroSwap && !moving) {
-      const cue = hero.arm >= KEEP_HOLDING ? TEX.heroCue : TEX.heroHome;
-      if (hero.content !== cue) setContent(hero, cue);
-    }
-    if (beatT >= 0 && hero.content !== TEX.heroCue && !heroSwap) setContent(hero, TEX.heroCue);
-    hero.swap = null;
-    if (heroSwap && time >= heroSwap.t0) {
-      const t = time - heroSwap.t0, { out, in: back_ } = theme.motion.swap;
-      if (t < out) hero.swap = { phase: "out", k: t / out };
-      else {
-        if (!heroSwap.swapped) { heroSwap.swapped = true; setContent(hero, heroSwap.tex); }
-        if (t >= out + back_) heroSwap = null;
-        else hero.swap = { phase: "in", k: (t - out) / back_ };
+    // A host-owned UI has no stock hero to draw, animate or restore.
+    if (stockUi) {
+      if (screen.id === "home" && !heroSwap && !moving) {
+        const cue = hero.arm >= KEEP_HOLDING ? TEX.heroCue : TEX.heroHome;
+        if (hero.content !== cue) setContent(hero, cue);
+      }
+      if (beatT >= 0 && hero.content !== TEX.heroCue && !heroSwap) setContent(hero, TEX.heroCue);
+      hero.swap = null;
+      if (heroSwap && time >= heroSwap.t0) {
+        const t = time - heroSwap.t0, { out, in: back_ } = theme.motion.swap;
+        if (t < out) hero.swap = { phase: "out", k: t / out };
+        else {
+          if (!heroSwap.swapped) { heroSwap.swapped = true; setContent(hero, heroSwap.tex); }
+          if (t >= out + back_) heroSwap = null;
+          else hero.swap = { phase: "in", k: (t - out) / back_ };
+        }
       }
     }
 
@@ -821,7 +825,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       designProject(rayP, rayS);
       if (rayS.x >= rect.left - r && rayS.x <= rect.right + r && rayS.y >= rect.top - r && rayS.y <= rect.bottom + r && (!best || k < best.t)) best = { t: k, depth };
     }
-    const depth = best ? best.depth : targetDepths[targetDepths.length >> 1];
+    const depth = best ? best.depth : (targetDepths[targetDepths.length >> 1] ?? MENU_DIST);
     const k = best ? best.t : (depth - o0) / dn;
     if (k <= 0) return null;
     const point = new pc.Vec3().copy(d).mulScalar(k).add(o);
@@ -1105,32 +1109,36 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     t.hit.setLocalPosition((hit.x ?? 0) * t.px, (hit.y ?? 0) * t.px, 0);
     return t;
   }
-  hero = build(makeTarget("hero", "hero", 0));
-  recs = [0, 1, 2].map((i) => build(makeTarget("rec-" + (i + 1), "recommendation", i)));
-  bubbles = [0, 1, 2, 3].map((i) => build(makeTarget("bubble-" + (i + 1), "songItem", i)));
-  library = build(makeTarget("library", "secondary", 0));
-  back = build(makeTarget("back", "secondary", 2));
-  more = build(makeTarget("more", "secondary", 1));
-  play = build(makeTarget("play", "primaryAction", 0));
-  objs = [hero, ...recs, ...bubbles, library, more, back, play];
-  for (const o of objs) {
-    o.handle = hands.register(o.name, o.hit, {
-      onHover: (/** @type {boolean} */ on) => { o.hover = on; if (!on) o.blocked = false; },
-      onArm: (/** @type {number} */ p) => { o.arm = o.live && !o.blocked ? p : 0; },
-      onSelect: () => select(o)
-    });
-    o.handle.disabled = true;
-  }
+  // The production host supplies the common kit. Do not build legacy entities,
+  // even invisibly: createMenu renders frames before its promise resolves.
+  if (stockUi) {
+    hero = build(makeTarget("hero", "hero", 0));
+    recs = [0, 1, 2].map((i) => build(makeTarget("rec-" + (i + 1), "recommendation", i)));
+    bubbles = [0, 1, 2, 3].map((i) => build(makeTarget("bubble-" + (i + 1), "songItem", i)));
+    library = build(makeTarget("library", "secondary", 0));
+    back = build(makeTarget("back", "secondary", 2));
+    more = build(makeTarget("more", "secondary", 1));
+    play = build(makeTarget("play", "primaryAction", 0));
+    objs = [hero, ...recs, ...bubbles, library, more, back, play];
+    for (const o of objs) {
+      o.handle = hands.register(o.name, o.hit, {
+        onHover: (/** @type {boolean} */ on) => { o.hover = on; if (!on) o.blocked = false; },
+        onArm: (/** @type {number} */ p) => { o.arm = o.live && !o.blocked ? p : 0; },
+        onSelect: () => select(o)
+      });
+      o.handle.disabled = true;
+    }
 
-  // Warm-up: the theme draws every material once, invisibly, so no shader compiles mid-hold.
-  setContent(hero, TEX.heroHome);
-  recs.forEach((r, i) => setContent(r, PL[i + 1].disc));
-  bubbles.forEach((b, i) => setContent(b, PL[0].bubbles[i]));
-  setContent(library, TEX.library); setContent(more, TEX.more); setContent(back, TEX.back); setContent(play, PL[0].play);
-  const scene = { targets: objs, wrists: marks };
-  theme.warmUp(ctx, scene, true);
-  await frames(4);
-  theme.warmUp(ctx, scene, false);
+    // Stock-menu-only material warm-up; it must never mount in the common-kit host.
+    setContent(hero, TEX.heroHome);
+    recs.forEach((r, i) => setContent(r, PL[i + 1].disc));
+    bubbles.forEach((b, i) => setContent(b, PL[0].bubbles[i]));
+    setContent(library, TEX.library); setContent(more, TEX.more); setContent(back, TEX.back); setContent(play, PL[0].play);
+    const scene = { targets: objs, wrists: marks };
+    theme.warmUp(ctx, scene, true);
+    await frames(4);
+    theme.warmUp(ctx, scene, false);
+  }
   ctx.readyAt = ctx.time;
   goTo({ id: "home" });        // the entrance: everything arrives with the theme's show motion
   await frames(2);

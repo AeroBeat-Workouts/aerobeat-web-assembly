@@ -295,7 +295,7 @@ test('actual runtime frame deadlines catch up, while smoothing/physics and nativ
     show0: 0, visible: false, hover: true, live: false, arm: 0.8, hoverAmt: 0, armSm: 0, flashRaw: 1, dipT: 0 };
   const motion = { show: { duration: 0.5, ease: (k) => k }, hide: { duration: 0.32, ease: (k) => k },
     showDelay: 0, hideStagger: 0, showStagger: 0, glide: { delay: 0, duration: 0.5 }, swap: { out: 0.1, in: 0.1 } };
-  const context = vm.createContext({ app, ctx, hero, objs: [hero], recs: [], bubbles: [],
+  const context = vm.createContext({ app, ctx, stockUi: true, hero, objs: [hero], recs: [], bubbles: [],
     library: {}, more: {}, back: {}, play: {}, screen: { id: 'boot' }, destroyed: false,
     PL: [{ key: 'first', info: 'info' }], PLACE: {}, TEX: { heroHome: 'home', heroCue: 'cue' },
     theme: { motion, targets: { hero: { setContent() {}, update(_ctx, _o, dt) { steps.push(dt); } } },
@@ -478,4 +478,39 @@ test('drawing tokens and overflow diagnostics are kit-owned, and corner content 
   assert.equal(a.overflow.length, 1); assert.equal(b.overflow.length, 0);
   assert.notEqual(a.TEXT_BOX, b.TEXT_BOX);
   assert.equal(globalThis.__mlOverflow, undefined); assert.equal(globalThis.__mlTextBounds, undefined);
+});
+
+// Same actual-runtime VM seam as the frame-deadline test above. This is source-only,
+// not a substitute for first-frame observations from the built integration page.
+test('actual stock boot block builds/registers/warms only in standalone mode; host routes never revive stock', async () => {
+  const source = readFileSync(new URL('../src/menu/runtime.js', import.meta.url), 'utf8');
+  const start = source.lastIndexOf('  if (stockUi) {');
+  const boot = source.slice(start, source.indexOf('  return {', start));
+  const want = source.slice(source.indexOf('  function want(s)'), source.indexOf('  function goTo(next)'));
+  assert.ok(boot.includes('hands.register') && boot.includes('await frames(2)'));
+  for (const stockUi of [false, true]) {
+    const built = [], registered = [], warmed = [], waited = [], routes = [];
+    const context = vm.createContext({ stockUi, ctx: { time: 10 }, marks: [],
+      PL: Array.from({ length: 4 }, (_, i) => ({ key: String(i), disc: i, bubbles: [0, 1, 2, 3] })), PLACE: {},
+      TEX: { heroHome: 'home', library: 'library', more: 'more', back: 'back', play: 'play' },
+      makeTarget: (name, role) => ({ name, role, hit: {} }), build: o => { built.push(o.name); return o; },
+      hands: { register: name => { registered.push(name); return {}; } },
+      theme: { warmUp: (_ctx, _scene, on) => warmed.push(on) }, setContent() {}, select() {},
+      frames: async n => { waited.push(n); }, routes });
+    await vm.runInContext(`(async () => {
+      let hero, library, back, more, play, recs = [], bubbles = [], objs = [];
+      ${want}
+      function goTo(s) { routes.push([s.id, want(s).size]); }
+      ${boot}
+      return { count: objs.length, readyAt: ctx.readyAt,
+        hidden: want({ id: 'hidden' }).size, preview: stockUi ? null : want({ id: 'preview', index: 0 }).size };
+    })()`, context).then(result => {
+      assert.equal(result.count, stockUi ? 12 : 0); assert.equal(result.readyAt, 10);
+      assert.equal(result.hidden, 0); if (!stockUi) assert.equal(result.preview, 0);
+    });
+    assert.equal(built.length, stockUi ? 12 : 0); assert.deepEqual([...registered].sort(), [...built].sort());
+    assert.deepEqual(warmed, stockUi ? [true, false] : []);
+    assert.deepEqual(waited, stockUi ? [4, 2] : [2]);
+    assert.equal(routes[0][0], 'home'); assert.equal(routes[0][1], stockUi ? 6 : 0);
+  }
 });

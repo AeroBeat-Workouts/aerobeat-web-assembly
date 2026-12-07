@@ -72,6 +72,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-capture-observation.mjs';
+import { installRound5BootObserver, assessRound5Boot } from './round5-boot-observation.mjs';
 import { witnessedCameraContinue, witnessedBetweenResume, witnessedDisabledOptions } from './round5-checkpoint-witness.mjs';
 import { installVrLegibilityObserver, loadPublicVrThresholds, captureVrLegibility } from './vr-legibility-observation.mjs';
 
@@ -304,7 +305,11 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
     await route.continue();
   });
   if (journey === 'quest2-legibility' || vrSmoke) await context.addInitScript(installVrLegibilityObserver);
-  if (vrSmoke) await context.addInitScript({ content: `window.__captureVrSmokeFrame = ${captureVrSmokeFrame.toString()};` });
+  if (vrSmoke) {
+    // Installed before navigation: readiness waits cannot erase an earlier stock-menu frame.
+    await context.addInitScript(installRound5BootObserver);
+    await context.addInitScript({ content: `window.__captureVrSmokeFrame = ${captureVrSmokeFrame.toString()};` });
+  }
   if (round5CaptureObservation && journey !== 'quest2-legibility') {
     await context.addInitScript(installRound5CanvasObserver);
     await context.addInitScript(() => addEventListener('DOMContentLoaded', () => {
@@ -1568,7 +1573,22 @@ async function round5FirstVertical(J) {
   const cameraOnly = J.j === 'round5-camera', settingsOnly = J.j === 'round5-settings-version', accountOnly = J.j === 'round5-account-capture', startupOnly = J.j === 'round5-startup';
   const { page, ev, sleep } = J, vrMode = !cameraOnly && round5Mode === 'vr';
   const prefix = cameraOnly ? 'round5-camera' : settingsOnly ? `round5-settings-version-${round5Mode}` : accountOnly ? `round5-account-${accountCapture.tier}-${round5Mode}` : `${startupOnly ? 'round5-startup' : 'round5'}-${round5Mode}-${round5PlayMode}-${round5Input}`;
-  let cameraLaunch = null;
+  let cameraLaunch = null, bootSaved = false;
+  const saveBoot = async () => {
+    const observation = await ev(() => {
+      const o = window.__round5Boot; if (!o) return null;
+      o.stop(); const { stop, ...data } = o; return data;
+    });
+    const verdict = assessRound5Boot(observation);
+    const images = (observation?.images ?? []).map((image, index) => {
+      const file = `${prefix}-boot-${index + 1}-${image.reason}.png`;
+      if (image.png.startsWith('data:image/png;base64,')) writeFileSync(path.join(outDir, file), Buffer.from(image.png.split(',')[1], 'base64'));
+      return { frame: image.frame, ms: image.ms, reason: image.reason, file };
+    });
+    writeFileSync(path.join(outDir, `${prefix}-boot.json`), JSON.stringify({ ...observation, images, verdict }, null, 2));
+    bootSaved = true;
+    return verdict;
+  };
   const inputs = [], inputAttempts = [], probes = [], popupChecks = [];
   let world = null;
   const route = (id, timeout = 20000) => until(page, (wanted) => window.__integration?.round5.route === wanted && !window.__integration.menu.moving, id, timeout);
@@ -1797,6 +1817,13 @@ async function round5FirstVertical(J) {
     });
     const response = await page.goto(url, { waitUntil: 'load', timeout: 90000 });
     must(`${J.j} actual built page initializes at Setup`, response?.ok() === true && await until(page, () => Boolean(window.__integration?.round5?.kit && window.__integration.game.graph), null, 90000) && await route('setup'));
+    if (vrSmoke) {
+      // Collection already began before navigation; allow the real kit its first render,
+      // without discarding any native frames that preceded it.
+      await until(page, () => window.__round5Boot?.frames.some(row => row.kit && row.canvasVisible && row.route === 'setup'), null, 10000);
+      const boot = await saveBoot();
+      must(`${J.j} first rendered frames contain no legacy canvas or DOM UI`, boot.pass, boot.problems.join('; '));
+    }
     const initial = await probe('initial');
     must(`${J.j} fresh actual guest, no pre-Home calibration or fabricated readiness`, initial.guest && initial.mode === 'menu' && !initial.camera.session && initial.session !== 'calibrating');
     buildInfo ??= await ev(() => window.__integration.build);
@@ -2341,6 +2368,9 @@ async function round5FirstVertical(J) {
     await sameWorld('final Home'); await snapshot('home-return');
     noErrors(J, 'final');
   } finally {
+    if (vrSmoke && !bootSaved) await saveBoot().catch(error => {
+      writeFileSync(path.join(outDir, `${prefix}-boot-error.json`), JSON.stringify({ error: String(error), pass: false }));
+    });
     await probe('final-or-failure').catch(() => {});
     if (vrMode) await trigger(0).catch(() => {});
     if (vrSmoke) {
