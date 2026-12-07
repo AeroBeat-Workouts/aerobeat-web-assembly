@@ -7,11 +7,9 @@ import bpy
 from mathutils import Vector, Matrix
 
 
-def main():
-    source, output, reuse = map(Path, sys.argv[sys.argv.index('--')+1:])
+def load_raw(source, reuse):
     if not source.is_file() or not reuse.is_file():
         raise FileNotFoundError('Existing raw PLY and R5 review helper required')
-    output.mkdir(parents=True, exist_ok=False)
     spec = importlib.util.spec_from_file_location('r5_review', reuse)
     old = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(old)
@@ -36,14 +34,20 @@ def main():
     mat.name = 'Neutral gray clay — no maps'
     mat.diffuse_color = (.45,.45,.45,1)
     mat.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value = (.45,.45,.45,1)
+    return old, scene, obj, raw, scale
+
+
+def render_four(scene, output):
     # Existing R6 canonical four cameras and area lighting, not inferred from this mesh.
     target = Vector((0,1.70,0))
     up = Vector((0,1,0))
+    created = []
     for name, loc, energy in [('key',(-4,6,-5),1250),('fill',(5,4,-2),750),('rim',(1,5,5),1000)]:
         data = bpy.data.lights.new(name,'AREA')
         data.energy, data.shape, data.size = energy, 'DISK', 5
         light = bpy.data.objects.new(name,data)
         scene.collection.objects.link(light)
+        created.append(light)
         light.location = loc
         light.rotation_euler = (target-light.location).to_track_quat('-Z','Y').to_euler()
     data = bpy.data.cameras.new('Canonical neutral raw review')
@@ -60,6 +64,16 @@ def main():
         camera.rotation_euler = Matrix((right,image_up,-forward)).transposed().to_euler()
         scene.render.filepath = str(output/(name+'.png'))
         bpy.ops.render.render(write_still=True)
+    for item in [camera, *created]:
+        bpy.data.objects.remove(item, do_unlink=True)
+    return views
+
+
+def main():
+    source, output, reuse = map(Path, sys.argv[sys.argv.index('--')+1:])
+    output.mkdir(parents=True, exist_ok=False)
+    old, scene, obj, raw, scale = load_raw(source, reuse)
+    views = render_four(scene, output)
     report = dict(source=str(source), raw_bounds=raw, canonical_bounds=old.bounds(obj),
                   vertices=len(obj.data.vertices), faces=len(obj.data.polygons),
                   raw_up='+Z', raw_front='-Y', canonical_up='+Y', canonical_front='-Z',

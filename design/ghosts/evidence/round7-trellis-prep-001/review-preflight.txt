@@ -1,0 +1,9 @@
+dgx-spark-b
+2026-12-06T20:54:05-05:00
+               total        used        free      shared  buff/cache   available
+Mem:     130663165952  7091941376 86335143936     4026368 39017357312 123571224576
+Swap:    17179865088  2114420736 15065444352
+pid, process_name, used_gpu_memory [MiB]
+    PID    PPID COMMAND
+3cd38b1d1a0c5d27a2b5e20e1d0cf3f85123f6df77bb8b69c83ffd28c03c4eed  /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trellis-geometry-001/master.ply
+162b3af4d31fa1f1cc4da88c2646c354c304b4319b62cf4f9eda6705f8671606  /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/ghosts-r7-trellis-review.py

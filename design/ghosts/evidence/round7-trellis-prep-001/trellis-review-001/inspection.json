@@ -1,0 +1,76 @@
+{
+  "source": "/w/ghosts-r7-reference-001/trellis-geometry-001/master.ply",
+  "raw_bounds": [
+    [
+      -0.49990740418434143,
+      -0.09000065922737122,
+      -0.5000004172325134
+    ],
+    [
+      0.49935102462768555,
+      0.08645623922348022,
+      0.4999641180038452
+    ]
+  ],
+  "canonical_bounds": [
+    [
+      -1.7087925672531128,
+      0.0,
+      -0.3017520010471344
+    ],
+    [
+      1.7087925672531128,
+      3.4200000762939453,
+      0.3017520010471344
+    ]
+  ],
+  "vertices": 1091164,
+  "faces": 2183112,
+  "raw_up": "+Z",
+  "raw_front": "-Y",
+  "canonical_up": "+Y",
+  "canonical_front": "-Z",
+  "rotation": "(-x,z,y)",
+  "uniform_scale": 3.420121293793309,
+  "canonical_floor": 0.0,
+  "cameras": [
+    [
+      "front",
+      [
+        0,
+        1.7,
+        -8
+      ]
+    ],
+    [
+      "side",
+      [
+        8,
+        1.7,
+        0
+      ]
+    ],
+    [
+      "back",
+      [
+        0,
+        1.7,
+        8
+      ]
+    ],
+    [
+      "threequarter",
+      [
+        5.7,
+        1.9,
+        -5.7
+      ]
+    ]
+  ],
+  "ortho_scale": 4.15,
+  "samples": 12,
+  "raw_master_changed": false,
+  "anatomy_edited": false,
+  "rigged": false,
+  "textured": false
+}

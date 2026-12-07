@@ -4,7 +4,17 @@ Approved by Derrick at 07:57 December 6, relayed by C4. Owner: Task Lead pico/se
 
 Owning worktree: `/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate`. Keep the detached HEAD and push `HEAD:ghosts-xke31-ingame-review`; do not switch branches. Preserve unrelated dirty work.
 
-## Current continuation — front-fit Blender model, then true turnaround (C4 approved19:55)
+## Current continuation — retopologize the selected TRELLIS body, replace hands, then rig (C4 approved21:00)
+
+C4 selected the continuous TRELLIS body after seeing four actual raw-mesh views: “Take it forward: retopologize it into a clean, watertight mesh at the budgeted triangle counts, replace its hands with proper modelled open T-pose hands, then rig it on the R6 31-joint skeleton. Park the procedural Boolean fix unless the TRELLIS path fails. Send me the four views after the retopo and hands are done.” This is technical direction, not final art approval or a score waiver.
+
+Worker9f owns the small Blender retopology helper: raw master stays unchanged; high body target120,000 and low body5,000 reserve space within final<6,000 for proper hands. Reuse existing R5 geometry helpers, never its old20-joint build. Actual closed-surface counts and eight high/low views must validate the result. Canonical high-body.ply, low-body.ply and geometry.json go to worker a835, who owns modelled flat open hands and proper R6 31-joint integration. Do not rotate or normalize these canonical handoff meshes a second time. No native load before source checkpoint, fresh admission and separate GO; serialize calls on standing B14933.
+
+The next C4 screenshot milestone is four actual views AFTER retopology and proper hands. Only then qualify the rig, bone-rotation-only Flow/Boxing and four production views before unchanged original-B scores. Preserve all38 required rows/evidence levels/0.90 targets, approved012, old/default/playable/private data. No new image generation or publication is authorized.
+
+At21:05 C4 also requested cleanup of owned superseded trial outputs, preserving references/final candidates/plan-cited files. Pico work volume measured9,460,092,928bytes free; root328GB free. Reviewed cleanup dry-run is running; no deletion or reclaimed-space claim yet. Preserve .plans/.beads and live work.
+
+## Earlier continuation — front-fit Blender model, then true turnaround (C4 approved19:55)
 
 The first approved012-conditioned side edit014 also failed its projection: headleft, torsofront-three-quarter, arms spread across the image rather than overlapping end-on. The Lead opened the actual1536²PNG at19:52 and read the actual source/prompt manifest and all31 final cleanup lines. Source012ab550a19 is correct; outputf82d59c3 is not a side reference or an approved3Q substitute. Onecall133.53sec/exit0; physicalcleanup19:52:46 unitinactive/MainPID0/success,1346304/1346305 and cgroup absent, GPUcomputeempty115GiB. No back/3Q or retry followed. The completed diagnosis is `trial-014-approved-body-views/side/diagnostic.md`; model composition failed despite correct routing, and no deterministic full-body camera rotation has been demonstrated with this image-edit recipe.
 
@@ -12,7 +22,7 @@ C4 explicitly approved the simpler route at19:55: fit a Blender model to approve
 
 The small R7 builder now implements the front-fit route: exact012front required, no faked other references, four actual mesh-camera views, front overlay and high/low hand closeups. Known012 ratios calibrate arm/torso/thigh/calf volumes. .8 owns model+hands; kgjil records the stopped image-view attempt and its approved replacement. The first actual calls exposed two executable/source defects, diagnosed below; no image acceptance exists yet. No poses/GLBexports/scores before four-neutral-view inspection. Website012 approval text is live; QA7792926 passes, and the Lead opened actual desktop/mobile captures and read actual result/cleanup.012images/history remain intact; no failed013was uploaded.
 
-### Current execution20:37 — actual turnaround rejected; diagnose the failed stage
+### Earlier execution20:37 — actual turnaround rejected; first bad stage later isolated
 
 Neutral003 completed in30.044sec and produced all17 actual images plus the editable blend. The Lead opened the four high body views, low front, high/low left hand closeups, front overlay and approved012; worker a835 inspected all17. The draft FAILS: primitive shoulder/pec/hip/wrist seams, attached round volumes and a catastrophically spiked low body/hands. Actual build metadata reports3components/1021nonmanifold edges and low8512triangles, above the strict6000 ceiling. These are model failures, not successful acceptance from exit0 or normalized weights. No posing, scoring, export or publication. C4 received allfour actual neutral screenshots and the explicit rejection in milestoneb8a7e99b.
 

@@ -1,0 +1,10 @@
+2026-12-06T20:54:34-05:00
+RuntimeMaxUSec=infinity
+MainPID=0
+ControlGroup=
+EffectiveCPUs=
+MemoryMax=infinity
+MemorySwapMax=infinity
+CPUAffinity=
+ActiveState=inactive
+
