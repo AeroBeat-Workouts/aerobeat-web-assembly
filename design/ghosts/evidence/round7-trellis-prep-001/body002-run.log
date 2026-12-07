@@ -1,0 +1,76 @@
+test "$(date +%s)" -lt "$(date -d "2026-12-06T21:39:30-05:00" +%s)" || exit 2
+python3 - <<'PYOBS' &
+import os,json,subprocess,time
+from pathlib import Path
+end=time.monotonic()+90
+seen=False
+out=Path('/home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trellis-body-002-live.jsonl')
+with out.open('x') as f:
+ while time.monotonic()<end:
+  q=subprocess.run(['docker','inspect','aerobeat-r7-trellis-body-002'],capture_output=True,text=True)
+  if q.returncode:
+   if seen: break
+   time.sleep(.1);continue
+  d=json.loads(q.stdout)[0];pid=d['State']['Pid']
+  if not pid:time.sleep(.1);continue
+  seen=True
+  try:
+   cg=Path(f'/proc/{pid}/cgroup').read_text();cgpath=cg.strip().split(':')[-1]
+   native=subprocess.check_output(['systemctl','--user','show','aerobeat-r7-trellis-body-002.service','-p','ActiveState','-p','MainPID','-p','ControlGroup','-p','MemoryMax','-p','MemorySwapMax','-p','EffectiveCPUs','-p','CPUAffinity','-p','RuntimeMaxUSec'],text=True)
+   procs=[int(x) for x in Path('/sys/fs/cgroup'+cgpath+'/cgroup.procs').read_text().split()]
+   rows=[]
+   for p in procs:
+    for t in Path(f'/proc/{p}/task').iterdir():
+     try: rows.append(dict(pid=p,tid=int(t.name),affinity=sorted(os.sched_getaffinity(int(t.name)))))
+     except ProcessLookupError:pass
+   flags={k:d['HostConfig'][k] for k in ['Memory','MemorySwap','CpusetCpus','NetworkMode','DeviceRequests']}
+   snapshot=dict(time=time.time(),containerId=d['Id'],pid=pid,cgroup=cg,native=native,docker=flags,threads=rows,allWithin0to7=bool(rows) and all(set(r['affinity'])<=set(range(8)) for r in rows))
+   f.write(json.dumps(snapshot)+'\n');f.flush()
+  except (FileNotFoundError,ProcessLookupError):pass
+  time.sleep(1)
+PYOBS
+observer=$!
+systemd-run --user --pipe --wait --unit=aerobeat-r7-trellis-body-002 \
+ -p AllowedCPUs=0-7 -p CPUAffinity=0-7 -p MemoryMax=32G -p MemorySwapMax=0 \
+ -p KillMode=control-group -p TimeoutStopSec=20s -p RuntimeMaxSec=300s \
+ /usr/bin/python3 /home/derrick/aerobeat-asset-pilot/ghosts-r5-001/ghosts-r5-run-stage.py \
+ --log /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trellis-body-002-memory.jsonl \
+ --timeout 270 --container aerobeat-r7-trellis-body-002 -- \
+ docker run --rm --pull=never --network=none --name aerobeat-r7-trellis-body-002 \
+ --memory=32g --memory-swap=32g --cpuset-cpus=0-7 \
+ -e OMP_NUM_THREADS=4 -e OPENBLAS_NUM_THREADS=4 -e MKL_NUM_THREADS=4 \
+ -v /home/derrick/aerobeat-asset-pilot:/w -w /w \
+ sha256:828c4b3a2cf44c99f149863c6b3ad9aac1ec4386d0ae03fb9a16fcab329ae555 \
+ blender -b -t 4 --python-exit-code 1 --python /w/ghosts-r7-reference-001/ghosts-r7-trellis-body.py -- \
+ /w/ghosts-r7-reference-001/trellis-geometry-001/master.ply \
+ /w/ghosts-r7-reference-001/trellis-body-002 \
+ /w/ghosts-r5-001/ghosts-r5-rig-blender.py \
+ /w/ghosts-r7-reference-001/rig-stage-005.py
+
+rc=$?
+wait "$observer"
+exit "$rc"
+
+Running as unit: aerobeat-r7-trellis-body-002.service; invocation ID: bbaeff205e6a4d3888b0d023203c83f7
+raw_before_operations {"vertices": 1091164, "triangles": 2183112, "boundaryEdges": 18872, "nonmanifoldEdges": 35742, "degenerateFaces": 0, "inconsistentWindingEdges": 539285, "connectedComponents": 225, "maxInfluences": 0, "unweightedVertices": 1091164, "maxWeightSumError": 1, "usedBones": [], "bounds": [[-1.7087925672531128, 0.0, -0.3017520010471344], [1.7087925672531128, 3.4200000762939453, 0.3017520010471344]], "eulerCharacteristic": -1139, "genus": null}
+after_native_reconstruction_cleanup {"vertices": 219669, "triangles": 439828, "boundaryEdges": 0, "nonmanifoldEdges": 181, "degenerateFaces": 0, "inconsistentWindingEdges": 0, "connectedComponents": 1, "maxInfluences": 0, "unweightedVertices": 219669, "maxWeightSumError": 1, "usedBones": [], "bounds": [[-1.7077208757400513, 1.5288591384887695e-05, -0.3010847568511963], [1.707916259765625, 3.4199512004852295, 0.301375150680542]], "eulerCharacteristic": -64, "genus": null}
+Blender 4.0.2
+PLY import of 'master.ply' took 272.1 ms
+
+Blender quit
+Traceback (most recent call last):
+  File "/w/ghosts-r7-reference-001/ghosts-r7-trellis-body.py", line 102, in <module>
+    main()
+  File "/w/ghosts-r7-reference-001/ghosts-r7-trellis-body.py", line 58, in main
+    require_closed(record('after_native_reconstruction_cleanup',high))
+  File "/w/ghosts-r7-reference-001/ghosts-r7-trellis-body.py", line 19, in require_closed
+    raise ValueError('Invalid derived body surface; stop without fallback')
+ValueError: Invalid derived body surface; stop without fallback
+
+Error: script failed, file: '/w/ghosts-r7-reference-001/ghosts-r7-trellis-body.py', exiting.
+Finished with result: exit-code
+Main processes terminated with: code=exited/status=1
+Service runtime: 22.028s
+CPU time consumed: 45ms
+Memory peak: 17.0M
+Memory swap peak: 0B

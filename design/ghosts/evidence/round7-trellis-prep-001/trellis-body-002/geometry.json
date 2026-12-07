@@ -1,0 +1,91 @@
+{
+  "raw_bounds": [
+    [
+      -0.49990740418434143,
+      -0.09000065922737122,
+      -0.5000004172325134
+    ],
+    [
+      0.49935102462768555,
+      0.08645623922348022,
+      0.4999641180038452
+    ]
+  ],
+  "uniform_scale": 3.420121293793309,
+  "canonical_floor": 0,
+  "canonical_height": 3.42,
+  "canonical_up": "+Y",
+  "canonical_front": "-Z",
+  "rotation": "(-x,z,y)",
+  "raw_master_changed": false,
+  "rigged": false,
+  "existing_hands_qualified": false,
+  "stages": {
+    "raw_before_operations": {
+      "vertices": 1091164,
+      "triangles": 2183112,
+      "boundaryEdges": 18872,
+      "nonmanifoldEdges": 35742,
+      "degenerateFaces": 0,
+      "inconsistentWindingEdges": 539285,
+      "connectedComponents": 225,
+      "maxInfluences": 0,
+      "unweightedVertices": 1091164,
+      "maxWeightSumError": 1,
+      "usedBones": [],
+      "bounds": [
+        [
+          -1.7087925672531128,
+          0.0,
+          -0.3017520010471344
+        ],
+        [
+          1.7087925672531128,
+          3.4200000762939453,
+          0.3017520010471344
+        ]
+      ],
+      "eulerCharacteristic": -1139,
+      "genus": null
+    },
+    "after_native_reconstruction_cleanup": {
+      "vertices": 219669,
+      "triangles": 439828,
+      "boundaryEdges": 0,
+      "nonmanifoldEdges": 181,
+      "degenerateFaces": 0,
+      "inconsistentWindingEdges": 0,
+      "connectedComponents": 1,
+      "maxInfluences": 0,
+      "unweightedVertices": 219669,
+      "maxWeightSumError": 1,
+      "usedBones": [],
+      "bounds": [
+        [
+          -1.7077208757400513,
+          1.5288591384887695e-05,
+          -0.3010847568511963
+        ],
+        [
+          1.707916259765625,
+          3.4199512004852295,
+          0.301375150680542
+        ]
+      ],
+      "eulerCharacteristic": -64,
+      "genus": null
+    }
+  },
+  "reconstruction_pre_cleanup": {
+    "before_vertices": 1091164,
+    "before_faces": 2183112,
+    "after_vertices": 1090903,
+    "after_faces": 2183056
+  },
+  "reconstruction_cleanup": {
+    "before_vertices": 219670,
+    "before_faces": 219916,
+    "after_vertices": 219669,
+    "after_faces": 219916
+  }
+}

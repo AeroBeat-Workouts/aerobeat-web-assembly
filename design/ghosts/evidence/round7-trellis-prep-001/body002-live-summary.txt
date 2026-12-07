@@ -1,0 +1,14 @@
+REAL newline JSONL snapshots 22 modelPID 1460827 container 44312930b1231faa173a366deb42fefd23fd4faf8aa0ff7251ebbfdc4b6e9c79 maxThreads 19 ALLthreads0to7=True Docker32GiBnoswapCPUonly=True
+RuntimeMaxUSec=5min
+MainPID=1460756
+ControlGroup=/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-body-002.service
+EffectiveCPUs=0-7
+MemoryMax=34359738368
+MemorySwapMax=0
+CPUAffinity=0-7
+ActiveState=active
+
+actual Docker cgroup absent: True
+actual captured PIDs absent: {1460827: True, 1460756: True}
+owned watchdogs: []
+memorySamples 11 lastElapsed 20.0 peakHostGiB 8.35367202758789 minAvailableGiB 113.33588409423828 swapDelta 0
