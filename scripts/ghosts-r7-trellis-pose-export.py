@@ -1,5 +1,6 @@
 """Later-only TRELLIS pose/export adapter: consume NEW validated rigged.blend.
 Never build a body/rig, reskin, patch an old GLB, or run a source module's stages.
+Opt-in --low-elbow-024 only widens the existing saved LOW elbow weight lobe.
 Diagnostic Blender ORTHO768 views are NOT production-renderer/scoring proof.
 """
 import argparse
@@ -75,6 +76,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--input',type=Path);parser.add_argument('--out',type=Path)
     parser.add_argument('--self-check',action='store_true')
+    parser.add_argument('--low-elbow-024',action='store_true',help='Saved rig only: widen LOW elbow helper half-lobe .14 to .24; preserve HIGH/rest/geometry/006 poses')
     args=parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else None)
     existing=module(ROOT/'scripts/ghosts-r7-reference-blender.py','r7_pose_reuse')
     lib=existing.rig_module()
@@ -95,6 +97,30 @@ def main():
     original={n:body_state(obj) for n,obj in meshes.items()}
     rig.animation_data_clear();lib.reset_pose(rig)
     contract=actual_contract(rig,lib)
+    elbow_report=None
+    if args.low_elbow_024:
+        correction=module(ROOT/'scripts/ghosts-r7-trellis-hands-rig.py','r7_low_elbow')
+        rest={b['name']:b for b in contract['bones']};obj=meshes['low']
+        groups={g.name:g for g in obj.vertex_groups};by_index={g.index:g.name for g in obj.vertex_groups}
+        eligible=set();changed=0
+        for v in obj.data.vertices:
+            old={by_index[g.group]:g.weight for g in v.groups}
+            new=correction.low_elbow_weights(tuple(v.co),old,rest)
+            if new is None:continue
+            eligible.add(v.index)
+            if new==old:continue
+            for g in list(v.groups):obj.vertex_groups[g.group].remove([v.index])
+            for name,w in new.items():groups[name].add([v.index],w,'REPLACE')
+            changed+=1
+        corrected={n:body_state(obj) for n,obj in meshes.items()}
+        if original['high']!=corrected['high'] or original['low'][:3]!=corrected['low'][:3] or any(
+                old!=new for i,(old,new) in enumerate(zip(original['low'][3],corrected['low'][3])) if i not in eligible):
+            raise ValueError('LOW-only correction changed HIGH, geometry, group layout or outside-band weights')
+        facts=lib.mesh_summary(meshes['low'])
+        if facts['maxInfluences']>4 or facts['unweightedVertices'] or facts['maxWeightSumError']>1e-5:
+            raise ValueError('LOW elbow correction violates existing skin limits')
+        elbow_report={'halfWidth':.24,'eligibleVertices':len(eligible),'changedVertices':changed,'weights':facts}
+        original=corrected
     for action in list(bpy.data.actions):
         if action.name in ('Flow','Boxing'):bpy.data.actions.remove(action)
     namespace={'riglib':lib,'bpy':bpy,'Vector':Vector,'Quaternion':Quaternion,'math':math}
@@ -112,6 +138,7 @@ def main():
     report={'source':str(args.input),'targets':namespace['TARGETS'],'images':[],
             'diagnosticCamera':'Blender 768x768 ORTHO4.15; NOT production 1024 perspective FOV30',
             'productionRendererScoring':'NOT RUN','root_translation':{}}
+    if elbow_report is not None:report['lowElbowCorrection']=elbow_report
     for pose in ('Neutral','Flow','Boxing'):
         rig.location=(0,0,0);lib.reset_pose(rig)
         if pose!='Neutral':lib.apply_pose(rig,pose)

@@ -292,6 +292,37 @@ def distal_weights(p,weights,rest):
     return {n:w/total for w,n in kept}
 
 
+def low_elbow_weights(p,weights,rest):
+    """ONE LOW-only .24 half-lobe; caller owns LOD selection. None outside.
+
+    Rescale the existing upper/forearm split, never rebind or rerun heat.
+    Pure-helper inputs have no surviving split: use the original R6 field
+    distribution (including the existing distal pass) for that tiny remainder.
+    """
+    axis=abs(p[0]);side='Left' if p[0]>0 else 'Right'
+    if not (.64<axis<1.12 and abs(p[1]-2.62)<.30 and abs(p[2])<.4):return None
+    names=[side+n for n in ('Arm','ArmTwist','Elbow','ForeArm','ForeArmTwist')]
+    if any(w>1e-8 and n not in names for n,w in weights.items()):
+        raise ValueError('LOW elbow band must contain only its existing side family')
+    total=sum(weights.get(n,0) for n in names)
+    if total<=0:raise ValueError('Empty LOW elbow family')
+    helper=smooth((axis-.64)/.24) if axis<=.88 else 1-smooth((axis-.88)/.24)
+    active=names[:2] if axis<=.88 else names[3:]
+    split=sum(weights.get(n,0) for n in active)
+    if split>0:ratio={n:weights.get(n,0)/split for n in active}
+    elif axis<=.88:
+        upper=smooth((axis-.34)/.54);ratio=dict(zip(active,(1-upper,upper)))
+    else:
+        ratio=distal_weights(p,{side+'ForeArm':1.},rest)
+        ratio={n:ratio.get(n,0) for n in active}
+        mass=sum(ratio.values());ratio={n:w/mass for n,w in ratio.items()}
+    result={names[2]:total*helper}
+    result.update({n:total*(1-helper)*ratio[n] for n in active})
+    kept=sorted(((w,n) for n,w in result.items() if w>1e-8),reverse=True)[:4]
+    mass=sum(w for w,n in kept)
+    return {n:w/mass for w,n in kept}
+
+
 def hands_input_metadata(path):
     if path.suffix!='.blend' or not path.is_file() or not path.stat().st_size:
         raise ValueError('Actual saved hands.blend required')
