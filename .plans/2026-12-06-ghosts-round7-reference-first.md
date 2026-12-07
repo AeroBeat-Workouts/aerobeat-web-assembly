@@ -4,7 +4,21 @@ Approved by Derrick at 07:57 December 6, relayed by C4. Owner: Task Lead pico/se
 
 Owning worktree: `/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate`. Keep the detached HEAD and push `HEAD:ghosts-xke31-ingame-review`; do not switch branches. Preserve unrelated dirty work.
 
-## Current continuation — NEW December7 11:29 bone-posing pass
+## Current continuation — December7 16:37 hands-only critic loop
+
+C4 relayed Derrick's approval at16:37 and reopened this Lead's native goal119. New execution Bead: `aerobeat-web-assembly-yddvd.13`; the prior finite `.12`/score003 remain closed and unchanged. Owner/Coordinator/worktree/review branches remain as above.
+
+**Outcome:** correct the misoriented Flow palms/up-pointing fingers and angular Boxing loops, using visible conceptB hands as the target. Render both hands in Flow/Boxing at HIGH/LOW from front, side and top beside untouched B hand crops. B supplies a front reference only: do not invent side/top ground truth or claim hidden-contact matching. Close-up cameras/crops are diagnostic only; the production/scoring camera is unchanged.
+
+**Order:** fix wrist/forearm bone rotation first; change grip/fist hand morphs only where necessary for finger length, curl, thumb placement and handle wrap. Preserve body/base neutral geometry, topology,31-joint rig/32 palette, rest, weights, all non-hand pose choices, original references/masks/camera and38/266 definitions/0.90 targets. No new joints, reweighting, body/foot/head fitting, UI design, equipment/mask substitution, publication or default change.
+
+**Loop:** use existing003 native source/pair as baseline. After each genuine hand pass, render original close-ups and launch2–3 NEW independent critic children. Each must open the actual candidate and reference crops, identify concrete mismatches, distinguish visible reference from inferred anatomy, and give match/not-yet without seeing other critics. Repair the substantive common findings and repeat. Do not use whole-body scores to tune the hands. After critics agree there is no meaningful hand improvement, validate the actual production build/hand views and full multiviews, then run ONE unchanged four-case score and send C4 close-ups/four original overlays/exact results, then STOP.
+
+**Ownership and controls:** implementation/diagnostic rendering uses a bounded ordinary worker; fresh critics never edit source. Parent owns integration, plan/Beads/checkpoints, actual view review and final C4 report. Reuse B/C claims14933/f549 and existing CPU0–7/no-swap limits/actual all-thread sampling/physical-return procedure; B32GiB/270s watchdog/300s service and GPU hidden, C8GiB/software browser/180s. Fresh registry+SSH admission per workload; no overlapping B/C workload; protect foreignbsgen CPUs8–15. Daily window08–23ET remains. Checkpoint this new scope before consequential source edits. Commit/push intended source/results/docs on existing detached review branches. Original whole-model bone-only acceptance still cannot pass unqualified with static hand morphs.
+
+Next: claim `.13`, checkpoint this scope, build baseline close-up evidence and correct wrist orientation; no scoring until critic consensus. Update root/source/result READMEs at the final handoff.
+
+## Historical continuation — December7 11:29 bone-posing pass
 
 Derrick said “much closer now; use the bones to get it into position to match,” relayed by C4 and recorded in active goal111. This is a NEW approved single pass after completed002, not permission to repeat last night's work. Lead owns `aerobeat-web-assembly-yddvd.12`. Use the current body/hands/proper31 rig and existing LOW.24 weights. Make ONE rotation-only pose003 addressing hand/grip outlines, feet/head and elbow/knee alignment from the actual SCORE002 overlays. Preserve geometry, rest, weights, camera, reference/masks, all original38/266 metadata values and0.90 targets. Then inspect actual production multiviews, run ONE unchanged comparison, send C4 all four original overlays and STOP for Derrick's decision. Document and push the result; no publication/default switch.
 
