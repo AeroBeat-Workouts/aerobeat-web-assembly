@@ -3512,7 +3512,11 @@ async function checkUnder13Accounts() {
   const permRows = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && /^u13-perm-/.test(i.key ?? '')).map(i => ({ key: i.key, target: Boolean(i.target) })));
   ok(permRows.length > 0 && permRows.every(r => !r.target) && await perm('voice') === false, `permission rows are read-only (no in-app toggles): ${JSON.stringify(permRows)}`);
   const opened = await page.evaluate(() => window.__mlOpenedIssues.length);
+  const kaiTab = page.context().waitForEvent('page', { timeout: 5000 }).catch(() => null);
   await click('u13-kai-link'); await settle();
+  // The real window.open focuses the new tab; close it and refocus so later fullscreen requests are allowed.
+  const kaiPage = await kaiTab; if (kaiPage) await kaiPage.close().catch(() => {});
+  await page.bringToFront();
   ok(await page.evaluate(n => window.__mlOpenedIssues.slice(n).some(o => o.url.includes('family.k-id.com') && o.target === '_blank'), opened) && await screen() === 'u13-parent-dashboard',
     'Change in Kai Family Connect opens the external portal (mock URL, new tab); AeroBeat stays on the dashboard');
   // Kai Family Connect itself is external; Demo stands in for the parent's change there.
