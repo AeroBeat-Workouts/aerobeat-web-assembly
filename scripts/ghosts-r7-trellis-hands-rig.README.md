@@ -1,5 +1,9 @@
 # TRELLIS hand replacement and later R6 rig integration (.8)
 
+## Actual first call completed — this GO is consumed
+
+ONE actual hands-neutral call exited0 in40.037sec, physical cleanup22:38:08ET on2026-12-06. High111780tri/low5442tri, one closed manifold component/LOD, zero maps; all16actual views inspected. **Art is NOT qualified:** angular palms/fingertips, high-wrist fan pinching and washed-out diagnostic shading remain. Full results/resource proof/defects: `design/ghosts/evidence/round7-blender-001/trellis-hands-neutral-001/README.md`. No retry/fix/rig/pose/export followed. The templates below record the first-call layout, not fresh execution authority. Parent must inspect/send the four requested views before any later approved rig work.
+
 The unexecuted procedural Boolean prototype is discarded. Its builder/launcher/laneREADME are restored exactly to847da6fc. Actual003/raw diagnoses remain untouched; no procedural004 call.
 
 ## Canonical .9 handoff
@@ -18,7 +22,7 @@ Actual body003 is high59993vertices/119998triangles and low2494vertices/5000tria
 
 `scripts/ghosts-r7-trellis-hands-rig.py` removes all geometry distal to the selected wrist planes, builds shared-root flat palm/four straight adjacent fingers/relaxed thumb, then bridges each surviving wrist loop. Palms lieXZ/normal−Y; no extra finger bones. Proximal body vertices are not refit, remeshed or normalized. Body materials are cleared for zero-map clay review.
 
-The actual pure-Python generator creates398triangles per unattached hand and one16-edge wrist opening, without extra boundary/nonmanifold edge incidence in its source check. Wrist bridges also consume triangles. Native cut/bridge geometry, intersections, actual attached counts and art remain UNTESTED. Stop on invalid attachment or final low>=6000. Counts are not an art PASS.
+The actual pure-Python generator creates398triangles per unattached hand and one16-edge wrist opening, without extra boundary/nonmanifold edge incidence in its source check. Wrist bridges also consume triangles. First native cut/bridge and attached counts PASS the reported topology/budgets; art is NOT qualified and triangle self-intersections were not independently exhaustively tested. Stop on invalid attachment or final low>=6000. Counts are not an art PASS.
 
 Default: four body views perLOD, high/low dorsal/palmar hand closeups, `hands.blend`, source and `result.json`. Camera positions/768²/ORTHO4.15 unchanged; no unregistered overlay. These actual hand/body views precede rigging.
 
@@ -37,7 +41,7 @@ python3 -B scripts/ghosts-r7-trellis-hands-rig.py --check-inputs \
   --right-cut-x "$RIGHT_WRIST_X" --out "$FRESH_HANDS_OUTPUT"
 ```
 
-The later native call uses those arguments without `--check-inputs`. Parent raised the hand-review render to64 CPU samples because the actual12-sample body003 views are visibly grainy; geometry and cameras are unchanged. This improves inspection, not model or scoring acceptance. Current prep authorizes no remote staging, Blender/model/native/GPU load. Actual body003 `--check-inputs` PASS with measured cuts: sourceOnly=true/bpyLoaded=false. This file/metadata check is separate from actual PLY cross-section measurements and is NOT a native attachment/art pass.
+The later native call uses those arguments without `--check-inputs`. Parent raised the hand-review render to64 CPU samples because the actual12-sample body003 views are visibly grainy; geometry and cameras are unchanged. This improves inspection, not model or scoring acceptance. The separate first-call GO authorized exactly four-file staging and one bounded CPU hands-neutral run, now completed; it authorizes no further native call or rig/pose/export/GPU work. Actual body003 `--check-inputs` PASS with measured cuts: sourceOnly=true/bpyLoaded=false. This file/metadata check is separate from actual PLY cross-section measurements and is NOT a native attachment/art pass.
 
 ## Minimal future remote layout
 
@@ -54,9 +58,9 @@ Existing remote watchdog remains `/home/derrick/aerobeat-asset-pilot/ghosts-r5-0
 
 ## Measurement dependency BEFORE an actual hand call
 
-Local read-only actual body003 measurement is complete: `LEFT_WRIST_X=1.300137`, `RIGHT_WRIST_X=-1.290137`. Retain Left x<=cut and Right x>=cut. Both LODs have exactly one simple degree2 intersection cycle per side (high78/74edges, low17/16). Cuts sit at measured narrow wrist necks before the distal palm flare/curl branches. Analytical clipping of original actual triangles leaves one component/two wrist boundaries/Euler0/genus0 for both LODs, removing the input genus4 curled-hand handles; this is measurement, NOT native BMesh attachment proof. Full centers/ranges and method: `design/ghosts/evidence/round7-blender-001/wrist-body003/README.md`, actual data `measurement.json`. All8 actual high/low views were inspected. No guessed1.42/raw-view/overlay measurement or model registration was used. Native hands remain unrun pending parent checkpoint/separate GO. Keep --rig OFF; four-view/hand-closeup milestone comes first.
+Local read-only actual body003 measurement is complete: `LEFT_WRIST_X=1.300137`, `RIGHT_WRIST_X=-1.290137`. Retain Left x<=cut and Right x>=cut. Both LODs have exactly one simple degree2 intersection cycle per side (high78/74edges, low17/16). Cuts sit at measured narrow wrist necks before the distal palm flare/curl branches. Analytical clipping of original actual triangles leaves one component/two wrist boundaries/Euler0/genus0 for both LODs, removing the input genus4 curled-hand handles; this is measurement, NOT native BMesh attachment proof. Full centers/ranges and method: `design/ghosts/evidence/round7-blender-001/wrist-body003/README.md`, actual data `measurement.json`. All8 actual high/low views were inspected. No guessed1.42/raw-view/overlay measurement or model registration was used. These exact measurements were used in the one successful actual call; all four native cycle counts agree. Native art residuals are recorded above. Keep --rig OFF; parent four-view/hand-closeup review comes first.
 
-## Future single-shell launch template — NOT RUN
+## Historical single-shell launch template — no rerun authority
 
 Only after successful .9 artifacts, physical cleanup, parent checkpoint and SEPARATE GO. Parent supplies BODY_DIRECTORY, measured LEFT_WRIST_X/RIGHT_WRIST_X and a fresh absolute Unix AEROBEAT_COMPUTE_STOP_AT. This dedicated shell starts the observer alongside the native call, not in a later agent turn. Run it as one managed background job and collect that job. The guard leaves at least360sec for300sec native/270sec watchdog plus cleanup.
 
