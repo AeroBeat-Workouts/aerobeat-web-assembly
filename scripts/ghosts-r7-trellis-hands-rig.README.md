@@ -1,8 +1,30 @@
 # TRELLIS hand replacement and later R6 rig integration (.8)
 
+## Source002 ready — NO native/staging authority
+
+The single approved source correction follows the ACTUAL001 failed-art diagnosis, completed before edits: `design/ghosts/evidence/round7-blender-001/trellis-hands-neutral-001/diagnosis-002.md`.
+
+- Existing hand vertices now form an oval wrist, narrower rounded heel/knuckle arch, blunted tips and a less splayed thumb. Four straight adjacent fingers and the398-triangle/open16-edge hand topology remain.
+- ONE new ring matches every actual cut vertex at0.018distal distance, blending toward an oval, then reuses the existing bridge into the oval hand root at0.050. Retained source-body vertices are NOT moved. No global smoothing/remesh/decimation/refit.
+- Conditional budget projection:112084high/5508low (+304/+66 from001), leaving492low triangles; NOT native results. Actual runtime guards enforce high<=120000/low<6000 and closed topology.
+- Diagnostic review now explicitly sets zero-map gray0.45clay, fresh non-node world.color0.25, Standard/None/exposure−0.7/gamma1/sRGB/no curve mapping/no denoising. Actual configured values print BEFORE rendering and enter result.review.64samples, lights, full-body768²/ORTHO4.15 and512²closeups/camera directions are unchanged. Main renderer453d94aa/scorer/originalB/.90 are untouched.
+
+Actual revised generator/self-check, --help, compile and REALbody003 --check-inputs PASS, sourceOnly=true/bpyLoaded=false. Checks protect the single open wrist/closed interior, one connected disk, finite/nondegenerate faces, four straight separated fingers, blunt caps/thumb and frozen31-joint source contract. Native attachment/002appearance remain UNTESTED; source passes are not art acceptance.
+
+After parent review/checkpoint and a SEPARATE GO with fresh slot/resource checks and NEW absolute deadline ONLY, use NEW remote results parent `/home/derrick/aerobeat-asset-pilot/ghosts-r7-001/trellis-hands-results-002` and unit/container `aerobeat-r7-trellis-hands-neutral-002` (both must be fresh). Keep the same approved immutable CPU image, four-file ROOT layout and RO input/source mounts. Required native+Docker32GiB/noSwap/CPUs0–7/ALL-TID0–7 proof, threads4/env4, runtime300/watch270, same-shell observer BEFORE the call, host headroom guard and complete physical cleanup remain. This is the INNER command for that future bounded wrapper, not permission to execute it:
+
+```sh
+blender -b -t 4 --python-exit-code 1 \
+  --python /repo/scripts/ghosts-r7-trellis-hands-rig.py -- \
+  --body-dir /input --left-cut-x 1.300137 --right-cut-x -1.290137 \
+  --out /results/neutral-002
+```
+
+--rig remains OFF. No remote/staging/native/Docker/model/rig/pose/export/publication/dependency/GPU action was taken for source002. The next actual product call and ALL16 same-view inspections decide quality; no additional source/auditor loop is scheduled.
+
 ## Actual first call completed — this GO is consumed
 
-ONE actual hands-neutral call exited0 in40.037sec, physical cleanup22:38:08ET on2026-12-06. High111780tri/low5442tri, one closed manifold component/LOD, zero maps; all16actual views inspected. **Art is NOT qualified:** angular palms/fingertips, high-wrist fan pinching and washed-out diagnostic shading remain. Full results/resource proof/defects: `design/ghosts/evidence/round7-blender-001/trellis-hands-neutral-001/README.md`. No retry/fix/rig/pose/export followed. The templates below record the first-call layout, not fresh execution authority. Parent must inspect/send the four requested views before any later approved rig work.
+ONE actual hands-neutral call exited0 in40.037sec, physical cleanup22:38:08ET on2026-12-06. High111780tri/low5442tri, one closed manifold component/LOD, zero maps; all16actual views inspected. **Art is NOT qualified:** angular palms/fingertips, high-wrist fan pinching and washed-out diagnostic shading remain. Full results/resource proof/defects: `design/ghosts/evidence/round7-blender-001/trellis-hands-neutral-001/README.md`. No further native/rig/pose/export followed; the separately approved source002 correction above is not a new native run. The templates below record the first-call layout, not fresh execution authority. Parent must inspect/send the four requested views before any later approved rig work.
 
 The unexecuted procedural Boolean prototype is discarded. Its builder/launcher/laneREADME are restored exactly to847da6fc. Actual003/raw diagnoses remain untouched; no procedural004 call.
 
@@ -20,7 +42,7 @@ Actual body003 is high59993vertices/119998triangles and low2494vertices/5000tria
 
 ## Owned helper behavior
 
-`scripts/ghosts-r7-trellis-hands-rig.py` removes all geometry distal to the selected wrist planes, builds shared-root flat palm/four straight adjacent fingers/relaxed thumb, then bridges each surviving wrist loop. Palms lieXZ/normal−Y; no extra finger bones. Proximal body vertices are not refit, remeshed or normalized. Body materials are cleared for zero-map clay review.
+`scripts/ghosts-r7-trellis-hands-rig.py` removes all geometry distal to the selected wrist planes, builds shared-root flat palm/four straight adjacent fingers/relaxed thumb, then bridges each surviving wrist loop. Palms lieXZ/normal−Y; no extra finger bones. Proximal body vertices are not refit, remeshed or normalized. Body material slots are cleared, then explicit zero-map gray clay is assigned for review.
 
 The actual pure-Python generator creates398triangles per unattached hand and one16-edge wrist opening, without extra boundary/nonmanifold edge incidence in its source check. Wrist bridges also consume triangles. First native cut/bridge and attached counts PASS the reported topology/budgets; art is NOT qualified and triangle self-intersections were not independently exhaustively tested. Stop on invalid attachment or final low>=6000. Counts are not an art PASS.
 
