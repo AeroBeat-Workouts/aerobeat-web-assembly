@@ -1,0 +1,146 @@
+{
+  "source": "/w/ghosts-r7-reference-001/trellis-volume-003/canonical-surface.ply",
+  "input_bounds": [
+    [
+      -1.7115000486373901,
+      -0.0035000001080334187,
+      -0.304500013589859
+    ],
+    [
+      1.7115000486373901,
+      3.426500082015991,
+      0.304500013589859
+    ]
+  ],
+  "input_already_canonical": true,
+  "registration_applied": false,
+  "uniform_scale_applied_here": 1.0,
+  "canonical_up": "+Y",
+  "canonical_front": "-Z",
+  "canonical_floor": 0,
+  "canonical_height": 3.42,
+  "raw_master_changed": false,
+  "rigged": false,
+  "existing_hands_qualified": false,
+  "stages": {
+    "canonical_input_before_operations": {
+      "vertices": 250091,
+      "triangles": 500194,
+      "boundaryEdges": 0,
+      "nonmanifoldEdges": 0,
+      "degenerateFaces": 0,
+      "inconsistentWindingEdges": 0,
+      "connectedComponents": 1,
+      "maxInfluences": 0,
+      "unweightedVertices": 250091,
+      "maxWeightSumError": 1,
+      "usedBones": [],
+      "bounds": [
+        [
+          -1.7115000486373901,
+          -0.0035000001080334187,
+          -0.304500013589859
+        ],
+        [
+          1.7115000486373901,
+          3.426500082015991,
+          0.304500013589859
+        ]
+      ],
+      "eulerCharacteristic": -6,
+      "wireEdges": 0,
+      "overfullEdges": 0,
+      "genus": 4.0
+    },
+    "high_after_decimate_cleanup": {
+      "vertices": 59993,
+      "triangles": 119998,
+      "boundaryEdges": 0,
+      "nonmanifoldEdges": 0,
+      "degenerateFaces": 0,
+      "inconsistentWindingEdges": 0,
+      "connectedComponents": 1,
+      "maxInfluences": 0,
+      "unweightedVertices": 59993,
+      "maxWeightSumError": 1,
+      "usedBones": [],
+      "bounds": [
+        [
+          -1.7115000486373901,
+          -0.003500001272186637,
+          -0.3045000433921814
+        ],
+        [
+          1.7115000486373901,
+          3.426500082015991,
+          0.3045000433921814
+        ]
+      ],
+      "eulerCharacteristic": -6,
+      "wireEdges": 0,
+      "overfullEdges": 0,
+      "genus": 4.0
+    },
+    "low_after_decimate_cleanup": {
+      "vertices": 2494,
+      "triangles": 5000,
+      "boundaryEdges": 0,
+      "nonmanifoldEdges": 0,
+      "degenerateFaces": 0,
+      "inconsistentWindingEdges": 0,
+      "connectedComponents": 1,
+      "maxInfluences": 0,
+      "unweightedVertices": 2494,
+      "maxWeightSumError": 1,
+      "usedBones": [],
+      "bounds": [
+        [
+          -1.7111003398895264,
+          -0.001653701881878078,
+          -0.3021716773509979
+        ],
+        [
+          1.7036951780319214,
+          3.4283242225646973,
+          0.3038691580295563
+        ]
+      ],
+      "eulerCharacteristic": -6,
+      "wireEdges": 0,
+      "overfullEdges": 0,
+      "genus": 4.0
+    }
+  },
+  "high_decimation": {
+    "before": 500194,
+    "after": 120000,
+    "target": 120000
+  },
+  "high_cleanup": {
+    "before_vertices": 59994,
+    "before_faces": 120000,
+    "after_vertices": 59993,
+    "after_faces": 119998
+  },
+  "low_decimation": {
+    "before": 119998,
+    "after": 5000,
+    "target": 5000
+  },
+  "low_cleanup": {
+    "before_vertices": 2494,
+    "before_faces": 5000,
+    "after_vertices": 2494,
+    "after_faces": 5000
+  },
+  "body_files": {
+    "high-body.ply": {
+      "vertices": 59993,
+      "faces": 119998
+    },
+    "low-body.ply": {
+      "vertices": 2494,
+      "faces": 5000
+    }
+  }
+}

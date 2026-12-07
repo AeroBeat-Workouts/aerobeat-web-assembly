@@ -1,0 +1,77 @@
+{
+  "source": "/w/ghosts-r7-reference-001/trellis-geometry-001/master.ply",
+  "raw_bounds": [
+    [
+      -0.49990740418434143,
+      -0.09000065922737122,
+      -0.5000004172325134
+    ],
+    [
+      0.49935102462768555,
+      0.08645623922348022,
+      0.4999641180038452
+    ]
+  ],
+  "uniform_scale": 3.420121293793309,
+  "rotation": "(-x,z,y)",
+  "canonical_up": "+Y",
+  "canonical_front": "-Z",
+  "canonical_floor": 0,
+  "canonical_height": 3.42,
+  "pitch": 0.007,
+  "closing_iterations": 1,
+  "closing_structure": "3x3x3 full",
+  "fill_interior": true,
+  "occupied_components": 1,
+  "largest_component_only": true,
+  "grid_transform": [
+    [
+      0.007,
+      0.0,
+      0.0,
+      -1.708
+    ],
+    [
+      0.0,
+      0.007,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.007,
+      -0.301
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "index_padding": 2,
+  "method": "lewiner",
+  "allow_degenerate": false,
+  "counts": {
+    "vertices": 250091,
+    "faces": 500194
+  },
+  "bounds": [
+    [
+      -1.7115,
+      -0.0035,
+      -0.3045
+    ],
+    [
+      1.7115000000000002,
+      3.4265,
+      0.30450000000000005
+    ]
+  ],
+  "components": 1,
+  "watertight": true,
+  "consistent_winding": true,
+  "euler": -6,
+  "genus": 4.0
+}

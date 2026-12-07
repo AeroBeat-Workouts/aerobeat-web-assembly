@@ -1,6 +1,6 @@
 # 003 source prep: CPU voxel volume, then canonical high/low decimation
 
-No003 geometry workload authorized or run. C4 keeps the selected TRELLIS body; the procedural body path remains parked. Parent checkpoint, separate GO and fresh absolute deadlines are required for the two serialized calls below. No valid .8 body handoff exists yet.
+Executed after checkpointc4c99859 and two explicit narrow GOs: both003 stages succeeded; see body003-result.md for actual counts, eight views and full physical cleanup. Valid high119998/low5000 canonical body handoff now exists for .8; hands remain unqualified. The commands and source-only checks below preserve the reviewed preparation, not current unexecuted status. C4 keeps the selected TRELLIS body; the procedural path remains parked. No further native load is authorized here.
 
 ## Actual failures and available tools
 

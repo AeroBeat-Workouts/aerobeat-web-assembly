@@ -1,0 +1,11 @@
+2026-12-06T22:03:31-05:00
+MainPID=0
+Result=success
+ActiveState=inactive
+pid, process_name, used_gpu_memory [MiB]
+               total        used        free      shared  buff/cache   available
+Mem:     130663165952  7098269696 86308720640     4026368 39037812736 123564896256
+Swap:    17179865088  2112856064 15067009024
+native-cgroup-absent
+3cd38b1d1a0c5d27a2b5e20e1d0cf3f85123f6df77bb8b69c83ffd28c03c4eed  /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trellis-geometry-001/master.ply
+96fac3204afd559c7fb5e6b58ada9b4a4349b7aa3626ad103a8aa1641d67de12  /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trellis-volume-003/canonical-surface.ply

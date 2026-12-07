@@ -1,0 +1,13 @@
+snapshots 14 maxThreads 20 ALL0-7/Docker32GiBnoswapCPUonlyPASS
+RuntimeMaxUSec=5min
+MainPID=1466935
+ControlGroup=/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-body-003.service
+EffectiveCPUs=0-7
+MemoryMax=34359738368
+MemorySwapMax=0
+CPUAffinity=0-7
+ActiveState=active
+
+exact Docker cgroup absent: True actual PIDs absent: {1466935: True, 1467007: True} owned watchdogs: []
+memorySamples 8 lastElapsed 14.0 peakHostGiB 7.124774932861328 minAvailableGiB 114.56478118896484 swapDelta 0
+GO2actualallclosed+budgets+PLYidentity+8PNGs+bodyblend+physicalcleanupPASS

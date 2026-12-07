@@ -1,0 +1,61 @@
+test "$(date +%s)" -lt "$(date -d "2026-12-06T22:09:30-05:00" +%s)" || exit 2
+python3 - <<'PYOBS' &
+import os,json,subprocess,time
+from pathlib import Path
+end=time.monotonic()+280
+seen=False
+out=Path('/home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trellis-volume-003-live.jsonl')
+with out.open('x') as f:
+ while time.monotonic()<end:
+  q=subprocess.run(['docker','inspect','aerobeat-r7-trellis-volume-003'],capture_output=True,text=True)
+  if q.returncode:
+   if seen: break
+   time.sleep(.1);continue
+  d=json.loads(q.stdout)[0];pid=d['State']['Pid']
+  if not pid:time.sleep(.1);continue
+  seen=True
+  try:
+   cg=Path(f'/proc/{pid}/cgroup').read_text();cgpath=cg.strip().split(':')[-1]
+   native=subprocess.check_output(['systemctl','--user','show','aerobeat-r7-trellis-volume-003.service','-p','ActiveState','-p','MainPID','-p','ControlGroup','-p','MemoryMax','-p','MemorySwapMax','-p','EffectiveCPUs','-p','CPUAffinity','-p','RuntimeMaxUSec'],text=True)
+   procs=[int(x) for x in Path('/sys/fs/cgroup'+cgpath+'/cgroup.procs').read_text().split()]
+   rows=[]
+   for p in procs:
+    for t in Path(f'/proc/{p}/task').iterdir():
+     try: rows.append(dict(pid=p,tid=int(t.name),affinity=sorted(os.sched_getaffinity(int(t.name)))))
+     except ProcessLookupError:pass
+   flags={k:d['HostConfig'][k] for k in ['Memory','MemorySwap','CpusetCpus','NetworkMode','DeviceRequests']}
+   snapshot=dict(time=time.time(),containerId=d['Id'],pid=pid,cgroup=cg,native=native,docker=flags,threads=rows,allWithin0to7=bool(rows) and all(set(r['affinity'])<=set(range(8)) for r in rows))
+   f.write(json.dumps(snapshot)+'\n');f.flush()
+  except (FileNotFoundError,ProcessLookupError):pass
+  time.sleep(1)
+PYOBS
+observer=$!
+systemd-run --user --pipe --wait --unit=aerobeat-r7-trellis-volume-003 \
+ -p AllowedCPUs=0-7 -p CPUAffinity=0-7 -p MemoryMax=32G -p MemorySwapMax=0 \
+ -p KillMode=control-group -p TimeoutStopSec=20s -p RuntimeMaxSec=300s \
+ /usr/bin/python3 /home/derrick/aerobeat-asset-pilot/ghosts-r5-001/ghosts-r5-run-stage.py \
+ --log /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trellis-volume-003-memory.jsonl \
+ --timeout 270 --container aerobeat-r7-trellis-volume-003 -- \
+ docker run --rm --pull=never --network=none --name aerobeat-r7-trellis-volume-003 \
+ --memory=32g --memory-swap=32g --cpuset-cpus=0-7 \
+ -e OMP_NUM_THREADS=4 -e OPENBLAS_NUM_THREADS=4 -e MKL_NUM_THREADS=4 \
+ -e CUDA_VISIBLE_DEVICES= -e NVIDIA_VISIBLE_DEVICES=void \
+ -v /home/derrick/aerobeat-asset-pilot:/w -w /w --entrypoint python \
+ sha256:272362ad83946ee92df8610d4f8a885d47e456314f07a457f41a337bffee2924 \
+ /w/ghosts-r7-reference-001/ghosts-r7-trellis-volume.py \
+ /w/ghosts-r7-reference-001/trellis-geometry-001/master.ply \
+ /w/ghosts-r7-reference-001/trellis-volume-003 \
+ /w/ghosts-r5-001/ghosts-r5-trellis-geometry.py
+
+rc=$?
+wait "$observer"
+exit "$rc"
+
+Running as unit: aerobeat-r7-trellis-volume-003.service; invocation ID: dad5857792944e81b2f787654565085f
+{"source": "/w/ghosts-r7-reference-001/trellis-geometry-001/master.ply", "raw_bounds": [[-0.49990740418434143, -0.09000065922737122, -0.5000004172325134], [0.49935102462768555, 0.08645623922348022, 0.4999641180038452]], "uniform_scale": 3.420121293793309, "rotation": "(-x,z,y)", "canonical_up": "+Y", "canonical_front": "-Z", "canonical_floor": 0, "canonical_height": 3.42, "pitch": 0.007, "closing_iterations": 1, "closing_structure": "3x3x3 full", "fill_interior": true, "occupied_components": 1, "largest_component_only": true, "grid_transform": [[0.007, 0.0, 0.0, -1.708], [0.0, 0.007, 0.0, 0.0], [0.0, 0.0, 0.007, -0.301], [0.0, 0.0, 0.0, 1.0]], "index_padding": 2, "method": "lewiner", "allow_degenerate": false, "counts": {"vertices": 250091, "faces": 500194}, "bounds": [[-1.7115, -0.0035, -0.3045], [1.7115000000000002, 3.4265, 0.30450000000000005]], "components": 1, "watertight": true, "consistent_winding": true, "euler": -6, "genus": 4.0}
+Finished with result: success
+Main processes terminated with: code=exited/status=0
+Service runtime: 6.042s
+CPU time consumed: 60ms
+Memory peak: 16.9M
+Memory swap peak: 0B

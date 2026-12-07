@@ -1,0 +1,33 @@
+2026-12-06T22:05:43-05:00
+MainPID=0
+Result=success
+ActiveState=inactive
+    PID    PPID COMMAND
+Sun Dec  6 22:05:43 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.173.02             Driver Version: 580.173.02     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GB10                    On  |   0000000F:01:00.0 Off |                  N/A |
+| N/A   41C    P8              3W /  N/A  | Not Supported          |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|    0   N/A  N/A         3756921      G   /usr/lib/xorg/Xorg                       18MiB |
+|    0   N/A  N/A         3757138      G   /usr/bin/gnome-shell                      6MiB |
++-----------------------------------------------------------------------------------------+
+               total        used        free      shared  buff/cache   available
+Mem:     130663165952  7135895552 86234361856     4026368 39075131392 123527270400
+Swap:    17179865088  2112827392 15067037696
+native-cgroup-absent
+3cd38b1d1a0c5d27a2b5e20e1d0cf3f85123f6df77bb8b69c83ffd28c03c4eed  /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trellis-geometry-001/master.ply
+f94549e1dc6311f066e028fcbed2e90bd2d7386d74d4482997a99fb2c61aa7a3  /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trellis-body-003/high-body.ply
+f3513efa030ca8cb6088296d4ec1dab849ea7826c2cb1d6fb2524859fa5ff1b7  /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trellis-body-003/low-body.ply
