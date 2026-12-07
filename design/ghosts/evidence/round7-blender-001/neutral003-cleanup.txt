@@ -1,0 +1,10 @@
+2026-12-06T20:29:06-05:00
+MainPID=0
+Result=success
+ControlGroup=
+ActiveState=inactive
+               total        used        free      shared  buff/cache   available
+Mem:     130663165952  7057358848 86482907136     4026368 38902366208 123605807104
+Swap:    17179865088  2114514944 15065350144
+nativeCgroupExists False
+stageHelperCandidates []

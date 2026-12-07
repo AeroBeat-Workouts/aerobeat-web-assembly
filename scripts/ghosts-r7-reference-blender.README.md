@@ -6,6 +6,8 @@ The builder loads exact006 `R6Rig` and retains its31 joints/rest transforms. Old
 
 Actual neutral001 failed before rendering: pinned Blender lacks OpenVDB, and its object voxel-remesh operator also fails on a known-positive sphere. One capped diagnostic proved its non-VDB native REMESH modifier works on that sphere. See `design/ghosts/evidence/round7-blender-001/diagnostic.md`. The builder now uses that native modifier with a power-of-two grid no finer than the original target spacing; anatomy parameters are unchanged. Actual neutral002 passed remeshing/decimation/skinning, then failed before images because `literal_eval` cannot load the real pose targets' `dict(...)` calls. See `design/ghosts/evidence/round7-blender-001/neutral002-diagnosis.md`. Neutral-only now skips all pose setup; full-stage setup uses only the extracted trusted target assignment/function AST, never the old module stages. The CPU self-check exercises this exact loader against real R6 targets without bpy. Parent checkpoint+GO is required before fresh neutral003; no automatic retry.
 
+Actual neutral003 completed (exit0,30.044sec), but **failed visual/topology acceptance**. All17 images were inspected: high body seams/shape mismatch, collapsed/spiked low body and hands, low8512triangles (>6000), both meshes1021nonmanifold edges/3components. See `design/ghosts/evidence/round7-blender-001/neutral003-inspection.md`. Outputs/26-thread native cap proof/resources/physical cleanup are retained. No posing/scoring/export/publication or automatic retry follows; parent/C4 chooses next direction. Commands below describe the historical003 call, not a new authorization or reusable output directory.
+
 ## Source-only checks
 
 ```sh
