@@ -221,13 +221,17 @@ def build(args, p, refs, lib):
     for obj in parts: obj.select_set(True)
     bpy.context.view_layer.objects.active=parts[0]
     bpy.ops.object.join(); high=bpy.context.object;high.name='R7 high'
-    # Voxel union joins overlapping anatomy, including thumb and digit roots,
-    # into one continuous body. No separate rigid floating body sheets.
+    # Pinned Blender has no OpenVDB: object voxel-remesh fails even on a
+    # sphere (diagnostic001). Its native non-VDB modifier works. Preserve the
+    # target spacing, rounded to a NOT-finer power-of-two native grid.
     import bmesh
     bm=bmesh.new();bm.from_mesh(high.data)
     bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(high.data);bm.free()
-    high.data.remesh_voxel_size=p['voxel']
-    bpy.ops.object.voxel_remesh()
+    extent=max(max(v.co[i] for v in high.data.vertices)-min(v.co[i] for v in high.data.vertices) for i in range(3))
+    depth=max(1,min(12,int(math.floor(math.log2(extent/p['voxel'])))))
+    mod=high.modifiers.new('R7 compatible native union','REMESH')
+    mod.mode='SMOOTH';mod.octree_depth=depth;mod.use_remove_disconnected=False
+    bpy.ops.object.modifier_apply(modifier=mod.name)
     bm=bmesh.new();bm.from_mesh(high.data)
     bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(high.data);bm.free()
     mod=high.modifiers.new('R7 gentle union smoothing','SMOOTH');mod.factor=.45;mod.iterations=2
@@ -309,12 +313,12 @@ def build(args, p, refs, lib):
                 path=directory/(label+'-'+pose.lower()+'-'+view+'.png')
                 scene.render.filepath=str(path);bpy.ops.render.render(write_still=True);paths.append(path.name)
                 print('R7_IMAGE_READY '+str(path),flush=True)
-                if label=='high' and pose=='Neutral' and view=='front':
+                if pose=='Neutral' and view=='front':
                     for side in (-1,1):
                         for angle,y in [('dorsal',3.5),('palm',1.7)]:
                             look(camera,(side*1.60,y,-.40),(side*1.60,2.62,0));data.ortho_scale=.62
                             scene.render.resolution_x=scene.render.resolution_y=512
-                            path=directory/('hand-'+('left' if side>0 else 'right')+'-'+angle+'.png')
+                            path=directory/('hand-'+label+'-'+('left' if side>0 else 'right')+'-'+angle+'.png')
                             scene.render.filepath=str(path);bpy.ops.render.render(write_still=True)
                             hand_images.append(path.name);print('R7_HAND_READY '+str(path),flush=True)
                     print('R7_FRONT_AND_HANDS_READY',flush=True)

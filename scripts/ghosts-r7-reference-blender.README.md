@@ -4,7 +4,7 @@ C4's19:55 approval selects the simpler route: fit a new Blender body to exact ap
 
 The builder loads exact006 `R6Rig` and retains its31 joints/rest transforms. Old body geometry is removed only from the loaded scene. New continuous anatomy and four straight adjacent fingers plus relaxed thumbs use existing Wrist/Hand bones, with palm planeXZ and palm normal-Y. No finger bones/runtime API are added. New spatial weights reuse the existing R6 elbow/shaft fields and add distal wrist/hand weights.
 
-**Current evidence is source-only.** No Blender load/generation/render/export is authorized until parent checkpoint and GO. First actual neutral images/hand closeups/front overlay are the next fit check, not more source proofs.
+Actual neutral001 failed before rendering: pinned Blender lacks OpenVDB, and its object voxel-remesh operator also fails on a known-positive sphere. One capped diagnostic proved its non-VDB native REMESH modifier works on that sphere. See `design/ghosts/evidence/round7-blender-001/diagnostic.md`. The builder now uses that native modifier with a power-of-two grid no finer than the original target spacing; anatomy parameters are unchanged. This fix has source checks only; full-body behavior remains unproven. Parent checkpoint+GO is required before fresh neutral002; no automatic retry.
 
 ## Source-only checks
 
@@ -13,7 +13,7 @@ python3 -B scripts/ghosts-r7-reference-blender.py --help
 python3 -B scripts/ghosts-r7-reference-blender.py --self-check
 python3 -B scripts/ghosts-r7-reference-blender.py --check-inputs \
   --front design/ghosts/evidence/round7-reference-001/trial-012-concept-b-pose-reference/front/front.png \
-  --out design/ghosts/evidence/round7-blender-001/neutral-001 --neutral-only
+  --out design/ghosts/evidence/round7-blender-001/neutral-002 --neutral-only
 bash -n scripts/launch-ghosts-r7-blender.sh
 ```
 
@@ -35,15 +35,15 @@ Copied source files are read-only inputs. Use existing pinned Blender at the R6 
 ```sh
 # ON assigned Spark-B, from the staged root, AFTER fresh admission and GO:
 AEROBEAT_COMPUTE_STOP_AT=$(TZ=America/New_York date -d '2026-12-06 20:25:00' +%s) \
-AEROBEAT_RESOURCE_LOG="$PWD/neutral001-memory.jsonl" \
+AEROBEAT_RESOURCE_LOG="$PWD/neutral002-memory.jsonl" \
 bash scripts/launch-ghosts-r7-blender.sh \
   --front design/ghosts/evidence/round7-reference-001/trial-012-concept-b-pose-reference/front/front.png \
-  --out design/ghosts/evidence/round7-blender-001/neutral-001 --neutral-only
+  --out design/ghosts/evidence/round7-blender-001/neutral-002 --neutral-only
 ```
 
 Launcher uses new R7 unit/layout, CyclesCPU/no GPU, threads4, all-thread native CPUs0–7,32GiB/no swap, native runtime at most900sec and watchdog at most850sec, shortened to the fresh absolute bound. Host guard is unchanged: stop at used>=102GiB or available<8GiB. Retain actual run/job/resource evidence, inspect every live thread's affinity, and prove physical process/cgroup cleanup afterward. The launcher is prepared source, not evidence of admission or a run.
 
-First render order is high-neutral front, then four512² hand closeups (both hands, dorsal and palm-oblique), then remaining high/low neutral views. It flushes `R7_IMAGE_READY`, `R7_HAND_READY` and `R7_FRONT_AND_HANDS_READY` to the run log so the parent can inspect early images while the rest complete. Final neutral-only output contains eight full-body views, four hand images, one front overlay, editable `character.blend`, source/parameter snapshots and `build.json`. **No pose clips, GLBs or scoring.**
+First render order is high-neutral front, then four512² hand closeups (both hands, dorsal and palm-oblique), then remaining neutral views. The low detail level also gets four hand closeups after its front image: low-budget fingers must be inspected too. Hand filenames include high/low so images are not overwritten. It flushes `R7_IMAGE_READY`, `R7_HAND_READY` and `R7_FRONT_AND_HANDS_READY` to the run log so the parent can inspect early images while the rest complete. Final neutral-only output contains eight full-body views, eight hand images, one front overlay, editable `character.blend`, source/parameter snapshots and `build.json`. **No pose clips, GLBs or scoring.**
 
 After actual neutral inspection/tuning, the parent may authorize the full stage with reviewed parameters, a fresh directory and no `--neutral-only`. That path reuses006 rotation-only clips and actual export/validate_pair for24views/high+lowGLBs. Low remains strictly below6000tri. It never invokes the old thin-body stage or frozen005 geometry-payload writer. Inspect actual posed four views before any original-B score.
 

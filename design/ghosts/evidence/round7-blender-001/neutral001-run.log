@@ -1,0 +1,27 @@
+before {'used': 7067836416, 'available': 123595329536, 'swapUsed': 2115878912}
+Running as unit: aerobeat-r7-neutral001.service; invocation ID: ac5d6b6938a24cd7bbac5f76c7dfb324
+Blender 4.0.2
+Read blend: "/home/derrick/aerobeat-asset-pilot/ghosts-r7-001/design/ghosts/evidence/round6-standard-001/rigged-006/character.blend"
+Error: Voxel remesher failed to create mesh
+Traceback (most recent call last):
+  File "/home/derrick/aerobeat-asset-pilot/ghosts-r7-001/scripts/ghosts-r7-reference-blender.py", line 399, in <module>
+    main()
+  File "/home/derrick/aerobeat-asset-pilot/ghosts-r7-001/scripts/ghosts-r7-reference-blender.py", line 395, in main
+    build(args,p,refs,lib)
+  File "/home/derrick/aerobeat-asset-pilot/ghosts-r7-001/scripts/ghosts-r7-reference-blender.py", line 230, in build
+    bpy.ops.object.voxel_remesh()
+  File "/home/derrick/aerobeat-asset-pilot/ghosts-r6-001/blender-pinned/usr/share/blender/scripts/modules/bpy/ops.py", line 109, in __call__
+    ret = _op_call(self.idname_py(), kw)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: Error: Voxel remesher failed to create mesh
+
+
+Error: script failed, file: '/home/derrick/aerobeat-asset-pilot/ghosts-r7-001/scripts/ghosts-r7-reference-blender.py', exiting.
+
+Blender quit
+Finished with result: exit-code
+Main processes terminated with: code=exited/status=1
+Service runtime: 2.023s
+CPU time consumed: 491ms
+Memory peak: 512.0K
+Memory swap peak: 0B

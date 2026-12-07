@@ -1,0 +1,14 @@
+2026-12-06T20:11:13-05:00
+RuntimeMaxUSec=infinity
+MainPID=0
+Result=success
+ControlGroup=
+AllowedCPUs=
+MemoryMax=infinity
+MemorySwapMax=infinity
+CPUAffinity=
+ActiveState=inactive
+               total        used        free      shared  buff/cache   available
+Mem:     130663165952  7069609984 86519382016     4026368 38853390336 123593555968
+Swap:    17179865088  2115747840 15064117248
+probeCgroupExists False

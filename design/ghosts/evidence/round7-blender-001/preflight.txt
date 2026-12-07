@@ -1,0 +1,9 @@
+dgx-spark-b
+2026-12-06T20:06:05-05:00
+               total        used        free      shared  buff/cache   available
+Mem:     130663165952  7049367552 86540189696     4022272 38852812800 123613798400
+Swap:    17179865088  2115895296 15063969792
+ab550a19a6a902665b812bbf68aae5a8aed2a1c892bf4acc75240b61b4a4a228  /home/derrick/aerobeat-asset-pilot/ghosts-r7-001/design/ghosts/evidence/round7-reference-001/trial-012-concept-b-pose-reference/front/front.png
+MainPID=0
+ActiveState=inactive
+{"sourceOnly": true, "references": {"front": "/home/derrick/aerobeat-asset-pilot/ghosts-r7-001/design/ghosts/evidence/round7-reference-001/trial-012-concept-b-pose-reference/front/front.png"}, "rig": {"sameSkeletonAndClips": true, "jointCount": 31}, "BlenderLoaded": false}
