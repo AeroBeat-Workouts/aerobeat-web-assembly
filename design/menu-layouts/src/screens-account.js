@@ -31,9 +31,9 @@ export function fitSize(text, room, { sizes = [BODY, 34, 30, TEXT_MIN], weight =
 }
 /** Word-wrapped lines measured off-screen (layout decides heights before drawing). */
 export function measureLines(text, maxW, opts) { return wrapLines(measure(), text, maxW, opts); }
-/** A TARGET_MIN-tall onboarding button whose label uses the largest size that fits. */
+/** A TARGET_MIN-tall onboarding button; the kit fits its label from BODY down to TEXT_MIN (fit: true). */
 function obBtn(kit, name, x, y, w, label, onSelect, opts = {}) {
-  return onboardingButton(kit, name, x, y, w, TARGET_MIN, label, onSelect, { labelSize: fitSize(label, w - (opts.icon ? 76 : 24)), ...opts });
+  return onboardingButton(kit, name, x, y, w, TARGET_MIN, label, onSelect, { labelSize: BODY, fit: true, ...opts });
 }
 /** Centre-panel frame numbers: top edge, inner width (24px padding) and a half column. */
 function centre(menu) {

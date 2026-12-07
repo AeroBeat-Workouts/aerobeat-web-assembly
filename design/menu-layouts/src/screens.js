@@ -8,7 +8,7 @@ import { PLAYLISTS, LIBRARY, MUSIC, FRIENDS, state, isPaid, signedIn } from './d
 import { buildOnboardingNav } from './onboarding-nav.js';
 import { cover } from './data.js';
 import { gameplay } from './gameplay.js';
-import { accountScreens, fitSize, measureLines } from './screens-account.js';
+import { accountScreens, measureLines } from './screens-account.js';
 import { musicScreens } from './screens-music.js';
 import { discoveryScreens, discoveryPlaylists, discoveryState } from './screens-discovery.js';
 import { feedbackScreens } from './screens-feedback.js';
@@ -119,7 +119,7 @@ function setupWebcam(ctx) {
   } });
   parts.push(preview);
   const btn = (name, label, onSelect, opts = {}) => onboardingButton(kit, name, 800, 680, 360, 75, label, onSelect,
-    { labelSize: fitSize(label, 360 - (opts.icon ? 76 : 24), { sizes: [BODY, 34, 30, TEXT_MIN] }), ...opts });
+    { labelSize: BODY, fit: true, ...opts });
   if (step === 'permission') {
     parts.push(btn('allow-camera', 'Allow camera', () => again('framing'), { primary: true, icon: 'webcam' }));
     mockPill(kit, 800, 790, 'Camera blocked', () => again('blocked'));

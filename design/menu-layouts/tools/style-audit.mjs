@@ -13,9 +13,10 @@
 import { FIXTURES } from './legibility.mjs';
 
 export const SKIP = /^(demo-|premium-)/;
-// Parts the shared kit itself creates (producer aerobeat-web-ui): calibrationPanel's ring and the XR world
-// keyboard. They are the common kit by definition; restyling them is a producer change, not a screen port.
-export const KIT_OWNED = /^(tpose-ring|key-.+|(name|email|search)-keyboard-done)$/;
+// Parts the shared kit itself creates (producer aerobeat-web-ui): the XR world keyboard keys and Done. They are
+// the common kit by definition; restyling them is a producer change. calibrationPanel's tpose-ring is a flat
+// palette plate since producer f1023406, so it is checked like every other part.
+export const KIT_OWNED = /^(key-.+|(name|email|search)-keyboard-done)$/;
 
 const ROOT_JS = FIXTURES; // every approved state (tools/legibility.mjs), including the style-audit states
 

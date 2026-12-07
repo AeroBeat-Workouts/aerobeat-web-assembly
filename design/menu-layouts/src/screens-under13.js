@@ -109,9 +109,9 @@ export function becomeParent(children = Math.max(1, u13State.linked.length)) {
 }
 const playAsGuest = nav => { state.account = 'guest'; state.chrome?.rebuild(); nav.go(state.input && state.calibrated ? 'home' : 'setup', {}); };
 const centre = menu => { const geo = onboardingGeometry(menu), inner = geo.w - 48; return { ...geo, top: geo.panelY - geo.panelH / 2, inner, half: (inner - TARGET_GAP) / 2 }; };
-/** A TARGET_MIN onboarding button whose label uses the largest token size that fits. */
+/** A TARGET_MIN onboarding button; the kit fits its label from BODY down to TEXT_MIN (fit: true). */
 const obBtn = (kit, name, x, y, w, label, onSelect, opts = {}) =>
-  onboardingButton(kit, name, x, y, w, TARGET_MIN, label, onSelect, { labelSize: fitSize(label, w - (opts.icon ? 76 : 24)), ...opts });
+  onboardingButton(kit, name, x, y, w, TARGET_MIN, label, onSelect, { labelSize: BODY, fit: true, ...opts });
 
 // ---- Ask a parent (signup step 'parent') ---------------------------------------------------------
 // The kit's shared text entry in email mode (Derrick 17:01; producer c97560b): flat, a hidden type=email
