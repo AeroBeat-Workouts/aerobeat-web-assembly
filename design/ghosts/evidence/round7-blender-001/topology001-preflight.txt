@@ -1,0 +1,10 @@
+dgx-spark-b
+2026-12-06T20:44:30-05:00
+               total        used        free      shared  buff/cache   available
+Mem:     130663165952  7056035840 86436532224     4030464 38951411712 123607130112
+Swap:    17179865088  2114494464 15065370624
+   2089 python3         /usr/bin/python3 /usr/local/libexec/dsh-spark-proxy
+1099203 python3         /usr/bin/python3 -I /usr/lib/dsh-sudo-approval/broker.py --serve
+GPU compute: 
+52352911648135734977508da47e1179232d93882b60aa4ece9dde859cbc0c5b  /home/derrick/aerobeat-asset-pilot/ghosts-r7-001/scripts/ghosts-r7-reference-blender.py
+4e7e2c8e50594cf475cd013b32e14be83ce27d0fc5bf2be8d810e8b76ca46b40  /home/derrick/aerobeat-asset-pilot/ghosts-r7-001/scripts/ghosts-r7-topology-diagnostic.py

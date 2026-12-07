@@ -1,0 +1,11 @@
+2026-12-06T20:46:35-05:00
+MainPID=0
+Result=success
+ControlGroup=
+ActiveState=inactive
+   2089 python3         /usr/bin/python3 /usr/local/libexec/dsh-spark-proxy
+1099203 python3         /usr/bin/python3 -I /usr/lib/dsh-sudo-approval/broker.py --serve
+               total        used        free      shared  buff/cache   available
+Mem:     130663165952  7084814336 86342975488     4030464 39016656896 123578351616
+Swap:    17179865088  2114433024 15065432064
+Native diagnostic cgroup absent

@@ -22,6 +22,20 @@ def coordinates(mesh, matrix=None):
 
 
 def checkpoint(stage,obj,lib,rig,out,bpy):
+    # Early in-process observer avoids missing this short run between tool turns.
+    import os
+    group=next(s.split('::',1)[1] for s in Path('/proc/self/cgroup').read_text().splitlines() if s.startswith('0::'))
+    cgroup=Path('/sys/fs/cgroup'+group);threads={}
+    for path in cgroup.rglob('cgroup.threads'):
+        for tid in map(int,path.read_text().split()):
+            try:threads[str(tid)]=sorted(os.sched_getaffinity(tid))
+            except ProcessLookupError:pass
+    assert threads and all(set(mask)<=set(range(8)) for mask in threads.values())
+    live={'stage':stage,'cgroup':group,'threads':threads,'allWithin0to7':True,
+          'memoryMax':(cgroup/'memory.max').read_text().strip(),
+          'memorySwapMax':(cgroup/'memory.swap.max').read_text().strip(),
+          'effectiveCPUs':(cgroup/'cpuset.cpus.effective').read_text().strip()}
+    with (out/'live-thread-observer.jsonl').open('a') as stream:stream.write(json.dumps(live)+'\n')
     # Diagnostic-only observations; no geometry, weight, pose or modifier edits.
     bpy.context.view_layer.update()
     raw,raw_stats=coordinates(obj.data)
