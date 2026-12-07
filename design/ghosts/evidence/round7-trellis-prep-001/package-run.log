@@ -1,0 +1,59 @@
+test "$(date +%s)" -lt "$(date -d "2026-12-06T21:58:30-05:00" +%s)" || exit 2
+python3 - <<'PYOBS' &
+import os,json,subprocess,time
+from pathlib import Path
+end=time.monotonic()+10
+seen=False
+out=Path('/home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/cpu-package-metadata-001-live.jsonl')
+with out.open('x') as f:
+ while time.monotonic()<end:
+  q=subprocess.run(['docker','inspect','aerobeat-r7-cpu-package-metadata-001'],capture_output=True,text=True)
+  if q.returncode:
+   if seen: break
+   time.sleep(.1);continue
+  d=json.loads(q.stdout)[0];pid=d['State']['Pid']
+  if not pid:time.sleep(.1);continue
+  seen=True
+  try:
+   cg=Path(f'/proc/{pid}/cgroup').read_text();cgpath=cg.strip().split(':')[-1]
+   native=subprocess.check_output(['systemctl','--user','show','aerobeat-r7-cpu-package-metadata-001.service','-p','ActiveState','-p','MainPID','-p','ControlGroup','-p','MemoryMax','-p','MemorySwapMax','-p','EffectiveCPUs','-p','CPUAffinity','-p','RuntimeMaxUSec'],text=True)
+   procs=[int(x) for x in Path('/sys/fs/cgroup'+cgpath+'/cgroup.procs').read_text().split()]
+   rows=[]
+   for p in procs:
+    for t in Path(f'/proc/{p}/task').iterdir():
+     try: rows.append(dict(pid=p,tid=int(t.name),affinity=sorted(os.sched_getaffinity(int(t.name)))))
+     except ProcessLookupError:pass
+   flags={k:d['HostConfig'][k] for k in ['Memory','MemorySwap','CpusetCpus','NetworkMode','DeviceRequests']}
+   snapshot=dict(time=time.time(),containerId=d['Id'],pid=pid,cgroup=cg,native=native,docker=flags,threads=rows,allWithin0to7=bool(rows) and all(set(r['affinity'])<=set(range(8)) for r in rows))
+   f.write(json.dumps(snapshot)+'\n');f.flush()
+  except (FileNotFoundError,ProcessLookupError):pass
+  time.sleep(1)
+PYOBS
+observer=$!
+systemd-run --user --pipe --wait --unit=aerobeat-r7-cpu-package-metadata-001 -p AllowedCPUs=0-7 -p CPUAffinity=0-7 -p MemoryMax=32G -p MemorySwapMax=0 -p KillMode=control-group -p TimeoutStopSec=10s -p RuntimeMaxSec=60s /usr/bin/python3 /home/derrick/aerobeat-asset-pilot/ghosts-r5-001/ghosts-r5-run-stage.py --log /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/cpu-package-metadata-001-memory.jsonl --timeout 45 --container aerobeat-r7-cpu-package-metadata-001 -- docker run --rm --pull=never --network=none --name aerobeat-r7-cpu-package-metadata-001 --memory=32g --memory-swap=32g --cpuset-cpus=0-7 -e OMP_NUM_THREADS=4 -e OPENBLAS_NUM_THREADS=4 -e MKL_NUM_THREADS=4 -e CUDA_VISIBLE_DEVICES= -e NVIDIA_VISIBLE_DEVICES=void --entrypoint python sha256:272362ad83946ee92df8610d4f8a885d47e456314f07a457f41a337bffee2924 -c 'import os,json,sys
+from pathlib import Path
+from importlib.metadata import version,PackageNotFoundError
+print(json.dumps(dict(kind='"'"'in-process'"'"',pid=os.getpid(),cgroup=Path('"'"'/proc/self/cgroup'"'"').read_text(),limits={k:Path('"'"'/sys/fs/cgroup'"'"',k).read_text().strip() for k in ['"'"'memory.max'"'"','"'"'memory.swap.max'"'"','"'"'cpuset.cpus.effective'"'"']},threads={t.name:sorted(os.sched_getaffinity(int(t.name))) for t in Path('"'"'/proc/self/task'"'"').iterdir()})),flush=True)
+for name in ['"'"'numpy'"'"','"'"'trimesh'"'"','"'"'scipy'"'"','"'"'scikit-image'"'"']:
+ try: result=version(name)
+ except PackageNotFoundError: result='"'"'MISSING'"'"'
+ print(json.dumps(dict(package=name,version=result)),flush=True)
+print(json.dumps(dict(forbidden_imports_present=[n for n in ['"'"'numpy'"'"','"'"'trimesh'"'"','"'"'scipy'"'"','"'"'skimage'"'"','"'"'torch'"'"','"'"'cumesh'"'"','"'"'trellis'"'"'] if n in sys.modules])),flush=True)
+'
+rc=$?
+wait "$observer"
+exit "$rc"
+
+Running as unit: aerobeat-r7-cpu-package-metadata-001.service; invocation ID: 6f90ab6d96a442d3908cb6ea0c7b93eb
+{"kind": "in-process", "pid": 1, "cgroup": "0::/\n", "limits": {"memory.max": "34359738368", "memory.swap.max": "0", "cpuset.cpus.effective": "0-7"}, "threads": {"1": [0, 1, 2, 3, 4, 5, 6, 7]}}
+{"package": "numpy", "version": "2.3.5"}
+{"package": "trimesh", "version": "5.1.0"}
+{"package": "scipy", "version": "1.18.1"}
+{"package": "scikit-image", "version": "0.25.2"}
+{"forbidden_imports_present": []}
+Finished with result: success
+Main processes terminated with: code=exited/status=0
+Service runtime: 2.031s
+CPU time consumed: 47ms
+Memory peak: 16.7M
+Memory swap peak: 0B

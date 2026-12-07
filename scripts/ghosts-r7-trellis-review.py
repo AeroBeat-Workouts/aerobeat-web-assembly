@@ -7,7 +7,7 @@ import bpy
 from mathutils import Vector, Matrix
 
 
-def load_raw(source, reuse):
+def load_raw(source, reuse, canonical=False):
     if not source.is_file() or not reuse.is_file():
         raise FileNotFoundError('Existing raw PLY and R5 review helper required')
     spec = importlib.util.spec_from_file_location('r5_review', reuse)
@@ -18,17 +18,17 @@ def load_raw(source, reuse):
     scene.render.threads = 4
     bpy.ops.wm.ply_import(filepath=str(source))
     obj = bpy.context.object
-    obj.name = 'Raw R7 TRELLIS — viewing transform only'
+    obj.name = 'Canonical reconstructed TRELLIS' if canonical else 'Raw R7 TRELLIS — viewing transform only'
     raw = old.bounds(obj)
     center_x = (raw[0][0]+raw[1][0])/2
     center_depth = (raw[0][1]+raw[1][1])/2
-    scale = 3.42/(raw[1][2]-raw[0][2])
-    # R5's reviewed eight-view mapping: raw +Z up/-Y front to +Y up/-Z front.
-    # Proper rotation (-x,z,y), determinant +1, followed by uniform scale/translation.
-    for v in obj.data.vertices:
-        x, y, z = v.co
-        v.co = (-(x-center_x)*scale, (z-raw[0][2])*scale, (y-center_depth)*scale)
-    obj.data.update()
+    scale = 1.0 if canonical else 3.42/(raw[1][2]-raw[0][2])
+    # Raw-only registration. Canonical volume output must pass through unchanged.
+    if not canonical:
+        for v in obj.data.vertices:
+            x, y, z = v.co
+            v.co = (-(x-center_x)*scale, (z-raw[0][2])*scale, (y-center_depth)*scale)
+        obj.data.update()
     old.clay(obj)
     mat = obj.data.materials[0]
     mat.name = 'Neutral gray clay — no maps'

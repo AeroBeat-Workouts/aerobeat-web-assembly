@@ -1,54 +1,68 @@
-# TRELLIS high/low body derivation — CPU source prep, not run
+# 003 source prep: CPU voxel volume, then canonical high/low decimation
 
-Next actual boundary: derive two unrigged working body meshes from the unchanged raw master, report topology before/after geometry operations, then render eight neutral views. Parent checkpoint and separate actual-retopology GO are required. C4 prioritizes this continuous TRELLIS body; the .8 procedural Boolean route is parked and .8 now owns separate proper-hand replacement and R6 31-joint integration. Actual001 failed at HIGH topology and was physically cleaned (see body-result.md); no valid .8 handoff exists. The next explicit recipe is002, NOT an automatic rerun or fallback. The clean slot is NOT permission to load yet. No workload launched for this preparation.
+No003 geometry workload authorized or run. C4 keeps the selected TRELLIS body; the procedural body path remains parked. Parent checkpoint, separate GO and fresh absolute deadlines are required for the two serialized calls below. No valid .8 body handoff exists yet.
 
-## Diagnosis before the 002 source fix
+## Actual failures and available tools
 
-- **Observed failure / expected behavior:** 001 raises `Invalid derived body surface; stop without fallback` at HIGH validation; expected a closed, one-component budgeted surface. Full actual counts and cleanup are preserved in body-result.md and trellis-body-001/geometry.json.
-- **Execution path:** import raw → canonical registration → raw mesh_summary → collapse120k → tiny merge/dissolve/normal cleanup → mesh_summary → rejection. LOW never executes.
-- **Root cause:** raw contains225 components/18,872 boundary/35,742 nonmanifold edges; collapse and tiny cleanup leave18,295 boundary/35,141 nonmanifold edges. Neither operation reconstructs a globally closed surface. Visual continuity was an incorrect topology assumption.
-- **Alternatives:** decimator defects could contribute but do not explain the already-invalid raw; resource/build failure is contradicted by completed operations and actual low memory use. Inconsistent normals improve539,285→540 but winding repair alone does not close holes.
-- **Why the previous recipe failed:** it simplified/repaired local symptoms instead of rebuilding the defective surface before simplification. No prior reconstruction stage was attempted on this raw input.
-- **Unknowns / minimal reproduction:** the one retained001 command reproduces rejection; mass preservation/genus and closed output of the explicit new reconstruction remain unknown until a separately authorized002 call.
-- **Verification / recommended fix:** raw facts first → existing cleanup/normals → ONE declared native SMOOTH octree9/.9 reconstruction → cleanup/topology/bounds/genus → require_closed BEFORE any collapse; then unchanged high/low recipe. Eight views test retained mass; no algorithm loop or alternative fallback.
-- **Build facts:** actual body-run.log line58 confirms the pinned CPU container ran Blender4.0.2. Parent's actual build-option diagnosis reports OpenVDB=false. No actual working OpenVDB evidence is available for this image, so do not propose a voxel call or rerun a sphere/availability probe; use the explicitly supported native SMOOTH path.
-- **Debugging record:** Problem=nonwatertight high; symptom=HIGH rejection; cause=invalid raw surface not reconstructed; evidence=001 raw/high counts; failed approach=collapse+tiny cleanup; correction=one declared pre-high reconstruction; test=post-reconstruction topology/bounds/genus then budget/views; components=owned body driver/R5 native remesh/R6 mesh_summary; uncertainty=actual repaired topology and shape preservation.
+001 collapse/cleanup left18,295 boundary/35,141 nonmanifold edges. 002 native SMOOTH9 reconstruction/cleanup closed boundaries but left181 nonmanifold edges, so it stopped BEFORE collapse. Actual facts and physical cleanup remain in body-result.md/body002-result.md and their geometry.json files. Neither run emitted qualified bodies or eight derived views. Whether002's181 edges were wires or excess face fans was not observed; do not assume either or delete fans blindly.
 
-## Minimal reuse
+ONE approved metadata-only CPU invocation2173 ran successfully in existing image272362ad83946ee92df8610d4f8a885d47e456314f07a457f41a337bffee2924. Actual installed metadata: numpy2.3.5/trimesh5.1.0/scipy1.18.1/scikit-image0.25.2. No numerical package, Torch, CuMesh or TRELLIS was imported. Runtime2.031s. Actual in-process limits and one independent live snapshot verified native60/watch45/32GiB noSwap native+Docker/ALL actual single thread0–7/noGPU/networknone. Cleanup21:49:35: success/inactive/MainPID0, native+exactDocker cgroups absent, both1463755/1463832 absent, no owned watchdog/GPU compute; claim retained. package-run.log/package-live-summary.txt/package-cleanup.txt retain evidence. This is tooling metadata, NOT a geometry/model attempt or a binary compatibility test of numerical imports.
 
-- New `scripts/ghosts-r7-trellis-body.py` imports the existing R5 decimate/cleanup functions, not its build/rig entry point. It reuses actual R6 rig-stage-005.py's importable mesh_summary only; no rig function is called.
-- Small refactor of OWNED `scripts/ghosts-r7-trellis-review.py` exposes load_raw/render_four. The existing canonical mapping, scale3.42/floor0, four camera positions/target1.7/ortho4.15/768/CPU4/12samples remain unchanged. Temporary lights/camera are removed between high/low sweeps so lighting does not accumulate. The standalone raw-review mode still exists unchanged in meaning.
-- Topology is first recorded on the raw working mesh before cleanup/decimation, in the canonical viewing registration. Only coordinates have undergone the same rigid rotation/uniform scale/translation; no topology has changed. mesh_summary's degenerate-area threshold is therefore evaluated in canonical scene units, as it is on high/low.
-- NEW002 stage BEFORE high collapse: working raw copy → existing R5 cleanup/recalculate normals → ONE supported native SMOOTH Remesh octree9/scale0.9/remove_disconnected=true/threshold0.01 (~7mm grid in the canonical units) → cleanup/report bounds, Euler characteristic, genus and topology → require_closed. Stop invalid BEFORE collapse. Genus is reported only for a closed, oriented, single component; otherwise null. This is the explicit global repair for observed invalid raw geometry, not a method loop or the unrelated procedural-overlap input.
-- High AFTER closed reconstruction: unchanged R5 native collapse decimation to120,000, then existing R5 merge-distance0.0001/dissolve0.00001/loose-vertex cleanup and outward normal correction. No post-sculpt or re-normalization.
-- Low: from high, the EXISTING R5 planned native Smooth Remesh octree8/scale0.9/remove_disconnected=true/threshold0.01; cleanup, report, then R5 decimate5000/cleanup/report. This remesh is the original successful R5 low recipe, NOT a failure-triggered fallback. Previous R5 direct collapse had stalled above budget, so a new direct-collapse retry is not substituted here. It is surface reconstruction, not authored anatomy, and actual muscle-volume preservation still needs the eight views.
-- Every DERIVED stage must be one connected surface with zero boundary/nonmanifold/degenerate/inconsistent-winding edges/faces; otherwise stop and retain geometry.json, no fallback. High must be<=120000 and low<=5000 triangles. The low body budget leaves room for new proper hands later; source curled hands remain explicitly unqualified.
+## Minimal new pipeline
 
-Handoff interface for .8: `trellis-body-002/high-body.ply`, `low-body.ply`, and `geometry.json` (raw and derived stage topology/counts plus body-file vertex/triangle counts). Both PLYs use the existing R5 binary PLY writer; exact canonical coordinates, +Y up/−Z front, raw registration floor0/height3.42 scene units, no second axis transform or rescaling on import. Actual post-operation bounds are included at each stage; surface reconstruction may shift extrema slightly and the derived meshes are NOT independently rescaled. They contain geometry only, no bones/weights/maps; curled hands are still present and must be replaced by .8, not accepted. The separate .8 lane owns proper modeled open T-pose hands and immutable R6 31-joint integration; it must not call the old R5 rig path. Files are written only after BOTH body meshes pass topology/budget checks. Also save body.blend as a native working scene (raw hidden + high/low derived bodies), not a runtime model export. Eight PNGs: high/low×front/side/back/threequarter. Gray clay exposure−0.7 as requested; no score/camera/mask change. No shape sculpt, proportions, mirroring, pose, armature, weights, maps, GLB/exporter, old body payload or hand library. No nvdiffrast, model cache/dependencies or GPU.
+- `scripts/ghosts-r7-trellis-volume.py` loads raw master with process=False. It applies the SAME raw→canonical registration ONCE: center rawX/depth, proper rotation(-x,z,y), uniform3.42/rawZheight, floor0. Master remains unchanged.
+- Surface voxelization uses trimesh's existing subdivide method, pitch0.007 scene units. Pad1 cell before ONE binary closing with full3×3×3 structure, then fill interior. Keep largest6-connected occupied component. Pad1 more cell; Lewiner marching cubes level0.5/allow_degenerate=False. Subtract TWO index-padding cells, then apply the ACTUAL voxel-grid4×4 transform, including pitch and origin. No guessed translation or axis swap.
+- Orient outward by global winding reversal only if signed volume is negative. No coordinate reflection, sculpt, hand repair or normalization. Existing raw binary PLY writer emits canonical-surface.ply BEFORE validation; reconstruction.json retains actual counts/bounds/parameters/transform/component/watertight/winding/Euler/genus facts even if validation rejects. No fill_holes mesh routine, CuMesh, TRELLIS pipeline, Torch, new dependencies, OpenVDB or model/GPU/NVD work.
+- `scripts/ghosts-r7-trellis-body.py` explicitly imports this ALREADY CANONICAL PLY through the owned review helper's new canonical=True option. No second rotation/scale/ground shift. Raw-review default retains its original registration behavior.
+- FIRST native input topology must be one connected closed oriented surface, without boundary/nonmanifold/degenerate/winding defects. Then collapse high120000+existing cleanup, followed by DIRECT collapse low5000+cleanup. NO legacy SMOOTH modifier at either level. Old direct-collapse stall was on bad raw topology, not this new input; success is still unknown until the actual call.
+- Every native stage records actual bounds/Euler/genus plus wire-edge and >2-face-edge buckets. On topology or budget failure, retain that actual stage as a rejected PLY before raising; do not recompute a failed mesh just to save it. STOP; no method loop, automatic retry, fan deletion or fallback.
+- After BOTH bodies validate: high-body.ply/low-body.ply/geometry.json, body.blend and eight gray-clay views (high/low×front/side/back/threequarter). Existing768²/cameras/ortho4.15/target1.7/CPU4/Cycles12/exposure−0.7 unchanged. Raw registration floor0/height3.42 is inherited; voxel extrema may shift and are reported, never independently normalized. Curled hands remain UNQUALIFIED. .8 owns later proper open T-pose hands and R6 31-joint integration, NOT the old R5 build.
 
-## ONE future command, not executed
+## Future call1: ONE CPU reconstruction, not executed
 
-At GO, copy the two reviewed owned drivers and the existing R6 rig-stage-005.py into the existing R7 remote directory. Existing R5 helper stays unchanged. Verify current claim/host/headroom/output absence and source master SHA3cd38b1d…c4eed. Parent supplies the new absolute deadline.
+At GO copy reviewed volume/body/review sources and existing R6 library into the existing R7 directory. Verify standing B14933/actual host/helpers/Docker/GPU/headroom/masterSHA3cd38b1d…c4eed/unique outputs. Parent supplies a fresh absolute deadline. Existing raw helper081… unchanged. Same-shell independent observer BEFORE each invocation; capture actual native+Docker limits and ALL kernel threads, then physical cleanup. No rerun for a proof gap. Native300/watch270/32GiB noSwap native+Docker/CPUs0–7/CPU4/host102GiB-used-or-available<8GiB unchanged.
 
 ```sh
-systemd-run --user --pipe --wait --unit=aerobeat-r7-trellis-body-002 \
+systemd-run --user --pipe --wait --unit=aerobeat-r7-trellis-volume-003 \
  -p AllowedCPUs=0-7 -p CPUAffinity=0-7 -p MemoryMax=32G -p MemorySwapMax=0 \
  -p KillMode=control-group -p TimeoutStopSec=20s -p RuntimeMaxSec=300s \
  /usr/bin/python3 /home/derrick/aerobeat-asset-pilot/ghosts-r5-001/ghosts-r5-run-stage.py \
- --log /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trellis-body-002-memory.jsonl \
- --timeout 270 --container aerobeat-r7-trellis-body-002 -- \
- docker run --rm --pull=never --network=none --name aerobeat-r7-trellis-body-002 \
+ --log /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trellis-volume-003-memory.jsonl \
+ --timeout 270 --container aerobeat-r7-trellis-volume-003 -- \
+ docker run --rm --pull=never --network=none --name aerobeat-r7-trellis-volume-003 \
  --memory=32g --memory-swap=32g --cpuset-cpus=0-7 \
  -e OMP_NUM_THREADS=4 -e OPENBLAS_NUM_THREADS=4 -e MKL_NUM_THREADS=4 \
+ -e CUDA_VISIBLE_DEVICES= -e NVIDIA_VISIBLE_DEVICES=void \
+ -v /home/derrick/aerobeat-asset-pilot:/w -w /w --entrypoint python \
+ sha256:272362ad83946ee92df8610d4f8a885d47e456314f07a457f41a337bffee2924 \
+ /w/ghosts-r7-reference-001/ghosts-r7-trellis-volume.py \
+ /w/ghosts-r7-reference-001/trellis-geometry-001/master.ply \
+ /w/ghosts-r7-reference-001/trellis-volume-003 \
+ /w/ghosts-r5-001/ghosts-r5-trellis-geometry.py
+```
+
+## Future call2: ONE serialized Blender derive, not executed
+
+ONLY after call1 produces a valid surface AND physical cleanup, and within its separately authorized deadline. Not an automatic chained call. It independently requires actual native input topology before collapse.
+
+```sh
+systemd-run --user --pipe --wait --unit=aerobeat-r7-trellis-body-003 \
+ -p AllowedCPUs=0-7 -p CPUAffinity=0-7 -p MemoryMax=32G -p MemorySwapMax=0 \
+ -p KillMode=control-group -p TimeoutStopSec=20s -p RuntimeMaxSec=300s \
+ /usr/bin/python3 /home/derrick/aerobeat-asset-pilot/ghosts-r5-001/ghosts-r5-run-stage.py \
+ --log /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trellis-body-003-memory.jsonl \
+ --timeout 270 --container aerobeat-r7-trellis-body-003 -- \
+ docker run --rm --pull=never --network=none --name aerobeat-r7-trellis-body-003 \
+ --memory=32g --memory-swap=32g --cpuset-cpus=0-7 \
+ -e OMP_NUM_THREADS=4 -e OPENBLAS_NUM_THREADS=4 -e MKL_NUM_THREADS=4 \
+ -e CUDA_VISIBLE_DEVICES= -e NVIDIA_VISIBLE_DEVICES=void \
  -v /home/derrick/aerobeat-asset-pilot:/w -w /w \
  sha256:828c4b3a2cf44c99f149863c6b3ad9aac1ec4386d0ae03fb9a16fcab329ae555 \
  blender -b -t 4 --python-exit-code 1 --python /w/ghosts-r7-reference-001/ghosts-r7-trellis-body.py -- \
- /w/ghosts-r7-reference-001/trellis-geometry-001/master.ply \
- /w/ghosts-r7-reference-001/trellis-body-002 \
+ /w/ghosts-r7-reference-001/trellis-volume-003/canonical-surface.ply \
+ /w/ghosts-r7-reference-001/trellis-body-003 \
  /w/ghosts-r5-001/ghosts-r5-rig-blender.py \
  /w/ghosts-r7-reference-001/rig-stage-005.py
 ```
 
-No GPU flag. Same native+Docker32GiB/noSwap/0–7 controls and host stop102GiB-used-or-available<8GiB. The prior12-second raw review ended before its separate live snapshot; for this call start the live native/Docker/ALL-thread capture WITH the launch, not as a later turn. Missing live data must remain an honest gap, never a rerun. Collect the job and actual native/container/PID/cgroup/helper/GPU cleanup afterward.
-
-CPU checks: both drivers compile without importing bpy; camera/load functions remain unchanged after refactor apart from object cleanup; exact targets120000/5000 and planned remesh settings verified; topology rejection tested on simple fact dictionaries; command shell syntax parses. These are source-only checks, not high/low geometry or appearance acceptance. No shared root README/plan/.8 source, old helper, staging, commit or hardware load changed.
+Source checks are compile/ordering/registration arithmetic/topology and budget rejection/command syntax only, not a geometry or visual pass. No geometry imports or operations have run for003. No old helpers/.8/root plan/staging/commit/publication/deletion changed.

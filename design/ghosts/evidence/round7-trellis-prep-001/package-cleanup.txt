@@ -1,0 +1,9 @@
+2026-12-06T21:49:35-05:00
+MainPID=0
+Result=success
+ActiveState=inactive
+pid, process_name, used_gpu_memory [MiB]
+               total        used        free      shared  buff/cache   available
+Mem:     130663165952  7063072768 86356606976     4022272 39024963584 123600093184
+Swap:    17179865088  2112860160 15067004928
+native-cgroup-absent

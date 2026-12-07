@@ -1,0 +1,7 @@
+dgx-spark-b
+2026-12-06T21:48:35-05:00
+               total        used        free      shared  buff/cache   available
+Mem:     130663165952  7057436672 86362648576     4026368 39024553984 123605729280
+Swap:    17179865088  2112962560 15066902528
+pid, process_name, used_gpu_memory [MiB]
+    PID    PPID COMMAND
