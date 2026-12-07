@@ -165,9 +165,41 @@ export const FIXTURES = {
   'u13-parent-confirm': endRun + u13('approved') + `window.__ml.becomeParent();` + v2({ panel: 'settings' }) + go('u13-parent-confirm', { action: 'withdraw' }),
   'u13-child-settings': endRun + u13('approved') + `window.__ml.becomeChild('approved');` + v2({ panel: 'settings' }) + go('settings-multiplayer', settings),
   'u13-not-ready': endRun + st({ ...firstRun, input: 'webcam', calibrated: true, age: 'under13' }) + go('age', { result: 'under13', country: 'Japan', countryParams: { ageParams: { m: 0, d: 15, y: 2016 }, firstRun: true } }),
+  // Common-kit style audit (Derrick Dec 6 16:46): every other screen reachable in the Home v2 review.
+  results: endRun + st(signedIn) + `window.__mlStart('daily', true); window.__ml.nav.go('results', { played: 1.4, quit: true });`,
+  'results-done': endRun + st(signedIn) + `window.__mlStart('daily', true); window.__ml.nav.go('results', { played: 3, quit: false });`,
+  'pause-calibration': endRun + st({ ...signedIn, account: 'premium', input: 'vr' }) + `window.__mlStart('daily', true); window.__ml.nav.go('pause-calibration', {});`,
+  'weekly-goal': endRun + st(signedIn) + v2({ panel: 'settings' }) + go('weekly-goal', { edit: true, ...settings, next: 'home-v2', nextParams: { panel: 'settings' } }),
+  'settings-input': endRun + st(signedIn) + v2({ panel: 'settings' }) + go('settings-input', settings),
+  lobby: endRun + st(signedIn) + v2({ panel: 'lobby' }) + go('home-v2', { panel: 'lobby' }),
+  account: endRun + st(signedIn) + v2() + go('account', { from: 'home-v2', fromParams: { panel: 'home' } }),
+  'account-guest': endRun + st({ ...signedIn, account: 'guest' }) + v2() + go('account', {}),
+  notifications: endRun + st(signedIn) + v2() + go('notifications', {}),
+  'notifications-sms': endRun + st(signedIn) + v2() + go('notifications', { sms: 'phone' }),
+  'notifications-code': endRun + st(signedIn) + v2() + go('notifications', { sms: 'code' }),
+  ...Object.fromEntries(['activity', 'you', 'code', 'add', 'requests', 'list', 'referrals'].map(sec => [`friends-${sec}`, endRun + st(signedIn) + v2() + go('friends', { sec })])),
+  'friends-guest': endRun + st({ ...signedIn, account: 'guest' }) + v2() + go('friends', {}),
+  'birthday-edit': endRun + st(signedIn) + v2() + go('age', { edit: true }),
+  'birthday-edit-confirm': endRun + st(signedIn) + v2() + go('age', { edit: true, confirm: true, m: 4, d: 1, y: 1994 }),
+  upgrade: endRun + st(signedIn) + v2() + go('upgrade', {}),
+  'upgrade-guest': endRun + st({ ...signedIn, account: 'guest' }) + v2() + go('upgrade', {}),
+  'upgrade-vr': endRun + st(signedIn) + v2() + go('upgrade', { vr: true }),
+  'upgrade-link': endRun + st(signedIn) + v2() + go('upgrade', { vr: true, link: true }),
+  'upgrade-done': endRun + st(signedIn) + v2() + go('upgrade-done', {}),
+  manage: endRun + st({ ...signedIn, account: 'premium' }) + v2() + go('manage', {}),
+  'leave-vr': endRun + st(signedIn) + v2() + go('leave-vr', { why: 'sign in', from: 'signin', fromParams: {} }),
+  invite: endRun + st(signedIn) + v2() + go('invite', {}),
+  'settings-theme': endRun + st(signedIn) + v2() + go('settings-theme', {}),
+  'theme-swap': endRun + st(signedIn) + v2() + go('theme-swap', { id: 'frutiger-aqua' }),
+  privacy: endRun + st(signedIn) + v2() + go('privacy', {}),
+  'privacy-teen': endRun + st({ ...signedIn, age: 'teen' }) + v2() + go('privacy', {}),
+  ...Object.fromEntries(['next-options', 'next-themes', 'next-form', 'next-ghosts'].map(id => [id, endRun + st(signedIn) + v2({ panel: 'settings' }) + go(id, settings)])),
 };
+/** Common-kit style only: the retained next-review Settings pages (Workout options, Themes, Form & Record,
+ * Ghosts) now paint with the shared kit but keep their dense pre-legibility layout (follow-up re-layout). */
+export const STYLE_ONLY = new Set(['next-options', 'next-themes', 'next-form', 'next-ghosts']);
 /** The approved legibility scope (the e2e lint fails on any of these). */
-export const LINT_SCREENS = Object.keys(FIXTURES);
+export const LINT_SCREENS = Object.keys(FIXTURES).filter(n => !STYLE_ONLY.has(n));
 /** Framing sweep screens: Home, Search, Preview, Theme, Settings, Pause, Between and every ceremony screen. */
 export const SWEEP_SCREENS = ['home', 'home-nav-b', 'search', 'preview', 'theme', 'settings', 'settings-avatar', 'settings-avatar-icons', 'pause', 'between',
   'ob-choice', 'ob-camera', 'ob-framing', 'ob-vr', 'ob-calibrate', 'ob-birthday', 'ob-under13', 'ob-country', 'ob-multiplayer', 'ob-ready', 'signin', 'handle', 'avatar',
@@ -189,6 +221,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const { serve, pw, GPU_ARGS } = await import('../../components/serve.mjs');
   const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
   const screens = opt('--screens')?.split(',') ?? LINT_SCREENS;
+  const lintOff = n => STYLE_ONLY.has(n);
   const viewports = opt('--viewports')?.split(',').map(v => { const [width, height] = v.split('x').map(Number); return { width, height }; }) ?? [{ width: 1600, height: 1000 }, { width: 390, height: 844 }];
   if (opt('--shot')) (await import('node:fs')).mkdirSync(opt('--shot'), { recursive: true });
   const { server, url } = await serve();
@@ -206,7 +239,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       for (const s of screens) {
         await showFixture(page, s); await page.waitForTimeout(80);
         const l = await lint(page), f = await frame(page);
-        const okL = argv.includes('--frame-only') || lintClean(l), okF = argv.includes('--lint-only') || frameClean(f);
+        const okL = argv.includes('--frame-only') || lintOff(s) || lintClean(l), okF = argv.includes('--lint-only') || frameClean(f);
         if (!okL || !okF) bad++;
         if (opt('--shot')) { await page.waitForTimeout(700); await page.screenshot({ path: `${opt('--shot')}/${s}-${vp.width}x${vp.height}.png` }); }
         console.log(`${okL && okF ? 'ok  ' : 'FAIL'} ${vp.width}x${vp.height} ${s} (${l.screen})${okL ? '' : ' lint ' + lintSummary(l)}${okF ? '' : ' frame ' + JSON.stringify({ outside: f.outside.slice(0, 4), overlaps: f.overlaps, widest: f.widest, half: f.half })}`);

@@ -350,6 +350,19 @@ SHOTS.push(
   ['home-v2-u13-parent-dashboard', 'u13-parent-dashboard', {}, { account: 'free', input: 'webcam', calibrated: true }, u13Fixture('approved', 'parent', 'u13-parent-dashboard')],
   ['home-v2-u13-child-settings', 'settings-multiplayer', {}, { account: 'free', input: 'webcam', calibrated: true }, u13Fixture('approved', 'child', 'settings-multiplayer', { from: 'home-v2', fromParams: { panel: 'settings' } })],
 );
+// Append-only common-kit ports (Derrick Dec 6 16:46): screens reachable from Home v2 that used legacy glass.
+const legacyPort = (route, params = {}, js = '') => `Object.assign(window.__ml.homeV2State, { navOption: 'a' }); ${js} window.__ml.nav.go(${JSON.stringify(route)}, ${JSON.stringify(params)});`;
+const signedV2 = { account: 'free', input: 'webcam', calibrated: true };
+SHOTS.push(
+  ['home-v2-account', 'account', {}, signedV2, legacyPort('account', { from: 'home-v2', fromParams: { panel: 'home' } })],
+  ['home-v2-friends-activity', 'friends', {}, signedV2, legacyPort('friends', { sec: 'activity' })],
+  ['home-v2-notifications', 'notifications', {}, signedV2, legacyPort('notifications', {})],
+  ['home-v2-privacy', 'privacy', {}, signedV2, legacyPort('privacy', {})],
+  ['home-v2-birthday-edit', 'age', {}, signedV2, legacyPort('age', { edit: true, confirm: true, m: 4, d: 1, y: 1994 })],
+  ['home-v2-upgrade', 'upgrade', {}, signedV2, legacyPort('upgrade', {})],
+  ['home-v2-results', 'results', { played: 4, quit: false }, signedV2, "window.__mlStart('daily', true)"],
+  ['home-v2-next-options', 'next-options', {}, signedV2, legacyPort('next-options', { from: 'home-v2', fromParams: { panel: 'settings' } })],
+);
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !RETIRED.test(l) && (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
@@ -489,7 +502,7 @@ async function rebaseShotBars(page) {
 }
 async function checkCornerGeometry(page, label) {
   const bad = await page.evaluate(() => [...window.__ml.kit.items]
-    .filter((i) => i.alive && !i.removing && !i.hidden && (i.corner || i.kind === 'dome' || ['back', 'play', 'results-home', 'play-again'].includes(i.key)))
+    .filter((i) => i.alive && !i.removing && !i.hidden && (i.corner || i.kind === 'dome' || (i.kind !== 'plate' && ['back', 'play', 'results-home', 'play-again'].includes(i.key))))
     .flatMap((i) => {
       const children = (i.inner?.children ?? []).map((c) => c.name);
       const plates = i.plate?.render?.meshInstances ?? [];

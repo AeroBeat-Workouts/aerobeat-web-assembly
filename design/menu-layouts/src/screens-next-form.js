@@ -1,6 +1,7 @@
 // Design candidate only. No media, permissions, network, storage or backend calls.
 // Parent registers nextFormScreens. All fixture controls use the shared Round5 kit.
-import { C, SOFT, T, wrapLines, rr } from '@aerobeat/web-ui/menu-kit';
+import { T, wrapLines, rr, palette, fillPanel } from '@aerobeat/web-ui/menu-kit';
+import { nkPanel, nkButton } from './next-kit.js';
 import { demoAction } from './demo-picker.js';
 import { state } from './data.js';
 
@@ -29,18 +30,18 @@ const canPlay = () => paid() && enabled('front') && (!s.side || enabled('side'))
 const elapsed = () => s.recording ? Math.floor((Date.now() - s.recording.started) / 1000) + s.recording.offset : 0;
 const clock = sec => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
 function text(kit, name, x, y, w, h, lines, size = 21) {
-  return kit.add({ kind: 'panel', name, x, y, w, h, draw: g => {
+  return nkPanel(kit, name, x, y, w, h, g => {
     let yy = 34;
     for (const line of lines) {
       for (const row of wrapLines(g, line, w - 48, { size, weight: 400 })) {
-        T(g, row, 24, yy, { size, weight: 400, max: w - 48 }); yy += size + 8;
+        T(g, row, 24, yy, { size, weight: 400, color: palette.text, max: w - 48 }); yy += size + 8;
       }
       yy += 7;
     }
-  } });
+  }, { depth: 1.75 });
 }
 function button(kit, prefix, id, label, x, y, w, onSelect, extra = {}) {
-  return kit.add({ kind: 'pill', name: `${prefix}-${id}`, label, x, y, w, h: 62, size: 21, onSelect, ...extra });
+  return nkButton(kit, { name: `${prefix}-${id}`, label, x, y, w, h: 62, size: 21, onSelect, ...extra, ...(extra.corner ? { corner: undefined, size: 34 } : {}) });
 }
 function shell(kit, nav, prefix, title, backLabel, backAction) {
   fixtureControls(kit, nav);
@@ -79,13 +80,12 @@ function finalize(status) {
   }
 }
 function framing(kit, role, x) {
-  return kit.add({ kind: 'panel', name: `next-form-preview-${role.toLowerCase()}`, x, y: 450, w: 570, h: 200,
-    draw: g => {
-      T(g, `${role} camera`, 24, 35, { size: 22, max: 522 });
-      rr(g, 210, 56, 150, 90, 12); g.strokeStyle = C.ink; g.lineWidth = 3; g.stroke();
+  return nkPanel(kit, `next-form-preview-${role.toLowerCase()}`, x, 450, 570, 200, g => {
+      T(g, `${role} camera`, 24, 35, { size: 22, color: palette.text, max: 522 });
+      rr(g, 210, 56, 150, 90, 12); g.strokeStyle = palette.text; g.lineWidth = 3; g.stroke();
       g.setLineDash([7, 6]); g.strokeRect(230, 72, 110, 58); g.setLineDash([]);
-      T(g, 'UPPER BODY ONLY · knees not tracked', 24, 180, { size: 19, color: SOFT, max: 522 });
-    } });
+      T(g, 'UPPER BODY ONLY · knees not tracked', 24, 180, { size: 19, color: palette.mutedText, max: 522 });
+    });
 }
 function form({ kit, nav }) {
   const p = 'next-form';
@@ -155,9 +155,11 @@ function recording({ kit, nav, menu }) {
     return parts;
   }
   const timer = text(kit, `${p}-rec`, 800, 380, 1160, 100, ['']); parts.push(timer);
-  const redraw = () => timer.redraw(g => {
-    T(g, `${r.unavailable ? 'REC · PARTIAL / UNAVAILABLE' : 'REC'}  ${clock(elapsed())} / 60:00`, 32, 44, { size: 30, max: 1096 });
-    T(g, `${r.paused ? 'Playlist paused · recording continues' : r.gap ? 'Between songs · recording continues' : 'Playlist running'} · elapsed time continues`, 32, 78, { size: 21, max: 1096 });
+  // Keep the kit panel paint (fillPanel); only the timer copy changes.
+  const redraw = () => timer.redraw((g, W, H) => {
+    fillPanel(g, W, H);
+    T(g, `${r.unavailable ? 'REC · PARTIAL / UNAVAILABLE' : 'REC'}  ${clock(elapsed())} / 60:00`, 32, 44, { size: 30, color: palette.text, max: 1096 });
+    T(g, `${r.paused ? 'Playlist paused · recording continues' : r.gap ? 'Between songs · recording continues' : 'Playlist running'} · elapsed time continues`, 32, 78, { size: 21, color: palette.mutedText, max: 1096 });
   });
   redraw();
   // One owned listener; removed on screen transition/refresh. No media work or interval.

@@ -1,4 +1,4 @@
-import { C, T, rr, onboardingPanel, onboardingGeometry, palette, homeV2Chevron, disableTarget, isNarrow,
+import { C, T, rr, part, onboardingPanel, onboardingGeometry, palette, homeV2Chevron, disableTarget, isNarrow,
   TEXT_MIN, BODY, H2, H3, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
 import { state } from './data.js';
 import { mockCalibrationPanel } from './mock-calibration.js';
@@ -94,8 +94,9 @@ function achievements(ctx) {
     { id: 'aero', title: 'Aero', detail: 'Complete five workouts.' },
   ].entries()) {
     const selected = params.achievementId === achievement.id;
-    const card = kit.add({ kind: 'panel', name: `v2-achievement-${achievement.id}`, x: 800, y: contentTop + 24 + CARD_H / 2 + i * (CARD_H + TARGET_GAP), w: inner, h: CARD_H, depth: 1.72,
-      draw: (g, W, H) => {
+    // Common kit card (part → fillPanel, then the cardFill token); its glass slab carries the kit flash.
+    const card = part(kit, `v2-achievement-${achievement.id}`, 800, contentTop + 24 + CARD_H / 2 + i * (CARD_H + TARGET_GAP), inner, CARD_H,
+      (g, W, H) => {
         rr(g, 0, 0, W, H, 18); g.fillStyle = palette.cardFill; g.fill();
         g.beginPath(); g.arc(PAD + 34, H / 2, 34, 0, Math.PI * 2); g.fillStyle = selected ? C.sun : palette.badgeOff; g.fill();
         g.strokeStyle = C.ink; g.lineWidth = 4.5; g.lineCap = 'round'; g.lineJoin = 'round';
@@ -104,7 +105,7 @@ function achievements(ctx) {
         T(g, achievement.title, x, 64, { size: H3, color: selected ? palette.highlight : palette.text, max });
         const size = isNarrow(menu) ? 30 : BODY;
         T(g, achievement.detail, x, 64 + 52, { size, weight: 400, color: palette.text, max });
-      } });
+      }, undefined, { depth: 1.72 });
     // Reuse the kit's genuine, decaying glass-flash animation on this item only.
     // This celebrates the linked milestone; it does not grant it to this account.
     if (selected && params.animateAchievement) card.flash = 1;

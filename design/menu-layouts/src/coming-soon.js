@@ -1,4 +1,5 @@
-import { C, SOFT, T, rr, BODY, H2 } from '@aerobeat/web-ui/menu-kit';
+import { C, T, rr, part, palette, BODY, H2 } from '@aerobeat/web-ui/menu-kit';
+import { buildOnboardingNav } from './onboarding-nav.js';
 
 /** Construction hat only: no character or additional scene content. */
 function constructionHat(g, cx, cy, size) {
@@ -23,15 +24,14 @@ export function buildComingSoon({ kit, nav, params = {}, title = 'Lobby',
   message = 'Something new is on the way.', name = 'coming-soon',
   x = 800, y = 420, w = 860, h = 420, showBack = true,
   from = params.from || 'home', fromParams = params.fromParams || {} }) {
-  const out = [kit.add({ kind: 'panel', name: `${name}-panel`, x, y, w, h, depth: 1.8,
-    draw: (g, W, H) => {
-      T(g, title, W / 2, H * 0.15, { size: H2, align: 'center', max: W - 80 });
-      constructionHat(g, W / 2, H * 0.41, Math.min(130, W * 0.22, H * 0.32));
-      T(g, 'COMING SOON', W / 2, H * 0.72, { size: BODY, align: 'center', max: W - 80 });
-      T(g, message, W / 2, H * 0.85, { size: 30, weight: 400, color: SOFT, align: 'center', max: W - 80 });
-    } })];
-  if (showBack) out.push(kit.add({ kind: 'pill', corner: true, name: `${name}-back`,
-    x: 300, y: 830, w: 320, h: 120, label: 'Back', icon: 'back',
-    onSelect: () => nav.go(from, fromParams) }));
+  // Common kit panel (part → fillPanel) with palette ink, so Light/Dark colours and themes apply.
+  const out = [part(kit, `${name}-panel`, x, y, w, h, (g, W, H) => {
+    T(g, title, W / 2, H * 0.15, { size: H2, align: 'center', color: palette.text, max: W - 80 });
+    constructionHat(g, W / 2, H * 0.41, Math.min(130, W * 0.22, H * 0.32));
+    T(g, 'COMING SOON', W / 2, H * 0.72, { size: BODY, align: 'center', color: palette.highlight, max: W - 80 });
+    T(g, message, W / 2, H * 0.85, { size: 30, weight: 400, color: palette.mutedText, align: 'center', max: W - 80 });
+  })];
+  // The kit's Back bar where no shared bars supply navigation.
+  if (showBack) out.push(...buildOnboardingNav({ kit, menu: kit.menu }, { step: null, nextLabel: null, onBack: () => nav.go(from, fromParams) }).parts);
   return out;
 }

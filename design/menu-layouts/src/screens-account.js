@@ -4,46 +4,21 @@
 // Contracts (main.js): no history. Each screen names its own Back target (`back(params, state)`);
 // a setting that changes re-renders only its own part (`it.redraw()`), never the whole screen.
 // Text always sits on a mat or panel and always fits its part (`T(..., { max })`).
-import { C, SOFT, T, fitText, glyph, crown, hairline, sunPill, toggle, rr, wrapLines, coverRect, buildOnboarding,
-  onboardingPanel, onboardingButton, onboardingGeometry, setOnboardingEnabled, palette, homeV2Chevron, keyboard,
+import { C, SOFT, T, fitText, glyph, crown, sunPill, toggle, rr, wrapLines, coverRect,
+  onboardingPanel, onboardingButton, onboardingGeometry, setOnboardingEnabled, palette, homeV2Chevron, button, disableTarget, isNarrow,
   FONT, TEXT_MIN, BODY, H3, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
 import { state, THEMES, FRIENDS, FEED, REACTIONS, REQUESTS, isPaid, signedIn } from './data.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
-import { heading, mockPill } from './screens.js';
+import { mockPill } from './screens.js';
 import qrcode from './vendor/qrcode.js';
 import { demoAction } from './demo-picker.js';
-import { multiplayerScreens, multiplayerPreferences, restrictMultiplayer, resetMultiplayerRegistration } from './screens-multiplayer.js';
+import { multiplayerScreens, multiplayerPreferences, restrictMultiplayer, resetMultiplayerRegistration,
+  page, pageButton, textPlate, layoutLines, wrap, textWidth, pageWidth, PAGE } from './screens-multiplayer.js';
+import { searchV2Scroll } from './screens-search-v2.js';
 import { country } from './screens-country.js';
 export { multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration } from './screens-multiplayer.js';
 
-const backCorner = (kit, nav, sub = null) => kit.add({ kind: 'pill', corner: true, x: 300, y: 830, w: 320, h: 120, label: 'Back', sub, icon: 'back', name: 'back', onSelect: () => nav.back() });
 const val = (v) => (typeof v === 'function' ? v() : v);
-function qr(g, text, x, y, size) {
-  const q = qrcode(0, 'M'); q.addData(text); q.make();
-  const n = q.getModuleCount(), m = size / (n + 4);
-  g.fillStyle = '#fff'; g.fillRect(x, y, size, size); g.fillStyle = C.ink;
-  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(x + (c + 2) * m, y + (r + 2) * m, Math.ceil(m), Math.ceil(m));
-}
-/** A one-line text panel (text never floats free over the sky). */
-function note(kit, x, y, w, text, { h = 56, size = 18, weight = 400, color = C.ink, name, depth = 1.8 } = {}) {
-  return kit.add({ kind: 'panel', x, y, w, h, depth, name, draw: (g, W, H) => T(g, val(text), W / 2, H / 2 + size * 0.36, { size, weight, color, align: 'center', max: W - 40 }) });
-}
-/**
- * A settings row: label, sub, a toggle or value. `on`, `sub` and `value` may be functions of the
- * current state, so `onSelect(it)` can change the state and call `it.redraw()` (only this row redraws).
- */
-function row(kit, x, y, w, { name, label, sub, value, on, locked, lockLabel, onSelect }) {
-  return kit.add({ kind: 'pill', x, y, w, h: 66, depth: 1.75, name, locked: locked === 'crown', onSelect, draw: (g, W, H) => {
-    const s = val(sub), v = val(value), o = val(on);
-    // the right side first (toggle, lock pill or value), then the label gets whatever width is left
-    let right = 30;
-    if (o !== undefined) { toggle(g, W - 82, H / 2 - 15, o, { locked: Boolean(lockLabel) }); right = 100; }
-    if (lockLabel) right = 104 + sunPill(g, lockLabel, W - 96, H / 2 - 13, 13, { align: 'right' }) + 12;
-    else if (o === undefined && v !== undefined && v !== '') right = 30 + T(g, v, W - 30, H / 2 + 7, { size: 18, weight: 400, align: 'right', color: SOFT, max: Math.min(220, W * 0.4) }) + 16;
-    T(g, label, 28, s ? H / 2 - 2 : H / 2 + 7, { size: 20, max: W - 28 - right });
-    if (s) T(g, s, 28, H / 2 + 20, { size: 14, weight: 400, color: SOFT, max: W - 28 - right });
-  } });
-}
 // Token-sized layout helpers for the centre-panel screens (VR legibility, Dec 6).
 let measureG = null;
 function measure() { return (measureG ??= document.createElement('canvas').getContext('2d')); }
@@ -70,178 +45,337 @@ const panelBackCorner = (kit, nav, sub = null) => kit.add({ kind: 'pill', corner
 const flipRow = (obj, k) => (it) => { obj[k] = !obj[k]; it.redraw(); };
 
 // ---------------------------------------------------------------------------------------------
-// Settings: group bubbles; each group is its own page (more than 4 items per page)
+// Common-kit Settings pages (Derrick Dec 6 16:46): every account/settings screen is one band-filling
+// page() panel (screens-multiplayer.js) with rowFill plates, kit toggles and palette ink, like
+// Settings > More / Safety. Text >= TEXT_MIN, live targets >= TARGET_MIN with TARGET_GAP between.
+// ---------------------------------------------------------------------------------------------
+const PAD = PAGE.pad, SWITCH = 1.4; // the kit's 54×30 switch drawn 40% larger (as Multiplayer Options)
+const ink = (key) => key === 'error' ? palette.error : palette[key] ?? palette.text;
+/** Palette text: `color` names a palette token. */
+const tx = (g, text, x, y, { size = TEXT_MIN, weight = 700, color = 'text', align = 'left', max = 9999 } = {}) =>
+  T(g, text, x, y, { size, weight, color: ink(color), align, max });
+/** Home v2 supplies Back/Home in its shared bars; the retained non-v2 reviews keep a kit Back ('back'). */
+function withBack(ctx, parts) {
+  if (!ctx.sharedBars) parts.push(pageButton(ctx, 'back', 'Back', 220, 915, 240, () => ctx.nav.back()));
+  return parts;
+}
+/** Scroll offsets survive redraws of the same params (a new visit starts at the top). */
+const stores = {};
+const storeFor = (key, params) => { const s = (stores[key] ??= {}); if (s.params !== params) { s.params = params; s.offset = 0; } return s; };
+
+/** Setting-row layout: label (BODY, shrinking toward TEXT_MIN, wraps only at TEXT_MIN), optional wrapped
+ * sub (TEXT_MIN muted), and on the right a toggle, an age tag or a value. Heights >= TARGET_MIN. */
+function rowLayout(w, { label, sub, value, on, lockLabel, crowned }) {
+  const s = val(sub), v = val(value), o = val(on);
+  let right = PAD + (crowned ? 44 : 0);
+  if (lockLabel) right += textWidth(lockLabel, TEXT_MIN) + 28 + 14;
+  if (o !== undefined) right += 54 * SWITCH + 16;
+  else if (v) right += textWidth(v, TEXT_MIN, 400) + 16;
+  const room = w - PAD - right;
+  const size = fitSize(label, room, { sizes: s ? [34, 30, TEXT_MIN] : [BODY, 34, 30, TEXT_MIN] });
+  const labels = textWidth(label, size) <= room ? [label] : wrap(label, room, TEXT_MIN, 700);
+  const subs = s ? wrap(s, room, TEXT_MIN, 400) : [];
+  const lh = labels.length > 1 ? TEXT_MIN : size;
+  const h = Math.max(TARGET_MIN, Math.ceil(16 + labels.length * lh * 1.2 + subs.length * 31 + 12));
+  return { s, v, o, room, size: lh, labels, subs, h };
+}
+/** One rowFill setting row. `sub`, `value` and `on` may be functions of state, so onSelect can flip a
+ * value and `it.redraw()` only this row. crowned: the kit's locked Premium crown and tip. */
+function rowPlate(ctx, name, x, y, w, h, opts) {
+  return ctx.kit.add({ kind: 'plate', noMat: true, name, x, y, w, h, depth: 1.72, locked: Boolean(opts.crowned), onSelect: opts.onSelect,
+    draw: (g, W, H) => {
+      rr(g, 0, 0, W, H, 16); g.fillStyle = palette.rowFill; g.fill();
+      const L = rowLayout(W, opts);
+      let r = W - PAD - (opts.crowned ? 44 : 0);
+      if (opts.lockLabel) {
+        const tw = textWidth(opts.lockLabel, TEXT_MIN) + 28;
+        rr(g, r - tw, H / 2 - 20, tw, 40, 20); g.strokeStyle = palette.highlight; g.lineWidth = 2; g.stroke();
+        tx(g, opts.lockLabel, r - tw / 2, H / 2 + 9, { color: 'highlight', align: 'center' });
+        r -= tw + 14;
+      }
+      if (L.o !== undefined) toggle(g, r - 54 * SWITCH, H / 2 - 15 * SWITCH, L.o, { locked: Boolean(opts.lockLabel), scale: SWITCH });
+      else if (L.v) tx(g, L.v, r, H / 2 + 9, { weight: 400, color: 'mutedText', align: 'right' });
+      const block = L.labels.length * L.size * 1.2 + L.subs.length * 31;
+      let y0 = (H - block) / 2;
+      L.labels.forEach((line) => { tx(g, line, PAD, y0 + L.size * 0.95, { size: L.size, max: L.room }); y0 += L.size * 1.2; });
+      L.subs.forEach((line, i) => tx(g, line, PAD, y0 + 25 + i * 31, { weight: 400, color: 'mutedText', max: L.room }));
+    } });
+}
+/** A rowFill (or other palette fill) plate with custom drawing; selectable only with onSelect. */
+function card(ctx, name, x, y, w, h, draw, { onSelect, fill = 'rowFill', selected = false, locked = false } = {}) {
+  return ctx.kit.add({ kind: 'plate', noMat: true, name, x, y, w, h, depth: 1.72, onSelect, locked,
+    draw: (g, W, H, item) => {
+      rr(g, 0, 0, W, H, 16); g.fillStyle = selected ? palette.selectedFill : palette[fill]; g.fill();
+      if (selected) { rr(g, 1.5, 1.5, W - 3, H - 3, 15); g.strokeStyle = palette.highlight; g.lineWidth = 3; g.stroke(); }
+      draw?.(g, W, H, item);
+    } });
+}
+// List items for columns()/groupList(): { h: width => height, make: (x, y, w, h) => part | part[] }.
+const rowItem = (ctx, name, opts) => ({ h: (w) => rowLayout(w, opts).h, make: (x, y, w, h) => rowPlate(ctx, name, x, y, w, h, opts) });
+const textItem = (ctx, name, lines, opts = {}) => ({ h: (w) => layoutLines(lines, w - (opts.fill ? PAD * 2 : 0), opts.fill ? 18 : 0).h,
+  make: (x, y, w, h) => textPlate(ctx, name, x, y - h / 2, w, lines, opts) });
+const buttonItem = (ctx, name, label, onSelect, opts = {}, maxW = 520) => ({ h: () => TARGET_MIN,
+  make: (x, y, w) => pageButton(ctx, name, label, x, y, Math.min(w, maxW), onSelect, opts) });
+/** Buttons sharing one row ([name, label, onSelect, opts]). */
+const buttonRow = (ctx, specs, maxW = 9999) => ({ h: () => TARGET_MIN, make: (x, y, w) => {
+  const n = specs.length, bw = Math.min(maxW, (w - TARGET_GAP * (n - 1)) / n), span = n * bw + (n - 1) * TARGET_GAP;
+  return specs.map(([name, label, fn, opts], i) => pageButton(ctx, name, label, x - span / 2 + bw / 2 + i * (bw + TARGET_GAP), y, bw, fn, opts));
+} });
+const cardItem = (ctx, name, h, draw, opts) => ({ h: typeof h === 'function' ? h : () => h, make: (x, y, w, hh) => card(ctx, name, x, y, w, hh, draw, opts) });
+
+/** A clipped vertical list like the page kit's scrollList, but an item may be several parts (a row
+ * with its buttons) that scroll together. Up/down chevrons sit in a right column. A part with
+ * keepDisabled() stays disabled while the list moves. */
+function groupList(ctx, { id, owner, x, top, w, h, items, store = {} }) {
+  const measure = (width) => { const hs = items.map((it) => it.h(width)); return { hs, total: hs.reduce((a, b) => a + b, 0) + TARGET_GAP * (hs.length - 1) }; };
+  let listW = w, { hs, total } = measure(w);
+  const scroll = total > h + 0.5;
+  if (scroll) { listW = w - TARGET_MIN - TARGET_GAP; ({ hs, total } = measure(listW)); }
+  const left = x - w / 2, lx = left + listW / 2, tops = [];
+  hs.reduce((acc, ih) => { tops.push(acc); return acc + ih + TARGET_GAP; }, 0);
+  const groups = items.map((it, i) => [].concat(it.make(lx, top + tops[i] + hs[i] / 2, listW, hs[i])).filter(Boolean));
+  const parts = groups.flat();
+  if (!scroll) return parts;
+  const { mover, motion, ensureTicker } = searchV2Scroll;
+  ensureTicker(ctx.menu);
+  let limit = 0; while (limit < items.length - 1 && total - tops[limit] > h + 0.5) limit++;
+  const viewport = { x: left, y: top, w: listW, h };
+  const pos = (v) => { const i = Math.floor(v); return i >= limit ? tops[limit] : tops[i] + (tops[i + 1] - tops[i]) * (v - i); };
+  const places = groups.map((g, i) => g.map((p) => ({ p, place: mover(ctx.menu, p, viewport), x: p.x, dy: p.y - (top + tops[i]) })));
+  const m = motion(ctx.menu, owner, () => limit, (n) => { store.offset = n; }, (v, moving) => places.forEach((row, i) => row.forEach(({ p, place, x: px, dy }) => {
+    place(px, top + tops[i] + dy - pos(v), moving);
+    if (p.keepDisabled?.() && disableTarget(ctx.menu, p, true)) p.redraw();
+  })));
+  const ax = left + w - TARGET_MIN / 2;
+  m.arrows = [homeV2Chevron(ctx, `${id}-up`, ax, top + TARGET_MIN / 2, 'up', false, () => m.move(-1)),
+    homeV2Chevron(ctx, `${id}-down`, ax, top + h - TARGET_MIN / 2, 'down', false, () => m.move(1))];
+  m.reset(Math.min(limit, store.offset ?? 0));
+  return [...parts, ...m.arrows];
+}
+/** Wide: the given columns side by side when they fit the page; otherwise (and on phones) one
+ * clipped list of every item in order. */
+function columns(ctx, p, id, cols, store, { top = p.page.contentTop, bottom = p.page.contentBottom } = {}) {
+  const { left, inner } = p.page, h = bottom - top;
+  if (!isNarrow(ctx.menu) && cols.length > 1) {
+    const n = cols.length, colW = (inner - TARGET_GAP * (n - 1)) / n;
+    const heights = cols.map((c) => c.reduce((a, it) => a + it.h(colW), 0) + TARGET_GAP * (c.length - 1));
+    if (Math.max(...heights) <= h + 0.5) return cols.flatMap((c, k) => {
+      let y = top; const x = left + colW / 2 + k * (colW + TARGET_GAP);
+      return c.flatMap((it) => { const ih = it.h(colW), out = [].concat(it.make(x, y + ih / 2, colW, ih)); y += ih + TARGET_GAP; return out; });
+    });
+  }
+  return groupList(ctx, { id, owner: p, x: 800, top, w: inner, h, items: cols.flat(), store });
+}
+/** A QR code on its white quiet zone (scanners need the contrast in every palette). */
+function qr(g, text, x, y, size) {
+  const q = qrcode(0, 'M'); q.addData(text); q.make();
+  const n = q.getModuleCount(), m = size / (n + 4);
+  rr(g, x, y, size, size, 12); g.fillStyle = '#fff'; g.fill(); g.fillStyle = C.ink;
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(x + (c + 2) * m, y + (r + 2) * m, Math.ceil(m), Math.ceil(m));
+}
+/** Text lines (layoutLines items) beside a QR code: { h, qr, textW, lines }. */
+function qrLayout(w, items, { maxQr = 240 } = {}) {
+  const size = Math.min(maxQr, Math.round((w - PAD * 2) * 0.36)), textW = w - PAD * 3 - size;
+  const { lines, h } = layoutLines(items, textW);
+  return { qr: size, textW, lines, h: Math.max(size, h) + PAD * 2 };
+}
+function drawQrCard(g, W, L, url) {
+  for (const l of L.lines) tx(g, l.text, PAD, PAD + l.y, { size: l.size, weight: l.weight, color: l.color, max: L.textW });
+  qr(g, url, W - PAD - L.qr, PAD, L.qr);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Settings: group buttons; each group is its own page
 // ---------------------------------------------------------------------------------------------
 const GROUPS = [
   ['theme', 'Personal theme', 'crown'], ['account', 'Account', 'account'], ['comfort', 'Comfort', 'recenter'],
   ['audio', 'Audio', 'volume'], ['input', 'Input', 'calibrate'],
   ['multiplayer', 'Multiplayer', 'friends'], ['safety', 'Safety', 'account'], ['data', 'Privacy & data', 'account'],
 ];
-function settings({ kit, nav }) {
-  const parts = [heading(kit, 800, 120, 'Settings')];
+function settings(ctx) {
+  const { kit, nav, params } = ctx;
   if (state.dev || state.account === 'premium') demoAction({ kit, name: 'settings-dev', label: 'Advanced controls', onSelect: () => nav.go('settings-dev') });
-  const groups = GROUPS;
-  groups.forEach(([id, label, icon], i) => {
-    const col = i % 4, rowI = Math.floor(i / 4);
-    parts.push(kit.add({ kind: 'bubble', x: 380 + col * 280, y: 330 + rowI * 270, w: 220, icon, label, name: 'settings-' + id,
-      onSelect: () => nav.go(id === 'account' ? 'account' : 'settings-' + id) }));
-  });
-  parts.push(backCorner(kit, nav, 'Home'));
-  return parts;
+  const p = page(ctx, 'settings-panel', { title: 'Settings' });
+  const items = GROUPS.map(([id, label]) => buttonItem(ctx, 'settings-' + id, label, () => nav.go(id === 'account' ? 'account' : 'settings-' + id), {}, 9999));
+  return withBack(ctx, [p, ...columns(ctx, p, 'settings-list', [items.slice(0, 4), items.slice(4)], storeFor('settings', params))]);
 }
-/** Theme cards: the preview fills the top; the name has its own line at the bottom; the crown and
- *  "Current" sit in the top-right corner over the image, so neither cuts the name. */
-function themePicker({ kit, nav }) {
-  const paid = isPaid();
-  const parts = [heading(kit, 800, 110, 'Personal theme', 'Used on home and menus, and for playlists when their theme toggle is off.')];
+/** Theme cards: the preview fills the top, the name has its own line; the kit's locked crown sits in
+ *  the top-right corner and "Current" in the top-left, so neither cuts the name. */
+function themePicker(ctx) {
+  const { nav, menu } = ctx, paid = isPaid(), narrow = isNarrow(menu);
+  const p = page(ctx, 'settings-theme-panel', { title: 'Personal theme', subtitle: 'Used on home and menus, and for playlists when their theme toggle is off.' });
+  const { left, inner, contentTop, contentBottom } = p.page;
+  const cols = narrow ? 2 : 4, rows = Math.ceil(THEMES.length / cols), cw = (inner - TARGET_GAP * (cols - 1)) / cols;
+  const ch = Math.min((cw - 28) * 9 / 16 + 28 + 60, (contentBottom - contentTop - TARGET_GAP * (rows - 1)) / rows), ih = ch - 28 - 60;
+  const parts = [p];
   THEMES.forEach((t, i) => {
-    const col = i % 2, r = Math.floor(i / 2), locked = !paid && !t.free, chosen = state.personalTheme === t.id;
+    const col = i % cols, r = Math.floor(i / cols), locked = !paid && !t.free, chosen = state.personalTheme === t.id;
     const img = new Image(); img.src = t.preview;
-    const it = kit.add({ kind: 'panel', x: 610 + col * 380, y: 335 + r * 255, w: 340, h: 240, depth: 1.8, name: 'theme-' + t.id, locked, accent: chosen,
-      onSelect: () => { state.personalTheme = t.id; nav.go('theme-swap', { id: t.id }); },
-      draw: (g, W, H) => {
-        const iw = W - 28, ih = iw * 9 / 16;
-        coverRect(g, img.complete ? img : null, 14, 14, iw, ih, 14);
-        T(g, t.name, W / 2, H - 20, { size: 21, align: 'center', max: W - 40 });
-        // the kit draws the locked crown badge in the top-right corner; "Current" goes left of it
-        if (chosen) sunPill(g, 'Current', W - (locked ? 58 : 24), 24, 13, { align: 'right' });
-      } });
+    const it = card(ctx, 'theme-' + t.id, left + cw / 2 + col * (cw + TARGET_GAP), contentTop + ch / 2 + r * (ch + TARGET_GAP), cw, ch, (g, W, H) => {
+      coverRect(g, img.complete ? img : null, 14, 14, W - 28, ih, 12);
+      fitText(g, t.name, W / 2, H - 24, { size: 30, align: 'center', color: palette.text, max: W - 28 });
+      if (chosen) {
+        const tw = textWidth('Current', TEXT_MIN) + 28;
+        rr(g, 24, 24, tw, 40, 20); g.fillStyle = palette.cta; g.fill();
+        tx(g, 'Current', 24 + tw / 2, 53, { color: 'ctaText', align: 'center' });
+      }
+    }, { selected: chosen, locked, onSelect: () => { state.personalTheme = t.id; nav.go('theme-swap', { id: t.id }); } });
     img.onload = () => it.alive && it.redraw();
     parts.push(it);
   });
-  parts.push(backCorner(kit, nav, 'Settings'));
-  return parts;
+  return withBack(ctx, parts);
 }
 /** The theme swap: in VR a fade to black; flat, a crossfade (the mockup has one theme, so it returns). */
-function themeSwap({ kit, nav, params, menu }) {
+function themeSwap(ctx) {
+  const { nav, params, menu } = ctx;
   const t = THEMES.find((x) => x.id === params.id);
   const fade = document.getElementById('fade');
   fade.classList.add('on');
   setTimeout(() => { fade.classList.remove('on'); if (nav.current === 'theme-swap') nav.go('settings-theme', {}, { push: false }); }, 1300);
-  return [kit.add({ kind: 'panel', x: 800, y: 470, w: 900, h: 120, depth: 1.5, name: 'theme-swap-note', draw: (g, W) => {
-    T(g, menu.xr.active ? 'Fade to black, then the new theme' : 'Crossfade to the new theme', W / 2, 52, { size: 30, align: 'center', max: W - 40 });
-    T(g, t?.name ?? '', W / 2, 92, { size: 20, weight: 400, align: 'center', max: W - 40 }); } })];
+  return [page(ctx, 'theme-swap-note', { title: t?.name ?? 'Personal theme', w: pageWidth(menu, PAGE.card),
+    subtitle: menu.xr.active ? 'Fade to black, then the new theme' : 'Crossfade to the new theme' })];
 }
-function comfort({ kit, nav }) {
+/** A single-column settings page (card width) of rows. */
+function rowsPage(ctx, name, title, items, { subtitle } = {}) {
+  const p = page(ctx, name, { title, subtitle, w: pageWidth(ctx.menu, PAGE.card) });
+  return withBack(ctx, [p, ...groupList(ctx, { id: name + '-list', owner: p, x: 800, top: p.page.contentTop, w: p.page.inner,
+    h: p.page.contentBottom - p.page.contentTop, items, store: storeFor(name, ctx.params) })]);
+}
+function comfort(ctx) {
   const c = state.comfort;
-  return [heading(kit, 800, 120, 'Comfort'),
-    row(kit, 800, 280, 620, { name: 'comfort-seated', label: 'Seated mode', sub: 'Notes stay within seated reach', on: () => c.seated, onSelect: flipRow(c, 'seated') }),
-    row(kit, 800, 370, 620, { name: 'comfort-reduced', label: 'Reduced motion', sub: 'Still sea, shorter effects', on: () => c.reducedMotion, onSelect: flipRow(c, 'reducedMotion') }),
-    row(kit, 800, 460, 620, { name: 'comfort-recenter', label: 'Recenter', sub: 'VR: face the menu again', value: 'Recenter ›', onSelect: () => {} }),
-    backCorner(kit, nav, 'Settings')];
+  return rowsPage(ctx, 'comfort-panel', 'Comfort', [
+    rowItem(ctx, 'comfort-seated', { label: 'Seated mode', sub: 'Notes stay within seated reach', on: () => c.seated, onSelect: flipRow(c, 'seated') }),
+    rowItem(ctx, 'comfort-reduced', { label: 'Reduced motion', sub: 'Still sea, shorter effects', on: () => c.reducedMotion, onSelect: flipRow(c, 'reducedMotion') }),
+    rowItem(ctx, 'comfort-recenter', { label: 'Recenter', sub: 'VR: face the menu again', value: 'Recenter ›', onSelect: () => {} })]);
 }
-function audio({ kit, nav }) {
+function audio(ctx) {
   const a = state.audio;
-  const bar = (key) => (g, W, H) => { T(g, key === 'music' ? 'Music' : 'Sound effects', 28, H / 2 + 7, { size: 20, max: W - 340 });
-    for (let k = 0; k < 10; k++) { rr(g, W - 300 + k * 26, H / 2 - 11, 18, 22, 5); g.fillStyle = k < a[key] ? C.lagoon : 'rgba(11,69,102,0.15)'; g.fill(); } };
-  const step = (key) => (it) => { a[key] = (a[key] + 2) % 12; it.redraw(); };
-  return [heading(kit, 800, 120, 'Audio'),
-    kit.add({ kind: 'pill', x: 800, y: 300, w: 620, h: 70, name: 'audio-music', draw: bar('music'), onSelect: step('music') }),
-    kit.add({ kind: 'pill', x: 800, y: 400, w: 620, h: 70, name: 'audio-sfx', draw: bar('sfx'), onSelect: step('sfx') }),
-    backCorner(kit, nav, 'Settings')];
+  const bars = (key, label) => ({ h: () => TARGET_MIN, make: (x, y, w, h) => card(ctx, 'audio-' + key, x, y, w, h, (g, W, H) => {
+    const barsW = 10 * 26 - 8, size = fitSize(label, W - PAD * 2 - barsW - 16);
+    tx(g, label, PAD, H / 2 + size * 0.36, { size, max: W - PAD * 2 - barsW - 16 });
+    for (let k = 0; k < 10; k++) { rr(g, W - PAD - barsW + k * 26, H / 2 - 14, 18, 28, 5); g.fillStyle = k < a[key] ? palette.highlight : palette.divider; g.fill(); }
+  }, { onSelect: (it) => { a[key] = (a[key] + 2) % 12; it.redraw(); } }) });
+  return rowsPage(ctx, 'audio-panel', 'Audio', [bars('music', 'Music'), bars('sfx', 'Sound effects')]);
 }
-function input({ kit, nav }) {
-  return [heading(kit, 800, 120, 'Input', `Playing with ${state.input === 'vr' ? 'a VR headset' : 'a webcam'}`),
-    row(kit, 800, 290, 620, { name: 'input-recalibrate', label: 'Recalibrate', sub: 'Hold a T-pose again', value: 'Start ›', onSelect: () => nav.go('tpose', { then: 'settings-input' }) }),
-    row(kit, 800, 380, 620, { name: 'input-setup', label: 'Camera or VR setup', sub: 'Switch input', value: 'Open ›', onSelect: () => nav.go('setup') }),
-    row(kit, 800, 470, 620, { name: 'input-camera-framing', label: 'Camera framing', sub: 'Upper body only · head, shoulders and playing arms', value: 'Open ›', onSelect: () => nav.go('setup-webcam', { step: 'framing', from: 'settings-input' }) }),
-    note(kit, 800, 580, 840, 'Knees are not tracked. Knee strikes become an overhead two-hand grab.', { name: 'input-camera-note', size: 18 }),
-    backCorner(kit, nav, 'Settings')];
+function input(ctx) {
+  const { nav } = ctx;
+  return rowsPage(ctx, 'input-panel', 'Input', [
+    rowItem(ctx, 'input-recalibrate', { label: 'Recalibrate', sub: 'Hold a T-pose again', value: 'Start ›', onSelect: () => nav.go('tpose', { then: 'settings-input' }) }),
+    rowItem(ctx, 'input-setup', { label: 'Camera or VR setup', sub: 'Switch input', value: 'Open ›', onSelect: () => nav.go('setup') }),
+    rowItem(ctx, 'input-camera-framing', { label: 'Camera framing', sub: 'Upper body only · head, shoulders and playing arms', value: 'Open ›', onSelect: () => nav.go('setup-webcam', { step: 'framing', from: 'settings-input' }) }),
+    textItem(ctx, 'input-camera-note', [{ text: 'Knees are not tracked. Knee strikes become an overhead two-hand grab.', size: TEXT_MIN, color: 'mutedText' }])],
+  { subtitle: `Playing with ${state.input === 'vr' ? 'a VR headset' : 'a webcam'}` });
 }
 const devFlags = { fps: false, research: false };
-function dev({ kit, nav }) {
+function dev(ctx) {
+  const { kit, nav } = ctx;
   demoAction({ kit, name: 'dev-fps', label: `${devFlags.fps ? 'Hide' : 'Show'} frame rate`,
     onSelect: () => { devFlags.fps = !devFlags.fps; nav.refresh(); } });
   demoAction({ kit, name: 'dev-tier', label: 'Change account tier',
     onSelect: () => { state.account = { guest: 'free', free: 'premium', premium: 'guest' }[state.account]; state.chrome.rebuild(); nav.refresh(); } });
   demoAction({ kit, name: 'dev-research', label: `${devFlags.research ? 'Hide' : 'Show'} research items`,
     onSelect: () => { devFlags.research = !devFlags.research; nav.refresh(); } });
-  return [heading(kit, 800, 120, 'Settings'), backCorner(kit, nav, 'Settings')];
+  return withBack(ctx, [page(ctx, 'dev-panel', { title: 'Settings', subtitle: 'Advanced controls are in Demo.', w: pageWidth(ctx.menu, PAGE.card) })]);
 }
 
 // ---------------------------------------------------------------------------------------------
 // Account: sign in/out, tier, handle, friend code, subscription, privacy, notifications, friends
 // ---------------------------------------------------------------------------------------------
-function account({ kit, nav }) {
+function account(ctx) {
+  const { nav, menu, params } = ctx;
   if (!signedIn()) {
-    return [heading(kit, 800, 140, 'Account', 'You are playing as a guest.'),
-      kit.add({ kind: 'pill', x: 800, y: 330, w: 420, h: 80, accent: true, icon: 'account', label: 'Sign in', name: 'account-signin', onSelect: () => nav.go('signin', { from: 'account' }) }),
-      kit.add({ kind: 'panel', x: 800, y: 470, w: 640, h: 110, depth: 1.8, draw: (g, W) => {
-        T(g, 'Signing in keeps your athlete score, streak and', W / 2, 46, { size: 19, weight: 400, align: 'center', max: W - 40 });
-        T(g, 'progress, and lets you add friends.', W / 2, 74, { size: 19, weight: 400, align: 'center', max: W - 40 }); } }),
-      backCorner(kit, nav, 'Home')];
+    const p = page(ctx, 'account-panel', { title: 'Account', subtitle: 'You are playing as a guest.', w: pageWidth(menu, PAGE.card) });
+    const { inner, contentTop } = p.page;
+    return withBack(ctx, [p, pageButton(ctx, 'account-signin', 'Sign in', 800, contentTop + 24 + TARGET_MIN / 2, Math.min(inner, 420), () => nav.go('signin', { from: 'account' }), { primary: true }),
+      textPlate(ctx, 'account-guest-note', 800, contentTop + 24 + TARGET_MIN + 32, inner,
+        [{ text: 'Signing in keeps your athlete score, streak and progress, and lets you add friends.', size: BODY }], { fill: true })]);
   }
-  const paid = isPaid();
-  return [heading(kit, 800, 110, 'Account'),
-    kit.add({ kind: 'panel', x: 800, y: 250, w: 760, h: 120, depth: 1.8, name: 'account-card', draw: (g, W) => {
-      if (state.avatar) avatarArt(g, state.avatar, 70, 60);
-      else { g.beginPath(); g.arc(70, 60, 38, 0, 7); g.fillStyle = C.lagoon; g.fill(); T(g, state.handle[0].toUpperCase(), 70, 74, { size: 38, align: 'center', color: '#fff', max: 60 }); }
-      const sw = T(g, `Athlete score ${state.age === 'teen' ? 'from 18' : state.score}`, W - 30, 52, { size: 20, align: 'right', max: 220 });
-      T(g, state.handle, 130, 52, { size: 28, max: W - 190 - sw });
-      T(g, `${paid ? 'Premium' : 'Free'} · friend code K7QM-2P${state.age === 'teen' ? ' · teen account' : ''}`, 130, 84, { size: 18, weight: 400, max: W - 160 }); } }),
-    row(kit, 600, 400, 360, { name: 'account-friends', label: 'Friends', sub: `${FRIENDS.length} friends · 2 requests`, value: '›', onSelect: () => nav.go('friends') }),
-    row(kit, 1000, 400, 360, { name: 'account-subscription', label: 'Subscription', sub: paid ? 'Premium, renews monthly' : 'Free', value: paid ? 'Manage ›' : 'Upgrade ›', onSelect: () => nav.go(paid ? 'manage' : 'upgrade') }),
-    row(kit, 600, 490, 360, { name: 'account-privacy', label: 'Privacy', sub: 'Sharing, capture, search', value: '›', onSelect: () => nav.go('privacy') }),
-    row(kit, 1000, 490, 360, { name: 'account-notifications', label: 'Notifications', sub: 'Email, SMS, time zone', value: '›', onSelect: () => nav.go('notifications') }),
-    row(kit, 600, 580, 360, { name: 'account-theme', label: 'Personal theme', sub: THEMES.find((t) => t.id === state.personalTheme)?.name, value: '›', locked: paid ? undefined : 'crown', onSelect: () => nav.go('settings-theme') }),
-    row(kit, 1000, 580, 360, { name: 'account-signout', label: 'Sign out', value: '', onSelect: () => { state.account = 'guest'; state.chrome.rebuild(); nav.home(); } }),
-    kit.add({ kind: 'panel', x: 800, y: 690, w: 760, h: 130, depth: 1.8, name: 'account-progress', onSelect: () => nav.go('friends', { sec: 'you' }), draw: (g, W) => {
-      T(g, 'Your progress', 28, 32, { size: 22, max: 390 });
-      T(g, `${state.streak}-day streak · ${state.weekStreak ?? 3}-week streak`, 28, 66, { size: 19, weight: 400, max: 390 });
-      T(g, `${state.totalHours ?? 24} total hours · ${state.weekMinutes} min this week`, 28, 100, { size: 18, weight: 400, max: 390 });
-      T(g, 'Athlete score trend', W - 28, 30, { size: 17, align: 'right', max: 270 });
-      rr(g, W - 300, 44, 272, 64, 10); g.fillStyle = 'rgba(46,201,207,0.10)'; g.fill();
-      if (paid) {
-        g.beginPath();
-        for (let i = 0; i < 26; i++) { const x = W - 290 + i * 10, y = 96 - (Math.sin(i * 0.5) * 0.3 + i / 26 * 0.6 + 0.1) * 44; i ? g.lineTo(x, y) : g.moveTo(x, y); }
-        g.strokeStyle = C.lagoon; g.lineWidth = 3; g.stroke();
-      } else { crown(g, W - 270, 76, 12); T(g, 'Premium trends', W - 240, 83, { size: 18, max: 190 }); }
-    } }),
-    row(kit, 1000, 800, 360, { name: 'account-birthday', label: 'Birthday', value: 'Edit ›', onSelect: () => nav.go('age', { edit: true }) }),
-    backCorner(kit, nav, 'Home')];
+  const paid = isPaid(), narrow = isNarrow(menu);
+  const p = page(ctx, 'account-panel', { title: 'Account' });
+  const { inner, contentTop } = p.page;
+  const accountCard = cardItem(ctx, 'account-card', 170, (g, W, H) => {
+    if (state.avatar) drawMockAvatar(g, 64, 64, 40);
+    else { g.beginPath(); g.arc(64, 64, 40, 0, 7); g.fillStyle = palette.avatarFill; g.fill(); tx(g, state.handle[0].toUpperCase(), 64, 78, { size: BODY, align: 'center', max: 60 }); }
+    tx(g, state.handle, 124, 52, { size: 34, max: W - 148 });
+    tx(g, `${paid ? 'Premium' : 'Free'}${state.age === 'teen' ? ' · teen account' : ''}`, 124, 88, { weight: 400, color: 'mutedText', max: W - 148 });
+    tx(g, 'Friend code K7QM-2P', PAD, 128, { weight: 400, max: W - PAD * 2 });
+    tx(g, `Athlete score ${state.age === 'teen' ? 'from 18' : state.score}`, PAD, 158, { max: W - PAD * 2 });
+  }, { fill: 'cardFill' });
+  const progress = cardItem(ctx, 'account-progress', 330, (g, W) => {
+    tx(g, 'Your progress', PAD, 46, { size: 34, max: W - PAD * 2 });
+    [`${state.streak}-day streak · ${state.weekStreak ?? 3}-week streak`, `${state.totalHours ?? 24} total hours`, `${state.weekMinutes} min this week`]
+      .forEach((line, i) => tx(g, line, PAD, 88 + i * 34, { weight: 400, max: W - PAD * 2 }));
+    tx(g, 'Athlete score trend', PAD, 210, { max: W - PAD * 2 });
+    rr(g, PAD, 226, W - PAD * 2, 84, 12); g.fillStyle = palette.cardFill; g.fill();
+    if (paid) {
+      g.beginPath();
+      for (let i = 0; i < 26; i++) { const x = PAD + 12 + i * (W - PAD * 2 - 24) / 25, y = 300 - (Math.sin(i * 0.5) * 0.3 + i / 26 * 0.6 + 0.1) * 60; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+      g.strokeStyle = palette.highlight; g.lineWidth = 3; g.stroke();
+    } else { crown(g, PAD + 34, 268, 14); tx(g, 'Premium trends', PAD + 62, 277, { max: W - PAD * 2 - 62 }); }
+  }, { onSelect: () => nav.go('friends', { sec: 'you' }) });
+  const rows = [
+    rowItem(ctx, 'account-friends', { label: 'Friends', sub: `${FRIENDS.length} friends · ${REQUESTS.length} requests`, value: '›', onSelect: () => nav.go('friends') }),
+    rowItem(ctx, 'account-subscription', { label: 'Subscription', sub: paid ? 'Premium, renews monthly' : 'Free', value: paid ? 'Manage ›' : 'Upgrade ›', onSelect: () => nav.go(paid ? 'manage' : 'upgrade') }),
+    rowItem(ctx, 'account-privacy', { label: 'Privacy', sub: 'Sharing, capture, search', value: '›', onSelect: () => nav.go('privacy') }),
+    rowItem(ctx, 'account-notifications', { label: 'Notifications', sub: 'Email, SMS, time zone', value: '›', onSelect: () => nav.go('notifications') }),
+    rowItem(ctx, 'account-theme', { label: 'Personal theme', sub: THEMES.find((t) => t.id === state.personalTheme)?.name, value: '›', crowned: !paid, onSelect: () => nav.go('settings-theme') }),
+    rowItem(ctx, 'account-birthday', { label: 'Birthday', value: 'Edit ›', onSelect: () => nav.go('age', { edit: true }) }),
+    rowItem(ctx, 'account-signout', { label: 'Sign out', onSelect: () => { state.account = 'guest'; state.chrome.rebuild(); nav.home(); } }),
+  ];
+  const store = storeFor('account', params);
+  if (narrow) return withBack(ctx, [p, ...groupList(ctx, { id: 'account-list', owner: p, x: 800, top: contentTop, w: inner, h: p.page.contentBottom - contentTop,
+    items: [accountCard, ...rows, progress], store })]);
+  // Wide: the card and Your progress on the left; the setting rows in two columns on the right.
+  return withBack(ctx, [p, ...columns(ctx, p, 'account-list', [[accountCard, progress], rows.slice(0, 4), rows.slice(4)], store)]);
 }
-function privacy({ kit, nav }) {
+function privacy(ctx) {
+  const { kit, nav, params } = ctx;
   const p = state.privacy, teen = state.age === 'teen';
   const L = [
     ['capture', 'Share my play data', 'Movement recordings help improve tracking'], ['friends', 'Friends', 'Turn friends on or off'],
     ['shareWorkouts', 'Share workouts'], ['shareStreak', 'Share streak'], ['shareMinutes', 'Share weekly minutes'], ['shareBests', 'Share playlist bests'],
     ['shareScore', 'Share athlete score', null, teen], ['handleSearch', 'Find me by handle', null, teen], ['country', 'Count toward my country', 'Adds your workouts to your country'],
   ];
-  const parts = [heading(kit, 800, 100, 'Privacy')];
-  L.forEach(([k, label, sub, lock], i) => parts.push(row(kit, 560 + (i % 2) * 480, 220 + Math.floor(i / 2) * 84, 440,
-    { name: 'privacy-' + k, label, sub, on: lock ? false : () => p[k], lockLabel: lock ? '18+' : null, onSelect: lock ? () => {} : flipRow(p, k) })));
+  const items = L.map(([k, label, sub, lock]) => rowItem(ctx, 'privacy-' + k,
+    { label, sub, on: lock ? false : () => p[k], lockLabel: lock ? '18+' : null, onSelect: lock ? () => {} : flipRow(p, k) }));
   // the teen/adult mock changes which rows are locked: a layout change, so the screen re-renders
   mockPill(kit, 1300, 860, teen ? 'Adult account' : 'Teen account', () => { state.age = teen ? 'adult' : 'teen'; nav.refresh(); });
-  parts.push(backCorner(kit, nav, 'Account'));
-  return parts;
+  const panel = page(ctx, 'privacy-panel', { title: 'Privacy' });
+  return withBack(ctx, [panel, ...columns(ctx, panel, 'privacy-list', [items.slice(0, 4), items.slice(4)], storeFor('privacy', params))]);
 }
-function notifications({ kit, nav, params }) {
+function notifications(ctx) {
+  const { kit, nav, params } = ctx;
   const n = state.notify, step = params.sms ?? null;
-  const parts = [heading(kit, 800, 100, 'Notifications')];
-  [['requests', 'Friend requests'], ['reactions', 'Reactions'], ['beaten', 'A friend beats your best'], ['weekly', 'Weekly summary']].forEach(([k, label], i) =>
-    parts.push(row(kit, 560, 230 + i * 84, 440, { name: 'email-' + k, label, sub: 'Email', on: () => n.email[k], onSelect: flipRow(n.email, k) })));
-  parts.push(row(kit, 1040, 230, 440, { name: 'notify-tz', label: 'Time zone', value: 'New York', onSelect: () => {} }));
-  if (state.age === 'teen') parts.push(row(kit, 1040, 314, 440, { name: 'sms', label: 'Text messages', lockLabel: '18+', on: false, onSelect: () => {} }));
-  else if (!step) parts.push(row(kit, 1040, 314, 440, { name: 'sms', label: 'Text messages', sub: n.sms ? '+1 ••• ••• 4821' : 'Off', on: n.sms,
+  const left = [['requests', 'Friend requests'], ['reactions', 'Reactions'], ['beaten', 'A friend beats your best'], ['weekly', 'Weekly summary']]
+    .map(([k, label]) => rowItem(ctx, 'email-' + k, { label, sub: 'Email', on: () => n.email[k], onSelect: flipRow(n.email, k) }));
+  const right = [rowItem(ctx, 'notify-tz', { label: 'Time zone', value: 'New York', onSelect: () => {} })];
+  if (state.age === 'teen') right.push(rowItem(ctx, 'sms', { label: 'Text messages', lockLabel: '18+', on: false, onSelect: () => {} }));
+  else if (!step) right.push(rowItem(ctx, 'sms', { label: 'Text messages', sub: n.sms ? '+1 ••• ••• 4821' : 'Off', on: n.sms,
     onSelect: () => nav.go('notifications', { sms: n.sms ? null : 'phone' }) }));
   if (step === 'phone') {
-    parts.push(kit.add({ kind: 'panel', x: 1040, y: 470, w: 440, h: 250, depth: 1.75, name: 'sms-consent', draw: (g, W) => {
-      T(g, 'Phone number', 26, 40, { size: 18, max: W - 52 }); rr(g, 26, 54, W - 52, 46, 12); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.4; g.strokeStyle = SOFT; g.stroke();
-      T(g, '+1 (555) 010-4821', 42, 85, { size: 20, weight: 400, max: W - 84 });
-      rr(g, 26, 122, 22, 22, 5); g.lineWidth = 1.6; g.strokeStyle = C.ink; g.stroke();
-      wrapLines(g, 'Text me AeroBeat friend alerts. Up to 3 msgs/week. Msg & data rates may apply. Reply STOP to cancel, HELP for help. Consent is not required to use AeroBeat.', W - 90, { size: 14 })
-        .forEach((l, i) => T(g, l, 60, 138 + i * 19, { size: 14, weight: 400, max: W - 86 }));
-    } }));
-    parts.push(kit.add({ kind: 'pill', x: 1040, y: 640, w: 260, h: 56, accent: true, label: 'Send code', name: 'sms-send', onSelect: () => nav.go('notifications', { sms: 'code' }) }));
+    const consent = 'Text me AeroBeat friend alerts. Up to 3 msgs/week. Msg & data rates may apply. Reply STOP to cancel, HELP for help. Consent is not required to use AeroBeat.';
+    const consentLines = (w) => wrap(consent, w - PAD * 2 - 44, TEXT_MIN);
+    right.push(cardItem(ctx, 'sms-consent', (w) => 150 + consentLines(w).length * 31 + 16, (g, W) => {
+      tx(g, 'Phone number', PAD, 42, { max: W - PAD * 2 });
+      rr(g, PAD, 58, W - PAD * 2, 64, 12); g.fillStyle = palette.cardFill; g.fill(); g.lineWidth = 2; g.strokeStyle = palette.mutedText; g.stroke();
+      tx(g, '+1 (555) 010-4821', PAD + 18, 103, { size: 30, weight: 400, max: W - PAD * 2 - 36 });
+      rr(g, PAD, 144, 28, 28, 6); g.lineWidth = 2; g.strokeStyle = palette.text; g.stroke();
+      consentLines(W).forEach((l, i) => tx(g, l, PAD + 44, 166 + i * 31, { weight: 400, color: 'mutedText', max: W - PAD * 2 - 44 }));
+    }));
+    right.push(buttonItem(ctx, 'sms-send', 'Send code', () => nav.go('notifications', { sms: 'code' }), { primary: true }, 320));
   } else if (step === 'code') {
-    parts.push(kit.add({ kind: 'panel', x: 1040, y: 450, w: 440, h: 150, depth: 1.75, draw: (g, W) => {
-      T(g, 'Enter the 6-digit code we texted', 26, 40, { size: 18, max: W - 52 });
-      for (let k = 0; k < 6; k++) { rr(g, 26 + k * 66, 62, 54, 62, 10); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.4; g.strokeStyle = SOFT; g.stroke(); if (k < 3) T(g, '418'[k], 53 + k * 66, 106, { size: 30, align: 'center', max: 44 }); }
-    } }));
+    right.push(cardItem(ctx, 'sms-code', 170, (g, W) => {
+      tx(g, 'Enter the 6-digit code we texted', PAD, 42, { max: W - PAD * 2 });
+      const bw = Math.min(64, (W - PAD * 2 - 50) / 6);
+      for (let k = 0; k < 6; k++) {
+        rr(g, PAD + k * (bw + 10), 66, bw, 76, 12); g.fillStyle = palette.cardFill; g.fill(); g.lineWidth = 2; g.strokeStyle = palette.mutedText; g.stroke();
+        if (k < 3) tx(g, '418'[k], PAD + k * (bw + 10) + bw / 2, 118, { size: BODY, align: 'center', max: bw - 8 });
+      }
+    }));
     mockPill(kit, 1040, 580, 'Code accepted', () => { n.sms = true; nav.go('notifications', {}); });
   }
-  parts.push(backCorner(kit, nav, 'Account'));
-  return parts;
+  const p = page(ctx, 'notifications-panel', { title: 'Notifications' });
+  return withBack(ctx, [p, ...columns(ctx, p, 'notifications-list', [left, right], storeFor('notifications', params))]);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -296,11 +430,6 @@ function signin({ kit, nav, menu, params }) {
   mockPill(kit, 1180, 800, 'Code expires', () => again({ status: 'expired' }));
   parts.push(panelBackCorner(kit, nav));
   return parts;
-}
-function leaveVr({ kit, nav, params, menu }) {
-  return [heading(kit, 800, 300, `Leaving VR to ${params.why}`, 'The Quest Browser opens it in a new tab. Come back to this tab when you are done.'),
-    kit.add({ kind: 'pill', x: 800, y: 480, w: 320, h: 66, accent: true, label: 'Continue', name: 'leave-vr-continue', onSelect: () => { if (menu.xr.active) menu.xr.exit().catch(() => {}); nav.back(); } }),
-    kit.add({ kind: 'pill', x: 800, y: 570, w: 320, h: 60, label: 'Stay in VR', name: 'leave-vr-cancel', onSelect: () => nav.back() })];
 }
 /** Simulated hosted return: returning skips registration; sign-up explicitly starts it. */
 function signinDone({ nav, params }) {
@@ -359,11 +488,14 @@ function under13Notice(ctx) {
   return [panel, obBtn(kit, 'age-guest-continue', 800, top + 500, Math.min(inner, 420), 'Continue as guest', leave, { primary: true }),
     ...buildOnboardingNav(ctx, { step: null, nextLabel: null, onBack: () => nav.back() }).parts];
 }
-/** Signup Birthday step: pickers and the inline confirmation live in the onboarding centre panel. */
-function signupBirthday(ctx) {
+/** Birthday pickers and the inline confirmation, in a 760/600 centre panel (onboarding or page).
+ * Signup: onboardingPanel + Back/Next bar. Account edit: a page() panel named 'heading' (e2e reads
+ * its title) under the shared Home v2 bars, with Save in place of Next. */
+function birthdayPicker(ctx, { edit = false } = {}) {
   const { kit, nav, params, menu } = ctx;
   const { narrow, inner, top } = centre(menu), confirming = Boolean(params.confirm);
-  const parts = [onboardingPanel(kit, 'ob-panel', null, { title: "When's your birthday?" })];
+  const title = "When's your birthday?";
+  const parts = [edit ? page(ctx, 'heading', { title, w: pageWidth(menu, PAGE.card) }) : onboardingPanel(kit, 'ob-panel', null, { title })];
   // Month / Year / Day: equal 260px values with TARGET_MIN chevrons TARGET_GAP outside them.
   // Wide: ±10 years sit outside the Year chevrons on the same row. Narrow (600) has no room for
   // that, so ±10 get their own row under Year (still left/right of the Year chevrons).
@@ -393,16 +525,20 @@ function signupBirthday(ctx) {
     ten('year-dec', -1, '−10', setY(-10)), chev('year-prev', 'year', 'left', setY(-1)), year,
     chev('year-next', 'year', 'right', setY(1)), ten('year-inc', 1, '+10', setY(10)),
     chev('day-prev', 'day', 'left', setD(-1)), day, chev('day-next', 'day', 'right', setD(1)));
+  const half = (inner - TARGET_GAP) / 2;
   if (confirming) {
     const prompt = birthdayPrompt(params), room = inner - 32;
     const size = fitSize(prompt, room, { sizes: [BODY, 30, TEXT_MIN] }), weight = measureFits(prompt, room, size, 700) ? 700 : 400;
-    const half = (inner - TARGET_GAP) / 2;
     parts.push(kit.add({ kind: 'plate', noMat: true, name: 'age-confirm-card', x: 800, y: ROWS.card, w: inner, h: narrow ? 52 : 64, depth: 1.7,
       draw: (g, W, H) => { rr(g, 0, 0, W, H, 16); g.fillStyle = palette.selectedFill; g.fill();
         T(g, prompt, W / 2, H / 2 + size * 0.36, { size, weight, align: 'center', color: palette.text, max: W - 24 }); } }),
       obBtn(kit, 'age-change', 800 - half / 2 - TARGET_GAP / 2, ROWS.actions, half, 'Change', () => nav.go('age', { ...params, confirm: false })),
       obBtn(kit, 'age-yes', 800 + half / 2 + TARGET_GAP / 2, ROWS.actions, half, 'Yes', () => commitBirthday(nav, params), { primary: true }));
+  } else if (edit) {
+    // Derrick 21:01: Save shows an inline "Is this date correct?" (Yes / Change) for every date.
+    parts.push(obBtn(kit, 'age-save', 800 + half / 2 + TARGET_GAP / 2, ROWS.actions, half, 'Save', () => nav.go('age', { ...params, confirm: true }), { primary: true }));
   }
+  if (edit) return withBack(ctx, parts);
   // A date is always set, so Next is enabled except while the inline confirmation is open.
   parts.push(...buildOnboardingNav(ctx, { step: 'birthday', canNext: !confirming, onBack: () => nav.back(),
     onNext: () => nav.go('age', { ...params, confirm: true }) }).parts);
@@ -414,40 +550,7 @@ function age(ctx) {
   params.m ??= state.birthday?.m ?? 4; params.y ??= state.birthday?.y ?? 1994;
   params.d ??= state.birthday?.d ?? 1; clampDay(params);
   if (params.result === 'under13') return under13Notice(ctx);
-  if (!params.edit) return signupBirthday(ctx);
-  const parts = [];
-  // Derrick 21:01: Save shows an inline "Is this date correct?" (Yes / Change) for every date.
-  const commit = () => commitBirthday(nav, params);
-  {
-    parts.push(heading(kit, 800, 120, 'When\'s your birthday?'));
-    const month = kit.add({ kind: 'panel', x: 800, y: 300, w: 260, h: 90, depth: 1.8, name: 'month', draw: (g, W, H) => T(g, MONTHS[params.m], W / 2, H / 2 + 12, { size: 34, align: 'center', max: W - 24 }) });
-    const year = kit.add({ kind: 'panel', x: 800, y: 420, w: 260, h: 90, depth: 1.8, name: 'year', draw: (g, W, H) => T(g, String(params.y), W / 2, H / 2 + 12, { size: 34, align: 'center', max: W - 24 }) });
-    const day = kit.add({ kind: 'panel', x: 800, y: 540, w: 260, h: 90, depth: 1.8, name: 'day', draw: (g, W, H) => T(g, String(params.d), W / 2, H / 2 + 12, { size: 34, align: 'center', max: W - 24 }) });
-    const adjustDay = () => { const before = params.d; clampDay(params); if (before !== params.d) day.redraw(); };
-    const setM = (d) => () => { params.m = (params.m + d + 12) % 12; month.redraw(); adjustDay(); };
-    const setY = (d) => () => { params.y += d; year.redraw(); adjustDay(); };
-    const setD = (d) => () => { params.d = (params.d - 1 + d + daysInMonth(params.m, params.y)) % daysInMonth(params.m, params.y) + 1; day.redraw(); };
-    parts.push(kit.add({ kind: 'pill', x: 600, y: 300, w: 80, h: 80, icon: 'back', name: 'month-prev', onSelect: setM(-1) }), month,
-      kit.add({ kind: 'pill', x: 1000, y: 300, w: 80, h: 80, icon: 'next', name: 'month-next', onSelect: setM(1) }),
-      kit.add({ kind: 'pill', x: 440, y: 420, w: 120, h: 60, label: '-10 y', size: 18, name: 'year-dec', onSelect: setY(-10) }),
-      kit.add({ kind: 'pill', x: 600, y: 420, w: 80, h: 80, icon: 'back', name: 'year-prev', onSelect: setY(-1) }), year,
-      kit.add({ kind: 'pill', x: 1000, y: 420, w: 80, h: 80, icon: 'next', name: 'year-next', onSelect: setY(1) }),
-      kit.add({ kind: 'pill', x: 1160, y: 420, w: 120, h: 60, label: '+10 y', size: 18, name: 'year-inc', onSelect: setY(10) }),
-      kit.add({ kind: 'pill', x: 600, y: 540, w: 80, h: 80, icon: 'back', name: 'day-prev', onSelect: setD(-1) }), day,
-      kit.add({ kind: 'pill', x: 1000, y: 540, w: 80, h: 80, icon: 'next', name: 'day-next', onSelect: setD(1) }),
-      kit.add({ kind: 'pill', x: 800, y: 640, w: 300, h: 70, accent: true, label: 'Save', name: 'age-save', onSelect: () => nav.go('age', { ...params, confirm: true }), hidden: !!params.confirm }));
-    if (params.confirm) {
-      // Pickers stay visible but locked while the inline confirmation is open.
-      for (const it of parts) if (/^(month|year|day)(-|$)/.test(it.key ?? '')) it.disabled = true;
-      parts.push(kit.add({ kind: 'panel', x: 800, y: 640, w: 620, h: 76, depth: 1.7, name: 'age-confirm-card',
-        // Same wording as signup: today's date reads just "Happy Birthday!".
-        draw: (g, W, H) => T(g, birthdayPrompt(params), W / 2, H / 2 + 9, { size: 24, align: 'center', max: W - 48 }) }),
-        kit.add({ kind: 'pill', x: 680, y: 720, w: 220, h: 62, label: 'Change', name: 'age-change', onSelect: () => nav.go('age', { ...params, confirm: false }) }),
-        kit.add({ kind: 'pill', x: 920, y: 720, w: 220, h: 62, accent: true, label: 'Yes', name: 'age-yes', onSelect: commit }));
-    }
-  }
-  parts.push(backCorner(kit, nav, params.edit ? 'Account' : 'Keep playing as a guest'));
-  return parts;
+  return birthdayPicker(ctx, { edit: Boolean(params.edit) });
 }
 // New account, step 1: handle. Suggestions in every mode. Flat/webcam: the world-space keyboard and
 // Speak (dictation). VR: the Quest system keyboard and Speak. Typing redraws only the field.
@@ -580,47 +683,54 @@ function avatar(ctx) {
 // ---------------------------------------------------------------------------------------------
 // Payment: Upgrade. Flat: Stripe Checkout popup. VR: Open in browser, or Send me a link (+ QR)
 // ---------------------------------------------------------------------------------------------
-function upgrade({ kit, nav, menu, params }) {
+function upgrade(ctx) {
+  const { kit, nav, menu, params } = ctx;
   const vr = menu.xr.active || params.vr;
-  const parts = [heading(kit, 800, 110, 'AeroBeat Premium', 'Every playlist, your Library, For You, personal themes and trends.')];
+  const p = page(ctx, 'upgrade-panel', { title: 'AeroBeat Premium', subtitle: 'Every playlist, your Library, For You, personal themes and trends.', w: pageWidth(menu, PAGE.card) });
+  const { inner, contentTop } = p.page, half = (inner - TARGET_GAP) / 2;
+  const parts = [p], first = contentTop + 24 + TARGET_MIN / 2;
   if (!signedIn()) {
-    parts.push(kit.add({ kind: 'pill', x: 800, y: 330, w: 420, h: 76, accent: true, icon: 'account', label: 'Sign in to upgrade', name: 'upgrade-signin', onSelect: () => nav.go('signin', { from: 'upgrade' }) }));
+    parts.push(pageButton(ctx, 'upgrade-signin', 'Sign in to upgrade', 800, first, Math.min(inner, 480), () => nav.go('signin', { from: 'upgrade' }), { primary: true }));
   } else if (!vr) {
-    parts.push(kit.add({ kind: 'pill', x: 800, y: 330, w: 460, h: 80, accent: true, icon: 'crown', label: 'Upgrade with Stripe', name: 'upgrade-checkout', onSelect: () => nav.go('upgrade-done') }));
-    parts.push(note(kit, 800, 450, 720, 'Opens Stripe Checkout in a popup. Card details never touch AeroBeat.', { h: 70, size: 17 }));
+    parts.push(pageButton(ctx, 'upgrade-checkout', 'Upgrade with Stripe', 800, first, Math.min(inner, 480), () => nav.go('upgrade-done'), { primary: true }));
+    parts.push(textPlate(ctx, 'upgrade-note', 800, first + TARGET_MIN / 2 + 32, inner, [{ text: 'Opens Stripe Checkout in a popup. Card details never touch AeroBeat.', size: BODY }], { fill: true }));
     demoAction({ kit, name: 'upgrade-vr', label: 'VR upgrade screen', onSelect: () => nav.go('upgrade', { vr: true }) });
   } else if (params.link) {
-    parts.push(kit.add({ kind: 'panel', x: 800, y: 420, w: 760, h: 360, depth: 1.75, name: 'payment-link', draw: (g, W) => {
-      const tw = W - 360;
-      T(g, 'We sent a link to s•••@example.com', 40, 64, { size: 22, max: tw });
-      T(g, 'Or open it on your phone:', 40, 110, { size: 20, weight: 400, max: tw });
-      T(g, 'aerobeat-workouts.com/pay/K7QM', 40, 150, { size: 22, max: tw });
-      sunPill(g, 'Waiting for payment…', 40, 190, 17);
-      wrapLines(g, 'Your tier updates here as soon as you pay.', tw, { size: 18 }).slice(0, 2).forEach((l, i) => T(g, l, 40, 270 + i * 24, { size: 18, weight: 400, max: tw }));
-      qr(g, 'https://aerobeat-workouts.com/pay/K7QM', W - 300, 50, 260);
-    } }));
+    const items = [{ text: 'We sent a link to s•••@example.com', size: TEXT_MIN, weight: 700 }, { text: 'Or open it on your phone:', size: TEXT_MIN, color: 'mutedText' },
+      { text: 'aerobeat-workouts.com/pay/K7QM', size: TEXT_MIN, weight: 700 }, { text: 'Waiting for payment…', size: TEXT_MIN, weight: 700, color: 'highlight' },
+      { text: 'Your tier updates here as soon as you pay.', size: TEXT_MIN, color: 'mutedText' }];
+    const L = qrLayout(inner, items);
+    parts.push(card(ctx, 'payment-link', 800, contentTop + 12 + L.h / 2, inner, L.h, (g, W) => drawQrCard(g, W, L, 'https://aerobeat-workouts.com/pay/K7QM')));
     mockPill(kit, 1180, 860, 'Paid on phone', () => nav.go('upgrade-done'));
   } else {
-    parts.push(kit.add({ kind: 'panel', x: 800, y: 300, w: 760, h: 110, depth: 1.8, draw: (g, W) => {
-      T(g, "Card entry can't be shown inside VR.", W / 2, 46, { size: 22, align: 'center', max: W - 40 });
-      T(g, 'Finish in the Quest Browser, or on your phone.', W / 2, 80, { size: 19, weight: 400, align: 'center', max: W - 40 }); } }));
-    parts.push(kit.add({ kind: 'pill', x: 620, y: 470, w: 340, h: 76, accent: true, icon: 'browser', label: 'Open in browser', name: 'pay-open-browser',
-      onSelect: () => nav.go('leave-vr', { why: 'pay with Stripe', from: 'upgrade', fromParams: { vr: true } }) }));
-    parts.push(kit.add({ kind: 'pill', x: 980, y: 470, w: 340, h: 76, icon: 'phone', label: 'Send me a link', name: 'pay-send-link', onSelect: () => nav.go('upgrade', { vr: true, link: true }) }));
+    const note = textPlate(ctx, 'upgrade-vr-note', 800, contentTop + 12, inner, [{ text: "Card entry can't be shown inside VR.", size: BODY, weight: 700 },
+      { text: 'Finish in the Quest Browser, or on your phone.', size: TEXT_MIN, color: 'mutedText' }], { fill: true });
+    const y = contentTop + 12 + note.blockH + TARGET_GAP + TARGET_MIN / 2;
+    parts.push(note, pageButton(ctx, 'pay-open-browser', 'Open in browser', 800 - half / 2 - TARGET_GAP / 2, y, half,
+      () => nav.go('leave-vr', { why: 'pay with Stripe', from: 'upgrade', fromParams: { vr: true } }), { primary: true }),
+    pageButton(ctx, 'pay-send-link', 'Send me a link', 800 + half / 2 + TARGET_GAP / 2, y, half, () => nav.go('upgrade', { vr: true, link: true })));
   }
-  parts.push(backCorner(kit, nav, 'Home'));
-  return parts;
+  return withBack(ctx, parts);
 }
-function upgradeDone({ kit, nav }) {
+function upgradeDone(ctx) {
+  const { nav, menu } = ctx;
   state.account = 'premium'; state.chrome.rebuild();
-  return [heading(kit, 800, 280, 'Welcome to Premium', 'For You, Library, personal themes and trends are unlocked.'),
-    kit.add({ kind: 'pill', x: 800, y: 460, w: 300, h: 70, accent: true, label: 'Home', name: 'upgrade-home', onSelect: () => nav.home() })];
+  const p = page(ctx, 'upgrade-done-panel', { title: 'Welcome to Premium', subtitle: 'For You, Library, personal themes and trends are unlocked.', w: pageWidth(menu, PAGE.card) });
+  // 'upgrade-home' ends in -home, so Home v2 strips it in favour of the shared Home bar.
+  return [p, pageButton(ctx, 'upgrade-home', 'Home', 800, p.page.contentTop + 24 + TARGET_MIN / 2, Math.min(p.page.inner, 360), () => nav.home(), { primary: true })];
 }
-function manage({ kit, nav }) {
-  return [heading(kit, 800, 200, 'Manage subscription', 'Opens the Stripe customer portal (in the browser; in VR, Open in browser).'),
-    kit.add({ kind: 'pill', x: 800, y: 380, w: 360, h: 70, icon: 'browser', label: 'Open portal', name: 'manage-portal',
-      onSelect: () => nav.go('leave-vr', { why: 'manage your subscription', from: 'manage', fromParams: {} }) }),
-    backCorner(kit, nav, 'Account')];
+function manage(ctx) {
+  const { nav, menu } = ctx;
+  const p = page(ctx, 'manage-panel', { title: 'Manage subscription', subtitle: 'Opens the Stripe customer portal (in the browser; in VR, Open in browser).', w: pageWidth(menu, PAGE.card) });
+  return withBack(ctx, [p, pageButton(ctx, 'manage-portal', 'Open portal', 800, p.page.contentTop + 24 + TARGET_MIN / 2, Math.min(p.page.inner, 420),
+    () => nav.go('leave-vr', { why: 'manage your subscription', from: 'manage', fromParams: {} }), { primary: true })]);
+}
+function leaveVr(ctx) {
+  const { nav, params, menu } = ctx;
+  const p = page(ctx, 'leave-vr-panel', { title: `Leaving VR to ${params.why}`, subtitle: 'The Quest Browser opens it in a new tab. Come back to this tab when you are done.', w: pageWidth(menu, PAGE.card) });
+  const { inner, contentTop } = p.page, w = Math.min(inner, 420), y = contentTop + 24 + TARGET_MIN / 2;
+  return [p, pageButton(ctx, 'leave-vr-continue', 'Continue', 800, y, w, () => { if (menu.xr.active) menu.xr.exit().catch(() => {}); nav.back(); }, { primary: true }),
+    pageButton(ctx, 'leave-vr-cancel', 'Stay in VR', 800, y + TARGET_MIN + TARGET_GAP, w, () => nav.back())];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -637,112 +747,166 @@ const YOUR_ACTIVITY = [
   { who: 'you', what: 'finished Cloud Steps · 19 min', when: 'earlier', reactions: {}, reactedBy: [] },
 ];
 const reactionLine = (f) => Object.entries(f.reactions).map(([e, n]) => `${e} ${n}`).join('  ');
-/** One activity row on a panel: who and when on top, what and reactions below. */
-function activityRow(kit, x, y, w, f, name) {
-  return kit.add({ kind: 'panel', x, y, w, h: 84, depth: 1.8, name, draw: (g, W) => {
-    const ww = T(g, f.when, W - 26, 32, { size: 15, weight: 400, align: 'right', color: SOFT, max: 110 });
-    T(g, f.who === 'you' ? 'You' : f.who, 26, 32, { size: 20, max: W - 70 - ww });
-    const react = f.who === 'you' ? [reactionLine(f), (f.reactedBy ?? []).join(', ')].filter(Boolean).join(' · ') || 'No reactions yet' : reactionLine(f);
-    const whatW = T(g, f.what, 26, 62, { size: 18, weight: 400, max: react ? W * 0.55 : W - 52 });
-    if (react) T(g, react, W - 26, 62, { size: 15, weight: 400, align: 'right', color: SOFT, max: W - 52 - whatW - 20 });
-  } });
+/** Activity row text: who and when on top, what and reactions below (wrapped, TEXT_MIN+). */
+function activityLines(f) {
+  const react = f.who === 'you' ? [reactionLine(f), (f.reactedBy ?? []).join(', ')].filter(Boolean).join(' · ') || 'No reactions yet' : reactionLine(f);
+  return [{ text: `${f.who === 'you' ? 'You' : f.who} · ${f.when}`, size: 30, weight: 700 }, { text: f.what, size: TEXT_MIN },
+    ...(react ? [{ text: react, size: TEXT_MIN, color: 'mutedText' }] : [])];
 }
-function friends({ kit, nav, params }) {
+const activityItem = (ctx, f, name) => textItem(ctx, name, activityLines(f), { fill: true });
+/** A text row on rowFill with buttons on its right (one list item; the group scrolls together). */
+function rowWithButtons(ctx, name, lines, specs, { btnW = 170 } = {}) {
+  const n = specs.length, bw = (w) => Math.min(btnW, (w * 0.6 - TARGET_GAP * n) / n);
+  // Too narrow for buttons beside the text (phones): they take their own row under it.
+  const stacked = (w) => bw(w) < 140;
+  const textW = (w) => stacked(w) ? w : w - n * (bw(w) + TARGET_GAP);
+  const textH = (w) => Math.max(TARGET_MIN, layoutLines(lines, textW(w) - PAD * 2, 18).h);
+  return { h: (w) => textH(w) + (stacked(w) ? TARGET_GAP + TARGET_MIN : 0),
+    make: (x, y, w, h) => {
+      const tw = textW(w), left = x - w / 2, th = textH(w);
+      if (stacked(w)) {
+        const b = (w - TARGET_GAP * (n - 1)) / n, by = y - h / 2 + th + TARGET_GAP + TARGET_MIN / 2;
+        return [textPlate(ctx, name, x, y - h / 2, w, lines, { fill: true }),
+          ...specs.map(([key, label, fn, opts], i) => pageButton(ctx, key, label, left + b / 2 + i * (b + TARGET_GAP), by, b, fn, opts))];
+      }
+      const b = bw(w);
+      return [textPlate(ctx, name, left + tw / 2, y - h / 2, tw, lines, { fill: true }),
+        ...specs.map(([key, label, fn, opts], i) => pageButton(ctx, key, label, left + tw + TARGET_GAP + b / 2 + i * (b + TARGET_GAP), y, b, fn, opts))];
+    } };
+}
+function friends(ctx) {
+  const { nav, menu, params } = ctx, narrow = isNarrow(menu);
   const sec = params.sec ?? 'activity';
-  if (!signedIn()) return [heading(kit, 800, 260, 'Friends', 'Sign in to add friends.'),
-    kit.add({ kind: 'pill', x: 800, y: 420, w: 320, h: 70, accent: true, label: 'Sign in', name: 'friends-signin', onSelect: () => nav.go('signin', { from: 'friends' }) }), backCorner(kit, nav, 'Home')];
-  const parts = [heading(kit, 800, 80, 'Friends')];
-  SECTIONS.forEach(([id, label], i) => parts.push(kit.add({ kind: 'pill', x: 260, y: 170 + i * 74, w: 260, h: 58, label, size: 20, accent: id === sec, name: 'friends-' + id,
-    onSelect: () => nav.go('friends', { sec: id }) })));
-  const X = 960, W = 900;
-  const panel = (h, draw, name = 'friends-panel', y = 150) => kit.add({ kind: 'panel', x: X, y: y + h / 2, w: W, h, depth: 1.8, name, draw });
+  if (!signedIn()) {
+    const p = page(ctx, 'friends-panel', { title: 'Friends', subtitle: 'Sign in to add friends.', w: pageWidth(menu, PAGE.card) });
+    return withBack(ctx, [p, pageButton(ctx, 'friends-signin', 'Sign in', 800, p.page.contentTop + 24 + TARGET_MIN / 2, Math.min(p.page.inner, 420), () => nav.go('signin', { from: 'friends' }), { primary: true })]);
+  }
+  const p = page(ctx, 'friends-panel', { title: 'Friends' });
+  const { left, inner, contentTop, contentBottom } = p.page;
+  const parts = [p], store = storeFor('friends', params);
+  // Sections: one row of kit buttons under the title (selected = highlight outline). Phones: the
+  // selected section between previous / next chevrons.
+  const tab = (id, text, x, y, w) => button(ctx.kit, 'friends-' + id, x, y, w, TARGET_MIN, text, () => nav.go('friends', { sec: id }), id === sec, false,
+    { labelSize: fitSize(text, w - 24, { sizes: [30, TEXT_MIN] }) });
+  const ty = contentTop + TARGET_MIN / 2;
+  if (narrow) {
+    const i = SECTIONS.findIndex(([id]) => id === sec);
+    const prev = SECTIONS[(i + SECTIONS.length - 1) % SECTIONS.length][0], next = SECTIONS[(i + 1) % SECTIONS.length][0];
+    parts.push(homeV2Chevron(ctx, 'friends-sec-prev', left + TARGET_MIN / 2, ty, 'left', false, () => nav.go('friends', { sec: prev })),
+      tab(sec, SECTIONS[i][1], 800, ty, inner - 2 * (TARGET_MIN + TARGET_GAP)),
+      homeV2Chevron(ctx, 'friends-sec-next', left + inner - TARGET_MIN / 2, ty, 'right', false, () => nav.go('friends', { sec: next })));
+  } else {
+    const n = SECTIONS.length, tw = (inner - TARGET_GAP * (n - 1)) / n;
+    SECTIONS.forEach(([id, text], i) => parts.push(tab(id, text, left + tw / 2 + i * (tw + TARGET_GAP), ty, tw)));
+  }
+  const bodyTop = contentTop + TARGET_MIN + TARGET_GAP;
+  const list = (id, items) => groupList(ctx, { id, owner: p, x: 800, top: bodyTop, w: inner, h: contentBottom - bodyTop, items, store });
   if (sec === 'activity') {
-    parts.push(panel(56, (g, Wd, H) => T(g, `You and your friends moved ${state.weekMinutes + FRIENDS.reduce((a, f) => a + f.minutes, 0)} minutes this week`, Wd / 2, H / 2 + 7, { size: 19, align: 'center', max: Wd - 40 }), 'activity-summary', 140));
+    const items = [textItem(ctx, 'activity-summary', [{ text: `You and your friends moved ${state.weekMinutes + FRIENDS.reduce((a, f) => a + f.minutes, 0)} minutes this week`, size: 30, weight: 700 }])];
     newestFirst(FEED).forEach((f, i) => {
-      const y = 250 + i * 98;
-      parts.push(activityRow(kit, X - 130, y, 640, f, 'activity-' + i));
-      if (f.who !== 'you') REACTIONS.forEach((e, k) => parts.push(kit.add({ kind: 'bubble', x: X + 230 + k * 52, y, w: 48, depth: 1.75, name: `react-${i}-${k}`, label: e, onSelect: () => {} })));
+      if (f.who === 'you') { items.push(activityItem(ctx, f, 'activity-' + i)); return; }
+      // A friend's workout with its reaction buttons on the right.
+      const n = REACTIONS.length, rw = (w) => Math.min(90, (w * 0.5 - TARGET_GAP * n) / n), textW = (w) => w - n * (rw(w) + TARGET_GAP);
+      const lines = activityLines(f);
+      items.push({ h: (w) => Math.max(TARGET_MIN, layoutLines(lines, textW(w) - PAD * 2, 18).h), make: (x, y, w, h) => {
+        const tw = textW(w), l = x - w / 2, b = Math.max(TARGET_MIN, rw(w));
+        return [textPlate(ctx, 'activity-' + i, l + tw / 2, y - h / 2, tw, lines, { fill: true }),
+          ...REACTIONS.map((e, k) => card(ctx, `react-${i}-${k}`, l + tw + TARGET_GAP + b / 2 + k * (b + TARGET_GAP), y, b, TARGET_MIN, (g, W, H) => {
+            g.save(); g.font = `400 34px ${FONT}`; g.textAlign = 'center'; g.fillText(e, W / 2, H / 2 + 12); g.restore();
+          }, { onSelect: () => {} }))];
+      } });
     });
+    parts.push(...list('activity-list', items));
   } else if (sec === 'you') {
     const days = [1, 1, 0, 1, 1, 1, 1];          // the last 7 days, today last
-    parts.push(panel(230, (g, Wd) => {
-      T(g, `${state.streak}-day streak`, 36, 58, { size: 34, max: Wd / 2 - 50 });
-      T(g, `${state.weekStreak ?? 3}-week streak`, Wd / 2, 58, { size: 34, max: Wd / 2 - 36 });
-      T(g, `${state.weekMinutes} minutes this week`, 36, 100, { size: 20, weight: 400, max: Wd - 72 });
-      hairline(g, 32, 122, Wd - 64);
-      T(g, 'Last 7 days', 36, 158, { size: 16, weight: 400, color: SOFT, max: 140 });
+    const streaks = cardItem(ctx, 'you-streaks', 260, (g, W) => {
+      tx(g, `${state.streak}-day streak`, PAD, 52, { size: 34, max: W / 2 - PAD * 1.5 });
+      tx(g, `${state.weekStreak ?? 3}-week streak`, W / 2, 52, { size: 34, max: W / 2 - PAD });
+      tx(g, `${state.weekMinutes} minutes this week`, PAD, 92, { weight: 400, max: W - PAD * 2 });
+      g.fillStyle = palette.divider; g.fillRect(PAD, 112, W - PAD * 2, 2);
+      tx(g, 'Last 7 days', PAD, 150, { weight: 400, color: 'mutedText', max: W - PAD * 2 });
+      const step = Math.min(70, (W - PAD * 2) / 7);
       days.forEach((on, k) => {
-        const cx = 220 + k * 64;
-        g.beginPath(); g.arc(cx, 152, 18, 0, 7); g.fillStyle = on ? C.sun : 'rgba(11,69,102,0.10)'; g.fill(); g.lineWidth = 1.4; g.strokeStyle = 'rgba(11,69,102,0.5)'; g.stroke();
-        if (on) glyph(g, 'check', cx, 152, 9);
+        const cx = PAD + step / 2 + k * step;
+        g.beginPath(); g.arc(cx, 194, 22, 0, 7); g.fillStyle = on ? palette.cta : palette.cardFill; g.fill();
+        if (on) glyph(g, 'check', cx, 194, 11, palette.ctaText);
       });
-      T(g, 'today', 220 + 6 * 64, 200, { size: 14, weight: 400, align: 'center', color: SOFT, max: 60 });
-    }, 'you-streaks', 140));
-    YOUR_ACTIVITY.forEach((f, i) => parts.push(activityRow(kit, X, 430 + i * 98, W, f, 'you-activity-' + i)));
+      tx(g, 'today', PAD + step * 6.5, 246, { weight: 400, color: 'mutedText', align: 'center', max: step + 20 });
+    });
+    parts.push(...list('you-list', [streaks, ...YOUR_ACTIVITY.map((f, i) => activityItem(ctx, f, 'you-activity-' + i))]));
   } else if (sec === 'code') {
-    parts.push(panel(240, (g) => { T(g, 'Your friend code', 36, 56, { size: 22, weight: 400, max: W - 300 }); T(g, 'K7QM-2P', 36, 130, { size: 70, max: W - 300 });
-      T(g, 'Share it, or let a friend scan the QR.', 36, 190, { size: 18, weight: 400, color: SOFT, max: W - 300 }); qr(g, 'https://aerobeat-workouts.com/f/K7QM2P', W - 220, 20, 200); }));
-    parts.push(kit.add({ kind: 'pill', x: X - 150, y: 470, w: 260, h: 64, accent: true, icon: 'link', label: 'Invite', name: 'friends-invite', onSelect: () => nav.go('invite') }));
-    parts.push(kit.add({ kind: 'pill', x: X + 150, y: 470, w: 260, h: 64, label: 'New code', name: 'friends-new-code', onSelect: () => {} }));
+    const codeCard = { h: (w) => qrLayout(w, codeLines, { maxQr: 220 }).h, make: (x, y, w, h) => {
+      const L = qrLayout(w, codeLines, { maxQr: 220 });
+      return card(ctx, 'friends-code-card', x, y, w, h, (g, W) => drawQrCard(g, W, L, 'https://aerobeat-workouts.com/f/K7QM2P'));
+    } };
+    parts.push(...list('code-list', [codeCard,
+      buttonRow(ctx, [['friends-invite', 'Invite', () => nav.go('invite'), { primary: true }], ['friends-new-code', 'New code', () => {}]], 320)]));
   } else if (sec === 'add') {
     params.code ??= '';
-    const codePanel = panel(140, (g) => { T(g, 'Enter a friend code', 36, 50, { size: 20, weight: 400, max: W - 72 });
-      for (let k = 0; k < 6; k++) { const bx = 36 + k * 70 + (k > 3 ? 20 : 0); rr(g, bx, 66, 60, 60, 10); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.4; g.strokeStyle = SOFT; g.stroke();
-        if (params.code[k]) T(g, params.code[k], bx + 30, 110, { size: 32, align: 'center', max: 50 }); }
-      T(g, '-', 36 + 4 * 70 + 4, 106, { size: 30, max: 16 }); }, 'friend-code-field');
-    parts.push(codePanel);
     // the VR keypad: 31 characters (no 0/O, 1/I/L), six keys at a time, pages
-    const SET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', page = params.kp ?? 0, keys = SET.slice(page * 6, page * 6 + 6);
-    let send = null;
-    const typed = () => { codePanel.redraw(); send.set({ accent: params.code.length === 6, disabled: params.code.length < 6 }); };
-    [...keys].forEach((ch, i) => parts.push(kit.add({ kind: 'bubble', x: X - 300 + i * 120, y: 400, w: 100, label: ch, name: 'kp-' + ch,
-      onSelect: () => { if (params.code.length < 6) { params.code += ch; typed(); } } })));
-    parts.push(kit.add({ kind: 'pill', x: X - 220, y: 500, w: 200, h: 56, label: `Keys ${page + 1}/6 ›`, size: 18, name: 'kp-page', onSelect: () => nav.go('friends', { sec, code: params.code, kp: (page + 1) % 6 }) }));
-    parts.push(kit.add({ kind: 'pill', x: X, y: 500, w: 140, h: 56, label: '⌫', size: 22, name: 'kp-back', onSelect: () => { params.code = params.code.slice(0, -1); typed(); } }));
-    send = kit.add({ kind: 'pill', x: X + 220, y: 500, w: 220, h: 56, accent: params.code.length === 6, disabled: params.code.length < 6, label: 'Send request', size: 18, name: 'kp-send', onSelect: () => {} });
-    parts.push(send);
-    if (state.age === 'adult') parts.push(kit.add({ kind: 'pill', x: X, y: 600, w: 420, h: 60, icon: 'search', label: 'Find by handle', size: 20, name: 'friends-find-handle', onSelect: () => {} }));
-  } else if (sec === 'requests') {
-    REQUESTS.forEach((r, i) => {
-      parts.push(kit.add({ kind: 'panel', x: X - 140, y: 210 + i * 100, w: 600, h: 80, depth: 1.8, draw: (g, Wd, H) => T(g, `${r.handle} wants to be friends`, 30, H / 2 + 8, { size: 21, max: Wd - 60 }) }));
-      parts.push(kit.add({ kind: 'pill', x: X + 260, y: 210 + i * 100, w: 150, h: 56, accent: true, label: 'Accept', size: 18, name: 'req-accept-' + i, onSelect: () => {} }));
-      parts.push(kit.add({ kind: 'pill', x: X + 400, y: 210 + i * 100, w: 120, h: 56, label: 'Decline', size: 16, name: 'req-decline-' + i, onSelect: () => {} }));
+    const SET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', kp = params.kp ?? 0, keys = SET.slice(kp * 6, kp * 6 + 6);
+    let send = null, codeField = null;
+    const typed = () => { codeField.redraw(); const full = params.code.length === 6; disableTarget(menu, send, !full); send.redraw(); };
+    const field = cardItem(ctx, 'friend-code-field', 160, (g, W) => {
+      tx(g, 'Enter a friend code', PAD, 40, { color: 'mutedText', max: W - PAD * 2 });
+      const bw = Math.min(76, (W - PAD * 2 - 30 - 5 * 10) / 6);
+      for (let k = 0; k < 6; k++) {
+        const bx = PAD + k * (bw + 10) + (k > 3 ? 30 : 0);
+        rr(g, bx, 60, bw, 80, 12); g.fillStyle = palette.cardFill; g.fill(); g.lineWidth = 2; g.strokeStyle = palette.mutedText; g.stroke();
+        if (params.code[k]) tx(g, params.code[k], bx + bw / 2, 116, { size: BODY, align: 'center', max: bw - 8 });
+      }
+      tx(g, '-', PAD + 4 * (bw + 10) + 5, 112, { size: 30, max: 20 });
     });
+    // Six keys on one row, or two rows of three when a key would be narrower than TARGET_MIN.
+    const perRow = (w) => (w - TARGET_GAP * 5) / 6 >= TARGET_MIN ? 6 : 3;
+    const keyRow = { h: (w) => perRow(w) === 6 ? TARGET_MIN : TARGET_MIN * 2 + TARGET_GAP, make: (x, y, w, h) => {
+      const n = perRow(w), kw = Math.min(110, (w - TARGET_GAP * (n - 1)) / n), x0 = x - (n * kw + (n - 1) * TARGET_GAP) / 2 + kw / 2;
+      return [...keys].map((ch, i) => pageButton(ctx, 'kp-' + ch, ch, x0 + (i % n) * (kw + TARGET_GAP), y - h / 2 + TARGET_MIN / 2 + Math.floor(i / n) * (TARGET_MIN + TARGET_GAP), kw,
+        () => { if (params.code.length < 6) { params.code += ch; typed(); } }));
+    } };
+    const controls = { h: () => TARGET_MIN, make: (x, y, w) => {
+      const bw = (w - TARGET_GAP * 2) / 3, x0 = x - w / 2 + bw / 2;
+      send = pageButton(ctx, 'kp-send', 'Send request', x0 + 2 * (bw + TARGET_GAP), y, bw, () => {}, { primary: true, disabled: params.code.length < 6 });
+      send.keepDisabled = () => params.code.length < 6;
+      return [pageButton(ctx, 'kp-page', `Keys ${kp + 1}/6 ›`, x0, y, bw, () => nav.go('friends', { sec, code: params.code, kp: (kp + 1) % 6 })),
+        pageButton(ctx, 'kp-back', '⌫ Delete', x0 + bw + TARGET_GAP, y, bw, () => { params.code = params.code.slice(0, -1); typed(); }), send];
+    } };
+    const items = [{ h: field.h, make: (...a) => (codeField = field.make(...a)) }, keyRow, controls];
+    if (state.age === 'adult') items.push(buttonItem(ctx, 'friends-find-handle', 'Find by handle', () => {}, {}, 420));
+    parts.push(...list('add-list', items));
+  } else if (sec === 'requests') {
+    parts.push(...list('requests-list', REQUESTS.map((r, i) => rowWithButtons(ctx, 'req-' + i, [{ text: `${r.handle} wants to be friends`, size: 30, weight: 700 }],
+      [['req-accept-' + i, 'Accept', () => {}, { primary: true }], ['req-decline-' + i, 'Decline', () => {}]]))));
   } else if (sec === 'list') {
     const toList = () => nav.go('friends', { sec: 'list' });
-    FRIENDS.forEach((f, i) => {
-      parts.push(kit.add({ kind: 'panel', x: X - 200, y: 200 + i * 92, w: 480, h: 74, depth: 1.8, draw: (g, Wd, H) => {
-        const lw = T(g, `played ${f.last}`, Wd - 26, H / 2 + 6, { size: 15, weight: 400, align: 'right', color: SOFT, max: 160 });
-        T(g, f.handle, 26, H / 2 + 7, { size: 21, max: Wd - 72 - lw }); } }));
-      [['Remove', 120], ['Block', 240], ['Report', 360]].forEach(([l, dx]) => parts.push(kit.add({ kind: 'pill', x: X + 60 + dx, y: 200 + i * 92, w: 110, h: 50, label: l, size: 16, name: `friend-${l.toLowerCase()}-${i}`,
-        onSelect: () => l === 'Report' ? nav.go('safety-report', { handle: f.handle })
-          : l === 'Block' ? nav.go('safety-confirm', { handle: f.handle, action: 'block' })
-          : nav.go('confirm', { title: `${l} ${f.handle}?`, body: 'You stop seeing each other’s workouts.', yes: l,
-            onYes: toList, onNo: toList, backTo: ['friends', { sec: 'list' }] }) })));
-    });
+    parts.push(...list('friends-list', FRIENDS.map((f, i) => rowWithButtons(ctx, 'friend-' + i, [{ text: f.handle, size: 30, weight: 700 }, { text: `played ${f.last}`, size: TEXT_MIN, color: 'mutedText' }],
+      ['Remove', 'Block', 'Report'].map((l) => [`friend-${l.toLowerCase()}-${i}`, l, () => l === 'Report' ? nav.go('safety-report', { handle: f.handle })
+        : l === 'Block' ? nav.go('safety-confirm', { handle: f.handle, action: 'block' })
+        : nav.go('confirm', { title: `${l} ${f.handle}?`, body: 'You stop seeing each other’s workouts.', yes: l,
+          onYes: toList, onNo: toList, backTo: ['friends', { sec: 'list' }] })]), { btnW: 160 }))));
   } else if (sec === 'referrals') {
-    parts.push(panel(240, (g) => { crown(g, 60, 70, 26); T(g, 'You have a free month waiting', 100, 82, { size: 30, max: W - 136 });
-      wrapLines(g, 'pax#3307 joined with your code. Invite more: each friend who joins gets 30 days of Premium.', W - 72, { size: 18 }).slice(0, 3)
-        .forEach((l, i) => T(g, l, 36, 140 + i * 26, { size: 18, weight: 400, max: W - 72 })); }));
+    parts.push(...list('referrals-list', [textItem(ctx, 'friends-referrals', [{ text: 'You have a free month waiting', size: 34, weight: 700, color: 'highlight' },
+      { text: 'pax#3307 joined with your code. Invite more: each friend who joins gets 30 days of Premium.', size: TEXT_MIN }], { fill: true })]));
   }
-  parts.push(backCorner(kit, nav, 'Account'));
-  return parts;
+  return withBack(ctx, parts);
 }
-function report({ kit, nav, params }) {
+const codeLines = [{ text: 'Your friend code', size: TEXT_MIN, color: 'mutedText' }, { text: 'K7QM-2P', size: 64, weight: 700 },
+  { text: 'Share it, or let a friend scan the QR.', size: TEXT_MIN, color: 'mutedText' }];
+function report(ctx) {
+  const { nav, menu, params } = ctx;
   const done = () => nav.go('friends', { sec: 'list' });
-  return [heading(kit, 800, 150, `Report ${params.handle}`, 'Why are you reporting them?'),
-    ...['Offensive handle', 'Harassment', 'Cheating'].map((r, i) => kit.add({ kind: 'pill', x: 800, y: 300 + i * 90, w: 420, h: 66, label: r, name: 'report-' + i, onSelect: done })),
-    backCorner(kit, nav, 'Friends')];
+  const p = page(ctx, 'report-panel', { title: `Report ${params.handle}`, subtitle: 'Why are you reporting them?', w: pageWidth(menu, PAGE.card) });
+  return withBack(ctx, [p, ...['Offensive handle', 'Harassment', 'Cheating'].map((r, i) => pageButton(ctx, 'report-' + i, r, 800,
+    p.page.contentTop + 24 + TARGET_MIN / 2 + i * (TARGET_MIN + TARGET_GAP), p.page.inner, done))]);
 }
-function invite({ kit, nav }) {
-  return [heading(kit, 800, 110, 'Invite a friend'),
-    kit.add({ kind: 'panel', x: 800, y: 400, w: 820, h: 380, depth: 1.7, name: 'invite-card', draw: (g, W) => {
-      const tw = W - 380;
-      T(g, 'Your code', 40, 70, { size: 22, weight: 400, max: tw }); T(g, 'K7QM-2P', 40, 160, { size: 76, max: tw });
-      T(g, 'aerobeat-workouts.com/f/K7QM2P', 40, 220, { size: 20, max: tw });
-      T(g, 'They get 30 days of Premium;', 40, 280, { size: 18, weight: 400, max: tw }); T(g, 'you get a free month when they join.', 40, 306, { size: 18, weight: 400, max: tw });
-      qr(g, 'https://aerobeat-workouts.com/f/K7QM2P', W - 320, 50, 280); } }),
-    backCorner(kit, nav, 'Friends')];
+function invite(ctx) {
+  const { menu } = ctx;
+  const p = page(ctx, 'invite-panel', { title: 'Invite a friend', w: pageWidth(menu, PAGE.card) });
+  const { inner, contentTop } = p.page;
+  const L = qrLayout(inner, [{ text: 'Your code', size: TEXT_MIN, color: 'mutedText' }, { text: 'K7QM-2P', size: 64, weight: 700 },
+    { text: 'aerobeat-workouts.com/f/K7QM2P', size: TEXT_MIN, weight: 700 },
+    { text: 'They get 30 days of Premium; you get a free month when they join.', size: TEXT_MIN, color: 'mutedText' }], { maxQr: 260 });
+  return withBack(ctx, [p, card(ctx, 'invite-card', 800, contentTop + 12 + L.h / 2, inner, L.h, (g, W) => drawQrCard(g, W, L, 'https://aerobeat-workouts.com/f/K7QM2P'))]);
 }
 
 const to = (id, params = {}) => () => [id, params];

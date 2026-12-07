@@ -1,7 +1,7 @@
 // Home v2 Settings > Avatar (Derrick Dec 6 12:19, for discussion). Three panels:
 //   left   — filter-style tabs like Search: "Avatar" (athlete model + suit/accent/glow colours) and
 //            "Icon" (FREE, then PAID (crown + Premium tip), then ACHIEVEMENTS (earned / requirement)).
-//   centre — your ghost: a stylised humanoid built from the kit's own glass parts (bubbles + pills),
+//   centre — your ghost: a stylised humanoid built from common-kit plates (palette-painted capsules and discs),
 //            animated by a gentle idle/mirroring loop in this review.
 //   right  — "What others see": the profile card other athletes see.
 // Product intent (not built here): the ghost binds to the live pose — webcam landmarks (head,
@@ -220,7 +220,7 @@ function editPanel(ctx, x, w, views) {
   return [owner, ...tabs(ctx, x, inner), ...body];
 }
 
-// ---- Centre: the ghost (kit glass parts posed every frame) --------------------------------------
+// ---- Centre: the ghost (common-kit plates posed every frame) --------------------------------------
 const FIG_DEPTH = 1.7;
 /** Segment lengths/thickness in design px. Female: narrower shoulders, wider hips, ponytail. */
 const BONES = { upper: [70, 28], fore: [64, 24], thigh: [110, 38], shin: [104, 32] };
@@ -264,9 +264,9 @@ function paintPill(g, W, H, fill, stripe) {
 }
 function buildFigure(ctx, cx) {
   const { kit } = ctx, spec = figureSpec(avatarV2State.model), parts = {};
-  const pill = (key, w, h, paint, depth = FIG_DEPTH) => (parts[key] = kit.add({ kind: 'pill', noMat: true, name: `avatar-fig-${key}`,
+  const pill = (key, w, h, paint, depth = FIG_DEPTH) => (parts[key] = kit.add({ kind: 'plate', noMat: true, name: `avatar-fig-${key}`,
     x: cx, y: 500, w, h, depth, draw: (g, W, H) => paint(g, W, H) }));
-  const ball = (key, d, paint, depth = FIG_DEPTH) => (parts[key] = kit.add({ kind: 'bubble', name: `avatar-fig-${key}`, x: cx, y: 500, w: d, depth,
+  const ball = (key, d, paint, depth = FIG_DEPTH) => (parts[key] = kit.add({ kind: 'plate', noMat: true, name: `avatar-fig-${key}`, x: cx, y: 500, w: d, h: d, depth,
     draw: (g, W) => paint(g, W) }));
   const suit = (g, W, H) => paintPill(g, W, H, colour('suit'));
   // Long limb pills along local x; the joint overlap hides seams.

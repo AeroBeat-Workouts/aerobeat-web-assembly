@@ -10,6 +10,7 @@ import { serve, pw, GPU_ARGS, iwerPath } from '../../components/serve.mjs';
 import { checkAccountChipBounds } from './account-chip-bounds.mjs';
 import { checkWebcamBounds } from './webcam-bounds.mjs';
 import { installLegibilityHooks, lint, lintClean, lintSummary, frame, frameClean, showFixture, LINT_SCREENS, SWEEP_SCREENS, SWEEP_VIEWPORTS } from './legibility.mjs';
+import { crawl as styleCrawl, auditClean, auditSummary } from './style-audit.mjs';
 import { readFileSync } from 'node:fs';
 
 import { mkdirSync } from 'node:fs';
@@ -202,7 +203,7 @@ async function checkText() {
   });
   ok(bad.length === 0, `text fits on ${s}${bad.length ? ': ' + JSON.stringify(bad.slice(0, 4)) : ''}`);
   const badCorners = await page.evaluate(() => [...window.__ml.kit.items]
-    .filter((i) => i.alive && !i.removing && !i.hidden && (i.corner || i.kind === 'dome' || ['back', 'play', 'results-home', 'play-again'].includes(i.key)))
+    .filter((i) => i.alive && !i.removing && !i.hidden && (i.corner || i.kind === 'dome' || (i.kind !== 'plate' && ['back', 'play', 'results-home', 'play-again'].includes(i.key))))
     .flatMap((i) => {
       const children = (i.inner?.children ?? []).map((c) => c.name);
       const plates = i.plate?.render?.meshInstances ?? [];
@@ -215,9 +216,10 @@ async function checkText() {
         && children.includes('slab') && !children.some((n) => ['ball', 'dome', 'ring'].includes(n))
         ? [] : [{ part: i.key, kind: i.kind, corner: i.corner, height: i.h, children, domeFloor: Boolean(i.domeFloor), layers }];
     }));
+  // Glass corner pills only; common-kit plates (noMat) have no glass to draw over their text.
   ok(badCorners.length === 0, `corner targets are 120px pills with slab geometry, not bubbles, on ${s}: ${JSON.stringify(badCorners)}`);
   const back = await page.evaluate(() => {
-    const live = [...window.__ml.kit.items].filter((i) => i.alive && !i.removing && !i.hidden && (i.label === 'Back' || i.key === 'v2-back'));
+    const live = [...window.__ml.kit.items].filter((i) => i.alive && !i.removing && !i.hidden && i.kind !== 'plate' && (i.label === 'Back' || i.key === 'v2-back'));
     const bounds = typeof window.__mlTextBounds === 'function' ? window.__mlTextBounds() : [];
     return live.map((i) => ({ name: i.key, subtitle: Boolean(i.sub), subtitleText: i.sub, bounds: bounds.filter((b) => b.id === i.id) }));
   });
@@ -3717,6 +3719,22 @@ await page.setViewportSize({ width: 1600, height: 1000 }); await page.waitForTim
     }
   } finally { await xrContext.close(); }
 }
+// Common UI kit only (Derrick Dec 6 16:46): visit every reachable Home v2 state — each approved fixture in
+// tools/legibility.mjs (all Demo actions, Settings pages, ceremony, Pause/Between/Results, account pages)
+// plus one step through every live target and Demo action — and fail on any legacy renderer: glass
+// pill/bubble/ring parts, cloud-mat plates, panels not painted with the kit fillPanel, or stray DOM.
+async function checkNoLegacyRenderer() {
+  await page.setViewportSize({ width: 1600, height: 1000 }); await settle();
+  const offenders = new Map(), screens = new Set();
+  const r = await styleCrawl(page, { depth: Number(process.env.STYLE_DEPTH ?? 1), perScreen: 2, max: 2000, onState: (st, a) => {
+    screens.add(st.screen);
+    if (!auditClean(a) && !offenders.has(st.screen)) offenders.set(st.screen, `${st.fixture} > ${st.path.join(' > ')} ${auditSummary(a)}`);
+  } });
+  ok(r.states > 100 && screens.size > 40, `style audit crawled ${r.states} Home v2 states over ${screens.size} screens`);
+  ok(offenders.size === 0, `no legacy renderer on any reachable Home v2 state${offenders.size ? ': ' + JSON.stringify(Object.fromEntries(offenders)) : ''}`);
+}
+console.log('Home v2 · common UI kit only (no legacy renderer on any reachable state)');
+await checkNoLegacyRenderer();
 } // Home v2 focused journeys
 
 if (nextReleaseOnly) {

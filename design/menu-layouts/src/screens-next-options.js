@@ -1,8 +1,8 @@
 // Next-release design candidate only. No persistence, entitlement API or gameplay binding.
-// Parent registers nextOptionsScreens; heading's existing circular live binding is intentional.
-import { T, SOFT } from '@aerobeat/web-ui/menu-kit';
+// Parent registers nextOptionsScreens.
+import { T } from '@aerobeat/web-ui/menu-kit';
+import { nkPanel, nkHeading, nkButton, ink } from './next-kit.js';
 import { state, isPaid } from './data.js';
-import { heading } from './screens.js';
 import { demoAction } from './demo-picker.js';
 
 /** Page-load-local desired preferences. Stop unlocks; it never resets these values.
@@ -41,13 +41,12 @@ export const nextOptionsState = {
 };
 
 const backTarget = (p = {}) => p.id ? ['next-preview', { ...p }] : ['next-home', {}];
-const panel = (kit, name, x, y, w, h, lines) => kit.add({
-  kind: 'panel', name: 'next-options-' + name, x, y, w, h, depth: 1.85,
-  draw: (g, W) => lines.forEach((line, i) => T(g, line, 24, 24 + i * 22,
-    { size: i ? 17 : 21, weight: i ? 400 : 700, color: i ? SOFT : undefined, max: W - 48 })),
-});
+// Common kit look (next-kit.js): fillPanel panels and palette plates; geometry and keys unchanged.
+const panel = (kit, name, x, y, w, h, lines) => nkPanel(kit, 'next-options-' + name, x, y, w, h,
+  (g, W) => lines.forEach((line, i) => T(g, line, 24, 24 + i * 22,
+    { size: i ? 17 : 21, weight: i ? 400 : 700, color: ink(i ? 'muted' : 'text'), max: W - 48 })), { depth: 1.85 });
 function choice(kit, name, x, y, w, label, action, { selected = false, reason = '', pro = false, h = 52, showReason = true } = {}) {
-  return kit.add({ kind: 'pill', name: 'next-options-' + name, x, y, w, h, depth: 1.72,
+  return nkButton(kit, { name: 'next-options-' + name, x, y, w, h,
     disabled: Boolean(reason), accent: selected,
     // A native crown icon, without kit.locked's unrelated Premium/Upgrade modal.
     icon: pro ? 'crown' : undefined, label, sub: showReason && reason ? reason : undefined, size: 18,
@@ -60,7 +59,7 @@ function options({ kit, nav, params = {} }) {
   const change = (mutate) => { if (s.locked) return; mutate(); rerender(); };
   const lock = s.locked ? 'Stop to change' : '';
   const proReason = lock || (!paid ? 'Pro required' : '');
-  const parts = [heading(kit, 800, 70, 'Workout options', 'Choose your next workout')];
+  const parts = [nkHeading(kit, 800, 70, 'Workout options', 'Choose your next workout')];
 
   [['ready', 'Ready to start'], ['calibration', 'Calibrating'], ['play', 'Workout running'],
     ['pause', 'Workout paused'], ['stopped', 'Workout stopped']].forEach(([phase, label]) => {
@@ -153,9 +152,8 @@ function options({ kit, nav, params = {} }) {
     'Misses already let you continue. Upper-body tracking only; no knee tracking.',
   ]));
   const [route, backParams] = backTarget(params);
-  parts.push(kit.add({ kind: 'pill', name: 'next-options-back', corner: true,
-    x: 300, y: 830, w: 320, h: 120, label: 'Back', icon: 'back', sub: params.id ? 'Preview' : 'Home',
-    onSelect: () => nav.go(route, backParams) }));
+  parts.push(nkButton(kit, { name: 'next-options-back', x: 300, y: 830, w: 320, h: 120, label: 'Back', icon: 'back', sub: params.id ? 'Preview' : 'Home',
+    size: 34, onSelect: () => nav.go(route, backParams) }));
   return parts;
 }
 

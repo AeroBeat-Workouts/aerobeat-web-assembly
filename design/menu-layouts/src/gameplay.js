@@ -694,7 +694,38 @@ function finish(nav, quit = false) {
   nav.go('results', { quit, played: Math.max(0.3, played) });
 }
 
+// Results (Home v2, Derrick Dec 6 16:46): the common centre panel (fillPanel, palette tokens), stats in
+// rowFill cells and kit buttons. Home v2's shared bars stay visible; Home is also the shared nav.
+function buildResultsV2({ kit, nav, params, sharedBars }) {
+  const p = run.playlist, partial = params.quit || run.skipped || run.rewound;
+  const minutes = Math.round(p.songs.slice(0, Math.ceil(params.played)).reduce((a, s) => a + s.sec, 0) / 60 * (params.quit ? 0.8 : 1));
+  const stats = [['Score', run.score.toLocaleString('en-US')], ['Minutes', String(minutes)], ['Accuracy', '91%'],
+    ['Calories (est.)', String(Math.round(minutes * 8.5))], ['Songs', `${Math.floor(params.played)} of ${p.songs.length}`], ['Streak', `${state.streak + 1} days`]];
+  const CW = (CENTRE.w - CENTRE.inner * 4) / 3, CH = 110, ROW0 = 150;
+  const panel = centrePanel(kit, 'results-panel', (g, W) => {
+    fitText(g, p.name, CENTRE.inner, 62, { size: H2, minSize: TEXT_MIN, color: palette.text, max: W - CENTRE.inner * 2 });
+    text(g, partial ? 'Partial run: only the sections you played count.' : 'Playlist done. Great work!', CENTRE.inner, 108,
+      { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W - CENTRE.inner * 2 });
+    stats.forEach(([k, v], i) => {
+      const x = CENTRE.inner + (i % 3) * (CW + CENTRE.inner), y = ROW0 + Math.floor(i / 3) * (CH + CENTRE.inner);
+      rr(g, x, y, CW, CH, 16); g.fillStyle = palette.rowFill; g.fill();
+      text(g, k, x + 20, y + 38, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: CW - 40 });
+      text(g, v, x + 20, y + 88, { size: BODY, color: i ? palette.text : palette.highlight, max: CW - 40 });
+    });
+    const y = ROW0 + 2 * (CH + CENTRE.inner) + 12;
+    const line = signedIn() ? `Athlete score +12 → ${state.score + 12}` : 'Sign in to keep your athlete score';
+    text(g, line, CENTRE.inner, y + 30, { size: SMALL, color: palette.highlight, max: W - CENTRE.inner * 2 });
+    if (signedIn() && state.friends === 'some') text(g, `You beat ${FRIENDS[0].handle.split('#')[0]}'s best on ${p.name}`, CENTRE.inner, y + 72,
+      { size: TEXT_MIN, weight: 400, color: palette.text, max: W - CENTRE.inner * 2 });
+  });
+  const by = CENTRE.top + CENTRE.h - CENTRE.inner - ROW_H / 2, bw = (CENTRE.w - CENTRE.inner * 3) / 2;
+  // With the shared bars, their Home is the way back (main.js drops per-screen Home); Play again centres.
+  return [panel,
+    onboardingButton(kit, 'results-home', colX(0), by, bw, ROW_H, 'Home', () => { run.world.root.enabled = false; nav.home(); }, { icon: 'back', labelSize: BODY }),
+    onboardingButton(kit, 'play-again', sharedBars ? CENTRE.x : colX(1), by, bw, ROW_H, 'Play again', () => { gameplay.start(p, run.mode); nav.go('play', {}, {}); }, { primary: true, icon: 'play', iconSide: 'right', labelSize: BODY })];
+}
 function buildResults({ kit, nav, params }) {
+  if (V2) return buildResultsV2(arguments[0]);
   const p = run.playlist, partial = params.quit || run.skipped || run.rewound;
   const minutes = Math.round(p.songs.slice(0, Math.ceil(params.played)).reduce((a, s) => a + s.sec, 0) / 60 * (params.quit ? 0.8 : 1));
   const parts = [];

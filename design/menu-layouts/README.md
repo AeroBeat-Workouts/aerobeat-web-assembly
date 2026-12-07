@@ -24,6 +24,8 @@ To keep those sizes, panels show fewer rows and scroll more instead of shrinking
 
 **Checks:** `tools/legibility.mjs` checks text size, target size and spacing, and framing. `e2e.mjs --home-v2-only` runs it on every visited screen and on all approved states, across a viewport sweep and in IWER VR.
 
+**Common UI kit only (Derrick December 6, 16:46):** every screen reachable from the Home v2 review uses the shared kit look (`part()`/`fillPanel` panels, palette-painted plates, shared bars), never the old Aqua glass pills, bubbles, rings, heading plates or corner Back/Play pills. That covers Account, Friends, Notifications, Privacy, Birthday edit, Upgrade, Input, the next-review Settings pages, Weekly goal, Results, Lobby, Achievements and the Avatar ghost. `tools/style-audit.mjs` crawls every approved fixture plus every live target and Demo action, and lists any legacy item by screen and key. e2e `checkNoLegacyRenderer()` (in `--home-v2-only`) fails on any. Parts the producer kit itself draws (the calibration ring and the XR keyboard keys) count as kit.
+
 **Narrow layout:** the single centre panel with a tab switcher applies at phone aspects only. The kit sets its narrow breakpoint at 0.6 (producer `18d996b`), so tablets and square screens use the wide compositions. Each narrow single panel fills at least 90% of the phone width.
 
 **Screenshots:** `shots.mjs` appends ID 195 (onboarding choice) and IDs 196–215: onboarding choice, Home, Search and Preview at 360×780, 768×1024, 900×900, 1024×768 and 2560×1080.
@@ -36,7 +38,7 @@ Five labelled items at 40 px do not fit the 760 bar, so the bar widens to 960 fo
 
 **Settings → Avatar (Derrick 12:19, for discussion; `src/screens-avatar-v2.js`, route `home-v2-avatar`):** three panels.
 - **Left:** Search-style **Avatar** / **Icon** tabs. Avatar picks the model (male or female athlete) and suit, accent and glow swatches. Icon is one scrolling list in this order: **Free**, then **Paid** (kit crown; selecting opens the Premium tip), then **Achievements** (earned ones selectable; locked ones show what earns them, e.g. "Finish 10 workouts").
-- **Centre:** **Your ghost**, a stand-in humanoid built from the kit's own glass bubbles and pills. The review plays a gentle idle/mirroring loop. In the product the ghost binds to the live pose: webcam landmarks on Webcam, head and controller poses in VR.
+- **Centre:** **Your ghost**, a stand-in humanoid built from common-kit plates (painted capsules and discs, no legacy glass). The review plays a gentle idle/mirroring loop. In the product the ghost binds to the live pose: webcam landmarks on Webcam, head and controller poses in VR.
 - **Right:** **What others see**: icon, handle, tier, level, points and recent activity.
 - Phones use the panel switcher (Customise · Ghost · Profile). All art is placeholder; nothing is saved. Shots 219 (Avatar tab) and 220 (Icon tab).
 

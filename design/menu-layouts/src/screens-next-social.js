@@ -1,7 +1,7 @@
 // Design candidates only. No services, persistence, grants, theme swaps or uploads.
 // Parent merges nextSocialScreens into its registry under More → Settings.
-import { T, SOFT, wrapLines } from '@aerobeat/web-ui/menu-kit';
-import { heading } from './screens.js';
+import { T, wrapLines, palette } from '@aerobeat/web-ui/menu-kit';
+import { nkPanel, nkHeading, nkButton, ink } from './next-kit.js';
 import { demoAction } from './demo-picker.js';
 import { state } from './data.js';
 
@@ -31,23 +31,23 @@ function effectiveTheme(s) {
   return s.savedThemeId === 'aqua' || (paid(s.tier) && effectiveEarned(s).includes(s.savedThemeId)) ? s.savedThemeId : 'aqua';
 }
 function panel(kit, name, x, y, w, h, lines) {
-  return kit.add({ kind: 'panel', name, x, y, w, h, depth: 1.8, draw: (g, W) => {
+  return nkPanel(kit, name, x, y, w, h, (g, W) => {
     let y = 28;
     lines.forEach((text, index) => {
       const size = index === 0 ? 21 : 17;
       wrapLines(g, text, W - 44, { size, weight: index === 0 ? 700 : 400 }).forEach(line => {
-        T(g, line, 22, y, { size, weight: index === 0 ? 700 : 400, color: index === 0 ? undefined : SOFT, max: W - 44 });
+        T(g, line, 22, y, { size, weight: index === 0 ? 700 : 400, color: ink(index === 0 ? 'text' : 'muted'), max: W - 44 });
         y += 24;
       });
     });
-  } });
+  });
 }
 function pill(kit, nav, name, x, y, w, label, action, disabled = false, accent = false) {
-  return kit.add({ kind: 'pill', name, x, y, w, h: 48, size: 17, label, disabled, accent,
+  return nkButton(kit, { name, x, y, w, h: 48, size: 17, label, disabled, accent,
     onSelect: () => { if (disabled) return; action(); nav.refresh(); } });
 }
 function back(kit, nav, prefix) {
-  return kit.add({ kind: 'pill', corner: true, x: 300, y: 830, w: 320, h: 120,
+  return nkButton(kit, { x: 300, y: 830, w: 320, h: 120, size: 34,
     name: prefix + '-back', label: 'Back', sub: 'Settings', icon: 'back', onSelect: () => nav.go('next-settings') });
 }
 const themeFixtures = [
@@ -69,7 +69,7 @@ function setThemeFixture(name) {
 }
 function themes({ kit, nav }) {
   const s = nextSocialState.themes, earned = effectiveEarned(s), current = effectiveTheme(s);
-  const parts = [heading(kit, 800, 130, 'Themes', 'Settings · earn on Free or Pro; Pro equips earned rewards', 1240)];
+  const parts = [nkHeading(kit, 800, 130, 'Themes', 'Settings · earn on Free or Pro; Pro equips earned rewards', 1240)];
   parts.push(panel(kit, 'next-themes-status', 800, 235, 1220, 80, [
     `Current: ${themeCatalog.find(t => t.id === current)?.title ?? 'Aqua'} · Your choice: ${themeCatalog.find(t => t.id === s.savedThemeId)?.title ?? 'Aqua'}`,
     `${!s.account ? 'Signed out' : paid(s.tier) ? 'Pro Athlete' : 'Free Athlete'} · ${s.collection === 'loading' ? 'Loading rewards…' : s.collection === 'failed' ? 'Unable to load rewards' : 'Your rewards'} · First Steps: ${s.account && s.collection === 'ready' && s.completedWorkouts >= 1 ? 'Earned' : 'Not earned'} (1 workout)`,
@@ -123,7 +123,7 @@ function ghosts({ kit, nav }) {
   if (s.source === 'friend' && !friendOK || s.source === 'personal-best' && !s.localBest) s.source = 'off';
   const shareOK = !!s.account && s.eligibleCurrentRun && !s.busy && s.currentStatus === 'unshared';
   const shareReason = !s.account ? 'Sign in to share your current completed run.' : !s.eligibleCurrentRun ? 'No eligible current completed run.' : s.busy ? 'Sharing in progress…' : s.currentStatus === 'shared' ? 'This current run is already shared.' : s.currentStatus === 'withdrawn' ? 'This current run was withdrawn.' : 'Explicit opt-in for this current completed run only; never an older personal best.';
-  const parts = [heading(kit, 800, 130, 'Ghosts', 'Settings · Off by default · numeric movement only; no camera or audio', 1300)];
+  const parts = [nkHeading(kit, 800, 130, 'Ghosts', 'Settings · Off by default · numeric movement only; no camera or audio', 1300)];
   parts.push(panel(kit, 'next-ghosts-source-info', 450, 255, 600, 140, [
     'Choose a ghost', 'Personal best is Free, including guest/local. It stays local; no automatic upload.',
     'Friend ghosts require Pro and a currently eligible Friend’s shared run.',
@@ -139,10 +139,10 @@ function ghosts({ kit, nav }) {
   ]));
   if (s.source !== 'off') {
     // Tiny path-only design sample on contrast backing; not an actor, theme asset or playback.
-    parts.push(kit.add({ kind: 'panel', name: 'next-ghosts-path-points', x: 450, y: 745, w: 500, h: 36, depth: 1.7,
-      draw: (g, W) => { g.strokeStyle = SOFT; g.lineWidth = 2; g.beginPath();
+    parts.push(kit.add({ kind: 'plate', noMat: true, name: 'next-ghosts-path-points', x: 450, y: 745, w: 500, h: 36, depth: 1.7,
+      draw: (g, W) => { g.strokeStyle = palette.mutedText; g.lineWidth = 2; g.beginPath();
         [[30, 24], [130, 16], [240, 22], [350, 10], [470, 17]].forEach(([x, y], i) => { if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke();
-        [[30, 24], [130, 16], [240, 22], [350, 10], [470, 17]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fillStyle = SOFT; g.fill(); }); } }));
+        [[30, 24], [130, 16], [240, 22], [350, 10], [470, 17]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fillStyle = palette.mutedText; g.fill(); }); } }));
   }
   if (!s.manage) {
     parts.push(panel(kit, 'next-ghosts-share-info', 1110, 270, 660, 150, [
