@@ -1,0 +1,86 @@
+{
+  "input": "/input/character.blend",
+  "pass": "baseline003",
+  "frontReferenceOnly": true,
+  "sideTop": "INFERRED anatomy, not supplied B ground truth",
+  "poses": {
+    "Flow": {
+      "changedLocalQuaternions": [],
+      "nonHandLocalQuaternionsExact": true,
+      "weights": {
+        "high": [
+          1.0,
+          0.0
+        ],
+        "low": [
+          1.0,
+          0.0
+        ]
+      }
+    },
+    "Boxing": {
+      "changedLocalQuaternions": [],
+      "nonHandLocalQuaternionsExact": true,
+      "weights": {
+        "high": [
+          0.0,
+          1.0
+        ],
+        "low": [
+          0.0,
+          1.0
+        ]
+      }
+    }
+  },
+  "images": [
+    "high-flow-left-front.png",
+    "high-flow-left-side.png",
+    "high-flow-left-top.png",
+    "high-flow-right-front.png",
+    "high-flow-right-side.png",
+    "high-flow-right-top.png",
+    "low-flow-left-front.png",
+    "low-flow-left-side.png",
+    "low-flow-left-top.png",
+    "low-flow-right-front.png",
+    "low-flow-right-side.png",
+    "low-flow-right-top.png",
+    "high-boxing-left-front.png",
+    "high-boxing-left-side.png",
+    "high-boxing-left-top.png",
+    "high-boxing-right-front.png",
+    "high-boxing-right-side.png",
+    "high-boxing-right-top.png",
+    "low-boxing-left-front.png",
+    "low-boxing-left-side.png",
+    "low-boxing-left-top.png",
+    "low-boxing-right-front.png",
+    "low-boxing-right-side.png",
+    "low-boxing-right-top.png"
+  ],
+  "root_translation": {
+    "Neutral": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Flow": [
+      0.0,
+      -0.1454388052225113,
+      0.0
+    ],
+    "Boxing": [
+      0.0,
+      -0.08767342567443848,
+      0.0
+    ]
+  },
+  "changedBoneAllowlist": [
+    "LeftHand",
+    "LeftWrist",
+    "RightHand",
+    "RightWrist"
+  ],
+  "baseRestWeightsMorphGeometryExact": true
+}

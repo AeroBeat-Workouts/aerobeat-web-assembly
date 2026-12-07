@@ -1,0 +1,7 @@
+2026-12-07T17:05:31-05:00
+MainPID=0
+Result=success
+ControlGroup=
+ActiveState=inactive
+SubState=dead
+OWNED_CONTAINER_ABSENT
