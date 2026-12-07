@@ -1,0 +1,34 @@
+{
+  "host": "dgx-spark-c",
+  "at": 1796632708.4930341,
+  "observedOwnedPids": [
+    46926,
+    46927,
+    46939,
+    46941,
+    46943,
+    46946,
+    46947,
+    46969,
+    46972,
+    46982
+  ],
+  "presentOwnedPids": [],
+  "observedOwnedTidCount": 97,
+  "presentOwnedTids": [],
+  "scopePresent": false,
+  "ports": {
+    "37391": 111,
+    "37392": 111
+  },
+  "remoteLeafPresent": false,
+  "allObservedThreadsCpu0to7": true,
+  "threadSamples": [
+    71,
+    95,
+    92
+  ],
+  "hostMeminfo": "MemTotal:       127598768 kB\nMemFree:        103247092 kB\nMemAvailable:   118960488 kB\nBuffers:          595696 kB\nCached:         15571752 kB\nSwapCached:      2623264 kB\nActive:          5230660 kB\nInactive:       14304216 kB\nActive(anon):    2798340 kB\nInactive(anon):   578084 kB\nActive(file):    2432320 kB\nInactive(file): 13726132 kB\nUnevictable:       23292 kB\nMlocked:           23292 kB\nSwapTotal:      16777212 kB\nSwapFree:       11925116 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:             10404 kB\nWriteback:             0 kB\nAnonPages:       3359536 kB\nMapped:           352424 kB\nShmem:              4508 kB\nKReclaimable:     696364 kB\nSlab:            1300356 kB\nSReclaimable:     696364 kB\nSUnreclaim:       603992 kB\nKernelStack:       14464 kB\nShadowCallStack:    3700 kB\nPageTables:        36152 kB\nSecPageTables:     38016 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:    80576596 kB\nCommitted_AS:    9701824 kB\nVmallocTotal:   135288315904 kB\nVmallocUsed:      117276 kB\nVmallocChunk:          0 kB\nPercpu:            57120 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:      4096 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:   1048576 kB\nFilePmdMapped:         0 kB\nCmaTotal:              0 kB\nCmaFree:               0 kB\nBalloon:               0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\n",
+  "gpuProcesses": "",
+  "gpuQueryExit": 0
+}

@@ -1,0 +1,7 @@
+MemoryPeak=[not set]
+MemorySwapPeak=[not set]
+EffectiveCPUs=
+MemoryMax=infinity
+MemorySwapMax=infinity
+CPUAffinity=
+ActiveState=inactive
