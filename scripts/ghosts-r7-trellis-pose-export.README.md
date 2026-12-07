@@ -1,6 +1,6 @@
 # Later TRELLIS rotation-only poses and native export (.8 source prep)
 
-**Ready for a separately bounded pose/export GO.** Retopology, actual002 hand views and actual proper31 rig-only001 are now qualified. The real rig call exited0 in6.035s; both detail levels passed heat, shared-rig, unchanged-geometry and normalized max4-weight checks. Parent inspected the actual contract, fitted wrist anchors and physical cleanup. Its new `rigged.blend` is the only eligible input. Checkpoint the completed rig before a separate actual pose/export GO; this adapter has not yet run and does not bypass production-view, score or installed acceptance.
+**Actual pose/export001 completed; its GO is consumed.** One real CPU call exited0 in84.058s, produced new high/low GLBs and24 diagnostic images, and preserved the fitted31 rest contract byte-for-byte plus raw geometry/weights. Worker and parent opened all24 originals. LOW Boxing shows clear elbow folds/pinching; knee creases, low-detail facets and high surface ripples remain. Native export success is not clean visual-art approval. Physical cleanup is complete and the standing claim is retained. Next is actual production-renderer qualification, then unchanged original-B scoring only after production-view inspection; no retry or lighting loop is authorized by this note.
 
 ## Smallest safe reuse
 
@@ -38,7 +38,7 @@ blender -b -t 4 --python-exit-code 1 \
   --input /input/rigged.blend --out /results/pose-export-001
 ```
 
-At later GO, use the same existing pinned4.0.2 immutable CPU image and parent-owned native/Docker memory/noSwap/CPU0–7/all-thread observer/fresh deadline controls. No installs/downloads, remote staging or execution are part of this prep. Output: NEW high.glb/low.glb, actual native rig-contract.json, neutral-saved character.blend, 24diagnosticPNGs and build.json with actual export-pair validation. All native output remains pending until real input and actual GO.
+At later GO, use the same existing pinned4.0.2 immutable CPU image and parent-owned native/Docker memory/noSwap/CPU0–7/all-thread observer/fresh deadline controls. No installs/downloads, remote staging or execution are part of this prep. Output: NEW high.glb/low.glb, actual native rig-contract.json, neutral-saved character.blend, 24diagnosticPNGs and build.json with actual export-pair validation. Actual001 is recorded under `design/ghosts/evidence/round7-blender-001/trellis-pose-001/`; the command above documents that consumed call, not permission to repeat it.
 
 ## Not production scoring evidence
 
