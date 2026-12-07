@@ -34,6 +34,10 @@ def main():
     def record(stage, obj):
         facts = lib.mesh_summary(obj)
         facts['bounds'] = old.bounds(obj)
+        facts['eulerCharacteristic'] = len(obj.data.vertices)-len(obj.data.edges)+len(obj.data.polygons)
+        closed = facts['connectedComponents'] == 1 and not any(facts[k] for k in
+            ('boundaryEdges','nonmanifoldEdges','degenerateFaces','inconsistentWindingEdges'))
+        facts['genus'] = (2-facts['eulerCharacteristic'])/2 if closed else None
         report['stages'][stage] = facts
         (output/'geometry.json').write_text(json.dumps(report,indent=2)+'\n')
         print(stage+' '+json.dumps(facts),flush=True)
@@ -42,6 +46,16 @@ def main():
     high = raw.copy(); high.data = raw.data.copy()
     scene.collection.objects.link(high); high.name = 'R7 TRELLIS high body — no rig'
     raw.hide_render = True; raw.hide_set(True)
+    # Observed 001 raw holes/nonmanifold edges require reconstruction BEFORE collapse.
+    report['reconstruction_pre_cleanup'] = old.cleanup(high)
+    old.activate(high)
+    repair = high.modifiers.new('R5 native closed-surface reconstruction','REMESH')
+    repair.mode = 'SMOOTH'; repair.octree_depth = 9; repair.scale = .9
+    repair.use_remove_disconnected = True; repair.threshold = .01
+    repair.use_smooth_shade = True
+    bpy.ops.object.modifier_apply(modifier=repair.name)
+    report['reconstruction_cleanup'] = old.cleanup(high)
+    require_closed(record('after_native_reconstruction_cleanup',high))
     report['high_decimation'] = old.decimate(high,120000)
     report['high_cleanup'] = old.cleanup(high)
     facts = record('high_after_decimate_cleanup',high)

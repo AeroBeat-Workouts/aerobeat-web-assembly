@@ -12,7 +12,15 @@ Worker9f owns the small Blender retopology helper: raw master stays unchanged; h
 
 The next C4 screenshot milestone is four actual views AFTER retopology and proper hands. Only then qualify the rig, bone-rotation-only Flow/Boxing and four production views before unchanged original-B scores. Preserve all38 required rows/evidence levels/0.90 targets, approved012, old/default/playable/private data. No new image generation or publication is authorized.
 
-At21:05 C4 also requested cleanup of owned superseded trial outputs, preserving references/final candidates/plan-cited files. Pico work volume measured9,460,092,928bytes free; root328GB free. Reviewed cleanup dry-run is running; no deletion or reclaimed-space claim yet. Preserve .plans/.beads and live work.
+### Actual retopology failure and next reconstruction
+
+Onebody001 call2164 exited1 after38.040sec. Raw topology has225components/18,872boundary/35,742nonmanifold edges. High collapse/cleanup reached119,978triangles/onecomponent but retained18,295boundary/35,141nonmanifold edges. LOW and all body handoff files/views were correctly stopped. This is a recipe failure, not rejection of the selected TRELLIS shape. Actual facts and diagnosis are `round7-trellis-prep-001/trellis-body-001/geometry.json` and `body-result.md`; raw master remains unchanged. Live native/Docker32GiB/noSwap and ALLmax19threads0–7 were verified in36snapshots; physical cleanup21:16:38 is recorded.
+
+C4 explicitly approved surface reconstruction BEFORE decimation at21:26. Worker9f prepared the small source fix: working-copy normal cleanup, one supported native SMOOTH reconstruction at octree9/.9/remove-disconnectedtrue/.01, actual closed-surface rejection before high collapse, then the existing high120k/low5000 steps. No OpenVDB or repeated availability probe, fallback loop, dependency/model/GPU load, anatomy sculpt or normalization. Parent reviewed the14-line diff. Next is source checkpoint and ONE body002 call after fresh admission/deadline.
+
+Worker a835 restored its three procedural files exactly to847da6fc and supplied a separate hand/rig helper with canonical PLY/JSON input. Parent read all240lines and its40-line README, ran the ACTUAL pure hand generator self-check and help:398triangles/hand, one16-edge wrist opening, proper31baseline validated, no bpy import. Native attachment/art/rig remain untested. Actual signed wrist cuts are measured only after valid body002 exists; no second transform or invented handoff.
+
+At21:05 C4 requested cleanup of owned superseded outputs. Reviewed dry-run2161 exited0:1,365considered/0eligible/0bytes, no session/discovery errors. Pico project had9,460,092,928bytes free; root328GB free. No deletion. At21:26 C4 took responsibility for disk cleanup and explicitly said not to delete protected data. Preserve references/final candidates/plan-cited files/.plans/.beads/live work; disk cleanup is no longer this worker's open assignment.
 
 ## Earlier continuation — front-fit Blender model, then true turnaround (C4 approved19:55)
 
