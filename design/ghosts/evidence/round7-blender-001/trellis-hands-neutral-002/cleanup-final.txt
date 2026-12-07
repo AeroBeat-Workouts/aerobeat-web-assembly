@@ -1,0 +1,10 @@
+dgx-spark-b
+2026-12-06T23:33:49-05:00
+MainPID=0
+Result=success
+ControlGroup=
+ActiveState=inactive
+SubState=dead
+FINAL_LOAD_HELPERS []
+{"usedGiB": 6.613029479980469, "availableGiB": 115.0765266418457}
+FINAL_PHYSICAL_EMPTY; CLAIM_RETAINED

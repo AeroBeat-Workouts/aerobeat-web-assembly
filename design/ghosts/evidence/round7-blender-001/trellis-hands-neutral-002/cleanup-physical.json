@@ -1,0 +1,10 @@
+{
+  "checkedUnix": 1796617360.0293555,
+  "actualRecordedCgroups": [
+    "/system.slice/docker-43ab3eeb126b925b3dbfe6837518714ddfe0464ec6489d97d598424a10a537d1.scope",
+    "/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-hands-neutral-002.service"
+  ],
+  "actualObservedUniqueTids": 47,
+  "remainingCgroups": [],
+  "remainingTids": []
+}

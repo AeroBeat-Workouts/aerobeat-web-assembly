@@ -1,0 +1,212 @@
+{
+  "stage": "hands-before-rig",
+  "input": "/input",
+  "hands": {
+    "high": {
+      "before": {
+        "vertices": 59993,
+        "triangles": 119998,
+        "boundaryEdges": 0,
+        "nonmanifoldEdges": 0,
+        "degenerateFaces": 0,
+        "inconsistentWindingEdges": 0,
+        "connectedComponents": 1,
+        "maxInfluences": 0,
+        "unweightedVertices": 59993,
+        "maxWeightSumError": 1,
+        "usedBones": []
+      },
+      "maps": 0,
+      "bodyMinimumZ": -0.3045000433921814,
+      "frozenToeTailZ": -0.4000000059604645,
+      "toeTailBeyondWholeBodyBounds": 0.09549996256828308,
+      "Left": {
+        "cutX": 1.300137,
+        "actualWristCenter": [
+          1.300137,
+          2.5855434124286356,
+          0.11295012809718266
+        ],
+        "cutVertices": 78,
+        "newMatchedCuffVertices": 78,
+        "cuffDistance": 0.018,
+        "ovalHandRootDistance": 0.05,
+        "summary": {
+          "vertices": 57954,
+          "triangles": 115912,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0,
+          "connectedComponents": 1,
+          "maxInfluences": 0,
+          "unweightedVertices": 57954,
+          "maxWeightSumError": 1,
+          "usedBones": []
+        },
+        "frozenRigWrist": [
+          1.4199999570846558,
+          2.619999885559082,
+          0.0
+        ],
+        "wristDeltaFromFrozenRig": [
+          -0.11986295708465566,
+          -0.03445647313044642,
+          0.11295012809718266
+        ]
+      },
+      "Right": {
+        "cutX": -1.290137,
+        "actualWristCenter": [
+          -1.290137,
+          2.5841957652891003,
+          0.10786071988577778
+        ],
+        "cutVertices": 74,
+        "newMatchedCuffVertices": 74,
+        "cuffDistance": 0.018,
+        "ovalHandRootDistance": 0.05,
+        "summary": {
+          "vertices": 56044,
+          "triangles": 112084,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0,
+          "connectedComponents": 1,
+          "maxInfluences": 0,
+          "unweightedVertices": 56044,
+          "maxWeightSumError": 1,
+          "usedBones": []
+        },
+        "frozenRigWrist": [
+          -1.4199999570846558,
+          2.619999885559082,
+          0.0
+        ],
+        "wristDeltaFromFrozenRig": [
+          0.12986295708465567,
+          -0.0358041202699817,
+          0.10786071988577778
+        ]
+      }
+    },
+    "low": {
+      "before": {
+        "vertices": 2494,
+        "triangles": 5000,
+        "boundaryEdges": 0,
+        "nonmanifoldEdges": 0,
+        "degenerateFaces": 0,
+        "inconsistentWindingEdges": 0,
+        "connectedComponents": 1,
+        "maxInfluences": 0,
+        "unweightedVertices": 2494,
+        "maxWeightSumError": 1,
+        "usedBones": []
+      },
+      "maps": 0,
+      "bodyMinimumZ": -0.3021716773509979,
+      "frozenToeTailZ": -0.4000000059604645,
+      "toeTailBeyondWholeBodyBounds": 0.09782832860946655,
+      "Left": {
+        "cutX": 1.300137,
+        "actualWristCenter": [
+          1.300137,
+          2.5851533973918244,
+          0.10835623741149902
+        ],
+        "cutVertices": 17,
+        "newMatchedCuffVertices": 17,
+        "cuffDistance": 0.018,
+        "ovalHandRootDistance": 0.05,
+        "summary": {
+          "vertices": 2620,
+          "triangles": 5244,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0,
+          "connectedComponents": 1,
+          "maxInfluences": 0,
+          "unweightedVertices": 2620,
+          "maxWeightSumError": 1,
+          "usedBones": []
+        },
+        "frozenRigWrist": [
+          1.4199999570846558,
+          2.619999885559082,
+          0.0
+        ],
+        "wristDeltaFromFrozenRig": [
+          -0.11986295708465566,
+          -0.03484648816725766,
+          0.10835623741149902
+        ]
+      },
+      "Right": {
+        "cutX": -1.290137,
+        "actualWristCenter": [
+          -1.290137,
+          2.5875729620456696,
+          0.11407701973803341
+        ],
+        "cutVertices": 16,
+        "newMatchedCuffVertices": 16,
+        "cuffDistance": 0.018,
+        "ovalHandRootDistance": 0.05,
+        "summary": {
+          "vertices": 2756,
+          "triangles": 5508,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0,
+          "connectedComponents": 1,
+          "maxInfluences": 0,
+          "unweightedVertices": 2756,
+          "maxWeightSumError": 1,
+          "usedBones": []
+        },
+        "frozenRigWrist": [
+          -1.4199999570846558,
+          2.619999885559082,
+          0.0
+        ],
+        "wristDeltaFromFrozenRig": [
+          0.12986295708465567,
+          -0.032426923513412476,
+          0.11407701973803341
+        ]
+      }
+    }
+  },
+  "rigged": false,
+  "review": {
+    "engine": "CYCLES",
+    "device": "CPU",
+    "samples": 64,
+    "threadsMode": "FIXED",
+    "threads": 4,
+    "denoising": false,
+    "displayDevice": "sRGB",
+    "viewTransform": "Standard",
+    "look": "None",
+    "exposure": -0.699999988079071,
+    "gamma": 1.0,
+    "worldUsesNodes": false,
+    "worldColor": [
+      0.25,
+      0.25,
+      0.25
+    ],
+    "clayBaseColor": [
+      0.44999998807907104,
+      0.44999998807907104,
+      0.44999998807907104,
+      1.0
+    ],
+    "clayRoughness": 0.800000011920929,
+    "imageTextureNodes": 0
+  }
+}
