@@ -4,7 +4,15 @@ Approved by Derrick at 07:57 December 6, relayed by C4. Owner: Task Lead pico/se
 
 Owning worktree: `/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate`. Keep the detached HEAD and push `HEAD:ghosts-xke31-ingame-review`; do not switch branches. Preserve unrelated dirty work.
 
-## Current assignment — approved012 starting point, hand correction first (19:14)
+## Current continuation — approved012 body; hands corrected in Blender (19:34)
+
+The ONE authorized2D hand attempt013 failed. The Lead opened actual wholefront/raw hand atlas19:32: left fingers splay downward and clip at the mask, right fingers curl/downturn. Both worker and parent actual RGB checks confirm ZERO changes outside the binary hand-mask union. Source012 is unchanged. The Lead read all31 final cleanup lines:19:33:01 unitinactive/MainPID0/success,1344158/1344159 and cgroup absent, GPUcomputeempty/displayonly24MiB/115GiBavailable. Job2121collectedexit0;124.79sec/peakhost29.425GiB/minavailable92.265GiB/no swapdelta/13actualthreads0–7/guardsunchanged.
+
+C4 explicitly answered19:34–35: Derrick said 'see if' hands could be fixed; the body is otherwise approved. Continue the approved views/Blender/posing path and build proper open flat T-pose hands directly on the R6 skeleton. NO more2D hand retries. Do NOT publish failed013; leave012 as the approved page reference. The preliminary failed-comparison GO was immediately canceled (b9087b48); website owner confirmed the direct C4 override and will publish only truthful012 approval text, preserving images/history/index. There is no second starting-point approval gate.
+
+Next: worker9f prepared minimal opt-in approved-body side/back/front-three-quarter mode in the existing helper, SINGLE actual012 RGB conditioning, no mass guides or new weights. Parent reviews/checkpoints then authorizes each one call, with actual image inspection/physicalcleanup before the next. Hidden surfaces remain inferred; known finger defects are handled in Blender, not a new angle-blocking gate. Worker a835 implements the small R7 Blender entrypoint source in parallel; actual geometry waits for coherent views/GO. .7 closes on the completed one-attempt disposition/raw/cleanup checkpoint, not hand-art acceptance. .8 owns the remaining actual3D hand correction. Native `r7-hand-correction` now targets model hands under the explicit C4 disposition; all37 earlier requirements and installed hand evidence level are preserved (38 total).
+
+### Earlier hand-attempt assignment — approved012 starting point (19:14)
 
 C4 relayed Derrick's explicit approval at19:14 of exact front012 SHAab550a19a6a902665b812bbf68aae5a8aed2a1c892bf4acc75240b61b4a4a228 as the starting point, with ONE required fix: hands open and flat, fingers straight and together, thumb relaxed, palms facing down. This lifts the starting-point approval dependency; it does not approve uninspected later views or final models.
 

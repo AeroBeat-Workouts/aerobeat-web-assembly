@@ -1,4 +1,10 @@
-# Trial 013: approved 012, hands only — mask and source reviewed19:24
+# Trial 013: single hand attempt failed; do not retry or publish on the review page
+
+The Lead inspected the actual whole image and raw hand pair at19:32. Fingers still splay or curl downward and show mask-edge cutoffs. Actual RGB equality outside the two hand masks passes; approved012 itself is unchanged. Full result, prompt and cleanup are in `run/README.md` and `run-final-cleanup.txt`.
+
+C4's19:34–35 disposition: this was a 'see if' attempt. Keep012 as the approved body reference, do not publish failed013, and continue the approved views/Blender/posing path. Model proper open flat T-pose hands directly on the R6 skeleton. No further2D hand retries. This completed attempt is not successful hand-art acceptance.
+
+## Earlier CPU preparation — mask and source reviewed19:24
 
 The Lead personally opened original012 and the actual red-mask/yellow-context overlay. Both editable regions cover the hands and a short wrist blend, not the forearms/body. The native inpaint method and all108 helper lines were reviewed. Independent parent tests passed: three conspicuous substitute patches each leave every pixel outside the fixed binary mask identical; alpha stays inside the mask; paired atlas dimensions and source compilation pass. This is preparation only, not evidence of corrected generated hands. Checkpoint this source/preparation before the single separately authorized run.
 

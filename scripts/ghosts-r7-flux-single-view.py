@@ -59,6 +59,16 @@ CONCEPT_B_EDIT = ('Change only the pose of this exact depicted concept B charact
                   'with a small hip-width gap; no wide stance or bent knees. '
                   'Preserve the exact character identity, build, proportions, muscle widths and distribution, '
                   'material style, cyan linework, look and background. All head, hands and feet inside the frame. No equipment.')
+APPROVED_BODY_VIEWS = {
+    'side': 'Rotate this exact character 90 degrees to face the LEFT image edge. Strict left-facing side profile: head and torso edge-on, near and far shoulders overlap. Both arms remain straight in the world-space T-pose at shoulder height, directed toward and away from the camera, end-on and overlapping; neither arm hangs beside the torso. ',
+    'back': 'Rotate this exact character 180 degrees into a straight-on BACK view: back of head, shoulders, torso and legs visible, not chest or front. Both arms stay straight horizontally sideways in the T-pose at shoulder height. ',
+    'three-quarter': 'Rotate this exact character 45 degrees to face toward the LEFT image edge. FRONT LEFT THREE-QUARTER view: the FRONT of the torso and its side are both visible, not a rear three-quarter view. Both arms stay straight in the same world-space T-pose at shoulder height, foreshortened according to this 45-degree view. ',
+}
+APPROVED_BODY_KEEP = ('Preserve this approved source character identity, exact athletic build and proportions, muscle widths and distribution, '
+                      'head size, dark material and cyan contour-line style. Keep the source straight-leg stance and the same body height, '
+                      'vertical position and scale within the 1536-square frame, with all head, hands and feet inside the frame. '
+                      'Keep the dark background and lighting. One character, orthographic-style view, no equipment. '
+                      'Change only the viewing direction; do not redesign or thin the body.')
 DIRECTIONS = {
     'side': 'ROTATE this same mannequin exactly 90 degrees to face LEFT. Strict LEFT SIDE PROFILE: near and far shoulders overlap; torso and head edge-on. Arms remain in the world-space T-pose, pointing toward and away from the camera, foreshortened and overlapping in projection, not spread across the picture. ',
     'back': 'ROTATE this same mannequin exactly 180 degrees. Strict straight-on BACK view: back of head and back of torso visible, no chest or face. ',
@@ -87,6 +97,7 @@ def parse_args(argv=None):
     modes.add_argument('--guide-front', action='store_true', help='Front only; shade provided measured 2D guide, not approved design truth')
     modes.add_argument('--guide-view', action='store_true', help='Shade provided guide in selected view without rotation; depth is inferred')
     modes.add_argument('--concept-b-edit', action='store_true', help='Front only; re-pose original concept B image preserving character and surface style')
+    modes.add_argument('--approved-body-view', action='store_true', help='Side/back/front-three-quarter only; rotate approved 012 body without redesign')
     args = p.parse_args(argv)
     if args.reference_option is not None:
         if args.reference is not None:
@@ -94,6 +105,8 @@ def parse_args(argv=None):
         args.reference = args.reference_option
     if args.reference is None:
         p.error('an image reference or text-only reference - is required')
+    if args.approved_body_view and (args.view == 'front' or not Path(args.reference).is_file()):
+        p.error('--approved-body-view requires side/back/three-quarter and an existing approved body image')
     if args.concept_b_edit and (args.view != 'front' or args.reference == '-' or not Path(args.reference).is_file()):
         p.error('--concept-b-edit requires --view front and an existing original concept B image reference')
     if args.pose_reference and (not args.concept_b_edit or not Path(args.pose_reference).is_file()):
@@ -110,6 +123,8 @@ def parse_args(argv=None):
 
 
 def select_prompt(args):
+    if args.approved_body_view:
+        return APPROVED_BODY_VIEWS[args.view] + APPROVED_BODY_KEEP
     if args.concept_b_edit:
         if args.pose_reference:
             return ('Image 1 is the exact character identity, build, proportions and material style, cyan linework and look. '
@@ -170,6 +185,10 @@ def main():
                 'pid': os.getpid(), 'affinity': sorted(os.sched_getaffinity(0)),
                 'torchThreads': torch.get_num_threads(), 'torchInteropThreads': torch.get_num_interop_threads(),
                 'started': time.strftime('%Y-%m-%dT%H:%M:%S%z'), 'status': 'started'}
+    if args.approved_body_view:
+        manifest.update(approvedBodyView=True, inferredDepth=True, build='approved-012-character-body',
+                        shapeIdentity='approved-012-body-build-and-surface-style',
+                        inputStatus='approved-012-body-source-view-edit-hidden-surfaces-inferred-hands-for-Blender-correction')
     if args.pose_reference:
         manifest['orderedImageInputs'] = [
             {'path': path, 'sha256': hashlib.sha256(Path(path).read_bytes()).hexdigest(), 'role': role}

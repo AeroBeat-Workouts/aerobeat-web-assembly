@@ -1,0 +1,14 @@
+2026-12-06T19:29:05-05:00
+MainPID=1344158
+ControlGroup=/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-hands013.service
+EffectiveCPUs=0-7
+AllowedCPUs=0-7
+MemoryMax=118111600640
+MemorySwapMax=0
+CPUAffinity=0-7
+ActiveState=active
+1344156 1344155 systemd-run --user --pipe --wait --unit=aerobeat-r7-hands013 -p AllowedCPUs=0-7 -p CPUAffinity=0-7 -p MemoryMax=110G -p MemorySwapMax=0 -p KillMode=control-group -p TimeoutStopSec=20s -p RuntimeMaxSec=900s /usr/bin/python3 /home/derrick/aerobeat-asset-pilot/ghosts-r5-001/ghosts-r5-run-stage.py --log /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial013-hands-memory.jsonl --timeout 850 -- /usr/bin/env OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 MKL_NUM_THREADS=4 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 /home/derrick/aerobeat-remix/venv/bin/python /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/ghosts-r7-hands-only.py /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial-012-concept-b-pose-reference/front/front.png /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial-013-hands-only/run --run --seed 7120620
+1344158 1343295 /usr/bin/python3 /home/derrick/aerobeat-asset-pilot/ghosts-r5-001/ghosts-r5-run-stage.py --log /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial013-hands-memory.jsonl --timeout 850 -- /usr/bin/env OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 MKL_NUM_THREADS=4 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 /home/derrick/aerobeat-remix/venv/bin/python /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/ghosts-r7-hands-only.py /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial-012-concept-b-pose-reference/front/front.png /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial-013-hands-only/run --run --seed 7120620
+1344159 1344158 /home/derrick/aerobeat-remix/venv/bin/python /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/ghosts-r7-hands-only.py /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial-012-concept-b-pose-reference/front/front.png /home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trial-013-hands-only/run --run --seed 7120620
+pid, process_name, used_gpu_memory [MiB]
+1344159, /home/derrick/aerobeat-remix/venv/bin/python, 3466 MiB
