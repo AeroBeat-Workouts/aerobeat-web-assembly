@@ -2703,7 +2703,8 @@ async function checkGameplayV2() {
     const w = window.__mlRun.world, far = w.root.getPosition().z + w.farZ;
     const pos = it => it && it.root.getPosition();
     return score && sign && { far, score: { z: pos(score).z, y: pos(score).y, screenY: score.y, h: score.h, w: score.w, enabled: score.root.enabled },
-      sign: { z: pos(sign).z, y: pos(sign).y, screenY: sign.y, h: sign.h, w: sign.w, enabled: sign.root.enabled, label: sign.signLabel },
+      sign: { z: pos(sign).z, y: pos(sign).y, screenY: sign.y, h: sign.h, w: sign.w, enabled: sign.root.enabled, kind: sign.signKind, theme: sign.signTheme,
+        noMat: Boolean(sign.noMat), kindOf: sign.kind, fills: (window.__mlDrawnFills.get(sign.canvas) || []).length },
       targets: Boolean(rect(score) || rect(sign)), text: [...(window.__mlDrawnText.get(score.canvas) || []), ...(window.__mlDrawnText.get(sign.canvas) || [])] };
   });
   ok(Boolean(hud?.score.enabled && hud?.sign.enabled), 'gameplay shows the hud-score and hud-sign world plates');
@@ -2711,7 +2712,16 @@ async function checkGameplayV2() {
   ok(Boolean(hud) && Math.abs(hud.score.z - hud.sign.z) < 0.01, 'score and sign plates share one world depth');
   ok(Boolean(hud) && hud.score.y > hud.sign.y && hud.score.screenY + hud.score.h / 2 <= hud.sign.screenY - hud.sign.h / 2, 'score plate sits above the sign plate (world and design frame)');
   ok(Boolean(hud) && hud.score.w >= 880 && hud.sign.w >= 880 && hud.score.h >= 240 && hud.sign.h >= 180 && !hud.targets, `HUD plates are LARGE (≥880 design units wide) and never intercept selection: ${JSON.stringify(hud && [hud.score.w, hud.score.h, hud.sign.w, hud.sign.h])}`);
-  ok(Boolean(hud) && hud.text.includes('SCORE') && ['MODE', 'LANE CHANGE'].some(t => hud.text.includes(t)), `score and sign plates draw their labels: ${JSON.stringify(hud?.text)}`);
+  ok(Boolean(hud) && hud.text.includes('SCORE'), `score plate draws its label: ${JSON.stringify(hud?.text)}`);
+  // Approved V6 transition sign (C4/Derrick 18:11): drawn by the kit's drawTransitionSign, no box behind it.
+  const cue = () => page.evaluate(() => { const r = window.__mlRun, it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'hud-sign');
+    const lane = ['premium'].includes(window.__ml.state.account) ? window.__ml.state.prefs?.modifiers?.lane : 'off';
+    return { kind: it?.signKind, theme: it?.signTheme, want: window.__mlSignCueAt(r.t, { mode: r.mode, lane }).kind, fills: (window.__mlDrawnFills.get(it?.canvas) || []).length,
+      text: window.__mlDrawnText.get(it?.canvas) || [] }; });
+  ok(Boolean(hud) && hud.sign.noMat && hud.sign.kindOf === 'plate' && hud.sign.fills > 0 && ['flow', 'boxing', 'left', 'right', 'stance'].includes(hud.sign.kind) && hud.sign.theme === 'aqua',
+    `hud-sign is a box-free kit plate drawn by drawTransitionSign (aqua theme): ${JSON.stringify(hud?.sign)}`);
+  const modeCue = await cue();
+  ok(modeCue.kind === modeCue.want && !modeCue.text.some(t => /Turn (left|right) \d+°|Lane change/i.test(t)), `sign kind matches the mock schedule (${modeCue.kind}) with no invented lane-change copy`);
   // Hit feedback: after a judged hit, words pop up in the world near the note lane's far end
   // (z -12..-20), centred above the highway and below the sign plate, LARGE, then fade out.
   // Freeze the song clock (__mlFast 0) right after one hit is judged, so the pop/fade runs alone.
@@ -2733,10 +2743,13 @@ async function checkGameplayV2() {
   await page.waitForFunction(() => { const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'hud-feedback'); return it && (it.hidden || (it.fade ?? 1) < 0.05); }, null, { timeout: 2500 }).catch(() => {});
   const faded = await page.evaluate(fast0 => { const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'hud-feedback'); const out = it && { hidden: it.hidden, fade: it.fade, label: it.feedbackLabel }; if (fast0 === null) delete window.__mlFast; else window.__mlFast = fast0; return out; }, fast0);
   ok(Boolean(faded) && (faded.hidden || faded.fade < 0.05), `hud-feedback fades out after its pop: ${JSON.stringify(faded)}`);
-  // The lane-change sign appears on the mock schedule while VR 90° lane changes are on.
+  // The lane-change sign appears on the mock schedule while VR 90° lane changes are on: a left/right V6 sign.
   await page.evaluate(() => { window.__mlRun.t = 6.5; });
-  await page.waitForFunction(() => /^Turn (left|right) 90°$/.test([...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'hud-sign')?.signLabel ?? ''), null, { timeout: 3000 }).catch(() => {});
-  ok(/^Turn (left|right) 90°$/.test((await page.evaluate(() => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'hud-sign')?.signLabel)) ?? ''), 'lane-change sign reads "Turn left/right 90°" while lane changes are on');
+  await page.waitForFunction(() => ['left', 'right'].includes([...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'hud-sign')?.signKind), null, { timeout: 3000 }).catch(() => {});
+  const laneCue = await cue();
+  ok(['left', 'right'].includes(laneCue.kind) && laneCue.kind === laneCue.want && laneCue.fills > 0, `lane-change slot shows the ${laneCue.kind} V6 sign from the schedule: ${JSON.stringify(laneCue)}`);
+  const frames = await page.evaluate(async () => { const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'hud-sign'); const a = it.tex; await new Promise(r => setTimeout(r, 400)); return a !== it.tex; });
+  ok(frames, 'the sign animates with elapsed seconds (its canvas redraws while the song plays)');
   // Pause via the existing HUD control; restart resets the song timer and score.
   await page.evaluate(() => { window.__mlRun.t = 40; window.__mlRun.score = 36000; });
   await page.waitForTimeout(600);

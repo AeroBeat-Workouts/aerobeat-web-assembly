@@ -9,7 +9,7 @@
 // "Quit playlist", and an interstitial between songs (Up next, progress, stats, a 10 s countdown).
 import { C, SOFT, T, glyph, coverDisc, hairline, sunPill, rr, makeCanvas, wrapLines,
   FONT, palette, fillPanel, part, text, onboardingButton, setOnboardingEnabled, homeV2Chevron, disableTarget,
-  progressBar, buttonRow, fitText,
+  progressBar, buttonRow, fitText, drawTransitionSign,
   TEXT_MIN, BODY, H2, TARGET_MIN } from '@aerobeat/web-ui/menu-kit';
 import { state, signedIn, isPaid, FRIENDS, PLAYLISTS } from './data.js';
 import { cover } from './data.js';
@@ -352,7 +352,7 @@ function buildBetween({ kit, nav }) {
 // Derrick 22:58: LARGE. Plates are 900 design units wide; content scales with HUD_K.
 const HUD_Z = -20, HUD_K = 1.6;
 // Sign bottom stays above the horizon (y 470) so far notes (y 1.0-1.45 m, below eye height) never cover it.
-const HUD = { score: { x: 800, y: 146, w: 900, h: 250 }, sign: { x: 800, y: 376, w: 900, h: 185 } };
+const HUD = { score: { x: 800, y: 146, w: 900, h: 250 }, sign: { x: 800, y: 431, w: 900, h: 300 } }; // V6 sign art fills the height: 300 keeps it LARGE
 /** Camera depth at which design point (sx, sy) lands on world plane z (default HUD_Z). */
 const depthAtZ = (ctx, sx, sy, z = HUD_Z) => z / ctx.rayAt(sx, sy).z;
 // Hit feedback (Derrick 23:58: too close to read in VR). Notes are judged at the hit line near the
@@ -360,28 +360,26 @@ const depthAtZ = (ctx, sx, sy, z = HUD_Z) => z / ctx.rayAt(sx, sy).z;
 // (z -14, the highway ends at -16), centred above the highway and below the sign plate. Text is
 // about the sign label's angular size, outlined in the panel colour, with no plate behind it. Order 21:
 // drawn after the notes (20, no depth write) so passing far notes never cover the word.
-const FB = { x: 800, y: 540, w: 620, h: 130, z: -14, life: 0.5 };
+const FB = { x: 800, y: 650, w: 620, h: 130, z: -14, life: 0.5 };
 const FB_SEQ = ['Perfect!', 'Great!', 'Good', 'Great!', 'Miss', 'Perfect!', 'Good', 'Great!'];
 /** Notes judged so far: one note crosses the hit line every 1.9 m of travel (stand-in highway, 3.2 m/s). */
 const hitCount = () => Math.max(0, Math.floor((run.t * 3.2 - 1.8) / 1.9) + 1);
 const ink = { text: () => palette.text, muted: () => palette.mutedText };
-/** The current sign: lane changes (VR modifier on) alternate with the mode sign. Mock schedule. */
-function currentSign() {
-  // Gameplay modifiers are Pro (Derrick 08:06): non-Pro plays without lane changes.
-  const t = run.t, lane = isPaid() ? state.prefs?.modifiers?.lane : 'off';
-  const mode = run.mode === 'mixed' ? (Math.floor(t / 12) % 2 ? 'Boxing' : 'Flow') : run.mode === 'boxing' ? 'Boxing' : 'Flow';
-  if ((lane === '90' || lane === '360') && Math.floor(t / 6) % 2 === 1) {
-    const right = Math.floor(t / 12) % 2 === 1, deg = lane === '360' ? 180 : 90;
-    return { kind: 'Lane change', label: `Turn ${right ? 'right' : 'left'} ${deg}°`, dir: right ? 'right' : 'left' };
-  }
-  return { kind: 'Mode', label: mode, dir: null };
+/** The current transition-sign cue from the mock schedule (6 s slots): lane changes (Pro VR modifier on)
+ * alternate left/right every other slot; Boxing (and Mixed's Boxing half) shows a switch-stance cue in one
+ * slot of four; otherwise the mode sign (flow/boxing). Returns { kind, start } (start = cue start, s). */
+export function signCueAt(t, { mode = 'flow', lane = 'off' } = {}) {
+  const slot = Math.floor(Math.max(0, t) / 6), start = slot * 6;
+  const kindMode = mode === 'mixed' ? (Math.floor(t / 12) % 2 ? 'boxing' : 'flow') : mode === 'boxing' ? 'boxing' : 'flow';
+  if ((lane === '90' || lane === '360') && slot % 2 === 1) return { kind: Math.floor(t / 12) % 2 === 1 ? 'right' : 'left', start };
+  if (kindMode === 'boxing' && slot % 4 === 2) return { kind: 'stance', start };
+  return { kind: kindMode, start };
 }
-function turnArrow(g, cx, cy, dir, color, k = 1) {
-  g.save(); g.translate(cx, cy); g.scale(dir === 'right' ? -k : k, k);
-  g.strokeStyle = color; g.lineWidth = 9; g.lineCap = 'round'; g.lineJoin = 'round';
-  g.beginPath(); g.moveTo(22, 26); g.lineTo(22, -2); g.quadraticCurveTo(22, -14, 10, -14); g.lineTo(-20, -14); g.stroke();
-  g.beginPath(); g.moveTo(-6, -30); g.lineTo(-22, -14); g.lineTo(-6, 2); g.stroke(); g.restore();
-}
+// Gameplay modifiers are Pro (Derrick 08:06): non-Pro plays without lane changes.
+const currentSign = () => signCueAt(run.t, { mode: run.mode, lane: isPaid() ? state.prefs?.modifiers?.lane : 'off' });
+/** Approved V6 sign theme for the active menu theme (variants share their base theme's sign). */
+const signTheme = () => ({ 'frutiger-aqua': 'aqua', 'winter-holidays': 'winter', 'new-years': 'newyear' }[String(state.theme ?? '').split('--')[0]] ?? 'aqua');
+const SIGN_FPS = 20;
 function buildPlayingV2({ kit, nav }) {
   const p = run.playlist, parts = [], K = HUD_K;
   // order 16: after the sea/reflections, before the highway (17) and notes (20), which are nearer
@@ -399,16 +397,18 @@ function buildPlayingV2({ kit, nav }) {
     T(g, c, W - 30 * K - cw / 2, 116 * K, { size: 24 * K, align: 'center', color: palette.ctaText });
     text(g, 'Combo', W - 30 * K - cw / 2, 76 * K, { size: 16 * K, align: 'center', color: ink.muted() });
   });
+  // The approved V6 transition sign (C4/Derrick 18:11), drawn by the shared kit: same world placement and
+  // size as before, no box behind it. Kind comes from the mock schedule; it animates with the seconds
+  // elapsed since its cue started (run.t, so Pause freezes it).
   let shown = currentSign();
-  const sign = plate('sign', 'hud-sign', (g, W) => {
-    const s = shown;
-    text(g, s.kind.toUpperCase(), W / 2, 34 * K, { size: 18 * K, align: 'center', color: ink.muted() });
-    g.save(); g.font = `700 ${52 * K}px ${FONT}`; const tw = g.measureText(s.label).width; g.restore();
-    const iw = s.dir ? 64 * K : 0, x0 = W / 2 - (tw + iw) / 2;
-    if (s.dir) turnArrow(g, x0 + 26 * K, 78 * K, s.dir, palette.highlight, K);
-    text(g, s.label, x0 + iw + tw / 2, 96 * K, { size: 52 * K, align: 'center', color: s.dir ? palette.highlight : palette.text, max: W - 40 * K });
-  });
-  sign.signLabel = shown.label;
+  const r = HUD.sign;
+  const sign = kit.add({ kind: 'plate', noMat: true, name: 'hud-sign', x: r.x, y: r.y, w: r.w, h: r.h,
+    depth: depthAtZ(kit.ctx, r.x, r.y), order: 16, hudPlate: true,
+    draw: (g, W, H, it) => {
+      it.signTheme = signTheme();
+      drawTransitionSign(g, shown.kind, Math.max(0, run.t - shown.start), it.signTheme, { width: W, height: H, loop: true });
+    } });
+  sign.signKind = shown.kind;
   parts.push(score, sign);
   // Hit feedback: world-space words at the far end of the note lane; tick() pops and fades them.
   const feedback = part(kit, 'hud-feedback', FB.x, FB.y, FB.w, FB.h, (g, W, H, it) => {
@@ -450,10 +450,12 @@ function buildPlayingV2({ kit, nav }) {
   parts.push(panel, pauseBtn);
   run.redraw = () => panel.alive && panel.redraw();
   run.redrawScore = () => score.alive && score.redraw();
+  let signFrame = -1;
   run.redrawSign = () => {
-    const next = currentSign();
-    if (!sign.alive || next.label === shown.label) return;
-    shown = next; sign.signLabel = next.label; sign.redraw();
+    if (!sign.alive) return;
+    const next = currentSign(), frame = Math.floor(run.t * SIGN_FPS);
+    if (next.kind === shown.kind && next.start === shown.start && frame === signFrame) return;
+    shown = next; signFrame = frame; sign.signKind = next.kind; sign.redraw();
   };
   run.glanceParts = [panel, pauseBtn];
   return parts;
@@ -658,6 +660,8 @@ if (V2) {
   ]);
 }
 window.__mlBetweenV2 = (opts = {}) => showBetweenV2(window.__ml.nav, opts);
+/** Mock transition-sign schedule (e2e compares the live sign kind with it). */
+window.__mlSignCueAt = signCueAt;
 /** Read-only probe of the current run (shots, E2E). */
 window.__mlRun = run;
 

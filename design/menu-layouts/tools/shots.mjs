@@ -298,7 +298,7 @@ SHOTS.push(['home-v2-theme', 'home-v2-theme', { selected: 'winter-holidays', fro
 // Append-only webcam out-of-frame prompt (Derrick 16:53) ID 184: calibrated webcam player on Home.
 SHOTS.push(['home-v2-frame-prompt', 'home-v2', {}, { account: 'free', input: 'webcam', calibrated: true, outOfFrame: true }, v2Fixture()]);
 // Append-only 0.1.4 gameplay HUD, Pause and Between/loading (Derrick 21:37/21:43) IDs 185-188.
-// The HUD fixture sits at t=30.5 s with VR 90° lane changes on, so the sign reads "Turn left 90°".
+// The HUD fixture sits at t=30.5 s with VR 90° lane changes on, so the mock schedule shows the V6 'left' sign.
 const runFixture = "window.__ml.state.prefs.modifiers = { ...(window.__ml.state.prefs.modifiers || {}), lane: '90' }; window.__mlStart('daily');";
 SHOTS.push(
   ['home-v2-play-hud', 'play', { id: 'daily' }, { account: 'premium', input: 'vr', calibrated: true }, `${runFixture} window.__mlRun.t = 30.5; window.__mlRun.feedbackHold = 'Great!';`],
@@ -804,7 +804,10 @@ for (const xr of [false, true]) {
         if (label === 'home-v2-play-hud') {
           const [score, sign] = ['hud-score', 'hud-sign'].map(k => live.find(i => i.key === k)?.root.getPosition());
           return score && sign && score.z < window.__mlRun.world.farZ && Math.abs(score.z - sign.z) < 0.01 && score.y > sign.y
-            && ink('hud-sign').includes('Turn left 90°') && has('hud-pause') && has('hud-panel')
+            && live.find(i => i.key === 'hud-sign')?.signKind === 'left' && (() => { // the kit drew the V6 sign: opaque pixels at its centre
+              const c = live.find(i => i.key === 'hud-sign')?.canvas, d = c?.getContext('2d').getImageData(Math.floor(c.width / 2) - 4, Math.floor(c.height / 2) - 4, 8, 8).data;
+              return Boolean(d) && [...d].some((v, n) => n % 4 === 3 && v > 200); })()
+            && !ink('hud-sign').includes('Turn left 90°') && has('hud-pause') && has('hud-panel')
             && has('hud-feedback') && ink('hud-feedback').includes('Great!');
         }
         if (label === 'home-v2-pause') return ['pause-panel', 'pause-resume', 'pause-restart', 'pause-next', 'pause-recalibrate', 'pause-exit', 'v2-utility-mode'].every(has)
