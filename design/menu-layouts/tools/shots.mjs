@@ -690,7 +690,8 @@ for (const xr of [false, true]) {
     if (!xr) {
       const before = page.viewportSize(), next = s[5] || { width: 1600, height: 1000 };
       await page.setViewportSize(next);
-      crossed = (before.width / before.height < NARROW_BREAKPOINT) !== (next.width / next.height < NARROW_BREAKPOINT);
+      // Bars rebuild whenever the kit profile/layout changes (any viewport size change), not only at the narrow boundary.
+      crossed = before.width !== next.width || before.height !== next.height;
     }
     const id = `${String(ALL.indexOf(s[0]) + 1).padStart(2, '0')}-${s[0]}`;
     if (xr && ['home-v2-friends-scrolled', 'home-v2-activity-scrolled'].includes(s[0])) {
