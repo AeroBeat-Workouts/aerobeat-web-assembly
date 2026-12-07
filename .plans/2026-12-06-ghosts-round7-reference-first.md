@@ -4,7 +4,19 @@ Approved by Derrick at 07:57 December 6, relayed by C4. Owner: Task Lead pico/se
 
 Owning worktree: `/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate`. Keep the detached HEAD and push `HEAD:ghosts-xke31-ingame-review`; do not switch branches. Preserve unrelated dirty work.
 
-## Current continuation — one pose-alignment pass, then one original-B comparison
+## Current continuation — NEW December7 11:29 bone-posing pass
+
+Derrick said “much closer now; use the bones to get it into position to match,” relayed by C4 and recorded in active goal111. This is a NEW approved single pass after completed002, not permission to repeat last night's work. Lead owns `aerobeat-web-assembly-yddvd.12`. Use the current body/hands/proper31 rig and existing LOW.24 weights. Make ONE rotation-only pose003 addressing hand/grip outlines, feet/head and elbow/knee alignment from the actual SCORE002 overlays. Preserve geometry, rest, weights, camera, reference/masks, all original38/266 metadata values and0.90 targets. Then inspect actual production multiviews, run ONE unchanged comparison, send C4 all four original overlays and STOP for Derrick's decision. Document and push the result; no publication/default switch.
+
+**Final C4 scope decision13:58:** do NOT add finger joints or raise the palette. The brief13:45 finger-chain proposal is superseded after the actual renderer's `uBones[32]` limit and original≤32 criterion were identified. Keep all31 existing joints, rest and weights intact. Add only static hand morph targets (`grip` and `fist`) from the actual open hand: Flow selects grip, Boxing selects fist, neutral stays open. C4 explicitly approves the smallest necessary importer/renderer morph passthrough and per-mode weight support. Do not assume PlayCanvas's generic morph support reaches this custom ghost vertex-buffer/shader path; inspect and fix the affected path only. Leave the32-matrix palette and original38/266 definitions untouched.
+
+Worker lanes: `.12.1` (a835) owns morph authoring plus the ONE new limb pose and later ONE native003 call after parentGO. `.12.2` (9f) owns the minimal real importer/render morph path, focused regression, existing sampler-order repair and later ONE production/score lane after separate parentGOs. No GPU/model download, retopology, body/hand base-mesh redesign, new joints, body weighting or publication. Existing31/LOW.24/base geometry must remain exact; only hand morph deltas and limb bone rotations may change.
+
+**Next acceptance check:** review the single new pose source and unchanged-body/rest/weight guards, checkpoint before native, then ONE native003 export from current pose002 character.blend (do not reapply the LOW weight fix). Use the pinned453 renderer and existing native/browser helpers with fresh C4-assigned B/C admission. Inspect ALL24 actual HIGH/LOW neutral/Flow/Boxing production views plus desktop/mobile before the single score. Correct the observed `.11` sampling order in the existing runner so before/during/final samples actually include active capture and live local-driver limits/threads; do not build another evidence system. All owned workloads must return physically.
+
+Historical002 completion and stop remain below. New goal111 supersedes that stop only for this finite003 slice.
+
+## Completed last-night pass — one pose-alignment pass and original-B comparison
 
 C4 approved the LOW elbow ramp fix and then **ONE bounded rotation-only pose-alignment slice** on December7: match Flow hands/calves/feet and Boxing stance/feet/head against the existing B overlays, without mesh/body/camera changes. Score ONCE afterward and send overlays. If still well under0.90, STOP; C4 takes the target question to Derrick rather than looping.
 
