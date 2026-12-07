@@ -1,6 +1,6 @@
 # Later TRELLIS rotation-only poses and native export (.8 source prep)
 
-**Not authorized to run now.** This follows successful retopology, proper-hand FOUR-view/closeup inspection, and actual31-joint rig validation. No valid new `rigged.blend` is yet claimed. Parent checkpoint + separate actual GO after those milestones is mandatory. This source preparation does not bypass hand inspection or use B while .9 owns it.
+**Ready for a separately bounded pose/export GO.** Retopology, actual002 hand views and actual proper31 rig-only001 are now qualified. The real rig call exited0 in6.035s; both detail levels passed heat, shared-rig, unchanged-geometry and normalized max4-weight checks. Parent inspected the actual contract, fitted wrist anchors and physical cleanup. Its new `rigged.blend` is the only eligible input. Checkpoint the completed rig before a separate actual pose/export GO; this adapter has not yet run and does not bypass production-view, score or installed acceptance.
 
 ## Smallest safe reuse
 
