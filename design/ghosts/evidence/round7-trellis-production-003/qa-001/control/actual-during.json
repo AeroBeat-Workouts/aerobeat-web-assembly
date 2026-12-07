@@ -1,0 +1,532 @@
+{
+  "at": 1796673950.517,
+  "processes": [
+    {
+      "pid": 641216,
+      "tasks": [
+        {
+          "tid": 641216,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641218,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641219,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641220,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641221,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641222,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641223,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641225,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641226,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641227,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641228,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-003.service\n"
+    },
+    {
+      "pid": 641217,
+      "tasks": [
+        {
+          "tid": 641217,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-003.service\n"
+    },
+    {
+      "pid": 641229,
+      "tasks": [
+        {
+          "tid": 641229,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641235,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641238,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641239,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641240,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641241,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641242,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641243,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641244,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641245,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641246,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641247,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641248,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641249,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641250,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641251,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641252,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641253,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641254,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641255,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641256,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641272,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641273,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641274,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641276,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641277,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641281,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641282,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641283,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641284,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641285,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641286,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-003.service\n"
+    },
+    {
+      "pid": 641231,
+      "tasks": [
+        {
+          "tid": 641231,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641234,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-003.service\n"
+    },
+    {
+      "pid": 641233,
+      "tasks": [
+        {
+          "tid": 641233,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-003.service\n"
+    },
+    {
+      "pid": 641236,
+      "tasks": [
+        {
+          "tid": 641236,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-003.service\n"
+    },
+    {
+      "pid": 641237,
+      "tasks": [
+        {
+          "tid": 641237,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-003.service\n"
+    },
+    {
+      "pid": 641257,
+      "tasks": [
+        {
+          "tid": 641257,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641259,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641306,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641307,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641308,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641309,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641310,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641311,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641312,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641313,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641314,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641315,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641316,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641317,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641318,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641319,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641320,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641321,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641322,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641323,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641324,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641325,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641326,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641327,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641328,
+          "mask": "0-7"
+        },
+        {
+          "tid": 642055,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-003.service\n"
+    },
+    {
+      "pid": 641260,
+      "tasks": [
+        {
+          "tid": 641260,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641261,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641262,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641263,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641264,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641265,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641267,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641268,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641269,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641270,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641288,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-003.service\n"
+    },
+    {
+      "pid": 641266,
+      "tasks": [
+        {
+          "tid": 641266,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641271,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641275,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641278,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641279,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641280,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641287,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641292,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-003.service\n"
+    },
+    {
+      "pid": 642036,
+      "tasks": [
+        {
+          "tid": 642036,
+          "mask": "0-7"
+        },
+        {
+          "tid": 642038,
+          "mask": "0-7"
+        },
+        {
+          "tid": 642039,
+          "mask": "0-7"
+        },
+        {
+          "tid": 642041,
+          "mask": "0-7"
+        },
+        {
+          "tid": 642042,
+          "mask": "0-7"
+        },
+        {
+          "tid": 642043,
+          "mask": "0-7"
+        },
+        {
+          "tid": 642044,
+          "mask": "0-7"
+        },
+        {
+          "tid": 642050,
+          "mask": "0-7"
+        },
+        {
+          "tid": 642051,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-003.service\n"
+    },
+    {
+      "pid": 642037,
+      "tasks": [
+        {
+          "tid": 642037,
+          "mask": "0-7"
+        },
+        {
+          "tid": 642040,
+          "mask": "0-7"
+        },
+        {
+          "tid": 642045,
+          "mask": "0-7"
+        },
+        {
+          "tid": 642046,
+          "mask": "0-7"
+        },
+        {
+          "tid": 642047,
+          "mask": "0-7"
+        },
+        {
+          "tid": 642048,
+          "mask": "0-7"
+        },
+        {
+          "tid": 642049,
+          "mask": "0-7"
+        },
+        {
+          "tid": 642052,
+          "mask": "0-7"
+        },
+        {
+          "tid": 642053,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-003.service\n"
+    }
+  ],
+  "memory": {
+    "memory.max": "8589934592",
+    "memory.swap.max": "0",
+    "memory.current": "215224320",
+    "memory.peak": "215289856"
+  },
+  "hostMeminfo": "MemTotal:       127598768 kB\nMemFree:        103035976 kB\nMemAvailable:   118796228 kB\nBuffers:          601424 kB\nCached:         15610188 kB\nSwapCached:      2630976 kB\nActive:          5461328 kB\nInactive:       14325516 kB\nActive(anon):    3006172 kB\nInactive(anon):   578068 kB\nActive(file):    2455156 kB\nInactive(file): 13747448 kB\nUnevictable:       23292 kB\nMlocked:           23292 kB\nSwapTotal:      16777212 kB\nSwapFree:       11925300 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:              9960 kB\nWriteback:             0 kB\nAnonPages:       3566684 kB\nMapped:           602036 kB\nShmem:              4520 kB\nKReclaimable:     699068 kB\nSlab:            1303900 kB\nSReclaimable:     699068 kB\nSUnreclaim:       604832 kB\nKernelStack:       16112 kB\nShadowCallStack:    4068 kB\nPageTables:        44332 kB\nSecPageTables:     38016 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:    80576596 kB\nCommitted_AS:   11447848 kB\nVmallocTotal:   135288315904 kB\nVmallocUsed:      119832 kB\nVmallocChunk:          0 kB\nPercpu:            60000 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:      4096 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:   1048576 kB\nFilePmdMapped:         0 kB\nCmaTotal:              0 kB\nCmaFree:               0 kB\nBalloon:               0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\n"
+}

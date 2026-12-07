@@ -1,0 +1,46 @@
+{
+  "pass": true,
+  "sdk": "1a45a04246db69e57af34d0e3fe9082f29d8eb17",
+  "rows": [
+    {
+      "lod": "high",
+      "sha256": "5ecf89f196e356a4d65b77bc4520c23d3e826f52b82a735f8f9e6839e9bb5b67",
+      "bytes": 5876656,
+      "vertices": 56044,
+      "triangles": 112084,
+      "joints": 31,
+      "morphs": [
+        {
+          "name": "grip",
+          "positions": 168132,
+          "normals": 168132
+        },
+        {
+          "name": "fist",
+          "positions": 168132,
+          "normals": 168132
+        }
+      ]
+    },
+    {
+      "lod": "low",
+      "sha256": "9296d38e67fe17d6c08784b4da9389dced12dde17220fef510071a370cf57482",
+      "bytes": 334488,
+      "vertices": 2756,
+      "triangles": 5508,
+      "joints": 31,
+      "morphs": [
+        {
+          "name": "grip",
+          "positions": 8268,
+          "normals": 8268
+        },
+        {
+          "name": "fist",
+          "positions": 8268,
+          "normals": 8268
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,416 @@
+{
+  "softwareOnly": true,
+  "physicalQuestProof": false,
+  "hardwareGpuProof": false,
+  "recordedAt": "2026-12-07T20:05:06.183Z",
+  "node": "v22.23.5",
+  "playwright": "1.62.1",
+  "browserPid": 641229,
+  "unit": "aerobeat-r7-trellis-production-003.service",
+  "mine": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-003.service\n",
+  "memoryMax": "8589934592",
+  "swapMax": "0",
+  "processes": [
+    {
+      "pid": 641216,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-003.service\n",
+      "tasks": [
+        {
+          "tid": 641216,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641218,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641219,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641220,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641221,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641222,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641223,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641225,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641226,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641227,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641228,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "/home/derrick/aerobeat-menu-int/node/bin/node",
+        "/home/derrick/aerobeat-r7-trellis-production-003/browser.cjs",
+        "/home/derrick/aerobeat-r7-trellis-production-003"
+      ]
+    },
+    {
+      "pid": 641217,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-003.service\n",
+      "tasks": [
+        {
+          "tid": 641217,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "python3",
+        "-m",
+        "http.server",
+        "37301",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "/home/derrick/aerobeat-r7-trellis-production-003"
+      ]
+    },
+    {
+      "pid": 641229,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-003.service\n",
+      "tasks": [
+        {
+          "tid": 641229,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641235,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641238,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641239,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641240,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641241,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641242,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641243,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641244,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641245,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641246,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641247,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641248,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641249,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641250,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641251,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641252,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641253,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641254,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641255,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641256,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641272,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641273,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641274,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641276,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641277,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641281,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641282,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641283,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641284,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641285,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641286,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "/home/derrick/aerobeat-menu-int/.cache/ms-playwright/chromium-1234/chrome-linux/chrome --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,Translate,AutoDeElevate,OptimizationHints,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --use-angle=swiftshader --enable-unsafe-swiftshader --use-fake-device-for-media-stream --use-fake-ui-for-media-stream --use-file-for-fake-video-capture=/home/derrick/aerobeat-menu-int/qa-flat40-4672642e/whole-640x360.y4m --user-data-dir=/home/derrick/aerobeat-r7-trellis-production-003/tmp/playwright_chromiumdev_profile-ypFLTl --remote-debugging-pipe --no-startup-window --noerrdialogs --ozone-platform=headless --ozone-override-screen-size=800,600"
+      ]
+    },
+    {
+      "pid": 641231,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-003.service\n",
+      "tasks": [
+        {
+          "tid": 641231,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641234,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "/home/derrick/aerobeat-menu-int/.cache/ms-playwright/chromium-1234/chrome-linux/chrome_crashpad_handler",
+        "--monitor-self",
+        "--monitor-self-annotation=ptype=crashpad-handler",
+        "--database=/home/derrick/.config/chromium/Crash Reports",
+        "--annotation=lsb-release=Ubuntu 24.04.5 LTS",
+        "--annotation=plat=Linux",
+        "--annotation=prod=Chrome_Linux",
+        "--annotation=ver=151.0.7922.34",
+        "--initial-client-fd=7",
+        "--shared-client-connection"
+      ]
+    },
+    {
+      "pid": 641233,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-003.service\n",
+      "tasks": [
+        {
+          "tid": 641233,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "/home/derrick/aerobeat-menu-int/.cache/ms-playwright/chromium-1234/chrome-linux/chrome_crashpad_handler",
+        "--no-periodic-tasks",
+        "--monitor-self-annotation=ptype=crashpad-handler",
+        "--database=/home/derrick/.config/chromium/Crash Reports",
+        "--annotation=lsb-release=Ubuntu 24.04.5 LTS",
+        "--annotation=plat=Linux",
+        "--annotation=prod=Chrome_Linux",
+        "--annotation=ver=151.0.7922.34",
+        "--initial-client-fd=4",
+        "--shared-client-connection"
+      ]
+    },
+    {
+      "pid": 641236,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-003.service\n",
+      "tasks": [
+        {
+          "tid": 641236,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "/home/derrick/aerobeat-menu-int/.cache/ms-playwright/chromium-1234/chrome-linux/chrome --type=zygote --no-zygote-sandbox --no-sandbox --headless --crashpad-handler-pid=641231 --enable-crash-reporter=, --noerrdialogs --user-data-dir=/home/derrick/aerobeat-r7-trellis-production-003/tmp/playwright_chromiumdev_profile-ypFLTl --change-stack-guard-on-fork=enable --no-first-run --ozone-platform=headless --ozone-override-screen-size=800,600 --use-angle=swiftshader-webgl"
+      ]
+    },
+    {
+      "pid": 641237,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-003.service\n",
+      "tasks": [
+        {
+          "tid": 641237,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "/home/derrick/aerobeat-menu-int/.cache/ms-playwright/chromium-1234/chrome-linux/chrome --type=zygote --no-sandbox --headless --crashpad-handler-pid=641231 --enable-crash-reporter=, --noerrdialogs --user-data-dir=/home/derrick/aerobeat-r7-trellis-production-003/tmp/playwright_chromiumdev_profile-ypFLTl --change-stack-guard-on-fork=enable --no-first-run --ozone-platform=headless --ozone-override-screen-size=800,600 --use-angle=swiftshader-webgl"
+      ]
+    },
+    {
+      "pid": 641257,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-003.service\n",
+      "tasks": [
+        {
+          "tid": 641257,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641258,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641259,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "/home/derrick/aerobeat-menu-int/.cache/ms-playwright/chromium-1234/chrome-linux/chrome --type=gpu-process --no-sandbox --disable-dev-shm-usage --disable-breakpad --headless --ozone-platform=headless --use-angle=swiftshader --enable-unsafe-swiftshader --crashpad-handler-pid=641231 --enable-crash-reporter=, --noerrdialogs --user-data-dir=/home/derrick/aerobeat-r7-trellis-production-003/tmp/playwright_chromiumdev_profile-ypFLTl --change-stack-guard-on-fork=enable --gpu-preferences=YAAAAAAAAAAgAAAEAAAAAAAAAAAAAGAASAAAAAAAAAABAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAMAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAMAAAAAQAAAAAAAAAAAAAACAAAAAAAAAAIAAAAAAAAAA== --shared-files --field-trial-handle=3,i,16724051097251146483,2287492852789803348,262144 --enable-features=CDPScreenshotNewSurface --disable-features=AutoDeElevate,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,OptimizationHints,PaintHolding,ThirdPartyStoragePartitioning,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=7,i,11429859893446520064,10319307744637047531,4 --trace-process-track-uuid=3190708988185955192"
+      ]
+    },
+    {
+      "pid": 641260,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-003.service\n",
+      "tasks": [
+        {
+          "tid": 641260,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641261,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641262,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641263,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641264,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641265,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641267,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641268,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641269,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641270,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641288,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "/home/derrick/aerobeat-menu-int/.cache/ms-playwright/chromium-1234/chrome-linux/chrome --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --no-sandbox --disable-dev-shm-usage --use-fake-device-for-media-stream --use-file-for-fake-video-capture=/home/derrick/aerobeat-menu-int/qa-flat40-4672642e/whole-640x360.y4m --use-angle=swiftshader --mute-audio --crashpad-handler-pid=641231 --enable-crash-reporter=, --noerrdialogs --user-data-dir=/home/derrick/aerobeat-r7-trellis-production-003/tmp/playwright_chromiumdev_profile-ypFLTl --change-stack-guard-on-fork=enable --shared-files=v8_context_snapshot_data:100 --field-trial-handle=3,i,16724051097251146483,2287492852789803348,262144 --enable-features=CDPScreenshotNewSurface --disable-features=AutoDeElevate,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,OptimizationHints,PaintHolding,ThirdPartyStoragePartitioning,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=7,i,11429859893446520064,10319307744637047531,4 --trace-process-track-uuid=3190708989122997041"
+      ]
+    },
+    {
+      "pid": 641266,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-production-003.service\n",
+      "tasks": [
+        {
+          "tid": 641266,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641271,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641275,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641278,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641279,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641280,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641287,
+          "mask": "0-7"
+        },
+        {
+          "tid": 641292,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "/home/derrick/aerobeat-menu-int/.cache/ms-playwright/chromium-1234/chrome-linux/chrome --type=utility --utility-sub-type=storage.mojom.StorageService --lang=en-US --service-sandbox-type=utility --no-sandbox --disable-dev-shm-usage --use-fake-device-for-media-stream --use-file-for-fake-video-capture=/home/derrick/aerobeat-menu-int/qa-flat40-4672642e/whole-640x360.y4m --use-angle=swiftshader --mute-audio --crashpad-handler-pid=641231 --enable-crash-reporter=, --noerrdialogs --user-data-dir=/home/derrick/aerobeat-r7-trellis-production-003/tmp/playwright_chromiumdev_profile-ypFLTl --change-stack-guard-on-fork=enable --shared-files=v8_context_snapshot_data:100 --field-trial-handle=3,i,16724051097251146483,2287492852789803348,262144 --enable-features=CDPScreenshotNewSurface --disable-features=AutoDeElevate,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,OptimizationHints,PaintHolding,ThirdPartyStoragePartitioning,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=7,i,11429859893446520064,10319307744637047531,4 --trace-process-track-uuid=3190708990060038890"
+      ]
+    }
+  ]
+}
