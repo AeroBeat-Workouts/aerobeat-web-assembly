@@ -6,13 +6,13 @@ The unexecuted procedural Boolean prototype is discarded. Its builder/launcher/l
 
 Consume only the actual successful .9 outputs after parent checkpoint, separate GO and .9 physical cleanup:
 
-- `BODY_DIRECTORY` is the actual SUCCESSFUL .9 directory, currently proposed remote `/home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trellis-body-002/`, not failed001. No valid002 output is yet claimed.
-- Local corresponding proposed directory: `design/ghosts/evidence/round7-trellis-prep-001/trellis-body-002/`.
+- Qualified `BODY_DIRECTORY`: remote `/home/derrick/aerobeat-asset-pilot/ghosts-r7-reference-001/trellis-body-003/`, not failed001/002.
+- Actual local directory: `design/ghosts/evidence/round7-trellis-prep-001/trellis-body-003/`.
 - Files: `high-body.ply`, `low-body.ply`, `geometry.json`.
 
 They are ALREADY +Y-up/−Z-front, rotation(-x,z,y), uniformly registered height3.42/floor0. **No second rotation, scale or independent normalization.** Native PLY import uses identity I/O axes/global_scale1/no vertex merging; actual imported counts and bounds must match the appropriate JSON stage. The Y-forward/Z-up importer settings are identity numeric I/O, not a second semantic registration.
 
-Body targets are high120k/low5000, not yet produced or claimed. .8 owns actual wrist-cut measurements, removal of old curled hands and new geometry. Explicit signed X cuts are positive Left/negative Right, measured from valid canonical retopo geometry—not raw-review pixels or012 framing. The helper computes LOD-specific loops; no reused high/low vertex indices. .9 is not assigned hand work or extra landmark artifacts.
+Actual body003 is high59993vertices/119998triangles and low2494vertices/5000triangles. Derived bounds remain as supplied (including nonzero reconstruction-floor extrema); no renormalization. .8 owns actual wrist-cut measurements, removal of old curled hands and new geometry. Explicit signed X cuts are positive Left/negative Right, measured from valid canonical retopo geometry—not raw-review pixels or012 framing. The helper computes LOD-specific loops; no reused high/low vertex indices. .9 is not assigned hand work or extra landmark artifacts.
 
 ## Owned helper behavior
 
@@ -37,7 +37,7 @@ python3 -B scripts/ghosts-r7-trellis-hands-rig.py --check-inputs \
   --right-cut-x "$RIGHT_WRIST_X" --out "$FRESH_HANDS_OUTPUT"
 ```
 
-The later native call uses those arguments without `--check-inputs`. Parent raised the hand-review render to64 CPU samples because the actual12-sample body003 views are visibly grainy; geometry and cameras are unchanged. This improves inspection, not model or scoring acceptance. Current prep authorizes no remote staging, Blender/model/native/GPU load. Positive actual input check remains pending the three real files; no fabricated fixture is a substitute.
+The later native call uses those arguments without `--check-inputs`. Parent raised the hand-review render to64 CPU samples because the actual12-sample body003 views are visibly grainy; geometry and cameras are unchanged. This improves inspection, not model or scoring acceptance. Current prep authorizes no remote staging, Blender/model/native/GPU load. Actual body003 `--check-inputs` PASS with measured cuts: sourceOnly=true/bpyLoaded=false. This file/metadata check is separate from actual PLY cross-section measurements and is NOT a native attachment/art pass.
 
 ## Minimal future remote layout
 
@@ -54,7 +54,7 @@ Existing remote watchdog remains `/home/derrick/aerobeat-asset-pilot/ghosts-r5-0
 
 ## Measurement dependency BEFORE an actual hand call
 
-.8 must first inspect the SUCCESSFUL canonical high/low retopo files under a later authorized read-only measurement step. Locate each actual forearm-to-hand junction, choose the explicit signed X-plane proximal to ALL curled-hand geometry, and record its 3D origin/normal, wrist center/ranges and retained forearm side for BOTH LODs. Confirm one retained wrist cycle per side without destroying proximal forearm. No guessed1.42, raw-review-pixel estimate or unregistered012 overlay is acceptable. No coordinate is yet measured; therefore the command below is a complete launch template, NOT executable hand authorization/readiness. Keep --rig OFF; actual four-view/hand-closeup milestone comes first.
+Local read-only actual body003 measurement is complete: `LEFT_WRIST_X=1.300137`, `RIGHT_WRIST_X=-1.290137`. Retain Left x<=cut and Right x>=cut. Both LODs have exactly one simple degree2 intersection cycle per side (high78/74edges, low17/16). Cuts sit at measured narrow wrist necks before the distal palm flare/curl branches. Analytical clipping of original actual triangles leaves one component/two wrist boundaries/Euler0/genus0 for both LODs, removing the input genus4 curled-hand handles; this is measurement, NOT native BMesh attachment proof. Full centers/ranges and method: `design/ghosts/evidence/round7-blender-001/wrist-body003/README.md`, actual data `measurement.json`. All8 actual high/low views were inspected. No guessed1.42/raw-view/overlay measurement or model registration was used. Native hands remain unrun pending parent checkpoint/separate GO. Keep --rig OFF; four-view/hand-closeup milestone comes first.
 
 ## Future single-shell launch template — NOT RUN
 

@@ -1,0 +1,145 @@
+{
+  "bodyDirectory": "design/ghosts/evidence/round7-trellis-prep-001/trellis-body-003",
+  "sourceFilesUnchanged": true,
+  "nativeAttachment": "NOT RUN",
+  "lods": {
+    "high": {
+      "vertices": 59993,
+      "triangles": 119998,
+      "Left": {
+        "cutX": 1.300137,
+        "loops": 1,
+        "sections": [
+          {
+            "vertices": 78,
+            "areaYZ": 0.013303804286203993,
+            "vertexMean": [
+              1.300137,
+              2.5855434158184787,
+              0.112950129067411
+            ],
+            "bounds": [
+              [
+                1.300137,
+                2.5164999961853027,
+                0.05436302406722079
+              ],
+              [
+                1.300137,
+                2.6424999237060547,
+                0.1784999966621399
+              ]
+            ]
+          }
+        ]
+      },
+      "Right": {
+        "cutX": -1.290137,
+        "loops": 1,
+        "sections": [
+          {
+            "vertices": 74,
+            "areaYZ": 0.012906937204279878,
+            "vertexMean": [
+              -1.290137,
+              2.5841957510810634,
+              0.107860726850718
+            ],
+            "bounds": [
+              [
+                -1.290137,
+                2.5304999351501465,
+                0.045500002232805294
+              ],
+              [
+                -1.290137,
+                2.6494998931884766,
+                0.17150001227855682
+              ]
+            ]
+          }
+        ]
+      },
+      "retainedBody": {
+        "measurementOnly": true,
+        "vertices": 55476,
+        "edges": 166205,
+        "polygons": 110729,
+        "connectedComponents": 1,
+        "boundaryEdges": 152,
+        "overfullEdges": 0,
+        "eulerCharacteristic": 0,
+        "retainedGenusWithTwoBoundaryLoops": 0.0
+      }
+    },
+    "low": {
+      "vertices": 2494,
+      "triangles": 5000,
+      "Left": {
+        "cutX": 1.300137,
+        "loops": 1,
+        "sections": [
+          {
+            "vertices": 17,
+            "areaYZ": 0.013043756921363558,
+            "vertexMean": [
+              1.300137,
+              2.585153438474556,
+              0.10835624530756773
+            ],
+            "bounds": [
+              [
+                1.300137,
+                2.5165126746582334,
+                0.05277517010233875
+              ],
+              [
+                1.300137,
+                2.637496432629692,
+                0.1812971421467697
+              ]
+            ]
+          }
+        ]
+      },
+      "Right": {
+        "cutX": -1.290137,
+        "loops": 1,
+        "sections": [
+          {
+            "vertices": 16,
+            "areaYZ": 0.011821592667231588,
+            "vertexMean": [
+              -1.290137,
+              2.5875729454921514,
+              0.11407703473349773
+            ],
+            "bounds": [
+              [
+                -1.290137,
+                2.529754163340119,
+                0.04203334637869666
+              ],
+              [
+                -1.290137,
+                2.6438535595308936,
+                0.1715812990221567
+              ]
+            ]
+          }
+        ]
+      },
+      "retainedBody": {
+        "measurementOnly": true,
+        "vertices": 2307,
+        "edges": 6870,
+        "polygons": 4563,
+        "connectedComponents": 1,
+        "boundaryEdges": 33,
+        "overfullEdges": 0,
+        "eulerCharacteristic": 0,
+        "retainedGenusWithTwoBoundaryLoops": 0.0
+      }
+    }
+  }
+}
