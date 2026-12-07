@@ -3,8 +3,10 @@
 Input: .9 body directory with high-body.ply, low-body.ply and geometry.json.
 Coordinates already canonical +Y-up/-Z-front, identity transforms, ground0.
 Never rotate, rescale or independently normalize this handoff. Supply actual signed wrist cut planes explicitly.
-No automatic body alignment or bone movement. Default renders hands/body BEFORE
-rigging. --rig is separate approved scope, never implied by source checks.
+No automatic body alignment. Body mode only builds/renders unrigged hands.
+Explicit --input-hands rigs the accepted saved file WITHOUT rebuilding/rendering;
+only distal arm rest/weight fields fit to its actual HIGH wrist anchors.
+Source checks never authorize native execution. No rebuild-with--rig route.
 """
 import argparse
 import ast
@@ -242,16 +244,208 @@ def render_views(meshes,out,views):
     return review
 
 
+def fit_distal_rest(rest,anchors):
+    """Production rest plan: change ONLY five distal bones per side."""
+    fitted={n:dict(b,head=list(b['head']),tail=list(b['tail'])) for n,b in rest.items()}
+    for side in ('Left','Right'):
+        wrist=rest[side+'Wrist']['head'];target=anchors[side]
+        delta=[target[i]-wrist[i] for i in range(3)]
+        elbow=rest[side+'ForeArm']['head'];mid=[(a+b)/2 for a,b in zip(elbow,target)]
+        fitted[side+'ForeArm']['tail']=mid
+        fitted[side+'ForeArmTwist'].update(head=mid,tail=list(target))
+        fitted[side+'Elbow']['tail']=mid
+        for suffix in ('Wrist','Hand'):
+            for end in ('head','tail'):
+                fitted[side+suffix][end]=[a+b for a,b in zip(rest[side+suffix][end],delta)]
+    return fitted
+
+
+def smooth(t):
+    t=max(0.,min(1.,t));return t*t*(3-2*t)
+
+
+def along(p,a,b):
+    d=[y-x for x,y in zip(a,b)]
+    return sum((x-y)*z for x,y,z in zip(p,a,d))/sum(x*x for x in d)
+
+
+def distal_weights(p,weights,rest):
+    """Post-R6 distal correction, preserving elbow/other fields; None outside."""
+    side='Left' if p[0]>0 else 'Right';sign=1 if p[0]>0 else -1
+    elbow=rest[side+'ForeArm']['head'];wrist=rest[side+'Wrist']['head']
+    u=along(p,elbow,wrist)
+    center_y=elbow[1]+max(0.,min(1.,u))*(wrist[1]-elbow[1])
+    axis=sign*(p[0]-elbow[0]);height=abs(p[1]-center_y)
+    if axis<=0 or height>=.30:return None
+    length=math.dist(elbow,wrist);span=.5*math.dist(wrist,rest[side+'Wrist']['tail'])
+    twist=smooth(u);wrist_mix=smooth(1+(u-1)*length/span)
+    hand=smooth(along(p,wrist,rest[side+'Hand']['head']))
+    field=((1-wrist_mix)*(1-twist),(1-wrist_mix)*twist,wrist_mix*(1-hand),wrist_mix*hand)
+    names=[side+n for n in ('ForeArm','ForeArmTwist','Wrist','Hand')]
+    total=sum(weights.get(n,0) for n in names)
+    blend=smooth(axis/(.25*abs(wrist[0]-elbow[0])))*smooth((.30-height)/.10)
+    result=dict(weights)
+    for name,value in zip(names,field):result[name]=(1-blend)*weights.get(name,0)+blend*total*value
+    kept=sorted(((w,n) for n,w in result.items() if w>1e-8),reverse=True)[:4]
+    total=sum(w for w,n in kept)
+    if not total:raise ValueError('No distal skin weights')
+    return {n:w/total for w,n in kept}
+
+
+def hands_input_metadata(path):
+    if path.suffix!='.blend' or not path.is_file() or not path.stat().st_size:
+        raise ValueError('Actual saved hands.blend required')
+    data=json.loads((path.parent/'result.json').read_text())
+    if data['stage']!='hands-before-rig' or data['rigged']:raise ValueError('Actual unrigged hand-stage input required')
+    for label in ('high','low'):
+        stage=data['hands'][label];facts=stage['Right']['summary']
+        if stage['maps'] or facts['connectedComponents']!=1 or any(facts[n] for n in ('boundaryEdges','nonmanifoldEdges','degenerateFaces','inconsistentWindingEdges')):
+            raise ValueError('Input hands metadata is not closed/zero-map')
+        if facts['triangles']>120000 or (label=='low' and facts['triangles']>=6000):raise ValueError('Input budget exceeded')
+    return data
+
+
+def rig_source_check(path,lib):
+    data=hands_input_metadata(path)
+    rest={n:{'parent':p,'head':list(h),'tail':list(t)} for n,p,h,t in lib.bone_spec()}
+    anchors={s:data['hands']['high'][s]['actualWristCenter'] for s in ('Left','Right')}
+    fitted=fit_distal_rest(rest,anchors)
+    allowed={s+n for s in anchors for n in ('ForeArm','ForeArmTwist','Wrist','Hand','Elbow')}
+    assert len(fitted)==31 and {n for n in rest if rest[n]!=fitted[n]}==allowed
+    assert all(fitted[n]['parent']==rest[n]['parent'] for n in rest)
+    for side in anchors:
+        assert fitted[side+'Wrist']['head']==anchors[side]
+        assert fitted[side+'ForeArm']['head']==rest[side+'ForeArm']['head']
+        assert fitted[side+'Elbow']['head']==rest[side+'Elbow']['head']
+        assert fitted[side+'Elbow']['tail']==fitted[side+'ForeArmTwist']['head']==fitted[side+'ForeArm']['tail']
+        weights={side+'ForeArm':.5,side+'ForeArmTwist':.5}
+        for key,end,expected in (('Wrist','head','Wrist'),('Hand','head','Hand'),('Hand','tail','Hand')):
+            actual=distal_weights(fitted[side+key][end],weights,fitted)
+            assert actual.get(side+expected,0)>1-1e-9 and len(actual)<=4 and abs(sum(actual.values())-1)<1e-12
+        wrist=anchors[side];a=fitted[side+'ForeArm']['head']
+        for t in (0.01,.25,.5,.8,.95,1.,1.1):
+            point=[x+t*(y-x) for x,y in zip(a,wrist)]
+            actual=distal_weights(point,weights,fitted)
+            assert actual and max(actual.values())<=1 and min(actual.values())>=0 and len(actual)<=4 and abs(sum(actual.values())-1)<1e-12
+        # Exercise production continuity at real elbow/wrist/hand boundaries,
+        # including off-axis arm tissue; these are NOT native skin results.
+        for point in (a,wrist,fitted[side+'Hand']['head'],[a[0],a[1],a[2]+.05]):
+            pair=[]
+            for epsilon in (-1e-8,1e-8):
+                sample=[point[0]+epsilon,*point[1:]]
+                pair.append(distal_weights(sample,weights,fitted) or weights)
+            assert max(abs(pair[0].get(n,0)-pair[1].get(n,0)) for n in set(pair[0])|set(pair[1]))<1e-5
+    assert 'bpy' not in sys.modules
+    print(json.dumps({'sourceOnly':True,'bpyLoaded':False,'inputHands':str(path),'actualMetadataAnchors':anchors,
+                      'changedBones':sorted(allowed),'nativeHeatGeometryRollWeightsAcceptance':'NOT RUN'}))
+
+
+def rig_contract(rig,lib):
+    guide={'schema':'aerobeat-r6-full29-v1','up':'+Y','front':'-Z','layoutRevision':2,
+           'jointCount':len(rig.data.bones),'floorY':0,'matrixLayout':'column-major','jointOrder':list(lib.BONE_NAMES),
+           'objectMatrix':lib._flat(rig.matrix_world),'bones':[]}
+    for name in lib.BONE_NAMES:
+        b=rig.data.bones[name];local=b.parent.matrix_local.inverted()@b.matrix_local if b.parent else b.matrix_local
+        t,q,scale=local.decompose()
+        guide['bones'].append({'name':name,'parent':b.parent.name if b.parent else None,
+            'head':list(b.head_local),'tail':list(b.tail_local),'restWorld':lib._flat(b.matrix_local),
+            'restLocal':lib._flat(local),'inverseBind':lib._flat(b.matrix_local.inverted()),
+            'restLocalTranslation':list(t),'restLocalRotation':[q.x,q.y,q.z,q.w],'restLocalScale':list(scale)})
+    return guide
+
+
+def mesh_geometry_state(obj,lib):
+    return (tuple(tuple(v.co) for v in obj.data.vertices),tuple(tuple(f.vertices) for f in obj.data.polygons),
+            tuple(obj.data.materials),tuple(lib._flat(obj.matrix_world)))
+
+
+def rig_saved_hands(path,out,lib):
+    import bpy
+    from mathutils import Vector
+    bpy.ops.wm.open_mainfile(filepath=str(path.resolve()))
+    rig=bpy.data.objects['R6Rig'];meshes={s:bpy.data.objects['TRELLIS '+s] for s in ('high','low')}
+    if len(rig.data.bones)!=31 or set(rig.data.bones.keys())!=set(lib.BONE_NAMES):raise ValueError('Actual shared31 rig required')
+    if sum(o.type=='ARMATURE' for o in bpy.data.objects)!=1:raise ValueError('One shared armature required')
+    lib._identity(rig);rig.animation_data_clear();lib.reset_pose(rig)
+    original={};before={}
+    for label,obj in meshes.items():
+        lib._identity(obj);original[label]=mesh_geometry_state(obj,lib);before[label]=lib.mesh_summary(obj)
+        facts=before[label]
+        if facts['connectedComponents']!=1 or any(facts[k] for k in ('boundaryEdges','nonmanifoldEdges','degenerateFaces','inconsistentWindingEdges')):
+            raise ValueError('Loaded hands must be closed and manifold')
+        if facts['triangles']>120000 or (label=='low' and facts['triangles']>=6000):raise ValueError('Loaded hands exceed budget')
+        if any(n.type=='TEX_IMAGE' for m in obj.data.materials if m and m.use_nodes for n in m.node_tree.nodes):raise ValueError('Zero-map input required')
+    before_guide=rig_contract(rig,lib);rest={b['name']:b for b in before_guide['bones']}
+    anchors={s:list(meshes['high']['wrist_'+s]) for s in ('Left','Right')}
+    fitted=fit_distal_rest(rest,anchors)
+    allowed={s+n for s in anchors for n in ('ForeArm','ForeArmTwist','Wrist','Hand','Elbow')}
+    front={n:rig.data.bones[n].matrix_local.to_3x3().col[2].copy() for n in allowed}
+    lib._activate(rig);bpy.ops.object.mode_set(mode='EDIT')
+    for name in allowed:
+        b=rig.data.edit_bones[name];b.head=Vector(fitted[name]['head']);b.tail=Vector(fitted[name]['tail'])
+        b.align_roll(front[name])  # Preserve old front reference projected onto each new shaft.
+    bpy.ops.object.mode_set(mode='OBJECT');lib.reset_pose(rig)
+    guide=rig_contract(rig,lib);actual={b['name']:b for b in guide['bones']}
+    for name,b in actual.items():
+        assert b['parent']==rest[name]['parent']
+        assert all(abs(a-c)<1e-6 for end in ('head','tail') for a,c in zip(b[end],fitted[name][end]))
+        if name not in allowed:assert max(abs(a-c) for a,c in zip(b['restWorld'],rest[name]['restWorld']))<1e-6
+    tree=ast.parse((ROOT/'scripts/ghosts-r6-standard-blender.py').read_text())
+    node=next(n for n in ast.walk(tree) if isinstance(n,ast.FunctionDef) and n.name=='refine_hinge_weights')
+    ns={};exec(compile(ast.Module(body=[node],type_ignores=[]),'R6 hinge fields','exec'),ns)
+    report={'stage':'rig-only','inputHands':str(path),'rigged':True,'anchorsFromHigh':anchors,
+            'restChanges':{n:{'before':rest[n],'after':actual[n]} for n in sorted(allowed)},'weights':{}}
+    for label,obj in meshes.items():
+        weights=lib.skin_mesh(obj,rig)
+        print('R7_TRELLIS_SKIN_INIT '+json.dumps({'lod':label,**weights}),flush=True)
+        weights['hingeVertices']=ns['refine_hinge_weights'](obj)
+        by_index={g.index:g.name for g in obj.vertex_groups};changed=0
+        for v in obj.data.vertices:
+            old={by_index[g.group]:g.weight for g in v.groups}
+            field=distal_weights(tuple(v.co),old,actual)
+            if field is None:continue
+            for g in list(v.groups):obj.vertex_groups[g.group].remove([v.index])
+            for name,value in field.items():obj.vertex_groups[name].add([v.index],value,'REPLACE')
+            changed+=1
+        lib._identity(obj);assert original[label]==mesh_geometry_state(obj,lib)
+        assert obj.parent==rig and all(m.object==rig for m in obj.modifiers if m.type=='ARMATURE')
+        facts=lib.mesh_summary(obj);weights.update(facts,distalVertices=changed,geometryUnchanged=True,maps=0)
+        if facts['maxInfluences']>4 or facts['unweightedVertices'] or facts['maxWeightSumError']>1e-5:raise ValueError('Actual fitted R6 weights invalid')
+        report['weights'][label]=weights
+    rig.animation_data_clear();lib.reset_pose(rig);lib._identity(rig)
+    guide=rig_contract(rig,lib);assert guide['jointCount']==31
+    assert rig.animation_data is None
+    assert all(max(abs(v-(1. if i//4==i%4 else 0.)) for i,v in enumerate(lib._flat(b.matrix_basis)))<1e-6 for b in rig.pose.bones)
+    out.mkdir(parents=True);(out/'source.py').write_text(Path(__file__).read_text())
+    (out/'rig-contract.json').write_text(json.dumps(guide,indent=2)+'\n')
+    (out/'result.json').write_text(json.dumps(report,indent=2)+'\n')
+    bpy.ops.wm.save_as_mainfile(filepath=str(out/'rigged.blend'))
+    print('R7_TRELLIS_RIG_RESULT '+json.dumps(report),flush=True)
+
+
 def main():
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--body-dir',type=Path);parser.add_argument('--out',type=Path)
+    parser=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--body-dir',type=Path);mode.add_argument('--input-hands',type=Path,help='Rig ONLY the accepted saved hands.blend; no regeneration/rendering')
+    parser.add_argument('--out',type=Path)
     parser.add_argument('--left-cut-x',type=float);parser.add_argument('--right-cut-x',type=float)
-    parser.add_argument('--rig',action='store_true');parser.add_argument('--self-check',action='store_true')
+    parser.add_argument('--self-check',action='store_true')
     parser.add_argument('--check-inputs',action='store_true');args=parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else None)
     existing=source_module(ROOT/'scripts/ghosts-r7-reference-blender.py','r7_existing')
     lib=existing.rig_module();p=existing.parameters(None)
-    if args.self_check:cpu_check(p,lib);return
-    if not args.body_dir or not args.out or args.out.exists():parser.error('Supply .9 canonical body directory and fresh output')
+    if args.self_check:
+        cpu_check(p,lib)
+        if args.input_hands:rig_source_check(args.input_hands,lib)
+        return
+    if not args.out or args.out.exists():parser.error('Supply fresh output')
+    if args.input_hands:
+        if args.left_cut_x is not None or args.right_cut_x is not None:parser.error('Rig-only mode never cuts hands')
+        if not args.input_hands.is_file():parser.error('Actual saved hands.blend required')
+        if args.check_inputs:
+            hands_input_metadata(args.input_hands)
+            print(json.dumps({'sourceOnly':True,'inputHands':str(args.input_hands),'bpyLoaded':'bpy' in sys.modules}));return
+        rig_saved_hands(args.input_hands,args.out,lib);return
+    if not args.body_dir:parser.error('Supply canonical body directory OR accepted --input-hands')
     if not all((args.body_dir/name).is_file() for name in ('high-body.ply','low-body.ply','geometry.json')):parser.error('Actual .9 high/low PLY and geometry.json required')
     geometry=json.loads((args.body_dir/'geometry.json').read_text())
     if geometry['canonical_up']!='+Y' or geometry['canonical_front']!='-Z' or geometry['canonical_floor']!=0:parser.error('Canonical .9 handoff required; no second normalization')
@@ -297,25 +491,6 @@ def main():
         (out/'result.json').write_text(json.dumps(report,indent=2)+'\n')
     report['review']=render_views(meshes,out,existing.VIEWS)
     bpy.ops.wm.save_as_mainfile(filepath=str(out/'hands.blend'))
-    if args.rig:
-        tree=ast.parse((ROOT/'scripts/ghosts-r6-standard-blender.py').read_text())
-        node=next(n for n in ast.walk(tree) if isinstance(n,ast.FunctionDef) and n.name=='refine_hinge_weights')
-        ns={};exec(compile(ast.Module(body=[node],type_ignores=[]),'R6 hinge fields','exec'),ns)
-        report['weights']={}
-        for label,obj in meshes.items():
-            report['weights'][label]=lib.skin_mesh(obj,rig);ns['refine_hinge_weights'](obj)
-            # Reuse owned R7 distal Wrist/Hand field; no finger bones or poses.
-            for v in obj.data.vertices:
-                x=abs(v.co.x)
-                if x<1.38 or abs(v.co.y-2.62)>.20:continue
-                side='Left' if v.co.x>0 else 'Right'
-                t=max(0.,min(1.,(x-1.42)/.16));t=t*t*(3-2*t)
-                for group in obj.vertex_groups:group.remove([v.index])
-                obj.vertex_groups[side+'Wrist'].add([v.index],1-t,'REPLACE')
-                obj.vertex_groups[side+'Hand'].add([v.index],t,'REPLACE')
-            facts=lib.mesh_summary(obj);report['weights'][label].update(facts)
-            if facts['maxInfluences']>4 or facts['unweightedVertices'] or facts['maxWeightSumError']>1e-5:raise ValueError('R6 weights invalid')
-        report['rigged']=True;bpy.ops.wm.save_as_mainfile(filepath=str(out/'rigged.blend'))
     assert rest=={b.name:[list(r) for r in b.matrix_local] for b in rig.data.bones}
     (out/'result.json').write_text(json.dumps(report,indent=2)+'\n')
     print('R7_TRELLIS_HANDS_RESULT '+json.dumps({'out':str(out),'rigged':report['rigged'],'visualAcceptance':'PENDING'}),flush=True)
