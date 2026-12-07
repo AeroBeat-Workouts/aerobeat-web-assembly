@@ -1,6 +1,7 @@
 // Design candidate only. No media, permissions, network, storage or backend calls.
 // Parent registers nextFormScreens. All fixture controls use the shared Round5 kit.
-import { T, rr, palette, H3, TEXT_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
+import { T, rr, palette, strokeWidth } from '@aerobeat/web-ui/menu-kit';
+import { H3, TEXT_MIN, TARGET_GAP } from './tokens.js';
 import { nkPage, nkInner, firstPage } from './next-kit.js';
 import { demoAction } from './demo-picker.js';
 import { state } from './data.js';
@@ -71,7 +72,7 @@ function framing(kit, role, x, top, w) {
     rr(g, 0, 0, W, H, 16); g.fillStyle = palette.rowFill; g.fill();
     T(g, `${role} camera`, 24, 50, { size: H3, color: palette.text, max: W - 48 });
     const cx = W * 0.72;
-    rr(g, cx - 70, 18, 140, 84, 12); g.strokeStyle = palette.text; g.lineWidth = 3; g.stroke();
+    rr(g, cx - 70, 18, 140, 84, 12); g.strokeStyle = palette.text; g.lineWidth = strokeWidth(3); g.stroke();
     g.setLineDash([7, 6]); g.strokeRect(cx - 50, 32, 100, 56); g.setLineDash([]);
     T(g, 'Upper body only · knees not tracked', 24, 140, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W - 48 });
   } });

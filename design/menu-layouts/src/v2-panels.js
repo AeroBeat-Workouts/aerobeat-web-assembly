@@ -1,16 +1,28 @@
 // Shared layout helpers for the Home v2 CREATE and RECORDINGS discussion mockups (Derrick Dec 6
 // 00:30). Built only from shared-kit parts and the approved VR legibility tokens: text >= 22 design
 // px (body 28, titles 38), selectable targets >= 75x75 with >= 25 px spacing. No services.
-import { FONT, rr, glyph, wrapLines, palette, part, rowBackground, text, clipped, disableTarget, isNarrow, NARROW,
-  TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
+import { FONT, rr, glyph, wrapLines, palette, part, rowBackground, text, clipped, disableTarget, isNarrow, NARROW, strokeWidth } from '@aerobeat/web-ui/menu-kit';
+import { TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP, CENTRE, SWITCHED, onTokens } from './tokens.js';
 
-// Derrick 00:40: text >= 25, body 38, section/nav labels 40, panel titles 45 (kit TEXT_MIN/BODY/H3/H2).
-export const SIZE = Object.freeze({ title: H2, section: H3, body: BODY, small: TEXT_MIN, target: TARGET_MIN, gap: TARGET_GAP, inner: 24 });
-/** The shared panel band between the Home v2 bars (650 tall, centred at y523). */
-export const BAND = Object.freeze({ top: 198, bottom: 848 });
-/** Optional sub-page strip at the top of the band; panels then start at BODY_TOP. */
-export const STRIP = Object.freeze({ top: 198, h: TARGET_MIN + 24 });
-export const BODY_TOP = STRIP.top + STRIP.h + 24;
+// Profile tokens (src/tokens.js: the live kit.metrics) and the live centre band (kit.layout.centre) between the
+// shared bars. These are live bindings, recomputed whenever the profile or layout changes (onTokens), so a
+// screen built on a phone, on desktop or in VR reads that profile's sizes and the grown VR centre.
+export let SIZE, BAND, STRIP, BODY_TOP, ROW;
+onTokens(() => {
+  SIZE = Object.freeze({ title: H2, section: H3, body: BODY, small: TEXT_MIN, target: TARGET_MIN, gap: TARGET_GAP, inner: 24 });
+  /** The shared panel band between the Home v2 bars (kit.layout.centre). */
+  BAND = Object.freeze({ top: CENTRE.top, bottom: CENTRE.bottom });
+  /** Optional sub-page strip at the top of the band (below the phone panel switcher); panels then start at BODY_TOP. */
+  STRIP = Object.freeze({ top: SWITCHED.top, h: TARGET_MIN + 24 });
+  BODY_TOP = STRIP.top + STRIP.h + 24;
+  ROW = Object.freeze({ h: TARGET_MIN, pitch: TARGET_MIN + TARGET_GAP, first: 80, firstWithSub: 120 });
+});
+/** Baselines of a two-line row of height H: [title, detail], the pair centred vertically. A BODY title over a
+ * TEXT_MIN detail fits every profile's TARGET_MIN row (desktop 44, mobile and VR 75), so rows keep TARGET_MIN. */
+export function twoLineBaselines(H, title = BODY, detail = TEXT_MIN) {
+  const block = title * 1.05 + detail * 1.25, top = (H - block) / 2;
+  return [top + title * 0.85, top + title * 1.05 + detail * 0.95];
+}
 /** Three-panel columns (left 360 / centre 760 / right 360), as Search and Playlist preview. */
 export const COLUMNS = Object.freeze({ left: { x: 220, w: 360 }, centre: { x: 800, w: 760 }, right: { x: 1380, w: 360 } });
 export const narrowColumn = () => ({ x: NARROW.x, w: NARROW.width });
@@ -32,7 +44,7 @@ export function btn(kit, name, x, y, w, h, label, onSelect, { state = () => ({})
   const it = plate(kit, name, x, y, Math.max(TARGET_MIN, w), Math.max(TARGET_MIN, h), (g, W, H) => {
     const { selected = false, label: live = label, icon: liveIcon = icon } = state();
     if (primary) { rr(g, 0, 0, W, H, H / 2); g.fillStyle = palette.cta; g.fill(); } else rowBackground(g, W, H);
-    if (selected) { rr(g, 1.5, 1.5, W - 3, H - 3, 13); g.strokeStyle = palette.highlight; g.lineWidth = 3; g.stroke(); }
+    if (selected) { rr(g, 1.5, 1.5, W - 3, H - 3, 13); g.strokeStyle = palette.highlight; g.lineWidth = strokeWidth(3); g.stroke(); }
     const ink = primary ? palette.ctaText : selected ? palette.highlight : palette.text;
     if (liveIcon && !live) { glyph(g, liveIcon, W / 2, H / 2, 13, ink); return; }
     let x0 = W / 2;
@@ -51,7 +63,7 @@ export function btn(kit, name, x, y, w, h, label, onSelect, { state = () => ({})
 export function arrowBtn(kit, name, x, y, direction, onSelect, disabled = () => false) {
   const it = plate(kit, name, x, y, TARGET_MIN, TARGET_MIN, (g, W, H) => {
     rowBackground(g, W, H);
-    g.strokeStyle = palette.text; g.lineWidth = 3; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = palette.text; g.lineWidth = strokeWidth(3); g.lineCap = 'round'; g.lineJoin = 'round';
     const angle = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[direction];
     g.save(); g.translate(W / 2, H / 2); g.rotate(angle);
     g.beginPath(); g.moveTo(-6, -11); g.lineTo(6, 0); g.lineTo(-6, 11); g.stroke(); g.restore();
@@ -97,17 +109,16 @@ export function heading(g, W, title, subtitle, reserve = 0) {
   if (subtitle) fit(g, subtitle, SIZE.inner, 92, SIZE.small, W - SIZE.inner * 2 - reserve, { weight: 400, color: palette.mutedText });
 }
 /** Content rows inside a BODY panel: first row top at 80 (title only) or 120 (title + subtitle), 100 pitch. */
-export const ROW = Object.freeze({ h: TARGET_MIN, pitch: TARGET_MIN + TARGET_GAP, first: 80, firstWithSub: 120 });
 export const rowCentre = (top, i, first = ROW.first) => top + first + ROW.h / 2 + i * ROW.pitch;
 /** A selectable two-line list row (title 28 + detail 22), TARGET_MIN tall. Draw-time getters. */
 export function listRow(kit, name, x, y, w, { title, detail, selected = () => false, mark = () => null, hidden, disabled }, onSelect) {
   const it = plate(kit, name, x, y, w, TARGET_MIN, (g, W, H) => {
     rowBackground(g, W, H);
-    const on = selected(), m = mark();
-    if (on) { rr(g, 1.5, 1.5, W - 3, H - 3, 13); g.strokeStyle = palette.highlight; g.lineWidth = 3; g.stroke(); }
+    const on = selected(), m = mark(), [y1, y2] = twoLineBaselines(H);
+    if (on) { rr(g, 1.5, 1.5, W - 3, H - 3, 13); g.strokeStyle = palette.highlight; g.lineWidth = strokeWidth(3); g.stroke(); }
     const room = W - 40 - (m ? 44 : 0);
-    fit(g, title(), 20, 33, BODY, room, { color: on ? palette.highlight : palette.text });
-    fit(g, detail(), 20, 63, TEXT_MIN, room, { weight: 400, color: palette.mutedText });
+    fit(g, title(), 20, y1, BODY, room, { color: on ? palette.highlight : palette.text });
+    fit(g, detail(), 20, y2, TEXT_MIN, room, { weight: 400, color: palette.mutedText });
     if (m) glyph(g, m, W - 38, H / 2, 10, palette.highlight);
   }, onSelect, { depth: 1.69 });
   return attach(kit.menu, it, { hidden, disabled });

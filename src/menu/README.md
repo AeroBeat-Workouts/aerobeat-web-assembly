@@ -9,7 +9,7 @@ Theme authors: skip to [How to create an AeroBeat menu theme](#how-to-create-an-
 - `runtime.js`: `createMenu({ pc, canvas, theme, content, coverUrl })`. It runs the PlayCanvas app and camera and handles:
   - screen flow (home, playlist preview, library, more, back, play) and the hero's "keep holding" reward beat;
   - target registration with flat hit planes;
-  - input lockout while things move, and the resting-wrist safety gate (a target that rises under a resting wrist must be left once before a hold can fire it);
+  - input lockout while things move, and the resting-wrist safety gate (a target that rises under a resting webcam wrist must be left once before a hold can fire it);
   - wrist markers placed on the camera ray (`camera.screenToWorld`), so they line up at any aspect ratio and DPR;
   - any window shape, 32:9 to tall portrait: the 1600×1000 design frame stays fully visible and a wider or taller screen shows more of the same 360° world (nothing is cropped);
   - the sky in every direction (the theme's `environment.sky`, drawn first, centred on the viewer);
@@ -17,9 +17,10 @@ Theme authors: skip to [How to create an AeroBeat menu theme](#how-to-create-an-
   - content textures, drawn by the theme's `art` functions.
 - `themes.js`: the theme registry and runtime theme switching (see [Choosing a theme](#choosing-a-theme)).
 - `hands.js`: the target rules for every input (moved from `design/style-comps/_shared/hands.mjs`; the comps keep their copy):
-  - **wrists**: two wrist discs; either hovers, both on one target arm it, it selects after 520 ms; both must leave before it fires again. Webcam pose drives them through `setWrists([left, right])` (see [Webcam wrists](#webcam-wrists)); without a camera the mouse simulates both wrists;
+  - **webcam wrists**: two wrist discs; either hovers, both on one target arm it, it selects after 520 ms; both must leave before it fires again. Webcam pose drives them through `setWrists([left, right])` (see [Webcam wrists](#webcam-wrists)). Hold-to-activate is for the webcam only; without a camera the mouse moves one hover-only disc;
   - **click and touch**: a click or tap selects the target under it. Touch never hovers or arms;
-  - **VR ray** (`setRay`): one wrist-sized disc where the controller or hand ray meets the menu. It hovers; holding the trigger or pinch arms the target and it selects after the same 520 ms, once per press.
+  - **VR ray** (`setRay`): one wrist-sized disc where the controller or hand ray meets the menu. It hovers; pressing the trigger or pinch selects the target at once, once per press.
+  - every target callback gets the input origin, `'pointer'` (mouse, pen, touch), `'xr'` or `'webcam'`: `onSelect(input)`, `onHover(on, input)`, and `onArm(progress, input)` (webcam only).
 - `verbs.js`: interactable verbs in the scenery (`pop`, `draw`, `launch`, `spin`) and their rules; the runtime feeds it every input. See [Verbs](#verbs).
 - `xr.js`: `createXr` (used by the runtime) and `mountVrButton(menu)`, a DOM "Enter VR" button shown only where immersive VR is available.
 - `webcam.js` (`@aerobeat/web-assembly/menu/webcam`, separate so camera-less menus import no CV code): `startWebcamWrists` and `mountCameraButton`, the real AeroBeat pose pipeline as a menu input. See [Webcam wrists](#webcam-wrists).
@@ -44,7 +45,7 @@ menu.addTarget(name, entity, { onSelect });  // a host-owned hand target (for ex
 menu.destroy();       // removes every listener, destroys the app and releases the WebGL context
 ```
 
-**Play and handing VR to gameplay.** `onPlay(item)` is called once each time Play is selected on a playlist preview, with `{ index, playlist, name, xr }`: `playlist` is the entry from `content` as given (ids, maps), and `index` is 0 for the playlist of the day, 1–3 for the recommendations. In VR it runs inside the WebXR `select` event of the trigger or pinch release that ends the hold, which the Quest browser treats as a user activation. A WebXR session belongs to one WebGL context, so a host that plays in its own renderer ends the menu's session there and starts its own in the same task:
+**Play and handing VR to gameplay.** `onPlay(item)` is called once each time Play is selected on a playlist preview, with `{ index, playlist, name, xr }`: `playlist` is the entry from `content` as given (ids, maps), and `index` is 0 for the playlist of the day, 1–3 for the recommendations. In VR it runs inside the WebXR `select` event of the trigger or pinch release that follows the press, which the Quest browser treats as a user activation. A WebXR session belongs to one WebGL context, so a host that plays in its own renderer ends the menu's session there and starts its own in the same task:
 
 ```js
 onPlay: (item) => {
@@ -77,11 +78,11 @@ await menu.setContent(newContent);         // same shape as createMenu's content
 
 Back on a place returns home. Replacing the open place refreshes it. Art is an image, bitmap, canvas or URL (loaded like covers). Replaced textures are destroyed once nothing shows them. While `setHidden(true)` is in effect, `setContent` swaps the playlists without leaving hidden. `node scripts/probe-menu-hooks.mjs` checks these hooks in a browser.
 
-**Exit VR inside VR.** Every theme gets a world-space "Exit VR" pill, centred just below the menu (look down a little). It shows only while in VR and leaves VR on the usual hold: aim, then hold the trigger or pinch (`menu.exitVr` is its entity).
+**Exit VR inside VR.** Every theme gets a world-space "Exit VR" pill, centred just below the menu (look down a little). It shows only while in VR and leaves VR on an ordinary press: aim, then press the trigger or pinch (`menu.exitVr` is its entity).
 
 **Poppable bubbles: `ctx.addPoppable(entity, { radius, onPop })`.** A theme registers an ambient bubble (its entity's world position is the centre; `radius` in metres) and gets `{ enabled, remove() }`. The runtime pops it, calling `onPop({ point })` once, when a click or tap lands on it, a webcam wrist passes over it, or a VR controller or hand presses its trigger or pinch while aimed at it. It is then disabled until the theme sets `enabled = true` again (for example after it regrows). The theme only draws the pop; the input stays here. It is the `pop` verb (see [Verbs](#verbs)); `ctx.verbs.pop` is the same function. Wiring the menu into `<aero-game>` is a separate decision.
 
-`addTarget` registers an extra hand target outside the theme's roles. The host builds and draws the entity (use `menu.context` for `worldAt`, `pxAt`, `entity`, `addRender`). The runtime applies the same rules as for menu targets: two-wrist hold or click selects it, it is locked while things move, and it is blocked when it appears under resting wrists. It returns live `{ hover, arm, live, blocked }` for drawing.
+`addTarget` registers an extra hand target outside the theme's roles. The host builds and draws the entity (use `menu.context` for `worldAt`, `pxAt`, `entity`, `addRender`). The runtime applies the same rules as for menu targets: a click, tap or VR trigger press selects it at once, webcam wrists select it with the two-wrist hold, it is locked while things move, and it is blocked for the webcam hold when it appears under resting wrists. `onSelect(input)` receives the origin (`'pointer'`, `'xr'` or `'webcam'`). It returns live `{ hover, arm, live, blocked, input }` for drawing.
 
 ## Verbs
 
@@ -134,7 +135,7 @@ A spinnable in front of a bubble or a draw surface hides it from that pointer (n
 - **True scale.** One world unit is one metre everywhere, and the viewer is never scaled. The ground or water is the plane y = 0. The athlete faces north (-Z) with the menu in front.
 - **Where the athlete stands.** The session uses the `local-floor` reference space, so the head is at the athlete's real height above y = 0. If the browser refuses `local-floor`, it falls back to `local` with the head at the design eye (`view.eyeHeight`, 1.6 m for a standing athlete). `menu.xr.space` says which one is running. Head tracking turns and moves the camera; the menu and the world stay put, including when the head goes down to or below the water.
 - **Real-size targets.** Each target is a real object 1.5–2 m in front (the hero 1.75 m away, about 0.6 m across). See `ctx.menuPlace` below: it keeps the design-frame pixels, so a screen shows exactly the designed layout.
-- **Input.** Each VR controller or tracked hand casts a ray from its WebXR target-ray pose. The active ray (the one that last pressed, else the right hand) is mapped onto the design frame and given to `hands.js` as `setRay`: aim to hover, hold the trigger or pinch to arm, select after 520 ms, once per press. The theme's wrist marker becomes the cursor where the ray meets the menu, and the runtime draws the rays. The squeeze (grip) button is reported separately (`xr.onSqueeze`, `xr.ray(source).squeezing`) and only grabs a `spin` verb; it never selects a menu target.
+- **Input.** Each VR controller or tracked hand casts a ray from its WebXR target-ray pose. The active ray (the one that last pressed, else the right hand) is mapped onto the design frame and given to `hands.js` as `setRay`: aim to hover, press the trigger or pinch to select at once, once per press. The theme's wrist marker becomes the cursor where the ray meets the menu, and the runtime draws the rays. The squeeze (grip) button is reported separately (`xr.onSqueeze`, `xr.ray(source).squeezing`) and only grabs a `spin` verb; it never selects a menu target.
 - **Hit areas** are measured from the design eye while in VR, so moving your head never changes what a ray hits.
 - **Leaving VR** returns the camera to the design view.
 

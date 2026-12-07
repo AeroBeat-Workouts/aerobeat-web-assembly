@@ -1,6 +1,6 @@
 // Design candidates only. No services, persistence, grants, theme swaps or uploads.
 // Parent merges nextSocialScreens into its registry under More → Settings.
-import { palette } from '@aerobeat/web-ui/menu-kit';
+import { palette, strokeWidth } from '@aerobeat/web-ui/menu-kit';
 import { nkPage } from './next-kit.js';
 import { demoAction } from './demo-picker.js';
 import { state } from './data.js';
@@ -122,7 +122,7 @@ function ghosts(ctx) {
       detail: ['Follow a subtle movement trail. Your personal best stays on this device.'],
       // Path-only design sample on the row backing; not an actor, theme asset or playback.
       below: s.source === 'off' ? undefined : { h: 40, make: (cx, top) => kit.add({ kind: 'plate', noMat: true, name: 'next-ghosts-path-points', x: cx, y: top + 20, w: 500, h: 40, depth: 1.7,
-        draw: (g) => { g.strokeStyle = palette.mutedText; g.lineWidth = 3; g.beginPath();
+        draw: (g) => { g.strokeStyle = palette.mutedText; g.lineWidth = strokeWidth(3); g.beginPath();
           const pts = [[30, 28], [130, 18], [240, 25], [350, 10], [470, 20]];
           pts.forEach(([x, y], i) => { if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke();
           pts.forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fillStyle = palette.mutedText; g.fill(); }); } }) } },

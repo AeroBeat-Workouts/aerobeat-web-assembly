@@ -1,11 +1,13 @@
 // Home v2 Search: Filters (left), Results (centre), Details (right). Review-local
 // fake catalogue only; no search, bookmark or playlist service is called.
-import { FONT, T, rr, glyph, coverRect, wrapLines, palette, fillPanel, hoverTip, panelSwitcher, NARROW, text, part, INNER,
-  homeV2Chevron, disableTarget as setDisabled, movingPart, scrollMotion, attachScrollTicker,
-  TEXT_MIN, BODY, H2, H3, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
+import { FONT, T, rr, glyph, coverRect, wrapLines, palette, fillPanel, hoverTip, panelSwitcher, NARROW, text, part,
+  INNER, homeV2Chevron, disableTarget as setDisabled, movingPart, scrollMotion, attachScrollTicker, strokeWidth } from '@aerobeat/web-ui/menu-kit';
+import { twoLineBaselines } from './v2-panels.js';
+import { TEXT_MIN, BODY, H2, H3, TARGET_MIN, TARGET_GAP, CENTRE, onTokens, SWITCHED } from './tokens.js';
 import { state, cover, PLAYLISTS } from './data.js';
 
-const TOP = 198, BOTTOM = 848; // Shared Home v2 panel band (650 tall, centred at y523).
+// The shared Home v2 panel band: the live centre between the bars (kit.layout.centre).
+let TOP = 198, BOTTOM = 848;
 const uploaderIcon = new Image();
 uploaderIcon.src = new URL('./art/beatsaver.png', import.meta.url).href;
 
@@ -110,12 +112,14 @@ function measure(s, size, weight = 700) {
   measureCtx.font = `${weight} ${size}px ${FONT}`; return measureCtx.measureText(String(s)).width;
 }
 // Legibility grid (design px): 75 targets, 25 between them, 24 coloured-inner padding.
-const PAD = INNER, GAP = TARGET_GAP, HIT = TARGET_MIN, PITCH = HIT + GAP;
+const PAD = INNER;
+let GAP, HIT, PITCH, ROW0;
+onTokens(() => { TOP = SWITCHED.top; BOTTOM = SWITCHED.bottom; GAP = TARGET_GAP; HIT = TARGET_MIN; PITCH = HIT + GAP; ROW0 = TOP + PAD; });
 const panel = (kit, name, x, w, draw) => part(kit, name, x, (TOP + BOTTOM) / 2, w, BOTTOM - TOP, draw);
 const plate = (kit, name, x, y, w, h, draw, onSelect, extra = {}) =>
   part(kit, name, x, y, w, h, draw, onSelect, { kind: 'plate', noMat: true, depth: 1.7, ...extra });
 function tabIcon(g, kind, cx, cy, ink) {
-  g.save(); g.strokeStyle = ink; g.fillStyle = ink; g.lineWidth = 2.4; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.save(); g.strokeStyle = ink; g.fillStyle = ink; g.lineWidth = strokeWidth(2.4); g.lineCap = 'round'; g.lineJoin = 'round';
   if (kind === 'genre') {
     g.beginPath(); g.ellipse(cx - 4, cy + 7, 5.5, 4.2, -0.4, 0, Math.PI * 2); g.fill();
     g.beginPath(); g.moveTo(cx + 1, cy + 6); g.lineTo(cx + 1, cy - 10); g.quadraticCurveTo(cx + 3, cy - 4, cx + 9, cy - 3); g.stroke();
@@ -134,13 +138,16 @@ function tabIcon(g, kind, cx, cy, ink) {
 // ---- Clipped scrolling: the shared kit tween/crop/fade; this module owns the registries ----------
 // Search, Playlist preview and Theme share these host-owned Sets and one ticker per runtime.
 const motions = new Set(), movers = new Set();
+/** True while any Search/Preview/Theme/Avatar list tween runs (e2e waits on it before the next click). */
+export const searchScrollBusy = () => [...motions].some(m => m.busy);
 let tickerMenu = null;
 function ensureTicker(menu) {
   if (tickerMenu === menu) return;
   tickerMenu = menu; attachScrollTicker(menu, motions, movers);
 }
 /** viewport is read live, so a list can move its window when the tab changes. */
-const mover = (menu, it, viewport) => movingPart({ menu }, it, viewport, movers);
+// it.scrollViewports: the live clip windows, for the e2e scroll probes.
+const mover = (menu, it, viewport) => { it.scrollViewports = Array.isArray(viewport) ? viewport : [viewport]; return movingPart({ menu }, it, viewport, movers); };
 // The kit's scrollMotion caps tween advance per frame (menu-kit 8f009ad), so a first-scroll
 // GPU hitch pauses the slide instead of skipping it.
 function motion(menu, owner, limit, commit, apply) {
@@ -187,7 +194,6 @@ function filtersChanged() {
 // ---- Geometry ----------------------------------------------------------------------------------
 /** Wide three-panel layout across the 1600 frame (20 between panels). Narrow: one 600 panel. */
 const WIDE = { filters: { x: 255, w: 470 }, results: { x: 800, w: 580 }, detail: { x: 1345, w: 470 } };
-const ROW0 = TOP + PAD; // First content row top (222).
 const mid = top => top + HIT / 2;
 
 // ---- Left: Filters ----------------------------------------------------------------------------
@@ -227,7 +233,7 @@ function filters(ctx, x, width) {
     const tab = plate(kit, `search-tab-${key}`, left + tabW / 2 + (i % 3) * (tabW + GAP), mid(tabsTop + Math.floor(i / 3) * PITCH), tabW, HIT, (g, W, H) => {
       const on = searchV2State.tab === key, ink = on ? palette.highlight : palette.text;
       rr(g, 1, 1, W - 2, H - 2, 16);
-      if (on) { g.fillStyle = palette.selectedFill; g.fill(); } else { g.strokeStyle = palette.divider; g.lineWidth = 2; g.stroke(); }
+      if (on) { g.fillStyle = palette.selectedFill; g.fill(); } else { g.strokeStyle = palette.divider; g.lineWidth = strokeWidth(2); g.stroke(); }
       tabIcon(g, key, W / 2, 24, ink);
       text(g, label, W / 2, H - 12, { size: TEXT_MIN, align: 'center', color: ink, max: W - 8 });
     }, () => setTab(key), { depth: 1.69 });
@@ -240,7 +246,7 @@ function filters(ctx, x, width) {
   const field = plate(kit, 'search-field', x, mid(listTop), inner, HIT, (g, W, H, it) => {
     const focused = Boolean(cancel) && typingField === it;
     rr(g, 1, 1, W - 2, H - 2, 18); g.fillStyle = palette.rowFill; g.fill();
-    g.strokeStyle = focused ? palette.highlight : palette.mutedText; g.lineWidth = 2; g.stroke();
+    g.strokeStyle = focused ? palette.highlight : palette.mutedText; g.lineWidth = strokeWidth(2); g.stroke();
     glyph(g, 'search', 32, H / 2, 11, palette.mutedText);
     const q = searchV2State.query[searchV2State.tab] ?? '';
     const shown = q ? fit(g, q, W - 84, FIELD) : placeholder[searchV2State.tab] ?? '';
@@ -269,7 +275,7 @@ function filters(ctx, x, width) {
       const item = items[i]; if (!item) return;
       const key = searchV2State.tab === 'search' ? undefined : searchV2State[searchV2State.tab];
       const on = item.key === key, ink = on ? palette.text : palette.disabled;
-      rr(g, 1, 1, W - 2, H - 2, 18); g.strokeStyle = ink; g.lineWidth = 2; g.stroke();
+      rr(g, 1, 1, W - 2, H - 2, 18); g.strokeStyle = ink; g.lineWidth = strokeWidth(2); g.stroke();
       g.beginPath(); g.arc(36, H / 2, 11, 0, Math.PI * 2); g.stroke();
       if (on) { g.beginPath(); g.arc(36, H / 2, 5.5, 0, Math.PI * 2); g.fillStyle = palette.text; g.fill(); }
       const max = W - 64 - 16;
@@ -337,7 +343,7 @@ function resultsPanel(ctx, x, width, narrow) {
       const p = results[i]; if (!p) return;
       rr(g, 0, 0, W, H, 16); g.fillStyle = palette.rowFill; g.fill();
       coverRect(g, cover(p.cover), 0, 0, H, H, 16); // Full-bleed art, distinct from text padding.
-      if (p.id === searchV2State.selected) { rr(g, 1, 1, W - 2, H - 2, 16); g.strokeStyle = palette.text; g.lineWidth = 2; g.stroke(); }
+      if (p.id === searchV2State.selected) { rr(g, 1, 1, W - 2, H - 2, 16); g.strokeStyle = palette.text; g.lineWidth = strokeWidth(2); g.stroke(); }
       const tx = H + 24, textW = W - tx - 20, q = searchV2State.query.search.trim().toLowerCase();
       const song = q && !p.name.toLowerCase().includes(q) ? p.songs.find(s => s.title.toLowerCase().includes(q)) : null;
       text(g, fit(g, p.name, textW, 30), tx, 34, { size: 30, max: textW });
@@ -392,7 +398,7 @@ function detail(ctx, x, width) {
   const bookmark = plate(kit, 'search-bookmark', left + inner - HIT / 2, mid(ROW0), HIT, HIT, (g, W, H) => {
     const p = selected(), saved = Boolean(p && searchV2State.saved.has(p.id)), cx = W / 2, cy = H / 2;
     g.beginPath(); g.moveTo(cx - 11, cy - 15); g.lineTo(cx + 11, cy - 15); g.lineTo(cx + 11, cy + 15); g.lineTo(cx, cy + 7); g.lineTo(cx - 11, cy + 15); g.closePath();
-    g.lineJoin = 'round'; g.lineWidth = 2.6; g.strokeStyle = saved ? palette.highlight : palette.text; g.stroke();
+    g.lineJoin = 'round'; g.lineWidth = strokeWidth(2.6); g.strokeStyle = saved ? palette.highlight : palette.text; g.stroke();
     if (saved) { g.fillStyle = palette.highlight; g.fill(); }
   }, () => {
     const p = selected(); if (!p) return;
@@ -410,8 +416,9 @@ function detail(ctx, x, width) {
     const p = selected(); if (!p) return;
     const lines = wrapLines(g, p.description, W, { size: TEXT_MIN, weight: 400 });
     const second = lines.length > 2 ? fit(g, lines.slice(1).join(' ') + '…', W, TEXT_MIN, 400) : lines[1];
-    text(g, lines[0] ?? '', 0, 28, { size: TEXT_MIN, weight: 400, max: W });
-    if (second) text(g, second, 0, 64, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W });
+    const [y1, y2] = twoLineBaselines(HIT, TEXT_MIN, TEXT_MIN);
+    text(g, lines[0] ?? '', 0, y1, { size: TEXT_MIN, weight: 400, max: W });
+    if (second) text(g, second, 0, y2, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W });
   }, () => openPopup(ctx), { depth: 1.69 });
   hoverTip(kit, desc, 'Read more', { width: 240, height: HIT });
   out.push(owner, bookmark, workout, desc);
@@ -425,10 +432,10 @@ function detail(ctx, x, width) {
   for (let i = 0; i < MAX_SONGS; i++) {
     const row = plate(kit, `search-song-${i}`, rowX, viewport.y + HIT / 2 + i * PITCH, rowW, HIT, (g, W) => {
       const s = songs()[i]; if (!s) return;
-      const lenW = 64, max = W - lenW - 12;
-      text(g, fit(g, s.title, max, 28), 0, 30, { size: 28, max });
-      text(g, fit(g, s.artist, max, TEXT_MIN, 400), 0, 64, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max });
-      text(g, s.length, W, 30, { size: TEXT_MIN, weight: 400, align: 'right', max: lenW });
+      const lenW = 64, max = W - lenW - 12, size = Math.min(28, BODY), [y1, y2] = twoLineBaselines(HIT, size);
+      text(g, fit(g, s.title, max, size), 0, y1, { size, max });
+      text(g, fit(g, s.artist, max, TEXT_MIN, 400), 0, y2, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max });
+      text(g, s.length, W, y1, { size: TEXT_MIN, weight: 400, align: 'right', max: lenW });
     });
     hoverTip(kit, row, () => { const s = songs()[i]; return s ? `${s.title} · ${s.artist}` : ''; }, { width: 420 });
     rows.push(row); places.push(mover(menu, row, viewport));

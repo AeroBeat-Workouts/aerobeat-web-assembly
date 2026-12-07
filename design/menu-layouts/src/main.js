@@ -6,7 +6,7 @@
 // back; gameplay and results happen in the same place. Nothing changes scene.
 import './bind-theme.js'; // first: binds the theme before any screen module evaluates
 import * as pc from 'playcanvas';
-import { createMenu } from '@aerobeat/menu';
+import { createMenu, WRIST_SPREAD } from '@aerobeat/menu';
 import { mountPreviewLook } from '@aerobeat/menu/preview-look';
 import theme from '@aerobeat/theme-aqua';
 import { NARROW, createKit, createTextEntry, isNarrow, palette, setPalette, TOKEN_SETS, glyph as kitGlyph, crown as kitCrown, T as kitT, rr as kitRr } from '@aerobeat/web-ui/menu-kit';
@@ -22,7 +22,8 @@ import { nextOptionsState } from './screens-next-options.js';
 import { nextFormState } from './screens-next-form.js';
 import { createDemoPicker, registerDemoStates } from './demo-picker.js';
 import { homeV2State, homeV2Activity, homeV2ActivityEvent, attachHomeV2, buildHomeV2Bars, refreshHomeV2Bars, NAV_OPTIONS, navMore } from './screens-home-v2.js';
-import { searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG } from './screens-search-v2.js';
+import { searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG, searchScrollBusy } from './screens-search-v2.js';
+import { homeScrollBusy } from './screens-home-v2.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
 import { homeV2UtilityScreens } from './screens-home-v2-utilities.js';
 import { previewV2Screens, previewModifiers, previewV2State } from './screens-preview-v2.js';
@@ -33,6 +34,8 @@ import { avatarV2Screens, avatarV2State, resetAvatarV2, AVATAR_ICONS } from './s
 import { under13Screens, u13State, resetU13, becomeChild, becomeParent, parentAllows, childAccount, SAMPLE_GRANTS, CHILD_MARKETS } from './screens-under13.js';
 import { applyTheme, bindThemeRefresh, themeRows } from './theme-seam.js';
 import { attachFitFraming, FRAME_MARGIN } from './framing-fit.js';
+import { syncTokens } from './tokens.js';
+import { savedCalibration, clearSavedCalibration, CALIBRATION_VR_COPY } from './mock-calibration.js';
 Object.assign(screens, homeV2UtilityScreens, previewV2Screens, themeV2Screens, createV2Screens, recordingsV2Screens, avatarV2Screens, under13Screens);
 const homeV2Review = location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2';
 const nextReview = location.pathname.includes('/home-round5/') || new URLSearchParams(location.search).get('review') === 'next';
@@ -57,6 +60,8 @@ menu.app.on('update', () => {
   menu.exitVr.enabled = false; if (exitVrHandle) exitVrHandle.disabled = true;
 });
 const kit = createKit(menu, pc);
+// Live profile tokens (src/tokens.js): screens read MOBILE / DESKTOP / VR sizes and the live centre from kit.metrics/layout.
+syncTokens(kit);
 // ONE shared query entry for this kit (hidden DOM input flat, world keyboard in XR); screens get it as ctx.textEntry.
 const textEntry = createTextEntry(kit, menu);
 menu.app.on('update', (dt) => gameplay.tick(kit, nav, Math.min(0.1, dt)));
@@ -117,6 +122,7 @@ const nav = {
       id = 'community-warning';
     }
     syncReviewSession();
+    syncTokens(kit);
     demo.close();
     kit.clear();
     nav.current = id; nav.params = params;
@@ -165,8 +171,10 @@ const reviewBars = (() => {
     sync(on, buildContext, pauseOnly = false) {
       if (!homeV2Review) return;
       const narrow = isNarrow(menu);
-      // Bars rebuild at the narrow boundary and when Demo → Navigation switches the bottom-nav option.
-      const nextGeometry = `${narrow}:${homeV2State.navOption}`;
+      // Bars rebuild when the kit profile/layout changes (narrow boundary, XR enter/exit, resize, vrScale)
+      // and when Demo → Navigation switches the bottom-nav option.
+      const l = kit.layout ?? {};
+      const nextGeometry = [narrow, kit.profile, l.width, l.height, l.headerY, l.footerY, l.centre?.w, l.centre?.h, homeV2State.navOption].join(':');
       if (on && (!parts.length || geometry !== nextGeometry)) {
         parts.dispose?.();   // kit bars: close the More modal and release its dispose hook first
         for (const it of parts) { it.hidden = true; disableReviewTarget(it, true); kit.remove(it); }
@@ -270,7 +278,12 @@ const chrome = (() => {
     get parts() { return parts; },
   };
 })();
-menu.xr.onChange(() => { chrome.rebuild(); syncReviewBars(); framePrompt.sync(); screens[nav.current]?.onXr?.({ kit, nav, state, menu }); });
+menu.xr.onChange(() => {
+  // Entering/leaving XR switches the kit profile (VR ↔ flat): rebuild the current menu at the new sizes.
+  const profileChanged = syncTokens(kit);
+  chrome.rebuild(); syncReviewBars(); framePrompt.sync(); screens[nav.current]?.onXr?.({ kit, nav, state, menu });
+  if (profileChanged && nav.current && !['play', 'pause', 'pause-calibration', 'between', 'confirm'].includes(nav.current) && nav.params?.typing !== true) nav.refresh();
+});
 document.addEventListener('fullscreenchange', () => { chrome.rebuild(); syncReviewBars(); });
 kit.onUpgrade = () => nav.go('upgrade');
 state.chrome = chrome;
@@ -286,49 +299,49 @@ vrBtn.addEventListener('click', (e) => { e.stopPropagation(); (menu.xr.active ? 
 menu.xr.onChange(syncVr); syncVr();
 
 // ---------------------------------------------------------------------------------------------
-// Flat mockup Test mode. Keep the runtime and kit's actual guarded select callbacks; do not use
-// the scratch __ml.select hook (which deliberately bypasses the normal input path).
+// Flat input. Mouse, touch and VR select on an ordinary click, tap or trigger press (hands.js);
+// hold-to-activate is for the webcam only (Quest 3 review rule 6). Demo → Selection can make the
+// mouse (or a touch drag) stand in for two webcam wrists, so the webcam hold, its fill stroke and
+// the bump before the click can be reviewed without a camera. Selection always goes through the
+// runtime and kit's guarded callbacks, never the scratch __ml.select hook.
 // ---------------------------------------------------------------------------------------------
 const demoBtn = document.getElementById('demo');
-let testMode = true, previewLook = null;
+let simulateWebcam = false, previewLook = null;
 const flat = () => !menu.xr.active;
 const canvasPoint = (e) => {
   const r = canvas.getBoundingClientRect();
   return { x: e.clientX - r.left, y: e.clientY - r.top };
 };
+/** Two simulated webcam wrists WRIST_SPREAD apart, centred on a canvas point. */
+const simulatedWrists = (p) => [{ x: p.x - WRIST_SPREAD / 2, y: p.y }, { x: p.x + WRIST_SPREAD / 2, y: p.y }];
 function onFlatClick(e) {
-  // ON uses hands.js's existing click/tap handler and its guarded target wrapper unchanged.
-  // OFF suppresses direct canvas clicks, leaving selection to the real hold path.
-  if (flat() && !testMode) { e.stopImmediatePropagation(); e.preventDefault(); }
+  // Simulated webcam: a click must not select, so only the wrist hold does.
+  if (flat() && simulateWebcam) { e.stopImmediatePropagation(); e.preventDefault(); }
 }
-// Reuse the public unpressed-ray path for hover without dwell, after canvas listeners run.
-// This is flat-only: once XR starts its tracked rays retain exclusive authority.
 function onFlatMove(e) {
-  if (!flat() || e.target !== canvas) return;
-  const p = canvasPoint(e);
-  if (testMode) {
-    menu.hands.setPointer(null);
-    if (e.pointerType !== 'touch') menu.hands.setRay({ ...p, pressed: false });
-  } else if (e.pointerType === 'touch' && e.buttons) menu.hands.setPointer(p.x, p.y);
+  if (!flat() || !simulateWebcam || e.target !== canvas) return;
+  if (e.pointerType === 'touch' && !e.buttons) return;
+  menu.hands.setWrists(simulatedWrists(canvasPoint(e)));
 }
 function onFlatLeave() {
-  if (flat()) { menu.hands.setRay(null); menu.hands.setPointer(null); }
+  if (flat() && simulateWebcam) menu.hands.setWrists([null, null]);
 }
 function onTouchDown(e) {
-  if (!flat() || testMode || e.pointerType !== 'touch' || !e.isPrimary) return;
-  const p = canvasPoint(e); menu.hands.setPointer(p.x, p.y);
+  if (!flat() || !simulateWebcam || e.pointerType !== 'touch' || !e.isPrimary) return;
+  menu.hands.setWrists(simulatedWrists(canvasPoint(e)));
 }
 function onTouchEnd(e) {
-  if (flat() && e.pointerType === 'touch') menu.hands.setPointer(null);
+  if (flat() && simulateWebcam && e.pointerType === 'touch') menu.hands.setWrists([null, null]);
 }
-function syncTestMode() {
+function syncInputMode() {
   menu.hands.setPointer(null);
-  menu.hands.setRay(null);
+  // Simulated webcam owns the wrists (hands.tracking) until switched back; null returns to the mouse.
+  menu.hands.setWrists(simulateWebcam && flat() ? [null, null] : null);
   previewLook?.dispose(); previewLook = null;
   // Always mount the shared helper before the click gate: it suppresses the tap generated
   // after a camera drag before that tap can reach any actual menu target.
   canvas.removeEventListener('click', onFlatClick, true);
-  if (testMode && flat()) previewLook = mountPreviewLook(menu);
+  if (!simulateWebcam && flat()) previewLook = mountPreviewLook(menu);
   canvas.addEventListener('click', onFlatClick, true);
 }
 function setAccount(account) {
@@ -340,8 +353,8 @@ function setAccount(account) {
   }
 }
 const demo = createDemoPicker({ kit, menu, nav, state, button: demoBtn,
-  getInstant: () => testMode,
-  setInstant: value => { testMode = value; syncTestMode(); },
+  getWebcamHold: () => simulateWebcam,
+  setWebcamHold: value => { simulateWebcam = value; syncInputMode(); },
   setAccount,
 });
 // Calibration is one-time (Derrick 16:53): the Webcam/VR choice and calibration happen on first
@@ -352,8 +365,8 @@ function markReturningPlayer() {
   Object.assign(state, { input: 'webcam', calibrated: true, birthday: state.birthday ?? { y: 1994, m: 4, d: 1 }, age: state.age ?? 'adult',
     country: state.country ?? { code: 'US', name: 'United States' } });
 }
-// Replays the whole first run from the Webcam/VR choice as a new guest (Derrick 15:56):
-// camera → calibration → Birthday → Country → Multiplayer → You're ready → Home.
+// Replays the first run from the Webcam/VR choice as a new guest. The preshell is camera + calibration
+// only (Derrick Dec 7 12:22): camera → calibration → Home. It also forgets the saved calibration.
 // Bottom-nav comparison (Derrick 08:46): Nav A / Nav B, review-local; the shared bars rebuild on change.
 if (homeV2Review) registerDemoStates('*', () => Object.entries(NAV_OPTIONS).map(([key, o]) => ({ name: `nav-${key}`, group: 'Navigation',
   label: () => `${o.label}: ${o.items.filter(i => i.key !== 'more').map(i => i.label).join(' · ')} · More${homeV2State.navOption === key ? ' · selected' : ''}`,
@@ -361,7 +374,7 @@ if (homeV2Review) registerDemoStates('*', () => Object.entries(NAV_OPTIONS).map(
 registerDemoStates('*', () => [{ name: 'onboarding-start', group: 'Onboarding', label: 'Start first-run setup',
   onSelect: () => {
     Object.assign(state, { input: null, calibrated: false, birthday: null, age: null, country: null });
-    resetMultiplayerRegistration(); setAccount('guest'); state.chrome?.rebuild();
+    clearSavedCalibration(); resetMultiplayerRegistration(); setAccount('guest'); state.chrome?.rebuild();
     nav.go('setup', {});
   } },
 { name: 'onboarding-return', group: 'Onboarding', label: 'Return as calibrated player',
@@ -388,10 +401,9 @@ window.addEventListener('blur', onFlatLeave);
 window.addEventListener('pointermove', onFlatMove);
 window.addEventListener('pointerup', onTouchEnd);
 window.addEventListener('pointercancel', onTouchEnd);
-const offTestXr = menu.xr.onChange(syncTestMode);
-syncTestMode();
-// Dispose before the runtime destroys the canvas/camera. No runtime-copy replacement needed:
-// this older hands API already supports setPointer(null), setRay and guarded click handlers.
+const offTestXr = menu.xr.onChange(syncInputMode);
+syncInputMode();
+// Dispose before the runtime destroys the canvas/camera.
 const destroyMenu = menu.destroy.bind(menu);
 menu.destroy = () => {
   detachHomeV2();
@@ -419,6 +431,9 @@ setTimeout(() => progressEl.classList.add('done'), 250);
 const Q = new URLSearchParams(location.search);
 if (Q.get('account')) state.account = Q.get('account');
 if (Q.get('returning') === '1') markReturningPlayer();
+// Returning athletes with a saved calibration skip the preshell (Derrick Dec 7 12:22): guests by the
+// device flag, accounts by their (mock) profile. Their input comes back with it.
+else { const saved = savedCalibration(state); if (saved) Object.assign(state, { input: saved.input, calibrated: true }); }
 const start = Q.get('screen');
 const detachHomeV2 = attachHomeV2(menu, nav);
 // One continuous flat framing rule for every menu at every aspect (framing-fit.js). VR is untouched.
@@ -431,7 +446,10 @@ window.__ml = {
   demo, registerDemoStates, homeV2State, homeV2Activity, homeV2ActivityEvent, weeklyGoalState, NAV_OPTIONS, navMore,
   multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration,
   searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG, previewModifiers, previewV2State,
-  get testMode() { return testMode; },
+  /** True while a list/row scroll tween runs (e2e waits for it to land before the next click). */
+  scrollBusy: () => searchScrollBusy() || homeScrollBusy(),
+  /** Demo → Selection: whether the mouse simulates webcam wrists (hold to select). */
+  get simulateWebcam() { return simulateWebcam; },
   /** Continuous flat framing: snap(), rects() and the fitted visible half-height (design px). */
   framing, FRAME_MARGIN,
   /** The kit's narrow (phone) composition decision for the current viewport. */
@@ -447,6 +465,8 @@ window.__ml = {
   avatarV2State, resetAvatarV2, AVATAR_ICONS,
   /** Under-13 child accounts with parental consent (review-local mockup, no provider or service). */
   u13State, resetU13, becomeChild, becomeParent, parentAllows, childAccount, SAMPLE_GRANTS, CHILD_MARKETS,
+  /** Preshell (camera + calibration) skip for returning athletes, and the VR calibration copy. */
+  savedCalibration: () => savedCalibration(state), clearSavedCalibration, CALIBRATION_VR_COPY,
   /** Every live selectable part: name, design-frame centre, size. */
   targets: () => [...kit.items].filter((it) => it.target && it.alive && !it.removing && it.want === 1).map((it) => ({ name: it.key, x: it.x, y: it.y, w: it.w, h: it.h ?? it.w, shown: it.show > 0.99 })),
   /** Selects a part by name, as a click would (hands.js rules: it must be shown and still). */

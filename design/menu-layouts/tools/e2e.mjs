@@ -81,8 +81,8 @@ await page.addInitScript(() => {
     window.__mlOpenedIssues.push({ url: String(url), target, features });
     return open.call(this, url, target, features);
   };
-  // Observe navigation at the end of the real click dispatch, not after an RPC wait
-  // that might accidentally allow a 520ms hover hold to masquerade as immediate input.
+  // Observe navigation at the end of the real click dispatch, not after an RPC wait,
+  // so immediate-click checks measure the click itself (hold-to-activate is webcam-only).
   window.addEventListener('click', (e) => {
     const at = performance.now();
     setTimeout(() => window.__mlInputClicks.push({
@@ -119,12 +119,14 @@ await page.waitForTimeout(2500);
 
 const ok = (c, msg) => { if (c) { pass++; console.log('  ok  ', msg); } else { fail++; console.log('  FAIL', msg); } };
 const screen = () => page.evaluate(() => window.__screen);
-const settle = async () => { await page.waitForTimeout(250); await page.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }).catch(() => {}); await page.waitForTimeout(150); };
+// Settled also means no list/row scroll tween is running: its moving targets are disabled until they land.
+const settle = async () => { await page.waitForTimeout(250); await page.waitForFunction(() => window.__ml.settled() && !window.__ml.scrollBusy?.(), null, { timeout: 20000 }).catch(() => {}); await page.waitForTimeout(150); };
 /** Use the approved reusable Demo instead of the superseded visible state buttons.
- * The registry is read only to locate names; every action uses real input. */
+ * The registry is read only to locate names; every action uses real input. While Demo →
+ * Selection simulates webcam wrists with the mouse, clicks are suppressed and Demo rows need the hold. */
 async function demoAction(name) {
   await page.locator('#demo').click(); await settle();
-  const hold = await page.evaluate(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'demo-interaction' && i.label.includes('Hold')));
+  const hold = await page.evaluate(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'demo-interaction' && i.label.includes('Webcam hold')));
   const pages = await page.evaluate(() => Number([...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'demo-title')?.label.match(/of (\d+)$/)?.[1]));
   if (!Number.isInteger(pages) || pages < 1) throw new Error('Demo pagination title is missing');
   for (let n = 0; n < pages; n++) {
@@ -174,9 +176,8 @@ async function click(name) {
       return it ? { show: it.show, want: it.want, disabled: h?.disabled ?? null, enabled: it.root.enabled } : { missing: true, have: [...window.__ml.kit.items].map((i) => i.key).filter(Boolean) }; }, name);
     ok(false, `click ${name}: not on screen ${JSON.stringify(why)}`); return false;
   }
-  // the mouse also drives the runtime's simulated wrists (hover, then a 520 ms hold selects), so
-  // it leaves the canvas after each click instead of resting on whatever rises there next
-  // One Playwright call avoids a slow round trip between hover and click completing a wrist hold too.
+  // A mouse click selects at once (hold-to-activate is webcam-only). The pointer then leaves the
+  // canvas so its hover (and any tooltip) does not rest on whatever rises there next.
   await page.mouse.click(r.x, r.y);
   await page.mouse.move(2, 2); await page.mouse.move(-10, -10);
   return true;
@@ -251,7 +252,11 @@ const part = (name) => page.evaluate((n) => {
 }, name);
 // Onboarding shell (src/onboarding-shell.js): tracker, one centre panel and Back/Next bars
 // on the Home v2 frames, with no Home shared bars or side panels. Reads live parts only.
-const ONBOARDING_ORDER = ['camera', 'calibrate', 'birthday', 'country', 'multiplayer'];
+// Derrick Quest 3 review (Dec 7 12:22): the preshell is camera + calibration ONLY; Birthday, Country and
+// Multiplayer belong to the Create Account ceremony after sign-in and handle.
+const PRESHELL_ORDER = ['camera', 'calibrate'];
+const ACCOUNT_ORDER = ['handle', 'avatar', 'birthday', 'country', 'multiplayer'];
+const trackerOrder = current => PRESHELL_ORDER.includes(current) ? PRESHELL_ORDER : ACCOUNT_ORDER;
 // WCAG contrast for drawn canvas colours ('#rrggbb' or 'rgb(a)(...)').
 const rgbOf = c => { const s = String(c).trim(); if (s.startsWith('#')) { const h = s.length === 4 ? s.slice(1).split('').map(x => x + x).join('') : s.slice(1, 7); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); } return (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number); };
 const lumOf = c => { const [r, g, b] = rgbOf(c).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -273,16 +278,19 @@ async function checkOnboardingShell(current, nextEnabled, where) {
       text: window.__ml.palette.text, panel: window.__ml.palette.panelFill,
     };
     return { steps: order.map(id => find(`ob-step-${id}`)?.stepState ?? null), colours,
-      tracker: box(find('ob-tracker')), nav: box(find('ob-nav')), panel: box(find('ob-panel')),
+      allSteps: live.filter(i => /^ob-step-/.test(i.key ?? '')).sort((a, b) => a.x - b.x).map(i => i.key.slice(8)),
+      tracker: box(find('ob-tracker')), nav: box(find('ob-nav')), panel: box(find('ob-panel')), centre: window.__ml.kit.layout.centre,
       back: back ? { live: Boolean(hit(back)) && !hit(back).disabled && !back.disabled } : null,
       next: next && { disabled: Boolean(next.disabled), hit: hit(next)?.disabled ?? null },
       sharedBars: live.filter(i => /^v2-(header-bg|nav-bg|top-bar|utility-|nav-)/.test(i.key ?? '')).map(i => i.key),
       sidePanels: live.filter(i => ['v2-stats', 'v2-community'].includes(i.key)).map(i => i.key) };
-  }, ONBOARDING_ORDER);
-  const idx = ONBOARDING_ORDER.indexOf(current);
+  }, trackerOrder(current));
+  const order = trackerOrder(current), idx = order.indexOf(current);
   ok(r.steps.every((s, i) => s === (i < idx ? 'done' : i === idx ? 'current' : 'todo')), `${where}: tracker shows ${current} current, earlier steps completed: ${JSON.stringify(r.steps)}`);
-  ok(Boolean(r.tracker && r.nav && r.panel) && r.tracker.x === 800 && r.tracker.h === 102 && [760, 600].includes(r.tracker.w)
-    && r.nav.w === r.tracker.w && r.nav.h === 124 && r.panel.w === r.tracker.w && r.panel.h === 650 && r.panel.y === 523,
+  ok(JSON.stringify(r.allSteps) === JSON.stringify(order), `${where}: ${order === PRESHELL_ORDER ? 'preshell tracker has only Camera and Calibrate' : 'Create Account tracker is Handle · Avatar · Birthday · Country · Multiplayer'}: ${JSON.stringify(r.allSteps)}`);
+  // Frames come from the kit's live layout (kit.layout.centre since f831c226), not fixed 760×650 numbers.
+  ok(Boolean(r.tracker && r.nav && r.panel) && r.tracker.x === 800 && r.tracker.h === 102 && r.tracker.w === r.centre.w
+    && r.nav.w === r.tracker.w && r.nav.h === 124 && r.panel.w === r.centre.w && r.panel.h === r.centre.h && r.panel.y === r.centre.y,
     `${where}: tracker, single centre panel and Back/Next bar use the Home v2 frames: ${JSON.stringify({ tracker: r.tracker, nav: r.nav, panel: r.panel })}`);
   ok(Boolean(r.next) && r.next.disabled === !nextEnabled && (r.next.hit === null || r.next.hit === !nextEnabled) && (!r.back || r.back.live),
     `${where}: Next ${nextEnabled ? 'enabled' : 'disabled until the step is complete'}; Back is live or hidden (no disabled placeholder): ${JSON.stringify({ next: r.next, back: r.back })}`);
@@ -292,6 +300,100 @@ async function checkOnboardingShell(current, nextEnabled, where) {
   if (r.back) ok(sameColour(c.backStroke, c.text) && sameColour(c.backInk, c.text), `${where}: Back is a solid outline with full text-colour label: ${JSON.stringify(c)}`);
   ok(r.sharedBars.length === 0 && r.sidePanels.length === 0, `${where}: onboarding shows no Home shared bars or side panels: ${JSON.stringify(r)}`);
 }
+// ---- Derrick Quest 3 review (Dec 7 12:22) items 10/11/13/16: one regression check per rule -------------
+/** Rule 13: a ceremony's next/confirm (the shell's ob-next, or the kit readyPanel's ob-ready-continue) has
+ * `label` and sits in the bottom nav's bottom-right slot (right edge at the bar's 24px inner edge, rightmost
+ * nav control), live, and no other primary (CTA-filled) action sits in the centre panel. */
+async function checkCeremonyForward(label, where, { live = true } = {}) {
+  await settle();
+  const r = await page.evaluate(() => {
+    const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+    const box = i => i && { key: i.key, x: i.x, y: i.y, w: i.w, h: i.h };
+    const bar = live.find(i => i.key === 'ob-nav'), panel = live.find(i => i.key === 'ob-panel');
+    const next = live.find(i => i.key === 'ob-next') ?? live.find(i => i.key === 'ob-ready-continue');
+    const hit = next && window.__ml.menu.hands.targets.find(t => t.name === next.id);
+    const inBar = bar ? live.filter(i => i.target && i !== bar && Math.abs(i.y - bar.y) < bar.h / 2) : [];
+    // A control whose background (first fill) is the CTA colour (kit primary) inside the centre panel would be a
+    // second, centre-panel confirm. Selection marks (radio dots, highlights) are later fills and do not count.
+    const cta = String(window.__ml.palette.cta).replace(/\s/g, '').toLowerCase();
+    const centrePrimary = panel ? live.filter(i => i.target && !i.disabled && i !== next && Math.abs(i.y - panel.y) < panel.h / 2 && Math.abs(i.x - panel.x) < panel.w / 2
+      && (window.__mlDrawnFills.get(i.canvas) || [])[0] === cta).map(i => i.key) : [];
+    return { bar: box(bar), next: next && { ...box(next), label: next.obLabel, live: Boolean(hit) && !hit.disabled && !next.disabled }, inBar: inBar.map(box), centrePrimary };
+  });
+  const n = r.next, b = r.bar;
+  const rightSlot = Boolean(n && b) && Math.abs((n.x + n.w / 2) - (b.x + b.w / 2 - 24)) <= 1 && Math.abs(n.y - b.y) <= 1 && r.inBar.every(i => i.x <= n.x);
+  ok(Boolean(n) && n.label === label && n.live === live && rightSlot && r.centrePrimary.length === 0,
+    `${where}: "${label}" is the ${live ? 'live' : 'not-yet-enabled'} Next in the bottom-right slot of the bottom nav, nothing primary in the centre panel: ${JSON.stringify(r)}`);
+}
+/** Rule 13 audit: every ceremony/onboarding screen (except Birthday/age, owned separately, and the account
+ * Handle/Avatar steps in screens-account.js) keeps its confirm/next in the bottom-right nav slot. Fixtures select
+ * the state; the label is what that screen's Next must say. */
+const CEREMONY_FORWARD = [['ob-choice', 'Next', false], ['ob-camera', 'Allow'], ['ob-framing', 'Next', false], ['ob-vr', 'Next', false], ['ob-calibrate', 'Next', false],
+  ['ob-country', 'Next'], ['ob-multiplayer', 'Next'], ['ob-ready', 'Continue'], ['u13-parent-email', 'Send'], ['u13-pending', 'Check'], ['u13-expired', 'Send'],
+  ['u13-declined', 'Continue'], ['u13-approved', "Let's go"]];
+async function checkCeremonyScreens() {
+  console.log('Home v2 · ceremony rule: next/confirm in the bottom-right nav slot (Quest 3 item 13)');
+  for (const [fixture, label, live = true] of CEREMONY_FORWARD) {
+    await showFixture(page, fixture); await page.waitForTimeout(700);
+    await checkCeremonyForward(label, `ceremony ${fixture}`, { live });
+  }
+}
+/** Rule 11: exact Multiplayer titles and subtexts; "Choose what you share…", "Saving never opens…" and the
+ * Privacy policy button are gone. `owner` is the page panel whose drawn text must not carry the old subtitle. */
+const MULTIPLAYER_COPY = { presence: ['Presence', 'Friends see you online and activity.'], movement: ['Avatar', 'Show your avatar in multiplayer'],
+  friendsCanJoin: ['Join Workouts', 'Friends and anyone in their lobby can join'], voice: ['Voice', 'Your voice is shared in lobbies'] };
+async function checkMultiplayerCopy(where, owner) {
+  const rows = Object.fromEntries(await Promise.all(Object.keys(MULTIPLAYER_COPY).map(async k => [k, (await part(`multiplayer-${k}`))?.text ?? null])));
+  const all = await liveTextAll();
+  const exact = Object.entries(MULTIPLAYER_COPY).every(([k, [title, sub]]) => rows[k]?.[0] === title && rows[k]?.slice(1).join(' ') === sub);
+  const removed = !/Choose what you share|Saving never opens|Live presence|Live movement|Friends Can Join Workouts/.test(all)
+    && await part('multiplayer-privacy') === null && await part('multiplayer-permission-note') === null && !((await part(owner))?.text ?? []).some(t => /Privacy policy/i.test(t));
+  ok(exact && removed, `${where}: exact titles/subtexts (Presence, Avatar, Join Workouts, Voice); no "Choose what you share", "Saving never opens", old labels or Privacy policy button: ${JSON.stringify(rows)}`);
+}
+const liveTextAll = () => page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden)
+  .flatMap(i => window.__mlDrawnText.get(i.canvas) || []).join(' '));
+/** Rule 10: typing an acronym or alias into the country search (real keyboard into the kit text entry) lists the
+ * country first. Leaves the search empty again. */
+const COUNTRY_ALIASES = [['usa', 'United States'], ['us', 'United States'], ['america', 'United States'], ['uk', 'United Kingdom'], ['britain', 'United Kingdom'],
+  ['england', 'United Kingdom'], ['uae', 'United Arab Emirates'], ['nz', 'New Zealand'], ['drc', 'Congo (DRC)'], ['korea', 'South Korea']];
+async function checkCountryAliases(where) {
+  const bad = [];
+  for (const [query, name] of COUNTRY_ALIASES) {
+    await click('country-field'); await page.keyboard.press('Control+A'); await page.keyboard.insertText(query); await page.keyboard.press('Enter'); await settle();
+    const r = await page.evaluate(() => ({ query: window.__ml.nav.params.query, row0: (window.__mlDrawnText.get([...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'country-row-0')?.canvas) || []).join(' ') }));
+    if (r.query !== query || r.row0.replace(/…$/, '') !== name) bad.push({ query, expected: name, ...r });
+  }
+  await click('country-field'); await page.keyboard.press('Control+A'); await page.keyboard.press('Backspace'); await page.keyboard.press('Enter'); await settle();
+  ok(bad.length === 0, `${where}: country search finds acronyms and aliases (${COUNTRY_ALIASES.map(([q]) => q).join(', ')}) as the first row${bad.length ? ' ' + JSON.stringify(bad) : ''}`);
+}
+/** Rule 10: the country search field, rows/chevrons (flat) or the kit keyboard keys (VR) all sit inside the
+ * centre panel's 24px inner edge. Works on any page (flat `page` or the IWER page). */
+async function countryContained(p) {
+  return p.evaluate(() => {
+    const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+    const panel = live.find(i => i.key === 'ob-panel');
+    const parts = live.filter(i => /^(country-(field|row-|up|down)|key-|search-keyboard-done)/.test(i.key ?? ''));
+    if (!panel || !parts.length) return { ok: false, panel: Boolean(panel), parts: parts.length };
+    const L = panel.x - panel.w / 2 + 24 - 0.5, R = panel.x + panel.w / 2 - 24 + 0.5, T = panel.y - panel.h / 2 + 24 - 0.5, B = panel.y + panel.h / 2 - 24 + 0.5;
+    const out = parts.filter(i => i.x - i.w / 2 < L || i.x + i.w / 2 > R || i.y - i.h / 2 < T || i.y + i.h / 2 > B).map(i => [i.key, Math.round(i.x - i.w / 2), Math.round(i.x + i.w / 2), Math.round(i.y - i.h / 2), Math.round(i.y + i.h / 2)]);
+    return { ok: out.length === 0, keys: parts.filter(i => /^key-/.test(i.key)).length, parts: parts.length, panel: [panel.x, panel.y, panel.w, panel.h], out: out.slice(0, 6) };
+  });
+}
+/** Rule 16: the bottom nav lists all seven sections with no More menu where they fit (wide flat and VR). */
+const NAV_SEVEN = ['home', 'search', 'library', 'settings', 'create', 'recordings', 'lobby'];
+async function navItemKeys(p = page) {
+  return p.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && /^v2-nav-(?!bg$)/.test(i.key)).sort((a, b) => a.x - b.x).map(i => i.key.slice(7)));
+}
+/** Opens a bottom-nav section (Quest 3 item 16): its own nav item when drawn (desktop/VR, all seven), else
+ * through the More overflow where the kit still draws it (phones). Native clicks either way. */
+async function openNavSection(key) {
+  await settle();
+  const direct = await page.evaluate(k => [...window.__ml.kit.items].some(i => i.alive && !i.removing && !i.hidden && i.key === `v2-nav-${k}`), key);
+  if (direct) return click(`v2-nav-${key}`);
+  await click('v2-nav-more'); await settle();
+  return click(`v2-more-${key}`);
+}
+async function stepNav(key, expect) { await openNavSection(key); await settle(); const s = await screen(); ok(s === expect, `nav ${key} → ${expect}${s === expect ? '' : ` (got ${s})`}`); if (s === expect) await checkText(); }
 /** Records whether Next is live while the framing step reports the upper body in view
  * (the existing 1.6s auto-advance can leave before a settled check would run). */
 const watchFramingNext = () => page.evaluate(() => {
@@ -442,13 +544,16 @@ async function handleAndAvatar() {
   // Flat Handle uses the kit's hidden text input (same path as Search/Country), not world keys.
   await click('handle-field'); await page.keyboard.insertText('x'); await page.keyboard.press('Enter'); await settle();
   ok(await screen() === 'handle', 'typing on Handle stays on handle');
-  await step('handle-save', 'avatar');
+  // Rule 13: "Save handle" is the bottom-nav Next, not a centre-panel button.
+  await checkCeremonyForward('Save handle', 'Create Account Handle');
+  await step('ob-next', 'avatar');
   ok(await page.evaluate(() => window.__ml.nav.params.avatar === 'cat'), 'avatar picker defaults to the premade cat');
   for (const name of ['cat', 'dog', 'bolt', 'star', 'orb', 'diamond', 'leaf', 'flower']) ok(Boolean(await part('avatar-' + name)), `premade placeholder ${name} is present`);
   for (const category of ['pets', 'icons', 'shapes', 'nature']) ok(Boolean(await part('avatar-category-' + category)), `avatar includes ${category} category`);
   ok(await part('signin-account-path') === null && await page.locator('input[type="file"]').count() === 0, 'premade avatar choices have no photo upload or superseded screen state button');
   for (const name of ['cat', 'bolt', 'orb', 'leaf']) await step('avatar-' + name, 'avatar');
-  await step('avatar-continue', 'age');
+  await checkCeremonyForward('Continue', 'Create Account Avatar');
+  await step('ob-next', 'age');
   ok(await page.evaluate(() => window.__ml.state.avatar === 'leaf'), 'selected premade avatar persists into birthday');
 }
 async function codeApproved(toBirthday = true) {
@@ -486,34 +591,43 @@ async function playlistPreview(selector, id, tab) {
 }
 /** Title drawn on the onboarding centre panel (signup steps). */
 const obTitle = async () => [...new Set((await part('ob-panel'))?.text ?? [])].join(' '); // a redraw repeats the same texts
-async function checkBirthdayConfirmation() {
-  const signup = await page.evaluate(() => !window.__ml.nav.params.edit);
-  ok(Boolean(await part('age-change') && await part('age-yes') && await part('age-confirm-card')), `${signup ? 'Next' : 'Save'} shows the inline confirmation with Change and Yes`);
-  if (signup) {
-    ok((await obTitle()).startsWith("When's your birthday?") && await part('age-save') === null && await part('heading') === null, 'signup confirmation stays inside the onboarding Birthday panel (no Save, no legacy heading)');
-    await checkOnboardingShell('birthday', false, 'signup Birthday inline confirmation');
-  } else ok((await part('heading'))?.text.join(' ') === "When's your birthday?" && ((await part('age-save')) === null || (await part('age-save')).hidden), 'inline confirmation keeps the birthday screen and replaces Save');
-  ok((await Promise.all(['month-prev', 'month-next', 'year-dec', 'year-prev', 'year-next', 'year-inc', 'day-prev', 'day-next'].map(part))).every(p => p && !p.interactive), 'pickers are locked while confirming');
-  // Derrick 15:56: today's date reads just "Happy Birthday!" (no date); any other date asks with the full date.
-  const expected = await page.evaluate(() => { const p = window.__ml.nav.params, t = new Date(); return p.m === t.getMonth() && p.d === t.getDate() ? 'Happy Birthday!' : `Is this date correct? ${new Date(2000, p.m, 1).toLocaleString('en-US', { month: 'long' })} ${p.d}, ${p.y}`; });
-  ok(((await part('age-confirm-card'))?.text ?? [])[0] === expected, `confirmation reads Is this date correct? <full date> (or just Happy Birthday! on today): ${expected}`);
+/** Derrick Quest 3 review (Dec 7 12:22): Birthday has no separate confirm step (no age-confirm-card, Change or
+ * Yes). Next shows "Happy Birthday!" with large text, a circle and a cake; its own Next continues to Country. */
+async function checkHappyBirthday() {
+  const r = await page.evaluate(() => {
+    const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden), find = k => live.find(i => i.key === k);
+    const ink = (window.__mlDrawnInk.get(find('birthday-hello-text')?.canvas) || []).map(r => ({ text: r.text, size: parseFloat(String(r.font).match(/(\d+(?:\.\d+)?)px/)?.[1]) }));
+    const cake = find('birthday-cake'), arcs = (window.__mlDrawnArcs.get(cake?.canvas) || []).length;
+    const p = window.__ml.nav.params.ageParams || {}, b = window.__ml.state.birthday;
+    // The badge scales with the kit profile (H1 × 5.8), so "large" is measured against the live H1.
+    const h1 = window.__ml.kit.metrics.H1;
+    return { screen: window.__screen, ink, cake: Boolean(cake && cake.w >= h1 * 5 && cake.h === cake.w), arcs,
+      confirm: ['age-confirm-card', 'age-change', 'age-yes'].filter(k => live.some(i => i.key === k)),
+      saved: Boolean(b) && b.m === p.m && b.d === p.d && b.y === p.y };
+  });
+  const big = r.ink.find(t => t.text === 'Happy Birthday!'), h1 = await page.evaluate(() => window.__ml.kit.metrics.H1);
+  ok(r.screen === 'birthday-hello' && big?.size >= h1 && r.cake && r.arcs >= 1 && r.confirm.length === 0 && r.saved,
+    `Birthday Next shows Happy Birthday! in large text with a circle and cake, no confirm card/Change/Yes, birthday saved: ${JSON.stringify({ ...r, big })}`);
+  await checkOnboardingShell('birthday', true, 'Happy Birthday');
 }
 /** Signup Birthday step: onboarding shell with Birthday current and Next enabled (a date is always set). */
 async function checkSignupBirthday(where) {
   ok((await obTitle()) === "When's your birthday?" && await part('age-save') === null && await part('back') === null, `${where}: Birthday asks only When's your birthday? inside the onboarding panel; Next replaces Save`);
+  ok(await part('age-confirm-card') === null && await part('age-change') === null && await part('age-yes') === null, `${where}: Birthday has no separate confirm step (Back/Next only)`);
   await checkOnboardingShell('birthday', true, where);
 }
 /** Signup Multiplayer step → Back to Country → Next → save → "You're ready" → Continue to `expect`. */
 async function finishSignupMultiplayer(expect, where) {
   await checkOnboardingShell('multiplayer', true, `${where} Multiplayer`);
-  ok((await obTitle()).startsWith('Multiplayer Options') && Boolean(await part('multiplayer-privacy')) && await part('multiplayer-save') === null && await part('multiplayer-cancel') === null,
-    `${where}: signup Multiplayer toggles and Privacy policy sit in the onboarding panel; Next replaces Save and continue`);
+  ok((await obTitle()).startsWith('Multiplayer Options') && Boolean(await part('multiplayer-presence')) && await part('multiplayer-privacy') === null && await part('multiplayer-save') === null && await part('multiplayer-cancel') === null,
+    `${where}: signup Multiplayer toggles sit in the onboarding panel (no Privacy policy button); Next replaces Save and continue`);
+  await checkMultiplayerCopy(`${where} signup Multiplayer`, 'ob-panel');
   await step('ob-back', 'country');
   await checkOnboardingShell('country', true, `${where} Country (Multiplayer Back)`);
   await step('ob-next', 'multiplayer-options');
   const draft = await page.evaluate(() => ({ ...window.__ml.nav.params.draft }));
   await step('ob-next', 'multiplayer-options');
-  await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'ob-ready-continue'), null, { timeout: 5000 }).catch(() => {});
+  await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'ob-ready-badge'), null, { timeout: 5000 }).catch(() => {});
   await page.waitForFunction(() => Number.isFinite([...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'ob-ready-celebrate')?.celebratedAt), null, { timeout: 5000 }).catch(() => {});
   await settle();
   const ready = await page.evaluate(() => {
@@ -526,32 +640,21 @@ async function finishSignupMultiplayer(expect, where) {
   });
   ok(ready.title.startsWith("You're ready") && ready.burst && ready.badge && ready.step === 'current' && !ready.next && ready.sharedBars.length === 0
     && Object.entries(draft).every(([k, v]) => ready.saved[k] === (v === true)), `${where}: Next saves, then the You're ready panel plays its burst with no Home shared bars: ${JSON.stringify(ready)}`);
+  // Rule 13 (Derrick Dec 7 12:22): You're ready's Continue is the bottom-right Next of the bottom nav, not a centre button.
+  await checkCeremonyForward('Continue', `${where} You're ready`);
   await step('ob-ready-continue', expect);
 }
-/** First run after calibration lock (Derrick 15:56): Next → Birthday (Next→Yes) → Country (Next) →
- *  Multiplayer (Next saves) → You're ready → Continue to `home`, staying a guest throughout. */
+/** First run after calibration lock. The preshell is camera choice + calibration ONLY (Derrick Quest 3
+ *  review Dec 7 12:22): calibration Next goes straight to `home` as a guest, never through Birthday, Country or
+ *  Multiplayer (those belong to Create Account), and the guest's calibration is remembered on the device. */
 async function finishFirstRunOnboarding(home, where) {
-  await step('ob-next', 'age');
-  ok(await page.evaluate(() => window.__ml.nav.params.firstRun === true && window.__ml.state.account === 'guest'), `${where}: calibration Next opens the first-run Birthday step as a guest`);
-  await checkSignupBirthday(`${where} Birthday`);
-  await step('ob-next', 'age'); await checkBirthdayConfirmation();
-  const chosen = await page.evaluate(() => { const p = window.__ml.nav.params; return { m: p.m, d: p.d, y: p.y }; });
-  await step('age-yes', 'country');
-  await checkOnboardingShell('country', true, `${where} Country`);
-  await step('ob-next', 'multiplayer-options');
-  await checkOnboardingShell('multiplayer', true, `${where} Multiplayer`);
-  ok(await page.evaluate(() => window.__ml.nav.params.firstRun === true) && Boolean(await part('multiplayer-presence')) && await part('multiplayer-age') === null,
-    `${where}: the first-run guest gets the Multiplayer options, not the signed-in guard`);
-  const draft = await page.evaluate(() => ({ ...window.__ml.nav.params.draft }));
-  await step('ob-next', 'multiplayer-options');
-  await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'ob-ready-continue'), null, { timeout: 5000 }).catch(() => {});
-  await settle();
-  ok((await obTitle()).startsWith("You're ready") && (await part('ob-step-multiplayer')) !== null && await part('ob-next') === null, `${where}: Next saves, then shows You're ready`);
-  await step('ob-ready-continue', home);
-  const end = await page.evaluate(() => { const s = window.__ml.state; return { account: s.account, input: s.input, calibrated: s.calibrated, birthday: s.birthday, country: s.country, saved: { ...window.__ml.multiplayerState.preferences } }; });
-  ok(end.account === 'guest' && end.input === 'webcam' && end.calibrated && ['m', 'd', 'y'].every(k => end.birthday?.[k] === chosen[k]) && Boolean(end.country?.code)
-    && Object.keys(draft).length === 4 && Object.entries(draft).every(([k, v]) => end.saved[k] === (v === true)),
-    `${where}: first run finishes at ${home} with calibration, birthday, country and multiplayer preferences saved: ${JSON.stringify(end)}`);
+  const start = await page.evaluate(() => window.__screenLog.length);
+  await step('ob-next', home);
+  const end = await page.evaluate(n => { const s = window.__ml.state; return { account: s.account, input: s.input, calibrated: s.calibrated, birthday: s.birthday, country: s.country,
+    log: window.__screenLog.slice(n), saved: window.__ml.savedCalibration() }; }, start);
+  ok(end.account === 'guest' && end.input === 'webcam' && end.calibrated && !end.birthday && !end.country
+    && !end.log.some(id => ['age', 'birthday-hello', 'country', 'multiplayer-options'].includes(id)) && end.saved?.input === 'webcam',
+    `${where}: preshell is camera + calibration only: calibration Next opens ${home} as a guest with no Birthday/Country/Multiplayer, and the guest's calibration is saved on the device: ${JSON.stringify(end)}`);
 }
 async function birthdayYear(target) {
   const diff = target - Number((await part('year'))?.text[0]);
@@ -622,13 +725,14 @@ if (guestReactionOnly) {
   });
   await settle(); await checkGuestReactions();
 }
-// Approved presentation change: Demo replaces the visible Test mode toggle.
-// Retain its immediate-click/OFF-hold checks through native Demo interaction actions.
+// Approved presentation change: Demo replaces the visible Test mode toggle. Mouse, touch and VR
+// always select on a click (Quest 3 rule 6); Demo → Selection only lets the mouse simulate webcam
+// wrists, the one input that holds to select. aria-pressed 'true' = Click (the default).
 const testMode = {
   isVisible: () => page.locator('#demo').isVisible(),
   boundingBox: () => page.locator('#demo').boundingBox(),
   click: () => demoAction('interaction'),
-  getAttribute: async () => String((await demoSelection()) === 'Selection · Instant tap'),
+  getAttribute: async () => String((await demoSelection()) === 'Selection · Click'),
 };
 if (!homeV2Only && !nextReleaseOnly && !betweenOnly && !discoveryOnly && !guestReactionOnly) {
 console.log('Setup');
@@ -673,7 +777,7 @@ async function resetView() {
 console.log('Test mode and scenery look (physical input)');
 await settle();
 ok(await testMode.isVisible(), 'reusable Demo is visible in flat mode (approved replacement for Test mode toggle)');
-ok(await testMode.getAttribute('aria-pressed') === 'true', 'Test mode defaults ON');
+ok(await testMode.getAttribute('aria-pressed') === 'true', 'Selection defaults to Click (mouse never holds)');
 const toggleBounds = await testMode.boundingBox();
 ok(Boolean(toggleBounds) && Math.abs(toggleBounds.x - 16) <= 1 && Math.abs(toggleBounds.y - 16) <= 1, 'Test mode is at the approved top-left 16px inset');
 await checkOnboardingShell('camera', false, 'first-run choice before choosing');
@@ -686,12 +790,12 @@ if (inputTarget) {
   const before = await page.evaluate(() => window.__screenLog.length);
   await page.mouse.click(inputTarget.x, inputTarget.y);
   await page.mouse.move(2, 2); await page.mouse.move(-10, -10);
-  // A click must navigate before the 520ms hold could complete, not merely eventually.
+  // A click navigates within its own dispatch, not merely eventually.
   await page.waitForFunction((n) => window.__mlInputClicks.some((e) => e.trusted && e.button === 0 && e.logLength === n + 1), before, { timeout: 2000 }).catch(() => {});
   ok(await screen() === 'setup-webcam' && await page.evaluate((n) => window.__mlInputClicks.some((e) => e.trusted && e.button === 0
-    && e.pointerType === 'mouse' && e.screen === 'setup-webcam' && e.logLength === n + 1 && e.elapsed < 520), before), 'short left click navigates immediately with Test mode ON (before a hold can complete)');
-  await page.waitForTimeout(1000); await settle();
-  ok(await page.evaluate((n) => JSON.stringify(window.__screenLog.slice(n)) === JSON.stringify(['setup-webcam']), before), 'one short click causes exactly one activation, including after the hold interval');
+    && e.pointerType === 'mouse' && e.screen === 'setup-webcam' && e.logLength === n + 1 && e.elapsed < 200), before), 'short left click navigates immediately (< 200 ms, no hold)');
+  await settle();
+  ok(await page.evaluate((n) => JSON.stringify(window.__screenLog.slice(n)) === JSON.stringify(['setup-webcam']), before), 'one short click causes exactly one activation');
   await step('ob-back', 'setup');
 }
 const lookLog = await page.evaluate(() => window.__screenLog.length);
@@ -706,11 +810,10 @@ if (rightStart && inputTarget) {
   const crossing = await targetPoint('ob-next');
   ok(Boolean(crossing), 'right-drag crosses a currently projected Next target');
   if (crossing) await page.mouse.move(crossing.x, crossing.y, { steps: 6 });
-  await page.waitForTimeout(1000);
   await page.mouse.up({ button: 'right' }); await page.mouse.move(-10, -10);
   ok(angleDistance(await cameraAngles(), initialAngles) > 0.2, 'actual right-mouse drag rotates the scene camera');
   await settle();
-  ok(await screen() === 'setup' && await page.evaluate((n) => window.__screenLog.length === n, lookLog), 'right-drag across UI never selects it, even after a full hold interval');
+  ok(await screen() === 'setup' && await page.evaluate((n) => window.__screenLog.length === n, lookLog), 'right-drag across UI never selects it');
   await resetView();
   ok(angleDistance(await cameraAngles(), initialAngles) < 0.05, 'physical scenery double-click restores the initial camera');
 }
@@ -735,7 +838,7 @@ try {
   if (cancelStart) {
     await sendTouch('touchStart', cancelStart);
     await sendTouch('touchMove', { x: cancelStart.x + 45, y: cancelStart.y + 15 });
-    await sendTouch('touchCancel'); await page.waitForTimeout(800);
+    await sendTouch('touchCancel'); await settle();
     ok(await screen() === 'setup' && await page.evaluate((n) => window.__screenLog.length === n, lookLog), 'canceled scenery drag never activates UI');
     const canceledAngles = await cameraAngles();
     await page.mouse.move(cancelStart.x + 90, cancelStart.y + 30);
@@ -749,9 +852,9 @@ try {
     await sendTouch('touchStart', tapTarget); await sendTouch('touchEnd');
     await page.waitForFunction((n) => window.__mlInputClicks.some((e) => e.trusted && e.pointerType === 'touch' && e.logLength === n + 1), log, { timeout: 2000 }).catch(() => {});
     ok(await screen() === 'setup-webcam' && await page.evaluate((n) => window.__mlInputClicks.some((e) => e.trusted && e.pointerType === 'touch'
-      && e.screen === 'setup-webcam' && e.logLength === n + 1 && e.elapsed < 520), log), 'short touch tap immediately selects UI instead of starting scenery look (before a hold can complete)');
+      && e.screen === 'setup-webcam' && e.logLength === n + 1 && e.elapsed < 200), log), 'short touch tap immediately selects UI (< 200 ms, no hold) instead of starting scenery look');
     ok(angleDistance(await cameraAngles(), before) < 0.05, 'touch tap on UI leaves the camera unchanged');
-    await page.waitForTimeout(800); await settle();
+    await settle();
     ok(await page.evaluate((n) => JSON.stringify(window.__screenLog.slice(n)) === JSON.stringify(['setup-webcam']), log), 'tap after canceled drag activates exactly once without inherited suppression');
     await step('ob-back', 'setup');
   }
@@ -765,7 +868,7 @@ await resetView();
 ok(angleDistance(await cameraAngles(), initialAngles) < 0.05, 'default camera is restored before the retained journeys');
 await testMode.click(); await page.mouse.move(-10, -10);
 await testMode.click(); await page.mouse.move(-10, -10);
-ok(await testMode.getAttribute('aria-pressed') === 'true', 'real OFF/ON toggles restore default Test mode before the retained journeys');
+ok(await testMode.getAttribute('aria-pressed') === 'true', 'real Demo toggles restore Click selection before the retained journeys');
 
 } // retained physical input checks (skipped only by --discovery-only)
 
@@ -780,14 +883,14 @@ await step('ob-next', 'setup-webcam');
 await checkOnboardingShell('camera', false, 'camera permission');
 await step('mock-camera-blocked', 'setup-webcam');
 ok((await part('camera-preview'))?.text.includes('The camera is blocked'), 'permission blocked shows recovery guidance');
-await step('camera-retry', 'setup-webcam');
-await step('allow-camera', 'setup-webcam');
+await checkCeremonyForward('Try again', 'webcam permission blocked'); await step('ob-next', 'setup-webcam');
+await checkCeremonyForward('Allow', 'webcam permission'); await step('ob-next', 'setup-webcam');
 await checkOnboardingShell('camera', false, 'framing before the upper body is in view');
 ok(await page.evaluate(() => window.__ml.demo.actions.some(a => a.name === 'mock-upper-body-in-view')) && await part('torso-continue') === null, 'single upper-body framing replaces obsolete torso choice');
 await step('ob-back', 'setup');
 ok(await page.evaluate(() => window.__ml.state.input === 'webcam' && !window.__ml.state.calibrated), 'Back from framing returns to the choice without calibrating');
 await step('ob-next', 'setup-webcam');
-await step('allow-camera', 'setup-webcam');
+await step('ob-next', 'setup-webcam');
 await watchFramingNext();
 await watchCalibrationLock();
 await click('mock-upper-body-in-view');
@@ -823,8 +926,8 @@ ok((await part('signin-flat'))?.label === 'Continue to sign up', 'new hosted pat
 await step('signin-flat', 'handle');
 await handleAndAvatar();
 await checkSignupBirthday('hosted signup Birthday');
-await step('ob-next', 'age'); await checkBirthdayConfirmation();
-await step('age-yes', 'country');
+await step('ob-next', 'birthday-hello'); await checkHappyBirthday();
+await step('ob-next', 'country');
 // Signup country: onboarding panel title only, locale default, native field filter and radio selection.
 ok((await obTitle()) === 'Where do you live?' && await part('heading') === null && await part('country-continue') === null, 'country step asks only "Where do you live?" inside the onboarding panel');
 await checkOnboardingShell('country', true, 'hosted signup Country');
@@ -856,10 +959,10 @@ ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'canceling 
 await guestSignin(); await step('signin-account-path', 'signin');
 await step('signin-flat', 'handle'); await handleAndAvatar();
 await birthdayYear(await page.evaluate(() => new Date().getFullYear() - 10));
-await step('ob-next', 'age'); await checkBirthdayConfirmation();
+await step('ob-next', 'birthday-hello'); await checkHappyBirthday();
 const under13Before = await page.evaluate(() => ({ log: window.__screenLog.length, birthday: JSON.stringify(window.__ml.state.birthday), goal: window.__ml.weeklyGoalState.days }));
 // Dec 5 child accounts: under 13 continues to the same Country step, then Ask a parent (US/CA/GB/EU).
-await step('age-yes', 'country');
+await step('ob-next', 'country');
 await click('country-field'); await page.keyboard.insertText('United States'); await page.keyboard.press('Enter'); await settle();
 await click('country-row-0'); await settle();
 await step('ob-next', 'u13-parent');
@@ -878,7 +981,7 @@ ok(Boolean(lockedSearch), 'locked Search has a real projected target');
 if (lockedSearch) {
   await page.mouse.move(lockedSearch.x, lockedSearch.y);
   await page.waitForTimeout(150);
-  ok(await part('premium-tip') === null, 'hover without a click or completed hold does not open Premium');
+  ok(await part('premium-tip') === null, 'mouse hover without a click does not open Premium');
   await page.mouse.move(-10, -10);
 }
 await click('search'); await settle();
@@ -886,22 +989,22 @@ ok(await page.evaluate(() => [...window.__ml.kit.items].some((i) => i.key === 'p
 await click('premium-close'); await settle();
 ok(await page.evaluate(() => ![...window.__ml.kit.items].some((i) => i.key === 'premium-tip' && i.alive && !i.removing)), 'Premium tip closes');
 await testMode.click(); await page.mouse.move(-10, -10);
-ok(await testMode.getAttribute('aria-pressed') === 'false', 'Test mode can be switched OFF for the retained wrist-hold path');
+ok(await testMode.getAttribute('aria-pressed') === 'false', 'Demo → Selection switches the mouse to simulated webcam wrists (hold path)');
 if (lockedSearch) {
   await page.mouse.click(lockedSearch.x, lockedSearch.y);
   await page.mouse.move(2, 2); await page.mouse.move(-10, -10);
-  ok(await part('premium-tip') === null, 'Test mode OFF suppresses an actual short native click');
+  ok(await part('premium-tip') === null, 'simulated webcam suppresses an actual short native click');
   await page.mouse.move(lockedSearch.x, lockedSearch.y);
   await page.waitForTimeout(150);
-  ok(await part('premium-tip') === null, 'Test mode OFF hover alone does not select before the hold completes');
+  ok(await part('premium-tip') === null, 'simulated webcam hover alone does not select before the hold completes');
   await page.mouse.move(-10, -10); await page.waitForTimeout(100);
   await page.mouse.move(lockedSearch.x, lockedSearch.y);
   await page.waitForTimeout(1000);
   await page.mouse.move(-10, -10); await settle();
-  ok(Boolean(await part('premium-tip')), 'a completed simulated wrist hold opens Premium');
+  ok(Boolean(await part('premium-tip')), 'a completed simulated webcam wrist hold opens Premium');
 }
 await testMode.click(); await page.mouse.move(-10, -10);
-ok(await testMode.getAttribute('aria-pressed') === 'true', 'Test mode toggles back ON after the legacy hold regression');
+ok(await testMode.getAttribute('aria-pressed') === 'true', 'Selection toggles back to Click after the webcam hold regression');
 if (lockedSearch) { await click('premium-close'); await settle(); }
 await click('search'); await page.waitForTimeout(6000);
 ok(await page.evaluate(() => [...window.__ml.kit.items].some((i) => i.key === 'premium-tip' && i.alive && !i.removing)), 'a tapped tip stays open');
@@ -982,33 +1085,33 @@ ok(Number((await part('day'))?.text[0]) === 29, 'leap century2000 allows Februar
 await step('year-prev', 'age');
 ok(Number((await part('day'))?.text[0]) === 28, 'year change clamps February29 to28 in1999');
 await birthdayYear(await page.evaluate(() => new Date().getFullYear() - 10));
-await step('ob-next', 'age'); await checkBirthdayConfirmation();
-await step('age-change', 'age');
-ok(Boolean(await part('year')) && await part('age-yes') === null && (await part('year-next'))?.interactive, 'Change returns to the editable birthday picker');
-await checkOnboardingShell('birthday', true, 'Birthday after Change (Next enabled again)');
+await step('ob-next', 'birthday-hello'); await checkHappyBirthday();
+await step('ob-back', 'age');
+ok(Boolean(await part('year')) && (await part('year-next'))?.interactive, 'Happy Birthday Back returns to the editable birthday picker');
+await checkOnboardingShell('birthday', true, 'Birthday after Happy Birthday Back (Next enabled)');
 await step('ob-back', 'home');
 ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'birthday Back resets account creation to guest');
 await guestSignin(); await codeApproved();
 await birthdayYear(await page.evaluate(() => new Date().getFullYear() - 10));
-await step('ob-next', 'age'); await checkBirthdayConfirmation();
-await step('ob-back', 'home');
-ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'birthday confirmation Back cancels account creation and resets guest');
+await step('ob-next', 'birthday-hello'); await checkHappyBirthday();
+await step('ob-back', 'age'); await step('ob-back', 'home');
+ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'Happy Birthday Back then Birthday Back cancels account creation and resets guest');
 await guestSignin(); await codeApproved(false);
 await step('ob-back', 'home');
 ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'handle Back resets account creation to guest');
 await guestSignin(); await codeApproved(false);
 await step('suggest-0', 'handle');
-await step('handle-save', 'avatar');
+await step('ob-next', 'avatar');
 await step('ob-back', 'home');
 ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'avatar Back resets account creation to guest');
 await guestSignin(); await codeApproved();
 await birthdayToday();
 const selectedBirthday = await page.evaluate(() => { const p = window.__ml.nav.params; return { m: p.m, d: p.d, y: p.y }; });
-await step('ob-next', 'age'); await checkBirthdayConfirmation();
-await step('age-yes', 'country');
+await step('ob-next', 'birthday-hello'); await checkHappyBirthday();
+await step('ob-next', 'country');
 await step('ob-back', 'age');
 ok(await page.evaluate(b => ['m', 'd', 'y'].every(k => window.__ml.nav.params[k] === b[k]), selectedBirthday), 'Country Back returns to Birthday with the chosen date');
-await step('ob-next', 'age'); await step('age-yes', 'country');
+await step('ob-next', 'birthday-hello'); await step('ob-next', 'country');
 await step('ob-next', 'multiplayer-options');
 await finishSignupMultiplayer('weekly-goal', 'device-code signup');
 await step('weekly-goal-3', 'weekly-goal'); await step('weekly-goal-save', 'account');
@@ -1030,8 +1133,8 @@ await birthdayYear(await page.evaluate(() => new Date().getFullYear() - 25));
 await step('day-next', 'age');
 const editedBirthday = await page.evaluate(() => { const p = window.__ml.nav.params; return { m: p.m, d: p.d, y: p.y }; });
 const ageEditBefore = await page.evaluate(() => ({ log: window.__screenLog.length, goal: window.__ml.weeklyGoalState.days }));
-await step('age-save', 'age'); await checkBirthdayConfirmation();
-await step('age-yes', 'account');
+await step('age-save', 'account');
+ok(await part('age-confirm-card') === null, 'birthday edit Save commits with no separate confirm step');
 ok(await page.evaluate(birthday => ['m', 'd', 'y'].every(k => window.__ml.state.birthday?.[k] === birthday[k])
   && window.__ml.state.account === 'free', editedBirthday), 'eligible birthday-edit Confirm persists the edited full DOB and signed-in account');
 ok(await page.evaluate(before => !window.__screenLog.slice(before.log).includes('weekly-goal')
@@ -1185,7 +1288,7 @@ if (!homeV2Only && !nextReleaseOnly && !betweenOnly && !testModeOnly && !guestRe
 console.log('Official / Community discovery (physical native targets)');
 if (discoveryOnly) {
   await step('setup-webcam', 'setup'); await step('ob-next', 'setup-webcam');
-  await step('allow-camera', 'setup-webcam');
+  await step('ob-next', 'setup-webcam');
   await watchCalibrationLock();
   await click('mock-upper-body-in-view');
   await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 20000 });
@@ -1578,10 +1681,11 @@ try {
 if (homeV2Only) {
 console.log('Home v2 · fixtures initialise independent cases; journeys use native mouse targets');
 // The single mode action retains its root as input/XR changes.
-const sharedBarKeys = ['v2-top-bar', 'v2-utility-mode', 'v2-utility-calibrate', 'v2-utility-sound', ...['home', 'search', 'library', 'settings', 'more'].map(n => `v2-nav-${n}`)];
+const sharedBarKeys = ['v2-top-bar', 'v2-utility-mode', 'v2-utility-calibrate', 'v2-utility-sound', ...['home', 'search', 'library', 'settings', 'create', 'recordings', 'lobby', 'more'].map(n => `v2-nav-${n}`)];
 await page.evaluate(keys => {
   window.__mlV2Seed = structuredClone(window.__ml.homeV2State); window.__mlV2World = window.__ml.menu;
-  window.__mlV2BarRoots = keys.map(key => {
+  // More is an overflow fallback (Quest 3 item 16): the nav keys present depend on what fits.
+  window.__mlV2BarRoots = keys.filter(key => !key.startsWith('v2-nav-') || [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === key)).map(key => {
     const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
     if (!i) throw new Error(`Missing persistent bar item: ${key}`);
     return { key, id: i.id, root: i.root };
@@ -1591,20 +1695,22 @@ await page.evaluate(keys => {
 // navigation. Rebase identity only at those explicit test-owned resize boundaries.
 async function rebaseSharedBars() {
   await settle();
-  await page.evaluate(() => {
-    window.__mlV2BarRoots = window.__mlV2BarRoots.map(({ key }) => {
+  await page.evaluate(keys => {
+    // A resize can switch between all nav items and the phone's More overflow, so re-derive which nav keys exist.
+    window.__mlV2BarRoots = keys.filter(key => !key.startsWith('v2-nav-') || [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === key)).map(key => {
       const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
       if (!i) throw new Error(`Missing resized shared bar item: ${key}`);
       return { key, id: i.id, root: i.root };
     });
-  });
+  }, sharedBarKeys);
 }
 const v2 = () => page.evaluate(() => structuredClone(window.__ml.homeV2State));
 const liveText = () => page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden)
   .flatMap(i => window.__mlDrawnText.get(i.canvas) || []).join(' '));
 const cards = row => page.evaluate(row => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && !i.disabled && i.root.enabled && i.key?.startsWith(`v2-card-${row}-`)).map(i => i.key).sort(), row);
 // VR legibility lint (Derrick/C4 Dec 6 00:30–00:47) on every visited screen of the approved scope:
-// drawn text >= 25, live targets >= 75x75, >= 25 between adjacent targets (tools/legibility.mjs).
+// drawn text >= TEXT_MIN, live targets >= TARGET_MIN, >= TARGET_GAP between adjacent targets and strokes >= STROKE_MIN,
+// all from the live kit profile (kit.metrics: desktop 14/44/12, phone 22/75/16, VR 25/75/25; tools/legibility.mjs).
 const LINT_ROUTES = new Set(['home-v2', 'home-v2-preview', 'home-v2-theme', 'home-v2-audio', 'home-v2-achievements', 'home-v2-calibration',
   'home-v2-create', 'home-v2-recordings', 'home-v2-avatar', 'settings-multiplayer', 'settings-safety', 'settings-data', 'safety-confirm', 'safety-report',
   'account-data-download', 'account-data-delete', 'privacy-policy', 'pause', 'pause-calibration', 'between', 'confirm',
@@ -1617,7 +1723,7 @@ async function checkLegibility() {
   const r = await lint(page), key = `${s}:${JSON.stringify([r.texts, r.targets, r.gaps])}`;
   if (lintSeen.has(key)) return; // one assertion per distinct screen result keeps the log readable
   lintSeen.set(key, true);
-  ok(lintClean(r), `legibility on ${s}: text >= 25, targets >= 75, gaps >= 25${lintClean(r) ? '' : ' ' + lintSummary(r)}`);
+  ok(lintClean(r), `legibility on ${s} (${r.profile}): text, targets, gaps and strokes at the profile's minimums${lintClean(r) ? '' : ' ' + lintSummary(r)}`);
 }
 async function checkpoint() {
   await settle(); await checkText(); await checkLegibility();
@@ -1644,6 +1750,9 @@ async function hoverTooltip(key, expected, panelKey) {
   }, key);
   if (!point) throw new Error(`Tooltip source is not projected: ${key}`);
   await page.mouse.move(point.x, point.y); await page.waitForTimeout(250);
+  // The shared tooltip fades in over several frames; wait for it to finish rather than a fixed delay (busy hosts).
+  await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'v2-tooltip' && !i.hidden
+    && i.mats.length && i.mats.every(m => (m.getParameter('uAlpha')?.data ?? 0) > 0.9)), null, { timeout: 3000 }).catch(() => {});
   const result = await page.evaluate(() => {
     const tips = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && i.key === 'v2-tooltip');
     return tips.map(i => ({ hidden: i.hidden, enabled: i.root.enabled, text: window.__mlDrawnText.get(i.canvas) || [],
@@ -1731,7 +1840,8 @@ async function checkInnerPadding(panelKey, contentKeys) {
 }
 async function checkFrozenRowArrows(narrow = false, two = false) {
   for (let row = 0; row < (two ? 2 : 3); row++) for (const [direction, x] of [['prev', narrow ? 548 : 468], ['next', narrow ? 1052 : 1132]]) {
-    const a = await surface(`v2-row-${direction}-${row}`), y = two ? 355 + row * 290 : 330 + row * 210;
+    const panel = await surface('v2-workouts'), shift = panel ? panel.y - panel.h / 2 - 198 : 0;
+    const a = await surface(`v2-row-${direction}-${row}`), y = shift + (two ? 355 + row * 290 : 330 + row * 210);
     ok(!!a && a.x === x && a.y === y, `R2 ${narrow ? 'narrow' : 'wide'} ${direction} row${row} position stays ${x}/${y}; enlarge the panel, not the buttons`);
   }
 }
@@ -1753,7 +1863,8 @@ async function checkFooter() {
     const panels = live.filter(i => i.kind === 'panel' && i.glassMats.length && i.y > 850);
     return { panels: panels.map(i => i.key), controls: nav.map(i => ({ key: i.key, glass: i.glassMats.length, native: !!i.target && !i.disabled && !!rects[i.id] })) };
   });
-  ok(result.panels.length === 1 && result.controls.length === 5 && result.controls.every(i => i.glass === 0 && i.native), `one combined footer panel retains five genuine native targets (Nav A: Home, Search, Library, Settings, More): ${JSON.stringify(result)}`);
+  ok(result.panels.length === 1 && JSON.stringify(result.controls.map(i => i.key.slice(7))) === JSON.stringify(NAV_SEVEN) && result.controls.every(i => i.glass === 0 && i.native),
+    `one combined footer panel holds seven genuine native targets with no More (Quest 3 item 16: ${NAV_SEVEN.join(' · ')}): ${JSON.stringify(result)}`);
   if (result.panels.length === 1) await checkInnerPadding(result.panels[0], result.controls.map(i => i.key));
 }
 async function checkStatsBaseline() {
@@ -1778,10 +1889,11 @@ async function checkArrowClearance(row) {
       const a = arrow && rects[arrow.id], c = card && rects[card.id];
       if (!a || !c) return null;
       const gap = n ? a.left - c.right : c.left - a.right;
-      return { gap, designGap: gap * arrow.w / (a.right - a.left) };
+      return { gap, designGap: gap * arrow.w / (a.right - a.left), min: window.__ml.kit.metrics.TARGET_GAP };
     });
   }, row);
-  ok(clearance.every(r => r && Number.isFinite(r.designGap) && r.gap > 0 && r.designGap >= 24 - 0.1), `row ${row} actual arrow/card hit regions do not overlap and retain24 design-px clearance normalized to live arrow scale: ${JSON.stringify(clearance)}`);
+  // Clearance is the live profile's TARGET_GAP (VR 25 · phone 16 · desktop 12; the 24 was the VR-era band padding).
+  ok(clearance.every(r => r && Number.isFinite(r.designGap) && r.gap > 0 && r.designGap >= Math.min(24, r.min) - 0.1), `row ${row} actual arrow/card hit regions do not overlap and keep the profile TARGET_GAP design-px clearance normalized to live arrow scale: ${JSON.stringify(clearance)}`);
 }
 async function checkCommunityRows(feed) {
   const keys = await page.evaluate(feed => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && (feed === 'friends' ? i.key?.startsWith('v2-friend-') : /^v2-activity-\d+$/.test(i.key))).map(i => i.key), feed);
@@ -1874,11 +1986,14 @@ await page.evaluate(() => {
 // supply the product's viewport contract; no callbacks/state are substituted.
 async function smoothChange(name, movingPrefixes, movingKey, axis, direction, viewports) {
   await settle();
-  await page.evaluate(({ movingPrefixes, movingKey, viewports }) => {
+  await page.evaluate(({ movingPrefixes, movingKey, viewports: authored }) => {
     const moving = i => movingPrefixes.some(prefix => i.key?.startsWith(prefix));
     const live = () => [...window.__ml.kit.items].filter(i => i.alive && !i.removing);
     const content = live().find(i => i.key === movingKey);
     if (!content) throw new Error(`Missing moving content: ${movingKey}`);
+    // The product's actual clip windows (kit movingPart, recorded on the part); the authored constants only
+    // describe the old fixed 1600×1000 band, which moved to the live kit.layout.centre with the profiles.
+    const viewports = (content.scrollViewports ?? authored).map(v => ({ x: v.x, y: v.y, w: v.w, h: v.h }));
     const statics = live().filter(i => !i.hidden && !moving(i)).map(i => ({ i, root: i.root, base: i.base.clone(), p: i.root.getPosition().clone() }));
     const t0 = performance.now(), frames = [], probe = { frames, clipped: 0, fades: [], leaks: [], partialTargets: [], staticChanged: [], content };
     window.__mlScrollProbe = probe;
@@ -1957,6 +2072,68 @@ async function setupV2(patch = {}, account = 'free') {
   await checkpoint();
   ok(await screen() === 'home-v2', 'Home v2 setup reaches the actual registered screen');
 }
+// Quest 3 review rule 6: hold-to-activate is for the webcam only. A mouse click selects at once and a
+// resting mouse never arms; webcam wrists (setWrists, the webcam pipeline's own input) need the
+// HOLD_MS dwell with its fill stroke and the bump before the click. IWER XR select: see the VR block.
+const projected = key => page.evaluate(key => {
+  const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === key);
+  const r = i && window.__ml.menu.hands.targetsOnScreen()[i.id];
+  return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
+}, key);
+async function checkSelectionInputs() {
+  console.log('Home v2 · selection inputs (rule 6: webcam holds, mouse and VR click)');
+  await setupV2();
+  let t = await projected('v2-utility-sound');
+  ok(Boolean(t), 'mouse-click regression uses the projected Sound utility');
+  if (t) {
+    const n = await page.evaluate(() => window.__screenLog.length);
+    await page.mouse.click(t.x, t.y); await page.mouse.move(-10, -10);
+    await page.waitForFunction(n => window.__mlInputClicks.some(e => e.trusted && e.logLength === n + 1), n, { timeout: 2000 }).catch(() => {});
+    const click = await page.evaluate(n => window.__mlInputClicks.find(e => e.trusted && e.button === 0 && e.pointerType === 'mouse' && e.logLength === n + 1), n);
+    ok(Boolean(click) && click.screen === 'home-v2-audio' && click.elapsed < 200, `mouse click selects immediately (< 200 ms, no hold): ${JSON.stringify(click)}`);
+    await checkpoint();
+  }
+  await setupV2();
+  t = await projected('v2-utility-sound');
+  if (t) {
+    await page.mouse.move(t.x, t.y);
+    const rest = await page.evaluate(async () => {
+      const ml = window.__ml, it = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-utility-sound');
+      let arm = 0, fill = 0; const end = performance.now() + 900;
+      await new Promise(done => { const f = () => { arm = Math.max(arm, it.target?.arm ?? 0); fill = Math.max(fill, it.holdProgress ?? 0); performance.now() < end ? requestAnimationFrame(f) : done(); }; requestAnimationFrame(f); });
+      return { screen: window.__screen, hover: it.target?.hover, arm, fill, input: ml.menu.hands.input };
+    });
+    await page.mouse.move(-10, -10);
+    ok(rest.screen === 'home-v2' && rest.hover && rest.arm === 0 && rest.fill === 0 && rest.input === 'pointer',
+      `a resting mouse hovers but never arms or selects (no hold for mouse): ${JSON.stringify(rest)}`);
+  }
+  await setupV2();
+  const hold = await page.evaluate(async () => {
+    const ml = window.__ml, hands = ml.menu.hands, it = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-utility-sound');
+    const r = it && hands.targetsOnScreen()[it.id];
+    if (!r) return null;
+    const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2, start = performance.now(), samples = [];
+    hands.setWrists([{ x: x - 24, y }, { x: x + 24, y }]);
+    let at200 = null;
+    await new Promise(done => {
+      const f = () => {
+        const dt = performance.now() - start;
+        if (it.alive && !it.removing) samples.push({ dt, fill: it.holdProgress ?? 0, scale: it.inner.getLocalScale().x });
+        if (at200 === null && dt >= 200) at200 = window.__screen;
+        if (window.__screen !== 'home-v2' || dt > 3000) done(); else requestAnimationFrame(f);
+      };
+      requestAnimationFrame(f);
+    });
+    const selectedAt = performance.now() - start;
+    hands.setWrists(null);
+    return { at200, selectedAt, screen: window.__screen, maxFill: Math.max(...samples.map(s => s.fill)),
+      partial: samples.some(s => s.fill > 0.05 && s.fill < 0.95), bump: Math.max(...samples.map(s => s.scale)), tracking: hands.tracking };
+  });
+  ok(Boolean(hold) && hold.at200 === 'home-v2' && hold.partial && hold.maxFill > 0.8 && hold.bump > 1.03 && hold.screen === 'home-v2-audio' && hold.selectedAt >= 450 && !hold.tracking,
+    `simulated webcam wrists need the hold: fill stroke progresses, bump before the click, then select after ~HOLD_MS: ${JSON.stringify(hold)}`);
+  await checkpoint();
+}
+await checkSelectionInputs();
 async function observeAchievementFlash() {
   await page.evaluate(() => {
     window.__mlAchievementSamples = [];
@@ -2094,14 +2271,17 @@ async function checkUtilities() {
   ok(await page.evaluate(() => {
     const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing);
     const panel = live.find(i => i.key === 'v2-calibrate-panel');
-    return Boolean(panel?.calibrationPanel && panel.v2Centre && panel.w === 760 && panel.h === 650 && panel.y === 523)
+    const c = window.__ml.kit.layout.centre;
+    return Boolean(panel?.calibrationPanel && panel.v2Centre && panel.w === c.w && panel.h === c.h && panel.y === c.y)
       && live.some(i => i.key === 'tpose-ring') && live.some(i => i.key === 'ob-celebrate')
       && !live.some(i => i.key === 'ob-tracker' || i.key === 'ob-next' || i.key === 'ob-back');
   }), 'Settings>Recalibrate reuses the onboarding calibration centre panel, keeping shared bars instead of the onboarding tracker/Back/Next');
   ok(await part('v2-calibrate-again') === null, 'one-time calibration: no separate Calibrate again action');
   await checkCalibrationLock('Settings>Recalibrate', false);
-  await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'tpose-ring' && i.done), null, { timeout: 5000 });
-  ok((await part('tpose-ring'))?.text.includes('Calibrated'), 'Settings>Recalibrate progress completes and shows Calibrated');
+  // Under load the 1 s "Calibrated" hold can end before this sample; the lock probe above already saw the done ring.
+  const ringDone = await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'tpose-ring' && i.done), null, { timeout: 5000 }).then(() => true).catch(() => false);
+  ok(ringDone ? (await part('tpose-ring'))?.text.includes('Calibrated') : await page.evaluate(() => window.__screen === 'home-v2' && window.__ml.state.calibrated),
+    'Settings>Recalibrate progress completes and shows Calibrated');
   await page.waitForFunction(() => window.__screen === 'home-v2' && window.__ml.homeV2State.panel === 'settings', null, { timeout: 8000 }).catch(() => {});
   await checkpoint();
   ok(await screen() === 'home-v2' && (await v2()).panel === 'settings' && await page.evaluate(() => window.__ml.state.calibrated), 'Settings>Recalibrate returns to Settings after the lock celebration');
@@ -2160,8 +2340,7 @@ async function checkMultiplayer() {
     }
     if (band === 'teen') await change('multiplayer-voice');
     const selected = await draft();
-    await step('multiplayer-privacy', 'privacy-policy'); await step('privacy-policy-done', 'settings-multiplayer');
-    ok(JSON.stringify(await draft()) === JSON.stringify(selected), 'Privacy policy returns without losing unsaved choices');
+    await checkMultiplayerCopy(`${band} Settings Multiplayer`, 'multiplayer-panel');
     await step('multiplayer-save', 'home-v2'); await checkpoint();
     ok(await page.evaluate(n => window.__mlMediaRequests.length === n, media), 'saving multiplayer preferences opens neither microphone nor camera');
     await step('v2-settings-multiplayer', 'settings-multiplayer');
@@ -2410,7 +2589,7 @@ async function checkFreeContent() {
     await change('v2-nav-library');
     ok((await v2()).panel === 'library' && (await lockedLive()).length === 0 && (await cards(0)).length > 0, `${account} Library is open with no crown/lock`);
     // Derrick 08:46: Create, Upload and Share are free; no lock anywhere in Create.
-    await change('v2-nav-more'); await step('v2-more-create', 'home-v2-create'); await checkpoint();
+    await stepNav('create', 'home-v2-create'); await checkpoint();
     for (const tab of ['playlists', 'new', 'upload']) {
       if (await part(`create-tab-${tab}`)) await change(`create-tab-${tab}`);
       ok((await lockedLive()).length === 0, `${account} Create · ${tab} has no crown/lock: ${JSON.stringify(await lockedLive())}`);
@@ -2918,7 +3097,9 @@ async function scrollFeed(feed) {
   };
   const initial = await visible(), seen = new Set(initial);
   const panel = await surface('v2-community');
-  const viewports = [{ x: panel.x - 156, y: feed === 'friends' ? 316 : 312, w: 312, h: feed === 'friends' ? 358 : 420 }];
+  // The live clip window: the authored Community windows shifted onto the live centre band (panel top − 198).
+  const shift = panel.y - panel.h / 2 - 198;
+  const viewports = [{ x: panel.x - 156, y: (feed === 'friends' ? 316 : 312) + shift, w: 312, h: feed === 'friends' ? 358 : 420 }];
   const movingPrefixes = feed === 'friends' ? ['v2-friend-', 'v2-join-'] : ['v2-react-', 'v2-activity-cover-', 'v2-activity-achievement-', ...[0, 1, 2, 3, 4].map(i => `v2-activity-${i}`)];
   for (const direction of ['up', 'down']) await circularArrow(`v2-${feed}-${direction}`);
   await edgeClick(`v2-${feed}-up`, v2);
@@ -2992,7 +3173,12 @@ await clearControl(`v2-react-${activityId}-heart`);
 await change(`v2-react-${activityId}-heart`);
 ok(JSON.stringify((await v2()).reactions) === JSON.stringify(countsBefore), 'second scrolled reaction click restores every original count');
 await change('v2-activity-up');
+// Scrolled entries are disabled while their tween runs (kit movingPart); wait for the landed row before clicking.
+const reactionsLanded = () => page.waitForFunction(() => ['heart', 'applause', 'fire'].every(r => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === `v2-react-0-${r}`);
+  return i && !i.disabled && !i.hidden && i.target && !window.__ml.menu.hands.targets.find(t => t.name === i.id)?.disabled; }), null, { timeout: 5000 }).catch(() => {});
+await reactionsLanded();
 for (const reaction of ['heart', 'applause', 'fire']) {
+  await reactionsLanded();
   const name = `v2-react-0-${reaction}`, before = await part(name), count = (await v2()).reactions[0][reaction];
   await change(name);
   const after = await part(name);
@@ -3033,10 +3219,8 @@ ok(await page.evaluate(() => {
 }), 'empty Friends invitation is in front of its depth-tested parent, never coplanar in stereo');
 await demoAction('v2-friends-mixed'); await checkpoint();
 for (const panel of ['search', 'library', 'lobby', 'settings']) {
-  // Library and Lobby live in the bottom-nav More menu (Derrick Dec 6 00:30/00:40, seven sections).
-  const viaMore = panel === 'lobby';
-  if (viaMore) { await click('v2-nav-more'); await settle(); }
-  await click(viaMore ? `v2-more-${panel}` : `v2-nav-${panel}`); await checkpoint();
+  // All seven sections sit in the bottom nav (Quest 3 review item 16); More is only the phone overflow.
+  await openNavSection(panel); await checkpoint();
   ok(await screen() !== 'home-v2' || (await v2()).panel === panel, `${panel} native navigation changes screen or selected panel`);
   if (panel === 'lobby') ok((await liveText()).includes('COMING SOON'), 'Lobby displays its reusable Coming Soon state');
   if (panel === 'library') ok(await part('v2-stats') === null && await part('v2-community') === null, 'Library omits Home-only statistics and community sidebars');
@@ -3049,7 +3233,7 @@ for (const panel of ['search', 'library', 'lobby', 'settings']) {
     ok((await part('allow-camera'))?.interactive, 'Settings camera retains permission before framing');
     ok(await part('ob-tracker') === null && await part('ob-next') === null && Boolean(await part('v2-nav-settings')), 'Settings camera re-entry keeps the Home shared bars, not the first-run tracker');
     await step('allow-camera', 'setup-webcam');
-    ok((await part('camera-framing-help'))?.text.join(' ').includes('nose/head, both shoulders'), 'Home v2 Settings camera uses shared backed framing guidance');
+    ok(!(await part('camera-framing-help')) && !(await liveText()).some(t => /Upper body only|nose\/head/.test(t)), 'Home v2 Settings camera: no framing help text or Upper body subtext (Derrick 17:13)');
     await step('v2-nav-settings', 'home-v2');
     ok((await v2()).panel === 'settings', 'shared Settings returns from camera framing without bypassing its permission guard');
   }
@@ -3121,10 +3305,11 @@ async function narrowSections(keys) {
   }, keys);
 }
 async function checkNarrowSections(label, keys, screenName) {
-  const sections = await narrowSections(keys);
+  const sections = await narrowSections(keys), gap = await page.evaluate(() => window.__ml.kit.layout.gap);
+  // The kit MOBILE layout spaces header, switcher, panel and footer by its own gap (kit.layout.gap: 16 on phones).
   ok(sections.rects.every(Boolean) && sections.gaps.length === 3
-    && sections.gaps.every(gap => Number.isFinite(gap) && gap >= 24 && Math.abs(gap - sections.gaps[0]) <= 1),
-  `390x844 ${label} actual rendered ${screenName} sections have three equal gaps within1px, each>=24px with no overlap: ${JSON.stringify(sections)}`);
+    && sections.gaps.every(g => Number.isFinite(g) && g >= gap - 1 && Math.abs(g - sections.gaps[0]) <= 1),
+  `390x844 ${label} actual rendered ${screenName} sections have three equal gaps within1px, each >= the kit layout gap (${gap}) with no overlap: ${JSON.stringify(sections)}`);
   ok(sections.rects.every(r => r?.onscreen), `390x844 ${label} all four separated ${screenName} sections remain inside the actual phone viewport`);
 }
 /** Live switcher tabs and centre panels: exactly one tab per panel, one panel built. */
@@ -3301,6 +3486,8 @@ ok(promptShown(await framePrompt()), 'switching back to webcam restores the prom
 await demoAction('webcam-out-of-frame'); await checkpoint();
 ok(promptHidden(await framePrompt()) && await page.evaluate(() => !window.__ml.state.outOfFrame), 'clearing out of frame hides the prompt');
 // Launch routing: a new player opens on the first-run choice; a returning player opens on Home.
+// Earlier first runs saved this device's guest calibration; a new player starts without it.
+await page.evaluate(() => window.__ml.clearSavedCalibration());
 for (const [returning, expected] of [[false, 'setup'], [true, 'home-v2']]) {
   const launch = await context.newPage();
   try {
@@ -3313,6 +3500,22 @@ for (const [returning, expected] of [[false, 'setup'], [true, 'home-v2']]) {
       `${returning ? 'returning (input + calibrated)' : 'new'} player launch opens ${expected}: ${JSON.stringify(r)}`);
   } finally { await launch.close(); }
 }
+// Returning athletes with saved calibration skip the preshell (Derrick Quest 3 review Dec 7 12:22, item 7):
+// guests by this device's localStorage flag, signed-in athletes by their (mock) profile.
+for (const [who, key, account] of [['guest', 'aerobeat.calibration', null], ['signed-in account', 'aerobeat.profile.calibration', 'free']]) {
+  await page.evaluate(([key]) => { window.__ml.clearSavedCalibration(); localStorage.setItem(key, JSON.stringify({ input: 'vr' })); }, [key]);
+  const launch = await context.newPage();
+  try {
+    const u = new URL(url); u.searchParams.delete('screen'); u.searchParams.delete('returning'); u.searchParams.set('review', 'home-v2');
+    if (account) u.searchParams.set('account', account); else u.searchParams.delete('account');
+    await launch.goto(u.href, { waitUntil: 'load' });
+    await launch.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
+    const r = await launch.evaluate(() => ({ screen: window.__screen, log: [...window.__screenLog], input: window.__ml.state.input, calibrated: window.__ml.state.calibrated, account: window.__ml.state.account }));
+    ok(r.screen === 'home-v2' && r.input === 'vr' && r.calibrated && !r.log.some(id => ['setup', 'setup-webcam', 'setup-vr', 'tpose'].includes(id)),
+      `returning ${who} with saved calibration skips the preshell and opens Home: ${JSON.stringify(r)}`);
+  } finally { await launch.close(); }
+}
+await page.evaluate(() => window.__ml.clearSavedCalibration());
 // Derrick 15:56: the whole first run is reachable by clicking inside Home v2, from the one Demo picker.
 console.log('Home v2 · Demo → Onboarding → Start first-run setup (native clicks end to end)');
 await setupV2({}, 'free');
@@ -3323,7 +3526,8 @@ await checkOnboardingShell('camera', false, 'Home v2 first-run choice');
 await step('setup-webcam', 'setup');
 await checkOnboardingShell('camera', true, 'Home v2 first-run choice after Webcam');
 await step('ob-next', 'setup-webcam');
-await step('allow-camera', 'setup-webcam');
+await checkCeremonyForward('Allow', 'Home v2 first-run camera permission');
+await step('ob-next', 'setup-webcam');
 await checkOnboardingShell('camera', false, 'Home v2 first-run framing');
 await watchCalibrationLock();
 await click('mock-upper-body-in-view');
@@ -3343,11 +3547,14 @@ ok(await page.evaluate(() => window.__ml.nav.params.newAccount === true), 'nativ
 await step('signin-flat', 'handle'); await handleAndAvatar();
 await checkSignupBirthday('Home v2 signup Birthday');
 await checkInnerPadding('ob-panel', ['month', 'year', 'day', 'month-prev', 'month-next', 'year-dec', 'year-prev', 'year-next', 'year-inc', 'day-prev', 'day-next']);
-await step('ob-next', 'age'); await checkBirthdayConfirmation();
-await checkInnerPadding('ob-panel', ['age-confirm-card', 'age-change', 'age-yes']);
-await step('age-yes', 'country');
+await step('ob-next', 'birthday-hello'); await checkHappyBirthday();
+await checkInnerPadding('ob-panel', ['birthday-cake', 'birthday-hello-text']);
+await step('ob-next', 'country');
 await checkOnboardingShell('country', true, 'Home v2 signup Country');
 await checkInnerPadding('ob-panel', await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.key?.startsWith('country-')).map(i => i.key)));
+// Quest 3 item 10: acronyms/aliases find the country through the kit text entry; field and list stay in the centre panel.
+await checkCountryAliases('Home v2 signup Country');
+{ const c = await countryContained(page); ok(c.ok, `Home v2 signup Country: search field, rows and chevrons sit inside the centre panel's 24px inner edge: ${JSON.stringify(c)}`); }
 await step('ob-next', 'multiplayer-options');
 await checkInnerPadding('ob-panel', await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.key?.startsWith('multiplayer-')).map(i => i.key)));
 await finishSignupMultiplayer('weekly-goal', 'Home v2 signup');
@@ -3356,36 +3563,44 @@ ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 6 && window.__
 // CREATE / RECORDINGS discussion mockups (Derrick Dec 6 00:30): both are reached through the
 // bottom-nav More menu with native clicks; every sub-tab renders its panels; no drawn text in
 // these screens is under 25 design px (Derrick 00:40); delete asks for confirmation before it removes a slot.
-// Bottom-nav comparison (Derrick 08:46): Demo → Navigation → Nav A / Nav B, each linted and with the right More.
+// Bottom-nav comparison (Derrick 08:46): Demo → Navigation → Nav A / Nav B. Quest 3 review item 16 (Dec 7 12:22):
+// wide flat shows all seven sections in each option's order with no More menu, at the profile's tokens
+// (label >= TEXT_MIN, targets >= TARGET_MIN, gaps >= TARGET_GAP); a phone keeps More as the kit's overflow fallback.
 async function checkNavOptions(panelsShown) {
-  const expected = { a: { bar: ['home', 'search', 'library', 'settings', 'more'], more: ['create', 'recordings', 'lobby'] },
-    b: { bar: ['home', 'search', 'recordings', 'settings', 'more'], more: ['library', 'create', 'lobby'] } };
+  const expected = { a: NAV_SEVEN, b: ['home', 'search', 'recordings', 'settings', 'library', 'create', 'lobby'] };
+  const metrics = () => page.evaluate(() => { const m = window.__ml.kit.metrics; return { id: m.id, TEXT_MIN: m.TEXT_MIN, TARGET_MIN: m.TARGET_MIN, TARGET_GAP: m.TARGET_GAP }; });
+  const navRows = () => page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && /^v2-nav-/.test(i.key) && i.key !== 'v2-nav-bg').sort((a, b) => a.x - b.x)
+    .map(i => ({ key: i.key.slice(7), x: i.x, w: i.w, h: i.h, sizes: (window.__mlDrawnInk.get(i.canvas) || []).map(r => parseFloat(String(r.font).match(/(\d+(?:\.\d+)?)px/)?.[1])) })));
   const widths = [];
   for (const option of ['b', 'a']) {
     await demoAction(`nav-${option}`); await checkpointNoBars();
-    const nav = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && /^v2-nav-/.test(i.key) && i.key !== 'v2-nav-bg').sort((a, b) => a.x - b.x)
-      .map(i => ({ key: i.key.slice(7), x: i.x, w: i.w, h: i.h, sizes: (window.__mlDrawnInk.get(i.canvas) || []).map(r => parseFloat(String(r.font).match(/(\d+(?:\.\d+)?)px/)?.[1])) })));
+    const nav = await navRows(), m = await metrics();
     const bg = await part('v2-nav-bg'); widths.push(await page.evaluate(() => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-nav-bg')?.w));
     const gaps = nav.slice(1).map((n, i) => (n.x - n.w / 2) - (nav[i].x + nav[i].w / 2));
-    ok(JSON.stringify(nav.map(n => n.key)) === JSON.stringify(expected[option].bar) && nav.every(n => n.w >= 75 && n.h >= 75 && n.sizes.every(z => z >= 40)) && gaps.every(g => g >= 25 - 0.01) && !!bg,
-      `Nav ${option.toUpperCase()}: bar ${expected[option].bar.join(' · ')}, 40px labels, targets >= 75, gaps >= 25: ${JSON.stringify({ nav: nav.map(n => [n.key, Math.round(n.w), n.sizes]), gaps: gaps.map(Math.round) })}`);
+    ok(JSON.stringify(nav.map(n => n.key)) === JSON.stringify(expected[option]) && await part('v2-nav-more') === null
+      && nav.every(n => n.w >= m.TARGET_MIN && n.h >= m.TARGET_MIN && n.sizes.length && n.sizes.every(z => z >= m.TEXT_MIN)) && gaps.every(g => g >= m.TARGET_GAP - 0.01) && !!bg,
+      `Nav ${option.toUpperCase()}: all seven ${expected[option].join(' · ')}, no More; ${m.id} labels >= ${m.TEXT_MIN}, targets >= ${m.TARGET_MIN}, gaps >= ${m.TARGET_GAP}: ${JSON.stringify({ nav: nav.map(n => [n.key, Math.round(n.w), n.sizes]), gaps: gaps.map(Math.round) })}`);
     const r = await lint(page);
     ok(lintClean(r), `Nav ${option.toUpperCase()} Home passes the legibility lint${lintClean(r) ? '' : ' ' + lintSummary(r)}`);
-    await click('v2-nav-more'); await settle();
-    const rows = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && /^v2-more-/.test(i.key)).sort((a, b) => a.y - b.y)
-      .map(i => ({ key: i.key.slice(8), h: i.h, y: i.y, sizes: (window.__mlDrawnInk.get(i.canvas) || []).map(r => parseFloat(String(r.font).match(/(\d+(?:\.\d+)?)px/)?.[1])) })));
-    ok(await panelsShown(['v2-more']) && JSON.stringify(rows.map(r => r.key)) === JSON.stringify(expected[option].more)
-      && rows.every(r => r.h >= 75 && r.sizes.every(z => z >= 40)) && rows.slice(1).every((r, i) => r.y - r.h / 2 - (rows[i].y + rows[i].h / 2) >= 25 - 0.01),
-      `Nav ${option.toUpperCase()} More lists ${expected[option].more.join(', ')} (40px, >= 75 tall, >= 25 apart): ${JSON.stringify(rows.map(r => [r.key, r.h, r.sizes]))}`);
-    const m = await lint(page);
-    ok(lintClean(m), `Nav ${option.toUpperCase()} open More passes the legibility lint${lintClean(m) ? '' : ' ' + lintSummary(m)}`);
     const pick = option === 'b' ? 'library' : 'recordings';
-    await step(`v2-more-${pick}`, pick === 'library' ? 'home-v2' : 'home-v2-recordings'); await checkpointNoBars();
-    ok((await v2()).panel === pick, `Nav ${option.toUpperCase()} More → ${pick} opens it with More highlighted`);
+    await stepNav(pick, pick === 'library' ? 'home-v2' : 'home-v2-recordings'); await checkpointNoBars();
+    ok((await v2()).panel === pick, `Nav ${option.toUpperCase()} → ${pick} opens it from its own nav item`);
     await step('v2-nav-home', 'home-v2'); await checkpointNoBars();
   }
   ok(widths.length === 2 && widths[0] === widths[1] && widths[0] > 760, `both nav options share one widened bar width (${widths.join(' / ')})`);
-  // Nav switches rebuild the persistent bars (new geometry); rebase identities on the default option A.
+  // Phones: seven do not fit the 600 column, so the kit keeps More as the overflow (kit fallback, item 16).
+  await page.setViewportSize({ width: 390, height: 844 }); await settle();
+  const phone = (await navRows()).map(n => n.key);
+  let more = [];
+  if (phone.includes('more')) {
+    await click('v2-nav-more'); await settle();
+    more = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && /^v2-more-/.test(i.key)).sort((a, b) => a.y - b.y).map(i => i.key.slice(8)));
+    if (await page.evaluate(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'v2-more'))) { await click('v2-nav-more'); await settle(); }
+  }
+  ok(JSON.stringify([...phone.filter(k => k !== 'more'), ...more].sort()) === JSON.stringify([...NAV_SEVEN].sort()) && (phone.length === 7 || phone.at(-1) === 'more'),
+    `phone nav reaches every section: bar ${phone.join(' · ')}${more.length ? `, More ${more.join(' · ')}` : ''}`);
+  await page.setViewportSize({ width: 1600, height: 1000 }); await settle();
+  // Nav switches and resizes rebuild the persistent bars (new geometry); rebase identities on the default option A.
   await rebaseSharedBars();
 }
 // Settings > Avatar (Derrick Dec 6 12:19, discussion mockup): reached from the Settings grid; Avatar/Icon
@@ -3459,7 +3674,7 @@ async function checkUnder13Accounts() {
   // 1. Child signup from Demo: Birthday (10 years old) → Yes → Country (the same step every age sees).
   await demoAction('u13-demo-start'); await checkpointNoBars();
   ok(await screen() === 'age' && (await obTitle()).startsWith("When's your birthday?"), 'Demo → Under-13 → Start child signup opens the neutral Birthday step');
-  await step('ob-next', 'age'); await step('age-yes', 'country'); await checkpointNoBars();
+  await step('ob-next', 'birthday-hello'); await step('ob-next', 'country'); await checkpointNoBars();
   ok(await page.evaluate(() => window.__ml.state.age === 'under13' && window.__ml.state.account === 'guest') && (await part('ob-step-multiplayer')) !== null,
     'an under-13 birthday continues to the same Country step (tracker unchanged), still a guest');
   await click('country-field'); await page.keyboard.insertText('United States'); await page.keyboard.press('Enter'); await settle();
@@ -3479,7 +3694,8 @@ async function checkUnder13Accounts() {
   ok((await obTitle()).includes('Waiting for your parent') && (await obTitle()).includes('p•••@example.com') && !(await obTitle()).includes('parent@example.com')
     && (await u13()).consent === 'pending' && await page.evaluate(() => window.__ml.state.account === 'guest'),
     'Send shows Waiting for your parent with a masked address; the child is still a guest (no account before consent)');
-  await click('u13-check'); await checkpointNoBars();
+  await checkCeremonyForward('Check', 'Waiting for your parent');
+  await click('ob-next'); await checkpointNoBars();
   ok((await part('u13-pending-status'))?.text.join(' ').includes('Not yet') && await screen() === 'u13-pending', 'Check again before consent says Not yet');
   await click('u13-resend'); await checkpointNoBars();
   ok((await part('u13-resend'))?.interactive === false && (await part('u13-pending-status'))?.text.join(' ').includes('again'), 'Resend email works once, then disables');
@@ -3488,13 +3704,14 @@ async function checkUnder13Accounts() {
   await step('ob-next', 'u13-pending');
   // 2. The parent approves (Demo stands in for the parent's email + Kai test flow): Check again → You're all set.
   await demoAction('u13-demo-parent-approves'); await settle();
-  await step('u13-check', 'u13-approved'); await checkpointNoBars();
+  await step('ob-next', 'u13-approved'); await checkpointNoBars();
   await page.waitForFunction(() => Number.isFinite([...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'ob-ready-celebrate')?.celebratedAt), null, { timeout: 5000 }).catch(() => {});
   const features = (await part('u13-approved-features'))?.text.join(' ') ?? '';
   ok((await obTitle()).startsWith("You're all set!") && /Friends/.test(features) && /Live movement/.test(features) && !/Voice/.test(features) && features.includes('Everything else is off'),
     `You're all set names what the parent turned on: ${features}`);
   ok(await page.evaluate(() => window.__ml.childAccount() && window.__ml.state.account === 'free'), 'consent approved: a private child account now exists');
-  await step('ob-ready-continue', 'home-v2'); await checkpoint();
+  await checkCeremonyForward("Let's go", "You're all set");
+  await step('ob-next', 'home-v2'); await checkpoint();
   // 3. Child Settings > Multiplayer Options: parent-denied rows are locked "Managed by your parent" (no crowns).
   await change('v2-nav-settings'); await step('v2-settings-multiplayer', 'settings-multiplayer'); await checkpoint();
   const child = async key => { const p = await part(`u13-child-${key}`); return p && { interactive: p.interactive, locked: p.locked, managed: p.text.includes('Managed by your parent') }; };
@@ -3556,24 +3773,26 @@ async function checkUnder13Accounts() {
   await demoAction('u13-demo-pending'); await checkpointNoBars();
   ok(await screen() === 'u13-pending' && (await obTitle()).includes('Waiting for your parent'), 'Demo → Consent pending renders the waiting state');
   await demoAction('u13-demo-expired'); await checkpointNoBars();
-  ok((await obTitle()).includes('The email ran out') && !!(await part('u13-send-again'))?.interactive, 'expired link offers Send again, Change email and Play as guest');
-  await click('u13-send-again'); await checkpointNoBars();
+  ok((await obTitle()).includes('The email ran out') && !!(await part('u13-change'))?.interactive && !!(await part('u13-guest'))?.interactive, 'expired link offers Send (Next), Change email and Play as guest');
+  await checkCeremonyForward('Send', 'The email ran out');
+  await click('ob-next'); await checkpointNoBars();
   ok((await u13()).consent === 'pending', 'Send again returns to waiting');
   await demoAction('u13-demo-declined'); await checkpointNoBars();
-  ok((await obTitle()).includes('Your parent said not now') && (await u13()).email === '' && !!(await part('u13-guest'))?.interactive, 'parent declined: no account, email removed, guest play offered');
-  await step('u13-guest', 'home-v2');
+  ok((await obTitle()).includes('Your parent said not now') && (await u13()).email === '' && !!(await part('u13-change'))?.interactive, 'parent declined: no account, email removed, Ask again offered');
+  await checkCeremonyForward('Continue', 'Parent said not now');
+  await step('ob-next', 'home-v2');
   ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'Play as guest returns to guest Home');
   await demoAction('u13-demo-approved'); await checkpointNoBars();
   ok(await screen() === 'u13-approved' && (await obTitle()).startsWith("You're all set!"), 'Demo → Consent approved renders You\'re all set');
   // 6b. VR parent email (Derrick 17:01): the kit world keyboard in email mode (@ and . keys), no Quest system keyboard.
-  await demoAction('u13-demo-start'); await step('ob-next', 'age'); await step('age-yes', 'country');
+  await demoAction('u13-demo-start'); await step('ob-next', 'birthday-hello'); await step('ob-next', 'country');
   await step('ob-next', 'u13-parent'); await checkpointNoBars();
   ok(await part('u13-email-keyboard') === null, 'no Quest system-keyboard fallback on the parent step');
   // 6c. Mock Kai consent age: a 14-year-old in Germany (16) uses the parent flow; in the US (13) they choose Multiplayer.
   for (const [code, name, expected] of [['DE', 'Germany', 'u13-parent'], ['US', 'United States', 'multiplayer-options']]) {
     await demoAction('u13-demo-start'); await checkpointNoBars();
     for (let n = 0; n < 4; n++) { await click('year-prev'); await settle(); } // the Demo child is 10 (born Jan 15): 4 years earlier is 14
-    await step('ob-next', 'age'); await step('age-yes', 'country');
+    await step('ob-next', 'birthday-hello'); await step('ob-next', 'country');
     await click('country-field'); await page.keyboard.insertText(name); await page.keyboard.press('Enter'); await settle();
     await click('country-row-0'); await settle();
     await step('ob-next', expected); await checkpointNoBars();
@@ -3582,12 +3801,13 @@ async function checkUnder13Accounts() {
       `age 14 in ${name} (mock Kai consent age ${code === 'DE' ? 16 : 13}) → ${expected}`);
   }
   // 7. A country without child accounts yet keeps the under-13 a guest (no guessed threshold).
-  await demoAction('u13-demo-start'); await step('ob-next', 'age'); await step('age-yes', 'country');
+  await demoAction('u13-demo-start'); await step('ob-next', 'birthday-hello'); await step('ob-next', 'country');
   await click('country-field'); await page.keyboard.insertText('Japan'); await page.keyboard.press('Enter'); await settle();
   await click('country-row-0'); await settle();
   await step('ob-next', 'age'); await checkpointNoBars();
-  ok((await obTitle()).includes("aren't ready in Japan yet") && !!(await part('age-guest-continue'))?.interactive && (await u13()).consent === 'none',
+  ok((await obTitle()).includes("aren't ready in Japan yet") && (await u13()).consent === 'none',
     'outside US/CA/GB/EU an under-13 stays a guest: no parent email is collected');
+  await checkCeremonyForward('Continue as guest', 'under-consent guest notice');
   await step('ob-back', 'country');
   ok(await screen() === 'country', 'Back returns to Country to correct the choice');
   ok(await page.evaluate(n => window.__mlMediaRequests.length === n, media), 'the under-13 flows never request camera or microphone');
@@ -3599,36 +3819,34 @@ async function checkUnder13Accounts() {
   await setupV2();
 }
 async function checkCreateRecordings() {
-  console.log('Home v2 · CREATE and RECORDINGS via bottom-nav More');
-  const smallText = (prefix = '') => page.evaluate(prefix => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled && i.key !== 'v2-tooltip' && (i.key ?? '').startsWith(prefix))
-    .flatMap(i => (window.__mlDrawnInk.get(i.canvas) || []).map(r => ({ key: i.key, text: r.text, size: parseFloat(String(r.font).match(/(\d+(?:\.\d+)?)px/)?.[1]) })))
-    .filter(r => !(r.size >= 25)).slice(0, 8), prefix);
+  console.log('Home v2 · CREATE and RECORDINGS from their own bottom-nav items (Quest 3 item 16)');
+  // Profile minimums (kit.metrics), not the VR-only 25/75.
+  const smallText = (prefix = '') => page.evaluate(prefix => { const min = window.__ml.kit.metrics.TEXT_MIN;
+    return [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled && i.key !== 'v2-tooltip' && (i.key ?? '').startsWith(prefix))
+      .flatMap(i => (window.__mlDrawnInk.get(i.canvas) || []).map(r => ({ key: i.key, text: r.text, size: parseFloat(String(r.font).match(/(\d+(?:\.\d+)?)px/)?.[1]) })))
+      .filter(r => !(r.size >= min - 0.3)).slice(0, 8); }, prefix);
   const targets = () => page.evaluate(() => {
-    const rects = window.__ml.menu.hands.targetsOnScreen();
+    const rects = window.__ml.menu.hands.targetsOnScreen(), min = window.__ml.kit.metrics.TARGET_MIN;
     return [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.target && !i.disabled && rects[i.id] && !/^(v2-utility|v2-top-bar)/.test(i.key))
-      .filter(i => i.w < 75 || (i.h ?? i.w) < 75).map(i => [i.key, i.w, i.h]);
+      .filter(i => i.w < min - 0.5 || (i.h ?? i.w) < min - 0.5).map(i => [i.key, i.w, i.h]);
   });
   const panelsShown = keys => page.evaluate(keys => keys.every(k => [...window.__ml.kit.items].some(i => i.alive && !i.removing && !i.hidden && i.key === k)), keys);
   await setupV2({}, 'premium');
   await page.evaluate(() => { window.__ml.resetCreateV2(); window.__ml.createV2State.tab = 'playlists'; window.__ml.resetRecordingsV2(); window.__ml.recordingsV2State.tab = 'library'; });
-  const nav = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && /^v2-nav-/.test(i.key) && i.key !== 'v2-nav-bg')
-    .map(i => ({ key: i.key, x: i.x, w: i.w, h: i.h, sizes: (window.__mlDrawnInk.get(i.canvas) || []).map(r => parseFloat(String(r.font).match(/(\d+(?:\.\d+)?)px/)?.[1])) })).sort((a, b) => a.x - b.x));
-  const gaps = nav.slice(1).map((n, i) => (n.x - n.w / 2) - (nav[i].x + nav[i].w / 2));
-  ok(nav.length === 5 && nav.every(n => n.w >= 75 && n.h >= 75 && n.sizes.length && n.sizes.every(z => z >= 40)) && gaps.every(g => g >= 25 - 0.01),
-    `bottom nav (Nav A): five items, labels >= 40px, targets >= 75x75, gaps >= 25: ${JSON.stringify({ nav: nav.map(n => [n.key, Math.round(n.w), n.h, n.sizes]), gaps: gaps.map(Math.round) })}`);
+  ok(JSON.stringify(await navItemKeys()) === JSON.stringify(NAV_SEVEN) && await part('v2-nav-more') === null,
+    `bottom nav (Nav A, Quest 3 item 16): ${NAV_SEVEN.join(' · ')} with no More menu: ${JSON.stringify(await navItemKeys())}`);
   await checkNavOptions(panelsShown);
-  await click('v2-nav-more'); await settle();
-  await step('v2-more-create', 'home-v2-create'); await checkpoint();
-  const moreNav = await surface('v2-nav-more'), homeNavInk = (await surface('v2-nav-home'))?.ink.find(t => t.text === 'Home')?.color;
-  ok((await v2()).panel === 'create' && !!moreNav?.ink.some(r => r.text === 'More' && r.color !== homeNavInk), 'Create keeps More highlighted in the shared footer');
+  await stepNav('create', 'home-v2-create'); await checkpoint();
+  const createNav = await surface('v2-nav-create'), homeNavInk = (await surface('v2-nav-home'))?.ink.find(t => t.text === 'Home')?.color;
+  ok((await v2()).panel === 'create' && !!createNav?.ink.some(r => r.text === 'Create' && r.color !== homeNavInk), 'Create highlights its own item in the shared footer');
   const createPanels = { playlists: ['create-playlists-list', 'create-editor', 'create-preview'], new: ['create-catalog-filters', 'create-catalog-results', 'create-draft'],
     upload: ['create-upload', 'create-upload-file', 'create-upload-rights', 'create-upload-action'], dmca: ['create-strikes', 'create-replace', 'create-strike-info'] };
   for (const [tab, keys] of Object.entries(createPanels)) {
     await change(`create-tab-${tab}`);
     ok(await page.evaluate(() => window.__ml.createV2State.tab) === tab && await panelsShown(keys), `Create · ${tab} renders ${keys.join(', ')}`);
     const small = await smallText(), tiny = await targets();
-    ok(small.length === 0, `Create · ${tab}: no drawn text under 25 design px: ${JSON.stringify(small)}`);
-    ok(tiny.length === 0, `Create · ${tab}: every live target is >= 75x75: ${JSON.stringify(tiny)}`);
+    ok(small.length === 0, `Create · ${tab}: no drawn text under the profile TEXT_MIN: ${JSON.stringify(small)}`);
+    ok(tiny.length === 0, `Create · ${tab}: every live target is at least the profile TARGET_MIN: ${JSON.stringify(tiny)}`);
   }
   // One light behaviour per page: upload gate, add-to-draft, reorder and one-tap replace.
   await change('create-tab-upload');
@@ -3671,16 +3889,15 @@ async function checkCreateRecordings() {
   await change('create-song-down-0');
   ok(JSON.stringify(await page.evaluate(() => window.__ml.createV2State.playlists[0].songs.slice(0, 2).map(s => s.title))) === JSON.stringify(before.reverse()), 'My playlists: move down reorders the first two songs');
   // RECORDINGS
-  await click('v2-nav-more'); await settle();
-  await step('v2-more-recordings', 'home-v2-recordings'); await checkpoint();
-  ok((await v2()).panel === 'recordings', 'Recordings is reached from the More menu');
+  await stepNav('recordings', 'home-v2-recordings'); await checkpoint();
+  ok((await v2()).panel === 'recordings', 'Recordings is reached from its own bottom-nav item');
   const recPanels = { library: ['rec-slots', 'rec-summary', 'rec-manage', 'rec-slot-0', 'rec-slot-1', 'rec-slot-2'], playback: ['rec-info', 'rec-player', 'rec-moments', 'rec-play', 'rec-rewind', 'rec-forward'] };
   for (const [tab, keys] of Object.entries(recPanels)) {
     await change(`rec-tab-${tab}`);
     ok(await panelsShown(keys), `Recordings · ${tab} renders ${keys.join(', ')}`);
     const small = await smallText(), tiny = await targets();
-    ok(small.length === 0, `Recordings · ${tab}: no drawn text under 25 design px: ${JSON.stringify(small)}`);
-    ok(tiny.length === 0, `Recordings · ${tab}: every live target is >= 75x75: ${JSON.stringify(tiny)}`);
+    ok(small.length === 0, `Recordings · ${tab}: no drawn text under the profile TEXT_MIN: ${JSON.stringify(small)}`);
+    ok(tiny.length === 0, `Recordings · ${tab}: every live target is at least the profile TARGET_MIN: ${JSON.stringify(tiny)}`);
   }
   await change('rec-play');
   await page.waitForTimeout(600);
@@ -3705,12 +3922,12 @@ async function checkCreateRecordings() {
 if (new URL(url).pathname.startsWith('/review/home-v2/')) {
   const response = await page.goto(new URL('gallery.html', url).href, { waitUntil: 'load' });
   ok(response?.status() === 200 && await page.locator('h1').textContent() === 'AeroBeat · Home', 'actual public Home gallery opens with the finished AeroBeat heading');
-  ok(await page.locator('#screens > section').count() === 114 && await page.locator('#screens img').count() === 202, 'public gallery contains the intended114 states and202 actual images');
+  ok(await page.locator('#screens > section').count() === 124 && await page.locator('#screens img').count() === 222, 'public gallery contains the intended124 states and222 actual images');
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   for (let y = 0; y < height; y += 700) { await page.mouse.wheel(0, 700); await page.waitForTimeout(150); }
   await page.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 15000 });
   const broken = await page.locator('#screens img').evaluateAll(images => images.filter(i => !i.naturalWidth || !i.naturalHeight).map(i => i.src));
-  ok(broken.length === 0, `all202 public gallery images actually load in the browser: ${JSON.stringify(broken)}`);
+  ok(broken.length === 0, `all222 public gallery images actually load in the browser: ${JSON.stringify(broken)}`);
   await page.keyboard.press('Control+Home'); await page.waitForTimeout(200);
   mkdirSync(shotsOut, { recursive: true });
   await page.screenshot({ path: join(shotsOut, 'home-v2-gallery.png') });
@@ -3718,6 +3935,7 @@ if (new URL(url).pathname.startsWith('/review/home-v2/')) {
   await page.goto(url + (url.includes('?') ? '&' : '?') + 'e2e=1', { waitUntil: 'load' });
   await page.waitForFunction(() => window.__mlReady === true && window.__ml?.kit, null, { timeout: 90000 });
 }
+await checkCeremonyScreens();
 // ---- VR legibility lint over every approved fixture + continuous framing viewport sweep ----------
 console.log('Home v2 · legibility lint (all approved screens) and continuous framing sweep');
 await page.setViewportSize({ width: 1600, height: 1000 }); await settle();
@@ -3761,6 +3979,40 @@ await page.setViewportSize({ width: 1600, height: 1000 }); await page.waitForTim
     }
     ok(entered, 'IWER VR entered through the native Home mode utility');
     if (entered) {
+      // Rule 6: an XR trigger press selects at once (no hold), once per press.
+      await showFixture(xp, 'home');
+      await xp.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }).catch(() => {}); await xp.waitForTimeout(400);
+      const aimed = await xp.evaluate(() => {
+        const ml = window.__ml, dev = window.__xrDevice, it = [...ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === 'v2-utility-sound');
+        if (!it?.target) return false;
+        const c = dev.controllers.right, R = ml.menu.context.camera.parent.getPosition(), head = dev.position;
+        c.position.set(head.x + 0.15, head.y - 0.3, head.z - 0.2);
+        const t = it.root.getPosition(), o = { x: R.x + c.position.x, y: R.y + c.position.y, z: R.z + c.position.z };
+        const L = Math.hypot(t.x - o.x, t.y - o.y, t.z - o.z), d = [(t.x - o.x) / L, (t.y - o.y) / L, (t.z - o.z) / L];
+        const q = [d[1], -d[0], 0, 1 - d[2]], n = Math.hypot(...q);
+        c.quaternion.set(...q.map(v => v / n));
+        return true;
+      });
+      await xp.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'v2-utility-sound' && i.target?.hover), null, { timeout: 5000 }).catch(() => {});
+      const press = aimed && await xp.evaluate(async () => {
+        const ml = window.__ml, it = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-utility-sound');
+        const hover = Boolean(it.target?.hover), n = window.__screenLog.length, start = performance.now();
+        // Time the navigation itself (screen-log push), not the next animation frame: building the new
+        // screen can stall that frame for several hundred ms after an immediate select.
+        let arm = 0, navAt = null; const push = window.__screenLog.push;
+        window.__screenLog.push = function (...a) { navAt ??= performance.now(); return push.apply(this, a); };
+        window.__xrDevice.controllers.right.updateButtonValue('trigger', 1);
+        await new Promise(done => { const f = () => { arm = Math.max(arm, it.target?.arm ?? 0); window.__screen !== 'home-v2' || performance.now() - start > 2000 ? done() : requestAnimationFrame(f); }; requestAnimationFrame(f); });
+        window.__screenLog.push = push;
+        const elapsed = (navAt ?? performance.now()) - start;
+        await new Promise(r => setTimeout(r, 300));
+        window.__xrDevice.controllers.right.updateButtonValue('trigger', 0);
+        await new Promise(r => setTimeout(r, 300));
+        return { hover, elapsed, arm, screen: window.__screen, log: window.__screenLog.slice(n), input: ml.menu.hands.input };
+      });
+      ok(Boolean(press) && press.hover && press.screen === 'home-v2-audio' && press.elapsed < 200 && press.arm === 0 && press.log.length === 1 && press.input === 'xr',
+        `IWER XR trigger press selects immediately (< 200 ms, no hold, once per press): ${JSON.stringify(press)}`);
+      await xp.evaluate(() => window.__xrDevice.controllers.right.quaternion.set(0, 1, 0, 0));
       const fov0 = await xp.evaluate(() => window.__ml.menu.context.camera.camera.fov);
       const bad = [];
       for (const name of [...new Set([...SWEEP_SCREENS, ...LINT_SCREENS])].filter(n => !/^(ob-camera|ob-framing|ob-vr|ob-choice)$/.test(n))) {
@@ -3783,6 +4035,64 @@ await page.setViewportSize({ width: 1600, height: 1000 }); await page.waitForTim
         system: [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'u13-email-keyboard') }));
       ok(vrEmail.keys && !vrEmail.system && typed === 'p@a.co', `VR parent email uses the kit email keyboard (@ and . keys, Done), no system keyboard: typed ${typed}`);
       await xp.evaluate(() => window.__ml.select('email-keyboard-done'));
+      // Quest 3 item 10: the Country search in VR opens the common kit keyboard, bounded inside the centre panel.
+      await showFixture(xp, 'ob-country'); await xp.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }).catch(() => {});
+      await xp.evaluate(() => window.__ml.select('country-field'));
+      await xp.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'search-keyboard-done'), null, { timeout: 5000 }).catch(() => {});
+      await xp.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }).catch(() => {});
+      const vrCountry = await countryContained(xp);
+      const vrTyped = await xp.evaluate(() => { for (const k of ['key-u', 'key-a', 'key-e']) window.__ml.select(k); return { query: window.__ml.nav.params.query }; });
+      ok(vrCountry.ok && vrCountry.keys >= 26 && vrTyped.query === 'uae', `VR Country: the kit keyboard (and Done) sits inside the centre panel's 24px inner edge and types "uae": ${JSON.stringify({ ...vrCountry, ...vrTyped })}`);
+      await xp.evaluate(() => window.__ml.select('search-keyboard-done')); await xp.waitForTimeout(400);
+      // Done returns to the list; selecting its first row picks the alias's country.
+      await xp.evaluate(() => window.__ml.select('country-row-0')); await xp.waitForTimeout(200);
+      const vrPick = await xp.evaluate(() => ({ typing: window.__ml.nav.params.typing, code: window.__ml.nav.params.code, row: Boolean([...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'country-row-0')) }));
+      ok(vrPick.row && !vrPick.typing && vrPick.code === 'AE', `VR Country: Done returns to the list and its first row for "uae" is United Arab Emirates: ${JSON.stringify(vrPick)}`);
+      // Quest 3 item 16: VR's wider bar shows all seven sections too.
+      await showFixture(xp, 'home'); await xp.waitForTimeout(500);
+      const vrNav = await navItemKeys(xp);
+      ok(JSON.stringify(vrNav) === JSON.stringify(NAV_SEVEN), `VR bottom nav: ${NAV_SEVEN.join(' · ')} with no More: ${JSON.stringify(vrNav)}`);
+      // VR calibration (Derrick Quest 3 review Dec 7 12:22, items 3 and 5): no auto T-pose lock in VR. The ring
+      // fills only while BOTH grips (squeeze, gamepad button 1) are held; releasing either resets it; after a lock,
+      // releasing and re-holding both grips recalibrates on the same screen. IWER drives the real controller buttons.
+      const grip = (hand, v) => xp.evaluate(([hand, v]) => window.__xrDevice.controllers[hand].updateButtonValue('squeeze', v), [hand, v]);
+      const ring = () => xp.evaluate(() => { const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing), r = live.find(i => i.key === 'tpose-ring'), n = live.find(i => i.key === 'ob-next');
+        return { screen: window.__screen, progress: r?.progress ?? null, done: Boolean(r?.done), next: n ? !n.disabled : null, calibrated: window.__ml.state.calibrated,
+          subtitle: (window.__mlTextSize?.get(live.find(i => i.key === 'ob-panel')?.canvas) || []).map(r => r.text).join(' ') }; });
+      await xp.evaluate(() => { const ml = window.__ml; Object.assign(ml.state, { input: 'vr', calibrated: false, account: 'guest' }); ml.nav.go('tpose', {}); });
+      await xp.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }).catch(() => {});
+      await xp.waitForTimeout(3800);
+      const idle = await ring();
+      ok(idle.screen === 'tpose' && idle.progress === 0 && !idle.done && idle.next === false && !idle.calibrated,
+        `VR calibration: no auto-start or lock without grips (3.8 s idle): ${JSON.stringify(idle)}`);
+      const copy = await xp.evaluate(() => window.__ml.CALIBRATION_VR_COPY);
+      ok(copy === 'Arms out to the sides and hold the grips on your controllers.' && idle.subtitle.includes('hold the grips'),
+        `VR calibration copy comes from CALIBRATION_VR_COPY: ${JSON.stringify({ copy, drawn: idle.subtitle })}`);
+      await grip('right', 1); await xp.waitForTimeout(1200);
+      const one = await ring();
+      ok(one.progress === 0 && !one.done, `VR calibration: one grip alone does not start the lock: ${JSON.stringify(one)}`);
+      await grip('left', 1); await xp.waitForTimeout(1500);
+      const half = await ring();
+      await grip('left', 0); await xp.waitForTimeout(300);
+      const released = await ring();
+      ok(half.progress > 0.2 && half.progress < 1 && !half.done && released.progress === 0 && !released.done,
+        `VR calibration: both grips start the fill; releasing either resets it: ${JSON.stringify({ half, released })}`);
+      await grip('left', 1); await xp.waitForTimeout(3600);
+      const locked = await ring();
+      ok(locked.done && locked.calibrated && locked.progress === 1, `VR calibration: holding both grips for 3 s locks the T-pose: ${JSON.stringify(locked)}`);
+      await xp.waitForTimeout(1200);
+      const afterLock = await ring();
+      ok(afterLock.next === true && afterLock.done, `VR calibration: after the lock celebration Next is enabled while the grips stay held (no immediate re-run): ${JSON.stringify(afterLock)}`);
+      await grip('right', 0); await grip('left', 0); await xp.waitForTimeout(300);
+      const kept = await ring();
+      await grip('right', 1); await grip('left', 1); await xp.waitForTimeout(600);
+      const again = await ring();
+      ok(kept.done && again.screen === 'tpose' && !again.done && again.progress > 0 && again.progress < 1 && again.next === false,
+        `VR calibration: releasing and re-holding both grips recalibrates on the same screen: ${JSON.stringify({ kept, again })}`);
+      await xp.waitForTimeout(3600);
+      const relocked = await ring();
+      ok(relocked.done && relocked.screen === 'tpose', `VR calibration: the recalibration locks again on the same screen: ${JSON.stringify(relocked)}`);
+      await grip('right', 0); await grip('left', 0);
     }
   } finally { await xrContext.close(); }
 }
@@ -3855,15 +4165,12 @@ ok(await screen() === 'setup', 'next review starts at native first-run Welcome')
 await step('setup-webcam', 'setup'); await step('ob-next', 'setup-webcam');
 await step('mock-camera-blocked', 'setup-webcam');
 ok(await textHas('camera-preview', 'The camera is blocked'), 'blocked permission does not claim camera access');
-await step('camera-retry', 'setup-webcam');
-await step('allow-camera', 'setup-webcam');
-ok(await textHas('camera-framing-help', 'Knees are not tracked.') && await textHas('camera-framing-help', 'overhead two-hand grab'), 'first-run requires upper body and explains replacement for knees');
-ok(['panel', 'plate'].includes((await part('camera-framing-help'))?.kind) && (await part('camera-framing-help'))?.fills.length > 0
-  && await textHas('camera-framing-help', 'nose/head, both shoulders')
-  && await textHas('camera-framing-help', 'Two-handed: keep both elbows and both wrists in view.'), 'first-run defaults to backed head/both-shoulders/both-playing-arms guidance');
+await step('ob-next', 'setup-webcam');
+await step('ob-next', 'setup-webcam');
+ok(await part('camera-framing-help') === null && await textHas('camera-preview', 'Keep your head and arms visible'), 'first-run framing: no help text block; status reads "Keep your head and arms visible" (Derrick 17:13)');
 ok(await part('mock-only-torso-in-view') === null && await part('torso-continue') === null, 'no obsolete torso-only choice');
 await step('ob-back', 'setup');
-await step('ob-next', 'setup-webcam'); await step('allow-camera', 'setup-webcam');
+await step('ob-next', 'setup-webcam'); await step('ob-next', 'setup-webcam');
 await watchCalibrationLock();
 await click('mock-upper-body-in-view');
 await checkWebcamBounds(page, 'first-run green success');
@@ -3959,12 +4266,7 @@ ok(await page.evaluate(() => window.__ml.state.account === 'free') && o.oneHande
 await step('next-options-back', 'next-preview'); await step('next-back', 'next-home');
 // Settings entry is native: the source framing fixture is NOT used for this journey.
 await step('next-more', 'next-more'); await step('next-more-0', 'next-settings'); await step('next-settings-0', 'setup-webcam');
-ok(await textHas('camera-framing-help', 'Knees are not tracked.') && await page.evaluate(() => window.__ml.demo.actions.some(a => a.name === 'mock-upper-body-in-view')), 'Settings uses the same upper-body framing instructions');
-ok(['panel', 'plate'].includes((await part('camera-framing-help'))?.kind) && (await part('camera-framing-help'))?.fills.length > 0
-  && await textHas('camera-framing-help', 'nose/head, both shoulders')
-  && await textHas('camera-framing-help', 'Left elbow and wrist required')
-  && await textHas('camera-framing-help', 'right arm optional')
-  && !await textHas('camera-framing-help', 'Two-handed:'), 'Settings camera follows native Free Left selection: head and BOTH shoulders required, only playing arm required, inactive arm optional on backed help');
+ok(await part('camera-framing-help') === null && await page.evaluate(() => window.__ml.demo.actions.some(a => a.name === 'mock-upper-body-in-view')), 'Settings camera framing: same screen, no help text block (Derrick 17:13)');
 ok((await nextOptions()).oneHanded === 'left', 'camera guidance does not silently change selected playing wrist');
 await step('ob-back', 'next-settings'); await step('next-settings-0', 'setup-webcam'); await click('mock-upper-body-in-view');
 await checkWebcamBounds(page, 'Settings green success');

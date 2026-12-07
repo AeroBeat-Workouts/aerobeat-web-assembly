@@ -2,7 +2,9 @@
 // and the playlist (right), on the shared Home v2 panel band. Review-local preferences only;
 // no playlist, save, entitlement or tracking service is called.
 import { FONT, T, rr, coverRect, wrapLines, palette, hoverTip, panelSwitcher, isNarrow, narrowFramedScreens, NARROW,
-  INNER, text, rowBackground, part, homeV2Chevron, TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
+  INNER, text, rowBackground, part, homeV2Chevron, strokeWidth } from '@aerobeat/web-ui/menu-kit';
+import { twoLineBaselines } from './v2-panels.js';
+import { TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP, CENTRE as BAND_CENTRE, onTokens, SWITCHED } from './tokens.js';
 import { state, cover, isPaid, signedIn, PLAYLISTS } from './data.js';
 import { gameplay } from './gameplay.js';
 import { homeV2State } from './screens-home-v2.js';
@@ -10,7 +12,9 @@ import { SEARCH_CATALOG, searchV2State, searchV2Scroll } from './screens-search-
 import { playlistById, previewImg } from './screens.js';
 import { nextPlaylists } from './screens-next-home.js';
 
-const TOP = 198, BOTTOM = 848; // Shared Home v2 panel band (650 tall, centred at y523).
+// The shared Home v2 panel band: the live centre between the bars (kit.layout.centre).
+let TOP = 198, BOTTOM = 848;
+onTokens(() => { TOP = SWITCHED.top; BOTTOM = SWITCHED.bottom; });
 // Wide band: 420 | 620 | 420 with 30px gaps across the 1600 frame (x 40–1560).
 const SIDE = 420, CENTRE = 620, SIDE_X = 800 - CENTRE / 2 - 30 - SIDE / 2;
 const LANE_TIP = 'Lane changes need VR. A webcam can\'t follow you when you turn away.';
@@ -81,7 +85,7 @@ let measureCtx = null;
 const measure = () => (measureCtx ??= document.createElement('canvas').getContext('2d'));
 function switchArt(g, x, y, on) {
   rr(g, x, y, 52, 30, 15);
-  if (on) { g.fillStyle = palette.highlight; g.fill(); } else { g.strokeStyle = palette.disabled; g.lineWidth = 2; g.stroke(); }
+  if (on) { g.fillStyle = palette.highlight; g.fill(); } else { g.strokeStyle = palette.disabled; g.lineWidth = strokeWidth(2); g.stroke(); }
   g.beginPath(); g.arc(on ? x + 37 : x + 15, y + 15, 10, 0, Math.PI * 2); g.fillStyle = on ? palette.panelFill : palette.disabled; g.fill();
 }
 // v2Centre: authored on the Home frame already, so the shell does not refit it.
@@ -92,7 +96,7 @@ const plate = (kit, name, x, y, w, h, draw, onSelect, extra = {}) =>
 const Y = local => TOP + local;
 // Shared scroll chevrons sit on one line at the foot of Modifiers and the playlist (75 tall,
 // 25 above them and 25 inside the panel padding).
-const ARROW_Y = Y(587.5), ARROW_DX = 55;
+const ARROW_DX = 55; let ARROW_Y;
 
 // ---- Left: Modifiers --------------------------------------------------------------------------
 // Width 420 on the wide band; 600 alone on narrow phones (same 24px coloured-inner padding).
@@ -127,7 +131,7 @@ function modifiersPanel(ctx, x, width = SIDE) {
     const grey = Boolean(lane && webcam);
     const it = plate(kit, `preview-mod-${key}`, x, rowY(i), inner, MOD_VIEW.rowH, (g, W, H) => {
       const value = !grey && !locked && on();
-      rr(g, 1, 1, W - 2, H - 2, 16); g.strokeStyle = value ? palette.text : palette.disabled; g.lineWidth = 2; g.stroke();
+      rr(g, 1, 1, W - 2, H - 2, 16); g.strokeStyle = value ? palette.text : palette.disabled; g.lineWidth = strokeWidth(2); g.stroke();
       text(g, label, 20, 40, { size: labelSize, max: labelMax });
       text(g, grey ? 'VR only' : sub(), 20, 72, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W - 40 });
       // Pro rows show the kit crown badge in the switch's corner instead of a switch.
@@ -190,7 +194,7 @@ function workoutPanel({ kit }, x, p, views, width = CENTRE) {
     text(g, sub, INNER, 76, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: labelMax });
     for (let k = 0; k < 5; k++) {
       g.beginPath(); g.arc(dotsX + k * 26, H / 2, 9, 0, Math.PI * 2);
-      if (lv && k < lv) { g.fillStyle = palette.highlight; g.fill(); } else { g.strokeStyle = palette.disabled; g.lineWidth = 2; g.stroke(); }
+      if (lv && k < lv) { g.fillStyle = palette.highlight; g.fill(); } else { g.strokeStyle = palette.disabled; g.lineWidth = strokeWidth(2); g.stroke(); }
     }
     text(g, lv ? `Level ${lv}` : 'Auto', W - INNER, H / 2 + 11, { size: 30, align: 'right', max: valueW });
   }, () => { o.difficulty = o.difficulty === 'auto' ? 1 : o.difficulty >= 5 ? 'auto' : o.difficulty + 1; difficulty.redraw(); });
@@ -232,8 +236,8 @@ function workoutPanel({ kit }, x, p, views, width = CENTRE) {
 // ---- Right: the playlist (Search detail style) ------------------------------------------------
 // Width 420 on the wide band; 600 alone on narrow phones. Title + bookmark, the length line,
 // cover beside the Workout CTA, then three 75px song rows that scroll by one row.
-const SONG_VIEW = { top: 248, rowH: TARGET_MIN, gap: TARGET_GAP, visible: 3 };
-const SONG_PITCH = SONG_VIEW.rowH + SONG_VIEW.gap;
+let SONG_VIEW, SONG_PITCH;
+onTokens(() => { ARROW_Y = Y(587.5); SONG_VIEW = { top: 248, rowH: TARGET_MIN, gap: TARGET_GAP, visible: 3 }; SONG_PITCH = SONG_VIEW.rowH + SONG_VIEW.gap; });
 function playlistPanel(ctx, x, p, views, width = SIDE) {
   const { kit, menu, nav, params } = ctx, inner = width - INNER * 2, left = x - inner / 2, { mover, motion } = searchV2Scroll;
   const songs = p.songs, n = songs.length;
@@ -249,7 +253,7 @@ function playlistPanel(ctx, x, p, views, width = SIDE) {
   const bookmark = plate(kit, 'preview-bookmark', x + inner / 2 - TARGET_MIN / 2, Y(61.5), TARGET_MIN, TARGET_MIN, (g, W, H) => {
     const saved = searchV2State.saved.has(p.id), cx = W / 2, cy = H / 2;
     g.beginPath(); g.moveTo(cx - 10, cy - 14); g.lineTo(cx + 10, cy - 14); g.lineTo(cx + 10, cy + 14); g.lineTo(cx, cy + 6); g.lineTo(cx - 10, cy + 14); g.closePath();
-    g.lineJoin = 'round'; g.lineWidth = 2.5; g.strokeStyle = saved ? palette.highlight : palette.text; g.stroke();
+    g.lineJoin = 'round'; g.lineWidth = strokeWidth(2.5); g.strokeStyle = saved ? palette.highlight : palette.text; g.stroke();
     if (saved) { g.fillStyle = palette.highlight; g.fill(); }
   }, () => {
     if (state.account === 'guest') { nav.go('signin', { from: 'home-v2-preview', fromParams: { ...params } }); return; }
@@ -271,10 +275,10 @@ function playlistPanel(ctx, x, p, views, width = SIDE) {
     (value, busy) => places.forEach((place, i) => place(x, rowY(i - value), busy)));
   songs.forEach((s, i) => {
     const row = plate(kit, `preview-song-${i}`, x, rowY(i), inner, SONG_VIEW.rowH, (g, W) => {
-      const lenW = 76, max = W - lenW - 12;
-      text(g, fit(g, s.title, max, 30), 0, 30, { size: 30, max });
-      text(g, fit(g, s.artist, max, TEXT_MIN, 400), 0, 64, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max });
-      text(g, s.length, W, 30, { size: TEXT_MIN, weight: 400, align: 'right', max: lenW });
+      const lenW = 76, max = W - lenW - 12, size = Math.min(30, BODY), [y1, y2] = twoLineBaselines(SONG_VIEW.rowH, size);
+      text(g, fit(g, s.title, max, size), 0, y1, { size, max });
+      text(g, fit(g, s.artist, max, TEXT_MIN, 400), 0, y2, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max });
+      text(g, s.length, W, y1, { size: TEXT_MIN, weight: 400, align: 'right', max: lenW });
     });
     hoverTip(kit, row, `${s.title} · ${s.artist}`, { width: 480, height: 90 });
     rows.push(row); places.push(mover(menu, row, viewport));

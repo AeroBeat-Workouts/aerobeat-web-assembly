@@ -1,7 +1,7 @@
-import { C, T, rr, part, onboardingPanel, onboardingGeometry, palette, homeV2Chevron, disableTarget, isNarrow,
-  TEXT_MIN, BODY, H2, H3, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
+import { C, T, rr, part, onboardingPanel, onboardingGeometry, palette, homeV2Chevron, disableTarget, isNarrow, strokeWidth } from '@aerobeat/web-ui/menu-kit';
+import { TEXT_MIN, BODY, H2, H3, TARGET_MIN, TARGET_GAP } from './tokens.js';
 import { state } from './data.js';
-import { mockCalibrationPanel } from './mock-calibration.js';
+import { mockCalibrationPanel, CALIBRATION_VR_COPY } from './mock-calibration.js';
 import { homeV2State } from './screens-home-v2.js';
 import { page, pageButton, pageWidth, PAGE, wrap, textWidth } from './screens-multiplayer.js';
 
@@ -49,7 +49,7 @@ function calibrate(ctx) {
   const { kit, nav, menu, params } = ctx;
   homeV2State.panel = 'settings';
   const input = state.input, ownerParams = nav.params;
-  const subtitle = input === 'vr' ? 'Hold your arms out to the sides with your controllers.' : input === 'webcam' ? 'Keep your head, shoulders and playing arms in view.' : 'Choose your input in Settings before calibrating.';
+  const subtitle = input === 'vr' ? CALIBRATION_VR_COPY : input === 'webcam' ? 'Keep your head, shoulders and playing arms in view.' : 'Choose your input in Settings before calibrating.';
   const name = 'v2-calibrate-panel';
   const { w } = onboardingGeometry(menu), inner = w - 80;
   // Text block under the onboardingPanel subtitle, then one primary action below it.
@@ -80,7 +80,7 @@ function calibrate(ctx) {
     if (current()) state.calibrated = true;
   }, onCelebrated: () => {
     // The Locked! burst has finished; hold "Calibrated" for a beat, then return to Settings.
-    if (current()) setTimeout(() => { if (current()) nav.go('home-v2', { panel: 'settings' }); }, 1000);
+    if (current()) setTimeout(() => { if (current() && calibration.ring.done) nav.go('home-v2', { panel: 'settings' }); }, 1000);
   } });
   return calibration.parts;
 }
@@ -99,7 +99,7 @@ function achievements(ctx) {
       (g, W, H) => {
         rr(g, 0, 0, W, H, 18); g.fillStyle = palette.cardFill; g.fill();
         g.beginPath(); g.arc(PAD + 34, H / 2, 34, 0, Math.PI * 2); g.fillStyle = selected ? C.sun : palette.badgeOff; g.fill();
-        g.strokeStyle = C.ink; g.lineWidth = 4.5; g.lineCap = 'round'; g.lineJoin = 'round';
+        g.strokeStyle = C.ink; g.lineWidth = strokeWidth(4.5); g.lineCap = 'round'; g.lineJoin = 'round';
         g.beginPath(); g.moveTo(PAD + 18, H / 2); g.lineTo(PAD + 30, H / 2 + 13); g.lineTo(PAD + 52, H / 2 - 14); g.stroke();
         const x = PAD + 68 + PAD, max = W - x - PAD;
         T(g, achievement.title, x, 64, { size: H3, color: selected ? palette.highlight : palette.text, max });

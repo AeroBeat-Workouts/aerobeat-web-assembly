@@ -110,7 +110,7 @@ export const SHOTS = [
   ['signin-device-code', 'signin', { vr: true }, { account: 'guest' }],
   ['signin-expired', 'signin', { vr: true, status: 'expired' }, { account: 'guest' }],
   ['age', 'age', { m: 4, d: 1, y: 1994 }, { account: 'free' }],
-  // Separate non-editing confirmation: birthday sentence, Change, Confirm and Back (cancel creation).
+  // Retired confirm step (Derrick Dec 7): the confirm param is ignored, so this ID shows the picker.
   ['age-confirm', 'age', { m: 4, d: 1, y: 1994, confirm: true }, { account: 'free' }],
   ['handle', 'handle', { name: 'tidal_fox' }, { account: 'free', age: 'adult' }],
   ['handle-vr', 'handle', { name: 'tidal_fox', vr: true }, { account: 'free', age: 'adult' }],
@@ -395,6 +395,28 @@ SHOTS.push(
   ['home-v2-next-recording', 'next-recording', nextSettings, signedPro, nextPage('next-recording', formSeed({ account: 'paid', ...formOn }) + ` window.__ml.nextFormState.recording = { started: Date.now(), offset: 754, paused: false, gap: false, source: 'camera', views: ['Front', 'Side'], setup: [], compare: false, unavailable: false };`)],
   ['home-v2-next-feedback', 'next-feedback', nextSettings, signedPro, nextPage('next-feedback', formSeed({ account: 'paid', selected: '03', pending: null, view: 'Front', playing: false, deleting: false }))],
 );
+// Append-only Quest 3 review (Derrick Dec 7 12:22) IDs 246-250: the two-step preshell with VR calibration
+// waiting for both grips (no auto-start), the Create Account Birthday with Back/Next only (no confirm step),
+// Happy Birthday, Create Account Handle with its ceremony tracker, and the preshell Camera choice tracker.
+const accountBirthday = { account: 'free', input: 'webcam', calibrated: true, age: 'adult', birthday: { y: 1994, m: 4, d: 1 }, country: null };
+SHOTS.push(
+  ['home-v2-calibrate-vr-grips', 'tpose', {}, { ...firstRunChoice, input: 'vr' }],
+  ['home-v2-account-birthday', 'age', { m: 4, d: 1, y: 1994 }, { ...accountBirthday, birthday: null }],
+  ['home-v2-happy-birthday', 'birthday-hello', { ageParams: { m: 4, d: 1, y: 1994 } }, accountBirthday],
+  ['home-v2-account-handle', 'handle', { name: 'tidal_fox' }, { account: 'free', input: 'webcam', calibrated: true }],
+  ['home-v2-preshell-calibrate-webcam', 'tpose', {}, { ...firstRunChoice, input: 'webcam' }],
+);
+// Append-only Quest 3 review items 10/13/16 (Derrick Dec 7 12:22) IDs 251-255: Country search for an alias ("uk"),
+// You're ready with Continue in the bottom-right nav slot, the webcam permission step (Allow as Next), Waiting for
+// your parent (Check as Next) and Home with all seven bottom-nav sections (no More). Multiplayer copy (item 11)
+// shows in the existing 159/161 states.
+SHOTS.push(
+  ['home-v2-country-alias', 'country', { ageParams: { m: 4, d: 1, y: 1994 }, next: 'account', query: 'uk', code: 'GB' }, { account: 'free', age: 'adult', birthday: { y: 1994, m: 4, d: 1 }, country: null }],
+  ['home-v2-ready-continue', 'multiplayer-options', { ready: true, ageParams: { m: 4, d: 1, y: 1994 }, next: 'account' }, { account: 'free', age: 'adult', birthday: { y: 1994, m: 4, d: 1 } }],
+  ['home-v2-camera-allow', 'setup-webcam', {}, { ...firstRunChoice, input: 'webcam' }],
+  ['home-v2-u13-pending-check', 'u13-pending', {}, { account: 'guest', input: 'webcam', calibrated: true }, u13Fixture('pending', 'child', 'u13-pending')],
+  ['home-v2-nav-seven', 'home-v2', {}, { account: 'free' }, v2Fixture({ navOption: 'a' })],
+);
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !RETIRED.test(l) && (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
@@ -445,8 +467,9 @@ async function open(xr) {
     if (window.__ml.nextFormState) window.__mlShotFormSeed = structuredClone(window.__ml.nextFormState);
     if (location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2') {
       // Mode glyph/action changes with selected input/XR; its root is invariant.
-      const keys = ['v2-top-bar', 'v2-utility-mode', 'v2-utility-calibrate', 'v2-utility-sound', ...['home', 'search', 'settings', 'more'].map(n => `v2-nav-${n}`)];
-      window.__mlShotBars = keys.map(key => {
+      const keys = ['v2-top-bar', 'v2-utility-mode', 'v2-utility-calibrate', 'v2-utility-sound', ...['home', 'search', 'settings', 'create', 'more'].map(n => `v2-nav-${n}`)];
+      // More is an overflow fallback (kit f831c22; Quest 3 item 16): nav keys present depend on what fits.
+      window.__mlShotBars = keys.filter(key => !key.startsWith('v2-nav-') || [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === key)).map(key => {
         const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
         if (!i) throw new Error(`Missing shared bar item: ${key}`);
         return { key, id: i.id, root: i.root };
@@ -481,15 +504,11 @@ async function show(page, [label, screen, params, patch, js]) {
   await page.waitForFunction(() => window.__ml.settled(), null, { timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(500);
   if (label.startsWith('home-v2-nav-')) {
-    // Open More through its real callback once the bar has settled, then verify the option's contents.
-    if (!await page.evaluate(() => window.__ml.select('v2-nav-more'))) throw new Error('More control unavailable');
-    await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'v2-more' && i.show >= 1));
-    await page.waitForTimeout(150);
+    // Quest 3 item 16: each option shows all seven sections in its order, with no More menu (wide flat and VR).
     const ok = await page.evaluate(option => {
-      const keys = k => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && k.test(i.key ?? '')).sort((a, b) => a.x - b.x || a.y - b.y).map(i => i.key);
-      const want = option === 'b' ? { bar: 'home,search,recordings,settings,more', more: 'library,create,lobby' } : { bar: 'home,search,library,settings,more', more: 'create,recordings,lobby' };
-      return keys(/^v2-nav-(?!bg$)/).map(k => k.slice(7)).join() === want.bar && keys(/^v2-more-/).map(k => k.slice(8)).join() === want.more;
-    }, label.slice(-1));
+      const keys = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && /^v2-nav-(?!bg$)/.test(i.key ?? '')).sort((a, b) => a.x - b.x).map(i => i.key.slice(7));
+      return keys.join() === (option === 'b' ? 'home,search,recordings,settings,library,create,lobby' : 'home,search,library,settings,create,recordings,lobby');
+    }, label === 'home-v2-nav-b' ? 'b' : 'a');
     if (!ok) throw new Error(`Nav option capture contract mismatch: ${label}`);
   }
   if (label === 'home-v2-search-description') {
@@ -565,7 +584,7 @@ async function checkBackBounds(page, label) {
 }
 async function nativeXrScroll(page, key, prefixes, contentKey, axis, direction, viewport) {
   // Reuse the existing components E2E's IWER controller ray + trigger. Only
-  // hardware pose/button state is supplied; normal XR input/hold guards run.
+  // hardware pose/button state is supplied; normal XR input guards run.
   // The preceding scroll's tween must finish (its arrows re-enable) before the next press.
   await page.waitForFunction(key => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === key && i.target && !i.disabled), key, { timeout: 5000 }).catch(() => {});
   await page.evaluate(({ key, prefixes, contentKey, viewport }) => {
@@ -611,8 +630,8 @@ async function nativeXrScroll(page, key, prefixes, contentKey, axis, direction, 
   }, { key, prefixes, contentKey, viewport });
   await page.waitForTimeout(200);
   await page.evaluate(() => window.__xrDevice.controllers.right.updateButtonValue('trigger', 1));
-  // Menu targets require the real520ms hold, unlike the gallery's press verbs.
-  await page.waitForTimeout(700);
+  // A trigger press selects at once (hold-to-activate is webcam-only); keep it down briefly like a real press.
+  await page.waitForTimeout(150);
   await page.evaluate(() => {
     const c = window.__xrDevice.controllers.right;
     c.updateButtonValue('trigger', 0); c.quaternion.set(0, 1, 0, 0);
@@ -676,13 +695,14 @@ for (const xr of [false, true]) {
       const feed = s[0].includes('friends') ? 'friends' : 'activity';
       await show(page, ['home-v2-native-xr-scroll', 'home-v2', {}, { account: 'free' }, v2Fixture({ community: feed })]);
       if (feed === 'friends') {
-        const viewport = { x: 531.5, y: 270, w: 537, h: 120 };
+        const viewport = await page.evaluate(() => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-card-0-1').scrollViewports[0]);
         await nativeXrScroll(page, 'v2-row-next-0', ['v2-card-0-'], 'v2-card-0-1', 'x', -1, viewport);
         await nativeXrScroll(page, 'v2-row-prev-0', ['v2-card-0-'], 'v2-card-0-1', 'x', 1, viewport);
       }
       const x = await page.evaluate(() => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-community').x);
       // Same clip windows as screens-home-v2.js COMMUNITY_VIEW (Friends 316/358, Activity 312/420).
-      const viewport = { x: x - 156, y: feed === 'friends' ? 316 : 312, w: 312, h: feed === 'friends' ? 358 : 420 };
+      const shift = await page.evaluate(() => { const p = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-community'); return p.y - p.h / 2 - 198; });
+      const viewport = { x: x - 156, y: (feed === 'friends' ? 316 : 312) + shift, w: 312, h: feed === 'friends' ? 358 : 420 };
       const prefixes = feed === 'friends' ? ['v2-friend-', 'v2-join-'] : ['v2-react-', 'v2-activity-cover-', 'v2-activity-achievement-', ...[0, 1, 2, 3, 4].map(i => `v2-activity-${i}`)];
       const content = feed === 'friends' ? 'v2-friend-rio' : 'v2-activity-1';
       await nativeXrScroll(page, `v2-${feed}-down`, prefixes, content, 'y', -1, viewport);
@@ -691,7 +711,8 @@ for (const xr of [false, true]) {
     }
     const navBefore = await page.evaluate(() => window.__ml.homeV2State.navOption);
     await show(page, s);
-    if (await page.evaluate(() => window.__ml.homeV2State.navOption) !== navBefore) await rebaseShotBars(page);
+    // A nav-option change rebuilds the bars only once a shared-bar screen shows (like a size crossing below).
+    if (await page.evaluate(() => window.__ml.homeV2State.navOption) !== navBefore) pendingRebase = true;
     // Bars rebuild at a flat/narrow crossing only when a shared-bar screen shows; an onboarding
     // screen at the new size defers it, so keep the rebase pending until bars are visible.
     if (crossed) pendingRebase = true;
@@ -778,13 +799,13 @@ for (const xr of [false, true]) {
         'home-v2-recordings': ['rec-slots', 'rec-summary', 'rec-manage'], 'home-v2-recordings-playback': ['rec-info', 'rec-player', 'rec-moments'] }[s[0]];
       const valid = await page.evaluate(keys => {
         const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
-        return keys.every(key => live.some(i => i.key === key)) && live.some(i => i.key === 'v2-nav-more');
+        return keys.every(key => live.some(i => i.key === key)) && live.some(i => /^v2-nav-(create|recordings|more)$/.test(i.key));
       }, xr || !s[5] ? expected : expected.slice(1, 2));
       if (!valid) throw new Error(`Create/Recordings capture contract mismatch: ${s[0]} ${mode}`);
     }
     if (s[0].startsWith('home-v2-u13-')) {
-      const want = { 'home-v2-u13-parent-email': ['u13-email-field', 'ob-step-parent'], 'home-v2-u13-pending': ['u13-check', 'u13-pending-status'],
-        'home-v2-u13-approved': ['u13-approved-features', 'ob-ready-continue'], 'home-v2-u13-parent-dashboard': ['u13-dash-child', 'u13-withdraw'],
+      const want = { 'home-v2-u13-parent-email': ['u13-email-field', 'ob-step-parent'], 'home-v2-u13-pending': ['ob-next', 'u13-pending-status'], 'home-v2-u13-pending-check': ['ob-next', 'u13-pending-status', 'u13-resend'],
+        'home-v2-u13-approved': ['u13-approved-features', 'ob-next'], 'home-v2-u13-parent-dashboard': ['u13-dash-child', 'u13-withdraw'],
         'home-v2-u13-child-settings': ['u13-child-voice', 'u13-child-friends'],
         'home-v2-u13-settings-family': ['v2-settings-family'], 'home-v2-u13-family': ['u13-family-child-tidal-fox', 'u13-family-child-pip-lark'],
         'home-v2-u13-dashboard-kai': ['u13-dash-child', 'u13-kai-link'], 'home-v2-u13-teen-parent': ['u13-email-field', 'ob-step-parent'] }[s[0]];
@@ -893,7 +914,12 @@ for (const xr of [false, true]) {
           && live.some(i => i.key === b.key && i.id === b.id && i.root === b.root))
           && live.every(i => i.key?.startsWith('v2-nav-') || (!['Back', 'Home'].includes(i.label) && !/-(back|home)$/.test(i.key)));
       });
-      if (bars === false) throw new Error(`Shared bars must persist without redundant per-screen Back/Home: ${s[0]} ${mode}`);
+      if (bars === false) {
+        const why = await page.evaluate(() => { const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+          return { bars: (window.__mlShotBars || []).map(b => [b.key, live.filter(i => i.key === b.key).length, live.some(i => i.key === b.key && i.id === b.id && i.root === b.root)]),
+            backHome: live.filter(i => !i.key?.startsWith('v2-nav-') && (['Back', 'Home'].includes(i.label) || /-(back|home)$/.test(i.key))).map(i => i.key) }; });
+        throw new Error(`Shared bars must persist without redundant per-screen Back/Home: ${s[0]} ${mode} ${JSON.stringify(why)}`);
+      }
     }
     await checkCornerGeometry(page, `${s[0]} ${mode}`);
     await checkBackBounds(page, `${s[0]} ${mode}`);

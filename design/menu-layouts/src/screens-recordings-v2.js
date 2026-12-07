@@ -1,16 +1,17 @@
 // Home v2 RECORDINGS (Derrick Dec 6 00:30): a discussion mockup of your three recording slots,
 // playback with a ghost comparison, a form feedback summary per recording and delete with
 // confirm. Static review-local fixtures: no camera, footage, upload, analysis or storage.
-import { palette, panelSwitcher, isNarrow, narrowFramedScreens, rowBackground, rr,
-  TEXT_MIN, BODY, H3, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
+import { palette, panelSwitcher, isNarrow, narrowFramedScreens, rowBackground, rr, strokeWidth } from '@aerobeat/web-ui/menu-kit';
+import { TEXT_MIN, BODY, H3, TARGET_MIN, TARGET_GAP, onTokens } from './tokens.js';
 import { homeV2State } from './screens-home-v2.js';
 import { demoAction } from './demo-picker.js';
 import { SIZE, BODY_TOP, BAND, COLUMNS, narrowColumn, fit, panel, plate, btn, redrawAll, subPageStrip,
-  heading, prose, listRow, attach, rowCentre, fmtTime, divider } from './v2-panels.js';
+  heading, prose, listRow, attach, rowCentre, fmtTime, divider , twoLineBaselines } from './v2-panels.js';
 
 const ROUTE = 'home-v2-recordings';
 narrowFramedScreens.add(ROUTE);
-const H = BAND.bottom - BODY_TOP;
+let H; // Panel height under the sub-page strip (live band; src/tokens.js).
+onTokens(() => { H = BAND.bottom - BODY_TOP; });
 export const RECORDING_TABS = [{ key: 'library', label: 'Saved', short: 'Saved' }, { key: 'playback', label: 'Playback', short: 'Playback' }];
 const NARROW_TABS = {
   library: [{ key: 'slots', label: 'Slots' }, { key: 'summary', label: 'Summary' }, { key: 'manage', label: 'Manage' }],
@@ -42,7 +43,7 @@ const used = () => recordingsV2State.slots.filter(Boolean).length;
 // ---- Figure: a drawn stand-in for recorded movement, with a translucent ghost -----------------
 function figure(g, cx, base, h, t, { alpha = 1, color = palette.text, punch = 1 } = {}) {
   g.save(); g.globalAlpha = alpha; g.strokeStyle = color; g.fillStyle = color; g.lineCap = 'round'; g.lineJoin = 'round';
-  g.lineWidth = Math.max(4, h * 0.045);
+  g.lineWidth = strokeWidth(Math.max(4, h * 0.045));
   const u = h / 10, head = base - 9 * u, neck = base - 7.9 * u, hip = base - 4.2 * u, sway = Math.sin(t * 2.4) * u * 0.25;
   g.beginPath(); g.arc(cx + sway, head, u * 0.95, 0, Math.PI * 2); g.stroke();
   g.beginPath(); g.moveTo(cx + sway, neck); g.lineTo(cx, hip); g.stroke();

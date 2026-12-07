@@ -1,5 +1,5 @@
 // Community/Official review only. Shared Round5 playlist parts and explicit Back routing.
-import { C, SOFT, T, wrapLines } from '@aerobeat/web-ui/menu-kit';
+import { C, SOFT, T, wrapLines, strokeWidth } from '@aerobeat/web-ui/menu-kit';
 import { state, signedIn, isPaid } from './data.js';
 import { playlist, playlistById, heading, mockPill } from './screens.js';
 import { discoveryState } from './screens-discovery.js';
@@ -56,7 +56,7 @@ function preview(env) {
     }, draw: (g, W) => {
       if (style === 'bookmark') {
         g.beginPath(); g.moveTo(26, 16); g.lineTo(42, 16); g.lineTo(42, 42); g.lineTo(34, 36); g.lineTo(26, 42); g.closePath();
-        g.fillStyle = saved ? C.sun : C.cloud; g.fill(); g.strokeStyle = C.ink; g.lineWidth = 2; g.stroke();
+        g.fillStyle = saved ? C.sun : C.cloud; g.fill(); g.strokeStyle = C.ink; g.lineWidth = strokeWidth(2); g.stroke();
       } else T(g, saved ? '★' : '☆', 34, 40, { size: 28, align: 'center' });
       T(g, saved ? 'Saved' : 'Save', 60, 37, { size: 20, max: W - 80 });
     } })));

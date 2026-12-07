@@ -6,11 +6,23 @@
 // the real canvas fillText font × its transform × the part's world scale, recorded by an init hook.
 // Framing: every active part's corners lie inside the viewport, the large panels do not overlap and
 // a narrow single centre panel spans >= 90% of the viewport width. Fixtures only choose states.
-export const TEXT_MIN = 25, TARGET_MIN = 75, TARGET_GAP = 25;
+// Thresholds come from the live kit profile (kit.metrics: MOBILE / DESKTOP / VR, kit f831c226), so flat desktop
+// is held to DESKTOP tokens, phones to MOBILE and only VR to the headset sizes (25 / 75 / 25). Strokes (Derrick
+// Quest 3 rule 2) must be at least the profile's STROKE_MIN. The exports below are only the VR fallbacks.
+export const TEXT_MIN = 25, TARGET_MIN = 75, TARGET_GAP = 25, STROKE_MIN = 4;
 
-/** Record the effective font size of every fillText per canvas (chains any existing wrapper). */
+/** Record the effective font size of every fillText, and the effective width of every stroke, per canvas
+ * (chains any existing wrapper). */
 export async function installLegibilityHooks(page) {
   await page.addInitScript(() => {
+    window.__mlStrokeSize = new WeakMap();
+    const stroke = CanvasRenderingContext2D.prototype.stroke;
+    CanvasRenderingContext2D.prototype.stroke = function (...args) {
+      const t = this.getTransform(), rows = window.__mlStrokeSize.get(this.canvas) ?? [];
+      if (this.globalAlpha > 0 && this.lineWidth > 0) rows.push({ w: this.lineWidth, k: Math.sqrt(Math.abs(t.a * t.d - t.b * t.c)) });
+      window.__mlStrokeSize.set(this.canvas, rows.length > 400 ? rows.slice(-400) : rows);
+      return stroke.apply(this, args);
+    };
     window.__mlTextSize = new WeakMap();
     const fillText = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
@@ -28,8 +40,9 @@ const IGNORE = '^(demo-|premium-)';
 
 /** Current-screen lint. Returns { screen, texts, targets, gaps } with offending entries only. */
 export function lint(page) {
-  return page.evaluate(([TEXT_MIN, TARGET_MIN, TARGET_GAP, IGNORE]) => {
-    const ml = window.__ml, menu = ml.menu, ignore = new RegExp(IGNORE);
+  return page.evaluate(([vrTEXT, vrTARGET, vrGAP, vrSTROKE, IGNORE]) => {
+    const ml = window.__ml, menu = ml.menu, ignore = new RegExp(IGNORE), m = ml.kit.metrics ?? {};
+    const TEXT_MIN = m.TEXT_MIN ?? vrTEXT, TARGET_MIN = m.TARGET_MIN ?? vrTARGET, TARGET_GAP = m.TARGET_GAP ?? vrGAP, STROKE_MIN = m.STROKE_MIN ?? vrSTROKE;
     const live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.want === 1 && !ignore.test(i.key ?? ''));
     const scaleOf = i => i.root.getLocalScale().x / i.px;
     const texts = []; let seen = 0;
@@ -43,7 +56,24 @@ export function lint(page) {
         if (size < TEXT_MIN - 0.3) texts.push({ part: i.key, text: r.text.slice(0, 40), size: Math.round(size * 10) / 10 });
       }
     }
+    // Strokes (rule 2): every visible line drawn on a live part is at least the profile's STROKE_MIN design px.
+    const strokes = [];
+    for (const i of live) {
+      if (!i.canvas) continue;
+      const S = i.canvas.width / (i.plateSize?.[0] ?? i.w), s = scaleOf(i);
+      for (const r of window.__mlStrokeSize?.get(i.canvas) ?? []) {
+        const w = r.w * r.k / S * s;
+        if (w < STROKE_MIN - 0.05) { strokes.push({ part: i.key, w: Math.round(w * 100) / 100 }); break; }
+      }
+    }
+    // VR side panels are turned toward the athlete (kit sideYawDegrees) and their controls share the panel's plane
+    // (it.panelProjected): measure those in that plane, i.e. in their authored design coordinates, not as an
+    // axis-aligned screen projection of a turned plane (which foreshortens spacing that is correct on the panel).
     const rect = i => {
+      if (menu.xr.active && i.panelProjected) {
+        const w = i.w, h = i.h ?? i.w;
+        return { key: i.key, l: i.x - w / 2, r: i.x + w / 2, t: i.y - h / 2, b: i.y + h / 2, w, h };
+      }
       const p = menu.designProject(i.base), s = scaleOf(i), w = i.w * s, h = (i.h ?? i.w) * s;
       return { key: i.key, l: p.x - w / 2, r: p.x + w / 2, t: p.y - h / 2, b: p.y + h / 2, w, h };
     };
@@ -58,11 +88,11 @@ export function lint(page) {
       const gap = gx < 0 && gy < 0 ? Math.max(gx, gy) : gx < 0 ? gy : gy < 0 ? gx : Math.hypot(gx, gy);
       if (gap < TARGET_GAP - 0.5) gaps.push({ a: A.key, b: B.key, gap: Math.round(gap * 10) / 10 });
     }
-    return { screen: window.__screen, seen, live: live.length, sel: sel.length, texts, targets, gaps };
-  }, [TEXT_MIN, TARGET_MIN, TARGET_GAP, IGNORE]);
+    return { screen: window.__screen, profile: m.id ?? 'vr', seen, live: live.length, sel: sel.length, texts, targets, gaps, strokes };
+  }, [TEXT_MIN, TARGET_MIN, TARGET_GAP, STROKE_MIN, IGNORE]);
 }
-export const lintClean = r => r.seen > 0 && !r.texts.length && !r.targets.length && !r.gaps.length;
-export const lintSummary = r => JSON.stringify({ texts: r.texts.slice(0, 6), targets: r.targets.slice(0, 6), gaps: r.gaps.slice(0, 6), n: [r.texts.length, r.targets.length, r.gaps.length], seen: r.seen, sel: r.sel });
+export const lintClean = r => r.seen > 0 && !r.texts.length && !r.targets.length && !r.gaps.length && !(r.strokes?.length);
+export const lintSummary = r => JSON.stringify({ texts: r.texts.slice(0, 6), targets: r.targets.slice(0, 6), gaps: r.gaps.slice(0, 6), strokes: (r.strokes ?? []).slice(0, 6), n: [r.texts.length, r.targets.length, r.gaps.length, (r.strokes ?? []).length], profile: r.profile, seen: r.seen, sel: r.sel });
 
 /** Current-screen framing on the real camera. Flat: CSS px of the viewport; XR: the design frame. */
 export function frame(page) {
@@ -70,7 +100,8 @@ export function frame(page) {
     const ml = window.__ml, menu = ml.menu, xr = menu.xr.active;
     if (!xr) ml.framing.snap();
     const rects = ml.framing.rects();
-    const W = xr ? 1600 : innerWidth, H = xr ? 1000 : innerHeight;
+    // XR: the world-fixed VR frame is the kit's live layout (kit f831c226: 1600×1000 × VR_UI_SCALE, 2400×1500 by default).
+    const W = xr ? ml.kit.layout.width : innerWidth, H = xr ? ml.kit.layout.height : innerHeight;
     // Flat: the camera is a pure fov zoom about the design centre; read the actual fov back.
     const cam = menu.context.camera.camera, TAN = menu.context.pxAt(1) * 500;
     const half = xr ? 500 : 500 * Math.tan(cam.fov * Math.PI / 360) / TAN, k = xr ? 1 : (H / 2) / half;
@@ -148,7 +179,9 @@ export const FIXTURES = {
   'ob-vr': endRun + st({ ...firstRun, input: 'vr' }) + go('setup-vr', {}),
   'ob-calibrate': endRun + st({ ...firstRun, input: 'webcam' }) + go('tpose', {}),
   'ob-birthday': endRun + st({ ...firstRun, input: 'webcam', calibrated: true }) + go('age', { m: 4, d: 1, y: 1994, firstRun: true }),
-  'ob-birthday-confirm': endRun + st({ ...firstRun, input: 'webcam', calibrated: true }) + go('age', { m: 4, d: 1, y: 1994, firstRun: true, confirm: true }),
+  // No separate confirm step (Derrick Dec 7 12:22): Birthday Next shows Happy Birthday.
+  'ob-birthday-hello': endRun + st({ ...firstRun, account: 'free', input: 'webcam', calibrated: true, age: 'adult', birthday: { y: 1994, m: 4, d: 1 } }) + go('birthday-hello', { ageParams: { m: 4, d: 1, y: 1994 } }),
+  'ob-calibrate-vr': endRun + st({ ...firstRun, input: 'vr' }) + go('tpose', {}),
   'ob-under13': endRun + st({ ...firstRun, input: 'webcam', calibrated: true }) + go('age', { result: 'under13' }),
   'ob-country': endRun + st({ ...firstRun, input: 'webcam', calibrated: true, age: 'adult', birthday: { y: 1994, m: 4, d: 1 } }) + go('country', { ageParams: { m: 4, d: 1, y: 1994 }, firstRun: true }),
   'ob-multiplayer': endRun + st({ ...firstRun, input: 'webcam', calibrated: true, age: 'adult', birthday: { y: 1994, m: 4, d: 1 } }) + go('multiplayer-options', { ageParams: { m: 4, d: 1, y: 1994 }, firstRun: true }),
@@ -190,7 +223,6 @@ export const FIXTURES = {
   ...Object.fromEntries(['activity', 'you', 'code', 'add', 'requests', 'list', 'referrals'].map(sec => [`friends-${sec}`, endRun + st(signedIn) + v2() + go('friends', { sec })])),
   'friends-guest': endRun + st({ ...signedIn, account: 'guest' }) + v2() + go('friends', {}),
   'birthday-edit': endRun + st(signedIn) + v2() + go('age', { edit: true }),
-  'birthday-edit-confirm': endRun + st(signedIn) + v2() + go('age', { edit: true, confirm: true, m: 4, d: 1, y: 1994 }),
   upgrade: endRun + st(signedIn) + v2() + go('upgrade', {}),
   'upgrade-guest': endRun + st({ ...signedIn, account: 'guest' }) + v2() + go('upgrade', {}),
   'upgrade-vr': endRun + st(signedIn) + v2() + go('upgrade', { vr: true }),
@@ -252,7 +284,7 @@ export const STYLE_ONLY = new Set();
 export const LINT_SCREENS = Object.keys(FIXTURES).filter(n => !STYLE_ONLY.has(n));
 /** Framing sweep screens: Home, Search, Preview, Theme, Settings, Pause, Between, every ceremony screen and the next-release Settings pages. */
 export const SWEEP_SCREENS = ['home', 'home-nav-b', 'search', 'preview', 'theme', 'settings', 'settings-avatar', 'settings-avatar-icons', 'pause', 'between',
-  'ob-choice', 'ob-camera', 'ob-framing', 'ob-vr', 'ob-calibrate', 'ob-birthday', 'ob-under13', 'ob-country', 'ob-multiplayer', 'ob-ready', 'signin', 'handle', 'avatar',
+  'ob-choice', 'ob-camera', 'ob-framing', 'ob-vr', 'ob-calibrate', 'ob-calibrate-vr', 'ob-birthday', 'ob-birthday-hello', 'ob-under13', 'ob-country', 'ob-multiplayer', 'ob-ready', 'signin', 'handle', 'avatar',
   'u13-parent-email', 'u13-pending', 'u13-expired', 'u13-declined', 'u13-approved', 'u13-parent-dashboard', 'u13-parent-dashboard-data', 'u13-parent-confirm', 'u13-child-settings', 'u13-not-ready', 'u13-family', 'u13-family-two', 'u13-dashboard-sibling', 'u13-teen-parent-email',
   'next-options', 'next-options-free-comfort', 'next-options-summary', 'next-themes', 'next-themes-rules', 'next-ghosts', 'next-ghosts-manage',
   'next-form', 'next-form-two-cameras', 'next-form-preview-two', 'next-form-slots', 'next-recording', 'next-feedback-ready', 'next-feedback-delete'];

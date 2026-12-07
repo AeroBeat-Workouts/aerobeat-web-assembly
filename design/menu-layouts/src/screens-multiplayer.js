@@ -1,6 +1,7 @@
 // Review-local account preferences and safety actions. No network or media access.
-import { FONT, T, rr, toggle, wrapLines, palette, onboardingPanel, onboardingGeometry, readyPanel, part, isNarrow, NARROW,
-  homeV2Chevron, disableTarget, TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
+import { FONT, T, rr, toggle, wrapLines, palette, onboardingPanel, onboardingGeometry, readyPanel, part, isNarrow,
+  NARROW, homeV2Chevron, disableTarget } from '@aerobeat/web-ui/menu-kit';
+import { TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP, CENTRE, onTokens } from './tokens.js';
 import { state, FRIENDS, signedIn } from './data.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
 import { demoAction } from './demo-picker.js';
@@ -45,19 +46,23 @@ const target = p => [p.from || 'settings', p.fromParams || {}];
 // rescales it: 1300 wide for list/grid pages, 760 for short cards, NARROW.width (600) on phones.
 // Text uses the kit tokens (title H2 45, body BODY 38, minimum TEXT_MIN 25); every live target is
 // TARGET_MIN (75) tall with TARGET_GAP (25) between neighbours. Shared with screens-home-v2-utilities.js.
-export const BAND = Object.freeze({ top: 198, bottom: 848 });
+/** The live centre band between the shared bars (kit.layout.centre; src/tokens.js). */
+export let BAND = Object.freeze({ top: 198, bottom: 848 });
 export const PAGE = Object.freeze({ wide: 1300, card: 760, pad: 24 });
 const PAD = PAGE.pad;
 let measureContext = null;
 const mg = () => (measureContext ??= document.createElement('canvas').getContext('2d'));
 export function textWidth(value, size, weight = 700) { const g = mg(); g.font = `${weight} ${size}px ${FONT}`; return g.measureText(String(value)).width; }
 export const wrap = (value, max, size, weight = 400) => wrapLines(mg(), value, max, { size, weight });
+/** The kit's live profile tokens (kit f831c22: scalar imports are DESKTOP; VR draws use kit.metrics). */
+const tokens = ctx => ctx?.kit?.metrics ?? { TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP };
 const ink = key => key === 'error' ? (palette.name === 'light' ? '#B3261E' : '#FF8A80') : palette[key] ?? palette.text;
 export const pageWidth = (menu, wide = PAGE.wide) => isNarrow(menu) ? NARROW.width : wide;
 
 /** One band-filling page panel: title (H2, H3 if long) and up to two subtitle lines; draw(g, W, H, page).
  * Returns the panel with `page` = { left, inner, contentTop, contentBottom } in design px. */
 export function page(ctx, name, { title, subtitle, w = pageWidth(ctx.menu), draw } = {}) {
+  const { H2, H3, TEXT_MIN } = tokens(ctx);
   const max = w - PAD * 2, size = textWidth(title, H2) <= max ? H2 : H3;
   const lines = subtitle ? wrap(subtitle, max, TEXT_MIN).slice(0, 2) : [];
   const info = { left: 800 - w / 2 + PAD, inner: max, contentTop: BAND.top + (lines.length ? 130 + (lines.length - 1) * 32 : 96), contentBottom: BAND.bottom - PAD };
@@ -71,7 +76,9 @@ export function page(ctx, name, { title, subtitle, w = pageWidth(ctx.menu), draw
 }
 /** A TARGET_MIN-tall button; the label shrinks toward TEXT_MIN only when it would not fit.
  * `label` stays on the part (e2e reads it); a disabled button keeps legible muted ink. */
-export function pageButton(ctx, name, label, x, y, w, onSelect, { primary = false, disabled = false, size = BODY } = {}) {
+export function pageButton(ctx, name, label, x, y, w, onSelect, { primary = false, disabled = false, size } = {}) {
+  const { TARGET_MIN, TEXT_MIN, BODY } = tokens(ctx);
+  size ??= BODY;
   const it = ctx.kit.add({ kind: 'plate', noMat: true, name, label, x, y, w: Math.max(TARGET_MIN, w), h: TARGET_MIN, depth: 1.69, disabled,
     draw: (g, W, H, item) => {
       const text = item.label ?? label, filled = primary && !item.disabled;
@@ -107,6 +114,7 @@ export function textPlate(ctx, name, x, top, w, items, { fill = false, align = '
  * items: [{ h: width => height, make: (x, y, w, h) => part }]. When the items overflow `h`, the
  * list narrows by one chevron column and up/down chevrons (`${id}-up|down`) scroll one item. */
 export function scrollList(ctx, { id, owner, x, top, w, h, items, store = {}, busy = false }) {
+  const { TARGET_MIN, TARGET_GAP } = tokens(ctx);
   const measure = width => { const hs = items.map(it => it.h(width)); return { hs, total: hs.reduce((a, b) => a + b, 0) + TARGET_GAP * (hs.length - 1) }; };
   let listW = w, { hs, total } = measure(w);
   const scroll = total > h + 0.5;
@@ -130,8 +138,11 @@ export function scrollList(ctx, { id, owner, x, top, w, h, items, store = {}, bu
   return [...parts, ...m.arrows];
 }
 /** The action row at the bottom of a page panel: buttons share the inner width with TARGET_GAP gaps. */
-export const ACTION_Y = BAND.bottom - PAD - TARGET_MIN / 2;
-export function actionRow(ctx, pagePart, specs, { y = ACTION_Y, maxW = 400 } = {}) {
+export let ACTION_Y;
+onTokens(() => { BAND = Object.freeze({ top: CENTRE.top, bottom: CENTRE.bottom }); ACTION_Y = BAND.bottom - PAD - TARGET_MIN / 2; });
+export function actionRow(ctx, pagePart, specs, { y, maxW = 400 } = {}) {
+  const { TARGET_MIN, TARGET_GAP } = tokens(ctx);
+  y ??= BAND.bottom - PAD - TARGET_MIN / 2;
   const { left, inner } = pagePart.page, n = specs.length;
   const w = Math.min(maxW, (inner - TARGET_GAP * (n - 1)) / n);
   // Spread: first at the left edge, last at the right edge (a single button is centred).
@@ -140,44 +151,45 @@ export function actionRow(ctx, pagePart, specs, { y = ACTION_Y, maxW = 400 } = {
 }
 
 // ---- Multiplayer toggles ------------------------------------------------------------------------
+// Copy: Derrick Quest 3 review (Dec 7 12:22).
 const OPTIONS = [
-  ['presence', 'Live presence', 'Accepted friends see when you are online and your shared workout activity.'],
-  ['movement', 'Live movement', 'People in your room see your live figure, not camera video.'],
-  ['friendsCanJoin', 'Friends Can Join Workouts', 'Accepted friends can join; their friends may also be in the room.'],
-  ['voice', 'Voice', 'People in your room hear you only after you enable your microphone.'],
+  ['presence', 'Presence', 'Friends see you online and activity.'],
+  ['movement', 'Avatar', 'Show your avatar in multiplayer'],
+  ['friendsCanJoin', 'Join Workouts', 'Friends and anyone in their lobby can join'],
+  ['voice', 'Voice', 'Your voice is shared in lobbies'],
 ];
-const NOTE = 'Saving never opens your microphone or camera. On room entry, choose Enable microphone or Continue muted. Device permission is separate.';
-const SWITCH = 1.4; // the kit's 54×30 switch, drawn 40% larger
-// Label lines (BODY, bold) wrap beside the switch; the description (TEXT_MIN) uses the full width.
-const labelRoom = w => w - PAD * 3 - 54 * SWITCH;
-const labelLines = (w, label) => wrap(label, labelRoom(w), BODY, 700);
-const rowHeight = (w, label, sub) => 52 + (labelLines(w, label).length - 1) * 46 + 36 + (wrap(sub, w - PAD * 2, TEXT_MIN).length - 1) * 32 + PAD;
+// Row metrics from the live profile (kit.metrics): label at BODY, description at TEXT_MIN; the kit's 54×30
+// switch scales with BODY (1.4× at the VR BODY 38, as approved for the headset).
+const rowMetrics = m => ({ ...m, sw: 1.4 * m.BODY / 38, name0: m.BODY + 14, nameStep: Math.round(m.BODY * 1.21), subGap: Math.round(m.TEXT_MIN * 1.44), subStep: Math.round(m.TEXT_MIN * 1.28) });
+const labelRoom = (w, r) => w - PAD * 3 - 54 * r.sw;
+const labelLines = (w, label, r) => wrap(label, labelRoom(w, r), r.BODY, 700);
+const rowHeight = (w, label, sub, r) => r.name0 + (labelLines(w, label, r).length - 1) * r.nameStep + r.subGap + (wrap(sub, w - PAD * 2, r.TEXT_MIN).length - 1) * r.subStep + PAD;
 /** One toggle row: label (BODY) with the switch on its right, the description (TEXT_MIN) below. */
 function toggleRow(ctx, params, busy, [key, label, sub], x, y, w, h) {
+  const r = rowMetrics(tokens(ctx));
   const it = ctx.kit.add({ kind: 'plate', noMat: true, name: 'multiplayer-' + key, x, y, w, h, depth: 1.72, disabled: busy,
     draw: (g, W, H) => {
       rr(g, 0, 0, W, H, 16); g.fillStyle = palette.rowFill; g.fill();
-      const names = labelLines(W, label), subTop = 52 + (names.length - 1) * 46 + 36;
-      names.forEach((line, n) => T(g, line, PAD, 52 + n * 46, { size: BODY, color: palette.text, max: labelRoom(W) }));
-      wrap(sub, W - PAD * 2, TEXT_MIN).forEach((line, n) => T(g, line, PAD, subTop + n * 32, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W - PAD * 2 }));
-      toggle(g, W - PAD - 54 * SWITCH, 39 - 15 * SWITCH, params.draft[key], { scale: SWITCH });
+      const names = labelLines(W, label, r), subTop = r.name0 + (names.length - 1) * r.nameStep + r.subGap;
+      names.forEach((line, n) => T(g, line, PAD, r.name0 + n * r.nameStep, { size: r.BODY, color: palette.text, max: labelRoom(W, r) }));
+      wrap(sub, W - PAD * 2, r.TEXT_MIN).forEach((line, n) => T(g, line, PAD, subTop + n * r.subStep, { size: r.TEXT_MIN, weight: 400, color: palette.mutedText, max: W - PAD * 2 }));
+      toggle(g, W - PAD - 54 * r.sw, r.name0 - r.BODY * 0.34 - 15 * r.sw, params.draft[key], { scale: r.sw });
     }, onSelect: () => { if (!busy) { params.draft[key] = !params.draft[key]; it.redraw(); } } });
   disableTarget(ctx.menu, it, busy);
   return it;
 }
-const noteItems = params => params.status === 'error'
-  ? [{ text: 'Could not save. Your changes are still here. Try again.', size: TEXT_MIN, weight: 700, color: 'error' }]
-  : [{ text: NOTE, size: TEXT_MIN, color: 'mutedText' }];
-const noteName = params => params.status === 'error' ? 'multiplayer-save-error' : 'multiplayer-permission-note';
-/** List items for the clipped toggle list: four rows, the note and Privacy policy. */
-function optionItems(ctx, params, busy, privacy) {
-  return [...OPTIONS.map(option => ({ h: w => rowHeight(w, option[1], option[2]), make: (x, y, w, h) => toggleRow(ctx, params, busy, option, x, y, w, h) })),
-    { h: w => layoutLines(noteItems(params), w).h, make: (x, y, w, h) => textPlate(ctx, noteName(params), x, y - h / 2, w, noteItems(params)) },
-    { h: () => TARGET_MIN, make: (x, y, w) => pageButton(ctx, 'multiplayer-privacy', 'Privacy policy', x, y, Math.min(w, 420), privacy, { disabled: busy }) }];
+const saveError = ctx => [{ text: 'Could not save. Your changes are still here. Try again.', size: tokens(ctx).TEXT_MIN, weight: 700, color: 'error' }];
+/** List items for the clipped toggle list: the four rows, then the save error when a save failed. */
+function optionItems(ctx, params, busy) {
+  const r = rowMetrics(tokens(ctx)), err = saveError(ctx);
+  return [...OPTIONS.map(option => ({ h: w => rowHeight(w, option[1], option[2], r), make: (x, y, w, h) => toggleRow(ctx, params, busy, option, x, y, w, h) })),
+    ...(params.status === 'error' ? [{ h: w => layoutLines(err, w).h, make: (x, y, w, h) => textPlate(ctx, 'multiplayer-save-error', x, y - h / 2, w, err) }] : [])];
 }
+/** Teens get the opt-in reminder; adults no subtitle (Derrick Dec 7 12:22 removed "Choose what you share..."). */
+const subtitleFor = band => band === 'teen' ? 'Start with everything off. Turn on only what you want to use.' : undefined;
 
-// Signup Multiplayer step (onboarding shell): four toggles, note and Privacy policy in the
-// centre panel; Back → Country, Next saves then shows the "You're ready" finish panel.
+// Signup Multiplayer step (onboarding shell): four toggles in the centre panel; Back → Country,
+// Next saves then shows the "You're ready" finish panel (its Continue sits in the bottom-right Next slot).
 // First-run onboarding (params.firstRun, after calibration) keeps the athlete a guest and its
 // Continue goes Home; account signup continues to the weekly goal.
 /** Who may save the signup step: a signed-in athlete, or the first-run guest onboarding. */
@@ -187,20 +199,23 @@ const listStore = {};
 function signupOptions(ctx, band) {
   const { kit, nav, menu, params } = ctx;
   if (params.ready) {
+    // Ceremony rule (Derrick Quest 3 review Dec 7 12:22): next/confirm sits bottom right in the bottom nav; the
+    // centre panel is only for selection. The kit readyPanel puts its Continue in that slot (kit 896870e), so
+    // the shell bar carries only Back.
     return [...readyPanel(ctx, { onContinue: () => nav.go(...signupNext(params)) }).parts,
       ...buildOnboardingNav(ctx, { step: 'multiplayer', nextLabel: null, onBack: () => nav.go('multiplayer-options', { ...params, ready: false, status: null }) }).parts];
   }
   if (params !== listStore.params) { listStore.params = params; listStore.offset = 0; }
   params.draft ??= multiplayerPreferences();
-  const busy = params.status === 'saving', { w } = onboardingGeometry(menu);
-  const subtitle = band === 'teen' ? 'Start with everything off. Turn on only what you want to use.' : 'Choose what you share. You can change these options in Settings.';
+  const busy = params.status === 'saving', { w, panelY, panelH } = onboardingGeometry(menu);
+  const panelTop = panelY - panelH / 2, panelBottom = panelY + panelH / 2;
+  const subtitle = subtitleFor(band);
   const panel = onboardingPanel(kit, 'ob-panel', null, { title: 'Multiplayer Options', subtitle });
   // onboardingPanel: H3 title at 62, up to two TEXT_MIN subtitle lines at 100/132 (40 px inset).
-  const lines = wrap(subtitle, w - 80, TEXT_MIN).slice(0, 2).length;
-  const top = BAND.top + 130 + (lines - 1) * 32;
-  const privacy = () => nav.go('privacy-policy', { from: 'multiplayer-options', fromParams: params });
-  const parts = [panel, ...scrollList(ctx, { id: 'multiplayer-list', owner: panel, x: 800, top, w: w - PAD * 2, h: BAND.bottom - PAD - top,
-    items: optionItems(ctx, params, busy, privacy), store: listStore, busy })];
+  const lines = subtitle ? wrap(subtitle, w - 80, tokens(ctx).TEXT_MIN).slice(0, 2).length : 0;
+  const top = panelTop + (lines ? 130 + (lines - 1) * 32 : 96);
+  const parts = [panel, ...scrollList(ctx, { id: 'multiplayer-list', owner: panel, x: 800, top, w: w - PAD * 2, h: panelBottom - PAD - top,
+    items: optionItems(ctx, params, busy), store: listStore, busy })];
   const save = () => {
     if (params.status === 'saving') return;
     params.status = 'saving'; nav.refresh();
@@ -233,22 +248,20 @@ function options(ctx) {
     const subtitle = band === 'under13' ? 'AeroBeat accounts are for ages 13 and over.' : 'Complete your birthday before choosing multiplayer options.';
     const label = band === 'under13' ? 'Keep playing as a guest' : 'Continue to birthday';
     if (signup) {
-      const w = onboardingGeometry(menu).w - PAD * 2;
-      return [onboardingPanel(kit, 'ob-panel', null, { title: 'Multiplayer Options', subtitle }),
-        pageButton(ctx, 'multiplayer-age', label, 800, 420, Math.min(w, 520), action, { primary: true }),
-        ...buildOnboardingNav(ctx, { step: 'multiplayer', nextLabel: null, onBack: () => nav.back() }).parts];
+      // Ceremony rule: the guard's action is the bottom-right Next ("Continue"); the subtitle says where it goes.
+      return [onboardingPanel(kit, 'ob-panel', null, { title: 'Multiplayer Options', subtitle: `${subtitle} ${label}.` }),
+        ...buildOnboardingNav(ctx, { step: 'multiplayer', canNext: true, nextLabel: 'Continue', onNext: action, onBack: () => nav.back() }).parts];
     }
     const p = page(ctx, 'multiplayer-panel', { title: 'Multiplayer Options', subtitle, w: pageWidth(menu, PAGE.card) });
-    return [p, pageButton(ctx, 'multiplayer-age', label, 800, p.page.contentTop + 24 + TARGET_MIN / 2, Math.min(p.page.inner, 520), action, { primary: true })];
+    return [p, pageButton(ctx, 'multiplayer-age', label, 800, p.page.contentTop + 24 + tokens(ctx).TARGET_MIN / 2, Math.min(p.page.inner, 520), action, { primary: true })];
   }
   if (signup) return signupOptions(ctx, band);
   if (params !== listStore.params) { listStore.params = params; listStore.offset = 0; }
   params.draft ??= multiplayerPreferences();
   const busy = params.status === 'saving';
   // Wide grid: 1400 so 'Friends Can Join Workouts' (BODY) stays on one line beside its switch.
-  const p = page(ctx, 'multiplayer-panel', { title: 'Multiplayer Options', w: pageWidth(menu, 1400),
-    subtitle: band === 'teen' ? 'Start with everything off. Turn on only what you want to use.' : 'Choose what you share. You can change these options in Settings.' });
-  const parts = [p], { left, inner, contentTop } = p.page, privacy = () => nav.go('privacy-policy', { from: route, fromParams: params });
+  const p = page(ctx, 'multiplayer-panel', { title: 'Multiplayer Options', w: pageWidth(menu, 1400), subtitle: subtitleFor(band) });
+  const parts = [p], { left, inner, contentTop } = p.page;
   const save = () => {
     if (params.status === 'saving') return;
     params.status = 'saving'; nav.refresh();
@@ -263,20 +276,21 @@ function options(ctx) {
   const cancel = ['multiplayer-cancel', 'Cancel', () => nav.go(...target(params))];
   const saveSpec = ['multiplayer-save', busy ? 'Saving…' : 'Save', save, { primary: true, disabled: busy }];
   if (isNarrow(menu)) {
-    // Phone: the toggles, note and Privacy policy scroll above Cancel · Save.
-    parts.push(...scrollList(ctx, { id: 'multiplayer-list', owner: p, x: 800, top: contentTop, w: inner, h: ACTION_Y - TARGET_MIN / 2 - TARGET_GAP - contentTop,
-      items: optionItems(ctx, params, busy, privacy), store: listStore, busy }));
+    // Phone: the toggles (and any save error) scroll above Cancel · Save.
+    const m = tokens(ctx), actionY = BAND.bottom - PAD - m.TARGET_MIN / 2;
+    parts.push(...scrollList(ctx, { id: 'multiplayer-list', owner: p, x: 800, top: contentTop, w: inner, h: actionY - m.TARGET_MIN / 2 - m.TARGET_GAP - contentTop,
+      items: optionItems(ctx, params, busy), store: listStore, busy }));
     parts.push(...actionRow(ctx, p, [cancel, saveSpec]));
   } else {
-    // Wide: a 2×2 toggle grid, the note (or save error), then Cancel · Privacy policy · Save.
-    const colW = (inner - TARGET_GAP) / 2;
-    const rowH = [0, 1].map(r => Math.max(...OPTIONS.slice(r * 2, r * 2 + 2).map(o => rowHeight(colW, o[1], o[2]))));
+    // Wide: a 2×2 toggle grid, the save error when a save failed, then Cancel · Save.
+    const m = rowMetrics(tokens(ctx)), gap = m.TARGET_GAP, colW = (inner - gap) / 2;
+    const rowH = [0, 1].map(r => Math.max(...OPTIONS.slice(r * 2, r * 2 + 2).map(o => rowHeight(colW, o[1], o[2], m))));
     OPTIONS.forEach((option, i) => {
-      const r = Math.floor(i / 2), c = i % 2, y = contentTop + (r ? rowH[0] + TARGET_GAP : 0) + rowH[r] / 2;
-      parts.push(toggleRow(ctx, params, busy, option, left + colW / 2 + c * (colW + TARGET_GAP), y, colW, rowH[r]));
+      const r = Math.floor(i / 2), c = i % 2, y = contentTop + (r ? rowH[0] + gap : 0) + rowH[r] / 2;
+      parts.push(toggleRow(ctx, params, busy, option, left + colW / 2 + c * (colW + gap), y, colW, rowH[r]));
     });
-    parts.push(textPlate(ctx, noteName(params), 800, contentTop + rowH[0] + rowH[1] + TARGET_GAP + 20, inner, noteItems(params)));
-    parts.push(...actionRow(ctx, p, [cancel, ['multiplayer-privacy', 'Privacy policy', privacy, { disabled: busy }], saveSpec]));
+    if (params.status === 'error') parts.push(textPlate(ctx, 'multiplayer-save-error', 800, contentTop + rowH[0] + rowH[1] + gap + 20, inner, saveError(ctx)));
+    parts.push(...actionRow(ctx, p, [cancel, saveSpec]));
   }
   demoAction({ kit, name: 'multiplayer-save-failure', label: 'Save unavailable', onSelect: () => { multiplayerState.failNextSave = true; save(); } });
   return parts;
@@ -391,7 +405,7 @@ function rights(ctx) {
   return parts;
 }
 const POLICY = ['Choose what you share in Multiplayer Options. You can change these choices in Settings.',
-  'Live presence is for accepted friends. Live movement and voice are for people in the room, who may include friends of friends. Saving a preference does not grant device permissions or start sharing.',
+  'Presence is for accepted friends. Your avatar and voice are for people in your lobby, who may include friends of friends. Saving a preference does not grant device permissions or start sharing.',
   'Microphone access needs a separate local action and device permission when entering a room. You can continue muted.',
   'Find Download my data and Delete my account in Settings, under More. Read the full privacy policy in your browser for more about your account information.'];
 const policyStore = {};

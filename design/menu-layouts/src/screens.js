@@ -1,9 +1,9 @@
 // Screens: each builds its glass parts for the kit and returns them (main.js reveals them).
 // Layout is on the 1600x1000 design frame. The system strip sits bottom centre (y 930-990) and the
 // account chip top right; screens keep clear of both.
-import { C, SOFT, T, fitText, glyph, crown, crownBadge, coverDisc, coverRect, hairline, sunPill, toggle, wrapLines, rr, mat,
-  palette, buildOnboarding, onboardingPanel, onboardingButton, onboardingChoice, onboardingGeometry, firstRunOnly,
-  TEXT_MIN, BODY, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
+import { C, SOFT, T, fitText, glyph, crown, crownBadge, coverDisc, coverRect, hairline, sunPill, toggle, wrapLines, rr,
+  mat, palette, buildOnboarding, onboardingPanel, onboardingButton, onboardingChoice, onboardingGeometry, firstRunOnly, strokeWidth } from '@aerobeat/web-ui/menu-kit';
+import { TEXT_MIN, BODY, TARGET_GAP } from './tokens.js';
 import { PLAYLISTS, LIBRARY, MUSIC, FRIENDS, state, isPaid, signedIn } from './data.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
 import { cover } from './data.js';
@@ -81,14 +81,15 @@ function setupWebcam(ctx) {
   const ok = step === 'framing-ok', asking = step === 'permission' || step === 'blocked';
   const toTpose = () => { st.input = 'webcam'; nav.go('tpose', { then: params.from, thenParams: params.fromParams ?? {} }); };
   const inner = geo.w - 48, panelTop = geo.panelY - geo.panelH / 2, innerBottom = panelTop + geo.panelH - 24;
-  const parts = [onboardingPanel(kit, 'ob-panel', null, { title: 'Webcam setup', subtitle: asking ? 'Upper body only · camera, framing, then a T-pose' : 'Upper body only' })];
+  const parts = [onboardingPanel(kit, 'ob-panel', null, { title: 'Webcam setup', subtitle: asking ? 'Camera, framing, then a T-pose' : undefined })];
   // Framing help first: its wrapped height decides how tall the camera picture can be.
   const arm = (params.from === 'next-settings' || params.from === 'home-v2') ? nextOptionsState.oneHanded : st.prefs.options.oneHanded ? 'selected' : 'off';
   const armHelp = arm === 'left' ? 'Left elbow and wrist required; right arm optional.' : arm === 'right' ? 'Right elbow and wrist required; left arm optional.' : 'One-handed: only the selected arm is required; the other arm is optional.';
-  const help = ['Show your nose/head, both shoulders, and playing elbows and wrists.', arm !== 'off' ? armHelp : 'Two-handed: keep both elbows and both wrists in view.', 'Knees are not tracked. Knee strikes become an overhead two-hand grab.']
-    .flatMap((text) => measureLines(text, inner - 48, { size: TEXT_MIN, weight: 400 }));
-  const helpH = help.length * 31 + 30, helpTop = innerBottom - helpH;
-  const pvTop = panelTop + 120, pvH = asking ? 260 : helpTop - 18 - pvTop;
+  // Derrick Dec 7 17:13: no framing help text under the picture; the picture uses the full panel.
+  void arm; void armHelp;
+  const helpTop = innerBottom + 18;
+  // A short centre (kit MOBILE frame at near-square portrait aspects is only ~420 tall) keeps a minimum picture.
+  const pvTop = panelTop + 120, pvH = asking ? 260 : Math.max(170, helpTop - 18 - pvTop);
   const pvW = asking ? inner : Math.min(560, inner);
   const preview = kit.add({ kind: 'plate', noMat: true, x: 800, y: asking ? 480 : pvTop + pvH / 2, w: pvW, h: pvH, depth: 1.75, name: 'camera-preview', draw: (g, W, H) => {
     if (asking) {
@@ -100,42 +101,42 @@ function setupWebcam(ctx) {
       return;
     }
     // Upper-body UI schematic, not theme content or a real camera/detection result.
-    rr(g, 20, 20, W - 40, H - 96, 18); g.fillStyle = '#3C5A6B'; g.fill();
-    const guide = { x: W / 2 - 160, y: 34, w: 320, h: H - 124 }, margin = 16, guideStroke = 3;
+    rr(g, 20, 20, W - 40, Math.max(40, H - 96), 18); g.fillStyle = '#3C5A6B'; g.fill();
+    const guide = { x: W / 2 - 160, y: 34, w: 320, h: Math.max(40, H - 124) }, margin = 16, guideStroke = 3;
     // Include the head radius and round stroke caps in the actual drawing's fit.
     const top = -120, bottom = 23, halfWidth = 123;
     const scale = Math.min(0.85, (guide.w - guideStroke - margin * 2) / (halfWidth * 2), (guide.h - guideStroke - margin * 2) / (bottom - top));
     g.save(); g.beginPath(); g.rect(20, 20, W - 40, H - 96); g.clip();
     g.translate(guide.x + guide.w / 2, guide.y + guide.h / 2 - (top + bottom) / 2 * scale); g.scale(scale, scale);
-    g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 6; g.lineCap = 'round';
+    g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = strokeWidth(6); g.lineCap = 'round';
     g.beginPath(); g.arc(0, -95, 22, 0, 7); g.stroke();
     g.beginPath(); g.moveTo(0, -70); g.lineTo(0, 20);
     g.moveTo(-120, -55); g.lineTo(-80, -55); g.lineTo(-40, -55); g.lineTo(40, -55); g.lineTo(80, -55); g.lineTo(120, -55);
     g.stroke(); g.restore();
-    g.setLineDash([10, 8]); g.lineWidth = guideStroke; g.strokeStyle = ok ? '#3FDDB0' : C.sun; rr(g, guide.x, guide.y, guide.w, guide.h, 14); g.stroke(); g.setLineDash([]);
+    g.setLineDash([10, 8]); g.lineWidth = strokeWidth(guideStroke); g.strokeStyle = ok ? '#3FDDB0' : C.sun; rr(g, guide.x, guide.y, guide.w, guide.h, 14); g.stroke(); g.setLineDash([]);
     // the status line sits on its own pill, below the camera picture
-    const msg = ok ? 'In view: starting T-pose' : 'Keep head and arms in the guide';
+    const msg = ok ? 'In view: starting T-pose' : 'Keep your head and arms visible';
     sunPill(g, msg, W / 2, H - 62, TEXT_MIN, { align: 'center', fill: ok ? '#BFF3E3' : C.sun });
   } });
   parts.push(preview);
   const btn = (name, label, onSelect, opts = {}) => onboardingButton(kit, name, 800, 680, 360, 75, label, onSelect,
     { labelSize: BODY, fit: true, ...opts });
+  // Ceremony rule (Derrick Quest 3 review Dec 7 12:22): in the onboarding shell, Allow / Try again is the
+  // bottom-nav Next; only Settings re-entry (shared bars, no shell) keeps them in the centre panel.
+  const shell = !ctx.sharedBars;
   if (step === 'permission') {
-    parts.push(btn('allow-camera', 'Allow camera', () => again('framing'), { primary: true, icon: 'webcam' }));
+    if (!shell) parts.push(btn('allow-camera', 'Allow camera', () => again('framing'), { primary: true, icon: 'webcam' }));
     mockPill(kit, 800, 790, 'Camera blocked', () => again('blocked'));
   } else if (step === 'blocked') {
-    parts.push(btn('camera-retry', 'Try again', () => again('permission')));
+    if (!shell) parts.push(btn('camera-retry', 'Try again', () => again('permission')));
   } else {
-    parts.push(kit.add({ kind: 'plate', noMat: true, x: 800, y: helpTop + helpH / 2, w: inner, h: helpH, depth: 1.75, name: 'camera-framing-help', draw: (g, W, H) => {
-      rr(g, 0, 0, W, H, 14); g.fillStyle = palette.rowFill; g.fill();
-      const y0 = H / 2 - (help.length - 1) * 31 / 2 + 9;
-      help.forEach((line, i) => T(g, line, W / 2, y0 + i * 31, { size: TEXT_MIN, weight: 400, align: 'center', color: palette.text, max: W - 40 }));
-    } }));
     if (step === 'framing') mockPill(kit, 800, 760, 'Upper body in view', () => again('framing-ok'), 320);
     // Existing design: the T-pose starts on its own once the body is in view; Next is also live.
     if (ok) setTimeout(() => { if (nav.current === 'setup-webcam' && nav.params === params) toTpose(); }, 1600);
   }
-  if (!ctx.sharedBars) parts.push(...buildOnboardingNav(ctx, { step: firstRun ? 'camera' : null, canNext: ok, onBack: () => nav.back(), onNext: toTpose }).parts);
+  const forward = step === 'permission' ? { nextLabel: 'Allow', canNext: true, onNext: () => again('framing') }
+    : step === 'blocked' ? { nextLabel: 'Try again', canNext: true, onNext: () => again('permission') } : { canNext: ok, onNext: toTpose };
+  if (shell) parts.push(...buildOnboardingNav(ctx, { step: firstRun ? 'camera' : null, onBack: () => nav.back(), ...forward }).parts);
   return parts;
 }
 function setupVr(ctx) {
@@ -152,24 +153,25 @@ function setupVr(ctx) {
 const setupVrScreen = { build: setupVr, strip: false, onboarding: firstRunOnly, onXr: ({ nav, menu }) => { if (menu.xr.active) nav.go('tpose', {}); } };
 
 /** T-pose calibration: the shared calibration centre panel (also Settings > Recalibrate).
- * First run: lock → short celebration → Next enabled → Birthday → Country → Multiplayer →
- * You're ready → Home (Derrick 15:56). A known birthday or signed-in athlete goes straight Home.
+ * First run: lock → short celebration → Next enabled → Home. The preshell is camera + calibration
+ * only (Derrick Dec 7 12:22); Birthday, Country and Multiplayer belong to Create Account.
  * Re-entry (params.then from Settings/pause): lock → celebration → back to its owner. */
 export function tpose(ctx) {
   const { nav, state: st, params } = ctx;
   const firstRun = firstRunOnly(params);
   let ob = null;
   const current = () => nav.current === 'tpose' && nav.params === params;
-  // The kit's default subtitle is the approved one-time copy (Derrick 16:53).
+  // Webcam keeps the kit's approved one-time subtitle (Derrick 16:53); VR uses CALIBRATION_VR_COPY and
+  // fills only while both grips are held (mock-calibration.js).
   const calibration = mockCalibrationPanel(ctx, { title: 'Calibrate', onLock: () => {
     if (current()) st.calibrated = true;
-  }, onCelebrated: () => {
+  }, onRestart: () => { if (current()) ob?.setCanNext(false); }, onCelebrated: () => {
     if (!current()) return;
     if (firstRun) ob?.setCanNext(true);
     else nav.go(params.then, params.thenParams ?? {});
   } });
   if (!ctx.sharedBars) ob = buildOnboardingNav(ctx, { step: firstRun ? 'calibrate' : null, canNext: false, onBack: () => nav.back(),
-    onNext: () => (st.birthday || st.account !== 'guest' ? nav.home() : nav.go('age', { firstRun: true })), nextLabel: firstRun ? 'Next' : null });
+    onNext: () => nav.home(), nextLabel: firstRun ? 'Next' : null });
   return [...calibration.parts, ...(ob?.parts ?? [])];
 }
 
@@ -320,7 +322,7 @@ function options({ kit, nav, state: st }) {
       T(g, 'Difficulty', 34, H / 2 - 4, { size: 24, max: 180 });
       T(g, level() ? 'Fixed level' : 'Automatic', 34, H / 2 + 20, { size: 15, weight: 400, color: SOFT, max: 180 });
       const lv = level();
-      for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(W - 240 + k * 24, H / 2, 9, 0, 7); if (lv && k < lv) { g.fillStyle = C.sun; g.fill(); } g.lineWidth = 1.3; g.strokeStyle = lv ? 'rgba(11,69,102,0.6)' : 'rgba(11,69,102,0.25)'; g.stroke(); }
+      for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(W - 240 + k * 24, H / 2, 9, 0, 7); if (lv && k < lv) { g.fillStyle = C.sun; g.fill(); } g.lineWidth = strokeWidth(1.3); g.strokeStyle = lv ? 'rgba(11,69,102,0.6)' : 'rgba(11,69,102,0.25)'; g.stroke(); }
       // left label x 34..214, dots x W-249..W-135, value right-aligned at W-24 within 85 px (starts >= W-109): >= 26 px gaps
       // free: the left 'Automatic' and the crown say it all (the crown sits where the value would)
       if (paid) T(g, lv ? `Level ${lv}` : 'Auto', W - 24, H / 2 + 6, { size: 17, align: 'right', max: 85 });

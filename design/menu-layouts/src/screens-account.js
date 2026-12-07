@@ -6,7 +6,10 @@
 // Text always sits on a mat or panel and always fits its part (`T(..., { max })`).
 import { C, SOFT, T, fitText, glyph, crown, sunPill, toggle, rr, wrapLines, coverRect,
   onboardingPanel, onboardingButton, onboardingGeometry, setOnboardingEnabled, palette, homeV2Chevron, button, disableTarget, isNarrow,
-  FONT, TEXT_MIN, BODY, H3, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
+  FONT, strokeWidth } from '@aerobeat/web-ui/menu-kit';
+// Live profile tokens (src/tokens.js, synced from kit.metrics / kit.layout.centre before every build): the kit's
+// scalar exports are fixed DESKTOP defaults, so phone and VR sizes come only from here.
+import { TEXT_MIN, BODY, H1, H2, H3, TARGET_MIN, TARGET_GAP, CENTRE, onTokens } from './tokens.js';
 import { state, THEMES, FRIENDS, FEED, REACTIONS, REQUESTS, isPaid, signedIn } from './data.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
 import { mockPill } from './screens.js';
@@ -17,6 +20,7 @@ import { multiplayerScreens, multiplayerPreferences, restrictMultiplayer, resetM
 import { searchV2Scroll } from './screens-search-v2.js';
 import { country } from './screens-country.js';
 import { needsParentConsent, kaiConsentAge } from './kai-mock.js';
+import { savedCalibration, saveCalibration } from './mock-calibration.js';
 export { multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration } from './screens-multiplayer.js';
 
 const val = (v) => (typeof v === 'function' ? v() : v);
@@ -35,10 +39,26 @@ export function measureLines(text, maxW, opts) { return wrapLines(measure(), tex
 function obBtn(kit, name, x, y, w, label, onSelect, opts = {}) {
   return onboardingButton(kit, name, x, y, w, TARGET_MIN, label, onSelect, { labelSize: BODY, fit: true, ...opts });
 }
+/** Rule 13 (Derrick Dec 7): a ceremony step's confirm is the bottom-nav Next. Same kit bar and Back; Next is the
+ * kit onboardingButton in the kit's right-hand slot (same key 'ob-next', size, primary style and icon) with
+ * fit: true, because the kit's buildOnboarding Next cannot fit long labels such as "Continue as guest" at VR
+ * sizes (kit gap). Returns the bar plus setCanNext. */
+function ceremonyNav(ctx, { label, canNext = true, onNext, ...options }) {
+  const { kit } = ctx, geo = onboardingGeometry(kit.menu, { profile: kit.profile });
+  const bar = buildOnboardingNav(ctx, { ...options, nextLabel: null });
+  // Same right edge as the kit slot; a long label widens the button leftward (never past Back + gap).
+  const g = measure(); g.font = `700 ${BODY}px ${FONT}`;
+  const slot = geo.narrow ? 200 : 220, room = geo.w - 48 - slot - TARGET_GAP;
+  const bw = Math.min(room, Math.max(slot, Math.ceil(g.measureText(label).width) + 96)), x = 800 + geo.w / 2 - 24 - bw / 2;
+  const next = onboardingButton(kit, 'ob-next', x, geo.navY, bw, TARGET_MIN, label, () => onNext?.(),
+    { primary: true, icon: 'next', iconSide: 'right', enabled: Boolean(canNext), fit: true, labelSize: BODY });
+  return { ...bar, next, parts: [...bar.parts, next],
+    setCanNext(enabled) { if (next.alive && !next.removing && next.disabled === Boolean(enabled)) setOnboardingEnabled(kit, next, Boolean(enabled)); } };
+}
 /** Centre-panel frame numbers: top edge, inner width (24px padding) and a half column. */
 function centre(menu) {
-  const geo = onboardingGeometry(menu), inner = geo.w - 48;
-  return { ...geo, top: geo.panelY - geo.panelH / 2, inner, half: (inner - TARGET_GAP) / 2 };
+  const inner = CENTRE.w - 48;
+  return { narrow: isNarrow(menu), w: CENTRE.w, h: CENTRE.h, top: CENTRE.top, bottom: CENTRE.bottom, inner, half: (inner - TARGET_GAP) / 2 };
 }
 /** Legacy (non-Home v2) Back corner, clear of the 760-wide centre panel. */
 const panelBackCorner = (kit, nav, sub = null) => kit.add({ kind: 'pill', corner: true, x: 220, y: 830, w: 300, h: 120, label: 'Back', sub, icon: 'back', name: 'back', onSelect: () => nav.back() });
@@ -90,7 +110,7 @@ function rowPlate(ctx, name, x, y, w, h, opts) {
       let r = W - PAD - (opts.crowned ? 44 : 0);
       if (opts.lockLabel) {
         const tw = textWidth(opts.lockLabel, TEXT_MIN) + 28;
-        rr(g, r - tw, H / 2 - 20, tw, 40, 20); g.strokeStyle = palette.highlight; g.lineWidth = 2; g.stroke();
+        rr(g, r - tw, H / 2 - 20, tw, 40, 20); g.strokeStyle = palette.highlight; g.lineWidth = strokeWidth(2); g.stroke();
         tx(g, opts.lockLabel, r - tw / 2, H / 2 + 9, { color: 'highlight', align: 'center' });
         r -= tw + 14;
       }
@@ -107,7 +127,7 @@ function card(ctx, name, x, y, w, h, draw, { onSelect, fill = 'rowFill', selecte
   return ctx.kit.add({ kind: 'plate', noMat: true, name, x, y, w, h, depth: 1.72, onSelect, locked,
     draw: (g, W, H, item) => {
       rr(g, 0, 0, W, H, 16); g.fillStyle = selected ? palette.selectedFill : palette[fill]; g.fill();
-      if (selected) { rr(g, 1.5, 1.5, W - 3, H - 3, 15); g.strokeStyle = palette.highlight; g.lineWidth = 3; g.stroke(); }
+      if (selected) { rr(g, 1.5, 1.5, W - 3, H - 3, 15); g.strokeStyle = palette.highlight; g.lineWidth = strokeWidth(3); g.stroke(); }
       draw?.(g, W, H, item);
     } });
 }
@@ -311,7 +331,7 @@ function account(ctx) {
     if (paid) {
       g.beginPath();
       for (let i = 0; i < 26; i++) { const x = PAD + 12 + i * (W - PAD * 2 - 24) / 25, y = 300 - (Math.sin(i * 0.5) * 0.3 + i / 26 * 0.6 + 0.1) * 60; i ? g.lineTo(x, y) : g.moveTo(x, y); }
-      g.strokeStyle = palette.highlight; g.lineWidth = 3; g.stroke();
+      g.strokeStyle = palette.highlight; g.lineWidth = strokeWidth(3); g.stroke();
     } else { crown(g, PAD + 34, 268, 14); tx(g, 'Premium trends', PAD + 62, 277, { max: W - PAD * 2 - 62 }); }
   }, { onSelect: () => nav.go('friends', { sec: 'you' }) });
   const rows = [
@@ -358,9 +378,9 @@ function notifications(ctx) {
     const consentLines = (w) => wrap(consent, w - PAD * 2 - 44, TEXT_MIN);
     right.push(cardItem(ctx, 'sms-consent', (w) => 150 + consentLines(w).length * 31 + 16, (g, W) => {
       tx(g, 'Phone number', PAD, 42, { max: W - PAD * 2 });
-      rr(g, PAD, 58, W - PAD * 2, 64, 12); g.fillStyle = palette.cardFill; g.fill(); g.lineWidth = 2; g.strokeStyle = palette.mutedText; g.stroke();
+      rr(g, PAD, 58, W - PAD * 2, 64, 12); g.fillStyle = palette.cardFill; g.fill(); g.lineWidth = strokeWidth(2); g.strokeStyle = palette.mutedText; g.stroke();
       tx(g, '+1 (555) 010-4821', PAD + 18, 103, { size: 30, weight: 400, max: W - PAD * 2 - 36 });
-      rr(g, PAD, 144, 28, 28, 6); g.lineWidth = 2; g.strokeStyle = palette.text; g.stroke();
+      rr(g, PAD, 144, 28, 28, 6); g.lineWidth = strokeWidth(2); g.strokeStyle = palette.text; g.stroke();
       consentLines(W).forEach((l, i) => tx(g, l, PAD + 44, 166 + i * 31, { weight: 400, color: 'mutedText', max: W - PAD * 2 - 44 }));
     }));
     right.push(buttonItem(ctx, 'sms-send', 'Send code', () => nav.go('notifications', { sms: 'code' }), { primary: true }, 320));
@@ -369,7 +389,7 @@ function notifications(ctx) {
       tx(g, 'Enter the 6-digit code we texted', PAD, 42, { max: W - PAD * 2 });
       const bw = Math.min(64, (W - PAD * 2 - 50) / 6);
       for (let k = 0; k < 6; k++) {
-        rr(g, PAD + k * (bw + 10), 66, bw, 76, 12); g.fillStyle = palette.cardFill; g.fill(); g.lineWidth = 2; g.strokeStyle = palette.mutedText; g.stroke();
+        rr(g, PAD + k * (bw + 10), 66, bw, 76, 12); g.fillStyle = palette.cardFill; g.fill(); g.lineWidth = strokeWidth(2); g.strokeStyle = palette.mutedText; g.stroke();
         if (k < 3) tx(g, '418'[k], PAD + k * (bw + 10) + bw / 2, 118, { size: BODY, align: 'center', max: bw - 8 });
       }
     }));
@@ -415,7 +435,7 @@ function signin({ kit, nav, menu, params }) {
     fitText(g, url, 40, 160, { size: BODY, color: palette.text, max: W - 80 });
     T(g, 'and enter this code', 40, 202, { size: TEXT_MIN, weight: 400, color: palette.text, max: W - 80 });
     for (let k = 0; k < 4; k++) {
-      rr(g, 40 + k * (bw + 12), boxY, bw, bh, 16); g.fillStyle = status === 'expired' ? '#EEF2F4' : '#fff'; g.fill(); g.lineWidth = 2; g.strokeStyle = C.lagoon; g.stroke();
+      rr(g, 40 + k * (bw + 12), boxY, bw, bh, 16); g.fillStyle = status === 'expired' ? '#EEF2F4' : '#fff'; g.fill(); g.lineWidth = strokeWidth(2); g.strokeStyle = C.lagoon; g.stroke();
       T(g, code[k], 40 + k * (bw + 12) + bw / 2, boxY + bh / 2 + 22, { size: narrow ? 56 : 64, align: 'center', color: status === 'expired' ? SOFT : C.ink, max: bw - 8 });
     }
     const msg = { waiting: 'Waiting for you to approve…', expired: 'This code expired. Get a new one.', done: 'Signed in' }[status];
@@ -435,6 +455,10 @@ function signin({ kit, nav, menu, params }) {
 /** Simulated hosted return: returning skips registration; sign-up explicitly starts it. */
 function signinDone({ nav, params }) {
   if (!signedIn()) state.account = 'free';
+  // Calibration travels with the account profile (Derrick Dec 7): restore it, or keep this device's on the profile.
+  const saved = savedCalibration(state);
+  if (saved && !state.calibrated) Object.assign(state, { input: saved.input, calibrated: true });
+  else saveCalibration(state);
   state.chrome.rebuild();
   setTimeout(() => {
     if (nav.current !== 'signin-done' || nav.params !== params) return;
@@ -453,9 +477,9 @@ const clampDay = (p) => { p.d = Math.max(1, Math.min(p.d, daysInMonth(p.m, p.y))
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const signinBack = () => [state.input && state.calibrated ? 'home' : 'setup', {}];
 const creationBack = () => { state.account = 'guest'; state.chrome.rebuild(); return signinBack(); };
-// Derrick 21:01: every date is confirmed inline. Derrick 15:56: today's date reads just "Happy Birthday!".
+// Derrick Quest 3 review (Dec 7 12:22, item 8): no separate confirm step. Back/Next in the bottom bar
+// handle the picker; after Next a "Happy Birthday!" screen shows the chosen date, then Next continues.
 const birthdayYears = (p) => { const t = new Date(), before = p.m > t.getMonth() || (p.m === t.getMonth() && p.d > t.getDate()); return t.getFullYear() - p.y - (before ? 1 : 0); };
-const birthdayPrompt = (p) => { const t = new Date(); return p.m === t.getMonth() && p.d === t.getDate() ? 'Happy Birthday!' : `Is this date correct? ${MONTHS[p.m]} ${p.d}, ${p.y}`; };
 function commitBirthday(nav, params) {
   state.birthday = { m: params.m, d: params.d, y: params.y };
   const years = birthdayYears(params);
@@ -471,13 +495,55 @@ function commitBirthday(nav, params) {
     // Under-13 accounts need a parent (Dec 5): the same Country step as everyone, then Ask a parent
     // in US/CA/GB/EU markets. An Account birthday edit still stops here.
     if (params.edit) { nav.go('age', { result: 'under13' }); return; }
-    const [next, nextParams] = signinReturn(params);
-    nav.go('country', { ageParams: { ...params, confirm: false }, next, nextParams, firstRun: params.firstRun }); return;
+    nav.go('birthday-hello', { ageParams: { ...params } }); return;
   }
   state.age = years < 18 ? 'teen' : 'adult'; state.chrome.rebuild();
   multiplayerPreferences();
   if (params.edit) nav.go('account', {});
-  else { const [next, nextParams] = signinReturn(params); nav.go('country', { ageParams: { ...params, confirm: false }, next, nextParams, firstRun: params.firstRun }); } // Country Back reopens the editable picker
+  else nav.go('birthday-hello', { ageParams: { ...params } });
+}
+/** Country params after the Happy Birthday screen (Country Back reopens the editable picker). */
+function birthdayCountry(ageParams) {
+  const [next, nextParams] = signinReturn(ageParams);
+  return { ageParams, next, nextParams, firstRun: ageParams.firstRun };
+}
+// Birthday cake on a circle (Happy Birthday screen). Kit gap: the shared kit has no 'cake' glyph,
+// so this draws one from canvas primitives in palette colours until the producer adds it.
+function drawCake(g, cx, cy, s) {
+  const plate = (x, y, w, h, r, fill) => { rr(g, cx + x * s, cy + y * s, w * s, h * s, r * s); g.fillStyle = fill; g.fill(); };
+  plate(-1, 0.05, 2, 0.95, 0.14, palette.cta);                       // bottom tier
+  plate(-0.72, -0.5, 1.44, 0.6, 0.12, palette.panelFill);            // top tier
+  g.strokeStyle = palette.ctaText; g.lineWidth = strokeWidth(0.08 * s); g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath(); for (let i = 0; i <= 8; i++) { const x = -1 + i * 0.25, y = 0.38 + (i % 2 ? 0.12 : 0); i ? g.lineTo(cx + x * s, cy + y * s) : g.moveTo(cx + x * s, cy + y * s); } g.stroke(); // icing
+  for (const x of [-0.4, 0, 0.4]) {
+    plate(x - 0.06, -0.9, 0.12, 0.42, 0.04, palette.text);           // candle
+    g.beginPath(); g.ellipse(cx + x * s, cy - 1.04 * s, 0.08 * s, 0.14 * s, 0, 0, Math.PI * 2); g.fillStyle = palette.highlight; g.fill(); // flame
+  }
+}
+/** "Happy Birthday!" (signup, after Birthday Next): large text, a circle and a cake. Back → picker, Next → Country. */
+function birthdayHello(ctx) {
+  const { kit, nav, params } = ctx;
+  // Kit profile sizes (MOBILE / DESKTOP / VR) and the live centre bounds (kit f831c226).
+  const body = BODY, c = CENTRE, inner = c.w - 48;
+  const ageParams = params.ageParams ?? {};
+  const date = Number.isInteger(ageParams.m) ? `${MONTHS[ageParams.m]} ${ageParams.d}, ${ageParams.y}` : '';
+  const panel = onboardingPanel(kit, 'ob-panel', null, {});
+  // Large type: one step above the profile's H1, never below it.
+  const size = fitSize('Happy Birthday!', inner - 24, { sizes: [Math.round(H1 * 1.3), Math.round(H1 * 1.15), H1] });
+  const badgeW = Math.min(Math.round(H1 * 5.8), c.h * 0.48), textH = size + body + 60;
+  const gap = Math.max(16, (c.h - 48 - badgeW - textH) / 3), badgeY = c.top + 24 + gap + badgeW / 2;
+  const badge = kit.add({ kind: 'plate', noMat: true, name: 'birthday-cake', x: 800, y: badgeY, w: badgeW, h: badgeW, depth: 1.72, draw: (g, W, H) => {
+    const line = strokeWidth(W * 0.019);
+    g.beginPath(); g.arc(W / 2, H / 2, W / 2 - line, 0, Math.PI * 2); g.fillStyle = palette.selectedFill; g.fill();
+    g.lineWidth = line; g.strokeStyle = palette.highlight; g.stroke();
+    drawCake(g, W / 2, H / 2 + W * 0.07, W * 0.29);
+  } });
+  const words = kit.add({ kind: 'plate', noMat: true, name: 'birthday-hello-text', x: 800, y: badgeY + badgeW / 2 + gap + textH / 2, w: inner, h: textH, depth: 1.72, draw: (g, W) => {
+    T(g, 'Happy Birthday!', W / 2, 18 + size * 0.86, { size, align: 'center', color: palette.text, max: W - 24 });
+    if (date) T(g, date, W / 2, 18 + size + 18 + body * 0.86, { size: body, weight: 400, align: 'center', color: palette.mutedText, max: W - 24 });
+  } });
+  return [panel, badge, words, ...buildOnboardingNav(ctx, { step: 'birthday', canNext: true,
+    onBack: () => nav.back(), onNext: () => nav.go('country', birthdayCountry(ageParams)) }).parts];
 }
 /** Under-13 signup stop, inside the onboarding centre panel (no step tracker: signup ended). */
 function under13Notice(ctx) {
@@ -494,23 +560,27 @@ function under13Notice(ctx) {
     const sub = wrapLines(g, 'You can keep playing as a guest.', W - 80, { size: 30, weight: 400 });
     sub.forEach((line, i) => T(g, line, W / 2, 190 + lines.length * 52 + 30 + i * 40, { size: 30, weight: 400, align: 'center', color: palette.mutedText, max: W - 80 }));
   });
-  return [panel, obBtn(kit, 'age-guest-continue', 800, top + 500, Math.min(inner, 420), 'Continue as guest', leave, { primary: true }),
-    ...buildOnboardingNav(ctx, { step: null, nextLabel: null, onBack: () => nav.back() }).parts];
+  // Rule 13 (Derrick Dec 7): the step's confirm is the bottom-nav Next, not a centre-panel button.
+  return [panel, ...ceremonyNav(ctx, { step: null, label: 'Continue as guest', onNext: leave, onBack: () => nav.back() }).parts];
 }
-/** Birthday pickers and the inline confirmation, in a 760/600 centre panel (onboarding or page).
- * Signup: onboardingPanel + Back/Next bar. Account edit: a page() panel named 'heading' (e2e reads
- * its title) under the shared Home v2 bars, with Save in place of Next. */
+/** Birthday pickers in a 760/600 centre panel (onboarding or page). No confirm step (Derrick Dec 7):
+ * Signup: onboardingPanel + Back/Next bar; Next shows Happy Birthday. Account edit: a page() panel named
+ * 'heading' (e2e reads its title) under the shared Home v2 bars; Save commits and returns to Account. */
 function birthdayPicker(ctx, { edit = false } = {}) {
   const { kit, nav, params, menu } = ctx;
-  const { narrow, inner, top } = centre(menu), confirming = Boolean(params.confirm);
+  const { narrow, inner, top } = centre(menu);
   const title = "When's your birthday?";
   const parts = [edit ? page(ctx, 'heading', { title, w: pageWidth(menu, PAGE.card) }) : onboardingPanel(kit, 'ob-panel', null, { title })];
   // Month / Year / Day: equal 260px values with TARGET_MIN chevrons TARGET_GAP outside them.
   // Wide: ±10 years sit outside the Year chevrons on the same row. Narrow (600) has no room for
   // that, so ±10 get their own row under Year (still left/right of the Year chevrons).
   const VALUE_W = 260, CHEV = VALUE_W / 2 + TARGET_GAP + TARGET_MIN / 2;
-  const ROWS = narrow ? { month: top + 120, year: top + 220, ten: top + 320, day: top + 420, card: top + 500, actions: top + 588 }
-    : { month: top + 132, year: top + 232, ten: top + 232, day: top + 332, card: top + 432, actions: top + 547 };
+  // Account edit sits in a page() panel whose content starts below its own title; signup uses the centre panel.
+  const base = edit ? Math.max(top, (parts[0].page?.contentTop ?? top + 94) - 94) : top;
+  const limit = (edit ? parts[0].page.contentBottom : CENTRE.bottom - 24) - TARGET_MIN / 2;
+  const pitch = Math.max(TARGET_MIN + TARGET_GAP, Math.min(100, (limit - base - 120) / 4.68));
+  const ROWS = narrow ? { month: base + 120, year: base + 120 + pitch, ten: base + 120 + pitch * 2, day: base + 120 + pitch * 3, actions: Math.min(base + 588, limit) }
+    : { month: base + 132, year: base + 232, ten: base + 232, day: base + 332, actions: Math.min(base + 547, limit) };
   const TEN_W = narrow ? 150 : inner / 2 - CHEV - TARGET_MIN / 2 - TARGET_GAP - 4;
   const TEN = narrow ? inner / 2 - TEN_W / 2 : CHEV + TARGET_MIN / 2 + TARGET_GAP + TEN_W / 2;
   const value = (name, text) => kit.add({ kind: 'plate', noMat: true, name, x: 800, y: ROWS[name], w: VALUE_W, h: TARGET_MIN, depth: 1.7,
@@ -520,14 +590,13 @@ function birthdayPicker(ctx, { edit = false } = {}) {
   const setM = (d) => () => { params.m = (params.m + d + 12) % 12; month.redraw(); adjustDay(); };
   const setY = (d) => () => { params.y += d; year.redraw(); adjustDay(); };
   const setD = (d) => () => { params.d = (params.d - 1 + d + daysInMonth(params.m, params.y)) % daysInMonth(params.m, params.y) + 1; day.redraw(); };
-  const chev = (name, row, dir, fn) => homeV2Chevron({ kit, menu }, name, dir === 'left' ? 800 - CHEV : 800 + CHEV, ROWS[row], dir, confirming, fn);
+  const chev = (name, row, dir, fn) => homeV2Chevron({ kit, menu }, name, dir === 'left' ? 800 - CHEV : 800 + CHEV, ROWS[row], dir, false, fn);
   const ten = (name, dir, label, fn) => {
-    const size = fitSize(label, TEN_W - 16, { sizes: [BODY, 30, TEXT_MIN] });
+    const size = fitSize(label, TEN_W - 16, { sizes: [BODY, TEXT_MIN] });
     const it = kit.add({ kind: 'plate', noMat: true, name, x: 800 + dir * TEN, y: ROWS.ten, w: TEN_W, h: TARGET_MIN, depth: 1.69,
       draw: (g, W, H, item) => { rr(g, 0, 0, W, H, 16); g.fillStyle = palette.rowFill; g.fill();
         T(g, label, W / 2, H / 2 + size * 0.36, { size, align: 'center', color: item.disabled ? palette.disabled : palette.text, max: W - 16 }); },
       onSelect: () => { if (!it.disabled) fn(); } });
-    setOnboardingEnabled(kit, it, !confirming);
     return it;
   };
   parts.push(chev('month-prev', 'month', 'left', setM(-1)), month, chev('month-next', 'month', 'right', setM(1)),
@@ -535,29 +604,19 @@ function birthdayPicker(ctx, { edit = false } = {}) {
     chev('year-next', 'year', 'right', setY(1)), ten('year-inc', 1, '+10', setY(10)),
     chev('day-prev', 'day', 'left', setD(-1)), day, chev('day-next', 'day', 'right', setD(1)));
   const half = (inner - TARGET_GAP) / 2;
-  if (confirming) {
-    const prompt = birthdayPrompt(params), room = inner - 32;
-    const size = fitSize(prompt, room, { sizes: [BODY, 30, TEXT_MIN] }), weight = measureFits(prompt, room, size, 700) ? 700 : 400;
-    parts.push(kit.add({ kind: 'plate', noMat: true, name: 'age-confirm-card', x: 800, y: ROWS.card, w: inner, h: narrow ? 52 : 64, depth: 1.7,
-      draw: (g, W, H) => { rr(g, 0, 0, W, H, 16); g.fillStyle = palette.selectedFill; g.fill();
-        T(g, prompt, W / 2, H / 2 + size * 0.36, { size, weight, align: 'center', color: palette.text, max: W - 24 }); } }),
-      obBtn(kit, 'age-change', 800 - half / 2 - TARGET_GAP / 2, ROWS.actions, half, 'Change', () => nav.go('age', { ...params, confirm: false })),
-      obBtn(kit, 'age-yes', 800 + half / 2 + TARGET_GAP / 2, ROWS.actions, half, 'Yes', () => commitBirthday(nav, params), { primary: true }));
-  } else if (edit) {
-    // Derrick 21:01: Save shows an inline "Is this date correct?" (Yes / Change) for every date.
-    parts.push(obBtn(kit, 'age-save', 800 + half / 2 + TARGET_GAP / 2, ROWS.actions, half, 'Save', () => nav.go('age', { ...params, confirm: true }), { primary: true }));
-  }
+  // Account edit: Save commits straight away (no inline confirmation, Derrick Dec 7).
+  if (edit) parts.push(obBtn(kit, 'age-save', 800 + half / 2 + TARGET_GAP / 2, ROWS.actions, half, 'Save', () => commitBirthday(nav, params), { primary: true }));
   if (edit) return withBack(ctx, parts);
-  // A date is always set, so Next is enabled except while the inline confirmation is open.
-  parts.push(...buildOnboardingNav(ctx, { step: 'birthday', canNext: !confirming, onBack: () => nav.back(),
-    onNext: () => nav.go('age', { ...params, confirm: true }) }).parts);
+  // A date is always set, so Next is always enabled; it shows Happy Birthday, then Country.
+  parts.push(...buildOnboardingNav(ctx, { step: 'birthday', canNext: true, onBack: () => nav.back(),
+    onNext: () => commitBirthday(nav, params) }).parts);
   return parts;
 }
-function measureFits(text, room, size, weight) { const g = measure(); g.font = `${weight} ${size}px ${FONT}`; return g.measureText(text).width <= room; }
 function age(ctx) {
   const { kit, nav, params } = ctx;
   params.m ??= state.birthday?.m ?? 4; params.y ??= state.birthday?.y ?? 1994;
   params.d ??= state.birthday?.d ?? 1; clampDay(params);
+  delete params.confirm; // retired confirm step: old links open the picker
   if (params.result === 'under13') return under13Notice(ctx);
   return birthdayPicker(ctx, { edit: Boolean(params.edit) });
 }
@@ -579,9 +638,15 @@ function handle(ctx) {
   const valid = () => /^[A-Za-z0-9_]{3,16}$/.test(params.name);
   const { top, inner, half } = centre(menu);
   const panel = onboardingPanel(kit, 'ob-panel', null, { title: 'Pick a handle', subtitle: 'Friends see you as name#4821. 3–16 letters, digits or _.' });
-  const field = kit.add({ kind: 'plate', noMat: true, x: 800, y: top + 205, w: inner, h: TARGET_MIN + 5, depth: 1.7, name: 'handle-field', draw: (g, W, H) => {
+  const FH = TARGET_MIN + 5, sugPitch = TARGET_MIN + TARGET_GAP, bottomY = CENTRE.bottom - 24 - TARGET_MIN / 2;
+  // Old offsets (field 205, status 272, suggestions 347, actions 547) when the band is tall enough; else a compact flow.
+  const roomy = top + 547 <= bottomY && top + 347 + sugPitch + TARGET_MIN / 2 + TARGET_GAP <= top + 547 - TARGET_MIN / 2;
+  const fieldY = roomy ? top + 205 : top + 130 + FH / 2, statusY = roomy ? top + 272 : fieldY + FH / 2 + 24;
+  const sugY = roomy ? top + 347 : statusY + 20 + TARGET_GAP + TARGET_MIN / 2;
+  const actionsY = roomy ? top + 547 : Math.min(bottomY, sugY + sugPitch + TARGET_MIN + TARGET_GAP);
+  const field = kit.add({ kind: 'plate', noMat: true, x: 800, y: fieldY, w: inner, h: FH, depth: 1.7, name: 'handle-field', draw: (g, W, H) => {
     rr(g, 1, 1, W - 2, H - 2, 16); g.fillStyle = palette.rowFill; g.fill();
-    g.strokeStyle = handleTyping ? palette.highlight : palette.mutedText; g.lineWidth = 2; g.stroke();
+    g.strokeStyle = handleTyping ? palette.highlight : palette.mutedText; g.lineWidth = strokeWidth(2); g.stroke();
     const tw = T(g, '#4821', W - 24, H / 2 + 11, { size: 30, weight: 400, align: 'right', color: palette.mutedText, max: 100 });
     const nw = T(g, params.name || (vr ? 'Type, speak or pick one' : 'Tap to type, or pick one'), 24, H / 2 + 13,
       { size: params.name ? BODY : TEXT_MIN, weight: params.name ? 700 : 400, color: params.name ? palette.text : palette.mutedText, max: W - 72 - tw });
@@ -596,31 +661,31 @@ function handle(ctx) {
   } });
   // Birthday is collected later, so do not infer a new athlete's age from the previous account.
   const statusText = () => params.err ?? (params.heard ? `Heard: “${params.heard}”` : '');
-  const status = kit.add({ kind: 'plate', noMat: true, x: 800, y: top + 272, w: inner, h: 40, depth: 1.7, name: 'handle-status', draw: (g, W, H) =>
+  const status = kit.add({ kind: 'plate', noMat: true, x: 800, y: statusY, w: inner, h: 40, depth: 1.7, name: 'handle-status', draw: (g, W, H) =>
     T(g, statusText(), W / 2, H / 2 + 9, { size: TEXT_MIN, weight: params.err ? 700 : 400, align: 'center', color: params.err ? '#B3261E' : palette.text, max: W - 24 }) });
   status.hidden = !statusText();
-  const third = (inner - 2 * TARGET_GAP) / 3, actionsY = top + 547;
-  const saveW = vr ? third : half, saveX = 800 + inner / 2 - saveW / 2;
-  const save = obBtn(kit, 'handle-save', saveX, actionsY, saveW, 'Save handle', () => {
+  // Rule 13 (Derrick Dec 7): "Save handle" is the bottom-nav Next; ob.setCanNext tracks a valid name.
+  const saveHandle = () => {
     if (/bad|rude/i.test(params.name)) setName(params.name, { err: REFUSED });
     else { stopHandleTyping(); state.handle = params.name + '#4821'; state.chrome.rebuild(); nav.go('avatar', { from: params.from, fromParams: params.fromParams }); }
-  }, { primary: true, enabled: valid() });
+  };
+  let ob = null;
   function setName(name, { err = null, heard = null } = {}) {
     params.name = name.slice(0, 16); params.err = err; params.heard = heard;
     field.redraw(); status.redraw(); status.hidden = !statusText();
-    setOnboardingEnabled(kit, save, valid());
+    ob?.setCanNext(valid());
   }
   const parts = [panel, field, status];
   // Suggestions: a 2×2 grid of TARGET_MIN buttons, TARGET_GAP apart.
-  SUGGEST.forEach((s, i) => parts.push(obBtn(kit, 'suggest-' + i, 800 + (i % 2 ? 1 : -1) * (half + TARGET_GAP) / 2, top + 347 + Math.floor(i / 2) * (TARGET_MIN + TARGET_GAP), half, s, () => setName(s))));
+  SUGGEST.forEach((s, i) => parts.push(obBtn(kit, 'suggest-' + i, 800 + (i % 2 ? 1 : -1) * (half + TARGET_GAP) / 2, sugY + Math.floor(i / 2) * sugPitch, half, s, () => setName(s))));
   // dictation (canned): the athlete says "glass kite"; spaces become underscores
   const speak = (x, w) => obBtn(kit, 'handle-mic', x, actionsY, w, 'Speak', () => { const heard = 'glass kite'; setName(heard.trim().replace(/\s+/g, '_'), { heard }); }, { icon: 'mic' });
   const left = 800 - inner / 2;
-  if (vr) parts.push(obBtn(kit, 'handle-system-keyboard', left + third / 2, actionsY, third, 'Keyboard', () => setName('tidal_fox')), speak(800, third));
-  else parts.push(speak(left + half / 2, half));
-  parts.push(save);
+  if (vr) parts.push(obBtn(kit, 'handle-system-keyboard', left + half / 2, actionsY, half, 'Keyboard', () => setName('tidal_fox')), speak(800 + inner / 2 - half / 2, half));
+  else parts.push(speak(800, half));
   mockPill(kit, 1250, 860, 'Handle refused', () => setName('rude_word', { err: REFUSED }));
-  parts.push(...buildOnboardingNav(ctx, { step: null, nextLabel: null, onBack: () => { stopHandleTyping(); nav.back(); } }).parts);
+  ob = ceremonyNav(ctx, { step: 'handle', canNext: valid(), label: 'Save handle', onNext: saveHandle, onBack: () => { stopHandleTyping(); nav.back(); } });
+  parts.push(...ob.parts);
   return parts;
 }
 
@@ -632,7 +697,7 @@ const AVATARS = [
   ['nature', 'Nature', [['leaf', 'Leaf'], ['flower', 'Bloom']]],
 ];
 function avatarArt(g, id, x, y) {
-  g.save(); g.translate(x, y); g.fillStyle = C.lagoon; g.strokeStyle = C.ink; g.lineWidth = 3;
+  g.save(); g.translate(x, y); g.fillStyle = C.lagoon; g.strokeStyle = C.ink; g.lineWidth = strokeWidth(3);
   const polygon = (points) => { g.beginPath(); points.forEach(([px, py], i) => i ? g.lineTo(px, py) : g.moveTo(px, py)); g.closePath(); g.fill(); g.stroke(); };
   if (id === 'cat' || id === 'dog') {
     g.beginPath(); g.arc(0, 4, 27, 0, Math.PI * 2); g.fill(); g.stroke();
@@ -673,7 +738,7 @@ function avatar(ctx) {
       const it = kit.add({ kind: 'plate', noMat: true, x, y: top + 214 + i * (tileH + TARGET_GAP), w: colW, h: tileH, depth: 1.7, name: 'avatar-' + id, selected: params.avatar === id,
         draw: (g, W, H, item) => {
           rr(g, 0, 0, W, H, 18); g.fillStyle = item.selected ? palette.selectedFill : palette.rowFill; g.fill();
-          if (item.selected) { rr(g, 1.5, 1.5, W - 3, H - 3, 17); g.strokeStyle = palette.highlight; g.lineWidth = 3; g.stroke(); }
+          if (item.selected) { rr(g, 1.5, 1.5, W - 3, H - 3, 17); g.strokeStyle = palette.highlight; g.lineWidth = strokeWidth(3); g.stroke(); }
           avatarArt(g, id, W / 2, 58);
           fitText(g, name, W / 2, H - 20, { size: 30, align: 'center', color: palette.text, max: W - 16 });
         },
@@ -682,10 +747,9 @@ function avatar(ctx) {
       choices.set(id, it); parts.push(it);
     });
   });
-  parts.push(obBtn(kit, 'avatar-continue', 800, top + 567, Math.min(inner, 360), 'Continue', () => {
-    state.avatar = params.avatar; state.chrome.rebuild(); nav.go('age', { from: params.from, fromParams: params.fromParams });
-  }, { primary: true }));
-  parts.push(...buildOnboardingNav(ctx, { step: null, nextLabel: null, onBack: () => nav.back() }).parts);
+  // Rule 13 (Derrick Dec 7): Continue is the bottom-nav Next.
+  parts.push(...ceremonyNav(ctx, { step: 'avatar', label: 'Continue', onBack: () => nav.back(),
+    onNext: () => { state.avatar = params.avatar; state.chrome.rebuild(); nav.go('age', { from: params.from, fromParams: params.fromParams }); } }).parts);
   return parts;
 }
 
@@ -861,7 +925,7 @@ function friends(ctx) {
       const bw = Math.min(76, (W - PAD * 2 - 30 - 5 * 10) / 6);
       for (let k = 0; k < 6; k++) {
         const bx = PAD + k * (bw + 10) + (k > 3 ? 30 : 0);
-        rr(g, bx, 60, bw, 80, 12); g.fillStyle = palette.cardFill; g.fill(); g.lineWidth = 2; g.strokeStyle = palette.mutedText; g.stroke();
+        rr(g, bx, 60, bw, 80, 12); g.fillStyle = palette.cardFill; g.fill(); g.lineWidth = strokeWidth(2); g.strokeStyle = palette.mutedText; g.stroke();
         if (params.code[k]) tx(g, params.code[k], bx + bw / 2, 116, { size: BODY, align: 'center', max: bw - 8 });
       }
       tx(g, '-', PAD + 4 * (bw + 10) + 5, 112, { size: 30, max: 20 });
@@ -899,8 +963,11 @@ function friends(ctx) {
   }
   return withBack(ctx, parts);
 }
-const codeLines = [{ text: 'Your friend code', size: TEXT_MIN, color: 'mutedText' }, { text: 'K7QM-2P', size: 64, weight: 700 },
-  { text: 'Share it, or let a friend scan the QR.', size: TEXT_MIN, color: 'mutedText' }];
+let codeLines;
+onTokens(() => {
+  codeLines = [{ text: 'Your friend code', size: TEXT_MIN, color: 'mutedText' }, { text: 'K7QM-2P', size: 64, weight: 700 },
+    { text: 'Share it, or let a friend scan the QR.', size: TEXT_MIN, color: 'mutedText' }];
+});
 function report(ctx) {
   const { nav, menu, params } = ctx;
   const done = () => nav.go('friends', { sec: 'list' });
@@ -935,9 +1002,10 @@ export const accountScreens = {
   'signin-done': { build: signinDone, transient: true, strip: false, back: (p) => p.newAccount === true ? creationBack() : signinBack() },
   'leave-vr': { build: leaveVr, strip: false, back: (p) => [p.from ?? 'home', p.fromParams ?? {}] },
   // Signup Birthday/Country use the onboarding shell; the Account birthday edit keeps the shared bars.
-  // First-run Birthday (params.firstRun, from calibration) stays a guest; its Back returns to calibration.
-  age: { build: age, strip: false, onboarding: (p) => !p.edit, back: (p) => p.edit ? ['account', {}] : p.countryParams ? ['country', p.countryParams] : p.firstRun && !p.result ? ['tpose', {}] : creationBack() },
-  // Signup only: Birthday → Country → Multiplayer Options.
+  // Birthday belongs to Create Account (Derrick Dec 7). A firstRun Birthday (Demo child signup) stays a guest.
+  age: { build: age, strip: false, onboarding: (p) => !p.edit, back: (p) => p.edit ? ['account', {}] : p.countryParams ? ['country', p.countryParams] : creationBack() },
+  // Create Account: Birthday → Happy Birthday → Country → Multiplayer Options.
+  'birthday-hello': { build: birthdayHello, strip: false, onboarding: true, back: (p) => ['age', { ...(p.ageParams || {}) }] },
   country: { build: country, strip: false, onboarding: true, back: (p) => ['age', p.ageParams || {}], onXr: ({ nav }) => { nav.params.typing = false; nav.refresh(); } },
   // Signup Handle/Avatar use the onboarding shell (centre panel + Back bar, no step tracker).
   handle: { build: handle, strip: false, onboarding: true, back: creationBack, onXr: ({ nav }) => nav.refresh() },

@@ -8,11 +8,13 @@
 // not fit, into pages of whole rows behind the kit's circular chevrons (`${prefix}-page-up|down`). Text never
 // shrinks below the tokens. Tab and page live in nav params (`nkTab`, `nkPage`), so refreshes keep them.
 // Buttons keep the item fields tools/e2e.mjs reads: label, sub (reason), icon, accent and disabled.
-import { FONT, T, rr, glyph, wrapLines, part, palette, isNarrow, NARROW, homeV2Chevron,
-  TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
+import { FONT, T, rr, glyph, wrapLines, part, palette, isNarrow, NARROW, homeV2Chevron, strokeWidth } from '@aerobeat/web-ui/menu-kit';
+import { TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP, CENTRE, onTokens } from './tokens.js';
 
-export const NK = Object.freeze({ top: 198, bottom: 848, wide: 1300, pad: 24 });
-const PAD = NK.pad, ROW_PAD = 16, SUB_LABEL = BODY, SUB_H = 110, SIDE_TEXT_MIN = 520; // narrower text columns stack the choices below instead
+export let NK = Object.freeze({ top: 198, bottom: 848, wide: 1300, pad: 24 });
+let SUB_LABEL = BODY;
+onTokens(() => { NK = Object.freeze({ top: CENTRE.top, bottom: CENTRE.bottom, wide: 1300, pad: 24 }); SUB_LABEL = BODY; });
+const PAD = NK.pad, ROW_PAD = 16, SUB_H = 110, SIDE_TEXT_MIN = 520; // narrower text columns stack the choices below instead
 const DETAIL_LH = 33; // TEXT_MIN 25 × 1.32
 
 let measureContext = null;
@@ -48,7 +50,7 @@ export function nkButton(kit, { name, x, y, w, h, label, sub, icon, accent = fal
       item.fade = item.disabled ? 1 / 0.45 : 1;
       const on = item.accent && !item.disabled, text = item.label ?? '';
       rr(g, 0, 0, W, H, 18); g.fillStyle = on ? palette.cta : palette.rowFill; g.fill();
-      if (item.disabled) { rr(g, 1, 1, W - 2, H - 2, 17); g.strokeStyle = palette.disabled; g.lineWidth = 2; g.stroke(); }
+      if (item.disabled) { rr(g, 1, 1, W - 2, H - 2, 17); g.strokeStyle = palette.disabled; g.lineWidth = strokeWidth(2); g.stroke(); }
       const c = on ? palette.ctaText : item.disabled ? palette.mutedText : palette.text;
       let s = item.size ?? (item.sub ? SUB_LABEL : BODY);
       const iw = () => item.icon ? s * 1.1 + 10 : 0;

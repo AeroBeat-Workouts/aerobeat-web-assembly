@@ -7,21 +7,22 @@
 // Product intent (not built here): the ghost binds to the live pose — webcam landmarks (head,
 // shoulders, elbows, wrists) on Webcam, or head + controller poses on VR — and mirrors the athlete.
 // The review only animates a fixed loop. All art is stand-in canvas geometry; nothing is saved.
-import { palette, panelSwitcher, isNarrow, narrowFramedScreens, NARROW, rr, glyph, crown, text, wrapLines, homeV2Chevron,
-  fitText, TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
+import { palette, panelSwitcher, isNarrow, narrowFramedScreens, NARROW, rr, glyph, crown, text, wrapLines,
+  homeV2Chevron, fitText, strokeWidth } from '@aerobeat/web-ui/menu-kit';
+import { TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP, onTokens, SWITCHED } from './tokens.js';
 import { state, isPaid } from './data.js';
 import { homeV2State } from './screens-home-v2.js';
 import { searchV2Scroll } from './screens-search-v2.js';
 import { drawMockAvatar } from './screens-account.js';
 import { demoAction } from './demo-picker.js';
-import { BAND, fit, panel, plate, redrawAll } from './v2-panels.js';
+import { BAND, fit, panel, plate, redrawAll , twoLineBaselines } from './v2-panels.js';
 
 const ROUTE = 'home-v2-avatar';
 narrowFramedScreens.add(ROUTE);
-const PAD = 24, GAP = TARGET_GAP, HIT = TARGET_MIN, PITCH = HIT + GAP;
-const H = BAND.bottom - BAND.top; // 650
-const ROW0 = BAND.top + PAD; // 222: the tab row
-const CONTENT = ROW0 + PITCH; // 322: first row under the tabs
+const PAD = 24;
+let GAP, HIT, PITCH, H, ROW0, CONTENT;
+// Live profile tokens and centre band (src/tokens.js): H fills the band, ROW0 is the tab row, CONTENT the first row under it.
+onTokens(() => { GAP = TARGET_GAP; HIT = TARGET_MIN; PITCH = HIT + GAP; H = SWITCHED.bottom - SWITCHED.top; ROW0 = SWITCHED.top + PAD; CONTENT = ROW0 + PITCH; });
 /** Wide three-panel layout (20 between panels, like Search). Narrow: one 600 panel. */
 const WIDE = { edit: { x: 285, w: 530 }, ghost: { x: 800, w: 460 }, profile: { x: 1315, w: 530 } };
 
@@ -56,13 +57,21 @@ const paidIds = new Set(AVATAR_ICONS.paid.map(([id]) => id));
 const achievement = id => AVATAR_ICONS.achievements.find(a => a.id === id);
 
 // ---- Icon art (stand-in canvas geometry, the same family as the signup avatars) -----------------
+/** Run shared avatar art (drawn at radius 40, then scaled to r) with every stroke kept at least the profile's
+ * stroke floor once scaled (Derrick Quest 3 rule 2). The art itself stays in screens-account.js. */
+export function strokeFloored(g, r, paint) {
+  const floor = strokeWidth(0) * 40 / Math.max(1, r), desc = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'lineWidth');
+  Object.defineProperty(g, 'lineWidth', { configurable: true, get() { return desc.get.call(this); }, set(v) { desc.set.call(this, Math.max(v, floor)); } });
+  try { return paint(); } finally { delete g.lineWidth; }
+}
 /** Draws any icon id centred at (cx, cy), fitting radius r. */
 export function drawAvatarIcon(g, id, cx, cy, r) {
   const a = achievement(id);
   if (a) return medal(g, a, cx, cy, r);
-  if (!paidIds.has(id)) return drawMockAvatar(g, cx, cy, r, id);
+  if (!paidIds.has(id)) return strokeFloored(g, r, () => drawMockAvatar(g, cx, cy, r, id));
   g.save(); g.translate(cx, cy); g.scale(r / 40, r / 40);
-  g.fillStyle = '#7C6CF0'; g.strokeStyle = '#0B4566'; g.lineWidth = 3; g.lineJoin = 'round'; g.lineCap = 'round';
+  // The art is drawn at radius 40 and scaled: keep the drawn stroke at least the profile floor (rule 2).
+  g.fillStyle = '#7C6CF0'; g.strokeStyle = '#0B4566'; g.lineWidth = Math.max(3, strokeWidth(0) * 40 / r); g.lineJoin = 'round'; g.lineCap = 'round';
   const shape = () => { g.fill(); g.stroke(); };
   if (id === 'rocket') {
     g.beginPath(); g.moveTo(0, -36); g.quadraticCurveTo(18, -14, 14, 18); g.lineTo(-14, 18); g.quadraticCurveTo(-18, -14, 0, -36); shape();
@@ -90,7 +99,7 @@ function medal(g, a, cx, cy, r) {
   g.fillStyle = a.earned ? '#2EC9CF' : palette.disabled;
   g.beginPath(); g.moveTo(cx - r * 0.5, cy - r); g.lineTo(cx - r * 0.1, cy - r * 0.2); g.lineTo(cx + r * 0.1, cy - r * 0.2); g.lineTo(cx + r * 0.5, cy - r); g.closePath(); g.fill();
   g.beginPath(); g.arc(cx, cy + r * 0.12, r * 0.78, 0, 7); g.fillStyle = a.earned ? '#FFC93C' : palette.badgeOff; g.fill();
-  g.lineWidth = Math.max(2, r * 0.08); g.strokeStyle = '#0B4566'; g.stroke();
+  g.lineWidth = strokeWidth(Math.max(2, r * 0.08)); g.strokeStyle = '#0B4566'; g.stroke();
   const size = Math.max(TEXT_MIN, Math.round(r * (a.badge.length > 1 ? 0.62 : 0.8)));
   text(g, a.badge, cx, cy + r * 0.12 + size * 0.36, { size, align: 'center', color: '#0B4566', max: r * 1.5 });
   g.restore();
@@ -102,13 +111,13 @@ function tabs(ctx, x, inner) {
   return [['avatar', 'Avatar'], ['icon', 'Icon']].map(([key, label], i) => plate(ctx.kit, `avatar-tab-${key}`, x - inner / 2 + w / 2 + i * (w + GAP), ROW0 + HIT / 2, w, HIT, (g, W, H) => {
     const on = s.tab === key, ink = on ? palette.highlight : palette.text;
     rr(g, 1, 1, W - 2, H - 2, 16);
-    if (on) { g.fillStyle = palette.selectedFill; g.fill(); } else { g.strokeStyle = palette.divider; g.lineWidth = 2; g.stroke(); }
+    if (on) { g.fillStyle = palette.selectedFill; g.fill(); } else { g.strokeStyle = palette.divider; g.lineWidth = strokeWidth(2); g.stroke(); }
     text(g, label, W / 2, H / 2 + H3 * 0.36, { size: H3, align: 'center', color: ink, max: W - 16 });
   }, () => { if (s.tab !== key) { s.tab = key; nav.refresh(); } }, { depth: 1.69 }));
 }
-function selectedRing(g, W, H, r = 16) { rr(g, 1.5, 1.5, W - 3, H - 3, r - 1); g.strokeStyle = palette.highlight; g.lineWidth = 3; g.stroke(); }
+function selectedRing(g, W, H, r = 16) { rr(g, 1.5, 1.5, W - 3, H - 3, r - 1); g.strokeStyle = palette.highlight; g.lineWidth = strokeWidth(3); g.stroke(); }
 function modelGlyph(g, cx, cy, female, ink) {
-  g.save(); g.fillStyle = ink; g.strokeStyle = ink; g.lineCap = 'round'; g.lineWidth = 6;
+  g.save(); g.fillStyle = ink; g.strokeStyle = ink; g.lineCap = 'round'; g.lineWidth = strokeWidth(6);
   g.beginPath(); g.arc(cx, cy - 16, 8, 0, 7); g.fill();
   if (female) { g.beginPath(); g.arc(cx + 9, cy - 19, 4, 0, 7); g.fill(); }
   g.beginPath(); g.moveTo(cx - (female ? 9 : 12), cy - 3); g.lineTo(cx + (female ? 9 : 12), cy - 3);
@@ -132,7 +141,7 @@ function avatarTab(ctx, x, inner, views) {
       const on = s[key] === id;
       rr(g, 0, 0, W, H, 16); g.fillStyle = palette.rowFill; g.fill();
       g.beginPath(); g.arc(W / 2, H / 2, 25, 0, 7); g.fillStyle = hex; g.fill();
-      g.lineWidth = 2; g.strokeStyle = 'rgba(11,69,102,0.45)'; g.stroke();
+      g.lineWidth = strokeWidth(2); g.strokeStyle = 'rgba(11,69,102,0.45)'; g.stroke();
       if (on) { selectedRing(g, W, H); glyph(g, 'check', W / 2, H / 2, 9, '#0B4566'); }
     }, () => { if (s[key] !== id) { s[key] = id; refresh(menu, views); } }, { depth: 1.69 })));
   });
@@ -143,7 +152,7 @@ function drawColourLabels(g, W) {
   if (avatarV2State.tab !== 'avatar') return;
   const room = W - PAD * 2 - 3 * PITCH;
   Object.entries(AVATAR_COLOURS).forEach(([key, { label, options }], row) => {
-    const top = CONTENT - BAND.top + (2 + row) * PITCH;
+    const top = CONTENT - SWITCHED.top + (2 + row) * PITCH;
     fit(g, label, PAD, top + 33, BODY, room);
     fit(g, options.find(([id]) => id === avatarV2State[key])?.[1] ?? '', PAD, top + 64, TEXT_MIN, room, { weight: 400, color: palette.mutedText });
   });
@@ -154,7 +163,7 @@ function drawColourLabels(g, W) {
 function iconTab(ctx, x, inner, owner, views) {
   const { kit, menu } = ctx, s = avatarV2State, { mover, motion, ensureTicker } = searchV2Scroll;
   ensureTicker(menu);
-  const top = CONTENT, h = BAND.bottom - PAD - top, listW = inner - PITCH, left = x - inner / 2, lx = left + listW / 2;
+  const top = CONTENT, h = SWITCHED.bottom - PAD - top, listW = inner - PITCH, left = x - inner / 2, lx = left + listW / 2;
   const tiles = [];
   // Section headers are informational (no target), so the row under one may sit closer (12).
   const header = (key, label) => ({ h: 50, after: 12, make: (cx, cy, w) => [{ dx: 0, part: plate(kit, `avatar-sec-${key}`, cx, cy, w, 50, (g, W, H) => {
@@ -185,9 +194,10 @@ function iconTab(ctx, x, inner, owner, views) {
       if (on) selectedRing(g, W, H);
       drawAvatarIcon(g, a.id, 42, H / 2, 25);
       const left = 84, room = W - left - 56;
-      fit(g, a.title, left, 33, BODY, room, { color: a.earned ? palette.text : palette.mutedText });
+      const [y1, y2] = twoLineBaselines(H);
+      fit(g, a.title, left, y1, BODY, room, { color: a.earned ? palette.text : palette.mutedText });
       glyph(g, a.earned ? 'check' : 'lock', W - 30, H / 2, a.earned ? 10 : 11, a.earned ? palette.highlight : palette.mutedText);
-      fit(g, a.detail, left, 64, TEXT_MIN, room, { weight: 400, color: a.earned ? palette.mutedText : palette.text });
+      fit(g, a.detail, left, y2, TEXT_MIN, room, { weight: 400, color: a.earned ? palette.mutedText : palette.text });
     }, a.earned ? () => { s.icon = a.id; refresh(menu, views); } : undefined, { depth: 1.69, earned: a.earned });
     tiles.push(row);
     return [{ dx: 0, part: row }];
@@ -213,7 +223,7 @@ function iconTab(ctx, x, inner, owner, views) {
 }
 function editPanel(ctx, x, w, views) {
   const inner = w - PAD * 2;
-  const owner = panel(ctx.kit, 'avatar-edit', x, BAND.top, w, H, (g, W) => drawColourLabels(g, W));
+  const owner = panel(ctx.kit, 'avatar-edit', x, SWITCHED.top, w, H, (g, W) => drawColourLabels(g, W));
   views.edit = [owner];
   const body = avatarV2State.tab === 'icon' ? iconTab(ctx, x, inner, owner, views) : avatarTab(ctx, x, inner, views);
   views.editParts = body;
@@ -311,7 +321,7 @@ function ghostPanel(ctx, x, w, views) {
   const { kit, menu } = ctx;
   const subtitle = () => state.input === 'vr' ? 'Follows your headset and controllers as you play.'
     : state.input === 'webcam' ? 'Mirrors your moves from the camera as you play.' : 'Mirrors your moves as you play.';
-  const owner = panel(kit, 'avatar-ghost', x, BAND.top, w, H, (g, W) => {
+  const owner = panel(kit, 'avatar-ghost', x, SWITCHED.top, w, H, (g, W) => {
     fit(g, 'Your ghost', PAD, PAD + 45, H2, W - PAD * 2);
     wrapLines(g, subtitle(), W - PAD * 2, { size: TEXT_MIN, weight: 400 }).slice(0, 2)
       .forEach((line, i) => text(g, line, PAD, 104 + i * 32, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W - PAD * 2 }));
@@ -321,7 +331,7 @@ function ghostPanel(ctx, x, w, views) {
     rg.addColorStop(0, `${glow}88`); rg.addColorStop(1, `${glow}00`);
     g.fillStyle = rg; g.fillRect(0, 150, W, 460);
     g.beginPath(); g.ellipse(cxl, 600, 150, 26, 0, 0, 7); g.fillStyle = `${glow}55`; g.fill();
-    g.lineWidth = 3; g.strokeStyle = glow; g.stroke();
+    g.lineWidth = strokeWidth(3); g.strokeStyle = glow; g.stroke();
   });
   figure = buildFigure(ctx, x);
   placeFigure(menu);
@@ -340,7 +350,7 @@ function ghostPanel(ctx, x, w, views) {
 // ---- Right: "What others see" ------------------------------------------------------------------
 const RECENT = [['Finished Morning Mix', '2 hours ago'], ['New High Score · Cloud Steps', 'Yesterday'], ['Achievement earned · Aero', 'Dec 3']];
 function profilePanel(ctx, x, w, views) {
-  const owner = panel(ctx.kit, 'avatar-profile', x, BAND.top, w, H, (g, W) => {
+  const owner = panel(ctx.kit, 'avatar-profile', x, SWITCHED.top, w, H, (g, W) => {
     const guest = state.account === 'guest', inner = W - PAD * 2;
     fit(g, 'What others see', PAD, PAD + 45, H2, inner);
     const top = 100, cardH = H - top - PAD;
@@ -348,7 +358,7 @@ function profilePanel(ctx, x, w, views) {
     // Identity row: icon disc, handle and tier.
     const ix = PAD + 24 + 56, iy = top + 24 + 56;
     g.beginPath(); g.arc(ix, iy, 56, 0, 7); g.fillStyle = palette.rowFill; g.fill();
-    g.lineWidth = 4; g.strokeStyle = colour('glow'); g.stroke();
+    g.lineWidth = strokeWidth(4); g.strokeStyle = colour('glow'); g.stroke();
     drawAvatarIcon(g, avatarV2State.icon, ix, iy, 40);
     const tx = ix + 56 + 24, room = PAD + inner - 24 - tx;
     fit(g, guest ? 'Guest' : state.handle.split('#')[0], tx, iy - 6, H3, room);

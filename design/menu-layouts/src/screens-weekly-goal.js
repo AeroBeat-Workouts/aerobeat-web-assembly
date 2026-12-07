@@ -1,7 +1,8 @@
 // Shared by account creation, Settings and the Home goal summary.
 // Common UI kit page (Derrick Dec 6 16:46): one band-filling Settings card (screens-multiplayer page kit),
 // palette-token day choices (>= 75 px targets, 25 px apart) and kit buttons instead of glass pills.
-import { T, rr, palette, glyph, isNarrow, TEXT_MIN, BODY, H3, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
+import { T, rr, palette, glyph, isNarrow, strokeWidth } from '@aerobeat/web-ui/menu-kit';
+import { TEXT_MIN, BODY, H3, TARGET_MIN, TARGET_GAP } from './tokens.js';
 import { page, pageWidth, pageButton, PAGE, ACTION_Y, textWidth } from './screens-multiplayer.js';
 
 export const weeklyGoalState = { days: 3 };
@@ -43,7 +44,7 @@ function buildWeeklyGoal(ctx) {
       draw: (g, W, H) => {
         const on = params.days === days;
         rr(g, 0, 0, W, H, 16); g.fillStyle = on ? palette.selectedFill : palette.rowFill; g.fill();
-        if (on) { rr(g, 1.5, 1.5, W - 3, H - 3, 15); g.strokeStyle = palette.highlight; g.lineWidth = 3; g.stroke(); }
+        if (on) { rr(g, 1.5, 1.5, W - 3, H - 3, 15); g.strokeStyle = palette.highlight; g.lineWidth = strokeWidth(3); g.stroke(); }
         T(g, String(days), W / 2, H / 2 + (on ? -2 : 6), { size: BODY, align: 'center', color: on ? palette.highlight : palette.text, max: W - 12 });
         if (on) glyph(g, 'check', W / 2, H - 18, 8, palette.highlight);
         else T(g, days === 1 ? 'day' : 'days', W / 2, H - 14, { size: TEXT_MIN, weight: 400, align: 'center', color: palette.mutedText, max: W - 8 });

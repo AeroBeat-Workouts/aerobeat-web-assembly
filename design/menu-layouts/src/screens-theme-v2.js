@@ -1,15 +1,16 @@
 // Home v2 Settings > Theme: a scrolling list of themes (centre) and the selected theme's
 // preview with Switch theme (right). Shared bars stay; Settings stays highlighted.
 // Switching goes through the single theme seam (theme-seam.js); nothing else changes theme.
-import { FONT, T, rr, coverRect, wrapLines, palette, panelSwitcher, isNarrow, narrowFramedScreens, NARROW,
-  INNER, text, part, homeV2Chevron, disableTarget as setDisabled,
-  TEXT_MIN, BODY, H2, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
+import { FONT, T, rr, coverRect, wrapLines, palette, panelSwitcher, isNarrow, narrowFramedScreens, NARROW, INNER, text,
+  part, homeV2Chevron, disableTarget as setDisabled, strokeWidth } from '@aerobeat/web-ui/menu-kit';
+import { TEXT_MIN, BODY, H2, TARGET_MIN, TARGET_GAP, CENTRE, onTokens, SWITCHED } from './tokens.js';
 import { state, isPaid } from './data.js';
 import { homeV2State } from './screens-home-v2.js';
 import { searchV2Scroll } from './screens-search-v2.js';
 import { applyTheme, themeRows } from './theme-seam.js';
 
-const TOP = 198, BOTTOM = 848; // Shared Home v2 panel band (650 tall, centred at y523).
+// The shared Home v2 panel band: the live centre between the bars (kit.layout.centre).
+let TOP = 198, BOTTOM = 848;
 /** Mockup-only copy and loading/fallback gradients per base theme. Rows, ids, labels, admin
  * flags and preview images come from the shared kit's themeList() via the theme seam. */
 const BASE_ART = {
@@ -67,14 +68,14 @@ const plate = (kit, name, x, y, w, h, draw, onSelect, extra = {}) =>
 const selectedTheme = () => { const themes = visibleThemes(); return themes.find(t => t.id === themeV2State.selected) ?? themes[0]; };
 
 // ---- Geometry (design px): 75 targets, 25 between them, 24 coloured-inner padding ----------------
-const HIT = TARGET_MIN, GAP = TARGET_GAP, PITCH = HIT + GAP, ROW0 = TOP + INNER;
+let HIT, GAP, PITCH, ROW0, LIST;
 /** Wide: list and preview side by side, centred on the frame (20 between). Narrow: one 600 panel. */
 const WIDE = { list: { x: 510, w: 760 }, preview: { x: 1190, w: 560 } };
 
 // ---- Left: the theme list (Search result-row style, full-bleed art) -----------------------------
 // Header (title, note, chevrons), then three 142px rows 25 apart; further rows scroll into view.
-const LIST = { y: ROW0 + PITCH, rowH: 142, pitch: 142 + GAP, visible: 3 };
-LIST.h = LIST.visible * LIST.rowH + (LIST.visible - 1) * GAP;
+onTokens(() => { TOP = SWITCHED.top; BOTTOM = SWITCHED.bottom; HIT = TARGET_MIN; GAP = TARGET_GAP; PITCH = HIT + GAP; ROW0 = TOP + INNER;
+  LIST = { y: ROW0 + PITCH, rowH: 142, pitch: 142 + GAP, visible: 3 }; LIST.h = LIST.visible * LIST.rowH + (LIST.visible - 1) * GAP; });
 function listPanel(ctx, x, width, views, narrow) {
   const { kit, menu, nav } = ctx, { mover, motion } = searchV2Scroll, inner = width - INNER * 2, left = x - inner / 2;
   const headW = inner - 2 * PITCH;
@@ -99,7 +100,7 @@ function listPanel(ctx, x, width, views, narrow) {
       g.globalAlpha = sc.alpha; g.fillStyle = sc.strip; g.fillRect(0, H - strip, W, strip); g.restore();
       lines.forEach((line, n) => text(g, fit(g, line, max, size), INNER, H - strip / 2 + size * 0.36 + (n - (lines.length - 1) / 2) * lineH, { size, color: sc.text, max }));
       if (current) text(g, 'Current theme', W - INNER, H - strip / 2 + TEXT_MIN * 0.36, { size: TEXT_MIN, weight: 400, color: sc.mutedText, align: 'right', max: tagW - 8 });
-      if (themeV2State.selected === t.id) { rr(g, 1.5, 1.5, W - 3, H - 3, 15); g.strokeStyle = palette.highlight; g.lineWidth = 3; g.stroke(); }
+      if (themeV2State.selected === t.id) { rr(g, 1.5, 1.5, W - 3, H - 3, 15); g.strokeStyle = palette.highlight; g.lineWidth = strokeWidth(3); g.stroke(); }
     }, () => {
       themeV2State.selected = t.id;
       if (narrow) { themeV2State.narrowTab = 'preview'; nav.refresh(); return; }

@@ -12,8 +12,8 @@
 // Each frame the active controller or hand ray is turned into a point on the design frame
 // (runtime.js `rayToDesign`; hit areas are measured from the design eye in VR, so target
 // sizes stay the design sizes) and handed to hands.js as `setRay({x, y, pressed})`: the ray hovers
-// like a wrist, and holding the trigger or pinch arms the target and selects it after HOLD_MS,
-// once per press. The active ray is the one that last pressed (else the right hand, else any).
+// like a wrist, and pressing the trigger or pinch selects the target at once, once per press
+// (hold-to-activate is for webcam wrists only). The active ray is the one that last pressed (else the right hand, else any).
 // Verbs get trigger/pinch presses (onPress) and squeeze/grip presses (onSqueeze) with their rays.
 // No menu logic lives here or in themes.
 

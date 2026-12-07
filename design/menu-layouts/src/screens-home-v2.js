@@ -1,7 +1,7 @@
-import { rr, coverRect, palette, hoverTip, panelSwitcher, isNarrow, narrowFramedScreens,
-  INNER, text, clipped, avatar, check, rowBackground, part, button, chevron as kitChevron, buildHomeV2Bars as kitBars, NAV_OPTIONS,
-  disableTarget, movingPart as kitMovingPart, scrollMotion as kitScrollMotion, FONT,
-  wrapLines, TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
+import { rr, coverRect, palette, hoverTip, panelSwitcher, isNarrow, narrowFramedScreens, INNER, text, clipped, avatar,
+  check, rowBackground, part, button, chevron as kitChevron, buildHomeV2Bars as kitBars, NAV_OPTIONS, disableTarget,
+  movingPart as kitMovingPart, scrollMotion as kitScrollMotion, FONT, wrapLines, strokeWidth } from '@aerobeat/web-ui/menu-kit';
+import { TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP, onTokens, CENTRE, SWITCHED } from './tokens.js';
 import { state, cover, PLAYLISTS, LIBRARY } from './data.js';
 import { nextPlaylists } from './screens-next-home.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
@@ -62,9 +62,18 @@ export function compactPoints(value) {
   const n = value / unit;
   return `${n < 10 ? n.toFixed(1).replace(/\.0$/, '') : Math.round(n)}${unit === 1e9 ? 'B' : unit === 1e6 ? 'M' : 'K'}`;
 }
+// Live centre band (kit.layout.centre, src/tokens.js): Home panels were authored on the fixed 198–848 band.
+// band() gives the panel top/height for this build (below the phone switcher when it shows) and dy, the shift
+// applied to every authored y; panel content keeps its authored offsets inside the band.
+let BAND_TOP = 198, BAND_H = 650, dy = 0;
+const bandFor = switched => { const b = switched ? SWITCHED : CENTRE; BAND_TOP = b.top; BAND_H = b.bottom - b.top; dy = BAND_TOP - 198; };
+const bandMid = () => BAND_TOP + BAND_H / 2;
 // Host-owned scroll registries for the shared kit tween/crop (ticked by attachHomeV2).
 const scrollMotions = new Set(), scrollParts = new Set();
-const movingPart = (ctx, it, viewports) => kitMovingPart(ctx, it, viewports, scrollParts);
+/** True while any Home v2 row/feed tween runs (e2e waits on it before the next click). */
+export const homeScrollBusy = () => [...scrollMotions].some(m => m.busy);
+// it.scrollViewports: the live clip windows, for the e2e scroll probes (they read the real viewport, not constants).
+const movingPart = (ctx, it, viewports) => { it.scrollViewports = Array.isArray(viewports) ? viewports : [viewports]; return kitMovingPart(ctx, it, viewports, scrollParts); };
 const scrollMotion = (menu, initial, limit, commit, apply) => kitScrollMotion(menu, initial, limit, commit, apply, scrollMotions);
 // Arrow planes also stay on their clip coordinates (no hover lift outside the panel band).
 function chevron(ctx, ...args) { const it = kitChevron(ctx, ...args); scrollParts.add(it); return it; }
@@ -100,9 +109,9 @@ function stats({ kit }, x = 220, W = 360) {
   const goal = weeklyGoalState.days, n = guest ? 0 : homeV2State.points;
   const cx = W / 2, col = W > 400 ? 150 : 80, wide = W > 400;
   const days = wide ? ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-  const out = [part(kit, 'v2-stats', x, 523, W, 650, (g) => {
+  const out = [part(kit, 'v2-stats', x, bandMid(), W, BAND_H, (g) => {
     text(g, 'My Goal', cx, 72, { size: H2, align: 'center' });
-    g.beginPath(); g.arc(cx, 205, 92, 0, Math.PI * 2); g.strokeStyle = palette.progressTrack; g.lineWidth = 14; g.stroke();
+    g.beginPath(); g.arc(cx, 205, 92, 0, Math.PI * 2); g.strokeStyle = palette.progressTrack; g.lineWidth = strokeWidth(14); g.stroke();
     if (done) { g.beginPath(); g.arc(cx, 205, 92, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, done / goal)); g.strokeStyle = palette.highlight; g.lineCap = 'round'; g.stroke(); }
     text(g, String(done), cx - 46, 228, { size: 72, color: palette.highlight, align: 'center' });
     text(g, 'of', cx, 218, { size: TEXT_MIN, color: palette.mutedText, weight: 400, align: 'center' });
@@ -118,7 +127,7 @@ function stats({ kit }, x = 220, W = 360) {
     });
   })];
   // Hover plate is a live target: >= TARGET_MIN tall; number baseline matches LEVEL (design y 628).
-  pointsPart = part(kit, 'v2-points', x - W / 2 + cx + col, 610, 150, 80, (g, PW) => text(g, compactPoints(n), PW / 2, 58, { size: H2, align: 'center', max: PW - 12 }), () => {}, { kind: 'plate', noMat: true, depth: 1.7 });
+  pointsPart = part(kit, 'v2-points', x - W / 2 + cx + col, 610 + dy, 150, 80, (g, PW) => text(g, compactPoints(n), PW / 2, 58, { size: H2, align: 'center', max: PW - 12 }), () => {}, { kind: 'plate', noMat: true, depth: 1.7 });
   hoverTip(kit, pointsPart, () => `${(state.account === 'guest' ? 0 : homeV2State.points).toLocaleString('en-US')} points`);
   out.push(pointsPart);
   return out;
@@ -130,7 +139,7 @@ function playlistFor(row, absoluteIndex) {
 let workoutRowMotion = null;
 // Row arrows stay at their R2 positions; cards fill the space between them with TARGET_GAP+1
 // clearance: two cards per row on wide, one on narrow (more scrolling, never smaller text).
-const CARD_GAP = TARGET_GAP;
+let CARD_GAP; onTokens(() => { CARD_GAP = TARGET_GAP; }); // live profile gap (src/tokens.js)
 export function workoutGeometry(narrow, two) {
   const arrowX = narrow ? [548, 1052] : [468, 1132], count = narrow ? 1 : 2;
   const left = arrowX[0] + TARGET_MIN / 2 + TARGET_GAP + 1, right = arrowX[1] - TARGET_MIN / 2 - TARGET_GAP - 1;
@@ -140,20 +149,20 @@ export function workoutGeometry(narrow, two) {
 }
 function workouts(ctx, narrow = false, library = false) {
   const { kit, nav, menu } = ctx, width = narrow ? 600 : 760, total = 8;
-  const out = [part(kit, 'v2-workouts', 800, 523, width, 650)];
+  const out = [part(kit, 'v2-workouts', 800, bandMid(), width, BAND_H)];
   if (homeV2State.feed !== 'ready') {
     const title = { loading: 'Finding your next workout…', empty: 'Your next workout starts here', error: 'Workouts could not load' }[homeV2State.feed];
-    out.push(part(kit, 'v2-feed-state', 800, 490, width, 480, (g, W) => {
+    out.push(part(kit, 'v2-feed-state', 800, 490 + dy, width, 480, (g, W) => {
       wrapped(g, title, W / 2, 170, W - 80, H3);
       wrapped(g, homeV2State.feed === 'empty' ? 'Explore Search or build your Library.' : homeV2State.feed === 'loading' ? 'This will only take a moment.' : 'Please try again.', W / 2, 290, W - 80, 30, { color: palette.mutedText, weight: 400 });
     }, undefined, { kind: 'plate', noMat: true, depth: 1.75 }));
-    if (homeV2State.feed === 'error') out.push(button(kit, 'v2-retry', 800, 650, 240, TARGET_MIN, 'Try again', () => { homeV2State.feed = 'ready'; nav.refresh(); }));
+    if (homeV2State.feed === 'error') out.push(button(kit, 'v2-retry', 800, 650 + dy, 240, TARGET_MIN, 'Try again', () => { homeV2State.feed = 'ready'; nav.refresh(); }));
     return out;
   }
   const two = homeV2State.view === 'two-rows';
   const { arrowX, count, cardW, cardH, rowStep, step, firstLeft, viewW } = workoutGeometry(narrow, two);
   const slots = [], rowParts = [[], [], []], motions = [];
-  const viewports = Array.from({ length: two ? 2 : 3 }, (_, s) => ({ x: firstLeft, y: 270 + s * rowStep, w: viewW, h: cardH }));
+  const viewports = Array.from({ length: two ? 2 : 3 }, (_, s) => ({ x: firstLeft, y: 270 + dy + s * rowStep, w: viewW, h: cardH }));
   let vertical = null;
   const updateSlots = () => {
     slots.forEach(({ title, arrows }, slot) => {
@@ -171,7 +180,7 @@ function workouts(ctx, narrow = false, library = false) {
   };
   const renderRow = r => {
     const m = motions[r];
-    const y = 270 + (r - (two ? vertical?.value ?? homeV2State.firstRow : 0)) * rowStep + cardH / 2;
+    const y = 270 + dy + (r - (two ? vertical?.value ?? homeV2State.firstRow : 0)) * rowStep + cardH / 2;
     rowParts[r].forEach(({ place, absolute }) => place(firstLeft + cardW / 2 + (absolute - m.value) * step, y, Boolean(m.busy || vertical?.busy)));
   };
   for (let r = 0; r < 3; r++) {
@@ -179,22 +188,23 @@ function workouts(ctx, narrow = false, library = false) {
     motions[r] = scrollMotion(menu, offset, total - count, n => { homeV2State.rowOffsets[r] = n; }, () => { renderRow(r); updateSlots(); });
     for (let absolute = 0; absolute < total; absolute++) {
       const p = library ? LIBRARY[(absolute + r) % LIBRARY.length] : playlistFor(r, absolute);
-      const it = kit.add({ kind: 'plate', noMat: true, name: `v2-card-${r}-${absolute}`, x: 800, y: 330, w: cardW, h: cardH, depth: 1.7,
+      const it = kit.add({ kind: 'plate', noMat: true, name: `v2-card-${r}-${absolute}`, x: 800, y: 330 + dy, w: cardW, h: cardH, depth: 1.7,
         draw: (g, W, H) => {
           g.save(); rr(g, 0, 0, W, H, 15); g.clip();
           coverRect(g, cover(p.cover), 0, 0, W, H);
           // Fixed dark scrim in every colour set (never themed), so titles read on any cover.
           const sc = palette.cover;
           g.fillStyle = sc.fill; g.globalAlpha = sc.alpha; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
-          const strip = 44; g.fillStyle = sc.strip; g.fillRect(0, H - strip, W, strip);
+          const strip = Math.max(44, TEXT_MIN * 2 + 8), badgeR = Math.max(14, TEXT_MIN * 0.75), nameX = 24 + badgeR + 10; g.fillStyle = sc.strip; g.fillRect(0, H - strip, W, strip);
           text(g, clipped(g, p.name, W - 28, 30), 14, H - strip - 14, { size: 30, color: sc.text });
           const communityUpload = p.id.startsWith('next-public-') || p.source === 'community';
           const owner = p.id === 'next-for-you' ? 'AeroBeat' : p.owner;
           if (communityUpload && uploaderIcon.complete && uploaderIcon.naturalWidth) g.drawImage(uploaderIcon, 10, H - strip / 2 - 12, 24, 24);
-          else avatar(g, owner, 24, H - strip / 2, 14);
-          text(g, clipped(g, owner, W - 94, TEXT_MIN), 46, H - strip / 2 + 9, { size: TEXT_MIN, color: sc.text });
+          // Kit avatar() sizes its initial as max(scalar desktop TEXT_MIN, radius): a radius of at least the live TEXT_MIN keeps it legible in VR.
+          else avatar(g, owner, 10 + badgeR, H - strip / 2, Math.max(badgeR, TEXT_MIN));
+          text(g, clipped(g, owner, W - nameX - 48, TEXT_MIN), nameX + 4, H - strip / 2 + TEXT_MIN * 0.36, { size: TEXT_MIN, color: sc.text });
           { const yes = state.account !== 'guest' && absolute % 3 === 0, cx = W - 24, cy = H - strip / 2;
-            g.beginPath(); g.arc(cx, cy, 11, 0, Math.PI * 2); g.strokeStyle = yes ? sc.check : sc.checkOff; g.lineWidth = 2.4; g.stroke();
+            g.beginPath(); g.arc(cx, cy, 11, 0, Math.PI * 2); g.strokeStyle = yes ? sc.check : sc.checkOff; g.lineWidth = strokeWidth(2.4); g.stroke();
             if (yes) { g.beginPath(); g.moveTo(cx - 6, cy); g.lineTo(cx - 1.5, cy + 5); g.lineTo(cx + 7, cy - 6); g.stroke(); } }
           g.restore();
         }, onSelect: () => nav.go('home-v2-preview', { id: p.id, from: 'home-v2', fromParams: { panel: library ? 'library' : 'home' } }) });
@@ -202,7 +212,7 @@ function workouts(ctx, narrow = false, library = false) {
     }
   }
   viewports.forEach((v, slot) => {
-    const title = part(kit, `v2-row-${slot}`, 800, 218 + slot * rowStep + (rowStep - 20) / 2, width, rowStep - 20, g => {
+    const title = part(kit, `v2-row-${slot}`, 800, 218 + dy + slot * rowStep + (rowStep - 20) / 2, width, rowStep - 20, g => {
       const r = (two ? homeV2State.firstRow : 0) + slot;
       text(g, library ? ['Saved workouts', 'Recently played', 'Your playlists'][r] : rows[r], firstLeft - (800 - width / 2), 36, { size: 34 });
     }, undefined, { kind: 'plate', noMat: true, depth: 1.75 });
@@ -216,7 +226,7 @@ function workouts(ctx, narrow = false, library = false) {
     vertical = scrollMotion(menu, homeV2State.firstRow, 1, n => { homeV2State.firstRow = n; }, () => { for (let r = 0; r < 3; r++) renderRow(r); updateSlots(); });
     workoutRowMotion = vertical;
     // Below the second visible row, TARGET_GAP apart and clear of its cards.
-    const y = 270 + rowStep + cardH + TARGET_GAP + TARGET_MIN / 2 + 3;
+    const y = 270 + dy + rowStep + cardH + TARGET_GAP + TARGET_MIN / 2 + 3;
     vertical.arrows = [chevron(ctx, 'v2-rows-up', 800 - 50, y, 'up', false, () => { if (!motions.some(m => m.busy)) vertical.move(-1); }),
       chevron(ctx, 'v2-rows-down', 800 + 50, y, 'down', false, () => { if (!motions.some(m => m.busy)) vertical.move(1); })];
     out.push(...vertical.arrows); vertical.paint();
@@ -225,25 +235,28 @@ function workouts(ctx, narrow = false, library = false) {
 }
 // Community scroll windows (also used by tools/shots.mjs): x = panel x - rowW/2, width rowW.
 export const COMMUNITY_VIEW = { friends: { top: 316, h: 358 }, activity: { top: 312, h: 420 }, arrowsY: 796 };
+/** The live clip windows for the current build (authored windows shifted onto the live band). */
+export const communityView = () => ({ friends: { top: COMMUNITY_VIEW.friends.top + dy, h: COMMUNITY_VIEW.friends.h }, activity: { top: COMMUNITY_VIEW.activity.top + dy, h: COMMUNITY_VIEW.activity.h }, arrowsY: COMMUNITY_VIEW.arrowsY + dy });
 function community(ctx, x = 1380, W = 360) {
   const { kit, nav } = ctx, rowW = W - INNER * 2, wide = rowW < 400;
-  const out = [part(kit, 'v2-community', x, 523, W, 650)];
+  const out = [part(kit, 'v2-community', x, bandMid(), W, BAND_H)];
+  const view = communityView();
   const tabW = (rowW - TARGET_GAP) / 2;
   for (const [i, tab] of ['friends', 'activity'].entries()) {
     const label = tab === 'friends' ? 'Friends' : 'Activity', on = homeV2State.community === tab;
     // Kit text-only tab (button tab=true) at the largest size <= H3 where "Activity" fits.
-    out.push(button(kit, `v2-community-${tab}`, x + (i ? 1 : -1) * (tabW + TARGET_GAP) / 2, 262, tabW, TARGET_MIN, label,
+    out.push(button(kit, `v2-community-${tab}`, x + (i ? 1 : -1) * (tabW + TARGET_GAP) / 2, 262 + dy, tabW, TARGET_MIN, label,
       () => { homeV2State.community = tab; nav.refresh(); }, on, true, { labelSize: fitSize('Activity', tabW - 18, H3) }));
   }
-  const arrowsY = COMMUNITY_VIEW.arrowsY;
+  const arrowsY = view.arrowsY;
   if (homeV2State.community === 'friends') {
     const friends = homeV2State.friends === 'empty' ? [] : people.map(p => ({ ...p, online: homeV2State.friends === 'offline' ? false : p.online })).sort((a, b) => Number(b.online) - Number(a.online) || a.ago - b.ago);
-    if (!friends.length) out.push(part(kit, 'v2-friends-empty', x, 450, rowW, 240, (g, PW) => {
+    if (!friends.length) out.push(part(kit, 'v2-friends-empty', x, 450 + dy, rowW, 240, (g, PW) => {
       wrapped(g, 'Find your workout crew', PW / 2, 80, PW - 20, wide ? 34 : H3);
       wrapped(g, 'Add friends to get started.', PW / 2, wide ? 180 : 150, PW - 20, 30, { color: palette.mutedText, weight: 400 });
     }, undefined, { kind: 'plate', noMat: true, depth: 1.75 }));
     // Three 114-tall rows: name + status keep 24px inside the row background; JOIN targets 47px apart.
-    const rowH = 114, pitch = 122, { top, h } = COMMUNITY_VIEW.friends, visible = 3, joinW = 84;
+    const rowH = 114, pitch = 122, { top, h } = view.friends, visible = 3, joinW = 84;
     const limit = Math.max(0, friends.length - visible);
     homeV2State.friendsOffset = Math.max(0, Math.min(limit, homeV2State.friendsOffset));
     const offset = homeV2State.friendsOffset, moving = [];
@@ -258,7 +271,7 @@ function community(ctx, x = 1380, W = 360) {
       const friend = part(kit, `v2-friend-${p.id}`, x, y, rowW, rowH, (g, RW, RH) => {
         rowBackground(g, RW, RH);
         const max = (p.online ? RW - INNER - joinW - 12 : RW - INNER) - 76;
-        avatar(g, p.name, 44, RH / 2, 20);
+        avatar(g, p.name, 44, RH / 2, Math.max(20, TEXT_MIN));
         text(g, clipped(g, p.name, max, 30), 76, 50, { size: 30 });
         const status = p.online ? p.activity : p.ago < 60 ? 'Just now' : p.ago < 1440 ? `${Math.floor(p.ago / 60)}h ago` : '1 day ago';
         text(g, clipped(g, status, max, TEXT_MIN), 76, 83, { size: TEXT_MIN, color: palette.mutedText });
@@ -268,7 +281,7 @@ function community(ctx, x = 1380, W = 360) {
       if (p.online) {
         const join = part(kit, `v2-join-${p.id}`, x + joinDX, y, joinW, TARGET_MIN, (g, JW, JH) => {
           rr(g, 1.5, (JH - 46) / 2, JW - 3, 46, 23); g.fillStyle = palette.rowFill; g.fill();
-          g.strokeStyle = palette.highlight; g.lineWidth = 3; g.stroke();
+          g.strokeStyle = palette.highlight; g.lineWidth = strokeWidth(3); g.stroke();
           text(g, 'JOIN', JW / 2, JH / 2 + 9, { size: TEXT_MIN, align: 'center', color: palette.highlight, max: JW - 14 });
         }, () => { homeV2State.joined = p.id; enter(nav, 'lobby'); }, { kind: 'plate', noMat: true, depth: 1.69 });
         out.push(join); moving.push({ place: movingPart(ctx, join, viewport), i, dx: joinDX });
@@ -280,7 +293,7 @@ function community(ctx, x = 1380, W = 360) {
   } else {
     // Wide (312 rows): one entry fills the window (art top-right, lead/title full width, reactions
     // at the foot). Narrow (552 rows): art left of the copy, two entries per page.
-    const { top, h } = COMMUNITY_VIEW.activity;
+    const { top, h } = view.activity;
     const entryH = wide ? h : 206, pitch = wide ? h + 14 : 214, visible = wide ? 1 : 2;
     const limit = Math.max(0, activity.length - visible);
     homeV2State.activityOffset = Math.max(0, Math.min(limit, homeV2State.activityOffset));
@@ -302,12 +315,12 @@ function community(ctx, x = 1380, W = 360) {
         const lead = event === 'New High Score' ? 'New High Score on' : event === 'Finished playlist' ? 'Finished' : event;
         const title = earned ? 'First Steps' : a.title;
         if (wide) {
-          avatar(g, a.name, 42, 48, 18); text(g, clipped(g, a.name, EW - INNER - TARGET_MIN - 12 - 70, 30), 70, 58, { size: 30 });
+          avatar(g, a.name, 42, 48, Math.max(18, TEXT_MIN)); text(g, clipped(g, a.name, EW - INNER - TARGET_MIN - 12 - 70, 30), 70, 58, { size: 30 });
           text(g, lead, INNER, 176, { size: TEXT_MIN, color: palette.mutedText, weight: 400, max: EW - INNER * 2 });
           wrapLines(g, title, EW - INNER * 2, { size: 30, weight: 700 }).slice(0, 2).forEach((line, n) =>
             text(g, line, INNER, 222 + n * 38, { size: 30, max: EW - INNER * 2 }));
         } else {
-          avatar(g, a.name, 141, 42, 18); text(g, clipped(g, a.name, EW - INNER - 169, 30), 169, 52, { size: 30 });
+          avatar(g, a.name, 141, 42, Math.max(18, TEXT_MIN)); text(g, clipped(g, a.name, EW - INNER - 169, 30), 169, 52, { size: 30 });
           text(g, lead, 123, 88, { size: TEXT_MIN, color: palette.mutedText, weight: 400, max: EW - INNER - 123 });
           text(g, clipped(g, title, EW - INNER - 123, TEXT_MIN), 123, 120, { size: TEXT_MIN });
         }
@@ -356,8 +369,8 @@ export function registerSettingsEntries(provider) { settingsProviders.add(provid
 function settings(ctx, narrow) {
   const { kit, nav, menu } = ctx;
   const width = narrow ? 600 : 760, inner = width - INNER * 2, cols = narrow ? 1 : 2;
-  const headY = 198 + INNER + TARGET_MIN / 2;
-  const out = [part(kit, 'v2-settings', 800, 523, width, 650, (g) => text(g, 'Settings', INNER, headY - 198 + 16, { size: H2 }))];
+  const headY = BAND_TOP + INNER + TARGET_MIN / 2;
+  const out = [part(kit, 'v2-settings', 800, bandMid(), width, BAND_H, (g) => text(g, 'Settings', INNER, headY - BAND_TOP + 16, { size: H2 }))];
   const open = route => { homeV2State.panel = 'settings'; nav.go(route, { from: 'home-v2', fromParams: { panel: 'settings' } }); };
   const entries = [
     ...[...settingsProviders].flatMap(provider => provider(ctx) ?? []),
@@ -376,7 +389,9 @@ function settings(ctx, narrow) {
     ['form', 'Form & Record', () => nav.go('next-form', { from: 'home-v2', fromParams: { panel: 'settings' } })],
     ['ghosts', 'Ghosts', () => nav.go('next-ghosts', { from: 'home-v2', fromParams: { panel: 'settings' } })],
   ];
-  const cell = (inner - TARGET_GAP * (cols - 1)) / cols, pitch = TARGET_MIN + TARGET_GAP, visible = 5;
+  const cell = (inner - TARGET_GAP * (cols - 1)) / cols, pitch = TARGET_MIN + TARGET_GAP;
+  // As many whole rows as the live band holds below the header (5 on the 650 band; more in VR's taller centre).
+  const visible = Math.max(1, Math.floor((BAND_TOP + BAND_H - INNER - (headY + TARGET_MIN / 2 + TARGET_GAP) + TARGET_GAP) / pitch));
   const top = headY + TARGET_MIN / 2 + TARGET_GAP, rowsN = Math.ceil(entries.length / cols);
   const limit = Math.max(0, rowsN - visible);
   homeV2State.settingsOffset = Math.max(0, Math.min(limit, homeV2State.settingsOffset ?? 0));
@@ -398,9 +413,10 @@ function settings(ctx, narrow) {
   return out;
 }
 const modeIcon = menu => menu.xr.active ? 'exitvr' : state.input === 'vr' ? 'headset' : 'fullscreen';
-// Bottom navigation (Derrick Dec 6 00:30, minimums 00:40; comparison 08:46): the kit's measured
-// footer (NAV_OPTIONS a/b, 40px labels, More modal). Wide uses the approved 960 bar for both options;
-// phones omit width so the kit adapts (labels step down to 25, never below). Demo → Navigation sets navOption.
+// Bottom navigation (Derrick Dec 6 00:30; comparison 08:46; Quest 3 review Dec 7 12:22 item 16): the kit's
+// measured footer shows all seven sections (Home · Search · Library · Settings · Create · Recordings · Lobby)
+// with no More menu whenever they fit at the profile's H3 label; More is only the kit's overflow fallback
+// (phones). Wide asks for the approved 960 bar (VR uses its larger centre width). Demo → Navigation sets the order.
 export { NAV_OPTIONS };
 /** The current option's More contents (exported for E2E/shots). */
 export const navMore = () => (NAV_OPTIONS[homeV2State.navOption] ?? NAV_OPTIONS.a).more;
@@ -427,7 +443,7 @@ export function buildHomeV2Bars(ctx) {
   ];
   const narrow = isNarrow(menu);
   // Kit header (24px-inset account metrics, 360 two-line utility tip) and measured footer + More modal.
-  return kitBars(ctx, { account, utilities, navOption: homeV2State.navOption, labelSize: H3,
+  return kitBars(ctx, { account, utilities, navOption: homeV2State.navOption,
     ...(narrow ? {} : { width: 960 }), selected: homeV2State.panel, onSelect: key => {
       if (key === 'create' || key === 'recordings') { homeV2State.panel = key; nav.go(`home-v2-${key}`, { panel: key }); }
       else enter(nav, key);
@@ -447,6 +463,7 @@ function build(ctx) {
   // Standalone (non-shell) use builds the shared bars with the body; the shell keeps them persistent.
   const bars = ctx.sharedBars ? [] : buildHomeV2Bars(ctx);
   const out = bars.filter(it => !it.key?.startsWith('v2-nav-'));
+  bandFor(narrow && homeV2State.narrow === 'tabs' && panel === 'home');
   if (narrow && homeV2State.narrow === 'tabs' && panel === 'home') {
     // Common mobile panel switcher (v2-common): keys v2-tabs-bg / v2-tab-<key>.
     out.push(...panelSwitcher(ctx, { id: 'v2', selected: homeV2State.tab,
@@ -460,7 +477,7 @@ function build(ctx) {
   else if (panel === 'library') out.push(...workouts(ctx, narrow, true));
   else if (panel === 'settings') out.push(...settings(ctx, narrow));
   else if (panel === 'search') out.push(...buildSearchV2(ctx, narrow));
-  else out.push(...buildComingSoon({ ...ctx, title: 'Lobby', name: `v2-${panel}`, x: 800, y: 523, w: narrow ? 600 : 760, h: 650, showBack: false, from: 'home-v2' }));
+  else out.push(...buildComingSoon({ ...ctx, title: 'Lobby', name: `v2-${panel}`, x: 800, y: bandMid(), w: narrow ? 600 : 760, h: BAND_H, showBack: false, from: 'home-v2' }));
   out.push(...bars.filter(it => it.key?.startsWith('v2-nav-')));
   return out;
 }

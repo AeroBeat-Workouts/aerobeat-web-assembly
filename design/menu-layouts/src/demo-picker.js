@@ -17,7 +17,7 @@ export function registerDemoStates(screen, provider) {
   return () => providers.get(screen)?.delete(provider);
 }
 
-export function createDemoPicker({ kit, menu, nav, state, button, getInstant, setInstant, setAccount = account => { state.account = account; } }) {
+export function createDemoPicker({ kit, menu, nav, state, button, getWebcamHold, setWebcamHold, setAccount = account => { state.account = account; } }) {
   let parts = [], muted = [], page = 0, vrButton = null, current = null;
   const text = value => typeof value === 'function' ? value() : value;
   function close() {
@@ -39,8 +39,9 @@ export function createDemoPicker({ kit, menu, nav, state, button, getInstant, se
         onSelect: () => { setAccount(account); state.chrome?.rebuild(); nav.refresh(); } })),
       { name: 'account-admin', group: 'Athlete', label: `Admin${state.admin ? ' · on' : ' · off'}`,
         onSelect: () => { state.admin = !state.admin; nav.refresh(); } },
-      { name: 'interaction', group: 'Interaction', label: menu.xr.active ? 'VR · tracked input' : `Selection · ${getInstant() ? 'Instant tap' : 'Hold'}`,
-        onSelect: () => { if (!menu.xr.active) setInstant(!getInstant()); } },
+      // Mouse, touch and VR always select on a click. This only lets the mouse stand in for webcam wrists.
+      { name: 'interaction', group: 'Interaction', label: menu.xr.active ? 'VR · tracked input' : `Selection · ${getWebcamHold() ? 'Webcam hold (mouse as wrists)' : 'Click'}`,
+        onSelect: () => { if (!menu.xr.active) setWebcamHold(!getWebcamHold()); } },
       ...actions.values(),
     ];
     const pageSize = 8, pages = Math.max(1, Math.ceil(choices.length / pageSize));
@@ -72,7 +73,9 @@ export function createDemoPicker({ kit, menu, nav, state, button, getInstant, se
     if (vrButton) kit.remove(vrButton);
     vrButton = null;
     if (menu.xr.active) {
-      vrButton = kit.add({ kind: 'pill', name: 'demo-open', label: 'Demo', x: 150, y: 60, w: 200, h: 64, keep: true, onSelect: () => open() });
+      // In the VR frame's left margin beside the header bar (kit.layout), never over the centre panel or bars.
+      const L = kit.layout, w = 200, x = Math.min(L.left + 24 + w / 2, L.centre.left - 24 - w / 2);
+      vrButton = kit.add({ kind: 'pill', name: 'demo-open', label: 'Demo', x, y: L.headerY, w, h: 64, keep: true, onSelect: () => open() });
       kit.reveal([vrButton], { delay: 0 });
     }
   }

@@ -1,8 +1,8 @@
 // Signup: "Where do you live?" between Birthday and Multiplayer Options.
 // Review-local only: the choice is kept in page state; no location or account service is called.
 // The default comes from the device locale (Intl), never from a location permission.
-import { T, glyph, rr, wrapLines, scrollFadeMask, palette, buildOnboarding, onboardingPanel, onboardingGeometry, homeV2Chevron, disableTarget as setDisabled,
-  FONT, TEXT_MIN, BODY, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
+import { T, glyph, rr, wrapLines, scrollFadeMask, palette, buildOnboarding, onboardingPanel, homeV2Chevron, disableTarget as setDisabled,
+  FONT, strokeWidth } from '@aerobeat/web-ui/menu-kit';
 import { state } from './data.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
 import { kaiConsentAge, needsParentConsent } from './kai-mock.js';
@@ -62,14 +62,50 @@ export const COUNTRIES = [
   ['EH', 'Western Sahara'], ['YE', 'Yemen'], ['ZM', 'Zambia'], ['ZW', 'Zimbabwe'],
 ].map(([code, name]) => ({ code, name })).sort((a, b) => a.name.localeCompare(b.name, 'en'));
 
+/** Acronyms, former names and everyday names people type (Derrick Quest 3 review Dec 7 12:22). Each
+ * country's ISO code also matches exactly (e.g. "de", "jp"), so it is not repeated here. */
+export const ALIASES = {
+  US: ['usa', 'america', 'united states of america', 'the states'],
+  GB: ['uk', 'britain', 'great britain', 'england', 'scotland', 'wales', 'northern ireland'],
+  AE: ['uae', 'emirates'],
+  NZ: ['aotearoa'],
+  CD: ['drc', 'dr congo', 'democratic republic of the congo', 'congo kinshasa'],
+  CG: ['republic of the congo', 'congo brazzaville'],
+  KR: ['korea', 'rok', 'republic of korea'],
+  KP: ['dprk'],
+  SA: ['ksa'],
+  NL: ['holland'],
+  CZ: ['czech republic'],
+  CI: ['ivory coast'],
+  TR: ['turkey'],
+  MM: ['burma'],
+  SZ: ['swaziland'],
+  MK: ['macedonia'],
+  CV: ['cape verde'],
+  TL: ['east timor'],
+  VA: ['holy see', 'vatican'],
+  BA: ['bih'],
+  PG: ['png'],
+  RU: ['russian federation'],
+  CN: ['prc'],
+  DO: ['dominican rep'],
+};
 const fold = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-/** Names starting with the query first, then names containing it; both stay alphabetical. */
+/** Alias form: also drops dots and hyphens and squeezes spaces ("U.S.A." → "usa", "Congo-Kinshasa"). */
+const foldAlias = s => fold(s).replace(/\./g, '').replace(/[-\s]+/g, ' ').trim();
+const ALIAS_INDEX = COUNTRIES.map(c => ({ c, aliases: [c.code.toLowerCase(), ...(ALIASES[c.code] ?? []).map(foldAlias)] }));
+/** An exact acronym/alias/ISO code first ("usa", "uk", "uae", "korea"), then names starting with the
+ * query, then aliases starting with it (3+ letters, e.g. "brit"), then names containing it. */
 export function countryMatches(query = '') {
-  const q = fold(query.trim());
+  const q = fold(query.trim()), qa = foldAlias(query);
   if (!q) return COUNTRIES;
-  const starts = [], contains = [];
-  for (const c of COUNTRIES) { const n = fold(c.name); if (n.startsWith(q)) starts.push(c); else if (n.includes(q)) contains.push(c); }
-  return [...starts, ...contains];
+  const seen = new Set(), out = [];
+  const take = c => { if (!seen.has(c.code)) { seen.add(c.code); out.push(c); } };
+  for (const { c, aliases } of ALIAS_INDEX) if (aliases.includes(qa)) take(c);
+  for (const c of COUNTRIES) if (fold(c.name).startsWith(q)) take(c);
+  if (qa.length >= 3) for (const { c, aliases } of ALIAS_INDEX) if (aliases.some(a => a.startsWith(qa))) take(c);
+  for (const c of COUNTRIES) if (fold(c.name).includes(q)) take(c);
+  return out;
 }
 /** Device-locale region (e.g. en-US → US); United States when unknown. */
 export function localeCountry() {
@@ -115,18 +151,23 @@ export function countryNext(params) {
 }
 
 // ---- Layout: onboarding shell (step 'country'), everything inside the one centre panel ----
-// Centre panel 760x650 (600 narrow) at y523: title, then the field and four TARGET_MIN rows with
-// the up/down chevrons in a column to their right. Every control keeps at least 24px from the
-// coloured fill and TARGET_GAP from its neighbours; Back/Next live in the shell bar.
-const PANEL_Y = 523, PANEL_H = 650, TOP = PANEL_Y - PANEL_H / 2;
-const ROW_H = TARGET_MIN, PITCH = TARGET_MIN + TARGET_GAP, VISIBLE = 4;
-const FIELD_Y = TOP + 90 + ROW_H / 2, ROW_TOP = FIELD_Y + ROW_H / 2 + TARGET_GAP;
+// The kit's live centre panel (kit.layout.centre; VR is larger) holds the title, the search field and
+// up to four TARGET_MIN rows with the up/down chevrons in a column to their right, at the profile's tokens
+// (kit.metrics). Every control keeps 24px from the coloured fill and TARGET_GAP from its neighbours;
+// Back/Next live in the shell bar. VR typing: the kit keyboard replaces the rows; requestQuery's default
+// bounds are the common centre panel, so it never leaves it.
 let measureG = null;
 /** Row label: one line at BODY/30 when it fits, else up to two TEXT_MIN lines. */
-function rowLines(name, room) {
+function rowLines(name, room, { BODY, TEXT_MIN }) {
   const g = (measureG ??= document.createElement('canvas').getContext('2d'));
-  for (const size of [BODY, 30]) { g.font = `700 ${size}px ${FONT}`; if (g.measureText(name).width <= room) return { size, lines: [name] }; }
+  for (const size of [BODY, Math.max(TEXT_MIN, Math.round(BODY * 0.8))]) { g.font = `700 ${size}px ${FONT}`; if (g.measureText(name).width <= room) return { size, lines: [name] }; }
   return { size: TEXT_MIN, lines: wrapLines(g, name, room, { size: TEXT_MIN, weight: 700 }).slice(0, 2) };
+}
+/** Centre-panel geometry for the Country step (design px), from the kit's live centre and tokens. */
+export function countryLayout(kit) {
+  const c = kit.layout.centre, m = kit.metrics;
+  const rowH = m.TARGET_MIN, fieldY = c.top + 90 + rowH / 2, rowTop = fieldY + rowH / 2 + m.TARGET_GAP;
+  return { m, top: c.top, bottom: c.bottom, inner: c.w - 48, rowH, pitch: rowH + m.TARGET_GAP, fieldY, rowTop };
 }
 
 const plate = (kit, name, x, y, w, h, draw, onSelect, extra = {}) =>
@@ -140,8 +181,10 @@ function stopTyping() { cancel?.(); cancel = null; typingField = null; }
 export function country(ctx) {
   const { kit, nav, menu, params, textEntry } = ctx;
   const vr = Boolean(menu.xr.active), keys = vr && params.typing;
-  const INNER = onboardingGeometry(menu).w - 48, ROW_W = INNER - TARGET_MIN - TARGET_GAP, ROW_X = 800 - INNER / 2 + ROW_W / 2;
-  const CHEV_X = 800 + INNER / 2 - TARGET_MIN / 2;
+  const L = countryLayout(kit), { m, inner: INNER, rowH: ROW_H, pitch: PITCH, fieldY: FIELD_Y, rowTop: ROW_TOP } = L;
+  const VISIBLE = Math.max(1, Math.min(4, Math.floor((L.bottom - 24 - ROW_TOP + m.TARGET_GAP) / PITCH)));
+  const ROW_W = INNER - m.TARGET_MIN - m.TARGET_GAP, ROW_X = 800 - INNER / 2 + ROW_W / 2;
+  const CHEV_X = 800 + INNER / 2 - m.TARGET_MIN / 2;
   stopTyping();
   params.query ??= '';
   params.code ??= initialCountryCode();
@@ -157,9 +200,9 @@ export function country(ctx) {
   const field = plate(kit, 'country-field', 800, FIELD_Y, INNER, ROW_H, (g, W, H, it) => {
     const focused = keys || (Boolean(cancel) && typingField === it);
     rr(g, 1, 1, W - 2, H - 2, 16); g.fillStyle = palette.rowFill; g.fill();
-    g.strokeStyle = focused ? palette.highlight : palette.mutedText; g.lineWidth = 2; g.stroke();
+    g.strokeStyle = focused ? palette.highlight : palette.mutedText; g.lineWidth = strokeWidth(2); g.stroke();
     glyph(g, 'search', 34, H / 2, 11, palette.mutedText);
-    const q = params.query, size = q ? BODY : 30;
+    const q = params.query, size = q ? m.BODY : Math.max(m.TEXT_MIN, Math.round(m.BODY * 0.8));
     const w = T(g, q || 'Search countries', 62, H / 2 + size * 0.36, { size, weight: q ? 700 : 400, color: q ? palette.text : palette.mutedText, max: W - 86 });
     if (focused) { g.fillStyle = palette.highlight; g.fillRect(62 + (q ? w : 0) + 3, H / 2 - 16, 3, 32); }
   }, () => {
@@ -191,10 +234,10 @@ export function country(ctx) {
         const c = shown[i]; if (!c) return;
         const on = c.code === params.code;
         if (on) { rr(g, 1, 1, W - 2, H - 2, 16); g.fillStyle = palette.selectedFill; g.fill(); }
-        rr(g, 1, 1, W - 2, H - 2, 16); g.strokeStyle = on ? palette.highlight : palette.disabled; g.lineWidth = 2; g.stroke();
+        rr(g, 1, 1, W - 2, H - 2, 16); g.strokeStyle = on ? palette.highlight : palette.disabled; g.lineWidth = strokeWidth(2); g.stroke();
         g.beginPath(); g.arc(36, H / 2, 12, 0, Math.PI * 2); g.strokeStyle = on ? palette.highlight : palette.text; g.stroke();
         if (on) { g.beginPath(); g.arc(36, H / 2, 6, 0, Math.PI * 2); g.fillStyle = palette.highlight; g.fill(); }
-        const { size, lines } = rowLines(c.name, W - 66 - 20);
+        const { size, lines } = rowLines(c.name, W - 66 - 20, m);
         const y0 = H / 2 + size * 0.36 - (lines.length - 1) * (size + 3) / 2;
         lines.forEach((line, k) => T(g, line, 66, y0 + k * (size + 3), { size, color: palette.text, max: W - 66 - 16 }));
         // Edge fades say the list continues beyond the visible rows.
@@ -208,7 +251,7 @@ export function country(ctx) {
       rows.push(row);
     }
     empty = plate(kit, 'country-empty', ROW_X, ROW_TOP + 60, ROW_W, 60, (g, W) =>
-      T(g, 'No countries found', W / 2, 40, { size: 30, color: palette.mutedText, align: 'center', max: W }));
+      T(g, 'No countries found', W / 2, 40, { size: Math.max(m.TEXT_MIN, Math.round(m.BODY * 0.8)), color: palette.mutedText, align: 'center', max: W }));
     const page = VISIBLE - 1;
     arrows.push(homeV2Chevron({ kit, menu }, 'country-up', CHEV_X, ROW_TOP + ROW_H / 2, 'up', true, () => scroll(-page)),
       homeV2Chevron({ kit, menu }, 'country-down', CHEV_X, ROW_TOP + ROW_H / 2 + (VISIBLE - 1) * PITCH, 'down', true, () => scroll(page)));

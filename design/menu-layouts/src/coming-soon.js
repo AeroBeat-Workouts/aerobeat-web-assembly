@@ -1,10 +1,11 @@
-import { C, T, rr, part, palette, BODY, H2 } from '@aerobeat/web-ui/menu-kit';
+import { C, T, rr, part, palette, strokeWidth } from '@aerobeat/web-ui/menu-kit';
+import { BODY, H2 } from './tokens.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
 
 /** Construction hat only: no character or additional scene content. */
 function constructionHat(g, cx, cy, size) {
   g.save(); g.translate(cx, cy); g.scale(size / 100, size / 100);
-  g.fillStyle = C.sun; g.strokeStyle = C.ink; g.lineWidth = 3;
+  g.fillStyle = C.sun; g.strokeStyle = C.ink; g.lineWidth = strokeWidth(3);
   g.lineJoin = 'round'; g.lineCap = 'round';
   g.beginPath(); g.moveTo(-42, 18); g.lineTo(-42, 7);
   g.bezierCurveTo(-42, -18, -25, -36, 0, -36);

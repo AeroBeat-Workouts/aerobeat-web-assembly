@@ -7,14 +7,14 @@
 // combo top right, 5 level dots. Derrick's menu review (2026-12-02): one large "Pause workout"
 // button under the panel (everything else lives in the pause panel), "Exit workout" instead of
 // "Quit playlist", and an interstitial between songs (Up next, progress, stats, a 10 s countdown).
-import { C, SOFT, T, glyph, coverDisc, hairline, sunPill, rr, makeCanvas, wrapLines,
-  FONT, palette, fillPanel, part, text, onboardingButton, setOnboardingEnabled, homeV2Chevron, disableTarget,
-  progressBar, buttonRow, fitText, drawTransitionSign,
-  TEXT_MIN, BODY, H2, TARGET_MIN } from '@aerobeat/web-ui/menu-kit';
+import { C, SOFT, T, glyph, coverDisc, hairline, sunPill, rr, makeCanvas, wrapLines, FONT, palette, fillPanel, part,
+  text, onboardingButton, setOnboardingEnabled, homeV2Chevron, disableTarget, progressBar, buttonRow, fitText,
+  drawTransitionSign, strokeWidth } from '@aerobeat/web-ui/menu-kit';
+import { TEXT_MIN, BODY, H2, TARGET_MIN, onTokens } from './tokens.js';
 import { state, signedIn, isPaid, FRIENDS, PLAYLISTS } from './data.js';
 import { cover } from './data.js';
 import { demoAction, registerDemoStates } from './demo-picker.js';
-import { mockCalibrationPanel } from './mock-calibration.js';
+import { mockCalibrationPanel, CALIBRATION_VR_COPY } from './mock-calibration.js';
 
 // Home v2 review (0.1.4, Derrick 21:37/21:43): HUD, Pause and Between/loading use the common panel kit.
 const V2 = location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2';
@@ -47,7 +47,7 @@ function noteCanvas(color, dir, boxing) {
     rr(g, 14, 14, 100, 100, 22); g.fillStyle = '#FFFFFF'; g.fill();
     rr(g, 21, 21, 86, 86, 18); g.fillStyle = color; g.fill();
     g.save(); g.translate(64, 64); g.rotate({ down: 0, up: Math.PI, left: Math.PI / 2, right: -Math.PI / 2 }[dir]);
-    g.beginPath(); g.moveTo(-26, -8); g.lineTo(0, 22); g.lineTo(26, -8); g.lineWidth = 13; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#FFFFFF'; g.stroke();
+    g.beginPath(); g.moveTo(-26, -8); g.lineTo(0, 22); g.lineTo(26, -8); g.lineWidth = strokeWidth(13); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#FFFFFF'; g.stroke();
     g.restore();
   }, 1);
 }
@@ -123,21 +123,21 @@ function songRows(g, W, y0, songs, cur, progress, { rows = 4, big = true } = {})
   for (let i = start; i < Math.min(songs.length, start + rows); i++) {
     const s = songs[i];
     if (i === cur && big) {
-      rr(g, 18, y, W - 36, 128, 18); g.fillStyle = 'rgba(46,201,207,0.12)'; g.fill(); g.lineWidth = 2; g.strokeStyle = C.lagoon; g.stroke();
+      rr(g, 18, y, W - 36, 128, 18); g.fillStyle = 'rgba(46,201,207,0.12)'; g.fill(); g.lineWidth = strokeWidth(2); g.strokeStyle = C.lagoon; g.stroke();
       coverDisc(g, cover(s.cover), 58, y + 36, 24);
       T(g, s.title, 94, y + 32, { size: 21, max: 300 }); T(g, s.artist, 94, y + 54, { size: 14, weight: 400, max: 300 });
       const tx = 32, tw = W - 64, ty = y + 72, th = 12, fx = tx + tw * progress;
-      rr(g, tx, ty, tw, th, th / 2); g.fillStyle = 'rgba(11,69,102,0.08)'; g.fill(); g.lineWidth = 1.2; g.strokeStyle = 'rgba(11,69,102,0.45)'; g.stroke();
+      rr(g, tx, ty, tw, th, th / 2); g.fillStyle = 'rgba(11,69,102,0.08)'; g.fill(); g.lineWidth = strokeWidth(1.2); g.strokeStyle = 'rgba(11,69,102,0.45)'; g.stroke();
       const fg = g.createLinearGradient(0, ty, 0, ty + th); fg.addColorStop(0, '#FFF1C4'); fg.addColorStop(0.45, C.sun); fg.addColorStop(1, '#F2B640');
       rr(g, tx + 1.5, ty + 1.5, Math.max(4, fx - tx - 1.5), th - 3, (th - 3) / 2); g.fillStyle = fg; g.fill();
-      g.beginPath(); g.arc(fx, ty + th / 2, 9, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.4; g.strokeStyle = C.ink; g.stroke();
+      g.beginPath(); g.arc(fx, ty + th / 2, 9, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = strokeWidth(1.4); g.strokeStyle = C.ink; g.stroke();
       T(g, 'Level', 32, y + 112, { size: 15, weight: 400 });
-      for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(92 + k * 26, y + 107, 9, 0, 7); if (k < run.level) { g.fillStyle = C.sun; g.fill(); } g.lineWidth = 1.3; g.strokeStyle = 'rgba(11,69,102,0.6)'; g.stroke(); }
+      for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(92 + k * 26, y + 107, 9, 0, 7); if (k < run.level) { g.fillStyle = C.sun; g.fill(); } g.lineWidth = strokeWidth(1.3); g.strokeStyle = 'rgba(11,69,102,0.6)'; g.stroke(); }
       T(g, `${fmt(s.sec * progress)} / ${s.length}`, W - 32, y + 112, { size: 15, weight: 400, align: 'right' });
       y += 136;
     } else {
       const done = i < cur;
-      if (done) { g.save(); g.strokeStyle = C.lagoon; g.lineWidth = 2.2; g.beginPath(); g.arc(40, y + 22, 10, 0, 7); g.stroke(); g.restore(); glyph(g, 'check', 40, y + 22, 6); }
+      if (done) { g.save(); g.strokeStyle = C.lagoon; g.lineWidth = strokeWidth(2.2); g.beginPath(); g.arc(40, y + 22, 10, 0, 7); g.stroke(); g.restore(); glyph(g, 'check', 40, y + 22, 6); }
       else T(g, String(i + 1), 40, y + 28, { size: 16, color: SOFT, align: 'center' });
       coverDisc(g, cover(s.cover), 74, y + 22, 15);
       T(g, s.title, 100, y + 21, { size: 18, color: done ? SOFT : C.ink, max: 250 }); T(g, s.artist, 100, y + 38, { size: 13, weight: 400, color: SOFT, max: 250 });
@@ -202,7 +202,7 @@ function buildPaused({ kit, nav, menu, params }) {
     const tx = 40, tw = W - 80, ty = 160;
     rr(g, tx, ty, tw, 14, 7); g.fillStyle = 'rgba(11,69,102,0.10)'; g.fill();
     rr(g, tx + 1.5, ty + 1.5, Math.max(4, tw * songProgress()), 11, 5.5); g.fillStyle = C.sun; g.fill();
-    g.beginPath(); g.arc(tx + tw * songProgress(), ty + 7, 9, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.4; g.strokeStyle = C.ink; g.stroke();
+    g.beginPath(); g.arc(tx + tw * songProgress(), ty + 7, 9, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = strokeWidth(1.4); g.strokeStyle = C.ink; g.stroke();
     T(g, `Song ${run.song + 1} of ${songs.length}`, 30, ROW_Y0 - 12, { size: 15, weight: 400, color: SOFT, max: 300 });
   } }));
   // seek and rewind sit in the current song's area, under its timeline
@@ -297,7 +297,7 @@ function buildBetween({ kit, nav }) {
     // countdown: a big number on a sun pill, with a band of sunlight round it
     const cx = W - 104, cy = 96, r = 64, k = b.left / BETWEEN_S;
     g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fillStyle = b.paused ? '#EEF2F4' : C.sun; g.fill();
-    g.lineWidth = 8; g.strokeStyle = 'rgba(11,69,102,0.12)'; g.beginPath(); g.arc(cx, cy, r - 4, 0, 7); g.stroke();
+    g.lineWidth = strokeWidth(8); g.strokeStyle = 'rgba(11,69,102,0.12)'; g.beginPath(); g.arc(cx, cy, r - 4, 0, 7); g.stroke();
     g.strokeStyle = C.lagoon; g.lineCap = 'round'; g.beginPath(); g.arc(cx, cy, r - 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); g.stroke(); g.lineCap = 'butt';
     T(g, String(Math.ceil(b.left)), cx, cy + 22, { size: 60, align: 'center', max: r * 1.6 });
     T(g, b.paused ? 'Paused' : 'Starts in', cx, cy + r + 24, { size: 15, weight: 400, align: 'center', color: SOFT, max: 2 * r + 30 });
@@ -309,7 +309,7 @@ function buildBetween({ kit, nav }) {
     for (let i = 0; i < n; i++) {
       g.beginPath(); g.arc(40 + i * dx, 256, i === run.song ? 8 : 6, 0, 7);
       g.fillStyle = i < run.song ? C.lagoon : i === run.song ? C.sun : 'rgba(11,69,102,0.12)'; g.fill();
-      if (i === run.song) { g.lineWidth = 1.4; g.strokeStyle = C.ink; g.stroke(); }
+      if (i === run.song) { g.lineWidth = strokeWidth(1.4); g.strokeStyle = C.ink; g.stroke(); }
     }
     // stats for the song just finished: the chosen mock option
     hairline(g, 26, 284, W - 52);
@@ -319,7 +319,7 @@ function buildBetween({ kit, nav }) {
     opt.rows(b).forEach(([k, v], i) => {
       const cx2 = 32 + i * ((W - 64) / 3);
       T(g, k, cx2, 352, { size: 15, weight: 400, color: SOFT, max: (W - 64) / 3 - 16 });
-      if (v === null) for (let d = 0; d < 5; d++) { g.beginPath(); g.arc(cx2 + 10 + d * 26, 386, 9, 0, 7); if (d < b.last.level) { g.fillStyle = C.sun; g.fill(); } g.lineWidth = 1.3; g.strokeStyle = 'rgba(11,69,102,0.6)'; g.stroke(); }
+      if (v === null) for (let d = 0; d < 5; d++) { g.beginPath(); g.arc(cx2 + 10 + d * 26, 386, 9, 0, 7); if (d < b.last.level) { g.fillStyle = C.sun; g.fill(); } g.lineWidth = strokeWidth(1.3); g.strokeStyle = 'rgba(11,69,102,0.6)'; g.stroke(); }
       else T(g, v, cx2, 398, { size: 34, max: (W - 64) / 3 - 16 });
     });
   } });
@@ -415,7 +415,7 @@ function buildPlayingV2({ kit, nav }) {
     const label = it.feedbackLabel ?? '';
     const color = label === 'Miss' ? palette.mutedText : label === 'Good' ? palette.text : palette.highlight;
     g.save(); g.font = `800 ${84}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-    g.lineJoin = 'round'; g.lineWidth = 12; g.strokeStyle = palette.panelFill; g.strokeText(label, W / 2, H / 2 + 30); g.restore();
+    g.lineJoin = 'round'; g.lineWidth = strokeWidth(12); g.strokeStyle = palette.panelFill; g.strokeText(label, W / 2, H / 2 + 30); g.restore();
     T(g, label, W / 2, H / 2 + 30, { size: 84, weight: 800, align: 'center', color, max: W - 24 });
   }, undefined, { noMat: true, kind: 'plate', depth: depthAtZ(kit.ctx, FB.x, FB.y, FB.z), order: 21, hudPlate: true, hidden: true });
   feedback.feedbackLabel = '';
@@ -434,7 +434,7 @@ function buildPlayingV2({ kit, nav }) {
     rr(g, 24, 156, W - 48, 10, 5); g.fillStyle = palette.progressTrack; g.fill();
     rr(g, 24, 156, Math.max(10, (W - 48) * k), 10, 5); g.fillStyle = palette.highlight; g.fill();
     const levelW = text(g, 'Level', 24, 208, { size: TEXT_MIN, weight: 400, color: ink.muted() });
-    for (let d = 0; d < 5; d++) { g.beginPath(); g.arc(24 + levelW + 24 + d * 28, 199, 9, 0, 7); if (d < run.level) { g.fillStyle = palette.highlight; g.fill(); } g.lineWidth = 1.5; g.strokeStyle = palette.disabled; g.stroke(); }
+    for (let d = 0; d < 5; d++) { g.beginPath(); g.arc(24 + levelW + 24 + d * 28, 199, 9, 0, 7); if (d < run.level) { g.fillStyle = palette.highlight; g.fill(); } g.lineWidth = strokeWidth(1.5); g.strokeStyle = palette.disabled; g.stroke(); }
     text(g, `${fmt(s.sec * k)} / ${s.length}`, W - 24, 208, { size: TEXT_MIN, weight: 400, align: 'right', color: ink.muted(), max: 170 });
     text(g, next ? `Next: ${next.title}` : 'Last song', 24, 250, { size: TEXT_MIN, weight: 400, color: ink.muted(), max: W - 48 });
   }, undefined, { depth: 1.6 });
@@ -469,7 +469,8 @@ function buildPlayingV2({ kit, nav }) {
 // text uses the kit tokens (titles 45, body 38, secondary 30, minimum 25).
 const CENTRE = { x: 800, y: 523, w: 900, h: 650, top: 198, inner: 25 };
 const cellW = (CENTRE.w - CENTRE.inner * 3) / 2, colX = (i) => CENTRE.x + (i ? 1 : -1) * (cellW + CENTRE.inner) / 2;
-const ROW_H = TARGET_MIN, PAD = CENTRE.inner + 20, SMALL = 30;   // PAD: text inset inside row fills
+const PAD = CENTRE.inner + 20, SMALL = 30;   // PAD: text inset inside row fills
+let ROW_H; onTokens(() => { ROW_H = TARGET_MIN; }); // live profile target (src/tokens.js)
 /** Panel-local y (0 = panel top) → design-frame y. */
 const atY = (py) => CENTRE.top + py;
 /** Largest of `sizes` at which `s` fits in `max` (falls back to the last, never below TEXT_MIN). */
@@ -555,10 +556,11 @@ function buildPausedV2({ kit, nav, menu }) {
 function buildPauseCalibration(ctx) {
   const { nav } = ctx, owner = nav.params;
   const here = () => nav.current === 'pause-calibration' && nav.params === owner;
-  const subtitle = state.input === 'vr' ? 'Hold your arms out to the sides with your controllers.' : 'Keep your head, shoulders and playing arms in view.';
-  return mockCalibrationPanel(ctx, { name: 'pause-calibrate-panel', title: 'Recalibrate', subtitle,
+  const subtitle = state.input === 'vr' ? CALIBRATION_VR_COPY : 'Keep your head, shoulders and playing arms in view.';
+  const calibration = mockCalibrationPanel(ctx, { name: 'pause-calibrate-panel', title: 'Recalibrate', subtitle,
     onLock: () => { if (here()) state.calibrated = true; },
-    onCelebrated: () => { if (here()) setTimeout(() => { if (here()) nav.go('pause', {}, {}); }, 1000); } }).parts;
+    onCelebrated: () => { if (here()) setTimeout(() => { if (here() && calibration.ring.done) nav.go('pause', {}, {}); }, 1000); } });
+  return calibration.parts;
 }
 
 // Between / loading the next song: next title, a progress bar with percentage that fills over a few
@@ -588,7 +590,7 @@ function buildBetweenV2({ kit, nav }) {
       opt.rows(b).forEach(([k, v], i) => {
         const x = PAD + i * colW;
         text(g, k, x, y0 + 74, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: colW - 16 });
-        if (v === null) for (let d = 0; d < 5; d++) { g.beginPath(); g.arc(x + 12 + d * 30, y0 + 104, 10, 0, 7); if (d < last.level) { g.fillStyle = palette.highlight; g.fill(); } g.lineWidth = 2; g.strokeStyle = palette.disabled; g.stroke(); }
+        if (v === null) for (let d = 0; d < 5; d++) { g.beginPath(); g.arc(x + 12 + d * 30, y0 + 104, 10, 0, 7); if (d < last.level) { g.fillStyle = palette.highlight; g.fill(); } g.lineWidth = strokeWidth(2); g.strokeStyle = palette.disabled; g.stroke(); }
         else text(g, v, x, y0 + 116, { size: BODY, max: colW - 16 });
       });
     }

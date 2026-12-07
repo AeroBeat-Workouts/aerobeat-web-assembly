@@ -2,8 +2,9 @@
 // Shared AeroBeat menu runtime (PlayCanvas 2.21.x).
 //
 // Owns everything every menu theme shares: screen flow (home, playlist preview,
-// library, more, back, play), target registration with flat hit planes, the
-// two-wrist overlap-and-hold rule (hands.js), the resting-wrist safety gate, input
+// library, more, back, play), target registration with flat hit planes, the input rules
+// (hands.js: webcam wrists hold to select; mouse, touch and VR select on a click or trigger
+// press), the resting-wrist safety gate, input
 // lockout while things move, wrist-to-screen alignment, fitting any window shape (a wider
 // or taller screen shows more of the same 360-degree world), the sky around the viewer,
 // WebXR (xr.js: enter VR, head tracking, controller and hand rays on the same target rules),
@@ -94,7 +95,7 @@ function detectSoftware() {
  * @param {boolean} [options.nativePixelRatio] Keep the real devicePixelRatio under software rendering (alignment probe).
  * @param {(item: MenuPlayItem) => void} [options.onPlay] Called once each time Play is selected on a
  *   playlist preview. In VR it runs inside the WebXR "select" event of the trigger or pinch release
- *   that follows the hold (a user activation), so it may end the menu's session with
+ *   that follows the press (a user activation), so it may end the menu's session with
  *   `menu.xr.end({ restoreFlat: false })` and start gameplay's own VR session.
  * @param {(item: MenuItemSelection) => void} [options.onItem] Called once each time a song item is
  *   selected on a preview or place (it still dips and flashes). In VR it runs inside the XR select event.
@@ -454,9 +455,6 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   /** @type {string | null} */
   let armingName = null;
   hands.onState((s) => { wrists = s.wrists; armingName = s.arming?.target?.name ?? null; });
-  let lastClick = -1e9;
-  const onClickCapture = () => { lastClick = performance.now(); };
-  window.addEventListener("click", onClickCapture, true);   // runs before hands.js's own click handler
 
   /** @type {Target} */ let hero;
   /** @type {Target[]} */ let recs = [];
@@ -485,7 +483,8 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   const calls = [];
   /**
    * Extra targets added by the host (for example a theme picker); see addTarget.
-   * @typedef {{name: string, hover: boolean, arm: number, live: boolean, blocked: boolean}} ExtraTarget
+   * @typedef {{name: string, hover: boolean, arm: number, live: boolean, blocked: boolean, input: 'pointer' | 'xr' | 'webcam'}} ExtraTarget
+   *   input: origin of the latest hover or arm (arm is only ever non-zero for webcam wrists).
    */
   /** @type {ExtraTarget[]} */
   const extras = [];
@@ -585,11 +584,12 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     screen = next;
   }
 
-  /** @param {Target} o */
-  function select(o) {
+  /** @param {Target} o @param {'pointer' | 'xr' | 'webcam'} input */
+  function select(o, input) {
     if (!o.live || playT >= 0) return;
-    // A target that rose under resting wrists must be left once before the two-wrist hold can fire it.
-    if (o.blocked && performance.now() - lastClick > 80) return;
+    // A target that rose under resting webcam wrists must be left once before their hold can fire it.
+    // Clicks, taps and VR trigger presses are deliberate and always select.
+    if (o.blocked && input === "webcam") return;
     theme.targets[o.role].select?.(ctx, o);
     if (o === hero) { beatT = 0; return; }
     const ri = recs.indexOf(o);
@@ -901,7 +901,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   // -------------------------------------------------------------------------
   // "Exit VR": a world-space control every theme gets, shown only in VR. It sits just below the
   // design frame (look down a little), centred, clear of every theme's targets, and leaves VR on
-  // the same hold rule as the menu (aim and hold the trigger or pinch).
+  // the same rule as the menu (aim and press the trigger or pinch).
   // -------------------------------------------------------------------------
   const EXIT_VR = { x: DW / 2, y: DH + 110, w: 340, h: 120, depth: 1.5 };
   const exitVr = entity("exit-vr");
@@ -1116,7 +1116,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     o.handle = hands.register(o.name, o.hit, {
       onHover: (/** @type {boolean} */ on) => { o.hover = on; if (!on) o.blocked = false; },
       onArm: (/** @type {number} */ p) => { o.arm = o.live && !o.blocked ? p : 0; },
-      onSelect: () => select(o)
+      onSelect: (/** @type {'pointer' | 'xr' | 'webcam'} */ input) => select(o, input)
     });
     o.handle.disabled = true;
   }
@@ -1180,24 +1180,26 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     context: ctx,
     /**
      * Registers a host-owned hand target outside the theme's roles (for example a theme picker).
-     * It follows the same rules as menu targets: two-wrist hold or a click selects it, input is
-     * locked while things move, and a target that appears under resting wrists must be left once.
+     * It follows the same rules as menu targets: a click, tap or VR trigger press selects it at once,
+     * webcam wrists select it with the two-wrist hold, input is locked while things move, and a
+     * target that appears under resting webcam wrists must be left once before their hold fires it.
      * The host builds and draws `entity`; every render component under it is the hit area.
      * @param {string} name Stable target name (must not clash with menu target names).
      * @param {import("playcanvas").Entity} entity Root entity of the visual.
-     * @param {{onSelect?: () => void}} [options]
-     * @returns {Readonly<ExtraTarget>} Live state (hover, arm 0..1, live, blocked) for drawing.
+     * @param {{onSelect?: (input: 'pointer' | 'xr' | 'webcam') => void}} [options]
+     *   input: the origin, 'pointer' (mouse, pen, touch), 'xr' (VR controller or hand) or 'webcam'.
+     * @returns {Readonly<ExtraTarget>} Live state (hover, arm 0..1, live, blocked, input) for drawing.
      */
     addTarget(name, entity, { onSelect } = {}) {
       if (objs.some((o) => o.name === name) || extras.some((x) => x.name === name)) throw new TypeError(`menu target ${name} already exists`);
       /** @type {ExtraTarget} */
-      const x = { name, hover: false, arm: 0, live: false, blocked: false };
+      const x = { name, hover: false, arm: 0, live: false, blocked: false, input: /** @type {'pointer' | 'xr' | 'webcam'} */ ("pointer") };
       hands.register(name, entity, {
-        onHover: (/** @type {boolean} */ on) => { x.hover = on; if (!on) x.blocked = false; },
-        onArm: (/** @type {number} */ p) => { x.arm = x.live && !x.blocked ? p : 0; },
-        onSelect: () => {
-          if (destroyed || !x.live || (x.blocked && performance.now() - lastClick > 80)) return;
-          onSelect?.();
+        onHover: (/** @type {boolean} */ on, /** @type {'pointer' | 'xr' | 'webcam'} */ input) => { x.hover = on; x.input = input; if (!on) x.blocked = false; },
+        onArm: (/** @type {number} */ p, /** @type {'webcam'} */ input) => { x.arm = x.live && !x.blocked ? p : 0; x.input = input; },
+        onSelect: (/** @type {'pointer' | 'xr' | 'webcam'} */ input) => {
+          if (destroyed || !x.live || (x.blocked && input === "webcam")) return;
+          onSelect?.(input);
         }
       });
       extras.push(x);
@@ -1216,7 +1218,6 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       removeEventListener("resize", fitView);
       removeEventListener("orientationchange", onOrientation);
       visualViewport?.removeEventListener("resize", fitView);
-      window.removeEventListener("click", onClickCapture, true);
       canvas.removeEventListener("click", onVerbClick);
       canvas.removeEventListener("pointerdown", onVerbDown);
       canvas.removeEventListener("pointermove", onVerbMove);

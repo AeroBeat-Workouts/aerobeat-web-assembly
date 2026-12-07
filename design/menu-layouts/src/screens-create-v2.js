@@ -6,18 +6,18 @@
  * switches the mix off: false hides the source filter and every BeatSaver track. */
 export const ALLOW_BEATSAVER_MIX = true;
 import { coverRect, palette, panelSwitcher, isNarrow, narrowFramedScreens, rowBackground, rr, glyph, text, FONT,
-  checkbox, progressBar, arrowScrollList,
-  TEXT_MIN, BODY, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
+  checkbox, progressBar, arrowScrollList } from '@aerobeat/web-ui/menu-kit';
+import { TEXT_MIN, BODY, TARGET_MIN, TARGET_GAP, onTokens } from './tokens.js';
 import { cover, MUSIC } from './data.js';
 import { homeV2State } from './screens-home-v2.js';
 import { SEARCH_CATALOG } from './screens-search-v2.js';
 import { demoAction } from './demo-picker.js';
 import { SIZE, BODY_TOP, BAND, COLUMNS, narrowColumn, fit, panel, plate, btn, arrowBtn, redrawAll, subPageStrip,
-  heading, prose, listRow, attach, rowCentre, ROW, fmtTime, divider } from './v2-panels.js';
+  heading, prose, listRow, attach, rowCentre, ROW, fmtTime, divider , twoLineBaselines } from './v2-panels.js';
 
 const ROUTE = 'home-v2-create';
 narrowFramedScreens.add(ROUTE);
-const H = BAND.bottom - BODY_TOP; // Panel height under the sub-page strip (527).
+let H; // Panel height under the sub-page strip (live band; src/tokens.js).
 export const CREATE_TABS = [
   { key: 'playlists', label: 'My playlists', short: 'Mine' },
   { key: 'new', label: 'New playlist', short: 'New' },
@@ -109,11 +109,11 @@ function sourceBadge(g, x, top, align = 'left') {
 }
 const mappedBy = t => `Mapped by ${t.mapper}`;
 /** Two-line track row: title (+ BeatSaver badge at the right) / detail (mapper credit for BeatSaver). */
-function trackLines(g, W, t, title, detail) {
-  const badge = isBeatSaver(t) ? badgeWidth(g) + 12 : 0;
-  fit(g, title, 20, 33, BODY, W - 40 - badge);
+function trackLines(g, W, H, t, title, detail) {
+  const badge = isBeatSaver(t) ? badgeWidth(g) + 12 : 0, [y1, y2] = twoLineBaselines(H);
+  fit(g, title, 20, y1, BODY, W - 40 - badge);
   if (badge) sourceBadge(g, W - 16, 6, 'right');
-  fit(g, isBeatSaver(t) ? `${mappedBy(t)} · ${t.length ?? fmtTime(t.sec)}` : detail, 20, 63, TEXT_MIN, W - 40, { weight: 400, color: palette.mutedText });
+  fit(g, isBeatSaver(t) ? `${mappedBy(t)} · ${t.length ?? fmtTime(t.sec)}` : detail, 20, y2, TEXT_MIN, W - 40, { weight: 400, color: palette.mutedText });
 }
 /** Largest size <= start (floor TEXT_MIN) at which every bold label fits `room`: one shared kit labelSize. */
 let fitG = null;
@@ -137,7 +137,7 @@ function cornerArrows(kit, name, x, w, top, offset, limit, onMove) {
     arrowBtn(kit, `${name}-down`, right, y, 'down', () => onMove(1), () => offset() >= limit())];
 }
 const CENTRE_FIRST = 124; // Centre rows clear the corner arrows (top 24..99) by 25.
-const RESERVE = 2 * TARGET_MIN + TARGET_GAP + 24;
+let RESERVE;
 
 // ---- a) My playlists ---------------------------------------------------------------------------
 function playlistsList(ctx, x, w, views) {
@@ -169,7 +169,7 @@ function playlistEditor(ctx, x, w, views) {
     parts.push(attach(menu, plate(kit, `create-song-${i}`, left + textW / 2, y, textW, TARGET_MIN, (g, W, Hh) => {
       const t = song(); if (!t) return;
       rowBackground(g, W, Hh);
-      trackLines(g, W, t, `${index() + 1}. ${t.title}`, `${t.artist} · ${t.length}`);
+      trackLines(g, W, Hh, t, `${index() + 1}. ${t.title}`, `${t.artist} · ${t.length}`);
     }), { hidden: gone }),
     arrowBtn(kit, `create-song-up-${i}`, x + inner / 2 - 2 * (TARGET_MIN + TARGET_GAP) - TARGET_MIN / 2, y, 'up', () => move(-1), () => !song() || index() === 0),
     arrowBtn(kit, `create-song-down-${i}`, x + inner / 2 - (TARGET_MIN + TARGET_GAP) - TARGET_MIN / 2, y, 'down', () => move(1), () => !song() || index() >= selectedPlaylist().songs.length - 1),
@@ -246,7 +246,7 @@ function catalogResultsPanel(ctx, x, w, views) {
     parts.push(attach(menu, plate(kit, `create-catalog-${i}`, left + textW / 2, y, textW, TARGET_MIN, (g, W, Hh) => {
       const t = song(); if (!t) return;
       rowBackground(g, W, Hh);
-      trackLines(g, W, t, t.title, `${t.artist} · ${t.genre} · ${fmtTime(t.sec)}`);
+      trackLines(g, W, Hh, t, t.title, `${t.artist} · ${t.genre} · ${fmtTime(t.sec)}`);
     }), { hidden: gone }),
     // Add, then Remove (selected) once the song is in the playlist being built.
     attach(menu, btn(kit, `create-add-${i}`, x + inner / 2 - addW / 2, y, addW, TARGET_MIN, 'Add', () => {
@@ -258,7 +258,8 @@ function catalogResultsPanel(ctx, x, w, views) {
   views.results = [owner, ...parts, ...arrows];
   return views.results;
 }
-const BLOCK = { h: 112, gap: TARGET_GAP, first: 124 };
+let BLOCK;
+onTokens(() => { H = BAND.bottom - BODY_TOP; RESERVE = 2 * TARGET_MIN + TARGET_GAP + 24; BLOCK = { h: 112, gap: TARGET_GAP, first: 124 }; });
 function draftPanel(ctx, x, w, views) {
   const { kit, menu, nav } = ctx, s = createV2State, inner = w - SIZE.inner * 2, left = x - inner / 2;
   const target = () => s.playlists.find(p => p.id === s.target);
@@ -382,8 +383,9 @@ function replacementsPanel(ctx, x, w, views) {
     const y = rowCentre(BODY_TOP, i, 180), alt = () => currentStrike().replacements[i], picked = () => currentStrike().resolved === alt().title;
     parts.push(plate(kit, `create-replacement-${i}`, left + textW / 2, y, textW, TARGET_MIN, (g, W, Hh) => {
       rowBackground(g, W, Hh);
-      fit(g, alt().title, 20, 33, BODY, W - 40, { color: picked() ? palette.highlight : palette.text });
-      fit(g, `${alt().artist} · ${alt().why} · ${fmtTime(alt().sec)}`, 20, 63, TEXT_MIN, W - 40, { weight: 400, color: palette.mutedText });
+      const [y1, y2] = twoLineBaselines(Hh);
+      fit(g, alt().title, 20, y1, BODY, W - 40, { color: picked() ? palette.highlight : palette.text });
+      fit(g, `${alt().artist} · ${alt().why} · ${fmtTime(alt().sec)}`, 20, y2, TEXT_MIN, W - 40, { weight: 400, color: palette.mutedText });
     }),
     btn(kit, `create-replace-${i}`, x + inner / 2 - replaceW / 2, y, replaceW, TARGET_MIN, 'Replace', () => {
       currentStrike().resolved = alt().title; refresh(menu, views);
