@@ -1,0 +1,32 @@
+{
+  "host": "dgx-spark-c",
+  "at": 1796625662.9435282,
+  "observedOwnedPids": [
+    4136921,
+    4136922,
+    4136934,
+    4136936,
+    4136938,
+    4136941,
+    4136942,
+    4136962,
+    4136965,
+    4136975,
+    4137600
+  ],
+  "presentOwnedPids": [],
+  "scopePresent": false,
+  "ports": {
+    "37371": 111,
+    "37372": 111
+  },
+  "remoteLeafPresent": false,
+  "allObservedThreadsCpu0to7": true,
+  "threadSamples": [
+    71,
+    100,
+    84
+  ],
+  "hostMeminfo": "MemTotal:       127598768 kB\nMemFree:        103880524 kB\nMemAvailable:   119008144 kB\nBuffers:          592932 kB\nCached:         14997296 kB\nSwapCached:      2622424 kB\nActive:          5223696 kB\nInactive:       13728784 kB\nActive(anon):    2793084 kB\nInactive(anon):   578104 kB\nActive(file):    2430612 kB\nInactive(file): 13150680 kB\nUnevictable:       23292 kB\nMlocked:           23292 kB\nSwapTotal:      16777212 kB\nSwapFree:       11925116 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:             10012 kB\nWriteback:             0 kB\nAnonPages:       3354768 kB\nMapped:           351108 kB\nShmem:              4448 kB\nKReclaimable:     687748 kB\nSlab:            1289752 kB\nSReclaimable:     687748 kB\nSUnreclaim:       602004 kB\nKernelStack:       14480 kB\nShadowCallStack:    3716 kB\nPageTables:        35912 kB\nSecPageTables:     38016 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:    80576596 kB\nCommitted_AS:    9701388 kB\nVmallocTotal:   135288315904 kB\nVmallocUsed:      117268 kB\nVmallocChunk:          0 kB\nPercpu:            56400 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:      4096 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:    765952 kB\nFilePmdMapped:         0 kB\nCmaTotal:              0 kB\nCmaFree:               0 kB\nBalloon:               0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\n",
+  "gpuProcesses": ""
+}

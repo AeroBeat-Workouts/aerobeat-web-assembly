@@ -1,0 +1,478 @@
+{
+  "at": 1796625561.9524453,
+  "processes": [
+    {
+      "pid": 4136921,
+      "tasks": [
+        {
+          "tid": 4136921,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136923,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136924,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136925,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136926,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136927,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136928,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136930,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136931,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136932,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136933,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-score-001.service\n"
+    },
+    {
+      "pid": 4136922,
+      "tasks": [
+        {
+          "tid": 4136922,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-score-001.service\n"
+    },
+    {
+      "pid": 4136934,
+      "tasks": [
+        {
+          "tid": 4136934,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136940,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136943,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136944,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136945,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136946,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136947,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136948,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136949,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136950,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136951,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136952,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136953,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136954,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136955,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136956,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136957,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136958,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136959,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136960,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136961,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136976,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136977,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136978,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136985,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136986,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136987,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136988,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136989,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136990,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136991,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136992,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-score-001.service\n"
+    },
+    {
+      "pid": 4136936,
+      "tasks": [
+        {
+          "tid": 4136936,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136939,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-score-001.service\n"
+    },
+    {
+      "pid": 4136938,
+      "tasks": [
+        {
+          "tid": 4136938,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-score-001.service\n"
+    },
+    {
+      "pid": 4136941,
+      "tasks": [
+        {
+          "tid": 4136941,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-score-001.service\n"
+    },
+    {
+      "pid": 4136942,
+      "tasks": [
+        {
+          "tid": 4136942,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-score-001.service\n"
+    },
+    {
+      "pid": 4136962,
+      "tasks": [
+        {
+          "tid": 4136962,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136964,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137014,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137015,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137016,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137017,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137018,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137019,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137020,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137021,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137022,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137023,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137024,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137025,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137026,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137027,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137028,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137029,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137030,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137031,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137032,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137033,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137034,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137035,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137036,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137588,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-score-001.service\n"
+    },
+    {
+      "pid": 4136965,
+      "tasks": [
+        {
+          "tid": 4136965,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136966,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136967,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136968,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136969,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136970,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136971,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136972,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136973,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136974,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136993,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-score-001.service\n"
+    },
+    {
+      "pid": 4136975,
+      "tasks": [
+        {
+          "tid": 4136975,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136979,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136980,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136981,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136982,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136983,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4136984,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137002,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-score-001.service\n"
+    },
+    {
+      "pid": 4137600,
+      "tasks": [
+        {
+          "tid": 4137600,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137601,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137602,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137603,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137604,
+          "mask": "0-7"
+        },
+        {
+          "tid": 4137605,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-score-001.service\n"
+    }
+  ],
+  "memory": {
+    "memory.max": "8589934592",
+    "memory.swap.max": "0",
+    "memory.current": "267632640",
+    "memory.peak": "581406720"
+  },
+  "hostMeminfo": "MemTotal:       127598768 kB\nMemFree:        103541636 kB\nMemAvailable:   118681208 kB\nBuffers:          592928 kB\nCached:         15009264 kB\nSwapCached:      2622420 kB\nActive:          5472532 kB\nInactive:       13738448 kB\nActive(anon):    3039664 kB\nInactive(anon):   578104 kB\nActive(file):    2432868 kB\nInactive(file): 13160344 kB\nUnevictable:       23292 kB\nMlocked:           23292 kB\nSwapTotal:      16777212 kB\nSwapFree:       11925116 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:              7468 kB\nWriteback:             0 kB\nAnonPages:       3600724 kB\nMapped:           580704 kB\nShmem:              4488 kB\nKReclaimable:     687780 kB\nSlab:            1289816 kB\nSReclaimable:     687780 kB\nSUnreclaim:       602036 kB\nKernelStack:       16320 kB\nShadowCallStack:    4172 kB\nPageTables:        44996 kB\nSecPageTables:     38016 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:    80576596 kB\nCommitted_AS:   10805316 kB\nVmallocTotal:   135288315904 kB\nVmallocUsed:      119300 kB\nVmallocChunk:          0 kB\nPercpu:            56400 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:      4096 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:    765952 kB\nFilePmdMapped:         0 kB\nCmaTotal:              0 kB\nCmaFree:               0 kB\nBalloon:               0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\n"
+}

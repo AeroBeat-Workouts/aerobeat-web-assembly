@@ -1,0 +1,6 @@
+dgx-spark-c
+2026-12-07T01:35:27-05:00
+               total        used        free      shared  buff/cache   available
+Mem:     130661138432  8766640128 106404388864     4558848 16668078080 121894498304
+Swap:    17179865088  4968546304 12211318784
+State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess

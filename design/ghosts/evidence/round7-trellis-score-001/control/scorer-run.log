@@ -1,0 +1,11 @@
+Running as unit: aerobeat-r7-trellis-scorer-001.service; invocation ID: 62171375b5a645509053f4e7948fcc0e
+{"mode":"flow","lod":"low","iou":0.7353163278315533,"passes090":false}
+{"mode":"boxing","lod":"low","iou":0.6566275397337019,"passes090":false}
+{"mode":"flow","lod":"high","iou":0.7328140545000121,"passes090":false}
+{"mode":"boxing","lod":"high","iou":0.6569522181477294,"passes090":false}
+Finished with result: success
+Main processes terminated with: code=exited/status=0
+Service runtime: 19.174s
+CPU time consumed: 3.458s
+Memory peak: 97.8M
+Memory swap peak: 0B

@@ -1,0 +1,327 @@
+{
+  "schema": "ghosts-silhouette-metrics/v1",
+  "parity": {
+    "reference_size": [
+      1024,
+      1024
+    ],
+    "actual_size": [
+      1024,
+      1024
+    ],
+    "mask_size": [
+      1024,
+      1024
+    ],
+    "exact_dimensions": true,
+    "resized": false,
+    "mask_values": [
+      0,
+      255
+    ],
+    "mask_processing": "none",
+    "dpr_required": 1,
+    "dpr_verified": false,
+    "camera_pose_segmentation": "caller supplied; not verified"
+  },
+  "silhouette": {
+    "whole": {
+      "reference_pixels": 183453,
+      "actual_pixels": 173754,
+      "intersection_pixels": 141584,
+      "union_pixels": 215623,
+      "iou": 0.6566275397337019,
+      "xor_pixels": 74039,
+      "missing_pixels": 41869,
+      "extra_pixels": 32170,
+      "xor_ratio": 0.07060909271240234
+    },
+    "regions": {
+      "head": {
+        "box": [
+          450,
+          40,
+          582,
+          213
+        ],
+        "reference_pixels": 17542,
+        "actual_pixels": 11126,
+        "intersection_pixels": 10992,
+        "union_pixels": 17676,
+        "iou": 0.6218601493550577,
+        "xor_pixels": 6684,
+        "missing_pixels": 6550,
+        "extra_pixels": 134,
+        "xor_ratio": 0.2926957435627956
+      },
+      "torso": {
+        "box": [
+          414,
+          175,
+          630,
+          583
+        ],
+        "reference_pixels": 77803,
+        "actual_pixels": 72180,
+        "intersection_pixels": 69056,
+        "union_pixels": 80927,
+        "iou": 0.8533122443683814,
+        "xor_pixels": 11871,
+        "missing_pixels": 8747,
+        "extra_pixels": 3124,
+        "xor_ratio": 0.1347017973856209
+      },
+      "left_upper_leg": {
+        "box": [
+          341,
+          513,
+          520,
+          744
+        ],
+        "reference_pixels": 24881,
+        "actual_pixels": 23550,
+        "intersection_pixels": 22703,
+        "union_pixels": 25728,
+        "iou": 0.8824238184079602,
+        "xor_pixels": 3025,
+        "missing_pixels": 2178,
+        "extra_pixels": 847,
+        "xor_ratio": 0.07315775472200053
+      },
+      "right_upper_leg": {
+        "box": [
+          529,
+          514,
+          702,
+          748
+        ],
+        "reference_pixels": 23679,
+        "actual_pixels": 21987,
+        "intersection_pixels": 19395,
+        "union_pixels": 26271,
+        "iou": 0.7382665296334361,
+        "xor_pixels": 6876,
+        "missing_pixels": 4284,
+        "extra_pixels": 2592,
+        "xor_ratio": 0.16985326811916407
+      },
+      "left_shin": {
+        "box": [
+          315,
+          699,
+          408,
+          918
+        ],
+        "reference_pixels": 15601,
+        "actual_pixels": 9646,
+        "intersection_pixels": 7855,
+        "union_pixels": 17392,
+        "iou": 0.4516444342226311,
+        "xor_pixels": 9537,
+        "missing_pixels": 7746,
+        "extra_pixels": 1791,
+        "xor_ratio": 0.46825747532773604
+      },
+      "right_shin": {
+        "box": [
+          636,
+          704,
+          753,
+          929
+        ],
+        "reference_pixels": 15751,
+        "actual_pixels": 13927,
+        "intersection_pixels": 10085,
+        "union_pixels": 19593,
+        "iou": 0.514724646557444,
+        "xor_pixels": 9508,
+        "missing_pixels": 5666,
+        "extra_pixels": 3842,
+        "xor_ratio": 0.3611775878442545
+      },
+      "left_foot": {
+        "box": [
+          220,
+          897,
+          370,
+          985
+        ],
+        "reference_pixels": 7136,
+        "actual_pixels": 4237,
+        "intersection_pixels": 2391,
+        "union_pixels": 8982,
+        "iou": 0.2661990647962592,
+        "xor_pixels": 6591,
+        "missing_pixels": 4745,
+        "extra_pixels": 1846,
+        "xor_ratio": 0.4993181818181818
+      },
+      "right_foot": {
+        "box": [
+          696,
+          914,
+          807,
+          993
+        ],
+        "reference_pixels": 5239,
+        "actual_pixels": 2764,
+        "intersection_pixels": 1273,
+        "union_pixels": 6730,
+        "iou": 0.18915304606240713,
+        "xor_pixels": 5457,
+        "missing_pixels": 3966,
+        "extra_pixels": 1491,
+        "xor_ratio": 0.6223058501539515
+      },
+      "left_upper_arm": {
+        "box": [
+          359,
+          205,
+          431,
+          338
+        ],
+        "reference_pixels": 8054,
+        "actual_pixels": 7216,
+        "intersection_pixels": 7008,
+        "union_pixels": 8262,
+        "iou": 0.8482207697893972,
+        "xor_pixels": 1254,
+        "missing_pixels": 1046,
+        "extra_pixels": 208,
+        "xor_ratio": 0.13095238095238096
+      },
+      "right_upper_arm": {
+        "box": [
+          609,
+          203,
+          688,
+          341
+        ],
+        "reference_pixels": 9184,
+        "actual_pixels": 6365,
+        "intersection_pixels": 6362,
+        "union_pixels": 9187,
+        "iou": 0.692500272123653,
+        "xor_pixels": 2825,
+        "missing_pixels": 2822,
+        "extra_pixels": 3,
+        "xor_ratio": 0.25912676573105853
+      },
+      "left_forearm": {
+        "box": [
+          329,
+          318,
+          422,
+          417
+        ],
+        "reference_pixels": 6684,
+        "actual_pixels": 7397,
+        "intersection_pixels": 6134,
+        "union_pixels": 7947,
+        "iou": 0.7718635963256575,
+        "xor_pixels": 1813,
+        "missing_pixels": 550,
+        "extra_pixels": 1263,
+        "xor_ratio": 0.19691539046377757
+      },
+      "right_forearm": {
+        "box": [
+          604,
+          318,
+          707,
+          415
+        ],
+        "reference_pixels": 7362,
+        "actual_pixels": 7440,
+        "intersection_pixels": 6472,
+        "union_pixels": 8330,
+        "iou": 0.7769507803121248,
+        "xor_pixels": 1858,
+        "missing_pixels": 890,
+        "extra_pixels": 968,
+        "xor_ratio": 0.18596737063357022
+      },
+      "left_hand": {
+        "box": [
+          385,
+          191,
+          495,
+          305
+        ],
+        "reference_pixels": 11567,
+        "actual_pixels": 10566,
+        "intersection_pixels": 10169,
+        "union_pixels": 11964,
+        "iou": 0.849966566365764,
+        "xor_pixels": 1795,
+        "missing_pixels": 1398,
+        "extra_pixels": 397,
+        "xor_ratio": 0.1431419457735247
+      },
+      "right_hand": {
+        "box": [
+          518,
+          184,
+          632,
+          307
+        ],
+        "reference_pixels": 13492,
+        "actual_pixels": 11893,
+        "intersection_pixels": 11560,
+        "union_pixels": 13825,
+        "iou": 0.8361663652802893,
+        "xor_pixels": 2265,
+        "missing_pixels": 1932,
+        "extra_pixels": 333,
+        "xor_ratio": 0.1615318784766795
+      }
+    }
+  },
+  "silhouette_gate": {
+    "threshold": 0.9,
+    "pass": false,
+    "scope": "single_state_silhouette_only"
+  },
+  "both_gate": {
+    "pass": null,
+    "required_states": [
+      "flow",
+      "boxing"
+    ],
+    "status": "not_evaluated; call both_gate(flow_score, boxing_score)"
+  },
+  "rgb": {
+    "advisory": true,
+    "rgb_mae": 46.40252431233724,
+    "rgb_mae_normalized": 0.18197068357779309,
+    "rgb_mae_per_channel": [
+      35.47081279754639,
+      50.25764274597168,
+      53.47911739349365
+    ],
+    "pixel_delta_count": 1048576,
+    "pixel_delta_ratio": 1.0,
+    "pixel_delta_definition": "any RGB channel differs; alpha ignored"
+  },
+  "residuals": [
+    "Whole silhouette fails nonempty IoU >= 0.90 requirement.",
+    "Silhouette residual: 41869 missing, 32170 extra pixels."
+  ],
+  "limitations": [
+    "Region boxes are caller-supplied crops, not anatomical segmentation.",
+    "Limb/torso penetration is not determined by silhouette IoU.",
+    "One CLI invocation cannot establish the BOTH-state gate."
+  ],
+  "artifacts": {
+    "diff": "diff.png",
+    "composite": "composite.png",
+    "reference": "reference.png",
+    "actual": "real.png",
+    "reference_mask": "reference-mask.png",
+    "actual_mask": "actual-mask.png"
+  },
+  "visualization": {
+    "diff": "black=agreement; red=missing; blue=extra",
+    "composite": "50/50 original reference and actual RGB overlay"
+  }
+}
