@@ -12,7 +12,8 @@ const surfaces=new Map(),effectTimeMs=10000,standardRig=assets?.low?.rig==='stan
 const poseCamera=()=>cameras[mode==='rest'?'flow':mode];
 let app,camera,root,body,bones=[],equipment=[],equipmentMaterial;
 let style='mesh',lod='low',mode='flow',orbiting=true,angle=0,comparison=false,disposed=false,solidMask=false;
-const api=window.__ghostR5={ready:false,error:null,whenReady:null,setStyle,setLod,setMode,setView,setSolidMask,pause,front,setComparison,describe,getUploadedStreams};
+let diagnosticHandCamera=null;
+const api=window.__ghostR5={ready:false,error:null,whenReady:null,setStyle,setLod,setMode,setView,setSolidMask,setHandCloseup,pause,front,setComparison,describe,getUploadedStreams};
 function assertReady(){if(!api.ready)throw new Error(api.error??'R5 model not ready');}
 const settle=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 function fail(error){
@@ -53,6 +54,7 @@ function renderPose(){
   });
 }
 function positionCamera(){
+  diagnosticHandCamera=null;
   // Retain the locked front/back radius; give side-view toes perspective clearance.
   const c=poseCamera(),radius=7+Math.sin(angle)**2;camera.setPosition(radius*Math.sin(angle),c.position[1],-radius*Math.cos(angle));camera.lookAt(...c.target);camera.camera.fov=c.fov;
 }
@@ -74,7 +76,8 @@ function describe(){
   return {ready:api.ready,error:api.error,style,lod,mode,orbiting,orbitRadians:angle,comparison,effectTimeMs,solidMask,designFixtureNotRecorded:true,evaluationOnly:true,
     rendererRevision:__GHOST_R5_RENDERER_REVISION__,metrics:metrics(),assets:assets??null,
     rig:standardRig?'standard-v1':'affine16-v1',bodyPoseSource:standardRig?(mode==='rest'?'gltf-rest':'authored-rotation-clip'):'design-affine-fixture',bodyPlacement:body?.entity.getLocalPosition().toArray()??null,
-    camera:camera?{position:camera.getPosition().toArray(),target:[...poseCamera().target],fov:camera.camera.fov,lockedFront:angle===0}:null,
+    diagnosticHandCamera,
+    camera:camera?{position:camera.getPosition().toArray(),target:[...(diagnosticHandCamera?.target??poseCamera().target)],fov:camera.camera.fov,lockedFront:diagnosticHandCamera===null&&angle===0}:null,
     renderSettings:{width:canvas.width,height:canvas.height,pixelRatio:1,deviceType:app?.graphicsDevice.deviceType??null,antialias:app?.graphicsDevice.gl?.getContextAttributes()?.antialias??null},
     uploadedStreamInfo:body?{triangleIndexFormat:body.meshes[0].indexBuffer[0].format,indexCount:body.surface.indices.length,vertexCount:body.surface.positions.length/3,pointCount:body.surface.points.positions.length/3,jointType:'unnormalized-uint8x4',weightType:'float32x4',boneCount:assets?.[lod]?.boneCount??16,selectedPrimitive:style==='particles'?'points':'triangles'}:null};
 }
@@ -110,6 +113,41 @@ async function setLod(value){assertReady();if(!['low','high'].includes(value))th
 async function setMode(value){assertReady();if(!(standardRig?['rest','flow','boxing']:['flow','boxing']).includes(value))throw new TypeError('Unsupported supplied-body pose');if(mode!==value){mode=value;renderPose();}if(mode==='rest')comparison=false;if(comparison){angle=0;orbiting=false;}positionCamera();updateUi();await settle();return describe();}
 async function pause(value=true){assertReady();if(typeof value!=='boolean')throw new TypeError('R5 pause must be boolean');orbiting=!value;if(orbiting&&comparison)comparison=false;updateUi();await settle();return describe();}
 async function setView(value){assertReady();const views={front:0,side:Math.PI/2,back:Math.PI,threeQuarter:Math.PI/4};if(!Object.hasOwn(views,value))throw new TypeError('View must be front, side, back or threeQuarter');angle=views[value];orbiting=false;if(value!=='front')comparison=false;positionCamera();updateUi();await settle();return describe();}
+// Diagnostic camera only. CPU skin below selects a framing box, never pixels,
+// geometry uploads or a second renderer. The real production body stays intact.
+async function setHandCloseup(hand,view='front'){
+  assertReady();
+  if(hand===null){angle=0;orbiting=false;positionCamera();updateUi();await settle();return describe();}
+  if(!standardRig||style!=='mesh'||!['flow','boxing'].includes(mode)||!['left','right'].includes(hand)||!['front','side','top'].includes(view))throw new TypeError('Hand closeup requires standard Mesh Flow/Boxing, left/right and front/side/top');
+  const joint=body.surface.standardRig.names.indexOf(hand==='left'?'LeftHand':'RightHand');
+  if(joint<0)throw new Error('Supplied rig has no requested hand');
+  const {joints,weights}=body.surface,p=body.positions,m=body.palette;
+  const min=new pc.Vec3(Infinity,Infinity,Infinity),max=new pc.Vec3(-Infinity,-Infinity,-Infinity),point=new pc.Vec3();
+  const world=body.entity.getWorldTransform();let count=0;
+  for(let i=0;i<p.length/3;i++){
+    let handWeight=0;for(let k=0;k<4;k++)if(joints[i*4+k]===joint)handWeight+=weights[i*4+k];
+    if(handWeight<.5)continue;
+    const x=p[i*3],y=p[i*3+1],z=p[i*3+2];let px=0,py=0,pz=0;
+    for(let k=0;k<4;k++){
+      const n=i*4+k,b=joints[n]*16,w=weights[n];
+      px+=w*(m[b]*x+m[b+4]*y+m[b+8]*z+m[b+12]);
+      py+=w*(m[b+1]*x+m[b+5]*y+m[b+9]*z+m[b+13]);
+      pz+=w*(m[b+2]*x+m[b+6]*y+m[b+10]*z+m[b+14]);
+    }
+    world.transformPoint(point.set(px,py,pz),point);min.min(point);max.max(point);count++;
+  }
+  if(!count)throw new Error('No hand-weighted vertices to frame');
+  const target=new pc.Vec3().add2(min,max).mulScalar(.5),radius=new pc.Vec3().sub2(max,min).length()*.5;
+  if(!Number.isFinite(radius)||radius<=0)throw new Error('Invalid hand framing bounds');
+  // World-space front(-Z), outward side(+/-X), top(+Y). Not inferred B views.
+  const direction=view==='front'?new pc.Vec3(0,0,-1):view==='side'?new pc.Vec3(target.x>=0?1:-1,0,0):new pc.Vec3(0,1,0);
+  const distance=radius/Math.sin(15*Math.PI/180)*1.2;
+  camera.setPosition(new pc.Vec3().copy(direction).mulScalar(distance).add(target));
+  camera.lookAt(target,view==='top'?new pc.Vec3(0,0,1):new pc.Vec3(0,1,0));camera.camera.fov=30;
+  orbiting=false;comparison=false;
+  diagnosticHandCamera={hand,view,target:target.toArray(),radius,vertexCount:count,axes:'world-space; B reference is front only'};
+  updateUi();await settle();return describe();
+}
 async function front(){return setView('front');}
 async function setComparison(value){assertReady();if(typeof value!=='boolean')throw new TypeError('R5 comparison must be boolean');comparison=value;if(value){angle=0;orbiting=false;positionCamera();}updateUi();await settle();return describe();}
 async function boot(){
