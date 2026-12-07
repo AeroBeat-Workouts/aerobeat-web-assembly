@@ -1,0 +1,157 @@
+{
+  "rootTranslationExactly003": true,
+  "LODs": {
+    "high": {
+      "SHA256": "355ff55dc192605b6690c05927b655a9f7e5201ecc3d52e0e9b54ef4025996e8",
+      "vertices": 56044,
+      "joints": 31,
+      "checks": {
+        "POSITIONExact": true,
+        "JOINTS_0Exact": true,
+        "WEIGHTS_0Exact": true,
+        "indicesExact": true,
+        "inverseBindsExact": true,
+        "restNodesHierarchyExact": true,
+        "exportedMaterialsExact": true
+      },
+      "poses": {
+        "Flow": {
+          "changedLocalRotationSamples": [
+            "LeftForeArmTwist",
+            "LeftWrist",
+            "LeftHand",
+            "RightForeArmTwist",
+            "RightWrist",
+            "RightHand"
+          ],
+          "other25Exactly003": true,
+          "sampleTimesExact": true
+        },
+        "Boxing": {
+          "changedLocalRotationSamples": [
+            "LeftForeArmTwist",
+            "LeftWrist",
+            "LeftHand",
+            "RightForeArmTwist",
+            "RightWrist",
+            "RightHand"
+          ],
+          "other25Exactly003": true,
+          "sampleTimesExact": true
+        }
+      },
+      "targets": {
+        "grip": {
+          "editedRowsVs003": 304,
+          "nonzeroRows": 304,
+          "allNonhandPOSITIONExactlyZero": true,
+          "allOutsideDigitsPOSITIONExactlyZero": true
+        },
+        "fist": {
+          "editedRowsVs003": 304,
+          "nonzeroRows": 304,
+          "allNonhandPOSITIONExactlyZero": true,
+          "allOutsideDigitsPOSITIONExactlyZero": true
+        }
+      },
+      "NORMALdifferences": {
+        "base": {
+          "changedRows": 0,
+          "maxAbs": 0
+        },
+        "grip": {
+          "changedRows": 354,
+          "maxAbs": 1.2171374559402466,
+          "outsideHands": {
+            "changedRows": 2,
+            "maxAbs": 9.161233901977539e-05
+          }
+        },
+        "fist": {
+          "changedRows": 353,
+          "maxAbs": 1.3022989630699158,
+          "outsideHands": {
+            "changedRows": 1,
+            "maxAbs": 9.161233901977539e-05
+          }
+        }
+      }
+    },
+    "low": {
+      "SHA256": "425ce74761a1e00fc82e3c4e5bffb2d6361abecf568f0568ffbe5054fbff61e0",
+      "vertices": 2756,
+      "joints": 31,
+      "checks": {
+        "POSITIONExact": true,
+        "JOINTS_0Exact": true,
+        "WEIGHTS_0Exact": true,
+        "indicesExact": true,
+        "inverseBindsExact": true,
+        "restNodesHierarchyExact": true,
+        "exportedMaterialsExact": true
+      },
+      "poses": {
+        "Flow": {
+          "changedLocalRotationSamples": [
+            "LeftForeArmTwist",
+            "LeftWrist",
+            "LeftHand",
+            "RightForeArmTwist",
+            "RightWrist",
+            "RightHand"
+          ],
+          "other25Exactly003": true,
+          "sampleTimesExact": true
+        },
+        "Boxing": {
+          "changedLocalRotationSamples": [
+            "LeftForeArmTwist",
+            "LeftWrist",
+            "LeftHand",
+            "RightForeArmTwist",
+            "RightWrist",
+            "RightHand"
+          ],
+          "other25Exactly003": true,
+          "sampleTimesExact": true
+        }
+      },
+      "targets": {
+        "grip": {
+          "editedRowsVs003": 304,
+          "nonzeroRows": 304,
+          "allNonhandPOSITIONExactlyZero": true,
+          "allOutsideDigitsPOSITIONExactlyZero": true
+        },
+        "fist": {
+          "editedRowsVs003": 304,
+          "nonzeroRows": 304,
+          "allNonhandPOSITIONExactlyZero": true,
+          "allOutsideDigitsPOSITIONExactlyZero": true
+        }
+      },
+      "NORMALdifferences": {
+        "base": {
+          "changedRows": 0,
+          "maxAbs": 0
+        },
+        "grip": {
+          "changedRows": 352,
+          "maxAbs": 1.2171505987644196,
+          "outsideHands": {
+            "changedRows": 0,
+            "maxAbs": 0
+          }
+        },
+        "fist": {
+          "changedRows": 352,
+          "maxAbs": 1.3022989630699158,
+          "outsideHands": {
+            "changedRows": 0,
+            "maxAbs": 0
+          }
+        }
+      }
+    }
+  }
+}

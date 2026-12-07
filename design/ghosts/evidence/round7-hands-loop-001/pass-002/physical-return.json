@@ -1,0 +1,15 @@
+{
+  "time": 1796683502.8733857,
+  "observedTIDs": 79,
+  "activeSamples": 600,
+  "sampledKinds": [
+    "docker",
+    "native"
+  ],
+  "remainingTIDs": [],
+  "remainingCgroups": [],
+  "allTIDmasks0to7": true,
+  "all32GiBnoSwap": true,
+  "peakCgroupBytes": 430792704,
+  "maxCgroupSwapBytes": 0
+}
