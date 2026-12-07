@@ -100,13 +100,16 @@ def parameters(path):
     return result
 
 
-def reused_function(path, name, namespace):
-    # The old executable drivers perform work at module scope. Reuse ONLY the
-    # named function's actual source, never importing their model/export stages.
-    tree = ast.parse(path.read_text(), filename=str(path))
-    node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == name)
-    exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), 'exec'), namespace)
-    return namespace[name]
+def load_pose(namespace):
+    # Trusted owned R6 source uses dict(...) constructors, not literal-only data.
+    # Execute ONLY that assignment and function definition, never module stages.
+    path=ROOT/'scripts/ghosts-r6-rotation-only-blender.py'
+    tree=ast.parse(path.read_text(),filename=str(path))
+    targets=next(n for n in tree.body if isinstance(n,ast.Assign) and
+                 any(isinstance(t,ast.Name) and t.id=='TARGETS' for t in n.targets))
+    function=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='apply_pose')
+    exec(compile(ast.Module(body=[targets,function],type_ignores=[]),str(path),'exec'),namespace)
+    return namespace['apply_pose']
 
 
 def check_inputs(args, module):
@@ -269,14 +272,9 @@ def build(args, p, refs, lib):
             obj.vertex_groups[side+'Wrist'].add([v.index],1-t,'REPLACE')
             obj.vertex_groups[side+'Hand'].add([v.index],t,'REPLACE')
         weights[label].update(lib.mesh_summary(obj))
-    # Only the existing006 apply_pose function is evaluated, never its frozen
-    # GLB payload replacement loop or old-mesh loader.
-    pose_ns={'riglib':lib,'bpy':bpy,'Vector':Vector,'Quaternion':Quaternion,'math':math}
-    pose_tree=ast.parse((ROOT/'scripts/ghosts-r6-rotation-only-blender.py').read_text())
-    target_node=next(n for n in pose_tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='TARGETS' for t in n.targets))
-    pose_ns['TARGETS']=ast.literal_eval(target_node.value)
-    lib.apply_pose=reused_function(ROOT/'scripts/ghosts-r6-rotation-only-blender.py','apply_pose',pose_ns)
     if not args.neutral_only:
+        pose_ns={'riglib':lib,'bpy':bpy,'Vector':Vector,'Quaternion':Quaternion,'math':math}
+        lib.apply_pose=load_pose(pose_ns)
         lib.author_static_clips(rig)
     scene=bpy.context.scene
     scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=32
@@ -384,12 +382,16 @@ def main():
         assert len(lib.BONE_NAMES)==31 and len(VIEWS)==4
         assert {row[0]:row[1] for row in lib.bone_spec()}['LeftElbow']=='LeftArmTwist'
         result=lib.validate_pair(R6/'high.glb',R6/'low.glb')
-        # Ensure named source functions are still available without executing bpy.
-        for path,name in [(ROOT/'scripts/ghosts-r6-standard-blender.py','render_four'),
-                          (ROOT/'scripts/ghosts-r6-rotation-only-blender.py','apply_pose')]:
-            reused_function(path,name,{})
-        print(json.dumps({'sourceOnly':True,'bpyLoaded':'bpy' in sys.modules,
+        # Regression002: load the REAL dict(...) assignment and pose definition
+        # via the production loader, without importing/executing bpy or the pose.
+        pose_ns={};pose=load_pose(pose_ns)
+        assert set(pose_ns['TARGETS'])=={'Flow','Boxing'} and callable(pose)
+        assert pose_ns['TARGETS']['Flow']['shaftRollDegrees']==15
+        assert pose_ns['TARGETS']['Boxing']['shaftRollDegrees']==-10
+        assert 'bpy' not in sys.modules
+        print(json.dumps({'sourceOnly':True,'bpyLoaded':False,
                           'sameSkeletonAndClips':result['sameSkeletonAndClips'],'joints':len(lib.BONE_NAMES),
+                          'actualPoseTargetsLoaded':True,'poseFunctionExtracted':True,
                           'referenceViews':list(VIEWS),'parametersValid':True}))
         return
     refs,facts=check_inputs(args,lib)

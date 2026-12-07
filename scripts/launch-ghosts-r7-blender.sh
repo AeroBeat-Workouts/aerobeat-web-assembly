@@ -18,7 +18,7 @@ watchdog=$((runtime-30)); (( watchdog <= 850 )) || watchdog=850
 # before this launch. Retain the unchanged host-memory guard and native caps.
 /usr/bin/python3 -c 'from pathlib import Path; v={k:int(x.split()[0])*1024 for k,x in (s.split(":",1) for s in Path("/proc/meminfo").read_text().splitlines())}; print("before", {"used":v["MemTotal"]-v["MemAvailable"],"available":v["MemAvailable"],"swapUsed":v["SwapTotal"]-v["SwapFree"]},flush=True); assert v["MemTotal"]-v["MemAvailable"]<102*2**30 and v["MemAvailable"]>=8*2**30'
 if pgrep -x blender; then echo 'Another Blender process exists; refuse' >&2; exit 1; fi
-exec systemd-run --user --pipe --wait --unit=aerobeat-r7-neutral002 \
+exec systemd-run --user --pipe --wait --unit=aerobeat-r7-neutral003 \
   -p AllowedCPUs=0-7 -p CPUAffinity=0-7 -p MemoryMax=32G -p MemorySwapMax=0 \
   -p KillMode=control-group -p TimeoutStopSec=20s -p "RuntimeMaxSec=${runtime}s" \
   --working-directory="$root" \

@@ -4,7 +4,7 @@ C4's19:55 approval selects the simpler route: fit a new Blender body to exact ap
 
 The builder loads exact006 `R6Rig` and retains its31 joints/rest transforms. Old body geometry is removed only from the loaded scene. New continuous anatomy and four straight adjacent fingers plus relaxed thumbs use existing Wrist/Hand bones, with palm planeXZ and palm normal-Y. No finger bones/runtime API are added. New spatial weights reuse the existing R6 elbow/shaft fields and add distal wrist/hand weights.
 
-Actual neutral001 failed before rendering: pinned Blender lacks OpenVDB, and its object voxel-remesh operator also fails on a known-positive sphere. One capped diagnostic proved its non-VDB native REMESH modifier works on that sphere. See `design/ghosts/evidence/round7-blender-001/diagnostic.md`. The builder now uses that native modifier with a power-of-two grid no finer than the original target spacing; anatomy parameters are unchanged. This fix has source checks only; full-body behavior remains unproven. Parent checkpoint+GO is required before fresh neutral002; no automatic retry.
+Actual neutral001 failed before rendering: pinned Blender lacks OpenVDB, and its object voxel-remesh operator also fails on a known-positive sphere. One capped diagnostic proved its non-VDB native REMESH modifier works on that sphere. See `design/ghosts/evidence/round7-blender-001/diagnostic.md`. The builder now uses that native modifier with a power-of-two grid no finer than the original target spacing; anatomy parameters are unchanged. Actual neutral002 passed remeshing/decimation/skinning, then failed before images because `literal_eval` cannot load the real pose targets' `dict(...)` calls. See `design/ghosts/evidence/round7-blender-001/neutral002-diagnosis.md`. Neutral-only now skips all pose setup; full-stage setup uses only the extracted trusted target assignment/function AST, never the old module stages. The CPU self-check exercises this exact loader against real R6 targets without bpy. Parent checkpoint+GO is required before fresh neutral003; no automatic retry.
 
 ## Source-only checks
 
@@ -13,7 +13,7 @@ python3 -B scripts/ghosts-r7-reference-blender.py --help
 python3 -B scripts/ghosts-r7-reference-blender.py --self-check
 python3 -B scripts/ghosts-r7-reference-blender.py --check-inputs \
   --front design/ghosts/evidence/round7-reference-001/trial-012-concept-b-pose-reference/front/front.png \
-  --out design/ghosts/evidence/round7-blender-001/neutral-002 --neutral-only
+  --out design/ghosts/evidence/round7-blender-001/neutral-003 --neutral-only
 bash -n scripts/launch-ghosts-r7-blender.sh
 ```
 
@@ -21,7 +21,7 @@ Only front is required, pinned to SHA256 `ab550a19a6a902665b812bbf68aae5a8aed2a1
 
 ## First actual run — only after parent checkpoint + GO
 
-The proposed bound is20:25ET on December6; compute a fresh absolute Unix timestamp at launch, never reuse an R6 deadline. Recheck standing Spark-B claim14933e47, actual host/headroom and physical FLUX cleanup immediately beforehand. No launch may overlap the image-model workload. Parent-owned claim/window decisions remain external to this script.
+The proposed bound is20:40ET on December6; compute a fresh absolute Unix timestamp at launch, never reuse an R6 deadline. Recheck standing Spark-B claim14933e47, actual host/headroom and physical FLUX cleanup immediately beforehand. No launch may overlap the image-model workload. Parent-owned claim/window decisions remain external to this script.
 
 Stage only this lane's new builder/launcher/README plus required unchanged sources into `/home/derrick/aerobeat-asset-pilot/ghosts-r7-001/`, preserving repo-relative layout:
 
@@ -34,11 +34,11 @@ Copied source files are read-only inputs. Use existing pinned Blender at the R6 
 
 ```sh
 # ON assigned Spark-B, from the staged root, AFTER fresh admission and GO:
-AEROBEAT_COMPUTE_STOP_AT=$(TZ=America/New_York date -d '2026-12-06 20:25:00' +%s) \
-AEROBEAT_RESOURCE_LOG="$PWD/neutral002-memory.jsonl" \
+AEROBEAT_COMPUTE_STOP_AT=$(TZ=America/New_York date -d '2026-12-06 20:40:00' +%s) \
+AEROBEAT_RESOURCE_LOG="$PWD/neutral003-memory.jsonl" \
 bash scripts/launch-ghosts-r7-blender.sh \
   --front design/ghosts/evidence/round7-reference-001/trial-012-concept-b-pose-reference/front/front.png \
-  --out design/ghosts/evidence/round7-blender-001/neutral-002 --neutral-only
+  --out design/ghosts/evidence/round7-blender-001/neutral-003 --neutral-only
 ```
 
 Launcher uses new R7 unit/layout, CyclesCPU/no GPU, threads4, all-thread native CPUs0–7,32GiB/no swap, native runtime at most900sec and watchdog at most850sec, shortened to the fresh absolute bound. Host guard is unchanged: stop at used>=102GiB or available<8GiB. Retain actual run/job/resource evidence, inspect every live thread's affinity, and prove physical process/cgroup cleanup afterward. The launcher is prepared source, not evidence of admission or a run.

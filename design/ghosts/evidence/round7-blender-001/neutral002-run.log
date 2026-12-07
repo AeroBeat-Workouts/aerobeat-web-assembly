@@ -1,0 +1,39 @@
+before {'used': 7086407680, 'available': 123576758272, 'swapUsed': 2114981888}
+Running as unit: aerobeat-r7-neutral002.service; invocation ID: 13675c9922e540949c9d8bdc2305771e
+Blender 4.0.2
+Read blend: "/home/derrick/aerobeat-asset-pilot/ghosts-r7-001/design/ghosts/evidence/round6-standard-001/rigged-006/character.blend"
+Traceback (most recent call last):
+  File "/home/derrick/aerobeat-asset-pilot/ghosts-r7-001/scripts/ghosts-r7-reference-blender.py", line 403, in <module>
+    main()
+  File "/home/derrick/aerobeat-asset-pilot/ghosts-r7-001/scripts/ghosts-r7-reference-blender.py", line 399, in main
+    build(args,p,refs,lib)
+  File "/home/derrick/aerobeat-asset-pilot/ghosts-r7-001/scripts/ghosts-r7-reference-blender.py", line 277, in build
+    pose_ns['TARGETS']=ast.literal_eval(target_node.value)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/ast.py", line 112, in literal_eval
+    return _convert(node_or_string)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/ast.py", line 101, in _convert
+    return dict(zip(map(_convert, node.keys),
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/ast.py", line 111, in _convert
+    return _convert_signed_num(node)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/ast.py", line 85, in _convert_signed_num
+    return _convert_num(node)
+           ^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/ast.py", line 76, in _convert_num
+    _raise_malformed_node(node)
+  File "/usr/lib/python3.12/ast.py", line 73, in _raise_malformed_node
+    raise ValueError(msg + f': {node!r}')
+ValueError: malformed node or string on line 26: <ast.Call object at 0xe81a453e3110>
+
+Error: script failed, file: '/home/derrick/aerobeat-asset-pilot/ghosts-r7-001/scripts/ghosts-r7-reference-blender.py', exiting.
+
+Blender quit
+Finished with result: exit-code
+Main processes terminated with: code=exited/status=1
+Service runtime: 10.042s
+CPU time consumed: 10.329s
+Memory peak: 256.0K
+Memory swap peak: 0B

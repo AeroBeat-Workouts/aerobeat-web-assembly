@@ -1,0 +1,13 @@
+2026-12-06T20:18:23-05:00
+RuntimeMaxUSec=7min 22s
+MainPID=0
+Result=exit-code
+ControlGroup=
+AllowedCPUs=0-7
+MemoryMax=34359738368
+MemorySwapMax=0
+CPUAffinity=0-7
+ActiveState=failed
+               total        used        free      shared  buff/cache   available
+Mem:     130663165952  7220723712 86336884736     4030464 38884810752 123442442240
+Swap:    17179865088  2114715648 15065149440
