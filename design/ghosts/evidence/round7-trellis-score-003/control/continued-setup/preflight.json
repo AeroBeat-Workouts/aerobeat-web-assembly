@@ -1,0 +1,12 @@
+{
+  "at": 1796675728.966505,
+  "host": "dgx-spark-c",
+  "meminfo": "MemTotal:       127598768 kB\nMemFree:        103223720 kB\nMemAvailable:   118971840 kB\nBuffers:          601716 kB\nCached:         15597724 kB\nSwapCached:      2633716 kB\nActive:          5260528 kB\nInactive:       14314572 kB\nActive(anon):    2806600 kB\nInactive(anon):   578052 kB\nActive(file):    2453928 kB\nInactive(file): 13736520 kB\nUnevictable:       23292 kB\nMlocked:           23292 kB\nSwapTotal:      16777212 kB\nSwapFree:       11925308 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:              3976 kB\nWriteback:             4 kB\nAnonPages:       3367304 kB\nMapped:           359064 kB\nShmem:              4504 kB\nKReclaimable:     699092 kB\nSlab:            1304040 kB\nSReclaimable:     699092 kB\nSUnreclaim:       604948 kB\nKernelStack:       14624 kB\nShadowCallStack:    3748 kB\nPageTables:        37012 kB\nSecPageTables:     38016 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:    80576596 kB\nCommitted_AS:    9712852 kB\nVmallocTotal:   135288315904 kB\nVmallocUsed:      117464 kB\nVmallocChunk:          0 kB\nPercpu:            60240 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:      4096 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:   1048576 kB\nFilePmdMapped:         0 kB\nCmaTotal:              0 kB\nCmaFree:               0 kB\nBalloon:               0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\n",
+  "availableBytes": 121827164160,
+  "ports": {
+    "37311": 111,
+    "37312": 111
+  },
+  "gpu": "",
+  "gpuQueryExit": 0
+}

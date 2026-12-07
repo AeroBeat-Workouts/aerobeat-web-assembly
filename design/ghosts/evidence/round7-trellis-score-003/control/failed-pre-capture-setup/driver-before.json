@@ -1,0 +1,46 @@
+{
+  "at": 1796675400.784,
+  "processes": [
+    {
+      "pid": 1207194,
+      "tasks": [
+        {
+          "tid": 1207194,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1207195,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1207196,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1207197,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1207198,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1207199,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1207200,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-score-driver-003.service\n"
+    }
+  ],
+  "memory": {
+    "memory.max": "8589934592",
+    "memory.swap.max": "0",
+    "memory.current": "9883648",
+    "memory.peak": "10522624"
+  },
+  "hostMeminfo": "MemTotal:       12947664 kB\nMemFree:         3686612 kB\nMemAvailable:    4743200 kB\nBuffers:           62212 kB\nCached:           949164 kB\nSwapCached:      2281188 kB\nActive:          3508832 kB\nInactive:        4151012 kB\nActive(anon):    3004448 kB\nInactive(anon):  3653904 kB\nActive(file):     504384 kB\nInactive(file):   497108 kB\nUnevictable:       11944 kB\nMlocked:           11944 kB\nSwapTotal:      20971516 kB\nSwapFree:       14778200 kB\nZswap:             74844 kB\nZswapped:         133156 kB\nDirty:              1708 kB\nWriteback:             0 kB\nAnonPages:       6310172 kB\nMapped:           260648 kB\nShmem:              9860 kB\nKReclaimable:     386712 kB\nSlab:             772784 kB\nSReclaimable:     386712 kB\nSUnreclaim:       386072 kB\nKernelStack:       20656 kB\nPageTables:       125284 kB\nSecPageTables:      5944 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:    27445348 kB\nCommitted_AS:   22190380 kB\nVmallocTotal:   34359738367 kB\nVmallocUsed:      125620 kB\nVmallocChunk:          0 kB\nPercpu:            19136 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:         0 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:      2048 kB\nFilePmdMapped:         0 kB\nCmaTotal:              0 kB\nCmaFree:          408524 kB\nUnaccepted:            0 kB\nBalloon:               0 kB\nGPUActive:       5190796 kB\nGPUReclaim:            0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\nDirectMap4k:     4635900 kB\nDirectMap2M:     7624704 kB\nDirectMap1G:     2097152 kB\n"
+}

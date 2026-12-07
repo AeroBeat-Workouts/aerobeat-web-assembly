@@ -1,0 +1,34 @@
+{
+  "at": 1796675921.6366432,
+  "pids": [
+    647208,
+    647209,
+    647221,
+    647223,
+    647225,
+    647228,
+    647229,
+    647249,
+    647252,
+    647262,
+    648224,
+    648225
+  ],
+  "tidCount": 114,
+  "allAbsent": true,
+  "cgroupPresent": false,
+  "ports": {
+    "37311": 111,
+    "37312": 111
+  },
+  "rootPresent": false,
+  "allObservedThreadsCpu0to7": true,
+  "threadSamples": [
+    70,
+    111,
+    84
+  ],
+  "meminfo": "MemTotal:       127598768 kB\nMemFree:        103219440 kB\nMemAvailable:   118968012 kB\nBuffers:          601772 kB\nCached:         15598044 kB\nSwapCached:      2633792 kB\nActive:          5264564 kB\nInactive:       14314688 kB\nActive(anon):    2810380 kB\nInactive(anon):   578052 kB\nActive(file):    2454184 kB\nInactive(file): 13736636 kB\nUnevictable:       23292 kB\nMlocked:           23292 kB\nSwapTotal:      16777212 kB\nSwapFree:       11925308 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:             10908 kB\nWriteback:             0 kB\nAnonPages:       3371232 kB\nMapped:           360028 kB\nShmem:              4508 kB\nKReclaimable:     699172 kB\nSlab:            1304048 kB\nSReclaimable:     699172 kB\nSUnreclaim:       604876 kB\nKernelStack:       14688 kB\nShadowCallStack:    3680 kB\nPageTables:        37292 kB\nSecPageTables:     38016 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:    80576596 kB\nCommitted_AS:    9714324 kB\nVmallocTotal:   135288315904 kB\nVmallocUsed:      117836 kB\nVmallocChunk:          0 kB\nPercpu:            60240 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:      4096 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:   1048576 kB\nFilePmdMapped:         0 kB\nCmaTotal:              0 kB\nCmaFree:               0 kB\nBalloon:               0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\n",
+  "gpu": "",
+  "gpuQueryExit": 0
+}

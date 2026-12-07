@@ -1,0 +1,5 @@
+81930f51f4739b0eafb079946731048559bedb1aa74378839eda06e9ff16aec5  scripts/capture-ghosts-r6-silhouette.mjs
+fad23a8465a7b1ca47aebae1db54b1e8a7cdd6cb51bb4fea588bab7492ccf964  scripts/ghosts-silhouette-metrics.py
+48c6a2606acf7e8f8ec80f3689b3a00a1384d4606c309d2171c336aa134f9126  scripts/rasterize-ghosts-silhouette.py
+5ecf89f196e356a4d65b77bc4520c23d3e826f52b82a735f8f9e6839e9bb5b67  dist-ghosts-r7-trellis-production-003/assets/high.glb
+9296d38e67fe17d6c08784b4da9389dced12dde17220fef510071a370cf57482  dist-ghosts-r7-trellis-production-003/assets/low.glb

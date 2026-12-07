@@ -1,0 +1,24 @@
+Running as unit: aerobeat-r7-trellis-score-driver-003.service; invocation ID: 6f551a7a31654e3b8d9afc1707622cdd
+node:internal/fs/promises:639
+  return new FileHandle(await PromisePrototypeThen(
+                        ^
+
+Error: ENOTDIR: not a directory, open '/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round7-trellis-production-003/qa-001/result.json/result.json'
+    at async open (node:internal/fs/promises:639:25)
+    at async readFile (node:internal/fs/promises:1249:14)
+    at async file:///home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/scripts/capture-ghosts-r6-silhouette.mjs:13:30 {
+  errno: -20,
+  code: 'ENOTDIR',
+  syscall: 'open',
+  path: '/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round7-trellis-production-003/qa-001/result.json/result.json'
+}
+
+Node.js v22.22.2
+Error: No complete overlapping live driver/browser sample; do not relabel post-exit data
+    at main (/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round7-trellis-source-003/control/observe-driver.cjs:80:20)
+Finished with result: exit-code
+Main processes terminated with: code=exited/status=1
+Service runtime: 1.523s
+CPU time consumed: 211ms
+Memory peak: 256.0K
+Memory swap peak: 0B

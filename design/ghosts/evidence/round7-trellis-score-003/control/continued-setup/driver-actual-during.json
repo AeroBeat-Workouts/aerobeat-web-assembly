@@ -1,0 +1,80 @@
+{
+  "at": 1796675800.812,
+  "processes": [
+    {
+      "pid": 1211903,
+      "tasks": [
+        {
+          "tid": 1211903,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1211904,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1211905,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1211906,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1211907,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1211908,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1211909,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-score-continued-driver-003.service\n"
+    },
+    {
+      "pid": 1211911,
+      "tasks": [
+        {
+          "tid": 1211911,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1211912,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1211913,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1211914,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1211915,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1211916,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1211917,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-trellis-score-continued-driver-003.service\n"
+    }
+  ],
+  "memory": {
+    "memory.max": "8589934592",
+    "memory.swap.max": "0",
+    "memory.current": "55017472",
+    "memory.peak": "55382016"
+  },
+  "hostMeminfo": "MemTotal:       12947664 kB\nMemFree:         2231656 kB\nMemAvailable:    4137500 kB\nBuffers:           46244 kB\nCached:          2643500 kB\nSwapCached:      2370056 kB\nActive:          4794760 kB\nInactive:        4468372 kB\nActive(anon):    3837724 kB\nInactive(anon):  3582060 kB\nActive(file):     957036 kB\nInactive(file):   886312 kB\nUnevictable:       11976 kB\nMlocked:           11976 kB\nSwapTotal:      20971516 kB\nSwapFree:       14902488 kB\nZswap:             29588 kB\nZswapped:          59500 kB\nDirty:              1708 kB\nWriteback:             0 kB\nAnonPages:       6263216 kB\nMapped:          1061088 kB\nShmem:            846256 kB\nKReclaimable:     394112 kB\nSlab:             766892 kB\nSReclaimable:     394112 kB\nSUnreclaim:       372780 kB\nKernelStack:       22784 kB\nPageTables:       132532 kB\nSecPageTables:      5944 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:    27445348 kB\nCommitted_AS:   25284552 kB\nVmallocTotal:   34359738367 kB\nVmallocUsed:      127656 kB\nVmallocChunk:          0 kB\nPercpu:            19136 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:         0 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:    376832 kB\nFilePmdMapped:         0 kB\nCmaTotal:              0 kB\nCmaFree:           55880 kB\nUnaccepted:            0 kB\nBalloon:               0 kB\nGPUActive:       5190796 kB\nGPUReclaim:            0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\nDirectMap4k:     4635900 kB\nDirectMap2M:     7624704 kB\nDirectMap1G:     2097152 kB\n"
+}

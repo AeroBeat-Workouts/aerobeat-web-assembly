@@ -1,0 +1,26 @@
+{
+  "at": 1796675487.6789007,
+  "pids": [
+    644631,
+    644632,
+    644644,
+    644646,
+    644648,
+    644651,
+    644652,
+    644672,
+    644675,
+    644680
+  ],
+  "tidCount": 94,
+  "allAbsent": true,
+  "cgroupPresent": false,
+  "ports": {
+    "37311": 111,
+    "37312": 111
+  },
+  "rootPresent": false,
+  "meminfo": "MemTotal:       127598768 kB\nMemFree:        103209420 kB\nMemAvailable:   118957536 kB\nBuffers:          601696 kB\nCached:         15597744 kB\nSwapCached:      2633716 kB\nActive:          5261248 kB\nInactive:       14314568 kB\nActive(anon):    2807320 kB\nInactive(anon):   578052 kB\nActive(file):    2453928 kB\nInactive(file): 13736516 kB\nUnevictable:       23292 kB\nMlocked:           23292 kB\nSwapTotal:      16777212 kB\nSwapFree:       11925308 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:             10268 kB\nWriteback:             0 kB\nAnonPages:       3368196 kB\nMapped:           358460 kB\nShmem:              4508 kB\nKReclaimable:     699092 kB\nSlab:            1304008 kB\nSReclaimable:     699092 kB\nSUnreclaim:       604916 kB\nKernelStack:       14496 kB\nShadowCallStack:    3696 kB\nPageTables:        36208 kB\nSecPageTables:     38016 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:    80576596 kB\nCommitted_AS:    9714308 kB\nVmallocTotal:   135288315904 kB\nVmallocUsed:      117740 kB\nVmallocChunk:          0 kB\nPercpu:            60240 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:      4096 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:   1048576 kB\nFilePmdMapped:         0 kB\nCmaTotal:              0 kB\nCmaFree:               0 kB\nBalloon:               0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\n",
+  "gpu": "",
+  "gpuQueryExit": 0
+}

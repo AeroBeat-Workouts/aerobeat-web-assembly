@@ -1,0 +1,11 @@
+Running as unit: aerobeat-r7-trellis-score-continued-driver-003.service; invocation ID: d3764483ba65496891678100be7a7120
+{"mode":"flow","lod":"low","iou":0.7451704981127222,"passes090":false}
+{"mode":"boxing","lod":"low","iou":0.8032951413477067,"passes090":false}
+{"mode":"flow","lod":"high","iou":0.7459759291410412,"passes090":false}
+{"mode":"boxing","lod":"high","iou":0.8054781214111171,"passes090":false}
+Finished with result: success
+Main processes terminated with: code=exited/status=0
+Service runtime: 17.023s
+CPU time consumed: 4.270s
+Memory peak: 146.0M
+Memory swap peak: 0B
