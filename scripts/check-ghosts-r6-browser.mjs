@@ -88,7 +88,7 @@ async function diagnostics(page) {
     }
     let activeIdentityError = 0;
     for (let i = 0; i < n * 16; i++) activeIdentityError = Math.max(activeIdentityError, Math.abs(s.palette[i] - (i % 16 % 5 === 0 ? 1 : 0)));
-    return {describe: d, boneCount: n, jointNames: s.jointNames, streamParity: s.streamParity, indexParity: s.indexParity,
+    return {describe: d, baseStreamParity:s.baseStreamParity, ...(s.handMorph?{handMorph:s.handMorph}:{}), boneCount: n, jointNames: s.jointNames, streamParity: s.streamParity, indexParity: s.indexParity,
       triangleIndexFormat: s.triangleIndexFormat, vertexCount: s.vertexCount, pointCount: s.pointCount, indexCount: s.indexCount,
       triangles: stream(s.triangles), points: stream(s.points),
       palette: {length: s.palette.length, finite: finite(s.palette), float32: s.palette.every(v => v === Math.fround(v)),
@@ -118,6 +118,12 @@ function assertStandardRig(q, mode, lod) {
     assert.ok(Math.abs(q.modelMatrix[i] - expected) < 1e-5, 'World model matrix must contain entity rigid placement once, outside skin palette');
   }
   for (const key of ['positions', 'normals', 'joints', 'weights']) assert.equal(q.streamParity[key], true);
+  for(const key of ['positions','normals','indices','joints','weights'])assert.equal(q.baseStreamParity[key],true);
+  if(q.handMorph){
+    assert.deepEqual(q.handMorph.targetNames.slice().sort(),['fist','grip']);
+    assert.equal(q.handMorph.weightsMatchMode,true);
+    assert.deepEqual(q.handMorph.weights,q.handMorph.targetNames.map(name=>name===(mode==='flow'?'grip':mode==='boxing'?'fist':null)?1:0));
+  }
   assert.equal(q.indexParity, true);
   assert.equal(q.vertexCount, d.metrics.vertices); assert.equal(q.indexCount, d.metrics.triangleCount * 3);
   assert.equal(q.triangleIndexFormat, d.uploadedStreamInfo.triangleIndexFormat);

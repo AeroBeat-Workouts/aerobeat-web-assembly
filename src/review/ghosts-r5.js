@@ -88,8 +88,20 @@ function getUploadedStreams(){
   };
   const triangles=read(body.meshes[0]),points=read(body.meshes[1]);
   const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
-  return {triangles,points,palette:Array.from(body.palette),modelMatrix:Array.from(body.entity.getWorldTransform().data),jointNames:body.surface.standardRig?.names??null,bindMatrices:Array.from(body.surface.bindMatrices),inverseBindMatrices:Array.from(body.surface.inverseBindMatrices),
-    streamParity:Object.fromEntries(['positions','normals','joints','weights'].map(key=>[key,same(triangles[key],body.surface[key])&&same(points[key],body.surface.points[key])&&same(points[key],triangles[key])])),indexParity:same(triangles.indices,body.surface.indices),...describe().uploadedStreamInfo};
+  // Validate the actual uploads against the imported static shape selected by
+  // review mode, independently of the renderer's cached upload arrays.
+  const targets=body.surface.morphTargets,target=targets?.find(t=>t.name===(mode==='flow'?'grip':mode==='boxing'?'fist':null));
+  const original=surfaces.get(lod).original;
+  const baseStreamParity=Object.fromEntries(['positions','normals','indices','joints','weights'].map(key=>[key,same(body.surface[key],original[key])]));
+  if(!Object.values(baseStreamParity).every(Boolean))throw new Error('Imported original base streams changed during morph selection');
+  const expected={positions:original.positions,normals:original.normals,joints:original.joints,weights:original.weights};
+  if(target){
+    expected.positions=expected.positions.map((v,i)=>v+target.positions[i]);
+    expected.normals=expected.normals.map((v,i)=>v+target.normals[i]);
+    for(let i=0;i<expected.normals.length;i+=3){const length=Math.hypot(...expected.normals.subarray(i,i+3));for(let k=0;k<3;k++)expected.normals[i+k]/=length;}
+  }
+  return {baseStreamParity,...(targets?{handMorph:{targetNames:targets.map(t=>t.name),weights:Array.from(body.morphWeights),weightsMatchMode:same(body.morphWeights,targets.map(t=>t===target?1:0))}}:{}),triangles,points,palette:Array.from(body.palette),modelMatrix:Array.from(body.entity.getWorldTransform().data),jointNames:body.surface.standardRig?.names??null,bindMatrices:Array.from(body.surface.bindMatrices),inverseBindMatrices:Array.from(body.surface.inverseBindMatrices),
+    streamParity:Object.fromEntries(['positions','normals','joints','weights'].map(key=>[key,same(triangles[key],expected[key])&&same(points[key],expected[key])&&same(points[key],triangles[key])])),indexParity:same(triangles.indices,body.surface.indices),...describe().uploadedStreamInfo};
 }
 // Inspection/scoring API only: same production skin, opaque white fragment, no pose change.
 async function setSolidMask(value){assertReady();if(typeof value!=='boolean'||(value&&style!=='mesh'))throw new TypeError('Solid mask requires Mesh and a boolean');solidMask=value;body.setSolidMask(value);await settle();return describe();}
@@ -114,7 +126,8 @@ async function boot(){
     const surface=importGhostBodyGlb(bytes);
     if(key==='low'&&surface.indices.length/3>=6000)throw new Error('R5 low GLB must have fewer than 6000 triangles');
     // Fixture uses this one scalar rig dimension, not the old generated anatomy.
-    surfaces.set(key,{surface:{...surface,profile:{headHeight:1}},bytes:bytes.byteLength});
+    const original=Object.fromEntries(['positions','normals','indices','joints','weights'].map(name=>[name,surface[name].slice()]));
+    surfaces.set(key,{surface:{...surface,profile:{headHeight:1}},original,bytes:bytes.byteLength});
   }
   app=new pc.Application(canvas,{graphicsDeviceOptions:{alpha:false,antialias:false,preserveDrawingBuffer:true}});
   app.graphicsDevice.maxPixelRatio=1;app.setCanvasResolution(pc.RESOLUTION_FIXED,1024,1024);
