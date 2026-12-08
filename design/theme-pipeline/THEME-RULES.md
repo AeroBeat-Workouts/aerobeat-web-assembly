@@ -14,6 +14,12 @@ Derrick's standing rules, December 5, 2026, 23:25 and 23:29, relayed by Coordina
 
 8. **Theme and world text must meet the shared VR size minimum as well as contrast.** Its apparent height at the intended reading viewpoints must be at least **1.0°**, equivalent to menu-kit `TEXT_MIN = 25` design px on the 1600×1000 / approximately 40° vertical frame. Check the actual projection at the intended distance and allowed reading poses, not only a texture's font size or a mesh's local units. Scale or remove tiny world labels; higher texture resolution alone does not make them larger to the athlete. Keep the existing contrast backing and at least 4.5:1 for normal text or 3:1 for qualifying large text. Size and contrast are separate requirements. This projected-size addition was approved by Coordinator434 on December 6, following Derrick's larger-text revision. The shared token source is `@aerobeat/web-ui/menu-kit`; do not retain the superseded 22px minimum.
 
+## Texture-budget interpretation
+
+Coordinator434 clarified on December8,2026: the **8MiB per-hero-prop texture limit applies to a standalone prop**, not shared terrain maps. Shared mountain/terrain maps count against the unchanged **96MiB total texture budget**. This is a classification clarification, not a budget waiver; report actual allocated bytes without rounding them down. All other prop, texture-size, geometry and download limits remain unchanged.
+
+For example, Aero's two shared2k rock terrain maps allocate8,388,648bytes including their12 native-compressed mip levels. They are governed by the total texture cap, not the single-prop cap. Its actual full-menu allocation was99,292,596bytes (94.692799MiB); this example is a software-Vulkan/IWER resource measurement, not physical-headset timing or acceptance of another build.
+
 ## Review checklist
 
 Use this with the existing common-issues checklist, not instead of it. Record **pass, fail or unverified** and link the actual affected source/build and relevant views. Missing evidence stays unverified. Do not infer a visual failure from missing evidence, or a visual pass from source code.
