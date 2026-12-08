@@ -750,11 +750,13 @@ function pollCalibrationSetup() {
   if (!input) return;
   const setupRoute = ["setup-webcam", "setup-vr"].includes(vertical.route);
   if (input === "vr" && !menu.xr.active) return;
-  if (!setupRoute && !calibrationUi.complete && !calibrationUi.requestKey) return;
   if (calibrationUi.inGame) {
     calibrationUi.inGame = false;
     calibrationUi.requestKey = null;
   }
+  // Completion is a saved setup fact, not ownership of a live presong request.
+  // Outside setup, poll only the native owner that was explicitly requested.
+  if (!setupRoute && !calibrationUi.requestKey) return;
   const key = calibrationConfigurationKey();
   if (calibrationUi.requestKey !== key && (calibrationUi.complete || setupRoute) && !calibrationUi.error) {
     void beginCalibrationSetup(); return;
@@ -1333,7 +1335,13 @@ async function closeCalibrationForPlay(xr) {
   // Native retains committed geometry, releases pre-song media ownership and
   // lets the normal Play path establish its OWN current tracking/evidence.
   calibrationUi.busy = true;
-  try { await game.cancelBodyCalibration(); return true; }
+  try {
+    await game.cancelBodyCalibration();
+    // Play releases the presong owner, not the genuinely completed setup.
+    // Results/Home must not poll its cancelled snapshot or start another restore.
+    calibrationUi.requestKey = null; calibrationUi.native = null;
+    return true;
+  }
   catch (error) { calibrationUi.error = message(error); say(calibrationUi.error); return false; }
   finally { calibrationUi.busy = false; }
 }
@@ -1709,6 +1717,10 @@ async function applyCalibrationAccount() {
     calibrationUi.explicitSignIn = false; calibrationUi.redirectDraft = null; clearSignInCalibrationDraft();
   }
   calibrationUi.accountId = id; calibrationUi.accountBand = band; calibrationUi.accountEligible = eligible;
+  // A different account must establish its own native setup. Releasing a Play
+  // owner preserves completion only while this identity/eligibility is unchanged.
+  calibrationUi.complete = false; calibrationUi.native = null; calibrationUi.savedCommit = null;
+  calibrationUi.continueIntent = null; calibrationUi.requestKey = null;
   if (!eligible) {
     calibrationUi.accountTask = calibrationProfile.setAccount({ signedIn: false, under13: band === "under13" });
     await calibrationUi.accountTask;

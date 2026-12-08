@@ -43,7 +43,22 @@ function host() {
     showRound5(route) { routes.push(route); vertical.route = route; }, say(text) { notices.push(text); }, message: (e) => e.message, Date, JSON, Error });
   const names = ["nativeCalibrationIsCurrent", "hasSavedSetupCalibration", "clearSignInCalibrationDraft", "takeSignInCalibrationDraft", "stageSignInCalibrationDraft", "adoptSignInCalibrationDraft", "webcamView", "calibrationSource", "calibrationConfigurationKey", "beginCalibrationSetup", "persistCurrentBodyCalibration", "pollCalibrationSetup", "chooseCalibrationInput", "finishCalibrationSetup", "requestRecalibration", "cancelCalibrationSetup", "applyCalibrationAccount", "closeCalibrationForPlay", "dataAccountId", "updateAccountDataView", "downloadAccountData", "confirmAccountDeletion", "showAccountDeletionNotice", "deleteAccountData"];
   vm.runInContext(names.map(hook).join("\n"), context);
-  return { ui, profile, calls, routes, game, auth, vertical, transient, notices, downloads, run: (code) => vm.runInContext(code, context) };
+  return { ui, profile, calls, routes, game, auth, vertical, transient, notices, downloads, run: (code) => vm.runInContext(code, context),
+    mountResults() {
+      const routeActions = {};
+      Object.assign(context, { ONBOARDING_V2_ROUTES: ['setup', 'setup-webcam', 'setup-vr'], overlays: null, kitHost: null,
+        primaryView: () => ({}), resultsView: () => ({}), onboardingView: (_route, view) => view,
+        vrSetupView: () => ({}), selectPlaylist() {},
+        renderResultsV2: (_kit, _view, actions) => { routeActions.results = actions; return {}; },
+        renderHomeV2: () => ({}), renderOnboardingV2: () => ({}),
+        round5Host: { active: true, route: null, update() {}, show(route, render) { this.route = route; routes.push(route); render({}); } },
+      });
+      vm.runInContext(hook('showRound5'), context);
+      context.state.lastResult = { purpose: 'play', end: 'completed' };
+      vm.runInContext('showRound5("results")', context);
+      return routeActions.results;
+    },
+  };
 }
 test("actual input choice persists locally and requests genuine native setup before Home", async () => {
   const h = host(); h.run('chooseCalibrationInput("webcam")');
@@ -201,4 +216,52 @@ test("actual XR setup retains the native owner/candidate through temporary loss 
 test("actual Play closes native pre-song ownership without a per-playlist T-pose request", async () => {
   const h = host(); h.profile.setInputMode("webcam"); h.ui.complete = true;
   assert.equal(await h.run("closeCalibrationForPlay(false)"), true); assert.deepEqual(h.calls, ["cancel"]);
+});
+for (const xr of [false, true]) for (const signedIn of [false, true]) for (const gameTick of [false, true]) {
+  test(`completed ${xr ? 'XR' : 'webcam'} ${signedIn ? 'account' : 'guest'} Results Home preserves setup after released native owner (game tick ${gameTick})`, async () => {
+    const h = host(), source = xr ? 'xr' : 'webcam';
+    if (signedIn) {
+      h.auth.athlete = { athleteId: 'owned-completion-fixture', ageRequired: false, friends: { ageBand: 'adult' } };
+      let remote = null;
+      h.auth.api.request = async (path, options) => {
+        if (path === '/v1/me/prefs') remote = options.body.bodyMetrics;
+        return { status: 200, body: { athleteId: h.auth.athlete.athleteId, prefs: { bodyMetrics: remote } } };
+      };
+      await h.run('applyCalibrationAccount()');
+    }
+    h.profile.setInputMode(xr ? 'vr' : 'webcam'); h.run(`menu.xr.active = ${xr}`);
+    h.vertical.route = xr ? 'setup-vr' : 'setup-webcam'; await h.run('beginCalibrationSetup()');
+    const measured = xr ? { version: 1, units: 'metres', armSpanM: 1.6, shoulderHeightM: 1.4, eyeToShoulderM: .25, spanMeasurement: 'both' } : webcam;
+    h.game.snapshot = { source, status: 'measured', fresh: true, tracking: true, calibrationId: 'completed-native-setup', measuredProfile: measured };
+    h.game.measured = measured; h.ui.lastPoll = 0; h.run('pollCalibrationSetup()'); await flush(); h.run('finishCalibrationSetup()');
+    assert.equal(h.ui.complete, true); assert.equal(h.vertical.route, 'home');
+    const saved = structuredClone(h.profile.metrics()), setupRequests = h.calls.filter(call => typeof call === 'object').length;
+    h.game.cancelBodyCalibration = async () => { h.calls.push('cancel'); h.game.snapshot = { source, status: 'cancelled', fresh: false, tracking: false, calibrationId: null, measuredProfile: null }; };
+    assert.equal(await h.run(`closeCalibrationForPlay(${xr})`), true);
+    h.run('state.mode = "game"'); if (gameTick) h.run('pollCalibrationSetup()');
+    h.run('state.mode = "menu"'); const actions = h.mountResults();
+    for (let i = 0; i < 3; i++) { h.ui.lastPoll = 0; h.run('pollCalibrationSetup()'); await flush(); }
+    actions.home();
+    assert.equal(h.vertical.route, 'home', 'actual Results action returns Home, not first-setup calibration');
+    assert.equal(h.ui.complete, true, 'retain only the genuinely completed setup; never manufacture completion at Results');
+    assert.equal(h.calls.filter(call => typeof call === 'object').length, setupRequests, 'no new presong restore/measurement owner on Results/Home');
+    assert.deepEqual(h.profile.metrics(), saved, 'persistent genuine calibration is unchanged');
+    assert.equal(h.game.snapshot.status, 'cancelled'); assert.equal(h.game.snapshot.fresh, false); assert.equal(h.game.snapshot.tracking, false, 'Home navigation must not fabricate native readiness');
+    h.ui.lastPoll = 0; h.run('pollCalibrationSetup()'); await flush(); assert.equal(h.vertical.route, 'home'); assert.equal(h.ui.complete, true);
+    h.run('state.lastResult = null'); const route = h.vertical.route; actions.home(); assert.equal(h.vertical.route, route, 'retired Results action is inert');
+  });
+}
+test('Results Home does not bypass unfinished first setup', () => {
+  const h = host(); h.profile.setInputMode('webcam'); const actions = h.mountResults(); actions.home();
+  assert.equal(h.vertical.route, 'setup-webcam'); assert.equal(h.ui.complete, false);
+});
+test('changed account cannot reuse completed guest setup at Results Home', async () => {
+  const h = host(); h.profile.setInputMode('webcam'); await h.profile.saveMeasured(envelope(), { calibrationMethod: 'measured_t_pose' });
+  h.ui.complete = true; h.ui.requestKey = 'previous-guest-owner'; h.ui.savedCommit = 'guest-native';
+  const actions = h.mountResults(); h.auth.athlete = { athleteId: 'different-owned-account', ageRequired: false, friends: { ageBand: 'adult' } };
+  h.auth.api.request = async () => ({ status: 200, body: { athleteId: h.auth.athlete.athleteId, prefs: {} } });
+  await h.run('applyCalibrationAccount()'); actions.home();
+  assert.equal(h.vertical.route, 'setup-webcam'); assert.equal(h.ui.complete, false); assert.equal(h.profile.metrics(), null, 'guest metrics are not promoted to the new account');
+  h.ui.lastPoll = 0; h.run('pollCalibrationSetup()'); await flush();
+  assert.equal(h.calls.at(-1).source, 'webcam'); assert.equal(Object.hasOwn(h.calls.at(-1), 'profile'), false, 'new account must genuinely calibrate its absent profile');
 });
