@@ -61,6 +61,48 @@ test('default release checker still requires live HEAD and clean release worktre
   } }), /Release dependency worktree is dirty/);
 });
 
+// Execute the actual CLI entry through its first server boundary with mocks only.
+// Never mutate the real environment or import/run the browser validator here.
+function consoleEntry(env) {
+  const calls = [], messages = [], skipped = new Error('mock process exit');
+  const start = consoleSource.indexOf('validateReadPixelsConsolePolicy();');
+  const end = consoleSource.indexOf('await vite.listen();');
+  assert.ok(start >= 0 && end > start);
+  const run = new Function('process', 'console', 'validateReadPixelsConsolePolicy', 'validateAssemblyConsoleCollectorSources', 'createViteServer', `return (async()=>{${consoleSource.slice(start, end)} return vite;})()`);
+  const execution = run({ env, exit(code) { calls.push(['exit', code]); throw skipped; } },
+    { log(message) { messages.push(message); } },
+    () => { calls.push(['readpixels']); },
+    async () => { calls.push(['collector-sources']); },
+    async options => { calls.push(['vite', options]); return options; });
+  return { execution, calls, messages, skipped };
+}
+
+for (const [label, env] of [
+  ['default/unset', {}],
+  ['undefined', { AEROBEAT_BROWSER_CHECKS: undefined }],
+  ['empty', { AEROBEAT_BROWSER_CHECKS: '' }],
+  ['zero', { AEROBEAT_BROWSER_CHECKS: '0' }],
+  ['true is not explicit one', { AEROBEAT_BROWSER_CHECKS: 'true' }],
+]) test(`console browser validator skips ${label} before server/browser creation`, async () => {
+  const run = consoleEntry(env);
+  await assert.rejects(run.execution, error => error === run.skipped);
+  assert.deepEqual(run.calls, [['readpixels'], ['collector-sources'], ['exit', 0]], 'retain source policy checks but never create a server');
+  assert.equal(run.messages.length, 1);
+  assert.match(run.messages[0], /^SKIP browser console validation:/u);
+  assert.match(run.messages[0], /no browser validation ran/u);
+  assert.doesNotMatch(run.messages[0], /Chromium .*validation passed/u);
+  assert.ok(consoleSource.indexOf('process.env.AEROBEAT_BROWSER_CHECKS') < consoleSource.indexOf('await createViteServer('));
+  assert.ok(consoleSource.indexOf('await createViteServer(') < consoleSource.indexOf('await chromium.launch('));
+});
+
+test('mock explicit one permits browser-check continuation without any real server or browser', async () => {
+  const run = consoleEntry({ AEROBEAT_BROWSER_CHECKS: '1', AEROBEAT_TEST_PROFILE: 'integration' });
+  const options = await run.execution;
+  assert.deepEqual(run.calls.map(call => call[0]), ['readpixels', 'collector-sources', 'vite']);
+  assert.equal(options.configFile, 'vite.integration.config.js');
+  assert.equal(run.messages.length, 0, 'enabled checks must not print SKIP');
+});
+
 test('console checker keeps standalone root while selecting integration config explicitly', async () => {
   const start = consoleSource.indexOf('const configFile =');
   const end = consoleSource.indexOf('await vite.listen();');

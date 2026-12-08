@@ -17,6 +17,13 @@ import {
 validateReadPixelsConsolePolicy();
 await validateAssemblyConsoleCollectorSources();
 
+// Only the authorized Spark runner may opt into browser execution. Keep direct
+// invocations and ordinary npm checks source-only unless explicitly enabled.
+if (process.env.AEROBEAT_BROWSER_CHECKS !== "1") {
+  console.log("SKIP browser console validation: AEROBEAT_BROWSER_CHECKS=1 is required on the authorized Spark runner. ReadPixels and console-collector source checks passed; no browser validation ran.");
+  process.exit(0);
+}
+
 // Private integration uses the approved supplier snapshots, but still exercises
 // the standalone index.html public root, not the menu integration entry.
 const configFile = process.env.AEROBEAT_TEST_PROFILE === "integration" ? "vite.integration.config.js" : "vite.config.js";
