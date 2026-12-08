@@ -1,0 +1,234 @@
+{
+  "baseline": "original003",
+  "candidate": "pass-003",
+  "checks": {
+    "high": {
+      "vertices": 56044,
+      "triangles": 112084,
+      "basePOSITIONTopologyRestHierarchyIBMsJointsWeightsExact": true,
+      "jointCount": 31,
+      "other25LocalQuaternionsAndTimesRootExact": true,
+      "onlySixAllowedChanged": {
+        "Flow": [
+          "LeftForeArmTwist",
+          "LeftWrist",
+          "LeftHand",
+          "RightForeArmTwist",
+          "RightWrist",
+          "RightHand"
+        ],
+        "Boxing": [
+          "LeftForeArmTwist",
+          "LeftWrist",
+          "LeftHand",
+          "RightForeArmTwist",
+          "RightWrist",
+          "RightHand"
+        ]
+      },
+      "targetCounts": {
+        "grip": {
+          "editedRowsVs003": 320,
+          "nonzeroRows": 320,
+          "outside320Exact": true
+        },
+        "fist": {
+          "editedRowsVs003": 320,
+          "nonzeroRows": 320,
+          "outside320Exact": true
+        }
+      },
+      "morphDefaults": [
+        0,
+        0
+      ],
+      "sha256": "55b860cea28050d291cd1cf87f967471e82885c16ffb07088a0a15fda184c88e"
+    },
+    "low": {
+      "vertices": 2756,
+      "triangles": 5508,
+      "basePOSITIONTopologyRestHierarchyIBMsJointsWeightsExact": true,
+      "jointCount": 31,
+      "other25LocalQuaternionsAndTimesRootExact": true,
+      "onlySixAllowedChanged": {
+        "Flow": [
+          "LeftForeArmTwist",
+          "LeftWrist",
+          "LeftHand",
+          "RightForeArmTwist",
+          "RightWrist",
+          "RightHand"
+        ],
+        "Boxing": [
+          "LeftForeArmTwist",
+          "LeftWrist",
+          "LeftHand",
+          "RightForeArmTwist",
+          "RightWrist",
+          "RightHand"
+        ]
+      },
+      "targetCounts": {
+        "grip": {
+          "editedRowsVs003": 320,
+          "nonzeroRows": 320,
+          "outside320Exact": true
+        },
+        "fist": {
+          "editedRowsVs003": 320,
+          "nonzeroRows": 320,
+          "outside320Exact": true
+        }
+      },
+      "morphDefaults": [
+        0,
+        0
+      ],
+      "sha256": "9dc1fef1a10292dda03c697d5bbfa638dcdcb306bc440668e5815cd0ed3c181f"
+    }
+  },
+  "normalDisclosure": {
+    "high": {
+      "base": {
+        "changedRows": 3,
+        "maxAbsDifference": 9.164214134216309e-05,
+        "changedVertexIndices": [
+          41080,
+          41146,
+          41170
+        ]
+      },
+      "targets": {
+        "grip": {
+          "overall": {
+            "changedRows": 359,
+            "maxAbsDifference": 1.6635386645793915
+          },
+          "outsideActualHands": {
+            "changedRows": 3,
+            "maxAbsDifference": 9.164214134216309e-05
+          },
+          "newOutsideActualHandsNonzeroRows": 39208,
+          "newOutsideActualHandsMaxAbs": 9.161233901977539e-05,
+          "original003OutsideActualHandsNonzeroRows": 39209,
+          "original003OutsideActualHandsMaxAbs": 9.164214134216309e-05
+        },
+        "fist": {
+          "overall": {
+            "changedRows": 359,
+            "maxAbsDifference": 1.199589490890503
+          },
+          "outsideActualHands": {
+            "changedRows": 3,
+            "maxAbsDifference": 0.00018325448036193848
+          },
+          "newOutsideActualHandsNonzeroRows": 39209,
+          "newOutsideActualHandsMaxAbs": 9.161233901977539e-05,
+          "original003OutsideActualHandsNonzeroRows": 39209,
+          "original003OutsideActualHandsMaxAbs": 9.164214134216309e-05
+        }
+      }
+    },
+    "low": {
+      "base": {
+        "changedRows": 0,
+        "maxAbsDifference": 0.0,
+        "changedVertexIndices": []
+      },
+      "targets": {
+        "grip": {
+          "overall": {
+            "changedRows": 356,
+            "maxAbsDifference": 1.663539856672287
+          },
+          "outsideActualHands": {
+            "changedRows": 0,
+            "maxAbsDifference": 0.0
+          },
+          "newOutsideActualHandsNonzeroRows": 453,
+          "newOutsideActualHandsMaxAbs": 1.1920928955078125e-07,
+          "original003OutsideActualHandsNonzeroRows": 453,
+          "original003OutsideActualHandsMaxAbs": 1.1920928955078125e-07
+        },
+        "fist": {
+          "overall": {
+            "changedRows": 356,
+            "maxAbsDifference": 1.1995601654052734
+          },
+          "outsideActualHands": {
+            "changedRows": 0,
+            "maxAbsDifference": 0.0
+          },
+          "newOutsideActualHandsNonzeroRows": 453,
+          "newOutsideActualHandsMaxAbs": 1.1920928955078125e-07,
+          "original003OutsideActualHandsNonzeroRows": 453,
+          "original003OutsideActualHandsMaxAbs": 1.1920928955078125e-07
+        }
+      }
+    }
+  },
+  "preserved002HandWorldFrames": {
+    "high": {
+      "Flow": {
+        "Left": {
+          "maxQuaternionComponentDifference": 1.288474585914301e-07,
+          "maxWorldOriginDifference": 2.0676787837459187e-08
+        },
+        "Right": {
+          "maxQuaternionComponentDifference": 9.852298846202423e-08,
+          "maxWorldOriginDifference": 4.026377498078659e-08
+        }
+      },
+      "Boxing": {
+        "Left": {
+          "maxQuaternionComponentDifference": 1.3320749081557892e-07,
+          "maxWorldOriginDifference": 8.835060527623284e-08
+        },
+        "Right": {
+          "maxQuaternionComponentDifference": 1.1982929293274935e-07,
+          "maxWorldOriginDifference": 8.89284523797329e-08
+        }
+      }
+    },
+    "low": {
+      "Flow": {
+        "Left": {
+          "maxQuaternionComponentDifference": 1.288474585914301e-07,
+          "maxWorldOriginDifference": 2.0676787837459187e-08
+        },
+        "Right": {
+          "maxQuaternionComponentDifference": 9.852298846202423e-08,
+          "maxWorldOriginDifference": 4.026377498078659e-08
+        }
+      },
+      "Boxing": {
+        "Left": {
+          "maxQuaternionComponentDifference": 1.3320749081557892e-07,
+          "maxWorldOriginDifference": 8.835060527623284e-08
+        },
+        "Right": {
+          "maxQuaternionComponentDifference": 1.1982929293274935e-07,
+          "maxWorldOriginDifference": 8.89284523797329e-08
+        }
+      }
+    }
+  },
+  "nativeBodyRestWeightsMaterialsGuard": true,
+  "nativeImages": 48,
+  "blendSHA256": "67deb6b389b78c09c85f00c998bb6ff941b350a6d869296ce5bb6b4f6ba716ff",
+  "scope": "Native diagnostic/export verification, NOT installed, visual, contact or containment acceptance",
+  "nativeModeWeights": {
+    "Neutral": [
+      0,
+      0
+    ],
+    "Flow": [
+      1,
+      0
+    ],
+    "Boxing": [
+      0,
+      1
+    ]
+  }
+}

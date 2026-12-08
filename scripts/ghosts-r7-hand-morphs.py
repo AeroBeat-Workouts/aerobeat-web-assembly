@@ -24,9 +24,16 @@ def _finger(co,center,length,angles,ring):
     sweep,shorten,return_depth=angles;t=CURLED_RINGS[ring]
     sweep=math.radians(sweep);radius=length*shorten/sweep;angle=sweep*t
     px=radius*math.sin(angle);py=radius*(math.cos(angle)-1)-return_depth*t
+    dy=-radius*sweep*math.sin(angle)-return_depth
+    if angles==CURLS['fist']:
+        # Only the distal half returns toward the palm (+Y). Continuing the
+        # old -return_depth*t everywhere held the pads away as an open cup.
+        # End the pad center just outside the existing palm, not inside it.
+        u=max(0.,min(1.,(t-.5)*2))
+        closure=-.042-(radius*(math.cos(sweep)-1)-return_depth)
+        py+=closure*u*u*(3-2*u);dy+=closure*12*u*(1-u)
     # Use the actual curve tangent for each entire ring, not per-corner hinges.
-    tangent=math.atan2(radius*sweep*math.sin(angle)+return_depth,
-                       radius*sweep*math.cos(angle))
+    tangent=math.atan2(-dy,radius*sweep*math.cos(angle))
     x=co[0]-center[0]-length*OPEN_RINGS[ring];y=(co[1]-center[1])*.85
     return (center[0]+px+x*math.cos(tangent)+y*math.sin(tangent),
             center[1]+py-x*math.sin(tangent)+y*math.cos(tangent),co[2])
@@ -37,32 +44,27 @@ def _dot(a,b):return sum(x*y for x,y in zip(a,b))
 
 
 def _thumb(co,center,name,ring):
-    if ring==0:return co  # Retain the entire original thumb-root ring exactly.
-    # Start at the exact old root, clear its -Z side, then oppose on the
-    # EXTERNAL (-Y) face of the curls. Old negative pitches went toward +Y
-    # and most of the old path stayed +X: the visible straight thumb bar.
+    # Oppose at the existing thumb base, including its first DIGIT ring.
+    # The palm opening stays neutral. Locking this oblique ring previously
+    # forced a giant bypass; then sampling control corners made a square rail.
     original=(.105,-.006,-.062);length=math.sqrt(_dot(original,original))
     axis=tuple(x/length for x in original);delta=tuple(a-b for a,b in zip(co,center))
     offset=tuple(x-original[k]*OPEN_RINGS[ring] for k,x in enumerate(delta))
-    # The fixed oblique root has a wide axial overhang: the first moving
-    # ring must clear it on -Z BEFORE turning under/across the index finger.
-    # An early Bezier turn crossed both this root and the index on actual003.
-    p0=tuple(c+.12*v for c,v in zip(center,original))
-    p1=tuple(c+v for c,v in zip(center,(.075,-.020,-.070)))
-    p2=tuple(c+v for c,v in zip(center,(.085,-.125,-.025)))
-    end=(.055,-.120,.050) if name=='grip' else (.025,-.120,.078)
-    p3=tuple(c+v for c,v in zip(center,end))
-    point=(p0,p1,p2,p3)[ring]
-    before,after=((p0,p2),(p1,p3),(p2,p3))[ring-1]
-    direction=tuple(b-a for a,b in zip(before,after))
+    # Clear the fixed palm's -Z side first. Flow ends BESIDE the index's
+    # thumb-side face, not through its distal ring. Its last tangent keeps
+    # moving palmward rather than reversing into a self-crossing tight hook.
+    controls=((.012,-.004,-.035),(.040,-.035,-.070),
+              (.060,-.090,-.025) if name=='grip' else (.060,-.105,-.025),
+              (.045,-.105,-.015) if name=='grip' else (.025,-.110,.060))
+    p0,p1,p2,p3=[tuple(c+v for c,v in zip(center,p)) for p in controls]
+    # Evaluate the SHORT actual cubic, not its control polygon; orient every
+    # cross-section from its analytic derivative, including the movable root.
+    t=CURLED_RINGS[ring];u=1-t
+    point=tuple(u*u*u*a+3*u*u*t*b+3*u*t*t*c+t*t*t*d for a,b,c,d in zip(p0,p1,p2,p3))
+    direction=tuple(3*u*u*(b-a)+6*u*t*(c-b)+3*t*t*(d-c) for a,b,c,d in zip(p0,p1,p2,p3))
     norm=math.sqrt(_dot(direction,direction));direction=tuple(v/norm for v in direction)
-    if ring:
-        # The open thumb was extruded diagonally from an X-wide side panel.
-        # Its old ring is oblique, not a perpendicular cylinder cross-section.
-        # Keep the root ring exact; remove that axial overhang on bent rings
-        # so successive curled sections cannot fold through one another.
-        axial=_dot(offset,axis);offset=tuple(a-axial*b for a,b in zip(offset,axis))
-    # Minimal rotation taking the old thumb axis to its new segment tangent.
+    # Remove the donor panel's axial skew in ALL posed rings, never Basis.
+    axial=_dot(offset,axis);offset=tuple(a-axial*b for a,b in zip(offset,axis))
     cross=_cross(axis,direction);cosine=_dot(axis,direction)
     first=_cross(cross,offset);second=_cross(cross,first)
     return tuple(p+v+a+b/(1+cosine) for p,v,a,b in zip(point,offset,first,second))
@@ -89,7 +91,6 @@ def target_positions(positions,anchors,generator,parameters):
             index=matches[0];hands.add(index)
             if i<48:continue
             digits.add(index)
-            if 176<=i<184:continue  # Keep input float32 root coordinates verbatim.
             if i<176:
                 digit=(i-48)//32;panel=2*digit
                 root=[source[32+panel],source[32+panel+1],source[40+panel],source[40+panel+1]]
@@ -123,8 +124,9 @@ def author(obj,generator,parameters):
 def update_existing(obj,generator,parameters):
     """Replace saved003 curls from its neutral Basis, NEVER from mixed keys.
 
-    Caller owns pose/export. Base vertices, palm attachment rows, thumb-root
-    rings, weights and all non-digit coordinates are read-only here.
+    Caller owns pose/export. Base vertices, palm attachment rows, weights and
+    all coordinates outside the existing 320 digit rows are read-only here.
+    The 16 thumb first-ring rows are posed digits, NOT frozen neutral roots.
     """
     keys=obj.data.shape_keys
     if keys is None or [k.name for k in keys.key_blocks]!=['Basis','grip','fist']:
@@ -135,23 +137,23 @@ def update_existing(obj,generator,parameters):
     if keys.animation_data is not None:raise ValueError('Expected static hand keys')
     anchors={side:tuple(obj['wrist_'+side]) for side in ('Left','Right')}
     targets,hands,digits=target_positions(positions,anchors,generator,parameters)
-    # Reject unexpected old non-hand edits rather than laundering them into a
-    # newly authored key. Fixed thumb roots are identified by zero new delta.
-    fixed={i for i in digits if all(values[i]==positions[i] for values in targets.values())}
+    # Accept original003's fixed thumb-ring keys, but allow these same digit
+    # rows to move in the replacement. Reject any old outside-mask edits.
     for name,values in targets.items():
         key=keys.key_blocks[name]
         if key.relative_key!=basis:raise ValueError('Hand target must be relative to Basis')
-        if any(tuple(v.co)!=positions[i] for i,v in enumerate(key.data) if i not in digits or i in fixed):
-            raise ValueError('Existing key changed non-digits or fixed thumb roots')
+        if any(tuple(v.co)!=positions[i] for i,v in enumerate(key.data) if i not in digits):
+            raise ValueError('Existing key changed coordinates outside the 320 digit rows')
     for name,values in targets.items():
         key=keys.key_blocks[name];key.value=0.
         for i in digits: key.data[i].co=values[i]
-        if any(tuple(v.co)!=positions[i] for i,v in enumerate(key.data) if i not in digits or i in fixed):
-            raise ValueError('Updated key escaped digits or fixed thumb roots')
+        if any(tuple(v.co)!=positions[i] for i,v in enumerate(key.data) if i not in digits):
+            raise ValueError('Updated key changed coordinates outside the 320 digit rows')
     if [tuple(v.co) for v in basis.data]!=positions or [tuple(v.co) for v in obj.data.vertices]!=positions:
         raise ValueError('Neutral Basis/base changed')
     return {'targets':['grip','fist'],'digitVertices':len(digits),
-            'editedRowsPerTarget':len(digits)-len(fixed),'fixedThumbRootVertices':len(fixed),
+            'editedRowsPerTarget':{name:sum(values[i]!=positions[i] for i in digits) for name,values in targets.items()},
+            'movedThumbRootVertices':16,'fixedThumbRootVertices':0,
             'outsideDigitVerticesUnchanged':len(positions)-len(digits),
             'anchors':anchors,'modeWeights':MODE_WEIGHTS,'newBones':0,'source':'neutral Basis'}
 

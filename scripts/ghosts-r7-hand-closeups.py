@@ -1,4 +1,4 @@
-"""Actual saved003 hand diagnostics; optional ONE repaired pass002 candidate.
+"""Actual saved003 hand diagnostics; optional ONE repaired pass003 candidate.
 Forearm-continuous Wrist/Hand rotations with shaft-only axial roll, and compact
 hand-only grip/fist keys from the same neutral Basis. No base/rest/body/weight
 or production-camera change. B supplies front only; side/top remain inferred.
@@ -33,19 +33,22 @@ def orient(rig,mode,lib):
         old_delta=original_shaft@shaft.bone.matrix_local.to_quaternion().inverted()
         old_palm=old_delta@source_palm;old_palm=(old_palm-finger*old_palm.dot(finger)).normalized()
         roll=math.atan2(finger.dot(old_palm.cross(palm)),old_palm.dot(palm))
-        # Half the axial roll on the existing shaft, the remainder at the wrist.
-        lib._set_world_quaternion(rig,side+'ForeArmTwist',Quaternion(finger,roll*.5)@original_shaft)
+        # Actual002 local rolls: Flow shaft~45/wrist~31deg; Boxing~53/65deg.
+        # Over shaft~.218m and wrist~.08m this concentrates twist at the cuff.
+        # Shift toward equal roll-per-length without changing the hand frame.
+        share=.68 if mode=='Flow' else .81
+        lib._set_world_quaternion(rig,side+'ForeArmTwist',Quaternion(finger,roll*share)@original_shaft)
         for suffix in ('Wrist','Hand'):
             name=side+suffix
             lib._set_world_quaternion(rig,name,delta@rig.data.bones[name].matrix_local.to_quaternion())
         actual=rig.pose.bones[side+'Hand'].matrix.to_quaternion()@Vector((0,1,0))
         shaft_axis=rig.pose.bones[side+'ForeArmTwist'].matrix.to_quaternion()@Vector((0,1,0))
         if actual.dot(finger)<.99999 or shaft_axis.dot(finger)<.99999:raise ValueError('Forearm continuity lost')
-        frames[side]={'incomingForearm':list(finger),'handAxis':list(actual),'palmDirection':list(palm),'shaftRollDegrees':math.degrees(roll*.5),'longitudinalDot':actual.dot(finger)}
+        frames[side]={'incomingForearm':list(finger),'handAxis':list(actual),'palmDirection':list(palm),'shaftRollDegrees':math.degrees(roll*share),'longitudinalDot':actual.dot(finger)}
     return frames
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--input',type=Path,required=True);parser.add_argument('--out',type=Path,required=True);parser.add_argument('--pass-002',action='store_true')
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--input',type=Path,required=True);parser.add_argument('--out',type=Path,required=True);parser.add_argument('--pass-003',action='store_true')
     args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
     import bpy
     from mathutils import Vector,Matrix
@@ -62,7 +65,7 @@ def main():
     rig.animation_data.action=None
     hand_geometry=module(ROOT/'scripts/ghosts-r7-trellis-hands-rig.py','actual_open_hand_geometry')
     shape_report={};authorized_digits={};orientation_frames={}
-    if args.pass_002:
+    if args.pass_003:
         for n,obj in meshes.items():
             positions=[tuple(v.co) for v in obj.data.vertices];anchors={side:tuple(obj['wrist_'+side]) for side in ('Left','Right')}
             _,_,digits=morphs.target_positions(positions,anchors,hand_geometry.hand_geometry,existing.parameters(None));authorized_digits[n]=digits
@@ -72,7 +75,7 @@ def main():
         lib.reset_pose(rig)
         for name,q in saved[mode].items():rig.pose.bones[name].rotation_quaternion=q
         bpy.context.view_layer.update()
-        if args.pass_002:orientation_frames[mode]=orient(rig,mode,lib)
+        if args.pass_003:orientation_frames[mode]=orient(rig,mode,lib)
         morphs.select_mode(meshes,mode);bpy.context.view_layer.update()
         changed=[p.name for p in rig.pose.bones if tuple(p.rotation_quaternion)!=saved[mode][p.name]]
         if not set(changed)<=allowed:raise ValueError('Non-hand pose changed: '+str(changed))
@@ -90,7 +93,7 @@ def main():
     lights=[]
     for name,offset,energy in (('key',(-2,3,-3),450),('fill',(3,1,-2),250),('rim',(0,2,3),300)):
         lightdata=bpy.data.lights.new(name,'AREA');lightdata.energy=energy;lightdata.shape='DISK';lightdata.size=3;o=bpy.data.objects.new(name,lightdata);scene.collection.objects.link(o);lights.append((o,Vector(offset)))
-    report={'input':str(args.input),'pass':'pass-002' if args.pass_002 else 'baseline003','frontReferenceOnly':True,'sideTop':'INFERRED anatomy, not supplied B ground truth','poses':{},'images':[],'root_translation':placements,'changedBoneAllowlist':sorted(allowed),'staticHandMorphs':shape_report,'orientationFrames':orientation_frames,'diagnosticOnly':{'exposure':-2.0,'plainGray':[.42,.42,.42,1],'productionMaterialCameraChanged':False}}
+    report={'input':str(args.input),'pass':'pass-003' if args.pass_003 else 'baseline003','frontReferenceOnly':True,'sideTop':'INFERRED anatomy, not supplied B ground truth','poses':{},'images':[],'root_translation':placements,'changedBoneAllowlist':sorted(allowed),'staticHandMorphs':shape_report,'orientationFrames':orientation_frames,'diagnosticOnly':{'exposure':-2.0,'plainGray':[.42,.42,.42,1],'productionMaterialCameraChanged':False}}
     for mode in ('Flow','Boxing'):
         rig.location=(0,0,0);changed=apply_pose(rig,mode);rig.location=placements[mode];bpy.context.view_layer.update();report['poses'][mode]={'changedLocalQuaternions':changed,'nonHandLocalQuaternionsExact':True,'weights':{n:[o.data.shape_keys.key_blocks[k].value for k in ('grip','fist')] for n,o in meshes.items()}}
         for label,obj in meshes.items():
@@ -108,7 +111,7 @@ def main():
                 for light,offset in lights:light.location=center+offset;light.rotation_euler=(center-light.location).to_track_quat('-Z','Y').to_euler()
                 for view,offset,up in (('front',(0,0,-3),(0,1,0)),('side',(s*3,0,0),(0,1,0)),('top',(0,3,0),(0,0,1))):
                     camera.location=center+Vector(offset);forward=(center-camera.location).normalized();right=forward.cross(Vector(up)).normalized();camera.rotation_euler=Matrix((right,right.cross(forward),-forward)).transposed().to_euler();path=args.out/(label+'-'+mode.lower()+'-'+side.lower()+'-'+view+'.png');scene.render.filepath=str(path);bpy.ops.render.render(write_still=True);report['images'].append(path.name)
-    if args.pass_002:
+    if args.pass_003:
         for t in list(rig.animation_data.nla_tracks):rig.animation_data.nla_tracks.remove(t)
         rig.animation_data.action=None
         for action in list(bpy.data.actions):
@@ -127,11 +130,11 @@ def main():
         report['export_validation']=lib.validate_pair(args.out/'high.glb',args.out/'low.glb')
         bpy.ops.wm.save_as_mainfile(filepath=str(args.out/'character.blend'))
     rig.location=(0,0,0);lib.reset_pose(rig);morphs.select_mode(meshes,'Neutral');bpy.context.view_layer.update()
-    if not args.pass_002:
+    if not args.pass_003:
         for n,obj in meshes.items():obj.data.materials.clear();[obj.data.materials.append(m) for m in materials[n]]
     if contract!=adapter.actual_contract(rig,lib) or original!={n:adapter.body_state(o) for n,o in meshes.items()}:raise ValueError('Body/rest/base/weights/materials changed')
     current_shapes={n:{k.name:[tuple(v.co) for v in k.data] for k in o.data.shape_keys.key_blocks} for n,o in meshes.items()}
-    if args.pass_002:
+    if args.pass_003:
         report['actualHandOnlyValidation']={}
         for n,obj in meshes.items():
             base=[tuple(v.co) for v in obj.data.vertices];old=shape_state[n];new=current_shapes[n];digits=authorized_digits[n]

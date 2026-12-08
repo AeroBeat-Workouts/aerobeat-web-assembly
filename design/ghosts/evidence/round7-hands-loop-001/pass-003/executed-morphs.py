@@ -1,0 +1,163 @@
+"""Static additive curls of the existing R7 digits; no bones or base-mesh edits.
+
+The authored open palm lies in XZ, fingers point outward (+/-X), palm faces
+-Y, thumb starts at -Z. Use the SAME hand generator as hands002 to identify
+only its actual digit vertices, never a broad body-space deformation field.
+"""
+import math
+import struct
+
+MODE_WEIGHTS={'Neutral':(0.,0.),'Flow':(1.,0.),'Boxing':(0.,1.)}
+# Continuous arc sweep (degrees), neutral-length fraction and palmward return.
+# Same four existing rings; no geometry, skeleton or neutral-position changes.
+CURLS={'grip':(225,.80,.008),'fist':(260,.76,.016)}
+OPEN_RINGS=(.12,.78,.94,1.)
+CURLED_RINGS=(.12,.40,.72,1.)
+
+
+def _f32(co):return struct.pack('<3f',*co)
+
+
+def _finger(co,center,length,angles,ring):
+    # A continuous centerline replaces the three long straight hinge runs.
+    # Re-spacing existing rings samples the round turn instead of a square loop.
+    sweep,shorten,return_depth=angles;t=CURLED_RINGS[ring]
+    sweep=math.radians(sweep);radius=length*shorten/sweep;angle=sweep*t
+    px=radius*math.sin(angle);py=radius*(math.cos(angle)-1)-return_depth*t
+    dy=-radius*sweep*math.sin(angle)-return_depth
+    if angles==CURLS['fist']:
+        # Only the distal half returns toward the palm (+Y). Continuing the
+        # old -return_depth*t everywhere held the pads away as an open cup.
+        # End the pad center just outside the existing palm, not inside it.
+        u=max(0.,min(1.,(t-.5)*2))
+        closure=-.042-(radius*(math.cos(sweep)-1)-return_depth)
+        py+=closure*u*u*(3-2*u);dy+=closure*12*u*(1-u)
+    # Use the actual curve tangent for each entire ring, not per-corner hinges.
+    tangent=math.atan2(-dy,radius*sweep*math.cos(angle))
+    x=co[0]-center[0]-length*OPEN_RINGS[ring];y=(co[1]-center[1])*.85
+    return (center[0]+px+x*math.cos(tangent)+y*math.sin(tangent),
+            center[1]+py-x*math.sin(tangent)+y*math.cos(tangent),co[2])
+
+
+def _cross(a,b):return (a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0])
+def _dot(a,b):return sum(x*y for x,y in zip(a,b))
+
+
+def _thumb(co,center,name,ring):
+    # Oppose at the existing thumb base, including its first DIGIT ring.
+    # The palm opening stays neutral. Locking this oblique ring previously
+    # forced a giant bypass; then sampling control corners made a square rail.
+    original=(.105,-.006,-.062);length=math.sqrt(_dot(original,original))
+    axis=tuple(x/length for x in original);delta=tuple(a-b for a,b in zip(co,center))
+    offset=tuple(x-original[k]*OPEN_RINGS[ring] for k,x in enumerate(delta))
+    # Clear the fixed palm's -Z side first. Flow ends BESIDE the index's
+    # thumb-side face, not through its distal ring. Its last tangent keeps
+    # moving palmward rather than reversing into a self-crossing tight hook.
+    controls=((.012,-.004,-.035),(.040,-.035,-.070),
+              (.060,-.090,-.025) if name=='grip' else (.060,-.105,-.025),
+              (.045,-.105,-.015) if name=='grip' else (.025,-.110,.060))
+    p0,p1,p2,p3=[tuple(c+v for c,v in zip(center,p)) for p in controls]
+    # Evaluate the SHORT actual cubic, not its control polygon; orient every
+    # cross-section from its analytic derivative, including the movable root.
+    t=CURLED_RINGS[ring];u=1-t
+    point=tuple(u*u*u*a+3*u*u*t*b+3*u*t*t*c+t*t*t*d for a,b,c,d in zip(p0,p1,p2,p3))
+    direction=tuple(3*u*u*(b-a)+6*u*t*(c-b)+3*t*t*(d-c) for a,b,c,d in zip(p0,p1,p2,p3))
+    norm=math.sqrt(_dot(direction,direction));direction=tuple(v/norm for v in direction)
+    # Remove the donor panel's axial skew in ALL posed rings, never Basis.
+    axial=_dot(offset,axis);offset=tuple(a-axial*b for a,b in zip(offset,axis))
+    cross=_cross(axis,direction);cosine=_dot(axis,direction)
+    first=_cross(cross,offset);second=_cross(cross,first)
+    return tuple(p+v+a+b/(1+cosine) for p,v,a,b in zip(point,offset,first,second))
+
+
+def target_positions(positions,anchors,generator,parameters):
+    """Pure function used by actual native authoring AND offline actual-GLB checks.
+
+    anchors are per-LOD saved wrist metadata, not the high-only skeleton anchor.
+    Float32 matching tolerates no missing/replaced digit: hands002 is the input.
+    """
+    lookup={}
+    for i,co in enumerate(positions):lookup.setdefault(_f32(co),[]).append(i)
+    targets={name:list(positions) for name in CURLS};hands=set();digits=set()
+    for side,sign in (('Left',1),('Right',-1)):
+        cut,cy,cz=anchors[side]
+        source,_,_=generator(sign,cut,(cy,cz),(.04,.08),parameters)
+        # Palm rows1/2 and all digits do not depend on the cuff radii above.
+        # Row0/cuff are deliberately not selected or touched.
+        def local(v):return (sign*(v[0]-cut),v[1]-cy,v[2]-cz)
+        for i,v in enumerate(source[16:],16):
+            matches=lookup.get(_f32(v),[])
+            if len(matches)!=1:raise ValueError(f'{side} hands002 vertex {i} not uniquely present in actual input')
+            index=matches[0];hands.add(index)
+            if i<48:continue
+            digits.add(index)
+            if i<176:
+                digit=(i-48)//32;panel=2*digit
+                root=[source[32+panel],source[32+panel+1],source[40+panel],source[40+panel+1]]
+                center=tuple(sum(local(v)[k] for v in root)/4 for k in range(3))
+            else:
+                root=[source[16],source[32],source[40],source[24]]
+                center=tuple(sum(local(v)[k] for v in root)/4 for k in range(3))
+            for name,angles in CURLS.items():
+                point=_finger(local(v),center,parameters['finger_lengths'][digit],angles,((i-48)%32)//8) if i<176 else _thumb(local(v),center,name,(i-176)//8)
+                targets[name][index]=(cut+sign*point[0],cy+point[1],cz+point[2])
+    if len(digits)!=320:raise ValueError('Expected exactly160 authored digit vertices on each hand')
+    for values in targets.values():
+        if any(not math.isfinite(x) for v in values for x in v):raise ValueError('Nonfinite hand morph')
+        if any(a!=b for i,(a,b) in enumerate(zip(positions,values)) if i not in digits):raise ValueError('Morph escaped actual digits')
+    return targets,hands,digits
+
+
+def author(obj,generator,parameters):
+    if obj.data.shape_keys:raise ValueError('Expected open hands002 input without existing shape keys')
+    positions=[tuple(v.co) for v in obj.data.vertices]
+    anchors={side:tuple(obj['wrist_'+side]) for side in ('Left','Right')}
+    targets,hands,digits=target_positions(positions,anchors,generator,parameters)
+    obj.shape_key_add(name='Basis',from_mix=False)
+    for name,values in targets.items():
+        key=obj.shape_key_add(name=name,from_mix=False);key.value=0.
+        for i in digits:key.data[i].co=values[i]
+    return {'targets':['grip','fist'],'digitVertices':len(digits),'outsideDigitVerticesUnchanged':len(positions)-len(digits),
+            'anchors':anchors,'modeWeights':MODE_WEIGHTS,'newBones':0}
+
+
+def update_existing(obj,generator,parameters):
+    """Replace saved003 curls from its neutral Basis, NEVER from mixed keys.
+
+    Caller owns pose/export. Base vertices, palm attachment rows, weights and
+    all coordinates outside the existing 320 digit rows are read-only here.
+    The 16 thumb first-ring rows are posed digits, NOT frozen neutral roots.
+    """
+    keys=obj.data.shape_keys
+    if keys is None or [k.name for k in keys.key_blocks]!=['Basis','grip','fist']:
+        raise ValueError('Expected exactly Basis/grip/fist on saved003 input')
+    basis=keys.key_blocks['Basis'];positions=[tuple(v.co) for v in basis.data]
+    if positions!=[tuple(v.co) for v in obj.data.vertices]:
+        raise ValueError('Mesh vertices differ from neutral Basis')
+    if keys.animation_data is not None:raise ValueError('Expected static hand keys')
+    anchors={side:tuple(obj['wrist_'+side]) for side in ('Left','Right')}
+    targets,hands,digits=target_positions(positions,anchors,generator,parameters)
+    # Accept original003's fixed thumb-ring keys, but allow these same digit
+    # rows to move in the replacement. Reject any old outside-mask edits.
+    for name,values in targets.items():
+        key=keys.key_blocks[name]
+        if key.relative_key!=basis:raise ValueError('Hand target must be relative to Basis')
+        if any(tuple(v.co)!=positions[i] for i,v in enumerate(key.data) if i not in digits):
+            raise ValueError('Existing key changed coordinates outside the 320 digit rows')
+    for name,values in targets.items():
+        key=keys.key_blocks[name];key.value=0.
+        for i in digits: key.data[i].co=values[i]
+        if any(tuple(v.co)!=positions[i] for i,v in enumerate(key.data) if i not in digits):
+            raise ValueError('Updated key changed coordinates outside the 320 digit rows')
+    if [tuple(v.co) for v in basis.data]!=positions or [tuple(v.co) for v in obj.data.vertices]!=positions:
+        raise ValueError('Neutral Basis/base changed')
+    return {'targets':['grip','fist'],'digitVertices':len(digits),
+            'editedRowsPerTarget':{name:sum(values[i]!=positions[i] for i in digits) for name,values in targets.items()},
+            'movedThumbRootVertices':16,'fixedThumbRootVertices':0,
+            'outsideDigitVerticesUnchanged':len(positions)-len(digits),
+            'anchors':anchors,'modeWeights':MODE_WEIGHTS,'newBones':0,'source':'neutral Basis'}
+
+
+def select_mode(meshes,name):
+    for obj in meshes.values():
+        for target,value in zip(('grip','fist'),MODE_WEIGHTS[name]):obj.data.shape_keys.key_blocks[target].value=value
