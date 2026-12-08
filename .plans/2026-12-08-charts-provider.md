@@ -18,9 +18,10 @@ Owner: Task Lead session-81394790-6fbe-47f5-96ee-ccb07274e792. Kit items go to L
    - Per-song changes persist per athlete per playlist; FREE.
    - List: skipped songs greyed, overridden songs get a small marker, "N songs unavailable / skipped" count at the top.
 6. Home playlists from any provider; the same ranking heuristics, provider-agnostic.
-7. Create (C4 proposal, for Derrick review):
+7. Create (revised by Derrick 11:50): song selection ONLY, no difficulty or charts editing (the athlete chooses difficulty in Preview).
    - Song search covers AeroBeat uploads + the BeatSaver catalog, with the same Provider filter as Search, and a source badge on every result.
-   - The playlist song list uses the SAME song row + editor; in Create the editor sets the playlist default difficulty/charts per song for everyone; athlete Preview overrides layer on top.
+   - A playlist can freely mix songs from any provider.
+   - Song rows in Create can be reordered and removed; they do NOT use the Play/Skip/difficulty editor (that editor is Preview-only).
 
 ## Validation
 - e2e checks for each rule; the check-backed critic loop (2–3 fresh critics on flat 1280/390 + VR screenshots until no significant defects) before republish.
