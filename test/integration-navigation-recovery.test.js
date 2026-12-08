@@ -86,6 +86,8 @@ function fixture(t) {
     renderLibraryV2(kit, view, actions) {
       const screen = renderLibraryV2(kit, view, actions);
       if (failure === 'build') throw new Error('test render failure');
+      if (failure === 'null') return null;
+      if (failure === 'unrenderable') return {};
       if (failure === 'reveal') screen.reveal = () => { throw new Error('test reveal failure'); };
       return screen;
     },
@@ -118,7 +120,7 @@ test('actual admission-rejected Workout keeps Library and subsequent navigation 
   h.select('v2-nav-library'); assert.equal(h.host.route, 'library');
   h.select('back'); assert.equal(h.host.route, 'home', h.notes.join('\n'));
 });
-for (const failure of ['build', 'reveal']) test(`actual ${failure} failure preserves previous screen, route and targets; retry works`, t => {
+for (const failure of ['build', 'reveal', 'null', 'unrenderable']) test(`actual ${failure} failure preserves previous screen, route and targets; retry works`, t => {
   const h = fixture(t); h.run('showRound5("preview")');
   assert.equal(h.host.route, 'preview', h.notes.join('\n'));
   const previous = h.host.screen, kit = h.host.kit;
@@ -129,9 +131,21 @@ for (const failure of ['build', 'reveal']) test(`actual ${failure} failure prese
   assert.deepEqual([...kit.items].filter(p => p.alive && !p.removing), parts,
     'failed candidate parts retire through the real kit lifecycle; prior parts stay usable');
   for (const p of parts.filter(p => p.onSelect)) assert.ok(h.targets.has(p.id), 'prior input registration remains');
-  assert.match(h.notes.at(-1), /Could not open library: test .* failure/);
+  assert.match(h.notes.at(-1), /Could not open library: (test .* failure|This menu page could not render\.)/);
   h.fail(null); h.run('legacyPlace("library")'); assert.equal(h.host.route, 'library');
   h.run('showRound5("settings")'); assert.equal(h.host.route, 'settings');
+});
+test('unsupported legacy and custom destinations preserve the current page before any replacement', t => {
+  const h = fixture(t); h.run('showRound5("library")');
+  const screen = h.host.screen, kit = h.host.kit;
+  for (const call of ['legacyPlace("unbound-stock-page")', 'showRound5("unbound-custom-page")']) {
+    h.run(call);
+    assert.equal(h.host.screen, screen); assert.equal(h.host.kit, kit);
+    assert.equal(h.host.route, 'library'); assert.equal(h.vertical.route, 'library');
+    assert.match(h.notes.at(-1), /Could not open .*: this page is not available\./);
+  }
+  assert.throws(() => h.host.show('unbound', null), /not available/);
+  assert.equal(h.host.screen, screen);
 });
 test('actual Home guard still requires completed calibration', t => {
   const h = fixture(t); h.run('showRound5("library")');

@@ -30,8 +30,8 @@ Cached configuration can leave the old native session calibrating; the old modif
 
 ## Exact validation
 SOURCE ONLY, no browser or build:
-- `node --test test/integration-navigation-recovery.test.js test/integration-calibration-app.test.js test/integration-calibration-continue-app.test.js test/menu-kit-core.test.js test/integration-preview-held-input.test.js test/integration-gameplay-v2.test.js`: 126/126 pass.
-- Focused navigation rerun after adding real Search/Home/setup and kit-frame visibility assertions: 4/4 pass. Covers actual rejected admission callback → Library → Settings → Library → Search → Library → Home; partial build/reveal rollback + retry; unchanged incomplete-calibration redirect.
+- `node --test test/integration-navigation-recovery.test.js test/integration-calibration-app.test.js test/integration-calibration-continue-app.test.js test/menu-kit-core.test.js test/integration-preview-held-input.test.js test/integration-gameplay-v2.test.js`: 129/129 pass (final rerun includes preflight/null regressions).
+- Focused navigation regression: 7/7 pass. Covers actual rejected admission callback → Library → Settings → Library → Search → Library → Home; partial build/reveal/null/unrenderable rollback + retry; unsupported legacy/custom destination preflight with previous page retained; unchanged incomplete-calibration redirect. No pixel/renderer-health detection is added.
 - `npm run check:jsdoc`, `check:imports`, `check:components`, `check:docs`: pass.
 - `node --check` on app.js, round5-host.js, library-v2.js and new test; `git diff --check`: pass.
 - Additional existing `node --test test/integration-round5-host.test.js test/integration-home-v2.test.js`: 95/98 pass. Three old assertions are intentionally incompatible with this approved fix: Home-v2 line94 demands disposing the old supplier before constructing its replacement; Round5 tests "legacy Library/More and results Back re-enter production Home without another world" and "actual More preserves identity/navigation and only Settings/Library native intents without old chrome" demand that Library suspend the host and enter the now-disabled stock route. Foreign tests were NOT edited. Parent owns updating those expectations; log .tmp/dec8-navigation-host.tap. These are not represented as a passing full suite.
@@ -40,3 +40,6 @@ No npm check/test aggregate, check:console, browser launch, screenshot, dist reb
 
 ## Documentation and handoff
 This narrow behavior/limitations record is the documentation output; Parent owns the dirty README and active daily plan. Preserve all foreign dirt including retained dist roots and :memory:.ses. Ready for Parent integration and its actual returning-account journey; no private014 publication is authorized by this lane's source result.
+
+## Native check keys
+Select `v2-nav-library` from Home/Preview. Inspect Round5 route/vertical.route `library`, not stock menu.screen. Visible parts: `library-v2-panel`, `library-row-0` through the existing place item count, common `v2-nav-home`, `v2-nav-search`, `v2-nav-library`, `v2-nav-settings`, and `back`. Library `back`/Home navigation returns Home through its unchanged setup guard. Archive/For You `back` returns Library. An unsupported legacy destination now reports the existing notice without suspending the current screen; unsupported custom IDs are rejected before invoking the host. Null/non-revealable renderer results fail before retirement. Real gameplay's intentional no-menu state is untouched.

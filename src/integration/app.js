@@ -620,10 +620,10 @@ function syncFlatGameplay(gameplay = flatUi.session) {
 function leaveRound5() { round5Host?.suspend(); game.setHostedXrHudVisible(true); overlays?.reset(); }
 function legacyPlace(id) {
   if (["library", "archive", "for-you"].includes(id)) return showRound5(id);
-  leaveRound5();
-  kitHost?.close({ id });
-  if (menu.hidden) menu.setHidden(false);
-  return menu.goTo({ id });
+  // Stock UI is intentionally absent in this host. Never retire the current
+  // page for an unbound legacy destination, even if the runtime accepts its ID.
+  say(`Could not open ${id}: this page is not available.`);
+  return false;
 }
 function imageFor(url) {
   if (!url) return null;
@@ -1039,6 +1039,10 @@ function showRound5(route, supplied = null, actions = null) {
   if (route === "home" && !calibrationUi.complete) {
     const input = calibrationProfile.inputMode();
     route = input === "vr" ? "setup-vr" : input === "webcam" ? "setup-webcam" : "setup";
+  }
+  if (!["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "results", "library", "archive", "for-you", "issue", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
+    say(`Could not open ${route}: this page is not available.`);
+    return false;
   }
   const previousRoute = vertical.route;
   try {

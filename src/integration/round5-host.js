@@ -43,6 +43,7 @@ export function createRound5Host({ menu, pc, makeKit = createKit, makeSharedKit 
     get screen() { return screen; },
     show(id, build) {
       if (disposed) return;
+      if (typeof build !== 'function') throw new Error('This menu page is not available.');
       const factory = shared.has(id) ? makeSharedKit : makeKit;
       // Keep one kit per supplier: the pinned public kit's target IDs are
       // kit-local. Stage new parts without clearing the usable previous page.
@@ -51,9 +52,10 @@ export function createRound5Host({ menu, pc, makeKit = createKit, makeSharedKit 
       let next;
       try {
         next = build(candidate);
+        if (!next || typeof next.reveal !== 'function') throw new Error('This menu page could not render.');
         next.reveal({ delay: 0.15 });
       } catch (error) {
-        next?.remove();
+        next?.remove?.();
         if (candidate !== kit) candidate.dispose();
         else candidate.clear(part => !previousParts.has(part));
         throw error;
