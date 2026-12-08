@@ -285,6 +285,58 @@ function recordXrSessions() {
   if (xr) { const request = xr.requestSession.bind(xr); xr.requestSession = (mode, options) => { rec.calls.push(mode); return request(mode, options); }; }
 }
 
+// Passive metadata only, installed immediately before the native Enter VR gesture.
+// No shader creation/finalization, frame scheduling, renderer priming or callback replacement.
+function installDailyMenuShaderObserver() {
+  if (window.__dailyMenuShaderEntry) return;
+  const x = window.__integration, app = x?.menu?.app, xr = app?.xr;
+  const rec = { note: 'Menu-host metadata at native entry/actual XRManager updates; NOT exact program-wall attribution. Observer overhead included.', snapshots: [], xrUpdates: 0 };
+  window.__dailyMenuShaderEntry = rec;
+  const name = value => typeof value === 'string' ? value.slice(0, 160) : null;
+  const shader = s => ({ id: typeof s?.id === 'number' ? s.id : null, name: name(s?.name), ready: typeof s?.ready === 'boolean' ? s.ready : null });
+  const device = d => ({ status: d ? 'observed' : 'unknown', id: d?.id ?? null,
+    shaderCount: Array.isArray(d?.shaders) ? d.shaders.length : null,
+    shaders: Array.isArray(d?.shaders) ? d.shaders.slice(0, 512).map(shader) : null,
+    truncated: Array.isArray(d?.shaders) ? d.shaders.length > 512 : null });
+  const capture = phase => {
+    try {
+      const menuDevice = app?.graphicsDevice, rendererDevice = x?.game?.graph?.renderer?.app?.graphicsDevice;
+      const parts = [...(x?.round5?.kit?.items ?? [])].slice(0, 256), owners = [];
+      const components = app?.root?.findComponents?.('render');
+      for (const component of (components ?? []).slice(0, 128)) {
+        let entity = component.entity, part = null;
+        for (let depth = 0; entity && depth < 8; depth++, entity = entity.parent) {
+          part = parts.find(p => p.root === entity); if (part) break;
+        }
+        for (const mi of (component.meshInstances ?? []).slice(0, 4)) {
+          const material = mi.material, variants = material?.variants;
+          owners.push({ entity: name(component.entity?.name), partKey: name(part?.key), materialId: material?.id ?? null,
+            materialName: name(material?.name),
+            // Public material.variants contains existing Shader pointers. Reading
+            // this map never calls getShaderVariant or touches private shader caches.
+            shaderVariants: variants instanceof Map ? [...variants.values()].slice(0, 16).map(shader) : null,
+            variantsTruncated: variants instanceof Map ? variants.size > 16 : null });
+        }
+      }
+      rec.snapshots.push({ phase, pageTimeMs: performance.now(), actualXrUpdates: rec.xrUpdates,
+        xrActive: x?.menu?.xr?.active ?? null, menu: device(menuDevice), gameplayRenderer: device(rendererDevice),
+        sameDevice: menuDevice && rendererDevice ? menuDevice === rendererDevice : null,
+        materialOwners: components ? owners : null, ownersTruncated: components ? components.length > 128 : null });
+    } catch { rec.snapshots.push({ phase, status: 'unknown: metadata read failed', actualXrUpdates: rec.xrUpdates }); }
+  };
+  capture('before-native-enter-vr');
+  if (typeof xr?.on !== 'function' || typeof xr?.off !== 'function') { rec.frameObservation = 'unknown: XRManager updates unavailable'; return; }
+  const update = () => {
+    if (!xr.active) return;
+    const frame = ++rec.xrUpdates;
+    // postrender follows this genuine XR update; do not fabricate/schedule a frame.
+    if (typeof app?.once === 'function') app.once('postrender', () => capture(`after-actual-xr-render-${frame}`));
+    else capture(`at-actual-xr-update-${frame}-postrender-unknown`);
+    if (frame >= 2) xr.off('update', update);
+  };
+  xr.on('update', update);
+}
+
 // ---------- main ----------
 let server = null, url = urlArg;
 if (!url) { const started = await startServer(); server = started.server; url = started.url; }
@@ -1841,6 +1893,8 @@ async function round5FirstVertical(J) {
   const select = async (key, allowDisabled = false, beforeInput = null) => {
     const p = await target(key, allowDisabled);
     const inVr = await ev(() => Boolean(window.__integration.menu.xr.active));
+    if (key === 'enter-vr' && dailyProfile && !inVr) await ev(installDailyMenuShaderObserver)
+      .catch(() => console.log('daily menu shader metadata: UNKNOWN observer install; functional flow unchanged'));
     if (inVr) {
       // Same controller origin/quaternion and hold/release protocol as vr().
       await trigger(0);
@@ -1977,6 +2031,7 @@ async function round5FirstVertical(J) {
     await snapshot('returning-prelude-exit-results');
     // Same real browser context/storage/cache. Only genuine document navigation;
     // the existing E2E token hook is reapplied because its token is memory-only.
+    if (dailyProfile) returningEvidence.menuShaderEntryBeforeReload = await ev(() => window.__dailyMenuShaderEntry ?? null).catch(() => null);
     const response = await page.reload({ waitUntil: 'load', timeout: 90000 });
     must(`${J.j} returning reload initializes the actual existing context`, response?.ok() === true
       && await until(page, () => Boolean(window.__integration?.round5?.kit && window.__integration.game.graph), null, 90000));
@@ -2957,6 +3012,12 @@ async function round5FirstVertical(J) {
       writeFileSync(path.join(outDir, `${prefix}-boot-error.json`), JSON.stringify({ error: String(error), pass: false }));
     });
     await probe('final-or-failure').catch(() => {});
+    if (dailyProfile) {
+      const shaderFile = path.join(outDir, `${prefix}-menu-shaders.json`);
+      const currentDocument = await ev(() => window.__dailyMenuShaderEntry ?? null).catch(() => null);
+      writeFileSync(shaderFile, JSON.stringify({ beforeReload: returningEvidence?.menuShaderEntryBeforeReload ?? null, currentDocument }, null, 2));
+      console.log(`daily menu shader metadata: ${shaderFile} (NOT exact program-wall attribution)`);
+    }
     if (returningEvidence) writeFileSync(path.join(outDir, `${prefix}-returning-prelude.json`), JSON.stringify(returningEvidence, null, 2));
     if (vrMode) await trigger(0).catch(() => {});
     if (vrSmoke) {
