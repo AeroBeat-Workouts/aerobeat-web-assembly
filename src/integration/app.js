@@ -645,7 +645,7 @@ function playlistView(p) {
 }
 function gameplayMode() { return game.lastGameplayRulesetId?.startsWith("boxing_") ? "boxing" : "flow"; }
 function syncDifficulty() {
-  vertical.difficulty = game.setAthleteDifficulty(vertical.difficulty, { paid: state.athleteTier === "paid" });
+  vertical.difficulty = game.setAthleteDifficulty(vertical.difficulty, { paid: paidWorkoutAccess() });
   return vertical.difficulty;
 }
 function nativeCalibrationIsCurrent(snapshot) {
@@ -852,7 +852,7 @@ async function cancelCalibrationSetup() {
   } else showRound5("setup");
 }
 function primaryView() {
-  const shared = { paid: state.athleteTier === "paid", signedIn: Boolean(auth.athlete), loading: vertical.busy, error: vertical.error };
+  const shared = { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), loading: vertical.busy, error: vertical.error };
   if (vertical.route === "home") return { ...shared, handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
     loading: content.playlistOfTheDay.source === "loading", daily: playlistView(content.playlistOfTheDay), cards: content.recommended.map(playlistView),
     library: (game.libraryView?.songs ?? []).map((song) => ({ id: song.collectionId, name: isRemovedSong(song) ? "Removed after a copyright notice" : song.songName, coverImage: null })),
@@ -933,7 +933,7 @@ function requirePaidWorkout() {
 // Music is free; only the requested workout features require a paid account.
 function admitWorkout(choices) {
   const modifiers = game.getWorkoutModifiersSnapshot();
-  if (modifiers.locked) return false;
+  if (modifiers.locked) { say("Finish or exit the current workout before starting another."); return false; }
   const modified = modifiers.seated || modifiers.oneHanded || modifiers.speed !== 1 || modifiers.mirror || modifiers.noObstacles || modifiers.noBombs || getGameSetupSnapshot().obstaclesEnabled === false;
   return (choices.mode === "flow" && choices.lane === "off" && choices.knees !== false && !modified) || requirePaidWorkout();
 }
@@ -1017,7 +1017,7 @@ function chromeParts(kit) {
 }
 // One real identity prefix for initial views and every live Settings/Account/Options update.
 function menuIdentityView(view) {
-  return { paid: state.athleteTier === "paid", signedIn: Boolean(auth.athlete),
+  return { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete),
     handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier), ...view };
 }
 // Adapt only the two existing native choices; Friends sharing has a separate owner/model.
@@ -1083,7 +1083,10 @@ function showRound5(route, supplied = null, actions = null) {
       screen = renderPreviewV2(kit, view, {
         back: () => { showRound5("home"); void applyHomeTheme(); }, home: () => { showRound5("home"); void applyHomeTheme(); },
         play: () => { const p = vertical.playlist, choices = previewChoices();
-          if (!p || vertical.busy || choices.mode === "mixed" || choices.lane !== "off" || !admitWorkout(choices)) return;
+          if (vertical.busy) return;
+          if (!p?.maps?.length) { vertical.error = "This playlist has no available songs. Choose another playlist."; refreshRound5(); return; }
+          if (choices.mode === "mixed" || choices.lane !== "off") { vertical.error = "Mixed and lane charts are not ready yet. Choose Flow or Boxing with lanes Off."; refreshRound5(); return; }
+          if (!admitWorkout(choices)) return;
           void startRun("play", p, p.maps[0], Boolean(menu.xr.active), p.maps).catch((error) => { vertical.error = message(error); refreshRound5(); say(`Could not start: ${message(error)}`); }); },
         options: () => { syncDifficulty(); showRound5("options"); }, selectMode,
         setLane: selectPreviewLane, setKnees: selectPreviewKnees, setModifier: selectPreviewModifier,

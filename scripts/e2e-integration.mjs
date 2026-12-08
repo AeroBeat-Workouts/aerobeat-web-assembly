@@ -74,6 +74,7 @@ import { chromium } from 'playwright';
 import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-capture-observation.mjs';
 import { installRound5BootObserver, assessRound5Boot } from './round5-boot-observation.mjs';
 import { witnessedCameraContinue, witnessedBetweenResume, witnessedDisabledOptions } from './round5-checkpoint-witness.mjs';
+import { workoutAccountConfig } from './workout-account-fixture.mjs';
 import { installVrLegibilityObserver, loadPublicVrThresholds, captureVrLegibility } from './vr-legibility-observation.mjs';
 
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -96,7 +97,7 @@ if (!['flat', 'vr'].includes(round5Mode) || !['flow', 'boxing'].includes(round5P
 const journeyFlag = String(flag('journey') ?? 'all');
 const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
 // The focused camera diagnosis is opt-in, never a substitute for the full default suite.
-if (!journeys.every((j) => ALL.includes(j) || j === 'round5-camera' || j === 'round5-settings-version' || j === 'round5-account-capture' || j === 'round5-startup' || j === 'quest2-legibility')) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
+if (!journeys.every((j) => ALL.includes(j) || j === 'round5-camera' || j === 'round5-settings-version' || j === 'round5-account-capture' || j === 'round5-startup' || j === 'quest2-legibility' || j === 'workout-entitlements')) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
 if (quest2Legibility && (journeys.length !== 1 || flag('round5-mode') === 'flat')) throw new Error('quest2-legibility requires its own native VR journey');
 // Fail before browser launch when the approved public metrics have not been published/intaken.
 // Focused private-review smoke: existing Round5 runner, real guest Flow, no account/options detours.
@@ -117,6 +118,9 @@ function accountCaptureConfig(names, readFlag, env) {
   return { tier, free, paid };
 }
 const accountCapture = accountCaptureConfig(journeys, flag, process.env);
+// Opt-in only; fixture authority and genuine credentials validated before any browser/server.
+const workoutAccount = workoutAccountConfig(journeys, flag, process.env);
+if (workoutAccount && (!urlArg || !process.env.AEROBEAT_E2E_BROWSER_WS || !['flat', 'vr'].includes(round5Mode))) throw new Error('workout-entitlements requires native flat/VR mode, explicit built URL and parent-owned browser; no fallback');
 const round5CaptureObservation = flag('round5-capture-observation') === true;
 const updateFlag = flag('update-candidates');
 const updateCandidates = (state) => updateFlag === true || (typeof updateFlag === 'string' && updateFlag.split(',').includes(state));
@@ -322,7 +326,7 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
   if (camera || journey === 'flat-play' || journey === 'flat-test' || journey === 'library') await context.grantPermissions(['camera', 'microphone'], { origin: new URL(url).origin }).catch(() => {});
   if (xr) {
     if (!existsSync(iwerPath)) throw new Error(`IWER emulator not found at ${iwerPath} (set AEROBEAT_IWER)`);
-    await context.addInitScript({ content: `${readFileSync(iwerPath, 'utf8')}\n;(() => { const profile = IWER.${journey === 'quest2-legibility' || vrSmoke ? 'metaQuest2' : 'metaQuest3'}; if (!profile) throw new Error('Required IWER profile unavailable'); const d = new IWER.XRDevice(profile); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();\n;(${recordXrSessions.toString()})();` });
+    await context.addInitScript({ content: `${readFileSync(iwerPath, 'utf8')}\n;(() => { const profile = IWER.${journey === 'quest2-legibility' || journey === 'workout-entitlements' || vrSmoke ? 'metaQuest2' : 'metaQuest3'}; if (!profile) throw new Error('Required IWER profile unavailable'); const d = new IWER.XRDevice(profile); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();\n;(${recordXrSessions.toString()})();` });
   }
   // Every status note the page shows (#note auto-hides), for failure details.
   await context.addInitScript(() => { const w = /** @type {any} */ (window); w.__notes = []; addEventListener('DOMContentLoaded', () => { const n = document.getElementById('note'); if (n) new MutationObserver(() => { if (n.textContent) w.__notes.push(n.textContent); }).observe(n, { childList: true, characterData: true, subtree: true }); }); });
@@ -1583,9 +1587,10 @@ function installVrSmokeSwings() {
 // Round5 observes the production kit; unlike pressKit (legacy overlays), IDs are
 // resolved by stable semantic key and filtered for the current live part generation.
 async function round5FirstVertical(J) {
+  const workoutOnly = J.j === 'workout-entitlements';
   const cameraOnly = J.j === 'round5-camera', settingsOnly = J.j === 'round5-settings-version', accountOnly = J.j === 'round5-account-capture', startupOnly = J.j === 'round5-startup';
   const { page, ev, sleep } = J, vrMode = !cameraOnly && round5Mode === 'vr';
-  const prefix = cameraOnly ? 'round5-camera' : settingsOnly ? `round5-settings-version-${round5Mode}` : accountOnly ? `round5-account-${accountCapture.tier}-${round5Mode}` : `${startupOnly ? 'round5-startup' : 'round5'}-${round5Mode}-${round5PlayMode}-${round5Input}`;
+  const prefix = workoutOnly ? `workout-entitlements-${workoutAccount.kind}-${round5Mode}` : cameraOnly ? 'round5-camera' : settingsOnly ? `round5-settings-version-${round5Mode}` : accountOnly ? `round5-account-${accountCapture.tier}-${round5Mode}` : `${startupOnly ? 'round5-startup' : 'round5'}-${round5Mode}-${round5PlayMode}-${round5Input}`;
   let cameraLaunch = null, bootSaved = false;
   const saveBoot = async () => {
     const observation = await ev(() => {
@@ -1952,7 +1957,7 @@ async function round5FirstVertical(J) {
       await select('enter-vr');
       must(`${J.j} actual IWER session entered`, await until(page, () => window.__integration.menu.xr.active));
       await ev(() => { const d = window.__xrDevice; d.position.set(0, 1.6, 0); d.quaternion.set(0, 0, 0, 1); });
-      if (vrSmoke) {
+      if (vrSmoke || workoutOnly) {
         // Actual supplier calibration ring before the T-pose, then measured setup below.
         // Capture native UI only; never synthesize progress or an approved fidelity verdict.
         await snapshot('setup-vr-native-ring');
@@ -1970,7 +1975,7 @@ async function round5FirstVertical(J) {
       await snapshot('webcam-permission');
       // Capture this generation while still hidden, BEFORE Allow can start native
       // camera input. A fresh mark after the four-pose wait would miss real consumption.
-      const cameraCheckpoint = (J.j === 'round5-first-vertical' || accountOnly) ? await ev(() => {
+      const cameraCheckpoint = (J.j === 'round5-first-vertical' || accountOnly || workoutOnly) ? await ev(() => {
         const x = window.__integration;
         const p = [...x.round5.kit.items].find((p) => p.key === 'camera-continue' && p.alive && !p.removing);
         return { route: x.round5.route, id: p?.id ?? null, startedAt: performance.now() };
@@ -1993,6 +1998,139 @@ async function round5FirstVertical(J) {
     }
     must(`${J.j} native Continue reaches Home with real content`, await route('home') && await until(page, () => { const c = window.__integration.content; return c?.recommended?.length >= 3 && c.recommended.every((p) => p.maps.length > 0 && p.source !== 'loading'); }, null, 90000));
     await sameWorld('Setup to Home'); if (!accountOnly) await snapshot('home');
+    if (workoutOnly) {
+      // This branch shares the actual first-run camera/XR setup above. No route,
+      // calibration, scene, entitlement or modifier state is injected.
+      const expected = workoutAccount;
+      if (expected.token) await ev(token => window.__integration.setApiToken(token), expected.token);
+      const account = await ev(async () => {
+        const x = window.__integration, a = x.auth.athlete;
+        const rights = a ? await x.auth.api.request('/v1/music') : null;
+        return { signedIn: x.auth.signedIn, tier: a?.tier ?? null, roles: a?.roles ?? [], devMode: a?.devMode === true,
+          ageRequired: Boolean(a?.ageRequired), handle: Boolean(a?.friends?.handle), overlay: Boolean(x.kitHost?.open),
+          rights: !a || (rights?.status === 200 && Boolean(rights.body?.rightsAcceptedAt)) };
+      });
+      must(`${J.j} ${expected.kind} genuine server identity and completed owned setup`, account.tier === expected.tier
+        && account.signedIn === Boolean(expected.token) && (!expected.role || account.roles.includes(expected.role))
+        && account.devMode === Boolean(expected.role) && !account.ageRequired && !account.overlay && account.rights
+        && (!expected.token || account.handle), JSON.stringify(account));
+      if (vrMode && await ev(() => window.__integration.round5.route === 'setup-vr')) {
+        // A fresh signed-in identity must measure its own profile, not inherit the guest's.
+        await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+        must(`${J.j} current account genuinely measures native XR profile`, await until(page, () => {
+          const s = window.__integration.game.getBodyCalibrationSnapshot();
+          return s.source === 'xr' && s.status === 'measured' && s.fresh === true && s.tracking === true && Boolean(s.calibrationId);
+        }, null, 30000));
+        await select('enter-vr');
+      }
+      must(`${J.j} current account finishes native Setup and reaches Home`, await route('home'));
+      await select('v2-nav-settings'); must(`${J.j} native Settings`, await route('settings'));
+      await select('settings-theme'); must(`${J.j} free theme browsing`, await route('themes'));
+      await select('theme-row-winter-holidays');
+      const themeSwitch = await target('theme-switch', true);
+      must(`${J.j} theme Switch crown matches paid access`, themeSwitch.locked === !expected.paid);
+      await snapshot('themes');
+      if (!expected.paid) {
+        const before = await ev(() => window.__integration.registry.current().id);
+        await select('theme-switch', true);
+        must(`${J.j} locked theme Switch cannot change real world`, await ev(id => window.__integration.registry.current().id === id, before));
+        if (await until(page, () => [...window.__integration.round5.kit.items].some(p => p.key === 'premium-close' && p.alive && !p.removing && !p.hidden), null, 300)) await select('premium-close');
+      }
+      await select('back'); must(`${J.j} Themes Back`, await route('settings'));
+      await select('back'); must(`${J.j} Settings Back`, await route('home'));
+      await select('daily'); must(`${J.j} real Daily opens Preview`, await route('preview'));
+      await select('preview-mode-flow');
+      const settings = () => ev(() => {
+        const x = window.__integration, g = x.game;
+        return { mode: g.lastGameplayRulesetId, modifiers: g.getWorkoutModifiersSnapshot(),
+          obstacles: g.desiredGameSetup.obstaclesEnabled, knees: g.desiredGameSetup.kneeStrikesEnabled,
+          difficulty: x.round5.difficulty, run: Boolean(x.state.run) };
+      });
+      const choose = async key => {
+        await select(key);
+        const premium = await until(page, () => [...window.__integration.round5.kit.items].some(p => p.key === 'premium-close' && p.alive && !p.removing && !p.hidden), null, 300);
+        if (premium) { must(`${J.j} Premium appears only for non-paid access`, !expected.paid); await select('premium-close'); }
+      };
+      const baseline = await settings();
+      must(`${J.j} native free Flow Workout is selectable`, !(await target('preview-workout-cta')).disabled && !(await target('preview-workout-cta')).locked);
+      for (const key of ['preview-difficulty', 'preview-theme']) {
+        must(`${J.j} ${key} crown matches actual access`, (await target(key)).locked === !expected.paid);
+      }
+      await snapshot('preview');
+      // Native callbacks must refuse paid choices, not merely paint a crown.
+      await choose('preview-mode-boxing');
+      must(`${J.j} Boxing action respects entitlement`, (await settings()).mode === (expected.paid ? 'boxing_collider_v1' : 'flow_colliders_v1'));
+      await select('preview-mode-flow');
+      await choose('preview-mode-mixed');
+      if (expected.paid) {
+        await select('preview-workout-cta');
+        must(`${J.j} unsupported Mixed is selectable but does not start an invented chart`, !(await settings()).run && await route('preview'));
+        await snapshot('unsupported-mixed');
+      } else must(`${J.j} locked Mixed cannot change actual Flow ruleset`, (await settings()).mode === 'flow_colliders_v1');
+      await select('preview-mode-flow');
+      // VR lanes are paid selections, but their generated charts are not available.
+      for (const key of ['preview-mod-lane90', 'preview-mod-lane360']) {
+        const before = await settings(); await choose(key);
+        if (vrMode && expected.paid) {
+          await select('preview-workout-cta');
+          must(`${J.j} ${key} selection keeps Workout responsive without inventing charts`, !(await settings()).run && await route('preview'));
+          await snapshot(`unsupported-${key}`);
+          await choose(key); // Toggle back Off before testing ordinary free Flow.
+        } else {
+          must(`${J.j} ${key} cannot grant paid/VR settings`, JSON.stringify(await settings()) === JSON.stringify(before));
+        }
+      }
+      for (const [key, field, active] of [['obstacles', 'noObstacles', true], ['nobombs', 'noBombs', true], ['onehanded', 'oneHanded', 'left'], ['seated', 'seated', true], ['knees', 'knees', false]]) {
+        if (key === 'onehanded' || key === 'seated' || key === 'knees') await select('preview-modifiers-down');
+        const before = await settings();
+        await choose(`preview-mod-${key}`);
+        const after = await settings(), value = field === 'knees' ? after.knees : after.modifiers[field];
+        const original = field === 'knees' ? before.knees : before.modifiers[field];
+        must(`${J.j} ${key} native action ${expected.paid ? 'changes actual setting' : 'cannot grant paid setting'}`, expected.paid ? value === active : value === original);
+        if (expected.paid) {
+          await choose(`preview-mod-${key}`);
+          if (key === 'onehanded') await choose(`preview-mod-${key}`);
+        }
+      }
+      await snapshot('modifiers');
+      const restored = await settings();
+      must(`${J.j} all modified choices restored before free Flow`, JSON.stringify(restored.modifiers) === JSON.stringify(baseline.modifiers) && restored.knees === baseline.knees && restored.obstacles === baseline.obstacles);
+      // Preview's actual paid difficulty setter returns to Automatic after five levels.
+      await choose('preview-difficulty');
+      if (expected.paid) {
+        must(`${J.j} paid native Fixed controls real game`, (await settings()).difficulty === 1);
+        for (let n = 0; n < 5; n++) await choose('preview-difficulty');
+      } else {
+        must(`${J.j} locked Fixed cannot change Automatic`, (await settings()).difficulty === 'auto');
+      }
+      const themeChoice = () => ev(() => {
+        const x = window.__integration;
+        return JSON.parse(localStorage.getItem('aerobeat.playInPlaylistTheme') ?? '{}')[x.round5.playlistId] ?? null;
+      });
+      const beforeTheme = await themeChoice();
+      await choose('preview-theme');
+      must(`${J.j} Use Theme action respects actual stored choice`, expected.paid ? await themeChoice() === false : await themeChoice() === beforeTheme);
+      if (expected.paid) await choose('preview-theme');
+      must(`${J.j} paid probes never start workout implicitly`, !(await settings()).run);
+      await snapshot('ready-flow');
+      await select('preview-workout-cta');
+      if (vrMode) await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+      else await waitForRun(J, 'play', 'Workout starts genuine hosted Flow');
+      must(`${J.j} actual Flow reaches playing with native calibration`, await until(page, () => {
+        const x = window.__integration;
+        return x.game.graph.gameplay.getSnapshot().session?.state === 'playing' && x.game.lastGameplayRulesetId === 'flow_colliders_v1';
+      }, null, 150000));
+      const audioStart = await ev(() => window.__integration.game.graph.audio.getClockSnapshot().positionSeconds);
+      must(`${J.j} genuine Flow audio is playing and advancing`, await until(page, start => {
+        const audio = window.__integration.game.graph.audio;
+        return audio.getStatus().state === 'playing' && audio.getClockSnapshot().playing && audio.getClockSnapshot().positionSeconds > start + .25;
+      }, audioStart, 15000));
+      await snapshot('playing-flow');
+      if (vrMode) await button('b-button'); else await select('hud-pause');
+      must(`${J.j} native Pause`, await route('paused'));
+      await select(vrMode ? 'pause-exit' : 'pause-quit'); must(`${J.j} native Exit returns Results`, await route('results'));
+      await snapshot('results'); noErrors(J, expected.kind); return;
+    }
     if (accountOnly) {
       // Genuine server /v1/me is loaded by the existing sanctioned hook. Never
       // write athlete/tier/setup state or complete birthday/handle/rights here.
@@ -2476,13 +2614,14 @@ async function quest2LegibilityJourney(J) {
 }
 
 const shot = (J, state) => J.shot(state);
-const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'quest2-legibility': quest2LegibilityJourney, 'round5-first-vertical': round5FirstVertical, 'round5-camera': round5FirstVertical, 'round5-startup': round5FirstVertical, 'round5-settings-version': round5FirstVertical, 'round5-account-capture': round5FirstVertical };
+const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'quest2-legibility': quest2LegibilityJourney, 'round5-first-vertical': round5FirstVertical, 'round5-camera': round5FirstVertical, 'round5-startup': round5FirstVertical, 'round5-settings-version': round5FirstVertical, 'round5-account-capture': round5FirstVertical, 'workout-entitlements': round5FirstVertical };
 const OPTIONS = { 'round5-camera': { camera: true, captureViewport: { width: 1600, height: 1000 } }, touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, webcam: { camera: true },
   'round5-first-vertical': { xr: round5Mode === 'vr', camera: round5Mode === 'flat', touch: round5Input === 'touch', captureViewport: round5Mode === 'vr' ? { width: 1280, height: 800 } : { width: 1600, height: 1000 } } };
 OPTIONS['quest2-legibility'] = { xr: true, camera: false, captureViewport: { width: 1600, height: 1000 } };
 OPTIONS['round5-startup'] = OPTIONS['round5-first-vertical'];
 OPTIONS['round5-settings-version'] = OPTIONS['round5-first-vertical'];
 OPTIONS['round5-account-capture'] = OPTIONS['round5-first-vertical'];
+OPTIONS['workout-entitlements'] = OPTIONS['round5-first-vertical'];
 const journeyTimes = {};
 
 try {

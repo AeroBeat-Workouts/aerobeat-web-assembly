@@ -118,9 +118,10 @@ export function renderPreviewV2(kit, initial, actions) {
       g.fillStyle=palette.divider;g.fillRect(24,334,W-48,1.5);g.fillRect(24,566,W-48,1.5);
     });
     plate('preview-back',x+inner/2-TARGET_MIN/2,OPTIONS_Y,TARGET_MIN,TARGET_MIN,(g,W,H)=>glyph(g,'back',W/2,H/2,12,palette.text),()=>request(actions.back));
+    // Ready selections reach host validation and explanation; only loading suppresses duplicates.
     plate('preview-workout-cta',x,454,inner,TARGET_MIN,(g,W,H)=>{
       rr(g,0,0,W,H,H/2);g.fillStyle=palette.cta;g.fill();text(g,view.loading?'Loading…':'Workout',W/2,H/2+9,{size:25,color:palette.ctaText,align:'center',max:W-40});
-    },()=>request(actions.play),()=>({locked:Boolean(view.playLocked),disabled:Boolean(view.loading||view.playDisabled||!view.playlist?.songs?.length)}));
+    },()=>request(actions.play),()=>({locked:false,disabled:Boolean(view.loading)}));
     // Issue shares the song-arrow row: the arrow pair sits at the left edge, Issue at the right edge.
     const issueW=Math.min(inner-2*PAIR,2*TARGET_MIN);
     add(button(kit,'playlist-issue',x+inner/2-issueW/2,ARROW_Y,issueW,TARGET_MIN,'⚠ Issue',()=>request(actions.issue)));

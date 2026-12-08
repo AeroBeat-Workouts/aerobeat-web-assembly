@@ -283,6 +283,27 @@ test('actual playlist theme applies for every tier, ignores unpaid cached overri
     }
 });
 
+test('effective paid tier is consistent for guest/free/paid/dev/admin, including an admin role with paid access off', () => {
+  for (const [name, tier, roles, paid] of [
+    ['guest', null, [], false], ['free', 'free', [], false], ['paid', 'paid', [], true],
+    ['dev-free', 'free', ['dev'], false], ['dev-paid', 'paid', ['dev'], true],
+    ['admin-on', 'admin', ['admin'], true], ['admin-off', 'free', ['admin'], false],
+  ]) {
+    const { context: c, daily, calls } = fixture();
+    c.state.athleteTier = tier;
+    c.auth.athlete = tier === null ? null : { tier, roles };
+    c.probe.showRound5('home');
+    assert.equal(c.primaryView().paid, paid, `${name}: Home entitlement`);
+    c.probe.selectPlaylist(daily);
+    assert.equal(c.primaryView().paid, paid, `${name}: Preview entitlement`);
+    assert.equal(c.paidWorkoutAccess(), paid, `${name}: action eligibility agrees`);
+    c.vertical.difficulty = 3; c.probe.syncDifficulty();
+    assert.equal(calls.filter(call => call[0] === 'difficulty').at(-1)?.[2], paid, `${name}: native difficulty agrees`);
+    assert.equal(c.vertical.difficulty, paid ? 3 : 'auto', `${name}: no implicit dev/admin-role paid bypass`);
+    assert.equal(c.state.athleteTier, tier, `${name}: preserve authoritative tier`);
+  }
+});
+
 test('guest and free music Play reaches the real run boundaries; Boxing and modifiers still require real paid tier', async () => {
   for (const tier of [null, 'free']) {
     const {context: c, daily, part, calls} = fixture();
@@ -475,15 +496,18 @@ test('native preview Issue opens only the chosen canonical website form and pres
   assert.equal(calls.some(([key]) => key === 'play'), false);
 });
 
-test('effective fixed difficulty synchronously clears on free/admin/guest; options preserve native IDs on refresh', () => {
+test('effective fixed difficulty clears on free/guest but remains available to admin; options preserve native IDs on refresh', () => {
   const { context: c, part } = fixture(); c.probe.selectPlaylist(c.content.playlistOfTheDay); part('options').onSelect();
   const id = part('opt-difficulty').id; part('opt-difficulty').onSelect();
   assert.equal(part('opt-difficulty').id, id);
-  for (const tier of ['free', 'admin', null]) {
+  for (const tier of ['free', null]) {
     c.vertical.difficulty = 5; c.state.athleteTier = tier; c.probe.syncDifficulty(); c.probe.refreshRound5();
     assert.equal(c.vertical.difficulty, 'auto'); assert.equal(part('opt-difficulty').locked, true);
     assert.equal(part('opt-oneHanded').disabled, true);
   }
+  c.vertical.difficulty = 5; c.state.athleteTier = 'admin'; c.probe.syncDifficulty(); c.probe.refreshRound5();
+  assert.equal(c.vertical.difficulty, 5); assert.equal(part('opt-difficulty').locked, false);
+  assert.equal(part('opt-difficulty').id, id, 'entitlement refresh preserves native target identity');
   // Account-profile binding now precedes the existing reset; the synchronous
   // tier normalizer above and the playSong guard below retain their coverage.
   assert.match(source, /async function applyAthlete\(\) \{\s*state.athleteTier = auth.tier;\s*await applyCalibrationAccount\(\)\.catch\([^\n]+\);\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);

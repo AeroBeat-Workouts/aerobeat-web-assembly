@@ -129,6 +129,49 @@ test('guest and free Preview keep music navigation and baseline Flow Workout unl
   }
 });
 
+test('ready Workout always delegates account, unsupported selections and empty content to the host', () => {
+  const accounts = [
+    { tierLabel: 'Guest', signedIn: false, paid: false },
+    { tierLabel: 'Free', signedIn: true, paid: false },
+    { tierLabel: 'Premium', signedIn: true, paid: true },
+    { tierLabel: 'Dev', signedIn: true, paid: false },
+    { tierLabel: 'Admin', signedIn: true, paid: true },
+    { tierLabel: 'Admin', signedIn: true, paid: false },
+  ];
+  for (const account of accounts) for (const patch of [
+    { mode: 'flow', lane: 'off' },
+    { mode: 'boxing', playLocked: true },
+    { mode: 'mixed', playDisabled: true },
+    { lane: '90', playDisabled: true },
+    { lane: '360', playDisabled: true },
+    { playLocked: true, playDisabled: true, playlist: { songs: [] } },
+    { playLocked: true, playDisabled: true, playlist: null },
+  ]) {
+    const f = fixture({ patch: { ...account, ...patch } });
+    try {
+      const cta = f.find('preview-workout-cta');
+      assert.equal(cta.locked, false);
+      assert.equal(cta.disabled, false);
+      f.press('preview-workout-cta');
+      assert.deepEqual(f.calls, [['play']], 'only the host decides whether the requested workout can start');
+    } finally { f.cleanup(); }
+  }
+});
+
+test('Workout loading alone prevents duplicate starts and becomes selectable again on update', t => {
+  const f = fixture({ patch: { loading: true, playLocked: true, playDisabled: true, playlist: { songs: [] } } });
+  t.after(() => f.cleanup());
+  const cta = f.find('preview-workout-cta');
+  assert.equal(cta.disabled, true); assert.equal(cta.locked, false);
+  assert.deepEqual(paintedText({ items: [cta] }), ['Loading…']);
+  f.press('preview-workout-cta'); assert.deepEqual(f.calls, []);
+  f.screen.update({ ...f.view, loading: false });
+  assert.equal(f.find('preview-workout-cta'), cta, 'same target adopts the ready state');
+  assert.equal(cta.disabled, false); assert.equal(cta.locked, false);
+  assert.deepEqual(paintedText({ items: [cta] }), ['Workout']);
+  f.press('preview-workout-cta'); assert.deepEqual(f.calls, [['play']]);
+});
+
 test('native controls request host changes only; repeated requests do not optimistically change the view', t => {
   const f = fixture({ xr: true }); t.after(() => f.cleanup());
   const before = JSON.stringify(f.view);
@@ -190,7 +233,8 @@ test('host song rows are exact, clipped lists have bounded native scroll, and em
   assert.deepEqual(f.calls, [], 'scroll never implies Play');
   f.screen.update({ ...f.view, playlist: { ...f.view.playlist, songs: [] }, progress: null });
   assert.equal([...f.items].filter(p => /^preview-song-\d+$/.test(p.name)).length, 0);
-  assert.equal(f.find('preview-workout-cta').disabled, true);
+  assert.equal(f.find('preview-workout-cta').disabled, false, 'empty content still permits a host explanation');
+  f.press('preview-workout-cta'); assert.deepEqual(f.calls, [['play']]);
   const emptyCopy = paintedText(f).join('\n');
   for (const song of f.view.playlist.songs) assert.equal(emptyCopy.includes(song.title), false);
   assert.doesNotMatch(emptyCopy, /\b(?:Last|Best)\s+\d[\d,]*\b/, 'unknown progress is not a fabricated score');
