@@ -121,6 +121,15 @@ const accountCapture = accountCaptureConfig(journeys, flag, process.env);
 // Opt-in only; fixture authority and genuine credentials validated before any browser/server.
 const workoutAccount = workoutAccountConfig(journeys, flag, process.env);
 if (workoutAccount && (!urlArg || !process.env.AEROBEAT_E2E_BROWSER_WS || !['flat', 'vr'].includes(round5Mode))) throw new Error('workout-entitlements requires native flat/VR mode, explicit built URL and parent-owned browser; no fallback');
+// Urgent exact-day regression, opt-in only; the parent supplies/cleans the same
+// genuine owned identities. No date clock override or account/readiness injection.
+const todayDaily = flag('today-daily');
+const dailyProfile = flag('daily-profile') === true;
+if (todayDaily !== undefined && (typeof todayDaily !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(todayDaily)
+  || !workoutAccount || !['guest', 'admin-on'].includes(workoutAccount.kind) || journeys.length !== 1 || round5Mode !== 'vr')) throw new Error('--today-daily=YYYY-MM-DD requires the cleared guest/admin-on workout-entitlements VR journey');
+if (dailyProfile && !todayDaily) throw new Error('--daily-profile requires --today-daily=YYYY-MM-DD');
+const dailyCompletionTimeout = Number(flag('daily-completion-timeout-ms') ?? 3600000);
+if (todayDaily && (!Number.isSafeInteger(dailyCompletionTimeout) || dailyCompletionTimeout < 60000 || dailyCompletionTimeout > 7200000)) throw new Error('Invalid --daily-completion-timeout-ms (60000..7200000)');
 const round5CaptureObservation = flag('round5-capture-observation') === true;
 const updateFlag = flag('update-candidates');
 const updateCandidates = (state) => updateFlag === true || (typeof updateFlag === 'string' && updateFlag.split(',').includes(state));
@@ -312,8 +321,8 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
   if (vrSmoke) {
     // Installed before navigation: readiness waits cannot erase an earlier stock-menu frame.
     await context.addInitScript(installRound5BootObserver);
-    await context.addInitScript({ content: `window.__captureVrSmokeFrame = ${captureVrSmokeFrame.toString()};` });
   }
+  if (vrSmoke || todayDaily) await context.addInitScript({ content: `window.__captureVrSmokeFrame = ${captureVrSmokeFrame.toString()};` });
   if (round5CaptureObservation && journey !== 'quest2-legibility') {
     await context.addInitScript(installRound5CanvasObserver);
     await context.addInitScript(() => addEventListener('DOMContentLoaded', () => {
@@ -344,6 +353,40 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
     context.__dailyStopTrace = stopTrace;
   }
   const errors = [], authoringWorkers = [];
+  const dailyNetwork = { daily: [], traffic: [], failures: [] }, dailyPending = new Set();
+  if (todayDaily) {
+    const relevant = raw => {
+      const u = new URL(raw);
+      return u.origin === 'https://api.aerobeat-workouts.com' && /^\/v1\/(?:playlists\/daily|picks|maps\/[^/]+\/[^/]+(?:\/(?:package|audio))?|jobs\/[^/]+)$/u.test(u.pathname) ? u : null;
+    };
+    const selector = value => value && ({ profile: value.profile, mode: value.mode, lane: value.lane, knees: value.knees });
+    page.on('response', response => {
+      const u = relevant(response.url()); if (!u || dailyNetwork.traffic.length >= 4000) return;
+      const request = response.request();
+      const row = { at: Date.now(), method: request.method(), path: u.pathname, status: response.status() };
+      const selected = u.searchParams.get('musicalVariants');
+      try { if (selected) row.recipe = selector(JSON.parse(selected)); } catch { row.invalidSelector = true; }
+      if (request.method() === 'POST' && u.pathname === '/v1/picks') {
+        try { const body = request.postDataJSON(); Object.assign(row, { provider: body.provider, mapId: body.mapId, via: body.via, recipe: selector(body.recipe?.musicalVariants) }); } catch { row.invalidPick = true; }
+      }
+      dailyNetwork.traffic.push(row);
+      if (response.status() >= 400 || u.pathname === '/v1/picks' || u.pathname.startsWith('/v1/jobs/')) {
+        const pending = response.json().then(body => {
+          if (['queued', 'leased', 'done', 'failed'].includes(body.state)) row.jobState = body.state;
+          const code = body.code ?? body.error?.code ?? body.error;
+          if (typeof code === 'string' && /^[a-z0-9_-]{1,100}$/iu.test(code)) row.errorCode = code;
+        }).catch(() => {});
+        dailyPending.add(pending); void pending.finally(() => dailyPending.delete(pending));
+      }
+      if (u.pathname === '/v1/playlists/daily') {
+        const pending = response.json().then(body => dailyNetwork.daily.push({ status: response.status(), id: body.id, date: body.date,
+          songs: (body.songs ?? []).map(s => ({ provider: s.provider, mapId: s.mapId, seconds: s.seconds })) }))
+          .catch(() => dailyNetwork.daily.push({ status: response.status(), unreadable: true }));
+        dailyPending.add(pending); void pending.finally(() => dailyPending.delete(pending));
+      }
+    });
+    page.on('requestfailed', request => { const u = relevant(request.url()); if (u && dailyNetwork.failures.length < 100) dailyNetwork.failures.push({ path: u.pathname, method: request.method(), failed: true }); });
+  }
   page.on('worker', worker => { if (/\/conversion-worker[^/]*\.js(?:\?|$)/u.test(worker.url())) authoringWorkers.push(worker.url()); });
   page.on('pageerror', (e) => errors.push(`${e.message}${e.stack ? ` @ ${e.stack.split('\n').slice(1, 3).map((l) => l.trim()).join(' < ')}` : ''}`));
   page.on('console', (m) => { if (flag('daily-p0') === true && m.text().startsWith('DAILY-P0-')) console.log(m.text()); if (m.type() === 'error' && !expectedApiAnswer(m)) errors.push(`${m.text().slice(0, 300)} @ ${m.location().url.split(/[?#]/u)[0]}`); else if (journey !== 'quest2-legibility' && m.type() === 'warning' && /^VR:|aerobeat/iu.test(m.text())) console.log(`  page console: ${m.text().slice(0, 200)}`); });
@@ -367,6 +410,13 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
       writeFileSync(path.join(outDir, `${state}-frame.json`), JSON.stringify(frame, null, 2));
       must(`${state} actual nonblack XR layer readback with native left-eye viewport`, frame.nonblackPixels > 0 && frame.leftNonblackPixels > 0);
     }
+    if (todayDaily && await ev(() => Boolean(window.__integration?.menu?.xr?.active))) {
+      const { canvasPng, leftEyePng, ...frame } = await ev(() => window.__captureVrSmokeFrame());
+      writeFileSync(path.join(outDir, `${state}-canvas.png`), Buffer.from(canvasPng.split(',')[1], 'base64'));
+      writeFileSync(path.join(outDir, `${state}-left-eye.png`), Buffer.from(leftEyePng.split(',')[1], 'base64'));
+      writeFileSync(path.join(outDir, `${state}-frame.json`), JSON.stringify(frame, null, 2));
+      must(`${state} real XR framebuffer and left-eye readback`, frame.nonblackPixels > 0 && frame.leftNonblackPixels > 0);
+    }
     let buf = Buffer.alloc(0), observation = null;
     for (let i = 0; i < 40; i++) {
       if (round5CaptureObservation) {
@@ -380,7 +430,7 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
     if (observation) writeFileSync(path.join(outDir, `${state}.observation.json`), JSON.stringify({ ...observation, screenshot: `${state}.png`, build: buildInfo }, null, 2));
     captures.push({ state, buf });
   };
-  return { context, page, errors, authoringWorkers, sleep, ev, shot, legibility, j: journey };
+  return { context, page, errors, authoringWorkers, dailyNetwork, dailyPending, sleep, ev, shot, legibility, j: journey };
 }
 
 // Signed-in settings-theme/auth fixtures must have genuinely completed birthday, handle and
@@ -1584,6 +1634,88 @@ function installVrSmokeSwings() {
   window.__vrSmokeSwings = observation;
 }
 
+// --daily-profile: actual loading-window CPU and long tasks, not worker counts.
+// Names/URLs, headers, request bodies and PerformanceEntry attribution are never
+// copied from network/trace events into these privacy-bounded profiler artifacts.
+function installDailyLoadingObserver() {
+  const start = performance.now(), longTasks = [], gaps = [];
+  let frames = 0, previous = start, raf, stopped = false, discarded = 0;
+  const accept = entries => {
+    for (const e of entries) if (e.startTime >= start) {
+      if (longTasks.length < 5000) longTasks.push({ startMs: e.startTime - start, durationMs: e.duration }); else discarded++;
+    }
+  };
+  const supported = PerformanceObserver.supportedEntryTypes.includes('longtask');
+  const observer = supported ? new PerformanceObserver(list => accept(list.getEntries())) : null;
+  observer?.observe({ type: 'longtask', buffered: true });
+  const frame = now => {
+    if (stopped) return;
+    frames++;
+    if (now - previous >= 50 && gaps.length < 5000) gaps.push({ startMs: previous - start, durationMs: now - previous });
+    previous = now; raf = requestAnimationFrame(frame);
+  };
+  raf = requestAnimationFrame(frame);
+  const app = window.__integration?.menu?.app, appGaps = [];
+  let appFrames = 0, previousUpdate = start;
+  const update = () => {
+    const now = performance.now(); appFrames++;
+    if (now - previousUpdate >= 50 && appGaps.length < 5000) appGaps.push({ startMs: previousUpdate - start, durationMs: now - previousUpdate });
+    previousUpdate = now;
+  };
+  app?.on('update', update);
+  // XRManager.update is distinct from window RAF and the app update event.
+  // Capture only timing scalars, never retain XRFrame/pose/session objects.
+  const xr = app?.xr, xrTimes = [], xrGaps = [];
+  let xrFrames = 0, previousXr = null, discardedXrTimes = 0;
+  const xrUpdate = () => {
+    const now = performance.now(); xrFrames++;
+    if (xrTimes.length < 20000) xrTimes.push(now - start); else discardedXrTimes++;
+    if (previousXr !== null && now - previousXr >= 50 && xrGaps.length < 5000) xrGaps.push({ startMs: previousXr - start, durationMs: now - previousXr });
+    previousXr = now;
+  };
+  xr?.on('update', xrUpdate);
+  window.__dailyLoadingProfile = { stop() {
+    stopped = true; cancelAnimationFrame(raf); app?.off('update', update); xr?.off('update', xrUpdate);
+    if (observer) { accept(observer.takeRecords()); observer.disconnect(); }
+    return { durationMs: performance.now() - start, longTaskSupported: supported, longTasks, discarded,
+      windowRafFrames: frames, windowRafGaps: gaps, maxWindowRafGapMs: Math.max(0, ...gaps.map(e => e.durationMs)),
+      xrUpdateFrames: xrFrames, xrUpdateTimesMs: xrTimes, xrUpdateGaps: xrGaps, discardedXrTimes,
+      maxXrUpdateGapMs: Math.max(0, ...xrGaps.map(e => e.durationMs)),
+      appUpdateFrames: appFrames, appUpdateGaps: appGaps, maxAppUpdateGapMs: Math.max(0, ...appGaps.map(e => e.durationMs)),
+      maxLongTaskMs: Math.max(0, ...longTasks.map(e => e.durationMs)),
+      totalLongTaskMs: longTasks.reduce((n, e) => n + e.durationMs, 0) };
+  } };
+}
+async function startDailyLoadingProfile(J, prefix) {
+  if (!dailyProfile) return async () => null;
+  await J.ev(installDailyLoadingObserver);
+  const cdp = await J.context.newCDPSession(J.page);
+  await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 1000 }); await cdp.send('Profiler.start');
+  let stopped = false;
+  return async () => {
+    if (stopped) return null; stopped = true;
+    try {
+      const { profile } = await cdp.send('Profiler.stop');
+      const nodes = profile.nodes.map(n => ({ id: n.id, hitCount: n.hitCount, children: n.children,
+        callFrame: { ...n.callFrame, url: n.callFrame.url.match(/[^/?#]+\.(?:m?js|html)(?=[?#]|$)/u)?.[0] ?? '' } }));
+      const sanitized = { startTime: profile.startTime, endTime: profile.endTime, nodes, samples: profile.samples, timeDeltas: profile.timeDeltas };
+      writeFileSync(path.join(outDir, `${prefix}-loading.cpuprofile`), JSON.stringify(sanitized));
+      const byId = new Map(nodes.map(n => [n.id, n])), costs = new Map();
+      for (let i = 0; i < (profile.samples?.length ?? 0); i++) {
+        const id = profile.samples[i]; costs.set(id, (costs.get(id) ?? 0) + (profile.timeDeltas?.[i] ?? 0));
+      }
+      const observer = await J.ev(() => window.__dailyLoadingProfile.stop());
+      const summary = { ...observer, sampleCount: profile.samples?.length ?? 0,
+        topCpu: [...costs].sort((a, b) => b[1] - a[1]).slice(0, 40).map(([id, us]) => ({ ...byId.get(id)?.callFrame, sampledMs: us / 1000 })),
+        simulatedQuest: true, physicalHeadset: false, performanceVerdict: 'measurement only; no Quest GPU or budget claim' };
+      writeFileSync(path.join(outDir, `${prefix}-loading.json`), JSON.stringify(summary, null, 2));
+      return summary;
+    } finally {
+      await cdp.detach();
+    }
+  };
+}
+
 // Round5 observes the production kit; unlike pressKit (legacy overlays), IDs are
 // resolved by stable semantic key and filtered for the current live part generation.
 async function round5FirstVertical(J) {
@@ -1796,6 +1928,102 @@ async function round5FirstVertical(J) {
         hostedApp: !hosted || x.game.graph.renderer.app === baseline.app };
     }, { baseline: world, hosted });
     must(`${J.j} ${label}: one app/camera/root/rig/theme`, Object.values(state).every(Boolean), JSON.stringify(state));
+  };
+  const runTodayDaily = async () => {
+    const evidence = { expectedDate: todayDaily, actor: workoutAccount.kind, requestedPlayMode: round5PlayMode, observations: [], profile: null };
+    const readRun = () => ev(() => {
+      const x = window.__integration, g = x.game, r = x.state.run, a = g.graph.audio;
+      const daily = x.content.playlistOfTheDay;
+      return { route: x.round5.route, mode: x.state.mode, daily: { id: daily.id, source: x.content.sources?.playlistOfTheDay,
+        maps: daily.maps.map(m => ({ id: m.id, provider: m.provider, mapId: m.mapId, seconds: m.seconds })) },
+        run: r ? { playlist: r.playlist.id, sameDaily: r.playlist === daily, position: r.position, map: r.map.id,
+          queue: r.queue.map(m => m.id), recipe: r.recipe, preparation: r.preparation ? { status: r.preparation.status, phase: r.preparation.phase } : null } : null,
+        packageId: g.graph.content.getSnapshot().packageId ?? null, source: a.getSource()?.id ?? null,
+        state: g.graph.gameplay.getSnapshot().session?.state, clock: { playing: a.getClockSnapshot().playing, seconds: a.getClockSnapshot().positionSeconds },
+        result: x.state.lastResult ? { playlist: x.state.lastResult.playlist.id, end: x.state.lastResult.end, total: x.state.lastResult.total,
+          songs: x.state.lastResult.songs.map(s => ({ map: s.map.id, end: s.end })) } : null,
+        xr: { active: x.menu.xr.active, requests: [...window.__xrRec.calls], ends: window.__xrRec.ends } };
+    });
+    try {
+      await Promise.allSettled([...J.dailyPending]);
+      const before = await readRun(); evidence.observations.push({ label: 'home-before-daily', ...before });
+      const served = J.dailyNetwork.daily.at(-1);
+      must(`${J.j} ${todayDaily}: actual API daily, not fallback/review/recommendation`, served?.status === 200
+        && served.id === `daily-${todayDaily}` && (served.date === undefined || served.date === todayDaily)
+        && served.id === before.daily.id && before.daily.source === 'api-daily'
+        && JSON.stringify(served.songs.map(s => [s.provider, s.mapId.toLowerCase()])) === JSON.stringify(before.daily.maps.map(m => [m.provider, m.mapId.toLowerCase()])), JSON.stringify({ served, daily: before.daily }));
+      await select('daily'); must(`${J.j} exact today's native Daily opens Preview`, await route('preview'));
+      await select(`preview-mode-${round5PlayMode}`);
+      must(`${J.j} today's native Preview selects requested ${round5PlayMode}`, await until(page, mode => {
+        const x = window.__integration, p = [...x.round5.kit.items].find(p => p.key === `preview-mode-${mode}` && p.alive && !p.removing);
+        return Boolean(p && !p.disabled && !p.locked
+          && x.game.lastGameplayRulesetId === (mode === 'boxing' ? 'boxing_collider_v1' : 'flow_colliders_v1'));
+      }, round5PlayMode));
+      await snapshot('today-daily-preview');
+      await ev(() => {
+        window.__todayDailyEvents = [];
+        for (const type of ['aerobeat-integration-song-end', 'aerobeat-integration-run-end']) addEventListener(type, event => {
+          const d = event.detail;
+          window.__todayDailyEvents.push(type.endsWith('song-end') ? { type, index: d.index, map: d.map, end: d.result?.end, next: d.next }
+            : { type, playlist: d.playlist, end: d.end, songs: d.songs.map(s => ({ map: s.map, end: s.end })) });
+        });
+      });
+      const stopProfile = await startDailyLoadingProfile(J, `${prefix}-today-${todayDaily}`);
+      let playing = false;
+      try {
+        await select('preview-workout-cta');
+        playing = await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing', null, 180000);
+      } finally { evidence.profile = await stopProfile(); }
+      const loaded = await readRun(); evidence.observations.push({ label: 'first-load-or-failure', ...loaded });
+      must(`${J.j} actual today's ${workoutAccount.kind} daily reaches native ${round5PlayMode} playing`, playing, JSON.stringify(loaded));
+      must(`${J.j} same exact daily maps/recipe loaded into actual package`, loaded.run?.sameDaily && loaded.run.playlist === served.id
+        && JSON.stringify(loaded.run.queue) === JSON.stringify(before.daily.maps.map(m => m.id)) && loaded.run.map === before.daily.maps[0].id
+        && loaded.run.recipe?.musicalVariants?.profile === 'selected-v1' && loaded.run.recipe.musicalVariants.mode === round5PlayMode
+        && Boolean(loaded.packageId && loaded.source), JSON.stringify(loaded));
+      const start = (await readRun()).clock.seconds;
+      must(`${J.j} today's real song clock advances`, await until(page, seconds => {
+        const a = window.__integration.game.graph.audio.getClockSnapshot(); return a.playing && a.positionSeconds > seconds + .25;
+      }, start, 15000));
+      await sameWorld('today daily genuine playing', true); await snapshot('today-daily-playing');
+      // No endWorkout, Pause/Next, seek, clock acceleration or synthetic completion.
+      // Polling only observes actual natural completion across the entire daily queue.
+      const settled = await page.waitForFunction(() => {
+        const x = window.__integration, r = x.state.run, g = x.game;
+        const row = { position: r?.position ?? null, map: r?.map.id ?? null, packageId: g.graph.content.getSnapshot().packageId ?? null,
+          state: g.graph.gameplay.getSnapshot().session?.state, route: x.round5.route,
+          preparation: r?.preparation ? { status: r.preparation.status, phase: r.preparation.phase } : null };
+        const rows = window.__todayDailyLoadingStates ??= [], signature = JSON.stringify(row);
+        if (rows.at(-1)?.signature !== signature && rows.length < 1000) rows.push({ pageTimeMs: performance.now(), signature, ...row });
+        // A known native preparation error is terminal for THIS observation, not
+        // successful completion. Preserve it below and fail the full-run assertion.
+        return r?.preparation?.status === 'error'
+          || (!r && x.round5.route === 'results' && window.__todayDailyEvents.some(e => e.type === 'aerobeat-integration-run-end'));
+      }, null, { timeout: dailyCompletionTimeout, polling: 1000 }).then(() => true, () => false);
+      const result = await readRun(); evidence.observations.push({ label: 'completion-or-native-error', ...result });
+      evidence.events = await ev(() => window.__todayDailyEvents);
+      const ended = evidence.events.find(e => e.type === 'aerobeat-integration-run-end');
+      must(`${J.j} EVERY exact daily song genuinely completes, not explicit Exit`, settled && !result.run && result.result?.end === 'completed'
+        && ended?.end === 'completed' && ended.playlist === served.id && ended.songs.length === before.daily.maps.length
+        && ended.songs.every((s, i) => s.end === 'completed' && s.map === before.daily.maps[i].id)
+        && evidence.events.filter(e => e.type === 'aerobeat-integration-song-end').length === before.daily.maps.length, JSON.stringify({ result, ended }));
+      await sameWorld('today completed Results'); await snapshot('today-daily-completed-results');
+      await select('results-home');
+      must(`${J.j} actual completed Results Home never reopens calibration`, await route('home'));
+      await sleep(1500);
+      const home = await readRun(); evidence.observations.push({ label: 'completed-results-home', ...home });
+      must(`${J.j} Home remains native Home with stopped audio and original XR`, home.route === 'home' && home.mode === 'menu' && !home.run
+        && !home.clock.playing && home.xr.active && home.xr.ends === before.xr.ends
+        && JSON.stringify(home.xr.requests) === JSON.stringify(before.xr.requests), JSON.stringify(home));
+      await sameWorld('today completed final Home'); await snapshot('today-daily-home-return');
+      noErrors(J, `today-${todayDaily}-${workoutAccount.kind}`);
+    } finally {
+      evidence.lastState = await readRun().catch(() => null);
+      evidence.loadingStates = await ev(() => window.__todayDailyLoadingStates ?? []).catch(() => []);
+      await Promise.allSettled([...J.dailyPending]);
+      evidence.network = J.dailyNetwork;
+      evidence.authoringWorkerCount = J.authoringWorkers.length;
+      writeFileSync(path.join(outDir, `${prefix}-today-${todayDaily}.json`), JSON.stringify(evidence, null, 2));
+    }
   };
   try {
     if (!vrMode) {
@@ -2024,6 +2252,7 @@ async function round5FirstVertical(J) {
         await select('enter-vr');
       }
       must(`${J.j} current account finishes native Setup and reaches Home`, await route('home'));
+      if (todayDaily) { await runTodayDaily(); return; }
       await select('v2-nav-settings'); must(`${J.j} native Settings`, await route('settings'));
       await select('settings-theme'); must(`${J.j} free theme browsing`, await route('themes'));
       await select('theme-row-winter-holidays');
@@ -2634,7 +2863,7 @@ try {
     let J = null;
     try {
       J = await openJourney(journey, OPTIONS[journey] ?? {});
-      const timeoutMinutes = journey === 'vr-advance' ||
+      const timeoutMinutes = journey === 'workout-entitlements' && todayDaily ? Math.ceil(dailyCompletionTimeout / 60000) + 10 : journey === 'vr-advance' ||
         ((journey === 'round5-first-vertical' || journey === 'quest2-legibility') && process.argv.includes('--round5-between')) ? 12 : 8;
       const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error(`journey timed out after ${timeoutMinutes} min`)), timeoutMinutes * 60000));
       await Promise.race([RUN[journey](J), timeout]);
