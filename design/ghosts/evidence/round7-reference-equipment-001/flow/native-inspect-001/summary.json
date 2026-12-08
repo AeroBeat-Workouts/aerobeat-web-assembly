@@ -1,0 +1,10 @@
+{
+  "samples": 9,
+  "maximumHostAvailableDropBytes": 541114368,
+  "allSampledThreads0to7": true,
+  "taskSwapZero": true,
+  "GPUComputeSamples": [],
+  "maxCgroupMemoryBytes": 382885888,
+  "hostSwapMinBytes": 2104143872,
+  "hostSwapMaxBytes": 2104147968
+}

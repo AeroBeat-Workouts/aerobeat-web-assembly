@@ -1,0 +1,142 @@
+{
+  "original": "/home/derrick/.dsh/projects/aerobeat/.incoming/derrick-renders-20261208/aerobeat-render-flow-sword.png",
+  "literal_boxes_xyxy": {
+    "front-blue": [
+      261,
+      0,
+      369,
+      550
+    ],
+    "side-blue": [
+      534,
+      0,
+      640,
+      550
+    ],
+    "back-blue": [
+      789,
+      0,
+      910,
+      550
+    ],
+    "three-quarter-blue-context": [
+      1063,
+      0,
+      1228,
+      555
+    ],
+    "detail-emitter": [
+      0,
+      631,
+      242,
+      954
+    ],
+    "detail-grip": [
+      246,
+      631,
+      446,
+      954
+    ],
+    "detail-strap": [
+      450,
+      631,
+      636,
+      954
+    ],
+    "detail-shell": [
+      641,
+      631,
+      859,
+      954
+    ]
+  },
+  "generation_polygon_source_xy": [
+    [
+      1198,
+      9
+    ],
+    [
+      1216,
+      9
+    ],
+    [
+      1225,
+      23
+    ],
+    [
+      1188,
+      257
+    ],
+    [
+      1197,
+      280
+    ],
+    [
+      1193,
+      311
+    ],
+    [
+      1171,
+      344
+    ],
+    [
+      1145,
+      450
+    ],
+    [
+      1142,
+      495
+    ],
+    [
+      1126,
+      534
+    ],
+    [
+      1104,
+      542
+    ],
+    [
+      1074,
+      534
+    ],
+    [
+      1064,
+      510
+    ],
+    [
+      1069,
+      468
+    ],
+    [
+      1090,
+      415
+    ],
+    [
+      1111,
+      380
+    ],
+    [
+      1126,
+      329
+    ],
+    [
+      1119,
+      303
+    ],
+    [
+      1123,
+      279
+    ],
+    [
+      1143,
+      253
+    ],
+    [
+      1186,
+      44
+    ]
+  ],
+  "canonical_variant": "blue",
+  "original_modified": false,
+  "note": "Product markings remain in literal pixels. No layout text/person. Context 3q rectangle contains a neighbouring product edge; only alpha-separated version is a generation input. Neutral silhouette is preprocessing, not reference evidence."
+}

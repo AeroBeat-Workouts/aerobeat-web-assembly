@@ -1,0 +1,17 @@
+{
+  "vertices": 317000,
+  "faces": 693270,
+  "input": "/w/reference-saber-001/input/three-quarter-blue-alpha.png",
+  "seed": 31,
+  "pipeline_type": "512",
+  "resolution": 512,
+  "preprocessing_size": [
+    532,
+    532
+  ],
+  "seconds": 76.35384493507445,
+  "peak_torch_allocated_bytes": 2840574976,
+  "mesh": "master.ply",
+  "processed": false,
+  "textured": false
+}

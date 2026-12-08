@@ -1,0 +1,15 @@
+{
+  "samples": 186,
+  "maxAvailableDropBytes": 20070842368,
+  "maxAvailableDropGiB": 18.692428588867188,
+  "minAvailableBytes": 103444430848,
+  "hostSwapMin": 2104528896,
+  "hostSwapMax": 2104532992,
+  "gpuObserved": true,
+  "allCurrentThreads0to7": true,
+  "taskSwapZero": true,
+  "limits64GiB": true,
+  "kernelCpuset0to7": true,
+  "maxCgroupMemory": 15782273024,
+  "portsUnchanged": true
+}

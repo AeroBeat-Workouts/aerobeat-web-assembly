@@ -1,0 +1,29 @@
+Running as unit: aerobeat-reference-glove-shape-001.service; invocation ID: ef2d2f0c7515480caba1f8b7b6a272e9
+
+==========
+== CUDA ==
+==========
+
+CUDA Version 13.0.3
+
+Container image Copyright (c) 2016-2023, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+
+This container image and its contents are governed by the NVIDIA Deep Learning Container License.
+By pulling and using the container, you accept the terms and conditions of this license:
+https://developer.nvidia.com/ngc/nvidia-deep-learning-container-license
+
+A copy of this license is made available in this container at /NGC-DL-CONTAINER-LICENSE for your convenience.
+
+Loading weights:   0%|          | 0/415 [00:00<?, ?it/s][SPARSE] Conv backend: flex_gemm; Attention backend: flash_attn
+[ATTENTION] Using backend: flash_attn
+Loading weights: 100%|██████████| 415/415 [00:00<00:00, 11455.40it/s]
+Loading weights:   0%|          | 0/754 [00:00<?, ?it/s]Loading weights: 100%|██████████| 754/754 [00:00<00:00, 13549.66it/s]
+Sampling sparse structure:   0%|          | 0/12 [00:00<?, ?it/s]Sampling sparse structure:   8%|▊         | 1/12 [00:00<00:08,  1.22it/s]Sampling sparse structure:  17%|█▋        | 2/12 [00:01<00:07,  1.26it/s]Sampling sparse structure:  25%|██▌       | 3/12 [00:02<00:07,  1.27it/s]Sampling sparse structure:  33%|███▎      | 4/12 [00:03<00:06,  1.27it/s]Sampling sparse structure:  42%|████▏     | 5/12 [00:03<00:05,  1.27it/s]Sampling sparse structure:  50%|█████     | 6/12 [00:04<00:04,  1.27it/s]Sampling sparse structure:  58%|█████▊    | 7/12 [00:05<00:03,  1.27it/s]Sampling sparse structure:  67%|██████▋   | 8/12 [00:06<00:03,  1.27it/s]Sampling sparse structure:  75%|███████▌  | 9/12 [00:07<00:02,  1.27it/s]Sampling sparse structure:  83%|████████▎ | 10/12 [00:07<00:01,  1.27it/s]Sampling sparse structure:  92%|█████████▏| 11/12 [00:08<00:00,  1.51it/s]Sampling sparse structure: 100%|██████████| 12/12 [00:08<00:00,  1.72it/s]Sampling sparse structure: 100%|██████████| 12/12 [00:08<00:00,  1.39it/s]
+Sampling shape SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling shape SLat:   8%|▊         | 1/12 [00:01<00:12,  1.10s/it]Sampling shape SLat:  17%|█▋        | 2/12 [00:02<00:10,  1.05s/it]Sampling shape SLat:  25%|██▌       | 3/12 [00:03<00:09,  1.03s/it]Sampling shape SLat:  33%|███▎      | 4/12 [00:04<00:08,  1.03s/it]Sampling shape SLat:  42%|████▏     | 5/12 [00:05<00:07,  1.03s/it]Sampling shape SLat:  50%|█████     | 6/12 [00:06<00:06,  1.02s/it]Sampling shape SLat:  58%|█████▊    | 7/12 [00:07<00:05,  1.02s/it]Sampling shape SLat:  67%|██████▋   | 8/12 [00:08<00:04,  1.02s/it]Sampling shape SLat:  75%|███████▌  | 9/12 [00:09<00:03,  1.02s/it]Sampling shape SLat:  83%|████████▎ | 10/12 [00:09<00:01,  1.16it/s]Sampling shape SLat:  92%|█████████▏| 11/12 [00:10<00:00,  1.33it/s]Sampling shape SLat: 100%|██████████| 12/12 [00:10<00:00,  1.47it/s]Sampling shape SLat: 100%|██████████| 12/12 [00:10<00:00,  1.11it/s]
+{"vertices": 1764250, "faces": 3726838, "input": "/w/reference-glove-001/input/side.png", "seed": 42, "pipeline_type": "512", "resolution": 512, "preprocessing_size": [552, 552], "seconds": 92.44642709102482, "peak_torch_allocated_bytes": 3368844800, "mesh": "master.ply", "processed": false, "textured": false}
+Finished with result: success
+Main processes terminated with: code=exited/status=0
+Service runtime: 1min 40.821s
+CPU time consumed: 24ms
+Memory peak: 10.0M
+Memory swap peak: 0B

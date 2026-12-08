@@ -1,0 +1,31 @@
+{
+  "source": "/w/reference-saber-001/shape-001/master.ply",
+  "vertices": 317000,
+  "triangles": 693270,
+  "rawBounds": [
+    [
+      -0.49982231855392456,
+      -0.05964699387550354,
+      -0.3936406075954437
+    ],
+    [
+      0.5002261400222778,
+      0.059864938259124756,
+      0.3921929597854614
+    ]
+  ],
+  "rawUp": "+Z",
+  "rawFront": "-Y",
+  "geometryEdited": false,
+  "registered": false,
+  "decimated": false,
+  "textured": false,
+  "views": [
+    "front",
+    "side",
+    "back",
+    "three-quarter"
+  ],
+  "stage": "raw inspection ONLY",
+  "next": "Open all four actual views before selecting corrections/retopology."
+}

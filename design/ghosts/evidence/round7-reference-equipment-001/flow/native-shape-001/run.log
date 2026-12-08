@@ -1,0 +1,29 @@
+Running as unit: aerobeat-reference-saber-shape-001.service; invocation ID: f0d08c725f9a4bc3993262808276ac8c
+
+==========
+== CUDA ==
+==========
+
+CUDA Version 13.0.3
+
+Container image Copyright (c) 2016-2023, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+
+This container image and its contents are governed by the NVIDIA Deep Learning Container License.
+By pulling and using the container, you accept the terms and conditions of this license:
+https://developer.nvidia.com/ngc/nvidia-deep-learning-container-license
+
+A copy of this license is made available in this container at /NGC-DL-CONTAINER-LICENSE for your convenience.
+
+[SPARSE] Conv backend: flex_gemm; Attention backend: flash_attn
+[ATTENTION] Using backend: flash_attn
+Loading weights:   0%|          | 0/415 [00:00<?, ?it/s]Loading weights: 100%|██████████| 415/415 [00:00<00:00, 10610.72it/s]
+Loading weights:   0%|          | 0/754 [00:00<?, ?it/s]Loading weights: 100%|██████████| 754/754 [00:00<00:00, 13856.11it/s]
+Sampling sparse structure:   0%|          | 0/12 [00:00<?, ?it/s]Sampling sparse structure:   8%|▊         | 1/12 [00:01<00:11,  1.04s/it]Sampling sparse structure:  17%|█▋        | 2/12 [00:01<00:07,  1.29it/s]Sampling sparse structure:  25%|██▌       | 3/12 [00:02<00:07,  1.29it/s]Sampling sparse structure:  33%|███▎      | 4/12 [00:03<00:06,  1.28it/s]Sampling sparse structure:  42%|████▏     | 5/12 [00:03<00:05,  1.28it/s]Sampling sparse structure:  50%|█████     | 6/12 [00:04<00:04,  1.28it/s]Sampling sparse structure:  58%|█████▊    | 7/12 [00:05<00:03,  1.28it/s]Sampling sparse structure:  67%|██████▋   | 8/12 [00:06<00:03,  1.27it/s]Sampling sparse structure:  75%|███████▌  | 9/12 [00:07<00:02,  1.28it/s]Sampling sparse structure:  83%|████████▎ | 10/12 [00:07<00:01,  1.28it/s]Sampling sparse structure:  92%|█████████▏| 11/12 [00:08<00:00,  1.51it/s]Sampling sparse structure: 100%|██████████| 12/12 [00:08<00:00,  1.72it/s]Sampling sparse structure: 100%|██████████| 12/12 [00:08<00:00,  1.38it/s]
+Sampling shape SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling shape SLat:   8%|▊         | 1/12 [00:00<00:03,  3.59it/s]Sampling shape SLat:  17%|█▋        | 2/12 [00:00<00:02,  4.41it/s]Sampling shape SLat:  25%|██▌       | 3/12 [00:00<00:01,  4.79it/s]Sampling shape SLat:  33%|███▎      | 4/12 [00:00<00:01,  4.99it/s]Sampling shape SLat:  42%|████▏     | 5/12 [00:01<00:01,  5.11it/s]Sampling shape SLat:  50%|█████     | 6/12 [00:01<00:01,  5.16it/s]Sampling shape SLat:  58%|█████▊    | 7/12 [00:01<00:00,  5.22it/s]Sampling shape SLat:  67%|██████▋   | 8/12 [00:01<00:00,  5.23it/s]Sampling shape SLat:  75%|███████▌  | 9/12 [00:01<00:00,  5.28it/s]Sampling shape SLat:  92%|█████████▏| 11/12 [00:01<00:00,  6.96it/s]Sampling shape SLat: 100%|██████████| 12/12 [00:02<00:00,  5.82it/s]
+{"vertices": 317000, "faces": 693270, "input": "/w/reference-saber-001/input/three-quarter-blue-alpha.png", "seed": 31, "pipeline_type": "512", "resolution": 512, "preprocessing_size": [532, 532], "seconds": 76.35384493507445, "peak_torch_allocated_bytes": 2840574976, "mesh": "master.ply", "processed": false, "textured": false}
+Finished with result: success
+Main processes terminated with: code=exited/status=0
+Service runtime: 1min 24.255s
+CPU time consumed: 29ms
+Memory peak: 10.0M
+Memory swap peak: 0B

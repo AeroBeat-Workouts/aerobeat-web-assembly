@@ -1,0 +1,313 @@
+{
+  "samples": 156,
+  "maxAvailableDropBytes": 18861543424,
+  "minAvailableBytes": 104679071744,
+  "hostSwapMin": 2104725504,
+  "hostSwapMax": 2104733696,
+  "gpuSamples": [
+    {
+      "time": 1796765693.0304453,
+      "gpu": "3678834, /opt/sglang/bin/python, 212 MiB"
+    },
+    {
+      "time": 1796765693.571071,
+      "gpu": "3678834, /opt/sglang/bin/python, 272 MiB"
+    },
+    {
+      "time": 1796765694.1107247,
+      "gpu": "3678834, /opt/sglang/bin/python, 332 MiB"
+    },
+    {
+      "time": 1796765694.650139,
+      "gpu": "3678834, /opt/sglang/bin/python, 412 MiB"
+    },
+    {
+      "time": 1796765695.18914,
+      "gpu": "3678834, /opt/sglang/bin/python, 472 MiB"
+    },
+    {
+      "time": 1796765695.7284927,
+      "gpu": "3678834, /opt/sglang/bin/python, 552 MiB"
+    },
+    {
+      "time": 1796765696.2681236,
+      "gpu": "3678834, /opt/sglang/bin/python, 632 MiB"
+    },
+    {
+      "time": 1796765696.805233,
+      "gpu": "3678834, /opt/sglang/bin/python, 712 MiB"
+    },
+    {
+      "time": 1796765697.3446329,
+      "gpu": "3678834, /opt/sglang/bin/python, 792 MiB"
+    },
+    {
+      "time": 1796765697.8839605,
+      "gpu": "3678834, /opt/sglang/bin/python, 832 MiB"
+    },
+    {
+      "time": 1796765698.4236634,
+      "gpu": "3678834, /opt/sglang/bin/python, 912 MiB"
+    },
+    {
+      "time": 1796765698.9629724,
+      "gpu": "3678834, /opt/sglang/bin/python, 992 MiB"
+    },
+    {
+      "time": 1796765699.5036976,
+      "gpu": "3678834, /opt/sglang/bin/python, 1072 MiB"
+    },
+    {
+      "time": 1796765700.0429137,
+      "gpu": "3678834, /opt/sglang/bin/python, 1152 MiB"
+    },
+    {
+      "time": 1796765700.5820804,
+      "gpu": "3678834, /opt/sglang/bin/python, 1192 MiB"
+    },
+    {
+      "time": 1796765701.120033,
+      "gpu": "3678834, /opt/sglang/bin/python, 1292 MiB"
+    },
+    {
+      "time": 1796765701.6609523,
+      "gpu": "3678834, /opt/sglang/bin/python, 1386 MiB"
+    },
+    {
+      "time": 1796765702.201981,
+      "gpu": "3678834, /opt/sglang/bin/python, 1477 MiB"
+    },
+    {
+      "time": 1796765702.7416005,
+      "gpu": "3678834, /opt/sglang/bin/python, 2839 MiB"
+    },
+    {
+      "time": 1796765703.2813585,
+      "gpu": "3678834, /opt/sglang/bin/python, 2961 MiB"
+    },
+    {
+      "time": 1796765703.847987,
+      "gpu": "3678834, /opt/sglang/bin/python, 2961 MiB"
+    },
+    {
+      "time": 1796765704.419571,
+      "gpu": "3678834, /opt/sglang/bin/python, 2961 MiB"
+    },
+    {
+      "time": 1796765704.9849463,
+      "gpu": "3678834, /opt/sglang/bin/python, 2961 MiB"
+    },
+    {
+      "time": 1796765705.5504196,
+      "gpu": "3678834, /opt/sglang/bin/python, 2961 MiB"
+    },
+    {
+      "time": 1796765706.1136043,
+      "gpu": "3678834, /opt/sglang/bin/python, 2961 MiB"
+    },
+    {
+      "time": 1796765706.6757834,
+      "gpu": "3678834, /opt/sglang/bin/python, 2961 MiB"
+    },
+    {
+      "time": 1796765707.2319293,
+      "gpu": "3678834, /opt/sglang/bin/python, 2961 MiB"
+    },
+    {
+      "time": 1796765707.7944727,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765708.3558292,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765708.921094,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765709.4877396,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765710.0495434,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765710.6201546,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765711.1863651,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765711.7449846,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765712.2849584,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765712.8230095,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765713.360398,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765713.9008577,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765714.4388776,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765714.9778857,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765715.516181,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765716.0542123,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765716.593305,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765717.1317782,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765717.6702266,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765718.2083175,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765718.747553,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765719.286845,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765719.8262181,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765720.3639734,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765720.9017541,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765721.440083,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765721.9796095,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765722.5189996,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765723.0586486,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765723.6002953,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765724.1455135,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765724.6917214,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765725.2360022,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765725.7747948,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765726.311767,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765726.8510537,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765727.388789,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765727.9271142,
+      "gpu": "3678834, /opt/sglang/bin/python, 2963 MiB"
+    },
+    {
+      "time": 1796765728.4669442,
+      "gpu": "3678834, /opt/sglang/bin/python, 2973 MiB"
+    },
+    {
+      "time": 1796765729.0079186,
+      "gpu": "3678834, /opt/sglang/bin/python, 2973 MiB"
+    },
+    {
+      "time": 1796765729.5499513,
+      "gpu": "3678834, /opt/sglang/bin/python, 2979 MiB"
+    },
+    {
+      "time": 1796765730.089501,
+      "gpu": "3678834, /opt/sglang/bin/python, 2979 MiB"
+    },
+    {
+      "time": 1796765730.6294339,
+      "gpu": "3678834, /opt/sglang/bin/python, 2979 MiB"
+    },
+    {
+      "time": 1796765731.1698422,
+      "gpu": "3678834, /opt/sglang/bin/python, 2979 MiB"
+    },
+    {
+      "time": 1796765731.7072814,
+      "gpu": "3678834, /opt/sglang/bin/python, 2979 MiB"
+    },
+    {
+      "time": 1796765732.2443054,
+      "gpu": "3678834, /opt/sglang/bin/python, 2979 MiB"
+    },
+    {
+      "time": 1796765732.7812674,
+      "gpu": "3678834, /opt/sglang/bin/python, 2979 MiB"
+    },
+    {
+      "time": 1796765733.3223786,
+      "gpu": "3678834, [No data], 2979 MiB"
+    }
+  ],
+  "allCurrentThreads0to7": true,
+  "taskSwapZero": true,
+  "limits64GiB": true,
+  "maxCgroupMemory": 15416954880
+}
