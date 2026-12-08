@@ -29,3 +29,8 @@ Owner: Task Lead session-81394790-6fbe-47f5-96ee-ccb07274e792. Kit items go to L
 
 ## Status
 - [ ] Waiting for the current batch republish.
+
+## Also queued (C4 15:36): "Show Surroundings" AR toggle
+- Top-nav utility using Lead 92's new kit glyph (Derrick's icon); Pro-locked; visible only when `immersive-ar` is supported.
+- Mock: toggles an AR state — menus hide the theme and show a passthrough placeholder; gameplay shows a faded circular theme island.
+- The real renderer API is C19's; Integration wires it in-game later. Mock only.
