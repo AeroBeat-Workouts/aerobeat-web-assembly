@@ -111,17 +111,18 @@ def _thumb(co,center,name,ring):
     # 0->55% chord through it. The final short, tapered span rounds the cap.
     # Boxing keeps the proximal fold; its distal course settles back along X
     # and across +Z over the folded index/middle, not up into a pinch.
-    # Flow opposes beside the upper index in the frozen front/skin frame;
-    # the pad turns forward instead of ending in the old raised rear cap.
-    points=(((0.,-.016,-.012),(-.024,-.063,-.020),
+    # Flow's intermediate fold stays low and slim; the fuller terminal
+    # section presents the opposed pad instead of a high roof and tiny hook.
+    points=(((0.,-.016,-.012),(-.024,-.063,-.006),
              (-.008,-.116,.014),(.010,-.128,.020)) if name=='grip' else
             ((0.,-.022,-.016),(-.005,-.048,-.018),
              (.008,-.080,.002),(.002,-.080,.040)))
     point=tuple(c+v for c,v in zip(center,points[ring]))
     if ring==0:
-        # Begin the fist thumb's fold in its FREE root section, not after
-        # another long straight extrusion. The frozen palm panel is separate.
-        direction=(0.,-.6,-.8) if name=='fist' else (0.,0.,-1.)
+        # Begin each fold in its FREE root section; Flow's lowered course
+        # needs this turn rather than folding back over the old root plane.
+        # The frozen palm panel is separate.
+        direction=(0.,-.6,-.8) if name=='fist' else (0.,-.8,-.6)
     else:
         before=points[ring-1];after=points[ring+1] if ring<3 else points[ring]
         direction=tuple(b-a for a,b in zip(before,after))
@@ -129,7 +130,7 @@ def _thumb(co,center,name,ring):
     # Rounded sections retain a substantial pad; the terminal ring is a small
     # clipped end of the pad, not a broad flat disk or a zero-width apex.
     angle=math.atan2(offset[1]/.025,offset[0]/.0325)
-    radius=((.022,.016,.014,.0055) if name=='grip' else (.020,.016,.012,.009))[ring]
+    radius=((.022,.010,.014,.010) if name=='grip' else (.020,.016,.012,.009))[ring]
     offset=(radius*math.cos(angle),radius*math.sin(angle),0.)
     axis=(0.,0.,-1.)
     cross=_cross(axis,direction);cosine=_dot(axis,direction)

@@ -1,0 +1,179 @@
+{
+  "candidate": "pass-010",
+  "baseline": "original003",
+  "preservedCandidate": "pass-009",
+  "checkpoint": "dd6db9b6c459e44cc8878a1eacddd416121e9bc7",
+  "executionBead": "aerobeat-web-assembly-yddvd.13.13",
+  "actor": "a835c8a2-bffa-4263-9809-9e2aa3f760fd",
+  "scope": "ONE Flow-thumb-shape-only actual native execution; execution complete, ART PENDING. Not installed-product, contact, containment or surface-cleanliness acceptance.",
+  "requiredDiagnosisReadBeforeMorphEdit": ["pass-009/critics/critic-a.md all107lines", "pass-009/critics/critic-b.md all125lines", "pass-009/shape-diagnosis.md all54lines"],
+  "preservedBoxingDisagreement": "009 A rejects inferred upper side loop/ledge with medium confidence; B accepts all4 closed-guard gestures. Not consensus or clean-surface acceptance; no010 Boxing edit.",
+  "frozenSource": {
+    "soleArtist": "a71a8d25-fbd1-4bb5-9ed8-fd5f65c77a97",
+    "morphSHA256": "34ea09d026c77768db1e27fc6deb388868652b89cafae333a08131c7e3c8f459",
+    "helperSHA256": "771bbed6baeb8bcca625c752dc28f4e258816cc786e62f8cbb2965a95d0b7c0f",
+    "adapterSHA256": "5ff2a9f6058e5d33fe82f3c13d4c7da027fcb216b460c7e2a5346b7311418dda",
+    "launcherSHA256": "6e0c76b71fede9bb4fa87cf8c829e6ba2b515105cc88a2a7c2650b20bca244ca",
+    "assemblerSHA256": "0bbd800cbee4b3448946caa241a6da0bcd56c048e7a4fbac79ead1da8943f195",
+    "original003ReadOnlyBlendSHA256": "8c8b00d95fbb19d960a7e0f8728d5812b42e0f5e431a8d984dc19d3d258ad35a",
+    "functionalDiff": [
+      "Flow intermediate center(-.024,-.063,-.020) ->(-.024,-.063,-.006); other3centers unchanged.",
+      "Flow radii(.022,.016,.014,.0055) ->(.022,.010,.014,.010): slim intermediate fold/full terminal.",
+      "Essential FREE-root section direction(0,0,-1) ->(0,-.8,-.6), root CENTER/radius unchanged. Keeping old plane after lowering produced26 source strict self-crossing pairs; this smallest section turn resolved them.16 posed root rows move, NOT palm panels.",
+      "Explanatory comments only beyond these3functional changes; no API/new mechanism."
+    ],
+    "helperDiff": "Three009->010 phase-label/flag substitutions ONLY; exact equality against frozen009 plus AST/compile PASS.",
+    "launcherDiff": "Exact009 equality after phase009->010/flag009->010/deadline14:30Z->15:15Z ONLY; bash-n/embeddedPythonAST PASS.",
+    "assemblerDiff": "010 phase admission/error/choices and existing3row membership only; exact reverse-substitution equality to009 PASS, older behavior unchanged.",
+    "leadIndependentSourceFloat32Preflight": "PASS both LODs; AST confirms exactly3functional changes; f32(f32(target)-original003base) rawFloat32 bytes: ALL009 fist0changes, ALL256 Flow fingers exact, only64 thumb rows change including16 permitted free-root rows. Pinned003 digits320/hands384 unchanged.",
+    "existingSourceAPIAndStrict": "Both existing API fixtures and all4source strict cases PASS. No new gate, audit/proof framework, normal cleanup, topology, equipment or contact seal."
+  },
+  "actual009WholeSectionMappingBeforeEdit": {
+    "method": "Actual009 EXPORTED base+grip Float32 sums, actual31 animated joint worlds*IBMs/weights, exactfront right-X/upY/.70m/512px/evaluated-hand center. ALL4thumb and ALL4upper-index sections, BOTH LODs/sides, not nominal endpoint-only.",
+    "highLeftThumbCenterAndBoundsXY": [
+      {"center": [240.37,199.39], "x": [226.00,255.41], "y": [195.79,202.95]},
+      {"center": [274.97,185.24], "x": [267.51,282.50], "y": [174.32,196.33]},
+      {"center": [296.97,201.30], "x": [287.57,306.74], "y": [191.76,210.75]},
+      {"center": [294.25,204.10], "x": [290.32,298.23], "y": [200.08,208.00]}
+    ],
+    "highLeftIndexCenterAndBoundsXY": [
+      {"center": [209.79,222.64], "x": [197.97,222.74], "y": [207.65,237.89]},
+      {"center": [220.38,215.58], "x": [211.31,230.21], "y": [201.93,229.24]},
+      {"center": [263.68,207.60], "x": [255.97,272.02], "y": [195.47,219.95]},
+      {"center": [273.52,208.29], "x": [267.71,280.35], "y": [200.86,215.66]}
+    ],
+    "rightAndLow": "Right x=512-leftX, sameY; bothLODs extents equal to0.01px.",
+    "observedCause": "009 intermediate top174.32 vsindex195.47, terminal width~7.9px: highroof/tinycap despite moved endpoint. Shape hypothesis, NOT proved normal/connectivity defect.",
+    "source010PredictedThumbBoundsInFrozen009Camera": [
+      {"x": [226.76,254.66], "y": [189.54,209.11]},
+      {"x": [272.23,281.60], "y": [188.39,202.14]},
+      {"x": [287.66,306.70], "y": [191.38,211.12]},
+      {"x": [287.08,301.47], "y": [196.84,211.24]}
+    ],
+    "limits": "Descriptive projection only, no new numerical art/contact gate. Actual010 camera recenters slightly; NEW critics must judge native010."
+  },
+  "native": {
+    "machine": "dgx-spark-b / spark-b",
+    "standingClaimRetained": "14933e47ae114fcb9a5479bca18a7c0a",
+    "claimOwner": "session-43415b9f-d800-4133-977e-393b093a76a8",
+    "freshAdmissionRegistryUTC": "2026-12-08T14:56:14.714328+00:00",
+    "freshClaimableGiB": 113,
+    "freshFreeBytes": 2715670867968,
+    "freshSSH": "2026-12-08T09:56:18-05:00",
+    "start": "2026-12-08T09:56:19-05:00",
+    "hardStop": "2026-12-08T10:15:00-05:00",
+    "guard": "Existing strictly >360s, sole native admitted strictly before10:09; exact original003 read-only8c8 blend input, NOT009blend. No late admission/extension/duplicate native.",
+    "exitCode": 0,
+    "serviceRuntimeSeconds": 88.060,
+    "runtimeEvidence": "run.log2189",
+    "physicalReturnEpoch": 1796741867.4199896,
+    "cleanup": "2026-12-08T09:57:47-05:00",
+    "retrieved": "2026-12-08T09:57:58-05:00",
+    "cpuSet": "0-7",
+    "memoryMaxBytes": 34359738368,
+    "memorySwapMaxBytes": 0,
+    "gpuHidden": true,
+    "watchdogSeconds": 270,
+    "serviceMaxSeconds": 300,
+    "actualAllTIDAffinitiesCPU0to7": true,
+    "observedUniqueTIDs": 79,
+    "activeAffinitySamples": 587,
+    "maxSampledCgroupMemoryBytes": 459362304,
+    "maxSampledCgroupSwapBytes": 0,
+    "remainingSeenTIDs": [],
+    "remainingObservedCgroups": [],
+    "containerAbsent": true,
+    "unitState": "MainPID=0;ActiveState=inactive;SubState=dead",
+    "foreignCPU8to15Protected": true,
+    "noBtoCOverlapOrC4Contact": true,
+    "nonfatalWarning": "Draco library unavailable; compression not requested, native export exit0.",
+    "images": 48,
+    "imageDimensions": {"512x512":24,"768x768":24},
+    "blendSHA256": "a8c6f17bda2f437c334dbb575744b6cddefbbbb99307007438cb516f023aceea"
+  },
+  "checks": {
+    "high": {
+      "sha256": "d13568eca163b9baba22c7ee000f1b7a9605e2700e438664479ea10ac52ca7a3",
+      "vertices":56044,"triangles":112084,"joints":31,
+      "basePOSITIONTopologyNonNORMALAttributesRestNodesHierarchyMaterialsIBMsJointsWeightsExact003and009":true,
+      "all31AnimationMetadataDataTimesRootByteExact009":true,
+      "all009FistPOSITIONFloat32ByteExact":true,
+      "all256FlowFingerPOSITIONFloat32Exact009":true,
+      "only64FlowThumbRowsChangedIncluding16FreeRoot":true,
+      "sourceFloat32PredictionByteExactActual":true,
+      "pinned003DigitMaskSize":320,"actualHandMaskSize":384,
+      "outside320POSITIONExactlyZero":true,
+      "denseFloat32VEC3POSITIONandNORMALBothTargets":true,
+      "defaultWeights":[0,0]
+    },
+    "low": {
+      "sha256": "8ead1d0f90781282028a4e0f89b9d68dbf61bd5ba0ced3c40d910aa0c31f5cf8",
+      "vertices":2756,"triangles":5508,"joints":31,"below6000Triangles":true,
+      "basePOSITIONTopologyNonNORMALAttributesRestNodesHierarchyMaterialsIBMsJointsWeightsExact003and009":true,
+      "all31AnimationMetadataDataTimesRootByteExact009":true,
+      "all009FistPOSITIONFloat32ByteExact":true,
+      "all256FlowFingerPOSITIONFloat32Exact009":true,
+      "only64FlowThumbRowsChangedIncluding16FreeRoot":true,
+      "sourceFloat32PredictionByteExactActual":true,
+      "pinned003DigitMaskSize":320,"actualHandMaskSize":384,
+      "outside320POSITIONExactlyZero":true,
+      "denseFloat32VEC3POSITIONandNORMALBothTargets":true,
+      "defaultWeights":[0,0]
+    }
+  },
+  "modeWeights":{"Neutral":[0,0],"Flow":[1,0],"Boxing":[0,1]},
+  "posesOrientationFramesRootTranslationDiagnosticCameraExact009":true,
+  "actualStrictGeometry": {
+    "checker": "READONLY artist; EXPORTED010 base+EXPORTED POSITION Float32 sum and actual indices, NOT regenerated targets.732hand triangles/case,384hands/320digits; all3edges BOTH segment directions, strict Moller interior u/v/t1e-7 det1e-12; unchanged shared-vertex/coplanar exclusions.",
+    "highGrip":{"minTriangleAreaM2":0.000016995383252567983,"transversePairs":0,"degenerates":0},
+    "highFist":{"minTriangleAreaM2":0.00000844696317142613,"transversePairs":0,"degenerates":0},
+    "lowGrip":{"minTriangleAreaM2":0.000016995392635959965,"transversePairs":0,"degenerates":0},
+    "lowFist":{"minTriangleAreaM2":0.000008446957142886169,"transversePairs":0,"degenerates":0},
+    "limitations":"NOT contact/containment/hidden-surface or visual surface-cleanliness certification."
+  },
+  "freshNormalDisclosureVsOriginal003": {
+    "actualHandMask":384,
+    "high": {
+      "base":{"changedRows":3,"changedVertexIndices":[41080,41146,41170],"maxAbsDifference":0.00009164214134216309},
+      "grip":{
+        "overallChangedRows":359,"overallMaxAbsDifference":1.7145651578903198,
+        "outsideHandChangedRows":3,"outsideHandMaxAbsDifference":0.00009164214134216309,
+        "original003OutsideResidualNonzeroRows":39209,"original003OutsideResidualMaxAbs":0.00009164214134216309,
+        "newOutsideResidualNonzeroRows":39207,"newOutsideResidualMaxAbs":0.0000667572021484375
+      },
+      "fist":{
+        "overallChangedRows":359,"overallMaxAbsDifference":1.9114455580711365,
+        "outsideHandChangedRows":3,"outsideHandMaxAbsDifference":0.00009164214134216309,
+        "original003OutsideResidualNonzeroRows":39209,"original003OutsideResidualMaxAbs":0.00009164214134216309,
+        "newOutsideResidualNonzeroRows":39207,"newOutsideResidualMaxAbs":0.00000011920928955078125
+      }
+    },
+    "low": {
+      "base":{"changedRows":0,"maxAbsDifference":0},
+      "grip":{"overallChangedRows":356,"overallMaxAbsDifference":1.7145651578903198,"outsideHandChangedRows":0,"outsideHandMaxAbsDifference":0,"original003OutsideResidualNonzeroRows":453,"original003OutsideResidualMaxAbs":0.00000011920928955078125,"newOutsideResidualNonzeroRows":453,"newOutsideResidualMaxAbs":0.00000011920928955078125},
+      "fist":{"overallChangedRows":356,"overallMaxAbsDifference":1.9114455580711365,"outsideHandChangedRows":0,"outsideHandMaxAbsDifference":0,"original003OutsideResidualNonzeroRows":453,"original003OutsideResidualMaxAbs":0.00000011920928955078125,"newOutsideResidualNonzeroRows":453,"newOutsideResidualMaxAbs":0.00000011920928955078125}
+    },
+    "interpretation":"Fresh010 measurements, NOT copied009 grip4/39208 counts. Normals are NOT byte-exact original003; no cleanup or changed gate."
+  },
+  "literalPanels": {
+    "count":8,"dimensions":[1092,1860],"rowOrder":["front","side","top"],
+    "referenceLeft":"Original190x190 B FRONTONLY, repeated EVERYrow; correct rig-joint/image side, unmirrored",
+    "actualRight":"Original512x512 nativefront/side/top, untouched/unresampled",
+    "referenceCoordinates":[181,281,600],"actualCoordinates":[560,120,600],
+    "workerExactRegions":48,"leadIndependentExactRegions":48,
+    "sourcePNGHashesUnchangedWorker":"57/57:48actual+9reference",
+    "allOlderPanelsPreserved":true,"frontOnlyAndInferredSideTopLabels":true
+  },
+  "leadPersonallyViewed": {
+    "actualHand512":["high-flow-left-front.png","high-flow-left-side.png","high-flow-left-top.png","high-flow-right-front.png","high-flow-right-side.png","high-flow-right-top.png","low-flow-left-front.png","low-flow-left-side.png","low-flow-left-top.png","low-flow-right-front.png","low-flow-right-side.png","low-flow-right-top.png","high-boxing-left-front.png","high-boxing-left-side.png","high-boxing-left-top.png","high-boxing-right-front.png","high-boxing-right-side.png","high-boxing-right-top.png","low-boxing-left-front.png","low-boxing-left-side.png","low-boxing-left-top.png","low-boxing-right-front.png","low-boxing-right-side.png","low-boxing-right-top.png"],
+    "actualBody768":["high-flow-front.png","low-flow-front.png","high-boxing-front.png","low-boxing-front.png"],
+    "untouchedB190Prefix":"../reference/by-rig-joint/",
+    "untouchedB190":["flow-left.png","flow-right.png","boxing-left.png","boxing-right.png"],
+    "contactPlates":["high-flow-left-contact-plate.png","high-flow-right-contact-plate.png","low-flow-left-contact-plate.png","low-flow-right-contact-plate.png","high-boxing-left-contact-plate.png","high-boxing-right-contact-plate.png","low-boxing-left-contact-plate.png","low-boxing-right-contact-plate.png"],
+    "originalCount":32,"panelCount":8,"all24LiteralRowPairsViewed":true,
+    "remaining20BodyPNGsPreservedNotClaimedViewed":true,
+    "observations":"Flow's previous high triangular peak is visibly lowered/flattened; terminal is fuller and rounder, with the readable finger stack preserved. A nearly horizontal over-index span/downturned end still reads differently from B's compact upright opposed oval. No claim of art match or clean-surface acceptance; NEW parent-owned critics must decide. Side/top retain an angular open grip, not demonstrated B hidden contact. Boxing remains unchanged: closed guard front, disclosed angular side upper loop/ledge and dark/ragged terminal remain. Preserve009 A inferredNOTYET/BMATCH disagreement; no hole/intersection/normal-defect diagnosis. B FRONTONLY and Boxing GLOVED; side/top/hidden anatomy inferred."
+  },
+  "validationSetupCorrection":"Initial Lead actual-check script used mandatory doc['materials'] on optional absent default-material field and raised KeyError before contract completion. Corrected .get('materials',[]) plus primitive material equality is consistent with glTF default semantics and original003/009. Full subsequent contract/rawprediction/freshNORMAL check PASS exit0. NO artifact/source/native change or weaker acceptance gate.",
+  "stop":"After this required existing-style validation record, all artifact/source/native writes STOP. Close finite .13.13 execution-only/art-pending, no docs/Git/Dolt/critics/browser/build/C/score/acceptance/C4 work. Both workers stopped, no remaining jobs. Parent retains all art/production/score decisions."
+}
