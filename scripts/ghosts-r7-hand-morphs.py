@@ -12,7 +12,7 @@ MODE_WEIGHTS={'Neutral':(0.,0.),'Flow':(1.,0.),'Boxing':(0.,1.)}
 # Same four existing rings; no geometry, skeleton or neutral-position changes.
 CURLS={'grip':(225,.80,.008),'fist':(260,.76,.016)}
 OPEN_RINGS=(.12,.78,.94,1.)
-CURLED_RINGS=(.12,.40,.76,1.)
+CURLED_RINGS=(.12,.44,.82,.97)
 
 
 def _f32(co):return struct.pack('<3f',*co)
@@ -87,11 +87,10 @@ def _finger(co,center,length,angles,ring,palm,digit):
     x=co[0]-center[0]-length*OPEN_RINGS[ring]
     y=(co[1]-center[1])*.85*(1.,1.,.96,.92)[ring];z=co[2]
     if ring==3:
-        # Fillet the exposed return cap across its Z width. The four side
-        # vertices retreat relative to the central pair on each Y face, so
-        # the end is not one straight transverse disk. Keep a full-volume tip.
+        # Move the silhouette vertices too: the old fillet vanished at both
+        # Z extremes, leaving the visible transverse rail exactly unrounded.
         cap_z=(co[2]-center[2])/(.02075*.48)
-        x+=.004*(1-cap_z*cap_z)
+        x+=.006*(1-.55*cap_z*cap_z)
         z=center[2]+(co[2]-center[2])*.97
     return (center[0]+px+x*math.cos(tangent)+y*math.sin(tangent),
             center[1]+py-x*math.sin(tangent)+y*math.cos(tangent),z)
@@ -110,12 +109,15 @@ def _thumb(co,center,name,ring):
     offset=tuple(x-original[k]*OPEN_RINGS[ring] for k,x in enumerate(delta))
     # Place actual sections on either side of the bend, rather than a single
     # 0->55% chord through it. The final short, tapered span rounds the cap.
-    points=(((0.,-.016,-.012),(.014,-.044,-.027),
-             (.030,-.085,-.020),(.035,-.092,-.016)) if name=='grip' else
-            ((0.,-.016,-.010),(.003,-.060,-.028),
-             (.022,-.080,-.002),(.025,-.083,.018)))
+    points=(((0.,-.016,-.012),(.014,-.049,-.027),
+             (.030,-.083,-.020),(.035,-.090,-.016)) if name=='grip' else
+            ((0.,-.022,-.016),(-.005,-.048,-.018),
+             (.018,-.078,-.002),(.025,-.081,.018)))
     point=tuple(c+v for c,v in zip(center,points[ring]))
-    if ring==0:direction=(0.,0.,-1.)  # authored posed-root frame; ring0 remains movable
+    if ring==0:
+        # Begin the fist thumb's fold in its FREE root section, not after
+        # another long straight extrusion. The frozen palm panel is separate.
+        direction=(0.,-.6,-.8) if name=='fist' else (0.,0.,-1.)
     else:
         before=points[ring-1];after=points[ring+1] if ring<3 else points[ring]
         direction=tuple(b-a for a,b in zip(before,after))
@@ -123,7 +125,7 @@ def _thumb(co,center,name,ring):
     # Rounded sections retain a substantial pad; the terminal ring is a small
     # clipped end of the pad, not a broad flat disk or a zero-width apex.
     angle=math.atan2(offset[1]/.025,offset[0]/.0325)
-    radius=((.022,.016,.014,.0075) if name=='grip' else (.022,.018,.012,.009))[ring]
+    radius=((.022,.016,.014,.0055) if name=='grip' else (.020,.016,.012,.009))[ring]
     offset=(radius*math.cos(angle),radius*math.sin(angle),0.)
     axis=(0.,0.,-1.)
     cross=_cross(axis,direction);cosine=_dot(axis,direction)
