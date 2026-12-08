@@ -4,7 +4,7 @@
 
 C4 pico/session-43415b9f-d800-4133-977e-393b093a76a8 approved this urgent task on December7 at22:18ET. Bead: aerobeat-web-assembly-d15ie. Owning Lead: pico/session-4672642e-3b18-4eaa-b364-1df9269fb221. Branch: menu-integration; source baseline931146c3.
 
-**December8 00:07ET:** product repair, source checks and actual installed verification are complete. Candidate and installed seven-account matrices each passed7/7 with1,366/1,366 native assertions. All12 successful-run fixtures and30 earlier retry fixtures were fully deleted:42 total, with no live accounts left. The exact candidate is published only to existing private014; public entry/index alias/main bytes match. Source commit/push and final C4 handoff are the remaining delivery steps.
+**December8 00:07ET:** product repair, source checks and actual installed verification are complete. Candidate and installed seven-account matrices each passed7/7 with1,366/1,366 native assertions. All12 successful-run fixtures and30 earlier retry fixtures were fully deleted:42 total, with no live accounts left. The exact candidate is published only to existing private014; public entry/index alias/main bytes match. Source commit aed0f43a is pushed to menu-integration and the P0 Bead is closed. This is the final QA/handoff record.
 
 ## Required outcome and boundaries
 
@@ -59,7 +59,8 @@ The acceptance_tracker in Lead467 owns all90 required rows: retain all83 prior c
 
 Current build is private014-workout-entitlements@d3ddf78113b929fc9727128e22783c74057f6daac0bf35d620060cb2cc6eaa56. All seven installed P0 rows now pass with actual screenshot and native result evidence. Overall retained scope is7/90 current-build passing,32/90 ever-proven; the other83 rows are stale/unverified on this cut, not silently accepted. Other three-world highway visibility remains required/pending under6domu; this P0 does not close it. No physical Quest, pinned golden, full-song completion or performance-budget claim is made.
 
-Remaining delivery:
-1. Commit the ten coherent owned source/doc/test files and push menu-integration. Protect unrelated013-plan and :memory:.ses dirt and generated dist directories.
-2. Record the source commit, close the P0 Bead, push final documentation and report exact results/build/source commit to C4.
-3. Include read-only real-account flags and the unknown hypothetical client-local toggle. C4 can release the assigned window. Never describe this as90/90 completion.
+## Delivery record
+
+Source commit aed0f43ae678ae3bbfa72fc55f9653c21aeb6fbd is pushed to menu-integration. It contains only the ten owned source/doc/test files. The P0 Bead is closed with the installed results and cleanup evidence. This final documentation follow-up does not change the tested or deployed product bytes.
+
+No P0 implementation or QA remains. Report this exact build/source and account evidence to C4 after pushing the documentation. C4 may release the assigned hardware window. The wider83 rows, including6domu's other-world visibility checks, remain outside this completed P0. Unrelated013-plan/:memory:.ses dirt and generated dist directories are intentionally preserved. No timer hold was changed.
