@@ -1,0 +1,601 @@
+{
+  "recordedAt": 1796760856.5148385,
+  "host": "dgx-spark-c",
+  "unit": "aerobeat-r7-remodel-fit-002.service",
+  "group": "/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-remodel-fit-002.service",
+  "limits": {
+    "memory.max": "8589934592",
+    "memory.swap.max": "0",
+    "memory.current": "604901376",
+    "memory.swap.current": "0",
+    "cpuset.cpus.effective": "0-7"
+  },
+  "processes": [
+    {
+      "pid": 1839330,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-remodel-fit-002.service\n",
+      "tasks": [
+        {
+          "tid": 1839330,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839331,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839332,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839333,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839334,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839335,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839336,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839339,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839340,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839341,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839342,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 1839338,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-remodel-fit-002.service\n",
+      "tasks": [
+        {
+          "tid": 1839338,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 1839343,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-remodel-fit-002.service\n",
+      "tasks": [
+        {
+          "tid": 1839343,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839349,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839352,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839353,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839354,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839355,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839356,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839357,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839358,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839359,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839360,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839361,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839362,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839363,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839364,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839365,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839366,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839367,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839368,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839369,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839370,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839371,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839372,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839387,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839394,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839396,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839395,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839397,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839398,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839399,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839400,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839401,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 1839345,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-remodel-fit-002.service\n",
+      "tasks": [
+        {
+          "tid": 1839345,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839348,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 1839347,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-remodel-fit-002.service\n",
+      "tasks": [
+        {
+          "tid": 1839347,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 1839350,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-remodel-fit-002.service\n",
+      "tasks": [
+        {
+          "tid": 1839350,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 1839351,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-remodel-fit-002.service\n",
+      "tasks": [
+        {
+          "tid": 1839351,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 1839373,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-remodel-fit-002.service\n",
+      "tasks": [
+        {
+          "tid": 1839373,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839375,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839416,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839417,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839418,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839419,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839420,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839421,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839422,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839423,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839424,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839425,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839426,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839427,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839428,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839429,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839430,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839431,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839432,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839433,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839434,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839435,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839436,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839437,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839438,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839822,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839855,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839856,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 1839376,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-remodel-fit-002.service\n",
+      "tasks": [
+        {
+          "tid": 1839376,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839377,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839378,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839379,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839380,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839381,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839382,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839383,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839384,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839385,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839402,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 1839386,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-remodel-fit-002.service\n",
+      "tasks": [
+        {
+          "tid": 1839386,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839388,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839389,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839390,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839391,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839392,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839393,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839408,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 1839804,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-remodel-fit-002.service\n",
+      "tasks": [
+        {
+          "tid": 1839804,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839805,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839807,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839808,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839809,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839810,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839811,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839818,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839819,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 1839806,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-remodel-fit-002.service\n",
+      "tasks": [
+        {
+          "tid": 1839806,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839812,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839813,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839814,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839815,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839816,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839817,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839820,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839821,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839826,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839827,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839828,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839830,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839831,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839835,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1844363,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 1839837,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-remodel-fit-002.service\n",
+      "tasks": [
+        {
+          "tid": 1839837,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839838,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839839,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839840,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839841,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1839842,
+          "mask": "0-7"
+        }
+      ]
+    }
+  ]
+}

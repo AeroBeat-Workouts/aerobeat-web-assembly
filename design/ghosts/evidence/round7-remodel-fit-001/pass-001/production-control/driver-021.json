@@ -1,0 +1,109 @@
+{
+  "recordedAt": 1796760831.572449,
+  "host": "derrick-Legion-Go-8APU1",
+  "unit": "aerobeat-r7-remodel-fit-driver-002.service",
+  "group": "/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-remodel-fit-driver-002.service",
+  "limits": {
+    "memory.max": "8589934592",
+    "memory.swap.max": "0",
+    "memory.current": "172462080",
+    "memory.swap.current": "0",
+    "cpuset.cpus.effective": null
+  },
+  "processes": [
+    {
+      "pid": 2079725,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-remodel-fit-driver-002.service\n",
+      "tasks": [
+        {
+          "tid": 2079725,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2079726,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2079727,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2079728,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2079729,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2079730,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2079731,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 2079738,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-remodel-fit-driver-002.service\n",
+      "tasks": [
+        {
+          "tid": 2079738,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2079739,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2079740,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2079741,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2079742,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2079743,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2079744,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2079745,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2079746,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2079747,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2079748,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 2080014,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-remodel-fit-driver-002.service\n",
+      "tasks": [
+        {
+          "tid": 2080014,
+          "mask": "0-7"
+        }
+      ]
+    }
+  ]
+}

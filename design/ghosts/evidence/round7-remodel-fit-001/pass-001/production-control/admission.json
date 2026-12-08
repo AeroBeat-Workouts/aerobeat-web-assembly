@@ -1,0 +1,13 @@
+{
+  "host": "dgx-spark-c",
+  "time": 1796760446.0035944,
+  "memoryAvailable": 121828102144,
+  "freeBytes": 2936891072512,
+  "portsUnused": [
+    37631,
+    37632
+  ],
+  "noExistingBrowser": true,
+  "claim": "f54952b6c61c43f79c91ed2b1958f83a",
+  "registryChecked": "2026-12-08T15:07:00-05:00"
+}

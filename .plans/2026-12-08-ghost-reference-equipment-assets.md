@@ -9,7 +9,7 @@ Execution Bead: aerobeat-web-assembly-yddvd.13.31, OPEN/unassigned, dependent on
 ## Approved next result
 
 - Build the Flow sabers and Boxing gloves first. The headgear helmet waits.
-- C4 will supply the on-disk concept sheets. Each contains front, side, back and three-quarter views plus detail crops. Crop ONLY product views, not text panels or person/lifestyle pictures. Preserve the originals.
+- C4 has supplied the on-disk concept sheets. Each contains front, side, back and three-quarter views plus detail crops. Crop ONLY product views, not text panels or person/lifestyle pictures. Preserve the originals.
 - Generate meshes on spark-b with the existing open-source image-to-3D tooling, TRELLIS with multiple views where supported. Prefer making the open-source tooling work over paid cloud services.
 - Clean up and retopologize in Blender to the project's Quest budgets. Match the white shell, cyan glass and glow using physically based materials. Resolve actual budget/source/export details from the existing project tools before implementation rather than inventing a parallel framework.
 - Use new independent critics with literal per-view comparisons and correct observed mismatches. Fit the resulting saber inside the ghost's grip and the hand inside the glove using correct sockets.
@@ -22,6 +22,10 @@ C4 reports byte-exact originals in /home/derrick/.dsh/projects/aerobeat/.incomin
 Derrick's style clarification: these sheets come from an older clean-electrical-futurism exploration. The current Frutiger Aero style tones it down. Keep the silhouette, white shell, cyan glass and glow, but simplify surface/texture detail for a high-frame-rate Quest2 web game.
 
 C4 expressly approves spark-b's TRELLIS GPU window15:30–23:00ET on retained claim14933e47ae114fcb9a5479bca18a7c0a, one job at a time and full cleanup. No GPU generation before15:30 or before this queued phase starts; physically return before23:00. Still verify registry/host/headroom and the actual admitted memory/CPU limits before load. No implicit permission to widen the existing memory claim or use another host.
+
+## Observed current-fit constraint
+
+The completed old-asset attempt measures the fixed hilt's minimum width at0.110866 world units, while the actual posed through-grip axial opening is approximately0.034. Parent independently checked the hilt-only primitive dimensions; the author's opening calculation is coarse/current-axis-specific, not a universal orientation proof. Glove hand patches also remain exposed. New assets must fit the preserved actual hands at the production defaults; do not copy the old hilt thickness or alter the hands to disguise a mismatch. This is the already requested actual fit, not a new acceptance framework. Current evidence stays historical and unaccepted.
 
 ## Next executable step
 

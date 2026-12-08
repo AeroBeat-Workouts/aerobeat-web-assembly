@@ -80,17 +80,26 @@ function stageGameEquipment(){
     const rotation=new pc.Quat().setFromMat4(joint),base=equipmentConfigDefaults[mode].perHand[hand];
     const anchor=joint.getTranslation(),frame=new pc.Quat();
     if(mode==='flow'){
-      // The authored palm's thumb edge is -Z. Default game Y90 maps +X blade
-      // to that grip axis. Place the unchanged hilt midpoint in the palm.
+      // Actual GLB hilt is -Z .18..0; factory child Y-90 maps it to +X.
+      // Keep its midpoint compensation, but seat it distally inside the grip.
+      // BEFORE deliberately preserves the old002 proximal socket.
       frame.setFromEulerAngles(base.rotationEulerDeg.x,base.rotationEulerDeg.y,base.rotationEulerDeg.z);
-      const grip=joint.transformVector(new pc.Vec3(hand==='left'?.045:-.045,-.025,0));
+      const grip=joint.transformVector(new pc.Vec3(hand==='left'?.045:-.045,variant==='before'?-.025:.075,0));
       anchor.add(grip);
       const axis=new pc.Quat().mul2(rotation,frame).transformVector(pc.Vec3.RIGHT);
       anchor.sub(axis.mulScalar(.09*base.scale));
-    }else{
-      // Existing glove +Z points along this rig's outward fingers; the game
-      // roll is retained. Production staging owns offset and right-child mirror.
+    }else if(variant==='before'){
+      // Exact old002 attachment, including its incorrect cuff direction.
       frame.mul2(new pc.Quat().setFromEulerAngles(0,hand==='left'?90:-90,0),new pc.Quat().setFromEulerAngles(base.rotationEulerDeg.x,base.rotationEulerDeg.y,base.rotationEulerDeg.z));
+    }else{
+      // Actual cuff is GLB +Z, not fingers. Map it to proximal hand-local -Y.
+      // Factory retains +Z .05 and right-child X mirror. Map the mirrored
+      // thumb toward local -Z on BOTH hands; never mirror the pose root.
+      const sign=hand==='left'?1:-1;
+      frame.setFromMat4(new pc.Mat4().set([0,0,-sign,0,sign,0,0,0,0,-1,0,0,0,0,0,1]));
+      // Seat cuff end at the unchanged hand boundary (local Y=-.03).
+      // Include actual asset cuff Z=.26 AND factory child offset=.05.
+      anchor.add(joint.transformVector(new pc.Vec3(0,(.26+.05)*base.scale-.03,0)));
     }
     const q=new pc.Quat().mul2(rotation,frame).normalize();
     equipmentPoses.push(createResolvedEquipmentPose({role:`${hand}_wrist`,mode,anchor:{x:anchor.x+1.5,y:anchor.y,z:anchor.z},scale:base.scale,orientation:{x:q.x,y:q.y,z:q.z,w:q.w},geometryIdentity:mode==='flow'?saberCapsuleGeometry.identity:gloveObbGeometry.identity,configIdentity:equipmentConfigIdentity}));

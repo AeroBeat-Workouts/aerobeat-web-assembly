@@ -1,0 +1,268 @@
+{
+  "boards": [
+    {
+      "file": "equipment-flow-high-left.png",
+      "case": "flow-high-left",
+      "kind": "equipment",
+      "sourcePanels": [
+        "panels/b-after-flow-high-left-front-hand.png",
+        "panels/b-after-flow-high-left-side-hand.png",
+        "panels/b-after-flow-high-left-top-hand.png",
+        "panels/b-after-flow-high-left-threeQuarter-hand.png"
+      ],
+      "size": [
+        1230,
+        4416
+      ],
+      "literalNativePixels": true
+    },
+    {
+      "file": "remodel-fit-flow-high-left.png",
+      "case": "flow-high-left",
+      "kind": "remodel-fit",
+      "sourcePanels": [
+        "panels/before-after-flow-high-left-front-forearm.png",
+        "panels/before-after-flow-high-left-side-forearm.png",
+        "panels/before-after-flow-high-left-top-forearm.png",
+        "panels/before-after-flow-high-left-threeQuarter-forearm.png"
+      ],
+      "size": [
+        2064,
+        4416
+      ],
+      "literalNativePixels": true
+    },
+    {
+      "file": "equipment-flow-high-right.png",
+      "case": "flow-high-right",
+      "kind": "equipment",
+      "sourcePanels": [
+        "panels/b-after-flow-high-right-front-hand.png",
+        "panels/b-after-flow-high-right-side-hand.png",
+        "panels/b-after-flow-high-right-top-hand.png",
+        "panels/b-after-flow-high-right-threeQuarter-hand.png"
+      ],
+      "size": [
+        1230,
+        4416
+      ],
+      "literalNativePixels": true
+    },
+    {
+      "file": "remodel-fit-flow-high-right.png",
+      "case": "flow-high-right",
+      "kind": "remodel-fit",
+      "sourcePanels": [
+        "panels/before-after-flow-high-right-front-forearm.png",
+        "panels/before-after-flow-high-right-side-forearm.png",
+        "panels/before-after-flow-high-right-top-forearm.png",
+        "panels/before-after-flow-high-right-threeQuarter-forearm.png"
+      ],
+      "size": [
+        2064,
+        4416
+      ],
+      "literalNativePixels": true
+    },
+    {
+      "file": "equipment-flow-low-left.png",
+      "case": "flow-low-left",
+      "kind": "equipment",
+      "sourcePanels": [
+        "panels/b-after-flow-low-left-front-hand.png",
+        "panels/b-after-flow-low-left-side-hand.png",
+        "panels/b-after-flow-low-left-top-hand.png",
+        "panels/b-after-flow-low-left-threeQuarter-hand.png"
+      ],
+      "size": [
+        1230,
+        4416
+      ],
+      "literalNativePixels": true
+    },
+    {
+      "file": "remodel-fit-flow-low-left.png",
+      "case": "flow-low-left",
+      "kind": "remodel-fit",
+      "sourcePanels": [
+        "panels/before-after-flow-low-left-front-forearm.png",
+        "panels/before-after-flow-low-left-side-forearm.png",
+        "panels/before-after-flow-low-left-top-forearm.png",
+        "panels/before-after-flow-low-left-threeQuarter-forearm.png"
+      ],
+      "size": [
+        2064,
+        4416
+      ],
+      "literalNativePixels": true
+    },
+    {
+      "file": "equipment-flow-low-right.png",
+      "case": "flow-low-right",
+      "kind": "equipment",
+      "sourcePanels": [
+        "panels/b-after-flow-low-right-front-hand.png",
+        "panels/b-after-flow-low-right-side-hand.png",
+        "panels/b-after-flow-low-right-top-hand.png",
+        "panels/b-after-flow-low-right-threeQuarter-hand.png"
+      ],
+      "size": [
+        1230,
+        4416
+      ],
+      "literalNativePixels": true
+    },
+    {
+      "file": "remodel-fit-flow-low-right.png",
+      "case": "flow-low-right",
+      "kind": "remodel-fit",
+      "sourcePanels": [
+        "panels/before-after-flow-low-right-front-forearm.png",
+        "panels/before-after-flow-low-right-side-forearm.png",
+        "panels/before-after-flow-low-right-top-forearm.png",
+        "panels/before-after-flow-low-right-threeQuarter-forearm.png"
+      ],
+      "size": [
+        2064,
+        4416
+      ],
+      "literalNativePixels": true
+    },
+    {
+      "file": "equipment-boxing-high-left.png",
+      "case": "boxing-high-left",
+      "kind": "equipment",
+      "sourcePanels": [
+        "panels/b-after-boxing-high-left-front-hand.png",
+        "panels/b-after-boxing-high-left-side-hand.png",
+        "panels/b-after-boxing-high-left-top-hand.png",
+        "panels/b-after-boxing-high-left-threeQuarter-hand.png"
+      ],
+      "size": [
+        1230,
+        4416
+      ],
+      "literalNativePixels": true
+    },
+    {
+      "file": "remodel-fit-boxing-high-left.png",
+      "case": "boxing-high-left",
+      "kind": "remodel-fit",
+      "sourcePanels": [
+        "panels/before-after-boxing-high-left-front-forearm.png",
+        "panels/before-after-boxing-high-left-side-forearm.png",
+        "panels/before-after-boxing-high-left-top-forearm.png",
+        "panels/before-after-boxing-high-left-threeQuarter-forearm.png"
+      ],
+      "size": [
+        2064,
+        4416
+      ],
+      "literalNativePixels": true
+    },
+    {
+      "file": "equipment-boxing-high-right.png",
+      "case": "boxing-high-right",
+      "kind": "equipment",
+      "sourcePanels": [
+        "panels/b-after-boxing-high-right-front-hand.png",
+        "panels/b-after-boxing-high-right-side-hand.png",
+        "panels/b-after-boxing-high-right-top-hand.png",
+        "panels/b-after-boxing-high-right-threeQuarter-hand.png"
+      ],
+      "size": [
+        1230,
+        4416
+      ],
+      "literalNativePixels": true
+    },
+    {
+      "file": "remodel-fit-boxing-high-right.png",
+      "case": "boxing-high-right",
+      "kind": "remodel-fit",
+      "sourcePanels": [
+        "panels/before-after-boxing-high-right-front-forearm.png",
+        "panels/before-after-boxing-high-right-side-forearm.png",
+        "panels/before-after-boxing-high-right-top-forearm.png",
+        "panels/before-after-boxing-high-right-threeQuarter-forearm.png"
+      ],
+      "size": [
+        2064,
+        4416
+      ],
+      "literalNativePixels": true
+    },
+    {
+      "file": "equipment-boxing-low-left.png",
+      "case": "boxing-low-left",
+      "kind": "equipment",
+      "sourcePanels": [
+        "panels/b-after-boxing-low-left-front-hand.png",
+        "panels/b-after-boxing-low-left-side-hand.png",
+        "panels/b-after-boxing-low-left-top-hand.png",
+        "panels/b-after-boxing-low-left-threeQuarter-hand.png"
+      ],
+      "size": [
+        1230,
+        4416
+      ],
+      "literalNativePixels": true
+    },
+    {
+      "file": "remodel-fit-boxing-low-left.png",
+      "case": "boxing-low-left",
+      "kind": "remodel-fit",
+      "sourcePanels": [
+        "panels/before-after-boxing-low-left-front-forearm.png",
+        "panels/before-after-boxing-low-left-side-forearm.png",
+        "panels/before-after-boxing-low-left-top-forearm.png",
+        "panels/before-after-boxing-low-left-threeQuarter-forearm.png"
+      ],
+      "size": [
+        2064,
+        4416
+      ],
+      "literalNativePixels": true
+    },
+    {
+      "file": "equipment-boxing-low-right.png",
+      "case": "boxing-low-right",
+      "kind": "equipment",
+      "sourcePanels": [
+        "panels/b-after-boxing-low-right-front-hand.png",
+        "panels/b-after-boxing-low-right-side-hand.png",
+        "panels/b-after-boxing-low-right-top-hand.png",
+        "panels/b-after-boxing-low-right-threeQuarter-hand.png"
+      ],
+      "size": [
+        1230,
+        4416
+      ],
+      "literalNativePixels": true
+    },
+    {
+      "file": "remodel-fit-boxing-low-right.png",
+      "case": "boxing-low-right",
+      "kind": "remodel-fit",
+      "sourcePanels": [
+        "panels/before-after-boxing-low-right-front-forearm.png",
+        "panels/before-after-boxing-low-right-side-forearm.png",
+        "panels/before-after-boxing-low-right-top-forearm.png",
+        "panels/before-after-boxing-low-right-threeQuarter-forearm.png"
+      ],
+      "size": [
+        2064,
+        4416
+      ],
+      "literalNativePixels": true
+    }
+  ],
+  "scoring": false,
+  "artAcceptance": false,
+  "originalCaptureChecksPassed": false,
+  "originalErrors": [
+    "Failed to load resource: the server responded with a status of 404 (File not found)"
+  ],
+  "captureRecord": "../production-equipment/result.json",
+  "resourceReturnRecord": "../production-control/physical-return.json"
+}

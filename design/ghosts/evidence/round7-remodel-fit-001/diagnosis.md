@@ -54,4 +54,12 @@ Failed approaches:12%→20% contraction; front-only placement inference.
 Corrective action: genuine neutral contour reconstruction, then asset-aware socket correction.
 Verification test: preserved exports, real multiview native/production captures including TOP, fresh literal-board critics.
 Related components: new forearm producer, private ghosts-r5 adapter, existing equipment capture/panel helpers.
-Remaining uncertainty: actual corrected all-angle fit, smoothness and any hidden contact not established by visible geometry.
+Initial uncertainty: actual corrected all-angle fit, smoothness and hidden contact were not yet established.
+
+## Actual built follow-up — December8 15:48ET
+
+The first source correction and real capture completed, but the fit goal did not. All160 canvases and80 matched views are preserved. Flow's distal midpoint correction alone leaves hand/hilt intersection. Boxing's cuff now points toward the forearm, but side/three-quarter views show cyan hand patches protruding. Parent directly opened the relevant original views; the author opened all32 AFTER hand originals.
+
+The author's bounded actual-geometry calculation applies the grip morph, actual Flow palette, all four skin weights and inverse posed-hand transform. The hilt-only primitive has0.110866 minimum world-unit width at fixed scale2, versus an approximately0.034 axial through-grip opening. Its shaft spans the hand depth, and actual hand triangle-edge points lie inside its inscribed disk. This establishes CURRENT intersection separately from the initial apparent pixel occlusion. The blue TOP face is blade, not hilt-radius evidence. The opening measurement is coarse and current-axis-specific, not an all-orientation impossibility proof.
+
+No plausible small socket/depth correction is supported by those facts. Large tilts or handle-end placement would be untested and may abandon the requested through-closed-grip wrap. Parent froze this negative existing-asset candidate rather than changing forbidden meshes/scales/materials or running another unsupported guess. New approved reference-mesh scope31 comes only after this current critic/board handoff; it does not retroactively replace the old-asset criterion. Full source facts, raw FALSE404 and returned-resource record remain in pass-001/production-control/runtime-result.md. First fresh independent critic pair is active; art and final scoring stay unaccepted/unused.

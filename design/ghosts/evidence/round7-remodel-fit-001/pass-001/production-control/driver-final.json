@@ -1,0 +1,59 @@
+{
+  "recordedAt": 1796760875.04119,
+  "host": "derrick-Legion-Go-8APU1",
+  "unit": "aerobeat-r7-remodel-fit-driver-002.service",
+  "group": "/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-remodel-fit-driver-002.service",
+  "limits": {
+    "memory.max": "8589934592",
+    "memory.swap.max": "0",
+    "memory.current": "96034816",
+    "memory.swap.current": "0",
+    "cpuset.cpus.effective": null
+  },
+  "processes": [
+    {
+      "pid": 2079725,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-remodel-fit-driver-002.service\n",
+      "tasks": [
+        {
+          "tid": 2079725,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2079726,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2079727,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2079728,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2079729,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2079730,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2079731,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 2080199,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-remodel-fit-driver-002.service\n",
+      "tasks": [
+        {
+          "tid": 2080199,
+          "mask": "0-7"
+        }
+      ]
+    }
+  ]
+}
