@@ -109,10 +109,12 @@ def _thumb(co,center,name,ring):
     offset=tuple(x-original[k]*OPEN_RINGS[ring] for k,x in enumerate(delta))
     # Place actual sections on either side of the bend, rather than a single
     # 0->55% chord through it. The final short, tapered span rounds the cap.
+    # Boxing keeps the proximal fold; its distal course settles back along X
+    # and across +Z over the folded index/middle, not up into a pinch.
     points=(((0.,-.016,-.012),(.014,-.049,-.027),
              (.030,-.083,-.020),(.035,-.090,-.016)) if name=='grip' else
             ((0.,-.022,-.016),(-.005,-.048,-.018),
-             (.018,-.078,-.002),(.025,-.081,.018)))
+             (.008,-.080,.002),(.002,-.080,.040)))
     point=tuple(c+v for c,v in zip(center,points[ring]))
     if ring==0:
         # Begin the fist thumb's fold in its FREE root section, not after
