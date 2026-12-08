@@ -1,0 +1,90 @@
+{
+  "status": "EXECUTION_CLOSED_ART_PENDING",
+  "scope": "Same first pass001: neutral forearm-only taper from immutable011; no equipment stand-ins, score or acceptance",
+  "source": {
+    "executedNativeSHA256": "0ce1e49e937fd0c086ea582b447365b8fe376ee6d9dea8a5897f08d5c66ea64b",
+    "finalSHA256": "cfb0a6fc50f1c4a0f76b33152ebbc5c59c410b26e025d2bb23343927a85383d7",
+    "onlyPostNativeSourceChanges": ["Bind lib.root_translation to saved011 metadata before export", "Require entire animations JSON exact011"],
+    "allOtherSourceBytesExactExecutedSource": true,
+    "focusedActualRegression": "Final source check_export passes BOTH corrected actual GLBs and rejects BOTH preserved pre-repair GLBs specifically for calibrated rootTranslation metadata"
+  },
+  "native": {
+    "runs": 1,
+    "startET": "2026-12-08T12:12:40-05:00",
+    "exit": 0,
+    "physicalReturnET": "2026-12-08T12:13:33-05:00",
+    "observedTIDs": 55,
+    "sampleRows": 342,
+    "allAffinitiesWithin0to7": true,
+    "memoryMaxBytes": 34359738368,
+    "swapMaxAndCurrentBytes": 0,
+    "peakObservedMemoryCurrentBytes": 371228672,
+    "remainingTIDsCgroupsContainersHelpersGPUProcesses": 0,
+    "claimRetained": "14933e47ae114fcb9a5479bca18a7c0a",
+    "blendSHA256": "aa868985ca8925e0da7dd3049b269bd72f24c06819596c0ce34c32833a61c39d"
+  },
+  "offlineMetadataRepair": {
+    "approvedET": "2026-12-08T12:23:56-05:00",
+    "mechanism": "Existing stdlib _rotation_only_export; no Blender or second native",
+    "onlyChanges": "Two animation.extras.rootTranslationY values restored from immutable011",
+    "flowY": -0.1454388052225113,
+    "boxingY": -0.08767342567443848,
+    "allAccessorBytesAndAllNonJSONChunksExactPreRepair": true,
+    "entireAnimationsJSONExact011": true,
+    "nativeOriginals": "pre-repair-native/high.glb and pre-repair-native/low.glb; remote originals, logs and executed-source.py untouched",
+    "nativeBuildJsonAnd24ImagesRemainUnchanged": true
+  },
+  "preservation": {
+    "axialXAndAllOtherBodyHandCuffPositionsExact011": true,
+    "entireGripAndFistPositionMorphBuffersRawExact011": true,
+    "indicesJointsWeightsRestIBMsNodesSkinsExact011": true,
+    "rigContractJSONExact011": true,
+    "jointCount": 31,
+    "clips": "Flow and Boxing,31 channels EACH; sampler input/output bytes exact011",
+    "defaultMorphWeights": [0, 0],
+    "flowMorphWeights": [1, 0],
+    "boxingMorphWeights": [0, 1]
+  },
+  "high": {
+    "nativePreRepairSHA256": "c79930c9e90e540333397d1973a7a6a7962ae66cdf93decb441313e76efdabf9",
+    "finalSHA256": "dbd30a92d04e274f822458210202e2142d437870fa46a46dbfd93685f3d23587",
+    "vertices": 56044,
+    "triangles": 112084,
+    "changedBaseRows": 2686,
+    "boundaryEdges": 0,
+    "nonmanifoldEdges": 0,
+    "connectedComponents": 1,
+    "neutralDegenerateTriangles": 0,
+    "minimumNeutralTriangleArea": 0.0000010764894618378799,
+    "normalsVs011": {
+      "base": {"changedRows": 2942, "outsidePositionMask": 256, "maximumL2": 0.12100856290297324},
+      "grip": {"changedRows": 2057, "outsidePositionMask": 153, "maximumL2": 0.00016337510269924987},
+      "fist": {"changedRows": 2055, "outsidePositionMask": 151, "maximumL2": 0.00019145946695517906}
+    }
+  },
+  "low": {
+    "nativePreRepairSHA256": "6cdfa5c3300f6b6ce20184147aea6fa7ead3c2a1a4183550aaab80454baacf64",
+    "finalSHA256": "e9cb21651f43fdb816a0b2619c44504aeab66325a2d26fa7bd265ec5dac0514f",
+    "vertices": 2756,
+    "triangles": 5508,
+    "changedBaseRows": 114,
+    "boundaryEdges": 0,
+    "nonmanifoldEdges": 0,
+    "connectedComponents": 1,
+    "neutralDegenerateTriangles": 0,
+    "minimumNeutralTriangleArea": 0.00000015469361461369805,
+    "normalsVs011": {
+      "base": {"changedRows": 177, "outsidePositionMask": 63, "maximumL2": 0.08464803199446161},
+      "grip": {"changedRows": 62, "outsidePositionMask": 25, "maximumL2": 0.00000021696418193818683},
+      "fist": {"changedRows": 62, "outsidePositionMask": 25, "maximumL2": 0.00000021696418193818683}
+    }
+  },
+  "visualReview": {
+    "personallyInspectedNativeImages": 24,
+    "states": "Neutral/Flow/Boxing x front/side/back/threequarter x HIGH/LOW",
+    "nativeImagesUsedCorrectSaved011Placements": true,
+    "observation": "Subtle shaft/transition refinement; no gross new open join or seam step evident at768. Existing LOW angular elbow/crease shading remains, also visible in reopened011 low-boxing-front. No hole, intersection, hidden-contact or final-art acceptance inferred.",
+    "limitations": ["Immutable wristcut/cuff NOT narrowed", "Final20mm COLLAR VERTICES fixed; LOW triangles can interpolate slightly into that collar, not a continuous-surface freeze", "Fresh NORMAL differences measured, NOT cleanup or exact-normal preservation", "ConceptB front-only; side/depth anatomy inferred; real gear/app/critics remain parent-owned"]
+  },
+  "allSourceNativeArtifactWritesStopped": true
+}

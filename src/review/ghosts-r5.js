@@ -5,15 +5,24 @@ import { importGhostBodyGlb } from '@ghost-r5/import';
 import { alignGhostLegFrames } from '@ghost-r5/actor';
 import { solveGhostArm, solveGhostLeg } from '@ghost-r5/pose';
 import { fixtureBones, fixtureEquipment, cameras } from './ghosts-fit-fixtures.js';
+import { AeroPlayCanvasRenderer } from '@ghost-r5/equipment';
+import { gameplayAssets } from '@ghost-r5/game-assets';
+import { equipmentConfigDefaults } from '../equipment-config-defaults.js';
+import { canonicalEquipmentConfigIdentityInput } from '../equipment-config.js';
+import { createResolvedEquipmentPose, saberCapsuleGeometry, gloveObbGeometry } from '@aerobeat/web-contracts';
 import './ghosts-r5.css';
 
-const $=id=>document.getElementById(id),canvas=$('model'),assets=__GHOST_R5_ASSETS__;
-const surfaces=new Map(),effectTimeMs=10000,standardRig=assets?.low?.rig==='standard-v1';
+const $=id=>document.getElementById(id),canvas=$('model');
+const beforeAssets=typeof __GHOST_R5_BEFORE_ASSETS__==='undefined'?null:__GHOST_R5_BEFORE_ASSETS__;
+const variantAssets=beforeAssets?{before:beforeAssets,after:__GHOST_R5_ASSETS__}:{before:__GHOST_R5_ASSETS__};
+let variant='before',assets=variantAssets.before,surfaces=new Map();
+const surfaceVariants=new Map(),equipmentCameras=new Map(),effectTimeMs=10000,standardRig=assets?.low?.rig==='standard-v1';
+let gameEquipment,equipmentRoot,equipmentEnabled=false,equipmentConfigIdentity;
 const poseCamera=()=>cameras[mode==='rest'?'flow':mode];
 let app,camera,root,body,bones=[],equipment=[],equipmentMaterial;
 let style='mesh',lod='low',mode='flow',orbiting=true,angle=0,comparison=false,disposed=false,solidMask=false;
 let diagnosticHandCamera=null;
-const api=window.__ghostR5={ready:false,error:null,whenReady:null,setStyle,setLod,setMode,setView,setSolidMask,setHandCloseup,pause,front,setComparison,describe,getUploadedStreams};
+const api=window.__ghostR5={ready:false,error:null,whenReady:null,setStyle,setLod,setMode,setView,setSolidMask,setHandCloseup,setVariant,setEquipment,setEquipmentView,pause,front,setComparison,describe,getUploadedStreams};
 function assertReady(){if(!api.ready)throw new Error(api.error??'R5 model not ready');}
 const settle=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 function fail(error){
@@ -37,7 +46,8 @@ function renderPose(){
     // Actual exported hierarchical rotation clip, never the old affine fixture.
     body.setBodyPose(mode==='rest'?null:mode==='flow'?'Flow':'Boxing');
     body.update([],1);
-    // Leave hands unobscured: old fixture boxing gear is not part of this new rig.
+    // Optional private review hook: exact production GLBs/staging, never old fixtures.
+    stageGameEquipment();
     return;
   }
   const nextBones=fixtureBones(pc,mode,{},surface,solveGhostArm,solveGhostLeg);
@@ -53,6 +63,74 @@ function renderPose(){
     return {entity:item.entity,mesh,instance};
   });
 }
+// Same pinned gameplay factory in this existing Application; no second scene/renderer.
+function posedJoint(name){
+  const i=body.surface.standardRig.names.indexOf(name);
+  if(i<0)throw new Error(`Missing joint ${name}`);
+  const skin=new pc.Mat4().set(body.palette.subarray(i*16,i*16+16));
+  const rest=new pc.Mat4().set(body.surface.inverseBindMatrices.subarray(i*16,i*16+16)).invert();
+  return new pc.Mat4().mul2(body.entity.getWorldTransform(),new pc.Mat4().mul2(skin,rest));
+}
+let equipmentPoses=[];
+function stageGameEquipment(){
+  if(!gameEquipment)return;
+  equipmentPoses=[];
+  if(equipmentEnabled&&mode!=='rest')for(const hand of ['left','right']){
+    const joint=posedJoint(hand==='left'?'LeftHand':'RightHand');
+    const rotation=new pc.Quat().setFromMat4(joint),base=equipmentConfigDefaults[mode].perHand[hand];
+    const anchor=joint.getTranslation(),frame=new pc.Quat();
+    if(mode==='flow'){
+      // The authored palm's thumb edge is -Z. Default game Y90 maps +X blade
+      // to that grip axis. Place the unchanged hilt midpoint in the palm.
+      frame.setFromEulerAngles(base.rotationEulerDeg.x,base.rotationEulerDeg.y,base.rotationEulerDeg.z);
+      const grip=joint.transformVector(new pc.Vec3(hand==='left'?.045:-.045,-.025,0));
+      anchor.add(grip);
+      const axis=new pc.Quat().mul2(rotation,frame).transformVector(pc.Vec3.RIGHT);
+      anchor.sub(axis.mulScalar(.09*base.scale));
+    }else{
+      // Existing glove +Z points along this rig's outward fingers; the game
+      // roll is retained. Production staging owns offset and right-child mirror.
+      frame.mul2(new pc.Quat().setFromEulerAngles(0,hand==='left'?90:-90,0),new pc.Quat().setFromEulerAngles(base.rotationEulerDeg.x,base.rotationEulerDeg.y,base.rotationEulerDeg.z));
+    }
+    const q=new pc.Quat().mul2(rotation,frame).normalize();
+    equipmentPoses.push(createResolvedEquipmentPose({role:`${hand}_wrist`,mode,anchor:{x:anchor.x+1.5,y:anchor.y,z:anchor.z},scale:base.scale,orientation:{x:q.x,y:q.y,z:q.z,w:q.w},geometryIdentity:mode==='flow'?saberCapsuleGeometry.identity:gloveObbGeometry.identity,configIdentity:equipmentConfigIdentity}));
+  }
+  gameEquipment.stageGameplayEquipment(equipmentPoses,{},false);
+  if(equipmentEnabled&&mode!=='rest'&&gameEquipment.equipmentDiagnostics.assetMode!=='glb')throw new Error('Actual pinned equipment GLBs required; no fallback');
+}
+async function setVariant(value){
+  assertReady();if(!surfaceVariants.has(value))throw new TypeError('Requested actual variant is unavailable');
+  variant=value;assets=variantAssets[value];surfaces=surfaceVariants.get(value);renderPose();positionCamera();updateUi();await settle();return describe();
+}
+async function setEquipment(enabled){
+  assertReady();if(enabled&&(!gameEquipment||gameEquipment.gameplayAssetLoader.describe().state!=='ready'))throw new Error('Build with --equipment and load actual pinned game assets');
+  equipmentEnabled=Boolean(enabled);stageGameEquipment();await settle();return describe();
+}
+async function setEquipmentView(hand,view,region='hand'){
+  assertReady();if(!equipmentEnabled||!['flow','boxing'].includes(mode)||!['front','side','threeQuarter'].includes(view)||!['hand','forearm','context'].includes(region)||(region!=='context'&&!['left','right'].includes(hand)))throw new TypeError('Invalid equipment diagnostic view');
+  const key=JSON.stringify([lod,mode,hand,view,region]);
+  let framing=equipmentCameras.get(key);
+  if(!framing){
+    if(variant!=='before')throw new Error('Frame baseline011 first to keep matched before/after cameras');
+    let target,radius;
+    if(region==='context'){
+      const bounds=new pc.BoundingBox();bounds.setFromTransformedAabb(body.localBounds,body.entity.getWorldTransform());
+      for(const entity of gameEquipment.equipmentGlbEntities.values())if(entity.enabled)for(const render of entity.findComponents('render'))for(const instance of render.meshInstances)bounds.add(instance.aabb);
+      target=bounds.center.clone();radius=bounds.halfExtents.length();
+    }else{
+      await setHandCloseup(hand,'front');target=new pc.Vec3(...diagnosticHandCamera.target);radius=Math.max(diagnosticHandCamera.radius,.20);
+      if(region==='forearm'){
+        const elbow=posedJoint(hand==='left'?'LeftForeArm':'RightForeArm').getTranslation();
+        radius=target.distance(elbow)*.75+.08;target.add(elbow).mulScalar(.5);
+      }
+    }
+    const sign=hand==='right'?-1:1,direction=view==='front'?new pc.Vec3(0,0,-1):view==='side'?new pc.Vec3(sign,0,0):new pc.Vec3(sign,0,-1).normalize();
+    framing={position:direction.mulScalar(radius/Math.sin(Math.PI/12)*1.2).add(target).toArray(),target:target.toArray(),fov:30,radius};equipmentCameras.set(key,framing);
+  }
+  orbiting=false;comparison=false;camera.setPosition(...framing.position);camera.lookAt(...framing.target);camera.camera.fov=framing.fov;
+  diagnosticHandCamera={hand,view,region,target:[...framing.target],radius:framing.radius,baselineFraming:true,axes:'world-space; B front only; side/three-quarter inferred'};
+  updateUi();await settle();return describe();
+}
 function positionCamera(){
   diagnosticHandCamera=null;
   // Retain the locked front/back radius; give side-view toes perspective clearance.
@@ -65,17 +143,19 @@ function updateUi(){
   $('concept-panel').hidden=!comparison;$('views').classList.toggle('comparing',comparison);
   const referenceMode=mode==='rest'?'flow':mode;
   $('concept').src=`./references/b-contour-${referenceMode}.png`;$('concept').alt=`Original concept B ${referenceMode==='flow'?'Flow':'Boxing'} illustration, separate from the actual rendered body`;
-  const m=metrics();$('metrics').textContent=`${lod==='low'?'Low':'High'} / ${style} · ${m.vertices.toLocaleString()} vertices · ${m.triangleCount.toLocaleString()} mesh triangles · ${m.drawnTriangles.toLocaleString()} triangles or ${m.drawnPoints.toLocaleString()} points selected · ${m.maps} maps · ${m.bodyDraws} body draw + ${m.equipmentDraws} Boxing equipment draws · ${m.glbBytes.toLocaleString()} GLB bytes`;
+  const m=metrics();$('metrics').textContent=`${lod==='low'?'Low':'High'} / ${style} · ${m.vertices.toLocaleString()} vertices · ${m.triangleCount.toLocaleString()} mesh triangles · ${m.drawnTriangles.toLocaleString()} triangles or ${m.drawnPoints.toLocaleString()} points selected · ${m.maps} maps · ${m.bodyDraws} body draw + ${m.equipmentDraws} equipment draws · ${m.glbBytes.toLocaleString()} GLB bytes`;
   $('status').textContent=`${mode==='rest'?'Neutral rest':mode==='flow'?'Flow':'Boxing'} static design pose · ${standardRig?`${assets[lod].boneCount}-joint standard rig, bone rotations only`:'inferred rig'}, not recordings · ${orbiting?'camera orbiting':'camera paused'}${comparison?' · separate concept comparison':''}`;
 }
 function metrics(){
   const data=surfaces.get(lod),surface=data?.surface;
-  return {vertices:surface?surface.positions.length/3:0,triangleCount:surface?surface.indices.length/3:0,drawnTriangles:surface&&style!=='particles'?surface.indices.length/3:0,drawnPoints:surface&&style==='particles'?surface.points.positions.length/3:0,maps:0,bodyDraws:body?1:0,equipmentDraws:equipment.length,glbBytes:data?.bytes??0};
+  return {vertices:surface?surface.positions.length/3:0,triangleCount:surface?surface.indices.length/3:0,drawnTriangles:surface&&style!=='particles'?surface.indices.length/3:0,drawnPoints:surface&&style==='particles'?surface.points.positions.length/3:0,maps:0,bodyDraws:body?1:0,equipmentDraws:equipment.length+(equipmentRoot?.findComponents('render').filter(c=>c.entity.enabledInHierarchy).reduce((sum,c)=>sum+c.meshInstances.length,0)??0),glbBytes:data?.bytes??0};
 }
 function describe(){
   return {ready:api.ready,error:api.error,style,lod,mode,orbiting,orbitRadians:angle,comparison,effectTimeMs,solidMask,designFixtureNotRecorded:true,evaluationOnly:true,
     rendererRevision:__GHOST_R5_RENDERER_REVISION__,metrics:metrics(),assets:assets??null,
     rig:standardRig?'standard-v1':'affine16-v1',bodyPoseSource:standardRig?(mode==='rest'?'gltf-rest':'authored-rotation-clip'):'design-affine-fixture',bodyPlacement:body?.entity.getLocalPosition().toArray()??null,
+    variants:{available:[...surfaceVariants.keys()],current:variant},
+    gameEquipment:{enabled:equipmentEnabled,state:gameEquipment?.gameplayAssetLoader.describe().state??'disabled',...gameEquipment?.equipmentDiagnostics,loadedIds:gameEquipment?.gameplayAssetLoader.describe().loadedAssetIds??[],shas:Object.fromEntries((typeof gameplayAssets==='undefined'?[]:gameplayAssets).filter(a=>['flow-saber','boxing-glove'].includes(a.role)).map(a=>[a.id,a.sha256])),factory:'AeroPlayCanvasRenderer.stageGameplayEquipment → stageSaber/stageGlove; actual GLBs/materials/halo/AO',poses:equipmentPoses,attachment:'posed palette × inverse bind^-1; authored palm grip frame; inferred contact, not supplied B geometry'},
     diagnosticHandCamera,
     camera:camera?{position:camera.getPosition().toArray(),target:[...(diagnosticHandCamera?.target??poseCamera().target)],fov:camera.camera.fov,lockedFront:diagnosticHandCamera===null&&angle===0}:null,
     renderSettings:{width:canvas.width,height:canvas.height,pixelRatio:1,deviceType:app?.graphicsDevice.deviceType??null,antialias:app?.graphicsDevice.gl?.getContextAttributes()?.antialias??null},
@@ -158,19 +238,34 @@ async function boot(){
     canvas.setAttribute('aria-label','Real GPU-skinned R6 standard-rig body turntable');
   }
   if(!assets?.high||!assets?.low)throw new Error('High and low R5 GLBs were not supplied. Build with --high and --low; this source-only bundle cannot display a body.');
-  for(const key of ['low','high']){
-    const response=await fetch(assets[key].url);if(!response.ok)throw new Error(`R5 ${key} GLB unavailable (${response.status})`);
-    const bytes=new Uint8Array(await response.arrayBuffer());if(bytes.byteLength!==assets[key].bytes)throw new Error(`R5 ${key} GLB byte length differs from supplied build`);
+  for(const [variantName,manifest] of Object.entries(variantAssets)){
+   const loaded=new Map();
+   for(const key of ['low','high']){
+    const response=await fetch(manifest[key].url);if(!response.ok)throw new Error(`R5 ${variantName} ${key} GLB unavailable (${response.status})`);
+    const bytes=new Uint8Array(await response.arrayBuffer());if(bytes.byteLength!==manifest[key].bytes)throw new Error(`R5 ${key} GLB byte length differs from supplied build`);
     const surface=importGhostBodyGlb(bytes);
     if(key==='low'&&surface.indices.length/3>=6000)throw new Error('R5 low GLB must have fewer than 6000 triangles');
     // Fixture uses this one scalar rig dimension, not the old generated anatomy.
     const original=Object.fromEntries(['positions','normals','indices','joints','weights'].map(name=>[name,surface[name].slice()]));
-    surfaces.set(key,{surface:{...surface,profile:{headHeight:1}},original,bytes:bytes.byteLength});
+    loaded.set(key,{surface:{...surface,profile:{headHeight:1}},original,bytes:bytes.byteLength});
+   }
+   surfaceVariants.set(variantName,loaded);
   }
+  surfaces=surfaceVariants.get('before');
   app=new pc.Application(canvas,{graphicsDeviceOptions:{alpha:false,antialias:false,preserveDrawingBuffer:true}});
   app.graphicsDevice.maxPixelRatio=1;app.setCanvasResolution(pc.RESOLUTION_FIXED,1024,1024);
   camera=new pc.Entity('R5-turntable-camera');camera.addComponent('camera',{projection:pc.PROJECTION_PERSPECTIVE,fov:30,nearClip:.01,farClip:30,clearColor:new pc.Color(0,0,0,1)});app.root.addChild(camera);
   root=new pc.Entity('R5-production-skin');app.root.addChild(root);
+  if(__GHOST_R5_EQUIPMENT__){
+    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(canonicalEquipmentConfigIdentityInput(equipmentConfigDefaults)));
+    equipmentConfigIdentity={schema:'aerobeat/equipment_config_identity',version:1,algorithm:'sha256',value:Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')};
+    gameEquipment=new AeroPlayCanvasRenderer({gameplayAssetBaseUrl:new URL('./sdk/entry.js',location.href).href});
+    equipmentRoot=new pc.Entity('R7-production-equipment',app);root.addChild(equipmentRoot);
+    // Equipment-only review host: reuse this app/camera, not attachHosted's full game world.
+    gameEquipment.app=app;gameEquipment.hostedWorldRoot=equipmentRoot;
+    const loaded=await gameEquipment.gameplayAssetLoader.preload(app);
+    if(loaded.state!=='ready')throw new Error(`Actual game equipment preload failed: ${loaded.errorMessage}`);
+  }
   equipmentMaterial=new pc.StandardMaterial();equipmentMaterial.diffuse=new pc.Color(.12,.85,.92);equipmentMaterial.emissive=new pc.Color(.05,.25,.28);equipmentMaterial.useLighting=false;equipmentMaterial.update();
   renderPose();positionCamera();
   app.on('update',dt=>{if(orbiting&&api.ready){angle=(angle+Math.min(dt,.1)*.35)%(Math.PI*2);positionCamera();}});
@@ -180,5 +275,5 @@ async function boot(){
 for(const group of ['style','lod','mode'])for(const button of document.querySelectorAll(`[data-${group}]`))button.addEventListener('click',()=>({style:setStyle,lod:setLod,mode:setMode})[group](button.dataset[group]).catch(fail));
 $('pause').addEventListener('click',()=>pause(orbiting).catch(fail));$('front').addEventListener('click',()=>front().catch(fail));$('reference').addEventListener('click',()=>setComparison(!comparison).catch(fail));
 $('concept').addEventListener('error',()=>fail(new Error('Original concept reference is missing.')));
-window.addEventListener('pagehide',()=>{if(disposed)return;disposed=true;api.ready=false;orbiting=false;disposeScene();equipmentMaterial?.destroy();app?.destroy();});
+window.addEventListener('pagehide',()=>{if(disposed)return;disposed=true;api.ready=false;orbiting=false;disposeScene();gameEquipment?.destroyInstantiatedPools();gameEquipment?.gameplayAssetLoader.dispose();equipmentRoot?.destroy();equipmentMaterial?.destroy();app?.destroy();});
 api.whenReady=boot().catch(error=>{fail(error);return describe();});

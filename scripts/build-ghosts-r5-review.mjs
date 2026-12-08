@@ -7,7 +7,12 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 const root=fileURLToPath(new URL('../',import.meta.url));
-const {values}=parseArgs({options:{high:{type:'string'},low:{type:'string'},out:{type:'string'},renderer:{type:'string'},'source-only':{type:'boolean',default:false}}});
+const {values}=parseArgs({options:{high:{type:'string'},low:{type:'string'},'before-high':{type:'string'},'before-low':{type:'string'},'equipment-assets':{type:'string'},equipment:{type:'boolean',default:false},out:{type:'string'},renderer:{type:'string'},'source-only':{type:'boolean',default:false}}});
+if(Boolean(values['before-high'])!==Boolean(values['before-low']))throw new Error('Both --before-high and --before-low required');
+if(values['before-high']&&values['source-only'])throw new Error('Before pair requires a supplied model');
+process.env.AEROBEAT_R5_EQUIPMENT=values.equipment?'1':'0';
+if(values['equipment-assets'])process.env.AEROBEAT_R5_EQUIPMENT_ASSETS=resolve(values['equipment-assets']);else delete process.env.AEROBEAT_R5_EQUIPMENT_ASSETS;
+for(const lod of ['high','low']){const key=`AEROBEAT_R5_BEFORE_${lod.toUpperCase()}_GLB`;if(values[`before-${lod}`])process.env[key]=resolve(values[`before-${lod}`]);else delete process.env[key];}
 if(values['source-only']&&(values.high||values.low))throw new Error('--source-only cannot be combined with model inputs');
 if(!values['source-only']&&(!values.high||!values.low))throw new Error('Both --high and --low are required. Use --source-only explicitly for compile-only/no-body output.');
 process.env.AEROBEAT_R5_OUT=resolve(values.out??resolve(root,'dist-ghosts-r5'));
