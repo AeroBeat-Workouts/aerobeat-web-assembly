@@ -6,8 +6,9 @@ import { FONT, T, rr, coverRect, wrapLines, palette, panelSwitcher, isNarrow, na
 import { TEXT_MIN, BODY, H2, TARGET_MIN, TARGET_GAP, CENTRE, onTokens, SWITCHED } from './tokens.js';
 import { state, isPaid } from './data.js';
 import { homeV2State } from './screens-home-v2.js';
-import { searchV2Scroll } from './screens-search-v2.js';
+import { searchV2Scroll, rowsThatFit } from './screens-search-v2.js';
 import { applyTheme, themeRows } from './theme-seam.js';
+import { twoLineBaselines } from './v2-panels.js';
 
 // The shared Home v2 panel band: the live centre between the bars (kit.layout.centre).
 let TOP = 198, BOTTOM = 848;
@@ -73,15 +74,18 @@ let HIT, GAP, PITCH, ROW0, LIST;
 const WIDE = { list: { x: 510, w: 760 }, preview: { x: 1190, w: 560 } };
 
 // ---- Left: the theme list (Search result-row style, full-bleed art) -----------------------------
-// Header (title, note, chevrons), then three 142px rows 25 apart; further rows scroll into view.
+// Header (title, note, chevrons), then 142px rows TARGET_GAP apart filling the panel; further rows scroll into view.
 onTokens(() => { TOP = SWITCHED.top; BOTTOM = SWITCHED.bottom; HIT = TARGET_MIN; GAP = TARGET_GAP; PITCH = HIT + GAP; ROW0 = TOP + INNER;
-  LIST = { y: ROW0 + PITCH, rowH: 142, pitch: 142 + GAP, visible: 3 }; LIST.h = LIST.visible * LIST.rowH + (LIST.visible - 1) * GAP; });
+  // As many 142px rows as fit the panel below the header (Derrick Dec 7 18:46 rule 5; three on the 650 band).
+  LIST = { y: ROW0 + PITCH, rowH: 142, pitch: 142 + GAP }; LIST.visible = rowsThatFit(BOTTOM - INNER - LIST.y, LIST.pitch, GAP); LIST.h = LIST.visible * LIST.rowH + (LIST.visible - 1) * GAP; });
 function listPanel(ctx, x, width, views, narrow) {
   const { kit, menu, nav } = ctx, { mover, motion } = searchV2Scroll, inner = width - INNER * 2, left = x - inner / 2;
   const headW = inner - 2 * PITCH;
+  // Title and note share the header row (HIT tall) above the first row at ROW0 + PITCH (overlap check, Dec 7).
   const owner = panel(kit, 'theme-list', x, width, (g) => {
-    text(g, 'Theme', INNER, INNER + 42, { size: H2, max: headW });
-    text(g, 'The look of every menu', INNER, INNER + 72, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: headW });
+    const [y1, y2] = twoLineBaselines(HIT, H2, TEXT_MIN);
+    text(g, 'Theme', INNER, INNER + y1, { size: H2, max: headW });
+    text(g, 'The look of every menu', INNER, INNER + y2, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: headW });
   });
   const viewport = { x: left, y: LIST.y, w: inner, h: LIST.h }, places = [];
   const rowY = i => viewport.y + LIST.rowH / 2 + i * LIST.pitch;

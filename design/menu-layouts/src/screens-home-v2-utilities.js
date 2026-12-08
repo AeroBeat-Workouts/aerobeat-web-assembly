@@ -1,5 +1,5 @@
 import { C, T, rr, part, onboardingPanel, onboardingGeometry, palette, homeV2Chevron, disableTarget, isNarrow, strokeWidth } from '@aerobeat/web-ui/menu-kit';
-import { TEXT_MIN, BODY, H2, H3, TARGET_MIN, TARGET_GAP } from './tokens.js';
+import { TEXT_MIN, BODY, H2, H3, TARGET_MIN, TARGET_GAP, liveOnboardingGeometry } from './tokens.js';
 import { state } from './data.js';
 import { mockCalibrationPanel, CALIBRATION_VR_COPY } from './mock-calibration.js';
 import { homeV2State } from './screens-home-v2.js';
@@ -49,9 +49,9 @@ function calibrate(ctx) {
   const { kit, nav, menu, params } = ctx;
   homeV2State.panel = 'settings';
   const input = state.input, ownerParams = nav.params;
-  const subtitle = input === 'vr' ? CALIBRATION_VR_COPY : input === 'webcam' ? 'Keep your head, shoulders and playing arms in view.' : 'Choose your input in Settings before calibrating.';
+  const subtitle = input === 'vr' ? CALIBRATION_VR_COPY : input === 'webcam' ? '' : 'Choose your input in Settings before calibrating.';
   const name = 'v2-calibrate-panel';
-  const { w } = onboardingGeometry(menu), inner = w - 80;
+  const { w } = liveOnboardingGeometry(), inner = w - 80;
   // Text block under the onboardingPanel subtitle, then one primary action below it.
   const message = (text) => kit.add({ kind: 'plate', noMat: true, name: 'v2-calibrate-vr-note', x: 800, y: 420, w: inner, h: 140, depth: 1.7, message: text,
     draw: (g, W, H, it) => {

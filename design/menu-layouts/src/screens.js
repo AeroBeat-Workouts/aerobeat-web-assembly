@@ -3,7 +3,7 @@
 // account chip top right; screens keep clear of both.
 import { C, SOFT, T, fitText, glyph, crown, crownBadge, coverDisc, coverRect, hairline, sunPill, toggle, wrapLines, rr,
   mat, palette, buildOnboarding, onboardingPanel, onboardingButton, onboardingChoice, onboardingGeometry, firstRunOnly, strokeWidth } from '@aerobeat/web-ui/menu-kit';
-import { TEXT_MIN, BODY, TARGET_GAP } from './tokens.js';
+import { TEXT_MIN, BODY, TARGET_GAP, liveOnboardingGeometry } from './tokens.js';
 import { PLAYLISTS, LIBRARY, MUSIC, FRIENDS, state, isPaid, signedIn } from './data.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
 import { cover } from './data.js';
@@ -20,6 +20,7 @@ import { demoAction } from './demo-picker.js';
 import { mockCalibrationPanel } from './mock-calibration.js';
 import { homeV2Screens } from './screens-home-v2.js';
 import { weeklyGoalScreens } from './screens-weekly-goal.js';
+import { difficultyName } from './difficulty.js';
 
 const allPlaylists = () => ({ ...PLAYLISTS, ...Object.fromEntries([...LIBRARY, ...MUSIC.playlists, ...MUSIC.shared, ...discoveryPlaylists].map((p) => [p.id, p])) });
 export const playlistById = (id) => allPlaylists()[id] ?? PLAYLISTS.daily;
@@ -52,7 +53,7 @@ const backCorner = (kit, nav, sub = null) => kit.add({ kind: 'pill', corner: tru
 // player starts at Home (main.js) and only reaches this choice again from Settings.
 function setup(ctx) {
   const { kit, nav, state: st } = ctx;
-  const known = st.account !== 'guest', geo = onboardingGeometry(ctx.menu);
+  const known = st.account !== 'guest', geo = liveOnboardingGeometry();
   const panel = onboardingPanel(kit, 'ob-panel', null, { title: known ? `Welcome Back, ${st.handle.split('#')[0]}` : 'Welcome To AeroBeat', subtitle: 'How are you working out today?' });
   const ob = buildOnboardingNav(ctx, { step: 'camera', canNext: Boolean(st.input),
     // Back exists only when re-choosing input after calibration (Settings > Input).
@@ -72,16 +73,55 @@ function setup(ctx) {
   }
   return [panel, ...tiles, ...ob.parts];
 }
+// Live camera for the framing picture (Derrick Dec 7 18:46): once permission is given the camera is on, so
+// framing shows the actual feed, mirrored. One stream is kept while the athlete stays on Webcam setup and is
+// stopped when they leave. No camera (headless, denied, no device) leaves a neutral placeholder.
+const camera = { stream: null, video: null, pending: null };
+function liveCamera() {
+  if (camera.stream?.active && camera.video) return Promise.resolve(camera.video);
+  if (camera.pending) return camera.pending;
+  if (!navigator.mediaDevices?.getUserMedia) return Promise.resolve(null);
+  camera.pending = navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
+    .then(async (stream) => {
+      const video = document.createElement('video');
+      video.muted = true; video.playsInline = true; video.srcObject = stream;
+      await video.play().catch(() => {});
+      camera.stream = stream; camera.video = video;
+      return video;
+    })
+    .catch(() => null)
+    .finally(() => { camera.pending = null; });
+  return camera.pending;
+}
+// Review/test probe: the live framing stream, or null (tools/webcam-bounds.mjs, e2e).
+window.__mlCameraStream = () => (camera.stream?.active ? camera.stream : null);
+function stopCamera() {
+  camera.stream?.getTracks().forEach((t) => t.stop());
+  if (camera.video) camera.video.srcObject = null;
+  camera.stream = null; camera.video = null;
+}
+/** Mirrored cover-fit of the live video into a rounded picture rectangle. */
+function drawMirroredVideo(g, video, x, y, w, h) {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw || !vh) return false;
+  const k = Math.max(w / vw, h / vh), dw = vw * k, dh = vh * k;
+  g.save(); rr(g, x, y, w, h, 18); g.clip();
+  g.translate(x + w, y); g.scale(-1, 1);
+  g.drawImage(video, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  g.restore();
+  return true;
+}
 function setupWebcam(ctx) {
   const { kit, nav, params, state: st } = ctx;
   // Old torso links now open the single upper-body framing flow, not a second play mode.
   const step = params.step === 'torso' ? 'framing' : params.step ?? 'permission';
   const again = (step) => nav.go('setup-webcam', { ...params, step });
-  const firstRun = firstRunOnly(params), geo = onboardingGeometry(ctx.menu);
+  const firstRun = firstRunOnly(params), geo = liveOnboardingGeometry();
   const ok = step === 'framing-ok', asking = step === 'permission' || step === 'blocked';
   const toTpose = () => { st.input = 'webcam'; nav.go('tpose', { then: params.from, thenParams: params.fromParams ?? {} }); };
   const inner = geo.w - 48, panelTop = geo.panelY - geo.panelH / 2, innerBottom = panelTop + geo.panelH - 24;
-  const parts = [onboardingPanel(kit, 'ob-panel', null, { title: 'Webcam setup', subtitle: asking ? 'Camera, framing, then a T-pose' : undefined })];
+  // Derrick Dec 7 18:46: no subtitle on Webcam setup.
+  const parts = [onboardingPanel(kit, 'ob-panel', null, { title: 'Webcam setup' })];
   // Framing help first: its wrapped height decides how tall the camera picture can be.
   const arm = (params.from === 'next-settings' || params.from === 'home-v2') ? nextOptionsState.oneHanded : st.prefs.options.oneHanded ? 'selected' : 'off';
   const armHelp = arm === 'left' ? 'Left elbow and wrist required; right arm optional.' : arm === 'right' ? 'Right elbow and wrist required; left arm optional.' : 'One-handed: only the selected arm is required; the other arm is optional.';
@@ -96,29 +136,36 @@ function setupWebcam(ctx) {
       glyph(g, 'webcam', W / 2, 62, 40, palette.text);
       const title = step === 'blocked' ? 'The camera is blocked' : 'AeroBeat needs your camera';
       fitText(g, title, W / 2, 152, { size: BODY, align: 'center', color: palette.text, max: W - 40 });
-      wrapLines(g, step === 'blocked' ? 'Allow it in the address bar, then try again.' : 'Tracking stays local; recording is a separate opt-in.', W - 40, { size: TEXT_MIN, weight: 400 }).slice(0, 2)
+      if (step === 'blocked') wrapLines(g, 'Allow it in the address bar, then try again.', W - 40, { size: TEXT_MIN, weight: 400 }).slice(0, 2)
         .forEach((line, i) => T(g, line, W / 2, 198 + i * 32, { size: TEXT_MIN, weight: 400, align: 'center', color: palette.mutedText, max: W - 40 }));
       return;
     }
-    // Upper-body UI schematic, not theme content or a real camera/detection result.
-    rr(g, 20, 20, W - 40, Math.max(40, H - 96), 18); g.fillStyle = '#3C5A6B'; g.fill();
-    const guide = { x: W / 2 - 160, y: 34, w: 320, h: Math.max(40, H - 124) }, margin = 16, guideStroke = 3;
-    // Include the head radius and round stroke caps in the actual drawing's fit.
-    const top = -120, bottom = 23, halfWidth = 123;
-    const scale = Math.min(0.85, (guide.w - guideStroke - margin * 2) / (halfWidth * 2), (guide.h - guideStroke - margin * 2) / (bottom - top));
-    g.save(); g.beginPath(); g.rect(20, 20, W - 40, H - 96); g.clip();
-    g.translate(guide.x + guide.w / 2, guide.y + guide.h / 2 - (top + bottom) / 2 * scale); g.scale(scale, scale);
-    g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = strokeWidth(6); g.lineCap = 'round';
-    g.beginPath(); g.arc(0, -95, 22, 0, 7); g.stroke();
-    g.beginPath(); g.moveTo(0, -70); g.lineTo(0, 20);
-    g.moveTo(-120, -55); g.lineTo(-80, -55); g.lineTo(-40, -55); g.lineTo(40, -55); g.lineTo(80, -55); g.lineTo(120, -55);
-    g.stroke(); g.restore();
+    // The live camera picture (mirrored), or a neutral placeholder when no camera stream exists.
+    const pic = { x: 20, y: 20, w: W - 40, h: Math.max(40, H - 96) };
+    rr(g, pic.x, pic.y, pic.w, pic.h, 18); g.fillStyle = '#3C5A6B'; g.fill();
+    const live = camera.video && camera.stream?.active && drawMirroredVideo(g, camera.video, pic.x, pic.y, pic.w, pic.h);
+    if (!live) glyph(g, 'webcam', W / 2, pic.y + pic.h / 2, 34, '#8FA9B8');
+    const guide = { x: W / 2 - 160, y: 34, w: 320, h: Math.max(40, H - 124) }, guideStroke = 3;
     g.setLineDash([10, 8]); g.lineWidth = strokeWidth(guideStroke); g.strokeStyle = ok ? '#3FDDB0' : C.sun; rr(g, guide.x, guide.y, guide.w, guide.h, 14); g.stroke(); g.setLineDash([]);
     // the status line sits on its own pill, below the camera picture
     const msg = ok ? 'In view: starting T-pose' : 'Keep your head and arms visible';
     sunPill(g, msg, W / 2, H - 62, TEXT_MIN, { align: 'center', fill: ok ? '#BFF3E3' : C.sun });
   } });
   parts.push(preview);
+  if (!asking) {
+    // Repaint the picture with each new camera frame (~30 fps) while this framing screen is live; stop the
+    // camera once the athlete leaves Webcam setup.
+    liveCamera().then((video) => {
+      if (!preview.alive || preview.removing) { if (nav.current !== 'setup-webcam') stopCamera(); return; }
+      preview.cameraVideo = video;
+      if (!video) { preview.redraw(); return; }
+      // A timer, not window rAF: window animation frames pause inside an immersive XR session.
+      const frame = setInterval(() => {
+        if (!preview.alive || preview.removing) { clearInterval(frame); if (nav.current !== 'setup-webcam') stopCamera(); return; }
+        preview.redraw();
+      }, 33);
+    });
+  } else if (step === 'blocked') stopCamera();
   const btn = (name, label, onSelect, opts = {}) => onboardingButton(kit, name, 800, 680, 360, 75, label, onSelect,
     { labelSize: BODY, fit: true, ...opts });
   // Ceremony rule (Derrick Quest 3 review Dec 7 12:22): in the onboarding shell, Allow / Try again is the
@@ -325,7 +372,7 @@ function options({ kit, nav, state: st }) {
       for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(W - 240 + k * 24, H / 2, 9, 0, 7); if (lv && k < lv) { g.fillStyle = C.sun; g.fill(); } g.lineWidth = strokeWidth(1.3); g.strokeStyle = lv ? 'rgba(11,69,102,0.6)' : 'rgba(11,69,102,0.25)'; g.stroke(); }
       // left label x 34..214, dots x W-249..W-135, value right-aligned at W-24 within 85 px (starts >= W-109): >= 26 px gaps
       // free: the left 'Automatic' and the crown say it all (the crown sits where the value would)
-      if (paid) T(g, lv ? `Level ${lv}` : 'Auto', W - 24, H / 2 + 6, { size: 17, align: 'right', max: 85 });
+      if (paid) T(g, lv ? difficultyName(lv) : 'Auto', W - 24, H / 2 + 6, { size: 17, align: 'right', max: 85 });
     } }));
   [['obstaclesOff', 'Obstacles off'], ['oneHanded', 'One-handed'], ['seated', 'Seated']].forEach(([k, label], i) =>
     parts.push(kit.add({ kind: 'pill', x: 800, y: 400 + i * 100, w: 460, h: 80, name: 'opt-' + k, onSelect: (it) => { o[k] = !o[k]; it.redraw(); },

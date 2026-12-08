@@ -15,6 +15,7 @@ import { state, signedIn, isPaid, FRIENDS, PLAYLISTS } from './data.js';
 import { cover } from './data.js';
 import { demoAction, registerDemoStates } from './demo-picker.js';
 import { mockCalibrationPanel, CALIBRATION_VR_COPY } from './mock-calibration.js';
+import { difficultyName } from './difficulty.js';
 
 // Home v2 review (0.1.4, Derrick 21:37/21:43): HUD, Pause and Between/loading use the common panel kit.
 const V2 = location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2';
@@ -131,7 +132,7 @@ function songRows(g, W, y0, songs, cur, progress, { rows = 4, big = true } = {})
       const fg = g.createLinearGradient(0, ty, 0, ty + th); fg.addColorStop(0, '#FFF1C4'); fg.addColorStop(0.45, C.sun); fg.addColorStop(1, '#F2B640');
       rr(g, tx + 1.5, ty + 1.5, Math.max(4, fx - tx - 1.5), th - 3, (th - 3) / 2); g.fillStyle = fg; g.fill();
       g.beginPath(); g.arc(fx, ty + th / 2, 9, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = strokeWidth(1.4); g.strokeStyle = C.ink; g.stroke();
-      T(g, 'Level', 32, y + 112, { size: 15, weight: 400 });
+      T(g, difficultyName(run.level), 32, y + 112, { size: 13, weight: 400, max: 50 });
       for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(92 + k * 26, y + 107, 9, 0, 7); if (k < run.level) { g.fillStyle = C.sun; g.fill(); } g.lineWidth = strokeWidth(1.3); g.strokeStyle = 'rgba(11,69,102,0.6)'; g.stroke(); }
       T(g, `${fmt(s.sec * progress)} / ${s.length}`, W - 32, y + 112, { size: 15, weight: 400, align: 'right' });
       y += 136;
@@ -272,7 +273,7 @@ const STATS = {
     const mins = Math.round(run.playlist.songs.slice(0, run.song).reduce((a, s) => a + s.sec, 0) / 60);
     return [['Day streak', `${state.streak + 1} days`], ['Athlete score so far', signedIn() ? '+4' : 'Sign in'], ['Minutes', String(mins)]];
   } },
-  C: { name: 'Effort', rows: (b) => [['Level reached', null], ['Moves this song', String(b.last.moves)], ['Active time', fmt(Math.round(b.last.sec * 0.92))]] },
+  C: { name: 'Effort', rows: (b) => [['Difficulty', difficultyName(b.last.level)], ['Moves this song', String(b.last.moves)], ['Active time', fmt(Math.round(b.last.sec * 0.92))]] },
 };
 /** Ends the current song and opens the interstitial (or Results after the last song). */
 function songDone(nav) {
@@ -433,7 +434,8 @@ function buildPlayingV2({ kit, nav }) {
     text(g, s.artist, 90, 134, { size: TEXT_MIN, weight: 400, color: ink.muted(), max: W - 114 });
     rr(g, 24, 156, W - 48, 10, 5); g.fillStyle = palette.progressTrack; g.fill();
     rr(g, 24, 156, Math.max(10, (W - 48) * k), 10, 5); g.fillStyle = palette.highlight; g.fill();
-    const levelW = text(g, 'Level', 24, 208, { size: TEXT_MIN, weight: 400, color: ink.muted() });
+    // Difficulty name (Easy … Expert+) beside the five dots (Derrick Dec 7 18:46).
+    const levelW = text(g, difficultyName(run.level), 24, 208, { size: TEXT_MIN, weight: 400, color: ink.muted() });
     for (let d = 0; d < 5; d++) { g.beginPath(); g.arc(24 + levelW + 24 + d * 28, 199, 9, 0, 7); if (d < run.level) { g.fillStyle = palette.highlight; g.fill(); } g.lineWidth = strokeWidth(1.5); g.strokeStyle = palette.disabled; g.stroke(); }
     text(g, `${fmt(s.sec * k)} / ${s.length}`, W - 24, 208, { size: TEXT_MIN, weight: 400, align: 'right', color: ink.muted(), max: 170 });
     text(g, next ? `Next: ${next.title}` : 'Last song', 24, 250, { size: TEXT_MIN, weight: 400, color: ink.muted(), max: W - 48 });
@@ -556,7 +558,7 @@ function buildPausedV2({ kit, nav, menu }) {
 function buildPauseCalibration(ctx) {
   const { nav } = ctx, owner = nav.params;
   const here = () => nav.current === 'pause-calibration' && nav.params === owner;
-  const subtitle = state.input === 'vr' ? CALIBRATION_VR_COPY : 'Keep your head, shoulders and playing arms in view.';
+  const subtitle = state.input === 'vr' ? CALIBRATION_VR_COPY : '';   // webcam: no subtitle (Derrick Dec 7 18:46)
   const calibration = mockCalibrationPanel(ctx, { name: 'pause-calibrate-panel', title: 'Recalibrate', subtitle,
     onLock: () => { if (here()) state.calibrated = true; },
     onCelebrated: () => { if (here()) setTimeout(() => { if (here() && calibration.ring.done) nav.go('pause', {}, {}); }, 1000); } });

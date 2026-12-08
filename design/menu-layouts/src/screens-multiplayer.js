@@ -1,7 +1,7 @@
 // Review-local account preferences and safety actions. No network or media access.
 import { FONT, T, rr, toggle, wrapLines, palette, onboardingPanel, onboardingGeometry, readyPanel, part, isNarrow,
   NARROW, homeV2Chevron, disableTarget } from '@aerobeat/web-ui/menu-kit';
-import { TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP, CENTRE, onTokens } from './tokens.js';
+import { TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP, CENTRE, onTokens, PROFILE, VR_PAGE_W, liveOnboardingGeometry } from './tokens.js';
 import { state, FRIENDS, signedIn } from './data.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
 import { demoAction } from './demo-picker.js';
@@ -43,7 +43,8 @@ const target = p => [p.from || 'settings', p.fromParams || {}];
 
 // ---- Centre-frame page kit (VR legibility, Derrick/C4 Dec 6 00:30–00:47) ---------------------------
 // Every page is one v2Centre panel filling the shared band (y 198–848) so the review shell never
-// rescales it: 1300 wide for list/grid pages, 760 for short cards, NARROW.width (600) on phones.
+// rescales it: 1300 wide for list/grid pages, 760 for short cards, NARROW.width (600) on phones, and the live
+// VR centre width in VR (pageWidth).
 // Text uses the kit tokens (title H2 45, body BODY 38, minimum TEXT_MIN 25); every live target is
 // TARGET_MIN (75) tall with TARGET_GAP (25) between neighbours. Shared with screens-home-v2-utilities.js.
 /** The live centre band between the shared bars (kit.layout.centre; src/tokens.js). */
@@ -57,7 +58,9 @@ export const wrap = (value, max, size, weight = 400) => wrapLines(mg(), value, m
 /** The kit's live profile tokens (kit f831c22: scalar imports are DESKTOP; VR draws use kit.metrics). */
 const tokens = ctx => ctx?.kit?.metrics ?? { TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP };
 const ink = key => key === 'error' ? (palette.name === 'light' ? '#B3261E' : '#FF8A80') : palette[key] ?? palette.text;
-export const pageWidth = (menu, wide = PAGE.wide) => isNarrow(menu) ? NARROW.width : wide;
+/** Phones: the narrow column. VR: the live centre width (tokens VR_PAGE_W, from kit.layout.centre) for every page,
+ * card or wide, so pages fill the wider VR centre. Flat desktop: the authored width (card 760 = the centre). */
+export const pageWidth = (menu, wide = PAGE.wide) => isNarrow(menu) ? NARROW.width : PROFILE === 'vr' ? VR_PAGE_W : wide;
 
 /** One band-filling page panel: title (H2, H3 if long) and up to two subtitle lines; draw(g, W, H, page).
  * Returns the panel with `page` = { left, inner, contentTop, contentBottom } in design px. */
@@ -207,7 +210,7 @@ function signupOptions(ctx, band) {
   }
   if (params !== listStore.params) { listStore.params = params; listStore.offset = 0; }
   params.draft ??= multiplayerPreferences();
-  const busy = params.status === 'saving', { w, panelY, panelH } = onboardingGeometry(menu);
+  const busy = params.status === 'saving', { w, panelY, panelH } = liveOnboardingGeometry();
   const panelTop = panelY - panelH / 2, panelBottom = panelY + panelH / 2;
   const subtitle = subtitleFor(band);
   const panel = onboardingPanel(kit, 'ob-panel', null, { title: 'Multiplayer Options', subtitle });

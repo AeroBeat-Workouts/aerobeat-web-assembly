@@ -9,11 +9,12 @@
 // shrinks below the tokens. Tab and page live in nav params (`nkTab`, `nkPage`), so refreshes keep them.
 // Buttons keep the item fields tools/e2e.mjs reads: label, sub (reason), icon, accent and disabled.
 import { FONT, T, rr, glyph, wrapLines, part, palette, isNarrow, NARROW, homeV2Chevron, strokeWidth } from '@aerobeat/web-ui/menu-kit';
-import { TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP, CENTRE, onTokens } from './tokens.js';
+import { TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP, CENTRE, onTokens, PROFILE, VR_PAGE_W } from './tokens.js';
 
 export let NK = Object.freeze({ top: 198, bottom: 848, wide: 1300, pad: 24 });
 let SUB_LABEL = BODY;
-onTokens(() => { NK = Object.freeze({ top: CENTRE.top, bottom: CENTRE.bottom, wide: 1300, pad: 24 }); SUB_LABEL = BODY; });
+// wide: 1300 flat; in VR the live centre width (tokens VR_PAGE_W, from kit.layout.centre), like every page panel.
+onTokens(() => { NK = Object.freeze({ top: CENTRE.top, bottom: CENTRE.bottom, wide: PROFILE === 'vr' ? VR_PAGE_W : 1300, pad: 24 }); SUB_LABEL = BODY; });
 const PAD = NK.pad, ROW_PAD = 16, SUB_H = 110, SIDE_TEXT_MIN = 520; // narrower text columns stack the choices below instead
 const DETAIL_LH = 33; // TEXT_MIN 25 × 1.32
 

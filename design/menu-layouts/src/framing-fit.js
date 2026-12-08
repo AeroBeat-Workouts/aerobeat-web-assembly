@@ -5,7 +5,6 @@
 // on 4:3 screens and ultra-wide screens keep the full height. There are no per-breakpoint
 // camera branches. VR never changes: the headset owns the camera and parts stay world-fixed.
 // The running highway ('play') keeps the runtime's full-frame fit.
-import { isNarrow } from '@aerobeat/web-ui/menu-kit';
 
 /** Design px kept clear around the active panel set. */
 export const FRAME_MARGIN = 24;
@@ -36,7 +35,7 @@ export function attachFitFraming(menu, kit, nav) {
   // Design-frame tan(fov/2): pxAt(d) = 2·d·TAN / 1000.
   const TAN = menu.context.pxAt(1) * 500;
   const aspect = () => innerWidth / Math.max(1, innerHeight);
-  let lastNarrow = isNarrow(menu), half = 500, target = 500;
+  let half = 500, target = 500;
   function measure() {
     if (GAMEPLAY.has(nav.current)) return 500 * Math.max(1, 1.6 / aspect());
     const rects = activeRects(kit, menu);
@@ -59,14 +58,9 @@ export function attachFitFraming(menu, kit, nav) {
     half = Math.abs(target - half) < 0.25 ? target : half + (target - half) * Math.min(1, (dt || 0.016) * 18);
     apply();
   }
-  // Compositions switch between one centre panel and three panels at the narrow breakpoint;
-  // rebuild the current menu once when a resize crosses it (the highway is left alone).
-  function onResize() {
-    const narrow = isNarrow(menu);
-    if (narrow !== lastNarrow && nav.current && !GAMEPLAY.has(nav.current)) { lastNarrow = narrow; nav.refresh(); }
-    lastNarrow = narrow;
-    snap();
-  }
+  // Rebuilding on resize, including across the narrow breakpoint (one centre panel ↔ three), belongs to main.js's
+  // live resize (debounced, instant reveal); a second refresh here would replay the slow navigation reveal.
+  function onResize() { snap(); }
   menu.app.on('update', tick);
   addEventListener('resize', onResize);
   return Object.assign(() => { menu.app.off('update', tick); removeEventListener('resize', onResize); }, {

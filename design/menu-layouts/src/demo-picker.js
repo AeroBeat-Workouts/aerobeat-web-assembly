@@ -27,10 +27,6 @@ export function createDemoPicker({ kit, menu, nav, state, button, getWebcamHold,
     muted = [];
     button.setAttribute('aria-expanded', 'false');
   }
-  function foreground(part) {
-    for (const material of part.mats) { material.depthTest = false; material.depthWrite = false; material.update(); }
-    return part;
-  }
   function open(nextPage = 0) {
     close(); page = nextPage;
     const choices = [
@@ -46,9 +42,10 @@ export function createDemoPicker({ kit, menu, nav, state, button, getWebcamHold,
     ];
     const pageSize = 8, pages = Math.max(1, Math.ceil(choices.length / pageSize));
     page = Math.min(page, pages - 1);
-    parts.push(foreground(kit.add({ kind: 'panel', name: 'demo-panel', x: 800, y: 490, w: 1060, h: 760, depth: 1.15, order: 500, label: '' })));
+    // Declarative kit overlay (kit 59573b8): skips world depth and survives the kit's per-frame material policy.
+    parts.push(kit.add({ kind: 'panel', name: 'demo-panel', x: 800, y: 490, w: 1060, h: 760, depth: 1.15, order: 500, label: '', overlay: true }));
     const add = (name, label, x, y, w, onSelect, extra = {}) => {
-      const p = foreground(kit.add({ kind: 'pill', name, label, x, y, w, h: 64, size: 18, depth: 1.05, order: 510, onSelect, ...extra }));
+      const p = kit.add({ kind: 'pill', name, label, x, y, w, h: 64, size: 18, depth: 1.05, order: 510, onSelect, overlay: true, ...extra });
       parts.push(p); return p;
     };
     add('demo-title', `Demo · ${page + 1} of ${pages}`, 800, 180, 520);

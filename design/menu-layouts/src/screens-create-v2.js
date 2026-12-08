@@ -6,7 +6,7 @@
  * switches the mix off: false hides the source filter and every BeatSaver track. */
 export const ALLOW_BEATSAVER_MIX = true;
 import { coverRect, palette, panelSwitcher, isNarrow, narrowFramedScreens, rowBackground, rr, glyph, text, FONT,
-  checkbox, progressBar, arrowScrollList } from '@aerobeat/web-ui/menu-kit';
+  checkbox, progressBar, arrowScrollList, disableTarget } from '@aerobeat/web-ui/menu-kit';
 import { TEXT_MIN, BODY, TARGET_MIN, TARGET_GAP, onTokens } from './tokens.js';
 import { cover, MUSIC } from './data.js';
 import { homeV2State } from './screens-home-v2.js';
@@ -143,13 +143,19 @@ let RESERVE;
 function playlistsList(ctx, x, w, views) {
   const { kit, menu } = ctx, s = createV2State, inner = w - SIZE.inner * 2;
   const out = [panel(kit, 'create-playlists-list', x, BODY_TOP, w, H, (g, W) => heading(g, W, 'Your playlists'))];
-  // Kit arrowScrollList: three native row slots from y80 with Up/Down paging on row 3.
+  // Kit arrowScrollList: native row slots from y80 filling the panel (Derrick Dec 7 18:46 rule 5): every row when
+  // they all fit down to the inner padding (then no Up/Down), else as many as fit above the Up/Down row.
   const rows = () => s.playlists.map(p => ({ key: p.id, label: p.name }));
-  const list = arrowScrollList(ctx, { name: 'create-playlists', x, y: rowCentre(BODY_TOP, 0), w: inner, rows: rows(), visibleRows: 3,
+  const room = H - SIZE.inner - (rowCentre(BODY_TOP, 0) - TARGET_MIN / 2 - BODY_TOP), pitch = TARGET_MIN + TARGET_GAP;
+  const fitsAll = s.playlists.length * pitch - TARGET_GAP <= room + 0.5;
+  const visibleRows = fitsAll ? s.playlists.length : Math.max(1, Math.floor((room + TARGET_GAP + 0.5) / pitch) - 1);
+  const list = arrowScrollList(ctx, { name: 'create-playlists', x, y: rowCentre(BODY_TOP, 0), w: inner, rows: rows(), visibleRows,
     offset: s.listOffset, selected: s.selected, labelSize: labelSizeFor(s.playlists.map(p => p.name), inner - 48),
     onSelect: id => { stopEntry(); s.selected = id; s.songOffset = 0; refresh(menu, views); },
     onMove: offset => { s.listOffset = offset; } });
-  list.rows[0].kitSync = () => { list.update({ rows: rows(), offset: s.listOffset, selected: s.selected }); };
+  const hideArrows = () => { if (fitsAll) for (const a of list.arrows) { a.hidden = true; disableTarget(menu, a, true); } };
+  list.rows[0].kitSync = () => { list.update({ rows: rows(), offset: s.listOffset, selected: s.selected }); hideArrows(); };
+  hideArrows();
   views.list = list.parts;
   return [...out, ...views.list];
 }

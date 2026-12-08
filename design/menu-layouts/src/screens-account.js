@@ -9,7 +9,7 @@ import { C, SOFT, T, fitText, glyph, crown, sunPill, toggle, rr, wrapLines, cove
   FONT, strokeWidth } from '@aerobeat/web-ui/menu-kit';
 // Live profile tokens (src/tokens.js, synced from kit.metrics / kit.layout.centre before every build): the kit's
 // scalar exports are fixed DESKTOP defaults, so phone and VR sizes come only from here.
-import { TEXT_MIN, BODY, H1, H2, H3, TARGET_MIN, TARGET_GAP, CENTRE, onTokens } from './tokens.js';
+import { TEXT_MIN, BODY, H1, H2, H3, TARGET_MIN, TARGET_GAP, CENTRE, onTokens, LABEL_SM, liveOnboardingGeometry } from './tokens.js';
 import { state, THEMES, FRIENDS, FEED, REACTIONS, REQUESTS, isPaid, signedIn } from './data.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
 import { mockPill } from './screens.js';
@@ -28,7 +28,8 @@ const val = (v) => (typeof v === 'function' ? v() : v);
 let measureG = null;
 function measure() { return (measureG ??= document.createElement('canvas').getContext('2d')); }
 /** The largest token size in `sizes` whose single line fits `room` (else the smallest). */
-export function fitSize(text, room, { sizes = [BODY, 34, 30, TEXT_MIN], weight = 700 } = {}) {
+// Sizes come from the live profile (src/tokens.js): BODY, then LABEL_SM, then TEXT_MIN; never fixed px.
+export function fitSize(text, room, { sizes = [BODY, LABEL_SM, TEXT_MIN], weight = 700 } = {}) {
   const g = measure();
   for (const size of sizes) { g.font = `${weight} ${size}px ${FONT}`; if (g.measureText(text).width <= room) return size; }
   return sizes[sizes.length - 1];
@@ -44,7 +45,7 @@ function obBtn(kit, name, x, y, w, label, onSelect, opts = {}) {
  * fit: true, because the kit's buildOnboarding Next cannot fit long labels such as "Continue as guest" at VR
  * sizes (kit gap). Returns the bar plus setCanNext. */
 function ceremonyNav(ctx, { label, canNext = true, onNext, ...options }) {
-  const { kit } = ctx, geo = onboardingGeometry(kit.menu, { profile: kit.profile });
+  const { kit } = ctx, geo = liveOnboardingGeometry();
   const bar = buildOnboardingNav(ctx, { ...options, nextLabel: null });
   // Same right edge as the kit slot; a long label widens the button leftward (never past Back + gap).
   const g = measure(); g.font = `700 ${BODY}px ${FONT}`;
@@ -93,11 +94,12 @@ function rowLayout(w, { label, sub, value, on, lockLabel, crowned }) {
   if (o !== undefined) right += 54 * SWITCH + 16;
   else if (v) right += textWidth(v, TEXT_MIN, 400) + 16;
   const room = w - PAD - right;
-  const size = fitSize(label, room, { sizes: s ? [34, 30, TEXT_MIN] : [BODY, 34, 30, TEXT_MIN] });
+  const size = fitSize(label, room, { sizes: [BODY, LABEL_SM, TEXT_MIN] });
   const labels = textWidth(label, size) <= room ? [label] : wrap(label, room, TEXT_MIN, 700);
   const subs = s ? wrap(s, room, TEXT_MIN, 400) : [];
   const lh = labels.length > 1 ? TEXT_MIN : size;
-  const h = Math.max(TARGET_MIN, Math.ceil(16 + labels.length * lh * 1.2 + subs.length * 31 + 12));
+  // Sub-line pitch from the live TEXT_MIN (31 at desktop's old 25; scales with the profile).
+  const h = Math.max(TARGET_MIN, Math.ceil(16 + labels.length * lh * 1.2 + subs.length * TEXT_MIN * 1.24 + 12));
   return { s, v, o, room, size: lh, labels, subs, h };
 }
 /** One rowFill setting row. `sub`, `value` and `on` may be functions of state, so onSelect can flip a
@@ -116,10 +118,10 @@ function rowPlate(ctx, name, x, y, w, h, opts) {
       }
       if (L.o !== undefined) toggle(g, r - 54 * SWITCH, H / 2 - 15 * SWITCH, L.o, { locked: Boolean(opts.lockLabel), scale: SWITCH });
       else if (L.v) tx(g, L.v, r, H / 2 + 9, { weight: 400, color: 'mutedText', align: 'right' });
-      const block = L.labels.length * L.size * 1.2 + L.subs.length * 31;
+      const block = L.labels.length * L.size * 1.2 + L.subs.length * TEXT_MIN * 1.24;
       let y0 = (H - block) / 2;
       L.labels.forEach((line) => { tx(g, line, PAD, y0 + L.size * 0.95, { size: L.size, max: L.room }); y0 += L.size * 1.2; });
-      L.subs.forEach((line, i) => tx(g, line, PAD, y0 + 25 + i * 31, { weight: 400, color: 'mutedText', max: L.room }));
+      L.subs.forEach((line, i) => tx(g, line, PAD, y0 + TEXT_MIN + i * TEXT_MIN * 1.24, { weight: 400, color: 'mutedText', max: L.room }));
     } });
 }
 /** A rowFill (or other palette fill) plate with custom drawing; selectable only with onSelect. */
@@ -234,7 +236,7 @@ function themePicker(ctx) {
     const img = new Image(); img.src = t.preview;
     const it = card(ctx, 'theme-' + t.id, left + cw / 2 + col * (cw + TARGET_GAP), contentTop + ch / 2 + r * (ch + TARGET_GAP), cw, ch, (g, W, H) => {
       coverRect(g, img.complete ? img : null, 14, 14, W - 28, ih, 12);
-      fitText(g, t.name, W / 2, H - 24, { size: 30, align: 'center', color: palette.text, max: W - 28 });
+      fitText(g, t.name, W / 2, H - 24, { size: LABEL_SM, align: 'center', color: palette.text, max: W - 28 });
       if (chosen) {
         const tw = textWidth('Current', TEXT_MIN) + 28;
         rr(g, 24, 24, tw, 40, 20); g.fillStyle = palette.cta; g.fill();
@@ -317,13 +319,13 @@ function account(ctx) {
   const accountCard = cardItem(ctx, 'account-card', 170, (g, W, H) => {
     if (state.avatar) drawMockAvatar(g, 64, 64, 40);
     else { g.beginPath(); g.arc(64, 64, 40, 0, 7); g.fillStyle = palette.avatarFill; g.fill(); tx(g, state.handle[0].toUpperCase(), 64, 78, { size: BODY, align: 'center', max: 60 }); }
-    tx(g, state.handle, 124, 52, { size: 34, max: W - 148 });
+    tx(g, state.handle, 124, 52, { size: BODY, max: W - 148 });
     tx(g, `${paid ? 'Premium' : 'Free'}${state.age === 'teen' ? ' · teen account' : ''}`, 124, 88, { weight: 400, color: 'mutedText', max: W - 148 });
     tx(g, 'Friend code K7QM-2P', PAD, 128, { weight: 400, max: W - PAD * 2 });
     tx(g, `Athlete score ${state.age === 'teen' ? 'from 18' : state.score}`, PAD, 158, { max: W - PAD * 2 });
   }, { fill: 'cardFill' });
   const progress = cardItem(ctx, 'account-progress', 330, (g, W) => {
-    tx(g, 'Your progress', PAD, 46, { size: 34, max: W - PAD * 2 });
+    tx(g, 'Your progress', PAD, 46, { size: BODY, max: W - PAD * 2 });
     [`${state.streak}-day streak · ${state.weekStreak ?? 3}-week streak`, `${state.totalHours ?? 24} total hours`, `${state.weekMinutes} min this week`]
       .forEach((line, i) => tx(g, line, PAD, 88 + i * 34, { weight: 400, max: W - PAD * 2 }));
     tx(g, 'Athlete score trend', PAD, 210, { max: W - PAD * 2 });
@@ -379,7 +381,7 @@ function notifications(ctx) {
     right.push(cardItem(ctx, 'sms-consent', (w) => 150 + consentLines(w).length * 31 + 16, (g, W) => {
       tx(g, 'Phone number', PAD, 42, { max: W - PAD * 2 });
       rr(g, PAD, 58, W - PAD * 2, 64, 12); g.fillStyle = palette.cardFill; g.fill(); g.lineWidth = strokeWidth(2); g.strokeStyle = palette.mutedText; g.stroke();
-      tx(g, '+1 (555) 010-4821', PAD + 18, 103, { size: 30, weight: 400, max: W - PAD * 2 - 36 });
+      tx(g, '+1 (555) 010-4821', PAD + 18, 103, { size: LABEL_SM, weight: 400, max: W - PAD * 2 - 36 });
       rr(g, PAD, 144, 28, 28, 6); g.lineWidth = strokeWidth(2); g.strokeStyle = palette.text; g.stroke();
       consentLines(W).forEach((l, i) => tx(g, l, PAD + 44, 166 + i * 31, { weight: 400, color: 'mutedText', max: W - PAD * 2 - 44 }));
     }));
@@ -557,8 +559,8 @@ function under13Notice(ctx) {
   const panel = onboardingPanel(kit, 'ob-panel', (g, W) => {
     const lines = wrapLines(g, headline, W - 80, { size: H3, weight: 700 });
     lines.forEach((line, i) => T(g, line, W / 2, 190 + i * 52, { size: H3, align: 'center', color: palette.text, max: W - 80 }));
-    const sub = wrapLines(g, 'You can keep playing as a guest.', W - 80, { size: 30, weight: 400 });
-    sub.forEach((line, i) => T(g, line, W / 2, 190 + lines.length * 52 + 30 + i * 40, { size: 30, weight: 400, align: 'center', color: palette.mutedText, max: W - 80 }));
+    const sub = wrapLines(g, 'You can keep playing as a guest.', W - 80, { size: LABEL_SM, weight: 400 });
+    sub.forEach((line, i) => T(g, line, W / 2, 190 + lines.length * 52 + 30 + i * 40, { size: LABEL_SM, weight: 400, align: 'center', color: palette.mutedText, max: W - 80 }));
   });
   // Rule 13 (Derrick Dec 7): the step's confirm is the bottom-nav Next, not a centre-panel button.
   return [panel, ...ceremonyNav(ctx, { step: null, label: 'Continue as guest', onNext: leave, onBack: () => nav.back() }).parts];
@@ -570,7 +572,8 @@ function birthdayPicker(ctx, { edit = false } = {}) {
   const { kit, nav, params, menu } = ctx;
   const { narrow, inner, top } = centre(menu);
   const title = "When's your birthday?";
-  const parts = [edit ? page(ctx, 'heading', { title, w: pageWidth(menu, PAGE.card) }) : onboardingPanel(kit, 'ob-panel', null, { title })];
+  // The edit page spans the live centre the pickers use (VR centre is wider than 760; ±10 and Save sat outside it).
+  const parts = [edit ? page(ctx, 'heading', { title, w: CENTRE.w }) : onboardingPanel(kit, 'ob-panel', null, { title })];
   // Month / Year / Day: equal 260px values with TARGET_MIN chevrons TARGET_GAP outside them.
   // Wide: ±10 years sit outside the Year chevrons on the same row. Narrow (600) has no room for
   // that, so ±10 get their own row under Year (still left/right of the Year chevrons).
@@ -647,7 +650,7 @@ function handle(ctx) {
   const field = kit.add({ kind: 'plate', noMat: true, x: 800, y: fieldY, w: inner, h: FH, depth: 1.7, name: 'handle-field', draw: (g, W, H) => {
     rr(g, 1, 1, W - 2, H - 2, 16); g.fillStyle = palette.rowFill; g.fill();
     g.strokeStyle = handleTyping ? palette.highlight : palette.mutedText; g.lineWidth = strokeWidth(2); g.stroke();
-    const tw = T(g, '#4821', W - 24, H / 2 + 11, { size: 30, weight: 400, align: 'right', color: palette.mutedText, max: 100 });
+    const tw = T(g, '#4821', W - 24, H / 2 + 11, { size: LABEL_SM, weight: 400, align: 'right', color: palette.mutedText, max: 100 });
     const nw = T(g, params.name || (vr ? 'Type, speak or pick one' : 'Tap to type, or pick one'), 24, H / 2 + 13,
       { size: params.name ? BODY : TEXT_MIN, weight: params.name ? 700 : 400, color: params.name ? palette.text : palette.mutedText, max: W - 72 - tw });
     if (handleTyping) { g.fillStyle = palette.highlight; g.fillRect(24 + (params.name ? nw : 0) + 3, H / 2 - 16, 3, 32); }
@@ -731,7 +734,7 @@ function avatar(ctx) {
   const colW = (inner - 3 * TARGET_GAP) / 4, tileH = 150;
   AVATARS.forEach(([category, label, options], col) => {
     const x = 800 - inner / 2 + colW / 2 + col * (colW + TARGET_GAP);
-    const size = fitSize(label, colW - 8, { sizes: [30, TEXT_MIN] });
+    const size = fitSize(label, colW - 8, { sizes: [LABEL_SM, TEXT_MIN] });
     parts.push(kit.add({ kind: 'plate', noMat: true, x, y: top + 112, w: colW, h: 44, depth: 1.7, name: 'avatar-category-' + category,
       draw: (g, W, H) => T(g, label, W / 2, H / 2 + size * 0.36, { size, align: 'center', color: palette.mutedText, max: W - 4 }) }));
     options.forEach(([id, name], i) => {
@@ -740,7 +743,7 @@ function avatar(ctx) {
           rr(g, 0, 0, W, H, 18); g.fillStyle = item.selected ? palette.selectedFill : palette.rowFill; g.fill();
           if (item.selected) { rr(g, 1.5, 1.5, W - 3, H - 3, 17); g.strokeStyle = palette.highlight; g.lineWidth = strokeWidth(3); g.stroke(); }
           avatarArt(g, id, W / 2, 58);
-          fitText(g, name, W / 2, H - 20, { size: 30, align: 'center', color: palette.text, max: W - 16 });
+          fitText(g, name, W / 2, H - 20, { size: LABEL_SM, align: 'center', color: palette.text, max: W - 16 });
         },
         onSelect: () => { const previous = params.avatar; params.avatar = id; choices.get(previous)?.set({ selected: false, accent: false }); it.set({ selected: true, accent: true }); } });
       it.accent = params.avatar === id;
@@ -823,7 +826,7 @@ const reactionLine = (f) => Object.entries(f.reactions).map(([e, n]) => `${e} ${
 /** Activity row text: who and when on top, what and reactions below (wrapped, TEXT_MIN+). */
 function activityLines(f) {
   const react = f.who === 'you' ? [reactionLine(f), (f.reactedBy ?? []).join(', ')].filter(Boolean).join(' · ') || 'No reactions yet' : reactionLine(f);
-  return [{ text: `${f.who === 'you' ? 'You' : f.who} · ${f.when}`, size: 30, weight: 700 }, { text: f.what, size: TEXT_MIN },
+  return [{ text: `${f.who === 'you' ? 'You' : f.who} · ${f.when}`, size: BODY, weight: 700 }, { text: f.what, size: TEXT_MIN },
     ...(react ? [{ text: react, size: TEXT_MIN, color: 'mutedText' }] : [])];
 }
 const activityItem = (ctx, f, name) => textItem(ctx, name, activityLines(f), { fill: true });
@@ -860,7 +863,7 @@ function friends(ctx) {
   // Sections: one row of kit buttons under the title (selected = highlight outline). Phones: the
   // selected section between previous / next chevrons.
   const tab = (id, text, x, y, w) => button(ctx.kit, 'friends-' + id, x, y, w, TARGET_MIN, text, () => nav.go('friends', { sec: id }), id === sec, false,
-    { labelSize: fitSize(text, w - 24, { sizes: [30, TEXT_MIN] }) });
+    { labelSize: fitSize(text, w - 24, { sizes: [BODY, LABEL_SM, TEXT_MIN] }) });
   const ty = contentTop + TARGET_MIN / 2;
   if (narrow) {
     const i = SECTIONS.findIndex(([id]) => id === sec);
@@ -875,16 +878,20 @@ function friends(ctx) {
   const bodyTop = contentTop + TARGET_MIN + TARGET_GAP;
   const list = (id, items) => groupList(ctx, { id, owner: p, x: 800, top: bodyTop, w: inner, h: contentBottom - bodyTop, items, store });
   if (sec === 'activity') {
-    const items = [textItem(ctx, 'activity-summary', [{ text: `You and your friends moved ${state.weekMinutes + FRIENDS.reduce((a, f) => a + f.minutes, 0)} minutes this week`, size: 30, weight: 700 }])];
+    const items = [textItem(ctx, 'activity-summary', [{ text: `You and your friends moved ${state.weekMinutes + FRIENDS.reduce((a, f) => a + f.minutes, 0)} minutes this week`, size: BODY, weight: 700 }])];
     newestFirst(FEED).forEach((f, i) => {
       if (f.who === 'you') { items.push(activityItem(ctx, f, 'activity-' + i)); return; }
       // A friend's workout with its reaction buttons on the right.
-      const n = REACTIONS.length, rw = (w) => Math.min(90, (w * 0.5 - TARGET_GAP * n) / n), textW = (w) => w - n * (rw(w) + TARGET_GAP);
-      const lines = activityLines(f);
-      items.push({ h: (w) => Math.max(TARGET_MIN, layoutLines(lines, textW(w) - PAD * 2, 18).h), make: (x, y, w, h) => {
-        const tw = textW(w), l = x - w / 2, b = Math.max(TARGET_MIN, rw(w));
+      // Reactions sit right of the text while TARGET_MIN buttons fit in half the row; otherwise they take their own
+      // row under it (overlap check, Dec 7: at 320 px they ran past the panel edge).
+      const n = REACTIONS.length, rw = (w) => Math.min(90, (w * 0.5 - TARGET_GAP * n) / n), side = (w) => rw(w) >= TARGET_MIN;
+      const textW = (w) => side(w) ? w - n * (rw(w) + TARGET_GAP) : w;
+      const lines = activityLines(f), textH = (w) => Math.max(TARGET_MIN, layoutLines(lines, textW(w) - PAD * 2, 18).h);
+      items.push({ h: (w) => textH(w) + (side(w) ? 0 : TARGET_GAP + TARGET_MIN), make: (x, y, w, h) => {
+        const tw = textW(w), l = x - w / 2, b = Math.max(TARGET_MIN, rw(w)), th = textH(w);
+        const rx = side(w) ? l + tw + TARGET_GAP : l, ry = side(w) ? y : y - h / 2 + th + TARGET_GAP + TARGET_MIN / 2;
         return [textPlate(ctx, 'activity-' + i, l + tw / 2, y - h / 2, tw, lines, { fill: true }),
-          ...REACTIONS.map((e, k) => card(ctx, `react-${i}-${k}`, l + tw + TARGET_GAP + b / 2 + k * (b + TARGET_GAP), y, b, TARGET_MIN, (g, W, H) => {
+          ...REACTIONS.map((e, k) => card(ctx, `react-${i}-${k}`, rx + b / 2 + k * (b + TARGET_GAP), ry, b, TARGET_MIN, (g, W, H) => {
             g.save(); g.font = `400 34px ${FONT}`; g.textAlign = 'center'; g.fillText(e, W / 2, H / 2 + 12); g.restore();
           }, { onSelect: () => {} }))];
       } });
@@ -893,8 +900,8 @@ function friends(ctx) {
   } else if (sec === 'you') {
     const days = [1, 1, 0, 1, 1, 1, 1];          // the last 7 days, today last
     const streaks = cardItem(ctx, 'you-streaks', 260, (g, W) => {
-      tx(g, `${state.streak}-day streak`, PAD, 52, { size: 34, max: W / 2 - PAD * 1.5 });
-      tx(g, `${state.weekStreak ?? 3}-week streak`, W / 2, 52, { size: 34, max: W / 2 - PAD });
+      tx(g, `${state.streak}-day streak`, PAD, 52, { size: BODY, max: W / 2 - PAD * 1.5 });
+      tx(g, `${state.weekStreak ?? 3}-week streak`, W / 2, 52, { size: BODY, max: W / 2 - PAD });
       tx(g, `${state.weekMinutes} minutes this week`, PAD, 92, { weight: 400, max: W - PAD * 2 });
       g.fillStyle = palette.divider; g.fillRect(PAD, 112, W - PAD * 2, 2);
       tx(g, 'Last 7 days', PAD, 150, { weight: 400, color: 'mutedText', max: W - PAD * 2 });
@@ -928,7 +935,7 @@ function friends(ctx) {
         rr(g, bx, 60, bw, 80, 12); g.fillStyle = palette.cardFill; g.fill(); g.lineWidth = strokeWidth(2); g.strokeStyle = palette.mutedText; g.stroke();
         if (params.code[k]) tx(g, params.code[k], bx + bw / 2, 116, { size: BODY, align: 'center', max: bw - 8 });
       }
-      tx(g, '-', PAD + 4 * (bw + 10) + 5, 112, { size: 30, max: 20 });
+      tx(g, '-', PAD + 4 * (bw + 10) + 5, 112, { size: LABEL_SM, max: 20 });
     });
     // Six keys on one row, or two rows of three when a key would be narrower than TARGET_MIN.
     const perRow = (w) => (w - TARGET_GAP * 5) / 6 >= TARGET_MIN ? 6 : 3;
@@ -948,24 +955,24 @@ function friends(ctx) {
     if (state.age === 'adult') items.push(buttonItem(ctx, 'friends-find-handle', 'Find by handle', () => {}, {}, 420));
     parts.push(...list('add-list', items));
   } else if (sec === 'requests') {
-    parts.push(...list('requests-list', REQUESTS.map((r, i) => rowWithButtons(ctx, 'req-' + i, [{ text: `${r.handle} wants to be friends`, size: 30, weight: 700 }],
+    parts.push(...list('requests-list', REQUESTS.map((r, i) => rowWithButtons(ctx, 'req-' + i, [{ text: `${r.handle} wants to be friends`, size: BODY, weight: 700 }],
       [['req-accept-' + i, 'Accept', () => {}, { primary: true }], ['req-decline-' + i, 'Decline', () => {}]]))));
   } else if (sec === 'list') {
     const toList = () => nav.go('friends', { sec: 'list' });
-    parts.push(...list('friends-list', FRIENDS.map((f, i) => rowWithButtons(ctx, 'friend-' + i, [{ text: f.handle, size: 30, weight: 700 }, { text: `played ${f.last}`, size: TEXT_MIN, color: 'mutedText' }],
+    parts.push(...list('friends-list', FRIENDS.map((f, i) => rowWithButtons(ctx, 'friend-' + i, [{ text: f.handle, size: BODY, weight: 700 }, { text: `played ${f.last}`, size: TEXT_MIN, color: 'mutedText' }],
       ['Remove', 'Block', 'Report'].map((l) => [`friend-${l.toLowerCase()}-${i}`, l, () => l === 'Report' ? nav.go('safety-report', { handle: f.handle })
         : l === 'Block' ? nav.go('safety-confirm', { handle: f.handle, action: 'block' })
         : nav.go('confirm', { title: `${l} ${f.handle}?`, body: 'You stop seeing each other’s workouts.', yes: l,
           onYes: toList, onNo: toList, backTo: ['friends', { sec: 'list' }] })]), { btnW: 160 }))));
   } else if (sec === 'referrals') {
-    parts.push(...list('referrals-list', [textItem(ctx, 'friends-referrals', [{ text: 'You have a free month waiting', size: 34, weight: 700, color: 'highlight' },
+    parts.push(...list('referrals-list', [textItem(ctx, 'friends-referrals', [{ text: 'You have a free month waiting', size: BODY, weight: 700, color: 'highlight' },
       { text: 'pax#3307 joined with your code. Invite more: each friend who joins gets 30 days of Premium.', size: TEXT_MIN }], { fill: true })]));
   }
   return withBack(ctx, parts);
 }
 let codeLines;
 onTokens(() => {
-  codeLines = [{ text: 'Your friend code', size: TEXT_MIN, color: 'mutedText' }, { text: 'K7QM-2P', size: 64, weight: 700 },
+  codeLines = [{ text: 'Your friend code', size: TEXT_MIN, color: 'mutedText' }, { text: 'K7QM-2P', size: Math.round(H1 * 1.15), weight: 700 },
     { text: 'Share it, or let a friend scan the QR.', size: TEXT_MIN, color: 'mutedText' }];
 });
 function report(ctx) {
@@ -979,7 +986,7 @@ function invite(ctx) {
   const { menu } = ctx;
   const p = page(ctx, 'invite-panel', { title: 'Invite a friend', w: pageWidth(menu, PAGE.card) });
   const { inner, contentTop } = p.page;
-  const L = qrLayout(inner, [{ text: 'Your code', size: TEXT_MIN, color: 'mutedText' }, { text: 'K7QM-2P', size: 64, weight: 700 },
+  const L = qrLayout(inner, [{ text: 'Your code', size: TEXT_MIN, color: 'mutedText' }, { text: 'K7QM-2P', size: Math.round(H1 * 1.15), weight: 700 },
     { text: 'aerobeat-workouts.com/f/K7QM2P', size: TEXT_MIN, weight: 700 },
     { text: 'They get 30 days of Premium; you get a free month when they join.', size: TEXT_MIN, color: 'mutedText' }], { maxQr: 260 });
   return withBack(ctx, [p, card(ctx, 'invite-card', 800, contentTop + 12 + L.h / 2, inner, L.h, (g, W) => drawQrCard(g, W, L, 'https://aerobeat-workouts.com/f/K7QM2P'))]);

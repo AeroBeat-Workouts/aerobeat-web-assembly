@@ -1,3 +1,4 @@
+import { liveOnboardingGeometry } from './tokens.js';
 // Review-only stand-in for the real calibration service (no camera or pose tracking).
 // The shared kit's calibrationPanel is host-driven (setProgress / setLocked). This fixture fills
 // the ring over 3 s and reports the lock; the kit then plays the ~0.8 s Locked! celebration and
@@ -8,11 +9,14 @@
 // lock, releasing and re-holding both grips recalibrates on the same screen. Grips are read from
 // each WebXR input source's gamepad button 1 (squeeze) plus 'squeezestart'/'squeezeend', so IWER's
 // controllers.left/right.updateButtonValue('squeeze', v) drives it in tests. Flat/webcam is unchanged.
-import { calibrationPanel } from '@aerobeat/web-ui/menu-kit';
+import { calibrationPanel, onboardingGeometry, palette, T } from '@aerobeat/web-ui/menu-kit';
 
 const FILL_MS = 3000;
 /** VR calibration instruction. One constant so the wording can switch to "triggers" if Derrick decides. */
 export const CALIBRATION_VR_COPY = 'Arms out to the sides and hold the grips on your controllers.';
+/** Large status under the ring (Derrick Dec 7 18:46): the instruction, then the result on the lock. */
+export const CALIBRATION_HOLD_COPY = 'Hold your arms out';
+export const CALIBRATION_DONE_COPY = 'Calibrated!';
 
 // Returning athletes skip the preshell (Derrick Dec 7 12:22, item 7). A guest's calibration is a flag in
 // this device's localStorage; a signed-in athlete's travels with their profile. The review has no account
@@ -51,8 +55,15 @@ function gripReader(menu) {
 export function mockCalibrationPanel(ctx, options = {}) {
   const { onRestart, onLock, ...panelOptions } = options;
   panelOptions.onLock = () => { onLock?.(); if (ctx.state) saveCalibration(ctx.state); };
-  panelOptions.subtitle ??= ctx.state?.input === 'vr' ? CALIBRATION_VR_COPY : undefined;
-  const calibration = calibrationPanel(ctx, panelOptions);
+  // Webcam calibration has no subtitle (Derrick Dec 7 18:46); '' stops the kit's default upper-body copy.
+  // VR keeps its grip instruction (CALIBRATION_VR_COPY).
+  panelOptions.subtitle ??= ctx.state?.input === 'vr' ? CALIBRATION_VR_COPY : '';
+  // The large status under the ring is host-owned; the kit's in-ring caption is off.
+  const calibration = calibrationPanel(ctx, { caption: false, ...panelOptions });
+  const status = calibrationStatus(ctx.kit, calibration.ring);
+  calibration.parts.push(status);
+  const setLocked = calibration.setLocked;
+  calibration.setLocked = (value) => { setLocked(value); if (status.alive && !status.removing && status.done !== Boolean(value)) status.set({ done: Boolean(value) }); };
   const menu = ctx.menu, vr = () => Boolean(menu?.xr?.active);
   const grips = menu ? gripReader(menu) : null;
   const autoStart = performance.now();
@@ -91,5 +102,15 @@ export function mockCalibrationPanel(ctx, options = {}) {
     calibration.setProgress(k);
     if (k >= 1) { lock(); holdStart = null; mustRelease = true; }
   }, 50);
-  return Object.assign(calibration, { gripsHeld: () => Boolean(vr() && grips?.both()) });
+  return Object.assign(calibration, { status, gripsHeld: () => Boolean(vr() && grips?.both()) });
+}
+
+/** H1 status line centred under the ring, inside the panel's 24px inner edge. */
+function calibrationStatus(kit, ring) {
+  const geo = liveOnboardingGeometry(), H1 = kit.metrics.H1;
+  const ringBottom = ring.y + ring.w / 2, panelBottom = geo.panelY + geo.panelH / 2 - 24;
+  const h = Math.round(H1 * 1.5), y = Math.min(ringBottom + 12 + h / 2, panelBottom - h / 2);
+  return kit.add({ kind: 'plate', noMat: true, name: 'calibration-status', x: 800, y, w: geo.w - 80, h, depth: 1.7, done: false,
+    draw: (g, W, H, it) => T(g, it.done ? CALIBRATION_DONE_COPY : CALIBRATION_HOLD_COPY, W / 2, H / 2 + H1 * 0.36,
+      { size: H1, align: 'center', color: palette.text, max: W }) });
 }

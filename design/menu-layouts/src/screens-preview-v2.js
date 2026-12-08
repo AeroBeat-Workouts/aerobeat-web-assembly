@@ -8,9 +8,10 @@ import { TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP, CENTRE as BAND_CENTRE, 
 import { state, cover, isPaid, signedIn, PLAYLISTS } from './data.js';
 import { gameplay } from './gameplay.js';
 import { homeV2State } from './screens-home-v2.js';
-import { SEARCH_CATALOG, searchV2State, searchV2Scroll } from './screens-search-v2.js';
+import { SEARCH_CATALOG, searchV2State, searchV2Scroll, rowsThatFit } from './screens-search-v2.js';
 import { playlistById, previewImg } from './screens.js';
 import { nextPlaylists } from './screens-next-home.js';
+import { DIFFICULTY_NAMES, difficultyName } from './difficulty.js';
 
 // The shared Home v2 panel band: the live centre between the bars (kit.layout.centre).
 let TOP = 198, BOTTOM = 848;
@@ -94,17 +95,26 @@ const plate = (kit, name, x, y, w, h, draw, onSelect, extra = {}) =>
   part(kit, name, x, y, w, h, draw, onSelect, { kind: 'plate', noMat: true, depth: 1.7, ...extra });
 // Panel-local y (0 = band top) to design y.
 const Y = local => TOP + local;
-// Shared scroll chevrons sit on one line at the foot of Modifiers and the playlist (75 tall,
-// 25 above them and 25 inside the panel padding).
+// Shared scroll chevrons sit on one line at the foot of Modifiers and the playlist (TARGET_MIN tall, TARGET_GAP
+// above them, inside the panel's inner padding). Lists fill the room above them with as many whole rows as fit
+// (Derrick Dec 7 18:46 rule 5); when every row fits down to the panel padding, the chevrons are hidden.
 const ARROW_DX = 55; let ARROW_Y;
 
 // ---- Left: Modifiers --------------------------------------------------------------------------
 // Width 420 on the wide band; 600 alone on narrow phones (same 24px coloured-inner padding).
-// Seven 88px rows, 25 apart: four fit the clipped viewport above the chevrons, so every visible
-// row is a whole live target. The chevrons page by a full view (rows 1–4, then 4–7) with the
+// Seven 88px rows, TARGET_GAP apart: as many as fit the clipped viewport above the chevrons (four on the 650 band), so
+// every visible row is a whole live target. The chevrons page by a full view (rows 1–4, then 4–7) with the
 // shared Search/preview tween, crop and edge fade.
-const MOD_VIEW = { top: 98, rowH: 88, gap: 25, visible: 4 };
-const MOD_PITCH = MOD_VIEW.rowH + MOD_VIEW.gap;
+// Row height stays the authored 88 (two lines inside the rounded outline); the gap is the live profile TARGET_GAP.
+let MOD_VIEW, MOD_PITCH;
+onTokens(() => { MOD_VIEW = { top: 98, rowH: 88, gap: TARGET_GAP }; MOD_PITCH = MOD_VIEW.rowH + MOD_VIEW.gap; });
+/** Whole rows that fit below band-local `top`: all n when they reach the panel's inner padding without the
+ * chevron line, otherwise as many as fit above the chevrons. */
+function fitRows(top, n, rowH, gap) {
+  const room = BOTTOM - INNER - Y(top), pitch = rowH + gap;
+  if (n * pitch - gap <= room + 0.5) return n;
+  return rowsThatFit(ARROW_Y - TARGET_MIN / 2 - TARGET_GAP - Y(top), pitch, gap);
+}
 function modifiersPanel(ctx, x, width = SIDE) {
   const { kit, menu } = ctx, { mover, motion } = searchV2Scroll;
   const m = previewModifiers(), webcam = state.input !== 'vr', inner = width - INNER * 2, locked = !isPaid();
@@ -123,7 +133,7 @@ function modifiersPanel(ctx, x, width = SIDE) {
   // Labels share one size (body where it fits) and stop 16px before the switch.
   const labelMax = inner - 20 - 52 - 20 - 16;
   const labelSize = sizeFor(measure(), rows.map(r => r[1]), labelMax, [BODY, 34, 30, 28, TEXT_MIN]);
-  const viewH = MOD_VIEW.visible * MOD_PITCH - MOD_VIEW.gap;
+  const VISIBLE = fitRows(MOD_VIEW.top, rows.length, MOD_VIEW.rowH, MOD_VIEW.gap), viewH = VISIBLE * MOD_PITCH - MOD_VIEW.gap;
   const viewport = { x: x - inner / 2, y: Y(MOD_VIEW.top), w: inner, h: viewH }, places = [];
   previewV2State.viewports.modifiers = viewport;
   const rowY = i => viewport.y + MOD_VIEW.rowH / 2 + i * MOD_PITCH;
@@ -146,12 +156,12 @@ function modifiersPanel(ctx, x, width = SIDE) {
     places.push(mover(menu, it, viewport));
     return it;
   });
-  const limit = () => Math.max(0, parts.length - MOD_VIEW.visible);
+  const limit = () => Math.max(0, parts.length - VISIBLE);
   const list = motion(menu, out[0], limit, () => {},
     (value, busy) => places.forEach((place, i) => place(x, rowY(i - value), busy)));
   // One press pages a whole view (clamped), so the last rows are one press away.
-  list.arrows = [homeV2Chevron(ctx, 'preview-modifiers-up', x - ARROW_DX, ARROW_Y, 'up', false, () => list.move(-MOD_VIEW.visible)),
-    homeV2Chevron(ctx, 'preview-modifiers-down', x + ARROW_DX, ARROW_Y, 'down', false, () => list.move(MOD_VIEW.visible))];
+  list.arrows = [homeV2Chevron(ctx, 'preview-modifiers-up', x - ARROW_DX, ARROW_Y, 'up', false, () => list.move(-VISIBLE)),
+    homeV2Chevron(ctx, 'preview-modifiers-down', x + ARROW_DX, ARROW_Y, 'down', false, () => list.move(VISIBLE))];
   out.push(...parts, ...list.arrows);
   list.reset(0);
   return out;
@@ -184,19 +194,21 @@ function workoutPanel({ kit }, x, p, views, width = CENTRE) {
       .forEach((line, i) => text(g, line, 0, 27 + i * 33, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W }));
   });
   const level = () => (o.difficulty !== 'auto' ? o.difficulty : null);
-  // Tap steps Automatic → Level 1…5 → Automatic, for every account (only modes/modifiers are Pro).
+  // Tap steps Automatic → Easy, Medium, Hard, Expert, Expert+ → Automatic, for every account (only modes/modifiers are Pro).
   const difficulty = plate(kit, 'preview-difficulty', x, Y(307), inner, 90, (g, W, H) => {
     rowBackground(g, W, H);
     const lv = level(), valueW = 116, dotsX = W - INNER - valueW - 4 * 26 - 11;
     const labelMax = dotsX - 11 - 16 - INNER;
     text(g, 'Difficulty', INNER, 44, { size: sizeFor(g, ['Difficulty'], labelMax, [BODY, 34, 30]), max: labelMax });
-    const sub = lv ? 'Fixed level' : choose(g, ['Automatic · follows your score', 'Automatic · your score', 'Automatic'], labelMax, TEXT_MIN);
+    const sub = lv ? 'Fixed' : choose(g, ['Automatic · follows your score', 'Automatic · your score', 'Automatic'], labelMax, TEXT_MIN);
     text(g, sub, INNER, 76, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: labelMax });
     for (let k = 0; k < 5; k++) {
       g.beginPath(); g.arc(dotsX + k * 26, H / 2, 9, 0, Math.PI * 2);
       if (lv && k < lv) { g.fillStyle = palette.highlight; g.fill(); } else { g.strokeStyle = palette.disabled; g.lineWidth = strokeWidth(2); g.stroke(); }
     }
-    text(g, lv ? `Level ${lv}` : 'Auto', W - INNER, H / 2 + 11, { size: 30, align: 'right', max: valueW });
+    // One value size for every name so Expert+ never ellipsises (Derrick Dec 7 18:46: names, not Level #).
+    const valueSize = sizeFor(g, ['Auto', ...DIFFICULTY_NAMES], valueW, [30, 28, TEXT_MIN]);
+    text(g, lv ? difficultyName(lv) : 'Auto', W - INNER, H / 2 + valueSize * 0.36, { size: valueSize, align: 'right', max: valueW });
   }, () => { o.difficulty = o.difficulty === 'auto' ? 1 : o.difficulty >= 5 ? 'auto' : o.difficulty + 1; difficulty.redraw(); });
   // The playlist theme in colour when on, grey when off. Guests/free: always ON and locked (kit crown,
   // Premium tip on press); Premium toggles it (Derrick 09:04).
@@ -235,9 +247,9 @@ function workoutPanel({ kit }, x, p, views, width = CENTRE) {
 
 // ---- Right: the playlist (Search detail style) ------------------------------------------------
 // Width 420 on the wide band; 600 alone on narrow phones. Title + bookmark, the length line,
-// cover beside the Workout CTA, then three 75px song rows that scroll by one row.
+// cover beside the Workout CTA, then TARGET_MIN song rows (as many as fit) that scroll by one row.
 let SONG_VIEW, SONG_PITCH;
-onTokens(() => { ARROW_Y = Y(587.5); SONG_VIEW = { top: 248, rowH: TARGET_MIN, gap: TARGET_GAP, visible: 3 }; SONG_PITCH = SONG_VIEW.rowH + SONG_VIEW.gap; });
+onTokens(() => { ARROW_Y = BOTTOM - INNER - TARGET_MIN / 2; SONG_VIEW = { top: 248, rowH: TARGET_MIN, gap: TARGET_GAP }; SONG_PITCH = SONG_VIEW.rowH + SONG_VIEW.gap; });
 function playlistPanel(ctx, x, p, views, width = SIDE) {
   const { kit, menu, nav, params } = ctx, inner = width - INNER * 2, left = x - inner / 2, { mover, motion } = searchV2Scroll;
   const songs = p.songs, n = songs.length;
@@ -267,11 +279,12 @@ function playlistPanel(ctx, x, p, views, width = SIDE) {
     T(g, 'Workout', W / 2, H / 2 + BODY * 0.36, { size: BODY, color: palette.ctaText, align: 'center', max: W - 40 });
   }, () => { gameplay.start(p, effectiveMode()); nav.go('play', { id: p.id }); }, { depth: 1.69, disabled: !n });
   const out = [owner, bookmark, cta];
-  const viewport = { x: left, y: Y(SONG_VIEW.top), w: inner, h: SONG_VIEW.visible * SONG_PITCH - SONG_VIEW.gap };
+  const VISIBLE = fitRows(SONG_VIEW.top, n, SONG_VIEW.rowH, SONG_VIEW.gap);
+  const viewport = { x: left, y: Y(SONG_VIEW.top), w: inner, h: VISIBLE * SONG_PITCH - SONG_VIEW.gap };
   previewV2State.viewports.songs = viewport;
   const rows = [], places = [];
   const rowY = i => viewport.y + SONG_VIEW.rowH / 2 + i * SONG_PITCH;
-  const list = motion(menu, owner, () => Math.max(0, n - SONG_VIEW.visible), () => {},
+  const list = motion(menu, owner, () => Math.max(0, n - VISIBLE), () => {},
     (value, busy) => places.forEach((place, i) => place(x, rowY(i - value), busy)));
   songs.forEach((s, i) => {
     const row = plate(kit, `preview-song-${i}`, x, rowY(i), inner, SONG_VIEW.rowH, (g, W) => {

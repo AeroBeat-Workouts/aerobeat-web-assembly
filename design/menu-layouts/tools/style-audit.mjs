@@ -62,6 +62,53 @@ export function auditLive(page) {
   }, [SKIP.source, KIT_OWNED.source]);
 }
 export const auditClean = a => a.items > 0 && !a.legacy.length && !a.dom.length;
+
+// ---- Kit render policy (Derrick Dec 7 18:53: every mesh, every state) -----------------------------
+// Reference: .review/flicker/check.mjs. Walks every kit item (live, hidden and fading out) and every render
+// meshInstance under its root. Material/layer policy applies to every mesh, hidden or not (kit owner review Dec 8):
+// on kit.uiLayer only; depthWrite false; depthBias/slopeDepthBias 0; depthTest true unless the part is overlay/corner (kit modals, tooltips and the Premium tip set overlay); blended
+// (transparent). Only drawn meshes (item not hidden, entity enabled in hierarchy) enter the drawOrder-uniqueness and
+// parent-before-child checks.
+export function meshWalk(page) { return page.evaluate(WALK); }
+/** In-page walker (also run inside one evaluate with a fault injected, for the e2e negative control). */
+export function WALK() {
+  {
+    const ml = window.__ml, kit = ml.kit, ui = kit.uiLayer, scene = ml.menu.app.scene;
+    const name = id => scene.layers.getLayerById(id)?.name ?? String(id);
+    const items = [...kit.items], bad = [], orders = new Map();
+    const meshesOf = i => i.root.find(e => e.render).flatMap(e => e.render.meshInstances.map(mi => ({ e, mi })));
+    const span = new Map();
+    for (const i of items) {
+      const key = i.key ?? i.id, overlay = Boolean(i.overlay || i.corner), why = new Set();
+      let lo = Infinity, hi = -Infinity;
+      for (const { e, mi } of meshesOf(i)) {
+        const m = mi.material, layers = e.render.layers;
+        if (layers.length !== 1 || layers[0] !== ui.id) why.add(`layer ${layers.map(name).join('+')}`);
+        if (m.depthWrite) why.add('depthWrite');
+        if (m.depthBias || m.slopeDepthBias) why.add(`depthBias ${m.depthBias}/${m.slopeDepthBias}`);
+        if (m.depthTest === overlay) why.add(`depthTest ${m.depthTest}${overlay ? ' on overlay' : ''}`);
+        if (!m.transparent) why.add('opaque');
+        if (i.hidden || !(e.enabled && e.render.enabled)) continue; // drawOrder checks: drawn meshes only
+        (orders.get(mi.drawOrder) ?? orders.set(mi.drawOrder, []).get(mi.drawOrder)).push(key);
+        lo = Math.min(lo, mi.drawOrder); hi = Math.max(hi, mi.drawOrder);
+      }
+      if (why.size) bad.push({ key, why: [...why].join(', ') });
+      span.set(i, [lo, hi]);
+    }
+    const dup = [...orders].filter(([, keys]) => keys.length > 1).map(([order, keys]) => ({ order, keys: [...new Set(keys)] }));
+    const parent = [];
+    for (const i of items) {
+      const p = i.renderParent; if (!p || !span.has(p)) continue;
+      const [clo] = span.get(i), [, phi] = span.get(p);
+      if (Number.isFinite(clo) && Number.isFinite(phi) && clo <= phi) parent.push({ child: i.key ?? i.id, parent: p.key ?? p.id, parentMax: phi, childMin: clo });
+    }
+    const meshes = items.reduce((n, i) => n + meshesOf(i).length, 0);
+    return { screen: window.__screen, items: items.length, meshes, hidden: items.filter(i => i.hidden).length, removing: items.filter(i => i.removing).length,
+      overlays: items.filter(i => i.overlay || i.corner).map(i => i.key ?? i.id), policy: bad, duplicates: dup, parentOrder: parent };
+  }
+}
+export const meshClean = w => w.meshes > 0 && !w.policy.length && !w.duplicates.length && !w.parentOrder.length;
+export const meshSummary = w => JSON.stringify({ policy: w.policy.slice(0, 6).map(v => `${v.key}: ${v.why}`), dup: w.duplicates.slice(0, 4), parent: w.parentOrder.slice(0, 4), n: [w.policy.length, w.duplicates.length, w.parentOrder.length] });
 export const auditSummary = a => JSON.stringify({ legacy: a.legacy.slice(0, 8).map(l => `${l.key}:${l.why}`), dom: a.dom, n: a.legacy.length });
 
 // ---- Reachable-state crawl ---------------------------------------------------------------------
@@ -114,9 +161,9 @@ export async function crawl(page, { depth = 3, max = 900, perScreen = 4, roots =
     const e = await edges(page);
     if (seen.has(e.sig)) continue;
     seen.add(e.sig); n++;
-    const audit = await auditLive(page);
-    if (process.env.AUDIT_VERBOSE) console.log(`${n} ${e.screen} ${node.fixture} > ${node.path.join(' > ')} ${audit.legacy.length ? 'LEGACY ' + audit.legacy.length : ''}`);
-    await onState?.({ ...node, screen: e.screen }, audit);
+    const audit = await auditLive(page), mesh = await meshWalk(page);
+    if (process.env.AUDIT_VERBOSE) console.log(`${n} ${e.screen} ${node.fixture} > ${node.path.join(' > ')} ${audit.legacy.length ? 'LEGACY ' + audit.legacy.length : ''}${meshClean(mesh) ? '' : ' MESH ' + meshSummary(mesh)}`);
+    await onState?.({ ...node, screen: e.screen }, audit, mesh);
     if (node.path.length >= depth || ['play'].includes(e.screen)) continue;
     // Bound breadth: each screen is expanded from at most perScreen distinct states.
     // Fixture roots always expand; otherwise each screen area (screen + Home/Create/Recordings tab) at most perScreen times.
@@ -140,7 +187,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const { server, url } = await serve();
   const browser = await pw.chromium.launch({ args: GPU_ARGS });
   const offenders = new Map(), screens = new Map();
-  let bad = 0;
+  let bad = 0, meshBad = 0;
   try {
     const page = await (await browser.newContext({ viewport: { width: 1600, height: 1000 } })).newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -149,8 +196,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     await page.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
     const roots = opt('--roots')?.split(',');
     const r = await crawl(page, { depth: Number(opt('--depth') ?? 3), perScreen: Number(opt('--per-screen') ?? 4), max: Number(opt('--max') ?? 900), ...(roots ? { roots } : {}),
-      onState: (s, a) => {
+      onState: (s, a, w) => {
         screens.set(s.screen, (screens.get(s.screen) ?? 0) + 1);
+        if (!meshClean(w)) { meshBad++; if (meshBad <= 20) console.log(`MESH ${s.screen} (${s.fixture} > ${s.path.join(' > ')}) ${meshSummary(w)}`); }
         if (auditClean(a)) return;
         bad++;
         const o = offenders.get(s.screen) ?? { keys: new Map(), dom: new Set(), via: `${s.fixture} > ${s.path.join(' > ')}` };
@@ -167,6 +215,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (opt('--json')) (await import('node:fs')).writeFileSync(opt('--json'), JSON.stringify({ screens: Object.fromEntries(screens), offenders: out }, null, 1));
     if (errors.length) console.log('page errors', [...new Set(errors)].slice(0, 8));
     console.log(bad ? `${offenders.size} screens with legacy renderers` : 'clean: no legacy renderers');
+    console.log(meshBad ? `${meshBad} states break the kit render policy` : `render policy clean on all ${r.states} states`);
+    bad += meshBad;
   } finally { await browser.close(); server.close(); }
   process.exit(bad ? 1 : 0);
 }

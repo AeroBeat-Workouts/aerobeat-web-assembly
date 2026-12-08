@@ -101,7 +101,8 @@ function summaryPanel(ctx, x, w, views) {
       fit(g, RATING[rating], left, y + 27, TEXT_MIN, room, { weight: 400, color: rating === 'good' ? palette.highlight : palette.mutedText });
     });
   });
-  const watch = attach(menu, btn(kit, 'rec-watch', x, rowCentre(BODY_TOP, 3), inner, TARGET_MIN, 'Watch recording', () => {
+  // At the panel's inner bottom: row 3 ran over the third feedback line and the stage (overlap check, Dec 7).
+  const watch = attach(menu, btn(kit, 'rec-watch', x, BODY_TOP + H - SIZE.inner - TARGET_MIN / 2, inner, TARGET_MIN, 'Watch recording', () => {
     Object.assign(s, { tab: 'playback', playing: false, t: 0 }); nav.refresh();
   }, { primary: true, icon: 'play' }), { hidden: () => !current() });
   views.summary = [owner, watch];

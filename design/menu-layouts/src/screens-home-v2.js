@@ -7,7 +7,7 @@ import { nextPlaylists } from './screens-next-home.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
 import { buildComingSoon } from './coming-soon.js';
 import { demoAction } from './demo-picker.js';
-import { buildSearchV2 } from './screens-search-v2.js';
+import { buildSearchV2, fitArrows, rowsThatFit, trackMover } from './screens-search-v2.js';
 
 // All state here is review-local. No friend, ranking, goal or reaction service is called.
 const uploaderIcon = new Image();
@@ -73,8 +73,9 @@ const scrollMotions = new Set(), scrollParts = new Set();
 /** True while any Home v2 row/feed tween runs (e2e waits on it before the next click). */
 export const homeScrollBusy = () => [...scrollMotions].some(m => m.busy);
 // it.scrollViewports: the live clip windows, for the e2e scroll probes (they read the real viewport, not constants).
-const movingPart = (ctx, it, viewports) => { it.scrollViewports = Array.isArray(viewports) ? viewports : [viewports]; return kitMovingPart(ctx, it, viewports, scrollParts); };
-const scrollMotion = (menu, initial, limit, commit, apply) => kitScrollMotion(menu, initial, limit, commit, apply, scrollMotions);
+const movingPart = (ctx, it, viewports) => trackMover(it, kitMovingPart(ctx, it, viewports, scrollParts), viewports);
+// fitArrows (rule 5): chevrons are hidden whenever the list's items all fit.
+const scrollMotion = (menu, initial, limit, commit, apply) => fitArrows(menu, kitScrollMotion(menu, initial, limit, commit, apply, scrollMotions));
 // Arrow planes also stay on their clip coordinates (no hover lift outside the panel band).
 function chevron(ctx, ...args) { const it = kitChevron(ctx, ...args); scrollParts.add(it); return it; }
 function enter(nav, panel = 'home') { homeV2State.panel = panel; nav.go('home-v2', { panel }); }
@@ -162,7 +163,11 @@ function workouts(ctx, narrow = false, library = false) {
   const two = homeV2State.view === 'two-rows';
   const { arrowX, count, cardW, cardH, rowStep, step, firstLeft, viewW } = workoutGeometry(narrow, two);
   const slots = [], rowParts = [[], [], []], motions = [];
-  const viewports = Array.from({ length: two ? 2 : 3 }, (_, s) => ({ x: firstLeft, y: 270 + dy + s * rowStep, w: viewW, h: cardH }));
+  // Two-row view: as many of the three rows as fit the live band (rule 5); all three on a tall band, which then
+  // needs no up/down chevrons (fitArrows hides them).
+  const floor = BAND_TOP + BAND_H - INNER, cardBottom = s => 270 + dy + s * rowStep + cardH;
+  const shown = !two || cardBottom(2) <= floor ? 3 : Math.max(1, [0, 1, 2].filter(s => cardBottom(s) + TARGET_GAP + TARGET_MIN + 3 <= floor).length);
+  const viewports = Array.from({ length: shown }, (_, s) => ({ x: firstLeft, y: 270 + dy + s * rowStep, w: viewW, h: cardH }));
   let vertical = null;
   const updateSlots = () => {
     slots.forEach(({ title, arrows }, slot) => {
@@ -174,7 +179,7 @@ function workouts(ctx, narrow = false, library = false) {
       });
     });
     vertical?.arrows.forEach((it, i) => {
-      const disabled = vertical.busy || motions.some(m => m.busy) || (i === 0 ? vertical.target === 0 : vertical.target === 1);
+      const disabled = vertical.busy || motions.some(m => m.busy) || (i === 0 ? vertical.target === 0 : vertical.target >= vertical.limit());
       if (disableTarget(menu, it, disabled)) it.redraw();
     });
   };
@@ -208,6 +213,7 @@ function workouts(ctx, narrow = false, library = false) {
             if (yes) { g.beginPath(); g.moveTo(cx - 6, cy); g.lineTo(cx - 1.5, cy + 5); g.lineTo(cx + 7, cy - 6); g.stroke(); } }
           g.restore();
         }, onSelect: () => nav.go('home-v2-preview', { id: p.id, from: 'home-v2', fromParams: { panel: library ? 'library' : 'home' } }) });
+      it.scrollList = 0; // card grid: horizontal per-row lists plus the vertical row list (e2e checks it separately)
       out.push(it); rowParts[r].push({ absolute, place: movingPart(ctx, it, viewports) });
     }
   }
@@ -223,10 +229,11 @@ function workouts(ctx, narrow = false, library = false) {
     slots.push({ title, arrows }); out.push(title, ...arrows);
   });
   if (two) {
-    vertical = scrollMotion(menu, homeV2State.firstRow, 1, n => { homeV2State.firstRow = n; }, () => { for (let r = 0; r < 3; r++) renderRow(r); updateSlots(); });
+    homeV2State.firstRow = Math.min(homeV2State.firstRow, 3 - shown);
+    vertical = scrollMotion(menu, homeV2State.firstRow, 3 - shown, n => { homeV2State.firstRow = n; }, () => { for (let r = 0; r < 3; r++) renderRow(r); updateSlots(); });
     workoutRowMotion = vertical;
-    // Below the second visible row, TARGET_GAP apart and clear of its cards.
-    const y = 270 + dy + rowStep + cardH + TARGET_GAP + TARGET_MIN / 2 + 3;
+    // Below the last visible row, TARGET_GAP apart and clear of its cards.
+    const y = 270 + dy + (shown - 1) * rowStep + cardH + TARGET_GAP + TARGET_MIN / 2 + 3;
     vertical.arrows = [chevron(ctx, 'v2-rows-up', 800 - 50, y, 'up', false, () => { if (!motions.some(m => m.busy)) vertical.move(-1); }),
       chevron(ctx, 'v2-rows-down', 800 + 50, y, 'down', false, () => { if (!motions.some(m => m.busy)) vertical.move(1); })];
     out.push(...vertical.arrows); vertical.paint();
@@ -236,11 +243,27 @@ function workouts(ctx, narrow = false, library = false) {
 // Community scroll windows (also used by tools/shots.mjs): x = panel x - rowW/2, width rowW.
 export const COMMUNITY_VIEW = { friends: { top: 316, h: 358 }, activity: { top: 312, h: 420 }, arrowsY: 796 };
 /** The live clip windows for the current build (authored windows shifted onto the live band). */
-export const communityView = () => ({ friends: { top: COMMUNITY_VIEW.friends.top + dy, h: COMMUNITY_VIEW.friends.h }, activity: { top: COMMUNITY_VIEW.activity.top + dy, h: COMMUNITY_VIEW.activity.h }, arrowsY: COMMUNITY_VIEW.arrowsY + dy });
+// Rule 5 (Derrick Dec 7 18:46): the lists fill the panel down to the chevrons (as many whole rows as fit); when
+// every item fits without them, the chevrons hide and the window runs to the panel's inner padding.
+// count: items in the list; rowH/pitch: one item and its step. Wide Activity keeps its authored 420 entry.
+export const communityView = ({ friends: nf = 5, activity: na = 5, narrow = false } = {}) => {
+  const bottom = BAND_TOP + BAND_H, arrowsY = bottom - (848 - COMMUNITY_VIEW.arrowsY);
+  const list = (top, n, rowH, pitch) => {
+    const all = n * pitch - (pitch - rowH);
+    if (all <= bottom - INNER - top + 0.5) return { top, h: Math.max(rowH, all), visible: n, scroll: false };
+    const visible = rowsThatFit(arrowsY - TARGET_MIN / 2 - TARGET_GAP - top, pitch, pitch - rowH);
+    return { top, h: visible * pitch - (pitch - rowH), visible, scroll: true };
+  };
+  const wideEntry = COMMUNITY_VIEW.activity.h;
+  return { friends: list(COMMUNITY_VIEW.friends.top + dy, nf, 114, 122),
+    activity: narrow ? list(COMMUNITY_VIEW.activity.top + dy, na, 206, 214) : list(COMMUNITY_VIEW.activity.top + dy, na, wideEntry, wideEntry + 14),
+    arrowsY };
+};
 function community(ctx, x = 1380, W = 360) {
   const { kit, nav } = ctx, rowW = W - INNER * 2, wide = rowW < 400;
   const out = [part(kit, 'v2-community', x, bandMid(), W, BAND_H)];
-  const view = communityView();
+  const friendsN = homeV2State.friends === 'empty' ? 0 : people.length;
+  const view = communityView({ friends: friendsN, activity: activity.length, narrow: !wide });
   const tabW = (rowW - TARGET_GAP) / 2;
   for (const [i, tab] of ['friends', 'activity'].entries()) {
     const label = tab === 'friends' ? 'Friends' : 'Activity', on = homeV2State.community === tab;
@@ -256,7 +279,7 @@ function community(ctx, x = 1380, W = 360) {
       wrapped(g, 'Add friends to get started.', PW / 2, wide ? 180 : 150, PW - 20, 30, { color: palette.mutedText, weight: 400 });
     }, undefined, { kind: 'plate', noMat: true, depth: 1.75 }));
     // Three 114-tall rows: name + status keep 24px inside the row background; JOIN targets 47px apart.
-    const rowH = 114, pitch = 122, { top, h } = view.friends, visible = 3, joinW = 84;
+    const rowH = 114, pitch = 122, { top, h, visible } = view.friends, joinW = 84;
     const limit = Math.max(0, friends.length - visible);
     homeV2State.friendsOffset = Math.max(0, Math.min(limit, homeV2State.friendsOffset));
     const offset = homeV2State.friendsOffset, moving = [];
@@ -293,8 +316,8 @@ function community(ctx, x = 1380, W = 360) {
   } else {
     // Wide (312 rows): one entry fills the window (art top-right, lead/title full width, reactions
     // at the foot). Narrow (552 rows): art left of the copy, two entries per page.
-    const { top, h } = view.activity;
-    const entryH = wide ? h : 206, pitch = wide ? h + 14 : 214, visible = wide ? 1 : 2;
+    const { top, h, visible } = view.activity;
+    const entryH = wide ? COMMUNITY_VIEW.activity.h : 206, pitch = entryH + (wide ? 14 : 8);
     const limit = Math.max(0, activity.length - visible);
     homeV2State.activityOffset = Math.max(0, Math.min(limit, homeV2State.activityOffset));
     const offset = homeV2State.activityOffset, moving = [];
@@ -368,7 +391,9 @@ const settingsProviders = new Set();
 export function registerSettingsEntries(provider) { settingsProviders.add(provider); return () => settingsProviders.delete(provider); }
 function settings(ctx, narrow) {
   const { kit, nav, menu } = ctx;
-  const width = narrow ? 600 : 760, inner = width - INNER * 2, cols = narrow ? 1 : 2;
+  // The page spans the live centre width (kit.layout.centre: 760 flat, the wider centre in VR); columns of at least
+  // 360 so wide VR pages use three columns instead of stretching two.
+  const width = narrow ? 600 : CENTRE.w, inner = width - INNER * 2, cols = narrow ? 1 : Math.max(2, Math.floor((inner + TARGET_GAP) / (360 + TARGET_GAP)));
   const headY = BAND_TOP + INNER + TARGET_MIN / 2;
   const out = [part(kit, 'v2-settings', 800, bandMid(), width, BAND_H, (g) => text(g, 'Settings', INNER, headY - BAND_TOP + 16, { size: H2 }))];
   const open = route => { homeV2State.panel = 'settings'; nav.go(route, { from: 'home-v2', fromParams: { panel: 'settings' } }); };
@@ -477,7 +502,7 @@ function build(ctx) {
   else if (panel === 'library') out.push(...workouts(ctx, narrow, true));
   else if (panel === 'settings') out.push(...settings(ctx, narrow));
   else if (panel === 'search') out.push(...buildSearchV2(ctx, narrow));
-  else out.push(...buildComingSoon({ ...ctx, title: 'Lobby', name: `v2-${panel}`, x: 800, y: bandMid(), w: narrow ? 600 : 760, h: BAND_H, showBack: false, from: 'home-v2' }));
+  else out.push(...buildComingSoon({ ...ctx, title: 'Lobby', name: `v2-${panel}`, x: 800, y: bandMid(), w: narrow ? 600 : CENTRE.w, h: BAND_H, showBack: false, from: 'home-v2' }));
   out.push(...bars.filter(it => it.key?.startsWith('v2-nav-')));
   return out;
 }

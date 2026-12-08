@@ -1,6 +1,7 @@
 // VR legibility lint + continuous-framing sweep for the Home v2 review (Derrick/C4 Dec 6 00:30–00:47).
 // Used by e2e.mjs (--home-v2-only) and runnable alone for fast layout iteration:
-//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/legibility.mjs [--screens a,b] [--viewports 390x844,1600x1000] [--lint-only|--frame-only] [--shot DIR]
+//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/legibility.mjs [--screens a,b] [--viewports 390x844,1600x1000|sweep] [--lint-only|--frame-only|--overlap-only] [--vr] [--shot DIR]
+// Every run also applies the text/icon/plate overlap check (tools/overlap.mjs); --vr repeats it in IWER VR.
 // Lint (design px on the 1600×1000 / 40° frame): every drawn text >= TEXT_MIN, every live selectable
 // target >= TARGET_MIN in both axes, and >= TARGET_GAP between adjacent targets. Text sizes come from
 // the real canvas fillText font × its transform × the part's world scale, recorded by an init hook.
@@ -302,11 +303,14 @@ export async function showFixture(page, name) {
 
 // ---- Standalone runner -------------------------------------------------------------------------
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const { serve, pw, GPU_ARGS } = await import('../../components/serve.mjs');
+  const { serve, pw, GPU_ARGS, iwerPath } = await import('../../components/serve.mjs');
+  const { installOverlapHooks, overlap, overlapClean, overlapSummary } = await import('./overlap.mjs');
   const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
   const screens = opt('--screens')?.split(',') ?? LINT_SCREENS;
   const lintOff = n => STYLE_ONLY.has(n);
-  const viewports = opt('--viewports')?.split(',').map(v => { const [width, height] = v.split('x').map(Number); return { width, height }; }) ?? [{ width: 1600, height: 1000 }, { width: 390, height: 844 }];
+  const ovOnly = argv.includes('--overlap-only');
+  const viewports = opt('--viewports') === 'sweep' ? SWEEP_VIEWPORTS : opt('--viewports')?.split(',').map(v => { const [width, height] = v.split('x').map(Number); return { width, height }; }) ?? [{ width: 1600, height: 1000 }, { width: 390, height: 844 }];
+  const ovLine = o => o.allowed.length ? ` allowed ${o.allowed.length}` : '';
   if (opt('--shot')) (await import('node:fs')).mkdirSync(opt('--shot'), { recursive: true });
   const { server, url } = await serve();
   const browser = await pw.chromium.launch({ args: GPU_ARGS });
@@ -315,19 +319,51 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const context = await browser.newContext({ viewport: viewports[0] });
     const page = await context.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
-    await installLegibilityHooks(page);
+    await installLegibilityHooks(page); await installOverlapHooks(page);
     await page.goto(url.replace('/components/', '/menu-layouts/') + '?review=home-v2&screen=home-v2&e2e=1');
     await page.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
     for (const vp of viewports) {
       await page.setViewportSize(vp); await page.waitForTimeout(300);
       for (const s of screens) {
         await showFixture(page, s); await page.waitForTimeout(80);
-        const l = await lint(page), f = await frame(page);
-        const okL = argv.includes('--frame-only') || lintOff(s) || lintClean(l), okF = argv.includes('--lint-only') || frameClean(f);
-        if (!okL || !okF) bad++;
-        if (opt('--shot')) { await page.waitForTimeout(700); await page.screenshot({ path: `${opt('--shot')}/${s}-${vp.width}x${vp.height}.png` }); }
-        console.log(`${okL && okF ? 'ok  ' : 'FAIL'} ${vp.width}x${vp.height} ${s} (${l.screen})${okL ? '' : ' lint ' + lintSummary(l)}${okF ? '' : ' frame ' + JSON.stringify({ outside: f.outside.slice(0, 4), overlaps: f.overlaps, widest: f.widest, half: f.half })}`);
+        const l = await lint(page), f = await frame(page), o = await overlap(page);
+        const okL = ovOnly || argv.includes('--frame-only') || lintOff(s) || lintClean(l), okF = ovOnly || argv.includes('--lint-only') || frameClean(f), okO = overlapClean(o);
+        if (!okL || !okF || !okO) bad++;
+        if (opt('--shot')) { await page.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }).catch(() => {}); await page.waitForTimeout(900); await page.screenshot({ path: `${opt('--shot')}/${s}-${vp.width}x${vp.height}.png` }); }
+        console.log(`${okL && okF && okO ? 'ok  ' : 'FAIL'} ${vp.width}x${vp.height} ${s} (${l.screen})${okL ? '' : ' lint ' + lintSummary(l)}${okF ? '' : ' frame ' + JSON.stringify({ outside: f.outside.slice(0, 4), overlaps: f.overlaps, widest: f.widest, half: f.half })}${okO ? '' : ' overlap ' + overlapSummary(o)}${ovLine(o)}`);
+        if (!okO && argv.includes('--verbose')) console.log('     ', JSON.stringify(o.findings));
       }
+    }
+    await context.close();
+    // IWER VR (Quest 3): enter through the native Home mode utility, then the same fixtures in the world frame.
+    if (argv.includes('--vr')) {
+      const xc = await browser.newContext({ viewport: { width: 1280, height: 800 } }), xp = await xc.newPage();
+      xp.on('pageerror', e => errors.push(`vr: ${e.message}`));
+      await installLegibilityHooks(xp); await installOverlapHooks(xp);
+      await xp.addInitScript({ content: (await import('node:fs')).readFileSync(iwerPath, 'utf8') + `;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
+      await xp.goto(url.replace('/components/', '/menu-layouts/') + '?review=home-v2&screen=home-v2&e2e=1');
+      await xp.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
+      await showFixture(xp, 'home'); await xp.evaluate(() => { window.__ml.state.input = 'vr'; window.__ml.nav.refresh(); });
+      await xp.waitForFunction(() => window.__ml.menu.xr.available, null, { timeout: 15000 }).catch(() => {});
+      let entered = false;
+      for (let attempt = 0; attempt < 3 && !entered; attempt++) {
+        await xp.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }).catch(() => {}); await xp.waitForTimeout(400);
+        const t = await xp.evaluate(() => { const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === 'v2-utility-mode'); const r = it && window.__ml.menu.hands.targetsOnScreen()[it.id]; return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }; });
+        if (t) { await xp.mouse.click(t.x, t.y); await xp.mouse.move(-10, -10); }
+        entered = await xp.waitForFunction(() => window.__ml.menu.xr.active, null, { timeout: 8000 }).then(() => true).catch(() => false);
+      }
+      // Same head pitch as shots.mjs VR captures (6° down), so the panels sit in the screenshot frame.
+      if (entered) await xp.evaluate(() => { const p = -6 * Math.PI / 360; window.__xrDevice.quaternion.set(Math.sin(p), 0, 0, Math.cos(p)); });
+      if (!entered) { bad++; console.log('FAIL vr: IWER session did not start'); }
+      else for (const s of screens.filter(n => !/^(ob-camera|ob-framing|ob-vr|ob-choice)$/.test(n))) {
+        await showFixture(xp, s); await xp.waitForTimeout(80);
+        const o = await overlap(xp), okO = overlapClean(o);
+        if (!okO) bad++;
+        if (opt('--shot')) { await xp.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }).catch(() => {}); await xp.waitForTimeout(900); for (let k = 0; k < 30; k++) { if ((await xp.screenshot({ path: `${opt('--shot')}/${s}-vr.png` })).length > 30000) break; await xp.waitForTimeout(80); } }
+        console.log(`${okO ? 'ok  ' : 'FAIL'} vr ${s} (${o.screen})${okO ? '' : ' overlap ' + overlapSummary(o)}${ovLine(o)}`);
+        if (!okO && argv.includes('--verbose')) console.log('     ', JSON.stringify(o.findings));
+      }
+      await xc.close();
     }
     if (errors.length) { bad++; console.log('page errors', errors.slice(0, 5)); }
   } finally { await browser.close(); server.close(); }

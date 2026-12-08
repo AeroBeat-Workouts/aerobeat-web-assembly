@@ -417,6 +417,25 @@ SHOTS.push(
   ['home-v2-u13-pending-check', 'u13-pending', {}, { account: 'guest', input: 'webcam', calibrated: true }, u13Fixture('pending', 'child', 'u13-pending')],
   ['home-v2-nav-seven', 'home-v2', {}, { account: 'free' }, v2Fixture({ navOption: 'a' })],
 );
+// Append-only Derrick Dec 7 18:46: live-camera framing (Chromium's fake camera stands in for a webcam), Pause >
+// Recalibrate with the large "Hold your arms out" status, and the Preview's named difficulty (Expert+).
+SHOTS.push(
+  ['home-v2-camera-framing', 'setup-webcam', { step: 'framing' }, { ...firstRunChoice, input: 'webcam' }],
+  ['home-v2-pause-calibration', 'pause-calibration', {}, { account: 'premium', input: 'webcam', calibrated: true }, "window.__mlStart('daily', true); window.__ml.nav.go('pause-calibration', {}, {});"],
+  ['home-v2-preview-expert-plus-vr', 'home-v2-preview', previewParams, { ...previewState('vr', 'flow'), prefs: { ...previewState('vr', 'flow').prefs, options: { ...previewState('vr', 'flow').prefs.options, difficulty: 5 } } }],
+);
+// Append-only layout rules (Derrick Dec 7 18:46: live resize, panels between the bars, lists that fill their
+// panel and hide chevrons when everything fits): Home, Search, Preview and Settings at 1280x800 and 390x844
+// (2560x1080 and VR reuse the sizes above: home-v2-*-2560x1080, and the flat+VR home-v2-nav-seven, -search-genre,
+// -preview-default and -settings states).
+for (const [width, height] of [[1280, 800], [390, 844]]) SHOTS.push(
+  [`home-v2-layout-home-${width}x${height}`, 'home-v2', {}, { account: 'free' }, v2Fixture(), { width, height }],
+  [`home-v2-layout-search-${width}x${height}`, 'home-v2', { panel: 'search' }, { account: 'free' }, searchFixture({ narrowTab: 'results' }), { width, height }],
+  [`home-v2-layout-preview-${width}x${height}`, 'home-v2-preview', previewParams, previewState('vr', 'flow'),
+    `window.__ml.previewV2State.narrowTab = 'modifiers'; window.__ml.nav.go('home-v2-preview', ${JSON.stringify(previewParams)});`, { width, height }],
+  [`home-v2-layout-settings-${width}x${height}`, 'home-v2', {}, { account: 'free' }, v2Fixture({ panel: 'settings' }), { width, height }],
+);
+SHOTS.push(['home-v2-layout-settings-2560x1080', 'home-v2', {}, { account: 'free' }, v2Fixture({ panel: 'settings' }), { width: 2560, height: 1080 }]);
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !RETIRED.test(l) && (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
@@ -439,7 +458,8 @@ if (newFirst) SHOTS.sort((a, b) => Number(ALL.indexOf(a[0]) < 72) - Number(ALL.i
 
 const browser = process.env.BROWSER_WS
   ? await pw.chromium.connect(process.env.BROWSER_WS)
-  : await pw.chromium.launch({ args: GPU_ARGS });
+  // Chromium's fake camera (a moving test pattern) gives the framing picture a real MediaStream.
+  : await pw.chromium.launch({ args: [...GPU_ARGS, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 let activeContext = null;
 const errors = [];
 async function open(xr) {
@@ -484,7 +504,7 @@ async function show(page, [label, screen, params, patch, js]) {
     const ml = window.__ml;
     // Standalone menu captures must finish the preceding workout fixture through its
     // real Results screen. Generic nav alone does not retire the mock highway.
-    const runScreens = ['play', 'pause', 'between', 'confirm'];
+    const runScreens = ['play', 'pause', 'pause-calibration', 'between', 'confirm'];
     if (runScreens.includes(ml.nav.current) && !runScreens.includes(screen) && screen !== 'results')
       ml.nav.go('results', { played: 0, quit: true });
     // Colours default to Dark; light-* states select Light through the same Demo hook.
@@ -769,7 +789,7 @@ for (const xr of [false, true]) {
           && (search ? ml.searchV2State.narrowTab === 'results' && has('search-result-0') : ml.previewV2State.narrowTab === 'workout' && has('preview-mode-flow'));
       }, s[0]);
       if (!valid) throw new Error(`Narrow panel switcher capture contract mismatch: ${s[0]} ${mode}`);
-    } else if (s[1] === 'home-v2-preview' || /^home-v2-preview-\d+x\d+$/.test(s[0])) {
+    } else if ((s[1] === 'home-v2-preview' && !(s[0].startsWith('home-v2-layout-') && s[5]?.width / s[5]?.height < NARROW_BREAKPOINT)) || /^home-v2-preview-\d+x\d+$/.test(s[0])) {
       const valid = await page.evaluate(([label, patch]) => {
         const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
         const lane = live.find(i => i.key === 'preview-mod-lane90');
@@ -908,7 +928,7 @@ for (const xr of [false, true]) {
       }, feed);
       if (!valid) throw new Error(`Scrolled ${feed} capture has wrong actual identities: ${mode}`);
     }
-    if (!['play', 'pause', 'between', 'confirm'].includes(s[1])) {
+    if (!['play', 'pause', 'pause-calibration', 'between', 'confirm'].includes(s[1])) {
       const bars = await page.evaluate(() => {
         if (!window.__mlShotBars) return null; // Other review families keep their own chrome.
         const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);

@@ -34,7 +34,7 @@ import { avatarV2Screens, avatarV2State, resetAvatarV2, AVATAR_ICONS } from './s
 import { under13Screens, u13State, resetU13, becomeChild, becomeParent, parentAllows, childAccount, SAMPLE_GRANTS, CHILD_MARKETS } from './screens-under13.js';
 import { applyTheme, bindThemeRefresh, themeRows } from './theme-seam.js';
 import { attachFitFraming, FRAME_MARGIN } from './framing-fit.js';
-import { syncTokens } from './tokens.js';
+import { syncTokens, CENTRE } from './tokens.js';
 import { savedCalibration, clearSavedCalibration, CALIBRATION_VR_COPY } from './mock-calibration.js';
 Object.assign(screens, homeV2UtilityScreens, previewV2Screens, themeV2Screens, createV2Screens, recordingsV2Screens, avatarV2Screens, under13Screens);
 const homeV2Review = location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2';
@@ -60,6 +60,16 @@ menu.app.on('update', () => {
   menu.exitVr.enabled = false; if (exitVrHandle) exitVrHandle.disabled = true;
 });
 const kit = createKit(menu, pc);
+// Kit 59573b8 draws every menu part on its own UI layer after World. The runtime's wrist / VR ray
+// cursor markers (World, drawOrder 200, no depth test) would now sit under the menu, so move them to a
+// host-owned foreground layer directly after kit.uiLayer on the same camera (no extra camera pass).
+const cursorLayer = new pc.Layer({ name: 'AeroBeat Menu Cursor', opaqueSortMode: pc.SORTMODE_MANUAL, transparentSortMode: pc.SORTMODE_MANUAL });
+{
+  const layers = menu.app.scene.layers, camera = ctx.camera.camera;
+  layers.insert(cursorLayer, layers.layerList.lastIndexOf(kit.uiLayer) + 1);
+  camera.layers = [...camera.layers, cursorLayer.id];
+  for (const marker of menu.app.root.find(e => e.name === 'wrist' && e.render)) marker.render.layers = [cursorLayer.id];
+}
 // Live profile tokens (src/tokens.js): screens read MOBILE / DESKTOP / VR sizes and the live centre from kit.metrics/layout.
 syncTokens(kit);
 // ONE shared query entry for this kit (hidden DOM input flat, world keyboard in XR); screens get it as ctx.textEntry.
@@ -92,12 +102,13 @@ function frameReviewContent(parts) {
   if (!content.length) return;
   const top = Math.min(...content.map(it => it.y - (it.h ?? it.w) / 2 - (it.kind === 'panel' ? 12 : 0)));
   const bottom = Math.max(...content.map(it => it.y + (it.h ?? it.w) / 2 + (it.kind === 'panel' ? 12 : 0)));
-  // Fit the existing full-width composition between the bars, preserving aspect,
-  // type and its own panel structure instead of squeezing it into Home's column.
-  const scale = Math.min(1, 650 / Math.max(1, bottom - top));
+  // Fit the existing full-width composition between the bars (the live kit.layout.centre, which carries the
+  // kit's gap to both bars), preserving aspect, type and its own panel structure instead of squeezing it
+  // into Home's column. Never a fixed offset: the band moves with the viewport and profile (rules 2 and 4).
+  const scale = Math.min(1, CENTRE.h / Math.max(1, bottom - top));
   const centre = (top + bottom) / 2;
   for (const it of content) {
-    const x = 800 + (it.x - 800) * scale, y = 525 + (it.y - centre) * scale;
+    const x = 800 + (it.x - 800) * scale, y = CENTRE.y + (it.y - centre) * scale;
     it.base.copy(ctx.worldAt(x, y, it.depth ?? 1.75));
     it.root.setLocalScale(it.px * scale, it.px * scale, it.px * scale);
   }
@@ -148,7 +159,7 @@ const nav = {
     demo.ready();
     // Include interiors omitted from a screen's return array as well as its
     // visible panels. Group after framing; keep:true shared bars stay invariant.
-    kit.reveal([...kit.items].filter(it => !before.has(it) && !it.keep && !it.removing), { delay: 0.3 });
+    kit.reveal([...kit.items].filter(it => !before.has(it) && !it.keep && !it.removing), { delay: instantReveal ? 0 : 0.3 });
     chrome.sync(!homeV2Review && screens[id].strip !== false);
     window.__screen = id;
     window.__screenLog.push(id);
@@ -195,6 +206,23 @@ const syncReviewBars = () => {
   if (nav.current) reviewBars.sync(reviewMenu(nav.current, nav.params) || pauseBarsRoute(nav.current), { kit, nav, ctx, menu, state, params: nav.params, pc, sharedBars: true }, pauseBarsRoute(nav.current));
 };
 window.addEventListener('resize', syncReviewBars);
+// Live resize (Derrick Dec 7 18:46 rule 3): after the window settles (~100 ms), re-sync the live tokens from
+// kit.metrics/kit.layout and, when they changed, rebuild the current menu at the new layout (shared bars rebuild
+// inside nav.go, keyed on the layout). Screen state lives in its state objects/params, so it is preserved.
+// Gameplay keeps its own full-frame composition; an XR query keyboard is left alone while typing.
+const LIVE_RESIZE_SKIP = new Set(['play', 'pause', 'pause-calibration', 'between', 'confirm']);
+let resizeTimer = 0, instantReveal = false;
+function onLiveResize() {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (!nav.current || menu.xr.active || LIVE_RESIZE_SKIP.has(nav.current) || nav.params?.typing === true) { syncReviewBars(); return; }
+    if (!syncTokens(kit)) { syncReviewBars(); return; }
+    instantReveal = true;
+    try { nav.refresh(); } finally { instantReveal = false; }
+    framing.snap?.();
+  }, 100);
+}
+window.addEventListener('resize', onLiveResize);
 
 // Webcam only (Derrick 16:53): when framing fails, a light "Step back into frame" pill near
 // the top centre instead of a calibration screen. Review flag state.outOfFrame (Demo).
@@ -413,6 +441,7 @@ menu.destroy = () => {
   offTestXr();
   demo.destroy();
   window.removeEventListener('resize', syncReviewBars);
+  window.removeEventListener('resize', onLiveResize); clearTimeout(resizeTimer);
   canvas.removeEventListener('click', onFlatClick, true);
   canvas.removeEventListener('pointerdown', onTouchDown);
   canvas.removeEventListener('pointerleave', onFlatLeave);
@@ -420,6 +449,8 @@ menu.destroy = () => {
   window.removeEventListener('pointermove', onFlatMove);
   window.removeEventListener('pointerup', onTouchEnd);
   window.removeEventListener('pointercancel', onTouchEnd);
+  ctx.camera.camera.layers = ctx.camera.camera.layers.filter(id => id !== cursorLayer.id);
+  menu.app.scene.layers.remove(cursorLayer);
   destroyMenu();
 };
 
@@ -455,6 +486,8 @@ window.__ml = {
   /** The kit's narrow (phone) composition decision for the current viewport. */
   isNarrow: () => isNarrow(menu),
   narrowBreakpoint: NARROW.breakpoint,
+  /** The kit's coloured-inner panel padding (design px), for the layout-rule probes. */
+  innerPad: NARROW.inner,
   /** Read-only copy of the current review colour scheme. */
   get palette() { return { ...palette }; }, applyPalette,
   /** Settings > Theme: the single theme seam (theme-seam.js) and its review-local list state. */

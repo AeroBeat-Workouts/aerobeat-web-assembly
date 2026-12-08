@@ -10,7 +10,9 @@ import { serve, pw, GPU_ARGS, iwerPath } from '../../components/serve.mjs';
 import { checkAccountChipBounds } from './account-chip-bounds.mjs';
 import { checkWebcamBounds } from './webcam-bounds.mjs';
 import { installLegibilityHooks, lint, lintClean, lintSummary, frame, frameClean, showFixture, LINT_SCREENS, SWEEP_SCREENS, SWEEP_VIEWPORTS } from './legibility.mjs';
-import { crawl as styleCrawl, auditClean, auditSummary } from './style-audit.mjs';
+import { crawl as styleCrawl, auditClean, auditSummary, meshWalk, meshClean, meshSummary, WALK } from './style-audit.mjs';
+import { installOverlapHooks, overlap, overlapClean, overlapSummary } from './overlap.mjs';
+import { layoutFacts, panelViolations, resizeReflow, scrollLists } from './layout-rules.mjs';
 import { readFileSync } from 'node:fs';
 
 import { mkdirSync } from 'node:fs';
@@ -44,14 +46,15 @@ if (nextReleaseOnly) {
 // Browser disconnects this client, not the shared launchServer process.
 const browser = process.env.BROWSER_WS
   ? await pw.chromium.connect(process.env.BROWSER_WS)
-  : await pw.chromium.launch({ args: GPU_ARGS });
+  // Chromium's fake camera (a moving test pattern) lets the framing step bind a real MediaStream.
+  : await pw.chromium.launch({ args: [...GPU_ARGS, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
 const errors = [];
 let pass = 0, fail = 0;
 try {
 const page = await context.newPage();
 page.on('pageerror', (e) => errors.push(e.message));
-if (homeV2Only) await installLegibilityHooks(page);
+if (homeV2Only) { await installLegibilityHooks(page); await installOverlapHooks(page); }
 page.on('console', (m) => { if (m.type() === 'error') errors.push(`${m.text()} @ ${m.location().url || '(unknown resource URL)'}`); });
 // Observe text and fill colours sent to the real canvas renderer, without injecting state.
 await page.addInitScript(() => {
@@ -447,6 +450,38 @@ async function checkCalibrationLock(where, withNext = true) {
   });
   ok(after.enabled && after.hidden && Number.isFinite(after.celebratedAt) && after.enabledAt - after.celebratedAt >= 700 && after.enabledAt - after.celebratedAt <= 2000,
     `${where}: celebration lasts about0.8s, then Next is enabled: ${JSON.stringify(after)}`);
+}
+// Derrick Dec 7 18:46: Webcam setup has no subtitle and no "Tracking stays local" line.
+async function checkWebcamCopy(where) {
+  const text = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden)
+    .flatMap(i => window.__mlDrawnText.get(i.canvas) || []).join(' '));
+  ok(!/Camera, framing, then a T-pose|Tracking stays local|recording is a separate opt-in/.test(text), `${where}: no Webcam setup subtitle or tracking/recording line`);
+}
+/** Framing shows the live camera: with a stream, the picture is a mirrored <video> bound to it; without one, a
+ *  neutral placeholder (never the stick figure). tools/webcam-bounds.mjs measures the drawing itself. */
+async function checkLiveCamera(where) {
+  await page.waitForFunction(() => window.__ml.kit.items && [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'camera-preview' && 'cameraVideo' in i), null, { timeout: 8000 }).catch(() => {});
+  const r = await page.evaluate(() => {
+    const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'camera-preview');
+    const stream = window.__mlCameraStream?.() ?? null, video = it?.cameraVideo ?? null;
+    return { requested: window.__mlMediaRequests.some(c => c?.video), stream: Boolean(stream), bound: Boolean(stream && video?.srcObject === stream), playing: Boolean(video && !video.paused && video.videoWidth > 0) };
+  });
+  ok(r.requested && (r.stream ? r.bound && r.playing : true), `${where}: framing requests the camera and binds a live <video> when a stream exists: ${JSON.stringify(r)}`);
+  await checkWebcamBounds(page, where);
+}
+/** Webcam calibration: no subtitle, no caption inside the ring, a large H1 "Hold your arms out" under it
+ *  ("Calibrated!" once the ring has locked, if a slow preceding check let the 3 s mock fill finish). */
+async function checkCalibrationCopy(where, panelKey) {
+  const c = await page.evaluate((panelKey) => {
+    const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing), find = k => live.find(i => i.key === k);
+    const ring = find('tpose-ring'), status = find('calibration-status'), panel = find(panelKey);
+    const ink = (window.__mlDrawnInk.get(status?.canvas) || []).at(-1);
+    return { panel: window.__mlDrawnText.get(panel?.canvas) || [], ring: window.__mlDrawnText.get(ring?.canvas) || [], status: ink?.text ?? null,
+      done: Boolean(ring?.done), font: ink?.font ?? '', H1: window.__ml.kit.metrics.H1, below: Boolean(ring && status && status.y - status.h / 2 >= ring.y + ring.w / 2 - 1) };
+  }, panelKey);
+  ok(!c.panel.some(t => /Upper body only|Keep your head, shoulders|playing arms in view/.test(t)), `${where}: no upper-body subtitle: ${JSON.stringify(c.panel)}`);
+  ok(c.ring.length === 0, `${where}: no text inside the calibration ring: ${JSON.stringify(c.ring)}`);
+  ok(c.status === (c.done ? 'Calibrated!' : 'Hold your arms out') && c.font.includes(`${c.H1}px`) && c.below, `${where}: large H1 "Hold your arms out" under the ring: ${JSON.stringify(c)}`);
 }
 async function checkHome(signedIn) {
   await settle();
@@ -2267,7 +2302,7 @@ async function checkUtilities() {
   await step('v2-utility-calibrate', 'home-v2-calibration'); await checkpoint();
   await checkSettingsUtility('home-v2-calibration', 'Recalibrate');
   ok(await page.evaluate(input => window.__ml.state.input === input, input), 'Recalibrate preserves the selected input without reselection');
-  await checkInnerPadding('v2-calibrate-panel', ['tpose-ring']);
+  await checkInnerPadding('v2-calibrate-panel', ['tpose-ring', 'calibration-status']);
   ok(await page.evaluate(() => {
     const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing);
     const panel = live.find(i => i.key === 'v2-calibrate-panel');
@@ -2277,11 +2312,12 @@ async function checkUtilities() {
       && !live.some(i => i.key === 'ob-tracker' || i.key === 'ob-next' || i.key === 'ob-back');
   }), 'Settings>Recalibrate reuses the onboarding calibration centre panel, keeping shared bars instead of the onboarding tracker/Back/Next');
   ok(await part('v2-calibrate-again') === null, 'one-time calibration: no separate Calibrate again action');
+  if (input === 'webcam') await checkCalibrationCopy('Settings>Recalibrate', 'v2-calibrate-panel');
   await checkCalibrationLock('Settings>Recalibrate', false);
-  // Under load the 1 s "Calibrated" hold can end before this sample; the lock probe above already saw the done ring.
+  // Under load the 1 s "Calibrated!" hold can end before this sample; the lock probe above already saw the done ring.
   const ringDone = await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'tpose-ring' && i.done), null, { timeout: 5000 }).then(() => true).catch(() => false);
-  ok(ringDone ? (await part('tpose-ring'))?.text.includes('Calibrated') : await page.evaluate(() => window.__screen === 'home-v2' && window.__ml.state.calibrated),
-    'Settings>Recalibrate progress completes and shows Calibrated');
+  ok(ringDone ? (await part('calibration-status'))?.text.includes('Calibrated!') : await page.evaluate(() => window.__screen === 'home-v2' && window.__ml.state.calibrated),
+    'Settings>Recalibrate progress completes and shows Calibrated!');
   await page.waitForFunction(() => window.__screen === 'home-v2' && window.__ml.homeV2State.panel === 'settings', null, { timeout: 8000 }).catch(() => {});
   await checkpoint();
   ok(await screen() === 'home-v2' && (await v2()).panel === 'settings' && await page.evaluate(() => window.__ml.state.calibrated), 'Settings>Recalibrate returns to Settings after the lock celebration');
@@ -2498,10 +2534,11 @@ async function checkSearchV2() {
   await change('search-filter-up');
   await change('search-tab-time');
   const timeLabels = (await rows('search-radio-')).flatMap(r => r.text);
-  for (let i = 0; i < 3; i++) { await change('search-filter-down'); timeLabels.push(...(await rows('search-radio-')).flatMap(r => r.text)); }
+  // Rows fill the panel (rule 5), so the page count depends on the band: page until Down is spent (or hidden).
+  for (let i = 0; i < 6 && (await part('search-filter-down'))?.interactive; i++) { await change('search-filter-down'); timeLabels.push(...(await rows('search-radio-')).flatMap(r => r.text)); }
   const buckets = [...new Set(timeLabels.filter(t => t !== 'Any length'))];
   ok(JSON.stringify(buckets) === JSON.stringify(['Under 5 min', '5–15 min', '15–30 min', '30–45 min', '45+ min']), `Time draws exactly the five specified buckets: ${JSON.stringify(buckets)}`);
-  for (let i = 0; i < 3; i++) await change('search-filter-up');
+  for (let i = 0; i < 6 && (await part('search-filter-up'))?.interactive; i++) await change('search-filter-up');
   for (const source of ['aerobeat', 'beatsaver', 'all']) { await change(`search-source-${source}`); ok((await searchState()).source === source, `native Source ${source} changes the selected catalogue source`); }
   await change('search-tab-creator'); await click('search-field');
   await page.keyboard.insertText('kite'); await page.keyboard.press('Enter'); await checkpoint();
@@ -2653,7 +2690,15 @@ async function checkPreviewV2() {
   }
   ok((await part('preview-mode-note'))?.text.some(t => t.includes('smooth arcs')) && (await part('preview-workout-cta'))?.text.includes('Workout'), 'Workout CTA and mode description are drawn');
   await change('preview-difficulty');
-  ok((await prefs()).options.difficulty === 1 && (await part('preview-difficulty'))?.text.includes('Level 1'), 'Pro Difficulty steps from Automatic to Level 1');
+  ok((await prefs()).options.difficulty === 1 && (await part('preview-difficulty'))?.text.includes('Easy'), 'Pro Difficulty steps from Automatic to Easy');
+  // Derrick Dec 7 18:46: difficulty names, never "Level #", through the whole cycle.
+  const names = [];
+  for (let k = 2; k <= 5; k++) { await change('preview-difficulty'); names.push(((await part('preview-difficulty'))?.text ?? []).find(t => /^(Easy|Medium|Hard|Expert\+?)$/.test(t)) ?? null); }
+  ok(JSON.stringify(names) === JSON.stringify(['Medium', 'Hard', 'Expert', 'Expert+'])
+    && !((await part('preview-difficulty'))?.text ?? []).some(t => /Level \d/.test(t)), `Preview difficulty reads Easy, Medium, Hard, Expert, Expert+ (no "Level #"): ${JSON.stringify(names)}`);
+  await change('preview-difficulty');
+  ok((await prefs()).options.difficulty === 'auto', 'Preview difficulty cycles back to Automatic after Expert+');
+  await change('preview-difficulty');
   // Derrick 09:04: Premium can turn the playlist theme off and back on.
   ok((await part('preview-theme'))?.locked === false && (await prefs()).useTheme === true, 'Premium Use Theme starts ON and unlocked');
   await change('preview-theme');
@@ -2898,6 +2943,8 @@ async function checkGameplayV2() {
   ok(Boolean(hud) && hud.score.y > hud.sign.y && hud.score.screenY + hud.score.h / 2 <= hud.sign.screenY - hud.sign.h / 2, 'score plate sits above the sign plate (world and design frame)');
   ok(Boolean(hud) && hud.score.w >= 880 && hud.sign.w >= 880 && hud.score.h >= 240 && hud.sign.h >= 180 && !hud.targets, `HUD plates are LARGE (≥880 design units wide) and never intercept selection: ${JSON.stringify(hud && [hud.score.w, hud.score.h, hud.sign.w, hud.sign.h])}`);
   ok(Boolean(hud) && hud.text.includes('SCORE'), `score plate draws its label: ${JSON.stringify(hud?.text)}`);
+  const hudPanelText = (await part('hud-panel'))?.text ?? [];
+  ok(hudPanelText.some(t => /^(Easy|Medium|Hard|Expert\+?)$/.test(t)) && !hudPanelText.includes('Level'), `gameplay HUD names the difficulty (Easy … Expert+), not "Level": ${JSON.stringify(hudPanelText)}`);
   // Approved V6 transition sign (C4/Derrick 18:11): drawn by the kit's drawTransitionSign, no box behind it.
   const cue = () => page.evaluate(() => { const r = window.__mlRun, it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'hud-sign');
     const lane = ['premium'].includes(window.__ml.state.account) ? window.__ml.state.prefs?.modifiers?.lane : 'off';
@@ -2960,6 +3007,7 @@ async function checkGameplayV2() {
   await step('hud-pause', 'pause');
   await step('pause-recalibrate', 'pause-calibration');
   ok(Boolean(await part('pause-calibrate-panel')) && Boolean(await part('tpose-ring')), 'Recalibrate reuses the one-time calibration panel and ring');
+  await checkCalibrationCopy('Pause>Recalibrate', 'pause-calibrate-panel');
   await page.waitForFunction(() => window.__screen === 'pause', null, { timeout: 10000 }).catch(() => {});
   ok(await screen() === 'pause', 'Recalibrate returns to Pause after the lock');
   await checkpoint();
@@ -3424,9 +3472,10 @@ for (const narrow of ['tabs']) {
     await checkInnerPadding('preview-tabs-bg', previewSwitch.tabs);
     await checkInnerPadding(previewPanels[tab], await contentOf(previewContent[tab]));
     if (tab === 'modifiers') {
-      // Seventh row (Knee strikes) scrolls into the 552-wide clipped list with the same padding.
-      await change('preview-modifiers-down');
-      ok((await part('preview-mod-knees'))?.interactive, 'narrow Modifiers scrolls to the native Knee strikes row');
+      // Seventh row (Knee strikes) in the 552-wide clipped list with the same padding: the tall phone band fits all
+      // seven rows, so it is already live and the chevrons are hidden (rule 5); otherwise Down scrolls to it.
+      if ((await part('preview-modifiers-down'))?.hidden) ok((await part('preview-mod-knees'))?.interactive && (await part('preview-modifiers-up'))?.hidden, 'narrow Modifiers fits every row (Knee strikes live) with no chevrons');
+      else { await change('preview-modifiers-down'); ok((await part('preview-mod-knees'))?.interactive, 'narrow Modifiers scrolls to the native Knee strikes row'); }
       await checkInnerPadding('preview-modifiers', await contentOf(previewContent.modifiers));
     }
   }
@@ -3526,13 +3575,18 @@ await checkOnboardingShell('camera', false, 'Home v2 first-run choice');
 await step('setup-webcam', 'setup');
 await checkOnboardingShell('camera', true, 'Home v2 first-run choice after Webcam');
 await step('ob-next', 'setup-webcam');
+await checkWebcamCopy('Home v2 first-run camera permission');
 await checkCeremonyForward('Allow', 'Home v2 first-run camera permission');
 await step('ob-next', 'setup-webcam');
 await checkOnboardingShell('camera', false, 'Home v2 first-run framing');
+await checkWebcamCopy('Home v2 first-run framing');
+await checkLiveCamera('Home v2 first-run framing');
 await watchCalibrationLock();
 await click('mock-upper-body-in-view');
 await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 10000 }).catch(() => {});
 ok(await screen() === 'tpose', 'Home v2 first run: body in view starts calibration');
+await checkCalibrationCopy('Home v2 first-run calibration', 'ob-panel');
+ok(await page.waitForFunction(() => !window.__mlCameraStream?.(), null, { timeout: 3000 }).then(() => true).catch(() => false), 'leaving Webcam setup stops the framing camera stream');
 await checkOnboardingShell('calibrate', false, 'Home v2 calibration before lock');
 await checkCalibrationLock('Home v2 first-run calibration');
 await checkOnboardingShell('calibrate', true, 'Home v2 calibration after lock');
@@ -3943,6 +3997,21 @@ for (const name of LINT_SCREENS) {
   await showFixture(page, name); await page.waitForTimeout(60);
   const r = await lint(page);
   ok(lintClean(r), `legibility fixture ${name} (${r.screen})${lintClean(r) ? '' : ' ' + lintSummary(r)}`);
+  // Derrick Dec 7 18:55: no drawn text crosses an icon/image/other ink, and no sibling parts overlap (tools/overlap.mjs ALLOW).
+  const o = await overlap(page);
+  ok(overlapClean(o), `no text/icon overlap on ${name} (${o.screen})${overlapClean(o) ? '' : ' ' + overlapSummary(o)}`);
+}
+// Home goal ring vs its labels across goal progress (Dec 8: a partial arc's bounding box flagged DAYS in-journey only).
+{
+  const was = await page.evaluate(() => ({ done: window.__ml.homeV2State.completedDays, goal: window.__ml.weeklyGoalState.days }));
+  const bad = [];
+  for (const goal of [3, 5, 7]) for (let done = 0; done <= goal; done++) {
+    await showFixture(page, 'home');
+    await page.evaluate(([d, g]) => { window.__ml.weeklyGoalState.days = g; window.__ml.homeV2State.completedDays = d; window.__ml.nav.refresh(); }, [done, goal]);
+    const o = await overlap(page); if (!overlapClean(o)) bad.push({ done, goal, o: overlapSummary(o) });
+  }
+  await page.evaluate(w => { window.__ml.weeklyGoalState.days = w.goal; window.__ml.homeV2State.completedDays = w.done; }, was);
+  ok(bad.length === 0, `no text/icon overlap on home at every weekly-goal progress (goal ring vs My Goal/of/DAYS)${bad.length ? ' ' + JSON.stringify(bad.slice(0, 3)) : ''}`);
 }
 // Every viewport × the sweep screens. Geometry is built synchronously by nav.go; framing snaps on read.
 for (const vp of SWEEP_VIEWPORTS) {
@@ -3953,17 +4022,19 @@ for (const vp of SWEEP_VIEWPORTS) {
     const f = await frame(page);
     if (!frameClean(f)) bad.push({ name, screen: f.screen, outside: f.outside.slice(0, 3), overlaps: f.overlaps, narrow: f.narrow, widest: f.widest });
     if (vp.named && f.narrow) { const r = await lint(page); if (!lintClean(r)) bad.push({ name, lint: lintSummary(r) }); }
+    const o = await overlap(page); if (!overlapClean(o)) bad.push({ name, overlap: overlapSummary(o) });
   }
-  ok(bad.length === 0, `framing ${vp.width}x${vp.height}: ${SWEEP_SCREENS.length} screens inside the viewport (24px fit), no panel overlap, narrow (kit isNarrow) single panel >= 90% width${bad.length ? ' ' + JSON.stringify(bad.slice(0, 4)) : ''}`);
+  ok(bad.length === 0, `framing ${vp.width}x${vp.height}: ${SWEEP_SCREENS.length} screens inside the viewport (24px fit), no panel overlap, no text/icon overlap, narrow (kit isNarrow) single panel >= 90% width${bad.length ? ' ' + JSON.stringify(bad.slice(0, 4)) : ''}`);
 }
 await page.setViewportSize({ width: 1600, height: 1000 }); await page.waitForTimeout(150);
+await checkLayoutRules(page, 'flat');
 // IWER VR: world-fixed (no flat zoom); every sweep screen sits inside the 1600x1000 design frame.
 {
   const xrContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   try {
     const xp = await xrContext.newPage();
     xp.on('pageerror', e => errors.push(`vr: ${e.message}`));
-    await installLegibilityHooks(xp);
+    await installLegibilityHooks(xp); await installOverlapHooks(xp);
     await xp.addInitScript({ content: readFileSync(iwerPath, 'utf8') + `;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
     await xp.goto(url + (url.includes('?') ? '&' : '?') + 'e2e=1', { waitUntil: 'load' });
     await xp.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
@@ -4017,15 +4088,21 @@ await page.setViewportSize({ width: 1600, height: 1000 }); await page.waitForTim
         `IWER XR trigger press selects immediately (selectstart → navigation < 200 ms, no hold, once per press): ${JSON.stringify(press)}`);
       await xp.evaluate(() => window.__xrDevice.controllers.right.quaternion.set(0, 1, 0, 0));
       const fov0 = await xp.evaluate(() => window.__ml.menu.context.camera.camera.fov);
-      const bad = [];
+      const bad = [], vrMesh = { n: 0, bad: [] };
       for (const name of [...new Set([...SWEEP_SCREENS, ...LINT_SCREENS])].filter(n => !/^(ob-camera|ob-framing|ob-vr|ob-choice)$/.test(n))) {
-        await showFixture(xp, name); await xp.waitForTimeout(40);
+        await showFixture(xp, name);
+        // Read the landed frame: a revealing VR side-panel's scroll rows carry their pre-projection base until shown.
+        await xp.waitForFunction(() => window.__ml.settled(), null, { timeout: 5000 }).catch(() => {});
         const f = await frame(xp), r = await lint(xp);
         if (!frameClean(f) || !lintClean(r)) bad.push({ name, screen: f.screen, outside: f.outside.slice(0, 3), overlaps: f.overlaps, lint: lintClean(r) ? null : lintSummary(r) });
+        const o = await overlap(xp);
+        ok(overlapClean(o), `no text/icon overlap on ${name} (IWER VR, ${o.screen})${overlapClean(o) ? '' : ' ' + overlapSummary(o)}`);
+        const w = await meshWalk(xp); vrMesh.n++; if (!meshClean(w)) vrMesh.bad.push(`${name}: ${meshSummary(w)}`);
       }
       const fov1 = await xp.evaluate(() => window.__ml.menu.context.camera.camera.fov);
       ok(bad.length === 0, `IWER VR: every screen inside the world-fixed 1600x1000 frame, no overlap, legibility lint clean${bad.length ? ' ' + JSON.stringify(bad.slice(0, 4)) : ''}`);
       ok(Math.abs(fov1 - fov0) < 1e-6, `VR stays world-fixed: flat fit framing never touches the XR camera (${fov0} → ${fov1})`);
+      await checkLayoutRules(xp, 'vr');
       // Parent email in VR (Derrick 17:01): the field opens the kit world keyboard in email mode (@ and . keys);
       // there is no Quest system-keyboard fallback. Fixture selects the state; the kit keys type the address.
       await showFixture(xp, 'u13-parent-email'); await xp.evaluate(() => { window.__ml.nav.params.email = ''; window.__ml.nav.refresh(); });
@@ -4036,6 +4113,7 @@ await page.setViewportSize({ width: 1600, height: 1000 }); await page.waitForTim
       const typed = await xp.evaluate(() => { for (const k of ['key-p', 'key-@', 'key-a', 'key-.', 'key-c', 'key-o']) window.__ml.select(k); return window.__ml.nav.params.email; });
       const vrEmail = await xp.evaluate(() => ({ keys: ['key-@', 'key-.', 'email-keyboard-done'].every(k => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === k)),
         system: [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'u13-email-keyboard') }));
+      { const w = await meshWalk(xp); vrMesh.n++; if (!meshClean(w)) vrMesh.bad.push(`u13 email keyboard: ${meshSummary(w)}`); }
       ok(vrEmail.keys && !vrEmail.system && typed === 'p@a.co', `VR parent email uses the kit email keyboard (@ and . keys, Done), no system keyboard: typed ${typed}`);
       await xp.evaluate(() => window.__ml.select('email-keyboard-done'));
       // Quest 3 item 10: the Country search in VR opens the common kit keyboard, bounded inside the centre panel.
@@ -4044,6 +4122,7 @@ await page.setViewportSize({ width: 1600, height: 1000 }); await page.waitForTim
       await xp.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'search-keyboard-done'), null, { timeout: 5000 }).catch(() => {});
       await xp.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }).catch(() => {});
       const vrCountry = await countryContained(xp);
+      { const w = await meshWalk(xp); vrMesh.n++; if (!meshClean(w)) vrMesh.bad.push(`country keyboard: ${meshSummary(w)}`); }
       const vrTyped = await xp.evaluate(() => { for (const k of ['key-u', 'key-a', 'key-e']) window.__ml.select(k); return { query: window.__ml.nav.params.query }; });
       ok(vrCountry.ok && vrCountry.keys >= 26 && vrTyped.query === 'uae', `VR Country: the kit keyboard (and Done) sits inside the centre panel's 24px inner edge and types "uae": ${JSON.stringify({ ...vrCountry, ...vrTyped })}`);
       await xp.evaluate(() => window.__ml.select('search-keyboard-done')); await xp.waitForTimeout(400);
@@ -4051,6 +4130,14 @@ await page.setViewportSize({ width: 1600, height: 1000 }); await page.waitForTim
       await xp.evaluate(() => window.__ml.select('country-row-0')); await xp.waitForTimeout(200);
       const vrPick = await xp.evaluate(() => ({ typing: window.__ml.nav.params.typing, code: window.__ml.nav.params.code, row: Boolean([...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'country-row-0')) }));
       ok(vrPick.row && !vrPick.typing && vrPick.code === 'AE', `VR Country: Done returns to the list and its first row for "uae" is United Arab Emirates: ${JSON.stringify(vrPick)}`);
+      // Render policy with the Search world keyboard replacing the results (Search tab field), then the VR summary.
+      await showFixture(xp, 'search'); await xp.evaluate(() => { window.__ml.select('search-tab-search'); });
+      await xp.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }).catch(() => {});
+      await xp.evaluate(() => window.__ml.select('search-field'));
+      await xp.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'search-keyboard-done'), null, { timeout: 5000 }).catch(() => {});
+      { const w = await meshWalk(xp); vrMesh.n++; if (!meshClean(w)) vrMesh.bad.push(`search keyboard: ${meshSummary(w)}`); }
+      await xp.evaluate(() => window.__ml.select('search-keyboard-done'));
+      ok(vrMesh.bad.length === 0, `IWER VR kit render policy on every mesh: ${vrMesh.n} states incl. email/Country/Search world keyboards${vrMesh.bad.length ? ' ' + JSON.stringify(vrMesh.bad.slice(0, 4)) : ''}`);
       // Quest 3 item 16: VR's wider bar shows all seven sections too.
       await showFixture(xp, 'home'); await xp.waitForTimeout(500);
       const vrNav = await navItemKeys(xp);
@@ -4086,9 +4173,12 @@ await page.setViewportSize({ width: 1600, height: 1000 }); await page.waitForTim
       await xp.waitForTimeout(1200);
       const afterLock = await ring();
       ok(afterLock.next === true && afterLock.done, `VR calibration: after the lock celebration Next is enabled while the grips stay held (no immediate re-run): ${JSON.stringify(afterLock)}`);
-      await grip('right', 0); await grip('left', 0); await xp.waitForTimeout(300);
+      await grip('right', 0); await grip('left', 0);
+      // Wait on state, not fixed sleeps: the 50 ms grip poll must see the release before a re-hold counts (loaded hosts).
+      await xp.waitForTimeout(500);
       const kept = await ring();
-      await grip('right', 1); await grip('left', 1); await xp.waitForTimeout(600);
+      await grip('right', 1); await grip('left', 1);
+      await xp.waitForFunction(() => { const r = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'tpose-ring'); return r && !r.done && r.progress > 0; }, null, { timeout: 2500 }).catch(() => {});
       const again = await ring();
       ok(kept.done && again.screen === 'tpose' && !again.done && again.progress > 0 && again.progress < 1 && again.next === false,
         `VR calibration: releasing and re-holding both grips recalibrates on the same screen: ${JSON.stringify({ kept, again })}`);
@@ -4103,15 +4193,121 @@ await page.setViewportSize({ width: 1600, height: 1000 }); await page.waitForTim
 // tools/legibility.mjs (all Demo actions, Settings pages, ceremony, Pause/Between/Results, account pages)
 // plus one step through every live target and Demo action — and fail on any legacy renderer: glass
 // pill/bubble/ring parts, cloud-mat plates, panels not painted with the kit fillPanel, or stray DOM.
+// Layout rules (Derrick Dec 7 18:46; probes in tools/layout-rules.mjs). Flat: across the named sweep viewports,
+// (a) a resize WITHOUT navigating reflows the shared bars and centre panels onto kit.layout within 500 ms;
+// (b) every centre panel lies between the top bar bottom + gap and the bottom bar top - gap;
+// (c) every scroll list hides its chevrons when all items fit (shows them otherwise) and fills its panel.
+// VR (IWER, world-fixed): (b) and (c) on the same screens at the VR layout.
+async function checkLayoutRules(p, mode) {
+  const SCREENS = ['home', 'home-activity', 'home-community', 'search', 'preview', 'preview-modifiers', 'settings', 'theme', 'library', 'settings-avatar-icons'];
+  const VIEWPORTS = [[390, 844], [768, 1024], [1280, 800], [1600, 1000], [2560, 1080]].map(([width, height]) => ({ width, height }));
+  const settled = () => p.waitForFunction(() => window.__ml.settled() && !window.__ml.scrollBusy?.(), null, { timeout: 20000 }).catch(() => {});
+  const rules = async label => {
+    await settled();
+    const all = panelViolations(await layoutFacts(p)), lists = await scrollLists(p);
+    const bad = all.filter(v => !v.kitGap), kit = all.filter(v => v.kitGap);
+    ok(bad.length === 0, `layout ${label}: bars on kit.layout; centre panels inside kit.layout.centre with drawn rims >= the kit gap from both bars: ${bad.length ? JSON.stringify(bad.slice(0, 4)) : 'ok'}`);
+    // Kit gap (reported, not worked around): the kit yaws VR side panels about their centre, so the outer edge draws
+    // past the item bounds toward the bars. The host bounds above still pass.
+    if (kit.length) ok(false, `layout ${label}: KIT GAP: VR side-panel yaw draws the frame rim within the kit gap of a bar: ${JSON.stringify(kit.slice(0, 4))}`);
+    ok(lists.every(l => l.ok), `layout ${label}: ${lists.length} scroll list(s) hide chevrons when they fit and fill their panel: ${JSON.stringify(lists.filter(l => !l.ok).concat(lists.filter(l => l.ok)).slice(0, 4))}`);
+  };
+  if (mode === 'vr') {
+    for (const name of SCREENS) { await showFixture(p, name); await rules(`VR ${name}`); }
+    // Single-panel pages (Settings, Audio, Account, Multiplayer, Weekly goal, next-release pages, Lobby…) span the
+    // live VR centre width (kit.layout.centre.w, capped at the profile reading width tokens VR_PAGE_W), not 760.
+    const pages = [];
+    for (const name of ['settings', 'audio', 'account', 'settings-multiplayer', 'weekly-goal', 'next-options', 'lobby', 'u13-family']) {
+      await showFixture(p, name);
+      pages.push(await p.evaluate(name => {
+        const ml = window.__ml, c = ml.kit.layout.centre, m = ml.kit.metrics;
+        const want = Math.min(c.w, 40 * m.BODY + 48);
+        const panels = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.kind === 'panel' && !i.keep && i.w >= 300 && i.h >= 300);
+        return { name, centre: c.w, want, widths: panels.map(i => [i.key, i.w]), ok: panels.length === 1 && Math.abs(panels[0].w - want) < 0.5 };
+      }, name));
+    }
+    ok(pages.every(r => r.ok), `VR page panels span the live centre width (kit.layout.centre.w, reading-width cap): ${JSON.stringify(pages.filter(r => !r.ok).concat(pages.filter(r => r.ok)).slice(0, 4))}`);
+    // Row text follows the live VR profile, not DESKTOP scalars: each live row/button draws its first (title) text at
+    // >= LABEL_SM (between BODY and TEXT_MIN) and the page heading at H2; nothing on a target falls below TEXT_MIN.
+    const rowFonts = [];
+    for (const name of ['settings', 'settings-multiplayer', 'account', 'notifications', 'privacy', 'settings-input', 'weekly-goal', 'u13-family']) {
+      await showFixture(p, name); await p.waitForTimeout(150);
+      rowFonts.push(await p.evaluate(name => {
+        const ml = window.__ml, m = ml.kit.metrics, label = Math.round((m.BODY + m.TEXT_MIN) / 2), bad = [];
+        for (const i of [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && !i.keep && i.target && i.h >= m.TARGET_MIN - 0.5)) {
+          const k0 = i.canvas.width / i.w, rows = (window.__mlTextSize?.get(i.canvas) || []).map(t => ({ text: t.text, px: t.px * t.k / k0 })).filter(t => /\w/.test(t.text));
+          const title = rows.reduce((a, t) => (t.px > (a?.px ?? 0) ? t : a), null);
+          if (title && title.px < label - 0.5) bad.push([i.key, title.text.slice(0, 24), Math.round(title.px)]);
+          if (rows.some(t => t.px < m.TEXT_MIN - 0.5)) bad.push([i.key, 'below TEXT_MIN']);
+        }
+        return { name, BODY: m.BODY, LABEL_SM: label, bad };
+      }, name));
+    }
+    ok(rowFonts.every(r => !r.bad.length), `VR page rows draw titles from the live profile (>= LABEL_SM, not DESKTOP scalars): ${JSON.stringify(rowFonts.filter(r => r.bad.length).slice(0, 3))}`);
+    return;
+  }
+  for (const start of ['home', 'search']) {
+    await p.setViewportSize(VIEWPORTS[3]); await p.waitForTimeout(300);
+    await showFixture(p, start); await settled();
+    for (const vp of [...VIEWPORTS, VIEWPORTS[3]]) {
+      const r = await resizeReflow(p, vp);
+      ok(r.ms < 500, `live resize ${start} → ${vp.width}x${vp.height} (no navigation): bars and centre panels reflow onto kit.layout in ${Math.round(r.ms)} ms (< 500): ${JSON.stringify(r)}`);
+    }
+  }
+  for (const vp of VIEWPORTS) {
+    await p.setViewportSize(vp); await p.waitForTimeout(300);
+    for (const name of SCREENS) { await showFixture(p, name); await rules(`${vp.width}x${vp.height} ${name}`); }
+  }
+  await p.setViewportSize({ width: 1600, height: 1000 }); await p.waitForTimeout(300);
+}
 async function checkNoLegacyRenderer() {
   await page.setViewportSize({ width: 1600, height: 1000 }); await settle();
-  const offenders = new Map(), screens = new Set();
-  const r = await styleCrawl(page, { depth: Number(process.env.STYLE_DEPTH ?? 1), perScreen: 2, max: 2000, onState: (st, a) => {
+  const offenders = new Map(), screens = new Set(), meshBad = new Map();
+  // Kit render policy on every mesh of every crawled state (Derrick Dec 7 18:53; tools/style-audit.mjs meshWalk).
+  // The crawl replays each edge synchronously, so every state is read mid screen transition (old parts fading out).
+  const meshNote = (label, w) => { if (!meshClean(w) && !meshBad.has(label)) meshBad.set(label, meshSummary(w)); };
+  const r = await styleCrawl(page, { depth: Number(process.env.STYLE_DEPTH ?? 1), perScreen: 2, max: 2000, onState: (st, a, w) => {
     screens.add(st.screen);
     if (!auditClean(a) && !offenders.has(st.screen)) offenders.set(st.screen, `${st.fixture} > ${st.path.join(' > ')} ${auditSummary(a)}`);
+    meshNote(`${st.screen} (${st.fixture} > ${st.path.join(' > ')})`, w);
   } });
   ok(r.states > 100 && screens.size > 40, `style audit crawled ${r.states} Home v2 states over ${screens.size} screens`);
   ok(offenders.size === 0, `no legacy renderer on any reachable Home v2 state${offenders.size ? ': ' + JSON.stringify(Object.fromEntries(offenders)) : ''}`);
+  // Named states the crawl cannot reach by replay: real hover tooltip, locked Premium tip, phone More modal, a list
+  // mid scroll tween, a screen transition mid fade, and a theme reskin in place (and back). XR keyboards: VR block.
+  const extra = [];
+  const walk = async label => { const w = await meshWalk(page); extra.push(label); meshNote(label, w); return w; };
+  const at = async (fixture, vp = { width: 1600, height: 1000 }) => { await page.setViewportSize(vp); await showFixture(page, fixture); await settle(); };
+  await at('search'); await click('search-results-down'); await walk('search · results mid scroll tween'); await settle(); await walk('search · results scrolled');
+  const tab = await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'search-tab-artist'); const r = i && window.__ml.menu.hands.targetsOnScreen()[i.id]; return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }; });
+  if (tab) { await page.mouse.move(tab.x, tab.y); await page.waitForTimeout(600); await walk('search · hover tooltip'); await page.mouse.move(-10, -10); }
+  // The kit's own Premium tip (dim + panel + Upgrade/close), opened the way a locked selection opens it.
+  await page.evaluate(() => window.__ml.applyTheme('frutiger-aqua')); await at('theme');
+  await page.evaluate(() => window.__ml.kit.showTip([...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'theme-switch')));
+  await page.waitForTimeout(300); await walk('theme · locked Premium tip'); await page.evaluate(() => window.__ml.kit.hideTip?.()); await settle();
+  await page.evaluate(() => window.__ml.applyTheme('winter-holidays')); await walk('theme · reskin to Winter Holidays (in place)'); await settle(); await walk('theme · Winter Holidays settled');
+  await page.evaluate(() => window.__ml.applyTheme('frutiger-aqua')); await walk('theme · reskin back to Frutiger Aqua'); await settle();
+  await at('home'); await page.evaluate(() => window.__ml.nav.go('home-v2', { panel: 'search' })); await walk('home → search mid transition');
+  await page.waitForTimeout(120); await walk('home → search transition frames'); await settle();
+  await at('home', { width: 390, height: 844 });
+  if (await part('v2-nav-more')) { await click('v2-nav-more'); await settle(); await walk('390x844 home · More modal open'); await click('v2-nav-more'); await settle(); }
+  await at('search', { width: 390, height: 844 }); await walk('390x844 search');
+  await page.setViewportSize({ width: 1600, height: 1000 }); await settle();
+  // Negative control: the walk must see a depthWrite plate and a duplicated drawOrder (then both are restored).
+  await at('home');
+  // Fault, walk and restore in one task: the kit re-applies its policy and re-sorts on its next update.
+  const { control, flagged } = await page.evaluate(`(() => {
+    const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled), a = live[0], b = live[1];
+    const m = a.plateMat, mi = b.plate.render.meshInstances[0], order = mi.drawOrder;
+    m.depthWrite = true; mi.drawOrder = a.plate.render.meshInstances[0].drawOrder;
+    const flagged = (${WALK.toString()})();
+    m.depthWrite = false; mi.drawOrder = order;
+    return { control: { a: a.key, b: b.key, order }, flagged };
+  })()`);
+  const restored = await meshWalk(page);
+  ok(flagged.policy.some(v => v.key === control.a && /depthWrite/.test(v.why)) && flagged.duplicates.some(d => d.keys.includes(control.b)) && meshClean(restored),
+    `mesh walk negative control: flags a depthWrite plate and a duplicate drawOrder, clean once restored ${JSON.stringify({ control, n: [flagged.policy.length, flagged.duplicates.length], restored: meshClean(restored) })}`);
+  ok(meshBad.size === 0, `kit render policy on every mesh: ${r.states} crawled states + ${extra.length} named states (uiLayer, depthWrite off, no depth bias, depthTest unless overlay/corner, unique drawOrder, parent before child)${meshBad.size ? ': ' + JSON.stringify(Object.fromEntries([...meshBad].slice(0, 6))) + (meshBad.size > 6 ? ` +${meshBad.size - 6}` : '') : ''}`);
 }
 console.log('Home v2 · common UI kit only (no legacy renderer on any reachable state)');
 await checkNoLegacyRenderer();
