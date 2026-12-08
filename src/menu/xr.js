@@ -17,6 +17,8 @@
 // Verbs get trigger/pinch presses (onPress) and squeeze/grip presses (onSqueeze) with their rays.
 // No menu logic lives here or in themes.
 
+import { prepareXrResolution } from "./xr-startup.js";
+
 /**
  * @typedef {Object} XrPointerHit
  * @property {import("playcanvas").Vec3} point World point where the ray meets the menu band.
@@ -47,6 +49,25 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
   let hit = null;
   let selects = 0;
   let presenting = false;     // PlayCanvas fires "end" while xr.active is still true
+  let destroyed = false;
+  /** @type {{promise: Promise<void>, resolve: () => void, reject: (reason: Error) => void} | null} */
+  let entry = null;
+  /** @type {typeof entry} Request retained until its native callback/end, even if logically cancelled. */
+  let nativeEntry = null;
+  /** @type {XRSession | null} */
+  let startupSession = null;
+  /** @type {XRSession | null} */
+  let renderedSession = null;
+  let restoreResolution = () => {};
+  /** @param {Error} [error] */
+  const settleEntry = (error) => { const current = entry; entry = null; if (error) current?.reject(error); else current?.resolve(); };
+  const clearStartup = () => { restoreResolution(); restoreResolution = () => {}; startupSession = null; renderedSession = null; };
+  // Only a native XR update followed by its real render satisfies entry readiness.
+  const onPostRender = () => {
+    if (!presenting || !startupSession || xr.session !== startupSession || renderedSession !== startupSession) return;
+    clearStartup(); nativeEntry = null; settleEntry();
+  };
+  /** @type {string} */
   let space = pc.XRSPACE_LOCALFLOOR;
   const listeners = new Set();
   let restoreFlat = true;     // false while ending with end({ restoreFlat: false })
@@ -74,8 +95,21 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
     input._getByInputSource = (s) => lookup.call(input, s) ?? INERT;
     input._addInputSource = (s) => { input._getByInputSource = lookup; try { add.call(input, s); } finally { input._getByInputSource = (x) => lookup.call(input, x) ?? INERT; } };
   }
-  const onXrStart = () => { presenting = true; primary = null; onStart(space); emit(); };
+  const onXrStart = () => {
+    if (destroyed || nativeEntry && entry !== nativeEntry) return;
+    presenting = true; primary = null; clearStartup();
+    try {
+      // Exact dimensions exist only now, from the real presentation layer.
+      restoreResolution = prepareXrResolution(app).cleanup;
+      startupSession = xr.session;
+      onStart(space); emit();
+    } catch (error) {
+      clearStartup(); settleEntry(error instanceof Error ? error : new Error(String(error))); xr.end();
+    }
+  };
   const onXrEnd = () => {
+    clearStartup(); nativeEntry = null; settleEntry(new Error("VR entry ended before its first rendered frame"));
+    if (!presenting) return;
     presenting = false; rays.clear(); primary = null; hit = null; hands.setRay(null); afterSelect = [];
     flatPending = !restoreFlat; onEnd(restoreFlat); restoreFlat = true; emit();
   };
@@ -105,6 +139,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
   const lp = new pc.Vec3(), lq = new pc.Quat();
   /** @param {XRFrame} frame */
   const onXrUpdate = (frame) => {
+    if (presenting && frame.session === startupSession && xr.views.list.length > 0) renderedSession = frame.session;
     const space = /** @type {{_referenceSpace?: XRReferenceSpace}} */ (/** @type {unknown} */ (xr))._referenceSpace;
     if (!space) return;
     const m = rig.getWorldTransform();
@@ -120,6 +155,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
     }
   };
   if (supported) {
+    app.on("postrender", onPostRender);
     xr.on("update", onXrUpdate);
     xr.on("available", onAvailable);
     xr.on("start", onXrStart);
@@ -169,21 +205,44 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
     get selects() { return selects; },
     update,
     /**
-     * Enters VR. Call from a user gesture (a button click).
+     * Enters VR from a user gesture. Resolves after the first real XR view is rendered,
+     * not merely when requestSession succeeds. No clock or synthetic pose is advanced.
      * @returns {Promise<void>}
      */
     enter() {
-      return new Promise((ok, fail) => {
-        if (!available) { fail(new Error("immersive VR is not available here")); return; }
-        const camera = /** @type {import("playcanvas").CameraComponent} */ (cam.camera);
-        /** @param {string} type @param {(err: Error) => void} onErr */
-        const start = (type, onErr) => {
-          space = type;
-          camera.startXr(pc.XRTYPE_VR, type, { callback: (/** @type {Error | null} */ err) => (err ? onErr(err) : ok()) });
-        };
+      if (destroyed || !available) return Promise.reject(new Error("immersive VR is not available here"));
+      if (entry) return entry.promise;
+      if (nativeEntry) return Promise.reject(new Error("Previous VR entry is still ending; try again"));
+      if (presenting) return Promise.resolve();
+      let resolve = () => {};
+      /** @type {(reason: Error) => void} */
+      let reject = () => {};
+      /** @type {Promise<void>} */
+      const promise = new Promise((ok, fail) => { resolve = () => ok(); reject = fail; });
+      const request = { promise, resolve, reject };
+      entry = request; nativeEntry = request;
+      const camera = /** @type {import("playcanvas").CameraComponent} */ (cam.camera);
+      /** @param {string} type @param {(err: Error) => void} onErr */
+      const start = (type, onErr) => {
+        space = type;
+        camera.startXr(pc.XRTYPE_VR, type, { callback: (/** @type {Error | null} */ err) => {
+          if (entry !== request) {
+            if (!err && xr.active) xr.end();
+            else if (nativeEntry === request) nativeEntry = null;
+            return;
+          }
+          if (err) onErr(err);
+          // Success is completed by a genuine XR update followed by postrender.
+        } });
+      };
+      try {
+        // Real host-owned current materials/passes are submitted before requesting XR.
+        // This is synchronous: requestSession stays on the trusted gesture stack.
+        app.render();
         // a real floor first; "local" (head at the design eye) where the browser refuses it
-        start(pc.XRSPACE_LOCALFLOOR, () => start(pc.XRSPACE_LOCAL, fail));
-      });
+        start(pc.XRSPACE_LOCALFLOOR, () => start(pc.XRSPACE_LOCAL, (error) => { nativeEntry = null; settleEntry(error); }));
+      } catch (error) { nativeEntry = null; settleEntry(error instanceof Error ? error : new Error(String(error))); }
+      return promise;
     },
     /** Leaves VR and returns to the flat design view. @returns {Promise<void>} */
     exit() { return this.end(); },
@@ -196,6 +255,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
      * @returns {Promise<void>}
      */
     end({ restoreFlat: restore = true } = {}) {
+      clearStartup(); settleEntry(new Error("VR entry cancelled"));
       return new Promise((ok) => {
         if (!presenting) {
           if (restore && flatPending) { flatPending = false; onEnd(true); emit(); }
@@ -239,9 +299,11 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
     /** @param {() => void} fn Called when availability or presenting changes. */
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     destroy() {
+      destroyed = true; clearStartup(); settleEntry(new Error("VR host destroyed during entry"));
       afterSelect = [];
       if (presenting) xr.end();
       if (supported) {
+        app.off("postrender", onPostRender);
         xr.off("update", onXrUpdate);
         xr.off("available", onAvailable);
         xr.off("start", onXrStart);

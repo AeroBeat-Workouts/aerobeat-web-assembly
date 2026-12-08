@@ -4,6 +4,7 @@
 // (a user activation on Quest), so the host can start its own VR session from it.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { NullGraphicsDevice } from "playcanvas";
 import { createXr } from "../src/menu/xr.js";
 
 /** A tiny event emitter like PlayCanvas's. */
@@ -24,7 +25,8 @@ function fakeXr() {
     _addInputSource(/** @type {unknown} */ s) { if (!input._getByInputSource(s)) sources.push({ inputSource: s }); } });
   const session = new EventTarget();
   const xr = Object.assign(emitter(), {
-    supported: true, input, session,
+    supported: true, input, session, active: false,
+    views: { list: [] }, xrBridge: { presentationLayer: { framebufferWidth: 2048, framebufferHeight: 1024 } },
     isAvailable: () => true,
     end(/** @type {(() => void) | undefined} */ cb) { xr.fire("end"); cb?.(); }
   });
@@ -32,13 +34,19 @@ function fakeXr() {
   const ends = [];
   const pc = /** @type {typeof import("playcanvas")} */ (/** @type {unknown} */ ({ XRTYPE_VR: "immersive-vr", XRSPACE_LOCALFLOOR: "local-floor", XRSPACE_LOCAL: "local", Vec3: class { set() { return this; } }, Quat: class {}, Color: class {} }));
   const hands = /** @type {ReturnType<typeof import("../src/menu/hands.js").createHands>} */ (/** @type {unknown} */ ({ setRay() {} }));
+  // Source-order fixture only: no browser, XR pose, GPU readiness or timing is simulated as proof.
+  const log = [], requests = [];
+  const device = new NullGraphicsDevice({ width: 640, height: 480 });
+  const app = Object.assign(emitter(), { xr, graphicsDevice: device, drawLine() {}, render() { log.push("flat-render"); app.fire("postrender"); } });
+  const camera = { startXr(type, space, { callback }) { log.push("request"); requests.push({ type, space, callback }); } };
   const api = createXr({
-    pc, app: /** @type {import("playcanvas").AppBase} */ (/** @type {unknown} */ ({ xr, drawLine() {} })),
-    cam: /** @type {import("playcanvas").Entity} */ (/** @type {unknown} */ ({})), rig: /** @type {import("playcanvas").Entity} */ (/** @type {unknown} */ ({})),
+    pc, app: /** @type {import("playcanvas").AppBase} */ (/** @type {unknown} */ (app)),
+    cam: /** @type {import("playcanvas").Entity} */ (/** @type {unknown} */ ({ camera })), rig: /** @type {import("playcanvas").Entity} */ (/** @type {unknown} */ ({})),
+
     hands, rayToDesign: () => null,
     onStart: () => {}, onEnd: (restoreFlat) => { ends.push(restoreFlat ? "flat" : "kept"); }
   });
-  return { xr, api, ends, session };
+  return { xr, api, ends, session, app, device, log, requests };
 }
 
 test("end({ restoreFlat: false }) ends VR without restoring the flat view; a later end() restores it", async () => {
@@ -90,4 +98,95 @@ test("a select or selectend for a source PlayCanvas no longer knows does not thr
   assert.deepEqual(log, [], "and runs nothing");
   xr.input._addInputSource({});
   assert.equal(xr.input.inputSources.length, 1, "new input sources are still added");
+});
+
+function startRequested(f) {
+  f.xr.active = true;
+  f.requests.at(-1).callback(null); // PC invokes callback before its public start event.
+  f.xr.fire("start");
+}
+function renderRequested(f) {
+  f.xr.views.list.push({});
+  f.xr.fire("update", { session: f.session });
+  f.app.fire("postrender");
+}
+
+test("real host render stays before request on the gesture stack; entry waits matching XR update plus render", async () => {
+  const f = fakeXr(), original = f.device.setResolution;
+  const entering = f.api.enter();
+  assert.deepEqual(f.log, ["flat-render", "request"], "no await before native request");
+  assert.equal(f.api.enter(), entering, "one in-flight entry, not another native request");
+  let ready = false;
+  entering.then(() => { ready = true; });
+  startRequested(f);
+  assert.deepEqual([f.device.canvas.width, f.device.canvas.height], [2048, 1024], "actual size prepared before any XR frame");
+  assert.notEqual(f.device.setResolution, original);
+  await Promise.resolve(); assert.equal(ready, false, "native session callback is not render readiness");
+  f.app.fire("postrender");
+  await Promise.resolve(); assert.equal(ready, false, "a stale flat render is not an XR render");
+  f.xr.fire("update", { session: f.session }); // No real view yet.
+  f.app.fire("postrender");
+  await Promise.resolve(); assert.equal(ready, false, "an update without views is not ready");
+  f.xr.views.list.push({});
+  f.xr.fire("update", { session: new EventTarget() });
+  f.app.fire("postrender");
+  await Promise.resolve(); assert.equal(ready, false, "another session's update cannot satisfy entry");
+  f.xr.fire("update", { session: f.session });
+  await Promise.resolve(); assert.equal(ready, false, "native view acquisition alone is not a completed draw");
+  f.app.fire("postrender");
+  await entering; assert.equal(ready, true);
+  assert.equal(f.device.setResolution, original, "temporary setter restored at first genuine render");
+  f.api.destroy();
+});
+
+test("floor fallback preserves native request ordering and still waits for its real first render", async () => {
+  const f = fakeXr(), entering = f.api.enter();
+  assert.equal(f.requests[0].space, "local-floor");
+  f.requests[0].callback(new Error("floor unavailable"));
+  assert.equal(f.requests[1].space, "local");
+  assert.deepEqual(f.log, ["flat-render", "request", "request"]);
+  startRequested(f); renderRequested(f); await entering;
+  assert.equal(f.api.space, "local"); f.api.destroy();
+});
+
+for (const action of ["end", "destroy", "native-end"]) test(`entry ${action} before first render rejects and restores native resolution setter`, async () => {
+  const f = fakeXr(), original = f.device.setResolution, entering = f.api.enter();
+  const rejected = assert.rejects(entering, /cancelled|destroyed|ended/);
+  startRequested(f);
+  assert.notEqual(f.device.setResolution, original);
+  if (action === "end") await f.api.end();
+  else if (action === "destroy") f.api.destroy();
+  else f.xr.fire("end");
+  await rejected;
+  assert.equal(f.device.setResolution, original);
+  f.app.fire("postrender"); assert.equal(f.api.active, false);
+  f.api.destroy();
+});
+
+test("render preparation failure does not request XR or silently mark readiness", async () => {
+  const f = fakeXr();
+  f.app.render = () => { throw new Error("host draw failed"); };
+  await assert.rejects(f.api.enter(), /host draw failed/);
+  assert.equal(f.requests.length, 0);
+  f.api.destroy();
+});
+
+test("cancelled request ignores late success and ends only that newly started session", async () => {
+  const f = fakeXr(), entering = f.api.enter();
+  const rejected = assert.rejects(entering, /cancelled/);
+  await f.api.end(); await rejected;
+  const original = f.device.setResolution;
+  await assert.rejects(f.api.enter(), /still ending/, "do not overlap a cancelled but unsettled native request");
+  let ended = 0;
+  f.xr.end = () => { ended++; };
+  f.xr.active = true; f.requests[0].callback(null);
+  assert.equal(ended, 1);
+  f.xr.fire("start"); // PC still fires start synchronously after callback, before async native end.
+  assert.equal(f.api.active, false, "late cancelled success cannot re-enter the host");
+  assert.equal(f.device.setResolution, original, "cancelled native start installs no adapter");
+  f.xr.fire("end");
+  const retry = f.api.enter();
+  assert.equal(f.requests.length, 2, "fresh gesture may retry after genuine native cleanup");
+  const rejectedRetry = assert.rejects(retry, /destroyed/);
+  f.api.destroy(); await rejectedRetry;
 });
