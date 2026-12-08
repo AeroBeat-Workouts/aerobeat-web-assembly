@@ -4281,10 +4281,15 @@ async function checkNoLegacyRenderer() {
   await at('search'); await click('search-results-down'); await walk('search · results mid scroll tween'); await settle(); await walk('search · results scrolled');
   const tab = await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'search-tab-artist'); const r = i && window.__ml.menu.hands.targetsOnScreen()[i.id]; return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }; });
   if (tab) { await page.mouse.move(tab.x, tab.y); await page.waitForTimeout(600); await walk('search · hover tooltip'); await page.mouse.move(-10, -10); }
-  // The kit's own Premium tip (dim + panel + Upgrade/close), opened the way a locked selection opens it.
+  // Free account (fixture 'theme'): Switch theme is Premium-locked (Derrick 08:46). Reset the current theme first, or
+  // the selected Winter row is already current and its CTA is inactive (disabled), not locked. Real click → Premium tip.
   await page.evaluate(() => window.__ml.applyTheme('frutiger-aqua')); await at('theme');
-  await page.evaluate(() => window.__ml.kit.showTip([...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'theme-switch')));
-  await page.waitForTimeout(300); await walk('theme · locked Premium tip'); await page.evaluate(() => window.__ml.kit.hideTip?.()); await settle();
+  await click('theme-switch'); await page.waitForTimeout(300);
+  const lock = await page.evaluate(() => ({ account: window.__ml.state.account, theme: window.__ml.state.theme,
+    locked: Boolean([...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'theme-switch')?.locked),
+    tip: [...window.__ml.kit.items].some(i => i.alive && !i.removing && !i.hidden && i.key === 'premium-tip') }));
+  ok(lock.account !== 'premium' && lock.locked && lock.tip && lock.theme === 'frutiger-aqua', `free account: Switch theme is Premium-locked (Premium tip, theme unchanged): ${JSON.stringify(lock)}`);
+  await walk('theme · locked Premium tip'); await page.evaluate(() => window.__ml.kit.hideTip?.()); await settle();
   await page.evaluate(() => window.__ml.applyTheme('winter-holidays')); await walk('theme · reskin to Winter Holidays (in place)'); await settle(); await walk('theme · Winter Holidays settled');
   await page.evaluate(() => window.__ml.applyTheme('frutiger-aqua')); await walk('theme · reskin back to Frutiger Aqua'); await settle();
   await at('home'); await page.evaluate(() => window.__ml.nav.go('home-v2', { panel: 'search' })); await walk('home → search mid transition');

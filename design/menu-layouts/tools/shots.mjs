@@ -605,6 +605,8 @@ async function checkBackBounds(page, label) {
   if (bad.length) errors.push(`Back text centering on ${label}: ${JSON.stringify(bad)}`);
 }
 async function nativeXrScroll(page, key, prefixes, contentKey, axis, direction, viewport) {
+  // Lists that fit show no arrows (Derrick 18:46 rule 5): nothing to scroll, so skip.
+  if (!await page.evaluate(k => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === k), key)) return;
   // Reuse the existing components E2E's IWER controller ray + trigger. Only
   // hardware pose/button state is supplied; normal XR input guards run.
   // The preceding scroll's tween must finish (its arrows re-enable) before the next press.
