@@ -2115,6 +2115,32 @@ async function round5FirstVertical(J) {
         && !home.clock.playing && home.xr.active && home.xr.ends === before.xr.ends
         && JSON.stringify(home.xr.requests) === JSON.stringify(before.xr.requests), JSON.stringify(home));
       await sameWorld('today completed final Home'); await snapshot('today-daily-home-return');
+      // Only AFTER the original natural-completion/Home guard passes: recoverable
+      // host navigation through actual native holds. menu.screen is NOT the host route.
+      evidence.navigation = [];
+      const navigation = [
+        ['v2-nav-library', 'library', ['library-v2-panel', 'library-row-0', 'v2-nav-settings']],
+        ['v2-nav-settings', 'settings', ['settings-v2-panel', 'settings-theme', 'v2-nav-library']],
+        ['v2-nav-library', 'library', ['library-v2-panel', 'library-row-0', 'v2-nav-search']],
+        ['v2-nav-search', 'search', ['search-filters', 'search-field', 'v2-nav-library']],
+        ['v2-nav-library', 'library', ['library-v2-panel', 'library-row-0', 'back']],
+        ['back', 'home', ['daily', 'v2-nav-library']],
+      ];
+      for (const [key, destination, parts] of navigation) {
+        await select(key);
+        must(`${J.j} completed daily native ${key} opens real ${destination}`, await route(destination));
+        const ready = [];
+        for (const part of parts) ready.push({ key: part, id: (await target(part)).id });
+        const state = await readRun();
+        evidence.navigation.push({ key, destination, ready, ...state });
+        await sameWorld(`completed daily navigation ${destination}`);
+        if (destination === 'library') await snapshot(`today-daily-post-home-library-${evidence.navigation.length}`);
+      }
+      const navigatedHome = await readRun(); evidence.observations.push({ label: 'completed-results-navigation-home', ...navigatedHome });
+      must(`${J.j} all native post-results navigation preserves stopped Home and ONE original XR`, navigatedHome.route === 'home'
+        && navigatedHome.mode === 'menu' && !navigatedHome.run && !navigatedHome.clock.playing && navigatedHome.xr.active
+        && navigatedHome.xr.requests.length === 1 && navigatedHome.xr.ends === 0
+        && JSON.stringify(navigatedHome.xr.requests) === JSON.stringify(before.xr.requests), JSON.stringify(navigatedHome));
       noErrors(J, `today-${todayDaily}-${workoutAccount.kind}`);
     } finally {
       evidence.lastState = await readRun().catch(() => null);
