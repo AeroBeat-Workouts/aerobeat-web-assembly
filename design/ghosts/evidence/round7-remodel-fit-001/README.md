@@ -8,6 +8,10 @@ Derrick approved this new bounded work through C4 on December8 at14:30ET. It sta
 2. Then align actual game equipment: saber handles inside the grips from every angle; glove cuffs/openings toward the forearms rather than the head.
 3. Capture front, side, top and three-quarter pictures in the actual renderer. Use at most two fresh-critic passes, then send the boards to C4 for Derrick.
 
-New artifacts will be under `pass-001/`. Nothing here is accepted art, a final score, an installed release or a default/publication change. Final scoring remains held until Derrick accepts the look.
+The first remodeled pair is now under `pass-001/actual/`, with24 native views and `pass-001/validation.md`. One B run completed and physically returned. The parent independently verified preserved hands/rig/weights/full clips/POSITION morphs and opened16 native originals. The old distal waist improves; inherited Boxing elbow grooves, a tiny LOW seam-depth reversal and imperfect tangent joins remain disclosed. Fresh normals are not byte-frozen. This is a candidate, not a claim of perfect smoothness.
+
+Equipment fitting against that frozen pair was released at15:00ET. The actual game-render capture is now running from a fresh byte-matched build. Parent opened initial LOW-left Flow front/side/TOP originals; handle/grip fit remains questionable rather than certified. Complete all-angle judgments, boards and C physical return are pending. An earlier setup-only observer failure opened no page and is retained separately. TOP helper preparation alone is only source proof. Nothing here is accepted art, a final score, an installed release or a default/publication change. Final scoring remains held until Derrick accepts the look.
+
+Derrick's14:54 new saber/glove concept-mesh work is queued AFTER this current pass, under Bead.13.31 and `.plans/2026-12-08-ghost-reference-equipment-assets.md`. The helmet waits. Those future sheets do not replace this pass's B or existing production equipment.
 
 Earlier002 and its pictures are preserved under `../round7-equipment-taper-001/pass-002/`. The active plan is `.plans/2026-12-08-ghost-forearm-remodel-equipment-fit.md` in the owning repository. The last scored003 matrix is unchanged; this new experiment is not counted as a pass.

@@ -1,0 +1,12 @@
+{
+  "time": 1796759408.9687307,
+  "observedTIDs": 56,
+  "activeSamples": 431,
+  "allSamplesContained": true,
+  "liveObservedTIDs": [],
+  "remainingCgroups": [],
+  "containerRemains": false,
+  "gpuPIDs": "",
+  "mainPID": "0",
+  "physicalReturn": true
+}

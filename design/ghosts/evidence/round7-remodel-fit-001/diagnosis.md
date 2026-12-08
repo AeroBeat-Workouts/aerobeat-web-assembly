@@ -4,7 +4,7 @@ Diagnosis completed before implementation GO from the two source owners' read-on
 
 ## Exact observed failure
 
-Derrick rejected the forearm's bulge before the wrist, the saber sitting outside the grip in other angles, and the glove opening facing the head. The modeler's actual002 HIGH section measurements show left Y-diameter dropping from0.129625m at axial|X|1.14 to0.123772m at1.18, then increasing to0.132982m at1.280137 before the hand seam. Right and Z-plane sections also reverse. The equipment author opened actual002 Flow front/side and Boxing three-quarter; side reveals placement that the front projection obscures.
+Derrick rejected the forearm's bulge before the wrist, the saber sitting outside the grip in other angles, and the glove opening facing the head. The modeler's actual002 HIGH section measurements show left Y-diameter dropping from0.129625 at axial|X|1.14 to0.123772 at1.18, then increasing to0.132982 at1.280137 before the hand seam (existing model coordinates, not a calibrated world-meter claim). Right and Z-plane sections also reverse. The equipment author opened actual002 Flow front/side and Boxing three-quarter; side reveals placement that the front projection obscures.
 
 ## Expected behavior
 
