@@ -1,0 +1,13 @@
+State  Recv-Q Send-Q                         Local Address:Port  Peer Address:PortProcess                           
+LISTEN 0      4096                           127.0.0.53%lo:53         0.0.0.0:*                                     
+LISTEN 0      4096                 100.71.80.71%tailscale0:443        0.0.0.0:*                                     
+LISTEN 0      4096                                 0.0.0.0:22         0.0.0.0:*                                     
+LISTEN 0      4096                              127.0.0.54:53         0.0.0.0:*                                     
+LISTEN 0      4096                 100.71.80.71%tailscale0:52016      0.0.0.0:*                                     
+LISTEN 0      4096                               127.0.0.1:631        0.0.0.0:*                                     
+LISTEN 0      4096                               127.0.0.1:11000      0.0.0.0:*                                     
+LISTEN 0      128                                127.0.0.1:30001      0.0.0.0:*    users:(("python3",pid=2089,fd=4))
+LISTEN 0      4096                                   [::1]:631           [::]:*                                     
+LISTEN 0      4096   [fd7a:115c:a1e0::12e:5048]%tailscale0:443           [::]:*                                     
+LISTEN 0      4096                                    [::]:22            [::]:*                                     
+LISTEN 0      4096   [fd7a:115c:a1e0::12e:5048]%tailscale0:42510         [::]:*                                     

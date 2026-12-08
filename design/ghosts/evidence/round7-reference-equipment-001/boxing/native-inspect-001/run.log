@@ -1,0 +1,26 @@
+Running as unit: aerobeat-reference-glove-inspect-001.service; invocation ID: 8815857395ae4758a8e77e70d9be7baa
+Blender 4.0.2
+PLY import of 'master.ply' took 407.1 ms
+Traceback (most recent call last):
+  File "/w/reference-glove-inspect-001/scripts/ghosts-r7-reference-glove.py", line 235, in <module>
+    main(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else None)
+  File "/w/reference-glove-inspect-001/scripts/ghosts-r7-reference-glove.py", line 231, in main
+    source_stage(args)
+  File "/w/reference-glove-inspect-001/scripts/ghosts-r7-reference-glove.py", line 124, in source_stage
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+  File "/usr/share/blender/scripts/modules/bpy/ops.py", line 109, in __call__
+    ret = _op_call(self.idname_py(), kw)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: Error: Cannot apply to a multi user: Object "reference-glove-trellis-source", Mesh "master", aborting
+
+
+Error: script failed, file: '/w/reference-glove-inspect-001/scripts/ghosts-r7-reference-glove.py', exiting.
+Error: Cannot apply to a multi user: Object "reference-glove-trellis-source", Mesh "master", aborting
+
+Blender quit
+Finished with result: exit-code
+Main processes terminated with: code=exited/status=1
+Service runtime: 1.872s
+CPU time consumed: 19ms
+Memory peak: 10.0M
+Memory swap peak: 0B

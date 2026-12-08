@@ -1,0 +1,19 @@
+{
+  "startTime": 1796768371.6008809,
+  "endTime": 1796768397.8063235,
+  "seconds": 26.205444308929145,
+  "exitCode": 0,
+  "stopReason": "FileNotFoundError(2, 'No such file or directory')",
+  "admittedBeforeBlender": true,
+  "observedTIDs": 35,
+  "liveTIDs": [],
+  "livePIDs": [],
+  "remainingCgroups": [],
+  "containerRemains": false,
+  "gpuAfter": "",
+  "physicalReturn": true,
+  "memoryAfter": {
+    "available": 123038056448,
+    "swapUsed": 2103410688
+  }
+}

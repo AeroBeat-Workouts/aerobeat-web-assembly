@@ -1,0 +1,26 @@
+Running as unit: aerobeat-reference-saber-cleanup-001.service; invocation ID: ecaf2db4fad04eae91c46df5d6c45e8d
+Blender 4.0.2
+PLY import of 'master.ply' took 64.7 ms
+Traceback (most recent call last):
+  File "/w/reference-saber-cleanup-001/scripts/ghosts-r7-reference-saber.py", line 190, in <module>
+    main()
+  File "/w/reference-saber-cleanup-001/scripts/ghosts-r7-reference-saber.py", line 181, in main
+    module.run(args.source, args.output)
+  File "/w/reference-saber-cleanup-001/scripts/ghosts-r7-reference-saber-cleanup.py", line 78, in run
+    bpy.ops.object.voxel_remesh()
+  File "/usr/share/blender/scripts/modules/bpy/ops.py", line 109, in __call__
+    ret = _op_call(self.idname_py(), kw)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: Error: Voxel remesher failed to create mesh
+
+
+Error: script failed, file: '/w/reference-saber-cleanup-001/scripts/ghosts-r7-reference-saber.py', exiting.
+Error: Voxel remesher failed to create mesh
+
+Blender quit
+Finished with result: exit-code
+Main processes terminated with: code=exited/status=1
+Service runtime: 2.732s
+CPU time consumed: 17ms
+Memory peak: 10.2M
+Memory swap peak: 0B

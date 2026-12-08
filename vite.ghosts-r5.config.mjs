@@ -14,6 +14,9 @@ const beforeHigh=process.env.AEROBEAT_R5_BEFORE_HIGH_GLB,beforeLow=process.env.A
 if(Boolean(beforeHigh)!==Boolean(beforeLow))throw new Error('Provide both before high/low GLBs.');
 const equipmentReview=process.env.AEROBEAT_R5_EQUIPMENT==='1';
 const referenceInputs={saber:process.env.AEROBEAT_R5_REFERENCE_SABER,glove:process.env.AEROBEAT_R5_REFERENCE_GLOVE};
+const referenceGripInput=process.env.AEROBEAT_R5_REFERENCE_SABER_GRIP_DISTANCE;
+if(referenceGripInput!==undefined&&(!referenceInputs.saber||!referenceGripInput.trim()||!Number.isFinite(Number(referenceGripInput))||Number(referenceGripInput)<0))throw new Error('Reference saber grip distance requires --reference-saber and a finite number >=0');
+const referenceGripDistance=referenceGripInput===undefined?.09:Number(referenceGripInput);
 const referenceReview=Object.values(referenceInputs).some(Boolean);
 if(referenceReview&&!equipmentReview)throw new Error('Reference equipment requires --equipment');
 const catalogPath=resolve(renderer,'src/gameplay-assets.js'),rendererSourceRoot=realpathSync(resolve(renderer,'src')),virtualCatalog='\0r5-private-reference-catalog';
@@ -61,7 +64,7 @@ if(equipmentReview){
       if(source.length<20||source.readUInt32LE(0)!==0x46546c67||source.readUInt32LE(4)!==2||source.readUInt32LE(8)!==source.length||source.readUInt32LE(16)!==0x4e4f534a)throw new Error(`Invalid reference GLB: ${prop}`);
       const document=JSON.parse(source.subarray(20,20+source.readUInt32LE(12)).toString('utf8'));
       if(document.asset?.version!=='2.0'||!document.meshes?.length)throw new Error(`Reference GLB has no mesh: ${prop}`);
-      const path=`private-reference/${prop}.glb`,asset={...gameplayAssets.find(asset=>asset.id===id),path,manifestPath:null,bytes:source.length,sha256:createHash('sha256').update(source).digest('hex'),privatePrototype:true};
+      const path=`private-reference/${prop}.glb`,asset={...gameplayAssets.find(asset=>asset.id===id),path,manifestPath:null,bytes:source.length,sha256:createHash('sha256').update(source).digest('hex'),privatePrototype:true,...(prop==='saber'?{gripDistanceGLB:referenceGripDistance}:{})};
       overrides.push(asset);files.push({fileName:`assets/gameplay/private-reference-preview/${path}`,source});
     }
     referenceMetadata={kind:'private reference prototypes; not an SDK release or new-art acceptance',baseSdk:{revision,release:gameplayAssetReleaseVersion,sourceCommit:original.gameplayAssetSourceCommit,inventorySha256:original.gameplayAssetInventorySha256,proofSha256:original.gameplayAssetProofSha256},selected:overrides};

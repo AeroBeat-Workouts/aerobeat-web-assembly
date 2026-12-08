@@ -76,6 +76,8 @@ let equipmentPoses=[];
 function stageGameEquipment(){
   if(!gameEquipment)return;
   equipmentPoses=[];
+  const referenceSaber=referenceEquipment?.selected.find(asset=>asset.role==='flow-saber');
+  const referenceGlove=referenceEquipment?.selected.find(asset=>asset.role==='boxing-glove');
   if(equipmentEnabled&&mode!=='rest')for(const hand of ['left','right']){
     const joint=posedJoint(hand==='left'?'LeftHand':'RightHand');
     const rotation=new pc.Quat().setFromMat4(joint),base=equipmentConfigDefaults[mode].perHand[hand];
@@ -83,14 +85,16 @@ function stageGameEquipment(){
     if(mode==='flow'){
       // Actual GLB hilt is -Z .18..0; factory child Y-90 maps it to +X.
       // Keep its midpoint compensation, but seat it distally inside the grip.
-      // BEFORE deliberately preserves the old002 proximal socket.
+      // Original BEFORE preserves old002; reference props use the current palm
+      // and the author's explicit -Z grip distance, independent of body variant.
       frame.setFromEulerAngles(base.rotationEulerDeg.x,base.rotationEulerDeg.y,base.rotationEulerDeg.z);
-      const grip=joint.transformVector(new pc.Vec3(hand==='left'?.045:-.045,variant==='before'?-.025:.075,0));
+      const grip=joint.transformVector(new pc.Vec3(hand==='left'?.045:-.045,!referenceSaber&&variant==='before'?-.025:.075,0));
       anchor.add(grip);
       const axis=new pc.Quat().mul2(rotation,frame).transformVector(pc.Vec3.RIGHT);
-      anchor.sub(axis.mulScalar(.09*base.scale));
-    }else if(variant==='before'){
-      // Exact old002 attachment, including its incorrect cuff direction.
+      anchor.sub(axis.mulScalar((referenceSaber?.gripDistanceGLB??.09)*base.scale));
+    }else if(referenceGlove||variant==='before'){
+      // Reference glove is authored at Hand origin (+Y fingers, -Y opening).
+      // Without a reference glove, preserve the exact old002 attachment.
       frame.mul2(new pc.Quat().setFromEulerAngles(0,hand==='left'?90:-90,0),new pc.Quat().setFromEulerAngles(base.rotationEulerDeg.x,base.rotationEulerDeg.y,base.rotationEulerDeg.z));
     }else{
       // Actual cuff is GLB +Z, not fingers. Map it to proximal hand-local -Y.
@@ -103,6 +107,9 @@ function stageGameEquipment(){
       anchor.add(joint.transformVector(new pc.Vec3(0,(.26+.05)*base.scale-.03,0)));
     }
     const q=new pc.Quat().mul2(rotation,frame).normalize();
+    // Cancel only the retained factory child translation; right X mirror stays
+    // child-local and is applied exactly once by stageGlove.
+    if(mode==='boxing'&&referenceGlove)anchor.sub(q.transformVector(new pc.Vec3(0,0,.05*base.scale)));
     equipmentPoses.push(createResolvedEquipmentPose({role:`${hand}_wrist`,mode,anchor:{x:anchor.x+1.5,y:anchor.y,z:anchor.z},scale:base.scale,orientation:{x:q.x,y:q.y,z:q.z,w:q.w},geometryIdentity:mode==='flow'?saberCapsuleGeometry.identity:gloveObbGeometry.identity,configIdentity:equipmentConfigIdentity}));
   }
   gameEquipment.stageGameplayEquipment(equipmentPoses,{},false);
@@ -264,6 +271,15 @@ async function boot(){
   surfaces=surfaceVariants.get('before');
   app=new pc.Application(canvas,{graphicsDeviceOptions:{alpha:false,antialias:false,preserveDrawingBuffer:true}});
   app.graphicsDevice.maxPixelRatio=1;app.setCanvasResolution(pc.RESOLUTION_FIXED,1024,1024);
+  if(referenceEquipment){
+    // Lit authored PBR needs illumination; the original unlit review stays unchanged.
+    app.scene.ambientLight.set(.28,.28,.28);
+    for(const [name,intensity,rotation] of [['key',.85,[45,30,0]],['fill',.35,[25,-140,0]]]){
+      const light=new pc.Entity(`R7-reference-${name}`);
+      light.addComponent('light',{type:'directional',color:new pc.Color(1,1,1),intensity,castShadows:false});
+      light.setLocalEulerAngles(...rotation);app.root.addChild(light);
+    }
+  }
   camera=new pc.Entity('R5-turntable-camera');camera.addComponent('camera',{projection:pc.PROJECTION_PERSPECTIVE,fov:30,nearClip:.01,farClip:30,clearColor:new pc.Color(0,0,0,1)});app.root.addChild(camera);
   root=new pc.Entity('R5-production-skin');app.root.addChild(root);
   if(__GHOST_R5_EQUIPMENT__){

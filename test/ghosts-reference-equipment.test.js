@@ -10,11 +10,11 @@ import { createRequire } from 'node:module';
 const root=new URL('../',import.meta.url).pathname;
 const renderer=resolve(root,'../.ghosts-renderer');
 const base=await import(pathToFileURL(resolve(renderer,'src/gameplay-assets.js')));
-const assetRoot=resolve(root,'../aerobeat-web-assembly-menu-integration/.tmp/theme-snapshots/aerobeat-web-renderer/assets/gameplay/0.0.13');
+const assetRoot=resolve(process.env.AEROBEAT_R5_EQUIPMENT_ASSETS??resolve(renderer,`assets/gameplay/${base.gameplayAssetReleaseVersion}`));
 const saber=resolve(assetRoot,'flow-saber/flow-saber-v1.glb'),glove=resolve(assetRoot,'boxing-glove/boxing-glove-v1.glb');
 let sequence=0;
 async function config(overrides={}){
-  const env={AEROBEAT_R5_EQUIPMENT:'1',AEROBEAT_R5_EQUIPMENT_ASSETS:assetRoot,AEROBEAT_R5_REFERENCE_SABER:undefined,AEROBEAT_R5_REFERENCE_GLOVE:undefined,...overrides};
+  const env={AEROBEAT_R5_EQUIPMENT:'1',AEROBEAT_R5_EQUIPMENT_ASSETS:assetRoot,AEROBEAT_R5_REFERENCE_SABER:undefined,AEROBEAT_R5_REFERENCE_GLOVE:undefined,AEROBEAT_R5_REFERENCE_SABER_GRIP_DISTANCE:undefined,...overrides};
   const prior=Object.fromEntries(Object.keys(env).map(key=>[key,process.env[key]]));
   try{for(const [key,value] of Object.entries(env)){if(value===undefined)delete process.env[key];else process.env[key]=value;}
     return (await import(pathToFileURL(resolve(root,'vite.ghosts-r5.config.mjs')).href+'?test='+sequence++)).default;
@@ -65,6 +65,51 @@ test('private references require equipment, valid GLBs and unchanged original pi
     writeFileSync(resolve(temp,'flow-saber/flow-saber-v1.glb'),Buffer.alloc(6492));
     await assert.rejects(config({AEROBEAT_R5_EQUIPMENT_ASSETS:temp,AEROBEAT_R5_REFERENCE_SABER:saber}),/Pinned actual game asset mismatch: flow-saber/);
   }finally{rmSync(temp,{recursive:true,force:true});}
+});
+
+test('explicit saber grip distance validates, defaults and clears inherited CLI state',async()=>{
+  for(const [input,expected] of [[undefined,.09],['0',0],['.123',.123]]){
+    const result=await config({AEROBEAT_R5_REFERENCE_SABER:saber,AEROBEAT_R5_REFERENCE_SABER_GRIP_DISTANCE:input});
+    assert.equal(JSON.parse(result.define.__GHOST_R5_REFERENCE_EQUIPMENT__).selected[0].gripDistanceGLB,expected);
+  }
+  for(const input of ['NaN','Infinity','-.1',''])await assert.rejects(config({AEROBEAT_R5_REFERENCE_SABER:saber,AEROBEAT_R5_REFERENCE_SABER_GRIP_DISTANCE:input}),/finite number >=0/);
+  await assert.rejects(config({AEROBEAT_R5_REFERENCE_SABER_GRIP_DISTANCE:'.1'}),/requires --reference-saber/);
+  const cli=readFileSync(resolve(root,'scripts/build-ghosts-r5-review.mjs'),'utf8');
+  const apply=new Function('values','process',cli.slice(cli.indexOf('const gripDistance=values'),cli.indexOf("for(const prop of ['saber','glove'])")));
+  const processState={env:{AEROBEAT_R5_REFERENCE_SABER_GRIP_DISTANCE:'.8'}};
+  apply({},processState);assert.equal(processState.env.AEROBEAT_R5_REFERENCE_SABER_GRIP_DISTANCE,undefined);
+  apply({'reference-saber':saber,'reference-saber-grip-distance':'.123'},processState);assert.equal(processState.env.AEROBEAT_R5_REFERENCE_SABER_GRIP_DISTANCE,'.123');
+  assert.throws(()=>apply({'reference-saber-grip-distance':'.123'},processState),/requires --reference-saber/);
+});
+
+test('actual socket source seats reference grip and glove origin independent of body variant',async()=>{
+  const require=createRequire(resolve(renderer,'package.json')),pc=await import(pathToFileURL(require.resolve('playcanvas/build/playcanvas/src/index.js')));
+  const {equipmentConfigDefaults}=await import('../src/equipment-config-defaults.js');
+  const {createResolvedEquipmentPose,saberCapsuleGeometry,gloveObbGeometry}=await import('@aerobeat/web-contracts');
+  const source=readFileSync(resolve(root,'src/review/ghosts-r5.js'),'utf8');
+  const stage=source.slice(source.indexOf('function stageGameEquipment(){'),source.indexOf('async function setVariant('));
+  const joints=Object.fromEntries(['LeftHand','RightHand'].map((name,i)=>[name,new pc.Mat4().setTRS(new pc.Vec3(i?-.4:.4,1.3,.2),new pc.Quat().setFromEulerAngles(13,i?27:-19,8),pc.Vec3.ONE)]));
+  const run=new Function('pc','referenceEquipment','equipmentConfigDefaults','posedJoint','mode','variant','createResolvedEquipmentPose','saberCapsuleGeometry','gloveObbGeometry',`let equipmentPoses=[],equipmentEnabled=true,gameEquipment={stageGameplayEquipment(){},equipmentDiagnostics:{assetMode:'glb'}},equipmentConfigIdentity={schema:'aerobeat/equipment_config_identity',version:1,algorithm:'sha256',value:'0'.repeat(64)};${stage};stageGameEquipment();return equipmentPoses;`);
+  const poses=(mode,variant,selected)=>run(pc,selected?{selected}:null,equipmentConfigDefaults,name=>joints[name],mode,variant,createResolvedEquipmentPose,saberCapsuleGeometry,gloveObbGeometry);
+  const world=(pose,local)=>new pc.Mat4().setTRS(new pc.Vec3(pose.anchor.x,pose.anchor.y,pose.anchor.z),new pc.Quat(pose.orientation.x,pose.orientation.y,pose.orientation.z,pose.orientation.w),new pc.Vec3(pose.scale,pose.scale,pose.scale)).transformPoint(local);
+  const close=(a,b)=>assert.ok(a.distance(b)<1e-6,`${a.toString()} != ${b.toString()}`);
+  for(const variant of ['before','after']){
+    for(const distance of [0,.123])for(const pose of poses('flow',variant,[{role:'flow-saber',gripDistanceGLB:distance}])){
+      const left=pose.role==='left_wrist',joint=joints[left?'LeftHand':'RightHand'];
+      const childGrip=new pc.Quat().setFromEulerAngles(0,-90,0).transformVector(new pc.Vec3(0,0,-distance));
+      close(world(pose,childGrip),joint.transformPoint(new pc.Vec3(left?.045:-.045,.075,0)).add(new pc.Vec3(1.5,0,0)));
+      assert.equal(pose.scale,2);
+    }
+    const originalBefore=poses('boxing','before',null);
+    for(const [index,pose] of poses('boxing',variant,[{role:'boxing-glove'}]).entries()){
+      close(world(pose,new pc.Vec3(0,0,.05)),joints[index?'RightHand':'LeftHand'].getTranslation().add(new pc.Vec3(1.5,0,0)));
+      assert.deepEqual(pose.orientation,originalBefore[index].orientation);assert.equal(pose.scale,.75);
+    }
+  }
+  for(const pose of poses('flow','before',null)){
+    const left=pose.role==='left_wrist';
+    close(world(pose,new pc.Vec3(.09,0,0)),joints[left?'LeftHand':'RightHand'].transformPoint(new pc.Vec3(left?.045:-.045,-.025,0)).add(new pc.Vec3(1.5,0,0)));
+  }
 });
 
 test('private adapter reuses real SDK physical appearance; only saber glow tints and old equipment delegates',async()=>{
