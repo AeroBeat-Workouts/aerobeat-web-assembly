@@ -84,20 +84,30 @@ test('Light/Dark share geometry, cover treatment and rows clip with real bounded
   assert.deepEqual(snapshots[0],snapshots[1]);setPalette('dark');
 });
 
-test('migration retains one shared kit across Options/More/Privacy/Themes on the same menu',()=>{
+test('migration retains one shared kit and stages replacements before retiring the usable page',()=>{
   const events=[],updates=new Set(),destroy=new Set();
   const menu={targets:[],app:{on(_e,f){updates.add(f);},off(_e,f){updates.delete(f);}},onDestroy(f){destroy.add(f);return()=>destroy.delete(f);}};
-  const factory=name=>(m)=>{assert.equal(m,menu);events.push(`create:${name}`);return{clear(){},dispose(){events.push(`dispose:${name}`);}};};
+  let failShared=false,removed=0;
+  const factory=name=>(m)=>{assert.equal(m,menu);if(name==='shared'&&failShared)throw new Error('supplier unavailable');
+    events.push(`create:${name}`);const items=new Set();return{items,clear(filter=()=>true){for(const p of items)if(filter(p))items.delete(p);},dispose(){events.push(`dispose:${name}`);}};};
   const host=createRound5Host({menu,pc:{},makeKit:factory('legacy'),makeSharedKit:factory('shared')});
-  const build=()=>({remove(){},reveal(){},update(){}});
-  host.show('setup',build);host.show('home',build);host.show('preview',build);
-  assert.deepEqual(events,['create:legacy','dispose:legacy','create:shared']);
+  const build=()=>({remove(){removed++;},reveal(){},update(){}});
+  host.show('setup',build);const prior=host.screen,legacy=host.kit;
+  failShared=true;assert.throws(()=>host.show('home',build),/supplier unavailable/);
+  assert.equal(host.screen,prior);assert.equal(host.kit,legacy);assert.equal(host.route,'setup');assert.equal(removed,0);
+  assert.deepEqual(events,['create:legacy'],'failed factory must not retire the previous supplier');
+  failShared=false;host.show('home',build);host.show('preview',build);
+  assert.deepEqual(events,['create:legacy','create:shared','dispose:legacy']);
+  const preview=host.screen,shared=host.kit,removeCount=removed,kept={};shared.items.add(kept);
+  assert.throws(()=>host.show('more',kit=>{kit.items.add({partial:true});throw new Error('renderer failed');}),/renderer failed/);
+  assert.equal(host.screen,preview);assert.equal(host.kit,shared);assert.equal(host.route,'preview');assert.equal(removed,removeCount);
+  assert.deepEqual([...shared.items],[kept],'only partial candidate parts are retired on throw');
   for(const route of ['options','more','privacy']) {
     host.show(route,build);
-    assert.deepEqual(events,['create:legacy','dispose:legacy','create:shared'],'activated routes retain the same supplier');
+    assert.deepEqual(events,['create:legacy','create:shared','dispose:legacy'],'activated routes retain the same supplier');
   }
   host.show('themes',build);host.dispose();
-  assert.deepEqual(events,['create:legacy','dispose:legacy','create:shared','dispose:shared']);
+  assert.deepEqual(events,['create:legacy','create:shared','dispose:legacy','dispose:shared']);
   assert.equal(updates.size,0);assert.equal(destroy.size,0);
 });
 

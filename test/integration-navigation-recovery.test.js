@@ -15,6 +15,7 @@ import { renderHomeV2 } from '../src/integration/home-v2.js';
 import { renderSettingsV2 } from '../src/integration/settings-v2.js';
 import { renderPreviewV2 } from '../src/integration/preview-v2.js';
 import { renderSearchV2 } from '../src/integration/search-v2.js';
+import { renderMoreV2 } from '../src/integration/utilities-v2.js';
 import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from '../src/integration/onboarding-v2.js';
 const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
 function hook(name) {
@@ -67,7 +68,7 @@ function fixture(t) {
   const pc = { Entity, Vec3, ShaderMaterial };
   let failure = null;
   const host = createRound5Host({ menu, pc, makeSharedKit: createKit,
-    sharedRoutes: ['home', 'preview', 'search', 'settings', 'library', 'archive', 'for-you', ...ONBOARDING_V2_ROUTES] });
+    sharedRoutes: ['home', 'preview', 'search', 'settings', 'more', 'library', 'archive', 'for-you', ...ONBOARDING_V2_ROUTES] });
   const vertical = { route: 'preview', playlist: { maps: [{}] }, busy: false }, notes = [], starts = [];
   const context = vm.createContext({ round5Host: host, menu, vertical,
     state: { mode: 'menu', athleteTier: 'admin', premium: { archive: [], forYou: [] }, inbox: null },
@@ -81,7 +82,7 @@ function fixture(t) {
     primaryView: () => ({ playlist: { id: 'existing', name: 'Existing playlist', songs: [] }, mode: 'flow', lane: 'off', knees: true }),
     previewChoices: () => ({ mode: 'flow', lane: 'off', knees: true }),
     selectPlaylist() {}, selectMode() {}, selectPreviewLane() {}, selectPreviewKnees() {}, selectPreviewModifier() {},
-    renderHomeV2, renderPreviewV2, renderSettingsV2, renderSearchV2,
+    renderHomeV2, renderPreviewV2, renderSettingsV2, renderSearchV2, renderMoreV2,
     getSearchController: () => ({}), createTextEntry: () => ({ dispose() {} }), imageFor: () => null,
     renderLibraryV2(kit, view, actions) {
       const screen = renderLibraryV2(kit, view, actions);
@@ -115,6 +116,10 @@ test('actual admission-rejected Workout keeps Library and subsequent navigation 
   h.settle();
   assert.ok([...h.host.kit.items].some(p => p.name === 'library-row-1' && p.alive && p.root.enabled && p.show > .9));
   h.select('v2-nav-settings'); assert.equal(h.host.route, 'settings', h.notes.join('\n'));
+  h.select('settings-more'); assert.equal(h.host.route, 'more', h.notes.join('\n'));
+  h.settle(); assert.ok([...h.host.kit.items].some(p => p.name === 'more-v2-panel' && p.root.enabled && p.show > .9));
+  h.select('more-library'); assert.equal(h.host.route, 'library', h.notes.join('\n'));
+  h.select('v2-nav-settings'); assert.equal(h.host.route, 'settings');
   h.select('v2-nav-library'); assert.equal(h.host.route, 'library');
   h.select('v2-nav-search'); assert.equal(h.host.route, 'search', h.notes.join('\n'));
   h.select('v2-nav-library'); assert.equal(h.host.route, 'library');

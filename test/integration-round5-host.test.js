@@ -514,13 +514,26 @@ test('effective fixed difficulty clears on free/guest but remains available to a
   assert.match(source, /async function playSong\(run\) \{\s*if \(state\.run !== run\) return;\s*syncDifficulty\(\);/);
 });
 
-test('legacy Library/More and results Back re-enter production Home without another world', () => {
-  const { context: c, menu, part, kit } = fixture(); c.probe.showRound5('home'); part('library').onSelect();
-  assert.equal(c.round5Host.active, false); assert.equal(menu.screen.id, 'library'); menu.tick();
-  menu.goTo({ id: 'home' }); menu.tick(); assert.equal(c.round5Host.route, 'home');
+test('native Library stays host-owned and Library/results Back re-enter production Home without another world', () => {
+  const { context: c, menu, part, kit, calls } = fixture();
+  c.myMusic={libraryItem:()=>({title:'My Music',sub:'Sign in'})};c.game.libraryView={songs:[]};
+  const start=source.indexOf('function libraryPlace(');vm.runInContext(source.slice(start,source.indexOf('\n}',start)+2),c);
+  // Host-intent spy only; actual pinned Library artwork/parts run in navigation-recovery.test.
+  c.renderLibraryV2=(owner,view,actions)=>{calls.push(['library-render',view,actions]);
+    const parts=[owner.add({key:'library-body'}),owner.add({key:'library-back',onSelect:actions.back})];
+    return{parts,reveal(){},update(){},remove(){for(const p of parts)owner.remove(p);}};};
+  c.probe.showRound5('home'); part('library').onSelect();
+  assert.equal(c.round5Host.active,true);assert.equal(c.round5Host.route,'library');assert.equal(c.vertical.route,'library');
+  assert.equal(menu.screen.id,'home','Library never enters the disabled stock renderer');menu.tick();
+  assert.equal(c.round5Host.route,'library','native tick must not replace the actual Library');
+  const library=calls.findLast(call=>call[0]==='library-render')[1];
+  assert.equal(library.title,'Library');assert.equal(library.lines[0],'No downloaded songs yet');
+  assert.equal(library.items[0].title,'Empty');assert.equal(library.items[1].title,'My Music');
+  part('library-back').onSelect();menu.tick();assert.equal(c.round5Host.route,'home');
   c.probe.leaveRound5(); menu.goTo({ id: 'results' }); menu.tick();
   menu.goTo({ id: 'home' }); menu.tick(); assert.equal(c.round5Host.route, 'home');
   assert.equal(c.round5Host.kit, kit); assert.equal(menu.extra.disabled, false);
+  assert.equal(calls.some(call=>call[0]==='world'),false,'navigation preserves the same world');
 });
 
 test('guest Account uses genuine existing hosted auth and XR device entry', async () => {
@@ -1069,8 +1082,14 @@ test('activated More/Privacy/Themes retain the same shared factory/framing', () 
   host.dispose();
 });
 
-test('actual More preserves identity/navigation and only Settings/Library native intents without old chrome', () => {
+test('actual More preserves identity/navigation and opens the host-owned native-data Library without old chrome', () => {
   const f = fixture(), c = f.context;
+  c.myMusic={libraryItem:()=>({title:'My Music',sub:'Your songs'})};c.game.libraryView={songs:[]};
+  const start=source.indexOf('function libraryPlace(');vm.runInContext(source.slice(start,source.indexOf('\n}',start)+2),c);
+  // Same intent-spy boundary as the existing Settings/More presenters in this fixture.
+  c.renderLibraryV2=(owner,view,actions)=>{f.calls.push(['library-render',view,actions]);
+    const parts=[owner.add({key:'library-body'}),owner.add({key:'library-home',onSelect:actions.home})];
+    return{parts,reveal(){},update(){},remove(){for(const p of parts)owner.remove(p);}};};
   c.auth.athlete = { friends: { handle: 'ActualAthlete#1234' } };
   c.probe.showRound5('more'); const call = f.calls.findLast(v => v[0] === 'more-v2-render');
   assert.equal(call[1].signedIn, true); assert.equal(call[1].paid, true); assert.equal(call[1].handle, 'ActualAthlete#1234');
@@ -1078,7 +1097,12 @@ test('actual More preserves identity/navigation and only Settings/Library native
   for (const key of ['account-chip', 'strip-fullscreen', 'strip-settings']) assert.equal(f.part(key), undefined);
   for (const key of ['home', 'search', 'library', 'friends', 'settings', 'account', 'calibrate', 'fullscreen', 'back']) assert.equal(typeof call[2][key], 'function');
   f.part('more-settings').onSelect(); assert.equal(c.round5Host.route, 'settings');
-  c.probe.showRound5('more'); f.part('more-library').onSelect(); assert.equal(c.round5Host.active, false); assert.equal(f.menu.screen.id, 'library');
+  c.probe.showRound5('more'); f.part('more-library').onSelect();
+  assert.equal(c.round5Host.active,true);assert.equal(c.round5Host.route,'library');assert.equal(c.vertical.route,'library');
+  assert.equal(f.menu.screen.id,'home','More cannot delegate to disabled stock Library');assert.equal(c.round5Host.kit,f.kit);
+  const library=f.calls.findLast(v=>v[0]==='library-render');
+  assert.equal(library[1].signedIn,true);assert.equal(library[1].handle,'ActualAthlete#1234');assert.equal(library[1].title,'Library');
+  assert.ok(f.part('library-body'));f.part('library-home').onSelect();assert.equal(c.round5Host.route,'home');
   assert.equal(f.calls.some(v => v[0] === 'privacy-api' || v[0] === 'capture-opt-out' || v[0] === 'body-calibration'), false);
 });
 
