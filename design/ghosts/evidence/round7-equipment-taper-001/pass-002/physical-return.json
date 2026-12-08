@@ -1,0 +1,22 @@
+{
+  "time": 1796753881.0994577,
+  "machine": "dgx-spark-b",
+  "claimRetained": "14933e47ae114fcb9a5479bca18a7c0a",
+  "sourceSHA256": "2527bc853e038cc512c5761ed99b4f35f1974326e10afc7a2cbf0b66d65ddb50",
+  "allObservedTIDs": 55,
+  "sampleRows": 342,
+  "allAffinitiesWithin0to7": true,
+  "allMemoryMaxBytes": 34359738368,
+  "allSwapMaxAndCurrentBytes": 0,
+  "peakObservedMemoryCurrentBytes": 408731648,
+  "remainingObservedTIDs": [],
+  "remainingCgroups": [],
+  "ownedContainerPresent": false,
+  "unitState": "MainPID=0\nControlGroup=\nActiveState=inactive\nSubState=dead\n",
+  "remainingNativeHelpers": [],
+  "gpuProcesses": "",
+  "postMemAvailableBytes": 123366088704,
+  "postUsedMemoryBytes": 7297077248,
+  "memoryReturnedWithinAdmissionBounds": true,
+  "physicalReturn": true
+}

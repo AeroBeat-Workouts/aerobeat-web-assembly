@@ -1,0 +1,70 @@
+{
+  "physicalReturn": true,
+  "remote": {
+    "host": "dgx-spark-c",
+    "at": 1796754532.0532615,
+    "observedOwnedPids": [
+      1736985,
+      1736993,
+      1736998,
+      1737000,
+      1737002,
+      1737005,
+      1737006,
+      1737028,
+      1737031,
+      1737033,
+      1737798,
+      1737799
+    ],
+    "presentOwnedPids": [],
+    "observedOwnedTidCount": 117,
+    "presentOwnedTids": [],
+    "scopePresent": false,
+    "remainingScopePids": [],
+    "ports": {
+      "37621": 111,
+      "37622": 111
+    },
+    "unitProperties": "MainPID=0\nControlGroup=\nActiveState=inactive\nSubState=dead\n",
+    "unitQueryExit": 0,
+    "allObservedThreadsCpu0to7": true,
+    "threadSamples": [
+      71,
+      115,
+      48
+    ],
+    "gpuProcesses": "",
+    "gpuQueryExit": 0
+  },
+  "local": {
+    "host": "derrick-Legion-Go-8APU1",
+    "at": 1796754532.1288192,
+    "observedOwnedPids": [
+      2031561,
+      2031569
+    ],
+    "presentOwnedPids": [],
+    "observedOwnedTidCount": 13,
+    "presentOwnedTids": [],
+    "scopePresent": false,
+    "remainingScopePids": [],
+    "ports": {
+      "37621": 111,
+      "37622": 111
+    },
+    "unitProperties": "MainPID=0\nControlGroup=\nActiveState=inactive\nSubState=dead\n",
+    "unitQueryExit": 0,
+    "allObservedThreadsCpu0to7": true,
+    "threadSamples": [
+      7,
+      13,
+      7
+    ],
+    "gpuProcesses": null,
+    "gpuQueryExit": null
+  },
+  "softwareOnly": true,
+  "hardwareGpuProof": false,
+  "physicalQuestProof": false
+}

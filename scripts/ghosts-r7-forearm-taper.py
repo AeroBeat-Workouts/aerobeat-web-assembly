@@ -11,7 +11,7 @@ import struct
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-MAX_REDUCTION = .12
+MAX_REDUCTION = .20
 START = .94
 PEAK = 1.14
 COLLAR = .020

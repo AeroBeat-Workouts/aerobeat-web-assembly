@@ -1,0 +1,544 @@
+{
+  "at": 1796754423.154,
+  "processes": [
+    {
+      "pid": 1736985,
+      "tasks": [
+        {
+          "tid": 1736985,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1736986,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1736987,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1736988,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1736989,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1736990,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1736991,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1736994,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1736995,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1736996,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1736997,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-equipment-taper-002-003.service\n"
+    },
+    {
+      "pid": 1736993,
+      "tasks": [
+        {
+          "tid": 1736993,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-equipment-taper-002-003.service\n"
+    },
+    {
+      "pid": 1736998,
+      "tasks": [
+        {
+          "tid": 1736998,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737004,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737007,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737008,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737009,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737010,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737011,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737012,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737013,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737014,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737015,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737016,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737017,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737018,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737019,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737020,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737021,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737022,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737023,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737024,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737025,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737026,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737027,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737038,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737048,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737050,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737051,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737052,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737053,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737054,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737055,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737056,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-equipment-taper-002-003.service\n"
+    },
+    {
+      "pid": 1737000,
+      "tasks": [
+        {
+          "tid": 1737000,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737003,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-equipment-taper-002-003.service\n"
+    },
+    {
+      "pid": 1737002,
+      "tasks": [
+        {
+          "tid": 1737002,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-equipment-taper-002-003.service\n"
+    },
+    {
+      "pid": 1737005,
+      "tasks": [
+        {
+          "tid": 1737005,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-equipment-taper-002-003.service\n"
+    },
+    {
+      "pid": 1737006,
+      "tasks": [
+        {
+          "tid": 1737006,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-equipment-taper-002-003.service\n"
+    },
+    {
+      "pid": 1737028,
+      "tasks": [
+        {
+          "tid": 1737028,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737030,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737075,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737076,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737077,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737078,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737079,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737080,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737081,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737082,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737083,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737084,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737085,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737086,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737087,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737088,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737089,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737090,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737091,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737092,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737093,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737094,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737095,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737096,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737097,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737816,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-equipment-taper-002-003.service\n"
+    },
+    {
+      "pid": 1737031,
+      "tasks": [
+        {
+          "tid": 1737031,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737032,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737034,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737035,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737036,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737037,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737039,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737040,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737041,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737042,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737057,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-equipment-taper-002-003.service\n"
+    },
+    {
+      "pid": 1737033,
+      "tasks": [
+        {
+          "tid": 1737033,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737043,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737044,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737045,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737046,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737047,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737049,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737060,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-equipment-taper-002-003.service\n"
+    },
+    {
+      "pid": 1737798,
+      "tasks": [
+        {
+          "tid": 1737798,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737800,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737802,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737803,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737804,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737805,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737807,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737812,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737814,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-equipment-taper-002-003.service\n"
+    },
+    {
+      "pid": 1737799,
+      "tasks": [
+        {
+          "tid": 1737799,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737801,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737806,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737808,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737809,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737810,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737811,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737813,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737815,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737820,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737821,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1737830,
+          "mask": "0-7"
+        }
+      ],
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-equipment-taper-002-003.service\n"
+    }
+  ],
+  "memory": {
+    "memory.max": "8589934592",
+    "memory.swap.max": "0",
+    "memory.current": "246837248",
+    "memory.peak": "254111744"
+  },
+  "hostMeminfo": "MemTotal:       127598768 kB\nMemFree:        102858956 kB\nMemAvailable:   118715748 kB\nBuffers:          609112 kB\nCached:         15695360 kB\nSwapCached:      2645436 kB\nActive:          5572240 kB\nInactive:       14355568 kB\nActive(anon):    3054360 kB\nInactive(anon):   578008 kB\nActive(file):    2517880 kB\nInactive(file): 13777560 kB\nUnevictable:       23292 kB\nMlocked:           23292 kB\nSwapTotal:      16777212 kB\nSwapFree:       11925328 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:             12588 kB\nWriteback:             0 kB\nAnonPages:       3614852 kB\nMapped:           626868 kB\nShmem:              4532 kB\nKReclaimable:     702772 kB\nSlab:            1309948 kB\nSReclaimable:     702772 kB\nSUnreclaim:       607176 kB\nKernelStack:       16496 kB\nShadowCallStack:    4204 kB\nPageTables:        44816 kB\nSecPageTables:     38016 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:    80576596 kB\nCommitted_AS:   11535696 kB\nVmallocTotal:   135288315904 kB\nVmallocUsed:      120560 kB\nVmallocChunk:          0 kB\nPercpu:            66000 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:      4096 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:   1048576 kB\nFilePmdMapped:         0 kB\nCmaTotal:              0 kB\nCmaFree:               0 kB\nBalloon:               0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\n"
+}

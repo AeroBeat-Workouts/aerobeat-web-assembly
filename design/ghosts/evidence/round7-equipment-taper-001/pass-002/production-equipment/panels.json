@@ -1,0 +1,1186 @@
+{
+  "referencePanels": 120,
+  "panels": [
+    {
+      "file": "panels/b-before-flow-low-both-front-context.png",
+      "left": "references/b-contour-flow.png",
+      "right": "before-flow-low-both-front-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-low-left-front-hand.png",
+      "left": "references/flow-left.png",
+      "right": "before-flow-low-left-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-low-right-front-hand.png",
+      "left": "references/flow-right.png",
+      "right": "before-flow-low-right-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-low-left-front-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "before-flow-low-left-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-low-right-front-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "before-flow-low-right-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-low-both-side-context.png",
+      "left": "references/b-contour-flow.png",
+      "right": "before-flow-low-both-side-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-low-left-side-hand.png",
+      "left": "references/flow-left.png",
+      "right": "before-flow-low-left-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-low-right-side-hand.png",
+      "left": "references/flow-right.png",
+      "right": "before-flow-low-right-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-low-left-side-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "before-flow-low-left-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-low-right-side-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "before-flow-low-right-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-low-both-threeQuarter-context.png",
+      "left": "references/b-contour-flow.png",
+      "right": "before-flow-low-both-threeQuarter-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-low-left-threeQuarter-hand.png",
+      "left": "references/flow-left.png",
+      "right": "before-flow-low-left-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-low-right-threeQuarter-hand.png",
+      "left": "references/flow-right.png",
+      "right": "before-flow-low-right-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-low-left-threeQuarter-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "before-flow-low-left-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-low-right-threeQuarter-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "before-flow-low-right-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-low-both-front-context.png",
+      "left": "references/b-contour-flow.png",
+      "right": "after-flow-low-both-front-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-low-left-front-hand.png",
+      "left": "references/flow-left.png",
+      "right": "after-flow-low-left-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-low-right-front-hand.png",
+      "left": "references/flow-right.png",
+      "right": "after-flow-low-right-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-low-left-front-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "after-flow-low-left-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-low-right-front-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "after-flow-low-right-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-low-both-side-context.png",
+      "left": "references/b-contour-flow.png",
+      "right": "after-flow-low-both-side-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-low-left-side-hand.png",
+      "left": "references/flow-left.png",
+      "right": "after-flow-low-left-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-low-right-side-hand.png",
+      "left": "references/flow-right.png",
+      "right": "after-flow-low-right-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-low-left-side-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "after-flow-low-left-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-low-right-side-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "after-flow-low-right-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-low-both-threeQuarter-context.png",
+      "left": "references/b-contour-flow.png",
+      "right": "after-flow-low-both-threeQuarter-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-low-left-threeQuarter-hand.png",
+      "left": "references/flow-left.png",
+      "right": "after-flow-low-left-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-low-right-threeQuarter-hand.png",
+      "left": "references/flow-right.png",
+      "right": "after-flow-low-right-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-low-left-threeQuarter-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "after-flow-low-left-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-low-right-threeQuarter-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "after-flow-low-right-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-low-both-front-context.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "before-boxing-low-both-front-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-low-left-front-hand.png",
+      "left": "references/boxing-left.png",
+      "right": "before-boxing-low-left-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-low-right-front-hand.png",
+      "left": "references/boxing-right.png",
+      "right": "before-boxing-low-right-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-low-left-front-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "before-boxing-low-left-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-low-right-front-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "before-boxing-low-right-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-low-both-side-context.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "before-boxing-low-both-side-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-low-left-side-hand.png",
+      "left": "references/boxing-left.png",
+      "right": "before-boxing-low-left-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-low-right-side-hand.png",
+      "left": "references/boxing-right.png",
+      "right": "before-boxing-low-right-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-low-left-side-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "before-boxing-low-left-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-low-right-side-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "before-boxing-low-right-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-low-both-threeQuarter-context.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "before-boxing-low-both-threeQuarter-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-low-left-threeQuarter-hand.png",
+      "left": "references/boxing-left.png",
+      "right": "before-boxing-low-left-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-low-right-threeQuarter-hand.png",
+      "left": "references/boxing-right.png",
+      "right": "before-boxing-low-right-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-low-left-threeQuarter-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "before-boxing-low-left-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-low-right-threeQuarter-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "before-boxing-low-right-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-low-both-front-context.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "after-boxing-low-both-front-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-low-left-front-hand.png",
+      "left": "references/boxing-left.png",
+      "right": "after-boxing-low-left-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-low-right-front-hand.png",
+      "left": "references/boxing-right.png",
+      "right": "after-boxing-low-right-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-low-left-front-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "after-boxing-low-left-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-low-right-front-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "after-boxing-low-right-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-low-both-side-context.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "after-boxing-low-both-side-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-low-left-side-hand.png",
+      "left": "references/boxing-left.png",
+      "right": "after-boxing-low-left-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-low-right-side-hand.png",
+      "left": "references/boxing-right.png",
+      "right": "after-boxing-low-right-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-low-left-side-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "after-boxing-low-left-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-low-right-side-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "after-boxing-low-right-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-low-both-threeQuarter-context.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "after-boxing-low-both-threeQuarter-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-low-left-threeQuarter-hand.png",
+      "left": "references/boxing-left.png",
+      "right": "after-boxing-low-left-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-low-right-threeQuarter-hand.png",
+      "left": "references/boxing-right.png",
+      "right": "after-boxing-low-right-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-low-left-threeQuarter-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "after-boxing-low-left-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-low-right-threeQuarter-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "after-boxing-low-right-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-high-both-front-context.png",
+      "left": "references/b-contour-flow.png",
+      "right": "before-flow-high-both-front-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-high-left-front-hand.png",
+      "left": "references/flow-left.png",
+      "right": "before-flow-high-left-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-high-right-front-hand.png",
+      "left": "references/flow-right.png",
+      "right": "before-flow-high-right-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-high-left-front-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "before-flow-high-left-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-high-right-front-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "before-flow-high-right-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-high-both-side-context.png",
+      "left": "references/b-contour-flow.png",
+      "right": "before-flow-high-both-side-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-high-left-side-hand.png",
+      "left": "references/flow-left.png",
+      "right": "before-flow-high-left-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-high-right-side-hand.png",
+      "left": "references/flow-right.png",
+      "right": "before-flow-high-right-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-high-left-side-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "before-flow-high-left-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-high-right-side-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "before-flow-high-right-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-high-both-threeQuarter-context.png",
+      "left": "references/b-contour-flow.png",
+      "right": "before-flow-high-both-threeQuarter-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-high-left-threeQuarter-hand.png",
+      "left": "references/flow-left.png",
+      "right": "before-flow-high-left-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-high-right-threeQuarter-hand.png",
+      "left": "references/flow-right.png",
+      "right": "before-flow-high-right-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-high-left-threeQuarter-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "before-flow-high-left-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-flow-high-right-threeQuarter-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "before-flow-high-right-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-high-both-front-context.png",
+      "left": "references/b-contour-flow.png",
+      "right": "after-flow-high-both-front-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-high-left-front-hand.png",
+      "left": "references/flow-left.png",
+      "right": "after-flow-high-left-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-high-right-front-hand.png",
+      "left": "references/flow-right.png",
+      "right": "after-flow-high-right-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-high-left-front-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "after-flow-high-left-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-high-right-front-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "after-flow-high-right-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-high-both-side-context.png",
+      "left": "references/b-contour-flow.png",
+      "right": "after-flow-high-both-side-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-high-left-side-hand.png",
+      "left": "references/flow-left.png",
+      "right": "after-flow-high-left-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-high-right-side-hand.png",
+      "left": "references/flow-right.png",
+      "right": "after-flow-high-right-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-high-left-side-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "after-flow-high-left-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-high-right-side-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "after-flow-high-right-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-high-both-threeQuarter-context.png",
+      "left": "references/b-contour-flow.png",
+      "right": "after-flow-high-both-threeQuarter-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-high-left-threeQuarter-hand.png",
+      "left": "references/flow-left.png",
+      "right": "after-flow-high-left-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-high-right-threeQuarter-hand.png",
+      "left": "references/flow-right.png",
+      "right": "after-flow-high-right-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-high-left-threeQuarter-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "after-flow-high-left-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-flow-high-right-threeQuarter-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "after-flow-high-right-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-high-both-front-context.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "before-boxing-high-both-front-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-high-left-front-hand.png",
+      "left": "references/boxing-left.png",
+      "right": "before-boxing-high-left-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-high-right-front-hand.png",
+      "left": "references/boxing-right.png",
+      "right": "before-boxing-high-right-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-high-left-front-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "before-boxing-high-left-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-high-right-front-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "before-boxing-high-right-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-high-both-side-context.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "before-boxing-high-both-side-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-high-left-side-hand.png",
+      "left": "references/boxing-left.png",
+      "right": "before-boxing-high-left-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-high-right-side-hand.png",
+      "left": "references/boxing-right.png",
+      "right": "before-boxing-high-right-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-high-left-side-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "before-boxing-high-left-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-high-right-side-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "before-boxing-high-right-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-high-both-threeQuarter-context.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "before-boxing-high-both-threeQuarter-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-high-left-threeQuarter-hand.png",
+      "left": "references/boxing-left.png",
+      "right": "before-boxing-high-left-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-high-right-threeQuarter-hand.png",
+      "left": "references/boxing-right.png",
+      "right": "before-boxing-high-right-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-high-left-threeQuarter-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "before-boxing-high-left-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-before-boxing-high-right-threeQuarter-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "before-boxing-high-right-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-high-both-front-context.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "after-boxing-high-both-front-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-high-left-front-hand.png",
+      "left": "references/boxing-left.png",
+      "right": "after-boxing-high-left-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-high-right-front-hand.png",
+      "left": "references/boxing-right.png",
+      "right": "after-boxing-high-right-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-high-left-front-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "after-boxing-high-left-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-high-right-front-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "after-boxing-high-right-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-high-both-side-context.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "after-boxing-high-both-side-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-high-left-side-hand.png",
+      "left": "references/boxing-left.png",
+      "right": "after-boxing-high-left-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-high-right-side-hand.png",
+      "left": "references/boxing-right.png",
+      "right": "after-boxing-high-right-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-high-left-side-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "after-boxing-high-left-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-high-right-side-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "after-boxing-high-right-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-high-both-threeQuarter-context.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "after-boxing-high-both-threeQuarter-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-high-left-threeQuarter-hand.png",
+      "left": "references/boxing-left.png",
+      "right": "after-boxing-high-left-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-high-right-threeQuarter-hand.png",
+      "left": "references/boxing-right.png",
+      "right": "after-boxing-high-right-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-high-left-threeQuarter-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "after-boxing-high-left-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-after-boxing-high-right-threeQuarter-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "after-boxing-high-right-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-flow-low-left-front-forearm.png",
+      "left": "before-flow-low-left-front-forearm.png",
+      "right": "after-flow-low-left-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-flow-low-right-front-forearm.png",
+      "left": "before-flow-low-right-front-forearm.png",
+      "right": "after-flow-low-right-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-flow-low-left-side-forearm.png",
+      "left": "before-flow-low-left-side-forearm.png",
+      "right": "after-flow-low-left-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-flow-low-right-side-forearm.png",
+      "left": "before-flow-low-right-side-forearm.png",
+      "right": "after-flow-low-right-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-flow-low-left-threeQuarter-forearm.png",
+      "left": "before-flow-low-left-threeQuarter-forearm.png",
+      "right": "after-flow-low-left-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-flow-low-right-threeQuarter-forearm.png",
+      "left": "before-flow-low-right-threeQuarter-forearm.png",
+      "right": "after-flow-low-right-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-boxing-low-left-front-forearm.png",
+      "left": "before-boxing-low-left-front-forearm.png",
+      "right": "after-boxing-low-left-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-boxing-low-right-front-forearm.png",
+      "left": "before-boxing-low-right-front-forearm.png",
+      "right": "after-boxing-low-right-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-boxing-low-left-side-forearm.png",
+      "left": "before-boxing-low-left-side-forearm.png",
+      "right": "after-boxing-low-left-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-boxing-low-right-side-forearm.png",
+      "left": "before-boxing-low-right-side-forearm.png",
+      "right": "after-boxing-low-right-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-boxing-low-left-threeQuarter-forearm.png",
+      "left": "before-boxing-low-left-threeQuarter-forearm.png",
+      "right": "after-boxing-low-left-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-boxing-low-right-threeQuarter-forearm.png",
+      "left": "before-boxing-low-right-threeQuarter-forearm.png",
+      "right": "after-boxing-low-right-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-flow-high-left-front-forearm.png",
+      "left": "before-flow-high-left-front-forearm.png",
+      "right": "after-flow-high-left-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-flow-high-right-front-forearm.png",
+      "left": "before-flow-high-right-front-forearm.png",
+      "right": "after-flow-high-right-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-flow-high-left-side-forearm.png",
+      "left": "before-flow-high-left-side-forearm.png",
+      "right": "after-flow-high-left-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-flow-high-right-side-forearm.png",
+      "left": "before-flow-high-right-side-forearm.png",
+      "right": "after-flow-high-right-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-flow-high-left-threeQuarter-forearm.png",
+      "left": "before-flow-high-left-threeQuarter-forearm.png",
+      "right": "after-flow-high-left-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-flow-high-right-threeQuarter-forearm.png",
+      "left": "before-flow-high-right-threeQuarter-forearm.png",
+      "right": "after-flow-high-right-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-boxing-high-left-front-forearm.png",
+      "left": "before-boxing-high-left-front-forearm.png",
+      "right": "after-boxing-high-left-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-boxing-high-right-front-forearm.png",
+      "left": "before-boxing-high-right-front-forearm.png",
+      "right": "after-boxing-high-right-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-boxing-high-left-side-forearm.png",
+      "left": "before-boxing-high-left-side-forearm.png",
+      "right": "after-boxing-high-left-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-boxing-high-right-side-forearm.png",
+      "left": "before-boxing-high-right-side-forearm.png",
+      "right": "after-boxing-high-right-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-boxing-high-left-threeQuarter-forearm.png",
+      "left": "before-boxing-high-left-threeQuarter-forearm.png",
+      "right": "after-boxing-high-left-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/before-after-boxing-high-right-threeQuarter-forearm.png",
+      "left": "before-boxing-high-right-threeQuarter-forearm.png",
+      "right": "after-boxing-high-right-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    }
+  ],
+  "forearmDiffs": [
+    {
+      "key": "flow-low-left-front-forearm",
+      "before": "before-flow-low-left-front-forearm.png",
+      "after": "after-flow-low-left-front-forearm.png",
+      "panel": "panels/before-after-flow-low-left-front-forearm.png",
+      "diff": "panels/diff-flow-low-left-front-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.032095909118652344,
+      "meanAbsRGB": 0.3548838297526042,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    },
+    {
+      "key": "flow-low-right-front-forearm",
+      "before": "before-flow-low-right-front-forearm.png",
+      "after": "after-flow-low-right-front-forearm.png",
+      "panel": "panels/before-after-flow-low-right-front-forearm.png",
+      "diff": "panels/diff-flow-low-right-front-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.034043312072753906,
+      "meanAbsRGB": 0.40577856699625653,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    },
+    {
+      "key": "flow-low-left-side-forearm",
+      "before": "before-flow-low-left-side-forearm.png",
+      "after": "after-flow-low-left-side-forearm.png",
+      "panel": "panels/before-after-flow-low-left-side-forearm.png",
+      "diff": "panels/diff-flow-low-left-side-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.054320335388183594,
+      "meanAbsRGB": 0.6853119532267252,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    },
+    {
+      "key": "flow-low-right-side-forearm",
+      "before": "before-flow-low-right-side-forearm.png",
+      "after": "after-flow-low-right-side-forearm.png",
+      "panel": "panels/before-after-flow-low-right-side-forearm.png",
+      "diff": "panels/diff-flow-low-right-side-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.06339836120605469,
+      "meanAbsRGB": 0.7950754165649414,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    },
+    {
+      "key": "flow-low-left-threeQuarter-forearm",
+      "before": "before-flow-low-left-threeQuarter-forearm.png",
+      "after": "after-flow-low-left-threeQuarter-forearm.png",
+      "panel": "panels/before-after-flow-low-left-threeQuarter-forearm.png",
+      "diff": "panels/diff-flow-low-left-threeQuarter-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.03565788269042969,
+      "meanAbsRGB": 0.2367092768351237,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    },
+    {
+      "key": "flow-low-right-threeQuarter-forearm",
+      "before": "before-flow-low-right-threeQuarter-forearm.png",
+      "after": "after-flow-low-right-threeQuarter-forearm.png",
+      "panel": "panels/before-after-flow-low-right-threeQuarter-forearm.png",
+      "diff": "panels/diff-flow-low-right-threeQuarter-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.037398338317871094,
+      "meanAbsRGB": 0.27640215555826825,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    },
+    {
+      "key": "boxing-low-left-front-forearm",
+      "before": "before-boxing-low-left-front-forearm.png",
+      "after": "after-boxing-low-left-front-forearm.png",
+      "panel": "panels/before-after-boxing-low-left-front-forearm.png",
+      "diff": "panels/diff-boxing-low-left-front-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.06718158721923828,
+      "meanAbsRGB": 0.4737488428751628,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    },
+    {
+      "key": "boxing-low-right-front-forearm",
+      "before": "before-boxing-low-right-front-forearm.png",
+      "after": "after-boxing-low-right-front-forearm.png",
+      "panel": "panels/before-after-boxing-low-right-front-forearm.png",
+      "diff": "panels/diff-boxing-low-right-front-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.0749826431274414,
+      "meanAbsRGB": 0.6369450887044271,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    },
+    {
+      "key": "boxing-low-left-side-forearm",
+      "before": "before-boxing-low-left-side-forearm.png",
+      "after": "after-boxing-low-left-side-forearm.png",
+      "panel": "panels/before-after-boxing-low-left-side-forearm.png",
+      "diff": "panels/diff-boxing-low-left-side-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.042967796325683594,
+      "meanAbsRGB": 0.5219036738077799,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    },
+    {
+      "key": "boxing-low-right-side-forearm",
+      "before": "before-boxing-low-right-side-forearm.png",
+      "after": "after-boxing-low-right-side-forearm.png",
+      "panel": "panels/before-after-boxing-low-right-side-forearm.png",
+      "diff": "panels/diff-boxing-low-right-side-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.05206584930419922,
+      "meanAbsRGB": 0.5737361907958984,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    },
+    {
+      "key": "boxing-low-left-threeQuarter-forearm",
+      "before": "before-boxing-low-left-threeQuarter-forearm.png",
+      "after": "after-boxing-low-left-threeQuarter-forearm.png",
+      "panel": "panels/before-after-boxing-low-left-threeQuarter-forearm.png",
+      "diff": "panels/diff-boxing-low-left-threeQuarter-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.09904003143310547,
+      "meanAbsRGB": 0.7906459172566732,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    },
+    {
+      "key": "boxing-low-right-threeQuarter-forearm",
+      "before": "before-boxing-low-right-threeQuarter-forearm.png",
+      "after": "after-boxing-low-right-threeQuarter-forearm.png",
+      "panel": "panels/before-after-boxing-low-right-threeQuarter-forearm.png",
+      "diff": "panels/diff-boxing-low-right-threeQuarter-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.10815048217773438,
+      "meanAbsRGB": 0.8065652847290039,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    },
+    {
+      "key": "flow-high-left-front-forearm",
+      "before": "before-flow-high-left-front-forearm.png",
+      "after": "after-flow-high-left-front-forearm.png",
+      "panel": "panels/before-after-flow-high-left-front-forearm.png",
+      "diff": "panels/diff-flow-high-left-front-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.030198097229003906,
+      "meanAbsRGB": 0.3401069641113281,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    },
+    {
+      "key": "flow-high-right-front-forearm",
+      "before": "before-flow-high-right-front-forearm.png",
+      "after": "after-flow-high-right-front-forearm.png",
+      "panel": "panels/before-after-flow-high-right-front-forearm.png",
+      "diff": "panels/diff-flow-high-right-front-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.030942916870117188,
+      "meanAbsRGB": 0.37843958536783856,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    },
+    {
+      "key": "flow-high-left-side-forearm",
+      "before": "before-flow-high-left-side-forearm.png",
+      "after": "after-flow-high-left-side-forearm.png",
+      "panel": "panels/before-after-flow-high-left-side-forearm.png",
+      "diff": "panels/diff-flow-high-left-side-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.04876232147216797,
+      "meanAbsRGB": 0.6276963551839193,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    },
+    {
+      "key": "flow-high-right-side-forearm",
+      "before": "before-flow-high-right-side-forearm.png",
+      "after": "after-flow-high-right-side-forearm.png",
+      "panel": "panels/before-after-flow-high-right-side-forearm.png",
+      "diff": "panels/diff-flow-high-right-side-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.05630016326904297,
+      "meanAbsRGB": 0.776661237080892,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    },
+    {
+      "key": "flow-high-left-threeQuarter-forearm",
+      "before": "before-flow-high-left-threeQuarter-forearm.png",
+      "after": "after-flow-high-left-threeQuarter-forearm.png",
+      "panel": "panels/before-after-flow-high-left-threeQuarter-forearm.png",
+      "diff": "panels/diff-flow-high-left-threeQuarter-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.02941131591796875,
+      "meanAbsRGB": 0.19791062672932944,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    },
+    {
+      "key": "flow-high-right-threeQuarter-forearm",
+      "before": "before-flow-high-right-threeQuarter-forearm.png",
+      "after": "after-flow-high-right-threeQuarter-forearm.png",
+      "panel": "panels/before-after-flow-high-right-threeQuarter-forearm.png",
+      "diff": "panels/diff-flow-high-right-threeQuarter-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.03137969970703125,
+      "meanAbsRGB": 0.21951738993326822,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    },
+    {
+      "key": "boxing-high-left-front-forearm",
+      "before": "before-boxing-high-left-front-forearm.png",
+      "after": "after-boxing-high-left-front-forearm.png",
+      "panel": "panels/before-after-boxing-high-left-front-forearm.png",
+      "diff": "panels/diff-boxing-high-left-front-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.06012725830078125,
+      "meanAbsRGB": 0.41374874114990234,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    },
+    {
+      "key": "boxing-high-right-front-forearm",
+      "before": "before-boxing-high-right-front-forearm.png",
+      "after": "after-boxing-high-right-front-forearm.png",
+      "panel": "panels/before-after-boxing-high-right-front-forearm.png",
+      "diff": "panels/diff-boxing-high-right-front-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.06804466247558594,
+      "meanAbsRGB": 0.5432078043619791,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    },
+    {
+      "key": "boxing-high-left-side-forearm",
+      "before": "before-boxing-high-left-side-forearm.png",
+      "after": "after-boxing-high-left-side-forearm.png",
+      "panel": "panels/before-after-boxing-high-left-side-forearm.png",
+      "diff": "panels/diff-boxing-high-left-side-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.03001880645751953,
+      "meanAbsRGB": 0.4650856653849284,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    },
+    {
+      "key": "boxing-high-right-side-forearm",
+      "before": "before-boxing-high-right-side-forearm.png",
+      "after": "after-boxing-high-right-side-forearm.png",
+      "panel": "panels/before-after-boxing-high-right-side-forearm.png",
+      "diff": "panels/diff-boxing-high-right-side-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.03401470184326172,
+      "meanAbsRGB": 0.4871756235758464,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    },
+    {
+      "key": "boxing-high-left-threeQuarter-forearm",
+      "before": "before-boxing-high-left-threeQuarter-forearm.png",
+      "after": "after-boxing-high-left-threeQuarter-forearm.png",
+      "panel": "panels/before-after-boxing-high-left-threeQuarter-forearm.png",
+      "diff": "panels/diff-boxing-high-left-threeQuarter-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.0809326171875,
+      "meanAbsRGB": 0.7724685668945312,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    },
+    {
+      "key": "boxing-high-right-threeQuarter-forearm",
+      "before": "before-boxing-high-right-threeQuarter-forearm.png",
+      "after": "after-boxing-high-right-threeQuarter-forearm.png",
+      "panel": "panels/before-after-boxing-high-right-threeQuarter-forearm.png",
+      "diff": "panels/diff-boxing-high-right-threeQuarter-forearm.png",
+      "cameraIdentical": true,
+      "differingPixelFraction": 0.0882720947265625,
+      "meanAbsRGB": 0.7709048589070638,
+      "metricUnits": "mean absolute RGB channel difference, 0..255",
+      "intentionalCandidateChange": true,
+      "scoring": false
+    }
+  ],
+  "baselineOnly": false,
+  "scoring": false,
+  "artAcceptance": false
+}

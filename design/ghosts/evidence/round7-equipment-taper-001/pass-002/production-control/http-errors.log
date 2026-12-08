@@ -1,0 +1,24 @@
+127.0.0.1 - - [08/Dec/2026 13:27:03] "GET /ghosts-r5.html HTTP/1.1" 200 -
+127.0.0.1 - - [08/Dec/2026 13:27:03] "GET /assets/ghosts-r5-Cf8ZCe5j.css HTTP/1.1" 200 -
+127.0.0.1 - - [08/Dec/2026 13:27:03] "GET /assets/ghosts-r5-DbIwmNtK.js HTTP/1.1" 200 -
+127.0.0.1 - - [08/Dec/2026 13:27:03] "GET /assets/before-low.glb HTTP/1.1" 200 -
+127.0.0.1 - - [08/Dec/2026 13:27:03] "GET /assets/before-high.glb HTTP/1.1" 200 -
+127.0.0.1 - - [08/Dec/2026 13:27:03] code 404, message File not found
+127.0.0.1 - - [08/Dec/2026 13:27:03] "GET /favicon.ico HTTP/1.1" 404 -
+127.0.0.1 - - [08/Dec/2026 13:27:03] "GET /assets/low.glb HTTP/1.1" 200 -
+127.0.0.1 - - [08/Dec/2026 13:27:03] "GET /assets/high.glb HTTP/1.1" 200 -
+127.0.0.1 - - [08/Dec/2026 13:27:04] "GET /assets/gameplay/0.0.13/bomb/urchin-v1.glb HTTP/1.1" 200 -
+127.0.0.1 - - [08/Dec/2026 13:27:04] "GET /assets/gameplay/0.0.13/flow-saber/flow-saber-v1.glb HTTP/1.1" 200 -
+127.0.0.1 - - [08/Dec/2026 13:27:04] "GET /assets/gameplay/0.0.13/athlete-marker/sphere-v1.glb HTTP/1.1" 200 -
+127.0.0.1 - - [08/Dec/2026 13:27:04] "GET /assets/gameplay/0.0.13/directional-arrow/rounded-outline-v1.glb HTTP/1.1" 200 -
+127.0.0.1 - - [08/Dec/2026 13:27:04] "GET /assets/gameplay/0.0.13/boxing-glove/boxing-glove-v1.glb HTTP/1.1" 200 -
+127.0.0.1 - - [08/Dec/2026 13:27:04] "GET /assets/gameplay/0.0.13/any-note/outlined-circle-v1.glb HTTP/1.1" 200 -
+127.0.0.1 - - [08/Dec/2026 13:27:04] "GET /assets/gameplay/0.0.13/guard/outlined-shield-v1.glb HTTP/1.1" 200 -
+127.0.0.1 - - [08/Dec/2026 13:27:04] "GET /assets/gameplay/0.0.13/knee-pad/segmented-lightwrap-v1.glb HTTP/1.1" 200 -
+127.0.0.1 - - [08/Dec/2026 13:27:04] "GET /assets/gameplay/0.0.13/knee-target/hover-shell-strike-v1.glb HTTP/1.1" 200 -
+127.0.0.1 - - [08/Dec/2026 13:27:04] "GET /assets/gameplay/0.0.13/track/blue-glass-v1.glb HTTP/1.1" 200 -
+127.0.0.1 - - [08/Dec/2026 13:27:04] "GET /assets/gameplay/0.0.13/wall/red-glass-v1.glb HTTP/1.1" 200 -
+127.0.0.1 - - [08/Dec/2026 13:27:04] "GET /references/b-contour-flow.png HTTP/1.1" 200 -
+127.0.0.1 - - [08/Dec/2026 13:27:19] "GET /references/b-contour-boxing.png HTTP/1.1" 200 -
+127.0.0.1 - - [08/Dec/2026 13:27:34] "GET /references/b-contour-flow.png HTTP/1.1" 304 -
+127.0.0.1 - - [08/Dec/2026 13:27:53] "GET /references/b-contour-boxing.png HTTP/1.1" 304 -

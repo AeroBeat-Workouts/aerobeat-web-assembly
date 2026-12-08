@@ -1,0 +1,26 @@
+{
+  "at": "2026-12-08T18:26:15.195Z",
+  "all20ShippedFilesExact": true,
+  "files": {
+    "assets/before-high.glb": "e324d7eae60a7980994884af23408f9e946db47b76d4dde74c2ae29f8d210e4b",
+    "assets/before-low.glb": "96b1e1d189174044e0238a09ac7a3192c2206a37bd17f26a634044692b56e3f3",
+    "assets/gameplay/0.0.13/any-note/outlined-circle-v1.glb": "eb1368f09fe3034b9690e18f17e066ea4af7d20522f7c3ee009888c01f5235a6",
+    "assets/gameplay/0.0.13/athlete-marker/sphere-v1.glb": "f376934f218a25c11f2f31928c67684611aaf9c73aa1724548682ae280b5cbcc",
+    "assets/gameplay/0.0.13/bomb/urchin-v1.glb": "63d61feff050c284f2e3a228d345ea794c25bab48ab56cd4801d554c923def85",
+    "assets/gameplay/0.0.13/boxing-glove/boxing-glove-v1.glb": "1012d4677617ec41180e22771b3f8427e995e16d7a6f80b9e52b30cd0b8bcd20",
+    "assets/gameplay/0.0.13/directional-arrow/rounded-outline-v1.glb": "75435bc79c0278da5488ab05d1a97ac409cdab390e10483748c30a5aa67ad7e4",
+    "assets/gameplay/0.0.13/flow-saber/flow-saber-v1.glb": "ed4fce456f4b665f5d3589861a2233b6c67becd86a0fcf5765bb5f48289f40d3",
+    "assets/gameplay/0.0.13/guard/outlined-shield-v1.glb": "5c456ed0d6db8fbc500b7d9815ac72a2f5e40ae86ee582f01b80b40e4c03e09e",
+    "assets/gameplay/0.0.13/knee-pad/segmented-lightwrap-v1.glb": "2dc4a861acb672d177654123bcb06a9b7155ac5a9cedc4fe860fa24e644a1326",
+    "assets/gameplay/0.0.13/knee-target/hover-shell-strike-v1.glb": "ab9237a84cb01a4965a0aa7b929c4300652548b043655ec2998b9772e0c6fbb6",
+    "assets/gameplay/0.0.13/track/blue-glass-v1.glb": "93e8dc45f7f6be58aa90ddc7a2def16b54b830ad6882b881fe72dc558f42dfba",
+    "assets/gameplay/0.0.13/wall/red-glass-v1.glb": "6a336116709c2f3c1d92453fe1b3a2821e03d31128dae72d0fc700627fa94cd7",
+    "assets/ghosts-r5-Cf8ZCe5j.css": "271bc8fd7d2857ca42db6790b615dd0442a386b166a1930c689b6e9f765dfdd0",
+    "assets/ghosts-r5-DbIwmNtK.js": "a087712745c4afa9b4cafdeb6e6e47efa464bbac9dbd04ca1e82b15752571308",
+    "assets/high.glb": "937428a055cbd3d6749db473d118daeb32c9a0007bdee85cae4b6d20ee9f1757",
+    "assets/low.glb": "0ce0769c859bd76b885aa46c42c9ce64d784dfe9aacc1d8cdb982768200b6047",
+    "ghosts-r5.html": "86326a2ae0e5099cc1abd492ee41a07ef5dd54974f90ebfaff8c92b06459793d",
+    "references/b-contour-boxing.png": "f0433c441e1a949532ee5b02e2f1be70ed57f78566a3a4ef2ec3c5970dcf9c51",
+    "references/b-contour-flow.png": "671fb46914c25c3509be07f0470d74e6f6a4b8d001897ac971507551b3ca7d00"
+  }
+}
