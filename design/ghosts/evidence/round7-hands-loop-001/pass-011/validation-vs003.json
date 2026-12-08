@@ -1,0 +1,130 @@
+{
+  "candidate": "pass-011",
+  "baseline": "original003",
+  "preservedCandidate": "pass-010",
+  "checkpoint": "e70b893be7df35e3febff0945da6c54716a8f13f",
+  "executionBead": "aerobeat-web-assembly-yddvd.13.16",
+  "actor": "a835c8a2-bffa-4263-9809-9e2aa3f760fd",
+  "scope": "ONE thumb-only correction BOTH modes; execution complete, ART PENDING. Not installed-product, contact, containment or surface-cleanliness acceptance.",
+  "requiredDiagnosisReadBeforeMorphEdit": ["pass-010/critics/critic-a.md all100lines including explicitly reread pruned ranges", "pass-010/critics/critic-b.md all135lines including explicitly reread pruned ranges", "pass-010/shape-diagnosis.md all48lines", ".plans/2026-12-06-ghosts-round7-reference-first.md Next011 line55"],
+  "preservedBoxingDisagreement": "Both010 critics reject all8 overall; accepted front closed guards do not settle inferred side/top thumb course. Boxing B is GLOVED/front-only; bare digits, hidden thumb contact and side/top are inferred, not supplied ground truth.",
+  "beforeCodeActual010Diagnosis": {
+    "completedByArtistBeforeEditing": "2026-12-08T10:36:00-05:00; report70053989; full4-section and upper-index context, BOTH sides/LODs, Flow FRONT and Boxing SIDE/TOP, actual exported base+target through31-joint animation/IBMs/weights and unchanged cameras",
+    "bothSidesAndLODs": "HIGH/LOW projections agree within0.01px; Right corresponding horizontal reflection of Left. Values below are LEFT; no image was mirrored to generate evidence. Plane facing is descriptive absolute normal dot view, not acceptance.",
+    "flowFront": {
+      "thumbCenters": [[240.30,199.01],[276.82,194.83],[296.90,200.92],[294.16,203.75]],
+      "thumbXBounds": [[226.68,254.59],[272.16,281.53],[287.58,306.63],[287.01,301.39]],
+      "thumbYBounds": [[189.16,208.72],[188.00,201.76],[191.00,210.74],[196.45,210.85]],
+      "thumbWorldNormals": [[0.424,-0.764,0.486],[0.746,0.024,0.665],[0.304,0.155,0.940],[-0.172,0.172,0.970]],
+      "frontPlaneFacing": [0.486,0.665,0.940,0.970],
+      "upperIndexCenters": [[209.71,222.25],[220.31,215.19],[263.61,207.21],[273.44,207.90]],
+      "upperIndexXYBounds": [[197.89,222.67,207.26,237.50],[211.23,230.14,201.54,228.86],[255.90,271.95,195.08,219.56],[267.63,280.28,200.47,215.27]],
+      "cause": "Whole centerline spans about57px horizontally versus5px vertically; terminal course only(-2.74,+2.83)px, largely depth. Terminal already FRONT-facing0.970: edge-on end hypothesis contradicted. Exposed proximal bridge/course, not cap-facing alone, explains the roof. Another cap-only/height-only change would repeat failure."
+    },
+    "boxingSide": {
+      "thumbCenters": [[245.64,234.18],[264.68,230.55],[284.03,220.89],[286.79,236.23]],
+      "thumbXYBounds": [[233.32,258.11,222.49,245.92],[258.74,270.77,220.37,241.27],[276.89,291.56,212.49,229.37],[280.21,293.29,230.61,241.68]],
+      "planeFacing": [0.665,0.419,0.885,0.837],
+      "upperIndexCenters": [[238.10,213.15],[262.06,221.58],[267.35,243.20],[262.38,254.85]],
+      "upperIndexXYBounds": [[236.37,239.97,203.12,223.70],[252.81,270.67,209.72,233.81],[256.31,279.33,237.36,249.17],[256.24,268.69,250.34,259.56]]
+    },
+    "boxingTop": {
+      "thumbCenters": [[194.09,266.36],[193.29,247.32],[212.84,227.97],[236.28,225.21]],
+      "thumbXYBounds": [[183.25,204.81,253.89,278.68],[182.76,203.71,241.23,253.26],[208.71,216.84,220.44,235.11],[232.75,239.86,218.71,231.79]],
+      "planeFacing": [0.525,0.299,0.112,0.540],
+      "thumbWorldNormals": [[-0.665,-0.525,-0.531],[0.419,-0.299,-0.857],[0.885,0.112,-0.451],[0.837,0.540,-0.094]],
+      "upperIndexCenters": [[230.66,273.90],[230.58,249.94],[222.57,244.65],[217.52,249.62]],
+      "upperIndexXYBounds": [[216.32,245.36,272.03,275.63],[217.63,244.50,241.33,259.19],[212.04,233.40,232.67,255.69],[211.20,223.96,243.31,255.76]],
+      "cause": "SIDE ring2 extends to291.56 versus folded-index center267; TOP ring2 is edge-on0.112 and terminal course projects23.44px horizontally. Shorten/tuck bar and ease return toward frozen finger mass. Not wrist, finger, glove or equipment reconstruction."
+    },
+    "alternativesAndUnknowns": "Wrist/animation explanation contradicted by accepted gestures/preservation. NORMAL/topology repair unsupported. Previous009 endpoint and010 height/cap changes retained distal course. Exact native occlusion, visual match and contact remained unknown before ONE native; source projections cannot establish them."
+  },
+  "frozenSource": {
+    "soleArtist": "a71a8d25-fbd1-4bb5-9ed8-fd5f65c77a97",
+    "morphSHA256": "5004cf12017babdbae3e7604a2fc3c8db128e0158edb8dae4816f717389464fd",
+    "helperSHA256": "6e4279b03af7974377e9efc1d414b475c19342a54fcd77faf3933d855a10e3fe",
+    "adapterSHA256": "5ff2a9f6058e5d33fe82f3c13d4c7da027fcb216b460c7e2a5346b7311418dda",
+    "launcherSHA256": "0526f87a52651b761072e7627c8f760c7925e778cd65010764e35ea2ecdc16cd",
+    "assemblerSHA256": "266c5f16f46a32b886a5d566b46be7b533297b9603ce842cce0cfb281afda3cb",
+    "original003ReadOnlyBlendSHA256": "8c8b00d95fbb19d960a7e0f8728d5812b42e0f5e431a8d984dc19d3d258ad35a",
+    "functionalDiff": ["Only existing _thumb changes; Lead independent AST equality outside _thumb PASS. No new APIs/functions/machinery.", "Flow centers0..3: ((0,-.016,-.012),(-.024,-.063,.004),(-.004,-.110,-.001),(.004,-.111,.027)); distal chord(.008,-.001,.028), formerly(.018,-.012,.006). Root center/direction unchanged.", "Boxing first2centers exact010; last2(.008,-.080,.002),(.002,-.080,.040) become(-.011,-.061,-.006),(-.018,-.070,.005): shorter continuing diagonal, not reversed U-course.", "Flow radii(.022,.010,.014,.010) become(.016,.010,.014,.008); Boxing(.020,.016,.012,.009) become(.020,.012,.010,.006). Root directions/tangent math unchanged.", "Only essential Flow FREE-root section radius reduces6mm:16 root rows. It reduces exposed proximal bridge cross-section, not just cap location. Root center/orientation fixed; palm panel/cuff untouched. Boxing ALL16 roots exact010."],
+    "helperDiff": "Only three010-to011 phase-label/flag string categories; exact frozen010 reverse-substitution equality and AST/compile PASS. Cameras unchanged.",
+    "launcherDiff": "Only phase/flag010-to011 and hardSTOP15:15Z-to16:05Z; exact reverse-substitution, bash-n and2embeddedPythonAST PASS. Strict >360s guard retained.",
+    "assemblerDiff": "Only011 admission/error/choice/existing3row membership; reverse-substitution equality/AST PASS; previous phases unchanged.",
+    "leadIndependentSourceFloat32Preflight": "PASS BOTH LODs against actual010, frozen5004 SHA and original003 base. All256 fingers in BOTH targets rawFloat32 exact010; Flow exactly64 thumb rows change incl16 roots; Boxing48 thumb rows incl0 roots. Pinned003 support320/hands384 unchanged. Both target nonzeroPOSITION counts320; original003 nonzero304 is NOT authored support320.",
+    "existingSourceAPIAndStrict": "Artist both existing API fixtures HIGH/LOW PASS (key/Basis identities,320support,outside320,Float32 outputs, reset and00/10/01 weights). All4source strict cases PASS, same minima as actual below. No gate changes.",
+    "sourceOnlyAttempts": "Before freeze/no native: lowered Flow root/course produced transverse palm cases; restored root center/orientation and narrowed root radius only. Direct Boxing tuck crossed frozen index42pairs; tight reverse return failed149/69pairs. Final continuing diagonal passed0; fingers never moved. No native retry."
+  },
+  "native": {
+    "count": 1,
+    "machine": "spark-b / dgx-spark-b / 100.71.80.71",
+    "claimRetained": "14933e47ae114fcb9a5479bca18a7c0a",
+    "standingClaimOwner": "session-43415b9f-d800-4133-977e-393b093a76a8",
+    "freshRegistryQueryUTC": "2026-12-08T15:46:44Z; tool list queried before admission; UI display middle pruned",
+    "freshSSHAdmission": "hostname dgx-spark-b, all5 remote frozen hashes incl original0038c8, absent011 results, existing launcher idle Docker/GPU and fresh helper-process checks PASS",
+    "start": "2026-12-08T10:47:44-05:00",
+    "hardStop": "2026-12-08T11:05:00-05:00",
+    "guard": "strictly >360seconds remaining; admission BEFORE10:59",
+    "runtimeSeconds": 88.056,
+    "exit": 0,
+    "physicalReturn": "2026-12-08T10:49:12-05:00",
+    "retrievalComplete": "2026-12-08T10:49:35-05:00",
+    "resourceEvidence": "live-threads.jsonl; physical-return.json; native systemd/container logs. Actual ALL-TID sampling, not only configured limits or MainPID.",
+    "observedUniqueTIDs": 78,
+    "activeAffinitySamples": 586,
+    "allObservedAffinitiesCPU0to7": true,
+    "allObservedCgroups32GiBAndSwapMax0": true,
+    "maxSampledCgroupMemoryBytes": 444833792,
+    "maxSampledCgroupSwapBytes": 0,
+    "physicalRelease": "All seenTIDs and BOTH observed native-unit/docker cgroups absent; container absent; unit MainPID0/inactive/dead. Standing claim RETAINED. ForeignCPU8-15 protected. No C workload/contact or B-C overlap owned by this execution.",
+    "executedSourceHashes": "All4 executed morph/helper/adapter/launcher files raw-byte equal frozen local source/hash pairs PASS.",
+    "exportWarning": "Optional Draco library unavailable, as previously: ordinary dense uncompressed exports completed successfully; not a native failure."
+  },
+  "actualSHA256": {
+    "high.glb": "e324d7eae60a7980994884af23408f9e946db47b76d4dde74c2ae29f8d210e4b",
+    "low.glb": "96b1e1d189174044e0238a09ac7a3192c2206a37bd17f26a634044692b56e3f3",
+    "character.blend": "15bb2ccbf96f6ec852bb4d27c0d216ac4140a15086381fcf84bfaecd22333b28"
+  },
+  "actualContract": {
+    "leadIndependent": "PASS bash-610 exit0, actual GLBs via existing reader and raw accessor bytes, not build report alone.",
+    "baseNonNORMAL": "ALL nonNORMAL base attributes, indices,31joint hierarchy/rest/nodes/skins/inverse binds/JOINTS/WEIGHTS/material defaults exact original003 AND010. Optional absent materials handled by get(materials,[]) and primitive material defaults; no mandatory-material assumption.",
+    "animations": "ALL010 animation metadata and ALL sampler input/output Float32 bytes exact in BOTH LODs;31-joint animation preserved, not just hand channels.",
+    "metadata": "Actual build poses/root_translation/orientationFrames/diagnosticOnly/changedBoneAllowlist/savedanchors exact010. Neutral00/Flow10/Boxing01, default weights00; names grip/fist; dense finite Float32VEC3 POSITION+NORMAL targets bothLOD.",
+    "sourcePrediction": "Actual POSITION target accessor raw bytes EXACT f32(f32(source target coordinate)-original003base); pinned003 masks320/384 exact. ALL256 fingers BOTH targets/BOTH LODs raw exact010. Flow64 thumb rows incl16 roots change; Boxing48 incl0 roots; no changed010 deltas outside thumb. Absolute POSITION deltas zero outside authored320; nonzero count320 both modes/LODs.",
+    "high": {"vertices":56044,"triangles":112084},
+    "low": {"vertices":2756,"triangles":5508,"triangleBudget":6000}
+  },
+  "actualStrictGeometry": {
+    "reader": "Artist read-only actual GLB check exit0 at10:53ET, exact actual SHA pair verified. Actual exported base + exported target POSITION, summed Float32; actual exported indices. Source generator ONLY neutral index mapping, NOT regenerated target geometry.",
+    "definition": "732 actual hand triangles per case,384 handmask/320digit support; all3edges BOTH segment directions; strict Moller u/v/t1e-7 determinant1e-12; shared-vertex and coplanar exclusions unchanged.",
+    "highGrip": {"minimumAreaM2":1.087686023749022e-05,"transversePairs":0,"degenerates":0},
+    "highFist": {"minimumAreaM2":6.118339564405019e-06,"transversePairs":0,"degenerates":0},
+    "lowGrip": {"minimumAreaM2":1.0876862807990177e-05,"transversePairs":0,"degenerates":0},
+    "lowFist": {"minimumAreaM2":6.11832367958777e-06,"transversePairs":0,"degenerates":0},
+    "limits": "Zero transverse pairs does NOT certify contact, containment, hidden surfaces or cleanliness."
+  },
+  "freshNORMALvs003": {
+    "method": "Lead recomputed from actual011 Float32 accessors, zero-tolerance component differences versus actual003; outside frozen384 handmask. NOT inherited010 numbers. Base NORMAL not claimed byte-exact; outside targetNORMAL not claimed zero. No NORMAL cleanup.",
+    "high": {
+      "base": {"changedRows":3,"changedVertexIndices":[41080,41146,41170],"maxAbsDifference":9.164214134216309e-05},
+      "grip": {"overallChangedRows":360,"overallMaxAbsDifference":1.6899676322937012,"outsideHandChangedRows":4,"outsideHandMaxAbsDifference":9.164214134216309e-05,"original003OutsideResidualNonzeroRows":39209,"original003OutsideResidualMaxAbs":9.164214134216309e-05,"newOutsideResidualNonzeroRows":39208,"newOutsideResidualMaxAbs":9.161233901977539e-05},
+      "fist": {"overallChangedRows":360,"overallMaxAbsDifference":1.793928623199463,"outsideHandChangedRows":4,"outsideHandMaxAbsDifference":9.164214134216309e-05,"original003OutsideResidualNonzeroRows":39209,"original003OutsideResidualMaxAbs":9.164214134216309e-05,"newOutsideResidualNonzeroRows":39208,"newOutsideResidualMaxAbs":9.161233901977539e-05}
+    },
+    "low": {
+      "base": {"changedRows":0,"changedVertexIndices":[],"maxAbsDifference":0},
+      "grip": {"overallChangedRows":356,"overallMaxAbsDifference":1.6899676322937012,"outsideHandChangedRows":0,"outsideHandMaxAbsDifference":0,"original003OutsideResidualNonzeroRows":453,"original003OutsideResidualMaxAbs":1.1920928955078125e-07,"newOutsideResidualNonzeroRows":453,"newOutsideResidualMaxAbs":1.1920928955078125e-07},
+      "fist": {"overallChangedRows":356,"overallMaxAbsDifference":1.793890357017517,"outsideHandChangedRows":0,"outsideHandMaxAbsDifference":0,"original003OutsideResidualNonzeroRows":453,"original003OutsideResidualMaxAbs":1.1920928955078125e-07,"newOutsideResidualNonzeroRows":453,"newOutsideResidualMaxAbs":1.1920928955078125e-07}
+    }
+  },
+  "evidenceAndReview": {
+    "originals": "48 unchanged actual native PNGs, retained pair/blend/build/logs/executed sources;20 other body PNGs retained, NOT claimed personally viewed.",
+    "panels": "8literal1092x1860three-row PNGs, FRONT/SIDE/TOP; original same-rig-side190x190 B LEFT each row; untouched512x512 native RIGHT, no resampling/mirroring. RigLeft=imageLeft/RigRight=imageRight; FRONTONLY/INFERRED labels retained.",
+    "worker": "Existing CLI011 exit0;48/48 literal regions exact;57/57 source PNG hashes unchanged before/after (48actual+9reference); only8panel writes; ALL WRITES STOPPED10:50ET.",
+    "leadIndependentPixels": "PASS independent48/48 pixel-region equality: B at(181,281+600r), native at(560,120+600r); all8same-side three-row files, dimensions1092x1860.",
+    "leadPersonalOpens": "40/40:4untouched B crops personally reopened10:31ET before code,24individual011hand FRONT/SIDE/TOP BOTH modes/sides/LODs10:51-54ET,4Flow/Boxing actual full-body FRONTs10:54ET,8literal panels and ALL24rowpairs10:54-55ET. No inference of opens from hashes/worker testimony.",
+    "leadObservation": "Flow now visibly has a narrow upright distal nub/pad beside upper index, not another broad horizontal terminal cap. It still reads small/perched against the broad frozen upper-finger mass; no match verdict. TOP shows angular grasp opening; side shape remains inferred. Boxing front guard stays legible and distal thumb bar is shorter/tucked in TOP/SIDE, but angular upper outline/return and hidden contact remain uncertain. No finger edit to hide these limits. Full-body gestures remain readable. All8 B/native pairs personally compared, not declared art passes.",
+    "remainingUncertainty": "B only FRONT; Boxing glove hides bare anatomy. Equipment/style/lighting/scale differences are not new correction lanes. New independent parent-owned critics must decide shape match; zero strict and preserved contracts do not decide art or contact."
+  },
+  "harnessOnlyIssues": ["Initial Lead source preflight StopIteration assumed anchors exported as node extras. Corrected to existing saved per-LOD build.staticHandMorphs anchors; independent frozen source preflight then PASS bothLOD. No product change/native retry/gate change.", "Optional post-return registry CLI discovery dsh-hardware-claims unavailable exit127; no policy bypass, mutation or retry. Native admission used actual hardware_claims tool at10:46:44, not this CLI."],
+  "handoff": "Finite execution-only completion; ART PENDING. All worker/source/native writes STOPPED, sole native physically returned, standing B claim retained. No Git commit/push, Dolt push, docs/plan edits, new critics, browser/C/build/score/acceptance/C4 work. Parent Coordinator alone owns fresh critics, QA/integration, acceptance and durable Git/Dolt. No second native or extension authorized."
+}
