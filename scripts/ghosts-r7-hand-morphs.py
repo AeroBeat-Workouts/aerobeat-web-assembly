@@ -111,8 +111,10 @@ def _thumb(co,center,name,ring):
     # 0->55% chord through it. The final short, tapered span rounds the cap.
     # Boxing keeps the proximal fold; its distal course settles back along X
     # and across +Z over the folded index/middle, not up into a pinch.
-    points=(((0.,-.016,-.012),(.014,-.049,-.027),
-             (.030,-.083,-.020),(.035,-.090,-.016)) if name=='grip' else
+    # Flow opposes beside the upper index in the frozen front/skin frame;
+    # the pad turns forward instead of ending in the old raised rear cap.
+    points=(((0.,-.016,-.012),(-.024,-.063,-.020),
+             (-.008,-.116,.014),(.010,-.128,.020)) if name=='grip' else
             ((0.,-.022,-.016),(-.005,-.048,-.018),
              (.008,-.080,.002),(.002,-.080,.040)))
     point=tuple(c+v for c,v in zip(center,points[ring]))

@@ -29,8 +29,8 @@ def rgb_original(path, size):
 
 
 def assemble_phase(phase):
-    if phase not in ('baseline003', 'pass-001', 'pass-002', 'pass-003', 'pass-004', 'pass-005', 'pass-006', 'pass-007', 'pass-008'):
-        raise ValueError('Phase must be baseline003, pass-001, pass-002, pass-003, pass-004, pass-005, pass-006, pass-007 or pass-008')
+    if phase not in ('baseline003', 'pass-001', 'pass-002', 'pass-003', 'pass-004', 'pass-005', 'pass-006', 'pass-007', 'pass-008', 'pass-009'):
+        raise ValueError('Phase must be baseline003, pass-001, pass-002, pass-003, pass-004, pass-005, pass-006, pass-007, pass-008 or pass-009')
     actual = ROOT / phase / 'actual'
     output = ROOT / phase / 'contact-plates'
     # Check the whole supplied batch before creating any plate.
@@ -46,7 +46,7 @@ def assemble_phase(phase):
     output.mkdir(parents=True, exist_ok=True)
     paths = []
     for (lod, mode, side), images in inputs.items():
-        if phase == 'pass-008':
+        if phase in ('pass-008', 'pass-009'):
             # Literal reference LEFT / actual RIGHT on EVERY row; old phases stay unchanged.
             canvas = Image.new('RGB', (1092, 1860), '#172128')
             draw = ImageDraw.Draw(canvas)
@@ -105,7 +105,7 @@ def assemble_phase(phase):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--phase', required=True, choices=('baseline003', 'pass-001', 'pass-002', 'pass-003', 'pass-004', 'pass-005', 'pass-006', 'pass-007', 'pass-008'))
+    parser.add_argument('--phase', required=True, choices=('baseline003', 'pass-001', 'pass-002', 'pass-003', 'pass-004', 'pass-005', 'pass-006', 'pass-007', 'pass-008', 'pass-009'))
     args = parser.parse_args()
     for path in assemble_phase(args.phase):
         print(path)
