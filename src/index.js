@@ -732,7 +732,7 @@ export class AeroGame extends HTMLElement {
   /** Full next-run choices; no preference store or mid-run evidence rewrite. */
   getWorkoutModifiersSnapshot() {
     const state = this.graph?.gameplay.getSnapshot().session.state;
-    const locked = Boolean(this.menuStarting || this.pendingSessionAction || this.sessionStartRequested && !["idle", "stopped", "completed"].includes(state) || ["calibrating", "countdown", "playing", "paused_manual", "paused_tracking"].includes(state));
+    const locked = Boolean(this.menuStarting || this.pendingSessionAction || this.sessionStartRequested && !["idle", "stopped", "completed"].includes(state) || ["countdown", "playing", "paused_manual", "paused_tracking"].includes(state));
     return Object.freeze({ ...(this.workoutModifiers ?? defaultWorkoutModifiers), locked });
   }
 

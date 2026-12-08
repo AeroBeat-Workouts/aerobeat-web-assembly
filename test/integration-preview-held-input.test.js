@@ -14,6 +14,19 @@ import { createKit, bindMenuTheme } from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import { renderPreviewV2 as currentPreview } from '../src/integration/preview-v2.js';
 import { createHands, HOLD_MS } from '../src/menu/hands.js';
+import { defaultWorkoutModifiers } from '../src/workout-modifiers.js';
+import { captureXrBodyMetrics, isXrBodyMetrics, restoreXrBodyMetrics } from '../src/xr-body-metrics.js';
+import { xrTposeCalibration, xrModeCalibration, xrRendererRig } from '../src/xr-equipment-source.js';
+
+const rootSource = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
+// Same unchanged-method extraction boundary as workout-modifiers.test.js.
+function rootMethod(name, imports = {}) {
+  const start = [rootSource.indexOf(`\n  ${name}(`), rootSource.indexOf(`\n  async ${name}(`)].find(i => i >= 0) ?? -1;
+  assert.ok(start >= 0, name);
+  const end = rootSource.indexOf('\n  }\n', start) + 5;
+  assert.ok(end > start, `${name} closes`);
+  return Function(...Object.keys(imports), `return ({${rootSource.slice(start, end).trim()}}).${name}`)(...Object.values(imports));
+}
 import { readPlaylistThemeToggle, savePlaylistThemeToggle, isThemePickerTier } from '../src/integration/theme-picker.js';
 
 // Optional RED check against a reviewed Git revision, without modifying shared product files.
@@ -62,7 +75,7 @@ function drawingContext() {
     actualBoundingBoxRight: String(s).length * 6, actualBoundingBoxAscent: 15, actualBoundingBoxDescent: 4 }),
   createLinearGradient: () => ({ addColorStop() {} }) }, { get: (o, key) => key in o ? o[key] : () => {} });
 }
-function fixture(t, { loading = false, tier = 'admin', mode = 'boxing' } = {}) {
+function fixture(t, { loading = false, tier = 'admin', guest = false, mode = 'boxing', knees = true, sessionState = 'idle', ...flags } = {}) {
   let now = 0, native;
   const savedGlobals = Object.fromEntries(['document', 'innerWidth', 'innerHeight'].map(k => [k, globalThis[k]]));
   globalThis.document = { createElement: () => ({ getContext: () => drawingContext() }) };
@@ -99,14 +112,50 @@ function fixture(t, { loading = false, tier = 'admin', mode = 'boxing' } = {}) {
   const playlist = { id: 'returning-admin-existing-playlist', name: 'Existing playlist', maps: [{ id: 'existing-map', songName: 'Existing song' }] };
   const stored = new Map(), storage = { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) };
   assert.equal(savePlaylistThemeToggle(storage, { tier: 'admin', playlistId: playlist.id, on: false }), true);
-  const choices = { mode, lane: 'off', knees: true };
+  const choices = { mode, lane: 'off', knees };
+  const game = {
+    instanceId: 'returning-preview-source', workoutModifiers: defaultWorkoutModifiers,
+    sessionStartRequested: false, menuStarting: false, pendingSessionAction: '', ...flags,
+    graph: {
+      gameplay: { getSnapshot: () => ({ session: { state: sessionState, packageId: 'prior-downloaded-song' } }) },
+      content: { getSnapshot: () => ({ state: 'ready', packageId: 'prior-downloaded-song', selectedVariant: { variantId: 'cached-boxing', mode: 'boxing' } }) },
+    },
+    assertConnected() {}, isLifecycleIntentOwner: () => true,
+    enqueueLifecycleIntent: (_name, work) => work({ graph: game.graph }),
+  };
+  game.getWorkoutModifiersSnapshot = rootMethod('getWorkoutModifiersSnapshot', { defaultWorkoutModifiers });
+  // Reuse body-calibration-facade's actual Root/native XR path. Only host poses
+  // are controlled; no status/freshness/calibration ID is assigned by the test.
+  async function restoreNativeXr() {
+    const orientation = { x: 0, y: 0, z: 0, w: 1 };
+    const pose = (x, y, z) => ({ position: { x, y, z }, orientation });
+    const head = pose(0, 1.7, 0), grips = { left: pose(-.8, 1.45, 0), right: pose(.8, 1.45, 0) };
+    const profile = captureXrBodyMetrics({ head, grips, calibration: xrTposeCalibration(grips, head), committed: true, calibrationId: 'prior-measured-source-profile' });
+    assert.ok(isXrBodyMetrics(profile));
+    app.xr = { active: true, session: {}, views: { list: [{}] }, input: { inputSources: ['left', 'right'].map(handedness => ({
+      handedness, grip: true, getLocalPosition: () => grips[handedness].position, getLocalRotation: () => orientation,
+    })) } };
+    menu.xr.active = true;
+    const imports = { defaultWorkoutModifiers, captureXrBodyMetrics, isXrBodyMetrics, restoreXrBodyMetrics,
+      xrTposeCalibration, xrModeCalibration, xrRendererRig, performance, document: globalThis.document,
+      XR_LOSS_PAUSE_MS: 300, XR_TPOSE_HOLD_MS: 1000 };
+    for (const name of ['requestBodyCalibration', 'cancelBodyCalibration', 'getBodyCalibrationSnapshot', 'captureBodyMetrics', 'runBodyCalibrationFrame']) game[name] = rootMethod(name, imports);
+    await game.requestBodyCalibration({ source: 'xr', profile,
+      host: { app, camera: { getLocalPosition: () => head.position, getLocalRotation: () => orientation } } });
+    frame();
+    const snapshot = game.getBodyCalibrationSnapshot();
+    assert.equal(snapshot.status, 'restored'); assert.equal(snapshot.fresh, true); assert.equal(snapshot.tracking, true);
+    assert.ok(snapshot.calibrationId, 'Root commits a new ID from current XR poses');
+    t.after(() => game.cancelBodyCalibration());
+    return snapshot;
+  }
   const vertical = { route: 'preview', busy: loading, playlist, difficulty: 3, error: '', progress: { last: { score: 1234 } } };
   const starts = [], notes = [];
   const host = vm.createContext({ vertical, state: { mode: 'menu', athleteTier: tier, lastResult: { playlist } }, menu,
-    auth: { athlete: { id: 'returning-athlete', tier, friends: { handle: 'returning_admin#1234' } } },
+    auth: { athlete: guest ? null : { id: 'returning-athlete', tier, friends: { handle: 'returning_admin#1234' } } },
     pickerStorage: () => storage, readPlaylistThemeToggle, isThemePickerTier, tierLabel: value => value,
     themeCatalog: { themes: [] }, registry: { current: () => ({ id: 'frutiger-aqua' }) }, round5ThemePreviews: {}, imageFor: () => null,
-    previewChoices: () => choices, game: { getWorkoutModifiersSnapshot: () => ({ speed: 1 }) },
+    previewChoices: () => choices, game,
     getGameSetupSnapshot: () => ({ obstaclesEnabled: true }), say: value => notes.push(value),
     refreshRound5() {}, message: String,
     startRun: (...args) => { starts.push(args); return Promise.resolve(); } });
@@ -144,7 +193,7 @@ function fixture(t, { loading = false, tier = 'admin', mode = 'boxing' } = {}) {
     assert.equal(view.useTheme, false);
   };
   t.after(() => { screen.remove(); kit.dispose(); hands.destroy(); for (const [key, value] of Object.entries(savedGlobals)) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; } });
-  return { kit, screen, hands, starts, notes, playlist, vertical, find, frame, move, click, updateView,
+  return { kit, screen, hands, game, restoreNativeXr, starts, notes, playlist, vertical, find, frame, move, click, updateView,
     get native() { return native; }, enter() { const p = find('preview-workout-cta'); move(p.x, p.y); frame(); },
     registration: p => hands.targets.find(target => target.name === p.id) };
 }
@@ -201,4 +250,49 @@ for (const tier of ['free', 'paid', 'admin']) test(`actual ${tier} Boxing admiss
   const f = fixture(t, { tier }); f.enter(); f.frame(HOLD_MS);
   assert.equal(f.starts.length, tier === 'free' ? 0 : 1);
   if (tier === 'free') assert.match(f.notes.join(' '), /Premium/);
+});
+
+for (const [actor, options] of [['guest', { guest: true, tier: 'free', mode: 'flow', knees: true }], ['admin', { knees: false }]])
+for (const gesture of ['hold', 'release-click']) test(`returning restored ${actor} ${gesture} admits cached Preview while unrequested session is calibrating`, async t => {
+  const f = fixture(t, { sessionState: 'calibrating', ...options });
+  await f.restoreNativeXr();
+  assert.deepEqual([f.game.sessionStartRequested, f.game.menuStarting, Boolean(f.game.pendingSessionAction)], [false, false, false]);
+  assert.equal(f.game.graph.content.getSnapshot().state, 'ready', 'prior downloaded content remains selected');
+  const cta = f.find('preview-workout-cta');
+  assert.equal(cta.disabled, false); assert.equal(Boolean(f.registration(cta).disabled), false);
+  f.enter(); f.frame(HOLD_MS);
+  assert.equal(f.native.consumed?.name, cta.id, 'actual hands dispatched and consumed the ready hold');
+  if (gesture === 'release-click') {
+    f.move(2200, 2000); f.frame();
+    assert.equal(f.native.consumed, null, 'real pointer release clears consumed hold');
+    f.click(cta);
+  }
+  const calibration = f.game.getBodyCalibrationSnapshot();
+  assert.equal(calibration.status, 'restored'); assert.equal(calibration.fresh, true); assert.equal(calibration.tracking, true);
+  t.diagnostic(JSON.stringify({ starts: f.starts.length, notes: f.notes, locked: f.game.getWorkoutModifiersSnapshot().locked, calibration: calibration.status, route: f.vertical.route }));
+  assert.equal(f.starts.length, gesture === 'hold' ? 1 : 2,
+    'ready native callback must reach startRun observation boundary, not false active-workout rejection');
+  assert.deepEqual(f.notes, []); assert.equal(f.starts[0][1], f.playlist); assert.equal(f.starts[0][3], true);
+});
+
+for (const [actor, actorOptions] of [['guest', { guest: true, tier: 'free', mode: 'flow' }], ['admin', {}]])
+for (const [label, options] of [
+  ['requested calibration', { sessionState: 'calibrating', sessionStartRequested: true }],
+  ...['countdown', 'playing', 'paused_manual', 'paused_tracking'].map(sessionState => [sessionState, { sessionState }]),
+  ['menuStarting', { menuStarting: true }], ['pending action', { pendingSessionAction: 'start' }],
+]) test(`native ready ${actor} CTA still rejects ${label} before startRun`, t => {
+  const f = fixture(t, { ...actorOptions, ...options }); f.enter(); f.frame(HOLD_MS); f.click(f.find('preview-workout-cta'));
+  assert.equal(f.starts.length, 0); assert.equal(f.game.getWorkoutModifiersSnapshot().locked, true);
+  assert.equal(f.notes.length, 2);
+  assert.ok(f.notes.every(note => note === 'Finish or exit the current workout before starting another.'));
+});
+
+for (const options of [{ mode: 'boxing', knees: true }, { mode: 'flow', knees: false }])
+test(`restored returning guest still requires Premium for ${options.mode}/knees:${options.knees}`, async t => {
+  const f = fixture(t, { guest: true, tier: 'free', sessionState: 'calibrating', ...options });
+  await f.restoreNativeXr();
+  assert.equal(f.game.getWorkoutModifiersSnapshot().locked, false, 'configured content is not an active run');
+  f.enter(); f.frame(HOLD_MS); f.click(f.find('preview-workout-cta'));
+  assert.equal(f.starts.length, 0);
+  assert.equal(f.notes.length, 2); assert.ok(f.notes.every(note => /Premium/.test(note)));
 });

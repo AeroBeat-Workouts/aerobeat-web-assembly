@@ -6,10 +6,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createAeroBodyGridService } from "@aerobeat/web-input";
-import { conversionRecipeIds } from "@aerobeat/web-contracts";
+import { conversionRecipeIds, rulesetIds } from "@aerobeat/web-contracts";
 import { defaultAeroGameSetupSnapshot } from "../src/game-setup-coordinator.js";
 import { gameplayFlowColliderSettings, gameplayBoxingColliderSettings } from "../src/gameplay-visual-runtime.js";
-import { gameplayRulesetIds, isBoxingColliderRulesetId } from "../src/gameplay-mode-selection.js";
+import { gameplayRulesetIds, isBoxingColliderRulesetId, boxingGameplayRulesetIds, flowGameplayRulesetIds, preferredBoxingColliderVariant, exactGameplayVariant } from "../src/gameplay-mode-selection.js";
 import { scoringClockMinimumDurationSeconds } from "../src/scoring-clock-minimum.js";
 import { activeWorkoutHand, defaultWorkoutModifiers, normalizeWorkoutModifiers, workoutEquipmentPosesMatch, workoutModifierIds, workoutRuntimeModifierIds } from "../src/workout-modifiers.js";
 
@@ -246,6 +246,35 @@ for (const state of ["calibrating", "countdown", "playing", "paused_manual", "pa
   assert.deepEqual([selections.length, rates.length, hands.length], [0, 0, 0]);
 });
 
+test("production cached-content calibration without a requested run allows next-run speed changes", async () => {
+  const { host, setState, rates, selections } = harness();
+  setState("calibrating");
+  host.sessionStartRequested = false; host.menuStarting = false; host.pendingSessionAction = "";
+  assert.deepEqual(host.getWorkoutModifiersSnapshot(), { ...defaultWorkoutModifiers, locked: false },
+    "configured cached content is not an admitted workout");
+  const result = await host.setWorkoutModifiers({ speed: .75 });
+  assert.deepEqual(result, { ...defaultWorkoutModifiers, speed: .75, locked: false });
+  assert.equal(rates.at(-1), .75, "actual setter forwards the accepted native playback rate");
+  assert.deepEqual(selections.at(-1).options.modifierIds, ["authored_custom", "speed_slow"]);
+});
+
+for (const state of ["countdown", "playing", "paused_manual", "paused_tracking"]) test(`production ${state} remains locked even without requested flag`, async () => {
+  const { host, setState, selections, rates, hands } = harness();
+  setState(state); host.sessionStartRequested = false;
+  assert.equal(host.getWorkoutModifiersSnapshot().locked, true);
+  await assert.rejects(() => host.setWorkoutModifiers({ noBombs: true }), /locked/);
+  assert.deepEqual([selections.length, rates.length, hands.length], [0, 0, 0]);
+});
+
+for (const flag of ["menuStarting", "pendingSessionAction"]) test(`production unrequested calibrating still locks for ${flag}`, async () => {
+  const { host, setState, selections, rates, hands } = harness();
+  setState("calibrating"); host.sessionStartRequested = false;
+  host[flag] = flag === "pendingSessionAction" ? "start" : true;
+  assert.equal(host.getWorkoutModifiersSnapshot().locked, true);
+  await assert.rejects(() => host.setWorkoutModifiers({ noBombs: true }), /locked/);
+  assert.deepEqual([selections.length, rates.length, hands.length], [0, 0, 0]);
+});
+
 test("production pending Start locks immediately and queued setters recheck before mutation", async () => {
   const { host, selections, rates } = harness();
   host.menuStarting = true;
@@ -425,6 +454,25 @@ function variantSelectionHarness() {
   host.recoverFailedContentConfiguration = error => { throw error; };
   return { ...h, selected: () => selected };
 }
+
+test("production selectGameplayAxes configures prior cached content without requesting a session", async () => {
+  const { host, graph, selections, setState } = variantSelectionHarness();
+  setState("calibrating"); // Observed returning runtime state; not native readiness.
+  const configurations = [];
+  graph.profiles = { getActive: () => ({ identity: { profileId: "cached-selection" }, settings: {} }) };
+  graph.gameplay.configureContent = (...args) => configurations.push(args);
+  host.extendSelectedScoringClock = () => {}; host.applyGameSetup = () => {};
+  for (const name of ["authoredTransitionsForContent", "preparedKneeForContent", "gameplayContentPurpose"]) host[name] = method(name);
+  host.configureGameplayFromContent = method("configureGameplayFromContent", { gameplayRulesetIds, gameplayFlowColliderSettings, gameplayBoxingColliderSettings, isBoxingColliderRulesetId });
+  host.selectGameplayAxes = method("selectGameplayAxes", { rulesetIds, boxingGameplayRulesetIds, flowGameplayRulesetIds, conversionRecipeIds, isBoxingColliderRulesetId, preferredBoxingColliderVariant, exactGameplayVariant });
+  await host.selectGameplayAxes(gameplayRulesetIds.boxingCollider, conversionRecipeIds[0]);
+  assert.equal(host.sessionStartRequested, false, "mode choice never admits a workout");
+  assert.equal(host.menuStarting, false);
+  assert.equal(selections.length, 1);
+  assert.equal(configurations.length, 1, "actual Root path reaches configureContent, not startRun");
+  assert.equal(configurations[0][0].selectedVariant.variantId, "ordinary-boxing");
+  assert.equal(configurations[0][1], undefined, "ordinary fresh configuration, not future-only swap");
+});
 
 test("production ordinary Flow to Boxing to Flow selection reapplies six-field choices without forcing knees", async () => {
   const { host, graph, selections, selected } = variantSelectionHarness();
