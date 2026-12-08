@@ -499,7 +499,7 @@ test("host wiring only starts next preparation during actual playing and clears 
 
 // Execute the actual game methods without the HTMLElement/browser bootstrap. The SDK's own
 // family validation is tested by its owner; spies here protect assembly ordering and fallback.
-function familyConsumer(audio = null, preparedSong = null) {
+function familyConsumer(audio = null, preparedSong = null, sourceProvider = "beatsaver") {
   const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
   const between = (start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
   const methods = [
@@ -507,6 +507,7 @@ function familyConsumer(audio = null, preparedSong = null) {
     between('  boxingReprocessSettings()', '  /**\n   * Athlete score'),
     between('  async performSelectContent(', '  /** After content'),
     between('  async loadSelectedAudio(', '  /** @param {ReturnType<ReturnType<typeof import("@aerobeat/web-content").createAeroContentRuntime>'),
+    between('  async reprocessSelectedBoxing(', '  async performSelectContent('),
     between('  async selectLibraryPackage(', '  async clearStaleLibrarySelection('),
     between('  async prepareAdaptiveSong(', '  /** Before a run'),
     between('  async refreshLibrary(', '  async exportLibraryPackage(')
@@ -551,7 +552,7 @@ function familyConsumer(audio = null, preparedSong = null) {
       async listPackages() { reads.packages += 1; return Object.freeze([...stored.values()].map((value) => Object.freeze({ key: value.handle.key, packageId: value.handle.packageId }))); },
       async listCollections() { reads.collections += 1; return Object.freeze([Object.freeze({ collectionId: "current", packages: Object.freeze([]) }), Object.freeze({ collectionId: "next", packages: Object.freeze(entries) })]); },
       async estimateStorage() { reads.storage += 1; return Object.freeze({ usageBytes: 10, quotaBytes: 100 }); },
-      async getCollectionReimportSource(id) { reads.sources.push(id); return Object.freeze({ sourceId: id, sourceProvider: "beatsaver", sourceVersionHash: "a".repeat(40) }); },
+      async getCollectionReimportSource(id) { reads.sources.push(id); return Object.freeze({ collectionId: id, sourceId: id, sourceProvider: id === "next" ? sourceProvider : "beatsaver", sourceVersionHash: "a".repeat(40) }); },
       async loadPackage(handle) { events.push(["load", handle.packageId]); const loaded = stored.get(handle.packageId); if (!loaded) throw new Error("deleted"); return loaded; },
       async reprocessBoxing(handle, settings) { events.push(["reprocess", handle.packageId, settings]); return { package: { packageId: handle.packageId, song, warm: true }, packageHash: { value: `warm-${handle.packageId}` } }; },
       async readAsset(handle, path) { events.push(["asset", handle.packageId, path]); return new Uint8Array([1, 2]); }
@@ -571,7 +572,7 @@ function familyConsumer(audio = null, preparedSong = null) {
   Object.assign(game, {
     graph, activeAbort: new AbortController(), connectedGeneration: 1, librarySelectionGeneration: 1,
     desiredGameSetup: { guardSpacing: 1, sameHandPunchMinGapMs: 0, uppercutOppositeLane: false, anyOppositeLane: false },
-    libraryView: { selectedCollectionId: "next", collections: [{ collectionId: "current", difficulties: [] }, { collectionId: "next", difficulties: entries }] },
+    libraryView: { selectedCollectionId: "next", collections: [{ collectionId: "current", difficulties: [] }, { collectionId: "next", sourceProvider, difficulties: entries }] },
     athleteRatingStore: createGuestAthleteRatingStore(null),
     assertConnected() {}, isCurrent: (generation, current) => generation === game.connectedGeneration && current === graph, isLifecycleIntentOwner: (owner) => owner.graph === graph,
     getSnapshot: () => snapshot, contentLoadOptions: () => ({}),
@@ -581,6 +582,42 @@ function familyConsumer(audio = null, preparedSong = null) {
   const warm = (controller = new AbortController(), checkpoint = async () => {}) => game[Symbol.for("aerobeat.web-assembly.internal-next-package-family")](selection, { signal: controller.signal, checkpoint });
   return { game, graph, events, stored, entries, selection, reads, freshness, freshnessEvents, invalidatePersistence: () => { persistenceIdentity = Object.freeze({}); }, renders: () => renders, mutateAuthoring: () => { authoringSnapshot = Object.freeze({ state: "completed" }); }, owner: { graph }, warm, stale: () => { stale = true; } };
 }
+
+for (const provider of ['aerobeat-api-beatsaver', 'aerobeat-api-upload', '', 'unknown-provider']) {
+  test(`${provider}: prefetch validates original server packages without local regeneration`, async () => {
+    const f = familyConsumer(null, null, provider);
+    await f.warm();
+    assert.equal(f.events.filter(e => e[0] === 'reprocess').length, 0);
+    const inputs = f.events.find(e => e[0] === 'prepare')[1];
+    assert.equal(inputs.length, 5);
+    assert.ok(inputs.every(input => !input.package.warm));
+    assert.equal(inputs[0].assets.length, 1);
+    await f.game.refreshLibrary(1, { autoSelect: false, preparedSelection: f.selection });
+    assert.equal(f.game.libraryView.collections.find(c => c.collectionId === 'next').sourceProvider, provider);
+  });
+
+  test(`${provider}: selection, adaptive siblings and setup never regenerate locally`, async () => {
+    const f = familyConsumer(null, null, provider);
+    await f.game.selectLibraryPackage({ collectionId: 'next', ...f.entries[0] }, 1, f.owner);
+    assert.ok(f.events.some(e => e[0] === 'normal-load'), 'normal strict content loading remains');
+    assert.ok(f.events.includes('configure'));
+    await f.game.prepareAdaptiveSong(f.owner, 'xr');
+    assert.ok(f.events.includes('normal-siblings'), 'normal sibling validation remains');
+    assert.equal(f.events.filter(e => e[0] === 'reprocess').length, 0);
+    const content = f.graph.content.getSnapshot();
+    content.state = 'ready';
+    f.game.libraryView.selectedPackageId = content.packageId;
+    await f.game.reprocessSelectedBoxing({}, f.owner);
+    assert.equal(f.events.filter(e => e[0] === 'reprocess').length, 0);
+  });
+}
+
+test('server-origin policy does not swallow invalid or missing persisted content', async () => {
+  const f = familyConsumer(null, null, 'aerobeat-api-beatsaver');
+  f.graph.authoring.loadPackage = async () => { throw new Error('package hash mismatch'); };
+  await assert.rejects(f.game.selectLibraryPackage({ collectionId: 'next', ...f.entries[0] }, 1, f.owner), /package hash mismatch/);
+  await assert.rejects(f.warm(), /package hash mismatch/);
+});
 
 test("actual assembly warms without changing current content; late rating chooses a cached sibling through normal selection", async () => {
   const f = familyConsumer(), before = f.graph.content.getSnapshot();
@@ -680,6 +717,55 @@ test("actual consumer methods use the real audio producer contract, including re
   assert.equal(audio.getSource().id, `${plan.start.packageId}:audio`);
   assert.equal(decodes, hasPreparation ? 2 : 3, "real private buffer survives ready sibling relabel without replaying its token");
   await audio.destroy();
+});
+
+test('real SDK collection summaries omit provenance: persisted API identity prevents all four regeneration routes', async () => {
+  const sdk = await import('@aerobeat/web-content-authoring');
+  const store = sdk.createMemoryPersistenceAdapter();
+  let conversions = 0, reprocessCalls = 0;
+  const authoring = sdk.createAeroWebContentAuthoringService({ persistence: store,
+    worker: { kind: 'regeneration-spy', async convert() { conversions++; throw new Error('unexpected on-device conversion'); }, destroy() {} }
+  });
+  const bundle = JSON.parse(readFileSync(new URL('../design/integration-research/b2b-shadowboxr.json', import.meta.url), 'utf8'));
+  const song = new Uint8Array(128);
+  song.set([0x4f, 0x67, 0x67, 0x53]); song.set(new TextEncoder().encode('vorbis'), 30);
+  const hash = createHash('sha256').update(song).digest('hex');
+  bundle.audioManifest.verify = { kind: 'sha256', sha256: hash }; bundle.audioContentHash = `sha256:${hash}`;
+  const difficulties = ['Easy', 'Normal', 'Hard', 'Expert', 'ExpertPlus'];
+  const original = bundle.packages[0];
+  bundle.packages = difficulties.map(difficulty => { const row = structuredClone(original); row.difficulty = difficulty;
+    row.packageId = `next-${difficulty}`; row.package.packageId = row.packageId; return row; });
+  const exported = await sdk.exportConvertedPackages({ bundle, song });
+  const batch = await collectionBatch(exported, { sourceProvider: 'beatsaver', sourceId: '32ca9', songName: 'SDK provenance regression' }, { schemaVersion: store.schemaVersion });
+  batch.collection.collectionId = 'next';
+  batch.packages.forEach((row, i) => { row.key = `key-${difficulties[i]}`; });
+  batch.collection.packageKeys = batch.packages.map(row => row.key);
+  batch.collection.packages.forEach((entry, i) => { entry.packageKey = batch.packages[i].key; });
+  await store.putCollection(batch);
+  const f = familyConsumer(null, batch.packages[0].package.song);
+  const key = Symbol.for('aerobeat.web-content-authoring.internal-persistence-freshness');
+  // The content-family port is controlled; package/summary/provenance reads below use the real SDK.
+  f.graph.authoring = { ...authoring, [key]: authoring[key] ?? f.freshness,
+    loadPackage: handle => authoring.loadPackage(structuredClone(handle)),
+    reprocessBoxing: (...args) => { reprocessCalls++; return authoring.reprocessBoxing(...args.map(value => structuredClone(value))); }
+  };
+  try {
+    assert.equal((await authoring.listCollections())[0].sourceProvider, undefined, 'real summary reproduces the deployed omission');
+    assert.equal((await authoring.getCollectionReimportSource('next')).sourceProvider, 'aerobeat-api-beatsaver');
+    await f.game.refreshLibrary(1, { autoSelect: false });
+    assert.equal(f.game.libraryView.collections[0].sourceProvider, 'aerobeat-api-beatsaver');
+    f.game.libraryView = { ...f.game.libraryView, selectedCollectionId: 'next', selectedPackageId: f.entries[0].packageId };
+    await f.game.selectLibraryPackage({ collectionId: 'next', ...f.entries[0] }, 1, f.owner);
+    await f.game.prepareAdaptiveSong(f.owner, 'xr');
+    assert.ok(f.events.includes('normal-siblings'));
+    const content = f.graph.content.getSnapshot(); content.state = 'ready';
+    f.game.libraryView = { ...f.game.libraryView, selectedPackageId: content.packageId };
+    await f.game.reprocessSelectedBoxing({}, f.owner);
+    await f.warm();
+    assert.ok(f.events.some(event => event[0] === 'prepare'), 'warm path really entered, not unsupported early return');
+    assert.equal(reprocessCalls, 0, 'selection/setup/adaptive/warm never invoke local authoring');
+    assert.equal(conversions, 0, 'zero actual conversion-worker calls');
+  } finally { authoring.destroy(); store.destroy(); }
 });
 
 test("actual authoring persistence and audio producers cover all late-rated siblings and strict deleted selection", async () => {
@@ -815,10 +901,10 @@ test("actual warm reads the complete library once without applying it, and advan
   assert.equal(f.graph.content.getSnapshot(), content);
   assert.deepEqual(f.game.athleteRatingStore.load(), rating);
   assert.equal(f.renders(), 0);
-  assert.deepEqual(f.reads, { packages: 1, collections: 1, storage: 1, sources: ["current", "next"] });
+  assert.deepEqual(f.reads, { packages: 1, collections: 1, storage: 1, sources: ["next", "current", "next"] });
   f.events.length = 0;
   await f.game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: f.selection });
-  assert.deepEqual(f.reads, { packages: 1, collections: 1, storage: 1, sources: ["current", "next"] }, "advance must not re-list or re-copy the library/provenance");
+  assert.deepEqual(f.reads, { packages: 1, collections: 1, storage: 1, sources: ["next", "current", "next"] }, "advance must not re-list or re-copy the library/provenance");
   assert.notEqual(f.game.libraryView, before);
   assert.equal(f.game.libraryView.selectedCollectionId, null);
   assert.equal(f.game.libraryView.selectedPackageId, null);
@@ -850,7 +936,7 @@ test("actual refresh falls back for absent, aborted, changed or foreign prepared
     assert.equal(f.reads.packages, 2);
     assert.equal(f.reads.collections, 2);
     assert.equal(f.reads.storage, 2);
-    assert.deepEqual(f.reads.sources, ["current", "next", "current", "next"]);
+    assert.deepEqual(f.reads.sources, ["next", "current", "next", "current", "next"]);
     assert.equal(f.game.libraryView.selectedPackageId, null);
   }
   const f = familyConsumer();
@@ -925,7 +1011,7 @@ test("failed or mutating during-N reads are never applied and use ordinary foreg
   assert.equal(other.renders(), 0);
   other.graph.authoring.getCollectionReimportSource = source;
   await other.game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: other.selection });
-  assert.equal(other.reads.packages, 2);
+  assert.equal(other.reads.packages, 1, 'changed selected provenance aborts before the bulk snapshot read');
 });
 
 test("actual selection falls back for changed settings/stale tokens and still rejects deleted persisted packages", async () => {

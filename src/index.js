@@ -231,14 +231,23 @@ async function readLibrarySnapshot(game, generation, graph, preparedCollections)
   const [listedPackages, listedCollectionsValue, storage] = await Promise.all([graph.authoring.listPackages(), collectionsRequest, graph.authoring.estimateStorage()]);
   if (!game.isCurrent(generation, graph)) return null;
   const reusableCollectionIds = [];
-  if (typeof graph.authoring.getCollectionReimportSource === "function") for (const collection of listedCollectionsValue ?? []) {
-    const source = await graph.authoring.getCollectionReimportSource(collection.collectionId).catch(() => null);
-    if (!game.isCurrent(generation, graph)) return null;
-    const exactSource = boundedString(source?.sourceId, "") !== "" && /^[a-f0-9]{40}$/iu.test(source?.sourceVersionHash ?? "");
-    if (exactSource && (source.sourceProvider === "beatsaver" || source.sourceProvider === "local" || source.sourceId === "local")) reusableCollectionIds.push(collection.collectionId);
+  let listedCollections = listedCollectionsValue;
+  if (typeof graph.authoring.getCollectionReimportSource === "function") {
+    listedCollections = [];
+    for (const collection of listedCollectionsValue ?? []) {
+      const source = await graph.authoring.getCollectionReimportSource(collection.collectionId).catch(() => null);
+      if (!game.isCurrent(generation, graph)) return null;
+      // SDK listCollections summaries omit provenance. Use the bounded persisted identity,
+      // not a package-summary field, before deciding whether local authoring is permitted.
+      listedCollections.push(Object.freeze({ ...collection, sourceProvider: source?.sourceProvider ?? "" }));
+      const exactSource = boundedString(source?.sourceId, "") !== "" && /^[a-f0-9]{40}$/iu.test(source?.sourceVersionHash ?? "");
+      if (exactSource && (source.sourceProvider === "beatsaver" || source.sourceProvider === "local" || source.sourceId === "local")) reusableCollectionIds.push(collection.collectionId);
+    }
+    if (listedCollectionsValue == null) listedCollections = null;
+    else Object.freeze(listedCollections);
   }
   const packages = productLibraryPackages(listedPackages);
-  return Object.freeze({ packages, listedCollections: listedCollectionsValue ?? legacyLibraryCollections(packages), reusableCollectionIds: Object.freeze(reusableCollectionIds), storage: Object.freeze(storage) });
+  return Object.freeze({ packages, listedCollections: listedCollections ?? legacyLibraryCollections(packages), reusableCollectionIds: Object.freeze(reusableCollectionIds), storage: Object.freeze(storage) });
 }
 
 // Apply only at the existing foreground refresh boundary, after outgoing finalization.
@@ -1854,6 +1863,8 @@ export class AeroGame extends HTMLElement {
     const graph = owner.graph;
     const content = graph.content.getSnapshot();
     if (content.state !== "ready" || !this.libraryView.selectedPackageId || content.packageId !== this.libraryView.selectedPackageId) return;
+    // Server-authored packages must retain the server's chart truth, including between runs.
+    if (!["beatsaver", "local"].includes(this.libraryView.collections.find((entry) => entry.collectionId === this.libraryView.selectedCollectionId)?.sourceProvider)) return;
     const session = graph.gameplay.getSnapshot().session;
     // Active runs keep their locked gameplay truth; live reprocessing applies between runs.
     if (this.sessionStartRequested && !["idle", "stopped", "completed"].includes(session.state)) return;
@@ -3804,13 +3815,17 @@ export class AeroGame extends HTMLElement {
       const collections = await graph.authoring.listCollections(); check();
       const collection = collections.find((entry) => entry.collectionId === selection.collectionId);
       if (!collection?.packages.some((entry) => entry.packageId === selection.packageId)) throw new Error("Prepared song is no longer in the library");
+      const source = typeof graph.authoring.getCollectionReimportSource === "function"
+        ? await graph.authoring.getCollectionReimportSource(collection.collectionId) : collection;
+      check();
+      const canReprocess = ["beatsaver", "local"].includes(source?.sourceProvider);
       const inputs = [];
       for (const entry of collection.packages) {
         await checkpoint(); check();
         const handle = { key: entry.packageKey, packageId: entry.packageId };
         const loaded = await graph.authoring.loadPackage(handle); check();
         let wrapper = { package: loaded.package, packageHash: loaded.handle.packageHash };
-        if (typeof graph.authoring.reprocessBoxing === "function") {
+        if (canReprocess && typeof graph.authoring.reprocessBoxing === "function") {
           await checkpoint(); check();
           try {
             const musicalKnees = await storedKneeAnalysis(loaded.package, { signal });
@@ -3923,7 +3938,7 @@ export class AeroGame extends HTMLElement {
     // A selected song's Boxing chart is regenerated with the current lane settings (selectLibraryPackage);
     // regenerate every sibling the same way so all five charts match and the loaded one is among them.
     const startStored = stored.find((item) => item.entry.packageId === plan.start.packageId);
-    const regenerate = startStored && startStored.loaded.handle.packageHash.value !== loadedHash && typeof graph.authoring.reprocessBoxing === "function";
+    const regenerate = ["beatsaver", "local"].includes(collection?.sourceProvider) && startStored && startStored.loaded.handle.packageHash.value !== loadedHash && typeof graph.authoring.reprocessBoxing === "function";
     const packages = [];
     for (const { entry, loaded } of stored) {
       let wrapper = { package: loaded.package, packageHash: loaded.handle.packageHash };
@@ -5461,7 +5476,8 @@ export class AeroGame extends HTMLElement {
     if (!ownsSelection()) return null;
     const prepared = await freshNextFamily(this, loaded.handle);
     if (!ownsSelection()) return null;
-    if (prepared?.activatedPackageId !== target.packageId && typeof graph.authoring.reprocessBoxing === "function" && typeof graph.content.replaceBoxingPackage === "function") {
+    const canReprocess = ["beatsaver", "local"].includes(this.libraryView.collections.find((entry) => entry.collectionId === target.collectionId)?.sourceProvider);
+    if (canReprocess && prepared?.activatedPackageId !== target.packageId && typeof graph.authoring.reprocessBoxing === "function" && typeof graph.content.replaceBoxingPackage === "function") {
       try {
         const musicalKnees = await storedKneeAnalysis(loaded.package, { signal: this.activeAbort.signal });
         if (!ownsSelection()) return null;
@@ -6714,7 +6730,7 @@ function productLibraryCollections(collections, selectedCollectionId, selectedPa
     }
     if (!collectionId || difficulties.length === 0) continue;
     const retained = collectionId === selectedCollectionId && difficulties.some((entry) => entry.packageId === selectedPackageId) ? selectedPackageId : difficulties[0].packageId;
-    normalized.push(Object.freeze({ collectionId, songName, activePackageId: retained, difficulties: Object.freeze(difficulties) }));
+    normalized.push(Object.freeze({ collectionId, songName, sourceProvider: boundedString(collection?.sourceProvider, ""), activePackageId: retained, difficulties: Object.freeze(difficulties) }));
   }
   return Object.freeze(normalized);
 }

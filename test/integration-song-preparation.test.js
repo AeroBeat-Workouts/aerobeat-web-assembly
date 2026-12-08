@@ -58,6 +58,31 @@ test('progress preserves actual zero bytes, clears old phase bytes and ignores l
   ]);
 });
 
+test('producer complete never claims whole-song readiness while native startup remains pending', async () => {
+  const reports = [];
+  const preparation = createSongPreparation({ onProgress: p => reports.push(p) });
+  let release;
+  const nativeReady = new Promise(resolve => { release = resolve; });
+  let settled = false;
+  const pending = preparation.run(async ({ onProgress }) => {
+    onProgress({ phase: 'request' });
+    onProgress({ phase: 'job' });
+    onProgress({ phase: 'persisting' });
+    onProgress({ phase: 'complete' });
+    await nativeReady;
+    onProgress({ phase: 'body-readiness' });
+  }).then(() => { settled = true; });
+  await Promise.resolve(); await Promise.resolve();
+  assert.equal(settled, false);
+  assert.equal(reports[0].phase, 'Preparing song on server…');
+  assert.equal(reports[1].phase, 'Preparing song on server…');
+  assert.equal(reports.at(-1).phase, 'Loading saved song');
+  assert.equal(reports.some(p => p.phase === 'complete'), false);
+  release(); await pending;
+  assert.equal(settled, true);
+  assert.equal(reports.at(-1).phase, 'body-readiness');
+});
+
 test('ordinary stage failure aborts remaining owned work and preserves its error', async () => {
   const preparation = createSongPreparation();
   const failure = new Error('conversion failed');

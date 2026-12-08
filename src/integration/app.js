@@ -69,6 +69,8 @@ import { friendsTab, inviteScreen, reportScreen, createFriendsOverlays, smsScree
 /** The themes this build offers (`aerobeat/theme_catalog` v1). @type {import("./theme-picker.js").ThemeCatalog} */
 const themeCatalog = /** @type {import("./theme-picker.js").ThemeCatalog} */ (themeCatalogJson);
 const round5ThemePreviews = { "frutiger-aqua": round5AquaPreview, "frutiger-aero": round5AeroPreview };
+/* global __AEROBEAT_THEME_KITS__ */
+const themeKits = __AEROBEAT_THEME_KITS__;
 /** @returns {import("./theme-picker.js").PickerStorage | null} */
 const pickerStorage = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 
@@ -100,16 +102,13 @@ const apiContent = createApiContent({ game, say, getToken: auth.getToken, signed
 const nextSong = createNextSongPreparation(async (map, via, options, run) => {
   if (map.library) return map.library;
   const recipe = selectedApiRecipe(/** @type {Record<string, any>} */ (run).recipe);
-  const selection = apiContent.isApiSong(map) ? await apiContent.prepare(map, via, { ...options, recipe }) : null;
+  // Catalog-only BeatSaver cards use the same server preparation as API cards.
+  // A cache miss must never generate charts on the athlete's XR render thread.
+  const song = apiContent.isApiSong(map) ? map : { ...map, provider: "beatsaver", mapId: map.id };
+  const selection = await apiContent.prepare(song, via, { ...options, recipe });
   options.signal.throwIfAborted();
-  if (selection) return selection;
-  // Selected charts must not silently become an ordinary baseline chart.
-  if (recipe) throw new Error("The selected workout is unavailable for this song");
-  // Native preparation persists without publishing the library. Foreground
-  // must publish this exact pair before hosted Play; prefetch waits for consume.
-  const prepared = await game.prepareBeatSaverById(map.id, options);
-  if (!options.background) await game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: prepared });
-  return prepared;
+  if (!selection) throw new Error("The server could not prepare this song");
+  return selection;
 }, async (selection) => {
   if (selection) await game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: selection });
 });
@@ -195,6 +194,8 @@ let starting = false;
 const switcher = createThemeSwitcher({
   registry, container: layer,
   start: async (theme, canvas) => {
+    // Apply before hosting the world: Aqua's sea hides a track joined to the default floor.
+    game.setThemeKit(themeKits[theme.id]);
     const m = await createMenu({ pc, canvas, theme, content, coverUrl: (p) => p, stockUi: false, onPlay, onItem });
     // The switcher has destroyed the old menu/app. Retire its overlays (including pending
     // playlist reads) and rebind the shared host before any new-menu update can draw Friends.

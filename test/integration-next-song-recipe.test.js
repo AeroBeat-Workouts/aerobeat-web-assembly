@@ -16,43 +16,40 @@ function appPreparation(apiResult) {
   let ready; const entered = new Promise(resolve => {ready=resolve;});
   const next = vm.runInNewContext(`${binding}\nnextSong`, {
     createNextSongPreparation, selectedApiRecipe,
-    apiContent: {isApiSong:()=>true, prepare:async(map,via,options)=>{requests.push({map,via,options}); if(apiResult)ready(); return apiResult;}},
+    apiContent: {isApiSong:map=>typeof map.provider === 'string', prepare:async(map,via,options)=>{requests.push({map,via,options}); ready(); return apiResult;}},
     game: {prepareBeatSaverById:async(id,options)=>{warm.push({id,options});ready();return selection;},
       refreshLibrary:async(...args)=>consumed.push(args)},
   });
   return {next, requests, warm, consumed, selection, entered};
 }
 
-test('actual app API-null prefetch warms genuine native fallback before advance and omits baseline selector for either knees choice', async()=>{
+test('actual app API miss never converts locally, in foreground or prefetch for either baseline mode', async()=>{
   for(const mode of ['flow','boxing']) for(const knees of [true,false]) {
     const recipe=createRunRecipe({mode,lane:'off',knees}),run={recipe},map={id:'unit-song'};
     const f=appPreparation(null);
     f.next.start(run,map,'daily'); await f.entered;
-    assert.equal(f.requests.length,1);assert.equal(f.requests[0].map,map);
+    await assert.rejects(f.next.take(run,map,'daily'),/server could not prepare/);
+    assert.equal(f.requests[0].map.provider,'beatsaver');
+    assert.equal(f.requests[0].map.mapId,map.id);
     assert.equal(f.requests[0].options.recipe,undefined);
-    assert.equal(f.warm.length,1,'null API answer really starts native fallback, not a pretend warm success');
-    assert.equal(f.warm[0].id,map.id);assert.equal(f.warm[0].options.signal,f.requests[0].options.signal);
-    assert.equal(f.warm[0].options.background,true);
-    assert.equal(f.consumed.length,0,'outgoing content is not refreshed/selected by prefetch');
-    assert.equal(await f.next.take(run,map,'daily'),f.selection);
-    assert.equal(f.warm.length,1,'advance consumes same prepared selection, not a second fallback acquisition');
-    assert.equal(f.consumed.length,1);assert.equal(f.consumed[0][1].autoSelect,false);
-    assert.equal(f.consumed[0][1].preparedSelection,f.selection);
+    assert.equal(f.warm.length,0,'server miss cannot start native generation');
+    assert.equal(f.consumed.length,0,'failed preparation cannot publish a pretend selection');
     assert.equal(run.recipe,recipe);assert.equal(recipe.musicalVariants.knees,knees);
   }
 });
 
-test('actual app foreground fallback publishes only its exact prepared pair for either baseline knees choice', async()=>{
+test('actual app server prefetch publishes only its exact prepared pair without local generation', async()=>{
   for(const knees of [true,false]) {
-    const run={recipe:createRunRecipe({mode:'flow',lane:'off',knees})},map={id:'unit-song'};
-    const f=appPreparation(null);
-    assert.equal(await f.next.take(run,map,'playlist'),f.selection);
+    const run={recipe:createRunRecipe({mode:'flow',lane:'off',knees})},map={id:'unit-song',provider:'beatsaver',mapId:'unit-song'};
+    const selection={collectionId:'server-collection',packageId:'server-package'};
+    const f=appPreparation(selection);
+    f.next.start(run,map,'daily'); await f.entered;
+    assert.equal(await f.next.take(run,map,'playlist'),selection);
     assert.equal(f.requests[0].options.recipe,undefined);
-    assert.equal(f.warm.length,1);assert.equal(f.warm[0].id,map.id);
-    assert.equal(f.warm[0].options.background,false);
-    assert.equal(f.consumed.length,1,'foreground publishes once, without another acquisition or activation');
+    assert.equal(f.warm.length,0);
+    assert.equal(f.consumed.length,1);
     assert.equal(f.consumed[0][1].autoSelect,false);
-    assert.equal(f.consumed[0][1].preparedSelection,f.selection);
+    assert.equal(f.consumed[0][1].preparedSelection,selection);
   }
 });
 
@@ -60,7 +57,7 @@ test('actual app selected boundary carries exact frozen recipe and never falls b
   for(const [mode,lane] of [['mixed','off'],['flow','90'],['boxing','360']]) {
     const recipe=createRunRecipe({mode,lane,knees:false}),run={recipe},map={id:'unit-selected'};
     const f=appPreparation(null);
-    await assert.rejects(f.next.take(run,map,'playlist'),/selected workout is unavailable/);
+    await assert.rejects(f.next.take(run,map,'playlist'),/server could not prepare/);
     assert.equal(f.requests[0].options.recipe,recipe);assert.equal(f.warm.length,0);
     const selected={collectionId:'actual-api-selection-fixture',packageId:'actual-api-package-fixture'};
     const ready=appPreparation(selected);

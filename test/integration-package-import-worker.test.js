@@ -116,19 +116,19 @@ test("prepareApiSong sends verified rendered assets to importConverted and prese
   assert.deepEqual(notes, []);
 
   failure = Object.assign(new Error("invalid converted chart"), { stage: "export" });
-  assert.equal(await prepareApiSong(apiFor(bundle), apiMap, ports, say), null);
-  assert.match(notes[0], /invalid converted chart.*BeatSaver import/);
+  await assert.rejects(prepareApiSong(apiFor(bundle), apiMap, ports, say), error => error === failure);
+  assert.deepEqual(notes, [], 'invalid server charts cannot offer on-device generation');
   const persistenceError = new Error("persistence unavailable");
   failure = persistenceError;
   await assert.rejects(prepareApiSong(apiFor(bundle), apiMap, ports, say), (error) => error === persistenceError);
-  assert.equal(notes.length, 1, "persistence failures must not offer BeatSaver fallback");
+  assert.equal(notes.length, 0, "persistence failures must not offer local generation");
   assert.equal(imports, 3);
 
   const mismatch = song.slice();
   mismatch[mismatch.length - 1] ^= 1;
-  assert.equal(await prepareApiSong(apiFor(bundle), apiMap, { ...ports, acquireBeatSaverAudio: async () => mismatch }, say), null);
+  await assert.rejects(prepareApiSong(apiFor(bundle), apiMap, { ...ports, acquireBeatSaverAudio: async () => mismatch }, say), /does not match/);
   assert.equal(imports, 3, "audio mismatch must be refused before importConverted");
-  assert.match(notes[1], /does not match.*BeatSaver import/);
+  assert.deepEqual(notes, []);
 });
 
 test("background preparation yields between acquisition/render/import and preserves the real selection", async () => {

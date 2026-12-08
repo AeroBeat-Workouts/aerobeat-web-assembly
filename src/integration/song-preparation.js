@@ -15,8 +15,12 @@ export function createSongPreparation({ timeoutMs = SONG_PREPARATION_TIMEOUT_MS,
   let settled = false;
   const report = (next) => {
     if (settled || controller.signal.aborted) return;
-    if (typeof next.phase === 'string' && next.phase !== progress.phase) {
-      progress.phase = next.phase; progress.loadedBytes = null; progress.totalBytes = null;
+    // Producer completion only means its save committed. Package loading,
+    // hosted attachment and native calibration still belong to this operation.
+    const phase = next.phase === 'complete' ? 'Loading saved song'
+      : ['request', 'job'].includes(next.phase) ? 'Preparing song on server…' : next.phase;
+    if (typeof phase === 'string' && phase !== progress.phase) {
+      progress.phase = phase; progress.loadedBytes = null; progress.totalBytes = null;
     }
     if (Number.isFinite(next.loadedBytes) && next.loadedBytes >= 0) progress.loadedBytes = next.loadedBytes;
     if (Number.isFinite(next.totalBytes) && next.totalBytes >= 0) progress.totalBytes = next.totalBytes;

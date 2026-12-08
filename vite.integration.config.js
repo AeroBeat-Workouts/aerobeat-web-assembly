@@ -82,6 +82,11 @@ for (const entry of JSON.parse(readFileSync(new URL("src/integration/theme-catal
 }
 const fingerprint = sha256(Buffer.from(JSON.stringify(sources)));
 export const integrationSources = sources;
+// The gameplay renderer shares the current world's manifest, not its standalone default.
+const themeKits = Object.fromEntries(packages.filter(({ name }) => name.startsWith('@aerobeat/theme-')).map(({ path }) => {
+  const { id, gameplay, floor } = JSON.parse(readFileSync(`${path}/theme.json`, 'utf8'));
+  return [id, { id, gameplay, floor }];
+}));
 
 export default {
   base: "./",
@@ -90,6 +95,7 @@ export default {
     __AEROBEAT_CACHE_BUST__: JSON.stringify(`${pkg.version}-${fingerprint.slice(0, 16)}`),
     __AEROBEAT_PACKAGE_VERSION__: JSON.stringify(pkg.version),
     __AEROBEAT_INTEGRATION_SOURCES__: JSON.stringify(sources),
+    __AEROBEAT_THEME_KITS__: JSON.stringify(themeKits),
     __AEROBEAT_PAGE_MEDIAPIPE__: "true"
   },
   resolve: { alias: aliases, preserveSymlinks: false },

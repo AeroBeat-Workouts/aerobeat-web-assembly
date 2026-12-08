@@ -413,9 +413,9 @@ test('native fallback prepares the actual persisted identity without publishing 
     assert.ok(checkpoints >= 4); assert.ok(progress.some(p => p.phase === 'download' && p.loadedBytes === archive.byteLength));
     assert.ok(progress.some(p => p.phase === 'converting')); assert.ok(progress.every(p => !Object.hasOwn(p, 'percent')));
 
-    // Actual13: persisted does not mean published. Exercise the actual app's first
-    // foreground fallback, real SDK persistence/readback, and native exact-pair guard.
-    // Only the final content/audio activation port is controlled; no playback claim.
+    // A persisted server response still needs foreground publication. Exercise
+    // the app's server-selection composition and native exact-pair guard with the
+    // retained fixture store; this is not a server download or playback claim.
     const { createNextSongPreparation } = await import('../src/integration/next-song.js');
     const { createRunRecipe, selectedApiRecipe } = await import('../src/integration/run-recipe.js');
     const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
@@ -429,7 +429,10 @@ test('native fallback prepares the actual persisted identity without publishing 
     f.game.selectLibraryPackage = async target => { selected.push(target); return target; };
     const next = vm.runInNewContext(`${binding}\nnextSong`, {
       createNextSongPreparation, selectedApiRecipe, game: f.game,
-      apiContent: { isApiSong: () => true, prepare: async () => null },
+      apiContent: { isApiSong: () => true, prepare: async () => {
+        await f.game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: selection });
+        return selection;
+      } },
     });
     const run = { recipe: createRunRecipe({ mode: 'flow', lane: 'off', knees: true }) };
     const prepared = await next.take(run, { id: 'source-fixture' }, 'playlist', { signal: f.controller.signal });

@@ -125,7 +125,7 @@ test('browser API adapter forwards only actual vendor byte progress and signal',
     },
   } } };
   const content = createApiContent({ game, say() {}, fetch: async () => Response.json(bundle) });
-  assert.equal(await content.prepare(toMenuPlaylist(daily).maps[1], 'daily', { signal: controller.signal, background: false, onProgress: value => events.push(value) }), null);
+  await assert.rejects(content.prepare(toMenuPlaylist(daily).maps[1], 'daily', { signal: controller.signal, background: false, onProgress: value => events.push(value) }), /unit fixture stops before import/);
   assert.deepEqual(events, [{ phase: 'package' }, { phase: 'download' }, { phase: 'download', loadedBytes: 7 }]);
 });
 
@@ -183,25 +183,108 @@ test("toMenuPlaylist keeps non-BeatSaver songs as provider:mapId and skips malfo
   assert.deepEqual(p.maps.map((m) => [m.id, m.provider, m.songName]), [["youtube:dQw4w9WgXcQ", "youtube", "YT"]]);
 });
 
-test("song preparation: unavailable packages fall back to the BeatSaver import for BeatSaver songs", async () => {
+test("song preparation: denied/unavailable charts and missing import capability fail without device conversion", async () => {
   const song = toMenuPlaylist(daily).maps[1];
-  /** @type {string[]} */
-  const said = [];
-  const say = (/** @type {string} */ t) => { said.push(t); };
-  const noAudio = async () => { throw new Error("audio must not be fetched"); };
-  for (const status of [403, 404, 410, 422]) {
-    const { impl } = fakeFetch({ "/package": { status, body: { code: `code_${status}` } } });
-    const result = await prepareApiSong(createApiClient({ fetch: impl }), song, { acquireBeatSaverAudio: noAudio, importPackages: async () => ({ collectionId: "c", packageId: "p" }) }, say);
-    assert.equal(result, null, `HTTP ${status} falls back`);
+  const noAudio = async () => assert.fail("audio must not be fetched");
+  for (const status of [403, 410, 422, 500]) {
+    const { impl, calls } = fakeFetch({ "/package": { status, body: { code: `code_${status}` } } });
+    await assert.rejects(prepareApiSong(createApiClient({ fetch: impl }), song, { acquireBeatSaverAudio: noAudio, importPackages: async () => assert.fail("no import") }, () => assert.fail("no local fallback")), new RegExp(`code_${status}`));
+    assert.equal(calls.length, 1, "a denial is not a generation request");
   }
-  assert.match(said[0], /code_403.*BeatSaver import/u);
-  // A game without importAuthoredPackages: BeatSaver import without downloading anything.
   const { impl, calls } = fakeFetch({});
-  assert.equal(await prepareApiSong(createApiClient({ fetch: impl }), song, { acquireBeatSaverAudio: noAudio, importPackages: null }, say), null);
+  await assert.rejects(prepareApiSong(createApiClient({ fetch: impl }), song, { acquireBeatSaverAudio: noAudio, importPackages: null }, () => assert.fail()), /cannot import API charts/);
   assert.equal(calls.length, 0);
-  // A non-BeatSaver song has no fallback: the run reports the failure.
   const yt = toMenuPlaylist({ id: "x", songs: [{ provider: "youtube", mapId: "abc" }] }).maps[0];
-  await assert.rejects(prepareApiSong(createApiClient({ fetch: fakeFetch({}).impl }), yt, { acquireBeatSaverAudio: noAudio, importPackages: async () => ({ collectionId: "c", packageId: "p" }) }, say), /abc|provider_not_found/u);
+  await assert.rejects(prepareApiSong(createApiClient({ fetch: fakeFetch({}).impl }), yt, { acquireBeatSaverAudio: noAudio, importPackages: async () => assert.fail() }, () => assert.fail()), /provider_not_found/u);
+});
+
+test("ordinary guest cache miss requests the server, polls its actual Location, then imports the generated package", async () => {
+  const { bundle, audio } = selectedFixture(), song = toMenuPlaylist(daily).maps[0];
+  const calls = [], progress = [], notes = [];
+  let packageCalls = 0;
+  const api = createApiClient({ fetch: async (input, options = {}) => {
+    const path = new URL(input).pathname;
+    calls.push(path);
+    assert.equal(options.headers.authorization, undefined, "guest stays anonymous");
+    if (path.endsWith("/package")) return ++packageCalls === 1 ? Response.json({ code: "provider_not_found" }, { status: 404 }) : Response.json(bundle);
+    if (options.method === "POST") {
+      assert.deepEqual(JSON.parse(options.body), { provider: song.provider, mapId: song.mapId, via: "daily" });
+      return Response.json({ state: "queued", jobId: "unit-job" }, { status: 202, headers: { location: "/v1/requests/unit-job" } });
+    }
+    assert.equal(path, "/v1/requests/unit-job");
+    return Response.json({ state: "done", chartKey: "final-server-key", packageSha256: "final-server-digest" });
+  } });
+  const selection = { collectionId: "persisted-server-song", packageId: "persisted-server-package" };
+  const result = await prepareApiSong(api, song, { acquireBeatSaverAudio: async () => audio, importPackages: null,
+    onProgress: value => progress.push(value), importConverted: async (received, bytes) => {
+      assert.deepEqual(received, bundle); assert.deepEqual(bytes, audio); return selection;
+    } }, text => notes.push(text), "daily");
+  assert.deepEqual(result, { ...selection, chartKey: "final-server-key" });
+  assert.deepEqual(calls, [`/v1/maps/beatsaver/${song.mapId}/package`, "/v1/picks", "/v1/requests/unit-job", `/v1/maps/beatsaver/${song.mapId}/package`]);
+  assert.deepEqual(notes, ["Preparing song on server…"]);
+  assert.ok(progress.some(value => value.phase === "job" && value.state === "queued"));
+});
+
+test("ordinary server errors, malformed completion and a still-missing package never invoke local fallback", async () => {
+  const song = toMenuPlaylist(daily).maps[0];
+  for (const failure of ["denied", "failed", "missing-location", "missing-identity", "still-missing"]) {
+    let imports = 0;
+    const api = createApiClient({ fetch: async (_input, options = {}) => {
+      if (options.method !== "POST") return Response.json({ code: "provider_not_found" }, { status: 404 });
+      if (failure === "denied") return Response.json({ code: "unauthenticated" }, { status: 401 });
+      if (failure === "failed") return Response.json({ state: "failed", error: { code: "unit_generation_failed", message: "unit generation failed" } });
+      if (failure === "missing-location") return Response.json({ state: "queued" }, { status: 202 });
+      return Response.json({ state: "done", chartKey: "key", ...(failure === "missing-identity" ? {} : { packageSha256: "digest" }) });
+    } });
+    await assert.rejects(prepareApiSong(api, song, { acquireBeatSaverAudio: async () => assert.fail("no audio"),
+      importPackages: async () => { imports++; return { collectionId: "c", packageId: "p" }; } }, text => assert.equal(text, "Preparing song on server…")), failure === "denied" ? /unauthenticated/ : failure === "failed" ? /unit generation failed/ : failure === "missing-location" ? /Location unavailable/ : failure === "missing-identity" ? /identity unavailable/ : /provider_not_found/);
+    assert.equal(imports, 0);
+  }
+});
+
+test("ordinary pending server job cancellation never downloads audio or retries a package", async () => {
+  const song = toMenuPlaylist(daily).maps[0], controller = new AbortController(), calls = [];
+  const reason = new DOMException("unit stop", "AbortError");
+  const api = createApiClient({ fetch: async (input, options = {}) => {
+    calls.push(new URL(input).pathname);
+    if (options.method === "POST") return Response.json({ state: "queued" }, { status: 202, headers: { location: "/v1/requests/unit-job" } });
+    return Response.json({ code: "provider_not_found" }, { status: 404 });
+  } });
+  await assert.rejects(prepareApiSong(api, song, { signal: controller.signal, acquireBeatSaverAudio: async () => assert.fail(), importPackages: async () => assert.fail(),
+    onProgress: value => { if (value.phase === "job") controller.abort(reason); }
+  }, () => {}), error => error === reason);
+  assert.equal(calls.length, 2);
+});
+
+test("ordinary server polling times out without audio, import or device fallback", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const song = toMenuPlaylist(daily).maps[0];
+  let polls = 0, packageReads = 0;
+  const api = createApiClient({ fetch: async (input, options = {}) => {
+    if (options.method === "POST") return Response.json({ state: "queued" }, { status: 202, headers: { location: "/v1/requests/unit-job" } });
+    if (new URL(input).pathname.startsWith("/v1/requests/")) { polls++; return Response.json({ state: "leased" }); }
+    packageReads++;
+    return Response.json({ code: "provider_not_found" }, { status: 404 });
+  } });
+  const checked = assert.rejects(prepareApiSong(api, song, { acquireBeatSaverAudio: async () => assert.fail("no audio"), importPackages: async () => assert.fail("no import") }, () => {}), /Preparing song on server timed out/);
+  try {
+    for (let i = 0; i <= 300; i++) { await new Promise(resolve => setImmediate(resolve)); t.mock.timers.tick(1000); }
+    await checked;
+    assert.equal(polls, 300);
+    assert.equal(packageReads, 1);
+  } finally { t.mock.timers.reset(); }
+});
+
+test("a cached package with unavailable audio is fatal, not a generation miss", async () => {
+  const { bundle } = selectedFixture(), song = toMenuPlaylist(daily).maps[0], calls = [];
+  bundle.audioManifest.source.serverDelivered = true;
+  const api = createApiClient({ fetch: async (input, options = {}) => {
+    assert.notEqual(options.method, "POST");
+    calls.push(new URL(input).pathname);
+    return String(input).endsWith("/package") ? Response.json(bundle) : new Response(null, { status: 404 });
+  } });
+  await assert.rejects(prepareApiSong(api, song, { acquireBeatSaverAudio: async () => assert.fail(), importPackages: async () => assert.fail() }, () => assert.fail()), /audio_unavailable/);
+  assert.equal(calls.length, 2);
 });
 
 test("upload audio authorizes a URL then fetches S3 directly without the API bearer (no cross-origin redirect)", async () => {
@@ -253,13 +336,13 @@ test("picks: a signed-in athlete picks a playlist song (via) before its package;
   const say = () => {};
   const noAudio = async () => { throw new Error("audio must not be fetched"); };
   const { impl } = fakeFetch({ "/package": { status: 403, body: { code: "forbidden_tier" } } });
-  await prepareApiSong(createApiClient({ fetch: impl, getToken: async () => "tok", signedIn: () => true }), song, { acquireBeatSaverAudio: noAudio, importPackages: null, pick }, say, "daily");
+  await assert.rejects(prepareApiSong(createApiClient({ fetch: impl, getToken: async () => "tok", signedIn: () => true }), song, { acquireBeatSaverAudio: noAudio, importPackages: null, pick }, say, "daily"), /cannot import API charts/);
   assert.deepEqual(picks, [[{ provider: song.provider, mapId: song.mapId }, "daily"]]);
-  await prepareApiSong(createApiClient({ fetch: impl }), song, { acquireBeatSaverAudio: noAudio, importPackages: null, pick }, say);
-  assert.equal(picks.length, 1, "guests send no pick");
-  // A failed pick is not fatal.
+  await assert.rejects(prepareApiSong(createApiClient({ fetch: impl }), song, { acquireBeatSaverAudio: noAudio, importPackages: null, pick }, say), /cannot import API charts/);
+  assert.equal(picks.length, 1, "guests send no legacy callback pick");
+  // The legacy callback remains nonfatal, but cannot authorize local conversion.
   const failing = async () => { throw new Error("quota"); };
-  assert.equal(await prepareApiSong(createApiClient({ fetch: impl, getToken: async () => "tok", signedIn: () => true }), song, { acquireBeatSaverAudio: noAudio, importPackages: null, pick: failing }, say), null);
+  await assert.rejects(prepareApiSong(createApiClient({ fetch: impl, getToken: async () => "tok", signedIn: () => true }), song, { acquireBeatSaverAudio: noAudio, importPackages: null, pick: failing }, say), /cannot import API charts/);
 });
 
 test("selected normal pick polls to final identity and propagates one selector through metadata/package/audio", async () => {

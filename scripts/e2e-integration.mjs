@@ -327,9 +327,22 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
   // Every status note the page shows (#note auto-hides), for failure details.
   await context.addInitScript(() => { const w = /** @type {any} */ (window); w.__notes = []; addEventListener('DOMContentLoaded', () => { const n = document.getElementById('note'); if (n) new MutationObserver(() => { if (n.textContent) w.__notes.push(n.textContent); }).observe(n, { childList: true, characterData: true, subtree: true }); }); });
   const page = await context.newPage();
-  const errors = [];
+  if (flag('daily-p0') === true) {
+    const cdp = await context.newCDPSession(page);
+    const chunks = [];
+    cdp.on('Tracing.dataCollected', e => chunks.push(...e.value));
+    await cdp.send('Tracing.start', { categories: 'devtools.timeline,v8.execute,disabled-by-default-v8.cpu_profiler,disabled-by-default-devtools.timeline', options: 'sampling-frequency=1000' });
+    const stopTrace = async () => {
+      const ended = new Promise(resolve => cdp.once('Tracing.tracingComplete', resolve));
+      await cdp.send('Tracing.end'); await ended;
+      writeFileSync(path.join(outDir, 'daily-p0-xr-trace.json'), JSON.stringify({ traceEvents: chunks }));
+    };
+    context.__dailyStopTrace = stopTrace;
+  }
+  const errors = [], authoringWorkers = [];
+  page.on('worker', worker => { if (/\/conversion-worker[^/]*\.js(?:\?|$)/u.test(worker.url())) authoringWorkers.push(worker.url()); });
   page.on('pageerror', (e) => errors.push(`${e.message}${e.stack ? ` @ ${e.stack.split('\n').slice(1, 3).map((l) => l.trim()).join(' < ')}` : ''}`));
-  page.on('console', (m) => { if (m.type() === 'error' && !expectedApiAnswer(m)) errors.push(`${m.text().slice(0, 300)} @ ${m.location().url.split(/[?#]/u)[0]}`); else if (journey !== 'quest2-legibility' && m.type() === 'warning' && /^VR:|aerobeat/iu.test(m.text())) console.log(`  page console: ${m.text().slice(0, 200)}`); });
+  page.on('console', (m) => { if (flag('daily-p0') === true && m.text().startsWith('DAILY-P0-')) console.log(m.text()); if (m.type() === 'error' && !expectedApiAnswer(m)) errors.push(`${m.text().slice(0, 300)} @ ${m.location().url.split(/[?#]/u)[0]}`); else if (journey !== 'quest2-legibility' && m.type() === 'warning' && /^VR:|aerobeat/iu.test(m.text())) console.log(`  page console: ${m.text().slice(0, 200)}`); });
   const sleep = (ms) => page.waitForTimeout(ms);
   const ev = (fn, arg) => page.evaluate(fn, arg);
   const legibility = [];
@@ -363,7 +376,7 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
     if (observation) writeFileSync(path.join(outDir, `${state}.observation.json`), JSON.stringify({ ...observation, screenshot: `${state}.png`, build: buildInfo }, null, 2));
     captures.push({ state, buf });
   };
-  return { context, page, errors, sleep, ev, shot, legibility, j: journey };
+  return { context, page, errors, authoringWorkers, sleep, ev, shot, legibility, j: journey };
 }
 
 // Signed-in settings-theme/auth fixtures must have genuinely completed birthday, handle and
@@ -2060,7 +2073,7 @@ async function round5FirstVertical(J) {
     }
     // Smoke selects an existing public recommendation through its genuine Home card.
     // No queue, package, entitlement or fixture is injected; network/provider errors stay failures.
-    await select(vrSmoke ? 'foryou-recommended' : 'daily'); must(`${J.j} native card opens preview, never starts a run`, await route('preview') && (await probe('preview-open')).mode === 'menu');
+    await select(vrSmoke && flag('daily-p0') !== true && flag('aqua-track-p0') !== true ? 'foryou-recommended' : 'daily'); must(`${J.j} native card opens preview, never starts a run`, await route('preview') && (await probe('preview-open')).mode === 'menu');
     await select((vrSmoke ? 'preview-mode-' : 'mode-') + round5PlayMode);
     // Public Preview paints selection from host view.mode, not the legacy part.accent field.
     // Still select through the real ray and require the exact native gameplay ruleset.
@@ -2196,6 +2209,15 @@ async function round5FirstVertical(J) {
     }
     await sameWorld(startupOnly ? 'startup preview' : 'preview/options/Issue return');
     let map = await ev(() => { const x = window.__integration, p = [x.content.playlistOfTheDay, ...x.content.recommended].find((p) => p.id === x.round5.playlistId); return p.maps[0].id; });
+    if (flag('daily-p0') === true) {
+      await ev(() => {
+        const x = window.__integration;
+        const pack = () => ({ mode: x.state.mode, run: x.state.run && { map: x.state.run.map?.id, position: x.state.run.position, songs: x.state.run.songs, hostedStarted: x.state.run.hostedStarted }, session: x.game.graph.gameplay.getSnapshot().session, audio: x.game.graph.audio.getClockSnapshot(), error: x.game.lastError?.message });
+        console.log('DAILY-P0-SELECTED', JSON.stringify({ daily: x.content.playlistOfTheDay, state: pack() }));
+        for (const name of ['aerobeat-hosted-play-end', 'aerobeat-integration-song-end', 'aerobeat-integration-run-end']) window.addEventListener(name, e => console.log('DAILY-P0-EVENT', name, JSON.stringify({ detail: e.detail, state: pack() })));
+        setInterval(() => console.log('DAILY-P0-STATE', JSON.stringify(pack())), 2000);
+      });
+    }
     await select(vrSmoke ? 'preview-workout-cta' : 'play');
     if (vrSmoke) {
       // Existing saved native setup may go straight to countdown; never demand another calibration.
@@ -2232,6 +2254,37 @@ async function round5FirstVertical(J) {
       writeFileSync(path.join(outDir, `${prefix}-playing-entry-left-eye.png`), Buffer.from(leftEyePng.split(',')[1], 'base64'));
       writeFileSync(path.join(outDir, `${prefix}-playing-entry-frame.json`), JSON.stringify(entry, null, 2));
       console.log(`OBS early native V6 candidate (no invented cue/sign): ${JSON.stringify(entry.nativeCue)}`);
+    }
+    if (flag('aqua-track-p0') === true) {
+      const observation = await ev(() => {
+        const x = window.__integration, r = x.game.graph.renderer, entities = [];
+        const vector = v => v ? { x: v.x, y: v.y, z: v.z } : null;
+        const walk = (e, parentMatch = false) => {
+          const match = parentMatch || /track|water|ocean|platform/i.test(e.name);
+          if (match) entities.push({ name: e.name, enabled: e.enabled, enabledInHierarchy: e.enabledInHierarchy,
+            position: vector(e.getPosition?.()), worldMatrix: Array.from(e.getWorldTransform?.().data ?? []),
+            layers: e.render?.layers, meshes: e.render?.meshInstances?.map(m => ({ visible: m.visible, cull: m.cull,
+              bounds: { center: vector(m.aabb?.center), halfExtents: vector(m.aabb?.halfExtents) },
+              material: { name: m.material?.name, opacity: m.material?.opacity, blend: m.material?.blendType,
+                depthTest: m.material?.depthTest, depthWrite: m.material?.depthWrite, cull: m.material?.cull } })) });
+          for (const child of e.children ?? []) walk(child, match);
+        };
+        if (r.app?.root) walk(r.app.root);
+        return { xr: r.describe().xr, floor: r.xrFloor, rig: r.xrRigState, join: r.currentXrTrackJoin(),
+          model: r.lastModel?.objects?.filter(o => /track/i.test(o.id ?? o.assetId ?? '')),
+          visuals: r.describe().sceneVisuals, assets: r.describe().gameplayAssets,
+          camera: { near: r.cameraEntity?.camera?.nearClip, far: r.cameraEntity?.camera?.farClip,
+            position: vector(r.cameraEntity?.getPosition?.()) }, entities };
+      });
+      writeFileSync(path.join(outDir, 'aqua-track-native-frame.json'), JSON.stringify(observation, null, 2));
+      console.log('OBS Aqua track native frame', JSON.stringify({ join: observation.join, model: observation.model,
+        visuals: observation.visuals, entityNames: observation.entities.map(e => e.name) }));
+      const track = observation.entities.find(e => e.name === 'track-0');
+      const water = observation.entities.find(e => e.name === 'near-water');
+      const top = entity => Math.max(...(entity?.meshes ?? []).map(m => m.bounds.center.y + m.bounds.halfExtents.y));
+      must(`${J.j} actual Aqua highway is above opaque water`, Boolean(track?.enabled && water?.enabled)
+        && top(track) > top(water) && observation.visuals.assetInstanceCounts['track/blue-glass-v1'] === 1,
+        JSON.stringify({ trackTop: top(track), waterTop: top(water), floor: observation.floor }));
     }
     await sameWorld('hosted gameplay', true); await snapshot('playing');
     if (startupOnly) { noErrors(J, 'startup-only: not full first-vertical/Between/flows'); return; }
@@ -2296,7 +2349,21 @@ async function round5FirstVertical(J) {
       writeFileSync(path.join(outDir, `${prefix}-smoke.json`), JSON.stringify({ simulatedVR: true, physicalHeadset: false,
         goldenApproval: false, playing, advanced, hit, held, still, resumed, resumedLater, result, legibility: J.legibility }, null, 2));
       await select('results-home'); must(`${J.j} common-kit Back Home`, await route('home'));
-      await sameWorld('smoke final Home'); await snapshot('home-return'); noErrors(J, 'VR smoke'); return;
+      await sameWorld('smoke final Home'); await snapshot('home-return');
+      if (flag('daily-p0') === true) {
+        await select('daily'); await select('preview-workout-cta');
+        must(`${J.j} today's cached daily re-entry reaches actual playing`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing', null, 120000));
+        for (let i = 0; i < 4; i++) {
+          must(`${J.j} daily song ${i} has real advancing clock and correct map`, await until(page, index => { const x = window.__integration, r = x.state.run, a = x.game.graph.audio.getClockSnapshot(); return r?.position === index && x.game.graph.gameplay.getSnapshot().session?.state === 'playing' && a.playing === true && a.positionSeconds > 3; }, i, 120000));
+          await snapshot(`daily-song-${i}`);
+          await button('b-button');
+          must(`${J.j} daily song ${i} genuine Pause`, await route('paused'));
+          await select(i === 3 ? 'pause-exit' : 'pause-next');
+        }
+        must(`${J.j} daily final explicit Exit reaches Results`, await route('results'));
+      }
+      if (flag('server-only-p0') === true) must(`${J.j} no on-device chart generation workers across actual daily`, J.authoringWorkers.length === 0, JSON.stringify(J.authoringWorkers));
+      noErrors(J, 'VR smoke'); return;
     }
     if (process.argv.includes('--round5-between')) {
       must(`${J.j} natural Between has a genuine queued next song in this mode`, await ev(() => window.__integration.state.run.queue.length > 1));
@@ -2437,7 +2504,7 @@ try {
       else if (!results.some((r) => r.name === error.message)) step(`${journey} aborted`, false, error.message);
       if (J && journey !== 'quest2-legibility') { const buf = await J.page.screenshot().catch(() => null); if (buf) writeFileSync(path.join(outDir, `failure-${journey}.png`), buf); }
     } finally {
-      if (J) { pageErrors.push(...J.errors.map((e) => journey === 'quest2-legibility' ? '[quest2-legibility] NATIVE_PAGE_ERROR' : `[${journey}] ${e}`)); await J.context.close().catch(() => {}); }
+      if (J) { pageErrors.push(...J.errors.map((e) => journey === 'quest2-legibility' ? '[quest2-legibility] NATIVE_PAGE_ERROR' : `[${journey}] ${e}`)); await J.context.__dailyStopTrace?.(); await J.context.close().catch(() => {}); }
       journeyTimes[journey] = Math.round((Date.now() - started) / 1000);
     }
   }
