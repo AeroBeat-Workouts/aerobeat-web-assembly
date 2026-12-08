@@ -14,6 +14,7 @@ import './ghosts-r5.css';
 
 const $=id=>document.getElementById(id),canvas=$('model');
 const beforeAssets=typeof __GHOST_R5_BEFORE_ASSETS__==='undefined'?null:__GHOST_R5_BEFORE_ASSETS__;
+const referenceEquipment=typeof __GHOST_R5_REFERENCE_EQUIPMENT__==='undefined'?null:__GHOST_R5_REFERENCE_EQUIPMENT__;
 const variantAssets=beforeAssets?{before:beforeAssets,after:__GHOST_R5_ASSETS__}:{before:__GHOST_R5_ASSETS__};
 let variant='before',assets=variantAssets.before,surfaces=new Map();
 const surfaceVariants=new Map(),equipmentCameras=new Map(),effectTimeMs=10000,standardRig=assets?.low?.rig==='standard-v1';
@@ -164,7 +165,7 @@ function describe(){
     rendererRevision:__GHOST_R5_RENDERER_REVISION__,metrics:metrics(),assets:assets??null,
     rig:standardRig?'standard-v1':'affine16-v1',bodyPoseSource:standardRig?(mode==='rest'?'gltf-rest':'authored-rotation-clip'):'design-affine-fixture',bodyPlacement:body?.entity.getLocalPosition().toArray()??null,
     variants:{available:[...surfaceVariants.keys()],current:variant},
-    gameEquipment:{enabled:equipmentEnabled,state:gameEquipment?.gameplayAssetLoader.describe().state??'disabled',...gameEquipment?.equipmentDiagnostics,loadedIds:gameEquipment?.gameplayAssetLoader.describe().loadedAssetIds??[],shas:Object.fromEntries((typeof gameplayAssets==='undefined'?[]:gameplayAssets).filter(a=>['flow-saber','boxing-glove'].includes(a.role)).map(a=>[a.id,a.sha256])),factory:'AeroPlayCanvasRenderer.stageGameplayEquipment → stageSaber/stageGlove; actual GLBs/materials/halo/AO',poses:equipmentPoses,attachment:'posed palette × inverse bind^-1; authored palm grip frame; inferred contact, not supplied B geometry'},
+    gameEquipment:{...(referenceEquipment?{referenceEquipment}:{}),enabled:equipmentEnabled,state:gameEquipment?.gameplayAssetLoader.describe().state??'disabled',...gameEquipment?.equipmentDiagnostics,loadedIds:gameEquipment?.gameplayAssetLoader.describe().loadedAssetIds??[],shas:Object.fromEntries((typeof gameplayAssets==='undefined'?[]:gameplayAssets).filter(a=>['flow-saber','boxing-glove'].includes(a.role)).map(a=>[a.id,a.sha256])),factory:'AeroPlayCanvasRenderer.stageGameplayEquipment → stageSaber/stageGlove; actual GLBs/materials/halo/AO',poses:equipmentPoses,attachment:'posed palette × inverse bind^-1; authored palm grip frame; inferred contact, not supplied B geometry'},
     diagnosticHandCamera,
     camera:camera?{position:camera.getPosition().toArray(),target:[...(diagnosticHandCamera?.target??poseCamera().target)],fov:camera.camera.fov,lockedFront:diagnosticHandCamera===null&&angle===0}:null,
     renderSettings:{width:canvas.width,height:canvas.height,pixelRatio:1,deviceType:app?.graphicsDevice.deviceType??null,antialias:app?.graphicsDevice.gl?.getContextAttributes()?.antialias??null},
@@ -269,6 +270,25 @@ async function boot(){
     const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(canonicalEquipmentConfigIdentityInput(equipmentConfigDefaults)));
     equipmentConfigIdentity={schema:'aerobeat/equipment_config_identity',version:1,algorithm:'sha256',value:Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')};
     gameEquipment=new AeroPlayCanvasRenderer({gameplayAssetBaseUrl:new URL('./sdk/entry.js',location.href).href});
+    if(referenceEquipment){
+      const selectedIds=new Set(referenceEquipment.selected.map(asset=>asset.id));
+      const originalAppearance=gameEquipment.applyEquipmentGlbAppearance;
+      // Instance-only private preview adapter. Keep the real stageSaber/stageGlove
+      // factories (transforms, mirror, halo and AO), not a parallel prop renderer.
+      gameEquipment.applyEquipmentGlbAppearance=function(entity,id,color,alpha){
+        if(!selectedIds.has(id))return originalAppearance.call(this,entity,id,color,alpha);
+        this.applyAssetAppearance(entity,id,color,alpha,false);
+        // Only the saber's authored glow is hand-coloured. White shell, dark grip,
+        // cyan glass and the entire glove retain authored physical materials.
+        if(id==='flow-saber/flow-saber-v1')for(const record of this.assetMaterials.get(entity)??[]){
+          if(record.name!=='mat/reference-glow')continue;
+          const tint=new pc.Color().fromString(color),material=record.meshInstance.material;
+          const diffuse=Math.max(record.diffuse.r,record.diffuse.g,record.diffuse.b),emissive=Math.max(record.emissive.r,record.emissive.g,record.emissive.b);
+          material.diffuse.set(tint.r*diffuse,tint.g*diffuse,tint.b*diffuse);
+          material.emissive.set(tint.r*emissive,tint.g*emissive,tint.b*emissive);material.update();
+        }
+      };
+    }
     equipmentRoot=new pc.Entity('R7-production-equipment',app);root.addChild(equipmentRoot);
     // Equipment-only review host: reuse this app/camera, not attachHosted's full game world.
     gameEquipment.app=app;gameEquipment.hostedWorldRoot=equipmentRoot;
