@@ -12,7 +12,7 @@ MODE_WEIGHTS={'Neutral':(0.,0.),'Flow':(1.,0.),'Boxing':(0.,1.)}
 # Same four existing rings; no geometry, skeleton or neutral-position changes.
 CURLS={'grip':(225,.80,.008),'fist':(260,.76,.016)}
 OPEN_RINGS=(.12,.78,.94,1.)
-CURLED_RINGS=(.12,.40,.72,1.)
+CURLED_RINGS=(.12,.40,.76,1.)
 
 
 def _f32(co):return struct.pack('<3f',*co)
@@ -30,36 +30,51 @@ def _palm_y(x,z,palm):
     raise ValueError('Finger pad outside fixed palm profile')
 
 
-def _fist_path(center,length,palm):
-    # A single elliptical centerline starts folded, then returns toward the
-    # nearby palm. Section directions are derivatives of THIS curve, not
-    # unrelated nominal joint angles. Length differences remain modest.
-    scale=(length/.22)**.15;rx=.037*scale;ry=.046*scale
-    start=math.radians(20);end=math.radians(285)
-    for _ in range(4):
-        x=center[0]+rx*(math.sin(end)-math.sin(start))
-        tangent=math.atan2(ry*math.sin(end),rx*math.cos(end))
-        # The cap spans several palm planes. Fit its whole rounded envelope,
-        # not just its center: actual distal half-width is 9.96mm in Z,
-        # <=1mm axial skew and 10.2mm section radius after the existing taper.
-        surface=min(_palm_y(x+dx,center[2]+dz,palm)
-                    for dx in (-.013,.013) for dz in (-.010,.010))
-        cap_y=.001*abs(math.sin(tangent))+.0102*abs(math.cos(tangent))
-        pad_y=surface-cap_y-.002
-        cosine=math.cos(start)+(pad_y-center[1])/ry
-        end=2*math.pi-math.acos(cosine)
+def _fist_path(center,length,palm,digit):
+    # First actual section is beside the MCP, not 63mm down a sparse ellipse.
+    # Individual crowns and adduction gather the four digits into one mass.
+    xy=(((.013,-.028),(-.008,-.055),(-.040,-.051),(-.054,-.035)),
+        ((.016,-.030),(-.005,-.060),(-.041,-.055),(-.056,-.038)),
+        ((.015,-.029),(-.008,-.057),(-.043,-.052),(-.056,-.038)),
+        ((.0125,-.026),(-.012,-.050),(-.039,-.047),(-.050,-.035)))[digit]
+    gather=(.0015,.0005,-.0005,-.0015)[digit]
+    points=[(x,y,gather*s) for (x,y),s in zip(xy,(1.,5.,6.6666666667,6.6666666667))]
+    x=center[0]+points[-1][0];z=center[2]+points[-1][2]
+    surface=min(_palm_y(x+dx,z+dz,palm)
+                for dx in (-.013,.013) for dz in (-.010,.010))
+    for _ in range(6):
+        dx=points[-1][0]-points[-2][0];dy=points[-1][1]-points[-2][1]
+        norm=math.hypot(dx,dy)
+        cap_y=.001*abs(dy/norm)+.0102*abs(dx/norm)
+        points[-1]=(points[-1][0],surface-cap_y-.002-center[1],points[-1][2])
+    # These are the shared tangents of a piecewise Hermite interpolation
+    # through the actual sections: adjacent center chords determine frames.
     result=[]
-    for angle in (math.radians(110),math.radians(165),math.radians(225),end):
-        px=rx*(math.sin(angle)-math.sin(start))
-        py=ry*(math.cos(angle)-math.cos(start))
-        tangent=math.atan2(ry*math.sin(angle),rx*math.cos(angle))
-        result.append((px,py,tangent))
+    for i,point in enumerate(points):
+        before=points[i-1] if i else (0.,0.,0.)
+        after=points[i+1] if i<3 else point
+        tangent=tuple(b-a for a,b in zip(before,after))
+        norm=math.sqrt(sum(v*v for v in tangent))
+        result.append((point,tuple(v/norm for v in tangent)))
     return result
+
+
+def _section(offset,direction):
+    # Rotate an outward +X section onto its actual 3D center-path tangent.
+    axis=(1.,0.,0.);v=_cross(axis,direction);c=_dot(axis,direction)
+    first=_cross(v,offset);second=_cross(v,first)
+    return tuple(offset[k]+first[k]+second[k]/(1+c) for k in range(3))
 
 
 def _finger(co,center,length,angles,ring,palm,digit):
     if angles==CURLS['fist']:
-        px,py,tangent=_fist_path(center,length,palm)[ring]
+        point,direction=_fist_path(center,length,palm,digit)[ring]
+        widths=(1.06,1.08,1.04,.90)[digit]*(1.,.95,.92,.90)[ring]
+        offset=(co[0]-center[0]-length*OPEN_RINGS[ring],
+                (co[1]-center[1])*(.45,.85,.85,.85)[ring],
+                (co[2]-center[2])*widths)
+        offset=_section(offset,direction)
+        return tuple(center[k]+point[k]+offset[k] for k in range(3))
     else:
         # Retain Flow's open handle channel and front stack; stagger the turn
         # slightly instead of making four identical long parallel bars.
@@ -69,9 +84,17 @@ def _finger(co,center,length,angles,ring,palm,digit):
         px=radius*math.sin(angle);py=radius*(math.cos(angle)-1)-return_depth*t
         dy=-radius*sweep*math.sin(angle)-return_depth
         tangent=math.atan2(-dy,radius*sweep*math.cos(angle))
-    x=co[0]-center[0]-length*OPEN_RINGS[ring];y=(co[1]-center[1])*.85
+    x=co[0]-center[0]-length*OPEN_RINGS[ring]
+    y=(co[1]-center[1])*.85*(1.,1.,.96,.92)[ring];z=co[2]
+    if ring==3:
+        # Fillet the exposed return cap across its Z width. The four side
+        # vertices retreat relative to the central pair on each Y face, so
+        # the end is not one straight transverse disk. Keep a full-volume tip.
+        cap_z=(co[2]-center[2])/(.02075*.48)
+        x+=.004*(1-cap_z*cap_z)
+        z=center[2]+(co[2]-center[2])*.97
     return (center[0]+px+x*math.cos(tangent)+y*math.sin(tangent),
-            center[1]+py-x*math.sin(tangent)+y*math.cos(tangent),co[2])
+            center[1]+py-x*math.sin(tangent)+y*math.cos(tangent),z)
 
 
 def _cross(a,b):return (a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0])
@@ -85,30 +108,23 @@ def _thumb(co,center,name,ring):
     original=(.105,-.006,-.062);length=math.sqrt(_dot(original,original))
     axis=tuple(x/length for x in original);delta=tuple(a-b for a,b in zip(co,center))
     offset=tuple(x-original[k]*OPEN_RINGS[ring] for k,x in enumerate(delta))
-    # Begin at the actual oblique side attachment, not twelve percent along
-    # a bypass. The first section follows the panel normal (-Z), preserving
-    # its broad X/Y footprint; subsequent sections turn into an opposed pad.
-    controls=(((0.,-.002,-.010),(0.,-.002,-.033),
-               (.030,-.085,-.024),(.035,-.092,-.016)) if name=='grip' else
-              ((0.,-.002,-.012),(0.,-.002,-.055),
-               (.040,-.150,-.060),(.045,-.119,.050)))
-    p0,p1,p2,p3=[tuple(c+v for c,v in zip(center,p)) for p in controls]
-    # Evaluate the SHORT actual cubic, not its control polygon; orient every
-    # cross-section from its analytic derivative, including the movable root.
-    t=((0.,.55,.80,1.) if name=='grip' else (0.,.36,.72,1.))[ring];u=1-t
-    point=tuple(u*u*u*a+3*u*u*t*b+3*u*t*t*c+t*t*t*d for a,b,c,d in zip(p0,p1,p2,p3))
-    direction=tuple(3*u*u*(b-a)+6*u*t*(c-b)+3*t*t*(d-c) for a,b,c,d in zip(p0,p1,p2,p3))
-    norm=math.sqrt(_dot(direction,direction));direction=tuple(v/norm for v in direction)
-    # Match the actual attachment panel rather than the donor extrusion axis.
-    # Flow's donor panel rectangle becomes a rounded, compact octagonal pad.
-    # Keep natural section thickness; no needle or collapsed tip sections.
-    if name=='grip':
-        angle=math.atan2(offset[1]/.025,offset[0]/.0325)
-        radius=(.024,.019,.0155,.011)[ring]
-        offset=(radius*math.cos(angle),radius*math.sin(angle),0.)
+    # Place actual sections on either side of the bend, rather than a single
+    # 0->55% chord through it. The final short, tapered span rounds the cap.
+    points=(((0.,-.016,-.012),(.014,-.044,-.027),
+             (.030,-.085,-.020),(.035,-.092,-.016)) if name=='grip' else
+            ((0.,-.016,-.010),(.003,-.060,-.028),
+             (.022,-.080,-.002),(.025,-.083,.018)))
+    point=tuple(c+v for c,v in zip(center,points[ring]))
+    if ring==0:direction=(0.,0.,-1.)  # authored posed-root frame; ring0 remains movable
     else:
-        taper=(1.,.85,.65,.60)[ring]
-        offset=(offset[0]*taper,offset[1]*taper,0.)
+        before=points[ring-1];after=points[ring+1] if ring<3 else points[ring]
+        direction=tuple(b-a for a,b in zip(before,after))
+        norm=math.sqrt(_dot(direction,direction));direction=tuple(v/norm for v in direction)
+    # Rounded sections retain a substantial pad; the terminal ring is a small
+    # clipped end of the pad, not a broad flat disk or a zero-width apex.
+    angle=math.atan2(offset[1]/.025,offset[0]/.0325)
+    radius=((.022,.016,.014,.0075) if name=='grip' else (.022,.018,.012,.009))[ring]
+    offset=(radius*math.cos(angle),radius*math.sin(angle),0.)
     axis=(0.,0.,-1.)
     cross=_cross(axis,direction);cosine=_dot(axis,direction)
     first=_cross(cross,offset);second=_cross(cross,first)

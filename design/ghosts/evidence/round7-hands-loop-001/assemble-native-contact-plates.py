@@ -29,8 +29,8 @@ def rgb_original(path, size):
 
 
 def assemble_phase(phase):
-    if phase not in ('baseline003', 'pass-001', 'pass-002', 'pass-003', 'pass-004', 'pass-005'):
-        raise ValueError('Phase must be baseline003, pass-001, pass-002, pass-003, pass-004 or pass-005')
+    if phase not in ('baseline003', 'pass-001', 'pass-002', 'pass-003', 'pass-004', 'pass-005', 'pass-006'):
+        raise ValueError('Phase must be baseline003, pass-001, pass-002, pass-003, pass-004, pass-005 or pass-006')
     actual = ROOT / phase / 'actual'
     output = ROOT / phase / 'contact-plates'
     # Check the whole supplied batch before creating any plate.
@@ -79,7 +79,7 @@ def assemble_phase(phase):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--phase', required=True, choices=('baseline003', 'pass-001', 'pass-002', 'pass-003', 'pass-004', 'pass-005'))
+    parser.add_argument('--phase', required=True, choices=('baseline003', 'pass-001', 'pass-002', 'pass-003', 'pass-004', 'pass-005', 'pass-006'))
     args = parser.parse_args()
     for path in assemble_phase(args.phase):
         print(path)
