@@ -1,7 +1,7 @@
 # Returning-admin Workout held activation
 
 ## Current decision / next check
-C4 authorized this bounded source task December8 at17:32ET under P0 `aerobeat-web-assembly-fz8cg`. Source Bead `aerobeat-web-assembly-ev69x` is closed. Parent owns the sole Spark r3 returning baseline913, E2E/pins/builds/accounts and installed acceptance. Do not touch that browser/process. Product fix87034ccd and docs411d5b51 are pushed on menu-integration; no source rollback or further product edits are needed.
+C4 authorized this bounded source task December8 at17:32ET under P0 `aerobeat-web-assembly-fz8cg`. Source Bead `aerobeat-web-assembly-ev69x` is closed. Parent owns sole Spark r3, E2E/pins/builds/accounts and installed acceptance. Old-installed returning baseline913 now reproduces the pre-loading no-op93/94: genuine prior workout/saved knee-Off/remote XR/reload restore pass, main held CTA150 is consumed but preview/menu/runfalse/prepnull remains. All six actors were deleted. This is native IWER, not physical pinch, and cause remains unknown. Parent next tests EXISTING902 (Home/performance, built BEFORE Preview fix) to separate lifecycle behavior. DO NOT rebuild902 or alter its server/browser. Product87034ccd and safety correction1e5111e7 are pushed; source-only four checks plus83 Node tests pass. No source rollback or further product edits.
 
 Read actual UI pin e4f9bcb2c2887aa76c14c3a10b8b9158eee5640e, not newer AR423. Prior effective paid/admin predicate d15ie and Home738522c0 remain intact. Diagnosis was written BEFORE source edits: `.tmp/dec8-returning-admin-cta-diagnosis.md`. Parent opened the source-edit window17:44ET.
 
