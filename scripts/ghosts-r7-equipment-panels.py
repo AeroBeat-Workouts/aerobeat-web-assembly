@@ -11,6 +11,9 @@ from PIL import Image, ImageChops, ImageDraw, ImageStat
 
 root = Path(sys.argv[1])
 manifest = json.load(sys.stdin)
+reference_only = manifest.get("referencePrototypesOnly", False)
+if reference_only:
+    assert manifest["baselineOnly"] and all(row["variant"] == "before" for row in manifest["captures"])
 assert manifest["captureComplete"] and len(manifest["captures"]) == manifest["expectedCaptures"]
 assert all(row["captured"] for row in manifest["captures"])
 if not manifest["baselineOnly"]:
@@ -60,10 +63,12 @@ def panel(left_file, right_file, name, left_label, right_label):
 
 captures = [row for row in manifest["captures"] if row["captured"]]
 for row in captures:
-    label = f"{row['variant']} {row['mode']} {row['lod']} {row['hand'] or 'both'} {row['view']} {row['region']}"
+    state_label = "CURRENT remodeled body + selected new reference props" if reference_only else row["variant"]
+    label = f"{state_label} {row['mode']} {row['lod']} {row['hand'] or 'both'} {row['view']} {row['region']}"
+    reference_label = ("Original B BODY FRONT context ONLY\nNOT new-prop fidelity reference" if reference_only else
+                       "Original B FRONT ONLY\nUntouched; not side/contact ground truth")
     panel(row["reference"], row["file"], f"b-{Path(row['file']).stem}",
-          "Original B FRONT ONLY\nUntouched; not side/contact ground truth",
-          f"Actual production canvas\n{label}")
+          reference_label, f"Actual production canvas\n{label}")
 
 if not manifest["baselineOnly"]:
     before = {row["key"]: row for row in captures if row["variant"] == "before"}
@@ -95,13 +100,23 @@ summary = {"referencePanels": len(captures), "panels": rows,
            "handDiffs": [row for row in diffs if row["region"] == "hand"],
            "originalErrors": manifest.get("errors", []),
            "baselineOnly": manifest["baselineOnly"], "scoring": False, "artAcceptance": False}
+if reference_only:
+    summary["referencePrototypesOnly"] = True
 with (root / "panels.json").open("x") as stream:
     json.dump(summary, stream, indent=2)
     stream.write("\n")
-notice = ("BEFORE ONLY: no after or diff claim. " if manifest["baselineOnly"] else "")
-notice += ("Original B is FRONT ONLY. Side/top/three-quarter anatomy and equipment contact are inferred, "
-           "not ground truth. rigLeft=imageLeft. Native pixels, no resize, resample or mirroring. "
-           "Hand/forearm differences are intentional candidate changes, not scores or art acceptance.")
+if reference_only:
+    notice = ("CURRENT remodeled body + selected new reference props. One current body input (API variant before), "
+              "NOT old002 or a before/after comparison; no after or diff claim. "
+              "Untouched Concept B is BODY FRONT context ONLY, NOT new-prop fidelity reference. "
+              "Product four-view references remain separate author art-critic evidence. "
+              "Side/top/three-quarter and contact are diagnostic, not ground truth. rigLeft=imageLeft. "
+              "Native pixels, no resize, resample or mirroring. No art acceptance.")
+else:
+    notice = ("BEFORE ONLY: no after or diff claim. " if manifest["baselineOnly"] else "")
+    notice += ("Original B is FRONT ONLY. Side/top/three-quarter anatomy and equipment contact are inferred, "
+               "not ground truth. rigLeft=imageLeft. Native pixels, no resize, resample or mirroring. "
+               "Hand/forearm differences are intentional candidate changes, not scores or art acceptance.")
 if manifest.get("errors"):
     notice += " ORIGINAL CAPTURE FAILED its error check. Offline panels do not change the raw result: " + json.dumps(manifest["errors"])
 with (root / "index.html").open("x") as stream:
@@ -110,6 +125,7 @@ with (root / "index.html").open("x") as stream:
                  f'<h1>Equipment diagnostics</h1><p>{html.escape(notice)}</p>')
     for row in rows:
         file = html.escape(row["file"], quote=True)
+        alt = "Literal current body and body-front context panel" if reference_only else "Literal reference or before/after panel"
         stream.write(f'<section><h2>{file}</h2><a href="{file}">Original panel PNG</a>'
-                     f'<div><img src="{file}" alt="Literal reference or before/after panel"></div></section>')
+                     f'<div><img src="{file}" alt="{alt}"></div></section>')
 print(json.dumps(summary))

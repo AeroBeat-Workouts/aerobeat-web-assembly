@@ -1,0 +1,189 @@
+{
+  "source": "/w/reference-saber-001/shape-001/master.ply",
+  "rawRetainedUnchanged": true,
+  "axisFromRawXZ": [
+    0.802650639261492,
+    0,
+    0.5964494540974267
+  ],
+  "rawAxialSpan": 1.117917204713935,
+  "observedRawCutFraction": 0.485,
+  "referenceHiltFraction": 0.53,
+  "referenceWidthCorrection": 0.45,
+  "referenceDepthCorrection": 1.1,
+  "assetUniformSize": 0.19440108572135759,
+  "gripPointBlender": [
+    0,
+    0.055404309430586905,
+    0
+  ],
+  "gripPointGLB": [
+    0,
+    0,
+    -0.055404309430586905
+  ],
+  "assetAxisBlender": "+Y",
+  "assetAxisGLB": "-Z",
+  "factoryScaleUnchanged": 2,
+  "targetGripBandDiameter": 0.0135,
+  "intendedWorldGripBandDiameterAtScale2": 0.027,
+  "materials": [
+    "mat/reference-shell",
+    "mat/reference-grip",
+    "mat/reference-glass",
+    "mat/reference-glow"
+  ],
+  "imageMaps": 0,
+  "DINOv3Credit": "Built with DINOv3",
+  "levels": {
+    "high": {
+      "triangles": 3084,
+      "objects": 5,
+      "parts": [
+        {
+          "name": "CLEAN HIGH \u2014 reconstructed generated hilt and guard",
+          "triangles": 2620,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "CLEAN HIGH \u2014 rounded solid glass blade",
+          "triangles": 164,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "CLEAN HIGH \u2014 one secure strap loop",
+          "triangles": 44,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "CLEAN HIGH \u2014 cyan emitter ring",
+          "triangles": 128,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "CLEAN HIGH \u2014 cyan base tracking ring",
+          "triangles": 128,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        }
+      ],
+      "boundsBlender": [
+        [
+          -0.016549307852983475,
+          0.0,
+          -0.011935943737626076
+        ],
+        [
+          0.010365109890699387,
+          0.1944010853767395,
+          0.012042076326906681
+        ]
+      ],
+      "dimensionsBlender": [
+        0.02691441774368286,
+        0.1944010853767395,
+        0.023978020064532757
+      ],
+      "dimensionsGLB": [
+        0.02691441774368286,
+        0.023978020064532757,
+        0.1944010853767395
+      ],
+      "dimensionsWorldAtScale2": [
+        0.05382883548736572,
+        0.388802170753479,
+        0.047956040129065514
+      ]
+    },
+    "low": {
+      "triangles": 1132,
+      "objects": 5,
+      "parts": [
+        {
+          "name": "GAME LOW \u2014 reconstructed generated hilt and guard",
+          "triangles": 668,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "GAME LOW \u2014 rounded solid glass blade",
+          "triangles": 164,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "GAME LOW \u2014 one secure strap loop",
+          "triangles": 44,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "GAME LOW \u2014 cyan emitter ring",
+          "triangles": 128,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "GAME LOW \u2014 cyan base tracking ring",
+          "triangles": 128,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        }
+      ],
+      "boundsBlender": [
+        [
+          -0.016377370804548264,
+          0.0,
+          -0.011699430644512177
+        ],
+        [
+          0.010365108959376812,
+          0.1944010853767395,
+          0.011828967370092869
+        ]
+      ],
+      "dimensionsBlender": [
+        0.026742479763925076,
+        0.1944010853767395,
+        0.023528398014605045
+      ],
+      "dimensionsGLB": [
+        0.026742479763925076,
+        0.023528398014605045,
+        0.1944010853767395
+      ],
+      "dimensionsWorldAtScale2": [
+        0.05348495952785015,
+        0.388802170753479,
+        0.04705679602921009
+      ]
+    }
+  },
+  "budgetMet": true,
+  "topologyValid": true,
+  "reviewStatus": "Actual eight corrected views must be opened; not accepted by counts alone"
+}

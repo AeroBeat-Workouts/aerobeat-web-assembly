@@ -16,19 +16,29 @@ import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 import {spawnSync} from 'node:child_process';
 
+if(process.argv.includes('--help')){
+  console.log('Capture the existing assigned R7 app; never starts a browser/server. Required env: AEROBEAT_R6_ENDPOINT_FILE, AEROBEAT_R6_QA_URL, AEROBEAT_R7_EQUIPMENT_OUT (fresh), AEROBEAT_R7_EQUIPMENT_REFERENCES (untouched B body-front refs/crops). Optional AEROBEAT_R7_EQUIPMENT_BASELINE_ONLY=1 retains the original BEFORE-only path. AEROBEAT_R7_REFERENCE_PROTOTYPES_ONLY=1 captures CURRENT remodeled body + selected new reference props using API variant before, no after/diff claim; optional AEROBEAT_R7_EQUIPMENT_MODES=flow|boxing|both|flow,boxing (default both; only with reference flag). 40 raws per mode. B is BODY FRONT context ONLY, NOT new-prop fidelity reference; author product views remain separate art evidence. All existing error/return gates remain.');
+  process.exit(0);
+}
+const referencePrototypesOnly=process.env.AEROBEAT_R7_REFERENCE_PROTOTYPES_ONLY==='1';
+const modesInput=process.env.AEROBEAT_R7_EQUIPMENT_MODES;
+assert.ok(modesInput===undefined||referencePrototypesOnly,'AEROBEAT_R7_EQUIPMENT_MODES requires AEROBEAT_R7_REFERENCE_PROTOTYPES_ONLY=1');
+const modes=modesInput===undefined||modesInput==='both'?['flow','boxing']:modesInput.split(',').map(mode=>mode.trim());
+assert.ok(modes.length>0&&new Set(modes).size===modes.length&&modes.every(mode=>['flow','boxing'].includes(mode)),'Equipment modes must be a nonempty unique subset of flow,boxing (or both)');
 const required=name=>{assert.ok(process.env[name],`Required environment: ${name}`);return process.env[name];};
 const endpointFile=required('AEROBEAT_R6_ENDPOINT_FILE');
 const url=required('AEROBEAT_R6_QA_URL');
 const out=resolve(required('AEROBEAT_R7_EQUIPMENT_OUT'));
 const references=resolve(required('AEROBEAT_R7_EQUIPMENT_REFERENCES'));
-const baselineOnly=process.env.AEROBEAT_R7_EQUIPMENT_BASELINE_ONLY==='1';
+const baselineOnly=referencePrototypesOnly||process.env.AEROBEAT_R7_EQUIPMENT_BASELINE_ONLY==='1';
 const views=['front','side','top','threeQuarter'];
 const regions=[{hand:null,region:'context'},...['hand','forearm'].flatMap(region=>['left','right'].map(hand=>({hand,region})))];
-const capturesPerVariant=2*2*views.length*regions.length;
+const capturesPerVariant=2*modes.length*views.length*regions.length;
 await mkdir(out); // Deliberately refuse an existing directory, including previous failed runs.
 const result={diagnosticOnly:true,scoring:false,artAcceptance:false,baselineOnly,views,
-  variantLabels:{before:'Actual002 BEFORE / old002 attachments',after:'Remodeled AFTER / corrected attachments'},
-  scope:'Concept B is FRONT ONLY; side/top/threeQuarter establish 3D plausibility, not ground truth or hidden-contact certification. rigLeft=imageLeft.',
+  ...(referencePrototypesOnly?{referencePrototypesOnly:true,modes}:{}),
+  variantLabels:referencePrototypesOnly?{before:'CURRENT remodeled body + selected new reference props'}:{before:'Actual002 BEFORE / old002 attachments',after:'Remodeled AFTER / corrected attachments'},
+  scope:referencePrototypesOnly?'CURRENT remodeled body + selected new reference props; API variant before is a single current input, NOT old002 or a before/after comparison. Untouched Concept B is BODY FRONT context ONLY, NOT new-prop fidelity reference. Product four-view references remain separate author art-critic evidence. Side/top/threeQuarter are diagnostics, not contact certification. rigLeft=imageLeft.':'Concept B is FRONT ONLY; side/top/threeQuarter establish 3D plausibility, not ground truth or hidden-contact certification. rigLeft=imageLeft.',
   expectedCaptures:capturesPerVariant*(baselineOnly?1:2),captureComplete:false,matchedCameraPairs:0,
   references:[],captures:[],restorations:[],errors:[],contextsClosed:false,browserClosed:false};
 let browser,context,page,fullbodyCamera,endpoint='';
@@ -47,10 +57,25 @@ const fullbody=d=>{
   if(fullbodyCamera)assert.deepEqual(d.camera,fullbodyCamera);
   else fullbodyCamera=structuredClone(d.camera);
 };
+function validateReferenceSelection(d){
+  if(!referencePrototypesOnly)return;
+  assert.deepEqual(d.variants.available,['before'],'Reference capture requires one CURRENT body input, not a comparison');
+  assert.equal(d.variants.current,'before');
+  const gear=d.gameEquipment;
+  for(const mode of modes){
+    const [role,id,originalSha]=mode==='flow'?['flow-saber','flow-saber/flow-saber-v1','ed4fce456f4b665f5d3589861a2233b6c67becd86a0fcf5765bb5f48289f40d3']:['boxing-glove','boxing-glove/boxing-glove-v1','1012d4677617ec41180e22771b3f8427e995e16d7a6f80b9e52b30cd0b8bcd20'];
+    const selected=gear?.referenceEquipment?.selected.find(asset=>asset.role===role);
+    assert.ok(selected?.privatePrototype===true,`Selected PRIVATE ${role} required`);
+    assert.equal(selected.id,id);assert.match(selected.sha256,/^[a-f0-9]{64}$/);
+    assert.notEqual(selected.sha256,originalSha,`Original pinned ${role} cannot stand in for a new reference prop`);
+    assert.equal(gear.shas[id],selected.sha256,'Description must match the actual selected catalog hash');
+    assert.ok(gear.loadedIds.includes(id),'Selected reference prop must actually be loaded');
+  }
+}
 const restore=async label=>{
   const row={label,pass:false};result.restorations.push(row);
   row.description=await page.evaluate(()=>window.__ghostR5.setHandCloseup(null));
-  fullbody(row.description);row.pass=true;
+  validateReferenceSelection(row.description);fullbody(row.description);row.pass=true;
 };
 // Retain build/factory/state descriptions, but reduce GPU streams in-page (no geometry dumps).
 const inspect=()=>{
@@ -60,6 +85,7 @@ const inspect=()=>{
 };
 const validate=(state,lod,mode,variant)=>{
   const {description:d,upload:u}=state;
+  validateReferenceSelection(d);
   assert.equal(d.error,null);assert.equal(d.rig,'standard-v1');
   assert.equal(d.rendererRevision,'1a45a04246db69e57af34d0e3fe9082f29d8eb17');
   assert.equal(d.assets[lod].boneCount,31);assert.equal(d.bodyPoseSource,'authored-rotation-clip');
@@ -67,7 +93,7 @@ const validate=(state,lod,mode,variant)=>{
   assert.equal(d.orbiting,false);assert.equal(d.comparison,false);assert.equal(d.solidMask,false);
   assert.equal(d.renderSettings.width,1024);assert.equal(d.renderSettings.height,1024);
   assert.equal(d.renderSettings.pixelRatio,1);assert.equal(d.renderSettings.antialias,false);
-  assert.ok(d.variants.available.includes('before'),'Actual002 before variant required');
+  assert.ok(d.variants.available.includes('before'),referencePrototypesOnly?'CURRENT body input required':'Actual002 before variant required');
   if(!baselineOnly)assert.ok(d.variants.available.includes('after'),'Actual remodeled after variant missing; no relabelling allowed');
   assert.equal(d.variants.current,variant);
   const gear=d.gameEquipment;
@@ -84,14 +110,14 @@ const validate=(state,lod,mode,variant)=>{
 };
 try{
   await mkdir(join(out,'references'));
-  for(const mode of ['flow','boxing'])for(const name of [`b-contour-${mode}.png`,`${mode}-left.png`,`${mode}-right.png`]){
+  for(const mode of modes)for(const name of [`b-contour-${mode}.png`,...(referencePrototypesOnly?[]:[`${mode}-left.png`,`${mode}-right.png`])]){
     const requiredRef=name.startsWith('b-contour-');let bytes;
     bytes=await readFile(join(references,name));
     const size=pngSize(bytes);if(requiredRef)assert.deepEqual(size,[1024,1024],`${name} must be original full 1024 PNG`);
     const file=`references/${name}`;
     await copyFile(join(references,name),join(out,file),constants.COPYFILE_EXCL);
     assert.deepEqual(await readFile(join(out,file)),bytes,'Reference copy must retain exact source bytes');
-    result.references.push({file,size,frontOnly:true,untouchedBytes:true});
+    result.references.push({file,size,frontOnly:true,untouchedBytes:true,...(referencePrototypesOnly?{purpose:'BODY FRONT context only; NOT new-prop fidelity reference'}:{})});
   }
   endpoint=(await readFile(endpointFile,'utf8')).trim();assert.ok(endpoint,'Empty assigned endpoint');
   const {chromium}=createRequire('/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/package.json')('playwright');
@@ -105,7 +131,8 @@ try{
   await page.waitForFunction(()=>window.__ghostR5?.ready||window.__ghostR5?.error);
   assert.equal(await page.evaluate(()=>window.__ghostR5.error),null);
   result.initialDescription=await page.evaluate(()=>window.__ghostR5.describe());
-  for(const lod of ['low','high'])for(const mode of ['flow','boxing']){
+  validateReferenceSelection(result.initialDescription);
+  for(const lod of ['low','high'])for(const mode of modes){
     const cameras=new Map();
     // Complete BEFORE first for this mode/LOD: the runtime primes variant-independent cameras.
     for(const variant of baselineOnly?['before']:['before','after']){
@@ -118,9 +145,9 @@ try{
       const initial=await page.evaluate(inspect);validate(initial,lod,mode,variant);fullbody(initial.description);
       for(const view of views)for(const {hand,region} of regions){
         const key=`${mode}-${lod}-${hand??'both'}-${view}-${region}`;
-        const file=`${variant}-${key}.png`;
+        const file=`${referencePrototypesOnly?'current':variant}-${key}.png`;
         const crop=`references/${mode}-${hand}.png`;
-        const reference=region==='hand'&&result.references.some(r=>r.file===crop)?crop:`references/b-contour-${mode}.png`;
+        const reference=!referencePrototypesOnly&&region==='hand'&&result.references.some(r=>r.file===crop)?crop:`references/b-contour-${mode}.png`;
         const row={variant,mode,lod,hand,view,region,key,file,reference,captured:false};result.captures.push(row);
         try{
           await page.evaluate(({hand,view,region})=>window.__ghostR5.setEquipmentView(hand,view,region),{hand,view,region});
@@ -153,6 +180,7 @@ finally{
   if(page){
     try{await restore('final');}catch(e){fail(e);}
     try{result.finalDescription=await page.evaluate(()=>window.__ghostR5.setEquipment(false));
+      validateReferenceSelection(result.finalDescription);
       assert.equal(result.finalDescription.gameEquipment.instanceCount,0);result.equipmentDisabled=true;
     }catch(e){fail(e);}
   }

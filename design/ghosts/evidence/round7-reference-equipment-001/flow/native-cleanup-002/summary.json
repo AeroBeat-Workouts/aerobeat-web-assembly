@@ -1,0 +1,85 @@
+{
+  "before": {
+    "vertices": 182769,
+    "faces": 425161,
+    "bounds": [
+      [
+        -0.060323044657707214,
+        0.0,
+        -0.05884364992380142
+      ],
+      [
+        0.0439794547855854,
+        0.5299992561340332,
+        0.05875282734632492
+      ]
+    ],
+    "finiteBounds": true,
+    "connectedComponents": 593,
+    "boundaryEdges": 26883,
+    "boundaryEdgesAtEmitterCut": 835,
+    "boundaryEdgesAtStrapCuts": 240,
+    "nonmanifoldEdges": 90918,
+    "overfullEdges": 64007,
+    "wireEdges": 28,
+    "degenerateFaces": 0,
+    "inconsistentWindingEdges": 66082,
+    "context": {
+      "active": "CLEAN HIGH \u2014 reconstructed generated hilt and guard",
+      "mode": "OBJECT",
+      "selected": [
+        "CLEAN HIGH \u2014 reconstructed generated hilt and guard"
+      ],
+      "meshUsers": 1
+    },
+    "boundaryGroups": 6637,
+    "closedLoopGroups": 393
+  },
+  "capped": {
+    "vertices": 182769,
+    "faces": 425835,
+    "bounds": [
+      [
+        -0.060323044657707214,
+        0.0,
+        -0.05884364992380142
+      ],
+      [
+        0.0439794547855854,
+        0.5299992561340332,
+        0.05875282734632492
+      ]
+    ],
+    "finiteBounds": true,
+    "connectedComponents": 593,
+    "boundaryEdges": 22844,
+    "boundaryEdgesAtEmitterCut": 782,
+    "boundaryEdgesAtStrapCuts": 135,
+    "nonmanifoldEdges": 86879,
+    "overfullEdges": 64007,
+    "wireEdges": 28,
+    "degenerateFaces": 0,
+    "inconsistentWindingEdges": 4863,
+    "cappedFaces": 674,
+    "capError": null,
+    "boundaryGroups": 6406,
+    "closedLoopGroups": 9
+  },
+  "controls": {
+    "samples": 84,
+    "maxHostAvailableDropBytes": 974921728,
+    "allSampledThreads0to7": true,
+    "taskSwapZero": true,
+    "gpuSamples": [],
+    "maxCgroupMemoryBytes": 736817152
+  },
+  "files": {
+    "isolation-capped.json": 2005402,
+    "isolated-generated-hilt.blend": 38979843,
+    "reconstruction-failed.txt": 45,
+    "isolated-generated-hilt.ply": 7720500,
+    "isolation-before.json": 2077778,
+    "capped-generated-hilt.blend": 38973991,
+    "capped-generated-hilt.ply": 7755483
+  }
+}
