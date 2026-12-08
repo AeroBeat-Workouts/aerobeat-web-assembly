@@ -1,0 +1,22 @@
+{
+  "time": 1796691501.5713382,
+  "observedUniqueTIDs": 81,
+  "activeAffinitySamples": 588,
+  "kinds": [
+    "docker",
+    "native"
+  ],
+  "actualAllTIDAffinitiesCPU0to7": true,
+  "actual32GiBNoSwapLimits": true,
+  "observedCgroups": [
+    "/system.slice/docker-8a210546b96dc2a643f380ea6945000deaf1f627ba7513662d1f8c8eb8cb865a.scope",
+    "/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-hands-loop-001-pass-004.service"
+  ],
+  "remainingSeenTIDs": [],
+  "remainingObservedCgroups": [],
+  "maxSampledCgroupMemoryBytes": 423362560,
+  "maxSampledCgroupSwapBytes": 0,
+  "containerAbsent": true,
+  "unitState": "MainPID=0\nActiveState=inactive\nSubState=dead\n",
+  "containerList": ""
+}

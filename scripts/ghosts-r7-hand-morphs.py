@@ -18,22 +18,24 @@ CURLED_RINGS=(.12,.40,.72,1.)
 def _f32(co):return struct.pack('<3f',*co)
 
 
-def _finger(co,center,length,angles,ring):
-    # A continuous centerline replaces the three long straight hinge runs.
-    # Re-spacing existing rings samples the round turn instead of a square loop.
-    sweep,shorten,return_depth=angles;t=CURLED_RINGS[ring]
-    sweep=math.radians(sweep);radius=length*shorten/sweep;angle=sweep*t
-    px=radius*math.sin(angle);py=radius*(math.cos(angle)-1)-return_depth*t
-    dy=-radius*sweep*math.sin(angle)-return_depth
+def _finger(co,center,length,angles,ring,palm_y,digit):
     if angles==CURLS['fist']:
-        # Only the distal half returns toward the palm (+Y). Continuing the
-        # old -return_depth*t everywhere held the pads away as an open cup.
-        # End the pad center just outside the existing palm, not inside it.
-        u=max(0.,min(1.,(t-.5)*2))
-        closure=-.042-(radius*(math.cos(sweep)-1)-return_depth)
-        py+=closure*u*u*(3-2*u);dy+=closure*12*u*(1-u)
-    # Use the actual curve tangent for each entire ring, not per-corner hinges.
-    tangent=math.atan2(-dy,radius*sweep*math.cos(angle))
+        # Fold at MCP first, rather than spending the first phalanx pointing
+        # outward. Existing sections describe a compact rounded knuckle and
+        # return the pads beside the actual negative-Y palm surface.
+        scale=length/.22
+        px=(.028,.018,-.025,-.045)[ring]*scale
+        py=(-.022,-.065,-.061,palm_y-center[1]-.017)[ring]
+        tangent=math.radians((85,150,200,215)[ring])
+    else:
+        # Retain Flow's open handle channel and front stack; stagger the turn
+        # slightly instead of making four identical long parallel bars.
+        sweep,shorten,return_depth=angles;t=CURLED_RINGS[ring]
+        sweep=math.radians(sweep+(-3,0,3,6)[digit])
+        radius=length*shorten/sweep;angle=sweep*t
+        px=radius*math.sin(angle);py=radius*(math.cos(angle)-1)-return_depth*t
+        dy=-radius*sweep*math.sin(angle)-return_depth
+        tangent=math.atan2(-dy,radius*sweep*math.cos(angle))
     x=co[0]-center[0]-length*OPEN_RINGS[ring];y=(co[1]-center[1])*.85
     return (center[0]+px+x*math.cos(tangent)+y*math.sin(tangent),
             center[1]+py-x*math.sin(tangent)+y*math.cos(tangent),co[2])
@@ -50,21 +52,23 @@ def _thumb(co,center,name,ring):
     original=(.105,-.006,-.062);length=math.sqrt(_dot(original,original))
     axis=tuple(x/length for x in original);delta=tuple(a-b for a,b in zip(co,center))
     offset=tuple(x-original[k]*OPEN_RINGS[ring] for k,x in enumerate(delta))
-    # Clear the fixed palm's -Z side first. Flow ends BESIDE the index's
-    # thumb-side face, not through its distal ring. Its last tangent keeps
-    # moving palmward rather than reversing into a self-crossing tight hook.
-    controls=((.012,-.004,-.035),(.040,-.035,-.070),
-              (.060,-.090,-.025) if name=='grip' else (.060,-.105,-.025),
-              (.045,-.105,-.015) if name=='grip' else (.025,-.110,.060))
+    # Begin at the actual oblique side attachment, not twelve percent along
+    # a bypass. The first section follows the panel normal (-Z), preserving
+    # its broad X/Y footprint; subsequent sections turn into an opposed pad.
+    controls=((0.,-.002,-.012),(0.,-.002,-.055),
+              (.035,-.080,-.040) if name=='grip' else (.040,-.125,-.060),
+              (.040,-.092,-.005) if name=='grip' else (.045,-.089,.050))
     p0,p1,p2,p3=[tuple(c+v for c,v in zip(center,p)) for p in controls]
     # Evaluate the SHORT actual cubic, not its control polygon; orient every
     # cross-section from its analytic derivative, including the movable root.
-    t=CURLED_RINGS[ring];u=1-t
+    t=(0.,.36,.72,1.)[ring];u=1-t
     point=tuple(u*u*u*a+3*u*u*t*b+3*u*t*t*c+t*t*t*d for a,b,c,d in zip(p0,p1,p2,p3))
     direction=tuple(3*u*u*(b-a)+6*u*t*(c-b)+3*t*t*(d-c) for a,b,c,d in zip(p0,p1,p2,p3))
     norm=math.sqrt(_dot(direction,direction));direction=tuple(v/norm for v in direction)
-    # Remove the donor panel's axial skew in ALL posed rings, never Basis.
-    axial=_dot(offset,axis);offset=tuple(a-axial*b for a,b in zip(offset,axis))
+    # Match the actual attachment panel rather than the donor extrusion axis.
+    # Fist pad tapers instead of routing a full-width thumb far off the fingers.
+    taper=(1.,.85,.65,.60)[ring] if name=='fist' else 1.
+    axis=(0.,0.,-1.);offset=(offset[0]*taper,offset[1]*taper,0.)
     cross=_cross(axis,direction);cosine=_dot(axis,direction)
     first=_cross(cross,offset);second=_cross(cross,first)
     return tuple(p+v+a+b/(1+cosine) for p,v,a,b in zip(point,offset,first,second))
@@ -82,6 +86,7 @@ def target_positions(positions,anchors,generator,parameters):
     for side,sign in (('Left',1),('Right',-1)):
         cut,cy,cz=anchors[side]
         source,_,_=generator(sign,cut,(cy,cz),(.04,.08),parameters)
+        palm_y=min(local_y[1]-cy for local_y in source[16:48])
         # Palm rows1/2 and all digits do not depend on the cuff radii above.
         # Row0/cuff are deliberately not selected or touched.
         def local(v):return (sign*(v[0]-cut),v[1]-cy,v[2]-cz)
@@ -99,7 +104,7 @@ def target_positions(positions,anchors,generator,parameters):
                 root=[source[16],source[32],source[40],source[24]]
                 center=tuple(sum(local(v)[k] for v in root)/4 for k in range(3))
             for name,angles in CURLS.items():
-                point=_finger(local(v),center,parameters['finger_lengths'][digit],angles,((i-48)%32)//8) if i<176 else _thumb(local(v),center,name,(i-176)//8)
+                point=_finger(local(v),center,parameters['finger_lengths'][digit],angles,((i-48)%32)//8,palm_y,digit) if i<176 else _thumb(local(v),center,name,(i-176)//8)
                 targets[name][index]=(cut+sign*point[0],cy+point[1],cz+point[2])
     if len(digits)!=320:raise ValueError('Expected exactly160 authored digit vertices on each hand')
     for values in targets.values():
