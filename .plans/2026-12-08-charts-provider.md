@@ -1,0 +1,30 @@
+# Charts / provider package (Derrick-approved Dec 8 11:40, via C4)
+
+Mock-up batch for home-v2, to start AFTER the current republish (critic round 1 fixes + 08:17/09:11/10:53 items).
+Owner: Task Lead session-81394790-6fbe-47f5-96ee-ccb07274e792. Kit items go to Lead 92 (session-92c70166).
+
+## Scope
+1. Difficulty selection is FREE (remove the Pro lock).
+2. Preview: remove the Auto subtext "Automatic - follows your score"; centre the difficulty circles in their row, clear of long names.
+3. Playlist Preview "Charts" row: Auto (default) / AeroBeat / BeatSaver.
+   - Auto: per song, at the EXACT chosen difficulty, use a human (provider) chart if it supports that difficulty + mode + modifiers; otherwise AeroBeat fills the gap.
+   - Boxing locks Charts to AeroBeat, tooltip "Boxing uses AeroBeat charts".
+4. Each song row shows a source badge: provider logo + mapper credit, or AeroBeat.
+5. Every song row is clickable (hover "Click to change") and opens a per-song editor:
+   - Play song / Skip song (Play default; Skip default when unavailable, with the reason shown).
+   - The shared difficulty selector for this song.
+   - Charts for this song.
+   - "Use playlist settings".
+   - Per-song changes persist per athlete per playlist; FREE.
+   - List: skipped songs greyed, overridden songs get a small marker, "N songs unavailable / skipped" count at the top.
+6. Home playlists from any provider; the same ranking heuristics, provider-agnostic.
+7. Create (C4 proposal, for Derrick review):
+   - Song search covers AeroBeat uploads + the BeatSaver catalog, with the same Provider filter as Search, and a source badge on every result.
+   - The playlist song list uses the SAME song row + editor; in Create the editor sets the playlist default difficulty/charts per song for everyone; athlete Preview overrides layer on top.
+
+## Validation
+- e2e checks for each rule; the check-backed critic loop (2–3 fresh critics on flat 1280/390 + VR screenshots until no significant defects) before republish.
+- Browser runs only on Spark D via `.review/home-v2-round3-20261204/spark-run.sh`; never on pico.
+
+## Status
+- [ ] Waiting for the current batch republish.
