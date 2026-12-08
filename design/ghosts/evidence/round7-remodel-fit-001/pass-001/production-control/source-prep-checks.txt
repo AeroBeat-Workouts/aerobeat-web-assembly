@@ -1,0 +1,16 @@
+2026-12-08 14:47 ET — TOP helper preparation only; Bead aerobeat-web-assembly-yddvd.13.28
+Base checkpoint bc7ac432564bc73ff50e06ed049f98bfa7cf9681.
+
+PASS node --check src/review/ghosts-r5.js
+PASS node --check scripts/capture-ghosts-r7-equipment.mjs
+PASS Python ast.parse scripts/ghosts-r7-equipment-panels.py
+PASS Python ast.parse production-control/curate-boards.py
+PASS git diff --check
+PASS source-only existing PlayCanvas math test: extracted setEquipmentView, 16 cases (left/right x front/side/top/threeQuarter x hand/forearm), finite quaternion, exact cached before/after camera position/rotation/diagnostics, TOP up-vector [0,0,1]. Synthetic source-only helper check; NOT actual rendered evidence or fit acceptance. Wider context remains for real runtime validation.
+PASS stageGameEquipment source byte-identical to HEAD. positionCamera and setView source byte-identical to HEAD. No attachment offsets/rotations or scoring/public camera changes.
+
+Prepared capture inventory: 160 raws / 80 exact matched camera pairs, from 2 LOD x 2 modes x 4 views x (context + both hand + both forearm) x before/after. Count derives from inventory, not literal120. All original raw failure handlers and final captureChecksPassed gate remain unchanged. BEFORE must be actual002 with old002 attachments. AFTER must be the approved remodeled pair with corrected attachments; this socket branch has NOT been implemented yet.
+Panels retain literal native pixels and unamplified differences, now for hands and forearms. Original errors are preserved/disclosed by offline panels; no global-pass relabelling. Existing helper extended, no new proof framework.
+Curation prepared for exactly16 boards, each four literal view rows (64 pasted panels total): eight B-front-only/equipment cases and eight matched002-before/remodeled-after forearm cases. All hand before/after pairs, wider contexts and raw differences remain available in full panel index.
+
+No build, capture, browser/server/tunnel/SSH or C workload executed. No modeler/SDK/defaults/README/plan changes by this lane. No commit/push. Await parent remodeled-pair hashes and explicit B-physical-return/runtime GO before socket implementation/build/actual fit. Hidden contact cannot be certified from opaque renders; B provides front only.

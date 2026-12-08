@@ -11,6 +11,12 @@ from PIL import Image, ImageChops, ImageDraw, ImageStat
 
 root = Path(sys.argv[1])
 manifest = json.load(sys.stdin)
+assert manifest["captureComplete"] and len(manifest["captures"]) == manifest["expectedCaptures"]
+assert all(row["captured"] for row in manifest["captures"])
+if not manifest["baselineOnly"]:
+    after_rows = [row for row in manifest["captures"] if row["variant"] == "after"]
+    assert manifest["matchedCameraPairs"] == len(after_rows)
+    assert all(row["cameraIdenticalToBefore"] for row in after_rows)
 panel_dir = root / "panels"
 panel_dir.mkdir()  # Refuse prior output rather than overwrite evidence.
 rows = []
@@ -62,7 +68,7 @@ for row in captures:
 if not manifest["baselineOnly"]:
     before = {row["key"]: row for row in captures if row["variant"] == "before"}
     for after in captures:
-        if after["variant"] != "after" or after["region"] != "forearm":
+        if after["variant"] != "after" or after["region"] not in ("hand", "forearm"):
             continue
         baseline = before[after["key"]]
         if not after.get("cameraIdenticalToBefore"):
@@ -75,24 +81,29 @@ if not manifest["baselineOnly"]:
         save_new(diff, file)  # Literal per-channel absolute difference, no amplification.
         differing = sum(pixel != (0, 0, 0) for pixel in diff.getdata())
         paired = panel(baseline["file"], after["file"], f"before-after-{after['key']}",
-                       "Actual 011 BEFORE\nMatched baseline-first camera",
-                       "Actual taper AFTER\nIntentional candidate change; not art acceptance")
-        diffs.append({"key": after["key"], "before": baseline["file"], "after": after["file"],
+                       manifest.get("variantLabels", {}).get("before", "Actual BEFORE") + "\nMatched baseline-first camera",
+                       manifest.get("variantLabels", {}).get("after", "Actual AFTER") + "\nIntentional candidate change; not art acceptance")
+        diffs.append({"key": after["key"], "region": after["region"], "before": baseline["file"], "after": after["file"],
                       "panel": paired, "diff": file, "cameraIdentical": True,
                       "differingPixelFraction": differing / (left.width * left.height),
                       "meanAbsRGB": sum(ImageStat.Stat(diff).mean) / 3,
                       "metricUnits": "mean absolute RGB channel difference, 0..255",
                       "intentionalCandidateChange": True, "scoring": False})
 
-summary = {"referencePanels": len(captures), "panels": rows, "forearmDiffs": diffs,
+summary = {"referencePanels": len(captures), "panels": rows,
+           "forearmDiffs": [row for row in diffs if row["region"] == "forearm"],
+           "handDiffs": [row for row in diffs if row["region"] == "hand"],
+           "originalErrors": manifest.get("errors", []),
            "baselineOnly": manifest["baselineOnly"], "scoring": False, "artAcceptance": False}
 with (root / "panels.json").open("x") as stream:
     json.dump(summary, stream, indent=2)
     stream.write("\n")
 notice = ("BEFORE ONLY: no after or diff claim. " if manifest["baselineOnly"] else "")
-notice += ("Original B is FRONT ONLY. Side/three-quarter anatomy and equipment contact are inferred, "
+notice += ("Original B is FRONT ONLY. Side/top/three-quarter anatomy and equipment contact are inferred, "
            "not ground truth. rigLeft=imageLeft. Native pixels, no resize, resample or mirroring. "
-           "Forearm differences are intentional candidate changes, not scores or art acceptance.")
+           "Hand/forearm differences are intentional candidate changes, not scores or art acceptance.")
+if manifest.get("errors"):
+    notice += " ORIGINAL CAPTURE FAILED its error check. Offline panels do not change the raw result: " + json.dumps(manifest["errors"])
 with (root / "index.html").open("x") as stream:
     stream.write('<!doctype html><meta charset="utf-8"><title>Equipment diagnostics</title>'
                  '<style>body{background:#181a1e;color:white;font:16px sans-serif}img{max-width:none}</style>'

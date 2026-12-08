@@ -107,11 +107,11 @@ async function setEquipment(enabled){
   equipmentEnabled=Boolean(enabled);stageGameEquipment();await settle();return describe();
 }
 async function setEquipmentView(hand,view,region='hand'){
-  assertReady();if(!equipmentEnabled||!['flow','boxing'].includes(mode)||!['front','side','threeQuarter'].includes(view)||!['hand','forearm','context'].includes(region)||(region!=='context'&&!['left','right'].includes(hand)))throw new TypeError('Invalid equipment diagnostic view');
+  assertReady();if(!equipmentEnabled||!['flow','boxing'].includes(mode)||!['front','side','top','threeQuarter'].includes(view)||!['hand','forearm','context'].includes(region)||(region!=='context'&&!['left','right'].includes(hand)))throw new TypeError('Invalid equipment diagnostic view');
   const key=JSON.stringify([lod,mode,hand,view,region]);
   let framing=equipmentCameras.get(key);
   if(!framing){
-    if(variant!=='before')throw new Error('Frame baseline011 first to keep matched before/after cameras');
+    if(variant!=='before')throw new Error('Frame actual002 baseline first to keep matched before/after cameras');
     let target,radius;
     if(region==='context'){
       const bounds=new pc.BoundingBox();bounds.setFromTransformedAabb(body.localBounds,body.entity.getWorldTransform());
@@ -124,11 +124,11 @@ async function setEquipmentView(hand,view,region='hand'){
         radius=target.distance(elbow)*.75+.08;target.add(elbow).mulScalar(.5);
       }
     }
-    const sign=hand==='right'?-1:1,direction=view==='front'?new pc.Vec3(0,0,-1):view==='side'?new pc.Vec3(sign,0,0):new pc.Vec3(sign,0,-1).normalize();
-    framing={position:direction.mulScalar(radius/Math.sin(Math.PI/12)*1.2).add(target).toArray(),target:target.toArray(),fov:30,radius};equipmentCameras.set(key,framing);
+    const sign=hand==='right'?-1:1,direction=view==='front'?new pc.Vec3(0,0,-1):view==='side'?new pc.Vec3(sign,0,0):view==='top'?new pc.Vec3(0,1,0):new pc.Vec3(sign,0,-1).normalize();
+    framing={position:direction.mulScalar(radius/Math.sin(Math.PI/12)*1.2).add(target).toArray(),target:target.toArray(),up:view==='top'?[0,0,1]:[0,1,0],fov:30,radius};equipmentCameras.set(key,framing);
   }
-  orbiting=false;comparison=false;camera.setPosition(...framing.position);camera.lookAt(...framing.target);camera.camera.fov=framing.fov;
-  diagnosticHandCamera={hand,view,region,target:[...framing.target],radius:framing.radius,baselineFraming:true,axes:'world-space; B front only; side/three-quarter inferred'};
+  orbiting=false;comparison=false;camera.setPosition(...framing.position);camera.lookAt(new pc.Vec3(...framing.target),new pc.Vec3(...framing.up));camera.camera.fov=framing.fov;
+  diagnosticHandCamera={hand,view,region,target:[...framing.target],up:[...framing.up],radius:framing.radius,baselineFraming:true,axes:'world-space; B front only; side/top/three-quarter establish plausibility, not hidden contact'};
   updateUi();await settle();return describe();
 }
 function positionCamera(){

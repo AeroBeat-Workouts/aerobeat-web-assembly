@@ -5,7 +5,7 @@
 // AEROBEAT_R7_EQUIPMENT_OUT='<fresh nonexistent output directory>' \
 // AEROBEAT_R7_EQUIPMENT_REFERENCES='<untouched concept B directory>' \
 // node scripts/capture-ghosts-r7-equipment.mjs
-// Optional AEROBEAT_R7_EQUIPMENT_BASELINE_ONLY=1: 60 BEFORE-only raws; no AFTER/diffs.
+// Optional AEROBEAT_R7_EQUIPMENT_BASELINE_ONLY=1: BEFORE-only raws; no AFTER/diffs.
 // Required refs: b-contour-flow.png, b-contour-boxing.png, original 1024x1024 PNGs.
 // Required same-side untouched front crops: flow-left.png, flow-right.png, boxing-left.png, boxing-right.png.
 // Diagnostic only. Never launch a browser, score, resample or substitute missing assets.
@@ -22,10 +22,14 @@ const url=required('AEROBEAT_R6_QA_URL');
 const out=resolve(required('AEROBEAT_R7_EQUIPMENT_OUT'));
 const references=resolve(required('AEROBEAT_R7_EQUIPMENT_REFERENCES'));
 const baselineOnly=process.env.AEROBEAT_R7_EQUIPMENT_BASELINE_ONLY==='1';
+const views=['front','side','top','threeQuarter'];
+const regions=[{hand:null,region:'context'},...['hand','forearm'].flatMap(region=>['left','right'].map(hand=>({hand,region})))];
+const capturesPerVariant=2*2*views.length*regions.length;
 await mkdir(out); // Deliberately refuse an existing directory, including previous failed runs.
-const result={diagnosticOnly:true,scoring:false,artAcceptance:false,baselineOnly,
-  scope:'Concept B is FRONT ONLY; side/threeQuarter anatomy/contact are inferred, not ground truth. rigLeft=imageLeft. No hidden-clearance or mesh-hole conclusions from shadows.',
-  expectedCaptures:baselineOnly?60:120,captureComplete:false,matchedCameraPairs:0,
+const result={diagnosticOnly:true,scoring:false,artAcceptance:false,baselineOnly,views,
+  variantLabels:{before:'Actual002 BEFORE / old002 attachments',after:'Remodeled AFTER / corrected attachments'},
+  scope:'Concept B is FRONT ONLY; side/top/threeQuarter establish 3D plausibility, not ground truth or hidden-contact certification. rigLeft=imageLeft.',
+  expectedCaptures:capturesPerVariant*(baselineOnly?1:2),captureComplete:false,matchedCameraPairs:0,
   references:[],captures:[],restorations:[],errors:[],contextsClosed:false,browserClosed:false};
 let browser,context,page,fullbodyCamera,endpoint='';
 const clean=e=>{const text=String(e?.stack??e);return endpoint?text.replaceAll(endpoint,'[assigned endpoint]'):text;};
@@ -63,8 +67,8 @@ const validate=(state,lod,mode,variant)=>{
   assert.equal(d.orbiting,false);assert.equal(d.comparison,false);assert.equal(d.solidMask,false);
   assert.equal(d.renderSettings.width,1024);assert.equal(d.renderSettings.height,1024);
   assert.equal(d.renderSettings.pixelRatio,1);assert.equal(d.renderSettings.antialias,false);
-  assert.ok(d.variants.available.includes('before'),'Actual 011 before variant required');
-  if(!baselineOnly)assert.ok(d.variants.available.includes('after'),'Actual taper after variant missing; no relabelling allowed');
+  assert.ok(d.variants.available.includes('before'),'Actual002 before variant required');
+  if(!baselineOnly)assert.ok(d.variants.available.includes('after'),'Actual remodeled after variant missing; no relabelling allowed');
   assert.equal(d.variants.current,variant);
   const gear=d.gameEquipment;
   assert.equal(gear.assetMode,'glb');assert.equal(gear.instanceCount,2);
@@ -112,9 +116,7 @@ try{
         await a.setSolidMask(false);await a.setEquipment(true);
       },{lod,mode,variant});
       const initial=await page.evaluate(inspect);validate(initial,lod,mode,variant);fullbody(initial.description);
-      for(const view of ['front','side','threeQuarter'])for(const {hand,region} of [
-        {hand:null,region:'context'},...['hand','forearm'].flatMap(region=>['left','right'].map(hand=>({hand,region})))
-      ]){
+      for(const view of views)for(const {hand,region} of regions){
         const key=`${mode}-${lod}-${hand??'both'}-${view}-${region}`;
         const file=`${variant}-${key}.png`;
         const crop=`references/${mode}-${hand}.png`;
@@ -127,7 +129,8 @@ try{
           const diagnostic=state.description.diagnosticHandCamera;
           assert.equal(diagnostic.hand,hand);assert.equal(diagnostic.view,view);assert.equal(diagnostic.region,region);
           assert.equal(state.description.camera.lockedFront,false);
-          assert.deepEqual(state.description.camera.target,diagnostic.target);
+          assert.deepEqual(diagnostic.up,view==='top'?[0,0,1]:[0,1,0]);
+           assert.deepEqual(state.description.camera.target,diagnostic.target);
           if(variant==='before')cameras.set(key,structuredClone(state.description.camera));
           else{
             assert.ok(cameras.has(key),'Missing baseline-first camera');
@@ -144,7 +147,7 @@ try{
     }
   }
   result.captureComplete=result.captures.length===result.expectedCaptures&&result.captures.every(r=>r.captured);
-  assert.equal(result.matchedCameraPairs,baselineOnly?0:60);
+  assert.equal(result.matchedCameraPairs,baselineOnly?0:capturesPerVariant);
 }catch(e){fail(e);}
 finally{
   if(page){
