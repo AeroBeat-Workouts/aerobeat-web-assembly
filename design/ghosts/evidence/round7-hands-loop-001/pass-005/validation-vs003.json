@@ -1,0 +1,229 @@
+{
+  "sourceShapeChecks": {
+    "frozenSHA256": "76f0c554e017eed8a6c49585780731e2078e85ee08b790339487fc068a825ba0",
+    "actualFirstCenterTrajectoryDegrees": 69.4402602558224,
+    "notAn85DegreeClaim": true,
+    "localPalmTrianglesMatchActualOriginal003": "56/56 across both sides and LODs",
+    "flowFingerPositionsExactlySameAsPass004": true,
+    "flowSampledThumbNegativeZOffsetsMillimetres": [10,24.301,20.571,15.931],
+    "flowPrior004OffsetsMillimetres": [12,37.663,28.862,5],
+    "scope": "Causal source geometry checks, not art or contact acceptance"
+  },
+  "actualExportStrictGeometry": {
+    "method": "Actual exported base POSITION plus EXPORTED POSITION deltas, Float32 summed; actual exported indices, not regenerated targets",
+    "checker": "Both directions/all3 edges Moller-Trumbore; interior u/v/t epsilon1e-7; determinant cutoff1e-12; excludes shared vertices/coplanar pairs",
+    "handTrianglesPerCase": 732,
+    "highGrip": {"transversePairs": 0, "degenerates": 0, "minDoubleArea": 0.00003705921521774725},
+    "highFist": {"transversePairs": 0, "degenerates": 0, "minDoubleArea": 0.000026760286180155282},
+    "lowGrip": {"transversePairs": 0, "degenerates": 0, "minDoubleArea": 0.00003705937440561942},
+    "lowFist": {"transversePairs": 0, "degenerates": 0, "minDoubleArea": 0.000026760284628095542},
+    "notCertified": "Containment, exact surface contact, hidden handle fit or art acceptance"
+  },
+  "modelerOpened": {
+    "actualHandOriginals": 24,
+    "actualWholeFrontContexts": 4,
+    "unchangedCorrectlyPairedBCrops": 4,
+    "inventory": "All high/low x flow/boxing x left/right x front/side/top native512 originals, plus high-flow-front, low-flow-front, high-boxing-front, low-boxing-front native768 originals; personally opened with read_image. Four original B crops also reopened. Extra20 body views not reviewed.",
+    "residualObservations": "Flow upper thumb is visibly smaller/lower, but side/top still have angular channel outlines. Boxing front finger divisions/bars and side hooked/thumb-bridge silhouette remain visible despite corrected measured centers/local palm return. These observations are NOT an independent critic verdict or art acceptance. STOP for TWO NEW parent critics; no extra actual iteration."
+  },
+  "contactPlates": {"count": 8, "pixelExactRegions": "32/32", "sourcePNGHashesUnchanged": "57/57", "pairing": "rigLeft=imageLeft, rigRight=imageRight"},
+  "baseline": "original003",
+  "candidate": "pass-005",
+  "checks": {
+    "high": {
+      "vertices": 56044,
+      "triangles": 112084,
+      "basePOSITIONTopologyRestHierarchyIBMsJointsWeightsExact": true,
+      "jointCount": 31,
+      "other25LocalQuaternionsTimesRootExact": true,
+      "sixAllowedChannelsChangedVsOriginal003": {
+        "Flow": [
+          "LeftForeArmTwist",
+          "LeftWrist",
+          "LeftHand",
+          "RightForeArmTwist",
+          "RightWrist",
+          "RightHand"
+        ],
+        "Boxing": [
+          "LeftForeArmTwist",
+          "LeftWrist",
+          "LeftHand",
+          "RightForeArmTwist",
+          "RightWrist",
+          "RightHand"
+        ]
+      },
+      "all31AnimationQuaternionsTimesRootExactlySameAsPass004": true,
+      "handWorldFramesExactlySameAsPass004": true,
+      "pinned003DigitMaskSize": 320,
+      "targetCounts": {
+        "grip": {
+          "editedRowsVsOriginal003": 320,
+          "nonzeroRows": 320,
+          "outsidePinned003DigitMaskExact": true
+        },
+        "fist": {
+          "editedRowsVsOriginal003": 320,
+          "nonzeroRows": 320,
+          "outsidePinned003DigitMaskExact": true
+        }
+      },
+      "defaultWeights": [
+        0,
+        0
+      ],
+      "sha256": "31ae8340a4d538def98c6e00279722a15f3e1a053e6f2154bfdd811214eaf566"
+    },
+    "low": {
+      "vertices": 2756,
+      "triangles": 5508,
+      "basePOSITIONTopologyRestHierarchyIBMsJointsWeightsExact": true,
+      "jointCount": 31,
+      "other25LocalQuaternionsTimesRootExact": true,
+      "sixAllowedChannelsChangedVsOriginal003": {
+        "Flow": [
+          "LeftForeArmTwist",
+          "LeftWrist",
+          "LeftHand",
+          "RightForeArmTwist",
+          "RightWrist",
+          "RightHand"
+        ],
+        "Boxing": [
+          "LeftForeArmTwist",
+          "LeftWrist",
+          "LeftHand",
+          "RightForeArmTwist",
+          "RightWrist",
+          "RightHand"
+        ]
+      },
+      "all31AnimationQuaternionsTimesRootExactlySameAsPass004": true,
+      "handWorldFramesExactlySameAsPass004": true,
+      "pinned003DigitMaskSize": 320,
+      "targetCounts": {
+        "grip": {
+          "editedRowsVsOriginal003": 320,
+          "nonzeroRows": 320,
+          "outsidePinned003DigitMaskExact": true
+        },
+        "fist": {
+          "editedRowsVsOriginal003": 320,
+          "nonzeroRows": 320,
+          "outsidePinned003DigitMaskExact": true
+        }
+      },
+      "defaultWeights": [
+        0,
+        0
+      ],
+      "sha256": "dd1b73ecc7be36b0dfb0f01c25741860aa82c8b250d7fd923134ad5dc9b3d281"
+    }
+  },
+  "normalDisclosure": {
+    "high": {
+      "actualHandMask": 384,
+      "base": {
+        "changedRows": 4,
+        "maxAbsDifference": 9.164214134216309e-05,
+        "changedVertexIndices": [
+          24535,
+          41080,
+          41146,
+          41170
+        ]
+      },
+      "targets": {
+        "grip": {
+          "overall": {
+            "changedRows": 360,
+            "maxAbsDifference": 1.729921281337738
+          },
+          "outsideActualHands": {
+            "changedRows": 4,
+            "maxAbsDifference": 9.164214134216309e-05
+          },
+          "original003OutsideNonzeroRows": 39209,
+          "newOutsideNonzeroRows": 39208,
+          "original003OutsideMaxAbs": 9.164214134216309e-05,
+          "newOutsideMaxAbs": 9.164214134216309e-05
+        },
+        "fist": {
+          "overall": {
+            "changedRows": 360,
+            "maxAbsDifference": 1.9237030744552612
+          },
+          "outsideActualHands": {
+            "changedRows": 4,
+            "maxAbsDifference": 9.164214134216309e-05
+          },
+          "original003OutsideNonzeroRows": 39209,
+          "newOutsideNonzeroRows": 39208,
+          "original003OutsideMaxAbs": 9.164214134216309e-05,
+          "newOutsideMaxAbs": 1.1920928955078125e-07
+        }
+      }
+    },
+    "low": {
+      "actualHandMask": 384,
+      "base": {
+        "changedRows": 0,
+        "maxAbsDifference": 0.0,
+        "changedVertexIndices": []
+      },
+      "targets": {
+        "grip": {
+          "overall": {
+            "changedRows": 356,
+            "maxAbsDifference": 1.729921281337738
+          },
+          "outsideActualHands": {
+            "changedRows": 0,
+            "maxAbsDifference": 0.0
+          },
+          "original003OutsideNonzeroRows": 453,
+          "newOutsideNonzeroRows": 453,
+          "original003OutsideMaxAbs": 1.1920928955078125e-07,
+          "newOutsideMaxAbs": 1.1920928955078125e-07
+        },
+        "fist": {
+          "overall": {
+            "changedRows": 356,
+            "maxAbsDifference": 1.9237030744552612
+          },
+          "outsideActualHands": {
+            "changedRows": 0,
+            "maxAbsDifference": 0.0
+          },
+          "original003OutsideNonzeroRows": 453,
+          "newOutsideNonzeroRows": 453,
+          "original003OutsideMaxAbs": 1.1920928955078125e-07,
+          "newOutsideMaxAbs": 1.1920928955078125e-07
+        }
+      }
+    }
+  },
+  "scope": "Actual native diagnostic/export verification; NOT installed/art/contact/containment acceptance",
+  "nativeBodyRestWeightsMaterialsGuard": true,
+  "nativeImages": 48,
+  "modeWeights": {
+    "Neutral": [
+      0,
+      0
+    ],
+    "Flow": [
+      1,
+      0
+    ],
+    "Boxing": [
+      0,
+      1
+    ]
+  },
+  "blendSHA256": "3a5f9324f3487ca1ee448791b952215221a33c712fc5ad0de6678c50a61557c7",
+  "nativeImageDimensions": {
+    "512x512": 24,
+    "768x768": 24
+  }
+}
