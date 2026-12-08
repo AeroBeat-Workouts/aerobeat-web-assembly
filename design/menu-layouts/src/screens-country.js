@@ -267,7 +267,9 @@ export function country(ctx) {
     shown = matches.slice(params.offset, params.offset + VISIBLE);
     rows.forEach((r, i) => { const absent = !shown[i]; r.hidden = absent; setDisabled(menu, r, absent); if (!absent) r.redraw(); });
     if (empty) empty.hidden = matches.length > 0;
-    arrows.forEach((a, i) => { if (setDisabled(menu, a, i === 0 ? params.offset <= 0 : params.offset >= limit())) a.redraw(); });
+    // Rule 5 (as Search fitArrows): no chevrons at all when every match fits (critic r1 251).
+    const fits = limit() <= 0;
+    arrows.forEach((a, i) => { const was = a.hidden; a.hidden = fits; if (setDisabled(menu, a, fits || (i === 0 ? params.offset <= 0 : params.offset >= limit())) || (was && !fits)) a.redraw(); });
   }
   update();
 

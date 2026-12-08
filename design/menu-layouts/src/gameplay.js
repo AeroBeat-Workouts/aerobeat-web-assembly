@@ -10,7 +10,7 @@
 import { C, SOFT, T, glyph, coverDisc, hairline, sunPill, rr, makeCanvas, wrapLines, FONT, palette, fillPanel, part,
   text, onboardingButton, setOnboardingEnabled, homeV2Chevron, disableTarget, progressBar, buttonRow, fitText,
   drawTransitionSign, strokeWidth } from '@aerobeat/web-ui/menu-kit';
-import { TEXT_MIN, BODY, H2, TARGET_MIN, onTokens } from './tokens.js';
+import { TEXT_MIN, BODY, H2, TARGET_MIN, onTokens, CENTRE as LIVE } from './tokens.js';
 import { state, signedIn, isPaid, FRIENDS, PLAYLISTS } from './data.js';
 import { cover } from './data.js';
 import { demoAction, registerDemoStates } from './demo-picker.js';
@@ -482,8 +482,8 @@ function fitSize(g, s, max, sizes = [SMALL, TEXT_MIN], weight = 700) {
   g.restore(); return size;
 }
 const PAUSE_ROWS = [250, 350, 450, 550];   // panel-local tops: two button rows, audio, Exit workout
-function centrePanel(kit, name, draw) {
-  return kit.add({ kind: 'panel', name, x: CENTRE.x, y: CENTRE.y, w: CENTRE.w, h: CENTRE.h, depth: 1.8, v2Centre: true,
+function centrePanel(kit, name, draw, { y = CENTRE.y, h = CENTRE.h } = {}) {
+  return kit.add({ kind: 'panel', name, x: CENTRE.x, y, w: CENTRE.w, h, depth: 1.8, v2Centre: true,
     draw: (g, W, H, it) => { fillPanel(g, W, H); draw(g, W, H, it); } });
 }
 function restartSong(nav) { run.t = 0; run.score = run.songStartScore; run.combo = 1; run.paused = false; nav.go('play', {}, {}); }
@@ -540,7 +540,7 @@ function buildPausedV2({ kit, nav, menu }) {
   for (const [i, key] of ['music', 'sfx'].entries()) {
     const x0 = CENTRE.x - CENTRE.w / 2 + CENTRE.inner + i * (cellW + CENTRE.inner), y = atY(PAUSE_ROWS[2] + ROW_H / 2), cx = chevronX(x0);
     const value = kit.add({ kind: 'plate', noMat: true, name: `pause-${key}-value`, x: cx.value, y, w: 50, h: ROW_H, depth: 1.7,
-      draw: (g, W, H) => text(g, String(state.audio[key]), W / 2, H / 2 + 13, { size: BODY, align: 'center', max: W }) });
+      draw: (g, W, H) => text(g, String(state.audio[key]), W / 2, H / 2 + BODY * 0.36, { size: BODY, align: 'center', max: W }) });
     let prev, next;
     const step = (d) => {
       state.audio[key] = Math.max(0, Math.min(10, state.audio[key] + d)); value.redraw();
@@ -710,6 +710,9 @@ function buildResultsV2({ kit, nav, params, sharedBars }) {
   const stats = [['Score', run.score.toLocaleString('en-US')], ['Minutes', String(minutes)], ['Accuracy', '91%'],
     ['Calories (est.)', String(Math.round(minutes * 8.5))], ['Songs', `${Math.floor(params.played)} of ${p.songs.length}`], ['Streak', `${state.streak + 1} days`]];
   const CW = (CENTRE.w - CENTRE.inner * 4) / 3, CH = 110, ROW0 = 150;
+  // With the shared bars the panel fills the live centre between them (kit.layout.centre via tokens; critic r1 232:
+  // the fixed 198–848 band ran into the bottom nav). Without bars it keeps the full-frame band.
+  const R = sharedBars ? { y: LIVE.y, h: LIVE.h, top: LIVE.top } : { y: CENTRE.y, h: CENTRE.h, top: CENTRE.top };
   const panel = centrePanel(kit, 'results-panel', (g, W) => {
     fitText(g, p.name, CENTRE.inner, 62, { size: H2, minSize: TEXT_MIN, color: palette.text, max: W - CENTRE.inner * 2 });
     text(g, partial ? 'Partial run: only the sections you played count.' : 'Playlist done. Great work!', CENTRE.inner, 108,
@@ -725,8 +728,8 @@ function buildResultsV2({ kit, nav, params, sharedBars }) {
     text(g, line, CENTRE.inner, y + 30, { size: SMALL, color: palette.highlight, max: W - CENTRE.inner * 2 });
     if (signedIn() && state.friends === 'some') text(g, `You beat ${FRIENDS[0].handle.split('#')[0]}'s best on ${p.name}`, CENTRE.inner, y + 72,
       { size: TEXT_MIN, weight: 400, color: palette.text, max: W - CENTRE.inner * 2 });
-  });
-  const by = CENTRE.top + CENTRE.h - CENTRE.inner - ROW_H / 2, bw = (CENTRE.w - CENTRE.inner * 3) / 2;
+  }, R);
+  const by = R.top + R.h - CENTRE.inner - ROW_H / 2, bw = (CENTRE.w - CENTRE.inner * 3) / 2;
   // With the shared bars, their Home is the way back (main.js drops per-screen Home); Play again centres.
   return [panel,
     onboardingButton(kit, 'results-home', colX(0), by, bw, ROW_H, 'Home', () => { run.world.root.enabled = false; nav.home(); }, { icon: 'back', labelSize: BODY }),

@@ -127,16 +127,18 @@ function modelGlyph(g, cx, cy, female, ink) {
 function avatarTab(ctx, x, inner, views) {
   const { kit, menu } = ctx, s = avatarV2State, out = [];
   // Two model rows, then three colour rows (label + three swatches): 75 tall on a 100 pitch.
-  AVATAR_MODELS.forEach(([key, label], i) => out.push(plate(kit, `avatar-model-${key}`, x, CONTENT + HIT / 2 + i * PITCH, inner, HIT, (g, W, H) => {
+  const stacked = modelRows() === 2, tileW = stacked ? inner : (inner - GAP) / 2;
+  AVATAR_MODELS.forEach(([key, label], i) => out.push(plate(kit, `avatar-model-${key}`, stacked ? x : x - inner / 2 + tileW / 2 + i * (tileW + GAP),
+    CONTENT + HIT / 2 + (stacked ? i * PITCH : 0), tileW, HIT, (g, W, H) => {
     const on = s.model === key, ink = on ? palette.highlight : palette.text;
     rr(g, 0, 0, W, H, 16); g.fillStyle = on ? palette.selectedFill : palette.rowFill; g.fill();
     if (on) { selectedRing(g, W, H); glyph(g, 'check', W - 38, H / 2, 11, palette.highlight); }
     modelGlyph(g, 40, H / 2, key === 'female', ink);
-    fitText(g, label, 76, H / 2 + BODY * 0.36, { size: BODY, color: ink, max: W - 76 - 64 });
+    fitText(g, stacked ? label : label.replace(/ athlete$/, ''), 76, H / 2 + BODY * 0.36, { size: BODY, color: ink, max: W - 76 - 64 });
   }, () => { if (s.model !== key) { s.model = key; views.rebuildFigure?.(); refresh(menu, views); } }, { depth: 1.69 })));
   const right = x + inner / 2;
   Object.entries(AVATAR_COLOURS).forEach(([key, { options }], row) => {
-    const y = CONTENT + (2 + row) * PITCH + HIT / 2;
+    const y = CONTENT + (modelRows() + row) * PITCH + HIT / 2;
     options.forEach(([id, name, hex], k) => out.push(plate(kit, `avatar-${key}-${id}`, right - HIT / 2 - (options.length - 1 - k) * PITCH, y, HIT, HIT, (g, W, H) => {
       const on = s[key] === id;
       rr(g, 0, 0, W, H, 16); g.fillStyle = palette.rowFill; g.fill();
@@ -147,12 +149,15 @@ function avatarTab(ctx, x, inner, views) {
   });
   return out;
 }
+/** Rows the two model choices take: two stacked rows, or one row of two tiles when the five rows would not fit the
+ * band (compact MOBILE frames, kit 963bd68: e.g. 900x900, where the switched band holds four rows). */
+const modelRows = () => CONTENT + 5 * PITCH - GAP <= SWITCHED.bottom - PAD ? 2 : 1;
 /** Labels for the colour rows, drawn on the edit panel itself (panel-local coordinates). */
 function drawColourLabels(g, W) {
   if (avatarV2State.tab !== 'avatar') return;
   const room = W - PAD * 2 - 3 * PITCH;
   Object.entries(AVATAR_COLOURS).forEach(([key, { label, options }], row) => {
-    const top = CONTENT - SWITCHED.top + (2 + row) * PITCH;
+    const top = CONTENT - SWITCHED.top + (modelRows() + row) * PITCH;
     fit(g, label, PAD, top + 33, BODY, room);
     fit(g, options.find(([id]) => id === avatarV2State[key])?.[1] ?? '', PAD, top + 64, TEXT_MIN, room, { weight: 400, color: palette.mutedText });
   });

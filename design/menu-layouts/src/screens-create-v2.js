@@ -13,7 +13,7 @@ import { homeV2State } from './screens-home-v2.js';
 import { SEARCH_CATALOG } from './screens-search-v2.js';
 import { demoAction } from './demo-picker.js';
 import { SIZE, BODY_TOP, BAND, COLUMNS, narrowColumn, fit, panel, plate, btn, arrowBtn, redrawAll, subPageStrip,
-  heading, prose, listRow, attach, rowCentre, ROW, fmtTime, divider , twoLineBaselines } from './v2-panels.js';
+  heading, prose, listRow, attach, rowCentre, listCentre, listBottom, ROW, fmtTime, divider , twoLineBaselines } from './v2-panels.js';
 
 const ROUTE = 'home-v2-create';
 narrowFramedScreens.add(ROUTE);
@@ -197,16 +197,18 @@ function playlistPreview(ctx, x, w, views) {
     fit(g, p.name, SIZE.inner + 76, 136, TEXT_MIN, W - SIZE.inner * 2 - 76, { color: palette.text });
     fit(g, mixed ? 'AeroBeat + BeatSaver' : 'AeroBeat only', SIZE.inner + 76, 164, TEXT_MIN, W - SIZE.inner * 2 - 76, { weight: 400, color: palette.mutedText });
   });
-  const add = btn(kit, 'create-add-songs', x, rowCentre(BODY_TOP, 1) + 10, inner, TARGET_MIN, 'Add songs', () => {
+  // Buttons start TARGET_GAP below the 60-tall cover block (108..168) and its two text lines (critic r1 189).
+  const btnY = i => BODY_TOP + 168 + TARGET_GAP + TARGET_MIN / 2 + i * (TARGET_MIN + TARGET_GAP);
+  const add = btn(kit, 'create-add-songs', x, btnY(0), inner, TARGET_MIN, 'Add songs', () => {
     stopEntry(); Object.assign(s, { target: selectedPlaylist().id, tab: 'new', catalogOffset: 0, draft: { name: selectedPlaylist().name, songs: [] } });
     ctx.nav.refresh();
   }, { icon: 'search' });
-  const rename = btn(kit, 'create-rename', x, rowCentre(BODY_TOP, 2) + 10, inner, TARGET_MIN, 'Rename', () => {
+  const rename = btn(kit, 'create-rename', x, btnY(1), inner, TARGET_MIN, 'Rename', () => {
     const p = selectedPlaylist();
     entry(ctx, { value: p.name, label: 'Playlist name', onChange: v => { p.name = v || p.name; refresh(menu, views); }, onEnd: () => refresh(menu, views) });
     refresh(menu, views);
   }, { state: () => ({ selected: Boolean(cancelEntry), label: cancelEntry ? 'Type a new name' : 'Rename' }) });
-  const undo = btn(kit, 'create-undo', x, rowCentre(BODY_TOP, 3) + 10, inner, TARGET_MIN, 'Undo changes', () => {
+  const undo = btn(kit, 'create-undo', x, btnY(2), inner, TARGET_MIN, 'Undo changes', () => {
     const p = selectedPlaylist(), seed = seedPlaylists().find(q => q.id === p.id);
     if (seed) Object.assign(p, { name: seed.name, songs: seed.songs });
     s.songOffset = 0; refresh(menu, views);
@@ -290,7 +292,7 @@ function draftPanel(ctx, x, w, views) {
     if (target()) { Object.assign(s, { tab: 'playlists', target: null, draft: { name: 'My new mix', songs: [] } }); nav.refresh(); return; }
     entry(ctx, { value: s.draft.name, label: 'Playlist name', onChange: v => { s.draft.name = v || s.draft.name; refresh(menu, views); }, onEnd: () => refresh(menu, views) });
     refresh(menu, views);
-  }, { size: TEXT_MIN, state: () => ({ label: target() ? 'Cancel' : cancelEntry ? 'Typing…' : 'Rename', selected: Boolean(cancelEntry) }) });
+  }, { state: () => ({ label: target() ? 'Cancel' : cancelEntry ? 'Typing…' : 'Rename', selected: Boolean(cancelEntry) }) });
   const save = btn(kit, 'create-draft-save', x + (cell + TARGET_GAP) / 2, y, cell, TARGET_MIN, 'Save', () => {
     const into = target();
     if (into) into.songs.push(...s.draft.songs.filter(t => !into.songs.some(o => o.id === t.id)).map(t => ({ ...t, length: t.length ?? fmtTime(t.sec) })));
@@ -331,12 +333,17 @@ function uploadPanel(ctx, x, w, views) {
   const busy = () => ['uploading', 'processing'].includes(u.phase);
   const owner = panel(kit, 'create-upload', x, BODY_TOP, w, H, (g, W) =>
     heading(g, W, 'Upload music', `${MUSIC.songs.length} of ${MUSIC.maxSongs} songs · MP3, WAV or FLAC up to 15 minutes`));
-  const file = btn(kit, 'create-upload-file', x, rowCentre(BODY_TOP, 0, CENTRE_FIRST), inner, TARGET_MIN, '', () => {
+  // One column with TARGET_GAP between every block (critic r1 191): file, rights, the 130-tall status, Upload.
+  const STATUS_H = 130, pitch = TARGET_MIN + TARGET_GAP;
+  const fileY = BODY_TOP + CENTRE_FIRST + TARGET_MIN / 2, rightsY = fileY + pitch;
+  const statusY = rightsY + TARGET_MIN / 2 + TARGET_GAP + STATUS_H / 2;
+  const actionY = Math.min(statusY + STATUS_H / 2 + TARGET_GAP + TARGET_MIN / 2, BODY_TOP + H - SIZE.inner - TARGET_MIN / 2);
+  const file = btn(kit, 'create-upload-file', x, fileY, inner, TARGET_MIN, '', () => {
     u.file = FILES[u.file === FILES[0] ? 1 : 0]; if (u.phase !== 'idle') Object.assign(u, { phase: 'idle', progress: 0 });
     refresh(menu, views);
   }, { icon: 'music', state: () => ({ label: u.file ? `${u.file.name} · ${u.file.length} · ${u.file.size}` : 'Choose an audio file', disabled: busy() }) });
   // Kit checkbox (rights acknowledgement) and kit progressBar (upload status). Host owns the state.
-  const rights = checkbox(ctx, { name: 'create-upload-rights', x, y: rowCentre(BODY_TOP, 1, CENTRE_FIRST), w: inner,
+  const rights = checkbox(ctx, { name: 'create-upload-rights', x, y: rightsY, w: inner,
     label: 'I have the rights to upload this music', checked: u.rights, disabled: busy(),
     labelSize: labelSizeFor(['I have the rights to upload this music'], inner - 96),
     onChange: checked => { u.rights = checked; refresh(menu, views); } });
@@ -344,13 +351,11 @@ function uploadPanel(ctx, x, w, views) {
     const [label, hint] = UPLOAD_COPY[u.phase] ?? UPLOAD_COPY.idle;
     return { label, hint, error: u.phase === 'failed', value: u.phase === 'uploading' ? u.progress : ['processing', 'ready'].includes(u.phase) ? 1 : 0 };
   };
-  // The 130-tall bar fills the gap between the rights row and the action; its ink clears both.
-  const status = progressBar(ctx, { name: 'create-upload-status', x, y: rowCentre(BODY_TOP, 2, CENTRE_FIRST) + 2, w: inner, ...statusCopy(),
+  const status = progressBar(ctx, { name: 'create-upload-status', x, y: statusY, w: inner, ...statusCopy(),
     labelSize: labelSizeFor(Object.values(UPLOAD_COPY).map(([label]) => label), inner - 190) });
   rights.part.kitSync = () => rights.update({ checked: u.rights, disabled: busy() });
   status.part.kitSync = () => status.update(statusCopy());
-  // 4px lower than the row grid: the action keeps exactly 24px inner padding and clears the 130-tall bar.
-  const action = btn(kit, 'create-upload-action', x, rowCentre(BODY_TOP, 3, CENTRE_FIRST) + 4, inner, TARGET_MIN, 'Upload', () => {
+  const action = btn(kit, 'create-upload-action', x, actionY, inner, TARGET_MIN, 'Upload', () => {
     if (busy()) { stopUpload(); Object.assign(u, { phase: 'idle', progress: 0 }); }
     else if (u.phase === 'ready') Object.assign(u, { file: null, rights: false, phase: 'idle', progress: 0 });
     else { Object.assign(u, { phase: 'uploading', progress: 0 }); runUpload(menu, views); }
@@ -369,9 +374,9 @@ function strikesList(ctx, x, w, views) {
   const out = [panel(kit, 'create-strikes', x, BODY_TOP, w, H, (g, W) => {
     heading(g, W, 'Strikes');
     const open = s.strikes.filter(k => !k.resolved).length;
-    prose(g, open ? `${open} open on your playlists` : 'All strikes resolved', SIZE.inner, rowCentre(0, 3) - 8, W - SIZE.inner * 2, { limit: 1 });
+    prose(g, open ? `${open} open on your playlists` : 'All strikes resolved', SIZE.inner, listBottom(0, 3) + TARGET_GAP + TEXT_MIN, W - SIZE.inner * 2, { limit: 1 });
   })];
-  const rows = s.strikes.slice(0, 3).map((k, i) => listRow(kit, `create-strike-${i}`, x, rowCentre(BODY_TOP, i), inner, {
+  const rows = s.strikes.slice(0, 3).map((k, i) => listRow(kit, `create-strike-${i}`, x, listCentre(BODY_TOP, i), inner, {
     title: () => k.playlist, detail: () => k.resolved ? `Resolved · ${k.resolved}` : `${k.song.title} · ${k.date}`,
     selected: () => s.strike === k.id, mark: () => k.resolved ? 'check' : null }, () => { s.strike = k.id; refresh(menu, views); }));
   views.strikes = [out[0], ...rows];

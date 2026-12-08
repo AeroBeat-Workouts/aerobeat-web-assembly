@@ -159,6 +159,9 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
       state.wrists = [null, null];
       state.hover = [null, null];
       for (const t of targets) setHover(t, false);
+      // No wrists is "moved off": release the consumed hold too. Otherwise a target that survives navigation
+      // (a persistent shared bar button keeps its registration) stays consumed and never arms for the next hold.
+      state.consumed = null;
       cancelArming();
       emit();
       return;

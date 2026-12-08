@@ -106,6 +106,17 @@ function fit(g, s, max, size, weight = 700) {
   }
   g.restore(); return t;
 }
+/** Word-wrap s into at most n lines of width max; a cut last line ends on a whole word plus '…'. */
+export function clampLines(g, s, max, size, n, weight = 400) {
+  const lines = wrapLines(g, s, max, { size, weight });
+  if (lines.length <= n) return lines;
+  const out = lines.slice(0, n);
+  g.save(); g.font = `${weight} ${size}px ${FONT}`;
+  let last = out[n - 1].split(' ');
+  while (last.length > 1 && g.measureText(last.join(' ') + '…').width > max) last.pop();
+  out[n - 1] = last.join(' ').replace(/[\s,.;:·–-]+$/, '') + '…';
+  g.restore(); return out;
+}
 let measureCtx = null;
 function measure(s, size, weight = 700) {
   measureCtx ??= document.createElement('canvas').getContext('2d');
@@ -299,8 +310,9 @@ function filters(ctx, x, width) {
 
   // Radio rows (TARGET_MIN tall, TARGET_GAP apart) fill the panel down to its inner padding: as many whole rows
   // as fit (Derrick Dec 7 18:46 rule 5), one fewer under the text field.
-  const rowW = inner - PITCH, rowX = left + rowW / 2;
   const fits = withField => rowsThatFit(BOTTOM - PAD - (withField ? listTop + PITCH : listTop), PITCH, GAP);
+  // The chevron column is only reserved when some tab's list can scroll; otherwise rows span the chip row's width.
+  const rowW = POOL_ROWS <= fits(true) ? inner : inner - PITCH, rowX = left + rowW / 2;
   const viewport = { x: left, y: listTop, w: rowW, h: fits(false) * PITCH - GAP };
   let items = searchV2FilterItems();
   const visible = () => fits(FIELD_TABS.has(searchV2State.tab));
@@ -454,8 +466,8 @@ function detail(ctx, x, width) {
   }, () => { const p = selected(); if (!p) return; nav.go('home-v2-preview', { id: p.id, from: 'home-v2', fromParams: { panel: 'search' } }); }, { depth: 1.69 });
   const desc = plate(kit, 'search-desc-more', x, mid(descTop), inner, HIT, (g, W) => {
     const p = selected(); if (!p) return;
-    const lines = wrapLines(g, p.description, W, { size: TEXT_MIN, weight: 400 });
-    const second = lines.length > 2 ? fit(g, lines.slice(1).join(' ') + '…', W, TEXT_MIN, 400) : lines[1];
+    // Wrap to the two lines, then end the second on a whole word with an ellipsis (never mid-word).
+    const lines = clampLines(g, p.description, W, TEXT_MIN, 2), second = lines[1];
     const [y1, y2] = twoLineBaselines(HIT, TEXT_MIN, TEXT_MIN);
     text(g, lines[0] ?? '', 0, y1, { size: TEXT_MIN, weight: 400, max: W });
     if (second) text(g, second, 0, y2, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W });
@@ -463,8 +475,8 @@ function detail(ctx, x, width) {
   hoverTip(kit, desc, 'Read more', { width: 240, height: HIT });
   out.push(owner, bookmark, workout, desc);
   // Songs: TARGET_MIN rows beside the chevron column, as many as fit the panel.
-  const rowW = inner - PITCH, rowX = left + rowW / 2;
   const SONGS = rowsThatFit(BOTTOM - PAD - songsTop, PITCH, GAP); // fill the panel (rule 5)
+  const rowW = MAX_SONGS <= SONGS ? inner : inner - PITCH, rowX = left + rowW / 2;
   const viewport = { x: left, y: songsTop, w: rowW, h: SONGS * PITCH - GAP };
   const rows = [], places = [];
   const songs = () => selected()?.songs ?? [];
@@ -482,9 +494,10 @@ function detail(ctx, x, width) {
     rows.push(row); places.push(mover(menu, row, viewport));
   }
   out.push(...rows);
-  const chevX = left + inner - HIT / 2;
-  list.arrows = [homeV2Chevron(ctx, 'search-songs-up', chevX, mid(songsTop), 'up', false, () => list.move(-1)),
-    homeV2Chevron(ctx, 'search-songs-down', chevX, mid(songsTop + PITCH), 'down', false, () => list.move(1))];
+  // Same placement as the Filters chevrons: the right column beside the list's last two rows (critic r1 214).
+  const chevX = left + inner - HIT / 2, songsBottom = songsTop + viewport.h, upY = SONGS > 1 ? songsBottom - PITCH - HIT / 2 : mid(songsTop);
+  list.arrows = [homeV2Chevron(ctx, 'search-songs-up', chevX, upY, 'up', false, () => list.move(-1)),
+    homeV2Chevron(ctx, 'search-songs-down', chevX, SONGS > 1 ? songsBottom - HIT / 2 : mid(songsTop + PITCH), 'down', false, () => list.move(1))];
   out.push(...list.arrows);
   let shownId;
   views.detail = { update() {

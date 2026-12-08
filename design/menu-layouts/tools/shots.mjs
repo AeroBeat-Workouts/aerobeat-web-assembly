@@ -13,9 +13,6 @@ import { checkWebcamBounds } from './webcam-bounds.mjs';
 import { checkAccountChipBounds } from './account-chip-bounds.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-// The kit's narrow (phone) breakpoint, read from the producer so tools never drift from it.
-// Read from the running kit build (window.__ml.narrowBreakpoint), not a source path, so remote runs work.
-let NARROW_BREAKPOINT = 0.6;
 // Public-boundary captures may be retained separately from the published gallery.
 const out = process.env.SHOTS_OUT || join(here, '../shots');
 // Recheck all real states without rewriting already-current images; all validators remain active.
@@ -237,8 +234,9 @@ export const SHOTS = [
   ['home-v2-activity-scrolled', 'home-v2', {}, { account: 'free' }, v2Fixture({ community: 'activity', activityOffset: 3 })],
   // Both playlist-detail families now retain the shared review bars. These
   // append-only anchors keep all historical capture IDs unchanged.
-  ['home-v2-preview', 'next-preview', { id: 'next-for-you', from: 'home-v2', fromParams: { panel: 'home' } }, { account: 'premium', input: 'webcam', calibrated: true }],
-  ['home-v2-playlist-preview', 'playlist', { id: 'daily', from: 'home-v2', fromParams: { panel: 'home' } }, { account: 'premium', input: 'webcam', calibrated: true }],
+  // Both labels now show the current kit Playlist preview (the review redirects the legacy light previews).
+  ['home-v2-preview', 'home-v2-preview', { id: 'next-for-you', from: 'home-v2', fromParams: { panel: 'home' } }, { account: 'premium', input: 'webcam', calibrated: true }],
+  ['home-v2-playlist-preview', 'home-v2-preview', { id: 'daily', from: 'home-v2', fromParams: { panel: 'home' } }, { account: 'premium', input: 'webcam', calibrated: true }],
   // Round3 utility anchors: one per distinct calibration input, one Audio
   // limit pair (normal values are interaction-covered by the existing E2E).
   ['home-v2-calibrate-webcam', 'home-v2-calibration', { from: 'home-v2', fromParams: { panel: 'settings' } }, { account: 'free', input: 'webcam', calibrated: true }],
@@ -436,6 +434,19 @@ for (const [width, height] of [[1280, 800], [390, 844]]) SHOTS.push(
   [`home-v2-layout-settings-${width}x${height}`, 'home-v2', {}, { account: 'free' }, v2Fixture({ panel: 'settings' }), { width, height }],
 );
 SHOTS.push(['home-v2-layout-settings-2560x1080', 'home-v2', {}, { account: 'free' }, v2Fixture({ panel: 'settings' }), { width: 2560, height: 1080 }]);
+// Append-only Derrick Dec 8 items 2/3/8: wide Home columns (1920x1080, 2560x1080; 1280x800 above), and the playlist
+// hover card under a genuine pointer (flat) / controller ray (VR) resting on a tile.
+SHOTS.push(
+  ['home-v2-layout-home-1920x1080', 'home-v2', {}, { account: 'free' }, v2Fixture(), { width: 1920, height: 1080 }],
+  ['home-v2-layout-home-2560x1080', 'home-v2', {}, { account: 'free' }, v2Fixture(), { width: 2560, height: 1080 }],
+  ['home-v2-playlist-hover', 'home-v2', {}, { account: 'free' }, v2Fixture()],
+);
+// Append-only: the kit toggle's off/locked tracks (kit a61814d) on the Light palette, beside dark 160/161/225.
+SHOTS.push(
+  ['home-v2-light-signup-multiplayer-teen', 'multiplayer-options', { draft: { presence: false, movement: false, friendsCanJoin: false, voice: false }, next: 'account' }, { account: 'free', age: 'teen', birthday: { y: 2011, m: 4, d: 1 }, palette: 'light' }],
+  ['home-v2-light-settings-multiplayer', 'settings-multiplayer', { draft: { presence: true, movement: false, friendsCanJoin: true, voice: false }, from: 'home-v2', fromParams: { panel: 'settings' } }, { account: 'free', age: 'adult', birthday: { y: 1994, m: 4, d: 1 }, palette: 'light' }],
+  ['home-v2-light-u13-child-settings', 'settings-multiplayer', {}, { account: 'free', input: 'webcam', calibrated: true, palette: 'light' }, u13Fixture('approved', 'child', 'settings-multiplayer', { from: 'home-v2', fromParams: { panel: 'settings' } })],
+);
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !RETIRED.test(l) && (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
@@ -482,7 +493,6 @@ async function open(xr) {
     ;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
-  NARROW_BREAKPOINT = await page.evaluate(() => window.__ml.narrowBreakpoint ?? 0.6);
   await page.evaluate(() => {
     if (window.__ml.nextFormState) window.__mlShotFormSeed = structuredClone(window.__ml.nextFormState);
     if (location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2') {
@@ -499,7 +509,9 @@ async function open(xr) {
   return page;
 }
 const jpg = (png, dst, extra = []) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', png, ...extra, '-q:v', '3', dst]);
+let rayAimed = false;
 async function show(page, [label, screen, params, patch, js]) {
+  if (rayAimed) { await page.evaluate(() => window.__xrDevice?.controllers.right.quaternion.set(0, 1, 0, 0)); await page.mouse.move(-10, -10); rayAimed = false; }
   await page.evaluate(([screen, params, patch, js]) => {
     const ml = window.__ml;
     // Standalone menu captures must finish the preceding workout fixture through its
@@ -524,12 +536,36 @@ async function show(page, [label, screen, params, patch, js]) {
   await page.waitForFunction(() => window.__ml.settled(), null, { timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(500);
   if (label.startsWith('home-v2-nav-')) {
-    // Quest 3 item 16: each option shows all seven sections in its order, with no More menu (wide flat and VR).
-    const ok = await page.evaluate(option => {
+    // Quest 3 item 16: all seven sections with no More menu (wide flat and VR), in Derrick's binding 08:17 order
+    // for both options (kit NAV_ITEMS): Home, Search, Library, Lobby, Create, Recordings, Settings.
+    const ok = await page.evaluate(() => {
       const keys = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && /^v2-nav-(?!bg$)/.test(i.key ?? '')).sort((a, b) => a.x - b.x).map(i => i.key.slice(7));
-      return keys.join() === (option === 'b' ? 'home,search,recordings,settings,library,create,lobby' : 'home,search,library,settings,create,recordings,lobby');
-    }, label === 'home-v2-nav-b' ? 'b' : 'a');
+      return keys.join() === 'home,search,library,lobby,create,recordings,settings';
+    });
     if (!ok) throw new Error(`Nav option capture contract mismatch: ${label}`);
+  }
+  if (label === 'home-v2-playlist-hover') {
+    // Genuine hover: the mouse (flat) or the IWER controller ray (VR) rests on a tile; no state is injected.
+    const xr = await page.evaluate(() => window.__ml.menu.xr.active);
+    if (xr) {
+      rayAimed = true;
+      await page.evaluate(() => {
+        const ml = window.__ml, dev = window.__xrDevice, it = [...ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && !i.disabled && i.key === 'v2-card-1-1');
+        const c = dev.controllers.right, R = ml.menu.context.camera.parent.getPosition(), head = dev.position;
+        c.position.set(head.x + 0.15, head.y - 0.3, head.z - 0.2);
+        const t = it.root.getPosition(), o = { x: R.x + c.position.x, y: R.y + c.position.y, z: R.z + c.position.z };
+        const L = Math.hypot(t.x - o.x, t.y - o.y, t.z - o.z), d = [(t.x - o.x) / L, (t.y - o.y) / L, (t.z - o.z) / L];
+        const q = [d[1], -d[0], 0, 1 - d[2]], n = Math.hypot(...q); c.quaternion.set(...q.map(v => v / n));
+      });
+    } else {
+      const r = await page.evaluate(() => { const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-card-1-1');
+        const r = it && window.__ml.menu.hands.targetsOnScreen()[it.id]; return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }; });
+      if (!r) throw new Error('Playlist hover tile not projected');
+      await page.mouse.move(r.x, r.y); rayAimed = true;
+    }
+    await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'v2-playlist-card' && !i.hidden
+      && i.mats.every(m => (m.getParameter('uAlpha')?.data ?? 0) > 0.9)), null, { timeout: 5000 })
+      .catch(() => { throw new Error(`Playlist hover card did not show (${xr ? 'VR' : 'flat'})`); });
   }
   if (label === 'home-v2-search-description') {
     // Fixture setup via the real existing callback, not fabricated popup state.
@@ -606,7 +642,7 @@ async function checkBackBounds(page, label) {
 }
 async function nativeXrScroll(page, key, prefixes, contentKey, axis, direction, viewport) {
   // Lists that fit show no arrows (Derrick 18:46 rule 5): nothing to scroll, so skip.
-  if (!await page.evaluate(k => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === k), key)) return;
+  if (!await page.evaluate(k => [...window.__ml.kit.items].some(i => i.alive && !i.removing && !i.hidden && i.key === k), key)) return;
   // Reuse the existing components E2E's IWER controller ray + trigger. Only
   // hardware pose/button state is supplied; normal XR input guards run.
   // The preceding scroll's tween must finish (its arrows re-enable) before the next press.
@@ -776,32 +812,42 @@ for (const xr of [false, true]) {
       }, s[0]);
       if (!valid) throw new Error(`Search capture contract mismatch: ${s[0]} ${mode}`);
     }
-    const narrowVariant = Boolean(s[5]) && s[5].width / s[5].height < NARROW_BREAKPOINT && /^home-v2-(search|preview)-\d+x\d+$/.test(s[0]);
+    // The kit's live narrow decision (kit 963bd68: aspect < 0.6 OR desktop text below 12 CSS px), not the aspect alone.
+    const liveNarrow = !xr && await page.evaluate(() => window.__ml.isNarrow());
+    // Kit 963bd68 pin: the tablet/square legibility sizes are MOBILE (switcher, one panel); 2560x1080 stays DESKTOP.
+    const sized = /^home-v2-(home|search|preview|onboarding-choice)-(\d+)x(\d+)$/.exec(s[0]);
+    if (sized && !xr) {
+      const want = ['768x1024', '900x900', '1024x768', '360x780'].includes(`${sized[2]}x${sized[3]}`);
+      if (liveNarrow !== want) throw new Error(`Kit profile pin mismatch: ${s[0]} expected ${want ? 'MOBILE' : 'DESKTOP'}`);
+    }
+    const narrowVariant = Boolean(s[5]) && liveNarrow && /^home-v2-(home|search|preview)-\d+x\d+$/.test(s[0]);
     if (s[0] === 'home-v2-narrow-search-results' || s[0] === 'home-v2-narrow-preview-workout' || narrowVariant) {
       // Common narrow switcher: section + one tab per panel, and ONLY the selected panel built.
       const valid = await page.evaluate(label => {
         const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
         const has = key => live.some(i => i.key === key);
-        const search = label.includes('search'), id = search ? 'search' : 'preview';
-        const panels = search ? ['search-filters', 'search-results', 'search-detail'] : ['preview-modifiers', 'preview-workout', 'preview-playlist'];
-        const selected = search ? 'search-results' : 'preview-workout';
+        const search = label.includes('search'), home = /^home-v2-home-/.test(label), id = search ? 'search' : home ? 'v2' : 'preview';
+        const panels = search ? ['search-filters', 'search-results', 'search-detail'] : home ? ['v2-stats', 'v2-workouts', 'v2-community'] : ['preview-modifiers', 'preview-workout', 'preview-playlist'];
+        const selected = search ? 'search-results' : home ? 'v2-workouts' : 'preview-workout';
         const tabs = live.filter(i => i.switcherTab).map(i => i.key);
         return has(`${id}-tabs-bg`) && tabs.length === 3 && tabs.every(k => k.startsWith(`${id}-tab-`))
           && panels.filter(has).join() === selected
-          && (search ? ml.searchV2State.narrowTab === 'results' && has('search-result-0') : ml.previewV2State.narrowTab === 'workout' && has('preview-mode-flow'));
+          && (search ? ml.searchV2State.narrowTab === 'results' && has('search-result-0')
+            : home ? ml.homeV2State.tab === 'workouts' && has('v2-card-0-0')
+            : ml.previewV2State.narrowTab === 'workout' && has('preview-mode-flow'));
       }, s[0]);
       if (!valid) throw new Error(`Narrow panel switcher capture contract mismatch: ${s[0]} ${mode}`);
-    } else if ((s[1] === 'home-v2-preview' && !(s[0].startsWith('home-v2-layout-') && s[5]?.width / s[5]?.height < NARROW_BREAKPOINT)) || /^home-v2-preview-\d+x\d+$/.test(s[0])) {
-      const valid = await page.evaluate(([label, patch]) => {
+    } else if (s[1] === 'home-v2-preview' && !liveNarrow) {
+      const valid = await page.evaluate(([label, patch, from]) => {
         const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
         const lane = live.find(i => i.key === 'preview-mod-lane90');
         return ['preview-modifiers', 'preview-workout', 'preview-playlist', 'preview-workout-cta', 'preview-mode-flow', 'preview-song-0'].every(key => live.some(i => i.key === key))
-          && ml.homeV2State.panel === 'search' && ml.state.prefs.mode === patch.prefs.mode && ml.previewModifiers().lane === patch.prefs.modifiers.lane
-          && Boolean(lane?.greyed) === label.endsWith('-webcam')
+          && ml.homeV2State.panel === (from ?? 'search') && (!patch.prefs || (ml.state.prefs.mode === patch.prefs.mode && ml.previewModifiers().lane === patch.prefs.modifiers.lane))
+          && Boolean(lane?.greyed) === (patch.input === 'webcam')
           // Free content (Derrick 08:06): the Workout CTA and Flow are never locked; non-Pro locks only Boxing/Mixed/modifiers.
           && !live.some(i => ['preview-workout-cta', 'preview-mode-flow', 'preview-difficulty'].includes(i.key) && i.locked)
           && (patch.account === 'premium' ? !live.some(i => i.locked) : ['preview-mode-boxing', 'preview-mode-mixed', 'preview-theme', 'preview-mod-lane90'].every(k => live.some(i => i.key === k && i.locked)));
-      }, [s[0], s[3]]);
+      }, [s[0], s[3], s[2].fromParams?.panel]);
       if (!valid) throw new Error(`Playlist preview capture contract mismatch: ${s[0]} ${mode}`);
     }
     if (s[0] === 'home-v2-theme') {
@@ -810,8 +856,10 @@ for (const xr of [false, true]) {
         const ink = key => window.__mlShotText.get(live.find(i => i.key === key)?.canvas) || [];
         // Three rows show at once; the fourth public row exists but is scrolled below the fade.
         const built = [...ml.kit.items].filter(i => i.alive && !i.removing);
-        return ['theme-list', 'theme-preview', 'theme-switch', 'theme-up', 'theme-down', 'theme-row-frutiger-aqua', 'theme-row-winter-holidays', 'theme-row-new-years'].every(key => live.some(i => i.key === key))
-          && built.some(i => i.key === 'theme-row-frutiger-aero')
+        // Rule 5: the chevrons show only when the list scrolls (VR's taller centre fits all four rows).
+        const scrolls = live.some(i => i.key === 'theme-row-frutiger-aero') ? 0 : 1;
+        return ['theme-list', 'theme-preview', 'theme-switch', ...(scrolls ? ['theme-up', 'theme-down'] : []), 'theme-row-frutiger-aqua', 'theme-row-winter-holidays', 'theme-row-new-years'].every(key => live.some(i => i.key === key))
+          && built.some(i => i.key === 'theme-row-frutiger-aero') && (scrolls || !live.some(i => ['theme-up', 'theme-down'].includes(i.key)))
           && ml.homeV2State.panel === 'settings' && ml.state.theme === 'frutiger-aqua' && ml.themeV2State.selected === 'winter-holidays'
           && !built.some(i => i.key?.startsWith('theme-row-frutiger-aero--'))
           && ink('theme-preview').includes(ml.themeRows().find(r => r.id === 'winter-holidays')?.label) && ink('theme-switch').includes('Switch theme') && ink('theme-row-frutiger-aqua').includes('Current theme');
@@ -828,10 +876,11 @@ for (const xr of [false, true]) {
       }, xr || !s[5] ? expected : expected.slice(1, 2));
       if (!valid) throw new Error(`Create/Recordings capture contract mismatch: ${s[0]} ${mode}`);
     }
-    if (s[0].startsWith('home-v2-u13-')) {
+    if (/^home-v2-(light-)?u13-/.test(s[0])) {
       const want = { 'home-v2-u13-parent-email': ['u13-email-field', 'ob-step-parent'], 'home-v2-u13-pending': ['ob-next', 'u13-pending-status'], 'home-v2-u13-pending-check': ['ob-next', 'u13-pending-status', 'u13-resend'],
         'home-v2-u13-approved': ['u13-approved-features', 'ob-next'], 'home-v2-u13-parent-dashboard': ['u13-dash-child', 'u13-withdraw'],
         'home-v2-u13-child-settings': ['u13-child-voice', 'u13-child-friends'],
+        'home-v2-light-u13-child-settings': ['u13-child-voice', 'u13-child-friends'],
         'home-v2-u13-settings-family': ['v2-settings-family'], 'home-v2-u13-family': ['u13-family-child-tidal-fox', 'u13-family-child-pip-lark'],
         'home-v2-u13-dashboard-kai': ['u13-dash-child', 'u13-kai-link'], 'home-v2-u13-teen-parent': ['u13-email-field', 'ob-step-parent'] }[s[0]];
       const valid = await page.evaluate(want => {
@@ -899,7 +948,7 @@ for (const xr of [false, true]) {
       if (!valid) throw new Error(`Activity achievement anchor missing: ${mode}`);
     }
     // The child's Settings (home-v2-u13-child-settings) has its own under-13 contract above.
-    if (['home-v2-calibration', 'home-v2-audio', 'multiplayer-options', 'settings-multiplayer', 'settings-safety', 'settings-data', 'safety-confirm', 'account-data-delete'].includes(s[1]) && !s[0].startsWith('home-v2-u13-')) {
+    if (['home-v2-calibration', 'home-v2-audio', 'multiplayer-options', 'settings-multiplayer', 'settings-safety', 'settings-data', 'safety-confirm', 'account-data-delete'].includes(s[1]) && !/^home-v2-(light-)?u13-/.test(s[0])) {
       const valid = await page.evaluate(([screen, params]) => {
         const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
         const expected = screen === 'home-v2-calibration' ? ['v2-calibrate-panel']

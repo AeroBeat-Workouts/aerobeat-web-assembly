@@ -64,7 +64,8 @@ function setup(ctx) {
   const tiles = [], stack = geo.narrow;
   // Stacked: the band below the title (y 340) to the panel's inner edge (y 824) holds two 230 tiles.
   const tileW = stack ? geo.w - 48 : (geo.w - 48 - TARGET_GAP) / 2, tileH = stack ? 230 : 360;
-  const at = i => stack ? [800, 340 + tileH / 2 + i * (tileH + TARGET_GAP)] : [800 + (i - 0.5) * (tileW + TARGET_GAP), 588];
+  // Wide: just below the live panel's centre (588 on the 1600x1000 frame), so taller centres keep them in the middle.
+  const at = i => stack ? [800, 340 + tileH / 2 + i * (tileH + TARGET_GAP)] : [800 + (i - 0.5) * (tileW + TARGET_GAP), geo.panelY + 99];
   const choose = (input) => { st.input = input; for (const t of tiles) t.set({ selected: t.input === input }); ob.setCanNext(true); };
   for (const [i, [input, icon, label, sub]] of [['webcam', 'webcam', 'Webcam', 'Play with your camera'], ['vr', 'headset', 'VR', 'Play in your headset']].entries()) {
     const [x, y] = at(i);

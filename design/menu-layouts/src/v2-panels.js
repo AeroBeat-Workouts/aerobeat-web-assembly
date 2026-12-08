@@ -7,7 +7,7 @@ import { TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP, CENTRE, SWITCHED, onTok
 // Profile tokens (src/tokens.js: the live kit.metrics) and the live centre band (kit.layout.centre) between the
 // shared bars. These are live bindings, recomputed whenever the profile or layout changes (onTokens), so a
 // screen built on a phone, on desktop or in VR reads that profile's sizes and the grown VR centre.
-export let SIZE, BAND, STRIP, BODY_TOP, ROW;
+export let SIZE, BAND, STRIP, BODY_TOP, ROW, LIST;
 onTokens(() => {
   SIZE = Object.freeze({ title: H2, section: H3, body: BODY, small: TEXT_MIN, target: TARGET_MIN, gap: TARGET_GAP, inner: 24 });
   /** The shared panel band between the Home v2 bars (kit.layout.centre). */
@@ -16,6 +16,10 @@ onTokens(() => {
   STRIP = Object.freeze({ top: SWITCHED.top, h: TARGET_MIN + 24 });
   BODY_TOP = STRIP.top + STRIP.h + 24;
   ROW = Object.freeze({ h: TARGET_MIN, pitch: TARGET_MIN + TARGET_GAP, first: 80, firstWithSub: 120 });
+  // Two-line list rows (BODY title over a TEXT_MIN detail) keep 8 px above and below the pair, so a selected
+  // row's highlight never touches its title (critic r1 192/193); never shorter than TARGET_MIN.
+  const h = Math.max(TARGET_MIN, Math.ceil(BODY * 1.05 + TEXT_MIN * 1.25 + 16));
+  LIST = Object.freeze({ h, pitch: h + TARGET_GAP });
 });
 /** Baselines of a two-line row of height H: [title, detail], the pair centred vertically. A BODY title over a
  * TEXT_MIN detail fits every profile's TARGET_MIN row (desktop 44, mobile and VR 75), so rows keep TARGET_MIN. */
@@ -110,9 +114,12 @@ export function heading(g, W, title, subtitle, reserve = 0) {
 }
 /** Content rows inside a BODY panel: first row top at 80 (title only) or 120 (title + subtitle), 100 pitch. */
 export const rowCentre = (top, i, first = ROW.first) => top + first + ROW.h / 2 + i * ROW.pitch;
-/** A selectable two-line list row (title 28 + detail 22), TARGET_MIN tall. Draw-time getters. */
+/** Centre of list row i (listRow, LIST.h tall) and the y just below the last of n rows. */
+export const listCentre = (top, i, first = ROW.first) => top + first + LIST.h / 2 + i * LIST.pitch;
+export const listBottom = (top, n, first = ROW.first) => top + first + n * LIST.pitch - TARGET_GAP;
+/** A selectable two-line list row (BODY title + TEXT_MIN detail), LIST.h tall. Draw-time getters. */
 export function listRow(kit, name, x, y, w, { title, detail, selected = () => false, mark = () => null, hidden, disabled }, onSelect) {
-  const it = plate(kit, name, x, y, w, TARGET_MIN, (g, W, H) => {
+  const it = plate(kit, name, x, y, w, LIST.h, (g, W, H) => {
     rowBackground(g, W, H);
     const on = selected(), m = mark(), [y1, y2] = twoLineBaselines(H);
     if (on) { rr(g, 1.5, 1.5, W - 3, H - 3, 13); g.strokeStyle = palette.highlight; g.lineWidth = strokeWidth(3); g.stroke(); }

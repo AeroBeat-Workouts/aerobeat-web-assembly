@@ -16,7 +16,7 @@ import { mockPill } from './screens.js';
 import qrcode from './vendor/qrcode.js';
 import { demoAction } from './demo-picker.js';
 import { multiplayerScreens, multiplayerPreferences, restrictMultiplayer, resetMultiplayerRegistration,
-  page, pageButton, textPlate, layoutLines, wrap, textWidth, pageWidth, PAGE } from './screens-multiplayer.js';
+  page, pageButton, textPlate, layoutLines, wrap, textWidth, pageWidth, PAGE, snapHeight } from './screens-multiplayer.js';
 import { searchV2Scroll } from './screens-search-v2.js';
 import { country } from './screens-country.js';
 import { needsParentConsent, kaiConsentAge } from './kai-mock.js';
@@ -92,7 +92,7 @@ function rowLayout(w, { label, sub, value, on, lockLabel, crowned }) {
   let right = PAD + (crowned ? 44 : 0);
   if (lockLabel) right += textWidth(lockLabel, TEXT_MIN) + 28 + 14;
   if (o !== undefined) right += 54 * SWITCH + 16;
-  else if (v) right += textWidth(v, TEXT_MIN, 400) + 16;
+  else if (v) right += textWidth(v, TEXT_MIN, 400) + 16 + (v.endsWith('›') ? TEXT_MIN * 0.45 : 0);
   const room = w - PAD - right;
   const size = fitSize(label, room, { sizes: [BODY, LABEL_SM, TEXT_MIN] });
   const labels = textWidth(label, size) <= room ? [label] : wrap(label, room, TEXT_MIN, 700);
@@ -117,7 +117,12 @@ function rowPlate(ctx, name, x, y, w, h, opts) {
         r -= tw + 14;
       }
       if (L.o !== undefined) toggle(g, r - 54 * SWITCH, H / 2 - 15 * SWITCH, L.o, { locked: Boolean(opts.lockLabel), scale: SWITCH });
-      else if (L.v) tx(g, L.v, r, H / 2 + 9, { weight: 400, color: 'mutedText', align: 'right' });
+      else if (L.v) {
+        // A trailing › is a token-sized chevron glyph (critic r1 226: the TEXT_MIN character read as a speck).
+        const more = L.v.endsWith('›'), words = more ? L.v.slice(0, -1).trimEnd() : L.v, u = TEXT_MIN * 0.45;
+        if (more) { glyph(g, 'next', r - u * 0.6, H / 2, u, palette.mutedText); r -= u * 1.6 + 10; }
+        if (words) tx(g, words, r, H / 2 + TEXT_MIN * 0.36, { weight: 400, color: 'mutedText', align: 'right' });
+      }
       const block = L.labels.length * L.size * 1.2 + L.subs.length * TEXT_MIN * 1.24;
       let y0 = (H - block) / 2;
       L.labels.forEach((line) => { tx(g, line, PAD, y0 + L.size * 0.95, { size: L.size, max: L.room }); y0 += L.size * 1.2; });
@@ -154,6 +159,8 @@ function groupList(ctx, { id, owner, x, top, w, h, items, store = {} }) {
   let listW = w, { hs, total } = measure(w);
   const scroll = total > h + 0.5;
   if (scroll) { listW = w - TARGET_MIN - TARGET_GAP; ({ hs, total } = measure(listW)); }
+  // The window ends after the last whole row (critic r1 227: the next row showed half-cut at the bottom).
+  if (scroll) h = snapHeight(hs, h, TARGET_GAP, TARGET_MIN * 2 + TARGET_GAP);
   const left = x - w / 2, lx = left + listW / 2, tops = [];
   hs.reduce((acc, ih) => { tops.push(acc); return acc + ih + TARGET_GAP; }, 0);
   const groups = items.map((it, i) => [].concat(it.make(lx, top + tops[i] + hs[i] / 2, listW, hs[i])).filter(Boolean));
@@ -557,10 +564,16 @@ function under13Notice(ctx) {
   const minAge = ctx.params.consentAge ?? 13;
   const headline = where ? `Accounts for kids under ${minAge} aren't ready in ${where} yet.` : `You need to be ${minAge} or older to have an AeroBeat account.`;
   const panel = onboardingPanel(kit, 'ob-panel', (g, W) => {
-    const lines = wrapLines(g, headline, W - 80, { size: H3, weight: 700 });
-    lines.forEach((line, i) => T(g, line, W / 2, 190 + i * 52, { size: H3, align: 'center', color: palette.text, max: W - 80 }));
+    // Critic r1 174: balanced lines (no one-word orphan) at a normal 1.25 line height.
+    const lh = Math.round(H3 * 1.25);
+    let lines = wrapLines(g, headline, W - 80, { size: H3, weight: 700 });
+    for (let room = W - 100; room > 200 && lines.length > 1; room -= 20) {
+      const next = wrapLines(g, headline, room, { size: H3, weight: 700 });
+      if (next.length > lines.length) break; lines = next;
+    }
+    lines.forEach((line, i) => T(g, line, W / 2, 190 + i * lh, { size: H3, align: 'center', color: palette.text, max: W - 80 }));
     const sub = wrapLines(g, 'You can keep playing as a guest.', W - 80, { size: LABEL_SM, weight: 400 });
-    sub.forEach((line, i) => T(g, line, W / 2, 190 + lines.length * 52 + 30 + i * 40, { size: LABEL_SM, weight: 400, align: 'center', color: palette.mutedText, max: W - 80 }));
+    sub.forEach((line, i) => T(g, line, W / 2, 190 + (lines.length - 1) * lh + 28 + LABEL_SM + i * Math.round(LABEL_SM * 1.3), { size: LABEL_SM, weight: 400, align: 'center', color: palette.mutedText, max: W - 80 }));
   });
   // Rule 13 (Derrick Dec 7): the step's confirm is the bottom-nav Next, not a centre-panel button.
   return [panel, ...ceremonyNav(ctx, { step: null, label: 'Continue as guest', onNext: leave, onBack: () => nav.back() }).parts];
@@ -608,7 +621,8 @@ function birthdayPicker(ctx, { edit = false } = {}) {
     chev('day-prev', 'day', 'left', setD(-1)), day, chev('day-next', 'day', 'right', setD(1)));
   const half = (inner - TARGET_GAP) / 2;
   // Account edit: Save commits straight away (no inline confirmation, Derrick Dec 7).
-  if (edit) parts.push(obBtn(kit, 'age-save', 800 + half / 2 + TARGET_GAP / 2, ROWS.actions, half, 'Save', () => commitBirthday(nav, params), { primary: true }));
+  // Centred under the centred pickers (critic r1 230: a right-half Save read off-balance).
+  if (edit) parts.push(obBtn(kit, 'age-save', 800, ROWS.actions, half, 'Save', () => commitBirthday(nav, params), { primary: true }));
   if (edit) return withBack(ctx, parts);
   // A date is always set, so Next is always enabled; it shows Happy Birthday, then Country.
   parts.push(...buildOnboardingNav(ctx, { step: 'birthday', canNext: true, onBack: () => nav.back(),
@@ -892,7 +906,7 @@ function friends(ctx) {
         const rx = side(w) ? l + tw + TARGET_GAP : l, ry = side(w) ? y : y - h / 2 + th + TARGET_GAP + TARGET_MIN / 2;
         return [textPlate(ctx, 'activity-' + i, l + tw / 2, y - h / 2, tw, lines, { fill: true }),
           ...REACTIONS.map((e, k) => card(ctx, `react-${i}-${k}`, rx + b / 2 + k * (b + TARGET_GAP), ry, b, TARGET_MIN, (g, W, H) => {
-            g.save(); g.font = `400 34px ${FONT}`; g.textAlign = 'center'; g.fillText(e, W / 2, H / 2 + 12); g.restore();
+            g.save(); g.font = `400 34px ${FONT}`; g.textAlign = 'center'; g.fillStyle = palette.text; g.fillText(e, W / 2, H / 2 + 12); g.restore(); // opaque ink: the row's 25% fill alpha made the emoji faint (critic r1 227)
           }, { onSelect: () => {} }))];
       } });
     });

@@ -15,7 +15,9 @@ let TOP = 198, BOTTOM = 848;
 /** Mockup-only copy and loading/fallback gradients per base theme. Rows, ids, labels, admin
  * flags and preview images come from the shared kit's themeList() via the theme seam. */
 const BASE_ART = {
-  'frutiger-aqua': { description: 'Clear water and bright clouds over a calm sea.', gradient: ['#7CC8F0', '#2EC9CF'] },
+  // focusY: which part of a wide preview a short list row shows (0 top … 1 bottom). Aqua's centre is its pale, hazy
+  // horizon, so the row shows the bright sea instead (critic r1 183: washed out).
+  'frutiger-aqua': { description: 'Clear water and bright clouds over a calm sea.', gradient: ['#7CC8F0', '#2EC9CF'], focusY: 0.78 },
   'winter-holidays': { description: 'Snowy pines, cabin lights and a glowing tree.', gradient: ['#0E4C6B', '#DCEAF2'] },
   'new-years': { description: 'Fireworks over a city skyline on the night sea.', gradient: ['#141B4D', '#4A2E7A'] },
   'frutiger-aero': { description: 'Green meadows, glass towers and floating bubbles.', gradient: ['#8FD3F4', '#5DBB3F'] },
@@ -43,8 +45,14 @@ function themeImage(t, part) {
   return null;
 }
 /** The theme's image, or a themed gradient while it loads (or if it is missing). */
-function themeArt(g, t, part, x, y, w, h, r) {
+function themeArt(g, t, part, x, y, w, h, r, focusY = 0.5) {
   const img = themeImage(t, part);
+  if (img && focusY !== 0.5) {
+    // Cover-fit like the kit coverRect, but crop around focusY instead of the vertical centre.
+    const k = Math.max(w / img.width, h / img.height), dh = img.height * k;
+    g.save(); rr(g, x, y, w, h, r); g.clip();
+    g.drawImage(img, x + (w - img.width * k) / 2, y - (dh - h) * focusY, img.width * k, dh); g.restore(); return;
+  }
   if (img) { coverRect(g, img, x, y, w, h, r); return; }
   g.save(); rr(g, x, y, w, h, r); g.clip();
   const gradient = g.createLinearGradient(0, y, 0, y + h);
@@ -92,7 +100,7 @@ function listPanel(ctx, x, width, views, narrow) {
   const themes = visibleThemes();
   const rows = themes.map((t, i) => {
     const row = plate(kit, `theme-row-${t.id}`, x, rowY(i), inner, LIST.rowH, (g, W, H, it) => {
-      themeArt(g, t, it, 0, 0, W, H, 16);
+      themeArt(g, t, it, 0, 0, W, H, 16, t.focusY ?? 0.5);
       // Fixed dark scrim strip (never themed) so the name reads on any art.
       const sc = palette.cover, current = state.theme === t.id, tagW = current ? 190 : 0, max = W - INNER * 2 - tagW;
       // Long variant names (admin list) step down to TEXT_MIN, then wrap to two lines; never cut.

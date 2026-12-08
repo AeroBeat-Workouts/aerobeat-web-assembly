@@ -176,8 +176,12 @@ function workoutPanel({ kit }, x, p, views, width = CENTRE) {
   const out = [panel(kit, 'preview-workout', x, width, (g, W) => {
     text(g, 'Workout', INNER, 66, { size: H2, max: W - INNER * 2 });
   })];
+  // Authored on the 650 band (Y below). The compact MOBILE band (kit 963bd68: 640–1024 wide screens, ~500 tall) packs
+  // the same rows top-down, TARGET_GAP apart, slightly shorter (rows hD/hT/hP), without the mode note.
+  const tight = BOTTOM - INNER < Y(561 + 59), hD = tight ? 84 : 90, hT = tight ? 92 : 100, hP = tight ? 86 : 118;
+  const at = (authored, offset) => tight ? Y(80) + offset : Y(authored);
   const segW = (inner - TARGET_GAP * (MODES.length - 1)) / MODES.length;
-  const segments = MODES.map(([mode, label], i) => plate(kit, `preview-mode-${mode}`, x - inner / 2 + segW / 2 + i * (segW + TARGET_GAP), Y(125.5), segW, TARGET_MIN, (g, W, H) => {
+  const segments = MODES.map(([mode, label], i) => plate(kit, `preview-mode-${mode}`, x - inner / 2 + segW / 2 + i * (segW + TARGET_GAP), at(125.5, TARGET_MIN / 2), segW, TARGET_MIN, (g, W, H) => {
     const on = effectiveMode() === mode, pro = !paid && PAID_MODES.has(mode);
     rr(g, 0, 0, W, H, H / 2); g.fillStyle = on ? palette.text : palette.rowFill; g.fill();
     // Pro modes leave the top-right corner to the kit crown badge.
@@ -186,22 +190,23 @@ function workoutPanel({ kit }, x, p, views, width = CENTRE) {
     text(g, label, pro ? 24 + room / 2 : W / 2, H / 2 + size * 0.36, { size, align: 'center', color: on ? palette.panelFill : palette.text, max: room });
   }, () => {
     pref.mode = mode;
-    segments.forEach(s => s.redraw()); note.redraw(); views.playlist?.redraw();
+    segments.forEach(s => s.redraw()); note?.redraw(); views.playlist?.redraw();
   }, { depth: 1.69, locked: !paid && PAID_MODES.has(mode) }));
   // Two lines of body-minimum copy under the modes.
-  const note = plate(kit, 'preview-mode-note', x, Y(212), inner, 70, (g, W) => {
+  const note = tight ? null : plate(kit, 'preview-mode-note', x, Y(212), inner, 70, (g, W) => {
     wrapLines(g, modeInfo(mode())[2], W, { size: TEXT_MIN, weight: 400 }).slice(0, 2)
       .forEach((line, i) => text(g, line, 0, 27 + i * 33, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W }));
   });
   const level = () => (o.difficulty !== 'auto' ? o.difficulty : null);
   // Tap steps Automatic → Easy, Medium, Hard, Expert, Expert+ → Automatic, for every account (only modes/modifiers are Pro).
-  const difficulty = plate(kit, 'preview-difficulty', x, Y(307), inner, 90, (g, W, H) => {
+  const difficulty = plate(kit, 'preview-difficulty', x, at(307, TARGET_MIN + TARGET_GAP + hD / 2), inner, hD, (g, W, H) => {
     rowBackground(g, W, H);
-    const lv = level(), valueW = 116, dotsX = W - INNER - valueW - 4 * 26 - 11;
-    const labelMax = dotsX - 11 - 16 - INNER;
-    text(g, 'Difficulty', INNER, 44, { size: sizeFor(g, ['Difficulty'], labelMax, [BODY, 34, 30]), max: labelMax });
+    // The dots keep a 16px gap (plus their 9px radius) before the widest value, Expert+ (critic r1 258).
+    const lv = level(), valueW = 116, dotsX = W - INNER - valueW - 16 - 9 - 4 * 26;
+    const labelMax = dotsX - 9 - 16 - INNER;
+    text(g, 'Difficulty', INNER, H / 2 - 1, { size: sizeFor(g, ['Difficulty'], labelMax, [BODY, 34, 30]), max: labelMax });
     const sub = lv ? 'Fixed' : choose(g, ['Automatic · follows your score', 'Automatic · your score', 'Automatic'], labelMax, TEXT_MIN);
-    text(g, sub, INNER, 76, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: labelMax });
+    text(g, sub, INNER, H / 2 + 31, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: labelMax });
     for (let k = 0; k < 5; k++) {
       g.beginPath(); g.arc(dotsX + k * 26, H / 2, 9, 0, Math.PI * 2);
       if (lv && k < lv) { g.fillStyle = palette.highlight; g.fill(); } else { g.strokeStyle = palette.disabled; g.lineWidth = strokeWidth(2); g.stroke(); }
@@ -213,35 +218,37 @@ function workoutPanel({ kit }, x, p, views, width = CENTRE) {
   // The playlist theme in colour when on, grey when off. Guests/free: always ON and locked (kit crown,
   // Premium tip on press); Premium toggles it (Derrick 09:04).
   const themeLocked = !paid;
-  const theme = plate(kit, 'preview-theme', x, Y(427), inner, 100, (g, W, H, it) => {
+  const theme = plate(kit, 'preview-theme', x, at(427, TARGET_MIN + hD + 2 * TARGET_GAP + hT / 2), inner, hT, (g, W, H, it) => {
     rowBackground(g, W, H);
     const img = previewImg(p.theme, () => it.alive && !it.removing && it.redraw());
     g.save(); if (!effectiveUseTheme()) g.filter = 'grayscale(1)';
-    coverRect(g, img, INNER - 8, 14, 128, 72, 12); g.restore();
+    coverRect(g, img, INNER - 8, (H - 72) / 2, 128, 72, 12); g.restore();
     const switchX = W - INNER - 52 - (themeLocked ? 40 : 0), left = 160, max = switchX - left - 16;
-    text(g, 'Use Theme', left, 46, { size: sizeFor(g, ['Use Theme'], max, [BODY, 34, 30]), max });
-    text(g, fit(g, p.themeName ?? 'Frutiger Aqua', max, TEXT_MIN, 400), left, 78, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max });
+    text(g, 'Use Theme', left, H / 2 - 4, { size: sizeFor(g, ['Use Theme'], max, [BODY, 34, 30]), max });
+    text(g, fit(g, p.themeName ?? 'Frutiger Aqua', max, TEXT_MIN, 400), left, H / 2 + 28, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max });
     switchArt(g, switchX, H / 2 - 15, effectiveUseTheme());
   }, () => { pref.useTheme = !pref.useTheme; theme.redraw(); }, { locked: themeLocked });
   if (themeLocked) hoverTip(kit, theme, 'Premium can turn off playlist themes', { width: 560, height: 90 });
   const fmt = n => n.toLocaleString('en-US');
-  const progress = plate(kit, 'preview-progress', x, Y(561), inner, 118, (g, W, H) => {
+  const progress = plate(kit, 'preview-progress', x, at(561, TARGET_MIN + hD + hT + 3 * TARGET_GAP + hP / 2), inner, hP, (g, W, H) => {
     rowBackground(g, W, H);
     if (!signedIn() || !p.last) {
       const title = signedIn() ? 'Not played yet' : 'Sign in to keep your progress';
-      text(g, title, INNER, 50, { size: sizeFor(g, [title], W - 48, [BODY, 34, 30, TEXT_MIN]), max: W - 48 });
+      text(g, title, INNER, tight ? 38 : 50, { size: sizeFor(g, [title], W - 48, [BODY, 34, 30, TEXT_MIN]), max: W - 48 });
       const sub = choose(g, signedIn() ? ['Your last and best scores will appear here.', 'Your scores will appear here.'] : ['Guest workouts are not saved.'], W - 48, TEXT_MIN);
-      text(g, sub, INNER, 88, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W - 48 });
+      text(g, sub, INNER, tight ? 70 : 88, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W - 48 });
       return;
     }
     [['Last', p.last], ['Best', p.best]].forEach(([label, r], i) => {
       const column = (W - INNER * 2) / 2, left = INNER + i * column, max = column - 16;
-      text(g, label.toUpperCase(), left, 34, { size: TEXT_MIN, color: palette.mutedText, max });
-      text(g, fmt(r.score), left, 74, { size: BODY, max });
-      text(g, fit(g, `${r.accuracy}% · ${r.when}`, max, TEXT_MIN, 400), left, 104, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max });
+      // Tight: the label shares the score line ("LAST 46,800"), accuracy below.
+      const lw = tight ? text(g, label.toUpperCase(), left, 40, { size: TEXT_MIN, color: palette.mutedText, max: max / 2 }) + 10 : 0;
+      if (!tight) text(g, label.toUpperCase(), left, 34, { size: TEXT_MIN, color: palette.mutedText, max });
+      text(g, fmt(r.score), left + lw, tight ? 40 : 74, { size: BODY, max: max - lw });
+      text(g, fit(g, `${r.accuracy}% · ${r.when}`, max, TEXT_MIN, 400), left, tight ? 72 : 104, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max });
     });
   });
-  out.push(...segments, note, difficulty, theme, progress);
+  out.push(...segments, ...(note ? [note] : []), difficulty, theme, progress);
   return out;
 }
 

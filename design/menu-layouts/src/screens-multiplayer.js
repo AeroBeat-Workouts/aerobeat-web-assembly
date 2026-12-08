@@ -116,12 +116,14 @@ export function textPlate(ctx, name, x, top, w, items, { fill = false, align = '
 /** A clipped vertical list (kit movingPart/scrollMotion through the shared Search registries).
  * items: [{ h: width => height, make: (x, y, w, h) => part }]. When the items overflow `h`, the
  * list narrows by one chevron column and up/down chevrons (`${id}-up|down`) scroll one item. */
-export function scrollList(ctx, { id, owner, x, top, w, h, items, store = {}, busy = false }) {
+export function scrollList(ctx, { id, owner, x, top, w, h, items, store = {}, busy = false, snap = false }) {
   const { TARGET_MIN, TARGET_GAP } = tokens(ctx);
   const measure = width => { const hs = items.map(it => it.h(width)); return { hs, total: hs.reduce((a, b) => a + b, 0) + TARGET_GAP * (hs.length - 1) }; };
   let listW = w, { hs, total } = measure(w);
   const scroll = total > h + 0.5;
   if (scroll) { listW = w - TARGET_MIN - TARGET_GAP; ({ hs, total } = measure(listW)); }
+  // snap: the window ends after the last whole row that fits at the top, so no row shows half-cut there.
+  if (scroll && snap) h = snapHeight(hs, h, TARGET_GAP, TARGET_MIN * 2 + TARGET_GAP);
   const left = x - w / 2, lx = left + listW / 2, tops = [];
   hs.reduce((acc, ih) => { tops.push(acc); return acc + ih + TARGET_GAP; }, 0);
   const parts = items.map((it, i) => it.make(lx, top + tops[i] + hs[i] / 2, listW, hs[i]));
@@ -139,6 +141,12 @@ export function scrollList(ctx, { id, owner, x, top, w, h, items, store = {}, bu
     homeV2Chevron(ctx, `${id}-down`, ax, top + h - TARGET_MIN / 2, 'down', false, () => m.move(1))];
   m.reset(Math.min(limit, store.offset ?? 0));
   return [...parts, ...m.arrows];
+}
+/** Height of the whole leading rows (heights hs, gap apart) that fit in h; at least `min` (the two chevrons). */
+export function snapHeight(hs, h, gap, min = 0) {
+  let used = 0;
+  for (const ih of hs) { const next = used + (used ? gap : 0) + ih; if (next > h + 0.5) break; used = next; }
+  return Math.min(h, Math.max(min, used));
 }
 /** The action row at the bottom of a page panel: buttons share the inner width with TARGET_GAP gaps. */
 export let ACTION_Y;
@@ -205,8 +213,11 @@ function signupOptions(ctx, band) {
     // Ceremony rule (Derrick Quest 3 review Dec 7 12:22): next/confirm sits bottom right in the bottom nav; the
     // centre panel is only for selection. The kit readyPanel puts its Continue in that slot (kit 896870e), so
     // the shell bar carries only Back.
-    return [...readyPanel(ctx, { onContinue: () => nav.go(...signupNext(params)) }).parts,
-      ...buildOnboardingNav(ctx, { step: 'multiplayer', nextLabel: null, onBack: () => nav.go('multiplayer-options', { ...params, ready: false, status: null }) }).parts];
+    // The bar is built FIRST: kit parts of equal order draw in creation order, so a bar added after the kit's
+    // ob-ready-continue painted over it (critic r1 180/252: only Back was visible).
+    const bar = buildOnboardingNav(ctx, { step: 'multiplayer', nextLabel: null, onBack: () => nav.go('multiplayer-options', { ...params, ready: false, status: null }) }).parts;
+    const ready = readyPanel(ctx, { celebrationLabel: false, onContinue: () => nav.go(...signupNext(params)) });
+    return [...bar, ...ready.parts];
   }
   if (params !== listStore.params) { listStore.params = params; listStore.offset = 0; }
   params.draft ??= multiplayerPreferences();

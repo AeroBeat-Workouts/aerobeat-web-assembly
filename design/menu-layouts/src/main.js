@@ -89,8 +89,16 @@ const onboardingRoute = (id, params = {}) => { const o = screens[id]?.onboarding
 const reviewMenu = (id, params) => homeV2Review && !['play', 'pause', 'pause-calibration', 'between', 'confirm'].includes(id) && !onboardingRoute(id, params);
 // Pause (0.1.4): only the shared top bar stays, so its mode utility is the ONE Fullscreen / Exit VR
 // action. Calibrate/Sound utilities and footer navigation hide (Pause owns Recalibrate and Audio).
+// Critic r1 186/257: the bar keeps its normal look — the account shows (inert: no leaving a paused run) and
+// the mode utility moves into the rightmost utility slot instead of floating off-centre.
 const pauseBarsRoute = id => homeV2Review && ['pause', 'pause-calibration'].includes(id);
-const PAUSE_BAR_KEYS = new Set(['v2-header-bg', 'v2-utility-mode']);
+const PAUSE_BAR_KEYS = new Set(['v2-header-bg', 'v2-top-bar', 'v2-utility-mode']);
+const PAUSE_INERT_KEYS = new Set(['v2-top-bar']);
+/** Move a persistent bar part to design x (its world base follows), e.g. the mode utility during Pause. */
+function placeBarPart(it, x) {
+  if (!it || it.x === x) return;
+  it.x = x; it.base.copy(ctx.worldAt(x, it.y, it.depth ?? 1.8)); it.root.setPosition(it.base);
+}
 function disableReviewTarget(it, disabled) {
   it.disabled = disabled;
   const target = menu.hands.targets.find(t => t.name === it.id);
@@ -121,6 +129,13 @@ const nav = {
     else if (homeV2Review && id === 'settings') { id = 'home-v2'; params = { panel: 'settings' }; }
     else if (nextReview && id === 'home') id = 'next-home';
     else if (nextReview && id === 'settings') id = 'next-settings';
+    // The legacy light playlist previews (screens.js 'playlist', next-release 'next-preview') are not part of the
+    // Home v2 review: every playlist opens the current kit Playlist preview, returning to its Home v2 panel.
+    if (homeV2Review && (id === 'playlist' || id === 'next-preview')) {
+      const own = String(params.from ?? '').startsWith('home-v2');
+      params = { id: params.id, from: own ? params.from : 'home-v2', fromParams: own ? params.fromParams ?? { panel: 'home' } : { panel: 'home' } };
+      id = 'home-v2-preview';
+    }
     if (homeV2Review && id === 'settings-audio') id = 'home-v2-audio';
     if (homeV2Review && id === 'tpose' && params.then === 'settings-input') id = 'home-v2-calibration';
     if (homeV2Review && (id.startsWith('settings-') || id === 'home-v2-audio' || id === 'home-v2-calibration')) homeV2State.panel = 'settings';
@@ -196,8 +211,13 @@ const reviewBars = (() => {
       }
       for (const it of parts) {
         const show = on && (!pauseOnly || PAUSE_BAR_KEYS.has(it.key));
-        it.hidden = !show; disableReviewTarget(it, !show);
+        const inert = show && pauseOnly && PAUSE_INERT_KEYS.has(it.key);
+        it.hidden = !show; disableReviewTarget(it, !show || inert);
+        // Inert is not unavailable: cancel the kit's 45% disabled fade so the account reads normally.
+        if (PAUSE_INERT_KEYS.has(it.key)) it.fade = inert ? 1 / 0.45 : 1;
       }
+      const mode = parts.find(it => it.key === 'v2-utility-mode'), last = parts.find(it => it.key === 'v2-utility-sound');
+      if (mode) { mode.homeX ??= mode.x; placeBarPart(mode, pauseOnly && last ? last.x : mode.homeX); }
       if (on) refreshHomeV2Bars(parts, buildContext);
     },
   };
@@ -229,18 +249,23 @@ window.addEventListener('resize', onLiveResize);
 // No target: it never intercepts selection. keep:true so it stays put across screens.
 const FRAME_PROMPT_SCREENS = new Set(['home-v2', 'home-v2-preview', 'play', 'between']);
 const framePrompt = (() => {
-  let part = null, xr = null;
+  let part = null, xr = null, at = '';
+  // Home and the Playlist preview: over the empty right side of the centre panel's heading line (critic r1 184: it
+  // covered "For You"), from the live centre. Gameplay keeps the top-centre spot.
+  const place = () => !isNarrow(menu) && ['home-v2', 'home-v2-preview'].includes(nav.current)
+    ? { x: CENTRE.x + 100, y: CENTRE.top + 44, w: 360, h: 52 } : { x: 800, y: 190, w: 400, h: 64 };
   return {
     sync() {
       const on = Boolean(state.outOfFrame) && state.input === 'webcam' && FRAME_PROMPT_SCREENS.has(nav.current);
-      if (part && xr !== menu.xr.active) { kit.remove(part); part = null; }
+      const p = place(), key = JSON.stringify(p);
+      if (part && (xr !== menu.xr.active || (on && at !== key))) { kit.remove(part); part = null; }
       if (on && !part) {
-        xr = menu.xr.active;
-        part = kit.add({ kind: 'plate', noMat: true, name: 'frame-prompt', x: 800, y: 190, w: 400, h: 64, depth: 1.2, order: 450, keep: true,
+        xr = menu.xr.active; at = key;
+        part = kit.add({ kind: 'plate', noMat: true, name: 'frame-prompt', ...p, depth: 1.2, order: 450, keep: true,
           draw: (g, W, H) => {
             kitRr(g, 0, 0, W, H, H / 2); g.fillStyle = palette.tooltipFill; g.fill();
             kitRr(g, 1, 1, W - 2, H - 2, H / 2 - 1); g.strokeStyle = palette.tooltipOutline; g.lineWidth = 2; g.stroke();
-            kitT(g, 'Step back into frame', W / 2, H / 2 + 9, { size: 25, align: 'center', color: palette.tooltipText, max: W - 40 });
+            kitT(g, 'Step back into frame', W / 2, H / 2 + 9, { size: 25, align: 'center', color: palette.tooltipText, max: W - 32 });
           } });
         kit.reveal([part], { delay: 0 });
       } else if (part) { part.hidden = !on; if (on) part.redraw(); }

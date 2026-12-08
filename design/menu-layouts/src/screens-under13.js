@@ -178,11 +178,11 @@ function askParent(ctx) {
       onChange: value => setEmail(value), onSubmit: end, onCancel: end });
     return [panelPart, field, ...ob.parts];
   }
-  const size = narrow ? TEXT_MIN : 30;
+  // Body copy on the profile tokens (critic r1 221/237): BODY text, the guest note TEXT_MIN muted, one weight.
   const info = textPlate(ctx, 'u13-parent-info', 800, top + 292, inner, [
-    { text: "We'll email your parent once. Nothing is shared until they say yes.", size },
-    { text: 'They choose what you can use. Friends and voice start off.', size },
-    { text: 'You can play as a guest while you wait.', size, color: 'mutedText' }]);
+    { text: "We'll email your parent once. Nothing is shared until they say yes.", size: BODY },
+    { text: 'They choose what you can use. Friends and voice start off.', size: BODY },
+    { text: 'You can play as a guest while you wait.', size: TEXT_MIN, color: 'mutedText' }]);
   const privacy = () => { stopTyping(); nav.go('privacy-policy', { from: 'u13-parent', fromParams: params }); };
   const guest = () => { stopTyping(); playAsGuest(nav); };
   const y = rowB, left = 800 - inner / 2;
@@ -215,10 +215,13 @@ function pendingScreen(ctx) {
   const { kit, nav, menu, params } = ctx;
   if (!PENDING_COPY[u13State.consent]) u13State.consent = 'pending';
   const c = u13State.consent, copy = PENDING_COPY[c];
-  const { top, inner, half, rowA, rowB } = centre(menu), left = 800 - inner / 2;
-  const parts = [onboardingPanel(kit, 'ob-panel', null, { title: copy.title, subtitle: copy.subtitle() }),
-    textPlate(ctx, 'u13-pending-status', 800, top + 160, inner, statusItems(), { fill: true })];
+  const { top, inner, half, rowB: rowB0 } = centre(menu), left = 800 - inner / 2;
+  const status = textPlate(ctx, 'u13-pending-status', 800, top + 160, inner, statusItems(), { fill: true });
+  const parts = [onboardingPanel(kit, 'ob-panel', null, { title: copy.title, subtitle: copy.subtitle() }), status];
   const L = left + half / 2, R = left + inner - half / 2;
+  // The choices sit right under the status card (critic r1 222/254: a tall empty band above them), never below rowB.
+  const pitch = TARGET_MIN + TARGET_GAP, firstY = top + 160 + status.blockH + TARGET_GAP + TARGET_MIN / 2;
+  const rowA = Math.min(firstY, rowB0 - pitch), rowB = Math.min(firstY + pitch, rowB0);
   const change = () => nav.go('u13-parent', { email: c === 'declined' ? '' : u13State.email, countryParams: params.countryParams });
   const guest = (x, y, w = half) => obBtn(kit, 'u13-guest', x, y, w, 'Play as guest', () => playAsGuest(nav));
   let next;
@@ -234,11 +237,11 @@ function pendingScreen(ctx) {
     parts.push(resend, obBtn(kit, 'u13-change', R, rowA, half, 'Change email', change), guest(800, rowB, inner));
   } else if (c === 'expired') {
     next = { nextLabel: 'Send', onNext: () => { Object.assign(u13State, { consent: 'pending', status: 'resent', resent: false, parentReady: false }); nav.refresh(); } };
-    parts.push(obBtn(kit, 'u13-change', L, rowB, half, 'Change email', change), guest(R, rowB));
+    parts.push(obBtn(kit, 'u13-change', L, rowA, half, 'Change email', change), guest(R, rowA));
   } else {
     // Declined: Continue plays as a guest; Ask again is the other choice.
     next = { nextLabel: 'Continue', onNext: () => playAsGuest(nav) };
-    parts.push(obBtn(kit, 'u13-change', 800, rowB, inner, 'Ask again', change));
+    parts.push(obBtn(kit, 'u13-change', 800, rowA, inner, 'Ask again', change));
   }
   if (c === 'pending') {
     demoAction({ name: 'u13-demo-parent-approves', group: 'Under-13', label: `Parent approves${u13State.parentReady ? ' · done' : ''}`,
@@ -260,7 +263,7 @@ function approvedScreen(ctx) {
     g.strokeStyle = palette.panelFill; g.lineWidth = strokeWidth(10); g.lineCap = 'round'; g.lineJoin = 'round';
     g.beginPath(); g.moveTo(W / 2 - 27, H / 2 + 2); g.lineTo(W / 2 - 7, H / 2 + 22); g.lineTo(W / 2 + 30, H / 2 - 20); g.stroke();
   } });
-  const burst = celebrationBurst(kit, 'ob-ready-celebrate', 800, badgeY, 'All set!');
+  const burst = celebrationBurst(kit, 'ob-ready-celebrate', 800, badgeY, false);
   setTimeout(() => { if (burst.alive && !burst.removing) { badge.flash = 1; burst.play(); } }, 450);
   const on = PARENT_PERMISSIONS.filter(([k]) => parentAllows(k)).map(([, label]) => label);
   const items = size => [
@@ -305,30 +308,66 @@ function childPanel(ctx, x, w, { profile, rec }) {
     T(g, 'Child account', tx, 178, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: room });
     T(g, profile.country, tx, 208, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: room });
     const ended = ['withdrawn', 'deleted'].includes(rec.consent);
-    T(g, 'Consent', PAD, 268, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: inner });
-    T(g, consentLine(rec), PAD, 308, { size: BODY, color: ended ? palette.mutedText : palette.highlight, max: inner });
-    T(g, ended ? 'Data deleted within 30 days.' : 'Private progress is always on.', PAD, 340, { size: TEXT_MIN, weight: 400, color: palette.text, max: inner });
-    T(g, 'Accepted friends', PAD, 392, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: inner });
     const friends = recAllows(rec, 'friends') ? (profile === CHILD ? ['sam_e', 'rio_k'] : ['juno_b']) : [ended ? 'None' : 'Friends is off'];
-    friends.forEach((name, i) => T(g, name, PAD, 428 + i * 34, { size: LABEL_SM, color: palette.text, max: inner }));
-    prose(g, "You don't approve each friend. Your child accepts friends with a private code and can remove or block them.", PAD, 512, inner,
-      { size: TEXT_MIN, lineH: 32, limit: 4 });
+    const note = "You don't approve each friend. Your child accepts friends with a private code and can remove or block them.";
+    const sub = ended ? 'Data deleted within 30 days.' : 'Private progress is always on.';
+    const lh = Math.round(TEXT_MIN * 1.36), desc = TEXT_MIN * 0.3, fit = H - PAD - 226;
+    // Consent block: label, value (+40), sub-line(s) (+32, wrapped to `w`). Friends block: label, names (+36, 34 apart).
+    const consentH = w => 40 + 32 + (wrap(sub, w, TEXT_MIN).length - 1) * lh, friendsH = 36 + (friends.length - 1) * 34;
+    const noteLines = w => wrap(note, w, TEXT_MIN).length;
+    // Stacked (wide dashboard): consent, friends, note, gaps 42/52/50. The short MOBILE tablet panel (critic r1:
+    // the note ran past the panel bottom) puts consent and friends side by side and narrows the gaps to fit.
+    const stackedH = gaps => gaps[0] + consentH(inner) + gaps[1] + friendsH + gaps[2] + 36 + (noteLines(inner) - 1) * lh + desc;
+    const colW = (inner - 24) / 2, sideH = gaps => gaps[0] + Math.max(consentH(colW), friendsH) + gaps[1] + 36 + (noteLines(inner) - 1) * lh + desc;
+    const side = stackedH([20, 20, 20]) > fit && inner >= 480;
+    let y = 226;
+    if (!side) {
+      const nominal = [42, 52, 50], k = Math.max(0, Math.min(1, (fit - stackedH([20, 20, 20])) / (stackedH(nominal) - stackedH([20, 20, 20]))));
+      const [g1, g2, g3] = nominal.map(n => Math.round(20 + (n - 20) * k));
+      y = consentBlock(PAD, y + g1, inner) + g2;
+      y = friendsBlock(PAD, y) + g3;
+    } else {
+      const g = Math.max(12, Math.min(32, Math.floor((fit - sideH([0, 0])) / 2)));
+      const top = y + g, bottom = Math.max(consentBlock(PAD, top, colW), friendsBlock(PAD + colW + 24, top));
+      y = bottom + g;
+    }
+    // Last resort: the note keeps only the lines that fit above the inner bottom (never spills past the panel).
+    const fitLines = Math.max(1, Math.floor((H - PAD - (y + 36) - desc) / lh) + 1);
+    prose(g, note, PAD, y + 36, inner, { size: TEXT_MIN, lineH: lh, limit: Math.min(noteLines(inner), fitLines) });
+    function consentBlock(x, y0, w) {
+      T(g, 'Consent', x, y0, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: w });
+      T(g, consentLine(rec), x, y0 + 40, { size: BODY, color: ended ? palette.mutedText : palette.highlight, max: w });
+      return prose(g, sub, x, y0 + 72, w, { size: TEXT_MIN, lineH: lh, color: palette.text }) - lh;
+    }
+    function friendsBlock(x, y0) {
+      T(g, 'Accepted friends', x, y0, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: inner });
+      friends.forEach((name, i) => T(g, name, x, y0 + 36 + i * 34, { size: LABEL_SM, color: palette.text, max: inner }));
+      return y0 + friendsH;
+    }
   });
 }
 const SWITCH = 1.4;
-const permLabelRoom = w => w - PAD * 3 - 110;
+// Critic r1 224/236: labels use a normal 1.2 line height and the On/Off column is measured, so "Friends can join
+// workouts" stays on one line where it fits; rows are padded PAD top and bottom.
+const permLabelRoom = w => w - PAD * 3 - textWidth('Off', BODY);
 const blockedPerm = (rec, key) => NEEDS_FRIENDS.has(key) && !rec.parent.friends;
 const permDesc = (rec, key, sub) => blockedPerm(rec, key) ? 'Needs Friends.' : sub;
-const permHeight = (rec, w, [key, label, sub]) => 52 + (wrap(label, permLabelRoom(w), BODY, 700).length - 1) * 46 + 36 + (wrap(permDesc(rec, key, sub), w - PAD * 2, TEXT_MIN).length - 1) * 32 + PAD;
+const PERM = () => ({ name0: PAD + BODY * 0.8, nameStep: Math.round(BODY * 1.2), subGap: Math.round(BODY * 0.3 + TEXT_MIN * 1.05), subStep: Math.round(TEXT_MIN * 1.3) });
+function permLayout(rec, W, [key, label, sub]) {
+  const P = PERM(), names = wrap(label, permLabelRoom(W), BODY, 700), subs = wrap(permDesc(rec, key, sub), W - PAD * 2, TEXT_MIN);
+  const subTop = P.name0 + (names.length - 1) * P.nameStep + P.subGap;
+  return { P, names, subs, subTop, h: Math.ceil(subTop + (subs.length - 1) * P.subStep + TEXT_MIN * 0.3 + PAD) };
+}
+const permHeight = (rec, w, p) => permLayout(rec, w, p).h;
 /** One read-only permission row: what Kai Family Connect currently allows (no in-app toggle). */
 function permRow(ctx, rec, [key, label, sub], x, y, w, h) {
   return ctx.kit.add({ kind: 'plate', noMat: true, name: `u13-perm-${key}`, x, y, w, h, depth: 1.72, draw: (g, W, Hh) => {
     const on = recAllows(rec, key);
     rr(g, 0, 0, W, Hh, 16); g.fillStyle = palette.rowFill; g.fill();
-    const names = wrap(label, permLabelRoom(W), BODY, 700), subTop = 52 + (names.length - 1) * 46 + 36;
-    names.forEach((line, n) => T(g, line, PAD, 52 + n * 46, { size: BODY, color: on ? palette.text : palette.mutedText, max: permLabelRoom(W) }));
-    wrap(permDesc(rec, key, sub), W - PAD * 2, TEXT_MIN).forEach((line, n) => T(g, line, PAD, subTop + n * 32, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W - PAD * 2 }));
-    T(g, on ? 'On' : 'Off', W - PAD, 52, { size: BODY, align: 'right', color: on ? palette.highlight : palette.mutedText, max: 100 });
+    const { P, names, subs, subTop } = permLayout(rec, W, [key, label, sub]);
+    names.forEach((line, n) => T(g, line, PAD, P.name0 + n * P.nameStep, { size: BODY, color: on ? palette.text : palette.mutedText, max: permLabelRoom(W) }));
+    subs.forEach((line, n) => T(g, line, PAD, subTop + n * P.subStep, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W - PAD * 2 }));
+    T(g, on ? 'On' : 'Off', W - PAD, P.name0, { size: BODY, align: 'right', color: on ? palette.highlight : palette.mutedText, max: 100 });
   } });
 }
 /** Opens Kai Family Connect (mocked): a new browser tab flat; in VR, the existing Leaving VR step first. */
@@ -365,20 +404,29 @@ function permsPanel(ctx, x, w, { profile, rec }) {
   const items = PARENT_PERMISSIONS.map(p => ({ h: width => permHeight(rec, width, p), make: (px, py, pw, ph) => permRow(ctx, rec, p, px, py, pw, ph) }));
   const key = `${DASH}:${profile.id}`;
   if (permStore.route !== key) { permStore.route = key; permStore.offset = 0; }
-  return [owner, ...scrollList(ctx, { id: 'u13-perms', owner, x, top, w: inner, h: linkY - TARGET_MIN / 2 - TARGET_GAP - top, items, store: permStore }), kai];
+  return [owner, ...scrollList(ctx, { id: 'u13-perms', owner, x, top, w: inner, h: linkY - TARGET_MIN / 2 - TARGET_GAP - top, items, store: permStore, snap: true }), kai];
 }
 function dataPanel(ctx, x, w, { profile, rec }) {
   const { nav } = ctx, inner = w - PAD * 2, ended = rec.consent !== 'approved';
   const rows = [['This week', ended ? 'No activity' : profile.week ?? '3 workouts · 64 min'], ['Saved', ended ? 'Being deleted' : 'Workouts, scores, friends'], ['Never saved', 'Camera video or voice']];
+  // Rows end TARGET_GAP above the buttons on the panel's inner bottom (critic r1: on the short MOBILE tablet panel
+  // "Camera video or voice" ran into Download data). Three stacked buttons when the 80 px row pitch fits above them;
+  // otherwise Delete and Withdraw share the bottom row (Download full width above) and the pitch narrows to 64.
+  const rowsH = pitch => 120 + 2 * pitch + 34 + LABEL_SM * 0.3;
+  const btnTop = n => H - PAD - n * TARGET_MIN - (n - 1) * TARGET_GAP;
+  const stacked = rowsH(64) + TARGET_GAP <= btnTop(3);
+  const buttonsTop = btnTop(stacked ? 3 : 2), rowPitch = Math.max(56, Math.min(80, (buttonsTop - TARGET_GAP - rowsH(0)) / 2));
   const owner = panel(ctx.kit, 'u13-dash-data', x, TOP, w, H, g => {
     T(g, 'Activity & data', PAD, 69, { size: sizeFor('Activity & data', inner, [H2, H3]), color: palette.text, max: inner });
     rows.forEach(([label, value], i) => {
-      const y = 120 + i * 80;
+      const y = 120 + i * rowPitch;
       T(g, label, PAD, y, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: inner });
       T(g, value, PAD, y + 34, { size: sizeFor(value, inner, [LABEL_SM, TEXT_MIN]), color: palette.text, max: inner });
     });
   });
-  const btn = (i, key, label, onSelect, opts) => pageButton(ctx, key, label, x, BOTTOM - PAD - TARGET_MIN / 2 - (2 - i) * (TARGET_MIN + TARGET_GAP), inner, onSelect, opts);
+  const rowY = r => BOTTOM - PAD - TARGET_MIN / 2 - r * (TARGET_MIN + TARGET_GAP), half = (inner - TARGET_GAP) / 2;
+  const slot = stacked ? i => [x, rowY(2 - i), inner] : i => i === 0 ? [x, rowY(1), inner] : [x + (i === 1 ? -1 : 1) * (half + TARGET_GAP) / 2, rowY(0), half];
+  const btn = (i, key, label, onSelect, opts) => { const [bx, by, bw] = slot(i); return pageButton(ctx, key, label, bx, by, bw, onSelect, opts); };
   const download = btn(0, 'u13-download', rec.downloaded ? 'Download ready · 24 h' : 'Download data', () => {
     rec.downloaded = true; download.label = 'Download ready · 24 h'; download.redraw();
   }, { disabled: rec.consent === 'deleted' });

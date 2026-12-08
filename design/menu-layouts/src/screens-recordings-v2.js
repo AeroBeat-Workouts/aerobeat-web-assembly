@@ -6,7 +6,7 @@ import { TEXT_MIN, BODY, H3, TARGET_MIN, TARGET_GAP, onTokens } from './tokens.j
 import { homeV2State } from './screens-home-v2.js';
 import { demoAction } from './demo-picker.js';
 import { SIZE, BODY_TOP, BAND, COLUMNS, narrowColumn, fit, panel, plate, btn, redrawAll, subPageStrip,
-  heading, prose, listRow, attach, rowCentre, fmtTime, divider , twoLineBaselines } from './v2-panels.js';
+  heading, prose, listRow, attach, rowCentre, listCentre, listBottom, fmtTime, divider , twoLineBaselines } from './v2-panels.js';
 
 const ROUTE = 'home-v2-recordings';
 narrowFramedScreens.add(ROUTE);
@@ -72,9 +72,9 @@ function slotsPanel(ctx, x, w, views) {
   const { kit, menu } = ctx, s = recordingsV2State, inner = w - SIZE.inner * 2;
   const owner = panel(kit, 'rec-slots', x, BODY_TOP, w, H, (g, W) => {
     heading(g, W, 'Recordings');
-    prose(g, `${used()} of 3 slots used`, SIZE.inner, rowCentre(0, 3) - 8, W - SIZE.inner * 2, { limit: 1 });
+    prose(g, `${used()} of 3 slots used`, SIZE.inner, listBottom(0, 3) + TARGET_GAP + TEXT_MIN, W - SIZE.inner * 2, { limit: 1 });
   });
-  const rows = s.slots.map((_, i) => listRow(kit, `rec-slot-${i}`, x, rowCentre(BODY_TOP, i), inner, {
+  const rows = s.slots.map((_, i) => listRow(kit, `rec-slot-${i}`, x, listCentre(BODY_TOP, i), inner, {
     title: () => s.slots[i]?.title ?? `Slot ${i + 1} · Empty`,
     detail: () => s.slots[i] ? `${s.slots[i].date} · ${s.slots[i].mode} · ${fmtTime(s.slots[i].sec)}` : 'Ready to record',
     selected: () => s.selected === i }, () => { Object.assign(s, { selected: i, confirm: false, playing: false, t: 0 }); refresh(menu, views); }));
@@ -120,11 +120,13 @@ function managePanel(ctx, x, w, views) {
     heading(g, W, 'Slots');
     prose(g, 'You keep three recordings. When all three are full, the oldest is replaced only after a new one finishes saving.', SIZE.inner, 104, W - SIZE.inner * 2, { limit: 6 });
   });
-  const del = attach(menu, btn(kit, 'rec-delete', x, rowCentre(BODY_TOP, 3), inner, TARGET_MIN, 'Delete', () => { s.confirm = true; refresh(menu, views); }),
+  // The panel's actions sit on its inner bottom, level with Watch recording (critic r1 193: Delete floated mid-panel).
+  const bottomY = BODY_TOP + H - SIZE.inner - TARGET_MIN / 2;
+  const del = attach(menu, btn(kit, 'rec-delete', x, bottomY, inner, TARGET_MIN, 'Delete', () => { s.confirm = true; refresh(menu, views); }),
     { hidden: () => !current() || s.confirm });
-  const cancel = attach(menu, btn(kit, 'rec-delete-cancel', x, rowCentre(BODY_TOP, 2), inner, TARGET_MIN, 'Keep it', () => { s.confirm = false; refresh(menu, views); }),
+  const cancel = attach(menu, btn(kit, 'rec-delete-cancel', x, bottomY - TARGET_MIN - TARGET_GAP, inner, TARGET_MIN, 'Keep it', () => { s.confirm = false; refresh(menu, views); }),
     { hidden: () => !s.confirm });
-  const yes = attach(menu, btn(kit, 'rec-delete-confirm', x, rowCentre(BODY_TOP, 3), inner, TARGET_MIN, 'Delete recording', () => {
+  const yes = attach(menu, btn(kit, 'rec-delete-confirm', x, bottomY, inner, TARGET_MIN, 'Delete recording', () => {
     s.slots[s.selected] = null; Object.assign(s, { confirm: false, playing: false, t: 0 }); refresh(menu, views);
   }, { primary: true }), { hidden: () => !s.confirm });
   views.manage = [owner, del, cancel, yes];
@@ -155,11 +157,18 @@ function infoPanel(ctx, x, w, views) {
     fit(g, r.views, SIZE.inner, 186, TEXT_MIN, W - SIZE.inner * 2, { weight: 400, color: palette.mutedText });
     fit(g, `Form score ${r.score}`, SIZE.inner, 232, BODY, W - SIZE.inner * 2, { color: palette.highlight });
   });
-  const library = btn(kit, 'rec-to-library', x, rowCentre(BODY_TOP, 3), inner, TARGET_MIN, 'All saved', () => {
+  const library = btn(kit, 'rec-to-library', x, BODY_TOP + H - SIZE.inner - TARGET_MIN / 2, inner, TARGET_MIN, 'All saved', () => {
     Object.assign(s, { tab: 'library', playing: false }); nav.refresh();
   }, { icon: 'library' });
   views.info = [owner, library];
   return views.info;
+}
+const textW = (g, v, size) => { g.save(); g.font = `700 ${size}px sans-serif`; const w = g.measureText(v).width; g.restore(); return w; };
+/** Player rows from the panel's inner bottom up: transport (TARGET_MIN), TARGET_GAP, scrub line (24), TARGET_GAP;
+ * the stage fills what is left under the heading. Panel-local y. */
+function scrubLayout(panelH) {
+  const transportY = panelH - SIZE.inner - TARGET_MIN / 2, scrubY = transportY - TARGET_MIN / 2 - TARGET_GAP - 12;
+  return { transportY, scrubY, stageH: Math.max(120, scrubY - 12 - TARGET_GAP - 108) };
 }
 function watchPanel(ctx, x, w, views) {
   const { kit, menu } = ctx, s = recordingsV2State, inner = w - SIZE.inner * 2;
@@ -167,16 +176,19 @@ function watchPanel(ctx, x, w, views) {
     const r = current();
     if (!r) { heading(g, W, 'Nothing to play', 'Choose a recording in Saved'); return; }
     heading(g, W, r.title, 'You (white) with your best run as a ghost (gold)');
-    stage(g, SIZE.inner, 108, W - SIZE.inner * 2, 196, s.t * 1.7);
-    const track = W - SIZE.inner * 2, k = r.sec ? s.t / r.sec : 0;
-    fit(g, fmtTime(s.t), SIZE.inner, 334, TEXT_MIN, 120);
-    fit(g, fmtTime(r.sec), W - SIZE.inner, 334, TEXT_MIN, 120, { align: 'right' });
-    rr(g, SIZE.inner, 344, track, 12, 6); g.fillStyle = palette.progressTrack; g.fill();
-    rr(g, SIZE.inner, 344, Math.max(12, track * k), 12, 6); g.fillStyle = palette.highlight; g.fill();
-    for (const [at] of r.moments) { g.beginPath(); g.arc(SIZE.inner + track * at / r.sec, 350, 7, 0, Math.PI * 2); g.fillStyle = palette.text; g.fill(); }
-    g.beginPath(); g.arc(SIZE.inner + track * k, 350, 11, 0, Math.PI * 2); g.fillStyle = palette.highlight; g.fill();
+    const L = scrubLayout(H);
+    stage(g, SIZE.inner, 108, W - SIZE.inner * 2, L.stageH, s.t * 1.7);
+    // Scrub row (critic r1 194): times on the left/right of their own line, the bar under them, then a clear
+    // TARGET_GAP before the transport row.
+    const timeW = textW(g, '00:00', TEXT_MIN) + 16, track = W - SIZE.inner * 2 - timeW * 2, k = r.sec ? s.t / r.sec : 0, x0 = SIZE.inner + timeW, cy = L.scrubY;
+    fit(g, fmtTime(s.t), SIZE.inner, cy + TEXT_MIN * 0.36, TEXT_MIN, timeW - 8);
+    fit(g, fmtTime(r.sec), W - SIZE.inner, cy + TEXT_MIN * 0.36, TEXT_MIN, timeW - 8, { align: 'right' });
+    rr(g, x0, cy - 6, track, 12, 6); g.fillStyle = palette.progressTrack; g.fill();
+    rr(g, x0, cy - 6, Math.max(12, track * k), 12, 6); g.fillStyle = palette.highlight; g.fill();
+    for (const [at] of r.moments) { g.beginPath(); g.arc(x0 + track * at / r.sec, cy, 7, 0, Math.PI * 2); g.fillStyle = palette.text; g.fill(); }
+    g.beginPath(); g.arc(x0 + track * k, cy, 11, 0, Math.PI * 2); g.fillStyle = palette.highlight; g.fill();
   });
-  const y = rowCentre(BODY_TOP, 3) + 6, step = 200 + TARGET_GAP, none = () => !current();
+  const y = BODY_TOP + scrubLayout(H).transportY, step = 200 + TARGET_GAP, none = () => !current();
   const seek = d => { const r = current(); s.t = Math.max(0, Math.min(r.sec, s.t + d)); redrawAll(menu, views.watch); };
   const back10 = attach(menu, btn(kit, 'rec-rewind', x - step, y, 200, TARGET_MIN, '10 s', () => seek(-10), { icon: 'rewind', size: TEXT_MIN }), { disabled: none });
   const toggle = attach(menu, btn(kit, 'rec-play', x, y, 200, TARGET_MIN, 'Play', () => {
@@ -191,9 +203,9 @@ function momentsPanel(ctx, x, w, views) {
   const { kit, menu } = ctx, s = recordingsV2State, inner = w - SIZE.inner * 2;
   const owner = panel(kit, 'rec-moments', x, BODY_TOP, w, H, (g, W) => {
     heading(g, W, 'Moments');
-    if (current()) prose(g, 'Tap a moment to jump there', SIZE.inner, rowCentre(0, 3) - 8, W - SIZE.inner * 2, { limit: 1 });
+    if (current()) prose(g, 'Tap a moment to jump there', SIZE.inner, listBottom(0, 3) + TARGET_GAP + TEXT_MIN, W - SIZE.inner * 2, { limit: 1 });
   });
-  const rows = [0, 1, 2].map(i => listRow(kit, `rec-moment-${i}`, x, rowCentre(BODY_TOP, i), inner, {
+  const rows = [0, 1, 2].map(i => listRow(kit, `rec-moment-${i}`, x, listCentre(BODY_TOP, i), inner, {
     title: () => current() ? fmtTime(current().moments[i][0]) : '', detail: () => current()?.moments[i][1] ?? '',
     selected: () => Boolean(current()) && Math.abs(s.t - current().moments[i][0]) < 1, hidden: () => !current() },
   () => { s.t = current().moments[i][0]; refresh(menu, views); }));

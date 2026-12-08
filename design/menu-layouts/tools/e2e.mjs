@@ -13,6 +13,7 @@ import { installLegibilityHooks, lint, lintClean, lintSummary, frame, frameClean
 import { crawl as styleCrawl, auditClean, auditSummary, meshWalk, meshClean, meshSummary, WALK } from './style-audit.mjs';
 import { installOverlapHooks, overlap, overlapClean, overlapSummary } from './overlap.mjs';
 import { layoutFacts, panelViolations, resizeReflow, scrollLists } from './layout-rules.mjs';
+import { webcamHoldProbe, webcamHoldOk, repeatHoldProbe, xrPressProbe, xrPressOk, aimController } from './input-timing.mjs';
 import { readFileSync } from 'node:fs';
 
 import { mkdirSync } from 'node:fs';
@@ -382,8 +383,9 @@ async function countryContained(p) {
     return { ok: out.length === 0, keys: parts.filter(i => /^key-/.test(i.key)).length, parts: parts.length, panel: [panel.x, panel.y, panel.w, panel.h], out: out.slice(0, 6) };
   });
 }
-/** Rule 16: the bottom nav lists all seven sections with no More menu where they fit (wide flat and VR). */
-const NAV_SEVEN = ['home', 'search', 'library', 'settings', 'create', 'recordings', 'lobby'];
+/** Rule 16: the bottom nav lists all seven sections with no More menu where they fit (wide flat and VR), in
+ * Derrick's binding 08:17 order (kit NAV_ITEMS): Home, Search, Library, Lobby, Create, Recordings, Settings. */
+const NAV_SEVEN = ['home', 'search', 'library', 'lobby', 'create', 'recordings', 'settings'];
 async function navItemKeys(p = page) {
   return p.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && /^v2-nav-(?!bg$)/.test(i.key)).sort((a, b) => a.x - b.x).map(i => i.key.slice(7)));
 }
@@ -396,6 +398,8 @@ async function openNavSection(key) {
   await click('v2-nav-more'); await settle();
   return click(`v2-more-${key}`);
 }
+/** As step(): Settings via the bottom nav, then expect `expect`. */
+async function stepSettings(expect) { await openNavSection('settings'); await settle(); const s = await screen(); ok(s === expect, `nav settings → ${expect}${s === expect ? '' : ` (got ${s})`}`); if (s === expect) await checkText(); }
 async function stepNav(key, expect) { await openNavSection(key); await settle(); const s = await screen(); ok(s === expect, `nav ${key} → ${expect}${s === expect ? '' : ` (got ${s})`}`); if (s === expect) await checkText(); }
 /** Records whether Next is live while the framing step reports the upper body in view
  * (the existing 1.6s auto-advance can leave before a settled check would run). */
@@ -1776,6 +1780,9 @@ async function checkpoint() {
 }
 async function change(name) { await click(name); await checkpoint(); }
 async function checkpointNoBars() { await settle(); await checkText(); await checkLegibility(); }
+/** Settings from the bottom nav: its own nav item (desktop/VR), else More where a phone's kit overflow holds it.
+ * Declared beside checkpoint(): both live in the Home v2 block scope. */
+async function navSettings() { await openNavSection('settings'); await checkpoint(); }
 async function hoverTooltip(key, expected, panelKey) {
   const before = (await part(panelKey))?.text;
   const point = await page.evaluate(key => {
@@ -1874,10 +1881,12 @@ async function checkInnerPadding(panelKey, contentKeys) {
     `${panelKey} actual coloured-inner background to rendered content has24px minimum padding: ${JSON.stringify(measured)}`);
 }
 async function checkFrozenRowArrows(narrow = false, two = false) {
-  for (let row = 0; row < (two ? 2 : 3); row++) for (const [direction, x] of [['prev', narrow ? 548 : 468], ['next', narrow ? 1052 : 1132]]) {
+  // R2: arrows 48 inside the live Workouts panel edges (the kit column slot sets its width; 468/1132 on a 760 panel).
+  for (let row = 0; row < (two ? 2 : 3); row++) for (const direction of ['prev', 'next']) {
     const panel = await surface('v2-workouts'), shift = panel ? panel.y - panel.h / 2 - 198 : 0;
+    const x = panel ? panel.x + (direction === 'prev' ? -1 : 1) * (panel.w / 2 - 48) : NaN;
     const a = await surface(`v2-row-${direction}-${row}`), y = shift + (two ? 355 + row * 290 : 330 + row * 210);
-    ok(!!a && a.x === x && a.y === y, `R2 ${narrow ? 'narrow' : 'wide'} ${direction} row${row} position stays ${x}/${y}; enlarge the panel, not the buttons`);
+    ok(!!a && Math.abs(a.x - x) < 0.01 && a.y === y, `R2 ${narrow ? 'narrow' : 'wide'} ${direction} row${row} position stays 48 inside the panel edge (${x}/${y}); enlarge the panel, not the buttons`);
   }
 }
 async function checkModeAction(input) {
@@ -2143,29 +2152,14 @@ async function checkSelectionInputs() {
       `a resting mouse hovers but never arms or selects (no hold for mouse): ${JSON.stringify(rest)}`);
   }
   await setupV2();
-  const hold = await page.evaluate(async () => {
-    const ml = window.__ml, hands = ml.menu.hands, it = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-utility-sound');
-    const r = it && hands.targetsOnScreen()[it.id];
-    if (!r) return null;
-    const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2, start = performance.now(), samples = [];
-    hands.setWrists([{ x: x - 24, y }, { x: x + 24, y }]);
-    let at200 = null;
-    await new Promise(done => {
-      const f = () => {
-        const dt = performance.now() - start;
-        if (it.alive && !it.removing) samples.push({ dt, fill: it.holdProgress ?? 0, scale: it.inner.getLocalScale().x });
-        if (at200 === null && dt >= 200) at200 = window.__screen;
-        if (window.__screen !== 'home-v2' || dt > 3000) done(); else requestAnimationFrame(f);
-      };
-      requestAnimationFrame(f);
-    });
-    const selectedAt = performance.now() - start;
-    hands.setWrists(null);
-    return { at200, selectedAt, screen: window.__screen, maxFill: Math.max(...samples.map(s => s.fill)),
-      partial: samples.some(s => s.fill > 0.05 && s.fill < 0.95), bump: Math.max(...samples.map(s => s.scale)), tracking: hands.tracking };
-  });
-  ok(Boolean(hold) && hold.at200 === 'home-v2' && hold.partial && hold.maxFill > 0.8 && hold.bump > 1.03 && hold.screen === 'home-v2-audio' && hold.selectedAt >= 450 && !hold.tracking,
-    `simulated webcam wrists need the hold: fill stroke progresses, bump before the click, then select after ~HOLD_MS: ${JSON.stringify(hold)}`);
+  // Input decision, not render latency (tools/input-timing.mjs): onSelect timing plus the rAF-sampled bump.
+  const hold = await page.evaluate(webcamHoldProbe, 'v2-utility-sound');
+  ok(webcamHoldOk(hold), `simulated webcam wrists need the hold: not selected at 200 ms, fill stroke progresses, bump >= 1.03 (rAF-sampled across the hold), then onSelect after ~HOLD_MS: ${JSON.stringify(hold)}`);
+  // A second hold on the same persistent top-bar button (same page, back on Home) arms and selects again
+  // (src/menu/hands.js: wrists dropping out release the consumed hold).
+  await setupV2();
+  const repeat = await repeatHoldProbe(page, 'v2-utility-sound');
+  ok(webcamHoldOk(repeat.first) && webcamHoldOk(repeat.second), `same-page repeat webcam hold on the persistent Sound button arms and selects both times: ${JSON.stringify(repeat)}`);
   await checkpoint();
 }
 await checkSelectionInputs();
@@ -2297,7 +2291,7 @@ async function checkUtilities() {
   ok(await page.evaluate(() => !!document.fullscreenElement), 'webcam single mode action enters actual browser Fullscreen');
   await click('v2-utility-mode');
   await page.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 });
-  await hoverTooltip('v2-utility-calibrate', 'Recalibrate', 'v2-header-bg');
+  await hoverTooltip('v2-utility-calibrate', 'Calibrate', 'v2-header-bg'); // Derrick 08:17 tooltip names (kit header)
   await watchCalibrationLock();
   await step('v2-utility-calibrate', 'home-v2-calibration'); await checkpoint();
   await checkSettingsUtility('home-v2-calibration', 'Recalibrate');
@@ -2365,7 +2359,7 @@ async function checkMultiplayer() {
       const now = new Date(); window.__ml.state.birthday = { y: now.getFullYear() - years, m: now.getMonth(), d: now.getDate() };
       window.__ml.multiplayerState.preferences = {}; window.__ml.multiplayerState.initializedBand = null;
     }, years);
-    await change('v2-nav-settings'); await step('v2-settings-multiplayer', 'settings-multiplayer'); await checkpoint();
+    await navSettings(); await step('v2-settings-multiplayer', 'settings-multiplayer'); await checkpoint();
     await checkAccountPanelPadding();
     const initial = await draft();
     ok(keys.every(key => initial[key] === expected), `${band} starts with four independent ${expected ? 'ON' : 'OFF'} preferences`);
@@ -2399,13 +2393,13 @@ async function checkMultiplayer() {
   for (const years of [null, 10]) {
     await setupV2();
     await page.evaluate(years => { const t = new Date(); window.__ml.state.birthday = years === null ? null : { y: t.getFullYear() - years, m: t.getMonth(), d: t.getDate() }; }, years);
-    await change('v2-nav-settings'); await step('v2-settings-multiplayer', 'settings-multiplayer');
+    await navSettings(); await step('v2-settings-multiplayer', 'settings-multiplayer');
     ok(await part('multiplayer-presence') === null && await part('multiplayer-save') === null && !!await part('multiplayer-age'), `${years === null ? 'unknown age' : 'under13'} cannot access multiplayer toggles or save`);
     await backToHome();
   }
 }
 async function checkSafetyAndData() {
-  await setupV2(); await change('v2-nav-settings');
+  await setupV2(); await navSettings();
   await step('v2-settings-safety', 'settings-safety'); await checkpoint();
   const before = (await part('safety-mute'))?.label;
   await change('safety-mute'); ok((await part('safety-mute'))?.label !== before, 'native Mute changes the selected athlete only');
@@ -2418,7 +2412,7 @@ async function checkSafetyAndData() {
   ok((await part('safety-confirm-body'))?.text.includes('Harassment'), 'Report confirmation retains the selected reason');
   await step('safety-confirm-yes', 'settings-safety');
   ok(await page.evaluate(() => window.__ml.multiplayerState.reports.some(r => r.reason === 'Harassment')) && (await part('safety-history'))?.text.some(t => t.includes('could not be sent')), 'review-local report retains the reason and honestly reports it was not sent');
-  await change('v2-nav-settings'); await step('v2-settings-data', 'settings-data');
+  await navSettings(); await step('v2-settings-data', 'settings-data');
   await step('data-download', 'account-data-download');
   ok((await part('account-rights-explanation'))?.text.some(t => t.includes('Account download is unavailable')), 'Download my data honestly reports the unavailable account archive');
   await step('account-rights-done', 'settings-data'); await step('data-delete', 'account-data-delete');
@@ -2439,7 +2433,7 @@ async function checkMoreLegal() {
       const now = new Date(); window.__ml.state.birthday = years === null ? null
         : { y: now.getFullYear() - years, m: now.getMonth(), d: now.getDate() };
     }, years);
-    await change('v2-nav-settings');
+    await navSettings();
     ok((await part('v2-settings-data'))?.text.includes('More'), `${label} has the shared Settings More entry`);
     await step('v2-settings-data', 'settings-data'); await checkpoint();
     await checkAccountPanelPadding();
@@ -2592,12 +2586,13 @@ async function checkPalette() {
     // Analytic worst cases: pure white and pure black cover under the scrim.
     const over = base => base.map((v, i) => v * (1 - sc.alpha) + fill[i] * sc.alpha);
     const worst = { white: cr(ink, over([255, 255, 255])), black: cr(ink, over([0, 0, 0])) };
-    // Actual rendered backing pixels in each visible card's title band (left margin, no glyphs).
+    // Actual rendered backing pixels behind each visible card's title: the bottom name strip (Derrick Dec 8 item 3:
+    // bright artwork above, a dark strip only behind the playlist name), left margin with no glyphs.
     const cards = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && /^v2-card-\d+-\d+$/.test(i.key) && i.canvas);
     let min = Infinity, lumMin = 1, lumMax = 0;
     for (const i of cards) {
-      const c = i.canvas, s = c.width / i.w, H = i.h, strip = Math.max(28, H / 5), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-      for (let y = Math.floor((H - strip - 34) * s); y < Math.floor((H - strip - 4) * s); y++) for (let x = Math.floor(3 * s); x < Math.floor(9 * s); x++) {
+      const c = i.canvas, s = c.width / i.w, H = i.h, strip = Math.max(44, window.__ml.kit.metrics.TEXT_MIN * 2 + 8), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      for (let y = Math.floor((H - strip + 4) * s); y < Math.floor((H - 4) * s); y++) for (let x = Math.floor(3 * s); x < Math.floor(9 * s); x++) {
         const k = (y * c.width + x) * 4; if (d[k + 3] < 250) continue;
         const px = [d[k], d[k + 1], d[k + 2]], l = L(px); lumMin = Math.min(lumMin, l); lumMax = Math.max(lumMax, l); min = Math.min(min, cr(ink, px));
       }
@@ -2607,7 +2602,7 @@ async function checkPalette() {
   const lightCover = await coverContrast();
   ok(lightCover.cards >= 6 && lightCover.min >= 4.5 && lightCover.worst.white >= 4.5 && lightCover.worst.black >= 4.5 && L_isDark(lightCover.cover.fill),
     `Light keeps the dark translucent cover-title scrim; actual title backing contrast >= 4.5 on bright and dark covers: ${JSON.stringify({ min: lightCover.min, worst: lightCover.worst, lum: [lightCover.lumMin, lightCover.lumMax], cards: lightCover.cards })}`);
-  for (const route of ['v2-nav-search', 'v2-nav-settings']) { await change(route); await checkpoint(); }
+  await change('v2-nav-search'); await checkpoint(); await navSettings();
   await step('v2-nav-home', 'home-v2');
   await demoAction('palette-dark'); await checkpoint();
   const back = await sample();
@@ -2806,7 +2801,7 @@ const themeRows = () => page.evaluate(() => [...window.__ml.kit.items].filter(i 
 async function themeSetup() {
   await setupV2({}, 'premium');
   await page.evaluate(() => { const ml = window.__ml; ml.state.admin = false; if (ml.palette.name !== 'dark') ml.applyPalette('dark'); ml.state.theme = 'frutiger-aqua'; Object.assign(ml.themeV2State, { selected: 'frutiger-aqua', offset: 0, narrowTab: 'list' }); });
-  await change('v2-nav-settings');
+  await navSettings();
   ok(!!await part('v2-settings-theme') && (await part('v2-settings-theme'))?.text.includes('Theme'), 'Settings grid has a native Theme entry');
   await step('v2-settings-theme', 'home-v2-theme'); await checkpoint();
 }
@@ -2815,7 +2810,7 @@ async function checkThemeFree() {
   for (const account of ['guest', 'free']) {
     await setupV2({}, account);
     await page.evaluate(() => { const ml = window.__ml; ml.state.admin = false; ml.state.theme = 'frutiger-aqua'; Object.assign(ml.themeV2State, { selected: 'frutiger-aqua', offset: 0, narrowTab: 'list' }); });
-    await change('v2-nav-settings'); await step('v2-settings-theme', 'home-v2-theme'); await checkpoint();
+    await navSettings(); await step('v2-settings-theme', 'home-v2-theme'); await checkpoint();
     const locked = () => page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.locked).map(i => i.key));
     ok((await themeRows()).every(r => r.interactive || !r.shown) && !(await locked()).length, `${account} Theme: every row is viewable with no lock while the current theme is selected`);
     await change('theme-row-winter-holidays');
@@ -2888,7 +2883,7 @@ async function checkThemeSelector() {
 }
 async function checkThemeSelectorNarrow() {
   await page.evaluate(() => { window.__ml.state.theme = 'frutiger-aqua'; });
-  await change('v2-nav-settings');
+  await navSettings();
   await step('v2-settings-theme', 'home-v2-theme'); await checkpoint();
   const panels = ['theme-list', 'theme-preview'];
   const live = () => page.evaluate(keys => keys.filter(key => [...window.__ml.kit.items].some(i => i.alive && !i.removing && !i.hidden && i.key === key)), panels);
@@ -3110,16 +3105,17 @@ for (let row = 0; row < 3; row++) {
   ok(!!title && !!first && title.ink.some(t => t.align === 'left' && Math.abs(title.x - title.w / 2 + t.x - (first.x - first.w / 2)) <= 1), `row ${row} title aligns with its first card left edge`);
   for (const direction of ['prev', 'next']) await circularArrow(`v2-row-${direction}-${row}`);
   await edgeClick(`v2-row-prev-${row}`, v2);
-  // VR legibility (Derrick 00:40): two larger cards per wide row, 25px+ from cards and arrows.
-  ok(before.length === 2, `row ${row} draws two legible cards`);
+  // Derrick Dec 8 item 2: the live column count (from the panel width) of legible cards per wide row.
+  const columns = await page.evaluate(() => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-workouts')?.columns);
+  ok(before.length === columns && columns >= 2, `row ${row} draws its ${columns} live-column legible cards`);
   const viewport = [{ x: 531.5, y: 270 + row * 210, w: 537, h: 120 }];
   await smoothChange(`v2-row-next-${row}`, [`v2-card-${row}-`], before[1], 'x', -1, viewport);
   ok(JSON.stringify(await cards(row)) !== JSON.stringify(before), `row ${row} Next changes visible absolute card indices`);
   await checkArrowClearance(row);
   await smoothChange(`v2-row-prev-${row}`, [`v2-card-${row}-`], before[1], 'x', 1, viewport);
   ok(JSON.stringify(await cards(row)) === JSON.stringify(before), `row ${row} Previous restores its original cards`);
-  // Arrows disable while a row tween runs, so read the committed offset (8 cards, 2 visible: limit 6), not the arrow.
-  const atLimit = async dir => { await settle(); const o = await page.evaluate(row => window.__ml.homeV2State.rowOffsets[row], row); return dir === 'next' ? o >= 6 : o <= 0; };
+  // Arrows disable while a row tween runs, so read the committed offset (max(8, 2·columns) cards: limit total - columns).
+  const atLimit = async dir => { await settle(); const o = await page.evaluate(row => window.__ml.homeV2State.rowOffsets[row], row); return dir === 'next' ? o >= Math.max(8, columns * 2) - columns : o <= 0; };
   for (let n = 0; n < 8 && !(await atLimit('next')); n++) await change(`v2-row-next-${row}`);
   await edgeClick(`v2-row-next-${row}`, v2);
   for (let n = 0; n < 8 && !(await atLimit('prev')); n++) await change(`v2-row-prev-${row}`);
@@ -3275,21 +3271,21 @@ for (const panel of ['search', 'library', 'lobby', 'settings']) {
   if (panel === 'settings') {
     await step('v2-settings-weekly', 'weekly-goal'); await change('weekly-goal-4'); await step('weekly-goal-save', 'home-v2');
     ok((await v2()).panel === 'settings' && await page.evaluate(() => window.__ml.weeklyGoalState.days === 4), 'Settings goal Save commits and returns to Settings');
-    await step('v2-settings-weekly', 'weekly-goal'); await change('weekly-goal-7'); await step('v2-nav-settings', 'home-v2');
+    await step('v2-settings-weekly', 'weekly-goal'); await change('weekly-goal-7'); await stepSettings('home-v2');
     ok((await v2()).panel === 'settings' && await page.evaluate(() => window.__ml.weeklyGoalState.days === 4), 'shared Settings cancels the unsaved goal and restores Settings origin');
     await step('v2-settings-camera', 'setup-webcam');
     ok((await part('allow-camera'))?.interactive, 'Settings camera retains permission before framing');
     ok(await part('ob-tracker') === null && await part('ob-next') === null && Boolean(await part('v2-nav-settings')), 'Settings camera re-entry keeps the Home shared bars, not the first-run tracker');
     await step('allow-camera', 'setup-webcam');
     ok(!(await part('camera-framing-help')) && !/Upper body only|nose\/head/.test(await liveText()), 'Home v2 Settings camera: no framing help text or Upper body subtext (Derrick 17:13)');
-    await step('v2-nav-settings', 'home-v2');
+    await stepSettings('home-v2');
     ok((await v2()).panel === 'settings', 'shared Settings returns from camera framing without bypassing its permission guard');
   }
   await backToHome();
 }
 await change('v2-nav-home');
 ok((await v2()).panel === 'home', 'native Home navigation selects Home');
-await change('v2-nav-settings');
+await navSettings();
 await step('v2-settings-weekly', 'weekly-goal');
 const committedDays = await page.evaluate(() => window.__ml.weeklyGoalState.days);
 await change('weekly-goal-5');
@@ -3298,12 +3294,85 @@ ok(await page.evaluate(days => window.__ml.weeklyGoalState.days === days, commit
 await step('weekly-goal-save', 'home-v2');
 ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 5), 'native Save commits the shared five-day goal');
 ok((await v2()).panel === 'settings', 'weekly Save restores Settings rather than statistics');
-await step('v2-settings-weekly', 'weekly-goal'); await change('weekly-goal-2'); await step('v2-nav-settings', 'home-v2');
+await step('v2-settings-weekly', 'weekly-goal'); await change('weekly-goal-2'); await stepSettings('home-v2');
 ok((await v2()).panel === 'settings' && await page.evaluate(() => window.__ml.weeklyGoalState.days === 5), 'shared Settings cancels an unsaved weekly change without committing it');
 await change('v2-nav-home');
 // Hover is genuine input; the same shared tooltip serves Points and Search.
 ok((await part('v2-points'))?.text.includes('12K'), 'compact points retain12K before hover');
 await hoverTooltip('v2-points', '12,345 points', 'v2-stats');
+// Derrick Dec 8 item 3: each tile's strip shows the playlist NAME only (no creator icon/name) over bright artwork.
+{
+  const tiles = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && !i.disabled && /^v2-card-\d+-\d+$/.test(i.key)).map(i => {
+    const c = i.canvas, d = c.getContext('2d').getImageData(0, 0, c.width, Math.floor(c.height * 0.45)).data, s = c.width / i.w;
+    const lum = []; // relative luminance of the artwork band above the strip, left of the progress badge
+    for (let y = 4 * s; y < c.height * 0.45; y += 3) for (let x = 6 * s; x < c.width - 50 * s; x += 3) { const k = (Math.floor(y) * c.width + Math.floor(x)) * 4; lum.push((0.2126 * d[k] + 0.7152 * d[k + 1] + 0.0722 * d[k + 2]) / 255); }
+    const ink = window.__mlDrawnInk.get(c) || [];
+    return { key: i.key, name: i.playlist?.name, owner: i.playlist?.owner, aspect: i.w / i.h, text: ink.map(r => r.text),
+      strip: ink.every(r => r.top / s >= i.h - Math.max(44, window.__ml.kit.metrics.TEXT_MIN * 2 + 8) - 0.5), bright: lum.reduce((a, b) => a + b, 0) / lum.length };
+  }));
+  ok(tiles.length >= 6 && tiles.every(t => t.text.length === 1 && t.text[0].replace(/…$/, '') && t.name.startsWith(t.text[0].replace(/…$/, '')) && !t.text.includes(t.owner) && t.strip),
+    `every Home tile's bottom strip shows only its playlist name (no creator icon or name): ${JSON.stringify(tiles.slice(0, 4).map(t => [t.key, t.text, t.owner]))}`);
+  ok(tiles.every(t => t.aspect <= 1.75 && t.bright > 0.2), `Home tiles are squarer (w/h <= 1.75) with undimmed artwork above the strip: ${JSON.stringify(tiles.map(t => [t.key, +t.aspect.toFixed(2), +t.bright.toFixed(2)]).slice(0, 6))}`);
+}
+// Derrick Dec 8 item 8: genuine pointer hover over a tile shows the playlist card (name, count and total length, song rows
+// with lengths, '# more songs' when long) in the kit tooltip colours, wholly inside the visible frame; leave hides it.
+async function checkPlaylistHover(label, key) {
+  const point = await projected(key);
+  ok(!!point, `${label}: hover tile ${key} is projected`);
+  if (!point) return;
+  await page.mouse.move(point.x, point.y);
+  await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'v2-playlist-card' && !i.hidden
+    && i.mats.length && i.mats.every(m => (m.getParameter('uAlpha')?.data ?? 0) > 0.9)), null, { timeout: 3000 }).catch(() => {});
+  const r = await page.evaluate(key => {
+    const ml = window.__ml, it = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-playlist-card');
+    const src = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === key), p = src?.playlist;
+    if (!it || !p) return null;
+    const cam = ml.menu.context.camera.camera, half = Math.tan(cam.fov * Math.PI / 360) / ml.menu.context.pxAt(1), k = innerHeight / 2 / half;
+    const sx = v => innerWidth / 2 + (v - 800) * k, sy = v => innerHeight / 2 + (v - 500) * k;
+    const rect = { l: sx(it.x - it.w / 2), r: sx(it.x + it.w / 2), t: sy(it.y - it.h / 2), b: sy(it.y + it.h / 2) };
+    const tile = { l: sx(src.x - src.w / 2), r: sx(src.x + src.w / 2), t: sy(src.y - src.h / 2), b: sy(src.y + src.h / 2) };
+    const total = p.songs.reduce((a, s) => a + s.sec, 0);
+    return { hidden: it.hidden, target: Boolean(it.target), text: window.__mlDrawnText.get(it.canvas) || [], fills: window.__mlDrawnFills.get(it.canvas) || [],
+      tipFill: ml.palette.tooltipFill.replace(/\s/g, '').toLowerCase(), name: p.name, songs: p.songs.map(s => [s.title, s.length]),
+      length: `${p.songs.length} songs · ${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`, rect, tile, W: innerWidth, H: innerHeight };
+  }, key);
+  const shown = r && r.text.filter(t => r.songs.some(([title]) => title.startsWith(t.replace(/…$/, '')) && t.length > 1));
+  const more = r?.text.find(t => / more songs$/.test(t));
+  ok(!!r && !r.hidden && !r.target && r.text[0] === r.name && r.text[1] === r.length && r.fills.includes(r.tipFill)
+    && shown.length >= 2 && r.songs.slice(0, shown.length).every(([, len]) => r.text.includes(len))
+    && (r.songs.length > shown.length ? more === `${r.songs.length - shown.length} more songs` : !more),
+  `${label}: hover card shows name, songs + total length, song rows with lengths${r?.songs.length > (shown?.length ?? 0) ? ' and the # more songs row' : ''}: ${JSON.stringify(r && { text: r.text, length: r.length })}`);
+  ok(!!r && r.rect.l >= -0.5 && r.rect.t >= -0.5 && r.rect.r <= r.W + 0.5 && r.rect.b <= r.H + 0.5
+    && (r.rect.l >= r.tile.r - 0.5 || r.rect.r <= r.tile.l + 0.5 || r.rect.t >= r.tile.b - 0.5 || r.rect.b <= r.tile.t + 0.5),
+  `${label}: hover card stays inside the visible frame beside the hovered tile: ${JSON.stringify(r && { card: r.rect, tile: r.tile, W: r.W, H: r.H })}`);
+  await page.mouse.move(-10, -10); await settle();
+  ok((await part('v2-playlist-card'))?.hidden === true, `${label}: hover card hides after native pointer leave`);
+}
+await checkPlaylistHover('1600x1000', 'v2-card-1-1');
+// Derrick Dec 8 item 2: a wider window shows MORE playlists per row (live resize, no navigation), not bigger margins.
+{
+  const columnsAt = async ([width, height]) => {
+    await page.setViewportSize({ width, height }); await page.waitForTimeout(700); await settle();
+    return page.evaluate(() => {
+      const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+      const w = live.find(i => i.key === 'v2-workouts'), s = live.find(i => i.key === 'v2-stats'), c = live.find(i => i.key === 'v2-community');
+      const l = window.__ml.kit.layout;
+      // Face-to-face gaps between the three panels (kit columns: layout.columnGutter = the bars' visible gap plus both rims).
+      return { columns: w?.columns, visible: live.filter(i => /^v2-card-0-/.test(i.key) && !i.disabled).length, workoutsW: w?.w,
+        gaps: s && w && c ? [w.x - w.w / 2 - (s.x + s.w / 2), c.x - c.w / 2 - (w.x + w.w / 2)].map(v => +v.toFixed(2)) : null, gutter: l.columnGutter,
+        margin: s && c ? +((l.width - (c.x + c.w / 2 - (s.x - s.w / 2))) / 2).toFixed(2) : null, inset: l.inset };
+    });
+  };
+  const sizes = [[1280, 800], [1600, 1000], [1920, 1080], [2560, 1080]], seen = [];
+  for (const vp of sizes) { seen.push({ vp: vp.join('x'), ...await columnsAt(vp) }); await rebaseSharedBars();
+    if (vp[0] !== 1600) await checkPlaylistHover(vp.join('x'), vp[0] >= 1920 ? 'v2-card-1-2' : 'v2-card-1-1'); }
+  const n = seen.map(r => r.columns);
+  ok(seen.every(r => r.visible === r.columns && r.margin !== null && Math.abs(r.margin - r.inset) < 0.5) && n[0] <= n[1] && n[1] < n[2] && n[2] < n[3],
+    `Home columns grow with the live width 1280→1600→1920→2560 (1280x800 and 1600x1000 share the same 1600-wide design frame); the panel set spans the frame to its inset, not big side margins: ${JSON.stringify(seen)}`);
+  ok(seen.every(r => r.gaps && r.gaps.every(g => Math.abs(g - r.gutter) < 0.5)),
+    `Home panel gaps equal the kit layout.columnGutter (the bars' visible gap) at every width: ${JSON.stringify(seen.map(r => [r.vp, r.gaps, r.gutter]))}`);
+  await page.setViewportSize({ width: 1600, height: 1000 }); await page.waitForTimeout(500); await rebaseSharedBars(); await setupV2();
+}
 ok(await part('v2-points-full') === null, 'superseded points-only full-value plate is absent');
 const messages = [];
 for (const feed of ['loading', 'empty', 'error']) {
@@ -3313,7 +3382,7 @@ for (const feed of ['loading', 'empty', 'error']) {
 }
 ok(messages.every(Boolean) && new Set(messages).size === 3, 'loading, empty and error draw distinct visible states');
 await change('v2-retry');
-ok((await v2()).feed === 'ready' && (await cards(0)).length === 2, 'native Retry restores ready cards');
+ok((await v2()).feed === 'ready' && (await cards(0)).length >= 2, 'native Retry restores ready cards');
 await demoAction('v2-two-rows'); await checkpoint();
 await checkFrozenRowArrows(false, true);
 ok((await v2()).view === 'two-rows', 'native Demo selects the two-row comparison');
@@ -3366,6 +3435,21 @@ const switcherState = id => page.evaluate(id => {
   return { section: live.some(i => i.key === `${id}-tabs-bg`), tabs: live.filter(i => i.switcherTab).map(i => i.key),
     anySection: live.filter(i => /-tabs-bg$/.test(i.key ?? '')).map(i => i.key) };
 }, id);
+// Derrick Dec 8 item 7: on phones every Progress day marker (label and check) sits inside the panel's inner padding.
+for (const [width, height] of [[360, 780], [430, 932], [390, 844]]) {
+  await page.setViewportSize({ width, height }); await rebaseSharedBars(); await setupV2({ tab: 'stats' });
+  const days = await page.evaluate(() => {
+    const ml = window.__ml, i = [...ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === 'v2-stats');
+    if (!i) return null;
+    const s = i.canvas.width / i.w, pad = ml.innerPad, stroke = ml.kit.metrics.STROKE_MIN;
+    const labels = (window.__mlDrawnInk.get(i.canvas) || []).filter(r => /^(MON|TUE|WED|THU|FRI|SAT|SUN|[MTWFS])$/.test(r.text))
+      .map(r => ({ text: r.text, l: r.left / s, r: r.right / s }));
+    const checks = (window.__mlDrawnArcs.get(i.canvas) || []).filter(a => a[2] === 16).map(a => ({ l: a[0] - 16 - stroke, r: a[0] + 16 + stroke }));
+    return { W: i.w, pad, labels, checks };
+  });
+  ok(!!days && days.labels.length === 7 && days.checks.length === 7 && [...days.labels, ...days.checks].every(m => m.l >= days.pad - 0.5 && m.r <= days.W - days.pad + 0.5),
+    `${width}x${height} Progress: all seven day labels and checks sit inside the panel's ${days?.pad}px inner edge: ${JSON.stringify(days && { W: days.W, labels: days.labels.map(m => [m.text, +m.l.toFixed(1), +m.r.toFixed(1)]), checks: days.checks.map(m => [+m.l.toFixed(1), +m.r.toFixed(1)]) })}`);
+}
 await page.setViewportSize({ width: 390, height: 844 });
 await rebaseSharedBars();
 await setupV2();
@@ -3484,7 +3568,7 @@ for (const narrow of ['tabs']) {
   await change('preview-mode-flow');
   await checkThemeSelectorNarrow();
   // A single-panel screen shows no switcher.
-  await change('v2-nav-settings');
+  await navSettings();
   const settingsSwitch = await switcherState('v2');
   ok(!!await part('v2-settings') && settingsSwitch.anySection.length === 0 && settingsSwitch.tabs.length === 0,
     `narrow single-panel Settings shows no panel switcher: ${JSON.stringify(settingsSwitch)}`);
@@ -3621,7 +3705,7 @@ ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 6 && window.__
 // wide flat shows all seven sections in each option's order with no More menu, at the profile's tokens
 // (label >= TEXT_MIN, targets >= TARGET_MIN, gaps >= TARGET_GAP); a phone keeps More as the kit's overflow fallback.
 async function checkNavOptions(panelsShown) {
-  const expected = { a: NAV_SEVEN, b: ['home', 'search', 'recordings', 'settings', 'library', 'create', 'lobby'] };
+  const expected = { a: NAV_SEVEN, b: NAV_SEVEN }; // Derrick 08:17: one order for both options (kit NAV_OPTIONS)
   const metrics = () => page.evaluate(() => { const m = window.__ml.kit.metrics; return { id: m.id, TEXT_MIN: m.TEXT_MIN, TARGET_MIN: m.TARGET_MIN, TARGET_GAP: m.TARGET_GAP }; });
   const navRows = () => page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && /^v2-nav-/.test(i.key) && i.key !== 'v2-nav-bg').sort((a, b) => a.x - b.x)
     .map(i => ({ key: i.key.slice(7), x: i.x, w: i.w, h: i.h, sizes: (window.__mlDrawnInk.get(i.canvas) || []).map(r => parseFloat(String(r.font).match(/(\d+(?:\.\d+)?)px/)?.[1])) })));
@@ -3666,7 +3750,7 @@ async function checkAvatar() {
   const av = () => page.evaluate(() => ({ ...window.__ml.avatarV2State }));
   await setupV2({}, 'free');
   await page.evaluate(() => window.__ml.resetAvatarV2());
-  await change('v2-nav-settings');
+  await navSettings();
   ok((await part('v2-settings-avatar'))?.text.includes('Avatar'), 'Settings grid has a native Avatar entry');
   await step('v2-settings-avatar', 'home-v2-avatar'); await checkpoint();
   ok((await v2()).panel === 'settings' && await shown('avatar-edit') && await shown('avatar-ghost') && await shown('avatar-profile'),
@@ -3711,7 +3795,7 @@ async function checkAvatar() {
   ok((await av()).tab === 'avatar' && await shown('avatar-model-male'), 'Avatar tab switches back');
   // Premium: paid icons are unlocked.
   await page.evaluate(() => { window.__ml.resetAvatarV2(); window.__ml.avatarV2State.tab = 'icon'; });
-  await setupV2({}, 'premium'); await change('v2-nav-settings'); await step('v2-settings-avatar', 'home-v2-avatar');
+  await setupV2({}, 'premium'); await navSettings(); await step('v2-settings-avatar', 'home-v2-avatar');
   ok((await part('avatar-icon-rocket'))?.locked === false, 'Premium sees paid icons without a crown');
   await page.evaluate(() => window.__ml.resetAvatarV2());
 }
@@ -3767,7 +3851,7 @@ async function checkUnder13Accounts() {
   await checkCeremonyForward("Let's go", "You're all set");
   await step('ob-next', 'home-v2'); await checkpoint();
   // 3. Child Settings > Multiplayer Options: parent-denied rows are locked "Managed by your parent" (no crowns).
-  await change('v2-nav-settings'); await step('v2-settings-multiplayer', 'settings-multiplayer'); await checkpoint();
+  await navSettings(); await step('v2-settings-multiplayer', 'settings-multiplayer'); await checkpoint();
   const child = async key => { const p = await part(`u13-child-${key}`); return p && { interactive: p.interactive, locked: p.locked, managed: p.text.includes('Managed by your parent') }; };
   ok((await child('voice'))?.managed && !(await child('voice')).interactive && !(await child('voice')).locked && (await child('ghosts'))?.managed,
     'child Settings: Voice and Saved ghosts are locked "Managed by your parent" (not Premium crowns)');
@@ -3814,7 +3898,7 @@ async function checkUnder13Accounts() {
     'Parent signed in · 2 children: Family lists both linked children');
   await step('u13-family-child-pip-lark', 'u13-parent-dashboard'); await checkpoint();
   ok((await part('u13-dash-child'))?.text.includes('pip_lark') && (await part('u13-dash-data'))?.text.some(t => t.includes('1 workout')), 'the second child opens their own dashboard');
-  await step('v2-nav-settings', 'home-v2'); await step('v2-settings-family', 'u13-family');
+  await stepSettings('home-v2'); await step('v2-settings-family', 'u13-family');
   await step('u13-family-child-tidal-fox', 'u13-parent-dashboard'); await checkpoint();
   await step('u13-withdraw', 'u13-parent-confirm'); await checkpoint();
   ok((await part('u13-confirm-body'))?.text.join(' ').includes('Sharing stops now'), 'Withdraw asks for confirmation and explains what stops');
@@ -4013,6 +4097,32 @@ for (const name of LINT_SCREENS) {
   await page.evaluate(w => { window.__ml.weeklyGoalState.days = w.goal; window.__ml.homeV2State.completedDays = w.done; }, was);
   ok(bad.length === 0, `no text/icon overlap on home at every weekly-goal progress (goal ring vs My Goal/of/DAYS)${bad.length ? ' ' + JSON.stringify(bad.slice(0, 3)) : ''}`);
 }
+// Kit 963bd68 profile pin (C4 option a): MOBILE when aspect < 0.6 or DESKTOP min text would render below 12 CSS px.
+// Tablets/square (768x1024, 900x900, 1024x768) are MOBILE with the common panel switcher and a >= 648x1000 frame fit on
+// both camera axes (min text ~22.5 CSS px at 768x1024); 1280x800 stays DESKTOP with the three-panel Home.
+{
+  const PROFILES = [[768, 1024, 'mobile'], [900, 900, 'mobile'], [1024, 768, 'mobile'], [1280, 800, 'desktop'], [390, 844, 'mobile']];
+  const rows = [];
+  for (const [width, height, want] of PROFILES) {
+    await page.setViewportSize({ width, height }); await page.waitForTimeout(150);
+    await showFixture(page, 'home');
+    rows.push(await page.evaluate(([want, width, height]) => {
+      const ml = window.__ml; ml.framing.snap();
+      const m = ml.kit.metrics, l = ml.kit.layout, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+      const cam = ml.menu.context.camera.camera, TAN = ml.menu.context.pxAt(1) * 500;
+      const half = 500 * Math.tan(cam.fov * Math.PI / 360) / TAN, cssPerDesign = (innerHeight / 2) / half;
+      const switcher = live.some(i => i.key === 'v2-tabs-bg'), three = ['v2-stats', 'v2-workouts', 'v2-community'].every(k => live.some(i => i.key === k));
+      const minText = m.TEXT_MIN * cssPerDesign;
+      return { size: `${width}x${height}`, profile: m.id, want, narrow: ml.isNarrow(), switcher, three, frame: [Math.round(l.width), Math.round(l.height)],
+        minText: Math.round(minText * 10) / 10,
+        ok: m.id === want && ml.isNarrow() === (want === 'mobile') && (want === 'mobile' ? switcher && !three && l.width >= 648 - 0.5 && l.height >= 1000 - 0.5 : three && !switcher) && minText >= 12 };
+    }, [want, width, height]));
+  }
+  const tablet = rows.find(r => r.size === '768x1024');
+  ok(rows.every(r => r.ok) && Math.abs(tablet.minText - 22.5) <= 1.5,
+    `kit profile pin: 768x1024/900x900/1024x768 MOBILE + switcher (>= 648x1000 frame), 1280x800 DESKTOP three-panel, min text >= 12 CSS px (768x1024 ~22.5): ${JSON.stringify(rows)}`);
+  await page.setViewportSize({ width: 1600, height: 1000 }); await page.waitForTimeout(150);
+}
 // Every viewport × the sweep screens. Geometry is built synchronously by nav.go; framing snaps on read.
 for (const vp of SWEEP_VIEWPORTS) {
   await page.setViewportSize({ width: vp.width, height: vp.height }); await page.waitForTimeout(120);
@@ -4020,11 +4130,11 @@ for (const vp of SWEEP_VIEWPORTS) {
   for (const name of SWEEP_SCREENS) {
     await showFixture(page, name);
     const f = await frame(page);
-    if (!frameClean(f)) bad.push({ name, screen: f.screen, outside: f.outside.slice(0, 3), overlaps: f.overlaps, narrow: f.narrow, widest: f.widest });
+    if (!frameClean(f)) bad.push({ name, screen: f.screen, outside: f.outside.slice(0, 3), overlaps: f.overlaps, narrow: f.narrow, widest: f.widest, frameWide: f.frameWide });
     if (vp.named && f.narrow) { const r = await lint(page); if (!lintClean(r)) bad.push({ name, lint: lintSummary(r) }); }
     const o = await overlap(page); if (!overlapClean(o)) bad.push({ name, overlap: overlapSummary(o) });
   }
-  ok(bad.length === 0, `framing ${vp.width}x${vp.height}: ${SWEEP_SCREENS.length} screens inside the viewport (24px fit), no panel overlap, no text/icon overlap, narrow (kit isNarrow) single panel >= 90% width${bad.length ? ' ' + JSON.stringify(bad.slice(0, 4)) : ''}`);
+  ok(bad.length === 0, `framing ${vp.width}x${vp.height}: ${SWEEP_SCREENS.length} screens inside the viewport (24px fit), no panel overlap, no text/icon overlap, narrow (kit isNarrow) single panel >= 90% of the viewport width (or of the height-bound kit MOBILE frame width)${bad.length ? ' ' + JSON.stringify(bad.slice(0, 4)) : ''}`);
 }
 await page.setViewportSize({ width: 1600, height: 1000 }); await page.waitForTimeout(150);
 await checkLayoutRules(page, 'flat');
@@ -4053,40 +4163,37 @@ await checkLayoutRules(page, 'flat');
       // Rule 6: an XR trigger press selects at once (no hold), once per press.
       await showFixture(xp, 'home');
       await xp.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }).catch(() => {}); await xp.waitForTimeout(400);
-      const aimed = await xp.evaluate(() => {
-        const ml = window.__ml, dev = window.__xrDevice, it = [...ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === 'v2-utility-sound');
-        if (!it?.target) return false;
+      const aimed = await xp.evaluate(aimController, 'v2-utility-sound');
+      await xp.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'v2-utility-sound' && i.target?.hover), null, { timeout: 5000 }).catch(() => {});
+      // Input decision, not render latency (tools/input-timing.mjs): selectstart → the target's onSelect.
+      const press = aimed && await xp.evaluate(xrPressProbe, 'v2-utility-sound');
+      ok(xrPressOk(press), `IWER XR trigger press selects immediately (selectstart → target onSelect < 200 ms, no hold, once per press): ${JSON.stringify(press)}`);
+      await xp.evaluate(() => window.__xrDevice.controllers.right.quaternion.set(0, 1, 0, 0));
+      // Derrick Dec 8 item 8 in VR: the controller ray hovering a tile shows the playlist card inside the VR frame.
+      await showFixture(xp, 'home');
+      await xp.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }).catch(() => {}); await xp.waitForTimeout(400);
+      await xp.evaluate(() => {
+        const ml = window.__ml, dev = window.__xrDevice, it = [...ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && !i.disabled && i.key === 'v2-card-1-1');
         const c = dev.controllers.right, R = ml.menu.context.camera.parent.getPosition(), head = dev.position;
         c.position.set(head.x + 0.15, head.y - 0.3, head.z - 0.2);
         const t = it.root.getPosition(), o = { x: R.x + c.position.x, y: R.y + c.position.y, z: R.z + c.position.z };
         const L = Math.hypot(t.x - o.x, t.y - o.y, t.z - o.z), d = [(t.x - o.x) / L, (t.y - o.y) / L, (t.z - o.z) / L];
-        const q = [d[1], -d[0], 0, 1 - d[2]], n = Math.hypot(...q);
-        c.quaternion.set(...q.map(v => v / n));
-        return true;
+        const q = [d[1], -d[0], 0, 1 - d[2]], n = Math.hypot(...q); c.quaternion.set(...q.map(v => v / n));
       });
-      await xp.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'v2-utility-sound' && i.target?.hover), null, { timeout: 5000 }).catch(() => {});
-      const press = aimed && await xp.evaluate(async () => {
-        const ml = window.__ml, it = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-utility-sound');
-        const hover = Boolean(it.target?.hover), n = window.__screenLog.length, xr = ml.menu.xr, selects0 = xr.selects, start = performance.now();
-        // Time from the runtime's WebXR selectstart (xr.selects increments when the press reaches it) to the
-        // navigation itself (screen-log push). Under load the emulator delivers the press a frame or more after
-        // updateButtonValue, and the next screen's build stalls its frame: neither is selection latency.
-        let arm = 0, navAt = null, pressAt = null; const push = window.__screenLog.push;
-        window.__screenLog.push = function (...a) { navAt ??= performance.now(); return push.apply(this, a); };
-        window.__xrDevice.controllers.right.updateButtonValue('trigger', 1);
-        await new Promise(done => { const f = () => { arm = Math.max(arm, it.target?.arm ?? 0); if (pressAt === null && xr.selects > selects0) pressAt = performance.now();
-          window.__screen !== 'home-v2' || performance.now() - start > 2000 ? done() : requestAnimationFrame(f); }; requestAnimationFrame(f); });
-        window.__screenLog.push = push;
-        // selectstart and the select it drives land in the same frame, so the screen-log push may precede the poll: clamp.
-        const elapsed = navAt === null ? Infinity : Math.max(0, navAt - (pressAt === null ? start : Math.min(pressAt, navAt)));
-        await new Promise(r => setTimeout(r, 300));
-        window.__xrDevice.controllers.right.updateButtonValue('trigger', 0);
-        await new Promise(r => setTimeout(r, 300));
-        return { hover, elapsed, arm, presses: xr.selects - selects0, screen: window.__screen, log: window.__screenLog.slice(n), input: ml.menu.hands.input };
+      await xp.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'v2-playlist-card' && !i.hidden
+        && i.mats.every(m => (m.getParameter('uAlpha')?.data ?? 0) > 0.9)), null, { timeout: 5000 }).catch(() => {});
+      const vrCard = await xp.evaluate(() => {
+        const ml = window.__ml, l = ml.kit.layout, it = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-playlist-card');
+        const src = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-card-1-1');
+        const rows = window.__mlTextSize.get(it.canvas) || [];
+        return it && { ray: Boolean(src?.target?.hover), hidden: it.hidden, name: src?.playlist?.name, text: rows.map(r => r.text),
+          legible: rows.length > 0 && rows.every(r => r.px >= ml.kit.metrics.TEXT_MIN - 0.01),
+          inside: it.x - it.w / 2 >= l.left && it.x + it.w / 2 <= l.right && it.y - it.h / 2 >= l.top && it.y + it.h / 2 <= l.bottom };
       });
-      ok(Boolean(press) && press.hover && press.screen === 'home-v2-audio' && press.elapsed < 200 && press.arm === 0 && press.presses === 1 && press.log.length === 1 && press.input === 'xr',
-        `IWER XR trigger press selects immediately (selectstart → navigation < 200 ms, no hold, once per press): ${JSON.stringify(press)}`);
+      ok(!!vrCard && vrCard.ray && !vrCard.hidden && vrCard.text[0] === vrCard.name && vrCard.text.some(t => / songs · \d+:\d\d$/.test(t)) && vrCard.inside && vrCard.legible,
+        `IWER VR: controller-ray hover over a tile shows its playlist card (text >= VR TEXT_MIN) inside the VR frame: ${JSON.stringify(vrCard)}`);
       await xp.evaluate(() => window.__xrDevice.controllers.right.quaternion.set(0, 1, 0, 0));
+      await xp.waitForTimeout(400);
       const fov0 = await xp.evaluate(() => window.__ml.menu.context.camera.camera.fov);
       const bad = [], vrMesh = { n: 0, bad: [] };
       for (const name of [...new Set([...SWEEP_SCREENS, ...LINT_SCREENS])].filter(n => !/^(ob-camera|ob-framing|ob-vr|ob-choice)$/.test(n))) {

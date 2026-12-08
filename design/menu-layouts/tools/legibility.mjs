@@ -6,7 +6,7 @@
 // target >= TARGET_MIN in both axes, and >= TARGET_GAP between adjacent targets. Text sizes come from
 // the real canvas fillText font × its transform × the part's world scale, recorded by an init hook.
 // Framing: every active part's corners lie inside the viewport, the large panels do not overlap and
-// a narrow single centre panel spans >= 90% of the viewport width. Fixtures only choose states.
+// a narrow single centre panel spans >= 90% of the viewport width (or of the kit MOBILE frame width where that frame is height-bound). Fixtures only choose states.
 // Thresholds come from the live kit profile (kit.metrics: MOBILE / DESKTOP / VR, kit f831c226), so flat desktop
 // is held to DESKTOP tokens, phones to MOBILE and only VR to the headset sizes (25 / 75 / 25). Strokes (Derrick
 // Quest 3 rule 2) must be at least the profile's STROKE_MIN. The exports below are only the VR fallbacks.
@@ -121,14 +121,19 @@ export function frame(page) {
       const contains = (P, Q) => P.l <= Q.l + 1 && P.r >= Q.r - 1 && P.t <= Q.t + 1 && P.b >= Q.b - 1;
       if (ix > 0.5 && iy > 0.5 && !contains(A, B) && !contains(B, A)) overlaps.push([A.key, B.key]);
     }
-    // Wherever the kit builds its narrow single-panel composition (isNarrow; NARROW.breakpoint 0.6 since
-    // producer 18d996b), that panel must fill >= 90% of the viewport width.
+    // Wherever the kit builds its narrow single-panel composition (isNarrow: aspect < 0.6, or DESKTOP min text below
+    // 12 CSS px since kit 963bd68, e.g. 768x1024 / 900x900 / 1024x768), that panel must fill >= 90% of the viewport width.
     const narrow = !xr && ml.isNarrow();
     const widest = panels.reduce((m, p) => Math.max(m, (p.gr - p.gl) / W), 0);
-    return { screen: window.__screen, xr, narrow, W, H, half: Math.round(half), parts: all.length, panels: panels.map(p => p.key), outside, overlaps, widest: Math.round(widest * 1000) / 1000 };
+    // Kit 963bd68 also picks MOBILE on compact landscape/square screens (legible text). There the kit frame (648 x >=1000
+    // design px) is height-bound, so the panel cannot fill the viewport width; it must instead span >= 90% of the kit
+    // MOBILE frame width as the camera actually shows it (the frame's 648 design px, in CSS px).
+    const frameWide = narrow ? panels.reduce((m, p) => Math.max(m, p.gr - p.gl), 0) / Math.min(W, ml.kit.layout.width * k) : 0;
+    return { screen: window.__screen, xr, narrow, W, H, half: Math.round(half), parts: all.length, panels: panels.map(p => p.key), outside, overlaps,
+      widest: Math.round(widest * 1000) / 1000, frameWide: Math.round(frameWide * 1000) / 1000 };
   });
 }
-export const frameClean = f => f.parts > 0 && !f.outside.length && !f.overlaps.length && (!f.narrow || f.widest >= 0.9);
+export const frameClean = f => f.parts > 0 && !f.outside.length && !f.overlaps.length && (!f.narrow || f.widest >= 0.9 || f.frameWide >= 0.9);
 
 // --- Fixtures: state selection only (the e2e journeys prove native input). -------------------------
 const v2 = (patch = {}) => `Object.assign(window.__ml.homeV2State, { navOption: 'a', view: 'three-rows', narrow: 'tabs', panel: 'home', tab: 'workouts', community: 'friends', friends: 'mixed', feed: 'ready', friendsOffset: 0, activityOffset: 0, rowOffsets: [0, 0, 0], firstRow: 0 }, ${JSON.stringify(patch)});`;
@@ -313,7 +318,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const ovLine = o => o.allowed.length ? ` allowed ${o.allowed.length}` : '';
   if (opt('--shot')) (await import('node:fs')).mkdirSync(opt('--shot'), { recursive: true });
   const { server, url } = await serve();
-  const browser = await pw.chromium.launch({ args: GPU_ARGS });
+  const browser = process.env.BROWSER_WS ? await pw.chromium.connect(process.env.BROWSER_WS) : await pw.chromium.launch({ args: GPU_ARGS });
   let bad = 0;
   try {
     const context = await browser.newContext({ viewport: viewports[0] });
@@ -330,7 +335,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         const okL = ovOnly || argv.includes('--frame-only') || lintOff(s) || lintClean(l), okF = ovOnly || argv.includes('--lint-only') || frameClean(f), okO = overlapClean(o);
         if (!okL || !okF || !okO) bad++;
         if (opt('--shot')) { await page.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }).catch(() => {}); await page.waitForTimeout(900); await page.screenshot({ path: `${opt('--shot')}/${s}-${vp.width}x${vp.height}.png` }); }
-        console.log(`${okL && okF && okO ? 'ok  ' : 'FAIL'} ${vp.width}x${vp.height} ${s} (${l.screen})${okL ? '' : ' lint ' + lintSummary(l)}${okF ? '' : ' frame ' + JSON.stringify({ outside: f.outside.slice(0, 4), overlaps: f.overlaps, widest: f.widest, half: f.half })}${okO ? '' : ' overlap ' + overlapSummary(o)}${ovLine(o)}`);
+        console.log(`${okL && okF && okO ? 'ok  ' : 'FAIL'} ${vp.width}x${vp.height} ${s} (${l.screen})${okL ? '' : ' lint ' + lintSummary(l)}${okF ? '' : ' frame ' + JSON.stringify({ outside: f.outside.slice(0, 4), overlaps: f.overlaps, widest: f.widest, frameWide: f.frameWide, half: f.half })}${okO ? '' : ' overlap ' + overlapSummary(o)}${ovLine(o)}`);
         if (!okO && argv.includes('--verbose')) console.log('     ', JSON.stringify(o.findings));
       }
     }
