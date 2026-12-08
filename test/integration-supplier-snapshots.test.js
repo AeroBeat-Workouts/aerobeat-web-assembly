@@ -12,10 +12,10 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const approved = {
   "@aerobeat/theme-frutiger-aero": "8e61577", "@aerobeat/theme-frutiger-aqua": "276a1ef",
   "@aerobeat/theme-new-years": "faa643b", "@aerobeat/theme-winter-holidays": "38ea106",
-  "@aerobeat/web-api": "3789129", "@aerobeat/web-audio": "3a90cbc", "@aerobeat/web-content": "f52a674",
+  "@aerobeat/web-api": "3789129", "@aerobeat/web-audio": "3a90cbc", "@aerobeat/web-content": "4b3b9f9",
   "@aerobeat/web-content-authoring": "e26ff06", "@aerobeat/web-contracts": "5b6e536", "@aerobeat/web-cv": "c76057d",
   "@aerobeat/web-gameplay": "d8b8600", "@aerobeat/web-hash": "60de87b", "@aerobeat/web-input": "d030218",
-  "@aerobeat/web-renderer": "8087cbf", "@aerobeat/web-style": "c6f11dc", "@aerobeat/web-ui": "e4f9bcb",
+  "@aerobeat/web-renderer": "f1c905b", "@aerobeat/web-style": "c6f11dc", "@aerobeat/web-ui": "e4f9bcb",
   "@aerobeat/web-vendor-beatsaver": "86f9883", "@aerobeat/web-vendor-cognito": "5730d85",
   "@aerobeat/web-vendor-mediapipe": "8514747", "@aerobeat/web-video": "eb48431"
 };

@@ -6,6 +6,8 @@
 .tmp/
 evidence/
 dist/
+# Local review/candidate builds are never package runtime roots.
+dist-*/
 dist-friend-game/
 vite.friend-game.config.js
 scripts/serve-friend-game.js
