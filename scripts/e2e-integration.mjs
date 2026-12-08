@@ -128,6 +128,8 @@ const dailyProfile = flag('daily-profile') === true;
 if (todayDaily !== undefined && (typeof todayDaily !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(todayDaily)
   || !workoutAccount || !['guest', 'admin-on'].includes(workoutAccount.kind) || journeys.length !== 1 || round5Mode !== 'vr')) throw new Error('--today-daily=YYYY-MM-DD requires the cleared guest/admin-on workout-entitlements VR journey');
 if (dailyProfile && !todayDaily) throw new Error('--daily-profile requires --today-daily=YYYY-MM-DD');
+const returningPrelude = flag('returning-prelude') === true;
+if (returningPrelude && (!todayDaily || !['guest', 'admin-on'].includes(workoutAccount?.kind))) throw new Error('--returning-prelude requires the existing cleared guest/admin-on today-daily VR journey');
 const dailyCompletionTimeout = Number(flag('daily-completion-timeout-ms') ?? 3600000);
 if (todayDaily && (!Number.isSafeInteger(dailyCompletionTimeout) || dailyCompletionTimeout < 60000 || dailyCompletionTimeout > 7200000)) throw new Error('Invalid --daily-completion-timeout-ms (60000..7200000)');
 const round5CaptureObservation = flag('round5-capture-observation') === true;
@@ -1740,7 +1742,7 @@ async function round5FirstVertical(J) {
     return verdict;
   };
   const inputs = [], inputAttempts = [], probes = [], popupChecks = [];
-  let world = null;
+  let world = null, installNativeObservation = null, returningEvidence = null;
   const route = (id, timeout = 20000) => until(page, (wanted) => window.__integration?.round5.route === wanted && !window.__integration.menu.moving, id, timeout);
   const probe = async (label) => {
     const state = await ev(() => {
@@ -1929,8 +1931,91 @@ async function round5FirstVertical(J) {
     }, { baseline: world, hosted });
     must(`${J.j} ${label}: one app/camera/root/rig/theme`, Object.values(state).every(Boolean), JSON.stringify(state));
   };
+  const runReturningPrelude = async () => {
+    const guest = workoutAccount.kind === 'guest';
+    returningEvidence = { actor: workoutAccount.kind, profileSource: guest ? 'actual-local-guest' : 'actual-remote-account',
+      channel: 'same-page IWER controller ray and native trigger hold (not hand pinch)', states: [] };
+    const observe = () => ev(async guest => {
+      const x = window.__integration, g = x.game;
+      const response = guest ? null : await x.auth.api.request('/v1/me');
+      let local = null;
+      try { local = JSON.parse(localStorage.getItem('aerobeat.calibration.guest.v1') ?? 'null')?.profiles?.xr ?? null; } catch { /* absent/invalid is not a saved profile */ }
+      const p = response?.body?.prefs?.bodyMetrics?.profiles?.xr, b = g.getBodyCalibrationSnapshot();
+      return { identity: response?.body?.athleteId ?? null,
+        remoteXr: p ? [p.version, p.units, p.armSpanM, p.shoulderHeightM, p.eyeToShoulderM, p.spanMeasurement] : null,
+        localXr: local ? [local.version, local.units, local.armSpanM, local.shoulderHeightM, local.eyeToShoulderM, local.spanMeasurement] : null,
+        public: { route: x.round5.route, tier: x.auth.athlete?.tier ?? null, signedIn: x.auth.signedIn,
+          remoteStatus: guest ? 'not-applicable-guest' : response.status,
+          savedXr: guest ? Boolean(local) : Boolean(p), kneeStrikesEnabled: g.desiredGameSetup.kneeStrikesEnabled,
+          inputMode: localStorage.getItem('aerobeat.inputMode.v1'), storedKeys: localStorage.length,
+          cachedCollections: g.libraryView?.collections?.length ?? null, cachedSongs: g.libraryView?.songs?.length ?? null,
+          calibration: { source: b.source, status: b.status, fresh: b.fresh, tracking: b.tracking },
+          xrActive: x.menu.xr.active, xrRequests: window.__xrRec.calls.length, xrEnds: window.__xrRec.ends, run: Boolean(x.state.run) } };
+    }, guest);
+    await select('daily'); must(`${J.j} returning prelude native Daily Preview`, await route('preview'));
+    await select(`preview-mode-${round5PlayMode}`);
+    if (!guest) {
+      const oldKnees = await ev(() => window.__integration.game.desiredGameSetup.kneeStrikesEnabled);
+      for (let i = 0; i < 3; i++) await select('preview-modifiers-down');
+      await select('preview-mod-knees'); // Actual persisted paid preference; never grant this choice to a guest.
+      must(`${J.j} returning prelude saves native knee preference`, await until(page, before =>
+        window.__integration.game.desiredGameSetup.kneeStrikesEnabled === !before, oldKnees));
+    }
+    // Guest keeps its genuine native SetupVR input preference and existing knee
+    // choice; neither entitlement nor a paid preference is manufactured.
+    await select('preview-workout-cta');
+    must(`${J.j} returning prelude real prior workout plays`, await until(page, () =>
+      window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing', null, 180000));
+    await snapshot('returning-prelude-playing');
+    await button('b-button'); must(`${J.j} returning prelude genuine Pause`, await route('paused'));
+    await select('pause-exit'); must(`${J.j} returning prelude explicit Exit Results (NOT main completion)`, await route('results'));
+    const saved = await observe(); returningEvidence.states.push({ label: 'prior-workout-saved', ...saved.public });
+    must(`${J.j} returning actor actually has saved ${guest ? 'local' : 'remote'} XR profile and prior workout`, (guest
+      ? !saved.public.signedIn && saved.public.tier === null && Boolean(saved.localXr)
+      : saved.public.signedIn && saved.public.remoteStatus === 200 && saved.public.tier === 'admin' && Boolean(saved.identity && saved.remoteXr))
+      && await ev(() => window.__integration.state.lastResult?.end === 'stopped'), JSON.stringify(saved.public));
+    await snapshot('returning-prelude-exit-results');
+    // Same real browser context/storage/cache. Only genuine document navigation;
+    // the existing E2E token hook is reapplied because its token is memory-only.
+    const response = await page.reload({ waitUntil: 'load', timeout: 90000 });
+    must(`${J.j} returning reload initializes the actual existing context`, response?.ok() === true
+      && await until(page, () => Boolean(window.__integration?.round5?.kit && window.__integration.game.graph), null, 90000));
+    if (!guest) await ev(async token => { await window.__integration.authReady; await window.__integration.setApiToken(token); }, workoutAccount.token);
+    else await ev(() => window.__integration.authReady); // Genuine guest: no token hook and no /me request.
+    await installNativeObservation();
+    await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+    if (await ev(() => window.__integration.round5.route === 'setup')) await select('setup-vr');
+    must(`${J.j} returning reload requests XR through native Enter VR`, await route('setup-vr'));
+    await select('enter-vr');
+    must(`${J.j} returning saved native XR profile restores with real tracking`, await until(page, () => {
+      const x = window.__integration, b = x.game.getBodyCalibrationSnapshot();
+      return x.menu.xr.active && b.source === 'xr' && b.status === 'restored' && b.fresh && b.tracking;
+    }, null, 30000));
+    // The returning restore normally advances itself; an actual remaining Continue
+    // is selected natively, never bypassed by a route/readiness write.
+    if (await ev(() => window.__integration.round5.route === 'setup-vr')) await select('enter-vr');
+    must(`${J.j} returning account reaches real Home`, await route('home'));
+    const restored = await observe();
+    returningEvidence.states.push({ label: 'same-actor-return-restored', ...restored.public });
+    returningEvidence.sameRemoteActor = guest ? 'not-applicable-guest' : Boolean(restored.identity && restored.identity === saved.identity);
+    returningEvidence.sameRemoteXrMetrics = guest ? 'not-applicable-guest' : JSON.stringify(restored.remoteXr) === JSON.stringify(saved.remoteXr);
+    returningEvidence.sameLocalXrMetrics = guest ? Boolean(restored.localXr)
+      && JSON.stringify(restored.localXr) === JSON.stringify(saved.localXr) : 'not-applicable-remote-profile';
+    returningEvidence.sameNativePreference = restored.public.kneeStrikesEnabled === saved.public.kneeStrikesEnabled
+      && restored.public.inputMode !== null && restored.public.inputMode === saved.public.inputMode;
+    must(`${J.j} returning preserves actual ${guest ? 'local guest' : 'remote account'} profile and native saved preference`, (guest
+      ? !restored.public.signedIn && restored.public.tier === null && returningEvidence.sameLocalXrMetrics === true
+      : returningEvidence.sameRemoteActor === true && returningEvidence.sameRemoteXrMetrics === true
+        && restored.public.remoteStatus === 200 && restored.public.tier === 'admin' && restored.public.signedIn)
+      && returningEvidence.sameNativePreference && restored.public.xrActive && restored.public.xrRequests === 1
+      && restored.public.xrEnds === 0, JSON.stringify(returningEvidence));
+    await world?.dispose();
+    world = await page.evaluateHandle(() => { const m = window.__integration.menu; return { app: m.app, camera: m.context.camera,
+      root: m.app.root, rig: m.rig, theme: m.theme, game: window.__integration.game }; });
+    await snapshot('returning-native-home');
+  };
   const runTodayDaily = async () => {
-    const evidence = { expectedDate: todayDaily, actor: workoutAccount.kind, requestedPlayMode: round5PlayMode, observations: [], profile: null };
+    const evidence = { expectedDate: todayDaily, actor: workoutAccount.kind, requestedPlayMode: round5PlayMode, returningPrelude: returningEvidence, observations: [], profile: null };
     const readRun = () => ev(() => {
       const x = window.__integration, g = x.game, r = x.state.run, a = g.graph.audio;
       const daily = x.content.playlistOfTheDay;
@@ -1945,6 +2030,7 @@ async function round5FirstVertical(J) {
         xr: { active: x.menu.xr.active, requests: [...window.__xrRec.calls], ends: window.__xrRec.ends } };
     });
     try {
+      await ev(() => window.__integration.contentReady); // Await real loader, never manufacture readiness after reload.
       await Promise.allSettled([...J.dailyPending]);
       const before = await readRun(); evidence.observations.push({ label: 'home-before-daily', ...before });
       const served = J.dailyNetwork.daily.at(-1);
@@ -1971,7 +2057,21 @@ async function round5FirstVertical(J) {
       const stopProfile = await startDailyLoadingProfile(J, `${prefix}-today-${todayDaily}`);
       let playing = false;
       try {
-        await select('preview-workout-cta');
+        const held = await select('preview-workout-cta'); // First real native XR hold; no automatic second activation.
+        const activated = await until(page, () => Boolean(window.__integration.state.run)
+          || window.__integration.round5.route !== 'preview', null, 5000);
+        evidence.activation = await ev(p => {
+          const x = window.__integration, a = window.__round5RayObservation?.attempt;
+          return { channel: 'IWER controller ray + native trigger hold; NOT hand pinch', id: p.id,
+            nativeHoldConsumed: a?.id === p.id && a.startedAt === p.attemptStartedAt && a.input === 'ray' && a.consumed === true,
+            nativeConsumption: a?.nativeConsumption ?? null, nativeRelease: a?.nativeRelease ?? null, nativeTimeline: a?.timeline ?? [],
+            pageTimeMs: performance.now(), route: x.round5.route, mode: x.state.mode, runObserved: Boolean(x.state.run),
+            preparation: x.state.run?.preparation ? { status: x.state.run.preparation.status, phase: x.state.run.preparation.phase } : null,
+            targetStillPresent: [...x.round5.kit.items].some(q => q.id === p.id && q.alive && !q.removing),
+            outcome: x.state.run ? 'run-started' : x.round5.route === 'preview' ? 'no-run-after-consumed-hold' : 'native-route-changed-without-run' };
+        }, held);
+        must(`${J.j} first native held Workout action activates real run`, activated && evidence.activation.nativeHoldConsumed
+          && evidence.activation.runObserved, JSON.stringify(evidence.activation));
         playing = await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing', null, 180000);
       } finally { evidence.profile = await stopProfile(); }
       const loaded = await readRun(); evidence.observations.push({ label: 'first-load-or-failure', ...loaded });
@@ -2076,6 +2176,7 @@ async function round5FirstVertical(J) {
     world = await page.evaluateHandle(() => { const x = window.__integration, m = x.menu; return { app: m.app, camera: m.context.camera, rig: m.rig, root: m.app.root, theme: m.theme, game: x.game }; });
     // Observe actual hands/runtime state in both modes. Flat auth4 lost its transient dwell/retirement history.
     // Passive observation never drives input or replaces callbacks; the attempt latch records native dwell.
+    installNativeObservation = async () => {
     await ev(() => {
       const events = [], x = window.__integration;
       let last = '', lastAt = -Infinity, frames = 0, lastConsumed = null, arm = null, offGameplay = null;
@@ -2083,17 +2184,31 @@ async function round5FirstVertical(J) {
       const observation = { events, attempt: null, dispose: null,
         // Only discrete input/consumption events and explicit driver read checks.
         // Keep one bounded attempt after the frame-history cap, never full snapshots.
-        record(kind) {
+        record(kind, current = null) {
           const attempt = observation.attempt;
           if (!attempt) return;
           const g = x.game?.graph?.gameplay?.getSnapshot();
           const p = [...x.round5.kit.items].find((p) => p.id === attempt.id);
+          const native = x.menu.hands.targets.find(t => t.name === attempt.id), state = observation.state;
+          const calibration = x.game?.getBodyCalibrationSnapshot?.();
           const entry = { kind, ms: performance.now(), epochMs: Date.now(), route: x.round5.route,
             consumed: attempt.consumed, input: attempt.input ?? null, session: g?.session?.state ?? null,
             countdown: { state: g?.countdown?.state ?? null, value: g?.countdown?.value ?? null },
             label: p?.label ?? null, disabled: p?.disabled ?? null, removing: p?.removing ?? null,
-            flash: p?.flash ?? null, hovered: x.menu.hands.targets.some((t) => t.name === attempt.id && t.hovered) };
+            flash: p?.flash ?? null, hovered: x.menu.hands.targets.some((t) => t.name === attempt.id && t.hovered),
+            nativeTarget: { present: Boolean(native), disabled: native?.disabled ?? null, live: p?.target?.live ?? null, blocked: p?.target?.blocked ?? null },
+            currentHold: { rayPressed: current ? current.ray?.pressed ?? null : state?.ray?.pressed ?? null,
+              consumedTargetId: current ? current.consumed?.name ?? null : state?.consumed ?? null,
+              armingTargetId: current ? current.arming?.target.name ?? null : state?.arming?.id ?? null },
+            startGuards: { mode: x.state?.mode ?? null, run: Boolean(x.state?.run), menuStarting: x.game?.menuStarting ?? null,
+              pendingSessionAction: x.game?.pendingSessionAction === undefined ? null : Boolean(x.game.pendingSessionAction),
+              sessionStartRequested: x.game?.sessionStartRequested ?? null,
+              workoutModifiersLocked: x.game?.getWorkoutModifiersSnapshot?.()?.locked ?? null },
+            calibration: calibration ? { source: calibration.source, status: calibration.status, fresh: calibration.fresh, tracking: calibration.tracking } : null,
+            unavailable: ['view.loading', 'vertical.busy', 'calibrationUi.busy', 'calibrationUi.complete'] };
           if (kind === 'last-read') attempt.lastRead = entry;
+          else if (kind === 'native-consumption-state') attempt.nativeConsumption = entry;
+          else if (kind === 'native-ray-release') attempt.nativeRelease = entry;
           else {
             const timeline = attempt.timeline ??= [];
             timeline.push(entry); if (timeline.length > 8) timeline.shift();
@@ -2106,6 +2221,10 @@ async function round5FirstVertical(J) {
         const id = s.consumed?.name ?? s.arming?.target.name ?? s.hover[0]?.name;
         const p = [...x.round5.kit.items].find((p) => p.id === id);
         const consumed = s.consumed?.name ?? null, attempt = observation.attempt;
+        const previousRayPressed = observation.state?.ray?.pressed;
+        // Preserve native consumption even when logical disabled prevents the
+        // existing eligible-attempt latch from accepting it. Observation ONLY.
+        if (consumed && consumed !== lastConsumed) observation.record('native-consumption-state', s);
         // Ray input takes native priority over retained camera wrists; tracked wrists
         // alone are never a mouse gesture. The arm and consumption must agree.
         const input = s.ray ? (s.ray.pressed ? 'ray' : null) : s.tracked ? null : 'mouse';
@@ -2113,7 +2232,7 @@ async function round5FirstVertical(J) {
           && arm?.id === consumed && arm.startedAt >= attempt.startedAt && arm.eligible && input && arm.input === input) {
           offGameplay?.(); offGameplay = null;
           attempt.consumed = true; attempt.input = input;
-          const entry = observation.record('consume');
+          const entry = observation.record('consume', s);
           if (p?.key === 'between-pause' && entry.route === 'between' && entry.label === 'Resume'
             && entry.session === 'paused_manual' && entry.ms >= attempt.startedAt) {
             const id = attempt.id, startedAt = attempt.startedAt, consumedInput = input;
@@ -2149,6 +2268,7 @@ async function round5FirstVertical(J) {
           part: p ? { id: p.id, live: p.target?.live, blocked: p.target?.blocked, hovered: p.target?.hovered,
             show: p.show, want: p.want, hidden: p.hidden, disabled: p.disabled, removing: p.removing, flash: p.flash } : null };
         observation.state = state; // Latest native-only state for release readiness, even after the history cap.
+        if (previousRayPressed === true && s.ray?.pressed === false) observation.record('native-ray-release', s);
         const key = JSON.stringify(state), now = performance.now();
         if (key !== last || now - lastAt >= 100) {
           events.push({ ms: Math.round(now), epochMs: Date.now(), frame: frames, ...state }); last = key; lastAt = now;
@@ -2178,6 +2298,8 @@ async function round5FirstVertical(J) {
       document.addEventListener('click', click, true); app.on('update', update); sample();
       window.__round5CameraObservation = { events, dispose: () => { document.removeEventListener('click', click, true); app.off('update', update); offHands(); } };
     });
+    };
+    await installNativeObservation();
     await snapshot('setup');
     if (vrMode) {
       await select('setup-vr'); must(`${J.j} native SetupVR`, await route('setup-vr'));
@@ -2252,7 +2374,10 @@ async function round5FirstVertical(J) {
         await select('enter-vr');
       }
       must(`${J.j} current account finishes native Setup and reaches Home`, await route('home'));
-      if (todayDaily) { await runTodayDaily(); return; }
+      if (todayDaily) {
+        if (returningPrelude) await runReturningPrelude();
+        await runTodayDaily(); return;
+      }
       await select('v2-nav-settings'); must(`${J.j} native Settings`, await route('settings'));
       await select('settings-theme'); must(`${J.j} free theme browsing`, await route('themes'));
       await select('theme-row-winter-holidays');
@@ -2806,6 +2931,7 @@ async function round5FirstVertical(J) {
       writeFileSync(path.join(outDir, `${prefix}-boot-error.json`), JSON.stringify({ error: String(error), pass: false }));
     });
     await probe('final-or-failure').catch(() => {});
+    if (returningEvidence) writeFileSync(path.join(outDir, `${prefix}-returning-prelude.json`), JSON.stringify(returningEvidence, null, 2));
     if (vrMode) await trigger(0).catch(() => {});
     if (vrSmoke) {
       await ev(() => window.__vrSmokeSwings?.dispose()).catch(() => {});
