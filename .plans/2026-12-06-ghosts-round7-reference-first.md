@@ -4,7 +4,11 @@ Approved by Derrick at 07:57 December 6, relayed by C4. Owner: Task Lead pico/se
 
 Owning worktree: `/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate`. Keep the detached HEAD and push `HEAD:ghosts-xke31-ingame-review`; do not switch branches. Preserve unrelated dirty work.
 
-## Current continuation — December7 16:37 hands-only critic loop
+## Active follow-on — December8 11:40 equipment and forearm taper
+
+Derrick selected011 as the base and explicitly approved actual game saber/glove views plus a bounded forearm/wrist taper. The native goal is resumed144. Execute `.plans/2026-12-08-ghost-equipment-forearm-taper.md`: at most TWO new candidate/critic passes, then C4 equipment boards and taper before/after for Derrick. Final score remains unused until he accepts. This supersedes the earlier decision hold and only the stated forearm/equipment freeze; the following hands-only sections are historical.
+
+## Historical continuation — December7 16:37 hands-only critic loop
 
 C4 relayed Derrick's approval at16:37 and reopened this Lead's native goal119. New execution Bead: `aerobeat-web-assembly-yddvd.13`; the prior finite `.12`/score003 remain closed and unchanged. Owner/Coordinator/worktree/review branches remain as above.
 
