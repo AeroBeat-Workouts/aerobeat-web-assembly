@@ -1,0 +1,141 @@
+// @ts-check
+// SOURCE ONLY: production app hooks, host, renderers and pinned kit. Canvas/GPU
+// scene fixtures do not prove browser/XR visibility or physical Quest acceptance.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { Vec3 } from 'playcanvas';
+import { createKit, bindMenuTheme } from '@aerobeat/web-ui/menu-kit';
+import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
+import { createRound5Host } from '../src/integration/round5-host.js';
+import { renderLibraryV2 } from '../src/integration/library-v2.js';
+import { renderHomeV2 } from '../src/integration/home-v2.js';
+import { renderSettingsV2 } from '../src/integration/settings-v2.js';
+import { renderPreviewV2 } from '../src/integration/preview-v2.js';
+import { renderSearchV2 } from '../src/integration/search-v2.js';
+import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from '../src/integration/onboarding-v2.js';
+const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+function hook(name) {
+  const start = source.search(new RegExp(`^(?:async )?function ${name}\\(`, 'm'));
+  assert.ok(start >= 0, name);
+  const rest = source.slice(start), line = rest.indexOf('\n') + 1;
+  const next = rest.slice(line).search(/^(?:async )?function \w+\(/m);
+  return next < 0 ? rest : rest.slice(0, line + next);
+}
+class Entity {
+  children = []; position = new Vec3(); scale = new Vec3(1, 1, 1); enabled = true;
+  constructor(name) { this.name = name; }
+  addChild(child) { this.children.push(child); }
+  setPosition(x, y, z) { this.position = typeof x === 'object' ? x.clone() : new Vec3(x, y, z); }
+  getPosition() { return this.position; }
+  setLocalPosition(x, y, z) { this.setPosition(x, y, z); }
+  setLocalScale(x, y, z) { this.scale.set(x, y, z); }
+  getLocalScale() { return this.scale; }
+  setRotation() {} setLocalEulerAngles() {}
+  destroy() { this.enabled = false; }
+}
+class ShaderMaterial {
+  parameters = new Map();
+  setParameter(k, v) { this.parameters.set(k, { data: v }); }
+  getParameter(k) { return this.parameters.get(k); }
+  update() {} destroy() {}
+}
+const mesh = () => ({ incRefCount() {}, decRefCount() {}, destroy() {} });
+function fixture(t) {
+  const globals = ['document', 'innerWidth', 'innerHeight'].map(key => [key, globalThis[key]]);
+  const drawing = () => new Proxy({ measureText: s => ({ width: String(s).length * 6,
+    actualBoundingBoxLeft: 0, actualBoundingBoxRight: String(s).length * 6,
+    actualBoundingBoxAscent: 15, actualBoundingBoxDescent: 4 }),
+    createLinearGradient: () => ({ addColorStop() {} }) }, { get: (o, key) => key in o ? o[key] : () => {} });
+  globalThis.document = { createElement: () => ({ getContext: drawing }) };
+  globalThis.innerWidth = 1600; globalThis.innerHeight = 1000;
+  bindMenuTheme(primitives);
+  const app = new EventEmitter(); app.root = new Entity('root');
+  app.root.findByName = () => ({ render: { meshInstances: [{ material: new ShaderMaterial() }] } });
+  const targets = new Map(), hands = { targets: [] };
+  const menu = { app, hands, targets: [], xr: { active: false }, hidden: false,
+    context: { time: 0, quad: mesh(), mesh, cameraRotation: {}, pxAt: () => 1,
+      worldAt: (x, y, z) => new Vec3(x, y, z), texture: () => ({ destroy() {} }),
+      addRender(entity, _mesh, material) { entity.render = { meshInstances: [{ material }] }; } },
+    onDestroy: () => () => {},
+    addTarget(name, entity, options) { targets.set(name, { entity, ...options }); hands.targets.push({ name }); return { live: true }; },
+    removeTarget(name) { targets.delete(name); hands.targets = hands.targets.filter(p => p.name !== name); },
+    goTo() { assert.fail('stockUi:false must never be used to render Library'); },
+  };
+  const pc = { Entity, Vec3, ShaderMaterial };
+  let failure = null;
+  const host = createRound5Host({ menu, pc, makeSharedKit: createKit,
+    sharedRoutes: ['home', 'preview', 'search', 'settings', 'library', 'archive', 'for-you', ...ONBOARDING_V2_ROUTES] });
+  const vertical = { route: 'preview', playlist: { maps: [{}] }, busy: false }, notes = [], starts = [];
+  const context = vm.createContext({ round5Host: host, menu, vertical,
+    state: { mode: 'menu', athleteTier: 'admin', premium: { archive: [], forYou: [] }, inbox: null },
+    calibrationUi: { complete: true }, calibrationProfile: { inputMode: () => 'vr' },
+    ONBOARDING_V2_ROUTES, renderOnboardingV2, overlays: null, kitHost: null,
+    beginCalibrationSetup() {}, cancelCalibrationSetup() {}, finishCalibrationSetup() {},
+    vrSetupView: () => ({ xrActive: false, busy: false, continueEnabled: false }),
+    auth: { athlete: null }, game: { libraryView: { songs: [] },
+      getWorkoutModifiersSnapshot: () => ({ locked: true }), setHostedXrHudVisible() {} },
+    myMusic: { libraryItem: () => ({ title: 'My Music', action: 'my-music' }) },
+    primaryView: () => ({ playlist: { id: 'existing', name: 'Existing playlist', songs: [] }, mode: 'flow', lane: 'off', knees: true }),
+    previewChoices: () => ({ mode: 'flow', lane: 'off', knees: true }),
+    selectPlaylist() {}, selectMode() {}, selectPreviewLane() {}, selectPreviewKnees() {}, selectPreviewModifier() {},
+    renderHomeV2, renderPreviewV2, renderSettingsV2, renderSearchV2,
+    getSearchController: () => ({}), createTextEntry: () => ({ dispose() {} }), imageFor: () => null,
+    renderLibraryV2(kit, view, actions) {
+      const screen = renderLibraryV2(kit, view, actions);
+      if (failure === 'build') throw new Error('test render failure');
+      if (failure === 'reveal') screen.reveal = () => { throw new Error('test reveal failure'); };
+      return screen;
+    },
+    buildIdentityText: () => 'source fixture', settingsIdentity: {},
+    say: text => notes.push(text), message: error => error.message,
+    startRun: (...args) => { starts.push(args); return Promise.resolve(); },
+    tierLabel: tier => tier, isRemovedSong: () => false,
+  });
+  vm.runInContext(['menuIdentityView', 'libraryView', 'libraryPlace', 'premiumPlaces', 'paidWorkoutAccess',
+    'requirePaidWorkout', 'admitWorkout', 'leaveRound5', 'legacyPlace', 'showRound5'].map(hook).join('\n'), context);
+  t.after(() => { host.dispose(); for (const [key, value] of globals) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; } });
+  return { host, vertical, notes, starts, targets, context,
+    run: code => vm.runInContext(code, context), fail: value => { failure = value; },
+    settle() { for (let i = 0; i < 30; i++) { menu.context.time += .1; app.emit('update', .1); } },
+    select(name) { const p = [...host.kit.items].find(p => p.name === name && !p.removing); assert.ok(p, name); p.onSelect(); },
+  };
+}
+test('actual admission-rejected Workout keeps Library and subsequent navigation usable', t => {
+  const h = fixture(t);
+  h.run('showRound5("preview")'); assert.equal(h.host.route, 'preview', h.notes.join('\n'));
+  h.select('preview-workout-cta');
+  assert.equal(h.starts.length, 0); assert.match(h.notes.at(-1), /Finish or exit/);
+  h.select('v2-nav-library');
+  assert.equal(h.host.route, 'library', h.notes.join('\n')); assert.equal(h.vertical.route, 'library');
+  h.settle();
+  assert.ok([...h.host.kit.items].some(p => p.name === 'library-row-1' && p.alive && p.root.enabled && p.show > .9));
+  h.select('v2-nav-settings'); assert.equal(h.host.route, 'settings', h.notes.join('\n'));
+  h.select('v2-nav-library'); assert.equal(h.host.route, 'library');
+  h.select('v2-nav-search'); assert.equal(h.host.route, 'search', h.notes.join('\n'));
+  h.select('v2-nav-library'); assert.equal(h.host.route, 'library');
+  h.select('back'); assert.equal(h.host.route, 'home', h.notes.join('\n'));
+});
+for (const failure of ['build', 'reveal']) test(`actual ${failure} failure preserves previous screen, route and targets; retry works`, t => {
+  const h = fixture(t); h.run('showRound5("preview")');
+  assert.equal(h.host.route, 'preview', h.notes.join('\n'));
+  const previous = h.host.screen, kit = h.host.kit;
+  const parts = [...kit.items].filter(p => p.alive && !p.removing);
+  h.fail(failure); h.run('legacyPlace("library")');
+  assert.equal(h.host.screen, previous); assert.equal(h.host.kit, kit);
+  assert.equal(h.host.route, 'preview'); assert.equal(h.vertical.route, 'preview');
+  assert.deepEqual([...kit.items].filter(p => p.alive && !p.removing), parts,
+    'failed candidate parts retire through the real kit lifecycle; prior parts stay usable');
+  for (const p of parts.filter(p => p.onSelect)) assert.ok(h.targets.has(p.id), 'prior input registration remains');
+  assert.match(h.notes.at(-1), /Could not open library: test .* failure/);
+  h.fail(null); h.run('legacyPlace("library")'); assert.equal(h.host.route, 'library');
+  h.run('showRound5("settings")'); assert.equal(h.host.route, 'settings');
+});
+test('actual Home guard still requires completed calibration', t => {
+  const h = fixture(t); h.run('showRound5("library")');
+  h.run('calibrationUi.complete = false; showRound5("home")');
+  assert.equal(h.host.route, 'setup-vr', h.notes.join('\n'));
+  assert.equal(h.vertical.route, 'setup-vr', 'no navigation recovery bypasses first-run calibration');
+});

@@ -51,6 +51,7 @@ import { createMenuKit, attachSharedMenuFraming } from "./home-kit.js";
 import { renderHomeV2 } from "./home-v2.js";
 import { renderPreviewV2 } from "./preview-v2.js";
 import { renderSearchV2 } from "./search-v2.js";
+import { renderLibraryV2 } from "./library-v2.js";
 import { createSearchController } from "./search-controller.js";
 import { createTextEntry, setTheme, themeList } from "@aerobeat/web-ui/menu-kit";
 import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from "./onboarding-v2.js";
@@ -252,13 +253,13 @@ function hideGameControls() {
 
 function bindRound5(m) {
   round5Host = createRound5Host({ menu: m, pc, makeSharedKit: createMenuKit,
-    sharedRoutes: ["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "playing", "paused", "between", "results", ...ONBOARDING_V2_ROUTES] });
+    sharedRoutes: ["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
   const host = round5Host;
   const offHomeFraming = attachSharedMenuFraming(m, host,
     () => state.mode === "menu" && !m.hidden,
     () => {
       if (state.mode !== "menu") return;
-      if (["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "results"].includes(host.route)) showRound5(host.route);
+      if (["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
       else if (ONBOARDING_V2_ROUTES.includes(host.route)) host.screen?.update();
     });
   let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false;
@@ -618,6 +619,7 @@ function syncFlatGameplay(gameplay = flatUi.session) {
 }
 function leaveRound5() { round5Host?.suspend(); game.setHostedXrHudVisible(true); overlays?.reset(); }
 function legacyPlace(id) {
+  if (["library", "archive", "for-you"].includes(id)) return showRound5(id);
   leaveRound5();
   kitHost?.close({ id });
   if (menu.hidden) menu.setHidden(false);
@@ -971,6 +973,9 @@ async function selectPreviewModifier(key, value) {
   } catch (error) { vertical.error = message(error); }
   finally { vertical.busy = false; refreshRound5(); }
 }
+function libraryView(route) {
+  return menuIdentityView(route === "library" ? libraryPlace() : premiumPlaces().find(([id]) => id === route)?.[1]);
+}
 function refreshRound5() {
   if (!round5Host?.active) return;
   if (vertical.route === "search" && vertical.searchXr !== Boolean(menu.xr.active)) { showRound5("search"); return; }
@@ -981,6 +986,7 @@ function refreshRound5() {
   else if (vertical.route === "privacy") round5Host.update(privacyMenuView());
   else if (vertical.route === "more") round5Host.update(menuIdentityView({}));
   else if (vertical.route === "themes") round5Host.update(themesView());
+  else if (["library", "archive", "for-you"].includes(vertical.route)) round5Host.update(libraryView(vertical.route));
 }
 function onboardingView(route, data = {}) {
   data ??= {};
@@ -1034,6 +1040,8 @@ function showRound5(route, supplied = null, actions = null) {
     const input = calibrationProfile.inputMode();
     route = input === "vr" ? "setup-vr" : input === "webcam" ? "setup-webcam" : "setup";
   }
+  const previousRoute = vertical.route;
+  try {
   if (supplied && ONBOARDING_V2_ROUTES.includes(route)) supplied = onboardingView(route, supplied);
   if (supplied && round5Host.active && round5Host.route === route) { round5Host.update(supplied); return; }
   overlays?.reset();
@@ -1062,6 +1070,16 @@ function showRound5(route, supplied = null, actions = null) {
       });
       // Home supplies the common bars; do not overlay the old account/utility chrome.
       return screen;
+    } else if (["library", "archive", "for-you"].includes(route)) {
+      return renderLibraryV2(kit, libraryView(route), {
+        home: () => showRound5("home"), search: () => showRound5("search"), library: () => showRound5("library"),
+        settings: () => showRound5("settings"), account: () => { void showAccountPlace(); },
+        calibrate: () => showRound5("setup"),
+        friends: () => { if (!auth.athlete) void showAccountPlace(); else void openFriends(); },
+        fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
+        back: () => showRound5(route === "library" ? "home" : "library"),
+        select: (data, index) => onItem({ screen: route, data, index, xr: Boolean(menu.xr.active) }),
+      });
     } else if (route === "search") {
       vertical.searchXr = Boolean(menu.xr.active);
       const controller = getSearchController(), entry = createTextEntry(kit, menu);
@@ -1202,6 +1220,10 @@ function showRound5(route, supplied = null, actions = null) {
       update(next) { update(next); for (const p of extras) p.redraw(); chrome.find((p) => p.key === "account-chip")?.redraw(); },
       reveal(o) { reveal(o); kit.reveal(chrome, o); }, remove() { remove(); for (const p of chrome) kit.remove(p); } };
   });
+  } catch (error) {
+    vertical.route = previousRoute;
+    say(`Could not open ${route}: ${message(error)}`);
+  }
 }
 function signIn() {
   if (!calibrationUi.complete) { say("Finish calibration before signing in."); return; }
@@ -1290,7 +1312,7 @@ function onItem(item) {
   if (item.screen === "account" && data?.action === "delete-confirm") { void deleteAccountData(); return; }
   if (item.screen === "account" && data?.action === "sign-out") { say("Signing out…", 0); void auth.signOut().catch((error) => say(`Sign-out failed: ${message(error)}`)); return; }
   if (item.screen === "library" && data?.action === "premium") {
-    void menu.goTo({ id: data.place }); return;
+    legacyPlace(data.place); return;
   }
   if ((item.screen === "archive" || item.screen === "for-you") && data?.removedPlaylist) { void openRemovedPlaylist(data.removedPlaylist); return; }
   if (item.screen === "removed" && data?.action === "similar") { void playSimilar(data.replacementId, item.xr); return; }
@@ -1674,7 +1696,11 @@ function premiumPlaces() {
 let libraryTimer = 0;
 function refreshLibraryPlace() {
   clearTimeout(libraryTimer);
-  libraryTimer = setTimeout(() => { if (menu && !menu.destroyed) void menu.setPlace("library", libraryPlace()); }, 200);
+  libraryTimer = setTimeout(() => {
+    if (!menu || menu.destroyed) return;
+    void menu.setPlace("library", libraryPlace());
+    if (round5Host?.active && vertical.route === "library") refreshRound5();
+  }, 200);
 }
 
 /**

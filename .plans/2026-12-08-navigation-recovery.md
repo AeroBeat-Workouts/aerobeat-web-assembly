@@ -1,0 +1,42 @@
+# December 8 Library navigation recovery
+
+Status: SOURCE COMPLETE; actual affected-build acceptance remains with Lead467/C4.
+Bead: aerobeat-web-assembly-svm61. Branch: menu-integration.
+Parent plan: .plans/2026-12-08-daily-quest-p0.md.
+
+## Decision and next boundary
+Library must stay usable after a rejected Workout. The confirmed source defect is not a calibration rule: the app removes its custom screen and navigates to the stock Library renderer although stock UI is disabled. Navigation errors must retain the previous page and use the existing error notice.
+
+Next: Parent builds only when its served candidate is idle, then checks returning guest/admin Workout → Library → Search/Settings/Home on the sole assigned Spark browser. Physical Quest behavior remains separately unproved. Parent owns the live acceptance matrix; this source-only lane does not duplicate or pass its installed rows.
+
+## Approved scope and constraints
+Own app.js navigation, necessary Round5 lifetime helper and Library renderer, a new focused regression, and this record. No admission/Root/index, Preview, E2E, pins, package.json, parent README/plan, foreign tests, browser, console-validator, cloud or dist rebuild. Retain genuine account, calibration and active-workout constraints. No new framework or UI widgets: compose existing common-kit bars, panel, rows and Back from real native place data/onItem.
+
+## Executed milestones
+1. COMPLETE — read README/active plan/status, claimed svm61, diagnosed before edits. Persisted full diagnosis in .tmp/dec8-navigation-diagnosis.md.
+2. COMPLETE — route Library/Archive/For You through the shared kit. Native data/action handlers remain authoritative. Refresh visible Library when the native collection changes.
+3. COMPLETE — stage replacement parts before removing the current page. Reuse the existing kit: the pinned public kit has kit-local input IDs, so creating two copies would collide. On build/reveal failure retire only new parts, preserve the old screen/route, and report through existing say(). A factory change stages its candidate before disposing the old supplier.
+4. COMPLETE — focused source regressions and source gates. Document exact gaps below; intentional scoped files committed/pushed in this lane.
+
+## Confirmed causal path
+Cached configuration can leave the old native session calibrating; the old modifier snapshot reports locked and admitWorkout returns with its existing notice. Worker9b owns that separate Root fix. Preview's Library callback then invokes legacyPlace, which used to suspend Round5. runtime.goToScreen accepts Library, but runtime.want returns no targets because createMenu used stockUi:false. Thus a successful native navigation leaves zero panels without needing an exception. This is source-confirmed and is consistent with, not a replay of, Derrick's 18:14 physical report.
+
+## Files
+- src/integration/app.js: Library binding/native data/actions, collection refresh and route-error rollback.
+- src/integration/round5-host.js: transactional screen replacement using existing kit lifetime.
+- src/integration/library-v2.js: existing common-kit list presentation only.
+- test/integration-navigation-recovery.test.js: production app hooks/host/real pinned kit and renderers, Canvas/GPU scene fixtures, test-only renderer failures.
+- This plan. Diagnosis remains a local ignored artifact, not an installed proof.
+
+## Exact validation
+SOURCE ONLY, no browser or build:
+- `node --test test/integration-navigation-recovery.test.js test/integration-calibration-app.test.js test/integration-calibration-continue-app.test.js test/menu-kit-core.test.js test/integration-preview-held-input.test.js test/integration-gameplay-v2.test.js`: 126/126 pass.
+- Focused navigation rerun after adding real Search/Home/setup and kit-frame visibility assertions: 4/4 pass. Covers actual rejected admission callback → Library → Settings → Library → Search → Library → Home; partial build/reveal rollback + retry; unchanged incomplete-calibration redirect.
+- `npm run check:jsdoc`, `check:imports`, `check:components`, `check:docs`: pass.
+- `node --check` on app.js, round5-host.js, library-v2.js and new test; `git diff --check`: pass.
+- Additional existing `node --test test/integration-round5-host.test.js test/integration-home-v2.test.js`: 95/98 pass. Three old assertions are intentionally incompatible with this approved fix: Home-v2 line94 demands disposing the old supplier before constructing its replacement; Round5 tests "legacy Library/More and results Back re-enter production Home without another world" and "actual More preserves identity/navigation and only Settings/Library native intents without old chrome" demand that Library suspend the host and enter the now-disabled stock route. Foreign tests were NOT edited. Parent owns updating those expectations; log .tmp/dec8-navigation-host.tap. These are not represented as a passing full suite.
+
+No npm check/test aggregate, check:console, browser launch, screenshot, dist rebuild, supplier staging, cloud request or physical check was performed. No counterfactual run was commissioned. Node fixtures establish source behavior, not real XR visibility, native hold timing or installed acceptance.
+
+## Documentation and handoff
+This narrow behavior/limitations record is the documentation output; Parent owns the dirty README and active daily plan. Preserve all foreign dirt including retained dist roots and :memory:.ses. Ready for Parent integration and its actual returning-account journey; no private014 publication is authorized by this lane's source result.

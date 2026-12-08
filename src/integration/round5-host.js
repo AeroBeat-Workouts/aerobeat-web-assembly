@@ -43,15 +43,25 @@ export function createRound5Host({ menu, pc, makeKit = createKit, makeSharedKit 
     get screen() { return screen; },
     show(id, build) {
       if (disposed) return;
-      screen?.remove();
       const factory = shared.has(id) ? makeSharedKit : makeKit;
-      // One live kit. Retire the prior supplier before crossing the migration seam.
-      if (kit && kitFactory !== factory) { kit.dispose(); kit = null; }
-      kitFactory = factory;
-      kit ??= factory(menu, pc);
-      kit.clear();
-      route = id; screen = build(kit);
-      suppressStock(); screen.reveal({ delay: 0.15 });
+      // Keep one kit per supplier: the pinned public kit's target IDs are
+      // kit-local. Stage new parts without clearing the usable previous page.
+      const candidate = kit && kitFactory === factory ? kit : factory(menu, pc);
+      const previousParts = new Set(candidate.items);
+      let next;
+      try {
+        next = build(candidate);
+        next.reveal({ delay: 0.15 });
+      } catch (error) {
+        next?.remove();
+        if (candidate !== kit) candidate.dispose();
+        else candidate.clear(part => !previousParts.has(part));
+        throw error;
+      }
+      screen?.remove();
+      if (candidate !== kit) kit?.dispose();
+      kit = candidate; kitFactory = factory; route = id; screen = next;
+      suppressStock();
     },
     update(view) { screen?.update(view); },
     suspend, dispose,
