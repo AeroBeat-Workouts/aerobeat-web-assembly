@@ -1,6 +1,6 @@
 // @ts-check
 // Real pre-workout composition. Host owns selected content, permissions and every setting.
-import { part, button, text, glyph, rr, coverRect, clipped, toggle, rowBackground, palette,
+import { part, button, disableTarget, text, glyph, rr, coverRect, clipped, toggle, rowBackground, palette,
   buildHomeV2Bars, panelSwitcher, isNarrow, hoverTip, movingPart, scrollMotion, homeV2Chevron,
   TARGET_MIN, TARGET_GAP, TEXT_MIN } from '@aerobeat/web-ui/menu-kit';
 
@@ -138,7 +138,13 @@ export function renderPreviewV2(kit, initial, actions) {
   }
   function refresh() {
     Object.assign(account,{label:view.signedIn?view.handle?.split('#')[0]??'':'Guest',subLabel:view.signedIn?view.tierLabel??'':'Login To Save Progress'});
-    for(const [p,patch] of bindings)p.set(patch());
+    for(const [p,patch] of bindings){
+      const next=patch();
+      // Logical disabling alone lets native dwell consume the next ready gesture.
+      // Sync transitions only: unrelated refreshes must preserve modal input muting.
+      if('disabled' in next&&p.disabled!==Boolean(next.disabled))disableTarget(menu,p,Boolean(next.disabled));
+      p.set(next);
+    }
     for(const p of [...bars,...body])p.redraw();
     for(const motion of motions)motion.paint();
   }

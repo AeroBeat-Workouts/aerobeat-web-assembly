@@ -1,0 +1,204 @@
+// @ts-check
+// SOURCE ONLY: actual pinned public kit + Preview + native hands/runtime handlers.
+// Only Canvas/GPU geometry is stubbed (as in menu-kit-core's nativeSetup).
+// startRun is the observation boundary: no fabricated calibration, account, or gameplay proof.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { readFileSync, realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import vm from 'node:vm';
+import { Vec3 } from 'playcanvas';
+import { createKit, bindMenuTheme } from '@aerobeat/web-ui/menu-kit';
+import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
+import { renderPreviewV2 as currentPreview } from '../src/integration/preview-v2.js';
+import { createHands, HOLD_MS } from '../src/menu/hands.js';
+import { readPlaylistThemeToggle, savePlaylistThemeToggle, isThemePickerTier } from '../src/integration/theme-picker.js';
+
+// Optional RED check against a reviewed Git revision, without modifying shared product files.
+// Only the bare public-package specifier is resolved for Node's data-URL module loader.
+const baseline = process.env.AEROBEAT_PREVIEW_HELD_BASELINE;
+const renderPreviewV2 = baseline ? (await import('data:text/javascript;base64,' + Buffer.from(
+  execFileSync('git', ['show', `${baseline}:src/integration/preview-v2.js`], {
+    cwd: fileURLToPath(new URL('..', import.meta.url)), encoding: 'utf8',
+  }).replace("'@aerobeat/web-ui/menu-kit'", JSON.stringify(import.meta.resolve('@aerobeat/web-ui/menu-kit'))),
+).toString('base64'))).renderPreviewV2 : currentPreview;
+
+const runtimeSource = readFileSync(new URL('../src/menu/runtime.js', import.meta.url), 'utf8');
+const appSource = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+const publicKitPath = realpathSync(fileURLToPath(import.meta.resolve('@aerobeat/web-ui/menu-kit')));
+assert.ok(publicKitPath.includes('/.tmp/theme-snapshots/aerobeat-web-ui/'), 'exercise the pinned public kit, not assembly local kit');
+bindMenuTheme(primitives);
+class BoundingBox {
+  copy(b) { this.min = b.min; this.max = b.max; return this; }
+  add(b) { this.min.min(b.min); this.max.max(b.max); return this; }
+  getMin() { return this.min; }
+  getMax() { return this.max; }
+}
+class Entity {
+  children = []; position = new Vec3(); scale = new Vec3(1, 1, 1); enabled = true;
+  constructor(name) { this.name = name; }
+  addChild(child) { this.children.push(child); }
+  setPosition(x, y, z) { this.position = typeof x === 'object' ? x.clone() : new Vec3(x, y, z); }
+  getPosition() { return this.position; }
+  setLocalPosition(x, y, z) { this.setPosition(x, y, z); }
+  setLocalScale(x, y, z) { this.scale.set(x, y, z); }
+  getLocalScale() { return this.scale; }
+  setRotation() {}
+  setLocalEulerAngles() {}
+  destroy() { this.enabled = false; }
+}
+class ShaderMaterial {
+  parameters = new Map();
+  setParameter(k, v) { this.parameters.set(k, { data: v }); }
+  getParameter(k) { return this.parameters.get(k); }
+  update() {}
+  destroy() {}
+}
+function mesh() { return { refCount: 0, incRefCount() { this.refCount++; }, decRefCount() { this.refCount--; }, destroy() {} }; }
+function drawingContext() {
+  return new Proxy({ measureText: s => ({ width: String(s).length * 6, actualBoundingBoxLeft: 0,
+    actualBoundingBoxRight: String(s).length * 6, actualBoundingBoxAscent: 15, actualBoundingBoxDescent: 4 }),
+  createLinearGradient: () => ({ addColorStop() {} }) }, { get: (o, key) => key in o ? o[key] : () => {} });
+}
+function fixture(t, { loading = false, tier = 'admin', mode = 'boxing' } = {}) {
+  let now = 0, native;
+  const savedGlobals = Object.fromEntries(['document', 'innerWidth', 'innerHeight'].map(k => [k, globalThis[k]]));
+  globalThis.document = { createElement: () => ({ getContext: () => drawingContext() }) };
+  globalThis.innerWidth = 1600; globalThis.innerHeight = 1000;
+  t.mock.method(performance, 'now', () => now);
+  const app = new EventEmitter(), canvas = new EventTarget();
+  canvas.getBoundingClientRect = () => ({ left: 0, top: 0 });
+  app.graphicsDevice = { canvas }; app.root = new Entity('root');
+  app.root.findByName = () => ({ render: { meshInstances: [{ material: new ShaderMaterial() }] } });
+  const hands = createHands({ Vec3, BoundingBox }, app, null, { project: (p, out) => out.copy(p) });
+  hands.onState(s => { native = s; });
+  const ctx = { time: 0, quad: mesh(), mesh, cameraRotation: {}, pxAt: () => 1,
+    worldAt: (x, y, z) => new Vec3(x, y, z), texture: () => ({ destroy() {} }),
+    addRender(entity, _mesh, material) { entity.render = { meshInstances: [{ material }] }; } };
+  const declarations = runtimeSource.slice(runtimeSource.indexOf('  let busyUntil ='), runtimeSource.indexOf('  function showAt('));
+  const clockStart = runtimeSource.indexOf('    const now = performance.now() / 1000;', runtimeSource.indexOf('  app.on("update", () =>'));
+  const clock = runtimeSource.slice(clockStart, runtimeSource.indexOf('    ctx.headPosition.copy', clockStart));
+  const updateStart = runtimeSource.indexOf('    for (const x of extras)');
+  const update = runtimeSource.slice(updateStart, runtimeSource.indexOf('    theme.update(ctx, dt, true);', updateStart));
+  const rc = vm.createContext({ app, ctx, hands, objs: [], destroyed: false, lastClick: -1e9, performance });
+  // Evaluate the unmodified public target methods and extra-target update lifecycle.
+  const addStart = runtimeSource.indexOf('    addTarget(name, entity,');
+  const removeStart = runtimeSource.indexOf('    removeTarget(name)', addStart);
+  const removeEnd = runtimeSource.indexOf('\n    },', removeStart) + '\n    },'.length;
+  const targetApi = runtimeSource.slice(addStart, removeEnd);
+  assert.ok(addStart >= 0 && removeStart > addStart && removeEnd > removeStart);
+  assert.ok(clock.includes('ctx.time +=') && update.includes('x.live = !moving'), 'use actual native lifecycle');
+  vm.runInContext(`${declarations}\nlet last = performance.now() / 1000;\nglobalThis.api = {${targetApi}};\napp.on('update', () => { if (destroyed) return; ${clock}\nconst moving = busy();\n${update}\n});`, rc);
+  const menu = { app, context: ctx, hands, xr: { active: false }, addTarget: rc.api.addTarget, removeTarget: rc.api.removeTarget };
+  const captureClick = () => { rc.lastClick = now; };
+  // Emulates runtime's window capture ordering before the genuine canvas click listener.
+  const pc = { Entity, Vec3, ShaderMaterial };
+  const kit = createKit(menu, pc);
+  const playlist = { id: 'returning-admin-existing-playlist', name: 'Existing playlist', maps: [{ id: 'existing-map', songName: 'Existing song' }] };
+  const stored = new Map(), storage = { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) };
+  assert.equal(savePlaylistThemeToggle(storage, { tier: 'admin', playlistId: playlist.id, on: false }), true);
+  const choices = { mode, lane: 'off', knees: true };
+  const vertical = { route: 'preview', busy: loading, playlist, difficulty: 3, error: '', progress: { last: { score: 1234 } } };
+  const starts = [], notes = [];
+  const host = vm.createContext({ vertical, state: { mode: 'menu', athleteTier: tier, lastResult: { playlist } }, menu,
+    auth: { athlete: { id: 'returning-athlete', tier, friends: { handle: 'returning_admin#1234' } } },
+    pickerStorage: () => storage, readPlaylistThemeToggle, isThemePickerTier, tierLabel: value => value,
+    themeCatalog: { themes: [] }, registry: { current: () => ({ id: 'frutiger-aqua' }) }, round5ThemePreviews: {}, imageFor: () => null,
+    previewChoices: () => choices, game: { getWorkoutModifiersSnapshot: () => ({ speed: 1 }) },
+    getGameSetupSnapshot: () => ({ obstaclesEnabled: true }), say: value => notes.push(value),
+    refreshRound5() {}, message: String,
+    startRun: (...args) => { starts.push(args); return Promise.resolve(); } });
+  const paidStart = appSource.indexOf('function paidWorkoutAccess()');
+  const paidEnd = appSource.indexOf('async function selectMode(', paidStart);
+  vm.runInContext(appSource.slice(paidStart, paidEnd), host);
+  const playStart = appSource.indexOf('play: () => { const p = vertical.playlist');
+  const playEnd = appSource.indexOf(',\n        options:', playStart);
+  const actions = vm.runInContext(`({${appSource.slice(playStart, playEnd)}})`, host);
+  vm.runInContext(appSource.slice(appSource.indexOf('function playlistView(p)'), appSource.indexOf('function gameplayMode()')) + '\n' +
+    appSource.slice(appSource.indexOf('function primaryView()'), appSource.indexOf('function getSearchController()')), host);
+  let view = host.primaryView();
+  assert.equal(view.useTheme, false, 'actual Preview view restores nondefault saved theme Off');
+  const screen = renderPreviewV2(kit, view, actions);
+  function projectParts() {
+    for (const part of kit.items) part.root.findComponents = () => {
+      const p = part.root.getPosition();
+      return [{ enabled: true, entity: part.root, meshInstances: [{ aabb: {
+        min: new Vec3(p.x - part.w / 2, p.y - (part.h ?? part.w) / 2, .9),
+        max: new Vec3(p.x + part.w / 2, p.y + (part.h ?? part.w) / 2, 1.1),
+      } }] }];
+    };
+  }
+  const frame = (ms = 16) => { now += ms; projectParts(); app.emit('update', Math.min(.1, ms / 1000)); };
+  const move = (x, y) => { const event = new Event('pointermove'); Object.assign(event, { clientX: x, clientY: y, pointerType: 'mouse' }); canvas.dispatchEvent(event); };
+  const find = name => [...kit.items].find(p => p.name === name && !p.removing);
+  const click = part => { captureClick(); const event = new Event('click'); Object.assign(event, { clientX: part.x, clientY: part.y, pointerType: 'mouse' }); canvas.dispatchEvent(event); };
+  move(2200, 2000); screen.reveal({ delay: 0 });
+  for (let i = 0; i < 20; i++) frame(100);
+  const updateView = patch => {
+    if ('loading' in patch) vertical.busy = patch.loading;
+    if ('progress' in patch) vertical.progress = patch.progress;
+    view = { ...host.primaryView(), ...patch }; screen.update(view);
+    assert.equal(readPlaylistThemeToggle(storage, playlist.id), false, 'refresh retains genuinely saved Off');
+    assert.equal(view.useTheme, false);
+  };
+  t.after(() => { screen.remove(); kit.dispose(); hands.destroy(); for (const [key, value] of Object.entries(savedGlobals)) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; } });
+  return { kit, screen, hands, starts, notes, playlist, vertical, find, frame, move, click, updateView,
+    get native() { return native; }, enter() { const p = find('preview-workout-cta'); move(p.x, p.y); frame(); },
+    registration: p => hands.targets.find(target => target.name === p.id) };
+}
+
+for (const initialLoading of [true, false]) test(`stationary mouse starts fresh hold after ${initialLoading ? 'initial loading' : 'ready → loading'} → ready`, t => {
+  const f = fixture(t, { loading: initialLoading });
+  const cta = f.find('preview-workout-cta');
+  if (!initialLoading) {
+    f.enter(); f.frame(100); // Start a real ready hold, then become loading without moving.
+    f.updateView({ loading: true }); f.frame(1);
+  } else f.enter();
+  f.frame(HOLD_MS);
+  assert.equal(f.starts.length, 0, 'disabled gesture must not start a workout');
+  t.diagnostic(JSON.stringify({ partDisabled: cta.disabled, nativeDisabled: Boolean(f.registration(cta).disabled), consumed: f.native.consumed?.name ?? null }));
+  f.updateView({ loading: false }); f.frame(1);
+  f.frame(HOLD_MS - 1); assert.equal(f.starts.length, 0, 'must not reuse time spent disabled');
+  f.frame(1);
+  assert.equal(f.starts.length, 1, 'ready stationary pointer must start a fresh 520ms hold, not remain consumed by disabled CTA');
+  assert.equal(f.starts[0][1], f.playlist, 'uses the same existing playlist, not a new selection');
+});
+
+test('returning admin ready physical hold and release-click reach actual host action', t => {
+  const f = fixture(t); f.enter(); f.frame(HOLD_MS - 1); assert.equal(f.starts.length, 0);
+  f.frame(1); assert.equal(f.starts.length, 1); f.frame(2 * HOLD_MS); assert.equal(f.starts.length, 1);
+  f.click(f.find('preview-workout-cta')); assert.equal(f.starts.length, 2, 'real click stays parallel to consumed dwell');
+});
+
+test('actual removed screen cannot activate through old native hit cache', t => {
+  const f = fixture(t); const cta = f.find('preview-workout-cta'); f.enter();
+  f.screen.remove(); f.click(cta); f.frame(HOLD_MS); assert.equal(f.starts.length, 0);
+});
+
+test('loading suppresses physical click and hold callbacks', t => {
+  const f = fixture(t, { loading: true }); f.enter(); f.click(f.find('preview-workout-cta')); f.frame(2 * HOLD_MS);
+  assert.equal(f.starts.length, 0);
+});
+
+test('unrelated refresh preserves native modal muting when logical disabled is unchanged', t => {
+  const f = fixture(t, { tier: 'free', mode: 'flow' }); const cta = f.find('preview-workout-cta');
+  f.click(f.find('preview-difficulty')); f.frame();
+  assert.ok(f.find('premium-tip'), 'real locked control opened actual pinned-kit modal');
+  assert.equal(cta.disabled, false); assert.equal(f.registration(cta).disabled, true);
+  f.updateView({ progress: { last: { score: 5678 } } });
+  assert.equal(f.registration(cta).disabled, true, 'unchanged logical enabled state cannot unmute modal');
+  f.frame(); f.click(cta); f.enter(); f.frame(HOLD_MS); assert.equal(f.starts.length, 0);
+});
+
+test('free baseline Flow reaches the actual host action through ready held input', t => {
+  const f = fixture(t, { tier: 'free', mode: 'flow' }); f.enter(); f.frame(HOLD_MS);
+  assert.equal(f.starts.length, 1); assert.deepEqual(f.notes, []);
+});
+
+for (const tier of ['free', 'paid', 'admin']) test(`actual ${tier} Boxing admission remains intact for native hold`, t => {
+  const f = fixture(t, { tier }); f.enter(); f.frame(HOLD_MS);
+  assert.equal(f.starts.length, tier === 'free' ? 0 : 1);
+  if (tier === 'free') assert.match(f.notes.join(' '), /Premium/);
+});
