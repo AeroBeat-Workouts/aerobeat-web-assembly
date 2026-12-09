@@ -1,0 +1,10 @@
+exec(open('/home/derrick/aerobeat-solo-equipment-001/lib.py').read());setup_scene();hands=reload_hands()
+exec(open('/home/derrick/aerobeat-solo-equipment-001/saber2.py').read())
+exec(open('/home/derrick/aerobeat-solo-equipment-001/joinexp.py').read().split('exec(open')[0])
+SP.clear();S=build_saber2();print('tris',tris(S),breakdown(S))
+O=R/'final2'/'saber';j=join_export(S,O/'tmp.glb','tmp')
+for o in S: o.hide_render=True
+TAG=globals().get('TAG','sj')
+render_prod([j],(0,.035,0),.26,TAG,tag='j_',res=700,views={'front':(0,0,-3),'side':(3,0,0),'back':(0,0,3),'threeq':(2.1,.35,-2.1),'sideL':(-3,0,0)})
+bpy.data.objects.remove(j,do_unlink=True)
+exec(open('/home/derrick/aerobeat-solo-equipment-001/jchk.py').read())

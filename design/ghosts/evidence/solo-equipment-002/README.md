@@ -36,3 +36,11 @@ The glove still needs its first critic. Known gaps: the panel outlines are simpl
 ## Not done
 
 Nothing here has been tested in the app, the PlayCanvas renderer or on Quest, and there is no art acceptance.
+
+## Handle-connection pass (14:46–15:21 ET, after Derrick's feedback)
+
+Derrick said the handle parts looked detached. The fix is one continuous shell loft: pommel, fitted grip, shoulder, crown and emitter are now a single mesh, smoothed along the shaft and around it, and clamped so it never cuts into any of the four posed grip hands. Glow tabs became face inlays instead of separate pieces. The button is oriented to the surface normal and seated in it. The lanyard is a thin cord loop hanging from an eyelet in the pommel base.
+
+- **Six fresh handle critics** (): critics 01–04 found significant issues, mostly the strap attachment. **Critics 05 and 06 both returned NO SIGNIFICANT ISSUES LEFT WITHIN BUDGET.** Between them, the lanyard got a sideways bow; a button-depth tweak was tried and reverted.
+- **Output:**  + , 1,484 triangles, 4 materials, no textures. Fit: 0 grip vertices inside any of the 4 posed hands; min clearance 0.45–0.84 mm. Board:  (before/after, hilt vs reference).
+- **Remaining minor items:** eyelet readability, the button bump in side view, the crown collar step, panel top ends.

@@ -19,49 +19,74 @@ def build_saber2():
     gy=SP.get('gy',[.010,.022,.034,.046,.058,.070,.082,.094,.104,.110])
     base=SP.get('base',[(-.024,.0080),(-.0222,.0140),(-.019,.0160),(-.013,.0152),(-.005,.0136),(.003,.0120)])
     head=SP.get('head',[(.1150,.0130),(.1195,.0152),(.1245,.0170),(.1290,.0180),(.1325,.0182)])
-    rows=[]
-    for y,r in base: rows.append((y,[ell(2*math.pi*i/NA,r,r*.95,r*1.08) for i in range(NA)],0))
+    # ONE continuous loft: pommel -> fitted grip -> shoulder -> crown -> emitter. No separate head mesh.
+    crown=SP.get('crown',[(.1334,.0180,'w'),(.1340,.0176,'s'),(.1352,.0175,'t'),(.1358,.0178,'s'),(.1370,.0178,'t'),(.1385,.0172,'w'),(.1400,.0163,'w'),(.1413,.0151,'w'),(.1420,.0145,'d'),(.1440,.0140,'g'),(.1484,.0132,'g'),(.1488,.0108,'d')])
+    ys=[y for y,_ in base]+gy+[y for y,_ in head]+[y for y,_,_ in crown]
+    def circle(r,sx=1,szn=.95,szp=1.08): return [ell(2*math.pi*i/NA,r,r*szn,r*szp) for i in range(NA)]
+    R=[]
+    for y,r in base: R.append(circle(r))
+    lim=[]
     for y in gy:
         bul=SP.get('belly',.0085)*max(0,math.sin(math.pi*(y-.015)/.075)) if .015<y<.09 else 0
         cx,czn,czp=SP.get('cap',(.0128,.0120,.0165))
         SP['_cap']=(cx,czn+bul,czp+.4*bul)
-        rows.append((y,grip_sec2(y),0))
-    for y,r in head: rows.append((y,[ell(2*math.pi*i/NA,r,r*.96,r*1.04) for i in range(NA)],0))
-    nb,ng=len(base),len(gy)
+        R.append(grip_sec2(y))
+    for y,r in head: R.append(circle(r,1,.96,1.04))
+    for y,r,_ in crown: R.append([r]*NA)
+    # hand-clearance ceiling for every row (inf outside the grasp)
+    ceil=[[(free_r(y,ai)-SP.get('margin',.0008)) if .006<y<.112 else 9 for ai in range(NA)] for y in ys]
+    # blend: smooth along Y (per angle) so pommel/grip/shoulder flow into each other; keep crown/emitter profile fixed
+    nfix=len(crown)
+    for it in range(SP.get('smooth_it',6)):
+        Rn=[r[:] for r in R]
+        for k in range(1,len(R)-nfix-1):
+            for ai in range(NA):
+                avg=(R[k-1][ai]+2*R[k][ai]+R[k+1][ai])/4
+                Rn[k][ai]=min(max(avg,R[k][ai]*.97),ceil[k][ai]) if True else avg
+        # angular smoothing too
+        for k in range(1,len(R)-nfix):
+            Rn[k]=[min((Rn[k][ai-1]+2*Rn[k][ai]+Rn[k][(ai+1)%NA])/4*1.0+0.0,ceil[k][ai]) if ceil[k][ai]<9 else (Rn[k][ai-1]+2*Rn[k][ai]+Rn[k][(ai+1)%NA])/4 for ai in range(NA)]
+        R=Rn
+    rows=[(y,r,0) for y,r in zip(ys,R)]
+    nb,ng,nh=len(base),len(gy),len(head)
     darkI=SP.get('darkI',{10,11,12,13,14}); edgeI=SP.get('edgeI',{9,15})
+    kc=nb+ng+nh-1   # first crown band index
     def mf(k,i):
-        if k<0 or k==0: return 1
+        if k<0: return 1
+        if k>=kc:
+            c=k-kc
+            if c<0 or c>=len(crown)-1: return 2
+            a_,b_=crown[c][2],crown[c+1][2]
+            if a_=='s' and b_=='t': return 2 if i in (15,0,1,7,8,9) else 1
+            if a_ in 'st' and b_ in 'st': return 1
+            if a_=='w' or b_=='w': return 0 if not(a_=='w' and b_=='d') else 0
+            if a_=='g' and b_=='g': return 2
+            return 1
         if k<=2: return 1
+        if k==3 and i in (11,12,13): return 2   # front L-pad inlay
+        if k==3 and i in (3,4,5): return 2      # back ring inlay
         if k<nb-1: return 0
-        if nb-1<=k<nb+ng-2:
+        if nb-1<=k<nb+ng-1:
             if i in darkI and k<nb+ng-3: return 1
-            if i in {3,4,5} and k<nb+int(ng*.6): return 1   # back lower dark grip panel
+            if i in {3,4,5} and k<nb+int(ng*.6): return 1
             if i in edgeI and k>=nb: return 2
-            if i in {0,1,2,7,8,9} : return 1   # full-length dark side panels
+            if i in {0,1,2,7,8,9}: return 1
         return 0
-    objs.append(rings_mesh('Shell',rows,M,mf,cap0=True,cap1=False))
-    # crown: dark slotted band, white rim, glowing emitter ring, bright collar
-    cr=SP.get('crown',[(.1325,.0176,'s'),(.1338,.0176,'t'),(.1344,.0176,'s'),(.1357,.0176,'t'),(.1363,.0180,'w'),(.1395,.0168,'w'),(.1400,.0148,'d'),(.1428,.0140,'g'),(.1484,.0132,'g'),(.1488,.0108,'d')])
-    cm={'w':0,'d':1,'g':2,'s':1,'t':1}
-    def crf(k,i):
-        a,b=cr[k][2],cr[k+1][2]
-        if a=='s' and b=='t': return 2 if i in (15,0,1,7,8,9) else 1   # horizontal cyan slot dashes on both sides
-        if a in 'st' and b in 'st': return 1
-        if a=='d' and b=='d': return 1
-        return cm[a] if a==b else cm[b] if a=='w' and b=='g' else cm[a]
-    objs.append(rings_mesh('Crown',[(y,[r]*NA,0) for y,r,_ in cr],M,lambda k,i:crf(k,i) if 0<=k<len(cr)-1 else 2,cap0=False,cap1=True))
+    objs.append(rings_mesh('Shell',rows,M,mf,cap0=True,cap1=True))
     # front control disc (glow ring + dark face) at the shoulder, on -Z
     zf=-ell(1.5*math.pi,*SP.get('cap',(.0128,.0120,.0165)))
     yd=SP.get('disc_y',.1215);rr=.0050
-    bpy.ops.mesh.primitive_cylinder_add(vertices=10,radius=.0058,depth=.003,location=(0,yd,-.0170))
-    t=bpy.context.object;t.name='DiscPad';t.data.materials.append(D);objs.append(t)
+    from mathutils.bvhtree import BVHTree as _B
+    _bm=bmesh.new();_bm.from_mesh(objs[0].data);_bv=_B.FromBMesh(_bm);_bm.free()
+    _h=_bv.ray_cast(Vector((0,yd,-.1)),Vector((0,0,1)),.2);zs=_h[0].z if _h[0] else -.017;_n=(_h[1] if _h[1].z<0 else -_h[1]);_q=(-_n).to_track_quat('Z','Y')
+    bpy.ops.mesh.primitive_cylinder_add(vertices=9,radius=.0058,depth=.003,location=_h[0]-_n*.0010)
+    t_=None
+    t=bpy.context.object;t.rotation_mode='QUATERNION';t.rotation_quaternion=_q;t.name='DiscPad';t.data.materials.append(D);objs.append(t)
     pass
-    bpy.ops.mesh.primitive_cylinder_add(vertices=10,radius=rr*.6,depth=.0016,location=(0,yd,-.0188))
-    t=bpy.context.object;t.name='Disc';t.data.materials.append(GL);objs.append(t)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=10,radius=rr*.62,depth=.0012,location=_h[0]+_n*.0008)
+    t=bpy.context.object;t.rotation_mode='QUATERNION';t.rotation_quaternion=_q;t.name='Disc';t.data.materials.append(GL);objs.append(t)
     # lower 'L' glow plate + base ring
-    bpy.ops.mesh.primitive_cube_add(size=1,location=(0,-.010,-.0160));t=bpy.context.object;t.scale=(.0090,.0060,.0016);t.name='LPlate';t.data.materials.append(GL);objs.append(t)
-    bpy.ops.mesh.primitive_torus_add(major_segments=10,minor_segments=3,major_radius=.0080,minor_radius=.0013,location=(0,-.010,.0160))
-    t=bpy.context.object;t.name='TrackRing';t.data.materials.append(GL);objs.append(t)
+    pass  # L pad + back ring are now shell-face inlays
     # blade: glass sheath + core + two helical arc ribbons
     L=SP.get('length',.726);br=SP.get('blade_r',.0098);BN=SP.get('bn',10)
     bl=[(.1480,br*.92),(.158,br),(L-.012,br*.62),(L-.006,br*.50),(L-.002,br*.30),(L,.0004)]
@@ -69,7 +94,7 @@ def build_saber2():
     co=[(.152,br*.45),(L-.006,.0016)]
     objs.append(rings_mesh('Core',[(y,[r]*6,0) for y,r in co],M,lambda k,i:2,n=6))
     import random;rnd=random.Random(7)
-    nseg=SP.get('arc_seg',18);aw=SP.get('arc_w',.0015)
+    nseg=SP.get('arc_seg',14);aw=SP.get('arc_w',.0015)
     for j,(ph,turns) in enumerate(SP.get('arcs',[(0,1.6),(2.1,1.3),(4.2,1.9)])):
         v=[];f=[]
         for s_ in range(nseg+1):
@@ -81,19 +106,23 @@ def build_saber2():
         for s_ in range(nseg): f.append((2*s_,2*s_+1,2*s_+3,2*s_+2))
         me=bpy.data.meshes.new('Arc%d'%j);me.from_pydata(v,[],f);me.materials.append(GL);me.update()
         o=bpy.data.objects.new('Arc%d'%j,me);bpy.context.scene.collection.objects.link(o);objs.append(o)
-    # strap
-    sv=[];sf=[];sw=.0068;pts=[]
-    for i in range(12):
-        t=math.radians(-105+210*i/11)
-        pts.append(Vector((.020+.020*math.cos(t),.014+.040*math.sin(t),.003*math.cos(t))))
-    for k,p in enumerate(pts):
-        t=(pts[min(k+1,len(pts)-1)]-pts[max(k-1,0)]).normalized();nrm=Vector((-t.y,t.x,0))
-        wv=(nrm*.6+Vector((0,0,1))*.8).normalized()*sw
-        sv+=[tuple(p-wv),tuple(p+wv)]
-    for i in range(len(pts)-1): sf.append((2*i,2*i+2,2*i+3,2*i+1))
-    sm=bpy.data.meshes.new('Strap');sm.from_pydata(sv,[],sf);sm.materials.append(D);sm.update()
-    so=bpy.data.objects.new('Strap',sm);bpy.context.scene.collection.objects.link(so)
-    sol=so.modifiers.new('s','SOLIDIFY');sol.thickness=.0026;objs.append(so)
+    # lanyard: thin rounded cord hanging from an eyelet in the pommel cap (teardrop loop, no crossing)
+    cp=[];n=12
+    for i in range(n+1):
+        t=2*math.pi*i/n
+        h=(1-math.cos(t))/2;x=.020*math.sin(t)*(.35+.65*h);y=-.022-.060*h
+        cp.append(Vector((x+.010*h,y,.006*h-.014*math.sin(t)*h)))
+    cv=[];cf=[];sides=4;rr_=.0022
+    for k,p in enumerate(cp):
+        tg=(cp[min(k+1,n)]-cp[max(k-1,0)]).normalized();nx=tg.cross(Vector((0,0,1))).normalized();nz=tg.cross(nx).normalized()
+        for j in range(sides):
+            a_=2*math.pi*j/sides+math.pi/4;cv.append(tuple(p+(nx*math.cos(a_)+nz*math.sin(a_))*rr_))
+    for k in range(n):
+        for j in range(sides): cf.append((k*sides+j,k*sides+(j+1)%sides,(k+1)*sides+(j+1)%sides,(k+1)*sides+j))
+    sm=bpy.data.meshes.new('Strap');sm.from_pydata(cv,[],cf);sm.materials.append(D);sm.update()
+    so=bpy.data.objects.new('Strap',sm);bpy.context.scene.collection.objects.link(so);objs.append(so)
+    bpy.ops.mesh.primitive_torus_add(major_segments=6,minor_segments=3,major_radius=.0030,minor_radius=.0010,location=(0,-.0220,0))
+    t=bpy.context.object;t.name='Eyelet';t.data.materials.append(D);objs.append(t)
     for o in objs:
         if o.name in('Shell','Crown','Blade','Core','Strap','DiscRing','TrackRing'):
             for p in o.data.polygons: p.use_smooth=True
