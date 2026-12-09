@@ -3,6 +3,8 @@
 // Minimal kit/menu/canvas doubles do not prove native calibration or browser fidelity.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { bindMenuTheme, setPalette, setTheme, onboardingGeometry, menuMetrics, menuLayout } from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import { ONBOARDING_V2_ROUTES, renderOnboardingV2 } from '../src/integration/onboarding-v2.js';
@@ -118,6 +120,31 @@ test('step tracker requires explicit firstRun and is omitted for account editing
     const f = fixture(route, { patch });
     try { assert.equal(f.find('ob-tracker'), undefined); assert.equal([...f.items].some(p => /^ob-step-/.test(p.name)), false); }
     finally { f.cleanup(); }
+  }
+});
+
+test('actual public native callback preserves flat mouse dwell into the real Setup VR intent', () => {
+  // Execute the supplier's exact native target closure, not a rewritten guard.
+  // Graphics remain the existing source-only fixture; Parent owns built flow proof.
+  const source = readFileSync(new URL('./kit.js', import.meta.resolve('@aerobeat/web-ui/menu-kit')), 'utf8');
+  const registration = source.indexOf('if (o.onSelect)'), start = source.indexOf('(input) => {', registration);
+  const end = source.indexOf('\n        },', start);
+  assert.ok(registration >= 0 && start > registration && end > start);
+  const callbackSource = source.slice(start, end + '\n        }'.length);
+  for (const input of ['click', 'dwell']) {
+    const f = fixture('setup'), nativePart = f.find('setup-vr');
+    try {
+      f.menu.hands.tracking = false;
+      const nativeSelect = vm.runInNewContext(`(${callbackSource})`, {
+        it: nativePart, menu: f.menu, o: { onSelect: nativePart.onSelect }, webcam: () => f.menu.hands.tracking === true,
+        showTip: () => assert.fail('free Setup must never upsell'),
+      });
+      nativeSelect(input);
+      assert.deepEqual(f.calls, [['selectInput', 'vr']], `actual ${input} must reach the native Setup intent`);
+      assert.equal(nativePart.flash, 1);
+      f.screen.update({ ...f.view, busy: true }); f.calls.length = 0; nativeSelect(input);
+      assert.deepEqual(f.calls, [], 'disabled/busy native guard stays intact');
+    } finally { f.cleanup(); }
   }
 });
 

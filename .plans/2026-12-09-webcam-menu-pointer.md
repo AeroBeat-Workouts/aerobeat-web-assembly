@@ -72,3 +72,28 @@ Corrective action: bounded Root mapper and approved native adapter, preserving g
 Verification test: each wrist raw-pose corner mapping, native dwell rules, Parent actual menu actor/video.
 Related components: src/menu/webcam.js, hands.js, native game.graph.cv.
 Remaining uncertainty: actual visible/native controls and physical accessibility await real flow proof.
+
+## Setup native mouse dwell diagnosis16:42 (no product edit)
+### Exact observed failure / expected behavior
+Parent built run562 consumes fresh visible enabled setup-vr#2 by actual mouse dwell but remains on Setup. JSON lastAttempt: input=mouse, flash=0, native target live/enabled; consumedTargetId set. Expected existing passive mouse hold to invoke selectInput('vr') and show setup-vr. Separate127-origin CORS errors do not explain a pre-callback rejection.
+### Execution path / most likely root cause
+Root hands.js206–211 sets consumed BEFORE emitting raw 'dwell' for both passive mouse and tracked camera. Staged public f346 menu-kit/kit.js543–550 maps EVERY 'dwell' to origin='webcam', then returns when actual hands.tracking is false. Consequently flash stays0 and o.onSelect(it,input) never runs. Public onboardingChoice simply forwards the Root closure; Root closure supplies literal 'vr', and APP chooseCalibrationInput accepts that enum and opens setup-vr. This is a supplier native-kit input classification defect, not a Setup actions defect.
+### Alternatives / previous fixes
+Rank2: APP busy/invalid input could reject; contradicted by missing native flash (before Root action) and valid literal VR closure. Rank3: CORS affects playlists but not this synchronous native callback. No prior fix was attempted for this newly observed failure; no disabled/readiness fallback or input rewrite added.
+### Unknowns / minimal reproduction
+Source chain and emitted raw input are known; actual rerun after supplier correction remains Parent-owned. Smallest reproduction: fresh flat Setup with hands.tracking=false, hold native setup-vr until520ms, observe consumed but flash0/no route change. Actual click bypasses that supplier webcam-only early return.
+### Proposed verification / recommended fix
+Exercise the exact staged public native target callback against the existing actual onboarding composition for raw dwell with tracking=false versus click; preserve actual part/raw input and existing visibility/lock guards. UI92 should classify passive pointer dwell separately from actual camera dwell without treating it as a deliberate click/upsell. Root must not spoof tracking or mutate input to click. Parent has been notified; no APP/helper product edit warranted.
+### Debugging record
+Problem: consumed native mouse dwell does not navigate Setup.
+Observed symptom: run562 consumed setup-vr#2, flash0, route setup.
+Root cause: public native kit assumes all raw dwell is webcam and rejects real mouse dwell.
+Evidence: actual JSON lastAttempt; Root hands206–211; staged UI kit546–550; actual Root choice/action source.
+Failed approaches: none; diagnosis before fix.
+Corrective action: UI-owner native origin classification, not Root workaround.
+Verification test: exact native callback + existing onboarding regression, then Parent built flow.
+Related files/components: public menu-kit/kit.js; Root onboarding-v2.js; APP chooseCalibrationInput; menu/hands.js.
+### Resolution17:45
+Owner92 published UIbd2462e4624abdbd72597a75c26686b4e9141828, tree166a8301f3914db99963b32e6adcc5973e226989. Verified canonical UI HEAD=origin/main=that commit and inspected its3-line native classification diff. Only tracked wrists classify raw dwell as webcam; raw native input and actual part still pass unchanged, with visibility/disabled/locked/passive-upsell guards retained. No Root APP/helper workaround was added.
+Parent explicitly delegated intake. Changed ONLY the UI row of release-fingerprint.js and matching hardcoded snapshot-test prefix, leaving content196a0dc/Native230edd2/renderer8db4d5d unchanged. Normal prepare:integration-suppliers ran serially, then supplier gate (2/2 tests, all20 approved snapshots), then focused suites (120/120: onboarding26 + Settings/native-camera/hands/shoulder94). The formerly RED exact-native-callback regression is GREEN with both click and passive mouse dwell; busy/disabled still refuses intent. No browser/build/config run.
+Commit only the onboarding regression and this plan. Parent pins/APP/INDEX remain unstaged for coherent Parent commit. Remaining uncertainty: Parent rebuilt native Setup flow/physical acceptance; source-only tests do not prove installed behavior.
