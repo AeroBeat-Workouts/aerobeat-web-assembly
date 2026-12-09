@@ -236,15 +236,38 @@ def organic_face_material(theta, height, cuff, shoulder):
     return 0
 
 
-def organic_profiles(design, angular, outer_rows, inner_rows):
-    """Actual corrected hand union above a locally fitted, open forearm cuff.
+def cuff_case_indices(design, case_key=None):
+    """Hand-union prefix plus selected cuff indices; never mirror or edit inputs.
 
-    Fixed topology; each lower strip contains its actual neighbouring witnesses.
-    All lengths are uncalibrated asset units, coordinates are Blender axes.
+    None keeps the legacy four-case union. Explicit keys select body-high-left,
+    body-high-right, body-low-left or body-low-right in canonical LEFT convention.
+    """
+    hand_count=design['original_bind_witness_count']+design['posed_witness_count']
+    cases={'body-'+lod+'-'+hand:(lod,hand)
+           for lod in ('high','low') for hand in ('left','right')}
+    if case_key is not None and case_key not in cases:
+        raise ValueError('Unknown cuff case: '+str(case_key))
+    sections=[s for s in design['cuff_sections'] if case_key is None or
+              (s['lod'],s['hand'])==cases[case_key]]
+    if case_key is not None and (len(sections)!=4 or
+            len({s['plane_glb_y'] for s in sections})!=4):
+        raise ValueError('Expected four cuff sections for '+case_key)
+    return list(range(hand_count))+sorted(i for s in sections
+        for i in range(s['witness_start'],s['witness_start']+s['witness_count']))
+
+
+def organic_profiles(design, angular, outer_rows, inner_rows, case_key=None):
+    """Shared hand union above an optional case-specific, open forearm cuff.
+
+    Lower rows fit only that case's actual section clouds. The upper hand shape
+    is shared unchanged. All lengths are uncalibrated asset units, Blender axes.
     """
     points=design['left_convention_points_before_socket']
     hand_count=design['original_bind_witness_count']+design['posed_witness_count']
     hands=points[:hand_count]
+    validation_indices=cuff_case_indices(design,case_key)
+    matched_cuff_indices=validation_indices[hand_count:]
+    cuff_points=[points[i] for i in matched_cuff_indices]
     cuff=design['existing_cuff_glb_y']  # Never subtract .070 from forearm sections.
     planes=sorted({s['plane_glb_y'] for s in design['cuff_sections']})
     margin, wall = .012, .018
@@ -272,16 +295,29 @@ def organic_profiles(design, angular, outer_rows, inner_rows):
     inner=[]; inner_supports=[]; centers=[]
     for j,h in enumerate(inner_heights):
         if h<full_start:
-            # Fit EACH actual wrist section, not the adjacent wider plane.
-            # All four cases remain mandatory; .003 is positive asset clearance.
+            # Fit only the selected case at this plane, never a next-band max.
             plane=planes[0] if j==0 else h
-            cloud=[p for p in points if abs(p[1]-plane)<1e-6]
+            cloud=[p for p in cuff_points if abs(p[1]-plane)<1e-6]
             ss=section_support(cloud,.003)
             if j==0:
-                next_cloud=[p for p in points if abs(p[1]-planes[1])<1e-6]
+                next_cloud=[p for p in cuff_points if abs(p[1]-planes[1])<1e-6]
                 nxt=section_support(next_cloud,.003)
                 t=(cuff-planes[0])/(planes[1]-planes[0])
                 ss=[a+(b-a)*t for a,b in zip(ss,nxt)]
+            if inner_heights[j+1]==full_start:
+                # Minimal shared hand constraint at the -.17 -> -.15 blend.
+                # Keep the full-start row unchanged, lifting only this lower row
+                # enough for ALL hand witnesses between the two planes.
+                for p in hands:
+                    if h<=p[1]<full_start:
+                        t=(p[1]-h)/(full_start-h)
+                        ss=[max(a,(nx*p[0]-ny*p[2]+margin-t*b)/(1-t))
+                            for a,b,(nx,ny) in zip(ss,supports,normals)]
+            # Lifted constraints and tiny negative mouth extrapolation can
+            # create redundant planes. Re-envelope the loop with the SAME
+            # normals so adjacent intersections form a convex section.
+            section=polygon(ss,h)
+            ss=[max(nx*v[0]+ny*v[1] for v in section)+1e-6 for nx,ny in normals]
             row=polygon(ss,h)
             center=(sum(v[0] for v in row)/angular,sum(v[1] for v in row)/angular)
         else:
@@ -315,6 +351,10 @@ def organic_profiles(design, angular, outer_rows, inner_rows):
         if h>=full_start: cx=cy=0.
         dome=math.sqrt(max(0,1-(max(0,h-shoulder-.010)/.100)**2))
         row=[]; cavity_row=polygon(ss,h)
+        # Parallel support-plane cuff walls preserve strip nesting even where
+        # the matched wrist center shifts toward the common hand at -.15.
+        cuff_outer=polygon([s+.009+.004*math.exp(-((h-cuff-.035)/.035)**2)
+                            for s in ss],h) if h<full_start else None
         for i,(x,y,unused) in enumerate(body):
             x-=cx; y-=cy
             radius=math.hypot(x,y); theta=math.atan2(y,x)
@@ -329,7 +369,8 @@ def organic_profiles(design, angular, outer_rows, inner_rows):
             wrist_blend=max(0,min(1,(h-(cuff+.065))/.060))
             local_wall=.009+(wall-.009)*wrist_blend
             r=(radius+local_wall)*dome+(fullness+knuckle+rail+palm_frame)*wrist_blend+cuff_roll
-            vertex=(cx+x*r/radius,cy+y*r/radius,h); row.append(vertex)
+            vertex=cuff_outer[i] if cuff_outer is not None else (cx+x*r/radius,cy+y*r/radius,h)
+            row.append(vertex)
             if h<=inner_tip:
                 for k in ((i-1)%angular,i):
                     nx,ny=normals[k]; support_gaps.append(nx*vertex[0]+ny*vertex[1]-ss[k])
@@ -359,22 +400,29 @@ def organic_profiles(design, angular, outer_rows, inner_rows):
         'cavity_margin_asset_units':margin,'cuff_clearance_asset_units':.003,
         'cuff_wall_asset_units':.009,'cuff_boundary_tolerance':1e-6,
         'outer_method':'organic thumb/palm/rails/white cuff, locally tapered around actual forearm',
-        'fist_points':len(points),'hand_points':hand_count,'cuff_points':len(points)-hand_count,
-        'nesting':'local circumscribed lower strips; full hand upper cavity; shared heights; later outer dome'}
+        'fist_points':len(points),'hand_points':hand_count,'cuff_points':len(matched_cuff_indices),
+        'case_key':case_key,'validation_indices':validation_indices,
+        'matched_cuff_indices':matched_cuff_indices,'matched_cuff_count':len(matched_cuff_indices),
+        'foreign_cuff_points_excluded':len(points)-hand_count-len(matched_cuff_indices),
+        'excluded_foreign_cuff_count':len(points)-hand_count-len(matched_cuff_indices),
+        'full_start':full_start,
+        'nesting':'case-local section supports; shared hand-constrained transition; full hand upper cavity'}
 
 
-def cleanup_stage(args):
-    """HEAVY, separate release: preserve sculpt; cut a real fist-derived void."""
+def cleanup_case(args):
+    """One matched cuff, inside the single explicitly released authoring job."""
     import bpy
     import bmesh
     from mathutils import Vector, Matrix
     from mathutils.bvhtree import BVHTree
     out = args.output.resolve()
-    out.mkdir(parents=True, exist_ok=False)
+    assert args.case_key in ('body-high-left','body-high-right','body-low-left','body-low-right')
+    assert out.is_dir()
     bpy.ops.wm.open_mainfile(filepath=str(args.source.resolve()))
     high = bpy.data.objects['reference-glove-trellis-source']
     # Compression happens within this already released authoring job, not a new job.
-    bpy.ops.wm.save_as_mainfile(filepath=str(out / 'retained-raw-compressed.blend'), compress=True)
+    if args.case_key=='body-high-left':
+        bpy.ops.wm.save_as_mainfile(filepath=str(out / 'retained-raw-compressed.blend'), compress=True)
     for obj in list(bpy.data.objects):
         if obj.type == 'MESH' and obj != high:
             bpy.data.objects.remove(obj, do_unlink=True)
@@ -427,7 +475,7 @@ def cleanup_stage(args):
         return False
     retopo_results = {}; profiles={}
     def retopo(name, angular, outer_rows, inner_rows):
-        profile=organic_profiles(design,angular,outer_rows,inner_rows)
+        profile=organic_profiles(design,angular,outer_rows,inner_rows,case_key=args.case_key)
         profiles[name]=profile
         vertices=[v for row in profile['outer'] for v in row]
         faces=[]; material_ids=[]
@@ -473,8 +521,8 @@ def cleanup_stage(args):
         cf.extend((bottom_cap,i,(i+1)%angular) for i in range(angular))
         cavity_bvh=BVHTree.FromPolygons(cv,cf,all_triangles=False)
         escaped=0; mouth_boundary_points=0
-        for p in points:
-            query=blender(p)
+        for witness_index in profile['validation_indices']:
+            query=blender(points[witness_index])
             # A witness ON the finite mouth belongs to its boundary. Nudge only
             # this containment query within tolerance, never the geometry/input.
             if abs(query.z-profile['cuff'])<=profile['cuff_boundary_tolerance']:
@@ -487,7 +535,11 @@ def cleanup_stage(args):
             'cuff_y':profile['cuff'],'cuff_center_blender_xy':profile['cuff_center'],
             'cuff_boundary_tolerance':profile['cuff_boundary_tolerance'],
             'mouth_boundary_query_points':mouth_boundary_points,
-            'hand_witnesses':profile['hand_points'],'forearm_witnesses':profile['cuff_points'],
+            'hand_witnesses':profile['hand_points'],'forearm_witnesses':profile['matched_cuff_count'],
+            'input_forearm_witnesses':design['cuff_witness_count'],
+            'case_key':args.case_key,'tested_witnesses':len(profile['validation_indices']),
+            'foreign_cuff_points_excluded':profile['excluded_foreign_cuff_count'],
+            'foreign_cuff_exclusion_reason':'Other body/side case sections remain in input, not in this matched cavity criterion',
             'distal_axial_wall':profile['distal_axial_wall'],
             'cavity_margin_asset_units':profile['cavity_margin_asset_units'],
             'cuff_clearance_asset_units':profile['cuff_clearance_asset_units'],
@@ -589,9 +641,13 @@ def cleanup_stage(args):
         for j in range(3):
             faces.append((i*3+j,((i+1)%8)*3+j,((i+1)%8)*3+(j+1)%3,i*3+(j+1)%3))
     accent('Cuff cyan rim',vertices,faces,3)
-    for obj in (high,game):
+    for lod,obj in (('high',high),('game',game)):
+        obj.name=obj.data.name='reference-glove-'+args.case_key+'-'+lod+'-shell'
         obj['credit']='Built with DINOv3'
-        obj['axes']='glTF +Y distal,+X thumb,+Z dorsal; opening-Y; Hand origin0,0,0'
+        obj['case_key']=args.case_key
+        obj['axes']='glTF +Y distal,+X thumb,+Z dorsal; opening-Y; Hand origin0,0,0; RIGHT NOT premirrored'
+    for obj in accents:
+        obj.name=obj.data.name=args.case_key+'-'+obj.name
     count = triangle_count(game)+sum(triangle_count(o) for o in accents)
     issues=[]
     if count > 2500:
@@ -607,10 +663,13 @@ def cleanup_stage(args):
     game_fit=retopo_results['reference-glove-game']
     for name,fit in retopo_results.items():
         if fit['actual_fist_points_outside_cavity'] or min(fit['minimum_radial_wall'],fit['minimum_support_plane_wall']) < .004:
-            issues.append(name+': full hand/forearm union containment or real wall clearance is NOTYET')
-    export([high,*accents],out/'glove-high.glb')
-    export([game,*accents],out/'glove-game.glb')
-    exported, unused_accessor = read_glb(out/'glove-game.glb')
+            issues.append(name+': shared Hand plus matched cuff containment or wall clearance is NOTYET')
+    game_path=out/('game-'+args.case_key+'.glb')
+    high_path=out/('high-'+args.case_key+'.glb')
+    export([high,*accents],high_path)
+    export([game,*accents],game_path)
+    exported, unused_accessor = read_glb(game_path)
+    exported_high,unused_high_accessor=read_glb(high_path)
     exported_names = {m['name'] for m in exported.get('materials', [])}
     if exported_names != {'mat/reference-'+s for s in ('shell','padding','glass','glow')} or exported.get('images'):
         issues.append('Actual game GLB violates exact four PBR names / zero-image contract')
@@ -618,6 +677,12 @@ def cleanup_stage(args):
         for mesh in exported['meshes'] for p in mesh['primitives'])
     if exported_triangles != count or exported_triangles > 2500:
         issues.append('Actual game GLB count differs from complete scene budget')
+    high_exported_triangles=sum(exported_high['accessors'][p['indices']]['count']//3
+        for mesh in exported_high['meshes'] for p in mesh['primitives'])
+    if {m['name'] for m in exported_high.get('materials',[])}!=exported_names or exported_high.get('images'):
+        issues.append('Actual high GLB violates same four PBR families / zero-image contract')
+    if high_exported_triangles!=triangle_count(high)+sum(triangle_count(o) for o in accents):
+        issues.append('Actual high GLB count differs from complete scene')
     high.hide_render=True; high.hide_set(True)
     for mesh in list(bpy.data.meshes):
         if mesh.users==0:
@@ -632,12 +697,11 @@ def cleanup_stage(args):
         right=forward.cross(Vector((0,0,1))).normalized(); up=right.cross(forward).normalized()
         camera.rotation_euler=Matrix((right,up,-forward)).transposed().to_euler()
     camera_at(views[0][1])
-    bpy.ops.wm.save_as_mainfile(filepath=str(out/'glove-editable.blend'),compress=True)
-    # Reopen BOTH actual exports and render their four literal views IN THIS JOB.
+    # Reopen BOTH matched-case exports and render their four literal views IN THIS JOB.
     reopened={}
     for lod in ('high','game'):
         before=set(bpy.data.objects)
-        bpy.ops.import_scene.gltf(filepath=str(out/('glove-'+lod+'.glb')))
+        bpy.ops.import_scene.gltf(filepath=str(out/(lod+'-'+args.case_key+'.glb')))
         imported=[o for o in bpy.data.objects if o not in before and o.type=='MESH']
         reopened[lod]=imported
         for obj in imported:
@@ -650,12 +714,21 @@ def cleanup_stage(args):
             obj.hide_render=False
         for name,location in views:
             camera_at(location)
-            filename=lod+'-'+name+'.png'
+            filename=lod+'-'+args.case_key+'-'+name+'.png'
             scene.render.filepath=str(out/filename); bpy.ops.render.render(write_still=True)
             rendered_views.append(filename)
         for obj in objects:
             obj.hide_render=True
-    report={'stage':'004 Dec9 product pass1: rounded curled thumb and close local wrist cuff; pending native views/app fit',
+    report={'stage':'004 Dec9 product pass1: matched cuff variant; pending native views/app fit',
+        'case_key':args.case_key,'canonical_frame':'LEFT convention; RIGHT factory mirror ONCE, no premirror',
+        'game':game_path.name,'high':high_path.name,
+        'game_bytes':game_path.stat().st_size,'high_bytes':high_path.stat().st_size,
+        'game_binary_buffer_bytes':sum(b['byteLength'] for b in exported.get('buffers',[])),
+        'high_binary_buffer_bytes':sum(b['byteLength'] for b in exported_high.get('buffers',[])),
+        'matched_cuff_points':game_profile['matched_cuff_count'],
+        'foreign_cuff_points_excluded':game_profile['excluded_foreign_cuff_count'],
+        'tested_witnesses_per_detail':len(game_profile['validation_indices']),
+        'criterion':'ALL2630 immutable bind+posed Hand witnesses plus matched-case cuff sections; foreign cuff sections retained in3577 input, not tested as this case',
         'retained_raw_source':str(args.source),'geometry_route':'authorized organic mitten + fused thumb + cuff',
         'hand_registration_shift_y':0,'axes':'glTF +Y distal,+X thumb,+Z dorsal; opening-Y',
         'grip_point_gltf':[0,0,0],'raw_sculpt_retained_separately':True,
@@ -677,14 +750,71 @@ def cleanup_stage(args):
         'registered_game_bounds_gltf':bounds([(v.co.x,v.co.z,-v.co.y) for v in game.data.vertices]),
         'orientation_visually_verified':False,
         'render_device':'Cycles CPU four threads','actual_posed_factory_fit_verified':False,
-        'credit':'Built with DINOv3','retained_raw_blend_bytes':(out/'retained-raw-compressed.blend').stat().st_size,
-        'editable_blend_bytes':(out/'glove-editable.blend').stat().st_size}
-    (out/'cleanup.json').write_text(json.dumps(report,indent=2)+'\n')
+        'credit':'Built with DINOv3','retained_raw_blend_bytes':(out/'retained-raw-compressed.blend').stat().st_size}
+    (out/('cleanup-'+args.case_key+'.json')).write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report),flush=True)
-    # Even NOTYET budget/topology/fit candidates retain the editable mesh, actual
-    # exported GLB and all four real diagnostic views before a failing exit.
-    if issues:
-        raise RuntimeError('; '.join(issues))
+    return report
+
+
+def cleanup_stage(args):
+    """ONE released authoring job, four static cuffs, unchanged shared upper hand."""
+    import bpy
+    assert args.cuff_variants, 'Explicit approved matched-cuff mode required'
+    out=args.output.resolve()
+    out.mkdir(parents=True,exist_ok=False)
+    reports={}
+    for case_key in ('body-high-left','body-high-right','body-low-left','body-low-right'):
+        args.case_key=case_key
+        reports[case_key]=cleanup_case(args)
+    # The single editable holds all eight actual meshes, named by case+detail.
+    # Reuse the existing GLB importer; no new intermediate geometry pipeline.
+    for obj in list(bpy.data.objects):
+        if obj.type=='MESH':
+            bpy.data.objects.remove(obj,do_unlink=True)
+    for case_key,report in reports.items():
+        for lod in ('game','high'):
+            before=set(bpy.data.objects)
+            bpy.ops.import_scene.gltf(filepath=str(out/report[lod]))
+            imported=[o for o in bpy.data.objects if o not in before and o.type=='MESH']
+            assert imported, 'Editable import empty: '+report[lod]
+            for i,obj in enumerate(imported):
+                obj.name=obj.data.name=lod+'-'+case_key+'-'+str(i)
+                obj['case_key']=case_key;obj['detail']=lod
+                obj.hide_render=case_key!='body-high-left' or lod!='game'
+                obj.hide_set(obj.hide_render)
+                for slot in obj.material_slots:
+                    canonical=bpy.data.materials.get(slot.material.name.split('.')[0])
+                    if canonical is not None:slot.material=canonical
+    for mesh in list(bpy.data.meshes):
+        if mesh.users==0:bpy.data.meshes.remove(mesh)
+    for material in list(bpy.data.materials):
+        if material.users==0:bpy.data.materials.remove(material)
+    bpy.ops.wm.save_as_mainfile(filepath=str(out/'glove-editable.blend'),compress=True)
+    manifest={'stage':'004 matched static cuff variants; actual app/art acceptance pending',
+        'canonical_frame':'All files LEFT convention; factory mirrors right ONCE',
+        'input_witness_count':3577,'shared_upper_hand_witnesses':2630,
+        'variants':reports,
+        'game_triangles_each':{k:r['game_triangles_including_accents'] for k,r in reports.items()},
+        'aggregate_game_triangles':sum(r['game_triangles_including_accents'] for r in reports.values()),
+        'aggregate_high_triangles':sum(r['high_triangles_including_accents'] for r in reports.values()),
+        'aggregate_game_glb_bytes':sum(r['game_bytes'] for r in reports.values()),
+        'aggregate_high_glb_bytes':sum(r['high_bytes'] for r in reports.values()),
+        'aggregate_game_binary_buffer_bytes':sum(r['game_binary_buffer_bytes'] for r in reports.values()),
+        'aggregate_high_binary_buffer_bytes':sum(r['high_binary_buffer_bytes'] for r in reports.values()),
+        'byte_accounting':'Actual file and declared BIN buffer bytes; actual runtime GPU residency not measured here',
+        'material_families':['mat/reference-'+n for n in ('shell','padding','glass','glow')],
+        'game_file_material_instances':sum(r['material_families'] for r in reports.values()),
+        'image_maps':sum(r['image_maps'] for r in reports.values()),
+        'rendered_views':[v for r in reports.values() for v in r['rendered_views']],
+        'editable_blend_bytes':(out/'glove-editable.blend').stat().st_size,
+        'retained_raw_blend_bytes':(out/'retained-raw-compressed.blend').stat().st_size,
+        'acceptance_issues':[k+': '+e for k,r in reports.items() for e in r['acceptance_issues']]}
+    assert len(manifest['rendered_views'])==32
+    (out/'variants.json').write_text(json.dumps(manifest,indent=2)+'\n')
+    (out/'cleanup.json').write_text(json.dumps(manifest,indent=2)+'\n')
+    print(json.dumps(manifest),flush=True)
+    if manifest['acceptance_issues']:
+        raise RuntimeError('; '.join(manifest['acceptance_issues']))
 
 
 def main(argv=None):
@@ -705,6 +835,8 @@ def main(argv=None):
     cleanup.add_argument('--source', type=Path, required=True, help='Actual inspect002 source blend')
     cleanup.add_argument('--envelope', type=Path, required=True, help='Final corrected bind+posed Hand and local ForeArm-section fixture')
     cleanup.add_argument('--output', type=Path, required=True, help='Fresh candidate directory')
+    cleanup.add_argument('--cuff-variants',action='store_true',required=True,
+                         help='Approved four bodyLOD/side cuff variants; no premirror')
     args = parser.parse_args(argv)
     if args.stage == 'measure-fists':
         measure_fists(args.body, args.output, asset_frame=args.asset_frame)
