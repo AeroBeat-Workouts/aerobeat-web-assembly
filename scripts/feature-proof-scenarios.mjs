@@ -301,15 +301,20 @@ export function installModifierFeatureObservation() {
           if (['left', 'right'].includes(o.role)) error('Submitted hand icon has no canonical native note');
           continue;
         }
-        const renderKey = JSON.stringify([o.targetId, o.role, o.position?.x, o.position?.y]);
-        if (seen.has(renderKey)) continue;
-        if (!Number.isFinite(o.position?.x) || !Number.isFinite(o.position?.y) || !Number.isFinite(o.rotationZRad)
+        if (!Number.isFinite(model.nowMs) || model.nowMs < 0 || !Number.isFinite(o.position?.z)
+          || !Number.isFinite(o.position?.x) || !Number.isFinite(o.position?.y) || !Number.isFinite(o.rotationZRad)
+          || !['x', 'y', 'z'].every(axis => Number.isFinite(o.scale?.[axis]) && o.scale[axis] > 0)
+          || !['pending', 'active', 'spent', 'hit', 'miss'].includes(o.state)
           || typeof o.assetId !== 'string' || !o.assetId || !['left', 'right'].includes(o.role)) {
           error('Native submitted note icon fields invalid'); continue;
         }
-        if (summary.rendered.length >= 512) break;
+        // An equal-Y approach sample must not hide the actual settled state.
+        const renderKey = JSON.stringify([o.targetId, o.role, o.position.x, o.position.y, o.state]);
+        if (seen.has(renderKey)) continue;
+        if (summary.rendered.length >= 512) { error('Native submitted icon observation capacity exceeded'); break; }
         seen.add(renderKey);
-        summary.rendered.push(copy({ eventId: o.targetId, role: o.role, x: o.position?.x, y: o.position?.y,
+        summary.rendered.push(copy({ eventId: o.targetId, role: o.role, x: o.position.x, y: o.position.y, z: o.position.z,
+          frameMs: model.nowMs, state: o.state, scale: o.scale,
           rotationZRad: o.rotationZRad, assetId: o.assetId, songMs: clock.positionSeconds * 1000 }));
       }
       const wallMs = performance.now();
@@ -425,21 +430,35 @@ export function assessAccessibilityFeature(baseline, observed, options = {}) {
         : n.hand === note.hand && (n.placement % 4 < 2 ? 1 : 2) === column && n.direction === note.direction));
     if (!source) fail(`Canonical note ${i} has no matching actual source time/row/hand`);
   }
-  const renderedIds = new Set();
+  const renderedIds = new Set(), contactIds = new Set();
   for (const icon of Array.isArray(observed?.rendered) ? observed.rendered : []) {
     if (!icon || typeof icon !== 'object') { fail('Malformed submitted icon record'); continue; }
     const note = byId.get(icon.eventId);
     if (!note) { fail('Submitted icon has no canonical native note'); continue; }
     const column = note.placement % 4, row = Math.floor(note.placement / 4);
     if (icon.role !== note.hand || (oneHanded && icon.role !== oneHanded)
-      || !finite(icon.x) || !finite(icon.y) || !finite(grid?.columnX?.[column]) || !finite(grid?.rowY?.[row])
-      || Math.abs(icon.x - grid.columnX[column]) > .01 || Math.abs(icon.y - grid.rowY[row]) > .01
+      || !finite(icon.x) || !finite(icon.y) || !finite(icon.z) || !finite(icon.frameMs) || icon.frameMs < 0
+      || !['pending', 'active', 'spent', 'hit', 'miss'].includes(icon.state)
+      || !['x', 'y', 'z'].every(axis => finite(icon.scale?.[axis]) && icon.scale[axis] > 0)
+      || !finite(grid?.columnX?.[column]) || Math.abs(icon.x - grid.columnX[column]) > .01
       || (oneHanded && (oneHanded === 'left' ? icon.x >= 0 : icon.x <= 0))
-      || !finite(icon.rotationZRad) || typeof icon.assetId !== 'string' || !icon.assetId) fail(`Submitted icon ${icon.eventId} has wrong native role/side/height/geometry`);
+      || !finite(icon.rotationZRad) || typeof icon.assetId !== 'string' || !icon.assetId) fail(`Submitted icon ${icon.eventId} has wrong native role/side/geometry`);
+    // Incoming sky/bounce legitimately travels above contact height. Only native
+    // hit/miss states have settled Y; keep every frame's role/X/geometry checks.
+    if (icon.state === 'hit' || icon.state === 'miss') {
+      const contact = finite(icon.frameMs) && icon.frameMs >= 0 && finite(icon.z)
+        && (icon.state === 'hit' ? Math.abs(icon.z) <= .01 : icon.frameMs >= note.centerTimestampMs && icon.z >= 0);
+      if (!contact) fail(`Submitted settled icon ${icon.eventId} has inconsistent native contact time/Z`);
+      else {
+        if (!finite(grid?.rowY?.[row]) || Math.abs(icon.y - grid.rowY[row]) > .01) fail(`Submitted settled icon ${icon.eventId} has wrong native contact height`);
+        contactIds.add(icon.eventId);
+      }
+    }
     renderedIds.add(icon.eventId);
   }
   if (renderedIds.size < 3) fail('Require at least three distinct actual submitted note icons');
-  return { pass: errors.length === 0, errors, oneHanded, seated, comparedNotes: notes.length, comparedRendered: renderedIds.size };
+  if (contactIds.size < 3) fail('Require at least three distinct source-bound native hit/miss contact-height notes');
+  return { pass: errors.length === 0, errors, oneHanded, seated, comparedNotes: notes.length, comparedRendered: renderedIds.size, comparedContact: contactIds.size };
 }
 
 export function assessPlaybackFeature(summary, expectedRate) {

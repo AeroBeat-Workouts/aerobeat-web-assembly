@@ -1721,8 +1721,8 @@ function modifierObserverFixture(count = 4) {
     xrPresentation: { calibration: { cellMetres: .4 }, playCalibrationId: 'native-calibration', lostSinceMs: null },
     getWorkoutModifiersSnapshot: () => ({ playbackRate: 1.2 }), graph: {
       content: { getSnapshot: () => content }, gameplay: { getSnapshot: () => native },
-      audio: { getClockSnapshot: () => clock, getPlaybackRate: () => 1.2 }, renderer: { lastModel: { presentation: 'flow', grid: { columns: 4, rows: 3, columnX: [-1.5, -.5, .5, 1.5], rowY: [2, 1, 0] }, objects: events.map((e, i) => ({
-        kind: 'icon', targetId: e.eventId, role: e.authoredBeat.hand, position: { x: i - 1.5, y: 2 }, rotationZRad: .3, assetId: 'actual-icon' })) } },
+      audio: { getClockSnapshot: () => clock, getPlaybackRate: () => 1.2 }, renderer: { lastModel: { presentation: 'flow', nowMs: 1000000, grid: { columns: 4, rows: 3, columnX: [-1.5, -.5, .5, 1.5], rowY: [2, 1, 0] }, objects: events.map((e, i) => ({
+        kind: 'icon', targetId: e.eventId, role: e.authoredBeat.hand, state: 'miss', position: { x: i - 1.5, y: 2, z: 0 }, scale: { x: 1, y: 1, z: 1 }, rotationZRad: .3, assetId: 'actual-icon' })) } },
     } };
   const window = { __integration: { game } };
   vm.runInNewContext(`(${installModifierFeatureObservation.toString()})()`, { window, performance: { now: () => wall },
@@ -1748,7 +1748,8 @@ test('serialized modifier observer reads actual native icons once, fresh snapsho
     hand: 'left', placement: 0, direction: 'up-left', angleOffset: .2 });
   assert.equal(result.rendered[0].x, -1.5); assert.equal(result.rendered[0].rotationZRad, .3);
   assert.equal(result.rendered[0].assetId, 'actual-icon'); assert.equal(result.modifiers.playbackRate, 1.2);
-  assert.match(result.errors[0], /calibration/);
+  assert.ok(result.errors.some(error => /calibration/.test(error)));
+  assert.ok(result.errors.some(error => /observation capacity exceeded/.test(error)), 'truncation cannot silently pass later-frame assertions');
   assert.equal(result.calibration.playCalibrationId, 'native-calibration');
   assert.equal(JSON.stringify(h.game.activeGameplayConfiguration), before, 'no product writes');
   assert.equal(h.stop(), result); assert.equal(h.cleared(), 1);
@@ -1768,6 +1769,19 @@ test('modifier observer retains later wrong-role/side/height frames for the same
   assert.equal(frames.length, 4);
   assert.deepEqual(JSON.parse(JSON.stringify(frames.map(r => [r.role, r.x, r.y]))),
     [['left', -1.5, 2], ['right', -1.5, 2], ['right', .5, 2], ['right', .5, 1]]);
+});
+
+test('modifier observer preserves state transitions at identical XY and validates all frames before dedup', () => {
+  const h = modifierObserverFixture(), model = h.game.graph.renderer.lastModel, icon = model.objects[0];
+  icon.state = 'active'; icon.position.z = -1; h.step(0);
+  icon.state = 'miss'; icon.position.z = 0; h.step(250);
+  const frames = h.live.rendered.filter(r => r.eventId === icon.targetId);
+  assert.deepEqual(Array.from(frames, r => r.state), ['active', 'miss']);
+  assert.equal(frames[1].frameMs, model.nowMs); assert.equal(frames[1].z, 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(frames[1].scale)), { x: 1, y: 1, z: 1 });
+  // Same target/role/XY/state must not hide a later invalid geometry record.
+  icon.scale.x = NaN; h.step(500);
+  assert.ok(h.stop().errors.length);
 });
 
 test('modifier observer reports missing/changing actual grid and unbound hand icons', () => {
@@ -1912,12 +1926,17 @@ test('runtime-composite identity resolves the actual base variant without parsin
 });
 
 test('malformed actual renderer fields and wrong presentation cannot pass speed-only observations', () => {
-  for (const defect of ['presentation', 'x', 'y', 'rotation', 'asset', 'role']) {
+  for (const defect of ['presentation', 'x', 'y', 'z', 'scale', 'zero scale', 'state', 'frame', 'rotation', 'asset', 'role']) {
     const h = modifierObserverFixture();
     const model = h.game.graph.renderer.lastModel, icon = model.objects[0];
     if (defect === 'presentation') model.presentation = 'boxing';
     if (defect === 'x') icon.position.x = NaN;
     if (defect === 'y') icon.position.y = Infinity;
+    if (defect === 'z') icon.position.z = NaN;
+    if (defect === 'scale') icon.scale.z = NaN;
+    if (defect === 'zero scale') icon.scale.x = 0;
+    if (defect === 'state') delete icon.state;
+    if (defect === 'frame') delete model.nowMs;
     if (defect === 'rotation') delete icon.rotationZRad;
     if (defect === 'asset') icon.assetId = null;
     if (defect === 'role') icon.role = 'neutral';
@@ -1935,7 +1954,8 @@ function accessibilityFixture(options = { oneHanded: 'left', seated: false }) {
   const notes = Array.from({ length: 12 }, (_, i) => ({ eventId: `base-${i}`, centerTimestampMs: 1000 + i * 1000,
     hand: i % 2 ? 'right' : 'left', placement: i, direction: i % 2 ? 2 : 'up-left', angleOffset: .2 }));
   const renders = ns => ns.map(n => ({ eventId: n.eventId, role: n.hand, x: grid.columnX[n.placement % 4],
-    y: grid.rowY[Math.floor(n.placement / 4)], rotationZRad: .3, assetId: 'actual-icon', songMs: n.centerTimestampMs }));
+    y: grid.rowY[Math.floor(n.placement / 4)], z: .1, state: 'miss', frameMs: n.centerTimestampMs + 100,
+    scale: { x: 1, y: 1, z: 1 }, rotationZRad: .3, assetId: 'actual-icon', songMs: n.centerTimestampMs + 100 }));
   const baseline = { configuration: { packageId: 'native-package', sourceHash: 'native-source', baseChartId: 'native-chart',
     chartId: 'native-chart', nativeChartId: 'native-chart', variantId: 'native-variant', mode: 'flow', modifierIds: [],
     packageHash: { algorithm: 'sha256', value: 'actual-package-hash' } },
@@ -1954,6 +1974,52 @@ function accessibilityFixture(options = { oneHanded: 'left', seated: false }) {
   observation.eventTypes = observation.notes.map(() => 'note');
   return { baseline, observation, options };
 }
+
+test('accessibility admits actual-shaped high incoming Y only with three distinct settled source IDs', () => {
+  const { baseline, observation, options } = accessibilityFixture();
+  const settled = observation.rendered.filter(r => [4, 5, 6].some(i => r.eventId === observation.notes[i].eventId));
+  // Observed incoming shape: left cell5 has contactY1, but sky/bounce gives49.749 at682ms.
+  const incoming = { ...settled[0], state: 'active', frameMs: 682, songMs: 682, y: 49.749, z: -5 };
+  observation.rendered = [incoming, ...settled];
+  assert.equal(observation.notes[4].placement, 5);
+  assert.equal(assessAccessibilityFeature(baseline, observation, options).pass, true);
+  observation.rendered = [incoming];
+  assert.equal(assessAccessibilityFeature(baseline, observation, options).pass, false, 'no arrival/settled evidence');
+  observation.rendered = [incoming, settled[0], settled[0], settled[1]];
+  assert.equal(assessAccessibilityFeature(baseline, observation, options).pass, false, 'three records cannot stand in for three IDs');
+});
+
+test('accessibility checks every contact height and every frame hand/X/finite geometry, not incoming animation Y', () => {
+  const defects = {
+    'later settled wrong Y': r => ({ ...r, y: r.y + .02 }),
+    'incoming wrong X': r => ({ ...r, state: 'active', z: -5, y: 49.749, x: -r.x }),
+    'incoming wrong role': r => ({ ...r, state: 'active', z: -5, y: 49.749, role: 'right' }),
+    'incoming NaN Z': r => ({ ...r, state: 'active', z: NaN, y: 49.749 }),
+    'incoming NaN scale': r => ({ ...r, state: 'active', z: -5, scale: { x: 1, y: NaN, z: 1 } }),
+    'missing state': r => ({ ...r, state: undefined }),
+    'unknown state': r => ({ ...r, state: 'invented' }),
+    'missing frame': r => ({ ...r, frameMs: undefined }),
+    'missing Z': r => ({ ...r, z: undefined }),
+  };
+  for (const [defect, bad] of Object.entries(defects)) {
+    const { baseline, observation, options } = accessibilityFixture();
+    observation.rendered.push(bad(observation.rendered[4]));
+    assert.equal(assessAccessibilityFeature(baseline, observation, options).pass, false, defect);
+  }
+});
+
+test('accessibility hit/miss contact domains stay tight without reproducing renderer animation', () => {
+  for (const state of ['hit', 'miss']) {
+    const { baseline, observation, options } = accessibilityFixture();
+    observation.rendered = observation.rendered.slice(0, 3).map(r => ({ ...r, state, z: state === 'hit' ? 0 : .1 }));
+    assert.equal(assessAccessibilityFeature(baseline, observation, options).pass, true, state);
+    observation.rendered[0].y += .02;
+    assert.equal(assessAccessibilityFeature(baseline, observation, options).pass, false, `${state} wrong contact Y`);
+    observation.rendered[0].y -= .02;
+    observation.rendered.forEach(r => { if (state === 'hit') r.z = -.02; else r.frameMs = 0; });
+    assert.equal(assessAccessibilityFeature(baseline, observation, options).pass, false, `${state} outside contact domain`);
+  }
+});
 
 for (const options of [{ oneHanded: 'left', seated: false }, { oneHanded: 'right', seated: false }, { oneHanded: null, seated: true }]) {
   const label = options.oneHanded ?? 'seated';

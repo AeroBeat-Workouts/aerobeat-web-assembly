@@ -2649,8 +2649,8 @@ async function round5FirstVertical(J) {
         if (n < requests.length - 1) await reopenModifierPreview(`${scenario}-${speed}x`);
       }
       row.coverage = { fullDaily: false, note: oneHanded
-        ? 'First-song fixed Hard video/audio, canonical hand/side and submitted geometry, then source-bound wrong-wrist native MISS/no score and chosen-wrist native HIT/positive score using tracked IWER sweeps. No seeks/readiness injection; missing opposite-controller tracking is not proven.'
-        : seated ? 'First-song fixed Hard video/audio, middle/inner canonical cells and submitted geometry, no native avoidance hazards. No physical seated-person or upper-body musical-knee removal claim.'
+        ? 'First-song fixed Hard video/audio, canonical hand/side and all-frame role/X/finite geometry; contact height requires at least three source-bound native hit/miss notes. Incoming sky/bounce may travel above contact height. Then tracked wrong-wrist native MISS/no score and chosen-wrist native HIT/positive score. No seeks/readiness injection or missing opposite-controller tracking claim.'
+        : seated ? 'First-song fixed Hard video/audio, middle/inner canonical cells, all-frame role/X/finite geometry and at least three source-bound native hit/miss middle-row contact heights. Incoming sky/bounce may travel above contact height. No native avoidance hazards; no physical seated-person or upper-body musical-knee removal claim.'
         : 'Natural-start first-song fixed Hard observations, not full daily completion. Native audio rate and wall/clock progression; actual submitted Flow targets, no seeks.' };
     };
     for (const scenario of featureProof.scenarios) {
