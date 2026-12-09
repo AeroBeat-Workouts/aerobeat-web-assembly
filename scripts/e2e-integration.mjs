@@ -2075,12 +2075,18 @@ async function round5FirstVertical(J) {
           && !window.__integration.menu.moving, theme, 60000));
         await installNativeObservation();
         await select('v2-nav-home');
-        await select('v2-utility-calibrate');
+        // The header calibration icon opens the input picker, NOT recalibration.
+        // Settings → Recalibrate is the existing native action that discards the
+        // restored candidate for this measurement (without writing a test profile).
+        await select('v2-nav-settings');
+        must(`${J.j} width native Settings before recalibration`, await route('settings'));
+        await select('settings-input');
         must(`${J.j} native width calibration`, await route('setup-vr'));
+        // Flat native entry uses mouse dwell, so these real tracked controller
+        // inputs stay in place through XR start and the FIRST calibration samples.
+        await grips([-0.85, 1.4, -0.05], [0.85, 1.4, -0.05]);
         await select('enter-vr');
         must(`${J.j} actual width world XR entered`, await until(page, () => window.__integration.menu.xr.active));
-        // Existing emulator tracked controller input only, never a profile/store write.
-        await grips([-0.85, 1.4, -0.05], [0.85, 1.4, -0.05]);
         must(`${J.j} width fresh native measured XR`, await until(page, () => {
           const s = window.__integration.game.getBodyCalibrationSnapshot();
           return s.source === 'xr' && s.status === 'measured' && s.fresh && s.tracking;
