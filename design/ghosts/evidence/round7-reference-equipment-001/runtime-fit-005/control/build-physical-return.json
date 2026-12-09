@@ -1,0 +1,16 @@
+{
+  "physicalReturn": true,
+  "at": 1796825737.678397,
+  "observedPids": [
+    2606626,
+    2606633,
+    2606636,
+    2606637,
+    2606692
+  ],
+  "observedTidCount": 17,
+  "presentPids": [],
+  "presentTids": [],
+  "unitProperties": "MainPID=0\nResult=success\nControlGroup=\nMemoryPeak=[not set]\nMemorySwapPeak=[not set]\nActiveState=inactive\nSubState=dead\n",
+  "localKernelCpuset": "unproven/null if unavailable; actualsampledTIDs0\u20137"
+}

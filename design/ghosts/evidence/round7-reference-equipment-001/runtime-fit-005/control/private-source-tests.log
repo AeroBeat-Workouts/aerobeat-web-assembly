@@ -1,0 +1,70 @@
+TAP version 13
+# Subtest: absent overrides retain original catalog, metadata and byte-for-byte pinned assets
+ok 1 - absent overrides retain original catalog, metadata and byte-for-byte pinned assets
+  ---
+  duration_ms: 15.512443
+  type: 'test'
+  ...
+# Subtest: one or both overrides share exactly one catalog across SDK relative imports and app alias
+ok 2 - one or both overrides share exactly one catalog across SDK relative imports and app alias
+  ---
+  duration_ms: 32.812869
+  type: 'test'
+  ...
+# Subtest: private references require equipment, valid GLBs and unchanged original pins
+ok 3 - private references require equipment, valid GLBs and unchanged original pins
+  ---
+  duration_ms: 40.253778
+  type: 'test'
+  ...
+# Subtest: explicit saber grip distance validates, defaults and clears inherited CLI state
+ok 4 - explicit saber grip distance validates, defaults and clears inherited CLI state
+  ---
+  duration_ms: 46.92746
+  type: 'test'
+  ...
+# Subtest: actual socket source seats reference grip and SDK glove origin/basis independent of body variant
+ok 5 - actual socket source seats reference grip and SDK glove origin/basis independent of body variant
+  ---
+  duration_ms: 969.653052
+  type: 'test'
+  ...
+# Subtest: private adapter reuses real SDK physical appearance; only saber glow tints and old equipment delegates
+ok 6 - private adapter reuses real SDK physical appearance; only saber glow tints and old equipment delegates
+  ---
+  duration_ms: 4.333524
+  type: 'test'
+  ...
+# Subtest: private camera enables real scene-color grab for authored transmission; original review does not
+ok 7 - private camera enables real scene-color grab for authored transmission; original review does not
+  ---
+  duration_ms: 2.270146
+  type: 'test'
+  ...
+# Subtest: actual SDK staging skips duplicate canonical halo only for selected reference saber
+ok 8 - actual SDK staging skips duplicate canonical halo only for selected reference saber
+  ---
+  duration_ms: 1.235567
+  type: 'test'
+  ...
+# Subtest: four cuff files use the existing byte-checked catalog with explicit hand/body-detail identities
+ok 9 - four cuff files use the existing byte-checked catalog with explicit hand/body-detail identities
+  ---
+  duration_ms: 27.249528
+  type: 'test'
+  ...
+# Subtest: actual SDK glove factory selects matching cuff, mirrors once and reuses bounded pools through detail switches
+ok 10 - actual SDK glove factory selects matching cuff, mirrors once and reuses bounded pools through detail switches
+  ---
+  duration_ms: 2.706343
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1236.200509

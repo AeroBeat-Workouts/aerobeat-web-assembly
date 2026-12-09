@@ -1,0 +1,15 @@
+Running as unit: aerobeat-r7-reference-fit-build-005.service; invocation ID: 793ad599c0f84545bfe2334640622fe8
+[plugin rolldown:vite-resolve] Module "node:worker_threads" has been externalized for browser compatibility, imported by "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-renderer/node_modules/playcanvas/build/playcanvas/src/framework/parsers/draco-worker.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:worker_threads" has been externalized for browser compatibility, imported by "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-renderer/node_modules/playcanvas/build/playcanvas/src/scene/gsplat/gsplat-sort-worker.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:worker_threads" has been externalized for browser compatibility, imported by "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-renderer/node_modules/playcanvas/build/playcanvas/src/scene/gsplat-unified/gsplat-unified-sort-worker.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+Finished with result: success
+Main processes terminated with: code=exited/status=0
+Service runtime: 2.213s
+CPU time consumed: 3.724s
+Memory peak: 603.3M
+Memory swap peak: 0B
