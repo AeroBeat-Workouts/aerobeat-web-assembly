@@ -3856,7 +3856,7 @@ export class AeroGame extends HTMLElement {
         await checkpoint(); check();
         const handle = { key: entry.packageKey, packageId: entry.packageId };
         const loaded = await graph.authoring.loadPackage(handle); check();
-        let wrapper = { package: loaded.package, packageHash: loaded.handle.packageHash };
+        let wrapper = { package: loaded.package, packageHash: loaded.handle.packageHash, ...(loaded.musicalVariants === undefined ? {} : { musicalVariants: loaded.musicalVariants }) };
         if (canReprocess && typeof graph.authoring.reprocessBoxing === "function") {
           await checkpoint(); check();
           try {
@@ -3972,7 +3972,7 @@ export class AeroGame extends HTMLElement {
     const regenerate = ["beatsaver", "local"].includes(collection?.sourceProvider) && startStored && startStored.loaded.handle.packageHash.value !== loadedHash && typeof graph.authoring.reprocessBoxing === "function";
     const packages = [];
     for (const { entry, loaded } of stored) {
-      let wrapper = { package: loaded.package, packageHash: loaded.handle.packageHash };
+      let wrapper = { package: loaded.package, packageHash: loaded.handle.packageHash, ...(loaded.musicalVariants === undefined ? {} : { musicalVariants: loaded.musicalVariants }) };
       if (regenerate) {
         try {
           const musicalKnees = await storedKneeAnalysis(loaded.package, { signal: this.activeAbort.signal });
