@@ -5,7 +5,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { exportConvertedPackages, renderGeneratedSong } from "@aerobeat/web-content-authoring";
+import { createAeroWebContentAuthoringService, createMemoryPersistenceAdapter, exportConvertedPackages, renderGeneratedSong, validateAuthoredPackage } from "@aerobeat/web-content-authoring";
+import { createAeroContentRuntime } from "@aerobeat/web-content";
+import { prepareAuthoredTransitionContent } from "../src/authored-transition-runtime.js";
 import { persistPackages } from "../src/integration/library-import.js";
 import { buildSongPackages, createApiClient, prepareApiSong, toMenuPlaylist } from "../src/integration/api-content.js";
 import { materializeConvertedSong } from "../src/integration/package-import-worker.js";
@@ -85,6 +87,119 @@ function fakeWorker(store, events = []) {
     }
   };
 }
+
+// Exercise the assembly bridge against official storage and content, not the
+// capturing store used by the narrower worker protocol tests below. Empty plans
+// are transport fixtures only: these tests do not claim playable knee/lane cues.
+async function annotatedFixture(schemaVersion) {
+  const data = fixture();
+  for (const entry of data.bundle.packages) {
+    const validated = await validateAuthoredPackage(entry.package);
+    assert.equal(validated.valid, true);
+    entry.packageHash = validated.packageHash; // Hard has a changed packageId.
+  }
+  const policy = { recoveryMs: 500, maximumShiftMs: 2000, minimumSpacingMs: 8000, beatStep: 0.25 };
+  data.bundle.musicalVariants = {
+    schema: "aerobeat.musical-variants", schemaVersion, plannerVersion: `${schemaVersion}.0.0`,
+    durationMs: data.bundle.audioManifest.sourceDurationSeconds * 1000,
+    policy: schemaVersion === 3 ? { ...policy, cueLeadMs: 500 } : policy,
+    lateJudgementMs: 1000, activityIntervalsMs: [], stanceActions: [],
+    chartBindings: data.bundle.packages.map(entry => ({ packageId: entry.packageId, packageHash: entry.packageHash, chartIds: entry.package.charts.map(chart => chart.chartId).sort() })),
+    plans: schemaVersion === 3
+      ? [{ variant: "mixed", initialState: { mode: "flow" }, transitions: [] }]
+      : [{ variant: "lane-turns", initialState: { clockPosition: 12, headingDegrees: 0 }, transitions: [] }]
+  };
+  return data;
+}
+
+function selectedBridgeApi(bundle, recipe) {
+  return createApiClient({ signedIn: () => true, getToken: async () => "source-test-token", fetch: async (input, options) => {
+    const url = new URL(input);
+    if (url.pathname.endsWith("/package")) return new Response(JSON.stringify(bundle));
+    if (url.pathname === "/v1/picks") assert.deepEqual(JSON.parse(options.body).recipe, recipe);
+    else assert.deepEqual(JSON.parse(url.searchParams.get("musicalVariants")), recipe.musicalVariants);
+    return new Response(JSON.stringify({ state: "done", selectedMusicalProfile: recipe.musicalVariants, chartKey: "bridge-selected", packageSha256: "bridge-service-family" }));
+  } });
+}
+
+for (const schemaVersion of [3, 4]) for (const deferRefresh of [false, true]) {
+  test(`API/worker/official persistence/native content retains v${schemaVersion} annotations (${deferRefresh ? "prefetch" : "foreground"}) and replaces same-hash truth`, async t => {
+    const { bundle, song } = await annotatedFixture(schemaVersion);
+    const store = createMemoryPersistenceAdapter();
+    const authoring = createAeroWebContentAuthoringService({ persistence: store });
+    const content = createAeroContentRuntime({ persistenceResolver: authoring });
+    t.after(() => { content.destroy(); authoring.destroy(); store.destroy(); });
+    const recipe = { musicalVariants: { profile: "selected-v1", mode: schemaVersion === 3 ? "mixed" : "flow", lane: schemaVersion === 3 ? "off" : deferRefresh ? "360" : "90", knees: false } };
+    let refreshes = 0;
+    const game = { async refreshLibrary() { refreshes++; } };
+    let firstSelection, firstHash, firstAnnotations;
+    for (const stage of ["A", "ordinary", "B"]) {
+      const incoming = structuredClone(bundle);
+      if (stage === "ordinary") delete incoming.musicalVariants;
+      if (stage === "B") incoming.musicalVariants.lateJudgementMs = 1100;
+      const before = structuredClone(incoming), worker = fakeWorker(store);
+      const selection = await prepareApiSong(stage === "ordinary" ? apiFor(incoming) : selectedBridgeApi(incoming, recipe), apiMap, {
+        recipe: stage === "ordinary" ? null : recipe,
+        acquireBeatSaverAudio: async () => song,
+        importPackages: null,
+        importConverted: (received, audio, source) => importConvertedSong(game, received, audio, source, { deferRefresh, workerFactory: () => worker })
+      }, () => assert.fail("no generation fallback"));
+      assert.deepEqual(incoming, before, "actual export must not mutate API input");
+      assert.equal(worker.terminateCount, 1);
+      const collection = await authoring.getCollection(selection.collectionId);
+      assert.equal(collection.packages.length, 2);
+      const loaded = await authoring.loadPackage(collection.packages[0].packageKey);
+      const exported = await authoring.exportPackage(loaded.handle);
+      const metadataLength = new DataView(exported.bytes.buffer, exported.bytes.byteOffset).getUint32(8, true);
+      const metadata = JSON.parse(new TextDecoder().decode(exported.bytes.subarray(12, 12 + metadataLength)));
+      await content.loadPersistenceHandle(loaded.handle);
+      if (stage === "A") {
+        firstSelection = { collectionId: selection.collectionId, packageId: selection.packageId };
+        firstHash = metadata.packageHash;
+        firstAnnotations = content.getMusicalVariants();
+      } else {
+        assert.deepEqual({ collectionId: selection.collectionId, packageId: selection.packageId }, firstSelection, "authored package/cache identity intentionally stays identical");
+        assert.equal(metadata.packageHash, firstHash);
+      }
+      if (stage === "ordinary") {
+        assert.equal(metadata.version, 1);
+        assert.equal(content.getMusicalVariants(), null, "ordinary same-hash native load must clear A");
+        await assert.rejects(prepareAuthoredTransitionContent(content, { selection: { packageId: selection.packageId, mode: "mixed", direction: null }, xr: true }), /The selected package has no loaded musical annotations/);
+      } else {
+        assert.equal(metadata.version, 2);
+        const expected = structuredClone(incoming.musicalVariants);
+        for (const binding of expected.chartBindings) {
+          const row = collection.packages.find(entry => entry.packageId === binding.packageId);
+          const sibling = await authoring.loadPackage(row.packageKey);
+          assert.notEqual(binding.packageHash, `sha256:${sibling.handle.packageHash.value}`, "audio attachment changes each original authored hash");
+          binding.packageHash = `sha256:${sibling.handle.packageHash.value}`;
+        }
+        assert.deepEqual(JSON.parse(JSON.stringify(content.getMusicalVariants())), expected, "getMusicalVariants is the real receiving boundary (runtime owns null-prototype frozen records)");
+        assert.deepEqual(metadata.musicalVariants, expected, "official re-export preserves rebound sidecar");
+        assert.ok(Object.isFrozen(content.getMusicalVariants()));
+        if (stage === "B") assert.notDeepEqual(content.getMusicalVariants(), firstAnnotations, "same-hash B replaces A rather than retaining cached annotations");
+      }
+    }
+    assert.equal(refreshes, deferRefresh ? 0 : 3);
+  });
+}
+
+for (const defect of ["malformed", "wrong binding"]) test(`actual worker rejects ${defect} annotations before official persistence publishes`, async t => {
+  const { bundle, song } = await annotatedFixture(3);
+  if (defect === "malformed") bundle.musicalVariants.extra = true;
+  else bundle.musicalVariants.chartBindings[1].packageHash = `sha256:${"0".repeat(64)}`;
+  const store = createMemoryPersistenceAdapter();
+  const authoring = createAeroWebContentAuthoringService({ persistence: store });
+  t.after(() => { authoring.destroy(); store.destroy(); });
+  const worker = fakeWorker(store);
+  await assert.rejects(importConvertedSong({ refreshLibrary: async () => assert.fail("invalid import must not refresh") }, bundle, song, source, { workerFactory: () => worker }), error => {
+    assert.equal(error.stage, "export");
+    return true;
+  });
+  assert.deepEqual(await authoring.listCollections(), []);
+  assert.deepEqual(await authoring.listPackages(), []);
+  assert.equal(worker.terminateCount, 1);
+});
 
 test("prepareApiSong sends verified rendered assets to importConverted and preserves export versus persistence failures", async () => {
   const { bundle, song } = fixture();

@@ -23,7 +23,7 @@ import { canonicalJson, createIndexedDbPersistenceAdapter, inspectAuthoredPackag
 /**
  * One AEROPKG1 file read back into package, hash and assets (after a full integrity check).
  * @param {Uint8Array} bytes
- * @returns {Promise<{package: Record<string, unknown>, packageHash: string, assets: {path: string, bytes: Uint8Array}[]}>}
+ * @returns {Promise<{package: Record<string, unknown>, packageHash: string, assets: {path: string, bytes: Uint8Array}[], musicalVariants?: Record<string, unknown>}>}
  */
 export async function readAeroPackage(bytes) {
   const inspected = await inspectAuthoredPackageExport(bytes);
@@ -32,6 +32,7 @@ export async function readAeroPackage(bytes) {
   const data = 12 + length;
   return {
     package: metadata.package, packageHash: inspected.packageHash,
+    ...(metadata.musicalVariants === undefined ? {} : { musicalVariants: metadata.musicalVariants }),
     assets: inspected.assets.map((a) => ({ path: a.path, bytes: bytes.slice(data + a.offset, data + a.offset + a.byteLength) }))
   };
 }
@@ -49,7 +50,7 @@ export async function collectionBatch(packages, source, { now = Date.now(), sche
   const writeToken = `integration-api-${now}`;
   const rows = [];
   for (let i = 0; i < read.length; i += 1) {
-    const { package: pkg, packageHash, assets } = read[i];
+    const { package: pkg, packageHash, assets, musicalVariants } = read[i];
     const assetRefs = [];
     for (const asset of assets) {
       const contentHash = await prefixedSha256(asset.bytes);
@@ -57,7 +58,7 @@ export async function collectionBatch(packages, source, { now = Date.now(), sche
       assetRefs.push({ path: asset.path, contentHash });
     }
     const packageId = String(pkg.packageId);
-    rows.push({ key: `${packageId}@${packageHash.slice(7, 19)}`, package: pkg, packageHash, assets: [], sourceCache: [], createdAtMs: now, schemaVersion, writeToken, assetRefs, difficulty: packages[i].difficulty });
+    rows.push({ key: `${packageId}@${packageHash.slice(7, 19)}`, package: pkg, packageHash, ...(musicalVariants === undefined ? {} : { musicalVariants }), assets: [], sourceCache: [], createdAtMs: now, schemaVersion, writeToken, assetRefs, difficulty: packages[i].difficulty });
   }
   const profile = /** @type {Record<string, unknown>} */ (/** @type {Record<string, unknown>} */ (read[0].package.source ?? {}).converterProfile ?? {});
   const identity = { sourceProvider: source.sourceProvider, sourceId: source.sourceId, packageHashes: rows.map((r) => r.packageHash) };

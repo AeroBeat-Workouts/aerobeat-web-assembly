@@ -26,9 +26,9 @@ for (const [lane, version] of [['90',4],['360',4],['360',3]]) test(`actual host 
   if (version === 4) {
     annotations.schemaVersion=4; annotations.plannerVersion='4.0.0';
     delete annotations.policy.cueLeadMs;
-    annotations.plans=[{variant:direction,initialState:{clockPosition:12,headingDegrees:0},transitions:[22,32].map((seconds,index)=>({
+    annotations.plans=[{variant:direction,initialState:{clockPosition:12,headingDegrees:0},transitions:[[30,22],[90,28],[0,34],[330,40],[270,52],[0,58]].map(([heading,seconds],index)=>({
       id:`lane-turns:authored:literal-${index}`,sourceCandidateId:`literal-${index}`,sourceCandidateKind:'authored',
-      cueTimeMs:seconds*1000-4500,cutTimeMs:seconds*1000,authoredBeat:seconds*2,state:{clockPosition:index?12:3,headingDegrees:index?0:90}
+      cueTimeMs:seconds*1000-4500,cutTimeMs:seconds*1000,authoredBeat:seconds*2,state:{clockPosition:heading===0?12:heading/30,headingDegrees:heading}
     }))}];
   } else {
     annotations.policy.minimumSpacingMs=1000;
@@ -73,10 +73,14 @@ for (const [lane, version] of [['90',4],['360',4],['360',3]]) test(`actual host 
   }
   assert.equal(states.at(-1).heading,0);
   assert.equal(prepared.headingPlan.variant,direction);
-  assert.equal(new Set(states.map(state=>state.heading)).size,version===4?2:12);
+  assert.equal(new Set(states.map(state=>state.heading)).size,version===4?5:12);
   assert.ok(states.some(state=>Math.abs(state.x-.2)>.1),'real lane geometry moves away from front');
   assert.ok(states.some(state=>state.yaw!==calibration.facingYawRad),'native equipment projection turns with lane');
-  if(version===4) assert.deepEqual(states.map(state=>state.heading),[90,0]);
+  if(version===4) {
+    assert.deepEqual(states.map(state=>state.heading),[30,90,0,330,270,0]);
+    let previous=0;
+    assert.deepEqual(states.map(state=>{const delta=(state.heading-previous+540)%360-180;previous=state.heading;return delta;}),[30,60,-90,-30,-60,90]);
+  }
 });
 
 for(const version of [2,3,4]) test(`actual schema${version} knee package reaches production native compositor without enabling a heading carrier`,async t=>{
