@@ -1,0 +1,21 @@
+{
+  "style": "Restyle image1, do not redesign it. Image1 controls the exact geometry, five camera poses, object positions and common scale. Image2 is the SAME object's simpler front, for pearl-white glossy finish and sparse aqua/graphite details only. Never copy a different camera or proportions from image2. Simplified clean Frutiger Aero, smooth studio lighting, neutral gray background. Keep top row FRONT/SIDE/BACK, bottom-left end-on TOP, bottom-middle genuine3/4; bottom-right stays empty. Preserve every projection's size, especially the small TOP. One unchanged object, never five variants. No extra objects, ornate frame, jewels, greebles, holes, wrinkles, labels beyond the five captions or invented measurement text.",
+  "images": [
+    {
+      "id": "saber-raw-004",
+      "references": ["layout-004/saber-layout.png", "references/saber-front-002.png"],
+      "seed": 9120921,
+      "w": 1536,
+      "h": 1536,
+      "prompt": "SABER: preserve image1's actual orthographic camera views and its truly rotated three-quarter. Long mint translucent-looking filled blade is76percent of total axial length, short white hilt24percent. Total1.500WU, hilt0.360, blade+tip1.140; canonical asset0.750 at current game scale2. Keep the same substantial graphite hand strap in every projection: front loop viewer-right, back viewer-left, true side only narrow edge. Clear loop opening0.24 along hilt by0.16 outward; band0.03 wide and0.008 thick, not a tiny finger ring. Keep exactly the projected loop paths in image1. One smooth white cylindrical grip and a single thin continuous aqua collar band; no front buttons to accidentally duplicate on side/back. TOP looks from blade tip down the long axis: small coaxial tip/collar footprint and thin outward strap edge, NOT a short controller, miniature side hilt or enlarged front. Three-quarter must retain image1's visible front/side depth and foreshortening. No hollow, broken or dark blade. Preserve all five silhouettes and scale; change finish only."
+    },
+    {
+      "id": "glove-raw-004",
+      "references": ["layout-004/glove-layout.png", "references/glove-front-002.png"],
+      "seed": 9120922,
+      "w": 1536,
+      "h": 1536,
+      "prompt": "LEFT BOXING GLOVE: preserve image1's actual four orthographic silhouettes and genuine front/thumb-side three-quarter, including broad padded mitten, attached single thumb and cuff. Outer width0.28, distal length0.32, dorsal depth0.19WU. Front thumb viewer-right; back thumb viewer-left. Glossy plain pearl-white shell, ONE restrained small aqua medallion only on dorsal front, one shallow graphite palm grip patch only on palm back, ONE continuous aqua cuff stripe. Identical placements/material boundaries around all views; medallion becomes oblique in3q, not a new cyan frame or jewel. Do not redesign3q. TOP is the closed knuckle end looking toward cuff, with the true width/depth footprint, not an open wrist mouth, thumb knob or another front. Only the proximal wrist mouth may be open. No extra diagonal panels, deep holes, recesses, leather wrinkles, articulated fingers or detached thumb. Preserve image1's projection sizes and geometry; apply the same simple finish to every view."
+    }
+  ]
+}

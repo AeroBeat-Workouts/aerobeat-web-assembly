@@ -21,13 +21,15 @@ for name,path in [('saber','/w/saber.glb'),('glove','/w/glove.glb')]:
  for o in objs:
   if o.parent is None:o.parent=root
  if name=='saber':root.rotation_euler.x=math.pi/2;root.scale=(2,2,2)
+ else:root.rotation_euler.x=math.pi/2
  bpy.context.view_layer.update()
  def bounds():
   pts=[o.matrix_world@Vector(c) for o in objs if o.type=='MESH' for c in o.bound_box]
   return Vector([min(p[i] for p in pts) for i in range(3)]),Vector([max(p[i] for p in pts) for i in range(3)])
  lo,hi=bounds()
  if name=='glove':
-  dims=hi-lo;root.scale=(.28/dims.x,.19/dims.y,.32/dims.z)
+  dims=hi-lo
+  root.matrix_world=Matrix.Diagonal(Vector((.28/dims.x,.19/dims.y,.32/dims.z,1.0))) @ root.matrix_world
  bpy.context.view_layer.update();lo,hi=bounds();root.location=-(lo+hi)/2;bpy.context.view_layer.update();lo,hi=bounds()
  scale=1.76 if name=='saber' else 704/1500
  camdata.ortho_scale=scale
@@ -36,7 +38,8 @@ for name,path in [('saber','/w/saber.glb'),('glove','/w/glove.glb')]:
  record={'asset':name,'sha256':hashlib.sha256(Path(path).read_bytes()).hexdigest(),'rootMatrix':[list(r) for r in root.matrix_world],'bounds':[list(lo),list(hi)],'dimensions':list(hi-lo),'orthoScale':scale,'pixelsPerWU':704/scale,'views':[]}
  for label,direction in dirs:
   cam.location=Vector(direction)*5
-  cam.rotation_euler=(-cam.location).to_track_quat('-Z','Y' if label!='TOP' else 'Y').to_euler()
+  cam.rotation_euler=(-cam.location).to_track_quat('-Z','Y').to_euler()
+  if label=='TOP':cam.rotation_euler=(0,0,0)
   # Exact TOP uses +Y screen-up, looking down long +Z axis.
   s.render.filepath=str(out/(name+'-'+label+'.png'));bpy.ops.render.render(write_still=True)
   from bpy_extras.object_utils import world_to_camera_view

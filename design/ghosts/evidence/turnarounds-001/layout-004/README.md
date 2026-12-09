@@ -6,4 +6,4 @@ The substantial strap is a **2D reference drawing**, not a new3Dmesh or accepted
 
 Repo script `scripts/turnaround-layout-004.py` prepares the guides and crops the plain actual002 front for object/finish identity. It does not use the original ornate three-quarter as a second geometry reference. Original renders remain the style provenance.
 
-Glove input is not ready: the first native guide used the wrong distal axis. Parent is correcting only the existing object's temporary orientation and whole-object envelope before using it. No final art approval is claimed.
+Glove now uses `../layout-003/attempt-003/`: temporary whole-root Rx90 then world-axis scaling gives0.28000003width×0.31999999length×0.19000000depthWU. True knuckle TOP and thumb-side3q were visually inspected; measured projection is1500pixels/WU. No geometry changed. Both inputs are ready for the image-edit check, not final art approval.

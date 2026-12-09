@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 host=dgx-spark-b.tail613fcb.ts.net
-root=/home/derrick/aerobeat-equipment-guides-003-r002
+root=/home/derrick/aerobeat-equipment-guides-003-r003
 code=design/ghosts/evidence/turnarounds-001/layout-003
-here=$code/attempt-002
+here=$code/attempt-003
 mkdir "$here"
 ssh -o BatchMode=yes "$host" "set -e; hostname; test ! -e '$root'; df -h /home/derrick; free -h; nvidia-smi --query-gpu=name --format=csv,noheader; nvidia-smi --query-compute-apps=pid --format=csv,noheader; mkdir '$root'"
 scp -q "$code/render.py" "$code/controller.py" "$host:$root/"
