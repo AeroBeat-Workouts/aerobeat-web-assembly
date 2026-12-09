@@ -23,7 +23,6 @@ import { nextFormState } from './screens-next-form.js';
 import { createDemoPicker, registerDemoStates } from './demo-picker.js';
 import { homeV2State, homeV2Activity, homeV2ActivityEvent, attachHomeV2, buildHomeV2Bars, refreshHomeV2Bars, NAV_OPTIONS, navMore } from './screens-home-v2.js';
 import { searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG, searchScrollBusy } from './screens-search-v2.js';
-import { homeScrollBusy } from './screens-home-v2.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
 import { homeV2UtilityScreens } from './screens-home-v2-utilities.js';
 import { previewV2Screens, previewModifiers, previewV2State } from './screens-preview-v2.js';
@@ -43,14 +42,23 @@ const nextReview = location.pathname.includes('/home-round5/') || new URLSearchP
 const canvas = document.getElementById('c');
 const progressEl = document.getElementById('progress');
 const setProgress = (k, label) => { progressEl.querySelector('i').style.width = `${Math.round(k * 100)}%`; if (label) progressEl.querySelector('span').textContent = label; };
-setProgress(0.15, 'Loading the sea and sky…');
+setProgress(0.15, 'Loading theme');
 
 // The runtime needs its prototype content shape; its own targets stay hidden (our screens replace them).
 const blank = (name) => ({ name, owner: '', cover: null, maps: [{ name: 'x', songName: 'x', cover: null }] });
-const menu = await createMenu({
-  pc, canvas, theme, coverUrl: () => null,
-  content: { playlistOfTheDay: blank('a'), recommended: [blank('b'), blank('c'), blank('d')] },
-});
+let menu;
+try {
+  menu = await createMenu({
+    pc, canvas, theme, coverUrl: () => null,
+    content: { playlistOfTheDay: blank('a'), recommended: [blank('b'), blank('c'), blank('d')] },
+  });
+} catch (error) {
+  // No WebGL device (PlayCanvas throws 'WebGL not supported'): replace the loading screen instead of hanging on it.
+  progressEl.innerHTML = '<p id="webgl-error" role="alert" style="max-width:440px;margin:0;text-align:center">Can\'t start 3D graphics (WebGL). Try restarting the browser or enabling hardware acceleration.</p>'
+    + '<button id="webgl-retry" type="button" style="padding:12px 28px;font:600 16px system-ui,sans-serif;color:#0B4566;background:#fff;border:2px solid #0B4566;border-radius:24px;cursor:pointer">Retry</button>';
+  progressEl.querySelector('#webgl-retry').addEventListener('click', () => location.reload());
+  throw error;
+}
 setProgress(0.7, 'Warming up…');
 const ctx = menu.context;
 // Hide the runtime's own targets and its Exit VR pill every frame (the system strip replaces it).
@@ -150,10 +158,14 @@ const nav = {
     syncReviewSession();
     syncTokens(kit);
     demo.close();
+    // Shared @aerobeat/web-ui/screens handles adopted by the previous route: remove them (listeners, text entry,
+    // tickers) before the kit clears, so a body never outlives its route.
+    for (const screen of adopted.splice(0)) screen.remove();
     kit.clear();
     nav.current = id; nav.params = params;
     const sharedBars = reviewMenu(id, params);
-    const buildContext = { kit, nav, ctx, menu, state, params, pc, sharedBars, textEntry };
+    // adopt(screen): a route keeps its shared-screen handle; it is revealed through the handle and removed on leave.
+    const buildContext = { kit, nav, ctx, menu, state, params, pc, sharedBars, textEntry, adopt: screen => { adopted.push(screen); for (const it of screen.parts) it.v2Centre = true; return screen; } };
     demo.begin(buildContext);
     const before = new Set(kit.items);
     screens[id].build(buildContext);
@@ -174,7 +186,10 @@ const nav = {
     demo.ready();
     // Include interiors omitted from a screen's return array as well as its
     // visible panels. Group after framing; keep:true shared bars stay invariant.
-    kit.reveal([...kit.items].filter(it => !before.has(it) && !it.keep && !it.removing), { delay: instantReveal ? 0 : 0.3 });
+    const reveal = { delay: instantReveal ? 0 : 0.3 };
+    for (const screen of adopted) screen.reveal(reveal); // later topology replacements reveal the same way
+    const shared = new Set(adopted.flatMap(screen => screen.parts));
+    kit.reveal([...kit.items].filter(it => !before.has(it) && !it.keep && !it.removing && !shared.has(it)), reveal);
     chrome.sync(!homeV2Review && screens[id].strip !== false);
     window.__screen = id;
     window.__screenLog.push(id);
@@ -189,6 +204,22 @@ const nav = {
   home() { nav.go('home', {}); },
 };
 window.__screenLog = [];
+const adopted = [];
+// The shared screens own their scroll tweens and expose no busy flag, so the e2e settle hook watches their parts:
+// a shared body is "scrolling" while any of its live parts moved within the last 80 ms.
+let sharedMovedAt = 0;
+{
+  const last = new WeakMap();
+  menu.app.on('update', () => {
+    for (const screen of adopted) for (const it of screen.parts) {
+      if (!it.alive || it.removing) continue;
+      const was = last.get(it);
+      if (was && (was[0] !== it.x || was[1] !== it.y)) sharedMovedAt = performance.now();
+      last.set(it, [it.x, it.y]);
+    }
+  });
+}
+const sharedScrollBusy = () => performance.now() - sharedMovedAt < 80;
 
 // Home v2 bars are shared entities, not recreated for each menu body.
 const reviewBars = (() => {
@@ -503,7 +534,7 @@ window.__ml = {
   multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration,
   searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG, previewModifiers, previewV2State,
   /** True while a list/row scroll tween runs (e2e waits for it to land before the next click). */
-  scrollBusy: () => searchScrollBusy() || homeScrollBusy(),
+  scrollBusy: () => searchScrollBusy() || sharedScrollBusy(),
   /** Demo → Selection: whether the mouse simulates webcam wrists (hold to select). */
   get simulateWebcam() { return simulateWebcam; },
   /** Continuous flat framing: snap(), rects() and the fitted visible half-height (design px). */

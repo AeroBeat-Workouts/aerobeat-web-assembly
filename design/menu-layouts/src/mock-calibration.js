@@ -1,15 +1,17 @@
-import { liveOnboardingGeometry } from './tokens.js';
 // Review-only stand-in for the real calibration service (no camera or pose tracking).
-// The shared kit's calibrationPanel is host-driven (setProgress / setLocked). This fixture fills
-// the ring over 3 s and reports the lock; the kit then plays the ~0.8 s lock celebration (no text: caption off, kit 041f466) and
-// calls onCelebrated, where the screen runs its follow-up (first run: enable Next; Settings: return).
+// The body is the kit's shared Calibration presenter (@aerobeat/web-ui/screens createCalibrationScreen), mounted
+// through the route's ctx.adopt. It is host-driven: this fixture owns the progress/lock facts and the status copy
+// ("Hold your arms out" → "Calibrated!"), fills the ring over 3 s and reports the lock (onLock); the presenter plays the
+// ~0.8 s lock celebration (no text in the ring) and reports celebrationComplete, where the screen runs its follow-up
+// (first run: enable Next; Settings/Pause: return).
 //
 // VR (Derrick Quest 3 review, Dec 7 12:22): the T-pose never starts on its own. It fills only while
 // the athlete HOLDS the grip (squeeze) on BOTH controllers; releasing either resets it. After the
 // lock, releasing and re-holding both grips recalibrates on the same screen. Grips are read from
 // each WebXR input source's gamepad button 1 (squeeze) plus 'squeezestart'/'squeezeend', so IWER's
 // controllers.left/right.updateButtonValue('squeeze', v) drives it in tests. Flat/webcam is unchanged.
-import { calibrationPanel, onboardingGeometry, palette, T } from '@aerobeat/web-ui/menu-kit';
+import { createCalibrationScreen } from '@aerobeat/web-ui/screens';
+import { mountScreen } from './shared-screen.js';
 
 const FILL_MS = 3000;
 /** VR calibration instruction. One constant so the wording can switch to "triggers" if Derrick decides. */
@@ -51,66 +53,58 @@ function gripReader(menu) {
   };
 }
 
-/** options: the kit's calibrationPanel options, plus onRestart (VR re-grip after a lock). */
+/** options: { title, subtitle, onLock, onCelebrated, onRestart (VR re-grip after a lock) }. Returns { parts, ring, screen }
+ * where ring is the presenter's live tpose-ring (its done flag mirrors the host lock). */
 export function mockCalibrationPanel(ctx, options = {}) {
-  const { onRestart, onLock, ...panelOptions } = options;
-  panelOptions.onLock = () => { onLock?.(); if (ctx.state) saveCalibration(ctx.state); };
-  // Webcam calibration has no subtitle (Derrick Dec 7 18:46); '' stops the kit's default upper-body copy.
-  // VR keeps its grip instruction (CALIBRATION_VR_COPY).
-  panelOptions.subtitle ??= ctx.state?.input === 'vr' ? CALIBRATION_VR_COPY : '';
-  // The large status under the ring is host-owned; the kit's in-ring caption is off.
-  const calibration = calibrationPanel(ctx, { caption: false, ...panelOptions });
-  const status = calibrationStatus(ctx.kit, calibration.ring);
-  calibration.parts.push(status);
-  const setLocked = calibration.setLocked;
-  calibration.setLocked = (value) => { setLocked(value); if (status.alive && !status.removing && status.done !== Boolean(value)) status.set({ done: Boolean(value) }); };
+  const { onRestart, onLock, onCelebrated, title = 'Calibrate' } = options;
+  // Webcam calibration has no subtitle (Derrick Dec 7 18:46); VR keeps its grip instruction (CALIBRATION_VR_COPY).
+  const subtitle = options.subtitle ?? (ctx.state?.input === 'vr' ? CALIBRATION_VR_COPY : '');
+  let progress = 0, locked = false;
+  const model = () => ({ view: 'calibration', title, subtitle: subtitle || null, notice: null, noticeAction: null,
+    status: locked ? CALIBRATION_DONE_COPY : CALIBRATION_HOLD_COPY, progress, locked, busy: false, disabled: false });
+  const screen = mountScreen(ctx, createCalibrationScreen, { model: model(), actions: { celebrationComplete: () => { if (locked) onCelebrated?.(); } } });
+  const ringOf = () => screen.parts.find(it => it.key === 'tpose-ring' && it.alive && !it.removing);
+  const set = (patch) => {
+    const was = locked;
+    ({ progress = progress, locked = locked } = patch);
+    screen.update(model());
+    if (locked && !was) { onLock?.(); if (ctx.state) saveCalibration(ctx.state); }
+  };
   const menu = ctx.menu, vr = () => Boolean(menu?.xr?.active);
   const grips = menu ? gripReader(menu) : null;
   const autoStart = performance.now();
   // VR hold state: when the current two-grip hold began, and whether the grips must be released
   // after a lock before another hold counts (so the hold that locked does not recalibrate at once).
-  let holdStart = null, mustRelease = false, locked = false, wasVr = false;
-  const lock = () => { locked = true; calibration.setLocked(true); };
+  let holdStart = null, mustRelease = false, wasVr = false;
   const tick = setInterval(() => {
-    const { ring } = calibration;
-    if (!ring.alive || ring.removing) { clearInterval(tick); grips?.dispose(); return; }
+    if (!ringOf()) { clearInterval(tick); grips?.dispose(); return; }
     const now = performance.now();
     if (vr() !== wasVr) {
       // Entering VR never carries a flat fill over: the ring waits for both grips.
       wasVr = vr(); holdStart = null; mustRelease = false;
-      if (!locked) calibration.setProgress(0);
+      if (!locked) set({ progress: 0 });
     }
     if (!wasVr) {
       if (locked) return;
       const k = Math.min(1, (now - autoStart) / FILL_MS);
-      calibration.setProgress(k);
-      if (k >= 1) lock();
+      set({ progress: k, locked: k >= 1 });
       return;
     }
     if (!grips.both()) {
       // Releasing either grip resets an unfinished hold; a lock stays until the next full hold.
-      if (holdStart !== null && !locked) calibration.setProgress(0);
+      if (holdStart !== null && !locked) set({ progress: 0 });
       holdStart = null; mustRelease = false;
       return;
     }
     if (mustRelease) return;
     if (holdStart === null) {
       holdStart = now;
-      if (locked) { locked = false; calibration.setLocked(false); calibration.setProgress(0); onRestart?.(); }
+      if (locked) { set({ locked: false, progress: 0 }); onRestart?.(); }
     }
     const k = Math.min(1, (now - holdStart) / FILL_MS);
-    calibration.setProgress(k);
-    if (k >= 1) { lock(); holdStart = null; mustRelease = true; }
+    set({ progress: k, locked: k >= 1 });
+    if (k >= 1) { holdStart = null; mustRelease = true; }
   }, 50);
-  return Object.assign(calibration, { status, gripsHeld: () => Boolean(vr() && grips?.both()) });
-}
-
-/** H1 status line centred under the ring, inside the panel's 24px inner edge. */
-function calibrationStatus(kit, ring) {
-  const geo = liveOnboardingGeometry(), H1 = kit.metrics.H1;
-  const ringBottom = ring.y + ring.w / 2, panelBottom = geo.panelY + geo.panelH / 2 - 24;
-  const h = Math.round(H1 * 1.5), y = Math.min(ringBottom + 12 + h / 2, panelBottom - h / 2);
-  return kit.add({ kind: 'plate', noMat: true, name: 'calibration-status', x: 800, y, w: geo.w - 80, h, depth: 1.7, done: false,
-    draw: (g, W, H, it) => T(g, it.done ? CALIBRATION_DONE_COPY : CALIBRATION_HOLD_COPY, W / 2, H / 2 + H1 * 0.36,
-      { size: H1, align: 'center', color: palette.text, max: W }) });
+  return { screen, get parts() { return screen.parts; }, get ring() { return ringOf() ?? { done: false }; },
+    gripsHeld: () => Boolean(vr() && grips?.both()) };
 }

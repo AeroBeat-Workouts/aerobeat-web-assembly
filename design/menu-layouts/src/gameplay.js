@@ -7,13 +7,13 @@
 // combo top right, 5 level dots. Derrick's menu review (2026-12-02): one large "Pause workout"
 // button under the panel (everything else lives in the pause panel), "Exit workout" instead of
 // "Quit playlist", and an interstitial between songs (Up next, progress, stats, a 10 s countdown).
-import { C, SOFT, T, glyph, coverDisc, hairline, sunPill, rr, makeCanvas, wrapLines, FONT, palette, fillPanel, part,
-  text, onboardingButton, setOnboardingEnabled, homeV2Chevron, disableTarget, progressBar, buttonRow, fitText,
+import { C, SOFT, T, glyph, coverDisc, hairline, sunPill, rr, makeCanvas, wrapLines, FONT, palette,
   drawTransitionSign, strokeWidth } from '@aerobeat/web-ui/menu-kit';
-import { TEXT_MIN, BODY, H2, TARGET_MIN, onTokens, CENTRE as LIVE } from './tokens.js';
 import { state, signedIn, isPaid, FRIENDS, PLAYLISTS } from './data.js';
 import { cover } from './data.js';
 import { demoAction, registerDemoStates } from './demo-picker.js';
+import { createPauseScreen, createResultsScreen, createPlayingScreen, createBetweenScreen, createWorkoutConfirmationScreen } from '@aerobeat/web-ui/screens';
+import { mountScreen } from './shared-screen.js';
 import { mockCalibrationPanel, CALIBRATION_VR_COPY } from './mock-calibration.js';
 import { difficultyName } from './difficulty.js';
 
@@ -107,11 +107,53 @@ void main(){ vec4 t = texture2D(uTex, vec2(vUv.x, fract(1.0 - vUv.y + uScroll)))
   return run.world;
 }
 
+// HUD over notes (critic r2 185): the lower-left panel, Pause and the hit word are kit parts on kit.uiLayer, which
+// draws after World, so they already paint over the notes. While playing they are glance-faded (about half
+// transparent), so a large near note behind them showed through and drowned their text. A note behind one of
+// those HUD parts (as the viewer sees it, flat or headset) therefore fades to NOTE_UNDER_HUD; the far sign is not
+// a HUD part, so notes still draw over it (tools/sign-checks.mjs).
+const NOTE_UNDER_HUD = 0.12;
+/** Projects world points to tangent space (x right, y up, divided by depth) from the live camera (XR: the head). */
+function viewer(kit) {
+  const pc = kit.pc, cam = kit.ctx.camera, eye = cam.getPosition().clone(), inv = cam.getRotation().clone().invert(), v = new pc.Vec3();
+  return (p) => { v.sub2(p, eye); inv.transformVector(v, v); const z = -v.z; return z > 0.01 ? { x: v.x / z, y: v.y / z, z } : null; };
+}
+const fbWidths = new Map();
+/** Drawn width (design px) of the hit word, outline included (buildPlayingV2's 800-weight 84 px label). */
+function feedbackWidth(label) {
+  if (!fbWidths.has(label)) { const g = document.createElement('canvas').getContext('2d'); g.font = `800 84px ${FONT}`; fbWidths.set(label, g.measureText(label).width + 24); }
+  return fbWidths.get(label);
+}
+/** Tangent-space rectangles of the HUD parts that sit over the notes right now. */
+function hudRects(view) {
+  const out = [];
+  for (const it of [...(run.glanceParts ?? []), run.feedbackPart]) {
+    if (!it?.alive || it.removing || it.hidden || !it.root.enabled || (it.fade ?? 1) < 0.05) continue;
+    const c = view(it.root.getPosition()); if (!c) continue;
+    const s = it.root.getLocalScale().x * it.inner.getLocalScale().x / c.z;
+    const w = (it === run.feedbackPart ? Math.min(it.w, feedbackWidth(it.feedbackLabel ?? '')) : it.w) * s / 2, h = (it.h ?? it.w) * s / 2;
+    out.push({ x0: c.x - w, x1: c.x + w, y0: c.y - h, y1: c.y + h });
+  }
+  return out;
+}
+/** Fraction (0..1) of a note quad (half size `half` m at world `p`) that lies behind one of the HUD rects. */
+function hudCover(view, rects, p, half) {
+  if (!rects.length) return 0;
+  const c = view(p); if (!c) return 0;
+  const r = half / c.z;
+  let cover = 0;
+  for (const q of rects) {
+    const ox = Math.max(0, Math.min(c.x + r, q.x1) - Math.max(c.x - r, q.x0)), oy = Math.max(0, Math.min(c.y + r, q.y1) - Math.max(c.y - r, q.y0));
+    cover = Math.max(cover, ox * oy / (4 * r * r));
+  }
+  return cover;
+}
 function placeNotes(kit, dt) {
   const w = run.world; if (!w) return;
   const speed = run.paused ? 0 : 3.2;
   w.trackMat.setParameter('uScroll', (run.t * speed / 15) % 1);
   w.trackMat.setParameter('uAlpha', run.paused ? 0.55 : 1);
+  const view = viewer(kit), hud = hudRects(view);
   for (const n of w.notes) {
     let z = n.z0 + ((run.t * speed) % 15.2);
     if (z > -1.2) z -= 15.2;
@@ -122,7 +164,9 @@ function placeNotes(kit, dt) {
     const mi = n.e.render.meshInstances[0];
     const m = run.mode === 'boxing' ? w.kinds.boxing[n.hand] : w.kinds.flow[n.hand + n.dir];
     if (mi.material !== m) mi.material = m;
-    m.setParameter('uAlpha', run.paused ? 0.45 : 1);    // the notes freeze and the world dims
+    // The notes freeze and the world dims on Pause; a note behind a HUD part fades (a third covered = fully faded).
+    const under = Math.min(1, hudCover(view, hud, n.e.getPosition(), k / 2) * 3);
+    mi.setParameter('uAlpha', (run.paused ? 0.45 : 1) * (1 - (1 - NOTE_UNDER_HUD) * under));
   }
 }
 
@@ -358,27 +402,23 @@ function buildBetween({ kit, nav }) {
 
 // ---------------------------------------------------------------------------------------------
 // Home v2 review (0.1.4, Derrick 21:37/21:43): HUD, Pause and Between/loading in the common
-// panel kit (fillPanel/palette/onboardingButton), so themes and Light/Dark colours apply.
+// shared kit presenters (@aerobeat/web-ui/screens), so themes and Light/Dark colours apply.
 // ---------------------------------------------------------------------------------------------
 // World-space HUD plates: score and signs stand in the gameplay world BEHIND the highway's far end
 // (z -16), all on one world plane (z -20). They are ordinary kit panels placed by camera depth, so
 // flat view keeps the design-frame composition while VR sees large real plates ~20 m away.
-// Derrick 22:58: LARGE. Plates are 900 design units wide; content scales with HUD_K.
-const HUD_Z = -20, HUD_K = 1.6;
+// Derrick 22:58: LARGE. Plates are 900 design units wide (the shared Playing presenter's score plate).
+const HUD_Z = -20;
 // Sign bottom stays above the horizon (y 470) so far notes (y 1.0-1.45 m, below eye height) never cover it.
-const HUD = { score: { x: 800, y: 146, w: 900, h: 250 }, sign: { x: 800, y: 405, w: 900, h: 250 } }; // V6 sign art fills the height; ends above the hit-feedback band
+const HUD = { sign: { x: 800, y: 405, w: 900, h: 250 } }; // V6 sign art fills the height; ends above the hit-feedback band
 /** Camera depth at which design point (sx, sy) lands on world plane z (default HUD_Z). */
 const depthAtZ = (ctx, sx, sy, z = HUD_Z) => z / ctx.rayAt(sx, sy).z;
-// Hit feedback (Derrick 23:58: too close to read in VR). Notes are judged at the hit line near the
-// athlete (z -1.2, where they wrap); the words stand out in the world near the note lane's far end
-// (z -14, the highway ends at -16), centred above the highway and below the sign plate. Text is
-// about the sign label's angular size, outlined in the panel colour, with no plate behind it. Order 21:
-// drawn after the notes (20, no depth write) so passing far notes never cover the word.
-const FB = { x: 800, y: 600, w: 620, h: 130, z: -14, life: 0.5 };
+// Hit feedback (Derrick 23:58): the shared Playing presenter places the word near the note lane's far end (z -14),
+// drawn after the notes. The host keeps its timing: FB.life is the pop/hold/fade lifetime.
+const FB = { life: 0.5 };
 const FB_SEQ = ['Perfect!', 'Great!', 'Good', 'Great!', 'Miss', 'Perfect!', 'Good', 'Great!'];
 /** Notes judged so far: one note crosses the hit line every 1.9 m of travel (stand-in highway, 3.2 m/s). */
 const hitCount = () => Math.max(0, Math.floor((run.t * 3.2 - 1.8) / 1.9) + 1);
-const ink = { text: () => palette.text, muted: () => palette.mutedText };
 /** The current transition-sign cue from the mock schedule (6 s slots): lane changes (Pro VR modifier on)
  * alternate left/right every other slot; Boxing (and Mixed's Boxing half) shows a switch-stance cue in one
  * slot of four; otherwise the mode sign (flow/boxing). Returns { kind, start } (start = cue start, s). */
@@ -421,97 +461,42 @@ function drawSign(force = false) {
   s.tex.upload();
   s.kind = cue.kind; s.theme = theme; s.drawn = { kind: cue.kind, theme, elapsed, start: cue.start, t: run.t }; s.draws++;
 }
-function buildPlayingV2({ kit, nav }) {
-  const p = run.playlist, parts = [], K = HUD_K;
-  // order 16: after the sea/reflections, before the highway (17) and notes (20), which are nearer
-  // and do not write depth, so they composite over the far plates in VR as they should.
-  const plate = (key, name, draw) => {
-    const r = HUD[key];
-    return part(kit, name, r.x, r.y, r.w, r.h, draw, undefined, { depth: depthAtZ(kit.ctx, r.x, r.y), order: 16, hudPlate: true });
+// Playing HUD body: the kit's shared Playing presenter (@aerobeat/web-ui/screens createPlayingScreen). This host keeps the
+// song/score clocks, the mock hit sequence and its pop/fade (tickFeedback), glance, the world, notes and the V6 sign;
+// tick() pushes the formatted facts through playingModel() and the presenter repaints only what changed.
+const FB_TONE = { Miss: 'muted', Good: 'text' };
+function playingModel() {
+  const p = run.playlist, s = p.songs[run.song], next = p.songs[run.song + 1], k = songProgress(), fb = run.fbView;
+  return {
+    playlistId: p.id, songId: `${p.id}:${run.song}`, playlist: p.name, title: s.title, artist: s.artist ?? null,
+    position: `Song ${run.song + 1} of ${p.songs.length}`, time: `${fmt(s.sec * k)} / ${s.length}`,
+    next: next ? `Next: ${next.title}` : 'Last song', artwork: cover(s.cover), progress: k,
+    // Difficulty name (Easy … Expert+) beside the five dots (Derrick Dec 7 18:46).
+    difficulty: { label: difficultyName(run.level), dots: [0, 1, 2, 3, 4].map(d => d < run.level) },
+    scoreLabel: 'SCORE', score: (run.shownScore ?? run.score).toLocaleString('en-US'), comboLabel: 'Combo', combo: `×${run.combo}`,
+    feedback: fb ? { label: fb.label, visible: fb.visible, tone: FB_TONE[fb.label] ?? 'highlight', opacity: fb.opacity, scale: fb.scale } : null,
+    glance: { panelOpacity: run.glance ?? 0.55, pauseOpacity: run.glance ?? 0.6 },
+    pause: { label: 'Pause workout', enabled: true, disabled: false }, busy: false, disabled: false,
   };
-  const score = plate('score', 'hud-score', (g, W) => {
-    text(g, 'SCORE', W / 2, 40 * K, { size: 20 * K, align: 'center', color: ink.muted() });
-    text(g, run.score.toLocaleString('en-US'), W / 2, 120 * K, { size: 80 * K, align: 'center', max: W - 200 * K });
-    const c = `×${run.combo}`;
-    g.save(); g.font = `700 ${24 * K}px ${FONT}`; const cw = g.measureText(c).width + 30 * K; g.restore();
-    rr(g, W - 30 * K - cw, 88 * K, cw, 40 * K, 20 * K); g.fillStyle = palette.cta; g.fill();
-    T(g, c, W - 30 * K - cw / 2, 116 * K, { size: 24 * K, align: 'center', color: palette.ctaText });
-    text(g, 'Combo', W - 30 * K - cw / 2, 76 * K, { size: 16 * K, align: 'center', color: ink.muted() });
-  });
+}
+function buildPlayingV2(ctx) {
+  const { kit, nav } = ctx;
   // The approved V6 transition sign (C4/Derrick 18:11), painted by the shared kit's drawTransitionSign onto the
   // gameplay world's sign quad (ensureWorld): same place and angular size as the HUD plane, behind the note
   // spawn (z -16.4), drawn before the notes. Kind comes from the mock schedule; it animates every frame with
   // the seconds elapsed since its cue started.
   placeSign(kit); drawSign(true);
-  parts.push(score);
-  // Hit feedback: world-space words at the far end of the note lane; tick() pops and fades them.
-  const feedback = part(kit, 'hud-feedback', FB.x, FB.y, FB.w, FB.h, (g, W, H, it) => {
-    const label = it.feedbackLabel ?? '';
-    const color = label === 'Miss' ? palette.mutedText : label === 'Good' ? palette.text : palette.highlight;
-    g.save(); g.font = `800 ${84}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-    g.lineJoin = 'round'; g.lineWidth = strokeWidth(12); g.strokeStyle = palette.panelFill; g.strokeText(label, W / 2, H / 2 + 30); g.restore();
-    T(g, label, W / 2, H / 2 + 30, { size: 84, weight: 800, align: 'center', color, max: W - 24 });
-  }, undefined, { noMat: true, kind: 'plate', depth: depthAtZ(kit.ctx, FB.x, FB.y, FB.z), order: 21, hudPlate: true, hidden: true });
-  feedback.feedbackLabel = '';
-  parts.push(feedback);
-  run.feedbackPart = feedback; run.hitN = hitCount(); run.fb = null;
-  // Lower left: the playlist panel (current song, timeline, level) and one Pause control.
-  // VR legibility (Dec 6): every line >= TEXT_MIN (25), title 30, the Pause button label BODY (38).
-  const PX = 300, PY = 636, PW = 520, PH = 272;
-  const panel = part(kit, 'hud-panel', PX, PY, PW, PH, (g, W) => {
-    const s = p.songs[run.song], next = p.songs[run.song + 1], k = songProgress();
-    const countW = text(g, `Song ${run.song + 1} of ${p.songs.length}`, W - 24, 44, { size: TEXT_MIN, weight: 400, align: 'right', color: ink.muted(), max: 180 });
-    text(g, p.name, 24, 44, { size: 30, max: W - 72 - countW });
-    coverDisc(g, cover(s.cover), 50, 106, 26);
-    text(g, s.title, 90, 102, { size: 30, max: W - 114 });
-    text(g, s.artist, 90, 134, { size: TEXT_MIN, weight: 400, color: ink.muted(), max: W - 114 });
-    rr(g, 24, 156, W - 48, 10, 5); g.fillStyle = palette.progressTrack; g.fill();
-    rr(g, 24, 156, Math.max(10, (W - 48) * k), 10, 5); g.fillStyle = palette.highlight; g.fill();
-    // Difficulty name (Easy … Expert+) beside the five dots (Derrick Dec 7 18:46).
-    const levelW = text(g, difficultyName(run.level), 24, 208, { size: TEXT_MIN, weight: 400, color: ink.muted() });
-    for (let d = 0; d < 5; d++) { g.beginPath(); g.arc(24 + levelW + 24 + d * 28, 199, 9, 0, 7); if (d < run.level) { g.fillStyle = palette.highlight; g.fill(); } g.lineWidth = strokeWidth(1.5); g.strokeStyle = palette.disabled; g.stroke(); }
-    text(g, `${fmt(s.sec * k)} / ${s.length}`, W - 24, 208, { size: TEXT_MIN, weight: 400, align: 'right', color: ink.muted(), max: 170 });
-    text(g, next ? `Next: ${next.title}` : 'Last song', 24, 250, { size: TEXT_MIN, weight: 400, color: ink.muted(), max: W - 48 });
-  }, undefined, { depth: 1.6 });
-  panel.fade = 0.55;
-  // A glass panel (not a bare row) so the control reads over the world, in every colour set.
-  const pauseBtn = part(kit, 'hud-pause', PX, PY + PH / 2 + 25 + 44, PW, 88, (g, W, H) => {
-    g.save(); g.font = `700 ${BODY}px ${FONT}`; const tw = g.measureText('Pause workout').width; g.restore();
-    const x0 = W / 2 - (tw + 44) / 2;
-    glyph(g, 'pause', x0 + 12, H / 2, 13, palette.text);
-    text(g, 'Pause workout', x0 + 44, H / 2 + 13, { size: BODY, max: W - 70 });
-  }, () => pause(nav), { depth: 1.55 });
-  pauseBtn.fade = 0.6;
-  parts.push(panel, pauseBtn);
-  run.redraw = () => panel.alive && panel.redraw();
-  run.redrawScore = () => score.alive && score.redraw();
-  run.glanceParts = [panel, pauseBtn];
-  return parts;
+  run.hitN = hitCount(); run.fb = null; run.fbView = null; run.glance = null; run.shownScore = run.score; run.playingKey = null;
+  const screen = mountScreen(ctx, createPlayingScreen, { model: playingModel(), actions: { pause: () => pause(nav) } });
+  const find = key => screen.parts.find(it => it.key === key);
+  run.playingScreen = screen;
+  // Note fading behind HUD panels (hudRects) and glance read the presenter's live parts.
+  run.feedbackPart = find('hud-feedback');
+  run.glanceParts = [find('hud-panel'), find('hud-pause')].filter(Boolean);
+  run.redraw = run.redrawScore = null;
+  return screen.parts;
 }
 
-// Pause: one centre panel on the Home frame. Only the shared top bar's mode utility stays (the one
-// Fullscreen / Exit VR action; main.js hides the rest of the bars); the pause panel owns Resume,
-// Restart song, Next song, Recalibrate, Audio and the one Exit workout.
-// VR legibility (Integration agreement, Dec 6): one 900×650 centre panel on the band (y 198–848) with
-// two 412.5-wide columns and 25 px gaps (900 = 2 × 412.5 + 3 × 25). Rows are 75-high targets 25 apart;
-// text uses the kit tokens (titles 45, body 38, secondary 30, minimum 25).
-const CENTRE = { x: 800, y: 523, w: 900, h: 650, top: 198, inner: 25 };
-const cellW = (CENTRE.w - CENTRE.inner * 3) / 2, colX = (i) => CENTRE.x + (i ? 1 : -1) * (cellW + CENTRE.inner) / 2;
-const PAD = CENTRE.inner + 20, SMALL = 30;   // PAD: text inset inside row fills
-let ROW_H; onTokens(() => { ROW_H = TARGET_MIN; }); // live profile target (src/tokens.js)
-/** Panel-local y (0 = panel top) → design-frame y. */
-const atY = (py) => CENTRE.top + py;
-/** Largest of `sizes` at which `s` fits in `max` (falls back to the last, never below TEXT_MIN). */
-function fitSize(g, s, max, sizes = [SMALL, TEXT_MIN], weight = 700) {
-  g.save();
-  const size = sizes.find(z => { g.font = `${weight} ${z}px ${FONT}`; return g.measureText(s).width <= max; }) ?? sizes[sizes.length - 1];
-  g.restore(); return size;
-}
-const PAUSE_ROWS = [250, 350, 450, 550];   // panel-local tops: two button rows, audio, Exit workout
-function centrePanel(kit, name, draw, { y = CENTRE.y, h = CENTRE.h } = {}) {
-  return kit.add({ kind: 'panel', name, x: CENTRE.x, y, w: CENTRE.w, h, depth: 1.8, v2Centre: true,
-    draw: (g, W, H, it) => { fillPanel(g, W, H); draw(g, W, H, it); } });
-}
 function restartSong(nav) { run.t = 0; run.score = run.songStartScore; run.combo = 1; run.paused = false; nav.go('play', {}, {}); }
 function nextSong(nav) {
   run.skipped = true;
@@ -519,73 +504,47 @@ function nextSong(nav) {
   run.song++; run.t = 0; run.songStartScore = run.score; run.paused = false; nav.go('play', {}, {});
 }
 function exitConfirm(nav, back) { nav.go('confirm', { ...EXIT_CONFIRM, onYes: () => { run.between = null; finish(nav, true); }, onNo: back }); }
-/** The current/next song card (rows 95–95+h): cover, title (body), artist line and a right column. */
-function songCard(g, W, song, y, h, sub, right = null) {
-  rr(g, CENTRE.inner, y, W - CENTRE.inner * 2, h, 16); g.fillStyle = palette.rowFill; g.fill();
-  const r = 34, rightW = right ? 230 : 0;
-  coverDisc(g, cover(song.cover), PAD + r, y + 52, r);
-  const x = PAD + r * 2 + 20;
-  text(g, song.title, x, y + 50, { size: BODY, max: W - x - PAD - rightW });
-  text(g, sub, x, y + 91, { size: SMALL, weight: 400, color: palette.mutedText, max: W - x - PAD - rightW });
-  if (right) right.forEach((line, i) => text(g, line, W - PAD, y + 50 + i * 41, { size: SMALL, weight: 400, align: 'right', color: i ? palette.mutedText : palette.text, max: rightW - 10 }));
-}
-function buildPausedV2({ kit, nav, menu }) {
+// Pause body: the kit's shared Pause presenter (@aerobeat/web-ui/screens createPauseScreen). This host maps the
+// mock run/playlist/score/audio facts into its model and owns every outcome: Resume/Restart/Next change the run,
+// Recalibrate opens Pause › Recalibrate, Exit confirms, and the audio steps (0..10, step 2, Settings › Audio's
+// state.audio) are applied here before the presenter is updated. The pause top bar stays host chrome (main.js).
+const AUDIO_STEP = 2, AUDIO_MAX = 10;
+const PAUSE_AUDIO = [['music', 'Music'], ['sfx', 'Sound Effects']];
+const pauseControl = label => ({ label, enabled: true, disabled: false });
+function pauseModel() {
   const p = run.playlist, s = p.songs[run.song];
-  const chevronX = (x0) => ({ next: x0 + cellW - TARGET_MIN / 2, value: x0 + cellW - TARGET_MIN - 25, prev: x0 + cellW - TARGET_MIN * 1.5 - 50 });
-  const parts = [centrePanel(kit, 'pause-panel', (g, W) => {
-    // Header: playlist name, Paused badge, score.
-    const nameW = text(g, p.name, PAD, 72, { size: H2, max: 380 });
-    g.save(); g.font = `700 ${TEXT_MIN}px ${FONT}`; const pw = g.measureText('Paused').width + 32; g.restore();
-    const bx = PAD + nameW + 18;
-    rr(g, bx, 40, pw, 42, 21); g.fillStyle = palette.cta; g.fill();
-    T(g, 'Paused', bx + pw / 2, 70, { size: TEXT_MIN, align: 'center', color: palette.ctaText });
-    text(g, run.score.toLocaleString('en-US'), W - PAD, 72, { size: H2, align: 'right', max: 260 });
-    // Current song card with its progress.
-    songCard(g, W, s, 95, 130, s.artist, [`${fmt(run.t)} / ${s.length}`, `Song ${run.song + 1} of ${p.songs.length}`]);
-    rr(g, PAD, 203, W - PAD * 2, 8, 4); g.fillStyle = palette.progressTrack; g.fill();
-    rr(g, PAD, 203, Math.max(8, (W - PAD * 2) * songProgress()), 8, 4); g.fillStyle = palette.highlight; g.fill();
-    // Audio: Music and Sound Effects share Settings > Audio's values (0-10, step 2).
-    const labels = ['Music', 'Sound Effects'];
-    const room = chevronX(0).prev - TARGET_MIN / 2 + 19 - 12 - 20;   // up to the prev chevron's ring
-    const labelSize = Math.min(...labels.map(l => fitSize(g, l, room)));
-    for (const [i, label] of labels.entries()) {
-      const x0 = CENTRE.inner + i * (cellW + CENTRE.inner), y0 = PAUSE_ROWS[2];
-      rr(g, x0, y0, cellW, ROW_H, 16); g.fillStyle = palette.rowFill; g.fill();
-      text(g, label, x0 + 20, y0 + ROW_H / 2 + labelSize * 0.36, { size: labelSize, max: room });
-    }
-    g.fillStyle = palette.divider; g.fillRect(CENTRE.inner, PAUSE_ROWS[3] - 13, W - CENTRE.inner * 2, 1.5);
-  })];
-  const buttons = [
-    ['pause-resume', 'Resume', 'resume', () => { run.paused = false; nav.go('play', {}, {}); }, true],
-    ['pause-restart', 'Restart song', 'restart', () => restartSong(nav)],
-    ['pause-next', 'Next song', 'skip', () => nextSong(nav)],
-    ['pause-recalibrate', 'Recalibrate', 'calibrate', () => nav.go('pause-calibration', {}, {})],
-  ];
-  buttons.forEach(([name, label, icon, on, primary], i) => parts.push(onboardingButton(kit, name, colX(i % 2), atY(PAUSE_ROWS[Math.floor(i / 2)] + ROW_H / 2), cellW, ROW_H, label, on,
-    { icon, primary: Boolean(primary), labelSize: BODY })));
-  for (const [i, key] of ['music', 'sfx'].entries()) {
-    const x0 = CENTRE.x - CENTRE.w / 2 + CENTRE.inner + i * (cellW + CENTRE.inner), y = atY(PAUSE_ROWS[2] + ROW_H / 2), cx = chevronX(x0);
-    const value = kit.add({ kind: 'plate', noMat: true, name: `pause-${key}-value`, x: cx.value, y, w: 50, h: ROW_H, depth: 1.7,
-      draw: (g, W, H) => text(g, String(state.audio[key]), W / 2, H / 2 + BODY * 0.36, { size: BODY, align: 'center', max: W }) });
-    let prev, next;
-    const step = (d) => {
-      state.audio[key] = Math.max(0, Math.min(10, state.audio[key] + d)); value.redraw();
-      for (const [it, off] of [[prev, state.audio[key] <= 0], [next, state.audio[key] >= 10]]) if (disableTarget(menu, it, off)) it.redraw();
-    };
-    prev = homeV2Chevron({ kit, menu }, `pause-${key}-prev`, cx.prev, y, 'left', state.audio[key] <= 0, () => step(-2));
-    next = homeV2Chevron({ kit, menu }, `pause-${key}-next`, cx.next, y, 'right', state.audio[key] >= 10, () => step(2));
-    parts.push(value, prev, next);
-  }
-  parts.push(onboardingButton(kit, 'pause-exit', CENTRE.x, atY(PAUSE_ROWS[3] + ROW_H / 2), cellW, ROW_H, 'Exit workout', () => exitConfirm(nav, () => nav.go('pause', {}, {})),
-    { icon: 'quit', labelSize: BODY }));
-  return parts;
+  return {
+    playlist: { id: p.id, name: p.name },
+    song: { id: `${p.id}:${run.song}`, title: s.title, artist: s.artist ?? null, artwork: cover(s.cover),
+      time: `${fmt(run.t)} / ${s.length}`, position: `Song ${run.song + 1} of ${p.songs.length}`, progress: songProgress() },
+    pausedLabel: 'Paused', score: run.score.toLocaleString('en-US'),
+    controls: { resume: pauseControl('Resume'), restartSong: pauseControl('Restart song'), nextSong: pauseControl('Next song'),
+      recalibrate: pauseControl('Recalibrate'), exitWorkout: pauseControl('Exit workout') },
+    channels: PAUSE_AUDIO.map(([id, label]) => ({ id, label, value: String(state.audio[id]), enabled: true, disabled: false,
+      canDecrease: state.audio[id] > 0, canIncrease: state.audio[id] < AUDIO_MAX })),
+    busy: false, disabled: false,
+  };
+}
+function buildPausedV2(ctx) {
+  const { nav } = ctx;
+  const audio = (id, d) => { state.audio[id] = Math.max(0, Math.min(AUDIO_MAX, state.audio[id] + d)); screen.update(pauseModel()); };
+  const screen = mountScreen(ctx, createPauseScreen, { model: pauseModel(), actions: {
+    resume: () => { run.paused = false; nav.go('play', {}, {}); },
+    restartSong: () => restartSong(nav),
+    nextSong: () => nextSong(nav),
+    recalibrate: () => nav.go('pause-calibration', {}, {}),
+    exitWorkout: () => exitConfirm(nav, () => nav.go('pause', {}, {})),
+    decreaseAudio: id => audio(id, -AUDIO_STEP),
+    increaseAudio: id => audio(id, AUDIO_STEP),
+  } });
+  return screen.parts;
 }
 // Pause > Recalibrate reuses the one-time calibration panel, then returns to Pause after the lock.
 function buildPauseCalibration(ctx) {
   const { nav } = ctx, owner = nav.params;
   const here = () => nav.current === 'pause-calibration' && nav.params === owner;
   const subtitle = state.input === 'vr' ? CALIBRATION_VR_COPY : '';   // webcam: no subtitle (Derrick Dec 7 18:46)
-  const calibration = mockCalibrationPanel(ctx, { name: 'pause-calibrate-panel', title: 'Recalibrate', subtitle,
+  const calibration = mockCalibrationPanel(ctx, { title: 'Recalibrate', subtitle,
     onLock: () => { if (here()) state.calibrated = true; },
     onCelebrated: () => { if (here()) setTimeout(() => { if (here() && calibration.ring.done) nav.go('pause', {}, {}); }, 1000); } });
   return calibration.parts;
@@ -595,59 +554,43 @@ function buildPauseCalibration(ctx) {
 // seconds (mock), then a short ready countdown. An error state offers Retry, Skip song and Exit.
 const LOAD_S = 3, READY_S = 5;
 function betweenRecord(phase = 'loading', progress = 0) { return { phase, progress, left: READY_S, hold: false }; }
-const BETWEEN_PROGRESS_Y = 250, BETWEEN_STATS_Y = 395, BETWEEN_BUTTONS_Y = 550;   // panel-local tops
-/** Copy for the kit progressBar in each Between phase. */
+/** Formatted status copy for each Between phase. */
 function betweenCopy(b) {
   const error = b.phase === 'error';
-  return { value: b.progress, error,
-    label: error ? 'Couldn\u2019t load the next song.' : b.phase === 'ready' ? `Ready · starting in ${Math.ceil(b.left)}` : 'Loading next song…',
+  return { label: error ? 'Couldn\u2019t load the next song.' : b.phase === 'ready' ? `Ready · starting in ${Math.ceil(b.left)}` : 'Loading next song…',
+    percent: `${Math.round(b.progress * 100)}%`, progress: b.progress,
     hint: error ? 'Check your connection, then try again or skip this song.' : b.phase === 'ready' ? 'Start now, or the song starts by itself.' : 'Starts by itself when the song is ready.' };
 }
-function buildBetweenV2({ kit, nav }) {
-  const p = run.playlist, b = run.between, next = p.songs[run.song], last = b.last, parts = [];
-  parts.push(centrePanel(kit, 'between-panel', (g, W) => {
-    const titleW = text(g, 'Up next', PAD, 72, { size: H2, max: 300 });
-    text(g, `Song ${run.song + 1} of ${p.songs.length} · ${p.name}`, W - PAD, 72, { size: SMALL, weight: 400, align: 'right', color: palette.mutedText, max: W - PAD * 2 - titleW - 30 });
-    songCard(g, W, next, 95, 130, `${next.artist} · ${next.length}`);
-    if (b.phase === 'error') glyph(g, 'warning', CENTRE.inner + 38, BETWEEN_PROGRESS_Y + 30, 18, palette.ctaText);
-    if (last) {
-      const opt = STATS[run.statsOption], y0 = BETWEEN_STATS_Y, colW = (W - PAD * 2) / 3;
-      text(g, `Last song: ${p.songs[run.song - 1]?.title ?? ''}`, PAD, y0 + 22, { size: TEXT_MIN, color: palette.mutedText, max: W - PAD * 2 - 220 });
-      text(g, opt.name, W - PAD, y0 + 22, { size: TEXT_MIN, weight: 400, align: 'right', color: palette.mutedText, max: 200 });
-      g.fillStyle = palette.divider; g.fillRect(PAD, y0 + 38, W - PAD * 2, 1.5);
-      opt.rows(b).forEach(([k, v], i) => {
-        const x = PAD + i * colW;
-        text(g, k, x, y0 + 74, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: colW - 16 });
-        if (v === null) for (let d = 0; d < 5; d++) { g.beginPath(); g.arc(x + 12 + d * 30, y0 + 104, 10, 0, 7); if (d < last.level) { g.fillStyle = palette.highlight; g.fill(); } g.lineWidth = strokeWidth(2); g.strokeStyle = palette.disabled; g.stroke(); }
-        else text(g, v, x, y0 + 116, { size: BODY, max: colW - 16 });
-      });
-    }
-  }));
-  // Kit progressBar (host-driven fraction, % and hint). The load error adds the kit warning glyph
-  // on the panel left of the bar, which shifts right to make room.
-  const err = b.phase === 'error', shift = err ? 50 : 0;
-  const progress = progressBar({ kit }, { name: 'between-progress', x: CENTRE.x + shift / 2, y: atY(BETWEEN_PROGRESS_Y + 65),
-    w: CENTRE.w - CENTRE.inner * 2 - shift, ...betweenCopy(b) });
-  const bar = progress.part;
-  bar.betweenPhase = b.phase;
-  parts.push(bar);
+const betweenControl = (label, on) => ({ label, enabled: on, disabled: !on });
+function betweenModel() {
+  const p = run.playlist, b = run.between, next = p.songs[run.song], last = b.last, opt = STATS[run.statsOption];
+  return {
+    playlistId: p.id, phase: b.phase, heading: 'Up next', positionLabel: `Song ${run.song + 1} of ${p.songs.length} · ${p.name}`,
+    song: { id: `${p.id}:${run.song}`, title: next.title, subtitle: `${next.artist} · ${next.length}`, artwork: cover(next.cover) },
+    status: betweenCopy(b),
+    lastSong: last ? { heading: `Last song: ${p.songs[run.song - 1]?.title ?? ''}`, group: opt.name,
+      stats: opt.rows(b).map(([label, value], i) => ({ id: `${run.statsOption}${i}`, label, value })) } : null,
+    controls: b.phase === 'error'
+      ? { retry: betweenControl('Retry', true), skipSong: betweenControl('Skip song', true), exitWorkout: betweenControl('Exit workout', true) }
+      : { startNow: betweenControl('Start now', b.phase === 'ready'), exitWorkout: betweenControl('Exit workout', true) },
+    busy: false, disabled: false,
+  };
+}
+// Between body: the kit's shared Between presenter (@aerobeat/web-ui/screens createBetweenScreen). The host keeps the
+// mock load/ready countdown (tickBetweenV2), Retry/Skip/Start/Exit outcomes and the Demo statistics choices.
+function buildBetweenV2(ctx) {
+  const { nav } = ctx, b = run.between;
   const back = () => nav.go('between', {}, {});
-  const by = atY(BETWEEN_BUTTONS_Y + ROW_H / 2);
-  if (b.phase === 'error') {
-    // Kit buttonRow: label-measured Retry / Skip song / Exit workout sharing the largest fitting size.
-    const actions = { retry: () => { Object.assign(b, betweenRecord('loading', 0)); back(); }, skip: () => skipBetween(nav), exit: () => exitConfirm(nav, back) };
-    parts.push(...buttonRow({ kit }, { name: 'between', x: CENTRE.x, y: by, w: CENTRE.w - CENTRE.inner * 2,
-      rows: [{ key: 'retry', label: 'Retry', icon: 'restart', primary: true }, { key: 'skip', label: 'Skip song', icon: 'skip' }, { key: 'exit', label: 'Exit workout', icon: 'quit' }],
-      onSelect: key => actions[key]() }).parts);
-  } else {
-    const start = onboardingButton(kit, 'between-next', colX(1), by, cellW, ROW_H, 'Start now', () => startNext(nav), { icon: 'play', primary: true, enabled: b.phase === 'ready', labelSize: BODY });
-    parts.push(onboardingButton(kit, 'between-exit', colX(0), by, cellW, ROW_H, 'Exit workout', () => exitConfirm(nav, back), { icon: 'quit', labelSize: BODY }), start);
-    run.betweenStart = start; run.betweenKit = kit;
-  }
+  const screen = mountScreen(ctx, createBetweenScreen, { model: betweenModel(), actions: {
+    startNow: () => startNext(nav),
+    retry: () => { Object.assign(b, betweenRecord('loading', 0)); back(); },
+    skipSong: () => skipBetween(nav),
+    exitWorkout: () => exitConfirm(nav, back),
+  } });
   [['A', 'Workout'], ['B', 'Streak & score'], ['C', 'Effort']].forEach(([option, label]) => demoAction({ name: 'stats-' + option, label: `Between songs · ${label}`, group: 'Workout',
     onSelect: () => { run.statsOption = option; back(); } }));
-  run.redrawBetween = () => progress.update(betweenCopy(b));
-  return parts;
+  run.redrawBetween = () => screen.update(betweenModel());
+  return screen.parts;
 }
 /** Skip the song that failed to load: load the one after it (or Results after the last). */
 function skipBetween(nav) {
@@ -662,7 +605,6 @@ function tickBetweenV2(nav, dt) {
     b.progress = Math.min(1, b.progress + k / LOAD_S);
     if (b.progress >= 1) {
       b.phase = 'ready'; b.left = READY_S;
-      if (run.betweenStart?.alive && !run.betweenStart.removing) setOnboardingEnabled(run.betweenKit, run.betweenStart, true);
       run.redrawBetween?.();
     } else if (Math.round(b.progress * 100) !== before) run.redrawBetween?.();
   } else if (b.phase === 'ready' && !b.hold) {
@@ -698,19 +640,13 @@ window.__mlRun = run;
 /** A confirm card: question, Yes (accent) and Cancel. */
 function buildConfirm({ kit, nav, params }) {
   if (V2) {
-    // Exit confirm (Home v2): an 800×400 card on the band centre; title 45, body 38, 75-high buttons 25 apart.
-    const no = () => (params.onNo ? params.onNo() : nav.back());
-    const CW = 800, CH = 350, CY = 523, bw = (CW - CENTRE.inner * 3) / 2, by = CY + CH / 2 - CENTRE.inner - ROW_H / 2;
-    return [
-      kit.add({ kind: 'panel', name: 'confirm-card', x: 800, y: CY, w: CW, h: CH, depth: 1.8, v2Centre: true, draw: (g, W, H) => {
-        fillPanel(g, W, H);
-        fitText(g, params.title, W / 2, 82, { size: H2, minSize: SMALL, align: 'center', color: palette.text, max: W - PAD * 2 });
-        const size = wrapLines(g, params.body, W - PAD * 2, { size: BODY }).length <= 2 ? BODY : SMALL;
-        wrapLines(g, params.body, W - PAD * 2, { size }).slice(0, 3).forEach((l, i, a) => text(g, l, W / 2, (a.length > 2 ? 136 : 146) + i * (size + 10), { size, weight: 400, align: 'center', color: palette.mutedText, max: W - PAD * 2 }));
-      } }),
-      onboardingButton(kit, 'confirm-no', 800 - (bw + CENTRE.inner) / 2, by, bw, ROW_H, 'Cancel', no, { labelSize: BODY }),
-      onboardingButton(kit, 'confirm-yes', 800 + (bw + CENTRE.inner) / 2, by, bw, ROW_H, params.yes ?? 'Yes', () => params.onYes(), { primary: true, labelSize: BODY }),
-    ];
+    // Confirm card (Home v2): the kit's shared Workout confirmation presenter. The route owns the operation:
+    // Yes runs params.onYes, Cancel runs params.onNo (or goes back).
+    const control = label => ({ label, enabled: true, disabled: false });
+    return mountScreen(arguments[0], createWorkoutConfirmationScreen, {
+      model: { title: params.title ?? null, body: params.body ?? null, cancel: control('Cancel'), confirm: control(params.yes ?? 'Yes'), busy: false, disabled: false },
+      actions: { cancel: () => (params.onNo ? params.onNo() : nav.back()), confirm: () => params.onYes() },
+    }).parts;
   }
   return [
     kit.add({ kind: 'panel', x: 800, y: 420, w: 620, h: 220, depth: 1.5, name: 'confirm-card', draw: (g, W) => {
@@ -728,38 +664,36 @@ function finish(nav, quit = false) {
   nav.go('results', { quit, played: Math.max(0.3, played) });
 }
 
-// Results (Home v2, Derrick Dec 6 16:46): the common centre panel (fillPanel, palette tokens), stats in
-// rowFill cells and kit buttons. Home v2's shared bars stay visible; Home is also the shared nav.
-function buildResultsV2({ kit, nav, params, sharedBars }) {
+// Results body (Home v2): the kit's shared Results presenter (@aerobeat/web-ui/screens createResultsScreen). The host
+// formats the mock run's stats and account/friend lines; Play again restarts the same playlist and Home leaves the
+// workout. With Home v2's shared bars their Home is the way back, so the Home capability is omitted there.
+function resultsModel({ params, sharedBars }) {
   const p = run.playlist, partial = params.quit || run.skipped || run.rewound;
   const minutes = Math.round(p.songs.slice(0, Math.ceil(params.played)).reduce((a, s) => a + s.sec, 0) / 60 * (params.quit ? 0.8 : 1));
-  const stats = [['Score', run.score.toLocaleString('en-US')], ['Minutes', String(minutes)], ['Accuracy', '91%'],
-    ['Calories (est.)', String(Math.round(minutes * 8.5))], ['Songs', `${Math.floor(params.played)} of ${p.songs.length}`], ['Streak', `${state.streak + 1} days`]];
-  const CW = (CENTRE.w - CENTRE.inner * 4) / 3, CH = 110, ROW0 = 150;
-  // With the shared bars the panel fills the live centre between them (kit.layout.centre via tokens; critic r1 232:
-  // the fixed 198–848 band ran into the bottom nav). Without bars it keeps the full-frame band.
-  const R = sharedBars ? { y: LIVE.y, h: LIVE.h, top: LIVE.top } : { y: CENTRE.y, h: CENTRE.h, top: CENTRE.top };
-  const panel = centrePanel(kit, 'results-panel', (g, W) => {
-    fitText(g, p.name, CENTRE.inner, 62, { size: H2, minSize: TEXT_MIN, color: palette.text, max: W - CENTRE.inner * 2 });
-    text(g, partial ? 'Partial run: only the sections you played count.' : 'Playlist done. Great work!', CENTRE.inner, 108,
-      { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W - CENTRE.inner * 2 });
-    stats.forEach(([k, v], i) => {
-      const x = CENTRE.inner + (i % 3) * (CW + CENTRE.inner), y = ROW0 + Math.floor(i / 3) * (CH + CENTRE.inner);
-      rr(g, x, y, CW, CH, 16); g.fillStyle = palette.rowFill; g.fill();
-      text(g, k, x + 20, y + 38, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: CW - 40 });
-      text(g, v, x + 20, y + 88, { size: BODY, color: i ? palette.text : palette.highlight, max: CW - 40 });
-    });
-    const y = ROW0 + 2 * (CH + CENTRE.inner) + 12;
-    const line = signedIn() ? `Athlete score +12 → ${state.score + 12}` : 'Sign in to keep your athlete score';
-    text(g, line, CENTRE.inner, y + 30, { size: SMALL, color: palette.highlight, max: W - CENTRE.inner * 2 });
-    if (signedIn() && state.friends === 'some') text(g, `You beat ${FRIENDS[0].handle.split('#')[0]}'s best on ${p.name}`, CENTRE.inner, y + 72,
-      { size: TEXT_MIN, weight: 400, color: palette.text, max: W - CENTRE.inner * 2 });
-  }, R);
-  const by = R.top + R.h - CENTRE.inner - ROW_H / 2, bw = (CENTRE.w - CENTRE.inner * 3) / 2;
-  // With the shared bars, their Home is the way back (main.js drops per-screen Home); Play again centres.
-  return [panel,
-    onboardingButton(kit, 'results-home', colX(0), by, bw, ROW_H, 'Home', () => { run.world.root.enabled = false; nav.home(); }, { icon: 'back', labelSize: BODY }),
-    onboardingButton(kit, 'play-again', sharedBars ? CENTRE.x : colX(1), by, bw, ROW_H, 'Play again', () => { gameplay.start(p, run.mode); nav.go('play', {}, {}); }, { primary: true, icon: 'play', iconSide: 'right', labelSize: BODY })];
+  return {
+    playlistId: p.id, title: p.name,
+    status: partial ? 'Partial run: only the sections you played count.' : 'Playlist done. Great work!',
+    stats: [
+      { id: 'score', label: 'Score', value: run.score.toLocaleString('en-US'), emphasis: true },
+      { id: 'minutes', label: 'Minutes', value: String(minutes) },
+      { id: 'accuracy', label: 'Accuracy', value: '91%' },
+      { id: 'calories', label: 'Calories (est.)', value: String(Math.round(minutes * 8.5)) },
+      { id: 'songs', label: 'Songs', value: `${Math.floor(params.played)} of ${p.songs.length}` },
+      { id: 'streak', label: 'Streak', value: `${state.streak + 1} days` },
+    ],
+    accountLine: signedIn() ? `Athlete score +12 → ${state.score + 12}` : 'Sign in to keep your athlete score',
+    friendLine: signedIn() && state.friends === 'some' ? `You beat ${FRIENDS[0].handle.split('#')[0]}'s best on ${p.name}` : null,
+    playAgain: { available: true },
+    ...(sharedBars ? {} : { home: { available: true } }),
+    busy: false, disabled: false,
+  };
+}
+function buildResultsV2(ctx) {
+  const { nav } = ctx, p = run.playlist;
+  return mountScreen(ctx, createResultsScreen, { model: resultsModel(ctx), actions: {
+    home: () => { run.world.root.enabled = false; nav.home(); },
+    playAgain: () => { gameplay.start(p, run.mode); nav.go('play', {}, {}); },
+  } }).parts;
 }
 function buildResults({ kit, nav, params }) {
   if (V2) return buildResultsV2(arguments[0]);
@@ -822,7 +756,7 @@ export const gameplay = {
       if (run.redrawT <= 0) { run.redraw?.(); run.redrawT = 0.5; }
       if (V2) {
         run.scoreT = (run.scoreT ?? 0) - dt;
-        if (run.scoreT <= 0) { run.redrawScore?.(); run.scoreT = 0.25; }
+        if (run.scoreT <= 0) { run.shownScore = run.score; run.scoreT = 0.25; }
         drawSign();
         const n = hitCount();
         if (n !== run.hitN) { run.hitN = n; run.fb = { label: FB_SEQ[(n - 1 + FB_SEQ.length) % FB_SEQ.length], age: 0 }; }
@@ -830,9 +764,15 @@ export const gameplay = {
       // glance: the panel is semi-transparent until a pointer is over it
       const over = (run.glanceParts ?? []).some((it) => it.target?.hover);
       const fly = Boolean(window.__mlHudFocus);
-      for (const it of run.glanceParts ?? []) it.fade = over || fly ? 1 : 0.5;
+      if (V2) run.glance = over || fly ? 1 : 0.5;
+      else for (const it of run.glanceParts ?? []) it.fade = over || fly ? 1 : 0.5;
     }
-    if (V2 && nav.current === 'play') tickFeedback(dt);
+    if (V2 && nav.current === 'play') {
+      tickFeedback(dt);
+      // Push a new Playing snapshot only when a displayed fact changed (the presenter re-measures on every update).
+      const model = playingModel(), key = JSON.stringify({ ...model, artwork: run.song });
+      if (key !== run.playingKey) { run.playingKey = key; run.playingScreen?.update(model); }
+    }
     // between songs: the countdown runs unless paused, then the next song starts
     if (nav.current === 'between' && run.between?.phase) tickBetweenV2(nav, dt);
     else if (nav.current === 'between' && run.between && !run.between.paused) {
@@ -859,23 +799,19 @@ window.__mlBetween = (opts = {}) => {
 };
 /**
  * Hit feedback pop and fade on real time (not __mlFast): pops in over 0.12 s, holds, fades out by
- * FB.life (0.5 s). `run.feedbackHold` (shots) freezes one label fully visible.
+ * FB.life (0.5 s). `run.feedbackHold` (shots) freezes one label fully visible. Host state only: the shared
+ * Playing presenter paints run.fbView (label, visibility, opacity, scale) on the next model update.
  */
 function tickFeedback(dt) {
-  const it = run.feedbackPart;
-  if (!it?.alive || it.removing) return;
   const hold = run.feedbackHold;
   if (hold) run.fb = { label: hold, age: 0.2 };
   else if (run.fb) run.fb.age += dt;
   const fb = run.fb, on = Boolean(fb) && fb.age < FB.life;
-  it.hidden = !on;
-  if (!on) { run.fb = null; it.fade = 0; return; }
-  if (it.feedbackLabel !== fb.label) { it.feedbackLabel = fb.label; it.redraw(); }
+  if (!on) { run.fb = null; run.fbView = run.fbView && { ...run.fbView, visible: false, opacity: 0 }; return; }
   const k = Math.min(1, fb.age / 0.12), c = 1.70158;
   const pop = 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2);   // ease-out-back
-  const s = 0.6 + 0.4 * pop;
-  it.inner.setLocalScale(s, s, 1);
-  it.fade = fb.age < 0.3 ? 1 : Math.max(0, 1 - (fb.age - 0.3) / (FB.life - 0.3));
+  run.fbView = { label: fb.label, visible: true, scale: 0.6 + 0.4 * pop,
+    opacity: fb.age < 0.3 ? 1 : Math.max(0, 1 - (fb.age - 0.3) / (FB.life - 0.3)) };
 }
 function finishDemo({ nav }) {
   return demoAction({ name: 'finish-playlist', label: 'Workout · Playlist completed', onSelect: () => finish(nav) });

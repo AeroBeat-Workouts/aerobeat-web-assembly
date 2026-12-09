@@ -36,9 +36,12 @@ const nextFixture = (screen, family, patch = {}, params = {}) =>
   `Object.assign(window.__ml.${family}, ${JSON.stringify(patch)}); window.__ml.nav.go(${JSON.stringify(screen)}, ${JSON.stringify(params)});`;
 const homeFixture = (screen, patch = {}, params = {}) =>
   `Object.assign(window.__ml.nextHomeState, { feed: 'ready', saved: new Set(), useTheme: true }); ${nextFixture(screen, 'nextHomeState', patch, params)}`;
-const optionsFixture = (patch = {}) => nextFixture('next-options', 'nextOptionsState', {
+// Mirror and Playback Speed are Playlist preview modifiers (Derrick Dec 9 08:55): a fixture's mirror/speed seeds the
+// per-athlete modifier store (state.prefs.modifiers); Workout options keeps only its own choices.
+const optionsFixture = ({ mirror = false, speed = 1, ...patch } = {}) =>
+  `Object.assign(window.__ml.state.prefs.modifiers ??= {}, ${JSON.stringify({ mirror, speed })}); ` + nextFixture('next-options', 'nextOptionsState', {
   phase: 'ready', seated: false, oneHanded: 'off', noObstacles: false, noBombs: false,
-  knees: true, speed: 1, mirror: false, mode: 'flow', difficulty: 'auto',
+  knees: true, mode: 'flow', difficulty: 'auto',
   learned: { mode: 'flow', difficulty: 3 }, ...patch,
 });
 const themeFixture = (patch = {}) => nextFixture('next-themes', 'nextSocialState.themes', {
@@ -58,17 +61,20 @@ const formAllowed = { consent: { 'review-owner:front': true, 'review-owner:side'
 const pendingForm = (status) => ({ id: 'capture-pending', owner: 'review-owner', title: 'Latest workout', views: ['Front', 'Side'], setup: ['front:camera-a:position-1', 'side:camera-b:position-1'], status, finalized: false, partial: false, analysis: true });
 
 // Home v2 fixtures initialise named visual anchors only; E2E proves native interactions.
+// Scroll offsets are presentation-local in the shared screens: scrolled anchors reach them
+// through the real chevrons after settling (SCROLL_PRESSES), never through host state.
 const v2Fixture = (patch = {}) => nextFixture('home-v2', 'homeV2State', {
-  navOption: 'a', view: 'three-rows', narrow: 'tabs', bodyX: 0, panel: 'home', tab: 'workouts', community: 'friends', friends: 'mixed', feed: 'ready', friendsOffset: 0, activityOffset: 0, rowOffsets: [0, 0, 0], firstRow: 0, ...patch,
+  navOption: 'a', view: 'three-rows', narrow: 'tabs', bodyX: 0, panel: 'home', tab: 'workouts', community: 'friends', friends: 'mixed', feed: 'ready', ...patch,
 });
 // Search anchors reset the exact exported review state, including nested query
-// and Set identity. Popup is opened after settling through its existing control.
+// and Set identity. Scroll offsets and the description popup are presentation-local:
+// the popup is opened after settling through its existing control.
 const searchFixture = (patch = {}) => `
   if (!window.__ml.searchV2State) throw new Error('Missing Search capture contract: __ml.searchV2State');
   Object.assign(window.__ml.searchV2State, {
     source: 'all', tab: 'genre', genre: null, artist: null, creator: null, tag: null, time: null,
     query: { search: '' }, selected: null, saved: new Set(),
-    filterOffset: 0, resultsOffset: 0, songsOffset: 0, popup: false, typing: false, narrowTab: 'results'
+    typing: false, narrowTab: 'results'
   }, ${JSON.stringify(patch)});
   ${v2Fixture({ panel: 'search' })}`;
 // [label, screen, params, state patch, setup js, optional flat viewport]
@@ -214,11 +220,11 @@ export const SHOTS = [
   ['home-v2-pro', 'home-v2', {}, { account: 'premium' }, v2Fixture()],
   ...['loading', 'empty', 'error'].map(feed => [`home-v2-${feed}`, 'home-v2', {}, { account: 'free' }, v2Fixture({ feed })]),
   // Wide Activity shows one legible entry per page (VR legibility): page 2 is Rio's achievement.
-  ['home-v2-activity', 'home-v2', {}, { account: 'free' }, v2Fixture({ community: 'activity', activityOffset: 1 })],
+  ['home-v2-activity', 'home-v2', {}, { account: 'free' }, v2Fixture({ community: 'activity' })],
   ['home-v2-friends-offline', 'home-v2', {}, { account: 'free' }, v2Fixture({ friends: 'offline' })],
   ['home-v2-friends-empty', 'home-v2', {}, { account: 'free' }, v2Fixture({ friends: 'empty' })],
   ['home-v2-two-rows', 'home-v2', {}, { account: 'premium' }, v2Fixture({ view: 'two-rows' })],
-  ['home-v2-two-rows-lower', 'home-v2', {}, { account: 'premium' }, v2Fixture({ view: 'two-rows', firstRow: 1 })],
+  ['home-v2-two-rows-lower', 'home-v2', {}, { account: 'premium' }, v2Fixture({ view: 'two-rows' })],
   ['home-v2-settings', 'home-v2', {}, { account: 'free' }, v2Fixture({ panel: 'settings' })],
   ['home-v2-narrow-settings', 'home-v2', {}, { account: 'free' }, v2Fixture({ panel: 'settings', narrow: 'tabs' }), { width: 390, height: 844 }],
   ['home-v2-lobby', 'home-v2', {}, { account: 'free' }, v2Fixture({ panel: 'lobby' })],
@@ -230,8 +236,8 @@ export const SHOTS = [
   // Append round2 anchors: original25 state IDs/40 historical image provenance
   // stay unchanged. These are new actual captures, not relabelled older images.
   // Three legible Friends rows (VR legibility): the last page (offset 2) shows Lee.
-  ['home-v2-friends-scrolled', 'home-v2', {}, { account: 'free' }, v2Fixture({ friendsOffset: 2 })],
-  ['home-v2-activity-scrolled', 'home-v2', {}, { account: 'free' }, v2Fixture({ community: 'activity', activityOffset: 3 })],
+  ['home-v2-friends-scrolled', 'home-v2', {}, { account: 'free' }, v2Fixture()],
+  ['home-v2-activity-scrolled', 'home-v2', {}, { account: 'free' }, v2Fixture({ community: 'activity' })],
   // Both playlist-detail families now retain the shared review bars. These
   // append-only anchors keep all historical capture IDs unchanged.
   // Both labels now show the current kit Playlist preview (the review redirects the legacy light previews).
@@ -271,7 +277,8 @@ SHOTS.push(
 // Append-only birthday under-13 guest notice (Derrick 21:01).
 SHOTS.push(['home-v2-birthday-under13-guest', 'age', { result: 'under13' }, { account: 'guest' }]);
 // Playlist preview (Derrick 13:38) replaces the Mixed Mode Turns comparison in place (IDs 175–178).
-const previewState = (input, mode, lane = 'off') => ({ account: 'premium', input, calibrated: true, prefs: { mode, useTheme: true,
+// songOverrides: {} keeps one state's per-song mock overrides from leaking into the next capture.
+const previewState = (input, mode, lane = 'off') => ({ account: 'premium', input, calibrated: true, songOverrides: {}, prefs: { mode, useTheme: true, charts: 'auto',
   options: { obstaclesOff: false, oneHanded: false, seated: false, difficulty: 'auto' },
   modifiers: { lane, obstacles: true, noBombs: false, oneHanded: false, seated: false } } });
 const previewParams = { id: 'search-1', from: 'home-v2', fromParams: { panel: 'search' } };
@@ -328,6 +335,10 @@ for (const [width, height] of LEGIBILITY_VIEWPORTS) SHOTS.push(
 );
 // Append-only free-account Playlist preview (Derrick 08:06): Flow/Workout free; Boxing, Mixed and modifiers crowned.
 SHOTS.push(['home-v2-preview-free', 'home-v2-preview', previewParams, { ...previewState('vr', 'flow'), account: 'free' }]);
+// Append-only Charts package states (Derrick 11:40 items 2–5): Charts BeatSaver with greyed/counted unavailable songs
+// and override markers (a per-athlete per-playlist mock store entry), and the per-song editor opened by its row.
+const chartsState = (charts, overrides = {}) => ({ ...previewState('vr', 'flow'), prefs: { ...previewState('vr', 'flow').prefs, charts },
+  songOverrides: { 'sam_e#4821': { 'search-1': overrides } } });
 // Append-only bottom-nav comparison (Derrick 08:46): Nav A / Nav B on Home with More open, flat + VR.
 const navFixture = option => v2Fixture({ navOption: option });
 SHOTS.push(['home-v2-nav-a', 'home-v2', {}, { account: 'free' }, navFixture('a')], ['home-v2-nav-b', 'home-v2', {}, { account: 'free' }, navFixture('b')]);
@@ -335,7 +346,7 @@ SHOTS.push(['home-v2-nav-a', 'home-v2', {}, { account: 'free' }, navFixture('a')
 // Achievements), free account. The ghost loop is frozen at one pose (hold) so flat and VR match.
 const avatarFixture = patch => `Object.assign(window.__ml.homeV2State, { navOption: 'a' }); window.__ml.resetAvatarV2(); Object.assign(window.__ml.avatarV2State, ${JSON.stringify({ hold: 0.6, ...patch })}); window.__ml.nav.go('home-v2-avatar', { from: 'home-v2', fromParams: { panel: 'settings' } });`;
 SHOTS.push(['home-v2-avatar', 'home-v2-avatar', {}, { account: 'free', input: 'webcam', calibrated: true }, avatarFixture({})],
-  ['home-v2-avatar-icons', 'home-v2-avatar', {}, { account: 'free', input: 'webcam', calibrated: true }, avatarFixture({ tab: 'icon', iconOffset: 2 })]);
+  ['home-v2-avatar-icons', 'home-v2-avatar', {}, { account: 'free', input: 'webcam', calibrated: true }, avatarFixture({})]);
 // Append-only under-13 child accounts with parental consent (plan 2026-12-04 under13; Bead z16y6) IDs 221-225:
 // parent email, waiting, all set, the parent's dashboard and the child's Settings with parent-managed locks.
 const u13Fixture = (consent, who, route, params = {}, patch = {}) => `Object.assign(window.__ml.homeV2State, { navOption: 'a' }); window.__ml.resetU13();
@@ -384,7 +395,7 @@ const formSeed = patch => `Object.assign(window.__ml.nextFormState, structuredCl
 const formOn = { consent: { 'review-owner:front': true, 'review-owner:side': true }, permission: { front: 'Allowed', side: 'Allowed' } };
 const signedPro = { account: 'premium', input: 'webcam', calibrated: true };
 SHOTS.push(
-  ['home-v2-next-options-comfort', 'next-options', nextSettings, signedV2, nextPage('next-options', `Object.assign(window.__ml.nextOptionsState, { phase: 'ready', seated: true, oneHanded: 'left', mirror: false, mode: 'flow' });`, { nkTab: 'comfort' })],
+  ['home-v2-next-options-comfort', 'next-options', nextSettings, signedV2, nextPage('next-options', `Object.assign(window.__ml.state.prefs.modifiers ??= {}, { mirror: false }); Object.assign(window.__ml.nextOptionsState, { phase: 'ready', seated: true, oneHanded: 'left', mode: 'flow' });`, { nkTab: 'comfort' })],
   ['home-v2-next-themes', 'next-themes', nextSettings, signedPro, nextPage('next-themes', `Object.assign(window.__ml.nextSocialState.themes, { tier: 'paid', account: 'fixture-owner', collection: 'ready', earnedThemeIds: ['frutiger-aero', 'winter-holidays', 'new-years'], completedWorkouts: 5, savedThemeId: 'frutiger-aero' });`)],
   ['home-v2-next-ghosts', 'next-ghosts', nextSettings, signedPro, nextPage('next-ghosts', `Object.assign(window.__ml.nextSocialState.ghosts, { tier: 'paid', account: 'fixture-owner', source: 'friend', localBest: true, friend: 'accepted', eligibleCurrentRun: true, busy: false, currentStatus: 'unshared', manage: false });`)],
   ['home-v2-next-ghosts-sharing', 'next-ghosts', nextSettings, signedV2, nextPage('next-ghosts', `Object.assign(window.__ml.nextSocialState.ghosts, { tier: 'free', account: 'fixture-owner', source: 'off', eligibleCurrentRun: true, busy: false, currentStatus: 'unshared', manage: false });`, { nkTab: 'sharing' })],
@@ -440,7 +451,10 @@ SHOTS.push(
   ['home-v2-light-settings-multiplayer', 'settings-multiplayer', { draft: { presence: true, movement: false, friendsCanJoin: true, voice: false }, from: 'home-v2', fromParams: { panel: 'settings' } }, { account: 'free', age: 'adult', birthday: { y: 1994, m: 4, d: 1 }, palette: 'light' }],
   ['home-v2-light-u13-child-settings', 'settings-multiplayer', {}, { account: 'free', input: 'webcam', calibrated: true, palette: 'light' }, u13Fixture('approved', 'child', 'settings-multiplayer', { from: 'home-v2', fromParams: { panel: 'settings' } })],
 );
-// Append-only (after the Light toggle states 268-270) Derrick Dec 8 items 2/3/8: wide Home columns (1920x1080, 2560x1080; 1280x800 above), and the playlist
+// Append-only Charts states (chartsState above): pushed last so every earlier capture ID stays unchanged (IDs are positions).
+SHOTS.push(['home-v2-preview-charts-beatsaver', 'home-v2-preview', previewParams, chartsState('beatsaver', { 1: { skipped: true }, 2: { difficulty: 4 } })],
+  ['home-v2-preview-song-editor', 'home-v2-preview', previewParams, chartsState('auto', { 0: { skipped: true, difficulty: 2 } })]);
+// Append-only, last (after Light 268-270 and Charts 271-272; IDs are list positions) Derrick Dec 8 items 2/3/8: wide Home columns (1920x1080, 2560x1080; 1280x800 above), and the playlist
 // hover card under a genuine pointer (flat) / controller ray (VR) resting on a tile.
 SHOTS.push(
   ['home-v2-layout-home-1920x1080', 'home-v2', {}, { account: 'free' }, v2Fixture(), { width: 1920, height: 1080 }],
@@ -450,8 +464,17 @@ SHOTS.push(
 // Append-only kit pin 8c93bfb: scroll peeks at both edges of a mid-scrolled row and Friends list, and a header
 // tooltip (opens below the top bar) under a genuine pointer hover.
 SHOTS.push(
-  ['home-v2-scroll-peek', 'home-v2', {}, { account: 'free' }, v2Fixture({ rowOffsets: [2, 1, 0], friendsOffset: 1 })],
+  ['home-v2-scroll-peek', 'home-v2', {}, { account: 'free' }, v2Fixture()],
   ['home-v2-header-tip', 'home-v2', {}, { account: 'free' }, v2Fixture()],
+);
+// Append-only Derrick Dec 9 08:55: Mirror and Playback Speed are Preview MODIFIERS (Mirror On, Speed 1.25×), the
+// Modifiers list paged to its end through the real chevron (wide) and the phone Modifiers tab.
+const mirrorSpeedState = { ...previewState('vr', 'flow'), prefs: { ...previewState('vr', 'flow').prefs,
+  modifiers: { ...previewState('vr', 'flow').prefs.modifiers, mirror: true, speed: 1.25 } } };
+SHOTS.push(
+  ['home-v2-preview-mirror-speed', 'home-v2-preview', previewParams, mirrorSpeedState],
+  ['home-v2-preview-mirror-speed-phone', 'home-v2-preview', previewParams, mirrorSpeedState,
+    `window.__ml.previewV2State.narrowTab = 'modifiers'; window.__ml.nav.go('home-v2-preview', ${JSON.stringify(previewParams)});`, { width: 390, height: 844 }],
 );
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
@@ -513,6 +536,46 @@ async function open(xr) {
     }
   });
   return page;
+}
+// Scrolled anchors: [chevron key, presses] run through the real native control after the
+// screen settles, each tween landing before the next press. A chevron that is absent,
+// hidden (the list fits, rule 5) or disabled at rest (at its limit) stops that list's
+// presses, as the former fixture offsets clamped; the capture validators check identities.
+const SCROLL_PRESSES = {
+  'home-v2-activity': [['v2-activity-down', 1]],
+  'home-v2-two-rows-lower': [['v2-rows-down', 1]],
+  'home-v2-friends-scrolled': [['v2-friends-down', 2]],
+  'home-v2-activity-scrolled': [['v2-activity-down', 3]],
+  'home-v2-scroll-peek': [['v2-row-next-0', 2], ['v2-row-next-1', 1], ['v2-friends-down', 1]],
+  'home-v2-preview-mirror-speed': [['preview-modifiers-down', 3]],
+  'home-v2-preview-mirror-speed-phone': [['preview-modifiers-down', 3]],
+};
+// Presses after OPEN_PRESSES (a list inside a presenter-local tab, e.g. Avatar's Icon list).
+const LATE_SCROLL_PRESSES = { 'home-v2-avatar-icons': [['avatar-icons-down', 2]] };
+async function scrollPresses(page, label, presses = SCROLL_PRESSES) {
+  for (const [key, count] of presses[label] ?? []) for (let n = 0; n < count; n++) {
+    await page.waitForFunction(() => !window.__ml.scrollBusy(), null, { timeout: 5000 });
+    const ready = await page.evaluate(key => {
+      const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
+      return Boolean(it?.target && !it.hidden && !it.disabled);
+    }, key);
+    if (!ready) break;
+    if (!await page.evaluate(key => window.__ml.select(key), key)) throw new Error(`Scroll control unavailable: ${key} (${label})`);
+    // Kit scroll tween is 300 ms; then wait until no shared part has moved for a frame window.
+    await page.waitForTimeout(350);
+    await page.waitForFunction(() => !window.__ml.scrollBusy(), null, { timeout: 5000 });
+  }
+  if (presses[label]) await page.waitForTimeout(100);
+}
+// Pre-capture presses through real native controls (state the shared screens keep local, e.g. the open song editor).
+const OPEN_PRESSES = { 'home-v2-preview-song-editor': ['preview-song-0'], 'home-v2-avatar-icons': ['avatar-tab-icon'] };
+async function openPresses(page, label) {
+  for (const key of OPEN_PRESSES[label] ?? []) {
+    await page.waitForFunction(key => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === key && i.target && !i.hidden && !i.disabled && i.show >= 1), key, { timeout: 5000 });
+    if (!await page.evaluate(key => window.__ml.select(key), key)) throw new Error(`Control unavailable: ${key} (${label})`);
+    await page.waitForFunction(() => window.__ml.settled(), null, { timeout: 5000 });
+    await page.waitForTimeout(150);
+  }
 }
 const jpg = (png, dst, extra = []) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', png, ...extra, '-q:v', '3', dst]);
 let rayAimed = false;
@@ -586,10 +649,13 @@ async function show(page, [label, screen, params, patch, js]) {
     // Fixture setup via the real existing callback, not fabricated popup state.
     if (!await page.evaluate(() => window.__ml.select('search-desc-more')))
       throw new Error('Search description control unavailable');
-    await page.waitForFunction(() => window.__ml.searchV2State.popup && [...window.__ml.kit.items]
-      .some(i => i.alive && !i.removing && i.key === 'search-popup' && i.show >= 1));
+    await page.waitForFunction(() => [...window.__ml.kit.items]
+      .some(i => i.alive && !i.removing && !i.hidden && i.key === 'search-popup' && i.show >= 1));
     await page.waitForTimeout(100);
   }
+  await scrollPresses(page, label);
+  await openPresses(page, label);
+  await scrollPresses(page, label, LATE_SCROLL_PRESSES);
   if (label === 'music-add-form') {
     const r = await page.evaluate(() => {
       const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'music-add-open');
@@ -670,7 +736,9 @@ async function nativeXrScroll(page, key, prefixes, contentKey, axis, direction, 
     if (!arrow?.target || arrow.disabled || !content) throw new Error(`XR target unavailable: ${key}`);
     const moving = i => prefixes.some(p => i.key?.startsWith(p));
     const statics = live().filter(i => !i.hidden && !moving(i)).map(i => ({ i, root: i.root, base: i.base.clone(), p: i.root.getPosition().clone() }));
-    const readOffset = () => key.startsWith('v2-row-') ? ml.homeV2State.rowOffsets[0] : ml.homeV2State[key.startsWith('v2-friends-') ? 'friendsOffset' : 'activityOffset'];
+    // Offset = index of the first listed (shown, not decorative peek) entry of the moving list.
+    const entry = key.startsWith('v2-row-') ? /^v2-card-0-\d+$/ : key.startsWith('v2-friends-') ? /^v2-friend-/ : /^v2-activity-\d+$/;
+    const readOffset = () => live().filter(i => entry.test(i.key ?? '')).findIndex(i => !i.hidden && !i.peeking);
     const probe = { frames: [], changed: [], leaks: [], partialTargets: [], partial: 0, ink: 0, before: readOffset() };
     window.__mlXrScrollProbe = probe;
     const start = performance.now();
@@ -820,16 +888,17 @@ for (const xr of [false, true]) {
         if (!narrow && (live.some(i => /^search-source-/.test(i.key)) || !has('search-field')
           || JSON.stringify(live.filter(i => i.filterTab).sort((a, b) => a.y - b.y || a.x - b.x).map(i => i.filterTab)) !== '["genre","artist","creator","tag","time","source"]'
           || live.filter(i => i.filterTab).some(i => ink(i.key).some(t => /\w/.test(t))))) return false;
-        if (/-\d+x\d+$/.test(label)) return state.tab === 'genre' && !state.popup;
+        const popup = has('search-popup');
+        if (/-\d+x\d+$/.test(label)) return state.tab === 'genre' && !popup;
         if (label.endsWith('-creator')) return state.source === 'all' && state.tab === 'creator'
           && state.creator === 'kitebeat' && state.selected === 'search-4'
           && ink('search-result-0').includes('Neon Fern Rush') && ink('search-result-1').includes('Little Thunder');
         if (label.endsWith('-time')) return state.tab === 'time' && state.time === null
           && ink('search-radio-1').includes('Under 5 min'); // 3 filter rows fit at the VR legibility size; later rows scroll
-        if (label.endsWith('-description')) return state.popup === true && state.selected === 'search-1'
+        if (label.endsWith('-description')) return popup && state.selected === 'search-1'
           && has('search-popup') && has('search-popup-close') && ink('search-popup').includes('Harbour Sprint');
         return state.tab === 'genre' && state.source === 'all' && state.genre === null
-          && state.selected === 'search-1' && ink('search-radio-0').includes('All genres') && !state.popup;
+          && state.selected === 'search-1' && ink('search-radio-0').includes('All genres') && !popup;
       }, s[0]);
       if (!valid) throw new Error(`Search capture contract mismatch: ${s[0]} ${mode}`);
     }
@@ -862,7 +931,9 @@ for (const xr of [false, true]) {
       const valid = await page.evaluate(([label, patch, from]) => {
         const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
         const lane = live.find(i => i.key === 'preview-mod-lane90');
-        return ['preview-modifiers', 'preview-workout', 'preview-playlist', 'preview-workout-cta', 'preview-mode-flow', 'preview-song-0'].every(key => live.some(i => i.key === key))
+        // The song-editor state replaces the playlist list with the editor for song 0 (its Play/Skip pair).
+        const right = label === 'home-v2-preview-song-editor' ? ['preview-song-editor', 'preview-song-play', 'preview-song-skip', 'preview-song-charts', 'preview-song-reset'] : ['preview-playlist', 'preview-workout-cta', 'preview-song-0'];
+        return ['preview-modifiers', 'preview-workout', 'preview-mode-flow', ...right].every(key => live.some(i => i.key === key))
           && ml.homeV2State.panel === (from ?? 'search') && (!patch.prefs || (ml.state.prefs.mode === patch.prefs.mode && ml.previewModifiers().lane === patch.prefs.modifiers.lane))
           && Boolean(lane?.greyed) === (patch.input === 'webcam')
           // Free content (Derrick 08:06): the Workout CTA and Flow are never locked; non-Pro locks only Boxing/Mixed/modifiers.
@@ -916,9 +987,10 @@ for (const xr of [false, true]) {
       const valid = await page.evaluate(icons => {
         const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
         const has = key => live.some(i => i.key === key);
-        return ml.avatarV2State.tab === (icons ? 'icon' : 'avatar') && ml.homeV2State.panel === 'settings'
+        // The Avatar/Icon tab is presenter-local: the Icon tab shows its section headers, the Avatar tab its models.
+        return ml.homeV2State.panel === 'settings'
           && (ml.isNarrow() || ['avatar-edit', 'avatar-ghost', 'avatar-profile', 'avatar-fig-head'].every(has))
-          && (icons ? ['avatar-sec-paid', 'avatar-sec-achievements'].every(has) : ['avatar-model-male', 'avatar-suit-aqua'].every(has));
+          && (icons ? ['avatar-sec-paid', 'avatar-sec-achievements'].every(has) : ['avatar-model-male', 'avatar-colour-0-0'].every(has));
       }, icons);
       if (!valid) throw new Error(`Avatar capture contract mismatch: ${s[0]} ${mode}`);
     }
@@ -942,7 +1014,7 @@ for (const xr of [false, true]) {
             && !live.some(i => i.key === 'hud-sign') && ws.kind === 'left' && (() => { // the kit drew the V6 sign into the world sign quad: opaque pixels at its centre
               const c = ws.canvas, d = c.getContext('2d').getImageData(Math.floor(c.width / 2) - 4, Math.floor(c.height / 2) - 4, 8, 8).data;
               return [...d].some((v, n) => n % 4 === 3 && v > 200); })()
-            && !(window.__mlShotText.get(ws.canvas) || []).includes('Turn left 90°') && has('hud-pause') && has('hud-panel')
+            && !(window.__mlShotText.get(ws.canvas) || []).includes('Turn left 90°') && has('hud-pause') && has('hud-panel') && has('hud-song')
             && has('hud-feedback') && ink('hud-feedback').includes('Great!');
         }
         if (label === 'home-v2-pause') return ['pause-panel', 'pause-resume', 'pause-restart', 'pause-next', 'pause-recalibrate', 'pause-exit', 'v2-utility-mode'].every(has)
@@ -954,7 +1026,8 @@ for (const xr of [false, true]) {
       if (!valid) {
         const why = await page.evaluate(() => { const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden); const f = k => live.find(i => i.key === k);
           const ws = window.__mlRun?.world?.sign, sc = f('hud-score')?.root.getPosition(), sg = ws?.e.getPosition(); const c = ws?.canvas;
-          return { score: sc && [sc.y, sc.z], sign: sg && [sg.y, sg.z], farZ: window.__mlRun?.world?.farZ, kind: ws?.kind, canvas: c && [c.width, c.height], keys: ['hud-pause','hud-panel','hud-feedback'].map(k => !!f(k)), fb: (window.__mlShotText.get(f('hud-feedback')?.canvas) || []) }; });
+          return { screen: window.__screen, live: live.map(i => i.key).filter(k => /^(pause|v2-|between)/.test(k ?? '')), exitInk: live.filter(i => (window.__mlShotText.get(i.canvas) || []).some(t => t === 'Exit workout')).map(i => i.key),
+            score: sc && [sc.y, sc.z], sign: sg && [sg.y, sg.z], farZ: window.__mlRun?.world?.farZ, kind: ws?.kind, canvas: c && [c.width, c.height], keys: ['hud-pause','hud-panel','hud-feedback'].map(k => !!f(k)), fb: (window.__mlShotText.get(f('hud-feedback')?.canvas) || []) }; });
         throw new Error(`Gameplay v2 capture contract mismatch: ${s[0]} ${mode} ${JSON.stringify(why)}`);
       }
     }
@@ -974,7 +1047,7 @@ for (const xr of [false, true]) {
     if (['home-v2-calibration', 'home-v2-audio', 'multiplayer-options', 'settings-multiplayer', 'settings-safety', 'settings-data', 'safety-confirm', 'account-data-delete'].includes(s[1]) && !/^home-v2-(light-)?u13-/.test(s[0])) {
       const valid = await page.evaluate(([screen, params]) => {
         const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
-        const expected = screen === 'home-v2-calibration' ? ['v2-calibrate-panel']
+        const expected = screen === 'home-v2-calibration' ? ['calibration-panel']
           : screen === 'home-v2-audio' ? ['v2-audio-panel', 'v2-audio-music-value', 'v2-audio-sfx-value']
           : screen === 'multiplayer-options' && params.ready ? ['ob-panel', 'ob-ready-badge', 'ob-ready-continue', 'ob-tracker', 'ob-back']
           : screen === 'multiplayer-options' ? ['ob-panel', 'ob-tracker', 'ob-next', 'multiplayer-presence', 'multiplayer-movement', 'multiplayer-friendsCanJoin', 'multiplayer-voice']
@@ -996,7 +1069,9 @@ for (const xr of [false, true]) {
       const valid = await page.evaluate(feed => {
         // Listed rows only: a decorative scroll peek (kit scrollViewport, input disabled) is not a shown entry.
         const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && !i.peeking);
-        const offset = window.__ml.homeV2State[`${feed}Offset`];
+        // Offset = index of the first listed entry among the built list entries (creation order).
+        const entries = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && (feed === 'friends' ? /^v2-friend-/ : /^v2-activity-\d+$/).test(i.key ?? ''));
+        const offset = entries.findIndex(i => !i.hidden && !i.peeking);
         // A list that fits its panel (rule 5: VR's taller centre fits every friend) has no scroll: it clamps to 0.
         if (!live.some(i => i.key === `v2-${feed}-down`)) return offset === 0 && live.some(i => i.key === (feed === 'friends' ? 'v2-friend-lee' : 'v2-activity-4'));
         return offset === (feed === 'friends' ? 2 : 3) && live.some(i => i.key === `v2-${feed}-up` && !i.disabled)

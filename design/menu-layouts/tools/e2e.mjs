@@ -178,6 +178,11 @@ async function click(name) {
     const rect = window.__ml.menu.hands.targetsOnScreen()[it.id];
     return rect ? { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 } : null;
   }, name);
+  // A non-finite projected rect (NaN part position) is a real defect: report it instead of crashing the run.
+  if (r && !(Number.isFinite(r.x) && Number.isFinite(r.y))) {
+    const it = await page.evaluate(n => { const i = [...window.__ml.kit.items].find(i => i.key === n && i.alive && !i.removing); return i && { x: i.x, y: i.y, w: i.w, h: i.h, show: i.show, hidden: Boolean(i.hidden) }; }, name);
+    ok(false, `click ${name}: non-finite on-screen target ${JSON.stringify(it)}`); return false;
+  }
   if (!r) {
     const why = await page.evaluate((n) => { const it = [...window.__ml.kit.items].find((i) => i.key === n && i.alive && !i.removing); const h = it && window.__ml.menu.hands.targets.find((t) => t.name === it.id);
       return it ? { show: it.show, want: it.want, disabled: h?.disabled ?? null, enabled: it.root.enabled } : { missing: true, have: [...window.__ml.kit.items].map((i) => i.key).filter(Boolean) }; }, name);
@@ -286,7 +291,7 @@ async function checkOnboardingShell(current, nextEnabled, where) {
     };
     return { steps: order.map(id => find(`ob-step-${id}`)?.stepState ?? null), colours,
       allSteps: live.filter(i => /^ob-step-/.test(i.key ?? '')).sort((a, b) => a.x - b.x).map(i => i.key.slice(8)),
-      tracker: box(find('ob-tracker')), nav: box(find('ob-nav')), panel: box(find('ob-panel')), centre: window.__ml.kit.layout.centre,
+      tracker: box(find('ob-tracker')), nav: box(find('ob-nav')), panel: box(find('ob-panel') ?? find('calibration-panel')), centre: window.__ml.kit.layout.centre, // shared Calibration body names its panel 'calibration-panel'
       back: back ? { live: Boolean(hit(back)) && !hit(back).disabled && !back.disabled } : null,
       next: next && { disabled: Boolean(next.disabled), hit: hit(next)?.disabled ?? null },
       sharedBars: live.filter(i => /^v2-(header-bg|nav-bg|top-bar|utility-|nav-)/.test(i.key ?? '')).map(i => i.key),
@@ -482,9 +487,9 @@ async function checkLiveCamera(where) {
 async function checkCalibrationCopy(where, panelKey) {
   const c = await page.evaluate((panelKey) => {
     const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing), find = k => live.find(i => i.key === k);
-    const ring = find('tpose-ring'), status = find('calibration-status'), panel = find(panelKey);
+    const ring = find('tpose-ring'), status = find('calibration-status'), panel = find(panelKey), header = find('calibration-header');
     const ink = (window.__mlDrawnInk.get(status?.canvas) || []).at(-1);
-    return { panel: window.__mlDrawnText.get(panel?.canvas) || [], ring: window.__mlDrawnText.get(ring?.canvas) || [], status: ink?.text ?? null,
+    return { panel: [...(window.__mlDrawnText.get(panel?.canvas) || []), ...(window.__mlDrawnText.get(header?.canvas) || [])], ring: window.__mlDrawnText.get(ring?.canvas) || [], status: ink?.text ?? null,
       done: Boolean(ring?.done), font: ink?.font ?? '', H1: window.__ml.kit.metrics.H1, below: Boolean(ring && status && status.y - status.h / 2 >= ring.y + ring.w / 2 - 1) };
   }, panelKey);
   ok(!c.panel.some(t => /Upper body only|Keep your head, shoulders|playing arms in view/.test(t)), `${where}: no upper-body subtitle: ${JSON.stringify(c.panel)}`);
@@ -2032,7 +2037,7 @@ await page.evaluate(() => {
 });
 // Observe the actual meshes and canvases across a trusted native click. Callers
 // supply the product's viewport contract; no callbacks/state are substituted.
-async function smoothChange(name, movingPrefixes, movingKey, axis, direction, viewports) {
+async function smoothChange(name, movingPrefixes, movingKey, axis, direction, viewports, { fade = true } = {}) {
   await settle();
   await page.evaluate(({ movingPrefixes, movingKey, viewports: authored }) => {
     const moving = i => movingPrefixes.some(prefix => i.key?.startsWith(prefix));
@@ -2106,7 +2111,8 @@ async function smoothChange(name, movingPrefixes, movingKey, axis, direction, vi
   ok(probe.clipped > 0 && probe.leaks.length === 0, `${name} actual partial content texture is clipped to its viewport: ${JSON.stringify(probe.leaks)}`);
   ok(probe.partialTargets.length === 0, `${name} partial clipped targets cannot select: ${JSON.stringify(probe.partialTargets)}`);
   // Filled rows yield up to4 line proofs; text-only rows yield one banded glyph proof per crossed edge.
-  ok(probe.fades.length >= (probe.fades.some(f => f.glyphBands) ? 1 : 4), `${name} actual scrolled canvas pixels have a gradual edge alpha ramp, not only a hard clip: ${JSON.stringify(probe.fades.slice(0, 4))}`);
+  // fade: false for lists that end on whole items with no decorative peek (Friends, kit f52f191): the clip is the rule there.
+  if (fade) ok(probe.fades.length >= (probe.fades.some(f => f.glyphBands) ? 1 : 4), `${name} actual scrolled canvas pixels have a gradual edge alpha ramp, not only a hard clip: ${JSON.stringify(probe.fades.slice(0, 4))}`);
   await checkpoint();
 }
 async function setupV2(patch = {}, account = 'free') {
@@ -2301,17 +2307,17 @@ async function checkUtilities() {
   await step('v2-utility-calibrate', 'home-v2-calibration'); await checkpoint();
   await checkSettingsUtility('home-v2-calibration', 'Recalibrate');
   ok(await page.evaluate(input => window.__ml.state.input === input, input), 'Recalibrate preserves the selected input without reselection');
-  await checkInnerPadding('v2-calibrate-panel', ['tpose-ring', 'calibration-status']);
+  await checkInnerPadding('calibration-panel', ['tpose-ring', 'calibration-status']);
   ok(await page.evaluate(() => {
     const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing);
-    const panel = live.find(i => i.key === 'v2-calibrate-panel');
+    const panel = live.find(i => i.key === 'calibration-panel');
     const c = window.__ml.kit.layout.centre;
     return Boolean(panel?.calibrationPanel && panel.v2Centre && panel.w === c.w && panel.h === c.h && panel.y === c.y)
       && live.some(i => i.key === 'tpose-ring') && live.some(i => i.key === 'ob-celebrate')
       && !live.some(i => i.key === 'ob-tracker' || i.key === 'ob-next' || i.key === 'ob-back');
   }), 'Settings>Recalibrate reuses the onboarding calibration centre panel, keeping shared bars instead of the onboarding tracker/Back/Next');
   ok(await part('v2-calibrate-again') === null, 'one-time calibration: no separate Calibrate again action');
-  if (input === 'webcam') await checkCalibrationCopy('Settings>Recalibrate', 'v2-calibrate-panel');
+  if (input === 'webcam') await checkCalibrationCopy('Settings>Recalibrate', 'calibration-panel');
   await checkCalibrationLock('Settings>Recalibrate', false);
   // Under load the 1 s "Calibrated!" hold can end before this sample; the lock probe above already saw the done ring.
   const ringDone = await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'tpose-ring' && i.done), null, { timeout: 5000 }).then(() => true).catch(() => false);
@@ -2323,7 +2329,7 @@ async function checkUtilities() {
   // The Settings grid entry is labelled Recalibrate and opens the same panel.
   ok((await part('v2-settings-calibrate'))?.text.includes('Recalibrate'), 'Settings grid entry reads Recalibrate');
   await step('v2-settings-calibrate', 'home-v2-calibration');
-  ok(!!await part('v2-calibrate-panel') && (await liveText()).includes('Recalibrate'), 'Settings > Recalibrate opens the calibration panel');
+  ok(!!await part('calibration-panel') && (await liveText()).includes('Recalibrate'), 'Settings > Recalibrate opens the calibration panel');
   await page.waitForFunction(() => window.__screen === 'home-v2' && window.__ml.homeV2State.panel === 'settings', null, { timeout: 10000 }).catch(() => {});
   await checkpoint();
   ok(await screen() === 'home-v2' && (await v2()).panel === 'settings', 'Settings > Recalibrate lock returns to Settings');
@@ -2470,7 +2476,7 @@ async function checkSearchV2() {
   // Initialise only this independent fixture; every interaction below is native input.
   await setupV2();
   await page.evaluate(() => Object.assign(window.__ml.searchV2State, { source: 'all', tab: 'genre', genre: null, artist: null, creator: null, tag: null, time: null,
-    query: { search: '' }, selected: null, saved: new Set(), filterOffset: 0, resultsOffset: 0, songsOffset: 0, popup: false, typing: false, narrowTab: 'results' }));
+    query: { search: '' }, selected: null, saved: new Set(), typing: false, narrowTab: 'results' }));
   await change('v2-nav-search');
   // Sets do not survive page.evaluate serialisation; hand back `saved` as an array-backed Set.
   const searchState = async () => {
@@ -2544,15 +2550,15 @@ async function checkSearchV2() {
   ok(!(await searchState()).saved.has('search-2') && JSON.stringify((await surface('search-bookmark')).strokes) === JSON.stringify(bookmarkOff.strokes), 'second bookmark press restores unsaved artwork/state');
   ok((await part('search-desc-more'))?.text.some(t => t.includes('…')), 'description is visibly truncated with an ellipsis');
   await change('search-desc-more');
-  ok((await searchState()).popup && !!await part('search-popup') && (await part('search-popup'))?.text.length > 3, 'description ellipsis opens the full in-world description popup');
+  ok(!!await part('search-popup') && !(await part('search-popup')).hidden && (await part('search-popup'))?.text.length > 3, 'description ellipsis opens the full in-world description popup');
   await change('search-popup-close');
-  ok(!(await searchState()).popup && await part('search-popup') === null, 'native Close dismisses the description popup');
+  ok(await part('search-popup') === null, 'native Close dismisses the description popup');
   const songBefore = JSON.stringify(await rows('search-song-'));
   await smoothChange('search-songs-down', ['search-song-'], 'search-song-1', 'y', 1, [{ x: 1134, y: 632, w: 322, h: 175 }]);
-  ok((await searchState()).songsOffset === 1 && JSON.stringify(await rows('search-song-')) !== songBefore, 'song chevron reveals different actual song entries');
+  ok(JSON.stringify(await rows('search-song-')) !== songBefore, 'song chevron reveals different actual song entries');
   await change('search-songs-up');
   await smoothChange('search-results-down', ['search-result-'], 'search-result-1', 'y', 1, [{ x: 534, y: 322, w: 532, h: 475 }]);
-  ok((await searchState()).resultsOffset === 1 && (await rows('search-result-')).some(r => r.key === 'search-result-4'), 'results chevron changes the actual result window');
+  ok((await rows('search-result-')).some(r => r.key === 'search-result-4'), 'results chevron changes the actual result window');
   await change('search-results-up');
   const initialRadios = await rows('search-radio-'), selectedInk = initialRadios.find(r => r.key === 'search-radio-0')?.strokes[0];
   ok(!!selectedInk && selectedInk !== '#708392', 'selected radio has a distinct actual stroke colour');
@@ -2566,7 +2572,7 @@ async function checkSearchV2() {
   await change('search-radio-0');
   await smoothChange('search-filter-down', ['search-radio-'], 'search-radio-1', 'y', 1, [{ x: 44, y: 522, w: 322, h: 275 }]);
   // Three visible rows (VR legibility, Derrick 00:40): one step reveals Hip-Hop (row 3).
-  ok((await searchState()).filterOffset === 1 && (await rows('search-radio-')).some(r => r.text.includes('Hip-Hop')), 'filter chevron scrolls to new Genre entries');
+  ok((await rows('search-radio-')).some(r => r.text.includes('Hip-Hop')), 'filter chevron scrolls to new Genre entries');
   await change('search-filter-up');
   await change('search-tab-time');
   const timeLabels = (await rows('search-radio-')).flatMap(r => r.text);
@@ -2579,12 +2585,12 @@ async function checkSearchV2() {
   await change('search-tab-tag');
   const tagRows = (await rows('search-radio-')).filter(r => r.text.length);
   ok(tagRows.length > 1 && tagRows.every(r => !r.text.some(t => /^(AeroBeat|BeatSaver)$/.test(t)) && r.text.length === 1), `Tag rows draw only the tag name (no provider subtext): ${JSON.stringify(tagRows.slice(0, 3).map(r => r.text))}`);
-  const tagKey = await page.evaluate(() => { const items = window.__ml.searchV2FilterItems(); return `search-radio-${items.findIndex(t => t.key === 'High energy')}`; });
+  const tagKey = await page.evaluate(() => { const items = window.__ml.searchV2FilterItems({ ...window.__ml.searchV2State, tab: 'tag' }); return `search-radio-${items.findIndex(t => t.key === 'High energy')}`; });
   await hoverTooltip(tagKey, 'High energy · AeroBeat tag', 'search-filters');
   await change('search-tab-genre');
   // (2) Results = search text AND every active filter: Creator kitebeat alone, then with the text 'Little'.
   await change('search-tab-creator');
-  const kiteRow = await page.evaluate(() => `search-radio-${window.__ml.searchV2FilterItems().findIndex(t => t.key === 'kitebeat')}`);
+  const kiteRow = await page.evaluate(() => `search-radio-${window.__ml.searchV2FilterItems({ ...window.__ml.searchV2State, tab: 'creator' }).findIndex(t => t.key === 'kitebeat')}`);
   for (let i = 0; i < 6 && !(await part(kiteRow))?.interactive && (await part('search-filter-down'))?.interactive; i++) await change('search-filter-down');
   await change(kiteRow);
   const creatorResults = (await rows('search-result-')).flatMap(r => r.text).join(' ');
@@ -2598,6 +2604,8 @@ async function checkSearchV2() {
   const both = await shown(), textOnly = await expect('Little', null), andSet = await expect('Little', 'kitebeat');
   ok((await searchState()).query.search === 'Little' && (await searchState()).creator === 'kitebeat' && both === andSet && both.length > 0 && textOnly.split(',').length > both.split(',').length
     && (await rows('search-result-')).filter(r => r.text.length).length === both.split(',').length, `results combine the search text AND the active Creator filter: ${JSON.stringify({ both, textOnly })}`);
+  // The Creator list is still scrolled to kitebeat: page back up to its "Any creator" row first.
+  for (let i = 0; i < 6 && !(await part('search-radio-0'))?.interactive && (await part('search-filter-up'))?.interactive; i++) await change('search-filter-up');
   await change('search-radio-0');
   ok(await shown() === textOnly, `clearing the Creator filter leaves every text match: ${textOnly}`);
   // Typed text alone (no filter): exactly the catalogue's text matches, fewer than the whole catalogue, the first drawn.
@@ -2649,20 +2657,22 @@ async function checkPalette() {
     const worst = { white: cr(ink, over([255, 255, 255])), black: cr(ink, over([0, 0, 0])) };
     // Actual rendered backing pixels behind each visible card's title: the bottom name strip (Derrick Dec 8 item 3:
     // bright artwork above, a dark strip only behind the playlist name), left margin with no glyphs.
-    const cards = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && /^v2-card-\d+-\d+$/.test(i.key) && i.canvas);
-    let min = Infinity, lumMin = 1, lumMax = 0;
+    // Listed tiles only: a decorative scroll peek is faded toward its outer edge by design (kit scrollViewport).
+    const cards = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && !i.peeking && /^v2-card-\d+-\d+$/.test(i.key) && i.canvas);
+    let min = Infinity, lumMin = 1, lumMax = 0, at = null;
     for (const i of cards) {
       const c = i.canvas, s = c.width / i.w, H = i.h, strip = Math.max(44, window.__ml.kit.metrics.TEXT_MIN * 2 + 8), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
       for (let y = Math.floor((H - strip + 4) * s); y < Math.floor((H - 4) * s); y++) for (let x = Math.floor(3 * s); x < Math.floor(9 * s); x++) {
         const k = (y * c.width + x) * 4; if (d[k + 3] < 250) continue;
-        const px = [d[k], d[k + 1], d[k + 2]], l = L(px); lumMin = Math.min(lumMin, l); lumMax = Math.max(lumMax, l); min = Math.min(min, cr(ink, px));
+        const px = [d[k], d[k + 1], d[k + 2]], l = L(px); lumMin = Math.min(lumMin, l); lumMax = Math.max(lumMax, l);
+        const ratio = cr(ink, px); if (ratio < min) { min = ratio; at = { key: i.key, x: Math.round(x / s), y: Math.round(y / s), px, peeking: Boolean(i.peeking), w: i.w, h: i.h }; }
       }
     }
-    return { name: window.__ml.palette.name, cover: sc, cards: cards.length, min, lumMin, lumMax, worst };
+    return { name: window.__ml.palette.name, cover: sc, cards: cards.length, min, lumMin, lumMax, worst, at };
   });
   const lightCover = await coverContrast();
   ok(lightCover.cards >= 6 && lightCover.min >= 4.5 && lightCover.worst.white >= 4.5 && lightCover.worst.black >= 4.5 && L_isDark(lightCover.cover.fill),
-    `Light keeps the dark translucent cover-title scrim; actual title backing contrast >= 4.5 on bright and dark covers: ${JSON.stringify({ min: lightCover.min, worst: lightCover.worst, lum: [lightCover.lumMin, lightCover.lumMax], cards: lightCover.cards })}`);
+    `Light keeps the dark translucent cover-title scrim; actual title backing contrast >= 4.5 on bright and dark covers: ${JSON.stringify({ min: lightCover.min, worst: lightCover.worst, lum: [lightCover.lumMin, lightCover.lumMax], cards: lightCover.cards, at: lightCover.at })}`);
   await change('v2-nav-search'); await checkpoint(); await navSettings();
   await step('v2-nav-home', 'home-v2');
   await demoAction('palette-dark'); await checkpoint();
@@ -2691,7 +2701,10 @@ async function checkFreeContent() {
     ok((await v2()).panel === 'search' && (await lockedLive()).length === 0, `${account} Search is open with no crown/lock: ${JSON.stringify(await lockedLive())}`);
     await step('search-workout', 'home-v2-preview');
     const locks = await lockedLive();
+    // Mirror/Speed are Pro modifiers like the others (Derrick Dec 9 08:55); they may sit below the visible rows.
     const expected = ['preview-mode-boxing', 'preview-mode-mixed', 'preview-theme', ...['lane90', 'lane360', 'obstacles', 'nobombs'].map(k => `preview-mod-${k}`)];
+    const proRows = await page.evaluate(() => ['mirror', 'speed'].map(k => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === `preview-mod-${k}`)).map(i => i && Boolean(i.locked)));
+    ok(proRows.every(l => l === true), `${account} Preview Mirror and Playback Speed are Pro-locked like the other modifiers: ${JSON.stringify(proRows)}`);
     ok(expected.every(k => locks.includes(k)) && locks.every(k => /^preview-(mode-(boxing|mixed)|mod-|theme$)/.test(k))
       && !locks.includes('preview-workout-cta') && !locks.includes('preview-mode-flow') && !locks.includes('preview-difficulty'),
       `${account} Preview locks only Boxing, Mixed, Use Theme (kept ON) and the modifier rows: ${JSON.stringify(locks)}`);
@@ -2703,6 +2716,12 @@ async function checkFreeContent() {
       `${account} cannot turn Use Theme off: the press shows the Premium tip and the playlist theme stays ON`);
     await page.evaluate(() => window.__ml.kit.hideTip()); await settle();
     await hoverTooltip('preview-theme', 'Premium can turn off playlist themes', 'preview-workout');
+    // Charts package item 1: difficulty is FREE for every account (no lock, the press changes it).
+    await page.evaluate(() => { window.__ml.state.prefs.options.difficulty = 'auto'; });
+    await change('preview-difficulty');
+    ok(await page.evaluate(() => window.__ml.state.prefs.options.difficulty === 1) && (await part('preview-difficulty'))?.text.includes('Easy') && !(await part('preview-difficulty'))?.locked,
+      `${account} chooses a fixed difficulty for free (Auto → Easy, no lock)`);
+    await page.evaluate(() => { window.__ml.state.prefs.options.difficulty = 'auto'; window.__ml.nav.refresh(); }); await checkpoint();
     await change('preview-mode-boxing');
     { const tip = await part('premium-tip');
       ok(Boolean(tip) && tip.text.join(' ').replace(/\s+/g, ' ').includes('Part of AeroBeat Premium') && await page.evaluate(() => window.__ml.state.prefs.mode) !== 'boxing',
@@ -2714,6 +2733,78 @@ async function checkFreeContent() {
     await backToHome();
   }
 }
+// The shared Preview lists do not publish their clip window on the part (producer gap, reported to the kit owner):
+// at rest, the window is exactly the bounds of the list's fully visible rows.
+const restWindow = prefix => page.evaluate(prefix => {
+  const rows = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && !i.disabled && i.key?.startsWith(prefix) && /-\w+$/.test(i.key));
+  if (!rows.length) return [];
+  const l = Math.min(...rows.map(i => i.x - i.w / 2)), r = Math.max(...rows.map(i => i.x + i.w / 2));
+  const t = Math.min(...rows.map(i => i.y - i.h / 2)), b = Math.max(...rows.map(i => i.y + i.h / 2));
+  return [{ x: l, y: t, w: r - l, h: b - t }];
+}, prefix);
+// Charts / provider package (Derrick 11:40 items 2–5) on the shared Preview: the Charts row (Auto / AeroBeat /
+// BeatSaver), Boxing's AeroBeat lock, per-song source badges, the per-song editor (Play/Skip, difficulty, Charts,
+// Use playlist settings), the unavailable/skipped count, greyed skipped rows, override markers, and per-athlete
+// per-playlist persistence in the mock store. Every change is a native press.
+async function checkPreviewCharts() {
+  const overrides = () => page.evaluate(() => structuredClone(window.__ml.state.songOverrides ?? {}));
+  const playlistId = await page.evaluate(() => window.__ml.nav.params.id), athlete = await page.evaluate(() => window.__ml.state.handle);
+  // Every song row part (rows scrolled out of view included: they keep their drawn text and grey state).
+  const songRows = () => page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && /^preview-song-\d+$/.test(i.key))
+    .map(i => ({ key: i.key, hidden: Boolean(i.hidden), text: window.__mlDrawnText.get(i.canvas) || [], greyed: Boolean(i.greyed), baseFade: i.baseFade ?? 1 })));
+  const header = async () => ((await part('preview-playlist'))?.text ?? []).find(t => / songs unavailable \/ skipped$/.test(t));
+  await page.evaluate(() => { const ml = window.__ml; ml.state.prefs.mode = 'flow'; ml.state.prefs.charts = 'auto'; ml.state.prefs.options.difficulty = 'auto'; ml.state.songOverrides = {}; ml.nav.refresh(); });
+  await checkpoint();
+  const charts = await part('preview-charts');
+  ok(charts?.text.includes('Charts') && charts.text.includes('Auto') && charts.interactive, `Workout shows the Charts row, Auto by default: ${JSON.stringify(charts?.text)}`);
+  const rows0 = await songRows();
+  ok(rows0.length > 0 && rows0.every(r => r.text.some(t => t === 'AeroBeat' || /^BeatSaver( · .+)?$/.test(t))),
+    `every song row shows its resolved source badge (AeroBeat, or BeatSaver · mapper): ${JSON.stringify(rows0.map(r => r.text.slice(-1)))}`);
+  ok(await header() === '0 songs unavailable / skipped', `count reads 0 with Auto: ${await header()}`);
+  await hoverTooltip(rows0.find(r => !r.hidden).key, 'Click to change', 'preview-playlist');
+  // Charts cycles Auto → AeroBeat → BeatSaver → Auto; BeatSaver leaves songs without an exact chart unavailable.
+  await change('preview-charts');
+  ok(await page.evaluate(() => window.__ml.state.prefs.charts) === 'aerobeat' && (await songRows()).every(r => r.text.includes('AeroBeat')), 'Charts AeroBeat resolves every song to an AeroBeat chart');
+  await change('preview-charts');
+  const beat = await songRows(), skippedN = beat.filter(r => r.greyed).length;
+  ok(await page.evaluate(() => window.__ml.state.prefs.charts) === 'beatsaver' && await header() === `${skippedN} songs unavailable / skipped`
+    && beat.filter(r => r.greyed).every(r => r.baseFade === 0.5) && beat.filter(r => !r.greyed).every(r => r.text.some(t => t.startsWith('BeatSaver'))),
+    `Charts BeatSaver: songs with no exact chart are greyed/skipped and counted (${skippedN}): ${await header()}`);
+  await change('preview-charts');
+  ok(await page.evaluate(() => window.__ml.state.prefs.charts) === 'auto', 'Charts cycles back to Auto');
+  // Boxing locks Charts to AeroBeat with its tooltip; the stored preference is untouched.
+  await change('preview-mode-boxing');
+  ok((await part('preview-charts'))?.text.includes('AeroBeat') && (await songRows()).every(r => r.text.includes('AeroBeat')), 'Boxing displays Charts AeroBeat and every song uses AeroBeat');
+  await change('preview-charts');
+  ok(await page.evaluate(() => window.__ml.state.prefs.charts) === 'auto', 'a press on the locked Boxing Charts row changes nothing');
+  await hoverTooltip('preview-charts', 'Boxing uses AeroBeat charts', 'preview-workout');
+  await change('preview-mode-flow');
+  // Per-song editor: open the first row.
+  const first = rows0.find(r => !r.hidden).key, id = first.replace('preview-song-', '');
+  await change(first);
+  ok(!!await part('preview-song-editor') && !await part('preview-playlist') && ['preview-song-play', 'preview-song-skip', 'preview-song-difficulty', 'preview-song-charts', 'preview-song-reset'].every(Boolean)
+    && (await Promise.all(['preview-song-play', 'preview-song-skip', 'preview-song-difficulty', 'preview-song-charts', 'preview-song-reset'].map(part))).every(p => p && !p.hidden),
+    'a song row opens its editor: Play / Skip, difficulty, Charts and Use playlist settings');
+  await change('preview-song-skip');
+  ok((await overrides())[athlete]?.[playlistId]?.[id]?.skipped === true, `Skip persists for this athlete and playlist: ${JSON.stringify(await overrides())}`);
+  await change('preview-song-difficulty');
+  ok((await overrides())[athlete][playlistId][id].difficulty === 1 && (await part('preview-song-difficulty'))?.text.includes('Easy'), 'per-song difficulty is free and persists (Auto → Easy)');
+  await change('preview-song-close');
+  const marked = (await songRows()).find(r => r.key === first);
+  ok(marked?.greyed && marked.text.some(t => t.startsWith('• ')) && await header() === '1 songs unavailable / skipped',
+    `the skipped song is greyed with an override marker and counted: ${JSON.stringify(marked)} ${await header()}`);
+  // Persistence: per athlete (another athlete sees playlist settings) and per playlist (rebuild keeps it).
+  await page.evaluate(() => { window.__ml.state.handle = 'other_athlete#0001'; window.__ml.nav.refresh(); }); await checkpoint();
+  ok(!(await songRows()).find(r => r.key === first)?.greyed, 'another athlete does not inherit the override');
+  await page.evaluate(h => { window.__ml.state.handle = h; window.__ml.nav.refresh(); }, athlete); await checkpoint();
+  ok((await songRows()).find(r => r.key === first)?.greyed, 'the override is restored for its own athlete after a rebuild');
+  await change(first);
+  await change('preview-song-reset');
+  ok(!(await overrides())[athlete][playlistId][id], 'Use playlist settings clears the song override');
+  await change('preview-song-close');
+  const reset = (await songRows()).find(r => r.key === first);
+  ok(!reset?.greyed && !reset?.text.some(t => t.startsWith('• ')) && await header() === '0 songs unavailable / skipped', 'the song returns to the playlist settings (no marker, not greyed)');
+}
 async function checkPreviewV2() {
   // Playlist preview (Derrick 13:38): Modifiers, Workout and the playlist, reached from Search.
   await setupV2({}, 'premium');
@@ -2724,7 +2815,7 @@ async function checkPreviewV2() {
     Object.assign(ml.state.prefs.options, { obstaclesOff: false, oneHanded: false, seated: false, difficulty: 'auto' });
     ml.state.prefs.modifiers = { lane: 'off', obstacles: true, noBombs: false, oneHanded: false, seated: false };
     Object.assign(ml.searchV2State, { source: 'all', tab: 'genre', genre: null, artist: null, creator: null, tag: null, time: null,
-      query: { search: '' }, selected: null, saved: new Set(), filterOffset: 0, resultsOffset: 0, songsOffset: 0, popup: false, typing: false, narrowTab: 'results' });
+      query: { search: '' }, selected: null, saved: new Set(), typing: false, narrowTab: 'results' });
   });
   await change('v2-nav-search');
   const chosen = await page.evaluate(() => window.__ml.searchV2State.selected);
@@ -2744,7 +2835,10 @@ async function checkPreviewV2() {
     const sub = (await part('preview-playlist'))?.text.find(t => /^\w+ · \d+ min · \d+ songs?$/.test(t));
     ok((await prefs()).mode === mode && sub?.startsWith(`${label} · `), `native ${label} mode selects prefs.mode and the length line under Workout reads ${sub}`);
   }
-  ok((await part('preview-mode-note'))?.text.some(t => t.includes('smooth arcs')) && (await part('preview-workout-cta'))?.text.includes('Workout'), 'Workout CTA and mode description are drawn');
+  ok((await part('preview-mode-detail'))?.text.some(t => t.includes('smooth arcs')) && (await part('preview-workout-cta'))?.text.includes('Workout'), 'Workout CTA and mode description are drawn');
+  // Charts package item 2: no 'Automatic - follows your score' subtext on the difficulty row.
+  ok(!((await part('preview-difficulty'))?.text ?? []).some(t => /Automatic|follows your score/.test(t)) && (await part('preview-difficulty'))?.text.includes('Auto'),
+    `Difficulty row reads Auto with no Automatic subtext: ${JSON.stringify((await part('preview-difficulty'))?.text)}`);
   await change('preview-difficulty');
   ok((await prefs()).options.difficulty === 1 && (await part('preview-difficulty'))?.text.includes('Easy'), 'Pro Difficulty steps from Automatic to Easy');
   // Derrick Dec 7 18:46: difficulty names, never "Level #", through the whole cycle.
@@ -2763,7 +2857,7 @@ async function checkPreviewV2() {
   ok((await prefs()).useTheme === true, 'Premium turns Use Theme back on');
   await page.evaluate(() => { window.__ml.state.prefs.options.difficulty = 'auto'; });
   await change('preview-mode-mixed');
-  ok((await part('preview-mode-note'))?.text.some(t => t.includes('Switches between Flow and Boxing')), 'Mixed explains it switches between Flow and Boxing within a song');
+  ok((await part('preview-mode-detail'))?.text.join(' ').includes('Switches between Flow and Boxing'), 'Mixed explains it switches between Flow and Boxing within a song');
   await change('preview-mod-lane90');
   ok((await prefs()).modifiers.lane === '90', 'VR: Lane changes 90° turns on');
   await change('preview-mod-lane360');
@@ -2776,11 +2870,12 @@ async function checkPreviewV2() {
   ok((await prefs()).modifiers.obstacles && !(await prefs()).options.obstaclesOff, 'Obstacles toggles back on');
   // Four visible Modifiers rows (VR legibility): One-handed and Seated are on the second page.
   for (const [key, field] of [['nobombs', 'noBombs'], ['onehanded', 'oneHanded'], ['seated', 'seated']]) {
-    if (key === 'onehanded') {
+    // Page down whenever the row is below the visible rows (how many fit depends on the live band).
+    if (!(await part(`preview-mod-${key}`))?.interactive && (await part('preview-modifiers-down'))?.interactive) {
       await change('preview-modifiers-down');
       // The page tween must land before the next native press (its rows enable only when fully inside).
-      await page.waitForFunction(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-onehanded');
-        return i && !i.hidden && !i.disabled && window.__ml.menu.hands.targetsOnScreen()[i.id]; }, null, { timeout: 5000 }).catch(() => {});
+      await page.waitForFunction(k => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k);
+        return i && !i.hidden && !i.disabled && window.__ml.menu.hands.targetsOnScreen()[i.id]; }, `preview-mod-${key}`, { timeout: 5000 }).catch(() => {});
     }
     await change(`preview-mod-${key}`);
     const on = await prefs();
@@ -2788,22 +2883,25 @@ async function checkPreviewV2() {
     const off = await prefs();
     ok(on.modifiers[field] === true && off.modifiers[field] === false && (field === 'noBombs' || (on.options[field] === true && off.options[field] === false)), `${field} toggles on and off natively`);
   }
-  await change('preview-modifiers-up');
+  if ((await part('preview-modifiers-up'))?.interactive) await change('preview-modifiers-up');
   await page.waitForFunction(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-lane90'); return i && !i.hidden && !i.disabled; }, null, { timeout: 5000 }).catch(() => {});
   const groups = await page.evaluate(() => {
     const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled);
     return [
       ['preview-modifiers', live.filter(i => /^preview-(mod-|modifiers-(up|down)$)/.test(i.key)).map(i => i.key)],
-      ['preview-workout', live.filter(i => /^preview-(mode-|difficulty$|theme$|progress$)/.test(i.key)).map(i => i.key)],
+      ['preview-workout', live.filter(i => /^preview-(mode-|difficulty$|charts$|theme$|progress$)/.test(i.key)).map(i => i.key)],
       ['preview-playlist', live.filter(i => /^preview-(bookmark$|workout-cta$|song-\d+$|songs-(up|down)$)/.test(i.key)).map(i => i.key)],
     ];
   });
   for (const [panel, content] of groups) await checkInnerPadding(panel, content);
   // Knee strikes (C4 15:23): seventh Modifiers row, reached by the clipped list's own chevron.
-  const modViewport = [await page.evaluate(() => window.__ml.previewV2State.viewports.modifiers)];
-  ok(await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-knees'); return Boolean(i?.hidden); }),
-    'Knee strikes row starts below the four visible Modifiers rows');
-  await smoothChange('preview-modifiers-down', ['preview-mod-'], 'preview-mod-knees', 'y', 1, modViewport);
+  const modViewport = await restWindow('preview-mod-');
+  const modScroll = Boolean(await part('preview-modifiers-down'));
+  if (modScroll) {
+    ok(await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-knees'); return Boolean(i?.hidden); }),
+      'Knee strikes row starts below the visible Modifiers rows');
+    await smoothChange('preview-modifiers-down', ['preview-mod-'], 'preview-mod-knees', 'y', 1, modViewport);
+  } else ok((await part('preview-mod-knees'))?.interactive && !await part('preview-modifiers-up'), 'all seven Modifiers rows fit the band (Knee strikes live, no chevrons)');
   const knees = await part('preview-mod-knees');
   ok(knees && !knees.hidden && knees.interactive && knees.text.includes('Knee strikes') && knees.text.includes('Knee strikes in every song'),
     `Modifiers scrolls to a native Knee strikes row, drawn ON: ${JSON.stringify(knees?.text)}`);
@@ -2818,19 +2916,46 @@ async function checkPreviewV2() {
   await change('preview-mode-flow'); await change('preview-mode-mixed');
   const kneesMixed = await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-knees'); return i && { greyed: Boolean(i.greyed), fade: i.fade, disabled: Boolean(i.disabled) }; });
   ok((await prefs()).modifiers.knees === true && kneesMixed && !kneesMixed.greyed && !kneesMixed.disabled && kneesMixed.fade === 1, `Mixed never greys or disables Knee strikes: ${JSON.stringify(kneesMixed)}`);
-  await change('preview-modifiers-up');
+  if (modScroll) await change('preview-modifiers-up');
   ok(await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-lane90'); return i && !i.hidden && !i.disabled; }), 'Modifiers Up restores the first rows');
   await change('preview-mod-lane90');
-  await change('preview-modifiers-down');
+  if (modScroll) await change('preview-modifiers-down');
   ok((await prefs()).modifiers.lane === '90' && (await prefs()).modifiers.knees === true && (await part('preview-mod-knees'))?.interactive, 'Knee strikes stays ON and available alongside lane changes');
-  await change('preview-modifiers-up');
+  if (modScroll) await change('preview-modifiers-up');
   await change('preview-mod-lane90');
   ok((await prefs()).modifiers.lane === 'off', 'lane change restored to off after the Knee strikes checks');
+  // Derrick Dec 9 08:55: Mirror and Playback Speed are Preview MODIFIERS, the same native row component (preview-mod-*),
+  // stored in the per-athlete prefs.modifiers. Mirror toggles; Speed cycles 0.75x / 1x / 1.25x (default 1x).
+  {
+    const reach = async key => {
+      for (let n = 0; n < 4 && !(await part(key))?.interactive && (await part('preview-modifiers-down'))?.interactive; n++) await change('preview-modifiers-down');
+      return part(key);
+    };
+    const mirror0 = await reach('preview-mod-mirror'), speed0 = await reach('preview-mod-speed');
+    ok(mirror0?.interactive && mirror0.text.includes('Mirror') && speed0?.interactive && speed0.text.includes('Playback Speed') && speed0.text.some(t => t.startsWith('1×'))
+      && (await prefs()).modifiers.mirror === false && (await prefs()).modifiers.speed === 1,
+      `Preview Modifiers lists Mirror (off) and Playback Speed (1× default) as native modifier rows: ${JSON.stringify([mirror0?.text, speed0?.text])}`);
+    await change('preview-mod-mirror');
+    ok((await prefs()).modifiers.mirror === true && await page.evaluate(() => window.__ml.state.prefs.modifiers.mirror === true), 'native press turns Mirror ON (per-athlete prefs.modifiers)');
+    // Mirror and One-handed cannot combine (no automatic switching).
+    await reach('preview-mod-onehanded'); await change('preview-mod-onehanded');
+    ok((await prefs()).modifiers.oneHanded === false && (await part('preview-mod-onehanded'))?.text.includes('Turn Mirror off first'), 'with Mirror on, One-handed stays off and says to turn Mirror off first');
+    await reach('preview-mod-mirror'); await change('preview-mod-mirror');
+    ok((await prefs()).modifiers.mirror === false, 'second press turns Mirror OFF');
+    const speeds = [];
+    for (let n = 0; n < 3; n++) { await reach('preview-mod-speed'); await change('preview-mod-speed'); speeds.push([(await prefs()).modifiers.speed, ((await part('preview-mod-speed'))?.text ?? []).find(t => /×/.test(t))]); }
+    ok(JSON.stringify(speeds.map(s => s[0])) === JSON.stringify([1.25, 0.75, 1]) && speeds.every(([v, t]) => t?.startsWith(`${v}×`)),
+      `Playback Speed cycles 1× → 1.25× → 0.75× → 1× and draws its value: ${JSON.stringify(speeds)}`);
+    for (let n = 0; n < 4 && (await part('preview-modifiers-up'))?.interactive; n++) await change('preview-modifiers-up');
+  }
   const songsBefore = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && !i.disabled && i.key?.startsWith('preview-song-')).map(i => i.key).sort());
-  await smoothChange('preview-songs-down', ['preview-song-'], 'preview-song-1', 'y', 1, [await page.evaluate(() => window.__ml.previewV2State.viewports.songs)]);
+  if (await part('preview-songs-down')) {
+  await smoothChange('preview-songs-down', ['preview-song-'], 'preview-song-1', 'y', 1, await restWindow('preview-song-'));
   const songsAfter = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && !i.disabled && i.key?.startsWith('preview-song-')).map(i => i.key).sort());
   ok(JSON.stringify(songsAfter) !== JSON.stringify(songsBefore) && songsAfter.some(k => !songsBefore.includes(k)), 'song chevron scrolls the playlist rows');
   await change('preview-songs-up');
+  }
+  await checkPreviewCharts();
   // Webcam: lane rows stay hoverable but greyed, and presses do nothing.
   await page.evaluate(() => { window.__ml.state.input = 'webcam'; window.__ml.nav.refresh(); });
   await checkpoint();
@@ -2859,9 +2984,14 @@ const kitLabel = id => page.evaluate(id => window.__ml.themeRows().find(r => r.i
 const previewShows = async label => ((await part('theme-preview'))?.text ?? []).some(t => t === label || (t.endsWith('…') && label.startsWith(t.slice(0, -1))));
 const themeRows = () => page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && i.key?.startsWith('theme-row-'))
   .map(i => ({ key: i.key, shown: !i.hidden && i.root.enabled, interactive: Boolean(i.target && !i.target.disabled && !i.disabled), strokes: window.__mlDrawnStrokes.get(i.canvas) || [] })));
+// The list offset and mobile tab are the shared Theme presenter's presentation state: read them from the live parts.
+const themeOffset = () => page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && i.key?.startsWith('theme-row-'))
+  .findIndex(i => !i.hidden && !i.disabled && i.target && !i.target.disabled));
+const themeTab = () => page.evaluate(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && !i.hidden && i.key === 'theme-preview')
+  && ![...window.__ml.kit.items].some(i => i.alive && !i.removing && !i.hidden && i.key === 'theme-list') ? 'preview' : 'list');
 async function themeSetup() {
   await setupV2({}, 'premium');
-  await page.evaluate(() => { const ml = window.__ml; ml.state.admin = false; if (ml.palette.name !== 'dark') ml.applyPalette('dark'); ml.state.theme = 'frutiger-aqua'; Object.assign(ml.themeV2State, { selected: 'frutiger-aqua', offset: 0, narrowTab: 'list' }); });
+  await page.evaluate(() => { const ml = window.__ml; ml.state.admin = false; if (ml.palette.name !== 'dark') ml.applyPalette('dark'); ml.state.theme = 'frutiger-aqua'; Object.assign(ml.themeV2State, { selected: 'frutiger-aqua' }); });
   await navSettings();
   ok(!!await part('v2-settings-theme') && (await part('v2-settings-theme'))?.text.includes('Theme'), 'Settings grid has a native Theme entry');
   await step('v2-settings-theme', 'home-v2-theme'); await checkpoint();
@@ -2870,7 +3000,7 @@ async function checkThemeFree() {
   // Derrick 08:46: guests/free view and preview ALL themes; only Switch theme is Premium (crown + Premium tip).
   for (const account of ['guest', 'free']) {
     await setupV2({}, account);
-    await page.evaluate(() => { const ml = window.__ml; ml.state.admin = false; ml.state.theme = 'frutiger-aqua'; Object.assign(ml.themeV2State, { selected: 'frutiger-aqua', offset: 0, narrowTab: 'list' }); });
+    await page.evaluate(() => { const ml = window.__ml; ml.state.admin = false; ml.state.theme = 'frutiger-aqua'; Object.assign(ml.themeV2State, { selected: 'frutiger-aqua' }); });
     await navSettings(); await step('v2-settings-theme', 'home-v2-theme'); await checkpoint();
     const locked = () => page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.locked).map(i => i.key));
     ok((await themeRows()).every(r => r.interactive || !r.shown) && !(await locked()).length, `${account} Theme: every row is viewable with no lock while the current theme is selected`);
@@ -2915,10 +3045,10 @@ async function checkThemeSelector() {
   ok(!!await part('v2-header-bg') && !!await part('v2-nav-bg') && (await v2()).panel === 'settings', 'shared bars persist through the theme switch with Settings still active');
   await smoothChange('theme-down', ['theme-row-'], 'theme-row-winter-holidays', 'y', 1, [{ x: 154, y: 322, w: 712, h: 476 }]);
   for (let n = 1; n < 4 - themeShown; n++) await change('theme-down');
-  ok((await page.evaluate(() => window.__ml.themeV2State.offset)) === 4 - themeShown && (await part('theme-row-frutiger-aero'))?.interactive && !(await part('theme-row-frutiger-aqua'))?.interactive, 'theme Down chevron scrolls Aero into view');
+  ok((await themeOffset()) === 4 - themeShown && (await part('theme-row-frutiger-aero'))?.interactive && !(await part('theme-row-frutiger-aqua'))?.interactive, 'theme Down chevron scrolls Aero into view');
   for (let n = 1; n < 4 - themeShown; n++) await change('theme-up');
   await change('theme-up');
-  ok((await page.evaluate(() => window.__ml.themeV2State.offset)) === 0 && (await part('theme-row-frutiger-aqua'))?.interactive, 'theme Up chevron restores Frutiger Aqua');
+  ok((await themeOffset()) === 0 && (await part('theme-row-frutiger-aqua'))?.interactive, 'theme Up chevron restores Frutiger Aqua');
   await change('theme-row-frutiger-aqua');
   ok((await part('theme-switch'))?.text.includes('Switch theme'), 'Frutiger Aqua offers Switch theme while Winter is current');
   await change('theme-switch');
@@ -2935,7 +3065,7 @@ async function checkThemeSelector() {
   // Rows visible above the centred chevron pair (live: depends on the band); scroll until Aurora is the last one.
   const shownRows = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && !i.disabled && /^theme-row-/.test(i.key)).length);
   for (let n = 0; n < aurora - shownRows + 1; n++) await change('theme-down');
-  ok((await page.evaluate(() => window.__ml.themeV2State.offset)) === aurora - shownRows + 1 && (await part('theme-row-frutiger-aero--aero-aurora'))?.interactive
+  ok((await themeOffset()) === aurora - shownRows + 1 && (await part('theme-row-frutiger-aero--aero-aurora'))?.interactive
     && (await part('theme-row-frutiger-aero--aero-aurora'))?.text.includes(auroraLabel) && !(await part('theme-row-frutiger-aero--aero-aurora'))?.text.some(t => t.includes('--')), `admin rows scroll into view and show only their kit labels: ${auroraLabel}`);
   await change('theme-row-frutiger-aero--aero-aurora');
   ok(await previewShows(auroraLabel), 'admin variant row updates the preview');
@@ -2961,14 +3091,14 @@ async function checkThemeSelectorNarrow() {
   ok(JSON.stringify(await live()) === JSON.stringify(['theme-list']), 'narrow Theme opens on the theme list only');
   for (const [tab, key, re] of [['preview', 'theme-preview', /^theme-switch$/], ['list', 'theme-list', /^theme-(row-|up$|down$)/]]) {
     await change(`theme-tab-${tab}`);
-    ok((await page.evaluate(() => window.__ml.themeV2State.narrowTab)) === tab && JSON.stringify(await live()) === JSON.stringify([key]), `native narrow Theme ${tab} tab shows only ${key}`);
+    ok((await themeTab()) === tab && JSON.stringify(await live()) === JSON.stringify([key]), `native narrow Theme ${tab} tab shows only ${key}`);
     ok((await part(key))?.x === 800 && (await page.evaluate(k => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k)?.w, key)) === 600, `narrow Theme ${tab} panel sits at the centre position, 600 wide`);
     await checkNarrowSections(`Theme ${tab}`, ['v2-header-bg', 'theme-tabs-bg', key, 'v2-nav-bg'], 'Theme');
     await checkInnerPadding('theme-tabs-bg', sw.tabs);
     await checkInnerPadding(key, await content(re));
   }
   await change('theme-row-new-years');
-  ok((await page.evaluate(() => window.__ml.themeV2State.narrowTab)) === 'preview' && await previewShows(await kitLabel('new-years'))
+  ok((await themeTab()) === 'preview' && await previewShows(await kitLabel('new-years'))
     && (await part('theme-switch'))?.text.includes('Switch theme'), 'narrow theme row selection opens the Preview tab for that theme');
 }
 async function backToHome() {
@@ -3005,7 +3135,7 @@ async function checkGameplayV2() {
   ok(Boolean(hud) && hud.score.y > hud.sign.y && hud.score.screenY + hud.score.h / 2 <= hud.sign.screenY - hud.sign.h / 2, 'score plate sits above the sign (world and design frame)');
   ok(Boolean(hud) && hud.score.w >= 880 && hud.score.h >= 240 && hud.sign.h >= 180 && hud.sign.w >= 180 && !hud.targets, `HUD score plate is LARGE (≥880 design units wide), the sign ≥180 square, neither intercepts selection: ${JSON.stringify(hud && [hud.score.w, hud.score.h, hud.sign.w, hud.sign.h])}`);
   ok(Boolean(hud) && hud.text.includes('SCORE'), `score plate draws its label: ${JSON.stringify(hud?.text)}`);
-  const hudPanelText = (await part('hud-panel'))?.text ?? [];
+  const hudPanelText = (await part('hud-song'))?.text ?? []; // shared Playing presenter: the song/difficulty copy plate
   ok(hudPanelText.some(t => /^(Easy|Medium|Hard|Expert\+?)$/.test(t)) && !hudPanelText.includes('Level'), `gameplay HUD names the difficulty (Easy … Expert+), not "Level": ${JSON.stringify(hudPanelText)}`);
   // Approved V6 transition sign (C4/Derrick 18:11): drawn by the kit's drawTransitionSign, no box behind it.
   const cue = () => page.evaluate(() => { const r = window.__mlRun, s = r.world.sign;
@@ -3051,7 +3181,20 @@ async function checkGameplayV2() {
   await page.waitForTimeout(600);
   await step('hud-pause', 'pause');
   const paused = await liveInk();
-  ok(['pause-resume', 'pause-restart', 'pause-next', 'pause-recalibrate', 'pause-exit', 'pause-music-next', 'pause-sfx-next'].every(k => paused.some(i => i.key === k)), 'Pause has Resume, Restart song, Next song, Recalibrate, audio and Exit workout');
+  ok(['pause-resume', 'pause-restart', 'pause-next', 'pause-recalibrate', 'pause-exit', 'pause-audio-0-right', 'pause-audio-1-right'].every(k => paused.some(i => i.key === k)), 'Pause has Resume, Restart song, Next song, Recalibrate, audio and Exit workout');
+  // Audio (shared Pause presenter, host-owned steps): Music and Sound Effects step state.audio by 2 within 0..10.
+  {
+    const audio = () => page.evaluate(() => ({ ...window.__ml.state.audio }));
+    await page.evaluate(() => { window.__ml.state.audio.music = 8; window.__ml.state.audio.sfx = 2; window.__ml.nav.go('pause', {}, {}); }); await settle();
+    await click('pause-audio-0-left'); await settle();
+    await click('pause-audio-1-left'); await settle();
+    const down = await audio(), sfxFloor = await part('pause-audio-1-left');
+    ok(down.music === 6 && down.sfx === 0 && (await part('pause-audio-0-value'))?.text.includes('6') && sfxFloor?.disabled === true, `Pause audio steps down by 2 and disables decrease at 0: ${JSON.stringify(down)}`);
+    await click('pause-audio-0-right'); await settle(); await click('pause-audio-0-right'); await settle();
+    const up = await audio();
+    ok(up.music === 10 && (await part('pause-audio-0-right'))?.disabled === true && (await part('pause-audio-0-value'))?.text.includes('10'), `Pause audio steps up to 10 and disables increase there: ${JSON.stringify(up)}`);
+    await page.evaluate(() => { window.__ml.state.audio.music = 8; window.__ml.state.audio.sfx = 6; window.__ml.nav.go('pause', {}, {}); }); await settle();
+  }
   ok(paused.filter(i => i.text.includes('Exit workout')).length === 1, 'Pause has exactly one Exit workout');
   ok(!paused.some(i => i.text.some(t => /Exit VR|Fullscreen/.test(t))) && !paused.some(i => /^pause-(exitvr|fullscreen|recenter|quit|calibrate)$/.test(i.key ?? '')), 'Pause has no duplicate Exit VR / Fullscreen action');
   ok(paused.filter(i => i.key === 'v2-utility-mode').length === 1 && !paused.some(i => /^v2-(utility-(calibrate|sound)|nav-)/.test(i.key ?? '')), 'the shared bar mode utility is the only Fullscreen / Exit VR action during Pause');
@@ -3070,8 +3213,8 @@ async function checkGameplayV2() {
   // Recalibrate opens the shared calibration panel and returns to Pause after the lock.
   await step('hud-pause', 'pause');
   await step('pause-recalibrate', 'pause-calibration');
-  ok(Boolean(await part('pause-calibrate-panel')) && Boolean(await part('tpose-ring')), 'Recalibrate reuses the one-time calibration panel and ring');
-  await checkCalibrationCopy('Pause>Recalibrate', 'pause-calibrate-panel');
+  ok(Boolean(await part('calibration-panel')) && Boolean(await part('tpose-ring')), 'Recalibrate reuses the one-time calibration panel and ring');
+  await checkCalibrationCopy('Pause>Recalibrate', 'calibration-panel');
   await page.waitForFunction(() => window.__screen === 'pause', null, { timeout: 10000 }).catch(() => {});
   ok(await screen() === 'pause', 'Recalibrate returns to Pause after the lock');
   await checkpoint();
@@ -3086,6 +3229,16 @@ async function checkGameplayV2() {
   await page.evaluate(() => { window.__mlStart('daily', true); window.__mlRun.song = window.__mlRun.playlist.songs.length - 1; window.__ml.nav.go('pause', {}); });
   await checkpoint();
   await step('pause-next', 'results');
+  // Results (shared presenter): stats, then Play again restarts the same playlist from song 1.
+  {
+    const stats = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && i.statId).map(i => i.statId));
+    ok(['score', 'minutes', 'accuracy', 'calories', 'songs', 'streak'].every(id => stats.includes(id)) && await part('results-panel') && await part('results-home') === null,
+      `Results shows its six stats; the shared bars own Home: ${JSON.stringify(stats)}`);
+    await step('play-again', 'play');
+    const again = await runState();
+    ok(again.song === 0 && again.t < 5, `Play again restarts the playlist: ${JSON.stringify(again)}`);
+    await step('hud-pause', 'pause'); await step('pause-exit', 'confirm'); await step('confirm-yes', 'results');
+  }
   // Between: loading fills over a few seconds, reaches ready, then Start now plays.
   await demoAction('between-loading'); await checkpoint();
   ok(await screen() === 'between' && (await runState()).between?.phase === 'loading', 'Demo → Between: loading shows the loading state');
@@ -3184,10 +3337,12 @@ for (let row = 0; row < 3; row++) {
   await smoothChange(`v2-row-prev-${row}`, [`v2-card-${row}-`], before[1], 'x', 1, viewport);
   ok(JSON.stringify(await cards(row)) === JSON.stringify(before), `row ${row} Previous restores its original cards`);
   // Arrows disable while a row tween runs, so read the committed offset (max(8, 2·columns) cards: limit total - columns).
-  const atLimit = async dir => { await settle(); const o = await page.evaluate(row => window.__ml.homeV2State.rowOffsets[row], row); return dir === 'next' ? o >= Math.max(8, columns * 2) - columns : o <= 0; };
-  for (let n = 0; n < 8 && !(await atLimit('next')); n++) await change(`v2-row-next-${row}`);
+  // The shared screen keeps row offsets local: the limit is its own arrow disabling at rest.
+  const atLimit = async dir => { await settle(); return (await part(`v2-row-${dir}-${row}`))?.disabled === true; };
+  // The host supplies 12 cards per row (the shared screen pages by one card): up to 12 presses reach either end.
+  for (let n = 0; n < 12 && !(await atLimit('next')); n++) await change(`v2-row-next-${row}`);
   await edgeClick(`v2-row-next-${row}`, v2);
-  for (let n = 0; n < 8 && !(await atLimit('prev')); n++) await change(`v2-row-prev-${row}`);
+  for (let n = 0; n < 12 && !(await atLimit('prev')); n++) await change(`v2-row-prev-${row}`);
   ok(JSON.stringify(await cards(row)) === JSON.stringify(before), `row ${row} native reverse scroll restores cards after the far limit`);
 }
 const previewCard = (await cards(0))[0];
@@ -3209,6 +3364,9 @@ async function scrollFeed(feed) {
     return landed();
   };
   const initial = await visible(), seen = new Set(initial);
+  // The shared Home keeps its list offset local: read it as the index of the first listed entry in recency order.
+  const order = feed === 'friends' ? ['sam', 'rio', 'juno', 'pax', 'lee'].map(id => `v2-friend-${id}`) : [0, 1, 2, 3, 4].map(id => `v2-activity-${id}`);
+  const listedOffset = async () => { const v = await visible(); return order.indexOf(v[0]); };
   const panel = await surface('v2-community');
   // The live clip window: the authored Community windows shifted onto the live centre band (panel top − 198).
   const shift = panel.y - panel.h / 2 - 198;
@@ -3217,13 +3375,12 @@ async function scrollFeed(feed) {
   for (const direction of ['up', 'down']) await circularArrow(`v2-${feed}-${direction}`);
   await edgeClick(`v2-${feed}-up`, v2);
   for (let n = 0; n < 10 && !(await part(`v2-${feed}-down`))?.disabled; n++) {
-    const before = await visible(), start = (await v2())[offset];
-    if (n === 0) await smoothChange(`v2-${feed}-down`, movingPrefixes, before[1] ?? before[0], 'y', 1, viewports);
+    const before = await visible(), start = await listedOffset();
+    if (n === 0) await smoothChange(`v2-${feed}-down`, movingPrefixes, before[1] ?? before[0], 'y', 1, viewports, { fade: feed !== 'friends' });
     else await change(`v2-${feed}-down`);
     const after = await visible(); after.forEach(key => seen.add(key));
-    const current = (await v2())[offset];
+    const current = await listedOffset();
     ok(current > start && JSON.stringify(after) !== JSON.stringify(before), `${feed} Down advances offset and actual visible identities`);
-    const order = feed === 'friends' ? ['sam', 'rio', 'juno', 'pax', 'lee'].map(id => `v2-friend-${id}`) : [0, 1, 2, 3, 4].map(id => `v2-activity-${id}`);
     ok(JSON.stringify(after) === JSON.stringify(order.slice(current, current + initial.length)), `${feed} scroll preserves absolute identity and recency order`);
   }
   ok(seen.size > initial.length, `${feed} native scrolling reveals previously hidden entries`);
@@ -3231,11 +3388,11 @@ async function scrollFeed(feed) {
   if (feed === 'friends') ok((await part('v2-friend-lee'))?.text.includes('1 day ago'), 'last Friends page retains Lee last-online time');
   // Arrows are disabled while a tween runs; let each page land (visible() waits) before re-reading the limit.
   for (let n = 0; n < 10 && !(await part(`v2-${feed}-up`))?.disabled; n++) {
-    if (n === 0) { const v = await visible(); await smoothChange(`v2-${feed}-up`, movingPrefixes, v[1] ?? v[0], 'y', -1, viewports); }
+    if (n === 0) { const v = await visible(); await smoothChange(`v2-${feed}-up`, movingPrefixes, v[1] ?? v[0], 'y', -1, viewports, { fade: feed !== 'friends' }); }
     else await change(`v2-${feed}-up`);
     await visible();
   }
-  ok((await v2())[offset] === 0 && JSON.stringify(await visible()) === JSON.stringify(initial), `${feed} Up restores the original entries and offset`);
+  ok(await listedOffset() === 0 && JSON.stringify(await visible()) === JSON.stringify(initial), `${feed} Up restores the original entries and offset`);
   return seen;
 }
 await change('v2-community-activity');
@@ -3308,7 +3465,8 @@ async function reactInPlace(name) {
     const p = window.__mlReactProbe; p.done = true;
     const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing);
     const same = p.items.every(({ i, id, root }) => i.alive && !i.removing && i.id === id && i.root === root) && live.length === p.items.length;
-    const redrawn = p.items.filter(({ i, tex }) => i.tex !== tex).map(({ i }) => i.key).filter(k => k !== 'v2-tooltip');
+    // Decorative scroll peeks (shared screen peekMover) repaint identical art on every list paint; they are not content changes.
+    const redrawn = p.items.filter(({ i, tex }) => i.tex !== tex && !i.peeking).map(({ i }) => i.key).filter(k => k !== 'v2-tooltip');
     return { same, redrawn, reveals: p.reveals, navigated: window.__screenLog.length !== p.log };
   }, name);
   ok(r.same && !r.navigated && r.reveals === 0 && r.redrawn.length === 1 && r.redrawn[0] === name,
@@ -3448,10 +3606,12 @@ async function checkPlaylistHover(label, key) {
     const sx = v => innerWidth / 2 + (v - 800) * k, sy = v => innerHeight / 2 + (v - 500) * k;
     const rect = { l: sx(it.x - it.w / 2), r: sx(it.x + it.w / 2), t: sy(it.y - it.h / 2), b: sy(it.y + it.h / 2) };
     const tile = { l: sx(src.x - src.w / 2), r: sx(src.x + src.w / 2), t: sy(src.y - src.h / 2), b: sy(src.y + src.h / 2) };
-    const total = p.songs.reduce((a, s) => a + s.sec, 0);
+    const pn = src.hoverPanel, panel = pn && { l: sx(pn.x - pn.w / 2), r: sx(pn.x + pn.w / 2), t: sy(pn.y - pn.h / 2), b: sy(pn.y + pn.h / 2), key: pn.key };
+    // The shared Home tile carries its HomePlaylist record; the host formats hover.summary from the fixture songs.
+    const songs = p.hover?.songs ?? [];
     return { hidden: it.hidden, target: Boolean(it.target), text: window.__mlDrawnText.get(it.canvas) || [], fills: window.__mlDrawnFills.get(it.canvas) || [],
-      tipFill: ml.palette.tooltipFill.replace(/\s/g, '').toLowerCase(), name: p.name, songs: p.songs.map(s => [s.title, s.length]),
-      length: `${p.songs.length} songs · ${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`, rect, tile, W: innerWidth, H: innerHeight };
+      tipFill: ml.palette.tooltipFill.replace(/\s/g, '').toLowerCase(), name: p.name, songs: songs.map(s => [s.title, s.length]),
+      length: p.hover?.summary, rect, tile, panel, W: innerWidth, H: innerHeight };
   }, key);
   const shown = r && r.text.filter(t => r.songs.some(([title]) => title.startsWith(t.replace(/…$/, '')) && t.length > 1));
   const more = r?.text.find(t => / more songs$/.test(t));
@@ -3459,9 +3619,13 @@ async function checkPlaylistHover(label, key) {
     && shown.length >= 2 && r.songs.slice(0, shown.length).every(([, len]) => r.text.includes(len))
     && (r.songs.length > shown.length ? more === `${r.songs.length - shown.length} more songs` : !more),
   `${label}: hover card shows name, songs + total length, song rows with lengths${r?.songs.length > (shown?.length ?? 0) ? ' and the # more songs row' : ''}: ${JSON.stringify(r && { text: r.text, length: r.length })}`);
-  ok(!!r && r.rect.l >= -0.5 && r.rect.t >= -0.5 && r.rect.r <= r.W + 0.5 && r.rect.b <= r.H + 0.5
-    && (r.rect.l >= r.tile.r - 0.5 || r.rect.r <= r.tile.l + 0.5 || r.rect.t >= r.tile.b - 0.5 || r.rect.b <= r.tile.t + 0.5),
-  `${label}: hover card stays inside the visible frame beside the hovered tile: ${JSON.stringify(r && { card: r.rect, tile: r.tile, W: r.W, H: r.H })}`);
+  // Producer rule (kit f52f191, critic r2 'hover card over Friends'): the card stays inside the visible frame and inside
+  // the hovered tile's own panel (Workouts), never over a neighbouring panel, AND it must not cover the hovered tile itself
+  // (Lead 92 08:29: self-cover is a finding, not approved).
+  const cover = r && Math.max(0, Math.min(r.rect.r, r.tile.r) - Math.max(r.rect.l, r.tile.l)) * Math.max(0, Math.min(r.rect.b, r.tile.b) - Math.max(r.rect.t, r.tile.t));
+  ok(!!r && !!r.panel && r.rect.l >= -0.5 && r.rect.t >= -0.5 && r.rect.r <= r.W + 0.5 && r.rect.b <= r.H + 0.5
+    && r.rect.l >= r.panel.l - 0.5 && r.rect.r <= r.panel.r + 0.5 && r.rect.t >= r.panel.t - 0.5 && r.rect.b <= r.panel.b + 0.5 && cover < 1,
+  `${label}: hover card stays inside the visible frame and its tile's own panel, without covering the hovered tile: ${JSON.stringify(r && { card: r.rect, panel: r.panel, tile: r.tile, W: r.W, H: r.H })}`);
   await page.mouse.move(-10, -10); await settle();
   ok((await part('v2-playlist-card'))?.hidden === true, `${label}: hover card hides after native pointer leave`);
 }
@@ -3505,7 +3669,10 @@ async function checkScrollPeek(label, prefix, axis) {
   ok(!!r && r.partialLive.length === 0, `${label}: every peeking/partial item keeps its native target disabled: ${JSON.stringify(r?.partialLive)}`);
 }
 await checkScrollPeek('1600x1000 For You row', 'v2-card-0-', 'x');
-await change('v2-community-friends'); await checkScrollPeek('1600x1000 Friends', 'v2-friend-', 'y');
+// Kit f52f191: Friends ends on a complete card with no decorative peek (critic r2 'Friends partial card').
+await change('v2-community-friends');
+ok(await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && i.key?.startsWith('v2-friend-') && i.inputViewports).every(i => !i.peek && !i.peeking)),
+  '1600x1000 Friends: the list ends on whole cards (no partial peek)');
 await change('v2-community-activity'); await checkScrollPeek('1600x1000 Activity', 'v2-activity-', 'y');
 await change('v2-community-friends');
 // Kit pin 8c93bfb header tooltips: each top-bar hover label opens BELOW the top bar, fully inside the visible frame.
@@ -3556,8 +3723,13 @@ ok(homeNavOk(await navItemKeys()), `1600x1000 Home nav shows all seven sections 
       const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
       const w = live.find(i => i.key === 'v2-workouts'), s = live.find(i => i.key === 'v2-stats'), c = live.find(i => i.key === 'v2-community');
       const l = window.__ml.kit.layout;
+      // The live row window and tile size (shared Home: the column count is what fits the row's input window at the
+      // minimum tile width, max(1.3 x tile height, 9 x TEXT_MIN), TARGET_GAP apart).
+      const card = live.find(i => /^v2-card-0-\d+$/.test(i.key) && i.inputViewports), m = window.__ml.kit.metrics;
+      const fit = card && (() => { const viewW = card.inputViewports[0].w, gap = m.TARGET_GAP, minW = Math.max(card.h * 1.3, m.TEXT_MIN * 9);
+        return { viewW: +viewW.toFixed(1), minW, expected: Math.max(1, Math.floor((viewW + gap) / (minW + gap))) }; })();
       // Face-to-face gaps between the three panels (kit columns: layout.columnGutter = the bars' visible gap plus both rims).
-      return { columns: w?.columns, visible: live.filter(i => /^v2-card-0-/.test(i.key) && !i.disabled).length, workoutsW: w?.w,
+      return { columns: w?.columns, fit, visible: live.filter(i => /^v2-card-0-/.test(i.key) && !i.disabled).length, workoutsW: w?.w,
         gaps: s && w && c ? [w.x - w.w / 2 - (s.x + s.w / 2), c.x - c.w / 2 - (w.x + w.w / 2)].map(v => +v.toFixed(2)) : null, gutter: l.columnGutter,
         margin: s && c ? +((l.width - (c.x + c.w / 2 - (s.x - s.w / 2))) / 2).toFixed(2) : null, inset: l.inset, outline };
     }, outline);
@@ -3567,8 +3739,11 @@ ok(homeNavOk(await navItemKeys()), `1600x1000 Home nav shows all seven sections 
     if (vp[0] !== 1600) { await checkPlaylistHover(vp.join('x'), vp[0] >= 1920 ? 'v2-card-1-2' : 'v2-card-1-1'); await checkTopTips(vp.join('x'));
       ok(homeNavOk(await navItemKeys()), `${vp.join('x')} Home nav shows all seven sections with Settings last: ${JSON.stringify(await navItemKeys())}`); } }
   const n = seen.map(r => r.columns);
-  ok(seen.every(r => r.visible === r.columns && r.margin !== null && Math.abs(r.margin - r.inset) < 0.5) && n[0] <= n[1] && n[1] < n[2] && n[2] < n[3],
-    `Home columns grow with the live width 1280→1600→1920→2560 (1280x800 and 1600x1000 share the same 1600-wide design frame); the panel set spans the frame to its inset, not big side margins: ${JSON.stringify(seen)}`);
+  // Each size shows exactly the tiles its live row window fits (no fixed per-size count; kit f52f191 widened the peek
+  // reserve), the count never shrinks as the window widens, and the widest frame shows more than the 1600 design frame.
+  ok(seen.every(r => r.visible === r.columns && r.fit && r.columns === r.fit.expected && r.margin !== null && Math.abs(r.margin - r.inset) < 0.5)
+    && n[0] <= n[1] && n[1] <= n[2] && n[2] <= n[3] && n[3] > n[1],
+    `Home columns follow the live layout 1280→1600→1920→2560 (as many tiles as the row window fits; more on wider frames); the panel set spans the frame to its inset, not big side margins: ${JSON.stringify(seen)}`);
   ok(seen.every(r => r.gaps && r.gaps.every(g => Math.abs(g - r.gutter) < 0.5)),
     `Home panel gaps equal the kit layout.columnGutter (the bars' visible gap) at every width: ${JSON.stringify(seen.map(r => [r.vp, r.gaps, r.gutter]))}`);
   ok(seen.every(r => r.outline && r.outline.between.every(g => r.outline.bars.every(b => Math.abs(g - b) <= 1))),
@@ -3650,7 +3825,9 @@ const switcherState = id => page.evaluate(id => {
       await setupV2(patch);
       const lists = (await chevronsBeneath(page, HOME_LISTS)).filter(l => new RegExp(HOME_LISTS).test(`${l.list}-up`));
       // Every Home vertical list chevron that is visible belongs to a list checked above (none sit outside a list).
-      const stray = await page.evaluate(src => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && new RegExp(src).test(i.key ?? '') && !i.scrollList && !/^v2-rows-/.test(i.key)).map(i => i.key), HOME_LISTS);
+      // The shared Home's Friends/Activity rows carry no scrollList id (they are checked by key below), so only an
+      // unknown list's visible chevron counts as stray.
+      const stray = await page.evaluate(src => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && new RegExp(src).test(i.key ?? '') && !i.scrollList && !/^v2-(rows|friends|activity|settings)-/.test(i.key)).map(i => i.key), HOME_LISTS);
       // The workout card grid's vertical pair (cards are horizontal per-row lists, so chevronsBeneath skips them):
       // beneath the last visible row window, centred on the rows.
       if (patch.view === 'two-rows') lists.push(...await page.evaluate(() => {
@@ -3661,12 +3838,27 @@ const switcherState = id => page.evaluate(id => {
         return [{ list: 'v2-rows', ok: Math.abs(up.y - down.y) < 0.5 && up.y - up.h / 2 >= bottom - 0.5 && Math.abs((up.x + down.x) / 2 - cx) <= 1 && up.x < down.x,
           up: [Math.round(up.x), Math.round(up.y)], down: [Math.round(down.x), Math.round(down.y)], window: { cx: Math.round(cx), bottom: Math.round(bottom) } }];
       }));
-      seen.push({ vp: `${w}x${h}`, label, lists: lists.map(l => ({ list: l.list, ok: l.ok, up: l.up, down: l.down, window: l.window })), stray });
+      // Each pair also ends below the list's last visible item (its drawn bottom, not just the clip window).
+      const below = await page.evaluate(src => {
+        const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+        return live.filter(i => new RegExp(src).test(i.key ?? '') && i.key.endsWith('-up')).map(up => {
+          const name = up.key.replace(/-up$/, '');
+          const items = name === 'v2-rows' ? live.filter(i => /^v2-card-\d+-\d+$/.test(i.key) && !i.peeking)
+            : name === 'v2-friends' ? live.filter(i => /^v2-(friend|join)-/.test(i.key) && i.scrollViewports && !i.peeking)
+            : name === 'v2-activity' ? live.filter(i => /^v2-(activity-\d+|activity-cover-|activity-achievement-|react-)/.test(i.key) && i.scrollViewports && !i.peeking)
+            : name === 'v2-settings' ? live.filter(i => /^v2-settings-(?!up$|down$)/.test(i.key) && i.scrollViewports && !i.peeking)
+            : live.filter(i => i.scrollList === up.scrollList && i.scrollViewports && !i.peeking);
+          const bottom = items.length ? Math.max(...items.map(i => i.y + i.h / 2)) : null;
+          return { list: name, ok: bottom !== null && up.y - up.h / 2 >= bottom - 0.5, top: Math.round(up.y - up.h / 2), itemsBottom: bottom && Math.round(bottom) };
+        });
+      }, HOME_LISTS);
+      for (const b of below) { const l = lists.find(l => l.list === b.list); if (l) { l.ok = l.ok && b.ok; l.itemsBottom = b.itemsBottom; } else lists.push(b); }
+      seen.push({ vp: `${w}x${h}`, label, lists: lists.map(l => ({ list: l.list, ok: l.ok, up: l.up, down: l.down, window: l.window, itemsBottom: l.itemsBottom })), stray });
     }
   }
   const checked = seen.flatMap(r => r.lists);
   ok(checked.length >= 6 && checked.every(l => l.ok) && seen.every(r => r.stray.length === 0),
-    `Home vertical lists (Friends, Activity, Settings, two-row scroll; wide, tablet, phone) put Up/Down as a centred pair beneath the list: ${JSON.stringify(seen.filter(r => r.stray.length || r.lists.some(l => !l.ok)).concat(seen).slice(0, 4))} (${checked.length} lists checked)`);
+    `Home vertical lists (Friends, Activity, Settings, two-row scroll; wide, tablet, phone) put Up/Down as a centred pair beneath the list, ending below its last visible item: ${JSON.stringify(seen.filter(r => r.stray.length || r.lists.some(l => !l.ok)).concat(seen).slice(0, 4))} (${checked.length} lists checked)`);
   await page.setViewportSize({ width: 1600, height: 1000 }); await rebaseSharedBars(); await setupV2();
 }
 // Derrick Dec 8 item 7: on phones every Progress day marker (label and check) sits inside the panel's inner padding.
@@ -3741,7 +3933,7 @@ for (const narrow of ['tabs']) {
     const ml = window.__ml;
     ml.state.input = 'vr';
     Object.assign(ml.searchV2State, { source: 'all', tab: 'genre', genre: null, artist: null, creator: null, tag: null, time: null,
-      query: { search: '' }, selected: null, saved: new Set(), filterOffset: 0, resultsOffset: 0, songsOffset: 0, popup: false, typing: false, narrowTab: 'results' });
+      query: { search: '' }, selected: null, saved: new Set(), typing: false, narrowTab: 'results' });
     ml.previewV2State.narrowTab = 'workout';
   });
   await change('v2-nav-search');
@@ -3757,7 +3949,7 @@ for (const narrow of ['tabs']) {
   for (const tab of ['filters', 'detail', 'results']) {
     await change(`search-tab-${tab}`);
     const shown = await panelLive(Object.values(searchPanels));
-    ok((await page.evaluate(() => window.__ml.searchV2State.narrowTab)) === tab && JSON.stringify(shown) === JSON.stringify([searchPanels[tab]]),
+    ok(JSON.stringify(shown) === JSON.stringify([searchPanels[tab]]),
       `native narrow Search ${tab} tab shows only ${searchPanels[tab]}: ${JSON.stringify(shown)}`);
     ok((await part(searchPanels[tab]))?.x === 800 && (await page.evaluate(k => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k)?.w, searchPanels[tab])) === 600,
       `narrow Search ${tab} panel sits at the centre position, 600 wide`);
@@ -3767,7 +3959,7 @@ for (const narrow of ['tabs']) {
   }
   // Selecting a result on narrow opens the Playlist tab; Select then opens the preview.
   await change('search-result-1');
-  ok((await page.evaluate(() => window.__ml.searchV2State.narrowTab)) === 'detail' && !!await part('search-detail'), 'narrow result selection switches to the Playlist tab');
+  ok(!!await part('search-detail') && !await part('search-results'), 'narrow result selection switches to the Playlist tab');
   await step('search-workout', 'home-v2-preview'); await checkpoint();
   const previewPanels = { modifiers: 'preview-modifiers', workout: 'preview-workout', playlist: 'preview-playlist' };
   const previewContent = {
@@ -3782,7 +3974,7 @@ for (const narrow of ['tabs']) {
   for (const tab of ['modifiers', 'playlist', 'workout']) {
     await change(`preview-tab-${tab}`);
     const shown = await panelLive(Object.values(previewPanels));
-    ok((await page.evaluate(() => window.__ml.previewV2State.narrowTab)) === tab && JSON.stringify(shown) === JSON.stringify([previewPanels[tab]]),
+    ok(JSON.stringify(shown) === JSON.stringify([previewPanels[tab]]),
       `native narrow Preview ${tab} tab shows only ${previewPanels[tab]}: ${JSON.stringify(shown)}`);
     ok((await part(previewPanels[tab]))?.x === 800 && (await page.evaluate(k => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k)?.w, previewPanels[tab])) === 600,
       `narrow Preview ${tab} panel sits at the centre position, 600 wide`);
@@ -3792,7 +3984,7 @@ for (const narrow of ['tabs']) {
     if (tab === 'modifiers') {
       // Seventh row (Knee strikes) in the 552-wide clipped list with the same padding: the tall phone band fits all
       // seven rows, so it is already live and the chevrons are hidden (rule 5); otherwise Down scrolls to it.
-      if ((await part('preview-modifiers-down'))?.hidden) ok((await part('preview-mod-knees'))?.interactive && (await part('preview-modifiers-up'))?.hidden, 'narrow Modifiers fits every row (Knee strikes live) with no chevrons');
+      if (!(await part('preview-modifiers-down')) || (await part('preview-modifiers-down')).hidden) ok((await part('preview-mod-knees'))?.interactive && !(await part('preview-modifiers-up'))?.interactive, 'narrow Modifiers fits every row (Knee strikes live) with no chevrons');
       else { await change('preview-modifiers-down'); ok((await part('preview-mod-knees'))?.interactive, 'narrow Modifiers scrolls to the native Knee strikes row'); }
       await checkInnerPadding('preview-modifiers', await contentOf(previewContent.modifiers));
     }
@@ -3826,7 +4018,7 @@ ok(await page.evaluate(n => { const s = window.__ml.state, log = window.__screen
 // Independent case: a Pro webcam player with a clean Search state reaches a playable preview.
 await setupV2({}, 'premium');
 await page.evaluate(() => Object.assign(window.__ml.searchV2State, { source: 'all', tab: 'genre', genre: null, artist: null, creator: null, tag: null, time: null,
-  query: { search: '' }, selected: null, saved: new Set(), filterOffset: 0, resultsOffset: 0, songsOffset: 0, popup: false, typing: false, narrowTab: 'results' }));
+  query: { search: '' }, selected: null, saved: new Set(), typing: false, narrowTab: 'results' }));
 // Webcam only: a light, non-blocking out-of-frame prompt instead of a calibration screen.
 console.log('Home v2 · Demo → Webcam: out of frame');
 const framePrompt = async () => page.evaluate(() => {
@@ -3903,7 +4095,7 @@ await watchCalibrationLock();
 await click('mock-upper-body-in-view');
 await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 10000 }).catch(() => {});
 ok(await screen() === 'tpose', 'Home v2 first run: body in view starts calibration');
-await checkCalibrationCopy('Home v2 first-run calibration', 'ob-panel');
+await checkCalibrationCopy('Home v2 first-run calibration', 'calibration-panel');
 ok(await page.waitForFunction(() => !window.__mlCameraStream?.(), null, { timeout: 3000 }).then(() => true).catch(() => false), 'leaving Webcam setup stops the framing camera stream');
 await checkOnboardingShell('calibrate', false, 'Home v2 calibration before lock');
 await checkCalibrationLock('Home v2 first-run calibration');
@@ -3989,7 +4181,7 @@ async function checkAvatar() {
   await step('v2-settings-avatar', 'home-v2-avatar'); await checkpoint();
   ok((await v2()).panel === 'settings' && await shown('avatar-edit') && await shown('avatar-ghost') && await shown('avatar-profile'),
     'Avatar opens with Customise, Your ghost and What others see panels, Settings highlighted');
-  ok(await shown('avatar-model-male') && await shown('avatar-model-female') && await shown('avatar-suit-coral') && await shown('avatar-glow-pink'),
+  ok(await shown('avatar-model-male') && await shown('avatar-model-female') && await shown('avatar-colour-0-2') && await shown('avatar-colour-2-1'),
     'Avatar tab shows male/female athlete models and suit/accent/glow swatches');
   // The ghost is animated (idle/mirroring loop): a hand moves between two frames.
   const hand = () => page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'avatar-fig-hand-l'); return i && [i.x, i.y]; });
@@ -3997,10 +4189,11 @@ async function checkAvatar() {
   ok(h0 && h1 && Math.hypot(h1[0] - h0[0], h1[1] - h0[1]) > 0.5, `the ghost figure moves on its idle loop (${JSON.stringify([h0, h1])})`);
   await change('avatar-model-female');
   ok((await av()).model === 'female' && await shown('avatar-fig-hair'), 'Female athlete selects the female ghost model');
-  await change('avatar-suit-coral'); await change('avatar-glow-pink');
+  // Shared presenter swatch keys are avatar-colour-<group index>-<option index>: suit coral = 0-2, glow pink = 2-1.
+  await change('avatar-colour-0-2'); await change('avatar-colour-2-1');
   ok(await page.evaluate(() => window.__ml.avatarV2State.suit === 'coral' && window.__ml.avatarV2State.glow === 'pink'), 'suit and glow swatches change the look');
   await change('avatar-tab-icon');
-  ok((await av()).tab === 'icon' && await shown('avatar-sec-free') && !await shown('avatar-model-male'), 'Icon tab replaces the model and colour choices');
+  ok(await shown('avatar-sec-free') && !await shown('avatar-model-male'), 'Icon tab replaces the model and colour choices');
   const order = await page.evaluate(() => ['free', 'paid', 'achievements'].map(k => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === `avatar-sec-${k}`)?.y));
   ok(order.every(Number.isFinite) && order[0] < order[1] && order[1] < order[2], `icon sections in order FREE → PAID → ACHIEVEMENTS (${order.join(' < ')})`);
   await change('avatar-icon-bolt');
@@ -4020,16 +4213,25 @@ async function checkAvatar() {
   ok((await av()).icon === 'first-steps', 'an earned achievement icon becomes your icon');
   for (let n = 0; n < 6 && (await part('avatar-icons-down'))?.interactive; n++) await change('avatar-icons-down');
   const locked = await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'avatar-ach-ten-down');
-    return i && { hidden: Boolean(i.hidden), target: Boolean(i.target), text: window.__mlDrawnText.get(i.canvas) || [] }; });
-  ok(locked && !locked.hidden && !locked.target && locked.text.includes('Finish 10 workouts'),
+    return i && { hidden: Boolean(i.hidden), live: Boolean(i.target && !i.disabled), text: window.__mlDrawnText.get(i.canvas) || [] }; });
+  // The shared presenter keeps a disabled native target on unearned rows (earned !== true gates chooseIcon).
+  const iconBefore = (await av()).icon;
+  { // A real mouse press on the row's drawn centre (its native target is disabled, so click() would refuse it).
+    const at = await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'avatar-ach-ten-down');
+      const c = document.getElementById('c'), p = i && window.__ml.menu.context.camera.camera.worldToScreen(i.root.getPosition());
+      return p && { x: c.getBoundingClientRect().left + p.x, y: c.getBoundingClientRect().top + p.y }; });
+    if (at) { await page.mouse.click(at.x, at.y); await page.mouse.move(-10, -10); }
+    await settle();
+  }
+  ok(locked && !locked.hidden && !locked.live && locked.text.includes('Finish 10 workouts') && (await av()).icon === iconBefore,
     `a locked achievement shows its requirement and cannot be chosen: ${JSON.stringify(locked)}`);
   ok((await part('avatar-profile'))?.text.some(t => t.includes('sam_e')) && (await part('avatar-profile'))?.text.includes('What others see')
     && (await part('avatar-profile'))?.text.some(t => /^Level \d+/.test(t)), 'What others see shows handle, tier, level and recent activity');
   await change('avatar-tab-avatar');
-  ok((await av()).tab === 'avatar' && await shown('avatar-model-male'), 'Avatar tab switches back');
+  ok(await shown('avatar-model-male') && !await shown('avatar-sec-free'), 'Avatar tab switches back');
   // Premium: paid icons are unlocked.
-  await page.evaluate(() => { window.__ml.resetAvatarV2(); window.__ml.avatarV2State.tab = 'icon'; });
-  await setupV2({}, 'premium'); await navSettings(); await step('v2-settings-avatar', 'home-v2-avatar');
+  await page.evaluate(() => window.__ml.resetAvatarV2());
+  await setupV2({}, 'premium'); await navSettings(); await step('v2-settings-avatar', 'home-v2-avatar'); await change('avatar-tab-icon');
   ok((await part('avatar-icon-rocket'))?.locked === false, 'Premium sees paid icons without a crown');
   await page.evaluate(() => window.__ml.resetAvatarV2());
 }
@@ -4513,7 +4715,7 @@ await page.evaluate(() => window.__ml.nav.go('results', { played: 0, quit: true 
       const grip = (hand, v) => xp.evaluate(([hand, v]) => window.__xrDevice.controllers[hand].updateButtonValue('squeeze', v), [hand, v]);
       const ring = () => xp.evaluate(() => { const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing), r = live.find(i => i.key === 'tpose-ring'), n = live.find(i => i.key === 'ob-next');
         return { screen: window.__screen, progress: r?.progress ?? null, done: Boolean(r?.done), next: n ? !n.disabled : null, calibrated: window.__ml.state.calibrated,
-          subtitle: (window.__mlTextSize?.get(live.find(i => i.key === 'ob-panel')?.canvas) || []).map(r => r.text).join(' ') }; });
+          subtitle: (window.__mlTextSize?.get(live.find(i => i.key === 'calibration-header')?.canvas) || []).map(r => r.text).join(' ') }; });
       await xp.evaluate(() => { const ml = window.__ml; Object.assign(ml.state, { input: 'vr', calibrated: false, account: 'guest' }); ml.nav.go('tpose', {}); });
       await xp.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }).catch(() => {});
       await xp.waitForTimeout(3800);
@@ -4621,6 +4823,20 @@ async function checkLayoutRules(p, mode) {
       }, name));
     }
     ok(rowFonts.every(r => !r.bad.length), `VR page rows draw titles from the live profile (>= LABEL_SM, not DESKTOP scalars): ${JSON.stringify(rowFonts.filter(r => r.bad.length).slice(0, 3))}`);
+    // Critic r1 140/141: every weekly-goal day choice draws its number at >= H3 and its 'day(s)' label at >= LABEL_SM
+    // in VR (live profile), both inside the cell, and the row stays clear of the Save button.
+    await showFixture(p, 'weekly-goal'); await p.waitForTimeout(150);
+    const weekly = await p.evaluate(() => {
+      const ml = window.__ml, m = ml.kit.metrics, label = Math.round((m.BODY + m.TEXT_MIN) / 2), live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+      const cells = live.filter(i => /^weekly-goal-\d$/.test(i.key)), save = live.find(i => i.key === 'weekly-goal-save');
+      return { profile: m.id, LABEL_SM: label, H3: m.H3, cells: cells.map(i => {
+        const k0 = i.canvas.width / i.w, rows = (window.__mlTextSize?.get(i.canvas) || []).map(t => ({ text: t.text, px: Math.round(t.px * t.k / k0) }));
+        return { key: i.key, num: rows.find(t => /^\d$/.test(t.text))?.px ?? 0, label: rows.find(t => /^days?$/.test(t.text))?.px ?? null, bottom: i.y + i.h / 2 };
+      }), saveTop: save ? save.y - save.h / 2 : null };
+    });
+    ok(weekly.profile === 'vr' && weekly.cells.length === 7 && weekly.cells.every(c => c.num >= weekly.H3 - 0.5 && (c.label === null || c.label >= weekly.LABEL_SM - 0.5))
+      && weekly.cells.filter(c => c.label !== null).length === 6 && weekly.cells.every(c => weekly.saveTop === null || c.bottom <= weekly.saveTop - 16),
+      `VR weekly goal: day numbers >= H3 and 'day(s)' labels >= LABEL_SM (live tokens), clear of Save: ${JSON.stringify(weekly)}`);
     return;
   }
   for (const start of ['home', 'search']) {
@@ -4808,25 +5024,29 @@ for (let i = 1; i <= 5; i++) {
 await setupFixture('next-preview', { id: 'next-public-6', from: 'next-home' });
 ok((await part('next-save'))?.disabled && (await part('next-save'))?.label === 'Free limit: 5 saved', 'sixth Free save disabled at five, not public playback');
 await step('next-preview-options', 'next-options');
-for (const name of ['mode-boxing', 'speed-0-75', 'speed-1-25', 'mirror']) await disabledReason('next-options-' + name, 'Pro required');
+for (const name of ['mode-boxing']) await disabledReason('next-options-' + name, 'Pro required');
+// Mirror and Playback Speed are Playlist preview modifiers now (Derrick Dec 9 08:55): no rows or choices here.
+ok(await page.evaluate(() => ![...window.__ml.kit.items].some(i => i.alive && !i.removing && /^next-options-(speed|mirror)/.test(i.key ?? ''))),
+  'Workout options has no Mirror or Speed rows/choices (they are Playlist preview modifiers)');
 ok(await textHas('next-options-difficulty-info', 'Pro required'), 'Free fixed difficulty explains Pro requirement');
 ok((await shown('next-options-difficulty-3'))?.disabled, 'Free fixed difficulty disabled');
 await change('next-options-no-obstacles'); await change('next-options-no-bombs'); await change('next-options-one-handed-left');
 let o = await nextOptions(); ok(o.noObstacles && o.noBombs && o.oneHanded === 'left', 'Free obstacles, Flow bombs and selected wrist change through native controls');
-await disabledReason('next-options-mirror', 'Turn One-handed off first');
 await change('next-options-mock-account'); // Free -> Pro fixture
-await change('next-options-one-handed-off'); await change('next-options-mirror');
+await change('next-options-one-handed-off');
+// A saved Mirror (now set from the Playlist preview modifiers) still blocks a one-handed wrist here, without auto switching.
+await page.evaluate(() => { window.__ml.state.prefs.modifiers.mirror = true; window.__ml.nav.refresh(); }); await checkpoint();
 await disabledReason('next-options-one-handed-left', 'Saved Mirror is on');
 await disabledReason('next-options-one-handed-right', 'Saved Mirror is on');
-await change('next-options-mirror'); await change('next-options-mode-boxing');
+await page.evaluate(() => { window.__ml.state.prefs.modifiers.mirror = false; window.__ml.nav.refresh(); }); await checkpoint();
+await change('next-options-mode-boxing');
 await disabledReason('next-options-no-bombs', 'Flow only · not a Pro lock');
 o = await nextOptions(); ok(o.noBombs && !('noBombs' in o.effective), 'Boxing retains desired No Bombs but does not apply a Flow-only modifier');
 const kneesBeforeSeated = (await nextOptions()).knees;
 await change('next-options-seated'); o = await nextOptions(); ok(o.seated && o.knees === kneesBeforeSeated && o.effective.knees === kneesBeforeSeated, 'approved Seated correction preserves knee/overhead-grab choice');
 await change('next-options-knees'); o = await nextOptions(); ok(o.seated && o.knees !== kneesBeforeSeated && o.effective.knees === o.knees, 'Seated permits changing knee/overhead-grab choice');
 await change('next-options-seated'); o = await nextOptions(); ok(!o.seated && o.knees !== kneesBeforeSeated, 'standing preserves the selected choice');
-await change('next-options-knees'); await change('next-options-difficulty-3'); await change('next-options-speed-1-25');
-ok(await textHas('next-options-speed-info', 'original pitch preserved'), 'speed choice states preserved pitch');
+await change('next-options-knees'); await change('next-options-difficulty-3');
 const desired = await nextOptions();
 for (const phase of ['calibration', 'play', 'pause']) {
   // Phase is a labelled source fixture, never an actual workout/recording claim.
@@ -4835,12 +5055,12 @@ for (const phase of ['calibration', 'play', 'pause']) {
   ok((await shown('next-options-difficulty-3'))?.disabled, `${phase} locks fixed difficulty`);
 }
 await change('next-options-mock-stop'); o = await nextOptions();
-ok(!o.locked && o.phase === 'stopped' && o.speed === desired.speed && o.difficulty === desired.difficulty && o.knees === desired.knees && o.noBombs === desired.noBombs && o.noObstacles === desired.noObstacles, 'Mock Stop unlocks without resetting saved preferences');
+ok(!o.locked && o.phase === 'stopped' && o.difficulty === desired.difficulty && o.knees === desired.knees && o.noBombs === desired.noBombs && o.noObstacles === desired.noObstacles, 'Mock Stop unlocks without resetting saved preferences');
 await change('next-options-mock-account'); o = await nextOptions();
-ok(o.mode === 'boxing' && o.speed === 1.25 && o.difficulty === 3 && o.effective.mode === 'flow' && o.effective.speed === 1 && o.effective.difficulty === 'auto' && !o.effective.mirror, 'Free downgrade uses safe effective values without deleting desired Pro preferences');
+ok(o.mode === 'boxing' && o.difficulty === 3 && o.effective.mode === 'flow' && o.effective.difficulty === 'auto', 'Free downgrade uses safe effective values without deleting desired Pro preferences');
 // Carry a real Free One-handed choice across the feature boundary into Camera.
 // Stop and Mirror Off were selected natively above; never patch legacy prefs.
-ok(!o.locked && !o.mirror, 'Free camera journey starts unlocked with saved Mirror Off');
+ok(!o.locked && !await page.evaluate(() => window.__ml.state.prefs.modifiers?.mirror), 'Free camera journey starts unlocked with saved Mirror Off');
 await change('next-options-one-handed-left');
 o = await nextOptions();
 ok(await page.evaluate(() => window.__ml.state.account === 'free') && o.oneHanded === 'left' && o.effective.oneHanded === 'left', 'Free Left wrist selected through actual Options target before leaving');

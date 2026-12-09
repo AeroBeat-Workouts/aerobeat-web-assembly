@@ -16,6 +16,8 @@ await build({
   publicDir: resolve(here, 'src/public'),
   resolve: { alias: [
     { find: /^@aerobeat\/web-ui\/menu-kit$/, replacement: resolve(webUi, 'src/menu-kit/index.js') },
+    // Shared native screen bodies (package export './screens'); they import the same menu-kit module instance.
+    { find: /^@aerobeat\/web-ui\/screens$/, replacement: resolve(webUi, 'src/screens/menu/index.js') },
     { find: /^playcanvas$/, replacement: resolve(demo, 'lib/playcanvas.min.mjs') },
     { find: '@aerobeat/web-contracts/menu-theme-contracts', replacement: resolve(demo, 'lib/contracts/menu-theme-contracts.js') },
     { find: /^@aerobeat\/menu$/, replacement: resolve(demo, 'lib/menu/index.js') },

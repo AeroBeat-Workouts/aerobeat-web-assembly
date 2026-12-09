@@ -295,13 +295,22 @@ function draftPanel(ctx, x, w, views) {
       fit(g, i === 1 && s.draft.songs.length > 2 ? `+${s.draft.songs.length - 2} more` : `AeroBeat · ${t.length ?? fmtTime(t.sec)}`, 20, 104, TEXT_MIN, W - 40, { weight: 400, color: palette.mutedText });
     }
   }), { hidden: () => !recent(i) }));
-  const y = BODY_TOP + BLOCK.first + 2 * (BLOCK.h + BLOCK.gap) + TARGET_MIN / 2, cell = (inner - TARGET_GAP) / 2;
-  const name = btn(kit, 'create-draft-name', x - (cell + TARGET_GAP) / 2, y, cell, TARGET_MIN, 'Rename', () => {
+  // Rename and Save widths come from their measured labels (critic r2 190: equal halves cut 'Rename' to 'Ren…' in the
+  // narrow VR column). Both share the largest size (<= BODY) at which every state label fits; spare room splits evenly.
+  const y = BODY_TOP + BLOCK.first + 2 * (BLOCK.h + BLOCK.gap) + TARGET_MIN / 2;
+  const NAME_LABELS = ['Rename', 'Cancel', 'Typing…'], SAVE_LABELS = ['Save', 'Add'], PADX = 40;
+  fitG ??= document.createElement('canvas').getContext('2d');
+  const need = (labels, size) => { fitG.font = `700 ${size}px ${FONT}`; return Math.max(TARGET_MIN, Math.ceil(Math.max(...labels.map(l => fitG.measureText(l).width))) + PADX); };
+  let labelSize = BODY;
+  while (labelSize > TEXT_MIN && need(NAME_LABELS, labelSize) + need(SAVE_LABELS, labelSize) + TARGET_GAP > inner) labelSize--;
+  const spare = Math.max(0, inner - TARGET_GAP - need(NAME_LABELS, labelSize) - need(SAVE_LABELS, labelSize)) / 2;
+  const nameW = need(NAME_LABELS, labelSize) + spare, saveW = inner - TARGET_GAP - nameW;
+  const name = btn(kit, 'create-draft-name', left + nameW / 2, y, nameW, TARGET_MIN, 'Rename', () => {
     if (target()) { Object.assign(s, { tab: 'playlists', target: null, draft: { name: 'My new mix', songs: [] } }); nav.refresh(); return; }
     entry(ctx, { value: s.draft.name, label: 'Playlist name', onChange: v => { s.draft.name = v || s.draft.name; refresh(menu, views); }, onEnd: () => refresh(menu, views) });
     refresh(menu, views);
-  }, { state: () => ({ label: target() ? 'Cancel' : cancelEntry ? 'Typing…' : 'Rename', selected: Boolean(cancelEntry) }) });
-  const save = btn(kit, 'create-draft-save', x + (cell + TARGET_GAP) / 2, y, cell, TARGET_MIN, 'Save', () => {
+  }, { size: labelSize, state: () => ({ label: target() ? 'Cancel' : cancelEntry ? 'Typing…' : 'Rename', selected: Boolean(cancelEntry) }) });
+  const save = btn(kit, 'create-draft-save', left + inner - saveW / 2, y, saveW, TARGET_MIN, 'Save', () => {
     const into = target();
     if (into) into.songs.push(...s.draft.songs.filter(t => !into.songs.some(o => o.id === t.id)).map(t => ({ ...t, length: t.length ?? fmtTime(t.sec) })));
     else {
@@ -311,7 +320,7 @@ function draftPanel(ctx, x, w, views) {
     }
     Object.assign(s, { selected: into?.id ?? s.playlists[0].id, listOffset: 0, songOffset: 0, tab: 'playlists', target: null, draft: { name: 'My new mix', songs: [] } });
     nav.refresh();
-  }, { primary: true, state: () => ({ label: target() ? 'Add' : 'Save', disabled: !s.draft.songs.length }) });
+  }, { primary: true, size: labelSize, state: () => ({ label: target() ? 'Add' : 'Save', disabled: !s.draft.songs.length }) });
   views.draft = [owner, ...blocks, name, save];
   return views.draft;
 }

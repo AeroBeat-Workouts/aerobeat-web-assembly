@@ -5,11 +5,11 @@
 // a setting that changes re-renders only its own part (`it.redraw()`), never the whole screen.
 // Text always sits on a mat or panel and always fits its part (`T(..., { max })`).
 import { C, SOFT, T, fitText, glyph, crown, sunPill, toggle, rr, wrapLines, coverRect,
-  onboardingPanel, onboardingButton, onboardingGeometry, setOnboardingEnabled, palette, homeV2Chevron, button, disableTarget, isNarrow,
+  onboardingPanel, onboardingButton, onboardingGeometry, setOnboardingEnabled, palette, button, disableTarget, isNarrow,
   FONT, strokeWidth } from '@aerobeat/web-ui/menu-kit';
 // Live profile tokens (src/tokens.js, synced from kit.metrics / kit.layout.centre before every build): the kit's
 // scalar exports are fixed DESKTOP defaults, so phone and VR sizes come only from here.
-import { TEXT_MIN, BODY, H1, H2, H3, TARGET_MIN, TARGET_GAP, CENTRE, onTokens, LABEL_SM, liveOnboardingGeometry } from './tokens.js';
+import { TEXT_MIN, BODY, H1, H2, H3, TARGET_MIN, TARGET_GAP, CENTRE, LABEL_SM, liveOnboardingGeometry } from './tokens.js';
 import { state, THEMES, FRIENDS, FEED, REACTIONS, REQUESTS, isPaid, signedIn } from './data.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
 import { mockPill } from './screens.js';
@@ -21,6 +21,9 @@ import { searchV2Scroll, listArrows, ARROW_ROW } from './screens-search-v2.js';
 import { country } from './screens-country.js';
 import { needsParentConsent, kaiConsentAge } from './kai-mock.js';
 import { savedCalibration, saveCalibration } from './mock-calibration.js';
+import { createAccountScreen, createAccountPrivacyScreen, createFriendsScreen, createThemeSwapScreen,
+  createBirthdayScreen, createBirthdayHelloScreen, createHandleScreen } from '@aerobeat/web-ui/screens';
+import { mountScreen } from './shared-screen.js';
 export { multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration } from './screens-multiplayer.js';
 
 const val = (v) => (typeof v === 'function' ? v() : v);
@@ -144,11 +147,6 @@ const textItem = (ctx, name, lines, opts = {}) => ({ h: (w) => layoutLines(lines
   make: (x, y, w, h) => textPlate(ctx, name, x, y - h / 2, w, lines, opts) });
 const buttonItem = (ctx, name, label, onSelect, opts = {}, maxW = 520) => ({ h: () => TARGET_MIN,
   make: (x, y, w) => pageButton(ctx, name, label, x, y, Math.min(w, maxW), onSelect, opts) });
-/** Buttons sharing one row ([name, label, onSelect, opts]). */
-const buttonRow = (ctx, specs, maxW = 9999) => ({ h: () => TARGET_MIN, make: (x, y, w) => {
-  const n = specs.length, bw = Math.min(maxW, (w - TARGET_GAP * (n - 1)) / n), span = n * bw + (n - 1) * TARGET_GAP;
-  return specs.map(([name, label, fn, opts], i) => pageButton(ctx, name, label, x - span / 2 + bw / 2 + i * (bw + TARGET_GAP), y, bw, fn, opts));
-} });
 const cardItem = (ctx, name, h, draw, opts) => ({ h: typeof h === 'function' ? h : () => h, make: (x, y, w, hh) => card(ctx, name, x, y, w, hh, draw, opts) });
 
 /** A clipped vertical list like the page kit's scrollList, but an item may be several parts (a row
@@ -253,15 +251,16 @@ function themePicker(ctx) {
   });
   return withBack(ctx, parts);
 }
-/** The theme swap: in VR a fade to black; flat, a crossfade (the mockup has one theme, so it returns). */
+/** The theme swap: in VR a fade to black; flat, a crossfade (the mockup has one theme, so it returns). The note is
+ *  the kit's shared swap presenter; the fade, its timing and the return route stay here (host-owned). */
 function themeSwap(ctx) {
   const { nav, params, menu } = ctx;
   const t = THEMES.find((x) => x.id === params.id);
   const fade = document.getElementById('fade');
   fade.classList.add('on');
   setTimeout(() => { fade.classList.remove('on'); if (nav.current === 'theme-swap') nav.go('settings-theme', {}, { push: false }); }, 1300);
-  return [page(ctx, 'theme-swap-note', { title: t?.name ?? 'Personal theme', w: pageWidth(menu, PAGE.card),
-    subtitle: menu.xr.active ? 'Fade to black, then the new theme' : 'Crossfade to the new theme' })];
+  return mountScreen(ctx, createThemeSwapScreen, { model: { title: t?.name ?? 'Personal theme',
+    subtitle: menu.xr.active ? 'Fade to black, then the new theme' : 'Crossfade to the new theme' }, actions: {} }).parts;
 }
 /** A single-column settings page (card width) of rows. */
 function rowsPage(ctx, name, title, items, { subtitle } = {}) {
@@ -309,67 +308,67 @@ function dev(ctx) {
 // ---------------------------------------------------------------------------------------------
 // Account: sign in/out, tier, handle, friend code, subscription, privacy, notifications, friends
 // ---------------------------------------------------------------------------------------------
-function account(ctx) {
-  const { nav, menu, params } = ctx;
-  if (!signedIn()) {
-    const p = page(ctx, 'account-panel', { title: 'Account', subtitle: 'You are playing as a guest.', w: pageWidth(menu, PAGE.card) });
-    const { inner, contentTop } = p.page;
-    return withBack(ctx, [p, pageButton(ctx, 'account-signin', 'Sign in', 800, contentTop + 24 + TARGET_MIN / 2, Math.min(inner, 420), () => nav.go('signin', { from: 'account' }), { primary: true }),
-      textPlate(ctx, 'account-guest-note', 800, contentTop + 24 + TARGET_MIN + 32, inner,
-        [{ text: 'Signing in keeps your athlete score, streak and progress, and lets you add friends.', size: BODY }], { fill: true })]);
-  }
-  const paid = isPaid(), narrow = isNarrow(menu);
-  const p = page(ctx, 'account-panel', { title: 'Account' });
-  const { inner, contentTop } = p.page;
-  const accountCard = cardItem(ctx, 'account-card', 170, (g, W, H) => {
-    if (state.avatar) drawMockAvatar(g, 64, 64, 40);
-    else { g.beginPath(); g.arc(64, 64, 40, 0, 7); g.fillStyle = palette.avatarFill; g.fill(); tx(g, state.handle[0].toUpperCase(), 64, 78, { size: BODY, align: 'center', max: 60 }); }
-    tx(g, state.handle, 124, 52, { size: BODY, max: W - 148 });
-    tx(g, `${paid ? 'Premium' : 'Free'}${state.age === 'teen' ? ' · teen account' : ''}`, 124, 88, { weight: 400, color: 'mutedText', max: W - 148 });
-    tx(g, 'Friend code K7QM-2P', PAD, 128, { weight: 400, max: W - PAD * 2 });
-    tx(g, `Athlete score ${state.age === 'teen' ? 'from 18' : state.score}`, PAD, 158, { max: W - PAD * 2 });
-  }, { fill: 'cardFill' });
-  const progress = cardItem(ctx, 'account-progress', 330, (g, W) => {
-    tx(g, 'Your progress', PAD, 46, { size: BODY, max: W - PAD * 2 });
-    [`${state.streak}-day streak · ${state.weekStreak ?? 3}-week streak`, `${state.totalHours ?? 24} total hours`, `${state.weekMinutes} min this week`]
-      .forEach((line, i) => tx(g, line, PAD, 88 + i * 34, { weight: 400, max: W - PAD * 2 }));
-    tx(g, 'Athlete score trend', PAD, 210, { max: W - PAD * 2 });
-    rr(g, PAD, 226, W - PAD * 2, 84, 12); g.fillStyle = palette.cardFill; g.fill();
-    if (paid) {
-      g.beginPath();
-      for (let i = 0; i < 26; i++) { const x = PAD + 12 + i * (W - PAD * 2 - 24) / 25, y = 300 - (Math.sin(i * 0.5) * 0.3 + i / 26 * 0.6 + 0.1) * 60; i ? g.lineTo(x, y) : g.moveTo(x, y); }
-      g.strokeStyle = palette.highlight; g.lineWidth = strokeWidth(3); g.stroke();
-    } else { crown(g, PAD + 34, 268, 14); tx(g, 'Premium trends', PAD + 62, 277, { max: W - PAD * 2 - 62 }); }
-  }, { onSelect: () => nav.go('friends', { sec: 'you' }) });
-  const rows = [
-    rowItem(ctx, 'account-friends', { label: 'Friends', sub: `${FRIENDS.length} friends · ${REQUESTS.length} requests`, value: '›', onSelect: () => nav.go('friends') }),
-    rowItem(ctx, 'account-subscription', { label: 'Subscription', sub: paid ? 'Premium, renews monthly' : 'Free', value: paid ? 'Manage ›' : 'Upgrade ›', onSelect: () => nav.go(paid ? 'manage' : 'upgrade') }),
-    rowItem(ctx, 'account-privacy', { label: 'Privacy', sub: 'Sharing, capture, search', value: '›', onSelect: () => nav.go('privacy') }),
-    rowItem(ctx, 'account-notifications', { label: 'Notifications', sub: 'Email, SMS, time zone', value: '›', onSelect: () => nav.go('notifications') }),
-    rowItem(ctx, 'account-theme', { label: 'Personal theme', sub: THEMES.find((t) => t.id === state.personalTheme)?.name, value: '›', crowned: !paid, onSelect: () => nav.go('settings-theme') }),
-    rowItem(ctx, 'account-birthday', { label: 'Birthday', value: 'Edit ›', onSelect: () => nav.go('age', { edit: true }) }),
-    rowItem(ctx, 'account-signout', { label: 'Sign out', onSelect: () => { state.account = 'guest'; state.chrome.rebuild(); nav.home(); } }),
-  ];
-  const store = storeFor('account', params);
-  if (narrow) return withBack(ctx, [p, ...groupList(ctx, { id: 'account-list', owner: p, x: 800, top: contentTop, w: inner, h: p.page.contentBottom - contentTop,
-    items: [accountCard, ...rows, progress], store })]);
-  // Wide: the card and Your progress on the left; the setting rows in two columns on the right.
-  return withBack(ctx, [p, ...columns(ctx, p, 'account-list', [[accountCard, progress], rows.slice(0, 4), rows.slice(4)], store)]);
+/** The avatar as already-decoded artwork for shared presenters (an offscreen canvas of the mock painter). */
+function avatarImage(id = state.avatar, size = 80) {
+  if (!id) return null;
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  drawMockAvatar(c.getContext('2d'), size / 2, size / 2, size / 2, id);
+  return c;
 }
+// Review fixture trend (normalized 0..1 heights); the presenter never invents one.
+const TREND = Array.from({ length: 26 }, (_, i) => Math.sin(i * 0.5) * 0.3 + i / 26 * 0.6 + 0.1);
+/** Account: the kit's shared Account presenter; this host supplies the mock identity/progress and routes row IDs. */
+function account(ctx) {
+  const { nav } = ctx;
+  const paid = isPaid(), teen = state.age === 'teen';
+  const routes = {
+    friends: () => nav.go('friends'), subscription: () => nav.go(paid ? 'manage' : 'upgrade'), privacy: () => nav.go('privacy'),
+    notifications: () => nav.go('notifications'), theme: () => nav.go('settings-theme'), birthday: () => nav.go('age', { edit: true }),
+    signout: () => { state.account = 'guest'; state.chrome.rebuild(); nav.home(); },
+  };
+  const row = (id, label, extra = {}) => ({ id, label, sub: null, value: null, disabled: false, locked: false, ...extra });
+  return mountScreen(ctx, createAccountScreen, { model: {
+    signedIn: signedIn(), signInDisabled: false, showBack: !ctx.sharedBars, backDisabled: false,
+    account: { handle: state.handle, initial: state.handle?.[0]?.toUpperCase() ?? null, tierLabel: `${paid ? 'Premium' : 'Free'}${teen ? ' · teen account' : ''}`,
+      friendCode: 'K7QM-2P', scoreLabel: teen ? 'from 18' : String(state.score), avatar: avatarImage() },
+    progress: { dayStreak: state.streak ?? null, weekStreak: state.weekStreak ?? 3, totalHours: state.totalHours ?? 24, weekMinutes: state.weekMinutes ?? null,
+      trendPoints: paid ? TREND : null, trendsLocked: !paid, disabled: false },
+    rows: [
+      row('friends', 'Friends', { sub: `${FRIENDS.length} friends · ${REQUESTS.length} requests`, value: '›' }),
+      row('subscription', 'Subscription', { sub: paid ? 'Premium, renews monthly' : 'Free', value: paid ? 'Manage ›' : 'Upgrade ›' }),
+      row('privacy', 'Privacy', { sub: 'Sharing, capture, search', value: '›' }),
+      row('notifications', 'Notifications', { sub: 'Email, SMS, time zone', value: '›' }),
+      // Personal theme is Premium: the kit crown + Premium prompt (kit.onUpgrade), never protected selection.
+      row('theme', 'Personal theme', { sub: THEMES.find((t) => t.id === state.personalTheme)?.name ?? null, value: '›', locked: !paid }),
+      row('birthday', 'Birthday', { value: 'Edit ›' }),
+      row('signout', 'Sign out'),
+    ],
+  }, actions: {
+    signIn: () => nav.go('signin', { from: 'account' }),
+    selectAccountItem: id => routes[id]?.(),
+    openProgress: () => nav.go('friends', { sec: 'you' }),
+    back: () => nav.back(),
+  } }).parts;
+}
+/** Account sharing preferences: the kit's shared Account Privacy presenter. Toggles flip review-local state.privacy
+ *  and republish (no optimistic presenter state); teen-restricted rows carry their 18+ reason and stay off. */
 function privacy(ctx) {
-  const { kit, nav, params } = ctx;
+  const { kit, nav } = ctx;
   const p = state.privacy, teen = state.age === 'teen';
   const L = [
     ['capture', 'Share my play data', 'Movement recordings help improve tracking'], ['friends', 'Friends', 'Turn friends on or off'],
     ['shareWorkouts', 'Share workouts'], ['shareStreak', 'Share streak'], ['shareMinutes', 'Share weekly minutes'], ['shareBests', 'Share playlist bests'],
     ['shareScore', 'Share athlete score', null, teen], ['handleSearch', 'Find me by handle', null, teen], ['country', 'Count toward my country', 'Adds your workouts to your country'],
   ];
-  const items = L.map(([k, label, sub, lock]) => rowItem(ctx, 'privacy-' + k,
-    { label, sub, on: lock ? false : () => p[k], lockLabel: lock ? '18+' : null, onSelect: lock ? () => {} : flipRow(p, k) }));
+  const model = () => ({ showBack: !ctx.sharedBars, preferences: L.map(([id, label, sub, lock]) =>
+    ({ id, label, sub: sub ?? null, value: lock ? false : Boolean(p[id]), disabled: false, lockLabel: lock ? '18+' : null })) });
   // the teen/adult mock changes which rows are locked: a layout change, so the screen re-renders
   mockPill(kit, 1300, 860, teen ? 'Adult account' : 'Teen account', () => { state.age = teen ? 'adult' : 'teen'; nav.refresh(); });
-  const panel = page(ctx, 'privacy-panel', { title: 'Privacy' });
-  return withBack(ctx, [panel, ...columns(ctx, panel, 'privacy-list', [items.slice(0, 4), items.slice(4)], storeFor('privacy', params))]);
+  const screen = mountScreen(ctx, createAccountPrivacyScreen, { model: model(), actions: {
+    setPreference(id, next) { p[id] = next; screen.update(model()); },
+    back: () => nav.back(),
+  } });
+  return screen.parts;
 }
 function notifications(ctx) {
   const { kit, nav, params } = ctx;
@@ -514,43 +513,14 @@ function birthdayCountry(ageParams) {
   const [next, nextParams] = signinReturn(ageParams);
   return { ageParams, next, nextParams, firstRun: ageParams.firstRun };
 }
-// Birthday cake on a circle (Happy Birthday screen). Kit gap: the shared kit has no 'cake' glyph,
-// so this draws one from canvas primitives in palette colours until the producer adds it.
-function drawCake(g, cx, cy, s) {
-  const plate = (x, y, w, h, r, fill) => { rr(g, cx + x * s, cy + y * s, w * s, h * s, r * s); g.fillStyle = fill; g.fill(); };
-  plate(-1, 0.05, 2, 0.95, 0.14, palette.cta);                       // bottom tier
-  plate(-0.72, -0.5, 1.44, 0.6, 0.12, palette.panelFill);            // top tier
-  g.strokeStyle = palette.ctaText; g.lineWidth = strokeWidth(0.08 * s); g.lineCap = 'round'; g.lineJoin = 'round';
-  g.beginPath(); for (let i = 0; i <= 8; i++) { const x = -1 + i * 0.25, y = 0.38 + (i % 2 ? 0.12 : 0); i ? g.lineTo(cx + x * s, cy + y * s) : g.moveTo(cx + x * s, cy + y * s); } g.stroke(); // icing
-  for (const x of [-0.4, 0, 0.4]) {
-    plate(x - 0.06, -0.9, 0.12, 0.42, 0.04, palette.text);           // candle
-    g.beginPath(); g.ellipse(cx + x * s, cy - 1.04 * s, 0.08 * s, 0.14 * s, 0, 0, Math.PI * 2); g.fillStyle = palette.highlight; g.fill(); // flame
-  }
-}
-/** "Happy Birthday!" (signup, after Birthday Next): large text, a circle and a cake. Back → picker, Next → Country. */
+/** "Happy Birthday!" (signup, after Birthday Next): the kit's shared greeting body (circle, cake, supplied date).
+ *  The onboarding shell and Back/Next stay host-owned: Back → picker, Next → Country. */
 function birthdayHello(ctx) {
-  const { kit, nav, params } = ctx;
-  // Kit profile sizes (MOBILE / DESKTOP / VR) and the live centre bounds (kit f831c226).
-  const body = BODY, c = CENTRE, inner = c.w - 48;
+  const { nav, params } = ctx;
   const ageParams = params.ageParams ?? {};
-  const date = Number.isInteger(ageParams.m) ? `${MONTHS[ageParams.m]} ${ageParams.d}, ${ageParams.y}` : '';
-  const panel = onboardingPanel(kit, 'ob-panel', null, {});
-  // Large type: one step above the profile's H1, never below it.
-  const size = fitSize('Happy Birthday!', inner - 24, { sizes: [Math.round(H1 * 1.3), Math.round(H1 * 1.15), H1] });
-  const badgeW = Math.min(Math.round(H1 * 5.8), c.h * 0.48), textH = size + body + 60;
-  const gap = Math.max(16, (c.h - 48 - badgeW - textH) / 3), badgeY = c.top + 24 + gap + badgeW / 2;
-  const badge = kit.add({ kind: 'plate', noMat: true, name: 'birthday-cake', x: 800, y: badgeY, w: badgeW, h: badgeW, depth: 1.72, draw: (g, W, H) => {
-    const line = strokeWidth(W * 0.019);
-    g.beginPath(); g.arc(W / 2, H / 2, W / 2 - line, 0, Math.PI * 2); g.fillStyle = palette.selectedFill; g.fill();
-    g.lineWidth = line; g.strokeStyle = palette.highlight; g.stroke();
-    drawCake(g, W / 2, H / 2 + W * 0.07, W * 0.29);
-  } });
-  const words = kit.add({ kind: 'plate', noMat: true, name: 'birthday-hello-text', x: 800, y: badgeY + badgeW / 2 + gap + textH / 2, w: inner, h: textH, depth: 1.72, draw: (g, W) => {
-    T(g, 'Happy Birthday!', W / 2, 18 + size * 0.86, { size, align: 'center', color: palette.text, max: W - 24 });
-    if (date) T(g, date, W / 2, 18 + size + 18 + body * 0.86, { size: body, weight: 400, align: 'center', color: palette.mutedText, max: W - 24 });
-  } });
-  return [panel, badge, words, ...buildOnboardingNav(ctx, { step: 'birthday', canNext: true,
-    onBack: () => nav.back(), onNext: () => nav.go('country', birthdayCountry(ageParams)) }).parts];
+  const dateLabel = Number.isInteger(ageParams.m) ? `${MONTHS[ageParams.m]} ${ageParams.d}, ${ageParams.y}` : null;
+  return [...mountScreen(ctx, createBirthdayHelloScreen, { model: { dateLabel }, actions: {} }).parts,
+    ...buildOnboardingNav(ctx, { step: 'birthday', canNext: true, onBack: () => nav.back(), onNext: () => nav.go('country', birthdayCountry(ageParams)) }).parts];
 }
 /** Under-13 signup stop, inside the onboarding centre panel (no step tracker: signup ended). */
 function under13Notice(ctx) {
@@ -576,56 +546,28 @@ function under13Notice(ctx) {
   // Rule 13 (Derrick Dec 7): the step's confirm is the bottom-nav Next, not a centre-panel button.
   return [panel, ...ceremonyNav(ctx, { step: null, label: 'Continue as guest', onNext: leave, onBack: () => nav.back() }).parts];
 }
-/** Birthday pickers in a 760/600 centre panel (onboarding or page). No confirm step (Derrick Dec 7):
- * Signup: onboardingPanel + Back/Next bar; Next shows Happy Birthday. Account edit: a page() panel named
- * 'heading' (e2e reads its title) under the shared Home v2 bars; Save commits and returns to Account. */
+/** Birthday picker: the kit's shared Birthday body (Month / Year ±1 ±10 / Day). This host owns the date draft
+ *  (nav.params m/d/y), month names, wrap-around and day clamping, and every outcome. No confirm step (Derrick Dec 7):
+ *  Signup: the onboarding shell's Back/Next (Next shows Happy Birthday). Account edit: the body's Save commits and
+ *  returns to Account under the shared Home v2 bars (retained reviews also get its standalone Back). */
 function birthdayPicker(ctx, { edit = false } = {}) {
-  const { kit, nav, params, menu } = ctx;
-  const { narrow, inner, top } = centre(menu);
-  const title = "When's your birthday?";
-  // The edit page spans the live centre the pickers use (VR centre is wider than 760; ±10 and Save sat outside it).
-  const parts = [edit ? page(ctx, 'heading', { title, w: CENTRE.w }) : onboardingPanel(kit, 'ob-panel', null, { title })];
-  // Month / Year / Day: equal 260px values with TARGET_MIN chevrons TARGET_GAP outside them.
-  // Wide: ±10 years sit outside the Year chevrons on the same row. Narrow (600) has no room for
-  // that, so ±10 get their own row under Year (still left/right of the Year chevrons).
-  const VALUE_W = 260, CHEV = VALUE_W / 2 + TARGET_GAP + TARGET_MIN / 2;
-  // Account edit sits in a page() panel whose content starts below its own title; signup uses the centre panel.
-  const base = edit ? Math.max(top, (parts[0].page?.contentTop ?? top + 94) - 94) : top;
-  const limit = (edit ? parts[0].page.contentBottom : CENTRE.bottom - 24) - TARGET_MIN / 2;
-  const pitch = Math.max(TARGET_MIN + TARGET_GAP, Math.min(100, (limit - base - 120) / 4.68));
-  const ROWS = narrow ? { month: base + 120, year: base + 120 + pitch, ten: base + 120 + pitch * 2, day: base + 120 + pitch * 3, actions: Math.min(base + 588, limit) }
-    : { month: base + 132, year: base + 232, ten: base + 232, day: base + 332, actions: Math.min(base + 547, limit) };
-  const TEN_W = narrow ? 150 : inner / 2 - CHEV - TARGET_MIN / 2 - TARGET_GAP - 4;
-  const TEN = narrow ? inner / 2 - TEN_W / 2 : CHEV + TARGET_MIN / 2 + TARGET_GAP + TEN_W / 2;
-  const value = (name, text) => kit.add({ kind: 'plate', noMat: true, name, x: 800, y: ROWS[name], w: VALUE_W, h: TARGET_MIN, depth: 1.7,
-    draw: (g, W, H) => { rr(g, 0, 0, W, H, 16); g.fillStyle = palette.rowFill; g.fill(); T(g, text(), W / 2, H / 2 + 13, { size: BODY, align: 'center', color: palette.text, max: W - 24 }); } });
-  const month = value('month', () => MONTHS[params.m]), year = value('year', () => String(params.y)), day = value('day', () => String(params.d));
-  const adjustDay = () => { const before = params.d; clampDay(params); if (before !== params.d) day.redraw(); };
-  const setM = (d) => () => { params.m = (params.m + d + 12) % 12; month.redraw(); adjustDay(); };
-  const setY = (d) => () => { params.y += d; year.redraw(); adjustDay(); };
-  const setD = (d) => () => { params.d = (params.d - 1 + d + daysInMonth(params.m, params.y)) % daysInMonth(params.m, params.y) + 1; day.redraw(); };
-  const chev = (name, row, dir, fn) => homeV2Chevron({ kit, menu }, name, dir === 'left' ? 800 - CHEV : 800 + CHEV, ROWS[row], dir, false, fn);
-  const ten = (name, dir, label, fn) => {
-    const size = fitSize(label, TEN_W - 16, { sizes: [BODY, TEXT_MIN] });
-    const it = kit.add({ kind: 'plate', noMat: true, name, x: 800 + dir * TEN, y: ROWS.ten, w: TEN_W, h: TARGET_MIN, depth: 1.69,
-      draw: (g, W, H, item) => { rr(g, 0, 0, W, H, 16); g.fillStyle = palette.rowFill; g.fill();
-        T(g, label, W / 2, H / 2 + size * 0.36, { size, align: 'center', color: item.disabled ? palette.disabled : palette.text, max: W - 16 }); },
-      onSelect: () => { if (!it.disabled) fn(); } });
-    return it;
-  };
-  parts.push(chev('month-prev', 'month', 'left', setM(-1)), month, chev('month-next', 'month', 'right', setM(1)),
-    ten('year-dec', -1, '−10', setY(-10)), chev('year-prev', 'year', 'left', setY(-1)), year,
-    chev('year-next', 'year', 'right', setY(1)), ten('year-inc', 1, '+10', setY(10)),
-    chev('day-prev', 'day', 'left', setD(-1)), day, chev('day-next', 'day', 'right', setD(1)));
-  const half = (inner - TARGET_GAP) / 2;
-  // Account edit: Save commits straight away (no inline confirmation, Derrick Dec 7).
-  // Centred under the centred pickers (critic r1 230: a right-half Save read off-balance).
-  if (edit) parts.push(obBtn(kit, 'age-save', 800, ROWS.actions, half, 'Save', () => commitBirthday(nav, params), { primary: true }));
-  if (edit) return withBack(ctx, parts);
+  const { nav, params } = ctx;
+  const known = (label) => ({ label, ready: true, previousDisabled: false, nextDisabled: false });
+  const model = () => ({ mode: edit ? 'edit' : 'signup', month: known(MONTHS[params.m]), day: known(String(params.d)),
+    year: { ...known(String(params.y)), decreaseTenDisabled: false, increaseTenDisabled: false },
+    disabled: false, saveDisabled: false, showBack: edit && !ctx.sharedBars, backDisabled: false });
+  const step = (fn) => (delta) => { fn(delta); clampDay(params); screen.update(model()); };
+  const screen = mountScreen(ctx, createBirthdayScreen, { model: model(), actions: {
+    adjustMonth: step(d => { params.m = (params.m + d + 12) % 12; }),
+    adjustYear: step(d => { params.y += d; }),
+    adjustDay: step(d => { const n = daysInMonth(params.m, params.y); params.d = (params.d - 1 + d + n) % n + 1; }),
+    editSave: () => commitBirthday(nav, params),
+    back: () => nav.back(),
+  } });
+  if (edit) return screen.parts;
   // A date is always set, so Next is always enabled; it shows Happy Birthday, then Country.
-  parts.push(...buildOnboardingNav(ctx, { step: 'birthday', canNext: true, onBack: () => nav.back(),
-    onNext: () => commitBirthday(nav, params) }).parts);
-  return parts;
+  return [...screen.parts, ...buildOnboardingNav(ctx, { step: 'birthday', canNext: true, onBack: () => nav.back(),
+    onNext: () => commitBirthday(nav, params) }).parts];
 }
 function age(ctx) {
   const { kit, nav, params } = ctx;
@@ -641,67 +583,47 @@ function age(ctx) {
 // demonstration only, not production moderation; Speak and Quest typing also use canned values.
 const SUGGEST = ['tidal_fox', 'glass_kite', 'sunny_wave', 'blue_otter_7'];
 const REFUSED = "That handle isn't allowed; please choose another";
-// Text entry (flat): the kit's shared entry in name mode (ctx.textEntry.requestName), a hidden DOM input focused by
-// tapping the drawn field, like Search and Country. VR: Keyboard (Quest system keyboard) and Speak.
-let handleTyping = null;
-function stopHandleTyping() { handleTyping?.(); handleTyping = null; }
+// The body is the kit's shared Handle presenter (@aerobeat/web-ui/screens createHandleScreen). This host owns the
+// draft name (params.name), validation, the mock refusal, the canned Speak/Quest-keyboard values, the kit text entry
+// (ctx.textEntry name mode, flat) and the ceremony shell with its bottom-nav "Save handle".
 function handle(ctx) {
   const { kit, nav, params, menu, textEntry } = ctx;
-  const vr = menu.xr.active || params.vr;
-  stopHandleTyping();
+  const vr = Boolean(menu.xr.active || params.vr);
   params.name ??= '';
   const valid = () => /^[A-Za-z0-9_]{3,16}$/.test(params.name);
-  const { top, inner, half } = centre(menu);
-  const panel = onboardingPanel(kit, 'ob-panel', null, { title: 'Pick a handle', subtitle: 'Friends see you as name#4821. 3–16 letters, digits or _.' });
-  const FH = TARGET_MIN + 5, sugPitch = TARGET_MIN + TARGET_GAP, bottomY = CENTRE.bottom - 24 - TARGET_MIN / 2;
-  // Old offsets (field 205, status 272, suggestions 347, actions 547) when the band is tall enough; else a compact flow.
-  const roomy = top + 547 <= bottomY && top + 347 + sugPitch + TARGET_MIN / 2 + TARGET_GAP <= top + 547 - TARGET_MIN / 2;
-  const fieldY = roomy ? top + 205 : top + 130 + FH / 2, statusY = roomy ? top + 272 : fieldY + FH / 2 + 24;
-  const sugY = roomy ? top + 347 : statusY + 20 + TARGET_GAP + TARGET_MIN / 2;
-  const actionsY = roomy ? top + 547 : Math.min(bottomY, sugY + sugPitch + TARGET_MIN + TARGET_GAP);
-  const field = kit.add({ kind: 'plate', noMat: true, x: 800, y: fieldY, w: inner, h: FH, depth: 1.7, name: 'handle-field', draw: (g, W, H) => {
-    rr(g, 1, 1, W - 2, H - 2, 16); g.fillStyle = palette.rowFill; g.fill();
-    g.strokeStyle = handleTyping ? palette.highlight : palette.mutedText; g.lineWidth = strokeWidth(2); g.stroke();
-    const tw = T(g, '#4821', W - 24, H / 2 + 11, { size: LABEL_SM, weight: 400, align: 'right', color: palette.mutedText, max: 100 });
-    const nw = T(g, params.name || (vr ? 'Type, speak or pick one' : 'Tap to type, or pick one'), 24, H / 2 + 13,
-      { size: params.name ? BODY : TEXT_MIN, weight: params.name ? 700 : 400, color: params.name ? palette.text : palette.mutedText, max: W - 72 - tw });
-    if (handleTyping) { g.fillStyle = palette.highlight; g.fillRect(24 + (params.name ? nw : 0) + 3, H / 2 - 16, 3, 32); }
-  }, onSelect: vr ? undefined : () => {
-    stopHandleTyping();
-    const end = () => { handleTyping = null; if (field.alive && !field.removing) field.redraw(); };
-    // Kit name mode: literal '_' is kept (VR key and desktop typing); spaces still map to '_'.
-    handleTyping = textEntry.requestName({ value: params.name, label: 'Handle', maxLength: 16,
-      onChange: (value) => { if (field.alive && !field.removing) setName(value.replace(/\s+/g, '_')); }, onSubmit: end, onCancel: end });
-    field.redraw();
+  let typing = false, ob = null;
+  const model = () => ({ name: params.name, suffix: '#4821', subtitle: 'Friends see you as name#4821. 3–16 letters, digits or _.',
+    placeholder: vr ? 'Type, speak or pick one' : 'Tap to type, or pick one', typing,
+    // Birthday is collected later, so do not infer a new athlete's age from the previous account.
+    status: params.err ? { label: params.err, tone: 'error' } : params.heard ? { label: `Heard: “${params.heard}”` } : null,
+    suggestions: SUGGEST.map(id => ({ id, label: id })), demoVR: Boolean(params.vr),
+    capabilities: { textEntry: true, keyboard: true, speech: true } });
+  const publish = () => { if (nav.current === 'handle' && nav.params === params) { screen.update(model()); ob?.setCanNext(valid()); } };
+  function setName(name, { err = null, heard = null } = {}) {
+    params.name = name.slice(0, 16); params.err = err; params.heard = heard; publish();
+  }
+  const screen = mountScreen(ctx, createHandleScreen, { model: model(), actions: {
+    chooseSuggestion: id => setName(id),
+    requestEntry(value, method) {
+      // dictation (canned): the athlete says "glass kite"; spaces become underscores
+      if (method === 'speech') { const heard = 'glass kite'; setName(heard.trim().replace(/\s+/g, '_'), { heard }); return; }
+      if (method === 'keyboard') { setName('tidal_fox'); return; } // Quest system keyboard (canned)
+      const end = () => { typing = false; publish(); };
+      // Kit name mode: literal '_' is kept (VR key and desktop typing); spaces still map to '_'.
+      const cancel = textEntry.requestName({ value, label: 'Handle', maxLength: 16,
+        onChange: next => setName(next.replace(/\s+/g, '_')), onSubmit: end, onCancel: end });
+      typing = true; publish();
+      return () => { typing = false; cancel?.(); };
+    },
   } });
-  // Birthday is collected later, so do not infer a new athlete's age from the previous account.
-  const statusText = () => params.err ?? (params.heard ? `Heard: “${params.heard}”` : '');
-  const status = kit.add({ kind: 'plate', noMat: true, x: 800, y: statusY, w: inner, h: 40, depth: 1.7, name: 'handle-status', draw: (g, W, H) =>
-    T(g, statusText(), W / 2, H / 2 + 9, { size: TEXT_MIN, weight: params.err ? 700 : 400, align: 'center', color: params.err ? '#B3261E' : palette.text, max: W - 24 }) });
-  status.hidden = !statusText();
   // Rule 13 (Derrick Dec 7): "Save handle" is the bottom-nav Next; ob.setCanNext tracks a valid name.
   const saveHandle = () => {
     if (/bad|rude/i.test(params.name)) setName(params.name, { err: REFUSED });
-    else { stopHandleTyping(); state.handle = params.name + '#4821'; state.chrome.rebuild(); nav.go('avatar', { from: params.from, fromParams: params.fromParams }); }
+    else { state.handle = params.name + '#4821'; state.chrome.rebuild(); nav.go('avatar', { from: params.from, fromParams: params.fromParams }); }
   };
-  let ob = null;
-  function setName(name, { err = null, heard = null } = {}) {
-    params.name = name.slice(0, 16); params.err = err; params.heard = heard;
-    field.redraw(); status.redraw(); status.hidden = !statusText();
-    ob?.setCanNext(valid());
-  }
-  const parts = [panel, field, status];
-  // Suggestions: a 2×2 grid of TARGET_MIN buttons, TARGET_GAP apart.
-  SUGGEST.forEach((s, i) => parts.push(obBtn(kit, 'suggest-' + i, 800 + (i % 2 ? 1 : -1) * (half + TARGET_GAP) / 2, sugY + Math.floor(i / 2) * sugPitch, half, s, () => setName(s))));
-  // dictation (canned): the athlete says "glass kite"; spaces become underscores
-  const speak = (x, w) => obBtn(kit, 'handle-mic', x, actionsY, w, 'Speak', () => { const heard = 'glass kite'; setName(heard.trim().replace(/\s+/g, '_'), { heard }); }, { icon: 'mic' });
-  const left = 800 - inner / 2;
-  if (vr) parts.push(obBtn(kit, 'handle-system-keyboard', left + half / 2, actionsY, half, 'Keyboard', () => setName('tidal_fox')), speak(800 + inner / 2 - half / 2, half));
-  else parts.push(speak(800, half));
   mockPill(kit, 1250, 860, 'Handle refused', () => setName('rude_word', { err: REFUSED }));
-  ob = ceremonyNav(ctx, { step: 'handle', canNext: valid(), label: 'Save handle', onNext: saveHandle, onBack: () => { stopHandleTyping(); nav.back(); } });
-  parts.push(...ob.parts);
-  return parts;
+  ob = ceremonyNav(ctx, { step: 'handle', canNext: valid(), label: 'Save handle', onNext: saveHandle, onBack: () => nav.back() });
+  return [...screen.parts, ...ob.parts];
 }
 
 // New account, step 2: premade placeholder art only. No photo, upload, or generated-image path.
@@ -834,159 +756,69 @@ const YOUR_ACTIVITY = [
   ...FEED.filter((f) => f.who === 'you'),
   { who: 'you', what: 'finished Cloud Steps · 19 min', when: 'earlier', reactions: {}, reactedBy: [] },
 ];
-const reactionLine = (f) => Object.entries(f.reactions).map(([e, n]) => `${e} ${n}`).join('  ');
-/** Activity row text: who and when on top, what and reactions below (wrapped, TEXT_MIN+). */
-function activityLines(f) {
-  const react = f.who === 'you' ? [reactionLine(f), (f.reactedBy ?? []).join(', ')].filter(Boolean).join(' · ') || 'No reactions yet' : reactionLine(f);
-  return [{ text: `${f.who === 'you' ? 'You' : f.who} · ${f.when}`, size: BODY, weight: 700 }, { text: f.what, size: TEXT_MIN },
-    ...(react ? [{ text: react, size: TEXT_MIN, color: 'mutedText' }] : [])];
+/** Review-local reactions you sent (activity index → reaction index); counts include yours. No service is called. */
+const sentReactions = new Set();
+/** The friend-code QR as already-decoded artwork (canvas) for the shared presenter. */
+let qrImage = null;
+function friendQr() {
+  if (qrImage) return qrImage;
+  qrImage = document.createElement('canvas'); qrImage.width = qrImage.height = 240;
+  qr(qrImage.getContext('2d'), 'https://aerobeat-workouts.com/f/K7QM2P', 0, 0, 240);
+  return qrImage;
 }
-const activityItem = (ctx, f, name) => textItem(ctx, name, activityLines(f), { fill: true });
-/** A text row on rowFill with buttons on its right (one list item; the group scrolls together). */
-function rowWithButtons(ctx, name, lines, specs, { btnW = 170 } = {}) {
-  const n = specs.length, bw = (w) => Math.min(btnW, (w * 0.6 - TARGET_GAP * n) / n);
-  // Too narrow for buttons beside the text (phones): they take their own row under it.
-  const stacked = (w) => bw(w) < 140;
-  const textW = (w) => stacked(w) ? w : w - n * (bw(w) + TARGET_GAP);
-  const textH = (w) => Math.max(TARGET_MIN, layoutLines(lines, textW(w) - PAD * 2, 18).h);
-  return { h: (w) => textH(w) + (stacked(w) ? TARGET_GAP + TARGET_MIN : 0),
-    make: (x, y, w, h) => {
-      const tw = textW(w), left = x - w / 2, th = textH(w);
-      if (stacked(w)) {
-        const b = (w - TARGET_GAP * (n - 1)) / n, by = y - h / 2 + th + TARGET_GAP + TARGET_MIN / 2;
-        return [textPlate(ctx, name, x, y - h / 2, w, lines, { fill: true }),
-          ...specs.map(([key, label, fn, opts], i) => pageButton(ctx, key, label, left + b / 2 + i * (b + TARGET_GAP), by, b, fn, opts))];
-      }
-      const b = bw(w);
-      return [textPlate(ctx, name, left + tw / 2, y - h / 2, tw, lines, { fill: true }),
-        ...specs.map(([key, label, fn, opts], i) => pageButton(ctx, key, label, left + tw + TARGET_GAP + b / 2 + i * (b + TARGET_GAP), y, b, fn, opts))];
-    } };
-}
+/** Friends: the kit's shared Friends presenter. This host supplies the fake feed/friends/requests and handles each
+ *  named intent (section routes, reactions, keypad entry, confirmations) with review-local state. */
 function friends(ctx) {
-  const { nav, menu, params } = ctx, narrow = isNarrow(menu);
+  const { nav, params } = ctx;
   const sec = params.sec ?? 'activity';
-  if (!signedIn()) {
-    const p = page(ctx, 'friends-panel', { title: 'Friends', subtitle: 'Sign in to add friends.', w: pageWidth(menu, PAGE.card) });
-    return withBack(ctx, [p, pageButton(ctx, 'friends-signin', 'Sign in', 800, p.page.contentTop + 24 + TARGET_MIN / 2, Math.min(p.page.inner, 420), () => nav.go('signin', { from: 'friends' }), { primary: true })]);
-  }
-  const p = page(ctx, 'friends-panel', { title: 'Friends' });
-  const { left, inner, contentTop, contentBottom } = p.page;
-  const parts = [p], store = storeFor('friends', params);
-  // Sections: one row of kit buttons under the title (selected = highlight outline). Phones: the
-  // selected section between previous / next chevrons.
-  const tab = (id, text, x, y, w) => button(ctx.kit, 'friends-' + id, x, y, w, TARGET_MIN, text, () => nav.go('friends', { sec: id }), id === sec, false,
-    { labelSize: fitSize(text, w - 24, { sizes: [BODY, LABEL_SM, TEXT_MIN] }) });
-  const ty = contentTop + TARGET_MIN / 2;
-  if (narrow) {
-    const i = SECTIONS.findIndex(([id]) => id === sec);
-    const prev = SECTIONS[(i + SECTIONS.length - 1) % SECTIONS.length][0], next = SECTIONS[(i + 1) % SECTIONS.length][0];
-    parts.push(homeV2Chevron(ctx, 'friends-sec-prev', left + TARGET_MIN / 2, ty, 'left', false, () => nav.go('friends', { sec: prev })),
-      tab(sec, SECTIONS[i][1], 800, ty, inner - 2 * (TARGET_MIN + TARGET_GAP)),
-      homeV2Chevron(ctx, 'friends-sec-next', left + inner - TARGET_MIN / 2, ty, 'right', false, () => nav.go('friends', { sec: next })));
-  } else {
-    const n = SECTIONS.length, tw = (inner - TARGET_GAP * (n - 1)) / n;
-    SECTIONS.forEach(([id, text], i) => parts.push(tab(id, text, left + tw / 2 + i * (tw + TARGET_GAP), ty, tw)));
-  }
-  const bodyTop = contentTop + TARGET_MIN + TARGET_GAP;
-  const list = (id, items) => groupList(ctx, { id, owner: p, x: 800, top: bodyTop, w: inner, h: contentBottom - bodyTop, items, store });
-  if (sec === 'activity') {
-    const items = [textItem(ctx, 'activity-summary', [{ text: `You and your friends moved ${state.weekMinutes + FRIENDS.reduce((a, f) => a + f.minutes, 0)} minutes this week`, size: BODY, weight: 700 }])];
-    newestFirst(FEED).forEach((f, i) => {
-      if (f.who === 'you') { items.push(activityItem(ctx, f, 'activity-' + i)); return; }
-      // A friend's workout with its reaction buttons on the right.
-      // Reactions sit right of the text while TARGET_MIN buttons fit in half the row; otherwise they take their own
-      // row under it (overlap check, Dec 7: at 320 px they ran past the panel edge).
-      const n = REACTIONS.length, rw = (w) => Math.min(90, (w * 0.5 - TARGET_GAP * n) / n), side = (w) => rw(w) >= TARGET_MIN;
-      const textW = (w) => side(w) ? w - n * (rw(w) + TARGET_GAP) : w;
-      const lines = activityLines(f), textH = (w) => Math.max(TARGET_MIN, layoutLines(lines, textW(w) - PAD * 2, 18).h);
-      items.push({ h: (w) => textH(w) + (side(w) ? 0 : TARGET_GAP + TARGET_MIN), make: (x, y, w, h) => {
-        const tw = textW(w), l = x - w / 2, b = Math.max(TARGET_MIN, rw(w)), th = textH(w);
-        const rx = side(w) ? l + tw + TARGET_GAP : l, ry = side(w) ? y : y - h / 2 + th + TARGET_GAP + TARGET_MIN / 2;
-        return [textPlate(ctx, 'activity-' + i, l + tw / 2, y - h / 2, tw, lines, { fill: true }),
-          ...REACTIONS.map((e, k) => card(ctx, `react-${i}-${k}`, rx + b / 2 + k * (b + TARGET_GAP), ry, b, TARGET_MIN, (g, W, H) => {
-            g.save(); g.font = `400 34px ${FONT}`; g.textAlign = 'center'; g.fillStyle = palette.text; g.fillText(e, W / 2, H / 2 + 12); g.restore(); // opaque ink: the row's 25% fill alpha made the emoji faint (critic r1 227)
-          }, { onSelect: () => {} }))];
-      } });
-    });
-    parts.push(...list('activity-list', items));
-  } else if (sec === 'you') {
-    const days = [1, 1, 0, 1, 1, 1, 1];          // the last 7 days, today last
-    const streaks = cardItem(ctx, 'you-streaks', 260, (g, W) => {
-      tx(g, `${state.streak}-day streak`, PAD, 52, { size: BODY, max: W / 2 - PAD * 1.5 });
-      tx(g, `${state.weekStreak ?? 3}-week streak`, W / 2, 52, { size: BODY, max: W / 2 - PAD });
-      tx(g, `${state.weekMinutes} minutes this week`, PAD, 92, { weight: 400, max: W - PAD * 2 });
-      g.fillStyle = palette.divider; g.fillRect(PAD, 112, W - PAD * 2, 2);
-      tx(g, 'Last 7 days', PAD, 150, { weight: 400, color: 'mutedText', max: W - PAD * 2 });
-      const step = Math.min(70, (W - PAD * 2) / 7);
-      days.forEach((on, k) => {
-        const cx = PAD + step / 2 + k * step;
-        g.beginPath(); g.arc(cx, 194, 22, 0, 7); g.fillStyle = on ? palette.cta : palette.cardFill; g.fill();
-        if (on) glyph(g, 'check', cx, 194, 11, palette.ctaText);
-      });
-      tx(g, 'today', PAD + step * 6.5, 246, { weight: 400, color: 'mutedText', align: 'center', max: step + 20 });
-    });
-    parts.push(...list('you-list', [streaks, ...YOUR_ACTIVITY.map((f, i) => activityItem(ctx, f, 'you-activity-' + i))]));
-  } else if (sec === 'code') {
-    const codeCard = { h: (w) => qrLayout(w, codeLines, { maxQr: 220 }).h, make: (x, y, w, h) => {
-      const L = qrLayout(w, codeLines, { maxQr: 220 });
-      return card(ctx, 'friends-code-card', x, y, w, h, (g, W) => drawQrCard(g, W, L, 'https://aerobeat-workouts.com/f/K7QM2P'));
-    } };
-    parts.push(...list('code-list', [codeCard,
-      buttonRow(ctx, [['friends-invite', 'Invite', () => nav.go('invite'), { primary: true }], ['friends-new-code', 'New code', () => {}]], 320)]));
-  } else if (sec === 'add') {
-    params.code ??= '';
-    // the VR keypad: 31 characters (no 0/O, 1/I/L), six keys at a time, pages
-    const SET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', kp = params.kp ?? 0, keys = SET.slice(kp * 6, kp * 6 + 6);
-    let send = null, codeField = null;
-    const typed = () => { codeField.redraw(); const full = params.code.length === 6; disableTarget(menu, send, !full); send.redraw(); };
-    const field = cardItem(ctx, 'friend-code-field', 160, (g, W) => {
-      tx(g, 'Enter a friend code', PAD, 40, { color: 'mutedText', max: W - PAD * 2 });
-      const bw = Math.min(76, (W - PAD * 2 - 30 - 5 * 10) / 6);
-      for (let k = 0; k < 6; k++) {
-        const bx = PAD + k * (bw + 10) + (k > 3 ? 30 : 0);
-        rr(g, bx, 60, bw, 80, 12); g.fillStyle = palette.cardFill; g.fill(); g.lineWidth = strokeWidth(2); g.strokeStyle = palette.mutedText; g.stroke();
-        if (params.code[k]) tx(g, params.code[k], bx + bw / 2, 116, { size: BODY, align: 'center', max: bw - 8 });
-      }
-      tx(g, '-', PAD + 4 * (bw + 10) + 5, 112, { size: LABEL_SM, max: 20 });
-    });
-    // Six keys on one row, or two rows of three when a key would be narrower than TARGET_MIN.
-    const perRow = (w) => (w - TARGET_GAP * 5) / 6 >= TARGET_MIN ? 6 : 3;
-    const keyRow = { h: (w) => perRow(w) === 6 ? TARGET_MIN : TARGET_MIN * 2 + TARGET_GAP, make: (x, y, w, h) => {
-      const n = perRow(w), kw = Math.min(110, (w - TARGET_GAP * (n - 1)) / n), x0 = x - (n * kw + (n - 1) * TARGET_GAP) / 2 + kw / 2;
-      return [...keys].map((ch, i) => pageButton(ctx, 'kp-' + ch, ch, x0 + (i % n) * (kw + TARGET_GAP), y - h / 2 + TARGET_MIN / 2 + Math.floor(i / n) * (TARGET_MIN + TARGET_GAP), kw,
-        () => { if (params.code.length < 6) { params.code += ch; typed(); } }));
-    } };
-    const controls = { h: () => TARGET_MIN, make: (x, y, w) => {
-      const bw = (w - TARGET_GAP * 2) / 3, x0 = x - w / 2 + bw / 2;
-      send = pageButton(ctx, 'kp-send', 'Send request', x0 + 2 * (bw + TARGET_GAP), y, bw, () => {}, { primary: true, disabled: params.code.length < 6 });
-      send.keepDisabled = () => params.code.length < 6;
-      return [pageButton(ctx, 'kp-page', `Keys ${kp + 1}/6 ›`, x0, y, bw, () => nav.go('friends', { sec, code: params.code, kp: (kp + 1) % 6 })),
-        pageButton(ctx, 'kp-back', '⌫ Delete', x0 + bw + TARGET_GAP, y, bw, () => { params.code = params.code.slice(0, -1); typed(); }), send];
-    } };
-    const items = [{ h: field.h, make: (...a) => (codeField = field.make(...a)) }, keyRow, controls];
-    if (state.age === 'adult') items.push(buttonItem(ctx, 'friends-find-handle', 'Find by handle', () => {}, {}, 420));
-    parts.push(...list('add-list', items));
-  } else if (sec === 'requests') {
-    parts.push(...list('requests-list', REQUESTS.map((r, i) => rowWithButtons(ctx, 'req-' + i, [{ text: `${r.handle} wants to be friends`, size: BODY, weight: 700 }],
-      [['req-accept-' + i, 'Accept', () => {}, { primary: true }], ['req-decline-' + i, 'Decline', () => {}]]))));
-  } else if (sec === 'list') {
-    const toList = () => nav.go('friends', { sec: 'list' });
-    parts.push(...list('friends-list', FRIENDS.map((f, i) => rowWithButtons(ctx, 'friend-' + i, [{ text: f.handle, size: BODY, weight: 700 }, { text: `played ${f.last}`, size: TEXT_MIN, color: 'mutedText' }],
-      ['Remove', 'Block', 'Report'].map((l) => [`friend-${l.toLowerCase()}-${i}`, l, () => l === 'Report' ? nav.go('safety-report', { handle: f.handle })
-        : l === 'Block' ? nav.go('safety-confirm', { handle: f.handle, action: 'block' })
-        : nav.go('confirm', { title: `${l} ${f.handle}?`, body: 'You stop seeing each other’s workouts.', yes: l,
-          onYes: toList, onNo: toList, backTo: ['friends', { sec: 'list' }] })]), { btnW: 160 }))));
-  } else if (sec === 'referrals') {
-    parts.push(...list('referrals-list', [textItem(ctx, 'friends-referrals', [{ text: 'You have a free month waiting', size: BODY, weight: 700, color: 'highlight' },
-      { text: 'pax#3307 joined with your code. Invite more: each friend who joins gets 30 days of Premium.', size: TEXT_MIN }], { fill: true })]));
-  }
-  return withBack(ctx, parts);
+  params.code ??= '';
+  const feed = newestFirst(FEED);
+  const activity = (f, id) => ({ id, who: f.who, what: f.what, when: f.when, isYou: f.who === 'you', reactedBy: f.reactedBy ?? [],
+    reactions: f.who === 'you' ? Object.entries(f.reactions).map(([emoji, count], k) => ({ id: String(k), emoji, count, selected: false, disabled: true }))
+      : REACTIONS.map((emoji, k) => {
+        const mine = sentReactions.has(`${id}:${k}`), base = f.reactions[emoji] ?? 0;
+        return { id: String(k), emoji, count: base + (mine ? 1 : 0), selected: mine, disabled: false };
+      }) });
+  const model = () => ({
+    signedIn: signedIn(), section: sec, sections: SECTIONS.map(([id, label]) => ({ id, label })), disabled: false, restriction: null, message: null,
+    signInDisabled: false, showBack: !ctx.sharedBars, backDisabled: false,
+    summary: `You and your friends moved ${state.weekMinutes + FRIENDS.reduce((a, f) => a + f.minutes, 0)} minutes this week`,
+    activity: feed.map((f, i) => activity(f, String(i))),
+    yourActivity: YOUR_ACTIVITY.map((f, i) => activity(f, String(i))),
+    progress: { dayStreak: state.streak ?? null, weekStreak: state.weekStreak ?? 3, weekMinutes: state.weekMinutes ?? null, days: [true, true, false, true, true, true, true] },
+    code: { value: 'K7QM-2P', qr: friendQr(), disabled: false },
+    add: { value: params.code, disabled: false, sendDisabled: params.code.length < 6, findHandleVisible: state.age === 'adult' },
+    requests: REQUESTS.map((r, i) => ({ id: String(i), text: `${r.handle} wants to be friends`, disabled: false })),
+    friends: FRIENDS.map((f, i) => ({ id: String(i), handle: f.handle, last: f.last, disabled: false })),
+    referral: { title: 'You have a free month waiting', body: 'pax#3307 joined with your code. Invite more: each friend who joins gets 30 days of Premium.' },
+  });
+  const toList = () => nav.go('friends', { sec: 'list' });
+  const handleOf = id => FRIENDS[Number(id)]?.handle;
+  const screen = mountScreen(ctx, createFriendsScreen, { model: model(), actions: {
+    guestSignIn: () => nav.go('signin', { from: 'friends' }),
+    selectSection: id => nav.go('friends', { sec: id }),
+    // A reaction toggles your own kudos on that workout and republishes its count (review-local, no optimistic UI).
+    react(activityId, reactionId) {
+      const key = `${activityId}:${reactionId}`;
+      if (!sentReactions.delete(key)) sentReactions.add(key);
+      screen.update(model());
+    },
+    invite: () => nav.go('invite'),
+    newCode: () => {},
+    enterCodeKey(key) { if (params.code.length < 6) { params.code += key; screen.update(model()); } },
+    deleteCodeKey() { params.code = params.code.slice(0, -1); screen.update(model()); },
+    sendRequest: () => {},
+    findByHandle: () => {},
+    acceptRequest: () => {},
+    declineRequest: () => {},
+    removeFriend: id => nav.go('confirm', { title: `Remove ${handleOf(id)}?`, body: 'You stop seeing each other’s workouts.', yes: 'Remove',
+      onYes: toList, onNo: toList, backTo: ['friends', { sec: 'list' }] }),
+    blockFriend: id => nav.go('safety-confirm', { handle: handleOf(id), action: 'block' }),
+    reportFriend: id => nav.go('safety-report', { handle: handleOf(id) }),
+    back: () => nav.back(),
+  } });
+  return screen.parts;
 }
-let codeLines;
-onTokens(() => {
-  codeLines = [{ text: 'Your friend code', size: TEXT_MIN, color: 'mutedText' }, { text: 'K7QM-2P', size: Math.round(H1 * 1.15), weight: 700 },
-    { text: 'Share it, or let a friend scan the QR.', size: TEXT_MIN, color: 'mutedText' }];
-});
 function report(ctx) {
   const { nav, menu, params } = ctx;
   const done = () => nav.go('friends', { sec: 'list' });

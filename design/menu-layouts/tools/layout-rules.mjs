@@ -116,7 +116,10 @@ export function scrollLists(page) {
     const out = [];
     for (const [id, rows] of lists) {
       const v = rows[0].scrollViewports[0];
-      const arrows = live.filter(i => i.scrollList === id && !i.scrollViewports && /-(up|down|prev|next)$/.test(i.key ?? ''));
+      // The shared Search screen names its lists ('filters'/'results'/'songs') without tagging their chevrons:
+      // associate those by the list's chevron key prefix.
+      const named = { filters: 'search-filter', results: 'search-results', songs: 'search-songs' }[id];
+      const arrows = live.filter(i => !i.scrollViewports && /-(up|down|prev|next)$/.test(i.key ?? '') && (i.scrollList === id || (named && i.key.startsWith(`${named}-`))));
       const shownArrows = arrows.filter(a => !a.hidden);
       // Content extent from the rows' current positions (scrolling preserves their spacing).
       const top = Math.min(...rows.map(r => r.y - r.h / 2)), bottom = Math.max(...rows.map(r => r.y + r.h / 2));
@@ -148,7 +151,8 @@ export function chevronsBeneath(page, keyFilter = null) {
     for (const i of live) if (i.scrollViewports && i.scrollList && !i.scrollAbsent) (lists.get(i.scrollList) ?? lists.set(i.scrollList, []).get(i.scrollList)).push(i);
     const out = [];
     for (const [id, rows] of lists) {
-      const arrows = live.filter(i => i.scrollList === id && !i.scrollViewports && /-(up|down)$/.test(i.key ?? '') && !i.hidden);
+      const named = { filters: 'search-filter', results: 'search-results', songs: 'search-songs' }[id];
+      const arrows = live.filter(i => !i.scrollViewports && /-(up|down)$/.test(i.key ?? '') && !i.hidden && (i.scrollList === id || (named && i.key.startsWith(`${named}-`))));
       if (!arrows.length || (only && !arrows.some(a => only.test(a.key)))) continue;
       const v = rows[0].scrollViewports[0], cx = v.x + v.w / 2, bottom = v.y + v.h;
       const [up, down] = ['up', 'down'].map(d => arrows.find(a => a.key.endsWith(`-${d}`)));

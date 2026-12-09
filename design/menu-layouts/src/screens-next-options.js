@@ -16,8 +16,7 @@ export const nextOptionsState = {
   noObstacles: false,
   noBombs: false,
   knees: true,
-  speed: 1,
-  mirror: false,
+  // Mirror and Playback Speed are Playlist preview modifiers (Derrick Dec 9 08:55), stored in state.prefs.modifiers.
   mode: 'flow',
   difficulty: 'auto', // auto | 1..5
   learned: { mode: 'flow', difficulty: 3 },
@@ -30,8 +29,6 @@ export const nextOptionsState = {
       seated: this.seated, oneHanded: this.oneHanded,
       noObstacles: this.noObstacles,
       knees: mode === 'boxing' && this.knees,
-      speed: paid ? this.speed : 1,
-      mirror: paid && this.oneHanded === 'off' && this.mirror,
     };
     // Boxing has no bomb modifier; retain the desired value without applying it.
     if (mode === 'flow') out.noBombs = this.noBombs;
@@ -67,8 +64,9 @@ function options(ctx) {
   demoAction({ kit, name: 'next-options-mock-account', label: paid ? 'Options · Switch to Free Athlete' : 'Options · Switch to Pro Athlete',
     onSelect: () => { state.account = paid ? 'free' : 'premium'; state.chrome?.rebuild(); rerender(); } });
 
+  // One-handed still cannot combine with Mirror, which now lives in the Playlist preview modifiers (no auto switching).
+  const mirrorOn = Boolean(state.prefs.modifiers?.mirror);
   const kneeReason = lock || (e.mode !== 'boxing' ? 'Boxing only' : '');
-  const mirrorReason = lock || (s.oneHanded !== 'off' ? 'Turn One-handed off first' : !paid && !s.mirror ? 'Pro required' : '');
   const workout = [
     { key: 'next-options-mode-info', title: 'Workout mode',
       detail: [!paid && s.mode === 'boxing' ? 'Free uses Flow; saved Boxing preference is retained.' : 'Flow is Free. Boxing is Pro.'],
@@ -81,14 +79,6 @@ function options(ctx) {
         // Reasons sit in the row text: too narrow to fit beneath each digit.
         ...[1, 2, 3, 4, 5].map(level => choice('difficulty-' + level, String(level), () => change(() => { if (isPaid()) s.difficulty = level; }),
           { selected: e.difficulty === level, reason: proReason, showReason: false }))] },
-    { key: 'next-options-speed-info', title: 'Speed · Pro',
-      detail: ['0.75× / 1× / 1.25× · original pitch preserved.', proReason || 'Choose your pace for the next run.'],
-      choices: [0.75, 1, 1.25].map(speed => choice('speed-' + String(speed).replace('.', '-'), `${speed}× · Pro`,
-        () => change(() => { if (isPaid()) s.speed = speed; }), { selected: e.speed === speed, reason: proReason, pro: true })) },
-    { key: 'next-options-mirror-info', title: 'Mirror · Pro',
-      detail: [mirrorReason || (!paid && s.mirror ? 'Free: effectively Off. Select to clear the saved On choice.' : 'Reverses the layout. Cannot combine with One-handed.')],
-      choices: [choice('mirror', `Mirror · ${!paid && s.mirror ? 'Saved On' : e.mirror ? 'On' : 'Off'}`,
-        () => change(() => { if ((isPaid() || s.mirror) && s.oneHanded === 'off') s.mirror = !s.mirror; }), { selected: e.mirror, reason: mirrorReason, pro: true })] },
   ];
   const comfort = [
     { key: 'next-options-seated-info', title: 'Seated & overhead grabs · Free',
@@ -96,10 +86,10 @@ function options(ctx) {
       choices: [choice('seated', `Seated · ${s.seated ? 'On' : 'Off'}`, () => change(() => { s.seated = !s.seated; }), { selected: s.seated, reason: lock }),
         choice('knees', `Overhead grabs · ${e.knees ? 'On' : 'Off'}`, () => change(() => { s.knees = !s.knees; }), { selected: e.knees, reason: kneeReason })] },
     { key: 'next-options-one-handed-info', title: 'One-handed · Free',
-      detail: [s.mirror ? 'Turn saved Mirror off first; no automatic switching.' : 'All hand targets use your selected wrist.'],
+      detail: [mirrorOn ? 'Turn Mirror off in the Playlist preview first; no automatic switching.' : 'All hand targets use your selected wrist.'],
       choices: ['off', 'left', 'right'].map(wrist => choice('one-handed-' + wrist, wrist === 'off' ? 'Off' : `${wrist === 'left' ? 'Left' : 'Right'} wrist`,
-        () => change(() => { if (wrist !== 'off' && s.mirror) return; s.oneHanded = wrist; }),
-        { selected: s.oneHanded === wrist, reason: lock || (wrist !== 'off' && s.mirror ? 'Saved Mirror is on' : '') })) },
+        () => change(() => { if (wrist !== 'off' && mirrorOn) return; s.oneHanded = wrist; }),
+        { selected: s.oneHanded === wrist, reason: lock || (wrist !== 'off' && mirrorOn ? 'Saved Mirror is on' : '') })) },
     { key: 'next-options-obstacles-info', title: 'No Obstacles · Free',
       detail: [e.mode === 'flow' ? 'Removes Flow walls.' : 'Removes Boxing squat / weave obstacles.'],
       choices: [choice('no-obstacles', s.noObstacles ? 'On' : 'Off', () => change(() => { s.noObstacles = !s.noObstacles; }), { selected: s.noObstacles, reason: lock })] },
@@ -110,12 +100,12 @@ function options(ctx) {
         { selected: e.mode === 'flow' && s.noBombs, reason: e.mode !== 'flow' ? 'Flow only · not a Pro lock' : lock })] },
   ];
   const summary = [
-    { key: 'next-options-preferences', title: `This workout: ${e.mode === 'flow' ? 'Flow' : 'Boxing'} · ${e.difficulty === 'auto' ? 'Automatic' : 'Fixed ' + e.difficulty} · ${e.speed}×`,
+    { key: 'next-options-preferences', title: `This workout: ${e.mode === 'flow' ? 'Flow' : 'Boxing'} · ${e.difficulty === 'auto' ? 'Automatic' : 'Fixed ' + e.difficulty}`,
       detail: [`Your usual workout: ${s.learned.mode === 'flow' ? 'Flow' : 'Boxing'} · level ${s.learned.difficulty}.`,
-        `Saved: ${s.mode === 'flow' ? 'Flow' : 'Boxing'} · ${s.difficulty === 'auto' ? 'Automatic' : 'Fixed ' + s.difficulty} · ${s.speed}× · Mirror ${s.mirror ? 'On' : 'Off'}.`,
+        `Saved: ${s.mode === 'flow' ? 'Flow' : 'Boxing'} · ${s.difficulty === 'auto' ? 'Automatic' : 'Fixed ' + s.difficulty}.`,
         { text: s.locked ? 'Stop your workout to change options. Your preferences are kept.' : 'Ready to change. Your preferences are kept after stopping.', color: 'text' }] },
     { key: 'next-options-free-note', title: 'Free Athlete',
-      detail: ['Flow / Automatic / 1× / Mirror off.', 'Misses already let you continue. Upper-body tracking only; no knee tracking.'] },
+      detail: ['Flow / Automatic.', 'Misses already let you continue. Upper-body tracking only; no knee tracking.'] },
   ];
   const tabs = [{ key: 'workout', label: 'Workout' }, { key: 'comfort', label: 'Comfort' }, { key: 'summary', label: 'Summary' }];
   const tab = tabs.some(t => t.key === params.nkTab) ? params.nkTab : 'workout';

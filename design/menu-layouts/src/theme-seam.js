@@ -25,10 +25,11 @@ export function bindThemeRefresh(fn) { refresh = fn; }
 /** Kit theme rows this athlete may see (admin-only rows need the review admin flag). */
 export const themeRows = () => themeList(PREVIEWS).filter(row => !row.adminOnly || state.admin);
 
-/** Switch the menu theme. Returns false for an unknown id (nothing changes). */
-export function applyTheme(id) {
+/** Switch the menu theme. Returns false for an unknown id (nothing changes). A caller that republishes its own
+ * screen model (Settings > Theme's shared presenter) passes { refresh: false } to keep its live handle. */
+export function applyTheme(id, { refresh: rebuild = true } = {}) {
   if (!setTheme(id)) return false;
   state.theme = id; // Record first: the refresh rebuilds the current screen.
-  refresh?.();
+  if (rebuild) refresh?.();
   return true;
 }

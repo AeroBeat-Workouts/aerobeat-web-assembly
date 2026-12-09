@@ -146,13 +146,19 @@ const states = [
 ['253-home-v2-camera-allow','First run · Camera permission · Allow bottom right'],
 ['254-home-v2-u13-pending-check','Under 13 · Waiting for your parent · Check bottom right'],
 ['255-home-v2-nav-seven','Home · Bottom nav · Home, Search, Library, Settings, Create, Recordings, Lobby (no More)'],
+// Derrick 11:40 Charts package (items 2–5) on the shared Preview.
+['271-home-v2-preview-charts-beatsaver','Playlist preview · Charts BeatSaver: source badges, unavailable/skipped count, greyed skipped and override markers'],
+['272-home-v2-preview-song-editor','Playlist preview · Per-song editor (Play/Skip, difficulty, Charts, Use playlist settings)'],
 // Derrick Dec 8 items 2/3/8 + kit pin 8c93bfb (Home): more playlists per row on wider screens, the playlist hover card,
 // scroll peeks with edge fades, and the header tooltip below the top bar.
-['271-home-v2-layout-home-1920x1080','Home · 1920×1080 · more playlists per row',[1920,1080]],
-['272-home-v2-layout-home-2560x1080','Home · 2560×1080 · more playlists per row',[2560,1080]],
-['273-home-v2-playlist-hover','Home · Playlist hover card (songs and lengths)'],
-['274-home-v2-scroll-peek','Home · Scroll peek and edge fade (rows and Friends)'],
-['275-home-v2-header-tip','Home · Header tooltip below the top bar'],
+['273-home-v2-layout-home-1920x1080','Home · 1920×1080 · more playlists per row',[1920,1080]],
+['274-home-v2-layout-home-2560x1080','Home · 2560×1080 · more playlists per row',[2560,1080]],
+['275-home-v2-playlist-hover','Home · Playlist hover card (songs and lengths)'],
+['276-home-v2-scroll-peek','Home · Scroll peek and edge fade (rows and Friends)'],
+['277-home-v2-header-tip','Home · Header tooltip below the top bar'],
+// Derrick Dec 9 08:55: Mirror and Playback Speed moved from Workout options into the Preview modifiers.
+['278-home-v2-preview-mirror-speed','Playlist preview · Modifiers: Mirror (On) and Playback Speed (1.25×)'],
+['279-home-v2-preview-mirror-speed-phone','Playlist preview · Phone · Modifiers with Mirror and Playback Speed',[390,844]],
 ];
 const root = document.getElementById('screens');
 for (const [name, title, size] of states) {

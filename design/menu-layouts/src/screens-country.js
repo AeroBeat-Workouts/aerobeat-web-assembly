@@ -1,13 +1,12 @@
 // Signup: "Where do you live?" between Birthday and Multiplayer Options.
 // Review-local only: the choice is kept in page state; no location or account service is called.
 // The default comes from the device locale (Intl), never from a location permission.
-import { T, glyph, rr, wrapLines, scrollFadeMask, palette, buildOnboarding, onboardingPanel, homeV2Chevron, disableTarget as setDisabled,
-  FONT, strokeWidth } from '@aerobeat/web-ui/menu-kit';
+import { createCountryScreen } from '@aerobeat/web-ui/screens';
+import { mountScreen } from './shared-screen.js';
 import { state } from './data.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
 import { kaiConsentAge, needsParentConsent } from './kai-mock.js';
 import { restrictMultiplayer } from './screens-multiplayer.js';
-import { listArrows, ARROW_ROW } from './screens-search-v2.js';
 
 // ISO 3166-1 alpha-2 codes with common English short names, sorted alphabetically.
 export const COUNTRIES = [
@@ -151,141 +150,39 @@ export function countryNext(params) {
   return ['multiplayer-options', { ageParams: params.ageParams || {}, next: params.next, nextParams: params.nextParams, firstRun: params.firstRun }];
 }
 
-// ---- Layout: onboarding shell (step 'country'), everything inside the one centre panel ----
-// The kit's live centre panel (kit.layout.centre; VR is larger) holds the title, the search field and
-// up to four TARGET_MIN rows with the up/down chevrons in a column to their right, at the profile's tokens
-// (kit.metrics). Every control keeps 24px from the coloured fill and TARGET_GAP from its neighbours;
-// Back/Next live in the shell bar. VR typing: the kit keyboard replaces the rows; requestQuery's default
-// bounds are the common centre panel, so it never leaves it.
-let measureG = null;
-/** Row label: one line at BODY/30 when it fits, else up to two TEXT_MIN lines. */
-function rowLines(name, room, { BODY, TEXT_MIN }) {
-  const g = (measureG ??= document.createElement('canvas').getContext('2d'));
-  for (const size of [BODY, Math.max(TEXT_MIN, Math.round(BODY * 0.8))]) { g.font = `700 ${size}px ${FONT}`; if (g.measureText(name).width <= room) return { size, lines: [name] }; }
-  return { size: TEXT_MIN, lines: wrapLines(g, name, room, { size: TEXT_MIN, weight: 700 }).slice(0, 2) };
-}
-/** Centre-panel geometry for the Country step (design px), from the kit's live centre and tokens. */
-export function countryLayout(kit) {
-  const c = kit.layout.centre, m = kit.metrics;
-  const rowH = m.TARGET_MIN, fieldY = c.top + 90 + rowH / 2, rowTop = fieldY + rowH / 2 + m.TARGET_GAP;
-  return { m, top: c.top, bottom: c.bottom, inner: c.w - 48, rowH, pitch: rowH + m.TARGET_GAP, fieldY, rowTop };
-}
-
-const plate = (kit, name, x, y, w, h, draw, onSelect, extra = {}) =>
-  kit.add({ kind: 'plate', noMat: true, name, x, y, w, h, depth: 1.7, draw, onSelect, ...extra });
-
-// Text entry: the kit's shared query entry (ctx.textEntry). Flat: hidden DOM input focused by
-// tapping the drawn field. XR: its world keyboard replaces the list until Done.
-let cancel = null, typingField = null;
-function stopTyping() { cancel?.(); cancel = null; typingField = null; }
-
+// ---- Body: the kit's shared Country presenter (@aerobeat/web-ui/screens createCountryScreen) ----------------
+// This host supplies the filtered rows (countryMatches), the query, the draft selection (nav.params.code) and typing
+// truth, and opens the kit's ONE query entry (ctx.textEntry: hidden DOM input flat, world keyboard in XR, which then
+// replaces the rows). The onboarding shell (tracker, Back/Next) stays here.
+const NO_MATCH = 'No countries found';
 export function country(ctx) {
-  const { kit, nav, menu, params, textEntry } = ctx;
-  const vr = Boolean(menu.xr.active), keys = vr && params.typing;
-  const L = countryLayout(kit), { m, inner: INNER, rowH: ROW_H, pitch: PITCH, fieldY: FIELD_Y, rowTop: ROW_TOP } = L;
-  // Derrick Dec 8 10:53: full-width rows; when the matches overflow, the list leaves ARROW_ROW and the Up/Down pair
-  // sits centred beneath it (no side column).
-  const rowsIn = room => Math.max(1, Math.min(4, Math.floor((room + m.TARGET_GAP) / PITCH)));
-  const ALL_ROOM = L.bottom - 24 - ROW_TOP, FIT_ALL = rowsIn(ALL_ROOM), FIT_ARROWS = rowsIn(ALL_ROOM - ARROW_ROW());
-  const ROW_W = INNER, ROW_X = 800;
-  stopTyping();
+  const { nav, menu, params, textEntry } = ctx;
   params.query ??= '';
   params.code ??= initialCountryCode();
-  let matches = countryMatches(params.query), shown = [];
-  // Rows shown: every match when they all fit; else the count that fits above the arrow row (re-evaluated per query).
-  const visibleFor = n => n <= FIT_ALL ? FIT_ALL : FIT_ARROWS;
-  let VISIBLE = visibleFor(matches.length);
-  if (params.offset == null) {
-    // Scroll the pre-selected country into view, a couple of rows from the top.
-    const at = matches.findIndex(c => c.code === params.code);
-    params.offset = Math.max(0, at - 2);
-  }
-  const limit = () => Math.max(0, matches.length - VISIBLE);
-  const parts = [onboardingPanel(kit, 'ob-panel', null, { title: 'Where do you live?' })];
-
-  const field = plate(kit, 'country-field', 800, FIELD_Y, INNER, ROW_H, (g, W, H, it) => {
-    const focused = keys || (Boolean(cancel) && typingField === it);
-    rr(g, 1, 1, W - 2, H - 2, 16); g.fillStyle = palette.rowFill; g.fill();
-    g.strokeStyle = focused ? palette.highlight : palette.mutedText; g.lineWidth = strokeWidth(2); g.stroke();
-    glyph(g, 'search', 34, H / 2, 11, palette.mutedText);
-    const q = params.query, size = q ? m.BODY : Math.max(m.TEXT_MIN, Math.round(m.BODY * 0.8));
-    const w = T(g, q || 'Search countries', 62, H / 2 + size * 0.36, { size, weight: q ? 700 : 400, color: q ? palette.text : palette.mutedText, max: W - 86 });
-    if (focused) { g.fillStyle = palette.highlight; g.fillRect(62 + (q ? w : 0) + 3, H / 2 - 16, 3, 32); }
-  }, () => {
-    if (vr) { if (!params.typing) { params.typing = true; nav.refresh(); } return; }
-    stopTyping();
-    typingField = field;
-    const end = () => { cancel = null; typingField = null; if (field.alive && !field.removing) field.redraw(); };
-    cancel = textEntry.requestQuery({ value: params.query, label: 'Search countries', maxLength: 40,
-      onChange: value => { if (field.alive && !field.removing) setQuery(value); }, onSubmit: end, onCancel: end });
-    field.redraw();
-  }, { depth: 1.69 });
-  parts.push(field);
-
-  function setQuery(value) {
-    params.query = value.slice(0, 40); params.offset = 0;
-    field.redraw(); update();
-  }
-
-  const rows = [], arrows = [];
-  let empty = null;
-  if (keys) {
-    // VR: the kit's world keyboard (and its Done) replaces the list until Done or cancel.
-    const end = () => { cancel = null; if (nav.current === 'country' && nav.params === params) { params.typing = false; nav.refresh(); } };
-    cancel = textEntry.requestQuery({ value: params.query, label: 'Search countries', maxLength: 40,
-      onChange: value => setQuery(value), onSubmit: end, onCancel: end });
-  } else {
-    for (let i = 0; i < FIT_ALL; i++) {
-      const row = plate(kit, `country-row-${i}`, ROW_X, ROW_TOP + ROW_H / 2 + i * PITCH, ROW_W, ROW_H, (g, W, H) => {
-        const c = shown[i]; if (!c) return;
-        const on = c.code === params.code;
-        if (on) { rr(g, 1, 1, W - 2, H - 2, 16); g.fillStyle = palette.selectedFill; g.fill(); }
-        rr(g, 1, 1, W - 2, H - 2, 16); g.strokeStyle = on ? palette.highlight : palette.disabled; g.lineWidth = strokeWidth(2); g.stroke();
-        g.beginPath(); g.arc(36, H / 2, 12, 0, Math.PI * 2); g.strokeStyle = on ? palette.highlight : palette.text; g.stroke();
-        if (on) { g.beginPath(); g.arc(36, H / 2, 6, 0, Math.PI * 2); g.fillStyle = palette.highlight; g.fill(); }
-        const { size, lines } = rowLines(c.name, W - 66 - 20, m);
-        const y0 = H / 2 + size * 0.36 - (lines.length - 1) * (size + 3) / 2;
-        lines.forEach((line, k) => T(g, line, 66, y0 + k * (size + 3), { size, color: palette.text, max: W - 66 - 16 }));
-        // Edge fades say the list continues beyond the visible rows.
-        const above = i === 0 && params.offset > 0, below = i === VISIBLE - 1 && params.offset < limit();
-        if (above || below) scrollFadeMask(g, W, H, { x: 0, y: 0, w: W, h: H }, { axis: 'y', start: above, end: below, edge: 18 });
-      }, () => {
-        const c = shown[i]; if (!c) return;
-        params.code = c.code;
-        rows.forEach(r => { if (!r.hidden) r.redraw(); });
-      });
-      rows.push(row);
-    }
-    empty = plate(kit, 'country-empty', ROW_X, ROW_TOP + 60, ROW_W, 60, (g, W) =>
-      T(g, 'No countries found', W / 2, 40, { size: Math.max(m.TEXT_MIN, Math.round(m.BODY * 0.8)), color: palette.mutedText, align: 'center', max: W }));
-    arrows.push(...listArrows({ kit, menu }, 'country', 800, ROW_TOP + FIT_ARROWS * PITCH - m.TARGET_GAP, scroll, { step: Math.max(1, FIT_ARROWS - 1) }));
-    parts.push(...rows, empty, ...arrows);
-  }
-  function scroll(delta) {
-    const next = Math.max(0, Math.min(limit(), params.offset + delta));
-    if (next !== params.offset) { params.offset = next; update(); }
-  }
-  function update() {
-    matches = countryMatches(params.query);
-    VISIBLE = visibleFor(matches.length);
-    params.offset = Math.max(0, Math.min(limit(), params.offset));
-    shown = matches.slice(params.offset, params.offset + VISIBLE);
-    rows.forEach((r, i) => { const absent = !shown[i]; r.hidden = absent; setDisabled(menu, r, absent); if (!absent) r.redraw(); });
-    if (empty) empty.hidden = matches.length > 0;
-    // Rule 5 (as Search fitArrows): no chevrons at all when every match fits (critic r1 251).
-    const fits = limit() <= 0;
-    arrows.forEach((a, i) => { const was = a.hidden; a.hidden = fits; if (setDisabled(menu, a, fits || (i === 0 ? params.offset <= 0 : params.offset >= limit())) || (was && !fits)) a.redraw(); });
-  }
-  update();
-
+  let entryOpen = false;
+  const model = () => {
+    const rows = countryMatches(params.query);
+    return { countries: rows.map(c => ({ id: c.code, label: c.name, selected: c.code === params.code })), query: params.query,
+      status: 'ready', typing: Boolean(params.typing) || entryOpen, message: rows.length ? null : NO_MATCH };
+  };
+  const publish = () => { if (nav.current === 'country' && nav.params === params) screen.update(model()); };
+  const screen = mountScreen(ctx, createCountryScreen, { model: model(), actions: {
+    chooseCountry(id) { params.code = id; publish(); },
+    requestQuery(value) {
+      const end = () => { entryOpen = false; params.typing = false; publish(); };
+      const cancel = textEntry.requestQuery({ value, label: 'Search countries', maxLength: 40,
+        onChange: next => { params.query = next.slice(0, 40); publish(); }, onSubmit: end, onCancel: end });
+      entryOpen = true; if (menu.xr.active) params.typing = true;
+      publish();
+      return () => { entryOpen = false; cancel?.(); };
+    },
+  } });
   // Next (ob-next) replaces Continue: enabled while a known country is selected.
   const ob = buildOnboardingNav(ctx, { step: 'country', canNext: Boolean(COUNTRIES.find(c => c.code === params.code)),
-    onBack: () => { stopTyping(); nav.back(); },
+    onBack: () => nav.back(),
     onNext: () => {
       if (!saveCountry(params.code)) return;
-      stopTyping();
       nav.go(...countryNext(params));
     } });
-  parts.push(...ob.parts);
-  return parts;
+  return [...screen.parts, ...ob.parts];
 }

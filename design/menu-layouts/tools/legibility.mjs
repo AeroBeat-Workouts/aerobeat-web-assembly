@@ -138,6 +138,9 @@ export const frameClean = f => f.parts > 0 && !f.outside.length && !f.overlaps.l
 // --- Fixtures: state selection only (the e2e journeys prove native input). -------------------------
 const v2 = (patch = {}) => `Object.assign(window.__ml.homeV2State, { navOption: 'a', view: 'three-rows', narrow: 'tabs', panel: 'home', tab: 'workouts', community: 'friends', friends: 'mixed', feed: 'ready', friendsOffset: 0, activityOffset: 0, rowOffsets: [0, 0, 0], firstRow: 0 }, ${JSON.stringify(patch)});`;
 const go = (screen, params = {}) => `window.__ml.nav.go(${JSON.stringify(screen)}, ${JSON.stringify(params)});`;
+/** Native selections right after a build (presenter-local tabs, e.g. Avatar's Icon/Ghost): the shared screens keep
+ * these out of host state, so fixtures reach them through the real control. */
+const selectAfter = keys => keys.map(k => `window.__ml.select(${JSON.stringify(k)});`).join(' ');
 const st = (patch) => `Object.assign(window.__ml.state, { outOfFrame: false }, ${JSON.stringify(patch)}); window.__ml.state.chrome?.rebuild();`;
 const endRun = `if (['play','pause','pause-calibration','between','confirm'].includes(window.__ml.nav.current)) window.__ml.nav.go('results', { played: 0, quit: true });`;
 const settings = { from: 'home-v2', fromParams: { panel: 'settings' } };
@@ -174,8 +177,8 @@ export const FIXTURES = {
   'data-delete': endRun + st(signedIn) + v2({ panel: 'settings' }) + go('account-data-delete', { confirm: true, fromParams: { panel: 'settings' } }),
   'settings-avatar': endRun + st(signedIn) + v2({ panel: 'settings' }) + `window.__ml.resetAvatarV2(); window.__ml.avatarV2State.hold = 0.6;` + go('home-v2-avatar', settings),
   // Narrow (MOBILE, incl. tablets): the Ghost tab carries the figure, glow and floor ring (wide shows all three panels).
-  'settings-avatar-ghost': endRun + st(signedIn) + v2({ panel: 'settings' }) + `window.__ml.resetAvatarV2(); Object.assign(window.__ml.avatarV2State, { narrowTab: 'ghost', hold: 0.6 });` + go('home-v2-avatar', settings),
-  'settings-avatar-icons': endRun + st(signedIn) + v2({ panel: 'settings' }) + `window.__ml.resetAvatarV2(); Object.assign(window.__ml.avatarV2State, { tab: 'icon', iconOffset: 2, hold: 0.6 });` + go('home-v2-avatar', settings),
+  'settings-avatar-ghost': endRun + st(signedIn) + v2({ panel: 'settings' }) + `window.__ml.resetAvatarV2(); window.__ml.avatarV2State.hold = 0.6;` + go('home-v2-avatar', settings) + selectAfter(['avatar-tab-ghost']),
+  'settings-avatar-icons': endRun + st(signedIn) + v2({ panel: 'settings' }) + `window.__ml.resetAvatarV2(); window.__ml.avatarV2State.hold = 0.6;` + go('home-v2-avatar', settings) + selectAfter(['avatar-tab-icon']),
   recordings: endRun + st({ ...signedIn, account: 'premium' }) + `window.__ml.resetRecordingsV2();` + go('home-v2-recordings', {}),
   pause: endRun + st({ ...signedIn, account: 'premium', input: 'vr' }) + `window.__mlStart('daily', true); window.__ml.nav.go('pause', {});`,
   between: endRun + st({ ...signedIn, account: 'premium', input: 'vr' }) + `window.__mlBetweenV2({ phase: 'loading', progress: 0.62, hold: true });`,
@@ -249,7 +252,8 @@ export const FIXTURES = {
   ...nextPages(),
 };
 function nextPages() {
-  const opt = patch => `Object.assign(window.__ml.nextOptionsState, { phase: 'ready', seated: false, oneHanded: 'off', noObstacles: false, noBombs: false, knees: true, speed: 1, mirror: false, mode: 'flow', difficulty: 'auto' }, ${JSON.stringify(patch)});`;
+  // Mirror/Speed live in the per-athlete modifier store (Preview modifiers, Derrick Dec 9 08:55).
+  const opt = ({ mirror = false, speed = 1, ...patch }) => `Object.assign(window.__ml.state.prefs.modifiers ??= {}, ${JSON.stringify({ mirror, speed })}); Object.assign(window.__ml.nextOptionsState, { phase: 'ready', seated: false, oneHanded: 'off', noObstacles: false, noBombs: false, knees: true, mode: 'flow', difficulty: 'auto' }, ${JSON.stringify(patch)});`;
   const form = patch => `Object.assign(window.__ml.nextFormState, { account: 'paid', page: 'setup', preview: false, side: false, position: 1, compare: false, notice: '', deleting: false, playing: false, recording: null, pending: null, selected: '03', view: 'Front', consent: {}, permission: { front: 'Not requested', side: 'Not requested' } }, ${JSON.stringify(patch)}); window.__ml.nextFormState.slots = ${JSON.stringify(SLOTS)};`;
   const allowed = { consent: { 'review-owner:front': true, 'review-owner:side': true }, permission: { front: 'Allowed', side: 'Allowed' } };
   const pend = status => `window.__ml.nextFormState.pending = { id: 'fixture-pending', owner: 'review-owner', title: 'Latest workout', views: ['Front', 'Side'], setup: [], status: ${JSON.stringify(status)}, finalized: false, partial: false, analysis: true };`;
