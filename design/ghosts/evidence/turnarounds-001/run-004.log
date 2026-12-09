@@ -1,0 +1,11 @@
+/home/derrick/aerobeat-remix/venv/lib/python3.12/site-packages/diffusers/utils/deprecation_utils.py:23: FutureWarning: `torch_dtype` is deprecated and will be removed in version 1.0.0. Please use `dtype` instead.
+  deprecate("torch_dtype", "1.0.0", _TORCH_DTYPE_DEPRECATION_MESSAGE)
+Loading pipeline components...:   0%|          | 0/5 [00:00<?, ?it/s]Loading pipeline components...:  40%|████      | 2/5 [00:00<00:00,  7.21it/s]The config attributes {'force_upcast': True} were passed to AutoencoderKLFlux2, but are not expected and will be ignored. Please verify your config.json configuration file.
+
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s][ALoading weights: 100%|██████████| 398/398 [00:00<00:00, 6490.56it/s]
+Loading pipeline components...: 100%|██████████| 5/5 [00:00<00:00, 13.10it/s]Loading pipeline components...: 100%|██████████| 5/5 [00:00<00:00, 11.93it/s]
+STAGE loaded 96.453
+  0%|          | 0/4 [00:00<?, ?it/s] 25%|██▌       | 1/4 [00:02<00:07,  2.56s/it] 75%|███████▌  | 3/4 [00:05<00:01,  1.58s/it]100%|██████████| 4/4 [00:07<00:00,  1.89s/it]100%|██████████| 4/4 [00:07<00:00,  1.88s/it]
+STAGE generated {"id": "saber-raw-004", "seconds": 13.011941278353333, "width": 1536, "height": 1536, "seed": 9120921}
+  0%|          | 0/4 [00:00<?, ?it/s] 50%|█████     | 2/4 [00:02<00:02,  1.31s/it] 75%|███████▌  | 3/4 [00:05<00:01,  1.86s/it]100%|██████████| 4/4 [00:07<00:00,  2.14s/it]100%|██████████| 4/4 [00:07<00:00,  1.96s/it]
+STAGE generated {"id": "glove-raw-004", "seconds": 13.047080226242542, "width": 1536, "height": 1536, "seed": 9120922}

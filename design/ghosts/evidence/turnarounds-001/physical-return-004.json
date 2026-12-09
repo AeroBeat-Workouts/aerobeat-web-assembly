@@ -1,0 +1,32 @@
+{
+  "recordedAt": 1796852572.9150138,
+  "host": "dgx-spark-b",
+  "physicalReturn": true,
+  "unit": "MainPID=0\nLoadState=not-found\nActiveState=inactive\n",
+  "observedPids": [
+    889244
+  ],
+  "observedTidCount": 33,
+  "alivePids": [],
+  "aliveTids": [],
+  "scopeExists": false,
+  "gpuProcesses": "",
+  "generationError": null,
+  "memoryPeakBytes": 8456306688,
+  "results": [
+    {
+      "id": "saber-raw-004",
+      "seconds": 13.011941278353333,
+      "width": 1536,
+      "height": 1536,
+      "seed": 9120921
+    },
+    {
+      "id": "glove-raw-004",
+      "seconds": 13.047080226242542,
+      "width": 1536,
+      "height": 1536,
+      "seed": 9120922
+    }
+  ]
+}
