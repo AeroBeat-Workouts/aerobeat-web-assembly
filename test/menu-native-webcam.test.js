@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
-import { createCameraMenuControls, CAMERA_MENU_CONTROLS_KEY, CAMERA_MENU_CONTROL_OPTIONS } from '../src/integration/camera-menu-controls.js';
+import { createCameraMenuControls, CAMERA_MENU_CONTROLS_KEY, CAMERA_MENU_CONTROL_OPTIONS, CAMERA_MENU_CONTROLS_SETTING } from '../src/integration/camera-menu-controls.js';
 import { bindNativeWebcamWrists, MENU_POSE_STALE_MS } from '../src/menu/native-webcam.js';
 import { WEBCAM_CONTROL_MODES } from '../src/menu/hands.js';
 
@@ -158,6 +158,42 @@ test('actual synchronous host action applies, persists and redraws only a valid 
   vm.runInContext('setCameraControls("invalid")', context); assert.equal(modes.length, 1); assert.equal(updates.length, 1);
   context.vertical.route = 'home'; vm.runInContext('setCameraControls("two-hand-hold")', context);
   assert.equal(modes.at(-1), 'two-hand-hold'); assert.equal(updates.length, 1);
+});
+
+test('actual Settings dispatch opens camera controls separately and synchronous native intent updates host preference', () => {
+  const rows = new Map(), storage = { getItem: key => rows.get(key) ?? null, setItem: (key, value) => rows.set(key, value) };
+  const controls = createCameraMenuControls({ storage }), modes = [], notices = []; let rendered;
+  const render = (_kit, model, actions) => {
+    rendered = { model, actions, updates: [] };
+    const current = rendered; return { parts: [], update: next => current.updates.push(next) };
+  };
+  const host = { active: true, route: null, screen: null,
+    show(route, factory) { this.route = route; this.screen = factory({}); }, update(model) { this.screen.update(model); } };
+  const context = vm.createContext({ cameraMenuControls: controls, CAMERA_MENU_CONTROLS_SETTING,
+    menu: { hidden: false, xr: { active: false }, hands: { setWebcamControlMode: mode => modes.push(mode) } },
+    vertical: { route: 'home' }, state: { mode: 'menu', athleteTier: null }, calibrationUi: { complete: true, tracking: false },
+    round5Host: host, overlays: null, kitHost: null, ONBOARDING_V2_ROUTES: [], auth: { athlete: null },
+    primaryView: () => ({}), tierLabel: () => 'Guest', settingsIdentity: {}, buildIdentityText: () => 'source-only',
+    renderSettingsV2: render, renderCameraMenuControlsV2: render, say: value => notices.push(value), message: error => error.message });
+  for (const [startText, endText] of [['function paidWorkoutAccess(', '\nfunction requirePaidWorkout('],
+    ['function menuIdentityView(', '\nfunction setCameraControls('], ['function setCameraControls(', '\nfunction privacyMenuView('],
+    ['function showRound5(', '\nfunction signIn(']]) {
+    const start = appSource.indexOf(startText), end = appSource.indexOf(endText, start);
+    assert.ok(start >= 0 && end > start); vm.runInContext(appSource.slice(start, end), context);
+  }
+  vm.runInContext('showRound5("settings")', context);
+  const entry = rendered.model.groups.find(row => row.id === 'camera-menu-controls');
+  assert.ok(entry); assert.equal(entry.disabled, false); assert.equal(entry.locked, false);
+  assert.ok(rendered.model.groups.some(row => row.id === 'input' && row.label === 'Recalibrate'));
+  rendered.actions.select(entry.id); assert.equal(host.route, 'camera-menu-controls');
+  assert.equal(rendered.model.title, 'Camera Menu Controls'); assert.equal(rendered.model.value, 'two-hand-hold');
+  assert.equal(rendered.model.options, CAMERA_MENU_CONTROL_OPTIONS);
+  const nativePart = {}, input = { type: 'native-test' }, camera = rendered;
+  camera.actions.setCameraControls('point-swipe', nativePart, input);
+  assert.equal(controls.value, 'point-swipe'); assert.deepEqual(modes, ['point-swipe']);
+  assert.equal(camera.updates.at(-1).value, 'point-swipe', 'authoritative host redraw occurs synchronously before callback returns');
+  assert.equal(createCameraMenuControls({ storage }).value, 'point-swipe');
+  camera.actions.back(); assert.equal(host.route, 'settings'); assert.deepEqual(notices, []);
 });
 
 test('actual read-only actor port reports native frame and counters without exposing state setters', () => {

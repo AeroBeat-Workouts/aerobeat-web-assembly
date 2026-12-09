@@ -3,6 +3,7 @@
 // export/delete confirmation, persistence and every action. No legacy renderer is wrapped.
 import { part, button, text, glyph, toggle, rowBackground, palette, wrapLines,
   buildHomeV2Bars, isNarrow, disableTarget } from '@aerobeat/web-ui/menu-kit';
+import { createCameraMenuControlsScreen } from '@aerobeat/web-ui/screens';
 
 const NAV = [
   { key: 'home', label: 'Home', icon: 'home' }, { key: 'search', label: 'Search', icon: 'search' },
@@ -13,13 +14,18 @@ const NAV = [
 // Only shared presentation lifecycle. No service, storage, route or account state is created.
 function screen(kit, initial, actions, route) {
   const menu = kit.menu, narrow = isNarrow(menu), width = narrow ? 600 : 760;
-  let view = initial, removed = false, body = [], bindings = [], signature = '';
+  let view = initial, removed = false, body = [], bindings = [], signature = '', sharedBody = null;
+  const cameraControls = route === 'camera-menu-controls';
+  const navigation = cameraControls ? [{ key: 'back', label: 'Back', icon: 'back' }, ...NAV.slice(1)] : NAV;
+  // Account/chrome facts never enter the public body's exact six-field model.
+  const cameraModel = () => { const { title, subtitle, value, enabled, options, error } = view;
+    return { title, subtitle, value, enabled, options, error }; };
   const parts = [], account = { label: '', subLabel: '', onSelect: () => request(actions.account) };
   const busy = () => Boolean(view.saving || view.loading);
   const request = (fn, ...args) => { if (!removed && !busy()) return fn?.(...args); };
   const bars = buildHomeV2Bars({ kit, menu }, { account,
-    selected: route === 'options' ? 'home' : route === 'settings' ? 'settings' : null,
-    items: NAV, utilities: [
+    selected: route === 'options' ? 'home' : route === 'settings' || cameraControls ? 'settings' : null,
+    items: navigation, utilities: [
       { id: 'mode', icon: menu.xr.active ? 'exitvr' : 'fullscreen', onSelect: () => request(actions.fullscreen) },
       { id: 'calibrate', icon: 'calibrate', tip: 'Calibrate', onSelect: () => request(actions.calibrate) },
       { id: 'settings', icon: 'settings', tip: 'Settings', onSelect: () => request(actions.settings) },
@@ -50,7 +56,12 @@ function screen(kit, initial, actions, route) {
   function build() {
     for (const p of body) kit.remove(p);
     body = []; bindings = [];
-    if (route === 'settings') {
+    if (cameraControls) {
+      sharedBody = createCameraMenuControlsScreen({ kit, menu }, { model: cameraModel(), actions: {
+        setCameraControls: typeof actions.setCameraControls === 'function'
+          ? (id, nativePart, input) => request(actions.setCameraControls, id, nativePart, input) : undefined,
+      } });
+    } else if (route === 'settings') {
       panel('Settings');
       const groups = view.groups || [], cell = (width - 72) / 2;
       groups.forEach((group, i) => row('settings-' + group.id, 800 + (i % 2 ? 1 : -1) * (cell + 24) / 2,
@@ -101,13 +112,13 @@ function screen(kit, initial, actions, route) {
       });
       footer(true);
     }
-    parts.splice(0, parts.length, ...bars, ...body);
+    parts.splice(0, parts.length, ...bars, ...body, ...(sharedBody?.parts ?? []));
   }
   function refresh() {
     account.label = view.signedIn ? view.handle?.split('#')[0] || 'Your account' : 'Guest';
     account.subLabel = view.signedIn ? view.tierLabel || '' : 'Login To Save Progress';
     for (const [p, patch] of bindings) { const state = patch(); p.set(state); disableTarget(menu, p, state.disabled); }
-    for (const item of NAV) {
+    for (const item of navigation) {
       const p = bars.find(p => p.name === 'v2-nav-' + item.key);
       p.set({ locked: false });
       disableTarget(menu, p, busy() || !actions[item.key]);
@@ -120,9 +131,12 @@ function screen(kit, initial, actions, route) {
   const shape = () => JSON.stringify([route === 'account' && Boolean(view.signedIn), (route === 'settings' ? view.groups || [] : view.rows || []).map(v => v.id)]);
   signature = shape(); build(); refresh();
   return { parts,
-    update(next) { if (removed) return; view = next; const nextShape = shape(); if (nextShape !== signature) { signature = nextShape; build(); kit.reveal(body, { delay: 0 }); } refresh(); },
-    reveal(options) { if (!removed) kit.reveal(parts, options); },
-    remove() { if (removed) return; removed = true; for (const p of parts) kit.remove(p); parts.length = 0; body = []; bindings = []; },
+    update(next) { if (removed) return; view = next;
+      if (sharedBody) { sharedBody.update(cameraModel()); parts.splice(0, parts.length, ...bars, ...body, ...sharedBody.parts); }
+      const nextShape = shape(); if (nextShape !== signature) { signature = nextShape; build(); kit.reveal(body, { delay: 0 }); } refresh(); },
+    reveal(options) { if (!removed) { kit.reveal([...bars, ...body], options); sharedBody?.reveal(options); } },
+    remove() { if (removed) return; removed = true; sharedBody?.remove(); bars.dispose?.();
+      for (const p of [...bars, ...body]) kit.remove(p); parts.length = 0; body = []; bindings = []; },
   };
 }
 
@@ -130,3 +144,5 @@ function screen(kit, initial, actions, route) {
 export const renderSettingsV2 = (kit, view, actions) => screen(kit, view, actions, 'settings');
 export const renderAccountV2 = (kit, view, actions) => screen(kit, view, actions, 'account');
 export const renderOptionsV2 = (kit, view, actions) => screen(kit, view, actions, 'options');
+// Public SDK owns the complete body; this existing shell adds only identity and Back/bars.
+export const renderCameraMenuControlsV2 = (kit, view, actions) => screen(kit, view, actions, 'camera-menu-controls');

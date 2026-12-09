@@ -3,35 +3,42 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { bindMenuTheme, setPalette } from '@aerobeat/web-ui/menu-kit';
+import { bindMenuTheme, setPalette, menuMetrics, menuLayout } from '@aerobeat/web-ui/menu-kit';
+import { Vec3 } from 'playcanvas';
+import { createCameraMenuControls, CAMERA_MENU_CONTROLS_SETTING } from '../src/integration/camera-menu-controls.js';
 import * as aqua from '@aerobeat/theme-frutiger-aqua/primitives';
-import { renderSettingsV2, renderAccountV2, renderOptionsV2 } from '../src/integration/settings-v2.js';
+import { renderSettingsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2 } from '../src/integration/settings-v2.js';
 bindMenuTheme(aqua);
 
 function fixture(render, initial, { narrow = false, xr = false, callbacks = {} } = {}) {
   globalThis.innerWidth = narrow ? 390 : 1600; globalThis.innerHeight = narrow ? 844 : 1000;
   const items = new Set(), removed = [], reveals = [], calls = [], text = [], listeners = new Set(), disposals = []; let serial = 0;
-  const menu = { xr: { active: xr }, hands: { targets: [] }, app: { on(_e, f) { listeners.add(f); }, off(_e, f) { listeners.delete(f); } } };
+  const context = new Proxy({ measureText(s) { return { width: String(s).length * 7 }; },
+    fillText(s) { text.push(s); } }, { get: (obj, key) => key in obj ? obj[key] : () => {} });
+  globalThis.document = { createElement(tag) { assert.equal(tag, 'canvas'); return { getContext: () => context }; } };
+  globalThis.Path2D = class { constructor(path) { this.path = path; } };
+  const menu = { xr: { active: xr }, hands: { targets: [] }, context: { worldAt: (x, y, depth) => new Vec3(x, y, -depth) },
+    app: { on(_e, f) { listeners.add(f); }, off(_e, f) { listeners.delete(f); } } };
   const kit = { menu, items, onDispose(fn) { disposals.push(fn); },
     add(spec) {
       const p = { ...spec, key: spec.name, id: `${spec.name}#${serial++}`, alive: true, show: 1, want: 1,
-        redraw() {}, set(patch) { Object.assign(this, patch); }, mats: [], root: { enabled: true } };
+        redraw() {}, set(patch) { Object.assign(this, patch); }, mats: [],
+        base: menu.context.worldAt(spec.x, spec.y, spec.depth ?? 0), root: { enabled: true, setPosition() {} } };
       if (spec.onSelect) { p.target = { name: p.id, onSelect: spec.onSelect }; menu.hands.targets.push(p.target); }
       items.add(p); return p;
     },
     remove(p) { p.alive = false; removed.push(p); items.delete(p); menu.hands.targets = menu.hands.targets.filter(t => t.name !== p.id); },
     reveal(parts, options) { reveals.push({ parts: [...parts], options }); },
   };
-  const actions = Object.fromEntries(['back', 'select', 'signIn', 'done', 'setDifficulty', 'setOption', 'home', 'search', 'library', 'friends', 'settings', 'account', 'calibrate', 'fullscreen']
+  const actions = Object.fromEntries(['back', 'select', 'signIn', 'done', 'setDifficulty', 'setOption', 'home', 'search', 'library', 'friends', 'settings', 'account', 'calibrate', 'fullscreen', 'setCameraControls']
     .map(name => [name, (...args) => calls.push([name, ...args])]));
   Object.assign(actions, callbacks);
+  if (render === renderCameraMenuControlsV2) { kit.metrics = menuMetrics(menu); kit.layout = menuLayout(menu); }
   const screen = render(kit, initial, actions);
-  const context = new Proxy({ measureText(s) { return { width: String(s).length * 7 }; },
-    fillText(s) { text.push(s); } }, { get: (obj, key) => key in obj ? obj[key] : () => {} });
   const find = name => [...items].find(p => p.name === name);
   return { screen, menu, kit, calls, find, removed, reveals, listeners,
     disposeKit() { for (const fn of disposals) fn(); for (const p of [...items]) kit.remove(p); },
-    select(name) { const p = find(name); assert.ok(p, name); assert.ok(p.target, `${name} registered at construction`); if (!p.disabled && !p.locked && !p.target.disabled) p.target.onSelect(); },
+    select(name, input) { const p = find(name); assert.ok(p, name); assert.ok(p.target, `${name} registered at construction`); if (!p.disabled && !p.locked && !p.target.disabled) p.target.onSelect(p, input); },
     draw() { text.length = 0; for (const p of items) p.draw?.(context, p.w, p.h || p.w, p); return [...text]; },
   };
 }
@@ -49,7 +56,8 @@ test('guest and free Settings/Account/Options navigation never paywalls Search o
 test('Settings composes common bars/panel and only actual supplied groups, including unchanged theme intent', () => {
   const f = fixture(renderSettingsV2, { groups, versionText: '0.1.4 · source-build' });
   assert.deepEqual([f.find('settings-v2-panel').x, f.find('settings-v2-panel').y, f.find('settings-v2-panel').w, f.find('settings-v2-panel').h], [800, 523, 760, 650]);
-  assert.deepEqual([f.find('v2-header-bg').y, f.find('v2-nav-bg').y], [114, 915]);
+  const layout = menuLayout(f.menu);
+  assert.deepEqual([f.find('v2-header-bg').y, f.find('v2-nav-bg').y], [layout.headerY, layout.footerY]);
   for (const group of groups) f.select('settings-' + group.id);
   assert.deepEqual(f.calls, groups.map(g => ['select', g.id]));
   assert.equal(f.find('settings-privacy'), undefined); assert.equal(f.find('settings-admin'), undefined);
@@ -138,12 +146,14 @@ test('phone uses 600px centre and shared phone bars; narrow XR remains wide in b
       const view = render === renderSettingsV2 ? { groups } : render === renderAccountV2 ? { signedIn: true, rows } : { paid: true, difficulty: 'auto', obstaclesOff: false };
       const f = fixture(render, view, { narrow: true });
       const p = [...f.kit.items].find(p => p.name.endsWith('-v2-panel'));
-      assert.equal(p.w, 600); assert.equal(f.find('v2-header-bg').y, -53); assert.equal(f.find('v2-nav-bg').y, 958);
+      assert.equal(p.w, 600);
+      const layout = menuLayout(f.menu);
+      assert.equal(f.find('v2-header-bg').y, layout.headerY); assert.equal(f.find('v2-nav-bg').y, layout.footerY);
       const bodyTargets = [...f.kit.items].filter(p => p.target && !p.name.startsWith('v2-'));
       for (const target of bodyTargets) { assert.ok(target.x - target.w / 2 >= 500); assert.ok(target.x + target.w / 2 <= 1100); assert.ok(target.y - target.h / 2 >= 198); assert.ok(target.y + target.h / 2 <= 848); }
       f.screen.remove();
       const xr = fixture(render, view, { narrow: true, xr: true });
-      assert.equal([...xr.kit.items].find(p => p.name.endsWith('-v2-panel')).w, 760); assert.equal(xr.find('v2-header-bg').y, 114); xr.screen.remove();
+      assert.equal([...xr.kit.items].find(p => p.name.endsWith('-v2-panel')).w, 760); assert.equal(xr.find('v2-header-bg').y, menuLayout(xr.menu).headerY); xr.screen.remove();
     }
   }
   setPalette('dark');
@@ -158,6 +168,69 @@ test('remove owns only its parts; terminal update/reveal/stale callback cannot r
   // Public hoverTip owns one shared tooltip/listener until the HOST disposes its kit.
   assert.equal(f.kit.items.size, 1); assert.equal(f.find('v2-tooltip').keep, true);
   f.disposeKit(); assert.equal(f.kit.items.size, 0); assert.equal(f.listeners.size, 0);
+});
+
+test('Camera Menu Controls is a separate free Settings intent, not Recalibrate', () => {
+  const f = fixture(renderSettingsV2, { groups: [...groups, CAMERA_MENU_CONTROLS_SETTING] });
+  const entry = f.find('settings-camera-menu-controls');
+  assert.equal(entry.disabled, false); assert.equal(entry.locked, false);
+  assert.ok(f.draw().includes('Camera Menu Controls'));
+  f.select(entry.name); f.select('settings-input');
+  assert.deepEqual(f.calls, [['select', 'camera-menu-controls'], ['select', 'input']]);
+  f.screen.remove(); f.disposeKit();
+});
+
+test('actual public camera body forwards synchronous ID/actual part/input without optimistic selection', () => {
+  const controls = createCameraMenuControls({ storage: null }), model = controls.model();
+  const f = fixture(renderCameraMenuControlsV2, { ...model, signedIn: false, paid: false });
+  assert.ok(f.find('camera-menu-controls-panel')); assert.equal(f.find('camera-menu-controls-v2-panel'), undefined);
+  f.screen.reveal({ delay: 0 });
+  for (const option of model.options) {
+    const row = f.find('camera-menu-controls-' + option.id), input = { type: 'native-test', id: option.id };
+    row.target.onSelect({}, input); assert.equal(f.calls.length, model.options.indexOf(option), 'wrong native part rejected');
+    f.select(row.name, input);
+    assert.deepEqual(f.calls.at(-1), ['setCameraControls', option.id, row, input]);
+    assert.equal(controls.value, 'two-hand-hold', 'only the authoritative host action may persist/update selection');
+  }
+  assert.deepEqual(Object.keys(model), ['title', 'subtitle', 'value', 'enabled', 'options', 'error']);
+  controls.set('one-hand-hold'); f.screen.update({ ...controls.model(), signedIn: true, handle: 'Actual#1234', tierLabel: 'Free' });
+  assert.equal(controls.value, 'one-hand-hold');
+  for (const option of model.options) { assert.ok(f.draw().includes(option.label)); assert.ok(f.draw().includes(option.description)); }
+  f.select('v2-nav-back'); f.select('v2-nav-search'); f.select('v2-nav-library');
+  assert.deepEqual(f.calls.slice(-3), [['back'], ['search'], ['library']]);
+  assert.equal(f.find('back'), undefined, 'Back occupies the common bar, never overlaps the SDK centre');
+  const old = f.find('camera-menu-controls-point-swipe'), count = f.calls.length;
+  f.screen.remove(); old.target.onSelect(old, 'dwell'); f.screen.update(model); f.screen.reveal();
+  assert.equal(f.calls.length, count); assert.equal(f.menu.hands.targets.length, 0); f.disposeKit();
+});
+
+test('camera body keeps shared responsive geometry and common Back in phone/XR and both palettes', () => {
+  for (const palette of ['light', 'dark']) for (const options of [{}, { narrow: true }, { narrow: true, xr: true }]) {
+    setPalette(palette);
+    const f = fixture(renderCameraMenuControlsV2, createCameraMenuControls({ storage: null }).model(), options);
+    f.screen.reveal({ delay: 0 });
+    const panel = f.find('camera-menu-controls-panel'), c = f.kit.layout.centre;
+    assert.deepEqual([panel.x, panel.y, panel.w, panel.h], [c.x, c.y, c.w, c.h]);
+    const back = f.find('v2-nav-back'); assert.ok(back); assert.equal(back.disabled, false);
+    assert.ok(back.y - back.h / 2 > c.bottom, 'common Back is outside the SDK body viewport');
+    assert.equal(f.find('v2-nav-settings').locked, false);
+    f.screen.remove(); f.disposeKit();
+  }
+  setPalette('dark');
+});
+
+test('camera global/row/missing callback guards remain SDK-owned with stable native targets', () => {
+  const model = createCameraMenuControls({ storage: null }).model();
+  const f = fixture(renderCameraMenuControlsV2, model); f.screen.reveal();
+  const row = f.find('camera-menu-controls-point-swipe');
+  f.screen.update({ ...model, enabled: false }); assert.equal(row.target.disabled, true); f.select(row.name);
+  f.screen.update({ ...model, options: model.options.map(o => ({ ...o, enabled: o.id !== 'point-swipe' })) });
+  assert.equal(f.find(row.name), row); assert.equal(row.target.disabled, true); assert.deepEqual(f.calls, []);
+  f.screen.update(model); assert.equal(row.target.disabled, false);
+  f.screen.remove(); f.disposeKit();
+  const missing = fixture(renderCameraMenuControlsV2, model, { callbacks: { setCameraControls: undefined } });
+  missing.screen.reveal(); assert.equal(missing.find(row.name).target.disabled, true);
+  missing.screen.remove(); missing.disposeKit();
 });
 
 test('only public normal menu-kit is imported; no old renderer, DOM form or new account/service store', () => {
