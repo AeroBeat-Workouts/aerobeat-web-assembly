@@ -1,0 +1,608 @@
+{
+  "recordedAt": 1796843598.1519704,
+  "host": "dgx-spark-d",
+  "unit": "meshy-runtime-fit-001.service",
+  "group": "/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service",
+  "nativeUnitProperties": {
+    "TimeoutStopUSec": "10s",
+    "RuntimeMaxUSec": "3min",
+    "ControlGroup": "/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service",
+    "AllowedCPUs": "0-7",
+    "MemoryMax": "8589934592",
+    "MemorySwapMax": "0",
+    "CPUAffinity": "0-7",
+    "KillMode": "control-group",
+    "InvocationID": "4f7c6c3e17bb4b1f9661578f31515965"
+  },
+  "limits": {
+    "memory.max": "8589934592",
+    "memory.swap.max": "0",
+    "memory.current": "1367236608",
+    "memory.swap.current": "0",
+    "cpuset.cpus.effective": "0-7"
+  },
+  "processes": [
+    {
+      "pid": 169297,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 169297,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169298,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169299,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169300,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169301,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169302,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169303,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169323,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169324,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169325,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169326,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 169321,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 169321,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 169327,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 169327,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169337,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169346,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169347,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169348,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169349,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169350,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169351,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169352,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169353,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169354,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169355,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169356,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169358,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169359,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169360,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169361,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169362,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169363,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169365,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169366,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169367,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169373,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169375,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169381,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169382,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169383,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169384,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169385,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169386,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169387,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169388,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 169332,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 169332,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169336,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 169335,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 169335,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 169339,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 169339,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 169340,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 169340,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 169368,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 169368,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169370,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169413,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169414,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169415,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169416,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169417,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169418,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169419,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169420,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169421,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169422,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169423,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169424,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169425,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169426,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169427,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169428,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169429,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169430,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169431,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169432,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169433,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169434,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169435,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170432,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170433,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 169371,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 169371,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169390,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169391,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169392,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169393,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169394,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169395,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169396,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169397,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169398,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169399,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169400,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 169372,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 169372,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169374,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169376,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169377,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169378,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169379,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169380,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 170414,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 170414,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170416,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170418,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170419,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170420,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170421,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170427,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170430,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170431,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 170415,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 170415,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170417,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170422,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170423,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170424,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170425,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170426,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170428,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170429,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170452,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170453,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170454,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170455,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170456,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170457,
+          "mask": "0-7"
+        },
+        {
+          "tid": 171805,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 170461,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 170461,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170462,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170463,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170464,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170465,
+          "mask": "0-7"
+        },
+        {
+          "tid": 170466,
+          "mask": "0-7"
+        }
+      ]
+    }
+  ]
+}

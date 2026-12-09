@@ -1,0 +1,130 @@
+{
+  "asset": "flow-saber-solo-002",
+  "frame": "Blender authoring: +Y = shaft toward blade tip (exported as GLB -Z); -Z = FRONT face (button side); +Z = BACK; +X/-X = sides. Origin = existing grip point (GLB [0,0,0]); factory scale 2, rotation unchanged. Units: asset units (world = x2).",
+  "lengthSource": "In-game Flow saber: EQUIPMENT_SABER_LENGTH_WU 0.75 (gameplay-scene-model.js) and flow-saber-v1.glb extends 0.75 along -Z at scale 1. Reference factory scale is 2, so total asset length is about 0.75. Built with pommel base at Y=-0.024 and tip at Y=+0.726, total 0.750.",
+  "budget": {
+    "triangles": 1500,
+    "materials": [
+      "S_white",
+      "S_dark",
+      "S_glow",
+      "S_glass"
+    ],
+    "textures": 0
+  },
+  "parts": [
+    {
+      "name": "pommel",
+      "parent": "Shell (same mesh, base rows)",
+      "position": "Y -0.024 to 0.004",
+      "dims": "radius 0.0070-0.0146, oval Z +8%",
+      "material": "S_dark bottom cap band, S_white above",
+      "method": "lathe rows, 16 sides"
+    },
+    {
+      "name": "grip",
+      "parent": "Shell",
+      "position": "Y 0.010-0.110",
+      "dims": "per-angle radius = free space to all 4 real posed grip hands (rays, 16 angles x 31 stations) minus 0.8 mm, smoothed, capped by oval rx 0.0128 / rz- 0.0120 / rz+ 0.0165",
+      "material": "S_white body; S_dark full-length side panels (angles 0-2, 7-9) and front insert (11-13); S_glow edge strips (angles 6, 10, 14-15)",
+      "method": "per-angle lofted rings from hand-ray table; materials by face angle index"
+    },
+    {
+      "name": "shoulder",
+      "parent": "Shell",
+      "position": "Y 0.116-0.130",
+      "dims": "radius 0.0130 to 0.0166",
+      "material": "S_white",
+      "method": "lathe rows"
+    },
+    {
+      "name": "control_disc",
+      "parent": "shoulder, front face",
+      "position": "Y 0.1215, Z -0.0154",
+      "dims": "dark pad R 0.0058; glowing dot R 0.0030",
+      "material": "pad S_dark, dot S_glow",
+      "method": "two cylinders"
+    },
+    {
+      "name": "crown_slot_band",
+      "parent": "Crown",
+      "position": "Y 0.130-0.134",
+      "dims": "radius 0.0182-0.0186",
+      "material": "S_dark with two rows of horizontal S_glow dashes on both sides",
+      "method": "lathe band"
+    },
+    {
+      "name": "crown_rim",
+      "parent": "Crown",
+      "position": "Y 0.1346-0.1405",
+      "dims": "radius 0.0164-0.0152",
+      "material": "S_white",
+      "method": "lathe band"
+    },
+    {
+      "name": "collar_inner",
+      "parent": "Crown",
+      "position": "Y 0.1408-0.144",
+      "dims": "radius 0.0150-0.0158",
+      "material": "S_dark",
+      "method": "lathe step"
+    },
+    {
+      "name": "emitter_ring",
+      "parent": "Crown",
+      "position": "Y 0.1442-0.148",
+      "dims": "radius 0.0128-0.0136",
+      "material": "S_glow",
+      "method": "lathe step, capped"
+    },
+    {
+      "name": "blade_sheath",
+      "parent": "root",
+      "position": "Y 0.148 to tip 0.726",
+      "dims": "radius 0.0098 tapering to 0.0061, dome tip",
+      "material": "S_glass (saturated blue, emissive)",
+      "method": "10-sided lathe"
+    },
+    {
+      "name": "blade_core",
+      "parent": "blade",
+      "position": "Y 0.152-0.722",
+      "dims": "radius 0.0035-0.0029",
+      "material": "S_glow",
+      "method": "6-sided lathe"
+    },
+    {
+      "name": "blade_arcs",
+      "parent": "blade",
+      "position": "two helices inside the sheath at 0.55-0.62 r",
+      "dims": "3 jagged ribbons, 18 segments each, width 0.0028, on the sheath surface",
+      "material": "S_glow",
+      "method": "procedural ribbons (stand-in for electric arcs)"
+    },
+    {
+      "name": "front_L_pad",
+      "parent": "pommel front",
+      "position": "Y -0.007, Z -0.0146",
+      "dims": "0.0070 x 0.0042 x 0.0014",
+      "material": "S_glow",
+      "method": "cube"
+    },
+    {
+      "name": "back_ring",
+      "parent": "pommel back",
+      "position": "Y -0.007, Z +0.0150",
+      "dims": "R 0.0042, tube 0.0010",
+      "material": "S_glow",
+      "method": "torus 12x3"
+    },
+    {
+      "name": "strap",
+      "parent": "pommel side -X",
+      "position": "loop from Y -0.021 to +0.010, out to X -0.038",
+      "dims": "width 0.012, thickness 0.0018",
+      "material": "S_dark",
+      "method": "flat ribbon (9 points) + solidify"
+    }
+  ],
+  "status": "Paused after critic 04 (s2-c5, 1,448 triangles). Open: S-curve side profile and U-shaped glow line; head width (critics 03 and 04 disagree); the turnaround sheets will decide."
+}

@@ -1,0 +1,419 @@
+{
+  "softwareOnly": true,
+  "physicalQuestProof": false,
+  "hardwareGpuProof": false,
+  "recordedAt": "2026-12-09T19:12:27.302Z",
+  "node": "v22.23.5",
+  "playwright": "1.62.1",
+  "browserPid": 169327,
+  "httpPid": 169321,
+  "unit": "meshy-runtime-fit-001.service",
+  "mine": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+  "memoryMax": "8589934592",
+  "swapMax": "0",
+  "kernelCpuset": "0-7",
+  "nativeUnitProperties": "TimeoutStopUSec=10s\nRuntimeMaxUSec=3min\nAllowedCPUs=0-7\nMemoryMax=8589934592\nMemorySwapMax=0\nCPUAffinity=0-7\nKillMode=control-group\nInvocationID=4f7c6c3e17bb4b1f9661578f31515965\n",
+  "processes": [
+    {
+      "pid": 169297,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 169297,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169298,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169299,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169300,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169301,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169302,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169303,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169323,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169324,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169325,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169326,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "/home/derrick/aerobeat-menu-layouts-round4/node/bin/node",
+        "/home/derrick/meshy-runtime-fit-001/browser.cjs",
+        "/home/derrick/meshy-runtime-fit-001"
+      ]
+    },
+    {
+      "pid": 169321,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 169321,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "python3",
+        "-m",
+        "http.server",
+        "37891",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "/home/derrick/meshy-runtime-fit-001/review"
+      ]
+    },
+    {
+      "pid": 169327,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 169327,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169337,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169346,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169347,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169348,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169349,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169350,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169351,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169352,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169353,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169354,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169355,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169356,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169358,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169359,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169360,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169361,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169362,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169363,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169365,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169366,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169367,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169373,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169375,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169381,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169382,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169383,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169384,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169385,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169386,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169387,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169388,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "/home/derrick/aerobeat-menu-layouts-round4/.cache/ms-playwright/chromium-1234/chrome-linux/chrome --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,Translate,AutoDeElevate,OptimizationHints,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --use-angle=swiftshader --enable-unsafe-swiftshader --use-fake-device-for-media-stream --use-fake-ui-for-media-stream --use-file-for-fake-video-capture=/home/derrick/meshy-runtime-fit-001/whole-640x360.y4m --user-data-dir=/home/derrick/meshy-runtime-fit-001/tmp/playwright_chromiumdev_profile-OP8SvR --remote-debugging-pipe --no-startup-window --noerrdialogs --ozone-platform=headless --ozone-override-screen-size=800,600"
+      ]
+    },
+    {
+      "pid": 169332,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 169332,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169336,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "/home/derrick/aerobeat-menu-layouts-round4/.cache/ms-playwright/chromium-1234/chrome-linux/chrome_crashpad_handler",
+        "--monitor-self",
+        "--monitor-self-annotation=ptype=crashpad-handler",
+        "--database=/home/derrick/.config/chromium/Crash Reports",
+        "--annotation=lsb-release=Ubuntu 24.04.5 LTS",
+        "--annotation=plat=Linux",
+        "--annotation=prod=Chrome_Linux",
+        "--annotation=ver=151.0.7922.34",
+        "--initial-client-fd=7",
+        "--shared-client-connection"
+      ]
+    },
+    {
+      "pid": 169335,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 169335,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "/home/derrick/aerobeat-menu-layouts-round4/.cache/ms-playwright/chromium-1234/chrome-linux/chrome_crashpad_handler",
+        "--no-periodic-tasks",
+        "--monitor-self-annotation=ptype=crashpad-handler",
+        "--database=/home/derrick/.config/chromium/Crash Reports",
+        "--annotation=lsb-release=Ubuntu 24.04.5 LTS",
+        "--annotation=plat=Linux",
+        "--annotation=prod=Chrome_Linux",
+        "--annotation=ver=151.0.7922.34",
+        "--initial-client-fd=4",
+        "--shared-client-connection"
+      ]
+    },
+    {
+      "pid": 169339,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 169339,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "/home/derrick/aerobeat-menu-layouts-round4/.cache/ms-playwright/chromium-1234/chrome-linux/chrome --type=zygote --no-zygote-sandbox --no-sandbox --headless --crashpad-handler-pid=169332 --enable-crash-reporter=, --noerrdialogs --user-data-dir=/home/derrick/meshy-runtime-fit-001/tmp/playwright_chromiumdev_profile-OP8SvR --change-stack-guard-on-fork=enable --no-first-run --ozone-platform=headless --ozone-override-screen-size=800,600 --use-angle=swiftshader-webgl"
+      ]
+    },
+    {
+      "pid": 169340,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 169340,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "/home/derrick/aerobeat-menu-layouts-round4/.cache/ms-playwright/chromium-1234/chrome-linux/chrome --type=zygote --no-sandbox --headless --crashpad-handler-pid=169332 --enable-crash-reporter=, --noerrdialogs --user-data-dir=/home/derrick/meshy-runtime-fit-001/tmp/playwright_chromiumdev_profile-OP8SvR --change-stack-guard-on-fork=enable --no-first-run --ozone-platform=headless --ozone-override-screen-size=800,600 --use-angle=swiftshader-webgl"
+      ]
+    },
+    {
+      "pid": 169368,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 169368,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169369,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169370,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "/home/derrick/aerobeat-menu-layouts-round4/.cache/ms-playwright/chromium-1234/chrome-linux/chrome --type=gpu-process --no-sandbox --disable-dev-shm-usage --disable-breakpad --headless --ozone-platform=headless --use-angle=swiftshader --enable-unsafe-swiftshader --crashpad-handler-pid=169332 --enable-crash-reporter=, --noerrdialogs --user-data-dir=/home/derrick/meshy-runtime-fit-001/tmp/playwright_chromiumdev_profile-OP8SvR --change-stack-guard-on-fork=enable --gpu-preferences=YAAAAAAAAAAgAAAEAAAAAAAAAAAAAGAASAAAAAAAAAABAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAMAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAMAAAAAQAAAAAAAAAAAAAACAAAAAAAAAAIAAAAAAAAAA== --shared-files --field-trial-handle=3,i,11318952065883515313,13817969560227051959,262144 --enable-features=CDPScreenshotNewSurface --disable-features=AutoDeElevate,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,OptimizationHints,PaintHolding,ThirdPartyStoragePartitioning,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=7,i,12617211065817197595,15471714622245844776,4 --trace-process-track-uuid=3190708988185955192"
+      ]
+    },
+    {
+      "pid": 169371,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 169371,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169390,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169391,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169392,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169393,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169394,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169395,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169396,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169397,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169398,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169399,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169400,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "/home/derrick/aerobeat-menu-layouts-round4/.cache/ms-playwright/chromium-1234/chrome-linux/chrome --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --no-sandbox --disable-dev-shm-usage --use-fake-device-for-media-stream --use-file-for-fake-video-capture=/home/derrick/meshy-runtime-fit-001/whole-640x360.y4m --use-angle=swiftshader --mute-audio --crashpad-handler-pid=169332 --enable-crash-reporter=, --noerrdialogs --user-data-dir=/home/derrick/meshy-runtime-fit-001/tmp/playwright_chromiumdev_profile-OP8SvR --change-stack-guard-on-fork=enable --shared-files=v8_context_snapshot_data:100 --field-trial-handle=3,i,11318952065883515313,13817969560227051959,262144 --enable-features=CDPScreenshotNewSurface --disable-features=AutoDeElevate,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,OptimizationHints,PaintHolding,ThirdPartyStoragePartitioning,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=7,i,12617211065817197595,15471714622245844776,4 --trace-process-track-uuid=3190708989122997041"
+      ]
+    },
+    {
+      "pid": 169372,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 169372,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169374,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169376,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169377,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169378,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169379,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169380,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "/home/derrick/aerobeat-menu-layouts-round4/.cache/ms-playwright/chromium-1234/chrome-linux/chrome --type=utility --utility-sub-type=storage.mojom.StorageService --lang=en-US --service-sandbox-type=utility --no-sandbox --disable-dev-shm-usage --use-fake-device-for-media-stream --use-file-for-fake-video-capture=/home/derrick/meshy-runtime-fit-001/whole-640x360.y4m --use-angle=swiftshader --mute-audio --crashpad-handler-pid=169332 --enable-crash-reporter=, --noerrdialogs --user-data-dir=/home/derrick/meshy-runtime-fit-001/tmp/playwright_chromiumdev_profile-OP8SvR --change-stack-guard-on-fork=enable --shared-files=v8_context_snapshot_data:100 --field-trial-handle=3,i,11318952065883515313,13817969560227051959,262144 --enable-features=CDPScreenshotNewSurface --disable-features=AutoDeElevate,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,OptimizationHints,PaintHolding,ThirdPartyStoragePartitioning,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=7,i,12617211065817197595,15471714622245844776,4 --trace-process-track-uuid=3190708990060038890"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+{
+  "recordedAt": 1796843555.6066587,
+  "host": "derrick-Legion-Go-8APU1",
+  "unit": "meshy-runtime-fit-001-driver.service",
+  "group": "/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001-driver.service",
+  "nativeUnitProperties": {
+    "TimeoutStopUSec": "10s",
+    "RuntimeMaxUSec": "2min 30s",
+    "ControlGroup": "/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001-driver.service",
+    "AllowedCPUs": "0-7",
+    "MemoryMax": "8589934592",
+    "MemorySwapMax": "0",
+    "CPUAffinity": "0-7",
+    "KillMode": "control-group",
+    "InvocationID": "d3b6c99f49e0461687abca7625af729d"
+  },
+  "limits": {
+    "memory.max": "8589934592",
+    "memory.swap.max": "0",
+    "memory.current": "115347456",
+    "memory.swap.current": "0",
+    "cpuset.cpus.effective": null
+  },
+  "processes": [
+    {
+      "pid": 2869374,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001-driver.service\n",
+      "tasks": [
+        {
+          "tid": 2869374,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2869375,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2869376,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2869377,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2869378,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2869379,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2869380,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 2869381,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001-driver.service\n",
+      "tasks": [
+        {
+          "tid": 2869381,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 2869431,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001-driver.service\n",
+      "tasks": [
+        {
+          "tid": 2869431,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2869432,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2869433,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2869434,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2869435,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2869436,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2869437,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2869438,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2869439,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2869440,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2869441,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 2869503,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001-driver.service\n",
+      "tasks": [
+        {
+          "tid": 2869503,
+          "mask": "0-7"
+        }
+      ]
+    }
+  ]
+}

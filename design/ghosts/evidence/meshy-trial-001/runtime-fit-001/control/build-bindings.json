@@ -1,0 +1,133 @@
+{
+  "sourceHEAD": "c4fd72414df0937311781cf7188a6d7380291386",
+  "build": "dist-meshy-runtime-fit-001",
+  "bodyHighLowIdenticalToC6Inputs": true,
+  "bindings": [
+    {
+      "input": "design/ghosts/evidence/meshy-trial-001/fit/low.glb",
+      "built": "dist-meshy-runtime-fit-001/assets/gameplay/private-reference-preview/private-reference/saber.glb",
+      "sha256": "bedff376dd1ef2cff3a163deabc993e08fd2c23078686e574ed9ded5664bef20",
+      "bytes": 6159892,
+      "materials": [
+        {
+          "doubleSided": true,
+          "name": "Material_0",
+          "normalTexture": {
+            "index": 0
+          },
+          "pbrMetallicRoughness": {
+            "baseColorTexture": {
+              "index": 1
+            },
+            "metallicRoughnessTexture": {
+              "index": 2
+            }
+          }
+        }
+      ],
+      "images": 3,
+      "textures": 3
+    },
+    {
+      "input": "design/ghosts/evidence/meshy-trial-001/fit/game-body-high-left.glb",
+      "built": "dist-meshy-runtime-fit-001/assets/gameplay/private-reference-preview/private-reference/glove-body-high-left.glb",
+      "sha256": "7345fbd123794a1b124e3566131d052a63a4caeed3f69681314654dc4901e25e",
+      "bytes": 11217296,
+      "materials": [
+        {
+          "doubleSided": true,
+          "name": "Material_0",
+          "normalTexture": {
+            "index": 0
+          },
+          "pbrMetallicRoughness": {
+            "baseColorTexture": {
+              "index": 1
+            },
+            "metallicRoughnessTexture": {
+              "index": 2
+            }
+          }
+        }
+      ],
+      "images": 3,
+      "textures": 3
+    },
+    {
+      "input": "design/ghosts/evidence/meshy-trial-001/fit/game-body-high-right.glb",
+      "built": "dist-meshy-runtime-fit-001/assets/gameplay/private-reference-preview/private-reference/glove-body-high-right.glb",
+      "sha256": "f762d3960ed810bcae61655d5612bd09cb4470e86990c4b4e0b2e31c9844b4df",
+      "bytes": 11217296,
+      "materials": [
+        {
+          "doubleSided": true,
+          "name": "Material_0",
+          "normalTexture": {
+            "index": 0
+          },
+          "pbrMetallicRoughness": {
+            "baseColorTexture": {
+              "index": 1
+            },
+            "metallicRoughnessTexture": {
+              "index": 2
+            }
+          }
+        }
+      ],
+      "images": 3,
+      "textures": 3
+    },
+    {
+      "input": "design/ghosts/evidence/meshy-trial-001/fit/game-body-low-left.glb",
+      "built": "dist-meshy-runtime-fit-001/assets/gameplay/private-reference-preview/private-reference/glove-body-low-left.glb",
+      "sha256": "ee009cb44a5f0ec659865987da7f6f61ab1422ee3b09f6e68f9726bf5577bc78",
+      "bytes": 11217296,
+      "materials": [
+        {
+          "doubleSided": true,
+          "name": "Material_0",
+          "normalTexture": {
+            "index": 0
+          },
+          "pbrMetallicRoughness": {
+            "baseColorTexture": {
+              "index": 1
+            },
+            "metallicRoughnessTexture": {
+              "index": 2
+            }
+          }
+        }
+      ],
+      "images": 3,
+      "textures": 3
+    },
+    {
+      "input": "design/ghosts/evidence/meshy-trial-001/fit/game-body-low-right.glb",
+      "built": "dist-meshy-runtime-fit-001/assets/gameplay/private-reference-preview/private-reference/glove-body-low-right.glb",
+      "sha256": "8ff1c166e99000338c535c1d02529cecd02616b08cf709d949d23fa54571fe76",
+      "bytes": 11217296,
+      "materials": [
+        {
+          "doubleSided": true,
+          "name": "Material_0",
+          "normalTexture": {
+            "index": 0
+          },
+          "pbrMetallicRoughness": {
+            "baseColorTexture": {
+              "index": 1
+            },
+            "metallicRoughnessTexture": {
+              "index": 2
+            }
+          }
+        }
+      ],
+      "images": 3,
+      "textures": 3
+    }
+  ],
+  "nativeImport": "pending actual D SDK capture"
+}

@@ -1,0 +1,11 @@
+exec(open('/home/derrick/aerobeat-solo-equipment-001/saber.py').read())
+SP.clear();S=build_saber();print('tris',tris(S))
+O=R/'final'/'saber';O.mkdir(parents=True,exist_ok=True)
+for o in bpy.data.objects: o.select_set(o in S)
+bpy.ops.export_scene.gltf(filepath=str(O/'flow-saber-solo-001.glb'),export_format='GLB',use_selection=True,export_apply=True,export_yup=True,export_materials='EXPORT',export_cameras=False,export_lights=False)
+bpy.ops.wm.save_as_mainfile(filepath=str(O/'flow-saber-solo-001.blend'),compress=True,copy=True)
+before=set(bpy.data.objects);bpy.ops.import_scene.gltf(filepath=str(O/'flow-saber-solo-001.glb'))
+new=[o for o in bpy.data.objects if o not in before];print('reimport tris',tris([o for o in new if o.type=='MESH']),'mats',len({m.name for o in new if o.type=='MESH' for m in o.data.materials}))
+import mathutils
+bb=[o.matrix_world@mathutils.Vector(c) for o in new if o.type=='MESH' for c in o.bound_box];print('bbox y',min(v.y for v in bb),max(v.y for v in bb))
+for o in new: bpy.data.objects.remove(o,do_unlink=True)

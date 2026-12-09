@@ -1,0 +1,5 @@
+exec(open('/home/derrick/aerobeat-solo-equipment-001/saber2.py').read())
+SP.clear();S=build_saber2();print('tris',tris(S),breakdown(S))
+exec(open('/home/derrick/aerobeat-solo-equipment-001/jchk.py').read())
+L=.300;render_prod(S,(0,(L-.03)/2,0),(L+.03)*1.08,'s2-it02',tag='p_',res=640)
+render_prod(S,(0,.125,0),.07,'s2-it02',tag='h_',res=400,views={'front':(0,0,-3),'side':(3,0,0),'threeq':(2.1,.35,-2.1)})

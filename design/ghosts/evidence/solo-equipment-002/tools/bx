@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# usage: bx file.py  -> runs in live blender on spark-c, prints output
+set -e; n=$(date +%s%N); f=${1:--}
+ssh -o BatchMode=yes spark-c "cat > ~/aerobeat-solo-equipment-001/queue/.$n.tmp && mv ~/aerobeat-solo-equipment-001/queue/.$n.tmp ~/aerobeat-solo-equipment-001/queue/$n.py; for i in \$(seq 1 1200); do [ -f ~/aerobeat-solo-equipment-001/queue/$n.out ] && { cat ~/aerobeat-solo-equipment-001/queue/$n.out; exit 0; }; sleep 0.25; done; echo TIMEOUT" < "$f"

@@ -1,0 +1,30 @@
+dist-meshy-runtime-fit-001/assets/gameplay/0.0.13/any-note/outlined-circle-v1.glb: OK
+dist-meshy-runtime-fit-001/assets/gameplay/0.0.13/athlete-marker/sphere-v1.glb: OK
+dist-meshy-runtime-fit-001/assets/gameplay/0.0.13/bomb/urchin-v1.glb: OK
+dist-meshy-runtime-fit-001/assets/gameplay/0.0.13/boxing-glove/boxing-glove-v1.glb: OK
+dist-meshy-runtime-fit-001/assets/gameplay/0.0.13/directional-arrow/rounded-outline-v1.glb: OK
+dist-meshy-runtime-fit-001/assets/gameplay/0.0.13/flow-saber/flow-saber-v1.glb: OK
+dist-meshy-runtime-fit-001/assets/gameplay/0.0.13/guard/outlined-shield-v1.glb: OK
+dist-meshy-runtime-fit-001/assets/gameplay/0.0.13/knee-pad/segmented-lightwrap-v1.glb: OK
+dist-meshy-runtime-fit-001/assets/gameplay/0.0.13/knee-target/hover-shell-strike-v1.glb: OK
+dist-meshy-runtime-fit-001/assets/gameplay/0.0.13/track/blue-glass-v1.glb: OK
+dist-meshy-runtime-fit-001/assets/gameplay/0.0.13/wall/red-glass-v1.glb: OK
+dist-meshy-runtime-fit-001/assets/gameplay/private-reference-preview/private-reference/glove-body-high-left.glb: OK
+dist-meshy-runtime-fit-001/assets/gameplay/private-reference-preview/private-reference/glove-body-high-right.glb: OK
+dist-meshy-runtime-fit-001/assets/gameplay/private-reference-preview/private-reference/glove-body-low-left.glb: OK
+dist-meshy-runtime-fit-001/assets/gameplay/private-reference-preview/private-reference/glove-body-low-right.glb: OK
+dist-meshy-runtime-fit-001/assets/gameplay/private-reference-preview/private-reference/saber.glb: OK
+dist-meshy-runtime-fit-001/assets/ghosts-r5-Cf8ZCe5j.css: OK
+dist-meshy-runtime-fit-001/assets/ghosts-r5-DD90rg0l.js: OK
+dist-meshy-runtime-fit-001/assets/high.glb: OK
+dist-meshy-runtime-fit-001/assets/low.glb: OK
+dist-meshy-runtime-fit-001/ghosts-r5.html: OK
+dist-meshy-runtime-fit-001/references/b-contour-boxing.png: OK
+dist-meshy-runtime-fit-001/references/b-contour-flow.png: OK
+Running as unit: meshy-runtime-fit-001-driver.service; invocation ID: d3b6c99f49e0461687abca7625af729d
+Finished with result: exit-code
+Main processes terminated with: code=exited/status=1
+Service runtime: 1min 34.430s
+CPU time consumed: 7.748s
+Memory peak: 200.6M
+Memory swap peak: 0B

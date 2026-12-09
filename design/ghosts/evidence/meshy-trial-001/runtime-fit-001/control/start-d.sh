@@ -43,6 +43,13 @@ print(json.dumps({'host':socket.gethostname(),'recordedAt':datetime.datetime.now
 PY
 scp -q -o BatchMode=yes "$control/browser.cjs" "$control/snapshot.py" "dgx-spark-d:$remote/"
 scp -q -o BatchMode=yes "$AEROBEAT_MESHY_FAKE_VIDEO" "dgx-spark-d:$remote/whole-640x360.y4m"
+ssh -o BatchMode=yes dgx-spark-d "taskset -c 0-7 sha256sum '$remote/whole-640x360.y4m'; stat -c %s '$remote/whole-640x360.y4m'" > "$control/remote-y4m-byte-match.txt"
+python3 - "$control/remote-y4m-byte-match.txt" <<'PY'
+import pathlib,sys
+lines=pathlib.Path(sys.argv[1]).read_text().splitlines()
+assert lines[0].split()[0]=='260c86797bb819550d0755462f6d5e971828da67848a5b2d6aed8207e34c1696'
+assert lines[1]=='724044648'
+PY
 rsync -a --no-owner --no-group dist-meshy-runtime-fit-001/ "dgx-spark-d:$remote/review/"
 ssh -o BatchMode=yes dgx-spark-d "cd '$remote/review' && sha256sum -c -" < <(sed -n 's@  dist-meshy-runtime-fit-001/@  @p' "$control/build-sha256.txt") > "$control/remote-build-byte-match.txt"
 # Same210s reserve covers launch + native caps + stop/physical return before hard23ET.

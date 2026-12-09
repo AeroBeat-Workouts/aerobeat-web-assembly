@@ -1,6 +1,12 @@
 # Meshy private equipment trial — active
 
-Current: both private cloud models succeeded and downloaded,60included credits consumed. Fit workerd7439918 owns`.9.2`; capturepreparation workerd37489e3 owns`.9.3`. Actual D build/capture is HELD for one fitted candidate set and parent release. Raw outputs and all eight vendor previews inspected; no final art/fit verdict yet.
+Current: the two models cost60included credits, with no additional purchase. One provisional fitted set and one actual private-build capture are complete. **Fitting remains NOT YET.** The literal three-way board is `design/ghosts/evidence/meshy-trial-001/comparison/index.html`; fresh Saber critic e6b08285/.9.4 and Glove critic528446d0/.9.5 are the only review pass, now active. Next: collect their candid verdicts, finish README/results and hand off only to C4. No more generation, geometry or native capture in this trial.
+
+Candidate/source checkpoint `c4fd72414df0937311781cf7188a6d7380291386` was verified against the exact remote before one local build (2.795s) and one D capture. Saber1,500triangles; four Gloves2,023each. All five actual binaries, original source image/material bytes and finite attributes passed parent checks. The actual SDK imported all five and rendered80/80states with81/81passing restores. Raw capture result remains **FALSE**, solely `/favicon.ico`404; no error filtering or retry. Correct two Boxing cuff variants and Flow EMPTY were recorded. Current body/rig/SDK/defaults are unchanged.
+
+Parent personally verified local build return before D launch, then complete final D/local return at14:17ET before image analysis. D13PIDs/129TIDs and local40PIDs/56TIDs were absent, scopes absent, ports closed, MainPID0 and no GPU workload. Remote kernel and observed thread masks0–7; local kernel samples null remain UNPROVEN. The retained real2,095-frame fixture was copied and byte-verified, then its owned D copy and Chromium temporary files were removed at14:18. Original footage, B/C resources and all claims are untouched. Capture child d37489e3 closed only `.9.3`; logs/build assets are intentionally retained, not live services.
+
+Fit worker d7439918/.9.2 remains HOLD/open. Finite-ray outside counts69/73/74/74 include5LOW-left cuff witnesses; all failure IDs and unsigned distances remain in `fit/fit.json`. No hidden-contact or Blender roundtrip claim: native Blender was unavailable and the optional helper entry is UNEXECUTED. Parent has opened eight actual comparison images so far; two fresh critics independently inspect the full prop cases. Existing body acceptance rows and helmet hold remain unchanged.
 
 ## Approved outcome and current decision
 

@@ -1,0 +1,95 @@
+{
+  "softwareOnly": true,
+  "physicalQuestProof": false,
+  "hardwareGpuProof": false,
+  "recordedAt": "2026-12-09T19:14:04.067Z",
+  "node": "v22.23.5",
+  "playwright": "1.62.1",
+  "browserPid": 169327,
+  "httpPid": 169321,
+  "unit": "meshy-runtime-fit-001.service",
+  "mine": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+  "memoryMax": "8589934592",
+  "swapMax": "0",
+  "kernelCpuset": "0-7",
+  "nativeUnitProperties": "TimeoutStopUSec=10s\nRuntimeMaxUSec=3min\nAllowedCPUs=0-7\nMemoryMax=8589934592\nMemorySwapMax=0\nCPUAffinity=0-7\nKillMode=control-group\nInvocationID=4f7c6c3e17bb4b1f9661578f31515965\n",
+  "processes": [
+    {
+      "pid": 169297,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 169297,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169298,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169299,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169300,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169301,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169302,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169303,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169323,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169324,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169325,
+          "mask": "0-7"
+        },
+        {
+          "tid": 169326,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "/home/derrick/aerobeat-menu-layouts-round4/node/bin/node",
+        "/home/derrick/meshy-runtime-fit-001/browser.cjs",
+        "/home/derrick/meshy-runtime-fit-001"
+      ]
+    },
+    {
+      "pid": 169327,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 169327,
+          "mask": "0-7"
+        }
+      ],
+      "argv": []
+    },
+    {
+      "pid": 169321,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/meshy-runtime-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 169321,
+          "mask": "0-7"
+        }
+      ],
+      "argv": []
+    }
+  ]
+}

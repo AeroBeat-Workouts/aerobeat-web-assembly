@@ -1,0 +1,233 @@
+{
+  "expectedCaptures": 80,
+  "captureComplete": true,
+  "restorationComplete": true,
+  "captureChecksPassed": false,
+  "equipmentDisabled": true,
+  "contextsClosed": true,
+  "browserClosed": true,
+  "errors": [
+    "Failed to load resource: the server responded with a status of 404 (File not found)"
+  ],
+  "captures": 80,
+  "captured": 80,
+  "restores": 81,
+  "passingRestores": 81,
+  "states": {
+    "flow-low": {
+      "states": 20,
+      "activeGloveModels": [],
+      "loadedIds": [
+        "any-note/outlined-circle-v1",
+        "athlete-marker/sphere-v1",
+        "bomb/urchin-v1",
+        "boxing-glove/boxing-glove-v1",
+        "directional-arrow/rounded-outline-v1",
+        "flow-saber/flow-saber-v1",
+        "guard/outlined-shield-v1",
+        "knee-pad/segmented-lightwrap-v1",
+        "knee-target/hover-shell-strike-v1",
+        "track/blue-glass-v1",
+        "wall/red-glass-v1",
+        "boxing-glove/boxing-glove-v1-body-high-right",
+        "boxing-glove/boxing-glove-v1-body-low-left",
+        "boxing-glove/boxing-glove-v1-body-low-right"
+      ]
+    },
+    "boxing-low": {
+      "states": 20,
+      "activeGloveModels": [
+        {
+          "id": "boxing-glove/boxing-glove-v1-body-low-left",
+          "sha256": "ee009cb44a5f0ec659865987da7f6f61ab1422ee3b09f6e68f9726bf5577bc78",
+          "skinLod": "low",
+          "hand": "left"
+        },
+        {
+          "id": "boxing-glove/boxing-glove-v1-body-low-right",
+          "sha256": "8ff1c166e99000338c535c1d02529cecd02616b08cf709d949d23fa54571fe76",
+          "skinLod": "low",
+          "hand": "right"
+        }
+      ],
+      "loadedIds": [
+        "any-note/outlined-circle-v1",
+        "athlete-marker/sphere-v1",
+        "bomb/urchin-v1",
+        "boxing-glove/boxing-glove-v1",
+        "directional-arrow/rounded-outline-v1",
+        "flow-saber/flow-saber-v1",
+        "guard/outlined-shield-v1",
+        "knee-pad/segmented-lightwrap-v1",
+        "knee-target/hover-shell-strike-v1",
+        "track/blue-glass-v1",
+        "wall/red-glass-v1",
+        "boxing-glove/boxing-glove-v1-body-high-right",
+        "boxing-glove/boxing-glove-v1-body-low-left",
+        "boxing-glove/boxing-glove-v1-body-low-right"
+      ]
+    },
+    "flow-high": {
+      "states": 20,
+      "activeGloveModels": [],
+      "loadedIds": [
+        "any-note/outlined-circle-v1",
+        "athlete-marker/sphere-v1",
+        "bomb/urchin-v1",
+        "boxing-glove/boxing-glove-v1",
+        "directional-arrow/rounded-outline-v1",
+        "flow-saber/flow-saber-v1",
+        "guard/outlined-shield-v1",
+        "knee-pad/segmented-lightwrap-v1",
+        "knee-target/hover-shell-strike-v1",
+        "track/blue-glass-v1",
+        "wall/red-glass-v1",
+        "boxing-glove/boxing-glove-v1-body-high-right",
+        "boxing-glove/boxing-glove-v1-body-low-left",
+        "boxing-glove/boxing-glove-v1-body-low-right"
+      ]
+    },
+    "boxing-high": {
+      "states": 20,
+      "activeGloveModels": [
+        {
+          "id": "boxing-glove/boxing-glove-v1",
+          "sha256": "7345fbd123794a1b124e3566131d052a63a4caeed3f69681314654dc4901e25e",
+          "skinLod": "high",
+          "hand": "left"
+        },
+        {
+          "id": "boxing-glove/boxing-glove-v1-body-high-right",
+          "sha256": "f762d3960ed810bcae61655d5612bd09cb4470e86990c4b4e0b2e31c9844b4df",
+          "skinLod": "high",
+          "hand": "right"
+        }
+      ],
+      "loadedIds": [
+        "any-note/outlined-circle-v1",
+        "athlete-marker/sphere-v1",
+        "bomb/urchin-v1",
+        "boxing-glove/boxing-glove-v1",
+        "directional-arrow/rounded-outline-v1",
+        "flow-saber/flow-saber-v1",
+        "guard/outlined-shield-v1",
+        "knee-pad/segmented-lightwrap-v1",
+        "knee-target/hover-shell-strike-v1",
+        "track/blue-glass-v1",
+        "wall/red-glass-v1",
+        "boxing-glove/boxing-glove-v1-body-high-right",
+        "boxing-glove/boxing-glove-v1-body-low-left",
+        "boxing-glove/boxing-glove-v1-body-low-right"
+      ]
+    }
+  },
+  "initialEquipment": {
+    "referenceEquipment": {
+      "kind": "private reference prototypes; not an SDK release or new-art acceptance",
+      "baseSdk": {
+        "revision": "1a45a04246db69e57af34d0e3fe9082f29d8eb17",
+        "release": "0.0.13",
+        "sourceCommit": "54e83d89264b2cedbdcc616ddd7c8b386ac9e204",
+        "inventorySha256": "77e90badd35b8e21460045f05ab669d624bd6249b1b248609f32778b48660123",
+        "proofSha256": "0bbf78d723babd15150b8dfbf544f5b289673bdf98f9ddc738c46fa682d1ebdb"
+      },
+      "selected": [
+        {
+          "id": "flow-saber/flow-saber-v1",
+          "role": "flow-saber",
+          "variant": "flow-saber-v1",
+          "bytes": 6159892,
+          "sha256": "bedff376dd1ef2cff3a163deabc993e08fd2c23078686e574ed9ded5664bef20",
+          "path": "private-reference/saber.glb",
+          "manifestPath": null,
+          "privatePrototype": true,
+          "gripDistanceGLB": 0.055404309430586905
+        },
+        {
+          "id": "boxing-glove/boxing-glove-v1",
+          "role": "boxing-glove",
+          "variant": "boxing-glove-v1",
+          "bytes": 11217296,
+          "sha256": "7345fbd123794a1b124e3566131d052a63a4caeed3f69681314654dc4901e25e",
+          "path": "private-reference/glove-body-high-left.glb",
+          "manifestPath": null,
+          "privatePrototype": true,
+          "skinLod": "high",
+          "hand": "left"
+        },
+        {
+          "id": "boxing-glove/boxing-glove-v1-body-high-right",
+          "role": "boxing-glove",
+          "variant": "boxing-glove-v1",
+          "bytes": 11217296,
+          "sha256": "f762d3960ed810bcae61655d5612bd09cb4470e86990c4b4e0b2e31c9844b4df",
+          "path": "private-reference/glove-body-high-right.glb",
+          "manifestPath": null,
+          "privatePrototype": true,
+          "skinLod": "high",
+          "hand": "right"
+        },
+        {
+          "id": "boxing-glove/boxing-glove-v1-body-low-left",
+          "role": "boxing-glove",
+          "variant": "boxing-glove-v1",
+          "bytes": 11217296,
+          "sha256": "ee009cb44a5f0ec659865987da7f6f61ab1422ee3b09f6e68f9726bf5577bc78",
+          "path": "private-reference/glove-body-low-left.glb",
+          "manifestPath": null,
+          "privatePrototype": true,
+          "skinLod": "low",
+          "hand": "left"
+        },
+        {
+          "id": "boxing-glove/boxing-glove-v1-body-low-right",
+          "role": "boxing-glove",
+          "variant": "boxing-glove-v1",
+          "bytes": 11217296,
+          "sha256": "8ff1c166e99000338c535c1d02529cecd02616b08cf709d949d23fa54571fe76",
+          "path": "private-reference/glove-body-low-right.glb",
+          "manifestPath": null,
+          "privatePrototype": true,
+          "skinLod": "low",
+          "hand": "right"
+        }
+      ]
+    },
+    "enabled": false,
+    "state": "ready",
+    "instanceCount": 0,
+    "roles": [],
+    "modes": [],
+    "depthTest": true,
+    "depthWrite": false,
+    "assetMode": "none",
+    "loadedIds": [
+      "any-note/outlined-circle-v1",
+      "athlete-marker/sphere-v1",
+      "bomb/urchin-v1",
+      "boxing-glove/boxing-glove-v1",
+      "directional-arrow/rounded-outline-v1",
+      "flow-saber/flow-saber-v1",
+      "guard/outlined-shield-v1",
+      "knee-pad/segmented-lightwrap-v1",
+      "knee-target/hover-shell-strike-v1",
+      "track/blue-glass-v1",
+      "wall/red-glass-v1",
+      "boxing-glove/boxing-glove-v1-body-high-right",
+      "boxing-glove/boxing-glove-v1-body-low-left",
+      "boxing-glove/boxing-glove-v1-body-low-right"
+    ],
+    "shas": {
+      "boxing-glove/boxing-glove-v1": "7345fbd123794a1b124e3566131d052a63a4caeed3f69681314654dc4901e25e",
+      "flow-saber/flow-saber-v1": "bedff376dd1ef2cff3a163deabc993e08fd2c23078686e574ed9ded5664bef20",
+      "boxing-glove/boxing-glove-v1-body-high-right": "f762d3960ed810bcae61655d5612bd09cb4470e86990c4b4e0b2e31c9844b4df",
+      "boxing-glove/boxing-glove-v1-body-low-left": "ee009cb44a5f0ec659865987da7f6f61ab1422ee3b09f6e68f9726bf5577bc78",
+      "boxing-glove/boxing-glove-v1-body-low-right": "8ff1c166e99000338c535c1d02529cecd02616b08cf709d949d23fa54571fe76"
+    },
+    "factory": "AeroPlayCanvasRenderer.stageGameplayEquipment \u2192 stageSaber/stageGlove; actual GLBs/materials/halo/AO",
+    "activeGloveModels": [],
+    "poses": [],
+    "attachment": "posed palette \u00d7 inverse bind^-1; authored palm grip frame; inferred contact, not supplied B geometry"
+  },
+  "initialError": null
+}

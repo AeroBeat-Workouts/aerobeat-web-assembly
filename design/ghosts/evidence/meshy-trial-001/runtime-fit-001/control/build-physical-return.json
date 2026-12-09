@@ -1,0 +1,24 @@
+{
+  "unit": "meshy-runtime-fit-001-build.service",
+  "observedPids": [
+    2866622,
+    2866629,
+    2866632,
+    2866633,
+    2866679,
+    2866682
+  ],
+  "presentPids": [],
+  "observedTidCount": 46,
+  "presentTids": [],
+  "scopePresent": false,
+  "unitProperties": "MainPID=0\nControlGroup=\nLoadState=not-found\nActiveState=inactive\n",
+  "kernelCpusetSamples": [
+    null,
+    null,
+    null,
+    null
+  ],
+  "allObservedThreadsCpu0to7": true,
+  "physicalReturn": true
+}

@@ -1,0 +1,5 @@
+exec(open('/home/derrick/aerobeat-solo-equipment-001/lib.py').read());hands=reload_hands()
+exec(open('/home/derrick/aerobeat-solo-equipment-001/glove2.py').read())
+GP.clear();KEEP=[];G=build_glove2('high-left');print('tris',tris(G),{o.name:tris([o]) for o in G})
+print('contain (hand pts out, cuff pts outside-cuff-wall, min mm)',contain2(G,'high-left'))
+render_prod(G,(0,0,-.03),.6,'g2-it02',res=420,up=(0,0,1),views={'front':(0,-3,0),'side':(3,0,0),'back':(0,3,0),'threeq':(2.1,-2.1,.4)})

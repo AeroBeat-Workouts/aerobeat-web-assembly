@@ -1,6 +1,8 @@
-# Meshy trial — cloud models complete; hand fit pending
+# Meshy trial — generated and tested; not ready to ship
 
-Two private Meshy tasks succeeded. **60 included credits used**, no purchase or permanent-credit use. The raw models look recognizable, but this is not an art or hand-fit acceptance verdict. Fitting and the genuine private-build comparison are next.
+**60 included credits bought two recognizable textured models. Both imported into the real private build, but fitting is not accepted.** No extra credit purchase or permanent credits were used. One fresh visual review per prop is running; no further generation or art iteration is authorized by this trial.
+
+Open `comparison/index.html` for the original reference / fitted Meshy / previous-best images. It includes front, side, TOP and three-quarter for both detail levels and hands. Image files are unmodified; the HTML only scales their display. TOP has no literal reference, and the original three-quarter views are incomplete or not cleanly isolated. Separate captures are not a certified camera or pixel match.
 
 Derrick approved the Meshy Pro trial on December9 at12:55ET via C4. The prior procedural Saber008/Glove005 package9e2e2aa remains frozen and NOT YET. Pre-paid inputs/client checkpoint267839b was verified against the exact Git remote and Dolt before submission.
 
@@ -11,7 +13,7 @@ Derrick approved the Meshy Pro trial on December9 at12:55ET via C4. The prior pr
 | Saber |1,500|6,100,172|58.883s|30|
 | Glove |2,078|11,064,548|111.387s|30|
 
-Each GLB has one physical material, three embedded texture images, POSITION/NORMAL/TEXCOORD_0 and no node transform or glTF extensions. The Glove target was2,000; the returned2,078 remains below the2,500 final budget, with422triangles available for any cuff work. Raw output is immutable under`service/{saber,glove}/model.glb`; fitted exports will be separate. Parent parsed both actual binaries and personally opened all eight vendor previews. Those512px preview payloads are WebP despite their downloaded`.png` names; bytes were not converted or retouched. They are vendor previews, not images from AeroBeat.
+Each GLB has one physical material, three embedded texture images, POSITION/NORMAL/TEXCOORD_0 and no node transform or glTF extensions. The Glove target was2,000; the returned2,078 remains below the2,500 final budget. After the single fitting attempt each exported Glove has2,023triangles. Raw output is immutable under`service/{saber,glove}/model.glb`; fitted exports are separate in`fit/`. Parent parsed both actual binaries and personally opened all eight vendor previews. Those512px preview payloads are WebP despite their downloaded`.png` names; bytes were not converted or retouched. They are vendor previews, not images from AeroBeat.
 
 Pinned request: `ai_model: meshy-7.5`, standard geometry, triangle remesh,2K `meshy-7` PBR texturing; no Ultra/low-poly add-on. Saber target1,500. No extra body, remesh, rigging or retry request was sent.
 
@@ -23,11 +25,21 @@ Three pixel-exact views each, front→side→back, in`inputs/`. Parent opened al
 
 `scripts/meshy-trial-001.py` reads the credential from the process environment only. It checks included credits before each request, refuses repeated paid POSTs and omits embedded input bytes/signed output query strings from saved metadata. No credential is stored here. There is no Community publishing call.
 
-## Next: actual fit and comparison
+## Fitted candidate and remaining failures
 
-Fit to unchanged hand sockets, scales, seats and four matched cuff variants; preserve Meshy's UV/PBR and distinguish raw from fitted geometry. Inspect actual export/reimport and final budgets. The fit worker owns`.13.31.9.2`; the D capture worker owns`.13.31.9.3` and is preparing controls, with actual build/capture held for fitted assets and parent release.
+The five provisional fitted GLBs are in `fit/`, checkpointed at `c4fd72414df0937311781cf7188a6d7380291386` and verified against the exact remote. Saber has1,500triangles; each HIGH/LOW × LEFT/RIGHT Glove has2,023. Parent independently parsed all five binaries and verified finite attributes, original source binary prefix, images, PBR materials, UVs and reported hashes. Shared upper Glove geometry remains identical. Current body, hands, rig, sockets, scales, seats and SDK are unchanged; other agents' newer body/equipment work is not incorporated.
 
-Use assigned spark-d only, CPUs0–7/8GiB/noSwap/one browser, full physical return first. B and C now have other agents. Compare reference / Meshy / previous best from front, side, TOP and three-quarter, disclosing unavailable literal views. One fresh literal-critic pass, then C4 only. No installed/Quest/public/default promotion or new score matrix. Optional humanoid deferred while required equipment is assessed.
+**Fit is NOT YET.** Finite-ray outside counts are69/73/74/74 for HIGH-left/HIGH-right/LOW-left/LOW-right, including5LOW-left cuff points. `fit/fit.json` preserves every failing witness and unsigned nearest-surface distance. The largest is about.0175asset units; that is not a signed penetration depth. Open-mouth and source topology also limit ray parity as a contact test. No witnesses or failures were removed. Native Blender was unavailable; the optional helper entry is UNEXECUTED, not a Blender roundtrip proof. Actual SDK import is the exercised boundary.
+
+## Actual private-build result
+
+One local build succeeded in2.795s. One D capture produced **80/80images and81/81passing restores**, with exactly the correct two Glove variants in Boxing and no active Gloves in Flow. All five private GLBs loaded with HTTP200 and SDK error=null. Original embedded texture bytes and map bindings survived; this alone does not approve their rendered appearance.
+
+The raw capture gate remains **FALSE** because `/favicon.ico` returned404. The error is retained, not filtered, fixed, retried or waived. See `runtime-fit-001/production-equipment/result.json` and `runtime-fit-001/control/ACTUAL.md`.
+
+The run used the existing software-only Spark D path, CPUs0–7 on all observed threads and the remote kernel,8GiB/noSwap, one browser and bounded native/driver lifetimes. Parent verified complete D/local physical return at14:17ET before any image analysis. Local kernel samples were null and remain **UNPROVEN**. The real2,095-frame fixture was byte-verified, then only its owned D copy and Chromium temporary directory were removed after return. Original footage is preserved and not published. No B/C resources or claims were touched.
+
+Fresh critics `.9.4`/`.9.5` are the sole visual review pass. Their verdicts are pending. No installed, GPU-hardware, Quest, public or default promotion is claimed. Existing body acceptance and helmet hold remain unchanged. Optional humanoid generation stays deferred.
 
 Plan:`.plans/2026-12-09-ghost-meshy-paid-trial.md`; Bead`aerobeat-web-assembly-yddvd.13.31.9`.
 

@@ -1,0 +1,6 @@
+exec(open('/home/derrick/aerobeat-solo-equipment-001/saber.py').read())
+exec(open("/home/derrick/aerobeat-solo-equipment-001/lib.py").read());setup_scene()
+S=build_saber();print('tris',tris(S));L=SP.get('length',.285)
+render_prod(S,(0,(L-.03)/2,0),(L+.03)*1.08,'saber-it05',tag='p_')
+render_views(S+[hands['lowleft']],(0,.05,0),.2,'saber-it05',views=('front','top','threeq'),res=360,tag='fLL_')
+render_views(S+[hands['highright']],(0,.05,0),.2,'saber-it05',views=('top','threeq'),res=360,tag='fHR_')

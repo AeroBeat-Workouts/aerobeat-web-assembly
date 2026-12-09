@@ -1,0 +1,14 @@
+{
+  "host": "dgx-spark-d",
+  "at": "2026-12-09T14:18:16.531576-05:00",
+  "unit": "MainPID=0\nControlGroup=\nLoadState=not-found\nActiveState=inactive\n",
+  "observedOwnedPidsAbsent": true,
+  "scopeAbsent": true,
+  "rootArgProcesses": [],
+  "portsClosed": true,
+  "deleted": [
+    "/home/derrick/meshy-runtime-fit-001/whole-640x360.y4m",
+    "/home/derrick/meshy-runtime-fit-001/tmp"
+  ],
+  "retained": "Owned logs, scripts and review build assets; original Pico fixture untouched. No other D work or registry claims touched."
+}

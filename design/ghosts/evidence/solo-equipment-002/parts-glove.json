@@ -1,0 +1,97 @@
+{
+  "asset": "boxing-glove-solo-002",
+  "frame": "Blender authoring: +Z = distal (GLB +Y), -Y = dorsal/FRONT (GLB +Z), +X = thumb. Origin = Hand. LEFT convention; factory mirrors the right hand once. Factory scale 0.75. Units: asset units.",
+  "budget": {
+    "triangles": 2500,
+    "materials": [
+      "G_white",
+      "G_dark",
+      "G_glow",
+      "G_glass"
+    ],
+    "textures": 0,
+    "vertexColour": "COLOR_0 multiplies base colour for hex/brick cells and palm mesh rows"
+  },
+  "fit": "Shell + thumb must enclose all 2,630 bind and posed fist points from round7 boxing/fist-posed-hand-design-envelope.json. The cuff inner wall must enclose that variant's own forearm section points at Y -0.17 to -0.23.",
+  "parts": [
+    {
+      "name": "shell",
+      "parent": "root",
+      "position": "Z -0.205 to 0.218",
+      "dims": "9 superellipse rings; widest rx 0.196 / ry 0.166 at Z 0.095; centre drifts +Y toward the palm at the top (forward fist curl)",
+      "material": "G_white",
+      "method": "12-sided loft cage + subdivision 1 (applied)"
+    },
+    {
+      "name": "thumb",
+      "parent": "shell, palm/thumb side",
+      "position": "base (0.150, 0.060, -0.040), axis (-0.45, 0.55, 0.70)",
+      "dims": "length 0.19, max rx 0.064 / ry 0.090",
+      "material": "G_white",
+      "method": "separate 10-sided loft + subdivision 1, rounded tip"
+    },
+    {
+      "name": "palm_mesh",
+      "parent": "shell, palm face",
+      "position": "theta 148-212 deg, Z -0.115 to 0.135",
+      "dims": "conforming patch, offset 1.5 mm",
+      "material": "G_dark, row vertex-colour stripes",
+      "method": "ray-projected patch + solidify"
+    },
+    {
+      "name": "dorsal_emblem",
+      "parent": "shell front",
+      "position": "front ray hit at Z 0.070",
+      "dims": "glass disc R 0.050, glow ring R 0.055 tube 0.0065, chevron 0.044 wide",
+      "material": "disc G_glass, ring + chevron G_glow",
+      "method": "cylinder 16 + torus 20x4 + quad chevron, aligned to the surface normal"
+    },
+    {
+      "name": "wing_panels",
+      "parent": "shell front, either side of the emblem",
+      "position": "theta +/-(30..68) deg, Z -0.085 to 0.175",
+      "dims": "curved lobes",
+      "material": "G_glass with hex/brick vertex-colour cells",
+      "method": "ray-projected curved patch, raised edge + solidify"
+    },
+    {
+      "name": "side_panels",
+      "parent": "shell sides",
+      "position": "theta +/-(78..130) deg sweeping toward the palm with Z",
+      "dims": "long curved strips",
+      "material": "G_glass with cells",
+      "method": "ray-projected patch"
+    },
+    {
+      "name": "cuff_<lod>-<hand> (4 variants)",
+      "parent": "root (wrist)",
+      "position": "Z -0.262 to -0.156, centred on its own forearm sections",
+      "dims": "inner wall = max section radius per 16 angles + 6 mm margin; wall 12 mm + bulge profile",
+      "material": "G_white band, G_glass front window, G_glow side bars and lower lip",
+      "method": "closed ring loft (outer + inner), one per HIGH/LOW x left/right; upper glove shared"
+    }
+  ],
+  "status": "Paused at iteration g2-it06 (Derrick 14:32, waiting for turnaround sheets). 4 cuff variants exported, each 2,432 triangles. Panels are ray-projected curved patches with 3-tone vertex-colour cells. No glove critic has run yet.",
+  "cuffResults": {
+    "high-left": {
+      "handPtsOut": 2,
+      "cuffPtsOutside": 0,
+      "cuffMinClearMM": 4.45
+    },
+    "high-right": {
+      "handPtsOut": 2,
+      "cuffPtsOutside": 0,
+      "cuffMinClearMM": 4.07
+    },
+    "low-left": {
+      "handPtsOut": 2,
+      "cuffPtsOutside": 0,
+      "cuffMinClearMM": 3.79
+    },
+    "low-right": {
+      "handPtsOut": 2,
+      "cuffPtsOutside": 0,
+      "cuffMinClearMM": 3.66
+    }
+  }
+}
