@@ -1,0 +1,21 @@
+{
+  "style": "Image 1 is the controlling flat 2D layout sketch: preserve its five view slots and four orthographic silhouettes and relative dimensions. Image 2 supplies ONLY the simplified Frutiger Aero finish, never its short proportions or camera. Clean glossy pearl-white molded shell, restrained graphite grip, clear aqua/mint translucent accents, sparse seams. Smooth readable studio lighting on the same neutral gray background. No dense slots, holes, fabric wrinkles, greebles, logos or extra objects. Keep only the five view captions shown in image 1. This is one unchanged product, not five design variants. Do not crop anything or enlarge individual projections.",
+  "images": [
+    {
+      "id": "saber-raw-002",
+      "references": ["layout-002/saber-layout.png", "references/saber-front.png"],
+      "seed": 9120921,
+      "w": 1536,
+      "h": 1536,
+      "prompt": "Restyle the FIRST image into a coherent finished five-view technical SABER turnaround. Keep its layout: top row FRONT, SIDE, BACK; bottom left a SMALL genuine end-on TOP cross-section; bottom right a real THREE-QUARTER view. Exactly five objects. The first three stand vertically with identical heights at identical scale. Critically preserve the FIRST sketch's long slim blade: blade is 76 percent of total height, handle only 24 percent. Do not copy the second picture's short dagger-like blade or long handle. Canonical asset length 0.750, hilt0.180, blade0.570; current game scale two gives total1.500 world units, hilt0.360 and blade1.140. One slim rounded mint translucent-looking blade, filled continuously in every view, no dark hollow/open blade. One short white rounded handle, dark grip, smooth minimal collar, one small aqua front control; back has plain grip, not duplicate front buttons. Same substantial hand-loop on the same physical side: front loop to viewer right, back loop to viewer left, side sees its narrow edge. Keep the sketch's hand-sized clear opening, not a tiny finger loop: opening0.24 along handle by0.16 outward world units, band0.03. TOP looks straight down from blade tip: coaxial mint cap and white collar with narrow strap edge projecting to the same physical side, never a miniature long side view. Bottom-right sketch only locates the three-quarter: render the same object truly rotated35 degrees to show front and side, rather than repeating the flat front. All four orthographic projections use one scale."
+    },
+    {
+      "id": "glove-raw-002",
+      "references": ["layout-002/glove-layout.png", "references/glove-front.png"],
+      "seed": 9120922,
+      "w": 1536,
+      "h": 1536,
+      "prompt": "Restyle the FIRST image into a coherent finished five-view technical LEFT BOXING GLOVE turnaround. Keep its five slots: top row DORSAL FRONT, THUMB SIDE, PALM BACK; bottom left closed KNUCKLE TOP end-on; bottom right a real THREE-QUARTER. Exactly five objects. Preserve the first sketch's broad hand-sized mitten silhouette, not the second picture's narrow sleeve: outer width0.28, height including cuff0.32, depth0.19 world units. Front/back height and width match; true side is narrower; TOP footprint matches that width/depth at identical physical scale. The dorsal/front thumb is viewer RIGHT, back thumb viewer LEFT because the camera circles ONE left glove. Glossy smooth white closed padded knuckle shell, continuously attached single thumb, ONE small clear aqua dorsal medallion only on the dorsal face, restrained dark palm grip only on the palm face, ONE white proximal cuff with a continuous aqua stripe at the same height around it. No extra diagonal panels or unexplained recesses. Wrist mouth is only at proximal cuff; TOP looks from the CLOSED KNUCKLE END toward cuff, so it shows rounded closed knuckle and thumb footprint, not an open wrist mouth or another front view. Bottom-right sketch only locates three-quarter: show genuine front and thumb-side depth of the SAME design, not another flat front. No matte leather wrinkles, loose fabric, articulated fingers, detached thumb or holes through glove. Keep all four orthographic projections at one common scale and neutral lighting."
+    }
+  ]
+}
