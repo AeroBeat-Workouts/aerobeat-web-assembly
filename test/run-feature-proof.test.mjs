@@ -57,7 +57,7 @@ test('default and help are inert, even with missing provider/browser prerequisit
   for(const args of [[],['--help']]) {
     const f=setup(); try {
       const r=await run(f,args,{AEROBEAT_E2E_BROWSER_WS:'',AEROBEAT_WORKOUT_ACCOUNT_TOKEN:''});
-      assert.equal(r.code,0);assert.match(r.stdout,/Usage:/);assert.match(r.stdout,/six signed-in actors/);assert.match(r.stdout,/Fixed local profile is aerobeat/);assert.match(r.stdout,/AEROBEAT_RUNTIME_PACKAGE/);assert.deepEqual(r.events,[]);
+      assert.equal(r.code,0);assert.match(r.stdout,/Usage:/);assert.match(r.stdout,/six signed-in actors/);assert.match(r.stdout,/Fixed local profile is aerobeat/);assert.match(r.stdout,/browser runtime package is not that backend/);assert.deepEqual(r.events,[]);
     } finally {f.clean();}
   }
 });
@@ -86,9 +86,9 @@ test('create-owned forwards URL/scenario/time flags to one existing driver and f
   }finally{f.clean();}
 });
 
-test('existing runtime package directory is vendor fallback; explicit local vendor root takes precedence',async()=>{
+test('browser runtime cannot replace the backend default; explicit vendor root remains supported',async()=>{
   for(const [extra,expected] of [
-    [{AEROBEAT_WORKOUT_VENDOR_ROOT:'',AEROBEAT_RUNTIME_PACKAGE:'/existing/runtime/package.json'},'/existing/runtime'],
+    [{AEROBEAT_WORKOUT_VENDOR_ROOT:'',AEROBEAT_RUNTIME_PACKAGE:'/existing/runtime/package.json'},undefined],
     [{AEROBEAT_WORKOUT_VENDOR_ROOT:'/existing/vendor',AEROBEAT_RUNTIME_PACKAGE:'/existing/runtime/package.json'},'/existing/vendor']
   ]) {
     const f=setup();try {
