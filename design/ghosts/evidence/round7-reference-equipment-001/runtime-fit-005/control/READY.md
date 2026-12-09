@@ -1,4 +1,6 @@
-# C005 actual-byte READY — NOT C/browser GO
+# C005 ONE GO SPENT — DO NOT REPLAY
+
+ActualC00580/80captured;fullphysicalreturn09:30:16.525ETDecember9;originalgateFALSE/favicon404/driver1preserved. All80rawspersonallyopened;runtime-result.md records actual findings. Noheavyremains/offlinepanelsnotauthorized. Remaining sections preserve HISTORICALpre-captureREADY, NOTcurrentexecutionauthority.
 
 Actual local005 build completed0. No C/SSH/server/browser/capture/panels started. Parent must read this READY and separately issue ONE C005GO. Both new models remain ART NOT YET; parent reports all40 native views and both literal originals read. No old-build PASS/placeholder identities.
 

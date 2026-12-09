@@ -2,7 +2,7 @@
 
 Derrick approved this phase through C4 on December 8, 2026 at 14:54 ET. Build Flow sabers and Boxing gloves first; the helmet is held. Preserve the actual hands, body, rig, weights, rest transforms, morphs and poses. No new asset is art-accepted yet.
 
-## Current execution — December 9, 09:14 ET
+## Current execution — December 9, 09:45 ET
 
 Both first-pass exports completed and fully returned under unchanged controls. Saber007 returned08:55:33.324ET; Glove004 started09:00:52.408 and returned09:01:26.216ET. Parent read both actual result files and inactive/dead units. No owned PID/thread/cgroup/container/GPU compute remains; retained B/C claims are unchanged.
 
@@ -10,7 +10,15 @@ Parent personally opened ALL40 actual native views and both unchanged original r
 
 Actual game budgets: Saber1,472triangles/47,844bytes; Glove2,432each, all four9,728triangles/215,484GLBbytes. Four physical material families/zero maps; separate glove files can instantiate16materials, not four resident instances. All eight glove GLBs pass their all2,630Hand+matched-wrist criterion; full3,577 fixture unchanged. Upper glove positions match exactly across cases. Actual binary Saber glass is closed; its known Blender reimport discrepancy is retained.
 
-The approved four-case selector and source tests are checkpointed at c2b81b31; final cuff source/controls at d95e8084. Ten source tests pass. The existing runtime worker now owns ONE actual local005 build under unchanged local limits, with four real cuff files and Saber007. No C/browser GO has been issued. Next: read final actual-byte READY, separately authorize the real paired C005 capture, inspect actual black-background readability and hand/wrist contact, then choose the remaining bounded product correction. Two-pass limit and December9 23:00 physical-return cutoff remain binding. Do not spend fresh critics on visible, already acknowledged defects.
+Actual models/native evidence are checkpointed at c0728f0c; actual005 build identities and controls at f72d676912b836c2d7039bb6161234e722394212, exact remote and Dolt. The real local build fully returned09:15:37.678ET. Ten source tests, five author/build private-GLB byte equalities, pinned unchanged body pair and25 build/helper hashes pass. **Catalog correction:14 effective records (five private+nine unchanged), not10.** Ten private literals in compiled metadata/catalog duplicate the same five assets.
+
+**The actual paired C005 check is complete.** Its one attempt started09:28:50.469 and fully returned09:30:16.525ET. Parent read the152-line return record and controller exits: all13C processes/127threads and31local processes/47threads are absent; both scopes are gone, both ports refuse connections on both hosts, and C GPU compute is empty. The local failed-unit state records the original capture exit1, not live work. Both hosts' observed threads stayed on CPUs0–7. C kernel confinement is proven; local kernel confinement remains unproven. No retry or offline panels ran.
+
+Parent independently verified80/80 actual body/base/index/morph checks,31joints/512palette,81/81 restores,40Boxing states with exactly two matching cuff IDs/hashes/detail/hand, and40Flow states with no active cuffs. **Original overall result remains FALSE from its sole favicon404**, SHA256`4deca18075c419c828f9f33d047150696c94e9fb8dbc1454e75024a61964b19f`. No error was filtered or repaired. This is a real private software-WebGL build check, not installed, hardware-GPU or Quest proof.
+
+The runtime worker personally opened all80 originals. Parent personally opened40 critical originals: all32 hand close-ups across both modes/detail levels/hands/four views, four Boxing TOP forearm views and four front whole-body views. The matched cuffs visibly improve wrist seating without the former broad shared-mouth gap; continuous contact is not certified. **Saber still has large TOP grip clearance in all four cases; its blade remains subdued at whole-body distance.** The glove's thumb/flank and black palm remain angular. Both models remain **ART NOT YET**.
+
+**Next: the final approved product correction.** Existing Saber and Glove authors started SOURCE-ONLY008/005 at09:44ET. Diagnose the demonstrated remaining faults before changing their existing model scripts. Preserve the working four cuff throats, all body data, fixtures, frames, mirrors and budgets. No B/native/export/render GO has been issued. Parent will read and checkpoint source, serialize the two actual exports with full physical return between them, then inspect the real paired build and use fresh literal critics before sending candid boards through C4. Maximum two product passes and December9 23:00 physical-return cutoff remain binding. No third product pass is authorized.
 
 ### Earlier source preparation notes — superseded by actual results above
 
