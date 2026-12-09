@@ -1,0 +1,548 @@
+{
+  "builtAt": "2026-12-09T10:32:23.087934-05:00",
+  "buildStartHead": "61813933e0029d5fa136065f19c687ef0142ae8c",
+  "evidenceLevel": "local-built byte checks; not browser/fit/art acceptance",
+  "bundle": {
+    "path": "dist-ghosts-r7-reference-equipment-006/assets/ghosts-r5-D5wch8Tr.js",
+    "sha256": "acd94d4d4706af4615dd094d02f91ad7d05b5f66618f0b12af587edbc068e0d2"
+  },
+  "bodySha256": {
+    "high": "fa604086bb794e1710b9266350d3239fb7320ebe55c451c7e9a36c682b44fbe3",
+    "low": "7a7e7935f281c7c039e2c3064836a735ccc15b43f874e07129c93cab3d5b65b8"
+  },
+  "privateModels": [
+    {
+      "id": "flow-saber/flow-saber-v1",
+      "buildPath": "dist-ghosts-r7-reference-equipment-006/assets/gameplay/private-reference-preview/private-reference/saber.glb",
+      "authorPath": "design/ghosts/evidence/round7-reference-equipment-001/flow/cleanup-008/low.glb",
+      "sha256": "28c7c96291b4259cce644843dfdfd596c7f854ddde77cf845cc2f53dbb8227bf",
+      "bytes": 49512,
+      "triangles": 1488,
+      "primitives": 16,
+      "materials": [
+        {
+          "doubleSided": true,
+          "name": "mat/reference-shell",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.8199999928474426,
+              0.8799999952316284,
+              0.9100000262260437,
+              1
+            ],
+            "metallicFactor": 0.23999999463558197,
+            "roughnessFactor": 0.25
+          }
+        },
+        {
+          "doubleSided": true,
+          "name": "mat/reference-grip",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.017999999225139618,
+              0.027000000700354576,
+              0.03500000014901161,
+              1
+            ],
+            "metallicFactor": 0.05000000074505806,
+            "roughnessFactor": 0.6200000047683716
+          }
+        },
+        {
+          "doubleSided": true,
+          "emissiveFactor": [
+            0.017647057934100267,
+            0.705882361190954,
+            1
+          ],
+          "extensions": {
+            "KHR_materials_emissive_strength": {
+              "emissiveStrength": 2.5500000715255737
+            }
+          },
+          "name": "mat/reference-glow",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.014999999664723873,
+              0.5199999809265137,
+              0.7400000095367432,
+              1
+            ],
+            "metallicFactor": 0.07999999821186066,
+            "roughnessFactor": 0.2199999988079071
+          }
+        },
+        {
+          "doubleSided": true,
+          "extensions": {
+            "KHR_materials_transmission": {
+              "transmissionFactor": 0.8799999952316284
+            },
+            "KHR_materials_ior": {
+              "ior": 1.4600000381469727
+            }
+          },
+          "name": "mat/reference-glass",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.25,
+              0.7799999713897705,
+              0.9399999976158142,
+              1
+            ],
+            "metallicFactor": 0,
+            "roughnessFactor": 0.11999999731779099
+          }
+        }
+      ],
+      "images": 0,
+      "authorBuildEqual": true,
+      "compiledIdentityPresent": true
+    },
+    {
+      "id": "boxing-glove/boxing-glove-v1",
+      "buildPath": "dist-ghosts-r7-reference-equipment-006/assets/gameplay/private-reference-preview/private-reference/glove-body-high-left.glb",
+      "authorPath": "design/ghosts/evidence/round7-reference-equipment-001/boxing/cleanup-005/game-body-high-left.glb",
+      "sha256": "ced097440eb6c365cd4691ed11d5b5c499d3fe3bff948bc7e95c49c7d40fa545",
+      "bytes": 54956,
+      "triangles": 2496,
+      "primitives": 8,
+      "materials": [
+        {
+          "doubleSided": true,
+          "name": "mat/reference-shell",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.8199999928474426,
+              0.8700000047683716,
+              0.8999999761581421,
+              1
+            ],
+            "metallicFactor": 0.05999999865889549,
+            "roughnessFactor": 0.3499999940395355
+          }
+        },
+        {
+          "doubleSided": true,
+          "name": "mat/reference-padding",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.012000000104308128,
+              0.02500000037252903,
+              0.03500000014901161,
+              1
+            ],
+            "metallicFactor": 0.07999999821186066,
+            "roughnessFactor": 0.7200000286102295
+          }
+        },
+        {
+          "doubleSided": true,
+          "extensions": {
+            "KHR_materials_transmission": {
+              "transmissionFactor": 0.2199999988079071
+            },
+            "KHR_materials_ior": {
+              "ior": 1.4500000476837158
+            }
+          },
+          "name": "mat/reference-glass",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.014999999664723873,
+              0.46000000834465027,
+              0.6000000238418579,
+              1
+            ],
+            "metallicFactor": 0.25,
+            "roughnessFactor": 0.2199999988079071
+          }
+        },
+        {
+          "doubleSided": true,
+          "emissiveFactor": [
+            0.009999999776482582,
+            0.7300000190734863,
+            1
+          ],
+          "extensions": {
+            "KHR_materials_emissive_strength": {
+              "emissiveStrength": 2
+            }
+          },
+          "name": "mat/reference-glow",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.009999999776482582,
+              0.7300000190734863,
+              1,
+              1
+            ],
+            "metallicFactor": 0,
+            "roughnessFactor": 0.23999999463558197
+          }
+        }
+      ],
+      "images": 0,
+      "authorBuildEqual": true,
+      "compiledIdentityPresent": true
+    },
+    {
+      "id": "boxing-glove/boxing-glove-v1-body-high-right",
+      "buildPath": "dist-ghosts-r7-reference-equipment-006/assets/gameplay/private-reference-preview/private-reference/glove-body-high-right.glb",
+      "authorPath": "design/ghosts/evidence/round7-reference-equipment-001/boxing/cleanup-005/game-body-high-right.glb",
+      "sha256": "9a560c8d7e46ee20345387152573e61561b2dea591573b4db0667e33d1260e42",
+      "bytes": 54968,
+      "triangles": 2496,
+      "primitives": 8,
+      "materials": [
+        {
+          "doubleSided": true,
+          "name": "mat/reference-shell",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.8199999928474426,
+              0.8700000047683716,
+              0.8999999761581421,
+              1
+            ],
+            "metallicFactor": 0.05999999865889549,
+            "roughnessFactor": 0.3499999940395355
+          }
+        },
+        {
+          "doubleSided": true,
+          "name": "mat/reference-padding",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.012000000104308128,
+              0.02500000037252903,
+              0.03500000014901161,
+              1
+            ],
+            "metallicFactor": 0.07999999821186066,
+            "roughnessFactor": 0.7200000286102295
+          }
+        },
+        {
+          "doubleSided": true,
+          "extensions": {
+            "KHR_materials_transmission": {
+              "transmissionFactor": 0.2199999988079071
+            },
+            "KHR_materials_ior": {
+              "ior": 1.4500000476837158
+            }
+          },
+          "name": "mat/reference-glass",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.014999999664723873,
+              0.46000000834465027,
+              0.6000000238418579,
+              1
+            ],
+            "metallicFactor": 0.25,
+            "roughnessFactor": 0.2199999988079071
+          }
+        },
+        {
+          "doubleSided": true,
+          "emissiveFactor": [
+            0.009999999776482582,
+            0.7300000190734863,
+            1
+          ],
+          "extensions": {
+            "KHR_materials_emissive_strength": {
+              "emissiveStrength": 2
+            }
+          },
+          "name": "mat/reference-glow",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.009999999776482582,
+              0.7300000190734863,
+              1,
+              1
+            ],
+            "metallicFactor": 0,
+            "roughnessFactor": 0.23999999463558197
+          }
+        }
+      ],
+      "images": 0,
+      "authorBuildEqual": true,
+      "compiledIdentityPresent": true
+    },
+    {
+      "id": "boxing-glove/boxing-glove-v1-body-low-left",
+      "buildPath": "dist-ghosts-r7-reference-equipment-006/assets/gameplay/private-reference-preview/private-reference/glove-body-low-left.glb",
+      "authorPath": "design/ghosts/evidence/round7-reference-equipment-001/boxing/cleanup-005/game-body-low-left.glb",
+      "sha256": "a2447948b79f19db5b8386fd0184a8dd4c82373fb5504a19e186867a5cb3ea06",
+      "bytes": 54944,
+      "triangles": 2496,
+      "primitives": 8,
+      "materials": [
+        {
+          "doubleSided": true,
+          "name": "mat/reference-shell",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.8199999928474426,
+              0.8700000047683716,
+              0.8999999761581421,
+              1
+            ],
+            "metallicFactor": 0.05999999865889549,
+            "roughnessFactor": 0.3499999940395355
+          }
+        },
+        {
+          "doubleSided": true,
+          "name": "mat/reference-padding",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.012000000104308128,
+              0.02500000037252903,
+              0.03500000014901161,
+              1
+            ],
+            "metallicFactor": 0.07999999821186066,
+            "roughnessFactor": 0.7200000286102295
+          }
+        },
+        {
+          "doubleSided": true,
+          "extensions": {
+            "KHR_materials_transmission": {
+              "transmissionFactor": 0.2199999988079071
+            },
+            "KHR_materials_ior": {
+              "ior": 1.4500000476837158
+            }
+          },
+          "name": "mat/reference-glass",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.014999999664723873,
+              0.46000000834465027,
+              0.6000000238418579,
+              1
+            ],
+            "metallicFactor": 0.25,
+            "roughnessFactor": 0.2199999988079071
+          }
+        },
+        {
+          "doubleSided": true,
+          "emissiveFactor": [
+            0.009999999776482582,
+            0.7300000190734863,
+            1
+          ],
+          "extensions": {
+            "KHR_materials_emissive_strength": {
+              "emissiveStrength": 2
+            }
+          },
+          "name": "mat/reference-glow",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.009999999776482582,
+              0.7300000190734863,
+              1,
+              1
+            ],
+            "metallicFactor": 0,
+            "roughnessFactor": 0.23999999463558197
+          }
+        }
+      ],
+      "images": 0,
+      "authorBuildEqual": true,
+      "compiledIdentityPresent": true
+    },
+    {
+      "id": "boxing-glove/boxing-glove-v1-body-low-right",
+      "buildPath": "dist-ghosts-r7-reference-equipment-006/assets/gameplay/private-reference-preview/private-reference/glove-body-low-right.glb",
+      "authorPath": "design/ghosts/evidence/round7-reference-equipment-001/boxing/cleanup-005/game-body-low-right.glb",
+      "sha256": "0cfa26ab8c0077b87c921f4e4f0384c93cea2ac1b20b10cd7666cf96c588c020",
+      "bytes": 54956,
+      "triangles": 2496,
+      "primitives": 8,
+      "materials": [
+        {
+          "doubleSided": true,
+          "name": "mat/reference-shell",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.8199999928474426,
+              0.8700000047683716,
+              0.8999999761581421,
+              1
+            ],
+            "metallicFactor": 0.05999999865889549,
+            "roughnessFactor": 0.3499999940395355
+          }
+        },
+        {
+          "doubleSided": true,
+          "name": "mat/reference-padding",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.012000000104308128,
+              0.02500000037252903,
+              0.03500000014901161,
+              1
+            ],
+            "metallicFactor": 0.07999999821186066,
+            "roughnessFactor": 0.7200000286102295
+          }
+        },
+        {
+          "doubleSided": true,
+          "extensions": {
+            "KHR_materials_transmission": {
+              "transmissionFactor": 0.2199999988079071
+            },
+            "KHR_materials_ior": {
+              "ior": 1.4500000476837158
+            }
+          },
+          "name": "mat/reference-glass",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.014999999664723873,
+              0.46000000834465027,
+              0.6000000238418579,
+              1
+            ],
+            "metallicFactor": 0.25,
+            "roughnessFactor": 0.2199999988079071
+          }
+        },
+        {
+          "doubleSided": true,
+          "emissiveFactor": [
+            0.009999999776482582,
+            0.7300000190734863,
+            1
+          ],
+          "extensions": {
+            "KHR_materials_emissive_strength": {
+              "emissiveStrength": 2
+            }
+          },
+          "name": "mat/reference-glow",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.009999999776482582,
+              0.7300000190734863,
+              1,
+              1
+            ],
+            "metallicFactor": 0,
+            "roughnessFactor": 0.23999999463558197
+          }
+        }
+      ],
+      "images": 0,
+      "authorBuildEqual": true,
+      "compiledIdentityPresent": true
+    }
+  ],
+  "effectiveCatalogCount": 14,
+  "unchangedCatalog": [
+    {
+      "id": "any-note/outlined-circle-v1",
+      "role": "any-note",
+      "variant": "outlined-circle-v1",
+      "bytes": 142020,
+      "sha256": "eb1368f09fe3034b9690e18f17e066ea4af7d20522f7c3ee009888c01f5235a6",
+      "path": "any-note/outlined-circle-v1.glb",
+      "manifestPath": "manifests/any-note/outlined-circle-v1.v1.json"
+    },
+    {
+      "id": "athlete-marker/sphere-v1",
+      "role": "athlete-marker",
+      "variant": "sphere-v1",
+      "bytes": 90520,
+      "sha256": "f376934f218a25c11f2f31928c67684611aaf9c73aa1724548682ae280b5cbcc",
+      "path": "athlete-marker/sphere-v1.glb",
+      "manifestPath": "manifests/athlete-marker/sphere-v1.v1.json"
+    },
+    {
+      "id": "bomb/urchin-v1",
+      "role": "bomb",
+      "variant": "urchin-v1",
+      "bytes": 8364,
+      "sha256": "63d61feff050c284f2e3a228d345ea794c25bab48ab56cd4801d554c923def85",
+      "path": "bomb/urchin-v1.glb",
+      "manifestPath": "manifests/bomb/urchin-v1.v1.json"
+    },
+    {
+      "id": "directional-arrow/rounded-outline-v1",
+      "role": "directional-arrow",
+      "variant": "rounded-outline-v1",
+      "bytes": 152916,
+      "sha256": "75435bc79c0278da5488ab05d1a97ac409cdab390e10483748c30a5aa67ad7e4",
+      "path": "directional-arrow/rounded-outline-v1.glb",
+      "manifestPath": "manifests/directional-arrow/rounded-outline-v1.v1.json"
+    },
+    {
+      "id": "guard/outlined-shield-v1",
+      "role": "guard",
+      "variant": "outlined-shield-v1",
+      "bytes": 93944,
+      "sha256": "5c456ed0d6db8fbc500b7d9815ac72a2f5e40ae86ee582f01b80b40e4c03e09e",
+      "path": "guard/outlined-shield-v1.glb",
+      "manifestPath": "manifests/guard/outlined-shield-v1.v1.json"
+    },
+    {
+      "id": "knee-pad/segmented-lightwrap-v1",
+      "role": "knee-pad",
+      "variant": "segmented-lightwrap-v1",
+      "bytes": 113352,
+      "sha256": "2dc4a861acb672d177654123bcb06a9b7155ac5a9cedc4fe860fa24e644a1326",
+      "path": "knee-pad/segmented-lightwrap-v1.glb",
+      "manifestPath": "manifests/knee-pad/segmented-lightwrap-v1.v1.json"
+    },
+    {
+      "id": "knee-target/hover-shell-strike-v1",
+      "role": "knee-target",
+      "variant": "hover-shell-strike-v1",
+      "bytes": 75152,
+      "sha256": "ab9237a84cb01a4965a0aa7b929c4300652548b043655ec2998b9772e0c6fbb6",
+      "path": "knee-target/hover-shell-strike-v1.glb",
+      "manifestPath": "manifests/knee-target/hover-shell-strike-v1.v1.json"
+    },
+    {
+      "id": "track/blue-glass-v1",
+      "role": "track",
+      "variant": "blue-glass-v1",
+      "bytes": 2652,
+      "sha256": "93e8dc45f7f6be58aa90ddc7a2def16b54b830ad6882b881fe72dc558f42dfba",
+      "path": "track/blue-glass-v1.glb",
+      "manifestPath": "manifests/track/blue-glass-v1.v1.json"
+    },
+    {
+      "id": "wall/red-glass-v1",
+      "role": "wall",
+      "variant": "red-glass-v1",
+      "bytes": 2316,
+      "sha256": "6a336116709c2f3c1d92453fe1b3a2821e03d31128dae72d0fc700627fa94cd7",
+      "path": "wall/red-glass-v1.glb",
+      "manifestPath": "manifests/wall/red-glass-v1.v1.json"
+    }
+  ],
+  "helperSha256": {
+    "scripts/capture-ghosts-r7-equipment.mjs": "34013293c556bad55935160e24cf23809e8ba7936e7504cc180bb76a128b35ff",
+    "scripts/ghosts-r7-equipment-panels.py": "3b232a4ff11be63290abf8b30487824460e103f14e9d9d78e2370f29a0aa9fd2"
+  },
+  "sourceSha256": {
+    "scripts/build-ghosts-r5-review.mjs": "0eac691da7c2fbf94ae1ab51d349c7309def3a4045477810154e4f78a2420956",
+    "vite.ghosts-r5.config.mjs": "b84360ecdd29f3cc1d64671f2e690e202ee10d536d200193c1f421d2856afe15"
+  },
+  "manifestEntries": 25
+}

@@ -1,26 +1,35 @@
-# C006 source preparation only — NOT actual-byte READY or execution GO
+# C006 actual-byte READY — NOT C/SSH/browser GO
 
-Six existing spent005 controllers were copied to this new006 folder. Only namespace, ports and build/output paths changed. Retarget equality6/6 and syntax6/6 PASS; embedded Python also parses. No controller executed. No C/SSH/network/server/browser/build/native action. No new child, proof framework, instrumentation or source suite rerun.
+ONE authorized local006 build completed0. Full local physical return reported FIRST10:32:25.627750ET. No C/SSH/server/browser/capture/panels started. Parent must read this actual-byte READY and separately issue ONE C006 GO. No automatic retry, third product pass or promotion. Both props remain ART NOT YET.
 
-## Actual-byte READY still pending
+## Actual build and physical return
 
-Await real **Saber008 `flow/cleanup-008/low.glb`** and **all four Glove005 `boxing/cleanup-005/game-body-{high|low}-{left|right}.glb`**. Actual006dist and its byte manifest do not exist. No old005 hashes, models or results stand in for them.
+Actual build START10:32:23.087934ET December9,2026; HEAD`61813933e0029d5fa136065f19c687ef0142ae8c`, not a later documentation checkpoint. Exact command recorded in`actual-build-start.json` and`build-local.mjs`: existing005 CLI/profile, only006output/namespace and Saber008low+Glove005variants inputs changed. `--reference-glove-variants .../boxing/cleanup-005`, grip distance`0.055404309430586905`, original assembly`assets/gameplay/0.0.13`, production`.ghosts-renderer`, exact pinned004HIGH+LOW reused. No install/build retry/model/body/source/SDK/helper edits.
 
-Do not build until real B008/005 exports, both full physical returns, parent view review and a separate explicit build GO. Then use the existing CLI `--reference-glove-variants .../boxing/cleanup-005`, not single-glove input; unchanged Saber grip distance `0.055404309430586905`, production renderer/original assembly inventory and pinned HIGH/LOW bodies. No body/hand/morph/SDK/scale/seat/frame/mirror edits. After actual006 build and full return, fill actual identities/bytes using existing checks only; unchanged ten source tests need not rerun merely for new art data. Parent must read actual-byte READY before any separately authorized ONE C006 capture.
+Actual`dist-ghosts-r7-reference-equipment-006/ghosts-r5.html`; bundle`assets/ghosts-r5-D5wch8Tr.js` SHA`acd94d4d4706af4615dd094d02f91ad7d05b5f66618f0b12af587edbc068e0d2`;1271modules. Native result success0/2.437s/3.915sCPU/613.5MiBpeak/swap0. Normal existing Vite externalization/chunk warnings preserved.
 
-Correct effective catalog: **14 records = five private + nine unchanged**, not10. HIGHLEFT canonical `boxing-glove/boxing-glove-v1`; derived suffixes `-body-high-right`, `-body-low-left`, `-body-low-right`. Same four-loaded/current-two matching LOD+hand+ID+SHA assertions and equipment-off EMPTY state. Both props remain ART NOT YET; final product pass only, MAX2 today/no third pass.
+Unit`aerobeat-r7-reference-fit-build-006.service`,Invocation`13181d53b8c64f58bd425b82f1bf67bc`. Fresh local unit/scope absent before load; available memory4537061376B (not an8GiB reservation; prior actual peak603.3MiB). Existing inside-unit observer3samples:150s/8GiB/noSwap/AllowedCPUs+CPUAffinity0–7/all observed TIDs0–7/10sstop/control-group kill. Actual local kernel cpusetnull **UNPROVEN**. Full return10:32:25.627750ET:all5observedPIDs/17TIDs absent,scope absent/MainPID0/ControlGroupempty/inactive/dead. Managed jobbash150 collected0. Native peak from managed log, not final post-GC unset values. No heavy remains.
 
-## Frozen future execution scope
+## Actual private model bytes — all five author/build equalities PASS
 
-- Fresh C root: `/home/derrick/aerobeat-r7-reference-runtime-fit-006`.
-- C unit: `aerobeat-r7-reference-fit-006.service`; local unit: `aerobeat-r7-reference-fit-driver-006.service`.
-- Ports **37781/37782 on BOTH hosts**; local output `runtime-fit-006/production-equipment`; build `dist-ghosts-r7-reference-equipment-006`.
-- Same explicit December9,2026 **08:00–23:00 America/New_York** window. More than210s launch reserve; ALL physical work returned before23ET. No cap extension/retry.
-- C180s/local150s,8GiB/noSwap,AllowedCPUs+CPUAffinity0–7 and every observed TID0–7. C effective kernel cpuset mandatory0–7; local absent/null explicitly UNPROVEN. Observer AND SSH forwarder inside local unit. Stop10s/KillMode control-group unchanged.
-- Fresh registry and actual named-C admission at load, only after GO. Retained C claim `f54952b6c61c43f79c91ed2b1958f83a` and B claim unchanged; no release/reclaim/other host/local heavy fallback/foreign CPU8–15 or PID/port touch. No remote/root/unit/port/headroom/GPU admission is preclaimed by this source preparation.
-- Existing capture helper unchanged: ONE80-current-frame1024px paired BOTH-mode capture, both LODs/hands,FRONT/SIDE/TOP/threeQuarter/context+hand+forearm; body/base/index/morph/restoration and four-cuff identity checks unchanged.
-- Retain every original favicon404/console/resource failure. No repair/filter/retry/scorer/Quest/hardware-GPU claim. Physical return FIRST, with original result/unit/live proof copied before image analysis. Offline panels require full return AND separate parent serial GO. No panels or critics authorized now.
+| Model | Bytes/triangles/primitives | SHA256 |
+| --- | --- | --- |
+|Saber008low|49512/1488/16|`28c7c96291b4259cce644843dfdfd596c7f854ddde77cf845cc2f53dbb8227bf`|
+|Glove005HIGHLEFT|54956/2496/8|`ced097440eb6c365cd4691ed11d5b5c499d3fe3bff948bc7e95c49c7d40fa545`|
+|Glove005HIGHRIGHT|54968/2496/8|`9a560c8d7e46ee20345387152573e61561b2dea591573b4db0667e33d1260e42`|
+|Glove005LOWLEFT|54944/2496/8|`a2447948b79f19db5b8386fd0184a8dd4c82373fb5504a19e186867a5cb3ea06`|
+|Glove005LOWRIGHT|54956/2496/8|`0cfa26ab8c0077b87c921f4e4f0384c93cea2ac1b20b10cd7666cf96c588c020`|
 
-## Source-only check evidence
+All five actual GLBv2/header lengths/TRIANGLES counts/4PBRmaterials/zeroimages+textures/zeroUnlit PASS. All five SHA+IDs present in actual compiled bundle. Gloves total219824B/9984triangles. HIGHbodySHA`fa604086bb794e1710b9266350d3239fb7320ebe55c451c7e9a36c682b44fbe3`; LOW`7a7e7935f281c7c039e2c3064836a735ccc15b43f874e07129c93cab3d5b65b8`,exact004bytes and compiled pins. Hands/body/rig/morph/weights/rest/factoryoffset+mirror/frame/seats unchanged;Glove.75/+Z.05compensation/RIGHTmirrorONCE/Saber2/g unchanged.
 
-`controller-source-check.log` records exact6/6 retarget equality and all syntax results plus six controller SHA256 values. No actual006 build/capture/build-manifest exists. All005 originals/results/artifacts and earlier error history were left untouched. No commit, push or foreign staging. Next action belongs to parent: real model exports/full returns/view review, then separate build GO—not native execution.
+Correct effective catalog **14=5private+9unchanged**. Nine original record byte lengths/SHA and compiled IDs/SHA verified. CanonicalHIGHLEFT`boxing-glove/boxing-glove-v1`;derived suffixes`-body-high-right`,`-body-low-left`,`-body-low-right`. Four-loaded/current-two matching bodyLOD+hand+ID+SHA and equipment-off EMPTY assertions unchanged; actual runtime has NOT yet been exercised for006.
+
+Capture helperSHA`34013293c556bad55935160e24cf23809e8ba7936e7504cc180bb76a128b35ff`;panel helperSHA`3b232a4ff11be63290abf8b30487824460e103f14e9d9d78e2370f29a0aa9fd2`,both unchanged. Existing unchanged ten source tests were deliberately NOT rerun cosmetically for art data. `build-sha256.txt`25entries=23actual006files+2helpers,allPASS. `actual-build-identity.json`contains actual materials/paths/private equalities/body/catalog/helper/build-config source digests. `prepared-bytes-check.log`records checks. Optional extra source-digest filename assumption failed AFTER all required byte checks; corrected by omitting nonexistent optional path, no product failure or build retry.
+
+## Future separate C006 GO only
+
+Six frozen retargeted controllers unchanged: fresh Croot`/home/derrick/aerobeat-r7-reference-runtime-fit-006`,Cunit`aerobeat-r7-reference-fit-006.service`,localdriver`aerobeat-r7-reference-fit-driver-006.service`;ports37781/37782 BOTHhosts. C has NOT been contacted. Fresh retained-claim registry/named-C headroom/disk/GPU/unusedroot+unit+ports/window admission must occur AT LOAD only after GO. Claims unchanged; no release/reclaim/otherhost/localheavyfallback/foreignCPU8–15/PID/browser/port touch.
+
+Same explicit December9,08:00–23:00ET/210sreserve/ALLphysicalreturnbefore23. C180/local150s/8GiBnoSwap/0–7EVERYobservedTID/Ckernelcpusetmandatory/localnullUNPROVEN/observerANDforwarderINSIDE/10stop/controlgroupkill. ONE80CURRENT1024px/BOTHmodes/LODs/hands/FRONT-SIDE-TOP-threeQuarter/context+hand+forearm. Existing body/base/index/morph/restoration/browserclosure/error gates unchanged. Preserve all historical originals including favicon404; no repair/filter/retry/capextension/scorer/promotion/Quest/hardware-GPU claim. Physicalreturn FIRST;offline panels require fullreturn AND separate parent serial GO.
+
+Parent reports both B008/005 full returns and personally read all40 final native views plus literal originals/004 comparisons before this local build. Glove005 GAME thumb still pointed/sharper than004;HIGHdoubleledge/crease persists. Saber broaderblade/slantedhead reads better but plaincap/angularwaist/ribbon remains unaccepted. This is final actual-pose diagnostic readiness, **not an art improvement or acceptance claim**. MAX2/no third product pass; parent owns final disposition.

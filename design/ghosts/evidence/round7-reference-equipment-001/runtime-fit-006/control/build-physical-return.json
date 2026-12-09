@@ -1,0 +1,38 @@
+{
+  "at": "2026-12-09T10:32:25.627750-05:00",
+  "physicalReturn": true,
+  "host": "derrick-Legion-Go-8APU1",
+  "observedOwnedPids": [
+    2665810,
+    2665817,
+    2665819,
+    2665820,
+    2665860
+  ],
+  "observedOwnedTids": [
+    2665810,
+    2665811,
+    2665812,
+    2665813,
+    2665814,
+    2665815,
+    2665816,
+    2665817,
+    2665819,
+    2665820,
+    2665821,
+    2665822,
+    2665823,
+    2665824,
+    2665825,
+    2665826,
+    2665860
+  ],
+  "presentOwnedPids": [],
+  "presentOwnedTids": [],
+  "scopePresent": false,
+  "unitProperties": "MainPID=0\nResult=success\nControlGroup=\nMemoryPeak=[not set]\nMemorySwapPeak=[not set]\nActiveState=inactive\nSubState=dead\n",
+  "sampleCount": 3,
+  "allObservedThreadsCpu0to7": true,
+  "literalBuildExit": 0
+}

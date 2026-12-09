@@ -1,0 +1,9 @@
+{
+  "at": "2026-12-09T10:32:23.087934-05:00",
+  "head": "61813933e0029d5fa136065f19c687ef0142ae8c",
+  "unit": "aerobeat-r7-reference-fit-build-006.service",
+  "memoryAvailableBytes": 4537061376,
+  "priorBuildNativePeakMiB": 603.3,
+  "localKernelCpuset": "UNPROVEN if absent",
+  "command": "cp.spawn(process.execPath,['scripts/build-ghosts-r5-review.mjs','--equipment','--reference-saber','design/ghosts/evidence/round7-reference-equipment-001/flow/cleanup-008/low.glb','--reference-saber-grip-distance','0.055404309430586905','--reference-glove-variants','design/ghosts/evidence/round7-reference-equipment-001/boxing/cleanup-005','--equipment-assets',process.cwd()+'/assets/gameplay/0.0.13','--renderer','/home/derrick/.dsh/projects/aerobeat/.ghosts-renderer','--high','dist-ghosts-r7-reference-equipment-004/assets/high.glb','--low','dist-ghosts-r7-reference-equipment-004/assets/low.glb','--out','dist-ghosts-r7-reference-equipment-006'],{stdio:'inherit'});"
+}
