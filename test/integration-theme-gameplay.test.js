@@ -166,10 +166,10 @@ for (const id of ids) test(`${id}: actual startup track contains real outer note
   })));
   const targets = [...notes, ...obstacles];
   const unchanged = JSON.stringify(targets);
-  for (const mode of ['flow', 'boxing']) {
-    // Real mode mapping: Flow keeps .6m cells; Boxing derives .425m cells
-    // from this athlete's 1.7m arm span. Track physical width must not follow it.
-    const rig = xrRendererRig(xrModeCalibration(createXrCalibration({ armSpanM: 1.7 }), mode));
+  for (const [mode, armSpanM] of [['flow', 1.7], ['boxing', 1.6], ['boxing', 1.7], ['boxing', 2.8]]) {
+    // Genuine mode mapping: .6m Flow; .4/.425m normal Boxing; .7m large
+    // Boxing must keep the full native track rather than shrink it to2.52m.
+    const rig = xrRendererRig(xrModeCalibration(createXrCalibration({ armSpanM }), mode));
     const join = xrTrackJoinGeometry(f.renderer.floor, rig);
     assert.ok(join);
     const xrTrackJoin = { nearZ: join.nearZ, edgeZ: join.edgeZ, floorTopY: join.floorTopY, trackY: join.trackY, joinWidth: join.joinWidthWU };
@@ -205,7 +205,11 @@ for (const id of ids) test(`${id}: actual startup track contains real outer note
     assert.equal(JSON.stringify(targets), unchanged, 'renderer must not alter authored targets');
     // Product invariant measured from indexed glass and actual object scale, not
     // the renderer's joinWidthWU bookkeeping or the theme's narrower join opening.
-    assert.ok(Math.abs(widthM - 2.52) < 1e-6, `${id}/${mode}: full 2.52m track, independently of mode calibration or platform radius (actual ${widthM}m)`);
+    const nativeBounds = lateralExtent({ ...track, scale: { ...track.scale, x: 1 } });
+    const nativeWidthM = (nativeBounds.max - nativeBounds.min) / rig.scale;
+    assert.ok(track.scale.x >= 1, 'large calibration must never shrink the native track');
+    assert.ok(Math.abs(widthM - Math.max(2.52, nativeWidthM)) < 1e-6,
+      `${id}/${mode}/${armSpanM}m span: full2.52m minimum while retaining native width (actual ${widthM}m, native ${nativeWidthM}m)`);
   }
 });
 
