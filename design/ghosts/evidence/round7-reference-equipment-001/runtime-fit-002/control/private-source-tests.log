@@ -1,0 +1,103 @@
+TAP version 13
+# Subtest: absent overrides retain original catalog, metadata and byte-for-byte pinned assets
+not ok 1 - absent overrides retain original catalog, metadata and byte-for-byte pinned assets
+  ---
+  duration_ms: 7.240884
+  type: 'test'
+  location: '/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/test/ghosts-reference-equipment.test.js:25:1'
+  failureType: 'testCodeFailure'
+  error: "ENOENT: no such file or directory, open '/home/derrick/.dsh/projects/aerobeat/.ghosts-renderer/assets/gameplay/0.0.13/any-note/outlined-circle-v1.glb'"
+  code: 'ENOENT'
+  stack: |-
+    Object.openSync (node:fs:560:18)
+    readFileSync (node:fs:444:35)
+    file:///home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/vite.ghosts-r5.config.mjs?test=0:52:18
+  ...
+# Subtest: one or both overrides share exactly one catalog across SDK relative imports and app alias
+not ok 2 - one or both overrides share exactly one catalog across SDK relative imports and app alias
+  ---
+  duration_ms: 4.090729
+  type: 'test'
+  location: '/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/test/ghosts-reference-equipment.test.js:32:1'
+  failureType: 'testCodeFailure'
+  error: "ENOENT: no such file or directory, open '/home/derrick/.dsh/projects/aerobeat/.ghosts-renderer/assets/gameplay/0.0.13/any-note/outlined-circle-v1.glb'"
+  code: 'ENOENT'
+  stack: |-
+    Object.openSync (node:fs:560:18)
+    readFileSync (node:fs:444:35)
+    file:///home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/vite.ghosts-r5.config.mjs?test=1:52:18
+  ...
+# Subtest: private references require equipment, valid GLBs and unchanged original pins
+not ok 3 - private references require equipment, valid GLBs and unchanged original pins
+  ---
+  duration_ms: 14.001293
+  type: 'test'
+  location: '/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/test/ghosts-reference-equipment.test.js:57:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input did not match the regular expression /Invalid reference GLB/. Input:
+    
+    "Error: ENOENT: no such file or directory, open '/home/derrick/.dsh/projects/aerobeat/.ghosts-renderer/assets/gameplay/0.0.13/any-note/outlined-circle-v1.glb'"
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual:
+  error: "ENOENT: no such file or directory, open '/home/derrick/.dsh/projects/aerobeat/.ghosts-renderer/assets/gameplay/0.0.13/any-note/outlined-circle-v1.glb'"
+  stack: |-
+    Object.openSync (node:fs:560:18)
+    readFileSync (node:fs:444:35)
+    file:///home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/vite.ghosts-r5.config.mjs?test=4:52:18
+  operator: 'rejects'
+  stack: |-
+    async TestContext.<anonymous> (file:///home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/test/ghosts-reference-equipment.test.js:63:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: explicit saber grip distance validates, defaults and clears inherited CLI state
+not ok 4 - explicit saber grip distance validates, defaults and clears inherited CLI state
+  ---
+  duration_ms: 3.56037
+  type: 'test'
+  location: '/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/test/ghosts-reference-equipment.test.js:70:1'
+  failureType: 'testCodeFailure'
+  error: "ENOENT: no such file or directory, open '/home/derrick/.dsh/projects/aerobeat/.ghosts-renderer/assets/gameplay/0.0.13/any-note/outlined-circle-v1.glb'"
+  code: 'ENOENT'
+  stack: |-
+    Object.openSync (node:fs:560:18)
+    readFileSync (node:fs:444:35)
+    file:///home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/vite.ghosts-r5.config.mjs?test=5:52:18
+  ...
+# Subtest: actual socket source seats reference grip and glove origin independent of body variant
+ok 5 - actual socket source seats reference grip and glove origin independent of body variant
+  ---
+  duration_ms: 403.887418
+  type: 'test'
+  ...
+# Subtest: private adapter reuses real SDK physical appearance; only saber glow tints and old equipment delegates
+ok 6 - private adapter reuses real SDK physical appearance; only saber glow tints and old equipment delegates
+  ---
+  duration_ms: 220.77004
+  type: 'test'
+  ...
+# Subtest: private camera enables real scene-color grab for authored transmission; original review does not
+ok 7 - private camera enables real scene-color grab for authored transmission; original review does not
+  ---
+  duration_ms: 2.757323
+  type: 'test'
+  ...
+# Subtest: actual SDK staging skips duplicate canonical halo only for selected reference saber
+ok 8 - actual SDK staging skips duplicate canonical halo only for selected reference saber
+  ---
+  duration_ms: 1.356229
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 4
+# fail 4
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 745.549765

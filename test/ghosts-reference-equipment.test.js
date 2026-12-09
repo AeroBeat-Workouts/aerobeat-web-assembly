@@ -82,8 +82,9 @@ test('explicit saber grip distance validates, defaults and clears inherited CLI 
   assert.throws(()=>apply({'reference-saber-grip-distance':'.123'},processState),/requires --reference-saber/);
 });
 
-test('actual socket source seats reference grip and glove origin independent of body variant',async()=>{
+test('actual socket source seats reference grip and SDK glove origin/basis independent of body variant',async()=>{
   const require=createRequire(resolve(renderer,'package.json')),pc=await import(pathToFileURL(require.resolve('playcanvas/build/playcanvas/src/index.js')));
+  const {AeroPlayCanvasRenderer}=await import(pathToFileURL(resolve(renderer,'src/renderer-facade.js')));
   const {equipmentConfigDefaults}=await import('../src/equipment-config-defaults.js');
   const {createResolvedEquipmentPose,saberCapsuleGeometry,gloveObbGeometry}=await import('@aerobeat/web-contracts');
   const source=readFileSync(resolve(root,'src/review/ghosts-r5.js'),'utf8');
@@ -97,13 +98,31 @@ test('actual socket source seats reference grip and glove origin independent of 
     for(const distance of [0,.123])for(const pose of poses('flow',variant,[{role:'flow-saber',gripDistanceGLB:distance}])){
       const left=pose.role==='left_wrist',joint=joints[left?'LeftHand':'RightHand'];
       const childGrip=new pc.Quat().setFromEulerAngles(0,-90,0).transformVector(new pc.Vec3(0,0,-distance));
-      close(world(pose,childGrip),joint.transformPoint(new pc.Vec3(left?.045:-.045,.075,0)).add(new pc.Vec3(1.5,0,0)));
+      close(world(pose,childGrip),joint.transformPoint(new pc.Vec3(left?.042:-.040,left?.073:.0735,0)).add(new pc.Vec3(1.5,0,0)));
       assert.equal(pose.scale,2);
     }
-    const originalBefore=poses('boxing','before',null);
     for(const [index,pose] of poses('boxing',variant,[{role:'boxing-glove'}]).entries()){
-      close(world(pose,new pc.Vec3(0,0,.05)),joints[index?'RightHand':'LeftHand'].getTranslation().add(new pc.Vec3(1.5,0,0)));
-      assert.deepEqual(pose.orientation,originalBefore[index].orientation);assert.equal(pose.scale,.75);
+      const joint=joints[index?'RightHand':'LeftHand'];
+      close(world(pose,new pc.Vec3(0,0,.05)),joint.getTranslation().add(new pc.Vec3(1.5,0,0)));
+      const facade=new AeroPlayCanvasRenderer(),rootEntity=new pc.Entity(),model=new pc.Entity(),key=`equipment/boxing-glove-v1:${pose.role}`;
+      rootEntity.addChild(model);facade.gameplayAssetLoader.describe=()=>({state:'ready'});
+      facade.equipmentPools.set(key,[rootEntity,model]);facade.acquireEquipmentGlbEntity=()=>model;facade.applyEquipmentGlbAppearance=()=>{};
+      facade.stageGlove(pose.role,pose,'#ffffff',1);
+      const relative=new pc.Mat4().mul2(joint.clone().invert(),model.getWorldTransform());
+      close(relative.transformPoint(pc.Vec3.ZERO),pc.Vec3.ZERO);
+      close(relative.transformVector(pc.Vec3.UP),new pc.Vec3(0,.75,0)); // Authored +Y stays Hand +Y, no legacy Z45.
+      close(relative.transformVector(pc.Vec3.RIGHT),new pc.Vec3(0,0,-.75)); // Both thumb sides, child X mirror ONCE.
+      close(relative.transformVector(new pc.Vec3(0,0,1)),new pc.Vec3(index?-.75:.75,0,0));
+      close(rootEntity.getLocalScale(),new pc.Vec3(.75,.75,.75));
+      assert.equal(model.getLocalScale().x,index?-1:1);assert.equal(pose.scale,.75);
+      rootEntity.destroy();
+    }
+    for(const [index,pose] of poses('boxing','before',null).entries()){
+      const base=equipmentConfigDefaults.boxing.perHand[index?'right':'left'],joint=joints[index?'RightHand':'LeftHand'];
+      const oldFrame=new pc.Quat().mul2(new pc.Quat().setFromEulerAngles(0,index?-90:90,0),new pc.Quat().setFromEulerAngles(base.rotationEulerDeg.x,base.rotationEulerDeg.y,base.rotationEulerDeg.z));
+      const q=new pc.Quat().mul2(new pc.Quat().setFromMat4(joint),oldFrame).normalize();
+      for(const key of ['x','y','z','w'])assert.ok(Math.abs(pose.orientation[key]-q[key])<1e-12); // Contract normalizes once more.
+      close(new pc.Vec3(pose.anchor.x,pose.anchor.y,pose.anchor.z),joint.getTranslation().add(new pc.Vec3(1.5,0,0)));
     }
   }
   for(const pose of poses('flow','before',null)){

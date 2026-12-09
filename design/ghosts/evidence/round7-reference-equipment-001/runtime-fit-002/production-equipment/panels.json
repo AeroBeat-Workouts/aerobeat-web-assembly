@@ -1,0 +1,494 @@
+{
+  "referencePanels": 80,
+  "panels": [
+    {
+      "file": "panels/b-current-flow-low-both-front-context.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-low-both-front-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-low-left-front-hand.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-low-left-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-low-right-front-hand.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-low-right-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-low-left-front-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-low-left-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-low-right-front-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-low-right-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-low-both-side-context.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-low-both-side-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-low-left-side-hand.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-low-left-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-low-right-side-hand.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-low-right-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-low-left-side-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-low-left-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-low-right-side-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-low-right-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-low-both-top-context.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-low-both-top-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-low-left-top-hand.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-low-left-top-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-low-right-top-hand.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-low-right-top-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-low-left-top-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-low-left-top-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-low-right-top-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-low-right-top-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-low-both-threeQuarter-context.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-low-both-threeQuarter-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-low-left-threeQuarter-hand.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-low-left-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-low-right-threeQuarter-hand.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-low-right-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-low-left-threeQuarter-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-low-left-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-low-right-threeQuarter-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-low-right-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-low-both-front-context.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-low-both-front-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-low-left-front-hand.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-low-left-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-low-right-front-hand.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-low-right-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-low-left-front-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-low-left-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-low-right-front-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-low-right-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-low-both-side-context.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-low-both-side-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-low-left-side-hand.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-low-left-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-low-right-side-hand.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-low-right-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-low-left-side-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-low-left-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-low-right-side-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-low-right-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-low-both-top-context.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-low-both-top-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-low-left-top-hand.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-low-left-top-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-low-right-top-hand.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-low-right-top-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-low-left-top-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-low-left-top-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-low-right-top-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-low-right-top-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-low-both-threeQuarter-context.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-low-both-threeQuarter-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-low-left-threeQuarter-hand.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-low-left-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-low-right-threeQuarter-hand.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-low-right-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-low-left-threeQuarter-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-low-left-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-low-right-threeQuarter-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-low-right-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-high-both-front-context.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-high-both-front-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-high-left-front-hand.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-high-left-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-high-right-front-hand.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-high-right-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-high-left-front-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-high-left-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-high-right-front-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-high-right-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-high-both-side-context.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-high-both-side-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-high-left-side-hand.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-high-left-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-high-right-side-hand.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-high-right-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-high-left-side-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-high-left-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-high-right-side-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-high-right-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-high-both-top-context.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-high-both-top-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-high-left-top-hand.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-high-left-top-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-high-right-top-hand.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-high-right-top-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-high-left-top-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-high-left-top-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-high-right-top-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-high-right-top-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-high-both-threeQuarter-context.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-high-both-threeQuarter-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-high-left-threeQuarter-hand.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-high-left-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-high-right-threeQuarter-hand.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-high-right-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-high-left-threeQuarter-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-high-left-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-flow-high-right-threeQuarter-forearm.png",
+      "left": "references/b-contour-flow.png",
+      "right": "current-flow-high-right-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-high-both-front-context.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-high-both-front-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-high-left-front-hand.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-high-left-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-high-right-front-hand.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-high-right-front-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-high-left-front-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-high-left-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-high-right-front-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-high-right-front-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-high-both-side-context.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-high-both-side-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-high-left-side-hand.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-high-left-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-high-right-side-hand.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-high-right-side-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-high-left-side-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-high-left-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-high-right-side-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-high-right-side-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-high-both-top-context.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-high-both-top-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-high-left-top-hand.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-high-left-top-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-high-right-top-hand.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-high-right-top-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-high-left-top-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-high-left-top-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-high-right-top-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-high-right-top-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-high-both-threeQuarter-context.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-high-both-threeQuarter-context.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-high-left-threeQuarter-hand.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-high-left-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-high-right-threeQuarter-hand.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-high-right-threeQuarter-hand.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-high-left-threeQuarter-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-high-left-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    },
+    {
+      "file": "panels/b-current-boxing-high-right-threeQuarter-forearm.png",
+      "left": "references/b-contour-boxing.png",
+      "right": "current-boxing-high-right-threeQuarter-forearm.png",
+      "literalNativePixels": true
+    }
+  ],
+  "forearmDiffs": [],
+  "handDiffs": [],
+  "originalErrors": [
+    "Failed to load resource: the server responded with a status of 404 (File not found)"
+  ],
+  "baselineOnly": true,
+  "scoring": false,
+  "artAcceptance": false,
+  "referencePrototypesOnly": true
+}

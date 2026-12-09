@@ -88,12 +88,16 @@ function stageGameEquipment(){
       // Original BEFORE preserves old002; reference props use the current palm
       // and the author's explicit -Z grip distance, independent of body variant.
       frame.setFromEulerAngles(base.rotationEulerDeg.x,base.rotationEulerDeg.y,base.rotationEulerDeg.z);
-      const grip=joint.transformVector(new pc.Vec3(hand==='left'?.045:-.045,!referenceSaber&&variant==='before'?-.025:.075,0));
+      // Actual posed opening recommends per-hand XY seats; g remains solely axial (-Z).
+      const palm=referenceSaber?(hand==='left'?new pc.Vec3(.042,.073,0):new pc.Vec3(-.040,.0735,0)):new pc.Vec3(hand==='left'?.045:-.045,variant==='before'?-.025:.075,0);
+      const grip=joint.transformVector(palm);
       anchor.add(grip);
       const axis=new pc.Quat().mul2(rotation,frame).transformVector(pc.Vec3.RIGHT);
       anchor.sub(axis.mulScalar((referenceSaber?.gripDistanceGLB??.09)*base.scale));
-    }else if(referenceGlove||variant==='before'){
-      // Reference glove is authored at Hand origin (+Y fingers, -Y opening).
+    }else if(referenceGlove){
+      // New glove is Hand-origin, +Y distal; the old asset's base Z45 is not authored here.
+      frame.setFromEulerAngles(0,hand==='left'?90:-90,0);
+    }else if(variant==='before'){
       // Without a reference glove, preserve the exact old002 attachment.
       frame.mul2(new pc.Quat().setFromEulerAngles(0,hand==='left'?90:-90,0),new pc.Quat().setFromEulerAngles(base.rotationEulerDeg.x,base.rotationEulerDeg.y,base.rotationEulerDeg.z));
     }else{

@@ -1,0 +1,68 @@
+{
+  "preparationOnly": true,
+  "browserStarted": false,
+  "cTouched": false,
+  "recordedAt": "2026-12-08T19:21:49.231650-05:00",
+  "head": "a5b2e179fba49709b58e25ffb2f16a24fdd871a1",
+  "build": "dist-ghosts-r7-reference-equipment-002",
+  "buildFileCount": 20,
+  "bundle": "dist-ghosts-r7-reference-equipment-002/assets/ghosts-r5-CxIt4u9H.js",
+  "actualPrivateProps": {
+    "saber": {
+      "authorModel": "design/ghosts/evidence/round7-reference-equipment-001/flow/cleanup-004/low.glb",
+      "privatePath": "dist-ghosts-r7-reference-equipment-002/assets/gameplay/private-reference-preview/private-reference/saber.glb",
+      "sha256": "bc74d4f1833935a466bbcdff27f2c1d380941b3dd805f7ff8f6f18c545445b5f",
+      "triangles": 1440,
+      "materials": [
+        "mat/reference-shell",
+        "mat/reference-grip",
+        "mat/reference-glass",
+        "mat/reference-glow"
+      ],
+      "imageCount": 0
+    },
+    "glove": {
+      "authorModel": "design/ghosts/evidence/round7-reference-equipment-001/boxing/cleanup-002/glove-game.glb",
+      "privatePath": "dist-ghosts-r7-reference-equipment-002/assets/gameplay/private-reference-preview/private-reference/glove.glb",
+      "sha256": "372106ccd1edce2a194cbea5f7616dda3fc105df318b777423cfe6a79e7550fb",
+      "triangles": 2448,
+      "materials": [
+        "mat/reference-shell",
+        "mat/reference-padding",
+        "mat/reference-glow",
+        "mat/reference-glass"
+      ],
+      "imageCount": 0
+    }
+  },
+  "authoredSaberGripDistance": 0.055404309430586905,
+  "productionFactoryScales": {
+    "saber": 2,
+    "glove": 0.75
+  },
+  "bodySha256": {
+    "high": "fa604086bb794e1710b9266350d3239fb7320ebe55c451c7e9a36c682b44fbe3",
+    "low": "7a7e7935f281c7c039e2c3064836a735ccc15b43f874e07129c93cab3d5b65b8"
+  },
+  "captureModes": [
+    "flow",
+    "boxing"
+  ],
+  "expectedNativeRaws": 80,
+  "references": "dist-ghosts-r7-reference-equipment-002/references",
+  "referenceSha256": {
+    "b-contour-flow.png": "671fb46914c25c3509be07f0470d74e6f6a4b8d001897ac971507551b3ca7d00",
+    "b-contour-boxing.png": "f0433c441e1a949532ee5b02e2f1be70ed57f78566a3a4ef2ec3c5970dcf9c51"
+  },
+  "referenceUse": "Untouched BODY FRONT context only, not product art fidelity",
+  "sourceFixesPresentInBuild": [
+    "private camera scene color grab",
+    "selected new Saber instance legacy glow disabled"
+  ],
+  "localPortsRefused": [
+    37651,
+    37652
+  ],
+  "runtimeAndArtAcceptance": false,
+  "actualGpuFixResult": "NOT RUN; separate explicit parent GO required"
+}
