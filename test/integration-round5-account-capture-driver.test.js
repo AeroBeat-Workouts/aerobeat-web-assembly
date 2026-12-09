@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { EventEmitter } from 'node:events';
 import { createHands, HOLD_MS } from '../src/menu/hands.js';
-import { featureProofConfig, installFeatureFailureSanitizer, installKneeFeatureInput } from '../scripts/feature-proof-scenarios.mjs';
+import { featureProofConfig, installFeatureFailureSanitizer, installKneeFeatureInput, readKneeLockFeature, readPreviewViewsFeature } from '../scripts/feature-proof-scenarios.mjs';
 const source = readFileSync(new URL('../scripts/e2e-integration.mjs', import.meta.url), 'utf8');
 const configSource = source.slice(source.indexOf('function accountCaptureConfig('), source.indexOf('\nconst accountCapture ='));
 const config = vm.runInNewContext(`(${configSource})`);
@@ -824,7 +824,7 @@ test('width smoke native sequence visits four worlds and uses real calibration/P
 test('feature picks failures capture only bounded safe response and request selector/map/build without reading headers', async () => {
   const page = new EventEmitter();
   const code = source.slice(source.indexOf('  const dailyNetwork ='), source.indexOf("  page.on('worker'"));
-  const { dailyNetwork, dailyPending } = vm.runInNewContext(`(()=>{${code}; return {dailyNetwork,dailyPending};})()`, { page, todayDaily: '2026-12-09', featureProof: true, URL, installFeatureFailureSanitizer });
+  const { dailyNetwork, dailyPending } = vm.runInNewContext(`(()=>{${code}; return {dailyNetwork,dailyPending};})()`, { page, todayDaily: '2026-12-09', featureProof: { scenarios: ['mixed'] }, URL, installFeatureFailureSanitizer });
   dailyNetwork.build = { assembly: 'real-build' };
   const secret = 'TEST-CREDENTIAL-MUST-NOT-LEAK';
   page.emit('response', { url: () => 'https://api.aerobeat-workouts.com/v1/picks', status: () => 400,
@@ -845,6 +845,28 @@ test('feature picks failures capture only bounded safe response and request sele
   const sanitize = installFeatureFailureSanitizer();
   const bounded = sanitize({ message: 'x'.repeat(9000), details_safe: Array(100).fill({ message: 'y'.repeat(9000) }) });
   assert.ok(JSON.stringify(bounded).length < 4096);
+});
+
+test('knee-lock observes pending native request selectors without recording headers, tokens or unrelated traffic', () => {
+  const page = new EventEmitter();
+  const code = source.slice(source.indexOf('  const dailyNetwork ='), source.indexOf("  page.on('worker'"));
+  const network = vm.runInNewContext(`(()=>{${code};return dailyNetwork;})()`, {
+    page, todayDaily: '2026-12-09', featureProof: { scenarios: ['knee-lock'] }, URL, installFeatureFailureSanitizer,
+  });
+  const axes = { profile: 'selected-v1', mode: 'flow', lane: 'off', knees: false };
+  const request = (url, method = 'GET') => ({ url: () => url, method: () => method,
+    headers() { assert.fail('never read credentials'); },
+    postDataJSON: () => ({ recipe: { musicalVariants: { ...axes, token: 'must-not-retain' } }, token: 'must-not-retain' }),
+  });
+  page.emit('request', request('https://unrelated.invalid/v1/picks', 'POST'));
+  page.emit('request', request('https://api.aerobeat-workouts.com/v1/me'));
+  page.emit('request', request('https://api.aerobeat-workouts.com/v1/picks', 'POST'));
+  page.emit('request', request(`https://api.aerobeat-workouts.com/v1/maps/beatsaver/751f/package?token=must-not-retain&musicalVariants=${encodeURIComponent(JSON.stringify(axes))}`));
+  assert.deepEqual(JSON.parse(JSON.stringify(network.requests)), [
+    { method: 'POST', path: '/v1/picks', musicalVariants: axes },
+    { method: 'GET', path: '/v1/maps/beatsaver/751f/package', musicalVariants: axes },
+  ]);
+  assert.equal(network.traffic.length, 0, 'attempts remain observable before responses');
 });
 
 test('feature read sanitizes native preparation signal reason and admission stops on actual preparation error', async () => {
@@ -987,7 +1009,294 @@ test('feature proof stays opt-in and rejects unsupported/incompatible scenarios 
   for (const bad of [{ account: { kind: 'guest' } }, { mode: 'flat' }, { daily: null }, { width: true }, { returning: true }]) assert.throws(() => featureProofConfig(flags('knees'), { ...base, ...bad }));
   for (const value of [0, 900001, NaN]) assert.throws(() => featureProofConfig(key => key === 'feature-proof' ? 'knees' : value, base));
   assert.ok(source.indexOf('const featureProof = featureProofConfig') < source.indexOf('await chromium.connect('));
-  assert.match(source, /if \(featureProof\) \{ await runFeatureProof\(\); return; \}/);
+  assert.match(source, /if \(featureProof\) \{\s*(?:if \(featureProof\.scenarios\.includes\('preview-views'\)\) await runReturningPrelude\(\);\s*)?await runFeatureProof\(\); return;\s*\}/);
+});
+
+test('knee-lock alone admits guest/free VR daily identities without opening paid feature cases', () => {
+  const base = { mode: 'vr', daily: '2026-12-09', width: false, returning: false };
+  const flags = value => key => key === 'feature-proof' ? value : undefined;
+  for (const kind of ['guest', 'free']) {
+    assert.deepEqual(featureProofConfig(flags('knee-lock'), { ...base, account: { kind } }),
+      { scenarios: ['knee-lock'], timeoutMs: 600000 });
+    for (const value of [true, 'knees', 'mixed', 'mirror', 'speed', 'mirror-speed', 'knee-lock,knees', 'knee-lock,mixed']) {
+      assert.throws(() => featureProofConfig(flags(value), { ...base, account: { kind } }), undefined, `${kind}: ${value}`);
+    }
+    for (const patch of [{ mode: 'flat' }, { daily: null }, { width: true }, { returning: true }]) {
+      assert.throws(() => featureProofConfig(flags('knee-lock'), { ...base, account: { kind }, ...patch }));
+    }
+  }
+  for (const kind of ['paid', 'developer-free', 'developer-paid', 'admin-off', 'admin-on']) {
+    assert.throws(() => featureProofConfig(flags('knee-lock'), { ...base, account: { kind } }), undefined, kind);
+  }
+  assert.throws(() => featureProofConfig(flags('knee-lock,knee-lock'), { ...base, account: { kind: 'guest' } }));
+  assert.throws(() => featureProofConfig(flags('knee-lock'), { ...base, account: null }));
+});
+
+test('today-daily admits signed free only for the isolated knee-lock case before browser work', () => {
+  const start = source.indexOf("const todayDaily = flag('today-daily');");
+  const end = source.indexOf('const round5CaptureObservation =', start);
+  assert.ok(start > 0 && end > start);
+  const run = (kind, feature, extra = {}, journeys = ['workout-entitlements']) => {
+    const values = { 'today-daily': '2026-12-09', 'feature-proof': feature, ...extra };
+    return vm.runInNewContext(`(() => {${source.slice(start, end)}; return featureProof;})()`, {
+      flag: key => values[key], workoutAccount: { kind }, round5Mode: 'vr', journeys,
+      widthWorldSmoke: false, featureProofConfig,
+    });
+  };
+  assert.equal(run('free', 'knee-lock').scenarios[0], 'knee-lock');
+  assert.equal(run('guest', 'knee-lock').scenarios[0], 'knee-lock');
+  assert.equal(run('guest', undefined), null);
+  assert.equal(run('admin-on', 'mixed').scenarios[0], 'mixed');
+  for (const feature of [undefined, true, 'knees', 'mixed', 'mirror', 'speed', 'mirror-speed', 'knee-lock,mixed']) {
+    assert.throws(() => run('free', feature), undefined, String(feature));
+  }
+  assert.throws(() => run('free', 'knee-lock', { 'returning-prelude': true }));
+  assert.throws(() => run('free', 'knee-lock', { 'today-daily': 'not-a-date' }));
+  assert.throws(() => run('free', 'knee-lock', {}, ['workout-entitlements', 'home']));
+});
+
+test('preview-views is isolated admin VR daily proof with explicit or automatic returning prelude', () => {
+  const base = { account: { kind: 'admin-on' }, mode: 'vr', daily: '2026-12-09', width: false };
+  const flags = value => key => key === 'feature-proof' ? value : undefined;
+  for (const returning of [false, true]) {
+    assert.deepEqual(featureProofConfig(flags('preview-views'), { ...base, returning }),
+      { scenarios: ['preview-views'], timeoutMs: 600000 });
+    for (const kind of ['guest', 'free', 'paid', 'developer-free', 'developer-paid', 'admin-off']) {
+      assert.throws(() => featureProofConfig(flags('preview-views'), { ...base, returning, account: { kind } }), undefined, kind);
+    }
+    for (const patch of [{ mode: 'flat' }, { daily: null }, { width: true }]) {
+      assert.throws(() => featureProofConfig(flags('preview-views'), { ...base, returning, ...patch }));
+    }
+    for (const value of ['preview-views,mixed', 'knees,preview-views', 'preview-views,preview-views']) {
+      assert.throws(() => featureProofConfig(flags(value), { ...base, returning }));
+    }
+  }
+  assert.throws(() => featureProofConfig(flags('mixed'), { ...base, returning: true }), 'ordinary modifier proof still excludes returning');
+});
+
+// Faithful public row/kit doubles test ONLY the serialized observer contract.
+// They do not supply Root readiness or establish pixels/gameplay acceptance.
+function kneeLockObserverFixture(kind = 'guest') {
+  const paints = [], exports = [], scratch = { width: 0, height: 0 };
+  const context = {
+    fillText(value) { assert.equal(this, context, 'native canvas methods retain their receiver'); paints.push(String(value)); },
+    measureText(value) { assert.equal(this, context); return { width: String(value).length * 8 }; },
+  };
+  scratch.getContext = type => { assert.equal(type, '2d'); return context; };
+  const canvas = { width: 624, height: 128, toDataURL(type) { assert.equal(this, canvas); exports.push(type); return 'data:image/png;base64,actual-row-canvas'; } };
+  const keys = ['lane90', 'lane360', 'obstacles', 'nobombs', 'onehanded', 'seated', 'knees', 'mirror', 'speed'];
+  const items = keys.map(key => ({ key: `preview-mod-${key}`, id: `preview-mod-${key}#17`, alive: true }));
+  const row = items[6];
+  Object.assign(row, { hidden: false, removing: false, show: 1, want: 1, disabled: false, locked: true, greyed: true,
+    w: 312, h: 64, canvas, target: { live: true, blocked: false },
+    draw(g, w, h, p) { assert.equal(this, row); assert.equal(p, row); assert.equal(w, 312); assert.equal(h, 64);
+      g.font = '22px sans-serif'; g.measureText('Knee strikes'); g.fillText('Knee strikes', 20, 26); g.fillText('Premium', 20, 56); },
+    redraw() { assert.fail('observer must not redraw the product'); },
+    onSelect() { assert.fail('observer must not select'); },
+  });
+  for (const key of ['label', 'crown', 'root']) Object.defineProperty(row, key, { get() { assert.fail(`observer must not invent/read ${key}`); } });
+  const modifiers = Object.freeze({ mirror: false, speed: 1, locked: false });
+  const auth = { signedIn: kind === 'free', athlete: kind === 'free' ? { tier: 'free', roles: ['athlete'], devMode: false, ageRequired: false } : null };
+  Object.defineProperty(auth, 'getAccessToken', { get() { assert.fail('observer must not inspect credentials'); } });
+  const x = { auth, state: { athleteTier: kind === 'free' ? 'free' : null, run: null }, round5: { route: 'preview', kit: { items: new Set(items) } },
+    game: { desiredGameSetup: { kneeStrikesEnabled: false }, getWorkoutModifiersSnapshot: () => modifiers, lastGameplayRulesetId: 'flow' } };
+  const read = () => vm.runInNewContext(`(${readKneeLockFeature.toString()})()`, { window: { __integration: x },
+    document: { createElement(tag) { assert.equal(tag, 'canvas'); return scratch; } } });
+  return { x, items, row, canvas, scratch, paints, exports, read };
+}
+
+test('serialized knee-lock observer reads actual row canvas/draw/public flags and genuine guest/free identity', () => {
+  for (const kind of ['guest', 'free']) {
+    const h = kneeLockObserverFixture(kind), beforeDraw = h.row.draw, beforeCanvas = h.row.canvas;
+    const actual = h.read();
+    assert.equal(actual.identity.signedIn, kind === 'free'); assert.equal(actual.identity.tier, kind === 'free' ? 'free' : null);
+    assert.equal(actual.identity.appliedTier, kind === 'free' ? 'free' : null);
+    assert.equal(actual.identity.ageRequired, false); assert.equal(actual.identity.devMode, false);
+    assert.equal(actual.route, 'preview'); assert.equal(actual.knees, false); assert.equal(actual.run, null);
+    const row = actual.row;
+    assert.equal(row.index, 7); assert.equal(row.count, 9); assert.equal(row.id, h.row.id);
+    for (const key of ['alive', 'locked', 'greyed', 'live']) assert.equal(row[key], true, key);
+    for (const key of ['hidden', 'removing', 'disabled', 'blocked']) assert.equal(row[key], false, key);
+    assert.equal(row.show, 1); assert.equal(row.want, 1);
+    assert.deepEqual(Array.from(row.drawnText), ['Knee strikes', 'Premium']);
+    assert.equal(row.canvasPng, 'data:image/png;base64,actual-row-canvas');
+    assert.equal(row.canvasWidth, 624); assert.equal(row.canvasHeight, 128);
+    assert.deepEqual(h.exports, ['image/png']); assert.deepEqual(h.paints, ['Knee strikes', 'Premium']);
+    assert.equal(h.scratch.width, 624); assert.equal(h.scratch.height, 128);
+    assert.equal(h.row.canvas, beforeCanvas); assert.equal(h.row.draw, beforeDraw);
+    assert.equal(h.x.state.run, null); assert.equal(h.x.game.desiredGameSetup.kneeStrikesEnabled, false);
+    assert.equal(h.x.round5.kit.items.size, 9); assert.equal(h.row.target.blocked, false);
+  }
+});
+
+test('knee-lock observer preserves absent canvas/target/row as unknown and reads fresh native recipe/state', () => {
+  const h = kneeLockObserverFixture('free');
+  h.row.canvas = null; h.row.target = null;
+  const missing = h.read();
+  assert.equal(missing.row.canvasPng, null); assert.equal(missing.row.canvasWidth, null); assert.equal(missing.row.canvasHeight, null);
+  assert.equal(missing.row.live, null); assert.equal(missing.row.blocked, null); assert.deepEqual(Array.from(missing.row.drawnText), []);
+  assert.deepEqual(h.exports, []); assert.deepEqual(h.paints, []);
+  h.row.hidden = true; h.row.disabled = true; h.row.show = .3; h.row.want = 0;
+  const hidden = h.read().row;
+  assert.equal(hidden.hidden, true); assert.equal(hidden.disabled, true); assert.equal(hidden.show, .3); assert.equal(hidden.want, 0);
+  const recipe = Object.freeze({ musicalVariants: Object.freeze({ profile: 'selected-v1', mode: 'flow', lane: 'off', knees: false }) });
+  h.x.state.run = { recipe }; h.x.round5.route = 'between'; h.x.game.desiredGameSetup.kneeStrikesEnabled = true;
+  const fresh = h.read();
+  assert.equal(fresh.route, 'between'); assert.equal(fresh.knees, true); assert.equal(fresh.run.recipe, recipe);
+  assert.equal(fresh.run.recipeFrozen, true); assert.equal(fresh.run.axesFrozen, true);
+  h.row.removing = true; assert.equal(h.read().row, null, 'retired row cannot remain current');
+  h.x.round5.kit = null; assert.equal(h.read().row, null, 'absent kit is not a fabricated row');
+});
+
+function previewViewsObserverFixture() {
+  const h = kneeLockObserverFixture('free'), x = h.x;
+  x.auth.athlete.tier = 'admin'; x.state.athleteTier = 'admin'; x.state.mode = 'flow';
+  x.round5.playlistId = 'actual-daily'; x.content = { playlistOfTheDay: { id: 'actual-daily' } };
+  const cta = h.row;
+  cta.key = 'preview-workout-cta'; cta.locked = false; cta.greyed = false;
+  cta.draw = (g, w, height, p) => { assert.equal(p, cta); assert.equal(w, 312); assert.equal(height, 64); g.fillText('Workout', 20, 26); };
+  x.round5.kit.items = new Set([cta, ...['flow', 'boxing'].map(mode => ({ key: `preview-mode-${mode}`, id: `native-${mode}`,
+    alive: true, show: 1, want: 1, target: { live: true, blocked: false }, w: 100, h: 64, canvas: h.canvas,
+    draw: g => g.fillText(mode === 'flow' ? 'Flow' : 'Boxing', 20, 26) }))]);
+  x.round5.kit.items.add({ key: 'preview-playlist', id: 'native-playlist', alive: true, w: 312, h: 650, canvas: h.canvas,
+    draw: g => g.fillText(`${x.state.mode === 'boxing' ? 'Boxing' : 'Flow'} · Daily`, 20, 26) });
+  const calibration = Object.freeze({ status: 'observed-native-marker' });
+  x.game.getBodyCalibrationSnapshot = () => calibration;
+  const session = { state: 'idle' }, clock = { playing: false, positionSeconds: 0 };
+  x.game.graph = { content: { getSnapshot: () => ({ packageId: 'native-cached-package', selectedVariant: { mode: 'flow' } }) },
+    gameplay: { getSnapshot: () => ({ session }) }, audio: { getClockSnapshot: () => clock } };
+  const window = { __integration: x };
+  const read = () => vm.runInNewContext(`(${readPreviewViewsFeature.toString()})()`, { window,
+    document: { createElement(tag) { assert.equal(tag, 'canvas'); return h.scratch; } } });
+  return { ...h, cta, calibration, session, clock, window, read };
+}
+
+test('serialized Preview observer reads actual CTA/mode surfaces and tracks references only in its observation object', () => {
+  const h = previewViewsObserverFixture(), x = h.x, kit = x.round5.kit, playlist = x.content.playlistOfTheDay;
+  for (const mode of ['flow', 'boxing', 'flow']) {
+    x.state.mode = mode; // Fixture observation changes, not a simulated native action or readiness claim.
+    const actual = h.read();
+    assert.equal(actual.mode, mode); assert.equal(actual.route, 'preview'); assert.equal(actual.run, null);
+    assert.equal(actual.sameKit, true); assert.equal(actual.sameCta, true); assert.equal(actual.samePlaylist, true);
+    assert.deepEqual(Array.from(actual.cta.drawnText), ['Workout']);
+    assert.deepEqual(Array.from(actual.modes, p => Array.from(p.drawnText)), [['Flow'], ['Boxing']]);
+    assert.deepEqual(Array.from(actual.playlist.drawnText), [`${mode === 'boxing' ? 'Boxing' : 'Flow'} · Daily`]);
+    assert.equal(actual.cta.canvasPng, 'data:image/png;base64,actual-row-canvas');
+    assert.equal(actual.cta.disabled, false); assert.equal(actual.cta.locked, false); assert.equal(actual.cta.live, true);
+    assert.equal(actual.identity.signedIn, true); assert.equal(actual.identity.tier, 'admin'); assert.equal(actual.identity.appliedTier, 'admin');
+    assert.equal(actual.session, h.session); assert.equal(actual.clock, h.clock); assert.equal(actual.calibration, h.calibration);
+    assert.equal(actual.packageId, 'native-cached-package'); assert.equal(actual.knees, false);
+  }
+  assert.equal(x.round5.kit, kit); assert.equal(x.content.playlistOfTheDay, playlist); assert.equal(x.state.run, null);
+  assert.equal(h.window.__previewViewsIdentity.kit, kit); assert.equal(h.window.__previewViewsIdentity.cta, h.cta);
+  x.round5.kit = { items: kit.items }; assert.equal(h.read().sameKit, false);
+  x.round5.kit = kit;
+  const replacement = { ...Object.getOwnPropertyDescriptors(h.cta) };
+  const nextCta = Object.defineProperties({}, replacement);
+  nextCta.draw = g => g.fillText('Workout', 20, 26);
+  kit.items.delete(h.cta); kit.items.add(nextCta); assert.equal(h.read().sameCta, false);
+  kit.items.delete(nextCta); kit.items.add(h.cta);
+  x.content.playlistOfTheDay = { ...playlist }; assert.equal(h.read().samePlaylist, false);
+  x.content.playlistOfTheDay = playlist; x.round5.playlistId = 'different'; assert.equal(h.read().samePlaylist, false);
+});
+
+test('Preview observer reports missing/retired CTA and fresh frozen recipe/session/clock without manufacturing enabled or loading', () => {
+  const h = previewViewsObserverFixture(), x = h.x;
+  h.read(); h.cta.disabled = true; h.cta.target.blocked = true;
+  h.cta.draw = g => g.fillText('Loading…', 20, 26);
+  const disabled = h.read(); assert.equal(disabled.cta.disabled, true); assert.equal(disabled.cta.blocked, true);
+  assert.deepEqual(Array.from(disabled.cta.drawnText), ['Loading…']);
+  assert.equal(Object.hasOwn(disabled.cta, 'enabled'), false); assert.equal(Object.hasOwn(disabled.cta, 'loading'), false);
+  const recipe = Object.freeze({ musicalVariants: Object.freeze({ mode: 'flow', knees: false }) });
+  x.state.run = { playlist: { id: 'actual-daily' }, position: 0, recipe };
+  h.session.state = 'playing'; h.clock.playing = true; h.clock.positionSeconds = 1.25;
+  const running = h.read(); assert.equal(running.run.recipe, recipe); assert.equal(running.run.recipeFrozen, true); assert.equal(running.run.axesFrozen, true);
+  assert.equal(running.session.state, 'playing'); assert.equal(running.clock.positionSeconds, 1.25);
+  h.cta.removing = true; assert.equal(h.read().cta, null);
+  h.cta.removing = false; h.cta.alive = false; assert.equal(h.read().cta, null);
+  x.round5.kit = null; assert.equal(h.read().cta, null);
+});
+
+test('Preview source preserves ordinary returning cache setup and auto invokes the existing prelude before feature proof', () => {
+  const prelude = source.slice(source.indexOf('  const runReturningPrelude ='), source.indexOf('  // Explicit feature proof only.'));
+  assert.match(prelude, /previewViews \? 'flow' : round5PlayMode/u);
+  assert.match(prelude, /if \(!previewViews \|\| oldKnees !== false\)/u);
+  for (const native of ["select('preview-workout-cta')", "select('pause-exit')", 'await page.reload(', 'sameRemoteActor', 'sameRemoteXrMetrics']) assert.ok(prelude.includes(native), native);
+  assert.match(source, /if \(featureProof\.scenarios\.includes\('preview-views'\)\) await runReturningPrelude\(\);\s*await runFeatureProof\(\)/u);
+  const start = source.indexOf('    const runPreviewViews = async row => {');
+  const code = source.slice(start, source.indexOf('    let baseline = null;', start));
+  assert.ok(start > 0);
+  assert.match(code, /for \(const mode of \['flow', 'boxing', 'flow'\]\)/u);
+  assert.match(code, /await select\(`preview-mode-\$\{mode\}`\)/u);
+  assert.match(code, /const held = await select\('preview-workout-cta'\)/u);
+  assert.match(code, /a\.playing && a\.positionSeconds > start \+ \.25/u);
+  assert.match(code, /!r\.recipeFrozen \|\| !r\.axesFrozen/u);
+  assert.doesNotMatch(code, /setGameSetup|setWorkoutModifiers|setCalibration|\.seek\(|requestStart\(/u);
+});
+
+test('actual Preview CTA guard uses observable flags/text/reference identity, never invented busy or Root readiness', () => {
+  const start = source.indexOf('const ready = state =>', source.indexOf('    const runPreviewViews ='));
+  const end = source.indexOf('const requestsAt =', start);
+  assert.ok(start > 0 && end > start);
+  const ready = vm.runInNewContext(`(()=>{${source.slice(start, end)};return ready;})()`);
+  const h = previewViewsObserverFixture(); h.x.state.mode = 'menu';
+  const state = h.read(); assert.equal(ready(state), true);
+  for (const mutate of [s => { s.sameKit = false; }, s => { s.sameCta = false; }, s => { s.samePlaylist = false; },
+    s => { s.identity.tier = 'free'; }, s => { s.identity.appliedTier = 'free'; }, s => { s.identity.signedIn = false; },
+    s => { s.run = {}; }, s => { s.knees = true; }, s => { s.cta = null; }, s => { s.route = 'between'; },
+    s => { s.cta.disabled = true; }, s => { s.cta.hidden = true; }, s => { s.cta.locked = true; },
+    s => { s.cta.live = false; }, s => { s.cta.blocked = true; }, s => { s.cta.alive = false; },
+    s => { s.cta.show = .5; }, s => { s.cta.want = 0; }, s => { s.cta.drawnText = ['Loading…']; }]) {
+    const invalid = structuredClone(state); mutate(invalid); assert.equal(Boolean(ready(invalid)), false);
+  }
+  const guard = source.slice(start, end); assert.doesNotMatch(guard, /busy|calibration|\.ready|loading\s*===/u);
+});
+
+test('Preview driver source closure orders three native view choices before first Workout and keeps prefetch nonblocking (protocol doubles only)', async () => {
+  const start = source.indexOf('    const runPreviewViews = async row => {');
+  const end = source.indexOf('    let baseline = null;', start);
+  assert.ok(start > 0 && end > start);
+  const h = previewViewsObserverFixture(), x = h.x, selected = [], writes = [];
+  x.state.mode = 'menu';
+  let choice = 'flow';
+  const playlistPart = [...x.round5.kit.items].find(p => p.key === 'preview-playlist');
+  playlistPart.draw = g => g.fillText(`${choice === 'boxing' ? 'Boxing' : 'Flow'} · Daily`, 20, 26);
+  const requests = [], row = { media: [] };
+  h.window.__featureProofMedia = { still() {} };
+  const ev = (fn, arg) => vm.runInNewContext(`(${fn.toString()})(arg)`, { window: h.window, arg,
+    document: { createElement() { return h.scratch; } } });
+  const context = {
+    workoutAccount: { kind: 'admin-on' }, returningEvidence: { sameRemoteActor: true, sameRemoteXrMetrics: true },
+    ev, readPreviewViewsFeature, J: { dailyNetwork: { requests } }, served: { id: 'actual-daily' },
+    mediaDirectory: '/protocol-only', path: { join: (...p) => p.join('/') }, Buffer,
+    writeFileSync(name, data) { writes.push({ name, size: data.length }); }, save() {}, page: {},
+    async select(key) {
+      selected.push(key);
+      if (key.startsWith('preview-mode-')) {
+        choice = key.slice('preview-mode-'.length);
+        requests.push({ path: '/v1/maps/native/prefetch' }); // Ordinary prefetch may run during view choice.
+      } else {
+        assert.equal(key, 'preview-workout-cta'); assert.equal(choice, 'flow');
+        const recipe = Object.freeze({ musicalVariants: Object.freeze({ profile: 'selected-v1', mode: 'flow', lane: 'off', knees: false }) });
+        x.state.run = { playlist: { id: 'actual-daily' }, position: 0, recipe };
+        h.session.state = 'playing'; h.clock.playing = true; h.clock.positionSeconds = 1;
+        x.round5.kit = null; x.round5.route = 'play';
+      }
+      return { id: `held-${selected.length}` };
+    },
+    activation: async p => ({ id: p.id, sameAttempt: true, consumed: true, input: 'ray' }),
+    grips: async () => {}, until: async (_page, predicate, arg) => {
+      if (typeof arg === 'number') h.clock.positionSeconds = arg + .3;
+      return ev(predicate, arg);
+    },
+  };
+  await vm.runInNewContext(`(()=>{${source.slice(start, end)};return runPreviewViews;})()`, context)(row);
+  assert.deepEqual(selected, ['preview-mode-flow', 'preview-mode-boxing', 'preview-mode-flow', 'preview-workout-cta']);
+  assert.equal(row.choices.length, 3); assert.equal(row.views.length, 4); assert.equal(writes.length, 16);
+  assert.equal(row.preWorkoutRequests.length, 3, 'prefetch is recorded, not refused as a busy gate');
+  assert.equal(row.audioAdvanced, true); assert.equal(row.started.session.state, 'playing');
+  assert.equal(row.started.sameKit, false, 'post-start teardown is not claimed as preserved Preview identity');
+  assert.equal(row.coverage.fullDaily, false);
 });
 
 test('serialized knee driver follows bound native trails, reads real judgements/render IDs and cleans its timer', () => {

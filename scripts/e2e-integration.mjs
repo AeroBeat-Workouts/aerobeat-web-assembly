@@ -64,9 +64,11 @@
 //   --journey=home,vr                                   a subset (default all)
 //   --update-candidates[=state,state] --update-reason="..."   rewrite candidate goldens
 //   --headed   --gpu (Chromium's GPU path instead of SwiftShader)
-// Feature proof (cleared parent browser/admin only): existing workout-entitlements VR
+// Feature proof (cleared parent browser): existing workout-entitlements VR
 // + --today-daily=YYYY-MM-DD --feature-proof[=knees,mixed] [--feature-proof-timeout-ms=600000].
-// --round5-play-mode=flow|boxing selects the knee scenario. One unchanged context;
+// =preview-views runs admin-on returning setup/cache and native Flow→Boxing→Flow/first Workout.
+// =knee-lock runs genuine guest/free row7 locked OFF/Premium plus ordinary free Flow start.
+// Other cases require admin-on. --round5-play-mode=flow|boxing selects the knee scenario. One unchanged context;
 // .tmp/integration-e2e/public-<stamp>/feature-proof/{matrix.json,*.webm,*.png}.
 // Other feature rows remain pending inventory; early native Exit is not full-daily proof.
 // Output: PASS/FAIL per step, a final ORACLE line; exit 1 on any failure.
@@ -80,7 +82,7 @@ import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-cap
 import { installRound5BootObserver, assessRound5Boot } from './round5-boot-observation.mjs';
 import { witnessedCameraContinue, witnessedBetweenResume, witnessedDisabledOptions } from './round5-checkpoint-witness.mjs';
 import { workoutAccountConfig } from './workout-account-fixture.mjs';
-import { featureProofConfig, installFeatureFailureSanitizer, installKneeFeatureInput, installModifierFeatureObservation, assessMirroredFeature, assessPlaybackFeature } from './feature-proof-scenarios.mjs';
+import { featureProofConfig, readKneeLockFeature, readPreviewViewsFeature, installFeatureFailureSanitizer, installKneeFeatureInput, installModifierFeatureObservation, assessMirroredFeature, assessPlaybackFeature } from './feature-proof-scenarios.mjs';
 import { installFeatureProofMedia } from './feature-proof-media.mjs';
 import { installVrLegibilityObserver, loadPublicVrThresholds, captureVrLegibility } from './vr-legibility-observation.mjs';
 
@@ -137,7 +139,7 @@ if (widthWorldSmoke && (workoutAccount?.kind !== 'admin-on' || flag('workout-acc
 const todayDaily = flag('today-daily');
 const dailyProfile = flag('daily-profile') === true;
 if (todayDaily !== undefined && (typeof todayDaily !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(todayDaily)
-  || !workoutAccount || !['guest', 'admin-on'].includes(workoutAccount.kind) || journeys.length !== 1 || round5Mode !== 'vr')) throw new Error('--today-daily=YYYY-MM-DD requires the cleared guest/admin-on workout-entitlements VR journey');
+  || !workoutAccount || (!['guest', 'admin-on'].includes(workoutAccount.kind) && !(workoutAccount.kind === 'free' && flag('feature-proof') === 'knee-lock')) || journeys.length !== 1 || round5Mode !== 'vr')) throw new Error('--today-daily=YYYY-MM-DD requires the cleared guest/admin-on workout-entitlements VR journey, or signed-free knee-lock alone');
 if (dailyProfile && !todayDaily) throw new Error('--daily-profile requires --today-daily=YYYY-MM-DD');
 const returningPrelude = flag('returning-prelude') === true;
 if (returningPrelude && (!todayDaily || !['guest', 'admin-on'].includes(workoutAccount?.kind))) throw new Error('--returning-prelude requires the existing cleared guest/admin-on today-daily VR journey');
@@ -496,6 +498,20 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
     };
     const selector = value => value && ({ profile: value.profile, mode: value.mode, lane: value.lane, knees: value.knees });
     const failureSanitizer = featureProof ? installFeatureFailureSanitizer() : null;
+    if (featureProof?.scenarios.some(s => ['knee-lock', 'preview-views'].includes(s))) {
+      // Observe attempts too: a refused/pending paid request must not disappear
+      // merely because the response observer has not yet received an answer.
+      dailyNetwork.requests = [];
+      page.on('request', request => {
+        const u = relevant(request.url()); if (!u || dailyNetwork.requests.length >= 4000) return;
+        const row = { method: request.method(), path: u.pathname, musicalVariants: null };
+        try {
+          const value = u.searchParams.get('musicalVariants');
+          row.musicalVariants = selector(value ? JSON.parse(value) : request.method() === 'POST' && u.pathname === '/v1/picks' ? request.postDataJSON()?.recipe?.musicalVariants : null) ?? null;
+        } catch { row.invalidSelector = true; }
+        dailyNetwork.requests.push(row);
+      });
+    }
     page.on('response', response => {
       const u = relevant(response.url()); if (!u || dailyNetwork.traffic.length >= 4000) return;
       const request = response.request();
@@ -2196,13 +2212,16 @@ async function round5FirstVertical(J) {
           xrActive: x.menu.xr.active, xrRequests: window.__xrRec.calls.length, xrEnds: window.__xrRec.ends, run: Boolean(x.state.run) } };
     }, guest);
     await select('daily'); must(`${J.j} returning prelude native Daily Preview`, await route('preview'));
-    await select(`preview-mode-${round5PlayMode}`);
+    const previewViews = featureProof?.scenarios.includes('preview-views');
+    await select(`preview-mode-${previewViews ? 'flow' : round5PlayMode}`);
     if (!guest) {
       const oldKnees = await ev(() => window.__integration.game.desiredGameSetup.kneeStrikesEnabled);
-      for (let i = 0; i < 3; i++) await select('preview-modifiers-down');
-      await select('preview-mod-knees'); // Actual persisted paid preference; never grant this choice to a guest.
-      must(`${J.j} returning prelude saves native knee preference`, await until(page, before =>
-        window.__integration.game.desiredGameSetup.kneeStrikesEnabled === !before, oldKnees));
+      if (!previewViews || oldKnees !== false) {
+        for (let i = 0; i < 3; i++) await select('preview-modifiers-down');
+        await select('preview-mod-knees'); // Actual paid preference; view-only repro keeps ordinary Flow knees OFF.
+        must(`${J.j} returning prelude saves native knee preference`, await until(page, before =>
+          window.__integration.game.desiredGameSetup.kneeStrikesEnabled === !before, oldKnees));
+      }
     }
     // Guest keeps its genuine native SetupVR input preference and existing knee
     // choice; neither entitlement nor a paid preference is manufactured.
@@ -2265,7 +2284,7 @@ async function round5FirstVertical(J) {
     const matrix = { url, build: await ev(() => window.__integration.build), date: todayDaily,
       actor: workoutAccount.kind, simulatedVR: true, physicalQuest: false,
       note: 'Actual installed pixels and native per-event results. No golden approval or natural-completion claim.',
-      rows: ['knees', 'mixed', 'lane90', 'lane360', 'obstacles-off', 'no-bombs', 'one-handed-left', 'one-handed-right', 'seated',
+      rows: ['knees', 'knee-lock', 'preview-views', 'mixed', 'lane90', 'lane360', 'obstacles-off', 'no-bombs', 'one-handed-left', 'one-handed-right', 'seated',
         'mirror', 'speed', 'mirror-speed', 'modifier-combo-1', 'modifier-combo-2', 'fixed-easy', 'fixed-normal', 'fixed-hard', 'fixed-expert', 'fixed-expert-plus',
         'auto-up', 'auto-down', 'use-theme-on', 'use-theme-off']
         .map(key => ({ key, status: 'pending', reason: featureProof.scenarios.includes(key) ? 'not yet run' : 'not exercised in this run; pending', media: [] })) };
@@ -2308,7 +2327,7 @@ async function round5FirstVertical(J) {
     // These cases reuse the same paid fixture/context and real daily, but use an
     // ordinary fixed Flow chart so adaptive changes cannot disguise a transform.
     const modifierCases = ['mirror', 'speed', 'mirror-speed'];
-    const modifierControl = async (key) => {
+    const modifierControl = async (key, activate = true) => {
       for (let n = 0; n < 18; n++) {
         const state = await ev(key => {
           const rows = [...window.__integration.round5.kit.items].filter(p => !p.removing && p.key.startsWith('preview-mod-'));
@@ -2317,7 +2336,7 @@ async function round5FirstVertical(J) {
           return { ready: visible.some(({ p }) => p.key === key), index,
             up: visible.length > 0 && index < visible[0].i, count: rows.length };
         }, key);
-        if (state.ready) { await select(key); return; }
+        if (state.ready) { if (activate) return select(key); return target(key); }
         if (state.index < 0 || state.count !== 9) throw new Error(`Actual nine-row Preview modifier control missing: ${key}`);
         await select(`preview-modifiers-${state.up ? 'up' : 'down'}`);
       }
@@ -2396,6 +2415,102 @@ async function round5FirstVertical(J) {
       }
       return result;
     };
+    const activation = p => ev(p => { const a = window.__round5RayObservation?.attempt; return { id: a?.id, input: a?.input,
+      sameAttempt: a?.id === p.id && a?.startedAt === p.attemptStartedAt, consumed: a?.consumed === true,
+      nativeConsumption: a?.nativeConsumption ?? null, nativeRelease: a?.nativeRelease ?? null }; }, p);
+    const runKneeLock = async row => {
+      const observe = async label => {
+        const state = await ev(readKneeLockFeature), png = state.row?.canvasPng;
+        if (!png) throw new Error('Actual native knee row canvas unavailable');
+        const name = `${label}-native-knee-row.png`; writeFileSync(path.join(mediaDirectory, name), Buffer.from(png.split(',')[1], 'base64'));
+        row.media.push(name); delete state.row.canvasPng; state.row.canvas = name; return state;
+      };
+      await select('preview-mode-flow'); await modifierControl('preview-mod-knees', false);
+      row.before = await observe('knee-lock-before');
+      const i = row.before.identity, p = row.before.row, guest = workoutAccount.kind === 'guest';
+      if (!['guest', 'free'].includes(workoutAccount.kind) || i.signedIn !== !guest || i.tier !== (guest ? null : 'free')
+        || i.appliedTier !== i.tier || i.roles.length || i.devMode || i.ageRequired || row.before.knees !== false || row.before.run
+        || p.index !== 7 || p.count !== 9 || !p.alive || p.hidden || p.disabled || !p.locked || !p.greyed || p.live !== true || p.blocked === true
+        || !p.drawnText.includes('Knee strikes') || !p.drawnText.includes('Premium')) throw new Error('Native knee lock requires genuine guest/free identity and visible row7 locked OFF/Premium/crown canvas');
+      const boundary = J.dailyNetwork.requests.length;
+      await ev(label => window.__featureProofMedia.still(label), 'knee-lock-off-crown');
+      const held = await select('preview-mod-knees', true); row.blockedAttempt = { channel: 'native IWER ray hold', ...await activation(held) };
+      row.afterAttempt = await observe('knee-lock-after-attempt');
+      row.premiumHint = await ev(() => [...window.__integration.round5.kit.items].some(p => ['premium-close', 'premium-tip'].includes(p.key) && p.alive && !p.removing && !p.hidden));
+      await ev(label => window.__featureProofMedia.still(label), 'knee-lock-native-attempt');
+      // A consumed hold may legitimately show Premium. Never require consumed=false.
+      if (!row.blockedAttempt.sameAttempt || row.afterAttempt.knees !== false || row.afterAttempt.run || !row.afterAttempt.row.locked
+        || JSON.stringify(row.afterAttempt.modifiers) !== JSON.stringify(row.before.modifiers)) throw new Error('Native locked knee attempt changed genuine settings or started a run');
+      if (await until(page, () => [...window.__integration.round5.kit.items].some(p => p.key === 'premium-close' && p.alive && !p.removing && !p.hidden), null, 300)) await select('premium-close');
+      row.lockRequests = J.dailyNetwork.requests.slice(boundary);
+      if (row.lockRequests.some(r => r.musicalVariants || r.invalidSelector)) throw new Error('Locked knee attempt requested paid profile');
+      const startBoundary = J.dailyNetwork.requests.length, play = await select('preview-workout-cta'); row.activation = await activation(play);
+      await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+      const playing = await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing'
+        || window.__integration.state.run?.preparation?.status === 'error', null, 150000);
+      const start = await ev(() => window.__integration.game.graph.audio.getClockSnapshot().positionSeconds);
+      row.audioAdvanced = playing && await until(page, start => { const c = window.__integration.game.graph.audio.getClockSnapshot(); return c.playing && c.positionSeconds > start + .25; }, start, 15000);
+      row.started = await read();
+      row.frozen = await ev(() => { const r = window.__integration.state.run; return { recipe: Object.isFrozen(r?.recipe), axes: Object.isFrozen(r?.recipe?.musicalVariants) }; });
+      row.workoutRequests = J.dailyNetwork.requests.slice(startBoundary);
+      const axes = row.started.run?.recipe?.musicalVariants;
+      if (!row.activation.sameAttempt || !row.activation.consumed || !row.audioAdvanced || row.started.session?.state !== 'playing'
+        || row.started.run?.playlist !== served.id || !row.started.packageId || row.started.selectedVariant?.mode !== 'flow'
+        || row.started.knees !== false || !row.frozen.recipe || !row.frozen.axes || axes?.profile !== 'selected-v1' || axes.mode !== 'flow' || axes.lane !== 'off' || axes.knees !== false
+        || row.workoutRequests.some(r => r.musicalVariants || r.invalidSelector)) throw new Error('Ordinary free Flow did not genuinely start with knees OFF, correct frozen recipe and advancing audio');
+      await ev(label => window.__featureProofMedia.still(label), 'knee-lock-free-flow-playing');
+      row.coverage = { fullDaily: false, crown: 'actual native locked-row canvas and XR video/stills; visual review pending', note: 'Genuine guest/free locked attempt, then normal Flow natural start/audio. No selected profile override.' };
+    };
+    const runPreviewViews = async row => {
+      row.returning = returningEvidence;
+      if (workoutAccount.kind !== 'admin-on' || !returningEvidence?.sameRemoteActor || !returningEvidence?.sameRemoteXrMetrics) throw new Error('Preview views requires genuinely returning same admin/profile');
+      await ev(() => { delete window.__previewViewsIdentity; });
+      const observe = async label => {
+        const state = await ev(readPreviewViewsFeature);
+        for (const part of [state.cta, state.playlist, ...state.modes].filter(Boolean)) {
+          if (!part.canvasPng) throw new Error(`Actual Preview canvas unavailable: ${part.key}`);
+          const name = `${label}-${part.key}.png`; writeFileSync(path.join(mediaDirectory, name), Buffer.from(part.canvasPng.split(',')[1], 'base64'));
+          row.media.push(name); part.canvas = name; delete part.canvasPng;
+        }
+        row.views ??= []; row.views.push({ label, ...state }); save();
+        return state;
+      };
+      const ready = state => state.route === 'preview' && state.mode === 'menu' && !state.run && state.sameKit && state.sameCta && state.samePlaylist
+        && state.identity.signedIn && state.identity.tier === 'admin' && state.identity.appliedTier === 'admin'
+        && state.knees === false && state.cta?.alive && !state.cta.hidden && !state.cta.disabled && !state.cta.locked
+        && state.cta.show >= .99 && state.cta.want === 1 && state.cta.live === true && state.cta.blocked !== true
+        && state.cta.drawnText.includes('Workout') && !state.cta.drawnText.some(t => /loading/iu.test(t));
+      const requestsAt = J.dailyNetwork.requests.length;
+      row.before = await observe('preview-views-before');
+      if (!ready(row.before)) throw new Error('Returning Preview not ready before view choices; no long CTA wait');
+      for (const mode of ['flow', 'boxing', 'flow']) {
+        const startedAt = Date.now(), held = await select(`preview-mode-${mode}`);
+        const input = await activation(held), state = await observe(`preview-views-${row.views.length}-${mode}`);
+        row.choices ??= []; row.choices.push({ mode, elapsedMs: Date.now() - startedAt, input });
+        await ev(label => window.__featureProofMedia.still(label), `preview-views-${mode}`);
+        if (!input.sameAttempt || !input.consumed || input.input !== 'ray' || !ready(state)
+          || !state.playlist?.drawnText.some(t => t.startsWith(mode === 'flow' ? 'Flow ·' : 'Boxing ·'))) throw new Error(`Preview ${mode} view choice reloaded/locked Workout or failed its native hold; see views`);
+      }
+      row.preWorkoutRequests = J.dailyNetwork.requests.slice(requestsAt); // Prefetch is permitted, never a CTA gate.
+      row.workoutRequestBoundary = J.dailyNetwork.requests.length;
+      const held = await select('preview-workout-cta'); row.activation = await activation(held);
+      await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+      const settled = await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing'
+        || window.__integration.state.run?.preparation?.status === 'error', null, 150000);
+      const start = await ev(() => window.__integration.game.graph.audio.getClockSnapshot().positionSeconds);
+      row.audioAdvanced = settled && await until(page, start => { const a = window.__integration.game.graph.audio.getClockSnapshot(); return a.playing && a.positionSeconds > start + .25; }, start, 15000);
+      row.started = await ev(readPreviewViewsFeature);
+      // Gameplay no longer has Preview plates: do not claim post-start component identity.
+      const r = row.started.run, axes = r?.recipe?.musicalVariants;
+      row.workoutRequests = J.dailyNetwork.requests.slice(row.workoutRequestBoundary);
+      if (!row.activation.sameAttempt || !row.activation.consumed || !row.audioAdvanced || row.started.session?.state !== 'playing'
+        || !row.started.clock?.playing || !row.started.packageId || r?.playlist !== served.id || r.position !== 0
+        || !r.recipeFrozen || !r.axesFrozen || axes?.profile !== 'selected-v1' || axes.mode !== 'flow' || axes.lane !== 'off' || axes.knees !== false
+        || row.started.knees !== false || row.started.selectedVariant?.mode !== 'flow'
+        || row.workoutRequests.some(r => r.musicalVariants || r.invalidSelector)) throw new Error('First returning view-choice Workout did not genuinely start ordinary Flow/audio with frozen correct recipe');
+      await ev(label => window.__featureProofMedia.still(label), 'preview-views-first-flow-playing');
+      row.coverage = { fullDaily: false, note: 'Flow→Boxing→Flow are view-only native holds on the same Preview. First subsequent Workout start/audio, not full completion. Actual source fix may fail on old private014.' };
+    };
     let baseline = null;
     const runModifierFeature = async (scenario, row) => {
       if (!baseline) {
@@ -2428,7 +2543,9 @@ async function round5FirstVertical(J) {
         await page.evaluate(installFeatureProofMedia, { fps: 15, maxDurationMs: featureProof.timeoutMs + 120000, maxStills: 32, videoBitsPerSecond: 1000000 });
         if (!await until(page, () => { try { window.__featureProofMedia.still('first-actual-frame'); return true; } catch { return false; } }, null, 10000)) throw new Error('No genuine XR frame available for feature video');
         await ev(label => window.__featureProofMedia.still(label), `${scenario}-preview`);
-        if (modifierCases.includes(scenario)) await runModifierFeature(scenario, row);
+        if (scenario === 'preview-views') await runPreviewViews(row);
+        else if (scenario === 'knee-lock') await runKneeLock(row);
+        else if (modifierCases.includes(scenario)) await runModifierFeature(scenario, row);
         else {
         await select(`preview-mode-${scenario === 'mixed' ? 'mixed' : round5PlayMode}`);
         const wantsKnees = scenario === 'knees';
@@ -2907,7 +3024,10 @@ async function round5FirstVertical(J) {
       }
       must(`${J.j} current account finishes native Setup and reaches Home`, await route('home'));
       if (widthWorldSmoke) { await runWidthWorldSmoke(); return; }
-      if (featureProof) { await runFeatureProof(); return; }
+      if (featureProof) {
+        if (featureProof.scenarios.includes('preview-views')) await runReturningPrelude();
+        await runFeatureProof(); return;
+      }
       if (todayDaily) {
         if (returningPrelude) await runReturningPrelude();
         await runTodayDaily(); return;

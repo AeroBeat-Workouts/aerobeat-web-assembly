@@ -6,11 +6,81 @@ export function featureProofConfig(readFlag, { account, mode, daily, width, retu
   const value = readFlag('feature-proof');
   if (value === undefined) return null;
   const scenarios = value === true ? ['knees', 'mixed'] : String(value).split(',');
-  if (!scenarios.length || new Set(scenarios).size !== scenarios.length || scenarios.some(s => !['knees', 'mixed', 'mirror', 'speed', 'mirror-speed'].includes(s))) throw new Error('--feature-proof supports knees,mixed,mirror,speed,mirror-speed; other rows remain pending inventory');
-  if (account?.kind !== 'admin-on' || mode !== 'vr' || !daily || width || returning) throw new Error('--feature-proof requires cleared admin-on VR today-daily, separate from width/returning');
+  if (!scenarios.length || new Set(scenarios).size !== scenarios.length || scenarios.some(s => !['knees', 'mixed', 'mirror', 'speed', 'mirror-speed', 'knee-lock', 'preview-views'].includes(s))) throw new Error('--feature-proof supports knees,mixed,mirror,speed,mirror-speed,knee-lock; other rows remain pending inventory');
+  const kneeLock = scenarios.length === 1 && scenarios[0] === 'knee-lock';
+  const previewViews = scenarios.length === 1 && scenarios[0] === 'preview-views';
+  if ((kneeLock ? !['guest', 'free'].includes(account?.kind) : account?.kind !== 'admin-on' || scenarios.includes('knee-lock')) || mode !== 'vr' || !daily || width || (returning && !previewViews) || (scenarios.includes('preview-views') && !previewViews)) throw new Error('--feature-proof requires cleared admin-on VR today-daily, or knee-lock alone with genuine guest/free; preview-views runs returning admin alone');
   const timeoutMs = Number(readFlag('feature-proof-timeout-ms') ?? 600000);
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 10000 || timeoutMs > 900000) throw new Error('Invalid feature-proof timeout (10000..900000ms)');
   return { scenarios, timeoutMs };
+}
+
+// Read-only native surface observation, serialized into the existing page.
+// Labels come from the real row draw closure, not nonexistent part.label fields.
+// The ACTUAL row canvas (including the kit's locked crown) is captured separately;
+// scratch-canvas label replay is not a visual acceptance result.
+export function readKneeLockFeature() {
+  const x = window.__integration, g = x.game, a = x.auth.athlete;
+  const rows = [...(x.round5.kit?.items ?? [])].filter(p => !p.removing && p.key.startsWith('preview-mod-'));
+  const p = rows.find(p => p.key === 'preview-mod-knees');
+  const drawnText = [];
+  if (p?.draw && p.canvas) {
+    const scratch = document.createElement('canvas');
+    scratch.width = p.canvas.width; scratch.height = p.canvas.height;
+    const context = scratch.getContext('2d');
+    const observer = new Proxy(context, { get(target, key) {
+      if (key === 'fillText') return (...args) => { drawnText.push(String(args[0])); return target.fillText(...args); };
+      const value = Reflect.get(target, key, target); return typeof value === 'function' ? value.bind(target) : value;
+    }, set(target, key, value) { return Reflect.set(target, key, value, target); } });
+    p.draw(observer, p.w, p.h ?? p.w, p);
+  }
+  return { identity: { signedIn: x.auth.signedIn, tier: a?.tier ?? null, appliedTier: x.state.athleteTier,
+      roles: a?.roles ?? [], devMode: a?.devMode === true, ageRequired: Boolean(a?.ageRequired) },
+    route: x.round5.route, knees: g.desiredGameSetup.kneeStrikesEnabled,
+    modifiers: g.getWorkoutModifiersSnapshot(), ruleset: g.lastGameplayRulesetId,
+    run: x.state.run ? { recipe: x.state.run.recipe, recipeFrozen: Object.isFrozen(x.state.run.recipe),
+      axesFrozen: Object.isFrozen(x.state.run.recipe?.musicalVariants) } : null,
+    row: p ? { key: p.key, id: p.id, index: rows.indexOf(p) + 1, count: rows.length,
+      alive: p.alive, hidden: Boolean(p.hidden), removing: Boolean(p.removing), show: p.show, want: p.want,
+      disabled: Boolean(p.disabled), locked: Boolean(p.locked), greyed: Boolean(p.greyed),
+      live: p.target?.live ?? null, blocked: p.target?.blocked ?? null,
+      drawnText, canvasWidth: p.canvas?.width ?? null, canvasHeight: p.canvas?.height ?? null,
+      canvasPng: p.canvas?.toDataURL('image/png') ?? null } : null };
+}
+
+// Actual custom plates have draw/canvas, not public label/loading properties.
+// Keep references only in the test observer; never write product state.
+export function readPreviewViewsFeature() {
+  const x = window.__integration, kit = x.round5.kit, items = [...(kit?.items ?? [])];
+  const p = items.find(p => p.key === 'preview-workout-cta' && p.alive && !p.removing);
+  const playlist = x.content.playlistOfTheDay;
+  const baseline = window.__previewViewsIdentity ??= { kit, cta: p, playlist, playlistId: x.round5.playlistId };
+  const surface = part => {
+    if (!part) return null;
+    const drawnText = [];
+    if (part.draw && part.canvas) {
+      const scratch = document.createElement('canvas'); scratch.width = part.canvas.width; scratch.height = part.canvas.height;
+      const context = scratch.getContext('2d');
+      const observer = new Proxy(context, { get(target, key) {
+        if (key === 'fillText') return (...args) => { drawnText.push(String(args[0])); return target.fillText(...args); };
+        const value = Reflect.get(target, key, target); return typeof value === 'function' ? value.bind(target) : value;
+      }, set(target, key, value) { return Reflect.set(target, key, value, target); } });
+      part.draw(observer, part.w, part.h ?? part.w, part);
+    }
+    return { id: part.id, key: part.key, alive: part.alive, hidden: Boolean(part.hidden), disabled: Boolean(part.disabled),
+      locked: Boolean(part.locked), show: part.show, want: part.want, live: part.target?.live ?? null,
+      blocked: part.target?.blocked ?? null, drawnText, canvasPng: part.canvas?.toDataURL('image/png') ?? null };
+  };
+  const g = x.game, c = g.graph.content.getSnapshot(), s = g.graph.gameplay.getSnapshot(), run = x.state.run;
+  return { route: x.round5.route, mode: x.state.mode, playlistId: x.round5.playlistId,
+    sameKit: kit === baseline.kit, sameCta: p === baseline.cta, samePlaylist: playlist === baseline.playlist && x.round5.playlistId === baseline.playlistId,
+    identity: { signedIn: x.auth.signedIn, tier: x.auth.athlete?.tier ?? null, appliedTier: x.state.athleteTier },
+    cta: surface(p), playlist: surface(items.find(p => p.key === 'preview-playlist')), modes: ['flow', 'boxing'].map(mode => surface(items.find(p => p.key === `preview-mode-${mode}`))),
+    knees: g.desiredGameSetup.kneeStrikesEnabled, calibration: g.getBodyCalibrationSnapshot(),
+    run: run ? { playlist: run.playlist.id, position: run.position, recipe: run.recipe,
+      recipeFrozen: Object.isFrozen(run.recipe), axesFrozen: Object.isFrozen(run.recipe?.musicalVariants) } : null,
+    packageId: c.packageId, selectedVariant: g.activeGameplayConfiguration?.selectedVariant ?? c.selectedVariant,
+    session: s.session, clock: g.graph.audio.getClockSnapshot() };
 }
 
 // One bounded diagnostic whitelist, shared by Node network observation and the
