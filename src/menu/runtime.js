@@ -17,6 +17,7 @@
 import { assertMenuTheme, menuDesignFrame, menuPlacementProblems } from "@aerobeat/web-contracts/menu-theme-contracts";
 import { createHands, WRIST_DIAMETER } from "./hands.js";
 import { createXr } from "./xr.js";
+import { prewarmMenuXrParticipants } from "./xr-prewarm.js";
 import { createVerbs } from "./verbs.js";
 import { prepareMenuContent, normalizeMenuPlace } from "./content.js";
 
@@ -835,6 +836,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   }
   xr = createXr({
     pc, app, cam, rig, hands, rayToDesign, onEntry: onXrEntry,
+    prepare: () => prewarmMenuXrParticipants({ pc, app, camera, roots: [exitVr, ...marks.map((mk) => mk.entity)] }),
     onStart: (/** @type {string} */ space) => {
       // local-floor: the reference space origin is the real floor under the head, so the rig stands
       // on y = 0 and the head is at its real height. local: the origin is the head itself, so the

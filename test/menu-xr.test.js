@@ -19,8 +19,8 @@ function emitter() {
   };
 }
 
-/** @param {() => (() => void)} [onEntry] */
-function fakeXr(onEntry) {
+/** @param {() => (() => void)} [onEntry] @param {() => void} [prepare] */
+function fakeXr(onEntry, prepare) {
   /** @type {{inputSource: unknown}[]} */
   const sources = [];
   const input = Object.assign(emitter(), { inputSources: sources, _getByInputSource: (/** @type {unknown} */ s) => sources.find((x) => x.inputSource === s) ?? null,
@@ -45,7 +45,7 @@ function fakeXr(onEntry) {
     pc, app: /** @type {import("playcanvas").AppBase} */ (/** @type {unknown} */ (app)),
     cam: /** @type {import("playcanvas").Entity} */ (/** @type {unknown} */ ({ camera })), rig: /** @type {import("playcanvas").Entity} */ (/** @type {unknown} */ ({})),
 
-    hands, rayToDesign: () => null, onEntry,
+    hands, rayToDesign: () => null, onEntry, prepare,
     onStart: () => {}, onEnd: (restoreFlat) => { ends.push(restoreFlat ? "flat" : "kept"); }
   });
   return { xr, api, ends, session, app, device, log, requests };
@@ -226,10 +226,10 @@ test("context loss invalidates startup view; restoration still needs a fresh nat
 
 test("trusted entry holds content synchronously until two distinct native updates plus real render", async () => {
   const gate = createXrContentWorkGate(); let releases = 0;
-  const f = fakeXr(() => { f.log.push("hold"); const release = gate.hold(); return () => { releases++; release(); }; });
+  const f = fakeXr(() => { f.log.push("hold"); const release = gate.hold(); return () => { releases++; release(); }; }, () => { f.log.push("available-prewarm"); });
   const entering = f.api.enter(); let contentRan = false;
   const content = gate.wait().then(() => { contentRan = true; });
-  assert.deepEqual(f.log, ["hold", "flat-render", "request"]);
+  assert.deepEqual(f.log, ["hold", "available-prewarm", "flat-render", "request"]);
   assert.equal(f.api.enter(), entering, "duplicate entry does not acquire another hold");
   startRequested(f); f.xr.views.list.push({});
   const first = { session: f.session };
@@ -244,9 +244,9 @@ test("trusted entry holds content synchronously until two distinct native update
   f.api.destroy(); assert.equal(releases, 1, "settled hold is not released twice");
 });
 
-for (const action of ["denial", "end", "destroy", "native-end", "render-failure"]) test(`content hold releases on entry ${action}`, async () => {
+for (const action of ["denial", "end", "destroy", "native-end", "render-failure", "prepare-failure"]) test(`content hold releases on entry ${action}`, async () => {
   const gate = createXrContentWorkGate(); let releases = 0;
-  const f = fakeXr(() => { const release = gate.hold(); return () => { releases++; release(); }; });
+  const f = fakeXr(() => { const release = gate.hold(); return () => { releases++; release(); }; }, () => { if (action === "prepare-failure") throw new Error("available prewarm failed"); });
   if (action === "render-failure") f.app.render = () => { throw new Error("draw failed"); };
   const entering = f.api.enter(), rejected = assert.rejects(entering);
   const waiting = gate.wait();

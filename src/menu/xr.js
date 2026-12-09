@@ -37,10 +37,11 @@ import { prepareXrResolution } from "./xr-startup.js";
  * @param {import("playcanvas").Entity} o.rig The camera's parent (the athlete): reference space to world.
  * @param {(space: string) => void} o.onStart Called when a session starts, with its reference space type.
  * @param {() => (() => void)} [o.onEntry] Synchronously hold content work; returns release called when native startup settles.
+ * @param {() => void} [o.prepare] Submit genuine available host resources synchronously before native request.
  * @param {(restoreFlat: boolean) => void} o.onEnd Called when it ends; `restoreFlat` false when
  *   ended with `end({ restoreFlat: false })` (the host takes over, for example to start gameplay in VR).
  */
-export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd, onEntry }) {
+export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd, onEntry, prepare }) {
   const xr = app.xr, device = app.graphicsDevice;
   const supported = Boolean(xr?.supported);
   let available = supported && xr.isAvailable(pc.XRTYPE_VR);
@@ -247,6 +248,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
       };
       try {
         request.release = onEntry?.() ?? (() => {});
+        prepare?.();
         // Real host-owned current materials/passes are submitted before requesting XR.
         // This is synchronous: requestSession stays on the trusted gesture stack.
         app.render();

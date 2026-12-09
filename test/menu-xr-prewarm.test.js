@@ -1,0 +1,107 @@
+// @ts-check
+// Native PlayCanvas resource/state sequence proof only, not shader or GPU performance proof.
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as pc from "playcanvas";
+import { prewarmMenuXrParticipants } from "../src/menu/xr-prewarm.js";
+
+let fixtureId = 0;
+function fixture() {
+  const canvas = { id: `xr-prewarm-${++fixtureId}`, width: 640, height: 480, style: {} };
+  const device = new pc.NullGraphicsDevice(canvas), app = new pc.AppBase(canvas);
+  app.init({ graphicsDevice: device, componentSystems: [pc.CameraComponentSystem, pc.RenderComponentSystem], resourceHandlers: [] });
+  app.tick = () => assert.fail("prewarm never ticks the application");
+  const cam = new pc.Entity("menu-camera", app);
+  cam.addComponent("camera", { gammaCorrection: pc.GAMMA_NONE, toneMapping: pc.TONEMAP_LINEAR });
+  cam.setPosition(1, 2, 3); app.root.addChild(cam);
+  const root = new pc.Entity("exit-vr", app), visual = new pc.Entity("exit-vr-visual", app), nested = new pc.Entity("nested", app);
+  root.setPosition(4, 5, 6); visual.setLocalScale(2, 3, 4); nested.setLocalEulerAngles(10, 20, 30);
+  root.addChild(visual); visual.addChild(nested); app.root.addChild(root);
+  root.enabled = false; visual.enabled = false; nested.enabled = true;
+  const wrist = new pc.Entity("wrist", app); wrist.enabled = false; app.root.addChild(wrist);
+  const unrelated = new pc.Entity("unrelated", app); unrelated.enabled = false; app.root.addChild(unrelated);
+  const existingTexture = new pc.Texture(device, { width: 16, height: 16 });
+  const existingTarget = new pc.RenderTarget({ colorBuffer: existingTexture, depth: true });
+  cam.camera.renderTarget = existingTarget; device.setRenderTarget(existingTarget);
+  const entities = [root, visual, nested, wrist, unrelated];
+  const saved = entities.map(entity => ({ entity, enabled: entity.enabled, p: entity.getLocalPosition().clone(), q: entity.getLocalRotation().clone(), s: entity.getLocalScale().clone() }));
+  const textures = [], targets = [], destroyedTextures = [], destroyedTargets = [], lines = [];
+  const trackedPc = { ...pc,
+    Texture: class extends pc.Texture { constructor(...args) { super(...args); textures.push(this); } destroy() { destroyedTextures.push(this); super.destroy(); } },
+    RenderTarget: class extends pc.RenderTarget { constructor(...args) { super(...args); targets.push(this); } destroy() { destroyedTargets.push(this); super.destroy(); } }
+  };
+  const drawLine = app.drawLine.bind(app);
+  app.drawLine = (from, to, color, depthTest) => { lines.push({ from: from.clone(), to: to.clone(), depthTest }); drawLine(from, to, color, depthTest); };
+  const assertRestored = () => {
+    assert.equal(cam.camera.renderTarget, existingTarget); assert.equal(device.getRenderTarget(), existingTarget);
+    assert.equal(cam.camera.frustumCulling, true);
+    for (const { entity, enabled, p, q, s } of saved) {
+      assert.equal(entity.enabled, enabled, entity.name);
+      assert.deepEqual(entity.getLocalPosition(), p); assert.deepEqual(entity.getLocalRotation(), q); assert.deepEqual(entity.getLocalScale(), s);
+    }
+    // PC enabled getter includes ancestors: reveal them to verify LOCAL descendant flags too.
+    root.enabled = true;
+    assert.equal(visual.enabled, false, "original disabled visual stays disabled once root is shown");
+    visual.enabled = true;
+    assert.equal(nested.enabled, true, "original enabled grandchild was not overwritten by its hidden parent");
+    visual.enabled = false; root.enabled = false;
+    assert.deepEqual(destroyedTargets, targets); assert.deepEqual(destroyedTextures, textures);
+    assert.ok(!destroyedTargets.includes(existingTarget)); assert.ok(!destroyedTextures.includes(existingTexture));
+  };
+  const options = { pc: trackedPc, app, camera: cam.camera, roots: [root, wrist, visual] };
+  const cleanup = () => { app.root.destroy(); existingTarget.destroy(); existingTexture.destroy(); device.destroy(); };
+  return { options, app, device, cam, root, wrist, visual, nested, unrelated, textures, targets, lines, assertRestored, cleanup };
+}
+
+test("one native AppBase render uses actual host device/32px target, existing hierarchy and one immediate line", () => {
+  const f = fixture(); let renders = 0;
+  try {
+    f.app.renderComposition = composition => {
+      renders++;
+      assert.equal(composition, f.app.scene.layers);
+      assert.equal(f.cam.camera.frustumCulling, false);
+      for (const entity of [f.root, f.visual, f.nested, f.wrist]) assert.equal(entity.enabled, true);
+      assert.equal(f.unrelated.enabled, false);
+      assert.ok(f.targets[0] instanceof pc.RenderTarget); assert.ok(f.textures[0] instanceof pc.Texture);
+      assert.equal(f.targets[0].device, f.device); assert.equal(f.textures[0].device, f.device);
+      assert.equal(f.targets[0].colorBuffer, f.textures[0]); assert.equal(f.targets[0].depth, true);
+      assert.equal(f.textures[0].width, 32); assert.equal(f.textures[0].height, 32);
+      assert.equal(f.textures[0].format, pc.PIXELFORMAT_RGBA8);
+      assert.equal(f.cam.camera.renderTarget, f.targets[0]);
+      f.device.setRenderTarget(f.targets[0]);
+    };
+    prewarmMenuXrParticipants(f.options);
+    assert.equal(renders, 1); assert.equal(f.lines.length, 1);
+    assert.deepEqual(f.lines[0], { from: f.cam.getPosition(), to: f.root.getPosition(), depthTest: false });
+    assert.equal(f.cam.camera.gammaCorrection, pc.GAMMA_NONE); assert.equal(f.cam.camera.toneMapping, pc.TONEMAP_LINEAR);
+    f.assertRestored();
+  } finally { f.cleanup(); }
+});
+
+test("render failure restores exact entity/camera/device state and destroys only owned resources", () => {
+  const f = fixture(), failure = new Error("actual draw failed");
+  try {
+    f.app.renderComposition = () => { f.device.setRenderTarget(f.targets[0]); throw failure; };
+    assert.throws(() => prewarmMenuXrParticipants(f.options), error => error === failure);
+    f.assertRestored();
+  } finally { f.cleanup(); }
+});
+
+test("render-target allocation failure destroys its already-created texture and changes no scene state", () => {
+  const f = fixture(), failure = new Error("target allocation failed");
+  try {
+    f.options.pc.RenderTarget = class extends pc.RenderTarget { constructor() { throw failure; } };
+    assert.throws(() => prewarmMenuXrParticipants(f.options), error => error === failure);
+    assert.equal(f.lines.length, 0); f.assertRestored();
+  } finally { f.cleanup(); }
+});
+
+test("empty participants do not allocate or render", () => {
+  const f = fixture();
+  try {
+    f.options.roots = []; f.app.render = () => assert.fail("empty prewarm must not render");
+    prewarmMenuXrParticipants(f.options);
+    assert.equal(f.targets.length, 0); assert.equal(f.textures.length, 0); assert.equal(f.lines.length, 0);
+    f.assertRestored();
+  } finally { f.cleanup(); }
+});
