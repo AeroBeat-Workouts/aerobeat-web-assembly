@@ -480,6 +480,30 @@ const browser = process.env.AEROBEAT_E2E_BROWSER_WS ? await chromium.connect(pro
 });
 const captures = [];
 const pageErrors = [];
+const beatSaverNetwork = [];
+// Passive CDP ExtraInfo retains HTTP status even when CORS hides Playwright's response event.
+async function observeBeatSaverNetwork(context, page, journey, rows) {
+  const cdp = await context.newCDPSession(page), requests = new Map();
+  cdp.on('Network.requestWillBeSent', e => {
+    const u = new URL(e.request.url);
+    if (u.origin !== 'https://api.beatsaver.com' || rows.length >= 200) return;
+    const row = { journey, at: Date.now(), path: u.pathname, method: e.request.method,
+      status: null, acao: null, server: null, retryAfter: null, failure: null };
+    requests.set(e.requestId, row); rows.push(row);
+  });
+  cdp.on('Network.responseReceivedExtraInfo', e => {
+    const row = requests.get(e.requestId); if (!row) return;
+    const headers = Object.fromEntries(Object.entries(e.headers).map(([k, v]) => [k.toLowerCase(), v]));
+    Object.assign(row, { status: e.statusCode, acao: headers['access-control-allow-origin'] ?? null,
+      server: headers.server ?? null, retryAfter: headers['retry-after'] ?? null });
+  });
+  cdp.on('Network.loadingFailed', e => {
+    const row = requests.get(e.requestId); if (!row) return;
+    row.failure = e.errorText;
+    if (e.corsErrorStatus) row.corsError = e.corsErrorStatus;
+  });
+  await cdp.send('Network.enable'); // Observation only: no interception, header or cache changes.
+}
 let buildInfo = null;
 
 const I = '(/** @type {any} */ (window)).__integration';
@@ -524,6 +548,7 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
   // Every status note the page shows (#note auto-hides), for failure details.
   await context.addInitScript(() => { const w = /** @type {any} */ (window); w.__notes = []; addEventListener('DOMContentLoaded', () => { const n = document.getElementById('note'); if (n) new MutationObserver(() => { if (n.textContent) w.__notes.push(n.textContent); }).observe(n, { childList: true, characterData: true, subtree: true }); }); });
   const page = await context.newPage();
+  await observeBeatSaverNetwork(context, page, journey, beatSaverNetwork);
   if (flag('daily-p0') === true) {
     const cdp = await context.newCDPSession(page);
     const chunks = [];
@@ -3900,7 +3925,7 @@ try {
     step(`golden ${state}`, m.ratio <= MAX_DIFF_RATIO, `${(m.ratio * 100).toFixed(2)}% differ (${m.differing}/${m.compared}, ${m.note}) vs ${path.relative(repo, golden)}; diff .tmp/integration-e2e/${runLabel}/${state}-diff.png`);
   }
   if (changed) { manifest.states.sort((a, b) => Object.keys(STATES).indexOf(a.state) - Object.keys(STATES).indexOf(b.state)); writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n'); }
-  writeFileSync(path.join(outDir, 'metrics.json'), JSON.stringify({ url, journeys, journeySeconds: journeyTimes, build: buildInfo, test: head, date: new Date().toISOString(), steps: results, metrics, pageErrors }, null, 2));
+  writeFileSync(path.join(outDir, 'metrics.json'), JSON.stringify({ url, journeys, journeySeconds: journeyTimes, build: buildInfo, test: head, date: new Date().toISOString(), steps: results, metrics, pageErrors, beatSaverNetwork }, null, 2));
   if (pageErrors.length) console.log(`  page errors (${pageErrors.length}): ${pageErrors.slice(0, 4).join(' | ')}`);
   await browser.close();
   server?.close();

@@ -18,6 +18,29 @@ const flags = (tier = 'free', cleared = true) => (key) => ({ 'round5-account': t
 const selected = ['round5-account-capture'];
 const forbiddenEnv = new Proxy({}, { get() { throw new Error('must not read credentials'); } });
 
+test('passive BeatSaver diagnostics retain real status/CORS headers and loading failure without interception or private data', async () => {
+  const first = source.indexOf('async function observeBeatSaverNetwork('), last = source.indexOf('\nlet buildInfo', first);
+  assert.ok(first > 0 && last > first);
+  const observe = vm.runInNewContext(`(${source.slice(first, last)})`, { URL });
+  const cdp = new EventEmitter(), commands = [], rows = [];
+  cdp.send = async command => { commands.push(command); };
+  await observe({ newCDPSession: async () => cdp }, {}, 'unit-only', rows);
+  cdp.emit('Network.requestWillBeSent', { requestId: 'foreign', request: { url: 'https://api.aerobeat-workouts.com/v1/me', method: 'GET' } });
+  assert.equal(rows.length, 0);
+  cdp.emit('Network.requestWillBeSent', { requestId: 'blocked', request: { url: 'https://api.beatsaver.com/playlists/id/1301784/0?private=not-retained', method: 'GET' } });
+  cdp.emit('Network.responseReceivedExtraInfo', { requestId: 'blocked', statusCode: 429, headers: { Server: 'nginx', 'Retry-After': '10', 'Set-Cookie': 'not-retained' } });
+  cdp.emit('Network.loadingFailed', { requestId: 'blocked', errorText: 'net::ERR_FAILED', corsErrorStatus: { corsError: 'MissingAllowOriginHeader', failedParameter: '' } });
+  assert.equal(rows[0].status, 429); assert.equal(rows[0].acao, null);
+  assert.equal(rows[0].server, 'nginx'); assert.equal(rows[0].retryAfter, '10');
+  assert.equal(rows[0].failure, 'net::ERR_FAILED'); assert.equal(rows[0].corsError.corsError, 'MissingAllowOriginHeader');
+  cdp.emit('Network.requestWillBeSent', { requestId: 'ok', request: { url: 'https://api.beatsaver.com/maps/ids/22111', method: 'GET' } });
+  cdp.emit('Network.responseReceivedExtraInfo', { requestId: 'ok', statusCode: 200, headers: { 'access-control-allow-origin': '*', server: 'nginx' } });
+  assert.equal(rows[1].status, 200); assert.equal(rows[1].acao, '*'); assert.equal(rows[1].failure, null);
+  assert.doesNotMatch(JSON.stringify(rows), /not-retained|Set-Cookie/u);
+  assert.deepEqual(commands, ['Network.enable'], 'no cache/header/interception commands');
+  assert.match(source, /pageErrors, beatSaverNetwork/u, 'retained even on journey failure in existing metrics.json');
+});
+
 // SOURCE ONLY: actual IWER controllers/frame-edge implementation; native calibration snapshots below are fixtures.
 function gripButtonFixture(profile = metaQuestTouchPlus, nativePatch = {}, suppressEvents = false) {
   const space = new GlobalSpace(), controllers = Object.fromEntries(['left', 'right'].map(hand => [hand, new XRController(profile, hand, space)]));
