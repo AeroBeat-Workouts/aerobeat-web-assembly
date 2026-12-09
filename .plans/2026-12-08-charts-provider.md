@@ -47,3 +47,4 @@ Owner: Task Lead session-81394790-6fbe-47f5-96ee-ccb07274e792. Kit items go to L
 - This mockup supplies only the adapter and fixtures: resolved source, availability, overrides and persistence callbacks.
 - No second local Preview layout. Search moves to the shared screen once it is published.
 - Shared Search + Preview screens published (kit cd7ba3c6, 22:52): adopt all four shared screens (Home, Library, Search, Preview) in one intake after the current republish; delete migrated local drawing; report producer gaps to Lead 92.
+- Shared Settings list published (kit 6d2f7f8a, 23:01; includes cd7ba3c6, bottom chevrons): adopt in the same intake. The local Settings-list chevron change becomes moot once it is adopted.
