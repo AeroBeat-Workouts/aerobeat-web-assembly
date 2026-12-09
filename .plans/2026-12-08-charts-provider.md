@@ -66,3 +66,4 @@ Owner: Task Lead session-81394790-6fbe-47f5-96ee-ccb07274e792. Kit items go to L
   - Also uncommitted: the HUD note-fade, Multiplayer width and Create Rename fixes, the shots renumbering (Charts 271–272, Home 273–277) and the gallery (129/230).
 - Next: when the workers report, build, run the full e2e on Spark, commit, run critic round 3 (2–3 fresh critics on flat/phone/VR), then the clean republish via bsgen and reports to C4 and Lead 92.
 - If the workers are lost in the restart, re-dispatch from their briefs. The source edits survive in the working tree.
+- Shared Calibration + Workout confirmation published (kit de2e5f7d, 06:58; includes Playing/Between): adopt after Pause/Results/Playing/Between. Host keeps tracking, grips, timers, routes, chrome, services and the "Calibrated!" status line.
