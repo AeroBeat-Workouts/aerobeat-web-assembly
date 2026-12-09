@@ -1,0 +1,1 @@
+{"host": "dgx-spark-c", "recordedAt": "2026-12-08T22:27:56.360569-05:00", "memory": {"MemAvailable": 121806860288, "SwapTotal": 17179865088, "SwapFree": 12211539968}, "freeDiskBytes": 2936856350720, "ports": {"37661": 111, "37662": 111}, "gpuProcesses": "", "gpuQueryExit": 0, "unitLoadState": "not-found", "rootWasAbsent": true}

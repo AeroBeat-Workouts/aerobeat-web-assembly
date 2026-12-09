@@ -1,0 +1,19 @@
+{
+  "startTime": 1796787377.930503,
+  "endTime": 1796787384.0452693,
+  "seconds": 6.11476765293628,
+  "exitCode": 0,
+  "stopReason": null,
+  "admittedBeforeBlender": true,
+  "observedTIDs": 56,
+  "liveTIDs": [],
+  "livePIDs": [],
+  "remainingCgroups": [],
+  "containerRemains": false,
+  "gpuAfter": "",
+  "physicalReturn": true,
+  "memoryAfter": {
+    "available": 123245211648,
+    "swapUsed": 2101362688
+  }
+}

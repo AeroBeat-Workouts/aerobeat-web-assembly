@@ -1,0 +1,447 @@
+Running as unit: aerobeat-reference-glove-cleanup-003.service; invocation ID: 75c12579b23a449f8678df1e709914b9
+Blender 4.0.2
+Read blend: "/w/reference-glove-inspect-002/raw-views/glove-source.blend"
+Info: Total files 0 | Changed 0 | Failed 0
+/usr/share/blender/scripts/addons/io_scene_gltf2/io/exp/gltf2_io_image_data.py:25: SyntaxWarning: invalid escape sequence '\.'
+  regex_dot = re.compile("\.")
+/usr/share/blender/scripts/addons/io_scene_gltf2/io/exp/gltf2_io_image_data.py:27: SyntaxWarning: invalid escape sequence '\]'
+  new_name = "".join([char for char in adjusted_name if char not in "!#$&'()*+,/:;<>?@[\]^`{|}~"])
+Fra:1 Mem:19.17M (Peak 19.87M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-clean-high.001
+Fra:1 Mem:19.17M (Peak 19.87M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cuff-cyan-rim.001
+Fra:1 Mem:22.04M (Peak 22.04M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-dorsal-white-collar.001
+Fra:1 Mem:22.04M (Peak 22.04M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cyan-glass-window.001
+Fra:1 Mem:22.06M (Peak 22.06M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cuff-cyan-window.001
+Fra:1 Mem:22.29M (Peak 23.17M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Initializing
+Fra:1 Mem:21.17M (Peak 23.17M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Waiting for render to start
+Fra:1 Mem:21.17M (Peak 23.17M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Loading render kernels (may take a few minutes the first time)
+Fra:1 Mem:21.17M (Peak 23.17M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Scene
+Fra:1 Mem:21.17M (Peak 23.17M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Shaders
+Fra:1 Mem:21.25M (Peak 23.17M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Procedurals
+Fra:1 Mem:21.25M (Peak 23.17M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Background
+Fra:1 Mem:21.25M (Peak 23.17M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Camera
+Fra:1 Mem:21.25M (Peak 23.17M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes Flags
+Fra:1 Mem:21.25M (Peak 23.17M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects
+Fra:1 Mem:21.25M (Peak 23.17M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Copying Transformations to device
+Fra:1 Mem:21.26M (Peak 23.17M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Applying Static Transformations
+Fra:1 Mem:21.26M (Peak 23.17M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Particle Systems
+Fra:1 Mem:21.26M (Peak 23.17M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Particle Systems | Copying Particles to device
+Fra:1 Mem:21.26M (Peak 23.17M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes
+Fra:1 Mem:21.54M (Peak 23.17M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Mesh | Computing attributes
+Fra:1 Mem:21.67M (Peak 23.17M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Copying Attributes to device
+Fra:1 Mem:21.66M (Peak 23.17M) | Time:00:00.00 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Scene BVH | Building
+Fra:1 Mem:21.66M (Peak 23.17M) | Time:00:00.00 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Scene BVH | Building BVH
+Fra:1 Mem:22.75M (Peak 23.17M) | Time:00:00.01 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Scene BVH | Packing BVH triangles and strands
+Fra:1 Mem:22.82M (Peak 23.17M) | Time:00:00.01 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Scene BVH | Packing BVH nodes
+Fra:1 Mem:22.79M (Peak 23.17M) | Time:00:00.01 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Scene BVH | Copying BVH to device
+Fra:1 Mem:22.79M (Peak 23.17M) | Time:00:00.01 | Mem:0.69M, Peak:0.69M | Scene, ViewLayer | Updating Mesh | Computing normals
+Fra:1 Mem:23.47M (Peak 23.47M) | Time:00:00.01 | Mem:0.69M, Peak:0.69M | Scene, ViewLayer | Updating Mesh | Copying Mesh to device
+Fra:1 Mem:23.47M (Peak 23.47M) | Time:00:00.01 | Mem:1.37M, Peak:1.37M | Scene, ViewLayer | Updating Objects Flags
+Fra:1 Mem:23.47M (Peak 23.47M) | Time:00:00.01 | Mem:1.37M, Peak:1.37M | Scene, ViewLayer | Updating Primitive Offsets
+Fra:1 Mem:23.47M (Peak 23.47M) | Time:00:00.01 | Mem:1.37M, Peak:1.37M | Scene, ViewLayer | Updating Images
+Fra:1 Mem:23.47M (Peak 23.47M) | Time:00:00.01 | Mem:1.37M, Peak:1.37M | Scene, ViewLayer | Updating Camera Volume
+Fra:1 Mem:23.47M (Peak 23.47M) | Time:00:00.01 | Mem:1.37M, Peak:1.37M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:23.47M (Peak 23.47M) | Time:00:00.01 | Mem:1.45M, Peak:1.45M | Scene, ViewLayer | Updating Lights
+Fra:1 Mem:23.47M (Peak 23.47M) | Time:00:00.01 | Mem:1.45M, Peak:1.45M | Scene, ViewLayer | Updating Lights | Computing distribution
+Fra:1 Mem:23.47M (Peak 23.47M) | Time:00:00.01 | Mem:1.45M, Peak:1.45M | Scene, ViewLayer | Updating Lights | Computing tree
+Fra:1 Mem:23.50M (Peak 23.50M) | Time:00:00.01 | Mem:1.48M, Peak:1.48M | Scene, ViewLayer | Updating Integrator
+Fra:1 Mem:24.50M (Peak 24.50M) | Time:00:00.01 | Mem:2.48M, Peak:2.48M | Scene, ViewLayer | Updating Film
+Fra:1 Mem:24.50M (Peak 24.50M) | Time:00:00.01 | Mem:2.40M, Peak:2.48M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:24.50M (Peak 24.50M) | Time:00:00.01 | Mem:2.48M, Peak:2.48M | Scene, ViewLayer | Updating Baking
+Fra:1 Mem:24.50M (Peak 24.50M) | Time:00:00.01 | Mem:2.48M, Peak:2.48M | Scene, ViewLayer | Updating Device | Writing constant memory
+Fra:1 Mem:24.50M (Peak 24.50M) | Time:00:00.01 | Mem:2.48M, Peak:2.48M | Scene, ViewLayer | Sample 0/12
+Fra:1 Mem:38.58M (Peak 38.58M) | Time:00:00.10 | Remaining:00:01.02 | Mem:16.54M, Peak:16.54M | Scene, ViewLayer | Sample 1/12
+Fra:1 Mem:44.83M (Peak 57.33M) | Time:00:00.99 | Mem:16.54M, Peak:16.54M | Scene, ViewLayer | Sample 12/12
+Fra:1 Mem:44.83M (Peak 57.33M) | Time:00:00.99 | Mem:16.54M, Peak:16.54M | Scene, ViewLayer | Finished
+Saved: '/w/reference-glove-cleanup-003/cleanup-003/high-front.png'
+Time: 00:01.02 (Saving: 00:00.02)
+
+Fra:1 Mem:21.50M (Peak 21.83M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-clean-high.001
+Fra:1 Mem:21.51M (Peak 21.83M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cyan-glass-window.001
+Fra:1 Mem:21.51M (Peak 21.83M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cuff-cyan-window.001
+Fra:1 Mem:22.29M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Initializing
+Fra:1 Mem:21.17M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Waiting for render to start
+Fra:1 Mem:21.17M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Loading render kernels (may take a few minutes the first time)
+Fra:1 Mem:21.17M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Scene
+Fra:1 Mem:21.17M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Shaders
+Fra:1 Mem:21.25M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Procedurals
+Fra:1 Mem:21.25M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Background
+Fra:1 Mem:21.25M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Camera
+Fra:1 Mem:21.25M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes Flags
+Fra:1 Mem:21.25M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects
+Fra:1 Mem:21.25M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Copying Transformations to device
+Fra:1 Mem:21.26M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Applying Static Transformations
+Fra:1 Mem:21.26M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Particle Systems
+Fra:1 Mem:21.26M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Particle Systems | Copying Particles to device
+Fra:1 Mem:21.26M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes
+Fra:1 Mem:21.54M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Mesh | Computing attributes
+Fra:1 Mem:21.67M (Peak 23.94M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Copying Attributes to device
+Fra:1 Mem:21.66M (Peak 23.94M) | Time:00:00.00 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Scene BVH | Building
+Fra:1 Mem:21.66M (Peak 23.94M) | Time:00:00.00 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Scene BVH | Building BVH
+Fra:1 Mem:22.75M (Peak 23.94M) | Time:00:00.01 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Scene BVH | Packing BVH triangles and strands
+Fra:1 Mem:22.82M (Peak 23.94M) | Time:00:00.01 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Scene BVH | Packing BVH nodes
+Fra:1 Mem:22.79M (Peak 23.94M) | Time:00:00.01 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Scene BVH | Copying BVH to device
+Fra:1 Mem:22.79M (Peak 23.94M) | Time:00:00.01 | Mem:0.69M, Peak:0.69M | Scene, ViewLayer | Updating Mesh | Computing normals
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:0.69M, Peak:0.69M | Scene, ViewLayer | Updating Mesh | Copying Mesh to device
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.37M, Peak:1.37M | Scene, ViewLayer | Updating Objects Flags
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.37M, Peak:1.37M | Scene, ViewLayer | Updating Primitive Offsets
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.37M, Peak:1.37M | Scene, ViewLayer | Updating Images
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.37M, Peak:1.37M | Scene, ViewLayer | Updating Camera Volume
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.37M, Peak:1.37M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.45M, Peak:1.45M | Scene, ViewLayer | Updating Lights
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.45M, Peak:1.45M | Scene, ViewLayer | Updating Lights | Computing distribution
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.45M, Peak:1.45M | Scene, ViewLayer | Updating Lights | Computing tree
+Fra:1 Mem:23.50M (Peak 23.94M) | Time:00:00.01 | Mem:1.48M, Peak:1.48M | Scene, ViewLayer | Updating Integrator
+Fra:1 Mem:24.50M (Peak 24.50M) | Time:00:00.01 | Mem:2.48M, Peak:2.48M | Scene, ViewLayer | Updating Film
+Fra:1 Mem:24.50M (Peak 24.50M) | Time:00:00.01 | Mem:2.40M, Peak:2.48M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:24.50M (Peak 24.50M) | Time:00:00.01 | Mem:2.48M, Peak:2.48M | Scene, ViewLayer | Updating Baking
+Fra:1 Mem:24.50M (Peak 24.50M) | Time:00:00.01 | Mem:2.48M, Peak:2.48M | Scene, ViewLayer | Updating Device | Writing constant memory
+Fra:1 Mem:24.50M (Peak 24.50M) | Time:00:00.01 | Mem:2.48M, Peak:2.48M | Scene, ViewLayer | Sample 0/12
+Fra:1 Mem:38.58M (Peak 38.58M) | Time:00:00.08 | Remaining:00:00.81 | Mem:16.54M, Peak:16.54M | Scene, ViewLayer | Sample 1/12
+Fra:1 Mem:44.83M (Peak 57.33M) | Time:00:00.80 | Mem:16.54M, Peak:16.54M | Scene, ViewLayer | Sample 12/12
+Fra:1 Mem:44.83M (Peak 57.33M) | Time:00:00.80 | Mem:16.54M, Peak:16.54M | Scene, ViewLayer | Finished
+Saved: '/w/reference-glove-cleanup-003/cleanup-003/high-side.png'
+Time: 00:00.82 (Saving: 00:00.02)
+
+Fra:1 Mem:21.50M (Peak 21.50M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cuff-cyan-rim.001
+Fra:1 Mem:21.50M (Peak 21.50M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cuff-cyan-window.001
+Fra:1 Mem:21.51M (Peak 21.51M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cyan-glass-window.001
+Fra:1 Mem:21.51M (Peak 21.51M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cyan-light-ring.001
+Fra:1 Mem:21.52M (Peak 21.52M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-dorsal-white-collar.001
+Fra:1 Mem:21.54M (Peak 21.54M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-clean-high.001
+Fra:1 Mem:22.29M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Initializing
+Fra:1 Mem:21.17M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Waiting for render to start
+Fra:1 Mem:21.17M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Loading render kernels (may take a few minutes the first time)
+Fra:1 Mem:21.17M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Scene
+Fra:1 Mem:21.17M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Shaders
+Fra:1 Mem:21.25M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Procedurals
+Fra:1 Mem:21.25M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Background
+Fra:1 Mem:21.25M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Camera
+Fra:1 Mem:21.25M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes Flags
+Fra:1 Mem:21.25M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects
+Fra:1 Mem:21.25M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Copying Transformations to device
+Fra:1 Mem:21.26M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Applying Static Transformations
+Fra:1 Mem:21.26M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Particle Systems
+Fra:1 Mem:21.26M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Particle Systems | Copying Particles to device
+Fra:1 Mem:21.26M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes
+Fra:1 Mem:21.54M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Mesh | Computing attributes
+Fra:1 Mem:21.67M (Peak 23.94M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Copying Attributes to device
+Fra:1 Mem:21.66M (Peak 23.94M) | Time:00:00.00 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Scene BVH | Building
+Fra:1 Mem:21.66M (Peak 23.94M) | Time:00:00.00 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Scene BVH | Building BVH
+Fra:1 Mem:22.75M (Peak 23.94M) | Time:00:00.01 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Scene BVH | Packing BVH triangles and strands
+Fra:1 Mem:22.82M (Peak 23.94M) | Time:00:00.01 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Scene BVH | Packing BVH nodes
+Fra:1 Mem:22.79M (Peak 23.94M) | Time:00:00.01 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Scene BVH | Copying BVH to device
+Fra:1 Mem:22.79M (Peak 23.94M) | Time:00:00.01 | Mem:0.69M, Peak:0.69M | Scene, ViewLayer | Updating Mesh | Computing normals
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:0.69M, Peak:0.69M | Scene, ViewLayer | Updating Mesh | Copying Mesh to device
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.37M, Peak:1.37M | Scene, ViewLayer | Updating Objects Flags
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.37M, Peak:1.37M | Scene, ViewLayer | Updating Primitive Offsets
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.37M, Peak:1.37M | Scene, ViewLayer | Updating Images
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.37M, Peak:1.37M | Scene, ViewLayer | Updating Camera Volume
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.37M, Peak:1.37M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.45M, Peak:1.45M | Scene, ViewLayer | Updating Lights
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.45M, Peak:1.45M | Scene, ViewLayer | Updating Lights | Computing distribution
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.45M, Peak:1.45M | Scene, ViewLayer | Updating Lights | Computing tree
+Fra:1 Mem:23.50M (Peak 23.94M) | Time:00:00.01 | Mem:1.48M, Peak:1.48M | Scene, ViewLayer | Updating Integrator
+Fra:1 Mem:24.50M (Peak 24.50M) | Time:00:00.01 | Mem:2.48M, Peak:2.48M | Scene, ViewLayer | Updating Film
+Fra:1 Mem:24.50M (Peak 24.50M) | Time:00:00.01 | Mem:2.40M, Peak:2.48M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:24.50M (Peak 24.50M) | Time:00:00.01 | Mem:2.48M, Peak:2.48M | Scene, ViewLayer | Updating Baking
+Fra:1 Mem:24.50M (Peak 24.50M) | Time:00:00.01 | Mem:2.48M, Peak:2.48M | Scene, ViewLayer | Updating Device | Writing constant memory
+Fra:1 Mem:24.50M (Peak 24.50M) | Time:00:00.01 | Mem:2.48M, Peak:2.48M | Scene, ViewLayer | Sample 0/12
+Fra:1 Mem:38.58M (Peak 38.58M) | Time:00:00.09 | Remaining:00:00.86 | Mem:16.54M, Peak:16.54M | Scene, ViewLayer | Sample 1/12
+Fra:1 Mem:44.83M (Peak 57.33M) | Time:00:00.86 | Mem:16.54M, Peak:16.54M | Scene, ViewLayer | Sample 12/12
+Fra:1 Mem:44.83M (Peak 57.33M) | Time:00:00.86 | Mem:16.54M, Peak:16.54M | Scene, ViewLayer | Finished
+Saved: '/w/reference-glove-cleanup-003/cleanup-003/high-back.png'
+Time: 00:00.89 (Saving: 00:00.03)
+
+Fra:1 Mem:21.50M (Peak 21.50M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cuff-cyan-rim.001
+Fra:1 Mem:21.51M (Peak 21.51M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-dorsal-white-collar.001
+Fra:1 Mem:21.52M (Peak 21.52M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cyan-light-ring.001
+Fra:1 Mem:21.52M (Peak 21.52M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cuff-cyan-window.001
+Fra:1 Mem:21.53M (Peak 21.53M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cyan-glass-window.001
+Fra:1 Mem:22.29M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Initializing
+Fra:1 Mem:21.17M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Waiting for render to start
+Fra:1 Mem:21.17M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Loading render kernels (may take a few minutes the first time)
+Fra:1 Mem:21.17M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Scene
+Fra:1 Mem:21.17M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Shaders
+Fra:1 Mem:21.25M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Procedurals
+Fra:1 Mem:21.25M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Background
+Fra:1 Mem:21.25M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Camera
+Fra:1 Mem:21.25M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes Flags
+Fra:1 Mem:21.25M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects
+Fra:1 Mem:21.25M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Copying Transformations to device
+Fra:1 Mem:21.26M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Applying Static Transformations
+Fra:1 Mem:21.26M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Particle Systems
+Fra:1 Mem:21.26M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Particle Systems | Copying Particles to device
+Fra:1 Mem:21.26M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes
+Fra:1 Mem:21.54M (Peak 23.94M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Mesh | Computing attributes
+Fra:1 Mem:21.67M (Peak 23.94M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Copying Attributes to device
+Fra:1 Mem:21.66M (Peak 23.94M) | Time:00:00.00 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Scene BVH | Building
+Fra:1 Mem:21.66M (Peak 23.94M) | Time:00:00.00 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Scene BVH | Building BVH
+Fra:1 Mem:22.75M (Peak 23.94M) | Time:00:00.01 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Scene BVH | Packing BVH triangles and strands
+Fra:1 Mem:22.82M (Peak 23.94M) | Time:00:00.01 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Scene BVH | Packing BVH nodes
+Fra:1 Mem:22.79M (Peak 23.94M) | Time:00:00.01 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Scene BVH | Copying BVH to device
+Fra:1 Mem:22.79M (Peak 23.94M) | Time:00:00.01 | Mem:0.69M, Peak:0.69M | Scene, ViewLayer | Updating Mesh | Computing normals
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:0.69M, Peak:0.69M | Scene, ViewLayer | Updating Mesh | Copying Mesh to device
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.37M, Peak:1.37M | Scene, ViewLayer | Updating Objects Flags
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.37M, Peak:1.37M | Scene, ViewLayer | Updating Primitive Offsets
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.37M, Peak:1.37M | Scene, ViewLayer | Updating Images
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.37M, Peak:1.37M | Scene, ViewLayer | Updating Camera Volume
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.37M, Peak:1.37M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.45M, Peak:1.45M | Scene, ViewLayer | Updating Lights
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.45M, Peak:1.45M | Scene, ViewLayer | Updating Lights | Computing distribution
+Fra:1 Mem:23.47M (Peak 23.94M) | Time:00:00.01 | Mem:1.45M, Peak:1.45M | Scene, ViewLayer | Updating Lights | Computing tree
+Fra:1 Mem:23.50M (Peak 23.94M) | Time:00:00.01 | Mem:1.48M, Peak:1.48M | Scene, ViewLayer | Updating Integrator
+Fra:1 Mem:24.50M (Peak 24.50M) | Time:00:00.01 | Mem:2.48M, Peak:2.48M | Scene, ViewLayer | Updating Film
+Fra:1 Mem:24.50M (Peak 24.50M) | Time:00:00.01 | Mem:2.40M, Peak:2.48M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:24.50M (Peak 24.50M) | Time:00:00.01 | Mem:2.48M, Peak:2.48M | Scene, ViewLayer | Updating Baking
+Fra:1 Mem:24.50M (Peak 24.50M) | Time:00:00.01 | Mem:2.48M, Peak:2.48M | Scene, ViewLayer | Updating Device | Writing constant memory
+Fra:1 Mem:24.50M (Peak 24.50M) | Time:00:00.01 | Mem:2.48M, Peak:2.48M | Scene, ViewLayer | Sample 0/12
+Fra:1 Mem:38.58M (Peak 38.58M) | Time:00:00.10 | Remaining:00:00.99 | Mem:16.54M, Peak:16.54M | Scene, ViewLayer | Sample 1/12
+Fra:1 Mem:44.83M (Peak 57.33M) | Time:00:00.97 | Mem:16.54M, Peak:16.54M | Scene, ViewLayer | Sample 12/12
+Fra:1 Mem:44.83M (Peak 57.33M) | Time:00:00.97 | Mem:16.54M, Peak:16.54M | Scene, ViewLayer | Finished
+Saved: '/w/reference-glove-cleanup-003/cleanup-003/high-three-quarter.png'
+Time: 00:01.00 (Saving: 00:00.03)
+
+Fra:1 Mem:20.93M (Peak 20.93M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-game.001
+Fra:1 Mem:21.04M (Peak 21.04M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-dorsal-white-collar.002
+Fra:1 Mem:21.04M (Peak 21.04M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cuff-cyan-rim.002
+Fra:1 Mem:21.13M (Peak 21.13M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cyan-glass-window.002
+Fra:1 Mem:21.13M (Peak 21.13M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cuff-cyan-window.002
+Fra:1 Mem:21.09M (Peak 21.13M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Initializing
+Fra:1 Mem:20.54M (Peak 21.13M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Waiting for render to start
+Fra:1 Mem:20.54M (Peak 21.13M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Loading render kernels (may take a few minutes the first time)
+Fra:1 Mem:20.54M (Peak 21.13M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Scene
+Fra:1 Mem:20.54M (Peak 21.13M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Shaders
+Fra:1 Mem:20.63M (Peak 21.13M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Procedurals
+Fra:1 Mem:20.63M (Peak 21.13M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Background
+Fra:1 Mem:20.63M (Peak 21.13M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Camera
+Fra:1 Mem:20.63M (Peak 21.13M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes Flags
+Fra:1 Mem:20.63M (Peak 21.13M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects
+Fra:1 Mem:20.63M (Peak 21.13M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Copying Transformations to device
+Fra:1 Mem:20.63M (Peak 21.13M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Applying Static Transformations
+Fra:1 Mem:20.63M (Peak 21.13M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Particle Systems
+Fra:1 Mem:20.63M (Peak 21.13M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Particle Systems | Copying Particles to device
+Fra:1 Mem:20.63M (Peak 21.13M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes
+Fra:1 Mem:20.67M (Peak 21.13M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Mesh | Computing attributes
+Fra:1 Mem:20.69M (Peak 21.13M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Copying Attributes to device
+Fra:1 Mem:20.69M (Peak 21.13M) | Time:00:00.00 | Mem:0.02M, Peak:0.02M | Scene, ViewLayer | Updating Scene BVH | Building
+Fra:1 Mem:20.69M (Peak 21.13M) | Time:00:00.00 | Mem:0.02M, Peak:0.02M | Scene, ViewLayer | Updating Scene BVH | Building BVH
+Fra:1 Mem:20.83M (Peak 21.13M) | Time:00:00.00 | Mem:0.02M, Peak:0.02M | Scene, ViewLayer | Updating Scene BVH | Packing BVH triangles and strands
+Fra:1 Mem:20.83M (Peak 21.13M) | Time:00:00.00 | Mem:0.02M, Peak:0.02M | Scene, ViewLayer | Updating Scene BVH | Packing BVH nodes
+Fra:1 Mem:20.83M (Peak 21.13M) | Time:00:00.00 | Mem:0.02M, Peak:0.02M | Scene, ViewLayer | Updating Scene BVH | Copying BVH to device
+Fra:1 Mem:20.83M (Peak 21.13M) | Time:00:00.00 | Mem:0.10M, Peak:0.10M | Scene, ViewLayer | Updating Mesh | Computing normals
+Fra:1 Mem:20.93M (Peak 21.13M) | Time:00:00.00 | Mem:0.10M, Peak:0.10M | Scene, ViewLayer | Updating Mesh | Copying Mesh to device
+Fra:1 Mem:20.93M (Peak 21.13M) | Time:00:00.00 | Mem:0.20M, Peak:0.20M | Scene, ViewLayer | Updating Objects Flags
+Fra:1 Mem:20.93M (Peak 21.13M) | Time:00:00.00 | Mem:0.20M, Peak:0.20M | Scene, ViewLayer | Updating Primitive Offsets
+Fra:1 Mem:20.93M (Peak 21.13M) | Time:00:00.00 | Mem:0.20M, Peak:0.20M | Scene, ViewLayer | Updating Images
+Fra:1 Mem:20.93M (Peak 21.13M) | Time:00:00.00 | Mem:0.20M, Peak:0.20M | Scene, ViewLayer | Updating Camera Volume
+Fra:1 Mem:20.93M (Peak 21.13M) | Time:00:00.00 | Mem:0.20M, Peak:0.20M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:20.93M (Peak 21.13M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Lights
+Fra:1 Mem:20.93M (Peak 21.13M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Lights | Computing distribution
+Fra:1 Mem:20.93M (Peak 21.13M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Lights | Computing tree
+Fra:1 Mem:20.96M (Peak 21.13M) | Time:00:00.00 | Mem:0.31M, Peak:0.31M | Scene, ViewLayer | Updating Integrator
+Fra:1 Mem:21.96M (Peak 21.96M) | Time:00:00.00 | Mem:1.31M, Peak:1.31M | Scene, ViewLayer | Updating Film
+Fra:1 Mem:21.96M (Peak 21.96M) | Time:00:00.00 | Mem:1.22M, Peak:1.31M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:21.96M (Peak 21.96M) | Time:00:00.00 | Mem:1.31M, Peak:1.31M | Scene, ViewLayer | Updating Baking
+Fra:1 Mem:21.96M (Peak 21.96M) | Time:00:00.00 | Mem:1.31M, Peak:1.31M | Scene, ViewLayer | Updating Device | Writing constant memory
+Fra:1 Mem:21.96M (Peak 21.96M) | Time:00:00.00 | Mem:1.31M, Peak:1.31M | Scene, ViewLayer | Sample 0/12
+Fra:1 Mem:36.04M (Peak 36.04M) | Time:00:00.08 | Remaining:00:00.87 | Mem:15.37M, Peak:15.37M | Scene, ViewLayer | Sample 1/12
+Fra:1 Mem:42.29M (Peak 54.79M) | Time:00:00.86 | Mem:15.37M, Peak:15.37M | Scene, ViewLayer | Sample 12/12
+Fra:1 Mem:42.29M (Peak 54.79M) | Time:00:00.86 | Mem:15.37M, Peak:15.37M | Scene, ViewLayer | Finished
+Saved: '/w/reference-glove-cleanup-003/cleanup-003/game-front.png'
+Time: 00:00.89 (Saving: 00:00.03)
+
+Fra:1 Mem:20.98M (Peak 20.98M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-game.001
+Fra:1 Mem:20.98M (Peak 20.98M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cuff-cyan-rim.002
+Fra:1 Mem:21.11M (Peak 21.11M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cyan-light-ring.002
+Fra:1 Mem:21.19M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cuff-cyan-window.002
+Fra:1 Mem:21.13M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cyan-glass-window.002
+Fra:1 Mem:21.09M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Initializing
+Fra:1 Mem:20.54M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Waiting for render to start
+Fra:1 Mem:20.54M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Loading render kernels (may take a few minutes the first time)
+Fra:1 Mem:20.54M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Scene
+Fra:1 Mem:20.54M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Shaders
+Fra:1 Mem:20.63M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Procedurals
+Fra:1 Mem:20.63M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Background
+Fra:1 Mem:20.63M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Camera
+Fra:1 Mem:20.63M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes Flags
+Fra:1 Mem:20.63M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects
+Fra:1 Mem:20.63M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Copying Transformations to device
+Fra:1 Mem:20.63M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Applying Static Transformations
+Fra:1 Mem:20.63M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Particle Systems
+Fra:1 Mem:20.63M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Particle Systems | Copying Particles to device
+Fra:1 Mem:20.63M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes
+Fra:1 Mem:20.67M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Mesh | Computing attributes
+Fra:1 Mem:20.69M (Peak 21.19M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Copying Attributes to device
+Fra:1 Mem:20.69M (Peak 21.19M) | Time:00:00.00 | Mem:0.02M, Peak:0.02M | Scene, ViewLayer | Updating Scene BVH | Building
+Fra:1 Mem:20.69M (Peak 21.19M) | Time:00:00.00 | Mem:0.02M, Peak:0.02M | Scene, ViewLayer | Updating Scene BVH | Building BVH
+Fra:1 Mem:20.83M (Peak 21.19M) | Time:00:00.00 | Mem:0.02M, Peak:0.02M | Scene, ViewLayer | Updating Scene BVH | Packing BVH triangles and strands
+Fra:1 Mem:20.83M (Peak 21.19M) | Time:00:00.00 | Mem:0.02M, Peak:0.02M | Scene, ViewLayer | Updating Scene BVH | Packing BVH nodes
+Fra:1 Mem:20.83M (Peak 21.19M) | Time:00:00.00 | Mem:0.02M, Peak:0.02M | Scene, ViewLayer | Updating Scene BVH | Copying BVH to device
+Fra:1 Mem:20.83M (Peak 21.19M) | Time:00:00.00 | Mem:0.10M, Peak:0.10M | Scene, ViewLayer | Updating Mesh | Computing normals
+Fra:1 Mem:20.93M (Peak 21.19M) | Time:00:00.00 | Mem:0.10M, Peak:0.10M | Scene, ViewLayer | Updating Mesh | Copying Mesh to device
+Fra:1 Mem:20.93M (Peak 21.19M) | Time:00:00.00 | Mem:0.20M, Peak:0.20M | Scene, ViewLayer | Updating Objects Flags
+Fra:1 Mem:20.93M (Peak 21.19M) | Time:00:00.00 | Mem:0.20M, Peak:0.20M | Scene, ViewLayer | Updating Primitive Offsets
+Fra:1 Mem:20.93M (Peak 21.19M) | Time:00:00.00 | Mem:0.20M, Peak:0.20M | Scene, ViewLayer | Updating Images
+Fra:1 Mem:20.93M (Peak 21.19M) | Time:00:00.00 | Mem:0.20M, Peak:0.20M | Scene, ViewLayer | Updating Camera Volume
+Fra:1 Mem:20.93M (Peak 21.19M) | Time:00:00.00 | Mem:0.20M, Peak:0.20M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:20.93M (Peak 21.19M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Lights
+Fra:1 Mem:20.93M (Peak 21.19M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Lights | Computing distribution
+Fra:1 Mem:20.93M (Peak 21.19M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Lights | Computing tree
+Fra:1 Mem:20.96M (Peak 21.19M) | Time:00:00.00 | Mem:0.31M, Peak:0.31M | Scene, ViewLayer | Updating Integrator
+Fra:1 Mem:21.96M (Peak 21.96M) | Time:00:00.00 | Mem:1.31M, Peak:1.31M | Scene, ViewLayer | Updating Film
+Fra:1 Mem:21.96M (Peak 21.96M) | Time:00:00.00 | Mem:1.22M, Peak:1.31M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:21.96M (Peak 21.96M) | Time:00:00.00 | Mem:1.31M, Peak:1.31M | Scene, ViewLayer | Updating Baking
+Fra:1 Mem:21.96M (Peak 21.96M) | Time:00:00.00 | Mem:1.31M, Peak:1.31M | Scene, ViewLayer | Updating Device | Writing constant memory
+Fra:1 Mem:21.96M (Peak 21.96M) | Time:00:00.00 | Mem:1.31M, Peak:1.31M | Scene, ViewLayer | Sample 0/12
+Fra:1 Mem:36.04M (Peak 36.04M) | Time:00:00.07 | Remaining:00:00.70 | Mem:15.37M, Peak:15.37M | Scene, ViewLayer | Sample 1/12
+Fra:1 Mem:42.29M (Peak 54.79M) | Time:00:00.67 | Mem:15.37M, Peak:15.37M | Scene, ViewLayer | Sample 12/12
+Fra:1 Mem:42.29M (Peak 54.79M) | Time:00:00.67 | Mem:15.37M, Peak:15.37M | Scene, ViewLayer | Finished
+Saved: '/w/reference-glove-cleanup-003/cleanup-003/game-side.png'
+Time: 00:00.71 (Saving: 00:00.03)
+
+Fra:1 Mem:20.98M (Peak 20.98M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-game.001
+Fra:1 Mem:20.98M (Peak 20.98M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-dorsal-white-collar.002
+Fra:1 Mem:21.10M (Peak 21.10M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cyan-light-ring.002
+Fra:1 Mem:21.14M (Peak 21.14M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cuff-cyan-window.002
+Fra:1 Mem:21.19M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cyan-glass-window.002
+Fra:1 Mem:21.09M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Initializing
+Fra:1 Mem:20.54M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Waiting for render to start
+Fra:1 Mem:20.54M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Loading render kernels (may take a few minutes the first time)
+Fra:1 Mem:20.54M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Scene
+Fra:1 Mem:20.54M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Shaders
+Fra:1 Mem:20.63M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Procedurals
+Fra:1 Mem:20.63M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Background
+Fra:1 Mem:20.63M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Camera
+Fra:1 Mem:20.63M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes Flags
+Fra:1 Mem:20.63M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects
+Fra:1 Mem:20.63M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Copying Transformations to device
+Fra:1 Mem:20.63M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Applying Static Transformations
+Fra:1 Mem:20.63M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Particle Systems
+Fra:1 Mem:20.63M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Particle Systems | Copying Particles to device
+Fra:1 Mem:20.63M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes
+Fra:1 Mem:20.67M (Peak 21.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Mesh | Computing attributes
+Fra:1 Mem:20.69M (Peak 21.19M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Copying Attributes to device
+Fra:1 Mem:20.69M (Peak 21.19M) | Time:00:00.00 | Mem:0.02M, Peak:0.02M | Scene, ViewLayer | Updating Scene BVH | Building
+Fra:1 Mem:20.69M (Peak 21.19M) | Time:00:00.00 | Mem:0.02M, Peak:0.02M | Scene, ViewLayer | Updating Scene BVH | Building BVH
+Fra:1 Mem:20.83M (Peak 21.19M) | Time:00:00.00 | Mem:0.02M, Peak:0.02M | Scene, ViewLayer | Updating Scene BVH | Packing BVH triangles and strands
+Fra:1 Mem:20.83M (Peak 21.19M) | Time:00:00.00 | Mem:0.02M, Peak:0.02M | Scene, ViewLayer | Updating Scene BVH | Packing BVH nodes
+Fra:1 Mem:20.83M (Peak 21.19M) | Time:00:00.00 | Mem:0.02M, Peak:0.02M | Scene, ViewLayer | Updating Scene BVH | Copying BVH to device
+Fra:1 Mem:20.83M (Peak 21.19M) | Time:00:00.00 | Mem:0.10M, Peak:0.10M | Scene, ViewLayer | Updating Mesh | Computing normals
+Fra:1 Mem:20.93M (Peak 21.19M) | Time:00:00.00 | Mem:0.10M, Peak:0.10M | Scene, ViewLayer | Updating Mesh | Copying Mesh to device
+Fra:1 Mem:20.93M (Peak 21.19M) | Time:00:00.00 | Mem:0.20M, Peak:0.20M | Scene, ViewLayer | Updating Objects Flags
+Fra:1 Mem:20.93M (Peak 21.19M) | Time:00:00.00 | Mem:0.20M, Peak:0.20M | Scene, ViewLayer | Updating Primitive Offsets
+Fra:1 Mem:20.93M (Peak 21.19M) | Time:00:00.00 | Mem:0.20M, Peak:0.20M | Scene, ViewLayer | Updating Images
+Fra:1 Mem:20.93M (Peak 21.19M) | Time:00:00.00 | Mem:0.20M, Peak:0.20M | Scene, ViewLayer | Updating Camera Volume
+Fra:1 Mem:20.93M (Peak 21.19M) | Time:00:00.00 | Mem:0.20M, Peak:0.20M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:20.93M (Peak 21.19M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Lights
+Fra:1 Mem:20.93M (Peak 21.19M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Lights | Computing distribution
+Fra:1 Mem:20.93M (Peak 21.19M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Lights | Computing tree
+Fra:1 Mem:20.96M (Peak 21.19M) | Time:00:00.00 | Mem:0.31M, Peak:0.31M | Scene, ViewLayer | Updating Integrator
+Fra:1 Mem:21.96M (Peak 21.96M) | Time:00:00.00 | Mem:1.31M, Peak:1.31M | Scene, ViewLayer | Updating Film
+Fra:1 Mem:21.96M (Peak 21.96M) | Time:00:00.00 | Mem:1.22M, Peak:1.31M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:21.96M (Peak 21.96M) | Time:00:00.00 | Mem:1.31M, Peak:1.31M | Scene, ViewLayer | Updating Baking
+Fra:1 Mem:21.96M (Peak 21.96M) | Time:00:00.00 | Mem:1.31M, Peak:1.31M | Scene, ViewLayer | Updating Device | Writing constant memory
+Fra:1 Mem:21.96M (Peak 21.96M) | Time:00:00.00 | Mem:1.31M, Peak:1.31M | Scene, ViewLayer | Sample 0/12
+Fra:1 Mem:36.04M (Peak 36.04M) | Time:00:00.07 | Remaining:00:00.74 | Mem:15.37M, Peak:15.37M | Scene, ViewLayer | Sample 1/12
+Fra:1 Mem:42.29M (Peak 54.79M) | Time:00:00.73 | Mem:15.37M, Peak:15.37M | Scene, ViewLayer | Sample 12/12
+Fra:1 Mem:42.29M (Peak 54.79M) | Time:00:00.73 | Mem:15.37M, Peak:15.37M | Scene, ViewLayer | Finished
+Saved: '/w/reference-glove-cleanup-003/cleanup-003/game-back.png'
+Time: 00:00.76 (Saving: 00:00.01)
+
+Fra:1 Mem:20.98M (Peak 20.98M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-game.001
+Fra:1 Mem:20.98M (Peak 20.98M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cuff-cyan-rim.002
+Fra:1 Mem:21.17M (Peak 21.17M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cuff-cyan-window.002
+Fra:1 Mem:21.17M (Peak 21.17M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cyan-glass-window.002
+Fra:1 Mem:21.17M (Peak 21.17M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-cyan-light-ring.002
+Fra:1 Mem:21.18M (Peak 21.18M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | reference-glove-dorsal-white-collar.002
+Fra:1 Mem:21.09M (Peak 21.18M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Initializing
+Fra:1 Mem:20.54M (Peak 21.18M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Waiting for render to start
+Fra:1 Mem:20.54M (Peak 21.18M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Loading render kernels (may take a few minutes the first time)
+Fra:1 Mem:20.54M (Peak 21.18M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Scene
+Fra:1 Mem:20.54M (Peak 21.18M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Shaders
+Fra:1 Mem:20.63M (Peak 21.18M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Procedurals
+Fra:1 Mem:20.63M (Peak 21.18M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Background
+Fra:1 Mem:20.63M (Peak 21.18M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Camera
+Fra:1 Mem:20.63M (Peak 21.18M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes Flags
+Fra:1 Mem:20.63M (Peak 21.18M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects
+Fra:1 Mem:20.63M (Peak 21.18M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Copying Transformations to device
+Fra:1 Mem:20.63M (Peak 21.18M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Applying Static Transformations
+Fra:1 Mem:20.63M (Peak 21.18M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Particle Systems
+Fra:1 Mem:20.63M (Peak 21.18M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Particle Systems | Copying Particles to device
+Fra:1 Mem:20.63M (Peak 21.18M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes
+Fra:1 Mem:20.67M (Peak 21.18M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Mesh | Computing attributes
+Fra:1 Mem:20.69M (Peak 21.18M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Copying Attributes to device
+Fra:1 Mem:20.69M (Peak 21.18M) | Time:00:00.00 | Mem:0.02M, Peak:0.02M | Scene, ViewLayer | Updating Scene BVH | Building
+Fra:1 Mem:20.69M (Peak 21.18M) | Time:00:00.00 | Mem:0.02M, Peak:0.02M | Scene, ViewLayer | Updating Scene BVH | Building BVH
+Fra:1 Mem:20.83M (Peak 21.18M) | Time:00:00.00 | Mem:0.02M, Peak:0.02M | Scene, ViewLayer | Updating Scene BVH | Packing BVH triangles and strands
+Fra:1 Mem:20.83M (Peak 21.18M) | Time:00:00.00 | Mem:0.02M, Peak:0.02M | Scene, ViewLayer | Updating Scene BVH | Packing BVH nodes
+Fra:1 Mem:20.83M (Peak 21.18M) | Time:00:00.00 | Mem:0.02M, Peak:0.02M | Scene, ViewLayer | Updating Scene BVH | Copying BVH to device
+Fra:1 Mem:20.83M (Peak 21.18M) | Time:00:00.00 | Mem:0.10M, Peak:0.10M | Scene, ViewLayer | Updating Mesh | Computing normals
+Fra:1 Mem:20.93M (Peak 21.18M) | Time:00:00.00 | Mem:0.10M, Peak:0.10M | Scene, ViewLayer | Updating Mesh | Copying Mesh to device
+Fra:1 Mem:20.93M (Peak 21.18M) | Time:00:00.00 | Mem:0.20M, Peak:0.20M | Scene, ViewLayer | Updating Objects Flags
+Fra:1 Mem:20.93M (Peak 21.18M) | Time:00:00.00 | Mem:0.20M, Peak:0.20M | Scene, ViewLayer | Updating Primitive Offsets
+Fra:1 Mem:20.93M (Peak 21.18M) | Time:00:00.00 | Mem:0.20M, Peak:0.20M | Scene, ViewLayer | Updating Images
+Fra:1 Mem:20.93M (Peak 21.18M) | Time:00:00.00 | Mem:0.20M, Peak:0.20M | Scene, ViewLayer | Updating Camera Volume
+Fra:1 Mem:20.93M (Peak 21.18M) | Time:00:00.00 | Mem:0.20M, Peak:0.20M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:20.93M (Peak 21.18M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Lights
+Fra:1 Mem:20.93M (Peak 21.18M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Lights | Computing distribution
+Fra:1 Mem:20.93M (Peak 21.18M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Lights | Computing tree
+Fra:1 Mem:20.96M (Peak 21.18M) | Time:00:00.00 | Mem:0.31M, Peak:0.31M | Scene, ViewLayer | Updating Integrator
+Fra:1 Mem:21.96M (Peak 21.96M) | Time:00:00.00 | Mem:1.31M, Peak:1.31M | Scene, ViewLayer | Updating Film
+Fra:1 Mem:21.96M (Peak 21.96M) | Time:00:00.00 | Mem:1.22M, Peak:1.31M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:21.96M (Peak 21.96M) | Time:00:00.00 | Mem:1.31M, Peak:1.31M | Scene, ViewLayer | Updating Baking
+Fra:1 Mem:21.96M (Peak 21.96M) | Time:00:00.00 | Mem:1.31M, Peak:1.31M | Scene, ViewLayer | Updating Device | Writing constant memory
+Fra:1 Mem:21.96M (Peak 21.96M) | Time:00:00.00 | Mem:1.31M, Peak:1.31M | Scene, ViewLayer | Sample 0/12
+Fra:1 Mem:36.04M (Peak 36.04M) | Time:00:00.08 | Remaining:00:00.86 | Mem:15.37M, Peak:15.37M | Scene, ViewLayer | Sample 1/12
+Fra:1 Mem:42.29M (Peak 54.79M) | Time:00:00.84 | Mem:15.37M, Peak:15.37M | Scene, ViewLayer | Sample 12/12
+Fra:1 Mem:42.29M (Peak 54.79M) | Time:00:00.84 | Mem:15.37M, Peak:15.37M | Scene, ViewLayer | Finished
+Saved: '/w/reference-glove-cleanup-003/cleanup-003/game-three-quarter.png'
+Time: 00:00.87 (Saving: 00:00.02)
+
+Info: Saved "retained-raw-compressed.blend"
+03:32:36 | ERROR: Draco mesh compression is not available because library could not be found at /usr/bin/4.0/python/lib/python3.12/site-packages/libextern_draco.so
+03:32:36 | INFO: Starting glTF 2.0 export
+03:32:36 | INFO: Extracting primitive: reference-glove-clean-high
+03:32:36 | INFO: Primitives created: 3
+03:32:36 | INFO: Extracting primitive: reference-glove-dorsal-white-collar
+03:32:36 | INFO: Primitives created: 1
+03:32:36 | INFO: Extracting primitive: reference-glove-cyan-light-ring
+03:32:36 | INFO: Primitives created: 1
+03:32:36 | INFO: Extracting primitive: reference-glove-cyan-glass-window
+03:32:36 | INFO: Primitives created: 1
+03:32:36 | INFO: Extracting primitive: reference-glove-cuff-cyan-window
+03:32:36 | INFO: Primitives created: 1
+03:32:36 | INFO: Extracting primitive: reference-glove-cuff-cyan-rim
+03:32:36 | INFO: Primitives created: 1
+03:32:36 | INFO: Finished glTF 2.0 export in 0.03071761131286621 s
+
+03:32:36 | ERROR: Draco mesh compression is not available because library could not be found at /usr/bin/4.0/python/lib/python3.12/site-packages/libextern_draco.so
+03:32:36 | INFO: Starting glTF 2.0 export
+03:32:36 | INFO: Extracting primitive: reference-glove-game
+03:32:36 | INFO: Primitives created: 3
+03:32:36 | INFO: Extracting primitive: reference-glove-dorsal-white-collar
+03:32:36 | INFO: Primitives created: 1
+03:32:36 | INFO: Extracting primitive: reference-glove-cyan-light-ring
+03:32:36 | INFO: Primitives created: 1
+03:32:36 | INFO: Extracting primitive: reference-glove-cyan-glass-window
+03:32:36 | INFO: Primitives created: 1
+03:32:36 | INFO: Extracting primitive: reference-glove-cuff-cyan-window
+03:32:36 | INFO: Primitives created: 1
+03:32:36 | INFO: Extracting primitive: reference-glove-cuff-cyan-rim
+03:32:36 | INFO: Primitives created: 1
+03:32:36 | INFO: Finished glTF 2.0 export in 0.006368875503540039 s
+
+Info: Saved "glove-editable.blend"
+Data are loaded, start creating Blender stuff
+glTF import finished in 0.02s
+Data are loaded, start creating Blender stuff
+glTF import finished in 0.00s
+{"stage": "003 major-product architecture candidate; pending native views and app fit", "retained_raw_source": "/w/reference-glove-inspect-002/raw-views/glove-source.blend", "geometry_route": "authorized organic mitten + fused thumb + cuff", "hand_registration_shift_y": 0, "axes": "glTF +Y distal,+X thumb,+Z dorsal; opening-Y", "grip_point_gltf": [0, 0, 0], "raw_sculpt_retained_separately": true, "cavity_source": "/w/reference-glove-cleanup-003/scripts/fist-posed-hand-design-envelope.json", "cavity_margin_asset_units": 0.012, "hollow_cuff_center_ray": true, "input_witness_counts": {"bind": 1315, "corrected_posed_hand": 1315, "forearm_sections": 947, "total": 3577}, "fixed_cuff_glb_y": -0.230182812, "units": "asset units, not physically calibrated", "unused_voxel_probe_omitted": true, "reopened_exports": {"high": true, "game": true}, "rendered_views": ["high-front.png", "high-side.png", "high-back.png", "high-three-quarter.png", "game-front.png", "game-side.png", "game-back.png", "game-three-quarter.png"], "surface_retopology": {"reference-glove-clean-high": {"angular_samples": 96, "outer_rows": 64, "inner_rows": 33, "minimum_radial_wall": 0.022138979964720057, "minimum_support_plane_wall": 0.017522277361637043, "cuff_y": -0.230182812, "cuff_center_blender_xy": [-0.05256320184419663, 0.008280349958496592], "cuff_boundary_tolerance": 1e-06, "mouth_boundary_query_points": 0, "hand_witnesses": 2630, "forearm_witnesses": 947, "distal_axial_wall": 0.05500000000000002, "cavity_margin_asset_units": 0.012, "actual_fist_points_outside_cavity": 0, "outer_method": "organic thumb/palm/rails/white cuff, locally tapered around actual forearm", "nesting": "local circumscribed lower strips; full hand upper cavity; shared heights; later outer dome", "raw_profile_used": false, "voxel_used": false, "mesh_boolean_used": false}, "reference-glove-game": {"angular_samples": 28, "outer_rows": 25, "inner_rows": 13, "minimum_radial_wall": 0.022429325860355176, "minimum_support_plane_wall": 0.017460536084114936, "cuff_y": -0.230182812, "cuff_center_blender_xy": [-0.05262636340382226, 0.008293372039067689], "cuff_boundary_tolerance": 1e-06, "mouth_boundary_query_points": 0, "hand_witnesses": 2630, "forearm_witnesses": 947, "distal_axial_wall": 0.05500000000000002, "cavity_margin_asset_units": 0.012, "actual_fist_points_outside_cavity": 0, "outer_method": "organic thumb/palm/rails/white cuff, locally tapered around actual forearm", "nesting": "local circumscribed lower strips; full hand upper cavity; shared heights; later outer dome", "raw_profile_used": false, "voxel_used": false, "mesh_boolean_used": false}}, "asset_voxel_used": false, "mesh_boolean_used": false, "bind_wall_candidate": true, "acceptance_issues": [], "topology_budget_candidate": true, "game_triangles_including_accents": 2448, "game_shell_nonmanifold_edges": 0, "high_triangles_including_accents": 18944, "actual_export_reopened": true, "image_maps": 0, "material_families": 4, "exported_material_names": ["mat/reference-glass", "mat/reference-glow", "mat/reference-padding", "mat/reference-shell"], "exported_triangle_count": 2448, "registered_game_bounds_gltf": [[-0.2239169478416443, -0.23018281161785126, -0.16602006554603577], [0.23739638924598694, 0.28120937943458557, 0.1636175662279129]], "orientation_visually_verified": false, "render_device": "Cycles CPU four threads", "actual_posed_factory_fit_verified": false, "credit": "Built with DINOv3", "retained_raw_blend_bytes": 100996812, "editable_blend_bytes": 412190}
+
+Blender quit
+Finished with result: success
+Main processes terminated with: code=exited/status=0
+Service runtime: 9.452s
+CPU time consumed: 27ms
+Memory peak: 9.7M
+Memory swap peak: 0B

@@ -1,0 +1,21 @@
+{
+  "startTime": 1796787154.6637778,
+  "endTime": 1796787164.4911242,
+  "seconds": 9.827347220852971,
+  "exitCode": 0,
+  "stopReason": null,
+  "failure": null,
+  "recognizedTerminalReadRaces": [],
+  "admittedBeforeBlender": true,
+  "observedTIDs": 40,
+  "liveTIDs": [],
+  "livePIDs": [],
+  "remainingCgroups": [],
+  "containerRemains": false,
+  "gpuAfter": "",
+  "physicalReturn": true,
+  "memoryAfter": {
+    "available": 123105607680,
+    "swapUsed": 2101600256
+  }
+}

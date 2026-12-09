@@ -1,0 +1,88 @@
+{
+  "preparationOnly": true,
+  "browserStarted": false,
+  "cTouched": false,
+  "recordedAt": "2026-12-08T20:17:16.991541-05:00",
+  "head": "1ef5a75d413403d39896f55efe2b6c751f847d7b",
+  "build": "dist-ghosts-r7-reference-equipment-003",
+  "buildFileCount": 20,
+  "bundle": "dist-ghosts-r7-reference-equipment-003/assets/ghosts-r5-DqKqEQjC.js",
+  "actualPrivateProps": {
+    "saber": {
+      "authorModel": "design/ghosts/evidence/round7-reference-equipment-001/flow/cleanup-005/low.glb",
+      "privatePath": "dist-ghosts-r7-reference-equipment-003/assets/gameplay/private-reference-preview/private-reference/saber.glb",
+      "sha256": "6bb282fda0d18ebce6a532837f548fd09a75a60ae12b61fb495f9c9255c9f402",
+      "bytes": 42668,
+      "triangles": 1500,
+      "materials": [
+        "mat/reference-shell",
+        "mat/reference-grip",
+        "mat/reference-glass",
+        "mat/reference-glow"
+      ],
+      "imageCount": 0,
+      "primitiveCount": 13
+    },
+    "glove": {
+      "authorModel": "design/ghosts/evidence/round7-reference-equipment-001/boxing/cleanup-002/glove-game.glb",
+      "privatePath": "dist-ghosts-r7-reference-equipment-003/assets/gameplay/private-reference-preview/private-reference/glove.glb",
+      "sha256": "372106ccd1edce2a194cbea5f7616dda3fc105df318b777423cfe6a79e7550fb",
+      "bytes": 51424,
+      "triangles": 2448,
+      "materials": [
+        "mat/reference-shell",
+        "mat/reference-padding",
+        "mat/reference-glow",
+        "mat/reference-glass"
+      ],
+      "imageCount": 0,
+      "primitiveCount": 6
+    }
+  },
+  "authoredSaberGripDistance": 0.055404309430586905,
+  "productionFactoryScales": {
+    "saber": 2,
+    "glove": 0.75
+  },
+  "privateFlowHandSeats": {
+    "left": [
+      0.042,
+      0.073,
+      0
+    ],
+    "right": [
+      -0.04,
+      0.0735,
+      0
+    ]
+  },
+  "privateGloveFrame": "Ry+90/-90 only; no legacy Rz45; child+.05 compensated; single right-child mirror remains in SDK",
+  "bodySha256": {
+    "high": "fa604086bb794e1710b9266350d3239fb7320ebe55c451c7e9a36c682b44fbe3",
+    "low": "7a7e7935f281c7c039e2c3064836a735ccc15b43f874e07129c93cab3d5b65b8"
+  },
+  "captureModes": [
+    "flow",
+    "boxing"
+  ],
+  "expectedNativeRaws": 80,
+  "references": "dist-ghosts-r7-reference-equipment-003/references",
+  "referenceSha256": {
+    "b-contour-flow.png": "671fb46914c25c3509be07f0470d74e6f6a4b8d001897ac971507551b3ca7d00",
+    "b-contour-boxing.png": "f0433c441e1a949532ee5b02e2f1be70ed57f78566a3a4ef2ec3c5970dcf9c51"
+  },
+  "referenceUse": "Untouched BODY FRONT context only, not product art fidelity",
+  "sourceFixesPresent": [
+    "private camera scene color grab",
+    "selected new Saber instance legacy glow disabled",
+    "new private Flow seats",
+    "new private Glove Ry-only frame"
+  ],
+  "localPortsRefused": [
+    37661,
+    37662
+  ],
+  "remotePorts": "NOT CONTACTED; verify at future authorized load",
+  "runtimeAndArtAcceptance": false,
+  "actualGpuFixResult": "NOT RUN; separate explicit ONE003GO required; neither Glove003 nor Saber006 selected"
+}

@@ -1,0 +1,2 @@
+PASS all6 controllers exact approved namespace/build/port/prose retarget ONLY; native profiles/checks unchanged; both Python syntax checks PASS.
+PASS all3 JS and both shell syntax checks. No controller executed or imported.

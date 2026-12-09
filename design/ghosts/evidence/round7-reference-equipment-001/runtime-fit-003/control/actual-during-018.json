@@ -1,0 +1,608 @@
+{
+  "recordedAt": 1796786933.752484,
+  "host": "dgx-spark-c",
+  "unit": "aerobeat-r7-reference-fit-003.service",
+  "group": "/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-003.service",
+  "nativeUnitProperties": {
+    "TimeoutStopUSec": "10s",
+    "RuntimeMaxUSec": "3min",
+    "ControlGroup": "/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-003.service",
+    "AllowedCPUs": "0-7",
+    "MemoryMax": "8589934592",
+    "MemorySwapMax": "0",
+    "CPUAffinity": "0-7",
+    "KillMode": "control-group",
+    "InvocationID": "856749a952a64720a3d777ed27dc9e62"
+  },
+  "limits": {
+    "memory.max": "8589934592",
+    "memory.swap.max": "0",
+    "memory.current": "567234560",
+    "memory.swap.current": "0",
+    "cpuset.cpus.effective": "0-7"
+  },
+  "processes": [
+    {
+      "pid": 2201292,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-003.service\n",
+      "tasks": [
+        {
+          "tid": 2201292,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201293,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201294,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201295,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201296,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201297,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201298,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201312,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201313,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201314,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201315,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 2201311,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-003.service\n",
+      "tasks": [
+        {
+          "tid": 2201311,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 2201316,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-003.service\n",
+      "tasks": [
+        {
+          "tid": 2201316,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201322,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201325,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201326,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201327,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201328,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201329,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201330,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201331,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201332,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201333,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201334,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201335,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201336,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201337,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201338,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201339,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201340,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201341,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201342,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201343,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201358,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201359,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201362,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201367,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201368,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201369,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201370,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201371,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201372,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201373,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201374,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 2201318,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-003.service\n",
+      "tasks": [
+        {
+          "tid": 2201318,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201321,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 2201320,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-003.service\n",
+      "tasks": [
+        {
+          "tid": 2201320,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 2201323,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-003.service\n",
+      "tasks": [
+        {
+          "tid": 2201323,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 2201324,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-003.service\n",
+      "tasks": [
+        {
+          "tid": 2201324,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 2201344,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-003.service\n",
+      "tasks": [
+        {
+          "tid": 2201344,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201346,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201399,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201400,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201401,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201402,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201403,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201404,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201405,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201406,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201407,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201408,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201409,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201410,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201411,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201412,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201413,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201414,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201415,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201416,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201417,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201418,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201419,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201420,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201421,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202326,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 2201347,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-003.service\n",
+      "tasks": [
+        {
+          "tid": 2201347,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201348,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201349,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201350,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201351,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201352,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201353,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201354,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201355,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201356,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201375,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201376,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 2201357,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-003.service\n",
+      "tasks": [
+        {
+          "tid": 2201357,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201360,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201361,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201363,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201364,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201365,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201366,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2201382,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 2202308,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-003.service\n",
+      "tasks": [
+        {
+          "tid": 2202308,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202309,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202311,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202312,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202313,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202314,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202316,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202322,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202323,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 2202310,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-003.service\n",
+      "tasks": [
+        {
+          "tid": 2202310,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202315,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202317,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202318,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202319,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202320,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202321,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202324,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202325,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202330,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202331,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202332,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202333,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202336,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202337,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202338,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 2202340,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-003.service\n",
+      "tasks": [
+        {
+          "tid": 2202340,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202341,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202342,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202343,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202344,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2202345,
+          "mask": "0-7"
+        }
+      ]
+    }
+  ]
+}

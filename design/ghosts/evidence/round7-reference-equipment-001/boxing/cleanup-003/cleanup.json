@@ -1,0 +1,125 @@
+{
+  "stage": "003 major-product architecture candidate; pending native views and app fit",
+  "retained_raw_source": "/w/reference-glove-inspect-002/raw-views/glove-source.blend",
+  "geometry_route": "authorized organic mitten + fused thumb + cuff",
+  "hand_registration_shift_y": 0,
+  "axes": "glTF +Y distal,+X thumb,+Z dorsal; opening-Y",
+  "grip_point_gltf": [
+    0,
+    0,
+    0
+  ],
+  "raw_sculpt_retained_separately": true,
+  "cavity_source": "/w/reference-glove-cleanup-003/scripts/fist-posed-hand-design-envelope.json",
+  "cavity_margin_asset_units": 0.012,
+  "hollow_cuff_center_ray": true,
+  "input_witness_counts": {
+    "bind": 1315,
+    "corrected_posed_hand": 1315,
+    "forearm_sections": 947,
+    "total": 3577
+  },
+  "fixed_cuff_glb_y": -0.230182812,
+  "units": "asset units, not physically calibrated",
+  "unused_voxel_probe_omitted": true,
+  "reopened_exports": {
+    "high": true,
+    "game": true
+  },
+  "rendered_views": [
+    "high-front.png",
+    "high-side.png",
+    "high-back.png",
+    "high-three-quarter.png",
+    "game-front.png",
+    "game-side.png",
+    "game-back.png",
+    "game-three-quarter.png"
+  ],
+  "surface_retopology": {
+    "reference-glove-clean-high": {
+      "angular_samples": 96,
+      "outer_rows": 64,
+      "inner_rows": 33,
+      "minimum_radial_wall": 0.022138979964720057,
+      "minimum_support_plane_wall": 0.017522277361637043,
+      "cuff_y": -0.230182812,
+      "cuff_center_blender_xy": [
+        -0.05256320184419663,
+        0.008280349958496592
+      ],
+      "cuff_boundary_tolerance": 1e-06,
+      "mouth_boundary_query_points": 0,
+      "hand_witnesses": 2630,
+      "forearm_witnesses": 947,
+      "distal_axial_wall": 0.05500000000000002,
+      "cavity_margin_asset_units": 0.012,
+      "actual_fist_points_outside_cavity": 0,
+      "outer_method": "organic thumb/palm/rails/white cuff, locally tapered around actual forearm",
+      "nesting": "local circumscribed lower strips; full hand upper cavity; shared heights; later outer dome",
+      "raw_profile_used": false,
+      "voxel_used": false,
+      "mesh_boolean_used": false
+    },
+    "reference-glove-game": {
+      "angular_samples": 28,
+      "outer_rows": 25,
+      "inner_rows": 13,
+      "minimum_radial_wall": 0.022429325860355176,
+      "minimum_support_plane_wall": 0.017460536084114936,
+      "cuff_y": -0.230182812,
+      "cuff_center_blender_xy": [
+        -0.05262636340382226,
+        0.008293372039067689
+      ],
+      "cuff_boundary_tolerance": 1e-06,
+      "mouth_boundary_query_points": 0,
+      "hand_witnesses": 2630,
+      "forearm_witnesses": 947,
+      "distal_axial_wall": 0.05500000000000002,
+      "cavity_margin_asset_units": 0.012,
+      "actual_fist_points_outside_cavity": 0,
+      "outer_method": "organic thumb/palm/rails/white cuff, locally tapered around actual forearm",
+      "nesting": "local circumscribed lower strips; full hand upper cavity; shared heights; later outer dome",
+      "raw_profile_used": false,
+      "voxel_used": false,
+      "mesh_boolean_used": false
+    }
+  },
+  "asset_voxel_used": false,
+  "mesh_boolean_used": false,
+  "bind_wall_candidate": true,
+  "acceptance_issues": [],
+  "topology_budget_candidate": true,
+  "game_triangles_including_accents": 2448,
+  "game_shell_nonmanifold_edges": 0,
+  "high_triangles_including_accents": 18944,
+  "actual_export_reopened": true,
+  "image_maps": 0,
+  "material_families": 4,
+  "exported_material_names": [
+    "mat/reference-glass",
+    "mat/reference-glow",
+    "mat/reference-padding",
+    "mat/reference-shell"
+  ],
+  "exported_triangle_count": 2448,
+  "registered_game_bounds_gltf": [
+    [
+      -0.2239169478416443,
+      -0.23018281161785126,
+      -0.16602006554603577
+    ],
+    [
+      0.23739638924598694,
+      0.28120937943458557,
+      0.1636175662279129
+    ]
+  ],
+  "orientation_visually_verified": false,
+  "render_device": "Cycles CPU four threads",
+  "actual_posed_factory_fit_verified": false,
+  "credit": "Built with DINOv3",
+  "retained_raw_blend_bytes": 100996812,
+  "editable_blend_bytes": 412190
+}
