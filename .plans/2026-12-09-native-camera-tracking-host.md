@@ -20,6 +20,16 @@ Correction/verification: after genuine model preparation AND native camera play,
 
 Correction source checks:139/139 native/CV/calibration/Continue/profile/host cases and2/2 actual SDK Tracking adapter cases PASS. The live seven-suite working tree has234/235 PASS: the sole failure is an existing `applyAthlete` source-order regex after concurrent Preview-owner changes insert the paid-choice cleanup before account loading. That is outside this correction; preserve the owner's work and assertion for reconciliation rather than claim the entire gate is green. One bounded read-only QA found and reproduced failed-inference Retry reusing its completed `cvTask`; explicit Retry now clears that completed start and restarts the same service/video with the replacement adapter. Its actual-service regression passes. Visibility suspend/return now stays with the soft observer rather than calling the calibration-resetting camera attach/main gameplay frame; a real-function test retains an existing measured profile unchanged. JSDoc/import/component/diff gates PASS. No further QA chain or new runner.
 
+## Queued Parent clarification and cheap5eb fixture review (14:11)
+
+The requested actual-framing correction is already delivered in production `a242c117`, with test-only freshness-boundary correction `26c936bc`; no second product/QA pass or current-source build is needed. Parent's frozen2639 S1 publication/stage400 and real webcam/fidelity checks remain untouched. This follow-up only reconciles cheap source fixture drift against final published5eb.
+
+Observed: fresh full SDK run is22/55 PASS. `all routes use public single-panel geometry across palette, phone and XR` filters for obsolete height650 and finds0 panels. `live framing changes rebuild phone geometry and native XR entry always returns to wide` expects760, actual1560. Public5eb `onboardingGeometry` reports wide760×646 at(800,489), phone600×1048.3384615384616 at(800,489), nominal XR1560×1128 at(800,489), with published header/footer coordinates; the consumer uses this public layout. These are obsolete numerical expectations, not a demonstrated consumer override. Preserve exact published numerical checks and actual part-to-public-geometry parity, including phone/XR transitions; do not loosen to arbitrary bounds.
+
+`webcam displays actual status/frame and never fabricates readiness or progress` reaches native `drawCalibrationArt` then throws `Path2D is not defined`. Published5eb `scripts/validate-menu-kit-api.js:13–15` already defines the faithful Node call-boundary recorder `class { constructor(data) { this.data=data; } }`. Reuse that exact port locally around text inspection and restore the previous global. This does not simulate/render pixels or replace native art. No earlier correction of these ports was attempted.
+
+All30 held-Preview cases stop before host execution at published `createKit` reading missing `menu.app.scene.layers`. The current published constructor also requires the runtime World layer, camera layer composition and a real `pc.Layer` painter domain. This is fixture omission, not observed host/adapter behavior; do not grow a parallel renderer to make it pass. Minimal repro is the existing two-suite command. Verify cheap changes through full onboarding and retain exact held failures if no existing faithful complete fixture is available. Actual browser geometry, layer rendering and real-model behavior remain unknown here and Parent-owned.
+
 ## Delivered source
 
 - Root `prepareBodyTracking`, `getBodyTrackingSnapshot`, `cancelBodyTracking` reuse the graph, native camera, lifecycle queue and exact lease generation. Preparation attaches the feed directly rather than calling the calibration-identity reset helper. Next hands off to the existing `requestBodyCalibration`.
@@ -28,7 +38,7 @@ Correction source checks:139/139 native/CV/calibration/Continue/profile/host cas
 
 Only the existing Root calibration/video lifecycle, host setup routing, onboarding adapter, focused tests and this plan changed. No producer/vendor/pin/build/runner/theme/authored-selection changes. Foreign README, release fingerprint, release plans and build directories remain untouched.
 
-## Validation
+## Initial validation before the13:28 correction
 
 One bounded read-only QA reused child `adc17a12-de04-496e-8829-31d2002aa097`; registration was verified. It reproduced model ready + permission pending → Next → Back → obsolete permission settles starting a new camera/calibration. The native fix invalidates queued calibration requests even before a calibration state exists and checks that request generation before side effects and after awaits. A focused actual-function regression protects that sequence. No further QA chain.
 
@@ -39,6 +49,43 @@ Existing current-SDK check gaps remain explicit: the full older onboarding suite
 Initial source commit `43afb2b5a897bcdee846b936e52086f51bc83d55` is pushed on `menu-integration`. Parent reopened9rqwm for the soft-check correction above; correction delivery and custody release are recorded in its commit/Bead handoff. Parent's actual integration acceptance remains open.
 
 Live source acceptance is in owner session `06ce70bd-68e3-41db-86cf-8e88161b0dae`: retain the existing five `native-*` rows and add `host-camera-explicit-parallel`, `host-model-next-only`, `host-real-feed-progress`, `host-error-retry`, `host-cancel-handoff`, `host-preserve-native-gates`, `host-public-sdk-adapter`, and required `host-sdk-baseline-regressions`. The latter records the unresolved full-SDK check failures above rather than waiving them. Parent's built/installed/golden rows remain separate and open.
+
+## Final5eb fixture result and exact remaining names
+
+The cheap published-port/profile changes make all25 onboarding cases PASS, including the2 actual Tracking adapter cases. They change only this source fixture, not product/SDK/mockups. Exact numeric published geometry checks remain; the native Path2D call recorder is scoped/restored. Combined onboarding+held-Preview is25/55 PASS,30 FAIL. All30 remaining cases expect successful native kit construction followed by their original input/admission/cleanup checks; actual is the same constructor TypeError `Cannot read properties of undefined (reading 'layers')` at published `src/menu-kit/kit.js:265`, before any host behavior assertion. No complete reusable shared test fixture was found; no renderer simulator was added and no consumer defect was demonstrated at this boundary.
+
+Exact remaining `integration-preview-held-input.test.js` names:
+
+- stationary mouse starts fresh hold after initial loading → ready
+- stationary mouse starts fresh hold after ready → loading → ready
+- returning admin ready physical hold and release-click reach actual host action
+- actual removed screen cannot activate through old native hit cache
+- loading suppresses physical click and hold callbacks
+- unrelated refresh preserves native modal muting when logical disabled is unchanged
+- free baseline Flow reaches the actual host action through ready held input
+- actual free Boxing admission remains intact for native hold
+- actual paid Boxing admission remains intact for native hold
+- actual admin Boxing admission remains intact for native hold
+- returning restored guest hold admits cached Preview while unrequested session is calibrating
+- returning restored guest release-click admits cached Preview while unrequested session is calibrating
+- returning restored admin hold admits cached Preview while unrequested session is calibrating
+- returning restored admin release-click admits cached Preview while unrequested session is calibrating
+- native ready guest CTA still rejects requested calibration before startRun
+- native ready guest CTA still rejects countdown before startRun
+- native ready guest CTA still rejects playing before startRun
+- native ready guest CTA still rejects paused_manual before startRun
+- native ready guest CTA still rejects paused_tracking before startRun
+- native ready guest CTA still rejects menuStarting before startRun
+- native ready guest CTA still rejects pending action before startRun
+- native ready admin CTA still rejects requested calibration before startRun
+- native ready admin CTA still rejects countdown before startRun
+- native ready admin CTA still rejects playing before startRun
+- native ready admin CTA still rejects paused_manual before startRun
+- native ready admin CTA still rejects paused_tracking before startRun
+- native ready admin CTA still rejects menuStarting before startRun
+- native ready admin CTA still rejects pending action before startRun
+- restored returning guest still requires Premium for boxing/knees:true
+- restored returning guest still requires Premium for flow/knees:true
 
 ## Parent integration check
 

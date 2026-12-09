@@ -65,7 +65,12 @@ function paintedText(f, name = null) {
   const g = new Proxy({ measureText: s => ({ width: String(s).length * 6 }), fillText: s => output.push(String(s)),
     drawImage: image => images.push(image), createLinearGradient: () => gradient, createRadialGradient: () => gradient },
   { get: (target, key) => key in target ? target[key] : noop });
-  for (const p of name ? [f.find(name)] : f.items) p?.draw?.(g, p.w, p.h ?? p.w, p);
+  // Same Path2D call-boundary recorder as published5eb's menu-kit API check;
+  // this text/image recorder does not render or assert pixels.
+  const originalPath2D = globalThis.Path2D;
+  if (originalPath2D === undefined) globalThis.Path2D = class { constructor(data) { this.data = data; } };
+  try { for (const p of name ? [f.find(name)] : f.items) p?.draw?.(g, p.w, p.h ?? p.w, p); }
+  finally { if (originalPath2D === undefined) delete globalThis.Path2D; else globalThis.Path2D = originalPath2D; }
   return { text: output, images };
 }
 function enabled(f, name, expected) {
@@ -90,12 +95,15 @@ test('all routes use public single-panel geometry across palette, phone and XR',
       for (const route of ROUTES) {
         const f = fixture(route, { narrow, xr });
         try {
-          const geo = onboardingGeometry(f.menu), centre = [...f.items].filter(p => p.v2Centre && p.h === 650);
+          // Exact published5eb nominal geometry, not the obsolete650-high profile.
+          const expected = narrow && !xr ? [600, 1048.3384615384616, -126.16923076923081, 1115.1692307692308] :
+            xr ? [1560, 1128, -175, 1164] : [760, 646, 75, 914];
+          const geo = onboardingGeometry(f.menu), centre = [...f.items].filter(p => p.v2Centre && p.h === geo.panelH);
+          assert.deepEqual([geo.w, geo.panelH, geo.trackerY, geo.navY], expected, 'published nominal profile remains exact');
           assert.ok(centre.length, `${route} central shared panel`);
-          for (const p of centre) assert.deepEqual([p.x, p.y, p.w, p.h], [800, 523, geo.w, 650]);
-          assert.equal(geo.w, narrow && !xr ? 600 : 760);
-          assert.equal(f.find('ob-tracker').y, narrow && !xr ? -53 : 114);
-          assert.equal(f.find('ob-nav').y, narrow && !xr ? 958 : 915);
+          for (const p of centre) assert.deepEqual([p.x, p.y, p.w, p.h], [800, 489, expected[0], expected[1]]);
+          assert.equal(f.find('ob-tracker').y, expected[2]);
+          assert.equal(f.find('ob-nav').y, expected[3]);
           assert.equal([...f.items].some(p => /-tabs-bg$/.test(p.name)), false, 'single panel needs no switcher');
           assert.deepEqual([...f.items].filter(p => /^ob-step-/.test(p.name)).map(p => p.name),
             ['input', 'calibrate', 'birthday', 'handle', 'rights'].map(key => `ob-step-${key}`));
@@ -178,8 +186,9 @@ test('live framing changes rebuild phone geometry and native XR entry always ret
   const f=fixture('setup-vr',{narrow:true});t.after(()=>f.cleanup());
   assert.equal(f.find('ob-panel').w,600);
   f.menu.xr.active=true;f.screen.update({...f.view,xrActive:true});
-  assert.equal(f.find('ob-panel').w,760,'native XR entry must not retain the phone panel');
-  assert.equal(f.find('enter-vr').y,915,'native XR entry must also leave the phone footer position');
+  assert.equal(f.find('ob-panel').w,1560,'native XR entry uses the exact published nominal XR span, not the phone panel');
+  assert.equal(f.find('ob-panel').w,onboardingGeometry(f.menu).w,'adapter delegates actual XR geometry to the public layout');
+  assert.equal(f.find('enter-vr').y,1164,'native XR entry uses the published XR footer, not the phone footer');
   f.menu.xr.active=false;f.screen.update({...f.view,xrActive:false});
   assert.equal(f.find('ob-panel').w,600);
   globalThis.innerWidth=1600;f.screen.update(f.view);
