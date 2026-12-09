@@ -17,6 +17,11 @@ Required: AEROBEAT_E2E_BROWSER_WS (existing Playwright browser WS; no fallback).
   flow; finally delete every created actor, including after failure/signals.
   Requires existing local AWS profile aerobeat, AWS CLI and backend vendor SDKs.
   AEROBEAT_WORKOUT_VENDOR_ROOT optionally selects that existing vendor checkout.
+  Otherwise AEROBEAT_RUNTIME_PACKAGE can name its existing package.json: the
+  fixture uses that file's directory (package.json + src/index.js + installed
+  SDK dependencies). No SDK download. Fixed local profile is aerobeat; this
+  helper does not offer AWS_PROFILE selection for its AWS CLI calls. Export
+  AWS_PROFILE=aerobeat for the SDK provider chain to match that fixed profile.
   Current fixture creates six signed-in actors; only admin-on runs this journey.
 --owned-token-cleared: use AEROBEAT_WORKOUT_ACCOUNT_TOKEN already explicitly
   cleared as the owner's synthetic admin-on identity. No AWS/provisioning.
@@ -72,8 +77,13 @@ export async function runFeatureProof(args = process.argv.slice(2)) {
     let actorToken = token;
     if (createOwned) {
       const { createOwnedWorkoutFixtures } = await import('./workout-account-fixture.mjs');
-      fixtures = await createOwnedWorkoutFixtures({ parentGo: true,
-        ...(process.env.AEROBEAT_WORKOUT_VENDOR_ROOT ? { vendorRoot: path.resolve(process.env.AEROBEAT_WORKOUT_VENDOR_ROOT) } : {}) });
+      // Existing fixture resolves SDKs at vendorRoot/package.json and imports
+      // vendorRoot/src/index.js. Reuse an already configured runtime package;
+      // never install SDKs or introduce another provider/profile.
+      const vendorRoot = process.env.AEROBEAT_WORKOUT_VENDOR_ROOT
+        ? path.resolve(process.env.AEROBEAT_WORKOUT_VENDOR_ROOT)
+        : process.env.AEROBEAT_RUNTIME_PACKAGE ? path.dirname(path.resolve(process.env.AEROBEAT_RUNTIME_PACKAGE)) : null;
+      fixtures = await createOwnedWorkoutFixtures({ parentGo: true, ...(vendorRoot ? { vendorRoot } : {}) });
       console.log(`OWNED_FEATURE_FIXTURES_CREATED count=${fixtures.actors.length}`);
       actorToken = fixtures.actors.find(a => a.kind === 'admin-on')?.token;
     }

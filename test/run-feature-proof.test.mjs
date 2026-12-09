@@ -57,7 +57,7 @@ test('default and help are inert, even with missing provider/browser prerequisit
   for(const args of [[],['--help']]) {
     const f=setup(); try {
       const r=await run(f,args,{AEROBEAT_E2E_BROWSER_WS:'',AEROBEAT_WORKOUT_ACCOUNT_TOKEN:''});
-      assert.equal(r.code,0);assert.match(r.stdout,/Usage:/);assert.deepEqual(r.events,[]);
+      assert.equal(r.code,0);assert.match(r.stdout,/Usage:/);assert.match(r.stdout,/six signed-in actors/);assert.match(r.stdout,/Fixed local profile is aerobeat/);assert.match(r.stdout,/AEROBEAT_RUNTIME_PACKAGE/);assert.deepEqual(r.events,[]);
     } finally {f.clean();}
   }
 });
@@ -84,6 +84,19 @@ test('create-owned forwards URL/scenario/time flags to one existing driver and f
     for(const arg of [...base,'--feature-proof=mixed','--feature-proof-timeout-ms=500000','--daily-completion-timeout-ms=4000000','--journey=workout-entitlements','--workout-account=admin-on','--workout-account-cleared','--round5-mode=vr']) assert.ok(driver.args.includes(arg),arg);
     assert.equal(driver.args.some(a=>a==='--parent-go'),false);
   }finally{f.clean();}
+});
+
+test('existing runtime package directory is vendor fallback; explicit local vendor root takes precedence',async()=>{
+  for(const [extra,expected] of [
+    [{AEROBEAT_WORKOUT_VENDOR_ROOT:'',AEROBEAT_RUNTIME_PACKAGE:'/existing/runtime/package.json'},'/existing/runtime'],
+    [{AEROBEAT_WORKOUT_VENDOR_ROOT:'/existing/vendor',AEROBEAT_RUNTIME_PACKAGE:'/existing/runtime/package.json'},'/existing/vendor']
+  ]) {
+    const f=setup();try {
+      const r=await run(f,[...base,'--parent-go'],extra);assert.equal(r.code,0);
+      assert.equal(r.events[0].options.vendorRoot,expected);
+      assert.deepEqual(r.events.map(e=>e.type),['create','driver','cleanup']);
+    } finally {f.clean();}
+  }
 });
 
 test('cleared external token runs only requested admin without provisioning or deleting externally owned account',async()=>{
