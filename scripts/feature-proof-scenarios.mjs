@@ -15,6 +15,26 @@ export function featureProofConfig(readFlag, { account, mode, daily, width, retu
   return { scenarios, timeoutMs };
 }
 
+// Context-level (not page-only): includes requests from workers and survives
+// returning navigation. Observe before the first page exists; never call frame().
+export function observeFeatureMediaPipeRequests(context) {
+  const observation = { count: 0, requests: [], truncated: false };
+  context.on('request', request => {
+    let url;
+    try {
+      const parsed = new URL(request.url());
+      if (!['https:', 'http:'].includes(parsed.protocol)) return;
+      url = parsed.origin + parsed.pathname;
+    } catch { return; }
+    if (!/mediapipe|tasks-vision|vision[-_]bundle|vision_wasm|pose[-_]landmarker|odml\.pa\.googleapis\.com/iu.test(url)) return;
+    observation.count++;
+    if (observation.requests.length >= 100) { observation.truncated = true; return; }
+    url = url.replace(/\b[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{10,}\b/gu, '[redacted-token]').slice(0, 512);
+    observation.requests.push({ url, resourceType: request.resourceType() });
+  });
+  return observation;
+}
+
 // Read-only native surface observation, serialized into the existing page.
 // Labels come from the real row draw closure, not nonexistent part.label fields.
 // The ACTUAL row canvas (including the kit's locked crown) is captured separately;

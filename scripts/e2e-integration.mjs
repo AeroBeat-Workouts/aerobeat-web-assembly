@@ -82,7 +82,7 @@ import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-cap
 import { installRound5BootObserver, assessRound5Boot } from './round5-boot-observation.mjs';
 import { witnessedCameraContinue, witnessedBetweenResume, witnessedDisabledOptions } from './round5-checkpoint-witness.mjs';
 import { workoutAccountConfig } from './workout-account-fixture.mjs';
-import { featureProofConfig, readKneeLockFeature, readPreviewViewsFeature, installFeatureFailureSanitizer, installKneeFeatureInput, installModifierFeatureObservation, assessMirroredFeature, assessPlaybackFeature } from './feature-proof-scenarios.mjs';
+import { featureProofConfig, readKneeLockFeature, readPreviewViewsFeature, observeFeatureMediaPipeRequests, installFeatureFailureSanitizer, installKneeFeatureInput, installModifierFeatureObservation, assessMirroredFeature, assessPlaybackFeature } from './feature-proof-scenarios.mjs';
 import { installFeatureProofMedia } from './feature-proof-media.mjs';
 import { installVrLegibilityObserver, loadPublicVrThresholds, captureVrLegibility } from './vr-legibility-observation.mjs';
 
@@ -449,6 +449,7 @@ const expectedApiAnswer = (m) => /^Failed to load resource: the server responded
 /** One fresh browser context per journey. */
 async function openJourney(journey, { touch = false, xr = false, camera = false, captureViewport = viewport } = {}) {
   const context = await browser.newContext({ viewport: captureViewport, reducedMotion: 'reduce', ...(touch ? { hasTouch: true } : {}) });
+  const mediaPipeRequests = observeFeatureMediaPipeRequests(context); // Cold page AND worker requests, before newPage/navigation.
   if (vrSmoke) await context.route('**/*', async route => {
     // Guest smoke is read-only real network, never a mocked response or generation/write call.
     if (!['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())) { await route.abort('blockedbyclient'); return; }
@@ -588,7 +589,7 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
     if (observation) writeFileSync(path.join(outDir, `${state}.observation.json`), JSON.stringify({ ...observation, screenshot: `${state}.png`, build: buildInfo }, null, 2));
     captures.push({ state, buf });
   };
-  return { context, page, errors, authoringWorkers, dailyNetwork, dailyPending, sleep, ev, shot, legibility, j: journey };
+  return { context, page, errors, authoringWorkers, mediaPipeRequests, dailyNetwork, dailyPending, sleep, ev, shot, legibility, j: journey };
 }
 
 // Signed-in settings-theme/auth fixtures must have genuinely completed birthday, handle and
@@ -2462,6 +2463,8 @@ async function round5FirstVertical(J) {
       row.coverage = { fullDaily: false, crown: 'actual native locked-row canvas and XR video/stills; visual review pending', note: 'Genuine guest/free locked attempt, then normal Flow natural start/audio. No selected profile override.' };
     };
     const runPreviewViews = async row => {
+      row.mediaPipeRequests = J.mediaPipeRequests;
+      row.mediaPipeRequestScope = 'cold-context-through-native-XR-setup-returning-Workout-advancing-audio';
       row.returning = returningEvidence;
       if (workoutAccount.kind !== 'admin-on' || !returningEvidence?.sameRemoteActor || !returningEvidence?.sameRemoteXrMetrics) throw new Error('Preview views requires genuinely returning same admin/profile');
       await ev(() => { delete window.__previewViewsIdentity; });
@@ -2509,6 +2512,7 @@ async function round5FirstVertical(J) {
         || row.started.knees !== false || row.started.selectedVariant?.mode !== 'flow'
         || row.workoutRequests.some(r => r.musicalVariants || r.invalidSelector)) throw new Error('First returning view-choice Workout did not genuinely start ordinary Flow/audio with frozen correct recipe');
       await ev(label => window.__featureProofMedia.still(label), 'preview-views-first-flow-playing');
+      if (J.mediaPipeRequests.count !== 0) throw new Error(`VR requested MediaPipe before/through first advancing audio: ${JSON.stringify(J.mediaPipeRequests)}`);
       row.coverage = { fullDaily: false, note: 'Flow→Boxing→Flow are view-only native holds on the same Preview. First subsequent Workout start/audio, not full completion. Actual source fix may fail on old private014.' };
     };
     let baseline = null;
@@ -3605,7 +3609,7 @@ async function round5FirstVertical(J) {
     const { events: rayEvents, attempt: lastAttempt, betweenReadiness } = await ev(() => { const o = window.__round5RayObservation; o?.dispose(); return { events: o?.events ?? [], attempt: o?.attempt ?? null,
       betweenReadiness: (window.__round5BetweenReadiness ?? []).map(({ id, samples, last, truncated }) => ({ id, samples, last, truncated })) }; }).catch(() => ({ events: [], attempt: null, betweenReadiness: [] }));
     const cameraEvents = await ev(() => { const o = window.__round5CameraObservation; o?.dispose(); return [...(o?.events ?? []), ...(window.__round5ClickEvents ?? [])]; }).catch(() => []);
-    if (J.j !== 'quest2-legibility' && !vrSmoke) writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : accountOnly ? 'fixture-account-capture' : startupOnly ? 'startup-only' : 'first-vertical', cameraLaunch, cameraEvents, rayEvents, lastAttempt, betweenReadiness, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, inputAttempts, probes, popupChecks }, null, 2));
+    if (J.j !== 'quest2-legibility' && !vrSmoke) writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : accountOnly ? 'fixture-account-capture' : startupOnly ? 'startup-only' : 'first-vertical', cameraLaunch, cameraEvents, rayEvents, lastAttempt, betweenReadiness, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, mediaPipeRequests: J.mediaPipeRequests, physicalHeadset: false, graphicsCoverage: 'IWER does not emulate opaque XR multisample framebuffers; physical Quest deleted-framebuffer/MSAA errors remain unproved here', fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, inputAttempts, probes, popupChecks }, null, 2));
   }
 }
 

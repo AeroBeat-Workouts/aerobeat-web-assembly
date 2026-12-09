@@ -6,13 +6,75 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { EventEmitter } from 'node:events';
 import { createHands, HOLD_MS } from '../src/menu/hands.js';
-import { featureProofConfig, installFeatureFailureSanitizer, installKneeFeatureInput, readKneeLockFeature, readPreviewViewsFeature } from '../scripts/feature-proof-scenarios.mjs';
+import { featureProofConfig, installFeatureFailureSanitizer, installKneeFeatureInput, readKneeLockFeature, readPreviewViewsFeature, observeFeatureMediaPipeRequests } from '../scripts/feature-proof-scenarios.mjs';
 const source = readFileSync(new URL('../scripts/e2e-integration.mjs', import.meta.url), 'utf8');
 const configSource = source.slice(source.indexOf('function accountCaptureConfig('), source.indexOf('\nconst accountCapture ='));
 const config = vm.runInNewContext(`(${configSource})`);
 const flags = (tier = 'free', cleared = true) => (key) => ({ 'round5-account': tier, 'round5-account-cleared': cleared })[key];
 const selected = ['round5-account-capture'];
 const forbiddenEnv = new Proxy({}, { get() { throw new Error('must not read credentials'); } });
+
+function observedRequest(url, type = 'script') {
+  return { url: () => url, resourceType: () => type,
+    frame() { assert.fail('worker requests need not have a frame'); },
+    headers() { assert.fail('observer must not inspect credential headers'); } };
+}
+
+test('MediaPipe observer attaches to context requests, including frame-less worker requests and every asset signature', () => {
+  const context = new EventEmitter(), observation = observeFeatureMediaPipeRequests(context);
+  assert.equal(context.listenerCount('request'), 1);
+  assert.equal(observation.count, 0); assert.deepEqual(observation.requests, []); assert.equal(observation.truncated, false);
+  const paths = ['MediaPipe/pose.js', 'TASKS-VISION/vision.js', 'VISION-BUNDLE.js', 'vision_bundle.mjs',
+    'vision_wasm_internal.wasm', 'Pose-Landmarker.task', 'pose_landmarker_full.task'];
+  for (const path of paths) context.emit('request', observedRequest(`https://assets.example.invalid/${path}`, 'worker'));
+  context.emit('request', observedRequest('https://ODML.PA.GOOGLEAPIS.COM/v1/model', 'fetch'));
+  assert.equal(observation.count, 8); assert.equal(observation.requests.length, 8);
+  assert.deepEqual(observation.requests.map(r => r.resourceType), [...Array(7).fill('worker'), 'fetch']);
+  assert.equal(observation.truncated, false);
+});
+
+test('MediaPipe observer ignores unrelated traffic and matches only safe URL host/path, never query or hash', () => {
+  const context = new EventEmitter(), observation = observeFeatureMediaPipeRequests(context);
+  for (const url of ['https://api.example.invalid/v1/maps', 'https://assets.example.invalid/music.ogg',
+    'https://assets.example.invalid/chart?name=mediapipe', 'https://assets.example.invalid/plain#pose_landmarker',
+    'https://mediapipe:password@assets.example.invalid/plain', 'not a URL']) context.emit('request', observedRequest(url));
+  assert.equal(observation.count, 0); assert.deepEqual(observation.requests, []);
+});
+
+test('MediaPipe request evidence strips credentials/query/hash and redacts path JWTs without losing the asset', () => {
+  const context = new EventEmitter(), observation = observeFeatureMediaPipeRequests(context);
+  const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0LWFjdG9yIn0.abcdefghijklmnopqrstuv';
+  context.emit('request', observedRequest(`https://private-user:private-password@assets.example.invalid/mediapipe/${jwt}/vision_wasm.wasm?token=private-query#private-fragment`, 'fetch'));
+  assert.equal(observation.count, 1); assert.equal(observation.requests.length, 1);
+  const row = observation.requests[0];
+  assert.deepEqual(Object.keys(row).sort(), ['resourceType', 'url']); assert.equal(row.resourceType, 'fetch');
+  assert.match(row.url, /mediapipe/iu); assert.match(row.url, /vision_wasm\.wasm/u);
+  assert.doesNotMatch(row.url, /private-user|private-password|private-query|private-fragment|eyJhbGci|eyJzdWIi|abcdefghijklmnopqrstuv|[?#@]/u);
+});
+
+test('MediaPipe observation caps retained requests at100 but keeps exact count and truncation', () => {
+  const context = new EventEmitter(), observation = observeFeatureMediaPipeRequests(context);
+  for (let i = 0; i < 100; i++) context.emit('request', observedRequest(`https://assets.example.invalid/mediapipe/${i}.wasm`));
+  assert.equal(observation.count, 100); assert.equal(observation.requests.length, 100); assert.equal(observation.truncated, false);
+  for (let i = 100; i < 137; i++) context.emit('request', observedRequest(`https://assets.example.invalid/mediapipe/${i}.wasm`));
+  context.emit('request', observedRequest('https://assets.example.invalid/unrelated.js'));
+  assert.equal(observation.count, 137); assert.equal(observation.requests.length, 100); assert.equal(observation.truncated, true);
+  assert.match(observation.requests.at(-1).url, /\/99\.wasm$/u);
+});
+
+test('context MediaPipe observation starts immediately after newContext before page creation/navigation, and zero gate follows Preview audio', () => {
+  const start = source.indexOf('async function openJourney('), end = source.indexOf('const page = await context.newPage(', start);
+  const setup = source.slice(start, end);
+  assert.ok(start > 0 && end > start);
+  assert.match(setup, /const context = await browser\.newContext\([^\n]+\);\s*const mediaPipeRequests = observeFeatureMediaPipeRequests\(context\);/u);
+  assert.doesNotMatch(setup.slice(0, setup.indexOf('observeFeatureMediaPipeRequests(context)')), /\.goto\(|\.reload\(|\.newPage\(/u);
+  const viewsStart = source.indexOf('    const runPreviewViews = async row => {');
+  const viewsEnd = source.indexOf('    let baseline = null;', viewsStart);
+  const views = source.slice(viewsStart, viewsEnd);
+  assert.ok(views.indexOf('if (J.mediaPipeRequests.count !== 0)') > views.indexOf('row.audioAdvanced ='), 'zero assertion includes requests through actual audio progression');
+  const afterViews = source.slice(viewsEnd);
+  assert.doesNotMatch(afterViews, /mediaPipeRequests\.count\s*!==?\s*0/u, 'webcam diagnostics must not inherit a global zero-request gate');
+});
 
 test('default/guest journeys never inspect account token inputs', () => {
   for (const names of [['all'], ['round5-settings-version'], ['round5-first-vertical'], ['round5-camera']]) assert.equal(config(names, flags(), forbiddenEnv), null);
@@ -1252,7 +1314,7 @@ test('actual Preview CTA guard uses observable flags/text/reference identity, ne
   const guard = source.slice(start, end); assert.doesNotMatch(guard, /busy|calibration|\.ready|loading\s*===/u);
 });
 
-test('Preview driver source closure orders three native view choices before first Workout and keeps prefetch nonblocking (protocol doubles only)', async () => {
+for (const mediaPipeCount of [0, 1]) test(`Preview driver source closure keeps prefetch nonblocking with ${mediaPipeCount} MediaPipe requests at first audio (protocol doubles only)`, async () => {
   const start = source.indexOf('    const runPreviewViews = async row => {');
   const end = source.indexOf('    let baseline = null;', start);
   assert.ok(start > 0 && end > start);
@@ -1261,13 +1323,13 @@ test('Preview driver source closure orders three native view choices before firs
   let choice = 'flow';
   const playlistPart = [...x.round5.kit.items].find(p => p.key === 'preview-playlist');
   playlistPart.draw = g => g.fillText(`${choice === 'boxing' ? 'Boxing' : 'Flow'} · Daily`, 20, 26);
-  const requests = [], row = { media: [] };
+  const requests = [], row = { media: [] }, mediaPipeRequests = { count: 0, requests: [], truncated: false };
   h.window.__featureProofMedia = { still() {} };
   const ev = (fn, arg) => vm.runInNewContext(`(${fn.toString()})(arg)`, { window: h.window, arg,
     document: { createElement() { return h.scratch; } } });
   const context = {
     workoutAccount: { kind: 'admin-on' }, returningEvidence: { sameRemoteActor: true, sameRemoteXrMetrics: true },
-    ev, readPreviewViewsFeature, J: { dailyNetwork: { requests } }, served: { id: 'actual-daily' },
+    ev, readPreviewViewsFeature, mediaPipeRequests, J: { dailyNetwork: { requests }, mediaPipeRequests }, served: { id: 'actual-daily' },
     mediaDirectory: '/protocol-only', path: { join: (...p) => p.join('/') }, Buffer,
     writeFileSync(name, data) { writes.push({ name, size: data.length }); }, save() {}, page: {},
     async select(key) {
@@ -1286,17 +1348,26 @@ test('Preview driver source closure orders three native view choices before firs
     },
     activation: async p => ({ id: p.id, sameAttempt: true, consumed: true, input: 'ray' }),
     grips: async () => {}, until: async (_page, predicate, arg) => {
-      if (typeof arg === 'number') h.clock.positionSeconds = arg + .3;
+      if (typeof arg === 'number') {
+        h.clock.positionSeconds = arg + .3;
+        // Simulate a context worker request appearing only as audio advances.
+        mediaPipeRequests.count = mediaPipeCount;
+        if (mediaPipeCount) mediaPipeRequests.requests.push({ url: 'https://assets.example.invalid/mediapipe/pose.task', resourceType: 'worker' });
+      }
       return ev(predicate, arg);
     },
   };
-  await vm.runInNewContext(`(()=>{${source.slice(start, end)};return runPreviewViews;})()`, context)(row);
+  const running = vm.runInNewContext(`(()=>{${source.slice(start, end)};return runPreviewViews;})()`, context)(row);
+  if (mediaPipeCount) await assert.rejects(running, /MediaPipe/iu); else await running;
   assert.deepEqual(selected, ['preview-mode-flow', 'preview-mode-boxing', 'preview-mode-flow', 'preview-workout-cta']);
   assert.equal(row.choices.length, 3); assert.equal(row.views.length, 4); assert.equal(writes.length, 16);
   assert.equal(row.preWorkoutRequests.length, 3, 'prefetch is recorded, not refused as a busy gate');
-  assert.equal(row.audioAdvanced, true); assert.equal(row.started.session.state, 'playing');
-  assert.equal(row.started.sameKit, false, 'post-start teardown is not claimed as preserved Preview identity');
-  assert.equal(row.coverage.fullDaily, false);
+  assert.equal(row.audioAdvanced, true); assert.equal(h.session.state, 'playing'); assert.ok(h.clock.positionSeconds > 1.25);
+  if (!mediaPipeCount) {
+    assert.equal(row.started.session.state, 'playing');
+    assert.equal(row.started.sameKit, false, 'post-start teardown is not claimed as preserved Preview identity');
+    assert.equal(row.coverage.fullDaily, false);
+  }
 });
 
 test('serialized knee driver follows bound native trails, reads real judgements/render IDs and cleans its timer', () => {
