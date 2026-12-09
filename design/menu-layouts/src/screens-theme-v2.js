@@ -44,6 +44,7 @@ let shownParams = null;
 function build(ctx) {
   const { params } = ctx;
   homeV2State.panel = 'settings';
+  state.prefs.reactiveTheme ??= true; // host default ON (review-local preference store)
   // A fresh visit (new params) starts on params.selected or the current theme; refreshes keep
   // the selection unless it is no longer visible (admin switched off).
   const visible = () => visibleThemes();
@@ -59,11 +60,15 @@ function build(ctx) {
     themes: visible().map(t => ({ id: t.id, label: t.label, decodedCover: decoded(t.previewImage), description: t.description,
       focusY: t.focusY, fallbackColors: t.gradient, selected: t.id === themeV2State.selected, current: t.id === state.theme })),
     switchDisabled: false, switchLocked: !isPaid(),
+    // Reactive theme (kit 8da439f7): host-owned preference, default ON, stored in state.prefs.reactiveTheme.
+    reactive: { value: state.prefs.reactiveTheme, enabled: true },
   });
   const screen = mountScreen(ctx, createThemeScreen, { model: model(), actions: {
     selectTheme(id) { themeV2State.selected = id; screen.update(model()); },
     // The seam reskins every live part in place (kit setTheme); this screen keeps its handle and list position.
     switchTheme(id) { if (applyTheme(id, { refresh: false })) screen.update(model()); },
+    // Store first, then publish the stored truth (the presenter never flips optimistically).
+    setReactive(next) { state.prefs.reactiveTheme = Boolean(next); screen.update(model()); },
   } });
   const onImage = () => { if (screen.parts.some(it => it.alive && !it.removing)) screen.update(model()); else waiting.delete(onImage); };
   waiting.add(onImage);

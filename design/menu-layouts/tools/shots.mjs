@@ -476,6 +476,27 @@ SHOTS.push(
   ['home-v2-preview-mirror-speed-phone', 'home-v2-preview', previewParams, mirrorSpeedState,
     `window.__ml.previewV2State.narrowTab = 'modifiers'; window.__ml.nav.go('home-v2-preview', ${JSON.stringify(previewParams)});`, { width: 390, height: 844 }],
 );
+// Append-only Derrick Dec 9 09:31: a guest's Modifiers list paged to its end: Knee strikes, Mirror and Playback Speed all
+// locked under the crown, Knee strikes OFF.
+SHOTS.push(['home-v2-preview-modifiers-guest', 'home-v2-preview', previewParams, { ...previewState('vr', 'flow'), account: 'guest' }]);
+// Append-only Derrick 13:34: the top of a guest's Modifiers list: One-handed and Seated FREE (no crown) first, the Pro
+// rows locked after them.
+SHOTS.push(['home-v2-preview-modifiers-guest-top', 'home-v2-preview', previewParams, { ...previewState('vr', 'flow'), account: 'guest' }]);
+// Append-only Derrick Dec 9 11:13 + 11:34: the preshell body-tracking view (shared Calibration presenter, view 'tracking')
+// after camera permission: loading with real progress, loading with unknown size (spinning segment), ready with soft
+// framing info, and a failed load with Retry; flat (+VR) and phone. A test-only canvas camera stands in for a webcam
+// (tools/tracking-checks.mjs FAKE_CAMERA); the mock load is pinned with __mlTracking.holdTracking (fixture, not proof).
+const { FAKE_CAMERA } = await import('./tracking-checks.mjs');
+const trackingFixture = (state, progress = null) => `if (!window.__mlFakeCameraInstalled) { (0, eval)(${JSON.stringify(FAKE_CAMERA)}); window.__mlFakeCameraInstalled = true; }
+  window.__mlFakeCamera = true; window.__mlTracking.setTrackingInFrame(true); window.__mlTracking.holdTracking(${JSON.stringify(state)}, ${JSON.stringify(progress)});
+  window.__ml.nav.go('setup-tracking', {});`;
+// Tracking is a flat/webcam/mobile view (kit contract), so these are flat-only (explicit 1600x1000), no VR mirror.
+for (const [suffix, viewport] of [['', { width: 1600, height: 1000 }], ['-phone', { width: 390, height: 844 }]]) SHOTS.push(
+  [`home-v2-tracking-loading${suffix}`, 'setup-tracking', {}, { ...firstRunChoice, input: 'webcam' }, trackingFixture('loading', 0.62), viewport],
+  [`home-v2-tracking-indeterminate${suffix}`, 'setup-tracking', {}, { ...firstRunChoice, input: 'webcam' }, trackingFixture('loading', null), viewport],
+  [`home-v2-tracking-ready${suffix}`, 'setup-tracking', {}, { ...firstRunChoice, input: 'webcam' }, trackingFixture('ready'), viewport],
+  [`home-v2-tracking-error${suffix}`, 'setup-tracking', {}, { ...firstRunChoice, input: 'webcam' }, trackingFixture('error'), viewport],
+);
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !RETIRED.test(l) && (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
@@ -549,6 +570,7 @@ const SCROLL_PRESSES = {
   'home-v2-scroll-peek': [['v2-row-next-0', 2], ['v2-row-next-1', 1], ['v2-friends-down', 1]],
   'home-v2-preview-mirror-speed': [['preview-modifiers-down', 3]],
   'home-v2-preview-mirror-speed-phone': [['preview-modifiers-down', 3]],
+  'home-v2-preview-modifiers-guest': [['preview-modifiers-down', 3]],
 };
 // Presses after OPEN_PRESSES (a list inside a presenter-local tab, e.g. Avatar's Icon list).
 const LATE_SCROLL_PRESSES = { 'home-v2-avatar-icons': [['avatar-icons-down', 2]] };
@@ -930,15 +952,22 @@ for (const xr of [false, true]) {
     } else if (s[1] === 'home-v2-preview' && !liveNarrow) {
       const valid = await page.evaluate(([label, patch, from]) => {
         const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+        // A Modifiers list paged to its end (SCROLL_PRESSES) hides the first rows: its locked/greyed rule is read off
+        // the rows actually shown (Knee strikes, Mirror, Playback Speed), not the hidden Lane changes row.
+        // Derrick 13:34: One-handed/Seated (free) lead the list; lane90 is the first Pro row. A list paged to its end
+        // shows knees/mirror/speed instead: read the lock rule off the rows actually shown.
+        const paged = !live.some(i => i.key === 'preview-mod-lane90'), probeMod = paged ? 'preview-mod-knees' : 'preview-mod-lane90';
+        const freeRows = ['preview-mod-onehanded', 'preview-mod-seated'].filter(k => live.some(i => i.key === k));
+        if (freeRows.some(k => live.some(i => i.key === k && i.locked))) return false;
         const lane = live.find(i => i.key === 'preview-mod-lane90');
         // The song-editor state replaces the playlist list with the editor for song 0 (its Play/Skip pair).
         const right = label === 'home-v2-preview-song-editor' ? ['preview-song-editor', 'preview-song-play', 'preview-song-skip', 'preview-song-charts', 'preview-song-reset'] : ['preview-playlist', 'preview-workout-cta', 'preview-song-0'];
         return ['preview-modifiers', 'preview-workout', 'preview-mode-flow', ...right].every(key => live.some(i => i.key === key))
           && ml.homeV2State.panel === (from ?? 'search') && (!patch.prefs || (ml.state.prefs.mode === patch.prefs.mode && ml.previewModifiers().lane === patch.prefs.modifiers.lane))
-          && Boolean(lane?.greyed) === (patch.input === 'webcam')
+          && (paged || Boolean(lane?.greyed) === (patch.input === 'webcam'))
           // Free content (Derrick 08:06): the Workout CTA and Flow are never locked; non-Pro locks only Boxing/Mixed/modifiers.
           && !live.some(i => ['preview-workout-cta', 'preview-mode-flow', 'preview-difficulty'].includes(i.key) && i.locked)
-          && (patch.account === 'premium' ? !live.some(i => i.locked) : ['preview-mode-boxing', 'preview-mode-mixed', 'preview-theme', 'preview-mod-lane90'].every(k => live.some(i => i.key === k && i.locked)));
+          && (patch.account === 'premium' ? !live.some(i => i.locked) : ['preview-mode-boxing', 'preview-mode-mixed', 'preview-theme', probeMod, ...(paged ? ['preview-mod-mirror', 'preview-mod-speed'] : [])].every(k => live.some(i => i.key === k && i.locked)));
       }, [s[0], s[3], s[2].fromParams?.panel]);
       if (!valid) throw new Error(`Playlist preview capture contract mismatch: ${s[0]} ${mode}`);
     }

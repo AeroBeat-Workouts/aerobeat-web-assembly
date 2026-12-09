@@ -25,7 +25,7 @@ import { homeV2State, homeV2Activity, homeV2ActivityEvent, attachHomeV2, buildHo
 import { searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG, searchScrollBusy } from './screens-search-v2.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
 import { homeV2UtilityScreens } from './screens-home-v2-utilities.js';
-import { previewV2Screens, previewModifiers, previewV2State } from './screens-preview-v2.js';
+import { previewV2Screens, previewModifiers, previewV2State, previewShuffled } from './screens-preview-v2.js';
 import { themeV2Screens, themeV2State } from './screens-theme-v2.js';
 import { createV2Screens, createV2State, resetCreateV2, mixedDraftV2, ALLOW_BEATSAVER_MIX } from './screens-create-v2.js';
 import { recordingsV2Screens, recordingsV2State, resetRecordingsV2 } from './screens-recordings-v2.js';
@@ -35,6 +35,7 @@ import { applyTheme, bindThemeRefresh, themeRows } from './theme-seam.js';
 import { attachFitFraming, FRAME_MARGIN } from './framing-fit.js';
 import { syncTokens, CENTRE } from './tokens.js';
 import { savedCalibration, clearSavedCalibration, CALIBRATION_VR_COPY } from './mock-calibration.js';
+import { resetTracking } from './mock-tracking.js';
 Object.assign(screens, homeV2UtilityScreens, previewV2Screens, themeV2Screens, createV2Screens, recordingsV2Screens, avatarV2Screens, under13Screens);
 const homeV2Review = location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2';
 const nextReview = location.pathname.includes('/home-round5/') || new URLSearchParams(location.search).get('review') === 'next';
@@ -458,7 +459,7 @@ if (homeV2Review) registerDemoStates('*', () => Object.entries(NAV_OPTIONS).map(
 registerDemoStates('*', () => [{ name: 'onboarding-start', group: 'Onboarding', label: 'Start first-run setup',
   onSelect: () => {
     Object.assign(state, { input: null, calibrated: false, birthday: null, age: null, country: null });
-    clearSavedCalibration(); resetMultiplayerRegistration(); setAccount('guest'); state.chrome?.rebuild();
+    clearSavedCalibration(); resetTracking(); resetMultiplayerRegistration(); setAccount('guest'); state.chrome?.rebuild();
     nav.go('setup', {});
   } },
 { name: 'onboarding-return', group: 'Onboarding', label: 'Return as calibrated player',
@@ -532,7 +533,7 @@ window.__ml = {
   nav, kit, menu, state, discoveryState, feedbackState, discoveryPlaylists, nextHomeState, nextSocialState, nextOptionsState, nextFormState, screens: Object.keys(screens),
   demo, registerDemoStates, homeV2State, homeV2Activity, homeV2ActivityEvent, weeklyGoalState, NAV_OPTIONS, navMore,
   multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration,
-  searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG, previewModifiers, previewV2State,
+  searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG, previewModifiers, previewV2State, previewShuffled,
   /** True while a list/row scroll tween runs (e2e waits for it to land before the next click). */
   scrollBusy: () => searchScrollBusy() || sharedScrollBusy(),
   /** Demo → Selection: whether the mouse simulates webcam wrists (hold to select). */

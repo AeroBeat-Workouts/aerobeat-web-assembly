@@ -16,6 +16,7 @@ import { layoutFacts, panelViolations, resizeReflow, scrollLists, chevronsBeneat
 import { checkListArrows } from './list-arrows.mjs';
 import { CALIBRATION_CASES, installRingTextHook, runCalibrationCase } from './calibration-text.mjs';
 import { runSignChecks, START_RUN } from './sign-checks.mjs';
+import { runTrackingChecks, FAKE_CAMERA } from './tracking-checks.mjs';
 import { webcamHoldProbe, webcamHoldOk, bumpNote, repeatHoldProbe, repeatHoldOk, xrPressProbe, xrPressOk, xrNote, aimController } from './input-timing.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -61,6 +62,7 @@ page.on('pageerror', (e) => errors.push(e.message));
 if (homeV2Only) { await installLegibilityHooks(page); await installOverlapHooks(page); }
 page.on('console', (m) => { if (m.type() === 'error') errors.push(`${m.text()} @ ${m.location().url || '(unknown resource URL)'}`); });
 // Observe text and fill colours sent to the real canvas renderer, without injecting state.
+await page.addInitScript({ content: FAKE_CAMERA });
 await page.addInitScript(() => {
   window.__mlDrawnText = new WeakMap();
   window.__mlDrawnFills = new WeakMap();
@@ -166,8 +168,24 @@ async function demoSelection() {
 /** Clicks a part by name at the centre of its on-screen hit rectangle (as the runtime's hands.js sees it). */
 /** Optional suite hook that brings a control into view first (next-release tabbed/paged pages). */
 let revealHook = null;
+// A Preview modifier row (preview-mod-*) may sit below or above the visible Modifiers rows (Derrick 13:34 put the
+// accessibility rows first): page the list with its own native chevrons until the row is live, then click.
+async function revealModifier(name) {
+  if (!/^preview-mod-/.test(name)) return;
+  const live = () => page.evaluate(n => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === n);
+    return i ? { live: Boolean(!i.hidden && !i.disabled && i.target && window.__ml.menu.hands.targetsOnScreen()[i.id]), above: i.hidden && (i.y < ([...window.__ml.kit.items].find(j => j.alive && !j.removing && j.key === 'preview-modifiers')?.y ?? 0)) } : null; }, name);
+  for (let n = 0; n < 6; n++) {
+    const st = await live(); if (!st || st.live) return;
+    const dir = st.above ? 'up' : 'down';
+    if (!await page.evaluate(k => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k); return Boolean(i && !i.hidden && !i.disabled); }, `preview-modifiers-${dir}`)) return;
+    await settle();
+    await page.evaluate(k => window.__ml.select(k), `preview-modifiers-${dir}`);
+    await page.waitForTimeout(350); await settle();
+  }
+}
 async function click(name) {
   if (revealHook) { const hook = revealHook; revealHook = null; try { await hook(name); } finally { revealHook = hook; } }
+  else await revealModifier(name);
   await settle();
   if (await page.evaluate(n => window.__ml.demo?.actions.some(a => a.name === n), name)) {
     await demoAction(name); return true;
@@ -409,6 +427,20 @@ async function openNavSection(key) {
 /** As step(): Settings via the bottom nav, then expect `expect`. */
 async function stepSettings(expect) { await openNavSection('settings'); await settle(); const s = await screen(); ok(s === expect, `nav settings → ${expect}${s === expect ? '' : ` (got ${s})`}`); if (s === expect) await checkText(); }
 async function stepNav(key, expect) { await openNavSection(key); await settle(); const s = await screen(); ok(s === expect, `nav ${key} → ${expect}${s === expect ? '' : ` (got ${s})`}`); if (s === expect) await checkText(); }
+/** First run (Derrick Dec 9 11:13): Allow opens the body-tracking view (or the T-pose when the load is already
+ * ready); once ready, Next opens the T-pose. The load starts when Webcam is chosen (tools/tracking-checks.mjs). */
+async function allowToTpose(where) {
+  await click('ob-next'); await settle();
+  const s = await screen();
+  ok(s === 'setup-tracking' || (s === 'tpose' && await page.evaluate(() => window.__mlTracking.tracking.state === 'ready')),
+    `${where}: Allow opens the body-tracking view (or the T-pose when tracking is already ready): ${s}`);
+  if (s === 'setup-tracking') {
+    await page.waitForFunction(() => window.__mlTracking.tracking.state === 'ready', null, { timeout: 15000 }).catch(() => {});
+    await settle(); await click('ob-next');
+  }
+  await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 10000 }).catch(() => {});
+  ok(await screen() === 'tpose', `${where}: body tracking ready → Next opens the T-pose`);
+}
 /** Records whether Next is live while the framing step reports the upper body in view
  * (the existing 1.6s auto-advance can leave before a settled check would run). */
 const watchFramingNext = () => page.evaluate(() => {
@@ -932,19 +964,9 @@ await checkOnboardingShell('camera', false, 'camera permission');
 await step('mock-camera-blocked', 'setup-webcam');
 ok((await part('camera-preview'))?.text.includes('The camera is blocked'), 'permission blocked shows recovery guidance');
 await checkCeremonyForward('Try again', 'webcam permission blocked'); await step('ob-next', 'setup-webcam');
-await checkCeremonyForward('Allow', 'webcam permission'); await step('ob-next', 'setup-webcam');
-await checkOnboardingShell('camera', false, 'framing before the upper body is in view');
-ok(await page.evaluate(() => window.__ml.demo.actions.some(a => a.name === 'mock-upper-body-in-view')) && await part('torso-continue') === null, 'single upper-body framing replaces obsolete torso choice');
-await step('ob-back', 'setup');
-ok(await page.evaluate(() => window.__ml.state.input === 'webcam' && !window.__ml.state.calibrated), 'Back from framing returns to the choice without calibrating');
-await step('ob-next', 'setup-webcam');
-await step('ob-next', 'setup-webcam');
-await watchFramingNext();
+await checkCeremonyForward('Allow', 'webcam permission');
 await watchCalibrationLock();
-await click('mock-upper-body-in-view');
-await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 10000 }).catch(() => {});
-ok(await page.evaluate(() => window.__mlFramingNext === true), 'Next enables once the upper body is in view');
-ok(await screen() === 'tpose', 'body in view → T-pose starts on its own');
+await allowToTpose('first run');
 await checkText();
 await checkOnboardingShell('calibrate', false, 'calibration before lock');
 await checkCalibrationLock('first-run calibration');
@@ -1336,10 +1358,8 @@ if (!homeV2Only && !nextReleaseOnly && !betweenOnly && !testModeOnly && !guestRe
 console.log('Official / Community discovery (physical native targets)');
 if (discoveryOnly) {
   await step('setup-webcam', 'setup'); await step('ob-next', 'setup-webcam');
-  await step('ob-next', 'setup-webcam');
   await watchCalibrationLock();
-  await click('mock-upper-body-in-view');
-  await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 20000 });
+  await allowToTpose('focused discovery');
   await checkCalibrationLock('focused discovery calibration');
   await finishFirstRunOnboarding('home', 'focused discovery');
   ok(await screen() === 'home', 'focused discovery reaches Home through genuine setup/calibration/onboarding');
@@ -2174,14 +2194,25 @@ async function checkSelectionInputs() {
   await checkpoint();
 }
 await checkSelectionInputs();
+// Kit d36f8341: the selected card's flash is a brightness pulse painted into its flat card canvas (~0.4 s decay, no glass).
+// Sample each visible card canvas's actual pixels every frame (a background strip right of the text, away from
+// badge and copy) for 3500 ms, recording mean luminance.
 async function observeAchievementFlash() {
   await page.evaluate(() => {
     window.__mlAchievementSamples = [];
-    const end = performance.now() + 3500;
+    const end = performance.now() + 3500, probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const lum = i => {
+      const c = i.canvas; if (!c?.width) return null;
+      const sw = Math.max(1, Math.round(c.width * 0.04)), sh = Math.max(1, Math.round(c.height * 0.5));
+      const sx = Math.round(c.width * 0.94) - sw, sy = Math.round((c.height - sh) / 2);
+      probe.canvas.width = sw; probe.canvas.height = sh; probe.clearRect(0, 0, sw, sh); probe.drawImage(c, sx, sy, sw, sh, 0, 0, sw, sh);
+      const d = probe.getImageData(0, 0, sw, sh).data; let t = 0;
+      for (let k = 0; k < d.length; k += 4) t += 0.2126 * d[k] + 0.7152 * d[k + 1] + 0.0722 * d[k + 2];
+      return t / (d.length / 4);
+    };
     const sample = () => {
-      const cards = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.key?.startsWith('v2-achievement-') && i.glassMats.length);
-      if (cards.length) window.__mlAchievementSamples.push(cards.map(i => ({ key: i.key, flash: i.flash, show: i.show,
-        shader: i.glassMats.map(m => m.getParameter('uFlash')?.data) })));
+      const cards = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && /^v2-achievement-[^-]/.test(i.key ?? '') && i.key !== 'v2-achievements-panel');
+      if (cards.length) window.__mlAchievementSamples.push({ t: performance.now(), rows: cards.map(i => ({ key: i.key, show: i.show, lum: lum(i) })) });
       if (performance.now() < end) requestAnimationFrame(sample);
     };
     requestAnimationFrame(sample);
@@ -2189,9 +2220,17 @@ async function observeAchievementFlash() {
 }
 async function checkAchievementFlash(label) {
   const samples = await page.evaluate(() => window.__mlAchievementSamples || []);
-  const visiblePulse = samples.some(rows => rows.some(r => r.key === 'v2-achievement-first-steps' && r.show > 0 && r.flash > 0 && r.shader.some(n => n > 0))
-    && rows.filter(r => r.key !== 'v2-achievement-first-steps').every(r => r.flash === 0 && r.shader.every(n => n === 0)));
-  ok(visiblePulse, `${label}: selected achievement has an observed visible kit flash/uFlash impulse while other cards remain0`);
+  const SELECTED = 'v2-achievement-first-steps', THRESHOLD = 4; // mean luminance units (0–255)
+  const series = key => samples.map(s => s.rows.find(r => r.key === key)).filter(r => r && r.lum !== null && r.show > 0);
+  const settled = rows => rows.length ? rows[rows.length - 1].lum : null; // after the 0.4 s decay the card is at rest
+  const sel = series(SELECTED), selRest = settled(sel), selPeak = sel.length ? Math.max(...sel.map(r => r.lum)) : null;
+  const others = [...new Set(samples.flatMap(s => s.rows.map(r => r.key)))].filter(k => k !== SELECTED).map(key => {
+    const rows = series(key), rest = settled(rows);
+    return { key, rest, drift: rows.length ? Math.max(...rows.map(r => Math.abs(r.lum - rest))) : null };
+  });
+  const brightened = selRest !== null && selPeak - selRest > THRESHOLD;
+  const othersSteady = others.length > 0 && others.every(o => o.drift !== null && o.drift <= 1);
+  ok(brightened && othersSteady, `${label}: the selected achievement card's canvas visibly brightens during its pulse vs its settled state while other cards stay unchanged: ${JSON.stringify({ samples: samples.length, selected: { rest: selRest && +selRest.toFixed(1), peak: selPeak && +selPeak.toFixed(1) }, others: others.map(o => ({ ...o, rest: o.rest && +o.rest.toFixed(1), drift: o.drift && +o.drift.toFixed(2) })) })}`);
 }
 // Observe the existing kit's actual update frames around a native navigation.
 // Known Audio/Home contents identify panels without depending on kit grouping metadata.
@@ -2705,6 +2744,55 @@ async function checkFreeContent() {
     const expected = ['preview-mode-boxing', 'preview-mode-mixed', 'preview-theme', ...['lane90', 'lane360', 'obstacles', 'nobombs'].map(k => `preview-mod-${k}`)];
     const proRows = await page.evaluate(() => ['mirror', 'speed'].map(k => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === `preview-mod-${k}`)).map(i => i && Boolean(i.locked)));
     ok(proRows.every(l => l === true), `${account} Preview Mirror and Playback Speed are Pro-locked like the other modifiers: ${JSON.stringify(proRows)}`);
+    // Derrick 13:34: the accessibility modifiers come FIRST and are FREE; every other modifier is Pro-locked, in order.
+    {
+      const ORDER = ['onehanded', 'seated', 'lane90', 'lane360', 'obstacles', 'nobombs', 'knees', 'mirror', 'speed'];
+      const rows = await page.evaluate(ids => ids.map(id => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === `preview-mod-${id}`); return i && { id, y: i.y, locked: Boolean(i.locked) }; }), ORDER);
+      ok(rows.every(Boolean) && rows.every((r, i) => i === 0 || r.y > rows[i - 1].y)
+        && rows.every(r => r.locked === !['onehanded', 'seated'].includes(r.id)),
+        `${account} Modifiers order One-handed, Seated (free), then lane90, lane360, obstacles, nobombs, knees, mirror, speed (Pro-locked): ${JSON.stringify(rows.map(r => r && [r.id, r.locked]))}`);
+      // Integration (Dec 9): a locked Pro row shows its BASELINE. Obstacles is positive and baseline ON (locked ON with
+      // the crown); every other locked Pro row is OFF (knees off, speed 1×) even with a saved Pro value.
+      await page.evaluate(() => { Object.assign(window.__ml.state.prefs.modifiers, { knees: true, mirror: true, speed: 1.25, noBombs: true }); window.__ml.nav.refresh(); });
+      await checkpoint();
+      const baseline = await page.evaluate(() => ['obstacles', 'nobombs', 'knees', 'mirror', 'speed'].map(id => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === `preview-mod-${id}`);
+        return i && { id, locked: Boolean(i.locked), text: (window.__mlDrawnText.get(i.canvas) || []) }; }));
+      const t = id => baseline.find(b => b?.id === id)?.text ?? [];
+      ok(baseline.every(b => b?.locked) && t('obstacles').includes('Walls to duck and dodge') && t('knees').includes('Knee strikes off') && t('speed').includes('1×')
+        && t('mirror').includes('Swap the chart left and right'),
+        `${account} locked rows show the baseline: Obstacles ON, Knee strikes off, Speed 1× (saved Pro values not shown): ${JSON.stringify(baseline.map(b => b && [b.id, b.text.slice(1)]))}`);
+      // ...and a saved Pro Mirror never blocks the free One-handed (non-Pro plays Mirror off).
+      await change('preview-mod-onehanded');
+      ok(await page.evaluate(() => window.__ml.previewModifiers().oneHanded) === 'left', `${account} a saved Pro Mirror does not block the free One-handed`);
+      await change('preview-mod-onehanded'); await change('preview-mod-onehanded');
+      await page.evaluate(() => { Object.assign(window.__ml.state.prefs.modifiers, { knees: false, mirror: false, speed: 1, noBombs: false }); window.__ml.nav.refresh(); });
+      await checkpoint();
+      // The free accessibility rows work for guest/free: One-handed cycles Off → Left → Right → Off; Seated toggles.
+      const oh = [];
+      for (let n = 0; n < 3; n++) { await change('preview-mod-onehanded'); oh.push(await page.evaluate(() => window.__ml.previewModifiers().oneHanded)); }
+      await change('preview-mod-seated'); const seatOn = await page.evaluate(() => window.__ml.previewModifiers().seated);
+      await change('preview-mod-seated'); const seatOff = await page.evaluate(() => window.__ml.previewModifiers().seated);
+      ok(JSON.stringify(oh) === JSON.stringify(['left', 'right', null]) && seatOn === true && seatOff === false && !await part('premium-tip'),
+        `${account} One-handed (Off → Left → Right → Off) and Seated work without Pro: ${JSON.stringify({ oh, seatOn, seatOff })}`);
+      // Seated / One-handed never flip the paid Obstacles row (it stays locked ON, prefs untouched).
+      await change('preview-mod-seated'); await change('preview-mod-onehanded');
+      const obs = await part('preview-mod-obstacles'), stored = await page.evaluate(() => ({ m: window.__ml.previewModifiers().obstacles, o: window.__ml.state.prefs.options.obstaclesOff }));
+      ok(obs?.locked && obs.text.includes('Walls to duck and dodge') && stored.m === true && stored.o === false,
+        `${account} Seated + One-handed ON leave the locked Obstacles row ON: ${JSON.stringify({ text: obs?.text, stored })}`);
+      await change('preview-mod-seated'); await change('preview-mod-onehanded'); await change('preview-mod-onehanded');
+    }
+    // Derrick Dec 9 09:31: Knee strikes is OFF by default and Pro-only to toggle: guest/free see it locked OFF with the crown,
+    // and a native press changes nothing.
+    {
+      for (let n = 0; n < 4 && (await part('preview-mod-knees'))?.hidden && (await part('preview-modifiers-down'))?.interactive; n++) await change('preview-modifiers-down');
+      const k = await part('preview-mod-knees'), toggles = await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-knees'); return (window.__mlDrawnFills?.get(i?.canvas) || []).length; });
+      ok(k && !k.hidden && k.locked && k.text.includes('Knee strikes off') && await page.evaluate(() => window.__ml.state.prefs.modifiers.knees === false),
+        `${account} Knee strikes is locked OFF with the crown: ${JSON.stringify({ locked: k?.locked, text: k?.text, toggles })}`);
+      await click('preview-mod-knees'); await settle();
+      ok(await page.evaluate(() => window.__ml.state.prefs.modifiers.knees === false), `${account} a press on locked Knee strikes leaves it OFF`);
+      await page.evaluate(() => window.__ml.kit.hideTip()); await settle();
+      for (let n = 0; n < 4 && (await part('preview-modifiers-up'))?.interactive; n++) await change('preview-modifiers-up');
+    }
     ok(expected.every(k => locks.includes(k)) && locks.every(k => /^preview-(mode-(boxing|mixed)|mod-|theme$)/.test(k))
       && !locks.includes('preview-workout-cta') && !locks.includes('preview-mode-flow') && !locks.includes('preview-difficulty'),
       `${account} Preview locks only Boxing, Mixed, Use Theme (kept ON) and the modifier rows: ${JSON.stringify(locks)}`);
@@ -2716,8 +2804,9 @@ async function checkFreeContent() {
       `${account} cannot turn Use Theme off: the press shows the Premium tip and the playlist theme stays ON`);
     await page.evaluate(() => window.__ml.kit.hideTip()); await settle();
     await hoverTooltip('preview-theme', 'Premium can turn off playlist themes', 'preview-workout');
-    // Charts package item 1: difficulty is FREE for every account (no lock, the press changes it).
-    await page.evaluate(() => { window.__ml.state.prefs.options.difficulty = 'auto'; });
+    // Charts package item 1: difficulty is FREE for every account (no lock, the press changes it). Rebuild after the
+    // direct pref reset so the screen draws (and steps from) Auto, not a value left by an earlier check.
+    await page.evaluate(() => { window.__ml.state.prefs.options.difficulty = 'auto'; window.__ml.nav.refresh(); }); await checkpoint();
     await change('preview-difficulty');
     ok(await page.evaluate(() => window.__ml.state.prefs.options.difficulty === 1) && (await part('preview-difficulty'))?.text.includes('Easy') && !(await part('preview-difficulty'))?.locked,
       `${account} chooses a fixed difficulty for free (Auto → Easy, no lock)`);
@@ -2746,13 +2835,82 @@ const restWindow = prefix => page.evaluate(prefix => {
 // BeatSaver), Boxing's AeroBeat lock, per-song source badges, the per-song editor (Play/Skip, difficulty, Charts,
 // Use playlist settings), the unavailable/skipped count, greyed skipped rows, override markers, and per-athlete
 // per-playlist persistence in the mock store. Every change is a native press.
+// Derrick Dec 9 10:17: Preview Shuffle + the readiness rule. Shuffle randomizes this Preview's order only (reopening
+// restores the default); order and per-song overrides carry into gameplay. Changing mode, difficulty, modifiers, theme,
+// overrides or shuffling NEVER puts Preview into a loading state: the Workout CTA stays enabled and drawn "Workout" on
+// every rendered frame, no busy/loading copy appears, and no control is disabled by a pending state.
+async function checkPreviewShuffleReady() {
+  const order = () => page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && /^preview-song-\d+$/.test(i.key))
+    .sort((a, b) => a.y - b.y).map(i => i.key.replace('preview-song-', '')));
+  const readyWhile = async (label, act) => {
+    await settle();
+    await page.evaluate(() => {
+      const probe = window.__mlReadyProbe = { frames: 0, bad: [], done: false };
+      const tick = () => {
+        if (probe.done) return;
+        const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing);
+        const cta = live.find(i => i.key === 'preview-workout-cta'), text = cta && (window.__mlDrawnText.get(cta.canvas) || []);
+        const loading = live.filter(i => !i.hidden && /^preview-/.test(i.key ?? '')).flatMap(i => window.__mlDrawnText.get(i.canvas) || []).filter(t => /loading|preparing|getting ready/i.test(t));
+        probe.frames++;
+        // The kit's per-song editor replaces the Playlist panel (Workout CTA included) while it is open: then its own
+        // controls must stay enabled (a busy/loading Preview disables them); otherwise the CTA must be live "Workout".
+        const editor = live.some(i => i.key === 'preview-song-editor' && !i.hidden);
+        const editorBusy = editor && live.filter(i => /^preview-song-(skip|difficulty|charts|reset)$/.test(i.key) && !i.hidden).some(i => i.disabled);
+        if (editor ? editorBusy || loading.length : (!cta || cta.disabled || !text?.includes('Workout') || loading.length)) probe.bad.push({ editor, cta: Boolean(cta), disabled: cta?.disabled, text, loading });
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await act(); await settle();
+    const r = await page.evaluate(() => { const p = window.__mlReadyProbe; p.done = true; return { frames: p.frames, bad: p.bad.slice(0, 3) }; });
+    ok(r.frames > 3 && r.bad.length === 0 && (await part('preview-workout-cta'))?.interactive,
+      `Preview stays ready (Workout enabled, no loading) on every frame while ${label}: ${JSON.stringify(r)}`);
+  };
+  await page.evaluate(() => { const ml = window.__ml; Object.assign(ml.state.prefs, { mode: 'flow', charts: 'auto' }); ml.state.prefs.options.difficulty = 'auto'; ml.state.songOverrides = {};
+    ml.state.prefs.modifiers = { lane: 'off', obstacles: true, noBombs: false, oneHanded: false, seated: false, knees: false, mirror: false, speed: 1 };
+    ml.nav.go('home-v2-preview', { ...ml.nav.params }); }); // a new opening: default order
+  await checkpoint();
+  const base = await order();
+  const shuffledFact = () => page.evaluate(() => window.__ml.previewShuffled?.());
+  ok(base.length > 1 && base.join() === base.map((_, i) => String(i)).join() && await shuffledFact() === false, `Preview opens in the playlist's default order, shuffled:false: ${JSON.stringify(base)}`);
+  ok((await part('preview-shuffle'))?.interactive, 'Shuffle control is live (kit glyph, host callback)');
+  await readyWhile('shuffling', () => change('preview-shuffle'));
+  const shuffled = await order();
+  ok(shuffled.join() !== base.join() && [...shuffled].sort().join() === [...base].sort().join() && await shuffledFact() === true, `Shuffle reorders the same songs and sets shuffled:true: ${JSON.stringify(shuffled)}`);
+  await readyWhile('changing mode', () => change('preview-mode-mixed'));
+  await readyWhile('changing difficulty', () => change('preview-difficulty'));
+  await readyWhile('changing a modifier', () => change('preview-mod-obstacles'));
+  await readyWhile('changing the theme', () => change('preview-theme'));
+  ok(JSON.stringify(await order()) === JSON.stringify(shuffled), 'settings changes keep the shuffled order (no reload)');
+  await change('preview-mode-flow'); await change('preview-mod-obstacles'); await change('preview-theme');
+  await page.evaluate(() => { window.__ml.state.prefs.options.difficulty = 'auto'; }); // undo the difficulty press (shared prefs)
+  // A per-song override (skip the song now first) through the song editor, while shuffled.
+  const first = `preview-song-${shuffled[0]}`;
+  await readyWhile('skipping a song', async () => { await change(first); await change('preview-song-skip'); await change('preview-song-close'); });
+  ok(JSON.stringify(await order()) === JSON.stringify(shuffled), 'a per-song override keeps the shuffled order');
+  // Gameplay plays the shuffled order, skipping the skipped song.
+  const expect = shuffled.filter(i => i !== shuffled[0]); // the shuffled order minus the skipped first song
+  await step('preview-workout-cta', 'play');
+  const played = await page.evaluate(() => window.__mlRun.playlist.songs.map(s => s.title));
+  const titles = await page.evaluate(([id, idx]) => { const p = window.__ml.SEARCH_CATALOG.find(p => p.id === id); return idx.map(i => p?.songs[Number(i)]?.title); }, [playlistId(), expect]);
+  ok(played.length === titles.length && played.every((t, i) => t === titles[i]), `Workout plays the shuffled order without the skipped song: ${JSON.stringify({ played, expected: titles })}`);
+  await step('hud-pause', 'pause'); await step('pause-exit', 'confirm'); await step('confirm-yes', 'results');
+  await backToHome();
+  // Reopening Preview restores the default order (overrides persist; the skip stays).
+  await page.evaluate(id => window.__ml.nav.go('home-v2-preview', { id, from: 'home-v2', fromParams: { panel: 'search' } }), playlistId()); await checkpoint();
+  ok((await order()).join() === base.join() && await shuffledFact() === false, `reopening Preview restores the default order and shuffled:false: ${JSON.stringify(await order())}`);
+  await page.evaluate(() => { window.__ml.state.songOverrides = {}; window.__ml.nav.refresh(); }); await checkpoint();
+}
+let previewPlaylistId = null;
+const playlistId = () => previewPlaylistId;
 async function checkPreviewCharts() {
   const overrides = () => page.evaluate(() => structuredClone(window.__ml.state.songOverrides ?? {}));
   const playlistId = await page.evaluate(() => window.__ml.nav.params.id), athlete = await page.evaluate(() => window.__ml.state.handle);
   // Every song row part (rows scrolled out of view included: they keep their drawn text and grey state).
   const songRows = () => page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && /^preview-song-\d+$/.test(i.key))
     .map(i => ({ key: i.key, hidden: Boolean(i.hidden), text: window.__mlDrawnText.get(i.canvas) || [], greyed: Boolean(i.greyed), baseFade: i.baseFade ?? 1 })));
-  const header = async () => ((await part('preview-playlist'))?.text ?? []).find(t => / songs unavailable \/ skipped$/.test(t));
+  // Kit 5eb7c53 draws the playlist title/summary/count on its own preview-playlist-header plate (not the panel).
+  const header = async () => ((await part('preview-playlist-header'))?.text ?? []).find(t => / songs unavailable \/ skipped$/.test(t));
   await page.evaluate(() => { const ml = window.__ml; ml.state.prefs.mode = 'flow'; ml.state.prefs.charts = 'auto'; ml.state.prefs.options.difficulty = 'auto'; ml.state.songOverrides = {}; ml.nav.refresh(); });
   await checkpoint();
   const charts = await part('preview-charts');
@@ -2825,14 +2983,14 @@ async function checkPreviewV2() {
   const navParams = await page.evaluate(() => structuredClone(window.__ml.nav.params));
   ok(navParams.id === chosen && navParams.from === 'home-v2' && navParams.fromParams?.panel === 'search', `Search Select opens home-v2-preview for the selected playlist with Search as its origin: ${JSON.stringify(navParams)}`);
   ok(!!await part('preview-modifiers') && !!await part('preview-workout') && !!await part('preview-playlist'), 'Playlist preview draws Modifiers, Workout and playlist panels');
-  ok((await prefs()).modifiers.knees === true && await page.evaluate(() => window.__ml.state.prefs.modifiers.knees === true), 'Knee strikes defaults ON (state.prefs.modifiers.knees)');
+  ok((await prefs()).modifiers.knees === false && await page.evaluate(() => window.__ml.state.prefs.modifiers.knees === false), 'Knee strikes defaults OFF for everyone (Derrick Dec 9 09:31; state.prefs.modifiers.knees)');
   ok(!!await part('v2-header-bg') && !!await part('v2-nav-bg') && await part('v2-stats') === null && await part('v2-community') === null, 'Playlist preview keeps the shared bars without Home side panels');
   const searchNav = await surface('v2-nav-search'), homeNav = await surface('v2-nav-home');
   ok((await v2()).panel === 'search' && searchNav?.ink.some(r => r.text === 'Search' && r.color !== homeNav?.ink.find(t => t.text === 'Home')?.color), 'footer keeps the Search highlight it came from');
-  ok((await part('preview-playlist'))?.text.some(t => t.includes('Harbour Sprint')), 'right panel shows the Search catalogue playlist');
+  ok((await part('preview-playlist-header'))?.text.some(t => t.includes('Harbour Sprint')), 'right panel shows the Search catalogue playlist');
   for (const [mode, label] of [['boxing', 'Boxing'], ['mixed', 'Mixed'], ['flow', 'Flow']]) {
     await change(`preview-mode-${mode}`);
-    const sub = (await part('preview-playlist'))?.text.find(t => /^\w+ · \d+ min · \d+ songs?$/.test(t));
+    const sub = (await part('preview-playlist-header'))?.text.find(t => /^\w+ · \d+ min · \d+ songs?$/.test(t));
     ok((await prefs()).mode === mode && sub?.startsWith(`${label} · `), `native ${label} mode selects prefs.mode and the length line under Workout reads ${sub}`);
   }
   ok((await part('preview-mode-detail'))?.text.some(t => t.includes('smooth arcs')) && (await part('preview-workout-cta'))?.text.includes('Workout'), 'Workout CTA and mode description are drawn');
@@ -2868,7 +3026,7 @@ async function checkPreviewV2() {
   ok(!(await prefs()).modifiers.obstacles && (await prefs()).options.obstaclesOff && (await part('preview-mod-obstacles'))?.text.includes('Obstacles off'), 'Obstacles toggles off (Obstacles off), synced to prefs.options');
   await change('preview-mod-obstacles');
   ok((await prefs()).modifiers.obstacles && !(await prefs()).options.obstaclesOff, 'Obstacles toggles back on');
-  // Four visible Modifiers rows (VR legibility): One-handed and Seated are on the second page.
+  // Accessibility rows first (Derrick 13:34): One-handed and Seated lead the list; the others page in behind them.
   for (const [key, field] of [['nobombs', 'noBombs'], ['onehanded', 'oneHanded'], ['seated', 'seated']]) {
     // Page down whenever the row is below the visible rows (how many fit depends on the live band).
     if (!(await part(`preview-mod-${key}`))?.interactive && (await part('preview-modifiers-down'))?.interactive) {
@@ -2877,14 +3035,25 @@ async function checkPreviewV2() {
       await page.waitForFunction(k => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k);
         return i && !i.hidden && !i.disabled && window.__ml.menu.hands.targetsOnScreen()[i.id]; }, `preview-mod-${key}`, { timeout: 5000 }).catch(() => {});
     }
+    if (field === 'oneHanded') {
+      // C4 Dec 9 (the game's control): One-handed cycles Left → Right → Off, its detail showing the chosen hand, else
+      // "Choose Left, Right or both hands"; prefs.options.oneHanded carries the hand.
+      const seen = [];
+      const read = async () => ({ v: (await prefs()).modifiers.oneHanded, o: (await prefs()).options.oneHanded, d: ((await part('preview-mod-onehanded'))?.text ?? [])[1] });
+      seen.push(await read());
+      for (let n = 0; n < 3; n++) { await change('preview-mod-onehanded'); seen.push(await read()); }
+      ok(JSON.stringify(seen.map(s => [s.v, s.d])) === JSON.stringify([[null, 'Choose Left, Right or both hands'], ['left', 'Left hand'], ['right', 'Right hand'], [null, 'Choose Left, Right or both hands']])
+        && seen.every(s => (s.o ?? null) === s.v), `One-handed cycles Left → Right → Off with the game's detail text: ${JSON.stringify(seen)}`);
+      continue;
+    }
     await change(`preview-mod-${key}`);
     const on = await prefs();
     await change(`preview-mod-${key}`);
     const off = await prefs();
     ok(on.modifiers[field] === true && off.modifiers[field] === false && (field === 'noBombs' || (on.options[field] === true && off.options[field] === false)), `${field} toggles on and off natively`);
   }
-  if ((await part('preview-modifiers-up'))?.interactive) await change('preview-modifiers-up');
-  await page.waitForFunction(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-lane90'); return i && !i.hidden && !i.disabled; }, null, { timeout: 5000 }).catch(() => {});
+  for (let n = 0; n < 4 && (await part('preview-modifiers-up'))?.interactive; n++) await change('preview-modifiers-up');
+  await page.waitForFunction(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-onehanded'); return i && !i.hidden && !i.disabled; }, null, { timeout: 5000 }).catch(() => {});
   const groups = await page.evaluate(() => {
     const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled);
     return [
@@ -2894,7 +3063,8 @@ async function checkPreviewV2() {
     ];
   });
   for (const [panel, content] of groups) await checkInnerPadding(panel, content);
-  // Knee strikes (C4 15:23): seventh Modifiers row, reached by the clipped list's own chevron.
+  // Knee strikes (C4 15:23): the seventh Modifiers row (after the two accessibility rows and the five other Pro rows),
+  // reached by the clipped list's own chevron.
   const modViewport = await restWindow('preview-mod-');
   const modScroll = Boolean(await part('preview-modifiers-down'));
   if (modScroll) {
@@ -2903,25 +3073,26 @@ async function checkPreviewV2() {
     await smoothChange('preview-modifiers-down', ['preview-mod-'], 'preview-mod-knees', 'y', 1, modViewport);
   } else ok((await part('preview-mod-knees'))?.interactive && !await part('preview-modifiers-up'), 'all seven Modifiers rows fit the band (Knee strikes live, no chevrons)');
   const knees = await part('preview-mod-knees');
-  ok(knees && !knees.hidden && knees.interactive && knees.text.includes('Knee strikes') && knees.text.includes('Knee strikes in every song'),
-    `Modifiers scrolls to a native Knee strikes row, drawn ON: ${JSON.stringify(knees?.text)}`);
+  ok(knees && !knees.hidden && knees.interactive && !knees.locked && knees.text.includes('Knee strikes') && knees.text.includes('Knee strikes off'),
+    `Modifiers scrolls to a native Knee strikes row, drawn OFF by default and unlocked for Pro: ${JSON.stringify(knees?.text)}`);
   await checkInnerPadding('preview-modifiers', await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled && /^preview-(mod-|modifiers-(up|down)$)/.test(i.key)).map(i => i.key)));
-  ok((await prefs()).mode === 'mixed' && (await prefs()).modifiers.knees === true, 'Knee strikes stays ON with Mixed selected');
+  ok((await prefs()).mode === 'mixed' && (await prefs()).modifiers.knees === false, 'Knee strikes stays OFF with Mixed selected (no auto change)');
   await change('preview-mod-knees');
-  ok((await prefs()).modifiers.knees === false && (await part('preview-mod-knees'))?.text.includes('Knee strikes off'), 'native press turns Knee strikes OFF');
+  ok((await prefs()).modifiers.knees === true && (await part('preview-mod-knees'))?.text.includes('Knee strikes in every song'), 'Pro: native press turns Knee strikes ON');
   for (const mode of ['boxing', 'mixed']) await change(`preview-mode-${mode}`);
-  ok((await prefs()).modifiers.knees === false, 'selecting Boxing then Mixed leaves Knee strikes OFF (no auto change)');
+  ok((await prefs()).modifiers.knees === true, 'selecting Boxing then Mixed leaves Knee strikes ON (no auto change)');
   await change('preview-mod-knees');
-  ok((await prefs()).modifiers.knees === true && (await part('preview-mod-knees'))?.text.includes('Knee strikes in every song'), 'second native press turns Knee strikes back ON');
+  ok((await prefs()).modifiers.knees === false && (await part('preview-mod-knees'))?.text.includes('Knee strikes off'), 'Pro: second native press turns Knee strikes back OFF');
+  await change('preview-mod-knees'); // ON again for the Mixed / lane-change availability checks below
   await change('preview-mode-flow'); await change('preview-mode-mixed');
   const kneesMixed = await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-knees'); return i && { greyed: Boolean(i.greyed), fade: i.fade, disabled: Boolean(i.disabled) }; });
   ok((await prefs()).modifiers.knees === true && kneesMixed && !kneesMixed.greyed && !kneesMixed.disabled && kneesMixed.fade === 1, `Mixed never greys or disables Knee strikes: ${JSON.stringify(kneesMixed)}`);
-  if (modScroll) await change('preview-modifiers-up');
-  ok(await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-lane90'); return i && !i.hidden && !i.disabled; }), 'Modifiers Up restores the first rows');
+  if (modScroll) for (let n = 0; n < 4 && (await part('preview-modifiers-up'))?.interactive; n++) await change('preview-modifiers-up');
+  ok(await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-onehanded'); return i && !i.hidden && !i.disabled; }), 'Modifiers Up restores the first rows (One-handed)');
   await change('preview-mod-lane90');
-  if (modScroll) await change('preview-modifiers-down');
-  ok((await prefs()).modifiers.lane === '90' && (await prefs()).modifiers.knees === true && (await part('preview-mod-knees'))?.interactive, 'Knee strikes stays ON and available alongside lane changes');
-  if (modScroll) await change('preview-modifiers-up');
+  ok((await prefs()).modifiers.lane === '90' && (await prefs()).modifiers.knees === true, 'Knee strikes stays ON alongside lane changes');
+  await revealModifier('preview-mod-knees');
+  ok((await part('preview-mod-knees'))?.interactive, 'Knee strikes stays available alongside lane changes');
   await change('preview-mod-lane90');
   ok((await prefs()).modifiers.lane === 'off', 'lane change restored to off after the Knee strikes checks');
   // Derrick Dec 9 08:55: Mirror and Playback Speed are Preview MODIFIERS, the same native row component (preview-mod-*),
@@ -2939,9 +3110,17 @@ async function checkPreviewV2() {
     ok((await prefs()).modifiers.mirror === true && await page.evaluate(() => window.__ml.state.prefs.modifiers.mirror === true), 'native press turns Mirror ON (per-athlete prefs.modifiers)');
     // Mirror and One-handed cannot combine (no automatic switching).
     await reach('preview-mod-onehanded'); await change('preview-mod-onehanded');
-    ok((await prefs()).modifiers.oneHanded === false && (await part('preview-mod-onehanded'))?.text.includes('Turn Mirror off first'), 'with Mirror on, One-handed stays off and says to turn Mirror off first');
+    ok((await prefs()).modifiers.oneHanded === null && (await part('preview-mod-onehanded'))?.text.includes('Turn Mirror off first'), 'with Mirror on, One-handed stays off and says to turn Mirror off first');
     await reach('preview-mod-mirror'); await change('preview-mod-mirror');
     ok((await prefs()).modifiers.mirror === false, 'second press turns Mirror OFF');
+    // ...and the other way round: with One-handed on, Mirror is rejected (the game's rule; no auto-clear of One-handed).
+    await reach('preview-mod-onehanded'); await change('preview-mod-onehanded');
+    await reach('preview-mod-mirror'); await change('preview-mod-mirror');
+    ok((await prefs()).modifiers.oneHanded === 'left' && (await prefs()).modifiers.mirror === false && (await part('preview-mod-mirror'))?.text.includes('Turn One-handed off first'),
+      'with One-handed on (Left), Mirror stays off and says to turn One-handed off first (One-handed is not cleared)');
+    // Back to Off: Left → Right → Off.
+    await reach('preview-mod-onehanded'); await change('preview-mod-onehanded'); await change('preview-mod-onehanded');
+    ok((await prefs()).modifiers.oneHanded === null, 'One-handed returns to Off after Right');
     const speeds = [];
     for (let n = 0; n < 3; n++) { await reach('preview-mod-speed'); await change('preview-mod-speed'); speeds.push([(await prefs()).modifiers.speed, ((await part('preview-mod-speed'))?.text ?? []).find(t => /×/.test(t))]); }
     ok(JSON.stringify(speeds.map(s => s[0])) === JSON.stringify([1.25, 0.75, 1]) && speeds.every(([v, t]) => t?.startsWith(`${v}×`)),
@@ -2956,6 +3135,9 @@ async function checkPreviewV2() {
   await change('preview-songs-up');
   }
   await checkPreviewCharts();
+  previewPlaylistId = await page.evaluate(() => window.__ml.nav.params.id);
+  await checkPreviewShuffleReady();
+  await page.evaluate(id => window.__ml.nav.go('home-v2-preview', { id, from: 'home-v2', fromParams: { panel: 'search' } }), previewPlaylistId); await checkpoint();
   // Webcam: lane rows stay hoverable but greyed, and presses do nothing.
   await page.evaluate(() => { window.__ml.state.input = 'webcam'; window.__ml.nav.refresh(); });
   await checkpoint();
@@ -3031,6 +3213,33 @@ async function checkThemeSelector() {
   });
   for (const [panel, content] of groups) await checkInnerPadding(panel, content);
   ok((await liveText()).match(/\b(?:border|bevel|aurora|droplets)\b/i) === null, 'non-admin Theme shows no border picker or admin variants');
+  // Reactive theme (kit 8da439f7): a host preference, default ON, stored in state.prefs.reactiveTheme. The native
+  // toggle publishes only the stored value (no optimistic flip) and the choice persists across leaving the page.
+  {
+    // The kit switch strokes a palette.mutedText track outline only when OFF (kit.js toggle); ON draws none. Stroke
+    // logs accumulate per canvas, so read only the strokes of the latest redraw (after the label text was drawn last).
+    const reactive = () => page.evaluate(() => {
+      const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === 'theme-reactive');
+      const muted = String(window.__ml.palette.mutedText).replace(/\s/g, '').toLowerCase();
+      const strokes = window.__mlDrawnStrokes.get(i?.canvas) || [], text = window.__mlDrawnText.get(i?.canvas) || [];
+      // Each redraw strokes: OFF → [muted outline, knob ink]; ON → [knob ink]. Inspect the final two strokes only.
+      const last = strokes.slice(-2);
+      return { pref: window.__ml.state.prefs.reactiveTheme, shown: Boolean(i), live: Boolean(i?.target && !i.disabled), text,
+        offOutline: last.length === 2 && last[0] === muted };
+    });
+    const drawnOn = r => r.shown && !r.offOutline;
+    const r0 = await reactive();
+    ok(r0.shown && r0.live && r0.text.includes('Reactive theme') && r0.pref === true && drawnOn(r0), `Reactive theme toggle shows and defaults ON (stored and drawn): ${JSON.stringify({ ...r0, on: drawnOn(r0) })}`);
+    await change('theme-reactive');
+    const r1 = await reactive();
+    ok(r1.pref === false && !drawnOn(r1) && await screen() === 'home-v2-theme', `native Reactive theme toggle turns it OFF (stored false, drawn off, same screen): ${JSON.stringify({ pref: r1.pref, on: drawnOn(r1) })}`);
+    await navSettings(); await step('v2-settings-theme', 'home-v2-theme'); await checkpoint();
+    const r2 = await reactive();
+    ok(r2.pref === false && !drawnOn(r2), `Reactive theme OFF persists after leaving and reopening Theme: ${JSON.stringify({ pref: r2.pref, on: drawnOn(r2) })}`);
+    await change('theme-reactive');
+    const r3 = await reactive();
+    ok(r3.pref === true && drawnOn(r3), `native Reactive theme toggle turns it back ON: ${JSON.stringify({ pref: r3.pref, on: drawnOn(r3) })}`);
+  }
   await change('theme-row-winter-holidays');
   const winterRows = await themeRows();
   ok((await page.evaluate(() => window.__ml.themeV2State.selected)) === 'winter-holidays' && await previewShows(await kitLabel('winter-holidays'))
@@ -3727,7 +3936,9 @@ ok(homeNavOk(await navItemKeys()), `1600x1000 Home nav shows all seven sections 
       // minimum tile width, max(1.3 x tile height, 9 x TEXT_MIN), TARGET_GAP apart).
       const card = live.find(i => /^v2-card-0-\d+$/.test(i.key) && i.inputViewports), m = window.__ml.kit.metrics;
       const fit = card && (() => { const viewW = card.inputViewports[0].w, gap = m.TARGET_GAP, minW = Math.max(card.h * 1.3, m.TEXT_MIN * 9);
-        return { viewW: +viewW.toFixed(1), minW, expected: Math.max(1, Math.floor((viewW + gap) / (minW + gap))) }; })();
+        // Full whole-tile capacity with the kit's 0.5 design-px rounding (kit d36f8341): 1920 fits 4 x 162 + 3 x 16 = 696
+        // in its 695.8 row window, so it shows FOUR.
+        return { viewW: +viewW.toFixed(1), minW, expected: Math.max(1, Math.floor((viewW + gap + 0.5) / (minW + gap))) }; })();
       // Face-to-face gaps between the three panels (kit columns: layout.columnGutter = the bars' visible gap plus both rims).
       return { columns: w?.columns, fit, visible: live.filter(i => /^v2-card-0-/.test(i.key) && !i.disabled).length, workoutsW: w?.w,
         gaps: s && w && c ? [w.x - w.w / 2 - (s.x + s.w / 2), c.x - c.w / 2 - (w.x + w.w / 2)].map(v => +v.toFixed(2)) : null, gutter: l.columnGutter,
@@ -3742,8 +3953,8 @@ ok(homeNavOk(await navItemKeys()), `1600x1000 Home nav shows all seven sections 
   // Each size shows exactly the tiles its live row window fits (no fixed per-size count; kit f52f191 widened the peek
   // reserve), the count never shrinks as the window widens, and the widest frame shows more than the 1600 design frame.
   ok(seen.every(r => r.visible === r.columns && r.fit && r.columns === r.fit.expected && r.margin !== null && Math.abs(r.margin - r.inset) < 0.5)
-    && n[0] <= n[1] && n[1] <= n[2] && n[2] <= n[3] && n[3] > n[1],
-    `Home columns follow the live layout 1280→1600→1920→2560 (as many tiles as the row window fits; more on wider frames); the panel set spans the frame to its inset, not big side margins: ${JSON.stringify(seen)}`);
+    && n[0] <= n[1] && n[1] < n[2] && n[2] < n[3] && n[2] === 4,
+    `Home columns fill each row to its whole-tile capacity 1280→1600→1920 (4)→2560 (more on each wider frame); the panel set spans the frame to its inset, not big side margins: ${JSON.stringify(seen)}`);
   ok(seen.every(r => r.gaps && r.gaps.every(g => Math.abs(g - r.gutter) < 0.5)),
     `Home panel gaps equal the kit layout.columnGutter (the bars' visible gap) at every width: ${JSON.stringify(seen.map(r => [r.vp, r.gaps, r.gutter]))}`);
   ok(seen.every(r => r.outline && r.outline.between.every(g => r.outline.bars.every(b => Math.abs(g - b) <= 1))),
@@ -4087,14 +4298,8 @@ await checkOnboardingShell('camera', true, 'Home v2 first-run choice after Webca
 await step('ob-next', 'setup-webcam');
 await checkWebcamCopy('Home v2 first-run camera permission');
 await checkCeremonyForward('Allow', 'Home v2 first-run camera permission');
-await step('ob-next', 'setup-webcam');
-await checkOnboardingShell('camera', false, 'Home v2 first-run framing');
-await checkWebcamCopy('Home v2 first-run framing');
-await checkLiveCamera('Home v2 first-run framing');
 await watchCalibrationLock();
-await click('mock-upper-body-in-view');
-await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 10000 }).catch(() => {});
-ok(await screen() === 'tpose', 'Home v2 first run: body in view starts calibration');
+await allowToTpose('Home v2 first run');
 await checkCalibrationCopy('Home v2 first-run calibration', 'calibration-panel');
 ok(await page.waitForFunction(() => !window.__mlCameraStream?.(), null, { timeout: 3000 }).then(() => true).catch(() => false), 'leaving Webcam setup stops the framing camera stream');
 await checkOnboardingShell('calibrate', false, 'Home v2 calibration before lock');
@@ -4103,6 +4308,11 @@ await checkOnboardingShell('calibrate', true, 'Home v2 calibration after lock');
 await finishFirstRunOnboarding('home-v2', 'Home v2 first run');
 await checkpoint();
 ok(await page.evaluate(() => window.__ml.homeV2State.panel === 'home') && Boolean(await part('v2-nav-home')), 'Home v2 first run ends on the Home panel with the shared bars');
+// Preshell body tracking (Derrick Dec 9 11:13 + 11:34): load on choosing Webcam, live feed, progress, ready with soft
+// framing that never gates Next, already-ready skip, error + Retry (tools/tracking-checks.mjs; phone in its standalone run).
+console.log('Home v2 · preshell body-tracking view');
+await runTrackingChecks(page, { click, ok, settle, demoAction, where: 'Home v2 flat' });
+await page.evaluate(() => { window.__mlFakeCamera = false; });
 // Account creation starts through real Sign In and traverses the existing registration controls.
 await setupV2({}, 'guest');
 await step('v2-top-bar', 'signin');
@@ -4963,16 +5173,8 @@ await step('setup-webcam', 'setup'); await step('ob-next', 'setup-webcam');
 await step('mock-camera-blocked', 'setup-webcam');
 ok(await textHas('camera-preview', 'The camera is blocked'), 'blocked permission does not claim camera access');
 await step('ob-next', 'setup-webcam');
-await step('ob-next', 'setup-webcam');
-ok(await part('camera-framing-help') === null && await textHas('camera-preview', 'Keep your head and arms visible'), 'first-run framing: no help text block; status reads "Keep your head and arms visible" (Derrick 17:13)');
-ok(await part('mock-only-torso-in-view') === null && await part('torso-continue') === null, 'no obsolete torso-only choice');
-await step('ob-back', 'setup');
-await step('ob-next', 'setup-webcam'); await step('ob-next', 'setup-webcam');
 await watchCalibrationLock();
-await click('mock-upper-body-in-view');
-await checkWebcamBounds(page, 'first-run green success');
-await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 10000 });
-ok(await screen() === 'tpose', 'upper-body success starts native T-pose'); await checkpoint();
+await allowToTpose('next-release first run'); await checkpoint();
 await checkCalibrationLock('next-release first-run calibration');
 await finishFirstRunOnboarding('next-home', 'next-release first run');
 await checkpoint();

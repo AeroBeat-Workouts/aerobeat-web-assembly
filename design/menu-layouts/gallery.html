@@ -159,6 +159,19 @@ const states = [
 // Derrick Dec 9 08:55: Mirror and Playback Speed moved from Workout options into the Preview modifiers.
 ['278-home-v2-preview-mirror-speed','Playlist preview · Modifiers: Mirror (On) and Playback Speed (1.25×)'],
 ['279-home-v2-preview-mirror-speed-phone','Playlist preview · Phone · Modifiers with Mirror and Playback Speed',[390,844]],
+// Derrick Dec 9 09:31: Knee strikes OFF by default and Pro-only.
+['280-home-v2-preview-modifiers-guest','Playlist preview · Guest · Knee strikes, Mirror and Playback Speed locked (Knee strikes Off)'],
+// Derrick 13:34: accessibility modifiers first and free.
+['281-home-v2-preview-modifiers-guest-top','Playlist preview · Guest · One-handed and Seated free first; the Pro modifiers locked'],
+// Derrick Dec 9 11:13 + 11:34: preshell body-tracking view after camera permission (live feed, progress ring, soft framing, Retry).
+['281-home-v2-tracking-loading','Webcam setup · Body tracking loading (62%)',[1600,1000]],
+['282-home-v2-tracking-indeterminate','Webcam setup · Body tracking loading (unknown size)',[1600,1000]],
+['283-home-v2-tracking-ready','Webcam setup · Body tracking ready · Upper body visible',[1600,1000]],
+['284-home-v2-tracking-error','Webcam setup · Body tracking failed · Retry',[1600,1000]],
+['285-home-v2-tracking-loading-phone','Webcam setup · Phone · Body tracking loading',[390,844]],
+['286-home-v2-tracking-indeterminate-phone','Webcam setup · Phone · Loading (unknown size)',[390,844]],
+['287-home-v2-tracking-ready-phone','Webcam setup · Phone · Body tracking ready',[390,844]],
+['288-home-v2-tracking-error-phone','Webcam setup · Phone · Body tracking failed · Retry',[390,844]],
 ];
 const root = document.getElementById('screens');
 for (const [name, title, size] of states) {

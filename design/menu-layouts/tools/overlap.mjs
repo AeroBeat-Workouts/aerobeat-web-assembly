@@ -209,5 +209,5 @@ export async function overlap(page) {
   return { ...r, findings, allowed };
 }
 export const overlapClean = r => r.parts > 0 && !r.findings.length;
-export const overlapSummary = r => JSON.stringify(r.findings.slice(0, 6).map(f => [f.kind, f.part, f.text ?? '', f.other, f.overlap]))
+export const overlapSummary = r => JSON.stringify(r.findings.slice(0, 6).map(f => [f.kind, f.part, f.text ?? '', f.other, f.overlap, f.box ?? f.textBox, f.otherBox]))
   + (r.findings.length > 6 ? ` +${r.findings.length - 6}` : '');

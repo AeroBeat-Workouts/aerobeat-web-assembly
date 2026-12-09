@@ -39,37 +39,51 @@ export const effectiveUseTheme = () => !isPaid() || state.prefs.useTheme !== fal
 export function previewModifiers() {
   const pref = state.prefs;
   const o = pref.options ??= { obstaclesOff: false, oneHanded: false, seated: false };
-  const m = pref.modifiers ??= { lane: 'off', obstacles: true, noBombs: false, oneHanded: false, seated: false, knees: true, mirror: false, speed: 1 };
+  const m = pref.modifiers ??= { lane: 'off', obstacles: true, noBombs: false, oneHanded: null, seated: false, knees: false, mirror: false, speed: 1 };
   if (!['off', '90', '360'].includes(m.lane)) m.lane = 'off';
   m.noBombs = Boolean(m.noBombs);
   // Mirror and Playback Speed are modifiers (Derrick Dec 9 08:55), stored with the others per athlete.
   m.mirror = Boolean(m.mirror);
   if (!SPEEDS.includes(m.speed)) m.speed = 1;
-  // Knee strikes default On; independent of mode and lane changes (never auto-off or greyed).
-  m.knees = m.knees !== false;
+  // Knee strikes default OFF for everyone (Derrick Dec 9 09:31); independent of mode and lane changes (never auto-changed
+  // or greyed). Toggling is Pro-only: non-Pro sees it locked OFF with the crown (all modifier rows share the Pro lock).
+  m.knees = m.knees === true;
   // prefs.options stays the source of truth for the three choices it already owns.
-  m.obstacles = !o.obstaclesOff; m.oneHanded = Boolean(o.oneHanded); m.seated = Boolean(o.seated);
+  // One-handed is the game's hand choice (C4 Dec 9): null (both hands) | 'left' | 'right'. A legacy boolean true from the old
+  // Options screen reads as 'left'.
+  m.obstacles = !o.obstaclesOff; m.seated = Boolean(o.seated);
+  m.oneHanded = o.oneHanded === 'left' || o.oneHanded === 'right' ? o.oneHanded : o.oneHanded ? 'left' : null;
   return m;
 }
 function writeModifiers(m) {
   const o = state.prefs.options;
   o.obstaclesOff = !m.obstacles; o.oneHanded = m.oneHanded; o.seated = m.seated;
 }
-/** Playback Speed choices; the row cycles 0.75× → 1× → 1.25× → 0.75× (default 1×, original pitch kept). */
+/** Playback Speed rates (game: 0.75 / 1 / 1.25); the row cycles 1× → 1.25× → 0.75× → 1× like the game (default 1×). */
 export const SPEEDS = [0.75, 1, 1.25];
 const speedLabel = v => `${v}×`;
 // Rows: [id, label, detail(m), on(m), toggle(m), laneOnly, reason(m)?]. Mirror reverses the layout and cannot combine
 // with One-handed (same rule as before in Workout options); Speed is a cycling row whose detail shows its value.
+// Derrick 13:34 lock ruling: the ACCESSIBILITY modifiers One-handed and Seated are FREE (never locked) and listed FIRST;
+// every other modifier is Pro-locked for guest/free and follows in its existing relative order.
+export const FREE_MODIFIERS = new Set(['onehanded', 'seated']);
+/** What a guest/free athlete plays and sees for each locked Pro modifier (Obstacles is ON; the rest are off). */
+export const PRO_BASELINE = Object.freeze({ lane: 'off', obstacles: true, noBombs: false, knees: false, mirror: false, speed: 1 });
 const MODIFIERS = [
+  // Game (menu-integration preview-v2.js @ 00c8b6e5): cycles Left → Right → Off; the detail shows the chosen hand, else
+  // "Choose Left, Right or both hands". Mirror ⟂ One-handed: turning it on is rejected while Mirror is on (no auto-clear).
+  ['onehanded', 'One-handed', m => m.oneHanded ? `${m.oneHanded === 'left' ? 'Left' : 'Right'} hand` : m.mirror ? 'Turn Mirror off first' : 'Choose Left, Right or both hands',
+    m => Boolean(m.oneHanded), m => { if (m.oneHanded === 'left') m.oneHanded = 'right'; else if (m.oneHanded === 'right') m.oneHanded = null; else if (!m.mirror) m.oneHanded = 'left'; }],
+  ['seated', 'Seated', () => 'Moves stay within reach', m => m.seated, m => { m.seated = !m.seated; }],
   ['lane90', 'Lane changes 90°', () => 'Turns left and right', m => m.lane === '90', m => { m.lane = m.lane === '90' ? 'off' : '90'; }, true],
   ['lane360', 'Lane changes 360°', () => 'Turns all the way round', m => m.lane === '360', m => { m.lane = m.lane === '360' ? 'off' : '360'; }, true],
   ['obstacles', 'Obstacles', m => m.obstacles ? 'Walls to duck and dodge' : 'Obstacles off', m => m.obstacles, m => { m.obstacles = !m.obstacles; }],
   ['nobombs', 'No Bombs', () => 'Skip the bombs in Flow', m => m.noBombs, m => { m.noBombs = !m.noBombs; }],
-  ['onehanded', 'One-handed', m => m.mirror && !m.oneHanded ? 'Turn Mirror off first' : 'Play with one arm', m => m.oneHanded, m => { if (m.oneHanded || !m.mirror) m.oneHanded = !m.oneHanded; }],
-  ['seated', 'Seated', () => 'Moves stay within reach', m => m.seated, m => { m.seated = !m.seated; }],
   ['knees', 'Knee strikes', m => m.knees ? 'Knee strikes in every song' : 'Knee strikes off', m => m.knees, m => { m.knees = !m.knees; }],
-  ['mirror', 'Mirror', m => m.oneHanded ? 'Turn One-handed off first' : 'Reverses the layout', m => m.mirror, m => { if (!m.oneHanded) m.mirror = !m.mirror; }],
-  ['speed', 'Playback Speed', m => `${speedLabel(m.speed)} · original pitch kept`, m => m.speed !== 1, m => { m.speed = SPEEDS[(SPEEDS.indexOf(m.speed) + 1) % SPEEDS.length]; }],
+  // ids, labels and rates match the game's Preview (menu-integration src/integration/preview-v2.js @ 00c8b6e5). Mirror and
+  // One-handed are mutually exclusive: like the game, the second one is rejected with no auto-clear of the first.
+  ['mirror', 'Mirror', m => m.oneHanded ? 'Turn One-handed off first' : 'Swap the chart left and right', m => m.mirror, m => { if (!m.oneHanded) m.mirror = !m.mirror; }],
+  ['speed', 'Playback Speed', m => speedLabel(m.speed), m => m.speed !== 1, m => { m.speed = SPEEDS[(SPEEDS.indexOf(m.speed) + 1) % SPEEDS.length]; }],
 ];
 
 // ---- Charts (Derrick 11:40 items 3–5) ---------------------------------------------------------------------------
@@ -119,11 +133,29 @@ function songRecord(p, s, i, playlistSettings, mode) {
   return { id, title: s.title, artist: s.artist, length: s.length ?? null, source, settings: { difficulty, charts, chartsLocked },
     skipped: o.skipped ?? !playEnabled, overridden: ['skipped', 'difficulty', 'charts'].some(k => k in o), playEnabled, unavailableReason };
 }
+// ---- Shuffle (Derrick Dec 9 10:17) --------------------------------------------------------------------------------
+// Host-owned order for the CURRENT Preview only: indices into p.songs. A new opening of Preview restores the default order;
+// a rebuild of the same opening (live resize, XR switch, palette) keeps it. Song ids stay their playlist positions, so the
+// per-song overrides follow their songs through any order. The order and overrides carry into gameplay (start).
+const session = { params: null, order: null, shuffled: false };
+const songOrder = p => session.order ?? p.songs.map((_, i) => i);
+// shuffled is the host's display fact (kit paints only true as pressed): true after any Shuffle in this opening.
+const isShuffled = () => session.shuffled;
+/** The current Preview's supplied shuffled fact (e2e probe). */
+export const previewShuffled = () => session.shuffled;
+function shuffleOrder(p) {
+  const n = p.songs.length; if (n < 2) return;
+  const before = songOrder(p).join();
+  let next;
+  do { next = songOrder(p).slice(); for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [next[i], next[j]] = [next[j], next[i]]; } }
+  while (next.join() === before); // a press always shows a new order
+  session.order = next; session.shuffled = true;
+}
 function previewModel(p) {
   const pref = state.prefs, o = pref.options, paid = isPaid(), mode = effectiveMode(), m = previewModifiers(), webcam = state.input !== 'vr';
   o.difficulty ??= 'auto'; pref.charts ??= 'auto';
   const settings = { difficulty: o.difficulty, charts: pref.charts, chartsLocked: mode === 'boxing' };
-  const songs = p.songs.map((s, i) => songRecord(p, s, i, settings, mode));
+  const songs = songOrder(p).map(i => songRecord(p, p.songs[i], i, settings, mode));
   const n = songs.length, playable = songs.filter(s => !s.skipped && s.playEnabled).length;
   const fmt = v => v.toLocaleString('en-US');
   const cell = (label, r) => r ? { label, value: fmt(r.score), detail: `${r.accuracy}% · ${r.when}` } : null;
@@ -132,13 +164,21 @@ function previewModel(p) {
       : { kind: 'scores', last: cell('LAST', p.last), best: cell('BEST', p.best) };
   return {
     playlist: { id: p.id, name: p.name, summary: `${modeInfo(mode)[1]} · ${p.total} · ${n} song${n === 1 ? '' : 's'}`,
-      artwork: previewCover(p), saved: searchV2State.saved.has(p.id),
+      artwork: previewCover(p), saved: searchV2State.saved.has(p.id), shuffled: isShuffled(),
       unavailableSkippedCount: songs.filter(s => s.skipped || !s.playEnabled).length, songs },
     modes: MODES.map(([id, label, detail]) => ({ id, label, detail, selected: mode === id, locked: !paid && PAID_MODES.has(id), disabled: false })),
     mode,
     modifiers: MODIFIERS.map(([id, label, sub, on, , lane]) => {
       const grey = Boolean(lane && webcam);
-      return { id, label, detail: grey ? 'VR only' : sub(m), selected: !grey && paid && on(m), locked: !paid, disabled: grey, ...(grey ? { reason: LANE_TIP } : {}) };
+      // Integration (Dec 9): a locked Pro row shows its BASELINE, not a saved Pro value. Obstacles is a positive row whose
+      // baseline is ON (obstacles present), so guest/free see it locked ON; every other Pro row's baseline is OFF
+      // (lanes off, no-bombs off, knees off, mirror off, speed 1×). The free accessibility rows (One-handed, Seated)
+      // always show their real value and never flip Obstacles (their gameplay effect removes hazards on its own).
+      // Non-Pro plays the Pro baseline everywhere, so the free rows' rules (Mirror ⟂ One-handed) read the baseline too:
+      // a Mirror saved in an earlier Pro session never blocks a guest's One-handed.
+      const free = FREE_MODIFIERS.has(id), locked = !paid && !free;
+      const shown = paid ? m : { ...m, ...PRO_BASELINE };
+      return { id, label, detail: grey ? 'VR only' : sub(shown), selected: !grey && on(shown), locked, disabled: grey, ...(grey ? { reason: LANE_TIP } : {}) };
     }),
     settings,
     theme: { enabled: effectiveUseTheme(), locked: !paid, name: p.themeName ?? 'Frutiger Aqua', artwork: previewImg(p.theme, () => publish()), disabled: false,
@@ -159,6 +199,8 @@ function build(ctx) {
   // Footer highlight follows the panel this preview was opened from.
   homeV2State.panel = params.fromParams?.panel ?? 'home';
   const p = current = previewPlaylist(params.id);
+  // nav.refresh() rebuilds with the same params object; any other nav.go is a new opening (default order).
+  if (session.params !== params) { session.params = params; session.order = null; session.shuffled = false; }
   const song = id => p.songs.findIndex((_, i) => songId(p, i) === id);
   const override = (id, patch) => {
     if (song(id) < 0) return;
@@ -171,8 +213,11 @@ function build(ctx) {
     selectMode: id => { state.prefs.mode = id; publish(); },
     selectModifier: id => {
       const row = MODIFIERS.find(r => r[0] === id), m = previewModifiers();
-      if (!row || (row[5] && state.input !== 'vr') || !isPaid()) return;
-      row[4](m); writeModifiers(m); publish();
+      if (!row || (row[5] && state.input !== 'vr') || (!isPaid() && !FREE_MODIFIERS.has(id))) return;
+      // Non-Pro toggles a free row against the Pro baseline it plays (e.g. Mirror off), keeping saved Pro values intact.
+      if (isPaid()) row[4](m);
+      else { const view = { ...m, ...PRO_BASELINE }; row[4](view); m.oneHanded = view.oneHanded; m.seated = view.seated; }
+      writeModifiers(m); publish();
     },
     setDifficulty: value => { state.prefs.options.difficulty = value; publish(); },
     setCharts: value => { state.prefs.charts = value; publish(); },
@@ -182,13 +227,15 @@ function build(ctx) {
       if (saved) searchV2State.saved.add(id); else searchV2State.saved.delete(id);
       publish();
     },
-    // Workout plays the songs that are not skipped, in order (unavailable songs are skipped by default).
+    // Workout plays the Preview's current order (shuffled or default), skipping skipped and unavailable songs.
     start: () => {
       const model = previewModel(p), keep = new Set(model.playlist.songs.filter(s => !s.skipped && s.playEnabled).map(s => s.id));
       if (!keep.size) return;
-      gameplay.start({ ...p, songs: p.songs.filter((_, i) => keep.has(songId(p, i))) }, effectiveMode());
+      gameplay.start({ ...p, songs: songOrder(p).filter(i => keep.has(songId(p, i))).map(i => p.songs[i]) }, effectiveMode());
       nav.go('play', { id: p.id });
     },
+    // Shuffle randomizes this Preview's song order only; no loading or readiness change (Workout stays ready).
+    shuffle: () => { shuffleOrder(p); publish(); },
     setSongSkipped: (id, skipped) => override(id, { skipped }),
     setSongDifficulty: (id, difficulty) => override(id, { difficulty }),
     setSongCharts: (id, charts) => override(id, { charts }),

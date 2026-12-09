@@ -18,6 +18,9 @@ import { nextOptionsScreens, nextOptionsState } from './screens-next-options.js'
 import { nextFormScreens } from './screens-next-form.js';
 import { demoAction } from './demo-picker.js';
 import { mockCalibrationPanel } from './mock-calibration.js';
+import { createCalibrationScreen } from '@aerobeat/web-ui/screens';
+import { mountScreen } from './shared-screen.js';
+import { tracking, startTrackingLoad, retryTrackingLoad, trackingReady, trackingModel, onTracking, resetTracking, setTrackingInFrame } from './mock-tracking.js';
 import { homeV2Screens } from './screens-home-v2.js';
 import { weeklyGoalScreens } from './screens-weekly-goal.js';
 import { difficultyName } from './difficulty.js';
@@ -58,7 +61,7 @@ function setup(ctx) {
   const ob = buildOnboardingNav(ctx, { step: 'camera', canNext: Boolean(st.input),
     // Back exists only when re-choosing input after calibration (Settings > Input).
     onBack: st.input && st.calibrated ? () => nav.back() : null,
-    onNext: () => { if (st.input) nav.go(st.input === 'vr' ? 'setup-vr' : 'setup-webcam'); } });
+    onNext: () => { if (st.input === 'webcam') startTrackingLoad(); if (st.input) nav.go(st.input === 'vr' ? 'setup-vr' : 'setup-webcam'); } });
   // Two tiles inside the 24px inner padding, TARGET_GAP apart: side by side on wide frames,
   // stacked on phones so each subtitle keeps its full copy at the legible size.
   const tiles = [], stack = geo.narrow;
@@ -66,7 +69,8 @@ function setup(ctx) {
   const tileW = stack ? geo.w - 48 : (geo.w - 48 - TARGET_GAP) / 2, tileH = stack ? 230 : 360;
   // Wide: just below the live panel's centre (588 on the 1600x1000 frame), so taller centres keep them in the middle.
   const at = i => stack ? [800, 340 + tileH / 2 + i * (tileH + TARGET_GAP)] : [800 + (i - 0.5) * (tileW + TARGET_GAP), geo.panelY + 99];
-  const choose = (input) => { st.input = input; for (const t of tiles) t.set({ selected: t.input === input }); ob.setCanNext(true); };
+  // Choosing Webcam starts the body-tracking load at once (Derrick Dec 9 11:13); VR never loads it.
+  const choose = (input) => { if (input === 'webcam') startTrackingLoad(); st.input = input; for (const t of tiles) t.set({ selected: t.input === input }); ob.setCanNext(true); };
   for (const [i, [input, icon, label, sub]] of [['webcam', 'webcam', 'Webcam', 'Play with your camera'], ['vr', 'headset', 'VR', 'Play in your headset']].entries()) {
     const [x, y] = at(i);
     const tile = onboardingChoice(kit, `setup-${input}`, x, y, tileW, tileH, { icon, label, sub, selected: st.input === input, onSelect: () => choose(input) });
@@ -182,10 +186,59 @@ function setupWebcam(ctx) {
     // Existing design: the T-pose starts on its own once the body is in view; Next is also live.
     if (ok) setTimeout(() => { if (nav.current === 'setup-webcam' && nav.params === params) toTpose(); }, 1600);
   }
-  const forward = step === 'permission' ? { nextLabel: 'Allow', canNext: true, onNext: () => again('framing') }
+  // First run (Derrick Dec 9 11:13): after permission, the body-tracking view, or straight to the T-pose when ready.
+  const afterAllow = () => firstRun ? (trackingReady() ? toTpose() : (st.input = 'webcam', nav.go('setup-tracking', {}))) : again('framing');
+  const forward = step === 'permission' ? { nextLabel: 'Allow', canNext: true, onNext: afterAllow }
     : step === 'blocked' ? { nextLabel: 'Try again', canNext: true, onNext: () => again('permission') } : { canNext: ok, onNext: toTpose };
   if (shell) parts.push(...buildOnboardingNav(ctx, { step: firstRun ? 'camera' : null, onBack: () => nav.back(), ...forward }).parts);
   return parts;
+}
+// Body-tracking view (Derrick Dec 9 11:13 + 11:34): after camera permission on first run, the shared Calibration
+// presenter's tracking view shows the live camera (mirrored into a host canvas, a new frameVersion per frame at
+// ~30 Hz), the guidance, and the (mock) MediaPipe load's progress ring. Ready shows soft framing info only; Next
+// (host bottom-right) is live once tracking is ready and goes to the T-pose. Failure shows the error and Retry.
+// The host stops the camera when the athlete leaves Webcam setup and this view (including for the T-pose).
+function setupTracking(ctx) {
+  const { nav, params, state: st } = ctx;
+  const here = () => nav.current === 'setup-tracking' && nav.params === params;
+  const frame = { canvas: document.createElement('canvas'), version: 0, live: false };
+  const feed = () => frame.live ? { source: frame.canvas, frameVersion: frame.version, width: frame.canvas.width, height: frame.canvas.height } : null;
+  const screen = mountScreen(ctx, createCalibrationScreen, { model: trackingModel(feed()), actions: { retry: () => { if (here()) retryTrackingLoad(); } } });
+  let ob = null;
+  const alive = () => screen.parts.some(it => it.alive && !it.removing);
+  const sync = () => {
+    if (!here()) { if (!alive()) off(); return; }
+    const model = trackingModel(feed());
+    // Review/test probe (e2e tracking checks): the last model published to the presenter.
+    window.__mlTrackingModel = { ...model, tracking: { ...model.tracking, feed: model.tracking.feed && { ...model.tracking.feed, source: model.tracking.feed.source.tagName } } };
+    screen.update(model); ob?.setCanNext(trackingReady());
+  };
+  const off = onTracking(sync); sync();
+  const toTpose = () => { if (!trackingReady()) return; st.input = 'webcam'; nav.go('tpose', {}); };
+  if (!ctx.sharedBars) ob = buildOnboardingNav(ctx, { step: 'camera', canNext: trackingReady(), onBack: () => nav.back(), onNext: toTpose });
+  // Demo fixtures for the review: restart the load (known / indeterminate progress), make it fail, toggle framing.
+  const reload = (config) => { resetTracking({ failAttempts: 0, ...config }); startTrackingLoad(); };
+  demoAction({ kit: ctx.kit, name: 'tracking-reload', label: 'Body tracking: load again', onSelect: () => reload({ progress: 'known' }) });
+  demoAction({ kit: ctx.kit, name: 'tracking-indeterminate', label: 'Body tracking: load without a known size', onSelect: () => reload({ progress: 'indeterminate' }) });
+  demoAction({ kit: ctx.kit, name: 'tracking-fail', label: 'Body tracking: fail the load', onSelect: () => reload({ progress: 'known', failAttempts: 1 }) });
+  demoAction({ kit: ctx.kit, name: 'tracking-framing', label: () => `Body tracking: ${tracking.inFrame ? 'in frame' : 'too close'}`, onSelect: () => setTrackingInFrame(!tracking.inFrame) });
+  liveCamera().then((video) => {
+    if (!alive()) { off(); if (!['setup-webcam', 'setup-tracking'].includes(nav.current)) stopCamera(); return; }
+    if (!video) return;
+    // A timer, not window rAF (paused inside an immersive XR session). Each tick publishes one new mirrored frame.
+    const pump = setInterval(() => {
+      if (!alive()) { clearInterval(pump); off(); if (!['setup-webcam', 'setup-tracking'].includes(nav.current)) stopCamera(); return; }
+      const vw = video.videoWidth, vh = video.videoHeight;
+      if (!vw || !vh) return;
+      const c = frame.canvas;
+      if (c.width !== vw || c.height !== vh) { c.width = vw; c.height = vh; }
+      const g = c.getContext('2d');
+      g.setTransform(-1, 0, 0, 1, vw, 0); g.drawImage(video, 0, 0, vw, vh); g.setTransform(1, 0, 0, 1, 0, 0);
+      frame.live = true; frame.version++;
+      sync();
+    }, 33);
+  });
+  return [...screen.parts, ...(ob?.parts ?? [])];
 }
 function setupVr(ctx) {
   const { kit, nav, menu, params } = ctx;
@@ -390,7 +443,8 @@ export const screens = {
   setup: { build: setup, strip: false, onboarding: true },
   'setup-webcam': { build: setupWebcam, strip: false, onboarding: firstRunOnly, back: (p) => [p.from ?? 'setup', p.fromParams ?? {}] },
   'setup-vr': { ...setupVrScreen, back: () => ['setup', {}] },
-  tpose: { build: tpose, strip: false, onboarding: firstRunOnly, back: (p) => p.then ? [p.then, p.thenParams ?? {}] : state.input === 'vr' ? ['setup-vr', {}] : ['setup-webcam', { step: 'framing' }] },
+  'setup-tracking': { build: setupTracking, strip: false, onboarding: true, back: () => ['setup', {}] },
+  tpose: { build: tpose, strip: false, onboarding: firstRunOnly, back: (p) => p.then ? [p.then, p.thenParams ?? {}] : state.input === 'vr' ? ['setup-vr', {}] : ['setup-tracking', {}] },
   home: { build: home },
   search: { build: search, back: () => ['home', {}] },
   playlist: { build: playlist, back: (p) => [p.from ?? 'home', p.fromParams ?? {}] },

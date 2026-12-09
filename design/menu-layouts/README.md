@@ -10,6 +10,16 @@ The last correction tightens only the three Home hit regions through the existin
 
 **Only the webcam holds to select** (Quest 3 review rule 6). A mouse click, touch tap or VR trigger/pinch press selects at once; webcam wrists keep the 520 ms hold with its filling stroke and the small bump before the click. Right-mouse drag or touch drag on empty scenery rotates the camera; double-click empty scenery resets it. **Demo → Selection** lets the mouse stand in for two webcam wrists (clicks are then ignored), so the webcam hold can be reviewed without a camera. VR keeps tracked-input control rather than exposing a flat-input toggle. Historical public pins may still show the older Test mode button.
 
+## Preshell body tracking (Derrick December 9, 11:13 + 11:34) — local candidate, not published
+
+- **Choosing Webcam starts the body-tracking load at once.** It is a mock MediaPipe load in `src/mock-tracking.js`: about 4 s with real-looking progress. `?trackingMs=6000`, `?tracking=indeterminate` and `?tracking=fail` change it.
+- **After camera permission** (first run) the athlete sees the shared kit Calibration presenter's tracking view (route `setup-tracking`): the live camera, mirrored into a host canvas with a new frame version each ~33 ms, the guidance "Step back so your whole body is in frame", and "Getting body tracking ready…" with the progress ring. An unknown size shows the kit's spinning segment.
+- **Ready on this step** shows soft framing info ("Upper body visible ✓" or "Move back a little"). It never gates anything: the bottom-right Next is live once tracking is ready, whatever the framing says, and goes to the T-pose.
+- **Already ready** when the athlete allows the camera: Allow goes straight to the T-pose.
+- **Failure** shows "Body tracking didn’t load" with a message and Retry, which restarts the load.
+- **Demo** on this screen: load again, load without a known size, fail the load, and toggle framing. Settings → Camera framing is unchanged.
+- Shots 281–288 (flat and phone). `tools/tracking-checks.mjs` checks the flow (in e2e, and standalone for flat and phone).
+
 ## Quest 3 review: calibration, preshell and birthday (Derrick December 7, 12:22) — local candidate, not published
 
 - **VR calibration waits for both grips.** Entering VR never starts the T-pose lock. The ring fills only while the athlete holds the grip (squeeze) on BOTH controllers; releasing either resets it. After a lock, releasing and re-holding both grips recalibrates on the same screen. Grips are read from each WebXR input source's gamepad button 1 plus `squeezestart`/`squeezeend` (`src/mock-calibration.js`), so IWER's `controllers.left/right.updateButtonValue('squeeze', v)` drives it in e2e. Flat and webcam calibration are unchanged.
