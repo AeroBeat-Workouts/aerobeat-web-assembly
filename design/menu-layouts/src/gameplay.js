@@ -61,10 +61,10 @@ function ensureWorld(kit) {
 void main(){ vUv = aUv0; gl_Position = matrix_viewProjection * matrix_model * vec4(aPosition, 1.0); }`;
   const FS = `uniform sampler2D uTex; uniform float uAlpha; uniform float uScroll; varying vec2 vUv;
 void main(){ vec4 t = texture2D(uTex, vec2(vUv.x, fract(1.0 - vUv.y + uScroll))); float a = t.a * uAlpha; gl_FragColor = vec4(t.rgb * a, a); }`;
-  const mat = (canvas, order) => {
+  const mat = (canvas, repeat = true) => {
     const m = new pc.ShaderMaterial({ uniqueName: 'ml-standin', vertexGLSL: VS, fragmentGLSL: FS, attributes: { aPosition: pc.SEMANTIC_POSITION, aUv0: pc.SEMANTIC_TEXCOORD0 } });
     m.blendType = pc.BLEND_PREMULTIPLIED; m.depthTest = true; m.depthWrite = false; m.cull = pc.CULLFACE_NONE;
-    m.setParameter('uTex', ctx.texture(canvas, { repeat: true })); m.setParameter('uAlpha', 1); m.setParameter('uScroll', 0); m.update();
+    m.setParameter('uTex', ctx.texture(canvas, { repeat })); m.setParameter('uAlpha', 1); m.setParameter('uScroll', 0); m.update();
     return m;
   };
   const root = new pc.Entity('ml-gameplay'); ctx.app.root.addChild(root);
@@ -78,7 +78,7 @@ void main(){ vec4 t = texture2D(uTex, vec2(vUv.x, fract(1.0 - vUv.y + uScroll)))
   const p = [-H.half, 0.014, H.near, H.half, 0.014, H.near, H.half, 0.014, H.far, -H.half, 0.014, H.far];
   const mesh = ctx.mesh(p, [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1], [0, 1, 2, 0, 2, 3]);
   const hw = new pc.Entity('ml-highway'); root.addChild(hw);
-  const trackMat = mat(track, 17);
+  const trackMat = mat(track);
   mesh.incRefCount(); ctx.addRender(hw, mesh, trackMat, 17);
   const kinds = { flow: {}, boxing: {} };
   for (const [hand, c] of Object.entries(NOTE)) for (const dir of ['down', 'up', 'left', 'right']) kinds.flow[hand + dir] = mat(noteCanvas(c, dir, false));
@@ -91,7 +91,18 @@ void main(){ vec4 t = texture2D(uTex, vec2(vUv.x, fract(1.0 - vUv.y + uScroll)))
     ctx.addRender(e, ctx.quad, kinds.flow[hand + dir], 20);
     notes.push({ e, hand, dir, x, y, z0: -3 - i * 1.9 });
   }
-  run.world = { root, notes, kinds, trackMat, farZ: H.far };
+  // The V6 transition sign (Derrick Dec 8 19:56) is a gameplay-world object like the notes: one quad on the
+  // World layer at order 16, before the highway (17) and notes (20). Notes do not write depth, so painter order
+  // decides overlap: a note passing in front of the far sign always covers it (kit parts sit on kit.uiLayer,
+  // which draws after World, so a kit plate would cover the notes). The kit's drawTransitionSign paints it into
+  // one reused canvas every frame (see drawSign), like the V6 preview's per-frame texture update.
+  const signCanvas = document.createElement('canvas'); signCanvas.width = signCanvas.height = SIGN_PX;
+  const signMat = mat(signCanvas, false);
+  const signE = new pc.Entity('ml-sign'); root.addChild(signE);
+  ctx.addRender(signE, ctx.quad, signMat, 16);
+  signE.enabled = false;
+  run.world = { root, notes, kinds, trackMat, farZ: H.far, spawnZ: -1.2 - 15.2,
+    sign: { e: signE, canvas: signCanvas, g: signCanvas.getContext('2d'), tex: signMat.getParameter('uTex').data, mat: signMat, rect: null, kind: null, theme: null, drawn: null, draws: 0 } };
   root.enabled = false;
   return run.world;
 }
@@ -104,8 +115,10 @@ function placeNotes(kit, dt) {
   for (const n of w.notes) {
     let z = n.z0 + ((run.t * speed) % 15.2);
     if (z > -1.2) z -= 15.2;
-    n.e.setPosition(n.x, n.y, z);
-    n.e.setLocalScale(0.24, 0.24, 1);
+    // run.noteProbe (E2E/shots only): pins the second note (right hand, orange) at a world point, e.g. in front of the far sign.
+    const probe = n === w.notes[1] ? run.noteProbe : null;
+    if (probe) n.e.setPosition(probe.x, probe.y, probe.z); else n.e.setPosition(n.x, n.y, z);
+    const k = probe?.size ?? 0.24; n.e.setLocalScale(k, k, 1);
     const mi = n.e.render.meshInstances[0];
     const m = run.mode === 'boxing' ? w.kinds.boxing[n.hand] : w.kinds.flow[n.hand + n.dir];
     if (mi.material !== m) mi.material = m;
@@ -370,17 +383,44 @@ const ink = { text: () => palette.text, muted: () => palette.mutedText };
  * alternate left/right every other slot; Boxing (and Mixed's Boxing half) shows a switch-stance cue in one
  * slot of four; otherwise the mode sign (flow/boxing). Returns { kind, start } (start = cue start, s). */
 export function signCueAt(t, { mode = 'flow', lane = 'off' } = {}) {
-  const slot = Math.floor(Math.max(0, t) / 6), start = slot * 6;
+  const slot = Math.floor(Math.max(0, t) / 6), kind = signKindAt(slot, mode, lane);
+  // A cue that continues into the next slot keeps its clock (restarting it every 6 s snapped a mid-swing
+  // Flow sign back to open): start is the first slot of the run of that kind. A new kind starts at 0, as V6 does.
+  let first = slot;
+  while (first > 0 && signKindAt(first - 1, mode, lane) === kind) first--;
+  return { kind, start: first * 6 };
+}
+/** The sign kind of one 6 s schedule slot. */
+function signKindAt(slot, mode, lane) {
+  const t = slot * 6;
   const kindMode = mode === 'mixed' ? (Math.floor(t / 12) % 2 ? 'boxing' : 'flow') : mode === 'boxing' ? 'boxing' : 'flow';
-  if ((lane === '90' || lane === '360') && slot % 2 === 1) return { kind: Math.floor(t / 12) % 2 === 1 ? 'right' : 'left', start };
-  if (kindMode === 'boxing' && slot % 4 === 2) return { kind: 'stance', start };
-  return { kind: kindMode, start };
+  if ((lane === '90' || lane === '360') && slot % 2 === 1) return Math.floor(t / 12) % 2 === 1 ? 'right' : 'left';
+  if (kindMode === 'boxing' && slot % 4 === 2) return 'stance';
+  return kindMode;
 }
 // Gameplay modifiers are Pro (Derrick 08:06): non-Pro plays without lane changes.
 const currentSign = () => signCueAt(run.t, { mode: run.mode, lane: isPaid() ? state.prefs?.modifiers?.lane : 'off' });
 /** Approved V6 sign theme for the active menu theme (variants share their base theme's sign). */
 const signTheme = () => ({ 'frutiger-aqua': 'aqua', 'winter-holidays': 'winter', 'new-years': 'newyear' }[String(state.theme ?? '').split('--')[0]] ?? 'aqua');
-const SIGN_FPS = 20;
+/** Sign canvas size (px): the art is square (the V6 frame disc fills it); ~2x its flat on-screen size. */
+const SIGN_PX = 512;
+/** Places the world sign on the HUD plane: design rect HUD.sign, art square = its height, centre on z HUD_Z. */
+function placeSign(kit) {
+  const s = run.world.sign, r = HUD.sign, ctx = kit.ctx, d = depthAtZ(ctx, r.x, r.y), size = r.h * ctx.pxAt(d);
+  s.e.setPosition(ctx.worldAt(r.x, r.y, d)); s.e.setRotation(ctx.cameraRotation); s.e.setLocalScale(size, size, 1);
+  s.rect = { x: r.x, y: r.y, w: r.h, h: r.h, z: s.e.getPosition().z, size };
+}
+/** Paints the current cue into the reused sign canvas when its kind, theme or elapsed time changed; called every
+ * frame while playing, so the motion follows the song clock continuously (run.t: Pause freezes it). */
+function drawSign(force = false) {
+  const s = run.world?.sign; if (!s) return;
+  const cue = currentSign(), theme = signTheme(), elapsed = Math.max(0, run.t - cue.start);
+  if (!force && s.drawn && s.drawn.kind === cue.kind && s.drawn.theme === theme && s.drawn.elapsed === elapsed) return;
+  s.g.setTransform(1, 0, 0, 1, 0, 0); s.g.clearRect(0, 0, SIGN_PX, SIGN_PX);
+  drawTransitionSign(s.g, cue.kind, elapsed, theme, { width: SIGN_PX, height: SIGN_PX, loop: true });
+  s.tex.upload();
+  s.kind = cue.kind; s.theme = theme; s.drawn = { kind: cue.kind, theme, elapsed, start: cue.start, t: run.t }; s.draws++;
+}
 function buildPlayingV2({ kit, nav }) {
   const p = run.playlist, parts = [], K = HUD_K;
   // order 16: after the sea/reflections, before the highway (17) and notes (20), which are nearer
@@ -398,19 +438,12 @@ function buildPlayingV2({ kit, nav }) {
     T(g, c, W - 30 * K - cw / 2, 116 * K, { size: 24 * K, align: 'center', color: palette.ctaText });
     text(g, 'Combo', W - 30 * K - cw / 2, 76 * K, { size: 16 * K, align: 'center', color: ink.muted() });
   });
-  // The approved V6 transition sign (C4/Derrick 18:11), drawn by the shared kit: same world placement and
-  // size as before, no box behind it. Kind comes from the mock schedule; it animates with the seconds
-  // elapsed since its cue started (run.t, so Pause freezes it).
-  let shown = currentSign();
-  const r = HUD.sign;
-  const sign = kit.add({ kind: 'plate', noMat: true, name: 'hud-sign', x: r.x, y: r.y, w: r.w, h: r.h,
-    depth: depthAtZ(kit.ctx, r.x, r.y), order: 16, hudPlate: true,
-    draw: (g, W, H, it) => {
-      it.signTheme = signTheme();
-      drawTransitionSign(g, shown.kind, Math.max(0, run.t - shown.start), it.signTheme, { width: W, height: H, loop: true });
-    } });
-  sign.signKind = shown.kind;
-  parts.push(score, sign);
+  // The approved V6 transition sign (C4/Derrick 18:11), painted by the shared kit's drawTransitionSign onto the
+  // gameplay world's sign quad (ensureWorld): same place and angular size as the HUD plane, behind the note
+  // spawn (z -16.4), drawn before the notes. Kind comes from the mock schedule; it animates every frame with
+  // the seconds elapsed since its cue started.
+  placeSign(kit); drawSign(true);
+  parts.push(score);
   // Hit feedback: world-space words at the far end of the note lane; tick() pops and fades them.
   const feedback = part(kit, 'hud-feedback', FB.x, FB.y, FB.w, FB.h, (g, W, H, it) => {
     const label = it.feedbackLabel ?? '';
@@ -452,13 +485,6 @@ function buildPlayingV2({ kit, nav }) {
   parts.push(panel, pauseBtn);
   run.redraw = () => panel.alive && panel.redraw();
   run.redrawScore = () => score.alive && score.redraw();
-  let signFrame = -1;
-  run.redrawSign = () => {
-    if (!sign.alive) return;
-    const next = currentSign(), frame = Math.floor(run.t * SIGN_FPS);
-    if (next.kind === shown.kind && next.start === shown.start && frame === signFrame) return;
-    shown = next; signFrame = frame; sign.signKind = next.kind; sign.redraw();
-  };
   run.glanceParts = [panel, pauseBtn];
   return parts;
 }
@@ -786,6 +812,7 @@ export const gameplay = {
   /** Called every frame by main.js: the song clock, score, notes, panel redraws, glance fade. */
   tick(kit, nav, dt) {
     if (!run.world || !run.world.root.enabled) return;
+    run.world.sign.e.enabled = V2 && nav.current === 'play';
     if (run.playing && !run.paused && nav.current === 'play') {
       run.t += dt * (window.__mlFast ?? 1);
       run.score += Math.round(dt * 900 * (window.__mlFast ?? 1)); run.combo = 1 + Math.floor((run.t % 20) / 5);
@@ -796,7 +823,7 @@ export const gameplay = {
       if (V2) {
         run.scoreT = (run.scoreT ?? 0) - dt;
         if (run.scoreT <= 0) { run.redrawScore?.(); run.scoreT = 0.25; }
-        run.redrawSign?.();
+        drawSign();
         const n = hitCount();
         if (n !== run.hitN) { run.hitN = n; run.fb = { label: FB_SEQ[(n - 1 + FB_SEQ.length) % FB_SEQ.length], age: 0 }; }
       }

@@ -7,6 +7,7 @@ import { state } from './data.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
 import { kaiConsentAge, needsParentConsent } from './kai-mock.js';
 import { restrictMultiplayer } from './screens-multiplayer.js';
+import { listArrows, ARROW_ROW } from './screens-search-v2.js';
 
 // ISO 3166-1 alpha-2 codes with common English short names, sorted alphabetically.
 export const COUNTRIES = [
@@ -182,13 +183,18 @@ export function country(ctx) {
   const { kit, nav, menu, params, textEntry } = ctx;
   const vr = Boolean(menu.xr.active), keys = vr && params.typing;
   const L = countryLayout(kit), { m, inner: INNER, rowH: ROW_H, pitch: PITCH, fieldY: FIELD_Y, rowTop: ROW_TOP } = L;
-  const VISIBLE = Math.max(1, Math.min(4, Math.floor((L.bottom - 24 - ROW_TOP + m.TARGET_GAP) / PITCH)));
-  const ROW_W = INNER - m.TARGET_MIN - m.TARGET_GAP, ROW_X = 800 - INNER / 2 + ROW_W / 2;
-  const CHEV_X = 800 + INNER / 2 - m.TARGET_MIN / 2;
+  // Derrick Dec 8 10:53: full-width rows; when the matches overflow, the list leaves ARROW_ROW and the Up/Down pair
+  // sits centred beneath it (no side column).
+  const rowsIn = room => Math.max(1, Math.min(4, Math.floor((room + m.TARGET_GAP) / PITCH)));
+  const ALL_ROOM = L.bottom - 24 - ROW_TOP, FIT_ALL = rowsIn(ALL_ROOM), FIT_ARROWS = rowsIn(ALL_ROOM - ARROW_ROW());
+  const ROW_W = INNER, ROW_X = 800;
   stopTyping();
   params.query ??= '';
   params.code ??= initialCountryCode();
   let matches = countryMatches(params.query), shown = [];
+  // Rows shown: every match when they all fit; else the count that fits above the arrow row (re-evaluated per query).
+  const visibleFor = n => n <= FIT_ALL ? FIT_ALL : FIT_ARROWS;
+  let VISIBLE = visibleFor(matches.length);
   if (params.offset == null) {
     // Scroll the pre-selected country into view, a couple of rows from the top.
     const at = matches.findIndex(c => c.code === params.code);
@@ -229,7 +235,7 @@ export function country(ctx) {
     cancel = textEntry.requestQuery({ value: params.query, label: 'Search countries', maxLength: 40,
       onChange: value => setQuery(value), onSubmit: end, onCancel: end });
   } else {
-    for (let i = 0; i < VISIBLE; i++) {
+    for (let i = 0; i < FIT_ALL; i++) {
       const row = plate(kit, `country-row-${i}`, ROW_X, ROW_TOP + ROW_H / 2 + i * PITCH, ROW_W, ROW_H, (g, W, H) => {
         const c = shown[i]; if (!c) return;
         const on = c.code === params.code;
@@ -252,9 +258,7 @@ export function country(ctx) {
     }
     empty = plate(kit, 'country-empty', ROW_X, ROW_TOP + 60, ROW_W, 60, (g, W) =>
       T(g, 'No countries found', W / 2, 40, { size: Math.max(m.TEXT_MIN, Math.round(m.BODY * 0.8)), color: palette.mutedText, align: 'center', max: W }));
-    const page = VISIBLE - 1;
-    arrows.push(homeV2Chevron({ kit, menu }, 'country-up', CHEV_X, ROW_TOP + ROW_H / 2, 'up', true, () => scroll(-page)),
-      homeV2Chevron({ kit, menu }, 'country-down', CHEV_X, ROW_TOP + ROW_H / 2 + (VISIBLE - 1) * PITCH, 'down', true, () => scroll(page)));
+    arrows.push(...listArrows({ kit, menu }, 'country', 800, ROW_TOP + FIT_ARROWS * PITCH - m.TARGET_GAP, scroll, { step: Math.max(1, FIT_ARROWS - 1) }));
     parts.push(...rows, empty, ...arrows);
   }
   function scroll(delta) {
@@ -263,6 +267,7 @@ export function country(ctx) {
   }
   function update() {
     matches = countryMatches(params.query);
+    VISIBLE = visibleFor(matches.length);
     params.offset = Math.max(0, Math.min(limit(), params.offset));
     shown = matches.slice(params.offset, params.offset + VISIBLE);
     rows.forEach((r, i) => { const absent = !shown[i]; r.hidden = absent; setDisabled(menu, r, absent); if (!absent) r.redraw(); });

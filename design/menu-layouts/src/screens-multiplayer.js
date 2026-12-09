@@ -5,7 +5,7 @@ import { TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP, CENTRE, onTokens, PROFI
 import { state, FRIENDS, signedIn } from './data.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
 import { demoAction } from './demo-picker.js';
-import { searchV2Scroll } from './screens-search-v2.js';
+import { searchV2Scroll, listArrows, ARROW_ROW } from './screens-search-v2.js';
 
 export const MULTIPLAYER_KEYS = ['presence', 'movement', 'friendsCanJoin', 'voice'];
 export const multiplayerState = {
@@ -114,16 +114,17 @@ export function textPlate(ctx, name, x, top, w, items, { fill = false, align = '
   return it;
 }
 /** A clipped vertical list (kit movingPart/scrollMotion through the shared Search registries).
- * items: [{ h: width => height, make: (x, y, w, h) => part }]. When the items overflow `h`, the
- * list narrows by one chevron column and up/down chevrons (`${id}-up|down`) scroll one item. */
+ * items: [{ h: width => height, make: (x, y, w, h) => part }]. When the items overflow `h`, the list ends one
+ * ARROW_ROW higher and up/down chevrons (`${id}-up|down`, one item per step) sit centred beneath it. */
 export function scrollList(ctx, { id, owner, x, top, w, h, items, store = {}, busy = false, snap = false }) {
   const { TARGET_MIN, TARGET_GAP } = tokens(ctx);
   const measure = width => { const hs = items.map(it => it.h(width)); return { hs, total: hs.reduce((a, b) => a + b, 0) + TARGET_GAP * (hs.length - 1) }; };
   let listW = w, { hs, total } = measure(w);
   const scroll = total > h + 0.5;
-  if (scroll) { listW = w - TARGET_MIN - TARGET_GAP; ({ hs, total } = measure(listW)); }
-  // snap: the window ends after the last whole row that fits at the top, so no row shows half-cut there.
-  if (scroll && snap) h = snapHeight(hs, h, TARGET_GAP, TARGET_MIN * 2 + TARGET_GAP);
+  // Overflow (Derrick Dec 8 10:53): the list keeps its full width and ends ARROW_ROW above `h`; the Up/Down pair sits
+  // centred beneath it. snap: the window ends after the last whole row, so no row shows half-cut.
+  if (scroll) h -= ARROW_ROW();
+  if (scroll && snap) h = snapHeight(hs, h, TARGET_GAP, Math.min(hs[0], h));
   const left = x - w / 2, lx = left + listW / 2, tops = [];
   hs.reduce((acc, ih) => { tops.push(acc); return acc + ih + TARGET_GAP; }, 0);
   const parts = items.map((it, i) => it.make(lx, top + tops[i] + hs[i] / 2, listW, hs[i]));
@@ -136,9 +137,7 @@ export function scrollList(ctx, { id, owner, x, top, w, h, items, store = {}, bu
   const places = parts.map(p => mover(ctx.menu, p, viewport));
   const m = motion(ctx.menu, owner, () => limit, n => { store.offset = n; },
     (v, moving) => places.forEach((place, i) => place(lx, top + tops[i] + hs[i] / 2 - pos(v), moving || busy)));
-  const ax = left + w - TARGET_MIN / 2;
-  m.arrows = [homeV2Chevron(ctx, `${id}-up`, ax, top + TARGET_MIN / 2, 'up', false, () => m.move(-1)),
-    homeV2Chevron(ctx, `${id}-down`, ax, top + h - TARGET_MIN / 2, 'down', false, () => m.move(1))];
+  m.arrows = listArrows(ctx, id, x, top + h, d => m.move(d));
   m.reset(Math.min(limit, store.offset ?? 0));
   return [...parts, ...m.arrows];
 }

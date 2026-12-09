@@ -136,3 +136,27 @@ export function scrollLists(page) {
     return out;
   });
 }
+
+/** Derrick Dec 8 10:53: every vertical list's Up/Down chevrons are a centred pair BENEATH the list (never beside or
+ * above it). For each scrolling vertical list (rows + arrows sharing it.scrollList): both arrows visible, on one row
+ * below the clip window's bottom, symmetric about the window's centre x. Lists whose items all fit show no arrows. */
+export function chevronsBeneath(page, keyFilter = null) {
+  return page.evaluate(source => {
+    const only = source ? new RegExp(source) : null;
+    const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing);
+    const lists = new Map();
+    for (const i of live) if (i.scrollViewports && i.scrollList && !i.scrollAbsent) (lists.get(i.scrollList) ?? lists.set(i.scrollList, []).get(i.scrollList)).push(i);
+    const out = [];
+    for (const [id, rows] of lists) {
+      const arrows = live.filter(i => i.scrollList === id && !i.scrollViewports && /-(up|down)$/.test(i.key ?? '') && !i.hidden);
+      if (!arrows.length || (only && !arrows.some(a => only.test(a.key)))) continue;
+      const v = rows[0].scrollViewports[0], cx = v.x + v.w / 2, bottom = v.y + v.h;
+      const [up, down] = ['up', 'down'].map(d => arrows.find(a => a.key.endsWith(`-${d}`)));
+      const ok = Boolean(up && down) && Math.abs(up.y - down.y) < 0.5 && up.y - up.h / 2 >= bottom - 0.5
+        && Math.abs((up.x + down.x) / 2 - cx) <= 1 && up.x < down.x;
+      out.push({ list: up?.key.replace(/-up$/, '') ?? arrows[0].key, ok, window: { x: Math.round(v.x), y: Math.round(v.y), w: Math.round(v.w), h: Math.round(v.h) },
+        up: up && [Math.round(up.x), Math.round(up.y)], down: down && [Math.round(down.x), Math.round(down.y)] });
+    }
+    return out;
+  }, keyFilter);
+}

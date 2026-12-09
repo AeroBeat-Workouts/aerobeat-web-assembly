@@ -5,11 +5,12 @@
 //
 // Every page is ONE band-filling v2Centre panel (y 198–848; 1300 wide, NARROW.width on phones), so the review
 // shell never rescales it. Dense pages split into tabs (`${prefix}-tab-${key}`) and, when a tab's rows still do
-// not fit, into pages of whole rows behind the kit's circular chevrons (`${prefix}-page-up|down`). Text never
+// not fit, into pages of whole rows with the kit's circular chevrons (`${prefix}-page-up|down`) centred beneath. Text never
 // shrinks below the tokens. Tab and page live in nav params (`nkTab`, `nkPage`), so refreshes keep them.
 // Buttons keep the item fields tools/e2e.mjs reads: label, sub (reason), icon, accent and disabled.
-import { FONT, T, rr, glyph, wrapLines, part, palette, isNarrow, NARROW, homeV2Chevron, strokeWidth } from '@aerobeat/web-ui/menu-kit';
+import { FONT, T, rr, glyph, wrapLines, part, palette, isNarrow, NARROW, homeV2Chevron, strokeWidth, disableTarget } from '@aerobeat/web-ui/menu-kit';
 import { TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP, CENTRE, onTokens, PROFILE, VR_PAGE_W } from './tokens.js';
+import { listArrows, ARROW_ROW } from './screens-search-v2.js';
 
 export let NK = Object.freeze({ top: 198, bottom: 848, wide: 1300, pad: 24 });
 let SUB_LABEL = BODY;
@@ -159,10 +160,9 @@ export function nkPage(ctx, { prefix, title, shortTitle, tabs = [], tab, onTab, 
   const headY = NK.top + PAD + TARGET_MIN / 2, bottom = NK.bottom - PAD;
   tab ??= tabs.some(t => t.key === params.nkTab) ? params.nkTab : tabs[0]?.key;
   const go = patch => nav.go(nav.current, { ...nav.params, ...patch });
-  const chevrons = 2 * TARGET_MIN + 2 * TARGET_GAP;
   const tabW = tabs.map(t => Math.max(TARGET_MIN, Math.ceil(textWidth(t.label, H3) + 40)));
   const tabsTotal = tabW.reduce((a, b) => a + b, 0) + Math.max(0, tabs.length - 1) * TARGET_GAP;
-  // A long title gives way to its short form before stepping below H3 (phones, chevrons beside it).
+  // A long title gives way to its short form before stepping below H3 (phones).
   const fitTitle = room => { if (shortTitle && textWidth(title, H3) > room) title = shortTitle; let s = H2; while (s > TEXT_MIN && textWidth(title, s) > room) s--; return s; };
   // Layout: tabs beside the title when wide and room allows (H2, else H3 title), else on their own row.
   const layout = reserve => {
@@ -179,26 +179,30 @@ export function nkPage(ctx, { prefix, title, shortTitle, tabs = [], tab, onTab, 
     return [{ ...r, choices: [] }, ...choiceLines(r.choices, inner).map(line => ({ plain: true, choices: line.items.map(i => ({ ...i.spec, w: i.w })) }))];
   });
   let pageRows = rows;
-  const paginate = top => {
+  // reserve: room kept free at the bottom of every page (the Up/Down row when paged).
+  const paginate = (top, reserve = 0) => {
     pageRows = split(top);
     const measured = pageRows.map(r => measureRow(r, inner, narrow)), pages = [[]]; let used = 0;
     measured.forEach((m, i) => {
       const add = (pages.at(-1).length ? TARGET_GAP : 0) + m.h;
-      if (pages.at(-1).length && used + add > bottom - top + 0.5) { pages.push([]); used = m.h; } else used += add;
+      if (pages.at(-1).length && used + add > bottom - reserve - top + 0.5) { pages.push([]); used = m.h; } else used += add;
       pages.at(-1).push(i);
     });
     return { measured, pages };
   };
-  let L = layout(0), P = paginate(L.top);
-  if (P.pages.length > 1) { L = layout(chevrons); P = paginate(L.top); }
+  // Derrick Dec 8 10:53: when the rows need more than one page, the page Up/Down pair sits centred beneath the rows
+  // (never in the header), so every page leaves ARROW_ROW free at its bottom.
+  const L = layout(0);   // the header no longer reserves chevron room
+  let P = paginate(L.top);
+  if (P.pages.length > 1) P = paginate(L.top, ARROW_ROW());
   const paged = P.pages.length > 1, page = Math.max(0, Math.min(P.pages.length - 1, Number(params.nkPage) || 0));
   const parts = [part(kit, `${prefix}-page`, 800, (NK.top + NK.bottom) / 2, w, NK.bottom - NK.top, (g) => {
-    T(g, title, PAD, headY - NK.top + L.size * 0.36, { size: L.size, color: palette.text, max: inner - (paged ? chevrons : 0) });
+    T(g, title, PAD, headY - NK.top + L.size * 0.36, { size: L.size, color: palette.text, max: inner });
   }, undefined, { v2Centre: true })];
   if (tabs.length) {
     const select = onTab ?? (key => go({ nkTab: key, nkPage: 0 }));
     if (L.beside) {
-      let x = right - (paged ? chevrons : 0) - tabsTotal;
+      let x = right - tabsTotal;
       tabs.forEach((t, i) => { parts.push(nkButton(kit, { name: `${prefix}-tab-${t.key}`, label: t.label, size: H3, x: x + tabW[i] / 2, y: headY, w: tabW[i], h: TARGET_MIN,
         accent: t.key === tab, onSelect: () => { if (t.key !== tab) select(t.key); } })); x += tabW[i] + TARGET_GAP; });
     } else {
@@ -210,14 +214,16 @@ export function nkPage(ctx, { prefix, title, shortTitle, tabs = [], tab, onTab, 
       });
     }
   }
-  if (paged) {
-    parts.push(homeV2Chevron(ctx, `${prefix}-page-up`, right - TARGET_MIN * 1.5 - TARGET_GAP, headY, 'up', page <= 0, () => go({ nkPage: page - 1 })),
-      homeV2Chevron(ctx, `${prefix}-page-down`, right - TARGET_MIN / 2, headY, 'down', page >= P.pages.length - 1, () => go({ nkPage: page + 1 })));
-  }
   let y = L.top;
   for (const i of P.pages[page]) {
     parts.push(...buildRow(ctx, pageRows[i], P.measured[i], left, y, inner, `${prefix}-row-${i}`));
     y += P.measured[i].h + TARGET_GAP;
+  }
+  if (paged) {
+    // At a fixed spot (the page's bottom minus the arrow row), so the pair does not move between pages.
+    const arrows = listArrows(ctx, `${prefix}-page`, 800, bottom - ARROW_ROW(), d => go({ nkPage: page + d }));
+    for (const [a, off] of [[arrows[0], page <= 0], [arrows[1], page >= P.pages.length - 1]]) if (disableTarget(menu, a, off)) a.redraw();
+    parts.push(...arrows);
   }
   if (back) parts.push(nkButton(kit, { name: `${prefix}-back`, label: 'Back', sub: back.sub, icon: 'back', x: 800 - w / 2 + 160, y: NK.bottom + PAD + SUB_H / 2, w: 320, h: SUB_H, onSelect: back.onSelect }));
   return { parts, tab, page, pages: P.pages.length };

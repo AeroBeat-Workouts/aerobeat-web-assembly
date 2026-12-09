@@ -3,7 +3,7 @@
 import { FONT, T, rr, glyph, coverRect, wrapLines, palette, fillPanel, hoverTip, panelSwitcher, NARROW, text, part,
   INNER, homeV2Chevron, disableTarget as setDisabled, movingPart, scrollMotion, attachScrollTicker, strokeWidth } from '@aerobeat/web-ui/menu-kit';
 import { twoLineBaselines } from './v2-panels.js';
-import { TEXT_MIN, BODY, H2, H3, TARGET_MIN, TARGET_GAP, CENTRE, onTokens, SWITCHED } from './tokens.js';
+import { TEXT_MIN, BODY, H2, H3, TARGET_MIN, TARGET_GAP, ICON, CENTRE, onTokens, SWITCHED } from './tokens.js';
 import { state, cover, PLAYLISTS } from './data.js';
 
 // The shared Home v2 panel band: the live centre between the bars (kit.layout.centre).
@@ -26,9 +26,10 @@ export const SEARCH_TAGS = [
   ...['High energy', 'Low impact', 'Seated friendly', 'Warm-up', 'Cool-down', 'Holiday'].map(label => ({ label, source: 'aerobeat' })),
   ...['Ranked', 'Curated', 'Speed', 'Tech', 'Fitness', 'Dance'].map(label => ({ label, source: 'beatsaver' })),
 ];
-const SOURCES = [['all', 'All'], ['aerobeat', 'AeroBeat'], ['beatsaver', 'BeatSaver']];
-const TABS = [['genre', 'Genre'], ['artist', 'Artist'], ['creator', 'Creator'], ['tag', 'Tag'], ['time', 'Time'], ['search', 'Search']];
-const FIELD_TABS = new Set(['artist', 'creator', 'search']);
+// Derrick Dec 8 10:53: no source row at the top. Icon-only filter buttons (kit glyphs), each named by its hover tooltip.
+// C4 20:39: Provider is one of them (kit 'cloud' glyph): All providers (default) / AeroBeat / BeatSaver, state `source`.
+const TABS = [['genre', 'Genre', 'genre'], ['artist', 'Artist', 'artist'], ['creator', 'Creator', 'creator'], ['tag', 'Tag', 'tag'], ['time', 'Time', 'time'], ['source', 'Provider', 'cloud']];
+const PROVIDERS = [['aerobeat', 'AeroBeat'], ['beatsaver', 'BeatSaver']];
 const POOL = [...new Map(Object.values(PLAYLISTS).flatMap(p => p.songs).map(s => [s.title, s])).values()];
 const ABOUT = 'Every song is mapped for Flow and Boxing, with a gentle warm-up at the start and an easy cool-down to finish.';
 function entry(n, name, creator, source, genre, tags, plays, count, about) {
@@ -60,7 +61,7 @@ const SEARCH_CREATORS = [...new Set(SEARCH_CATALOG.map(p => p.creator))].sort();
 /** Review-local Search state. Filters combine; results are always most popular first. */
 export const searchV2State = {
   source: 'all', tab: 'genre', genre: null, artist: null, creator: null, tag: null, time: null,
-  query: { artist: '', creator: '', search: '' },
+  query: { search: '' },
   selected: null, saved: new Set(), filterOffset: 0, resultsOffset: 0, songsOffset: 0,
   popup: false, typing: false, narrowTab: 'results',
 };
@@ -76,14 +77,13 @@ export function searchV2Results(s = searchV2State) {
 /** Rows for the current left-panel tab; key null means "any". */
 export function searchV2FilterItems(s = searchV2State) {
   if (s.tab === 'genre') return [{ key: null, label: 'All genres' }, ...SEARCH_GENRES.map(g => ({ key: g, label: g }))];
+  // The provider is not drawn on the row (Derrick Dec 8 10:53); it is the tag's hover text (tip).
   if (s.tab === 'tag') return [{ key: null, label: 'Any tag' }, ...SEARCH_TAGS.filter(t => s.source === 'all' || t.source === s.source)
-    .map(t => ({ key: t.label, label: t.label, sub: t.source === 'beatsaver' ? 'BeatSaver' : 'AeroBeat' }))];
+    .map(t => ({ key: t.label, label: t.label, tip: `${t.label} · ${t.source === 'beatsaver' ? 'BeatSaver' : 'AeroBeat'} tag` }))];
+  if (s.tab === 'source') return [{ key: 'all', label: 'All providers' }, ...PROVIDERS.map(([key, label]) => ({ key, label }))];
   if (s.tab === 'time') return [{ key: null, label: 'Any length' }, ...SEARCH_TIME_BUCKETS.map((b, i) => ({ key: i, label: b.label }))];
-  if (s.tab === 'artist' || s.tab === 'creator') {
-    const q = s.query[s.tab].trim().toLowerCase();
-    return [{ key: null, label: s.tab === 'artist' ? 'Any artist' : 'Any creator' },
-      ...(s.tab === 'artist' ? SEARCH_ARTISTS : SEARCH_CREATORS).filter(n => !q || n.toLowerCase().includes(q)).map(n => ({ key: n, label: n }))];
-  }
+  if (s.tab === 'artist') return [{ key: null, label: 'Any artist' }, ...SEARCH_ARTISTS.map(n => ({ key: n, label: n }))];
+  if (s.tab === 'creator') return [{ key: null, label: 'Any creator' }, ...SEARCH_CREATORS.map(n => ({ key: n, label: n }))];
   return [];
 }
 const POOL_ROWS = Math.max(SEARCH_GENRES.length, SEARCH_TAGS.length, SEARCH_TIME_BUCKETS.length, SEARCH_ARTISTS.length, SEARCH_CREATORS.length) + 1;
@@ -129,22 +129,6 @@ onTokens(() => { TOP = SWITCHED.top; BOTTOM = SWITCHED.bottom; GAP = TARGET_GAP;
 const panel = (kit, name, x, w, draw) => part(kit, name, x, (TOP + BOTTOM) / 2, w, BOTTOM - TOP, draw);
 const plate = (kit, name, x, y, w, h, draw, onSelect, extra = {}) =>
   part(kit, name, x, y, w, h, draw, onSelect, { kind: 'plate', noMat: true, depth: 1.7, ...extra });
-function tabIcon(g, kind, cx, cy, ink) {
-  g.save(); g.strokeStyle = ink; g.fillStyle = ink; g.lineWidth = strokeWidth(2.4); g.lineCap = 'round'; g.lineJoin = 'round';
-  if (kind === 'genre') {
-    g.beginPath(); g.ellipse(cx - 4, cy + 7, 5.5, 4.2, -0.4, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.moveTo(cx + 1, cy + 6); g.lineTo(cx + 1, cy - 10); g.quadraticCurveTo(cx + 3, cy - 4, cx + 9, cy - 3); g.stroke();
-  } else if (kind === 'artist') glyph(g, 'mic', cx, cy, 11, ink);
-  else if (kind === 'creator') glyph(g, 'account', cx, cy + 1, 12, ink);
-  else if (kind === 'tag') {
-    g.beginPath(); g.moveTo(cx - 10, cy - 8); g.lineTo(cx + 3, cy - 8); g.lineTo(cx + 11, cy); g.lineTo(cx + 3, cy + 8); g.lineTo(cx - 10, cy + 8); g.closePath(); g.stroke();
-    g.beginPath(); g.arc(cx - 4, cy, 2, 0, Math.PI * 2); g.fill();
-  } else if (kind === 'time') {
-    g.beginPath(); g.arc(cx, cy, 10, 0, Math.PI * 2); g.stroke();
-    g.beginPath(); g.moveTo(cx, cy - 6); g.lineTo(cx, cy); g.lineTo(cx + 5, cy + 2); g.stroke();
-  } else glyph(g, 'search', cx, cy, 11, ink);
-  g.restore();
-}
 
 // ---- Clipped scrolling: the shared kit tween/crop/fade; this module owns the registries ----------
 // Search, Playlist preview and Theme share these host-owned Sets and one ticker per runtime.
@@ -196,12 +180,9 @@ export const rowsThatFit = (room, pitch, gap) => Math.max(1, Math.floor((room + 
 // ctx.textEntry is the ONE entry for this kit. `cancel` is the active request's silent cleanup.
 let views = {}, cancel = null, typingField = null;
 function setQuery(value) {
-  const tab = searchV2State.tab;
-  if (!FIELD_TABS.has(tab)) return;
-  searchV2State.query[tab] = value.slice(0, 32);
+  searchV2State.query.search = value.slice(0, 32);
   views.field?.redraw();
-  views.filters?.update(true);
-  if (tab === 'search') filtersChanged();
+  filtersChanged();
 }
 /** The request ended (Done/Enter/blur submit, Escape cancel, or a silent stop). */
 function endTyping() {
@@ -218,7 +199,7 @@ function startTyping(ctx, field) {
   // XR: the world keyboard temporarily replaces the result rows.
   if (menu.xr.active) { searchV2State.typing = true; views.results?.update(false); }
   typingField = field;
-  cancel = textEntry.requestQuery({ value: searchV2State.query[searchV2State.tab] ?? '', label: 'Search', maxLength: 32,
+  cancel = textEntry.requestQuery({ value: searchV2State.query.search ?? '', label: 'Search', maxLength: 32,
     onChange: value => { if (field.alive && !field.removing) setQuery(value); },
     onSubmit: endTyping, onCancel: endTyping });
   field.redraw();
@@ -235,121 +216,102 @@ const WIDE = { filters: { x: 255, w: 470 }, results: { x: 800, w: 580 }, detail:
 const mid = top => top + HIT / 2;
 
 // ---- Left: Filters ----------------------------------------------------------------------------
-// Sources (one row), six labelled tabs (3×2), then the radio list with its chevrons in the right column.
+// Derrick Dec 8 10:53: the Search input at the top (results = its text AND every active filter), then one row of
+// icon-only filter buttons (Genre pressed by default; hover names each), then the radio list for the pressed filter
+// with its Up/Down pair centred beneath it.
+/** Shared rule (Derrick Dec 8 10:53): a vertical list's Up/Down chevrons are a centred pair beneath it, never beside
+ * or above. Returns [up, down] at listBottom + TARGET_GAP, ARROW_DX either side of cx. */
+export const ARROW_DX = 55;
+export function listArrows(ctx, prefix, cx, listBottom, move, { step = 1, upKey = `${prefix}-up`, downKey = `${prefix}-down` } = {}) {
+  const y = listBottom + TARGET_GAP + TARGET_MIN / 2;
+  return [homeV2Chevron(ctx, upKey, cx - ARROW_DX, y, 'up', false, () => move(-step)),
+    homeV2Chevron(ctx, downKey, cx + ARROW_DX, y, 'down', false, () => move(step))];
+}
+/** Height a list with chevrons beneath it may use above `bottom` (the chevron row plus its gap). */
+export const ARROW_ROW = () => TARGET_GAP + TARGET_MIN;
 function filters(ctx, x, width) {
   const { kit, menu } = ctx, inner = width - PAD * 2, left = x - inner / 2, out = [];
-  const tabsTop = ROW0 + PITCH, listTop = tabsTop + 2 * PITCH; // 322, 522
+  // One row of icon buttons when TARGET_MIN targets fit TARGET_GAP apart; otherwise two rows (VR: 3 + 2).
+  const n = TABS.length, perRow = n * HIT + (n - 1) * GAP <= inner + 0.5 ? n : Math.ceil(n / 2), tabRows = Math.ceil(n / perRow);
+  const tabsTop = ROW0 + PITCH, listTop = tabsTop + tabRows * PITCH;
   const owner = panel(kit, 'search-filters', x, width, (g, W) => {
     g.fillStyle = palette.divider; g.fillRect(PAD, listTop - TOP - GAP / 2 - 0.75, W - PAD * 2, 1.5);
   });
   out.push(owner);
-  // Source segments: widths follow their labels, all >= 75 with 25 between.
-  const natural = SOURCES.map(([, label]) => measure(label, TEXT_MIN));
-  const avail = inner - GAP * (SOURCES.length - 1);
-  let extra = (avail - natural.reduce((a, b) => a + b, 0)) / SOURCES.length;
-  const floor = natural.filter(w => w + extra < HIT);
-  if (floor.length) extra = (avail - HIT * floor.length - natural.filter(w => w + extra >= HIT).reduce((a, b) => a + b, 0)) / (SOURCES.length - floor.length);
-  const segW = natural.map(w => Math.max(HIT, w + extra));
-  let cursor = left;
-  const segments = SOURCES.map(([key, label], i) => {
-    const sx = cursor + segW[i] / 2; cursor += segW[i] + GAP;
-    return plate(kit, `search-source-${key}`, sx, mid(ROW0), segW[i], HIT, (g, W, H) => {
-      const on = searchV2State.source === key;
-      rr(g, 1, 1, W - 2, H - 2, H / 2);
-      if (on) { g.fillStyle = palette.text; g.fill(); } else { g.fillStyle = palette.rowFill; g.fill(); }
-      text(g, label, W / 2, H / 2 + TEXT_MIN * 0.36, { size: TEXT_MIN, align: 'center', color: on ? palette.panelFill : palette.text, max: W - 8 });
-    }, () => {
-      searchV2State.source = key;
-      if (searchV2State.tag && !SEARCH_TAGS.some(t => t.label === searchV2State.tag && (key === 'all' || t.source === key))) searchV2State.tag = null;
-      segments.forEach(s => s.redraw()); views.filters.update(false); filtersChanged();
-    }, { depth: 1.69 });
-  });
-  out.push(...segments);
-  // Tabs, three per row: icon left of its label with a gap, the pair centred (Derrick Dec 7 18:55: never draw
-  // text under an icon). A label too wide for that stacks icon over label, only where the tab is tall enough.
-  const tabW = (inner - GAP * 2) / 3, ICON = 24, ICON_GAP = 10;
-  const tabs = TABS.map(([key, label], i) => {
-    const tab = plate(kit, `search-tab-${key}`, left + tabW / 2 + (i % 3) * (tabW + GAP), mid(tabsTop + Math.floor(i / 3) * PITCH), tabW, HIT, (g, W, H) => {
-      const on = searchV2State.tab === key, ink = on ? palette.highlight : palette.text;
-      rr(g, 1, 1, W - 2, H - 2, 16);
-      if (on) { g.fillStyle = palette.selectedFill; g.fill(); } else { g.strokeStyle = palette.divider; g.lineWidth = strokeWidth(2); g.stroke(); }
-      const labelW = measure(label, TEXT_MIN), row = ICON + ICON_GAP + labelW;
-      if (row <= W - 16 || H < ICON + TEXT_MIN + 24) {
-        const x0 = Math.max(8, (W - row) / 2);
-        tabIcon(g, key, x0 + ICON / 2, H / 2, ink);
-        text(g, label, x0 + ICON + ICON_GAP, H / 2 + TEXT_MIN * 0.36, { size: TEXT_MIN, color: ink, max: W - 8 - (x0 + ICON + ICON_GAP) });
-        return;
-      }
-      tabIcon(g, key, W / 2, 8 + ICON / 2, ink);
-      text(g, label, W / 2, H - 12, { size: TEXT_MIN, align: 'center', color: ink, max: W - 8 });
-    }, () => setTab(key), { depth: 1.69 });
-    hoverTip(kit, tab, label, { width: 220, height: HIT });
-    return tab;
-  });
-  out.push(...tabs);
-  const placeholder = { artist: 'Search artists', creator: 'Search creators', search: 'Playlists or songs' };
+  // The Search input: the same query entry as before (hidden DOM input flat, world keyboard in XR).
   const FIELD = 32;
-  const field = plate(kit, 'search-field', x, mid(listTop), inner, HIT, (g, W, H, it) => {
+  const field = plate(kit, 'search-field', x, mid(ROW0), inner, HIT, (g, W, H, it) => {
     const focused = Boolean(cancel) && typingField === it;
     rr(g, 1, 1, W - 2, H - 2, 18); g.fillStyle = palette.rowFill; g.fill();
     g.strokeStyle = focused ? palette.highlight : palette.mutedText; g.lineWidth = strokeWidth(2); g.stroke();
     glyph(g, 'search', 32, H / 2, 11, palette.mutedText);
-    const q = searchV2State.query[searchV2State.tab] ?? '';
-    const shown = q ? fit(g, q, W - 84, FIELD) : placeholder[searchV2State.tab] ?? '';
+    const q = searchV2State.query.search ?? '';
+    const shown = q ? fit(g, q, W - 84, FIELD) : 'Playlists or songs';
     const w = text(g, shown, 60, H / 2 + FIELD * 0.36, { size: FIELD, weight: q ? 700 : 400, color: q ? palette.text : palette.mutedText, max: W - 80 });
     if (focused) { g.fillStyle = palette.highlight; g.fillRect(60 + (q ? w : 0) + 2, H / 2 - 16, 2, 32); }
-  }, () => startTyping(ctx, field), { depth: 1.69, hidden: !FIELD_TABS.has(searchV2State.tab) });
-  setDisabled(menu, field, field.hidden);
-  const hintW = inner - PITCH;
-  const hint = plate(kit, 'search-hint', left + hintW / 2, mid(listTop + PITCH), hintW, HIT, (g, W) =>
-    wrapLines(g, 'Matches playlist and song names.', W, { size: TEXT_MIN, weight: 400 }).slice(0, 2)
-      .forEach((line, i) => text(g, line, 0, 30 + i * 34, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W })),
-  undefined, { hidden: searchV2State.tab !== 'search' });
+  }, () => startTyping(ctx, field), { depth: 1.69 });
+  hoverTip(kit, field, 'Search playlists and songs', { width: 360, height: HIT });
   views.field = field;
-  out.push(field, hint);
+  out.push(field);
+  // Icon-only filter buttons, square TARGET_MIN targets spread across each row; each is named by its hover tooltip.
+  const step = perRow > 1 ? (inner - HIT) / (perRow - 1) : 0;
+  const tabs = TABS.map(([key, label, icon], i) => {
+    const r = Math.floor(i / perRow), c = i % perRow, inRow = Math.min(perRow, n - r * perRow);
+    const tx = inRow === perRow ? left + HIT / 2 + c * step : x + (c - (inRow - 1) / 2) * step;
+    const tab = plate(kit, `search-tab-${key}`, tx, mid(tabsTop + r * PITCH), HIT, HIT, (g, W, H) => {
+      const on = searchV2State.tab === key, ink = on ? palette.highlight : palette.text;
+      rr(g, 1, 1, W - 2, H - 2, 16);
+      if (on) { g.fillStyle = palette.selectedFill; g.fill(); } else { g.strokeStyle = palette.divider; g.lineWidth = strokeWidth(2); g.stroke(); }
+      glyph(g, icon, W / 2, H / 2, ICON / 2, ink);
+    }, () => setTab(key), { depth: 1.69, filterTab: key, iconOnly: true });
+    hoverTip(kit, tab, label, { width: 220, height: HIT });
+    return tab;
+  });
+  out.push(...tabs);
 
-  // Radio rows (TARGET_MIN tall, TARGET_GAP apart) fill the panel down to its inner padding: as many whole rows
-  // as fit (Derrick Dec 7 18:46 rule 5), one fewer under the text field.
-  const fits = withField => rowsThatFit(BOTTOM - PAD - (withField ? listTop + PITCH : listTop), PITCH, GAP);
-  // The chevron column is only reserved when some tab's list can scroll; otherwise rows span the chip row's width.
-  const rowW = POOL_ROWS <= fits(true) ? inner : inner - PITCH, rowX = left + rowW / 2;
-  const viewport = { x: left, y: listTop, w: rowW, h: fits(false) * PITCH - GAP };
+  // Radio rows (TARGET_MIN tall, TARGET_GAP apart): as many as fit above the chevron row; all rows to the panel's
+  // inner padding when every item fits (Derrick Dec 7 18:46 rule 5).
+  const room = BOTTOM - PAD - listTop;
+  const fitsAll = count => count * PITCH - GAP <= room + 0.5;
+  const visibleFor = count => fitsAll(count) ? count : rowsThatFit(room - ARROW_ROW(), PITCH, GAP);
+  const rowW = inner, rowX = x;
   let items = searchV2FilterItems();
-  const visible = () => fits(FIELD_TABS.has(searchV2State.tab));
+  const viewport = { x: left, y: listTop, w: rowW, h: visibleFor(items.length) * PITCH - GAP };
+  const visible = () => visibleFor(items.length);
   const rows = [], places = [];
   const list = motion(menu, owner, () => Math.max(0, items.length - visible()), n => { searchV2State.filterOffset = n; },
     (value, busy) => places.forEach((place, i) => place(rowX, viewport.y + HIT / 2 + (i - value) * PITCH, busy, i >= items.length)));
   for (let i = 0; i < POOL_ROWS; i++) {
     const row = plate(kit, `search-radio-${i}`, rowX, viewport.y + HIT / 2 + i * PITCH, rowW, HIT, (g, W, H) => {
       const item = items[i]; if (!item) return;
-      const key = searchV2State.tab === 'search' ? undefined : searchV2State[searchV2State.tab];
-      const on = item.key === key, ink = on ? palette.text : palette.disabled;
+      const on = item.key === searchV2State[searchV2State.tab], ink = on ? palette.text : palette.disabled;
       rr(g, 1, 1, W - 2, H - 2, 18); g.strokeStyle = ink; g.lineWidth = strokeWidth(2); g.stroke();
       g.beginPath(); g.arc(36, H / 2, 11, 0, Math.PI * 2); g.stroke();
       if (on) { g.beginPath(); g.arc(36, H / 2, 5.5, 0, Math.PI * 2); g.fillStyle = palette.text; g.fill(); }
       const max = W - 64 - 16;
-      if (item.sub) {
-        text(g, fit(g, item.label, max, 28), 64, 32, { size: 28, max });
-        text(g, item.sub, 64, 63, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max });
-      } else text(g, fit(g, item.label, max, 30), 64, H / 2 + 11, { size: 30, max });
+      text(g, fit(g, item.label, max, 30), 64, H / 2 + 11, { size: 30, max });
     }, () => {
-      const item = items[i]; if (!item || searchV2State.tab === 'search') return;
+      const item = items[i]; if (!item) return;
       searchV2State[searchV2State.tab] = item.key;
+      // A provider change drops a tag that provider doesn't offer (tags belong to one provider).
+      if (searchV2State.tab === 'source' && searchV2State.tag && !SEARCH_TAGS.some(t => t.label === searchV2State.tag && (item.key === 'all' || t.source === item.key))) searchV2State.tag = null;
       rows.forEach((r, k) => { if (k < items.length) r.redraw(); });
       filtersChanged();
     });
+    // Tag rows name their provider in the hover text only (never drawn on the row).
+    hoverTip(kit, row, () => items[i]?.tip ?? items[i]?.label ?? '', { width: 360, height: HIT });
     rows.push(row); places.push(mover(menu, row, viewport));
   }
   out.push(...rows);
-  // Chevrons share the right column beside the bottom two rows (both list heights end on the same row).
-  const chevX = left + inner - HIT / 2, bottom = listTop + viewport.h;
-  list.arrows = [homeV2Chevron(ctx, 'search-filter-up', chevX, bottom - PITCH - HIT / 2, 'up', false, () => list.move(-1)),
-    homeV2Chevron(ctx, 'search-filter-down', chevX, bottom - HIT / 2, 'down', false, () => list.move(1))];
+  list.arrows = listArrows(ctx, 'search-filter', x, listTop + viewport.h, d => list.move(d));
+  const placeArrows = () => {
+    const y = listTop + viewport.h + TARGET_GAP + TARGET_MIN / 2;
+    for (const a of list.arrows) { if (a.y !== y) { a.y = y; a.base.copy(ctx.ctx.worldAt(a.x, y, a.depth ?? 1.8)); a.root.setPosition(a.base); } }
+  };
   out.push(...list.arrows);
   views.filters = { update(reset) {
-    const withField = FIELD_TABS.has(searchV2State.tab);
-    viewport.y = withField ? listTop + PITCH : listTop; viewport.h = visible() * PITCH - GAP;
     items = searchV2FilterItems();
+    viewport.h = visible() * PITCH - GAP; placeArrows();
     list.reset(reset ? 0 : searchV2State.filterOffset);
     rows.forEach((r, k) => { if (k < items.length && !r.hidden) r.redraw(); });
   } };
@@ -358,8 +320,6 @@ function filters(ctx, x, width) {
     stopTyping();
     searchV2State.tab = key;
     tabs.forEach(t => t.redraw());
-    field.hidden = !FIELD_TABS.has(key); setDisabled(menu, field, field.hidden); field.redraw();
-    hint.hidden = key !== 'search';
     views.filters.update(true);
   }
   views.filters.update(false);
@@ -371,7 +331,7 @@ function filters(ctx, x, width) {
 function resultsPanel(ctx, x, width, narrow) {
   const { kit, menu, nav } = ctx, inner = width - PAD * 2, left = x - inner / 2, out = [];
   const owner = panel(kit, 'search-results', x, width);
-  const headW = inner - 2 * PITCH;
+  const headW = inner;
   // Title and count share the header row (HIT tall), so the count never runs under the first row at ROW0 + PITCH.
   const header = plate(kit, 'search-results-header', left + headW / 2, mid(ROW0), headW, HIT, (g, W, H) => {
     const [y1, y2] = twoLineBaselines(H, H2, TEXT_MIN);
@@ -380,7 +340,9 @@ function resultsPanel(ctx, x, width, narrow) {
     text(g, `${n} workout${n === 1 ? '' : 's'} · Popular first`, 0, y2, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W });
   });
   // As many 100px rows as fit below the header, down to the panel's inner padding (rule 5).
-  const ROW_H = 100, ROW_P = ROW_H + GAP, VISIBLE = rowsThatFit(BOTTOM - PAD - (ROW0 + PITCH), ROW_P, GAP);
+  // Rows fill the panel when the whole catalogue fits; otherwise the Up/Down pair sits centred beneath them.
+  const ROW_H = 100, ROW_P = ROW_H + GAP, room = BOTTOM - PAD - (ROW0 + PITCH);
+  const VISIBLE = SEARCH_CATALOG.length * ROW_P - GAP <= room + 0.5 ? SEARCH_CATALOG.length : rowsThatFit(room - ARROW_ROW(), ROW_P, GAP);
   const viewport = { x: left, y: ROW0 + PITCH, w: inner, h: VISIBLE * ROW_H + (VISIBLE - 1) * GAP };
   const empty = plate(kit, 'search-results-empty', x, viewport.y + 120, inner, 130, (g, W) => {
     text(g, 'No workouts found', W / 2, 50, { size: H3, align: 'center', max: W });
@@ -414,9 +376,7 @@ function resultsPanel(ctx, x, width, narrow) {
     rows.push(row); places.push(mover(menu, row, viewport));
   }
   out.push(...rows);
-  const right = left + inner;
-  list.arrows = [homeV2Chevron(ctx, 'search-results-up', right - PITCH - HIT / 2, mid(ROW0), 'up', false, () => list.move(-1)),
-    homeV2Chevron(ctx, 'search-results-down', right - HIT / 2, mid(ROW0), 'down', false, () => list.move(1))];
+  list.arrows = listArrows(ctx, 'search-results', x, viewport.y + viewport.h, d => list.move(d));
   out.push(...list.arrows);
   views.results = { update(reset) {
     header.redraw();
@@ -475,8 +435,10 @@ function detail(ctx, x, width) {
   hoverTip(kit, desc, 'Read more', { width: 240, height: HIT });
   out.push(owner, bookmark, workout, desc);
   // Songs: TARGET_MIN rows beside the chevron column, as many as fit the panel.
-  const SONGS = rowsThatFit(BOTTOM - PAD - songsTop, PITCH, GAP); // fill the panel (rule 5)
-  const rowW = MAX_SONGS <= SONGS ? inner : inner - PITCH, rowX = left + rowW / 2;
+  // Songs fill the panel when the longest playlist fits; otherwise the Up/Down pair is centred beneath them.
+  const songRoom = BOTTOM - PAD - songsTop;
+  const SONGS = MAX_SONGS * PITCH - GAP <= songRoom + 0.5 ? MAX_SONGS : rowsThatFit(songRoom - ARROW_ROW(), PITCH, GAP);
+  const rowW = inner, rowX = x;
   const viewport = { x: left, y: songsTop, w: rowW, h: SONGS * PITCH - GAP };
   const rows = [], places = [];
   const songs = () => selected()?.songs ?? [];
@@ -495,9 +457,7 @@ function detail(ctx, x, width) {
   }
   out.push(...rows);
   // Same placement as the Filters chevrons: the right column beside the list's last two rows (critic r1 214).
-  const chevX = left + inner - HIT / 2, songsBottom = songsTop + viewport.h, upY = SONGS > 1 ? songsBottom - PITCH - HIT / 2 : mid(songsTop);
-  list.arrows = [homeV2Chevron(ctx, 'search-songs-up', chevX, upY, 'up', false, () => list.move(-1)),
-    homeV2Chevron(ctx, 'search-songs-down', chevX, SONGS > 1 ? songsBottom - HIT / 2 : mid(songsTop + PITCH), 'down', false, () => list.move(1))];
+  list.arrows = listArrows(ctx, 'search-songs', x, songsTop + viewport.h, d => list.move(d));
   out.push(...list.arrows);
   let shownId;
   views.detail = { update() {

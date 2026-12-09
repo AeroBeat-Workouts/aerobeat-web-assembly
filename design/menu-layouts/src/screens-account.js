@@ -17,7 +17,7 @@ import qrcode from './vendor/qrcode.js';
 import { demoAction } from './demo-picker.js';
 import { multiplayerScreens, multiplayerPreferences, restrictMultiplayer, resetMultiplayerRegistration,
   page, pageButton, textPlate, layoutLines, wrap, textWidth, pageWidth, PAGE, snapHeight } from './screens-multiplayer.js';
-import { searchV2Scroll } from './screens-search-v2.js';
+import { searchV2Scroll, listArrows, ARROW_ROW } from './screens-search-v2.js';
 import { country } from './screens-country.js';
 import { needsParentConsent, kaiConsentAge } from './kai-mock.js';
 import { savedCalibration, saveCalibration } from './mock-calibration.js';
@@ -152,15 +152,15 @@ const buttonRow = (ctx, specs, maxW = 9999) => ({ h: () => TARGET_MIN, make: (x,
 const cardItem = (ctx, name, h, draw, opts) => ({ h: typeof h === 'function' ? h : () => h, make: (x, y, w, hh) => card(ctx, name, x, y, w, hh, draw, opts) });
 
 /** A clipped vertical list like the page kit's scrollList, but an item may be several parts (a row
- * with its buttons) that scroll together. Up/down chevrons sit in a right column. A part with
- * keepDisabled() stays disabled while the list moves. */
+ * with its buttons) that scroll together. When it overflows, the list keeps its full width and ends ARROW_ROW above
+ * its bottom; the Up/Down pair sits centred beneath it (Derrick Dec 8 10:53). A part with keepDisabled() stays
+ * disabled while the list moves. */
 function groupList(ctx, { id, owner, x, top, w, h, items, store = {} }) {
   const measure = (width) => { const hs = items.map((it) => it.h(width)); return { hs, total: hs.reduce((a, b) => a + b, 0) + TARGET_GAP * (hs.length - 1) }; };
   let listW = w, { hs, total } = measure(w);
   const scroll = total > h + 0.5;
-  if (scroll) { listW = w - TARGET_MIN - TARGET_GAP; ({ hs, total } = measure(listW)); }
   // The window ends after the last whole row (critic r1 227: the next row showed half-cut at the bottom).
-  if (scroll) h = snapHeight(hs, h, TARGET_GAP, TARGET_MIN * 2 + TARGET_GAP);
+  if (scroll) h = snapHeight(hs, h - ARROW_ROW(), TARGET_GAP, Math.min(hs[0], h - ARROW_ROW()));
   const left = x - w / 2, lx = left + listW / 2, tops = [];
   hs.reduce((acc, ih) => { tops.push(acc); return acc + ih + TARGET_GAP; }, 0);
   const groups = items.map((it, i) => [].concat(it.make(lx, top + tops[i] + hs[i] / 2, listW, hs[i])).filter(Boolean));
@@ -176,9 +176,7 @@ function groupList(ctx, { id, owner, x, top, w, h, items, store = {} }) {
     place(px, top + tops[i] + dy - pos(v), moving);
     if (p.keepDisabled?.() && disableTarget(ctx.menu, p, true)) p.redraw();
   })));
-  const ax = left + w - TARGET_MIN / 2;
-  m.arrows = [homeV2Chevron(ctx, `${id}-up`, ax, top + TARGET_MIN / 2, 'up', false, () => m.move(-1)),
-    homeV2Chevron(ctx, `${id}-down`, ax, top + h - TARGET_MIN / 2, 'down', false, () => m.move(1))];
+  m.arrows = listArrows(ctx, id, x, top + h, d => m.move(d));
   m.reset(Math.min(limit, store.offset ?? 0));
   return [...parts, ...m.arrows];
 }

@@ -146,6 +146,13 @@ const states = [
 ['253-home-v2-camera-allow','First run · Camera permission · Allow bottom right'],
 ['254-home-v2-u13-pending-check','Under 13 · Waiting for your parent · Check bottom right'],
 ['255-home-v2-nav-seven','Home · Bottom nav · Home, Search, Library, Settings, Create, Recordings, Lobby (no More)'],
+// Derrick Dec 8 items 2/3/8 + kit pin 8c93bfb (Home): more playlists per row on wider screens, the playlist hover card,
+// scroll peeks with edge fades, and the header tooltip below the top bar.
+['271-home-v2-layout-home-1920x1080','Home · 1920×1080 · more playlists per row',[1920,1080]],
+['272-home-v2-layout-home-2560x1080','Home · 2560×1080 · more playlists per row',[2560,1080]],
+['273-home-v2-playlist-hover','Home · Playlist hover card (songs and lengths)'],
+['274-home-v2-scroll-peek','Home · Scroll peek and edge fade (rows and Friends)'],
+['275-home-v2-header-tip','Home · Header tooltip below the top bar'],
 ];
 const root = document.getElementById('screens');
 for (const [name, title, size] of states) {

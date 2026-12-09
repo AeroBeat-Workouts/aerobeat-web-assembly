@@ -12,7 +12,7 @@ import { palette, panelSwitcher, isNarrow, narrowFramedScreens, NARROW, rr, glyp
 import { TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP, onTokens, SWITCHED } from './tokens.js';
 import { state, isPaid } from './data.js';
 import { homeV2State } from './screens-home-v2.js';
-import { searchV2Scroll } from './screens-search-v2.js';
+import { listArrows, ARROW_ROW, searchV2Scroll } from './screens-search-v2.js';
 import { drawMockAvatar } from './screens-account.js';
 import { demoAction } from './demo-picker.js';
 import { BAND, fit, panel, plate, redrawAll , twoLineBaselines } from './v2-panels.js';
@@ -168,7 +168,9 @@ function drawColourLabels(g, W) {
 function iconTab(ctx, x, inner, owner, views) {
   const { kit, menu } = ctx, s = avatarV2State, { mover, motion, ensureTicker } = searchV2Scroll;
   ensureTicker(menu);
-  const top = CONTENT, h = SWITCHED.bottom - PAD - top, listW = inner - PITCH, left = x - inner / 2, lx = left + listW / 2;
+  // Derrick Dec 8 10:53: the Up/Down pair sits centred beneath the list (full panel width above it).
+  const top = CONTENT, full = SWITCHED.bottom - PAD - top, listW = inner, left = x - inner / 2, lx = x;
+  let h = full;
   const tiles = [];
   // Section headers are informational (no target), so the row under one may sit closer (12).
   const header = (key, label) => ({ h: 50, after: 12, make: (cx, cy, w) => [{ dx: 0, part: plate(kit, `avatar-sec-${key}`, cx, cy, w, 50, (g, W, H) => {
@@ -212,6 +214,7 @@ function iconTab(ctx, x, inner, owner, views) {
   const tops = []; let acc = 0;
   for (const sp of specs) { tops.push(acc); acc += sp.h + (sp.after ?? GAP); }
   const total = acc - (specs.at(-1).after ?? GAP);
+  if (total > full + 0.5) h = full - ARROW_ROW();
   let limit = 0; while (limit < specs.length - 1 && total - tops[limit] > h + 0.5) limit++;
   const pos = v => { const i = Math.floor(v); return i >= limit ? tops[limit] : tops[i] + (tops[i + 1] - tops[i]) * (v - i); };
   const viewport = { x: left, y: top, w: listW, h };
@@ -219,9 +222,7 @@ function iconTab(ctx, x, inner, owner, views) {
   const places = entries.map(e => mover(menu, e.part, viewport));
   const m = motion(menu, owner, () => limit, n => { s.iconOffset = n; },
     (v, busy) => entries.forEach((e, k) => places[k](lx + e.dx, top + tops[e.i] + e.h / 2 - pos(v), busy)));
-  const ax = left + inner - HIT / 2;
-  m.arrows = [homeV2Chevron(ctx, 'avatar-icons-up', ax, top + HIT / 2, 'up', false, () => m.move(-1)),
-    homeV2Chevron(ctx, 'avatar-icons-down', ax, top + h - HIT / 2, 'down', false, () => m.move(1))];
+  m.arrows = listArrows(ctx, 'avatar-icons', x, top + h, d => m.move(d));
   m.reset(Math.min(limit, s.iconOffset));
   views.tiles = tiles;
   return [...entries.map(e => e.part), ...m.arrows];
@@ -237,6 +238,13 @@ function editPanel(ctx, x, w, views) {
 
 // ---- Centre: the ghost (common-kit plates posed every frame) --------------------------------------
 const FIG_DEPTH = 1.7;
+// The ghost, glow and floor ring were authored on the 650 band: head top at design y 343 (panel-local 145, under the
+// title/subtitle) down to the floor ring's foot at local 626. They are anchored to the LIVE panel top and scaled to fit
+// its height (Derrick Dec 8: compact MOBILE bands at 640–1024 wide must not run into the bottom nav). Never enlarged.
+const FIG_TOP = 145, FIG_SPAN = 626 - 145, FIG_AUTHORED_TOP = 343;
+const figScale = () => Math.min(1, (H - PAD - FIG_TOP) / FIG_SPAN);
+/** Authored local y (panel top = 0) to the live, fitted local y. */
+const figLocal = y => FIG_TOP + (y - FIG_TOP) * figScale();
 /** Segment lengths/thickness in design px. Female: narrower shoulders, wider hips, ponytail. */
 const BONES = { upper: [70, 28], fore: [64, 24], thigh: [110, 38], shin: [104, 32] };
 function figureSpec(model) {
@@ -278,10 +286,10 @@ function paintPill(g, W, H, fill, stripe) {
   g.restore();
 }
 function buildFigure(ctx, cx) {
-  const { kit } = ctx, spec = figureSpec(avatarV2State.model), parts = {};
+  const { kit } = ctx, spec = figureSpec(avatarV2State.model), parts = {}, k = figScale();
   const pill = (key, w, h, paint, depth = FIG_DEPTH) => (parts[key] = kit.add({ kind: 'plate', noMat: true, name: `avatar-fig-${key}`,
-    x: cx, y: 500, w, h, depth, draw: (g, W, H) => paint(g, W, H) }));
-  const ball = (key, d, paint, depth = FIG_DEPTH) => (parts[key] = kit.add({ kind: 'plate', noMat: true, name: `avatar-fig-${key}`, x: cx, y: 500, w: d, h: d, depth,
+    x: cx, y: 500, w: w * k, h: h * k, depth, draw: (g, W, H) => paint(g, W, H) }));
+  const ball = (key, d, paint, depth = FIG_DEPTH) => (parts[key] = kit.add({ kind: 'plate', noMat: true, name: `avatar-fig-${key}`, x: cx, y: 500, w: d * k, h: d * k, depth,
     draw: (g, W) => paint(g, W) }));
   const suit = (g, W, H) => paintPill(g, W, H, colour('suit'));
   // Long limb pills along local x; the joint overlap hides seams.
@@ -297,18 +305,21 @@ function buildFigure(ctx, cx) {
     // Visor in the glow colour.
     rr(g, W * 0.2, W * 0.36, W * 0.6, W * 0.2, W * 0.1); g.fillStyle = colour('glow'); g.fill();
   }, FIG_DEPTH - 0.01);
-  return { spec, parts, cx };
+  return { spec, parts, cx, k, top: SWITCHED.top };
 }
 const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 let figure = null, ticking = null;
 function placeFigure(menu) {
   if (!figure) return;
-  const { parts, spec, cx } = figure;
+  const { parts, spec, cx, k, top } = figure;
   if (!Object.values(parts).some(p => p.alive && !p.removing)) { figure = null; return; }
   const t = avatarV2State.hold ?? (reducedMotion() ? 0.6 : performance.now() / 1000);
   const p = pose(spec, t, cx), world = menu.context;
-  const put = (it, x, y, deg = 0) => {
+  // Authored design coordinates (head top at FIG_AUTHORED_TOP) to the live panel, scaled by k about the figure top.
+  const map = (x, y) => [cx + (x - cx) * k, top + FIG_TOP + (y - FIG_AUTHORED_TOP) * k];
+  const put = (it, ax, ay, deg = 0) => {
     if (!it?.alive || it.removing) return;
+    const [x, y] = map(ax, ay);
     it.x = x; it.y = y; it.base.copy(world.worldAt(x, y, it.depth));
     it.inner.setLocalEulerAngles(0, 0, deg);
   };
@@ -331,11 +342,11 @@ function ghostPanel(ctx, x, w, views) {
     wrapLines(g, subtitle(), W - PAD * 2, { size: TEXT_MIN, weight: 400 }).slice(0, 2)
       .forEach((line, i) => text(g, line, PAD, 104 + i * 32, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: W - PAD * 2 }));
     // Glow behind the figure and its floor ring, in the chosen glow colour.
-    const cxl = W / 2, glow = colour('glow');
-    const rg = g.createRadialGradient(cxl, 330, 10, cxl, 330, 230);
+    const cxl = W / 2, glow = colour('glow'), k = figScale(), y0 = figLocal(150), y1 = figLocal(610);
+    const rg = g.createRadialGradient(cxl, figLocal(330), 10 * k, cxl, figLocal(330), 230 * k);
     rg.addColorStop(0, `${glow}88`); rg.addColorStop(1, `${glow}00`);
-    g.fillStyle = rg; g.fillRect(0, 150, W, 460);
-    g.beginPath(); g.ellipse(cxl, 600, 150, 26, 0, 0, 7); g.fillStyle = `${glow}55`; g.fill();
+    g.fillStyle = rg; g.fillRect(0, y0, W, y1 - y0);
+    g.beginPath(); g.ellipse(cxl, figLocal(600), 150 * k, 26 * k, 0, 0, 7); g.fillStyle = `${glow}55`; g.fill();
     g.lineWidth = strokeWidth(3); g.strokeStyle = glow; g.stroke();
   });
   figure = buildFigure(ctx, x);

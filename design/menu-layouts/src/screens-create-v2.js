@@ -10,7 +10,7 @@ import { coverRect, palette, panelSwitcher, isNarrow, narrowFramedScreens, rowBa
 import { TEXT_MIN, BODY, TARGET_MIN, TARGET_GAP, onTokens } from './tokens.js';
 import { cover, MUSIC } from './data.js';
 import { homeV2State } from './screens-home-v2.js';
-import { SEARCH_CATALOG } from './screens-search-v2.js';
+import { SEARCH_CATALOG, listArrows, ARROW_ROW, rowsThatFit } from './screens-search-v2.js';
 import { demoAction } from './demo-picker.js';
 import { SIZE, BODY_TOP, BAND, COLUMNS, narrowColumn, fit, panel, plate, btn, arrowBtn, redrawAll, subPageStrip,
   heading, prose, listRow, attach, rowCentre, listCentre, listBottom, ROW, fmtTime, divider , twoLineBaselines } from './v2-panels.js';
@@ -130,14 +130,22 @@ function entry(ctx, { value, label, maxLength = 28, onChange, onEnd }) {
   cancelEntry = ctx.textEntry.requestQuery({ value, label, maxLength, onChange,
     onSubmit: () => { cancelEntry = null; onEnd?.(); }, onCancel: () => { cancelEntry = null; onEnd?.(); } });
 }
-/** Centre-panel paging arrows in the heading's top-right corner. */
-function cornerArrows(kit, name, x, w, top, offset, limit, onMove) {
-  const right = x + w / 2 - SIZE.inner - TARGET_MIN / 2, y = top + SIZE.inner + TARGET_MIN / 2;
-  return [arrowBtn(kit, `${name}-up`, right - TARGET_MIN - TARGET_GAP, y, 'up', () => onMove(-1), () => offset() <= 0),
-    arrowBtn(kit, `${name}-down`, right, y, 'down', () => onMove(1), () => offset() >= limit())];
+const CENTRE_FIRST = 124; // First centre row below the heading and its subtitle (with TARGET_GAP clearance).
+/** Centre-panel song list rows (Derrick Dec 8 10:53). `all`: rows that fit the panel with no arrow row (the slots built);
+ * `paged`: rows above the arrow row. visible(n): every item when n fits, else `paged` with the Up/Down pair beneath.
+ * Lists change in place (another playlist, a filter), so slots past visible(n) hide instead of rebuilding. */
+function songRows() {
+  const room = H - SIZE.inner - CENTRE_FIRST, pitch = TARGET_MIN + TARGET_GAP;
+  const all = rowsThatFit(room, pitch, TARGET_GAP), paged = rowsThatFit(room - ARROW_ROW(), pitch, TARGET_GAP);
+  return { all, paged, visible: n => n <= all ? n : paged };
 }
-const CENTRE_FIRST = 124; // Centre rows clear the corner arrows (top 24..99) by 25.
-let RESERVE;
+/** The Up/Down pair centred beneath `rows` centre rows; hidden while everything fits (limit() <= 0). */
+function listPager(ctx, name, x, rows, offset, limit, onMove) {
+  const bottom = BODY_TOP + CENTRE_FIRST + rows * (TARGET_MIN + TARGET_GAP) - TARGET_GAP;
+  const [up, down] = listArrows(ctx, name, x, bottom, onMove);
+  return [attach(ctx.menu, up, { hidden: () => limit() <= 0, disabled: () => offset() <= 0 }),
+    attach(ctx.menu, down, { hidden: () => limit() <= 0, disabled: () => offset() >= limit() })];
+}
 
 // ---- a) My playlists ---------------------------------------------------------------------------
 function playlistsList(ctx, x, w, views) {
@@ -161,15 +169,15 @@ function playlistsList(ctx, x, w, views) {
 }
 function playlistEditor(ctx, x, w, views) {
   const { kit, menu } = ctx, s = createV2State, inner = w - SIZE.inner * 2, left = x - inner / 2;
-  const limit = () => Math.max(0, selectedPlaylist().songs.length - 4);
+  const R = songRows(), shown = () => R.visible(selectedPlaylist().songs.length), limit = () => Math.max(0, selectedPlaylist().songs.length - shown());
   const owner = panel(kit, 'create-editor', x, BODY_TOP, w, H, (g, W) => {
     const p = selectedPlaylist();
-    heading(g, W, p.name, `${minutes(p.songs)}${p.songs.some(isBeatSaver) ? ' · mixed' : ''}`, RESERVE);
+    heading(g, W, p.name, `${minutes(p.songs)}${p.songs.some(isBeatSaver) ? ' · mixed' : ''}`);
   });
   const textW = inner - 3 * TARGET_MIN - 3 * TARGET_GAP;
   const parts = [];
-  for (let i = 0; i < 4; i++) {
-    const y = rowCentre(BODY_TOP, i, CENTRE_FIRST), song = () => selectedPlaylist().songs[s.songOffset + i];
+  for (let i = 0; i < R.all; i++) {
+    const y = rowCentre(BODY_TOP, i, CENTRE_FIRST), song = () => i < shown() ? selectedPlaylist().songs[s.songOffset + i] : undefined;
     const index = () => s.songOffset + i, gone = () => !song();
     const move = d => { const list = selectedPlaylist().songs, n = index(); [list[n], list[n + d]] = [list[n + d], list[n]]; refresh(menu, views); };
     parts.push(attach(menu, plate(kit, `create-song-${i}`, left + textW / 2, y, textW, TARGET_MIN, (g, W, Hh) => {
@@ -184,7 +192,7 @@ function playlistEditor(ctx, x, w, views) {
     }, { icon: 'close', state: () => ({ disabled: !song() || selectedPlaylist().songs.length <= 1 }) }));
     for (const it of parts.slice(-3)) attach(menu, it, { hidden: gone });
   }
-  const arrows = cornerArrows(kit, 'create-songs', x, w, BODY_TOP, () => s.songOffset, limit, d => { s.songOffset = Math.max(0, Math.min(limit(), s.songOffset + d)); refresh(menu, views); });
+  const arrows = listPager(ctx, 'create-songs', x, R.paged, () => s.songOffset, limit, d => { s.songOffset = Math.max(0, Math.min(limit(), s.songOffset + d)); refresh(menu, views); });
   views.editor = [owner, ...parts, ...arrows];
   return views.editor;
 }
@@ -242,14 +250,14 @@ function catalogFilters(ctx, x, w, views) {
 }
 function catalogResultsPanel(ctx, x, w, views) {
   const { kit, menu } = ctx, s = createV2State, inner = w - SIZE.inner * 2, left = x - inner / 2;
-  const limit = () => Math.max(0, catalogResults().length - 4);
+  const R = songRows(), shown = () => R.visible(catalogResults().length), limit = () => Math.max(0, catalogResults().length - shown());
   const owner = panel(kit, 'create-catalog-results', x, BODY_TOP, w, H, (g, W) => {
     const n = catalogResults().length, where = !ALLOW_BEATSAVER_MIX || s.source === 'aerobeat' ? 'from AeroBeat' : s.source === 'beatsaver' ? 'from BeatSaver' : 'from AeroBeat and BeatSaver';
-    heading(g, W, 'Songs', n ? `${n} song${n === 1 ? '' : 's'} ${where}` : 'No songs match. Try another filter.', RESERVE);
+    heading(g, W, 'Songs', n ? `${n} song${n === 1 ? '' : 's'} ${where}` : 'No songs match. Try another filter.');
   });
   const addW = 180, textW = inner - addW - TARGET_GAP, parts = [];
-  for (let i = 0; i < 4; i++) {
-    const y = rowCentre(BODY_TOP, i, CENTRE_FIRST), song = () => catalogResults()[s.catalogOffset + i], gone = () => !song();
+  for (let i = 0; i < R.all; i++) {
+    const y = rowCentre(BODY_TOP, i, CENTRE_FIRST), song = () => i < shown() ? catalogResults()[s.catalogOffset + i] : undefined, gone = () => !song();
     const added = () => s.draft.songs.some(d => d.id === song()?.id);
     parts.push(attach(menu, plate(kit, `create-catalog-${i}`, left + textW / 2, y, textW, TARGET_MIN, (g, W, Hh) => {
       const t = song(); if (!t) return;
@@ -262,12 +270,12 @@ function catalogResultsPanel(ctx, x, w, views) {
       refresh(menu, views);
     }, { state: () => ({ label: added() ? 'Remove' : 'Add', selected: added(), disabled: !song() }) }), { hidden: gone }));
   }
-  const arrows = cornerArrows(kit, 'create-catalog', x, w, BODY_TOP, () => s.catalogOffset, limit, d => { s.catalogOffset = Math.max(0, Math.min(limit(), s.catalogOffset + d)); refresh(menu, views); });
+  const arrows = listPager(ctx, 'create-catalog', x, R.paged, () => s.catalogOffset, limit, d => { s.catalogOffset = Math.max(0, Math.min(limit(), s.catalogOffset + d)); refresh(menu, views); });
   views.results = [owner, ...parts, ...arrows];
   return views.results;
 }
 let BLOCK;
-onTokens(() => { H = BAND.bottom - BODY_TOP; RESERVE = 2 * TARGET_MIN + TARGET_GAP + 24; BLOCK = { h: 112, gap: TARGET_GAP, first: 124 }; });
+onTokens(() => { H = BAND.bottom - BODY_TOP; BLOCK = { h: 112, gap: TARGET_GAP, first: 124 }; });
 function draftPanel(ctx, x, w, views) {
   const { kit, menu, nav } = ctx, s = createV2State, inner = w - SIZE.inner * 2, left = x - inner / 2;
   const target = () => s.playlists.find(p => p.id === s.target);

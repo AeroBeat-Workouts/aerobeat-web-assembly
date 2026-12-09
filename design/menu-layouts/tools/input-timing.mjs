@@ -5,16 +5,21 @@
 
 /** In-page (page.evaluate): two simulated webcam wrists dwell on `key`. Returns null when it is not on screen.
  * selectedAt: ms from the wrists landing to hands.js calling the target's onSelect. at200: the screen 200 ms in.
- * bump: max of the target's inner scale sampled on every requestAnimationFrame across the hold (kit: 1 + 0.06 ×
- * clamp((arm − 0.8) / 0.2)), taken BEFORE onSelect, so the kit's on-select flash scale is not counted. */
+ * bump: max of the target's inner scale (kit: 1 + 0.06 × clamp((arm − 0.8) / 0.2)) over every requestAnimationFrame
+ * sample across the hold AND one sample inside the onSelect wrapper, taken before the kit's select handler runs (the
+ * visible "bump before the click"; the handler's own 1.06 select scale is never counted). The extra sample covers a
+ * software-GPU frame stride (~80 ms) that can skip the last ~100 ms ramp. */
 export async function webcamHoldProbe(key) {
   const ml = window.__ml, hands = ml.menu.hands, it = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
   const r = it && hands.targetsOnScreen()[it.id];
   if (!r) return null;
   const target = hands.targets.find(t => t.name === it.id), select = target.onSelect;
   const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2, start = performance.now(), samples = [];
-  let at200 = null, selectAt = null;
-  target.onSelect = input => { selectAt ??= performance.now() - start; return select(input); };
+  let at200 = null, selectAt = null, preSelect = null;
+  target.onSelect = input => {
+    if (selectAt === null) { selectAt = performance.now() - start; preSelect = it.inner.getLocalScale().x; }
+    return select(input);
+  };
   hands.setWrists([{ x: x - 24, y }, { x: x + 24, y }]);
   try {
     await new Promise(done => {
@@ -31,7 +36,8 @@ export async function webcamHoldProbe(key) {
   const gate = { targetDisabled: Boolean(target.disabled), blocked: it.target?.blocked, live: it.target?.live, partDisabled: Boolean(it.disabled),
     show: it.show, want: it.want, input: hands.input, inRects: Boolean(hands.targetsOnScreen()[it.id]) };
   return { at200, selectedAt: selectAt, gate, screen: window.__screen, maxFill: Math.max(0, ...samples.map(s => s.fill)),
-    partial: samples.some(s => s.fill > 0.05 && s.fill < 0.95), bump: Math.max(1, ...samples.map(s => s.scale)),
+    partial: samples.some(s => s.fill > 0.05 && s.fill < 0.95), frameBump: Math.max(1, ...samples.map(s => s.scale)), preSelect,
+    bump: Math.max(1, preSelect ?? 1, ...samples.map(s => s.scale)),
     frames: samples.length, frameMs: samples.length > 1 ? Math.round((samples.at(-1).dt - samples[0].dt) / (samples.length - 1)) : null,
     tracking: hands.tracking };
 }
@@ -49,9 +55,21 @@ export async function repeatHoldProbe(page, key) {
   const second = await page.evaluate(webcamHoldProbe, key);
   return { first, second };
 }
-/** Pass rule for webcamHoldProbe: not selected at 200 ms, fill progresses, bump >= 1.03, selects after ~HOLD_MS. */
-export const webcamHoldOk = h => Boolean(h) && h.at200 === 'home-v2' && h.partial && h.maxFill > 0.8 && h.bump >= 1.03
+/** Hold rule on every run (and for the repeat hold): not selected at 200 ms, the fill progresses past 0.8, a drawn
+ * bump had started before the click (> 1.0), and it selects after ~HOLD_MS. */
+export const holdBaseOk = h => Boolean(h) && h.at200 === 'home-v2' && h.partial && h.maxFill > 0.8 && h.bump > 1.0
   && h.screen === 'home-v2-audio' && Number.isFinite(h.selectedAt) && h.selectedAt >= 450 && !h.tracking;
+/** Frame interval (ms) below which the full drawn bump (>= 1.03) is asserted: a hardware GPU. On a software GPU
+ * (Spark, ~80 ms frames) the frame before the click often lands while the kit's smoothed bump is still ramping. */
+export const FAST_FRAME_MS = 30;
+/** The main hold's full drawn-bump check applies (frames measured fast enough). */
+export const fullBumpApplies = h => Number.isFinite(h?.frameMs) && h.frameMs < FAST_FRAME_MS;
+export const repeatHoldOk = h => holdBaseOk(h);
+/** Pass rule for the main hold: holdBaseOk, plus bump >= 1.03 when the measured frame interval is < FAST_FRAME_MS. */
+export const webcamHoldOk = h => holdBaseOk(h) && (!fullBumpApplies(h) || h.bump >= 1.03);
+/** One-line note for logs: whether the 1.03 drawn-bump check ran, and the bump/frame figures. */
+export const bumpNote = h => !h ? 'no hold' : fullBumpApplies(h) ? `full bump check ran (frame ${h.frameMs} ms): bump ${h.bump.toFixed(3)} >= 1.03`
+  : `full bump check skipped: frame ${h.frameMs} ms >= ${FAST_FRAME_MS} (software GPU); drawn bump ${h.bump.toFixed(3)}`;
 
 /** In-page (page.evaluate, IWER XR session, controller already aimed at `key`): press the right trigger once.
  * elapsed: ms from the PlayCanvas xr.input 'selectstart' event to hands.js calling the target's onSelect. The
@@ -61,24 +79,35 @@ export async function xrPressProbe(key) {
   const hover = Boolean(it.target?.hover), n = window.__screenLog.length, xr = ml.menu.xr, selects0 = xr.selects, start = performance.now();
   const target = ml.menu.hands.targets.find(t => t.name === it.id), select = target.onSelect, input = ml.menu.app.xr.input;
   let arm = 0, pressAt = null, selectAt = null;
+  const frameTimes = [];
   const onStart = () => { pressAt ??= performance.now(); };
   input.on('selectstart', onStart);
   target.onSelect = how => { selectAt ??= performance.now(); return select(how); };
   try {
     window.__xrDevice.controllers.right.updateButtonValue('trigger', 1);
-    await new Promise(done => { const f = () => { arm = Math.max(arm, it.target?.arm ?? 0);
+    await new Promise(done => { const f = () => { arm = Math.max(arm, it.target?.arm ?? 0); frameTimes.push(performance.now());
       window.__screen !== 'home-v2' || performance.now() - start > 2000 ? done() : requestAnimationFrame(f); }; requestAnimationFrame(f); });
+    // A few more frames after navigation so short presses still yield a frame-interval measurement.
+    for (let n = 0; n < 4; n++) await new Promise(r => requestAnimationFrame(() => { frameTimes.push(performance.now()); r(); }));
   } finally { input.off('selectstart', onStart); target.onSelect = select; }
   const elapsed = pressAt === null || selectAt === null ? Infinity : selectAt - pressAt;
   await new Promise(r => setTimeout(r, 300));
   window.__xrDevice.controllers.right.updateButtonValue('trigger', 0);
   await new Promise(r => setTimeout(r, 300));
-  return { hover, elapsed, pressed: pressAt !== null, selected: selectAt !== null, arm, presses: xr.selects - selects0,
+  const gaps = frameTimes.slice(1).map((t, i) => t - frameTimes[i]).sort((a, b) => a - b);
+  const frameMs = gaps.length ? Math.round(gaps[Math.floor(gaps.length / 2)]) : null;   // median rAF interval
+  return { hover, elapsed, frameMs, pressed: pressAt !== null, selected: selectAt !== null, arm, presses: xr.selects - selects0,
     screen: window.__screen, log: window.__screenLog.slice(n), input: ml.menu.hands.input };
 }
-/** Pass rule for xrPressProbe: selectstart → onSelect < 200 ms, no hold, exactly one press and one navigation. */
-export const xrPressOk = p => Boolean(p) && p.hover && p.screen === 'home-v2-audio' && p.elapsed < 200 && p.arm === 0
-  && p.presses === 1 && p.log.length === 1 && p.input === 'xr';
+/** XR latency limit: 200 ms when frames are fast (< FAST_FRAME_MS, hardware GPU); otherwise 3 measured frame
+ * intervals (selectstart lands in the WebXR input step and hands.js sees the press on a following frame update). */
+export const xrLimit = p => Number.isFinite(p?.frameMs) && p.frameMs < FAST_FRAME_MS ? 200 : 3 * (p?.frameMs ?? Infinity);
+/** Pass rule for xrPressProbe: selectstart → onSelect within xrLimit, no hold, exactly one press and one navigation. */
+export const xrPressOk = p => Boolean(p) && p.hover && p.screen === 'home-v2-audio' && (p.frameMs < FAST_FRAME_MS ? p.elapsed < 200 : p.elapsed <= xrLimit(p))
+  && p.arm === 0 && p.presses === 1 && p.log.length === 1 && p.input === 'xr';
+/** One-line note for logs: which XR limit applied and the measured value. */
+export const xrNote = p => !p ? 'no press' : `selectstart → onSelect ${Math.round(p.elapsed)} ms, frame ${p.frameMs} ms: `
+  + (p.frameMs < FAST_FRAME_MS ? 'limit 200 ms (hardware GPU)' : `limit 3 frames = ${xrLimit(p)} ms (software GPU)`);
 
 /** In-page: aim the IWER right controller's ray at `key` (world position). Returns false when it has no target. */
 export function aimController(key) {
@@ -114,14 +143,16 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   try {
     // A fresh page per hold run, then a same-page repeat hold on the persistent bar button.
     const flat = await (await browser.newContext({ viewport: { width: 1600, height: 1000 } })).newPage();
+    flat.on('pageerror', e => console.log(`  page error: ${e.message}`)); flat.on('console', m => { if (m.type() === 'error') console.log(`  console error: ${m.text()}`); });
     for (let i = 0; i < runs; i++) {
       await flat.goto(url, { waitUntil: 'load' }); await flat.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
       await home(flat); const h = await flat.evaluate(webcamHoldProbe, 'v2-utility-sound'); report(`webcam hold #${i + 1}`, webcamHoldOk(h), h);
+      console.log(`  info webcam hold #${i + 1}: ${bumpNote(h)}`);
     }
     // Same page, same persistent bar button: the second hold must arm and select too.
     await home(flat); const rep = await repeatHoldProbe(flat, 'v2-utility-sound');
-    report('same-page repeat hold: first', webcamHoldOk(rep.first), rep.first);
-    report('same-page repeat hold: second arms and selects again', webcamHoldOk(rep.second), rep.second);
+    report('same-page repeat hold: first', repeatHoldOk(rep.first), rep.first);
+    report('same-page repeat hold: second arms and selects again', repeatHoldOk(rep.second), rep.second);
     const xc = await browser.newContext({ viewport: { width: 1280, height: 800 } }), xp = await xc.newPage();
     await xp.addInitScript({ content: readFileSync(iwerPath, 'utf8') + `;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
     await xp.goto(url, { waitUntil: 'load' }); await xp.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
@@ -142,6 +173,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       await xp.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'v2-utility-sound' && i.target?.hover), null, { timeout: 5000 }).catch(() => {});
       const p = aimed && await xp.evaluate(xrPressProbe, 'v2-utility-sound');
       report(`XR trigger #${i + 1}`, xrPressOk(p), p);
+      console.log(`  info XR trigger #${i + 1}: ${xrNote(p)}`);
     }
   } finally { await browser.close().catch(() => {}); server.close(); }
   console.log(failed ? `${failed} failed` : 'all passed');

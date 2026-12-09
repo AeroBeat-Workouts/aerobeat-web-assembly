@@ -67,7 +67,7 @@ const searchFixture = (patch = {}) => `
   if (!window.__ml.searchV2State) throw new Error('Missing Search capture contract: __ml.searchV2State');
   Object.assign(window.__ml.searchV2State, {
     source: 'all', tab: 'genre', genre: null, artist: null, creator: null, tag: null, time: null,
-    query: { artist: '', creator: '', search: '' }, selected: null, saved: new Set(),
+    query: { search: '' }, selected: null, saved: new Set(),
     filterOffset: 0, resultsOffset: 0, songsOffset: 0, popup: false, typing: false, narrowTab: 'results'
   }, ${JSON.stringify(patch)});
   ${v2Fixture({ panel: 'search' })}`;
@@ -258,7 +258,7 @@ SHOTS.push(
 SHOTS.push(
   ['home-v2-search-genre', 'home-v2', { panel: 'search' }, { account: 'free' }, searchFixture()],
   ['home-v2-search-time', 'home-v2', { panel: 'search' }, { account: 'free' }, searchFixture({ tab: 'time' })],
-  ['home-v2-search-creator', 'home-v2', { panel: 'search' }, { account: 'free' }, searchFixture({ source: 'beatsaver', tab: 'creator', creator: 'kitebeat', query: { artist: '', creator: 'kite', search: '' }, selected: 'search-4' })],
+  ['home-v2-search-creator', 'home-v2', { panel: 'search' }, { account: 'free' }, searchFixture({ tab: 'creator', creator: 'kitebeat', selected: 'search-4' })],
   ['home-v2-search-description', 'home-v2', { panel: 'search' }, { account: 'free' }, searchFixture({ selected: 'search-1' })],
 );
 // Append-only Light colour IDs170–173 (Derrick16:16); Dark remains every earlier state.
@@ -434,18 +434,24 @@ for (const [width, height] of [[1280, 800], [390, 844]]) SHOTS.push(
   [`home-v2-layout-settings-${width}x${height}`, 'home-v2', {}, { account: 'free' }, v2Fixture({ panel: 'settings' }), { width, height }],
 );
 SHOTS.push(['home-v2-layout-settings-2560x1080', 'home-v2', {}, { account: 'free' }, v2Fixture({ panel: 'settings' }), { width: 2560, height: 1080 }]);
-// Append-only Derrick Dec 8 items 2/3/8: wide Home columns (1920x1080, 2560x1080; 1280x800 above), and the playlist
+// Append-only: the kit toggle's off/locked tracks (kit a61814d) on the Light palette, beside dark 160/161/225.
+SHOTS.push(
+  ['home-v2-light-signup-multiplayer-teen', 'multiplayer-options', { draft: { presence: false, movement: false, friendsCanJoin: false, voice: false }, next: 'account' }, { account: 'free', age: 'teen', birthday: { y: 2011, m: 4, d: 1 }, palette: 'light' }],
+  ['home-v2-light-settings-multiplayer', 'settings-multiplayer', { draft: { presence: true, movement: false, friendsCanJoin: true, voice: false }, from: 'home-v2', fromParams: { panel: 'settings' } }, { account: 'free', age: 'adult', birthday: { y: 1994, m: 4, d: 1 }, palette: 'light' }],
+  ['home-v2-light-u13-child-settings', 'settings-multiplayer', {}, { account: 'free', input: 'webcam', calibrated: true, palette: 'light' }, u13Fixture('approved', 'child', 'settings-multiplayer', { from: 'home-v2', fromParams: { panel: 'settings' } })],
+);
+// Append-only (after the Light toggle states 268-270) Derrick Dec 8 items 2/3/8: wide Home columns (1920x1080, 2560x1080; 1280x800 above), and the playlist
 // hover card under a genuine pointer (flat) / controller ray (VR) resting on a tile.
 SHOTS.push(
   ['home-v2-layout-home-1920x1080', 'home-v2', {}, { account: 'free' }, v2Fixture(), { width: 1920, height: 1080 }],
   ['home-v2-layout-home-2560x1080', 'home-v2', {}, { account: 'free' }, v2Fixture(), { width: 2560, height: 1080 }],
   ['home-v2-playlist-hover', 'home-v2', {}, { account: 'free' }, v2Fixture()],
 );
-// Append-only: the kit toggle's off/locked tracks (kit a61814d) on the Light palette, beside dark 160/161/225.
+// Append-only kit pin 8c93bfb: scroll peeks at both edges of a mid-scrolled row and Friends list, and a header
+// tooltip (opens below the top bar) under a genuine pointer hover.
 SHOTS.push(
-  ['home-v2-light-signup-multiplayer-teen', 'multiplayer-options', { draft: { presence: false, movement: false, friendsCanJoin: false, voice: false }, next: 'account' }, { account: 'free', age: 'teen', birthday: { y: 2011, m: 4, d: 1 }, palette: 'light' }],
-  ['home-v2-light-settings-multiplayer', 'settings-multiplayer', { draft: { presence: true, movement: false, friendsCanJoin: true, voice: false }, from: 'home-v2', fromParams: { panel: 'settings' } }, { account: 'free', age: 'adult', birthday: { y: 1994, m: 4, d: 1 }, palette: 'light' }],
-  ['home-v2-light-u13-child-settings', 'settings-multiplayer', {}, { account: 'free', input: 'webcam', calibrated: true, palette: 'light' }, u13Fixture('approved', 'child', 'settings-multiplayer', { from: 'home-v2', fromParams: { panel: 'settings' } })],
+  ['home-v2-scroll-peek', 'home-v2', {}, { account: 'free' }, v2Fixture({ rowOffsets: [2, 1, 0], friendsOffset: 1 })],
+  ['home-v2-header-tip', 'home-v2', {}, { account: 'free' }, v2Fixture()],
 );
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
@@ -543,6 +549,15 @@ async function show(page, [label, screen, params, patch, js]) {
       return keys.join() === 'home,search,library,lobby,create,recordings,settings';
     });
     if (!ok) throw new Error(`Nav option capture contract mismatch: ${label}`);
+  }
+  if (label === 'home-v2-header-tip' && !await page.evaluate(() => window.__ml.menu.xr.active)) {
+    const r = await page.evaluate(() => { const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-utility-calibrate');
+      const r = it && window.__ml.menu.hands.targetsOnScreen()[it.id]; return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }; });
+    if (!r) throw new Error('Header calibrate utility not projected');
+    await page.mouse.move(r.x, r.y); rayAimed = true;
+    await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'v2-tooltip' && !i.hidden
+      && i.mats.every(m => (m.getParameter('uAlpha')?.data ?? 0) > 0.9)), null, { timeout: 5000 })
+      .catch(() => { throw new Error('Header tooltip did not show'); });
   }
   if (label === 'home-v2-playlist-hover') {
     // Genuine hover: the mouse (flat) or the IWER controller ray (VR) rests on a tile; no state is injected.
@@ -763,7 +778,9 @@ for (const xr of [false, true]) {
       const x = await page.evaluate(() => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-community').x);
       // Same clip windows as screens-home-v2.js COMMUNITY_VIEW (Friends 316/358, Activity 312/420).
       const shift = await page.evaluate(() => { const p = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-community'); return p.y - p.h / 2 - 198; });
-      const viewport = { x: x - 156, y: (feed === 'friends' ? 316 : 312) + shift, w: 312, h: feed === 'friends' ? 358 : 420 };
+      // The live clip window recorded on the list's parts (peek bands included); the authored window as a fallback.
+      const live = await page.evaluate(feed => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === (feed === 'friends' ? 'v2-friend-sam' : 'v2-activity-0'))?.scrollViewports?.[0] ?? null, feed);
+      const viewport = live ?? { x: x - 156, y: (feed === 'friends' ? 316 : 312) + shift, w: 312, h: feed === 'friends' ? 358 : 420 };
       const prefixes = feed === 'friends' ? ['v2-friend-', 'v2-join-'] : ['v2-react-', 'v2-activity-cover-', 'v2-activity-achievement-', ...[0, 1, 2, 3, 4].map(i => `v2-activity-${i}`)];
       const content = feed === 'friends' ? 'v2-friend-rio' : 'v2-activity-1';
       await nativeXrScroll(page, `v2-${feed}-down`, prefixes, content, 'y', -1, viewport);
@@ -799,9 +816,13 @@ for (const xr of [false, true]) {
         const narrow = window.__ml.isNarrow();
         if (!state || ml.homeV2State.panel !== 'search'
           || !(narrow ? ['search-results', 'search-result-0'] : ['search-filters', 'search-results', 'search-detail', 'search-result-0', 'search-bookmark', 'search-workout']).every(has)) return false;
+        // Derrick Dec 8 10:53: no source row; the Search input first, then five icon-only filter buttons (no labels).
+        if (!narrow && (live.some(i => /^search-source-/.test(i.key)) || !has('search-field')
+          || JSON.stringify(live.filter(i => i.filterTab).sort((a, b) => a.y - b.y || a.x - b.x).map(i => i.filterTab)) !== '["genre","artist","creator","tag","time","source"]'
+          || live.filter(i => i.filterTab).some(i => ink(i.key).some(t => /\w/.test(t))))) return false;
         if (/-\d+x\d+$/.test(label)) return state.tab === 'genre' && !state.popup;
-        if (label.endsWith('-creator')) return state.source === 'beatsaver' && state.tab === 'creator'
-          && state.query.creator === 'kite' && state.creator === 'kitebeat' && state.selected === 'search-4'
+        if (label.endsWith('-creator')) return state.source === 'all' && state.tab === 'creator'
+          && state.creator === 'kitebeat' && state.selected === 'search-4'
           && ink('search-result-0').includes('Neon Fern Rush') && ink('search-result-1').includes('Little Thunder');
         if (label.endsWith('-time')) return state.tab === 'time' && state.time === null
           && ink('search-radio-1').includes('Under 5 min'); // 3 filter rows fit at the VR legibility size; later rows scroll
@@ -854,11 +875,12 @@ for (const xr of [false, true]) {
       const valid = await page.evaluate(() => {
         const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
         const ink = key => window.__mlShotText.get(live.find(i => i.key === key)?.canvas) || [];
-        // Three rows show at once; the fourth public row exists but is scrolled below the fade.
+        // Every public row is built; as many show as fit above the centred chevron pair beneath the list (Derrick
+        // Dec 8 10:53), all four (and no chevrons) when the taller VR centre fits them (rule 5).
         const built = [...ml.kit.items].filter(i => i.alive && !i.removing);
-        // Rule 5: the chevrons show only when the list scrolls (VR's taller centre fits all four rows).
         const scrolls = live.some(i => i.key === 'theme-row-frutiger-aero') ? 0 : 1;
-        return ['theme-list', 'theme-preview', 'theme-switch', ...(scrolls ? ['theme-up', 'theme-down'] : []), 'theme-row-frutiger-aqua', 'theme-row-winter-holidays', 'theme-row-new-years'].every(key => live.some(i => i.key === key))
+        return ['theme-list', 'theme-preview', 'theme-switch', ...(scrolls ? ['theme-up', 'theme-down'] : []), 'theme-row-frutiger-aqua', 'theme-row-winter-holidays'].every(key => live.some(i => i.key === key))
+          && ['theme-row-new-years', 'theme-row-frutiger-aero'].every(key => built.some(i => i.key === key))
           && built.some(i => i.key === 'theme-row-frutiger-aero') && (scrolls || !live.some(i => ['theme-up', 'theme-down'].includes(i.key)))
           && ml.homeV2State.panel === 'settings' && ml.state.theme === 'frutiger-aqua' && ml.themeV2State.selected === 'winter-holidays'
           && !built.some(i => i.key?.startsWith('theme-row-frutiger-aero--'))
@@ -915,12 +937,12 @@ for (const xr of [false, true]) {
         const has = key => live.some(i => i.key === key);
         const ink = key => (window.__mlShotText.get(live.find(i => i.key === key)?.canvas) || []).join(' ');
         if (label === 'home-v2-play-hud') {
-          const [score, sign] = ['hud-score', 'hud-sign'].map(k => live.find(i => i.key === k)?.root.getPosition());
+          const score = live.find(i => i.key === 'hud-score')?.root.getPosition(), ws = window.__mlRun.world?.sign, sign = ws?.e.enabled && ws.e.getPosition();
           return score && sign && score.z < window.__mlRun.world.farZ && Math.abs(score.z - sign.z) < 0.1 /* VR profile layering/curve offsets ≤ 0.1 m at 20 m */ && score.y > sign.y
-            && live.find(i => i.key === 'hud-sign')?.signKind === 'left' && (() => { // the kit drew the V6 sign: opaque pixels at its centre
-              const c = live.find(i => i.key === 'hud-sign')?.canvas, d = c?.getContext('2d').getImageData(Math.floor(c.width / 2) - 4, Math.floor(c.height / 2) - 4, 8, 8).data;
-              return Boolean(d) && [...d].some((v, n) => n % 4 === 3 && v > 200); })()
-            && !ink('hud-sign').includes('Turn left 90°') && has('hud-pause') && has('hud-panel')
+            && !live.some(i => i.key === 'hud-sign') && ws.kind === 'left' && (() => { // the kit drew the V6 sign into the world sign quad: opaque pixels at its centre
+              const c = ws.canvas, d = c.getContext('2d').getImageData(Math.floor(c.width / 2) - 4, Math.floor(c.height / 2) - 4, 8, 8).data;
+              return [...d].some((v, n) => n % 4 === 3 && v > 200); })()
+            && !(window.__mlShotText.get(ws.canvas) || []).includes('Turn left 90°') && has('hud-pause') && has('hud-panel')
             && has('hud-feedback') && ink('hud-feedback').includes('Great!');
         }
         if (label === 'home-v2-pause') return ['pause-panel', 'pause-resume', 'pause-restart', 'pause-next', 'pause-recalibrate', 'pause-exit', 'v2-utility-mode'].every(has)
@@ -931,8 +953,8 @@ for (const xr of [false, true]) {
       }, s[0]);
       if (!valid) {
         const why = await page.evaluate(() => { const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden); const f = k => live.find(i => i.key === k);
-          const sc = f('hud-score')?.root.getPosition(), sg = f('hud-sign')?.root.getPosition(); const c = f('hud-sign')?.canvas;
-          return { score: sc && [sc.y, sc.z], sign: sg && [sg.y, sg.z], farZ: window.__mlRun?.world?.farZ, kind: f('hud-sign')?.signKind, canvas: c && [c.width, c.height], keys: ['hud-pause','hud-panel','hud-feedback'].map(k => !!f(k)), fb: (window.__mlShotText.get(f('hud-feedback')?.canvas) || []) }; });
+          const ws = window.__mlRun?.world?.sign, sc = f('hud-score')?.root.getPosition(), sg = ws?.e.getPosition(); const c = ws?.canvas;
+          return { score: sc && [sc.y, sc.z], sign: sg && [sg.y, sg.z], farZ: window.__mlRun?.world?.farZ, kind: ws?.kind, canvas: c && [c.width, c.height], keys: ['hud-pause','hud-panel','hud-feedback'].map(k => !!f(k)), fb: (window.__mlShotText.get(f('hud-feedback')?.canvas) || []) }; });
         throw new Error(`Gameplay v2 capture contract mismatch: ${s[0]} ${mode} ${JSON.stringify(why)}`);
       }
     }
@@ -942,7 +964,8 @@ for (const xr of [false, true]) {
       const valid = await page.evaluate(() => {
         const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
         const row = live.find(i => i.key === 'v2-activity-1');
-        return row && (window.__mlShotText.get(row.canvas) || []).includes('Achievement earned')
+        // Compact (short-band) entries prefix the friend's name: "Rio · Achievement earned".
+        return row && (window.__mlShotText.get(row.canvas) || []).join(' ').includes('Achievement earned')
           && live.some(i => i.key === 'v2-activity-achievement-1' && i.target && !i.disabled);
       });
       if (!valid) throw new Error(`Activity achievement anchor missing: ${mode}`);
@@ -971,8 +994,11 @@ for (const xr of [false, true]) {
     if (['home-v2-friends-scrolled', 'home-v2-activity-scrolled'].includes(s[0])) {
       const feed = s[0].includes('friends') ? 'friends' : 'activity';
       const valid = await page.evaluate(feed => {
-        const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+        // Listed rows only: a decorative scroll peek (kit scrollViewport, input disabled) is not a shown entry.
+        const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && !i.peeking);
         const offset = window.__ml.homeV2State[`${feed}Offset`];
+        // A list that fits its panel (rule 5: VR's taller centre fits every friend) has no scroll: it clamps to 0.
+        if (!live.some(i => i.key === `v2-${feed}-down`)) return offset === 0 && live.some(i => i.key === (feed === 'friends' ? 'v2-friend-lee' : 'v2-activity-4'));
         return offset === (feed === 'friends' ? 2 : 3) && live.some(i => i.key === `v2-${feed}-up` && !i.disabled)
           && live.some(i => i.key === (feed === 'friends' ? 'v2-friend-lee' : 'v2-activity-3'))
           && !live.some(i => i.key === (feed === 'friends' ? 'v2-friend-sam' : 'v2-activity-0'));

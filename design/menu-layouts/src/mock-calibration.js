@@ -1,7 +1,7 @@
 import { liveOnboardingGeometry } from './tokens.js';
 // Review-only stand-in for the real calibration service (no camera or pose tracking).
 // The shared kit's calibrationPanel is host-driven (setProgress / setLocked). This fixture fills
-// the ring over 3 s and reports the lock; the kit then plays the ~0.8 s Locked! celebration and
+// the ring over 3 s and reports the lock; the kit then plays the ~0.8 s lock celebration (no text: caption off, kit 041f466) and
 // calls onCelebrated, where the screen runs its follow-up (first run: enable Next; Settings: return).
 //
 // VR (Derrick Quest 3 review, Dec 7 12:22): the T-pose never starts on its own. It fills only while

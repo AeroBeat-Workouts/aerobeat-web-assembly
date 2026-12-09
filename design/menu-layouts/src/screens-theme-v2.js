@@ -6,7 +6,7 @@ import { FONT, T, rr, coverRect, wrapLines, palette, panelSwitcher, isNarrow, na
 import { TEXT_MIN, BODY, H2, TARGET_MIN, TARGET_GAP, CENTRE, onTokens, SWITCHED } from './tokens.js';
 import { state, isPaid } from './data.js';
 import { homeV2State } from './screens-home-v2.js';
-import { searchV2Scroll, rowsThatFit } from './screens-search-v2.js';
+import { searchV2Scroll, rowsThatFit, listArrows, ARROW_ROW } from './screens-search-v2.js';
 import { applyTheme, themeRows } from './theme-seam.js';
 import { twoLineBaselines } from './v2-panels.js';
 
@@ -85,19 +85,22 @@ const WIDE = { list: { x: 510, w: 760 }, preview: { x: 1190, w: 560 } };
 // Header (title, note, chevrons), then 142px rows TARGET_GAP apart filling the panel; further rows scroll into view.
 onTokens(() => { TOP = SWITCHED.top; BOTTOM = SWITCHED.bottom; HIT = TARGET_MIN; GAP = TARGET_GAP; PITCH = HIT + GAP; ROW0 = TOP + INNER;
   // As many 142px rows as fit the panel below the header (Derrick Dec 7 18:46 rule 5; three on the 650 band).
-  LIST = { y: ROW0 + PITCH, rowH: 142, pitch: 142 + GAP }; LIST.visible = rowsThatFit(BOTTOM - INNER - LIST.y, LIST.pitch, GAP); LIST.h = LIST.visible * LIST.rowH + (LIST.visible - 1) * GAP; });
+  // All rows when every theme fits; otherwise as many as fit above the centred Up/Down pair beneath them.
+  LIST = { y: ROW0 + PITCH, rowH: 142, pitch: 142 + GAP }; });
+/** Visible rows for n themes (Derrick Dec 8 10:53: chevrons beneath the list, never beside or above). */
+const listFit = n => { const room = BOTTOM - INNER - LIST.y; return n * LIST.pitch - GAP <= room + 0.5 ? n : rowsThatFit(room - ARROW_ROW(), LIST.pitch, GAP); };
 function listPanel(ctx, x, width, views, narrow) {
   const { kit, menu, nav } = ctx, { mover, motion } = searchV2Scroll, inner = width - INNER * 2, left = x - inner / 2;
-  const headW = inner - 2 * PITCH;
+  const headW = inner;
   // Title and note share the header row (HIT tall) above the first row at ROW0 + PITCH (overlap check, Dec 7).
   const owner = panel(kit, 'theme-list', x, width, (g) => {
     const [y1, y2] = twoLineBaselines(HIT, H2, TEXT_MIN);
     text(g, 'Theme', INNER, INNER + y1, { size: H2, max: headW });
     text(g, 'The look of every menu', INNER, INNER + y2, { size: TEXT_MIN, weight: 400, color: palette.mutedText, max: headW });
   });
-  const viewport = { x: left, y: LIST.y, w: inner, h: LIST.h }, places = [];
+  const themes = visibleThemes(), visible = listFit(themes.length);
+  const viewport = { x: left, y: LIST.y, w: inner, h: visible * LIST.rowH + (visible - 1) * GAP }, places = [];
   const rowY = i => viewport.y + LIST.rowH / 2 + i * LIST.pitch;
-  const themes = visibleThemes();
   const rows = themes.map((t, i) => {
     const row = plate(kit, `theme-row-${t.id}`, x, rowY(i), inner, LIST.rowH, (g, W, H, it) => {
       themeArt(g, t, it, 0, 0, W, H, 16, t.focusY ?? 0.5);
@@ -122,11 +125,9 @@ function listPanel(ctx, x, width, views, narrow) {
     places.push(mover(menu, row, viewport));
     return row;
   });
-  const list = motion(menu, owner, () => Math.max(0, themes.length - LIST.visible), n => { themeV2State.offset = n; },
+  const list = motion(menu, owner, () => Math.max(0, themes.length - visible), n => { themeV2State.offset = n; },
     (value, busy) => places.forEach((place, i) => place(x, rowY(i - value), busy)));
-  const right = left + inner, cy = ROW0 + HIT / 2;
-  list.arrows = [homeV2Chevron(ctx, 'theme-up', right - PITCH - HIT / 2, cy, 'up', false, () => list.move(-1)),
-    homeV2Chevron(ctx, 'theme-down', right - HIT / 2, cy, 'down', false, () => list.move(1))];
+  list.arrows = listArrows(ctx, 'theme', x, viewport.y + viewport.h, d => list.move(d));
   list.reset(themeV2State.offset);
   return [owner, ...rows, ...list.arrows];
 }
@@ -181,8 +182,8 @@ function build(ctx) {
     themeV2State.selected = themes.some(t => t.id === wanted) ? wanted : 'frutiger-aqua';
     themeV2State.narrowTab = 'list';
   } else if (!themes.some(t => t.id === themeV2State.selected)) themeV2State.selected = 'frutiger-aqua';
-  const index = themes.findIndex(t => t.id === themeV2State.selected), limit = Math.max(0, themes.length - LIST.visible);
-  themeV2State.offset = fresh ? Math.max(0, Math.min(limit, index - LIST.visible + 1)) : Math.min(limit, themeV2State.offset);
+  const index = themes.findIndex(t => t.id === themeV2State.selected), limit = Math.max(0, themes.length - listFit(themes.length));
+  themeV2State.offset = fresh ? Math.max(0, Math.min(limit, index - listFit(themes.length) + 1)) : Math.min(limit, themeV2State.offset);
   shownParams = params;
   const views = {};
   if (isNarrow(menu)) {
