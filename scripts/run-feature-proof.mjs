@@ -33,8 +33,9 @@ Implemented scenario names are checked by the existing feature-proof runner.
 Currently: knees, mixed, mirror, speed, mirror-speed, one-handed-left,
 one-handed-right, seated. Other modifier/difficulty/
 Auto UP-DOWN/Theme ON-OFF rows remain pending; no whole-matrix pass is implied.
-Output: .tmp/integration-e2e/public-<stamp>/feature-proof/matrix.json plus WebM,
-PNG and native-state artifacts from the existing runner (which prints its path).
+Output: .tmp/integration-e2e/public-<stamp>/feature-proof/matrix.json plus indexed
+*.seekable.webm, PNG and native-state artifacts. Original WebM remains unchanged;
+FFmpeg/ffprobe must be installed for the lossless delivery remux and seek check.
 Default/no arguments and --help perform no credential, cloud or browser action.
 `;
 

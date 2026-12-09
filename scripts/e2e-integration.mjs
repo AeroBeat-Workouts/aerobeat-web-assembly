@@ -84,6 +84,7 @@ import { witnessedCameraContinue, witnessedBetweenResume, witnessedDisabledOptio
 import { workoutAccountConfig } from './workout-account-fixture.mjs';
 import { featureProofConfig, readKneeLockFeature, readPreviewViewsFeature, readPreviewFeatureIntent, observeFeatureMediaPipeRequests, installFeatureFailureSanitizer, installKneeFeatureInput, installModifierFeatureObservation, assessMirroredFeature, assessAccessibilityFeature, assessPlaybackFeature } from './feature-proof-scenarios.mjs';
 import { installFeatureProofMedia } from './feature-proof-media.mjs';
+import { remuxProofVideo } from './remux-proof-video.mjs';
 import { installVrLegibilityObserver, loadPublicVrThresholds, captureVrLegibility } from './vr-legibility-observation.mjs';
 
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -2775,7 +2776,13 @@ async function round5FirstVertical(J) {
             await ev(label => window.__featureProofMedia.still(label), `${scenario}-final`).catch(error => { row.finalStillError = String(error); });
             const media = await ev(() => window.__featureProofMedia.stop());
             const { base64, stills, ...metadata } = media; row.video = metadata;
-            if (base64) { const name = `${scenario}.webm`; writeFileSync(path.join(mediaDirectory, name), Buffer.from(base64, 'base64')); row.media.push(name); }
+            if (base64) {
+              const name = `${scenario}.webm`, rawPath = path.join(mediaDirectory, name);
+              writeFileSync(rawPath, Buffer.from(base64, 'base64'));
+              const delivery = await remuxProofVideo(rawPath);
+              row.media.push(path.basename(delivery.path));
+              Object.assign(row.video, { rawFile: name, seekable: true, containerDurationSeconds: delivery.durationSeconds });
+            }
             for (const [i, still] of (stills ?? []).entries()) {
               const name = `${scenario}-${i}-${String(still.label).replace(/[^a-z0-9_-]/giu, '-').slice(0, 80)}.png`;
               writeFileSync(path.join(mediaDirectory, name), Buffer.from(still.png.split(',')[1], 'base64')); row.media.push(name);
