@@ -80,3 +80,4 @@ Owner: Task Lead session-81394790-6fbe-47f5-96ee-ccb07274e792. Kit items go to L
 - Worker 9911c883: Camera Menu Controls adoption on kit bee50533 (uncommitted).
 - Latest kit is bee50533 (tracking flat arcs, One-handed detail wrap). The next consumer build uses it.
 - Next: critic round 3 on the critic-r3 shots, fixes, the clean republish via bsgen, and reports to C4, Lead 92 (VR header/bookmark per-text records) and Integration (Camera Menu Controls + tracking references).
+- Derrick 18:49 Preview UI (via Lead 92 pin): modifier subtext removed except One-handed; One-handed 3-state Off/Left/Right with per-state hovers; new hover copy for lanes/Obstacles/Knee; Speed cycles 1x→1.25x→0.75x; Workout panel retitled "Settings" with no "Sweep through the notes…" line. Adopt it and include it in the clean republish; the host adapter may need the hover copy and the per-state data.
