@@ -17,7 +17,7 @@ Theme authors: skip to [How to create an AeroBeat menu theme](#how-to-create-an-
   - content textures, drawn by the theme's `art` functions.
 - `themes.js`: the theme registry and runtime theme switching (see [Choosing a theme](#choosing-a-theme)).
 - `hands.js`: the target rules for every input (moved from `design/style-comps/_shared/hands.mjs`; the comps keep their copy):
-  - **wrists**: two wrist discs; either hovers, both on one target arm it, it selects after 520 ms; both must leave before it fires again. Webcam pose drives them through `setWrists([left, right])` (see [Webcam wrists](#webcam-wrists)); without a camera the mouse simulates both wrists;
+  - **wrists**: tracked camera wrists share the shoulder-relative mapping below. `setWebcamControlMode(id)` selects `two-hand-hold` (default: both wrists agree,520ms), `one-hand-hold` (either wrist,780ms), or `point-swipe` (point, then a rapid downward stroke while on target; holding alone never selects). All reuse native hover/selection feedback and must release before selecting again. `setWrists([left,right],timestampMs)` accepts the original measurement clock so15fps camera samples are not mistaken for60fps motion. Without a camera, the mouse still simulates both wrists with the unchanged520ms rule;
   - **click and touch**: a click or tap selects the target under it. Touch never hovers or arms;
   - **VR ray** (`setRay`): one wrist-sized disc where the controller or hand ray meets the menu. It hovers; holding the trigger or pinch arms the target and it selects after the same 520 ms, once per press.
 - `verbs.js`: interactable verbs in the scenery (`pop`, `draw`, `launch`, `spin`) and their rules; the runtime feeds it every input. See [Verbs](#verbs).

@@ -15,24 +15,29 @@ class BoundingBox {
   getMax() { return this.max; }
 }
 const pc = { Vec3, BoundingBox };
-import { createHands, HOLD_MS } from '../src/menu/hands.js';
+import { createHands, HOLD_MS, ONE_HAND_HOLD_MS, WEBCAM_CONTROL_MODES, SWIPE_POINT_MS } from '../src/menu/hands.js';
 
 function fixture(t) {
   let now = 0, selections = 0;
-  const inputs = [];
+  const inputs = [], arms = [];
   t.mock.method(performance, 'now', () => now);
   const canvas = new EventTarget();
-  canvas.getBoundingClientRect = () => ({ left: 10, top: 20 });
+  canvas.getBoundingClientRect = () => ({ left: 10, top: 20, width: 800, height: 600 });
   const app = new EventEmitter(); app.graphicsDevice = { canvas };
   const hands = createHands(pc, app, null, { project: (p, out) => out.copy(p) });
   const bounds = { min: new Vec3(30, 60, 0.9), max: new Vec3(170, 140, 1.1) };
-  hands.register('between-pause', { findComponents: () => [{ enabled: true, entity: { enabled: true }, meshInstances: [{ aabb: bounds }] }] }, { onSelect: (input) => { selections++; inputs.push(input); } });
+  hands.register('between-pause', { findComponents: () => [{ enabled: true, entity: { enabled: true }, meshInstances: [{ aabb: bounds }] }] }, { onArm: (progress) => arms.push(progress), onSelect: (input) => { selections++; inputs.push(input); } });
   const event = (type, x = 100, y = 100, pointerType = 'mouse') => {
     const e = new Event(type); Object.assign(e, { clientX: x + 10, clientY: y + 20, pointerType }); canvas.dispatchEvent(e);
   };
   const frame = (ms) => { now = ms; app.emit('update'); };
   t.after(() => hands.destroy());
-  return { hands, event, frame, inputs, count: () => selections };
+  const wrist = (ms, y = 90, hand = 0, x = 100, timestampMs = undefined) => {
+    now = ms;
+    const wrists = [null, null]; wrists[hand] = { x, y };
+    hands.setWrists(wrists, timestampMs); frame(ms);
+  };
+  return { hands, event, frame, wrist, inputs, arms, canvas, count: () => selections };
 }
 
 test('selection origin distinguishes passive pointer/camera dwell from mouse/touch click and pressed ray', (t) => {
@@ -102,6 +107,214 @@ test('pointer hover then ray leave cancels pointer arming before a fresh trigger
   f.hands.setRay({ x: 400, y: 400, pressed: true }); f.frame(8 * HOLD_MS);
   f.hands.setRay({ x: 100, y: 100, pressed: true }); f.frame(9 * HOLD_MS); f.frame(10 * HOLD_MS);
   assert.equal(f.count(), 2);
+});
+
+test('webcam enum defaults and validates without adding persistence', (t) => {
+  const f = fixture(t);
+  assert.equal(f.hands.webcamControlMode, 'two-hand-hold');
+  assert.equal(f.hands.setWebcamControlMode('point-swipe'), 'point-swipe');
+  assert.equal(f.hands.webcamControlMode, 'point-swipe');
+  assert.throws(() => { f.hands.webcamControlMode = 'one-hand-hold'; }, TypeError);
+  assert.equal(f.hands.webcamControlMode, 'point-swipe');
+  assert.equal(f.hands.setWebcamControlMode(), 'two-hand-hold');
+  assert.equal(f.hands.setWebcamControlMode('invalid'), 'two-hand-hold');
+  f.wrist(0); f.frame(2000); assert.equal(f.count(), 0);
+});
+
+for (const hand of [0, 1]) {
+  test(`one-hand hold uses full 780ms and arm animation for wrist ${hand}`, (t) => {
+    const f = fixture(t); f.hands.setWebcamControlMode('one-hand-hold');
+    f.wrist(0, 90, hand); f.frame(390); assert.equal(f.arms.at(-1), 0.5);
+    f.frame(ONE_HAND_HOLD_MS - 1); assert.equal(f.count(), 0);
+    f.frame(ONE_HAND_HOLD_MS); f.frame(2000);
+    assert.deepEqual(f.inputs, ['dwell']); assert.equal(f.arms.at(-1), 0);
+  });
+  test(`rapid downward on-target swipe selects only once for wrist ${hand}`, (t) => {
+    const f = fixture(t); f.hands.setWebcamControlMode('point-swipe');
+    f.wrist(0, 80, hand); f.wrist(SWIPE_POINT_MS, 80, hand);
+    f.wrist(160, 95, hand); assert.equal(f.count(), 0);
+    f.wrist(200, 115, hand); f.wrist(240, 140, hand);
+    assert.deepEqual(f.inputs, ['dwell']);
+  });
+}
+
+for (const motion of ['idle', 'slow', 'fly-through', 'upward', 'horizontal', 'tiny-fast', 'off-target-finish']) {
+  test(`point-swipe never selects from ${motion}`, (t) => {
+    const f = fixture(t); f.hands.setWebcamControlMode('point-swipe');
+    f.wrist(0, 80); f.wrist(120, 80);
+    if (motion === 'idle') { f.wrist(1000, 80); f.frame(5000); }
+    if (motion === 'slow') for (let i = 1; i <= 8; i++) f.wrist(120 + i * 100, 80 + i * 8);
+    if (motion === 'fly-through') {
+      f.hands.setWrists([null, null]); f.frame(200);
+      f.wrist(220, 40); f.wrist(250, 85); f.wrist(280, 130); f.wrist(310, 190);
+    }
+    if (motion === 'upward') { f.wrist(160, 60); f.wrist(200, 40); }
+    if (motion === 'horizontal') { f.wrist(160, 80, 0, 130); f.wrist(200, 80, 0, 160); }
+    if (motion === 'tiny-fast') { f.wrist(130, 85); f.wrist(140, 90); f.wrist(150, 90); f.frame(2000); }
+    if (motion === 'off-target-finish') { f.wrist(160, 95); f.wrist(200, 200); }
+    assert.equal(f.count(), 0);
+  });
+}
+
+for (const interruption of ['loss', 'exit', 'mode', 'hand', 'pause', 'reverse']) {
+  test(`partial swipe cannot carry through ${interruption}`, (t) => {
+    const f = fixture(t); f.hands.setWebcamControlMode('point-swipe');
+    f.wrist(0, 80); f.wrist(120, 80); f.wrist(160, 95);
+    if (interruption === 'loss') f.hands.setWrists([null, null]);
+    if (interruption === 'exit') f.hands.setWrists(null);
+    if (interruption === 'mode') {
+      f.hands.setWebcamControlMode('one-hand-hold'); f.hands.setWebcamControlMode('point-swipe');
+    }
+    const hand = interruption === 'hand' ? 1 : 0;
+    if (interruption === 'pause') f.wrist(200, 95);
+    if (interruption === 'reverse') f.wrist(200, 90);
+    f.wrist(240, 110, hand); assert.equal(f.count(), 0);
+  });
+}
+
+for (const mode of ['one-hand-hold', 'point-swipe']) {
+  test(`${mode} rejects conflicting targets and keeps deterministic hand ownership`, (t) => {
+    const f = fixture(t); f.hands.setWebcamControlMode(mode);
+    const bounds = { min: new Vec3(300, 60, 0.9), max: new Vec3(440, 140, 1.1) };
+    f.hands.register('other', { findComponents: () => [{ enabled: true, entity: { enabled: true }, meshInstances: [{ aabb: bounds }] }] }, { onSelect: () => assert.fail('conflicting target selected') });
+    f.hands.setWrists([{ x: 100, y: 80 }, { x: 370, y: 80 }]); f.frame(0); f.frame(2000);
+    assert.equal(f.count(), 0);
+    f.hands.setWrists([{ x: 100, y: 80 }, { x: 100, y: 80 }]); f.frame(2100); f.frame(2220);
+    // Right moves rapidly while left remains the deterministic owner: no swipe.
+    f.hands.setWrists([{ x: 100, y: 80 }, { x: 100, y: 120 }]); f.frame(2260);
+    assert.equal(f.count(), 0);
+    f.wrist(2500, 100, 1); f.frame(2500 + ONE_HAND_HOLD_MS - 1);
+    assert.equal(f.count(), 0, 'switching hands starts a fresh hold/stroke');
+    if (mode === 'one-hand-hold') { f.frame(2500 + ONE_HAND_HOLD_MS); assert.equal(f.count(), 1); }
+  });
+}
+
+for (const mode of WEBCAM_CONTROL_MODES) {
+  test(`mouse/touch and VR retain original rules with webcam setting ${mode}`, (t) => {
+    const f = fixture(t); f.hands.setWebcamControlMode(mode);
+    f.event('pointermove'); f.frame(0); f.frame(HOLD_MS - 1); assert.equal(f.count(), 0);
+    f.frame(HOLD_MS); f.event('click'); f.event('click', 100, 100, 'touch');
+    assert.deepEqual(f.inputs, ['dwell', 'click', 'click']);
+    f.hands.setRay({ x: 100, y: 100, pressed: false }); f.frame(1000); f.frame(2000);
+    assert.equal(f.count(), 3);
+    f.hands.setRay({ x: 100, y: 100, pressed: true }); f.frame(2100); f.frame(2100 + HOLD_MS - 1);
+    assert.equal(f.count(), 3); f.frame(2100 + HOLD_MS);
+    assert.deepEqual(f.inputs, ['dwell', 'click', 'click', 'ray']);
+  });
+}
+
+test('render repeats between native CV samples do not break a rapid stroke', (t) => {
+  const f = fixture(t); f.hands.setWebcamControlMode('point-swipe');
+  f.wrist(0, 80, 0, 100, 10000); f.frame(60);
+  f.wrist(120, 80, 0, 100, 10120);
+  f.wrist(160, 95, 0, 100, 10160);
+  f.wrist(175, 95, 0, 100, 10160); f.wrist(190, 95, 0, 100, 10160);
+  f.wrist(200, 115, 0, 100, 10200); assert.equal(f.count(), 1);
+});
+
+test('15fps slow native motion repeated at60fps cannot become a fast swipe', (t) => {
+  const f = fixture(t); f.hands.setWebcamControlMode('point-swipe');
+  const samples = [80, 80, 80, 95, 110, 125, 140];
+  for (let sample = 0; sample < samples.length; sample++) {
+    const timestampMs = 10000 + sample * (1000 / 15);
+    for (let repeat = 0; repeat < 4; repeat++) {
+      f.wrist(sample * (1000 / 15) + repeat * (1000 / 60), samples[sample], 0, 100, timestampMs);
+    }
+  }
+  assert.equal(f.count(), 0, '15px per66.7ms is225px/s, not the900px/s implied by a16.7ms render');
+});
+
+test('duplicate measurement timestamps cannot advance acquisition or stroke distance', (t) => {
+  const f = fixture(t); f.hands.setWebcamControlMode('point-swipe');
+  f.wrist(0, 80, 0, 100, 0);
+  f.wrist(500, 80, 0, 100, 0);
+  f.wrist(516, 115, 0, 100, 0); assert.equal(f.count(), 0);
+  f.wrist(532, 80, 0, 100, 120);
+  f.wrist(548, 95, 0, 100, 160);
+  f.wrist(564, 125, 0, 100, 160); assert.equal(f.count(), 0);
+  f.wrist(580, 115, 0, 100, 200); assert.equal(f.count(), 1);
+});
+
+test('fresh stationary measurement cancels a partial stroke', (t) => {
+  const f = fixture(t); f.hands.setWebcamControlMode('point-swipe');
+  f.wrist(0, 80); f.wrist(120, 80); f.wrist(160, 95);
+  f.wrist(180, 95); f.wrist(200, 110); assert.equal(f.count(), 0);
+});
+
+test('webcam preference changes preserve an in-flight mouse hold and consumed latch', (t) => {
+  const f = fixture(t);
+  f.event('pointermove'); f.frame(0); f.frame(100);
+  f.hands.setWebcamControlMode('point-swipe'); f.frame(HOLD_MS - 1);
+  assert.equal(f.count(), 0); f.frame(HOLD_MS); assert.equal(f.count(), 1);
+  f.hands.setWebcamControlMode('one-hand-hold'); f.frame(600); f.frame(2000);
+  assert.equal(f.count(), 1, 'webcam preferences cannot release mouse consumption');
+  f.hands.setWrists(null); f.frame(3000);
+  assert.equal(f.count(), 1, 'no-op webcam exit cannot release mouse consumption');
+});
+
+for (const updateWebcam of ['mode-only', 'exit', 'missing', 'loss']) {
+  test(`webcam ${updateWebcam} preserves active ray hold and consumed latch`, (t) => {
+    const f = fixture(t);
+    f.hands.setWrists([{ x: 80, y: 100 }, { x: 120, y: 100 }]);
+    f.hands.setRay({ x: 100, y: 100, pressed: true }); f.frame(0); f.frame(100);
+    const update = (mode) => {
+      f.hands.setWebcamControlMode(mode);
+      if (updateWebcam === 'exit') f.hands.setWrists(null);
+      if (updateWebcam === 'missing') f.hands.setWrists([null, null]);
+      if (updateWebcam === 'loss') f.hands.setWrists([null, { x: 120, y: 100 }]);
+    };
+    update('point-swipe'); f.frame(HOLD_MS - 1); assert.equal(f.count(), 0);
+    f.frame(HOLD_MS); assert.deepEqual(f.inputs, ['ray']);
+    update('one-hand-hold'); f.frame(600); f.frame(2000);
+    assert.equal(f.count(), 1, 'webcam setters cannot rearm a held trigger');
+    f.hands.setRay({ x: 100, y: 100, pressed: false }); f.frame(2100);
+    f.hands.setRay({ x: 100, y: 100, pressed: true }); f.frame(2200); f.frame(2200 + HOLD_MS);
+    assert.deepEqual(f.inputs, ['ray', 'ray'], 'genuine trigger release still rearms');
+  });
+}
+
+test('a long rapid fly-through never acquires the stable point', (t) => {
+  const f = fixture(t); f.hands.setWebcamControlMode('point-swipe');
+  for (let i = 0; i <= 12; i++) f.wrist(i * 25, 35 + i * 10);
+  assert.equal(f.count(), 0, 'even >120ms inside a target is not a stationary point');
+});
+
+for (const mode of ['two-hand-hold', 'one-hand-hold']) {
+  for (const loss of ['missing', 'exit', 'invalid', 'disabled']) {
+    test(`${mode} ${loss} cancels pending hold without carrying time`, (t) => {
+      const f = fixture(t); f.hands.setWebcamControlMode(mode);
+      const wrists = [{ x: 80, y: 100 }, { x: 120, y: 100 }];
+      const duration = mode === 'two-hand-hold' ? HOLD_MS : ONE_HAND_HOLD_MS;
+      f.hands.setWrists(wrists); f.frame(0); f.frame(400);
+      if (loss === 'missing') f.hands.setWrists([null, null]);
+      if (loss === 'exit') f.hands.setWrists(null);
+      if (loss === 'invalid') f.hands.setWrists([{ x: NaN, y: 100 }, null]);
+      if (loss === 'disabled') { f.hands.setEnabled(false); f.frame(410); f.hands.setEnabled(true); }
+      f.hands.setWrists(wrists); f.frame(500); f.frame(500 + duration - 1);
+      assert.equal(f.count(), 0); f.frame(500 + duration); assert.equal(f.count(), 1);
+    });
+  }
+}
+
+test('swipe thresholds scale to CSS canvas height', (t) => {
+  const f = fixture(t); f.hands.setWebcamControlMode('point-swipe');
+  f.canvas.getBoundingClientRect = () => ({ left: 10, top: 20, width: 1600, height: 1200 });
+  f.wrist(0, 60); f.wrist(120, 60);
+  f.wrist(160, 80); f.wrist(200, 100); assert.equal(f.count(), 0, '40px at500px/s is below both scaled thresholds');
+  f.wrist(240, 100); f.wrist(250, 130); f.wrist(290, 160);
+  assert.equal(f.count(), 1, '60px with600–750px/s samples exceeds54px and540px/s');
+});
+
+test('mode changes clear pending holds and consumed targets; missing frames reset even between updates', (t) => {
+  const f = fixture(t);
+  f.hands.setWrists([{ x: 80, y: 100 }, { x: 120, y: 100 }]); f.frame(0); f.frame(500);
+  f.hands.setWebcamControlMode('one-hand-hold'); f.frame(510); f.frame(1289); assert.equal(f.count(), 0);
+  f.frame(1290); assert.equal(f.count(), 1);
+  f.hands.setWebcamControlMode('two-hand-hold'); f.frame(1300); f.frame(1819); assert.equal(f.count(), 1);
+  f.frame(1820); assert.equal(f.count(), 2);
+  f.hands.setWrists([null, null]);
+  f.hands.setWrists([{ x: 80, y: 100 }, { x: 120, y: 100 }]); f.frame(2000); f.frame(2519); assert.equal(f.count(), 2);
+  f.frame(2520); assert.equal(f.count(), 3);
 });
 
 test('ray hold remains once until trigger release and can arm again', (t) => {

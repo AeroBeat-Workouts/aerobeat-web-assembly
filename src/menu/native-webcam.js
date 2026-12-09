@@ -35,7 +35,7 @@ export function bindNativeWebcamWrists(menu, game, enabled) {
     menu.hands.setWrists(fresh && !changed && video ? wristsOnShoulderCanvas(pose, {
       videoWidth: video.videoWidth, videoHeight: video.videoHeight,
       width: canvas.clientWidth, height: canvas.clientHeight
-    }) : [null, null]);
+    }) : [null, null], fresh ? pose.timestampMs : undefined);
   }
   function dispose() {
     if (disposed) return;

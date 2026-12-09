@@ -16,9 +16,12 @@
 // This module draws nothing. The menu runtime places the wrist markers and each
 // theme renders them and the target feedback, using the state passed to its callbacks.
 //
-// Inputs, all on the same targets and rules:
+// Inputs share target geometry; only tracked webcam selection is configurable:
 //   - tracked wrists (webcam pose, see webcam.js): setWrists([left, right]) gives two independent
-//     wrist discs, each null when that wrist is not seen. While set, they replace the mouse wrists.
+//     wrist discs, each null when unseen. Default: existing both-wrist 520ms hold.
+//     Optional modes: stable point then rapid downward on-target swipe, or either-wrist 780ms hold.
+//     Either-wrist modes reject conflicting targets and never transfer time between hands.
+//     While set, tracked wrists replace the mouse wrists.
 //   - mouse: the pointer is the midpoint between two simulated wrists WRIST_SPREAD apart
 //     (hover, then hold); a click selects directly.
 //   - touch: a tap selects (click); touch never hovers or arms.
@@ -30,6 +33,18 @@
 // rendering camera on screens; in VR the runtime maps the ray onto the same pixels.
 
 export const HOLD_MS = 520;
+export const ONE_HAND_HOLD_MS = 780;
+export const WEBCAM_CONTROL_MODES = Object.freeze(['two-hand-hold', 'point-swipe', 'one-hand-hold']);
+// Swipe thresholds use CSS canvas height (600 px fallback). Acquire a target first;
+// only a continuous rapid downward stroke on that same target can confirm it.
+export const SWIPE_POINT_MS = 120;
+export const SWIPE_POINT_RADIUS_RATIO = 0.01; // stable point before the stroke
+export const SWIPE_MIN_POINT_RADIUS_PX = 4;
+export const SWIPE_MAX_MS = 180;
+export const SWIPE_DISTANCE_RATIO = 0.045;
+export const SWIPE_VELOCITY_RATIO = 0.45; // canvas heights per second
+export const SWIPE_MIN_DISTANCE_PX = 18;
+export const SWIPE_MIN_VELOCITY_PX = 180; // CSS px per second
 export const WRIST_SPREAD = 48;
 export const WRIST_DIAMETER = 56;
 
@@ -60,10 +75,14 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     pointer: null,            // {x, y} in canvas CSS pixels, or null when off-canvas
     ray: null,                // {x, y, pressed} from a VR controller or hand, or null
     tracked: null,            // [{x, y} | null, {x, y} | null] from a camera, or null (mouse wrists)
+    trackedTimestampMs: null, // genuine measurement time, not the render tick
     wrists: [null, null],     // [{x, y}, {x, y}] or nulls
     hover: [null, null],      // target per wrist
     arming: null,             // { target, startedAt }
     consumed: null,
+    webcamControlMode: 'two-hand-hold',
+    activeHand: null,
+    gesture: null,
   };
   const listeners = new Set();
 
@@ -154,7 +173,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
       state.wrists = [null, null];
       state.hover = [null, null];
       for (const t of targets) setHover(t, false);
-      cancelArming();
+      resetSelection();
       emit();
       return;
     }
@@ -166,6 +185,12 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     const agree = agreement(leftHits, rightHits);
 
     for (const t of targets) setHover(t, t === state.hover[0] || t === state.hover[1] || t === agree);
+
+    if (state.tracked && state.webcamControlMode !== 'two-hand-hold') {
+      updateEitherWrist(now);
+      emit();
+      return;
+    }
 
     if (state.consumed) {
       if (agree !== state.consumed) state.consumed = null;
@@ -186,6 +211,68 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
       fired.onSelect?.('dwell');
     }
     emit();
+  }
+
+  function resetSelection() {
+    cancelArming();
+    state.consumed = null;
+    state.activeHand = null;
+    state.gesture = null;
+  }
+
+  function updateEitherWrist(now) {
+    if (state.webcamControlMode === 'point-swipe') now = state.trackedTimestampMs;
+    const [left, right] = state.hover;
+    // Two different best targets are ambiguous, not permission to pick either.
+    const target = left && right && left !== right ? null : left ?? right;
+    if (state.consumed && !state.hover.includes(state.consumed)) state.consumed = null;
+    if (!target || state.consumed) {
+      cancelArming(); state.activeHand = null; state.gesture = null;
+      return;
+    }
+    // Keep the current hand while it remains on target; left wins initial ties.
+    const hand = state.activeHand !== null && state.hover[state.activeHand] === target
+      ? state.activeHand : left === target ? 0 : 1;
+    if (hand !== state.activeHand || state.arming?.target !== target) {
+      cancelArming();
+      state.activeHand = hand;
+      state.arming = { target, startedAt: now };
+      state.gesture = null;
+    }
+    if (state.webcamControlMode === 'one-hand-hold') {
+      const progress = Math.min(1, (now - state.arming.startedAt) / ONE_HAND_HOLD_MS);
+      target.onArm?.(progress);
+      if (progress < 1) return;
+    } else {
+      const wrist = state.wrists[hand];
+      const previous = state.gesture;
+      // The native adapter can resend a 15fps measurement on every 60fps render.
+      // Process each genuine timestamp once, including stationary fresh samples.
+      if (previous && now <= previous.at) return;
+      const height = canvas.getBoundingClientRect().height || canvas.clientHeight || 600;
+      const distance = Math.max(SWIPE_MIN_DISTANCE_PX, height * SWIPE_DISTANCE_RATIO);
+      const velocity = Math.max(SWIPE_MIN_VELOCITY_PX, height * SWIPE_VELOCITY_RATIO);
+      const dt = previous ? now - previous.at : 0;
+      const rapid = previous && dt > 0 && dt <= SWIPE_MAX_MS
+        && (wrist.y - previous.y) / dt >= velocity / 1000;
+      let anchorX = previous?.anchorX ?? wrist.x, anchorY = previous?.anchorY ?? wrist.y;
+      if (!previous?.ready && Math.hypot(wrist.x - anchorX, wrist.y - anchorY)
+        > Math.max(SWIPE_MIN_POINT_RADIUS_PX, height * SWIPE_POINT_RADIUS_RATIO)) {
+        state.arming.startedAt = now;
+        anchorX = wrist.x; anchorY = wrist.y;
+      }
+      const acquired = previous?.ready || now - state.arming.startedAt >= SWIPE_POINT_MS;
+      // Idle, slow/upward movement, sample gaps and partial strokes restart the stroke.
+      const stroke = acquired && rapid && previous.ready && now - previous.startedAt <= SWIPE_MAX_MS
+        ? previous : { startY: previous?.ready && rapid ? previous.y : wrist.y, startedAt: previous?.ready && rapid ? previous.at : now };
+      state.gesture = { ...stroke, anchorX, anchorY, y: wrist.y, at: now, ready: acquired };
+      if (!acquired || !rapid || wrist.y - stroke.startY < distance) return;
+    }
+    state.consumed = target;
+    state.arming = null;
+    state.gesture = null;
+    target.onArm?.(0);
+    target.onSelect?.('dwell');
   }
 
   // One ray disc: hover like a wrist; the trigger or pinch held arms the target under it.
@@ -270,13 +357,39 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     setPointer(x, y) { state.pointer = x === null ? null : { x, y }; },
     /**
      * Drive two independent tracked wrists (webcam pose): canvas CSS px, each null when unseen.
-     * Same 56 px discs and two-wrist hold as the mouse wrists. null hands input back to the mouse.
+     * Uses the selected webcam mode and the same 56 px discs. null returns input to the mouse.
+     * The native host must send [null, null] for missing/stale frames.
      * @param {[{x:number,y:number}|null, {x:number,y:number}|null] | null} wrists
+     * @param {number} [timestampMs] genuine measurement time; omitted/invalid uses performance.now()
      */
-    setWrists(wrists) {
+    setWrists(wrists, timestampMs) {
       const copy = (w) => (w && Number.isFinite(w.x) && Number.isFinite(w.y) ? { x: w.x, y: w.y } : null);
-      state.tracked = wrists ? [copy(wrists[0]), copy(wrists[1])] : null;
+      const next = wrists ? [copy(wrists[0]), copy(wrists[1])] : null;
+      if (Boolean(next) !== Boolean(state.tracked)
+        || !next?.some(Boolean)
+        || state.tracked?.some((w, i) => w && !next?.[i])) {
+        if (!state.ray && (state.tracked || next)) resetSelection();
+        else { state.activeHand = null; state.gesture = null; }
+      }
+      state.tracked = next;
+      state.trackedTimestampMs = next ? (Number.isFinite(timestampMs) ? timestampMs : performance.now()) : null;
     },
+    /**
+     * Webcam only; invalid/missing values restore the default. Returns the effective mode.
+     * Changing modes resets active webcam selection only; mouse/ray holds and latches are unchanged.
+     * @param {'two-hand-hold'|'point-swipe'|'one-hand-hold'} [mode]
+     */
+    setWebcamControlMode(mode) {
+      const next = WEBCAM_CONTROL_MODES.includes(mode) ? mode : 'two-hand-hold';
+      if (next !== state.webcamControlMode) {
+        if (state.tracked && !state.ray) resetSelection();
+        else { state.activeHand = null; state.gesture = null; }
+      }
+      state.webcamControlMode = next;
+      return next;
+    },
+    /** Effective webcam preference; observe activeHand/gesture through the existing onState callback. */
+    get webcamControlMode() { return state.webcamControlMode; },
     /** Drive the ray pointer (VR controller or hand): canvas CSS px on the design frame, and whether the trigger or pinch is held. null hands input back to the pointer. */
     setRay(ray) { state.ray = ray ? { x: ray.x, y: ray.y, pressed: Boolean(ray.pressed) } : null; },
     /** Screen rectangles of every registered target, keyed by name. */

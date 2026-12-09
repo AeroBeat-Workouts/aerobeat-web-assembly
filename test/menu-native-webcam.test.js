@@ -5,15 +5,17 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
+import { createCameraMenuControls, CAMERA_MENU_CONTROLS_KEY, CAMERA_MENU_CONTROL_OPTIONS } from '../src/integration/camera-menu-controls.js';
 import { bindNativeWebcamWrists, MENU_POSE_STALE_MS } from '../src/menu/native-webcam.js';
+import { WEBCAM_CONTROL_MODES } from '../src/menu/hands.js';
 
 function fixture(t) {
   let now = 1000, active = true, destroyed;
   t.mock.method(performance, 'now', () => now);
   const updates = new EventEmitter();
   updates.graphicsDevice = { canvas: { clientWidth: 1600, clientHeight: 1000 } };
-  const writes = [];
-  const menu = { app: updates, hands: { setWrists: value => writes.push(value) }, onDestroy: fn => { destroyed = fn; } };
+  const writes = [], sampleTimes = [];
+  const menu = { app: updates, hands: { setWrists: (value, timestampMs) => { writes.push(value); sampleTimes.push(timestampMs); } }, onDestroy: fn => { destroyed = fn; } };
   let frame = { timestampMs: now, landmarks: [
     { name: 'left_shoulder', x: .6, y: .4, confidence: 1 },
     { name: 'right_shoulder', x: .4, y: .4, confidence: 1 },
@@ -24,7 +26,7 @@ function fixture(t) {
   const game = { graph: { cv }, videoElement: () => ({ videoWidth: 640, videoHeight: 480 }) };
   const dispose = bindNativeWebcamWrists(menu, game, () => active);
   t.after(dispose);
-  return { cv, game, menu, writes, dispose, destroy: () => destroyed(),
+  return { cv, game, menu, writes, sampleTimes, dispose, destroy: () => destroyed(),
     enable: value => { active = value; }, frame: value => { frame = value; },
     tick: value => { now = value; updates.emit('update'); } };
 }
@@ -37,8 +39,10 @@ test('borrows only the existing CV raw frame without a calibration or second-CV 
   assert.ok(Math.abs(left.y - 1000 * .6 / 1.3) < 1e-9);
   assert.equal(right, null);
   assert.equal(f.menu.app.listenerCount('update'), 1);
+  assert.equal(f.sampleTimes.at(-1), 1000);
+  f.tick(1016); assert.equal(f.sampleTimes.at(-1), 1000, 'render repeats preserve the raw15fps measurement clock');
   f.cv.running = false;
-  f.tick(1001);
+  f.tick(1017);
   assert.deepEqual(f.writes.at(-1), [null, null]);
 });
 
@@ -75,7 +79,7 @@ test('actual Root bindRound5 uses the sole native CV only for its current visibl
   const updates = new EventEmitter(), writes = [], destroy = [];
   updates.graphicsDevice = { canvas: { clientWidth: 1600, clientHeight: 1000 } };
   const m = { app: updates, screen: { id: 'home' }, hidden: false, destroyed: false,
-    hands: { setWrists: value => writes.push(value) }, onDestroy: fn => destroy.push(fn),
+    hands: { setWrists: value => writes.push(value), setWebcamControlMode(mode) { this.mode = mode; } }, onDestroy: fn => destroy.push(fn),
     xr: { active: false, onChange: () => () => {} } };
   const raw = { timestampMs: 1000, landmarks: [
     { name: 'left_shoulder', x: .6, y: .4, confidence: 1 },
@@ -87,7 +91,7 @@ test('actual Root bindRound5 uses the sole native CV only for its current visibl
   const host = { active: false, dispose() {}, suspend() {} };
   let input = 'webcam';
   const context = vm.createContext({ menu: m, game, pc: {}, state: { mode: 'menu' }, vertical: { route: 'home' }, flatUi: {}, kitHost: null, camera: null,
-    ONBOARDING_V2_ROUTES: [], calibrationProfile: { inputMode: () => input }, bindNativeWebcamWrists,
+    ONBOARDING_V2_ROUTES: [], calibrationProfile: { inputMode: () => input }, bindNativeWebcamWrists, cameraMenuControls: createCameraMenuControls({ storage: null }),
     createRound5Host: () => host, attachSharedMenuFraming: () => () => {}, createMenuKit() {},
     pollCalibrationSetup() {}, pollPausedCalibration() {}, showRound5() {}, refreshSongPreparation() {}, syncFlatGameplay() {}, gameRunActive: () => false });
   const start = appSource.indexOf('function bindRound5(m) {'), end = appSource.indexOf('\nfunction gameRunActive(', start);
@@ -112,6 +116,64 @@ test('actual Root bindRound5 uses the sole native CV only for its current visibl
 test('normal integration never mounts the standalone camera/CV factory', () => {
   assert.match(appSource, /import \{ bindNativeWebcamWrists \} from "\.\.\/menu\/native-webcam\.js"/);
   assert.doesNotMatch(appSource, /mountCameraButton\s*\(|from ["']\.\.\/menu\/webcam\.js["']/);
+});
+
+test('camera menu preference validates its closed enum, defaults and survives device-local reload', () => {
+  assert.deepEqual(CAMERA_MENU_CONTROL_OPTIONS.map(option => option.id), WEBCAM_CONTROL_MODES);
+  const rows = new Map(), storage = { getItem: key => rows.get(key) ?? null, setItem: (key, value) => rows.set(key, value) };
+  for (const stored of [null, 'garbage', '"either"', '{}', '[]', '42', '"vr"']) {
+    if (stored === null) rows.clear(); else rows.set(CAMERA_MENU_CONTROLS_KEY, stored);
+    assert.equal(createCameraMenuControls({ storage }).value, 'two-hand-hold');
+  }
+  const controls = createCameraMenuControls({ storage });
+  for (const { id } of CAMERA_MENU_CONTROL_OPTIONS) {
+    assert.equal(controls.set(id), true);
+    assert.equal(createCameraMenuControls({ storage }).value, id);
+  }
+  for (const id of [undefined, null, '', 'both', 'one-hand', {}, 'point-swipe ']) assert.equal(controls.set(id), false);
+  assert.equal(controls.value, 'one-hand-hold');
+  assert.deepEqual([...rows.keys()], [CAMERA_MENU_CONTROLS_KEY], 'no calibration/input/gameplay preference is touched');
+});
+
+test('unavailable preference storage does not disable the current-page menu mode', () => {
+  const storage = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } };
+  const controls = createCameraMenuControls({ storage });
+  assert.equal(controls.value, 'two-hand-hold');
+  assert.equal(controls.set('point-swipe'), true); assert.equal(controls.value, 'point-swipe');
+  assert.deepEqual(controls.model(), { title: 'Camera Menu Controls', subtitle: null, value: 'point-swipe', enabled: true,
+    options: CAMERA_MENU_CONTROL_OPTIONS, error: null });
+});
+
+test('actual synchronous host action applies, persists and redraws only a valid menu control mode', () => {
+  const rows = new Map(), controls = createCameraMenuControls({ storage: { getItem: key => rows.get(key) ?? null, setItem: (key, value) => rows.set(key, value) } });
+  const modes = [], updates = [];
+  const context = vm.createContext({ cameraMenuControls: controls, menu: { hands: { setWebcamControlMode: mode => modes.push(mode) } },
+    vertical: { route: 'camera-menu-controls' }, round5Host: { update: model => updates.push(model) } });
+  const start = appSource.indexOf('function setCameraControls('), end = appSource.indexOf('\nfunction privacyMenuView(', start);
+  assert.ok(start >= 0 && end > start);
+  vm.runInContext(appSource.slice(start, end), context);
+  vm.runInContext('setCameraControls("one-hand-hold", {}, "dwell")', context);
+  assert.deepEqual(modes, ['one-hand-hold']); assert.equal(updates.at(-1).value, 'one-hand-hold');
+  assert.equal(createCameraMenuControls({ storage: { getItem: key => rows.get(key) ?? null, setItem() {} } }).value, 'one-hand-hold');
+  vm.runInContext('setCameraControls("invalid")', context); assert.equal(modes.length, 1); assert.equal(updates.length, 1);
+  context.vertical.route = 'home'; vm.runInContext('setCameraControls("two-hand-hold")', context);
+  assert.equal(modes.at(-1), 'two-hand-hold'); assert.equal(updates.length, 1);
+});
+
+test('actual read-only actor port reports native frame and counters without exposing state setters', () => {
+  const frame = Object.freeze({ sourceId: 'original-camera', timestampMs: 1234 });
+  const nativeCv = Object.freeze({ running: true, submittedFrameCount: 10, poseFrameCount: 8 });
+  const context = vm.createContext({ cameraMenuControls: createCameraMenuControls({ storage: null }), menu: { hands: { tracking: true } },
+    game: { graph: { cv: Object.freeze({ getLatestPoseFrame: () => frame, getPerformanceSample: () => nativeCv }) } } });
+  const start = appSource.indexOf('round5: { get route()'), end = appSource.indexOf('/** E2E-only override:', start);
+  assert.ok(start >= 0 && end > start);
+  const port = vm.runInContext(`({${appSource.slice(start, end)}}).round5`, context);
+  const observation = port.webcamMenu;
+  assert.equal(observation.mode, 'two-hand-hold'); assert.equal(observation.tracking, true);
+  assert.equal(observation.sourceId, frame.sourceId); assert.equal(observation.timestampMs, frame.timestampMs);
+  assert.equal(observation.nativeCv, nativeCv); assert.equal(Object.isFrozen(observation), true);
+  assert.equal(Object.getOwnPropertyDescriptor(port, 'webcamMenu').set, undefined);
+  assert.throws(() => { port.webcamMenu = {}; }, TypeError);
 });
 
 test('source replacement reads the current native graph instead of retaining the prior producer', t => {

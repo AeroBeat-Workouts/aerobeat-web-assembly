@@ -43,7 +43,7 @@ export function wristsOnCanvas(pose, { videoWidth, videoHeight, width, height })
  * Starts the camera and the production CV service and drives `menu.hands` with the athlete's wrists.
  * Call from a user gesture (camera permission). Resolves once poses are being estimated.
  * @param {{
- *   menu: {app: import("playcanvas").AppBase, hands: {setWrists: (w: [{x:number,y:number}|null, {x:number,y:number}|null] | null) => void}, onDestroy: (fn: () => void) => void},
+ *   menu: {app: import("playcanvas").AppBase, hands: {setWrists: (w: [{x:number,y:number}|null, {x:number,y:number}|null] | null, timestampMs?: number) => void}, onDestroy: (fn: () => void) => void},
  *   video: HTMLVideoElement,
  *   assets: WebcamCvAssets,
  *   onStatus?: (text: string) => void
@@ -97,7 +97,7 @@ export async function startWebcamWrists({ menu, video, assets, onStatus = () => 
         videoWidth: video.videoWidth, videoHeight: video.videoHeight, width: canvas.clientWidth, height: canvas.clientHeight
       });
     }
-    menu.hands.setWrists(now - lastPoseAt > WRIST_STALE_MS ? [null, null] : wrists);
+    menu.hands.setWrists(now - lastPoseAt > WRIST_STALE_MS ? [null, null] : wrists, cv.getLatestPoseFrame()?.timestampMs);
   }
   try {
     await cv.start(createLockedVideoFrameSource(video, { sourceId: mediaPipeLiveSourceId, mirrored: true }));
