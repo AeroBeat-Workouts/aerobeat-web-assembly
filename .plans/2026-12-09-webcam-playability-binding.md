@@ -1,6 +1,17 @@
 # Webcam playability binding: bounded investigation
 
-Status: existing own-inner-column Boxing policy proven through actual server conversion, live selected served bytes and actual client import/native runtime; browser rendered hit/miss remains open. No generic calibrated clamp exists or was added.
+Status: December9 15:05 Derrick approved optionA for Webcam Flow played charts only. Producer implementation in normal content branch `review/mixed-engine-cues` (content Bead `aerobeat-web-content-mwg`), plus narrow Root native input binding. Earlier conversion/runtime diagnosis below is historical. Parent owns final pin/build/one browser check. No generic calibrated clamp or cell relocation.
+
+## Approved implementation scope
+
+- Camera Flow ordinary far-opposite outer-column notes keep cell/time/direction/source and use the nearer hand. Existing simultaneous pair correction stays intact.
+- Turn-swing choreography remains authored, using the actual retained selected-edit trace reason rather than event ID patterns. VR and Boxing are unchanged. Explicit One-handed accessibility remains authoritative.
+- Mirror runs first, then implicit near-hand selection, then existing accessibility transforms. Native renderer and judge receive the same compiled played chart. Raw/default packages and servers are untouched.
+- The content producer accepts frozen native `inputKind` on variant selection/composition, including cache/scoring identity; omitted sibling/transition selection inherits the chosen run context.
+- Root changes ONLY initial composition around1067 and native selection around2147. `src/index.js` stays UNSTAGED for Parent's combined review/commit. No menu/camera policy, knee frame or haptics source is edited.
+- Root native binding regression4/4 PASS. Existing six XR Start cases now explicitly expect `{inputKind:'xr'}` so a prior camera composition cannot leak into a new VR run. Imports/JSDoc PASS. Separate pre-existing Preview harness failures from missing `paidWorkoutAccess` are outside this slice and left for their owner.
+
+Next: collect producer code/tests/commit, review the real native compilation, push only owned non-index tests/plan, and hand Parent the exact producer pin and remaining genuine Webcam Flow isolated-cell3 boundary. No browser allocation here.
 Owner: ordinary worker 2e87262a-30bf-4dbf-aac4-6dbc847bde7c, reporting to Lead467.
 Parent plan: `.plans/2026-12-08-daily-quest-p0.md`.
 Bead: aerobeat-web-assembly-fz8cg.11.

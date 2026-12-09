@@ -281,7 +281,7 @@ for (const mode of ["flow", "boxing"]) for (const speed of [.75, 1, 1.25]) test(
   await host.startSession("play", { input: "xr" });
   const ids = ["authored_custom", ...(speed === .75 ? ["speed_slow"] : speed === 1.25 ? ["speed_fast"] : [])];
   assert.deepEqual(calls.filter(([kind]) => kind === "rate"), [["rate", speed]]);
-  assert.deepEqual(calls.filter(([kind]) => kind === "select"), [["select", `authored-${mode}`, { modifierIds: ids }]]);
+  assert.deepEqual(calls.filter(([kind]) => kind === "select"), [["select", `authored-${mode}`, { modifierIds: ids, inputKind: "xr" }]], "fresh Start explicitly clears any previous webcam played-chart context");
   assert.deepEqual(selected().modifierIds, ids, "Start carries the speed ID, retaining unrelated authored choices");
   assert.deepEqual(calls.filter(([kind]) => kind === "content-playback"), [["content-playback", { state: "idle", positionMs: 0, judgedEventIds: [], activeEventIds: [] }]]);
   assert.deepEqual(calls.filter(([kind]) => kind === "seek"), [["seek", 0]], "only the ordinary restart seek; no speed-by-seek workaround");
