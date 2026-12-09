@@ -629,6 +629,31 @@ for (const provider of ['aerobeat-api-beatsaver', 'aerobeat-api-upload', '', 'un
   });
 }
 
+// Source-only forwarding check using the existing unit port. The approved real
+// SDK has no warm/freshness capability; real persistence/native annotation
+// validation is exercised separately by integration-package-import-worker.test.js.
+test('source-only prepared family forwards loaded annotations without inheriting absent annotations', async () => {
+  const f = familyConsumer(null, null, 'aerobeat-api-beatsaver');
+  const loaded = f.stored.get(f.selection.packageId);
+  // Opaque port values protect forwarding, not annotation-schema acceptance.
+  const a = Object.freeze({ fixture: 'annotation A' });
+  const b = Object.freeze({ fixture: 'annotation B' });
+  for (const annotations of [a, undefined, b]) {
+    if (annotations === undefined) delete loaded.musicalVariants;
+    else loaded.musicalVariants = annotations;
+    f.events.length = 0;
+    await f.warm();
+    const prepared = f.events.find(event => event[0] === 'prepare');
+    assert.ok(prepared, 'actual Root method must reach family.prepare');
+    const inputs = prepared[1];
+    assert.equal(inputs[0].handle, loaded.handle);
+    assert.equal(inputs[0].musicalVariants, annotations);
+    assert.equal(Object.hasOwn(inputs[0], 'musicalVariants'), annotations !== undefined);
+    assert.ok(inputs.slice(1).every(input => !Object.hasOwn(input, 'musicalVariants')), 'ordinary siblings stay annotation-free');
+    assert.equal(loaded.musicalVariants, annotations, 'forwarding does not mutate the loaded record');
+  }
+});
+
 test('server-origin policy does not swallow invalid or missing persisted content', async () => {
   const f = familyConsumer(null, null, 'aerobeat-api-beatsaver');
   f.graph.authoring.loadPackage = async () => { throw new Error('package hash mismatch'); };
