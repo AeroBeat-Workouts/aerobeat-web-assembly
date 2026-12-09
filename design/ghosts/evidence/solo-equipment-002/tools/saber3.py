@@ -10,15 +10,15 @@ def build_saber3():
     M=[W,D,GL,GS];objs=[]
     gy=SP.get('gy',[.010,.022,.034,.046,.058,.070,.082,.094,.104,.110])
     base=SP.get('base',[(-.024,.0085),(-.0222,.0146),(-.019,.0166),(-.013,.0158),(-.005,.0140),(.003,.0122)])
-    head=SP.get('head',[(.1150,.0126),(.1200,.0150),(.1260,.0170),(.1305,.0182),(.1328,.0184)])
-    crown=SP.get('crown',[(.1345,.0178,'w'),(.1388,.0172,'w'),(.1400,.0176,'w'),(.1410,.0162,'w'),(.1412,.0150,'d'),(.1432,.0146,'s'),(.1434,.0138,'g'),(.1468,.0134,'g'),(.1472,.0112,'d')])
+    head=SP.get('head',[(.1150,.0128),(.1200,.0156),(.1260,.0176),(.1305,.0186),(.1328,.0186)])
+    crown=SP.get('crown',[(.1345,.0184,'w'),(.1380,.0176,'w'),(.1392,.0162,'w'),(.1394,.0156,'d'),(.1412,.0154,'s'),(.1430,.0150,'d'),(.1432,.0144,'g'),(.1468,.0138,'g'),(.1472,.0112,'d')])
     ys=[y for y,_ in base]+gy+[y for y,_ in head]+[y for y,_,_ in crown]
     def circle(r,szn=.95,szp=1.08): return [ell(2*math.pi*i/NA,r,r*szn,r*szp) for i in range(NA)]
     R=[]
     for y,r in base: R.append(circle(r,.95,SP.get('pom_back',1.14)))
     for y in gy:
-        bul=SP.get('belly',.0085)*max(0,math.sin(math.pi*(y-.015)/.075)) if .015<y<.09 else 0
-        cx,czn,czp=SP.get('cap',(.0128,.0120,.0165));SP['_cap']=(cx,czn+bul,czp+.4*bul)
+        bul=SP.get('belly',.0150)*max(0,math.sin(math.pi*(y-.015)/.075)) if .015<y<.09 else 0
+        cx,czn,czp=SP.get('cap',(.0128,.0120,.0165));SP['_cap']=(cx+.15*bul,czn+bul,czp+.25*bul)
         R.append(grip_sec2(y))
     for j,(y,r) in enumerate(head):
         t=1-j/(len(head)-1);R.append(circle(r,1+.10*t,1-.08*t))
@@ -33,13 +33,13 @@ def build_saber3():
             Rn[k]=[min((Rn[k][ai-1]+2*Rn[k][ai]+Rn[k][(ai+1)%NA])/4,ceil[k][ai]) for ai in range(NA)]
         R=Rn
     def czof(y):
-        if y>.116: return -SP.get('head_fwd',.0055)*min(1,(y-.116)/.012)
-        if y<-.004: return SP.get('pom_back',.0045)*min(1,(-.004-y)/.016)
+        if y>.116: return -SP.get('head_fwd',.0095)*min(1,(y-.116)/.012)
+        if y<-.004: return SP.get('pom_back',.0080)*min(1,(-.004-y)/.016)
         return 0
     rows=[(y,r,czof(y)) for y,r in zip(ys,R)]
     nb,ng,nh=len(base),len(gy),len(head);kc=nb+ng+nh-1;kT=nb+ng-3;k0=nb-1
-    kBack=k0+int((kT-k0+1)*SP.get('back_frac',.6))
-    SIDE={0,1,7,8};FRONT={10,11,12,13,14};BACK={3,4,5}
+    kBack=k0+int((kT-k0+1)*SP.get('back_frac',.55))
+    SIDE=set();FRONT={11,12,13};BACK={1,2,3,4,5,6,7}
     def mf(k,i):
         if k<0: return 1
         if k>=kc:
@@ -52,9 +52,6 @@ def build_saber3():
             return 1
         if k<=1: return 1                       # dark pommel foot
         hv0=nb+ng-1
-        if kT<k<=kc-2 and i in (0,8) : return 1      # dark side sweeps continue the side panels
-        if (k==3 and i==12) or (k==2 and i in (12,13)): return 2   # front L badge
-        if k in (2,3) and i in (11,12,13): return 1  # dark badge window
         hv0=nb+ng-1
         if k0+1<=k<=kT:
             if i in SIDE or i in FRONT: return 1
@@ -74,52 +71,92 @@ def build_saber3():
         me=bpy.data.meshes.new(name);me.from_pydata(v,[],f);me.materials.append(GL);me.update()
         o=bpy.data.objects.new(name,me);bpy.context.scene.collection.objects.link(o);return o
     kb=k0+1;top=kT+1
-    pathU=[(k,10) for k in range(top,kb-1,-1)]+[(kb,c) for c in (11,12,13,14,15)]+[(k,15) for k in range(kb+1,top+1)]
+    pathU=[(k,11) for k in range(top,kb-1,-1)]+[(kb,c) for c in (12,13,14)]+[(k,14) for k in range(kb+1,top+1)]
     objs.append(ribbon('SeamU',pathU))
-    for nm,(ca,cb) in (('SeamS1',(2,0)),('SeamS2',(7,9))):
-        st_=1 if cb>ca else -1
-        objs.append(ribbon(nm,[(k,ca) for k in range(top,kb-1,-1)]+[(kb,c) for c in range(ca+st_,cb+st_,st_)]+[(k,cb) for k in range(kb+1,top+1)]))
+    kt=kBack+1
+    pathB=[(k,1) for k in range(kb,kt+1)]+[(kt,c) for c in range(2,9)]+[(k,8) for k in range(kt-1,kb-1,-1)]+[(kb,c) for c in range(7,0,-1)]
+    objs.append(ribbon('SeamB',pathB))
     bm=bmesh.new();bm.from_mesh(shell.data);bv=_B.FromBMesh(bm);bm.free()
     def seat(y,dirv):
         h=bv.ray_cast(Vector((0,y,0))+dirv*.1,-dirv,.2);n=h[1] if h[1].dot(dirv)>0 else -h[1];return h[0],n
-    # recessed round front button: dark socket flush + glow face just inside the rim
-    p,n=seat(SP.get('disc_y',.1215),Vector((0,0,-1)))
-    _y=(Vector((0,1,0))-n*n.y).normalized();_x=_y.cross(n).normalized()
-    from mathutils import Matrix as _M
-    q=_M((_x,_y,n)).transposed().to_quaternion()
-    bpy.ops.mesh.primitive_cylinder_add(vertices=8,radius=.0036,depth=.0006,location=p-n*.0002);t=bpy.context.object;t.scale=(1,2.0,1)
-    t.rotation_mode='QUATERNION';t.rotation_quaternion=q;t.name='BtnSocket';t.data.materials.append(D);objs.append(t)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=8,radius=.0024,depth=.0004,location=p+n*.00005);t=bpy.context.object;t.scale=(1,1.3,1)
-    t.rotation_mode='QUATERNION';t.rotation_quaternion=q;t.name='BtnGlow';t.data.materials.append(GL);objs.append(t)
-    # back tracking ring, half sunk into the pommel back
-    p,n=seat(-.0080,Vector((0,0,1)));q=n.to_track_quat('Z','Y')
-    bpy.ops.mesh.primitive_torus_add(major_segments=12,minor_segments=3,major_radius=.0064,minor_radius=.0010,location=p-n*.0004);t=bpy.context.object
-    t.rotation_mode='QUATERNION';t.rotation_quaternion=q;t.name='BackRing';t.scale=(1,1,.45);t.data.materials.append(GL);objs.append(t)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=8,radius=.0055,depth=.0006,location=p+n*.0001);t=bpy.context.object
-    t.rotation_mode='QUATERNION';t.rotation_quaternion=q;t.name='Lens';t.data.materials.append(D);objs.append(t)
+    # conforming decals: every vertex ray-cast onto the shell, offset .25 mm -> can never break the silhouette
+    def decal(name,y0,dirv,rings,mat_,seg=12,sy=1.0,lift=.00025):
+        up=Vector((0,1,0));side_=dirv.cross(up).normalized()
+        v=[];f=[]
+        for r in rings:
+            if r==0:
+                h=bv.ray_cast(Vector((0,y0,czof(y0)))+dirv*.1,-dirv,.2);n=h[1] if h[1].dot(dirv)>0 else -h[1];v.append(tuple(h[0]+n*lift));continue
+            for i in range(seg):
+                a=2*math.pi*i/seg;o=Vector((0,y0,0))+side_*(r*math.cos(a))+up*(r*sy*math.sin(a))
+                h=bv.ray_cast(o+dirv*.1,-dirv,.2);n=h[1] if h[1].dot(dirv)>0 else -h[1]
+                v.append(tuple(h[0]+n*lift))
+        nr=len(rings)
+        if rings[0]==0:
+            for i in range(seg): f.append((0,1+i,1+(i+1)%seg))
+            for k in range(nr-2):
+                for i in range(seg): f.append((1+k*seg+i,1+(k+1)*seg+i,1+(k+1)*seg+(i+1)%seg,1+k*seg+(i+1)%seg))
+        else:
+            for k in range(nr-1):
+                for i in range(seg): f.append((k*seg+i,(k+1)*seg+i,(k+1)*seg+(i+1)%seg,k*seg+(i+1)%seg))
+        me=bpy.data.meshes.new(name);me.from_pydata(v,[],f);me.materials.append(mat_);me.update()
+        o=bpy.data.objects.new(name,me);bpy.context.scene.collection.objects.link(o)
+        for p in o.data.polygons: p.use_smooth=True
+        return o
+    yb=SP.get('disc_y',.1215);fz=Vector((0,0,-1));bz=Vector((0,0,1))
+    objs.append(decal('BtnPill',yb,fz,[0,.0034],D,seg=10,sy=1.9,lift=.0005))
+    objs.append(decal('BtnRing',yb,fz,[.0018,.0027],GL,seg=10,sy=1.25,lift=.0008))
+    objs.append(decal('Lens',-.0085,bz,[0,.0048],D,seg=16,lift=.0003))
+    objs.append(decal('BackRing',-.0085,bz,[.0048,.0070],GL,seg=16,lift=.0004))
+    def pquad(name,pts2,dirv,mat_,lift=.0004,n=3):
+        up=Vector((0,1,0));sd=dirv.cross(up).normalized();v=[];f=[]
+        def proj(x,y):
+            o=Vector((0,0,czof(y)))+sd*x+up*y;h=bv.ray_cast(o+dirv*.1,-dirv,.2);nn=h[1] if h[1].dot(dirv)>0 else -h[1];return tuple(h[0]+nn*lift)
+        for q in range(0,len(pts2),4):
+            P=[Vector((x,y)) for x,y in pts2[q:q+4]];b0=len(v)
+            for i in range(n+1):
+                for j in range(n+1):
+                    u,w_=i/n,j/n;p=(P[0]*(1-u)+P[1]*u)*(1-w_)+(P[3]*(1-u)+P[2]*u)*w_;v.append(proj(p.x,p.y))
+            for i in range(n):
+                for j in range(n):
+                    a_=b0+i*(n+1)+j;t=(a_,a_+n+1,a_+n+2,a_+1)
+                    nrm=(Vector(v[t[1]])-Vector(v[t[0]])).cross(Vector(v[t[2]])-Vector(v[t[0]]))
+                    f.append(t if nrm.dot(dirv)>0 else t[::-1])
+        me=bpy.data.meshes.new(name);me.from_pydata(v,[],f);me.materials.append(mat_);me.update()
+        o=bpy.data.objects.new(name,me);bpy.context.scene.collection.objects.link(o);return o
+    yl=-.006;w=.0011
+    objs.append(pquad('LWin',[(-.0040,yl-.0050),(.0040,yl-.0050),(.0040,yl+.0050),(-.0040,yl+.0050)],fz,D,lift=.0004,n=3))
+    objs.append(pquad('LGlyph',[(.0022-w,yl-.0034+w),(.0022,yl-.0034+w),(.0022,yl+.0034),(.0022-w,yl+.0034),
+                              (.0022,yl-.0034),(-.0024,yl-.0034),(-.0024,yl-.0034+w),(.0022,yl-.0034+w)],fz,GL,lift=.0006,n=2))
+    for sg in (1,-1):
+        dv=Vector((sg,0,0))
+        objs.append(pquad('Sweep%d'%sg,[(-.003*sg,.1080),(.004*sg,.1080),(.006*sg,.1330),(-.001*sg,.1330)],dv,D,lift=.0004,n=2))
+        objs.append(pquad('SweepG%d'%sg,[(.004*sg,.1080),(.0052*sg,.1080),(.0072*sg,.1330),(.006*sg,.1330)],dv,GL,lift=.0006,n=2))
+    # glow ring cupping the blade base
+    bpy.ops.mesh.primitive_torus_add(major_segments=10,minor_segments=3,major_radius=.0120,minor_radius=.0015,location=(0,.1474,czof(.1474)))
+    t=bpy.context.object;t.name='EmitRing';t.rotation_euler=(math.pi/2,0,0);t.data.materials.append(GL);objs.append(t)
     # blade
-    L=SP.get('length',.726);br=SP.get('blade_r',.0098);BN=SP.get('bn',11)
-    bl=[(.1480,br*.92),(.158,br),(L-.012,br*.62),(L-.006,br*.50),(L-.002,br*.30),(L,.0004)]
-    objs.append(rings_mesh('Blade',[(y,[r]*BN,0) for y,r in bl],M,lambda k,i:3,cap0=True,cap1=True,n=BN))
-    objs.append(rings_mesh('Core',[(y,[r]*6,0) for y,r in [(.152,br*.45),(L-.006,.0016)]],M,lambda k,i:2,n=6))
+    L=SP.get('length',.726);br=SP.get('blade_r',.0098);BN=SP.get('bn',8)
+    bl=[(.1440,br*.92),(.158,br),(L-.012,br*.62),(L-.006,br*.50),(L-.002,br*.30),(L,.0004)]
+    zb=czof(.149);objs.append(rings_mesh('Blade',[(y,[r]*BN,zb) for y,r in bl],M,lambda k,i:3,cap0=True,cap1=True,n=BN))
+    objs.append(rings_mesh('Core',[(y,[r]*6,zb) for y,r in [(.152,br*.45),(L-.006,.0016)]],M,lambda k,i:2,n=6))
     import random;rnd=random.Random(7);nseg=8;aw=.0015
     for j,(ph,turns) in enumerate([(0,1.6),(3.1,1.4)]):
         v=[];f=[]
         for s_ in range(nseg+1):
             u=s_/nseg;y=.160+(L-.030-.160)*u;a=ph+2*math.pi*turns*u+(rnd.random()-.5)*.9;r=br*(1-.37*u)*1.03
-            c=Vector((r*math.cos(a),y,r*math.sin(a)));v+=[tuple(c+Vector((0,aw*1.4,0))),tuple(c-Vector((0,aw*1.4,0)))]
+            c=Vector((r*math.cos(a),y,zb+r*math.sin(a)));v+=[tuple(c+Vector((0,aw*1.4,0))),tuple(c-Vector((0,aw*1.4,0)))]
         for s_ in range(nseg): f.append((2*s_,2*s_+1,2*s_+3,2*s_+2))
         me=bpy.data.meshes.new('Arc%d'%j);me.from_pydata(v,[],f);me.materials.append(GL);me.update()
         o=bpy.data.objects.new('Arc%d'%j,me);bpy.context.scene.collection.objects.link(o);objs.append(o)
     # lanyard: anchor block on the cap side + one CLOSED flat band loop whose root sits inside the block
     # D-loop: both ends sink 2.5 mm INTO the pommel +X wall (y=+.001 and y=-.017); loop hangs out and down
     side=Vector((-1,0,0))
-    pa,na=seat(-.004,side);pb,nb2=seat(-.018,side)
-    A=pa-na*.0020;B=pb-nb2*.0020;nl=10;pts=[]
+    pa,na=seat(-.014,side);pb,nb2=seat(.016,side)
+    A=pa-na*.0015;B=pb-nb2*.0015;nl=12;pts=[]
     for i in range(nl+1):
-        u=i/nl;base=A.lerp(B,u);bul=math.sin(math.pi*u)
-        pts.append(base+side*(.0022+.016*bul)+Vector((0,-.040*bul**1.3,.002*bul)))
-    sw,st=.0048,.0007;v=[];f=[]
+        u=i/nl;t=math.pi*u;base=A.lerp(B,u)
+        pts.append(base+side*(.0015+.018*math.sin(t))+Vector((0,-.020*math.sin(t)**2,0)))
+    sw,st=.0036,.0011;v=[];f=[]
     for j,p in enumerate(pts):
         t_=(pts[min(j+1,nl)]-pts[max(j-1,0)]).normalized();pn=Vector((0,0,1));nx=t_.cross(pn).normalized()
         for cx_,cz_ in ((-st,-sw),(st,-sw),(st,sw),(-st,sw)): v.append(tuple(p+nx*cx_+pn*cz_))

@@ -23,8 +23,8 @@ def loft(name,rings,n,cap_top=True,cap_bot=True):
     me=bpy.data.meshes.new(name);me.from_pydata(v,[],f);me.update()
     o=bpy.data.objects.new(name,me);bpy.context.scene.collection.objects.link(o);return o
 BODY=[(-.205,-.040,.006,.104,.094,2.4),(-.170,-.030,.004,.108,.100,2.4),(-.110,-.010,.000,.128,.112,2.5),
-      (-.045,.006,.002,.158,.130,2.5),(.025,.012,.012,.186,.150,2.5),(.095,.012,.034,.196,.166,2.4),
-      (.155,.008,.058,.180,.162,2.2),(.198,.004,.074,.130,.130,2.0),(.218,.002,.080,.050,.050,2.0)]
+      (-.045,.006,.002,.158,.130,2.5),(.025,.012,.016,.186,.154,2.5),(.095,.012,.042,.196,.180,2.4),
+      (.155,.008,.070,.182,.186,2.2),(.196,.004,.104,.136,.138,2.0),(.214,.002,.114,.060,.060,2.0)]
 def apply_mods(o):
     dg=bpy.context.evaluated_depsgraph_get();me=bpy.data.meshes.new_from_object(o.evaluated_get(dg))
     o.modifiers.clear();old=o.data;o.data=me;bpy.data.meshes.remove(old)
@@ -78,9 +78,9 @@ def build_body():
     for p in b.data.polygons: p.use_smooth=True
     return b,M
 def build_thumb(M):
-    th=loft('Thumb',GP.get('thumb',[(.000,.0,.0,.040,.056,2.0),(.040,.014,.012,.064,.090,2.2),(.120,.018,.014,.062,.088,2.2),(.190,.002,.004,.030,.034,2.0)]),GP.get('nt',10))
-    th.location=GP.get('thumb_loc',(.150,.060,-.040))
-    th.rotation_mode='QUATERNION';th.rotation_quaternion=Vector(GP.get('thumb_dir',(-.45,.55,.70))).normalized().to_track_quat('Z','X')
+    th=loft('Thumb',GP.get('thumb',[(.000,.0,.0,.042,.058,2.0),(.045,.010,.012,.062,.086,2.2),(.130,.014,.020,.060,.082,2.2),(.200,.004,.020,.032,.036,2.0)]),GP.get('nt',10))
+    th.location=GP.get('thumb_loc',(.165,.045,-.055))
+    th.rotation_mode='QUATERNION';th.rotation_quaternion=Vector(GP.get('thumb_dir',(-.20,.30,.93))).normalized().to_track_quat('Z','X')
     for m in M: th.data.materials.append(m)
     s=th.modifiers.new('sub','SUBSURF');s.levels=1;apply_mods(th)
     ca=th.data.color_attributes.new('Col','BYTE_COLOR','CORNER')
@@ -91,14 +91,14 @@ def build_emblem(M,b):
     bm=bmesh.new();bm.from_mesh(b.data);bvt=BVHTree.FromBMesh(bm);bm.free()
     hit=bvt.ray_cast(Vector((0,-.4,GP.get('emblem_z',.070))),Vector((0,1,0)),1);loc,nrm=hit[0],hit[1];q=nrm.to_track_quat('Z','Y')
     out=[]
-    bpy.ops.mesh.primitive_cylinder_add(vertices=16,radius=.050,depth=.012,location=loc+nrm*.001)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=16,radius=.050,depth=.010,location=loc-nrm*.004)
     e=bpy.context.object;e.name='Emblem';e.data.materials.append(M[3])
-    bpy.ops.mesh.primitive_torus_add(major_segments=20,minor_segments=4,major_radius=.055,minor_radius=.0065,location=loc+nrm*.006)
+    bpy.ops.mesh.primitive_torus_add(major_segments=20,minor_segments=4,major_radius=.050,minor_radius=.0045,location=loc+nrm*.0005)
     r=bpy.context.object;r.name='EmblemRing';r.data.materials.append(M[2])
     # chevron mark (glow) on the disc
     cv=[(-.022,-.008,0),(0,.016,0),(.022,-.008,0),(.014,-.012,0),(0,.004,0),(-.014,-.012,0)]
     me=bpy.data.meshes.new('Chev');me.from_pydata(cv,[],[(0,1,4,5),(1,2,3,4)]);me.materials.append(M[2]);me.update()
-    ch=bpy.data.objects.new('Chev',me);bpy.context.scene.collection.objects.link(ch);ch.location=loc+nrm*.0075
+    ch=bpy.data.objects.new('Chev',me);bpy.context.scene.collection.objects.link(ch);ch.location=loc+nrm*.0012
     for o in (e,r,ch):
         o.rotation_mode='QUATERNION';o.rotation_quaternion=q
         ca=o.data.color_attributes.new('Col','BYTE_COLOR','CORNER')
@@ -142,7 +142,7 @@ def fit_cuff(M,case,n=16):
         k=p.index//n;i=p.index%n
         p.use_smooth=True
         if k in (1,2,3) and i in (15,0,7,8): p.material_index=3                # side glass windows
-        elif k in (1,2,3) and i in (1,6): p.material_index=2                   # vertical glow bars beside the front plate
+        elif k in (1,2,3) and i in (1,6,10,14): p.material_index=2             # vertical glow bars beside the front plate
         elif k in (0,4) and i in (11,12,13): p.material_index=1               # dark trim lines top/bottom of front plate
         elif k==0 and i in (3,4,5): p.material_index=2                         # palm-side lower glow lip
     me.update();o=bpy.data.objects.new('Cuff_'+case,me);bpy.context.scene.collection.objects.link(o)
@@ -229,7 +229,9 @@ def build_panels(b,M):
         Rr=lambda z,s=sgn: s*(100+34*max(0,(z-.02))/.15)
         P.append(patch(nm,bvt,L if sgn>0 else Rr,Rr if sgn>0 else L,-.12,.16,8,2,M,3,cells=(.82,1.0)))
     # dark palm mesh
-    P.append(patch('Palm',bvt,lambda z:150+8*max(0,z-.06)/.07,lambda z:210-8*max(0,z-.06)/.07,-.120,.120,7,4,M,1,off=.0020,bulge=.0005,cells=(.8,1.0)))
+    P.append(patch('Palm',bvt,lambda z:156+8*max(0,z-.04)/.07,lambda z:204-8*max(0,z-.04)/.07,-.120,.085,7,4,M,1,off=.0020,bulge=.0005,cells=(.8,1.0)))
+    for nm,a0,a1 in (('PodL',136,150),('PodR',210,224)):
+        P.append(patch(nm,bvt,lambda z,a=a0:a,lambda z,a=a1:a,-.060,.090,5,1,M,3,off=.0030,bulge=.002))
     # palm pad bottom glow slot
     P.append(patch('PalmSlot',bvt,lambda z:174,lambda z:186,-.165,-.135,2,1,M,2,off=.003,bulge=.0005))
     # knuckle top pad seam (dark thin band) on top of fist
