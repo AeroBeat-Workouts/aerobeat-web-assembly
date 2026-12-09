@@ -1,0 +1,7 @@
+Running as unit: aerobeat-r7-reference-fit-panels-004.service; invocation ID: f99edf2a0c544c0a885d9a7f4aa56642
+Finished with result: success
+Main processes terminated with: code=exited/status=0
+Service runtime: 33.280s
+CPU time consumed: 33.157s
+Memory peak: 98.1M
+Memory swap peak: 0B

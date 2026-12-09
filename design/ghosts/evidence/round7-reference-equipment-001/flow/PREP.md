@@ -1,6 +1,6 @@
-# Flow saber006 — bounded literal correction, SOURCE ONLY
+# Flow saber006 — actual binary closed; art NOT YET
 
-005 is frozen and independently judged NOT YET in every view. Both critic reports and all eight literal crops were opened for this correction. The old two-oval/two-dark-region rule was an implementation mistake, not design truth.006 has no native/SSH release.
+005 is frozen and independently judged NOT YET in every view. Both critic reports and all eight literal crops were opened for this correction. The old two-oval/two-dark-region rule was an implementation mistake, not design truth. The parent separately released ONE006native job22:34:46ET; it exported/reopened/rendered bothLODs and physically returned22:36:24.045ET. Actual low1472/high3056triangles; all eight views personally opened. The Blender roundtrip check reports4 low/20 high boundary edges, but independent actual binary POSITION/index edge checks prove both glass meshes closed (Euler2, zero bad adjacency/winding). Exact roundtrip substep remains unproven; native diagnostics are preserved. The head still reads as a bulb/cup rather than the literal swept layered overhang. See cleanup-006/REVIEW.md and native-cleanup-006/result.json. No repair/retry or further code change is authorized or attempted. The source proposal below is retained as the pre-execution record, not a passing acceptance claim.
 
 ##006 layout written BEFORE implementation
 

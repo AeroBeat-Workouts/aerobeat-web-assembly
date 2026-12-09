@@ -1,0 +1,132 @@
+{
+  "softwareOnly": true,
+  "physicalQuestProof": false,
+  "hardwareGpuProof": false,
+  "recordedAt": "2026-12-09T03:50:27.384Z",
+  "node": "v22.23.5",
+  "playwright": "1.62.1",
+  "browserPid": 2208450,
+  "httpPid": 2208445,
+  "unit": "aerobeat-r7-reference-fit-004.service",
+  "mine": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-004.service\n",
+  "memoryMax": "8589934592",
+  "swapMax": "0",
+  "kernelCpuset": "0-7",
+  "nativeUnitProperties": "TimeoutStopUSec=10s\nRuntimeMaxUSec=3min\nAllowedCPUs=0-7\nMemoryMax=8589934592\nMemorySwapMax=0\nCPUAffinity=0-7\nKillMode=control-group\nInvocationID=663322f0ac1e4dec83c577941a60cbce\n",
+  "processes": [
+    {
+      "pid": 2208425,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-004.service\n",
+      "tasks": [
+        {
+          "tid": 2208425,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2208426,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2208427,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2208428,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2208429,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2208430,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2208431,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2208446,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2208447,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2208448,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2208449,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "/home/derrick/aerobeat-menu-int/node/bin/node",
+        "/home/derrick/aerobeat-r7-reference-runtime-fit-004/browser.cjs",
+        "/home/derrick/aerobeat-r7-reference-runtime-fit-004"
+      ]
+    },
+    {
+      "pid": 2208450,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-004.service\n",
+      "tasks": [
+        {
+          "tid": 2208450,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2208506,
+          "mask": "0-7"
+        }
+      ],
+      "argv": []
+    },
+    {
+      "pid": 2208445,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-004.service\n",
+      "tasks": [
+        {
+          "tid": 2208445,
+          "mask": "0-7"
+        }
+      ],
+      "argv": []
+    },
+    {
+      "pid": 2208457,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-004.service\n",
+      "tasks": [
+        {
+          "tid": 2208457,
+          "mask": "0-7"
+        }
+      ],
+      "argv": []
+    },
+    {
+      "pid": 2208458,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-004.service\n",
+      "tasks": [
+        {
+          "tid": 2208458,
+          "mask": "0-7"
+        }
+      ],
+      "argv": []
+    },
+    {
+      "pid": 2208483,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-004.service\n",
+      "tasks": [
+        {
+          "tid": 2208483,
+          "mask": "0-7"
+        }
+      ],
+      "argv": []
+    }
+  ]
+}

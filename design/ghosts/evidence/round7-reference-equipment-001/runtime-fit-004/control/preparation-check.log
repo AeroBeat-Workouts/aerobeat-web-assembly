@@ -1,0 +1,77 @@
+{
+  "preparationOnly": true,
+  "browserStarted": false,
+  "cTouched": false,
+  "recordedAt": "2026-12-08T22:43:20.524827-05:00",
+  "head": "be56ebb98e82c992f16ece72573af378fca26376",
+  "build": "dist-ghosts-r7-reference-equipment-004",
+  "buildFileCount": 20,
+  "bundle": "dist-ghosts-r7-reference-equipment-004/assets/ghosts-r5-Ti9Kj0dc.js",
+  "actualPrivateProps": {
+    "saber": {
+      "authorModel": "design/ghosts/evidence/round7-reference-equipment-001/flow/cleanup-006/low.glb",
+      "privatePath": "dist-ghosts-r7-reference-equipment-004/assets/gameplay/private-reference-preview/private-reference/saber.glb",
+      "sha256": "9df725085c88479f013ccdf262dbde1bc89df75da8692b008db87024bbb72fd1",
+      "bytes": 47684,
+      "triangles": 1472,
+      "primitiveCount": 15,
+      "materials": [
+        "mat/reference-shell",
+        "mat/reference-grip",
+        "mat/reference-glow",
+        "mat/reference-glass"
+      ],
+      "imageCount": 0
+    },
+    "glove": {
+      "authorModel": "design/ghosts/evidence/round7-reference-equipment-001/boxing/cleanup-003/glove-game.glb",
+      "privatePath": "dist-ghosts-r7-reference-equipment-004/assets/gameplay/private-reference-preview/private-reference/glove.glb",
+      "sha256": "25c5c08e89d4961cb9ad2df79b167189af5bfde96d519cc78cfb45e80f0f4972",
+      "bytes": 53388,
+      "triangles": 2448,
+      "primitiveCount": 8,
+      "materials": [
+        "mat/reference-shell",
+        "mat/reference-padding",
+        "mat/reference-glass",
+        "mat/reference-glow"
+      ],
+      "imageCount": 0
+    }
+  },
+  "bodySha256": {
+    "high": "fa604086bb794e1710b9266350d3239fb7320ebe55c451c7e9a36c682b44fbe3",
+    "low": "7a7e7935f281c7c039e2c3064836a735ccc15b43f874e07129c93cab3d5b65b8"
+  },
+  "authoredSaberGripDistance": 0.055404309430586905,
+  "productionFactoryScales": {
+    "saber": 2,
+    "glove": 0.75
+  },
+  "privateFlowHandSeats": {
+    "left": [
+      0.042,
+      0.073,
+      0
+    ],
+    "right": [
+      -0.04,
+      0.0735,
+      0
+    ]
+  },
+  "privateGloveFrame": "Ry+90/-90 ONLY, no legacyRz45, +.05 factory child compensated, single SDK right-child mirror unchanged",
+  "captureModes": [
+    "flow",
+    "boxing"
+  ],
+  "expectedNativeRaws": 80,
+  "localPortsRefused": [
+    37671,
+    37672
+  ],
+  "remoteAdmission": "NOT CONTACTED; fresh named-host/registry/headroom/GPU/ports/unit checks required at separate004GO",
+  "offlinePanels": "ONLY after full browser return AND parent serial clearance",
+  "actualRuntimeAndArtAcceptance": false,
+  "status": "NOT RUN; separate explicit ONE004GO required"
+}

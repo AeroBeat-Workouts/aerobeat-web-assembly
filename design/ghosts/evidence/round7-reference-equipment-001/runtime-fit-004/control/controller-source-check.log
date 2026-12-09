@@ -1,0 +1,2 @@
+PASS six exact namespace/build/port/prose-only controller copies; two Python syntax checks; unchanged native profiles/gates.
+PASS all seven syntax checks; no controller executed/imported.
