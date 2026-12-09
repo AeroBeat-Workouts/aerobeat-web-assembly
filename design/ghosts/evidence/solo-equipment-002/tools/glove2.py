@@ -31,7 +31,7 @@ def apply_mods(o):
 def gmats():
     W=mat('G_white',(.90,.92,.95),.32);D=mat('G_dark',(.16,.19,.24),.75)
     GL=mat('G_glow',(.0,.05,.1),.9,emit=(.0,.85,1),es=GP.get('glow_es',1.15))
-    GS=mat('G_glass',(.35,.78,.86),.05,emit=(.02,.45,.6),es=GP.get('glass_es',.35),alpha=1)
+    GS=mat('G_glass',(.60,.90,.95),.35,emit=(.10,.70,.80),es=GP.get('glass_es',.55),alpha=1)
     # vertex colour multiplies base colour (glTF COLOR_0 semantics)
     for m in (W,D,GL,GS):
         nt=m.node_tree;b=nt.nodes['Principled BSDF']
@@ -219,15 +219,15 @@ def build_panels(b,M):
     for sgn,nm in ((1,'WingT'),(-1,'WingP')):
         def inner(z,s=sgn):
             dz=z-GP.get('emblem_z',.070);r=.064
-            base=14 if dz<-.07 else (14+38*math.sqrt(max(0,1-(dz/r)**2)) if abs(dz)<r else 14)
+            base=24 if dz<-.07 else (24+26*math.sqrt(max(0,1-(dz/r)**2)) if abs(dz)<r else 24)
             return s*base
-        outer=lambda z,s=sgn: s*(70+8*math.sin((z+.02)*18))
-        P.append(patch(nm,bvt,inner if sgn>0 else outer,outer if sgn>0 else inner,-.13,.150,10,3,M,3,cells=(.55,1.0)))
+        outer=lambda z,s=sgn: s*(56+6*math.sin((z+.02)*18))
+        P.append(patch(nm,bvt,inner if sgn>0 else outer,outer if sgn>0 else inner,-.13,.150,10,3,M,3,cells=(.82,1.0)))
     # long side panels (thumb side and pinky side) sweeping toward the palm at the top
     for sgn,nm in ((1,'SideT'),(-1,'SideP')):
-        L=lambda z,s=sgn: s*(84+30*max(0,(z-.02))/.15)
-        Rr=lambda z,s=sgn: s*(104+34*max(0,(z-.02))/.15)
-        P.append(patch(nm,bvt,L if sgn>0 else Rr,Rr if sgn>0 else L,-.12,.16,8,2,M,3,cells=(.55,1.0)))
+        L=lambda z,s=sgn: s*(88+30*max(0,(z-.02))/.15)
+        Rr=lambda z,s=sgn: s*(100+34*max(0,(z-.02))/.15)
+        P.append(patch(nm,bvt,L if sgn>0 else Rr,Rr if sgn>0 else L,-.12,.16,8,2,M,3,cells=(.82,1.0)))
     # dark palm mesh
     P.append(patch('Palm',bvt,lambda z:150+8*max(0,z-.06)/.07,lambda z:210-8*max(0,z-.06)/.07,-.120,.120,7,4,M,1,off=.0020,bulge=.0005,cells=(.8,1.0)))
     # palm pad bottom glow slot
