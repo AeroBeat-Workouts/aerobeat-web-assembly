@@ -976,8 +976,9 @@ function previewChoices() {
   // Clear stale On after sign-out/downgrade at the actual native preference owner,
   // not just in the row drawing. Entitled explicit choices survive Preview/runs.
   if (!paidWorkoutAccess()) {
+    vertical.previewLane = "off";
     vertical.previewKnees = false;
-    if (setup.kneeStrikesEnabled === true) setGameSetupSnapshot({ ...setup, kneeStrikesEnabled: false });
+    if (setup.kneeStrikesEnabled === true && state.mode === "menu" && !game.getWorkoutModifiersSnapshot().locked) setGameSetupSnapshot({ ...setup, kneeStrikesEnabled: false });
   }
   return { mode: vertical.previewMode ?? gameplayMode(), lane: vertical.previewLane ?? "off",
     knees: paidWorkoutAccess() && (vertical.previewKnees ?? setup.kneeStrikesEnabled) === true };
@@ -990,11 +991,13 @@ function previewRecipe() {
 function paidWorkoutAccess() { return state.athleteTier === "paid" || state.athleteTier === "admin"; }
 function requirePaidWorkout() {
   if (paidWorkoutAccess()) return true;
-  say("Boxing and gameplay modifiers are part of AeroBeat Premium."); return false;
+  say("Boxing, Mixed and Pro modifiers are part of AeroBeat Premium."); return false;
 }
 function previewModifiers() {
   const current = game.getWorkoutModifiersSnapshot();
-  return { ...current, noObstacles: Boolean(current.noObstacles) || getGameSetupSnapshot().obstaclesEnabled === false, ...vertical.previewModifiers };
+  // Withdraw paid choices on downgrade, but retain free accessibility and never mutate a live run.
+  if (!paidWorkoutAccess()) vertical.previewModifiers = { ...vertical.previewModifiers, noObstacles: false, noBombs: false, mirror: false, speed: 1 };
+  return { ...current, noObstacles: Boolean(current.noObstacles) || getGameSetupSnapshot().obstaclesEnabled === false, ...vertical.previewModifiers, locked: current.locked };
 }
 // Music is free; only the requested workout features require a paid account.
 function admitWorkout(choices) {
@@ -1003,28 +1006,28 @@ function admitWorkout(choices) {
   // Lane charts use native XR equipment and renderer pivots. A retained Preview
   // choice after XR exit must not start a webcam/flat directional workout.
   if (choices.lane !== "off" && !menu.xr.active) { say("Lane changes require VR. Enter VR or choose lanes Off."); return false; }
-  const modified = modifiers.seated || modifiers.oneHanded || modifiers.speed !== 1 || modifiers.mirror || modifiers.noObstacles || modifiers.noBombs;
+  const modified = modifiers.speed !== 1 || modifiers.mirror || modifiers.noObstacles || modifiers.noBombs;
   return (choices.mode === "flow" && choices.lane === "off" && choices.knees !== true && !modified) || requirePaidWorkout();
 }
 async function selectMode(mode) {
-  if (vertical.busy || state.mode !== "menu" || !["flow", "boxing", "mixed"].includes(mode)) return;
+  if (vertical.busy || state.mode !== "menu" || game.getWorkoutModifiersSnapshot().locked || !["flow", "boxing", "mixed"].includes(mode)) return;
   if (mode !== "flow" && !requirePaidWorkout()) return;
   // A loaded playlist's mode is a view choice. Native content work belongs to Workout.
   vertical.previewMode = mode; vertical.error = ""; refreshRound5();
 }
 function selectPreviewLane(lane) {
-  if (vertical.busy || state.mode !== "menu" || !menu.xr.active || !["off", "90", "360"].includes(lane)) return;
-  if (lane !== "off" && !requirePaidWorkout()) return;
+  if (vertical.busy || state.mode !== "menu" || game.getWorkoutModifiersSnapshot().locked || !menu.xr.active || !["off", "90", "360"].includes(lane)) return;
+  if (!requirePaidWorkout()) return;
   vertical.previewLane = lane; vertical.error = ""; refreshRound5();
 }
 function selectPreviewKnees(on) {
-  if (vertical.busy || state.mode !== "menu") return;
+  if (vertical.busy || state.mode !== "menu" || game.getWorkoutModifiersSnapshot().locked) return;
   if (!requirePaidWorkout()) return;
   vertical.previewKnees = on === true; refreshRound5();
 }
 function selectPreviewModifier(key, value) {
-  if (vertical.busy || state.mode !== "menu" || !["noObstacles", "noBombs", "oneHanded", "seated", "mirror", "speed"].includes(key)) return;
-  if ((key === "speed" ? value !== 1 : Boolean(value)) && !requirePaidWorkout()) return;
+  if (vertical.busy || state.mode !== "menu" || game.getWorkoutModifiersSnapshot().locked || !["noObstacles", "noBombs", "oneHanded", "seated", "mirror", "speed"].includes(key)) return;
+  if (key !== "oneHanded" && key !== "seated" && !requirePaidWorkout()) return;
   const { locked, ...current } = previewModifiers();
   vertical.previewModifiers = { ...current, [key]: value };
   vertical.error = ""; refreshRound5();
@@ -1870,6 +1873,7 @@ async function applyCalibrationAccount() {
  */
 async function applyAthlete() {
   state.athleteTier = auth.tier;
+  if (!paidWorkoutAccess()) { previewChoices(); previewModifiers(); }
   await applyCalibrationAccount().catch((error) => { calibrationUi.error = message(error); calibrationUi.accountId = null; calibrationUi.accountBand = null; });
   vertical.progress = undefined; vertical.progressMine = null;
   syncDifficulty();
