@@ -27,7 +27,6 @@ import { authoredTransitionStateAt, authoredXrLaneState } from "./authored-trans
 import { sha256Hex } from "@aerobeat/web-hash";
 import { createTestPresentationConfig, defaultGameplayCameraPose, defaultTestPresentationConfig, gameplayCameraPoseBounds, gameplayWorldGrid, maximumTestPresentationConfigBytes, normalizeGameplayCameraPose, normalizeTestPresentationConfig, parseTestPresentationConfig, serializeTestPresentationConfig, testPresentationConfigArtifactFilename, testPresentationConfigArtifactMimeType } from "@aerobeat/web-renderer";
 import { aeroUiIntentEventName, defineAeroUiElements, snapVisualTestVolume } from "@aerobeat/web-ui";
-import { mediaPipeDefaultModelSizeBytes } from "@aerobeat/web-vendor-mediapipe";
 import { createLiveCameraSourceDescriptor } from "@aerobeat/web-video";
 import { appMetadata } from "./release-metadata.js";
 import { abCaptureFilename, abCaptureReadiness, buildAbJudgementCapture } from "./ab-judgement-capture.js";
@@ -5897,6 +5896,8 @@ export class AeroGame extends HTMLElement {
         (this.pendingSessionAction !== "start" && this.pendingSessionAction !== "test") ||
         this.lifecycleIntentActiveGeneration === 0 || this.lifecycleIntentActiveGeneration > this.lifecycleIntentGeneration ||
         this.graph.cv.getStatus().lifecycleState !== "loading") return null;
+    // Pinned Lite model bytes; progress metadata must not eagerly import the webcam runtime.
+    const mediaPipeDefaultModelSizeBytes = 5777746;
     const progress = this.graph.cv.getModelDownloadProgress?.();
     return progress?.verified === true && Number.isSafeInteger(progress.receivedBytes) && progress.receivedBytes >= 0 &&
       Number.isSafeInteger(progress.totalBytes) && progress.totalBytes > 0 && progress.receivedBytes <= progress.totalBytes

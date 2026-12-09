@@ -6,10 +6,11 @@
  * Narrow live-camera CPU-WASM worker CV service used by the product root. It
  * intentionally has no replay, fallback, backend selector, resize, or prediction route.
  *
- * @param {{poseAdapter:AeroPoseAdapter,submissionCadenceTargetFps?:number,now?:()=>number}} options
+ * @param {{poseAdapter?:AeroPoseAdapter,createPoseAdapter?:()=>Promise<AeroPoseAdapter>,submissionCadenceTargetFps?:number,now?:()=>number}} options
  */
 export function createLockedProductionCvService(options) {
-  const adapter = options.poseAdapter;
+  let adapter = options.poseAdapter;
+  const lazyAdapter = !adapter;
   const targetFps = options.submissionCadenceTargetFps ?? 15;
   if (!Number.isFinite(targetFps) || targetFps <= 0 || targetFps > 15) throw new TypeError("Production CV cadence must be within the 15fps ceiling");
   const now = options.now ?? (() => performance.now());
@@ -44,9 +45,15 @@ export function createLockedProductionCvService(options) {
       const token = ++generation;
       stopTimer(); activeSource = null; latestPoseFrame = undefined; latestPoseGeneration = -1; nextFrameOperation = null; lifecycleState = "loading"; lastError = null;
       const operation = enqueueAdapter(async () => {
+        if (lazyAdapter && (token !== generation || lifecycleState === "disposed")) return;
+        if (!adapter) {
+          adapter = await options.createPoseAdapter();
+          // A stopped/replaced webcam request must not initialize a newly imported adapter.
+          if (token !== generation || lifecycleState === "disposed") return;
+        }
         adapterLoadGeneration = token;
         adapterProgressBaseline = adapter.getModelDownloadProgress?.() ?? null;
-        await adapter.load(); validateLockedExecutionTelemetry(adapter.getExecutionTelemetry?.());
+        await adapter.load(); validateLockedExecutionTelemetry(adapter?.getExecutionTelemetry?.());
       }); loading = operation; loadingGeneration = token;
       try { await operation; }
       catch (error) { if (token !== generation || lifecycleState === "disposed") return; lastError = errorMessage(error); lifecycleState = "error"; throw new Error(lastError); }
@@ -60,7 +67,7 @@ export function createLockedProductionCvService(options) {
       if (disposeOperation) { await disposeOperation; return; }
       if (lifecycleState === "disposed") return;
       ++generation; stopTimer(); activeSource = null; latestPoseFrame = undefined; latestPoseGeneration = -1; nextFrameOperation = null; lifecycleState = "disposed";
-      const operation = (async () => { await loading?.catch(() => {}); await inFlight?.catch(() => {}); await enqueueAdapter(() => adapter.dispose?.()); })(); disposeOperation = operation; await operation;
+      const operation = (async () => { await loading?.catch(() => {}); await inFlight?.catch(() => {}); await enqueueAdapter(() => adapter?.dispose?.()); })(); disposeOperation = operation; await operation;
     },
     async nextPoseFrame() {
       if (!activeSource || lifecycleState !== "running") throw new Error("Production CV source is not running");
@@ -79,7 +86,7 @@ export function createLockedProductionCvService(options) {
     },
     submitFrame() { void estimate(generation); },
     getModelDownloadProgress() {
-      if (lifecycleState !== "loading" || !loading || !adapter.getModelDownloadProgress) return null;
+      if (lifecycleState !== "loading" || !loading || !adapter?.getModelDownloadProgress) return null;
       const token = generation;
       const currentLoading = loading;
       // The queued next load has not entered the adapter; its bytes still belong to the previous one.
@@ -94,15 +101,15 @@ export function createLockedProductionCvService(options) {
     },
     getLatestPoseFrame() { return latestPoseFrame; },
     getPerformanceSample() {
-      const execution = validateLockedExecutionTelemetry(adapter.getExecutionTelemetry?.());
+      const execution = validateLockedExecutionTelemetry(adapter?.getExecutionTelemetry?.());
       return Object.freeze({ running:lifecycleState === "running", submittedFrameCount, poseFrameCount, runtimeInferenceDurationMs:finiteDuration(execution?.runtimeInferenceDurationMs), estimateDurationMs:finiteDuration(execution?.estimateDurationMs) });
     },
     getStatus() {
-      validateLockedExecutionTelemetry(adapter.getExecutionTelemetry?.());
+      validateLockedExecutionTelemetry(adapter?.getExecutionTelemetry?.());
       return Object.freeze({
         serviceId: "aero.cv.pose", lifecycleState, running: lifecycleState === "running", sourceKind: "live-camera",
         sourceId: activeSource?.sourceId ?? "aero.mediapipe.live", mirrored: activeSource?.mirrored ?? true,
-        selectedVendorId: adapter.vendorId, selectedBackendId: "mediapipe", requestedBackendId: "mediapipe",
+        selectedVendorId: adapter?.vendorId ?? null, selectedBackendId: "mediapipe", requestedBackendId: "mediapipe",
         providerId: "cpu-wasm", executionLocation: "worker", gameplaySource: "measured", resizePath: "none",
         submissionCadenceTargetFps: targetFps, submittedFrameCount, poseFrameCount, droppedFrameCount,
         latestPoseTimestampMs: latestPoseFrame?.timestampMs ?? null, error: lastError
@@ -128,7 +135,7 @@ export function createLockedProductionCvService(options) {
       const executionMode=adapter.getExecutionStatus?.().mode;
       const frameSource=executionMode==="worker"?createTransferFrame(source.frameSource,timestampMs):source.frameSource;
       const frame = await enqueueAdapter(() => adapter.estimateNormalizedPoseFrame(frameSource, { sourceId: source.sourceId, timestampMs, mirrored: source.mirrored, flipHorizontal: false, frameWidth: source.frameWidth(), frameHeight: source.frameHeight() }));
-      validateLockedExecutionTelemetry(adapter.getExecutionTelemetry?.());
+      validateLockedExecutionTelemetry(adapter?.getExecutionTelemetry?.());
       if (token !== generation || lifecycleState !== "running") return;
       lastTimestampMs = timestampMs; latestPoseFrame = frame; latestPoseGeneration = token; poseFrameCount += 1; lastError = null;
     } catch (error) {

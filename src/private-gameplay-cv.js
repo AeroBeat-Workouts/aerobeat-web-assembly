@@ -1,6 +1,5 @@
 // @ts-check
 
-import { createMediaPipeWorkerPoseAdapter, mediaPipeDelegates, mediaPipeLiveSourceId, mediaPipeDefaultModelSha256, mediaPipeDefaultModelSizeBytes } from "@aerobeat/web-vendor-mediapipe";
 import { createPrivateExperimentalCvService } from "./private-experimental-cv-service.js";
 import { lockedProductionCvProfile } from "./production-cv-profile.js";
 
@@ -8,10 +7,10 @@ import { lockedProductionCvProfile } from "./production-cv-profile.js";
  * Candidate-only graph service. Delegate selection occurs once, during the first
  * start: only an initialization failure permits a fresh CPU Worker. A later
  * failure (including a restart failure) remains an error, never a provider switch.
- * @param {{createAdapter?: typeof createMediaPipeWorkerPoseAdapter,createService?: typeof createPrivateExperimentalCvService,qaGpuInitFailure?:boolean}} [options]
+ * @param {{createAdapter?: typeof import("@aerobeat/web-vendor-mediapipe").createMediaPipeWorkerPoseAdapter,createService?: typeof createPrivateExperimentalCvService,qaGpuInitFailure?:boolean}} [options]
  */
 export function createPrivateGameplayCvService(options = {}) {
-  const createAdapter = options.createAdapter ?? createMediaPipeWorkerPoseAdapter;
+  let mediaPipe;
   const createService = options.createService ?? createPrivateExperimentalCvService;
   let active = null;
   let state = "idle";
@@ -25,6 +24,8 @@ export function createPrivateGameplayCvService(options = {}) {
   /** @type {Promise<void>|null} */ let disposal = null;
 
   function makeService(delegate) {
+    const { createMediaPipeWorkerPoseAdapter, mediaPipeLiveSourceId, mediaPipeDefaultModelSha256, mediaPipeDefaultModelSizeBytes } = mediaPipe;
+    const createAdapter = options.createAdapter ?? createMediaPipeWorkerPoseAdapter;
     // The candidate's signed assets are served from the origin root, not relative
     // to the document path (or the Worker script). No CDN fallback under self CSP.
     const origin = globalThis.location?.origin;
@@ -91,13 +92,19 @@ export function createPrivateGameplayCvService(options = {}) {
       return enqueue(async () => {
         if (token !== generation || state === "disposed") return;
         try {
-          if (!active) active = makeService(mediaPipeDelegates.gpuWebgl);
+          mediaPipe ??= await import("@aerobeat/web-vendor-mediapipe");
+          if (token !== generation || state === "disposed") return;
+          if (!active) active = makeService(mediaPipe.mediaPipeDelegates.gpuWebgl);
           // QA-only preview seam: exercise GPU construction then force a startup
           // failure before load/pose admission, so CPU still loads a REAL fresh Worker.
           if (options.qaGpuInitFailure === true && !selected) throw new Error("QA preview GPU initialization failure");
           await active.start(source);
           if (token === generation && state !== "disposed") { selected = true; state = "running"; }
         } catch (failure) {
+          if (!mediaPipe) {
+            if (token === generation && state !== "disposed") { state = "error"; error = message(failure); throw failure; }
+            return;
+          }
           // Never fall back if a delegate has previously started successfully.
           if (selected || token !== generation || state === "disposed") {
             if (token === generation && state !== "disposed") { state = "error"; error = message(failure); }
@@ -115,7 +122,7 @@ export function createPrivateGameplayCvService(options = {}) {
           if (token !== generation || state === "disposed") return;
           // A new service owns a new adapter and Worker; never reuse a failed GPU.
           try {
-            active = makeService(mediaPipeDelegates.cpuWasm);
+            active = makeService(mediaPipe.mediaPipeDelegates.cpuWasm);
             await active.start(source);
             if (token === generation && state !== "disposed") { selected = true; fallback = true; state = "running"; }
           } catch (cpuFailure) {

@@ -13,7 +13,6 @@
 //
 // No CV code lives here: this module only wires existing AeroBeat services to the menu.
 // It is kept out of index.js so menus that do not use a camera need no CV imports.
-import { createMediaPipeWorkerPoseAdapter, mediaPipeDelegates, mediaPipeLiveSourceId, mediaPipeDefaultModelSha256, mediaPipeDefaultModelSizeBytes } from "@aerobeat/web-vendor-mediapipe";
 import { defaultLiveCameraConstraints } from "@aerobeat/web-video";
 import { createLockedProductionCvService, createLockedVideoFrameSource } from "../production-cv-service.js";
 import { lockedProductionCvProfile } from "../production-cv-profile.js";
@@ -65,6 +64,11 @@ export async function startWebcamWrists({ menu, video, assets, onStatus = () => 
   video.srcObject = stream;
   await video.play();
   onStatus("Loading body tracking…");
+  const { createMediaPipeWorkerPoseAdapter, mediaPipeDelegates, mediaPipeLiveSourceId, mediaPipeDefaultModelSha256, mediaPipeDefaultModelSizeBytes } = await import("@aerobeat/web-vendor-mediapipe").catch((error) => {
+    stream.getTracks().forEach((track) => track.stop());
+    video.srcObject = null;
+    throw error;
+  });
   const adapter = createMediaPipeWorkerPoseAdapter({
     sourceId: mediaPipeLiveSourceId, mirrored: true, delegate: mediaPipeDelegates.cpuWasm,
     modelUrl: assets.modelUrl, modelSha256: mediaPipeDefaultModelSha256, modelSizeBytes: mediaPipeDefaultModelSizeBytes,

@@ -7,7 +7,6 @@ import { createAeroGameplaySessionCoordinator, createAeroPrototypeProfileRegistr
 import { createAeroBodyGridService } from "@aerobeat/web-input";
 import { createAeroPlayCanvasRenderer } from "@aerobeat/web-renderer";
 import { createAeroBeatSaverVendorService } from "@aerobeat/web-vendor-beatsaver";
-import { createMediaPipeWorkerPoseAdapter, mediaPipeDelegates, mediaPipeLiveSourceId, mediaPipeDefaultModelSha256, mediaPipeDefaultModelSizeBytes } from "@aerobeat/web-vendor-mediapipe";
 import { createBrowserVideoMediaFacade } from "@aerobeat/web-video";
 import { createLockedProductionCvService } from "./production-cv-service.js";
 import { createPrivateGameplayCvService } from "./private-gameplay-cv.js";
@@ -23,6 +22,7 @@ export { lockedProductionCvProfile };
  * so the wiring can never drift from the declared values.
  */
 export function createLockedProductionPoseAdapter() {
+  return import("@aerobeat/web-vendor-mediapipe").then(({ createMediaPipeWorkerPoseAdapter, mediaPipeDelegates, mediaPipeLiveSourceId, mediaPipeDefaultModelSha256, mediaPipeDefaultModelSizeBytes }) => {
   const publicFriendGame = typeof __AEROBEAT_PUBLIC_FRIEND_GAME__ !== "undefined" && __AEROBEAT_PUBLIC_FRIEND_GAME__ === true;
   // The menu integration build (relative base, e.g. /review/integration/) ships MediaPipe under its
   // own assets/mediapipe/ and its CSP allows only 'self' scripts: resolve them against the page base.
@@ -55,6 +55,7 @@ export function createLockedProductionPoseAdapter() {
     minPosePresenceConfidence: lockedProductionCvProfile.minPosePresenceConfidence,
     minTrackingConfidence: lockedProductionCvProfile.minTrackingConfidence
   });
+  });
 }
 
 /** @typedef {ReturnType<typeof createAeroGameServiceGraph>} AeroGameServiceGraph */
@@ -81,7 +82,7 @@ export function createAeroGameServiceGraph(options = {}) {
     new URLSearchParams(globalThis.location.search).get("forceGpuInitFail") === "1";
   const cv = candidate
     ? createPrivateGameplayCvService({ qaGpuInitFailure })
-    : createLockedProductionCvService({ poseAdapter: createLockedProductionPoseAdapter(), submissionCadenceTargetFps: 15 });
+    : createLockedProductionCvService({ createPoseAdapter: () => createLockedProductionPoseAdapter(), submissionCadenceTargetFps: 15 });
   return Object.freeze({
     instanceId,
     vendor: privateBeatSaverAccess || publicFriendGame

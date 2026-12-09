@@ -27,8 +27,8 @@ function graph(mode, pathname = '/index.html', search = '') {
   const factory = vm.runInContext(`${declarations.replace(/function createLockedProductionPoseAdapter\(\) \{[\s\S]*?\n\}/u, 'function createLockedProductionPoseAdapter() { return createMediaPipeWorkerPoseAdapter({delegate: mediaPipeDelegates.cpuWasm}); }')}\ncreateAeroGameServiceGraph`,context);
   return { actual:factory({instanceId:'actual-aero-game'}),made,candidateOptions };
 }
-assert.deepEqual(graph(undefined).made,['cpu-adapter','cpu-fixed'],'undefined define preserves exact CPU fixed-tick graph');
-assert.deepEqual(graph('other').made,['cpu-adapter','cpu-fixed'],'nonmatching define cannot opt in');
+assert.deepEqual(graph(undefined).made,['cpu-fixed'],'undefined define preserves exact CPU fixed-tick graph');
+assert.deepEqual(graph('other').made,['cpu-fixed'],'nonmatching define cannot opt in');
 assert.deepEqual(graph('gpu-after-result').made,['candidate'],'actual graph selects candidate without eager CPU adapter');
 assert.equal(graph('gpu-after-result').actual.cv.kind,'candidate');
 // This URL query is permitted only on the candidate diagnostic page + QA preview.
@@ -58,7 +58,7 @@ function assertLocalAssets(options) {
 }
 const deferred = () => { let resolve; const promise = new Promise(done => {resolve=done}); return {promise,resolve}; };
 function fixture({gpuFailure = false,gpuDisposeFailure = false,cpuFailure = false, gatedGpu = false} = {}) {
-  const calls = [], gate = deferred(), instances = [];
+  const calls = [], gate = deferred(), entered = deferred(), instances = [];
   const cv = createPrivateGameplayCvService({
     createAdapter(options) { assertLocalAssets(options);calls.push(`adapter:${options.delegate}`); return {delegate:options.delegate}; },
     createService({poseAdapter,selectedDelegate,schedulingMode,submissionCadenceTargetFps}) {
@@ -67,7 +67,7 @@ function fixture({gpuFailure = false,gpuDisposeFailure = false,cpuFailure = fals
       const service = {
         running:false,
         async start(source) {
-          calls.push(`start:${selectedDelegate}`);
+          calls.push(`start:${selectedDelegate}`);entered.resolve();
           assert.equal(typeof source.getPresentedFrameId,'function');
           if (selectedDelegate === 'gpu-webgl' && gatedGpu) await gate.promise;
           if (selectedDelegate === 'gpu-webgl' && gpuFailure) throw Error('gpu initialization failed');
@@ -86,7 +86,7 @@ function fixture({gpuFailure = false,gpuDisposeFailure = false,cpuFailure = fals
       return service;
     }
   });
-  return {cv,calls,gate,instances};
+  return {cv,calls,gate,entered,instances};
 }
 const source = {sourceId:'camera',mirrored:true,getPresentedFrameId:()=>null};
 const fallback=fixture({gpuFailure:true});
@@ -131,7 +131,7 @@ await failedCpu.cv.dispose();
 const invalid=fixture();await assert.rejects(()=>invalid.cv.start({}),/getPresentedFrameId/);
 assert.equal(invalid.calls.length,0);await invalid.cv.dispose();
 const cancelled=fixture({gatedGpu:true});const pending=cancelled.cv.start(source);
-await Promise.resolve();await Promise.resolve();const stopping=cancelled.cv.stop();
+await cancelled.entered.promise;const stopping=cancelled.cv.stop();
 cancelled.gate.resolve();await Promise.all([pending,stopping]);
 assert.equal(cancelled.cv.getStatus().running,false);
 assert.equal(cancelled.calls.includes('adapter:cpu-wasm'),false);
@@ -139,7 +139,7 @@ await cancelled.cv.dispose();
 const replaced=fixture({gatedGpu:true});
 const sourceA={...source,sourceId:'source-A'},sourceB={...source,sourceId:'source-B'};
 const pendingA=replaced.cv.start(sourceA);
-await Promise.resolve();await Promise.resolve();
+await replaced.entered.promise;
 const pendingB=replaced.cv.start(sourceB);
 replaced.gate.resolve();await Promise.all([pendingA,pendingB]);
 assert.equal(replaced.cv.getStatus().running,true,'a newer B start must survive an older A load completing');
