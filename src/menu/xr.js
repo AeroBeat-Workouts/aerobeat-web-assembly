@@ -36,10 +36,11 @@ import { prepareXrResolution } from "./xr-startup.js";
  * @param {(origin: import("playcanvas").Vec3, dir: import("playcanvas").Vec3) => XrPointerHit | null} o.rayToDesign
  * @param {import("playcanvas").Entity} o.rig The camera's parent (the athlete): reference space to world.
  * @param {(space: string) => void} o.onStart Called when a session starts, with its reference space type.
+ * @param {() => (() => void)} [o.onEntry] Synchronously hold content work; returns release called when native startup settles.
  * @param {(restoreFlat: boolean) => void} o.onEnd Called when it ends; `restoreFlat` false when
  *   ended with `end({ restoreFlat: false })` (the host takes over, for example to start gameplay in VR).
  */
-export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd }) {
+export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd, onEntry }) {
   const xr = app.xr, device = app.graphicsDevice;
   const supported = Boolean(xr?.supported);
   let available = supported && xr.isAvailable(pc.XRTYPE_VR);
@@ -50,7 +51,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
   let selects = 0;
   let presenting = false;     // PlayCanvas fires "end" while xr.active is still true
   let destroyed = false;
-  /** @type {{promise: Promise<void>, resolve: () => void, reject: (reason: Error) => void} | null} */
+  /** @type {{promise: Promise<void>, resolve: () => void, reject: (reason: Error) => void, release: () => void} | null} */
   let entry = null;
   /** @type {typeof entry} Request retained until its native callback/end, even if logically cancelled. */
   let nativeEntry = null;
@@ -59,13 +60,18 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
   /** @type {XRSession | null} */
   let renderedSession = null;
   let restoreResolution = () => {};
+  let startupFrames = 0;
+  /** @type {XRFrame | null} */
+  let lastStartupFrame = null;
   /** @param {Error} [error] */
-  const settleEntry = (error) => { const current = entry; entry = null; if (error) current?.reject(error); else current?.resolve(); };
-  const clearStartup = () => { restoreResolution(); restoreResolution = () => {}; startupSession = null; renderedSession = null; };
-  const onDeviceLost = () => { renderedSession = null; };
-  // Only a native XR update followed by its real render satisfies entry readiness.
+  const settleEntry = (error) => { const current = entry; entry = null; current?.release(); if (error) current?.reject(error); else current?.resolve(); };
+  const clearStartup = () => { restoreResolution(); restoreResolution = () => {}; startupSession = null; renderedSession = null; startupFrames = 0; lastStartupFrame = null; };
+  const onDeviceLost = () => { renderedSession = null; startupFrames = 0; lastStartupFrame = null; };
+  // Two genuine native updates and their real render separate heavy content from XR startup.
   const onPostRender = () => {
     if (device.contextLost || !presenting || !startupSession || xr.session !== startupSession || renderedSession !== startupSession) return;
+    restoreResolution(); restoreResolution = () => {};
+    if (startupFrames < 2) return;
     clearStartup(); nativeEntry = null; settleEntry();
   };
   /** @type {string} */
@@ -140,7 +146,9 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
   const lp = new pc.Vec3(), lq = new pc.Quat();
   /** @param {XRFrame} frame */
   const onXrUpdate = (frame) => {
-    if (!device.contextLost && presenting && frame.session === startupSession && xr.views.list.length > 0) renderedSession = frame.session;
+    if (!device.contextLost && presenting && frame.session === startupSession && xr.views.list.length > 0 && frame !== lastStartupFrame) {
+      renderedSession = frame.session; lastStartupFrame = frame; startupFrames++;
+    }
     const space = /** @type {{_referenceSpace?: XRReferenceSpace}} */ (/** @type {unknown} */ (xr))._referenceSpace;
     if (!space) return;
     const m = rig.getWorldTransform();
@@ -221,7 +229,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
       let reject = () => {};
       /** @type {Promise<void>} */
       const promise = new Promise((ok, fail) => { resolve = () => ok(); reject = fail; });
-      const request = { promise, resolve, reject };
+      const request = { promise, resolve, reject, release: () => {} };
       entry = request; nativeEntry = request;
       const camera = /** @type {import("playcanvas").CameraComponent} */ (cam.camera);
       /** @param {string} type @param {(err: Error) => void} onErr */
@@ -238,6 +246,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
         } });
       };
       try {
+        request.release = onEntry?.() ?? (() => {});
         // Real host-owned current materials/passes are submitted before requesting XR.
         // This is synchronous: requestSession stays on the trusted gesture stack.
         app.render();

@@ -93,6 +93,7 @@ function detectSoftware() {
  * @param {(path: string) => string} options.coverUrl Resolves content cover paths.
  * @param {boolean} [options.nativePixelRatio] Keep the real devicePixelRatio under software rendering (alignment probe).
  * @param {boolean} [options.stockUi] Build the theme's stock menu targets. False when a host owns every screen.
+ * @param {() => (() => void)} [options.onXrEntry] Synchronously hold host content work until native startup settles.
  * @param {(item: MenuPlayItem) => void} [options.onPlay] Called once each time Play is selected on a
  *   playlist preview. In VR it runs inside the WebXR "select" event of the trigger or pinch release
  *   that follows the hold (a user activation), so it may end the menu's session with
@@ -100,7 +101,7 @@ function detectSoftware() {
  * @param {(item: MenuItemSelection) => void} [options.onItem] Called once each time a song item is
  *   selected on a preview or place (it still dips and flashes). In VR it runs inside the XR select event.
  */
-export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, stockUi = true, onPlay, onItem }) {
+export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, stockUi = true, onPlay, onItem, onXrEntry }) {
   assertMenuTheme(theme);
   if (!String(pc.version).startsWith("2.21.")) console.warn(`menu runtime expects PlayCanvas 2.21.x, got ${pc.version}`);
   let lists = prepareMenuContent(content, coverUrl);
@@ -833,7 +834,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     return { point, x: rayS.x, y: rayS.y, depth };
   }
   xr = createXr({
-    pc, app, cam, rig, hands, rayToDesign,
+    pc, app, cam, rig, hands, rayToDesign, onEntry: onXrEntry,
     onStart: (/** @type {string} */ space) => {
       // local-floor: the reference space origin is the real floor under the head, so the rig stands
       // on y = 0 and the head is at its real height. local: the origin is the head itself, so the

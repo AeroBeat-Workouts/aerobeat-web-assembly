@@ -197,7 +197,8 @@ const switcher = createThemeSwitcher({
   start: async (theme, canvas) => {
     // Apply before hosting the world: Aqua's sea hides a track joined to the default floor.
     game.setThemeKit(themeKits[theme.id]);
-    const m = await createMenu({ pc, canvas, theme, content, coverUrl: (p) => p, stockUi: false, onPlay, onItem });
+    const m = await createMenu({ pc, canvas, theme, content, coverUrl: (p) => p, stockUi: false, onPlay, onItem,
+      onXrEntry: () => game.holdContentForXrEntry() });
     // The switcher has destroyed the old menu/app. Retire its overlays (including pending
     // playlist reads) and rebind the shared host before any new-menu update can draw Friends.
     overlays?.destroy(); overlays = null;

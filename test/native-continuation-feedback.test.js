@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { createXrContentWorkGate } from "../src/xr-content-work-gate.js";
 import { defaultWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds } from "../src/workout-modifiers.js";
 
 const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
@@ -59,6 +60,7 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
     renderer: { parkHosted() { events.push("park"); }, setXrHud(value) { hud.push(value); } }
   };
   const game = new Native();
+  game.rootXrGate = createXrContentWorkGate(); // Native fixture omits the real constructor.
   const presentation = { generation: 1, recentred: true, mode: "flow", fadeInFromMs: null, playCalibrationId: null };
   Object.assign(game, {
     graph, connectedGeneration: 1, sessionGeneration: 2, hostedAttachSessionGeneration: 1,

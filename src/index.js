@@ -17,6 +17,7 @@ import {
 import { boxingTargetHeightWorldY, canonicalPrototypeProfileJson } from "@aerobeat/web-gameplay";
 import { isBodyMetricsProfile } from "@aerobeat/web-input";
 import { captureXrBodyMetrics, isXrBodyMetrics, restoreXrBodyMetrics } from "./xr-body-metrics.js";
+import { createXrContentWorkGate } from "./xr-content-work-gate.js";
 import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web-content";
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "./knee-hand-sequence-runtime.js";
 import { activeWorkoutHand, defaultWorkoutModifiers, normalizeWorkoutModifiers, workoutEquipmentPosesMatch, workoutModifierIds, workoutRuntimeModifierIds } from "./workout-modifiers.js";
@@ -364,6 +365,7 @@ export class AeroGame extends HTMLElement {
     this.instanceId = this.getAttribute("instance-id") || `aero-game-${++instanceSequence}`;
     /** Injectable before connection for deterministic integration tests. */
     this.serviceGraphFactory = createAeroGameServiceGraph;
+    this.rootXrGate = createXrContentWorkGate();
     this.graph = null;
     this.bridge = null;
     this.connectedGeneration = 0;
@@ -665,6 +667,7 @@ export class AeroGame extends HTMLElement {
     try {
       this.assertPrivateEnvironmentAsset();
       this.graph = this.serviceGraphFactory({ instanceId: this.instanceId,
+        beforeContentWork: (signal) => this.rootXrGate.wait(signal),
         reprojectEquipmentPose: (pose) => this.scoringFrameEquipmentProjector
           ? this.scoringFrameEquipmentProjector(pose)
           : reprojectSplineEquipmentPose(pose, this.equipmentConfig,
@@ -6199,7 +6202,11 @@ export class AeroGame extends HTMLElement {
 
   fullscreenSnapshot() { return Object.freeze({ schema: "aerobeat/fullscreen_snapshot", version: 1, supported: typeof this.requestFullscreen === "function", active: document.fullscreenElement === this, requestPending: this.fullscreenPending, errorCode: this.fullscreenError }); }
 
+  /** Hold cooperative content work synchronously on the trusted menu XR entry stack. */
+  holdContentForXrEntry() { return this.rootXrGate.hold(); }
+
   teardown(finalState) {
+    this.rootXrGate.releaseAll();
     if (this.bodyCalibration?.running) void this.cancelBodyCalibration().catch(() => {});
     this.hostedXrHudVisible = true;
     this.graph?.renderer?.setFeedbackTextVisible?.(true);

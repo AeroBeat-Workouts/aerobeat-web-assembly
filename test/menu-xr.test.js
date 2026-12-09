@@ -6,6 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { NullGraphicsDevice } from "playcanvas";
 import { createXr } from "../src/menu/xr.js";
+import { createXrContentWorkGate } from "../src/xr-content-work-gate.js";
 
 /** A tiny event emitter like PlayCanvas's. */
 function emitter() {
@@ -18,7 +19,8 @@ function emitter() {
   };
 }
 
-function fakeXr() {
+/** @param {() => (() => void)} [onEntry] */
+function fakeXr(onEntry) {
   /** @type {{inputSource: unknown}[]} */
   const sources = [];
   const input = Object.assign(emitter(), { inputSources: sources, _getByInputSource: (/** @type {unknown} */ s) => sources.find((x) => x.inputSource === s) ?? null,
@@ -43,7 +45,7 @@ function fakeXr() {
     pc, app: /** @type {import("playcanvas").AppBase} */ (/** @type {unknown} */ (app)),
     cam: /** @type {import("playcanvas").Entity} */ (/** @type {unknown} */ ({ camera })), rig: /** @type {import("playcanvas").Entity} */ (/** @type {unknown} */ ({})),
 
-    hands, rayToDesign: () => null,
+    hands, rayToDesign: () => null, onEntry,
     onStart: () => {}, onEnd: (restoreFlat) => { ends.push(restoreFlat ? "flat" : "kept"); }
   });
   return { xr, api, ends, session, app, device, log, requests };
@@ -105,10 +107,12 @@ function startRequested(f) {
   f.requests.at(-1).callback(null); // PC invokes callback before its public start event.
   f.xr.fire("start");
 }
-function renderRequested(f) {
-  f.xr.views.list.push({});
-  f.xr.fire("update", { session: f.session });
-  f.app.fire("postrender");
+function renderRequested(f, frames = 2) {
+  if (!f.xr.views.list.length) f.xr.views.list.push({});
+  for (let i = 0; i < frames; i++) {
+    f.xr.fire("update", { session: f.session });
+    f.app.fire("postrender");
+  }
 }
 
 test("real host render stays before request on the gesture stack; entry waits matching XR update plus render", async () => {
@@ -134,8 +138,14 @@ test("real host render stays before request on the gesture stack; entry waits ma
   f.xr.fire("update", { session: f.session });
   await Promise.resolve(); assert.equal(ready, false, "native view acquisition alone is not a completed draw");
   f.app.fire("postrender");
-  await entering; assert.equal(ready, true);
+  await Promise.resolve(); assert.equal(ready, false, "first real frame still protects startup from content");
   assert.equal(f.device.setResolution, original, "temporary setter restored at first genuine render");
+  f.app.fire("postrender");
+  await Promise.resolve(); assert.equal(ready, false, "extra renders cannot replace a second native update");
+  f.xr.fire("update", { session: f.session });
+  await Promise.resolve(); assert.equal(ready, false, "second update still needs its real render");
+  f.app.fire("postrender");
+  await entering; assert.equal(ready, true);
   f.api.destroy();
 });
 
@@ -206,8 +216,46 @@ test("context loss invalidates startup view; restoration still needs a fresh nat
   f.app.fire("postrender");
   await Promise.resolve(); assert.equal(ready, false, "pre-loss view cannot establish post-restore readiness");
   f.xr.fire("update", { session: f.session }); f.app.fire("postrender");
+  await Promise.resolve(); assert.equal(ready, false, "restoration needs two fresh native frames");
+  renderRequested(f, 1);
   await entering; assert.equal(ready, true);
   assert.equal(f.device.setResolution, original);
   f.api.destroy();
   assert.equal(f.device.hasEvent("devicelost"), false, "owned device listener removed on host disposal");
+});
+
+test("trusted entry holds content synchronously until two distinct native updates plus real render", async () => {
+  const gate = createXrContentWorkGate(); let releases = 0;
+  const f = fakeXr(() => { f.log.push("hold"); const release = gate.hold(); return () => { releases++; release(); }; });
+  const entering = f.api.enter(); let contentRan = false;
+  const content = gate.wait().then(() => { contentRan = true; });
+  assert.deepEqual(f.log, ["hold", "flat-render", "request"]);
+  assert.equal(f.api.enter(), entering, "duplicate entry does not acquire another hold");
+  startRequested(f); f.xr.views.list.push({});
+  const first = { session: f.session };
+  f.xr.fire("update", first); f.app.fire("postrender");
+  await Promise.resolve(); assert.equal(contentRan, false); assert.equal(releases, 0);
+  f.xr.fire("update", first); f.app.fire("postrender");
+  await Promise.resolve(); assert.equal(contentRan, false, "duplicate frame is not a second native update");
+  f.xr.fire("update", { session: f.session });
+  await Promise.resolve(); assert.equal(contentRan, false, "second view alone is not its render");
+  f.app.fire("postrender");
+  await Promise.all([entering, content]); assert.equal(contentRan, true); assert.equal(releases, 1);
+  f.api.destroy(); assert.equal(releases, 1, "settled hold is not released twice");
+});
+
+for (const action of ["denial", "end", "destroy", "native-end", "render-failure"]) test(`content hold releases on entry ${action}`, async () => {
+  const gate = createXrContentWorkGate(); let releases = 0;
+  const f = fakeXr(() => { const release = gate.hold(); return () => { releases++; release(); }; });
+  if (action === "render-failure") f.app.render = () => { throw new Error("draw failed"); };
+  const entering = f.api.enter(), rejected = assert.rejects(entering);
+  const waiting = gate.wait();
+  if (action === "denial") {
+    f.requests[0].callback(new Error("floor denied"));
+    f.requests[1].callback(new Error("local denied"));
+  } else if (action === "end") await f.api.end();
+  else if (action === "destroy") f.api.destroy();
+  else if (action === "native-end") { startRequested(f); f.xr.fire("end"); }
+  await Promise.all([rejected, waiting]); assert.equal(releases, 1);
+  f.api.destroy(); assert.equal(releases, 1);
 });

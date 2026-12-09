@@ -63,7 +63,7 @@ export function createLockedProductionPoseAdapter() {
 export function createAeroGameServiceGraph(options = {}) {
   const instanceId = typeof options.instanceId === "string" ? options.instanceId : "aero-game";
   const authoring = createAeroWebContentAuthoringService({ useBrowserWorker: true, useIndexedDb: true });
-  const content = createAeroContentRuntime({ persistenceResolver: {
+  const content = createAeroContentRuntime({ ...(typeof options.beforeContentWork === "function" ? { beforeContentWork: options.beforeContentWork } : {}), persistenceResolver: {
     loadPackage: (handle) => authoring.loadPackage(handle),
     readAsset: (handle, path) => authoring.readAsset(handle, path),
     exportPackage: (handle) => authoring.exportPackage(handle)

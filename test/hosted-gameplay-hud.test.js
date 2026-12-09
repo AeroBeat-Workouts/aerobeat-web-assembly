@@ -10,6 +10,7 @@ import { createFrameSplineEquipmentProjector } from "../src/spline-equipment-pro
 import { difficultyLevels } from "../src/athlete-adaptive.js";
 import { projectHostedGameplayFeedback } from "../src/gameplay-frame-effects.js";
 import { authoredTransitionStateAt, createAuthoredTransitionTimeline } from "../src/authored-transition-timeline.js";
+import { createXrContentWorkGate } from "../src/xr-content-work-gate.js";
 
 // Exercise the actual native class methods, without loading its browser custom element.
 const source = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
@@ -25,7 +26,7 @@ const packageTargetStart = source.indexOf("function libraryPackageTarget(");
 const packageTargetEnd = source.indexOf("\nfunction activateLibraryCollection", packageTargetStart);
 const abortableStart = source.indexOf("function abortablePreparation("), abortableEnd = source.indexOf("\n}", abortableStart) + 2;
 const Native = vm.runInNewContext(`${source.slice(packageTargetStart, packageTargetEnd)}\n${source.slice(abortableStart, abortableEnd)}\nclass Native {
-${["getHostedGameplayHudSnapshot", "setHostedXrHudVisible", "releaseHostedVr", "playInHosted", "playInHostedVr", "endHostedPlay", "authoredTransitionsForContent", "syncAuthoredTransitionPresentation", "syncXrHud", "teardown", "isCurrent"].map(method).join("\n")}
+${["getHostedGameplayHudSnapshot", "setHostedXrHudVisible", "releaseHostedVr", "playInHosted", "playInHostedVr", "endHostedPlay", "authoredTransitionsForContent", "syncAuthoredTransitionPresentation", "syncXrHud", "holdContentForXrEntry", "teardown", "isCurrent"].map(method).join("\n")}
 }; Native`, {
   projectHostedGameplayFeedback, authoredTransitionStateAt, difficultyLevels, AbortSignal, DOMException,
   boundedString: (value, fallback) => typeof value === "string" ? value : fallback,
@@ -79,6 +80,7 @@ function fixture({ xr = false } = {}) {
       describe() { throw new Error("renderer diagnostics are not a HUD source"); } }
   };
   const game = new Native();
+  game.rootXrGate = createXrContentWorkGate(); // Native fixture omits the real constructor.
   Object.assign(game, {
     graph, lifecycle: "connected", connectedGeneration: 1, sessionGeneration: 8, sessionStartRequested: true,
     hostedVr: xr ? {} : null, hostedFlat: xr ? null : {}, hostedPlayEnding: false, hostedXrHudVisible: true,
@@ -258,14 +260,18 @@ for (const xr of [false, true]) test(`existing hosted visibility controls only n
   assert.equal(f.game.getHostedGameplayHudSnapshot(), null);
 });
 
-test("non-hosted presentation is unaffected and teardown restores native DOM HUD", () => {
+test("non-hosted presentation is unaffected and teardown restores native DOM HUD and releases content", async () => {
   const f = fixture({ xr: true }); f.game.hostedVr = null;
+  const release = f.game.holdContentForXrEntry(); let contentRan = false;
+  const waiting = f.game.rootXrGate.wait().then(() => { contentRan = true; });
+  await Promise.resolve(); assert.equal(contentRan, false, "actual Root entry method holds its instance's content checkpoint");
   f.game.setHostedXrHudVisible(false); f.game.syncXrHud(f.graph);
   assert.equal(f.attributes.has("data-hosted-native-hud-hidden"), false);
   assert.ok(f.hud.at(-1).lines[0].startsWith("Score"));
   f.game.hostedFlat = {}; f.game.setHostedXrHudVisible(false);
   assert.equal(f.attributes.has("data-hosted-native-hud-hidden"), true, "same flag still gates a subsequently mounted hosted HUD");
   f.game.lifecycle = "disconnected"; f.game.teardown("destroyed");
+  await waiting; assert.equal(contentRan, true); release();
   assert.equal(f.attributes.has("data-hosted-native-hud-hidden"), false);
   assert.equal(f.game.hostedXrHudVisible, true);
 });
