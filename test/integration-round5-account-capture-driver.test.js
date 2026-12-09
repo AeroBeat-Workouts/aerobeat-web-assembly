@@ -859,7 +859,7 @@ test('feature read sanitizes native preparation signal reason and admission stop
   assert.equal(snapshot.run.preparationError.code, 'invalid_recipe');
   assert.ok(!JSON.stringify(snapshot).includes('signed.example')); assert.ok(!JSON.stringify(snapshot).includes('PRIVATE'));
   const waitStart = source.indexOf('      const settled = admitted');
-  const waitEnd = source.indexOf('      result.started = await read();', waitStart);
+  const waitEnd = source.indexOf('      result.audioStartSeconds =', waitStart);
   let calls = 0;
   const result = await vm.runInNewContext(`(async()=>{${source.slice(waitStart,waitEnd)};return {settled,playing};})()`, { window, admitted: true, page: {},
     until: async (_page, fn) => { calls++; return fn(); }, ev: async fn => fn() });
@@ -884,6 +884,34 @@ test('feature refusal uses real Preview Back and failed Between Exit; only playi
     await home(); assert.equal(state.route,'home');
     assert.deepEqual(state.calls,initial==='playing'?['b-button','pause-exit','results-home']:[initial==='between'?'between-exit':initial==='preview'?'preview-back':'results-home']);
   }
+});
+
+test('modifier admission waits for real audio advance and binds exact Hard from native library without Auto siblings', async () => {
+  const start = source.indexOf('      result.audioStartSeconds =');
+  const code = source.slice(start, source.indexOf('      await page.evaluate(installModifierFeatureObservation);', start));
+  assert.ok(start > 0);
+  for (const invalid of [null, 'wrongDifficulty', 'wrongPackage', 'wrongSelectedPackage', 'missingCollection', 'stoppedAudio']) {
+    const frames = invalid === 'stoppedAudio' ? [{ playing: false, positionSeconds: 0 }]
+      : [{ playing: false, positionSeconds: 0 }, { playing: true, positionSeconds: .203 }, { playing: true, positionSeconds: .3 }];
+    const graph = { content: { getSnapshot: () => ({ packageId: 'actual-native-package', siblingCharts: null }) },
+      gameplay: { getSnapshot: () => ({ selectedVariant: { mode: 'flow' } }) },
+      audio: { getPlaybackRate: () => 1, getClockSnapshot: () => frames.length > 1 ? frames.shift() : frames[0] } };
+    const libraryView = { selectedCollectionId: invalid === 'missingCollection' ? 'absent' : 'real-song',
+      selectedPackageId: invalid === 'wrongSelectedPackage' ? 'other' : 'actual-native-package', collections: [{ collectionId: 'real-song',
+        difficulties: [{ difficultyId: invalid === 'wrongDifficulty' ? 'Easy' : 'Hard', packageId: invalid === 'wrongPackage' ? 'other' : 'actual-native-package' }] }] };
+    const result = { activation: { consumed: true } };
+    let polls = 0;
+    const run = vm.runInNewContext(`(async()=>{${code}})`, { window: { __integration: { game: { graph, libraryView, athleteDifficulty: { mode: 'fixed', level: 'Hard' } } } },
+      result, playing: true, page: {}, served: { id: 'real-daily' }, mirror: false, speed: 1, ev: async (fn,arg) => fn(arg),
+      until: async (_page, fn, arg) => { for (let n = 0; n < 4; n++) { polls++; if (fn(arg)) return true; } return false; },
+      read: async () => ({ packageId: 'actual-native-package', run: { playlist: 'real-daily', position: 0, recipe: { musicalVariants: { profile: 'selected-v1', mode: 'flow', lane: 'off', knees: false } } },
+        session: { state: 'playing' }, clock: graph.audio.getClockSnapshot(), selectedVariant: { modifierIds: [] } }),
+    });
+    if (invalid) await assert.rejects(run(), /Actual fixed Flow modifier run refused\/mismatched/u);
+    else { await run(); assert.equal(result.native.siblings, null); assert.equal(result.native.fixedChart.difficultyId, 'Hard');
+      assert.equal(result.native.fixedChart.packageId, 'actual-native-package'); assert.equal(result.started.clock.positionSeconds, .3); assert.ok(polls >= 2); }
+  }
+  assert.ok(!code.includes('actual.siblings?.activeDifficulty')); assert.ok(!code.includes("packageId.endsWith"));
 });
 
 test('standalone Mixed resets native knees OFF while explicit knee case turns ON on seven- and nine-row Preview', async () => {

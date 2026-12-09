@@ -2357,20 +2357,27 @@ async function round5FirstVertical(J) {
           || window.__integration.state.run?.preparation?.status === 'error', null, 180000);
         const playing = settled && await ev(() => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing'
           && window.__integration.state.run?.preparation?.status !== 'error');
+      result.audioStartSeconds = await ev(() => window.__integration.game.graph.audio.getClockSnapshot().positionSeconds);
+      result.audioAdvanced = playing && await until(page, start => { const c = window.__integration.game.graph.audio.getClockSnapshot();
+        return c.playing && c.positionSeconds > start + .25; }, result.audioStartSeconds, 15000);
       result.started = await read();
-      const actual = await ev(() => { const g = window.__integration.game, c = g.graph.content.getSnapshot(); return { fixed: g.athleteDifficulty,
-        siblings: c.siblingCharts, rate: g.graph.audio.getPlaybackRate(), snapshotMode: g.graph.gameplay.getSnapshot().selectedVariant?.mode }; });
+      const actual = await ev(() => {
+        const g = window.__integration.game, c = g.graph.content.getSnapshot(), library = g.libraryView;
+        const collection = library.collections.find(entry => entry.collectionId === library.selectedCollectionId);
+        const chart = collection?.difficulties.find(entry => entry.difficultyId === 'Hard' && entry.packageId === c.packageId);
+        return { fixed: g.athleteDifficulty, selectedPackageId: library.selectedPackageId,
+          fixedChart: chart ? { collectionId: collection.collectionId, difficultyId: chart.difficultyId, packageId: chart.packageId } : null,
+          siblings: c.siblingCharts, rate: g.graph.audio.getPlaybackRate(), snapshotMode: g.graph.gameplay.getSnapshot().selectedVariant?.mode };
+      });
       result.native = actual;
       const recipe = result.started.run?.recipe?.musicalVariants, ids = result.started.selectedVariant?.modifierIds ?? [];
-      if (!playing || !result.activation.consumed || result.started.run?.playlist !== served.id || result.started.run?.position !== 0
+      if (!playing || !result.audioAdvanced || !result.activation.consumed || result.started.run?.playlist !== served.id || result.started.run?.position !== 0
         || result.started.session?.state !== 'playing' || result.started.clock?.playing !== true || result.started.clock.positionSeconds > 5
         || recipe?.profile !== 'selected-v1' || recipe.mode !== 'flow' || recipe.lane !== 'off' || recipe.knees !== false
-        || actual.fixed?.mode !== 'fixed' || actual.fixed.level !== 'Hard' || actual.siblings?.activeDifficulty !== 'Hard'
-        || actual.siblings.charts.find(c => c.difficulty === 'Hard')?.packageId !== result.started.packageId || actual.snapshotMode !== 'flow'
+        || actual.fixed?.mode !== 'fixed' || actual.fixed.level !== 'Hard' || actual.fixedChart?.difficultyId !== 'Hard'
+        || actual.fixedChart.packageId !== result.started.packageId || actual.selectedPackageId !== result.started.packageId || actual.snapshotMode !== 'flow'
         || actual.rate !== speed || ids.includes('mirror') !== mirror || ids.includes('speed_fast') !== (speed === 1.25)
         || ids.includes('speed_slow') !== (speed === .75) || ids.includes('knee_drop_upper_body_v1')) throw new Error(`Actual fixed Flow modifier run refused/mismatched: ${JSON.stringify(result)}`);
-      result.audioAdvanced = await until(page, start => { const c = window.__integration.game.graph.audio.getClockSnapshot(); return c.playing && c.positionSeconds > start + .25; }, result.started.clock.positionSeconds, 15000);
-      if (!result.audioAdvanced) throw new Error('Native modifier audio did not actually advance after natural start');
       await page.evaluate(installModifierFeatureObservation);
       try {
         const start = await ev(() => performance.now());
