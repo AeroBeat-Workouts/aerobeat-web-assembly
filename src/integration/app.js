@@ -967,8 +967,8 @@ function selectPreviewKnees(on) {
   setGameSetupSnapshot({ ...getGameSetupSnapshot(), kneeStrikesEnabled: on === true }); refreshRound5();
 }
 async function selectPreviewModifier(key, value) {
-  if (vertical.busy || state.mode !== "menu" || !["noObstacles", "noBombs", "oneHanded", "seated"].includes(key)) return;
-  if (value && !requirePaidWorkout()) return;
+  if (vertical.busy || state.mode !== "menu" || !["noObstacles", "noBombs", "oneHanded", "seated", "mirror", "speed"].includes(key)) return;
+  if ((key === "speed" ? value !== 1 : Boolean(value)) && !requirePaidWorkout()) return;
   vertical.busy = true; vertical.error = ""; refreshRound5();
   try {
     const { locked, ...current } = game.getWorkoutModifiersSnapshot();

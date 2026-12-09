@@ -218,6 +218,32 @@ test('modifier requests preserve the native key/value contract without starting 
   assert.deepEqual(f.view.modifiers, { noBombs: false, oneHanded: null, seated: false });
 });
 
+test('Mirror and Playback Speed use native numeric choices and wait for authoritative updates', t => {
+  const f = fixture(); t.after(() => f.cleanup());
+  const mirror = f.find('preview-mod-mirror'), speed = f.find('preview-mod-speed');
+  assert.deepEqual(paintedText({ items: [mirror, speed] }), ['Mirror', 'Swap the chart left and right', 'Playback Speed', '1×']);
+  f.press('preview-mod-mirror'); f.press('preview-mod-mirror');
+  assert.deepEqual(f.calls, [['setModifier', 'mirror', true], ['setModifier', 'mirror', true]], 'no optimistic toggle');
+  f.screen.update({ ...f.view, modifiers: { ...f.view.modifiers, mirror: true, speed: 1 } });
+  f.press('preview-mod-mirror');
+  assert.deepEqual(f.calls.at(-1), ['setModifier', 'mirror', false]);
+  for (const [current, next] of [[1, 1.25], [1.25, .75], [.75, 1]]) {
+    f.screen.update({ ...f.view, modifiers: { ...f.view.modifiers, speed: current } });
+    assert.equal(f.find('preview-mod-speed'), speed, 'same existing row/target survives updates');
+    assert.deepEqual(paintedText({ items: [speed] }), ['Playback Speed', `${current}×`]);
+    f.press('preview-mod-speed'); f.press('preview-mod-speed');
+    assert.deepEqual(f.calls.slice(-2), [['setModifier', 'speed', next], ['setModifier', 'speed', next]]);
+  }
+  f.screen.update({ ...f.view, loading: true });
+  const before = f.calls.length;
+  f.press('preview-mod-mirror'); f.press('preview-mod-speed');
+  assert.equal(f.calls.length, before, 'pending host work prevents duplicate choices');
+  f.screen.remove();
+  mirror.onSelect(); speed.onSelect();
+  assert.equal(f.calls.length, before, 'retired rows cannot mutate host state');
+  assert.equal(f.calls.some(([key]) => key === 'play'), false);
+});
+
 test('host song rows are exact, clipped lists have bounded native scroll, and empty data stays empty', t => {
   const f = fixture(); t.after(() => f.cleanup());
   assert.equal([...f.items].filter(p => /^preview-song-\d+$/.test(p.name)).length, f.view.playlist.songs.length);
@@ -310,11 +336,28 @@ test('5948 public target scale: every visible Preview target is >= TARGET_MIN wi
   }
 });
 
-test('5948 modifier list shows four whole TARGET_MIN rows and scrolls the remaining three with the existing motion', t => {
+test('existing native scroll reaches both appended rows and clamps at nine rows', t => {
+  let now = 0; t.mock.method(performance, 'now', () => now);
+  const f = fixture({ xr: true }); t.after(() => f.cleanup());
+  for (let step = 0; step < 5; step++) {
+    assert.equal(f.find('preview-modifiers-down').disabled, false);
+    f.press('preview-modifiers-down');
+    for (let frame = 0; frame < 6; frame++) { now += 50; for (const tick of f.updates) tick(); }
+  }
+  const visible = [...f.items].filter(p => p.name.startsWith('preview-mod-') && !p.disabled);
+  assert.deepEqual(visible.map(p => p.name), ['seated', 'knees', 'mirror', 'speed'].map(key => `preview-mod-${key}`));
+  assert.equal(f.find('preview-modifiers-down').disabled, true);
+  f.press('preview-modifiers-down');
+  assert.deepEqual(visible.map(p => p.y), visible.map((_, i) => 292 + TARGET_MIN / 2 + i * (TARGET_MIN + TARGET_GAP)));
+  f.press('preview-mod-mirror'); f.press('preview-mod-speed');
+  assert.deepEqual(f.calls, [['setModifier', 'mirror', true], ['setModifier', 'speed', 1.25]]);
+});
+
+test('modifier list keeps four whole rows and appends Mirror and Playback Speed after the original seven', t => {
   const f = fixture(); t.after(() => f.cleanup());
   const rows = [...f.items].filter(p => p.name.startsWith('preview-mod-'));
-  assert.equal(rows.length, 7);
-  assert.deepEqual(rows.map(p => p.h), Array(7).fill(TARGET_MIN));
+  assert.deepEqual(rows.map(p => p.name), ['lane90','lane360','obstacles','nobombs','onehanded','seated','knees','mirror','speed'].map(key => `preview-mod-${key}`));
+  assert.deepEqual(rows.map(p => p.h), Array(9).fill(TARGET_MIN));
   assert.deepEqual(rows.filter(p => !p.disabled).map(p => p.name), ['preview-mod-lane90', 'preview-mod-lane360', 'preview-mod-obstacles', 'preview-mod-nobombs']);
   for (let i = 0; i < rows.length - 1; i++) assert.equal(rows[i + 1].y - rows[i].y, TARGET_MIN + TARGET_GAP);
   assert.equal(f.find('preview-modifiers-up').disabled, true); assert.equal(f.find('preview-modifiers-down').disabled, false);

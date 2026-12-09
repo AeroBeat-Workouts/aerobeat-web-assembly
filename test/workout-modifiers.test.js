@@ -227,6 +227,175 @@ test("production API accepts all three speeds and chosen null/left/right physica
   }
 });
 
+// Exercise the complete unchanged Start method, not just the Preview setter.
+// Content/audio/gameplay remain service doubles: requestStart acknowledges playing
+// here to reach the real initial-audio commit, not to prove native body readiness.
+function speedStartHarness(mode) {
+  const h = harness(), { host, graph } = h;
+  const calls = [];
+  let rate = 1, state = "idle";
+  let selected = { variantId: `authored-${mode}`, mode, rulesetId: mode === "boxing" ? gameplayRulesetIds.boxingCollider : gameplayRulesetIds.flow, modifierIds: [], provenance: { requestedModifierIds: ["authored_custom", "speed_fast"] } };
+  graph.content.getSnapshot = () => ({ state: "ready", packageId: "song", selectedVariant: selected, variants: [selected] });
+  graph.content.setPlaybackState = value => calls.push(["content-playback", value]);
+  graph.content.selectVariant = async (id, options) => {
+    calls.push(["select", id, options]);
+    selected = { ...selected, modifierIds: options.modifierIds, provenance: { baseVariantId: id, requestedModifierIds: options.modifierIds } };
+  };
+  graph.audio.setPlaybackRate = value => { rate = value; calls.push(["rate", value]); };
+  graph.audio.stop = async () => { calls.push(["stop"]); };
+  graph.audio.seek = async position => { calls.push(["seek", position]); };
+  graph.audio.play = async () => { calls.push(["play", rate]); };
+  graph.gameplay.getSnapshot = () => ({ session: { state, timestampMs: 0 } });
+  graph.gameplay.requestStart = (_timestamp, request) => { calls.push(["request", request]); state = "playing"; };
+  const noop = () => {};
+  Object.assign(host, {
+    hostedVr: true, lifecycle: "connected", sessionActionIntentOrdinal: 0, menuTransitionGeneration: 0,
+    terminalServiceTail: Promise.resolve(), menuPauseTail: Promise.resolve(), audioSyncTail: Promise.resolve(),
+    athleteDifficulty: { mode: "auto" }, desiredGameSetup: { ...defaultAeroGameSetupSnapshot, kneeStrikesEnabled: false },
+    renderPresenters: noop, prepareAdaptiveSong: async () => null, stopPreview: noop,
+    ensureEquipmentConfigIdentity: async () => {}, invalidateVisualTestInteraction: noop,
+    authoredTransitionsForContent: () => null, preparedKneeForContent: () => null,
+    beginXrCapture: noop, endPlayMovementRecording: noop, startFrameLoop: noop,
+    isSessionCurrent: (generation, connection, candidate) => generation === host.sessionGeneration && host.isCurrent(connection, candidate)
+  });
+  const playableDeclaration = production.match(/^function playableContent\(content\) \{.*\}$/m);
+  assert.ok(playableDeclaration, "production playable-content guard exists");
+  const xrRequest = Object.freeze({ schema: "aerobeat/gameplay_session_start", version: 1, purpose: "play", input: "xr" });
+  host.startSession = method("startSession", {
+    ...imports, playableContent: Function(`return (${playableDeclaration[0]});`)(),
+    isBoxingColliderRulesetId, preferredBoxingColliderVariant, XR_PLAY_START_REQUEST: xrRequest,
+    aeroGameMediaLeaseCoordinator: { snapshot: () => ({ generation: 1 }), async requestActionResources() { return { generation: 1 }; } }
+  });
+  host.isActionIntentOwner = method("isActionIntentOwner");
+  host.commitInitialAudioForAction = method("commitInitialAudioForAction", { document: { hidden: false } });
+  return { ...h, calls, selected: () => selected, resetRate(value) { rate = value; } };
+}
+
+for (const mode of ["flow", "boxing"]) for (const speed of [.75, 1, 1.25]) test(`production ${mode} Start reapplies selected ${speed}x to content and initial audio play`, async () => {
+  const { host, calls, selected, resetRate } = speedStartHarness(mode);
+  await host.setWorkoutModifiers({ speed });
+  // Deliberately disturb the service after Preview. A setter-only rate call
+  // cannot satisfy Start's obligation to reapply the accepted next-run choice.
+  resetRate(speed === 1 ? .75 : 1);
+  calls.length = 0;
+  await host.startSession("play", { input: "xr" });
+  const ids = ["authored_custom", ...(speed === .75 ? ["speed_slow"] : speed === 1.25 ? ["speed_fast"] : [])];
+  assert.deepEqual(calls.filter(([kind]) => kind === "rate"), [["rate", speed]]);
+  assert.deepEqual(calls.filter(([kind]) => kind === "select"), [["select", `authored-${mode}`, { modifierIds: ids }]]);
+  assert.deepEqual(selected().modifierIds, ids, "Start carries the speed ID, retaining unrelated authored choices");
+  assert.deepEqual(calls.filter(([kind]) => kind === "content-playback"), [["content-playback", { state: "idle", positionMs: 0, judgedEventIds: [], activeEventIds: [] }]]);
+  assert.deepEqual(calls.filter(([kind]) => kind === "seek"), [["seek", 0]], "only the ordinary restart seek; no speed-by-seek workaround");
+  assert.deepEqual(calls.filter(([kind]) => kind === "play"), [["play", speed]], "real Root audio commit reaches service play at the selected rate");
+  const order = calls.map(([kind]) => kind);
+  assert.ok(order.indexOf("rate") < order.indexOf("select"));
+  assert.ok(order.indexOf("select") < order.indexOf("request"));
+  assert.ok(order.indexOf("request") < order.indexOf("play"));
+  assert.equal(host.sessionStartRequested, true);
+  assert.equal(host.pendingSessionAction, "");
+});
+
+const integrationProduction = readFileSync(new URL("../src/integration/app.js", import.meta.url), "utf8");
+function integrationFunction(name, imports = {}) {
+  const start = [integrationProduction.indexOf(`\nfunction ${name}(`), integrationProduction.indexOf(`\nasync function ${name}(`)].find(index => index >= 0) ?? -1;
+  assert.ok(start >= 0, `production integration ${name} exists`);
+  const firstLineEnd = integrationProduction.indexOf("\n", start + 1);
+  const end = integrationProduction.slice(start, firstLineEnd).trim().endsWith("}") ? firstLineEnd : integrationProduction.indexOf("\n}", start) + 2;
+  assert.ok(end > start, `production integration ${name} closes`);
+  return Function(...Object.keys(imports), `return (${integrationProduction.slice(start, end).trim()});`)(...Object.values(imports));
+}
+function previewModifierHarness(tier = "paid") {
+  const h = harness(), { host } = h;
+  const vertical = { busy: false, error: "" }, state = { mode: "menu", athleteTier: tier };
+  const requests = [], notices = [], repaints = [];
+  const game = {
+    getWorkoutModifiersSnapshot: () => host.getWorkoutModifiersSnapshot(),
+    setWorkoutModifiers(value) { requests.push(value); return host.setWorkoutModifiers(value); }
+  };
+  const paidWorkoutAccess = integrationFunction("paidWorkoutAccess", { state });
+  const requirePaidWorkout = integrationFunction("requirePaidWorkout", { paidWorkoutAccess, say: value => notices.push(value) });
+  const select = integrationFunction("selectPreviewModifier", {
+    vertical, state, game, requirePaidWorkout, refreshRound5: () => repaints.push({ ...vertical }),
+    message: error => error.message
+  });
+  return { ...h, vertical, state, requests, notices, repaints, select };
+}
+
+for (const tier of ["paid", "admin"]) test(`production Preview ${tier} callback forwards exact native speeds and Mirror while retaining other choices`, async () => {
+  const { host, select, requests, vertical, rates, selections } = previewModifierHarness(tier);
+  await host.setWorkoutModifiers({ noBombs: true });
+  for (const speed of [.75, 1, 1.25]) {
+    const mirrorBefore = host.getWorkoutModifiersSnapshot().mirror;
+    await select("speed", speed);
+    assert.deepEqual(host.getWorkoutModifiersSnapshot(), { ...defaultWorkoutModifiers, noBombs: true, speed, mirror: mirrorBefore, locked: false });
+    assert.equal(requests.at(-1).speed, speed);
+    assert.equal(typeof requests.at(-1).speed, "number");
+    assert.equal("locked" in requests.at(-1), false, "readonly native lock is not passed as a choice");
+    assert.equal(rates.at(-1), speed);
+    await select("mirror", true);
+    assert.deepEqual(host.getWorkoutModifiersSnapshot(), { ...defaultWorkoutModifiers, noBombs: true, speed, mirror: true, locked: false });
+    assert.deepEqual(selections.at(-1).options.modifierIds, ["authored_custom", ...workoutModifierIds(normalizeWorkoutModifiers({ noBombs: true, speed, mirror: true }))].sort());
+    assert.equal(vertical.error, "");
+    assert.equal(vertical.busy, false);
+  }
+  await select("mirror", false);
+  assert.equal(host.getWorkoutModifiersSnapshot().mirror, false);
+  assert.equal(requests.length, 7, "each accepted callback makes exactly one native request");
+});
+
+for (const tier of [null, "free"]) test(`production Preview ${tier ?? "guest"} rejects paid choices but permits native 1x and Mirror off`, async () => {
+  const { host, select, requests, notices, state, selections, rates } = previewModifierHarness(tier);
+  const before = host.getWorkoutModifiersSnapshot();
+  for (const [key, value] of [["speed", .75], ["speed", 1.25], ["mirror", true]]) await select(key, value);
+  assert.deepEqual(host.getWorkoutModifiersSnapshot(), before);
+  assert.equal(requests.length, 0);
+  assert.equal(selections.length, 0);
+  assert.equal(rates.length, 0);
+  assert.equal(notices.length, 3);
+  assert.ok(notices.every(value => /Premium/.test(value)));
+  // Genuine previously accepted paid choices can be disabled after downgrade.
+  state.athleteTier = "paid";
+  await select("speed", 1.25); await select("mirror", true);
+  state.athleteTier = tier;
+  await select("speed", 1); await select("mirror", false);
+  assert.deepEqual(host.getWorkoutModifiersSnapshot(), before);
+  assert.deepEqual(requests.slice(-2).map(value => [value.speed, value.mirror]), [[1, true], [1, false]]);
+  assert.equal(notices.length, 3, "1x is not incorrectly treated as a truthy paid speed");
+});
+
+test("production Preview surfaces native lock and Mirror/hand incompatibility without changing accepted state", async () => {
+  const { host, select, vertical, setState, selections, rates, hands } = previewModifierHarness();
+  await host.setWorkoutModifiers({ oneHanded: "left", speed: .75 });
+  const before = host.getWorkoutModifiersSnapshot(), counts = [selections.length, rates.length, hands.length];
+  await select("mirror", true);
+  assert.match(vertical.error, /Mirror and one-handed/);
+  assert.deepEqual(host.getWorkoutModifiersSnapshot(), before);
+  assert.deepEqual([selections.length, rates.length, hands.length], counts);
+  setState("playing");
+  const locked = host.getWorkoutModifiersSnapshot();
+  await select("speed", 1.25);
+  assert.match(vertical.error, /locked/);
+  assert.deepEqual(host.getWorkoutModifiersSnapshot(), locked);
+  assert.deepEqual([selections.length, rates.length, hands.length], counts);
+  assert.equal(vertical.busy, false);
+});
+
+test("production Preview pending native modifier request suppresses duplicate callbacks", async () => {
+  const { host, select, requests, vertical, repaints } = previewModifierHarness();
+  let release;
+  host.lifecycleIntentTail = new Promise(resolve => { release = resolve; });
+  const pending = select("speed", .75);
+  assert.equal(vertical.busy, true);
+  assert.equal(requests.length, 1);
+  await select("speed", .75); await select("mirror", true);
+  assert.equal(requests.length, 1, "neither duplicate nor competing choice starts while native request is pending");
+  assert.deepEqual(host.getWorkoutModifiersSnapshot(), { ...defaultWorkoutModifiers, locked: false });
+  release(); await pending;
+  assert.deepEqual(host.getWorkoutModifiersSnapshot(), { ...defaultWorkoutModifiers, speed: .75, locked: false });
+  assert.equal(vertical.busy, false);
+  assert.equal(vertical.error, "");
+  assert.deepEqual(repaints.map(value => value.busy), [true, false]);
+});
+
 test("production API rejects Mirror plus either hand without choices, chart, input or rate mutation", async () => {
   const { host, selections, rates, hands } = harness();
   await host.setWorkoutModifiers({ noObstacles: true });

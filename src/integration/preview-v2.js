@@ -55,13 +55,15 @@ export function renderPreviewV2(kit, initial, actions) {
       ['onehanded','One-handed',()=>Boolean(view.modifiers?.oneHanded),()=>request(actions.setModifier,'oneHanded',view.modifiers?.oneHanded==='left'?'right':view.modifiers?.oneHanded==='right'?null:'left'),'Choose Left, Right or both hands'],
       ['seated','Seated',()=>Boolean(view.modifiers?.seated),()=>request(actions.setModifier,'seated',!view.modifiers?.seated),'Moves stay within reach'],
       ['knees','Knee strikes',()=>view.knees!==false,()=>request(actions.setKnees,view.knees===false),'Knee strikes in every song'],
+      ['mirror','Mirror',()=>Boolean(view.modifiers?.mirror),()=>request(actions.setModifier,'mirror',!view.modifiers?.mirror),'Swap the chart left and right'],
+      ['speed','Playback Speed',()=>Boolean(view.modifiers?.speed&&view.modifiers.speed!==1),()=>request(actions.setModifier,'speed',view.modifiers?.speed===1.25?0.75:view.modifiers?.speed===0.75?1:1.25),'Change the song speed'],
     ];
     const rows=specs.map(([key,label,on,select,sub,lane],i)=>{
       const grey=()=>Boolean(lane&&!view.xr);
       const p=plate(`preview-mod-${key}`,x,modY(i),inner,TARGET_MIN,(g,W,H)=>{
         rr(g,1,1,W-2,H-2,16);g.strokeStyle=on()&&!grey()?palette.text:palette.disabled;g.lineWidth=2;g.stroke();
         text(g,label,20,H/2-6,{size:TEXT_MIN,max:W-104});
-        const detail=grey()?'VR only':key==='onehanded'&&view.modifiers?.oneHanded?`${view.modifiers.oneHanded==='left'?'Left':'Right'} hand`:sub;
+        const detail=grey()?'VR only':key==='speed'?`${view.modifiers?.speed??1}×`:key==='onehanded'&&view.modifiers?.oneHanded?`${view.modifiers.oneHanded==='left'?'Left':'Right'} hand`:sub;
         text(g,detail,20,H/2+24,{size:TEXT_MIN,weight:400,color:palette.mutedText,max:W-104});
         toggle(g,W-74,H/2-15,!grey()&&on());
       },()=>{if(!grey())select();},()=>({baseFade:grey()?.5:1,fade:grey()?.5:1,greyed:grey()}));
