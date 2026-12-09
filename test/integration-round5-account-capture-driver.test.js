@@ -646,3 +646,84 @@ test('daily shader metadata observes one actual 32x32 pre-XR postrender, not fla
     }
   }
 });
+
+test('width-world smoke is opt-in cleared admin VR Boxing only and does not change daily defaults', () => {
+  const config = source.slice(source.indexOf('const widthWorldSmoke ='), source.indexOf('// Urgent exact-day'));
+  const run = (flags, kind = 'admin-on', mode = 'vr', play = 'boxing') => vm.runInNewContext(`${config};widthWorldSmoke`, {
+    flag: key => flags[key], workoutAccount: { kind }, round5Mode: mode, round5PlayMode: play, journeys: ['workout-entitlements'],
+  });
+  assert.equal(run({}), false);
+  const flags = { 'width-world-smoke': true, 'workout-account-cleared': true };
+  assert.equal(run(flags), true);
+  for (const kind of ['guest', 'free', 'admin-off']) assert.throws(() => run(flags, kind), /requires/);
+  assert.throws(() => run({ ...flags, 'workout-account-cleared': false }), /requires/);
+  assert.throws(() => run({ ...flags, 'today-daily': '2026-12-08' }), /requires/);
+  assert.throws(() => run(flags, 'admin-on', 'flat'), /requires/);
+  assert.throws(() => run(flags, 'admin-on', 'vr', 'flow'), /requires/);
+});
+
+test('width geometry measures actual public mesh and world transform, not configured width; metric unknown stays unknown', () => {
+  const code = source.slice(source.indexOf('function readWidthWorldGeometry() {'), source.indexOf('// Passive metadata only'));
+  const vector = { x: 1, y: 1, z: 1 }, matrix = scale => ({ data: [scale,0,0,0,0,scale,0,0,0,0,scale,0,0,0,0,1] });
+  const node = { name: 'track-0', enabled: true, parent: null, getLocalScale: () => vector, getWorldTransform: () => matrix(.6) };
+  const mesh = { aabb: { halfExtents: { x: 2.1, y: .1, z: 36 } }, primitive: [{ count: 12 }], vertexBuffer: { numVertices: 8 } };
+  const component = { enabled: true, entity: node, meshInstances: [{ node, mesh }] };
+  node.findComponents = () => [component];
+  const root = { findByName: () => node, findComponents: () => [component], getWorldTransform: () => matrix(1 / 2.5) };
+  const app = { root: { findByName: () => root } }, profile = { units: 'm', armSpanM: 1.7 };
+  const renderer = { app, xrRigState: { scale: 2.5 } };
+  const context = vm.createContext({ window: { __integration: { registry: { current: () => ({ id: 'frutiger-aqua' }) },
+    round5: { route: 'playing' }, state: { mode: 'game' }, menu: { app, xr: { active: true } },
+    game: { graph: { renderer, gameplay: { getSnapshot: () => ({ session: { state: 'playing' } }) } },
+      getBodyCalibrationSnapshot: () => ({ source: 'xr', status: 'measured', fresh: true, tracking: true, measuredProfile: profile }) },
+  }, __xrRec: { calls: ['immersive-vr'], ends: 0 } } });
+  const read = () => vm.runInContext(`${code};readWidthWorldGeometry()`, context);
+  assert.equal(read().widthMetres, 2.52); assert.equal(read().calibration.observedArmSpan, 1.7);
+  assert.equal(read().trackMeshes[0].primitiveIndexCounts[0], 12);
+  node.getWorldTransform = () => matrix(.7);
+  assert.ok(Math.abs(read().widthMetres - 2.94) < .00001, 'large/native width is observed rather than forced to minimum');
+  delete renderer.xrRigState;
+  assert.equal(read().widthMetres, null); assert.match(read().widthStatus, /^unknown:/);
+  assert.equal(read().trackMeshes[0].renderedWidthAlongMeshX, 2.94);
+});
+
+test('width smoke native sequence visits four worlds and uses real calibration/Play/Pause/Exit without natural-run shortcuts', async () => {
+  const start = source.indexOf('  const runWidthWorldSmoke = async () => {');
+  const code = source.slice(start, source.indexOf('  const runReturningPrelude =', start));
+  assert.doesNotMatch(code, /setApiToken|startRun\(|requestSession|seek|nextSong|setSnapshot|setBody|captureBodyMetrics/);
+  const selected = [], screenshots = [], calls = [];
+  let world = '', current = 'home', active = true, state = 'playing', saved;
+  const context = vm.createContext({ J: { j: 'width-vm' }, prefix: 'width', outDir: '/owned', path: { join: (...args) => args.join('/') },
+    writeFileSync: (_file, body) => { saved = JSON.parse(body); }, sleep: async () => {}, page: {},
+    must: (label, result) => assert.ok(result, label), route: async id => current === id,
+    until: async () => true, installNativeObservation: async () => {}, target: async () => ({}),
+    grips: async (l, r) => { assert.equal(l[0], -.85); assert.equal(r[0], .85); calls.push('tracked-input'); },
+    snapshot: async label => screenshots.push(label), readWidthWorldGeometry: () => ({}),
+    button: async key => { assert.equal(key, 'b-button'); calls.push('pause'); },
+    ev: async fn => {
+      const text = String(fn);
+      if (text.includes('!window.__integration.state.run')) return true;
+      if (text.includes('window.__integration.menu.xr.active')) return active;
+      if (text.includes('lastResult')) return true;
+      return { world, trackEnabled: true, trackMeshes: [{}], widthMetres: 2.52 };
+    },
+    select: async key => {
+      selected.push(key);
+      if (key === 'v2-utility-mode') active = false;
+      if (key === 'settings-theme') current = 'themes';
+      if (key.startsWith('theme-row-')) world = key.slice(10);
+      if (key === 'v2-nav-home' || key === 'results-home') current = 'home';
+      if (key === 'v2-utility-calibrate') current = 'setup-vr';
+      if (key === 'enter-vr') { if (active) current = 'home'; active = true; }
+      if (key === 'pause-exit') { current = 'results'; state = 'stopped'; }
+    },
+  });
+  await vm.runInContext(`${code};runWidthWorldSmoke()`, context);
+  assert.equal(saved.worlds.length, 4); assert.equal(screenshots.length, 8);
+  for (const theme of ['frutiger-aqua', 'frutiger-aero', 'winter-holidays', 'new-years']) assert.ok(selected.includes(`theme-row-${theme}`));
+  assert.equal(selected.filter(key => key === 'preview-workout-cta').length, 4);
+  assert.equal(selected.filter(key => key === 'pause-exit').length, 4);
+  assert.equal(selected.filter(key => key === 'v2-utility-mode').length, 4);
+  assert.equal(calls.filter(key => key === 'tracked-input').length, 4);
+  assert.equal(state, 'stopped');
+});

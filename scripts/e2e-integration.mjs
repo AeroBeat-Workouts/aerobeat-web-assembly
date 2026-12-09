@@ -121,6 +121,10 @@ const accountCapture = accountCaptureConfig(journeys, flag, process.env);
 // Opt-in only; fixture authority and genuine credentials validated before any browser/server.
 const workoutAccount = workoutAccountConfig(journeys, flag, process.env);
 if (workoutAccount && (!urlArg || !process.env.AEROBEAT_E2E_BROWSER_WS || !['flat', 'vr'].includes(round5Mode))) throw new Error('workout-entitlements requires native flat/VR mode, explicit built URL and parent-owned browser; no fallback');
+const widthWorldSmoke = flag('width-world-smoke') === true;
+if (widthWorldSmoke && (workoutAccount?.kind !== 'admin-on' || flag('workout-account-cleared') !== true
+  || journeys.length !== 1 || journeys[0] !== 'workout-entitlements' || round5Mode !== 'vr' || round5PlayMode !== 'boxing'
+  || flag('today-daily') !== undefined)) throw new Error('--width-world-smoke requires cleared owned admin-on workout-entitlements VR Boxing, separate from today-daily');
 // Urgent exact-day regression, opt-in only; the parent supplies/cleans the same
 // genuine owned identities. No date clock override or account/readiness injection.
 const todayDaily = flag('today-daily');
@@ -285,6 +289,42 @@ function recordXrSessions() {
   if (xr) { const request = xr.requestSession.bind(xr); xr.requestSession = (mode, options) => { rec.calls.push(mode); return request(mode, options); }; }
 }
 
+// Actual public PlayCanvas meshes/TRS only; no configured track spec or injected rig.
+function readWidthWorldGeometry() {
+  const x = window.__integration, renderer = x.game.graph.renderer, app = renderer.app;
+  const calibration = x.game.getBodyCalibrationSnapshot(), rigScale = renderer.xrRigState?.scale;
+  const root = app?.root?.findByName('aero-gameplay-world'), track = root?.findByName('track-0');
+  const vector = v => v ? { x: v.x, y: v.y, z: v.z } : null;
+  const matrixScale = node => {
+    const m = node?.getWorldTransform?.().data;
+    return m ? { x: Math.hypot(m[0], m[1], m[2]), y: Math.hypot(m[4], m[5], m[6]), z: Math.hypot(m[8], m[9], m[10]) } : null;
+  };
+  const meshes = node => (node?.findComponents?.('render') ?? []).filter(c => c.enabled !== false && c.entity.enabled).slice(0, 96)
+    .flatMap(c => (c.meshInstances ?? []).slice(0, 4).map(mi => {
+      const ancestors = []; let parent = c.entity;
+      for (let i = 0; parent && i < 6; i++, parent = parent.parent) ancestors.push(String(parent.name).slice(0, 120));
+      const scale = matrixScale(mi.node), half = mi.mesh?.aabb?.halfExtents;
+      return { entity: String(c.entity.name).slice(0, 120), ancestors, localScale: vector(c.entity.getLocalScale()),
+        worldAxisScale: scale, nativeMeshHalfExtents: vector(half), vertices: mi.mesh?.vertexBuffer?.numVertices ?? null,
+        primitiveIndexCounts: (mi.mesh?.primitive ?? []).slice(0, 16).map(p => p.count),
+        renderedWidthAlongMeshX: half && scale ? 2 * half.x * scale.x : null };
+    }));
+  const rootScale = matrixScale(root), units = calibration.measuredProfile?.units ?? null;
+  const metricBoundary = app === x.menu.app && x.menu.xr.active === true && calibration.source === 'xr'
+    && calibration.fresh === true && calibration.tracking === true && ['m', 'metres', 'meters'].includes(units)
+    && Number.isFinite(rigScale) && rigScale > 0 && rootScale && Math.abs(rootScale.x * rigScale - 1) < 0.0001;
+  const trackMeshes = meshes(track), widths = trackMeshes.map(m => m.renderedWidthAlongMeshX).filter(n => Number.isFinite(n) && n > 0);
+  return { world: x.registry.current().id, route: x.round5.route, mode: x.state.mode,
+    session: x.game.graph.gameplay.getSnapshot().session?.state ?? null,
+    calibration: { source: calibration.source, status: calibration.status, fresh: calibration.fresh, tracking: calibration.tracking, units,
+      observedArmSpan: calibration.measuredProfile?.armSpanM ?? null },
+    rigScaleWorldUnitsPerMetre: Number.isFinite(rigScale) ? rigScale : null, hostedRootWorldScale: rootScale,
+    trackEnabled: track?.enabled === true, trackLocalScale: vector(track?.getLocalScale()), trackMeshes,
+    widthMetres: metricBoundary && widths.length ? Math.max(...widths) : null,
+    widthStatus: metricBoundary && widths.length ? 'observed: live mesh/TRS in calibrated hosted XR metres' : 'unknown: live track or calibrated hosted metric boundary unavailable',
+    liveGeometry: meshes(root), xr: { active: x.menu.xr.active, requests: window.__xrRec.calls.length, ends: window.__xrRec.ends } };
+}
+
 // Passive metadata only, installed immediately before the native Enter VR gesture.
 // No shader creation/finalization, frame scheduling, renderer priming or callback replacement.
 function installDailyMenuShaderObserver() {
@@ -394,7 +434,7 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
     // Installed before navigation: readiness waits cannot erase an earlier stock-menu frame.
     await context.addInitScript(installRound5BootObserver);
   }
-  if (vrSmoke || todayDaily) await context.addInitScript({ content: `window.__captureVrSmokeFrame = ${captureVrSmokeFrame.toString()};` });
+  if (vrSmoke || todayDaily || widthWorldSmoke) await context.addInitScript({ content: `window.__captureVrSmokeFrame = ${captureVrSmokeFrame.toString()};` });
   if (round5CaptureObservation && journey !== 'quest2-legibility') {
     await context.addInitScript(installRound5CanvasObserver);
     await context.addInitScript(() => addEventListener('DOMContentLoaded', () => {
@@ -482,7 +522,7 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
       writeFileSync(path.join(outDir, `${state}-frame.json`), JSON.stringify(frame, null, 2));
       must(`${state} actual nonblack XR layer readback with native left-eye viewport`, frame.nonblackPixels > 0 && frame.leftNonblackPixels > 0);
     }
-    if (todayDaily && await ev(() => Boolean(window.__integration?.menu?.xr?.active))) {
+    if ((todayDaily || widthWorldSmoke) && await ev(() => Boolean(window.__integration?.menu?.xr?.active))) {
       const { canvasPng, leftEyePng, ...frame } = await ev(() => window.__captureVrSmokeFrame());
       writeFileSync(path.join(outDir, `${state}-canvas.png`), Buffer.from(canvasPng.split(',')[1], 'base64'));
       writeFileSync(path.join(outDir, `${state}-left-eye.png`), Buffer.from(leftEyePng.split(',')[1], 'base64'));
@@ -2003,6 +2043,52 @@ async function round5FirstVertical(J) {
     }, { baseline: world, hosted });
     must(`${J.j} ${label}: one app/camera/root/rig/theme`, Object.values(state).every(Boolean), JSON.stringify(state));
   };
+  const runWidthWorldSmoke = async () => {
+    const evidence = { note: 'Software IWER, not physical Quest. Brief native Boxing runs deliberately stopped; not natural-completion evidence. Mesh bounds/TRS are built geometry; notes/walls unchanged require the existing source GLB regression.', worlds: [] };
+    try {
+      for (const theme of ['frutiger-aqua', 'frutiger-aero', 'winter-holidays', 'new-years']) {
+        must(`${J.j} width theme change only at inactive Home`, await route('home') && await ev(() => !window.__integration.state.run));
+        // Production rejects cross-world theme changes in VR. Exit via the real
+        // native control, switch flat, then enter only this world's native session.
+        if (await ev(() => window.__integration.menu.xr.active)) {
+          await select('v2-utility-mode');
+          must(`${J.j} native width XR exit`, await until(page, () => !window.__integration.menu.xr.active));
+        }
+        await select('v2-nav-settings'); await select('settings-theme');
+        must(`${J.j} native width Themes`, await route('themes'));
+        await select(`theme-row-${theme}`);
+        must(`${J.j} actual width world ${theme}`, await until(page, id => window.__integration.registry.current().id === id
+          && !window.__integration.menu.moving, theme, 60000));
+        await installNativeObservation();
+        await select('v2-nav-home');
+        await select('v2-utility-calibrate');
+        must(`${J.j} native width calibration`, await route('setup-vr'));
+        await select('enter-vr');
+        must(`${J.j} actual width world XR entered`, await until(page, () => window.__integration.menu.xr.active));
+        // Existing emulator tracked controller input only, never a profile/store write.
+        await grips([-0.85, 1.4, -0.05], [0.85, 1.4, -0.05]);
+        must(`${J.j} width fresh native measured XR`, await until(page, () => {
+          const s = window.__integration.game.getBodyCalibrationSnapshot();
+          return s.source === 'xr' && s.status === 'measured' && s.fresh && s.tracking;
+        }, null, 30000));
+        await select('enter-vr'); must(`${J.j} width calibrated Home`, await route('home'));
+        await snapshot(`width-${theme}-home`);
+        await select('daily'); await select('preview-mode-boxing'); await select('preview-workout-cta');
+        must(`${J.j} width actual Boxing playing`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session.state === 'playing', null, 90000));
+        await sleep(1500);
+        const geometry = await ev(readWidthWorldGeometry); evidence.worlds.push(geometry);
+        await snapshot(`width-${theme}-boxing-track`);
+        must(`${J.j} actual width world and track enabled`, geometry.world === theme && geometry.trackEnabled && geometry.trackMeshes.length > 0);
+        // Unknown metric boundaries remain honest rather than being manufactured.
+        if (geometry.widthMetres !== null) must(`${J.j} live calibrated track width at least 2.52m`, geometry.widthMetres >= 2.52 - 0.001, JSON.stringify(geometry));
+        await button('b-button'); await target('pause-exit'); await select('pause-exit');
+        must(`${J.j} width brief run genuinely stopped`, await route('results') && await ev(() => window.__integration.state.lastResult?.end === 'stopped'));
+        await select('results-home'); must(`${J.j} width stopped Home`, await route('home'));
+      }
+    } finally {
+      writeFileSync(path.join(outDir, `${prefix}-width-worlds.json`), JSON.stringify(evidence, null, 2));
+    }
+  };
   const runReturningPrelude = async () => {
     const guest = workoutAccount.kind === 'guest';
     returningEvidence = { actor: workoutAccount.kind, profileSource: guest ? 'actual-local-guest' : 'actual-remote-account',
@@ -2473,6 +2559,7 @@ async function round5FirstVertical(J) {
         await select('enter-vr');
       }
       must(`${J.j} current account finishes native Setup and reaches Home`, await route('home'));
+      if (widthWorldSmoke) { await runWidthWorldSmoke(); return; }
       if (todayDaily) {
         if (returningPrelude) await runReturningPrelude();
         await runTodayDaily(); return;
