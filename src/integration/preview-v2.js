@@ -66,7 +66,7 @@ export function renderPreviewV2(kit, initial, actions) {
         text(g,label,20,H/2-6,{size:TEXT_MIN,max:W-(locked()?128:104)});
         const detail=locked()?'Premium':lane&&!view.xr?'VR only':key==='speed'?`${view.modifiers?.speed??1}×`:key==='onehanded'&&view.modifiers?.oneHanded?`${view.modifiers.oneHanded==='left'?'Left':'Right'} hand`:sub;
         text(g,detail,20,H/2+24,{size:TEXT_MIN,weight:400,color:palette.mutedText,max:W-(locked()?128:104)});
-        toggle(g,W-74,H/2-15,!locked()&&!(lane&&!view.xr)&&on(),{locked:locked()});
+        toggle(g,W-74,H/2-15,(!locked()||key==='obstacles')&&!(lane&&!view.xr)&&on(),{locked:locked()});
         if(locked())glyph(g,'crown',W-96,H/2,10,palette.text);
       },()=>{if(!grey())select();},()=>({baseFade:grey()?.5:1,fade:grey()?.5:1,greyed:grey(),locked:locked()}));
       if(lane&&!view.xr)hoverTip(kit,p,"Lane changes need VR. A webcam can't follow you when you turn away.",{width:460,height:76});

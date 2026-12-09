@@ -4,7 +4,7 @@ Approved by C4/Derrick13:34 December9. Parent plan: `.plans/2026-12-08-daily-que
 
 ## Delivery
 
-One-handed (Off→Left→Right→Off) and Seated are free and first. Other rows retain relative order lane90,lane360,obstacles,noBombs,knees,mirror,speed and require paid/admin for either direction. Guest/free see locked OFF with crown. Stale paid choices cannot survive downgrade or affect a new free run. Flow stays free; Boxing/Mixed paid. Preserve native active-run locks, view-only Preview and frozen Workout captures.
+One-handed (Off→Left→Right→Off) and Seated are free and first. Other rows retain relative order lane90,lane360,obstacles,noBombs,knees,mirror,speed and require paid/admin for either direction. Guest/free see disabled paid controls with crowns: positive Obstacles truthfully retains its ordinary On baseline (native noObstacles=false); all other Pro features remain Off/normal (speed1×). Accessibility may remove effective hazards without changing the paid noObstacles preference. Stale paid choices cannot survive downgrade or affect a new free run. Flow stays free; Boxing/Mixed paid. Preserve native active-run locks, view-only Preview and frozen Workout captures.
 
 ## Scope and custody
 
@@ -24,10 +24,10 @@ One-handed (Off→Left→Right→Off) and Seated are free and first. Other rows 
 
 One coder pass is complete. Child782ce89e-115a-4648-b2d6-70f691fcdc3c changed only renderer/test; Lead changed only app policy/auth reset and host test. No camera/index/SDK/pin/runner edits. Parent camera commit landed independently during this pass, so the current unstaged app diff contains ONLY this policy. Parent must combine/commit it; this lane never stages app.
 
-- One-handed/Seated free and first; seven paid rows locked Off with actual existing crown glyph and denied callbacks for guest/free, including stale On.
+- One-handed/Seated free and first; seven paid rows disabled with actual existing crown glyph and denied callbacks for guest/free. All Pro controls draw Off/normal except positive Obstacles, which truthfully reflects the existing On baseline.
 - Actual host handlers deny Pro changes in either direction, while free Left/Right/Seated reach actual `playSong` and native modifier port. All handlers honor the actual native lock; stale Preview `locked:false` cannot override it.
 - Auth downgrade immediately withdraws lane/knees/mirror/speed/noBombs/noObstacles Preview preferences while preserving accessibility and active native state. Preview stays deferred; frozen Workout settings are unchanged.
-- **Obstacle semantic question sent to Parent:** the existing row is positive Obstacles, but native paid option is inverse noObstacles. This pass preserves the existing native baseline noObstacles=false (chart obstacles may exist), while guest/free row is locked Off. It does NOT silently change the native default to noObstacles=true. Parent must confirm this or request true obstacle disabling before next publication.
+- **Obstacle decision resolved by Parent14:09:** preserve noObstacles=false / positive Obstacles On. Earlier “all Pro Off” shorthand was overbroad. Renderer now draws truthful positive On but disabled/crowned; both directions remain rejected. Other Pro defaults Off/normal and knees Off. Existing free accessibility hazard-removal effects do not imply paid noObstacles=true. No app, SDK, native-content or active-paid-run change for this correction. The same eight renderer policy checks pass after correction; product syntax/diff checks pass. No second worker/review chain.
 - Noncritical README update deferred to Parent's combined publication, avoiding stale claims about the currently published build. No browser/build/publication by this lane.
 
 ## Validation (source only)

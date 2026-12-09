@@ -206,7 +206,7 @@ test('knees default Off independently of every mode and lane, and paid explicit 
 
 const paidRows = ['lane90','lane360','obstacles','nobombs','knees','mirror','speed'];
 
-test('guest/free paid rows draw crowns and Off, reject both directions and adopt entitlement updates', t => {
+test('guest/free paid rows draw crowns and truthful Obstacles baseline, reject both directions and adopt entitlement updates', t => {
   for (const signedIn of [false, true]) for (const on of [false, true]) {
     const f = fixture({ xr: true, patch: { paid: false, signedIn, lane: on ? '90' : 'off',
       obstaclesOff: !on, knees: on, modifiers: { noBombs: on, mirror: on, speed: on ? 1.25 : 1 } } });
@@ -218,8 +218,9 @@ test('guest/free paid rows draw crowns and Off, reject both directions and adopt
       const copy = paintedText({ items: [row] }, ink);
       assert.equal(copy[1], 'Premium');
       assert.ok(ink.fills.includes('#FFC93C'), `${row.name} actually draws the public crown`);
-      assert.ok(ink.arcs.some(([x, y, r]) => x === row.w - 59 && y === row.h / 2 && r === 12), `${row.name} draws toggle Off`);
-      assert.equal(ink.arcs.some(([x, y, r]) => x === row.w - 35 && y === row.h / 2 && r === 12), false);
+      const baselineOn = row.name === 'preview-mod-obstacles' && on;
+      assert.ok(ink.arcs.some(([x, y, r]) => x === row.w - (baselineOn ? 35 : 59) && y === row.h / 2 && r === 12), `${row.name} draws ${baselineOn ? 'truthful Obstacles On' : 'Off'}`);
+      assert.equal(ink.arcs.some(([x, y, r]) => x === row.w - (baselineOn ? 59 : 35) && y === row.h / 2 && r === 12), false);
       f.press(row.name);
     }
     f.screen.update({ ...f.view, lane: '360' });
