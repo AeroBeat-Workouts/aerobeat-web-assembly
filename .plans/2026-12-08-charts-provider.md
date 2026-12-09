@@ -49,3 +49,4 @@ Owner: Task Lead session-81394790-6fbe-47f5-96ee-ccb07274e792. Kit items go to L
 - Shared Search + Preview screens published (kit cd7ba3c6, 22:52): adopt all four shared screens (Home, Library, Search, Preview) in one intake after the current republish; delete migrated local drawing; report producer gaps to Lead 92.
 - Shared Settings list published (kit 6d2f7f8a, 23:01; includes cd7ba3c6, bottom chevrons): adopt in the same intake. The local Settings-list chevron change becomes moot once it is adopted.
 - Shared Account + Account Privacy published (kit dcd97e0a, 23:15; includes 6d2f7f8a): adopt in the same intake. Friends is in progress at Lead 92.
+- Shared Friends published (kit fcc45298, 23:34; includes all prior screens): adopt in the same intake. Audio/Achievements next at Lead 92.
