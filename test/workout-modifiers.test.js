@@ -335,7 +335,7 @@ for (const tier of ["paid", "admin"]) test(`production Preview ${tier} retains e
   assert.equal(requests.length,0,'Workout, not Preview, will apply these choices');
 });
 
-for (const tier of [null, "free"]) test(`production Preview ${tier ?? "guest"} rejects paid choices but permits native 1x and Mirror off`, async () => {
+for (const tier of [null, "free"]) test(`production Preview ${tier ?? "guest"} rejects Pro choices in both directions, including native 1x and Mirror off`, async () => {
   const { host, select, requests, notices, state, selections, rates } = previewModifierHarness(tier);
   const before = host.getWorkoutModifiersSnapshot();
   for (const [key, value] of [["speed", .75], ["speed", 1.25], ["mirror", true]]) await select(key, value);
@@ -345,14 +345,15 @@ for (const tier of [null, "free"]) test(`production Preview ${tier ?? "guest"} r
   assert.equal(rates.length, 0);
   assert.equal(notices.length, 3);
   assert.ok(notices.every(value => /Premium/.test(value)));
-  // Genuine previously accepted paid choices can be disabled after downgrade.
+  // Derrick13:34: Pro controls stay locked in BOTH directions after downgrade,
+  // including restoring Speed1/Mirror-off; only OneHand and Seated are free.
   state.athleteTier = "paid";
   await select("speed", 1.25); await select("mirror", true);
   state.athleteTier = tier;
   await select("speed", 1); await select("mirror", false);
   assert.deepEqual(host.getWorkoutModifiersSnapshot(), before);
   assert.equal(requests.length,0);
-  assert.equal(notices.length, 3, "1x is not incorrectly treated as a truthy paid speed");
+  assert.equal(notices.length, 5, "restoring Speed1 and Mirror-off each remains a locked Pro action after downgrade");
 });
 
 test("Preview never changes active native state; native Workout validation still rejects Mirror/hand incompatibility", async () => {
