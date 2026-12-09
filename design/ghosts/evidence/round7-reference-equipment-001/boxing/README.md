@@ -244,4 +244,28 @@ A demonstrated integration defect was fixed before source-ready: independently r
 
 Budget disclosure: EACH game glove2432triangles, all4game total9728; each high18944, all4high total75776. Zero textures and four semantic PBR families, but separately loaded files may instantiate materials independently (16game material instances). `variants.json`/`cleanup.json` will report each actual file's bytes/declared binary-buffer bytes, aggregate game/high bytes, all32views and case diagnostics. Those are file/buffer byte counts, not measured GPU residency; parent must report real app resources separately. No claim that the whole bundle is2500triangles.
 
-Native004launcher retains the003profile/window/monitoring with ONLY the approved `--cuff-variants` argument added. No cap/time extension for the32renders. No native/SSH/load now; separate parent ONEGO after prior-heavy full return and fresh registry/namedB/headroom baseline remains mandatory.
+Native004launcher retains the003profile/window/monitoring with ONLY the approved `--cuff-variants` argument added. No cap/time extension for the32renders. At source-ready no native/SSH/load had occurred; a separate parent ONEGO remained mandatory.
+
+## Native004 result — December9 product pass1
+
+**Engineering checks pass; visual fidelity remains NOT YET; actual app wrist contact is untested.** Parent approved ONE load after confirming Saber007's full return at 08:55:33.324ET. Fresh registry retained the assigned B claim. Named `dgx-spark-b` had no Docker/GPU job and 123,431,239,680 available bytes before staging. All three staged source/fixture/launcher hashes matched the approved recipe. No retry or other heavy run occurred.
+
+Actual start was **09:00:52.407971ET**, full physical return **09:01:26.216315ET**: 33.808345 seconds, exit0. `native-cleanup-004/result.json` records admission before Blender, 67 observed threads, no live owned process/thread/cgroup/container/GPU context, and physicalReturn=true. `unit-after.txt` records MainPID0, empty ControlGroup, inactive/dead, Result=success. Ports before/after are byte-identical. Return/live/ports/unit/identities were copied and reported BEFORE any image analysis.
+
+All 62 live samples meet the unchanged limits: native and Docker each report 64GiB memory cap, swap cap0, kernel cpuset0–7 and 800% CPU quota. All 67 observed thread affinities stay within0–7. Peak combined owned memory: 730,427,392 bytes; owned swap0; peak host available-memory drop: 925,519,872 bytes. Existing unrelated host swap stayed constant. No caps were raised; foreign CPUs8–15/ports/browsers were untouched.
+
+All eight actual GLBs were exported, reopened in the native job and independently parsed after transfer. Every detail passes the declared 2630Hand+MATCHEDcuff BVH criterion with **0 outside**. Foreign cuff witnesses remain explicitly excluded, not removed from the immutable3577 input. Each GAME shell has0 nonmanifold edges. Every file has four PBR materials, zero textures/images and no unlit material. Exported upper-shell positions are identical across cases: 706 unique GAME and 8,174 HIGH positions above-.15. All native issues arrays are empty. These finite engineering checks do not prove continuous skin contact, factory fit or reference fidelity.
+
+| Case | GAME bytes | HIGH bytes | GAME triangles | HIGH triangles |
+|---|---:|---:|---:|---:|
+| body-high-left | 53,872 | 358,044 | 2,432 | 18,944 |
+| body-high-right | 53,884 | 358,056 | 2,432 | 18,944 |
+| body-low-left | 53,856 | 358,032 | 2,432 | 18,944 |
+| body-low-right | 53,872 | 358,044 | 2,432 | 18,944 |
+| **All four** | **215,484** | **1,432,176** | **9,728** | **75,776** |
+
+Declared BIN-buffer totals: 187,680 GAME bytes and 1,404,192 HIGH bytes, not measured GPU residency. Four material families can instantiate 16 separate GAME materials. The single editable with all eight named variants is 1,697,657 bytes. New compressed raw donor is 100,996,711 bytes and intentionally remains untracked. No old huge donor/masterPLY was copied. Remote/local hashes match all 48 new deliverables in `native-cleanup-004/output-identities.sha256`.
+
+The Lead personally opened **ALL32 actual images** under `cleanup-004`: front/side/back/three-quarter at GAME and HIGH for EACH of the four cases. All show the white knuckle/cuff, cyan rails/lens/window and coherent dark palm; cuffs differ as intended. No detached thumb is visible. However GAME side/three-quarter still reads as an angular projected wedge. HIGH rounds the lobe more but shows obvious stepped/creased shading across the thumb/palm flank. Back views retain a sharp dark palm crease. Those are residual visual-fidelity concerns, not a native containment failure. Do not call this reference-identical or art-accepted.
+
+Next is the parent's actual C005 paired app check after its own all40views/build review: verify matched bodyLOD/side selection, right mirror once, unchanged pose/socket and actual wrist closure. No native BVH result substitutes for that check. No new critics, pass2, browser/panel, heavyweight analysis or native rerun is authorized here.

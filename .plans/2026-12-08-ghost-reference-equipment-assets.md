@@ -2,7 +2,17 @@
 
 Derrick approved this phase through C4 on December 8, 2026 at 14:54 ET. Build Flow sabers and Boxing gloves first; the helmet is held. Preserve the actual hands, body, rig, weights, rest transforms, morphs and poses. No new asset is art-accepted yet.
 
-## Current execution — December 9, 08:50 ET
+## Current execution — December 9, 09:14 ET
+
+Both first-pass exports completed and fully returned under unchanged controls. Saber007 returned08:55:33.324ET; Glove004 started09:00:52.408 and returned09:01:26.216ET. Parent read both actual result files and inactive/dead units. No owned PID/thread/cgroup/container/GPU compute remains; retained B/C claims are unchanged.
+
+Parent personally opened ALL40 actual native views and both unchanged original reference sheets. **Art remains NOT YET.** Saber has a visible broader luminous core, but a simple cap, angular waist and pointed panel transitions. Glove cuffs now differ by case, but GAME thumb is angular, HIGH has stepped flank shading and the dark palm has a crease. Containment checks are not contact or art acceptance.
+
+Actual game budgets: Saber1,472triangles/47,844bytes; Glove2,432each, all four9,728triangles/215,484GLBbytes. Four physical material families/zero maps; separate glove files can instantiate16materials, not four resident instances. All eight glove GLBs pass their all2,630Hand+matched-wrist criterion; full3,577 fixture unchanged. Upper glove positions match exactly across cases. Actual binary Saber glass is closed; its known Blender reimport discrepancy is retained.
+
+The approved four-case selector and source tests are checkpointed at c2b81b31; final cuff source/controls at d95e8084. Ten source tests pass. The existing runtime worker now owns ONE actual local005 build under unchanged local limits, with four real cuff files and Saber007. No C/browser GO has been issued. Next: read final actual-byte READY, separately authorize the real paired C005 capture, inspect actual black-background readability and hand/wrist contact, then choose the remaining bounded product correction. Two-pass limit and December9 23:00 physical-return cutoff remain binding. Do not spend fresh critics on visible, already acknowledged defects.
+
+### Earlier source preparation notes — superseded by actual results above
 
 Saber007 source and its unchanged-profile native controller are ready for the first real export. Parent read all controller lines and the43-line READY. Checkpoint, fresh B admission and a separate one-job release are next. There has been no native load this morning.
 

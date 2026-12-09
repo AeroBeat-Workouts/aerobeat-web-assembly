@@ -1,0 +1,670 @@
+{
+  "method": "procedural007 low swept shoulder, thicker physical glass/core, rolled base ribbon",
+  "productPass": "December9 pass1ofMAX2; source changes not art/contact acceptance",
+  "glowEmissionStrength": 3.0,
+  "lengthDeltaFrom005": 0.06,
+  "broadHardwareStartY": 0.1155,
+  "sourceForwardmostHandZ": -0.11545023355933237,
+  "panelLayout": "FRONT upper circular control/dark descending strip and long grip; BACK white shield over lower dark grip; SIDE long dark panel/cyan edge",
+  "gripDimensionsStatus": "source loft from all4 actual FlowGripHand cases/common per-hand seats; actual contact/fit NOT accepted",
+  "parentSeatsHandXY": {
+    "left": [
+      0.042,
+      0.073
+    ],
+    "right": [
+      -0.04,
+      0.0735
+    ]
+  },
+  "sectionRadialAllowanceWorld": 0.00065,
+  "sourceSampledMinimumRadialGapWorld": 0.0007329651036746612,
+  "sourceSampling": "actual authored hilt triangles/all4cases/360degrees/120axialplanes including2mm steps; NOT full-prop or continuous collision/contact",
+  "sourceAnalyticEllipseMinimumRadialGapWorld": 0.0004963870760665255,
+  "hiltSectionsBlender": [
+    [
+      0,
+      0,
+      0.0005,
+      0.0056,
+      0.0056
+    ],
+    [
+      0.002,
+      0,
+      -0.0001,
+      0.0074,
+      0.0075
+    ],
+    [
+      0.007904309430586905,
+      0,
+      -0.001625,
+      0.0085,
+      0.0105
+    ],
+    [
+      0.015454809430586906,
+      0,
+      -0.0015,
+      0.0072,
+      0.01075
+    ],
+    [
+      0.018404309430586907,
+      0,
+      -0.0015,
+      0.00687,
+      0.0105
+    ],
+    [
+      0.025404309430586906,
+      0,
+      -0.00175,
+      0.00765,
+      0.0109
+    ],
+    [
+      0.03540430943058691,
+      0,
+      0.00075,
+      0.00789,
+      0.013
+    ],
+    [
+      0.0454043094305869,
+      0,
+      0.001,
+      0.00758,
+      0.013
+    ],
+    [
+      0.055404309430586905,
+      0,
+      0.0015,
+      0.00744,
+      0.014
+    ],
+    [
+      0.07212280943058691,
+      0,
+      0.001,
+      0.00782,
+      0.0135
+    ],
+    [
+      0.0754043094305869,
+      0,
+      0.001,
+      0.00791,
+      0.0135
+    ],
+    [
+      0.081,
+      0,
+      0.001,
+      0.00836,
+      0.01325
+    ],
+    [
+      0.08540430943058691,
+      0,
+      0.001,
+      0.00872,
+      0.013
+    ],
+    [
+      0.0954043094305869,
+      0,
+      0.001,
+      0.0095,
+      0.012
+    ],
+    [
+      0.1029043094305869,
+      0,
+      0.003,
+      0.0092,
+      0.0125
+    ],
+    [
+      0.1165,
+      0,
+      0,
+      0.0092,
+      0.0086
+    ]
+  ],
+  "guardSectionsBlender": [
+    [
+      0.1155,
+      0,
+      0,
+      0.009,
+      0.0083
+    ],
+    [
+      0.1165,
+      0,
+      0,
+      0.016,
+      0.012
+    ],
+    [
+      0.12,
+      0,
+      0.0002,
+      0.0158,
+      0.0118
+    ],
+    [
+      0.1235,
+      0,
+      0.0003,
+      0.0147,
+      0.0116
+    ],
+    [
+      0.1255,
+      0,
+      0,
+      0.0136,
+      0.0114
+    ],
+    [
+      0.1255,
+      0,
+      0,
+      0.0106,
+      0.0106
+    ],
+    [
+      0.123,
+      0,
+      0,
+      0.0089,
+      0.0089
+    ]
+  ],
+  "gripBandBlenderY": [
+    0.043,
+    0.067
+  ],
+  "integratedPanelBoundary": true,
+  "rawRole": "hidden unchanged silhouette reference ONLY",
+  "rawSource": "/w/reference-saber-001/shape-001/master.ply",
+  "units": "asset units; world=factory scale2 * asset units",
+  "factoryScaleUnchanged": 2,
+  "gripPointBlender": [
+    0,
+    0.055404309430586905,
+    0
+  ],
+  "gripPointGLB": [
+    0,
+    0,
+    -0.055404309430586905
+  ],
+  "assetAxisBlender": "+Y",
+  "assetAxisGLB": "-Z",
+  "referenceLength": 0.2544010857213576,
+  "gripSizing": "varying oval, not a uniform .027world circle; no .034 diameter fit assumption",
+  "materials": [
+    "mat/reference-shell",
+    "mat/reference-grip",
+    "mat/reference-glass",
+    "mat/reference-glow"
+  ],
+  "imageMaps": 0,
+  "DINOv3Credit": "Built with DINOv3",
+  "levels": {
+    "high": {
+      "triangles": 3056,
+      "objects": 12,
+      "parts": [
+        {
+          "name": "HIGH \u2014 one closed hilt with integrated grip boundaries",
+          "triangles": 1364,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 broad swept guard with recessed emitter well",
+          "triangles": 444,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 rounded solid glass blade",
+          "triangles": 236,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 slim closed luminous blade core",
+          "triangles": 12,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 layered hollow emitter collar",
+          "triangles": 192,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 full emitter cyan ring",
+          "triangles": 144,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 upper circular cyan control in FRONT dark strip",
+          "triangles": 60,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 integrated lower cyan ring front",
+          "triangles": 144,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 inset pommel control front",
+          "triangles": 60,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 integrated lower cyan ring back",
+          "triangles": 144,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 inset pommel control back",
+          "triangles": 60,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 broad thin ribbon with BOTH roots at lower base",
+          "triangles": 196,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        }
+      ],
+      "boundsBlender": [
+        [
+          -0.027714354917407036,
+          0.0,
+          -0.013427396304905415
+        ],
+        [
+          0.01600000075995922,
+          0.2544010877609253,
+          0.01549999974668026
+        ]
+      ],
+      "dimensionsGLB": [
+        0.04371435567736626,
+        0.028927396051585674,
+        0.2544010877609253
+      ],
+      "gripBandDiametersXZ": [
+        0.015276206657290459,
+        0.02795999962836504
+      ],
+      "gripBandWorldDiametersXZ": [
+        0.030552413314580917,
+        0.05591999925673008
+      ],
+      "reopenedGLBTriangles": 3056,
+      "reopenedPartsPositionWeldTolerance": 1e-08,
+      "reopenedParts": [
+        {
+          "name": "HIGH \u2014 broad swept guard with recessed emitter well.001",
+          "boundaryEdgesAfterPositionWeld": 0,
+          "nonmanifoldEdgesAfterPositionWeld": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 broad thin ribbon with BOTH roots at lower base.001",
+          "boundaryEdgesAfterPositionWeld": 0,
+          "nonmanifoldEdgesAfterPositionWeld": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 full emitter cyan ring.001",
+          "boundaryEdgesAfterPositionWeld": 0,
+          "nonmanifoldEdgesAfterPositionWeld": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 inset pommel control back.001",
+          "boundaryEdgesAfterPositionWeld": 0,
+          "nonmanifoldEdgesAfterPositionWeld": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 inset pommel control front.001",
+          "boundaryEdgesAfterPositionWeld": 0,
+          "nonmanifoldEdgesAfterPositionWeld": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 integrated lower cyan ring back.001",
+          "boundaryEdgesAfterPositionWeld": 0,
+          "nonmanifoldEdgesAfterPositionWeld": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 integrated lower cyan ring front.001",
+          "boundaryEdgesAfterPositionWeld": 0,
+          "nonmanifoldEdgesAfterPositionWeld": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 layered hollow emitter collar.001",
+          "boundaryEdgesAfterPositionWeld": 0,
+          "nonmanifoldEdgesAfterPositionWeld": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 one closed hilt with integrated grip boundaries.001",
+          "boundaryEdgesAfterPositionWeld": 0,
+          "nonmanifoldEdgesAfterPositionWeld": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 rounded solid glass blade.001",
+          "boundaryEdgesAfterPositionWeld": 20,
+          "nonmanifoldEdgesAfterPositionWeld": 20,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 slim closed luminous blade core.001",
+          "boundaryEdgesAfterPositionWeld": 0,
+          "nonmanifoldEdgesAfterPositionWeld": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 upper circular cyan control in FRONT dark strip.001",
+          "boundaryEdgesAfterPositionWeld": 0,
+          "nonmanifoldEdgesAfterPositionWeld": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        }
+      ]
+    },
+    "low": {
+      "triangles": 1472,
+      "objects": 12,
+      "parts": [
+        {
+          "name": "LOW \u2014 one closed hilt with integrated grip boundaries",
+          "triangles": 756,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 broad swept guard with recessed emitter well",
+          "triangles": 164,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 rounded solid glass blade",
+          "triangles": 76,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 slim closed luminous blade core",
+          "triangles": 12,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 layered hollow emitter collar",
+          "triangles": 64,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 full emitter cyan ring",
+          "triangles": 72,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 upper circular cyan control in FRONT dark strip",
+          "triangles": 28,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 integrated lower cyan ring front",
+          "triangles": 72,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 inset pommel control front",
+          "triangles": 28,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 integrated lower cyan ring back",
+          "triangles": 72,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 inset pommel control back",
+          "triangles": 28,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 broad thin ribbon with BOTH roots at lower base",
+          "triangles": 100,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        }
+      ],
+      "boundsBlender": [
+        [
+          -0.027714760974049568,
+          0.0,
+          -0.013427396304905415
+        ],
+        [
+          0.01600000075995922,
+          0.2544010877609253,
+          0.01549999974668026
+        ]
+      ],
+      "dimensionsGLB": [
+        0.04371476173400879,
+        0.028927396051585674,
+        0.2544010877609253
+      ],
+      "gripBandDiametersXZ": [
+        0.015276206657290459,
+        0.02795999962836504
+      ],
+      "gripBandWorldDiametersXZ": [
+        0.030552413314580917,
+        0.05591999925673008
+      ],
+      "reopenedGLBTriangles": 1472,
+      "reopenedPartsPositionWeldTolerance": 1e-08,
+      "reopenedParts": [
+        {
+          "name": "LOW \u2014 broad swept guard with recessed emitter well.001",
+          "boundaryEdgesAfterPositionWeld": 0,
+          "nonmanifoldEdgesAfterPositionWeld": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 broad thin ribbon with BOTH roots at lower base.001",
+          "boundaryEdgesAfterPositionWeld": 0,
+          "nonmanifoldEdgesAfterPositionWeld": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 full emitter cyan ring.001",
+          "boundaryEdgesAfterPositionWeld": 0,
+          "nonmanifoldEdgesAfterPositionWeld": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 inset pommel control back.001",
+          "boundaryEdgesAfterPositionWeld": 0,
+          "nonmanifoldEdgesAfterPositionWeld": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 inset pommel control front.001",
+          "boundaryEdgesAfterPositionWeld": 0,
+          "nonmanifoldEdgesAfterPositionWeld": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 integrated lower cyan ring back.001",
+          "boundaryEdgesAfterPositionWeld": 0,
+          "nonmanifoldEdgesAfterPositionWeld": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 integrated lower cyan ring front.001",
+          "boundaryEdgesAfterPositionWeld": 0,
+          "nonmanifoldEdgesAfterPositionWeld": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 layered hollow emitter collar.001",
+          "boundaryEdgesAfterPositionWeld": 0,
+          "nonmanifoldEdgesAfterPositionWeld": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 one closed hilt with integrated grip boundaries.001",
+          "boundaryEdgesAfterPositionWeld": 0,
+          "nonmanifoldEdgesAfterPositionWeld": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 rounded solid glass blade.001",
+          "boundaryEdgesAfterPositionWeld": 4,
+          "nonmanifoldEdgesAfterPositionWeld": 4,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 slim closed luminous blade core.001",
+          "boundaryEdgesAfterPositionWeld": 0,
+          "nonmanifoldEdgesAfterPositionWeld": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 upper circular cyan control in FRONT dark strip.001",
+          "boundaryEdgesAfterPositionWeld": 0,
+          "nonmanifoldEdgesAfterPositionWeld": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        }
+      ]
+    }
+  },
+  "budgetMet": true,
+  "topologyValid": true,
+  "reviewStatus": "Actual eight views must be opened; no reference/fit acceptance from counts alone",
+  "renderSource": "Reopened actual exported GLBs, not authoring meshes",
+  "luminousCore": {
+    "profileBlender": [
+      [
+        0.132,
+        0.0032
+      ],
+      [
+        0.252,
+        0.001
+      ]
+    ],
+    "trianglesPerLevel": 12,
+    "material": "mat/reference-glow"
+  }
+}
