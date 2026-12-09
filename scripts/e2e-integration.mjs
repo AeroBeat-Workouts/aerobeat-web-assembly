@@ -301,6 +301,14 @@ function recordXrSessions() {
 function readWidthWorldGeometry() {
   const x = window.__integration, renderer = x.game.graph.renderer, app = renderer.app;
   const calibration = x.game.getBodyCalibrationSnapshot(), rigScale = renderer.xrRigState?.scale;
+  const before = window.__widthPrePlay, presentation = x.game.xrPresentation;
+  const gameplay = x.game.graph.gameplay.getSnapshot(), session = gameplay.session;
+  const sameNativeOwner = Boolean(before && before.app === app && before.rig === x.menu.rig
+    && before.xrSession === app?.xr?.session && before.world === x.registry.current().id);
+  const sameProfile = Boolean(before?.snapshot?.measuredProfile && presentation?.bodyMetricsProfile === before.snapshot.measuredProfile);
+  const playId = presentation?.playCalibrationId ?? null;
+  const playCommitted = Boolean(playId && session?.calibrationId === playId && session?.state === 'playing'
+    && gameplay.safety?.ready === true && gameplay.safety?.freshCalibrationRequired === false && presentation.lostSinceMs === null);
   const root = app?.root?.findByName('aero-gameplay-world'), track = root?.findByName('track-0');
   const vector = v => v ? { x: v.x, y: v.y, z: v.z } : null;
   const matrixScale = node => {
@@ -317,15 +325,22 @@ function readWidthWorldGeometry() {
         primitiveIndexCounts: (mi.mesh?.primitive ?? []).slice(0, 16).map(p => p.count),
         renderedWidthAlongMeshX: half && scale ? 2 * half.x * scale.x : null };
     }));
-  const rootScale = matrixScale(root), units = calibration.measuredProfile?.units ?? null;
-  const metricBoundary = app === x.menu.app && x.menu.xr.active === true && calibration.source === 'xr'
-    && calibration.fresh === true && calibration.tracking === true && ['m', 'metres', 'meters'].includes(units)
-    && Number.isFinite(rigScale) && rigScale > 0 && rootScale && Math.abs(rootScale.x * rigScale - 1) < 0.0001;
+  const rootScale = matrixScale(root), measured = before?.snapshot, units = measured?.measuredProfile?.units ?? null;
+  const metricBoundary = app === x.menu.app && x.menu.xr.active === true && sameNativeOwner && sameProfile && playCommitted
+    && measured?.source === 'xr' && measured.status === 'measured' && measured.calibrationId
+    && measured.fresh === true && measured.tracking === true && ['m', 'metres', 'meters'].includes(units)
+    && Number.isFinite(rigScale) && rigScale > 0 && rootScale && Math.abs(rootScale.x * rigScale - 1) < 0.0001
+    && Number.isFinite(presentation?.calibration?.cellMetres) && Math.abs(presentation.calibration.cellMetres * rigScale - 1) < .0001;
   const trackMeshes = meshes(track), widths = trackMeshes.map(m => m.renderedWidthAlongMeshX).filter(n => Number.isFinite(n) && n > 0);
   return { world: x.registry.current().id, route: x.round5.route, mode: x.state.mode,
     session: x.game.graph.gameplay.getSnapshot().session?.state ?? null,
-    calibration: { source: calibration.source, status: calibration.status, fresh: calibration.fresh, tracking: calibration.tracking, units,
-      observedArmSpan: calibration.measuredProfile?.armSpanM ?? null },
+    calibration: { source: calibration.source, status: calibration.status, fresh: calibration.fresh, tracking: calibration.tracking,
+      calibrationId: calibration.calibrationId, units: calibration.measuredProfile?.units ?? null, observedArmSpan: calibration.measuredProfile?.armSpanM ?? null },
+    beforePlayCalibration: measured ? { source: measured.source, status: measured.status, fresh: measured.fresh, tracking: measured.tracking,
+      calibrationId: measured.calibrationId, units, measuredProfile: measured.measuredProfile, observedArmSpan: measured.measuredProfile?.armSpanM ?? null } : null,
+    playCalibration: { calibrationId: playId, sessionCalibrationId: session?.calibrationId ?? null, sameNativeOwner, sameProfile, committed: playCommitted,
+      bodyMetricsProfile: presentation?.bodyMetricsProfile ?? null, calibration: presentation?.calibration ?? null, rig: renderer.xrRigState ?? null,
+      safety: gameplay.safety ?? null },
     rigScaleWorldUnitsPerMetre: Number.isFinite(rigScale) ? rigScale : null, hostedRootWorldScale: rootScale,
     trackEnabled: track?.enabled === true, trackLocalScale: vector(track?.getLocalScale()), trackMeshes,
     widthMetres: metricBoundary && widths.length ? Math.max(...widths) : null,
@@ -2078,8 +2093,23 @@ async function round5FirstVertical(J) {
         }
         await select('v2-nav-settings'); await select('settings-theme');
         must(`${J.j} native width Themes`, await route('themes'));
-        await select(`theme-row-${theme}`);
-        must(`${J.j} actual width world ${theme}`, await until(page, id => window.__integration.registry.current().id === id
+        // Admin styles expand the three-row catalog; hidden rows are not inputs.
+        await target('theme-down', true);
+        for (let step = 0; ; step++) {
+          const list = await ev(id => {
+            const x = window.__integration, parts = [...x.round5.kit.items].filter(p => p.alive && !p.removing);
+            const ready = p => p && !p.hidden && p.show >= .99 && p.want === 1 && p.target?.live === true && !x.menu.moving;
+            const row = parts.find(p => p.key === `theme-row-${id}`), down = parts.find(p => p.key === 'theme-down');
+            return { visible: Boolean(ready(row) && !row.disabled), count: parts.filter(p => p.key?.startsWith('theme-row-')).length,
+              canDown: Boolean(ready(down) && !down.disabled) };
+          }, theme);
+          if (list.visible) break;
+          must(`${J.j} native theme paging can reach ${theme}`, step < Math.min(list.count, 100) && list.canDown, JSON.stringify(list));
+          await select('theme-down');
+        }
+        await select(`theme-row-${theme}`); // Preview selection does NOT apply a world.
+        if (await ev(id => window.__integration.registry.current().id !== id, theme)) await select('theme-switch');
+        must(`${J.j} actual width world ${theme}`,  await until(page, id => window.__integration.registry.current().id === id
           && !window.__integration.menu.moving, theme, 60000));
         await installNativeObservation();
         await select('v2-nav-home');
@@ -2099,6 +2129,11 @@ async function round5FirstVertical(J) {
           const s = window.__integration.game.getBodyCalibrationSnapshot();
           return s.source === 'xr' && s.status === 'measured' && s.fresh && s.tracking;
         }, null, 30000));
+        await ev(() => {
+          const x = window.__integration;
+          window.__widthPrePlay = { snapshot: x.game.getBodyCalibrationSnapshot(), app: x.menu.app,
+            rig: x.menu.rig, xrSession: x.menu.app.xr.session, world: x.registry.current().id };
+        }); // Passive native identity references, never a product calibration write.
         await select('enter-vr'); must(`${J.j} width calibrated Home`, await route('home'));
         await snapshot(`width-${theme}-home`);
         await select('daily'); await select('preview-mode-boxing'); await select('preview-workout-cta');
@@ -2292,12 +2327,12 @@ async function round5FirstVertical(J) {
           await ev(() => { window.__mixedFeatureModes = []; });
           row.observedModes = [];
           const mixed = await until(page, () => {
-            const x = window.__integration, g = x.game, session = g.graph.gameplay.getSnapshot().session;
+            const x = window.__integration, g = x.game, native = g.graph.gameplay.getSnapshot(), session = native.session;
             const presentation = g.graph.renderer.lastModel?.presentation;
             const mode = presentation === 'flow' ? 'flow' : presentation === 'boxing_collider' ? 'boxing' : null;
             const key = `${g.sessionGeneration}|${g.graph.content.getSnapshot().packageId}|${x.state.run?.map?.id}`;
             const rows = window.__mixedFeatureModes ??= [];
-            if (mode && session?.mode === mode && (rows.at(-1)?.mode !== mode || rows.at(-1)?.key !== key)) rows.push({ key, mode, songMs: session.timelinePositionMs, rulesetId: session.rulesetId });
+            if (mode && native.authoredModePlan?.currentMode === mode && native.selectedVariant?.mode === mode && (rows.at(-1)?.mode !== mode || rows.at(-1)?.key !== key)) rows.push({ key, mode, songMs: session.timelinePositionMs, rulesetId: session.rulesetId });
             return rows.some(a => rows.some(b => b.key === a.key && b.mode !== a.mode && b.songMs > a.songMs));
           }, null, featureProof.timeoutMs);
           row.observedModes = await ev(() => window.__mixedFeatureModes ?? []); row.after = await read();

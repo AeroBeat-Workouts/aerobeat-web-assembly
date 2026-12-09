@@ -700,15 +700,25 @@ test('width geometry measures actual public mesh and world transform, not config
   const component = { enabled: true, entity: node, meshInstances: [{ node, mesh }] };
   node.findComponents = () => [component];
   const root = { findByName: () => node, findComponents: () => [component], getWorldTransform: () => matrix(1 / 2.5) };
-  const app = { root: { findByName: () => root } }, profile = { units: 'm', armSpanM: 1.7 };
+  const app = { root: { findByName: () => root }, xr: { session: {} } }, profile = { units: 'm', armSpanM: 1.7 }, rig = {};
   const renderer = { app, xrRigState: { scale: 2.5 } };
+  const safety = { ready: true, freshCalibrationRequired: false };
+  const presentation = { playCalibrationId: 'native-play', bodyMetricsProfile: profile, calibration: { cellMetres: .4 }, lostSinceMs: null };
+  const before = { snapshot: { source: 'xr', status: 'measured', fresh: true, tracking: true, calibrationId: 'native-before', measuredProfile: profile }, app, rig, xrSession: app.xr.session, world: 'frutiger-aqua' };
   const context = vm.createContext({ window: { __integration: { registry: { current: () => ({ id: 'frutiger-aqua' }) },
-    round5: { route: 'playing' }, state: { mode: 'game' }, menu: { app, xr: { active: true } },
-    game: { graph: { renderer, gameplay: { getSnapshot: () => ({ session: { state: 'playing' } }) } },
-      getBodyCalibrationSnapshot: () => ({ source: 'xr', status: 'measured', fresh: true, tracking: true, measuredProfile: profile }) },
-  }, __xrRec: { calls: ['immersive-vr'], ends: 0 } } });
+    round5: { route: 'playing' }, state: { mode: 'game' }, menu: { app, rig, xr: { active: true } },
+    game: { graph: { renderer, gameplay: { getSnapshot: () => ({ session: { state: 'playing', calibrationId: 'native-play' }, safety }) } }, xrPresentation: presentation,
+      getBodyCalibrationSnapshot: () => ({ source: 'xr', status: 'pending', fresh: false, tracking: false, calibrationId: null, measuredProfile: profile }) },
+  }, __widthPrePlay: before, __xrRec: { calls: ['immersive-vr'], ends: 0 } } });
   const read = () => vm.runInContext(`${code};readWidthWorldGeometry()`, context);
   assert.equal(read().widthMetres, 2.52); assert.equal(read().calibration.observedArmSpan, 1.7);
+  assert.equal(read().calibration.status, 'pending'); assert.equal(read().calibration.fresh, false); assert.equal(read().calibration.tracking, false);
+  assert.equal(read().beforePlayCalibration.status, 'measured'); assert.equal(read().beforePlayCalibration.fresh, true);
+  assert.equal(read().playCalibration.sameProfile, true); assert.equal(read().playCalibration.committed, true);
+  for (const [object, key, value] of [[before.snapshot, 'fresh', false], [before.snapshot, 'tracking', false], [before.snapshot, 'status', 'pending'], [before, 'xrSession', {}], [presentation, 'bodyMetricsProfile', { ...profile }], [presentation, 'playCalibrationId', 'wrong'], [safety, 'ready', false], [safety, 'freshCalibrationRequired', true]]) {
+    const original = object[key]; object[key] = value;
+    assert.equal(read().widthMetres, null, `mismatched ${key} stays unknown`); object[key] = original;
+  }
   assert.equal(read().trackMeshes[0].primitiveIndexCounts[0], 12);
   node.getWorldTransform = () => matrix(.7);
   assert.ok(Math.abs(read().widthMetres - 2.94) < .00001, 'large/native width is observed rather than forced to minimum');
@@ -722,7 +732,8 @@ test('width smoke native sequence visits four worlds and uses real calibration/P
   const code = source.slice(start, source.indexOf('  const runReturningPrelude =', start));
   assert.doesNotMatch(code, /setApiToken|startRun\(|requestSession|seek|nextSong|setSnapshot|setBody|captureBodyMetrics/);
   const selected = [], screenshots = [], calls = [];
-  let world = '', current = 'home', active = true, state = 'playing', saved;
+  let world = 'frutiger-aqua', preview = world, offset = 0, current = 'home', active = true, state = 'playing', saved;
+  const catalog = ['frutiger-aqua', 'winter-holidays', 'winter-style-1', 'winter-style-2', 'new-years', 'ny-style-1', 'ny-style-2', 'frutiger-aero', 'aero-1', 'aero-2', 'aero-3', 'aero-4', 'aero-5'];
   const context = vm.createContext({ J: { j: 'width-vm' }, prefix: 'width', outDir: '/owned', path: { join: (...args) => args.join('/') },
     writeFileSync: (_file, body) => { saved = JSON.parse(body); }, sleep: async () => {}, page: {},
     must: (label, result) => assert.ok(result, label), route: async id => current === id,
@@ -735,8 +746,11 @@ test('width smoke native sequence visits four worlds and uses real calibration/P
     },
     snapshot: async label => screenshots.push(label), readWidthWorldGeometry: () => ({}),
     button: async key => { assert.equal(key, 'b-button'); calls.push('pause'); },
-    ev: async fn => {
+    ev: async (fn, arg) => {
       const text = String(fn);
+      if (text.includes('parts = [...x.round5.kit.items]')) { const index = catalog.indexOf(arg); return { visible: index >= offset && index < offset + 3, count: catalog.length, canDown: offset < catalog.length - 3 }; }
+      if (text.includes('registry.current().id !== id')) return world !== arg;
+      if (text.includes('window.__widthPrePlay =')) { calls.push('native-pre-play-observation'); return; }
       if (text.includes('!window.__integration.state.run')) return true;
       if (text.includes('window.__integration.menu.xr.active')) return active;
       if (text.includes('lastResult')) return true;
@@ -745,8 +759,10 @@ test('width smoke native sequence visits four worlds and uses real calibration/P
     select: async key => {
       selected.push(key);
       if (key === 'v2-utility-mode') active = false;
-      if (key === 'settings-theme') current = 'themes';
-      if (key.startsWith('theme-row-')) world = key.slice(10);
+      if (key === 'settings-theme') { current = 'themes'; offset = 0; preview = world; }
+      if (key === 'theme-down') { assert.ok(offset < catalog.length - 3); offset++; }
+      if (key.startsWith('theme-row-')) { const id = key.slice(10), index = catalog.indexOf(id); assert.ok(index >= offset && index < offset + 3, 'hidden rows cannot be selected'); preview = id; }
+      if (key === 'theme-switch') { assert.equal(active, false); assert.notEqual(preview, world); world = preview; }
       if (key === 'v2-nav-home' || key === 'results-home') current = 'home';
       if (key === 'v2-nav-settings') current = 'settings';
       if (key === 'v2-utility-calibrate') current = 'setup'; // Actual installed failure: input picker, not recalibration.
@@ -760,6 +776,9 @@ test('width smoke native sequence visits four worlds and uses real calibration/P
   });
   await vm.runInContext(`${code};runWidthWorldSmoke()`, context);
   assert.equal(saved.worlds.length, 4); assert.equal(screenshots.length, 8);
+  assert.equal(selected.filter(key => key === 'theme-down').length, 7, 'Aero needs five native increments and NY needs two');
+  assert.equal(selected.filter(key => key === 'theme-switch').length, 3, 'row only previews; current Aqua needs no switch');
+  assert.equal(calls.filter(key => key === 'native-pre-play-observation').length, 4);
   for (const theme of ['frutiger-aqua', 'frutiger-aero', 'winter-holidays', 'new-years']) assert.ok(selected.includes(`theme-row-${theme}`));
   assert.equal(selected.filter(key => key === 'preview-workout-cta').length, 4);
   assert.equal(selected.filter(key => key === 'pause-exit').length, 4);
@@ -829,7 +848,8 @@ test('feature scenario preserves refusal media, checks same-song actual Mixed mo
   assert.match(code, /const admitted = await until/);
   assert.match(code, /row\.activation/);
   assert.match(code, /g\.graph\.renderer\.lastModel\?\.presentation/);
-  assert.match(code, /session\?\.mode === mode/);
+  assert.match(code, /native\.authoredModePlan\?\.currentMode === mode/);
+  assert.match(code, /native\.selectedVariant\?\.mode === mode/);
   assert.match(code, /b\.key === a\.key/);
   assert.match(code, /window\.__featureProofMedia\.stop\(\)/);
   assert.match(code, /finalStillError/);
