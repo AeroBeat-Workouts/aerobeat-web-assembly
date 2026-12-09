@@ -225,9 +225,8 @@ async function freshNextFamily(game, handle = null) {
 }
 
 // Pure validated reads: never publish/select/render while the current song plays.
-async function readLibrarySnapshot(game, generation, graph, preparedCollections) {
-  const collectionsRequest = preparedCollections !== undefined ? Promise.resolve(preparedCollections)
-    : typeof graph.authoring.listCollections === "function" ? graph.authoring.listCollections() : Promise.resolve(null);
+async function readLibrarySnapshot(game, generation, graph) {
+  const collectionsRequest = typeof graph.authoring.listCollections === "function" ? graph.authoring.listCollections() : Promise.resolve(null);
   const [listedPackages, listedCollectionsValue, storage] = await Promise.all([graph.authoring.listPackages(), collectionsRequest, graph.authoring.estimateStorage()]);
   if (!game.isCurrent(generation, graph)) return null;
   const reusableCollectionIds = [];
@@ -250,8 +249,42 @@ async function readLibrarySnapshot(game, generation, graph, preparedCollections)
   return Object.freeze({ packages, listedCollections: listedCollections ?? legacyLibraryCollections(packages), reusableCollectionIds: Object.freeze(reusableCollectionIds), storage: Object.freeze(storage) });
 }
 
+// A known import needs only its real collection membership, not every stored song's charts.
+// getCollection is the SDK's targeted, validated producer read; Play still strictly loads its handle.
+async function readIncomingLibrarySnapshot(game, generation, graph, selection, signal) {
+  const collectionId = boundedString(dataValue(selection, "collectionId"), "");
+  const packageId = boundedString(dataValue(selection, "packageId"), "");
+  if (!collectionId || !packageId) throw new Error("Downloaded difficulty is unavailable");
+  const libraryView = game.libraryView, selectionGeneration = game.librarySelectionGeneration, authoringSnapshot = graph.authoring.getSnapshot?.();
+  const check = () => {
+    signal?.throwIfAborted();
+    if (!game.isCurrent(generation, graph) || game.libraryView !== libraryView || game.librarySelectionGeneration !== selectionGeneration || graph.authoring.getSnapshot?.() !== authoringSnapshot) throw new DOMException("Library selection changed", "AbortError");
+  };
+  check();
+  const collection = await graph.authoring.getCollection(collectionId); check();
+  if (collection?.collectionId !== collectionId || !librarySelectionTarget(productLibraryCollections([collection], collectionId, packageId), collectionId, packageId)) throw new Error("Downloaded difficulty is unavailable");
+  const source = typeof graph.authoring.getCollectionReimportSource === "function" ? await graph.authoring.getCollectionReimportSource(collectionId) : null; check();
+  const decorated = Object.freeze({ ...collection, sourceProvider: source?.sourceProvider ?? "" });
+  const exactSource = boundedString(source?.sourceId, "") !== "" && /^[a-f0-9]{40}$/iu.test(source?.sourceVersionHash ?? "");
+  const reusable = exactSource && (source.sourceProvider === "beatsaver" || source.sourceProvider === "local" || source.sourceId === "local");
+  return Object.freeze({ incoming: true, collection: decorated, reusable });
+}
+
 // Apply only at the existing foreground refresh boundary, after outgoing finalization.
 function applyLibrarySnapshot(game, snapshot, generation, graph, preferences, autoSelect) {
+  if (snapshot.incoming) {
+    if (!game.isCurrent(generation, graph)) return;
+    const incoming = productLibraryCollections([snapshot.collection], "", "")[0];
+    const collections = Object.freeze([...game.libraryView.collections.filter((entry) => entry.collectionId !== incoming.collectionId), incoming].sort((a, b) => a.collectionId.localeCompare(b.collectionId)));
+    const incomingIds = new Set(incoming.difficulties.map((entry) => entry.packageId));
+    // Only real lightweight import metadata is added. Unrelated existing summaries retain identity;
+    // explicit Library refresh still supplies complete storage/hash/asset-count summaries.
+    const packages = productLibraryPackages([...(game.libraryView.packages ?? []).filter((entry) => !incomingIds.has(entry.packageId)), ...incoming.difficulties.map((entry) => Object.freeze({ key: entry.packageKey, packageId: entry.packageId, songName: incoming.songName, difficulty: entry.difficultyId, createdAtMs: snapshot.collection.createdAtMs }))]);
+    const reusableCollectionIds = Object.freeze([...(game.libraryView.reusableCollectionIds ?? []).filter((id) => id !== incoming.collectionId), ...(snapshot.reusable ? [incoming.collectionId] : [])]);
+    game.libraryView = Object.freeze({ ...game.libraryView, packages, collections, songs: publicLibrarySongs(collections), reusableCollectionIds, selectedCollectionId: null, selectedPackageId: null });
+    game.renderPresenters();
+    return;
+  }
   if (!game.isCurrent(generation, graph)) return;
   const { packages, listedCollections, reusableCollectionIds, storage } = snapshot;
   const requestedPackageId = autoSelect ? boundedString(preferences.preferredPackageId, game.desiredLibrarySelection?.packageId ?? game.libraryView.selectedPackageId ?? "") : "";
@@ -3296,7 +3329,7 @@ export class AeroGame extends HTMLElement {
         try {
           if (signal) {
             target = await this.prepareBeatSaverById(map.id, { signal, onProgress: options.onProgress });
-            await wait(this.refreshLibrary(generation, { autoSelect: false }));
+            await wait(this.refreshLibrary(generation, { autoSelect: false, preparedSelection: target, signal }));
             signal.throwIfAborted();
             if (!active()) return;
             await wait(this.requestLibrarySelection(target.collectionId, target.packageId));
@@ -3347,7 +3380,7 @@ export class AeroGame extends HTMLElement {
       const collection = view.collections.find((entry) => entry.collectionId === wantedId) ?? null;
       const packageId = target?.packageId && collection?.difficulties.some((entry) => entry.packageId === target.packageId) ? target.packageId : view.selectedCollectionId === wantedId && view.selectedPackageId ? view.selectedPackageId : collection?.activePackageId;
       if (!wantedId) return false;
-      if (!collection) { if (!target || reselected++ >= 3) return false; await wait(this.refreshLibrary(generation, { autoSelect: false }).catch(() => null)); continue; }
+      if (!collection) { if (!target || reselected++ >= 3) return false; await wait(this.refreshLibrary(generation, { autoSelect: false, preparedSelection: target, signal }).catch(() => null)); continue; }
       if (reselected++ >= 3) throw new Error("hosted_song_not_ready: the song could not be selected");
       await wait(this.requestLibrarySelection(collection.collectionId, packageId).catch(() => null));
     }
@@ -3471,7 +3504,7 @@ export class AeroGame extends HTMLElement {
         target = await this.prepareBeatSaverById(map.id, { signal, onProgress: options.onProgress });
         signal.throwIfAborted();
         if (!active() || !this.isCurrent(generation, graph)) return;
-        await abortablePreparation(this.refreshLibrary(generation, { autoSelect: false }), signal);
+        await abortablePreparation(this.refreshLibrary(generation, { autoSelect: false, preparedSelection: target, signal }), signal);
       }
       signal.throwIfAborted();
       if (!active() || !this.isCurrent(generation, graph)) return;
@@ -3815,13 +3848,9 @@ export class AeroGame extends HTMLElement {
       // Family import writes have finished before this job; capture BEFORE any persisted read.
       prepared.persistenceToken = await persistenceFreshness.capture(); check();
       if (!prepared.persistenceToken) { clear(); return; }
-      const collections = await graph.authoring.listCollections(); check();
-      const collection = collections.find((entry) => entry.collectionId === selection.collectionId);
-      if (!collection?.packages.some((entry) => entry.packageId === selection.packageId)) throw new Error("Prepared song is no longer in the library");
-      const source = typeof graph.authoring.getCollectionReimportSource === "function"
-        ? await graph.authoring.getCollectionReimportSource(collection.collectionId) : collection;
-      check();
-      const canReprocess = ["beatsaver", "local"].includes(source?.sourceProvider);
+      const librarySnapshot = await readIncomingLibrarySnapshot(this, generation, graph, selection, signal); check();
+      const collection = librarySnapshot.collection;
+      const canReprocess = ["beatsaver", "local"].includes(collection.sourceProvider);
       const inputs = [];
       for (const entry of collection.packages) {
         await checkpoint(); check();
@@ -3858,9 +3887,8 @@ export class AeroGame extends HTMLElement {
         catch { signal.throwIfAborted(); } // A failed warm decode uses ordinary foreground loading.
         check();
       }
-      // Reuse the already validated collection list; read the rest once, without applying it.
-      const librarySnapshot = await readLibrarySnapshot(this, generation, graph, collections); check();
-      if (!librarySnapshot || await freshNextFamily(this) !== prepared) throw new DOMException("Song preparation stale", "AbortError");
+      // Keep only this checked incoming collection. Never enumerate unrelated persisted charts.
+      if (await freshNextFamily(this) !== prepared) throw new DOMException("Song preparation stale", "AbortError");
       check(); prepared.librarySnapshot = librarySnapshot;
     } catch (error) { clear(); throw error; }
   }
@@ -5557,6 +5585,9 @@ export class AeroGame extends HTMLElement {
   async refreshLibrary(generation = this.connectedGeneration, preferences = {}) {
     const graph = this.graph; if (!graph) return;
     const autoSelect = dataValue(preferences, "autoSelect") !== false;
+    const signal = dataValue(preferences, "signal");
+    signal?.throwIfAborted();
+    const preparedSelection = dataValue(preferences, "preparedSelection");
     const prepared = await freshNextFamily(this);
     if (!this.isCurrent(generation, graph)) return;
     let snapshot = null;
@@ -5567,7 +5598,10 @@ export class AeroGame extends HTMLElement {
       snapshot = prepared.librarySnapshot;
       prepared.librarySnapshot = null; // Consume only this run's completed, fully checked read.
     }
-    snapshot ??= await readLibrarySnapshot(this, generation, graph);
+    snapshot ??= !autoSelect && Object.hasOwn(preferences, "preparedSelection")
+      ? await readIncomingLibrarySnapshot(this, generation, graph, preparedSelection, signal)
+      : await readLibrarySnapshot(this, generation, graph);
+    signal?.throwIfAborted();
     if (!snapshot) return;
     return applyLibrarySnapshot(this, snapshot, generation, graph, preferences, autoSelect);
   }

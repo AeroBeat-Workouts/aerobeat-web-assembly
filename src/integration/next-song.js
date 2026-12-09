@@ -37,7 +37,7 @@ export function songPreparationWait(promise, signal) {
  * Preparation never selects content; cached results are consumed only on advance.
  * @template Run, Map, Selection
  * @param {(map: Map, via: 'daily'|'playlist', options: SongPreparationOptions, run: Run) => Promise<Selection>} prepare
- * @param {(selection: Selection) => Promise<unknown>} [consume]
+ * @param {(selection: Selection, options: {signal: AbortSignal}) => Promise<unknown>} [consume]
  */
 export function createNextSongPreparation(prepare, consume) {
   /** @typedef {{run: Run, map: Map, controller: AbortController, background: boolean, promise: Promise<{value: Selection}|{error: unknown}>, lastProgress?: SongProgress, listeners: Set<(progress: SongProgress) => void>, taking?: Promise<Selection>}} Slot */
@@ -105,7 +105,7 @@ export function createNextSongPreparation(prepare, consume) {
         }
         if ('error' in result) throw result.error;
         if (current.background && consume) {
-          await songPreparationWait(Promise.resolve().then(() => { own(current); return consume(result.value); }), current.controller.signal);
+          await songPreparationWait(Promise.resolve().then(() => { own(current); return consume(result.value, { signal: current.controller.signal }); }), current.controller.signal);
           own(current);
         }
         return result.value;

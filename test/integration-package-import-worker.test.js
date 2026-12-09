@@ -264,17 +264,18 @@ test("a corrupted second AEROPKG1 export is rejected before persistence publishe
   assert.equal(store.batches.length, 0);
 });
 
-test("client posts rendered audio for transfer, refreshes only after commit and always terminates", async () => {
+test("client posts rendered audio for transfer, refreshes only its real committed selection and always terminates", async () => {
   const { bundle, song } = fixture();
+  const controller = new AbortController();
   const events = [];
   const store = capturingStore(events);
   const worker = fakeWorker(store, events);
   const game = { async refreshLibrary(...args) {
     assert.equal(store.batches.length, 1);
-    assert.deepEqual(args, [undefined, { autoSelect: false }]);
+    assert.deepEqual(args, [undefined, { autoSelect: false, preparedSelection: { collectionId: store.batches[0].collection.collectionId, packageId: store.batches[0].collection.packages[0].packageId }, signal: controller.signal }]);
     events.push("refresh");
   } };
-  const selection = await importConvertedSong(game, bundle, song, source, { workerFactory: (...args) => {
+  const selection = await importConvertedSong(game, bundle, song, source, { signal: controller.signal, workerFactory: (...args) => {
     assert.deepEqual(args, [], "worker factory takes no arguments");
     return worker;
   } });
@@ -285,6 +286,25 @@ test("client posts rendered audio for transfer, refreshes only after commit and 
   assert.equal(events.filter((e) => e === "refresh").length, 1);
   assert.ok(events.indexOf("refresh") > events.indexOf("commit"));
   assert.equal(worker.terminateCount, 1);
+});
+
+test("client cancellation releases a pending targeted publication after commit and terminates its worker", async () => {
+  const { bundle, song } = fixture(), controller = new AbortController();
+  const store = capturingStore(), worker = fakeWorker(store);
+  let entered, release;
+  const publishing = new Promise((resolve) => { entered = resolve; });
+  const pending = new Promise((resolve) => { release = resolve; });
+  const operation = importConvertedSong({ async refreshLibrary(_generation, preferences) {
+    assert.equal(store.batches.length, 1);
+    assert.equal(preferences.signal, controller.signal);
+    entered();
+    await pending;
+  } }, bundle, song, source, { signal: controller.signal, workerFactory: () => worker });
+  await publishing;
+  controller.abort(new DOMException("Workout cancelled", "AbortError"));
+  await assert.rejects(operation, { name: "AbortError", message: "Workout cancelled" });
+  assert.equal(worker.terminateCount, 1);
+  release();
 });
 
 test("client preserves export validation errors, terminates and does not refresh", async () => {

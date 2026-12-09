@@ -1,6 +1,7 @@
 // @ts-check
+import { songPreparationWait } from "./next-song.js";
 /** Run one generated package import, returning only its library selection to the host.
- * @param {{refreshLibrary: (generation: undefined, options: {autoSelect: boolean}) => Promise<unknown>}} game
+ * @param {{refreshLibrary: (generation: undefined, options: {autoSelect: boolean, preparedSelection?: {collectionId: string, packageId: string}, signal?: AbortSignal}) => Promise<unknown>}} game
  * @param {Parameters<typeof import("@aerobeat/web-content-authoring").exportConvertedPackages>[0]["bundle"]} bundle
  * @param {Uint8Array} song Verified, rendered audio owned by this import; transferred, not copied back.
  * @param {import("./api-content.js").ExportedSource} source
@@ -26,7 +27,7 @@ export async function importConvertedSong(game, bundle, song, source, options = 
     options.signal?.throwIfAborted();
     // During play even an unselected refresh clears the library's visible selection.
     // Defer it until the prepared song is consumed by the normal advance.
-    if (!options.deferRefresh) await game.refreshLibrary(undefined, { autoSelect: false });
+    if (!options.deferRefresh) await songPreparationWait(game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: selection, signal: options.signal }), options.signal);
     options.signal?.throwIfAborted();
     return selection;
   } finally { options.signal?.removeEventListener("abort", cancel); worker.terminate(); }

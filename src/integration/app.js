@@ -110,8 +110,8 @@ const nextSong = createNextSongPreparation(async (map, via, options, run) => {
   options.signal.throwIfAborted();
   if (!selection) throw new Error("The server could not prepare this song");
   return selection;
-}, async (selection) => {
-  if (selection) await game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: selection });
+}, async (selection, { signal }) => {
+  if (selection) await game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: selection, signal });
 });
 /** GET /v1/inbox, POST /v1/inbox/:id/read (signed in; null = no inbox shown). */
 const inbox = createInbox({ request: (path, o) => auth.api.request(path, o), signedIn: () => auth.signedIn });

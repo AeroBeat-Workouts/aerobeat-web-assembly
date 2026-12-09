@@ -100,7 +100,7 @@ export function libraryImporter(game) {
     const store = createIndexedDbPersistenceAdapter();
     try {
       const selection = await persistPackages(/** @type {CollectionStore} */ (/** @type {unknown} */ (store)), packages, source);
-      await game.refreshLibrary(undefined, { autoSelect: false });
+      await game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: selection });
       return selection;
     } finally { store.destroy(); }
   };

@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { collectionBatch } from "../src/integration/library-import.js";
 import { backgroundSongTask, createNextSongPreparation, songPreparationWait } from "../src/integration/next-song.js";
 import { createRunRecipe, applyRunAuthoredSelection } from '../src/integration/run-recipe.js';
-import { createSongPreparation } from '../src/integration/song-preparation.js';
+import { createSongPreparation, preparationFailureDetails } from '../src/integration/song-preparation.js';
 import { defaultWorkoutModifiers } from '../src/workout-modifiers.js';
 import { createGuestAthleteRatingStore, emptyAthleteRatingState, planAdaptiveSong } from "../src/athlete-adaptive.js";
 import { storedKneeAnalysis } from "../src/import-knee-analysis.js";
@@ -24,6 +24,21 @@ test('cold foreground is an owned abortable slot; clear rejects without waiting 
   await assert.rejects(pending, { name: 'AbortError' });
   assert.equal(signal.aborted, true);
   late.resolve('stale'); await tick(); assert.equal(consumes, 0);
+});
+
+test('background metadata consume receives the live preparation signal and cancellation reason', { timeout: 1000 }, async () => {
+  const entered = deferred(), pending = deferred(), controller = new AbortController(), reason = new Error('cancel metadata read');
+  const run = {}, map = {}, selection = {}, signals = [];
+  const next = createNextSongPreparation(async () => selection, async (value, options) => {
+    assert.equal(value, selection); signals.push(options.signal); entered.resolve(); await pending.promise;
+  });
+  next.start(run, map, 'daily');
+  const taking = next.take(run, map, 'daily', { signal: controller.signal });
+  await entered.promise; assert.equal(signals[0].aborted, false);
+  controller.abort(reason);
+  await assert.rejects(taking, error => error === reason);
+  assert.equal(signals[0].aborted, true); assert.equal(signals[0].reason, reason);
+  pending.resolve(); await tick();
 });
 
 test('external whole-operation abort reaches foreground signal/checkpoint with exact reason, no retry', { timeout: 1000 }, async () => {
@@ -208,13 +223,14 @@ function producedHostRun({ xr = false, hostedAdvance = true, active = true, purp
   const host = async (host, selection, options) => { hostCalls.push({ host, selection, options }); entered.resolve(); await hosting.promise; };
   const menu = { xr: { active: xr && active }, app: {}, context: { camera: {} }, rig: {}, hidden: false, setHidden(value) { this.hidden = value; } };
   const game = { hostedAdvance, graph: { gameplay: { getSnapshot: () => snapshot } }, playInHosted: host, playInHostedVr: host,
-    getWorkoutModifiersSnapshot: () => ({ ...defaultWorkoutModifiers, locked: false }),
+    setAthleteDifficulty() {}, getWorkoutModifiersSnapshot: () => ({ ...defaultWorkoutModifiers, locked: false }),
     cancelBodyCalibration: async () => calibrationGate, setAuthoredTransitionSelection: async value => { authored.push(value); return value; },
     endHostedPlay: async reason => { endCalls.push(reason); await cleanup.promise; },
     addEventListener: (name, callback) => { listeners[name] = callback; } };
   const api = vm.runInNewContext(`let starting = false; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler};
     ({startRun, playDownloaded, playSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay, update: prepareNextSong});`, {
-    createRunRecipe, applyRunAuthoredSelection, createSongPreparation, DOMException,
+    createRunRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
+    vertical: { difficulty: 'auto' }, isThemePickerTier: () => false, readPlaylistThemeToggle: () => true, pickerStorage: () => null,
     calibrationUi: { busy: false, complete: true }, calibrationProfile: { inputMode: () => xr ? 'vr' : 'webcam' },
     state, game, Date, content: { playlistOfTheDay: playlist, sources: { playlistOfTheDay: 'api-daily' } }, menu,
     previewChoices: () => choices, gameplayMode: () => 'flow', getGameSetupSnapshot: () => ({ kneeStrikesEnabled: choices.knees }), setGameSetupSnapshot: setup => setups.push(setup),
@@ -235,7 +251,7 @@ function producedHostRun({ xr = false, hostedAdvance = true, active = true, purp
 test('actual playlist and downloaded producers freeze choices before calibration await and share one native-start signal', { timeout: 2000 }, async (t) => {
   for (const downloaded of [false, true]) {
     const calibration = deferred(), choices = { mode: 'mixed', lane: '360', knees: false };
-    const f = producedHostRun({ downloaded, choices, calibrationGate: calibration.promise });
+    const f = producedHostRun({ downloaded, choices, xr: true, calibrationGate: calibration.promise });
     t.after(() => f.state.run?.preparation?.operation.cancel());
     assert.equal(f.state.run, null, 'producer is still waiting for real calibration ownership release');
     Object.assign(choices, { mode: 'flow', lane: 'off', knees: true });
@@ -494,7 +510,7 @@ test("host wiring only starts next preparation during actual playing and clears 
   assert.match(back, /nextSong\.clear\(\)/);
   assert.match(back, /run\?\.preparation\?\.operation\.cancel\(\)/);
   assert.match(app, /selection = await nextSong\.take\(run, map, via, options\)/);
-  assert.match(app, /game\.refreshLibrary\(undefined, \{ autoSelect: false, preparedSelection: selection \}\)/);
+  assert.match(app, /game\.refreshLibrary\(undefined, \{ autoSelect: false, preparedSelection: selection, signal \}\)/);
 });
 
 // Execute the actual game methods without the HTMLElement/browser bootstrap. The SDK's own
@@ -524,7 +540,7 @@ function familyConsumer(audio = null, preparedSong = null, sourceProvider = "bea
     async capture() { freshnessEvents.push("capture"); const value = Object.freeze({}); persistenceTokens.set(value, persistenceIdentity); return value; },
     async isCurrent(value) { freshnessEvents.push("current"); return persistenceTokens.get(value) === persistenceIdentity; }
   };
-  const reads = { packages: 0, collections: 0, storage: 0, sources: [] };
+  const reads = { packages: 0, collections: 0, storage: 0, targeted: [], sources: [] };
   const selection = Object.freeze({ collectionId: "next", packageId: entries[0].packageId });
   const family = {
     clear() { token = null; events.push("clear"); },
@@ -551,6 +567,7 @@ function familyConsumer(audio = null, preparedSong = null, sourceProvider = "bea
       getSnapshot: () => authoringSnapshot,
       async listPackages() { reads.packages += 1; return Object.freeze([...stored.values()].map((value) => Object.freeze({ key: value.handle.key, packageId: value.handle.packageId }))); },
       async listCollections() { reads.collections += 1; return Object.freeze([Object.freeze({ collectionId: "current", packages: Object.freeze([]) }), Object.freeze({ collectionId: "next", packages: Object.freeze(entries) })]); },
+      async getCollection(id) { reads.targeted.push(id); return id === 'next' ? Object.freeze({ collectionId: 'next', songName: 'Incoming song', packages: Object.freeze(entries) }) : null; },
       async estimateStorage() { reads.storage += 1; return Object.freeze({ usageBytes: 10, quotaBytes: 100 }); },
       async getCollectionReimportSource(id) { reads.sources.push(id); return Object.freeze({ collectionId: id, sourceId: id, sourceProvider: id === "next" ? sourceProvider : "beatsaver", sourceVersionHash: "a".repeat(40) }); },
       async loadPackage(handle) { events.push(["load", handle.packageId]); const loaded = stored.get(handle.packageId); if (!loaded) throw new Error("deleted"); return loaded; },
@@ -574,7 +591,7 @@ function familyConsumer(audio = null, preparedSong = null, sourceProvider = "bea
     desiredGameSetup: { guardSpacing: 1, sameHandPunchMinGapMs: 0, uppercutOppositeLane: false, anyOppositeLane: false },
     libraryView: { selectedCollectionId: "next", collections: [{ collectionId: "current", difficulties: [] }, { collectionId: "next", sourceProvider, difficulties: entries }] },
     athleteRatingStore: createGuestAthleteRatingStore(null),
-    assertConnected() {}, isCurrent: (generation, current) => generation === game.connectedGeneration && current === graph, isLifecycleIntentOwner: (owner) => owner.graph === graph,
+    assertConnected() {}, isCurrent: (generation, current) => generation === game.connectedGeneration && current === game.graph, isLifecycleIntentOwner: (owner) => owner.graph === graph,
     getSnapshot: () => snapshot, contentLoadOptions: () => ({}),
     ...(audio ? { selectedScoringClockMinimum: () => 240 } : { async loadSelectedAudio() { events.push("audio"); } }), synchronizeConverterProvenance() { events.push("provenance"); },
     configureGameplayFromContent() { events.push("configure"); }, syncContentPlayback() {}, publish() {}, renderPresenters() { renders += 1; }
@@ -768,6 +785,56 @@ test('real SDK collection summaries omit provenance: persisted API identity prev
   } finally { authoring.destroy(); store.destroy(); }
 });
 
+test('actual Root incoming refresh and selection through real SDK never list unrelated persisted packages or collections', async () => {
+  const sdk = await import(process.env.AEROBEAT_AUTHORING_TEST_MODULE ?? '@aerobeat/web-content-authoring');
+  const store = sdk.createMemoryPersistenceAdapter();
+  const bundle = JSON.parse(readFileSync(new URL('../design/integration-research/b2b-shadowboxr.json', import.meta.url), 'utf8'));
+  const song = new Uint8Array(128);
+  song.set([0x4f, 0x67, 0x67, 0x53]); song.set(new TextEncoder().encode('vorbis'), 30);
+  const hash = createHash('sha256').update(song).digest('hex');
+  bundle.audioManifest.verify = { kind: 'sha256', sha256: hash }; bundle.audioContentHash = `sha256:${hash}`;
+  const batch = await collectionBatch(await sdk.exportConvertedPackages({ bundle, song }), { sourceProvider: 'beatsaver', sourceId: '32ca9', songName: 'Targeted SDK regression' }, { schemaVersion: store.schemaVersion });
+  await store.putCollection(batch);
+  const reads = [];
+  const authoring = sdk.createAeroWebContentAuthoringService({ persistence: { ...store,
+    async list() { assert.fail('targeted SDK read must not list all packages'); },
+    async listCollections() { assert.fail('targeted SDK read must not list all collections'); }
+  } });
+  try {
+    const incoming = batch.collection.packages[0];
+    const selection = Object.freeze({ collectionId: batch.collection.collectionId, packageId: incoming.packageId });
+    const f = familyConsumer(null, batch.packages[0].package.song), loaded = [];
+    // Reuse the actual Root methods and controlled content/render ports above. Authoring,
+    // collection membership, selected-package validation and persistence are the real SDK.
+    f.graph.authoring = { ...authoring,
+      async getCollection(id) { reads.push(id); return authoring.getCollection(id); },
+      async loadPackage(handle) { const result = await authoring.loadPackage(structuredClone(handle)); loaded.push(result); return result; }
+    };
+    const before = f.game.libraryView;
+    await f.game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: selection });
+    assert.notEqual(f.game.libraryView, before);
+    assert.equal(f.game.libraryView.selectedPackageId, null, 'metadata handoff must not auto-select');
+    const collectionView = f.game.libraryView.collections.find(row => row.collectionId === selection.collectionId);
+    assert.equal(collectionView.songName, batch.collection.songName);
+    const target = collectionView.difficulties.find(row => row.packageId === selection.packageId);
+    assert.equal(target.packageKey, incoming.packageKey);
+    assert.equal(loaded.length, 0, 'incoming metadata read does not load playable packages');
+    await f.game.selectLibraryPackage({ collectionId: selection.collectionId, ...target }, 1, f.owner);
+    assert.equal(loaded.length, 1, 'normal Root selection strictly loads only the actual incoming package');
+    assert.equal(loaded[0].handle.packageId, selection.packageId);
+    assert.equal(loaded[0].handle.key, incoming.packageKey);
+    assert.ok(f.events.some(event => event[0] === 'normal-load' && event[1] === selection.packageId), 'selection crosses the normal content-loading port with the actual incoming package');
+    const collection = await f.graph.authoring.getCollection(selection.collectionId);
+    assert.equal(collection.collectionId, selection.collectionId);
+    assert.deepEqual(collection.packages.map(row => row.packageId), batch.collection.packages.map(row => row.packageId));
+    assert.ok(Object.isFrozen(collection));
+    assert.ok(reads.length >= 2);
+    assert.ok(reads.every(id => id === selection.collectionId), 'only incoming collection records were requested');
+    assert.equal(await f.graph.authoring.getCollection('missing'), null);
+    assert.equal(reads.at(-1), 'missing');
+  } finally { authoring.destroy(); store.destroy(); }
+});
+
 test("actual authoring persistence and audio producers cover all late-rated siblings and strict deleted selection", async () => {
   // These are the real source/dependency factories and real validated stored records, not a
   // second freshness implementation. WebAudio/content-family rendering remain controlled ports;
@@ -891,36 +958,43 @@ test("deleted persisted selection and cancelled family never consume a staged au
   }
 });
 
-test("actual warm reads the complete library once without applying it, and advance consumes that checked snapshot once", async () => {
+test("actual Workout warm, metadata consume and selection never read the complete library", async () => {
   const f = familyConsumer();
-  f.game.libraryView = Object.freeze({ ...f.game.libraryView, selectedCollectionId: "current", selectedPackageId: "current" });
+  for (const method of ['listPackages', 'listCollections']) f.graph.authoring[method] = async () => { throw new Error(`Workout must not call ${method}`); };
+  const retained = Object.freeze({ collectionId: 'retained', songName: 'Retained song', difficulties: Object.freeze([{ packageId: 'retained-package', packageKey: 'retained-key', difficultyId: 'Easy' }]) });
+  f.game.libraryView = Object.freeze({ ...f.game.libraryView, collections: Object.freeze([retained]), packages: Object.freeze([{ key: 'retained-key', packageId: 'retained-package' }]), reusableCollectionIds: Object.freeze(['retained']), usedBytes: 77, quotaBytes: 100, selectedCollectionId: 'retained', selectedPackageId: 'retained-package' });
   const before = f.game.libraryView, content = f.graph.content.getSnapshot();
   const rating = f.game.athleteRatingStore.load();
   await f.warm();
-  assert.equal(f.game.libraryView, before, "current selected library/UI identity stays unchanged during N");
+  assert.equal(f.game.libraryView, before, 'warming cannot publish incoming metadata during N');
   assert.equal(f.graph.content.getSnapshot(), content);
   assert.deepEqual(f.game.athleteRatingStore.load(), rating);
   assert.equal(f.renders(), 0);
-  assert.deepEqual(f.reads, { packages: 1, collections: 1, storage: 1, sources: ["next", "current", "next"] });
+  assert.deepEqual(f.reads, { packages: 0, collections: 0, storage: 0, targeted: ['next'], sources: ['next'] });
+  assert.deepEqual(f.events.filter(event => event[0] === 'load').map(event => event[1]), f.entries.map(entry => entry.packageId), 'only the incoming family is loaded');
   f.events.length = 0;
   await f.game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: f.selection });
-  assert.deepEqual(f.reads, { packages: 1, collections: 1, storage: 1, sources: ["next", "current", "next"] }, "advance must not re-list or re-copy the library/provenance");
+  assert.deepEqual(f.reads, { packages: 0, collections: 0, storage: 0, targeted: ['next'], sources: ['next'] }, 'consume reuses checked incoming metadata');
   assert.notEqual(f.game.libraryView, before);
+  assert.equal(f.game.libraryView.collections.find(row => row.collectionId === 'retained'), retained);
+  assert.equal(f.game.libraryView.collections.find(row => row.collectionId === 'next').difficulties.length, 5);
+  assert.ok(f.game.libraryView.packages.some(row => row.packageId === 'retained-package'));
+  assert.equal(f.game.libraryView.usedBytes, 77, 'incoming refresh does not invent a new all-library storage estimate');
   assert.equal(f.game.libraryView.selectedCollectionId, null);
   assert.equal(f.game.libraryView.selectedPackageId, null);
-  assert.equal(f.game.libraryView.collections.length, 1, "unchanged projection still filters empty collections");
-  assert.equal(f.game.libraryView.packages.length, 5);
-  assert.equal(f.game.libraryView.usedBytes, 10);
-  assert.deepEqual(Array.from(f.game.libraryView.reusableCollectionIds), ["current", "next"]);
   assert.ok(Object.isFrozen(f.game.libraryView));
   assert.equal(f.renders(), 1);
-  assert.deepEqual(f.events, [], "applying metadata does not select/start/decode/adapt");
+  assert.deepEqual(f.events, [], 'applying metadata does not select/start/decode/adapt');
   assert.equal(f.graph.content.getSnapshot(), content);
+  await f.game.selectLibraryPackage({ collectionId: 'next', ...f.entries[0] }, 1, f.owner);
+  assert.ok(f.events.some(event => event[0] === 'activate'));
   await f.game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: f.selection });
-  assert.equal(f.reads.packages, 2, "a consumed read cannot be replayed");
+  assert.equal(f.reads.packages, 0);
+  assert.equal(f.reads.collections, 0);
+  assert.deepEqual(f.reads.targeted, ['next', 'next'], 'a consumed metadata read is not replayed or replaced by a scan');
 });
 
-test("actual refresh falls back for absent, aborted, changed or foreign prepared snapshots", async () => {
+test("actual incoming refresh falls back to a targeted read for absent, aborted, changed or foreign preparation", async () => {
   for (const invalidate of [
     (f, abort) => abort.abort(),
     (f) => { f.game.libraryView = { ...f.game.libraryView }; },
@@ -933,15 +1007,16 @@ test("actual refresh falls back for absent, aborted, changed or foreign prepared
     const f = familyConsumer(), abort = new AbortController(); await f.warm(abort);
     const selection = invalidate(f, abort) ?? f.selection;
     await f.game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: selection });
-    assert.equal(f.reads.packages, 2);
-    assert.equal(f.reads.collections, 2);
-    assert.equal(f.reads.storage, 2);
-    assert.deepEqual(f.reads.sources, ["next", "current", "next", "current", "next"]);
+    assert.equal(f.reads.packages, 0);
+    assert.equal(f.reads.collections, 0);
+    assert.equal(f.reads.storage, 0);
+    assert.deepEqual(f.reads.targeted, ['next', 'next']);
+    assert.deepEqual(f.reads.sources, ['next', 'next']);
     assert.equal(f.game.libraryView.selectedPackageId, null);
   }
   const f = familyConsumer();
   await f.game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: f.selection });
-  assert.equal(f.reads.packages, 1, "no preparation uses the unchanged normal read");
+  assert.deepEqual(f.reads, { packages: 0, collections: 0, storage: 0, targeted: ['next'], sources: ['next'] }, 'cold incoming refresh reads only the selected family');
 });
 
 test("actual refresh stops after deferred freshness when its graph is destroyed or replaced", async () => {
@@ -976,8 +1051,67 @@ test("actual no-family connection refresh stops after immediate detach or reconn
     f.game.connectedGeneration += 1;
     f.game.graph = reconnect ? { authoring: {} } : null;
     await work;
-    assert.deepEqual(f.reads, { packages: 0, collections: 0, storage: 0, sources: [] });
+    assert.deepEqual(f.reads, { packages: 0, collections: 0, storage: 0, targeted: [], sources: [] });
     assert.equal(f.renders(), 0);
+  }
+});
+
+test('explicit Library refresh retains full reads and propagates corrupted library failures', async () => {
+  const f = familyConsumer();
+  await f.game.refreshLibrary(undefined, { autoSelect: false });
+  assert.equal(f.reads.packages, 1); assert.equal(f.reads.collections, 1); assert.equal(f.reads.storage, 1);
+  assert.deepEqual(f.reads.targeted, []);
+  for (const method of ['listPackages', 'listCollections']) {
+    const broken = familyConsumer(), before = broken.game.libraryView, corruption = new Error(`corrupt ${method}`);
+    broken.graph.authoring[method] = async () => { throw corruption; };
+    await assert.rejects(broken.game.refreshLibrary(undefined, { autoSelect: false }), error => error === corruption);
+    assert.equal(broken.game.libraryView, before); assert.equal(broken.renders(), 0);
+  }
+});
+
+test('cold incoming refresh propagates selected collection corruption without fallback', async () => {
+  const f = familyConsumer(), before = f.game.libraryView, corruption = new Error('selected collection hash mismatch');
+  f.graph.authoring.getCollection = async () => { throw corruption; };
+  await assert.rejects(f.game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: f.selection }), error => error === corruption);
+  assert.equal(f.game.libraryView, before); assert.equal(f.renders(), 0);
+  assert.equal(f.reads.packages, 0); assert.equal(f.reads.collections, 0);
+});
+
+test('cold incoming refresh rejects missing, unknown and wrong collection/package pairs without a scan', async () => {
+  for (const selection of [null, {}, { collectionId: 'unknown', packageId: 'next-Easy' }, { collectionId: 'next', packageId: 'foreign' }]) {
+    const f = familyConsumer(), before = f.game.libraryView;
+    for (const method of ['listPackages', 'listCollections']) f.graph.authoring[method] = async () => { assert.fail(`invalid incoming pair must not call ${method}`); };
+    await assert.rejects(f.game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: selection }));
+    assert.equal(f.game.libraryView, before);
+    assert.equal(f.renders(), 0);
+  }
+  const wrong = familyConsumer(), before = wrong.game.libraryView;
+  wrong.graph.authoring.getCollection = async () => ({ collectionId: 'foreign', packages: wrong.entries });
+  await assert.rejects(wrong.game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: wrong.selection }));
+  assert.equal(wrong.game.libraryView, before);
+});
+
+for (const boundary of ['collection', 'source']) test(`cold incoming ${boundary} read cannot publish after cancellation, selection, library or connection replacement`, async () => {
+  for (const invalidate of [
+    (f, controller) => controller.abort(),
+    f => { f.game.librarySelectionGeneration++; },
+    f => { f.game.libraryView = Object.freeze({ ...f.game.libraryView }); },
+    f => { f.game.connectedGeneration++; },
+    f => { f.game.graph = null; },
+    f => f.mutateAuthoring()
+  ]) {
+    const f = familyConsumer(), entered = deferred(), pending = deferred(), controller = new AbortController();
+    const method = boundary === 'collection' ? 'getCollection' : 'getCollectionReimportSource', original = f.graph.authoring[method];
+    f.graph.authoring[method] = async (...args) => { const value = await original(...args); entered.resolve(); await pending.promise; return value; };
+    const work = f.game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: f.selection, signal: controller.signal });
+    // Stale operations may reject or return without publishing; attach before invalidation.
+    const outcome = work.then(() => null, error => error);
+    await entered.promise; invalidate(f, controller);
+    const before = f.game.libraryView, renders = f.renders();
+    pending.resolve(); await outcome;
+    assert.equal(f.game.libraryView, before);
+    assert.equal(f.renders(), renders);
+    assert.equal(f.reads.packages, 0); assert.equal(f.reads.collections, 0);
   }
 });
 
@@ -995,23 +1129,26 @@ test("ordinary refresh keeps foreground auto-selection and captures autoSelect b
   assert.equal(other.game.libraryView.selectedPackageId, null);
 });
 
-test("failed or mutating during-N reads are never applied and use ordinary foreground refresh", async () => {
+test("failed or mutating during-N reads never publish and retain a targeted foreground retry", async () => {
   const f = familyConsumer(), before = f.game.libraryView;
-  const listPackages = f.graph.authoring.listPackages;
-  f.graph.authoring.listPackages = async () => { throw new Error("read unavailable"); };
+  const getCollection = f.graph.authoring.getCollection;
+  f.graph.authoring.getCollection = async () => { throw new Error('read unavailable'); };
   await assert.rejects(f.warm(), /read unavailable/);
   assert.equal(f.game.libraryView, before);
   assert.equal(f.renders(), 0);
-  f.graph.authoring.listPackages = listPackages;
+  f.graph.authoring.getCollection = getCollection;
   await f.game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: f.selection });
-  assert.equal(f.reads.packages, 1);
+  assert.equal(f.reads.packages, 0);
+  assert.deepEqual(f.reads.targeted, ['next']);
   const other = familyConsumer(), source = other.graph.authoring.getCollectionReimportSource;
   other.graph.authoring.getCollectionReimportSource = async (id) => { other.mutateAuthoring(); return source(id); };
-  await assert.rejects(other.warm(), { name: "AbortError" });
+  await assert.rejects(other.warm(), { name: 'AbortError' });
   assert.equal(other.renders(), 0);
   other.graph.authoring.getCollectionReimportSource = source;
   await other.game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: other.selection });
-  assert.equal(other.reads.packages, 1, 'changed selected provenance aborts before the bulk snapshot read');
+  assert.equal(other.reads.packages, 0);
+  assert.equal(other.reads.collections, 0);
+  assert.deepEqual(other.reads.targeted, ['next', 'next']);
 });
 
 test("actual selection falls back for changed settings/stale tokens and still rejects deleted persisted packages", async () => {
