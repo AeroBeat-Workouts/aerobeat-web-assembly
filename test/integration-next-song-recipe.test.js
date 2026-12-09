@@ -91,7 +91,7 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
   }
  });
 
- for(const lane of ['90','360']) for(const mode of ['flow','boxing','mixed']) test(`actual ${mode}/${lane} Preview reaches exact selected-v1 content request`, async()=> {
+ for(const lane of ['off','90','360']) for(const mode of ['flow','boxing','mixed']) test(`actual ${mode}/${lane}/knees-On Preview reaches exact selected-v1 content request`, async()=> {
   const h=previewHost({lane,mode});
   assert.equal(h.view.playDisabled,false); assert.equal(h.view.playLocked,false);
   h.play();
@@ -103,6 +103,14 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
   assert.equal(h.state.run.hostedStarted,false);
   assert.match(h.state.run.preparation.operation.signal.reason.message,/selected service unavailable/);
  });
+
+test('requested knees cannot silently turn into an ordinary guest workout when selected generation requires sign-in',async()=>{
+  const recipe=createRunRecipe({mode:'flow',lane:'off',knees:true});
+  const api=createApiClient({signedIn:()=>false,getToken:()=>null,fetch:async()=>assert.fail('sign-in required before service request')});
+  await assert.rejects(prepareApiSong(api,{provider:'beatsaver',mapId:'unit-song'},{recipe:selectedApiRecipe(recipe),
+    importPackages:async()=>assert.fail('no ordinary import'),acquireBeatSaverAudio:async()=>assert.fail('no ordinary audio')},()=>assert.fail('no silent fallback')),/Sign in to generate/);
+  assert.equal(recipe.musicalVariants.knees,true,'never silently rewrite the requested recipe');
+});
 
 // Execute the actual app-owned preparation composition with SDK/API boundaries
 // stubbed. This proves the call chain, not a real download or installed workout.
@@ -128,7 +136,7 @@ test('actual app API miss never converts locally, in foreground or prefetch for 
     await assert.rejects(f.next.take(run,map,'daily'),/server could not prepare/);
     assert.equal(f.requests[0].map.provider,'beatsaver');
     assert.equal(f.requests[0].map.mapId,map.id);
-    assert.equal(f.requests[0].options.recipe,undefined);
+    assert.equal(f.requests[0].options.recipe,knees ? run.recipe : undefined);
     assert.equal(f.warm.length,0,'server miss cannot start native generation');
     assert.equal(f.consumed.length,0,'failed preparation cannot publish a pretend selection');
     assert.equal(run.recipe,recipe);assert.equal(recipe.musicalVariants.knees,knees);
@@ -142,7 +150,7 @@ test('actual app server prefetch publishes only its exact prepared pair without 
     const f=appPreparation(selection);
     f.next.start(run,map,'daily'); await f.entered;
     assert.equal(await f.next.take(run,map,'playlist'),selection);
-    assert.equal(f.requests[0].options.recipe,undefined);
+    assert.equal(f.requests[0].options.recipe,knees ? run.recipe : undefined);
     assert.equal(f.warm.length,0);
     assert.equal(f.consumed.length,1);
     assert.equal(f.consumed[0][1].autoSelect,false);

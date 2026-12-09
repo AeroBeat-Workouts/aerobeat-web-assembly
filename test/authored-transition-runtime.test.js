@@ -77,6 +77,34 @@ for (const lane of ['90','360']) test(`actual host ${lane} binding drives closed
   if(lane==='90') assert.deepEqual(states.map(state=>state.heading),[90,0]);
 });
 
+for(const version of [2,3,4]) test(`actual schema${version} knee package reaches production native compositor without enabling a heading carrier`,async t=>{
+  const data=await makeFixture(false,version===4?3:version);
+  let bytes=data.exported.bytes;
+  if(version===4){
+    const bundle=structuredClone(data.bundle), annotations=bundle.musicalVariants;
+    annotations.schemaVersion=4; annotations.plannerVersion='4.0.0';
+    delete annotations.policy.cueLeadMs;
+    annotations.plans=[{variant:'lane-turns',initialState:{clockPosition:12,headingDegrees:0},transitions:[]}];
+    annotations.stanceActions=[];
+    const [exported]=await exportConvertedPackages({bundle,song:data.audio});
+    bytes=exported.bytes;
+  }
+  const content=await load(bytes,data.packageId);
+  t.after(()=>content.destroy());
+  const source=await readFile(new URL('../src/index.js',import.meta.url),'utf8');
+  const start=source.indexOf('\n  async composeSelectedKneeContent('),end=source.indexOf('\n  }\n',start);
+  const compose=Function('composeKneeTimedActions','transformMusicalKneeCues','activeWorkoutHand',`return ({${source.slice(start,end+5).trim()}}).composeSelectedKneeContent`)(composeKneeTimedActions,transformMusicalKneeCues,()=>null);
+  const base=content.getSnapshot(), annotations=content.getMusicalVariants(),before=JSON.stringify(annotations);
+  const host={graph:{content},desiredGameSetup:{kneeStrikesEnabled:true}};
+  const result=await compose.call(host,base);
+  assert.equal(result.resolvedEvents.filter(event=>event.type?.startsWith('knee_drop_')).length,3);
+  assert.equal(content.getSnapshot().resolvedEvents,base.resolvedEvents,'native source remains immutable');
+  assert.equal(JSON.stringify(annotations),before);
+  const recipe=createRunRecipe({mode:'flow',lane:'off',knees:true});
+  assert.equal(await applyRunAuthoredSelection({async setAuthoredTransitionSelection(value){assert.equal(value,null);return null;}},recipe,{packageId:data.packageId}),null);
+  assert.equal(await compose.call(host,base,{kneeStrikesEnabled:false}),base);
+});
+
 // Actual host prepared-package handoff with real binary content and SDK family.
 // No fabricated native readiness or installed/renderer acceptance is asserted.
 test('Mixed host binds the imported package before genuine content/SDK family preparation', async t => {

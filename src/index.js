@@ -312,10 +312,11 @@ export class AeroGame extends HTMLElement {
     const variant = base.selectedVariant, annotations = this.graph.content.getMusicalVariants();
     const supportsKnee = (variant?.mode === "boxing" && ["boxing_collider_v1", "boxing_collider_vr_v1"].includes(variant.rulesetId))
       || (variant?.mode === "flow" && variant.rulesetId === "flow_colliders_v1");
-    if (!setup.kneeStrikesEnabled || !supportsKnee || ![2, 3, 4].includes(annotations?.schemaVersion) || !annotations.kneePlans) return base;
+    if (!setup.kneeStrikesEnabled || !supportsKnee) return base;
+    if (![2, 3, 4].includes(annotations?.schemaVersion) || !Array.isArray(annotations.kneePlans)) throw new Error("Requested knee strikes require a prepared musical knee plan");
     const hand = activeWorkoutHand(variant.modifierIds), hands = hand === null ? ["left", "right"] : [hand];
     const plan = annotations.kneePlans.find((entry) => entry.hands.length === hands.length && entry.hands.every((side, index) => side === hands[index]));
-    if (!plan) return base;
+    if (!plan) throw new Error("Requested knee strikes have no prepared plan for the selected hands");
     const own = base.resolvedEvents.filter((event) => event.variantId === variant.variantId && event.chartId === variant.chartId);
     const ordinary = own.length === base.resolvedEvents.length ? base : { ...base, resolvedEvents: own };
     const composed = await composeKneeTimedActions(ordinary, transformMusicalKneeCues(plan.cues, variant.modifierIds));

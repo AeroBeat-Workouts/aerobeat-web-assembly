@@ -244,6 +244,33 @@ function kneeRoot(t, { unsafe = false, oneHanded = null } = {}) {
   return { ...h, annotations };
 }
 
+test('requested native knees never silently fall back when annotations or selected-hand plan are missing', async t => {
+  for (const missing of ['annotations','version','plans','hands']) {
+    const h=kneeRoot(t), base=h.graph.content.getSnapshot();
+    if(missing==='annotations') h.graph.content.getMusicalVariants=()=>null;
+    if(missing==='version') h.annotations.schemaVersion=1;
+    if(missing==='plans') delete h.annotations.kneePlans;
+    if(missing==='hands') h.annotations.kneePlans=h.annotations.kneePlans.filter(plan=>plan.hands.length===1);
+    await assert.rejects(h.host.composeSelectedKneeContent(base),/Requested knee strikes.*plan/);
+    assert.equal(await h.host.composeSelectedKneeContent(base,{...h.host.desiredGameSetup,kneeStrikesEnabled:false}),base);
+  }
+});
+
+for(const schemaVersion of [2,3,4]) test(`native knee compositor uses schema${schemaVersion} canonical plans and preserves genuine empty-safe result`,async t=>{
+  const h=kneeRoot(t),base=h.graph.content.getSnapshot();
+  h.annotations.schemaVersion=schemaVersion;
+  const composed=await h.host.composeSelectedKneeContent(base);
+  assert.equal(composed.resolvedEvents.filter(event=>event.type==='knee_drop_left').length,3);
+  const before=JSON.stringify(h.annotations);
+  for(const event of composed.resolvedEvents) {
+    assert.ok(event.kneeHandSequence===undefined,'native binding must wait for real input calibration');
+    assert.ok(event.centerTimestampMs>0);
+  }
+  assert.equal(JSON.stringify(h.annotations),before);
+  for(const plan of h.annotations.kneePlans) plan.cues=[];
+  assert.equal(await h.host.composeSelectedKneeContent(base),base,'zero safe musical drops never creates a percentage-based knee');
+});
+
 function installStart(host, graph) {
   const noop = () => {};
   Object.assign(host, { hostedVr: true, lifecycle: 'connected', connectedGeneration: 1, sessionActionGeneration: 0, sessionActionIntentOrdinal: 0,

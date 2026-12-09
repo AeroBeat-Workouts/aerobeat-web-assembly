@@ -23,13 +23,15 @@ function variants(recipe) {
   return value;
 }
 
-/** Baseline Flow/Boxing + lanes Off stays on the ordinary guest path, for either
- * native knee toggle. Only Mixed or authored lanes requests the API extension.
+/** Knee content is a genuine selected package feature, not just a native toggle.
+ * Only ordinary Flow/Boxing + lanes Off + knees Off may omit the API selector.
+ * Service sign-in and paid admission remain authoritative; never drop a requested
+ * knee profile to make an ordinary package appear playable.
  * @param {RunRecipe} recipe @returns {RunRecipe|undefined}
  */
 export function selectedApiRecipe(recipe) {
   const value = variants(recipe);
-  return value.mode === 'mixed' || value.lane !== 'off' ? recipe : undefined;
+  return value.mode === 'mixed' || value.lane !== 'off' || value.knees ? recipe : undefined;
 }
 
 /** Map the same run recipe to its genuine prepared package, never a provider id.
@@ -38,7 +40,8 @@ export function selectedApiRecipe(recipe) {
  */
 export function authoredSelectionForRun(recipe, prepared) {
   const value = variants(recipe);
-  if (selectedApiRecipe(recipe) === undefined) return null;
+  // Knee-only packages use canonical composition, never a fake heading carrier.
+  if (value.mode !== 'mixed' && value.lane === 'off') return null;
   const packageId = prepared?.packageId;
   if (typeof packageId !== 'string' || !packageId.trim() || packageId.length > 512) throw new Error('Selected workout requires a prepared packageId');
   return Object.freeze({ packageId, mode: value.mode === 'mixed' ? 'mixed' : null,
