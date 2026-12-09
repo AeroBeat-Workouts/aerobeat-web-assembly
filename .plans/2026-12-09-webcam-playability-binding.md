@@ -1,6 +1,6 @@
 # Webcam playability binding: bounded investigation
 
-Status: December9 15:05 Derrick approved optionA for Webcam Flow played charts only. Producer implementation in normal content branch `review/mixed-engine-cues` (content Bead `aerobeat-web-content-mwg`), plus narrow Root native input binding. Earlier conversion/runtime diagnosis below is historical. Parent owns final pin/build/one browser check. No generic calibrated clamp or cell relocation.
+Status: SOURCE READY for approved Webcam Flow optionA. Normal producer pin `196a0dc` and narrow Root native input binding are implemented and source-tested. Content Bead `aerobeat-web-content-mwg` is source-complete. Parent owns final normal intake, combined index commit, build and one genuine browser check. Earlier conversion/runtime diagnosis below is historical. No generic calibrated clamp or cell relocation.
 
 ## Approved implementation scope
 
@@ -11,7 +11,19 @@ Status: December9 15:05 Derrick approved optionA for Webcam Flow played charts o
 - Root changes ONLY initial composition around1067 and native selection around2147. `src/index.js` stays UNSTAGED for Parent's combined review/commit. No menu/camera policy, knee frame or haptics source is edited.
 - Root native binding regression4/4 PASS. Existing six XR Start cases now explicitly expect `{inputKind:'xr'}` so a prior camera composition cannot leak into a new VR run. Imports/JSDoc PASS. Separate pre-existing Preview harness failures from missing `paidWorkoutAccess` are outside this slice and left for their owner.
 
-Next: collect producer code/tests/commit, review the real native compilation, push only owned non-index tests/plan, and hand Parent the exact producer pin and remaining genuine Webcam Flow isolated-cell3 boundary. No browser allocation here.
+Root focused initial/frozen-input regression command passes10/10. Root non-index tests/plan were pushed as `a5b703db`; the full54-case run has48pass and6 unrelated Preview harness failures (`paidWorkoutAccess` missing).
+
+## Source READY — December9 15:43 ET
+
+Normal content producer final pin: `196a0dcf691d676dd995228afbb901d5cf3ccb70`, pushed clean on `review/mixed-engine-cues`. Product `931649e` adds the canonical transform; final `196a0dc` also freezes physical input while paused, with guards before and after async compilation. New idle starts can select a different input. Content Bead `aerobeat-web-content-mwg` is closed as source-complete; this Root Bead remains open for Parent's combined acceptance.
+
+Actual producer changes: `src/runtime-modifiers.js`, `src/package-content.js`, `src/content-runtime.js`; focused public-authoring/runtime regression, README and ordinary test-script registration. No new raw schema or modifier selector. Existing package/source bytes, authoritative Root pins, models and server defaults are untouched. Turn exemptions use exact retained emitted trace-beat matching with multiplicity and existing cooperative serialization. No event-ID guessing or blanket simultaneous-pair exception.
+
+SDK checks PASS: full `npm run check` and `npm run test:unit` on initial product; focused near-hand plus existing content/sibling checks and npm check after the paused-run correction. Parent worker independently reran final `node scripts/validate-camera-flow-nearhand.js` and diff/status verification: PASS, clean/upstream synchronized. Ordinary package dry run passed using a workspace cache; no browser, local-built, native Root intake or installed claim.
+
+Native API: `selectVariant(id,{modifierIds?,inputKind?:'camera'|'xr'})`, same selection for `swapFutureVariant`; direct `composeRuntimeVariant` accepts fourth `{inputKind?}` argument. Omission retains frozen runtime context through Mixed/mode/sibling/adaptive selection, and package load clears it. Applicable transformed variants expose `provenance.playedInputKind:'camera'`, with context-bound scoring/cache identity. Boxing/XR and no-correction outputs keep existing identities.
+
+Next owner: Parent normal intake/pin of `196a0dc`, combined `src/index.js` review/commit (our two input-binding hunks stay unstaged), normal build and ONE genuine browser check of an isolated non-turn left/cell3 Flow note: webcam plays right at unchanged cell/time/direction; XR remains authored left. Assert chosen-wrist HIT and wrong-wrist MISS, and retain explicit One-handed precedence. No additional browser allocation or proof chain in this lane.
 Owner: ordinary worker 2e87262a-30bf-4dbf-aac4-6dbc847bde7c, reporting to Lead467.
 Parent plan: `.plans/2026-12-08-daily-quest-p0.md`.
 Bead: aerobeat-web-assembly-fz8cg.11.
