@@ -35,3 +35,8 @@ Owner: Task Lead session-81394790-6fbe-47f5-96ee-ccb07274e792. Kit items go to L
 - Mock: toggles an AR state — menus hide the theme and show a passthrough placeholder; gameplay shows a faded circular theme island.
 - The real renderer API is C19's; Integration wires it in-game later. Mock only.
 - Also in the in-game Pause menu when in VR (Derrick 15:36): same rules (Pro-locked, only when `immersive-ar` is supported).
+
+## Also queued (Lead 92, 19:33): adopt the shared Home screen
+- After the current batch republishes: adopt `@aerobeat/web-ui/screens` `createHomeScreen({kit,menu},{model,actions})` (kit aa471a37+; contract `aerobeat-web-ui/src/screens/menu/contracts.js`).
+- Add the public screens import to the normal build; translate fixtures/state into the model and named callbacks; keep or remove the handle on route changes; delete the migrated local Home drawing. Bars stay host-owned.
+- Report to Lead 92 any Home-body change landed after its working-tree extraction (Settings-list bottom chevrons). Parity is checked against the post-critic-round-2 gallery.
