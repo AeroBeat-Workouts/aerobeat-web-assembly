@@ -314,7 +314,7 @@ function previewModifierHarness(tier = "paid") {
   const paidWorkoutAccess = integrationFunction("paidWorkoutAccess", { state });
   const requirePaidWorkout = integrationFunction("requirePaidWorkout", { paidWorkoutAccess, say: value => notices.push(value) });
   const select = integrationFunction("selectPreviewModifier", {
-    vertical, state, game, previewModifiers: integrationFunction("previewModifiers",{vertical,game,getGameSetupSnapshot:()=>({obstaclesEnabled:true})}), requirePaidWorkout, refreshRound5: () => repaints.push({ ...vertical }),
+    vertical, state, game, previewModifiers: integrationFunction("previewModifiers",{vertical,game,paidWorkoutAccess,getGameSetupSnapshot:()=>({obstaclesEnabled:true})}), requirePaidWorkout, refreshRound5: () => repaints.push({ ...vertical }),
     message: error => error.message
   });
   return { ...h, vertical, state, requests, notices, repaints, select };
