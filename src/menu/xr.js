@@ -62,15 +62,17 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
   let renderedSession = null;
   let restoreResolution = () => {};
   let startupFrames = 0;
-  /** @type {XRFrame | null} */
-  let lastStartupFrame = null;
+  // A native update must be followed by its render; XRFrame object identity may be reused.
+  let startupFramePending = false;
   /** @param {Error} [error] */
   const settleEntry = (error) => { const current = entry; entry = null; current?.release(); if (error) current?.reject(error); else current?.resolve(); };
-  const clearStartup = () => { restoreResolution(); restoreResolution = () => {}; startupSession = null; renderedSession = null; startupFrames = 0; lastStartupFrame = null; };
-  const onDeviceLost = () => { renderedSession = null; startupFrames = 0; lastStartupFrame = null; };
+  const clearStartup = () => { restoreResolution(); restoreResolution = () => {}; startupSession = null; renderedSession = null; startupFrames = 0; startupFramePending = false; };
+  const onDeviceLost = () => { renderedSession = null; startupFrames = 0; startupFramePending = false; };
   // Two genuine native updates and their real render separate heavy content from XR startup.
   const onPostRender = () => {
-    if (device.contextLost || !presenting || !startupSession || xr.session !== startupSession || renderedSession !== startupSession) return;
+    if (device.contextLost || !presenting || !startupSession || xr.session !== startupSession || renderedSession !== startupSession || !startupFramePending) return;
+    startupFramePending = false;
+    startupFrames++;
     restoreResolution(); restoreResolution = () => {};
     if (startupFrames < 2) return;
     clearStartup(); nativeEntry = null; settleEntry();
@@ -147,8 +149,8 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
   const lp = new pc.Vec3(), lq = new pc.Quat();
   /** @param {XRFrame} frame */
   const onXrUpdate = (frame) => {
-    if (!device.contextLost && presenting && frame.session === startupSession && xr.views.list.length > 0 && frame !== lastStartupFrame) {
-      renderedSession = frame.session; lastStartupFrame = frame; startupFrames++;
+    if (!device.contextLost && presenting && frame.session === startupSession && xr.views.list.length > 0) {
+      renderedSession = frame.session; startupFramePending = true;
     }
     const space = /** @type {{_referenceSpace?: XRReferenceSpace}} */ (/** @type {unknown} */ (xr))._referenceSpace;
     if (!space) return;

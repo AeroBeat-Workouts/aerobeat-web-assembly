@@ -224,7 +224,7 @@ test("context loss invalidates startup view; restoration still needs a fresh nat
   assert.equal(f.device.hasEvent("devicelost"), false, "owned device listener removed on host disposal");
 });
 
-test("trusted entry holds content synchronously until two distinct native updates plus real render", async () => {
+test("trusted entry holds content until two rendered native updates, including a reused XRFrame object", async () => {
   const gate = createXrContentWorkGate(); let releases = 0;
   const f = fakeXr(() => { f.log.push("hold"); const release = gate.hold(); return () => { releases++; release(); }; }, () => { f.log.push("available-prewarm"); });
   const entering = f.api.enter(); let contentRan = false;
@@ -235,10 +235,10 @@ test("trusted entry holds content synchronously until two distinct native update
   const first = { session: f.session };
   f.xr.fire("update", first); f.app.fire("postrender");
   await Promise.resolve(); assert.equal(contentRan, false); assert.equal(releases, 0);
-  f.xr.fire("update", first); f.app.fire("postrender");
-  await Promise.resolve(); assert.equal(contentRan, false, "duplicate frame is not a second native update");
-  f.xr.fire("update", { session: f.session });
-  await Promise.resolve(); assert.equal(contentRan, false, "second view alone is not its render");
+  f.app.fire("postrender"); f.app.fire("postrender");
+  await Promise.resolve(); assert.equal(contentRan, false, "renders without a new native update cannot count twice");
+  f.xr.fire("update", first);
+  await Promise.resolve(); assert.equal(contentRan, false, "a reused frame's second native update still needs its render");
   f.app.fire("postrender");
   await Promise.all([entering, content]); assert.equal(contentRan, true); assert.equal(releases, 1);
   f.api.destroy(); assert.equal(releases, 1, "settled hold is not released twice");
