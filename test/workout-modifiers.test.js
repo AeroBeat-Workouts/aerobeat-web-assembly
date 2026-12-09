@@ -314,32 +314,25 @@ function previewModifierHarness(tier = "paid") {
   const paidWorkoutAccess = integrationFunction("paidWorkoutAccess", { state });
   const requirePaidWorkout = integrationFunction("requirePaidWorkout", { paidWorkoutAccess, say: value => notices.push(value) });
   const select = integrationFunction("selectPreviewModifier", {
-    vertical, state, game, requirePaidWorkout, refreshRound5: () => repaints.push({ ...vertical }),
+    vertical, state, game, previewModifiers: integrationFunction("previewModifiers",{vertical,game,getGameSetupSnapshot:()=>({obstaclesEnabled:true})}), requirePaidWorkout, refreshRound5: () => repaints.push({ ...vertical }),
     message: error => error.message
   });
   return { ...h, vertical, state, requests, notices, repaints, select };
 }
 
-for (const tier of ["paid", "admin"]) test(`production Preview ${tier} callback forwards exact native speeds and Mirror while retaining other choices`, async () => {
-  const { host, select, requests, vertical, rates, selections } = previewModifierHarness(tier);
+for (const tier of ["paid", "admin"]) test(`production Preview ${tier} retains exact speed/Mirror choices without native preparation`, async () => {
+  const { host, select, requests, vertical } = previewModifierHarness(tier);
   await host.setWorkoutModifiers({ noBombs: true });
+  const before=host.getWorkoutModifiersSnapshot();
   for (const speed of [.75, 1, 1.25]) {
-    const mirrorBefore = host.getWorkoutModifiersSnapshot().mirror;
-    await select("speed", speed);
-    assert.deepEqual(host.getWorkoutModifiersSnapshot(), { ...defaultWorkoutModifiers, noBombs: true, speed, mirror: mirrorBefore, locked: false });
-    assert.equal(requests.at(-1).speed, speed);
-    assert.equal(typeof requests.at(-1).speed, "number");
-    assert.equal("locked" in requests.at(-1), false, "readonly native lock is not passed as a choice");
-    assert.equal(rates.at(-1), speed);
-    await select("mirror", true);
-    assert.deepEqual(host.getWorkoutModifiersSnapshot(), { ...defaultWorkoutModifiers, noBombs: true, speed, mirror: true, locked: false });
-    assert.deepEqual(selections.at(-1).options.modifierIds, ["authored_custom", ...workoutModifierIds(normalizeWorkoutModifiers({ noBombs: true, speed, mirror: true }))].sort());
-    assert.equal(vertical.error, "");
-    assert.equal(vertical.busy, false);
+    await select("speed", speed);await select("mirror",true);
+    assert.deepEqual(vertical.previewModifiers,{...defaultWorkoutModifiers,noBombs:true,speed,mirror:true});
+    assert.equal("locked" in vertical.previewModifiers,false);
+    assert.equal(vertical.busy,false);assert.equal(vertical.error,"");
+    assert.deepEqual(host.getWorkoutModifiersSnapshot(),before);
   }
-  await select("mirror", false);
-  assert.equal(host.getWorkoutModifiersSnapshot().mirror, false);
-  assert.equal(requests.length, 7, "each accepted callback makes exactly one native request");
+  await select("mirror",false);assert.equal(vertical.previewModifiers.mirror,false);
+  assert.equal(requests.length,0,'Workout, not Preview, will apply these choices');
 });
 
 for (const tier of [null, "free"]) test(`production Preview ${tier ?? "guest"} rejects paid choices but permits native 1x and Mirror off`, async () => {
@@ -358,42 +351,32 @@ for (const tier of [null, "free"]) test(`production Preview ${tier ?? "guest"} r
   state.athleteTier = tier;
   await select("speed", 1); await select("mirror", false);
   assert.deepEqual(host.getWorkoutModifiersSnapshot(), before);
-  assert.deepEqual(requests.slice(-2).map(value => [value.speed, value.mirror]), [[1, true], [1, false]]);
+  assert.equal(requests.length,0);
   assert.equal(notices.length, 3, "1x is not incorrectly treated as a truthy paid speed");
 });
 
-test("production Preview surfaces native lock and Mirror/hand incompatibility without changing accepted state", async () => {
+test("Preview never changes active native state; native Workout validation still rejects Mirror/hand incompatibility", async () => {
   const { host, select, vertical, setState, selections, rates, hands } = previewModifierHarness();
   await host.setWorkoutModifiers({ oneHanded: "left", speed: .75 });
   const before = host.getWorkoutModifiersSnapshot(), counts = [selections.length, rates.length, hands.length];
-  await select("mirror", true);
-  assert.match(vertical.error, /Mirror and one-handed/);
-  assert.deepEqual(host.getWorkoutModifiersSnapshot(), before);
-  assert.deepEqual([selections.length, rates.length, hands.length], counts);
-  setState("playing");
-  const locked = host.getWorkoutModifiersSnapshot();
-  await select("speed", 1.25);
-  assert.match(vertical.error, /locked/);
-  assert.deepEqual(host.getWorkoutModifiersSnapshot(), locked);
-  assert.deepEqual([selections.length, rates.length, hands.length], counts);
-  assert.equal(vertical.busy, false);
+  await select("mirror",true);assert.equal(vertical.busy,false);
+  await assert.rejects(host.setWorkoutModifiers(vertical.previewModifiers),/Mirror and one-handed/);
+  assert.deepEqual(host.getWorkoutModifiersSnapshot(),before);
+  setState("playing");const locked=host.getWorkoutModifiersSnapshot();
+  await select("speed",1.25);
+  await assert.rejects(host.setWorkoutModifiers(vertical.previewModifiers),/locked/);
+  assert.deepEqual(host.getWorkoutModifiersSnapshot(),locked);
+  assert.deepEqual([selections.length,rates.length,hands.length],counts);
 });
 
-test("production Preview pending native modifier request suppresses duplicate callbacks", async () => {
+test("production Preview keeps accepting latest choices while native lifecycle work is pending", async () => {
   const { host, select, requests, vertical, repaints } = previewModifierHarness();
-  let release;
-  host.lifecycleIntentTail = new Promise(resolve => { release = resolve; });
-  const pending = select("speed", .75);
-  assert.equal(vertical.busy, true);
-  assert.equal(requests.length, 1);
-  await select("speed", .75); await select("mirror", true);
-  assert.equal(requests.length, 1, "neither duplicate nor competing choice starts while native request is pending");
-  assert.deepEqual(host.getWorkoutModifiersSnapshot(), { ...defaultWorkoutModifiers, locked: false });
-  release(); await pending;
-  assert.deepEqual(host.getWorkoutModifiersSnapshot(), { ...defaultWorkoutModifiers, speed: .75, locked: false });
-  assert.equal(vertical.busy, false);
-  assert.equal(vertical.error, "");
-  assert.deepEqual(repaints.map(value => value.busy), [true, false]);
+  let release;host.lifecycleIntentTail=new Promise(resolve=>{release=resolve;});
+  await select("speed",.75);await select("speed",1.25);await select("mirror",true);
+  assert.equal(vertical.busy,false);assert.equal(requests.length,0);
+  assert.equal(vertical.previewModifiers.speed,1.25);assert.equal(vertical.previewModifiers.mirror,true);
+  assert.deepEqual(host.getWorkoutModifiersSnapshot(),{...defaultWorkoutModifiers,locked:false});
+  assert.ok(repaints.every(value=>value.busy===false));release();
 });
 
 test("production API rejects Mirror plus either hand without choices, chart, input or rate mutation", async () => {

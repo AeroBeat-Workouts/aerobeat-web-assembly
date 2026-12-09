@@ -867,17 +867,17 @@ function primaryView() {
     error: vertical.error || getSearchController().snapshot.error,
     handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier) };
   if (vertical.route === "preview") {
-    const choices = previewChoices(), modifiers = game.getWorkoutModifiersSnapshot();
+    const choices = previewChoices(), modifiers = previewModifiers();
     const needsVr = choices.lane !== "off" && !menu.xr.active;
     return { ...shared, ...choices, modifiers, difficulty: vertical.difficulty, xr: Boolean(menu.xr.active),
       handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
-      obstaclesOff: !getGameSetupSnapshot().obstaclesEnabled || modifiers.noObstacles,
+      obstaclesOff: modifiers.noObstacles ?? !getGameSetupSnapshot().obstaclesEnabled,
       playlist: playlistView(vertical.playlist), page: vertical.page, playDisabled: needsVr || modifiers.locked,
       playLocked: (choices.mode !== "flow" || choices.lane !== "off" || choices.knees === true) && !paidWorkoutAccess(),
       error: vertical.error || (needsVr ? "Lane changes require VR. Enter VR or choose lanes Off." : ""),
       useTheme: isThemePickerTier(state.athleteTier) ? readPlaylistThemeToggle(pickerStorage(), vertical.playlist?.id) !== false : Boolean(vertical.playlist?.themeId), progress: vertical.progress };
   }
-  if (vertical.route === "options") return { ...shared, difficulty: vertical.difficulty, obstaclesOff: !getGameSetupSnapshot().obstaclesEnabled, oneHanded: false, seated: false };
+  if (vertical.route === "options") return { ...shared, difficulty: vertical.difficulty, obstaclesOff: previewModifiers().noObstacles ?? !getGameSetupSnapshot().obstaclesEnabled, oneHanded: Boolean(previewModifiers().oneHanded), seated: Boolean(previewModifiers().seated) };
   return shared;
 }
 function getSearchController() {
@@ -925,9 +925,12 @@ function previewChoices() {
   const setup = getGameSetupSnapshot();
   // Clear stale On after sign-out/downgrade at the actual native preference owner,
   // not just in the row drawing. Entitled explicit choices survive Preview/runs.
-  if (!paidWorkoutAccess() && setup.kneeStrikesEnabled === true) setGameSetupSnapshot({ ...setup, kneeStrikesEnabled: false });
+  if (!paidWorkoutAccess()) {
+    vertical.previewKnees = false;
+    if (setup.kneeStrikesEnabled === true) setGameSetupSnapshot({ ...setup, kneeStrikesEnabled: false });
+  }
   return { mode: vertical.previewMode ?? gameplayMode(), lane: vertical.previewLane ?? "off",
-    knees: paidWorkoutAccess() && setup.kneeStrikesEnabled === true };
+    knees: paidWorkoutAccess() && (vertical.previewKnees ?? setup.kneeStrikesEnabled) === true };
 }
 // Existing selected-v1 contract; the run captures it before any await, then
 // carries it through pick/poll/package/audio and package-bound native selection.
@@ -939,26 +942,25 @@ function requirePaidWorkout() {
   if (paidWorkoutAccess()) return true;
   say("Boxing and gameplay modifiers are part of AeroBeat Premium."); return false;
 }
+function previewModifiers() {
+  const current = game.getWorkoutModifiersSnapshot();
+  return { ...current, noObstacles: Boolean(current.noObstacles) || getGameSetupSnapshot().obstaclesEnabled === false, ...vertical.previewModifiers };
+}
 // Music is free; only the requested workout features require a paid account.
 function admitWorkout(choices) {
-  const modifiers = game.getWorkoutModifiersSnapshot();
+  const modifiers = previewModifiers();
   if (modifiers.locked) { say("Finish or exit the current workout before starting another."); return false; }
   // Lane charts use native XR equipment and renderer pivots. A retained Preview
   // choice after XR exit must not start a webcam/flat directional workout.
   if (choices.lane !== "off" && !menu.xr.active) { say("Lane changes require VR. Enter VR or choose lanes Off."); return false; }
-  const modified = modifiers.seated || modifiers.oneHanded || modifiers.speed !== 1 || modifiers.mirror || modifiers.noObstacles || modifiers.noBombs || getGameSetupSnapshot().obstaclesEnabled === false;
+  const modified = modifiers.seated || modifiers.oneHanded || modifiers.speed !== 1 || modifiers.mirror || modifiers.noObstacles || modifiers.noBombs;
   return (choices.mode === "flow" && choices.lane === "off" && choices.knees !== true && !modified) || requirePaidWorkout();
 }
 async function selectMode(mode) {
   if (vertical.busy || state.mode !== "menu" || !["flow", "boxing", "mixed"].includes(mode)) return;
   if (mode !== "flow" && !requirePaidWorkout()) return;
-  vertical.busy = true; vertical.error = ""; refreshRound5();
-  try {
-    // Mixed is a generated chart choice, never an invented runtime ruleset id.
-    if (mode !== "mixed") await game.selectGameplayAxes(mode === "boxing" ? "boxing_collider_v1" : "flow_colliders_v1");
-    vertical.previewMode = mode;
-  } catch (error) { vertical.error = message(error); }
-  finally { vertical.busy = false; refreshRound5(); }
+  // A loaded playlist's mode is a view choice. Native content work belongs to Workout.
+  vertical.previewMode = mode; vertical.error = ""; refreshRound5();
 }
 function selectPreviewLane(lane) {
   if (vertical.busy || state.mode !== "menu" || !menu.xr.active || !["off", "90", "360"].includes(lane)) return;
@@ -968,18 +970,14 @@ function selectPreviewLane(lane) {
 function selectPreviewKnees(on) {
   if (vertical.busy || state.mode !== "menu") return;
   if (!requirePaidWorkout()) return;
-  setGameSetupSnapshot({ ...getGameSetupSnapshot(), kneeStrikesEnabled: on === true }); refreshRound5();
+  vertical.previewKnees = on === true; refreshRound5();
 }
-async function selectPreviewModifier(key, value) {
+function selectPreviewModifier(key, value) {
   if (vertical.busy || state.mode !== "menu" || !["noObstacles", "noBombs", "oneHanded", "seated", "mirror", "speed"].includes(key)) return;
   if ((key === "speed" ? value !== 1 : Boolean(value)) && !requirePaidWorkout()) return;
-  vertical.busy = true; vertical.error = ""; refreshRound5();
-  try {
-    const { locked, ...current } = game.getWorkoutModifiersSnapshot();
-    await game.setWorkoutModifiers({ ...current, [key]: value });
-    if (key === "noObstacles") setGameSetupSnapshot({ ...getGameSetupSnapshot(), obstaclesEnabled: !value });
-  } catch (error) { vertical.error = message(error); }
-  finally { vertical.busy = false; refreshRound5(); }
+  const { locked, ...current } = previewModifiers();
+  vertical.previewModifiers = { ...current, [key]: value };
+  vertical.error = ""; refreshRound5();
 }
 function libraryView(route) {
   return menuIdentityView(route === "library" ? libraryPlace() : premiumPlaces().find(([id]) => id === route)?.[1]);
@@ -1119,9 +1117,9 @@ function showRound5(route, supplied = null, actions = null) {
           if (!p?.maps?.length) { vertical.error = "This playlist has no available songs. Choose another playlist."; refreshRound5(); return; }
           if (!admitWorkout(choices)) return;
           void startRun("play", p, p.maps[0], Boolean(menu.xr.active), p.maps).catch((error) => { vertical.error = message(error); refreshRound5(); say(`Could not start: ${message(error)}`); }); },
-        options: () => { syncDifficulty(); showRound5("options"); }, selectMode,
+        options: () => { showRound5("options"); }, selectMode,
         setLane: selectPreviewLane, setKnees: selectPreviewKnees, setModifier: selectPreviewModifier,
-        setDifficulty: (value) => { vertical.difficulty = value; syncDifficulty(); refreshRound5(); },
+        setDifficulty: (value) => { vertical.difficulty = paidWorkoutAccess() ? value : "auto"; refreshRound5(); },
         setUseTheme: (on) => {
           if (!isThemePickerTier(state.athleteTier)) { say("Switching themes is a Premium feature."); return; }
           if (vertical.playlist) savePlaylistThemeToggle(pickerStorage(), { tier: state.athleteTier, playlistId: vertical.playlist.id, on }); refreshRound5();
@@ -1159,8 +1157,8 @@ function showRound5(route, supplied = null, actions = null) {
         } });
       else if (route === "options") screen = renderOptionsV2(kit, menuIdentityView(view), { ...navigation,
         back: () => showRound5("preview"), done: () => showRound5("preview"),
-        setDifficulty: (value) => { vertical.difficulty = value; syncDifficulty(); refreshRound5(); },
-        setOption: (key, on) => { if (on && !requirePaidWorkout()) return; if (key === "obstaclesOff") setGameSetupSnapshot({ ...getGameSetupSnapshot(), obstaclesEnabled: !on }); syncDifficulty(); refreshRound5(); } });
+        setDifficulty: (value) => { vertical.difficulty = paidWorkoutAccess() ? value : "auto"; refreshRound5(); },
+        setOption: (key, on) => { if (key === "obstaclesOff") selectPreviewModifier("noObstacles", on); } });
       else if (route === "settings") screen = renderSettingsV2(kit, menuIdentityView({ versionText: buildIdentityText(settingsIdentity), groups: [
         { id: "theme", label: "Theme" }, { id: "account", label: "Account", icon: "account" },
         ...(auth.athlete ? [{ id: "privacy", label: "Privacy", icon: "settings" }] : []),
@@ -1389,16 +1387,18 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
   const choices = previewChoices();
   if (purpose === "play" && !admitWorkout(choices)) return;
   const recipe = createRunRecipe(choices);
+  const { locked, ...modifiers } = previewModifiers();
+  const settings = Object.freeze({ modifiers: Object.freeze(modifiers), difficulty: paidWorkoutAccess() ? vertical.difficulty : "auto",
+    useTheme: isThemePickerTier(state.athleteTier) ? readPlaylistThemeToggle(pickerStorage(), playlist.id) !== false : true });
+  const songs = queue.filter((m) => m && m.id);
   starting = true;
   try {
     if (purpose === "play" && !await closeCalibrationForPlay(xr)) return;
-    syncDifficulty();
-    await applyPlaylistTheme(playlist, xr);
+    await applyPlaylistTheme(playlist, xr, settings.useTheme);
     if (state.mode !== "menu") return;
-    const songs = queue.filter((m) => m && m.id);
     state.lastResult = null;
     nextSong.clear();
-    state.run = { purpose, map, playlist, xr, recipe, queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] };
+    state.run = { purpose, map, playlist, xr, recipe, settings, queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] };
     if (purpose === "play" && songs.length === playlist.maps.length) apiContent.playlistStarted(playlist);
     await playSong(state.run);
   } finally { starting = false; }
@@ -1426,7 +1426,8 @@ function prepareNextSong() {
  */
 async function playSong(run) {
   if (state.run !== run) return;
-  syncDifficulty();
+  if (run.settings) game.setAthleteDifficulty(run.settings.difficulty, { paid: paidWorkoutAccess() });
+  else syncDifficulty();
   run.preparation?.operation.cancel();
   const map = run.map;
   const preparation = { map, status: "loading", phase: "Preparing song", loadedBytes: null, totalBytes: null, dirty: true, operation: null };
@@ -1458,8 +1459,16 @@ async function playSong(run) {
         await game.selectGameplayAxes(mode === "boxing" ? "boxing_collider_v1" : "flow_colliders_v1");
         check();
       }
+      if (run.settings) {
+        const current = game.getWorkoutModifiersSnapshot(), desired = run.settings.modifiers;
+        if (Object.keys(desired).some((key) => current[key] !== desired[key])) {
+          await game.setWorkoutModifiers(desired);
+          check();
+        }
+      }
       const setup = getGameSetupSnapshot();
-      if ((setup.kneeStrikesEnabled === true) !== knees) setGameSetupSnapshot({ ...setup, kneeStrikesEnabled: knees });
+      const obstaclesEnabled = run.settings ? !run.settings.modifiers.noObstacles : setup.obstaclesEnabled;
+      if ((setup.kneeStrikesEnabled === true) !== knees || setup.obstaclesEnabled !== obstaclesEnabled) setGameSetupSnapshot({ ...setup, kneeStrikesEnabled: knees, obstaclesEnabled });
       const selection = await nextSong.take(run, map, via, options);
       check();
       await playLibrarySong(run, selection, options, check);
@@ -1503,6 +1512,8 @@ async function playDownloaded(data, xr, purpose = "play") {
   const choices = previewChoices();
   if (purpose === "play" && !admitWorkout(choices)) return;
   const recipe = createRunRecipe(choices);
+  const { locked, ...modifiers } = previewModifiers();
+  const settings = Object.freeze({ modifiers: Object.freeze(modifiers), difficulty: paidWorkoutAccess() ? vertical.difficulty : "auto" });
   starting = true;
   try {
     if (purpose === "play" && !await closeCalibrationForPlay(xr)) return;
@@ -1510,7 +1521,7 @@ async function playDownloaded(data, xr, purpose = "play") {
     state.lastResult = null;
     nextSong.clear();
     const map = { id: "", name: data.title, songName: data.title, artist: "", mapper: "", cover: null, library: data };
-    state.run = { purpose, map, playlist: { id: "library", name: "Library", owner: "", source: "library", cover: null, maps: [map] }, xr, recipe, queue: [map], position: 0, songs: [] };
+    state.run = { purpose, map, playlist: { id: "library", name: "Library", owner: "", source: "library", cover: null, maps: [map] }, xr, recipe, settings, queue: [map], position: 0, songs: [] };
     await playSong(state.run);
   } finally { starting = false; }
 }
@@ -1720,13 +1731,13 @@ function refreshLibraryPlace() {
  * a different theme switches before the song; in VR the run keeps the running theme (the
  * fade-to-black theme swap in VR comes later). A paid athlete's "Play in this playlist's theme"
  * toggle (the pill on the preview, remembered per playlist) turns the playlist's theme off.
- * @param {CatalogPlaylist & {themeId?: string | null}} playlist @param {boolean} xr
+ * @param {CatalogPlaylist & {themeId?: string | null}} playlist @param {boolean} xr @param {boolean} [useTheme]
  */
-async function applyPlaylistTheme(playlist, xr) {
+async function applyPlaylistTheme(playlist, xr, useTheme) {
   const picker = isThemePickerTier(state.athleteTier);
   const resolved = resolveTheme({ context: "playlist", playlistThemeId: playlist.themeId ?? null,
     athleteTier: state.athleteTier, athleteThemeId: readAthleteThemeId(pickerStorage()),
-    playInPlaylistTheme: picker ? readPlaylistThemeToggle(pickerStorage(), playlist.id) : true,
+    playInPlaylistTheme: useTheme ?? (picker ? readPlaylistThemeToggle(pickerStorage(), playlist.id) : true),
     catalog: themeCatalog, defaultThemeId: picker ? DEFAULT_THEME_ID : registry.current().id });
   state.theme = resolved;
   if (resolved.themeId === registry.current().id || !registry.get(resolved.themeId)) return;

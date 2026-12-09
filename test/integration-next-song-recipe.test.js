@@ -36,7 +36,7 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
     requests.push({url:String(input), body:JSON.parse(options.body), signal:options.signal});
     return Response.json({message:'selected service unavailable'}, {status:403});
   }});
-  const game = {getWorkoutModifiersSnapshot:()=>({locked, speed:1}), refreshLibrary:async()=>assert.fail('denied content cannot publish'),
+  const game = {setAthleteDifficulty(){},getWorkoutModifiersSnapshot:()=>({locked, speed:1,noObstacles:false}), refreshLibrary:async()=>assert.fail('denied content cannot publish'),
     selectGameplayAxes:async ruleset=>{
       assert.notEqual(mode,'mixed','Mixed must not be renamed to a single-mode ruleset');
       assert.ok(['flow_colliders_v1','boxing_collider_v1'].includes(ruleset));
@@ -59,7 +59,7 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
     selectPreviewLane(){}, selectPreviewKnees(){}, selectPreviewModifier(){}, selectMode(){},
   });
   const binding = appSource.slice(appSource.indexOf('const nextSong = createNextSongPreparation('), appSource.indexOf('/** GET /v1/inbox'));
-  vm.runInContext(['previewChoices','paidWorkoutAccess','requirePaidWorkout','admitWorkout','selectPreviewKnees','primaryView','showRound5','startRun','playSong'].map(appHook).join('\n')+'\n'+binding,context);
+  vm.runInContext(['previewChoices','paidWorkoutAccess','requirePaidWorkout','previewModifiers','admitWorkout','selectPreviewKnees','primaryView','showRound5','startRun','playSong'].map(appHook).join('\n')+'\n'+binding,context);
   vm.runInContext('showRound5("preview")',context);
   return {state,vertical,setup,requests,notices,routes,choices:()=>context.previewChoices(),chooseKnees:value=>context.selectPreviewKnees(value),get view(){return view;},play:()=>actions.play()};
 }
@@ -125,7 +125,7 @@ test('guest/free Preview clears actual stale native On and freezes Off without s
 test('paid/admin explicit knees survives repeated Previews and defaults native Off for everyone',()=>{
   for(const tier of ['paid','admin']){
     const h=previewHost({tier,mode:'flow'});assert.equal(h.choices().knees,false);
-    h.chooseKnees(true);assert.equal(h.setup.kneeStrikesEnabled,true);
+    h.chooseKnees(true);assert.equal(h.setup.kneeStrikesEnabled,false,'Preview intent does not reconfigure loaded content');
     const recipe=createRunRecipe(h.choices());assert.equal(selectedApiRecipe(recipe),recipe);
     assert.equal(h.choices().knees,true);assert.equal(h.choices().knees,true);
     h.state.athleteTier='free';assert.equal(h.choices().knees,false);assert.equal(h.setup.kneeStrikesEnabled,false);

@@ -33,6 +33,7 @@ const privacyBindingsSource = ['function privacyPlace()', 'async function toggle
   const start = source.indexOf(prefix); assert.ok(start > 0, prefix);
   return source.slice(start, source.indexOf('\n}', start) + 2);
 }).join('\n');
+import {createNextSongPreparation} from '../src/integration/next-song.js';
 let kitSerial = 0;
 function kitFixture() {
   const items = new Set(), serial = kitSerial++;
@@ -393,10 +394,12 @@ test('Preview host delegates Issue without overlaying legacy account/utility chr
   // Actual v2 Issue geometry is checked with the real Preview composition, not this VM double.
 });
 
-test('real Preview preserves default-On and explicit-Off knees through every mode/lane choice without fabricated chart readiness', async()=>{
+test('real Preview preserves default-Off and explicit paid knee choices through every mode/lane without fabricated readiness', async()=>{
   const f=fixture(),c=f.context;c.probe.selectPlaylist(f.daily);
-  assert.equal(c.probe.previewChoices().knees,true);
-  assert.equal(JSON.stringify(c.probe.previewRecipe()),JSON.stringify({musicalVariants:{profile:'selected-v1',mode:'flow',lane:'off',knees:true}}));
+  assert.equal(c.probe.previewChoices().knees,false);
+  assert.equal(JSON.stringify(c.probe.previewRecipe()),JSON.stringify({musicalVariants:{profile:'selected-v1',mode:'flow',lane:'off',knees:false}}));
+  c.probe.selectPreviewKnees(true);
+  assert.equal(c.probe.previewChoices().knees,true,'paid user explicitly enables canonical knees');
   c.probe.selectPreviewLane('90');assert.equal(c.probe.previewChoices().lane,'off','webcam cannot turn away');
   c.menu.xr.active=true;c.probe.selectPreviewKnees(false);
   for(const mode of ['flow','boxing','mixed'])for(const lane of ['off','90','360']){
@@ -404,23 +407,89 @@ test('real Preview preserves default-On and explicit-Off knees through every mod
     assert.deepEqual({...c.probe.previewChoices()},{mode,lane,knees:false});
     assert.equal(JSON.stringify(c.probe.previewRecipe()),JSON.stringify({musicalVariants:{profile:'selected-v1',mode,lane,knees:false}}),'exact approved selector, not six unrelated runtime modifiers');
     if(mode==='mixed'||lane!=='off'){
-      f.part('play').onSelect();assert.equal(f.calls.some(v=>v[0]==='play'),false,'pending generated recipe must not silently play ordinary charts');
+      const before=f.calls.filter(v=>v[0]==='play').length;
+      f.part('play').onSelect();
+      const starts=f.calls.filter(v=>v[0]==='play');
+      assert.equal(starts.length,before+1,'supported paid XR choice reaches the existing run starter');
+      assert.equal(starts.at(-1)[1],'play');assert.equal(starts.at(-1)[2],f.daily);
+      assert.equal(starts.at(-1)[3],f.daily.maps[0]);assert.equal(starts.at(-1)[4],true);
+      // This host double proves admission, not chart readiness. The real selected
+      // API/package/native composition is covered in integration-next-song-recipe.
     }
   }
+  c.menu.xr.active=false;
+  const beforeExit=f.calls.filter(v=>v[0]==='play').length;
+  f.part('play').onSelect();
+  assert.equal(f.calls.filter(v=>v[0]==='play').length,beforeExit,'stale lane choice cannot start after XR exit');
   assert.ok(f.calls.filter(v=>v[0]==='axes').every(v=>['flow_colliders_v1','boxing_collider_v1'].includes(v[1])));
   assert.equal(f.snapshot.untouched,'existing setup');
 });
 
-test('real Preview modifier requests preserve all native fields and use native owner rather than changing readiness',async()=>{
+test('real Preview modifier requests preserve native fields as deferred choices without changing readiness',async()=>{
   const f=fixture(),c=f.context;c.probe.selectPlaylist(f.daily);
   await c.probe.selectPreviewModifier('noObstacles',true);
   await c.probe.selectPreviewModifier('noBombs',true);
   await c.probe.selectPreviewModifier('oneHanded','right');
   await c.probe.selectPreviewModifier('seated',true);
-  assert.deepEqual({...c.game.getWorkoutModifiersSnapshot()},{seated:true,oneHanded:'right',speed:1,mirror:false,noObstacles:true,noBombs:true,locked:false});
-  assert.equal(f.snapshot.obstaclesEnabled,false);assert.equal(f.snapshot.untouched,'existing setup');
-  assert.equal(f.calls.filter(v=>v[0]==='modifiers').length,4);
+  assert.deepEqual({...c.primaryView().modifiers},{seated:true,oneHanded:'right',speed:1,mirror:false,noObstacles:true,noBombs:true,locked:false});
+  assert.equal(c.game.getWorkoutModifiersSnapshot().seated,false);
+  assert.equal(f.snapshot.obstaclesEnabled,true);assert.equal(f.snapshot.untouched,'existing setup');
+  assert.equal(f.calls.filter(v=>v[0]==='modifiers').length,0);
   assert.equal(f.calls.some(v=>v[0]==='play'||v[0]==='camera'),false);
+});
+
+test('actual loaded Preview mode/modifier/difficulty callbacks never await native work or replace its CTA',async()=>{
+  const f=fixture(),c=f.context;let actions;
+  const render=c.renderPreviewV2;
+  c.renderPreviewV2=(kit,view,callbacks)=>{actions=callbacks;return render(kit,view,callbacks);};
+  for(const failure of ['deferred','rejected']){
+    let nativeCalls=0;
+    c.game.selectGameplayAxes=c.game.setWorkoutModifiers=()=>{nativeCalls++;return failure==='deferred'?new Promise(()=>{}):Promise.reject(new Error('native preparation unavailable'));};
+    c.probe.selectPlaylist(f.daily);
+    const cta=f.part('play'),screen=c.round5Host.kit,clears=f.kit.clears;
+    for(const mode of ['flow','boxing','flow']){
+      await actions.selectMode(mode);
+      actions.setModifier('mirror',true);actions.setModifier('mirror',false);
+      actions.setDifficulty(3);actions.setUseTheme(false);
+      assert.equal(c.primaryView().mode,mode);assert.equal(c.primaryView().loading,false);
+      assert.equal(c.primaryView().playDisabled,false);assert.equal(c.vertical.busy,false);
+      assert.equal(f.part('play'),cta);assert.equal(c.round5Host.kit,screen);assert.equal(f.kit.clears,clears);
+      assert.equal(c.vertical.playlist,f.daily);assert.equal(nativeCalls,0);
+    }
+    assert.equal(f.calls.filter(call=>call[0]==='play').length,0);
+  }
+});
+
+for(const warm of ['deferred','rejected','stale'])test(`Workout snapshots latest view and starts a fresh correct request despite ${warm} old prefetch`,async()=>{
+  const f=fixture(),c=f.context;let actions,entered;
+  const render=c.renderPreviewV2;
+  c.renderPreviewV2=(kit,view,callbacks)=>{actions=callbacks;return render(kit,view,callbacks);};
+  c.probe.selectPlaylist(f.daily);
+  const requests=[],started=new Promise(resolve=>{entered=resolve;});
+  c.nextSong=createNextSongPreparation(async(map,via,options,run)=>{
+    requests.push({map,run,background:options.background});
+    if(options.background){entered();if(warm==='rejected')throw new Error('old warm failed');if(warm==='deferred')return new Promise(()=>{});}
+    return {collectionId:'source-boundary-only',packageId:'source-boundary-only'};
+  });
+  const old={recipe:createRunRecipe({mode:'boxing',lane:'off',knees:false})};
+  c.nextSong.start(old,f.daily.maps[0],'playlist');await started;
+  for(const mode of ['flow','boxing','flow'])await actions.selectMode(mode);
+  actions.setModifier('mirror',true);actions.setDifficulty(4);
+  c.createRunRecipe=createRunRecipe;c.closeCalibrationForPlay=async()=>true;c.applyPlaylistTheme=async()=>{};c.apiContent={playlistStarted(){}};
+  const played=[];c.playSong=async run=>{played.push(run);await c.nextSong.take(run,run.map,'playlist');};
+  const start=source.indexOf('async function startRun(');
+  vm.runInContext(source.slice(start,source.indexOf('\n}',start)+2),c);
+  actions.play();
+  actions.selectMode('boxing');actions.setModifier('mirror',false);actions.setDifficulty(1);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(played.length,1);const run=played[0];
+  assert.equal(run.recipe.musicalVariants.mode,'flow');assert.equal(run.recipe.musicalVariants.knees,false);
+  assert.equal(run.settings.modifiers.mirror,true);assert.equal(run.settings.difficulty,4);
+  assert.ok(Object.isFrozen(run.recipe));assert.ok(Object.isFrozen(run.settings.modifiers));
+  const fresh=requests.filter(request=>!request.background);
+  assert.equal(fresh.length,1);assert.equal(fresh[0].run,run);assert.equal(fresh[0].map,f.daily.maps[0]);
+  assert.equal(c.vertical.playlist,f.daily);assert.equal(c.vertical.busy,false);
+  c.nextSong.clear();
 });
 
 test('host binds existing build identity to the same noninteractive Settings footer in flat and XR', () => {
@@ -463,7 +532,7 @@ test('post-native-setup Home → preview → Options never starts; only explicit
   assert.equal(c.round5Host.route, 'preview'); part('options').onSelect();
   assert.equal(c.round5Host.route, 'options'); part('opt-difficulty').onSelect();
   assert.equal(c.vertical.difficulty, 1); part('opt-obstaclesOff').onSelect();
-  assert.equal(f.snapshot.obstaclesEnabled, false); assert.equal(f.snapshot.untouched, 'existing setup');
+  assert.equal(f.snapshot.obstaclesEnabled, true); assert.equal(c.primaryView().obstaclesOff,true); assert.equal(f.snapshot.untouched, 'existing setup');
   assert.equal(part('opt-oneHanded').disabled, true); assert.equal(part('opt-seated').disabled, true);
   assert.equal(calls.filter(([k]) => k === 'play').length, 0);
   part('opt-done').onSelect(); part('play').onSelect();
@@ -511,7 +580,7 @@ test('effective fixed difficulty clears on free/guest but remains available to a
   // Account-profile binding now precedes the existing reset; the synchronous
   // tier normalizer above and the playSong guard below retain their coverage.
   assert.match(source, /async function applyAthlete\(\) \{\s*state.athleteTier = auth.tier;\s*await applyCalibrationAccount\(\)\.catch\([^\n]+\);\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
-  assert.match(source, /async function playSong\(run\) \{\s*if \(state\.run !== run\) return;\s*syncDifficulty\(\);/);
+  assert.match(source, /if \(run.settings\) game.setAthleteDifficulty\(run.settings.difficulty, \{ paid: paidWorkoutAccess\(\) \}\);/);
 });
 
 test('native Library stays host-owned and Library/results Back re-enter production Home without another world', () => {
