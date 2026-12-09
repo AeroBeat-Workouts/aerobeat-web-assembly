@@ -37,6 +37,7 @@ export function installKneeFeatureInput() {
       const variant = config.selectedVariant;
       if (!row.variants.some(v => v.variantId === variant.variantId)) row.variants.push({ variantId: variant.variantId, rulesetId: variant.rulesetId, mode: variant.mode, modifierIds: variant.modifierIds });
       const events = config.resolvedEvents.filter(e => e.kneeHandSequence && ['knee_drop_left', 'knee_drop_right'].includes(e.type));
+      if (events.length && !variant.modifierIds?.includes('knee_drop_upper_body_v1')) throw new Error('Bound native knee events require knee_drop_upper_body_v1 variant identity');
       for (const e of events) if (!row.planned.some(p => p.eventId === e.eventId)) row.planned.push({ eventId: e.eventId, hands: e.hands, phases: e.phases });
       // This is the actual renderer's last submitted native scene model, not a reconstructed frame.
       for (const object of g.graph.renderer.lastModel?.objects ?? []) {

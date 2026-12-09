@@ -814,6 +814,13 @@ test('serialized knee driver follows bound native trails, reads real judgements/
   assert.equal(game.xrPresentation.calibration, calibration); assert.equal(snap.session.state, 'playing');
   const code = installKneeFeatureInput.toString();
   assert.doesNotMatch(code, /\.advance\(|\.seek\(|requestStart\(|configure\(|setCalibration|setGameSetup|score\s*=/);
+  game.activeGameplayConfiguration.selectedVariant.modifierIds = [];
+  vm.runInNewContext(`(${code})()`, { window, setInterval(fn) { tick = fn; return 10; }, clearInterval() {} });
+  tick();
+  const invalid = window.__kneeFeatureInput.stop();
+  assert.equal(invalid.complete, false);
+  assert.match(invalid.errors[0], /knee_drop_upper_body_v1 variant identity/);
+  assert.equal(invalid.attempts.length, 0, 'no native input proof for a mismatched variant');
 });
 
 test('feature scenario preserves refusal media, checks same-song actual Mixed modes and uses native exit', () => {
