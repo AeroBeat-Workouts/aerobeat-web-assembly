@@ -7,7 +7,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {createRunRecipe, selectedApiRecipe} from '../src/integration/run-recipe.js';
 import {createApiClient, prepareApiSong} from '../src/integration/api-content.js';
-import {createSongPreparation} from '../src/integration/song-preparation.js';
+import {createSongPreparation, preparationFailureDetails} from '../src/integration/song-preparation.js';
 import {defaultAeroGameSetupSnapshot} from '../src/game-setup-coordinator.js';
 test('native setup owner defaults knee strikes Off',()=>assert.equal(defaultAeroGameSetupSnapshot.kneeStrikesEnabled,false));
 
@@ -25,7 +25,7 @@ function appHook(name) {
 // or native readiness. The real binary→content→Mixed SDK success is covered by
 // authored-transition-runtime.test.js, not replaced by a permissive game stub.
 function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, locked = false, knees = false} = {}) {
-  const requests = [], notices = [], routes = [];
+  const requests = [], notices = [], routes = [], diagnostics = [];
   const map = {id:'unit-selected', provider:'beatsaver', mapId:'unit-selected'};
   const playlist = {id:'unit-playlist', maps:[map]};
   const state = {mode:'menu', run:null, athleteTier:tier};
@@ -43,7 +43,8 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
     }};
   const context = vm.createContext({state, vertical, game, flatUi:{}, auth:{athlete:{}}, content:{playlistOfTheDay:playlist},
     menu:{xr:{active:xr}, app:{}, context:{camera:{}}, rig:{}, hidden:false},
-    createNextSongPreparation, createSongPreparation, createRunRecipe, selectedApiRecipe,
+    createNextSongPreparation, createSongPreparation, preparationFailureDetails, createRunRecipe, selectedApiRecipe,
+    console:{error:(...args)=>diagnostics.push(args)},
     apiContent:{isApiSong:()=>true, playlistStarted(){}, prepare:(song,via,options)=>prepareApiSong(api,song,{
       ...options, importPackages:async()=>assert.fail('denied content cannot import'),
       acquireBeatSaverAudio:async()=>assert.fail('denied content cannot acquire audio')},()=>assert.fail('selected cannot fall back'),via)},
@@ -61,7 +62,7 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
   const binding = appSource.slice(appSource.indexOf('const nextSong = createNextSongPreparation('), appSource.indexOf('/** GET /v1/inbox'));
   vm.runInContext(['previewChoices','paidWorkoutAccess','requirePaidWorkout','previewModifiers','admitWorkout','selectPreviewKnees','primaryView','showRound5','startRun','playSong'].map(appHook).join('\n')+'\n'+binding,context);
   vm.runInContext('showRound5("preview")',context);
-  return {state,vertical,setup,requests,notices,routes,choices:()=>context.previewChoices(),chooseKnees:value=>context.selectPreviewKnees(value),get view(){return view;},play:()=>actions.play()};
+  return {state,vertical,setup,requests,notices,routes,diagnostics,choices:()=>context.previewChoices(),chooseKnees:value=>context.selectPreviewKnees(value),get view(){return view;},play:()=>actions.play()};
 }
 
  test('actual Mixed Preview Play reaches the selected-v1 API request and preserves explicit service failure', async()=> {
@@ -79,6 +80,10 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
   assert.equal(h.state.run.hostedStarted,false);
   assert.equal(h.state.run.preparation.status,'error');
   assert.match(h.state.run.preparation.operation.signal.reason.message,/selected service unavailable/);
+  assert.equal(h.diagnostics.length,1,'caught UI-path failure is visible to the console logger');
+  assert.equal(h.diagnostics[0][0],'aerobeat workout preparation failed:');
+  assert.match(h.diagnostics[0][1].message,/selected service unavailable/);
+  assert.equal(h.diagnostics[0][1].phase,h.state.run.preparation.phase);
  });
 
  test('Mixed and lanes retain paid/active and VR-only admission before content work', async()=> {

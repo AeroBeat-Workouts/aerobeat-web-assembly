@@ -4,6 +4,24 @@
 // readiness. A fetch-only timeout cannot bound response bodies or later imports.
 export const SONG_PREPARATION_TIMEOUT_MS = 120_000;
 
+/** Console details for a caught failure; never include request objects or signed URL queries.
+ * @param {unknown} error @param {string} phase
+ */
+export function preparationFailureDetails(error, phase) {
+  /** @param {unknown} value */
+  const text = value => String(value ?? '').replace(/https?:\/\/[^\s)]+/gi, value => {
+    try { const url = new URL(value); url.username = ''; url.password = ''; url.search = ''; url.hash = ''; return url.href; }
+    catch { return '[url]'; }
+  }).replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]').replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, '[token]').slice(0, 4000);
+  /** @param {unknown} value */
+  const describe = value => {
+    const item = /** @type {Record<string, unknown>} */ (value !== null && typeof value === 'object' ? value : { message: value });
+    return { name: text(item.name || 'Error'), message: text(item.message), code: text(item.code), stage: text(item.stage), stack: text(item.stack) };
+  };
+  const cause = error !== null && typeof error === 'object' ? /** @type {Record<string, unknown>} */ (error).cause : undefined;
+  return { phase: text(phase), ...describe(error), cause: cause === undefined ? null : describe(cause) };
+}
+
 /**
  * The caller owns run/map identity and the visible Between state. Every actual
  * preparation stage receives this same signal; no timeout restarts between stages.

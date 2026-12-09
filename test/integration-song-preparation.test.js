@@ -1,7 +1,7 @@
 // @ts-check
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSongPreparation, SONG_PREPARATION_TIMEOUT_MS } from '../src/integration/song-preparation.js';
+import { createSongPreparation, preparationFailureDetails, SONG_PREPARATION_TIMEOUT_MS } from '../src/integration/song-preparation.js';
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -93,6 +93,31 @@ test('ordinary stage failure aborts remaining owned work and preserves its error
   }), error => error === failure);
   assert.equal(preparation.signal.reason, failure);
   assert.equal(aborts, 1);
+});
+
+test('caught failure details preserve phase and native cause without transport secrets', () => {
+  const cause = Object.assign(new Error('native selection locked'), { code: 'configuration_locked', stage: 'authored-selection' });
+  const failure = new Error('Could not prepare https://user:secret@example.test/package?X-Amz-Signature=private#token', { cause });
+  failure.stack = 'Error: Bearer private-token\n at apply (https://example.test/integration.js:12:34)';
+  const details = preparationFailureDetails(failure, 'Applying prepared chart');
+  assert.equal(details.phase, 'Applying prepared chart');
+  assert.equal(details.message, 'Could not prepare https://example.test/package');
+  assert.equal(details.cause.message, 'native selection locked');
+  assert.equal(details.cause.code, 'configuration_locked');
+  assert.equal(details.cause.stage, 'authored-selection');
+  assert.match(details.stack, /integration.js:12:34/);
+  assert.match(details.stack, /Bearer \[redacted\]/);
+  assert.doesNotMatch(JSON.stringify(details), /private-token|X-Amz|user:secret|#token/);
+  assert.match(failure.message, /X-Amz-Signature=private/);
+  assert.equal(failure.cause, cause);
+});
+
+test('failure diagnostics accept primitive or missing errors and redact token-shaped messages', () => {
+  assert.equal(preparationFailureDetails('failed', 'import').message, 'failed');
+  assert.equal(preparationFailureDetails(null, 'import').cause, null);
+  const details = preparationFailureDetails(new Error('eyJabc.def.ghi'), 'import');
+  assert.equal(details.message, '[token]');
+  assert.ok(preparationFailureDetails('x'.repeat(5000), 'import').message.length <= 4000);
 });
 
 test('successful startup clears its deadline without aborting the playing owner', async () => {

@@ -27,7 +27,7 @@ import { createMenu, createThemeRegistry, createThemeSwitcher, mountVrButton } f
 import { mountCameraButton } from "../menu/webcam.js";
 import { createApiContent, fetchPremiumPlaylists, toMenuPlaylist } from "./api-content.js";
 import { createNextSongPreparation } from "./next-song.js";
-import { createSongPreparation } from "./song-preparation.js";
+import { createSongPreparation, preparationFailureDetails } from "./song-preparation.js";
 import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection } from "./run-recipe.js";
 import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, inboxPlace, isRemovedSong, markReadLocally, messagePageCard, messagePlace, mountMenuQuad, removedPlaylistCard, removedPlaylistItem, removedPlaylistPlace, removedSongCard, removedSongItem, removedSongPlace, withIconArt } from "./dmca-ui.js";
 import { createAuth } from "./auth.js";
@@ -1481,9 +1481,10 @@ async function playSong(run) {
     mountFlatGameplay(run);
   } catch (error) {
     if (!owns()) return;
+    console.error("aerobeat workout preparation failed:", preparationFailureDetails(preparation.operation.signal.reason ?? error, preparation.phase));
     preparation.status = "error";
     preparation.dirty = true;
-    // Details stay in the native error owner; no private transport URLs in copy.
+    // The original error remains at signal.reason; UI copy contains no private URLs.
     refreshSongPreparation();
   }
 }
