@@ -22,9 +22,13 @@ Source/settings checkpoint `ef04b2eeabf7500b05577ce5096fcb5c779b9f4d`. Five-slot
 
 Parent rejected this pass without calling more critics: Saber SIDE repeats front controls, TOP becomes a short controller-like fragment and three-quarter still resembles a front. Glove three-quarter invents a different ornate cyan frame; palm and TOP details remain unresolved. All five labels do not make these consistent projections.
 
-## Next correction
+## Current deterministic finish005
 
-Use **existing prop blockouts only**, as permitted, for real fixed-orthographic front/side/back/TOP plus three-quarter pose guides. Worker0b7b95ce owns Bead.10.4 and `layout-003/`. Whole-object temporary display transforms/cameras are allowed; no vertices, topology, model files or body/rig are changed or exported. No new3Dmodeling. Keep true camera/scale relationships through the next image edit, and use the simpler actual second-pass front for object/style identity so the original render cannot leak a different ornate design into three-quarter. The original remains the Frutiger Aero style source. No image inspection or next heavy pass until the guide workload has physically returned.
+Real-camera guide task.10.4 is complete. Parent corrected only temporary Glove orientation/scaling and camera up; actual source hashes are unchanged. `layout-003/attempt-003/` has all five cameras and full resource return. Saber is400pixels/WU; Glove1500pixels/WU. Neither guide nor proposed envelope proves posed hand clearance.
+
+Actual FLUX004 also failed despite those guides: Saber TOP became sideways and3q lost finish; Glove BACK duplicated the dorsal badge while3q lost it. [Raw004](raw-004/) and [full return](physical-return-004.json) are preserved. Parent collected exit0/full1PID33TID/scope/GPU/local-driver return before inspection. No additional blind diffusion loop.
+
+Finish005 paints deterministic2D concept art over the existing source camera projections. It does not create or export a mesh. Parent's `saber-turnaround.png` is drawn by `scripts/draw-saber-turnaround-005.py`; its strap is explicitly a2D projected design proposal. Glove finish is in progress with a separate owner. Fresh literal critics check final sheets against original style crops, actual dimensions, all five views and close-up joins before the board is marked ready for Derrick review.
 
 C4 assigned B claim `14933e47ae114fcb9a5479bca18a7c0a`, GPU/no Spark Center recipe, **CPUs8–15, below64GiB**. Opus uses0–7 and remains untouched. Each actual pass uses a 300s remote user unit, 330s local driver, no swap, kernel/all-thread CPU checks and full return before image analysis or another heavy pass. No downloads, installations, Meshy calls or paid generations.
 
