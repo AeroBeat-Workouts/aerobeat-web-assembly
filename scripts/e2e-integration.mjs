@@ -290,7 +290,8 @@ function recordXrSessions() {
 function installDailyMenuShaderObserver() {
   if (window.__dailyMenuShaderEntry) return;
   const x = window.__integration, app = x?.menu?.app, xr = app?.xr;
-  const rec = { note: 'Menu-host metadata at native entry/actual XRManager updates; NOT exact program-wall attribution. Observer overhead included.', snapshots: [], xrUpdates: 0 };
+  const rec = { note: 'Menu-host metadata at native entry/observed offscreen render/actual XRManager updates; NOT exact program-wall attribution. Observer overhead included.',
+    snapshots: [], xrUpdates: 0, offscreenObservation: 'unknown: no observed 32x32 camera render target' };
   window.__dailyMenuShaderEntry = rec;
   const name = value => typeof value === 'string' ? value.slice(0, 160) : null;
   const shader = s => ({ id: typeof s?.id === 'number' ? s.id : null, name: name(s?.name), ready: typeof s?.ready === 'boolean' ? s.ready : null });
@@ -298,7 +299,8 @@ function installDailyMenuShaderObserver() {
     shaderCount: Array.isArray(d?.shaders) ? d.shaders.length : null,
     shaders: Array.isArray(d?.shaders) ? d.shaders.slice(0, 512).map(shader) : null,
     truncated: Array.isArray(d?.shaders) ? d.shaders.length > 512 : null });
-  const capture = phase => {
+  const capture = (phase, observedRenderTarget = null) => {
+    if (rec.snapshots.length >= 4) return; // Original entry + one offscreen checkpoint + two actual XR renders.
     try {
       const menuDevice = app?.graphicsDevice, rendererDevice = x?.game?.graph?.renderer?.app?.graphicsDevice;
       const parts = [...(x?.round5?.kit?.items ?? [])].slice(0, 256), owners = [];
@@ -319,15 +321,31 @@ function installDailyMenuShaderObserver() {
         }
       }
       rec.snapshots.push({ phase, pageTimeMs: performance.now(), actualXrUpdates: rec.xrUpdates,
-        xrActive: x?.menu?.xr?.active ?? null, menu: device(menuDevice), gameplayRenderer: device(rendererDevice),
+        xrActive: x?.menu?.xr?.active ?? null, observedRenderTarget, menu: device(menuDevice), gameplayRenderer: device(rendererDevice),
         sameDevice: menuDevice && rendererDevice ? menuDevice === rendererDevice : null,
         materialOwners: components ? owners : null, ownersTruncated: components ? components.length > 128 : null });
     } catch { rec.snapshots.push({ phase, status: 'unknown: metadata read failed', actualXrUpdates: rec.xrUpdates }); }
   };
   capture('before-native-enter-vr');
   if (typeof xr?.on !== 'function' || typeof xr?.off !== 'function') { rec.frameObservation = 'unknown: XRManager updates unavailable'; return; }
+  let watchingOffscreen = false;
+  const afterOffscreen = () => {
+    if (xr.active || !watchingOffscreen) return;
+    try {
+      // xr-prewarm.js app.render() fires postrender while this exact camera still
+      // owns its non-null 32x32 target. Normal flat draws restore null/other targets.
+      const target = x?.menu?.context?.camera?.camera?.renderTarget;
+      if (!target || target.width !== 32 || target.height !== 32) return;
+      app.off('postrender', afterOffscreen); watchingOffscreen = false;
+      rec.offscreenObservation = 'observed: non-null 32x32 camera target at actual pre-XR postrender';
+      capture('after-observed-32x32-offscreen-render', { nonNull: true, width: target.width, height: target.height,
+        colorBufferWidth: target.colorBuffer?.width ?? null, colorBufferHeight: target.colorBuffer?.height ?? null });
+    } catch { rec.offscreenObservation = 'unknown: offscreen metadata read failed'; }
+  };
+  if (typeof app?.on === 'function' && typeof app?.off === 'function') { watchingOffscreen = true; app.on('postrender', afterOffscreen); }
   const update = () => {
     if (!xr.active) return;
+    if (watchingOffscreen) { app.off('postrender', afterOffscreen); watchingOffscreen = false; }
     const frame = ++rec.xrUpdates;
     // postrender follows this genuine XR update; do not fabricate/schedule a frame.
     if (typeof app?.once === 'function') app.once('postrender', () => capture(`after-actual-xr-render-${frame}`));

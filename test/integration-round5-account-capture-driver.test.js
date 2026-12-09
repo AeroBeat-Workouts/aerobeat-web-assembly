@@ -588,3 +588,61 @@ test('remote fixture path comparison preserves all actual-browser recording guar
   assert.ok(Object.values(check([...flags, '--use-file-for-fake-video-capture=/pico/fixture.y4m'], { AEROBEAT_E2E_BROWSER_CAMERA_Y4M: '/ignored/fixture.y4m' })).every(Boolean));
   for (const missing of recorded) assert.ok(!Object.values(check(recorded.filter(value => value !== missing), remote)).every(Boolean));
 });
+
+test('daily shader metadata observes one actual 32x32 pre-XR postrender, not flat draws; missing helper stays unknown', () => {
+  const start = source.indexOf('function installDailyMenuShaderObserver() {');
+  const code = source.slice(start, source.indexOf('// ---------- main ----------', start));
+  assert.doesNotMatch(code.replace(/\/\/[^\n]*/gu, ''), /requestAnimationFrame|requestSession|\.render\(|\.update\(|getShaderVariant\(|compile\(|getParameter\(|startXr\(|\.ready\s*=(?!=)/);
+  for (const helperObserved of [true, false]) {
+    const app = new EventEmitter(), xr = new EventEmitter(); xr.active = false; app.xr = xr;
+    const camera = { renderTarget: null }, device = { id: 4, shaders: [{ id: 1, name: 'flat-ui', ready: true }] };
+    app.graphicsDevice = device; app.root = { findComponents: () => [] };
+    const context = vm.createContext({ window: { __integration: {
+      menu: { app, xr, context: { camera: { camera } } }, round5: { kit: { items: [] } },
+      game: { graph: { renderer: { app: { graphicsDevice: device } } } },
+    } }, performance: { now: () => 100 } });
+    vm.runInContext(`${code}; installDailyMenuShaderObserver(); installDailyMenuShaderObserver();`, context);
+    const rec = context.window.__dailyMenuShaderEntry;
+    assert.equal(rec.snapshots.length, 1); assert.equal(app.listenerCount('postrender'), 1);
+    assert.equal(xr.listenerCount('update'), 1);
+    // Ordinary restored-null flat draws and nonmatching resource geometry are not the helper.
+    app.emit('postrender');
+    camera.renderTarget = { width: 64, height: 32 }; app.emit('postrender');
+    camera.renderTarget = { width: 32, height: 64 }; app.emit('postrender');
+    assert.equal(rec.snapshots.length, 1); assert.match(rec.offscreenObservation, /^unknown:/);
+    if (helperObserved) {
+      const target = { width: 32, height: 32, colorBuffer: { width: 32, height: 32 },
+        get name() { assert.fail('target names are not resource identity'); } };
+      camera.renderTarget = target;
+      device.shaders.push({ id: 2, name: 'ExitStandard-ImmediateLine-prewarmed', ready: true });
+      app.emit('postrender'); app.emit('postrender');
+      assert.equal(camera.renderTarget, target, 'observer never changes the actual camera target');
+      assert.equal(rec.snapshots.length, 2); assert.equal(app.listenerCount('postrender'), 0);
+      assert.match(rec.offscreenObservation, /^observed:/);
+      const checkpoint = rec.snapshots[1];
+      assert.equal(checkpoint.phase, 'after-observed-32x32-offscreen-render');
+      assert.equal(checkpoint.actualXrUpdates, 0); assert.equal(checkpoint.xrActive, false);
+      assert.deepEqual(JSON.parse(JSON.stringify(checkpoint.observedRenderTarget)), {
+        nonNull: true, width: 32, height: 32, colorBufferWidth: 32, colorBufferHeight: 32,
+      });
+      assert.equal(checkpoint.menu.shaders.at(-1).id, 2);
+    }
+    camera.renderTarget = null; app.emit('postrender'); // Actual helper restores flat target.
+    xr.emit('update'); assert.equal(rec.xrUpdates, 0);
+    xr.active = true;
+    for (let frame = 1; frame <= 2; frame++) {
+      xr.emit('update', { neverRetainFrame: true });
+      app.emit('postrender');
+      assert.equal(rec.snapshots.at(-1).phase, `after-actual-xr-render-${frame}`);
+      assert.equal(rec.snapshots.at(-1).sameDevice, true);
+    }
+    xr.emit('update'); app.emit('postrender');
+    assert.equal(rec.snapshots.length, helperObserved ? 4 : 3);
+    assert.equal(xr.listenerCount('update'), 0); assert.equal(app.listenerCount('postrender'), 0);
+    assert.doesNotMatch(JSON.stringify(rec), /neverRetainFrame/);
+    if (!helperObserved) {
+      assert.match(rec.offscreenObservation, /^unknown:/);
+      assert.equal(rec.snapshots.some(s => s.phase === 'after-observed-32x32-offscreen-render'), false);
+    }
+  }
+});
