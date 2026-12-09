@@ -14,15 +14,15 @@ Exact presentation-layer dimensions genuinely exist at session start. PC first X
 
 ## Implemented source behavior
 - `enter()` synchronously calls the actual owning AppBase.render before camera.startXr, preparing current real host materials/passes without ticking the clock, creating poses, awaiting or losing the trusted gesture stack. This does not claim to warm hidden/later-created resources.
-- The real XR start event reads actual presentationLayer dimensions (real baseLayer fallback only), allocates once, and temporarily makes this device's public setResolution idempotent. The first manager repeat therefore performs no native canvas assignments. Changed dimensions still delegate normally. The adapter restores after the first genuine render, end, destroy or preparation exception; it never overwrites a newer owner.
+- The real XR start event reads actual presentationLayer dimensions (real baseLayer fallback only), allocates once, and temporarily makes this device's public setResolution idempotent for canvas assignments only. The first manager repeat performs no native canvas assignments, but still emits the exact public resizecanvas notification expected by existing listeners. Actual PC2.21.4 setResolution has no other side effects. Existing app-owned setter overrides are delegated unchanged rather than replaying only part of unknown bookkeeping. Changed dimensions still delegate normally. The adapter restores after the first genuine render, end, destroy or preparation exception; it never overwrites a newer owner.
 - Existing `menu.xr.enter()` resolves only after the same actual session has a nonempty native view update followed by postrender. Session callback alone, a stale flat render, another session or an update without views is insufficient. XR-dependent programs are submitted by the actual native first render before readiness. No claim is made that their work disappeared from that first render.
-- End/destroy reject pending entry. A cancelled but unsettled native request cannot overlap a retry; late callback/start cannot re-enter the host. A fresh gesture may retry after native cleanup.
+- End/destroy reject pending entry. A cancelled but unsettled native request cannot overlap a retry; late callback/start cannot re-enter the host. A fresh gesture may retry after native cleanup. A public device-lost event clears the pending native-view marker; after restoration, entry still needs a fresh native update and render. Known lost contexts cannot satisfy readiness, and the owned device listener is removed on host disposal.
 - Missing/invalid startup layer dimensions are not guessed. In that case early preparation is unavailable; readiness still requires the genuine first native update/render, not a fabricated pass.
 
 Parent was asked to relay contenta2f coordination: continue awaiting genuine existing renderer assets/whenReady prerequisites, and use the existing menu enter promise for the host's additional first-render barrier. Different GPU contexts must not share assumed readiness.
 
 ## Validation
-SOURCE ONLY: four explicit existing checks (jsdoc/imports/components/docs), targeted TypeScript on both source files, git diff --check and90/90 Node tests pass. Command:
+SOURCE ONLY: four explicit existing checks (jsdoc/imports/components/docs), targeted TypeScript on both source files, git diff --check and93/93 Node tests pass after the explicit event/context-restoration follow-up. The initial54f643fd candidate passed90/90 before these three regressions were added. Command:
 
 ```
 npm run check:jsdoc && npm run check:imports && npm run check:components && npm run check:docs &&

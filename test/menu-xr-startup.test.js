@@ -27,10 +27,11 @@ test("genuine layer dimensions allocated before first frame; manager duplicate p
   assert.deepEqual(f.events, [[2048, 1024]]);
   // Model only manager's repeated public setter call, not an XR frame/pose.
   f.device.setResolution(2048, 1024);
-  assert.equal(f.writes.length, 2); assert.equal(f.events.length, 1);
+  assert.equal(f.writes.length, 2);
+  assert.deepEqual(f.events, [[2048, 1024], [2048, 1024]], "native resize notification preserved despite omitted canvas assignments");
   f.device.setResolution(2200, 1100);
   assert.deepEqual(f.writes.slice(2), [["width", 2200], ["height", 1100]]);
-  assert.deepEqual(f.events[1], [2200, 1100]);
+  assert.deepEqual(f.events[2], [2200, 1100]);
   result.cleanup(); result.cleanup();
   assert.equal(f.device.setResolution, original);
   assert.equal(Object.hasOwn(f.device, "setResolution"), false);
@@ -87,4 +88,33 @@ test("delegates other receivers and context-loss calls; failed preparation resto
   assert.throws(() => prepareXrResolution(broken.app), error => error === failure);
   assert.equal(broken.device.setResolution, original);
   assert.equal(Object.hasOwn(broken.device, "setResolution"), false);
+});
+
+test("identical calls preserve native resize listener order, receiver and bookkeeping without duplicate assignments", () => {
+  const optimized = fixture(), native = fixture(), observed = [], expected = [];
+  for (const [f, records] of [[optimized, observed], [native, expected]]) {
+    f.device.on("resizecanvas", function (w, h) { records.push([w, h, this === f.device, this.canvas.width, this.canvas.height]); });
+  }
+  const result = prepareXrResolution(optimized.app);
+  native.device.setResolution(2048, 1024);
+  for (const [w, h] of [[2048, 1024], [2048, 1024], [2200, 1100], [2200, 1100]]) {
+    optimized.device.setResolution(w, h); native.device.setResolution(w, h);
+  }
+  assert.deepEqual(observed, expected);
+  assert.deepEqual(optimized.events, native.events, "same public resize event sequence and arguments as actual PC setter");
+  assert.equal(optimized.writes.length, 4, "two real size changes only");
+  assert.equal(native.writes.length, 10, "native identical calls otherwise reassign both canvas dimensions");
+  result.cleanup();
+});
+
+test("an existing app-owned setter keeps all its bookkeeping rather than partial native replay", () => {
+  const f = fixture(); let calls = 0;
+  const owned = function (w, h) { calls++; return GraphicsDevice.prototype.setResolution.call(this, w, h); };
+  f.device.setResolution = owned;
+  const result = prepareXrResolution(f.app);
+  f.device.setResolution(2048, 1024);
+  assert.equal(calls, 2, "custom bookkeeping executes for both public calls");
+  assert.equal(f.writes.length, 4, "unknown custom setters are deliberately not optimized");
+  assert.deepEqual(f.events, [[2048, 1024], [2048, 1024]]);
+  result.cleanup(); assert.equal(f.device.setResolution, owned);
 });

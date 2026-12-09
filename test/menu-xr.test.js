@@ -190,3 +190,24 @@ test("cancelled request ignores late success and ends only that newly started se
   const rejectedRetry = assert.rejects(retry, /destroyed/);
   f.api.destroy(); await rejectedRetry;
 });
+
+test("context loss invalidates startup view; restoration still needs a fresh native update and real render", async () => {
+  const f = fakeXr(), original = f.device.setResolution, entering = f.api.enter();
+  let ready = false;
+  entering.then(() => { ready = true; });
+  startRequested(f);
+  f.xr.views.list.push({}); f.xr.fire("update", { session: f.session });
+  // Source-only device event sequence, not an actual GPU context-loss claim.
+  f.device.contextLost = true; f.device.fire("devicelost");
+  f.app.fire("postrender");
+  await Promise.resolve(); assert.equal(ready, false);
+  assert.notEqual(f.device.setResolution, original, "startup adapter retained until a valid restored draw");
+  f.device.contextLost = false; f.device.fire("devicerestored");
+  f.app.fire("postrender");
+  await Promise.resolve(); assert.equal(ready, false, "pre-loss view cannot establish post-restore readiness");
+  f.xr.fire("update", { session: f.session }); f.app.fire("postrender");
+  await entering; assert.equal(ready, true);
+  assert.equal(f.device.setResolution, original);
+  f.api.destroy();
+  assert.equal(f.device.hasEvent("devicelost"), false, "owned device listener removed on host disposal");
+});

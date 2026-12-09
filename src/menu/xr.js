@@ -40,7 +40,7 @@ import { prepareXrResolution } from "./xr-startup.js";
  *   ended with `end({ restoreFlat: false })` (the host takes over, for example to start gameplay in VR).
  */
 export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd }) {
-  const xr = app.xr;
+  const xr = app.xr, device = app.graphicsDevice;
   const supported = Boolean(xr?.supported);
   let available = supported && xr.isAvailable(pc.XRTYPE_VR);
   /** @type {import("playcanvas").XrInputSource | null} */
@@ -62,9 +62,10 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
   /** @param {Error} [error] */
   const settleEntry = (error) => { const current = entry; entry = null; if (error) current?.reject(error); else current?.resolve(); };
   const clearStartup = () => { restoreResolution(); restoreResolution = () => {}; startupSession = null; renderedSession = null; };
+  const onDeviceLost = () => { renderedSession = null; };
   // Only a native XR update followed by its real render satisfies entry readiness.
   const onPostRender = () => {
-    if (!presenting || !startupSession || xr.session !== startupSession || renderedSession !== startupSession) return;
+    if (device.contextLost || !presenting || !startupSession || xr.session !== startupSession || renderedSession !== startupSession) return;
     clearStartup(); nativeEntry = null; settleEntry();
   };
   /** @type {string} */
@@ -139,7 +140,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
   const lp = new pc.Vec3(), lq = new pc.Quat();
   /** @param {XRFrame} frame */
   const onXrUpdate = (frame) => {
-    if (presenting && frame.session === startupSession && xr.views.list.length > 0) renderedSession = frame.session;
+    if (!device.contextLost && presenting && frame.session === startupSession && xr.views.list.length > 0) renderedSession = frame.session;
     const space = /** @type {{_referenceSpace?: XRReferenceSpace}} */ (/** @type {unknown} */ (xr))._referenceSpace;
     if (!space) return;
     const m = rig.getWorldTransform();
@@ -155,6 +156,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
     }
   };
   if (supported) {
+    device.on("devicelost", onDeviceLost);
     app.on("postrender", onPostRender);
     xr.on("update", onXrUpdate);
     xr.on("available", onAvailable);
@@ -303,6 +305,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
       afterSelect = [];
       if (presenting) xr.end();
       if (supported) {
+        device.off("devicelost", onDeviceLost);
         app.off("postrender", onPostRender);
         xr.off("update", onXrUpdate);
         xr.off("available", onAvailable);

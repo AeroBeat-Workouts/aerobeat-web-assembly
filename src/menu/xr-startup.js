@@ -14,10 +14,16 @@ export function prepareXrResolution(app) {
     return { prepared: false, cleanup() {} };
   }
   const original = device.setResolution;
+  // An existing app-owned override may do more bookkeeping; delegate it unchanged.
   const descriptor = Object.getOwnPropertyDescriptor(device, "setResolution");
   /** @this {import("playcanvas").GraphicsDevice} @param {number} w @param {number} h */
   function setResolution(w, h) {
-    if (this === device && !device.contextLost && device.canvas.width === w && device.canvas.height === h) return;
+    if (!descriptor && this === device && !device.contextLost && device.canvas.width === w && device.canvas.height === h) {
+      // PC 2.21.4 always notifies listeners, even when the dimensions are unchanged.
+      // Omit only the destructive canvas assignments, not the public resize event.
+      device.fire("resizecanvas", w, h);
+      return;
+    }
     return original.call(this, w, h);
   }
   const cleanup = () => {
