@@ -2621,7 +2621,8 @@ async function round5FirstVertical(J) {
           const drawn = row.input.attempts.filter(a => a.result === a.intent).every(a => row.input.rows.find(r => r.key === a.song)?.spawned.includes(a.eventId));
           if (!completed || !row.input.complete || row.input.errors.length || !drawn) throw new Error('No genuine rendered knee hit AND latched-then-miss before timeout/natural end; see actual per-song counts and attempts');
         } else {
-          // Merely admitting Mixed is not enough: observe the actual authored plan and native mode changes.
+          // Mode labels alone can switch before a single Boxing target is drawn.
+          // Require source-bound primitives, real Boxing dwell, then natural Flow return.
           const recipe = row.started.run?.recipe?.musicalVariants;
           if (recipe?.profile !== 'selected-v1' || recipe.mode !== 'mixed' || recipe.knees !== false || recipe.lane !== 'off' || row.started.knees !== false
             || !row.started.transition?.timeline) throw new Error('Mixed alone requires native knees OFF/lane Off selected-v1 and its actual authored transition plan');
@@ -2629,15 +2630,53 @@ async function round5FirstVertical(J) {
           row.observedModes = [];
           const mixed = await until(page, () => {
             const x = window.__integration, g = x.game, native = g.graph.gameplay.getSnapshot(), session = native.session;
-            const presentation = g.graph.renderer.lastModel?.presentation;
+            const presentation = g.graph.renderer.lastModel?.presentation, model = g.graph.renderer.lastModel;
             const mode = presentation === 'flow' ? 'flow' : presentation === 'boxing_collider' ? 'boxing' : null;
-            const key = `${g.sessionGeneration}|${g.graph.content.getSnapshot().packageId}|${x.state.run?.map?.id}`;
+            const content = g.graph.content.getSnapshot(), clock = g.graph.audio.getClockSnapshot();
+            const key = `${g.sessionGeneration}|${content.packageId}|${x.state.run?.map?.id}`;
+            const prepared = g.authoredTransitionsForContent?.(), now = session?.timelinePositionMs;
+            const segment = prepared?.segments?.find(s => now >= s.startMs && now < s.endMs), stream = segment?.content;
             const rows = window.__mixedFeatureModes ??= [];
-            if (mode && native.authoredModePlan?.currentMode === mode && native.selectedVariant?.mode === mode && (rows.at(-1)?.mode !== mode || rows.at(-1)?.key !== key)) rows.push({ key, mode, songMs: session.timelinePositionMs, rulesetId: session.rulesetId });
-            return rows.some(a => rows.some(b => b.key === a.key && b.mode !== a.mode && b.songMs > a.songMs));
+            if (!mode || session?.state !== 'playing' || !clock.playing || !Number.isFinite(now) || !Number.isFinite(clock.positionSeconds)
+              || !Number.isFinite(model?.nowMs) || Math.abs(model.nowMs - now) > 1000
+              || Math.abs(clock.positionSeconds * 1000 - now) > 1000 || prepared?.packageId !== content.packageId
+              || native.authoredModePlan?.currentMode !== mode || native.selectedVariant?.mode !== mode
+              || stream?.selectedVariant?.mode !== mode || stream.selectedVariant.variantId !== native.selectedVariant.variantId
+              || stream.selectedVariant.chartId !== native.selectedVariant.chartId || stream.selectedVariant.rulesetId !== session.rulesetId) return false;
+            if (rows.at(-1)?.mode !== mode || rows.at(-1)?.key !== key) rows.push({ key, mode, songMs: now,
+              rulesetId: session.rulesetId, rendered: [], firstRenderedSongMs: null, lastRenderedSongMs: null });
+            const phase = rows.at(-1);
+            for (const o of model.objects ?? []) {
+              if (o.kind !== 'icon' || !['left', 'right'].includes(o.role) || typeof o.assetId !== 'string' || !o.assetId
+                || !(o.alpha > 0) || !['x', 'y', 'z'].every(axis => Number.isFinite(o.position?.[axis]) && Number.isFinite(o.scale?.[axis]) && o.scale[axis] > 0)) continue;
+              const event = stream.resolvedEvents?.find(e => e.eventId === o.targetId && e.variantId === stream.selectedVariant.variantId
+                && e.chartId === stream.selectedVariant.chartId && Number.isFinite(e.centerTimestampMs)
+                && e.centerTimestampMs >= segment.startMs && e.centerTimestampMs < segment.endMs);
+              const type = event?.authoredBeat?.type;
+              if (typeof type !== 'string' || (mode === 'flow' ? type !== 'note' : type === 'note' || /^(knee_|squat$|weave_|obstacle$|bomb$)/u.test(type))) continue;
+              if (phase.firstRenderedSongMs === null) {
+                phase.firstRenderedSongMs = now;
+                window.__featureProofMedia.still(`mixed-${mode}-rendered-${rows.length}`);
+              }
+              phase.lastRenderedSongMs = now;
+              if (phase.rendered.length < 24 && !phase.rendered.some(r => r.eventId === event.eventId)) phase.rendered.push({
+                eventId: event.eventId, type, chartId: event.chartId, variantId: event.variantId, centerTimestampMs: event.centerTimestampMs,
+                songMs: now, frameMs: model.nowMs, kind: o.kind, role: o.role, assetId: o.assetId, position: { ...o.position }, scale: { ...o.scale } });
+              if (mode === 'boxing' && !phase.dwellStill && now - phase.firstRenderedSongMs >= 30000) {
+                window.__featureProofMedia.still('mixed-boxing-rendered-after-30s'); phase.dwellStill = true;
+              }
+            }
+            return rows.some((a, i) => {
+              const b = rows[i + 1], c = rows[i + 2];
+              return a.mode === 'flow' && b?.mode === 'boxing' && c?.mode === 'flow' && b.key === a.key && c.key === a.key
+                && a.songMs < b.songMs && b.songMs < c.songMs && a.rendered.length > 0 && b.rendered.length > 0 && c.rendered.length > 0
+                && b.lastRenderedSongMs - b.firstRenderedSongMs >= 30000;
+            });
           }, null, featureProof.timeoutMs);
           row.observedModes = await ev(() => window.__mixedFeatureModes ?? []); row.after = await read();
-          if (!mixed) throw new Error('Mixed did not genuinely present both Flow and Boxing; no invented transition acceptance');
+          row.coverage = { fullDaily: false, nativeHit: false,
+            note: 'Same-song source-bound Flow→Boxing→Flow submitted icons and ≥30 song-seconds of observed Boxing rendering. Natural audio/cuts, actual per-phase stills/video; native Boxing hit/score and full daily are not proven.' };
+          if (!mixed) throw new Error('Mixed lacks same-song source-bound rendered Flow/Boxing/Flow with 30s Boxing dwell; mode labels alone cannot pass');
         }
         }
         row.status = 'pass'; delete row.reason;

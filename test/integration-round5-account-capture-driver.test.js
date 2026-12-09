@@ -1487,14 +1487,123 @@ test('feature scenario preserves refusal media, checks same-song actual Mixed mo
   assert.match(code, /const admitted = await until/);
   assert.match(code, /row\.activation/);
   assert.match(code, /g\.graph\.renderer\.lastModel\?\.presentation/);
-  assert.match(code, /native\.authoredModePlan\?\.currentMode === mode/);
-  assert.match(code, /native\.selectedVariant\?\.mode === mode/);
+  assert.match(code, /native\.authoredModePlan\?\.currentMode !== mode/);
+  assert.match(code, /stream\.selectedVariant\.variantId !== native\.selectedVariant\.variantId/);
+  assert.match(code, /stream\.resolvedEvents\?\.find/);
   assert.match(code, /b\.key === a\.key/);
   assert.match(code, /window\.__featureProofMedia\.stop\(\)/);
   assert.match(code, /finalStillError/);
   assert.match(code, /await button\('b-button'\)/);
   assert.match(code, /await select\('pause-exit'\)/);
   assert.doesNotMatch(code, /endWorkout\(|startRun\(|setGameSetup|setWorkoutModifiers|\.seek\(/);
+});
+
+// Execute the real inline Mixed polling callback with source-only native-shaped doubles.
+// No browser, playback, hit/score or installed acceptance is represented here.
+function mixedRenderFixture() {
+  const marker = 'const mixed = await until(page, () => {';
+  const start = source.indexOf(marker), end = source.indexOf('}, null, featureProof.timeoutMs);', start);
+  assert.ok(start > 0 && end > start, 'extract existing inline callback only');
+  const stills = [], native = { session: {} }, content = { packageId: 'actual-package' }, clock = {};
+  const prepared = { packageId: content.packageId, segments: [
+    { startMs: 0, endMs: 10000, content: {} }, { startMs: 10000, endMs: 50000, content: {} },
+    { startMs: 50000, endMs: Infinity, content: {} },
+  ] };
+  const game = { sessionGeneration: 17, authoredTransitionsForContent: () => prepared,
+    graph: { content: { getSnapshot: () => content }, audio: { getClockSnapshot: () => clock },
+      gameplay: { getSnapshot: () => native }, renderer: { lastModel: null } } };
+  const window = { __integration: { game, state: { run: { map: { id: 'actual-map' } } } },
+    __mixedFeatureModes: [], __featureProofMedia: { still: label => stills.push(label) } };
+  const poll = vm.runInNewContext(`(() => {${source.slice(start + marker.length, end)}})`, { window });
+  function frame(now, mutate = () => {}) {
+    const segment = prepared.segments.find(s => now >= s.startMs && now < s.endMs);
+    const mode = segment === prepared.segments[1] ? 'boxing' : 'flow';
+    const variant = { mode, variantId: `${mode}-native-variant`, chartId: `${mode}-native-chart`, rulesetId: `${mode}-rules` };
+    const event = { eventId: `${mode}-event-${now}`, variantId: variant.variantId, chartId: variant.chartId,
+      centerTimestampMs: now, authoredBeat: { type: mode === 'flow' ? 'note' : 'straight', hand: 'left' } };
+    segment.content = { selectedVariant: variant, resolvedEvents: [event] };
+    native.session = { state: 'playing', timelinePositionMs: now, rulesetId: variant.rulesetId };
+    native.selectedVariant = { ...variant }; native.authoredModePlan = { currentMode: mode };
+    Object.assign(clock, { playing: true, positionSeconds: now / 1000 });
+    const icon = { kind: 'icon', targetId: event.eventId, role: 'left', assetId: `${mode}-actual-icon`, alpha: 1,
+      position: { x: -.5, y: 1, z: -3 }, scale: { x: 1, y: 1, z: 1 } };
+    const model = { presentation: mode === 'flow' ? 'flow' : 'boxing_collider', nowMs: now, objects: [icon] };
+    game.graph.renderer.lastModel = model;
+    mutate({ game, native, content, clock, prepared, segment, event, model, icon, window });
+    return poll();
+  }
+  return { frame, window, stills, game };
+}
+
+test('Mixed callback requires rendered same-song Flow→Boxing→Flow and at least thirty seconds of Boxing draws', () => {
+  const h = mixedRenderFixture();
+  assert.equal(h.frame(1000), false);
+  assert.equal(h.frame(11000), false);
+  assert.equal(h.frame(26000), false, 'fifteen seconds is not sufficient');
+  assert.equal(h.frame(42000), false, 'Boxing dwell alone is not the return to Flow');
+  assert.equal(h.frame(51000), true);
+  const rows = h.window.__mixedFeatureModes;
+  assert.deepEqual(Array.from(rows, row => row.mode), ['flow', 'boxing', 'flow']);
+  assert.equal(new Set(Array.from(rows, row => row.key)).size, 1);
+  assert.equal(rows[1].firstRenderedSongMs, 11000); assert.equal(rows[1].lastRenderedSongMs, 42000);
+  assert.equal(rows[1].rendered[0].eventId, 'boxing-event-11000');
+  assert.equal(rows[1].rendered[0].type, 'straight');
+  assert.equal(rows[1].rendered[0].variantId, 'boxing-native-variant');
+  assert.equal(rows[1].rendered[0].chartId, 'boxing-native-chart');
+  assert.equal(rows[1].rendered[0].centerTimestampMs, 11000);
+  assert.equal(h.stills.length, 4); assert.ok(h.stills.includes('mixed-boxing-rendered-after-30s'));
+});
+
+test('Mixed old mode-label-only counterexample cannot pass without genuine Boxing primitives or a return to Flow', () => {
+  const h = mixedRenderFixture(); h.frame(700);
+  assert.equal(h.frame(45100, ({ model }) => { model.objects = []; }), false);
+  assert.equal(h.frame(45500, ({ model }) => { model.objects = []; }), false);
+  assert.equal(h.window.__mixedFeatureModes.at(-1).rendered.length, 0);
+  assert.equal(h.stills.length, 1, 'no fabricated Boxing still');
+  const short = mixedRenderFixture(); short.frame(1000); short.frame(45000);
+  assert.equal(short.frame(51000), false, 'two actual pictures without thirty seconds of Boxing are insufficient');
+});
+
+for (const [defect, mutate] of Object.entries({
+  'wrong primitive kind': ({ icon }) => { icon.kind = 'text'; },
+  'wrong hand role': ({ icon }) => { icon.role = 'neutral'; },
+  'invisible primitive': ({ icon }) => { icon.alpha = 0; },
+  'missing asset': ({ icon }) => { delete icon.assetId; },
+  'nonfinite position': ({ icon }) => { icon.position.z = NaN; },
+  'nonfinite scale': ({ icon }) => { icon.scale.x = Infinity; },
+  'zero scale': ({ icon }) => { icon.scale.y = 0; },
+  'stale submitted model': ({ model }) => { model.nowMs -= 1001; },
+  'nonfinite frame clock': ({ model }) => { model.nowMs = NaN; },
+  'unbound target': ({ icon }) => { icon.targetId = 'not-a-canonical-event'; },
+  'source variant mismatch': ({ event }) => { event.variantId = 'another-variant'; },
+  'source chart mismatch': ({ event }) => { event.chartId = 'another-chart'; },
+  'selected variant mismatch': ({ native }) => { native.selectedVariant.variantId = 'another-variant'; },
+  'selected chart mismatch': ({ native }) => { native.selectedVariant.chartId = 'another-chart'; },
+  'wrong segment family': ({ segment }) => { segment.content.selectedVariant.mode = 'flow'; },
+  'wrong ruleset': ({ native }) => { native.session.rulesetId = 'another-ruleset'; },
+  'event outside segment': ({ event }) => { event.centerTimestampMs = 0; },
+  'Flow note masquerading as Boxing': ({ event }) => { event.authoredBeat.type = 'note'; },
+  'bomb hazard': ({ event }) => { event.authoredBeat.type = 'bomb'; },
+  'obstacle hazard': ({ event }) => { event.authoredBeat.type = 'obstacle'; },
+  'stopped audio': ({ clock }) => { clock.playing = false; },
+  'drifting audio': ({ clock }) => { clock.positionSeconds += 2; },
+  'prepared package mismatch': ({ prepared }) => { prepared.packageId = 'another-package'; },
+})) {
+  test(`Mixed callback rejects ${defect} despite correct mode labels`, () => {
+    const h = mixedRenderFixture(); h.frame(1000);
+    h.frame(11000, mutate); h.frame(42000, mutate);
+    assert.equal(h.frame(51000), false);
+    assert.equal(h.stills.some(label => label.includes('boxing')), false);
+  });
+}
+
+test('Mixed callback cannot combine rendered phases across run, package or map identities', () => {
+  for (const change of [({ game }) => { game.sessionGeneration++; },
+    ({ content, prepared }) => { content.packageId = prepared.packageId = 'next-package'; },
+    ({ window }) => { window.__integration.state.run.map.id = 'next-map'; }]) {
+    const h = mixedRenderFixture(); h.frame(1000); h.frame(11000); h.frame(42000);
+    assert.equal(h.frame(51000, change), false, 'cross-song mode sequence is not proof');
+  }
 });
 
 import { installModifierFeatureObservation, assessMirroredFeature, assessPlaybackFeature, assessAccessibilityFeature } from '../scripts/feature-proof-scenarios.mjs';
