@@ -56,3 +56,13 @@ Owner: Task Lead session-81394790-6fbe-47f5-96ee-ccb07274e792. Kit items go to L
 - Shared Country published (kit 3ae58c23, 00:51; includes all prior screens): adopt in the same intake. This is the latest kit pin for the intake.
 - Shared Birthday picker + Birthday hello published (kit 0da03b4d, 01:31; includes all prior screens): adopt in the same intake. This is now the latest intake pin.
 - Shared Pause + Results published (kit 6316be64, 05:40): adopt in src/gameplay.js (pause/results routes) after the current adoption batch lands. Host keeps audio units, run phase, recalibration, exit confirmation and navigation.
+
+## Resume point (checkpoint 06:45 Dec 9, before the 07:00 DSH restart)
+- Live: interim build 46b1c976 (runtime 72dd82e2, Spark e2e 7600/0), published 02:31.
+- Uncommitted in the working tree: shared-screen adoption by three workers.
+  - cade9560: Home/Library/Search/Preview on kit 4868d916 (Spark C until 08:00).
+  - 8ae9600f: Settings/Account/Privacy/Friends/Audio/Achievements/Theme/Weekly/Country/Birthday/Handle/Avatar/Safety/Data (Spark D).
+  - 94bafef1: Pause/Results, then Playing/Between (kit d0ba518b).
+  - Also uncommitted: the HUD note-fade, Multiplayer width and Create Rename fixes, the shots renumbering (Charts 271–272, Home 273–277) and the gallery (129/230).
+- Next: when the workers report, build, run the full e2e on Spark, commit, run critic round 3 (2–3 fresh critics on flat/phone/VR), then the clean republish via bsgen and reports to C4 and Lead 92.
+- If the workers are lost in the restart, re-dispatch from their briefs. The source edits survive in the working tree.
