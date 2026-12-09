@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { EventEmitter } from 'node:events';
 import { createHands, HOLD_MS } from '../src/menu/hands.js';
-import { featureProofConfig, installKneeFeatureInput } from '../scripts/feature-proof-scenarios.mjs';
+import { featureProofConfig, installFeatureFailureSanitizer, installKneeFeatureInput } from '../scripts/feature-proof-scenarios.mjs';
 const source = readFileSync(new URL('../scripts/e2e-integration.mjs', import.meta.url), 'utf8');
 const configSource = source.slice(source.indexOf('function accountCaptureConfig('), source.indexOf('\nconst accountCapture ='));
 const config = vm.runInNewContext(`(${configSource})`);
@@ -821,23 +821,68 @@ test('width smoke native sequence visits four worlds and uses real calibration/P
   assert.equal(state, 'stopped');
 });
 
-test('feature refusal returns through the real Preview Back key; active runs still exit natively', async () => {
+test('feature picks failures capture only bounded safe response and request selector/map/build without reading headers', async () => {
+  const page = new EventEmitter();
+  const code = source.slice(source.indexOf('  const dailyNetwork ='), source.indexOf("  page.on('worker'"));
+  const { dailyNetwork, dailyPending } = vm.runInNewContext(`(()=>{${code}; return {dailyNetwork,dailyPending};})()`, { page, todayDaily: '2026-12-09', featureProof: true, URL, installFeatureFailureSanitizer });
+  dailyNetwork.build = { assembly: 'real-build' };
+  const secret = 'TEST-CREDENTIAL-MUST-NOT-LEAK';
+  page.emit('response', { url: () => 'https://api.aerobeat-workouts.com/v1/picks', status: () => 400,
+    headers: () => { throw new Error('never inspect headers'); },
+    request: () => ({ method: () => 'POST', headers: () => { throw new Error('never inspect auth headers'); },
+      postDataJSON: () => ({ provider: 'beatsaver', mapId: '751f', via: secret, token: secret,
+        recipe: { musicalVariants: { profile: 'selected-v1', mode: 'mixed', lane: 'off', knees: true }, token: secret } }) }),
+    json: async () => ({ code: 'invalid_recipe', error: 'bad_request', message: `Bearer ${secret} https://signed.example/audio?token=${secret}`,
+      details: { issues: [{ code: 'invalid_value', path: ['recipe','musicalVariants'], message: 'Unsupported selected recipe' }], authorization: secret }, authorization: secret }),
+  });
+  await Promise.all([...dailyPending]);
+  const row = JSON.parse(JSON.stringify(dailyNetwork.traffic[0]));
+  assert.equal(row.status, 400); assert.equal(row.failure.code, 'invalid_recipe');
+  assert.deepEqual(Object.keys(row.failure).sort(), ['code','details_safe','error','message']);
+  assert.deepEqual(row.request, { musicalVariants: { profile: 'selected-v1', mode: 'mixed', lane: 'off', knees: true }, build: { assembly: 'real-build' }, map: { provider: 'beatsaver', mapId: '751f' } });
+  assert.ok(!JSON.stringify(row).includes(secret)); assert.ok(!JSON.stringify(row).includes('signed.example'));
+  assert.equal(row.failure.details_safe.issues[0].code, 'invalid_value');
+  const sanitize = installFeatureFailureSanitizer();
+  const bounded = sanitize({ message: 'x'.repeat(9000), details_safe: Array(100).fill({ message: 'y'.repeat(9000) }) });
+  assert.ok(JSON.stringify(bounded).length < 4096);
+});
+
+test('feature read sanitizes native preparation signal reason and admission stops on actual preparation error', async () => {
+  const window = { __integration: { round5: { route: 'between' }, state: { run: { playlist: { id: 'daily' }, map: { id: '751f' }, position: 0,
+    preparation: { status: 'error', operation: { signal: { reason: Object.assign(new Error('400 https://signed.example/a?token=PRIVATE'), { code: 'invalid_recipe' }) } } } } },
+    game: { desiredGameSetup: {}, graph: { content: { getSnapshot: () => ({ packageId: null }) }, gameplay: { getSnapshot: () => ({ session: { state: 'idle' } }) }, audio: { getClockSnapshot: () => ({ playing: false }) } } } } };
+  vm.runInNewContext(`(${installFeatureFailureSanitizer.toString()})()`, { window });
+  const start = source.indexOf('    const read = () => ev(', source.indexOf('  const runFeatureProof ='));
+  const readCode = source.slice(start, source.indexOf('    const returnHome =', start));
+  const read = vm.runInNewContext(`(()=>{${readCode};return read;})()`, { window, ev: async (fn, arg) => fn(arg) });
+  const snapshot = await read(); assert.equal(snapshot.run.preparation, 'error');
+  assert.equal(snapshot.run.preparationError.code, 'invalid_recipe');
+  assert.ok(!JSON.stringify(snapshot).includes('signed.example')); assert.ok(!JSON.stringify(snapshot).includes('PRIVATE'));
+  const waitStart = source.indexOf('      const settled = admitted');
+  const waitEnd = source.indexOf('      result.started = await read();', waitStart);
+  let calls = 0;
+  const result = await vm.runInNewContext(`(async()=>{${source.slice(waitStart,waitEnd)};return {settled,playing};})()`, { window, admitted: true, page: {},
+    until: async (_page, fn) => { calls++; return fn(); }, ev: async fn => fn() });
+  assert.equal(calls, 1); assert.equal(result.settled, true); assert.equal(result.playing, false, 'error is never admission or playing');
+});
+
+test('feature refusal uses real Preview Back and failed Between Exit; only playing runs press B to pause', async () => {
   const start=source.indexOf('    const returnHome = async () => {',source.indexOf('  const runFeatureProof ='));
   const code=source.slice(start,source.indexOf('\n    await ev(() => window.__integration.contentReady)',start));
   assert.ok(start>0);
-  for(const initial of ['preview','results','playing']) {
-    const state={route:initial,run:initial==='playing',calls:[]};
-    const realm={ev:async()=>state.run,route:async name=>state.route===name,
+  for(const initial of ['preview','results','playing','between']) {
+    const state={route:initial,run:['playing','between'].includes(initial),calls:[]};
+    const realm={ev:async()=>state.run,route:async name=>state.route===name, page: {}, until: async()=>['home','results'].includes(state.route),
       button:async key=>{assert.equal(key,'b-button');state.calls.push(key);state.route='pause';},
       target:async key=>assert.equal(key,'pause-exit'),
       select:async key=>{
-        const expected={preview:'preview-back',results:'results-home',pause:'pause-exit'}[state.route];
+        const expected={preview:'preview-back',results:'results-home',pause:'pause-exit',between:'between-exit'}[state.route];
         assert.equal(key,expected,'only an actual native control can recover this route');
         state.calls.push(key);state.route=key==='pause-exit'?'results':'home';state.run=false;
       }};
     const home=vm.runInNewContext(`(()=>{${code};return returnHome;})()`,realm);
     await home(); assert.equal(state.route,'home');
-    assert.deepEqual(state.calls,initial==='playing'?['b-button','pause-exit','results-home']:[initial==='preview'?'preview-back':'results-home']);
+    assert.deepEqual(state.calls,initial==='playing'?['b-button','pause-exit','results-home']:[initial==='between'?'between-exit':initial==='preview'?'preview-back':'results-home']);
   }
 });
 

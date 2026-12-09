@@ -13,6 +13,36 @@ export function featureProofConfig(readFlag, { account, mode, daily, width, retu
   return { scenarios, timeoutMs };
 }
 
+// One bounded diagnostic whitelist, shared by Node network observation and the
+// page's native preparation error reader. Never inspect transport headers/URLs.
+export function installFeatureFailureSanitizer() {
+  const text = value => typeof value !== 'string' ? null : value
+    .replace(/\b(?:https?|wss?):\/\/[^\s"'<>]+/giu, '[redacted-url]')
+    .replace(/\bBearer\s+[^\s,"'}]+/giu, 'Bearer [redacted]')
+    .replace(/\b[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{10,}\b/gu, '[redacted-token]')
+    .replace(/((?:authorization|access[_-]?token|id[_-]?token|refresh[_-]?token|token|password|secret|signature)["']?\s*[:=]\s*["']?)[^\s,"'}]+/giu, '$1[redacted]')
+    .replace(/\b[A-Za-z0-9_+\/-]{80,}={0,2}\b/gu, '[redacted-opaque]')
+    .slice(0, 512);
+  const details = (value, depth = 0) => {
+    if (typeof value === 'string') return text(value);
+    if (value === null || typeof value === 'boolean' || typeof value === 'number') return value;
+    if (depth >= 3 || typeof value !== 'object') return null;
+    if (Array.isArray(value)) return value.slice(0, 8).map(v => details(v, depth + 1));
+    return Object.fromEntries(['code', 'message', 'path', 'field', 'expected', 'received', 'issues', 'reason']
+      .filter(key => Object.hasOwn(value, key)).map(key => [key, details(value[key], depth + 1)]));
+  };
+  const sanitize = value => {
+    const v = typeof value === 'string' ? { message: value } : value ?? {};
+    const nested = v.error && typeof v.error === 'object' ? v.error : {};
+    let safe = details(v.details_safe ?? v.details ?? nested.details ?? null);
+    if (JSON.stringify(safe).length > 2048) safe = JSON.stringify(safe).slice(0, 2048);
+    return { code: text(v.code ?? nested.code), error: text(typeof v.error === 'string' ? v.error : nested.message),
+      message: text(v.message ?? nested.message), details_safe: safe };
+  };
+  if (typeof window !== 'undefined') { window.__featureFailureSanitizer = sanitize; return null; }
+  return sanitize;
+}
+
 // Serialized into the existing IWER page. ONLY controller grip poses are written.
 // Product calibration, content, clocks, evidence, reducers and scores stay read-only.
 export function installKneeFeatureInput() {

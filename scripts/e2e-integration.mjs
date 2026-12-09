@@ -80,7 +80,7 @@ import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-cap
 import { installRound5BootObserver, assessRound5Boot } from './round5-boot-observation.mjs';
 import { witnessedCameraContinue, witnessedBetweenResume, witnessedDisabledOptions } from './round5-checkpoint-witness.mjs';
 import { workoutAccountConfig } from './workout-account-fixture.mjs';
-import { featureProofConfig, installKneeFeatureInput, installModifierFeatureObservation, assessMirroredFeature, assessPlaybackFeature } from './feature-proof-scenarios.mjs';
+import { featureProofConfig, installFeatureFailureSanitizer, installKneeFeatureInput, installModifierFeatureObservation, assessMirroredFeature, assessPlaybackFeature } from './feature-proof-scenarios.mjs';
 import { installFeatureProofMedia } from './feature-proof-media.mjs';
 import { installVrLegibilityObserver, loadPublicVrThresholds, captureVrLegibility } from './vr-legibility-observation.mjs';
 
@@ -495,6 +495,7 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
       return u.origin === 'https://api.aerobeat-workouts.com' && /^\/v1\/(?:playlists\/daily|picks|maps\/[^/]+\/[^/]+(?:\/(?:package|audio))?|jobs\/[^/]+)$/u.test(u.pathname) ? u : null;
     };
     const selector = value => value && ({ profile: value.profile, mode: value.mode, lane: value.lane, knees: value.knees });
+    const failureSanitizer = featureProof ? installFeatureFailureSanitizer() : null;
     page.on('response', response => {
       const u = relevant(response.url()); if (!u || dailyNetwork.traffic.length >= 4000) return;
       const request = response.request();
@@ -502,11 +503,17 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
       const selected = u.searchParams.get('musicalVariants');
       try { if (selected) row.recipe = selector(JSON.parse(selected)); } catch { row.invalidSelector = true; }
       if (request.method() === 'POST' && u.pathname === '/v1/picks') {
-        try { const body = request.postDataJSON(); Object.assign(row, { provider: body.provider, mapId: body.mapId, via: body.via, recipe: selector(body.recipe?.musicalVariants) }); } catch { row.invalidPick = true; }
+        try {
+          const body = request.postDataJSON();
+          if (featureProof) row.request = { musicalVariants: selector(body.recipe?.musicalVariants), build: dailyNetwork.build ?? null,
+            map: { provider: failureSanitizer({ message: body.provider }).message, mapId: failureSanitizer({ message: body.mapId }).message } };
+          else Object.assign(row, { provider: body.provider, mapId: body.mapId, via: body.via, recipe: selector(body.recipe?.musicalVariants) });
+        } catch { row.invalidPick = true; }
       }
       dailyNetwork.traffic.push(row);
       if (response.status() >= 400 || u.pathname === '/v1/picks' || u.pathname.startsWith('/v1/jobs/')) {
         const pending = response.json().then(body => {
+          if (featureProof && u.pathname === '/v1/picks' && response.status() >= 400) row.failure = failureSanitizer(body);
           if (['queued', 'leased', 'done', 'failed'].includes(body.state)) row.jobState = body.state;
           const code = body.code ?? body.error?.code ?? body.error;
           if (typeof code === 'string' && /^[a-z0-9_-]{1,100}$/iu.test(code)) row.errorCode = code;
@@ -2262,21 +2269,28 @@ async function round5FirstVertical(J) {
         'mirror', 'speed', 'mirror-speed', 'modifier-combo-1', 'modifier-combo-2', 'fixed-easy', 'fixed-normal', 'fixed-hard', 'fixed-expert', 'fixed-expert-plus',
         'auto-up', 'auto-down', 'use-theme-on', 'use-theme-off']
         .map(key => ({ key, status: 'pending', reason: featureProof.scenarios.includes(key) ? 'not yet run' : 'not exercised in this run; pending', media: [] })) };
+    J.dailyNetwork.build = matrix.build;
+    await page.evaluate(installFeatureFailureSanitizer);
     const save = () => writeFileSync(path.join(mediaDirectory, 'matrix.json'), JSON.stringify(matrix, null, 2));
     save();
     const read = () => ev(() => {
       const x = window.__integration, g = x.game, c = g.graph.content.getSnapshot(), s = g.graph.gameplay.getSnapshot();
       return { route: x.round5.route, run: x.state.run ? { playlist: x.state.run.playlist.id, map: x.state.run.map.id,
-        position: x.state.run.position, recipe: x.state.run.recipe, preparation: x.state.run.preparation?.status } : null,
+        position: x.state.run.position, recipe: x.state.run.recipe, preparation: x.state.run.preparation?.status,
+        preparationError: window.__featureFailureSanitizer(x.state.run.preparation?.error ?? x.state.run.preparation?.operation?.signal?.reason) } : null,
         knees: g.desiredGameSetup.kneeStrikesEnabled, session: s.session, packageId: c.packageId,
         selectedVariant: g.activeGameplayConfiguration?.selectedVariant ?? c.selectedVariant,
-        clock: g.graph.audio.getClockSnapshot(), error: g.lastError?.message ?? null,
+        clock: g.graph.audio.getClockSnapshot(), error: window.__featureFailureSanitizer(g.lastError).message,
         transition: g.preparedAuthoredTransitions ? { initial: g.preparedAuthoredTransitions.initial?.selectedVariant,
           flow: g.preparedAuthoredTransitions.flow?.selectedVariant, boxing: g.preparedAuthoredTransitions.boxing?.selectedVariant,
           timeline: g.preparedAuthoredTransitions.timeline } : null };
     });
     const returnHome = async () => {
-      if (await ev(() => Boolean(window.__integration.state.run))) {
+      if (await route('between', 200)) {
+        // A failed preparation is idle gameplay, not a pauseable Play session.
+        await select('between-exit');
+        if (!await until(page, () => ['home', 'results'].includes(window.__integration.round5.route), null, 15000)) throw new Error('Native feature Between Exit did not reach Home/Results');
+      } else if (await ev(() => Boolean(window.__integration.state.run))) {
         await button('b-button'); await target('pause-exit'); await select('pause-exit');
         if (!await route('results')) throw new Error('Native feature Exit did not reach Results');
       }
@@ -2339,7 +2353,10 @@ async function round5FirstVertical(J) {
         && a.startedAt === p.attemptStartedAt && a.input === 'ray' && a.consumed === true, nativeConsumption: a?.nativeConsumption ?? null }; }, held);
       await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
       const admitted = await until(page, () => Boolean(window.__integration.state.run) || window.__integration.round5.route !== 'preview', null, 5000);
-      const playing = admitted && await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing', null, 180000);
+      const settled = admitted && await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing'
+          || window.__integration.state.run?.preparation?.status === 'error', null, 180000);
+        const playing = settled && await ev(() => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing'
+          && window.__integration.state.run?.preparation?.status !== 'error');
       result.started = await read();
       const actual = await ev(() => { const g = window.__integration.game, c = g.graph.content.getSnapshot(); return { fixed: g.athleteDifficulty,
         siblings: c.siblingCharts, rate: g.graph.audio.getPlaybackRate(), snapshotMode: g.graph.gameplay.getSnapshot().selectedVariant?.mode }; });
@@ -2423,7 +2440,10 @@ async function round5FirstVertical(J) {
           nativeConsumption: a?.nativeConsumption ?? null, nativeRelease: a?.nativeRelease ?? null }; }, held);
         const admitted = await until(page, () => Boolean(window.__integration.state.run)
           || window.__integration.round5.route !== 'preview', null, 5000);
-        const playing = admitted && await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing', null, 180000);
+        const settled = admitted && await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing'
+          || window.__integration.state.run?.preparation?.status === 'error', null, 180000);
+        const playing = settled && await ev(() => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing'
+          && window.__integration.state.run?.preparation?.status !== 'error');
         if (playing) {
           const startSeconds = await ev(() => window.__integration.game.graph.audio.getClockSnapshot().positionSeconds);
           row.audioAdvanced = await until(page, start => { const c = window.__integration.game.graph.audio.getClockSnapshot(); return c.playing && c.positionSeconds > start + .25; }, startSeconds, 15000);
