@@ -2,9 +2,13 @@
 
 Derrick approved this phase through C4 on December 8, 2026 at 14:54 ET. Build Flow sabers and Boxing gloves first; the helmet is held. Preserve the actual hands, body, rig, weights, rest transforms, morphs and poses. No new asset is art-accepted yet.
 
-## Current decision — December 8, 20:01 ET
+## Current decision — December 8, 22:26 ET
 
-**The actual rendering fixes work. Art and final fit are still NOT YET.** One bounded Saber redesign and a wrist-shaped Glove cavity are underway; no new heavy job is released.
+**Provider access recovered; the goal is active, not blocked. Art and final fit remain NOT YET.** No native work ran during the interruption. Completed source is recovered: Saber006 plans1,472 game triangles with swept head/directional panels/base ribbon; Glove003 plans2,448 with a locally centered wrist cuff enclosing the corrected3,577 witnesses. Neither is an actual exported result.
+
+**Exact continuation:** Lead read all49 C003 READY lines and released ONE early C003 real-app attempt22:26, using the already-built Saber005/Glove002 with corrected sockets and authored core. Fresh admission and unchanged strict profiles apply; physically return before23:00. No B load may overlap it. After full C return, serialize ONE Glove003 and ONE Saber006 native job if time/headroom permit, inspect actual exports/all eight views, and build the final paired candidate. Saber006 deliberately adds.060 asset length to.2544010857213576 to preserve blade proportions after moving broad hardware beyond the hand; factory scale2/G/12 old waist constants are unchanged. Lead accepts that bounded authoring choice for this attempt, not art or runtime fit.
+
+Checkpoint1ef5a75d413403d39896f55efe2b6c751f847d7b is pushed/exact-remote verified with Dolt. Real build003 completed20:10 (1,271 modules/1.25s); C003 has not yet produced captures. Jobs1094/1095/1100 were collected0; no parent background jobs remain. Three reusable lessons were recorded and memory rebuilt1,654 records with semantic_backend local-vector. Current recovery status sent to C4 at22:24. The existing23:00 hardware boundary is not extended by provider downtime.
 
 | Deliverable | Actual result | Next change |
 | --- | --- | --- |
