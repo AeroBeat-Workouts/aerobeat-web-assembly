@@ -654,6 +654,26 @@ test('source-only prepared family forwards loaded annotations without inheriting
   }
 });
 
+test('source-only adaptive sibling projection preserves optional annotations and package hashes', async () => {
+  const f = familyConsumer(null, null, 'aerobeat-api-beatsaver');
+  f.stored.get(f.entries[0].packageId).musicalVariants = Object.freeze({ fixture: 'selected annotations' });
+  f.stored.get(f.entries[2].packageId).musicalVariants = Object.freeze({ fixture: 'sibling annotations' });
+  let siblings;
+  f.graph.content.loadSiblingPackages = async packages => { siblings = packages; };
+  await f.game.selectLibraryPackage({ collectionId: 'next', ...f.entries[0] }, 1, f.owner);
+  await f.game.prepareAdaptiveSong(f.owner, 'xr');
+  assert.ok(siblings, 'actual adaptive method must call the existing native loadSiblingPackages port');
+  assert.equal(siblings.length, f.entries.length);
+  for (const wrapper of siblings) {
+    const loaded = f.stored.get(wrapper.package.packageId);
+    assert.equal(wrapper.package, loaded.package);
+    assert.equal(wrapper.packageHash, loaded.handle.packageHash, 'annotation forwarding does not change authored hash identity');
+    assert.equal(wrapper.musicalVariants, loaded.musicalVariants, 'exact optional loaded annotation object reaches the sibling port');
+    assert.equal(Object.hasOwn(wrapper, 'musicalVariants'), Object.hasOwn(loaded, 'musicalVariants'));
+  }
+  assert.equal(f.events.filter(event => event[0] === 'reprocess').length, 0);
+});
+
 test('server-origin policy does not swallow invalid or missing persisted content', async () => {
   const f = familyConsumer(null, null, 'aerobeat-api-beatsaver');
   f.graph.authoring.loadPackage = async () => { throw new Error('package hash mismatch'); };
