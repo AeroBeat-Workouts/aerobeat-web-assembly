@@ -2,6 +2,14 @@
 
 Approved bounded P0 from Parent467 under fz8cg. Child aerobeat-web-assembly-kuszq. Branch menu-integration. Owner worker06; Parent owns actual browser/build. No graphics fixes, CSP widening, app.js/modifier/recipe/CLI/E2E changes. README and current main plan read. Source03 architecture lane is read-only.
 
+## Current decision: C4 accepted telemetry limitation; camera state contract pending
+
+C4 decision11:44 accepts webcam-only CSP-blocked telemetry as a known harmless console error because the pinned API has no supported opt-out. Both classic and ESM1.0.1 initialize the logger; do not repin ESM, alter upstream bytes or relax CSP. Producer task hhuwl is closed as documentation-only10dfc91, no effective source fix and no Root intake. P3 aerobeat-web-assembly-y73nt tracks a future newer-upstream supported opt-out. VR/controller zero-MediaPipe loading is still required and independent; Parent owns actual capture.
+
+Next approved non-UI slice under this same kuszq Bead may touch only src/menu/webcam.js, src/production-cv-service.js and focused tests, after Parent relays92's interface. Proposed additive hook: optional AbortSignal and immutable phase/cameraReady/progress/error snapshots, actual feed ready after permission/video.play before model loading, real ready only after CV load, real failure/Retry with a fresh failed adapter, cancel/dispose/replacement cannot late-ready. Preserve start-only-on-explicit-Camera-selection and existing generations/leases. No UI or body-position gating. If already MP-ready, the UI skips tracking to T-pose; after ready a soft upper-body-in-frame hint may never block Continue; before ready instructions only. UI813/92 owns those views. Root index/app/library regions belong to Parent/03 and are excluded. Await actual native-vs-menu consumer contract to avoid a second camera/CV instance.
+
+Historical diagnosis and first source results follow; later decisions above supersede earlier logging-disable acceptance wording.
+
 ## Diagnosis before edits
 
 Observed: C4 relays unwanted MediaPipe loading/telemetry in controller/XR sessions. Actual old Quest console also has graphics errors; those are separate and expressly outside this task. No local actual browser reproduction is claimed.
