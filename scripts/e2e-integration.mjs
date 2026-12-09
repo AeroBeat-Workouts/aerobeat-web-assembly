@@ -2424,14 +2424,14 @@ async function round5FirstVertical(J) {
         if (modifierCases.includes(scenario)) await runModifierFeature(scenario, row);
         else {
         await select(`preview-mode-${scenario === 'mixed' ? 'mixed' : round5PlayMode}`);
-        if (scenario === 'knees') {
-          if (!await ev(() => window.__integration.game.desiredGameSetup.kneeStrikesEnabled)) {
-            for (let n = 0; n < 3; n++) await select('preview-modifiers-down');
-            await select('preview-mod-knees');
-          }
-          if (!await ev(() => window.__integration.game.desiredGameSetup.kneeStrikesEnabled === true)) throw new Error('Native knees modifier did not turn ON');
-          await page.evaluate(installKneeFeatureInput);
+        const wantsKnees = scenario === 'knees';
+        if (await ev(() => window.__integration.game.desiredGameSetup.kneeStrikesEnabled) !== wantsKnees) {
+          // Knees is row7 on both the installed seven-row and new nine-row Preview.
+          for (let n = 0; n < 3; n++) await select('preview-modifiers-down');
+          await select('preview-mod-knees');
         }
+        if (await ev(() => window.__integration.game.desiredGameSetup.kneeStrikesEnabled) !== wantsKnees) throw new Error(`Native ${scenario} knees state did not become ${wantsKnees}`);
+        if (wantsKnees) await page.evaluate(installKneeFeatureInput);
         row.before = await read();
         await ev(label => window.__featureProofMedia.still(label), `${scenario}-selected`);
         const held = await select('preview-workout-cta');
@@ -2467,7 +2467,9 @@ async function round5FirstVertical(J) {
           if (!completed || !row.input.complete || row.input.errors.length || !drawn) throw new Error('No genuine rendered knee hit AND latched-then-miss before timeout/natural end; see actual per-song counts and attempts');
         } else {
           // Merely admitting Mixed is not enough: observe the actual authored plan and native mode changes.
-          if (row.started.run?.recipe?.musicalVariants?.mode !== 'mixed' || !row.started.transition?.timeline) throw new Error('Mixed silently fell back or lacks its actual authored transition plan');
+          const recipe = row.started.run?.recipe?.musicalVariants;
+          if (recipe?.profile !== 'selected-v1' || recipe.mode !== 'mixed' || recipe.knees !== false || recipe.lane !== 'off' || row.started.knees !== false
+            || !row.started.transition?.timeline) throw new Error('Mixed alone requires native knees OFF/lane Off selected-v1 and its actual authored transition plan');
           await ev(() => { window.__mixedFeatureModes = []; });
           row.observedModes = [];
           const mixed = await until(page, () => {

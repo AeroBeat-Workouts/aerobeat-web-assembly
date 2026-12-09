@@ -886,6 +886,25 @@ test('feature refusal uses real Preview Back and failed Between Exit; only playi
   }
 });
 
+test('standalone Mixed resets native knees OFF while explicit knee case turns ON on seven- and nine-row Preview', async () => {
+  const start = source.indexOf("        const wantsKnees = scenario === 'knees';");
+  const code = source.slice(start, source.indexOf('        row.before = await read();', start));
+  assert.ok(start > 0);
+  for (const count of [7, 9]) for (const initial of [true, false]) for (const scenario of ['mixed', 'knees']) {
+    let value = initial, scroll = 0, installed = 0; const calls = [];
+    const window = { __integration: { game: { desiredGameSetup: { get kneeStrikesEnabled() { return value; } } } } };
+    const run = vm.runInNewContext(`(async()=>{${code}})`, { window, scenario,
+      ev: async fn => fn(), page: { evaluate: async () => { installed++; } }, installKneeFeatureInput: () => {},
+      select: async key => { calls.push(key); if (key === 'preview-modifiers-down') { assert.ok(scroll < count - 4); scroll++; }
+        else { assert.equal(key, 'preview-mod-knees'); assert.ok(scroll <= 6 && scroll + 4 > 6, 'native row7 must actually be visible'); value = !value; } },
+    });
+    await run(); const wanted = scenario === 'knees';
+    assert.equal(value, wanted); assert.equal(installed, wanted ? 1 : 0);
+    assert.deepEqual(calls, initial === wanted ? [] : ['preview-modifiers-down','preview-modifiers-down','preview-modifiers-down','preview-mod-knees']);
+  }
+  assert.match(source, /recipe\.knees !== false \|\| recipe\.lane !== 'off' \|\| row\.started\.knees !== false/u);
+});
+
 test('modifier proof configures genuine nine-row Preview controls with five native downs and otherwise baseline Flow', async () => {
   for (const dirty of [false, true]) {
     const keys = ['lane90', 'lane360', 'obstacles', 'nobombs', 'onehanded', 'seated', 'knees', 'mirror', 'speed'];
