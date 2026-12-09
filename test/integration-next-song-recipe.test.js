@@ -22,12 +22,12 @@ function appHook(name) {
 // real API adapter. The HTTP denial is deliberate: never fake a playable package
 // or native readiness. The real binary→content→Mixed SDK success is covered by
 // authored-transition-runtime.test.js, not replaced by a permissive game stub.
-function previewHost({tier = 'admin', lane = 'off', locked = false} = {}) {
+function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, locked = false} = {}) {
   const requests = [], notices = [], routes = [];
   const map = {id:'unit-selected', provider:'beatsaver', mapId:'unit-selected'};
   const playlist = {id:'unit-playlist', maps:[map]};
   const state = {mode:'menu', run:null, athleteTier:tier};
-  const vertical = {route:'preview', playlist, previewMode:'mixed', previewLane:lane, busy:false, error:''};
+  const vertical = {route:'preview', playlist, previewMode:mode, previewLane:lane, busy:false, error:''};
   const setup = {kneeStrikesEnabled:true, obstaclesEnabled:true};
   let actions, view;
   const api = createApiClient({getToken:()=>'unit-token', fetch:async(input, options)=> {
@@ -35,9 +35,12 @@ function previewHost({tier = 'admin', lane = 'off', locked = false} = {}) {
     return Response.json({message:'selected service unavailable'}, {status:403});
   }});
   const game = {getWorkoutModifiersSnapshot:()=>({locked, speed:1}), refreshLibrary:async()=>assert.fail('denied content cannot publish'),
-    selectGameplayAxes:async()=>assert.fail('Mixed is not a renamed single-mode ruleset')};
+    selectGameplayAxes:async ruleset=>{
+      assert.notEqual(mode,'mixed','Mixed must not be renamed to a single-mode ruleset');
+      assert.ok(['flow_colliders_v1','boxing_collider_v1'].includes(ruleset));
+    }};
   const context = vm.createContext({state, vertical, game, flatUi:{}, auth:{athlete:{}}, content:{playlistOfTheDay:playlist},
-    menu:{xr:{active:true}, app:{}, context:{camera:{}}, rig:{}, hidden:false},
+    menu:{xr:{active:xr}, app:{}, context:{camera:{}}, rig:{}, hidden:false},
     createNextSongPreparation, createSongPreparation, createRunRecipe, selectedApiRecipe,
     apiContent:{isApiSong:()=>true, playlistStarted(){}, prepare:(song,via,options)=>prepareApiSong(api,song,{
       ...options, importPackages:async()=>assert.fail('denied content cannot import'),
@@ -76,14 +79,29 @@ function previewHost({tier = 'admin', lane = 'off', locked = false} = {}) {
   assert.match(h.state.run.preparation.operation.signal.reason.message,/selected service unavailable/);
  });
 
- test('Mixed keeps paid/active admission and the unrelated lane guard before content work', async()=> {
-  for(const options of [{tier:null},{tier:'free'},{locked:true},{lane:'90'},{lane:'360'}]) {
+ test('Mixed and lanes retain paid/active and VR-only admission before content work', async()=> {
+  for(const options of [{tier:null},{tier:'free'},{locked:true},
+    ...['90','360'].flatMap(lane=>[{lane,xr:false},{lane,mode:'flow',tier:'free'},{lane,locked:true}])]) {
     const h=previewHost(options); h.play();
     await new Promise(resolve=>setImmediate(resolve));
     assert.equal(h.requests.length,0); assert.equal(h.state.run,null);
-    if(options.lane) { assert.equal(h.view.playDisabled,true); assert.match(h.vertical.error,/Lane charts/); }
-    else assert.ok(h.notices.length>0);
+    if(options.xr===false) { assert.equal(h.view.playDisabled,true); assert.match(h.view.error,/require VR/); }
+    if(options.tier==='free' && options.lane) assert.equal(h.view.playLocked,true);
+    assert.ok(h.notices.length>0);
   }
+ });
+
+ for(const lane of ['90','360']) for(const mode of ['flow','boxing','mixed']) test(`actual ${mode}/${lane} Preview reaches exact selected-v1 content request`, async()=> {
+  const h=previewHost({lane,mode});
+  assert.equal(h.view.playDisabled,false); assert.equal(h.view.playLocked,false);
+  h.play();
+  for(let i=0;i<20;i++) await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(h.requests.length,1);
+  assert.deepEqual(h.requests[0].body.recipe,{musicalVariants:{profile:'selected-v1',mode,lane,knees:true}});
+  assert.ok(Object.isFrozen(h.state.run.recipe.musicalVariants));
+  assert.equal(h.state.run.recipe.musicalVariants.lane,lane);
+  assert.equal(h.state.run.hostedStarted,false);
+  assert.match(h.state.run.preparation.operation.signal.reason.message,/selected service unavailable/);
  });
 
 // Execute the actual app-owned preparation composition with SDK/API boundaries

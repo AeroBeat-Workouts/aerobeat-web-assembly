@@ -15,6 +15,67 @@ import { authoredTransitionStateAt } from '../src/authored-transition-timeline.j
 import { normalizeWorkoutModifiers } from '../src/workout-modifiers.js';
 import vm from 'node:vm';
 import { createRunRecipe, applyRunAuthoredSelection } from '../src/integration/run-recipe.js';
+import { createAeroPlayCanvasRenderer } from '@aerobeat/web-renderer';
+import { authoredXrLaneState } from '../src/authored-transition-timeline.js';
+
+for (const lane of ['90','360']) test(`actual host ${lane} binding drives closed binary, native heading and real renderer lane transform`, async t => {
+  const data = await fixture(), bundle = structuredClone(data.bundle);
+  const annotations = bundle.musicalVariants;
+  const direction = lane === '90' ? 'lane-turns' : 'full-circle';
+  if (lane === '90') {
+    annotations.schemaVersion=4; annotations.plannerVersion='4.0.0';
+    delete annotations.policy.cueLeadMs;
+    annotations.plans=[{variant:direction,initialState:{clockPosition:12,headingDegrees:0},transitions:[22,32].map((seconds,index)=>({
+      id:`lane-turns:authored:literal-${index}`,sourceCandidateId:`literal-${index}`,sourceCandidateKind:'authored',
+      cueTimeMs:seconds*1000-4500,cutTimeMs:seconds*1000,authoredBeat:seconds*2,state:{clockPosition:index?12:3,headingDegrees:index?0:90}
+    }))}];
+  } else {
+    annotations.policy.minimumSpacingMs=1000;
+    annotations.plans=[bakeAuthoredVariantPlan({variant:direction,timing,durationMs,occupiedIntervalsMs:[],policy:{...annotations.policy,cueLeadMs:600},
+      actions:Array.from({length:12},(_,index)=>({id:`circle-${index}`,authoredBeat:(17+index*2)*2}))})];
+    assert.equal(annotations.plans[0].transitions.length,12);
+  }
+  annotations.stanceActions=[];
+  const [exported]=await exportConvertedPackages({bundle,song:data.audio});
+  const content=await load(exported.bytes,data.packageId), sdk=createAeroGameplaySessionCoordinator();
+  t.after(()=>{content.destroy();sdk.destroy();});
+  const renderer=createAeroPlayCanvasRenderer({});
+  // Real PlayCanvas entity transform, no canvas/WebGL or rendered-frame claim.
+  const pc=renderer.playcanvas, root=new pc.Entity('source-lane');
+  renderer.gameplayLaneRoot=root; renderer.app={};
+  t.after(()=>{root.destroy();renderer.app=null;renderer.gameplayLaneRoot=null;renderer.destroy();});
+  const source=await readFile(new URL('../src/integration/app.js',import.meta.url),'utf8');
+  const start=source.indexOf('async function playLibrarySong('),end=source.indexOf('\n/** @param {{collectionId:',start);
+  let selected,prepared;
+  const game={async setAuthoredTransitionSelection(value){return selected=normalizeAuthoredTransitionSelection(value);},
+    async playInHostedVr(_host,pair){
+      assert.deepEqual(selected,{packageId:pair.packageId,mode:null,direction});
+      prepared=await prepareAuthoredTransitionContent(content,{selection:selected,xr:true});
+      sdk.configureContent({packageId:pair.packageId,selectedVariant:prepared.initial.selectedVariant,resolvedEvents:prepared.initial.resolvedEvents});
+      sdk.configureAuthoredHeadingPlan(prepared.headingPlan);
+    }};
+  const play=vm.runInNewContext(source.slice(start,end)+'\nplayLibrarySong',{game,applyRunAuthoredSelection,menu:{app:{},context:{camera:{}},rig:{},theme:{}}});
+  await play({xr:true,purpose:'play',recipe:createRunRecipe({mode:'flow',lane,knees:false})},{collectionId:'source-import',packageId:data.packageId},{onProgress(){}},()=>{});
+  const calibration={shoulderHeightM:1.5,armSpanM:1.7,facingYawRad:0,hitPlaneDistanceM:.6,bodyCentreM:{x:.2,z:.3},cellMetres:.3};
+  const states=[];
+  for(const cut of prepared.headingPlan.transitions){
+    for(const at of [cut.cutTimeMs-.001,cut.cutTimeMs]){
+      sdk.seekTo(at);
+      const state=authoredTransitionStateAt(prepared.timeline,at);
+      assert.equal(sdk.getSnapshot().authoredHeadingPlan.currentState.headingDegrees,state.headingDegrees);
+      const projected=authoredXrLaneState(calibration,state.headingDegrees);
+      renderer.applyGameplayLaneFrame(projected.lane);
+      const point=root.getWorldTransform().transformPoint(new pc.Vec3(.2,0,-.7));
+      assert.ok(Number.isFinite(point.x)&&Number.isFinite(point.z));
+      if(at===cut.cutTimeMs) states.push({heading:state.headingDegrees,x:point.x,z:point.z,yaw:projected.calibration.facingYawRad});
+    }
+  }
+  assert.equal(states.at(-1).heading,0);
+  assert.equal(new Set(states.map(state=>state.heading)).size,lane==='90'?2:12);
+  assert.ok(states.some(state=>Math.abs(state.x-.2)>.1),'real lane geometry moves away from front');
+  assert.ok(states.some(state=>state.yaw!==calibration.facingYawRad),'native equipment projection turns with lane');
+  if(lane==='90') assert.deepEqual(states.map(state=>state.heading),[90,0]);
+});
 
 // Actual host prepared-package handoff with real binary content and SDK family.
 // No fabricated native readiness or installed/renderer acceptance is asserted.
@@ -112,7 +173,7 @@ async function makeFixture(manual = false, kneeVersion = null) {
   assert.deepEqual(bundle, before, 'actual audio attachment/rebinding must not mutate the converter result');
   assert.equal(new TextDecoder().decode(exported.bytes.subarray(0, 8)), 'AEROPKG1');
   assert.equal((await inspectAuthoredPackageExport(exported.bytes)).version, 2, 'v3 sidecar travels inside the existing metadata-v2 binary');
-  return { exported, packageId: pkg.packageId, originalSidecar: musicalVariants, audio };
+  return { exported, packageId: pkg.packageId, originalSidecar: musicalVariants, audio, bundle };
 }
 
 async function load(bytes, packageId) {

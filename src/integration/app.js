@@ -868,13 +868,13 @@ function primaryView() {
     handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier) };
   if (vertical.route === "preview") {
     const choices = previewChoices(), modifiers = game.getWorkoutModifiersSnapshot();
-    const recipeGap = choices.lane !== "off";
+    const needsVr = choices.lane !== "off" && !menu.xr.active;
     return { ...shared, ...choices, modifiers, difficulty: vertical.difficulty, xr: Boolean(menu.xr.active),
       handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
       obstaclesOff: !getGameSetupSnapshot().obstaclesEnabled || modifiers.noObstacles,
-      playlist: playlistView(vertical.playlist), page: vertical.page, playDisabled: recipeGap || modifiers.locked,
-      playLocked: choices.mode !== "flow" && !paidWorkoutAccess(),
-      error: vertical.error || (recipeGap ? "Generated lane charts are not connected yet." : ""),
+      playlist: playlistView(vertical.playlist), page: vertical.page, playDisabled: needsVr || modifiers.locked,
+      playLocked: (choices.mode !== "flow" || choices.lane !== "off") && !paidWorkoutAccess(),
+      error: vertical.error || (needsVr ? "Lane changes require VR. Enter VR or choose lanes Off." : ""),
       useTheme: isThemePickerTier(state.athleteTier) ? readPlaylistThemeToggle(pickerStorage(), vertical.playlist?.id) !== false : Boolean(vertical.playlist?.themeId), progress: vertical.progress };
   }
   if (vertical.route === "options") return { ...shared, difficulty: vertical.difficulty, obstaclesOff: !getGameSetupSnapshot().obstaclesEnabled, oneHanded: false, seated: false };
@@ -939,6 +939,9 @@ function requirePaidWorkout() {
 function admitWorkout(choices) {
   const modifiers = game.getWorkoutModifiersSnapshot();
   if (modifiers.locked) { say("Finish or exit the current workout before starting another."); return false; }
+  // Lane charts use native XR equipment and renderer pivots. A retained Preview
+  // choice after XR exit must not start a webcam/flat directional workout.
+  if (choices.lane !== "off" && !menu.xr.active) { say("Lane changes require VR. Enter VR or choose lanes Off."); return false; }
   const modified = modifiers.seated || modifiers.oneHanded || modifiers.speed !== 1 || modifiers.mirror || modifiers.noObstacles || modifiers.noBombs || getGameSetupSnapshot().obstaclesEnabled === false;
   return (choices.mode === "flow" && choices.lane === "off" && choices.knees !== false && !modified) || requirePaidWorkout();
 }
@@ -1110,7 +1113,6 @@ function showRound5(route, supplied = null, actions = null) {
         play: () => { const p = vertical.playlist, choices = previewChoices();
           if (vertical.busy) return;
           if (!p?.maps?.length) { vertical.error = "This playlist has no available songs. Choose another playlist."; refreshRound5(); return; }
-          if (choices.lane !== "off") { vertical.error = "Lane charts are not ready yet. Choose lanes Off."; refreshRound5(); return; }
           if (!admitWorkout(choices)) return;
           void startRun("play", p, p.maps[0], Boolean(menu.xr.active), p.maps).catch((error) => { vertical.error = message(error); refreshRound5(); say(`Could not start: ${message(error)}`); }); },
         options: () => { syncDifficulty(); showRound5("options"); }, selectMode,
