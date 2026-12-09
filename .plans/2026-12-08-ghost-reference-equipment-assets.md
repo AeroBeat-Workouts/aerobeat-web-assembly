@@ -2,7 +2,7 @@
 
 Derrick approved this phase through C4 on December 8, 2026 at 14:54 ET. Build Flow sabers and Boxing gloves first; the helmet is held. Preserve the actual hands, body, rig, weights, rest transforms, morphs and poses. No new asset is art-accepted yet.
 
-## Current execution — December 9, 09:45 ET
+## Current execution — December 9, 10:05 ET
 
 Both first-pass exports completed and fully returned under unchanged controls. Saber007 returned08:55:33.324ET; Glove004 started09:00:52.408 and returned09:01:26.216ET. Parent read both actual result files and inactive/dead units. No owned PID/thread/cgroup/container/GPU compute remains; retained B/C claims are unchanged.
 
@@ -19,6 +19,10 @@ Parent independently verified80/80 actual body/base/index/morph checks,31joints/
 The runtime worker personally opened all80 originals. Parent personally opened40 critical originals: all32 hand close-ups across both modes/detail levels/hands/four views, four Boxing TOP forearm views and four front whole-body views. The matched cuffs visibly improve wrist seating without the former broad shared-mouth gap; continuous contact is not certified. **Saber still has large TOP grip clearance in all four cases; its blade remains subdued at whole-body distance.** The glove's thumb/flank and black palm remain angular. Both models remain **ART NOT YET**.
 
 **Next: the final approved product correction.** Existing Saber and Glove authors started SOURCE-ONLY008/005 at09:44ET. Diagnose the demonstrated remaining faults before changing their existing model scripts. Preserve the working four cuff throats, all body data, fixtures, frames, mirrors and budgets. No B/native/export/render GO has been issued. Parent will read and checkpoint source, serialize the two actual exports with full physical return between them, then inspect the real paired build and use fresh literal critics before sending candid boards through C4. Maximum two product passes and December9 23:00 physical-return cutoff remain binding. No third product pass is authorized.
+
+Glove005 source is ready10:02ET. Its diagnosed hard support joins, truncated thumb centers and sparse cap sampling are corrected locally; the black palm assignment is narrower and curved. All cavities, lower cuffs and selection stay bit-identical to004; fixture and matched-case coverage are unchanged. Predicted GAME2,496 triangles each (four spare), HIGH19,136. These are source predictions, not actual art or native results. Parent read the diagnosis/diff,27-line READY,26-line preparation helper and full175-line launcher. Source SHA`07bd1ee263095de0c8415e357981fbf7015e6b240a5922cdcf0efa804002a9ff`; launcherSHA`21d741a65a5ab1543353a1f2f46ea502eb0ac9c67777803cac9e9c0e6b4bbf7c`. The launcher reverses exactly to004 except namespace. Checkpoint, fresh admission and its separate ONE B005 release are next; Saber008 source is still in progress.
+
+C006 controllers are also source-prepared only. Parent read all26 READY lines,13 check lines and72 launch lines, and independently compared all six controllers with005: only006 namespaces/build paths and37781/37782 ports differ. Same profile and original failures remain. Actual008/005 exports, full returns, parent views, separate build GO and actual006 bytes are prerequisites to actual-byte READY. No C006 execution GO exists.
 
 ### Earlier source preparation notes — superseded by actual results above
 
@@ -110,7 +114,7 @@ C4's 18:19 direction supersedes mandatory raw-mesh reconstruction for the rigid 
 
 Game budgets: Saber ≤1,500 triangles; Glove ≤2,500; ≤4 material families each; zero image maps. Omit fine detail under this budget rather than add geometry. Report actual triangulated GLB counts and draws. Retain raw, cleaned high, game low and editable Blender source. Do not stage the 347.8 MB uncompressed glove blend. Retained raw PLYs and compressed archives remain available.
 
-Saber GLB long axis is −Z; measured grip point remains `[0,0,-0.055404309430586905]` through005 and must remain through006. Factory scale remains2; reference Hand seats are L(.042,.073), R(-.040,.0735) in XY. The original nonreference behavior is unchanged. The old approximate 0.034-world-unit opening is coarse and axis-specific, NOT a universal fit diameter; current app images show clearance. Fit the prop to the preserved actual hand, not the reverse.
+Saber GLB long axis is −Z; measured grip point remains `[0,0,-0.055404309430586905]` for every approved correction, including008. Factory scale remains2; reference Hand seats are L(.042,.073), R(-.040,.0735) in XY. The original nonreference behavior is unchanged. The old approximate 0.034-world-unit opening is coarse and axis-specific, NOT a universal fit diameter; current app images show clearance. Fit the prop to the preserved actual hand, not the reverse.
 
 Glove origin is Hand; +Y distal, +X thumb, +Z dorsal, opening −Y. Factory scale remains0.75, left/right frame Y rotations +90/−90, retained child +Z0.05 is compensated, and the right-child X mirror occurs ONCE. Bind-design witness containment is not actual posed-factory fit or exhaustive wall-thickness proof.
 
@@ -124,7 +128,7 @@ Keep the existing acceptance tracker in Lead session `session-ac7c7ec8-461f-4036
 
 ## Admitted resources — no widening
 
-C4 explicitly granted B 64 GiB unified memory per job at 16:28, GPU visible. Retain B claim `14933e47ae114fcb9a5479bca18a7c0a` and C claim `f54952b6c61c43f79c91ed2b1958f83a`; NEVER release/reclaim them. B window is December8 15:30–23:00 ET; physically return before23:00. Fresh registry, named-host SSH and headroom/baseline before every load. ONE heavy job at a time; verify complete physical return before the next, including serialized Blender.
+C4 explicitly granted B 64 GiB unified memory per job at 16:28, GPU visible. Retain B claim `14933e47ae114fcb9a5479bca18a7c0a` and C claim `f54952b6c61c43f79c91ed2b1958f83a`; NEVER release/reclaim them. The current approved B/C window is December9 08:00–23:00 ET, maximum two product passes; physically return before23:00. This supersedes the expired December8 window. Fresh registry, named-host SSH and headroom/baseline before every load. ONE heavy job at a time; verify complete physical return before the next, including serialized Blender.
 
 B: CPU0–7 for ALL threads plus kernel cpuset, no owned swap, 270-second watchdog/300-second unit. Hard stop if host MemAvailable falls more than64 GiB from its fresh baseline. Existing host swap is not owned-job swap. No other host, heavy local fallback or silent memory/profile widening.
 

@@ -1,0 +1,13 @@
+PASS retarget-only browser.cjs SHA256 43f286492c36de9d96849cd5c981f8c2d339a74c24cd840bf8a0df5072e7264a
+PASS retarget-only snapshot.py SHA256 fc4fc94f0bf194b5365ce712eb1393df208eaf1143bc35e43990e393d48dcc34
+PASS retarget-only driver.mjs SHA256 a3cd0af9fe7d0771b316395468a3eac28933f23ae6c6e5e48e4c2c9ce3a3c1b3
+PASS retarget-only collect-return.mjs SHA256 29f9ae76df1c1e390536c47855b7079c9467dc1b0dd502a014cf1a3034bce65b
+PASS retarget-only start-c.sh SHA256 8765ced00fd754ddd8e1efda1e94a358600846014503f8794f644802f4975917
+PASS retarget-only run-driver.sh SHA256 71d89c00d8a7b57bcb6b726959cbcee80a03bc896758e88e5060ee02f8b80d6d
+PASS snapshot Python syntax (no execution)
+PASS embedded Python syntax start-c.sh 0
+PASS embedded Python syntax start-c.sh 1
+PASS embedded Python syntax start-c.sh 2
+PASS embedded Python syntax run-driver.sh 0
+PASS prepared-only: no actual006dist/capture/build-manifest
+PASS all six controllers parse; no controller executed

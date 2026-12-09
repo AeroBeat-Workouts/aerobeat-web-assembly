@@ -231,8 +231,11 @@ def organic_face_material(theta, height, cuff, shoulder):
         return 2
     if shoulder-.040<height<shoulder+.055 and abs(math.sin(theta))<.68:
         return 2  # Cyan shoulder panels wrap both sides of the white knuckle.
-    if 1.35<theta<2.85 and height<shoulder-.010:
-        return 1  # One coherent palm pad, clear of the rounded palmar thumb.
+    palm_low=cuff+.105; palm_high=shoulder-.025
+    palm_t=(2*height-palm_low-palm_high)/(palm_high-palm_low)
+    palm_half_angle=.58*math.sqrt(max(0,1-palm_t*palm_t))
+    if abs(theta-2.10)<palm_half_angle:
+        return 1  # Narrow curved inset; no broad constant-angle black slab.
     return 0
 
 
@@ -336,7 +339,7 @@ def organic_profiles(design, angular, outer_rows, inner_rows, case_key=None):
                 return [x*(1-t)+y*t for x,y in zip(a,b)]
         return tip
     extra=outer_rows-inner_rows-5
-    thumb_heights=[-.080,-.050,-.020,.010,.040,.070,.100]
+    thumb_heights=[-.120,-.085,-.045,-.005,.035,.075,.115,.145]
     cap_extra=extra-len(thumb_heights)
     assert cap_extra>0
     outer_heights=sorted(inner_heights+[cuff+d for d in (.012,.035,.065,.085)]+[shoulder+.012]+
@@ -376,17 +379,22 @@ def organic_profiles(design, angular, outer_rows, inner_rows, case_key=None):
                     nx,ny=normals[k]; support_gaps.append(nx*vertex[0]+ny*vertex[1]-ss[k])
                 inner_vertex=cavity_row[i]
                 gaps.append(math.hypot(vertex[0]-cx,vertex[1]-cy)-math.hypot(inner_vertex[0]-cx,inner_vertex[1]-cy))
-        # Circumscribe BOTH rounded thumb sections with the existing normals.
-        # Radial base vertices cluster on the mitten's hull corners; using their
-        # ray angles undersampled the round thumb even at the high LOD.
+        # Compact smooth maxima round only the thumb/body joins, not the whole
+        # glove. Taper centers too: a zero-radius off-axis end must disappear
+        # inside the body instead of leaving a suddenly truncated support shelf.
         thumb_sections=[(tx,ty,rx,ry,math.sqrt(1-((h-th)/rh)**2))
             for tx,ty,th,rx,ry,rh in ((.165,.060,-.015,.085,.080,.115),
                                       (.155,.120,.065,.085,.082,.080))
             if abs(h-th)<rh]
         if thumb_sections:
-            rounded_supports=[max([max(nx*v[0]+ny*v[1] for v in row)]+
-                [nx*tx+ny*ty+math.hypot(nx*rx,ny*ry)*factor+.004
-                 for tx,ty,rx,ry,factor in thumb_sections]) for nx,ny in normals]
+            rounded_supports=[]
+            for nx,ny in normals:
+                support=max(nx*v[0]+ny*v[1] for v in row)
+                for tx,ty,rx,ry,factor in thumb_sections:
+                    thumb=(nx*tx+ny*ty+math.hypot(nx*rx,ny*ry)+.004)*factor
+                    blend=max(.016-abs(support-thumb),0)/.016
+                    support=max(support,thumb)+.004*blend*blend
+                rounded_supports.append(support)
             row=polygon(rounded_supports,h)
         outer.append(row)
     panels=[[organic_face_material((i+.5)*step,(outer_heights[j]+outer_heights[j+1])/2,cuff,shoulder)
@@ -550,8 +558,8 @@ def cleanup_case(args):
         return obj
     original=high
     original.name=original.data.name='reference-glove-observed-contour-donor'
-    high=retopo('reference-glove-clean-high',96,64,33)
-    game=retopo('reference-glove-game',32,24,9)
+    high=retopo('reference-glove-clean-high',96,65,33)
+    game=retopo('reference-glove-game',32,25,9)
     bpy.data.objects.remove(original,do_unlink=True)
     bm=bmesh.new(); bm.from_mesh(game.data)
     projection_bvh=BVHTree.FromBMesh(bm); bm.free()
@@ -719,7 +727,7 @@ def cleanup_case(args):
             rendered_views.append(filename)
         for obj in objects:
             obj.hide_render=True
-    report={'stage':'004 Dec9 product pass1: matched cuff variant; pending native views/app fit',
+    report={'stage':'005 Dec9 final product pass2: smooth thumb joins and curved palm; frozen004 cuffs; pending native/app',
         'case_key':args.case_key,'canonical_frame':'LEFT convention; RIGHT factory mirror ONCE, no premirror',
         'game':game_path.name,'high':high_path.name,
         'game_bytes':game_path.stat().st_size,'high_bytes':high_path.stat().st_size,
@@ -790,7 +798,7 @@ def cleanup_stage(args):
     for material in list(bpy.data.materials):
         if material.users==0:bpy.data.materials.remove(material)
     bpy.ops.wm.save_as_mainfile(filepath=str(out/'glove-editable.blend'),compress=True)
-    manifest={'stage':'004 matched static cuff variants; actual app/art acceptance pending',
+    manifest={'stage':'005 final product pass2; frozen004 matched cuffs; actual native/app/art acceptance pending',
         'canonical_frame':'All files LEFT convention; factory mirrors right ONCE',
         'input_witness_count':3577,'shared_upper_hand_witnesses':2630,
         'variants':reports,
