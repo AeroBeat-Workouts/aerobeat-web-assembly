@@ -1,6 +1,8 @@
 # Meshy trial — generated and tested; not ready to ship
 
-**60 included credits bought two recognizable textured models. Both imported into the real private build, but fitting is not accepted.** No extra credit purchase or permanent credits were used. One fresh visual review per prop is running; no further generation or art iteration is authorized by this trial.
+**Closed NOT YET by Derrick at14:28ET: better than our earliest attempts, but not game-ready.** The Glove is warped and has holes. The Saber is dagger-sized rather than the required in-game length, with a tiny clipping strap and an untextured-looking appearance. No extra credit purchase or permanent credits were used; the trial consumed60included credits. No more Meshy generation or modeling under this trial.
+
+Derrick's diagnosis is that the supplied style renders are not true orthographic views of one object, confusing image-to-3D. The next approved assignment is consistent dimensioned turnaround sheets, before further modeling. Both unfinished critic workers were stopped after his verdict; no completed independent critic verdict or second review pass is claimed.
 
 Open `comparison/index.html` for the original reference / fitted Meshy / previous-best images. It includes front, side, TOP and three-quarter for both detail levels and hands. Image files are unmodified; the HTML only scales their display. TOP has no literal reference, and the original three-quarter views are incomplete or not cleanly isolated. Separate captures are not a certified camera or pixel match.
 
@@ -39,7 +41,13 @@ The raw capture gate remains **FALSE** because `/favicon.ico` returned404. The e
 
 The run used the existing software-only Spark D path, CPUs0–7 on all observed threads and the remote kernel,8GiB/noSwap, one browser and bounded native/driver lifetimes. Parent verified complete D/local physical return at14:17ET before any image analysis. Local kernel samples were null and remain **UNPROVEN**. The real2,095-frame fixture was byte-verified, then only its owned D copy and Chromium temporary directory were removed after return. Original footage is preserved and not published. No B/C resources or claims were touched.
 
-Fresh critics `.9.4`/`.9.5` are the sole visual review pass. Their verdicts are pending. No installed, GPU-hardware, Quest, public or default promotion is claimed. Existing body acceptance and helmet hold remain unchanged. Optional humanoid generation stays deferred.
+Fresh critics `.9.4`/`.9.5` were interrupted after Derrick's rejection, before finishing. No independent visual PASS is claimed. No installed, GPU-hardware, Quest, public or default promotion occurred. Existing body acceptance and helmet hold remain unchanged. Optional humanoid generation stays deferred.
+
+## Saber texture finding
+
+**Meshy returned textures; the export did not drop them.** Parent independently compared all three embedded image payloads in the raw service GLB, fitted GLB and actual built GLB: every byte is identical, with the same normal/base-color/metallic-roughness bindings. Each image is2,048×2,048. The extracted original base-color atlas is `texture-check/saber-returned-base-color.jpg`, personally opened; it contains white/graphite panels, markings and green blade regions. Its original SHA256 is `568eb2edc6cec97c41b6941e3ea6a4d6996c0e2f91b4df0c78df464dee6944ca`. No emissive texture or emissive material factor was returned. The exact cause of the dark, untextured-looking game appearance was not established; no new native run was used to investigate it.
+
+The fitted Saber also reused the prior prototype's authored length.2544010857 at scale2 (about.5088021714world units), rather than first confirming the canonical in-game length. That normalization is not evidence that Meshy could not produce a longer model. The turnaround assignment must confirm the current game asset/config dimensions before labeling them; the solo agent's reported.75world-unit length is not treated here as independently verified.
 
 Plan:`.plans/2026-12-09-ghost-meshy-paid-trial.md`; Bead`aerobeat-web-assembly-yddvd.13.31.9`.
 
