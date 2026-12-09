@@ -873,7 +873,7 @@ function primaryView() {
       handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
       obstaclesOff: !getGameSetupSnapshot().obstaclesEnabled || modifiers.noObstacles,
       playlist: playlistView(vertical.playlist), page: vertical.page, playDisabled: needsVr || modifiers.locked,
-      playLocked: (choices.mode !== "flow" || choices.lane !== "off") && !paidWorkoutAccess(),
+      playLocked: (choices.mode !== "flow" || choices.lane !== "off" || choices.knees === true) && !paidWorkoutAccess(),
       error: vertical.error || (needsVr ? "Lane changes require VR. Enter VR or choose lanes Off." : ""),
       useTheme: isThemePickerTier(state.athleteTier) ? readPlaylistThemeToggle(pickerStorage(), vertical.playlist?.id) !== false : Boolean(vertical.playlist?.themeId), progress: vertical.progress };
   }
@@ -922,8 +922,12 @@ async function loadPlaylistProgress(playlist) {
 }
 // Three independent axes; knees belongs to game setup, never the six WorkoutModifiers.
 function previewChoices() {
+  const setup = getGameSetupSnapshot();
+  // Clear stale On after sign-out/downgrade at the actual native preference owner,
+  // not just in the row drawing. Entitled explicit choices survive Preview/runs.
+  if (!paidWorkoutAccess() && setup.kneeStrikesEnabled === true) setGameSetupSnapshot({ ...setup, kneeStrikesEnabled: false });
   return { mode: vertical.previewMode ?? gameplayMode(), lane: vertical.previewLane ?? "off",
-    knees: getGameSetupSnapshot().kneeStrikesEnabled !== false };
+    knees: paidWorkoutAccess() && setup.kneeStrikesEnabled === true };
 }
 // Existing selected-v1 contract; the run captures it before any await, then
 // carries it through pick/poll/package/audio and package-bound native selection.
@@ -943,7 +947,7 @@ function admitWorkout(choices) {
   // choice after XR exit must not start a webcam/flat directional workout.
   if (choices.lane !== "off" && !menu.xr.active) { say("Lane changes require VR. Enter VR or choose lanes Off."); return false; }
   const modified = modifiers.seated || modifiers.oneHanded || modifiers.speed !== 1 || modifiers.mirror || modifiers.noObstacles || modifiers.noBombs || getGameSetupSnapshot().obstaclesEnabled === false;
-  return (choices.mode === "flow" && choices.lane === "off" && choices.knees !== false && !modified) || requirePaidWorkout();
+  return (choices.mode === "flow" && choices.lane === "off" && choices.knees !== true && !modified) || requirePaidWorkout();
 }
 async function selectMode(mode) {
   if (vertical.busy || state.mode !== "menu" || !["flow", "boxing", "mixed"].includes(mode)) return;
@@ -963,7 +967,7 @@ function selectPreviewLane(lane) {
 }
 function selectPreviewKnees(on) {
   if (vertical.busy || state.mode !== "menu") return;
-  if (on !== true && !requirePaidWorkout()) return;
+  if (!requirePaidWorkout()) return;
   setGameSetupSnapshot({ ...getGameSetupSnapshot(), kneeStrikesEnabled: on === true }); refreshRound5();
 }
 async function selectPreviewModifier(key, value) {
@@ -1455,7 +1459,7 @@ async function playSong(run) {
         check();
       }
       const setup = getGameSetupSnapshot();
-      if ((setup.kneeStrikesEnabled !== false) !== knees) setGameSetupSnapshot({ ...setup, kneeStrikesEnabled: knees });
+      if ((setup.kneeStrikesEnabled === true) !== knees) setGameSetupSnapshot({ ...setup, kneeStrikesEnabled: knees });
       const selection = await nextSong.take(run, map, via, options);
       check();
       await playLibrarySong(run, selection, options, check);

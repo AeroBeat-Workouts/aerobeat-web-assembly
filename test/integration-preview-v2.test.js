@@ -190,14 +190,27 @@ test('native controls request host changes only; repeated requests do not optimi
   f.press('preview-workout-cta'); assert.equal(f.calls.at(-1)[0], 'play');
 });
 
-test('knees default On independently of every mode and lane, and explicit Off is retained', t => {
+test('knees default Off independently of every mode and lane, and paid explicit On is retained', t => {
   for (const mode of ['flow', 'boxing', 'mixed']) for (const lane of ['off', '90', '360']) {
     const f = fixture({ xr: true, patch: { mode, lane, knees: undefined } }); t.after(() => f.cleanup());
-    f.press('preview-mod-knees'); assert.deepEqual(f.calls, [['setKnees', false]], `${mode}/${lane}`);
+    f.press('preview-mod-knees'); assert.deepEqual(f.calls, [['setKnees', true]], `${mode}/${lane}`);
     assert.equal(f.view.knees, undefined, 'default is presentation, not a write to host state');
-    f.screen.update({ ...f.view, knees: false });
-    f.press('preview-mod-knees'); assert.deepEqual(f.calls.at(-1), ['setKnees', true]);
+    f.screen.update({ ...f.view, knees: true });
+    f.press('preview-mod-knees'); assert.deepEqual(f.calls.at(-1), ['setKnees', false]);
     assert.equal(f.calls.some(c => c[0] === 'selectMode' || c[0] === 'setLane' || c[0] === 'play'), false);
+  }
+});
+
+test('guest/free knees row is locked Off with native Pro crown state, even with stale On',t=>{
+  for(const signedIn of [false,true]){
+    const f=fixture({patch:{paid:false,signedIn,knees:true}});t.after(()=>f.cleanup());
+    const row=f.find('preview-mod-knees');
+    assert.equal(row.locked,true,'public kit locked presentation draws Pro crown');
+    assert.equal(row.greyed,true);
+    f.press('preview-mod-knees');assert.deepEqual(f.calls,[]);
+    f.screen.update({...f.view,paid:true,knees:false});
+    assert.equal(row.locked,false);assert.equal(row.greyed,false);
+    f.press('preview-mod-knees');assert.deepEqual(f.calls,[['setKnees',true]]);
   }
 });
 

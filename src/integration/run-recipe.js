@@ -11,7 +11,7 @@
  */
 export function createRunRecipe(choices) {
   if (!choices || !['flow', 'boxing', 'mixed'].includes(choices.mode) || !['off', '90', '360'].includes(choices.lane) || (choices.knees !== undefined && typeof choices.knees !== 'boolean')) throw new TypeError('Invalid run recipe axes');
-  return Object.freeze({ musicalVariants: Object.freeze({ profile: 'selected-v1', mode: choices.mode, lane: choices.lane, knees: choices.knees ?? true }) });
+  return Object.freeze({ musicalVariants: Object.freeze({ profile: 'selected-v1', mode: choices.mode, lane: choices.lane, knees: choices.knees === true }) });
 }
 
 /** Validate without copying: both prepare paths must retain the owning run's snapshot.

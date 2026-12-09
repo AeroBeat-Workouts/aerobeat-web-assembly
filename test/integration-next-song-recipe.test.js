@@ -8,6 +8,8 @@ import vm from 'node:vm';
 import {createRunRecipe, selectedApiRecipe} from '../src/integration/run-recipe.js';
 import {createApiClient, prepareApiSong} from '../src/integration/api-content.js';
 import {createSongPreparation} from '../src/integration/song-preparation.js';
+import {defaultAeroGameSetupSnapshot} from '../src/game-setup-coordinator.js';
+test('native setup owner defaults knee strikes Off',()=>assert.equal(defaultAeroGameSetupSnapshot.kneeStrikesEnabled,false));
 
 const appSource = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
 function appHook(name) {
@@ -22,13 +24,13 @@ function appHook(name) {
 // real API adapter. The HTTP denial is deliberate: never fake a playable package
 // or native readiness. The real binary→content→Mixed SDK success is covered by
 // authored-transition-runtime.test.js, not replaced by a permissive game stub.
-function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, locked = false} = {}) {
+function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, locked = false, knees = false} = {}) {
   const requests = [], notices = [], routes = [];
   const map = {id:'unit-selected', provider:'beatsaver', mapId:'unit-selected'};
   const playlist = {id:'unit-playlist', maps:[map]};
   const state = {mode:'menu', run:null, athleteTier:tier};
   const vertical = {route:'preview', playlist, previewMode:mode, previewLane:lane, busy:false, error:''};
-  const setup = {kneeStrikesEnabled:true, obstaclesEnabled:true};
+  const setup = {kneeStrikesEnabled:knees, obstaclesEnabled:true};
   let actions, view;
   const api = createApiClient({getToken:()=>'unit-token', fetch:async(input, options)=> {
     requests.push({url:String(input), body:JSON.parse(options.body), signal:options.signal});
@@ -45,7 +47,7 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
     apiContent:{isApiSong:()=>true, playlistStarted(){}, prepare:(song,via,options)=>prepareApiSong(api,song,{
       ...options, importPackages:async()=>assert.fail('denied content cannot import'),
       acquireBeatSaverAudio:async()=>assert.fail('denied content cannot acquire audio')},()=>assert.fail('selected cannot fall back'),via)},
-    getGameSetupSnapshot:()=>setup, setGameSetupSnapshot:()=>assert.fail('unchanged knees'), gameplayMode:()=>'flow',
+    getGameSetupSnapshot:()=>setup, setGameSetupSnapshot:next=>Object.assign(setup,next), gameplayMode:()=>'flow',
     calibrationUi:{complete:true}, ONBOARDING_V2_ROUTES:[], overlays:null, kitHost:null,
     paidWorkoutAccess:undefined, starting:false, Boolean, DOMException, Date,
     say:text=>notices.push(text), message:error=>error.message,
@@ -57,13 +59,13 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
     selectPreviewLane(){}, selectPreviewKnees(){}, selectPreviewModifier(){}, selectMode(){},
   });
   const binding = appSource.slice(appSource.indexOf('const nextSong = createNextSongPreparation('), appSource.indexOf('/** GET /v1/inbox'));
-  vm.runInContext(['previewChoices','paidWorkoutAccess','requirePaidWorkout','admitWorkout','primaryView','showRound5','startRun','playSong'].map(appHook).join('\n')+'\n'+binding,context);
+  vm.runInContext(['previewChoices','paidWorkoutAccess','requirePaidWorkout','admitWorkout','selectPreviewKnees','primaryView','showRound5','startRun','playSong'].map(appHook).join('\n')+'\n'+binding,context);
   vm.runInContext('showRound5("preview")',context);
-  return {state,vertical,requests,notices,routes,get view(){return view;},play:()=>actions.play()};
+  return {state,vertical,setup,requests,notices,routes,choices:()=>context.previewChoices(),chooseKnees:value=>context.selectPreviewKnees(value),get view(){return view;},play:()=>actions.play()};
 }
 
  test('actual Mixed Preview Play reaches the selected-v1 API request and preserves explicit service failure', async()=> {
-  const h=previewHost();
+  const h=previewHost({knees:true});
   assert.equal(h.view.playDisabled,false);
   assert.equal(h.view.mode,'mixed'); assert.equal(h.view.error,'');
   h.play();
@@ -92,7 +94,7 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
  });
 
  for(const lane of ['off','90','360']) for(const mode of ['flow','boxing','mixed']) test(`actual ${mode}/${lane}/knees-On Preview reaches exact selected-v1 content request`, async()=> {
-  const h=previewHost({lane,mode});
+  const h=previewHost({lane,mode,knees:true});
   assert.equal(h.view.playDisabled,false); assert.equal(h.view.playLocked,false);
   h.play();
   for(let i=0;i<20;i++) await new Promise(resolve=>setImmediate(resolve));
@@ -103,6 +105,34 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
   assert.equal(h.state.run.hostedStarted,false);
   assert.match(h.state.run.preparation.operation.signal.reason.message,/selected service unavailable/);
  });
+
+test('guest/free Preview clears actual stale native On and freezes Off without selected content request',async()=>{
+  for(const tier of [null,'free'])for(const knees of [undefined,false,true]){
+    const h=previewHost({tier,mode:'flow',knees});
+    assert.equal(h.view.knees,false);assert.equal(h.setup.kneeStrikesEnabled===true,false);
+    const recipe=createRunRecipe(h.choices());
+    assert.equal(recipe.musicalVariants.knees,false);assert.equal(selectedApiRecipe(recipe),undefined);
+    for(const value of [true,false]){h.chooseKnees(value);assert.equal(h.setup.kneeStrikesEnabled===true,false);}
+    assert.equal(h.notices.length,2,'both values require paid access');
+    assert.equal(h.view.playLocked,false);
+    h.play();await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(h.state.run.recipe.musicalVariants.knees,false,'actual startRun freezes truthful Off');
+    assert.ok(Object.isFrozen(h.state.run.recipe.musicalVariants));
+    assert.equal(h.requests.some(request=>request.body?.recipe?.musicalVariants?.knees===true),false);
+  }
+});
+
+test('paid/admin explicit knees survives repeated Previews and defaults native Off for everyone',()=>{
+  for(const tier of ['paid','admin']){
+    const h=previewHost({tier,mode:'flow'});assert.equal(h.choices().knees,false);
+    h.chooseKnees(true);assert.equal(h.setup.kneeStrikesEnabled,true);
+    const recipe=createRunRecipe(h.choices());assert.equal(selectedApiRecipe(recipe),recipe);
+    assert.equal(h.choices().knees,true);assert.equal(h.choices().knees,true);
+    h.state.athleteTier='free';assert.equal(h.choices().knees,false);assert.equal(h.setup.kneeStrikesEnabled,false);
+    assert.equal(recipe.musicalVariants.knees,true,'existing frozen run is not rewritten on auth downgrade');
+    h.state.athleteTier=tier;h.chooseKnees(true);h.chooseKnees(false);assert.equal(h.choices().knees,false);
+  }
+});
 
 test('requested knees cannot silently turn into an ordinary guest workout when selected generation requires sign-in',async()=>{
   const recipe=createRunRecipe({mode:'flow',lane:'off',knees:true});

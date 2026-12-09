@@ -19,11 +19,11 @@ function nativeGame(packageId = prepared.packageId, supportedPlans = ['mixed', '
   };
 }
 
-test('recipe copies only independent Preview axes and deeply freezes selected-v1, knees defaults On', () => {
+test('recipe copies only independent Preview axes and deeply freezes selected-v1, knees defaults Off', () => {
   const choices = { mode: 'boxing', lane: '360', ignored: { private: true } };
   const recipe = createRunRecipe(choices);
   choices.mode = 'flow'; choices.lane = 'off'; choices.ignored.private = false;
-  assert.deepEqual(recipe, { musicalVariants: { profile: 'selected-v1', mode: 'boxing', lane: '360', knees: true } });
+  assert.deepEqual(recipe, { musicalVariants: { profile: 'selected-v1', mode: 'boxing', lane: '360', knees: false } });
   assert.ok(Object.isFrozen(recipe)); assert.ok(Object.isFrozen(recipe.musicalVariants));
   assert.throws(() => { recipe.musicalVariants.lane = 'off'; }, TypeError);
   assert.throws(() => { recipe.musicalVariants = {}; }, TypeError);

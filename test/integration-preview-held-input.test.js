@@ -75,7 +75,7 @@ function drawingContext() {
     actualBoundingBoxRight: String(s).length * 6, actualBoundingBoxAscent: 15, actualBoundingBoxDescent: 4 }),
   createLinearGradient: () => ({ addColorStop() {} }) }, { get: (o, key) => key in o ? o[key] : () => {} });
 }
-function fixture(t, { loading = false, tier = 'admin', guest = false, mode = 'boxing', knees = true, sessionState = 'idle', ...flags } = {}) {
+function fixture(t, { loading = false, tier = 'admin', guest = false, mode = 'boxing', knees = false, sessionState = 'idle', ...flags } = {}) {
   let now = 0, native;
   const savedGlobals = Object.fromEntries(['document', 'innerWidth', 'innerHeight'].map(k => [k, globalThis[k]]));
   globalThis.document = { createElement: () => ({ getContext: () => drawingContext() }) };
@@ -252,7 +252,7 @@ for (const tier of ['free', 'paid', 'admin']) test(`actual ${tier} Boxing admiss
   if (tier === 'free') assert.match(f.notes.join(' '), /Premium/);
 });
 
-for (const [actor, options] of [['guest', { guest: true, tier: 'free', mode: 'flow', knees: true }], ['admin', { knees: false }]])
+for (const [actor, options] of [['guest', { guest: true, tier: 'free', mode: 'flow', knees: false }], ['admin', { knees: false }]])
 for (const gesture of ['hold', 'release-click']) test(`returning restored ${actor} ${gesture} admits cached Preview while unrequested session is calibrating`, async t => {
   const f = fixture(t, { sessionState: 'calibrating', ...options });
   await f.restoreNativeXr();
@@ -287,7 +287,7 @@ for (const [label, options] of [
   assert.ok(f.notes.every(note => note === 'Finish or exit the current workout before starting another.'));
 });
 
-for (const options of [{ mode: 'boxing', knees: true }, { mode: 'flow', knees: false }])
+for (const options of [{ mode: 'boxing', knees: true }, { mode: 'flow', knees: true }])
 test(`restored returning guest still requires Premium for ${options.mode}/knees:${options.knees}`, async t => {
   const f = fixture(t, { guest: true, tier: 'free', sessionState: 'calibrating', ...options });
   await f.restoreNativeXr();

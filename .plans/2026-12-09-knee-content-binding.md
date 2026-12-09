@@ -1,6 +1,6 @@
 # Native knee content request binding
 
-Approved P0 follow-up under fz8cg. Bead aerobeat-web-assembly-e7c18. POLICY DEPENDENCY WAIT: source commit32c8ff63 is pushed, but Parent/C4 must not activate this knee selection in a production candidate/publication until C4 resolves the guest/default entitlement conflict. No guest-Off rewrite or gate relaxation is authorized. Parent confirmed this hold at09:12; normal dependency wait, not terminal blockage. Parent Lead467 owns actual build/installed proof. app.js is read-only in this lane until Parent releases a841's writer ownership. No supplier changes, pins, builds, browsers, actors, cloud or release.
+Approved P0 follow-up under fz8cg. Bead aerobeat-web-assembly-e7c18. ACTIVATION HOLD SUPERSEDED: Derrick09:31 via C4 explicitly decided knees default Off for everyone; changing either value requires paid/admin. Guest/free row is locked Off with Pro crown. Parent released app.js and Preview ownership to this lane09:33 after a841's coherent Mirror/Speed commit. Parent Lead467 owns actual build/installed proof; no supplier changes, pins, builds, browsers, actors, cloud or release in this slice. Parent-owned dirty test/integration-round5-host.test.js is excluded.
 
 ## First source causal record
 
@@ -14,7 +14,9 @@ Material compatibility issue sent to Parent before patch: existing service handl
 
 Expected: actual selected request imports genuine canonical plans, knee composition uses matching hands and native calibration, and missing plans fail honestly. Empty legitimate plans are not synthesized or counted as positive proof. No random percentage, injected chart events or score fixture.
 
-## Next executable steps
+## Source correction before the policy answer (historical)
+
+The guest policy question below was resolved by Derrick09:31. The initial source record and208-test result remain historical; current behavior and216-test result are in the last section.
 
 Source correction is ready without touching app.js: selectedApiRecipe now retains requested knees:true for ordinary Flow/Boxing; authoredSelectionForRun independently returns null for ordinary knee-only packages, so a knee carrier cannot accidentally become an authored directional run. Native composeSelectedKneeContent explicitly rejects missing schema2/3/4 kneePlans or missing selected-hand plan when knees is requested. Off preserves the ordinary chart, and a genuine closed empty cue plan remains a legitimate zero-safe-drops result rather than injecting events.
 
@@ -25,3 +27,13 @@ No guest default was changed. No entitlement was widened. A guest explicitly req
 check:jsdoc, check:components, check:docs PASS. check:imports still FAILS on unrelated test/iwer-flow-actor.test.mjs sibling-source import; left untouched. TAP retained uncommitted at .tmp/knee-content-tests.tap. No claim that all gates pass. No app.js, browser, build, actor, cloud, supplier, pin or release operation occurred here.
 
 Next actual boundary: Parent's real paid/admin selected knee request must reach exact selected-v1 final package, load schema2/3/4 kneePlans, select matching hands, compose genuine drop counts, bind native XR phases, render and judge a real hit/miss with video. Count comes from safe musical drop annotations, not old percentages. Service missing analysis/empty plan remains honest unavailable/zero, never positive proof. Regress guest semantics after Parent's explicit default decision. Documentation is this bounded record; broader README/publication updates remain Parent-owned. Actual built/installed movement/video rerun remains required; source checks are not installed acceptance.
+
+## Resolved policy implementation09:40
+
+Native game-setup defaults and missing-field normalization now use false. The frozen run-recipe default also uses strict true (missing means Off). Preview choices use strict true only for paid/admin and clear an actual stale native On value after sign-out/free downgrade; the row cannot merely look Off while a new run requests On. Paid/admin choices remain at the existing native owner across repeated Previews/runs, without adding reload storage. Both On and Off callbacks require paid access. Free Flow admission is now unmodified Flow/off/knees:Off, replacing the old default-On exception. Existing frozen admitted recipes are not rewritten.
+
+Knees stays modifier row7; Mirror8 and Playback Speed9 are unchanged. Locked guest/free knees use the public kit's locked state/Pro crown and show an Off toggle. No new UI layout, admission abstraction or API gate relaxation. Paid On retains32c8ff63's exact canonical selected-v1 knee request and genuine native plan compositor. No speculation or patch for Parent's unrelated actual selected HTTP400; response body is still pending its observer.
+
+216/216 focused tests PASS: node --test test/integration-next-song-recipe.test.js test/integration-run-recipe.test.js test/integration-preview-v2.test.js test/authored-transition-runtime.test.js test/authored-xr-transport.test.js test/integration-api-content.test.js test/integration-preview-held-input.test.js test/integration-calibration-app.test.js test/integration-gameplay-v2.test.js. Includes native default Off, real Preview/action→actual frozen startRun Off for guest/free stale states, both paid guards, upgrade/downgrade choices, real paid canonical request, locked crown state, native held-input admission and closed schema2/3/4 drop-plan composition. Updated held-input fixtures to the approved Off baseline and premium-On negative test. Did not edit parent-owned round5-host tests.
+
+Next: Parent builds this coherent product source, records actual paid knee spawns/judgements and guest/free locked crown video, and handles any actual HTTP400 using its response. Both installed matrix rows remain pending, not waived. No local source result is installed proof.
