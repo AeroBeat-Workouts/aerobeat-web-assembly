@@ -18,6 +18,7 @@ import { boxingTargetHeightWorldY, canonicalPrototypeProfileJson } from "@aerobe
 import { isBodyMetricsProfile } from "@aerobeat/web-input";
 import { captureXrBodyMetrics, isXrBodyMetrics, restoreXrBodyMetrics } from "./xr-body-metrics.js";
 import { createXrContentWorkGate } from "./xr-content-work-gate.js";
+import { pulseXrJudgement } from "./xr-hit-haptics.js";
 import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web-content";
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "./knee-hand-sequence-runtime.js";
 import { activeWorkoutHand, defaultWorkoutModifiers, normalizeWorkoutModifiers, workoutEquipmentPosesMatch, workoutModifierIds, workoutRuntimeModifierIds } from "./workout-modifiers.js";
@@ -1065,7 +1066,10 @@ export class AeroGame extends HTMLElement {
               : selected;
             graph.content.setPlaybackState({state:"idle",positionMs:0,judgedEventIds:[],activeEventIds:[]});
             const requested = this.recordedTestPrepared ? selected.provenance?.requestedModifierIds ?? [] : [...(selected.provenance?.requestedModifierIds ?? []).filter(id => !workoutRuntimeModifierIds.includes(id)), ...workoutModifierIds(this.workoutModifiers ?? defaultWorkoutModifiers, preferred.mode)].sort();
-            await graph.content.selectVariant(preferred.provenance?.baseVariantId || preferred.variantId, {modifierIds:requested});
+            // Compile the played chart for this immutable start input before either
+            // renderer or judge sees it. Recorded Test retains its captured chart.
+            await graph.content.selectVariant(preferred.provenance?.baseVariantId || preferred.variantId, {modifierIds:requested,
+              ...(!this.recordedTestPrepared ? { inputKind: purpose === "play" && !xrInput ? "camera" : "xr" } : {})});
             if (ownershipBailed || checkOwnership()) return this.getSnapshot();
           }
         }
@@ -2144,8 +2148,11 @@ export class AeroGame extends HTMLElement {
     const configured = gameplay.session?.packageId === graph.content.getSnapshot().packageId;
     const futureOnly = configured && ["calibrating", "paused_manual", "paused_tracking"].includes(gameplay.session.state) && this.sessionStartRequested;
     try {
-      if (futureOnly) await graph.content.swapFutureVariant(variantId, { modifierIds });
-      else await graph.content.selectVariant(variantId, { modifierIds });
+      // Future mode/difficulty choices inherit the physical input frozen for the
+      // current run; menu or pointer state must not change the played hand.
+      const playedSelection = { modifierIds, ...(!this.recordedTestPrepared && configured && this.sessionStartRequested ? { inputKind: this.sessionInputKind } : {}) };
+      if (futureOnly) await graph.content.swapFutureVariant(variantId, playedSelection);
+      else await graph.content.selectVariant(variantId, playedSelection);
     } catch (error) { if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot(); throw error; }
     if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
     if (futureOnly && this.gameplayContentPurpose() === "play") {
@@ -4413,10 +4420,8 @@ export class AeroGame extends HTMLElement {
     const judgements = graph.gameplay.getJudgements();
     for (let index = judgementsBefore; index < judgements.length; index += 1) {
       const judgement = judgements[index];
-      if (judgement.shadow || judgement.result === "miss" || judgement.result === "ignored") continue;
       const event = Array.isArray(this.renderEventSource) ? this.renderEventSource.find((entry) => entry?.eventId === judgement.eventId) : null;
-      const beat = event?.authoredBeat; const hand = beat?.hand ?? (/_(left|right)$/u.exec(String(beat?.type ?? ""))?.[1]);
-      for (const side of hand === "left" || hand === "right" ? [hand] : ["left", "right"]) graph.renderer.pulseXrHaptics(side, judgement.result === "great" ? 1 : 0.7, 60);
+      pulseXrJudgement(graph.renderer, judgement, event);
     }
   }
 
@@ -4800,8 +4805,9 @@ export class AeroGame extends HTMLElement {
     // band has scrolled all the way through the glass's near extension.
     const trackExtensionWorldUnits=this.visualTrackExtensionWorldUnits(setup.trackExtensionWorldUnits,presentation);
     const beatGuidance=guidanceBeatTimestamps(this.renderEventIndex,Math.max(0,nowMs-trackExtensionWorldUnits/canonicalWorldUnitsPerMs),72/canonicalWorldUnitsPerMs);
-    // Draw the coordinator's exact trails/view; never infer knee progress from CV joints.
-    const kneeHandSequences = !this.menuOpen && !document.hidden ? (gameplay.kneeHandSequences ?? []) : [];
+    // Native publishes its real future state/geometry and authored phases before
+    // acquisition. Contact is already lead-adjusted: never infer time from progress.
+    const kneeHandSequences = !this.menuOpen && !document.hidden ? (gameplay.kneeHandSequences ?? []).map(({eventId,phases,trails,view}) => Object.freeze({eventId,beatCenterMs:phases.contactMs,trails,view})) : [];
     const kneeEnabled = kneeHandSequences.length > 0;
     return {
       presentation, nowMs, targets,

@@ -24,7 +24,8 @@ import frutigerAero from "@aerobeat/theme-frutiger-aero";
 import winterHolidays from "@aerobeat/theme-winter-holidays";
 import newYears from "@aerobeat/theme-new-years";
 import { createMenu, createThemeRegistry, createThemeSwitcher, mountVrButton } from "../menu/index.js";
-import { mountCameraButton } from "../menu/webcam.js";
+import { bindNativeWebcamWrists } from "../menu/native-webcam.js";
+import { createCameraMenuControls, CAMERA_MENU_CONTROLS_SETTING } from "./camera-menu-controls.js";
 import { createApiContent, fetchPremiumPlaylists, toMenuPlaylist } from "./api-content.js";
 import { createNextSongPreparation } from "./next-song.js";
 import { createSongPreparation, preparationFailureDetails } from "./song-preparation.js";
@@ -57,7 +58,7 @@ import { createTextEntry, setTheme, themeList } from "@aerobeat/web-ui/menu-kit"
 import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from "./onboarding-v2.js";
 import { accountSummarySpec } from "./round5-primary.js";
 import { renderIssueChooser, playlistIssueContext, issueFormUrl } from "./round5-issue.js";
-import { renderSettingsV2, renderAccountV2, renderOptionsV2 } from "./settings-v2.js";
+import { renderSettingsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2 } from "./settings-v2.js";
 import { renderMoreV2, renderPrivacyV2, renderThemesV2 } from "./utilities-v2.js";
 import { buildIdentityText } from "./build-identity.js";
 import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordinator.js";
@@ -164,8 +165,8 @@ const state = { mode: /** @type {"menu" | "game"} */ ("menu"), run: /** @type {n
 let menu = null;
 /** @type {ReturnType<typeof mountMenuQuad> | null} The line under a swapped daily (home; dmca-ui.js). */
 let dailyCaption = null;
-/** @type {ReturnType<typeof mountCameraButton> | null} The running menu's "Use camera" control. */
-let camera = null;
+/** @type {{setVisible:(show:boolean)=>void}|null} Standalone controls are not mounted; native game CV owns webcam input. */
+const camera = null;
 /** Shared host identity survives theme replacement (My Music retains it); its kit does not. */
 /** @type {ReturnType<typeof createKitHost> | null} */ let kitHost = null;
 /** @type {ReturnType<typeof createFriendsOverlays> | null} */ let overlays = null;
@@ -173,6 +174,7 @@ let camera = null;
 let round5Host = null;
 const vertical = { route: "setup", playlist: null, page: 0, difficulty: "auto", error: "", busy: false, input: null, account: null, accountBusy: false, deletionAthleteId: null };
 const calibrationProfile = createCalibrationProfile({ storage: pickerStorage(), native: { webcam: isBodyMetricsProfile, xr: isXrBodyMetrics } });
+const cameraMenuControls = createCameraMenuControls({ storage: pickerStorage() });
 const SIGN_IN_CALIBRATION_KEY = "aerobeat.calibration.explicit-sign-in.v1";
 const ACCOUNT_DELETION_NOTICE_KEY = "aerobeat.account.deletion-notice.v1";
 // These flags describe menu flow only; native input alone commits calibration/readiness.
@@ -208,7 +210,7 @@ const switcher = createThemeSwitcher({
     // Observe the real host playback, not a timer or a fabricated song duration.
     m.app.on("update", prepareNextSong);
     mountVrButton(m);
-    camera = mountCameraButton(m, mediapipeAssets());
+    // Webcam pointers borrow the game's sole native CV in bindRound5; no standalone camera factory.
     mountPlaylistThemeToggle(m);
     mountDmca(m);
     if (new URLSearchParams(location.search).get("research") === "1") (await import("./research.js")).installResearch(m, game, say);   // ?research=1 only (research.js); remove with it
@@ -255,21 +257,24 @@ function hideGameControls() {
 
 function bindRound5(m) {
   round5Host = createRound5Host({ menu: m, pc, makeSharedKit: createMenuKit,
-    sharedRoutes: ["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
+    sharedRoutes: ["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
   const host = round5Host;
   const offHomeFraming = attachSharedMenuFraming(m, host,
     () => state.mode === "menu" && !m.hidden,
     () => {
       if (state.mode !== "menu") return;
-      if (["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
+      if (["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
       else if (ONBOARDING_V2_ROUTES.includes(host.route)) host.screen?.update();
     });
   let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false;
+  m.hands.setWebcamControlMode(cameraMenuControls.value);
+  const offMenuWrists = bindNativeWebcamWrists(m, game, () => !tornDown && menu === m &&
+    state.mode === "menu" && !m.hidden && !m.xr.active && calibrationProfile.inputMode() === "webcam");
   const disposeHost = host.dispose.bind(host);
   host.dispose = () => {
     if (tornDown) return;
     if (flatUi.calibration?.host === host) void closePausedCalibration(flatUi.calibration, null, false);
-    tornDown = true; offHomeFraming(); offGameplay?.(); offGameplay = null; disposeHost();
+    tornDown = true; offMenuWrists(); offHomeFraming(); offGameplay?.(); offGameplay = null; disposeHost();
     if (menu === m && round5Host === host) game.setHostedXrHudVisible(true);
   };
   const observeGameplay = () => {
@@ -1043,6 +1048,7 @@ function refreshRound5() {
   else if (vertical.route === "setup-webcam") round5Host.update(onboardingView("setup-webcam", webcamView()));
   else if (vertical.route === "setup-vr") round5Host.update(vrSetupView());
   else if (vertical.route === "privacy") round5Host.update(privacyMenuView());
+  else if (vertical.route === "camera-menu-controls") round5Host.update(cameraMenuControls.model());
   else if (vertical.route === "more") round5Host.update(menuIdentityView({}));
   else if (vertical.route === "themes") round5Host.update(themesView());
   else if (["library", "archive", "for-you"].includes(vertical.route)) round5Host.update(libraryView(vertical.route));
@@ -1087,7 +1093,12 @@ function menuIdentityView(view) {
   return { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete),
     handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier), ...view };
 }
-// Adapt only the two existing native choices; Friends sharing has a separate owner/model.
+// Validate/persist synchronously; native webcam modes never change gameplay/calibration.
+function setCameraControls(id, _part, _input) {
+  if (!cameraMenuControls.set(id)) return;
+  menu?.hands.setWebcamControlMode(cameraMenuControls.value);
+  if (vertical.route === "camera-menu-controls") round5Host?.update(cameraMenuControls.model());
+}
 function privacyMenuView() {
   return menuIdentityView({ saving: Boolean(vertical.privacySaving), rows: privacyPlace().items
     .filter((item) => item.action === "capture" || item.action === "region")
@@ -1099,7 +1110,7 @@ function showRound5(route, supplied = null, actions = null) {
     const input = calibrationProfile.inputMode();
     route = input === "vr" ? "setup-vr" : input === "webcam" ? "setup-webcam" : "setup";
   }
-  if (!["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "results", "library", "archive", "for-you", "issue", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
+  if (!["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "results", "library", "archive", "for-you", "issue", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
     say(`Could not open ${route}: this page is not available.`);
     return false;
   }
@@ -1196,14 +1207,17 @@ function showRound5(route, supplied = null, actions = null) {
         window.open(issueFormUrl(category, playlistIssueContext(vertical.playlist)), "_blank", "noopener,noreferrer");
       },
     });
-    else if (["settings", "account", "options", "more", "privacy", "themes"].includes(route)) {
+    else if (["settings", "account", "options", "more", "privacy", "themes", "camera-menu-controls"].includes(route)) {
       const navigation = {
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => legacyPlace("library"),
         friends: () => { if (!auth.athlete) void showAccountPlace(); else void openFriends(); },
         account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: () => showRound5("setup"),
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
       };
-      if (route === "more") screen = renderMoreV2(kit, menuIdentityView({}), { ...navigation, back: () => showRound5("home") });
+      if (route === "camera-menu-controls") screen = renderCameraMenuControlsV2(kit, menuIdentityView(cameraMenuControls.model()), {
+        ...navigation, back: () => showRound5("settings"), setCameraControls,
+      });
+      else if (route === "more") screen = renderMoreV2(kit, menuIdentityView({}), { ...navigation, back: () => showRound5("home") });
       else if (route === "themes") screen = renderThemesV2(kit, themesView(), { ...navigation, imageFor: (url) => imageFor(url),
         back: () => showRound5("settings"), select: (id) => { void selectThemeRow(id); } });
       else if (route === "privacy") screen = renderPrivacyV2(kit, privacyMenuView(), { ...navigation,
@@ -1220,11 +1234,13 @@ function showRound5(route, supplied = null, actions = null) {
       else if (route === "settings") screen = renderSettingsV2(kit, menuIdentityView({ versionText: buildIdentityText(settingsIdentity), groups: [
         { id: "theme", label: "Theme" }, { id: "account", label: "Account", icon: "account" },
         ...(auth.athlete ? [{ id: "privacy", label: "Privacy", icon: "settings" }] : []),
-        { id: "input", label: "Recalibrate", icon: "calibrate" }, { id: "more", label: "More", icon: "settings" },
+        { id: "input", label: "Recalibrate", icon: "calibrate" }, CAMERA_MENU_CONTROLS_SETTING,
+        { id: "more", label: "More", icon: "settings" },
       ] }), { ...navigation, back: () => showRound5("home"), select: (id) => {
         if (id === "theme") showRound5("themes");
         else if (id === "privacy") void menu.setPlace("privacy", privacyPlace()).then(() => showRound5("privacy"));
         else if (id === "account") void showAccountPlace();
+        else if (id === CAMERA_MENU_CONTROLS_SETTING.id) showRound5("camera-menu-controls");
         else if (id === "input") requestRecalibration();
         else showRound5("more");
       } });
@@ -2560,7 +2576,10 @@ function placeholderContent() {
 // records what it tested.
 Object.assign(window, { __integration: { get auth() { return auth; }, get sms() { return Object.freeze({ ...sms }); }, setup, friends: friendsCtl, get kitHost() { return kitHost; }, openFriends, get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps, xr = false) => startRun(purpose, playlist, maps[0], Boolean(xr), maps), contentShown, build,
   /** Read-only real native-part observations; QA selects through menu.hands, not a routing shortcut. */
-  round5: { get route() { return round5Host?.active ? round5Host.route : null; }, get kit() { return round5Host?.kit; }, get difficulty() { return vertical.difficulty; }, get playlistId() { return vertical.playlist?.id ?? null; } },
+  round5: { get route() { return round5Host?.active ? round5Host.route : null; }, get kit() { return round5Host?.kit; }, get difficulty() { return vertical.difficulty; }, get playlistId() { return vertical.playlist?.id ?? null; },
+    get webcamMenu() { const cv = game.graph?.cv, pose = cv?.getLatestPoseFrame(); return Object.freeze({ mode: cameraMenuControls.value,
+      tracking: Boolean(menu?.hands.tracking), sourceId: pose?.sourceId ?? null, timestampMs: pose?.timestampMs ?? null,
+      nativeCv: cv?.getPerformanceSample?.() ?? null }); } },
   /** E2E-only override: an AeroBeat ID token for API calls (memory only, never persisted or logged). Resolves to the athlete tier once the page applied it. */
   setApiToken: (/** @type {unknown} */ token) => applyApiToken(token), apiContent, themeCatalog, auth, authReady, deviceFlow,
   /** The Settings, Library and Privacy places as the host draws them now. */ settingsPlace, libraryPlace, privacyPlace, myMusic,
