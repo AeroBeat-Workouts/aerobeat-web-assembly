@@ -73,3 +73,10 @@ Owner: Task Lead session-81394790-6fbe-47f5-96ee-ccb07274e792. Kit items go to L
 - Shared Parent Approved, Child Options and Parent Dashboard published (kit 879aa885, 13:38): adopt the under-13 screens in screens-under13.js after this republish.
 - Camera Menu Controls (Derrick 14:21): a Settings entry with Two-Hand Hold (default) / Point & Swipe / One-Hand Hold, each with a description. Integration defines the contract and Lead 92 builds the shared screen; the mock adds the entry and adapter after the pin.
 - Shared Family, Setup (input/camera permission/framing/VR) and Music Rights published (kit 0fd4a9f5, 15:11): adopt in the next intake. Camera Menu Controls is in the next Lead 92 pin.
+
+## Resume point (checkpoint 16:35 Dec 9, before the 16:45 DSH restart)
+- Committed 61b9ee08: shared screens + Shuffle, Mirror/Speed/Knee, the 13:34 locks, One-handed L/R, Reactive theme, the camera tracking step, the WebGL fallback.
+- Running remotely on Spark D: the full e2e (unit r3e2e-…, out → .review/home-v2-round3-20261204/e2e-61b9), then gallery shots (r3shots → critic-r2 style, out → .review/home-v2-round3-20261204/critic-r3). If the local wrapper died in the restart, rsync dgx-spark-d:~/aerobeat-layouts-sparkrun-r3*/out/ back and clean up.
+- Worker 9911c883: Camera Menu Controls adoption on kit bee50533 (uncommitted).
+- Latest kit is bee50533 (tracking flat arcs, One-handed detail wrap). The next consumer build uses it.
+- Next: critic round 3 on the critic-r3 shots, fixes, the clean republish via bsgen, and reports to C4, Lead 92 (VR header/bookmark per-text records) and Integration (Camera Menu Controls + tracking references).
