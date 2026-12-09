@@ -1,12 +1,12 @@
 // Opt-in real-product scenario inputs. No browser/fixture creation on import.
-// --feature-proof defaults to knees,mixed; =mirror,speed,mirror-speed explicitly
-// exercises native Preview controls on the same fixed Hard Flow daily chart.
-// Speed includes natural-start 0.75/1/1.25x clock observations; all other rows stay pending.
+// --feature-proof defaults to knees,mixed; modifier cases explicitly exercise
+// native Preview controls on the same fixed Hard Flow daily chart.
+// Includes mirror/speed and one-handed-left/right/seated; unimplemented rows stay pending.
 export function featureProofConfig(readFlag, { account, mode, daily, width, returning }) {
   const value = readFlag('feature-proof');
   if (value === undefined) return null;
   const scenarios = value === true ? ['knees', 'mixed'] : String(value).split(',');
-  if (!scenarios.length || new Set(scenarios).size !== scenarios.length || scenarios.some(s => !['knees', 'mixed', 'mirror', 'speed', 'mirror-speed', 'knee-lock', 'preview-views'].includes(s))) throw new Error('--feature-proof supports knees,mixed,mirror,speed,mirror-speed,knee-lock; other rows remain pending inventory');
+  if (!scenarios.length || new Set(scenarios).size !== scenarios.length || scenarios.some(s => !['knees', 'mixed', 'mirror', 'speed', 'mirror-speed', 'one-handed-left', 'one-handed-right', 'seated', 'knee-lock', 'preview-views'].includes(s))) throw new Error('--feature-proof supports knees,mixed,mirror,speed,mirror-speed,one-handed-left,one-handed-right,seated,knee-lock,preview-views; other rows remain pending inventory');
   const kneeLock = scenarios.length === 1 && scenarios[0] === 'knee-lock';
   const previewViews = scenarios.length === 1 && scenarios[0] === 'preview-views';
   if ((kneeLock ? !['guest', 'free'].includes(account?.kind) : account?.kind !== 'admin-on' || scenarios.includes('knee-lock')) || mode !== 'vr' || !daily || width || (returning && !previewViews) || (scenarios.includes('preview-views') && !previewViews)) throw new Error('--feature-proof requires cleared admin-on VR today-daily, or knee-lock alone with genuine guest/free; preview-views runs returning admin alone');
@@ -249,7 +249,7 @@ export function installKneeFeatureInput() {
 // Serialized passive native observation; caller waits for playing + advancing audio.
 export function installModifierFeatureObservation() {
   const g = window.__integration.game;
-  const summary = { notes: [], rendered: [], samples: [], configuration: null, modifiers: null, calibration: null, errors: [] };
+  const summary = { notes: [], rendered: [], samples: [], eventTypes: [], grid: null, configuration: null, modifiers: null, calibration: null, errors: [] };
   const copy = v => v == null ? null : JSON.parse(JSON.stringify(v));
   const error = m => { if (!summary.errors.includes(m) && summary.errors.length < 20) summary.errors.push(m); };
   const seen = new Set();
@@ -285,20 +285,30 @@ export function installModifierFeatureObservation() {
         return { eventId: e.eventId, centerTimestampMs: e.centerTimestampMs, hand: b.hand, placement: b.placement,
           direction: b.direction, ...(b.angleOffset === undefined ? {} : { angleOffset: b.angleOffset }) };
       });
-      const identity = JSON.stringify({ configuration, notes });
-      if (fixed === null) { fixed = identity; summary.configuration = copy(configuration); summary.notes = copy(notes); }
+      const eventTypes = c.resolvedEvents.map(e => e.authoredBeat?.type).filter(t => typeof t === 'string');
+      const identity = JSON.stringify({ configuration, notes, eventTypes });
+      if (fixed === null) { fixed = identity; summary.configuration = copy(configuration); summary.notes = copy(notes); summary.eventTypes = copy(eventTypes); }
       else if (fixed !== identity) error('Fixed chart/configuration changed during observation');
       const model = g.graph.renderer.lastModel;
+      if (!model?.grid) error('Native submitted Flow grid missing');
+      else if (summary.grid === null) summary.grid = copy(model.grid);
+      else if (JSON.stringify(summary.grid) !== JSON.stringify(model.grid)) error('Native submitted Flow grid changed');
       if (!Array.isArray(model?.objects)) error('Native submitted renderer boundary missing');
       else if (model.presentation !== 'flow') error('Native submitted renderer presentation is not Flow');
       else for (const o of model.objects) {
-        if (o.kind !== 'icon' || !summary.notes.some(n => n.eventId === o.targetId) || seen.has(o.targetId)) continue;
+        if (o.kind !== 'icon') continue;
+        if (!summary.notes.some(n => n.eventId === o.targetId)) {
+          if (['left', 'right'].includes(o.role)) error('Submitted hand icon has no canonical native note');
+          continue;
+        }
+        const renderKey = JSON.stringify([o.targetId, o.role, o.position?.x, o.position?.y]);
+        if (seen.has(renderKey)) continue;
         if (!Number.isFinite(o.position?.x) || !Number.isFinite(o.position?.y) || !Number.isFinite(o.rotationZRad)
           || typeof o.assetId !== 'string' || !o.assetId || !['left', 'right'].includes(o.role)) {
           error('Native submitted note icon fields invalid'); continue;
         }
         if (summary.rendered.length >= 512) break;
-        seen.add(o.targetId);
+        seen.add(renderKey);
         summary.rendered.push(copy({ eventId: o.targetId, role: o.role, x: o.position?.x, y: o.position?.y,
           rotationZRad: o.rotationZRad, assetId: o.assetId, songMs: clock.positionSeconds * 1000 }));
       }
@@ -361,6 +371,75 @@ export function assessMirroredFeature(baseline, mirrored) {
   if (!changes.hands || !changes.x || !changes.roles) fail('No actual X/hand/role changes');
   if (!directional || !changes.directions) fail('No genuine horizontal/diagonal directional chart difference');
   return { pass: errors.length === 0, errors, comparedNotes, comparedRendered, changes };
+}
+
+// The native accessibility transform RETARGETS notes, not a filter of the old
+// hand's IDs: chosen inner column + hand, or seated middle-row inner columns.
+// Match canonical times/rows to the actual baseline and submitted icon geometry.
+export function assessAccessibilityFeature(baseline, observed, options = {}) {
+  const { oneHanded = null, seated = false } = options ?? {};
+  const errors = [], fail = message => { if (errors.length < 20) errors.push(message); };
+  if (!options || typeof options !== 'object' || Array.isArray(options)) fail('Accessibility options missing or invalid');
+  const finite = Number.isFinite, validHand = h => h === 'left' || h === 'right';
+  if ((!validHand(oneHanded) && oneHanded !== null) || typeof seated !== 'boolean'
+    || (!oneHanded && !seated) || (oneHanded && seated)) fail('Require exactly one supported accessibility scenario');
+  const a = baseline?.configuration, b = observed?.configuration;
+  for (const key of ['packageId', 'sourceHash', 'baseChartId']) if (!a?.[key] || a[key] !== b?.[key]) fail(`Actual ${key} differs or is missing`);
+  if (!a?.packageHash || !b?.packageHash || JSON.stringify(a.packageHash) !== JSON.stringify(b.packageHash)) fail('Actual packageHash differs or is missing');
+  for (const [label, summary] of [['baseline', baseline], ['accessibility', observed]]) {
+    if (!Array.isArray(summary?.errors) || summary.errors.length) fail(`${label} observation errors or missing observation`);
+    if (summary?.configuration?.mode !== 'flow' || !Array.isArray(summary?.notes) || summary.notes.length < 3
+      || !Array.isArray(summary?.rendered)) fail(`${label} actual Flow note/render boundary insufficient`);
+  }
+  const ids = b?.modifierIds, m = observed?.modifiers;
+  if (!Array.isArray(ids) || ids.includes('one_handed_left') !== (oneHanded === 'left')
+    || ids.includes('one_handed_right') !== (oneHanded === 'right') || ids.includes('seated') !== seated
+    || m?.oneHanded !== oneHanded || m?.seated !== seated || m?.mirror !== false || m?.speed !== 1
+    || m?.noBombs !== false || m?.noObstacles !== false) fail('Applied accessibility modifier/ID differs from genuine Preview intent');
+  const base = Array.isArray(baseline?.notes) ? baseline.notes.filter(n => n && typeof n === 'object') : [];
+  const notes = Array.isArray(observed?.notes) ? observed.notes : [];
+  if (base.length !== baseline?.notes?.length) fail('Malformed canonical baseline note records');
+  if (!base.some(n => n.hand === 'left') || !base.some(n => n.hand === 'right')) fail('Baseline must contain both actual canonical hands');
+  if (seated && !base.some(n => Number.isInteger(n.placement) && Math.floor(n.placement / 4) !== 1)) fail('Baseline has no nonmiddle notes to prove seated remapping');
+  if (seated ? notes.length !== base.length : notes.length > base.length) fail('Unexpected native accessibility note count');
+  const types = observed?.eventTypes;
+  if (!Array.isArray(types) || types.length !== notes.length || types.some(t => t !== 'note')) fail('Missing native event types or retained non-note Flow accessibility demands');
+  const grid = observed?.grid, originalGrid = baseline?.grid;
+  if (grid?.columns !== 4 || grid?.rows !== 3 || !Array.isArray(grid?.columnX) || grid.columnX.length !== 4
+    || !grid.columnX.every(finite) || !Array.isArray(grid?.rowY) || grid.rowY.length !== 3 || !grid.rowY.every(finite)
+    || !(grid.columnX[0] < grid.columnX[1] && grid.columnX[1] < 0 && grid.columnX[2] > 0 && grid.columnX[2] < grid.columnX[3])
+    || !(grid.rowY[0] > grid.rowY[1] && grid.rowY[1] > grid.rowY[2])
+    || JSON.stringify(grid) !== JSON.stringify(originalGrid)) fail('Missing, changed or invalid actual Flow grid');
+  const byId = new Map();
+  for (const [i, note] of notes.entries()) {
+    if (!note || typeof note !== 'object') { fail(`Malformed canonical note ${i}`); continue; }
+    if (typeof note.eventId !== 'string' || !note.eventId || byId.has(note.eventId)) fail(`Canonical note ${i} identity invalid/duplicated`);
+    byId.set(note.eventId, note);
+    if (!finite(note.centerTimestampMs) || !validHand(note.hand) || !Number.isInteger(note.placement)
+      || note.placement < 0 || note.placement >= 12) { fail(`Canonical note ${i} fields invalid`); continue; }
+    const column = note.placement % 4, row = Math.floor(note.placement / 4);
+    if (oneHanded && (note.hand !== oneHanded || column !== (oneHanded === 'left' ? 1 : 2))) fail(`Canonical note ${i} is wrong hand/side`);
+    if (seated && (row !== 1 || ![1, 2].includes(column))) fail(`Canonical note ${i} is outside seated middle/inner cells`);
+    const source = base.some(n => n.centerTimestampMs === note.centerTimestampMs && Number.isInteger(n.placement)
+      && (oneHanded ? Math.floor(n.placement / 4) === row
+        : n.hand === note.hand && (n.placement % 4 < 2 ? 1 : 2) === column && n.direction === note.direction));
+    if (!source) fail(`Canonical note ${i} has no matching actual source time/row/hand`);
+  }
+  const renderedIds = new Set();
+  for (const icon of Array.isArray(observed?.rendered) ? observed.rendered : []) {
+    if (!icon || typeof icon !== 'object') { fail('Malformed submitted icon record'); continue; }
+    const note = byId.get(icon.eventId);
+    if (!note) { fail('Submitted icon has no canonical native note'); continue; }
+    const column = note.placement % 4, row = Math.floor(note.placement / 4);
+    if (icon.role !== note.hand || (oneHanded && icon.role !== oneHanded)
+      || !finite(icon.x) || !finite(icon.y) || !finite(grid?.columnX?.[column]) || !finite(grid?.rowY?.[row])
+      || Math.abs(icon.x - grid.columnX[column]) > .01 || Math.abs(icon.y - grid.rowY[row]) > .01
+      || (oneHanded && (oneHanded === 'left' ? icon.x >= 0 : icon.x <= 0))
+      || !finite(icon.rotationZRad) || typeof icon.assetId !== 'string' || !icon.assetId) fail(`Submitted icon ${icon.eventId} has wrong native role/side/height/geometry`);
+    renderedIds.add(icon.eventId);
+  }
+  if (renderedIds.size < 3) fail('Require at least three distinct actual submitted note icons');
+  return { pass: errors.length === 0, errors, oneHanded, seated, comparedNotes: notes.length, comparedRendered: renderedIds.size };
 }
 
 export function assessPlaybackFeature(summary, expectedRate) {

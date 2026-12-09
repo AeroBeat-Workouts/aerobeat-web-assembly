@@ -988,7 +988,7 @@ test('modifier admission waits for real audio advance and binds exact Hard from 
     const result = { activation: { consumed: true } };
     let polls = 0;
     const run = vm.runInNewContext(`(async()=>{${code}})`, { window: { __integration: { game: { graph, libraryView, athleteDifficulty: { mode: 'fixed', level: 'Hard' } } } },
-      result, playing: true, page: {}, served: { id: 'real-daily' }, mirror: false, speed: 1, ev: async (fn,arg) => fn(arg),
+      result, playing: true, page: {}, served: { id: 'real-daily' }, mirror: false, speed: 1, oneHanded: null, seated: false, ev: async (fn,arg) => fn(arg),
       until: async (_page, fn, arg) => { for (let n = 0; n < 4; n++) { polls++; if (fn(arg)) return true; } return false; },
       read: async () => ({ packageId: 'actual-native-package', run: { playlist: 'real-daily', position: 0, recipeFrozen: invalid !== 'unfrozenRecipe', axesFrozen: true,
         recipe: { musicalVariants: { profile: 'selected-v1', mode: 'flow', lane: 'off', knees: false } } },
@@ -1497,7 +1497,7 @@ test('feature scenario preserves refusal media, checks same-song actual Mixed mo
   assert.doesNotMatch(code, /endWorkout\(|startRun\(|setGameSetup|setWorkoutModifiers|\.seek\(/);
 });
 
-import { installModifierFeatureObservation, assessMirroredFeature, assessPlaybackFeature } from '../scripts/feature-proof-scenarios.mjs';
+import { installModifierFeatureObservation, assessMirroredFeature, assessPlaybackFeature, assessAccessibilityFeature } from '../scripts/feature-proof-scenarios.mjs';
 
 // Source-only VM fixtures: these do not establish actual-product acceptance.
 function modifierObserverFixture(count = 4) {
@@ -1511,7 +1511,7 @@ function modifierObserverFixture(count = 4) {
     xrPresentation: { calibration: { cellMetres: .4 }, playCalibrationId: 'native-calibration', lostSinceMs: null },
     getWorkoutModifiersSnapshot: () => ({ playbackRate: 1.2 }), graph: {
       content: { getSnapshot: () => content }, gameplay: { getSnapshot: () => native },
-      audio: { getClockSnapshot: () => clock, getPlaybackRate: () => 1.2 }, renderer: { lastModel: { presentation: 'flow', objects: events.map((e, i) => ({
+      audio: { getClockSnapshot: () => clock, getPlaybackRate: () => 1.2 }, renderer: { lastModel: { presentation: 'flow', grid: { columns: 4, rows: 3, columnX: [-1.5, -.5, .5, 1.5], rowY: [2, 1, 0] }, objects: events.map((e, i) => ({
         kind: 'icon', targetId: e.eventId, role: e.authoredBeat.hand, position: { x: i - 1.5, y: 2 }, rotationZRad: .3, assetId: 'actual-icon' })) } },
     } };
   const window = { __integration: { game } };
@@ -1532,6 +1532,10 @@ test('serialized modifier observer reads actual native icons once, fresh snapsho
   for (let ms = 750; ms <= 55000; ms += 250) h.step(ms);
   const result = h.stop();
   assert.equal(result.notes.length, 520); assert.equal(result.rendered.length, 512); assert.equal(result.samples.length, 200);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.grid)), { columns: 4, rows: 3, columnX: [-1.5, -.5, .5, 1.5], rowY: [2, 1, 0] });
+  assert.equal(result.eventTypes.filter(type => type === 'note').length, 520); assert.equal(result.eventTypes.at(-1), 'bomb');
+  assert.deepEqual(JSON.parse(JSON.stringify(result.notes[0])), { eventId: 'native-0', centerTimestampMs: 1000,
+    hand: 'left', placement: 0, direction: 'up-left', angleOffset: .2 });
   assert.equal(result.rendered[0].x, -1.5); assert.equal(result.rendered[0].rotationZRad, .3);
   assert.equal(result.rendered[0].assetId, 'actual-icon'); assert.equal(result.modifiers.playbackRate, 1.2);
   assert.match(result.errors[0], /calibration/);
@@ -1540,6 +1544,32 @@ test('serialized modifier observer reads actual native icons once, fresh snapsho
   assert.equal(h.stop(), result); assert.equal(h.cleared(), 1);
   h.step(60000); assert.equal(result.samples.length, 200);
   assert.doesNotMatch(installModifierFeatureObservation.toString(), /\.seek\(|\.advance\(|setPlaybackRate\(|setWorkoutModifiers\(|requestStart\(|setCalibration/);
+});
+
+test('modifier observer retains later wrong-role/side/height frames for the same event without duplicate identical frames', () => {
+  const h = modifierObserverFixture();
+  h.step(0); h.step(250);
+  assert.equal(h.live.rendered.length, 4, 'identical submitted frames deduplicate');
+  const icon = h.game.graph.renderer.lastModel.objects[0];
+  icon.role = 'right'; h.step(500);
+  icon.position.x = .5; h.step(750);
+  icon.position.y = 1; h.step(1000);
+  const result = h.stop(), frames = result.rendered.filter(r => r.eventId === icon.targetId);
+  assert.equal(frames.length, 4);
+  assert.deepEqual(JSON.parse(JSON.stringify(frames.map(r => [r.role, r.x, r.y]))),
+    [['left', -1.5, 2], ['right', -1.5, 2], ['right', .5, 2], ['right', .5, 1]]);
+});
+
+test('modifier observer reports missing/changing actual grid and unbound hand icons', () => {
+  for (const defect of ['missing grid', 'changed grid', 'unbound icon']) {
+    const h = modifierObserverFixture(); h.step(0);
+    const model = h.game.graph.renderer.lastModel;
+    if (defect === 'missing grid') delete model.grid;
+    if (defect === 'changed grid') model.grid.columnX[0] = -2;
+    if (defect === 'unbound icon') model.objects.push({ ...model.objects[0], targetId: 'not-a-canonical-note' });
+    h.step(250);
+    assert.ok(h.stop().errors.length > 0, defect);
+  }
 });
 
 test('modifier observer records missing config/render boundaries and rejects a changed fixed chart', () => {
@@ -1686,5 +1716,167 @@ test('malformed actual renderer fields and wrong presentation cannot pass speed-
     assert.ok(result.errors.length, defect);
     assert.equal(result.rendered.some(r => r.eventId === icon.targetId), false, defect);
     assert.equal(assessPlaybackFeature(result, 1.2).pass, false, defect);
+  }
+});
+
+// Genuine-data-shaped source fixtures only: never installed feature acceptance.
+function accessibilityFixture(options = { oneHanded: 'left', seated: false }) {
+  const grid = { columns: 4, rows: 3, columnX: [-1.5, -.5, .5, 1.5], rowY: [2, 1, 0] };
+  const notes = Array.from({ length: 12 }, (_, i) => ({ eventId: `base-${i}`, centerTimestampMs: 1000 + i * 1000,
+    hand: i % 2 ? 'right' : 'left', placement: i, direction: i % 2 ? 2 : 'up-left', angleOffset: .2 }));
+  const renders = ns => ns.map(n => ({ eventId: n.eventId, role: n.hand, x: grid.columnX[n.placement % 4],
+    y: grid.rowY[Math.floor(n.placement / 4)], rotationZRad: .3, assetId: 'actual-icon', songMs: n.centerTimestampMs }));
+  const baseline = { configuration: { packageId: 'native-package', sourceHash: 'native-source', baseChartId: 'native-chart',
+    chartId: 'native-chart', nativeChartId: 'native-chart', variantId: 'native-variant', mode: 'flow', modifierIds: [],
+    packageHash: { algorithm: 'sha256', value: 'actual-package-hash' } },
+    grid, notes, rendered: renders(notes), eventTypes: [...notes.map(() => 'note'), 'bomb', 'obstacle'], errors: [],
+    modifiers: { oneHanded: null, seated: false, noBombs: false, noObstacles: false, mirror: false, speed: 1 } };
+  const observation = structuredClone(baseline);
+  observation.configuration.chartId = 'actual-runtime-composite';
+  observation.configuration.variantId = 'actual-accessibility-variant';
+  observation.configuration.modifierIds = options.seated ? ['seated'] : [`one_handed_${options.oneHanded}`];
+  observation.modifiers = { ...observation.modifiers, ...options };
+  observation.notes = notes.map((n, i) => ({ ...n, eventId: `modified-${i}`,
+    hand: options.oneHanded ?? n.hand,
+    placement: options.seated ? 4 + (n.placement % 4 < 2 ? 1 : 2)
+      : Math.floor(n.placement / 4) * 4 + (options.oneHanded === 'left' ? 1 : 2) }));
+  observation.rendered = renders(observation.notes);
+  observation.eventTypes = observation.notes.map(() => 'note');
+  return { baseline, observation, options };
+}
+
+for (const options of [{ oneHanded: 'left', seated: false }, { oneHanded: 'right', seated: false }, { oneHanded: null, seated: true }]) {
+  const label = options.oneHanded ?? 'seated';
+  test(`accessibility ${label} matches canonical notes and submitted grid icons without mutating observations`, () => {
+    const pair = accessibilityFixture(options);
+    pair.observation.rendered.reverse();
+    const before = JSON.stringify(pair);
+    const result = assessAccessibilityFeature(pair.baseline, pair.observation, options);
+    assert.equal(result.pass, true, result.errors.join('; '));
+    assert.equal(JSON.stringify(pair), before, 'pure assessment');
+  });
+
+  test(`accessibility ${label} rejects identity-only claims and wrong canonical or submitted geometry`, () => {
+    const defects = {
+      'ID-only unchanged chart': (a, b) => { b.notes = structuredClone(a.notes); b.rendered = structuredClone(a.rendered); },
+      'wrong hand': (a, b) => { b.notes[0].hand = b.notes[0].hand === 'left' ? 'right' : 'left'; b.rendered[0].role = b.notes[0].hand; },
+      'canonical hand on wrong side': (a, b) => { b.notes[0].placement = options.seated ? 6 : Math.floor(b.notes[0].placement / 4) * 4 + (options.oneHanded === 'left' ? 2 : 1); b.rendered[0].x = b.grid.columnX[b.notes[0].placement % 4]; },
+      'wrong row': (a, b) => { b.notes[0].placement += 4; b.rendered[0].y = b.grid.rowY[Math.floor(b.notes[0].placement / 4)]; },
+      'renderer role': (a, b) => { b.rendered[0].role = b.rendered[0].role === 'left' ? 'right' : 'left'; },
+      'renderer X': (a, b) => { b.rendered[0].x += 1; },
+      'renderer Y': (a, b) => { b.rendered[0].y += 1; },
+      'later wrong-role frame': (a, b) => { b.rendered.push({ ...b.rendered[0], role: b.rendered[0].role === 'left' ? 'right' : 'left' }); },
+      'later wrong-side frame': (a, b) => { b.rendered.push({ ...b.rendered[0], x: -b.rendered[0].x }); },
+      'later wrong-height frame': (a, b) => { b.rendered.push({ ...b.rendered[0], y: b.rendered[0].y + 1 }); },
+      'extra unbound hand icon': (a, b) => { b.rendered.push({ ...b.rendered[0], eventId: 'no-native-note' }); },
+      'time drift': (a, b) => { b.notes[0].centerTimestampMs++; },
+      ...(options.seated ? { 'direction drift': (a, b) => { b.notes[0].direction = 'down'; } } : {}),
+      'source drift': (a, b) => { b.configuration.sourceHash = 'other'; },
+      'package drift': (a, b) => { b.configuration.packageId = 'other'; },
+      'base chart drift': (a, b) => { b.configuration.baseChartId = 'other'; },
+      'package hash drift': (a, b) => { b.configuration.packageHash.value = 'other'; },
+      'missing package hash': (a, b) => { delete a.configuration.packageHash; delete b.configuration.packageHash; },
+      'missing identity': (a, b) => { delete a.configuration.sourceHash; delete b.configuration.sourceHash; },
+      'missing grid': (a, b) => { delete b.grid; },
+      'missing X geometry': (a, b) => { delete b.grid.columnX; },
+      'missing Y geometry': (a, b) => { delete a.grid.rowY; },
+      'missing configuration': (a, b) => { delete b.configuration; },
+      'wrong mode': (a, b) => { b.configuration.mode = 'boxing'; },
+      'empty event types': (a, b) => { b.eventTypes = []; },
+      'missing event types': (a, b) => { delete b.eventTypes; },
+      'insufficient notes': (a, b) => { b.notes.length = 2; b.rendered.length = 2; b.eventTypes = ['note', 'note']; },
+      'duplicate canonical IDs': (a, b) => { b.notes[1].eventId = b.notes[0].eventId; },
+      'invalid canonical placement': (a, b) => { b.notes[0].placement = 12; },
+      'invalid canonical time': (a, b) => { b.notes[0].centerTimestampMs = NaN; },
+      'missing notes': (a, b) => { delete b.notes; },
+      'empty notes': (a, b) => { b.notes = []; },
+      'empty baseline': a => { a.notes = []; },
+      'missing renders': (a, b) => { delete b.rendered; },
+      'empty renders': (a, b) => { b.rendered = []; },
+      'insufficient renders': (a, b) => { b.rendered.length = 2; },
+      'duplicate matched renders': (a, b) => { b.rendered = Array(3).fill(b.rendered[0]); },
+      'unmatched renders': (a, b) => { b.rendered.forEach(r => { r.eventId = 'unknown'; }); },
+      'unmatched final note': (a, b) => { b.notes.at(-1).centerTimestampMs += 11; },
+      'baseline errors': a => { a.errors.push('native failure'); },
+      'output errors': (a, b) => { b.errors.push('native failure'); },
+      'missing errors': (a, b) => { delete b.errors; },
+      'missing modifiers': (a, b) => { delete b.modifiers; },
+      'wrong selected flags': (a, b) => { b.modifiers = { ...a.modifiers }; },
+      'missing modifier ID': (a, b) => { b.configuration.modifierIds = []; },
+      'wrong modifier ID': (a, b) => { b.configuration.modifierIds = ['one_handed_wrong']; },
+      'one-hand-only baseline': a => { a.notes.forEach(n => { n.hand = 'left'; }); a.rendered.forEach(r => { r.role = 'left'; }); },
+    };
+    const unexpectedPasses = [];
+    for (const [defect, mutate] of Object.entries(defects)) {
+      const { baseline, observation } = accessibilityFixture(options);
+      mutate(baseline, observation);
+      if (assessAccessibilityFeature(baseline, observation, options).pass !== false) unexpectedPasses.push(defect);
+    }
+    assert.deepEqual(unexpectedPasses, [], 'every malformed observation must fail independently');
+  });
+}
+
+test('one-handed accepts native simultaneous merge and sub-400ms culling, not alternating-hand filtering', () => {
+  for (const hand of ['left', 'right']) {
+    const options = { oneHanded: hand, seated: false }, { baseline, observation } = accessibilityFixture(options);
+    // Three retained notes originally use both hands; simultaneous/nearby notes may be culled.
+    baseline.notes[1].centerTimestampMs = baseline.notes[0].centerTimestampMs;
+    baseline.notes[2].centerTimestampMs = baseline.notes[0].centerTimestampMs + 200;
+    observation.notes = observation.notes.filter((n, i) => i !== 1 && i !== 2);
+    observation.rendered = observation.rendered.filter(r => observation.notes.some(n => n.eventId === r.eventId));
+    observation.eventTypes = observation.notes.map(() => 'note');
+    const result = assessAccessibilityFeature(baseline, observation, options);
+    assert.equal(result.pass, true, result.errors.join('; '));
+    // A distant source note is still remapped, not silently retained on the opposite hand.
+    observation.notes.at(-1).hand = hand === 'left' ? 'right' : 'left';
+    observation.rendered.at(-1).role = observation.notes.at(-1).hand;
+    assert.equal(assessAccessibilityFeature(baseline, observation, options).pass, false);
+  }
+});
+
+test('seated requires an informative baseline and removes native hazards', () => {
+  for (const hazard of ['bomb', 'obstacle', 'knee_drop', 'squat', 'weave_left']) {
+    const { baseline, observation, options } = accessibilityFixture({ oneHanded: null, seated: true });
+    observation.eventTypes.push(hazard);
+    assert.equal(assessAccessibilityFeature(baseline, observation, options).pass, false, hazard);
+  }
+  const { baseline, observation, options } = accessibilityFixture({ oneHanded: null, seated: true });
+  baseline.notes.forEach(n => { n.placement = 4 + n.placement % 4; });
+  baseline.rendered.forEach((r, i) => { r.y = baseline.grid.rowY[Math.floor(baseline.notes[i].placement / 4)]; });
+  assert.equal(assessAccessibilityFeature(baseline, observation, options).pass, false, 'baseline must contain nonmiddle rows');
+  delete observation.eventTypes;
+  assert.equal(assessAccessibilityFeature(accessibilityFixture(options).baseline, observation, options).pass, false, 'missing hazard records');
+});
+
+test('accessibility rejects malformed/contradictory options and missing observations without throwing', () => {
+  const { baseline, observation } = accessibilityFixture();
+  for (const options of [undefined, null, {}, [], { oneHanded: 'both', seated: false }, { oneHanded: 'left', seated: true },
+    { oneHanded: null, seated: false }, { oneHanded: 'left', seated: 'false' }, { oneHanded: true, seated: false }]) {
+    assert.equal(assessAccessibilityFeature(baseline, observation, options).pass, false, JSON.stringify(options));
+  }
+  for (const [a, b] of [[null, null], [baseline, null], [null, observation], [[], []], [0, false], ['bad', 17]]) {
+    assert.equal(assessAccessibilityFeature(a, b, { oneHanded: 'left', seated: false }).pass, false);
+  }
+});
+
+for (const boundary of ['baseline note', 'output note', 'output render']) {
+  test(`accessibility refuses a null ${boundary} record without throwing`, () => {
+    const { baseline, observation, options } = accessibilityFixture();
+    if (boundary === 'baseline note') baseline.notes[0] = null;
+    if (boundary === 'output note') observation.notes[0] = null;
+    if (boundary === 'output render') observation.rendered[0] = null;
+    assert.equal(assessAccessibilityFeature(baseline, observation, options).pass, false);
+  });
+}
+
+test('feature proof admits callable accessibility keys only within existing cleared admin VR daily scope', () => {
+  const base = { account: { kind: 'admin-on' }, mode: 'vr', daily: '2026-12-09', width: false, returning: false };
+  for (const name of ['one-handed-left', 'one-handed-right', 'seated']) {
+    const flag = key => key === 'feature-proof' ? name : undefined;
+    assert.deepEqual(featureProofConfig(flag, base), { scenarios: [name], timeoutMs: 600000 });
+    for (const patch of [{ account: { kind: 'free' } }, { account: { kind: 'guest' } }, { mode: 'flat' }, { daily: null }, { returning: true }, { width: true }]) {
+      assert.throws(() => featureProofConfig(flag, { ...base, ...patch }), undefined, `${name}: ${JSON.stringify(patch)}`);
+    }
+    assert.throws(() => featureProofConfig(key => key === 'feature-proof' ? `${name},${name}` : undefined, base));
   }
 });

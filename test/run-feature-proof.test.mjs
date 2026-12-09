@@ -99,6 +99,18 @@ test('browser runtime cannot replace the backend default; explicit vendor root r
   }
 });
 
+test('one-hand LEFT/RIGHT and seated retain exact existing CLI keys and one owned driver',async()=>{
+  for(const scenarios of ['one-handed-left','one-handed-right','seated','one-handed-left,one-handed-right,seated']) {
+    const f=setup();try {
+      const flag=`--feature-proof=${scenarios}`;
+      const r=await run(f,[...base,'--owned-token-cleared',flag]);
+      assert.equal(r.code,0,r.stderr);assert.deepEqual(r.events.map(e=>e.type),['driver']);
+      assert.equal(r.events[0].args.filter(a=>a.startsWith('--feature-proof=')).length,1);
+      assert.ok(r.events[0].args.includes(flag));assert.ok(r.events[0].args.includes('--round5-mode=vr'));
+    }finally{f.clean();}
+  }
+});
+
 test('cleared external token runs only requested admin without provisioning or deleting externally owned account',async()=>{
   const f=setup();try{
     const r=await run(f,[...base,'--owned-token-cleared']);assert.equal(r.code,0);

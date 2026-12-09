@@ -82,7 +82,7 @@ import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-cap
 import { installRound5BootObserver, assessRound5Boot } from './round5-boot-observation.mjs';
 import { witnessedCameraContinue, witnessedBetweenResume, witnessedDisabledOptions } from './round5-checkpoint-witness.mjs';
 import { workoutAccountConfig } from './workout-account-fixture.mjs';
-import { featureProofConfig, readKneeLockFeature, readPreviewViewsFeature, readPreviewFeatureIntent, observeFeatureMediaPipeRequests, installFeatureFailureSanitizer, installKneeFeatureInput, installModifierFeatureObservation, assessMirroredFeature, assessPlaybackFeature } from './feature-proof-scenarios.mjs';
+import { featureProofConfig, readKneeLockFeature, readPreviewViewsFeature, readPreviewFeatureIntent, observeFeatureMediaPipeRequests, installFeatureFailureSanitizer, installKneeFeatureInput, installModifierFeatureObservation, assessMirroredFeature, assessAccessibilityFeature, assessPlaybackFeature } from './feature-proof-scenarios.mjs';
 import { installFeatureProofMedia } from './feature-proof-media.mjs';
 import { installVrLegibilityObserver, loadPublicVrThresholds, captureVrLegibility } from './vr-legibility-observation.mjs';
 
@@ -2333,7 +2333,7 @@ async function round5FirstVertical(J) {
     matrix.daily = { ...daily, served }; save();
     // These cases reuse the same paid fixture/context and real daily, but use an
     // ordinary fixed Flow chart so adaptive changes cannot disguise a transform.
-    const modifierCases = ['mirror', 'speed', 'mirror-speed'];
+    const modifierCases = ['mirror', 'speed', 'mirror-speed', 'one-handed-left', 'one-handed-right', 'seated'];
     const modifierControl = async (key, activate = true) => {
       for (let n = 0; n < 18; n++) {
         const state = await ev(key => {
@@ -2359,28 +2359,31 @@ async function round5FirstVertical(J) {
       }
       throw new Error(`Actual Preview ${key} intent did not become ${value}`);
     };
-    const configureFeatureIntent = async (mode, knees, mirror = false, speed = 1) => {
+    const configureFeatureIntent = async (mode, knees, mirror = false, speed = 1, oneHanded = null, seated = false) => {
       await select(`preview-mode-${mode}`);
       // Explicitly stage EVERY case from its current rendered intent. A failed
       // previous case can leave Preview ON while native applied settings stay OFF.
+      // Mirror and one-hand are mutually exclusive; clear the old mirror choice
+      // through its real control before asking for either physical hand.
+      if (oneHanded) await setPreviewFeatureControl('mirror', false);
       for (const [key, value] of [['lane90', false], ['lane360', false], ['obstacles', true], ['nobombs', false],
-        ['onehanded', null], ['seated', false], ['knees', knees], ['mirror', mirror], ['speed', speed]]) await setPreviewFeatureControl(key, value);
+        ['onehanded', oneHanded], ['seated', seated], ['knees', knees], ['mirror', mirror], ['speed', speed]]) await setPreviewFeatureControl(key, value);
       const intent = await ev(readPreviewFeatureIntent), m = intent.modifiers;
-      if (intent.mode !== mode || intent.lane !== 'off' || intent.knees !== knees || m.oneHanded !== null || m.seated !== false
+      if (intent.mode !== mode || intent.lane !== 'off' || intent.knees !== knees || m.oneHanded !== oneHanded || m.seated !== seated
         || m.noBombs !== false || m.noObstacles !== false || m.mirror !== mirror || m.speed !== speed) throw new Error(`Actual Preview choices refused: ${JSON.stringify(intent)}`);
       return intent;
     };
-    const configureModifierRun = async (mirror, speed) => {
+    const configureModifierRun = async (mirror, speed, oneHanded, seated) => {
       for (let n = 0; n < 6 && await ev(() => window.__integration.round5.difficulty !== 3); n++) await select('preview-difficulty');
       if (!await ev(() => window.__integration.round5.difficulty === 3)) throw new Error('Native fixed level 3 (Hard) unavailable');
-      return configureFeatureIntent('flow', false, mirror, speed);
+      return configureFeatureIntent('flow', false, mirror, speed, oneHanded, seated);
     };
     const reopenModifierPreview = async (label) => {
       await returnHome(label); await select('daily');
       if (!await route('preview')) throw new Error('Native Daily Preview unavailable between modifier runs');
     };
-    const modifierRun = async (row, label, mirror, speed) => {
-      const result = { label, mirror, speed, configured: await configureModifierRun(mirror, speed) };
+    const modifierRun = async (row, label, mirror, speed, oneHanded = null, seated = false) => {
+      const result = { label, mirror, speed, oneHanded, seated, configured: await configureModifierRun(mirror, speed, oneHanded, seated) };
       row.runs ??= []; row.runs.push(result); save();
       await ev(label => window.__featureProofMedia.still(label), `${label}-selected`);
       const held = await select('preview-workout-cta');
@@ -2407,14 +2410,16 @@ async function round5FirstVertical(J) {
       result.native = actual;
       const recipe = result.started.run?.recipe?.musicalVariants, ids = result.started.selectedVariant?.modifierIds ?? [], m = result.started.modifiers;
       if (!result.started.run?.recipeFrozen || !result.started.run?.axesFrozen || result.started.knees !== false || result.started.obstacles === false
-        || m?.oneHanded !== null || m.seated || m.noBombs || m.noObstacles || m.mirror !== mirror || m.speed !== speed) throw new Error(`Applied native modifiers differ from staged Preview intent: ${JSON.stringify(result.started)}`);
+        || m?.oneHanded !== oneHanded || m.seated !== seated || m.noBombs || m.noObstacles || m.mirror !== mirror || m.speed !== speed) throw new Error(`Applied native modifiers differ from staged Preview intent: ${JSON.stringify(result.started)}`);
       if (!playing || !result.audioAdvanced || !result.activation.consumed || result.started.run?.playlist !== served.id || result.started.run?.position !== 0
         || result.started.session?.state !== 'playing' || result.started.clock?.playing !== true || result.started.clock.positionSeconds > 5
         || recipe?.profile !== 'selected-v1' || recipe.mode !== 'flow' || recipe.lane !== 'off' || recipe.knees !== false
         || actual.fixed?.mode !== 'fixed' || actual.fixed.level !== 'Hard' || actual.fixedChart?.difficultyId !== 'Hard'
         || actual.fixedChart.packageId !== result.started.packageId || actual.selectedPackageId !== result.started.packageId || actual.snapshotMode !== 'flow'
         || actual.rate !== speed || ids.includes('mirror') !== mirror || ids.includes('speed_fast') !== (speed === 1.25)
-        || ids.includes('speed_slow') !== (speed === .75) || ids.includes('knee_drop_upper_body_v1')) throw new Error(`Actual fixed Flow modifier run refused/mismatched: ${JSON.stringify(result)}`);
+        || ids.includes('one_handed_left') !== (oneHanded === 'left') || ids.includes('one_handed_right') !== (oneHanded === 'right')
+        || ids.includes('seated') !== seated || ids.includes('speed_slow') !== (speed === .75)
+        || ids.includes('knee_drop_upper_body_v1')) throw new Error(`Actual fixed Flow modifier run refused/mismatched: ${JSON.stringify(result)}`);
       await page.evaluate(installModifierFeatureObservation);
       try {
         const start = await ev(() => performance.now());
@@ -2540,13 +2545,19 @@ async function round5FirstVertical(J) {
         await reopenModifierPreview('baseline-flow-fixed-hard');
       }
       row.baseline = 'matrix.baseline';
-      const requests = scenario === 'speed' ? [[false, .75], [false, 1.25]] : [[true, scenario === 'mirror-speed' ? 1.25 : 1]];
+      const oneHanded = scenario === 'one-handed-left' ? 'left' : scenario === 'one-handed-right' ? 'right' : null;
+      const seated = scenario === 'seated';
+      const requests = oneHanded || seated ? [[false, 1]] : scenario === 'speed' ? [[false, .75], [false, 1.25]]
+        : [[true, scenario === 'mirror-speed' ? 1.25 : 1]];
       row.clockChecks = [baseline.clockCheck];
       for (let n = 0; n < requests.length; n++) {
         const [mirror, speed] = requests[n];
-        const result = await modifierRun(row, `${scenario}-${speed}x`, mirror, speed);
+        const result = await modifierRun(row, `${scenario}-${speed}x`, mirror, speed, oneHanded, seated);
         row.clockChecks.push(result.clockCheck);
-        if (mirror) {
+        if (oneHanded || seated) {
+          result.accessibilityCheck = assessAccessibilityFeature(baseline.observation, result.observation, { oneHanded, seated });
+          if (!result.accessibilityCheck.pass) throw new Error(`Same-chart actual hand/side/seated proof incomplete: ${JSON.stringify(result.accessibilityCheck)}`);
+        } else if (mirror) {
           result.mirrorCheck = assessMirroredFeature(baseline.observation, result.observation);
           if (!result.mirrorCheck.pass) throw new Error(`Same-chart actual mirror/render proof incomplete: ${JSON.stringify(result.mirrorCheck)}`);
         } else if (result.observation.configuration.packageId !== baseline.observation.configuration.packageId
@@ -2554,7 +2565,9 @@ async function round5FirstVertical(J) {
           || JSON.stringify(result.observation.notes.map(({ eventId, ...e }) => e)) !== JSON.stringify(baseline.observation.notes.map(({ eventId, ...e }) => e))) throw new Error('Speed changed the actual fixed chart instead of only the audio progression');
         if (n < requests.length - 1) await reopenModifierPreview(`${scenario}-${speed}x`);
       }
-      row.coverage = { fullDaily: false, note: 'Natural-start first-song fixed Hard observations, not full daily completion. Native audio rate and wall/clock progression; actual submitted Flow targets, no seeks.' };
+      row.coverage = { fullDaily: false, note: oneHanded || seated
+        ? 'Natural-start first-song fixed Hard video/audio. One-hand checks every canonical note and submitted role/X/Y; seated checks middle/inner cells and no native avoidance hazards. Existing IWER tracked poses, no seeks or readiness injection; physical seated posture and missing opposite controller are not proven.'
+        : 'Natural-start first-song fixed Hard observations, not full daily completion. Native audio rate and wall/clock progression; actual submitted Flow targets, no seeks.' };
     };
     for (const scenario of featureProof.scenarios) {
       const row = matrix.rows.find(r => r.key === scenario); let mediaStarted = false;
