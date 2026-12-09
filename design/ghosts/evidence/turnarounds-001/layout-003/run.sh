@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 host=dgx-spark-b.tail613fcb.ts.net
-root=/home/derrick/aerobeat-equipment-guides-003
-here=design/ghosts/evidence/turnarounds-001/layout-003
-ssh -o BatchMode=yes "$host" "hostname; test ! -e '$root'; df -h /home/derrick; free -h; nvidia-smi --query-gpu=name --format=csv,noheader; nvidia-smi --query-compute-apps=pid --format=csv,noheader; mkdir '$root'"
-scp -q "$here/render.py" "$here/controller.py" "$host:$root/"
+root=/home/derrick/aerobeat-equipment-guides-003-r002
+code=design/ghosts/evidence/turnarounds-001/layout-003
+here=$code/attempt-002
+mkdir "$here"
+ssh -o BatchMode=yes "$host" "set -e; hostname; test ! -e '$root'; df -h /home/derrick; free -h; nvidia-smi --query-gpu=name --format=csv,noheader; nvidia-smi --query-compute-apps=pid --format=csv,noheader; mkdir '$root'"
+scp -q "$code/render.py" "$code/controller.py" "$host:$root/"
 scp -q assets/gameplay/0.0.13/flow-saber/flow-saber-v1.glb "$host:$root/saber.glb"
 scp -q assets/gameplay/0.0.13/boxing-glove/boxing-glove-v1.glb "$host:$root/glove.glb"
 set +e

@@ -1,7 +1,7 @@
 from PIL import Image,ImageDraw,ImageFont
 from pathlib import Path
 import json
-p=Path(__file__).parent
+p=Path(__file__).parent/'attempt-002'
 r=json.loads((p/'out/physical-return.json').read_text());assert r['physicalReturn'] and r['exitCode']==0
 assert 'LOCAL_DRIVER_COLLECTED; run_exit=0' in (p/'local-return.txt').read_text()
 fontpath='/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'

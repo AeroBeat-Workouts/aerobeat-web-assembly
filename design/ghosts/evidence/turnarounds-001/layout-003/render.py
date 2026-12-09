@@ -3,7 +3,7 @@ from pathlib import Path
 from mathutils import Vector, Matrix
 out=Path('/w/out');out.mkdir(exist_ok=True)
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
-s=bpy.context.scene;s.render.engine='CYCLES';s.cycles.device='CPU';s.cycles.samples=4
+s=bpy.context.scene;s.render.engine='CYCLES';s.cycles.device='CPU';s.cycles.samples=4;s.cycles.use_denoising=False
 s.render.threads_mode='FIXED';s.render.threads=8
 s.render.resolution_x=512;s.render.resolution_y=704;s.render.resolution_percentage=100
 s.world.color=(.25,.25,.25);s.render.image_settings.file_format='PNG';s.view_settings.view_transform='Standard'
@@ -39,7 +39,11 @@ for name,path in [('saber','/w/saber.glb'),('glove','/w/glove.glb')]:
   cam.rotation_euler=(-cam.location).to_track_quat('-Z','Y' if label!='TOP' else 'Y').to_euler()
   # Exact TOP uses +Y screen-up, looking down long +Z axis.
   s.render.filepath=str(out/(name+'-'+label+'.png'));bpy.ops.render.render(write_still=True)
-  record['views'].append({'label':label,'camera':list(cam.location),'rotationEuler':list(cam.rotation_euler),'matrix':[list(r) for r in cam.matrix_world]})
+  from bpy_extras.object_utils import world_to_camera_view
+  basis={}
+  for key,point in [('origin',(0,0,0)),('X',(1,0,0)),('Y',(0,1,0)),('Z',(0,0,1))]:
+   uv=world_to_camera_view(s,cam,Vector(point));basis[key]=[uv.x*512,(1-uv.y)*704]
+  record['views'].append({'label':label,'camera':list(cam.location),'rotationEuler':list(cam.rotation_euler),'matrix':[list(r) for r in cam.matrix_world],'pixelProjectionBasis':basis,'viewFrameCameraLocal':[list(v) for v in camdata.view_frame(scene=s)]})
  results.append(record)
  for o in objs+[root]:bpy.data.objects.remove(o,do_unlink=True)
 (out/'cameras.json').write_text(json.dumps(results,indent=2)+'\n')

@@ -1,6 +1,6 @@
 import subprocess as sp,os,json,time,socket
 from pathlib import Path
-root=Path('/home/derrick/aerobeat-equipment-guides-003');out=root/'out';out.mkdir(exist_ok=True)
+root=Path(__file__).resolve().parent;out=root/'out';out.mkdir(exist_ok=True)
 assert socket.gethostname()=='dgx-spark-b'
 unit='turnarounds-003-guides';seenp=set();seent=set();groups=set();admitted=False;error=None
 image='sha256:828c4b3a2cf44c99f149863c6b3ad9aac1ec4386d0ae03fb9a16fcab329ae555'

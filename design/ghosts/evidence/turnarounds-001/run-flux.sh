@@ -23,7 +23,7 @@ print(json.dumps({'host':socket.gethostname(),'availableBytes':mem['MemAvailable
 PY
 ssh "${ssh_opts[@]}" "$host" "mkdir -p '$root/references'"
 scp -q "${ssh_opts[@]}" scripts/generate-equipment-turnarounds.py "$here/generation-$pass.json" "$host:$root/"
-scp -q "${ssh_opts[@]}" "$here/references/saber-front.png" "$here/references/glove-front.png" "$host:$root/references/"
+scp -q "${ssh_opts[@]}" "$here/references/"*.png "$host:$root/references/"
 if [[ -d "$here/layout-$pass" ]]; then
   scp -qr "${ssh_opts[@]}" "$here/layout-$pass" "$host:$root/"
 fi
