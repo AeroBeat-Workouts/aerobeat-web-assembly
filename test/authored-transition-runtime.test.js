@@ -13,6 +13,44 @@ import { createAeroGameplaySessionCoordinator } from '@aerobeat/web-gameplay';
 import { normalizeAuthoredTransitionSelection, prepareAuthoredTransitionContent, bindAuthoredTransitionContent, authoredContentAt, authoredRenderEventsAt, authoredFrameSongMs, authoredTransitionCapabilities, assertAuthoredTransitionInput } from '../src/authored-transition-runtime.js';
 import { authoredTransitionStateAt } from '../src/authored-transition-timeline.js';
 import { normalizeWorkoutModifiers } from '../src/workout-modifiers.js';
+import vm from 'node:vm';
+import { createRunRecipe, applyRunAuthoredSelection } from '../src/integration/run-recipe.js';
+
+// Actual host prepared-package handoff with real binary content and SDK family.
+// No fabricated native readiness or installed/renderer acceptance is asserted.
+test('Mixed host binds the imported package before genuine content/SDK family preparation', async t => {
+  const data = await fixture(), content = await load(data.exported.bytes, data.packageId);
+  const sdk = createAeroGameplaySessionCoordinator();
+  t.after(() => { content.destroy(); sdk.destroy(); });
+  const source = await readFile(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+  const start = source.indexOf('async function playLibrarySong(');
+  const end = source.indexOf('\n/** @param {{collectionId:', start);
+  let selected = null, prepared;
+  const calls = [];
+  const game = {
+    async setAuthoredTransitionSelection(value) { calls.push('selection'); return selected = normalizeAuthoredTransitionSelection(value); },
+    async playInHostedVr(_host, pair) {
+      calls.push('hosted');
+      assert.equal(selected.packageId, pair.packageId);
+      assert.equal(selected.mode, 'mixed'); assert.equal(selected.direction, null);
+      prepared = await prepareAuthoredTransitionContent(content, {selection:selected, xr:true});
+      const configuration = stream => ({packageId:stream.packageId, selectedVariant:stream.selectedVariant, resolvedEvents:stream.resolvedEvents});
+      sdk.configureAuthoredModePlan({plan:prepared.modePlan, flowConfiguration:configuration(prepared.flow), boxingConfiguration:configuration(prepared.boxing), equipmentConfigIdentities:identities});
+    },
+  };
+  const play = vm.runInNewContext(source.slice(start,end)+'\nplayLibrarySong', {game, applyRunAuthoredSelection,
+    menu:{app:{}, context:{camera:{}}, rig:{}, theme:{}}});
+  const run = {xr:true, purpose:'play', recipe:createRunRecipe({mode:'mixed',lane:'off',knees:true})};
+  await play(run, {collectionId:'synthetic-imported',packageId:data.packageId}, {onProgress(){}}, ()=>{});
+  assert.deepEqual(calls,['selection','hosted']);
+  for (const [at,mode] of [[0,'flow'],[10000,'boxing'],[40000,'flow']]) {
+    sdk.seekTo(at);
+    const stream = authoredContentAt(prepared,at);
+    assert.equal(stream.selectedVariant.mode,mode);
+    assert.equal(sdk.getSnapshot().selectedVariant.variantId,stream.selectedVariant.variantId);
+    assert.deepEqual(authoredRenderEventsAt(prepared,at).map(event=>event.eventId),stream.resolvedEvents.map(event=>event.eventId));
+  }
+});
 
 test('prospective equipment follows playing audio but never drifts across a pending pause', () => {
   const clock = {playing:true,positionSeconds:18.001};

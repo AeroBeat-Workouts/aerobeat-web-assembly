@@ -6,6 +6,85 @@ import {createNextSongPreparation} from '../src/integration/next-song.js';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {createRunRecipe, selectedApiRecipe} from '../src/integration/run-recipe.js';
+import {createApiClient, prepareApiSong} from '../src/integration/api-content.js';
+import {createSongPreparation} from '../src/integration/song-preparation.js';
+
+const appSource = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+function appHook(name) {
+  const start = appSource.search(new RegExp(`^(?:async )?function ${name}\\(`, 'm'));
+  assert.ok(start >= 0, name);
+  const rest = appSource.slice(start), end = rest.indexOf('\n') + 1;
+  const next = rest.slice(end).search(/^(?:async )?function \w+\(/m);
+  return next < 0 ? rest : rest.slice(0, end + next);
+}
+
+// Execute Preview → admission → immutable run → actual foreground coordinator →
+// real API adapter. The HTTP denial is deliberate: never fake a playable package
+// or native readiness. The real binary→content→Mixed SDK success is covered by
+// authored-transition-runtime.test.js, not replaced by a permissive game stub.
+function previewHost({tier = 'admin', lane = 'off', locked = false} = {}) {
+  const requests = [], notices = [], routes = [];
+  const map = {id:'unit-selected', provider:'beatsaver', mapId:'unit-selected'};
+  const playlist = {id:'unit-playlist', maps:[map]};
+  const state = {mode:'menu', run:null, athleteTier:tier};
+  const vertical = {route:'preview', playlist, previewMode:'mixed', previewLane:lane, busy:false, error:''};
+  const setup = {kneeStrikesEnabled:true, obstaclesEnabled:true};
+  let actions, view;
+  const api = createApiClient({getToken:()=>'unit-token', fetch:async(input, options)=> {
+    requests.push({url:String(input), body:JSON.parse(options.body), signal:options.signal});
+    return Response.json({message:'selected service unavailable'}, {status:403});
+  }});
+  const game = {getWorkoutModifiersSnapshot:()=>({locked, speed:1}), refreshLibrary:async()=>assert.fail('denied content cannot publish'),
+    selectGameplayAxes:async()=>assert.fail('Mixed is not a renamed single-mode ruleset')};
+  const context = vm.createContext({state, vertical, game, flatUi:{}, auth:{athlete:{}}, content:{playlistOfTheDay:playlist},
+    menu:{xr:{active:true}, app:{}, context:{camera:{}}, rig:{}, hidden:false},
+    createNextSongPreparation, createSongPreparation, createRunRecipe, selectedApiRecipe,
+    apiContent:{isApiSong:()=>true, playlistStarted(){}, prepare:(song,via,options)=>prepareApiSong(api,song,{
+      ...options, importPackages:async()=>assert.fail('denied content cannot import'),
+      acquireBeatSaverAudio:async()=>assert.fail('denied content cannot acquire audio')},()=>assert.fail('selected cannot fall back'),via)},
+    getGameSetupSnapshot:()=>setup, setGameSetupSnapshot:()=>assert.fail('unchanged knees'), gameplayMode:()=>'flow',
+    calibrationUi:{complete:true}, ONBOARDING_V2_ROUTES:[], overlays:null, kitHost:null,
+    paidWorkoutAccess:undefined, starting:false, Boolean, DOMException, Date,
+    say:text=>notices.push(text), message:error=>error.message,
+    round5Host:{active:true, route:'preview', show(route,render){routes.push(route);render({});},update(){}},
+    renderPreviewV2:(_kit,data,callbacks)=>{view=data;actions=callbacks;return {};},
+    playlistView:p=>p, tierLabel:()=>'', isThemePickerTier:()=>false, getSearchController(){},
+    refreshRound5(){}, closeCalibrationForPlay:async()=>true, syncDifficulty(){}, applyPlaylistTheme:async()=>{},
+    stopMenuCamera(){}, refreshSongPreparation(){}, showHosted(){}, mountFlatGameplay:()=>assert.fail('denied content cannot play'),
+    selectPreviewLane(){}, selectPreviewKnees(){}, selectPreviewModifier(){}, selectMode(){},
+  });
+  const binding = appSource.slice(appSource.indexOf('const nextSong = createNextSongPreparation('), appSource.indexOf('/** GET /v1/inbox'));
+  vm.runInContext(['previewChoices','paidWorkoutAccess','requirePaidWorkout','admitWorkout','primaryView','showRound5','startRun','playSong'].map(appHook).join('\n')+'\n'+binding,context);
+  vm.runInContext('showRound5("preview")',context);
+  return {state,vertical,requests,notices,routes,get view(){return view;},play:()=>actions.play()};
+}
+
+ test('actual Mixed Preview Play reaches the selected-v1 API request and preserves explicit service failure', async()=> {
+  const h=previewHost();
+  assert.equal(h.view.playDisabled,false);
+  assert.equal(h.view.mode,'mixed'); assert.equal(h.view.error,'');
+  h.play();
+  for(let i=0;i<20;i++) await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(h.requests.length,1);
+  assert.equal(new URL(h.requests[0].url).pathname,'/v1/picks');
+  assert.deepEqual(h.requests[0].body,{provider:'beatsaver',mapId:'unit-selected',via:'playlist',recipe:{musicalVariants:{profile:'selected-v1',mode:'mixed',lane:'off',knees:true}}});
+  assert.ok(h.requests[0].signal instanceof AbortSignal);
+  assert.ok(Object.isFrozen(h.state.run.recipe)); assert.ok(Object.isFrozen(h.state.run.recipe.musicalVariants));
+  assert.equal(h.state.run.recipe.musicalVariants.mode,'mixed');
+  assert.equal(h.state.run.hostedStarted,false);
+  assert.equal(h.state.run.preparation.status,'error');
+  assert.match(h.state.run.preparation.operation.signal.reason.message,/selected service unavailable/);
+ });
+
+ test('Mixed keeps paid/active admission and the unrelated lane guard before content work', async()=> {
+  for(const options of [{tier:null},{tier:'free'},{locked:true},{lane:'90'},{lane:'360'}]) {
+    const h=previewHost(options); h.play();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(h.requests.length,0); assert.equal(h.state.run,null);
+    if(options.lane) { assert.equal(h.view.playDisabled,true); assert.match(h.vertical.error,/Lane charts/); }
+    else assert.ok(h.notices.length>0);
+  }
+ });
 
 // Execute the actual app-owned preparation composition with SDK/API boundaries
 // stubbed. This proves the call chain, not a real download or installed workout.

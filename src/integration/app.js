@@ -868,13 +868,13 @@ function primaryView() {
     handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier) };
   if (vertical.route === "preview") {
     const choices = previewChoices(), modifiers = game.getWorkoutModifiersSnapshot();
-    const recipeGap = choices.mode === "mixed" || choices.lane !== "off";
+    const recipeGap = choices.lane !== "off";
     return { ...shared, ...choices, modifiers, difficulty: vertical.difficulty, xr: Boolean(menu.xr.active),
       handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
       obstaclesOff: !getGameSetupSnapshot().obstaclesEnabled || modifiers.noObstacles,
       playlist: playlistView(vertical.playlist), page: vertical.page, playDisabled: recipeGap || modifiers.locked,
       playLocked: choices.mode !== "flow" && !paidWorkoutAccess(),
-      error: vertical.error || (recipeGap ? "Generated Mixed/lane charts are not connected yet." : ""),
+      error: vertical.error || (recipeGap ? "Generated lane charts are not connected yet." : ""),
       useTheme: isThemePickerTier(state.athleteTier) ? readPlaylistThemeToggle(pickerStorage(), vertical.playlist?.id) !== false : Boolean(vertical.playlist?.themeId), progress: vertical.progress };
   }
   if (vertical.route === "options") return { ...shared, difficulty: vertical.difficulty, obstaclesOff: !getGameSetupSnapshot().obstaclesEnabled, oneHanded: false, seated: false };
@@ -925,8 +925,8 @@ function previewChoices() {
   return { mode: vertical.previewMode ?? gameplayMode(), lane: vertical.previewLane ?? "off",
     knees: getGameSetupSnapshot().kneeStrikesEnabled !== false };
 }
-// Approved .69.8 extension. Parent carries this SAME selector through pick/poll/package/audio.
-// Producing this request value does not claim the pending service/runtime supports it yet.
+// Existing selected-v1 contract; the run captures it before any await, then
+// carries it through pick/poll/package/audio and package-bound native selection.
 function previewRecipe() {
   return { musicalVariants: { profile: "selected-v1", ...previewChoices() } };
 }
@@ -1110,7 +1110,7 @@ function showRound5(route, supplied = null, actions = null) {
         play: () => { const p = vertical.playlist, choices = previewChoices();
           if (vertical.busy) return;
           if (!p?.maps?.length) { vertical.error = "This playlist has no available songs. Choose another playlist."; refreshRound5(); return; }
-          if (choices.mode === "mixed" || choices.lane !== "off") { vertical.error = "Mixed and lane charts are not ready yet. Choose Flow or Boxing with lanes Off."; refreshRound5(); return; }
+          if (choices.lane !== "off") { vertical.error = "Lane charts are not ready yet. Choose lanes Off."; refreshRound5(); return; }
           if (!admitWorkout(choices)) return;
           void startRun("play", p, p.maps[0], Boolean(menu.xr.active), p.maps).catch((error) => { vertical.error = message(error); refreshRound5(); say(`Could not start: ${message(error)}`); }); },
         options: () => { syncDifficulty(); showRound5("options"); }, selectMode,
