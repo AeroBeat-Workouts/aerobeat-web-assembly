@@ -18,11 +18,12 @@ import { createRunRecipe, applyRunAuthoredSelection } from '../src/integration/r
 import { createAeroPlayCanvasRenderer } from '@aerobeat/web-renderer';
 import { authoredXrLaneState } from '../src/authored-transition-timeline.js';
 
-for (const lane of ['90','360']) test(`actual host ${lane} binding drives closed binary, native heading and real renderer lane transform`, async t => {
+for (const [lane, version] of [['90',4],['360',4],['360',3]]) test(`actual host ${lane} schema${version} binding drives closed binary, native heading and real renderer lane transform`, async t => {
   const data = await fixture(), bundle = structuredClone(data.bundle);
   const annotations = bundle.musicalVariants;
-  const direction = lane === '90' ? 'lane-turns' : 'full-circle';
-  if (lane === '90') {
+  const requestedDirection = lane === '90' ? 'lane-turns' : 'full-circle';
+  const direction = version === 4 ? 'lane-turns' : 'full-circle';
+  if (version === 4) {
     annotations.schemaVersion=4; annotations.plannerVersion='4.0.0';
     delete annotations.policy.cueLeadMs;
     annotations.plans=[{variant:direction,initialState:{clockPosition:12,headingDegrees:0},transitions:[22,32].map((seconds,index)=>({
@@ -49,7 +50,7 @@ for (const lane of ['90','360']) test(`actual host ${lane} binding drives closed
   let selected,prepared;
   const game={async setAuthoredTransitionSelection(value){return selected=normalizeAuthoredTransitionSelection(value);},
     async playInHostedVr(_host,pair){
-      assert.deepEqual(selected,{packageId:pair.packageId,mode:null,direction});
+      assert.deepEqual(selected,{packageId:pair.packageId,mode:null,direction:requestedDirection});
       prepared=await prepareAuthoredTransitionContent(content,{selection:selected,xr:true});
       sdk.configureContent({packageId:pair.packageId,selectedVariant:prepared.initial.selectedVariant,resolvedEvents:prepared.initial.resolvedEvents});
       sdk.configureAuthoredHeadingPlan(prepared.headingPlan);
@@ -71,10 +72,11 @@ for (const lane of ['90','360']) test(`actual host ${lane} binding drives closed
     }
   }
   assert.equal(states.at(-1).heading,0);
-  assert.equal(new Set(states.map(state=>state.heading)).size,lane==='90'?2:12);
+  assert.equal(prepared.headingPlan.variant,direction);
+  assert.equal(new Set(states.map(state=>state.heading)).size,version===4?2:12);
   assert.ok(states.some(state=>Math.abs(state.x-.2)>.1),'real lane geometry moves away from front');
   assert.ok(states.some(state=>state.yaw!==calibration.facingYawRad),'native equipment projection turns with lane');
-  if(lane==='90') assert.deepEqual(states.map(state=>state.heading),[90,0]);
+  if(version===4) assert.deepEqual(states.map(state=>state.heading),[90,0]);
 });
 
 for(const version of [2,3,4]) test(`actual schema${version} knee package reaches production native compositor without enabling a heading carrier`,async t=>{
