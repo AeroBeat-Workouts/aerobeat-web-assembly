@@ -7,7 +7,7 @@
 //        with the MediaPipe worker pose adapter (@aerobeat/web-vendor-mediapipe) and the locked
 //        production thresholds (production-cv-profile.js)
 //     -> latest NormalizedPoseFrame: left_wrist / right_wrist, normalised camera coordinates
-//     -> mirrored cover-fit onto the menu canvas (markerCoverPosition, the CV marker page's mapping)
+//     -> each wrist's shoulder-relative comfort box maps independently across the full menu
 //     -> hands.setWrists([left, right]): two independent 56 px wrist discs on the same target rules
 //        (either wrist hovers, both on one target arm it, it selects after 520 ms).
 //
@@ -16,7 +16,7 @@
 import { defaultLiveCameraConstraints } from "@aerobeat/web-video";
 import { createLockedProductionCvService, createLockedVideoFrameSource } from "../production-cv-service.js";
 import { lockedProductionCvProfile } from "../production-cv-profile.js";
-import { markerCoverPosition } from "../phone-cv-marker-window.js";
+import { wristsOnShoulderCanvas } from "./shoulder-pointer.js";
 
 /** A wrist counts only at or above this landmark confidence (the CV marker page's rule). */
 export const WRIST_MIN_CONFIDENCE = 0.5;
@@ -24,20 +24,14 @@ export const WRIST_MIN_CONFIDENCE = 0.5;
 export const WRIST_STALE_MS = 500;
 
 /**
- * Maps one pose frame onto the canvas: athlete's left wrist first. Mirrored like a mirror, so the
- * athlete's left hand is on the screen's left. A wrist below the confidence bar is null.
+ * Maps each raw wrist's own shoulder-relative comfort box across the full menu canvas.
+ * Anatomical left stays first; raw camera x is mirrored exactly once. Missing anchors are null.
  * @param {{landmarks?: ReadonlyArray<{name: string, x: number, y: number, confidence: number}>} | undefined} pose
  * @param {{videoWidth: number, videoHeight: number, width: number, height: number}} size camera frame and canvas CSS size
  * @returns {[{x:number,y:number}|null, {x:number,y:number}|null]}
  */
 export function wristsOnCanvas(pose, { videoWidth, videoHeight, width, height }) {
-  /** @param {string} name */
-  const one = (name) => {
-    const lm = pose?.landmarks?.find((l) => l.name === name);
-    if (!lm || !(lm.confidence >= WRIST_MIN_CONFIDENCE)) return null;
-    return markerCoverPosition(lm, videoWidth, videoHeight, width, height);
-  };
-  return [one("left_wrist"), one("right_wrist")];
+  return wristsOnShoulderCanvas(pose, { videoWidth, videoHeight, width, height });
 }
 
 /**

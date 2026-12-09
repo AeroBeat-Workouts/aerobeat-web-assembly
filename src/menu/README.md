@@ -171,7 +171,7 @@ After `destroy()` the canvas cannot be reused (its WebGL context is released). S
 
 1. `getUserMedia` with the game's `defaultLiveCameraConstraints` (`@aerobeat/web-video`).
 2. `createLockedVideoFrameSource` and `createLockedProductionCvService` (`src/production-cv-service.js`): the same 15 fps service the game runs, with the MediaPipe worker pose adapter (`@aerobeat/web-vendor-mediapipe`, CPU-WASM, Pose Landmarker Lite) and the locked thresholds from `production-cv-profile.js`.
-3. Each new pose's `left_wrist` and `right_wrist` (confidence 0.5 or more) are mapped onto the canvas with `markerCoverPosition` (`phone-cv-marker-window.js`): the camera picture is cover-fitted to the canvas and mirrored, so the athlete's left hand is on the screen's left.
+3. `shoulder-pointer.js` maps each wrist's own shoulder-relative comfort box independently across the full menu canvas. Both shoulders and the chosen wrist require confidence 0.5. Raw camera X is mirrored once; physical shoulder span is measured in source pixels so portrait/landscape video behave consistently. Until a current-camera per-hand span is available, reach is the approved fallback `R=1.6*S` (shoulder span). Player-facing boxes are left X `[-.85R,+.15R]`, right X `[-.15R,+.85R]`, and both Y `[-.6R,+.7R]` relative to that wrist's shoulder. Pointers clamp to the canvas edges. Gameplay coordinates and calibration are untouched.
 4. `hands.setWrists([left, right])`: two independent 56 px wrist discs on the same rules as the mouse wrists. A wrist that is not seen is null. If no new pose arrives for 500 ms, both wrists disappear instead of freezing.
 
 ```js
@@ -181,7 +181,7 @@ mountCameraButton(menu, { modelUrl, wasmRootUrl, tasksVisionScriptUrl });  // "U
 
 The MediaPipe files must come from the page's own origin (the worker refuses others). Clicks and taps still select while the camera is on. The review page `design/theme-demo/aqua-360` has the button. `design/theme-demo/aqua-360-camera-probe.mjs` proves it with a fake webcam that plays a recorded athlete.
 
-This maps the whole camera picture onto the screen, like the attract-flow prototype. The calibrated T-pose reach box is a later step.
+This menu mapping requires no menu-specific calibration and does not alter the Play-time T-pose. The standalone camera button above owns its CV lifetime. `native-webcam.js` provides a separate host binding that borrows an already-running game's CV without creating, starting or stopping a second service; it clears stale/future frames and releases pointers across source changes or host disable. Native integration and single-wrist hold acceptance are tracked in `.plans/2026-12-09-webcam-menu-pointer.md`; a source regression is not browser or physical comfort proof.
 
 ## Choosing a theme
 
