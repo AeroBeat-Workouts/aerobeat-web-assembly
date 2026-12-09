@@ -540,6 +540,24 @@ test("production adaptive handoff composes/binds the suffix and uses normal GP l
   assert.equal(app.activeGameplayConfiguration.selectedVariant, after.selectedVariant);
 });
 
+test("production renderer maps exact authored native contact before acquisition, without a phase/progress clock", () => {
+  const begin = source.indexOf("    const kneeHandSequences = !this.menuOpen");
+  const end = source.indexOf("    return {", begin);
+  assert.ok(begin > 0 && end > begin, "actual rendererFrame knee projection found");
+  const project = new Function("gameplay", "document", `${source.slice(begin, end)}return {kneeEnabled,kneeHandSequences};`);
+  const trails = { right: [{ x: 2, y: 2 }, { x: 2, y: 0 }] };
+  const native = { eventId: "future-right", phases: { prepareStartMs: 4000, holdStartMs: 5000, descentStartMs: 5500, contactMs: 6000, recoveryEndMs: 7000 }, trails, view: { active: false, cuePhase: "inactive", expectedProgress: 0, hands: { right: { actualPosition: null } } } };
+  const frame = project.call({ menuOpen: false }, { kneeHandSequences: [native] }, { hidden: false });
+  assert.equal(frame.kneeEnabled, true, "future inactive row reaches the normal renderer spawn gate");
+  assert.deepEqual(frame.kneeHandSequences, [{ eventId: native.eventId, beatCenterMs: 6000, trails, view: native.view }]);
+  assert.equal(frame.kneeHandSequences[0].trails, native.trails);
+  assert.equal(frame.kneeHandSequences[0].view, native.view);
+  native.view.expectedProgress = .9;
+  assert.equal(project.call({ menuOpen: false }, { kneeHandSequences: [native] }, { hidden: false }).kneeHandSequences[0].beatCenterMs, 6000);
+  assert.deepEqual(project.call({ menuOpen: true }, { kneeHandSequences: [native] }, { hidden: false }).kneeHandSequences, []);
+  assert.deepEqual(project.call({ menuOpen: false }, { kneeHandSequences: [native] }, { hidden: true }).kneeHandSequences, []);
+});
+
 test("production adaptive rollback preserves the exact owned stream after a native knee cut refusal", async () => {
   const { app, coordinator, content, select } = futureApp();
   content.swapSiblingChart = async difficulty => select(rawVariant(difficulty));
