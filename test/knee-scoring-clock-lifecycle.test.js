@@ -173,6 +173,23 @@ const phases = { prepareStartMs: 100, holdStartMs: 200, descentStartMs: 600, con
 const tolerances = { trails: { left: [{ x: 1, y: 2 }, { x: 1, y: 1 }, { x: 1, y: 0 }], right: [{ x: 2, y: 2 }, { x: 2, y: 1 }, { x: 2, y: 0 }] }, holdDurationMs: 200, contactToleranceMs: 50, freshnessMs: 80, maxSampleGapMs: 100, minimumConfidence: .5, acquisitionRadius: .1, pathRadius: .1, terminalRadius: .1, maxProgressStep: .3, backtrackTolerance: .05, terminalProgress: .95 };
 const action = (hands = ["left", "right"], id = "planner-stable-drop-left") => ({ schema: "aerobeat/resolved_content_event", version: 3, eventId: id, chartId: "normal-chart", variantId: "derived-chart", centerTimestampMs: phases.contactMs, type: "knee_drop_left", endpointSide: "left", placement: { kind: "calibrated_upper_reach", side: "left" }, hands, phases: { ...phases }, kneeHandSequence: structuredClone(tolerances) });
 const configuration = (events, knee = true) => ({ packageId: "actual-selected-package", selectedVariant: variant(knee), resolvedEvents: events });
+
+// A prepared future config is visible, but it must still be the exact fresh
+// native state: no acquisition, measured position or held/path progress.
+function expectedInactiveKneeRow(event, songMs) {
+  const config = gameplay.createKneeHandSequenceConfig({ ...event.kneeHandSequence, hands: event.hands, phases: event.phases });
+  assert.deepEqual(config.phases, { ...event.phases });
+  assert.equal(config.phases.contactMs, event.centerTimestampMs, "authored contact is not inferred from progress");
+  assert.ok(songMs < config.phases.prepareStartMs, "expected row really is before preparation");
+  const view = gameplay.getKneeHandSequenceView(config, gameplay.createKneeHandSequenceState(), songMs);
+  assert.deepEqual(view, {
+    active: false, sequencePhase: "prepare", cuePhase: "inactive", expectedProgress: 0,
+    hands: Object.fromEntries(event.hands.map(hand => [hand, {
+      cuePosition: config.trails[hand][0], actualPosition: null, actualProgress: null
+    }]))
+  }, "exact inactive initial native view has no fabricated arm or earned progress");
+  return { eventId: event.eventId, phases: config.phases, trails: config.trails, view };
+}
 const clock = (t, playing = true) => ({ positionSeconds: t / 1000, contextTimeSeconds: t / 1000, playing });
 const anchor = (name, t, x, y, cal) => ({ schema: "aerobeat/body_grid_anchor_snapshot", version: 1, anchor: name, calibrationId: cal, measurementTimestampMs: t, valid: true, confidence: 1, rawX: .5, rawY: .5, x: (x + .5) / 4, y: (2.5 - y) / 3, cell: 5, subcell: 20 });
 function evidence(song, y = 2, options = {}) {
@@ -259,7 +276,7 @@ test("pause cancels in-flight sequence, resume cannot restore held progress", ()
 test("new run, explicit seek, reconfigure and destroy do not leak helper state or scores", () => {
   const c = ready(); hold(c); descend(c);
   c.seekTo(0); assert.equal(c.getJudgements().length, 0);
-  assert.deepEqual(c.getSnapshot().kneeHandSequences, []);
+  assert.deepEqual(c.getSnapshot().kneeHandSequences, [expectedInactiveKneeRow(action(), 0)]);
   assert.equal(c.getSnapshot().session.state, "playing");
   for (const t of [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]) {
     const s = evidence(t, t <= 600 ? 2 : 2 - (t - 600) / 200); s.measurementTimestampMs += 2000; for (const a of s.anchors) a.measurementTimestampMs = s.measurementTimestampMs;
@@ -479,7 +496,10 @@ test("production paused future composition binds only incoming actions and retai
   const future = composed.resolvedEvents.find(event => event.eventId === "future-drop");
   assert.deepEqual(future.kneeHandSequence, createKneeHandSequenceRuntimeConfig(future, committedModel));
   app.configureGameplayFromContent(true);
-  assert.deepEqual(coordinator.getSnapshot().kneeHandSequences, original.kneeHandSequences);
+  assert.deepEqual(coordinator.getSnapshot().kneeHandSequences, [
+    ...original.kneeHandSequences,
+    expectedInactiveKneeRow(future, original.session.timelinePositionMs)
+  ], "entire original cancelled state/geometry retained alongside the exact inactive incoming config");
   assert.equal(app.activeGameplayConfiguration.selectedVariant, composed.selectedVariant);
   assert.deepEqual(coordinator.getJudgements(), original.judgements);
 });
@@ -489,7 +509,11 @@ test("normal production paused variant selection awaits composition before futur
   const before = coordinator.getSnapshot();
   await app.performSelectVariant("next", [], { graph: app.graph });
   assert.equal(coordinator.getSnapshot().session.rulesetId, "boxing_collider_vr_v1");
-  assert.deepEqual(coordinator.getSnapshot().kneeHandSequences, before.kneeHandSequences);
+  const future = app.activeGameplayConfiguration.resolvedEvents.find(event => event.eventId === "future-drop");
+  assert.deepEqual(coordinator.getSnapshot().kneeHandSequences, [
+    ...before.kneeHandSequences,
+    expectedInactiveKneeRow(future, before.session.timelinePositionMs)
+  ], "normal selection preserves every retained row and exposes the exact fresh future row");
   assert(app.activeGameplayConfiguration.selectedVariant.modifierIds.includes("knee_drop_upper_body_v1"));
   assert(app.activeGameplayConfiguration.resolvedEvents.find(event => event.eventId === "future-drop").kneeHandSequence);
 });
@@ -535,7 +559,10 @@ test("production adaptive handoff composes/binds the suffix and uses normal GP l
   assert.equal(after.resolvedEvents.find(event => event.eventId === "held-drop"), oldPrepared.bound.resolvedEvents[0]);
   assert(after.resolvedEvents.find(event => event.eventId === "future-drop").kneeHandSequence);
   deps.gameplay.applyLiveChartSwap({ packageId: "song", selectedVariant: after.selectedVariant, resolvedEvents: after.resolvedEvents, switchAtMs: 1500, spawnLeadMs: 100 });
-  assert.deepEqual(coordinator.getSnapshot().kneeHandSequences, before.kneeHandSequences);
+  assert.deepEqual(coordinator.getSnapshot().kneeHandSequences, [
+    ...before.kneeHandSequences,
+    expectedInactiveKneeRow(after.resolvedEvents.find(event => event.eventId === "future-drop"), before.session.timelinePositionMs)
+  ], "live handoff retains the full begun reducer view and exposes only the exact fresh suffix config");
   assert.equal(coordinator.getSnapshot().session.state, "playing");
   assert.equal(app.activeGameplayConfiguration.selectedVariant, after.selectedVariant);
 });
