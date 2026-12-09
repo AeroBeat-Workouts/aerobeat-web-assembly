@@ -564,9 +564,11 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
       return source.readEntry(path);
     },
     importPackages: libraryImporter(game),
-    // The native lifecycle method wins when available. The interim adapter's expensive
-    // export/check/persist chain otherwise runs off the XR render thread (kpb9).
-    ...(typeof game.importAuthoredPackages === "function" ? {} : { importConverted: (bundle, song, source) => importConvertedSong(game, bundle, song, source) }),
+    // Native Root can retain genuine validated wrappers in memory. Older hosts keep
+    // their existing authored-package/worker import boundary unchanged.
+    ...(typeof game.prepareConvertedSong === "function"
+      ? { importConverted: (bundle, song, source) => game.prepareConvertedSong(bundle, song, source) }
+      : typeof game.importAuthoredPackages === "function" ? {} : { importConverted: (bundle, song, source) => importConvertedSong(game, bundle, song, source) }),
     ...(pick ? { pick } : {}),
     decode: decodeAudio,
     // ffmpeg.wasm (~31 MB) loads only when a song's charts need edited audio.
@@ -595,11 +597,13 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
       const prefetch = Boolean(background?.signal) && background?.background !== false;
       const selectedPorts = { ...ports, recipe, signal: background?.signal, checkpoint: background?.checkpoint, onProgress: background?.onProgress };
       const selection = await prepareApiSong(api, map, background?.signal ? { ...selectedPorts,
-        // Cancellable worker export/persistence does not select the active package.
-        importConverted: (bundle, song, source) => importConvertedSong(game, bundle, song, source, { ...background, deferRefresh: prefetch })
+        // Neither path selects active content while the outgoing song plays.
+        importConverted: (bundle, song, source) => typeof game.prepareConvertedSong === "function"
+          ? game.prepareConvertedSong(bundle, song, source, { ...background, deferRefresh: prefetch })
+          : importConvertedSong(game, bundle, song, source, { ...background, deferRefresh: prefetch })
       } : selectedPorts, prefetch ? () => {} : say, via);
       await songCheckpoint(selectedPorts);
-      if (selection && prefetch) {
+      if (selection && prefetch && typeof game.prepareConvertedSong !== "function") {
         try { await songPreparationWait(Promise.resolve(game[Symbol.for("aerobeat.web-assembly.internal-next-package-family")]?.(selection, background)), background.signal); }
         catch (error) {
           background.signal.throwIfAborted();

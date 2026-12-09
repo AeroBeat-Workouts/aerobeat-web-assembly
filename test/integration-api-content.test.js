@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { persistPackages } from "../src/integration/library-import.js";
+import { prepareConvertedSongInMemory } from "../src/integration/package-import-worker.js";
 import { activityBody, apiSongPreparationKey, buildSongPackages, createApiClient, createApiContent, fetchPremiumPlaylists, loadMenuContentFromApi, prepareApiSong, recordActivity, toMenuPlaylist } from "../src/integration/api-content.js";
 
 const daily = JSON.parse(readFileSync(new URL("./fixtures/api-daily-playlist.json", import.meta.url), "utf8"));
@@ -511,6 +512,43 @@ test("selected polling cancellation does not acquire an ordinary package", async
     importPackages: async () => assert.fail("cancelled"), acquireBeatSaverAudio: async () => assert.fail("cancelled")
   }, () => assert.fail("cancellation cannot fall back")), { name: "AbortError" });
   assert.equal(calls, 1);
+});
+
+for (const background of [false, true]) test(`browser API uses native memory preparation with exact selected final identity (${background ? "prefetch" : "foreground"})`, async () => {
+  const { bundle, audio } = selectedFixture();
+  bundle.audioManifest.source.serverDelivered = true;
+  const before = structuredClone(bundle), map = toMenuPlaylist(daily).maps[1];
+  const recipe = selectedRecipe("360", "mixed", false), controller = new AbortController(), seen = [];
+  const final = { state: "done", chartKey: "native-memory-final", packageSha256: "native-memory-digest", selectedMusicalProfile: recipe.musicalVariants };
+  const game = {
+    async prepareConvertedSong(received, song, source, options) {
+      const family = await prepareConvertedSongInMemory(received, song, source, options);
+      seen.push({ family, options });
+      return { collectionId: family.collectionId, packageId: family.packageId };
+    },
+    importAuthoredPackages: () => assert.fail("memory path must not export or persist"),
+    refreshLibrary: () => assert.fail("memory native boundary owns publication"),
+    [Symbol.for("aerobeat.web-assembly.internal-next-package-family")]: () => assert.fail("memory prefetch must not warm a fake persistence handle")
+  };
+  const content = createApiContent({ game, say: () => assert.fail("no fallback"), search: "", getToken: async () => "unit", signedIn: () => true,
+    fetch: async (input, options = {}) => {
+      const url = new URL(input);
+      if (options.method === "POST") { assert.deepEqual(JSON.parse(options.body).recipe, recipe); return Response.json(final); }
+      assert.equal(url.searchParams.get("musicalVariants"), JSON.stringify(recipe.musicalVariants));
+      if (url.pathname.endsWith("/package")) return Response.json(bundle);
+      if (url.pathname.endsWith("/audio")) return new Response(audio);
+      return Response.json(final);
+    }
+  });
+  const result = await content.prepare(map, "daily", { signal: controller.signal, background, recipe });
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].options.signal, controller.signal);
+  assert.equal(seen[0].options.deferRefresh, background);
+  assert.deepEqual(seen[0].family.song, audio, "retain one verified server-final audio asset");
+  assert.deepEqual(bundle, before);
+  assert.equal(result.packageId, bundle.packages[0].packageId);
+  assert.equal(result.chartKey, final.chartKey);
+  assert.equal(result.collectionId, seen[0].family.collectionId);
 });
 
 test("premium playlists: archive newest first and For You slots; failures give empty lists", async () => {

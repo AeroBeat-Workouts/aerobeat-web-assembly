@@ -1,8 +1,71 @@
 // @ts-check
 // kpb9: keep generated package serialization, full integrity checks and persistence
 // off the XR render thread. These are the same authoring functions as the former host path.
-import { createIndexedDbPersistenceAdapter, exportConvertedPackages } from "@aerobeat/web-content-authoring";
+import { canonicalJson, createIndexedDbPersistenceAdapter, exportConvertedPackages, prefixedSha256, validateAuthoredPackage, validateMusicalVariantAnnotations } from "@aerobeat/web-content-authoring";
+import { validateMusicalVariantPackageBinding } from "@aerobeat/web-content-authoring/musical-variant-annotations";
 import { persistPackages } from "./library-import.js";
+
+/** Finalize verified rendered audio without exporting or touching persistence.
+ * The original bundle/song remain available for the ordinary deferred cache worker.
+ * @param {Parameters<typeof exportConvertedPackages>[0]["bundle"]} bundle
+ * @param {Uint8Array} song
+ * @param {import("./api-content.js").ExportedSource} source
+ * @param {{signal?: AbortSignal}} [options]
+ */
+export async function prepareConvertedSongInMemory(bundle, song, source, { signal } = {}) {
+  signal?.throwIfAborted();
+  if (!bundle || bundle.schema !== "aerobeat/generated-converted-charts" || bundle.version !== 1 || !Array.isArray(bundle.packages) || !bundle.packages.length) throw new TypeError("Unsupported converted chart bundle");
+  const name = bundle.songFilename;
+  if (typeof name !== "string" || !name || name.includes("/") || name.includes("\\")) throw new TypeError("Invalid bundle songFilename");
+  if (!(song instanceof Uint8Array)) throw new TypeError("Rendered song bytes required");
+  const selected = Object.hasOwn(bundle, "musicalVariants");
+  let musicalVariants;
+  if (selected) {
+    const descriptor = Object.getOwnPropertyDescriptor(bundle, "musicalVariants");
+    if (!descriptor || !("value" in descriptor) || !descriptor.enumerable) throw new TypeError("musicalVariants must be an own data field");
+    const annotations = validateMusicalVariantAnnotations(descriptor.value);
+    const packageIds = new Set();
+    for (const entry of bundle.packages) {
+      signal?.throwIfAborted();
+      const original = await validateAuthoredPackage(entry.package);
+      signal?.throwIfAborted();
+      if (!original.valid || original.packageHash !== entry.packageHash || entry.packageId !== entry.package.packageId || packageIds.has(entry.packageId)) throw new TypeError("Original converted package identity/hash is invalid");
+      packageIds.add(entry.packageId);
+      validateMusicalVariantPackageBinding(annotations, entry.package, original.packageHash);
+    }
+    if (annotations.chartBindings.length !== packageIds.size) throw new TypeError("musicalVariants must bind exactly the bundle packages");
+    musicalVariants = JSON.parse(JSON.stringify(annotations));
+  }
+  signal?.throwIfAborted();
+  const contentHash = await prefixedSha256(song);
+  signal?.throwIfAborted();
+  const entries = [];
+  for (const entry of bundle.packages) {
+    signal?.throwIfAborted();
+    const pkg = JSON.parse(JSON.stringify(entry.package));
+    pkg.song = { ...pkg.song, audio: { filePath: name, contentHash } };
+    const validation = await validateAuthoredPackage(pkg);
+    signal?.throwIfAborted();
+    if (!validation.valid || !validation.packageHash) throw new TypeError(`Converted ${entry.difficulty} failed validation: ${validation.issues.map(issue => issue.code).join(", ")}`);
+    entries.push({ packageId: String(pkg.packageId), difficultyId: entry.difficulty, label: entry.difficulty,
+      wrapper: { package: pkg, packageHash: validation.packageHash, assets: [{ path: name, kind: "audio", hash: contentHash, bytes: song }] } });
+  }
+  if (musicalVariants) {
+    const hashes = new Map(entries.map(entry => [entry.packageId, entry.wrapper.packageHash]));
+    for (const binding of musicalVariants.chartBindings) binding.packageHash = hashes.get(binding.packageId);
+    for (const entry of entries) {
+      validateMusicalVariantPackageBinding(musicalVariants, entry.wrapper.package, entry.wrapper.packageHash);
+      Object.assign(entry.wrapper, { musicalVariants });
+    }
+  }
+  const identity = { sourceProvider: source.sourceProvider, sourceId: source.sourceId, packageHashes: entries.map(entry => entry.wrapper.packageHash) };
+  const collectionId = `collection:${(await prefixedSha256(canonicalJson(identity))).slice(7)}`;
+  signal?.throwIfAborted();
+  const collection = { collectionId, songName: source.songName || String(entries[0].wrapper.package.songName ?? source.sourceId),
+    sourceProvider: `aerobeat-api-${source.sourceProvider}`, sourceId: source.sourceId,
+    difficulties: entries.map(({ packageId, difficultyId, label }) => ({ packageId, difficultyId, label })) };
+  return { collectionId, packageId: entries[0].packageId, source, song, bundle, entries, collection };
+}
 
 /**
  * @param {Parameters<typeof exportConvertedPackages>[0]["bundle"]} bundle

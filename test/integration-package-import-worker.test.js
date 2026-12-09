@@ -10,7 +10,7 @@ import { createAeroContentRuntime } from "@aerobeat/web-content";
 import { prepareAuthoredTransitionContent } from "../src/authored-transition-runtime.js";
 import { persistPackages } from "../src/integration/library-import.js";
 import { buildSongPackages, createApiClient, prepareApiSong, toMenuPlaylist } from "../src/integration/api-content.js";
-import { materializeConvertedSong } from "../src/integration/package-import-worker.js";
+import { materializeConvertedSong, prepareConvertedSongInMemory } from "../src/integration/package-import-worker.js";
 import { importConvertedSong } from "../src/integration/package-import-client.js";
 
 const original = JSON.parse(readFileSync(new URL("../design/integration-research/b2b-shadowboxr.json", import.meta.url), "utf8"));
@@ -111,6 +111,83 @@ async function annotatedFixture(schemaVersion) {
   };
   return data;
 }
+
+for (const version of [null, 3, 4]) test(`memory finalization v${version ?? "ordinary"} loads native wrappers with identical future cache identity`, async t => {
+  const { bundle, song } = version === null ? fixture() : await annotatedFixture(version);
+  const before = structuredClone(bundle), audioBefore = song.slice(), sourceBefore = structuredClone(source);
+  const prepared = await prepareConvertedSongInMemory(bundle, song, source);
+  const store = capturingStore();
+  const persisted = await materializeConvertedSong(bundle, song, source, store);
+  assert.deepEqual({ collectionId: prepared.collectionId, packageId: prepared.packageId }, persisted);
+  assert.equal(prepared.bundle, bundle);
+  assert.equal(prepared.song, song);
+  assert.equal(prepared.source, source);
+  assert.deepEqual(prepared.collection, { collectionId: persisted.collectionId, songName: source.songName,
+    sourceProvider: "aerobeat-api-beatsaver", sourceId: source.sourceId,
+    difficulties: prepared.entries.map(({ packageId, difficultyId, label }) => ({ packageId, difficultyId, label })) });
+  const content = createAeroContentRuntime();
+  t.after(() => content.destroy());
+  for (const [index, entry] of prepared.entries.entries()) {
+    assert.deepEqual(Object.keys(entry).sort(), ["difficultyId", "label", "packageId", "wrapper"]);
+    assert.equal(entry.wrapper.assets[0].bytes, song, "one shared rendered audio object across wrappers");
+    assert.equal(entry.wrapper.packageHash, store.batches[0].packages[index].packageHash);
+    await content.loadPackage(entry.wrapper);
+    assert.equal(content.getSnapshot().state, "ready");
+    assert.equal(content.getSnapshot().packageId, entry.packageId);
+    assert.deepEqual(content.readAsset(bundle.songFilename), audioBefore);
+    if (version === null) assert.equal(content.getMusicalVariants(), null);
+    else {
+      const annotations = content.getMusicalVariants();
+      assert.equal(annotations.chartBindings.find(binding => binding.packageId === entry.packageId).packageHash, entry.wrapper.packageHash);
+      assert.deepEqual(JSON.parse(JSON.stringify(annotations)), entry.wrapper.musicalVariants);
+      assert.notEqual(entry.wrapper.packageHash, bundle.packages[index].packageHash);
+    }
+  }
+  assert.deepEqual(bundle, before);
+  assert.deepEqual(song, audioBefore);
+  assert.deepEqual(source, sourceBefore);
+});
+
+for (const defect of ["stale binding", "stale package", "wrong identity", "duplicate", "extra binding", "malformed"]) test(`memory finalization rejects original selected ${defect} before rebinding`, async () => {
+  const { bundle, song } = await annotatedFixture(3);
+  if (defect === "stale binding") bundle.musicalVariants.chartBindings[1].packageHash = `sha256:${"0".repeat(64)}`;
+  if (defect === "stale package") bundle.packages[1].packageHash = `sha256:${"0".repeat(64)}`;
+  if (defect === "wrong identity") bundle.packages[1].packageId += "wrong";
+  if (defect === "duplicate") bundle.packages.push(structuredClone(bundle.packages[0]));
+  if (defect === "extra binding") bundle.musicalVariants.chartBindings.push({ ...bundle.musicalVariants.chartBindings[0], packageId: "extra" });
+  if (defect === "malformed") bundle.musicalVariants.extra = true;
+  const before = structuredClone(bundle), audioBefore = song.slice();
+  await assert.rejects(prepareConvertedSongInMemory(bundle, song, source));
+  assert.deepEqual(bundle, before);
+  assert.deepEqual(song, audioBefore);
+});
+
+for (const defect of ["content", "audio", "annotations"]) test(`native runtime rejects tampered memory ${defect}`, async t => {
+  const { bundle, song } = await annotatedFixture(4);
+  const prepared = await prepareConvertedSongInMemory(bundle, song, source);
+  const wrapper = structuredClone(prepared.entries[0].wrapper);
+  if (defect === "content") wrapper.package.songName += "tampered";
+  if (defect === "audio") wrapper.assets[0].bytes[127] ^= 1;
+  if (defect === "annotations") wrapper.musicalVariants.chartBindings[0].packageHash = `sha256:${"0".repeat(64)}`;
+  const content = createAeroContentRuntime();
+  t.after(() => content.destroy());
+  await assert.rejects(content.loadPackage(wrapper));
+  assert.equal(content.getSnapshot().state, "error");
+  assert.deepEqual(song, prepared.song);
+});
+
+for (const when of ["before", "during"]) test(`memory cancellation ${when} public validation returns no family`, async () => {
+  const { bundle, song } = await annotatedFixture(3), controller = new AbortController();
+  const before = structuredClone(bundle), audioBefore = song.slice();
+  if (when === "before") controller.abort();
+  const operation = prepareConvertedSongInMemory(bundle, song, source, { signal: controller.signal });
+  if (when === "during") queueMicrotask(() => controller.abort());
+  let published = false;
+  await assert.rejects(operation.then(value => { published = true; return value; }), { name: "AbortError" });
+  assert.equal(published, false);
+  assert.deepEqual(bundle, before);
+  assert.deepEqual(song, audioBefore);
+});
 
 function selectedBridgeApi(bundle, recipe) {
   return createApiClient({ signedIn: () => true, getToken: async () => "source-test-token", fetch: async (input, options) => {

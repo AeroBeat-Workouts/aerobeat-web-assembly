@@ -18,6 +18,8 @@ import { boxingTargetHeightWorldY, canonicalPrototypeProfileJson } from "@aerobe
 import { isBodyMetricsProfile } from "@aerobeat/web-input";
 import { captureXrBodyMetrics, isXrBodyMetrics, restoreXrBodyMetrics } from "./xr-body-metrics.js";
 import { createXrContentWorkGate } from "./xr-content-work-gate.js";
+import { prepareConvertedSongInMemory } from "./integration/package-import-worker.js";
+import { importConvertedSong } from "./integration/package-import-client.js";
 import { pulseXrJudgement } from "./xr-hit-haptics.js";
 import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web-content";
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "./knee-hand-sequence-runtime.js";
@@ -290,7 +292,12 @@ function applyLibrarySnapshot(game, snapshot, generation, graph, preferences, au
   const { packages, listedCollections, reusableCollectionIds, storage } = snapshot;
   const requestedPackageId = autoSelect ? boundedString(preferences.preferredPackageId, game.desiredLibrarySelection?.packageId ?? game.libraryView.selectedPackageId ?? "") : "";
   const requestedCollectionId = autoSelect ? boundedString(preferences.preferredCollectionId, game.desiredLibrarySelection?.collectionId ?? game.libraryView.selectedCollectionId ?? "") : "";
-  const collections = productLibraryCollections(listedCollections, requestedCollectionId, requestedPackageId);
+  const persistedCollections = productLibraryCollections(listedCollections, requestedCollectionId, requestedPackageId);
+  const memoryCollections = [...(game.memorySongFamilies?.values() ?? [])]
+    .filter((family) => family.published && family.graph === graph && family.generation === generation)
+    .map((family) => ({ ...family.collection, activePackageId: family.collectionId === requestedCollectionId && family.entries.some((entry) => entry.packageId === requestedPackageId) ? requestedPackageId : family.packageId }));
+  const memoryIds = new Set(memoryCollections.map((entry) => entry.collectionId));
+  const collections = Object.freeze([...persistedCollections.filter((entry) => !memoryIds.has(entry.collectionId)), ...memoryCollections]);
   const selectedCollection = autoSelect ? collections.find((entry) => entry.collectionId === requestedCollectionId) ?? collections.find((entry) => entry.difficulties.some((difficulty) => difficulty.packageId === requestedPackageId)) ?? collections[0] ?? null : null;
   const selectedPackageId = selectedCollection?.difficulties.some((entry) => entry.packageId === requestedPackageId) ? requestedPackageId : selectedCollection?.activePackageId ?? null;
   game.libraryView = Object.freeze({ packages, collections, songs: publicLibrarySongs(collections), reusableCollectionIds, selectedCollectionId: selectedCollection?.collectionId ?? null, selectedPackageId, usedBytes: storage.usageBytes, quotaBytes: storage.quotaBytes, storage }); game.renderPresenters();
@@ -691,6 +698,7 @@ export class AeroGame extends HTMLElement {
     this.connectedGeneration += 1;
     this.lifecycle = "connected";
     this.activeAbort = new AbortController(); this.audioSyncPending = false;
+    this.memorySongFamilies = new Map(); this.activeMemorySongFamily = null;
     this.latestPoseTimestampMs = -1; this.lastFreshPoseAtMs = -Infinity; this.lastInputAdvanceAtMs = -Infinity; this.lastContentSyncAtMs = -Infinity; this.runtimeUiSignature = ""; this.contentPresenterSignature = ""; this.desiredGameSetup=getGameSetupSnapshot(); this.activeSessionSetup=null; this.activeGameplayConfiguration=null;this.preparedKneeContent=null; this.endPlayMovementRecording("stopped", true); this.playMovementRecorder=null; this.playMovementRecordingSessionGeneration=-1; this.playMovementCameraSurface=null; this.lastAppliedScaleId=null; this.gameSetupDrafts.clear();
     this.menuOpen = true; this.menuPauseArmed = false; this.menuDisposition = "none"; this.menuTransitionGeneration += 1; this.menuPauseTail = Promise.resolve(); this.terminalServiceTail = Promise.resolve(); this.terminalReconciledSessionGeneration = -1; this.menuStarting = false; this.sessionStartRequested = false; this.sessionGeneration += 1; this.sessionActionGeneration += 1; this.sessionActionIntentOrdinal = 0; this.pendingSessionActionOrdinal = 0; this.pendingSessionAction = ""; this.activeSessionAction = ""; this.audioSyncTail = Promise.resolve(); this.lifecycleIntentGeneration += 1; this.lifecycleIntentActiveGeneration = 0; this.lifecycleIntentTail = Promise.resolve(null); this.transportIntentTail = Promise.resolve(); this.desiredTransportSeekMs = null; this.transportSeekQueued = false; this.environmentMode = "aero"; this.cameraCompositeMode = null; this.selectedEnvironmentId = defaultEnvironmentAssetId; this.environmentConfigs = new Map(environmentAssetCatalog.map((entry) => [entry.descriptor.id, entry.defaultConfig])); this.environmentControlsCollapsed = false; this.environmentPickerRequest = null; this.environmentStatus = ""; this.environmentLoadState = "idle"; this.resetEnvironmentLoadObservation(); this.environmentConfigInput().value = ""; this.musicPrerequisite = ""; this.pendingLibrarySelection = null; this.menuFocusRestore = null; this.debugCameraControlPointers.clear(); this.debugCameraSpeedMode = "normal"; this.debugCameraUiSignature = ""; this.debugCameraPosePickerRequest = null; this.cameraPoseInput().value = ""; this.testPresentationConfig = defaultTestPresentationConfig; this.invalidateTestPresentationPicker(); this.testPresentationAuthoringEnabled = false; this.testPresentationStatus = ""; this.equipmentConfig = validateEquipmentConfig(equipmentConfigDefaults); this.equipmentConfigDraft = this.equipmentConfig; this.equipmentConfigStatus = ""; this.kneePadRotationTuning = DEFAULT_KNEE_PAD_ROTATIONS; this.testEquipmentVisible = true; this.testAutomaticFeedbackEnabled = true; this.testEquipmentMouseHand = "right"; this.testEquipmentPointerPosition = null; this.testEquipmentTouchPointerId = null;
     this.equipmentConfigIdentity = null; this.equipmentConfigIdentityGeneration += 1; this.equipmentConfigCommitTail = Promise.resolve(false); this.visualTestInteractionEpoch = 0; this.visualTestInteractionActivationMs = null; this.visualTestEvidenceFrameSequence = 0; this.visualTestEvidenceTimestampMs = -1; this.currentEquipmentPoses = Object.freeze([]); this.lastValidEquipmentPoses = Object.freeze([]);
@@ -2030,6 +2038,78 @@ export class AeroGame extends HTMLElement {
     });
   }
 
+  /** Prepare a real API package family without exporting or persisting it. */
+  async prepareConvertedSong(bundle, song, source, options = {}) {
+    this.assertConnected();
+    const graph = this.graph, generation = this.connectedGeneration;
+    const signal = this.activeAbort?.signal
+      ? options.signal ? AbortSignal.any([options.signal, this.activeAbort.signal]) : this.activeAbort.signal
+      : options.signal;
+    const family = await prepareConvertedSongInMemory(bundle, song, source, { ...options, signal });
+    signal?.throwIfAborted();
+    if (!this.isCurrent(generation, graph)) throw new DOMException("Song preparation stale", "AbortError");
+    Object.assign(family, { graph, generation, signal, cacheState: "pending", published: false });
+    family.collection = Object.freeze({ ...family.collection, activePackageId: family.packageId });
+    this.memorySongFamilies ??= new Map();
+    // Retain the playing family and at most one incoming family, not the whole library.
+    for (const [id, prior] of this.memorySongFamilies) if (prior !== this.activeMemorySongFamily) this.memorySongFamilies.delete(id);
+    this.memorySongFamilies.set(family.collectionId, family);
+    const selection = Object.freeze({ collectionId: family.collectionId, packageId: family.packageId });
+    if (!options.deferRefresh) await this.refreshLibrary(generation, { autoSelect: false, preparedSelection: selection, signal: options.signal });
+    options.signal?.throwIfAborted();
+    return selection;
+  }
+
+  /** Bind a consumed prefetch to this foreground map's native preparation deadline. */
+  bindMemorySongPreparation(selection, signal) {
+    const family = this.memorySongFamilies?.get(selection?.collectionId);
+    if (!signal || family?.graph !== this.graph || family.generation !== this.connectedGeneration
+      || !family.entries.some((entry) => entry.packageId === selection?.packageId)) return;
+    signal.throwIfAborted();
+    family.signal?.throwIfAborted();
+    family.signal = family.signal ? AbortSignal.any([family.signal, signal]) : signal;
+  }
+
+  /** Caching is never a Start prerequisite; countdown/calibration are not real playback. */
+  persistPlayingMemorySong(session) {
+    const family = this.activeMemorySongFamily, graph = this.graph;
+    if (!family || family.cacheState !== "pending" || family.signal?.aborted
+      || !this.isCurrent(family.generation, family.graph) || family.graph !== graph
+      || session.purpose !== "play" || session.state !== "playing" || !this.sessionStartRequested
+      || this.desiredLibrarySelection?.collectionId !== family.collectionId
+      || this.desiredLibrarySelection?.packageId !== session.packageId
+      || graph.content.getSnapshot().packageId !== session.packageId
+      || !family.entries.some((entry) => entry.packageId === session.packageId)) return;
+    family.cacheState = "writing";
+    // Defer construction/transfer until after the genuine native playing transition.
+    // The worker owns this copy; it must not detach the active family's shared song.
+    family.cachePromise = Promise.resolve().then(async () => {
+      family.signal?.throwIfAborted();
+      if (!this.isCurrent(family.generation, graph) || this.activeMemorySongFamily !== family) throw new DOMException("Song cache stale", "AbortError");
+      const selection = await importConvertedSong(this, family.bundle, family.song.slice(), family.source, { signal: family.signal, deferRefresh: true });
+      if (selection.collectionId !== family.collectionId) throw new Error("Cached song identity mismatch");
+      family.cacheState = "stored";
+      const collection = await graph.authoring.getCollection(family.collectionId);
+      if (this.isCurrent(family.generation, graph) && this.memorySongFamilies?.get(family.collectionId) === family) {
+        const persisted = productLibraryCollections([{ ...collection, sourceProvider: family.collection.sourceProvider }], this.libraryView.selectedCollectionId, this.libraryView.selectedPackageId)[0];
+        if (!persisted) throw new Error("Cached song collection is unavailable");
+        const collections = Object.freeze(this.libraryView.collections.map((entry) => entry.collectionId === family.collectionId ? persisted : entry));
+        this.libraryView = Object.freeze({ ...this.libraryView, collections, songs: publicLibrarySongs(collections) });
+        this.memorySongFamilies.delete(family.collectionId);
+      }
+      // Do not refresh/reselect/clear the live content or decode its audio again.
+      if (this.isCurrent(family.generation, graph) && this.activeMemorySongFamily === family && !family.signal?.aborted) {
+        this.emitGameEvent("import_changed", { collectionId: family.collectionId, packageCount: family.entries.length, cacheState: "stored" });
+      }
+    }).catch((error) => {
+      family.cacheState = error?.name === "AbortError" ? "cancelled" : "failed";
+      family.cacheError = error;
+      if (this.isCurrent(family.generation, graph) && this.activeMemorySongFamily === family && !family.signal?.aborted) {
+        this.emitGameEvent("import_changed", { collectionId: family.collectionId, cacheState: family.cacheState });
+      }
+    });
+  }
+
   /** @param {unknown} source */
   async selectContent(source) {
     this.assertConnected(); this.invalidatePendingSessionStart(); this.stopPreview();
@@ -2066,7 +2146,7 @@ export class AeroGame extends HTMLElement {
     }
   }
 
-  async performSelectContent(normalized, owner, persisted = null) {
+  async performSelectContent(normalized, owner, persisted = null, preparationSignal = undefined) {
     const graph = owner.graph; const kind = normalized.kind;
     let profilePackage = kind === "direct" ? packageFromEnvelope(normalized.package) : null;
     try {
@@ -2094,12 +2174,12 @@ export class AeroGame extends HTMLElement {
         if (!activated) await graph.content.loadPersistenceHandle(loaded.handle, this.contentLoadOptions());
       }
       else if (kind === "external") await graph.content.loadExternalPackage(normalized.url, this.contentLoadOptions());
-      else if (kind === "direct") await graph.content.loadPackage(normalized.package, this.contentLoadOptions());
+      else if (kind === "direct") await graph.content.loadPackage(normalized.package, { ...this.contentLoadOptions(), ...(preparationSignal ? { signal: preparationSignal } : {}) });
       else throw new TypeError("Unsupported content source kind");
     } catch (error) { if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot(); throw error; }
     this.adaptiveContentDirty = false;
     if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
-    try { await this.loadSelectedAudio(graph); } catch (error) { if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot(); throw error; }
+    try { await this.loadSelectedAudio(graph, preparationSignal); preparationSignal?.throwIfAborted(); } catch (error) { if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot(); throw error; }
     if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
     if (profilePackage) this.synchronizeConverterProvenance(profilePackage);
     if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
@@ -2881,14 +2961,14 @@ export class AeroGame extends HTMLElement {
     };
   }
 
-  async loadSelectedAudio(graph = this.graph) {
+  async loadSelectedAudio(graph = this.graph, preparationSignal = undefined) {
     const content = graph.content.getSnapshot();
     const audio = content.song?.audio;
     if (!audio || typeof audio.filePath !== "string") return;
     const bytes = graph.content.readAsset(audio.filePath);
     const source = songAudioSource(content.packageId, content.song, bytes);
     const minimumDurationSeconds = this.selectedScoringClockMinimum(content, this.desiredGameSetup);
-    const options = { signal: this.activeAbort.signal, ...(minimumDurationSeconds === undefined ? {} : { minimumDurationSeconds }) };
+    const options = { signal: preparationSignal ?? this.activeAbort.signal, ...(minimumDurationSeconds === undefined ? {} : { minimumDurationSeconds }) };
     const prepared = await freshNextFamily(this);
     if (prepared?.audioToken && prepared.graph === graph && !prepared.signal.aborted && prepared.activatedPackageId === content.packageId && prepared.settings === JSON.stringify(this.boxingReprocessSettings())) {
       const token = prepared.audioToken; prepared.audioToken = null;
@@ -3082,6 +3162,7 @@ export class AeroGame extends HTMLElement {
     const samePackage = Boolean(session.packageId) && session.packageId === this.graph.content.getSnapshot().packageId;
     const state = !samePackage ? "idle" : session.state === "playing" ? "running" : session.state === "completed" || session.state === "destroyed" ? "stopped" : session.packageId ? "paused" : "idle";
     this.graph.content.setPlaybackState({ state, positionMs: samePackage ? session.timelinePositionMs : 0, judgedEventIds: samePackage ? gameplay.judgedEventIds : [], activeEventIds: samePackage ? gameplay.activeEventIds : [] });
+    if (samePackage) this.persistPlayingMemorySong?.(session);
   }
 
   synchronizePausedClock(graph = this.graph) {
@@ -3459,6 +3540,7 @@ export class AeroGame extends HTMLElement {
     const generation = this.connectedGeneration;
     const active = () => { signal?.throwIfAborted(); return Boolean(this.xrPresentation) && (!options.hostedOwner || this.hostedVr === options.hostedOwner); };
     const wanted = typeof selection?.collectionId === "string" ? selection : null;
+    this.bindMemorySongPreparation?.(wanted, signal);
     const map = !wanted && Array.isArray(selection?.maps) ? selection.maps.find((entry) => typeof entry?.id === "string" && entry.id) ?? null : null;
     try {
       // Hosted (one scene with the VR menu): no fade from black, the menu's world stays in view.
@@ -3631,6 +3713,7 @@ export class AeroGame extends HTMLElement {
     if (!host?.app || !host?.camera?.camera) throw new Error("hosted_requires_app_camera");
     const generation = this.connectedGeneration;
     const wanted = typeof selection?.collectionId === "string" ? selection : null;
+    this.bindMemorySongPreparation?.(wanted, signal);
     const map = !wanted && Array.isArray(selection?.maps) ? selection.maps.find((entry) => typeof entry?.id === "string" && entry.id) ?? null : null;
     this.stopFrameLoop();
     options.onProgress?.({ phase: "host-attach" });
@@ -4089,6 +4172,22 @@ export class AeroGame extends HTMLElement {
     if (plan.difficulty.mode === "fixed") {
       this.adaptivePrepared = plan;
       return plan;
+    }
+    // Memory families use the same public sibling validation, without pretending
+    // their packages have persistence handles or waiting for a database record.
+    const memoryFamily = this.memorySongFamilies?.get(plan.collection.collectionId);
+    if (memoryFamily?.graph === graph && memoryFamily.generation === this.connectedGeneration) {
+      memoryFamily.signal?.throwIfAborted();
+      const packages = plan.collection.difficulties.map((entry) => {
+        const prepared = memoryFamily.entries.find((value) => value.packageId === entry.packageId);
+        if (!prepared) throw new Error("Prepared sibling difficulty is unavailable");
+        return prepared.wrapper;
+      });
+      await graph.content.loadSiblingPackages(packages);
+      memoryFamily.signal?.throwIfAborted();
+      if (!this.isLifecycleIntentOwner(owner)) return null;
+      this.adaptivePrepared = Object.freeze({ ...plan, siblingLoadMs: performance.now() - startedAtMs });
+      return this.adaptivePrepared;
     }
     // Planning stays here, after the previous result updates the athlete rating. Only package work
     // was warmed; the controller can still choose any sibling using the then-current rating.
@@ -5644,13 +5743,17 @@ export class AeroGame extends HTMLElement {
     // package (e.g. an import predating boxing_collider_v1 authoring), surface
     // the bounded reimport reason instead of silently resetting to Flow.
     this.pendingRetainedModeFallback = boxingGameplayRulesetIds.includes(retainedRulesetId) ? Object.freeze({ rulesetId: retainedRulesetId, recipeId: retainedRecipeId, owner }) : null;
+    const memoryFamily = this.memorySongFamilies?.get(target.collectionId);
+    const memoryEntry = memoryFamily?.graph === graph && memoryFamily.generation === generation
+      ? memoryFamily.entries.find((entry) => entry.packageId === target.packageId) : null;
     let loaded;
     try {
+      if (memoryEntry) memoryFamily.signal?.throwIfAborted();
       const candidate = preparedNextFamilies.get(this);
       const entry = candidate?.entries.find((value) => value.handle.key === target.packageKey && value.handle.packageId === target.packageId);
       const prepared = entry && candidate.collectionId === target.collectionId ? await freshNextFamily(this, entry.handle) : null;
       if (!ownsSelection()) return null;
-      loaded = prepared ? entry.loaded : await graph.authoring.loadPackage({ key: target.packageKey, packageId: target.packageId });
+      loaded = memoryEntry ? { package: memoryEntry.wrapper.package } : prepared ? entry.loaded : await graph.authoring.loadPackage({ key: target.packageKey, packageId: target.packageId });
     }
     catch (error) {
       if (!ownsSelection()) return null;
@@ -5658,14 +5761,17 @@ export class AeroGame extends HTMLElement {
       throw error;
     }
     if (!ownsSelection()) return null;
-    try { await this.performSelectContent(contentSource({ kind: "persistence", handle: loaded.handle }), owner, loaded); }
+    try { await this.performSelectContent(contentSource(memoryEntry
+      ? { kind: "direct", package: memoryEntry.wrapper }
+      : { kind: "persistence", handle: loaded.handle }), owner, memoryEntry ? null : loaded, memoryEntry ? memoryFamily.signal : undefined); }
     catch (error) {
       if (!ownsSelection()) return null;
       if (reimportReason(error)) return this.clearStaleLibrarySelection(selectionGeneration, error, owner);
       throw error;
     }
     if (!ownsSelection()) return null;
-    const prepared = await freshNextFamily(this, loaded.handle);
+    this.activeMemorySongFamily = memoryEntry ? memoryFamily : null;
+    const prepared = memoryEntry ? null : await freshNextFamily(this, loaded.handle);
     if (!ownsSelection()) return null;
     const canReprocess = ["beatsaver", "local"].includes(this.libraryView.collections.find((entry) => entry.collectionId === target.collectionId)?.sourceProvider);
     if (canReprocess && prepared?.activatedPackageId !== target.packageId && typeof graph.authoring.reprocessBoxing === "function" && typeof graph.content.replaceBoxingPackage === "function") {
@@ -5748,6 +5854,18 @@ export class AeroGame extends HTMLElement {
     const signal = dataValue(preferences, "signal");
     signal?.throwIfAborted();
     const preparedSelection = dataValue(preferences, "preparedSelection");
+    const memoryFamily = this.memorySongFamilies?.get(dataValue(preparedSelection, "collectionId"));
+    if (!autoSelect && memoryFamily?.graph === graph && memoryFamily.generation === generation
+      && memoryFamily.entries.some((entry) => entry.packageId === dataValue(preparedSelection, "packageId"))) {
+      memoryFamily.signal?.throwIfAborted();
+      if (!this.isCurrent(generation, graph)) return;
+      memoryFamily.published = true;
+      // These are in-memory choices, not fabricated persistence handles/package keys.
+      const collections = Object.freeze([...this.libraryView.collections.filter((entry) => entry.collectionId !== memoryFamily.collectionId), memoryFamily.collection]);
+      this.libraryView = Object.freeze({ ...this.libraryView, collections, songs: publicLibrarySongs(collections), selectedCollectionId: null, selectedPackageId: null });
+      this.renderPresenters();
+      return;
+    }
     const prepared = await freshNextFamily(this);
     if (!this.isCurrent(generation, graph)) return;
     let snapshot = null;
@@ -6403,6 +6521,7 @@ export class AeroGame extends HTMLElement {
 
   teardown(finalState) {
     this.rootXrGate.releaseAll();
+    this.memorySongFamilies?.clear(); this.activeMemorySongFamily = null;
     void this.cancelBodyTracking().catch(() => {});
     if (this.bodyCalibration?.running) void this.cancelBodyCalibration().catch(() => {});
     this.hostedXrHudVisible = true;

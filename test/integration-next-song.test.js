@@ -12,6 +12,9 @@ import { createSongPreparation, preparationFailureDetails } from '../src/integra
 import { defaultWorkoutModifiers } from '../src/workout-modifiers.js';
 import { createGuestAthleteRatingStore, emptyAthleteRatingState, planAdaptiveSong } from "../src/athlete-adaptive.js";
 import { storedKneeAnalysis } from "../src/import-knee-analysis.js";
+import { prepareConvertedSongInMemory } from "../src/integration/package-import-worker.js";
+import { createAeroContentRuntime } from "@aerobeat/web-content";
+import * as gameplaySelection from "../src/gameplay-mode-selection.js";
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 function deferred() { let resolve, reject; const promise = new Promise((r, j) => { resolve = r; reject = j; }); return { promise, resolve, reject }; }
@@ -515,7 +518,7 @@ test("host wiring only starts next preparation during actual playing and clears 
 
 // Execute the actual game methods without the HTMLElement/browser bootstrap. The SDK's own
 // family validation is tested by its owner; spies here protect assembly ordering and fallback.
-function familyConsumer(audio = null, preparedSong = null, sourceProvider = "beatsaver") {
+function familyConsumer(audio = null, preparedSong = null, sourceProvider = "beatsaver", bindings = {}) {
   const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
   const between = (start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
   const methods = [
@@ -526,7 +529,9 @@ function familyConsumer(audio = null, preparedSong = null, sourceProvider = "bea
     between('  async reprocessSelectedBoxing(', '  async performSelectContent('),
     between('  async selectLibraryPackage(', '  async clearStaleLibrarySelection('),
     between('  async prepareAdaptiveSong(', '  /** Before a run'),
-    between('  async refreshLibrary(', '  async exportLibraryPackage(')
+    between('  async refreshLibrary(', '  async exportLibraryPackage('),
+    between('  syncContentPlayback()', '  synchronizePausedClock('),
+    between('  async prepareConvertedSong(', '  /** @param {unknown} source */')
   ].join('\n');
   const flow = "flow", events = [], stored = new Map();
   const entries = ["Easy", "Normal", "Hard", "Expert", "ExpertPlus"].map((difficultyId) => ({ packageId: `next-${difficultyId}`, packageKey: `key-${difficultyId}`, difficultyId }));
@@ -576,14 +581,15 @@ function familyConsumer(audio = null, preparedSong = null, sourceProvider = "bea
     }
   };
   const projections = between('function productLibraryPackages(', 'function currentDpr(');
-  const scalars = source.split('\n').filter((line) => line.startsWith('function boundedString(') || line.startsWith('function dataValue(')).join('\n');
+  const scalars = source.split('\n').filter((line) => line.startsWith('function boundedString(') || line.startsWith('function dataValue(') || line.startsWith('function packageFromEnvelope(')).join('\n');
   const { Consumer } = vm.runInNewContext(`${scalars}\n${projections}\n${between('const preparedNextFamilies =', 'export class AeroGame')}\nclass Consumer {${methods}}; ({Consumer});`, {
-    Symbol, WeakMap, JSON, DOMException, performance, Date, planAdaptiveSong, storedKneeAnalysis,
+    Symbol, WeakMap, JSON, DOMException, AbortSignal, performance, Date, planAdaptiveSong, storedKneeAnalysis, prepareConvertedSongInMemory,
     contentSource: (value) => value, playableContent: () => true,
     rulesetIds: [flow], conversionRecipeIds: [], boxingGameplayRulesetIds: [], flowGameplayRulesetIds: [flow], gameplayRulesetIds: { flow },
     stringList: (value) => value, isBoxingColliderRulesetId: () => false, flowReimportReason: () => false, reimportReason: () => null,
     librarySelectionTarget: (collections, collectionId, id) => ({ collectionId, ...entries.find((entry) => entry.packageId === id) }),
-    activateLibraryCollection: (collections) => collections, publicLibrarySongs: () => []
+    activateLibraryCollection: (collections) => collections, publicLibrarySongs: () => [],
+    ...bindings
   });
   const game = new Consumer();
   Object.assign(game, {
@@ -1287,4 +1293,205 @@ test("actual API prepare retains the imported selection when warming is unavaila
   });
   assert.equal(await run({}, "daily", { signal: controller.signal, checkpoint: async () => {} }), selection);
   assert.deepEqual(events, ["pick/import", "warm"]);
+});
+
+// Actual Root methods + public SDK; only audio hardware and worker/storage are boundaries.
+async function memoryConsumer(t) {
+  const bundle = JSON.parse(readFileSync(new URL('../design/integration-research/b2b-shadowboxr.json', import.meta.url), 'utf8'));
+  const original = bundle.packages[0];
+  bundle.packages = ['Easy', 'Normal', 'Hard', 'Expert', 'ExpertPlus'].map(difficulty => {
+    const row = structuredClone(original); row.difficulty = difficulty;
+    row.packageId = row.package.packageId = `memory-${difficulty}`;
+    row.package.source.difficulty = difficulty;
+    return row;
+  });
+  const song = new Uint8Array(128); song.set([0x4f, 0x67, 0x67, 0x53]); song.set(new TextEncoder().encode('vorbis'), 30);
+  const loads = [], caches = [], emissions = [], cacheResult = deferred();
+  const root = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
+  const audioSource = root.slice(root.indexOf('function songAudioSource('), root.indexOf('\nfunction matchingNextFamily('));
+  const songAudioSource = vm.runInNewContext(`${audioSource};songAudioSource`);
+  const f = familyConsumer({ async load(source, options) { options.signal?.throwIfAborted(); loads.push({ source, options }); } }, null, 'aerobeat-api-beatsaver', {
+    ...gameplaySelection, songAudioSource,
+    importConvertedSong: async (game, received, bytes, source, options) => {
+      caches.push({ game, bundle: received, bytes, source, options });
+      // Simulate the real worker's transfer at this single storage boundary.
+      structuredClone(bytes, { transfer: [bytes.buffer] });
+      return cacheResult.promise;
+    }
+  });
+  const content = createAeroContentRuntime(); t.after(() => content.destroy());
+  const contentSignals = [], siblingInputs = [];
+  f.graph.content = { ...content,
+    setPlaybackState(value) { return content.setPlaybackState({ ...value }); },
+    // VM-created option records cross a realm here; preserve the real signal while
+    // normalizing only the harness realm (the browser's Root and SDK share one).
+    async loadPackage(wrapper, options) { contentSignals.push(options.signal); return content.loadPackage(wrapper, { ...options }); },
+    async loadSiblingPackages(inputs) { siblingInputs.push(inputs); return content.loadSiblingPackages(inputs); }
+  };
+  f.game.getSnapshot = () => content.getSnapshot();
+  f.game.emitGameEvent = (...args) => emissions.push(args);
+  f.game.performSelectVariant = async (id, modifiers) => { f.events.push(['variant', id]); return content.selectVariant(id, { modifierIds: modifiers }); };
+  f.game.libraryView = { packages: [], collections: [], songs: [], reusableCollectionIds: [], selectedCollectionId: null, selectedPackageId: null };
+  const selection = await f.game.prepareConvertedSong(bundle, song, { sourceProvider: 'beatsaver', sourceId: '32ca9', songName: 'Memory native regression' }, { deferRefresh: true });
+  const family = f.game.memorySongFamilies.get(selection.collectionId);
+  const noStorage = () => assert.fail('memory activation must not read or write authoring');
+  const originalAuthoring = f.graph.authoring;
+  f.graph.authoring = new Proxy({}, { get: () => noStorage });
+  const select = async (packageId = selection.packageId) => {
+    f.game.desiredLibrarySelection = { collectionId: selection.collectionId, packageId };
+    f.game.libraryView = { ...f.game.libraryView, selectedCollectionId: selection.collectionId, selectedPackageId: packageId };
+    return f.game.selectLibraryPackage({ collectionId: selection.collectionId, packageId }, 1, f.owner);
+  };
+  return { ...f, bundle, song, family, selection, select, loads, caches, emissions, cacheResult, contentSignals, siblingInputs, originalAuthoring };
+}
+
+test('Root memory refresh/select runs public native content/audio/provenance/configure without authoring handles', async t => {
+  const f = await memoryConsumer(t);
+  await f.game.refreshLibrary(1, { autoSelect: false, preparedSelection: f.selection });
+  assert.equal(f.family.published, true);
+  assert.equal(f.game.libraryView.collections[0].collectionId, f.selection.collectionId);
+  assert.ok(f.game.libraryView.collections[0].difficulties.every(entry => !Object.hasOwn(entry, 'packageKey')));
+  await f.select();
+  assert.equal(f.graph.content.getSnapshot().state, 'ready');
+  assert.equal(f.graph.content.getSnapshot().packageId, f.selection.packageId);
+  assert.equal(f.game.activeMemorySongFamily, f.family);
+  assert.equal(f.contentSignals[0], f.family.signal);
+  assert.equal(f.loads[0].options.signal, f.family.signal);
+  assert.equal(f.loads[0].source.id, `${f.selection.packageId}:audio`);
+  assert.deepEqual(new Uint8Array(f.loads[0].source.arrayBuffer), f.song);
+  assert.ok(f.events.includes('provenance')); assert.ok(f.events.includes('configure'));
+  assert.equal(f.caches.length, 0, 'selection is not Start');
+  f.game.lastGameplayRulesetId = gameplaySelection.gameplayRulesetIds.boxingCollider;
+  await f.select(f.family.entries[1].packageId);
+  assert.equal(f.graph.content.getSnapshot().selectedVariant.mode, 'boxing');
+  assert.ok(f.events.some(event => event[0] === 'variant'), 'retained native Boxing selection goes through selectVariant');
+});
+
+test('consumed exact run/map prefetch binds foreground cancellation through public content and native audio before configure', async t => {
+  const f = await memoryConsumer(t), run = {}, map = {}, foreground = new AbortController();
+  let prefetchSignal;
+  const next = createNextSongPreparation(async (receivedMap, via, options, receivedRun) => {
+    assert.equal(receivedMap, map); assert.equal(receivedRun, run); assert.equal(via, 'daily');
+    prefetchSignal = options.signal;
+    return f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: options.signal, deferRefresh: true });
+  }, (selection, options) => f.game.refreshLibrary(1, { autoSelect: false, preparedSelection: selection, signal: options.signal }));
+  next.start(run, map, 'daily');
+  const wanted = await next.take(run, map, 'daily', { signal: foreground.signal });
+  const family = f.game.memorySongFamilies.get(wanted.collectionId), oldSignal = family.signal;
+  f.game.bindMemorySongPreparation({ ...wanted, packageId: 'another-map-package' }, new AbortController().signal);
+  assert.equal(family.signal, oldSignal, 'a different package must not bind this family');
+  f.game.bindMemorySongPreparation({ ...wanted, collectionId: 'another-collection' }, new AbortController().signal);
+  assert.equal(family.signal, oldSignal);
+  f.game.bindMemorySongPreparation(wanted, foreground.signal);
+  assert.notEqual(family.signal, oldSignal);
+  const entered = deferred(), release = deferred(); let audioSignal;
+  f.graph.audio.load = async (_source, options) => { audioSignal = options.signal; entered.resolve(); await release.promise; options.signal.throwIfAborted(); };
+  f.events.length = 0;
+  const selecting = f.select(); await entered.promise;
+  assert.equal(f.contentSignals[0], family.signal); assert.equal(audioSignal, family.signal);
+  const reason = new DOMException('native map preparation deadline', 'AbortError'); foreground.abort(reason);
+  assert.equal(prefetchSignal.aborted, false, 'take already removed its foreground listener: Root binding is essential');
+  assert.equal(family.signal.aborted, true); assert.equal(audioSignal.reason, reason);
+  release.resolve(); await assert.rejects(selecting, error => error === reason);
+  assert.ok(!f.events.includes('configure'), 'aborted decode cannot configure gameplay');
+  assert.equal(f.caches.length, 0);
+});
+
+test('both native hosted Start paths bind memory deadline before requesting library selection', () => {
+  const root = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
+  for (const [start, end] of [['  async playInVr(', '  async settlePlayableSelection('], ['  async playInHosted(host,', '  /** The PlayCanvas module']]) {
+    const body = root.slice(root.indexOf(start), root.indexOf(end, root.indexOf(start)));
+    const binding = body.indexOf('this.bindMemorySongPreparation?.(wanted, signal)');
+    const selecting = body.indexOf('this.requestLibrarySelection(');
+    assert.ok(binding >= 0 && selecting > binding, `${start}: bind exact native preparation before selection`);
+  }
+});
+
+test('Root preparation retains only the active memory family and one incoming family', async t => {
+  const f = await memoryConsumer(t); await f.select();
+  for (const suffix of ['second', 'third']) {
+    const bundle = structuredClone(f.bundle);
+    for (const entry of bundle.packages) entry.packageId = entry.package.packageId += `-${suffix}`;
+    await f.game.prepareConvertedSong(bundle, f.song, { sourceProvider: 'beatsaver', sourceId: suffix, songName: suffix }, { deferRefresh: true });
+    assert.equal(f.game.memorySongFamilies.size, 2);
+    assert.equal(f.game.memorySongFamilies.get(f.selection.collectionId), f.family);
+  }
+  assert.ok(![...f.game.memorySongFamilies.values()].some(family => family.source.sourceId === 'second'));
+});
+
+test('Root generic library refresh retains published memory family and current selection', async t => {
+  const f = await memoryConsumer(t);
+  await f.game.refreshLibrary(1, { autoSelect: false, preparedSelection: f.selection });
+  await f.select();
+  f.graph.authoring = { ...f.originalAuthoring, async listPackages() { return []; }, async listCollections() { return []; } };
+  await f.game.refreshLibrary();
+  assert.equal(f.game.libraryView.selectedCollectionId, f.selection.collectionId);
+  assert.equal(f.game.libraryView.selectedPackageId, f.selection.packageId);
+  assert.equal(f.game.libraryView.collections.length, 1);
+  assert.equal(f.game.memorySongFamilies.get(f.selection.collectionId), f.family);
+  assert.equal(f.loads.length, 1, 'refresh must not reload current audio');
+});
+
+test('Root adaptive memory siblings use actual public SDK without authoring/IDB', async t => {
+  const f = await memoryConsumer(t);
+  await f.game.refreshLibrary(1, { autoSelect: false, preparedSelection: f.selection }); await f.select();
+  const plan = await f.game.prepareAdaptiveSong(f.owner, 'xr');
+  assert.ok(plan, f.game.adaptiveNote);
+  assert.equal(f.siblingInputs.length, 1);
+  assert.equal(f.siblingInputs[0].length, 5);
+  assert.ok(f.siblingInputs[0].every(wrapper => wrapper.assets[0].bytes === f.song));
+  assert.ok(f.graph.content.getSnapshot().siblingCharts);
+});
+
+for (const excluded of ['calibrating', 'countdown', 'visual_test', 'wrong-package', 'wrong-collection', 'aborted', 'stale-owner']) test(`native memory cache refuses ${excluded}`, async t => {
+  const f = await memoryConsumer(t); await f.select(); f.game.sessionStartRequested = true;
+  const session = { purpose: 'play', state: 'playing', packageId: f.selection.packageId, timelinePositionMs: 0 };
+  f.graph.gameplay = { getSnapshot: () => ({ session, judgedEventIds: [], activeEventIds: [] }) };
+  delete f.game.syncContentPlayback; // Run the real Root playback notification/cache hook.
+  if (excluded === 'calibrating' || excluded === 'countdown') session.state = excluded;
+  if (excluded === 'visual_test') session.purpose = 'visual_test';
+  if (excluded === 'wrong-package') session.packageId = 'wrong';
+  if (excluded === 'wrong-collection') f.game.desiredLibrarySelection.collectionId = 'wrong';
+  if (excluded === 'aborted') f.game.activeAbort.abort();
+  if (excluded === 'stale-owner') f.game.connectedGeneration++;
+  assert.equal(f.game.syncContentPlayback(), undefined);
+  await tick(); assert.equal(f.caches.length, 0); assert.equal(f.family.cacheState, 'pending');
+});
+
+for (const outcome of ['success', 'failure']) test(`actual playing caches once without gating or detaching native audio (${outcome})`, async t => {
+  const f = await memoryConsumer(t);
+  await f.game.refreshLibrary(1, { autoSelect: false, preparedSelection: f.selection });
+  await f.select(); f.game.sessionStartRequested = true;
+  const before = f.song.slice(), session = { purpose: 'play', state: 'playing', packageId: f.selection.packageId, timelinePositionMs: 0 };
+  f.graph.gameplay = { getSnapshot: () => ({ session, judgedEventIds: [], activeEventIds: [] }) };
+  delete f.game.syncContentPlayback;
+  assert.equal(f.game.syncContentPlayback(), undefined, 'no storage promise gates playback');
+  f.game.syncContentPlayback(); await tick();
+  assert.equal(f.caches.length, 1); assert.equal(f.family.cacheState, 'writing');
+  assert.notEqual(f.caches[0].bytes, f.song); assert.equal(f.caches[0].bytes.byteLength, 0, 'only worker copy was transferred');
+  assert.deepEqual(f.song, before);
+  assert.deepEqual(f.graph.content.readAsset(f.bundle.songFilename), before);
+  assert.equal(f.caches[0].options.deferRefresh, true);
+  if (outcome === 'success') {
+    // The worker commit is complete; expose its ordinary targeted storage summary.
+    f.graph.authoring = { async getCollection(id) {
+      assert.equal(id, f.family.collectionId);
+      return { collectionId: id, songName: f.family.collection.songName,
+        packages: f.family.entries.map(entry => ({ packageId: entry.packageId,
+          packageKey: `${entry.packageId}@${entry.wrapper.packageHash.slice(7, 19)}`,
+          difficultyId: entry.difficultyId, difficultyLabel: entry.label })) };
+    } };
+    f.cacheResult.resolve(f.selection);
+  } else f.cacheResult.reject(new Error('synthetic storage failure'));
+  await f.family.cachePromise;
+  assert.equal(f.family.cacheState, outcome === 'success' ? 'stored' : 'failed');
+  assert.equal(f.game.libraryView.selectedCollectionId, f.selection.collectionId);
+  assert.equal(f.game.libraryView.selectedPackageId, f.selection.packageId);
+  if (outcome === 'success') {
+    assert.equal(f.game.memorySongFamilies.has(f.family.collectionId), false);
+    assert.ok(f.game.libraryView.collections[0].difficulties.every(entry => entry.packageKey));
+  } else assert.equal(f.game.memorySongFamilies.get(f.family.collectionId), f.family);
+  assert.equal(f.events.filter(event => event === 'configure').length, 1, 'cache never reconfigures gameplay');
+  f.game.syncContentPlayback(); await tick(); assert.equal(f.caches.length, 1);
+  assert.equal(f.loads.length, 1); assert.equal(f.graph.content.getSnapshot().packageId, f.selection.packageId);
 });
