@@ -2264,7 +2264,7 @@ async function round5FirstVertical(J) {
         if (!await route('results')) throw new Error('Native feature Exit did not reach Results');
       }
       if (await route('results', 200)) await select('results-home');
-      else if (await route('preview', 200)) await select('back');
+      else if (await route('preview', 200)) await select('preview-back');
       if (!await route('home')) throw new Error('Cannot continue feature scenarios without native Home');
     };
     await ev(() => window.__integration.contentReady);

@@ -793,6 +793,26 @@ test('width smoke native sequence visits four worlds and uses real calibration/P
   assert.equal(state, 'stopped');
 });
 
+test('feature refusal returns through the real Preview Back key; active runs still exit natively', async () => {
+  const start=source.indexOf('    const returnHome = async () => {',source.indexOf('  const runFeatureProof ='));
+  const code=source.slice(start,source.indexOf('\n    await ev(() => window.__integration.contentReady)',start));
+  assert.ok(start>0);
+  for(const initial of ['preview','results','playing']) {
+    const state={route:initial,run:initial==='playing',calls:[]};
+    const realm={ev:async()=>state.run,route:async name=>state.route===name,
+      button:async key=>{assert.equal(key,'b-button');state.calls.push(key);state.route='pause';},
+      target:async key=>assert.equal(key,'pause-exit'),
+      select:async key=>{
+        const expected={preview:'preview-back',results:'results-home',pause:'pause-exit'}[state.route];
+        assert.equal(key,expected,'only an actual native control can recover this route');
+        state.calls.push(key);state.route=key==='pause-exit'?'results':'home';state.run=false;
+      }};
+    const home=vm.runInNewContext(`(()=>{${code};return returnHome;})()`,realm);
+    await home(); assert.equal(state.route,'home');
+    assert.deepEqual(state.calls,initial==='playing'?['b-button','pause-exit','results-home']:[initial==='preview'?'preview-back':'results-home']);
+  }
+});
+
 test('feature proof stays opt-in and rejects unsupported/incompatible scenarios before browser work', () => {
   assert.equal(featureProofConfig(() => undefined, {}), null);
   const base = { account: { kind: 'admin-on' }, mode: 'vr', daily: '2026-12-09', width: false, returning: false };
