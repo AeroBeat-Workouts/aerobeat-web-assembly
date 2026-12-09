@@ -1498,6 +1498,107 @@ test('feature scenario preserves refusal media, checks same-song actual Mixed mo
   assert.doesNotMatch(code, /endWorkout\(|startRun\(|setGameSetup|setWorkoutModifiers|\.seek\(/);
 });
 
+// SOURCE ONLY: supplied native judgements/scores below are fixture inputs, not hits or acceptance.
+function oneHandActorFixture(hand) {
+  const start = source.indexOf('function installVrSmokeSwings('), end = source.indexOf('// --daily-profile:', start);
+  assert.ok(start > 0 && end > start);
+  let tick, cleared = 0; const handlers = new Map();
+  const vector = (...values) => {
+    const keys = values.length === 4 ? ['x', 'y', 'z', 'w'] : ['x', 'y', 'z'];
+    return { ...Object.fromEntries(keys.map((key, i) => [key, values[i]])),
+      set(...args) { keys.forEach((key, i) => { this[key] = args[i]; }); },
+      clone() { return vector(...keys.map(key => this[key])); },
+      copy(other) { keys.forEach(key => { this[key] = other[key]; }); } };
+  };
+  const controllers = Object.fromEntries(['left', 'right'].map((name, i) => [name,
+    { position: vector(i ? .3 : -.3, 1.3, -.2), quaternion: vector(0, 0, 0, 1) }]));
+  const initial = JSON.stringify(controllers);
+  const events = [2000, 4000, 6000].map((centerTimestampMs, i) => ({ eventId: `retarget-${i}`, centerTimestampMs,
+    variantId: 'retarget-variant', chartId: 'retarget-chart', authoredBeat: { type: 'note', hand, placement: hand === 'left' ? 5 : 6, direction: 'down' } }));
+  const native = { session: { state: 'playing' }, judgements: [], scorePartitions: [{ score: 0 }] };
+  const clock = { positionSeconds: 0, playing: true };
+  const model = { presentation: 'flow', nowMs: 0, objects: events.map(event => ({ kind: 'icon', targetId: event.eventId,
+    role: hand, assetId: 'native-note-icon', alpha: 1, position: { x: hand === 'left' ? -.5 : .5, y: 1, z: -2 }, scale: { x: 1, y: 1, z: 1 } })) };
+  const game = { sessionGeneration: 7, activeGameplayConfiguration: { packageId: 'native-package', selectedVariant: { variantId: 'retarget-variant', chartId: 'retarget-chart', mode: 'flow',
+    modifierIds: [`one_handed_${hand}`] }, resolvedEvents: events },
+    xrPresentation: { calibration: { cellMetres: .4, shoulderHeightM: 1.4, facingYawRad: 0, hitPlaneDistanceM: .6, bodyCentreM: { x: 0, z: 0 } } },
+    graph: { content: { getSnapshot: () => ({ packageId: 'native-package', resolvedEvents: [] }) },
+      audio: { getClockSnapshot: () => clock }, gameplay: { getSnapshot: () => native }, renderer: { lastModel: model } } };
+  const window = { __integration: { game, menu: { app: { on: (key, fn) => handlers.set(key, fn), off: key => handlers.delete(key) } }, round5: { kit: { items: [] } } },
+    __xrDevice: { controllers }, __featureProofMedia: { still() {} } };
+  const install = vm.runInNewContext(`(${source.slice(start, end).trim()})`, { window,
+    setInterval(fn) { tick = fn; return 43; }, clearInterval(id) { assert.equal(id, 43); cleared++; } });
+  install({ oneHanded: hand });
+  return { game, native, events, controllers, initial, observation: window.__vrSmokeSwings,
+    step(ms) { clock.positionSeconds = ms / 1000; native.session.timelinePositionMs = ms; model.nowMs = ms; tick(); handlers.get('postrender')?.(); },
+    cleared: () => cleared, handlers };
+}
+
+function fixtureWristMiss(h) {
+  h.step(0); h.step(1800); h.step(1900); h.step(2000);
+  h.native.judgements = [{ eventId: 'retarget-0', result: 'miss', shadow: false }]; h.step(2200);
+}
+
+for (const hand of ['left', 'right']) {
+  test(`one-hand ${hand} actor drives actual opposite then selected wrist against retargeted canonical notes (source only)`, () => {
+    const h = oneHandActorFixture(hand), other = hand === 'left' ? 'right' : 'left';
+    // Content snapshot intentionally has NO notes: only active canonical retargeted output is usable.
+    fixtureWristMiss(h);
+    const wrong = h.observation.attempts[0];
+    assert.equal(wrong.eventId, 'retarget-0'); assert.equal(wrong.canonicalHand, hand);
+    assert.equal(wrong.physicalHand, other); assert.equal(wrong.expected, 'miss');
+    assert.equal(wrong.result, 'miss'); assert.equal(wrong.scoreDelta, 0);
+    assert.equal(wrong.rendered.chartId, 'retarget-chart'); assert.equal(wrong.rendered.variantId, 'retarget-variant');
+    assert.equal(wrong.rendered.role, hand); assert.ok(wrong.poses.length >= 2);
+    assert.equal(h.controllers[hand].position.z, .1, 'unattempted wrist stays behind hit plane');
+    assert.equal(h.controllers[other].position.z, -.6, 'only attempted physical wrist reaches hit plane');
+    h.step(2300); h.step(3800); h.step(3900); h.step(4000);
+    const chosen = h.observation.attempts[1];
+    assert.equal(chosen.eventId, 'retarget-1'); assert.equal(chosen.canonicalHand, hand);
+    assert.equal(chosen.physicalHand, hand); assert.equal(chosen.expected, 'hit');
+    assert.ok(chosen.centerTimestampMs >= 2300 + 700);
+    assert.equal(h.controllers[other].position.z, .1); assert.equal(h.controllers[hand].position.z, -.6);
+    h.native.judgements.push({ eventId: 'retarget-1', result: 'hit', shadow: false });
+    h.native.scorePartitions[0].score = 100; h.step(4050);
+    assert.equal(chosen.scoreDelta, 100); assert.equal(h.observation.hit.eventId, chosen.eventId);
+    assert.equal(h.observation.complete, false, 'retain one real song-second for video');
+    h.step(5049); assert.equal(h.observation.complete, false);
+    h.step(5050); assert.equal(h.observation.complete, true);
+    assert.equal(h.observation.errors.length, 0);
+    assert.ok(chosen.poses.every(p => [p.songMs, p.x, p.y, p.z].every(Number.isFinite)));
+    h.observation.dispose();
+    assert.equal(h.cleared(), 1); assert.equal(h.handlers.size, 0);
+    assert.equal(JSON.stringify(h.controllers), h.initial, 'dispose restores original physical poses');
+  });
+}
+
+test('one-hand actor refuses wrong-wrist HIT, chosen-wrist MISS and zero-score HIT fixture judgements', () => {
+  for (const defect of ['wrong hit', 'chosen miss', 'zero score']) {
+    const h = oneHandActorFixture('left');
+    if (defect === 'wrong hit') {
+      h.step(0); h.step(1800); h.step(1900); h.step(2000);
+      h.native.judgements = [{ eventId: 'retarget-0', result: 'hit', shadow: false }];
+      h.native.scorePartitions[0].score = 100; h.step(2200);
+    } else {
+      fixtureWristMiss(h); h.step(2300); h.step(3800); h.step(3900); h.step(4000);
+      h.native.judgements.push({ eventId: 'retarget-1', result: defect === 'chosen miss' ? 'miss' : 'hit', shadow: false });
+      h.step(4200);
+    }
+    assert.ok(h.observation.errors.length, defect); assert.equal(h.observation.complete, false, defect);
+    assert.equal(h.observation.hit, null, defect); h.observation.dispose();
+  }
+});
+
+test('default VR swing actor retains legacy source notes and timer/postrender cleanup without judgement writes', () => {
+  const h = oneHandActorFixture(null);
+  h.game.graph.content.getSnapshot = () => ({ resolvedEvents: h.events.map(e => ({ ...e, authoredBeat: { ...e.authoredBeat, hand: 'left' } })) });
+  h.step(1800); assert.equal(h.controllers.left.position.z, -.6);
+  assert.equal(h.observation.oneHanded, null); assert.equal(h.observation.attempts.length, 0);
+  h.observation.dispose(); assert.equal(h.cleared(), 1); assert.equal(h.handlers.size, 0);
+  const code = source.slice(source.indexOf('function installVrSmokeSwings('), source.indexOf('// --daily-profile:'));
+  assert.doesNotMatch(code, /\.seek\(|\.advance\(|requestStart\(|setWorkoutModifiers\(|scorePartitions\s*=|judgements\s*=/);
+});
+
 // Execute the real inline Mixed polling callback with source-only native-shaped doubles.
 // No browser, playback, hit/score or installed acceptance is represented here.
 function mixedRenderFixture() {

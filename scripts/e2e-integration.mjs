@@ -1747,33 +1747,95 @@ function installVrSmokeResumeObserver() {
   observe(graph.gameplay.getSnapshot());
 }
 
-function installVrSmokeSwings() {
+function installVrSmokeSwings({ oneHanded = null } = {}) {
   const x = window.__integration, g = x.game, app = x.menu.app;
   const dirs = [[0, 1], [0, -1], [-1, 0], [1, 0], [-Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, Math.SQRT1_2], [-Math.SQRT1_2, -Math.SQRT1_2], [Math.SQRT1_2, -Math.SQRT1_2]];
   const names = ['up', 'down', 'left', 'right', 'up-left', 'up-right', 'down-left', 'down-right'];
-  const observation = { hit: null, dispose: null };
+  const observation = { hit: null, dispose: null, oneHanded, attempts: [], errors: [], complete: false };
+  const initial = oneHanded ? Object.fromEntries(['left', 'right'].map(hand => {
+    const c = window.__xrDevice.controllers[hand];
+    return [hand, { position: [c.position.x, c.position.y, c.position.z], quaternion: [c.quaternion.x, c.quaternion.y, c.quaternion.z, c.quaternion.w] }];
+  })) : null;
+  let attempt = null, expected = 'miss', finishedAt = null, identity = null;
+  const score = native => native.scorePartitions.reduce((n, p) => n + Number(p.score ?? 0), 0);
+  const place = (hand, right, up, f, c) => {
+    const sn = Math.sin(c.facingYawRad), co = Math.cos(c.facingYawRad), controller = window.__xrDevice.controllers[hand];
+    controller.position.set(c.bodyCentreM.x + right * co - f * sn, up, c.bodyCentreM.z - right * sn - f * co);
+    const y = c.facingYawRad / 2, p = Math.PI / 6;
+    controller.quaternion.set(Math.cos(y) * Math.sin(p), Math.sin(y) * Math.cos(p), -Math.sin(y) * Math.sin(p), Math.cos(y) * Math.cos(p));
+  };
+  const swing = (hand, e, list, now, c) => {
+    const i = list.indexOf(e), b = e.authoredBeat, dir = dirs[typeof b.direction === 'number' ? b.direction : names.indexOf(b.direction)] ?? dirs[1];
+    const room = Math.min(i > 0 ? e.centerTimestampMs - list[i - 1].centerTimestampMs : 1e9, list[i + 1] ? list[i + 1].centerTimestampMs - e.centerTimestampMs : 1e9);
+    const duration = Math.max(140, Math.min(360, room * .8));
+    const s = (Math.max(0, Math.min(1, (now - (e.centerTimestampMs - duration / 2)) / duration)) - .5) * 2.4 * duration / 360;
+    place(hand, (b.placement % 4 + dir[0] * s - 1.5) * c.cellMetres,
+      c.shoulderHeightM + (2 - Math.floor(b.placement / 4) + dir[1] * s - 1) * c.cellMetres, c.hitPlaneDistanceM, c);
+  };
   const tick = () => {
-    const c = g.xrPresentation?.calibration;
-    if (!c || g.graph.gameplay.getSnapshot().session?.state !== 'playing') return;
+    const c = g.xrPresentation?.calibration, native = g.graph.gameplay.getSnapshot();
+    if (!c || native.session?.state !== 'playing' || observation.errors.length) return;
     const now = g.graph.audio.getClockSnapshot().positionSeconds * 1000;
+    if (oneHanded) {
+      const config = g.activeGameplayConfiguration;
+      const key = `${g.sessionGeneration}|${config?.packageId}|${config?.selectedVariant?.variantId}`;
+      if (!['left', 'right'].includes(oneHanded) || config?.selectedVariant?.mode !== 'flow'
+        || !config.selectedVariant.modifierIds?.includes(`one_handed_${oneHanded}`) || (identity !== null && identity !== key)) {
+        observation.errors.push('Native one-hand Flow identity changed or is missing'); return;
+      }
+      identity = key;
+      for (const hand of ['left', 'right']) place(hand, hand === 'left' ? -.5 : .5, c.shoulderHeightM - .4, -.1, c);
+      if (finishedAt !== null) { observation.complete = now - finishedAt >= 1000; return; }
+      const list = config.resolvedEvents.filter(e => e.authoredBeat?.type === 'note' && e.authoredBeat.hand === oneHanded
+        && Number.isInteger(e.authoredBeat.placement)).sort((a, b) => a.centerTimestampMs - b.centerTimestampMs);
+      if (!attempt) {
+        const e = list.find(e => e.centerTimestampMs >= now + 700 && !observation.attempts.some(a => a.eventId === e.eventId));
+        if (!e) return;
+        attempt = { eventId: e.eventId, canonicalHand: oneHanded, physicalHand: expected === 'hit' ? oneHanded : oneHanded === 'left' ? 'right' : 'left',
+          expected, centerTimestampMs: e.centerTimestampMs, scoreBefore: score(native), poses: [], rendered: null };
+        observation.attempts.push(attempt);
+      }
+      const e = list.find(e => e.eventId === attempt.eventId);
+      if (!e) { observation.errors.push('Actual canonical attempted note disappeared'); return; }
+      swing(attempt.physicalHand, e, list, now, c);
+      const model = g.graph.renderer.lastModel;
+      const icon = model?.objects?.find(o => o.kind === 'icon' && o.targetId === e.eventId && o.role === oneHanded && o.alpha > 0 && o.assetId);
+      if (!attempt.rendered && icon && Number.isFinite(model.nowMs) && Math.abs(model.nowMs - now) < 1000) attempt.rendered = {
+        eventId: e.eventId, chartId: e.chartId, variantId: e.variantId, frameMs: model.nowMs, role: icon.role, assetId: icon.assetId, position: { ...icon.position } };
+      if (now >= e.centerTimestampMs - 200 && now <= e.centerTimestampMs + 300 && attempt.poses.length < 64
+        && (!attempt.poses.length || now - attempt.poses.at(-1).songMs >= 16)) {
+        const p = window.__xrDevice.controllers[attempt.physicalHand].position;
+        attempt.poses.push({ songMs: now, x: p.x, y: p.y, z: p.z });
+      }
+      return;
+    }
     for (const hand of ['left', 'right']) {
       const list = g.graph.content.getSnapshot().resolvedEvents.filter(e => e.authoredBeat?.type === 'note' && e.authoredBeat.hand === hand && Number.isInteger(e.authoredBeat.placement)).sort((a, b) => a.centerTimestampMs - b.centerTimestampMs);
-      const i = list.findIndex(e => e.centerTimestampMs + 200 >= now), e = list[i];
-      if (!e) continue;
-      const b = e.authoredBeat, dir = dirs[typeof b.direction === 'number' ? b.direction : names.indexOf(b.direction)] ?? dirs[1];
-      const room = Math.min(i > 0 ? e.centerTimestampMs - list[i - 1].centerTimestampMs : 1e9, list[i + 1] ? list[i + 1].centerTimestampMs - e.centerTimestampMs : 1e9);
-      const duration = Math.max(140, Math.min(360, room * .8));
-      const s = (Math.max(0, Math.min(1, (now - (e.centerTimestampMs - duration / 2)) / duration)) - .5) * 2.4 * duration / 360;
-      const right = (b.placement % 4 + dir[0] * s - 1.5) * c.cellMetres;
-      const up = c.shoulderHeightM + (2 - Math.floor(b.placement / 4) + dir[1] * s - 1) * c.cellMetres;
-      const sn = Math.sin(c.facingYawRad), co = Math.cos(c.facingYawRad), f = c.hitPlaneDistanceM;
-      const controller = window.__xrDevice.controllers[hand];
-      controller.position.set(c.bodyCentreM.x + right * co - f * sn, up, c.bodyCentreM.z - right * sn - f * co);
-      const y = c.facingYawRad / 2, p = Math.PI / 6;
-      controller.quaternion.set(Math.cos(y) * Math.sin(p), Math.sin(y) * Math.cos(p), -Math.sin(y) * Math.sin(p), Math.cos(y) * Math.cos(p));
+      const e = list.find(e => e.centerTimestampMs + 200 >= now);
+      if (e) swing(hand, e, list, now, c);
     }
   };
   const postrender = () => {
+    if (oneHanded) {
+      if (!attempt || observation.errors.length) return;
+      const native = g.graph.gameplay.getSnapshot(), judgement = native.judgements.find(j => !j.shadow && j.eventId === attempt.eventId);
+      if (!judgement) return;
+      attempt.result = judgement.result; attempt.judgement = { ...judgement };
+      attempt.scoreAfter = score(native); attempt.scoreDelta = attempt.scoreAfter - attempt.scoreBefore;
+      const swept = attempt.poses.length >= 2 && attempt.poses.every(p => [p.songMs, p.x, p.y, p.z].every(Number.isFinite))
+        && attempt.poses.some(p => Math.hypot(p.x - attempt.poses[0].x, p.y - attempt.poses[0].y, p.z - attempt.poses[0].z) > .05);
+      if (!attempt.rendered || !swept || judgement.result !== attempt.expected || (expected === 'miss'
+        ? attempt.scoreDelta !== 0 || !attempt.poses.some(p => p.songMs >= attempt.centerTimestampMs)
+        : !(attempt.scoreDelta > 0))) {
+        observation.errors.push(`Native ${oneHanded} ${attempt.physicalHand} wrist ${expected} proof failed`); return;
+      }
+      window.__featureProofMedia.still(`one-hand-${oneHanded}-${attempt.physicalHand}-${judgement.result}`);
+      if (expected === 'miss') expected = 'hit';
+      else { observation.hit = { eventId: attempt.eventId, result: judgement.result, score: attempt.scoreAfter, scoreDelta: attempt.scoreDelta };
+        finishedAt = g.graph.audio.getClockSnapshot().positionSeconds * 1000; }
+      attempt = null;
+      return;
+    }
     if (observation.hit || observation.captureError) return;
     const s = g.graph.gameplay.getSnapshot(), hit = s.judgements.find(j => !j.shadow && j.result === 'hit');
     const hud = [...x.round5.kit.items].find(p => p.key === 'hud-feedback' && p.alive && !p.removing && !p.hidden && p.show > 0);
@@ -1789,7 +1851,13 @@ function installVrSmokeSwings() {
   };
   const timer = setInterval(tick, 4);
   app.on('postrender', postrender);
-  observation.dispose = () => { clearInterval(timer); app.off('postrender', postrender); };
+  observation.dispose = () => {
+    clearInterval(timer); app.off('postrender', postrender);
+    if (initial) for (const hand of ['left', 'right']) {
+      const controller = window.__xrDevice.controllers[hand];
+      controller.position.set(...initial[hand].position); controller.quaternion.set(...initial[hand].quaternion);
+    }
+  };
   window.__vrSmokeSwings = observation;
 }
 
@@ -2557,6 +2625,21 @@ async function round5FirstVertical(J) {
         if (oneHanded || seated) {
           result.accessibilityCheck = assessAccessibilityFeature(baseline.observation, result.observation, { oneHanded, seated });
           if (!result.accessibilityCheck.pass) throw new Error(`Same-chart actual hand/side/seated proof incomplete: ${JSON.stringify(result.accessibilityCheck)}`);
+          result.visualProofPassed = true; row.visualProofPassed = true; save();
+          if (oneHanded) {
+            row.nativeWristProofPassed = false;
+            await page.evaluate(installVrSmokeSwings, { oneHanded });
+            try {
+              const completed = await until(page, () => window.__vrSmokeSwings.complete || window.__vrSmokeSwings.errors.length > 0, null, 45000);
+              result.wristInput = await ev(() => { const { dispose, ...o } = window.__vrSmokeSwings; return o; });
+              if (!completed || !result.wristInput.complete || result.wristInput.errors.length || result.wristInput.attempts.length !== 2
+                || result.wristInput.attempts[0].result !== 'miss' || result.wristInput.attempts[1].result !== 'hit'
+                || !(result.wristInput.hit?.scoreDelta > 0)) throw new Error(`Native ${oneHanded} wrong-wrist MISS then chosen-wrist HIT/score incomplete; visual proof retained`);
+              row.nativeWristProofPassed = true;
+            } finally {
+              await ev(() => window.__vrSmokeSwings?.dispose()); result.after = await read(); save();
+            }
+          }
         } else if (mirror) {
           result.mirrorCheck = assessMirroredFeature(baseline.observation, result.observation);
           if (!result.mirrorCheck.pass) throw new Error(`Same-chart actual mirror/render proof incomplete: ${JSON.stringify(result.mirrorCheck)}`);
@@ -2565,8 +2648,9 @@ async function round5FirstVertical(J) {
           || JSON.stringify(result.observation.notes.map(({ eventId, ...e }) => e)) !== JSON.stringify(baseline.observation.notes.map(({ eventId, ...e }) => e))) throw new Error('Speed changed the actual fixed chart instead of only the audio progression');
         if (n < requests.length - 1) await reopenModifierPreview(`${scenario}-${speed}x`);
       }
-      row.coverage = { fullDaily: false, note: oneHanded || seated
-        ? 'Natural-start first-song fixed Hard video/audio. One-hand checks every canonical note and submitted role/X/Y; seated checks middle/inner cells and no native avoidance hazards. Existing IWER tracked poses, no seeks or readiness injection; physical seated posture and missing opposite controller are not proven.'
+      row.coverage = { fullDaily: false, note: oneHanded
+        ? 'First-song fixed Hard video/audio, canonical hand/side and submitted geometry, then source-bound wrong-wrist native MISS/no score and chosen-wrist native HIT/positive score using tracked IWER sweeps. No seeks/readiness injection; missing opposite-controller tracking is not proven.'
+        : seated ? 'First-song fixed Hard video/audio, middle/inner canonical cells and submitted geometry, no native avoidance hazards. No physical seated-person or upper-body musical-knee removal claim.'
         : 'Natural-start first-song fixed Hard observations, not full daily completion. Native audio rate and wall/clock progression; actual submitted Flow targets, no seeks.' };
     };
     for (const scenario of featureProof.scenarios) {
