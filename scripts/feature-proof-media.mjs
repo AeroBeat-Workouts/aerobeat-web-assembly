@@ -72,7 +72,9 @@ export function installFeatureProofMedia(options = {}) {
     lastFrame = performance.now();
     try {
       const gl = app.graphicsDevice?.gl, layer = app.xr?.session?.renderState?.baseLayer;
-      if (!gl || !app.xr.active || !layer?.framebuffer) throw new Error('Public XR WebGL layer unavailable');
+      // IWER's real XR layer uses WebGL's default framebuffer (null) without a
+      // host swapchain. A missing layer is invalid; a null framebuffer is not.
+      if (!gl || !app.xr.active || !layer) throw new Error('Public XR WebGL layer unavailable');
       const v = app.xr.views.list.find(view => view.eye === 'left')?.viewport;
       const width = layer.framebufferWidth, height = layer.framebufferHeight;
       if (!v || ![width, height, v.x, v.y, v.z, v.w].every(Number.isInteger)

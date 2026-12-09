@@ -222,10 +222,28 @@ test('media read failure restores GL and retains preceding still and final recor
   assertMediaCleanup(realm);
 });
 
+test('IWER public XR layer records its valid null default framebuffer and restores bindings', async () => {
+  const realm=mediaRealm();
+  realm.app.xr.session.renderState.baseLayer.framebuffer=null;
+  run(realm,installFeatureProofMedia);
+  realm.tick(0); realm.__featureProofMedia.still('actual default framebuffer');
+  realm.tick(70);
+  assert.equal(realm.reads.length,2);
+  assert.ok(realm.reads.every(read=>read.read===null));
+  const promise=realm.__featureProofMedia.stop(); realm.pendingFlush();
+  const result=await promise;
+  assert.equal(result.ok,true);
+  assert.equal(result.frames,2);
+  assert.equal(result.stills.length,1);
+  assert.ok(result.base64);
+  assertMediaCleanup(realm);
+});
+
 test('missing, black, incomplete and out-of-bounds actual XR frames fail closed', async () => {
-  for (const fault of ['missing','black','incomplete','viewport']) {
+  for (const fault of ['missing','missing-layer','black','incomplete','viewport']) {
     const realm=mediaRealm(); run(realm,installFeatureProofMedia);
     if(fault==='missing')realm.app.xr.active=false;
+    if(fault==='missing-layer')realm.app.xr.session.renderState.baseLayer=null;
     if(fault==='black')realm.black=true;
     if(fault==='incomplete')realm.gl.checkFramebufferStatus=()=>0;
     if(fault==='viewport')realm.app.xr.views.list[0].viewport.x=99;
