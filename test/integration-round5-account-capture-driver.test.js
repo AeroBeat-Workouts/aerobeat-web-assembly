@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { EventEmitter } from 'node:events';
 import { createHands, HOLD_MS } from '../src/menu/hands.js';
+import { featureProofConfig, installKneeFeatureInput } from '../scripts/feature-proof-scenarios.mjs';
 const source = readFileSync(new URL('../scripts/e2e-integration.mjs', import.meta.url), 'utf8');
 const configSource = source.slice(source.indexOf('function accountCaptureConfig('), source.indexOf('\nconst accountCapture ='));
 const config = vm.runInNewContext(`(${configSource})`);
@@ -771,4 +772,61 @@ test('width smoke native sequence visits four worlds and uses real calibration/P
   assert.match(appSource, /calibrationUi\.recalibrating = true/);
   assert.match(appSource, /!calibrationUi\.recalibrating && compatible \? calibrationProfile\.metrics\(\)/);
   assert.equal(state, 'stopped');
+});
+
+test('feature proof stays opt-in and rejects unsupported/incompatible scenarios before browser work', () => {
+  assert.equal(featureProofConfig(() => undefined, {}), null);
+  const base = { account: { kind: 'admin-on' }, mode: 'vr', daily: '2026-12-09', width: false, returning: false };
+  const flags = value => key => key === 'feature-proof' ? value : undefined;
+  assert.deepEqual(featureProofConfig(flags(true), base), { scenarios: ['knees', 'mixed'], timeoutMs: 600000 });
+  for (const value of ['fake', 'knees,knees', '']) assert.throws(() => featureProofConfig(flags(value), base));
+  for (const bad of [{ account: { kind: 'guest' } }, { mode: 'flat' }, { daily: null }, { width: true }, { returning: true }]) assert.throws(() => featureProofConfig(flags('knees'), { ...base, ...bad }));
+  for (const value of [0, 900001, NaN]) assert.throws(() => featureProofConfig(key => key === 'feature-proof' ? 'knees' : value, base));
+  assert.ok(source.indexOf('const featureProof = featureProofConfig') < source.indexOf('await chromium.connect('));
+  assert.match(source, /if \(featureProof\) \{ await runFeatureProof\(\); return; \}/);
+});
+
+test('serialized knee driver follows bound native trails, reads real judgements/render IDs and cleans its timer', () => {
+  let tick, cleared = false, now = 100;
+  const positions = {}, stills = [];
+  const event = { eventId: 'actual-event-1', type: 'knee_drop_left', hands: ['left', 'right'],
+    phases: { prepareStartMs: 0, holdStartMs: 200, descentStartMs: 800, contactMs: 1400, recoveryEndMs: 2000 },
+    kneeHandSequence: { trails: { left: [{ x: 1, y: 2 }, { x: .7, y: .6 }], right: [{ x: 2, y: 2 }, { x: 1.7, y: .6 }] } } };
+  const calibration = Object.freeze({ cellMetres: .4, hitPlaneDistanceM: .3, facingYawRad: 0, bodyCentreM: { x: 0, z: 0 }, shoulderHeightM: 1.4 });
+  const snap = { session: { state: 'playing', timelinePositionMs: now }, judgements: [], kneeHandSequences: [{ eventId: event.eventId, view: { sequencePhase: 'hold' } }] };
+  const game = { sessionGeneration: 1, activeGameplayConfiguration: { selectedVariant: { variantId: 'native-flow', mode: 'flow', rulesetId: 'flow_colliders_v1', modifierIds: ['knee_drop_upper_body_v1'] }, resolvedEvents: [event] },
+    xrPresentation: { calibration, playCalibrationId: 'native-commit' }, graph: { gameplay: { getSnapshot: () => snap }, content: { getSnapshot: () => ({ packageId: 'actual-package', lineage: { sourceVersionHash: 'actual-source' } }) }, renderer: { lastModel: { objects: [{ kneeHand: 'left', targetId: event.eventId }] } } } };
+  const controllers = Object.fromEntries(['left', 'right'].map(hand => [hand, { quaternion: { set() {} }, position: { set(x,y,z) { positions[hand] = { x,y,z }; } } }]));
+  const window = { __integration: { game, state: { run: { map: { id: 'daily-song' } } }, menu: { app: {} } }, __xrDevice: { controllers }, __featureProofMedia: { still: label => stills.push(label) } };
+  vm.runInNewContext(`(${installKneeFeatureInput.toString()})()`, { window, setInterval(fn, ms) { tick = fn; assert.equal(ms, 20); return 10; }, clearInterval(id) { assert.equal(id,10); cleared = true; } });
+  const step = (time, phase) => { snap.session.timelinePositionMs = time; snap.kneeHandSequences[0].view.sequencePhase = phase; tick(); };
+  step(100, 'hold'); assert.equal(positions.left.x, -.2); assert.equal(positions.left.y, 1.7999999999999998);
+  step(1100, 'descent'); assert.ok(Math.abs(positions.left.x - (-.26)) < 1e-9);
+  snap.judgements = [{ eventId: event.eventId, result: 'hit' }]; step(1450, 'recovery');
+  event.eventId = 'actual-event-2'; game.graph.renderer.lastModel.objects[0].targetId = event.eventId;
+  snap.kneeHandSequences[0].eventId = event.eventId; snap.judgements = [];
+  step(500, 'wait'); step(1100, 'descent'); assert.equal(positions.left.x, -.2, 'intentional miss stays at acquired start');
+  snap.judgements = [{ eventId: event.eventId, result: 'miss' }]; step(1550, 'failed');
+  assert.equal(window.__kneeFeatureInput.complete, true);
+  const result = window.__kneeFeatureInput.stop(); assert.equal(cleared, true);
+  assert.deepEqual(Array.from(result.rows[0].spawned), ['actual-event-1', 'actual-event-2']);
+  assert.equal(result.rows[0].judgements.length, 2); assert.equal(result.errors.length, 0); assert.ok(stills.length > 0);
+  assert.equal(game.xrPresentation.calibration, calibration); assert.equal(snap.session.state, 'playing');
+  const code = installKneeFeatureInput.toString();
+  assert.doesNotMatch(code, /\.advance\(|\.seek\(|requestStart\(|configure\(|setCalibration|setGameSetup|score\s*=/);
+});
+
+test('feature scenario preserves refusal media, checks same-song actual Mixed modes and uses native exit', () => {
+  const code = source.slice(source.indexOf('  const runFeatureProof ='), source.indexOf('  const runTodayDaily ='));
+  assert.match(code, /actual requested API daily, not fallback\/review chart/);
+  assert.match(code, /const admitted = await until/);
+  assert.match(code, /row\.activation/);
+  assert.match(code, /g\.graph\.renderer\.lastModel\?\.presentation/);
+  assert.match(code, /session\?\.mode === mode/);
+  assert.match(code, /b\.key === a\.key/);
+  assert.match(code, /window\.__featureProofMedia\.stop\(\)/);
+  assert.match(code, /finalStillError/);
+  assert.match(code, /await button\('b-button'\)/);
+  assert.match(code, /await select\('pause-exit'\)/);
+  assert.doesNotMatch(code, /endWorkout\(|startRun\(|setGameSetup|setWorkoutModifiers|\.seek\(/);
 });

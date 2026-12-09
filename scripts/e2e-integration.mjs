@@ -64,6 +64,11 @@
 //   --journey=home,vr                                   a subset (default all)
 //   --update-candidates[=state,state] --update-reason="..."   rewrite candidate goldens
 //   --headed   --gpu (Chromium's GPU path instead of SwiftShader)
+// Feature proof (cleared parent browser/admin only): existing workout-entitlements VR
+// + --today-daily=YYYY-MM-DD --feature-proof[=knees,mixed] [--feature-proof-timeout-ms=600000].
+// --round5-play-mode=flow|boxing selects the knee scenario. One unchanged context;
+// .tmp/integration-e2e/public-<stamp>/feature-proof/{matrix.json,*.webm,*.png}.
+// Other feature rows remain pending inventory; early native Exit is not full-daily proof.
 // Output: PASS/FAIL per step, a final ORACLE line; exit 1 on any failure.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -75,6 +80,8 @@ import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-cap
 import { installRound5BootObserver, assessRound5Boot } from './round5-boot-observation.mjs';
 import { witnessedCameraContinue, witnessedBetweenResume, witnessedDisabledOptions } from './round5-checkpoint-witness.mjs';
 import { workoutAccountConfig } from './workout-account-fixture.mjs';
+import { featureProofConfig, installKneeFeatureInput } from './feature-proof-scenarios.mjs';
+import { installFeatureProofMedia } from './feature-proof-media.mjs';
 import { installVrLegibilityObserver, loadPublicVrThresholds, captureVrLegibility } from './vr-legibility-observation.mjs';
 
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -136,6 +143,7 @@ const returningPrelude = flag('returning-prelude') === true;
 if (returningPrelude && (!todayDaily || !['guest', 'admin-on'].includes(workoutAccount?.kind))) throw new Error('--returning-prelude requires the existing cleared guest/admin-on today-daily VR journey');
 const dailyCompletionTimeout = Number(flag('daily-completion-timeout-ms') ?? 3600000);
 if (todayDaily && (!Number.isSafeInteger(dailyCompletionTimeout) || dailyCompletionTimeout < 60000 || dailyCompletionTimeout > 7200000)) throw new Error('Invalid --daily-completion-timeout-ms (60000..7200000)');
+const featureProof = featureProofConfig(flag, { account: workoutAccount, mode: round5Mode, daily: todayDaily, width: widthWorldSmoke, returning: returningPrelude });
 const round5CaptureObservation = flag('round5-capture-observation') === true;
 const updateFlag = flag('update-candidates');
 const updateCandidates = (state) => updateFlag === true || (typeof updateFlag === 'string' && updateFlag.split(',').includes(state));
@@ -2193,6 +2201,136 @@ async function round5FirstVertical(J) {
       root: m.app.root, rig: m.rig, theme: m.theme, game: window.__integration.game }; });
     await snapshot('returning-native-home');
   };
+  // Explicit feature proof only. One existing context, genuine UI and tracked input.
+  // Deliberate early Exit is labelled; this is NOT natural completion evidence.
+  const runFeatureProof = async () => {
+    const mediaDirectory = path.join(outDir, 'feature-proof'); mkdirSync(mediaDirectory, { recursive: true });
+    const matrix = { url, build: await ev(() => window.__integration.build), date: todayDaily,
+      actor: workoutAccount.kind, simulatedVR: true, physicalQuest: false,
+      note: 'Actual installed pixels and native per-event results. No golden approval or natural-completion claim.',
+      rows: ['knees', 'mixed', 'all-modifiers', 'modifier-combo-1', 'modifier-combo-2', 'fixed-difficulties', 'auto-up', 'auto-down', 'use-theme-on', 'use-theme-off']
+        .map(key => ({ key, status: 'pending', reason: featureProof.scenarios.includes(key) ? 'not yet run' : 'not implemented; inventory/next slice', media: [] })) };
+    const save = () => writeFileSync(path.join(mediaDirectory, 'matrix.json'), JSON.stringify(matrix, null, 2));
+    save();
+    const read = () => ev(() => {
+      const x = window.__integration, g = x.game, c = g.graph.content.getSnapshot(), s = g.graph.gameplay.getSnapshot();
+      return { route: x.round5.route, run: x.state.run ? { playlist: x.state.run.playlist.id, map: x.state.run.map.id,
+        position: x.state.run.position, recipe: x.state.run.recipe, preparation: x.state.run.preparation?.status } : null,
+        knees: g.desiredGameSetup.kneeStrikesEnabled, session: s.session, packageId: c.packageId,
+        selectedVariant: g.activeGameplayConfiguration?.selectedVariant ?? c.selectedVariant,
+        clock: g.graph.audio.getClockSnapshot(), error: g.lastError?.message ?? null,
+        transition: g.preparedAuthoredTransitions ? { initial: g.preparedAuthoredTransitions.initial?.selectedVariant,
+          flow: g.preparedAuthoredTransitions.flow?.selectedVariant, boxing: g.preparedAuthoredTransitions.boxing?.selectedVariant,
+          timeline: g.preparedAuthoredTransitions.timeline } : null };
+    });
+    const returnHome = async () => {
+      if (await ev(() => Boolean(window.__integration.state.run))) {
+        await button('b-button'); await target('pause-exit'); await select('pause-exit');
+        if (!await route('results')) throw new Error('Native feature Exit did not reach Results');
+      }
+      if (await route('results', 200)) await select('results-home');
+      else if (await route('preview', 200)) await select('back');
+      if (!await route('home')) throw new Error('Cannot continue feature scenarios without native Home');
+    };
+    await ev(() => window.__integration.contentReady);
+    await Promise.allSettled([...J.dailyPending]);
+    const served = J.dailyNetwork.daily.at(-1);
+    const daily = await ev(() => { const x = window.__integration, p = x.content.playlistOfTheDay; return { id: p.id, source: x.content.sources?.playlistOfTheDay, maps: p.maps.map(m => [m.provider, m.mapId.toLowerCase()]) }; });
+    if (served?.status !== 200 || served.id !== `daily-${todayDaily}` || daily.id !== served.id || daily.source !== 'api-daily'
+      || JSON.stringify(daily.maps) !== JSON.stringify(served.songs.map(m => [m.provider, m.mapId.toLowerCase()]))) throw new Error('Feature proof needs actual requested API daily, not fallback/review chart');
+    matrix.daily = { ...daily, served }; save();
+    for (const scenario of featureProof.scenarios) {
+      const row = matrix.rows.find(r => r.key === scenario); let mediaStarted = false;
+      try {
+        await select('daily'); if (!await route('preview')) throw new Error('Native Daily Preview unavailable');
+        mediaStarted = true; // Also attempt cleanup if initialization partially fails.
+        await page.evaluate(installFeatureProofMedia, { fps: 15, maxDurationMs: featureProof.timeoutMs + 120000, maxStills: 32, videoBitsPerSecond: 1000000 });
+        if (!await until(page, () => { try { window.__featureProofMedia.still('first-actual-frame'); return true; } catch { return false; } }, null, 10000)) throw new Error('No genuine XR frame available for feature video');
+        await ev(label => window.__featureProofMedia.still(label), `${scenario}-preview`);
+        await select(`preview-mode-${scenario === 'mixed' ? 'mixed' : round5PlayMode}`);
+        if (scenario === 'knees') {
+          if (!await ev(() => window.__integration.game.desiredGameSetup.kneeStrikesEnabled)) {
+            for (let n = 0; n < 3; n++) await select('preview-modifiers-down');
+            await select('preview-mod-knees');
+          }
+          if (!await ev(() => window.__integration.game.desiredGameSetup.kneeStrikesEnabled === true)) throw new Error('Native knees modifier did not turn ON');
+          await page.evaluate(installKneeFeatureInput);
+        }
+        row.before = await read();
+        await ev(label => window.__featureProofMedia.still(label), `${scenario}-selected`);
+        const held = await select('preview-workout-cta');
+        row.activation = await ev(p => { const a = window.__round5RayObservation?.attempt; return {
+          channel: 'native IWER ray hold', consumed: a?.id === p.id && a.startedAt === p.attemptStartedAt && a.consumed === true,
+          nativeConsumption: a?.nativeConsumption ?? null, nativeRelease: a?.nativeRelease ?? null }; }, held);
+        const admitted = await until(page, () => Boolean(window.__integration.state.run)
+          || window.__integration.round5.route !== 'preview', null, 5000);
+        const playing = admitted && await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing', null, 180000);
+        if (playing) {
+          const startSeconds = await ev(() => window.__integration.game.graph.audio.getClockSnapshot().positionSeconds);
+          row.audioAdvanced = await until(page, start => { const c = window.__integration.game.graph.audio.getClockSnapshot(); return c.playing && c.positionSeconds > start + .25; }, startSeconds, 15000);
+        }
+        row.started = await read();
+        if (!playing || !row.activation.consumed || !row.audioAdvanced || row.started.session?.state !== 'playing') {
+          await ev(label => window.__featureProofMedia.still(label), `${scenario}-refused`);
+          throw new Error(`Native ${scenario} Workout refused or failed: ${JSON.stringify(row.started)}`);
+        }
+        if (row.started.run?.playlist !== served.id || !row.started.packageId || row.started.clock.playing !== true) throw new Error('Actual daily package/audio not playing');
+        if (scenario === 'knees') {
+          const recipe = row.started.run?.recipe?.musicalVariants;
+          if (recipe?.profile !== 'selected-v1' || recipe.mode !== round5PlayMode || recipe.knees !== true || recipe.lane !== 'off') throw new Error('Native knee proof requires actual requested mode/knees ON/lane Off selected-v1 daily recipe');
+          const completed = await until(page, () => window.__kneeFeatureInput.complete || window.__kneeFeatureInput.errors.length > 0
+            || (!window.__integration.state.run && window.__integration.round5.route === 'results'), null, featureProof.timeoutMs);
+          row.input = await ev(() => window.__kneeFeatureInput.stop());
+          row.after = await read();
+          row.coverage = { fullDaily: !row.after.run && row.after.route === 'results',
+            note: 'Counts cover visited songs and observed time range only. Planned events are separate from submitted-renderer spawn IDs. Successful hit/miss may exit early.' };
+          const drawn = row.input.attempts.filter(a => a.result === a.intent).every(a => row.input.rows.find(r => r.key === a.song)?.spawned.includes(a.eventId));
+          if (!completed || !row.input.complete || row.input.errors.length || !drawn) throw new Error('No genuine rendered knee hit AND latched-then-miss before timeout/natural end; see actual per-song counts and attempts');
+        } else {
+          // Merely admitting Mixed is not enough: observe the actual authored plan and native mode changes.
+          if (row.started.run?.recipe?.musicalVariants?.mode !== 'mixed' || !row.started.transition?.timeline) throw new Error('Mixed silently fell back or lacks its actual authored transition plan');
+          await ev(() => { window.__mixedFeatureModes = []; });
+          row.observedModes = [];
+          const mixed = await until(page, () => {
+            const x = window.__integration, g = x.game, session = g.graph.gameplay.getSnapshot().session;
+            const presentation = g.graph.renderer.lastModel?.presentation;
+            const mode = presentation === 'flow' ? 'flow' : presentation === 'boxing_collider' ? 'boxing' : null;
+            const key = `${g.sessionGeneration}|${g.graph.content.getSnapshot().packageId}|${x.state.run?.map?.id}`;
+            const rows = window.__mixedFeatureModes ??= [];
+            if (mode && session?.mode === mode && (rows.at(-1)?.mode !== mode || rows.at(-1)?.key !== key)) rows.push({ key, mode, songMs: session.timelinePositionMs, rulesetId: session.rulesetId });
+            return rows.some(a => rows.some(b => b.key === a.key && b.mode !== a.mode && b.songMs > a.songMs));
+          }, null, featureProof.timeoutMs);
+          row.observedModes = await ev(() => window.__mixedFeatureModes ?? []); row.after = await read();
+          if (!mixed) throw new Error('Mixed did not genuinely present both Flow and Boxing; no invented transition acceptance');
+        }
+        row.status = 'pass'; delete row.reason;
+      } catch (error) { row.status = 'fail'; row.reason = String(error); row.failure = await read().catch(() => null); }
+      finally {
+        if (scenario === 'knees') {
+          const input = await ev(() => window.__kneeFeatureInput?.stop()).catch(() => null);
+          if (input) row.input = input;
+        }
+        if (mediaStarted) {
+          try {
+            await ev(label => window.__featureProofMedia.still(label), `${scenario}-final`).catch(error => { row.finalStillError = String(error); });
+            const media = await ev(() => window.__featureProofMedia.stop());
+            const { base64, stills, ...metadata } = media; row.video = metadata;
+            if (base64) { const name = `${scenario}.webm`; writeFileSync(path.join(mediaDirectory, name), Buffer.from(base64, 'base64')); row.media.push(name); }
+            for (const [i, still] of (stills ?? []).entries()) {
+              const name = `${scenario}-${i}-${String(still.label).replace(/[^a-z0-9_-]/giu, '-').slice(0, 80)}.png`;
+              writeFileSync(path.join(mediaDirectory, name), Buffer.from(still.png.split(',')[1], 'base64')); row.media.push(name);
+            }
+            if (!base64 || !media.frames || media.errors?.length || !stills?.length) { row.status = 'fail'; row.reason = `${row.reason ?? ''} Actual XR video/stills missing or failed`; }
+          } catch (error) { row.status = 'fail'; row.reason = `${row.reason ?? ''} Media failure: ${String(error)}`; }
+        }
+        save();
+      }
+      try { await returnHome(); } catch (error) { matrix.navigationFailure = String(error); save(); break; }
+    }
+    matrix.network = J.dailyNetwork; save();
+    noErrors(J, 'feature-proof');
+    must(`${J.j} selected feature scenarios have actual video, stills and native assertions`, featureProof.scenarios.every(key => matrix.rows.find(r => r.key === key).status === 'pass'), JSON.stringify(matrix.rows.map(({ key, status, reason }) => ({ key, status, reason }))));
+  };
   const runTodayDaily = async () => {
     const evidence = { expectedDate: todayDaily, actor: workoutAccount.kind, requestedPlayMode: round5PlayMode, returningPrelude: returningEvidence, observations: [], profile: null };
     const readRun = () => ev(() => {
@@ -2580,6 +2718,7 @@ async function round5FirstVertical(J) {
       }
       must(`${J.j} current account finishes native Setup and reaches Home`, await route('home'));
       if (widthWorldSmoke) { await runWidthWorldSmoke(); return; }
+      if (featureProof) { await runFeatureProof(); return; }
       if (todayDaily) {
         if (returningPrelude) await runReturningPrelude();
         await runTodayDaily(); return;
