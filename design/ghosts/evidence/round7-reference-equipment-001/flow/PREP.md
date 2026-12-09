@@ -1,4 +1,54 @@
-# Flow saber007 — December9 pass1 exported; literal art NOT YET
+# Flow saber008 — final approved pass2; SOURCE ONLY
+
+## Diagnosis BEFORE008 code edits (December9)
+
+### Exact observed failure / expected behavior
+Personally opened C005 TOP for all four hands/levels, HIGH-R SIDE, HIGH-L FRONT, LOW-L threeQuarter, LOW-front and HIGH-threeQuarter contexts; reopened literal emitter/front/side originals. All four TOP images show black projected gaps inside the fixed finger/thumb cages. SIDE hides some gaps. Blade is a flat coloured inner strip inside a dark sheath; contexts show tiny subdued rods. Native007 head is a stepped cap and panel tips/waist/ribbon are angular. Expected: a shared visibly close grip, reference-shaped layered/swept hardware and a substantial physical luminous blade, without changing hand/body/seats/frame/scale/overall length.
+
+### Execution path
+HILT_SECTIONS → section_at → hilt_data's cos/sin oval surface → Blender+Y shaft → GLB−Z → real factoryRy−90 and socketRy+90 cancel → factory scale2 → seatsL(.042,.073)/R(−.040,.0735) → actual posed FlowGripHand in C005. Thus HandZ=2*(G−BlenderY), G=.055404309430586905. Native exports and real C005 bytes/body/morph/restore checks passed; this is an art/contact failure, not missing bytes.
+
+Glow path: authored(.015,.6,.85)*strength3 → actual GLB normalized emissiveFactor(.017647,.705882,1)*KHR strength2.55 → PlayCanvas extension sets emissiveIntensity → renderer cloneAssetMaterials clones the whole material → private ghosts-r5.js:336–341 hand-tints ONLY reference-glow from max authored emissive, leaving intensity intact. applyAssetAppearance does not reset emissiveIntensity. Camera requests scene colour for transmission. Glass remains physical transmission.88/IOR1.46/rough.12. No evidence establishes a lost-intensity/import bug.
+
+### Most likely cause / alternatives / why007 failed
+The ellipse fills cardinal width/depth but wastes diagonal cage space. A minimum positive sampled clearance is a nonintersection bound, not a maximum-gap/contact test. Growing the whole ellipse is constrained by different directions/stations in different hands;007's56mm depth and.733mm sampled minimum did not fit cage corners. Perspective/occlusion contributes (SIDE hides the failure), but repeated TOP across all four contradicts a single-camera or single-LOD explanation. A changed pose/socket is less likely given frozen transforms and actual80body/morph/81restore checks; it is not licensed as a fix. Core brightness already survives import; the old four-sided narrow core occupies too little of the unchanged dark transmitting sheath, especially at context scale. Raising emission alone does not add projected area or reference layering.
+
+### Unknowns / minimal reproduction / proposed verification
+Unknown: whether any one shared safe surface can close every projected corner without contact/clipping elsewhere; source sampled walls cannot establish continuous contact. Reproduce: real C005 FlowGripHand, either LOD/hand, TOP; compare SIDE and front-context. Before coding, reuse ONLY the already measured007 four-case numeric radial limits to bound a modest rounded-box exponent at existing stations; no new hand raycast or scorer. Light analytic checks must preserve limiting thumb+.074 and HIGH-R−.052 constraints. Later actual008 must inspect all four TOP/SIDE/front/3q and contexts; only that distinguishes useful corner fill from false source-only contact. No actual008 exists yet.
+
+### Recommended minimal correction / regressions
+Keep axis extrema, local centers, row budget and all protected transforms; replace selected oval sections by restrained superellipse sections with per-station exponents capped by the existing four-case walls. Retain ellipse where safe diagonal growth is unavailable. State exact limiting cases rather than claiming snug fit. Reallocate one redundant panel row to a real swept head layer; widen/round panel ends. Increase actual closed core width and use eight sides, NOT emission/halo/unlit; glass and four materials stay unchanged. Spend remaining triangles on one extra ribbon interval. Test predictedgame<=1500, fixed length/G, positive analytic sampled margin, core inside glass and closed source topology. Native/renders/critics require separate GO.
+
+### Debugging record
+Problem:007 finite clearance did not deliver visual contact/readability/literal identity.
+Observed symptom:all4 TOP black cage gaps; narrow coloured strip/dark sheath; generic stepped head.
+Root cause:leading explanation is cross-section/physical luminous-area and head-shape mismatch, not proved renderer failure.
+Evidence:C005 counterexamples, actual007 GLB material data and inspected import/clone/tint code.
+Failed approaches:uniform ellipse depth/radius growth; wider but still four-sided narrow core; shallow head sweep.
+Corrective action:shared bounded rounded-box profile, real layered sweep, broader eight-sided physical core, rounder panel/ribbon.
+Verification test:light source fixtures now; actual pass2 TOP/SIDE/contexts and fresh literal critics only after separate native GO.
+Related components:own cleanup helper/PREP/native008 package; renderer/body/SDK remain read-only.
+Remaining uncertainty:actual contact, continuous clearance, context readability and literal acceptance.
+
+##008 selected source correction and light checks
+
+The diagnosis above was completed before geometry edits. One focused source correction is now complete; no008 export/render exists.
+
+- Shared rounded-box exponents at the unchanged16 hilt stations: `[2.8,2.8,2.061,2.061,2.05,2.05,2.368,2.8,2.763,2.763,2.763,2.763,2.309,2.309,2.669,2.8]`. Section centers and X/depth extrema remain exactly007. At G, p2.763 adds about10% diagonal fill without growing cardinal width/depth. The thumb interval remains almost elliptical.
+- Exact strongest current shared limit: LOW-R HandZ+.070/121deg, p2.05. Other interval limits: LOW-R+.084/122deg(p2.061), HIGH-R−.004/335deg(p2.763), HIGH-R−.064/75deg(p2.309). A shared safe profile cannot simply be squared to fill the roomier LEFT corners: LOW-R thumb wall prevents that uniform change. No all-four snug/contact claim is made. Existing HIGH-R near-cardinal−.052 and LOW-R+.074 constraints are retained in the reused cached fixture.
+- One redundant.079 panel row removed; existing.075404 row supplies the shoulder. End half-widths.30–.35rad replace.09rad points; sine easing rounds panel shoulders. White back tongue still belongs to the same shell, not an overlay.
+- Real8-row head: white swept shoulder, recessed dark seam, narrow physical cyan tabs, dark upper plate and actual well. Maximum outer radii.0170/.0135asset. Sweep rises to.0038asset, versus007.0020. Lowest broad hardware staysY.1155; no new hand intrusion is licensed.
+- Physical closed8-sided core28triangles, radii.0063→.0015asset fromY.132→.252. Root WORLD diameter25.2mm versus00712.8mm. Emission stays3.0; outer glass/profile/material unchanged.101 axial fixture points place the core inside even the LOW glass octagon inradius. No halo/unlit/SDK/tint/shader edits.
+- Ribbon gains one interval per cubic, LOW7/HIGH13, preserving both base roots/width/thickness/roll. No second ribbon or extra decoration.
+- Predicted LOW1488triangles: hilt716/head188/glass76/core28/collar64/rings216/buttons84/ribbon116. HIGH3080. Four PBR families/zero maps. Light source topology has two faces per geometric edge and finite coordinates; material-region lengths match faces.
+- Reused prior007 numeric walls only:106251 finite comparisons,360directions/120planes/all4cases. Every350um-inset hand-wall point remains outside the chosen INTERPOLATED analytic superellipse (minimum implicit value1.00001247 at LOW-R+.070/121deg). This is NOT008 triangle clearance or contact; no hand mesh/new raycast/Blender was loaded. Native mesh and actual C006 may still reveal residual gaps/clipping. Old007.733mm mesh-minimum was explicitly removed from008 current-result metadata.
+- Source SHA-256: `1189219a40aeaa499670f44f573671e89cdcd7b0b7c939a00ceb28f602338f98`. Frozen008 helper equals owning source. Controller READY records package SHAs and unchanged execution window/guards. Syntax/AST, predicted budget, closed finite source topology, fixed length/G, core containment and exact007→008 namespace-only controller delta PASS.
+
+No SSH/target staging/native/build/render/critic was performed. Parent checkpoint/read plus a separate ONE serializedB GO is required. Pass2 is today's FINAL product pass; this source-ready result grants no additional iteration.
+
+---
+
+# Frozen007 actual result — December9 pass1 exported; literal art NOT YET
 
 The ONE released007 job completed08:55:33.323842ET with full physical return. Actual low1472triangles/47844bytes, high3056/80964; four PBR families/zero maps. All eight actual reopened views were personally opened. Binary glass is closed/Euler2/zero bad adjacency; the unchanged native import/bmesh4/20edge discrepancy is retained. Wider real luminous geometry is visible, but head remains a generic stepped cap and waist/panel transitions angular. Actual app grip contact/black-background readability and literal art remain unaccepted. See cleanup-007/REVIEW.md and native-cleanup-007/result.json. No retry or second pass is authorized by this result.
 

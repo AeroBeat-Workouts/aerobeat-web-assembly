@@ -1,4 +1,4 @@
-"""Flow saber007: low swept emitter shoulder and broad physical luminous blade.
+"""Flow saber008: bounded rounded-box grip, layered swept head and broad luminous core.
 
 Literal front/side/back/3q and emitter/strap details are the design source.
 TRELLIS remains hidden silhouette/proportion reference ONLY, not required mesh.
@@ -38,19 +38,24 @@ HILT_SECTIONS = [
     (GRIP_Y+.095/2,0,.003000,.00920,.01250),
     (.1165,0,0,.00920,.00860),
 ]
+#008 restrained rounded boxes, capped by PRIOR007 all4case numeric walls.
+# Cardinal dimensions/centers unchanged.350um sampled radial inset is NOT contact.
+# LOW-R +.070/121deg limits the thumb zone; do not square every station uniformly.
+HILT_EXPONENTS = [2.8,2.8,2.061,2.061,2.05,2.05,2.368,2.8,
+                  2.763,2.763,2.763,2.763,2.309,2.309,2.669,2.8]
 # Actual saved hand-majority forwardmost HandZ=-.11545023355933237.
 # Lowest broad hardwareY=.1155 =>4.741mm WORLD beyond that selected geometry.
-# One swept outer shoulder, lip and ACTUAL recessed well, not stacked spool bands.
+# Swept underside, wide white shoulder, recessed seam, cyan tabs, dark top/well.
 GUARD_SECTIONS = [
-    (.1155,0,0,.0090,.0083),(.1165,0,0,.0160,.0120),
-    (.1200,0,.0002,.0158,.0118),(.1235,0,.0003,.0147,.0116),
-    (.1255,0,0,.0136,.0114),(.1255,0,0,.0106,.0106),
-    (.1230,0,0,.0089,.0089),
+    (.1155,0,0,.0090,.0083),(.1180,0,0,.0146,.0115),
+    (.1210,0,0,.0170,.0135),(.1240,0,.0003,.0164,.0130),
+    (.1250,0,.0003,.0148,.0124),(.1260,0,0,.0140,.0119),
+    (.1270,0,0,.0106,.0106),(.1230,0,0,.0089,.0089),
 ]
-GUARD_SWEEP = [0,0,.0010,.0017,.0020,.0015,0]
+GUARD_SWEEP = [0,.0016,.0032,.0038,.0038,.0032,.0018,0]
 BLADE_PROFILE = [(.1280,.0078),(.2300,.0052),(.2486,.0034),
                  (.2534,.00145),(LENGTH,.00018)]
-CORE_PROFILE = [(.1320,.0032),(.2520,.0010)]  #closed12tri;4x wider actual emitted surface
+CORE_PROFILE = [(.1320,.0063),(.2520,.0015)]  #closed28tri octagon; more luminous AREA, same emission
 COLLAR_PROFILE = [(.0089,.1231),(.0103,.1300),(.0079,.1300),(.0079,.1231)]
 EMITTER_RING = (.1308,.00845,.00090)
 BASE_RING_RADIUS, BASE_RING_TUBE = .0048,.00055
@@ -62,9 +67,9 @@ STRAP_CURVES = [
 ]
 STRAP_WIDTH, STRAP_THICKNESS = .0090,.00065
 # Ordered circumferential surfaces: rightSIDE, BACK, leftSIDE, FRONT.
-# Lower panels start.0239; front/side end.081, BACK ends.067 under white shield.
+# Lower panels start.0239; front/side end.081, BACK has a white shield above.065.
 MAIN_HALVES = [.60,.86,.60,.88]
-PANEL_EXTRA_HEIGHTS = {.0239,.065,.079}
+PANEL_EXTRA_HEIGHTS = {.0239,.065}  #reuse existing.075404 shoulder row;40tri reallocated to head/core/ribbon
 
 
 def lathe(sections, sides):
@@ -83,49 +88,55 @@ def section_at(y,sections=HILT_SECTIONS):
     for a,b in zip(sections,sections[1:]):
         if a[0]<=y<=b[0]:break
     t=max(0,min(1,(y-a[0])/(b[0]-a[0])))
-    return [a[k]*(1-t)+b[k]*t for k in range(5)]
+    return [a[k]*(1-t)+b[k]*t for k in range(len(a))]
 
 
 def panel_at(quadrant,y):
-    """Explicit directional macro regions; no two-oval or face-center colour rule."""
+    """Broad rounded terminations replace pointed chevrons; same joined surface."""
     end=.081
-    full_end=.079
-    if quadrant==1 and .065<=y<=end:return .86,(.0239,end)  #dark shoulders around WHITE tongue
-    start=.0239;bottom_full=GRIP_Y-.060/2
+    full_end=GRIP_Y+.040/2
+    if quadrant==1 and .065<=y<=end:return .86,(.0239,end)
+    start=.0239;bottom_full=GRIP_Y-.040/2
     if start<=y<=end:
         half=MAIN_HALVES[quadrant]
-        if y<bottom_full:half=.09+(half-.09)*(y-start)/(bottom_full-start)
-        if y>full_end:half=.09+(half-.09)*(end-y)/(end-full_end)
+        if y<bottom_full:
+            t=(y-start)/(bottom_full-start);half=.35+(half-.35)*math.sin(t*math.pi/2)
+        if y>full_end:
+            t=(end-y)/(end-full_end);half=.35+(half-.35)*math.sin(t*math.pi/2)
         return half,(start,end)
     start=GRIP_Y+.060/2
     if quadrant!=1 and start<=y<=HILT_SECTIONS[-1][0]:
         half=.65 if quadrant==3 else .40
         t=max(0,min(1,(y-start)/(GRIP_Y+.080/2-start)))
-        return .09+(half-.09)*t,(start,HILT_SECTIONS[-1][0])
-    return .09,None
+        return .30+(half-.30)*math.sin(t*math.pi/2),(start,HILT_SECTIONS[-1][0])
+    return .35,None
 
 
 def hilt_data(sides):
     """Closed shared surface: long FRONT/SIDE grips, BACK shield, upper control strip.
 
-    A thin cyan boundary is real adjoining topology, not a floating chord overlay.
-    The cardinal vertex in every dark panel retains the measured oval sections.
+    A thin cyan boundary is adjoining topology, not a floating chord overlay.
+    Same axis extrema; bounded superellipse fills diagonal space, not uniform growth.
     """
     heights=sorted({s[0] for s in HILT_SECTIONS}|PANEL_EXTRA_HEIGHTS)
+    exponent_sections=list(zip((s[0] for s in HILT_SECTIONS),HILT_EXPONENTS))
     per=sides//4;dark=per-3;vertices=[]
     for y in heights:
         _,cx,cz,rx,rz=section_at(y)
+        power=2/section_at(y,exponent_sections)[1]
         for quadrant in range(4):
             center=quadrant*math.pi/2;half,band=panel_at(quadrant,y)
             tongue=quadrant==1 and .065<=y<=.081
-            inner=(.09+(.86-.055-.09)*min(1,(y-.065)/(.081-.065))) if tongue else half-.055
+            inner=(.30+(.86-.055-.30)*min(1,(y-.065)/(.081-.065))) if tongue else half-.055
             angles=[center-half]
             angles += [center-inner+inner*k/(dark//2) for k in range(dark//2)]
             angles += [center+inner*k/(dark//2) for k in range(dark//2)]
             angles += [center+inner,center+half]
             for k,angle in enumerate(angles):
                 recess=.00002 if band and 1<k<dark+1 else 0
-                vertices.append((cx+(rx-recess)*math.cos(angle),y,cz+(rz-recess)*math.sin(angle)))
+                c,s=math.cos(angle),math.sin(angle)
+                vertices.append((cx+(rx-recess)*math.copysign(abs(c)**power,c),y,
+                                 cz+(rz-recess)*math.copysign(abs(s)**power,s)))
     faces=[tuple(reversed(range(sides)))];materials=[0]
     for j in range(len(heights)-1):
         for quadrant in range(4):
@@ -146,7 +157,12 @@ def guard_data(sides):
     vertices,faces=lathe(GUARD_SECTIONS,sides)
     vertices=[(x,y+GUARD_SWEEP[i//sides]*math.sin(2*math.pi*(i%sides)/sides),z)
               for i,(x,y,z) in enumerate(vertices)]
-    materials=[0]+[int(j>=5) for j in range(6) for i in range(sides)]+[1]
+    materials=[0]
+    for j in range(len(GUARD_SECTIONS)-1):
+        for i in range(sides):
+            tab=j==4 and abs(math.sin(2*math.pi*(i+.5)/sides))>.70
+            materials.append(2 if tab else 1 if j in (3,5,6) else 0)
+    materials.append(1)
     return vertices,faces,materials
 
 
@@ -248,13 +264,13 @@ def run(source,output):
         objects.append(hilt)
         vertices,faces,regions=guard_data(32 if level=='high' else 12)
         guard=mesh(prefix+' — broad swept guard with recessed emitter well',vertices,faces,shell)
-        guard.data.materials.append(grip)
+        guard.data.materials.append(grip);guard.data.materials.append(glow)
         for poly,region in zip(guard.data.polygons,regions):poly.material_index=region
         objects.append(guard)
         vertices,faces=lathe([(y,0,0,r,r) for y,r in BLADE_PROFILE],24 if level=='high' else 8)
         objects.append(mesh(prefix+' — rounded solid glass blade',vertices,faces,glass))
-        vertices,faces=lathe([(y,0,0,r,r) for y,r in CORE_PROFILE],4)
-        objects.append(mesh(prefix+' — slim closed luminous blade core',vertices,faces,glow))
+        vertices,faces=lathe([(y,0,0,r,r) for y,r in CORE_PROFILE],8)
+        objects.append(mesh(prefix+' — broad closed octagonal luminous blade core',vertices,faces,glow))
         n=24 if level=='high' else 8
         vertices=[(r*math.cos(2*math.pi*i/n),y,r*math.sin(2*math.pi*i/n)) for r,y in COLLAR_PROFILE for i in range(n)]
         faces=[(j*n+i,j*n+(i+1)%n,((j+1)%4)*n+(i+1)%n,((j+1)%4)*n+i) for j in range(4) for i in range(n)]
@@ -271,23 +287,24 @@ def run(source,output):
             objects.append(torus(prefix+' — integrated lower cyan ring '+label,0,BASE_RING_RADIUS,BASE_RING_TUBE,ring_sides,'Z',center))
             vertices,faces=button_data(center,.0041,sign,button_sides)
             objects.append(mesh(prefix+' — inset pommel control '+label,vertices,faces,grip))
-        vertices,faces=strap_data(12 if level=='high' else 6)
+        vertices,faces=strap_data(13 if level=='high' else 7)
         objects.append(mesh(prefix+' — broad thin ribbon with BOTH roots at lower base',vertices,faces,grip))
         levels[level]=objects
         for obj in objects:obj.hide_render=True;obj.hide_set(True)
 
-    report={'method':'procedural007 low swept shoulder, thicker physical glass/core, rolled base ribbon',
-            'productPass':'December9 pass1ofMAX2; source changes not art/contact acceptance',
+    report={'method':'procedural008 bounded rounded-box grip, layered swept head and broad physical octagonal core',
+            'productPass':'December9 FINALpass2ofMAX2; source changes not art/contact acceptance',
             'glowEmissionStrength':3.0,
             'lengthDeltaFrom005':.060,'broadHardwareStartY':.1155,
             'sourceForwardmostHandZ':-.11545023355933237,
             'panelLayout':'FRONT upper circular control/dark descending strip and long grip; BACK white shield over lower dark grip; SIDE long dark panel/cyan edge',
             'gripDimensionsStatus':'source loft from all4 actual FlowGripHand cases/common per-hand seats; actual contact/fit NOT accepted',
             'parentSeatsHandXY':{'left':[.042,.073],'right':[-.040,.0735]},
-            'sectionRadialAllowanceWorld':.00065,
-            'sourceSampledMinimumRadialGapWorld':.0007329651036746612,
-            'sourceSampling':'actual authored hilt triangles/all4cases/360degrees/120axialplanes including2mm steps; NOT full-prop or continuous collision/contact',
-            'sourceAnalyticEllipseMinimumRadialGapWorld':.0004963870760665255,
+            'sourceAnalyticRadialInsetWorld':.00035,
+            'sourceSampledMinimumRadialGapWorld':None,  #008 mesh/contact NOT measured; do not carry007 claim
+            'sourceSampling':'PRIOR007 cached4case numeric walls only; analytic superellipse implicit fixture/360degrees/120planes; NOT008mesh or continuous collision/contact',
+            'sourceLimitingCase':'LOW-R HandZ+.070/121deg; exponent2.05 near thumb, not a promise to fill cage',
+            'hiltSuperellipseExponents':HILT_EXPONENTS,
             'hiltSectionsBlender':HILT_SECTIONS,'guardSectionsBlender':GUARD_SECTIONS,
             'gripBandBlenderY':[.043,.067],
             'integratedPanelBoundary':True,
@@ -295,7 +312,7 @@ def run(source,output):
             'units':'asset units; world=factory scale2 * asset units','factoryScaleUnchanged':2,
             'gripPointBlender':[0,GRIP_Y,0],'gripPointGLB':[0,0,-GRIP_Y],
             'assetAxisBlender':'+Y','assetAxisGLB':'-Z','referenceLength':LENGTH,
-            'gripSizing':'varying oval, not a uniform .027world circle; no .034 diameter fit assumption',
+            'gripSizing':'bounded varying superellipse with unchanged cardinal extrema/centers; no shared snug-fit or .034 diameter assumption',
             'materials':[m.name for m in (shell,grip,glass,glow)],'imageMaps':0,
             'DINOv3Credit':'Built with DINOv3','levels':{}}
     for level,objects in levels.items():
@@ -351,7 +368,7 @@ def run(source,output):
         render_four(scene,output/level)
         for obj in reopened:bpy.data.objects.remove(obj,do_unlink=True)
     report['renderSource']='Reopened actual exported GLBs, not authoring meshes'
-    report['luminousCore']={'profileBlender':CORE_PROFILE,'trianglesPerLevel':12,'material':glow.name}
+    report['luminousCore']={'profileBlender':CORE_PROFILE,'trianglesPerLevel':28,'material':glow.name}
     (output/'asset.json').write_text(json.dumps(report,indent=2)+'\n')
     for obj in levels['low']:obj.hide_render=False;obj.hide_set(False)
     bpy.ops.wm.save_as_mainfile(filepath=str(output/'saber.blend'),compress=True)
