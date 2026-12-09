@@ -1,4 +1,14 @@
-# Flow saber008 — final approved pass2; SOURCE ONLY
+# Flow saber008 — final approved pass2 exported; ART NOT YET
+
+## Actual008 result — December9, 10:34ET
+
+The single native job started10:21:52.172786 and fully returned10:21:59.361598ET, exit0. Original result/live/unit/ports/executed files were copied before image analysis. Parent read all19 result lines and5 unit lines, then independently parsed all13 live samples/50 observed threads: native and Docker64GiB caps, owned swap0, kernel/ALL-thread CPUs0–7, identical ports, no remaining owned process/thread/cgroup/container/GPU. Unit is inactive/dead/MainPID0. Sampled combined owned peak280,854,528bytes; host available-memory drop396,562,432bytes. Claim retained; no retry.
+
+Actual LOW:1,488triangles/49,512bytes/SHA256`28c7c96291b4259cce644843dfdfd596c7f854ddde77cf845cc2f53dbb8227bf`. HIGH:3,080triangles/83,740bytes/SHA256`d340582355c8783ccebf8cd6ce18bc4a73f82af7157ad30dced38f211732e14b`. Both reopen at those counts; four PBR materials/zero maps/noUnlit. Parent independently parsed both actual GLBs. Editable source17,824,354bytes; G, length, seats and factory transforms unchanged.
+
+Author and parent each personally opened all8 actual front/side/back/three-quarter images. The broader physical blade and side-view swept layers read more clearly. Front hardware remains a simplified ring/cap; waist/back-tongue transitions and ribbon remain angular. Literal identity, actual hand contact and black-background readability are NOT accepted. Final product pass2 is exhausted; no third model/native retry is authorized.
+
+Preserve the importer discrepancy, not a fabricated all-clear: source topology is valid and binary glass/core inspection reports closed Euler2/zero bad adjacency, but Blender reimport reports4/20 glass boundary edges and10 core boundary/nonmanifold edges. Original reports are unchanged. No repair or rerun was made. Actual C006 poses/context and fresh literal critics remain next, under separate releases; these native views are not app/Quest evidence.
 
 ## Diagnosis BEFORE008 code edits (December9)
 

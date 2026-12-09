@@ -1,0 +1,150 @@
+{
+  "stage": "005 Dec9 final product pass2: smooth thumb joins and curved palm; frozen004 cuffs; pending native/app",
+  "case_key": "body-low-left",
+  "canonical_frame": "LEFT convention; RIGHT factory mirror ONCE, no premirror",
+  "game": "game-body-low-left.glb",
+  "high": "high-body-low-left.glb",
+  "game_bytes": 54944,
+  "high_bytes": 361368,
+  "game_binary_buffer_bytes": 48000,
+  "high_binary_buffer_bytes": 354384,
+  "matched_cuff_points": 100,
+  "foreign_cuff_points_excluded": 847,
+  "tested_witnesses_per_detail": 2730,
+  "criterion": "ALL2630 immutable bind+posed Hand witnesses plus matched-case cuff sections; foreign cuff sections retained in3577 input, not tested as this case",
+  "retained_raw_source": "/w/reference-glove-inspect-002/raw-views/glove-source.blend",
+  "geometry_route": "authorized organic mitten + fused thumb + cuff",
+  "hand_registration_shift_y": 0,
+  "axes": "glTF +Y distal,+X thumb,+Z dorsal; opening-Y",
+  "grip_point_gltf": [
+    0,
+    0,
+    0
+  ],
+  "raw_sculpt_retained_separately": true,
+  "cavity_source": "/w/reference-glove-cleanup-005/scripts/fist-posed-hand-design-envelope.json",
+  "cavity_margin_asset_units": 0.012,
+  "hollow_cuff_center_ray": true,
+  "input_witness_counts": {
+    "bind": 1315,
+    "corrected_posed_hand": 1315,
+    "forearm_sections": 947,
+    "total": 3577
+  },
+  "fixed_cuff_glb_y": -0.230182812,
+  "units": "asset units, not physically calibrated",
+  "unused_voxel_probe_omitted": true,
+  "reopened_exports": {
+    "high": true,
+    "game": true
+  },
+  "rendered_views": [
+    "high-body-low-left-front.png",
+    "high-body-low-left-side.png",
+    "high-body-low-left-back.png",
+    "high-body-low-left-three-quarter.png",
+    "game-body-low-left-front.png",
+    "game-body-low-left-side.png",
+    "game-body-low-left-back.png",
+    "game-body-low-left-three-quarter.png"
+  ],
+  "surface_retopology": {
+    "reference-glove-clean-high": {
+      "angular_samples": 96,
+      "outer_rows": 65,
+      "inner_rows": 33,
+      "minimum_radial_wall": 0.00821056953975878,
+      "minimum_support_plane_wall": 0.008715790022720243,
+      "cuff_y": -0.230182812,
+      "cuff_center_blender_xy": [
+        -0.060153211704288057,
+        0.0017676891145171694
+      ],
+      "cuff_boundary_tolerance": 1e-06,
+      "mouth_boundary_query_points": 0,
+      "hand_witnesses": 2630,
+      "forearm_witnesses": 100,
+      "input_forearm_witnesses": 947,
+      "case_key": "body-low-left",
+      "tested_witnesses": 2730,
+      "foreign_cuff_points_excluded": 847,
+      "foreign_cuff_exclusion_reason": "Other body/side case sections remain in input, not in this matched cavity criterion",
+      "distal_axial_wall": 0.05500000000000002,
+      "cavity_margin_asset_units": 0.012,
+      "cuff_clearance_asset_units": 0.003,
+      "cuff_wall_asset_units": 0.009,
+      "actual_fist_points_outside_cavity": 0,
+      "outer_method": "organic thumb/palm/rails/white cuff, locally tapered around actual forearm",
+      "nesting": "case-local section supports; shared hand-constrained transition; full hand upper cavity",
+      "raw_profile_used": false,
+      "voxel_used": false,
+      "mesh_boolean_used": false
+    },
+    "reference-glove-game": {
+      "angular_samples": 32,
+      "outer_rows": 25,
+      "inner_rows": 9,
+      "minimum_radial_wall": 0.008629776367875389,
+      "minimum_support_plane_wall": 0.009214430239718158,
+      "cuff_y": -0.230182812,
+      "cuff_center_blender_xy": [
+        -0.060133351863148395,
+        0.0017889832029136285
+      ],
+      "cuff_boundary_tolerance": 1e-06,
+      "mouth_boundary_query_points": 0,
+      "hand_witnesses": 2630,
+      "forearm_witnesses": 100,
+      "input_forearm_witnesses": 947,
+      "case_key": "body-low-left",
+      "tested_witnesses": 2730,
+      "foreign_cuff_points_excluded": 847,
+      "foreign_cuff_exclusion_reason": "Other body/side case sections remain in input, not in this matched cavity criterion",
+      "distal_axial_wall": 0.05500000000000002,
+      "cavity_margin_asset_units": 0.012,
+      "cuff_clearance_asset_units": 0.003,
+      "cuff_wall_asset_units": 0.009,
+      "actual_fist_points_outside_cavity": 0,
+      "outer_method": "organic thumb/palm/rails/white cuff, locally tapered around actual forearm",
+      "nesting": "case-local section supports; shared hand-constrained transition; full hand upper cavity",
+      "raw_profile_used": false,
+      "voxel_used": false,
+      "mesh_boolean_used": false
+    }
+  },
+  "asset_voxel_used": false,
+  "mesh_boolean_used": false,
+  "bind_wall_candidate": true,
+  "acceptance_issues": [],
+  "topology_budget_candidate": true,
+  "game_triangles_including_accents": 2496,
+  "game_shell_nonmanifold_edges": 0,
+  "high_triangles_including_accents": 19136,
+  "actual_export_reopened": true,
+  "image_maps": 0,
+  "material_families": 4,
+  "exported_material_names": [
+    "mat/reference-glass",
+    "mat/reference-glow",
+    "mat/reference-padding",
+    "mat/reference-shell"
+  ],
+  "exported_triangle_count": 2496,
+  "registered_game_bounds_gltf": [
+    [
+      -0.19070695340633392,
+      -0.23018281161785126,
+      -0.20482639968395233
+    ],
+    [
+      0.2534202039241791,
+      0.28120937943458557,
+      0.16300642490386963
+    ]
+  ],
+  "orientation_visually_verified": false,
+  "render_device": "Cycles CPU four threads",
+  "actual_posed_factory_fit_verified": false,
+  "credit": "Built with DINOv3",
+  "retained_raw_blend_bytes": 100996690
+}

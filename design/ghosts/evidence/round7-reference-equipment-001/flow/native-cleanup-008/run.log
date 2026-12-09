@@ -1,0 +1,505 @@
+Running as unit: aerobeat-reference-saber-cleanup-008.service; invocation ID: 2e1d5bef023b4d9db0b58549d9d3491a
+Blender 4.0.2
+PLY import of 'master.ply' took 65.7 ms
+Info: Total files 0 | Changed 0 | Failed 0
+/usr/share/blender/scripts/addons/io_scene_gltf2/io/exp/gltf2_io_image_data.py:25: SyntaxWarning: invalid escape sequence '\.'
+  regex_dot = re.compile("\.")
+/usr/share/blender/scripts/addons/io_scene_gltf2/io/exp/gltf2_io_image_data.py:27: SyntaxWarning: invalid escape sequence '\]'
+  new_name = "".join([char for char in adjusted_name if char not in "!#$&'()*+,/:;<>?@[\]^`{|}~"])
+Fra:1 Mem:54.89M (Peak 54.89M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — one closed hilt with integrated grip boundaries.001
+Fra:1 Mem:54.89M (Peak 54.89M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — broad closed octagonal luminous blade core.001
+Fra:1 Mem:54.89M (Peak 54.89M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — upper circular cyan control in FRONT dark strip.001
+Fra:1 Mem:56.99M (Peak 56.99M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — broad thin ribbon with BOTH roots at lower base.001
+Fra:1 Mem:57.24M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — integrated lower cyan ring front.001
+Fra:1 Mem:57.23M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — inset pommel control back.001
+Fra:1 Mem:57.14M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Initializing
+Fra:1 Mem:56.39M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Waiting for render to start
+Fra:1 Mem:56.39M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Loading render kernels (may take a few minutes the first time)
+Fra:1 Mem:56.39M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Scene
+Fra:1 Mem:56.39M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Shaders
+Fra:1 Mem:56.47M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Procedurals
+Fra:1 Mem:56.47M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Background
+Fra:1 Mem:56.47M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Camera
+Fra:1 Mem:56.47M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes Flags
+Fra:1 Mem:56.47M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects
+Fra:1 Mem:56.47M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Copying Transformations to device
+Fra:1 Mem:56.48M (Peak 57.24M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Objects | Applying Static Transformations
+Fra:1 Mem:56.48M (Peak 57.24M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Particle Systems
+Fra:1 Mem:56.48M (Peak 57.24M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Particle Systems | Copying Particles to device
+Fra:1 Mem:56.48M (Peak 57.24M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Meshes
+Fra:1 Mem:56.52M (Peak 57.24M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Computing attributes
+Fra:1 Mem:56.56M (Peak 57.24M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Copying Attributes to device
+Fra:1 Mem:56.56M (Peak 57.24M) | Time:00:00.00 | Mem:0.04M, Peak:0.04M | Scene, ViewLayer | Updating Scene BVH | Building
+Fra:1 Mem:56.56M (Peak 57.24M) | Time:00:00.00 | Mem:0.04M, Peak:0.04M | Scene, ViewLayer | Updating Scene BVH | Building BVH
+Fra:1 Mem:56.73M (Peak 57.24M) | Time:00:00.00 | Mem:0.04M, Peak:0.04M | Scene, ViewLayer | Updating Scene BVH | Packing BVH triangles and strands
+Fra:1 Mem:56.75M (Peak 57.24M) | Time:00:00.00 | Mem:0.04M, Peak:0.04M | Scene, ViewLayer | Updating Scene BVH | Packing BVH nodes
+Fra:1 Mem:56.74M (Peak 57.24M) | Time:00:00.00 | Mem:0.04M, Peak:0.04M | Scene, ViewLayer | Updating Scene BVH | Copying BVH to device
+Fra:1 Mem:56.74M (Peak 57.24M) | Time:00:00.00 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Mesh | Computing normals
+Fra:1 Mem:56.89M (Peak 57.24M) | Time:00:00.00 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Mesh | Copying Mesh to device
+Fra:1 Mem:56.89M (Peak 57.24M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Objects Flags
+Fra:1 Mem:56.89M (Peak 57.24M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Primitive Offsets
+Fra:1 Mem:56.89M (Peak 57.24M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Images
+Fra:1 Mem:56.89M (Peak 57.24M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Camera Volume
+Fra:1 Mem:56.89M (Peak 57.24M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:56.89M (Peak 57.24M) | Time:00:00.00 | Mem:0.36M, Peak:0.36M | Scene, ViewLayer | Updating Lights
+Fra:1 Mem:56.89M (Peak 57.24M) | Time:00:00.00 | Mem:0.36M, Peak:0.36M | Scene, ViewLayer | Updating Lights | Computing distribution
+Fra:1 Mem:56.89M (Peak 57.24M) | Time:00:00.00 | Mem:0.36M, Peak:0.36M | Scene, ViewLayer | Updating Lights | Computing tree
+Fra:1 Mem:57.03M (Peak 57.24M) | Time:00:00.00 | Mem:0.50M, Peak:0.50M | Scene, ViewLayer | Updating Integrator
+Fra:1 Mem:58.03M (Peak 58.03M) | Time:00:00.00 | Mem:1.50M, Peak:1.50M | Scene, ViewLayer | Updating Film
+Fra:1 Mem:58.03M (Peak 58.03M) | Time:00:00.00 | Mem:1.42M, Peak:1.50M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:58.03M (Peak 58.03M) | Time:00:00.00 | Mem:1.51M, Peak:1.51M | Scene, ViewLayer | Updating Baking
+Fra:1 Mem:58.03M (Peak 58.03M) | Time:00:00.00 | Mem:1.51M, Peak:1.51M | Scene, ViewLayer | Updating Device | Writing constant memory
+Fra:1 Mem:58.03M (Peak 58.03M) | Time:00:00.00 | Mem:1.51M, Peak:1.51M | Scene, ViewLayer | Sample 0/24
+Fra:1 Mem:78.31M (Peak 78.31M) | Time:00:00.03 | Remaining:00:00.68 | Mem:21.76M, Peak:21.76M | Scene, ViewLayer | Sample 1/24
+Fra:1 Mem:87.31M (Peak 105.31M) | Time:00:00.58 | Mem:21.76M, Peak:21.76M | Scene, ViewLayer | Sample 24/24
+Fra:1 Mem:87.31M (Peak 105.31M) | Time:00:00.58 | Mem:21.76M, Peak:21.76M | Scene, ViewLayer | Finished
+Saved: '/w/reference-saber-cleanup-008/asset/high/front.png'
+Time: 00:00.73 (Saving: 00:00.14)
+
+Fra:1 Mem:56.95M (Peak 56.95M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — broad thin ribbon with BOTH roots at lower base.001
+Fra:1 Mem:56.96M (Peak 56.96M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — inset pommel control back.001
+Fra:1 Mem:56.97M (Peak 56.97M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — integrated lower cyan ring back.001
+Fra:1 Mem:56.99M (Peak 56.99M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — one closed hilt with integrated grip boundaries.001
+Fra:1 Mem:57.00M (Peak 57.00M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — broad swept guard with recessed emitter well.001
+Fra:1 Mem:57.06M (Peak 57.06M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — inset pommel control front.001
+Fra:1 Mem:57.08M (Peak 57.08M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — integrated lower cyan ring front.001
+Fra:1 Mem:57.19M (Peak 57.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — rounded solid glass blade.001
+Fra:1 Mem:57.17M (Peak 57.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — broad closed octagonal luminous blade core.001
+Fra:1 Mem:57.18M (Peak 57.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — layered hollow emitter collar.001
+Fra:1 Mem:57.24M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — full emitter cyan ring.001
+Fra:1 Mem:57.14M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Initializing
+Fra:1 Mem:56.39M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Waiting for render to start
+Fra:1 Mem:56.39M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Loading render kernels (may take a few minutes the first time)
+Fra:1 Mem:56.39M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Scene
+Fra:1 Mem:56.39M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Shaders
+Fra:1 Mem:56.47M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Procedurals
+Fra:1 Mem:56.47M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Background
+Fra:1 Mem:56.47M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Camera
+Fra:1 Mem:56.47M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes Flags
+Fra:1 Mem:56.47M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects
+Fra:1 Mem:56.47M (Peak 57.24M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Copying Transformations to device
+Fra:1 Mem:56.48M (Peak 57.24M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Objects | Applying Static Transformations
+Fra:1 Mem:56.48M (Peak 57.24M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Particle Systems
+Fra:1 Mem:56.48M (Peak 57.24M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Particle Systems | Copying Particles to device
+Fra:1 Mem:56.48M (Peak 57.24M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Meshes
+Fra:1 Mem:56.52M (Peak 57.24M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Computing attributes
+Fra:1 Mem:56.56M (Peak 57.24M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Copying Attributes to device
+Fra:1 Mem:56.56M (Peak 57.24M) | Time:00:00.00 | Mem:0.04M, Peak:0.04M | Scene, ViewLayer | Updating Scene BVH | Building
+Fra:1 Mem:56.56M (Peak 57.24M) | Time:00:00.00 | Mem:0.04M, Peak:0.04M | Scene, ViewLayer | Updating Scene BVH | Building BVH
+Fra:1 Mem:56.73M (Peak 57.24M) | Time:00:00.00 | Mem:0.04M, Peak:0.04M | Scene, ViewLayer | Updating Scene BVH | Packing BVH triangles and strands
+Fra:1 Mem:56.75M (Peak 57.24M) | Time:00:00.00 | Mem:0.04M, Peak:0.04M | Scene, ViewLayer | Updating Scene BVH | Packing BVH nodes
+Fra:1 Mem:56.74M (Peak 57.24M) | Time:00:00.00 | Mem:0.04M, Peak:0.04M | Scene, ViewLayer | Updating Scene BVH | Copying BVH to device
+Fra:1 Mem:56.74M (Peak 57.24M) | Time:00:00.00 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Mesh | Computing normals
+Fra:1 Mem:56.89M (Peak 57.24M) | Time:00:00.00 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Mesh | Copying Mesh to device
+Fra:1 Mem:56.89M (Peak 57.24M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Objects Flags
+Fra:1 Mem:56.89M (Peak 57.24M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Primitive Offsets
+Fra:1 Mem:56.89M (Peak 57.24M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Images
+Fra:1 Mem:56.89M (Peak 57.24M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Camera Volume
+Fra:1 Mem:56.89M (Peak 57.24M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:56.89M (Peak 57.24M) | Time:00:00.00 | Mem:0.36M, Peak:0.36M | Scene, ViewLayer | Updating Lights
+Fra:1 Mem:56.89M (Peak 57.24M) | Time:00:00.00 | Mem:0.36M, Peak:0.36M | Scene, ViewLayer | Updating Lights | Computing distribution
+Fra:1 Mem:56.89M (Peak 57.24M) | Time:00:00.00 | Mem:0.36M, Peak:0.36M | Scene, ViewLayer | Updating Lights | Computing tree
+Fra:1 Mem:57.03M (Peak 57.24M) | Time:00:00.00 | Mem:0.50M, Peak:0.50M | Scene, ViewLayer | Updating Integrator
+Fra:1 Mem:58.03M (Peak 58.03M) | Time:00:00.00 | Mem:1.50M, Peak:1.50M | Scene, ViewLayer | Updating Film
+Fra:1 Mem:58.03M (Peak 58.03M) | Time:00:00.00 | Mem:1.42M, Peak:1.50M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:58.03M (Peak 58.03M) | Time:00:00.00 | Mem:1.51M, Peak:1.51M | Scene, ViewLayer | Updating Baking
+Fra:1 Mem:58.03M (Peak 58.03M) | Time:00:00.00 | Mem:1.51M, Peak:1.51M | Scene, ViewLayer | Updating Device | Writing constant memory
+Fra:1 Mem:58.03M (Peak 58.03M) | Time:00:00.00 | Mem:1.51M, Peak:1.51M | Scene, ViewLayer | Sample 0/24
+Fra:1 Mem:78.31M (Peak 78.31M) | Time:00:00.03 | Remaining:00:00.68 | Mem:21.76M, Peak:21.76M | Scene, ViewLayer | Sample 1/24
+Fra:1 Mem:87.31M (Peak 105.31M) | Time:00:00.57 | Mem:21.76M, Peak:21.76M | Scene, ViewLayer | Sample 24/24
+Fra:1 Mem:87.31M (Peak 105.31M) | Time:00:00.57 | Mem:21.76M, Peak:21.76M | Scene, ViewLayer | Finished
+Saved: '/w/reference-saber-cleanup-008/asset/high/side.png'
+Time: 00:00.62 (Saving: 00:00.04)
+
+Fra:1 Mem:56.95M (Peak 56.95M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — broad thin ribbon with BOTH roots at lower base.001
+Fra:1 Mem:56.96M (Peak 56.96M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — inset pommel control back.001
+Fra:1 Mem:56.97M (Peak 56.97M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — integrated lower cyan ring back.001
+Fra:1 Mem:56.99M (Peak 56.99M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — one closed hilt with integrated grip boundaries.001
+Fra:1 Mem:57.01M (Peak 57.01M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — broad swept guard with recessed emitter well.001
+Fra:1 Mem:56.98M (Peak 57.01M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — inset pommel control front.001
+Fra:1 Mem:57.08M (Peak 57.08M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — integrated lower cyan ring front.001
+Fra:1 Mem:57.17M (Peak 57.17M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — rounded solid glass blade.001
+Fra:1 Mem:57.17M (Peak 57.17M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — broad closed octagonal luminous blade core.001
+Fra:1 Mem:57.18M (Peak 57.18M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — layered hollow emitter collar.001
+Fra:1 Mem:57.23M (Peak 57.23M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — full emitter cyan ring.001
+Fra:1 Mem:57.14M (Peak 57.23M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Initializing
+Fra:1 Mem:56.39M (Peak 57.23M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Waiting for render to start
+Fra:1 Mem:56.39M (Peak 57.23M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Loading render kernels (may take a few minutes the first time)
+Fra:1 Mem:56.39M (Peak 57.23M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Scene
+Fra:1 Mem:56.39M (Peak 57.23M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Shaders
+Fra:1 Mem:56.47M (Peak 57.23M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Procedurals
+Fra:1 Mem:56.47M (Peak 57.23M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Background
+Fra:1 Mem:56.47M (Peak 57.23M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Camera
+Fra:1 Mem:56.47M (Peak 57.23M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes Flags
+Fra:1 Mem:56.47M (Peak 57.23M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects
+Fra:1 Mem:56.47M (Peak 57.23M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Copying Transformations to device
+Fra:1 Mem:56.48M (Peak 57.23M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Objects | Applying Static Transformations
+Fra:1 Mem:56.48M (Peak 57.23M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Particle Systems
+Fra:1 Mem:56.48M (Peak 57.23M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Particle Systems | Copying Particles to device
+Fra:1 Mem:56.48M (Peak 57.23M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Meshes
+Fra:1 Mem:56.52M (Peak 57.23M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Computing attributes
+Fra:1 Mem:56.56M (Peak 57.23M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Copying Attributes to device
+Fra:1 Mem:56.56M (Peak 57.23M) | Time:00:00.00 | Mem:0.04M, Peak:0.04M | Scene, ViewLayer | Updating Scene BVH | Building
+Fra:1 Mem:56.56M (Peak 57.23M) | Time:00:00.00 | Mem:0.04M, Peak:0.04M | Scene, ViewLayer | Updating Scene BVH | Building BVH
+Fra:1 Mem:56.73M (Peak 57.23M) | Time:00:00.00 | Mem:0.04M, Peak:0.04M | Scene, ViewLayer | Updating Scene BVH | Packing BVH triangles and strands
+Fra:1 Mem:56.75M (Peak 57.23M) | Time:00:00.00 | Mem:0.04M, Peak:0.04M | Scene, ViewLayer | Updating Scene BVH | Packing BVH nodes
+Fra:1 Mem:56.74M (Peak 57.23M) | Time:00:00.00 | Mem:0.04M, Peak:0.04M | Scene, ViewLayer | Updating Scene BVH | Copying BVH to device
+Fra:1 Mem:56.74M (Peak 57.23M) | Time:00:00.00 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Mesh | Computing normals
+Fra:1 Mem:56.89M (Peak 57.23M) | Time:00:00.00 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Mesh | Copying Mesh to device
+Fra:1 Mem:56.89M (Peak 57.23M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Objects Flags
+Fra:1 Mem:56.89M (Peak 57.23M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Primitive Offsets
+Fra:1 Mem:56.89M (Peak 57.23M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Images
+Fra:1 Mem:56.89M (Peak 57.23M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Camera Volume
+Fra:1 Mem:56.89M (Peak 57.23M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:56.89M (Peak 57.23M) | Time:00:00.00 | Mem:0.36M, Peak:0.36M | Scene, ViewLayer | Updating Lights
+Fra:1 Mem:56.89M (Peak 57.23M) | Time:00:00.00 | Mem:0.36M, Peak:0.36M | Scene, ViewLayer | Updating Lights | Computing distribution
+Fra:1 Mem:56.89M (Peak 57.23M) | Time:00:00.00 | Mem:0.36M, Peak:0.36M | Scene, ViewLayer | Updating Lights | Computing tree
+Fra:1 Mem:57.03M (Peak 57.23M) | Time:00:00.00 | Mem:0.50M, Peak:0.50M | Scene, ViewLayer | Updating Integrator
+Fra:1 Mem:58.03M (Peak 58.03M) | Time:00:00.00 | Mem:1.50M, Peak:1.50M | Scene, ViewLayer | Updating Film
+Fra:1 Mem:58.03M (Peak 58.03M) | Time:00:00.00 | Mem:1.42M, Peak:1.50M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:58.03M (Peak 58.03M) | Time:00:00.00 | Mem:1.51M, Peak:1.51M | Scene, ViewLayer | Updating Baking
+Fra:1 Mem:58.03M (Peak 58.03M) | Time:00:00.00 | Mem:1.51M, Peak:1.51M | Scene, ViewLayer | Updating Device | Writing constant memory
+Fra:1 Mem:58.03M (Peak 58.03M) | Time:00:00.00 | Mem:1.51M, Peak:1.51M | Scene, ViewLayer | Sample 0/24
+Fra:1 Mem:78.31M (Peak 78.31M) | Time:00:00.03 | Remaining:00:00.63 | Mem:21.76M, Peak:21.76M | Scene, ViewLayer | Sample 1/24
+Fra:1 Mem:87.31M (Peak 105.31M) | Time:00:00.55 | Mem:21.76M, Peak:21.76M | Scene, ViewLayer | Sample 24/24
+Fra:1 Mem:87.31M (Peak 105.31M) | Time:00:00.55 | Mem:21.76M, Peak:21.76M | Scene, ViewLayer | Finished
+Saved: '/w/reference-saber-cleanup-008/asset/high/back.png'
+Time: 00:00.60 (Saving: 00:00.04)
+
+Fra:1 Mem:56.95M (Peak 56.95M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — broad thin ribbon with BOTH roots at lower base.001
+Fra:1 Mem:56.95M (Peak 56.95M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — broad swept guard with recessed emitter well.001
+Fra:1 Mem:56.97M (Peak 56.97M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — rounded solid glass blade.001
+Fra:1 Mem:57.15M (Peak 57.15M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — broad closed octagonal luminous blade core.001
+Fra:1 Mem:57.16M (Peak 57.16M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — layered hollow emitter collar.001
+Fra:1 Mem:57.15M (Peak 57.16M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — inset pommel control back.001
+Fra:1 Mem:57.19M (Peak 57.19M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — full emitter cyan ring.001
+Fra:1 Mem:57.25M (Peak 57.25M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — upper circular cyan control in FRONT dark strip.001
+Fra:1 Mem:57.23M (Peak 57.25M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | HIGH — inset pommel control front.001
+Fra:1 Mem:57.14M (Peak 57.25M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Initializing
+Fra:1 Mem:56.39M (Peak 57.25M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Waiting for render to start
+Fra:1 Mem:56.39M (Peak 57.25M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Loading render kernels (may take a few minutes the first time)
+Fra:1 Mem:56.39M (Peak 57.25M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Scene
+Fra:1 Mem:56.39M (Peak 57.25M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Shaders
+Fra:1 Mem:56.47M (Peak 57.25M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Procedurals
+Fra:1 Mem:56.47M (Peak 57.25M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Background
+Fra:1 Mem:56.47M (Peak 57.25M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Camera
+Fra:1 Mem:56.47M (Peak 57.25M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes Flags
+Fra:1 Mem:56.47M (Peak 57.25M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects
+Fra:1 Mem:56.47M (Peak 57.25M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Copying Transformations to device
+Fra:1 Mem:56.48M (Peak 57.25M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Objects | Applying Static Transformations
+Fra:1 Mem:56.48M (Peak 57.25M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Particle Systems
+Fra:1 Mem:56.48M (Peak 57.25M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Particle Systems | Copying Particles to device
+Fra:1 Mem:56.48M (Peak 57.25M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Meshes
+Fra:1 Mem:56.52M (Peak 57.25M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Computing attributes
+Fra:1 Mem:56.56M (Peak 57.25M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Copying Attributes to device
+Fra:1 Mem:56.56M (Peak 57.25M) | Time:00:00.00 | Mem:0.04M, Peak:0.04M | Scene, ViewLayer | Updating Scene BVH | Building
+Fra:1 Mem:56.56M (Peak 57.25M) | Time:00:00.00 | Mem:0.04M, Peak:0.04M | Scene, ViewLayer | Updating Scene BVH | Building BVH
+Fra:1 Mem:56.73M (Peak 57.25M) | Time:00:00.00 | Mem:0.04M, Peak:0.04M | Scene, ViewLayer | Updating Scene BVH | Packing BVH triangles and strands
+Fra:1 Mem:56.75M (Peak 57.25M) | Time:00:00.00 | Mem:0.04M, Peak:0.04M | Scene, ViewLayer | Updating Scene BVH | Packing BVH nodes
+Fra:1 Mem:56.74M (Peak 57.25M) | Time:00:00.00 | Mem:0.04M, Peak:0.04M | Scene, ViewLayer | Updating Scene BVH | Copying BVH to device
+Fra:1 Mem:56.74M (Peak 57.25M) | Time:00:00.00 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Mesh | Computing normals
+Fra:1 Mem:56.89M (Peak 57.25M) | Time:00:00.00 | Mem:0.13M, Peak:0.13M | Scene, ViewLayer | Updating Mesh | Copying Mesh to device
+Fra:1 Mem:56.89M (Peak 57.25M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Objects Flags
+Fra:1 Mem:56.89M (Peak 57.25M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Primitive Offsets
+Fra:1 Mem:56.89M (Peak 57.25M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Images
+Fra:1 Mem:56.89M (Peak 57.25M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Camera Volume
+Fra:1 Mem:56.89M (Peak 57.25M) | Time:00:00.00 | Mem:0.28M, Peak:0.28M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:56.89M (Peak 57.25M) | Time:00:00.00 | Mem:0.36M, Peak:0.36M | Scene, ViewLayer | Updating Lights
+Fra:1 Mem:56.89M (Peak 57.25M) | Time:00:00.00 | Mem:0.36M, Peak:0.36M | Scene, ViewLayer | Updating Lights | Computing distribution
+Fra:1 Mem:56.89M (Peak 57.25M) | Time:00:00.00 | Mem:0.36M, Peak:0.36M | Scene, ViewLayer | Updating Lights | Computing tree
+Fra:1 Mem:57.03M (Peak 57.25M) | Time:00:00.00 | Mem:0.50M, Peak:0.50M | Scene, ViewLayer | Updating Integrator
+Fra:1 Mem:58.03M (Peak 58.03M) | Time:00:00.00 | Mem:1.50M, Peak:1.50M | Scene, ViewLayer | Updating Film
+Fra:1 Mem:58.03M (Peak 58.03M) | Time:00:00.00 | Mem:1.42M, Peak:1.50M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:58.03M (Peak 58.03M) | Time:00:00.00 | Mem:1.51M, Peak:1.51M | Scene, ViewLayer | Updating Baking
+Fra:1 Mem:58.03M (Peak 58.03M) | Time:00:00.00 | Mem:1.51M, Peak:1.51M | Scene, ViewLayer | Updating Device | Writing constant memory
+Fra:1 Mem:58.03M (Peak 58.03M) | Time:00:00.00 | Mem:1.51M, Peak:1.51M | Scene, ViewLayer | Sample 0/24
+Fra:1 Mem:78.31M (Peak 78.31M) | Time:00:00.03 | Remaining:00:00.71 | Mem:21.76M, Peak:21.76M | Scene, ViewLayer | Sample 1/24
+Fra:1 Mem:87.31M (Peak 105.31M) | Time:00:00.60 | Mem:21.76M, Peak:21.76M | Scene, ViewLayer | Sample 24/24
+Fra:1 Mem:87.31M (Peak 105.31M) | Time:00:00.60 | Mem:21.76M, Peak:21.76M | Scene, ViewLayer | Finished
+Saved: '/w/reference-saber-cleanup-008/asset/high/three-quarter.png'
+Time: 00:00.65 (Saving: 00:00.04)
+
+Fra:1 Mem:57.39M (Peak 57.39M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — broad thin ribbon with BOTH roots at lower base.001
+Fra:1 Mem:57.40M (Peak 57.40M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — inset pommel control back.001
+Fra:1 Mem:57.41M (Peak 57.41M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — integrated lower cyan ring back.001
+Fra:1 Mem:57.41M (Peak 57.41M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — one closed hilt with integrated grip boundaries.001
+Fra:1 Mem:57.41M (Peak 57.41M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — broad swept guard with recessed emitter well.001
+Fra:1 Mem:57.48M (Peak 57.48M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — integrated lower cyan ring front.001
+Fra:1 Mem:57.52M (Peak 57.52M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — rounded solid glass blade.001
+Fra:1 Mem:57.53M (Peak 57.53M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — broad closed octagonal luminous blade core.001
+Fra:1 Mem:57.54M (Peak 57.54M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — layered hollow emitter collar.001
+Fra:1 Mem:57.52M (Peak 57.54M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — full emitter cyan ring.001
+Fra:1 Mem:57.52M (Peak 57.54M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Initializing
+Fra:1 Mem:56.82M (Peak 57.54M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Waiting for render to start
+Fra:1 Mem:56.82M (Peak 57.54M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Loading render kernels (may take a few minutes the first time)
+Fra:1 Mem:56.82M (Peak 57.54M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Scene
+Fra:1 Mem:56.82M (Peak 57.54M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Shaders
+Fra:1 Mem:56.91M (Peak 57.54M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Procedurals
+Fra:1 Mem:56.91M (Peak 57.54M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Background
+Fra:1 Mem:56.91M (Peak 57.54M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Camera
+Fra:1 Mem:56.91M (Peak 57.54M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes Flags
+Fra:1 Mem:56.91M (Peak 57.54M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects
+Fra:1 Mem:56.91M (Peak 57.54M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Copying Transformations to device
+Fra:1 Mem:56.91M (Peak 57.54M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Objects | Applying Static Transformations
+Fra:1 Mem:56.91M (Peak 57.54M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Particle Systems
+Fra:1 Mem:56.91M (Peak 57.54M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Particle Systems | Copying Particles to device
+Fra:1 Mem:56.91M (Peak 57.54M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Meshes
+Fra:1 Mem:56.93M (Peak 57.54M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Computing attributes
+Fra:1 Mem:56.95M (Peak 57.54M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Copying Attributes to device
+Fra:1 Mem:56.95M (Peak 57.54M) | Time:00:00.00 | Mem:0.03M, Peak:0.03M | Scene, ViewLayer | Updating Scene BVH | Building
+Fra:1 Mem:56.95M (Peak 57.54M) | Time:00:00.00 | Mem:0.03M, Peak:0.03M | Scene, ViewLayer | Updating Scene BVH | Building BVH
+Fra:1 Mem:57.04M (Peak 57.54M) | Time:00:00.00 | Mem:0.03M, Peak:0.03M | Scene, ViewLayer | Updating Scene BVH | Packing BVH triangles and strands
+Fra:1 Mem:57.04M (Peak 57.54M) | Time:00:00.00 | Mem:0.03M, Peak:0.03M | Scene, ViewLayer | Updating Scene BVH | Packing BVH nodes
+Fra:1 Mem:57.04M (Peak 57.54M) | Time:00:00.00 | Mem:0.03M, Peak:0.03M | Scene, ViewLayer | Updating Scene BVH | Copying BVH to device
+Fra:1 Mem:57.04M (Peak 57.54M) | Time:00:00.00 | Mem:0.07M, Peak:0.07M | Scene, ViewLayer | Updating Mesh | Computing normals
+Fra:1 Mem:57.12M (Peak 57.54M) | Time:00:00.00 | Mem:0.07M, Peak:0.07M | Scene, ViewLayer | Updating Mesh | Copying Mesh to device
+Fra:1 Mem:57.12M (Peak 57.54M) | Time:00:00.00 | Mem:0.15M, Peak:0.15M | Scene, ViewLayer | Updating Objects Flags
+Fra:1 Mem:57.12M (Peak 57.54M) | Time:00:00.00 | Mem:0.15M, Peak:0.15M | Scene, ViewLayer | Updating Primitive Offsets
+Fra:1 Mem:57.12M (Peak 57.54M) | Time:00:00.00 | Mem:0.15M, Peak:0.15M | Scene, ViewLayer | Updating Images
+Fra:1 Mem:57.12M (Peak 57.54M) | Time:00:00.00 | Mem:0.15M, Peak:0.15M | Scene, ViewLayer | Updating Camera Volume
+Fra:1 Mem:57.12M (Peak 57.54M) | Time:00:00.00 | Mem:0.15M, Peak:0.15M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:57.12M (Peak 57.54M) | Time:00:00.00 | Mem:0.23M, Peak:0.23M | Scene, ViewLayer | Updating Lights
+Fra:1 Mem:57.12M (Peak 57.54M) | Time:00:00.00 | Mem:0.23M, Peak:0.23M | Scene, ViewLayer | Updating Lights | Computing distribution
+Fra:1 Mem:57.12M (Peak 57.54M) | Time:00:00.00 | Mem:0.23M, Peak:0.23M | Scene, ViewLayer | Updating Lights | Computing tree
+Fra:1 Mem:57.20M (Peak 57.54M) | Time:00:00.00 | Mem:0.31M, Peak:0.31M | Scene, ViewLayer | Updating Integrator
+Fra:1 Mem:58.20M (Peak 58.20M) | Time:00:00.00 | Mem:1.31M, Peak:1.31M | Scene, ViewLayer | Updating Film
+Fra:1 Mem:58.21M (Peak 58.21M) | Time:00:00.00 | Mem:1.23M, Peak:1.31M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:58.21M (Peak 58.21M) | Time:00:00.00 | Mem:1.32M, Peak:1.32M | Scene, ViewLayer | Updating Baking
+Fra:1 Mem:58.21M (Peak 58.21M) | Time:00:00.00 | Mem:1.32M, Peak:1.32M | Scene, ViewLayer | Updating Device | Writing constant memory
+Fra:1 Mem:58.21M (Peak 58.21M) | Time:00:00.00 | Mem:1.32M, Peak:1.32M | Scene, ViewLayer | Sample 0/24
+Fra:1 Mem:78.48M (Peak 78.48M) | Time:00:00.03 | Remaining:00:00.65 | Mem:21.57M, Peak:21.57M | Scene, ViewLayer | Sample 1/24
+Fra:1 Mem:87.48M (Peak 105.48M) | Time:00:00.55 | Mem:21.57M, Peak:21.57M | Scene, ViewLayer | Sample 24/24
+Fra:1 Mem:87.48M (Peak 105.48M) | Time:00:00.55 | Mem:21.57M, Peak:21.57M | Scene, ViewLayer | Finished
+Saved: '/w/reference-saber-cleanup-008/asset/low/front.png'
+Time: 00:00.60 (Saving: 00:00.04)
+
+Fra:1 Mem:57.42M (Peak 57.42M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — broad thin ribbon with BOTH roots at lower base.001
+Fra:1 Mem:57.43M (Peak 57.43M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — inset pommel control back.001
+Fra:1 Mem:57.43M (Peak 57.43M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — integrated lower cyan ring back.001
+Fra:1 Mem:57.45M (Peak 57.45M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — one closed hilt with integrated grip boundaries.001
+Fra:1 Mem:57.43M (Peak 57.45M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — inset pommel control front.001
+Fra:1 Mem:57.48M (Peak 57.48M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — broad swept guard with recessed emitter well.001
+Fra:1 Mem:57.49M (Peak 57.49M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — integrated lower cyan ring front.001
+Fra:1 Mem:57.53M (Peak 57.53M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — upper circular cyan control in FRONT dark strip.001
+Fra:1 Mem:57.53M (Peak 57.53M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — full emitter cyan ring.001
+Fra:1 Mem:57.54M (Peak 57.54M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — rounded solid glass blade.001
+Fra:1 Mem:57.58M (Peak 57.59M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — broad closed octagonal luminous blade core.001
+Fra:1 Mem:57.53M (Peak 57.59M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — layered hollow emitter collar.001
+Fra:1 Mem:57.52M (Peak 57.59M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Initializing
+Fra:1 Mem:56.82M (Peak 57.59M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Waiting for render to start
+Fra:1 Mem:56.82M (Peak 57.59M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Loading render kernels (may take a few minutes the first time)
+Fra:1 Mem:56.82M (Peak 57.59M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Scene
+Fra:1 Mem:56.82M (Peak 57.59M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Shaders
+Fra:1 Mem:56.91M (Peak 57.59M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Procedurals
+Fra:1 Mem:56.91M (Peak 57.59M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Background
+Fra:1 Mem:56.91M (Peak 57.59M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Camera
+Fra:1 Mem:56.91M (Peak 57.59M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes Flags
+Fra:1 Mem:56.91M (Peak 57.59M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects
+Fra:1 Mem:56.91M (Peak 57.59M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Copying Transformations to device
+Fra:1 Mem:56.91M (Peak 57.59M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Objects | Applying Static Transformations
+Fra:1 Mem:56.91M (Peak 57.59M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Particle Systems
+Fra:1 Mem:56.91M (Peak 57.59M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Particle Systems | Copying Particles to device
+Fra:1 Mem:56.91M (Peak 57.59M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Meshes
+Fra:1 Mem:56.93M (Peak 57.59M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Computing attributes
+Fra:1 Mem:56.95M (Peak 57.59M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Copying Attributes to device
+Fra:1 Mem:56.95M (Peak 57.59M) | Time:00:00.00 | Mem:0.03M, Peak:0.03M | Scene, ViewLayer | Updating Scene BVH | Building
+Fra:1 Mem:56.95M (Peak 57.59M) | Time:00:00.00 | Mem:0.03M, Peak:0.03M | Scene, ViewLayer | Updating Scene BVH | Building BVH
+Fra:1 Mem:57.04M (Peak 57.59M) | Time:00:00.00 | Mem:0.03M, Peak:0.03M | Scene, ViewLayer | Updating Scene BVH | Packing BVH triangles and strands
+Fra:1 Mem:57.04M (Peak 57.59M) | Time:00:00.00 | Mem:0.03M, Peak:0.03M | Scene, ViewLayer | Updating Scene BVH | Packing BVH nodes
+Fra:1 Mem:57.04M (Peak 57.59M) | Time:00:00.00 | Mem:0.03M, Peak:0.03M | Scene, ViewLayer | Updating Scene BVH | Copying BVH to device
+Fra:1 Mem:57.04M (Peak 57.59M) | Time:00:00.00 | Mem:0.07M, Peak:0.07M | Scene, ViewLayer | Updating Mesh | Computing normals
+Fra:1 Mem:57.12M (Peak 57.59M) | Time:00:00.00 | Mem:0.07M, Peak:0.07M | Scene, ViewLayer | Updating Mesh | Copying Mesh to device
+Fra:1 Mem:57.12M (Peak 57.59M) | Time:00:00.00 | Mem:0.15M, Peak:0.15M | Scene, ViewLayer | Updating Objects Flags
+Fra:1 Mem:57.12M (Peak 57.59M) | Time:00:00.00 | Mem:0.15M, Peak:0.15M | Scene, ViewLayer | Updating Primitive Offsets
+Fra:1 Mem:57.12M (Peak 57.59M) | Time:00:00.00 | Mem:0.15M, Peak:0.15M | Scene, ViewLayer | Updating Images
+Fra:1 Mem:57.12M (Peak 57.59M) | Time:00:00.00 | Mem:0.15M, Peak:0.15M | Scene, ViewLayer | Updating Camera Volume
+Fra:1 Mem:57.12M (Peak 57.59M) | Time:00:00.00 | Mem:0.15M, Peak:0.15M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:57.12M (Peak 57.59M) | Time:00:00.00 | Mem:0.23M, Peak:0.23M | Scene, ViewLayer | Updating Lights
+Fra:1 Mem:57.12M (Peak 57.59M) | Time:00:00.00 | Mem:0.23M, Peak:0.23M | Scene, ViewLayer | Updating Lights | Computing distribution
+Fra:1 Mem:57.12M (Peak 57.59M) | Time:00:00.00 | Mem:0.23M, Peak:0.23M | Scene, ViewLayer | Updating Lights | Computing tree
+Fra:1 Mem:57.20M (Peak 57.59M) | Time:00:00.00 | Mem:0.31M, Peak:0.31M | Scene, ViewLayer | Updating Integrator
+Fra:1 Mem:58.20M (Peak 58.20M) | Time:00:00.00 | Mem:1.31M, Peak:1.31M | Scene, ViewLayer | Updating Film
+Fra:1 Mem:58.21M (Peak 58.21M) | Time:00:00.00 | Mem:1.23M, Peak:1.31M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:58.21M (Peak 58.21M) | Time:00:00.00 | Mem:1.32M, Peak:1.32M | Scene, ViewLayer | Updating Baking
+Fra:1 Mem:58.21M (Peak 58.21M) | Time:00:00.00 | Mem:1.32M, Peak:1.32M | Scene, ViewLayer | Updating Device | Writing constant memory
+Fra:1 Mem:58.21M (Peak 58.21M) | Time:00:00.00 | Mem:1.32M, Peak:1.32M | Scene, ViewLayer | Sample 0/24
+Fra:1 Mem:78.48M (Peak 78.48M) | Time:00:00.03 | Remaining:00:00.69 | Mem:21.57M, Peak:21.57M | Scene, ViewLayer | Sample 1/24
+Fra:1 Mem:87.48M (Peak 105.48M) | Time:00:00.54 | Mem:21.57M, Peak:21.57M | Scene, ViewLayer | Sample 24/24
+Fra:1 Mem:87.48M (Peak 105.48M) | Time:00:00.54 | Mem:21.57M, Peak:21.57M | Scene, ViewLayer | Finished
+Saved: '/w/reference-saber-cleanup-008/asset/low/side.png'
+Time: 00:00.58 (Saving: 00:00.04)
+
+Fra:1 Mem:57.42M (Peak 57.42M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — one closed hilt with integrated grip boundaries.001
+Fra:1 Mem:57.42M (Peak 57.42M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — layered hollow emitter collar.001
+Fra:1 Mem:57.51M (Peak 57.51M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — upper circular cyan control in FRONT dark strip.001
+Fra:1 Mem:57.50M (Peak 57.51M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — inset pommel control back.001
+Fra:1 Mem:57.47M (Peak 57.51M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — integrated lower cyan ring back.001
+Fra:1 Mem:57.49M (Peak 57.51M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — inset pommel control front.001
+Fra:1 Mem:57.53M (Peak 57.53M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — integrated lower cyan ring front.001
+Fra:1 Mem:57.52M (Peak 57.53M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Initializing
+Fra:1 Mem:56.82M (Peak 57.53M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Waiting for render to start
+Fra:1 Mem:56.82M (Peak 57.53M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Loading render kernels (may take a few minutes the first time)
+Fra:1 Mem:56.82M (Peak 57.53M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Scene
+Fra:1 Mem:56.82M (Peak 57.53M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Shaders
+Fra:1 Mem:56.91M (Peak 57.53M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Procedurals
+Fra:1 Mem:56.91M (Peak 57.53M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Background
+Fra:1 Mem:56.91M (Peak 57.53M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Camera
+Fra:1 Mem:56.91M (Peak 57.53M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes Flags
+Fra:1 Mem:56.91M (Peak 57.53M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects
+Fra:1 Mem:56.91M (Peak 57.53M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Copying Transformations to device
+Fra:1 Mem:56.91M (Peak 57.53M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Objects | Applying Static Transformations
+Fra:1 Mem:56.91M (Peak 57.53M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Particle Systems
+Fra:1 Mem:56.91M (Peak 57.53M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Particle Systems | Copying Particles to device
+Fra:1 Mem:56.91M (Peak 57.53M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Meshes
+Fra:1 Mem:56.93M (Peak 57.53M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Computing attributes
+Fra:1 Mem:56.95M (Peak 57.53M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Copying Attributes to device
+Fra:1 Mem:56.95M (Peak 57.53M) | Time:00:00.00 | Mem:0.03M, Peak:0.03M | Scene, ViewLayer | Updating Scene BVH | Building
+Fra:1 Mem:56.95M (Peak 57.53M) | Time:00:00.00 | Mem:0.03M, Peak:0.03M | Scene, ViewLayer | Updating Scene BVH | Building BVH
+Fra:1 Mem:57.04M (Peak 57.53M) | Time:00:00.00 | Mem:0.03M, Peak:0.03M | Scene, ViewLayer | Updating Scene BVH | Packing BVH triangles and strands
+Fra:1 Mem:57.04M (Peak 57.53M) | Time:00:00.00 | Mem:0.03M, Peak:0.03M | Scene, ViewLayer | Updating Scene BVH | Packing BVH nodes
+Fra:1 Mem:57.04M (Peak 57.53M) | Time:00:00.00 | Mem:0.03M, Peak:0.03M | Scene, ViewLayer | Updating Scene BVH | Copying BVH to device
+Fra:1 Mem:57.04M (Peak 57.53M) | Time:00:00.00 | Mem:0.07M, Peak:0.07M | Scene, ViewLayer | Updating Mesh | Computing normals
+Fra:1 Mem:57.12M (Peak 57.53M) | Time:00:00.00 | Mem:0.07M, Peak:0.07M | Scene, ViewLayer | Updating Mesh | Copying Mesh to device
+Fra:1 Mem:57.12M (Peak 57.53M) | Time:00:00.00 | Mem:0.15M, Peak:0.15M | Scene, ViewLayer | Updating Objects Flags
+Fra:1 Mem:57.12M (Peak 57.53M) | Time:00:00.00 | Mem:0.15M, Peak:0.15M | Scene, ViewLayer | Updating Primitive Offsets
+Fra:1 Mem:57.12M (Peak 57.53M) | Time:00:00.00 | Mem:0.15M, Peak:0.15M | Scene, ViewLayer | Updating Images
+Fra:1 Mem:57.12M (Peak 57.53M) | Time:00:00.00 | Mem:0.15M, Peak:0.15M | Scene, ViewLayer | Updating Camera Volume
+Fra:1 Mem:57.12M (Peak 57.53M) | Time:00:00.00 | Mem:0.15M, Peak:0.15M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:57.12M (Peak 57.53M) | Time:00:00.00 | Mem:0.23M, Peak:0.23M | Scene, ViewLayer | Updating Lights
+Fra:1 Mem:57.12M (Peak 57.53M) | Time:00:00.00 | Mem:0.23M, Peak:0.23M | Scene, ViewLayer | Updating Lights | Computing distribution
+Fra:1 Mem:57.12M (Peak 57.53M) | Time:00:00.00 | Mem:0.23M, Peak:0.23M | Scene, ViewLayer | Updating Lights | Computing tree
+Fra:1 Mem:57.20M (Peak 57.53M) | Time:00:00.00 | Mem:0.31M, Peak:0.31M | Scene, ViewLayer | Updating Integrator
+Fra:1 Mem:58.20M (Peak 58.20M) | Time:00:00.00 | Mem:1.31M, Peak:1.31M | Scene, ViewLayer | Updating Film
+Fra:1 Mem:58.21M (Peak 58.21M) | Time:00:00.00 | Mem:1.23M, Peak:1.31M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:58.21M (Peak 58.21M) | Time:00:00.00 | Mem:1.32M, Peak:1.32M | Scene, ViewLayer | Updating Baking
+Fra:1 Mem:58.21M (Peak 58.21M) | Time:00:00.00 | Mem:1.32M, Peak:1.32M | Scene, ViewLayer | Updating Device | Writing constant memory
+Fra:1 Mem:58.21M (Peak 58.21M) | Time:00:00.00 | Mem:1.32M, Peak:1.32M | Scene, ViewLayer | Sample 0/24
+Fra:1 Mem:78.48M (Peak 78.48M) | Time:00:00.03 | Remaining:00:00.63 | Mem:21.57M, Peak:21.57M | Scene, ViewLayer | Sample 1/24
+Fra:1 Mem:87.48M (Peak 105.48M) | Time:00:00.52 | Mem:21.57M, Peak:21.57M | Scene, ViewLayer | Sample 24/24
+Fra:1 Mem:87.48M (Peak 105.48M) | Time:00:00.52 | Mem:21.57M, Peak:21.57M | Scene, ViewLayer | Finished
+Saved: '/w/reference-saber-cleanup-008/asset/low/back.png'
+Time: 00:00.57 (Saving: 00:00.04)
+
+Fra:1 Mem:57.41M (Peak 57.41M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — one closed hilt with integrated grip boundaries.001
+Fra:1 Mem:57.42M (Peak 57.42M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — layered hollow emitter collar.001
+Fra:1 Mem:57.46M (Peak 57.46M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — upper circular cyan control in FRONT dark strip.001
+Fra:1 Mem:57.50M (Peak 57.50M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — broad thin ribbon with BOTH roots at lower base.001
+Fra:1 Mem:57.47M (Peak 57.50M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — integrated lower cyan ring front.001
+Fra:1 Mem:57.49M (Peak 57.50M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — inset pommel control front.001
+Fra:1 Mem:57.50M (Peak 57.50M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — integrated lower cyan ring back.001
+Fra:1 Mem:57.50M (Peak 57.50M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | LOW — inset pommel control back.001
+Fra:1 Mem:57.52M (Peak 57.52M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Initializing
+Fra:1 Mem:56.82M (Peak 57.52M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Waiting for render to start
+Fra:1 Mem:56.82M (Peak 57.52M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Loading render kernels (may take a few minutes the first time)
+Fra:1 Mem:56.82M (Peak 57.52M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Scene
+Fra:1 Mem:56.82M (Peak 57.52M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Shaders
+Fra:1 Mem:56.91M (Peak 57.52M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Procedurals
+Fra:1 Mem:56.91M (Peak 57.52M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Background
+Fra:1 Mem:56.91M (Peak 57.52M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Camera
+Fra:1 Mem:56.91M (Peak 57.52M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Meshes Flags
+Fra:1 Mem:56.91M (Peak 57.52M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects
+Fra:1 Mem:56.91M (Peak 57.52M) | Time:00:00.00 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Objects | Copying Transformations to device
+Fra:1 Mem:56.91M (Peak 57.52M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Objects | Applying Static Transformations
+Fra:1 Mem:56.91M (Peak 57.52M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Particle Systems
+Fra:1 Mem:56.91M (Peak 57.52M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Particle Systems | Copying Particles to device
+Fra:1 Mem:56.91M (Peak 57.52M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Meshes
+Fra:1 Mem:56.93M (Peak 57.52M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Computing attributes
+Fra:1 Mem:56.95M (Peak 57.52M) | Time:00:00.00 | Mem:0.01M, Peak:0.01M | Scene, ViewLayer | Updating Mesh | Copying Attributes to device
+Fra:1 Mem:56.95M (Peak 57.52M) | Time:00:00.00 | Mem:0.03M, Peak:0.03M | Scene, ViewLayer | Updating Scene BVH | Building
+Fra:1 Mem:56.95M (Peak 57.52M) | Time:00:00.00 | Mem:0.03M, Peak:0.03M | Scene, ViewLayer | Updating Scene BVH | Building BVH
+Fra:1 Mem:57.04M (Peak 57.52M) | Time:00:00.00 | Mem:0.03M, Peak:0.03M | Scene, ViewLayer | Updating Scene BVH | Packing BVH triangles and strands
+Fra:1 Mem:57.04M (Peak 57.52M) | Time:00:00.00 | Mem:0.03M, Peak:0.03M | Scene, ViewLayer | Updating Scene BVH | Packing BVH nodes
+Fra:1 Mem:57.04M (Peak 57.52M) | Time:00:00.00 | Mem:0.03M, Peak:0.03M | Scene, ViewLayer | Updating Scene BVH | Copying BVH to device
+Fra:1 Mem:57.04M (Peak 57.52M) | Time:00:00.00 | Mem:0.07M, Peak:0.07M | Scene, ViewLayer | Updating Mesh | Computing normals
+Fra:1 Mem:57.12M (Peak 57.52M) | Time:00:00.00 | Mem:0.07M, Peak:0.07M | Scene, ViewLayer | Updating Mesh | Copying Mesh to device
+Fra:1 Mem:57.12M (Peak 57.52M) | Time:00:00.00 | Mem:0.15M, Peak:0.15M | Scene, ViewLayer | Updating Objects Flags
+Fra:1 Mem:57.12M (Peak 57.52M) | Time:00:00.00 | Mem:0.15M, Peak:0.15M | Scene, ViewLayer | Updating Primitive Offsets
+Fra:1 Mem:57.12M (Peak 57.52M) | Time:00:00.00 | Mem:0.15M, Peak:0.15M | Scene, ViewLayer | Updating Images
+Fra:1 Mem:57.12M (Peak 57.52M) | Time:00:00.00 | Mem:0.15M, Peak:0.15M | Scene, ViewLayer | Updating Camera Volume
+Fra:1 Mem:57.12M (Peak 57.52M) | Time:00:00.00 | Mem:0.15M, Peak:0.15M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:57.12M (Peak 57.52M) | Time:00:00.00 | Mem:0.23M, Peak:0.23M | Scene, ViewLayer | Updating Lights
+Fra:1 Mem:57.12M (Peak 57.52M) | Time:00:00.00 | Mem:0.23M, Peak:0.23M | Scene, ViewLayer | Updating Lights | Computing distribution
+Fra:1 Mem:57.12M (Peak 57.52M) | Time:00:00.00 | Mem:0.23M, Peak:0.23M | Scene, ViewLayer | Updating Lights | Computing tree
+Fra:1 Mem:57.20M (Peak 57.52M) | Time:00:00.00 | Mem:0.31M, Peak:0.31M | Scene, ViewLayer | Updating Integrator
+Fra:1 Mem:58.20M (Peak 58.20M) | Time:00:00.00 | Mem:1.31M, Peak:1.31M | Scene, ViewLayer | Updating Film
+Fra:1 Mem:58.21M (Peak 58.21M) | Time:00:00.00 | Mem:1.23M, Peak:1.31M | Scene, ViewLayer | Updating Lookup Tables
+Fra:1 Mem:58.21M (Peak 58.21M) | Time:00:00.00 | Mem:1.32M, Peak:1.32M | Scene, ViewLayer | Updating Baking
+Fra:1 Mem:58.21M (Peak 58.21M) | Time:00:00.00 | Mem:1.32M, Peak:1.32M | Scene, ViewLayer | Updating Device | Writing constant memory
+Fra:1 Mem:58.21M (Peak 58.21M) | Time:00:00.00 | Mem:1.32M, Peak:1.32M | Scene, ViewLayer | Sample 0/24
+Fra:1 Mem:78.48M (Peak 78.48M) | Time:00:00.03 | Remaining:00:00.67 | Mem:21.57M, Peak:21.57M | Scene, ViewLayer | Sample 1/24
+Fra:1 Mem:87.48M (Peak 105.48M) | Time:00:00.57 | Mem:21.57M, Peak:21.57M | Scene, ViewLayer | Sample 24/24
+Fra:1 Mem:87.48M (Peak 105.48M) | Time:00:00.57 | Mem:21.57M, Peak:21.57M | Scene, ViewLayer | Finished
+Saved: '/w/reference-saber-cleanup-008/asset/low/three-quarter.png'
+Time: 00:00.63 (Saving: 00:00.06)
+
+Info: Saved "saber.blend"
+15:21:53 | ERROR: Draco mesh compression is not available because library could not be found at /usr/bin/4.0/python/lib/python3.12/site-packages/libextern_draco.so
+15:21:53 | INFO: Starting glTF 2.0 export
+15:21:53 | INFO: Extracting primitive: HIGH — one closed hilt with integrated grip boundaries
+15:21:53 | INFO: Primitives created: 3
+15:21:53 | INFO: Extracting primitive: HIGH — broad swept guard with recessed emitter well
+15:21:53 | INFO: Primitives created: 3
+15:21:53 | INFO: Extracting primitive: HIGH — rounded solid glass blade
+15:21:53 | INFO: Primitives created: 1
+15:21:53 | INFO: Extracting primitive: HIGH — broad closed octagonal luminous blade core
+15:21:53 | INFO: Primitives created: 1
+15:21:53 | INFO: Extracting primitive: HIGH — layered hollow emitter collar
+15:21:53 | INFO: Primitives created: 1
+15:21:53 | INFO: Extracting primitive: HIGH — full emitter cyan ring
+15:21:53 | INFO: Primitives created: 1
+15:21:53 | INFO: Extracting primitive: HIGH — upper circular cyan control in FRONT dark strip
+15:21:53 | INFO: Primitives created: 1
+15:21:53 | INFO: Extracting primitive: HIGH — integrated lower cyan ring front
+15:21:53 | INFO: Primitives created: 1
+15:21:53 | INFO: Extracting primitive: HIGH — inset pommel control front
+15:21:53 | INFO: Primitives created: 1
+15:21:53 | INFO: Extracting primitive: HIGH — integrated lower cyan ring back
+15:21:53 | INFO: Primitives created: 1
+15:21:53 | INFO: Extracting primitive: HIGH — inset pommel control back
+15:21:53 | INFO: Primitives created: 1
+15:21:53 | INFO: Extracting primitive: HIGH — broad thin ribbon with BOTH roots at lower base
+15:21:53 | INFO: Primitives created: 1
+15:21:53 | INFO: Finished glTF 2.0 export in 0.010209321975708008 s
+
+Data are loaded, start creating Blender stuff
+glTF import finished in 0.01s
+15:21:56 | ERROR: Draco mesh compression is not available because library could not be found at /usr/bin/4.0/python/lib/python3.12/site-packages/libextern_draco.so
+15:21:56 | INFO: Starting glTF 2.0 export
+15:21:56 | INFO: Extracting primitive: LOW — one closed hilt with integrated grip boundaries
+15:21:56 | INFO: Primitives created: 3
+15:21:56 | INFO: Extracting primitive: LOW — broad swept guard with recessed emitter well
+15:21:56 | INFO: Primitives created: 3
+15:21:56 | INFO: Extracting primitive: LOW — rounded solid glass blade
+15:21:56 | INFO: Primitives created: 1
+15:21:56 | INFO: Extracting primitive: LOW — broad closed octagonal luminous blade core
+15:21:56 | INFO: Primitives created: 1
+15:21:56 | INFO: Extracting primitive: LOW — layered hollow emitter collar
+15:21:56 | INFO: Primitives created: 1
+15:21:56 | INFO: Extracting primitive: LOW — full emitter cyan ring
+15:21:56 | INFO: Primitives created: 1
+15:21:56 | INFO: Extracting primitive: LOW — upper circular cyan control in FRONT dark strip
+15:21:56 | INFO: Primitives created: 1
+15:21:56 | INFO: Extracting primitive: LOW — integrated lower cyan ring front
+15:21:56 | INFO: Primitives created: 1
+15:21:56 | INFO: Extracting primitive: LOW — inset pommel control front
+15:21:56 | INFO: Primitives created: 1
+15:21:56 | INFO: Extracting primitive: LOW — integrated lower cyan ring back
+15:21:56 | INFO: Primitives created: 1
+15:21:56 | INFO: Extracting primitive: LOW — inset pommel control back
+15:21:56 | INFO: Primitives created: 1
+15:21:56 | INFO: Extracting primitive: LOW — broad thin ribbon with BOTH roots at lower base
+15:21:56 | INFO: Primitives created: 1
+15:21:56 | INFO: Finished glTF 2.0 export in 0.007895469665527344 s
+
+Data are loaded, start creating Blender stuff
+glTF import finished in 0.01s
+Info: Saved "saber.blend"
+{"method": "procedural008 bounded rounded-box grip, layered swept head and broad physical octagonal core", "productPass": "December9 FINALpass2ofMAX2; source changes not art/contact acceptance", "glowEmissionStrength": 3.0, "lengthDeltaFrom005": 0.06, "broadHardwareStartY": 0.1155, "sourceForwardmostHandZ": -0.11545023355933237, "panelLayout": "FRONT upper circular control/dark descending strip and long grip; BACK white shield over lower dark grip; SIDE long dark panel/cyan edge", "gripDimensionsStatus": "source loft from all4 actual FlowGripHand cases/common per-hand seats; actual contact/fit NOT accepted", "parentSeatsHandXY": {"left": [0.042, 0.073], "right": [-0.04, 0.0735]}, "sourceAnalyticRadialInsetWorld": 0.00035, "sourceSampledMinimumRadialGapWorld": null, "sourceSampling": "PRIOR007 cached4case numeric walls only; analytic superellipse implicit fixture/360degrees/120planes; NOT008mesh or continuous collision/contact", "sourceLimitingCase": "LOW-R HandZ+.070/121deg; exponent2.05 near thumb, not a promise to fill cage", "hiltSuperellipseExponents": [2.8, 2.8, 2.061, 2.061, 2.05, 2.05, 2.368, 2.8, 2.763, 2.763, 2.763, 2.763, 2.309, 2.309, 2.669, 2.8], "hiltSectionsBlender": [[0, 0, 0.0005, 0.0056, 0.0056], [0.002, 0, -0.0001, 0.0074, 0.0075], [0.007904309430586905, 0, -0.001625, 0.0085, 0.0105], [0.015454809430586906, 0, -0.0015, 0.0072, 0.01075], [0.018404309430586907, 0, -0.0015, 0.00687, 0.0105], [0.025404309430586906, 0, -0.00175, 0.00765, 0.0109], [0.03540430943058691, 0, 0.00075, 0.00789, 0.013], [0.0454043094305869, 0, 0.001, 0.00758, 0.013], [0.055404309430586905, 0, 0.0015, 0.00744, 0.014], [0.07212280943058691, 0, 0.001, 0.00782, 0.0135], [0.0754043094305869, 0, 0.001, 0.00791, 0.0135], [0.081, 0, 0.001, 0.00836, 0.01325], [0.08540430943058691, 0, 0.001, 0.00872, 0.013], [0.0954043094305869, 0, 0.001, 0.0095, 0.012], [0.1029043094305869, 0, 0.003, 0.0092, 0.0125], [0.1165, 0, 0, 0.0092, 0.0086]], "guardSectionsBlender": [[0.1155, 0, 0, 0.009, 0.0083], [0.118, 0, 0, 0.0146, 0.0115], [0.121, 0, 0, 0.017, 0.0135], [0.124, 0, 0.0003, 0.0164, 0.013], [0.125, 0, 0.0003, 0.0148, 0.0124], [0.126, 0, 0, 0.014, 0.0119], [0.127, 0, 0, 0.0106, 0.0106], [0.123, 0, 0, 0.0089, 0.0089]], "gripBandBlenderY": [0.043, 0.067], "integratedPanelBoundary": true, "rawRole": "hidden unchanged silhouette reference ONLY", "rawSource": "/w/reference-saber-001/shape-001/master.ply", "units": "asset units; world=factory scale2 * asset units", "factoryScaleUnchanged": 2, "gripPointBlender": [0, 0.055404309430586905, 0], "gripPointGLB": [0, 0, -0.055404309430586905], "assetAxisBlender": "+Y", "assetAxisGLB": "-Z", "referenceLength": 0.2544010857213576, "gripSizing": "bounded varying superellipse with unchanged cardinal extrema/centers; no shared snug-fit or .034 diameter assumption", "materials": ["mat/reference-shell", "mat/reference-grip", "mat/reference-glass", "mat/reference-glow"], "imageMaps": 0, "DINOv3Credit": "Built with DINOv3", "levels": {"high": {"triangles": 3080, "objects": 12, "parts": [{"name": "HIGH \u2014 one closed hilt with integrated grip boundaries", "triangles": 1292, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "HIGH \u2014 broad swept guard with recessed emitter well", "triangles": 508, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "HIGH \u2014 rounded solid glass blade", "triangles": 236, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "HIGH \u2014 broad closed octagonal luminous blade core", "triangles": 28, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "HIGH \u2014 layered hollow emitter collar", "triangles": 192, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "HIGH \u2014 full emitter cyan ring", "triangles": 144, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "HIGH \u2014 upper circular cyan control in FRONT dark strip", "triangles": 60, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "HIGH \u2014 integrated lower cyan ring front", "triangles": 144, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "HIGH \u2014 inset pommel control front", "triangles": 60, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "HIGH \u2014 integrated lower cyan ring back", "triangles": 144, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "HIGH \u2014 inset pommel control back", "triangles": 60, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "HIGH \u2014 broad thin ribbon with BOTH roots at lower base", "triangles": 212, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}], "boundsBlender": [[-0.027662884443998337, 0.0, -0.013500000350177288], [0.017000000923871994, 0.2544010877609253, 0.01549999974668026]], "dimensionsGLB": [0.04466288536787033, 0.029000000096857548, 0.2544010877609253], "gripBandDiametersXZ": [0.015276206657290459, 0.02795999962836504], "gripBandWorldDiametersXZ": [0.030552413314580917, 0.05591999925673008], "reopenedGLBTriangles": 3080, "reopenedPartsPositionWeldTolerance": 1e-08, "reopenedParts": [{"name": "HIGH \u2014 broad closed octagonal luminous blade core.001", "boundaryEdgesAfterPositionWeld": 10, "nonmanifoldEdgesAfterPositionWeld": 10, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "HIGH \u2014 broad swept guard with recessed emitter well.001", "boundaryEdgesAfterPositionWeld": 0, "nonmanifoldEdgesAfterPositionWeld": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "HIGH \u2014 broad thin ribbon with BOTH roots at lower base.001", "boundaryEdgesAfterPositionWeld": 0, "nonmanifoldEdgesAfterPositionWeld": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "HIGH \u2014 full emitter cyan ring.001", "boundaryEdgesAfterPositionWeld": 0, "nonmanifoldEdgesAfterPositionWeld": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "HIGH \u2014 inset pommel control back.001", "boundaryEdgesAfterPositionWeld": 0, "nonmanifoldEdgesAfterPositionWeld": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "HIGH \u2014 inset pommel control front.001", "boundaryEdgesAfterPositionWeld": 0, "nonmanifoldEdgesAfterPositionWeld": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "HIGH \u2014 integrated lower cyan ring back.001", "boundaryEdgesAfterPositionWeld": 0, "nonmanifoldEdgesAfterPositionWeld": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "HIGH \u2014 integrated lower cyan ring front.001", "boundaryEdgesAfterPositionWeld": 0, "nonmanifoldEdgesAfterPositionWeld": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "HIGH \u2014 layered hollow emitter collar.001", "boundaryEdgesAfterPositionWeld": 0, "nonmanifoldEdgesAfterPositionWeld": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "HIGH \u2014 one closed hilt with integrated grip boundaries.001", "boundaryEdgesAfterPositionWeld": 0, "nonmanifoldEdgesAfterPositionWeld": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "HIGH \u2014 rounded solid glass blade.001", "boundaryEdgesAfterPositionWeld": 20, "nonmanifoldEdgesAfterPositionWeld": 20, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "HIGH \u2014 upper circular cyan control in FRONT dark strip.001", "boundaryEdgesAfterPositionWeld": 0, "nonmanifoldEdgesAfterPositionWeld": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}]}, "low": {"triangles": 1488, "objects": 12, "parts": [{"name": "LOW \u2014 one closed hilt with integrated grip boundaries", "triangles": 716, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "LOW \u2014 broad swept guard with recessed emitter well", "triangles": 188, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "LOW \u2014 rounded solid glass blade", "triangles": 76, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "LOW \u2014 broad closed octagonal luminous blade core", "triangles": 28, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "LOW \u2014 layered hollow emitter collar", "triangles": 64, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "LOW \u2014 full emitter cyan ring", "triangles": 72, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "LOW \u2014 upper circular cyan control in FRONT dark strip", "triangles": 28, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "LOW \u2014 integrated lower cyan ring front", "triangles": 72, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "LOW \u2014 inset pommel control front", "triangles": 28, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "LOW \u2014 integrated lower cyan ring back", "triangles": 72, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "LOW \u2014 inset pommel control back", "triangles": 28, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "LOW \u2014 broad thin ribbon with BOTH roots at lower base", "triangles": 116, "boundaryEdges": 0, "nonmanifoldEdges": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}], "boundsBlender": [[-0.02757115103304386, 0.0, -0.013500000350177288], [0.017000000923871994, 0.2544010877609253, 0.01549999974668026]], "dimensionsGLB": [0.044571151956915855, 0.029000000096857548, 0.2544010877609253], "gripBandDiametersXZ": [0.015276206657290459, 0.02795999962836504], "gripBandWorldDiametersXZ": [0.030552413314580917, 0.05591999925673008], "reopenedGLBTriangles": 1488, "reopenedPartsPositionWeldTolerance": 1e-08, "reopenedParts": [{"name": "LOW \u2014 broad closed octagonal luminous blade core.001", "boundaryEdgesAfterPositionWeld": 10, "nonmanifoldEdgesAfterPositionWeld": 10, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "LOW \u2014 broad swept guard with recessed emitter well.001", "boundaryEdgesAfterPositionWeld": 0, "nonmanifoldEdgesAfterPositionWeld": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "LOW \u2014 broad thin ribbon with BOTH roots at lower base.001", "boundaryEdgesAfterPositionWeld": 0, "nonmanifoldEdgesAfterPositionWeld": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "LOW \u2014 full emitter cyan ring.001", "boundaryEdgesAfterPositionWeld": 0, "nonmanifoldEdgesAfterPositionWeld": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "LOW \u2014 inset pommel control back.001", "boundaryEdgesAfterPositionWeld": 0, "nonmanifoldEdgesAfterPositionWeld": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "LOW \u2014 inset pommel control front.001", "boundaryEdgesAfterPositionWeld": 0, "nonmanifoldEdgesAfterPositionWeld": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "LOW \u2014 integrated lower cyan ring back.001", "boundaryEdgesAfterPositionWeld": 0, "nonmanifoldEdgesAfterPositionWeld": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "LOW \u2014 integrated lower cyan ring front.001", "boundaryEdgesAfterPositionWeld": 0, "nonmanifoldEdgesAfterPositionWeld": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "LOW \u2014 layered hollow emitter collar.001", "boundaryEdgesAfterPositionWeld": 0, "nonmanifoldEdgesAfterPositionWeld": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "LOW \u2014 one closed hilt with integrated grip boundaries.001", "boundaryEdgesAfterPositionWeld": 0, "nonmanifoldEdgesAfterPositionWeld": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "LOW \u2014 rounded solid glass blade.001", "boundaryEdgesAfterPositionWeld": 4, "nonmanifoldEdgesAfterPositionWeld": 4, "degenerateFaces": 0, "inconsistentWindingEdges": 0}, {"name": "LOW \u2014 upper circular cyan control in FRONT dark strip.001", "boundaryEdgesAfterPositionWeld": 0, "nonmanifoldEdgesAfterPositionWeld": 0, "degenerateFaces": 0, "inconsistentWindingEdges": 0}]}}, "budgetMet": true, "topologyValid": true, "reviewStatus": "Actual eight views must be opened; no reference/fit acceptance from counts alone", "renderSource": "Reopened actual exported GLBs, not authoring meshes", "luminousCore": {"profileBlender": [[0.132, 0.0063], [0.252, 0.0015]], "trianglesPerLevel": 28, "material": "mat/reference-glow"}}
+
+Blender quit
+Finished with result: success
+Main processes terminated with: code=exited/status=0
+Service runtime: 6.907s
+CPU time consumed: 30ms
+Memory peak: 10.0M
+Memory swap peak: 0B
