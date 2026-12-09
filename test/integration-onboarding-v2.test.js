@@ -36,7 +36,7 @@ function fixture(route, { narrow = false, xr = false, patch = {} } = {}) {
   const menu = { xr: { active: xr }, hands: { targets: [] }, context: { worldAt: (x, y) => vector(x, y) },
     app: { on(_event, fn) { updates.add(fn); }, off(_event, fn) { updates.delete(fn); } },
     addTarget(name, _root, handlers) { const target = { name, ...handlers }; this.hands.targets.push(target); return target; } };
-  const kit = { menu, items, get metrics(){return menuMetrics(menu);},get layout(){return menuLayout(menu,{projection:{pxPerDepth:1}});},add(spec) {
+  const kit = { menu, items, get metrics(){return menuMetrics(menu);},get layout(){return menuLayout(menu);},add(spec) {
     const p = { ...spec, key: spec.name, id: `${spec.name}#${serial++}`, alive: true, show: 1, want: 1, mats: [],
       glassMats: [{ setParameter(name, value) { materialWrites.push([spec.name, name, value]); } }],
       base: vector(spec.x, spec.y), root: { enabled: true, setPosition() {} },inner:{setLocalEulerAngles(){}},
