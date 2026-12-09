@@ -68,3 +68,4 @@ Owner: Task Lead session-81394790-6fbe-47f5-96ee-ccb07274e792. Kit items go to L
 - If the workers are lost in the restart, re-dispatch from their briefs. The source edits survive in the working tree.
 - Shared Calibration + Workout confirmation published (kit de2e5f7d, 06:58; includes Playing/Between): adopt after Pause/Results/Playing/Between. Host keeps tracking, grips, timers, routes, chrome, services and the "Calibrated!" status line.
 - Shared Device Privacy (capture/region; not Account Privacy) + Age Notice published (kit 3cd860f7, 08:41): adopt in a later intake. Lead 92 is still remediating the Home/Search/Preview findings (h1k/9xo/2m3/079/rus/72h/imk).
+- Reactive theme (C4 11:10): a Settings toggle row "Reactive theme", default ON (themes move and glow with the music; C19 builds the signal). Settings is the shared createSettingsScreen: add it as an entry or toggle there, or ask Lead 92 if the Settings model lacks toggles.
