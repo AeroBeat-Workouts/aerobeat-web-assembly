@@ -63,12 +63,13 @@ for i,v in enumerate(r['views']):
      N=unit([sum(bc[j]*norm[k][axis] for j,k in enumerate(ids)) for axis in range(3)])
      world=[sum(bc[j]*w[k][axis] for j,k in enumerate(ids)) for axis in range(3)]
      # Smooth 2D illustration highlights only; immutable source silhouette/mesh stays unchanged.
-     if abs(N[2])<.1:N=unit([world[0],world[1],0])
-     diff=max(dot(N,L),0);spec=max(dot(N,H),0)**40;base=[.29,.77,.80] if mat else [.88,.91,.91]
+     if mat or abs(N[2])<.1:N=unit([world[0],world[1],0])
+     diff=max(dot(N,L),0);spec=max(dot(N,H),0)**40;base=[.50,.90,.92] if mat else [.88,.91,.91]
      if not mat:
       if world[1]<-.02 and (world[0]/.035)**8+((world[2]+.573)/.132)**8<1:base=[.15,.20,.22]
       if -.417<world[2]<-.397:base=[.31,.77,.79]
-     pixels[px,py]=tuple(int(255*min(1,max(0,c*(.76+.23*diff)+.45*spec))) for c in base)+(255,);zbuffer[index]=zz
+     illumination=(.95+.05*diff) if mat else (.76+.23*diff)
+     pixels[px,py]=tuple(int(255*min(1,max(0,c*illumination+.45*spec))) for c in base)+(255,);zbuffer[index]=zz
  # Disclosed 2D strap drawing, same projection as the existing source, not a new mesh.
  radius=.06;z0=-.72;outer=clip_left(rounded(.045,.265,z0,z0+.30,.055),radius);inner=rounded(.075,.235,z0+.03,z0+.27,.025)
  art=Image.new('RGBA',panel.size);ap=ImageDraw.Draw(art);label=v['label']

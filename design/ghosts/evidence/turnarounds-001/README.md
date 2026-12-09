@@ -1,35 +1,38 @@
-# Equipment turnaround sheets — work in progress
+# Equipment concepts — ready for human review
 
-**Not ready for approval.** The first actual FLUX pass missed required views and proportions. Both fresh critics returned NOT YET. No new model or game asset has been made.
+Two dimensioned reference sheets are ready for Derrick's review. **They are not approved models or fit results.** Open [the board](index.html), [Saber](saber-turnaround.png) or [Glove](glove-turnaround.png).
 
-## Dimensions
+## What changed
 
-The shipped Saber is **0.750 asset units** long. Current non-XR Flow and ghost configuration applies **×2**, giving **1.500 world units (WU)**: 0.360 hilt + 1.140 blade including tip. The sheets will state both, not mislabel 0.75 as the configured WU length. WU is not automatically metres; XR has separate calibration. See [dimensions.md](dimensions.md) for measured sources and transforms.
+The three diffusion attempts changed the object between views, so they were rejected. The final sheets use deterministic2D painting over the existing assets' real camera projections. They keep one object across front, side, back, true end-on TOP and a distinct three-quarter. No mesh was created, changed or exported; no paid generation was used.
 
-Measured frozen hand envelope: **0.219337 × 0.233544 × 0.143041 WU**. Proposed Glove outer dimensions: **0.28 width × 0.32 length × 0.19 thickness WU**. Proposed Saber strap clear opening: **0.24 × 0.16 WU**, band 0.03 wide / 0.008 thick. These are reference-design proposals, not accepted posed clearance or grip contact.
+- **Saber:** pearl hilt, graphite grip, aqua collar and bright aqua blade. The first painted version had a dark blade and a dull tip seam; both observed paint defects were corrected. [Initial review](reviews/saber-005.md) and [passing followup](reviews/saber-005-followup.md). The rejected painted image remains in [raw-005](raw-005/saber-turnaround.png).
+- **Glove:** pearl shell, aqua cuff stripe, one dorsal lens and charcoal palm/thumb regions. [Fresh review](reviews/glove-005.md), including nine literal zoom crops, found no required turnaround defect. [Method and limits](glove-005-notes.md).
 
-## Actual pass 001
+Both reviewers found the sheets ready for **human concept review**, not equivalent to the original renders. The original crops supply simplified Frutiger Aero style, not orthographic shape truth. The final drawings are deliberately simpler.
 
-- Source/settings checkpoint: `0194864af350582c1539d71f89fd8290834e00df`, exact pushed branch `ghosts-xke31-ingame-review`.
-- Existing local-cache FLUX.2-klein-4B, image-conditioned with the original front crops as **style only**, BF16, 4 steps, guidance 1, 1536×1024. Full prompts/seeds are in [generation-001.json](generation-001.json). Raw images remain unchanged in [raw-001](raw-001/).
-- Saber: four visible objects, duplicate fronts, no true TOP, no clear back/three-quarter; blade under half the total instead of 76%; strap and blade construction vary. [Fresh review](reviews/saber-001.md).
-- Glove: three views, missing side and TOP; too narrow, changing seams/recesses and matte leather styling. [Fresh review](reviews/glove-001.md).
-- Actual load 114.816s; image generation 5.818s Saber / 5.598s Glove. All observed B processes/threads and scope were absent, GPU empty, MainPID0/unit not found **before** any image inspection. [Physical return](physical-return-001.json). Cgroup memory peak 8,455,254,016 bytes is not a measurement of total GPU memory.
+## Dimensions and scale
 
-## Actual pass 002 — still NOT YET
+| | Actual or proposed dimensions | Sheet scale |
+|---|---|---|
+| Saber | Actual0.750 asset units × current Flow/ghost scale2 =1.500WU; hilt0.360 + blade/tip1.140 | 400pixels/WU; 0.5WU ruler200pixels |
+| Glove | Proposed0.280 width ×0.320 length ×0.190 depthWU | 1500pixels/WU; 0.1WU ruler150pixels |
 
-Source/settings checkpoint `ef04b2eeabf7500b05577ce5096fcb5c779b9f4d`. Five-slot **flat 2D layout sketches** improved view count and Saber proportions; they are not new 3D models. Actual1536×1536 images are unchanged in [raw-002](raw-002/), with settings in [generation-002.json](generation-002.json). Load106.325s; image generation12.766s /12.471s. [Physical return](physical-return-002.json): one observed PID/33 TIDs absent, scope absent, GPU empty, MainPID0/unit not found before parent inspection. Cgroup peak8,456,552,448 bytes, not total GPU memory.
+Scale is constant within each sheet, **not between sheets**. WU means game world units, not automatically metres. See [measured sources](dimensions.md).
 
-Parent rejected this pass without calling more critics: Saber SIDE repeats front controls, TOP becomes a short controller-like fragment and three-quarter still resembles a front. Glove three-quarter invents a different ornate cyan frame; palm and TOP details remain unresolved. All five labels do not make these consistent projections.
+Frozen hand envelope:0.219337 ×0.233544 ×0.143041WU. Proposed Saber strap clear opening:0.24 along hilt ×0.16 outwardWU, band0.03 / thickness0.008WU. The strap is a disclosed2D projection proposal, not a modeled attachment. A larger Glove envelope does not prove usable interior clearance or posed fit.
 
-## Current deterministic finish005
+## Validation and remaining limits
 
-Real-camera guide task.10.4 is complete. Parent corrected only temporary Glove orientation/scaling and camera up; actual source hashes are unchanged. `layout-003/attempt-003/` has all five cameras and full resource return. Saber is400pixels/WU; Glove1500pixels/WU. Neither guide nor proposed envelope proves posed hand clearance.
+Parent opened both actual1536×1536PNGs. Fresh independent critics compared all views with the original style crops and inspected literal joint/tip/strap or cuff/thumb/lens/palm zooms. Focused local artifact checks passed: both script syntaxes, both PNG sizes, six projected scale bounds, both ruler endpoints, unchanged originalGLB hashes and every local board link. This is generated-artifact and visual evidence; **no browser, installed, game, Quest or hand-fit acceptance is claimed**.
 
-Actual FLUX004 also failed despite those guides: Saber TOP became sideways and3q lost finish; Glove BACK duplicated the dorsal badge while3q lost it. [Raw004](raw-004/) and [full return](physical-return-004.json) are preserved. Parent collected exit0/full1PID33TID/scope/GPU/local-driver return before inspection. No additional blind diffusion loop.
+Visible simplifications remain: Saber omits ornate emitter, controls and shaped pommel; Glove retains a faceted outline, planar cuff, angular thumb/recess boundaries and flat palm patch. Both have much less decorative detail and glow than the original renders. These are disclosed choices for Derrick to judge, not reasons to begin modeling without approval.
 
-Finish005 paints deterministic2D concept art over the existing source camera projections. It does not create or export a mesh. Parent's `saber-turnaround.png` is drawn by `scripts/draw-saber-turnaround-005.py`; its strap is explicitly a2D projected design proposal. Glove finish is in progress with a separate owner. Fresh literal critics check final sheets against original style crops, actual dimensions, all five views and close-up joins before the board is marked ready for Derrick review.
+## Preserved attempts and resource return
 
-C4 assigned B claim `14933e47ae114fcb9a5479bca18a7c0a`, GPU/no Spark Center recipe, **CPUs8–15, below64GiB**. Opus uses0–7 and remains untouched. Each actual pass uses a 300s remote user unit, 330s local driver, no swap, kernel/all-thread CPU checks and full return before image analysis or another heavy pass. No downloads, installations, Meshy calls or paid generations.
+- [001 settings](generation-001.json), [raw001](raw-001/), [return001](physical-return-001.json): missing views/proportions.
+- [002 settings](generation-002.json), [raw002](raw-002/), [return002](physical-return-002.json): five slots but inconsistent projections/details.
+- [004 settings](generation-004.json), [raw004](raw-004/), [return004](physical-return-004.json): still inconsistent despite real-camera guides. No further blind diffusion pass.
+- [Actual camera guide003](layout-003/attempt-003/): immutable source geometry with temporary whole-object display transforms. Full physical return was collected before image inspection. All remote compute has returned; no workload remains.
 
-Final deliverable remains two dimensioned PNG sheets and `index.html`, each with front/side/back/TOP orthographic views of one unchanged object, a distinct three-quarter, neutral background and scale bar. **Stop before modeling until Derrick approves.**
+The body, rig, SDK, defaults and source game assets are unchanged. **Next: C4 routes these references to Derrick. Stop before any new modeling, export or paid generation until he approves.**
