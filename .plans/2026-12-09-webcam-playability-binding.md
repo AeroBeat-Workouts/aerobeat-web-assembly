@@ -1,22 +1,56 @@
 # Webcam playability binding: bounded investigation
 
-Status: bounded pass complete; requested general unreachable-target proof remains open.
+Status: existing own-inner-column Boxing policy proven through actual server conversion, live selected served bytes and actual client import/native runtime; browser rendered hit/miss remains open. No generic calibrated clamp exists or was added.
 Owner: ordinary worker 2e87262a-30bf-4dbf-aac4-6dbc847bde7c, reporting to Lead467.
 Parent plan: `.plans/2026-12-08-daily-quest-p0.md`.
 Bead: aerobeat-web-assembly-fz8cg.11.
 Branch: menu-integration.
 
-## Decision and next check
+## Current result — December 9, 14:41 ET
 
-Do not claim that webcam-unreachable cells are generally remapped. The actual functions tested preserve an isolated cross-body Flow target. Existing approved authoring documentation specifies a narrower simultaneous-pair hand correction, not relocation based on the athlete's calibrated reach. No product behavior was changed.
+`AEROBEAT_LIVE_REACH=1 node --test test/webcam-playability-binding.test.js` **5/5 PASS, 11.1s**. This includes normal GET of an already-derived current selected package and its genuine matching song audio, followed by the actual Root importer and native runtime receiving function. It is not grep evidence or a copied implementation. No browser was started and no analysis/pick/model request was submitted.
 
-Next: Parent supplies the exact approved webcam playability rule and a target declared unreachable by its real calibration oracle. Backend2 confirms the current deployed helper/pin. Then test that target through the named server derivation and the genuine installed webcam path. Do not invent reach thresholds, rewrite signed packages, or change VR authored behavior.
+### Concrete actual served-byte and receiving-runtime proof
+
+Existing `751f` selected-v1 `{mode:flow,lane:off,knees:false}` GET returns200. Easy source package hash is `c8cd6a736f1bd126d6e064b8e49447e6d6ffdff5f09462b31d2ce8f53b9df79e`. Actual source-note lineage and served Boxing events assert:
+
+| Source note / canonical top-left cell | Authored event | Served target | Native receiving target / time |
+|---|---|---|---|
+| note-004 / left8 (outer column0) | boxing-hook-left-c13036675a0a | 5 (inner column1) | 5 / 8275.925735ms |
+| note-010 / right7 (outer column3) | boxing-straight-right-040905fc1042 | 2 (inner column2) | 2 / 15386.973035ms |
+| note-011 / left4 (outer column0) | boxing-straight-left-bf166c2669e9 | 1 (inner column1) | 1 / 16053.633719ms |
+
+Audio is genuine BeatSaver751f `song.egg`,13385755B, SHA256 `76721a3df55e553fd4290a0372f16affbc5262a14d4cd2c76d6bea91b6776254`, exactly matching the served audio manifest. Official export attaches that audio and legitimately rebinds package identity to `0f1429da38c8df60ab22515302dda7320b34b6730bb31368cf212a96a72b16fa`; no signed fields/validators were bypassed. The bundle's converterVersion string is `web-content-authoring@0.1.0+src.105a65b55f8c` and alone does not identify all selected-profile processing.
+
+Important limit: unselected ordinary GET returns the older base hook layout (first left hook target2/right target5). Existing selected Flow GET returns current own-side hook layout (first left1/right6). Anonymous explicit selected Boxing GET returns403; this test does not bypass that tier boundary. It imports only the freely served Flow-selected package's ordinary authored charts to inspect receiving behavior, not a paid UI start.
+
+### Actual server function and matching client conversion fixture
+
+B2 authoritative serving/derivation owner is `.paired-014-recordings-service/src/pipeline/convert.js:71–90`, calling executeWorkerConversion before selected-profile baking for initial/reconversion. Actual local `convertGeneratedPackage` passes the six outside-column source notes plus crossed Flow pair in both Easy/Normal. Matching client conversion -> Root import -> native content test passes all three existing Boxing variants with exact first-six targets: straightL1/R2, hookL9/R2, uppercutL5/R2; paired FlowL3/R0 -> L0/R3. No generic clamp is involved. Separate VR authored variant remains unchanged and available.
+
+Local-pin caveat: authoritative service worktree HEADf651c15 resolves its CURRENT node_modules to frozen aqda6 authoring identitybe5a84239b5a/default, not `.paired-014-selected-authoring` identity578837d799e2. No dependency links were changed. B2's relayed deployed APIhP/AA91 identity therefore is not independently established by that local invocation; the live selected HTTP proof above directly observes actual served bytes.
+
+### Approved history recovered
+
+- Closed assembly Bead `aerobeat-web-assembly-m5ix.23`: approved own-side inner-column hooks for webcam AND VR, inward direction-only judging; landed authoringb5da70a/gameplaydc7fe4d/assemblyb1de2ce. Historical webcam5/5 and VR27/27 are prior-tuple claims, not today's browser acceptance.
+- Authoring `.plans/2026-09-30-0.0.89-landpoint.md:95–129` explicitly records Derrick's agreement to drop `reachable` entirely. Own-lane straights remain; no old time/subcell physical filter should be silently restored.
+- Authoring `.plans/2026-10-01-straight-punch-own-lane-fix.md` records straight row0 / own lane and explains its reverted early relocation attempt. Commits048858c and728e692 establish the own-lane correction/plan.
+- Flow exact-simultaneous exterior correctionfb810ca and center correction54db1a1 swap hands, not positions. Isolated cross-body notes remain unchanged.
+- Closed assemblyzffk.9 is MENU comfort-box planning only, explicitly NOT implementation approval. It is unrelated to gameplay remapping.
+
+Thus the recovered approved policy is specific authored geometry, not a general calibration-dependent unreachable-cell oracle. No broader rule was found in this quick closed-Bead/plan/Git pass. No new reach thresholds or product behavior were invented.
+
+Next genuine browser check: Parent's sole scheduled next coherent candidate, ordinary Webcam calibration and existing Neon Eyes selected package. Observe the three exact event IDs/times above at targets5/2/1; record actual render position and native tracked hit plus deliberate miss. Preserve genuine account/tier admission and VR authored behavior. This is the remaining rendered/installed boundary; current Node runtime proof must not be labeled an installed browser hit.
 
 ## Scope and custody
 
 Read README and parent plan; inspected current Git status and claimed the child Bead. Only this plan and `test/webcam-playability-binding.test.js` are owned. App/index, preview, scripts/e2e-integration, feature-proof-scenarios, run-feature-proof, pins, README and parent plan remain other owners' work. No browser, server, deployment, models, configuration, raw/default files or customer data were changed.
 
-## Tasks and actual results
+## Initial checkpoint (before B2 authoritative handoff; supplemented above)
+
+At14:38 both `npm run check:jsdoc` and `npm run check:imports` PASS after other owners finished their files. The earlier foreign JSDoc failure below is historical, not current.
+
+## Initial tasks and results
 
 1. Locate policy and integration boundaries — complete.
 2. Exercise actual conversion and client import/runtime receiving functions — complete within source scope; no general physical reach pass.
