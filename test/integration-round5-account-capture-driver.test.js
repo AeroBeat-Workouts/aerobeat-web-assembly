@@ -272,6 +272,35 @@ test('XR handoff cannot press before real release-clear and exact-target hover',
   }
 });
 
+test('width-only native XR exit accepts the same fresh full ray hold plus actual end, never stale/short/wrong attempts', async () => {
+  for (const failure of [null, 'no-end', 'still-active', 'second-request', 'short', 'wrong-attempt', 'no-hover', 'wrong-route']) {
+    let now = 1000;
+    const h = nativeDriver({ vr: true, key: 'v2-utility-mode', clock: () => now, onWait({ window, part }) {
+      now += failure === 'short' ? 519 : 600;
+      window.__integration.menu.xr.active = failure === 'still-active';
+      window.__integration.round5.route = failure === 'wrong-route' ? 'setup-vr' : 'home';
+      window.__integration.round5.kit.items = []; // Native exit retired the clicked target.
+      window.__xrRec.ends = failure === 'no-end' ? 0 : 1;
+      if (failure === 'second-request') window.__xrRec.calls.push('immersive-vr');
+      const attempt = window.__round5RayObservation.attempt;
+      assert.equal(attempt.consumed, false, 'native exit can retire before eligible consumption retention');
+      if (failure === 'wrong-attempt') attempt.id = `${part.id}-stale`;
+      if (failure === 'no-hover') attempt.timeline = attempt.timeline.filter(e => e.kind !== 'ray-hover');
+    } });
+    h.context.widthWorldSmoke = true;
+    h.window.__xrRec = { calls: ['immersive-vr'], ends: 0 };
+    h.window.__integration.round5.route = 'home';
+    const run = () => h.context.runSelect('v2-utility-mode', false, null, true);
+    if (failure) await assert.rejects(run(), /completed trigger hold v2-utility-mode/, failure);
+    else await run();
+    assert.equal(h.calls.at(-1), 'trigger:0', 'success and failure both release ordinary native trigger');
+  }
+  const h = nativeDriver({ vr: true, key: 'v2-utility-mode' });
+  h.context.widthWorldSmoke = false;
+  await assert.rejects(h.context.runSelect('v2-utility-mode', false, null, true), /width-smoke-only/);
+  assert.ok(!h.calls.includes('trigger:1'));
+});
+
 test('XR target retirement without fresh native consumption cannot complete a trigger hold', async () => {
   for (const outcome of ['absent', 'removing', 'flash', 'locked-tip']) {
     const h = nativeDriver({ vr: true, onWait({ part, window }) {

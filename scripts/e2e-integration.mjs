@@ -1948,7 +1948,8 @@ async function round5FirstVertical(J) {
     await ev((key) => window.__xrDevice.controllers.right.updateButtonValue(key, 0), key); await sleep(300);
     inputs.push({ type: 'iwer-button', key });
   };
-  const select = async (key, allowDisabled = false, beforeInput = null) => {
+  const select = async (key, allowDisabled = false, beforeInput = null, widthExit = false) => {
+    if (widthExit && (!widthWorldSmoke || key !== 'v2-utility-mode' || allowDisabled)) throw new Error('Native XR-exit postcondition is width-smoke-only');
     const p = await target(key, allowDisabled);
     const inVr = await ev(() => Boolean(window.__integration.menu.xr.active));
     if (key === 'enter-vr' && dailyProfile && !inVr) await ev(installDailyMenuShaderObserver)
@@ -1983,14 +1984,27 @@ async function round5FirstVertical(J) {
       }, p.id, 6000));
       if (key === 'opt-difficulty') must(`${J.j} ray hover alone cannot open Premium`, await ev(() => ![...window.__integration.round5.kit.items].some((p) => p.key === 'premium-tip' && !p.removing)));
       beforeInput?.(p);
+      const exitBefore = widthExit ? await ev(() => ({ active: window.__integration.menu.xr.active,
+        requests: window.__xrRec.calls.length, ends: window.__xrRec.ends })) : null;
       await trigger(1);
       try {
         if (allowDisabled) await sleep(900);
-        else must(`${J.j} completed trigger hold ${key}`, await until(page, ({ id, attemptStartedAt }) => {
+        else must(`${J.j} completed trigger hold ${key}`, await until(page, ({ id, attemptStartedAt, exitBefore }) => {
           // Retirement/flash can also come from the real countdown, not this gesture.
           const attempt = window.__round5RayObservation?.attempt;
-          return attempt?.id === id && attempt.startedAt === attemptStartedAt && attempt.input === 'ray' && attempt.consumed === true;
-        }, p, 6000));
+          if (attempt?.id !== id || attempt.startedAt !== attemptStartedAt) return false;
+          if (attempt.input === 'ray' && attempt.consumed === true) return true;
+          if (!exitBefore?.active) return false;
+          // Width-only native Exit destroys its target synchronously before the
+          // hands observer can retain eligible consumption. Still require THIS
+          // fresh hovered/pressed full hold AND the real native session end.
+          const press = attempt.timeline.find(e => e.kind === 'trigger-press' && e.ms >= attemptStartedAt);
+          const hover = attempt.timeline.find(e => e.kind === 'ray-hover' && e.ms >= attemptStartedAt);
+          const x = window.__integration, rec = window.__xrRec;
+          return Boolean(press && hover && hover.ms <= press.ms && performance.now() - press.ms >= 520
+            && x.menu.xr.active === false && x.round5.route === 'home'
+            && rec.calls.length === exitBefore.requests && rec.ends === exitBefore.ends + 1);
+        }, widthExit ? { ...p, exitBefore } : p, 6000));
         await sleep(150);
       } finally { await trigger(0); }
       inputs.push({ type: 'iwer-ray-trigger', key, id: p.id, disabled: p.disabled });
@@ -2051,7 +2065,7 @@ async function round5FirstVertical(J) {
         // Production rejects cross-world theme changes in VR. Exit via the real
         // native control, switch flat, then enter only this world's native session.
         if (await ev(() => window.__integration.menu.xr.active)) {
-          await select('v2-utility-mode');
+          await select('v2-utility-mode', false, null, true);
           must(`${J.j} native width XR exit`, await until(page, () => !window.__integration.menu.xr.active));
         }
         await select('v2-nav-settings'); await select('settings-theme');
