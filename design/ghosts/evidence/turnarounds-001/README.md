@@ -16,9 +16,15 @@ Measured frozen hand envelope: **0.219337 × 0.233544 × 0.143041 WU**. Proposed
 - Glove: three views, missing side and TOP; too narrow, changing seams/recesses and matte leather styling. [Fresh review](reviews/glove-001.md).
 - Actual load 114.816s; image generation 5.818s Saber / 5.598s Glove. All observed B processes/threads and scope were absent, GPU empty, MainPID0/unit not found **before** any image inspection. [Physical return](physical-return-001.json). Cgroup memory peak 8,455,254,016 bytes is not a measurement of total GPU memory.
 
+## Actual pass 002 — still NOT YET
+
+Source/settings checkpoint `ef04b2eeabf7500b05577ce5096fcb5c779b9f4d`. Five-slot **flat 2D layout sketches** improved view count and Saber proportions; they are not new 3D models. Actual1536×1536 images are unchanged in [raw-002](raw-002/), with settings in [generation-002.json](generation-002.json). Load106.325s; image generation12.766s /12.471s. [Physical return](physical-return-002.json): one observed PID/33 TIDs absent, scope absent, GPU empty, MainPID0/unit not found before parent inspection. Cgroup peak8,456,552,448 bytes, not total GPU memory.
+
+Parent rejected this pass without calling more critics: Saber SIDE repeats front controls, TOP becomes a short controller-like fragment and three-quarter still resembles a front. Glove three-quarter invents a different ornate cyan frame; palm and TOP details remain unresolved. All five labels do not make these consistent projections.
+
 ## Next correction
 
-Pass 002 uses five-slot **flat 2D layout sketches**, not new 3D geometry, to make missing end-on views, common scale and long-blade/short-hilt proportions explicit. The original images still supply simplified glossy Frutiger Aero style. Three-quarter sketch slots are placement guides, not a claim of a rendered three-quarter camera. The actual new images must be inspected again; labels alone cannot repair contradictory projections.
+Use **existing prop blockouts only**, as permitted, for real fixed-orthographic front/side/back/TOP plus three-quarter pose guides. Worker0b7b95ce owns Bead.10.4 and `layout-003/`. Whole-object temporary display transforms/cameras are allowed; no vertices, topology, model files or body/rig are changed or exported. No new3Dmodeling. Keep true camera/scale relationships through the next image edit, and use the simpler actual second-pass front for object/style identity so the original render cannot leak a different ornate design into three-quarter. The original remains the Frutiger Aero style source. No image inspection or next heavy pass until the guide workload has physically returned.
 
 C4 assigned B claim `14933e47ae114fcb9a5479bca18a7c0a`, GPU/no Spark Center recipe, **CPUs8–15, below64GiB**. Opus uses0–7 and remains untouched. Each actual pass uses a 300s remote user unit, 330s local driver, no swap, kernel/all-thread CPU checks and full return before image analysis or another heavy pass. No downloads, installations, Meshy calls or paid generations.
 
