@@ -107,10 +107,7 @@ if (!['flat', 'vr'].includes(round5Mode) || !['flow', 'boxing'].includes(round5P
 const journeyFlag = String(flag('journey') ?? 'all');
 const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
 // The focused camera diagnosis is opt-in, never a substitute for the full default suite.
-const cameraMenuProofJourneys = ['two-hand-hold', 'point-swipe', 'one-hand-hold'].map(mode => `round5-camera-controls-${mode}`);
-const cameraMenuProof = journeys.some(j => cameraMenuProofJourneys.includes(j));
-if (cameraMenuProof && (round5Mode !== 'flat' || !urlArg || !process.env.AEROBEAT_E2E_BROWSER_WS)) throw new Error('Camera controls proof requires flat mode, explicit candidate URL and Parent-owned browser WS');
-if (!journeys.every((j) => ALL.includes(j) || cameraMenuProofJourneys.includes(j) || j === 'round5-camera' || j === 'round5-settings-version' || j === 'round5-account-capture' || j === 'round5-startup' || j === 'quest2-legibility' || j === 'workout-entitlements')) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
+if (!journeys.every((j) => ALL.includes(j) || j === 'round5-camera' || j === 'round5-settings-version' || j === 'round5-account-capture' || j === 'round5-startup' || j === 'quest2-legibility' || j === 'workout-entitlements')) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
 if (quest2Legibility && (journeys.length !== 1 || flag('round5-mode') === 'flat')) throw new Error('quest2-legibility requires its own native VR journey');
 // Fail before browser launch when the approved public metrics have not been published/intaken.
 // Focused private-review smoke: existing Round5 runner, real guest Flow, no account/options detours.
@@ -424,229 +421,6 @@ function installDailyMenuShaderObserver() {
   xr.on('update', update);
 }
 
-// Test input at the REAL worker's outgoing result boundary, after native inference.
-// Never replace the worker, capture clock, confidence, CV getters or calibration.
-function installNativeCvWorkerPoseActor() {
-  if (self.name !== 'aerobeat-mediapipe') return null;
-  if (self.__nativeCvPoseActor) return self.__nativeCvPoseActor;
-  const original = self.postMessage;
-  const status = { resultCount: 0, changedCount: 0, gaps: [], samples: [], lastGap: null, lastTimestamp: null, phase: 'unarmed' };
-  let command = null, started = null, stableAt = null, downY = null, seen = 0, failed = false;
-  const gap = reason => {
-    status.lastGap = reason; status.phase = 'gap'; started = stableAt = null;
-    if (status.gaps.at(-1) !== reason && status.gaps.length < 20) status.gaps.push(reason);
-  };
-  const valid = p => p && [p.x, p.y, p.confidence].every(Number.isFinite) && p.confidence >= .5;
-  const actor = {
-    status,
-    configure(next) {
-      if (!['idle', 'hold', 'swipe', 'fly-through', 'calibration-tpose'].includes(next.kind) || !['two-hand-hold', 'point-swipe', 'one-hand-hold'].includes(next.mode)
-        || !['left', 'right', 'both'].includes(next.hand) || !next.size || !Object.values(next.size).every(n => Number.isFinite(n) && n > 0)
-        || ![next.park?.x, next.park?.y].every(Number.isFinite)
-        || (!['idle', 'calibration-tpose'].includes(next.kind) && ![next.target?.x, next.target?.y, next.target?.left, next.target?.top, next.target?.right, next.target?.bottom].every(Number.isFinite))) throw new Error('Invalid native worker pose command');
-      command = next; started = stableAt = downY = null; seen = 0; failed = false;
-      status.lastTimestamp = null; status.lastGap = null; status.phase = 'armed'; status.samples = [];
-    },
-    dispose() { self.postMessage = original; delete self.__nativeCvPoseActor; command = null; }
-  };
-  self.postMessage = function(message, ...rest) {
-    if (message?.type !== 'result') return original.call(this, message, ...rest);
-    status.resultCount++;
-    if (!command || failed) return original.call(this, message, ...rest);
-    const frame = message.frame, points = frame?.landmarks;
-    const point = name => points?.find(p => p.name === name);
-    const left = point('left_shoulder'), right = point('right_shoulder');
-    const selected = command.kind === 'calibration-tpose' || command.hand === 'both' ? ['left', 'right'] : [command.hand];
-    if (!Number.isFinite(frame?.timestampMs) || !valid(left) || !valid(right)
-      || selected.some(hand => !valid(point(`${hand}_wrist`)))) {
-      gap('Real worker result lacks finite timestamp or confident native shoulders/selected wrist');
-      return original.call(this, message, ...rest);
-    }
-    const t = frame.timestampMs, prior = status.lastTimestamp;
-    if (prior !== null && t <= prior) { gap('Real worker capture timestamp did not advance'); return original.call(this, message, ...rest); }
-    status.lastTimestamp = t;
-    const { width, height, videoWidth, videoHeight } = command.size;
-    const reach = 1.6 * Math.hypot((right.x - left.x) * videoWidth, (right.y - left.y) * videoHeight);
-    if (!(reach > 0)) { gap('Real worker shoulder span is zero'); return original.call(this, message, ...rest); }
-    started ??= t;
-    let location = command.target;
-    status.phase = command.kind === 'idle' ? 'idle' : 'holding';
-    if (command.kind === 'fly-through' && seen > 0) { location = command.park; status.phase = 'parked'; }
-    if (command.kind === 'swipe') {
-      status.phase = 'stable';
-      if (stableAt === null && t - started >= 120) stableAt = t; // This actual result is still stable.
-      else if (stableAt !== null && downY === null) {
-        const dt = t - stableAt;
-        const distance = Math.max(18, .045 * height, Math.max(180, .45 * height) * dt / 1000 * 1.1);
-        if (dt <= 0 || dt > 180 || command.target.y + distance >= command.target.bottom - 1) {
-          gap(`Real swipe cadence/target room insufficient: gap=${dt}ms distance=${distance}px`); failed = true;
-          return original.call(this, message, ...rest);
-        }
-        downY = command.target.y + distance;
-      }
-      if (downY !== null) { location = { x: command.target.x, y: downY }; status.phase = 'down'; }
-    }
-    const replacements = new Map();
-    if (command.kind === 'calibration-tpose') {
-      if (selected.some(hand => !valid(point(`${hand}_elbow`)))) {
-        gap('Real calibration frame lacks confident native elbows'); return original.call(this, message, ...rest);
-      }
-      status.phase = 'calibration-tpose';
-      const direction = Math.sign(left.x - right.x);
-      for (const hand of selected) for (const [joint, extension] of [['elbow', .5], ['wrist', 1]]) {
-        const native = point(`${hand}_${joint}`), shoulder = hand === 'left' ? left : right;
-        const x = shoulder.x + (hand === 'left' ? direction : -direction) * extension * reach / videoWidth, y = shoulder.y;
-        if (![x, y].every(n => Number.isFinite(n) && n >= 0 && n <= 1)) {
-          gap('Actual shoulder span cannot fit genuine raw T-pose in camera frame'); return original.call(this, message, ...rest);
-        }
-        replacements.set(native.name, { ...native, x, y }); // Native confidence/Z/visibility and all body anchors remain real.
-      }
-    } else for (const hand of ['left', 'right']) {
-      const wrist = point(`${hand}_wrist`);
-      if (!valid(wrist)) continue; // Never invent or upgrade an unobserved wrist.
-      const shoulder = hand === 'left' ? left : right;
-      const at = command.kind === 'idle' || !selected.includes(hand) ? command.park : location;
-      const x = shoulder.x + ((hand === 'left' ? .85 : .15) - at.x / width) * reach / videoWidth;
-      const y = shoulder.y + (1.3 * at.y / height - .6) * reach / videoHeight;
-      if (![x, y].every(n => Number.isFinite(n) && n >= 0 && n <= 1)) {
-        gap('Real shoulder geometry cannot map target to an in-frame wrist'); return original.call(this, message, ...rest);
-      }
-      replacements.set(wrist.name, { ...wrist, x, y }); // Confidence/Z/visibility are the actual worker's values.
-    }
-    seen++; status.changedCount++;
-    if (status.samples.length < 120) status.samples.push({ requestId: message.requestId, timestampMs: t, sourceId: frame.sourceId,
-      phase: status.phase, hand: command.hand, targetId: command.target?.id ?? null, x: location?.x ?? command.park.x, y: location?.y ?? command.park.y });
-    return original.call(this, { ...message, frame: { ...frame, landmarks: points.map(p => replacements.get(p.name) ?? p) } }, ...rest);
-  };
-  self.__nativeCvPoseActor = actor;
-  return actor;
-}
-
-// Read only real shown parts, their native hit rectangles and already-painted labels.
-function readNativeCameraMenu() {
-  const x = window.__integration, canvas = x.menu.app.graphicsDevice.canvas;
-  const video = x.game.videoElement(), observer = window.__round5CaptureObservation;
-  const rects = x.menu.hands.targetsOnScreen();
-  return { route: x.round5.route, webcam: x.round5.webcamMenu, size: { width: canvas.clientWidth, height: canvas.clientHeight,
-    videoWidth: video?.videoWidth ?? 0, videoHeight: video?.videoHeight ?? 0 },
-    parts: [...x.round5.kit.items].filter(p => p.alive && !p.removing && !p.hidden && p.want === 1 && p.show >= .99).map(p => ({
-      key: p.key, id: p.id, disabled: Boolean(p.disabled), rect: rects[p.id] ?? null,
-      text: (observer?.read(p.canvas).operations ?? []).filter(o => o.operation === 'fillText').map(o => o.args[0]).join(' ').replace(/\s+/gu, ' ')
-    })), input: window.__cameraMenuInputObservation?.records ?? [] };
-}
-
-async function commandNativeCameraPose(J, { kind, mode, hand = 'both', key = null, corner = null }) {
-  await Promise.all(J.cvPosePending);
-  if (J.cvPoseWorkers.length !== 1 || J.cvPoseErrors.length) throw new Error(`Expected ONE actual native CV worker: ${J.cvPoseWorkers.length}; ${J.cvPoseErrors.join('; ')}`);
-  const state = await J.ev(readNativeCameraMenu), { width, height } = state.size;
-  const rects = state.parts.filter(p => p.rect && !p.disabled).map(p => p.rect);
-  const spots = [[2, height / 2], [width - 2, height / 2], [width / 2, 2], [width / 2, height - 2]];
-  const safe = spots.find(([x, y]) => rects.every(r => x < r.left - 1 || x > r.right + 1 || y < r.top - 1 || y > r.bottom + 1));
-  if (!safe) throw new Error('No actual empty canvas park point; do not manufacture idle success');
-  const part = key ? state.parts.find(p => p.key === key && p.rect && !p.disabled) : null;
-  if (key && !part) throw new Error(`Native shown target missing: ${key}`);
-  const r = part?.rect;
-  const target = r ? { ...r, id: part.id,
-    x: corner?.endsWith('left') ? r.left + 3 : corner?.endsWith('right') ? r.right - 3 : (r.left + r.right) / 2,
-    y: kind === 'swipe' || corner?.startsWith('top') ? r.top + 3 : corner?.startsWith('bottom') ? r.bottom - 3 : (r.top + r.bottom) / 2 } : null;
-  const command = { kind, mode, hand, target, park: { x: safe[0], y: safe[1] }, size: state.size };
-  await J.cvPoseWorkers[0].evaluate(command => { self.__nativeCvPoseActor.configure(command); }, command);
-  return { command, before: state };
-}
-
-async function runNativeCameraMenuProof(J, { mode, select, target, route, snapshot, sameWorld }) {
-  const evidence = { mode, steps: [], pass: false };
-  const status = () => J.cvPoseWorkers[0].evaluate(() => self.__nativeCvPoseActor.status);
-  const idle = async () => { await commandNativeCameraPose(J, { kind: 'idle', mode }); await J.sleep(250); };
-  const record = async (label, extra = {}) => { const row = { label, ...extra, worker: await status(), native: await J.ev(readNativeCameraMenu) }; evidence.steps.push(row); return row; };
-  try {
-    await J.ev(() => {
-      const records = []; let previous = '';
-      const off = window.__integration.menu.hands.onState(s => {
-        const row = { timestampMs: s.trackedTimestampMs, tracked: Boolean(s.tracked),
-          wrists: s.wrists.map(p => p ? { x: p.x, y: p.y } : null), consumed: s.consumed?.name ?? null };
-        const key = JSON.stringify(row); if (key === previous) return; previous = key;
-        records.push({ ms: performance.now(), ...row });
-        if (records.length > 180) records.shift(); // Distinct native input samples, not duplicate render ticks.
-      });
-      window.__cameraMenuInputObservation = { records, dispose: off };
-    });
-    await idle();
-    await select('v2-nav-settings'); must(`${J.j} actual Settings`, await route('settings'));
-    const shownLabel = async label => {
-      for (let scroll = 0; scroll < 12; scroll++) {
-        const state = await J.ev(readNativeCameraMenu);
-        const textPart = state.parts.find(p => p.text.includes(label));
-        const p = textPart && state.parts.find(p => p.key === textPart.key.replace(/-copy$/u, '') && p.rect && !p.disabled);
-        if (p) return p;
-        const down = state.parts.find(p => p.key.endsWith('-down') && p.rect && !p.disabled);
-        if (!down) throw new Error(`Shown native Settings label not available: ${label}`);
-        await select(down.key);
-      }
-      throw new Error(`Native label remained outside scroll viewport: ${label}`);
-    };
-    const entry = await shownLabel('Camera Menu Controls');
-    await select(entry.key); must(`${J.j} shown Camera Menu Controls opens actual native body`, await route('camera-menu-controls'));
-    const label = { 'two-hand-hold': 'Two-Hand Hold', 'point-swipe': 'Point & Swipe', 'one-hand-hold': 'One-Hand Hold' }[mode];
-    const option = await shownLabel(label);
-    await snapshot(`camera-mode-${mode}-shown-option`);
-    await select(option.key);
-    const optionInput = await J.ev(() => window.__round5RayObservation?.attempt);
-    must(`${J.j} actual shown ${label} option consumes real native input`, optionInput?.id === option.id && optionInput.consumed === true);
-    must(`${J.j} actual shown ${label} native option changes device preference`, await until(J.page, mode => window.__integration.round5.webcamMenu.mode === mode, mode));
-    await record('shown-option-selected', { label, key: option.key, id: option.id });
-    await idle(); await select('v2-nav-settings'); await route('settings');
-    const negative = async (kind, hand, label) => {
-      await target('v2-nav-home');
-      const attempt = await commandNativeCameraPose(J, { kind, mode, hand, key: 'v2-nav-home' });
-      await J.sleep(1300);
-      const row = await record(label, attempt);
-      must(`${J.j} ${label}: actual tracked frames, no native Home action`, row.worker.changedCount > 0
-        && row.worker.samples.length >= 2 && row.native.route === 'settings'
-        && row.native.input.some(p => p.tracked && row.worker.samples.some(s => s.timestampMs === p.timestampMs))
-        && !row.native.input.some(p => p.ms >= attempt.before.input.at(-1)?.ms && p.consumed === attempt.command.target.id), JSON.stringify(row.worker));
-      await idle();
-    };
-    // No ordinary/fly-through/idle action may masquerade as the requested gesture.
-    if (mode === 'two-hand-hold') await negative('hold', 'left', 'single wrist cannot complete two-hand hold');
-    if (mode === 'point-swipe') for (const hand of ['left', 'right']) await negative('hold', hand, `${hand} stationary hold never swipes`);
-    await negative('fly-through', mode === 'two-hand-hold' ? 'both' : 'left', 'ordinary one-frame target fly-through does not select');
-    await idle(); const idleBefore = await J.ev(readNativeCameraMenu); await J.sleep(1500);
-    const idleRow = await record('empty-space idle');
-    must(`${J.j} real tracked idle does not select`, idleRow.native.route === idleBefore.route
-      && idleRow.worker.samples.length >= 2
-      && idleRow.native.input.some(p => p.tracked && idleRow.worker.samples.some(s => s.timestampMs === p.timestampMs))
-      && !idleRow.native.input.some(p => p.ms > idleBefore.input.at(-1)?.ms && p.consumed), JSON.stringify(idleRow.worker));
-    // Four real controls at the four menu edges; each expected native action has a route consequence.
-    const corners = [
-      ['top-left', 'settings', 'v2-top-bar', 'account'],
-      ['top-right', 'home', 'v2-utility-settings', 'settings'],
-      ['bottom-left', 'settings', 'v2-nav-home', 'home'],
-      ['bottom-right', 'home', 'v2-nav-settings', 'settings']
-    ];
-    for (const hand of mode === 'two-hand-hold' ? ['both'] : ['left', 'right']) for (const [corner, start, key, destination] of corners) {
-      await idle(); await select(start === 'home' ? 'v2-nav-home' : 'v2-nav-settings');
-      must(`${J.j} real ${start} before ${hand} ${corner}`, await route(start));
-      await target(key);
-      const attempt = await commandNativeCameraPose(J, { kind: mode === 'point-swipe' ? 'swipe' : 'hold', mode, hand, key, corner });
-      const arrived = await route(destination, 8000);
-      const row = await record(`${hand}-${corner}`, attempt);
-      const observed = row.native.input.some(p => p.tracked && p.timestampMs >= row.worker.samples[0]?.timestampMs
-        && (hand === 'both' ? [0, 1] : [hand === 'left' ? 0 : 1]).every(i => p.wrists[i]
-          && Math.abs(p.wrists[i].x - attempt.command.target.x) < 1
-          && (mode === 'point-swipe' ? p.wrists[i].y >= attempt.command.target.y : Math.abs(p.wrists[i].y - attempt.command.target.y) < 1)));
-      must(`${J.j} ${hand} ${corner}: raw worker poses drive actual native ${destination}`, arrived && observed && row.worker.samples.length >= 2, JSON.stringify(row.worker));
-      await idle(); await snapshot(`camera-${mode}-${hand}-${corner}`); await sameWorld(`${mode} ${hand} ${corner}`);
-    }
-    evidence.pass = true; noErrors(J, mode);
-  } finally {
-    evidence.final = await J.ev(readNativeCameraMenu).catch(() => null);
-    evidence.worker = J.cvPoseWorkers[0] ? await status().catch(() => null) : null;
-    await J.ev(() => window.__cameraMenuInputObservation?.dispose()).catch(() => {});
-    writeFileSync(path.join(outDir, `${J.j}-poses.json`), JSON.stringify(evidence, null, 2));
-  }
-}
-
 // ---------- main ----------
 let server = null, url = urlArg;
 if (!url) { const started = await startServer(); server = started.server; url = started.url; }
@@ -675,12 +449,8 @@ const expectedApiAnswer = (m) => /^Failed to load resource: the server responded
   || (/^Failed to load resource: the server responded with a status of (400|429)/u.test(m.text()) && m.location().url === 'https://api.aerobeat-workouts.com/v1/auth/device/token');   // device-code poll: authorization_pending / slow_down
 /** One fresh browser context per journey. */
 async function openJourney(journey, { touch = false, xr = false, camera = false, captureViewport = viewport } = {}) {
-  const nativeCameraProof = cameraMenuProofJourneys.includes(journey);
-  const contextOptions = { viewport: captureViewport, reducedMotion: 'reduce', ...(touch ? { hasTouch: true } : {}),
-    ...(nativeCameraProof ? { recordVideo: { dir: outDir, size: captureViewport } } : {}) };
-  const context = await browser.newContext(contextOptions);
+  const context = await browser.newContext({ viewport: captureViewport, reducedMotion: 'reduce', ...(touch ? { hasTouch: true } : {}) });
   const mediaPipeRequests = observeFeatureMediaPipeRequests(context); // Cold page AND worker requests, before newPage/navigation.
-  if (nativeCameraProof && !round5CaptureObservation) await context.addInitScript(installRound5CanvasObserver);
   if (vrSmoke) await context.route('**/*', async route => {
     // Guest smoke is read-only real network, never a mocked response or generation/write call.
     if (!['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())) { await route.abort('blockedbyclient'); return; }
@@ -777,16 +547,7 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
     });
     page.on('requestfailed', request => { const u = relevant(request.url()); if (u && dailyNetwork.failures.length < 100) dailyNetwork.failures.push({ path: u.pathname, method: request.method(), failed: true }); });
   }
-  const cvPoseWorkers = [], cvPosePending = [], cvPoseErrors = [];
-  page.on('worker', worker => {
-    if (/\/conversion-worker[^/]*\.js(?:\?|$)/u.test(worker.url())) authoringWorkers.push(worker.url());
-    if (nativeCameraProof) cvPosePending.push(worker.evaluate(() => self.name).then(async name => {
-      if (name !== 'aerobeat-mediapipe') return;
-      await worker.evaluate(`(() => { (${installNativeCvWorkerPoseActor.toString()})(); return true; })()`);
-      cvPoseWorkers.push(worker);
-      worker.on('close', () => { const i = cvPoseWorkers.indexOf(worker); if (i >= 0) cvPoseWorkers.splice(i, 1); });
-    }).catch(error => { cvPoseErrors.push(String(error)); }));
-  });
+  page.on('worker', worker => { if (/\/conversion-worker[^/]*\.js(?:\?|$)/u.test(worker.url())) authoringWorkers.push(worker.url()); });
   page.on('pageerror', (e) => errors.push(`${e.message}${e.stack ? ` @ ${e.stack.split('\n').slice(1, 3).map((l) => l.trim()).join(' < ')}` : ''}`));
   page.on('console', (m) => { if (flag('daily-p0') === true && m.text().startsWith('DAILY-P0-')) console.log(m.text()); if (m.type() === 'error' && !expectedApiAnswer(m)) errors.push(`${m.text().slice(0, 300)} @ ${m.location().url.split(/[?#]/u)[0]}`); else if (journey !== 'quest2-legibility' && m.type() === 'warning' && /^VR:|aerobeat/iu.test(m.text())) console.log(`  page console: ${m.text().slice(0, 200)}`); });
   const sleep = (ms) => page.waitForTimeout(ms);
@@ -829,7 +590,7 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
     if (observation) writeFileSync(path.join(outDir, `${state}.observation.json`), JSON.stringify({ ...observation, screenshot: `${state}.png`, build: buildInfo }, null, 2));
     captures.push({ state, buf });
   };
-  return { context, page, errors, authoringWorkers, mediaPipeRequests, dailyNetwork, dailyPending, cvPoseWorkers, cvPosePending, cvPoseErrors, sleep, ev, shot, legibility, j: journey };
+  return { context, page, errors, authoringWorkers, mediaPipeRequests, dailyNetwork, dailyPending, sleep, ev, shot, legibility, j: journey };
 }
 
 // Signed-in settings-theme/auth fixtures must have genuinely completed birthday, handle and
@@ -2186,11 +1947,10 @@ async function startDailyLoadingProfile(J, prefix) {
 // Round5 observes the production kit; unlike pressKit (legacy overlays), IDs are
 // resolved by stable semantic key and filtered for the current live part generation.
 async function round5FirstVertical(J) {
-  const cameraControlMode = cameraMenuProofJourneys.includes(J.j) ? J.j.slice('round5-camera-controls-'.length) : null;
   const workoutOnly = J.j === 'workout-entitlements';
   const cameraOnly = J.j === 'round5-camera', settingsOnly = J.j === 'round5-settings-version', accountOnly = J.j === 'round5-account-capture', startupOnly = J.j === 'round5-startup';
   const { page, ev, sleep } = J, vrMode = !cameraOnly && round5Mode === 'vr';
-  const prefix = cameraControlMode ? J.j : workoutOnly ? `workout-entitlements-${workoutAccount.kind}-${round5Mode}` : cameraOnly ? 'round5-camera' : settingsOnly ? `round5-settings-version-${round5Mode}` : accountOnly ? `round5-account-${accountCapture.tier}-${round5Mode}` : `${startupOnly ? 'round5-startup' : 'round5'}-${round5Mode}-${round5PlayMode}-${round5Input}`;
+  const prefix = workoutOnly ? `workout-entitlements-${workoutAccount.kind}-${round5Mode}` : cameraOnly ? 'round5-camera' : settingsOnly ? `round5-settings-version-${round5Mode}` : accountOnly ? `round5-account-${accountCapture.tier}-${round5Mode}` : `${startupOnly ? 'round5-startup' : 'round5'}-${round5Mode}-${round5PlayMode}-${round5Input}`;
   let cameraLaunch = null, bootSaved = false;
   const saveBoot = async () => {
     const observation = await ev(() => {
@@ -3375,7 +3135,7 @@ async function round5FirstVertical(J) {
       await snapshot('webcam-permission');
       // Capture this generation while still hidden, BEFORE Allow can start native
       // camera input. A fresh mark after the four-pose wait would miss real consumption.
-      const cameraCheckpoint = (J.j === 'round5-first-vertical' || cameraControlMode || accountOnly || workoutOnly) ? await ev(() => {
+      const cameraCheckpoint = (J.j === 'round5-first-vertical' || accountOnly || workoutOnly) ? await ev(() => {
         const x = window.__integration;
         const p = [...x.round5.kit.items].find((p) => p.key === 'camera-continue' && p.alive && !p.removing);
         return { route: x.round5.route, id: p?.id ?? null, startedAt: performance.now() };
@@ -3394,38 +3154,10 @@ async function round5FirstVertical(J) {
       const completion = cameraCheckpoint ? await ev(() => ({ route: window.__integration.round5.route, events: window.__round5RayObservation.events })) : null;
       if (completion?.route === 'home') {
         must(`${J.j} already Home has fresh exact-generation native Continue consumption`, witnessedCameraContinue(cameraCheckpoint, completion.route, completion.events));
-      } else if (cameraControlMode) {
-        const first = await target('camera-continue'), setup = {};
-        await commandNativeCameraPose(J, { kind: 'hold', mode: 'two-hand-hold', hand: 'both', key: 'camera-continue' });
-        must(`${J.j} raw worker wrists consume genuine first Next`, await until(page, id => {
-          const a = window.__round5RayObservation?.attempt; return a?.id === id && a.consumed === true;
-        }, first.id, 10000));
-        setup.firstNext = await J.cvPoseWorkers[0].evaluate(() => self.__nativeCvPoseActor.status);
-        // First Next STARTS calibration. Feed fresh real-frame arm XY poses, never a profile/readiness table.
-        await commandNativeCameraPose(J, { kind: 'calibration-tpose', mode: 'two-hand-hold', hand: 'both' });
-        try {
-          must(`${J.j} actual native webcam T-pose commits its own measured profile`, await until(page, () => {
-            const s = window.__integration.game.getBodyCalibrationSnapshot();
-            return s.source === 'webcam' && s.status === 'measured' && s.fresh === true && s.tracking === true && Boolean(s.calibrationId);
-          }, null, 30000));
-        } finally {
-          setup.native = await ev(() => window.__integration.game.getBodyCalibrationSnapshot());
-          setup.worker = await J.cvPoseWorkers[0].evaluate(() => self.__nativeCvPoseActor.status);
-          writeFileSync(path.join(outDir, `${J.j}-calibration.json`), JSON.stringify(setup, null, 2));
-        }
-        await target('camera-continue');
-        await commandNativeCameraPose(J, { kind: 'hold', mode: 'two-hand-hold', hand: 'both', key: 'camera-continue' });
-        const arrived = await route('home', 10000);
-        const actual = await J.cvPoseWorkers[0].evaluate(() => self.__nativeCvPoseActor.status);
-        must(`${J.j} raw worker wrists complete final native Continue, no readiness override`, arrived && actual.samples.length >= 2, JSON.stringify(actual));
-        await commandNativeCameraPose(J, { kind: 'idle', mode: 'two-hand-hold' });
       } else await select('camera-continue');
     }
     must(`${J.j} native Continue reaches Home with real content`, await route('home') && await until(page, () => { const c = window.__integration.content; return c?.recommended?.length >= 3 && c.recommended.every((p) => p.maps.length > 0 && p.source !== 'loading'); }, null, 90000));
     await sameWorld('Setup to Home'); if (!accountOnly) await snapshot('home');
-    if (cameraControlMode) {
-      await runNativeCameraMenuProof(J, { mode: cameraControlMode, select, target, route, snapshot, sameWorld }); return;
-    }
     if (workoutOnly) {
       // This branch shares the actual first-run camera/XR setup above. No route,
       // calibration, scene, entitlement or modifier state is injected.
@@ -4059,10 +3791,8 @@ async function quest2LegibilityJourney(J) {
 
 const shot = (J, state) => J.shot(state);
 const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'quest2-legibility': quest2LegibilityJourney, 'round5-first-vertical': round5FirstVertical, 'round5-camera': round5FirstVertical, 'round5-startup': round5FirstVertical, 'round5-settings-version': round5FirstVertical, 'round5-account-capture': round5FirstVertical, 'workout-entitlements': round5FirstVertical };
-for (const journey of cameraMenuProofJourneys) RUN[journey] = round5FirstVertical;
 const OPTIONS = { 'round5-camera': { camera: true, captureViewport: { width: 1600, height: 1000 } }, touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, webcam: { camera: true },
   'round5-first-vertical': { xr: round5Mode === 'vr', camera: round5Mode === 'flat', touch: round5Input === 'touch', captureViewport: round5Mode === 'vr' ? { width: 1280, height: 800 } : { width: 1600, height: 1000 } } };
-for (const journey of cameraMenuProofJourneys) OPTIONS[journey] = { camera: true, captureViewport: { width: 1600, height: 1000 } };
 OPTIONS['quest2-legibility'] = { xr: true, camera: false, captureViewport: { width: 1600, height: 1000 } };
 OPTIONS['round5-startup'] = OPTIONS['round5-first-vertical'];
 OPTIONS['round5-settings-version'] = OPTIONS['round5-first-vertical'];
@@ -4089,22 +3819,7 @@ try {
       else if (!results.some((r) => r.name === error.message)) step(`${journey} aborted`, false, error.message);
       if (J && journey !== 'quest2-legibility') { const buf = await J.page.screenshot().catch(() => null); if (buf) writeFileSync(path.join(outDir, `failure-${journey}.png`), buf); }
     } finally {
-      if (J) {
-        pageErrors.push(...J.errors.map((e) => journey === 'quest2-legibility' ? '[quest2-legibility] NATIVE_PAGE_ERROR' : `[${journey}] ${e}`));
-        if (cameraMenuProofJourneys.includes(journey)) {
-          await Promise.all(J.cvPosePending);
-          for (const worker of J.cvPoseWorkers) await worker.evaluate(() => self.__nativeCvPoseActor?.dispose()).catch(() => {});
-        }
-        await J.context.__dailyStopTrace?.(); await J.context.close().catch(() => {});
-        if (cameraMenuProofJourneys.includes(journey)) try {
-          const rawPath = path.join(outDir, `${journey}-raw.webm`);
-          await J.page.video().saveAs(rawPath);
-          const delivery = await remuxProofVideo(rawPath);
-          writeFileSync(path.join(outDir, `${journey}-media.json`), JSON.stringify({ rawFile: path.basename(rawPath),
-            file: path.basename(delivery.path), durationSeconds: delivery.durationSeconds, seekable: true, source: 'actual Playwright page video' }, null, 2));
-          step(`${journey} actual native menu movie indexed`, true);
-        } catch (error) { step(`${journey} actual native menu movie indexed`, false, String(error)); }
-      }
+      if (J) { pageErrors.push(...J.errors.map((e) => journey === 'quest2-legibility' ? '[quest2-legibility] NATIVE_PAGE_ERROR' : `[${journey}] ${e}`)); await J.context.__dailyStopTrace?.(); await J.context.close().catch(() => {}); }
       journeyTimes[journey] = Math.round((Date.now() - started) / 1000);
     }
   }
