@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { wristsOnShoulderCanvas } from '../src/menu/shoulder-pointer.js';
+import { createAeroBodyGridService } from '@aerobeat/web-input';
 
 const size = { videoWidth: 1000, videoHeight: 500, width: 800, height: 600 };
 const point = (name, x, y, confidence = 1) => ({ name, x, y, confidence });
@@ -134,6 +135,27 @@ test('invalid camera or canvas dimensions produce no pointers', () => {
       assert.deepEqual(wristsOnShoulderCanvas(pose(), { ...size, [key]: value }), [null, null]);
     }
   }
+});
+
+test('menu projection leaves original native input calibration and gameplay projection unchanged', t => {
+  const original = createAeroBodyGridService(), withMenu = createAeroBodyGridService();
+  t.after(() => { original.destroy(); withMenu.destroy(); });
+  const points = { nose: [.5, .3], left_shoulder: [.6, .4], right_shoulder: [.4, .4],
+    left_elbow: [.7, .4], right_elbow: [.3, .4], left_wrist: [.8, .4], right_wrist: [.2, .4] };
+  for (let timestampMs = 0; timestampMs <= 2500; timestampMs += 250) {
+    const raw = { timestampMs, sourceId: 'camera', mirrored: true,
+      landmarks: Object.entries(points).map(([name, [x, y]]) => point(name, x, y, .95)) };
+    if (timestampMs > 2000) Object.assign(get(raw, 'left_wrist'), { x: .59, y: .7 });
+    const expected = original.processPoseSample(structuredClone(raw));
+    const before = structuredClone(raw);
+    wristsOnShoulderCanvas(raw, size);
+    assert.deepEqual(raw, before);
+    // Each independent service legitimately generates its own calibration ID; compare every other native field.
+    const geometry = value => JSON.parse(JSON.stringify(value, (key, field) => key === 'calibrationId' && field !== null ? 'per-instance-calibration' : field));
+    assert.deepEqual(geometry(withMenu.processPoseSample(raw)), geometry(expected));
+  }
+  assert.ok(original.captureBodyMetrics(), 'the comparison includes genuinely committed native calibration');
+  assert.deepEqual(withMenu.captureBodyMetrics(), original.captureBodyMetrics());
 });
 
 test('does not mutate frozen raw poses or dimensions', () => {

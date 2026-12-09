@@ -3,6 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
 import { bindNativeWebcamWrists, MENU_POSE_STALE_MS } from '../src/menu/native-webcam.js';
 
 function fixture(t) {
@@ -64,6 +66,52 @@ test('releases ownership outside webcam menu and disposes listeners without stop
   assert.equal(f.writes.at(-1), null);
   assert.equal(f.cv.running, true);
   f.tick(1004); assert.equal(f.writes.at(-1), null);
+});
+
+const appSource = await readFile(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+
+test('actual Root bindRound5 uses the sole native CV only for its current visible flat webcam menu', t => {
+  t.mock.method(performance, 'now', () => 1000);
+  const updates = new EventEmitter(), writes = [], destroy = [];
+  updates.graphicsDevice = { canvas: { clientWidth: 1600, clientHeight: 1000 } };
+  const m = { app: updates, screen: { id: 'home' }, hidden: false, destroyed: false,
+    hands: { setWrists: value => writes.push(value) }, onDestroy: fn => destroy.push(fn),
+    xr: { active: false, onChange: () => () => {} } };
+  const raw = { timestampMs: 1000, landmarks: [
+    { name: 'left_shoulder', x: .6, y: .4, confidence: 1 },
+    { name: 'right_shoulder', x: .4, y: .4, confidence: 1 },
+    { name: 'left_wrist', x: .6, y: .4, confidence: 1 }
+  ] };
+  const cv = Object.freeze({ running: true, getLatestPoseFrame: () => raw });
+  const game = { graph: { cv }, videoElement: () => ({ videoWidth: 640, videoHeight: 480 }), setHostedXrHudVisible() {} };
+  const host = { active: false, dispose() {}, suspend() {} };
+  let input = 'webcam';
+  const context = vm.createContext({ menu: m, game, pc: {}, state: { mode: 'menu' }, vertical: { route: 'home' }, flatUi: {}, kitHost: null, camera: null,
+    ONBOARDING_V2_ROUTES: [], calibrationProfile: { inputMode: () => input }, bindNativeWebcamWrists,
+    createRound5Host: () => host, attachSharedMenuFraming: () => () => {}, createMenuKit() {},
+    pollCalibrationSetup() {}, pollPausedCalibration() {}, showRound5() {}, refreshSongPreparation() {}, syncFlatGameplay() {}, gameRunActive: () => false });
+  const start = appSource.indexOf('function bindRound5(m) {'), end = appSource.indexOf('\nfunction gameRunActive(', start);
+  assert.ok(start >= 0 && end > start);
+  vm.runInContext(`${appSource.slice(start, end)}\nbindRound5(menu);`, context);
+  const tick = () => updates.emit('update');
+  const mapped = () => { tick(); assert.equal(writes.at(-1)?.[0]?.x, 1360); };
+  const disabled = () => { tick(); assert.equal(writes.at(-1), null); };
+  mapped();
+  context.state.mode = 'game'; disabled(); context.state.mode = 'menu'; mapped();
+  m.xr.active = true; disabled(); m.xr.active = false; mapped();
+  m.hidden = true; disabled(); m.hidden = false; mapped();
+  input = 'vr'; disabled(); input = 'webcam'; mapped();
+  context.menu = {}; disabled(); context.menu = m; mapped();
+  host.dispose(); assert.equal(writes.at(-1), null);
+  const count = writes.length; tick(); assert.equal(writes.length, count);
+  destroy.forEach(fn => fn()); assert.equal(updates.listenerCount('update'), 0);
+  assert.equal(game.graph.cv, cv); assert.equal(cv.running, true);
+  assert.equal(raw.landmarks[2].x, .6, 'menu coordinates never overwrite the raw gameplay input');
+});
+
+test('normal integration never mounts the standalone camera/CV factory', () => {
+  assert.match(appSource, /import \{ bindNativeWebcamWrists \} from "\.\.\/menu\/native-webcam\.js"/);
+  assert.doesNotMatch(appSource, /mountCameraButton\s*\(|from ["']\.\.\/menu\/webcam\.js["']/);
 });
 
 test('source replacement reads the current native graph instead of retaining the prior producer', t => {
