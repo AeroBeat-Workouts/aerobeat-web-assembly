@@ -1,0 +1,100 @@
+{
+  "stage": "First actual-sculpt cleanup candidate; pending literal views and app fit",
+  "source": "/w/reference-glove-inspect-002/raw-views/glove-source.blend",
+  "net_raw_yaw_degrees": 0,
+  "correction_from_inspect002_degrees": 90,
+  "hand_registration_shift_y": -0.08,
+  "axes": "glTF +Y distal,+X thumb,+Z dorsal; opening-Y",
+  "grip_point_gltf": [
+    0,
+    0,
+    0
+  ],
+  "raw_sculpt_replaced_with_primitives": false,
+  "cavity_source": "/w/reference-glove-cleanup-001/scripts/fist-hand-design-envelope.json",
+  "cavity_margin_asset_units": 0.009,
+  "hollow_cuff_center_ray": false,
+  "units": "asset units, not physically calibrated",
+  "unused_voxel_probe_omitted": true,
+  "reopened_exports": {
+    "high": true,
+    "game": true
+  },
+  "rendered_views": [
+    "high-front.png",
+    "high-side.png",
+    "high-back.png",
+    "high-three-quarter.png",
+    "game-front.png",
+    "game-side.png",
+    "game-back.png",
+    "game-three-quarter.png"
+  ],
+  "raw_surface_parity_outside_points_diagnostic": 791,
+  "raw_surface_minimum_point_distance_diagnostic": 5.7842662499751896e-06,
+  "surface_retopology": {
+    "reference-glove-clean-high": {
+      "angular_samples": 96,
+      "outer_rows": 64,
+      "inner_rows": 33,
+      "source_contours_missing": 0,
+      "minimum_radial_wall": -0.12682769236829464,
+      "wall_samples_under_0_006_asset_units": 2907,
+      "actual_fist_points_outside_cavity": 0,
+      "outer_method": "actual sculpt BVH contours, not primitive",
+      "voxel_used": false,
+      "mesh_boolean_used": false
+    },
+    "reference-glove-game": {
+      "angular_samples": 28,
+      "outer_rows": 25,
+      "inner_rows": 13,
+      "source_contours_missing": 0,
+      "minimum_radial_wall": -0.12642959439092413,
+      "wall_samples_under_0_006_asset_units": 334,
+      "actual_fist_points_outside_cavity": 23,
+      "outer_method": "actual sculpt BVH contours, not primitive",
+      "voxel_used": false,
+      "mesh_boolean_used": false
+    }
+  },
+  "asset_voxel_used": false,
+  "mesh_boolean_used": false,
+  "bind_wall_candidate": false,
+  "acceptance_issues": [
+    "Shell topology or open-cuff centerline is NOTYET",
+    "Fist containment or real wall clearance is NOTYET"
+  ],
+  "topology_budget_candidate": false,
+  "game_triangles_including_accents": 2448,
+  "game_shell_nonmanifold_edges": 0,
+  "high_triangles_including_accents": 18944,
+  "actual_export_reopened": true,
+  "image_maps": 0,
+  "material_families": 4,
+  "exported_material_names": [
+    "mat/reference-glass",
+    "mat/reference-glow",
+    "mat/reference-padding",
+    "mat/reference-shell"
+  ],
+  "exported_triangle_count": 2448,
+  "registered_game_bounds_gltf": [
+    [
+      -0.17742817103862762,
+      -0.2720000147819519,
+      -0.16964250802993774
+    ],
+    [
+      0.1782602071762085,
+      0.3199999928474426,
+      0.17023628950119019
+    ]
+  ],
+  "orientation_visually_verified": false,
+  "render_device": "Cycles CPU four threads",
+  "actual_posed_factory_fit_verified": false,
+  "credit": "Built with DINOv3",
+  "retained_raw_blend_bytes": 100996806,
+  "editable_blend_bytes": 422664
+}

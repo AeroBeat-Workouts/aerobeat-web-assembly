@@ -1,0 +1,257 @@
+{
+  "softwareOnly": true,
+  "physicalQuestProof": false,
+  "hardwareGpuProof": false,
+  "recordedAt": "2026-12-08T23:23:56.033Z",
+  "node": "v22.23.5",
+  "playwright": "1.62.1",
+  "browserPid": 1995087,
+  "httpPid": 1995082,
+  "unit": "aerobeat-r7-reference-fit-001.service",
+  "mine": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-001.service\n",
+  "memoryMax": "8589934592",
+  "swapMax": "0",
+  "kernelCpuset": "0-7",
+  "processes": [
+    {
+      "pid": 1995066,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 1995066,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995067,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995068,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995069,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995070,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995071,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995072,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995083,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995084,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995085,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995086,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "/home/derrick/aerobeat-menu-int/node/bin/node",
+        "/home/derrick/aerobeat-r7-reference-runtime-fit-001/browser.cjs",
+        "/home/derrick/aerobeat-r7-reference-runtime-fit-001"
+      ]
+    },
+    {
+      "pid": 1995087,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 1995087,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995093,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995096,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995097,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995098,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995099,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995100,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995101,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995102,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995103,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995104,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995105,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995106,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995107,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995108,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995109,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995110,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995111,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995112,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995113,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995114,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995115,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995130,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995131,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995132,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995133,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995139,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995140,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995141,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995143,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995144,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1995145,
+          "mask": "0-7"
+        },
+        {
+          "tid": 1998649,
+          "mask": "0-7"
+        }
+      ],
+      "argv": [
+        "/home/derrick/aerobeat-menu-int/.cache/ms-playwright/chromium-1234/chrome-linux/chrome --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,Translate,AutoDeElevate,OptimizationHints,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --use-angle=swiftshader --enable-unsafe-swiftshader --use-fake-device-for-media-stream --use-fake-ui-for-media-stream --use-file-for-fake-video-capture=/home/derrick/aerobeat-menu-int/qa-flat40-4672642e/whole-640x360.y4m --user-data-dir=/home/derrick/aerobeat-r7-reference-runtime-fit-001/tmp/playwright_chromiumdev_profile-BTzyui --remote-debugging-pipe --no-startup-window --noerrdialogs --ozone-platform=headless --ozone-override-screen-size=800,600"
+      ]
+    },
+    {
+      "pid": 1995082,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 1995082,
+          "mask": "0-7"
+        }
+      ],
+      "argv": []
+    },
+    {
+      "pid": 1995094,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 1995094,
+          "mask": "0-7"
+        }
+      ],
+      "argv": []
+    },
+    {
+      "pid": 1995095,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 1995095,
+          "mask": "0-7"
+        }
+      ],
+      "argv": []
+    },
+    {
+      "pid": 1995119,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-001.service\n",
+      "tasks": [
+        {
+          "tid": 1995119,
+          "mask": "0-7"
+        }
+      ],
+      "argv": []
+    }
+  ]
+}

@@ -120,7 +120,7 @@ test('private adapter reuses real SDK physical appearance; only saber glow tints
   const body=app.slice(start,app.indexOf('\n      };',start)+8);
   const rendererInstance=new AeroPlayCanvasRenderer();let delegated=0;
   rendererInstance.applyEquipmentGlbAppearance=new Function('pc','selectedIds','originalAppearance',`return (${body});`)(pc,new Set(['flow-saber/flow-saber-v1','boxing-glove/boxing-glove-v1']),()=>delegated++);
-  const materials=['shell','grip','glass','glow'].map(name=>{const m=new pc.StandardMaterial();m.name='mat/reference-'+name;m.diffuse.set(.9,.95,1);m.emissive.set(0,.3,.5);m.opacity=name==='glass'?.35:1;m.blendType=name==='glass'?pc.BLEND_NORMAL:pc.BLEND_NONE;m.depthWrite=name!=='glass';m.metalness=.7;m.gloss=.42;m.useLighting=true;return m;});
+  const materials=['shell','grip','glass','glow'].map(name=>{const m=new pc.StandardMaterial();m.name='mat/reference-'+name;m.diffuse.set(.9,.95,1);m.emissive.set(0,.3,.5);m.opacity=name==='glass'?.35:1;m.blendType=name==='glass'?pc.BLEND_NORMAL:pc.BLEND_NONE;m.depthWrite=name!=='glass';m.metalness=.7;m.gloss=.42;m.useLighting=true;m.useDynamicRefraction=name==='glass';m.refraction=name==='glass'?.88:0;m.refractionIndex=1/1.46;return m;});
   const entity={findComponents:()=>[{meshInstances:materials.map(material=>({material}))}]};
   rendererInstance.cloneAssetMaterials(entity);
   const records=rendererInstance.assetMaterials.get(entity);
@@ -128,5 +128,50 @@ test('private adapter reuses real SDK physical appearance; only saber glow tints
   for(const record of records){const m=record.meshInstance.material;assert.equal(m.useLighting,true);assert.equal(m.opacity,record.opacity);assert.equal(m.blendType,record.blendType);assert.equal(m.depthWrite,record.depthWrite);assert.equal(m.metalness,.7);assert.equal(m.gloss,.42);assert.deepEqual(m.diffuse,record.diffuse);assert.deepEqual(m.emissive,record.emissive);}
   rendererInstance.applyEquipmentGlbAppearance(entity,'flow-saber/flow-saber-v1','#00ff00',1);
   for(const record of records){if(record.name==='mat/reference-glow'){assert.equal(record.material.emissive.g,.5);assert.equal(record.material.emissive.b,0);}else assert.deepEqual(record.material.diffuse,record.diffuse);}
+  const glass=records.find(record=>record.name==='mat/reference-glass').meshInstance.material;
+  assert.equal(glass.useDynamicRefraction,true);assert.equal(glass.refraction,.88);assert.equal(glass.refractionIndex,1/1.46);assert.equal(glass.refractionMap,null);
   rendererInstance.applyEquipmentGlbAppearance(entity,'knee-pad/segmented-lightwrap-v1','#00ff00',1);assert.equal(delegated,1);
+});
+
+test('private camera enables real scene-color grab for authored transmission; original review does not',async()=>{
+  const require=createRequire(resolve(renderer,'package.json')),pc=await import(pathToFileURL(require.resolve('playcanvas/build/playcanvas/src/index.js')));
+  const app=readFileSync(resolve(root,'src/review/ghosts-r5.js'),'utf8');
+  const line=app.split('\n').find(line=>line.includes('if(referenceEquipment)camera.camera.renderSceneColorMap='));
+  assert.ok(line,'Private transmission camera request required');
+  const configure=new Function('referenceEquipment','camera',line);
+  const device=new pc.NullGraphicsDevice({width:1024,height:1024});
+  const depth=new pc.Layer({id:pc.LAYERID_DEPTH,enabled:false}),layers=new pc.LayerComposition();layers.pushOpaque(depth);
+  const camera=new pc.CameraComponent({app:{graphicsDevice:device,scene:{layers}}},new pc.Entity());
+  try{
+    configure(null,{camera});assert.equal(camera.renderSceneColorMap,false);assert.equal(depth.enabled,false);assert.equal(camera.camera.renderPassColorGrab,null);
+    configure({selected:[{role:'flow-saber'}]},{camera});
+    assert.equal(camera.renderSceneColorMap,true);assert.equal(depth.enabled,true);
+    const pass=camera.camera.renderPassColorGrab;assert.ok(pass);assert.equal(pass.constructor.name,'FramePassColorGrab');
+    pass.frameUpdate();assert.equal(device.scope.resolve('uSceneColorMap').value,pass.colorRenderTarget.colorBuffer);
+    configure({selected:[{role:'flow-saber'}]},{camera});assert.equal(camera._renderSceneColorMap,1,'Supported setter must not leak repeated requests');
+    camera.renderSceneColorMap=false;assert.equal(depth.enabled,false);
+  }finally{camera.camera.destroy();device.destroy();}
+});
+
+test('actual SDK staging skips duplicate canonical halo only for selected reference saber',async()=>{
+  const require=createRequire(resolve(renderer,'package.json')),pc=await import(pathToFileURL(require.resolve('playcanvas/build/playcanvas/src/index.js')));
+  const {AeroPlayCanvasRenderer}=await import(pathToFileURL(resolve(renderer,'src/renderer-facade.js')));
+  const app=readFileSync(resolve(root,'src/review/ghosts-r5.js'),'utf8');
+  const line=app.split('\n').find(line=>line.includes("if(selectedIds.has('flow-saber/flow-saber-v1'))gameEquipment.acquireSaberGlow="));
+  assert.ok(line,'Selected reference saber must suppress its duplicate canonical halo');
+  const configure=new Function('selectedIds','gameEquipment',line),instance=new AeroPlayCanvasRenderer(),canonical=instance.acquireSaberGlow;
+  configure(new Set(),instance);assert.equal(instance.acquireSaberGlow,canonical);
+  configure(new Set(['boxing-glove/boxing-glove-v1']),instance);assert.equal(instance.acquireSaberGlow,canonical);
+  configure(new Set(['flow-saber/flow-saber-v1']),instance);assert.notEqual(instance.acquireSaberGlow,canonical);
+  instance.gameplayAssetLoader.describe=()=>({state:'ready'});
+  instance.makeDetachedEntity=()=>{throw new Error('Legacy halo allocation is forbidden for selected new saber');};
+  let appearanceCalls=0;instance.applyEquipmentGlbAppearance=()=>appearanceCalls++;
+  for(const role of ['left_wrist','right_wrist']){
+    const key=`equipment/flow-saber-v1:${role}`,root=new pc.Entity(),model=new pc.Entity();model.enabled=false;root.addChild(model);
+    instance.equipmentPools.set(key,[root,model]);instance.acquireEquipmentGlbEntity=()=>model;
+    instance.stageSaber(role,{anchor:{x:0,y:0,z:0},scale:2,orientation:{x:0,y:0,z:0,w:1}},'#00ff00',1);
+    assert.equal(model._enabled,true,'Local enable flag; detached entities are not a live scene');assert.equal(root.getLocalScale().x,2);assert.equal(instance.equipmentPools.get(key).length,2);
+    assert.equal(instance.equipmentDiagnostics.assetMode,'glb');root.destroy();
+  }
+  assert.equal(appearanceCalls,2,'Authored GLB appearance path still runs for both hands');
 });

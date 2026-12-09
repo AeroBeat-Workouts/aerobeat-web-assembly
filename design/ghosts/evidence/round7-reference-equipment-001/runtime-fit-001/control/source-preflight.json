@@ -1,0 +1,38 @@
+{
+  "preparationOnly": true,
+  "browserStarted": false,
+  "recordedAt": "2026-12-08T18:23:10.378582-05:00",
+  "head": "da1e85e4b27a910d5e734b495f09ad8781ea07fb",
+  "build": "dist-ghosts-r7-reference-saber-001",
+  "buildFileCount": 19,
+  "privateSaber": "dist-ghosts-r7-reference-saber-001/assets/gameplay/private-reference-preview/private-reference/saber.glb",
+  "actualSaberSha256": "814b87af76f781c0357ac5fa66da0e44f33b4f6146a0becee571e01950e7731d",
+  "actualSaberTriangles": 1132,
+  "materials": [
+    "mat/reference-shell",
+    "mat/reference-grip",
+    "mat/reference-glass",
+    "mat/reference-glow"
+  ],
+  "imageCount": 0,
+  "authoredGripDistance": 0.055404309430586905,
+  "productionFactoryScale": 2,
+  "bodySha256": {
+    "high": "fa604086bb794e1710b9266350d3239fb7320ebe55c451c7e9a36c682b44fbe3",
+    "low": "7a7e7935f281c7c039e2c3064836a735ccc15b43f874e07129c93cab3d5b65b8"
+  },
+  "captureModes": [
+    "flow"
+  ],
+  "expectedNativeRaws": 40,
+  "references": "dist-ghosts-r7-reference-saber-001/references",
+  "referenceSha256": {
+    "b-contour-flow.png": "671fb46914c25c3509be07f0470d74e6f6a4b8d001897ac971507551b3ca7d00"
+  },
+  "referenceUse": "Untouched BODY FRONT context only, not product art fidelity",
+  "localPortsRefused": [
+    37641,
+    37642
+  ],
+  "runtimeAndArtAcceptance": false
+}

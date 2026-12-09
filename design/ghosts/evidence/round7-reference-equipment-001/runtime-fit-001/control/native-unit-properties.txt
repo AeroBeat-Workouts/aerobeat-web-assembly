@@ -1,0 +1,31 @@
+C retained native unit properties after physical return
+TimeoutStopUSec=1min 30s
+RuntimeMaxUSec=infinity
+MainPID=0
+Result=success
+ExecMainStartTimestamp=
+ExecMainExitTimestamp=
+EffectiveCPUs=
+AllowedCPUs=
+MemoryMax=infinity
+MemorySwapMax=infinity
+CPUAffinity=
+KillMode=control-group
+ActiveState=inactive
+SubState=dead
+
+Local retained native unit properties after physical return
+TimeoutStopUSec=10s
+RuntimeMaxUSec=2min 30s
+MainPID=0
+Result=exit-code
+ExecMainStartTimestamp=Tue 2026-12-08 18:23:20 EST
+ExecMainExitTimestamp=Tue 2026-12-08 18:23:55 EST
+EffectiveCPUs=
+AllowedCPUs=0-7
+MemoryMax=8589934592
+MemorySwapMax=0
+CPUAffinity=0-7
+KillMode=control-group
+ActiveState=failed
+SubState=failed

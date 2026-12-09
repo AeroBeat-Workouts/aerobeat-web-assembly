@@ -1,0 +1,183 @@
+{
+  "samples": 11,
+  "maxHostAvailableDropBytes": 489127936,
+  "allSampledThreads0to7": true,
+  "taskSwapZero": true,
+  "gpuComputeSamples": [],
+  "maxCgroupMemoryBytes": 257900544,
+  "assets": {
+    "high": {
+      "bytes": 69596,
+      "actualGLBTriangles": 3160,
+      "materialNames": [
+        "mat/reference-shell",
+        "mat/reference-grip",
+        "mat/reference-glass",
+        "mat/reference-glow"
+      ],
+      "imageMaps": 0,
+      "extensionsUsed": [
+        "KHR_materials_transmission",
+        "KHR_materials_ior"
+      ],
+      "materials": [
+        {
+          "doubleSided": true,
+          "name": "mat/reference-shell",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.8199999928474426,
+              0.8799999952316284,
+              0.9100000262260437,
+              1
+            ],
+            "metallicFactor": 0.23999999463558197,
+            "roughnessFactor": 0.25
+          }
+        },
+        {
+          "doubleSided": true,
+          "name": "mat/reference-grip",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.017999999225139618,
+              0.027000000700354576,
+              0.03500000014901161,
+              1
+            ],
+            "metallicFactor": 0.05000000074505806,
+            "roughnessFactor": 0.6200000047683716
+          }
+        },
+        {
+          "doubleSided": true,
+          "extensions": {
+            "KHR_materials_transmission": {
+              "transmissionFactor": 0.8799999952316284
+            },
+            "KHR_materials_ior": {
+              "ior": 1.4600000381469727
+            }
+          },
+          "name": "mat/reference-glass",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.25,
+              0.7799999713897705,
+              0.9399999976158142,
+              1
+            ],
+            "metallicFactor": 0,
+            "roughnessFactor": 0.11999999731779099
+          }
+        },
+        {
+          "doubleSided": true,
+          "emissiveFactor": [
+            0.006749999670311813,
+            0.2700000035762784,
+            0.38250000059604616
+          ],
+          "name": "mat/reference-glow",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.014999999664723873,
+              0.5199999809265137,
+              0.7400000095367432,
+              1
+            ],
+            "metallicFactor": 0.07999999821186066,
+            "roughnessFactor": 0.2199999988079071
+          }
+        }
+      ]
+    },
+    "low": {
+      "bytes": 38728,
+      "actualGLBTriangles": 1440,
+      "materialNames": [
+        "mat/reference-shell",
+        "mat/reference-grip",
+        "mat/reference-glass",
+        "mat/reference-glow"
+      ],
+      "imageMaps": 0,
+      "extensionsUsed": [
+        "KHR_materials_transmission",
+        "KHR_materials_ior"
+      ],
+      "materials": [
+        {
+          "doubleSided": true,
+          "name": "mat/reference-shell",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.8199999928474426,
+              0.8799999952316284,
+              0.9100000262260437,
+              1
+            ],
+            "metallicFactor": 0.23999999463558197,
+            "roughnessFactor": 0.25
+          }
+        },
+        {
+          "doubleSided": true,
+          "name": "mat/reference-grip",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.017999999225139618,
+              0.027000000700354576,
+              0.03500000014901161,
+              1
+            ],
+            "metallicFactor": 0.05000000074505806,
+            "roughnessFactor": 0.6200000047683716
+          }
+        },
+        {
+          "doubleSided": true,
+          "extensions": {
+            "KHR_materials_transmission": {
+              "transmissionFactor": 0.8799999952316284
+            },
+            "KHR_materials_ior": {
+              "ior": 1.4600000381469727
+            }
+          },
+          "name": "mat/reference-glass",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.25,
+              0.7799999713897705,
+              0.9399999976158142,
+              1
+            ],
+            "metallicFactor": 0,
+            "roughnessFactor": 0.11999999731779099
+          }
+        },
+        {
+          "doubleSided": true,
+          "emissiveFactor": [
+            0.006749999670311813,
+            0.2700000035762784,
+            0.38250000059604616
+          ],
+          "name": "mat/reference-glow",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.014999999664723873,
+              0.5199999809265137,
+              0.7400000095367432,
+              1
+            ],
+            "metallicFactor": 0.07999999821186066,
+            "roughnessFactor": 0.2199999988079071
+          }
+        }
+      ]
+    }
+  },
+  "blendBytes": 17807433
+}

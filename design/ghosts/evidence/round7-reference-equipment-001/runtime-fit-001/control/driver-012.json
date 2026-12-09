@@ -1,0 +1,119 @@
+{
+  "recordedAt": 1796772234.3414361,
+  "host": "derrick-Legion-Go-8APU1",
+  "unit": "aerobeat-r7-reference-fit-driver-001.service",
+  "group": "/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-driver-001.service",
+  "limits": {
+    "memory.max": "8589934592",
+    "memory.swap.max": "0",
+    "memory.current": "164372480",
+    "memory.swap.current": "0",
+    "cpuset.cpus.effective": null
+  },
+  "processes": [
+    {
+      "pid": 2209874,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-driver-001.service\n",
+      "tasks": [
+        {
+          "tid": 2209874,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2209875,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2209876,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2209877,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2209878,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2209879,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2209880,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 2209881,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-driver-001.service\n",
+      "tasks": [
+        {
+          "tid": 2209881,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 2209888,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-driver-001.service\n",
+      "tasks": [
+        {
+          "tid": 2209888,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2209889,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2209890,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2209891,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2209892,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2209893,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2209894,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2209895,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2209896,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2209897,
+          "mask": "0-7"
+        },
+        {
+          "tid": 2209898,
+          "mask": "0-7"
+        }
+      ]
+    },
+    {
+      "pid": 2210037,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-r7-reference-fit-driver-001.service\n",
+      "tasks": [
+        {
+          "tid": 2210037,
+          "mask": "0-7"
+        }
+      ]
+    }
+  ]
+}

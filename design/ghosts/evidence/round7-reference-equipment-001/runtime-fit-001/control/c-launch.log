@@ -1,0 +1,22 @@
+dist-ghosts-r7-reference-saber-001/assets/gameplay/0.0.13/any-note/outlined-circle-v1.glb: OK
+dist-ghosts-r7-reference-saber-001/assets/gameplay/0.0.13/athlete-marker/sphere-v1.glb: OK
+dist-ghosts-r7-reference-saber-001/assets/gameplay/0.0.13/bomb/urchin-v1.glb: OK
+dist-ghosts-r7-reference-saber-001/assets/gameplay/0.0.13/boxing-glove/boxing-glove-v1.glb: OK
+dist-ghosts-r7-reference-saber-001/assets/gameplay/0.0.13/directional-arrow/rounded-outline-v1.glb: OK
+dist-ghosts-r7-reference-saber-001/assets/gameplay/0.0.13/flow-saber/flow-saber-v1.glb: OK
+dist-ghosts-r7-reference-saber-001/assets/gameplay/0.0.13/guard/outlined-shield-v1.glb: OK
+dist-ghosts-r7-reference-saber-001/assets/gameplay/0.0.13/knee-pad/segmented-lightwrap-v1.glb: OK
+dist-ghosts-r7-reference-saber-001/assets/gameplay/0.0.13/knee-target/hover-shell-strike-v1.glb: OK
+dist-ghosts-r7-reference-saber-001/assets/gameplay/0.0.13/track/blue-glass-v1.glb: OK
+dist-ghosts-r7-reference-saber-001/assets/gameplay/0.0.13/wall/red-glass-v1.glb: OK
+dist-ghosts-r7-reference-saber-001/assets/gameplay/private-reference-preview/private-reference/saber.glb: OK
+dist-ghosts-r7-reference-saber-001/assets/ghosts-r5-BSJfZH_O.js: OK
+dist-ghosts-r7-reference-saber-001/assets/ghosts-r5-Cf8ZCe5j.css: OK
+dist-ghosts-r7-reference-saber-001/assets/high.glb: OK
+dist-ghosts-r7-reference-saber-001/assets/low.glb: OK
+dist-ghosts-r7-reference-saber-001/ghosts-r5.html: OK
+dist-ghosts-r7-reference-saber-001/references/b-contour-boxing.png: OK
+dist-ghosts-r7-reference-saber-001/references/b-contour-flow.png: OK
+scripts/capture-ghosts-r7-equipment.mjs: OK
+scripts/ghosts-r7-equipment-panels.py: OK
+Running as unit: aerobeat-r7-reference-fit-001.service; invocation ID: 48404b8a1a2b4af993c08d1c1488f5eb

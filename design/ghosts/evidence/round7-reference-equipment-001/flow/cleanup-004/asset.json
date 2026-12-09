@@ -1,0 +1,289 @@
+{
+  "method": "procedural-first literal-reference parametric rigid saber004",
+  "rawRole": "hidden unchanged silhouette reference ONLY",
+  "rawSource": "/w/reference-saber-001/shape-001/master.ply",
+  "units": "asset units; world=factory scale2 * asset units",
+  "factoryScaleUnchanged": 2,
+  "gripPointBlender": [
+    0,
+    0.055404309430586905,
+    0
+  ],
+  "gripPointGLB": [
+    0,
+    0,
+    -0.055404309430586905
+  ],
+  "assetAxisBlender": "+Y",
+  "assetAxisGLB": "-Z",
+  "referenceLength": 0.19440108572135759,
+  "gripBandTargetDiameter": 0.0135,
+  "intendedWorldGripDiameter": 0.027,
+  "materials": [
+    "mat/reference-shell",
+    "mat/reference-grip",
+    "mat/reference-glass",
+    "mat/reference-glow"
+  ],
+  "imageMaps": 0,
+  "DINOv3Credit": "Built with DINOv3",
+  "levels": {
+    "high": {
+      "triangles": 3160,
+      "objects": 12,
+      "parts": [
+        {
+          "name": "HIGH \u2014 ergonomic hilt",
+          "triangles": 764,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 separate shoulder guard",
+          "triangles": 444,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 closed rounded grip front",
+          "triangles": 360,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 closed rounded grip back",
+          "triangles": 360,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 rounded solid glass blade",
+          "triangles": 332,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 layered hollow emitter collar",
+          "triangles": 192,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 full emitter cyan ring",
+          "triangles": 192,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 full base cyan ring front",
+          "triangles": 192,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 base button front",
+          "triangles": 44,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 full base cyan ring back",
+          "triangles": 192,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 base button back",
+          "triangles": 44,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "HIGH \u2014 open arched solid webbing loop",
+          "triangles": 44,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        }
+      ],
+      "boundsBlender": [
+        [
+          -0.025499999523162842,
+          0.0,
+          -0.010200000368058681
+        ],
+        [
+          0.013100000098347664,
+          0.1944010853767395,
+          0.009449999779462814
+        ]
+      ],
+      "dimensionsGLB": [
+        0.038599999621510506,
+        0.019650000147521496,
+        0.1944010853767395
+      ],
+      "gripBandDiametersXZ": [
+        0.011849999893456697,
+        0.013399999588727951
+      ],
+      "gripBandWorldDiametersXZ": [
+        0.023699999786913395,
+        0.026799999177455902
+      ]
+    },
+    "low": {
+      "triangles": 1440,
+      "objects": 12,
+      "parts": [
+        {
+          "name": "LOW \u2014 ergonomic hilt",
+          "triangles": 380,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 separate shoulder guard",
+          "triangles": 220,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 closed rounded grip front",
+          "triangles": 80,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 closed rounded grip back",
+          "triangles": 80,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 rounded solid glass blade",
+          "triangles": 164,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 layered hollow emitter collar",
+          "triangles": 96,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 full emitter cyan ring",
+          "triangles": 96,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 full base cyan ring front",
+          "triangles": 96,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 base button front",
+          "triangles": 44,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 full base cyan ring back",
+          "triangles": 96,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 base button back",
+          "triangles": 44,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        },
+        {
+          "name": "LOW \u2014 open arched solid webbing loop",
+          "triangles": 44,
+          "boundaryEdges": 0,
+          "nonmanifoldEdges": 0,
+          "degenerateFaces": 0,
+          "inconsistentWindingEdges": 0
+        }
+      ],
+      "boundsBlender": [
+        [
+          -0.025499999523162842,
+          0.0,
+          -0.010200000368058681
+        ],
+        [
+          0.013100000098347664,
+          0.1944010853767395,
+          0.009449999779462814
+        ]
+      ],
+      "dimensionsGLB": [
+        0.038599999621510506,
+        0.019650000147521496,
+        0.1944010853767395
+      ],
+      "gripBandDiametersXZ": [
+        0.011849999893456697,
+        0.013399999588727951
+      ],
+      "gripBandWorldDiametersXZ": [
+        0.023699999786913395,
+        0.026799999177455902
+      ]
+    }
+  },
+  "budgetMet": true,
+  "topologyValid": true,
+  "reviewStatus": "Actual eight views must be opened; no reference/fit acceptance from counts alone"
+}

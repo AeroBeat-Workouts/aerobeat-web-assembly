@@ -1,0 +1,109 @@
+{
+  "actualBuiltImportChecksPassed": true,
+  "rawGatePassed": false,
+  "rawErrors": [
+    "Failed to load resource: the server responded with a status of 404 (File not found)"
+  ],
+  "nativeRaws": 40,
+  "restorations": 41,
+  "actualSaberSha256": "814b87af76f781c0357ac5fa66da0e44f33b4f6146a0becee571e01950e7731d",
+  "actualGripDistanceGLB": 0.055404309430586905,
+  "containment": {
+    "C": {
+      "samples": 14,
+      "maxObservedMemoryCurrentBytes": 570449920,
+      "allSwapCurrentZero": true,
+      "kernelCpusetValues": [
+        "0-7"
+      ],
+      "allObservedTids0to7": true,
+      "firstSampleUnix": 1796772202.9124887,
+      "lastSampleUnix": 1796772235.1594691
+    },
+    "local": {
+      "samples": 14,
+      "maxObservedMemoryCurrentBytes": 164372480,
+      "allSwapCurrentZero": true,
+      "kernelCpusetValues": [
+        "None"
+      ],
+      "allObservedTids0to7": true,
+      "firstSampleUnix": 1796772203.0474453,
+      "lastSampleUnix": 1796772235.213101
+    }
+  },
+  "physicalReturn": true,
+  "rawResultSha256": "bdedf16799819848feca734265c68920f2485e7305472ed4d3271cd3b3425493",
+  "actualGlbMaterials": [
+    {
+      "doubleSided": true,
+      "name": "mat/reference-shell",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.8199999928474426,
+          0.8799999952316284,
+          0.9100000262260437,
+          1
+        ],
+        "metallicFactor": 0.23999999463558197,
+        "roughnessFactor": 0.25
+      }
+    },
+    {
+      "doubleSided": true,
+      "name": "mat/reference-grip",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.017999999225139618,
+          0.027000000700354576,
+          0.03500000014901161,
+          1
+        ],
+        "metallicFactor": 0.05000000074505806,
+        "roughnessFactor": 0.6200000047683716
+      }
+    },
+    {
+      "doubleSided": true,
+      "extensions": {
+        "KHR_materials_transmission": {
+          "transmissionFactor": 0.8799999952316284
+        },
+        "KHR_materials_ior": {
+          "ior": 1.4600000381469727
+        }
+      },
+      "name": "mat/reference-glass",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.25,
+          0.7799999713897705,
+          0.9399999976158142,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.11999999731779099
+      }
+    },
+    {
+      "doubleSided": true,
+      "emissiveFactor": [
+        0.006749999670311813,
+        0.2700000035762784,
+        0.38250000059604616
+      ],
+      "name": "mat/reference-glow",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.014999999664723873,
+          0.5199999809265137,
+          0.7400000095367432,
+          1
+        ],
+        "metallicFactor": 0.07999999821186066,
+        "roughnessFactor": 0.2199999988079071
+      }
+    }
+  ],
+  "noRuntimeOrArtAcceptance": true
+}

@@ -281,6 +281,8 @@ async function boot(){
     }
   }
   camera=new pc.Entity('R5-turntable-camera');camera.addComponent('camera',{projection:pc.PROJECTION_PERSPECTIVE,fov:30,nearClip:.01,farClip:30,clearColor:new pc.Color(0,0,0,1)});app.root.addChild(camera);
+  // KHR transmission samples uSceneColorMap; without a grab PlayCanvas binds fallback pink.
+  if(referenceEquipment)camera.camera.renderSceneColorMap=true;
   root=new pc.Entity('R5-production-skin');app.root.addChild(root);
   if(__GHOST_R5_EQUIPMENT__){
     const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(canonicalEquipmentConfigIdentityInput(equipmentConfigDefaults)));
@@ -288,9 +290,11 @@ async function boot(){
     gameEquipment=new AeroPlayCanvasRenderer({gameplayAssetBaseUrl:new URL('./sdk/entry.js',location.href).href});
     if(referenceEquipment){
       const selectedIds=new Set(referenceEquipment.selected.map(asset=>asset.id));
+      // New saber GLB owns its proportionate glow; the canonical .60-long halo is a duplicate.
+      if(selectedIds.has('flow-saber/flow-saber-v1'))gameEquipment.acquireSaberGlow=()=>null;
       const originalAppearance=gameEquipment.applyEquipmentGlbAppearance;
       // Instance-only private preview adapter. Keep the real stageSaber/stageGlove
-      // factories (transforms, mirror, halo and AO), not a parallel prop renderer.
+      // factories (transforms, mirror and AO), not a parallel prop renderer.
       gameEquipment.applyEquipmentGlbAppearance=function(entity,id,color,alpha){
         if(!selectedIds.has(id))return originalAppearance.call(this,entity,id,color,alpha);
         this.applyAssetAppearance(entity,id,color,alpha,false);
