@@ -14,7 +14,7 @@ const assetRoot=resolve(process.env.AEROBEAT_R5_EQUIPMENT_ASSETS??resolve(render
 const saber=resolve(assetRoot,'flow-saber/flow-saber-v1.glb'),glove=resolve(assetRoot,'boxing-glove/boxing-glove-v1.glb');
 let sequence=0;
 async function config(overrides={}){
-  const env={AEROBEAT_R5_EQUIPMENT:'1',AEROBEAT_R5_EQUIPMENT_ASSETS:assetRoot,AEROBEAT_R5_REFERENCE_SABER:undefined,AEROBEAT_R5_REFERENCE_GLOVE:undefined,AEROBEAT_R5_REFERENCE_SABER_GRIP_DISTANCE:undefined,...overrides};
+  const env={AEROBEAT_R5_EQUIPMENT:'1',AEROBEAT_R5_EQUIPMENT_ASSETS:assetRoot,AEROBEAT_R5_REFERENCE_SABER:undefined,AEROBEAT_R5_REFERENCE_GLOVE:undefined,AEROBEAT_R5_REFERENCE_GLOVE_VARIANTS:undefined,AEROBEAT_R5_REFERENCE_SABER_GRIP_DISTANCE:undefined,...overrides};
   const prior=Object.fromEntries(Object.keys(env).map(key=>[key,process.env[key]]));
   try{for(const [key,value] of Object.entries(env)){if(value===undefined)delete process.env[key];else process.env[key]=value;}
     return (await import(pathToFileURL(resolve(root,'vite.ghosts-r5.config.mjs')).href+'?test='+sequence++)).default;
@@ -193,4 +193,62 @@ test('actual SDK staging skips duplicate canonical halo only for selected refere
     assert.equal(instance.equipmentDiagnostics.assetMode,'glb');root.destroy();
   }
   assert.equal(appearanceCalls,2,'Authored GLB appearance path still runs for both hands');
+});
+
+test('four cuff files use the existing byte-checked catalog with explicit hand/body-detail identities',async()=>{
+  const temp=mkdtempSync(resolve(tmpdir(),'ghosts-cuffs-'));
+  try{
+    // Original SDK bytes are unit fixtures ONLY, never candidate-art/runtime evidence.
+    for(const lod of ['high','low'])for(const hand of ['left','right'])writeFileSync(resolve(temp,`game-body-${lod}-${hand}.glb`),readFileSync(glove));
+    const result=await config({AEROBEAT_R5_REFERENCE_GLOVE_VARIANTS:temp});
+    const selected=JSON.parse(result.define.__GHOST_R5_REFERENCE_EQUIPMENT__).selected;
+    assert.equal(selected.length,4);assert.equal(new Set(selected.map(a=>a.id)).size,4);
+    const plugin=result.plugins[0],id=plugin.resolveId(resolve(renderer,'src/gameplay-assets.js'));
+    const source=plugin.load(id).replaceAll(JSON.stringify(resolve(renderer,'src/gameplay-assets.js')+'?r5-original-catalog'),JSON.stringify(pathToFileURL(resolve(renderer,'src/gameplay-assets.js')).href));
+    const catalog=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64')),files=emitted(result);
+    assert.equal(catalog.gameplayAssets.length,base.gameplayAssets.length+3);
+    for(const lod of ['high','low'])for(const hand of ['left','right']){
+      const asset=selected.find(a=>a.skinLod===lod&&a.hand===hand);assert.ok(asset);
+      assert.equal(asset.privatePrototype,true);assert.deepEqual(catalog.gameplayAssets.find(a=>a.id===asset.id),asset);
+      const url=catalog.resolveGameplayAssetUrl(asset.id,'https://example.test/private/sdk/entry.js');
+      assert.deepEqual(files.get(new URL(url).pathname.replace('/private/','')),readFileSync(glove));
+    }
+    await assert.rejects(config({AEROBEAT_R5_REFERENCE_GLOVE_VARIANTS:temp,AEROBEAT_R5_REFERENCE_GLOVE:glove}),/not both/);
+    rmSync(resolve(temp,'game-body-low-right.glb'));
+    await assert.rejects(config({AEROBEAT_R5_REFERENCE_GLOVE_VARIANTS:temp}),/ENOENT/);
+    await assert.rejects(config({AEROBEAT_R5_REFERENCE_GLOVE_VARIANTS:temp,AEROBEAT_R5_EQUIPMENT:'0'}),/requires --equipment/);
+  }finally{rmSync(temp,{recursive:true,force:true});}
+});
+
+test('actual SDK glove factory selects matching cuff, mirrors once and reuses bounded pools through detail switches',async()=>{
+  const require=createRequire(resolve(renderer,'package.json')),pc=await import(pathToFileURL(require.resolve('playcanvas/build/playcanvas/src/index.js')));
+  const {AeroPlayCanvasRenderer}=await import(pathToFileURL(resolve(renderer,'src/renderer-facade.js')));
+  const source=readFileSync(resolve(root,'src/review/ghosts-r5.js'),'utf8');
+  const install=new Function(source.slice(source.indexOf('function installReferenceGloveVariants('),source.indexOf('let equipmentPoses=[];'))+';return installReferenceGloveVariants;')();
+  let lod='low',created=0;
+  const variants=['high','low'].flatMap(skinLod=>['left','right'].map(hand=>({id:`unit-cuff-${skinLod}-${hand}`,sha256:`${skinLod}-${hand}`,skinLod,hand})));
+  const instance=new AeroPlayCanvasRenderer();instance.hostedWorldRoot=new pc.Entity();
+  instance.gameplayAssetLoader.describe=()=>({state:'ready'});
+  instance.gameplayAssetLoader.resourceFor=id=>({instantiateRenderEntity(){created++;const entity=new pc.Entity(id);entity.loadedResourceId=id;return entity;}});
+  const original=instance.acquireEquipmentGlbEntity;
+  install(instance,[],()=>lod);assert.equal(instance.acquireEquipmentGlbEntity,original,'Old single-glove path is untouched');
+  install(instance,variants,()=>lod);
+  for(const next of ['low','high','low','high','low']){
+    lod=next;
+    for(const hand of ['left','right']){
+      const role=`${hand}_wrist`,key=`equipment/boxing-glove-v1:${role}`;
+      instance.stageGlove(role,{anchor:{x:0,y:0,z:0},scale:.75,orientation:{x:0,y:0,z:0,w:1}},'#ffffff',1);
+      const model=instance.equipmentGlbEntities.get(key),expected=variants.find(a=>a.skinLod===lod&&a.hand===hand);
+      assert.equal(model.loadedResourceId,expected.id);assert.deepEqual(model.referenceGloveVariant,expected);
+      assert.equal(model.getLocalScale().x,hand==='right'?-1:1);assert.equal(model.getLocalPosition().z,.05);
+      assert.equal(instance.equipmentPools.get(key)[0].getLocalScale().x,.75);
+      assert.ok(instance.equipmentPools.get(key).length<=3,'Only two detail models per role');
+    }
+  }
+  assert.equal(created,4,'No model growth across repeated detail changes');
+  instance.destroyEquipmentPools();
+  instance.stageGlove('left_wrist',{anchor:{x:0,y:0,z:0},scale:.75,orientation:{x:0,y:0,z:0,w:1}},'#ffffff',1);
+  assert.equal(created,5,'Disposed pools do not reuse stale cached entities');
+  lod='missing';assert.throws(()=>instance.acquireEquipmentGlbEntity('equipment/boxing-glove-v1:left_wrist','boxing-glove/boxing-glove-v1'),/Missing matching/);
+  instance.destroyEquipmentPools();instance.worldRoot.destroy();
 });

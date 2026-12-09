@@ -72,6 +72,34 @@ function posedJoint(name){
   const rest=new pc.Mat4().set(body.surface.inverseBindMatrices.subarray(i*16,i*16+16)).invert();
   return new pc.Mat4().mul2(body.entity.getWorldTransform(),new pc.Mat4().mul2(skin,rest));
 }
+// Private static cuff variants still instantiate through the actual SDK factory.
+// Keep its canonical role pool/root, so child offset and one right mirror remain SDK-owned.
+function installReferenceGloveVariants(renderer,variants,getLod){
+  if(!variants.length)return;
+  const acquire=renderer.acquireEquipmentGlbEntity,cache=new Map();
+  renderer.acquireEquipmentGlbEntity=function(poolKey,resourceId){
+    if(resourceId!=='boxing-glove/boxing-glove-v1')return acquire.call(this,poolKey,resourceId);
+    const hand=poolKey.endsWith(':left_wrist')?'left':poolKey.endsWith(':right_wrist')?'right':null;
+    const selected=variants.find(asset=>asset.skinLod===getLod()&&asset.hand===hand);
+    if(!selected)throw new Error('Missing matching reference glove cuff');
+    // SDK pool destruction (including context loss) also invalidates cached entities.
+    if(!this.equipmentPools.has(poolKey))for(const key of cache.keys())if(key.startsWith(poolKey+'|'))cache.delete(key);
+    const key=poolKey+'|'+selected.id;
+    let entity=cache.get(key);
+    const previous=this.equipmentGlbEntities.get(poolKey);
+    if(previous!==entity){
+      if(previous)previous.enabled=false;
+      if(entity)this.equipmentGlbEntities.set(poolKey,entity);else this.equipmentGlbEntities.delete(poolKey);
+    }
+    if(!entity){
+      entity=acquire.call(this,poolKey,selected.id);
+      if(!entity)throw new Error('Matching reference glove resource is unavailable');
+      cache.set(key,entity);
+      entity.referenceGloveVariant={id:selected.id,sha256:selected.sha256,skinLod:selected.skinLod,hand:selected.hand};
+    }
+    return entity;
+  };
+}
 let equipmentPoses=[];
 function stageGameEquipment(){
   if(!gameEquipment)return;
@@ -176,7 +204,7 @@ function describe(){
     rendererRevision:__GHOST_R5_RENDERER_REVISION__,metrics:metrics(),assets:assets??null,
     rig:standardRig?'standard-v1':'affine16-v1',bodyPoseSource:standardRig?(mode==='rest'?'gltf-rest':'authored-rotation-clip'):'design-affine-fixture',bodyPlacement:body?.entity.getLocalPosition().toArray()??null,
     variants:{available:[...surfaceVariants.keys()],current:variant},
-    gameEquipment:{...(referenceEquipment?{referenceEquipment}:{}),enabled:equipmentEnabled,state:gameEquipment?.gameplayAssetLoader.describe().state??'disabled',...gameEquipment?.equipmentDiagnostics,loadedIds:gameEquipment?.gameplayAssetLoader.describe().loadedAssetIds??[],shas:Object.fromEntries((typeof gameplayAssets==='undefined'?[]:gameplayAssets).filter(a=>['flow-saber','boxing-glove'].includes(a.role)).map(a=>[a.id,a.sha256])),factory:'AeroPlayCanvasRenderer.stageGameplayEquipment → stageSaber/stageGlove; actual GLBs/materials/halo/AO',poses:equipmentPoses,attachment:'posed palette × inverse bind^-1; authored palm grip frame; inferred contact, not supplied B geometry'},
+    gameEquipment:{...(referenceEquipment?{referenceEquipment}:{}),enabled:equipmentEnabled,state:gameEquipment?.gameplayAssetLoader.describe().state??'disabled',...gameEquipment?.equipmentDiagnostics,loadedIds:gameEquipment?.gameplayAssetLoader.describe().loadedAssetIds??[],shas:Object.fromEntries((typeof gameplayAssets==='undefined'?[]:gameplayAssets).filter(a=>['flow-saber','boxing-glove'].includes(a.role)).map(a=>[a.id,a.sha256])),factory:'AeroPlayCanvasRenderer.stageGameplayEquipment → stageSaber/stageGlove; actual GLBs/materials/halo/AO',activeGloveModels:[...(gameEquipment?.equipmentGlbEntities.values()??[])].filter(entity=>entity.enabled&&entity.referenceGloveVariant).map(entity=>entity.referenceGloveVariant),poses:equipmentPoses,attachment:'posed palette × inverse bind^-1; authored palm grip frame; inferred contact, not supplied B geometry'},
     diagnosticHandCamera,
     camera:camera?{position:camera.getPosition().toArray(),target:[...(diagnosticHandCamera?.target??poseCamera().target)],fov:camera.camera.fov,lockedFront:diagnosticHandCamera===null&&angle===0}:null,
     renderSettings:{width:canvas.width,height:canvas.height,pixelRatio:1,deviceType:app?.graphicsDevice.deviceType??null,antialias:app?.graphicsDevice.gl?.getContextAttributes()?.antialias??null},
@@ -294,6 +322,7 @@ async function boot(){
     gameEquipment=new AeroPlayCanvasRenderer({gameplayAssetBaseUrl:new URL('./sdk/entry.js',location.href).href});
     if(referenceEquipment){
       const selectedIds=new Set(referenceEquipment.selected.map(asset=>asset.id));
+      installReferenceGloveVariants(gameEquipment,referenceEquipment.selected.filter(asset=>asset.role==='boxing-glove'&&asset.skinLod),()=>lod);
       // New saber GLB owns its proportionate glow; the canonical .60-long halo is a duplicate.
       if(selectedIds.has('flow-saber/flow-saber-v1'))gameEquipment.acquireSaberGlow=()=>null;
       const originalAppearance=gameEquipment.applyEquipmentGlbAppearance;

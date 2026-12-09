@@ -2,14 +2,22 @@
 
 Derrick approved this phase through C4 on December 8, 2026 at 14:54 ET. Build Flow sabers and Boxing gloves first; the helmet is held. Preserve the actual hands, body, rig, weights, rest transforms, morphs and poses. No new asset is art-accepted yet.
 
-## Current execution — December 9, 08:24 ET
+## Current execution — December 9, 08:50 ET
+
+Saber007 source and its unchanged-profile native controller are ready for the first real export. Parent read all controller lines and the43-line READY. Checkpoint, fresh B admission and a separate one-job release are next. There has been no native load this morning.
+
+The approved matching-cuff adapter is implemented in the existing private build/catalog/viewer. It loads all four byte-checked game files and selects the body-detail/hand match through the actual SDK factory; the SDK still owns offsets and the single right mirror. The existing capture asserts all four loaded identities and the two active matches. Ten source tests pass, including original behavior, actual factory mirroring, bounded pool reuse and disposal. These are source checks, not candidate-browser acceptance. The initial inventory/root test-setup failures and correction are recorded in runtime-fit-005/control/adapter-source-debug.md.
+
+Glove004 matched-cuff source is still in progress. Focused source checking caught right-cuff inner/outer crossings between rows; the author is correcting those lower rows in the same topology before export. No model artifact or fit pass is claimed yet.
+
 
 The overnight standdown was honored. At08:03 the owning checkout was at the pushed checkpoint `fff9c19ea11b2b68e9cfdd686f3a255b53d42402` with no tracked changes. The existing model Beads and owners were confirmed. Memory search was healthy (`local-vector`,1,654 records), and the hardware registry was queried. Each native load still needs fresh admission and its own explicit serialized clearance.
 
 The first of at most two new-day product passes is underway, **source only**:
 
 - Saber007: the existing author has implemented a lower swept reference head, a four-times-wider authored glow core and emission strength3.0 instead of.45. A deeper, locally fitted grip is being finalized from the existing actual four-case hand sections. The old grip's narrow side has only about1.5mm clearance, while its finger-facing side has11–24mm at several sections; uniform growth would clip the narrow side. Actual exported views and gameplay readability are not tested yet.
-- Glove004: the existing author is rounding the curled thumb and cleaning the palm and cuff. Parent measured an important limit: the shared cuff union leaves up to about29mm extra directional clearance at the mouth for an individual hand/detail case, before padding. Merely reducing the clearance margin cannot close every wrist gap. The author is choosing the smallest real cuff correction; do not claim tight contact from union containment.
+- Glove004: the rounded thumb and cleaner local cuff source is checkpointed at `3f79dd72c8ed7353b35d8af958ad6cac55659bf2`. Parent measured an important limit: the shared cuff union leaves about23–34mm extra directional clearance for individual hand/detail cases. Merely reducing padding cannot close every wrist gap.
+- **C4 approved the bounded solution at08:31:44:** four static cuff variants, body HIGH/LOW × left/right, with the same upper glove. The author changes only the lower cuff loops; parent adds matching selection in the existing private adapter. Preserve all3,577 input witnesses. Each model still encloses all2,630 original/posed hand witnesses, but its throat is checked against its own wrist case rather than the three foreign cases. This explicitly replaces universal-cuff containment, not body preservation. No frame, scale, mirror, rig or SDK change. Count every exported variant: each game model is planned at2,432 triangles, all four total9,728, two visible models4,864; four material families and zero texture maps. Actual bytes/resident costs remain to be measured. The variants stay within today's two product passes. Approval followed question `0779b94c-a96d-4bbb-9c83-552a4f00c682`.
 - C005: the existing runtime worker prepared six controller copies for the new namespace, ports37681/37682 and December9 window. Exact-retarget and syntax checks pass. Parent read the full31-line READY and two-line check log. Runtime READY deliberately awaits actual007/004 bytes and the new005 build; no native/browser/SSH/heavy work or old-build tests were run.
 
 **Next executable check:** finish the bounded model source, checkpoint completed edits, serialize the two B exports with full physical return between them, inspect every actual high/game view, then exercise the real paired005 build early. Use genuinely fresh literal critics only after self-visible model faults are addressed. Keep all original captures, errors and scores unchanged. Send final boards through C4 within the two-pass limit.

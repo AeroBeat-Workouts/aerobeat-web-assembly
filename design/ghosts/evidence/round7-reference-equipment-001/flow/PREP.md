@@ -1,4 +1,50 @@
-# Flow saber006 — actual binary closed; art NOT YET
+# Flow saber007 — December9 product pass1 of maximum2; SOURCE ONLY
+
+All eight literal front/side/back/three-quarter and detail crops were personally reopened this morning. The006 bulb and long generic neck do not match the reference's low, wide overhanging emitter housing.006 and actual004 captures are frozen. No native/SSH/heavy work is released.
+
+##007 concrete geometry choices BEFORE coding
+
+- Replace the bulb's.0203asset axial depth with a **low swept shoulder plate**, approximately.010asset deep. Lowest broad ring staysY.1155, preserving the known4.741mmWORLD clearance beyond the selected actual forward hand extent. Underside bridges the neck at radius.0090; the overhang immediately flares toXradius.0160/Zradius.0120, then tapers toward the top rimX.0136/Z.0114. This preserves enough lip thickness around a circular.0106-radius well without an inverted inner rim. The top sweeps by±.0020Y front-to-back rather than forming a rotational cup. The front lip droops, the back rises. No growth into the hand is hidden.
+- Keep an actual recessed central well. Its bottom isY.1230; a dark seat rises toY.1300 with radius.0103. The white lip surrounds, but does not hide, the dark seat. A conspicuous cyan emitter rim(radius.00845/tube.00090) is above the seat atY.1308. This is one white shoulder, one dark well/seat and one luminous rim, not stacked decorative spool rings.
+- Keep exactG=.055404309430586905, factory2 and accepted total length.2544010857213576. Put the thicker glass root atY.1280/radius.0078, gently taper throughY.230/radius.0052 toY.2486/radius.0034 and the existing rounded end. Visible glass now starts closer to the low head rather than atop a tall bulb.
+- **Actual black-background readability:** widen the existing closed12-triangle tapered emissive core from radius.00080→.0032 at its root and.00025→.0010 near its tip; extend itY.1320–.2520 inside physical glass. Use the SAME physical glow material family, but raise its Principled emission strength.45→3.0. This deliberately also brightens the existing cyan controls/rims. No halo, unlit, emissive glass, texture or fifth material. Transmitting glass retains.88/1.46/.12. The broader real emitted surface, not a studio reflection streak, is the candidate readability correction. Actual app proof remains pending.
+- Keep the broad thin base-root ribbon, but roll its cross-section40degrees so the front/back no longer see only its thickness. Both roots and closed open-loop topology stay unchanged. Existing shared directional panel boundaries remain; no overlay geometry or fake-hole repair.
+- **Measured grip correction (same G and seats):** deepen the oval selectively in HandY/BlenderZ while holding HandX near its actual limits. At G, use full WORLD X/Y29.76/56mm, local centerY+3mm, versus00627.96/41.12mm and center0. At HandZ−.060 use34.88/52mm and centerY+2mm. At HandZ+.060 taper back to30.6/43.6mm and centerY−3.5mm; add a localized thumb constriction at+.074 using27.48/42mm and centerY−3mm. Keep the base rows unchanged. Reuse the old .067 and .1135 stations for the thumb constriction and forward−.095 section: no new rows or triangles.
+
+  Proposed asset `(Y,centerX,centerZ,radiusX,radiusZ)` stations, in ascending Y, are the original base0/.002/+HandZ.095 rows, then:
+  - `(g−.079899/2,0,−.0015,.00720,.01075)`
+  - `(g−.074/2,0,−.0015,.00687,.01050)`
+  - `(g−.060/2,0,−.00175,.00765,.01090)`
+  - `(g−.040/2,0,.00075,.00789,.01300)`
+  - `(g−.020/2,0,.00100,.00758,.01300)`
+  - `(g,0,.00150,.00744,.01400)`
+  - `(g+.033437/2,0,.00100,.00782,.01350)`
+  - `(g+.040/2,0,.00100,.00791,.01350)`
+  - `(.081,0,.00100,.00836,.01325)`
+  - `(g+.060/2,0,.00100,.00872,.01300)`
+  - `(g+.080/2,0,.00100,.00950,.01200)`
+  - `(g+.095/2,0,.00300,.00920,.01250)`
+  - original upper neck endpoint `(.1165,0,0,.0092,.0086)`.
+
+  Existing actual source helper was reused in memory to regenerate360rays/all4cases at the recommended seats, including2mm-spaced axial planes. The first deeper proposal passed the original twelve planes but clipped LOW-R around HandZ+.074; a second intermediate constraint near−.016 also limited depth. The final localized taper above accounts for those observed bottlenecks instead of trusting sparse planes or far/open rays. This remains sampled source geometry, not exhaustive collision/contact or a snug-fit acceptance. The G+HandY gap is reduced, not guaranteed eliminated; real app views decide. No G/seat/hand/scale change is proposed.
+
+### Final margin selection after parent's complete measurement handoff
+
+Choose the restrained56mm maximum WORLD depth, not the extremal70mm oval, to protect the literal side silhouette. The final table above includes a.00010asset Xradius trim from the initial proposal and a.00950asset Xradius cap. This gives at most38mm WORLD Xdiameter and a source-triangle radial minimum.732965mmWORLD, within the requested.65–.8mm target. This small X-only margin adjustment does not undo the selected finger-facing depth increase. No further parent measurement is needed.
+
+##007 SOURCE READY checks (no native run)
+
+Budget remains1472game/3056high triangles; no additional rows were needed for the measured grip. Game allocation is hilt756 + guard164 + glass76 + core12 + darkseat64 + rings216 + controls84 + ribbon100. Pure-source closed-part/Euler, syntax and diff checks pass. The core is inside glass across101 axial samples. Four existing PBR families and zero maps remain; only the existing glow emission strength changes deliberately.
+
+Actual-source sampling reused the existing importer/Flow palette/four weights/inverse Hand helper in memory, without changing its frozen files. There are120 axial planes (including2mm steps) and360directions/all4cases:106251 finite ray comparisons. Final analytic-ellipse minimum radial separation is.496387mmWORLD. Open rays were not filled. A check sliced the actual low/high authored hilt triangles (rather than the analytic ellipse) at those same axial planes and rays: minimum source-mesh radial gap.732965mmWORLD, HIGH-R HandZ−.052/359degrees. Actual source-triangle per-case minima are LOW-L1.48853mm, LOW-R1.00149mm, HIGH-L1.80477mm, HIGH-R.732965mm. These are hilt-only radial samples, not full-prop hardware clearance, exhaustive collision/contact, Euclidean wall thickness or a snug-fit claim.
+
+G and parent seats stay EXACT, with only the authored local section center varying as explicitly tabulated. The approved total length and scale2 stay unchanged. The actual binary006 glass is known closed; no geometry was altered to repair the Blender roundtrip/check discrepancy. That existing diagnostic remains separate from actual binary acceptance; native history is untouched.
+
+BothLODs, actual export/reopen and all eight actual views are still required after a separate serialized GO. Native self-visible inspection precedes fresh literal critics. This is December9 pass1 of maximum2, not authorization for more modeling loops. No art/contact/black-background-readability/Quest acceptance is implied by source checks.
+
+---
+
+# Frozen006 record — actual binary closed; art NOT YET
 
 005 is frozen and independently judged NOT YET in every view. Both critic reports and all eight literal crops were opened for this correction. The old two-oval/two-dark-region rule was an implementation mistake, not design truth. The parent separately released ONE006native job22:34:46ET; it exported/reopened/rendered bothLODs and physically returned22:36:24.045ET. Actual low1472/high3056triangles; all eight views personally opened. The Blender roundtrip check reports4 low/20 high boundary edges, but independent actual binary POSITION/index edge checks prove both glass meshes closed (Euler2, zero bad adjacency/winding). Exact roundtrip substep remains unproven; native diagnostics are preserved. The head still reads as a bulb/cup rather than the literal swept layered overhang. See cleanup-006/REVIEW.md and native-cleanup-006/result.json. No repair/retry or further code change is authorized or attempted. The source proposal below is retained as the pre-execution record, not a passing acceptance claim.
 

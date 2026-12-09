@@ -13,7 +13,9 @@ const high=process.env.AEROBEAT_R5_HIGH_GLB,low=process.env.AEROBEAT_R5_LOW_GLB;
 const beforeHigh=process.env.AEROBEAT_R5_BEFORE_HIGH_GLB,beforeLow=process.env.AEROBEAT_R5_BEFORE_LOW_GLB;
 if(Boolean(beforeHigh)!==Boolean(beforeLow))throw new Error('Provide both before high/low GLBs.');
 const equipmentReview=process.env.AEROBEAT_R5_EQUIPMENT==='1';
-const referenceInputs={saber:process.env.AEROBEAT_R5_REFERENCE_SABER,glove:process.env.AEROBEAT_R5_REFERENCE_GLOVE};
+const referenceGloveVariants=process.env.AEROBEAT_R5_REFERENCE_GLOVE_VARIANTS;
+if(referenceGloveVariants&&process.env.AEROBEAT_R5_REFERENCE_GLOVE)throw new Error('Choose reference glove or cuff variants, not both');
+const referenceInputs={saber:process.env.AEROBEAT_R5_REFERENCE_SABER,glove:referenceGloveVariants?resolve(referenceGloveVariants,'game-body-high-left.glb'):process.env.AEROBEAT_R5_REFERENCE_GLOVE};
 const referenceGripInput=process.env.AEROBEAT_R5_REFERENCE_SABER_GRIP_DISTANCE;
 if(referenceGripInput!==undefined&&(!referenceInputs.saber||!referenceGripInput.trim()||!Number.isFinite(Number(referenceGripInput))||Number(referenceGripInput)<0))throw new Error('Reference saber grip distance requires --reference-saber and a finite number >=0');
 const referenceGripDistance=referenceGripInput===undefined?.09:Number(referenceGripInput);
@@ -55,16 +57,19 @@ if(equipmentReview){
   }
   if(referenceReview){
     const original=await import(pathToFileURL(catalogPath).href),overrides=[];
-    for(const [prop,input] of Object.entries(referenceInputs)){
-      if(!input)continue;
-      const id=prop==='saber'?'flow-saber/flow-saber-v1':'boxing-glove/boxing-glove-v1';
+    const inputs=Object.entries(referenceInputs).flatMap(([prop,input])=>!input?[]:prop==='glove'&&referenceGloveVariants?
+      ['high','low'].flatMap(skinLod=>['left','right'].map(hand=>({prop,skinLod,hand,input:resolve(referenceGloveVariants,`game-body-${skinLod}-${hand}.glb`)}))):[{prop,input}]);
+    for(const {prop,input,skinLod,hand} of inputs){
+      const baseId=prop==='saber'?'flow-saber/flow-saber-v1':'boxing-glove/boxing-glove-v1';
+      const suffix=skinLod?`-body-${skinLod}-${hand}`:'';
+      const id=baseId+(skinLod&&!(skinLod==='high'&&hand==='left')?suffix:'');
       const source=readFileSync(resolve(input));
       // Reject bad containers at build time; PlayCanvas still parses/validates the
       // actual mesh at runtime after the existing loader's length/SHA checks.
       if(source.length<20||source.readUInt32LE(0)!==0x46546c67||source.readUInt32LE(4)!==2||source.readUInt32LE(8)!==source.length||source.readUInt32LE(16)!==0x4e4f534a)throw new Error(`Invalid reference GLB: ${prop}`);
       const document=JSON.parse(source.subarray(20,20+source.readUInt32LE(12)).toString('utf8'));
       if(document.asset?.version!=='2.0'||!document.meshes?.length)throw new Error(`Reference GLB has no mesh: ${prop}`);
-      const path=`private-reference/${prop}.glb`,asset={...gameplayAssets.find(asset=>asset.id===id),path,manifestPath:null,bytes:source.length,sha256:createHash('sha256').update(source).digest('hex'),privatePrototype:true,...(prop==='saber'?{gripDistanceGLB:referenceGripDistance}:{})};
+      const path=`private-reference/${prop}${suffix}.glb`,asset={...gameplayAssets.find(asset=>asset.id===baseId),id,path,manifestPath:null,bytes:source.length,sha256:createHash('sha256').update(source).digest('hex'),privatePrototype:true,...(skinLod?{skinLod,hand}:{}),...(prop==='saber'?{gripDistanceGLB:referenceGripDistance}:{})};
       overrides.push(asset);files.push({fileName:`assets/gameplay/private-reference-preview/${path}`,source});
     }
     referenceMetadata={kind:'private reference prototypes; not an SDK release or new-art acceptance',baseSdk:{revision,release:gameplayAssetReleaseVersion,sourceCommit:original.gameplayAssetSourceCommit,inventorySha256:original.gameplayAssetInventorySha256,proofSha256:original.gameplayAssetProofSha256},selected:overrides};
@@ -74,7 +79,7 @@ if(equipmentReview){
       export * from ${JSON.stringify(catalogPath+'?r5-original-catalog')};
       import * as base from ${JSON.stringify(catalogPath+'?r5-original-catalog')};
       const selected=${JSON.stringify(overrides)};
-      export const gameplayAssets=Object.freeze(base.gameplayAssets.map(asset=>Object.freeze(selected.find(item=>item.id===asset.id)??asset)));
+      export const gameplayAssets=Object.freeze([...base.gameplayAssets.map(asset=>Object.freeze(selected.find(item=>item.id===asset.id)??asset)),...selected.filter(item=>!base.gameplayAssets.some(asset=>asset.id===item.id)).map(Object.freeze)]);
       export const gameplayAssetReleaseVersion='private-reference-preview';
       export const gameplayAssetSourceCommit=null,gameplayAssetInventorySha256=null,gameplayAssetProofSha256=null;
       export const gameplayAssetSet=Object.freeze({...base.gameplayAssetSet,name:'private-reference-preview',release:gameplayAssetReleaseVersion});

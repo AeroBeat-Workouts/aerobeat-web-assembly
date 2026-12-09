@@ -1,4 +1,4 @@
-"""Flow saber006: literal swept head, directional control layout and base ribbon.
+"""Flow saber007: low swept emitter shoulder and broad physical luminous blade.
 
 Literal front/side/back/3q and emitter/strap details are the design source.
 TRELLIS remains hidden silhouette/proportion reference ONLY, not required mesh.
@@ -18,40 +18,41 @@ GRIP_Y = 0.055404309430586905  #003 frame/socket retained exactly
 # GLB XY parallel HandXY. Blender XZ is this section; HandZ=2*(GRIP_Y-BlenderY).
 # Parent seats L(.042,.073),R(-.040,.0735) are PRIVATE PER-HAND transforms.
 # This shared mesh has NO X translation masquerading as a handed seat correction.
-# Sections use all finite15degree radial limits, with1.5mm WORLD radial allowance.
-# Null rays are open, not permission to inflate: body fullwidth capped.038world.
-# Rounded-down values are a source starting fit, NOT continuous collision/contact proof.
+#007 uses actual360degree rays/all4cases at recommended seats and2mm axial samples.
+# Only local depth/center growth; explicit thumb constriction from observed+.074Z bottleneck.
+# Null/far rays are not permission to fill the cage. Actual app/contact remains unaccepted.
 HILT_SECTIONS = [
     (0,0,.0005,.0056,.0056),(.002,0,-.0001,.0074,.0075),
     (GRIP_Y-.095/2,0,-.001625,.00850,.01050),
-    (GRIP_Y-.079899/2,0,-.001500,.00695,.01022),
-    (GRIP_Y-.060/2,0,-.002000,.00762,.01120),
-    (GRIP_Y-.040/2,0,.000375,.00759,.01116),
-    (GRIP_Y-.020/2,0,0,.00723,.01063),
-    (GRIP_Y,0,0,.00699,.01028),
-    (.067,0,0,.00732,.01076),
-    (GRIP_Y+.033437/2,0,0,.00747,.01098),
-    (GRIP_Y+.040/2,0,0,.00756,.01111),
-    (.081,0,0,.00800,.01175),  #all005 waist rows above remain unchanged
-    (GRIP_Y+.060/2,0,0,.00837,.01005),
-    (GRIP_Y+.080/2,0,0,.00918,.00780),
-    (.1135,0,0,.00840,.00770),(.1165,0,0,.00920,.00860),
+    (GRIP_Y-.079899/2,0,-.001500,.00720,.01075),
+    (GRIP_Y-.074/2,0,-.001500,.00687,.01050),
+    (GRIP_Y-.060/2,0,-.001750,.00765,.01090),
+    (GRIP_Y-.040/2,0,.000750,.00789,.01300),
+    (GRIP_Y-.020/2,0,.001000,.00758,.01300),
+    (GRIP_Y,0,.001500,.00744,.01400),
+    (GRIP_Y+.033437/2,0,.001000,.00782,.01350),
+    (GRIP_Y+.040/2,0,.001000,.00791,.01350),
+    (.081,0,.001000,.00836,.01325),
+    (GRIP_Y+.060/2,0,.001000,.00872,.01300),
+    (GRIP_Y+.080/2,0,.001000,.00950,.01200),
+    (GRIP_Y+.095/2,0,.003000,.00920,.01250),
+    (.1165,0,0,.00920,.00860),
 ]
 # Actual saved hand-majority forwardmost HandZ=-.11545023355933237.
 # Lowest broad hardwareY=.1155 =>4.741mm WORLD beyond that selected geometry.
 # One swept outer shoulder, lip and ACTUAL recessed well, not stacked spool bands.
 GUARD_SECTIONS = [
-    (.1155,0,0,.0090,.0083),(.1205,0,.0008,.0136,.0118),
-    (.1270,0,.0014,.0154,.0126),(.1325,0,.0015,.0148,.0120),
-    (.1340,0,.0015,.0132,.0108),(.1340,0,0,.0094,.0094),
-    (.1310,0,0,.0088,.0088),
+    (.1155,0,0,.0090,.0083),(.1165,0,0,.0160,.0120),
+    (.1200,0,.0002,.0158,.0118),(.1235,0,.0003,.0147,.0116),
+    (.1255,0,0,.0136,.0114),(.1255,0,0,.0106,.0106),
+    (.1230,0,0,.0089,.0089),
 ]
-GUARD_SWEEP = [0,.0007,.0013,.0018,.0018,.0015,0]
-BLADE_PROFILE = [(.1332,.0068),(.2260,.0042),(.2486,.0028),
-                 (.2534,.00125),(LENGTH,.00018)]  #gentle taper into rounded tip
-CORE_PROFILE = [(.1388,.00080),(.2520,.00025)]  #same closed12tri core/glow family
-COLLAR_PROFILE = [(.0092,.1311),(.0094,.1373),(.0070,.1373),(.0070,.1311)]
-EMITTER_RING = (.1375,.00735,.00065)
+GUARD_SWEEP = [0,0,.0010,.0017,.0020,.0015,0]
+BLADE_PROFILE = [(.1280,.0078),(.2300,.0052),(.2486,.0034),
+                 (.2534,.00145),(LENGTH,.00018)]
+CORE_PROFILE = [(.1320,.0032),(.2520,.0010)]  #closed12tri;4x wider actual emitted surface
+COLLAR_PROFILE = [(.0089,.1231),(.0103,.1300),(.0079,.1300),(.0079,.1231)]
+EMITTER_RING = (.1308,.00845,.00090)
 BASE_RING_RADIUS, BASE_RING_TUBE = .0048,.00055
 CONTROL_Y, CONTROL_RADIUS = .108,.0028
 # Two joined cubic ribbon center curves. BOTH roots are at the lower base.
@@ -87,8 +88,9 @@ def section_at(y,sections=HILT_SECTIONS):
 
 def panel_at(quadrant,y):
     """Explicit directional macro regions; no two-oval or face-center colour rule."""
-    end=.067 if quadrant==1 else .081
-    full_end=.065 if quadrant==1 else .079
+    end=.081
+    full_end=.079
+    if quadrant==1 and .065<=y<=end:return .86,(.0239,end)  #dark shoulders around WHITE tongue
     start=.0239;bottom_full=GRIP_Y-.060/2
     if start<=y<=end:
         half=MAIN_HALVES[quadrant]
@@ -115,10 +117,12 @@ def hilt_data(sides):
         _,cx,cz,rx,rz=section_at(y)
         for quadrant in range(4):
             center=quadrant*math.pi/2;half,band=panel_at(quadrant,y)
+            tongue=quadrant==1 and .065<=y<=.081
+            inner=(.09+(.86-.055-.09)*min(1,(y-.065)/(.081-.065))) if tongue else half-.055
             angles=[center-half]
-            angles += [center-half+.055+(half-.055)*k/(dark//2) for k in range(dark//2)]
-            angles += [center+(half-.055)*k/(dark//2) for k in range(dark//2)]
-            angles += [center+half-.055,center+half]
+            angles += [center-inner+inner*k/(dark//2) for k in range(dark//2)]
+            angles += [center+inner*k/(dark//2) for k in range(dark//2)]
+            angles += [center+inner,center+half]
             for k,angle in enumerate(angles):
                 recess=.00002 if band and 1<k<dark+1 else 0
                 vertices.append((cx+(rx-recess)*math.cos(angle),y,cz+(rz-recess)*math.sin(angle)))
@@ -130,7 +134,10 @@ def hilt_data(sides):
             for k in range(per):
                 i=quadrant*per+k;n=(i+1)%sides
                 faces.append((j*sides+i,j*sides+n,(j+1)*sides+n,(j+1)*sides+i))
-                materials.append((2 if k in (0,dark+1) else 1 if 1<=k<=dark else 0) if active else 0)
+                if quadrant==1 and .065<=heights[j] and heights[j+1]<=.081:
+                    materials.append(1 if k in (0,dark+1) else 0)  #white central tongue over dark shoulders
+                else:
+                    materials.append((2 if k in (0,dark+1) else 1 if 1<=k<=dark else 0) if active else 0)
     faces.append(tuple((len(heights)-1)*sides+i for i in range(sides)));materials.append(0)
     return vertices,faces,materials
 
@@ -157,6 +164,9 @@ def strap_data(steps):
         t=[b[k]-a[k] for k in range(3)];length=math.sqrt(sum(v*v for v in t));t=[v/length for v in t]
         w=[-t[2]*t[0],-t[2]*t[1],1-t[2]*t[2]];length=math.sqrt(sum(v*v for v in w));w=[v/length for v in w]
         n=[t[1]*w[2]-t[2]*w[1],t[2]*w[0]-t[0]*w[2],t[0]*w[1]-t[1]*w[0]]
+        roll=math.radians(40);co,si=math.cos(roll),math.sin(roll)
+        w,n=([co*w[k]+si*n[k] for k in range(3)],
+             [co*n[k]-si*w[k] for k in range(3)])  #broad face readable in front/back too
         width=STRAP_WIDTH*(.35+.65*min(1,i/2,(len(points)-1-i)/2))  #narrow root tabs enter base
         for sn,sw in [(-1,-1),(1,-1),(1,1),(-1,1)]:
             vertices.append(tuple(p[k]+sn*n[k]*STRAP_THICKNESS/2+sw*w[k]*width/2 for k in range(3)))
@@ -199,7 +209,7 @@ def run(source,output):
         bsdf.inputs['Transmission Weight'].default_value=transmission
         if emission:
             bsdf.inputs['Emission Color'].default_value=(*emission,1)
-            bsdf.inputs['Emission Strength'].default_value=.45
+            bsdf.inputs['Emission Strength'].default_value=3.0  #007 brighter physical family; no unlit/halo
         return mat
     shell=material('mat/reference-shell',(.82,.88,.91),.24,.25)
     grip=material('mat/reference-grip',(.018,.027,.035),.05,.62)
@@ -266,13 +276,18 @@ def run(source,output):
         levels[level]=objects
         for obj in objects:obj.hide_render=True;obj.hide_set(True)
 
-    report={'method':'procedural006 swept recessed head, FRONT/SIDE grips, BACK shield and base ribbon',
+    report={'method':'procedural007 low swept shoulder, thicker physical glass/core, rolled base ribbon',
+            'productPass':'December9 pass1ofMAX2; source changes not art/contact acceptance',
+            'glowEmissionStrength':3.0,
             'lengthDeltaFrom005':.060,'broadHardwareStartY':.1155,
             'sourceForwardmostHandZ':-.11545023355933237,
             'panelLayout':'FRONT upper circular control/dark descending strip and long grip; BACK white shield over lower dark grip; SIDE long dark panel/cyan edge',
             'gripDimensionsStatus':'source loft from all4 actual FlowGripHand cases/common per-hand seats; actual contact/fit NOT accepted',
             'parentSeatsHandXY':{'left':[.042,.073],'right':[-.040,.0735]},
-            'sectionRadialAllowanceWorld':.0015,
+            'sectionRadialAllowanceWorld':.00065,
+            'sourceSampledMinimumRadialGapWorld':.0007329651036746612,
+            'sourceSampling':'actual authored hilt triangles/all4cases/360degrees/120axialplanes including2mm steps; NOT full-prop or continuous collision/contact',
+            'sourceAnalyticEllipseMinimumRadialGapWorld':.0004963870760665255,
             'hiltSectionsBlender':HILT_SECTIONS,'guardSectionsBlender':GUARD_SECTIONS,
             'gripBandBlenderY':[.043,.067],
             'integratedPanelBoundary':True,

@@ -71,6 +71,19 @@ function validateReferenceSelection(d){
     assert.equal(gear.shas[id],selected.sha256,'Description must match the actual selected catalog hash');
     assert.ok(gear.loadedIds.includes(id),'Selected reference prop must actually be loaded');
   }
+  const cuffs=gear.referenceEquipment.selected.filter(asset=>asset.role==='boxing-glove'&&asset.skinLod);
+  if(cuffs.length){
+    assert.equal(cuffs.length,4,'All four approved static cuff variants are required');
+    for(const asset of cuffs){assert.equal(gear.shas[asset.id],asset.sha256);assert.ok(gear.loadedIds.includes(asset.id));}
+    if(gear.enabled&&d.mode==='boxing'){
+      assert.equal(gear.activeGloveModels.length,2);
+      for(const hand of ['left','right']){
+        const expected=cuffs.find(asset=>asset.skinLod===d.lod&&asset.hand===hand);
+        assert.ok(expected,'Matching body-detail/hand cuff required');
+        assert.deepEqual(gear.activeGloveModels.find(asset=>asset.hand===hand),{id:expected.id,sha256:expected.sha256,skinLod:d.lod,hand});
+      }
+    }else assert.deepEqual(gear.activeGloveModels,[],'No stale cuff model may remain enabled');
+  }
 }
 const restore=async label=>{
   const row={label,pass:false};result.restorations.push(row);
