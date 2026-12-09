@@ -6,6 +6,16 @@ Parent plan: `.plans/2026-12-08-daily-quest-p0.md`.
 Bead: aerobeat-web-assembly-fz8cg.11.
 Branch: menu-integration.
 
+## Runtime mapper diagnosis — December 9, 14:54 ET
+
+C4 clarified there is no additional written general reach rule. One bounded executable runtime pass, no new tests or implementation: actual `projectSessionTargets` -> renderer `iconRenderPosition`, native `targetCenterForPlacement`/`flowNoteCellBox` and `measuredColliderSample`.
+
+Isolated LEFT opposite-top canonical cell3 remains LEFT/cell3. At beat-center and heading0, actual formatter produces world(+1.5,2,0); native judge center(3,2), box±0.5. Fixed native-grid normalized wrist(.875,1/6) projects to that same judge(3,2). Root projection and renderer preserve hand/cell; native coordinator1913 selects the authored hand and1935 sweeps only its actual resolved saber against the unchanged event. Animation changes bounce/sky/Z, not hand/cell. This is an executable coordinate diagnosis, not calibrated physical reach acceptance. Known native calibration stores measured shoulder-to-wrist spans, but no actual human calibration/reach oracle was provided and no arm-length consumer was found in gameplay; saber volume matters too. Do not declare the corner physically unreachable from this pass.
+
+Explicit new turn-gesture1-based inputs use that same path: L6/R10 -> world(-.5,1)/(-.5,0); L5/R9 ->(-1.5,1)/(-1.5,0); R7/L11 ->(.5,1)/(.5,0); R8/L12 ->(1.5,1)/(1.5,0). Runtime executable preserved all hands/cells. Native judgeX=worldX+1.5,Y=worldY. Coordinates are at heading0 before any common lane/rig transform, not a demonstration of an active turn. If producer appends these events after conversion, no later safety hand/cell correction appeared in the traced path. This pass exercised the supplied exact event coordinates, not the unavailable local turn-appender filename.
+
+**Derrick choice, not implementation:** A) keep isolated opposite-top cell3 but switch LEFT to RIGHT (preserve position, change hand); B) keep LEFT but move cell3 to own-inner cell1 (world-.5,2; preserve hand, change position). Neither is an approved existing rule or proof of universal reach. Ask explicitly whether chosen behavior should also apply to intentional turn-gesture cross-body pairs. NO CLAMP or new policy pending choice.
+
 ## Current result — December 9, 14:41 ET
 
 `AEROBEAT_LIVE_REACH=1 node --test test/webcam-playability-binding.test.js` **5/5 PASS, 11.1s**. This includes normal GET of an already-derived current selected package and its genuine matching song audio, followed by the actual Root importer and native runtime receiving function. It is not grep evidence or a copied implementation. No browser was started and no analysis/pick/model request was submitted.
