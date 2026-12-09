@@ -4,14 +4,14 @@ exec(open('/home/derrick/aerobeat-solo-equipment-001/saber2.py').read().split('d
 from mathutils.bvhtree import BVHTree as _B
 def build_saber3():
     clear(keep=[o.name for o in hands.values()])
-    W=mat('S_white',(.90,.92,.95),.22);D=mat('S_dark',(.10,.12,.15),.6)
-    GL=mat('S_glow',(.0,.05,.1),.9,emit=(.35,.92,1),es=SP.get('glow_es',1.2))
+    W=mat('S_white',(.90,.92,.95),.22);D=mat('S_dark',(.06,.07,.09),.6)
+    GL=mat('S_glow',(.0,.03,.1),.9,emit=(.10,.55,1),es=SP.get('glow_es',1.6))
     GS=mat('S_glass',(.0,.05,.12),.5,emit=(.08,.42,1),es=SP.get('glass_es',1.05),alpha=SP.get('glass_a',.82))
     M=[W,D,GL,GS];objs=[]
     gy=SP.get('gy',[.010,.022,.034,.046,.058,.070,.082,.094,.104,.110])
-    base=SP.get('base',[(-.024,.0085),(-.0222,.0146),(-.019,.0166),(-.013,.0158),(-.005,.0140),(.003,.0122)])
-    head=SP.get('head',[(.1150,.0128),(.1200,.0156),(.1260,.0176),(.1305,.0186),(.1328,.0186)])
-    crown=SP.get('crown',[(.1345,.0184,'w'),(.1380,.0176,'w'),(.1392,.0162,'w'),(.1394,.0156,'d'),(.1412,.0154,'s'),(.1430,.0150,'d'),(.1432,.0144,'g'),(.1468,.0138,'g'),(.1472,.0112,'d')])
+    base=SP.get('base',[(-.026,.0050),(-.0252,.0110),(-.0228,.0148),(-.018,.0166),(-.011,.0164),(-.004,.0144),(.004,.0122)])
+    head=SP.get('head',[(.1150,.0130),(.1200,.0162),(.1260,.0186),(.1305,.0196),(.1328,.0194)])
+    crown=SP.get('crown',[(.1345,.0190,'w'),(.1380,.0176,'w'),(.1392,.0162,'w'),(.1394,.0156,'d'),(.1412,.0154,'s'),(.1430,.0150,'d'),(.1432,.0144,'g'),(.1468,.0138,'g'),(.1472,.0112,'d')])
     ys=[y for y,_ in base]+gy+[y for y,_ in head]+[y for y,_,_ in crown]
     def circle(r,szn=.95,szp=1.08): return [ell(2*math.pi*i/NA,r,r*szn,r*szp) for i in range(NA)]
     R=[]
@@ -33,13 +33,14 @@ def build_saber3():
             Rn[k]=[min((Rn[k][ai-1]+2*Rn[k][ai]+Rn[k][(ai+1)%NA])/4,ceil[k][ai]) for ai in range(NA)]
         R=Rn
     def czof(y):
-        if y>.116: return -SP.get('head_fwd',.0095)*min(1,(y-.116)/.012)
-        if y<-.004: return SP.get('pom_back',.0080)*min(1,(-.004-y)/.016)
+        def ss(t): t=max(0,min(1,t));return t*t*(3-2*t)
+        if y>.100: return -SP.get('head_fwd',.0095)*ss((y-.100)/.030)
+        if y<.004: return SP.get('pom_back',.0045)*ss((.004-y)/.024)
         return 0
     rows=[(y,r,czof(y)) for y,r in zip(ys,R)]
     nb,ng,nh=len(base),len(gy),len(head);kc=nb+ng+nh-1;kT=nb+ng-3;k0=nb-1
     kBack=k0+int((kT-k0+1)*SP.get('back_frac',.55))
-    SIDE=set();FRONT={11,12,13};BACK={1,2,3,4,5,6,7}
+    SIDE=set();FRONT={10,11,12,13,14};BACK={1,2,3,4,5,6,7}
     def mf(k,i):
         if k<0: return 1
         if k>=kc:
@@ -53,6 +54,7 @@ def build_saber3():
         if k<=1: return 1                       # dark pommel foot
         hv0=nb+ng-1
         hv0=nb+ng-1
+        if kT<k<kc-1 and i in (0,8): return 1   # head flank panels
         if k0+1<=k<=kT:
             if i in SIDE or i in FRONT: return 1
             if i in BACK and k<=kBack: return 1
@@ -71,7 +73,7 @@ def build_saber3():
         me=bpy.data.meshes.new(name);me.from_pydata(v,[],f);me.materials.append(GL);me.update()
         o=bpy.data.objects.new(name,me);bpy.context.scene.collection.objects.link(o);return o
     kb=k0+1;top=kT+1
-    pathU=[(k,11) for k in range(top,kb-1,-1)]+[(kb,c) for c in (12,13,14)]+[(k,14) for k in range(kb+1,top+1)]
+    pathU=[(k,10) for k in range(top+1,kb-1,-1)]+[(kb,c) for c in (11,12,13,14,15)]+[(k,15) for k in range(kb+1,top+2)]+[(top+1,c) for c in (14,13,12,11,10)]
     objs.append(ribbon('SeamU',pathU))
     kt=kBack+1
     pathB=[(k,1) for k in range(kb,kt+1)]+[(kt,c) for c in range(2,9)]+[(k,8) for k in range(kt-1,kb-1,-1)]+[(kb,c) for c in range(7,0,-1)]
@@ -105,8 +107,8 @@ def build_saber3():
     yb=SP.get('disc_y',.1215);fz=Vector((0,0,-1));bz=Vector((0,0,1))
     objs.append(decal('BtnPill',yb,fz,[0,.0034],D,seg=10,sy=1.9,lift=.0005))
     objs.append(decal('BtnRing',yb,fz,[.0018,.0027],GL,seg=10,sy=1.25,lift=.0008))
-    objs.append(decal('Lens',-.0085,bz,[0,.0048],D,seg=16,lift=.0003))
-    objs.append(decal('BackRing',-.0085,bz,[.0048,.0070],GL,seg=16,lift=.0004))
+    objs.append(decal('Lens',-.0110,bz,[0,.0060],D,seg=16,lift=.0001))
+    objs.append(decal('BackRing',-.0110,bz,[.0060,.0082],GL,seg=16,lift=.0002))
     def pquad(name,pts2,dirv,mat_,lift=.0004,n=3):
         up=Vector((0,1,0));sd=dirv.cross(up).normalized();v=[];f=[]
         def proj(x,y):
@@ -126,13 +128,13 @@ def build_saber3():
     yl=-.006;w=.0011
     objs.append(pquad('LWin',[(-.0040,yl-.0050),(.0040,yl-.0050),(.0040,yl+.0050),(-.0040,yl+.0050)],fz,D,lift=.0004,n=3))
     objs.append(pquad('LGlyph',[(.0022-w,yl-.0034+w),(.0022,yl-.0034+w),(.0022,yl+.0034),(.0022-w,yl+.0034),
-                              (.0022,yl-.0034),(-.0024,yl-.0034),(-.0024,yl-.0034+w),(.0022,yl-.0034+w)],fz,GL,lift=.0006,n=2))
+                              (.0022,yl-.0034),(-.0024,yl-.0034),(-.0024,yl-.0034+w),(.0022,yl-.0034+w)],fz,GL,lift=.0007,n=2))
     for sg in (1,-1):
         dv=Vector((sg,0,0))
-        objs.append(pquad('Sweep%d'%sg,[(-.003*sg,.1080),(.004*sg,.1080),(.006*sg,.1330),(-.001*sg,.1330)],dv,D,lift=.0004,n=2))
-        objs.append(pquad('SweepG%d'%sg,[(.004*sg,.1080),(.0052*sg,.1080),(.0072*sg,.1330),(.006*sg,.1330)],dv,GL,lift=.0006,n=2))
+        if False: objs.append(pquad('Sweep%d'%sg,[(-.004*sg,ys[kT]),(.003*sg,ys[kT]),(.006*sg,.1330),(-.001*sg,.1330)],dv,D,lift=.0002,n=3))
+        if False: objs.append(pquad('SweepG%d'%sg,[(.003*sg,ys[kT]),(.0042*sg,ys[kT]),(.0072*sg,.1330),(.006*sg,.1330)],dv,GL,lift=.0004,n=3))
     # glow ring cupping the blade base
-    bpy.ops.mesh.primitive_torus_add(major_segments=10,minor_segments=3,major_radius=.0120,minor_radius=.0015,location=(0,.1474,czof(.1474)))
+    bpy.ops.mesh.primitive_torus_add(major_segments=10,minor_segments=3,major_radius=.0118,minor_radius=.0014,location=(0,.1474,czof(.1474)))
     t=bpy.context.object;t.name='EmitRing';t.rotation_euler=(math.pi/2,0,0);t.data.materials.append(GL);objs.append(t)
     # blade
     L=SP.get('length',.726);br=SP.get('blade_r',.0098);BN=SP.get('bn',8)
@@ -140,7 +142,7 @@ def build_saber3():
     zb=czof(.149);objs.append(rings_mesh('Blade',[(y,[r]*BN,zb) for y,r in bl],M,lambda k,i:3,cap0=True,cap1=True,n=BN))
     objs.append(rings_mesh('Core',[(y,[r]*6,zb) for y,r in [(.152,br*.45),(L-.006,.0016)]],M,lambda k,i:2,n=6))
     import random;rnd=random.Random(7);nseg=8;aw=.0015
-    for j,(ph,turns) in enumerate([(0,1.6),(3.1,1.4)]):
+    for j,(ph,turns) in enumerate([(0,1.6)]):
         v=[];f=[]
         for s_ in range(nseg+1):
             u=s_/nseg;y=.160+(L-.030-.160)*u;a=ph+2*math.pi*turns*u+(rnd.random()-.5)*.9;r=br*(1-.37*u)*1.03
@@ -151,14 +153,17 @@ def build_saber3():
     # lanyard: anchor block on the cap side + one CLOSED flat band loop whose root sits inside the block
     # D-loop: both ends sink 2.5 mm INTO the pommel +X wall (y=+.001 and y=-.017); loop hangs out and down
     side=Vector((-1,0,0))
-    pa,na=seat(-.014,side);pb,nb2=seat(.016,side)
-    A=pa-na*.0015;B=pb-nb2*.0015;nl=12;pts=[]
-    for i in range(nl+1):
-        u=i/nl;t=math.pi*u;base=A.lerp(B,u)
-        pts.append(base+side*(.0015+.018*math.sin(t))+Vector((0,-.020*math.sin(t)**2,0)))
-    sw,st=.0036,.0011;v=[];f=[]
+    pa,na=seat(.002,side);pb,nb2=seat(-.018,side)
+    A=pa-na*.0015;B=pb-nb2*.0015;nl=10;pts=[]
+    dg=(side+Vector((0,0,1))).normalized()
+    ctrl=[A,pa+dg*.012+Vector((0,.002,0)),pa+dg*.030+Vector((0,-.020,0)),pb+dg*.026+Vector((0,-.036,0)),pb+dg*.008+Vector((0,-.016,0)),B]
+    def bez(P,t):
+        while len(P)>1: P=[P[i].lerp(P[i+1],t) for i in range(len(P)-1)]
+        return P[0]
+    for i in range(nl+1): pts.append(bez(ctrl,i/nl))
+    sw,st=.0012,.0048;v=[];f=[]
     for j,p in enumerate(pts):
-        t_=(pts[min(j+1,nl)]-pts[max(j-1,0)]).normalized();pn=Vector((0,0,1));nx=t_.cross(pn).normalized()
+        t_=(pts[min(j+1,nl)]-pts[max(j-1,0)]).normalized();pn=dg.cross(Vector((0,1,0))).normalized();nx=t_.cross(pn).normalized()
         for cx_,cz_ in ((-st,-sw),(st,-sw),(st,sw),(-st,sw)): v.append(tuple(p+nx*cx_+pn*cz_))
     for j in range(nl):
         for e in range(4): f.append((4*j+e,4*j+(e+1)%4,4*(j+1)+(e+1)%4,4*(j+1)+e))
