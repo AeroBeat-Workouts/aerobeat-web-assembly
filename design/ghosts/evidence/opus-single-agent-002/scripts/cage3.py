@@ -147,8 +147,9 @@ def build(P,name='GhostCage'):
             if not f: continue
             c=f.calc_center_median(); out=Vector((c.x-fc.x,c.y-fc.y,0)).normalized()
             d=(out*0.04+fwd*0.96).normalized()
-            st=[(d*0.002,1,0.0),(d*L*0.5,1,0.0),(d*L*0.35,1.0,0.0),(d*0.004,0.9,0.0),(d*0.003,0.7,0.0)]
-            extrude_chain(f,[(v.x,v.y,dz,1,sc) for v,sc,dz in st],roundr=rr); n+=1
+            # flat toe pads: keep the wall face's width, squash height, slight taper; no circular rounding
+            st=[(d*0.002,0.92,0.75,-0.002),(d*L*0.55,0.98,0.9,-0.001),(d*L*0.35,0.95,0.85,0.0),(d*0.004,0.75,0.7,0.0)]
+            extrude_chain(f,[(v.x,v.y,dz,sy,sz) for v,sy,sz,dz in st],uniform=True); n+=1
         print('TOES',n)
     if P.get('ear'):
         er=P['ear']; zr=[r[0] for r in P['neckhead']]
