@@ -46,3 +46,4 @@ Owner: Task Lead session-81394790-6fbe-47f5-96ee-ccb07274e792. Kit items go to L
 - Lead 92's kit builds the Search and Preview screens, including the Charts row, source badges and per-song editor (items 2–5).
 - This mockup supplies only the adapter and fixtures: resolved source, availability, overrides and persistence callbacks.
 - No second local Preview layout. Search moves to the shared screen once it is published.
+- Shared Search + Preview screens published (kit cd7ba3c6, 22:52): adopt all four shared screens (Home, Library, Search, Preview) in one intake after the current republish; delete migrated local drawing; report producer gaps to Lead 92.
