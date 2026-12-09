@@ -98,3 +98,6 @@ def reload_hands():
         for h in ('left','right'):
             o=load_obj(R/'hands'/f'hand-{lod}-{h}.obj','H_'+lod+h);o.data.materials.append(hm);o.hide_render=True;hands[lod+h]=o
     return hands
+if (R/'out'/'free16.json').exists():
+    FREE={float(k):v for k,v in json.load(open(R/'out'/'free16.json')).items()}
+GD=json.load(open(R/'glovepts.json'));PTS=[g2b(p) for p in GD['pts']]

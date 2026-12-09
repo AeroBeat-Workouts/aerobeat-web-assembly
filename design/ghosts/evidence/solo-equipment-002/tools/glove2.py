@@ -31,7 +31,7 @@ def apply_mods(o):
 def gmats():
     W=mat('G_white',(.90,.92,.95),.32);D=mat('G_dark',(.16,.19,.24),.75)
     GL=mat('G_glow',(.0,.05,.1),.9,emit=(.0,.85,1),es=GP.get('glow_es',1.15))
-    GS=mat('G_glass',(.0,.10,.16),.06,emit=(.0,.62,.85),es=GP.get('glass_es',.75),alpha=1)
+    GS=mat('G_glass',(.35,.78,.86),.05,emit=(.02,.45,.6),es=GP.get('glass_es',.35),alpha=1)
     # vertex colour multiplies base colour (glTF COLOR_0 semantics)
     for m in (W,D,GL,GS):
         nt=m.node_tree;b=nt.nodes['Principled BSDF']
@@ -120,7 +120,7 @@ def fit_cuff(M,case,n=16):
             if abs((pa-a+math.pi)%(2*math.pi)-math.pi)<math.radians(22): best=max(best,r*math.cos(pa-a))
         rin.append(best+m)
     sm=[max(rin[i],(rin[i-1]+rin[i]+rin[(i+1)%n])/3) for i in range(n)]
-    T=GP.get('cuff_t',.012);prof=GP.get('cuff_prof',[(0,.0),(1,.008),(2,.012),(3,.012),(4,.008),(5,.0)])
+    T=GP.get('cuff_t',.016);prof=GP.get('cuff_prof',[(0,.0),(1,.010),(2,.016),(3,.016),(4,.010),(5,.0)])
     v=[];f=[]
     for k,(zi,bul) in enumerate(prof):
         z=zs[zi]
@@ -141,10 +141,10 @@ def fit_cuff(M,case,n=16):
     for p in me.polygons:
         k=p.index//n;i=p.index%n
         p.use_smooth=True
-        if k in (1,2,3) and i in (15,0,1,7,8,9): p.material_index=3          # side glass windows
-        elif k in (1,2,3) and i in (2,6): p.material_index=2                   # vertical glow bars
+        if k in (1,2,3) and i in (15,0,7,8): p.material_index=3                # side glass windows
+        elif k in (1,2,3) and i in (1,6): p.material_index=2                   # vertical glow bars beside the front plate
+        elif k in (0,4) and i in (11,12,13): p.material_index=1               # dark trim lines top/bottom of front plate
         elif k==0 and i in (3,4,5): p.material_index=2                         # palm-side lower glow lip
-        elif k in (0,4) and i in (10,11,12,13,14): p.material_index=3          # thin glass trims on front band
     me.update();o=bpy.data.objects.new('Cuff_'+case,me);bpy.context.scene.collection.objects.link(o)
     ca=o.data.color_attributes.new('Col','BYTE_COLOR','CORNER')
     for li in range(len(ca.data)): ca.data[li].color=(1,1,1,1)
