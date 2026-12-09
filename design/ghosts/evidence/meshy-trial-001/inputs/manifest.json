@@ -1,0 +1,36 @@
+{
+  "operation": "Pillow Image.crop only; original mode retained; no resize, resample, mirror, retouch, padding or alpha segmentation",
+  "bbox_convention": "[left, top, right, bottom], original pixels, right/bottom exclusive",
+  "sources": {
+    "saber": {
+      "original": "/home/derrick/.dsh/projects/aerobeat/.incoming/derrick-renders-20261208/aerobeat-render-flow-sword.png",
+      "sha256": "85098d1ef3582a85db2eb6a8064ff1d65bbe24abcbce41e21e00a25e3d93ab0f",
+      "native_size": [1448, 1086],
+      "variant": "green/right-hand product in each upper orthographic panel",
+      "ordered_files": [
+        {"file": "saber/01-front.png", "bbox": [386, 0, 488, 550], "native_size": [102, 550]},
+        {"file": "saber/02-side.png", "bbox": [645, 0, 741, 550], "native_size": [96, 550]},
+        {"file": "saber/03-back.png", "bbox": [912, 0, 1018, 550], "native_size": [106, 550]}
+      ],
+      "excluded": "Three-quarter: complete single-product rectangles also contain the neighbouring saber. Blue front rectangle wide enough for its strap also intersects sheet text. Selected consistent green variant avoids both. Detail panels omit complete contours; lifestyle panels contain a person."
+    },
+    "glove": {
+      "original": "/home/derrick/.dsh/projects/aerobeat/.incoming/derrick-renders-20261208/aerobeat-render-boxing-glove.png",
+      "sha256": "0cb0021b2e663195902ae76745c609a9802b13c1d3fc1dfae89f8b425e7c108f",
+      "native_size": [1448, 1086],
+      "ordered_files": [
+        {"file": "glove/01-front.png", "bbox": [0, 0, 356, 584], "native_size": [356, 584]},
+        {"file": "glove/02-side.png", "bbox": [376, 0, 716, 584], "native_size": [340, 584]},
+        {"file": "glove/03-back.png", "bbox": [750, 0, 1070, 584], "native_size": [320, 584]}
+      ],
+      "excluded": "Upper three-quarter product is clipped by the original right image edge; no missing contour invented. Lower detail panels are incomplete; lifestyle panel contains a person."
+    }
+  },
+  "limits": [
+    "Sheet headings, view labels, decorative logo and lifestyle content excluded. Intrinsic printed product markings/logos remain in exact source pixels; removing them would require prohibited retouch or incomplete-product crops. These are not logo-free inputs.",
+    "Native saber crops are only 96–106 pixels wide; no enlargement or service dimension compatibility claim.",
+    "Only three complete clean views per prop delivered; no three-quarter reconstruction or pair-view substitution. Shadows, glow and small original floor reflections remain literal source pixels.",
+    "Parent must inspect and decide service suitability before paid calls. No API, build, model generation or installed acceptance performed."
+  ],
+  "validation": "All six delivered PNGs personally opened. Source SHA-256 and source sizes verified; decoded mode, size and every pixel byte compared against fresh original.crop(bbox), six of six exact. Originals unchanged."
+}
