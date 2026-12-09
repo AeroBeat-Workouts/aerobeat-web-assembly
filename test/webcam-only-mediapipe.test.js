@@ -35,8 +35,8 @@ test('explicit webcam start imports/loads once; stop/restart retains the real ad
   const calls=[];let imports=0;
   const cv=createLockedProductionCvService({createPoseAdapter:async()=>{imports++;return adapter(calls);}});
   await cv.start(source);assert.equal(cv.running,true);assert.equal(imports,1);assert.deepEqual(calls,['load']);
-  await cv.stop();await cv.start(source);assert.equal(imports,1);assert.deepEqual(calls,['load','load']);
-  await cv.dispose();assert.deepEqual(calls,['load','load','dispose']);assert.equal(cv.running,false);
+  await cv.stop();assert.equal(cv.getPreparationStatus().state,'ready');await cv.start(source);assert.equal(imports,1);assert.deepEqual(calls,['load'],'cached ready task is not initialized twice');
+  await cv.dispose();assert.deepEqual(calls,['load','dispose']);assert.equal(cv.running,false);
 });
 
 for(const operation of ['stop','dispose'])test(`${operation} during dynamic import cannot initialize tracking afterward`,async()=>{

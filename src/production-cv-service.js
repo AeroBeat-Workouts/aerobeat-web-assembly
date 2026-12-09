@@ -33,27 +33,43 @@ export function createLockedProductionCvService(options) {
   let droppedFrameCount = 0;
   /** @type {Promise<void>|null} */ let inFlight = null;
   let lastTimestampMs = -1;
+  let preparationState = "idle";
+  let preparationError = null;
+  let modelGeneration = 0;
+  let preparedAdapter = null;
+  let modelLoadGeneration = -1;
+  let modelProgressBaseline = null;
+  /** @type {Promise<void>|null} */ let preparation = null;
+  /** @type {(()=>void)|null} */ let cancelPreparation = null;
 
   return Object.freeze({
     serviceId: "aero.cv.pose",
     supportedSources: Object.freeze(["live-camera"]),
     get sourceKind() { return "live-camera"; },
     get running() { return lifecycleState === "running"; },
+    // Explicit Camera selection may prepare the SAME model before permission resolves.
+    // No source, camera, frame timer or estimate is created by preparation.
+    prepare: prepareModel,
+    getPreparationStatus() {
+      const failed = preparationState === "ready" && adapter?.status === "failed";
+      const state = failed ? "failed" : preparationState;
+      return Object.freeze({ state, error: state === "failed" ? preparationError ?? lastError ?? "Production CV adapter failed" : null,
+        progress: state === "loading" && modelLoadGeneration === modelGeneration ? readDownloadProgress(modelProgressBaseline) : null });
+    },
     async start(source) {
       if (lifecycleState === "disposed") throw new Error("Production CV service is disposed");
       const normalized = normalizeSource(source);
       const token = ++generation;
+      const modelToken = modelGeneration;
       stopTimer(); activeSource = null; latestPoseFrame = undefined; latestPoseGeneration = -1; nextFrameOperation = null; lifecycleState = "loading"; lastError = null;
+      if (!preparedAdapter) { preparationState = "loading"; preparationError = null; }
       const operation = enqueueAdapter(async () => {
-        if (lazyAdapter && (token !== generation || lifecycleState === "disposed")) return;
-        if (!adapter) {
-          adapter = await options.createPoseAdapter();
-          // A stopped/replaced webcam request must not initialize a newly imported adapter.
-          if (token !== generation || lifecycleState === "disposed") return;
-        }
-        adapterLoadGeneration = token;
-        adapterProgressBaseline = adapter.getModelDownloadProgress?.() ?? null;
-        await adapter.load(); validateLockedExecutionTelemetry(adapter?.getExecutionTelemetry?.());
+        const current = () => token === generation && modelToken === modelGeneration && lifecycleState !== "disposed";
+        if (lazyAdapter && !current()) return;
+        await loadModel(modelToken, current, () => {
+          adapterLoadGeneration = token;
+          adapterProgressBaseline = adapter.getModelDownloadProgress?.() ?? null;
+        });
       }); loading = operation; loadingGeneration = token;
       try { await operation; }
       catch (error) { if (token !== generation || lifecycleState === "disposed") return; lastError = errorMessage(error); lifecycleState = "error"; throw new Error(lastError); }
@@ -62,11 +78,12 @@ export function createLockedProductionCvService(options) {
       activeSource = normalized; lifecycleState = "running";
       timer = globalThis.setInterval(() => { void estimate(token); }, Math.ceil(1000 / targetFps));
     },
-    async stop() { if (disposeOperation) { await disposeOperation; return; } if (lifecycleState === "disposed") return; ++generation; stopTimer(); activeSource = null; latestPoseFrame = undefined; latestPoseGeneration = -1; nextFrameOperation = null; lifecycleState = "stopped"; },
+    async stop() { if (disposeOperation) { await disposeOperation; return; } if (lifecycleState !== "disposed") stopCurrent(); },
     async dispose() {
       if (disposeOperation) { await disposeOperation; return; }
       if (lifecycleState === "disposed") return;
-      ++generation; stopTimer(); activeSource = null; latestPoseFrame = undefined; latestPoseGeneration = -1; nextFrameOperation = null; lifecycleState = "disposed";
+      ++generation; invalidatePreparation(); preparedAdapter = null; preparationState = "idle"; preparationError = null;
+      stopTimer(); activeSource = null; latestPoseFrame = undefined; latestPoseGeneration = -1; nextFrameOperation = null; lifecycleState = "disposed";
       const operation = (async () => { await loading?.catch(() => {}); await inFlight?.catch(() => {}); await enqueueAdapter(() => adapter?.dispose?.()); })(); disposeOperation = operation; await operation;
     },
     async nextPoseFrame() {
@@ -91,13 +108,8 @@ export function createLockedProductionCvService(options) {
       const currentLoading = loading;
       // The queued next load has not entered the adapter; its bytes still belong to the previous one.
       if (loadingGeneration !== token || adapterLoadGeneration !== token) return null;
-      const progress = adapter.getModelDownloadProgress();
-      return token === generation && lifecycleState === "loading" && loading === currentLoading && progress != null &&
-        (adapterProgressBaseline === null || progress.receivedBytes !== adapterProgressBaseline.receivedBytes || progress.totalBytes !== adapterProgressBaseline.totalBytes || progress.verified !== adapterProgressBaseline.verified || progress.modelVerified !== adapterProgressBaseline.modelVerified) &&
-        Number.isSafeInteger(progress.receivedBytes) && progress.receivedBytes >= 0 &&
-        Number.isSafeInteger(progress.totalBytes) && progress.totalBytes > 0 && progress.receivedBytes <= progress.totalBytes
-        ? Object.freeze({ receivedBytes: progress.receivedBytes, totalBytes: progress.totalBytes, verified: true,
-          ...(progress.modelVerified === true ? { modelVerified: true } : {}) }) : null;
+      const progress = readDownloadProgress(adapterProgressBaseline);
+      return token === generation && lifecycleState === "loading" && loading === currentLoading ? progress : null;
     },
     getLatestPoseFrame() { return latestPoseFrame; },
     getPerformanceSample() {
@@ -141,6 +153,99 @@ export function createLockedProductionCvService(options) {
     } catch (error) {
       if (token === generation) { latestPoseFrame = undefined; latestPoseGeneration = -1; lastError = errorMessage(error); lifecycleState = "error"; stopTimer(); }
     }
+  }
+
+  /** @param {number} token @param {()=>boolean} current @param {()=>void} [beforeLoad] */
+  async function loadModel(token, current, beforeLoad = () => {}) {
+    try {
+      if (!adapter) {
+        adapter = await options.createPoseAdapter();
+        if (!current()) return;
+      }
+      beforeLoad();
+      if (preparedAdapter !== adapter || adapter.status === "failed") {
+        modelLoadGeneration = token;
+        modelProgressBaseline = adapter.getModelDownloadProgress?.() ?? null;
+        await adapter.load();
+      }
+      validateLockedExecutionTelemetry(adapter.getExecutionTelemetry?.());
+      if (current()) { preparedAdapter = adapter; preparationState = "ready"; preparationError = null; }
+    } catch (error) {
+      preparationError = errorMessage(error);
+      if (current()) { preparedAdapter = null; preparationState = "failed"; }
+      throw error;
+    }
+  }
+
+  /** @param {{retry?:boolean,signal?:AbortSignal}} [request] @returns {Promise<void>} */
+  function prepareModel({ retry = false, signal } = {}) {
+    const reject = (error) => { const promise = Promise.reject(error); void promise.catch(() => {}); return promise; };
+    if (lifecycleState === "disposed") return reject(new Error("Production CV service is disposed"));
+    if (signal?.aborted) return reject(new DOMException("Camera preparation canceled", "AbortError"));
+    if (preparationState === "loading" && preparation) {
+      if (!signal) return preparation;
+      const shared = preparation, token = modelGeneration;
+      const onAbort = () => { if (token === modelGeneration && preparation === shared) stopCurrent(); };
+      signal.addEventListener("abort", onAbort, { once: true });
+      const joined = shared.finally(() => signal.removeEventListener("abort", onAbort));
+      void joined.catch(() => {});
+      return joined;
+    }
+    const failed = preparationState === "failed" || adapter?.status === "failed";
+    if (failed && !retry) {
+      preparationState = "failed";
+      preparationError = preparationError ?? lastError ?? "Production CV adapter failed";
+      return reject(new Error(preparationError));
+    }
+    if (failed && adapter && !options.createPoseAdapter) return reject(new Error("Production CV retry requires an adapter factory"));
+    if (!failed && preparedAdapter) return Promise.resolve();
+    const token = modelGeneration;
+    const current = () => token === modelGeneration && lifecycleState !== "disposed";
+    preparationState = "loading"; preparationError = null;
+    if (failed) { modelLoadGeneration = -1; modelProgressBaseline = null; }
+    /** @type {Promise<never>} */ const cancellation = new Promise((_, rejectCanceled) => {
+      cancelPreparation = () => rejectCanceled(new DOMException("Camera preparation canceled", "AbortError"));
+    });
+    const onAbort = () => { if (current()) stopCurrent(); };
+    signal?.addEventListener("abort", onAbort, { once: true });
+    const operation = enqueueAdapter(async () => {
+      if (!current()) return;
+      if (failed && adapter) {
+        await adapter.dispose();
+        adapter = undefined; preparedAdapter = null;
+        if (!current()) return;
+      }
+      await loadModel(token, current);
+    }).catch((error) => {
+      if (current()) { preparationState = "failed"; preparationError = errorMessage(error); }
+      throw error;
+    });
+    const pending = Promise.race([operation, cancellation]).finally(() => {
+      signal?.removeEventListener("abort", onAbort);
+      if (preparation === pending) { preparation = null; cancelPreparation = null; }
+    });
+    preparation = pending;
+    // The host's synchronous Retry action may intentionally fire-and-observe status.
+    // Awaiters still receive the original rejection; no internal promise is orphaned.
+    void pending.catch(() => {});
+    return pending;
+  }
+
+  function invalidatePreparation() {
+    ++modelGeneration; cancelPreparation?.();
+    if (preparationState === "loading") { preparationState = "idle"; preparationError = null; }
+  }
+  function stopCurrent() {
+    ++generation; invalidatePreparation(); stopTimer(); activeSource = null;
+    latestPoseFrame = undefined; latestPoseGeneration = -1; nextFrameOperation = null; lifecycleState = "stopped";
+  }
+  /** @param {{receivedBytes:number,totalBytes:number,verified:boolean,modelVerified?:boolean}|null} baseline */
+  function readDownloadProgress(baseline) {
+    const progress = adapter?.getModelDownloadProgress?.();
+    if (progress == null || (baseline !== null && progress.receivedBytes === baseline.receivedBytes && progress.totalBytes === baseline.totalBytes && progress.verified === baseline.verified && progress.modelVerified === baseline.modelVerified) ||
+      !Number.isSafeInteger(progress.receivedBytes) || progress.receivedBytes < 0 || !Number.isSafeInteger(progress.totalBytes) || progress.totalBytes <= 0 || progress.receivedBytes > progress.totalBytes) return null;
+    return Object.freeze({ receivedBytes: progress.receivedBytes, totalBytes: progress.totalBytes, verified: true,
+      ...(progress.modelVerified === true ? { modelVerified: true } : {}) });
   }
 
   /** @template T @param {()=>T|Promise<T>} operation @returns {Promise<T>} */
