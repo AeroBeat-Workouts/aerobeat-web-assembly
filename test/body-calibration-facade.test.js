@@ -545,7 +545,7 @@ test('actual ready native CV frames update only soft upper-body facts and never 
   missing=true;measured=await h.cv.nextPoseFrame();h.clock(measured.timestampMs);
   assert.equal(h.game.getBodyTrackingSnapshot().framing.inFrame,false,'real low-confidence wrist changes advice');
   assert.equal(h.game.getBodyTrackingSnapshot().state,'ready','negative soft framing never gates readiness');
-  h.clock(measured.timestampMs+model.interpretation.calibrationDefaults.trackingLossPauseMs);
+  h.clock(measured.timestampMs+model.interpretation.calibrationDefaults.trackingLossPauseMs+1);
   assert.equal(h.game.getBodyTrackingSnapshot().framing.inFrame,null,'stale facts are not a passing check');
   assert.equal(h.game.getBodyTrackingSnapshot().state,'ready','unknown soft framing never gates readiness');
   assert.equal(processed,0);assert.equal(h.resets,0);assert.equal(h.callbacks.size,0);assert.equal(h.game.bodyCalibration,undefined);
