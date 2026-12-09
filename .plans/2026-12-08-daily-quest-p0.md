@@ -2,7 +2,31 @@
 
 Status: approved, in progress. Owner: Lead467, pico/session-4672642e-3b18-4eaa-b364-1df9269fb221. Coordinator: pico/session-43415b9f-d800-4133-977e-393b093a76a8 (C4). Bead: aerobeat-web-assembly-fz8cg. Repository: aerobeat-web-assembly-menu-integration, current branch menu-integration. Goal: goal-868445a7-8a2c-4e56-881c-98c6516909c7; cap Maximum safe integer.
 
-## Current decision and next check — December 8, 18:29 ET
+## Current decision and next check — December 8, 19:20 ET
+
+The returning guest's first held Workout now starts the real daily in an actual built browser run. Nothing is republished yet. Finish the remaining entry/loading changes, then test the exact final artifact through all four songs, Home and Library before publishing private014 only.
+
+### Verified changes
+- Returning admission fix `fffbe964` preserves real active-session, paid and native readiness guards. Its source tests pass141/141. Guest diagnostic979 confirms the affected first hold after a genuine prior Play/Exit, saved local profile/preferences, reload and real restored tracking. The actual song/audio clock reached63.402086s in the same world and XR session. Result77/78 fails ONLY the intentional60s completion bound. This is not natural-completion, installed or physical-Quest acceptance. All six temporary actors were deleted and verified.
+- Native Library and navigation recovery are source-ready at `a2ae14e8`:227/227 combined checks pass. Failed construction/reveal preserves the previous page and native error notice. Driver `900d208b` includes the post-natural-Home native Library/Settings/Search journey, real Library XR captures and passive shader observations. Full final navigation remains untested.
+- GPU startup source `6432a0d9` passes93 affected tests. Real presentation-layer sizing happens before the first XR frame. The temporary public setter adapter preserves resize notifications while avoiding duplicate canvas writes. Renderer runtime pin stays `f1c905b`; its newer commit is documentation only.
+- Content supplier `e4f42d7e99dd3c993f90b0741b34755c4833cca3` supersedes240a279 and4b3. It defers work through the Root callback, schedules private parsed-container capture, and forwards `{signal,beforeContentWork}` to persistence export. Public caller snapshots remain synchronous. Parent has updated its exact pin/test; supplier test1018 passed. The parent intake is not yet committed.
+
+### Remaining source work and owners
+1. Worker9b owns the menu/Root bridge. Hold work synchronously before the trusted XR request, without awaiting before requestSession. Release only after TWO genuine same-session XR updates plus rendering, or denial/cancel/end/dispose. Forward persistence export options unchanged to the SDK. Its small gate helper is delegated within the same worker tree.
+2. Actual shader observations in979 prove menu and gameplay use different devices. Cold entry adds an exit-visual Standard shader and ImmediateLine on the first actual XR render; reload also adds ripple/wrist shaders. All were ready by first postrender. Worker9b has the real owners to prepare available programs correctly; no fake poses or claim that metadata identifies the exact physical26ms program.
+3. C4 explicitly approved the uncovered SDK repair at19:03. Workerf4 owns Bead `aerobeat-web-content-authoring-2ms` in `.quest-entry-authoring-dec8`, branch `review/dec8-cooperative-export`, descended from pinned `e26ff063`. SDK export still drained its canonical generator synchronously in the old artifact. Its proposed optional API is `service.exportPackage(handle,{signal,beforeContentWork})`, also forwarded by content and Root. First focused regression confirms exact bytes/hashes on a6,476,245-byte four-chart package plus2MiB asset, host-task interleaving and cancellation; final source checks/commit/pin are pending.
+
+The physical770.371ms task used741.511ms thread CPU. Runtime4b did NOT cover its SDK canonical walk (230.749ms inclusive) or atomic snapshots/native work. Entry's152.4ms task was different, with only46.7ms CPU;95/83ms tasks were storage clone/validation/encoding, not established runtime canonical hashing. Native clone/parse/stringify/encode/allocation/hash submission can remain indivisible. Reprofile the exact published build on Derrick's Quest; do not promise sub8ms tasks.
+
+### Resume and runner
+- R4/job939 ended at19:11:57 because its one-hour runtime limit expired, confirmed in the remote journal. No owned launcher remains. All actors and browser contexts from979 are closed. Keep WS tunnel841, candidate server864 and reverse874; start a fresh bounded browser only when the final build is ready, so the full serial run has enough lifetime.
+- C4's Spark-a claim9d6 remains assigned through23ET: effective CPUs8–15,16GiB, software rendering, ONE browser/context. Browser checks are never enabled on Pico. Only the remote runner sets `AEROBEAT_BROWSER_CHECKS=1`.
+- Next: collect final Root/SDK commits, verify diffs and exact supplier pins, run affected source gates, build while no candidate is active, then run default-timeout returning admin and guest all-four natural completion→Home→Library. Republish ONLY private014 and verify installed bytes/affected flows; request the physical repeat trace. Keep stable/latest/index and customer state untouched.
+- Native acceptance belongs to this Lead session. Retain all prior rows; new keys are `p0-dec8-guest-returning`, `p0-dec8-native-library-navigation`, `p0-dec8-navigation-failure-recovery`, and `p0-dec8-genuine-xr-entry-performance` (latest revision1450687). The current build remains the OLD installed d3 artifact; new source/built results are not installed passes.
+- AR host stash `e19a191b` and sibling92's shared-screen migration remain held until C4 releases the P0 freeze. No migration belongs in this artifact. Hourly timer stays armed; goal remains active.
+
+## Prior decision and checkpoint — December 8, 18:29 ET
 
 Ship the source-confirmed returning, Home and Library repairs together with C4's newly authorized real-Quest entry fixes; then run the actual final build before private014 publication. No P0 fix is published yet. The actual returning no-op is reproduced in old installed913, Home+performance922 and input-sync933, each93/94 before loading; all three six-actor sets fully deleted. None is a full-completion pass.
 
