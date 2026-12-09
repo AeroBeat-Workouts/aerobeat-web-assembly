@@ -1971,10 +1971,14 @@ async function round5FirstVertical(J) {
     await ev((key) => window.__xrDevice.controllers.right.updateButtonValue(key, 0), key); await sleep(300);
     inputs.push({ type: 'iwer-button', key });
   };
-  const select = async (key, allowDisabled = false, beforeInput = null, widthExit = false) => {
+  const select = async (key, allowDisabled = false, beforeInput = null, widthExit = false, widthThemeSwap = null) => {
+    if (widthThemeSwap && (!widthWorldSmoke || key !== 'theme-switch' || allowDisabled || widthExit)) throw new Error('Native theme-swap postcondition is width-smoke-only');
     if (widthExit && (!widthWorldSmoke || key !== 'v2-utility-mode' || allowDisabled)) throw new Error('Native XR-exit postcondition is width-smoke-only');
     const p = await target(key, allowDisabled);
     const inVr = await ev(() => Boolean(window.__integration.menu.xr.active));
+    const themeBefore = widthThemeSwap ? await ev(() => ({ world: window.__integration.registry.current().id,
+      active: window.__integration.menu.xr.active, requests: window.__xrRec.calls.length, ends: window.__xrRec.ends })) : null;
+    if (widthThemeSwap && (inVr || themeBefore.active || themeBefore.world === widthThemeSwap)) throw new Error('Native width theme switch requires different world outside XR');
     if (key === 'enter-vr' && dailyProfile && !inVr) await ev(installDailyMenuShaderObserver)
       .catch(() => console.log('daily menu shader metadata: UNKNOWN observer install; functional flow unchanged'));
     if (inVr) {
@@ -2053,11 +2057,22 @@ async function round5FirstVertical(J) {
           if (!tracking) {
             // One genuine gesture: never queue a click after a non-atomic dwell read.
             mark('dwell-wait-start');
-            must(`${J.j} fresh native mouse dwell selects ${key}`, await until(page, ({ id, attemptStartedAt }) => {
+            must(`${J.j} fresh native mouse dwell selects ${key}`, await until(page, ({ id, attemptStartedAt, widthThemeSwap, themeBefore }) => {
               const observation = window.__round5RayObservation, attempt = observation?.attempt;
+              if (widthThemeSwap) {
+                // Native theme application tears down kit synchronously. Reading its
+                // diagnostic record then throws; retain ONLY this full native consume
+                // and independently require the actual desired world, without XR entry.
+                const consume = attempt?.timeline?.find(e => e.kind === 'consume' && e.input === 'mouse' && e.consumed === true && e.ms >= attemptStartedAt + 520);
+                const x = window.__integration, rec = window.__xrRec;
+                return Boolean(attempt?.id === id && attempt.startedAt === attemptStartedAt && attempt.input === 'mouse' && attempt.consumed === true
+                  && consume && themeBefore.world !== widthThemeSwap && themeBefore.active === false
+                  && x.registry.current().id === widthThemeSwap && x.menu.xr.active === false && !x.menu.moving
+                  && rec.calls.length === themeBefore.requests && rec.ends === themeBefore.ends);
+              }
               observation?.record('last-read');
               return attempt?.id === id && attempt.startedAt === attemptStartedAt && attempt.input === 'mouse' && attempt.consumed === true;
-            }, p, 6000));
+            }, widthThemeSwap ? { ...p, widthThemeSwap, themeBefore } : p, widthThemeSwap ? 60000 : 6000));
             mark('native-dwell-consumed');
           }
         }
@@ -2108,7 +2123,7 @@ async function round5FirstVertical(J) {
           await select('theme-down');
         }
         await select(`theme-row-${theme}`); // Preview selection does NOT apply a world.
-        if (await ev(id => window.__integration.registry.current().id !== id, theme)) await select('theme-switch');
+        if (await ev(id => window.__integration.registry.current().id !== id, theme)) await select('theme-switch', false, null, false, theme);
         must(`${J.j} actual width world ${theme}`,  await until(page, id => window.__integration.registry.current().id === id
           && !window.__integration.menu.moving, theme, 60000));
         await installNativeObservation();

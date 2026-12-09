@@ -96,7 +96,7 @@ test('flat pointer observation is bounded and preserves real pointer identity wi
 test('eligible mouse requires fresh dwell only, while tracked/disabled mouse retains native click', () => {
   const select = source.slice(source.indexOf('  const select = async (key,'), source.indexOf('  const snapshot = async (label)'));
   for (const phase of ['mouse-move-start', 'mouse-move-resolved', 'tracking-read-start', 'tracking-read-resolved', 'dwell-wait-start', 'native-dwell-consumed']) assert.ok(select.includes(`mark('${phase}')`));
-  assert.ok(select.includes('}, p, 6000)'));
+  assert.ok(select.includes('} : p, widthThemeSwap ? 60000 : 6000)'));
   assert.ok(select.includes("attempt.startedAt === attemptStartedAt && attempt.input === 'mouse' && attempt.consumed === true"));
   assert.ok(select.includes('if (allowDisabled || tracking) await page.mouse.click(p.x, p.y, { delay: 80 })'));
   assert.ok(!select.slice(select.indexOf('const mark = (phase)')).includes('?.hovered === true'));
@@ -139,7 +139,7 @@ function nativeDriver({ tracking = false, vr = false, key = vr ? 'between-pause'
       return result;
     },
     until: async (_page, fn, arg, timeout) => {
-      if (timeout !== 6000 || !fn.toString().includes('attempt.consumed === true')) return Boolean(fn(arg));
+      if (![6000, 60000].includes(timeout) || !fn.toString().includes('attempt.consumed === true')) return Boolean(fn(arg));
       calls.push(vr ? 'ray-wait' : 'dwell-wait'); onWait(harness);
       const result = Boolean(fn(arg));
       if (!result) { onLateRead(harness); return Boolean(fn(arg)); }
@@ -160,6 +160,34 @@ function nativeDriver({ tracking = false, vr = false, key = vr ? 'between-pause'
   vm.runInContext(`${targetSource}\n${triggerSource}\n${selectSource}\nglobalThis.runSelect = select; globalThis.readTarget = target;`, context);
   return { ...harness, context, run: (disabled = false) => context.runSelect(key, disabled) };
 }
+
+test('width-only flat theme swap retains actual full consume across kit teardown and requires the new world without XR requests', async () => {
+  for (const failure of [null, 'wrong-world', 'short-hold', 'requests-changed', 'wrong-id', 'stale-attempt', 'no-consume']) {
+    let now = 100, world = 'frutiger-aqua';
+    const h = nativeDriver({ key: 'theme-switch', clock: () => now, onWait(h) {
+      h.emit({ armedAt: 100 }); now = failure === 'short-hold' ? 200 : 750;
+      h.emit({ consumed: h.part.id });
+      const a = h.window.__round5RayObservation.attempt;
+      if (failure === 'wrong-id') a.id = 'old-theme-switch';
+      if (failure === 'stale-attempt') a.startedAt--;
+      if (failure === 'no-consume') a.consumed = false;
+      world = failure === 'wrong-world' ? 'frutiger-aqua' : 'frutiger-aero';
+      if (failure === 'requests-changed') h.window.__xrRec.calls.push('immersive-vr');
+      h.window.__integration.round5.kit = null;
+      h.window.__round5RayObservation.record = () => { throw new Error('native retired kit unavailable'); };
+    } });
+    h.context.widthWorldSmoke = true;
+    h.window.__integration.registry = { current: () => ({ id: world }) };
+    h.window.__xrRec = { calls: ['immersive-vr'], ends: 1 };
+    const run = () => h.context.runSelect('theme-switch', false, null, false, 'frutiger-aero');
+    if (failure) await assert.rejects(run(), /fresh native mouse dwell selects theme-switch/);
+    else { await run(); assert.ok(h.calls.includes('rest')); }
+    assert.ok(!h.calls.includes('click'), 'never retry with a parallel click');
+  }
+  const ordinary = nativeDriver({ key: 'theme-switch' });
+  ordinary.context.widthWorldSmoke = false;
+  await assert.rejects(ordinary.context.runSelect('theme-switch', false, null, false, 'frutiger-aero'), /width-smoke-only/);
+});
 
 for (const missing of ['no cache', 'old generation', 'outside left', 'outside right', 'outside top', 'outside bottom']) {
   test(`flat interactive readiness refuses ${missing} before any input`, async () => {
