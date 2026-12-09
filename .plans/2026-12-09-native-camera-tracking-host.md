@@ -24,7 +24,9 @@ Source-only results:226/226 tests PASS across native preparation, webcam-only la
 
 Existing current-SDK check gaps remain explicit: the full older onboarding suite has three failures (650-high/760-wide geometry expectations, XR width, and a missing Path2D DOM port); the held-Preview fixture fails before host execution because the current public kit requires `menu.app.scene.layers`. Assertions were not weakened and an exploratory renderer-port expansion was reverted. Round5 host Preview/calibration regressions pass. These failures are not claimed as actual browser regressions or accepted fidelity.
 
-Live source acceptance is in owner session `06ce70bd-68e3-41db-86cf-8e88161b0dae`: retain the existing five `native-*` rows and add `host-camera-explicit-parallel`, `host-model-next-only`, `host-real-feed-progress`, `host-error-retry`, `host-cancel-handoff`, `host-preserve-native-gates`, `host-public-sdk-adapter`. Parent's built/installed/golden rows remain separate and open.
+Source commit `43afb2b5a897bcdee846b936e52086f51bc83d55` is pushed on `menu-integration`; owned source/test status is clean and source custody is released. Bead9rqwm is closed for this bounded source delivery; Parent's actual integration acceptance remains open.
+
+Live source acceptance is in owner session `06ce70bd-68e3-41db-86cf-8e88161b0dae`: retain the existing five `native-*` rows and add `host-camera-explicit-parallel`, `host-model-next-only`, `host-real-feed-progress`, `host-error-retry`, `host-cancel-handoff`, `host-preserve-native-gates`, `host-public-sdk-adapter`, and required `host-sdk-baseline-regressions`. The latter records the unresolved full-SDK check failures above rather than waiving them. Parent's built/installed/golden rows remain separate and open.
 
 ## Parent integration check
 
