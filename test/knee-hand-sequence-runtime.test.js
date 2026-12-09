@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import { test as check } from "node:test";
 import { createKneeHandSequenceRuntimeConfig as create, createXrKneeHandSequenceRuntimeConfig as createXr, initialKneeHandSequenceTuning as tuning } from "../src/knee-hand-sequence-runtime.js";
-import { xrTposeCalibration, xrModeCalibration, xrHalfShoulderWidthM, xrShoulderToEyeRatio, xrPointToJudge } from "../src/xr-equipment-source.js";
+import { xrTposeCalibration, xrModeCalibration, xrShoulderToEyeRatio, xrPointToJudge } from "../src/xr-equipment-source.js";
 
-// Factory-only source regression. No SDK loader, browser or device acceptance.
+// Existing factory regression; native lifecycle checks run separately. Not device proof.
 const model = () => ({
   schema: "aerobeat/calibration_model", version: 1, calibrationId: "qualified-generation-7",
   calibrationState: "calibrated", readiness: "countdown", invalidationReason: null,
@@ -21,62 +21,44 @@ const deepFreeze = object => {
   return Object.freeze(object);
 };
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
-function withinReach(config, calibration, authored) {
+function canonical(config, authored) {
   assert.ok(config);
   assert.deepEqual(Object.keys(config.trails).sort(), [...authored.hands].sort());
-  const centerX = 4 * calibration.normalizedNoseBaseline.x - 0.5;
-  const shoulderY = calibration.calibratedShoulderWorldY;
-  const metrics = calibration.calibratedArmMetrics;
   for (const hand of authored.hands) {
-    const shoulderX = centerX + (hand === "left" ? -1 : 1) * metrics.shoulderWidthWorldUnits / 2;
-    const trail = config.trails[hand];
-    assert.equal(trail.length, 2);
-    assert.ok(trail[0].y > shoulderY && trail[1].y < shoulderY);
-    assert.ok(Math.hypot(trail[1].x - trail[0].x, trail[1].y - trail[0].y) > 0);
-    for (let step = 0; step <= 100; step++) {
-      const t = step / 100;
-      const x = trail[0].x + (trail[1].x - trail[0].x) * t;
-      const y = trail[0].y + (trail[1].y - trail[0].y) * t;
-      assert.ok(Number.isFinite(x) && Number.isFinite(y));
-      assert.ok(Math.hypot(x - shoulderX, y - shoulderY) <= metrics.shoulderToWristWorldUnits[hand] * tuning.reachFraction + 1e-9);
-    }
+    const x = hand === "left" ? 1 : 2;
+    assert.deepEqual(config.trails[hand], [{ x, y: 2 }, { x, y: 0 }]);
+    assert.equal(Object.isFrozen(config.trails[hand]), true);
+    assert.equal(Object.isFrozen(config.trails[hand][0]), true);
   }
-  const endCenter = authored.hands.reduce((sum, hand) => sum + config.trails[hand].at(-1).x, 0) / authored.hands.length;
-  assert.ok((endCenter - centerX) * (authored.endpointSide === "left" ? -1 : 1) > 0);
 }
 
-check("fresh both-hand geometry, exact runtime keys and unchanged canonical phases", () => {
-  const m = deepFreeze(model()); const e = deepFreeze(event());
-  const before = JSON.stringify({ m, e });
+check("both hands use exact canonical inner top/bottom cells; runtime keys/phases/tolerances unchanged", () => {
+  const m = deepFreeze(model()), e = deepFreeze(event()), before = JSON.stringify({ m, e });
   const config = create(e, m);
-  withinReach(config, m, e);
+  canonical(config, e);
+  assert.deepEqual(tuning, { holdDurationMs: 300, contactToleranceMs: 100, freshnessMs: 150, maxSampleGapMs: 150, minimumConfidence: 0.6, acquisitionRadius: 0.22, pathRadius: 0.22, terminalRadius: 0.22, maxProgressStep: 0.3, backtrackTolerance: 0.1, terminalProgress: 0.93 });
   assert.equal(Object.isFrozen(tuning), true);
-  assert.equal(Object.isFrozen(config.trails.left[0]), true);
-  assert.deepEqual(Object.keys(config).sort(), ["trails", "holdDurationMs", "contactToleranceMs", "freshnessMs", "maxSampleGapMs", "minimumConfidence", "acquisitionRadius", "pathRadius", "terminalRadius", "maxProgressStep", "backtrackTolerance", "terminalProgress"].sort());
-  for (const key of Object.keys(config).filter(key => key !== "trails")) assert.equal(config[key], tuning[key]);
-  close(config.trails.right[0].x - config.trails.left[0].x, tuning.gripSeparationWU);
-  close(config.trails.right[0].y, config.trails.left[0].y);
+  assert.deepEqual(Object.keys(config).sort(), ["trails", ...Object.keys(tuning)].sort());
+  for (const key of Object.keys(tuning)) assert.equal(config[key], tuning[key]);
   assert.equal(JSON.stringify({ m, e }), before);
 });
 
-check("authored left/right singleton permits null unused arm and follows either endpoint side", () => {
+check("explicit singleton uses only its own lane for either authored side, with unused arm absent", () => {
   for (const hand of ["left", "right"]) for (const side of ["left", "right"]) {
     const m = model(); m.calibratedArmMetrics.activeHand = hand;
     m.calibratedArmMetrics.shoulderToWristWorldUnits[hand === "left" ? "right" : "left"] = null;
-    const e = event(side, [hand]); const config = create(e, m);
-    withinReach(config, m, e);
-    close(config.trails[hand][0].x, 1.5 + (hand === "left" ? -0.4 : 0.4));
+    const e = event(side, [hand]); canonical(create(e, m), e);
   }
 });
 
 check("global hand mismatch never weakens the authored both-hand requirement", () => {
   const m = model(); m.calibratedArmMetrics.activeHand = "left";
-  // Even a visible unused arm cannot override the committed requirement.
   assert.equal(create(event(), m), null);
   assert.equal(create(event("right", ["right"]), m), null);
   assert.ok(create(event("left", ["left"]), m));
   m.calibratedArmMetrics.activeHand = "right";
   assert.equal(create(event("left", ["left"]), m), null);
+  for (const activeHand of [undefined, "both", 1]) assert.equal(create(event(), { ...m, calibratedArmMetrics: { ...m.calibratedArmMetrics, activeHand } }), null);
 });
 
 check("retained numeric geometry cannot bypass stale or invalidated generation", () => {
@@ -91,60 +73,47 @@ check("retained numeric geometry cannot bypass stale or invalidated generation",
   assert.equal(create(event(), null), null);
 });
 
-check("required real metrics are mandatory; impossible reach has no fallback", () => {
+check("actual required-arm metrics and committed calibration remain mandatory", () => {
   for (const value of [null, 0, -1, NaN, Infinity, "1.2"]) {
     const m = model(); m.calibratedArmMetrics.shoulderToWristWorldUnits.left = value;
     assert.equal(create(event(), m), null);
   }
   for (const patch of [{ calibratedArmMetrics: null }, { normalizedNoseBaseline: null }, { calibratedShoulderWorldY: null }]) assert.equal(create(event(), { ...model(), ...patch }), null);
-  const m = model(); m.calibratedArmMetrics.shoulderWidthWorldUnits = 10;
-  assert.equal(create(event(), m), null);
-  const single = model(); single.calibratedArmMetrics.activeHand = "left";
-  single.calibratedArmMetrics.shoulderToWristWorldUnits = { left: 0.1, right: null };
-  assert.equal(create(event("right", ["left"]), single), null);
+  for (const value of [0, NaN, Infinity]) {
+    const m = model(); m.calibratedArmMetrics.shoulderWidthWorldUnits = value;
+    assert.equal(create(event(), m), null);
+  }
 });
 
-check("canonical reflected sides and hands reflect exactly once", () => {
-  const m = model(); m.calibratedArmMetrics.shoulderToWristWorldUnits = { left: 1.2, right: 1.2 };
-  const left = create(event("left"), m); const right = create(event("right"), m);
-  for (const hand of ["left", "right"]) for (let point = 0; point < 2; point++) {
-    const other = hand === "left" ? "right" : "left";
-    close(left.trails[hand][point].x + right.trails[other][point].x, 3);
-    close(left.trails[hand][point].y, right.trails[other][point].y);
-  }
+check("qualified calibration no longer translates, rescales or clamps canonical lane placement", () => {
+  const m = model(), expected = create(event(), m);
+  const translated = { ...m, normalizedNoseBaseline: { x: 0.6, y: 0.1 }, calibratedShoulderWorldY: 2.1 };
+  assert.deepEqual(create(event(), translated), expected);
+  m.calibratedArmMetrics.shoulderWidthWorldUnits = 10;
+  m.calibratedArmMetrics.shoulderToWristWorldUnits = { left: 0.1, right: 0.2 };
+  assert.deepEqual(create(event(), m), expected, "superseded reach disks must not reject or relocate canonical cells");
+});
+
+check("authored event side/mirror does not move either hand into the other hand lane", () => {
+  const m = model();
+  assert.deepEqual(create(event("left"), m), create(event("right"), m));
   assert.deepEqual(create({ ...event(), mirror: true }, m), create(event(), m));
+  for (const hand of ["left", "right"]) canonical(create(event("right", [hand]), m), event("right", [hand]));
 });
 
-check("nose center/shoulder height and actual arm spans drive geometry", () => {
-  const m = model(); const original = create(event(), m);
-  const translated = create(event(), { ...m, normalizedNoseBaseline: { x: 0.6, y: 0.1 }, calibratedShoulderWorldY: 2.1 });
-  for (const hand of ["left", "right"]) for (let i = 0; i < 2; i++) {
-    close(translated.trails[hand][i].x - original.trails[hand][i].x, 0.4);
-    close(translated.trails[hand][i].y - original.trails[hand][i].y, 0.3);
-  }
-  m.calibratedArmMetrics.shoulderToWristWorldUnits = { left: 0.7, right: 0.75 };
-  const shorter = create(event(), m); withinReach(shorter, m, event());
-  assert.ok(shorter.trails.left[0].y < original.trails.left[0].y);
-});
-
-check("large side/drop requests clamp conservatively within projected disks", () => {
-  const m = model(); const e = event("right");
-  const config = create(e, m, { ...tuning, endpointSideFraction: 100, terminalDropFraction: 100 });
-  withinReach(config, m, e);
-});
-
-check("Normal and Seated share one formula; legs and legacy cells are irrelevant", () => {
-  const m = model(); const e = event(); const expected = create(e, m);
+check("Normal and Seated share exact cells; legs and legacy cell hints are irrelevant", () => {
+  const m = model(), e = event(), expected = create(e, m);
   assert.deepEqual(create({ ...e, seated: true, profile: "seated", cell: 10, kneePose: { valid: false } }, { ...m, hips: null, knees: null, ankles: null }), expected);
   assert.deepEqual(create({ ...e, seated: false, profile: "normal", cell: 9 }, m), expected);
 });
 
-check("bad action, hand, placement, timing or tuning returns null, never rewritten phases", () => {
+check("bad canonical action, hand, placement, timing or native tolerance rejects without rewriting", () => {
   for (const patch of [{ type: "knee_left" }, { endpointSide: "right" }, { placement: { kind: "cell", side: "left" } }, { hands: [] }, { hands: ["left", "left"] }, { hands: ["leg"] }, { phases: null }]) assert.equal(create({ ...event(), ...patch }, model()), null);
-  for (const patch of [{ reachFraction: 0 }, { reachFraction: 2 }, { minimumConfidence: NaN }, { holdDurationMs: 700 }, { contactToleranceMs: 900 }, { terminalProgress: 2 }]) assert.equal(create(event(), model(), { ...tuning, ...patch }), null);
+  for (const patch of [{ minimumConfidence: NaN }, { holdDurationMs: 700 }, { contactToleranceMs: 900 }, { terminalProgress: 2 }, { pathRadius: 0 }, { backtrackTolerance: -1 }]) assert.equal(create(event(), model(), { ...tuning, ...patch }), null);
+  assert.equal(create(event(), model(), null), null);
 });
 
-// Use the owning real XR T-pose and mode conversion, not a fabricated webcam model.
+// Use the owning actual controller T-pose and mode conversion, never a webcam substitute.
 const xrHead = { position: { x: 0.2, y: 1.7, z: 0.1 } };
 const xrGrip = (side, shoulderY = xrHead.position.y * xrShoulderToEyeRatio) => ({
   position: { x: xrHead.position.x + (side === "left" ? -0.8 : 0.8), y: shoulderY, z: xrHead.position.z + 0.08 },
@@ -156,50 +125,20 @@ function committedXr(activeHand = null, seated = false, shoulderY) {
   assert.ok(body, "actual selected-controller T-pose must qualify");
   return { calibrationId: `actual-xr-tpose-${activeHand ?? "both"}`, calibration: xrModeCalibration(body, "boxing"), activeHand };
 }
-function xrWithinReach(config, committed, authored) {
-  assert.ok(config);
-  assert.deepEqual(Object.keys(config.trails).sort(), [...authored.hands].sort());
-  const calibration = committed.calibration;
-  const halfWidth = xrHalfShoulderWidthM / calibration.cellMetres;
-  const radius = (calibration.armSpanM / 2 - xrHalfShoulderWidthM) / calibration.cellMetres * tuning.reachFraction;
-  for (const hand of authored.hands) {
-    const trail = config.trails[hand];
-    assert.ok(trail[0].y > 1 && trail[1].y < 1);
-    assert.ok(Math.hypot(trail[1].x - trail[0].x, trail[1].y - trail[0].y) > 0);
-    const shoulderX = 1.5 + (hand === "left" ? -halfWidth : halfWidth);
-    for (let step = 0; step <= 100; step++) {
-      const t = step / 100;
-      const x = trail[0].x + (trail[1].x - trail[0].x) * t;
-      const y = trail[0].y + (trail[1].y - trail[0].y) * t;
-      assert.ok(Number.isFinite(x) && Number.isFinite(y));
-      assert.ok(Math.hypot(x - shoulderX, y - 1) <= radius + 1e-9);
-    }
-  }
-}
 
-check("XR actual two-controller T-pose gives strict shared reachable geometry without phase edits", () => {
-  const committed = deepFreeze(committedXr()); const e = deepFreeze(event());
-  const before = JSON.stringify({ committed, e });
+check("actual XR T-pose and webcam provider return the same shared cells without phase edits", () => {
+  const committed = deepFreeze(committedXr()), e = deepFreeze(event()), before = JSON.stringify({ committed, e });
   const config = createXr(e, committed);
-  xrWithinReach(config, committed, e);
-  // Actual .70-WU approved rings must not collapse into the old .24-WU pair.
-  close(config.trails.left[0].x, 1);
-  close(config.trails.right[0].x, 2);
-  assert.ok(config.trails.right[0].x - config.trails.left[0].x > 0.70);
-  assert.deepEqual(Object.keys(config).sort(), Object.keys(create(e, model())).sort());
-  for (const key of Object.keys(config).filter(key => key !== "trails")) assert.equal(config[key], tuning[key]);
-  assert.equal(Object.isFrozen(config.trails.left[0]), true);
+  canonical(config, e);
+  assert.deepEqual(config, create(e, model()));
   assert.equal(JSON.stringify({ committed, e }), before);
-  // The unchanged XR physical mapping anchors judge Y=1 at committed shoulder height.
   close(xrPointToJudge(committed.calibration, { x: committed.calibration.bodyCentreM.x, y: committed.calibration.shoulderHeightM, z: committed.calibration.bodyCentreM.z }).y, 1);
 });
 
-check("XR actual singleton T-pose accepts absent inactive grip for both authored endpoint sides", () => {
+check("actual singleton XR T-pose preserves missing inactive grip for either event side", () => {
   for (const hand of ["left", "right"]) for (const side of ["left", "right"]) {
-    const committed = committedXr(hand); const e = event(side, [hand]);
-    const config = createXr(e, committed);
-    xrWithinReach(config, committed, e);
-    close(config.trails[hand][0].x, 1.5 + (hand === "left" ? -1 : 1) * xrHalfShoulderWidthM / committed.calibration.cellMetres);
+    const committed = committedXr(hand), e = event(side, [hand]), config = createXr(e, committed);
+    canonical(config, e);
     assert.equal(Object.hasOwn(config.trails, hand === "left" ? "right" : "left"), false);
   }
   assert.equal(xrTposeCalibration({ left: xrGrip("left"), right: null }, xrHead), null);
@@ -213,7 +152,7 @@ check("XR requires committed ID and complete valid calibration, never defaults",
   for (const patch of [{ cellMetres: 0 }, { cellMetres: NaN }, { armSpanM: Infinity }, { armSpanM: 0.2 }, { shoulderHeightM: null }, { facingYawRad: undefined }, { hitPlaneDistanceM: -1 }, { bodyCentreM: { x: 0, z: NaN } }]) assert.equal(createXr(event(), { ...committed, calibration: { ...committed.calibration, ...patch } }), null);
 });
 
-check("XR active global hand must match explicit authored singleton; no both-hand downgrade", () => {
+check("XR committed active hand must match explicit authored singleton; no both-hand downgrade", () => {
   for (const hand of ["left", "right"]) {
     const committed = committedXr(hand);
     assert.equal(createXr(event(), committed), null);
@@ -222,14 +161,13 @@ check("XR active global hand must match explicit authored singleton; no both-han
   for (const activeHand of [undefined, "both", 1]) assert.equal(createXr(event(), { ...committedXr(), activeHand }), null);
 });
 
-check("XR Normal and Seated use identical math with actual committed shoulder root", () => {
-  const normal = committedXr(); const seated = committedXr(null, true);
+check("XR Normal/Seated preserve canonical cells and existing committed physical shoulder root", () => {
+  const normal = committedXr(), seated = committedXr(null, true);
   assert.deepEqual(createXr(event(), normal), createXr({ ...event(), seated: true }, seated));
   for (const activeHand of [null, "left", "right"]) {
-    const lowSeated = committedXr(activeHand, true, 1.15);
-    const e = event("right", activeHand ? [activeHand] : ["left", "right"]);
+    const lowSeated = committedXr(activeHand, true, 1.15), e = event("right", activeHand ? [activeHand] : ["left", "right"]);
     const config = createXr(e, lowSeated);
-    xrWithinReach(config, lowSeated, e);
+    canonical(config, e);
     close(lowSeated.calibration.shoulderHeightM, 1.15);
     assert.deepEqual(config, createXr({ ...e, seated: false }, lowSeated));
   }
