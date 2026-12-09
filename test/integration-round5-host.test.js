@@ -34,6 +34,7 @@ const privacyBindingsSource = ['function privacyPlace()', 'async function toggle
   return source.slice(start, source.indexOf('\n}', start) + 2);
 }).join('\n');
 import {createNextSongPreparation} from '../src/integration/next-song.js';
+import {createSongPreparation} from '../src/integration/song-preparation.js';
 let kitSerial = 0;
 function kitFixture() {
   const items = new Set(), serial = kitSerial++;
@@ -359,11 +360,97 @@ test('guest and free music Play reaches the real run boundaries; Boxing and modi
     c.state.athleteTier = tier;
     await c.startRun('play', daily, daily.maps[0], false);
     await c.playDownloaded({collectionId:'downloaded', packageId:'real-package', title:'Downloaded song'}, false);
-    assert.equal(played.length, 2, 'stale paid modifiers cannot bypass either Play boundary');
+    assert.equal(played.length, 4, 'withdraw stale paid modifiers and admit only the sanitized free baseline');
+    assert.ok(played.slice(2).every(run => run.settings.modifiers.noBombs === false));
     c.state.athleteTier = 'paid';
     await c.playDownloaded({collectionId:'downloaded', packageId:'real-package', title:'Downloaded song'}, false);
-    assert.equal(played.length, 3, 'genuine paid modifiers remain playable');
+    assert.equal(played.length, 5, 'paid baseline remains playable without resurrecting withdrawn preferences');
   }
+});
+
+test('actual free Workout applies Left/Right and Seated through the normal host modifier port', async () => {
+  for (const tier of [null, 'free']) for (const hand of ['left', 'right']) for (const seated of [false, true]) {
+    const f = fixture(), c = f.context;
+    c.state.athleteTier = tier;
+    assert.equal(c.game.getWorkoutModifiersSnapshot().oneHanded, null);
+    assert.equal(c.game.getWorkoutModifiersSnapshot().seated, false);
+    c.probe.selectPreviewModifier('oneHanded', hand);
+    c.probe.selectPreviewModifier('seated', seated);
+    assert.equal(c.game.getWorkoutModifiersSnapshot().oneHanded, null, 'Preview is view-only');
+    c.createRunRecipe = createRunRecipe; c.createSongPreparation = createSongPreparation;
+    c.closeCalibrationForPlay = async () => true; c.applyPlaylistTheme = async () => {};
+    c.apiContent = { playlistStarted() {} };
+    c.nextSong = { clear() {}, async take() { return { collectionId: 'real', packageId: 'selected' }; } };
+    let applied;
+    c.playLibrarySong = async () => { applied = c.game.getWorkoutModifiersSnapshot(); };
+    for (const prefix of ['async function startRun(', 'async function playSong(']) {
+      const start = source.indexOf(prefix); vm.runInContext(source.slice(start, source.indexOf('\n}', start) + 2), c);
+    }
+    c.showHosted = () => {}; c.refreshSongPreparation = () => {}; c.mountFlatGameplay = () => {};
+    await c.startRun('play', f.daily, f.daily.maps[0], false);
+    assert.equal(applied?.oneHanded, hand, `${tier}: actual playSong applies chosen hand`);
+    assert.equal(applied?.seated, seated, `${tier}: actual playSong applies seated choice`);
+    assert.ok(Object.isFrozen(c.state.run.settings.modifiers));
+    const captured = c.state.run.settings.modifiers;
+    c.state.mode = 'menu'; c.probe.selectPreviewModifier('oneHanded', null);
+    assert.equal(captured.oneHanded, hand, 'later Preview cannot mutate frozen Workout settings');
+    assert.equal(f.calls.some(([key, text]) => key === 'say' && /Premium/.test(text)), false);
+  }
+});
+
+test('actual host rejects every paid modifier in both directions for non-entitled tiers', async () => {
+  for (const tier of [null, 'free', 'dev']) {
+    const f = fixture(), c = f.context; c.state.athleteTier = tier; c.menu.xr.active = true;
+    const before = JSON.stringify(c.vertical), native = c.game.getWorkoutModifiersSnapshot();
+    for (const key of ['noObstacles', 'noBombs', 'mirror']) for (const value of [true, false]) c.probe.selectPreviewModifier(key, value);
+    for (const value of [1.25, .75, 1]) c.probe.selectPreviewModifier('speed', value);
+    for (const value of ['90', '360', 'off']) c.probe.selectPreviewLane(value);
+    for (const value of [true, false]) c.probe.selectPreviewKnees(value);
+    await c.probe.selectMode('boxing'); await c.probe.selectMode('mixed');
+    assert.equal(JSON.stringify(c.vertical), before, `${tier}: no paid request writes preferences`);
+    assert.deepEqual(c.game.getWorkoutModifiersSnapshot(), native);
+    assert.equal(f.calls.filter(([key]) => key === 'say').length, 16, 'all directions fail at existing paid handler');
+  }
+});
+
+test('paid/admin modifier controls remain deferred and native active-run lock wins over stale Preview lock', async () => {
+  for (const tier of ['paid', 'admin']) {
+    const f = fixture(), c = f.context; c.state.athleteTier = tier; c.menu.xr.active = true;
+    c.probe.selectPlaylist(f.daily);
+    for (const key of ['noObstacles', 'noBombs', 'mirror']) for (const value of [true, false]) {
+      c.probe.selectPreviewModifier(key, value); assert.equal(c.primaryView().modifiers[key], value);
+    }
+    for (const value of [1.25, .75, 1]) { c.probe.selectPreviewModifier('speed', value); assert.equal(c.primaryView().modifiers.speed, value); }
+    for (const value of ['90', '360', 'off']) { c.probe.selectPreviewLane(value); assert.equal(c.probe.previewChoices().lane, value); }
+    for (const value of [true, false]) { c.probe.selectPreviewKnees(value); assert.equal(c.probe.previewChoices().knees, value); }
+    assert.equal(f.calls.filter(([key]) => key === 'modifiers').length, 0, 'Preview does no native application');
+    const read = c.game.getWorkoutModifiersSnapshot; c.game.getWorkoutModifiersSnapshot = () => ({ ...read(), locked: true });
+    c.vertical.previewModifiers.locked = false;
+    const before = JSON.stringify(c.vertical);
+    c.probe.selectPreviewModifier('oneHanded', 'left'); c.probe.selectPreviewModifier('seated', true);
+    c.probe.selectPreviewModifier('mirror', true); c.probe.selectPreviewLane('90'); c.probe.selectPreviewKnees(true); await c.probe.selectMode('boxing');
+    assert.equal(JSON.stringify(c.vertical), before, 'every handler respects the actual native lock');
+    c.probe.selectPlaylist(f.daily); assert.equal(c.primaryView().modifiers.locked, true);
+  }
+});
+
+test('actual auth tier reset clears stale paid preferences without changing active native state or free accessibility', () => {
+  const f = fixture(), c = f.context;
+  c.vertical.previewModifiers = { oneHanded: 'right', seated: true, mirror: true, speed: 1.25, noBombs: true, noObstacles: true };
+  c.vertical.previewLane = '360'; c.vertical.previewKnees = true;
+  c.getGameSetupSnapshot().kneeStrikesEnabled = true;
+  const read = c.game.getWorkoutModifiersSnapshot; c.game.getWorkoutModifiersSnapshot = () => ({ ...read(), locked: true });
+  c.auth.tier = 'free'; c.applyCalibrationAccount = () => new Promise(() => {});
+  const start = source.indexOf('async function applyAthlete(');
+  vm.runInContext(source.slice(start, source.indexOf('\n}', start) + 2), c);
+  void c.applyAthlete();
+  assert.equal(c.vertical.previewLane, 'off'); assert.equal(c.vertical.previewKnees, false);
+  assert.equal(c.vertical.previewModifiers.mirror, false); assert.equal(c.vertical.previewModifiers.speed, 1);
+  assert.equal(c.vertical.previewModifiers.noBombs, false);
+  assert.equal(c.vertical.previewModifiers.oneHanded, 'right'); assert.equal(c.vertical.previewModifiers.seated, true);
+  assert.equal(c.getGameSetupSnapshot().kneeStrikesEnabled, true, 'auth cannot rewrite active native setup');
+  c.state.athleteTier = 'paid'; c.probe.selectPlaylist(f.daily);
+  assert.equal(c.primaryView().modifiers.mirror, false, 'paid login does not resurrect withdrawn preferences');
 });
 
 test('preview binds both actual current theme identities to the original standalone thumbnails', () => {
@@ -581,7 +668,7 @@ test('effective fixed difficulty clears on free/guest but remains available to a
   assert.equal(part('opt-difficulty').id, id, 'entitlement refresh preserves native target identity');
   // Account-profile binding now precedes the existing reset; the synchronous
   // tier normalizer above and the playSong guard below retain their coverage.
-  assert.match(source, /async function applyAthlete\(\) \{\s*state.athleteTier = auth.tier;\s*await applyCalibrationAccount\(\)\.catch\([^\n]+\);\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
+  assert.match(source, /async function applyAthlete\(\) \{\s*state.athleteTier = auth.tier;\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*await applyCalibrationAccount\(\)\.catch\([^\n]+\);\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
   assert.match(source, /if \(run.settings\) game.setAthleteDifficulty\(run.settings.difficulty, \{ paid: paidWorkoutAccess\(\) \}\);/);
 });
 

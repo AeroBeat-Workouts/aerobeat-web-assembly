@@ -25,7 +25,9 @@ function freeze(value) {
   return value;
 }
 function fixture({ narrow = false, xr = false, patch = {} } = {}) {
-  const previous = [globalThis.innerWidth, globalThis.innerHeight];
+  const previous = [globalThis.innerWidth, globalThis.innerHeight, globalThis.document, globalThis.Path2D];
+  globalThis.Path2D = class {};
+  globalThis.document = { createElement: () => ({ getContext: () => ({ measureText: s => ({ width: String(s).length * 6 }) }) }) };
   globalThis.innerWidth = narrow ? 390 : 1600; globalThis.innerHeight = narrow ? 844 : 1000;
   const items = new Set(), updates = new Set(), callbacks = [], calls = [], removals = [];
   let serial = 0;
@@ -61,14 +63,15 @@ function fixture({ narrow = false, xr = false, patch = {} } = {}) {
     press(name) { const p = find(name); assert.ok(p, `native part ${name} exists`); assert.equal(typeof p.onSelect, 'function'); p.onSelect(); },
     cleanup() {
       screen.remove(); for (const callback of callbacks) callback();
-      [globalThis.innerWidth, globalThis.innerHeight] = previous;
+      [globalThis.innerWidth, globalThis.innerHeight, globalThis.document, globalThis.Path2D] = previous;
     } };
 }
-// Exercise real draw closures without a browser; capture only text supplied to the canvas.
-function paintedText(f) {
+// Exercise real draw closures without a browser; optional ink records cover crowns and toggle positions.
+function paintedText(f, ink = { fills: [], arcs: [] }) {
   const output = [], noop = () => {}, gradient = { addColorStop() {} };
   const g = new Proxy({ measureText: s => ({ width: String(s).length * 6 }),
-    fillText: s => output.push(String(s)), createLinearGradient: () => gradient,
+    fillText: s => output.push(String(s)), fill() { ink.fills.push(this.fillStyle); },
+    arc: (...args) => ink.arcs.push(args), createLinearGradient: () => gradient,
     createRadialGradient: () => gradient }, { get: (target, key) => key in target ? target[key] : noop });
   for (const p of f.items) p.draw?.(g, p.w, p.h, p);
   return output;
@@ -201,17 +204,71 @@ test('knees default Off independently of every mode and lane, and paid explicit 
   }
 });
 
-test('guest/free knees row is locked Off with native Pro crown state, even with stale On',t=>{
-  for(const signedIn of [false,true]){
-    const f=fixture({patch:{paid:false,signedIn,knees:true}});t.after(()=>f.cleanup());
-    const row=f.find('preview-mod-knees');
-    assert.equal(row.locked,true,'public kit locked presentation draws Pro crown');
-    assert.equal(row.greyed,true);
-    f.press('preview-mod-knees');assert.deepEqual(f.calls,[]);
-    f.screen.update({...f.view,paid:true,knees:false});
-    assert.equal(row.locked,false);assert.equal(row.greyed,false);
-    f.press('preview-mod-knees');assert.deepEqual(f.calls,[['setKnees',true]]);
+const paidRows = ['lane90','lane360','obstacles','nobombs','knees','mirror','speed'];
+
+test('guest/free paid rows draw crowns and Off, reject both directions and adopt entitlement updates', t => {
+  for (const signedIn of [false, true]) for (const on of [false, true]) {
+    const f = fixture({ xr: true, patch: { paid: false, signedIn, lane: on ? '90' : 'off',
+      obstaclesOff: !on, knees: on, modifiers: { noBombs: on, mirror: on, speed: on ? 1.25 : 1 } } });
+    t.after(() => f.cleanup());
+    const rows = paidRows.map(key => f.find(`preview-mod-${key}`));
+    for (const row of rows) {
+      assert.equal(row.locked, true); assert.equal(row.greyed, true); assert.equal(row.baseFade, .5);
+      const ink = { fills: [], arcs: [] };
+      const copy = paintedText({ items: [row] }, ink);
+      assert.equal(copy[1], 'Premium');
+      assert.ok(ink.fills.includes('#FFC93C'), `${row.name} actually draws the public crown`);
+      assert.ok(ink.arcs.some(([x, y, r]) => x === row.w - 59 && y === row.h / 2 && r === 12), `${row.name} draws toggle Off`);
+      assert.equal(ink.arcs.some(([x, y, r]) => x === row.w - 35 && y === row.h / 2 && r === 12), false);
+      f.press(row.name);
+    }
+    f.screen.update({ ...f.view, lane: '360' });
+    f.press('preview-mod-lane360');
+    assert.deepEqual(f.calls, [], 'stale On and Off choices never reach host callbacks');
+    f.screen.update({ ...f.view, paid: true });
+    for (const row of rows) {
+      assert.equal(f.find(row.name), row); assert.equal(row.locked, false); assert.equal(row.greyed, false);
+      const ink = { fills: [], arcs: [] }; paintedText({ items: [row] }, ink);
+      assert.equal(ink.fills.includes('#FFC93C'), false);
+      f.press(row.name);
+    }
+    assert.equal(f.calls.length, 7);
+    f.screen.update({ ...f.view, paid: false });
+    for (const row of rows) { assert.equal(row.locked, true); f.press(row.name); }
+    assert.equal(f.calls.length, 7, 'downgrade immediately suppresses requests without rebuilding');
   }
+});
+
+test('free accessibility requests cycle Off Left Right Off and Seated in both directions without optimistic writes', t => {
+  for (const signedIn of [false, true]) {
+    const f = fixture({ patch: { paid: false, signedIn, knees: undefined, modifiers: {} } }); t.after(() => f.cleanup());
+    const hand = f.find('preview-mod-onehanded'), seated = f.find('preview-mod-seated');
+    for (const row of [hand, seated]) { assert.equal(row.locked, false); assert.equal(row.greyed, false); }
+    for (const [current, next, detail] of [[null, 'left', 'Choose Left, Right or both hands'], ['left', 'right', 'Left hand'], ['right', null, 'Right hand']]) {
+      f.screen.update({ ...f.view, modifiers: { oneHanded: current } });
+      assert.equal(paintedText({ items: [hand] })[1], detail);
+      f.press(hand.name); f.press(hand.name);
+      assert.deepEqual(f.calls.slice(-2), [['setModifier', 'oneHanded', next], ['setModifier', 'oneHanded', next]]);
+    }
+    for (const current of [undefined, true]) {
+      f.screen.update({ ...f.view, modifiers: { seated: current } }); f.press(seated.name);
+      assert.deepEqual(f.calls.at(-1), ['setModifier', 'seated', !current]);
+    }
+    assert.deepEqual(f.view.modifiers, {}, 'renderer never writes default or selected state');
+  }
+});
+
+test('native modifier lock and loading suppress all modifier requests, including free accessibility', t => {
+  const f = fixture({ xr: true }); t.after(() => f.cleanup());
+  const rows = [...f.items].filter(p => p.name.startsWith('preview-mod-'));
+  for (const patch of [{ modifiers: { ...f.view.modifiers, locked: true } }, { loading: true }]) {
+    f.screen.update({ ...f.view, ...patch });
+    for (const row of rows) f.press(row.name);
+    assert.deepEqual(f.calls, []);
+  }
+  f.screen.update(f.view);
+  for (const row of rows) f.press(row.name);
+  assert.equal(f.calls.length, 9);
 });
 
 test('webcam lane targets remain explainable but presses make no change', t => {
@@ -358,7 +415,7 @@ test('existing native scroll reaches both appended rows and clamps at nine rows'
     for (let frame = 0; frame < 6; frame++) { now += 50; for (const tick of f.updates) tick(); }
   }
   const visible = [...f.items].filter(p => p.name.startsWith('preview-mod-') && !p.disabled);
-  assert.deepEqual(visible.map(p => p.name), ['seated', 'knees', 'mirror', 'speed'].map(key => `preview-mod-${key}`));
+  assert.deepEqual(visible.map(p => p.name), ['nobombs', 'knees', 'mirror', 'speed'].map(key => `preview-mod-${key}`));
   assert.equal(f.find('preview-modifiers-down').disabled, true);
   f.press('preview-modifiers-down');
   assert.deepEqual(visible.map(p => p.y), visible.map((_, i) => 292 + TARGET_MIN / 2 + i * (TARGET_MIN + TARGET_GAP)));
@@ -366,12 +423,12 @@ test('existing native scroll reaches both appended rows and clamps at nine rows'
   assert.deepEqual(f.calls, [['setModifier', 'mirror', true], ['setModifier', 'speed', 1.25]]);
 });
 
-test('modifier list keeps four whole rows and appends Mirror and Playback Speed after the original seven', t => {
+test('modifier list keeps four whole rows, free accessibility first and paid relative order unchanged', t => {
   const f = fixture(); t.after(() => f.cleanup());
   const rows = [...f.items].filter(p => p.name.startsWith('preview-mod-'));
-  assert.deepEqual(rows.map(p => p.name), ['lane90','lane360','obstacles','nobombs','onehanded','seated','knees','mirror','speed'].map(key => `preview-mod-${key}`));
+  assert.deepEqual(rows.map(p => p.name), ['onehanded','seated','lane90','lane360','obstacles','nobombs','knees','mirror','speed'].map(key => `preview-mod-${key}`));
   assert.deepEqual(rows.map(p => p.h), Array(9).fill(TARGET_MIN));
-  assert.deepEqual(rows.filter(p => !p.disabled).map(p => p.name), ['preview-mod-lane90', 'preview-mod-lane360', 'preview-mod-obstacles', 'preview-mod-nobombs']);
+  assert.deepEqual(rows.filter(p => !p.disabled).map(p => p.name), ['preview-mod-onehanded', 'preview-mod-seated', 'preview-mod-lane90', 'preview-mod-lane360']);
   for (let i = 0; i < rows.length - 1; i++) assert.equal(rows[i + 1].y - rows[i].y, TARGET_MIN + TARGET_GAP);
   assert.equal(f.find('preview-modifiers-up').disabled, true); assert.equal(f.find('preview-modifiers-down').disabled, false);
 });

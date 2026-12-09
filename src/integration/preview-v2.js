@@ -48,25 +48,26 @@ export function renderPreviewV2(kit, initial, actions) {
       text(g,'Change how every song plays.',24,76,{size:15,weight:400,color:palette.mutedText,max:W-48});
     });
     const specs = [
+      ['onehanded','One-handed',()=>Boolean(view.modifiers?.oneHanded),()=>request(actions.setModifier,'oneHanded',view.modifiers?.oneHanded==='left'?'right':view.modifiers?.oneHanded==='right'?null:'left'),'Choose Left, Right or both hands'],
+      ['seated','Seated',()=>Boolean(view.modifiers?.seated),()=>request(actions.setModifier,'seated',!view.modifiers?.seated),'Moves stay within reach'],
       ['lane90','Lane changes 90°',()=>view.lane==='90',()=>request(actions.setLane,view.lane==='90'?'off':'90'),'Turns left and right',true],
       ['lane360','Lane changes 360°',()=>view.lane==='360',()=>request(actions.setLane,view.lane==='360'?'off':'360'),'Turns all the way round',true],
       ['obstacles','Obstacles',()=>!view.obstaclesOff,()=>request(actions.setModifier,'noObstacles',!view.obstaclesOff),'Walls to duck and dodge'],
       ['nobombs','No Bombs',()=>Boolean(view.modifiers?.noBombs),()=>request(actions.setModifier,'noBombs',!view.modifiers?.noBombs),'Skip the bombs in Flow'],
-      ['onehanded','One-handed',()=>Boolean(view.modifiers?.oneHanded),()=>request(actions.setModifier,'oneHanded',view.modifiers?.oneHanded==='left'?'right':view.modifiers?.oneHanded==='right'?null:'left'),'Choose Left, Right or both hands'],
-      ['seated','Seated',()=>Boolean(view.modifiers?.seated),()=>request(actions.setModifier,'seated',!view.modifiers?.seated),'Moves stay within reach'],
       ['knees','Knee strikes',()=>Boolean(view.paid)&&view.knees===true,()=>request(actions.setKnees,view.knees!==true),'Knee strikes in every song'],
       ['mirror','Mirror',()=>Boolean(view.modifiers?.mirror),()=>request(actions.setModifier,'mirror',!view.modifiers?.mirror),'Swap the chart left and right'],
       ['speed','Playback Speed',()=>Boolean(view.modifiers?.speed&&view.modifiers.speed!==1),()=>request(actions.setModifier,'speed',view.modifiers?.speed===1.25?0.75:view.modifiers?.speed===0.75?1:1.25),'Change the song speed'],
     ];
     const rows=specs.map(([key,label,on,select,sub,lane],i)=>{
-      const locked=()=>key==='knees'&&!view.paid;
-      const grey=()=>Boolean(lane&&!view.xr)||locked();
+      const locked=()=>key!=='onehanded'&&key!=='seated'&&!view.paid;
+      const grey=()=>Boolean(lane&&!view.xr)||locked()||Boolean(view.modifiers?.locked);
       const p=plate(`preview-mod-${key}`,x,modY(i),inner,TARGET_MIN,(g,W,H)=>{
         rr(g,1,1,W-2,H-2,16);g.strokeStyle=on()&&!grey()?palette.text:palette.disabled;g.lineWidth=2;g.stroke();
-        text(g,label,20,H/2-6,{size:TEXT_MIN,max:W-104});
-        const detail=locked()?'Premium':grey()?'VR only':key==='speed'?`${view.modifiers?.speed??1}×`:key==='onehanded'&&view.modifiers?.oneHanded?`${view.modifiers.oneHanded==='left'?'Left':'Right'} hand`:sub;
-        text(g,detail,20,H/2+24,{size:TEXT_MIN,weight:400,color:palette.mutedText,max:W-104});
-        toggle(g,W-74,H/2-15,!grey()&&on());
+        text(g,label,20,H/2-6,{size:TEXT_MIN,max:W-(locked()?128:104)});
+        const detail=locked()?'Premium':lane&&!view.xr?'VR only':key==='speed'?`${view.modifiers?.speed??1}×`:key==='onehanded'&&view.modifiers?.oneHanded?`${view.modifiers.oneHanded==='left'?'Left':'Right'} hand`:sub;
+        text(g,detail,20,H/2+24,{size:TEXT_MIN,weight:400,color:palette.mutedText,max:W-(locked()?128:104)});
+        toggle(g,W-74,H/2-15,!locked()&&!(lane&&!view.xr)&&on(),{locked:locked()});
+        if(locked())glyph(g,'crown',W-96,H/2,10,palette.text);
       },()=>{if(!grey())select();},()=>({baseFade:grey()?.5:1,fade:grey()?.5:1,greyed:grey(),locked:locked()}));
       if(lane&&!view.xr)hoverTip(kit,p,"Lane changes need VR. A webcam can't follow you when you turn away.",{width:460,height:76});
       return p;
