@@ -3,7 +3,7 @@
 // Minimal kit/menu/canvas doubles do not prove native calibration or browser fidelity.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bindMenuTheme, setPalette, setTheme, onboardingGeometry } from '@aerobeat/web-ui/menu-kit';
+import { bindMenuTheme, setPalette, setTheme, onboardingGeometry, menuMetrics, menuLayout } from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import { ONBOARDING_V2_ROUTES, renderOnboardingV2 } from '../src/integration/onboarding-v2.js';
 
@@ -28,17 +28,18 @@ function freeze(value) {
   return value;
 }
 function fixture(route, { narrow = false, xr = false, patch = {} } = {}) {
-  const previous = [globalThis.innerWidth, globalThis.innerHeight];
+  const previous = [globalThis.innerWidth, globalThis.innerHeight],previousDocument=globalThis.document;
+  if(patch.step==='tracking')globalThis.document={createElement:()=>({getContext:()=>({measureText:s=>({width:String(s).length*6})})})};
   globalThis.innerWidth = narrow ? 390 : 1600; globalThis.innerHeight = narrow ? 844 : 1000;
   const items = new Set(), updates = new Set(), callbacks = [], calls = [], removals = [], materialWrites = [], reveals = [], redraws = new Map();
   let serial = 0, cleaned = false;
   const menu = { xr: { active: xr }, hands: { targets: [] }, context: { worldAt: (x, y) => vector(x, y) },
     app: { on(_event, fn) { updates.add(fn); }, off(_event, fn) { updates.delete(fn); } },
     addTarget(name, _root, handlers) { const target = { name, ...handlers }; this.hands.targets.push(target); return target; } };
-  const kit = { menu, items, add(spec) {
+  const kit = { menu, items, get metrics(){return menuMetrics(menu);},get layout(){return menuLayout(menu,{projection:{pxPerDepth:1}});},add(spec) {
     const p = { ...spec, key: spec.name, id: `${spec.name}#${serial++}`, alive: true, show: 1, want: 1, mats: [],
       glassMats: [{ setParameter(name, value) { materialWrites.push([spec.name, name, value]); } }],
-      base: vector(spec.x, spec.y), root: { enabled: true, setPosition() {} },
+      base: vector(spec.x, spec.y), root: { enabled: true, setPosition() {} },inner:{setLocalEulerAngles(){}},
       redraw() { redraws.set(this.id, (redraws.get(this.id) ?? 0) + 1); },
       // The genuine public part.set redraws immediately; count that cost too.
       set(patch) { Object.assign(this, patch); this.redraw(); } };
@@ -51,11 +52,12 @@ function fixture(route, { narrow = false, xr = false, patch = {} } = {}) {
     'enterVr', 'action', 'cancel', 'pick', 'more', 'toggle', 'save'].map(key => [key, (...args) => calls.push([key, ...args])]));
   const screen = renderOnboardingV2(kit, route, view, actions), find = name => [...items].find(p => p.name === name);
   return { screen, view, kit, menu, items, updates, calls, materialWrites, removals, reveals, redraws, find,
-    press(name) { const p = find(name); assert.ok(p, `native part ${name} exists`); assert.equal(typeof p.onSelect, 'function'); p.onSelect(); },
+    press(name) { const p = find(name); assert.ok(p, `native part ${name} exists`); assert.equal(typeof p.onSelect, 'function'); p.onSelect(p); },
     cleanup() {
       if (cleaned) return; cleaned = true;
       screen.remove(); for (const fn of callbacks) fn();
       [globalThis.innerWidth, globalThis.innerHeight] = previous;
+      if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;
     } };
 }
 function paintedText(f, name = null) {
@@ -402,4 +404,35 @@ test('date, rights and busy-label visual changes repaint their existing parts wi
     assert.ok(paintedText(rights, p.name).text.includes('Actual rights message'));
     enabled(rights, 'rights-continue', true); rights.press('rights-continue'); assert.deepEqual(rights.calls.at(-1), ['save']);
   } finally { rights.cleanup(); }
+});
+
+const trackingView={step:'tracking',progress:null,continueEnabled:false,tracking:{state:'loading',
+  guidance:'Step back so your whole body is in frame',label:'Getting body tracking ready…',error:null,feed:null,retry:null,framing:null}};
+test('native Tracking thin adapter uses the real public SDK body and only the existing host Next',t=>{
+  const f=fixture('setup-webcam',{patch:trackingView});t.after(()=>f.cleanup());
+  assert.ok(f.find('calibration-tracking-ring'));assert.ok(f.find('calibration-tracking-feed'));
+  assert.equal(f.find('tpose-ring'),undefined);assert.equal(f.find('allow-camera'),undefined);
+  enabled(f,'camera-continue',false);f.press('camera-continue');assert.deepEqual(f.calls,[]);
+  const ready={...f.view,continueEnabled:true,tracking:{...trackingView.tracking,state:'ready',
+    framing:{inFrame:false,label:'Keep your head, shoulders and wrists in frame.'}}};
+  f.screen.update(ready);enabled(f,'camera-continue',true);f.press('camera-continue');
+  assert.deepEqual(f.calls,[['continue']],'false/unknown framing cannot gate the host Next');
+  assert.equal(f.find('tpose-ring'),undefined,'model ready while visible is not native calibration');
+  f.screen.update({...ready,progress:.25,continueEnabled:false,tracking:{...trackingView.tracking,state:'error',error:'actual native model failure',
+    retry:{label:'Retry',available:true,disabled:false}}});
+  const retry=[...f.items].find(p=>p.name.startsWith('calibration-retry')&&p.onSelect);assert.ok(retry);f.press(retry.name);
+  assert.deepEqual(f.calls.at(-1),['retry']);assert.equal(f.find('tpose-ring'),undefined);
+  assert.deepEqual(new Set(f.screen.parts),new Set(f.items),'factory structural replacement remains included in the public parts');
+});
+
+test('native Tracking adapter preserves real feed identity/version and disposes SDK replacement parts exactly once',t=>{
+  const source={width:640,height:480},feed={source,frameVersion:7,width:640,height:480};
+  const f=fixture('setup-webcam',{patch:{...trackingView,tracking:{...trackingView.tracking,feed}}});t.after(()=>f.cleanup());
+  const p=f.find('calibration-tracking-feed'),count=f.redraws.get(p.id);
+  f.screen.update({...f.view,tracking:{...f.view.tracking,feed:{...feed}}});assert.equal(f.redraws.get(p.id),count,'equal frame facts do not redraw/upload');
+  f.screen.update({...f.view,tracking:{...f.view.tracking,feed:{...feed,frameVersion:8}}});assert.equal(f.redraws.get(p.id),count+1);
+  const all=[...f.items];f.screen.update({...f.view,step:'permission'});
+  for(const item of all)assert.equal(f.removals.filter(p=>p===item).length,1,'old owned SDK/body and chrome parts removed exactly once');
+  assert.equal(f.find('calibration-tracking-feed'),undefined);assert.ok(f.find('allow-camera'));
+  f.screen.remove();assert.equal(f.items.size,0);assert.equal(f.updates.size,0);
 });

@@ -27,6 +27,8 @@ function host() {
   const ui = { redirectDraft: null, complete: false, busy: false, recalibrating: false, error: "", status: "", generation: 0, accountId: null, accountBand: null, accountTask: null, explicitSignIn: false, savedCommit: null, native: null, requestKey: null, returning: false, framingOk: false, inGame: false, lastPoll: 0 };
   const game = { snapshot: { source: "webcam", status: "pending", calibrationId: null, measuredProfile: null }, framing: { fresh: true, fullBodyVisible: true }, measured: null,
     modifiers: { oneHanded: null, seated: false, mirror: false },
+    tracking: { state: "ready", error: null, progress: null, feed: null },
+    getBodyTrackingSnapshot() { return this.tracking; }, async prepareBodyTracking() { return this.tracking; }, async cancelBodyTracking() {},
     getWorkoutModifiersSnapshot() { return this.modifiers; },
     getBodyCalibrationSnapshot() { return this.snapshot; }, getBodyFramingSnapshot() { return this.framing; },
     captureBodyMetrics() { return this.measured; },
@@ -41,7 +43,7 @@ function host() {
     round5Host: { active: true, update() {} }, saveAccountJson: (data) => downloads.push(data),
     stopMenuCamera() {}, refreshRound5() {}, gameplayMode: () => "flow", applyAthlete() {},
     showRound5(route) { routes.push(route); vertical.route = route; }, say(text) { notices.push(text); }, message: (e) => e.message, Date, JSON, Error });
-  const names = ["nativeCalibrationIsCurrent", "hasSavedSetupCalibration", "clearSignInCalibrationDraft", "takeSignInCalibrationDraft", "stageSignInCalibrationDraft", "adoptSignInCalibrationDraft", "webcamView", "calibrationSource", "calibrationConfigurationKey", "beginCalibrationSetup", "persistCurrentBodyCalibration", "pollCalibrationSetup", "chooseCalibrationInput", "finishCalibrationSetup", "requestRecalibration", "cancelCalibrationSetup", "applyCalibrationAccount", "closeCalibrationForPlay", "dataAccountId", "updateAccountDataView", "downloadAccountData", "confirmAccountDeletion", "showAccountDeletionNotice", "deleteAccountData"];
+  const names = ["nativeCalibrationIsCurrent", "hasSavedSetupCalibration", "clearSignInCalibrationDraft", "takeSignInCalibrationDraft", "stageSignInCalibrationDraft", "adoptSignInCalibrationDraft", "webcamView", "calibrationSource", "calibrationConfigurationKey", "beginCameraTracking", "continueCameraSetup", "beginCalibrationSetup", "persistCurrentBodyCalibration", "pollCalibrationSetup", "chooseCalibrationInput", "finishCalibrationSetup", "requestRecalibration", "cancelCalibrationSetup", "applyCalibrationAccount", "closeCalibrationForPlay", "dataAccountId", "updateAccountDataView", "downloadAccountData", "confirmAccountDeletion", "showAccountDeletionNotice", "deleteAccountData"];
   vm.runInContext(names.map(hook).join("\n"), context);
   return { ui, profile, calls, routes, game, auth, vertical, transient, notices, downloads, run: (code) => vm.runInContext(code, context),
     mountResults() {
@@ -63,7 +65,7 @@ function host() {
 test("actual input choice persists locally and requests genuine native setup before Home", async () => {
   const h = host(); h.run('chooseCalibrationInput("webcam")');
   assert.equal(h.profile.inputMode(), "webcam"); assert.equal(h.vertical.route, "setup-webcam");
-  await h.run("beginCalibrationSetup()");
+  await h.run("beginCalibrationSetup()"); await flush(); // explicit choice already started the ready-entry path
   assert.equal(h.calls[0].source, "webcam"); assert.equal(Object.hasOwn(h.calls[0], "profile"), false);
   assert.equal(h.calls[0].host.app, h.run("menu.app"));
   assert.equal(h.calls[0].host.camera, h.run("menu.context.camera"));
@@ -83,7 +85,7 @@ test("actual return restores saved profile; framing fail is prompt-only, recover
   assert.deepEqual(h.profile.metrics(), envelope());
 });
 test("actual measured path saves only the native current capture, independent of full-body prompt", async () => {
-  const h = host(); h.run('chooseCalibrationInput("webcam")'); await h.run("beginCalibrationSetup()");
+  const h = host(); h.run('chooseCalibrationInput("webcam")'); await h.run("beginCalibrationSetup()"); await flush();
   h.game.snapshot = { source: "webcam", status: "measured", fresh: true, tracking: true, calibrationId: "measured-1", measuredProfile: webcam };
   h.game.measured = webcam; h.game.framing.fullBodyVisible = false;
   h.run("pollCalibrationSetup()"); await flush();
@@ -264,4 +266,54 @@ test('changed account cannot reuse completed guest setup at Results Home', async
   assert.equal(h.vertical.route, 'setup-webcam'); assert.equal(h.ui.complete, false); assert.equal(h.profile.metrics(), null, 'guest metrics are not promoted to the new account');
   h.ui.lastPoll = 0; h.run('pollCalibrationSetup()'); await flush();
   assert.equal(h.calls.at(-1).source, 'webcam'); assert.equal(Object.hasOwn(h.calls.at(-1), 'profile'), false, 'new account must genuinely calibrate its absent profile');
+});
+
+test('actual Camera choice enters Tracking immediately; only genuine model ready + host Next begins native calibration',async()=>{
+  const h=host();let finish,prepares=0;
+  h.game.tracking={state:'idle',error:null,progress:null,feed:null};
+  h.game.prepareBodyTracking=()=>{prepares++;h.game.tracking.state='loading';return new Promise(resolve=>{finish=resolve;});};
+  h.run('chooseCalibrationInput("webcam")');
+  assert.equal(h.vertical.route,'setup-webcam');assert.equal(h.ui.busy,false);assert.equal(h.ui.tracking,true);assert.equal(prepares,1);
+  assert.equal(h.run('webcamView().step'),'tracking');assert.equal(h.run('webcamView().progress'),null);
+  assert.equal(h.run('webcamView().tracking.framing'),null);assert.equal(h.run('webcamView().continueEnabled'),false);
+  h.run('continueCameraSetup()');h.ui.lastPoll=0;h.run('pollCalibrationSetup()');assert.equal(h.calls.length,0);assert.equal(prepares,1);
+  h.game.tracking.progress={receivedBytes:3,totalBytes:12,verified:true};assert.equal(h.run('webcamView().progress'),.25);
+  h.game.tracking.progress.verified=false;assert.equal(h.run('webcamView().progress'),null);
+  h.game.tracking.state='ready';finish();await flush();h.ui.lastPoll=0;h.run('pollCalibrationSetup()');
+  assert.equal(h.ui.tracking,true,'late ready never auto-starts T-pose');assert.equal(h.calls.length,0);
+  assert.equal(h.run('webcamView().tracking.state'),'ready');assert.equal(h.run('webcamView().continueEnabled'),true);
+  assert.equal(h.run('webcamView().tracking.framing.inFrame'),null,'soft advice is not fabricated pose evidence');
+  h.game.framing={fresh:false,fullBodyVisible:false};h.run('continueCameraSetup()');
+  assert.equal(h.ui.tracking,false);assert.equal(h.run('webcamView().step'),'framing','view changes before asynchronous native request');
+  await flush();assert.equal(h.calls.length,1);assert.equal(h.calls[0].source,'webcam');assert.equal(h.ui.complete,false);
+});
+
+test('actual model already ready on entry skips Tracking and uses existing native calibration/profile flow',async()=>{
+  const h=host();let prepared=0;h.game.prepareBodyTracking=async()=>{prepared++;return h.game.tracking;};
+  h.run('chooseCalibrationInput("webcam")');await flush();
+  assert.equal(prepared,0);assert.equal(h.ui.tracking,false);assert.equal(h.ui.trackingPassed,true);
+  assert.equal(h.calls.length,1);assert.equal(h.calls[0].source,'webcam');assert.equal(h.ui.complete,false);
+});
+
+test('actual tracking Retry is synchronous fire-and-observe; stale error after source change cannot calibrate or replace current state',async()=>{
+  const h=host();let reject,retries=[];
+  h.game.tracking={state:'failed',error:'real native failure',progress:null,feed:null};
+  h.game.prepareBodyTracking=options=>{retries.push(options.retry);return new Promise((_resolve,fail)=>{reject=fail;});};
+  h.run('chooseCalibrationInput("webcam")');
+  assert.equal(h.run('webcamView().tracking.state'),'error');assert.equal(h.run('webcamView().tracking.error'),'real native failure');
+  assert.equal(h.run('webcamView().tracking.retry.disabled'),false);assert.equal(h.run('webcamView().continueEnabled'),false);
+  assert.equal(h.run('beginCameraTracking({retry:true})'),undefined);assert.deepEqual(retries,[false,true]);
+  h.run('chooseCalibrationInput("vr")');reject(new Error('obsolete model failure'));await flush();
+  assert.equal(h.vertical.route,'setup-vr');assert.equal(h.ui.tracking,false);assert.equal(h.ui.error,'');
+  assert.equal(h.calls.filter(call=>typeof call==='object').length,0);
+});
+
+test('actual Back while model/permission pending clears Tracking and never navigates/calibrates after a late result',async()=>{
+  const h=host();let finish,cancelled=0;
+  h.game.tracking={state:'loading',error:null,progress:null,feed:null};
+  h.game.prepareBodyTracking=()=>new Promise(resolve=>{finish=resolve;});h.game.cancelBodyTracking=async()=>{cancelled++;};
+  h.run('chooseCalibrationInput("webcam")');await h.run('cancelCalibrationSetup()');
+  const generation=h.ui.generation;h.game.tracking.state='ready';finish();await flush();
+  assert.equal(h.ui.generation,generation);assert.equal(h.ui.tracking,false);assert.equal(h.vertical.route,'setup');
+  assert.ok(cancelled>=1);assert.equal(h.calls.filter(call=>typeof call==='object').length,0);
 });

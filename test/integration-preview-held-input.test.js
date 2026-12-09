@@ -139,7 +139,7 @@ function fixture(t, { loading = false, tier = 'admin', guest = false, mode = 'bo
     const imports = { defaultWorkoutModifiers, captureXrBodyMetrics, isXrBodyMetrics, restoreXrBodyMetrics,
       xrTposeCalibration, xrModeCalibration, xrRendererRig, performance, document: globalThis.document,
       XR_LOSS_PAUSE_MS: 300, XR_TPOSE_HOLD_MS: 1000 };
-    for (const name of ['requestBodyCalibration', 'cancelBodyCalibration', 'getBodyCalibrationSnapshot', 'captureBodyMetrics', 'runBodyCalibrationFrame']) game[name] = rootMethod(name, imports);
+    for (const name of ['requestBodyCalibration', 'cancelBodyTracking', 'cancelBodyCalibration', 'getBodyCalibrationSnapshot', 'captureBodyMetrics', 'runBodyCalibrationFrame']) game[name] = rootMethod(name, imports);
     await game.requestBodyCalibration({ source: 'xr', profile,
       host: { app, camera: { getLocalPosition: () => head.position, getLocalRotation: () => orientation } } });
     frame();

@@ -3,6 +3,7 @@
 import {buildOnboarding,onboardingGeometry,onboardingPanel,onboardingChoice,onboardingButton,
   setOnboardingEnabled,calibrationPanel,part,text,glyph,rr,rowBackground,wrapLines,palette,
   homeV2Chevron} from '@aerobeat/web-ui/menu-kit';
+import {createCalibrationScreen} from '@aerobeat/web-ui/screens';
 
 export const ONBOARDING_V2_ROUTES=Object.freeze(['setup','setup-webcam','setup-vr','birthday','handle','rights']);
 const STEPS=Object.freeze([{id:'input',label:'Input'},{id:'calibrate',label:'Calibrate'},
@@ -21,7 +22,9 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   if(!ONBOARDING_V2_ROUTES.includes(route))throw new Error(`Unported onboarding route: ${route}`);
   const menu=kit.menu,ctx={kit,menu},parts=[];
   let geo=onboardingGeometry(menu),view=initial??{},bindings=[],paints=[],shape='',removed=false,calibration=null;
-  let paletteKey=JSON.stringify(palette),lastProgress,lastLocked;
+  let paletteKey=JSON.stringify(palette),lastProgress,lastLocked,trackingScreen=null;
+  const trackingModel=()=>({view:'tracking',title:'Webcam setup',subtitle:null,status:null,notice:null,
+    progress:view.progress??null,locked:null,noticeAction:null,busy:false,disabled:false,tracking:view.tracking});
   // Only caller-painted content needs explicit visual dependencies. Static public
   // parts retain their textures; the real kit independently reskins theme borders.
   const watch=(p,values,live=()=>false)=>{paints.push({p,values,last:values(),live});return p;};
@@ -72,6 +75,13 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     text(g,'Video stays on this device. Nothing is recorded.',W/2,226,{size:18,weight:400,align:'center',color:palette.mutedText,max:W-40});
   }
   function webcam() {
+    if(view.step==='tracking') {
+      trackingScreen=createCalibrationScreen(ctx,{model:trackingModel(),actions:{retry:()=>{actions.retry?.();}}});
+      shell('input','back',actions.back);
+      button('camera-continue',800+geo.w/2-24-(geo.narrow?200:220)/2,geo.navY,geo.narrow?200:220,64,'Next',actions.continue,
+        ()=>view.continueEnabled===true&&!busy(),{primary:true,icon:'next',iconSide:'right'});
+      return;
+    }
     const calibrating=view.step==='framing'&&!view.returning&&!view.videoImage;
     if(calibrating){
       calibration=calibrationPanel({kit,state:{input:'webcam'}},{name:'ob-panel',title:'Webcam setup',subtitle:'Follow the native calibration prompt. Your camera stays on this device.'});
@@ -162,6 +172,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   }
   function signature(){return JSON.stringify([geo.narrow,firstRun(),Boolean(view.signedIn),route==='setup'?view.handle:null,view.step,Boolean(view.returning),Boolean(view.videoImage),Boolean(view.xrActive),Boolean(view.under13Notice),Boolean(view.confirming),Math.min(3,view.names?.length??0)]);}
   function refresh(){
+    trackingScreen?.update(trackingModel());
     const drawn=new Set(),nextPalette=JSON.stringify(palette),appearanceChanged=nextPalette!==paletteKey;
     paletteKey=nextPalette;
     for(const [p,patch] of bindings){
@@ -184,10 +195,10 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     // kit's theme-reskin event. Refresh those canvases once, never on hold ticks.
     if(appearanceChanged)for(const p of parts)if(!drawn.has(p))p.redraw();
   }
-  function build(){for(const p of parts)kit.remove(p);parts.length=0;bindings=[];paints=[];calibration=null;lastProgress=lastLocked=undefined;
+  function build(){trackingScreen?.remove();trackingScreen=null;for(const p of parts)kit.remove(p);parts.length=0;bindings=[];paints=[];calibration=null;lastProgress=lastLocked=undefined;
     if(route==='setup')setup();else if(route==='setup-webcam')webcam();else if(route==='setup-vr')vr();else if(route==='birthday')birthday();else if(route==='handle')handle();else rights();
     shape=signature();refresh();}
   build();
-  return {parts,update(next){if(removed)return;view=next??view;geo=onboardingGeometry(menu);if(signature()!==shape){build();kit.reveal(parts,{delay:0});}else refresh();},
-    reveal(options){if(!removed)kit.reveal(parts,options);},remove(){if(removed)return;removed=true;for(const p of parts)kit.remove(p);bindings=[];paints=[];calibration=null;}};
+  return {get parts(){return trackingScreen?[...trackingScreen.parts,...parts]:parts;},update(next){if(removed)return;view=next??view;geo=onboardingGeometry(menu);if(signature()!==shape){build();kit.reveal(parts,{delay:0});trackingScreen?.reveal({delay:0});}else refresh();},
+    reveal(options){if(!removed){kit.reveal(parts,options);trackingScreen?.reveal(options);}},remove(){if(removed)return;removed=true;trackingScreen?.remove();trackingScreen=null;for(const p of parts)kit.remove(p);bindings=[];paints=[];calibration=null;}};
 }

@@ -23,7 +23,7 @@ function host(){
   const context=vm.createContext({calibrationUi:ui,vertical,state:{mode:'menu'},starting:false,auth:{athlete:null},
     menu:{xr:{active:false}},Date:{now:()=>now},calibrationProfile:{inputMode:()=> 'webcam'},
     calibrationSource:()=> 'webcam',calibrationConfigurationKey:()=> 'same',
-    game:{getBodyCalibrationSnapshot:()=>snapshot,getBodyFramingSnapshot:()=>({fresh:true,fullBodyVisible:true}),cancelBodyCalibration:async()=>{}},
+    game:{cancelBodyTracking:async()=>{},getBodyCalibrationSnapshot:()=>snapshot,getBodyFramingSnapshot:()=>({fresh:true,fullBodyVisible:true}),cancelBodyCalibration:async()=>{}},
     refreshRound5:()=>{},showRound5:route=>{routes.push(route);vertical.route=route;},
     beginCalibrationSetup:()=>{throw new Error('unexpected new calibration');},
     persistCurrentBodyCalibration:async()=>false,applyAthlete:()=>{},say:()=>{},message:String});

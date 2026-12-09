@@ -145,6 +145,8 @@ function fixture() {
       captureSettings: { optedOut: false, async setOptedOut(value) { calls.push(['capture-opt-out', value]); this.optedOut = value; } },
       // Existing public native boundaries only. A new request is pending until
       // native tracking arrives; this fixture never invents measured capture.
+      getBodyTrackingSnapshot() { return { state: 'ready', error: null, progress: null, feed: null }; },
+      async prepareBodyTracking() { return this.getBodyTrackingSnapshot(); }, async cancelBodyTracking() {},
       getBodyCalibrationSnapshot() { return { ...nativeCalibration }; },
       getBodyFramingSnapshot() { return { fresh: false, fullBodyVisible: false }; },
       captureBodyMetrics() { return null; },

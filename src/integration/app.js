@@ -179,6 +179,7 @@ const ACCOUNT_DELETION_NOTICE_KEY = "aerobeat.account.deletion-notice.v1";
 const calibrationUi = { complete: false, busy: false, recalibrating: false, error: "", status: "", generation: 0,
   accountId: null, accountBand: null, accountEligible: null, accountTask: null, explicitSignIn: false, savedCommit: null, native: null,
   requestKey: null, returning: false, framingOk: false, inGame: false, lastPoll: 0, redirectDraft: null,
+  tracking: false, trackingPassed: false,
   continueIntent: /** @type {{ generation: number, calibrationId: string } | null} */ (null) };
 // Consume/remove the transient redirect draft immediately. Keep only this
 // page's in-memory candidate until the real callback and age gate resolve.
@@ -662,9 +663,21 @@ function hasSavedSetupCalibration(snapshot) {
   return ["measured", "restored", "pending"].includes(snapshot.status) && snapshot.calibrationId === calibrationUi.savedCommit;
 }
 function webcamView() {
+  if (calibrationUi.tracking) {
+    const snapshot = game.getBodyTrackingSnapshot(), bytes = snapshot.progress;
+    const error = snapshot.error || calibrationUi.error || null;
+    const ready = !error && snapshot.state === "ready";
+    const progress = bytes?.verified === true && Number.isFinite(bytes.receivedBytes) && Number.isFinite(bytes.totalBytes) &&
+      bytes.totalBytes > 0 && bytes.receivedBytes >= 0 && bytes.receivedBytes <= bytes.totalBytes ? bytes.receivedBytes / bytes.totalBytes : null;
+    return { step: "tracking", busy: false, continueEnabled: ready, progress,
+      tracking: { state: error ? "error" : ready ? "ready" : "loading", guidance: "Step back so your whole body is in frame",
+        label: "Getting body tracking ready…", error, feed: snapshot.feed,
+        retry: error ? { label: "Try again", available: true, disabled: false } : null,
+        framing: ready ? { inFrame: null, label: "Keep your head, shoulders and wrists in frame." } : null } };
+  }
   // Menu hand-CV is not the game's native calibration pipeline. Never infer
   // calibration/framing from that video's readyState or permission success.
-  return { step: calibrationUi.error ? "blocked" : calibrationUi.native ? "framing" : "permission",
+  return { step: calibrationUi.error ? "blocked" : calibrationUi.native || calibrationUi.trackingPassed ? "framing" : "permission",
     videoImage: null, status: calibrationUi.status, error: calibrationUi.error,
     busy: calibrationUi.busy, continueEnabled: calibrationUi.complete &&
       (nativeCalibrationIsCurrent(calibrationUi.native) || hasSavedSetupCalibration(calibrationUi.native)) &&
@@ -704,8 +717,32 @@ function calibrationConfigurationKey() {
   const modifiers = game.getWorkoutModifiersSnapshot();
   return JSON.stringify([calibrationProfile.inputMode(), gameplayMode(), modifiers.oneHanded, modifiers.seated, modifiers.mirror, Boolean(menu?.xr?.active)]);
 }
+function beginCameraTracking({ retry = false } = {}) {
+  if (calibrationProfile.inputMode() !== "webcam" || vertical.route !== "setup-webcam") return;
+  if (!retry && game.getBodyTrackingSnapshot().state === "ready") {
+    calibrationUi.tracking = false; calibrationUi.trackingPassed = true;
+    void beginCalibrationSetup(); refreshRound5(); return;
+  }
+  const owner = ++calibrationUi.generation;
+  calibrationUi.tracking = true; calibrationUi.trackingPassed = false;
+  calibrationUi.busy = false; calibrationUi.error = ""; calibrationUi.requestKey = null;
+  stopMenuCamera();
+  // Model loading and native permission begin together, without blocking entry,
+  // selection, Back or the live borrowed feed on account/profile network work.
+  void game.prepareBodyTracking({ retry }).catch((error) => {
+    if (owner === calibrationUi.generation && calibrationUi.tracking && error?.name !== "AbortError") calibrationUi.error = message(error);
+  }).finally(() => { if (owner === calibrationUi.generation) refreshRound5(); });
+  refreshRound5();
+}
+function continueCameraSetup() {
+  if (!calibrationUi.tracking) { finishCalibrationSetup(); return; }
+  if (game.getBodyTrackingSnapshot().state !== "ready" || calibrationUi.error) return;
+  calibrationUi.tracking = false; calibrationUi.trackingPassed = true;
+  void beginCalibrationSetup();
+  refreshRound5();
+}
 async function beginCalibrationSetup() {
-  if (calibrationUi.busy) return;
+  if (calibrationUi.busy || calibrationUi.tracking && !calibrationUi.trackingPassed) return;
   const input = calibrationProfile.inputMode();
   if (!input) { showRound5("setup"); return; }
   if (input === "vr" && !menu?.xr?.active) { showRound5("setup-vr"); return; }
@@ -752,6 +789,10 @@ function pollCalibrationSetup() {
   const input = calibrationProfile.inputMode();
   if (!input) return;
   const setupRoute = ["setup-webcam", "setup-vr"].includes(vertical.route);
+  if (input === "webcam" && setupRoute && !calibrationUi.trackingPassed && !calibrationUi.requestKey && !calibrationUi.complete) {
+    if (!calibrationUi.tracking) beginCameraTracking();
+    return; // preparation must never auto-start/reset calibration on late ready
+  }
   if (input === "vr" && !menu.xr.active) return;
   if (calibrationUi.inGame) {
     calibrationUi.inGame = false;
@@ -810,11 +851,16 @@ function pollCalibrationSetup() {
 function chooseCalibrationInput(input) {
   if (!["webcam", "vr"].includes(input) || calibrationUi.busy) return;
   calibrationUi.continueIntent = null;
+  ++calibrationUi.generation;
+  calibrationUi.tracking = false; calibrationUi.trackingPassed = false;
+  void game.cancelBodyTracking().catch(() => {});
+  if (input === "vr") void game.cancelBodyCalibration().catch(() => {});
   calibrationProfile.setInputMode(input);
   vertical.input = input;
   calibrationUi.complete = false; calibrationUi.error = ""; calibrationUi.native = null; calibrationUi.requestKey = null;
   stopMenuCamera();
   showRound5(input === "vr" ? "setup-vr" : "setup-webcam");
+  if (input === "webcam") beginCameraTracking();
 }
 function finishCalibrationSetup() {
   if (!calibrationUi.complete || calibrationUi.busy) return;
@@ -845,7 +891,9 @@ async function cancelCalibrationSetup() {
   const replacing = calibrationUi.recalibrating;
   calibrationUi.continueIntent = null;
   ++calibrationUi.generation;
+  calibrationUi.tracking = false; calibrationUi.trackingPassed = false;
   calibrationUi.busy = true;
+  await game.cancelBodyTracking().catch((error) => say(message(error)));
   await game.cancelBodyCalibration().catch((error) => say(message(error)));
   calibrationUi.busy = false; calibrationUi.error = ""; calibrationUi.native = null;
   // Cancel never changes saved metrics or claims that the reset generation is ready.
@@ -1051,6 +1099,11 @@ function showRound5(route, supplied = null, actions = null) {
     return false;
   }
   const previousRoute = vertical.route;
+  if (calibrationUi.tracking && route !== "setup-webcam") {
+    ++calibrationUi.generation;
+    calibrationUi.tracking = false; calibrationUi.trackingPassed = false;
+    void game.cancelBodyTracking().catch(() => {});
+  }
   try {
   if (supplied && ONBOARDING_V2_ROUTES.includes(route)) supplied = onboardingView(route, supplied);
   if (supplied && round5Host.active && round5Host.route === route) { round5Host.update(supplied); return; }
@@ -1195,10 +1248,10 @@ function showRound5(route, supplied = null, actions = null) {
       signIn, switchAccount: () => { void showAccountPlace(); },
     });
     else if (route === "setup-webcam") return renderOnboardingV2(kit, route, onboardingView(route, webcamView()), {
-      allowCamera: () => { void beginCalibrationSetup(); },
-      retry: () => { void beginCalibrationSetup(); },
+      allowCamera: () => { beginCameraTracking(); },
+      retry: () => { if (calibrationUi.tracking) beginCameraTracking({ retry: true }); else void beginCalibrationSetup(); },
       back: () => { void cancelCalibrationSetup(); },
-      continue: finishCalibrationSetup,
+      continue: continueCameraSetup,
     });
     else if (route === "setup-vr") return renderOnboardingV2(kit, route, vrSetupView(), {
       enterVr: () => {

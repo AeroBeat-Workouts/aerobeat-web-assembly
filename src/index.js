@@ -1506,8 +1506,107 @@ export class AeroGame extends HTMLElement {
       confidence: Object.freeze(Object.fromEntries(snapshot.requiredAnchorNames.map(name => [name, null]))) });
   }
 
+  /** Prepare the SAME native model/camera without resetting input or measuring a T-pose. */
+  prepareBodyTracking({ retry = false } = {}) {
+    this.assertConnected();
+    if (this.sessionStartRequested || this.menuStarting) return Promise.reject(new Error("Stop the workout before body tracking"));
+    const graph = this.graph;
+    let state = this.bodyTracking;
+    if (!state || state.graph !== graph || state.cameraError || state.abort.signal.aborted) {
+      void this.cancelBodyTracking().catch(() => {});
+      state = { graph, connectionGeneration: this.connectedGeneration, abort: new AbortController(), cameraError: null,
+        cameraReady: false, leaseGeneration: undefined, video: null, frameHandle: null, frameVersion: null, cameraTask: null };
+      this.bodyTracking = state;
+      const current = state;
+      current.cameraTask = this.enqueueLifecycleIntent("body-tracking", async (owner) => {
+        const participant = this.leaseParticipant;
+        const check = () => {
+          if (!this.isBodyTrackingCurrent(current) || !this.isLifecycleIntentOwner(owner) || document.hidden)
+            throw new DOMException("Body tracking cancelled", "AbortError");
+        };
+        try {
+          check();
+          await this.cancelBodyCalibration({ preserveRequest: true });
+          check();
+          const lease = await aeroGameMediaLeaseCoordinator.requestActionResources(participant, Object.freeze(["camera", "audio"]));
+          current.leaseGeneration = lease.generation;
+          check();
+          const retained = graph.video.getRetainedCameraStream();
+          if (!retained || !retained.getVideoTracks().some(track => track.readyState === "live")) {
+            const result = await graph.video.requestCamera(createLiveCameraSourceDescriptor({ sourceId: "aero.mediapipe.live", mirrored: true }), { signal: current.abort.signal });
+            check();
+            if (result.status !== "granted") throw new Error(result.message || "Camera unavailable");
+          }
+          check();
+          const video = this.videoElement();
+          // attachRetainedCamera also resets native calibration identity. Do not
+          // do that until Next requests real calibration. This is only a feed.
+          graph.video.attachCameraStream(video);
+          await graph.video.play(video);
+          check();
+          current.video = video; current.cameraReady = true;
+          if (typeof video.requestVideoFrameCallback === "function") {
+            const frame = (_now, facts) => {
+              if (!this.isBodyTrackingCurrent(current)) return;
+              if (Number.isFinite(facts.presentedFrames) && facts.presentedFrames >= 0) current.frameVersion = facts.presentedFrames;
+              current.frameHandle = video.requestVideoFrameCallback(frame);
+            };
+            current.frameHandle = video.requestVideoFrameCallback(frame);
+          }
+        } catch (error) {
+          if (this.bodyTracking === current && !current.abort.signal.aborted) current.cameraError = errorMessage(error);
+          if (!this.isBodyTrackingCurrent(current) && current.leaseGeneration !== undefined)
+            await aeroGameMediaLeaseCoordinator.releaseOwnedGeneration(participant, current.leaseGeneration);
+          throw error;
+        }
+      });
+    }
+    // Start model work on this explicit call, in parallel with native permission.
+    // The lifecycle queue owns camera side effects, not a second CV instance.
+    const pending = Promise.all([state.cameraTask, graph.cv.prepare({ retry, signal: state.abort.signal })])
+      .then(() => this.getBodyTrackingSnapshot());
+    pending.catch(() => {}); // synchronous host Retry is safe to fire-and-observe
+    return pending;
+  }
+
+  isBodyTrackingCurrent(state) {
+    if (!state || this.bodyTracking !== state || state.abort.signal.aborted || !this.isCurrent(state.connectionGeneration, state.graph)) return false;
+    const lease = aeroGameMediaLeaseCoordinator.snapshot();
+    return state.leaseGeneration === undefined || lease.ownerInstanceId === this.instanceId && lease.generation === state.leaseGeneration;
+  }
+
+  /** Read-only preparation truth plus a borrowed, decoded native frame; no polling by the SDK. */
+  getBodyTrackingSnapshot() {
+    const preparation = this.graph?.cv.getPreparationStatus() ?? { state: "idle", error: null, progress: null };
+    const state = this.bodyTracking;
+    let feed = null;
+    if (this.isBodyTrackingCurrent(state) && state.cameraReady) {
+      const video = state.video;
+      const version = typeof video.requestVideoFrameCallback === "function" ? state.frameVersion : video.getVideoPlaybackQuality?.().totalVideoFrames;
+      if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0 && Number.isFinite(version) && version >= 0)
+        feed = Object.freeze({ source: video, frameVersion: version, width: video.videoWidth, height: video.videoHeight });
+    }
+    const error = state?.cameraError ?? preparation.error;
+    return Object.freeze({ ...preparation, state: error ? "failed" : preparation.state, error, feed });
+  }
+
+  /** End only this preparation/feed observation. Handoff retains the exact native camera lease. */
+  async cancelBodyTracking({ handoff = false } = {}) {
+    const state = this.bodyTracking;
+    if (!state) return;
+    this.bodyTracking = null;
+    state.abort.abort();
+    if (state.frameHandle !== null) state.video?.cancelVideoFrameCallback?.(state.frameHandle);
+    state.frameHandle = null;
+    if (!handoff && state.leaseGeneration !== undefined)
+      await aeroGameMediaLeaseCoordinator.releaseOwnedGeneration(this.leaseParticipant, state.leaseGeneration);
+  }
+
   /** End only the pre-song owner; keep committed native geometry for the next Play. */
-  async cancelBodyCalibration() {
+  async cancelBodyCalibration({ preserveRequest = false } = {}) {
+    // Back must also invalidate Next queued behind a pending camera permission,
+    // before a calibration owner/state exists at all.
+    if (!preserveRequest) this.bodyCalibrationRequestGeneration = (this.bodyCalibrationRequestGeneration ?? 0) + 1;
     const state = this.bodyCalibration;
     if (!state || !state.running && !state.resourcesActive) return this.getBodyCalibrationSnapshot();
     state.running = false;
@@ -1569,9 +1668,14 @@ export class AeroGame extends HTMLElement {
     if (profile !== null && !(source === "webcam" ? isBodyMetricsProfile(profile) : isXrBodyMetrics(profile))) throw new TypeError("Invalid source-specific body profile");
     if (this.sessionStartRequested || this.menuStarting) throw new Error("Stop the workout before body calibration");
     if (source === "xr" && (!host?.app?.xr?.active || !host?.camera || !host.app.xr.session)) throw new Error("Body calibration requires a current XR host session");
+    const requestGeneration = (this.bodyCalibrationRequestGeneration ?? 0) + 1;
+    this.bodyCalibrationRequestGeneration = requestGeneration;
     return this.enqueueLifecycleIntent("body-calibration", async (owner) => {
-      await this.cancelBodyCalibration();
-      if (!this.isLifecycleIntentOwner(owner)) return this.getBodyCalibrationSnapshot();
+      const current = () => requestGeneration === this.bodyCalibrationRequestGeneration && this.isLifecycleIntentOwner(owner);
+      if (!current()) return this.getBodyCalibrationSnapshot();
+      await this.cancelBodyTracking({ handoff: source === "webcam" });
+      await this.cancelBodyCalibration({ preserveRequest: true });
+      if (!current()) return this.getBodyCalibrationSnapshot();
       const graph = owner.graph, choices = this.workoutModifiers ?? defaultWorkoutModifiers;
       const state = { source, profile, host, graph, status: "pending", running: true, calibrationId: null, measuredProfile: null,
         measuredAt: -Infinity, tposeSinceMs: null, frameHandle: null, onFrame: null, lastPoseTimestamp: null,
@@ -1585,16 +1689,16 @@ export class AeroGame extends HTMLElement {
           // loaded, decoded, started, sought, or used by this calibration-only path.
           const lease = await aeroGameMediaLeaseCoordinator.requestActionResources(this.leaseParticipant, Object.freeze(["camera", "audio"]));
           state.leaseGeneration = lease.generation; state.resourcesActive = true;
-          if (!this.isLifecycleIntentOwner(owner) || !state.running) { await this.cancelBodyCalibration(); return this.getBodyCalibrationSnapshot(); }
+          if (!current() || !state.running) { await this.cancelBodyCalibration({ preserveRequest: true }); return this.getBodyCalibrationSnapshot(); }
           const retained = graph.video.getRetainedCameraStream();
           if (!retained || !retained.getVideoTracks().some(track => track.readyState === "live")) {
             const result = await graph.video.requestCamera(createLiveCameraSourceDescriptor({ sourceId: "aero.mediapipe.live", mirrored: true }), { signal: this.activeAbort.signal });
             if (result.status !== "granted") throw new Error(result.message || "Camera unavailable");
           }
-          if (!this.isLifecycleIntentOwner(owner) || !state.running) { await this.cancelBodyCalibration(); return this.getBodyCalibrationSnapshot(); }
+          if (!current() || !state.running) { await this.cancelBodyCalibration({ preserveRequest: true }); return this.getBodyCalibrationSnapshot(); }
           this.attachRetainedCamera();
           await graph.video.play(this.videoElement());
-          if (!this.isLifecycleIntentOwner(owner) || !state.running) { await this.cancelBodyCalibration(); return this.getBodyCalibrationSnapshot(); }
+          if (!current() || !state.running) { await this.cancelBodyCalibration({ preserveRequest: true }); return this.getBodyCalibrationSnapshot(); }
           // Initial metadata belongs to this owner, not a later camera change.
           this.updateCameraIdentity(graph.video.describeSurface(this.videoElement()));
           graph.input.setActiveHand(state.activeHand);
@@ -1605,7 +1709,7 @@ export class AeroGame extends HTMLElement {
           // This path deliberately bypasses startCv's outgoing Visual Test purpose check.
           // It owns only the existing live video/CV service, never a gameplay session.
           await graph.cv.start(this.activeCvSource);
-          if (!this.isLifecycleIntentOwner(owner) || !state.running) { await this.cancelBodyCalibration(); return this.getBodyCalibrationSnapshot(); }
+          if (!current() || !state.running) { await this.cancelBodyCalibration({ preserveRequest: true }); return this.getBodyCalibrationSnapshot(); }
           const tick = () => {
             if (!state.running) return;
             this.runBodyCalibrationFrame(state, performance.now());
@@ -1617,7 +1721,7 @@ export class AeroGame extends HTMLElement {
           state.onFrame = () => this.runBodyCalibrationFrame(state, performance.now());
           host.app.on("update", state.onFrame);
         }
-      } catch (error) { await this.cancelBodyCalibration(); throw error; }
+      } catch (error) { await this.cancelBodyCalibration({ preserveRequest: true }); throw error; }
       return this.getBodyCalibrationSnapshot();
     });
   }
@@ -2597,9 +2701,9 @@ export class AeroGame extends HTMLElement {
     const graph = this.graph; const generation = this.connectedGeneration;
     const participant = {
       instanceId: this.instanceId,
-      pauseForLease: async () => { if (!this.isCurrent(generation, graph)) return; this.recordedTestPlayback?.pause(performance.now()); this.detachPrivateCameraPresentation(); this.stopFrameLoop(); await Promise.allSettled([graph.audio.pauseForLease(), graph.cv.stop()]); if (!this.isCurrent(generation, graph)) return; graph.video.pauseForLease(); graph.gameplay.setLeaseSnapshot(aeroGameMediaLeaseCoordinator.snapshot()); try { graph.gameplay.pause(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0)), "media_lease_transferred"); if (graph.gameplay.getSnapshot().session.state === "paused_manual") this.synchronizePausedClock(graph); } catch { /* not configured */ } this.syncContentPlayback(); },
+      pauseForLease: async () => { if (!this.isCurrent(generation, graph)) return; if (this.bodyTracking?.leaseGeneration !== undefined) await this.cancelBodyTracking({ handoff: true }); this.recordedTestPlayback?.pause(performance.now()); this.detachPrivateCameraPresentation(); this.stopFrameLoop(); await Promise.allSettled([graph.audio.pauseForLease(), graph.cv.stop()]); if (!this.isCurrent(generation, graph)) return; graph.video.pauseForLease(); graph.gameplay.setLeaseSnapshot(aeroGameMediaLeaseCoordinator.snapshot()); try { graph.gameplay.pause(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0)), "media_lease_transferred"); if (graph.gameplay.getSnapshot().session.state === "paused_manual") this.synchronizePausedClock(graph); } catch { /* not configured */ } this.syncContentPlayback(); },
       activateLease: async (context) => { if (!this.isCurrent(generation, graph)) return; if (context?.resources.includes("camera")) graph.video.activateLease(); else { this.detachPrivateCameraPresentation(); graph.video.releaseLease({ releaseStream: false }); } await graph.audio.activateLease(); },
-      releaseLease: async () => { this.detachPrivateCameraPresentation(); graph.video.releaseLease({ releaseStream: false }); await graph.audio.releaseLease(); }
+      releaseLease: async () => { if (this.bodyTracking?.leaseGeneration !== undefined) await this.cancelBodyTracking({ handoff: true }); this.detachPrivateCameraPresentation(); graph.video.releaseLease({ releaseStream: false }); await graph.audio.releaseLease(); }
     };
     this.leaseParticipant = participant;
     this.unregisterLease = aeroGameMediaLeaseCoordinator.register(participant);
@@ -6243,6 +6347,7 @@ export class AeroGame extends HTMLElement {
 
   teardown(finalState) {
     this.rootXrGate.releaseAll();
+    void this.cancelBodyTracking().catch(() => {});
     if (this.bodyCalibration?.running) void this.cancelBodyCalibration().catch(() => {});
     this.hostedXrHudVisible = true;
     this.graph?.renderer?.setFeedbackTextVisible?.(true);
