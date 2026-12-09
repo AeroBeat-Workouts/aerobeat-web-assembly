@@ -1,0 +1,35 @@
+{
+  "id": "01a25c0d-68d2-74f8-8500-2e79ed2b2c30",
+  "type": "multi-image-to-3d",
+  "name": null,
+  "status": "IN_PROGRESS",
+  "progress": 0,
+  "created_at": 1796840715156,
+  "started_at": 1796840715204,
+  "finished_at": null,
+  "expires_at": null,
+  "preceding_tasks": 0,
+  "consumed_credits": 30,
+  "task_error": null,
+  "input": {
+    "ai_model": "meshy-7.5",
+    "enable_pbr": true,
+    "geometry_resolution": "standard",
+    "image_urls": [
+      "https://assets.meshy.ai/d38c2ca5-d539-4c5a-9cce-d77dc3dae18c/uploads/0_01a25c0d-68d2-74f8-8500-2e79ed2b2c30.png?[signed query omitted]",
+      "https://assets.meshy.ai/d38c2ca5-d539-4c5a-9cce-d77dc3dae18c/uploads/1_01a25c0d-68d2-74f8-8500-2e79ed2b2c30.png?[signed query omitted]",
+      "https://assets.meshy.ai/d38c2ca5-d539-4c5a-9cce-d77dc3dae18c/uploads/2_01a25c0d-68d2-74f8-8500-2e79ed2b2c30.png?[signed query omitted]"
+    ],
+    "multi_view_thumbnails": true,
+    "should_remesh": true,
+    "should_texture": true,
+    "target_formats": [
+      "glb"
+    ],
+    "target_polycount": 1500,
+    "texture_model": "meshy-7",
+    "texture_resolution": "2k",
+    "topology": "triangle"
+  },
+  "output": null
+}

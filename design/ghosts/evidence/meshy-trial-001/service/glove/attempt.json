@@ -1,0 +1,48 @@
+{
+  "at": "2026-12-09T18:25:17.954904+00:00",
+  "name": "glove",
+  "expectedCredits": 30,
+  "monthlyOnly": true,
+  "balanceBefore": {
+    "balance": 8080,
+    "monthly_credits": 8070,
+    "permanent_credits": 10,
+    "monthly_resets_at": 1799517144000
+  },
+  "options": {
+    "ai_model": "meshy-7.5",
+    "geometry_resolution": "standard",
+    "topology": "triangle",
+    "should_remesh": true,
+    "should_texture": true,
+    "texture_model": "meshy-7",
+    "texture_resolution": "2k",
+    "enable_pbr": true,
+    "target_formats": [
+      "glb"
+    ],
+    "multi_view_thumbnails": true,
+    "add_low_poly": false,
+    "target_polycount": 2000
+  },
+  "images": [
+    {
+      "file": "design/ghosts/evidence/meshy-trial-001/inputs/glove/01-front.png",
+      "bytes": 312922,
+      "sha256": "32a696b94c4caa8d887d9831aada53f5c4a636557a614de08294dce2dc59d678"
+    },
+    {
+      "file": "design/ghosts/evidence/meshy-trial-001/inputs/glove/02-side.png",
+      "bytes": 319452,
+      "sha256": "e9cdd8735f89c1e7d4486c394948e192489a740855492e9d6ebedace87f39948"
+    },
+    {
+      "file": "design/ghosts/evidence/meshy-trial-001/inputs/glove/03-back.png",
+      "bytes": 325449,
+      "sha256": "367ee29e9fe2ba0e03c926c2cd3964d938a79a7c242f4f3ed61139b5052e993f"
+    }
+  ],
+  "status": "RECEIVED",
+  "taskId": "01a25c0d-829a-7559-8cd0-ffbb8156f487",
+  "receiptAt": "2026-12-09T18:25:21.660393+00:00"
+}

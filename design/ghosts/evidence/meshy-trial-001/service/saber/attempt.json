@@ -1,0 +1,48 @@
+{
+  "at": "2026-12-09T18:25:11.384252+00:00",
+  "name": "saber",
+  "expectedCredits": 30,
+  "monthlyOnly": true,
+  "balanceBefore": {
+    "balance": 8110,
+    "monthly_credits": 8100,
+    "permanent_credits": 10,
+    "monthly_resets_at": 1799517144000
+  },
+  "options": {
+    "ai_model": "meshy-7.5",
+    "geometry_resolution": "standard",
+    "topology": "triangle",
+    "should_remesh": true,
+    "should_texture": true,
+    "texture_model": "meshy-7",
+    "texture_resolution": "2k",
+    "enable_pbr": true,
+    "target_formats": [
+      "glb"
+    ],
+    "multi_view_thumbnails": true,
+    "add_low_poly": false,
+    "target_polycount": 1500
+  },
+  "images": [
+    {
+      "file": "design/ghosts/evidence/meshy-trial-001/inputs/saber/01-front.png",
+      "bytes": 79137,
+      "sha256": "570724f066669b5375218315c86281bde67f8619123b8c4dd3bdc139d29f0c90"
+    },
+    {
+      "file": "design/ghosts/evidence/meshy-trial-001/inputs/saber/02-side.png",
+      "bytes": 71839,
+      "sha256": "4cdd296589f591d88dd2c118c435ec6ba3deb0c6f37a650645b508a295268200"
+    },
+    {
+      "file": "design/ghosts/evidence/meshy-trial-001/inputs/saber/03-back.png",
+      "bytes": 79009,
+      "sha256": "cad22badd5dbe87fc5e8a51bf3b30d41e74c8c7877f06e074bd5fc7b5eeb664e"
+    }
+  ],
+  "status": "RECEIVED",
+  "taskId": "01a25c0d-68d2-74f8-8500-2e79ed2b2c30",
+  "receiptAt": "2026-12-09T18:25:15.588011+00:00"
+}
