@@ -2,7 +2,19 @@
 
 Derrick approved this phase through C4 on December 8, 2026 at 14:54 ET. Build Flow sabers and Boxing gloves first; the helmet is held. Preserve the actual hands, body, rig, weights, rest transforms, morphs and poses. No new asset is art-accepted yet.
 
-## Next approved disposition — December 8, 23:00 ET
+## Current execution — December 9, 08:24 ET
+
+The overnight standdown was honored. At08:03 the owning checkout was at the pushed checkpoint `fff9c19ea11b2b68e9cfdd686f3a255b53d42402` with no tracked changes. The existing model Beads and owners were confirmed. Memory search was healthy (`local-vector`,1,654 records), and the hardware registry was queried. Each native load still needs fresh admission and its own explicit serialized clearance.
+
+The first of at most two new-day product passes is underway, **source only**:
+
+- Saber007: the existing author has implemented a lower swept reference head, a four-times-wider authored glow core and emission strength3.0 instead of.45. A deeper, locally fitted grip is being finalized from the existing actual four-case hand sections. The old grip's narrow side has only about1.5mm clearance, while its finger-facing side has11–24mm at several sections; uniform growth would clip the narrow side. Actual exported views and gameplay readability are not tested yet.
+- Glove004: the existing author is rounding the curled thumb and cleaning the palm and cuff. Parent measured an important limit: the shared cuff union leaves up to about29mm extra directional clearance at the mouth for an individual hand/detail case, before padding. Merely reducing the clearance margin cannot close every wrist gap. The author is choosing the smallest real cuff correction; do not claim tight contact from union containment.
+- C005: the existing runtime worker prepared six controller copies for the new namespace, ports37681/37682 and December9 window. Exact-retarget and syntax checks pass. Parent read the full31-line READY and two-line check log. Runtime READY deliberately awaits actual007/004 bytes and the new005 build; no native/browser/SSH/heavy work or old-build tests were run.
+
+**Next executable check:** finish the bounded model source, checkpoint completed edits, serialize the two B exports with full physical return between them, inspect every actual high/game view, then exercise the real paired005 build early. Use genuinely fresh literal critics only after self-visible model faults are addressed. Keep all original captures, errors and scores unchanged. Send final boards through C4 within the two-pass limit.
+
+## Approved disposition — December 8, 23:00 ET
 
 C4 approved the next bounded correction for **December9,08:00–23:00 America/New_York**, with the same retained B/C claims and standing controls. **Stand down until08:00; no overnight source/native/heavy work.** Up to TWO passes with fresh literal-product critics, then send boards through C4 for Derrick. Do not silently reuse the spent005 critics as fresh judges.
 
