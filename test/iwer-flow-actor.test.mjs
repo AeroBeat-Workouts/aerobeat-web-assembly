@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { installIwerFlowActor, stopIwerFlowActor, readIwerFlowActorStats } from '../scripts/iwer-flow-actor.mjs';
 import { createXrCalibration, xrEquipmentFrame } from '../src/xr-equipment-source.js';
-import { resolvedSaberCapsuleContactsFlowTarget } from '../.tmp/theme-snapshots/aerobeat-web-gameplay/src/equipment-pose-collision.js';
+import { resolvedSaberCapsuleContactsFlowTarget } from '@aerobeat/web-gameplay';
 
 const configIdentity = { schema: 'aerobeat/equipment_config_identity', version: 1, algorithm: 'sha256', value: 'c'.repeat(64) };
 const freeze = obj => { if (obj && typeof obj === 'object') { Object.values(obj).forEach(freeze); Object.freeze(obj); } return obj; };
