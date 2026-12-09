@@ -2,7 +2,18 @@
 
 Derrick approved this phase through C4 on December 8, 2026 at 14:54 ET. Build Flow sabers and Boxing gloves first; the helmet is held. Preserve the actual hands, body, rig, weights, rest transforms, morphs and poses. No new asset is art-accepted yet.
 
-## Current decision — December 8, 22:56 ET
+## Next approved disposition — December 8, 23:00 ET
+
+C4 approved the next bounded correction for **December9,08:00–23:00 America/New_York**, with the same retained B/C claims and standing controls. **Stand down until08:00; no overnight source/native/heavy work.** Up to TWO passes with fresh literal-product critics, then send boards through C4 for Derrick. Do not silently reuse the spent005 critics as fresh judges.
+
+- Glove: round the curled thumb, clean the cuff/palm and fix the wrist gap. Use the actual004 defects, not global enlargement.
+- Saber: model the reference-shaped head, make the blade brighter/thicker at gameplay distance and close the grip air gaps. Keep hands/body/rig/weights/rest/morphs/poses and actual factory contract; any material scale/socket/design departure must be explicit, not hidden in a fit claim.
+- Start08:00 by re-grounding this plan and model Beads, checking the exact pushed checkpoint and current hardware registry/named-host admission. Reuse existing workers where useful for modeling; genuinely fresh ordinary critics for the two-pass limit. Checkpoint before consequential edits. Model006/003 and all004 failures remain frozen.
+- Same serialization: one heavy job, full physical return before the next; protect CPUs8–15 and foreign processes. Retain B14933e47ae114fcb9a5479bca18a7c0a/Cf54952b6c61c43f79c91ed2b1958f83a. New day's hard physical-return cutoff23:00; no automatic extension, fallback host or cap widening.
+
+C4 approval message received23:00:44 after complete checkpoint report32d1efc4-d85b-4117-9b39-2b84ebd91396. This narrows tomorrow's executable work; it does not accept today's art or authorize final scoring/publication/Quest claims.
+
+## Completed checkpoint — December 8, 22:56 ET
 
 **Final bounded paired check is complete; the requested equipment look/fit is still NOT YET.** Actual006/003 C004 captured80 original1024px views with all80 body/morph checks and81 restores passing. Original overall gate remains FALSE/driver1 from its own favicon404; no filtering or retry. Parent read all137 physical-return lines: browser/C/local return22:50:29.554, all observed13C PIDs126TIDs+26localPIDs42TIDs gone, scopes/ports/GPU clear. Authorized offline panels returned22:52:21.616/native0/PID0/empty cgroup/inactive. No heavy work remains and no further model/native run is authorized.
 
