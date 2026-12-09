@@ -1,6 +1,6 @@
 # Native knee content request binding
 
-Approved P0 follow-up under fz8cg. Bead aerobeat-web-assembly-e7c18. Parent Lead467 owns actual build/installed proof. app.js is read-only in this lane until Parent releases a841's writer ownership. No supplier changes, pins, builds, browsers, actors, cloud or release.
+Approved P0 follow-up under fz8cg. Bead aerobeat-web-assembly-e7c18. POLICY DEPENDENCY WAIT: source commit32c8ff63 is pushed, but Parent/C4 must not activate this knee selection in a production candidate/publication until C4 resolves the guest/default entitlement conflict. No guest-Off rewrite or gate relaxation is authorized. Parent confirmed this hold at09:12; normal dependency wait, not terminal blockage. Parent Lead467 owns actual build/installed proof. app.js is read-only in this lane until Parent releases a841's writer ownership. No supplier changes, pins, builds, browsers, actors, cloud or release.
 
 ## First source causal record
 
