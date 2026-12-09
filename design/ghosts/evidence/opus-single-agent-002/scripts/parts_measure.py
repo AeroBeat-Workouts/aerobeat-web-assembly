@@ -21,6 +21,6 @@ A={'height':round(top,3),
  'thigh':ext(lambda v:v.x>0.0 and 0.47<v.z<=0.73),
  'shin':ext(lambda v:v.x>0.0 and 0.14<v.z<=0.47),
  'foot':ext(lambda v:v.x>0.0 and v.z<=0.14),
- 'widths':{'deltoid_span_z1.40':width_at(1.40,0.40),'neck_z1.55':width_at(1.55,0.10),'chest_below_armpit_z1.22':width_at(1.22,0.215),'waist_z1.08':width_at(1.08,0.2),'hip_z0.88':width_at(0.88,0.3),'arm_length_shoulder_to_tip':round(max(v.x for v in V)-0.23,3)},
+ 'widths':{'deltoid_span_outer_shoulder_x_at_z1.43':round(2*max(v.x for v in V if abs(v.z-1.43)<0.02 and v.x<0.33 and abs(v.y)<0.2 and not (v.z<1.40)),3),'neck_z1.55':width_at(1.55,0.10),'chest_below_armpit_z1.22':width_at(1.22,0.215),'waist_z1.08':width_at(1.08,0.2),'hip_z0.88':width_at(0.88,0.3),'arm_length_shoulder_to_tip':round(max(v.x for v in V)-0.23,3)},
 }
 json.dump(A,open('/work/out/parts_actual.json','w'),indent=1); print(json.dumps(A['widths']),A['height'])

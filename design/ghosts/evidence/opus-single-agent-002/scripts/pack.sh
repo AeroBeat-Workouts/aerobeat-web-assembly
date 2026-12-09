@@ -26,7 +26,14 @@ shot('legsFront',(0.0146,-3,0.45),(90,0,0),scale=1.0)
 shot('legs3q',(1.6,-1.9,0.5),(90,0,40),lens=50)
 shot('handTop',(0.74,0,3),(0,0,0),scale=0.3)
 shot('handFront',(0.74,-3,1.36),(90,0,0),scale=0.3)
-shot('feet3q',(1.3,-1.75,0.75),(65,0,37),scale=0.55)
+import mathutils
+def look(name,loc,tgt,lens=50):
+    if name not in bpy.data.objects:
+        c=bpy.data.cameras.new(name); o=bpy.data.objects.new(name,c); sc.collection.objects.link(o)
+    o=bpy.data.objects[name]; o.data.type='PERSP'; o.data.lens=lens; o.location=loc
+    o.rotation_euler=(mathutils.Vector(tgt)-mathutils.Vector(loc)).to_track_quat('-Z','Y').to_euler()
+    sc.camera=o; sc.render.filepath=f'/work/out/${T}_close/{name}.png'; bpy.ops.render.render(write_still=True)
+look('feet3q',(0.55,-0.6,0.25),(0.21,-0.1,0.04),lens=70)
 shot('headSide',(3,0,1.66),(90,0,90),scale=0.45)
 shot('faceFront',(0.0146,-3,1.67),(90,0,0),scale=0.32)
 shot('shoulder3q',(0.9,-0.9,1.45),(85,0,45),lens=50)

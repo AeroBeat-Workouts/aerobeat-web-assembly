@@ -16,7 +16,7 @@ c=lambda im: im.crop((134,24,634,768))
 row([(ref.crop((268,48,1268,1536)),'REFERENCE T-pose front (concept B, approved)'),(c(L(f'{d}/front.png')),'MODEL front'),(c(L(f'{d}/overlay.png')),'overlay red=model extra blue=missing')]).save(f'{out}/1-front-vs-ref.png')
 row([(flow,'REF concept B Flow (posed, for volume/depth)'),(box,'REF concept B Boxing (posed)'),(c(L(f'{d}/side.png')),'MODEL side'),(c(L(f'{d}/tq.png')),'MODEL 3/4'),(c(L(f'{d}/back.png')),'MODEL back')],h=620).save(f'{out}/2-views-vs-conceptB.png')
 # 2 game LOD
-row([(c(L(f'{d}/game/{v}.png')),f'GAME mesh {v} (7.5k tris + baked normal map)') for v in ('front','side','tq','back')],h=620).save(f'{out}/3-game-lod.png')
+row([(c(L(f'{d}/game/{v}.png')),f'GAME mesh {v} (8.9k tris + baked normal map)') for v in ('front','side','tq','back')],h=620).save(f'{out}/3-game-lod.png')
 # 3 close-ups vs reference crops
 cl=lambda n: L(f'{d}/close/{n}.png')
 row([(ref.crop((540,300,1000,820)),'REF torso'),(cl('torsoFront'),'MODEL torso front'),(cl('torso3q'),'MODEL torso 3/4'),(cl('torsoBack'),'MODEL torso back')]).save(f'{out}/4-torso.png')

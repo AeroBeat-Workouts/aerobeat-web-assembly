@@ -1,17 +1,17 @@
 {
  "note": "part extents are axis-aligned boxes of the subd-2 surface sliced at fixed z/x bounds, so neighbouring masses (traps, deltoids) bleed in; key widths are the reliable comparison",
- "iteration": "b28",
+ "iteration": "b45",
  "unit": "metres; 1 head = 0.262 m (crown->chin in approved trial-012 front)",
  "total_height_target_m": 1.805,
  "total_height_actual_m": 1.81,
  "height_heads_actual": 6.91,
  "key_widths_actual_m": {
-  "deltoid_span_z1.40": 0.797,
-  "neck_z1.55": 0.116,
+  "deltoid_span_outer_shoulder_x_at_z1.43": 0.658,
+  "neck_z1.55": 0.118,
   "chest_below_armpit_z1.22": 0.381,
   "waist_z1.08": 0.276,
-  "hip_z0.88": 0.33,
-  "arm_length_shoulder_to_tip": 0.591
+  "hip_z0.88": 0.329,
+  "arm_length_shoulder_to_tip": 0.597
  },
  "key_widths_target_m": {
   "deltoid_span": 0.595,
@@ -46,7 +46,7 @@
     "min": [
      -0.099,
      -0.087,
-     1.577
+     1.578
     ],
     "max": [
      0.099,
@@ -82,23 +82,23 @@
    "actual_m": {
     "min": [
      -0.12,
-     -0.07,
+     -0.072,
      1.49
     ],
     "max": [
      0.12,
-     0.101,
-     1.573
+     0.109,
+     1.574
     ],
     "size": [
      0.24,
-     0.171,
-     0.083
+     0.181,
+     0.084
     ]
    },
    "actual_size_heads": [
     0.92,
-    0.65,
+    0.69,
     0.32
    ],
    "status": "in progress"
@@ -122,24 +122,24 @@
    "surface": "muscle forms (pecs, abs, deltoids, traps, lats, glutes, quads, knees, calves) = analytic displacement field along normals, applied to HIGH (subd3) and GAME (subd1) meshes",
    "actual_m": {
     "min": [
-     -0.234,
-     -0.183,
+     -0.235,
+     -0.188,
      1.063
     ],
     "max": [
-     0.234,
-     0.143,
+     0.235,
+     0.141,
      1.49
     ],
     "size": [
-     0.469,
-     0.326,
+     0.47,
+     0.329,
      0.427
     ]
    },
    "actual_size_heads": [
     1.79,
-    1.24,
+    1.26,
     1.63
    ],
    "status": "in progress"
@@ -159,24 +159,24 @@
    "surface": "muscle forms (pecs, abs, deltoids, traps, lats, glutes, quads, knees, calves) = analytic displacement field along normals, applied to HIGH (subd3) and GAME (subd1) meshes",
    "actual_m": {
     "min": [
-     -0.207,
-     -0.111,
+     -0.198,
+     -0.113,
      0.734
     ],
     "max": [
-     0.207,
+     0.198,
      0.167,
      1.05
     ],
     "size": [
-     0.414,
-     0.278,
+     0.397,
+     0.28,
      0.316
     ]
    },
    "actual_size_heads": [
-    1.58,
-    1.06,
+    1.52,
+    1.07,
     1.21
    ],
    "status": "in progress"
@@ -200,25 +200,25 @@
    "surface": "muscle forms (pecs, abs, deltoids, traps, lats, glutes, quads, knees, calves) = analytic displacement field along normals, applied to HIGH (subd3) and GAME (subd1) meshes",
    "actual_m": {
     "min": [
-     0.261,
-     -0.09,
+     0.26,
+     -0.093,
      1.289
     ],
     "max": [
      0.495,
-     0.091,
-     1.49
+     0.09,
+     1.461
     ],
     "size": [
-     0.234,
-     0.181,
-     0.201
+     0.235,
+     0.183,
+     0.172
     ]
    },
    "actual_size_heads": [
-    0.89,
-    0.69,
-    0.77
+    0.9,
+    0.7,
+    0.66
    ],
    "status": "in progress"
   },
@@ -276,23 +276,23 @@
    "actual_m": {
     "min": [
      0.646,
-     -0.082,
+     -0.085,
      1.329
     ],
     "max": [
-     0.821,
+     0.827,
      0.049,
      1.398
     ],
     "size": [
-     0.176,
-     0.131,
+     0.181,
+     0.133,
      0.069
     ]
    },
    "actual_size_heads": [
-    0.67,
-    0.5,
+    0.69,
+    0.51,
     0.26
    ],
    "status": "in progress"
@@ -314,23 +314,23 @@
    "actual_m": {
     "min": [
      0.022,
-     -0.137,
+     -0.134,
      0.476
     ],
     "max": [
-     0.224,
+     0.216,
      0.116,
-     0.726
+     0.724
     ],
     "size": [
-     0.202,
-     0.252,
-     0.25
+     0.194,
+     0.249,
+     0.248
     ]
    },
    "actual_size_heads": [
-    0.77,
-    0.96,
+    0.74,
+    0.95,
     0.95
    ],
    "status": "in progress"
@@ -392,24 +392,24 @@
    "surface": "muscle forms (pecs, abs, deltoids, traps, lats, glutes, quads, knees, calves) = analytic displacement field along normals, applied to HIGH (subd3) and GAME (subd1) meshes",
    "actual_m": {
     "min": [
-     0.138,
-     -0.216,
-     0.0
+     0.139,
+     -0.202,
+     -0.0
     ],
     "max": [
-     0.317,
-     0.058,
+     0.308,
+     0.049,
      0.136
     ],
     "size": [
-     0.179,
-     0.274,
-     0.135
+     0.168,
+     0.25,
+     0.136
     ]
    },
    "actual_size_heads": [
-    0.68,
-    1.05,
+    0.64,
+    0.95,
     0.52
    ],
    "status": "in progress"
