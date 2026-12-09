@@ -673,7 +673,9 @@ function webcamView() {
       tracking: { state: error ? "error" : ready ? "ready" : "loading", guidance: "Step back so your whole body is in frame",
         label: "Getting body tracking ready…", error, feed: snapshot.feed,
         retry: error ? { label: "Try again", available: true, disabled: false } : null,
-        framing: ready ? { inFrame: null, label: "Keep your head, shoulders and wrists in frame." } : null } };
+        framing: ready ? { inFrame: snapshot.framing?.inFrame ?? null,
+          label: snapshot.framing?.inFrame === true ? "Head, shoulders and wrists are in frame." :
+            snapshot.framing?.inFrame === false ? "Keep your head, shoulders and wrists in frame." : "Checking head, shoulders and wrists…" } : null } };
   }
   // Menu hand-CV is not the game's native calibration pipeline. Never infer
   // calibration/framing from that video's readyState or permission success.

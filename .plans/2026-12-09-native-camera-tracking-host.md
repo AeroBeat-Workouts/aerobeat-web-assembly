@@ -4,9 +4,21 @@ Owner06 under Parent467; Bead `aerobeat-web-assembly-9rqwm`, discovered from `ku
 
 ## Approved behavior
 
-Explicit Camera choice starts the same native model preparation alongside native camera permission and live video. Tracking never resets saved calibration or starts a T-pose/calibration loop. The existing bottom-right host Next begins actual native calibration only after genuine model readiness. Model already ready on entry skips Tracking and uses the existing native flow.
+Explicit Camera choice starts the same native model preparation alongside native camera permission and live video. Tracking never resets saved calibration or starts a T-pose/calibration loop. The existing bottom-right host Next begins actual native calibration only after the model is genuinely ready, the native camera is live, and the same native CV service has started. Framing never gates Next. Model already ready on entry skips Tracking and uses the existing native flow.
 
 The host uses92's public `createCalibrationScreen({kit,menu},{model,actions})` tracking body, retaining its existing Back and Next. There is no second camera, CV pipeline or custom body layout. Progress is verified received/total bytes or indeterminate. The borrowed native feed requires positive dimensions and a real presented/decoded frame count; elapsed time is never a version. Before ready there are instructions only. Ready while visible adds soft upper-body advice, never a framing gate. Actual errors expose synchronous fire-and-observe Retry through native preparation.
+
+## Requested soft-check correction (13:28)
+
+Parent reopened9rqwm after reviewing the initial handoff. Source custody is back with06 until this correction is committed; Parent's frozen candidate and sole browser lane remain separate.
+
+Problem/observed symptom: the ready Tracking model hardcoded `inFrame:null`, while Root only prepared the model and video. Model readiness also exposed ready before permission settled. Reproduce by choosing Camera, completing model load while permission waits, then inspecting Next; complete permission and deliver body frames and the label still never acquires facts.
+
+Root cause/evidence: `cv.prepare` intentionally performs zero estimates. Existing input framing facts update only in `input.processPoseSample`, which also changes input identity and advances calibration. The prior readiness-only implementation therefore could not produce an actual soft check. Alternatives ruled out: changing the SDK body cannot create native facts; reusing stored input framing could show an old camera/profile; processing samples through input would violate no-calibration-before-Next. No earlier soft-inference correction was attempted.
+
+Correction/verification: after genuine model preparation AND native camera play, start the SAME CV service on the SAME native video, then project its actual fresh normalized head/shoulder/wrist landmarks using native confidence/bounds/freshness defaults. Do not process these frames through input. Unknown remains unknown until a real frame; positive/negative facts are informational only. Stop this owned inference on cancel/handoff. Require live camera and successful native CV start for active Tracking readiness; preserve cached-model entry skip. Focused tests must deliver genuine CV frames, retain an existing measured input profile with zero resets/process calls, and cover model-ready/permission-pending or denied. Remaining uncertainty is actual browser/model inference and screenshot fidelity, which Parent owns.
+
+Correction source checks:139/139 native/CV/calibration/Continue/profile/host cases and2/2 actual SDK Tracking adapter cases PASS. The live seven-suite working tree has234/235 PASS: the sole failure is an existing `applyAthlete` source-order regex after concurrent Preview-owner changes insert the paid-choice cleanup before account loading. That is outside this correction; preserve the owner's work and assertion for reconciliation rather than claim the entire gate is green. One bounded read-only QA found and reproduced failed-inference Retry reusing its completed `cvTask`; explicit Retry now clears that completed start and restarts the same service/video with the replacement adapter. Its actual-service regression passes. Visibility suspend/return now stays with the soft observer rather than calling the calibration-resetting camera attach/main gameplay frame; a real-function test retains an existing measured profile unchanged. JSDoc/import/component/diff gates PASS. No further QA chain or new runner.
 
 ## Delivered source
 
@@ -24,7 +36,7 @@ Source-only results:226/226 tests PASS across native preparation, webcam-only la
 
 Existing current-SDK check gaps remain explicit: the full older onboarding suite has three failures (650-high/760-wide geometry expectations, XR width, and a missing Path2D DOM port); the held-Preview fixture fails before host execution because the current public kit requires `menu.app.scene.layers`. Assertions were not weakened and an exploratory renderer-port expansion was reverted. Round5 host Preview/calibration regressions pass. These failures are not claimed as actual browser regressions or accepted fidelity.
 
-Source commit `43afb2b5a897bcdee846b936e52086f51bc83d55` is pushed on `menu-integration`; owned source/test status is clean and source custody is released. Bead9rqwm is closed for this bounded source delivery; Parent's actual integration acceptance remains open.
+Initial source commit `43afb2b5a897bcdee846b936e52086f51bc83d55` is pushed on `menu-integration`. Parent reopened9rqwm for the soft-check correction above; correction delivery and custody release are recorded in its commit/Bead handoff. Parent's actual integration acceptance remains open.
 
 Live source acceptance is in owner session `06ce70bd-68e3-41db-86cf-8e88161b0dae`: retain the existing five `native-*` rows and add `host-camera-explicit-parallel`, `host-model-next-only`, `host-real-feed-progress`, `host-error-retry`, `host-cancel-handoff`, `host-preserve-native-gates`, `host-public-sdk-adapter`, and required `host-sdk-baseline-regressions`. The latter records the unresolved full-SDK check failures above rather than waiving them. Parent's built/installed/golden rows remain separate and open.
 

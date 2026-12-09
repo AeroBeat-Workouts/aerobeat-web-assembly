@@ -419,13 +419,13 @@ for(const xr of [false,true])test(`${xr?'XR':'webcam'} prior genuine CURRENT-run
 // plus the actual production CV service. Only adapter load/DOM frame delivery are ports.
 function deferred(){let resolve,reject;const promise=new Promise((done,fail)=>{resolve=done;reject=fail;});return {promise,resolve,reject};}
 async function flushTracking(){for(let n=0;n<30;n++)await Promise.resolve();}
-function trackingHarness(t,{gate=null,failFirst=false}={}){
+function trackingHarness(t,{gate=null,failFirst=false,failInferenceFirst=false,frameFactory=null}={}){
   const h=harness(t),game=h.game,frames=new Map();let sequence=0,imports=0,loads=0,disposed=0,estimates=0,resets=0;
   const reset=h.input.resetCalibration.bind(h.input);h.input.resetCalibration=(...args)=>{resets++;return reset(...args);};
   const cv=createLockedProductionCvService({createPoseAdapter:async()=>{
-    const fail=failFirst&&imports++===0;if(!failFirst)imports++;
-    return {vendorId:'mediapipe',async load(){loads++;await gate?.promise;if(fail)throw new Error('real controlled model failure');},
-      async dispose(){disposed++;},async estimateNormalizedPoseFrame(){estimates++;return null;},
+    const attempt=imports++;let status='idle';
+    return {vendorId:'mediapipe',get status(){return status;},async load(){loads++;await gate?.promise;if(failFirst&&attempt===0){status='failed';throw new Error('real controlled model failure');}status='ready';},
+      async dispose(){disposed++;},async estimateNormalizedPoseFrame(video,facts){estimates++;if(failInferenceFirst&&attempt===0){status='failed';throw new Error('real controlled inference failure');}return frameFactory?.(video,facts)??null;},
       getExecutionTelemetry:()=>({location:'worker',provider:'wasm',fallback:false})};
   }});
   game.graph.cv=cv;Object.assign(game,{lifecycle:'connected',connectedGeneration:1,lifecycleIntentGeneration:0,
@@ -435,7 +435,7 @@ function trackingHarness(t,{gate=null,failFirst=false}={}){
   h.videoElement.requestVideoFrameCallback=callback=>{frames.set(++sequence,callback);return sequence;};
   h.videoElement.cancelVideoFrameCallback=id=>frames.delete(id);
   t.after(async()=>{gate?.resolve();await game.cancelBodyTracking();await cv.dispose();});
-  return {...h,cv,frames,present(version){const [id,callback]=frames.entries().next().value;frames.delete(id);callback(0,{presentedFrames:version});},
+  return {...h,methodImports:h.imports,cv,frames,present(version){const [id,callback]=frames.entries().next().value;frames.delete(id);callback(0,{presentedFrames:version});},
     get imports(){return imports;},get loads(){return loads;},get disposed(){return disposed;},get estimates(){return estimates;},get resets(){return resets;}};
 }
 
@@ -487,7 +487,10 @@ test('actual model ready + permission pending → Next → Back cannot start a q
   const camera=deferred(),h=trackingHarness(t);h.video.releaseLease({releaseStream:true});let requests=0;
   h.video.requestCamera=async()=>{requests++;return camera.promise;};
   const preparing=h.game.prepareBodyTracking();preparing.catch(()=>{});await flushTracking();
-  assert.equal(h.game.getBodyTrackingSnapshot().state,'ready');assert.equal(h.game.bodyCalibration,undefined);
+  assert.equal(h.cv.getPreparationStatus().state,'ready','model really loaded before permission');
+  assert.equal(h.game.getBodyTrackingSnapshot().state,'loading','model alone cannot enable host Next');
+  assert.equal(h.game.getBodyTrackingSnapshot().framing,null);assert.equal(h.cv.running,false);assert.equal(h.estimates,0);
+  assert.equal(h.game.bodyCalibration,undefined);
   const next=h.game.requestBodyCalibration({source:'webcam'});next.catch(()=>{});
   await h.game.cancelBodyTracking();await h.game.cancelBodyCalibration();
   camera.resolve({status:'granted'});await Promise.allSettled([preparing,next]);
@@ -502,4 +505,82 @@ test('actual feed fallback uses only decoded quality counts and positive native 
   frames=9;assert.equal(h.game.getBodyTrackingSnapshot().feed.frameVersion,9);
   h.videoElement.videoWidth=0;assert.equal(h.game.getBodyTrackingSnapshot().feed,null);
   h.videoElement.videoWidth=640;h.videoElement.readyState=0;assert.equal(h.game.getBodyTrackingSnapshot().feed,null);
+});
+
+for(const granted of[false,true])test(`actual model ready waits for native permission then ${granted?'starts informational inference':'exposes genuine denial'}`,async t=>{
+  const camera=deferred(),h=trackingHarness(t),stream=h.video.getRetainedCameraStream();h.video.releaseLease({releaseStream:true});
+  h.video.requestCamera=async()=>{const result=await camera.promise;if(granted)h.video.injectCameraStream(stream,{source:createLiveCameraSourceDescriptor({sourceId:'camera',mirrored:true})});return result;};
+  const preparing=h.game.prepareBodyTracking();preparing.catch(()=>{});await flushTracking();
+  assert.equal(h.cv.getPreparationStatus().state,'ready');
+  assert.equal(h.game.getBodyTrackingSnapshot().state,'loading');assert.equal(h.game.getBodyTrackingSnapshot().framing,null);
+  assert.equal(h.estimates,0);assert.equal(h.cv.running,false);assert.equal(h.resets,0);
+  if(granted){
+    camera.resolve({status:'granted'});await preparing;
+    assert.equal(h.game.getBodyTrackingSnapshot().state,'ready');assert.equal(h.cv.running,true);
+    assert.equal(h.game.getBodyTrackingSnapshot().framing.inFrame,null,'permission/model success alone proves no body facts');
+    assert.equal(h.resets,0);assert.equal(h.callbacks.size,0);assert.equal(h.game.bodyCalibration,undefined);
+  }else{
+    camera.resolve({status:'denied',message:'actual controlled permission denial'});
+    await assert.rejects(preparing,/actual controlled permission denial/);
+    const failed=h.game.getBodyTrackingSnapshot();assert.equal(failed.state,'failed');assert.match(failed.error,/permission denial/);
+    assert.equal(failed.framing,null);assert.equal(h.cv.running,false);assert.equal(h.estimates,0);assert.equal(h.resets,0);
+  }
+});
+
+test('actual ready native CV frames update only soft upper-body facts and never reset or advance saved calibration',async t=>{
+  let missing=false;
+  const h=trackingHarness(t,{frameFactory:(_video,facts)=>{
+    const sample=frame(facts.timestampMs,{tpose:true,sourceId:facts.sourceId,mirrored:facts.mirrored});
+    if(missing)sample.landmarks.find(point=>point.name==='right_wrist').confidence=.1;
+    return sample;
+  }});
+  for(let time=0;time<=2000;time+=250)h.input.processPoseSample(frame(time,{tpose:true}));
+  const profile=h.input.captureBodyMetrics(),model=h.input.getCalibrationModel();assert.ok(profile);
+  let processed=0;const process=h.input.processPoseSample.bind(h.input);h.input.processPoseSample=(...args)=>{processed++;return process(...args);};
+  await h.game.prepareBodyTracking();
+  assert.equal(h.cv.running,true);assert.equal(h.game.getBodyTrackingSnapshot().state,'ready');
+  assert.deepEqual(h.game.getBodyTrackingSnapshot().framing,{inFrame:null,measuredAt:null},'ready is not pose evidence');
+  let measured=await h.cv.nextPoseFrame();h.clock(measured.timestampMs);
+  assert.deepEqual(h.game.getBodyTrackingSnapshot().framing,{inFrame:true,measuredAt:measured.timestampMs},'knees are not an upper-body requirement');
+  missing=true;measured=await h.cv.nextPoseFrame();h.clock(measured.timestampMs);
+  assert.equal(h.game.getBodyTrackingSnapshot().framing.inFrame,false,'real low-confidence wrist changes advice');
+  assert.equal(h.game.getBodyTrackingSnapshot().state,'ready','negative soft framing never gates readiness');
+  h.clock(measured.timestampMs+model.interpretation.calibrationDefaults.trackingLossPauseMs);
+  assert.equal(h.game.getBodyTrackingSnapshot().framing.inFrame,null,'stale facts are not a passing check');
+  assert.equal(h.game.getBodyTrackingSnapshot().state,'ready','unknown soft framing never gates readiness');
+  assert.equal(processed,0);assert.equal(h.resets,0);assert.equal(h.callbacks.size,0);assert.equal(h.game.bodyCalibration,undefined);
+  assert.deepEqual(h.input.captureBodyMetrics(),profile);assert.deepEqual(h.input.getCalibrationModel(),model);
+  assert.equal(h.loads,1);assert.equal(h.imports,1);assert.equal(h.estimates,2);
+  await h.game.cancelBodyTracking();assert.equal(h.cv.running,false);assert.equal(h.frames.size,0);
+  assert.deepEqual(h.input.captureBodyMetrics(),profile);
+});
+
+test('actual inference failure Retry restarts the same native service/video with a fresh adapter and no calibration',async t=>{
+  const h=trackingHarness(t,{failInferenceFirst:true,frameFactory:(_video,facts)=>frame(facts.timestampMs,{sourceId:facts.sourceId,mirrored:facts.mirrored})});
+  await h.game.prepareBodyTracking();const callback=[...h.frames.values()][0],video=h.game.bodyTracking.video;
+  await assert.rejects(h.cv.nextPoseFrame(),/real controlled inference failure/);
+  assert.equal(h.game.getBodyTrackingSnapshot().state,'failed');assert.equal(h.cv.running,false);
+  await h.game.prepareBodyTracking({retry:true});
+  assert.equal(h.game.getBodyTrackingSnapshot().state,'ready');assert.equal(h.cv.running,true);
+  assert.equal(h.game.bodyTracking.video,video);assert.equal([...h.frames.values()][0],callback,'keep the live native feed observer');
+  const measured=await h.cv.nextPoseFrame();h.clock(measured.timestampMs);
+  assert.equal(h.game.getBodyTrackingSnapshot().framing.inFrame,true);
+  assert.equal(h.imports,2);assert.equal(h.loads,2);assert.equal(h.disposed,1);assert.equal(h.estimates,2);
+  assert.equal(h.resets,0);assert.equal(h.callbacks.size,0);assert.equal(h.game.bodyCalibration,undefined);
+});
+
+test('actual visibility return and generic display frames cannot reset or calibrate the active soft observer',async t=>{
+  const h=trackingHarness(t);
+  Object.defineProperty(h.game.graph,'audio',{configurable:true,value:{async setDocumentHidden(){}}});
+  Object.assign(h.game,{visibilityGeneration:0,observeEnvironmentLoad(){},measureContainer(){},publish(){},
+    syncKneeCalibrationRequirement(){assert.fail('Tracking must not run the gameplay/calibration frame');},handleError(error){throw error;}});
+  h.game.applyVisibility=method('applyVisibility',h.methodImports);h.game.runDisplayFrame=method('runDisplayFrame',h.methodImports);
+  for(let time=0;time<=2000;time+=250)h.input.processPoseSample(frame(time,{tpose:true}));
+  const profile=h.input.captureBodyMetrics(),model=h.input.getCalibrationModel();assert.ok(profile);
+  await h.game.prepareBodyTracking();h.game.runDisplayFrame();
+  h.doc.hidden=true;await h.game.applyVisibility();assert.equal(h.cv.running,false);assert.equal(h.game.getBodyTrackingSnapshot().state,'loading');
+  h.doc.hidden=false;await h.game.applyVisibility();await flushTracking();
+  assert.equal(h.cv.running,true);assert.equal(h.game.getBodyTrackingSnapshot().state,'ready');h.game.runDisplayFrame();
+  assert.equal(h.loads,1);assert.equal(h.imports,1);assert.equal(h.resets,0);assert.equal(h.callbacks.size,0);
+  assert.equal(h.game.bodyCalibration,undefined);assert.deepEqual(h.input.captureBodyMetrics(),profile);assert.deepEqual(h.input.getCalibrationModel(),model);
 });

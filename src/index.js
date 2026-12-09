@@ -1515,7 +1515,7 @@ export class AeroGame extends HTMLElement {
     if (!state || state.graph !== graph || state.cameraError || state.abort.signal.aborted) {
       void this.cancelBodyTracking().catch(() => {});
       state = { graph, connectionGeneration: this.connectedGeneration, abort: new AbortController(), cameraError: null,
-        cameraReady: false, leaseGeneration: undefined, video: null, frameHandle: null, frameVersion: null, cameraTask: null };
+        cameraReady: false, cvReady: false, cvTask: null, leaseGeneration: undefined, video: null, frameHandle: null, frameVersion: null, cameraTask: null };
       this.bodyTracking = state;
       const current = state;
       current.cameraTask = this.enqueueLifecycleIntent("body-tracking", async (owner) => {
@@ -1561,10 +1561,27 @@ export class AeroGame extends HTMLElement {
         }
       });
     }
+    if (retry && state.cvReady && !graph.cv.running) { state.cvTask = null; state.cvReady = false; }
     // Start model work on this explicit call, in parallel with native permission.
     // The lifecycle queue owns camera side effects, not a second CV instance.
     const pending = Promise.all([state.cameraTask, graph.cv.prepare({ retry, signal: state.abort.signal })])
-      .then(() => this.getBodyTrackingSnapshot());
+      .then(async () => {
+        if (!this.isBodyTrackingCurrent(state) || document.hidden) throw new DOMException("Body tracking cancelled", "AbortError");
+        if (!state.cvTask) {
+          const surface = graph.video.describeSurface(state.video);
+          state.sourceId = surface.sourceId; state.mirrored = surface.mirrored;
+          // Run inference on the existing native service, but never feed these
+          // frames into input.processPoseSample: that also advances calibration.
+          state.cvTask = graph.cv.start(createLockedVideoFrameSource(state.video, surface));
+        }
+        await state.cvTask;
+        if (!this.isBodyTrackingCurrent(state) || document.hidden) throw new DOMException("Body tracking cancelled", "AbortError");
+        state.cvReady = true;
+        return this.getBodyTrackingSnapshot();
+      }).catch(error => {
+        if (this.isBodyTrackingCurrent(state) && error?.name !== "AbortError") state.cameraError = errorMessage(error);
+        throw error;
+      });
     pending.catch(() => {}); // synchronous host Retry is safe to fire-and-observe
     return pending;
   }
@@ -1586,8 +1603,25 @@ export class AeroGame extends HTMLElement {
       if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0 && Number.isFinite(version) && version >= 0)
         feed = Object.freeze({ source: video, frameVersion: version, width: video.videoWidth, height: video.videoHeight });
     }
-    const error = state?.cameraError ?? preparation.error;
-    return Object.freeze({ ...preparation, state: error ? "failed" : preparation.state, error, feed });
+    const current = this.isBodyTrackingCurrent(state);
+    const ready = current && state.cvReady && this.graph.cv.running && state.cameraReady &&
+      state.video.readyState >= 2 && state.video.videoWidth > 0 && state.video.videoHeight > 0;
+    const error = state?.cameraError ?? preparation.error ?? (current && state.cvReady && !this.graph.cv.running ? this.graph.cv.getStatus().error : null);
+    let framing = null;
+    if (!error && ready && preparation.state === "ready") {
+      const frame = this.graph.cv.getLatestPoseFrame(), now = performance.now();
+      const defaults = this.graph.input.getCalibrationModel().interpretation.calibrationDefaults;
+      const fresh = frame && frame.sourceId === state.sourceId && frame.mirrored === state.mirrored &&
+        now >= frame.timestampMs && now - frame.timestampMs < defaults.trackingLossPauseMs;
+      const points = new Map(fresh ? frame.landmarks.map(point => [point.name, point]) : []);
+      const inFrame = fresh ? ["nose", "left_shoulder", "right_shoulder", "left_wrist", "right_wrist"].every(name => {
+        const point = points.get(name);
+        return point && point.confidence >= defaults.requiredConfidence && point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1;
+      }) : null;
+      framing = Object.freeze({ inFrame, measuredAt: fresh ? frame.timestampMs : null });
+    }
+    return Object.freeze({ ...preparation, state: error ? "failed" : state && preparation.state === "ready" && !ready ? "loading" : preparation.state,
+      error, feed, framing });
   }
 
   /** End only this preparation/feed observation. Handoff retains the exact native camera lease. */
@@ -1598,6 +1632,7 @@ export class AeroGame extends HTMLElement {
     state.abort.abort();
     if (state.frameHandle !== null) state.video?.cancelVideoFrameCallback?.(state.frameHandle);
     state.frameHandle = null;
+    if (state.cvTask) await state.graph.cv.stop();
     if (!handoff && state.leaseGeneration !== undefined)
       await aeroGameMediaLeaseCoordinator.releaseOwnedGeneration(this.leaseParticipant, state.leaseGeneration);
   }
@@ -3251,7 +3286,7 @@ export class AeroGame extends HTMLElement {
   }
 
   runDisplayFrame(graph = this.graph) {
-    if (!graph) return;
+    if (!graph || this.bodyTracking?.graph === graph) return;
     try {
       const frameNow = performance.now();
       if (this.recordedTestPlayback && this.activeSessionAction === "test" && graph.gameplay.getSnapshot().session.purpose === "visual_test") { this.runRecordedTestFrame(graph, frameNow); return; }
@@ -4543,6 +4578,21 @@ export class AeroGame extends HTMLElement {
     await graph.audio.setDocumentHidden(hidden);
     if (!this.isCurrent(generation, graph) || visibilityGeneration !== this.visibilityGeneration) return;
     if (!hidden) this.observeEnvironmentLoad(graph, this.environmentLoadNeedsReconcile);
+    if (this.bodyTracking) {
+      const tracking = this.bodyTracking;
+      if (hidden) {
+        tracking.cvReady = false; tracking.cvTask = null;
+        if (!tracking.cameraReady) tracking.abort.abort();
+        await graph.cv.stop();
+      } else {
+        if (tracking.cameraReady && this.isBodyTrackingCurrent(tracking)) await graph.video.play(tracking.video);
+        if (this.bodyTracking === tracking && this.isCurrent(generation, graph)) void this.prepareBodyTracking();
+      }
+      // Visibility must not use attachRetainedCamera/startFrameLoop here:
+      // those are calibration/gameplay owners, not this informational observer.
+      if (!this.isCurrent(generation, graph) || visibilityGeneration !== this.visibilityGeneration) return;
+      this.measureContainer(); this.publish("session_changed"); return;
+    }
     if (this.recordedTestPlayback) {
       if (hidden) await this.pauseRecordedTest(graph);
       this.renderVisualTestTransport(); this.renderRecordedTestControls(); return;

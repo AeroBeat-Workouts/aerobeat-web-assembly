@@ -283,6 +283,13 @@ test('actual Camera choice enters Tracking immediately; only genuine model ready
   assert.equal(h.ui.tracking,true,'late ready never auto-starts T-pose');assert.equal(h.calls.length,0);
   assert.equal(h.run('webcamView().tracking.state'),'ready');assert.equal(h.run('webcamView().continueEnabled'),true);
   assert.equal(h.run('webcamView().tracking.framing.inFrame'),null,'soft advice is not fabricated pose evidence');
+  assert.match(h.run('webcamView().tracking.framing.label'),/Checking/);
+  for(const [inFrame,label]of[[true,'Head, shoulders and wrists are in frame.'],[null,'Checking head, shoulders and wrists…'],[false,'Keep your head, shoulders and wrists in frame.']]){
+    h.game.tracking.framing={inFrame,measuredAt:inFrame===null?null:42};h.ui.lastPoll=0;h.run('pollCalibrationSetup()');
+    assert.equal(h.run('webcamView().tracking.framing.inFrame'),inFrame);assert.equal(h.run('webcamView().tracking.framing.label'),label);
+    assert.equal(h.run('webcamView().continueEnabled'),true,'actual positive/unknown/negative framing stays informational');
+    assert.equal(h.calls.length,0,'real ready frames never auto-start native calibration');
+  }
   h.game.framing={fresh:false,fullBodyVisible:false};h.run('continueCameraSetup()');
   assert.equal(h.ui.tracking,false);assert.equal(h.run('webcamView().step'),'framing','view changes before asynchronous native request');
   await flush();assert.equal(h.calls.length,1);assert.equal(h.calls[0].source,'webcam');assert.equal(h.ui.complete,false);
