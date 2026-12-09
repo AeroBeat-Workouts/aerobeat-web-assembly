@@ -55,3 +55,4 @@ Owner: Task Lead session-81394790-6fbe-47f5-96ee-ccb07274e792. Kit items go to L
 - Shared Weekly Goal published (kit 0a0d6ae4, 00:30): adopt in the same intake. Country is next at Lead 92.
 - Shared Country published (kit 3ae58c23, 00:51; includes all prior screens): adopt in the same intake. This is the latest kit pin for the intake.
 - Shared Birthday picker + Birthday hello published (kit 0da03b4d, 01:31; includes all prior screens): adopt in the same intake. This is now the latest intake pin.
+- Shared Pause + Results published (kit 6316be64, 05:40): adopt in src/gameplay.js (pause/results routes) after the current adoption batch lands. Host keeps audio units, run phase, recalibration, exit confirmation and navigation.
