@@ -1,17 +1,17 @@
 {
  "note": "part extents are axis-aligned boxes of the subd-2 surface sliced at fixed z/x bounds, so neighbouring masses (traps, deltoids) bleed in; key widths are the reliable comparison",
- "iteration": "b45",
+ "iteration": "b58",
  "unit": "metres; 1 head = 0.262 m (crown->chin in approved trial-012 front)",
  "total_height_target_m": 1.805,
  "total_height_actual_m": 1.81,
  "height_heads_actual": 6.91,
  "key_widths_actual_m": {
   "deltoid_span_outer_shoulder_x_at_z1.43": 0.658,
-  "neck_z1.55": 0.118,
-  "chest_below_armpit_z1.22": 0.381,
-  "waist_z1.08": 0.276,
-  "hip_z0.88": 0.329,
-  "arm_length_shoulder_to_tip": 0.597
+  "neck_z1.55": 0.12,
+  "chest_below_armpit_z1.22": 0.378,
+  "waist_z1.08": 0.283,
+  "hip_z0.88": 0.336,
+  "arm_length_shoulder_to_tip": 0.607
  },
  "key_widths_target_m": {
   "deltoid_span": 0.595,
@@ -44,23 +44,23 @@
    "surface": "muscle forms (pecs, abs, deltoids, traps, lats, glutes, quads, knees, calves) = analytic displacement field along normals, applied to HIGH (subd3) and GAME (subd1) meshes",
    "actual_m": {
     "min": [
-     -0.099,
-     -0.087,
-     1.578
+     -0.088,
+     -0.083,
+     1.575
     ],
     "max": [
-     0.099,
-     0.115,
+     0.088,
+     0.119,
      1.81
     ],
     "size": [
-     0.198,
+     0.176,
      0.203,
-     0.232
+     0.234
     ]
    },
    "actual_size_heads": [
-    0.76,
+    0.67,
     0.77,
     0.89
    ],
@@ -82,22 +82,22 @@
    "actual_m": {
     "min": [
      -0.12,
-     -0.072,
+     -0.071,
      1.49
     ],
     "max": [
      0.12,
-     0.109,
-     1.574
+     0.11,
+     1.573
     ],
     "size": [
-     0.24,
+     0.239,
      0.181,
-     0.084
+     0.083
     ]
    },
    "actual_size_heads": [
-    0.92,
+    0.91,
     0.69,
     0.32
    ],
@@ -123,24 +123,24 @@
    "actual_m": {
     "min": [
      -0.235,
-     -0.188,
-     1.063
+     -0.181,
+     1.05
     ],
     "max": [
      0.235,
-     0.141,
+     0.145,
      1.49
     ],
     "size": [
      0.47,
-     0.329,
-     0.427
+     0.326,
+     0.44
     ]
    },
    "actual_size_heads": [
     1.79,
-    1.26,
-    1.63
+    1.24,
+    1.68
    ],
    "status": "in progress"
   },
@@ -201,24 +201,24 @@
    "actual_m": {
     "min": [
      0.26,
-     -0.093,
+     -0.095,
      1.289
     ],
     "max": [
      0.495,
      0.09,
-     1.461
+     1.478
     ],
     "size": [
      0.235,
-     0.183,
-     0.172
+     0.185,
+     0.19
     ]
    },
    "actual_size_heads": [
     0.9,
-    0.7,
-    0.66
+    0.71,
+    0.73
    ],
    "status": "in progress"
   },
@@ -238,18 +238,18 @@
    "actual_m": {
     "min": [
      0.495,
-     -0.056,
-     1.292
+     -0.057,
+     1.291
     ],
     "max": [
      0.641,
      0.059,
-     1.414
+     1.415
     ],
     "size": [
      0.146,
-     0.115,
-     0.122
+     0.116,
+     0.124
     ]
    },
    "actual_size_heads": [
@@ -276,23 +276,23 @@
    "actual_m": {
     "min": [
      0.646,
-     -0.085,
-     1.329
+     -0.078,
+     1.331
     ],
     "max": [
-     0.827,
+     0.837,
      0.049,
      1.398
     ],
     "size": [
-     0.181,
-     0.133,
-     0.069
+     0.191,
+     0.127,
+     0.067
     ]
    },
    "actual_size_heads": [
-    0.69,
-    0.51,
+    0.73,
+    0.48,
     0.26
    ],
    "status": "in progress"
@@ -315,7 +315,7 @@
     "min": [
      0.022,
      -0.134,
-     0.476
+     0.475
     ],
     "max": [
      0.216,
@@ -325,7 +325,7 @@
     "size": [
      0.194,
      0.249,
-     0.248
+     0.249
     ]
    },
    "actual_size_heads": [
@@ -353,7 +353,7 @@
    "actual_m": {
     "min": [
      0.08,
-     -0.072,
+     -0.075,
      0.144
     ],
     "max": [
@@ -363,13 +363,13 @@
     ],
     "size": [
      0.15,
-     0.179,
+     0.182,
      0.323
     ]
    },
    "actual_size_heads": [
     0.57,
-    0.68,
+    0.69,
     1.23
    ],
    "status": "in progress"
@@ -392,23 +392,23 @@
    "surface": "muscle forms (pecs, abs, deltoids, traps, lats, glutes, quads, knees, calves) = analytic displacement field along normals, applied to HIGH (subd3) and GAME (subd1) meshes",
    "actual_m": {
     "min": [
-     0.139,
-     -0.202,
-     -0.0
+     0.137,
+     -0.2,
+     0.0
     ],
     "max": [
-     0.308,
+     0.302,
      0.049,
      0.136
     ],
     "size": [
-     0.168,
-     0.25,
-     0.136
+     0.165,
+     0.249,
+     0.135
     ]
    },
    "actual_size_heads": [
-    0.64,
+    0.63,
     0.95,
     0.52
    ],
