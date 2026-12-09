@@ -66,7 +66,7 @@ export function createAeroGameServiceGraph(options = {}) {
   const content = createAeroContentRuntime({ ...(typeof options.beforeContentWork === "function" ? { beforeContentWork: options.beforeContentWork } : {}), persistenceResolver: {
     loadPackage: (handle) => authoring.loadPackage(handle),
     readAsset: (handle, path) => authoring.readAsset(handle, path),
-    exportPackage: (handle) => authoring.exportPackage(handle)
+    exportPackage: (handle, exportOptions) => authoring.exportPackage(handle, exportOptions)
   }});
   const candidate = typeof __AEROBEAT_PRIVATE_GAMEPLAY_CV_MODE__ !== "undefined" && __AEROBEAT_PRIVATE_GAMEPLAY_CV_MODE__ === "gpu-after-result";
   const privateBeatSaverAccess = typeof __AEROBEAT_PRIVATE_BEATSAVER_ACCESS__ !== "undefined" && __AEROBEAT_PRIVATE_BEATSAVER_ACCESS__ === true;
