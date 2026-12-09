@@ -300,6 +300,51 @@ function recordXrSessions() {
   if (xr) { const request = xr.requestSession.bind(xr); xr.requestSession = (mode, options) => { rec.calls.push(mode); return request(mode, options); }; }
 }
 
+// IWER's Meta xr-standard mapping: squeeze is gamepad button 1, distinct from grip-space poses.
+async function holdNativeCalibrationGripButtons(J) {
+  const baseline = await J.ev(() => {
+    const x = window.__integration, session = x.menu.app.xr.session, events = [];
+    if (!x.menu.xr.active || !session) throw new Error('Grip-button calibration requires the actual active XR session');
+    const onEvent = e => events.push({ type: e.type, hand: e.inputSource.handedness,
+      sameSource: Array.from(session.inputSources).includes(e.inputSource), timestampMs: performance.now() });
+    const types = ['squeezestart', 'squeeze', 'squeezeend'];
+    for (const type of types) session.addEventListener(type, onEvent);
+    const read = phase => {
+      const buttons = ['left', 'right'].map(hand => {
+        const s = Array.from(session.inputSources).find(s => s.handedness === hand && s.gripSpace && !s.hand);
+        const b = s?.gamepad?.buttons[1];
+        return { hand, mapping: s?.gamepad?.mapping ?? null, pressed: b?.pressed ?? null, value: b?.value ?? null };
+      });
+      const native = x.game.getBodyCalibrationSnapshot();
+      const sameSession = x.menu.app.xr.session === session && x.menu.xr.active;
+      const edges = type => buttons.every(b => events.some(e => e.sameSource && e.hand === b.hand && e.type === type));
+      const held = buttons.every(b => b.mapping === 'xr-standard' && b.pressed === true && b.value === 1);
+      const released = buttons.every(b => b.mapping === 'xr-standard' && b.pressed === false && b.value === 0);
+      const measured = native.source === 'xr' && native.status === 'measured' && native.fresh === true && native.tracking === true && Boolean(native.calibrationId);
+      return { buttons, events: events.slice(), native, sameSession,
+        ready: sameSession && (phase === 'held' ? held && edges('squeezestart') && measured : released && edges('squeeze') && edges('squeezeend')) };
+    };
+    window.__round5GripHold = { read, dispose: () => { for (const type of types) session.removeEventListener(type, onEvent); } };
+    const before = read('held');
+    for (const hand of ['left', 'right']) window.__xrDevice.controllers[hand].updateButtonValue('squeeze', 1);
+    return before;
+  });
+  let held, released;
+  try {
+    must(`${J.j} actual L/R squeeze buttons held with native start events and fresh measured XR calibration`,
+      await until(J.page, () => window.__round5GripHold.read('held').ready, null, 30000));
+    held = await J.ev(() => window.__round5GripHold.read('held'));
+  } finally {
+    await J.ev(() => { for (const hand of ['left', 'right']) window.__xrDevice.controllers[hand].updateButtonValue('squeeze', 0); });
+    try {
+      must(`${J.j} actual L/R squeeze release completes native events and clears gamepad button 1`,
+        await until(J.page, () => window.__round5GripHold.read('released').ready, null, 5000));
+      released = await J.ev(() => window.__round5GripHold.read('released'));
+    } finally { await J.ev(() => { window.__round5GripHold.dispose(); delete window.__round5GripHold; }); }
+  }
+  return { type: 'iwer-native-grip-button-calibration', baseline, held, released };
+}
+
 // Actual public PlayCanvas meshes/TRS only; no configured track spec or injected rig.
 function readWidthWorldGeometry() {
   const x = window.__integration, renderer = x.game.graph.renderer, app = renderer.app;
@@ -3117,16 +3162,15 @@ async function round5FirstVertical(J) {
       await select('enter-vr');
       must(`${J.j} actual IWER session entered`, await until(page, () => window.__integration.menu.xr.active));
       await ev(() => { const d = window.__xrDevice; d.position.set(0, 1.6, 0); d.quaternion.set(0, 0, 0, 1); });
-      if (vrSmoke || workoutOnly) {
-        // Actual supplier calibration ring before the T-pose, then measured setup below.
-        // Capture native UI only; never synthesize progress or an approved fidelity verdict.
-        await snapshot('setup-vr-native-ring');
-        await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
-        must(`${J.j} native pre-Home controller T-pose is measured and current`, await until(page, () => {
-          const s = window.__integration.game.getBodyCalibrationSnapshot();
-          return s.source === 'xr' && s.status === 'measured' && s.fresh === true && s.tracking === true && Boolean(s.calibrationId);
-        }, null, 30000));
-      }
+      // Actual supplier calibration ring before the T-pose, then measured setup below.
+      // Capture native UI only; never synthesize progress or an approved fidelity verdict.
+      await snapshot('setup-vr-native-ring');
+      await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+      inputs.push(await holdNativeCalibrationGripButtons(J));
+      must(`${J.j} native pre-Home controller T-pose is measured and current`, await until(page, () => {
+        const s = window.__integration.game.getBodyCalibrationSnapshot();
+        return s.source === 'xr' && s.status === 'measured' && s.fresh === true && s.tracking === true && Boolean(s.calibrationId);
+      }, null, 30000));
       await sleep(1200); await snapshot('setup-vr');
       await select('enter-vr');
     } else {

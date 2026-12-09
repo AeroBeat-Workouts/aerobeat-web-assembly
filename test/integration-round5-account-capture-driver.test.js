@@ -4,7 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { EventEmitter } from 'node:events';
+import { EventEmitter, getEventListeners } from 'node:events';
+import { XRController } from 'iwer/lib/device/XRController.js';
+import { GlobalSpace, metaQuestTouchPlus, oculusTouchV3 } from 'iwer';
 import { createHands, HOLD_MS } from '../src/menu/hands.js';
 import { toggle, bindMenuTheme } from '@aerobeat/web-ui/menu-kit';
 import * as menuPrimitives from '@aerobeat/theme-frutiger-aqua/primitives';
@@ -15,6 +17,56 @@ const config = vm.runInNewContext(`(${configSource})`);
 const flags = (tier = 'free', cleared = true) => (key) => ({ 'round5-account': tier, 'round5-account-cleared': cleared })[key];
 const selected = ['round5-account-capture'];
 const forbiddenEnv = new Proxy({}, { get() { throw new Error('must not read credentials'); } });
+
+// SOURCE ONLY: actual IWER controllers/frame-edge implementation; native calibration snapshots below are fixtures.
+function gripButtonFixture(profile = metaQuestTouchPlus, nativePatch = {}, suppressEvents = false) {
+  const space = new GlobalSpace(), controllers = Object.fromEntries(['left', 'right'].map(hand => [hand, new XRController(profile, hand, space)]));
+  const session = new EventTarget(); session.inputSources = Object.values(controllers).map(c => c.inputSource);
+  if (suppressEvents) session.dispatchEvent = () => true;
+  const native = Object.freeze({ source: 'xr', status: 'measured', fresh: true, tracking: true, calibrationId: 'unit-native-id', ...nativePatch });
+  const window = { __xrDevice: { controllers }, __integration: { menu: { xr: { active: true }, app: { xr: { session } } },
+    game: { getBodyCalibrationSnapshot: () => native } } };
+  const first = source.indexOf('async function holdNativeCalibrationGripButtons('), last = source.indexOf('// Actual public PlayCanvas meshes', first);
+  assert.ok(first > 0 && last > first);
+  const must = (label, ok) => assert.ok(ok, label);
+  const until = async (_page, predicate) => { for (let i = 0; i < 3; i++) {
+    for (const c of Object.values(controllers)) c.onFrameStart({ session });
+    if (predicate()) return true;
+  } return false; };
+  const hold = vm.runInNewContext(`(${source.slice(first, last)})`, { window, performance, must, until });
+  const J = { j: 'source-only-grip', page: {}, ev: async fn => fn() };
+  return { hold: () => hold(J), controllers, session, window, native };
+}
+
+test('native grip calibration procedure uses actual IWER squeeze button1/frame events for Quest2 and Quest3, then releases', async () => {
+  for (const profile of [oculusTouchV3, metaQuestTouchPlus]) {
+    const h = gripButtonFixture(profile), row = await h.hold();
+    assert.ok(row.baseline.buttons.every(b => b.mapping === 'xr-standard' && b.value === 0 && !b.pressed));
+    assert.ok(row.held.ready); assert.equal(row.held.native.calibrationId, h.native.calibrationId);
+    assert.ok(row.held.buttons.every(b => b.value === 1 && b.pressed));
+    assert.ok(row.released.ready); assert.ok(row.released.buttons.every(b => b.value === 0 && !b.pressed));
+    for (const hand of ['left', 'right']) for (const type of ['squeezestart', 'squeeze', 'squeezeend']) {
+      assert.equal(row.released.events.filter(e => e.hand === hand && e.type === type && e.sameSource).length, 1);
+    }
+    assert.equal(h.window.__round5GripHold, undefined);
+    for (const type of ['squeezestart', 'squeeze', 'squeezeend']) assert.equal(getEventListeners(h.session, type).length, 0);
+  }
+  const setup = source.slice(source.indexOf("await select('setup-vr'); must"), source.indexOf('recorded camera fixture exists (no replacement pose/readiness)'));
+  assert.match(setup, /inputs\.push\(await holdNativeCalibrationGripButtons\(J\)\)/u);
+  assert.doesNotMatch(setup, /if \(vrSmoke \|\| workoutOnly\)/u, 'normal Round5 VR also performs genuine button-held native calibration');
+  assert.doesNotMatch(source, /installNativeCvWorkerPoseActor|commandNativeCameraPose|calibration-tpose/u);
+});
+
+test('grip procedure rejects missing native events and unmeasured/stale/untracked/wrong-source calibration, releasing on failure', async () => {
+  for (const [patch, suppress] of [[{ status: 'pending' }, false], [{ fresh: false }, false], [{ tracking: false }, false],
+    [{ source: 'webcam' }, false], [{ calibrationId: null }, false], [{}, true]]) {
+    const h = gripButtonFixture(metaQuestTouchPlus, patch, suppress);
+    await assert.rejects(h.hold(), /actual L\/R squeeze/u);
+    assert.ok(Object.values(h.controllers).every(c => c.inputSource.gamepad.buttons[1].value === 0 && !c.inputSource.gamepad.buttons[1].pressed));
+    assert.equal(h.window.__round5GripHold, undefined);
+    for (const type of ['squeezestart', 'squeeze', 'squeezeend']) assert.equal(getEventListeners(h.session, type).length, 0);
+  }
+});
 
 function observedRequest(url, type = 'script') {
   return { url: () => url, resourceType: () => type,
