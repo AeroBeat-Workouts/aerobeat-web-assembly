@@ -1,0 +1,4 @@
+driverExit=1
+stopExit=0
+copyExit=0
+returnExit=0

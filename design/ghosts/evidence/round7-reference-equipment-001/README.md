@@ -1,37 +1,46 @@
-# Reference equipment — not yet accepted
+# Reference equipment — art and fit not yet accepted
 
-Both new props export within the game budgets. **Art and final hand fit still fail.** Preserve the actual candidates and failed captures; source tests are not product acceptance.
+Both approved product passes are finished. **Neither final prop matches the literal reference or passes the visible fit/readability checks.** Preserve these candidates and the failed captures. No third model pass, capture retry or promotion is authorized. C4 owns the next decision.
 
-## Current exports — December 8, 2026, 22:45 ET
+## Final candidates — December 9, 2026
 
-| Candidate | Actual geometry | Observed result |
+| Candidate | Exported geometry | Remaining visible failure |
 | --- | --- | --- |
-| `flow/cleanup-006/` | Game1,472/high3,056 triangles;15 GLB primitives; four physical material families, zero maps; closed12-triangle glow core | Author and Lead opened all eight exported views. Front control, back white spine and base ribbon improve005. Rounded bulb-like shoulder, long neck and thin front-view strap still differ from the literal product. Blender roundtrip check reports4 low/20 high boundary edges. Independent author and Lead parsing of actual indexed Float32 positions finds closed glass, Euler2, zero bad edge adjacency/winding and nonzero areas at both levels. Exact roundtrip substep remains unproven; this is not an exported-hole failure. Art remains unaccepted. |
-| `boxing/cleanup-003/` | Game2,448/high18,944 triangles; eight GLB primitives; four physical material families, zero maps | Both levels enclose all3,577 supplied bind/posed/cuff witnesses; fitted mouth ray clear. All eight exported views opened by author and Lead. Thumb is a pointed wedge, palm boundaries stepped and cuff ledge-like. Engineering checks do not establish art or actual app fit. |
+| `flow/cleanup-008/` | GAME1,488/HIGH3,080 triangles; four physical material families, zero maps | Simplified shoulder/cap, angular waist and ribbon. All four actual TOP hand cases retain grip clearance. Blade reads as a thin colored accent at whole-body distance. |
+| `boxing/cleanup-005/` | GAME2,496/HIGH19,136 triangles per file; four matched body-detail/hand cuffs; four physical material families, zero maps | Pointed thumb shelf, stepped palm and hard cuff transition. GAME thumb is sharper than004; do not call005 an art improvement. HIGH retains a double ledge/crease. |
 
-Saber006 preserves exact grip distance.055404309430586905, the twelve005 waist stations and production scale2. Its deliberate.060 asset-length increase preserves blade proportions after moving broad hardware beyond the selected actual hand. Glove003 preserves scale.75, Hand origin and fixed mouthY−.230182812. Its lower cuff is locally centered/tapered from ForeArm/Twist sections rather than sized to the whole fist. Preserve actual hands/body31 rig/weights/rest/morphs/poses.
+Both body detail levels actually wear GAME props. The four glove files share an identical upper glove and differ only at the matched lower cuff. Separate files can instantiate16materials; four material families do not mean four resident instances. GPU residency was not measured. Saber has one shared model, not per-hand variants.
 
-Both native jobs fully returned: Glove00322:32:44.491ET, Saber00622:36:24.045ET. Parent read their complete actual return records. Native exit0 is not art acceptance. Editable sources, high/game GLBs and exported views are retained;100.997MB compressed raw glove archive remains local, never the347.8MB uncompressed blend in Git.
+## Start here
 
-## Actual application checks
+- `flow/literal-critic-008.md`: fresh reviewer personally opened the literal sword sheet, all eight native asset views and all40 actual Flow captures; **NOT YET**.
+- `boxing/literal-critic-005.md`: fresh reviewer personally opened the literal glove sheet, all32 native asset views and all40 actual Boxing captures; **NOT YET**.
+- `runtime-fit-006/production-equipment/index.html`: all80 diagnostic panels. The left image is **Concept B BODY FRONT context ONLY, not prop design truth**. These are current-only diagnostics, not old-before/new-after comparisons or scores. The HTML preserves the original capture-failed warning.
+- `runtime-fit-006/control/runtime-result.md`: actual build/capture identities, original failure, full physical returns and separate offline-panel result.
+- `flow/PREP.md` and `boxing/README.md`: author changes, native exports and retained limitations.
 
-- **C003 complete:** `runtime-fit-003/control/runtime-result.md`. Actual005 Saber +002 Glove with corrected private sockets;80 native1024px images,81 restores, all body/morph parity checks true. The new-glove-only Ry±90 frame removes legacy Rz45; actual HIGH/LOW RIGHT TOP no longer has the old teal skin triangle. Both cuffs now face forearms, but002 throat remains wide. Saber core is a thin muted line and almost disappears at body-context distance; grip still has visible finger-cage clearance. No bright-blade or contact pass.
-- **C004 complete, still NOT YET:** `runtime-fit-004/control/runtime-result.md`. Actual006/003 paired build captured80 views with all body/morph checks and81 restores passing; original gate remains FALSE/driver1 for its own favicon404. White glove knuckles show no old central skin triangle. Cuff faces forearm but retains a dark wrist gap/flared ledge; thumb/palm remain angular. Saber head is above the index finger, but grip air gaps and thin dim blade persist. Lead opened eleven original images across both body levels/hands and FRONT/SIDE/TOP/three-quarter/context. Browser full return22:50:29.554, offline80 panels returned22:52:21.616. No heavy work remains; no retry or art acceptance.
-- **C002 frozen:** actual004/002 with OLD seats/OLD glove frame.80 views prove pink transmission fallback and enormous duplicate halo removed; retain its old skin breakthrough/loose cuff as history, not new-frame evidence.
-- **C001 frozen:**40 actual003 Saber views retain lavender glass/giant halo/loose grip.
+Both fresh reviewers disclose that required startup plan reading exposed earlier verdicts. They inspected the images themselves; these were fresh, not blinded reviews. The Lead personally inspected all40 final native views and40 critical actual originals. The capture worker inspected all80 actual originals.
 
-Every original capture result remains **FALSE/driver1** from its own confirmed `/favicon.ico`404. Do not filter errors, repair the page to recapture green, or relabel a screenshot as complete functional acceptance. C003 result SHA256`8c064ed8d2cba05ca4b6fe66cfd78c3c46b655bfb3adeb962e2a2270e1e155a9`; earlier results unchanged. Literal offline panels preserve native pixels and FAILED warning.
+## What the real private build demonstrated
 
-C003 full return22:29:07.491:13 C PIDs/128TIDs and27 local PIDs/43TIDs absent, scopes absent,37661/37662 refused both hosts, GPU query0/empty. Live24 samples each show8GiB/noSwap/observed threads0–7; C kernel cpuset0–7, local unavailable and unproven. Offline panel unit finished22:31:24.325; parent verified return22:31:49. Actual Glove003 B execution began22:32:34.664, after panel return; message/GO time is not process-start time. No actual native compute overlap is indicated.
+C006 captured80 native1024px images. The Lead independently verified all80 body/base/index/morph checks,31joints/512palette,81restores,40Boxing states selecting exactly two correct cuff files and40Flow states with no active cuffs. Equipment disabled and contexts/browser closed at the end. All16 requested GLBs loaded200.
 
-## Design truth and delivery contract
+**The original overall gate remains FALSE/driver1**, solely from its confirmed `/favicon.ico`404. Raw result SHA256`da07253589542eb16adf93dedf116662ee6b8b0f318c6d67ac8ff42aa291add8` is unchanged. No error filter, page repair or replay. Green source checks, containment witnesses and visible overlap are not contact or art acceptance.
 
-Use literal upper front/side/back/three-quarter and product-detail rectangles from Derrick's sheets. Exclude lifestyle/person/text panels. Concept B is BODY FRONT context only, never prop fidelity. Current-only runtime captures are not old-before/new-after comparisons.
+The separately authorized offline helper ran once and produced80 native-pixel panels. Both pasted source regions are checked by the existing helper. No resize, retouch, mirror, after/diff or score was added. Capture resources fully returned10:46:36ET; offline resources fully returned11:15:50.882889ET. All owned processes/threads/scopes are gone. Retained B/C claims remain with C4; local kernel CPU confinement remains unproven.
 
-C4 permits procedural-first rigid Saber and organic mitten+thumb+cuff. Keep defining silhouettes, white shell, cyan glass/glow; omit electrical microdetail rather than exceed Saber1,500/Glove2,500 game triangles, four material families and zero maps. Supported green Saber is an appearance, not another shape. Glove FRONT is dorsal circle; BACK is dark palm.
+This is **local-built software-renderer evidence only**. No installed, hardware-GPU, Quest, default/public, recorded31-retarget, zero-clipping or continuous-contact acceptance is claimed. The original38-row/266-definition body contract and four.90 failures remain unchanged. Helmet held.
 
-Private attachment fixes preserve readonly SDK/defaults, exact scales, compensated child+.05 and exactly one right-child mirror. Both hands/levels, front/side/TOP/three-quarter must demonstrate actual closed grip, fist/thumb enclosure and cuff fit. Source point containment cannot certify continuous contact or exhaustive wall thickness.
+## Preserved design and attachment contract
 
-005's two literal-product critics each marked all eight NOT YET. CriticB discloses startup status-prose exposure; neither read the other's verdict or author source. Do not commission final approval while author/Lead already see concrete defects. Earlier voxel, wall-crossing and observer failures remain frozen in their original folders.
+Use only the upper four product views and isolated product details in Derrick's literal sheets. Exclude text, logos, people and lifestyle panels. The glove sheet's clipped three-quarter edge does not define an unseen contour. Concept B is body-front context only.
 
-No nvdiffrast or textured pilot. **Built with DINOv3.** No final score, default/public/installed/Quest or recorded31-retarget acceptance. Helmet held. Owning plan: `.plans/2026-12-08-ghost-reference-equipment-assets.md`.
+Keep the defining silhouette, white shell and cyan glass/glow. Omit electrical microdetail rather than exceed Saber1,500/Glove2,500 GAME triangles, four physical material families or zero maps. Supported green Saber is an appearance, not another shape. Glove FRONT is the dorsal circle; BACK is the dark palm.
+
+Preserve approved hands/forearms, body31 rig/weights/rest/morphs/poses, exact scales/seats/compensated child offset and exactly one right-child mirror. The SDK and defaults remain unchanged. Point containment cannot certify continuous contact. Saber008's binary glass/core are closed, while the original Blender reimport glass4/20 and core10 boundary-edge discrepancies remain disclosed; no repair or fabricated all-clear.
+
+## Earlier evidence remains frozen
+
+C005 contains007/004; C004 contains006/003; C003 contains005/002 with the corrected private sockets and new glove frame. C002 preserves004/002 with OLD seats/frame; C001 preserves003 Saber. Their originals, failures and control records remain unchanged. They are history, not substitutes for current evidence.
+
+No nvdiffrast or textured pilot. **Built with DINOv3.** Owning plan: `.plans/2026-12-08-ghost-reference-equipment-assets.md`. Next: C4 disposition on the unresolved art/fit result, not an automatic third pass.

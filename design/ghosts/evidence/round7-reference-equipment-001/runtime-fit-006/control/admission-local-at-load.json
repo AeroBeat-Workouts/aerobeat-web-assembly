@@ -1,0 +1,18 @@
+{
+  "at": "2026-12-09T10:45:24.475723-05:00",
+  "head": "c3fb50271e920eefb82a1f3688924c2fe89242e5",
+  "memory": {
+    "MemAvailable": 4294017024
+  },
+  "freeDiskBytes": 18037649408,
+  "unit": "ControlGroup=\nLoadState=not-found\n",
+  "scopeAbsent": true,
+  "ports": {
+    "37781": 111,
+    "37782": 111
+  },
+  "retainedRegistryVerifiedAt": "2026-12-09T10:44:49-05:00",
+  "claim": "f54952b6c61c43f79c91ed2b1958f83a",
+  "registryOwner": "pico/session-43415b9f-d800-4133-977e-393b093a76a8",
+  "registryProject": "aerobeat"
+}

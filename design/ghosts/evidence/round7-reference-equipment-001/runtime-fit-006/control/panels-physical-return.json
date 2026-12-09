@@ -1,0 +1,38 @@
+{
+  "at": "2026-12-09T11:15:50.882889-05:00",
+  "unitQueryExit": 0,
+  "unitProperties": "MainPID=0\nResult=success\nControlGroup=\nMemoryPeak=[not set]\nMemorySwapPeak=[not set]\nLoadState=not-found\nActiveState=inactive\nSubState=dead\n",
+  "observedPids": [
+    2722898,
+    2722905,
+    2722907,
+    2722908,
+    2723109,
+    2723147,
+    2723152,
+    2723157,
+    2723162,
+    2723207,
+    2723213,
+    2723218,
+    2723225,
+    2723232,
+    2723237,
+    2723242,
+    2723253,
+    2723304,
+    2723307
+  ],
+  "observedTidCount": 25,
+  "presentPids": [],
+  "presentTids": [],
+  "scopePresent": false,
+  "samples": 17,
+  "allObservedTidsCpu0to7": true,
+  "localKernelCpuset": [
+    null
+  ],
+  "unitExit": 0,
+  "helperExit": 0,
+  "physicalReturn": true
+}

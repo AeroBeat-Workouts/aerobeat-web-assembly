@@ -1,4 +1,8 @@
-# C006 actual-byte READY — NOT C/SSH/browser GO
+# C006 ONE GO SPENT — DO NOT REPLAY
+
+Actual80/80 frames captured December9,2026; full BOTH-host physical return10:46:36.259574ET reported FIRST before images. Original gate FALSE from sole favicon404; no repair/filter/retry. All80 originals personally opened; both props ART NOT YET. See`runtime-result.md`,original`../production-equipment/result.json`and`physical-return.json`. No heavy work remains. SEPARATE offline panels GO subsequently consumed once:helper0/unit0/fullphysicalreturn11:15:50.882889ET FIRST;80literal panels+index generated,originalFALSE/favicon404/rawSHA unchanged. See appended offline section in`runtime-result.md`. No further panels/critics/third product pass or other native work authorized. Historical pre-capture actual-byte READY follows unchanged.
+
+## Historical actual-byte READY — superseded by spent capture
 
 ONE authorized local006 build completed0. Full local physical return reported FIRST10:32:25.627750ET. No C/SSH/server/browser/capture/panels started. Parent must read this actual-byte READY and separately issue ONE C006 GO. No automatic retry, third product pass or promotion. Both props remain ART NOT YET.
 

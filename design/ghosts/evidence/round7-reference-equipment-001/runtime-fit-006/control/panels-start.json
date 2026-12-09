@@ -1,0 +1,9 @@
+{
+  "at": "2026-12-09T11:15:14.410082-05:00",
+  "memoryAvailable": 4296830976,
+  "diskFreeBytes": 17817333760,
+  "freshOutputAbsent": true,
+  "unit": "ControlGroup=\nLoadState=not-found\n",
+  "scopeAbsent": true,
+  "oneOfflinePanelsGoOnly": true
+}
