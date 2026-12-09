@@ -1,6 +1,6 @@
 # VR hit haptics: native judgement to the correct controller
 
-Status: Root source correction ready for Parent combined review; producer promise handling and physical Quest confirmation pending. Owner06, Parent467 (`pico/session-4672642e-3b18-4eaa-b364-1df9269fb221`). Bead `aerobeat-web-assembly-fz8cg.13`, child of `fz8cg`, assigned06/in_progress in this Root ledger. Repository `aerobeat-web-assembly-menu-integration`, branch `menu-integration`.
+Status: Root and authorized renderer producer source corrections ready for Parent combined review; whole-producer pin/build and physical Quest confirmation pending. Owner06, Parent467 (`pico/session-4672642e-3b18-4eaa-b364-1df9269fb221`). Bead `aerobeat-web-assembly-fz8cg.13`, child of `fz8cg`, assigned06/in_progress in this Root ledger. Repository `aerobeat-web-assembly-menu-integration`, branch `menu-integration`.
 
 ## Current decision and next check
 
@@ -62,7 +62,7 @@ After the minimal Root delegation:
 
 Parent next steps:
 1. Review/commit the two owned index hunks together with the other owners' index work; helper/test/plan are the only files staged by this lane.
-2. Route published SDK `pulseXrHaptics` rejected-promise handling to the existing renderer owner. The synchronous Root call cannot catch a promise that the SDK discards. Fresh input-source lookup is already correct; overlap suppression/rate limits are absent. Unsupported actuator shapes/physical duration perception are unknown, not reasons for speculative tuning.
+2. Producer owner routing resolved15:42: Parent authorized06 only `pulseXrHaptics`963 in `.mixed-engine-renderer` branch `review/014-quest-ar-c19`, Bead `aerobeat-web-renderer-2bz`;03 retains knee scene/DTO/caller. Two silent Promise rejection handlers now fix the demonstrated unhandled rejection while retaining lookup/fallback/per-call/boolean semantics. Producer7/7 PASS (before:3 PASS/4 unhandled-rejection failures), types/jsdoc/import/components/XR-mode source checks PASS. Facade stays UNSTAGED for Parent combined commit; only owned producer test/plan are committed. Normal whole-producer pin follows coherent combined changes, not a Root fork. Producer record: `.mixed-engine-renderer/.plans/2026-12-09-xr-hit-haptics.md`. Root43/43 freshly rerun against its existing pin; no premature producer intake or combined/physical proof claimed. Current duration60ms unchanged; Great1.0/other true-hit0.7. A handled rejection is not proof of felt delivery.
 3. After normal producer intake and Parent actual build, Quest: hit real left/right Flow Great notes and Boxing Good notes, verify only required controller(s) buzz; repeat chords/rapid hits, deliberately miss, pause/resume, disconnect/reconnect and hit a later note. Record missing feel/rejection honestly. **Physical Quest confirmation PENDING; no browser/hardware/server/model/paid actions taken.**
 
 Live acceptance remains in worker06's existing tracker: prior Camera source rows/required full-SDK failure are retained as historical evidence, not deleted or waived for this new assignment. New Root-only source row is `vr-hit-haptics-native-root`; producer/physical acceptance belongs to Parent. Previous26c936bc Camera source evidence is not rerun or promoted to current haptic source/build proof.
