@@ -80,7 +80,7 @@ import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-cap
 import { installRound5BootObserver, assessRound5Boot } from './round5-boot-observation.mjs';
 import { witnessedCameraContinue, witnessedBetweenResume, witnessedDisabledOptions } from './round5-checkpoint-witness.mjs';
 import { workoutAccountConfig } from './workout-account-fixture.mjs';
-import { featureProofConfig, installKneeFeatureInput } from './feature-proof-scenarios.mjs';
+import { featureProofConfig, installKneeFeatureInput, installModifierFeatureObservation, assessMirroredFeature, assessPlaybackFeature } from './feature-proof-scenarios.mjs';
 import { installFeatureProofMedia } from './feature-proof-media.mjs';
 import { installVrLegibilityObserver, loadPublicVrThresholds, captureVrLegibility } from './vr-legibility-observation.mjs';
 
@@ -2258,8 +2258,10 @@ async function round5FirstVertical(J) {
     const matrix = { url, build: await ev(() => window.__integration.build), date: todayDaily,
       actor: workoutAccount.kind, simulatedVR: true, physicalQuest: false,
       note: 'Actual installed pixels and native per-event results. No golden approval or natural-completion claim.',
-      rows: ['knees', 'mixed', 'all-modifiers', 'modifier-combo-1', 'modifier-combo-2', 'fixed-difficulties', 'auto-up', 'auto-down', 'use-theme-on', 'use-theme-off']
-        .map(key => ({ key, status: 'pending', reason: featureProof.scenarios.includes(key) ? 'not yet run' : 'not implemented; inventory/next slice', media: [] })) };
+      rows: ['knees', 'mixed', 'lane90', 'lane360', 'obstacles-off', 'no-bombs', 'one-handed-left', 'one-handed-right', 'seated',
+        'mirror', 'speed', 'mirror-speed', 'modifier-combo-1', 'modifier-combo-2', 'fixed-easy', 'fixed-normal', 'fixed-hard', 'fixed-expert', 'fixed-expert-plus',
+        'auto-up', 'auto-down', 'use-theme-on', 'use-theme-off']
+        .map(key => ({ key, status: 'pending', reason: featureProof.scenarios.includes(key) ? 'not yet run' : 'not exercised in this run; pending', media: [] })) };
     const save = () => writeFileSync(path.join(mediaDirectory, 'matrix.json'), JSON.stringify(matrix, null, 2));
     save();
     const read = () => ev(() => {
@@ -2289,6 +2291,111 @@ async function round5FirstVertical(J) {
     if (served?.status !== 200 || served.id !== `daily-${todayDaily}` || daily.id !== served.id || daily.source !== 'api-daily'
       || JSON.stringify(daily.maps) !== JSON.stringify(served.songs.map(m => [m.provider, m.mapId.toLowerCase()]))) throw new Error('Feature proof needs actual requested API daily, not fallback/review chart');
     matrix.daily = { ...daily, served }; save();
+    // These cases reuse the same paid fixture/context and real daily, but use an
+    // ordinary fixed Flow chart so adaptive changes cannot disguise a transform.
+    const modifierCases = ['mirror', 'speed', 'mirror-speed'];
+    const modifierControl = async (key) => {
+      for (let n = 0; n < 18; n++) {
+        const state = await ev(key => {
+          const rows = [...window.__integration.round5.kit.items].filter(p => !p.removing && p.key.startsWith('preview-mod-'));
+          const visible = rows.map((p, i) => ({ p, i })).filter(({ p }) => !p.hidden && !p.removing && p.show > .98 && p.want > .98);
+          const index = rows.findIndex(p => p.key === key);
+          return { ready: visible.some(({ p }) => p.key === key), index,
+            up: visible.length > 0 && index < visible[0].i, count: rows.length };
+        }, key);
+        if (state.ready) { await select(key); return; }
+        if (state.index < 0 || state.count !== 9) throw new Error(`Actual nine-row Preview modifier control missing: ${key}`);
+        await select(`preview-modifiers-${state.up ? 'up' : 'down'}`);
+      }
+      throw new Error(`Native Preview modifier paging did not reach ${key}`);
+    };
+    const configureModifierRun = async (mirror, speed) => {
+      await select('preview-mode-flow');
+      for (let n = 0; n < 6 && await ev(() => window.__integration.round5.difficulty !== 3); n++) await select('preview-difficulty');
+      if (!await ev(() => window.__integration.round5.difficulty === 3)) throw new Error('Native fixed level 3 (Hard) unavailable');
+      if (await ev(() => window.__integration.game.desiredGameSetup.kneeStrikesEnabled !== false)) await modifierControl('preview-mod-knees');
+      for (const [field, key] of [['oneHanded', 'onehanded'], ['seated', 'seated'], ['noBombs', 'nobombs']]) {
+        for (let n = 0; n < 3 && await ev(field => Boolean(window.__integration.game.getWorkoutModifiersSnapshot()[field]), field); n++) await modifierControl(`preview-mod-${key}`);
+      }
+      if (await ev(() => { const g = window.__integration.game; return g.getWorkoutModifiersSnapshot().noObstacles || g.desiredGameSetup.obstaclesEnabled === false; })) await modifierControl('preview-mod-obstacles');
+      if (await ev(mirror => window.__integration.game.getWorkoutModifiersSnapshot().mirror !== mirror, mirror)) await modifierControl('preview-mod-mirror');
+      for (let n = 0; n < 3 && await ev(speed => window.__integration.game.getWorkoutModifiersSnapshot().speed !== speed, speed); n++) await modifierControl('preview-mod-speed');
+      const configured = await ev(() => { const g = window.__integration.game; return { modifiers: g.getWorkoutModifiersSnapshot(), knees: g.desiredGameSetup.kneeStrikesEnabled,
+        obstacles: g.desiredGameSetup.obstaclesEnabled, fixed: window.__integration.round5.difficulty }; });
+      const m = configured.modifiers;
+      if (configured.fixed !== 3 || configured.knees !== false || configured.obstacles === false || m.oneHanded !== null || m.seated || m.noBombs || m.noObstacles || m.mirror !== mirror || m.speed !== speed || m.locked) throw new Error(`Native baseline modifier setup refused: ${JSON.stringify(configured)}`);
+      return configured;
+    };
+    const reopenModifierPreview = async (label) => {
+      await returnHome(label); await select('daily');
+      if (!await route('preview')) throw new Error('Native Daily Preview unavailable between modifier runs');
+    };
+    const modifierRun = async (row, label, mirror, speed) => {
+      const result = { label, mirror, speed, configured: await configureModifierRun(mirror, speed) };
+      row.runs ??= []; row.runs.push(result); save();
+      await ev(label => window.__featureProofMedia.still(label), `${label}-selected`);
+      const held = await select('preview-workout-cta');
+      result.activation = await ev(p => { const a = window.__round5RayObservation?.attempt; return { consumed: a?.id === p.id
+        && a.startedAt === p.attemptStartedAt && a.input === 'ray' && a.consumed === true, nativeConsumption: a?.nativeConsumption ?? null }; }, held);
+      await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+      const admitted = await until(page, () => Boolean(window.__integration.state.run) || window.__integration.round5.route !== 'preview', null, 5000);
+      const playing = admitted && await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing', null, 180000);
+      result.started = await read();
+      const actual = await ev(() => { const g = window.__integration.game, c = g.graph.content.getSnapshot(); return { fixed: g.athleteDifficulty,
+        siblings: c.siblingCharts, rate: g.graph.audio.getPlaybackRate(), snapshotMode: g.graph.gameplay.getSnapshot().selectedVariant?.mode }; });
+      result.native = actual;
+      const recipe = result.started.run?.recipe?.musicalVariants, ids = result.started.selectedVariant?.modifierIds ?? [];
+      if (!playing || !result.activation.consumed || result.started.run?.playlist !== served.id || result.started.run?.position !== 0
+        || result.started.session?.state !== 'playing' || result.started.clock?.playing !== true || result.started.clock.positionSeconds > 5
+        || recipe?.profile !== 'selected-v1' || recipe.mode !== 'flow' || recipe.lane !== 'off' || recipe.knees !== false
+        || actual.fixed?.mode !== 'fixed' || actual.fixed.level !== 'Hard' || actual.siblings?.activeDifficulty !== 'Hard'
+        || actual.siblings.charts.find(c => c.difficulty === 'Hard')?.packageId !== result.started.packageId || actual.snapshotMode !== 'flow'
+        || actual.rate !== speed || ids.includes('mirror') !== mirror || ids.includes('speed_fast') !== (speed === 1.25)
+        || ids.includes('speed_slow') !== (speed === .75) || ids.includes('knee_drop_upper_body_v1')) throw new Error(`Actual fixed Flow modifier run refused/mismatched: ${JSON.stringify(result)}`);
+      result.audioAdvanced = await until(page, start => { const c = window.__integration.game.graph.audio.getClockSnapshot(); return c.playing && c.positionSeconds > start + .25; }, result.started.clock.positionSeconds, 15000);
+      if (!result.audioAdvanced) throw new Error('Native modifier audio did not actually advance after natural start');
+      await page.evaluate(installModifierFeatureObservation);
+      try {
+        const start = await ev(() => performance.now());
+        const observed = await until(page, start => {
+          const o = window.__modifierFeatureObservation;
+          return o.errors.length > 0 || (performance.now() - start >= 8000 && o.rendered.length >= 3);
+        }, start, 45000);
+        result.observation = await ev(() => window.__modifierFeatureObservation.stop());
+        result.clockCheck = assessPlaybackFeature(result.observation, speed);
+        result.presentation = await ev(() => window.__integration.game.graph.renderer.lastModel?.presentation ?? null);
+        if (!observed || result.observation.errors.length || !result.clockCheck.pass || result.presentation !== 'flow') throw new Error(`Actual rendered notes/audio clock proof incomplete: ${JSON.stringify({ clock: result.clockCheck, presentation: result.presentation })}`);
+        await ev(label => window.__featureProofMedia.still(label), `${label}-actual-flow`);
+      } finally {
+        result.observation ??= await ev(() => window.__modifierFeatureObservation?.stop() ?? null);
+        result.after = await read(); save();
+      }
+      return result;
+    };
+    let baseline = null;
+    const runModifierFeature = async (scenario, row) => {
+      if (!baseline) {
+        baseline = await modifierRun(row, 'baseline-flow-fixed-hard', false, 1);
+        matrix.baseline = baseline; save();
+        await reopenModifierPreview('baseline-flow-fixed-hard');
+      }
+      row.baseline = 'matrix.baseline';
+      const requests = scenario === 'speed' ? [[false, .75], [false, 1.25]] : [[true, scenario === 'mirror-speed' ? 1.25 : 1]];
+      row.clockChecks = [baseline.clockCheck];
+      for (let n = 0; n < requests.length; n++) {
+        const [mirror, speed] = requests[n];
+        const result = await modifierRun(row, `${scenario}-${speed}x`, mirror, speed);
+        row.clockChecks.push(result.clockCheck);
+        if (mirror) {
+          result.mirrorCheck = assessMirroredFeature(baseline.observation, result.observation);
+          if (!result.mirrorCheck.pass) throw new Error(`Same-chart actual mirror/render proof incomplete: ${JSON.stringify(result.mirrorCheck)}`);
+        } else if (result.observation.configuration.packageId !== baseline.observation.configuration.packageId
+          || result.observation.configuration.baseChartId !== baseline.observation.configuration.baseChartId
+          || JSON.stringify(result.observation.notes.map(({ eventId, ...e }) => e)) !== JSON.stringify(baseline.observation.notes.map(({ eventId, ...e }) => e))) throw new Error('Speed changed the actual fixed chart instead of only the audio progression');
+        if (n < requests.length - 1) await reopenModifierPreview(`${scenario}-${speed}x`);
+      }
+      row.coverage = { fullDaily: false, note: 'Natural-start first-song fixed Hard observations, not full daily completion. Native audio rate and wall/clock progression; actual submitted Flow targets, no seeks.' };
+    };
     for (const scenario of featureProof.scenarios) {
       const row = matrix.rows.find(r => r.key === scenario); let mediaStarted = false;
       try {
@@ -2297,6 +2404,8 @@ async function round5FirstVertical(J) {
         await page.evaluate(installFeatureProofMedia, { fps: 15, maxDurationMs: featureProof.timeoutMs + 120000, maxStills: 32, videoBitsPerSecond: 1000000 });
         if (!await until(page, () => { try { window.__featureProofMedia.still('first-actual-frame'); return true; } catch { return false; } }, null, 10000)) throw new Error('No genuine XR frame available for feature video');
         await ev(label => window.__featureProofMedia.still(label), `${scenario}-preview`);
+        if (modifierCases.includes(scenario)) await runModifierFeature(scenario, row);
+        else {
         await select(`preview-mode-${scenario === 'mixed' ? 'mixed' : round5PlayMode}`);
         if (scenario === 'knees') {
           if (!await ev(() => window.__integration.game.desiredGameSetup.kneeStrikesEnabled)) {
@@ -2352,6 +2461,7 @@ async function round5FirstVertical(J) {
           }, null, featureProof.timeoutMs);
           row.observedModes = await ev(() => window.__mixedFeatureModes ?? []); row.after = await read();
           if (!mixed) throw new Error('Mixed did not genuinely present both Flow and Boxing; no invented transition acceptance');
+        }
         }
         row.status = 'pass'; delete row.reason;
       } catch (error) { row.status = 'fail'; row.reason = String(error); row.failure = await read().catch(() => null); }

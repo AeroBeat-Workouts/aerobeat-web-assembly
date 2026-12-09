@@ -841,11 +841,56 @@ test('feature refusal returns through the real Preview Back key; active runs sti
   }
 });
 
+test('modifier proof configures genuine nine-row Preview controls with five native downs and otherwise baseline Flow', async () => {
+  for (const dirty of [false, true]) {
+    const keys = ['lane90', 'lane360', 'obstacles', 'nobombs', 'onehanded', 'seated', 'knees', 'mirror', 'speed'];
+    const modifiers = { oneHanded: dirty ? 'left' : null, seated: dirty, noBombs: dirty, noObstacles: dirty, mirror: false, speed: 1, locked: false };
+    const setup = { kneeStrikesEnabled: true, obstaclesEnabled: !dirty }, calls = [];
+    let offset = 0, mode = null;
+    const round5 = { difficulty: 'auto', kit: { items: [] } };
+    const paint = () => { round5.kit.items = keys.map((k, i) => ({ key: `preview-mod-${k}`, hidden: i < offset || i >= offset + 4, show: 1, want: 1, removing: false })); };
+    paint();
+    const window = { __integration: { round5, game: { desiredGameSetup: setup, getWorkoutModifiersSnapshot: () => ({ ...modifiers }) } } };
+    const ev = async (fn, arg) => fn(arg);
+    const select = async key => {
+      calls.push(key);
+      if (key === 'preview-mode-flow') mode = 'flow';
+      else if (key === 'preview-difficulty') round5.difficulty = round5.difficulty === 'auto' ? 1 : round5.difficulty === 5 ? 'auto' : round5.difficulty + 1;
+      else if (key === 'preview-modifiers-down') { assert.ok(offset < 5); offset++; paint(); }
+      else if (key === 'preview-modifiers-up') { assert.ok(offset > 0); offset--; paint(); }
+      else {
+        assert.ok(round5.kit.items.some(p => p.key === key && !p.hidden), `${key} must be natively visible before selection`);
+        if (key === 'preview-mod-knees') setup.kneeStrikesEnabled = !setup.kneeStrikesEnabled;
+        else if (key === 'preview-mod-onehanded') modifiers.oneHanded = modifiers.oneHanded === 'left' ? 'right' : modifiers.oneHanded === 'right' ? null : 'left';
+        else if (key === 'preview-mod-speed') modifiers.speed = modifiers.speed === 1.25 ? .75 : modifiers.speed === .75 ? 1 : 1.25;
+        else if (key === 'preview-mod-obstacles') { modifiers.noObstacles = !modifiers.noObstacles; setup.obstaclesEnabled = !modifiers.noObstacles; }
+        else { const field = { 'preview-mod-seated': 'seated', 'preview-mod-nobombs': 'noBombs', 'preview-mod-mirror': 'mirror' }[key]; assert.ok(field); modifiers[field] = !modifiers[field]; }
+      }
+    };
+    const code = source.slice(source.indexOf('    const modifierControl ='), source.indexOf('    const reopenModifierPreview ='));
+    const configure = vm.runInNewContext(`(()=>{${code}; return configureModifierRun;})()`, { window, ev, select });
+    const configured = await configure(true, 1.25);
+    assert.equal(mode, 'flow'); assert.equal(configured.fixed, 3); assert.equal(configured.knees, false);
+    assert.equal(configured.modifiers.mirror, true); assert.equal(configured.modifiers.speed, 1.25);
+    assert.equal(configured.modifiers.oneHanded, null); assert.equal(configured.modifiers.seated, false);
+    assert.equal(configured.modifiers.noBombs, false); assert.equal(configured.modifiers.noObstacles, false);
+    if (!dirty) assert.equal(calls.filter(k => k === 'preview-modifiers-down').length, 5);
+    await configure(false, .75); assert.equal(modifiers.speed, .75); assert.equal(modifiers.mirror, false);
+  }
+  const feature = source.slice(source.indexOf('  const runFeatureProof ='), source.indexOf('  const runNaturalDaily'));
+  for (const key of ['mirror', 'speed', 'mirror-speed', 'lane90', 'lane360', 'one-handed-left', 'one-handed-right', 'fixed-easy', 'fixed-normal', 'fixed-hard', 'fixed-expert', 'fixed-expert-plus', 'auto-up', 'auto-down', 'use-theme-on', 'use-theme-off']) assert.ok(feature.includes(`'${key}'`));
+  assert.ok(!feature.includes("'all-modifiers'")); assert.ok(!feature.includes("'fixed-difficulties'"));
+  for (const disallowed of ['.seek(', '.setPlaybackRate(', '.selectVariant(', '.setWorkoutModifiers(', '.setAthleteDifficulty(']) assert.ok(!feature.includes(disallowed));
+  assert.match(feature, /assessPlaybackFeature\(result.observation, speed\)/);
+  assert.match(feature, /assessMirroredFeature\(baseline.observation, result.observation\)/);
+});
+
 test('feature proof stays opt-in and rejects unsupported/incompatible scenarios before browser work', () => {
   assert.equal(featureProofConfig(() => undefined, {}), null);
   const base = { account: { kind: 'admin-on' }, mode: 'vr', daily: '2026-12-09', width: false, returning: false };
   const flags = value => key => key === 'feature-proof' ? value : undefined;
   assert.deepEqual(featureProofConfig(flags(true), base), { scenarios: ['knees', 'mixed'], timeoutMs: 600000 });
+  assert.deepEqual(featureProofConfig(flags('mirror,speed,mirror-speed'), base), { scenarios: ['mirror', 'speed', 'mirror-speed'], timeoutMs: 600000 });
   for (const value of ['fake', 'knees,knees', '']) assert.throws(() => featureProofConfig(flags(value), base));
   for (const bad of [{ account: { kind: 'guest' } }, { mode: 'flat' }, { daily: null }, { width: true }, { returning: true }]) assert.throws(() => featureProofConfig(flags('knees'), { ...base, ...bad }));
   for (const value of [0, 900001, NaN]) assert.throws(() => featureProofConfig(key => key === 'feature-proof' ? 'knees' : value, base));
@@ -904,4 +949,196 @@ test('feature scenario preserves refusal media, checks same-song actual Mixed mo
   assert.match(code, /await button\('b-button'\)/);
   assert.match(code, /await select\('pause-exit'\)/);
   assert.doesNotMatch(code, /endWorkout\(|startRun\(|setGameSetup|setWorkoutModifiers|\.seek\(/);
+});
+
+import { installModifierFeatureObservation, assessMirroredFeature, assessPlaybackFeature } from '../scripts/feature-proof-scenarios.mjs';
+
+// Source-only VM fixtures: these do not establish actual-product acceptance.
+function modifierObserverFixture(count = 4) {
+  let tick, wall = 0, cleared = 0;
+  const events = Array.from({ length: count }, (_, i) => ({ eventId: `native-${i}`, centerTimestampMs: 1000 + i * 1000,
+    authoredBeat: { type: 'note', hand: i % 2 ? 'right' : 'left', placement: i % 12, direction: i % 2 ? 2 : 'up-left', angleOffset: .2 } }));
+  const content = { packageId: 'native-package', lineage: { sourceVersionHash: 'native-source' } };
+  const native = { session: { state: 'playing', calibrationId: 'native-calibration' }, safety: { ready: true, freshCalibrationRequired: false } };
+  const clock = { positionSeconds: 10, playing: true };
+  const game = { activeGameplayConfiguration: { selectedVariant: { mode: 'flow', chartId: 'native-chart', variantId: 'native-variant', modifierIds: [] }, resolvedEvents: events },
+    xrPresentation: { calibration: { cellMetres: .4 }, playCalibrationId: 'native-calibration', lostSinceMs: null },
+    getWorkoutModifiersSnapshot: () => ({ playbackRate: 1.2 }), graph: {
+      content: { getSnapshot: () => content }, gameplay: { getSnapshot: () => native },
+      audio: { getClockSnapshot: () => clock, getPlaybackRate: () => 1.2 }, renderer: { lastModel: { presentation: 'flow', objects: events.map((e, i) => ({
+        kind: 'icon', targetId: e.eventId, role: e.authoredBeat.hand, position: { x: i - 1.5, y: 2 }, rotationZRad: .3, assetId: 'actual-icon' })) } },
+    } };
+  const window = { __integration: { game } };
+  vm.runInNewContext(`(${installModifierFeatureObservation.toString()})()`, { window, performance: { now: () => wall },
+    setInterval(fn, ms) { assert.equal(ms, 50); tick = fn; return 23; }, clearInterval(id) { assert.equal(id, 23); cleared++; } });
+  return { game, events, content, native, clock, live: window.__modifierFeatureObservation, step(ms) { wall = ms; clock.positionSeconds = 10 + ms / 1000 * 1.2; tick(); },
+    stop: () => window.__modifierFeatureObservation.stop(), cleared: () => cleared };
+}
+
+test('serialized modifier observer reads actual native icons once, fresh snapshots, bounded samples and idempotent stop', () => {
+  const h = modifierObserverFixture(520);
+  h.events.push({ eventId: 'not-a-note', authoredBeat: { type: 'bomb', hand: 'left' } });
+  const before = JSON.stringify(h.game.activeGameplayConfiguration);
+  h.step(0); h.step(50); h.step(250);
+  h.game.xrPresentation = { ...h.game.xrPresentation, playCalibrationId: 'replacement' };
+  h.step(500);
+  h.game.xrPresentation = { ...h.game.xrPresentation, playCalibrationId: 'native-calibration' };
+  for (let ms = 750; ms <= 55000; ms += 250) h.step(ms);
+  const result = h.stop();
+  assert.equal(result.notes.length, 520); assert.equal(result.rendered.length, 512); assert.equal(result.samples.length, 200);
+  assert.equal(result.rendered[0].x, -1.5); assert.equal(result.rendered[0].rotationZRad, .3);
+  assert.equal(result.rendered[0].assetId, 'actual-icon'); assert.equal(result.modifiers.playbackRate, 1.2);
+  assert.match(result.errors[0], /calibration/);
+  assert.equal(result.calibration.playCalibrationId, 'native-calibration');
+  assert.equal(JSON.stringify(h.game.activeGameplayConfiguration), before, 'no product writes');
+  assert.equal(h.stop(), result); assert.equal(h.cleared(), 1);
+  h.step(60000); assert.equal(result.samples.length, 200);
+  assert.doesNotMatch(installModifierFeatureObservation.toString(), /\.seek\(|\.advance\(|setPlaybackRate\(|setWorkoutModifiers\(|requestStart\(|setCalibration/);
+});
+
+test('modifier observer records missing config/render boundaries and rejects a changed fixed chart', () => {
+  for (const kind of ['config', 'renderer', 'chart', 'notes']) {
+    const h = modifierObserverFixture(); h.step(0);
+    if (kind === 'config') h.game.activeGameplayConfiguration = null;
+    if (kind === 'renderer') h.game.graph.renderer.lastModel = null;
+    if (kind === 'chart') h.game.activeGameplayConfiguration.selectedVariant.chartId = 'changed';
+    if (kind === 'notes') h.events[0].authoredBeat.placement = 9;
+    h.step(250);
+    assert.ok(h.stop().errors.length > 0, kind);
+  }
+});
+
+function mirroredFixture() {
+  const h = modifierObserverFixture(); h.step(0); h.step(4000);
+  const baseline = JSON.parse(JSON.stringify(h.stop())), mirrored = structuredClone(baseline);
+  mirrored.configuration.variantId = 'actual-mirror-variant';
+  for (let i = 0; i < mirrored.notes.length; i++) {
+    const n = mirrored.notes[i], r = mirrored.rendered[i];
+    n.eventId = `mirror-${i}`; n.hand = n.hand === 'left' ? 'right' : 'left';
+    n.placement = Math.floor(n.placement / 4) * 4 + 3 - n.placement % 4;
+    n.direction = typeof n.direction === 'number' ? [0,1,3,2,5,4,7,6,8][n.direction] : n.direction.replace(/left|right/gu, s => s === 'left' ? 'right' : 'left');
+    n.angleOffset = -n.angleOffset;
+    r.eventId = n.eventId; r.role = n.hand; r.x = -r.x; r.rotationZRad = -r.rotationZRad + 2 * Math.PI;
+  }
+  return { baseline, mirrored };
+}
+
+test('mirror assessment pairs actual renders by chart index across different event/variant IDs and reflects numeric/string directions', () => {
+  const { baseline, mirrored } = mirroredFixture();
+  mirrored.rendered.reverse();
+  const before = JSON.stringify({ baseline, mirrored });
+  const result = assessMirroredFeature(baseline, mirrored);
+  assert.equal(result.pass, true, result.errors.join('; ')); assert.equal(result.comparedNotes, 4); assert.equal(result.comparedRendered, 4);
+  assert.equal(result.changes.directions, 4); assert.equal(result.changes.x, 4); assert.equal(result.changes.hands, 4);
+  assert.equal(JSON.stringify({ baseline, mirrored }), before, 'pure comparator');
+});
+
+test('mirror assessment refuses unchanged pictures, identity drift, geometry/direction errors and insufficient native renders', () => {
+  for (const defect of ['unchanged', 'package', 'source', 'chart', 'time', 'count', 'hand', 'placement', 'direction', 'angle', 'role', 'x', 'rotation', 'missing', 'errors']) {
+    const pair = mirroredFixture(); const { baseline } = pair; let { mirrored } = pair;
+    if (defect === 'unchanged') mirrored = structuredClone(baseline);
+    if (defect === 'package') mirrored.configuration.packageId = 'other';
+    if (defect === 'source') mirrored.configuration.sourceHash = 'other';
+    if (defect === 'chart') mirrored.configuration.baseChartId = 'other';
+    if (defect === 'time') mirrored.notes[0].centerTimestampMs++;
+    if (defect === 'count') mirrored.notes.pop();
+    if (defect === 'hand') mirrored.notes[0].hand = baseline.notes[0].hand;
+    if (defect === 'placement') mirrored.notes[0].placement++;
+    if (defect === 'direction') mirrored.notes[0].direction = baseline.notes[0].direction;
+    if (defect === 'angle') mirrored.notes[0].angleOffset = .2;
+    if (defect === 'role') mirrored.rendered[0].role = baseline.rendered[0].role;
+    if (defect === 'x') mirrored.rendered[0].x += .02;
+    if (defect === 'rotation') mirrored.rendered[0].rotationZRad += .02;
+    if (defect === 'missing') mirrored.rendered.length = 2;
+    if (defect === 'errors') mirrored.errors.push('native boundary failed');
+    assert.equal(assessMirroredFeature(baseline, mirrored).pass, false, defect);
+  }
+  assert.equal(assessMirroredFeature(null, null).pass, false);
+});
+
+test('playback assessment requires real rate every sample, playing, fixed identity and monotonic four-second progression', () => {
+  const h = modifierObserverFixture();
+  for (let ms = 0; ms <= 8000; ms += 250) h.step(ms);
+  const summary = JSON.parse(JSON.stringify(h.stop()));
+  const result = assessPlaybackFeature(summary, 1.2);
+  assert.equal(result.pass, true, result.errors.join('; ')); assert.ok(Math.abs(result.ratio - 1.2) < 1e-9);
+  for (const defect of ['rate', 'playing', 'package', 'chart', 'wall', 'song', 'short', 'ratio', 'errors']) {
+    const bad = structuredClone(summary);
+    if (defect === 'rate') bad.samples[1].rate = 1;
+    if (defect === 'playing') bad.samples[1].playing = false;
+    if (defect === 'package') bad.samples[1].packageId = 'other';
+    if (defect === 'chart') bad.samples[1].chartId = 'other';
+    if (defect === 'wall') bad.samples[1].wallMs = 0;
+    if (defect === 'song') bad.samples[1].songSeconds = 0;
+    if (defect === 'short') bad.samples.length = 5;
+    if (defect === 'ratio') for (const s of bad.samples) s.songSeconds = 10 + s.wallMs / 1000;
+    if (defect === 'errors') bad.errors.push('native failure');
+    assert.equal(assessPlaybackFeature(bad, 1.2).pass, false, defect);
+  }
+  assert.equal(assessPlaybackFeature(null, 1.2).pass, false);
+});
+
+test('modifier live arrays support polling without stop and stable identity uses actual sibling difficulty/package hash', () => {
+  for (const unexpectedGetter of [false, true]) {
+    const h = modifierObserverFixture();
+    const siblings = { songId: 'actual-song', activeDifficulty: 'Hard', charts: [{ difficulty: 'Hard', packageId: 'native-package', packageHash: { value: 'actual-package-hash' }, variants: [] }] };
+    h.content.siblingCharts = siblings;
+    if (unexpectedGetter) h.game.graph.content.getDifficultySiblingSet = () => assert.fail('only native snapshot contract may be read');
+    h.content.packageHash = { algorithm: 'sha256', value: 'actual-package-hash' };
+    h.step(0); h.step(8000);
+    assert.equal(h.cleared(), 0);
+    assert.equal(h.live.rendered.length, 4); assert.equal(h.live.samples.length, 2); assert.equal(h.live.errors.length, 0);
+    const result = h.stop();
+    assert.equal(h.live.rendered, result.rendered); assert.equal(h.live.samples, result.samples); assert.equal(h.live.errors, result.errors);
+    assert.equal(result.configuration.chartId, 'native-chart');
+    assert.equal(result.configuration.baseChartId, 'native-chart');
+    assert.equal(result.configuration.nativeChartId, 'native-chart');
+    assert.equal(result.configuration.activeDifficulty, 'Hard');
+    assert.equal(result.configuration.packageHash.value, 'actual-package-hash');
+    assert.equal(result.samples[0].chartId, result.configuration.chartId);
+    assert.equal(assessPlaybackFeature(result, 1.2).pass, true);
+  }
+  const { baseline, mirrored } = mirroredFixture();
+  baseline.configuration.packageHash = { value: 'first' }; mirrored.configuration.packageHash = { value: 'second' };
+  assert.equal(assessMirroredFeature(baseline, mirrored).pass, false);
+});
+
+test('runtime-composite identity resolves the actual base variant without parsing generated chart IDs', () => {
+  for (const missingBase of [false, true]) {
+    const h = modifierObserverFixture();
+    const variant = h.game.activeGameplayConfiguration.selectedVariant;
+    variant.chartId = 'arbitrary-actual-composite-chart';
+    variant.provenance = { kind: 'runtime_composite', baseVariantId: 'authored-base' };
+    h.content.variants = missingBase ? [] : [{ variantId: 'authored-base', chartId: 'native-authored-chart' }];
+    h.step(0); h.step(8000);
+    assert.equal(h.live.rendered.length, 4); assert.equal(h.live.samples.length, 2);
+    const result = h.stop();
+    assert.equal(result.configuration.chartId, 'arbitrary-actual-composite-chart');
+    assert.equal(result.samples[0].chartId, 'arbitrary-actual-composite-chart');
+    assert.equal(result.configuration.baseChartId, missingBase ? null : 'native-authored-chart');
+    assert.equal(result.errors.length > 0, missingBase);
+  }
+  const { baseline, mirrored } = mirroredFixture();
+  mirrored.configuration.chartId = 'actual-mirror-chart';
+  assert.equal(assessMirroredFeature(baseline, mirrored).pass, true, 'actual chart IDs may differ while native base identity matches');
+  delete mirrored.configuration.baseChartId;
+  assert.equal(assessMirroredFeature(baseline, mirrored).pass, false, 'missing native base never accepted');
+});
+
+test('malformed actual renderer fields and wrong presentation cannot pass speed-only observations', () => {
+  for (const defect of ['presentation', 'x', 'y', 'rotation', 'asset', 'role']) {
+    const h = modifierObserverFixture();
+    const model = h.game.graph.renderer.lastModel, icon = model.objects[0];
+    if (defect === 'presentation') model.presentation = 'boxing';
+    if (defect === 'x') icon.position.x = NaN;
+    if (defect === 'y') icon.position.y = Infinity;
+    if (defect === 'rotation') delete icon.rotationZRad;
+    if (defect === 'asset') icon.assetId = null;
+    if (defect === 'role') icon.role = 'neutral';
+    h.step(0); h.step(8000);
+    const result = h.stop();
+    assert.ok(result.errors.length, defect);
+    assert.equal(result.rendered.some(r => r.eventId === icon.targetId), false, defect);
+    assert.equal(assessPlaybackFeature(result, 1.2).pass, false, defect);
+  }
 });

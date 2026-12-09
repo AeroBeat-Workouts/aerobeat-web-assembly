@@ -1,9 +1,12 @@
 // Opt-in real-product scenario inputs. No browser/fixture creation on import.
+// --feature-proof defaults to knees,mixed; =mirror,speed,mirror-speed explicitly
+// exercises native Preview controls on the same fixed Hard Flow daily chart.
+// Speed includes natural-start 0.75/1/1.25x clock observations; all other rows stay pending.
 export function featureProofConfig(readFlag, { account, mode, daily, width, returning }) {
   const value = readFlag('feature-proof');
   if (value === undefined) return null;
   const scenarios = value === true ? ['knees', 'mixed'] : String(value).split(',');
-  if (!scenarios.length || new Set(scenarios).size !== scenarios.length || scenarios.some(s => !['knees', 'mixed'].includes(s))) throw new Error('--feature-proof[=knees,mixed] supports knees and mixed; other rows remain pending inventory');
+  if (!scenarios.length || new Set(scenarios).size !== scenarios.length || scenarios.some(s => !['knees', 'mixed', 'mirror', 'speed', 'mirror-speed'].includes(s))) throw new Error('--feature-proof supports knees,mixed,mirror,speed,mirror-speed; other rows remain pending inventory');
   if (account?.kind !== 'admin-on' || mode !== 'vr' || !daily || width || returning) throw new Error('--feature-proof requires cleared admin-on VR today-daily, separate from width/returning');
   const timeoutMs = Number(readFlag('feature-proof-timeout-ms') ?? 600000);
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 10000 || timeoutMs > 900000) throw new Error('Invalid feature-proof timeout (10000..900000ms)');
@@ -89,4 +92,142 @@ export function installKneeFeatureInput() {
   const timer = setInterval(tick, 20);
   state.stop = () => { stopped = true; clearInterval(timer); return { rows: state.rows, attempts: state.attempts, transitions, errors, complete: state.complete }; };
   window.__kneeFeatureInput = state;
+}
+
+// Serialized passive native observation; caller waits for playing + advancing audio.
+export function installModifierFeatureObservation() {
+  const g = window.__integration.game;
+  const summary = { notes: [], rendered: [], samples: [], configuration: null, modifiers: null, calibration: null, errors: [] };
+  const copy = v => v == null ? null : JSON.parse(JSON.stringify(v));
+  const error = m => { if (!summary.errors.includes(m) && summary.errors.length < 20) summary.errors.push(m); };
+  const seen = new Set();
+  let stopped = false, lastSampleMs = -Infinity, fixed = null;
+  const tick = () => {
+    if (stopped) return;
+    try {
+      const c = g.activeGameplayConfiguration;
+      if (!c?.selectedVariant || !Array.isArray(c.resolvedEvents)) { error('Native gameplay configuration missing'); return; }
+      const v = c.selectedVariant, content = g.graph.content.getSnapshot();
+      const native = g.graph.gameplay.getSnapshot(), session = native.session, p = g.xrPresentation;
+      const clock = g.graph.audio.getClockSnapshot(), rate = g.graph.audio.getPlaybackRate();
+      summary.modifiers = copy(g.getWorkoutModifiersSnapshot());
+      summary.calibration = copy({ playCalibrationId: p?.playCalibrationId ?? null, sessionCalibrationId: session?.calibrationId ?? null,
+        safety: native.safety ?? null, calibration: p?.calibration ?? null, lostSinceMs: p?.lostSinceMs ?? null });
+      if (session?.state === 'playing' && (!p?.calibration || !p.playCalibrationId || p.playCalibrationId !== session.calibrationId
+        || native.safety?.ready !== true || native.safety?.freshCalibrationRequired !== false || p.lostSinceMs !== null)) error('Invalid native play calibration while playing');
+      if (v.mode !== 'flow') { error('Observation requires ordinary Flow notes'); return; }
+      // The native runtime publishes its held difficulty identity in this snapshot.
+      const siblings = content.siblingCharts;
+      const activeDifficulty = siblings?.activeDifficulty ?? null;
+      const chartId = v.chartId;
+      const composite = v.provenance?.kind === 'runtime_composite';
+      const baseChartId = composite
+        ? content.variants?.find(base => base.variantId === v.provenance.baseVariantId)?.chartId ?? null : chartId;
+      if (!baseChartId) error('Native runtime composite base chart identity missing');
+      const configuration = { packageId: content.packageId, chartId, baseChartId, nativeChartId: v.chartId, activeDifficulty,
+        packageHash: copy(content.packageHash), sourceHash: content.lineage?.sourceVersionHash ?? content.packageHash?.value ?? null,
+        variantId: v.variantId, modifierIds: v.modifierIds, mode: v.mode, rulesetId: v.rulesetId, recipeId: v.recipeId };
+      if (!configuration.packageId || !configuration.chartId || !configuration.sourceHash) error('Native package/chart/source identity missing');
+      const notes = c.resolvedEvents.filter(e => e.authoredBeat?.type === 'note').map(e => {
+        const b = e.authoredBeat;
+        return { eventId: e.eventId, centerTimestampMs: e.centerTimestampMs, hand: b.hand, placement: b.placement,
+          direction: b.direction, ...(b.angleOffset === undefined ? {} : { angleOffset: b.angleOffset }) };
+      });
+      const identity = JSON.stringify({ configuration, notes });
+      if (fixed === null) { fixed = identity; summary.configuration = copy(configuration); summary.notes = copy(notes); }
+      else if (fixed !== identity) error('Fixed chart/configuration changed during observation');
+      const model = g.graph.renderer.lastModel;
+      if (!Array.isArray(model?.objects)) error('Native submitted renderer boundary missing');
+      else if (model.presentation !== 'flow') error('Native submitted renderer presentation is not Flow');
+      else for (const o of model.objects) {
+        if (o.kind !== 'icon' || !summary.notes.some(n => n.eventId === o.targetId) || seen.has(o.targetId)) continue;
+        if (!Number.isFinite(o.position?.x) || !Number.isFinite(o.position?.y) || !Number.isFinite(o.rotationZRad)
+          || typeof o.assetId !== 'string' || !o.assetId || !['left', 'right'].includes(o.role)) {
+          error('Native submitted note icon fields invalid'); continue;
+        }
+        if (summary.rendered.length >= 512) break;
+        seen.add(o.targetId);
+        summary.rendered.push(copy({ eventId: o.targetId, role: o.role, x: o.position?.x, y: o.position?.y,
+          rotationZRad: o.rotationZRad, assetId: o.assetId, songMs: clock.positionSeconds * 1000 }));
+      }
+      const wallMs = performance.now();
+      if (wallMs - lastSampleMs >= 250 && summary.samples.length < 200) {
+        lastSampleMs = wallMs;
+        summary.samples.push({ wallMs, songSeconds: clock.positionSeconds, playing: session?.state === 'playing' && clock.playing === true,
+          rate, packageId: content.packageId, chartId });
+      }
+    } catch (e) { error(String(e)); }
+  };
+  const timer = setInterval(tick, 50);
+  window.__modifierFeatureObservation = { rendered: summary.rendered, samples: summary.samples, errors: summary.errors, stop() {
+    if (!stopped) { stopped = true; clearInterval(timer); }
+    return summary;
+  } };
+}
+
+export function assessMirroredFeature(baseline, mirrored) {
+  const errors = [], changes = { hands: 0, placements: 0, directions: 0, angles: 0, x: 0, roles: 0 };
+  let comparedNotes = 0, comparedRendered = 0, directional = 0;
+  const fail = m => errors.push(m), finite = Number.isFinite;
+  const reflect = d => typeof d === 'number' ? [0, 1, 3, 2, 5, 4, 7, 6, 8][d]
+    : typeof d === 'string' ? d.replace(/left|right/gu, s => s === 'left' ? 'right' : 'left') : d;
+  const opposite = h => h === 'left' ? 'right' : h === 'right' ? 'left' : null;
+  const a = baseline?.configuration, b = mirrored?.configuration;
+  for (const k of ['packageId', 'sourceHash', 'baseChartId']) if (!a?.[k] || a[k] !== b?.[k]) fail(`Actual ${k} differs or is missing`);
+  if ((a?.packageHash || b?.packageHash) && JSON.stringify(a?.packageHash) !== JSON.stringify(b?.packageHash)) fail('Actual packageHash differs');
+  for (const [label, s] of [['baseline', baseline], ['mirrored', mirrored]]) {
+    if (!Array.isArray(s?.errors) || s.errors.length) fail(`${label} observation errors or missing observation`);
+    if (!Array.isArray(s?.notes) || !s.notes.length || !Array.isArray(s?.rendered)) fail(`${label} note/render boundary insufficient`);
+  }
+  const left = baseline?.notes ?? [], right = mirrored?.notes ?? [];
+  if (left.length !== right.length) fail('Note count differs');
+  for (let i = 0; i < Math.min(left.length, right.length); i++) {
+    const n = left[i], m = right[i]; comparedNotes++;
+    if (!finite(n.centerTimestampMs) || n.centerTimestampMs !== m.centerTimestampMs
+      || (i && n.centerTimestampMs < left[i - 1].centerTimestampMs)) fail(`Note ${i} center time/order differs`);
+    if (!opposite(n.hand) || m.hand !== opposite(n.hand)) fail(`Note ${i} hand not swapped`); else changes.hands++;
+    if (!Number.isInteger(n.placement) || !Number.isInteger(m.placement)
+      || m.placement !== Math.floor(n.placement / 4) * 4 + 3 - n.placement % 4) fail(`Note ${i} placement not reflected`);
+    else if (n.placement !== m.placement) changes.placements++;
+    if (reflect(n.direction) !== m.direction) fail(`Note ${i} direction not reflected`);
+    if (reflect(n.direction) !== n.direction) { directional++; if (m.direction !== n.direction) changes.directions++; }
+    if (n.angleOffset !== undefined || m.angleOffset !== undefined) {
+      if (!finite(n.angleOffset) || !finite(m.angleOffset) || Math.abs(n.angleOffset + m.angleOffset) > 1e-9) fail(`Note ${i} angle not reflected`);
+      else if (n.angleOffset !== m.angleOffset) changes.angles++;
+    }
+    const r = baseline?.rendered?.find(r => r.eventId === n.eventId), t = mirrored?.rendered?.find(r => r.eventId === m.eventId);
+    if (!r || !t) continue;
+    comparedRendered++;
+    if (!opposite(r.role) || t.role !== opposite(r.role) || r.role !== n.hand || t.role !== m.hand) fail(`Rendered ${i} role not swapped`); else changes.roles++;
+    if (!finite(r.x) || !finite(t.x) || Math.abs(r.x + t.x) > .01) fail(`Rendered ${i} X not reflected`);
+    else if (Math.abs(r.x - t.x) > .01) changes.x++;
+    if (!finite(r.rotationZRad) || !finite(t.rotationZRad)
+      || Math.abs(Math.atan2(Math.sin(r.rotationZRad + t.rotationZRad), Math.cos(r.rotationZRad + t.rotationZRad))) > .01) fail(`Rendered ${i} rotation not reflected`);
+    if (!r.assetId || !t.assetId || !finite(r.y) || !finite(t.y)) fail(`Rendered ${i} native icon fields missing`);
+  }
+  if (comparedNotes < 3 || comparedRendered < 3) fail('Insufficient note/render boundary: require at least three matched pairs');
+  if (!changes.hands || !changes.x || !changes.roles) fail('No actual X/hand/role changes');
+  if (!directional || !changes.directions) fail('No genuine horizontal/diagonal directional chart difference');
+  return { pass: errors.length === 0, errors, comparedNotes, comparedRendered, changes };
+}
+
+export function assessPlaybackFeature(summary, expectedRate) {
+  const errors = [], samples = summary?.samples ?? [], config = summary?.configuration;
+  if (!Number.isFinite(expectedRate) || expectedRate <= 0) errors.push('Invalid expected rate');
+  if (!Array.isArray(summary?.errors) || summary.errors.length) errors.push('Observation errors or missing observation');
+  if (!config?.packageId || !config?.chartId || samples.length < 2) errors.push('Insufficient package/chart/clock boundary');
+  for (let i = 0; i < samples.length; i++) {
+    const s = samples[i], previous = samples[i - 1];
+    if (s.rate !== expectedRate) errors.push(`Sample ${i} actual audio rate differs`);
+    if (s.playing !== true) errors.push(`Sample ${i} not playing`);
+    if (s.packageId !== config?.packageId || s.chartId !== config?.chartId) errors.push(`Sample ${i} package/chart changed`);
+    if (!Number.isFinite(s.wallMs) || !Number.isFinite(s.songSeconds)
+      || (previous && (s.wallMs <= previous.wallMs || s.songSeconds < previous.songSeconds))) errors.push(`Sample ${i} nonmonotonic/invalid clock`);
+  }
+  const wallSeconds = samples.length > 1 ? (samples.at(-1).wallMs - samples[0].wallMs) / 1000 : 0;
+  const songSeconds = samples.length > 1 ? samples.at(-1).songSeconds - samples[0].songSeconds : 0;
+  const ratio = wallSeconds > 0 ? songSeconds / wallSeconds : null, tolerance = Math.max(.05, expectedRate * .08);
+  if (wallSeconds < 4) errors.push('Require at least four seconds wall observation');
+  if (!Number.isFinite(ratio) || Math.abs(ratio - expectedRate) > tolerance) errors.push('Actual song/wall progression differs from expected rate');
+  return { pass: errors.length === 0, errors, ratio, wallSeconds, songSeconds, expectedRate, tolerance, sampleCount: samples.length };
 }
