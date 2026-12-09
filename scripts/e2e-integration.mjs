@@ -82,7 +82,7 @@ import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-cap
 import { installRound5BootObserver, assessRound5Boot } from './round5-boot-observation.mjs';
 import { witnessedCameraContinue, witnessedBetweenResume, witnessedDisabledOptions } from './round5-checkpoint-witness.mjs';
 import { workoutAccountConfig } from './workout-account-fixture.mjs';
-import { featureProofConfig, readKneeLockFeature, readPreviewViewsFeature, observeFeatureMediaPipeRequests, installFeatureFailureSanitizer, installKneeFeatureInput, installModifierFeatureObservation, assessMirroredFeature, assessPlaybackFeature } from './feature-proof-scenarios.mjs';
+import { featureProofConfig, readKneeLockFeature, readPreviewViewsFeature, readPreviewFeatureIntent, observeFeatureMediaPipeRequests, installFeatureFailureSanitizer, installKneeFeatureInput, installModifierFeatureObservation, assessMirroredFeature, assessPlaybackFeature } from './feature-proof-scenarios.mjs';
 import { installFeatureProofMedia } from './feature-proof-media.mjs';
 import { installVrLegibilityObserver, loadPublicVrThresholds, captureVrLegibility } from './vr-legibility-observation.mjs';
 
@@ -2215,20 +2215,24 @@ async function round5FirstVertical(J) {
     await select('daily'); must(`${J.j} returning prelude native Daily Preview`, await route('preview'));
     const previewViews = featureProof?.scenarios.includes('preview-views');
     await select(`preview-mode-${previewViews ? 'flow' : round5PlayMode}`);
+    let expectedKnees = null;
     if (!guest) {
-      const oldKnees = await ev(() => window.__integration.game.desiredGameSetup.kneeStrikesEnabled);
-      if (!previewViews || oldKnees !== false) {
+      const oldKnees = (await ev(readPreviewFeatureIntent)).knees;
+      if (typeof oldKnees !== 'boolean') throw new Error('Actual returning Preview knee intent unavailable');
+      expectedKnees = previewViews ? false : !oldKnees;
+      if (oldKnees !== expectedKnees) {
         for (let i = 0; i < 3; i++) await select('preview-modifiers-down');
-        await select('preview-mod-knees'); // Actual paid preference; view-only repro keeps ordinary Flow knees OFF.
-        must(`${J.j} returning prelude saves native knee preference`, await until(page, before =>
-          window.__integration.game.desiredGameSetup.kneeStrikesEnabled === !before, oldKnees));
+        await select('preview-mod-knees');
       }
+      must(`${J.j} returning prelude stages actual Preview knee choice`, (await ev(readPreviewFeatureIntent)).knees === expectedKnees);
     }
     // Guest keeps its genuine native SetupVR input preference and existing knee
     // choice; neither entitlement nor a paid preference is manufactured.
     await select('preview-workout-cta');
     must(`${J.j} returning prelude real prior workout plays`, await until(page, () =>
       window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing', null, 180000));
+    if (!guest) must(`${J.j} returning prelude applies native knee preference only after Workout`, await ev(expected =>
+      window.__integration.game.desiredGameSetup.kneeStrikesEnabled === expected, expectedKnees));
     await snapshot('returning-prelude-playing');
     await button('b-button'); must(`${J.j} returning prelude genuine Pause`, await route('paused'));
     await select('pause-exit'); must(`${J.j} returning prelude explicit Exit Results (NOT main completion)`, await route('results'));
@@ -2296,9 +2300,11 @@ async function round5FirstVertical(J) {
     const read = () => ev(() => {
       const x = window.__integration, g = x.game, c = g.graph.content.getSnapshot(), s = g.graph.gameplay.getSnapshot();
       return { route: x.round5.route, run: x.state.run ? { playlist: x.state.run.playlist.id, map: x.state.run.map.id,
-        position: x.state.run.position, recipe: x.state.run.recipe, preparation: x.state.run.preparation?.status,
+        position: x.state.run.position, recipe: x.state.run.recipe, recipeFrozen: Object.isFrozen(x.state.run.recipe),
+        axesFrozen: Object.isFrozen(x.state.run.recipe?.musicalVariants), preparation: x.state.run.preparation?.status,
         preparationError: window.__featureFailureSanitizer(x.state.run.preparation?.error ?? x.state.run.preparation?.operation?.signal?.reason) } : null,
-        knees: g.desiredGameSetup.kneeStrikesEnabled, session: s.session, packageId: c.packageId,
+        knees: g.desiredGameSetup.kneeStrikesEnabled, modifiers: g.getWorkoutModifiersSnapshot(), obstacles: g.desiredGameSetup.obstaclesEnabled,
+        session: s.session, packageId: c.packageId,
         selectedVariant: g.activeGameplayConfiguration?.selectedVariant ?? c.selectedVariant,
         clock: g.graph.audio.getClockSnapshot(), error: window.__featureFailureSanitizer(g.lastError).message,
         transition: g.preparedAuthoredTransitions ? { initial: g.preparedAuthoredTransitions.initial?.selectedVariant,
@@ -2343,22 +2349,31 @@ async function round5FirstVertical(J) {
       }
       throw new Error(`Native Preview modifier paging did not reach ${key}`);
     };
+    const setPreviewFeatureControl = async (key, value) => {
+      for (let n = 0; n < 4; n++) {
+        const intent = await ev(readPreviewFeatureIntent), row = intent.rows.find(p => p.key === `preview-mod-${key}`);
+        const current = key === 'speed' ? intent.modifiers.speed : key === 'onehanded' ? intent.modifiers.oneHanded : row?.on;
+        if (!row || row.on === null || current === undefined || (key === 'speed' && current === null)) throw new Error(`Actual Preview ${key} intent unavailable: ${JSON.stringify(intent)}`);
+        if (current === value) return intent;
+        if (n < 3) await modifierControl(`preview-mod-${key}`);
+      }
+      throw new Error(`Actual Preview ${key} intent did not become ${value}`);
+    };
+    const configureFeatureIntent = async (mode, knees, mirror = false, speed = 1) => {
+      await select(`preview-mode-${mode}`);
+      // Explicitly stage EVERY case from its current rendered intent. A failed
+      // previous case can leave Preview ON while native applied settings stay OFF.
+      for (const [key, value] of [['lane90', false], ['lane360', false], ['obstacles', true], ['nobombs', false],
+        ['onehanded', null], ['seated', false], ['knees', knees], ['mirror', mirror], ['speed', speed]]) await setPreviewFeatureControl(key, value);
+      const intent = await ev(readPreviewFeatureIntent), m = intent.modifiers;
+      if (intent.mode !== mode || intent.lane !== 'off' || intent.knees !== knees || m.oneHanded !== null || m.seated !== false
+        || m.noBombs !== false || m.noObstacles !== false || m.mirror !== mirror || m.speed !== speed) throw new Error(`Actual Preview choices refused: ${JSON.stringify(intent)}`);
+      return intent;
+    };
     const configureModifierRun = async (mirror, speed) => {
-      await select('preview-mode-flow');
       for (let n = 0; n < 6 && await ev(() => window.__integration.round5.difficulty !== 3); n++) await select('preview-difficulty');
       if (!await ev(() => window.__integration.round5.difficulty === 3)) throw new Error('Native fixed level 3 (Hard) unavailable');
-      if (await ev(() => window.__integration.game.desiredGameSetup.kneeStrikesEnabled !== false)) await modifierControl('preview-mod-knees');
-      for (const [field, key] of [['oneHanded', 'onehanded'], ['seated', 'seated'], ['noBombs', 'nobombs']]) {
-        for (let n = 0; n < 3 && await ev(field => Boolean(window.__integration.game.getWorkoutModifiersSnapshot()[field]), field); n++) await modifierControl(`preview-mod-${key}`);
-      }
-      if (await ev(() => { const g = window.__integration.game; return g.getWorkoutModifiersSnapshot().noObstacles || g.desiredGameSetup.obstaclesEnabled === false; })) await modifierControl('preview-mod-obstacles');
-      if (await ev(mirror => window.__integration.game.getWorkoutModifiersSnapshot().mirror !== mirror, mirror)) await modifierControl('preview-mod-mirror');
-      for (let n = 0; n < 3 && await ev(speed => window.__integration.game.getWorkoutModifiersSnapshot().speed !== speed, speed); n++) await modifierControl('preview-mod-speed');
-      const configured = await ev(() => { const g = window.__integration.game; return { modifiers: g.getWorkoutModifiersSnapshot(), knees: g.desiredGameSetup.kneeStrikesEnabled,
-        obstacles: g.desiredGameSetup.obstaclesEnabled, fixed: window.__integration.round5.difficulty }; });
-      const m = configured.modifiers;
-      if (configured.fixed !== 3 || configured.knees !== false || configured.obstacles === false || m.oneHanded !== null || m.seated || m.noBombs || m.noObstacles || m.mirror !== mirror || m.speed !== speed || m.locked) throw new Error(`Native baseline modifier setup refused: ${JSON.stringify(configured)}`);
-      return configured;
+      return configureFeatureIntent('flow', false, mirror, speed);
     };
     const reopenModifierPreview = async (label) => {
       await returnHome(label); await select('daily');
@@ -2390,7 +2405,9 @@ async function round5FirstVertical(J) {
           siblings: c.siblingCharts, rate: g.graph.audio.getPlaybackRate(), snapshotMode: g.graph.gameplay.getSnapshot().selectedVariant?.mode };
       });
       result.native = actual;
-      const recipe = result.started.run?.recipe?.musicalVariants, ids = result.started.selectedVariant?.modifierIds ?? [];
+      const recipe = result.started.run?.recipe?.musicalVariants, ids = result.started.selectedVariant?.modifierIds ?? [], m = result.started.modifiers;
+      if (!result.started.run?.recipeFrozen || !result.started.run?.axesFrozen || result.started.knees !== false || result.started.obstacles === false
+        || m?.oneHanded !== null || m.seated || m.noBombs || m.noObstacles || m.mirror !== mirror || m.speed !== speed) throw new Error(`Applied native modifiers differ from staged Preview intent: ${JSON.stringify(result.started)}`);
       if (!playing || !result.audioAdvanced || !result.activation.consumed || result.started.run?.playlist !== served.id || result.started.run?.position !== 0
         || result.started.session?.state !== 'playing' || result.started.clock?.playing !== true || result.started.clock.positionSeconds > 5
         || recipe?.profile !== 'selected-v1' || recipe.mode !== 'flow' || recipe.lane !== 'off' || recipe.knees !== false
@@ -2551,14 +2568,8 @@ async function round5FirstVertical(J) {
         else if (scenario === 'knee-lock') await runKneeLock(row);
         else if (modifierCases.includes(scenario)) await runModifierFeature(scenario, row);
         else {
-        await select(`preview-mode-${scenario === 'mixed' ? 'mixed' : round5PlayMode}`);
         const wantsKnees = scenario === 'knees';
-        if (await ev(() => window.__integration.game.desiredGameSetup.kneeStrikesEnabled) !== wantsKnees) {
-          // Knees is row7 on both the installed seven-row and new nine-row Preview.
-          for (let n = 0; n < 3; n++) await select('preview-modifiers-down');
-          await select('preview-mod-knees');
-        }
-        if (await ev(() => window.__integration.game.desiredGameSetup.kneeStrikesEnabled) !== wantsKnees) throw new Error(`Native ${scenario} knees state did not become ${wantsKnees}`);
+        row.previewIntent = await configureFeatureIntent(scenario === 'mixed' ? 'mixed' : round5PlayMode, wantsKnees);
         if (wantsKnees) await page.evaluate(installKneeFeatureInput);
         row.before = await read();
         await ev(label => window.__featureProofMedia.still(label), `${scenario}-selected`);
@@ -2582,6 +2593,9 @@ async function round5FirstVertical(J) {
           throw new Error(`Native ${scenario} Workout refused or failed: ${JSON.stringify(row.started)}`);
         }
         if (row.started.run?.playlist !== served.id || !row.started.packageId || row.started.clock.playing !== true) throw new Error('Actual daily package/audio not playing');
+        const applied = row.started.modifiers;
+        if (!row.started.run.recipeFrozen || !row.started.run.axesFrozen || row.started.knees !== wantsKnees || row.started.obstacles === false
+          || applied?.oneHanded !== null || applied.seated || applied.noBombs || applied.noObstacles || applied.mirror || applied.speed !== 1) throw new Error(`Applied native settings differ from staged ${scenario} Preview intent: ${JSON.stringify(row.started)}`);
         if (scenario === 'knees') {
           const recipe = row.started.run?.recipe?.musicalVariants;
           if (recipe?.profile !== 'selected-v1' || recipe.mode !== round5PlayMode || recipe.knees !== true || recipe.lane !== 'off') throw new Error('Native knee proof requires actual requested mode/knees ON/lane Off selected-v1 daily recipe');

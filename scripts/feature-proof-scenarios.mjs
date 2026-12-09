@@ -15,6 +15,38 @@ export function featureProofConfig(readFlag, { account, mode, daily, width, retu
   return { scenarios, timeoutMs };
 }
 
+// Preview owns uncommitted choices. Read its actual row draw closures, not Root's
+// previous applied workout. toggle() draws its radius12 knob at w-35 ON/w-59 OFF;
+// unknown/missing geometry remains null. Scratch replay never redraws product ink.
+export function readPreviewFeatureIntent() {
+  const x = window.__integration, items = [...(x.round5.kit?.items ?? [])].filter(p => p.alive && !p.removing);
+  const draw = key => {
+    const p = items.find(p => p.key === key), drawnText = [], knobs = [];
+    if (p?.draw && p.canvas) {
+      const scratch = document.createElement('canvas'); scratch.width = p.canvas.width; scratch.height = p.canvas.height;
+      const context = scratch.getContext('2d'), h = p.h ?? p.w;
+      const observer = new Proxy(context, { get(target, key) {
+        if (key === 'fillText') return (...args) => { drawnText.push(String(args[0])); return target.fillText(...args); };
+        if (key === 'arc') return (...args) => { if (args[2] === 12 && Math.abs(args[1] - h / 2) < .01) knobs.push(args[0]); return target.arc(...args); };
+        const value = Reflect.get(target, key, target); return typeof value === 'function' ? value.bind(target) : value;
+      }, set(target, key, value) { return Reflect.set(target, key, value, target); } });
+      p.draw(observer, p.w, h, p);
+    }
+    const knob = knobs.length === 1 ? knobs[0] : null;
+    return { key, on: knob === null ? null : Math.abs(knob - (p.w - 35)) < .01 ? true : Math.abs(knob - (p.w - 59)) < .01 ? false : null, drawnText };
+  };
+  const rows = ['lane90', 'lane360', 'obstacles', 'nobombs', 'onehanded', 'seated', 'knees', 'mirror', 'speed'].map(key => draw(`preview-mod-${key}`));
+  const row = key => rows.find(p => p.key === `preview-mod-${key}`), hand = row('onehanded'), speed = row('speed');
+  const modeLabel = draw('preview-playlist').drawnText.at(-1)?.match(/^(Flow|Boxing|Mixed)(?: ·|$)/u)?.[1];
+  const speedLabel = speed.drawnText.find(t => /^(?:0\.75|1|1\.25)×$/u.test(t));
+  return { mode: modeLabel?.toLowerCase() ?? null, lane: row('lane90').on === null || row('lane360').on === null ? null
+      : row('lane90').on ? '90' : row('lane360').on ? '360' : 'off', knees: row('knees').on,
+    modifiers: { noObstacles: row('obstacles').on === null ? null : !row('obstacles').on, noBombs: row('nobombs').on,
+      oneHanded: hand.on === false ? null : hand.on && hand.drawnText.includes('Left hand') ? 'left' : hand.on && hand.drawnText.includes('Right hand') ? 'right' : undefined,
+      seated: row('seated').on, mirror: row('mirror').on, speed: speedLabel ? Number(speedLabel.slice(0, -1)) : null },
+    fixed: x.round5.difficulty, rows };
+}
+
 // Context-level (not page-only): includes requests from workers and survives
 // returning navigation. Observe before the first page exists; never call frame().
 export function observeFeatureMediaPipeRequests(context) {

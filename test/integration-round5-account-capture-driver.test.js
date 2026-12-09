@@ -6,7 +6,9 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { EventEmitter } from 'node:events';
 import { createHands, HOLD_MS } from '../src/menu/hands.js';
-import { featureProofConfig, installFeatureFailureSanitizer, installKneeFeatureInput, readKneeLockFeature, readPreviewViewsFeature, observeFeatureMediaPipeRequests } from '../scripts/feature-proof-scenarios.mjs';
+import { toggle, bindMenuTheme } from '@aerobeat/web-ui/menu-kit';
+import * as menuPrimitives from '@aerobeat/theme-frutiger-aqua/primitives';
+import { featureProofConfig, installFeatureFailureSanitizer, installKneeFeatureInput, readKneeLockFeature, readPreviewViewsFeature, observeFeatureMediaPipeRequests, readPreviewFeatureIntent } from '../scripts/feature-proof-scenarios.mjs';
 const source = readFileSync(new URL('../scripts/e2e-integration.mjs', import.meta.url), 'utf8');
 const configSource = source.slice(source.indexOf('function accountCaptureConfig('), source.indexOf('\nconst accountCapture ='));
 const config = vm.runInNewContext(`(${configSource})`);
@@ -934,7 +936,7 @@ test('knee-lock observes pending native request selectors without recording head
 test('feature read sanitizes native preparation signal reason and admission stops on actual preparation error', async () => {
   const window = { __integration: { round5: { route: 'between' }, state: { run: { playlist: { id: 'daily' }, map: { id: '751f' }, position: 0,
     preparation: { status: 'error', operation: { signal: { reason: Object.assign(new Error('400 https://signed.example/a?token=PRIVATE'), { code: 'invalid_recipe' }) } } } } },
-    game: { desiredGameSetup: {}, graph: { content: { getSnapshot: () => ({ packageId: null }) }, gameplay: { getSnapshot: () => ({ session: { state: 'idle' } }) }, audio: { getClockSnapshot: () => ({ playing: false }) } } } } };
+    game: { desiredGameSetup: {}, getWorkoutModifiersSnapshot: () => ({}), graph: { content: { getSnapshot: () => ({ packageId: null }) }, gameplay: { getSnapshot: () => ({ session: { state: 'idle' } }) }, audio: { getClockSnapshot: () => ({ playing: false }) } } } } };
   vm.runInNewContext(`(${installFeatureFailureSanitizer.toString()})()`, { window });
   const start = source.indexOf('    const read = () => ev(', source.indexOf('  const runFeatureProof ='));
   const readCode = source.slice(start, source.indexOf('    const returnHome =', start));
@@ -974,7 +976,7 @@ test('modifier admission waits for real audio advance and binds exact Hard from 
   const start = source.indexOf('      result.audioStartSeconds =');
   const code = source.slice(start, source.indexOf('      await page.evaluate(installModifierFeatureObservation);', start));
   assert.ok(start > 0);
-  for (const invalid of [null, 'wrongDifficulty', 'wrongPackage', 'wrongSelectedPackage', 'missingCollection', 'stoppedAudio']) {
+  for (const invalid of [null, 'wrongDifficulty', 'wrongPackage', 'wrongSelectedPackage', 'missingCollection', 'stoppedAudio', 'staleNativeMirror', 'unfrozenRecipe']) {
     const frames = invalid === 'stoppedAudio' ? [{ playing: false, positionSeconds: 0 }]
       : [{ playing: false, positionSeconds: 0 }, { playing: true, positionSeconds: .203 }, { playing: true, positionSeconds: .3 }];
     const graph = { content: { getSnapshot: () => ({ packageId: 'actual-native-package', siblingCharts: null }) },
@@ -988,71 +990,137 @@ test('modifier admission waits for real audio advance and binds exact Hard from 
     const run = vm.runInNewContext(`(async()=>{${code}})`, { window: { __integration: { game: { graph, libraryView, athleteDifficulty: { mode: 'fixed', level: 'Hard' } } } },
       result, playing: true, page: {}, served: { id: 'real-daily' }, mirror: false, speed: 1, ev: async (fn,arg) => fn(arg),
       until: async (_page, fn, arg) => { for (let n = 0; n < 4; n++) { polls++; if (fn(arg)) return true; } return false; },
-      read: async () => ({ packageId: 'actual-native-package', run: { playlist: 'real-daily', position: 0, recipe: { musicalVariants: { profile: 'selected-v1', mode: 'flow', lane: 'off', knees: false } } },
+      read: async () => ({ packageId: 'actual-native-package', run: { playlist: 'real-daily', position: 0, recipeFrozen: invalid !== 'unfrozenRecipe', axesFrozen: true,
+        recipe: { musicalVariants: { profile: 'selected-v1', mode: 'flow', lane: 'off', knees: false } } },
+        knees: false, obstacles: true, modifiers: { oneHanded: null, seated: false, noBombs: false, noObstacles: false, mirror: invalid === 'staleNativeMirror', speed: 1 },
         session: { state: 'playing' }, clock: graph.audio.getClockSnapshot(), selectedVariant: { modifierIds: [] } }),
     });
-    if (invalid) await assert.rejects(run(), /Actual fixed Flow modifier run refused\/mismatched/u);
+    if (invalid) await assert.rejects(run(), /Actual fixed Flow modifier run refused\/mismatched|Applied native modifiers differ from staged Preview intent/u);
     else { await run(); assert.equal(result.native.siblings, null); assert.equal(result.native.fixedChart.difficultyId, 'Hard');
       assert.equal(result.native.fixedChart.packageId, 'actual-native-package'); assert.equal(result.started.clock.positionSeconds, .3); assert.ok(polls >= 2); }
   }
   assert.ok(!code.includes('actual.siblings?.activeDifficulty')); assert.ok(!code.includes("packageId.endsWith"));
 });
 
-test('standalone Mixed resets native knees OFF while explicit knee case turns ON on seven- and nine-row Preview', async () => {
-  const start = source.indexOf("        const wantsKnees = scenario === 'knees';");
-  const code = source.slice(start, source.indexOf('        row.before = await read();', start));
-  assert.ok(start > 0);
-  for (const count of [7, 9]) for (const initial of [true, false]) for (const scenario of ['mixed', 'knees']) {
-    let value = initial, scroll = 0, installed = 0; const calls = [];
-    const window = { __integration: { game: { desiredGameSetup: { get kneeStrikesEnabled() { return value; } } } } };
-    const run = vm.runInNewContext(`(async()=>{${code}})`, { window, scenario,
-      ev: async fn => fn(), page: { evaluate: async () => { installed++; } }, installKneeFeatureInput: () => {},
-      select: async key => { calls.push(key); if (key === 'preview-modifiers-down') { assert.ok(scroll < count - 4); scroll++; }
-        else { assert.equal(key, 'preview-mod-knees'); assert.ok(scroll <= 6 && scroll + 4 > 6, 'native row7 must actually be visible'); value = !value; } },
-    });
-    await run(); const wanted = scenario === 'knees';
-    assert.equal(value, wanted); assert.equal(installed, wanted ? 1 : 0);
-    assert.deepEqual(calls, initial === wanted ? [] : ['preview-modifiers-down','preview-modifiers-down','preview-modifiers-down','preview-mod-knees']);
+// Actual public toggle drawing, with view intent deliberately independent from native setup.
+function previewFeatureIntentFixture() {
+  bindMenuTheme(menuPrimitives);
+  const intent = { mode: 'mixed', lane: '360', knees: true,
+    modifiers: { oneHanded: 'left', seated: true, noBombs: true, noObstacles: true, mirror: true, speed: 1.25 } };
+  const keys = ['lane90', 'lane360', 'obstacles', 'nobombs', 'onehanded', 'seated', 'knees', 'mirror', 'speed'];
+  const context = new Proxy({ measureText: s => ({ width: String(s).length * 8 }) }, { get: (o, key) => o[key] ?? (() => {}) });
+  const document = { createElement() { return { width: 0, height: 0, getContext: () => context }; } };
+  const canvas = { width: 624, height: 128 };
+  const on = key => ({ lane90: intent.lane === '90', lane360: intent.lane === '360', obstacles: !intent.modifiers.noObstacles,
+    nobombs: intent.modifiers.noBombs, onehanded: Boolean(intent.modifiers.oneHanded), seated: intent.modifiers.seated,
+    knees: intent.knees, mirror: intent.modifiers.mirror, speed: intent.modifiers.speed !== 1 })[key];
+  const parts = keys.map(key => ({ key: `preview-mod-${key}`, alive: true, removing: false, w: 312, h: 64, canvas,
+    draw(g, w, h) {
+      g.fillText(key, 20, h / 2 - 6);
+      const detail = key === 'speed' ? `${intent.modifiers.speed}×` : key === 'onehanded' && intent.modifiers.oneHanded
+        ? `${intent.modifiers.oneHanded === 'left' ? 'Left' : 'Right'} hand` : 'Native detail';
+      g.fillText(detail, 20, h / 2 + 24); toggle(g, w - 74, h / 2 - 15, on(key));
+    } }));
+  parts.push({ key: 'preview-playlist', alive: true, w: 312, h: 650, canvas,
+    draw: g => g.fillText(`${intent.mode === 'mixed' ? 'Mixed' : intent.mode === 'boxing' ? 'Boxing' : 'Flow'} · Daily`, 20, 26) });
+  for (const part of parts) for (const key of ['on', 'view', 'label']) Object.defineProperty(part, key, { get() { assert.fail(`no invented part.${key}`); } });
+  const native = { knees: false, mirror: false, speed: 1 };
+  const x = { round5: { difficulty: 'auto', kit: { items: new Set(parts) } }, game: {
+    desiredGameSetup: { get kneeStrikesEnabled() { return native.knees; } }, getWorkoutModifiersSnapshot: () => ({ ...native }),
+  } };
+  const window = { __integration: x };
+  const ev = async (fn, arg) => vm.runInNewContext(`(${fn.toString()})(arg)`, { window, document, arg });
+  return { intent, parts, native, x, window, document, ev,
+    read: () => vm.runInNewContext(`(${readPreviewFeatureIntent.toString()})()`, { window, document }) };
+}
+
+test('Preview intent observer decodes actual public toggle ink/text, independent of previously applied native values', () => {
+  const h = previewFeatureIntentFixture();
+  Object.defineProperty(h.x, 'game', { get() { assert.fail('preflight must not read prior native workout'); } });
+  for (const mode of ['flow', 'boxing', 'mixed']) for (const speed of [.75, 1, 1.25]) {
+    h.intent.mode = mode; h.intent.modifiers.speed = speed;
+    const actual = h.read();
+    assert.equal(actual.mode, mode); assert.equal(actual.lane, '360'); assert.equal(actual.knees, true);
+    assert.equal(actual.modifiers.speed, speed); assert.equal(actual.modifiers.oneHanded, 'left');
+    for (const field of ['seated', 'noBombs', 'noObstacles', 'mirror']) assert.equal(actual.modifiers[field], true);
+    assert.equal(actual.fixed, 'auto'); assert.equal(actual.rows.length, 9);
+    assert.equal(actual.rows.find(p => p.key === 'preview-mod-knees').on, true);
   }
-  assert.match(source, /recipe\.knees !== false \|\| recipe\.lane !== 'off' \|\| row\.started\.knees !== false/u);
+  h.intent.knees = false; h.intent.lane = '90'; h.intent.modifiers.oneHanded = 'right';
+  assert.equal(h.read().knees, false); assert.equal(h.read().lane, '90'); assert.equal(h.read().modifiers.oneHanded, 'right');
+  h.intent.modifiers.oneHanded = null; h.intent.lane = 'off';
+  assert.equal(h.read().modifiers.oneHanded, null); assert.equal(h.read().lane, 'off');
 });
 
-test('modifier proof configures genuine nine-row Preview controls with five native downs and otherwise baseline Flow', async () => {
-  for (const dirty of [false, true]) {
-    const keys = ['lane90', 'lane360', 'obstacles', 'nobombs', 'onehanded', 'seated', 'knees', 'mirror', 'speed'];
-    const modifiers = { oneHanded: dirty ? 'left' : null, seated: dirty, noBombs: dirty, noObstacles: dirty, mirror: false, speed: 1, locked: false };
-    const setup = { kneeStrikesEnabled: true, obstaclesEnabled: !dirty }, calls = [];
-    let offset = 0, mode = null;
-    const round5 = { difficulty: 'auto', kit: { items: [] } };
-    const paint = () => { round5.kit.items = keys.map((k, i) => ({ key: `preview-mod-${k}`, hidden: i < offset || i >= offset + 4, show: 1, want: 1, removing: false })); };
-    paint();
-    const window = { __integration: { round5, game: { desiredGameSetup: setup, getWorkoutModifiersSnapshot: () => ({ ...modifiers }) } } };
-    const ev = async (fn, arg) => fn(arg);
-    const select = async key => {
-      calls.push(key);
-      if (key === 'preview-mode-flow') mode = 'flow';
-      else if (key === 'preview-difficulty') round5.difficulty = round5.difficulty === 'auto' ? 1 : round5.difficulty === 5 ? 'auto' : round5.difficulty + 1;
-      else if (key === 'preview-modifiers-down') { assert.ok(offset < 5); offset++; paint(); }
-      else if (key === 'preview-modifiers-up') { assert.ok(offset > 0); offset--; paint(); }
-      else {
-        assert.ok(round5.kit.items.some(p => p.key === key && !p.hidden), `${key} must be natively visible before selection`);
-        if (key === 'preview-mod-knees') setup.kneeStrikesEnabled = !setup.kneeStrikesEnabled;
-        else if (key === 'preview-mod-onehanded') modifiers.oneHanded = modifiers.oneHanded === 'left' ? 'right' : modifiers.oneHanded === 'right' ? null : 'left';
-        else if (key === 'preview-mod-speed') modifiers.speed = modifiers.speed === 1.25 ? .75 : modifiers.speed === .75 ? 1 : 1.25;
-        else if (key === 'preview-mod-obstacles') { modifiers.noObstacles = !modifiers.noObstacles; setup.obstaclesEnabled = !modifiers.noObstacles; }
-        else { const field = { 'preview-mod-seated': 'seated', 'preview-mod-nobombs': 'noBombs', 'preview-mod-mirror': 'mirror' }[key]; assert.ok(field); modifiers[field] = !modifiers[field]; }
-      }
-    };
-    const code = source.slice(source.indexOf('    const modifierControl ='), source.indexOf('    const reopenModifierPreview ='));
-    const configure = vm.runInNewContext(`(()=>{${code}; return configureModifierRun;})()`, { window, ev, select });
-    const configured = await configure(true, 1.25);
-    assert.equal(mode, 'flow'); assert.equal(configured.fixed, 3); assert.equal(configured.knees, false);
-    assert.equal(configured.modifiers.mirror, true); assert.equal(configured.modifiers.speed, 1.25);
+test('Preview intent missing/malformed/ambiguous toggle geometry stays unknown, never manufactured OFF', () => {
+  const h = previewFeatureIntentFixture(), knee = h.parts.find(p => p.key === 'preview-mod-knees');
+  for (const draw of [g => g.fillText('Knee strikes', 20, 26), g => g.arc(277, 32, 11, 0, 7),
+    g => g.arc(277, 31, 12, 0, 7), g => g.arc(100, 32, 12, 0, 7),
+    g => { g.arc(277, 32, 12, 0, 7); g.arc(253, 32, 12, 0, 7); }]) {
+    knee.draw = draw; assert.equal(h.read().knees, null);
+  }
+  knee.canvas = null; assert.equal(h.read().knees, null);
+  knee.alive = false; assert.equal(h.read().knees, null);
+  h.x.round5.kit = null;
+  const missing = h.read(); assert.equal(missing.mode, null); assert.equal(missing.lane, null); assert.equal(missing.knees, null);
+  assert.equal(missing.modifiers.noObstacles, null); assert.equal(missing.modifiers.speed, null);
+});
+
+function previewFeatureControlFixture() {
+  const h = previewFeatureIntentFixture(), calls = [];
+  let offset = 0;
+  const rows = h.parts.filter(p => p.key.startsWith('preview-mod-'));
+  const paint = () => rows.forEach((p, i) => Object.assign(p, { hidden: i < offset || i >= offset + 4, show: 1, want: 1 }));
+  paint();
+  Object.defineProperty(h.x, 'game', { get() { assert.fail('staging Preview must not consult previous native workout'); } });
+  const select = async key => {
+    calls.push(key);
+    if (key.startsWith('preview-mode-')) h.intent.mode = key.slice('preview-mode-'.length);
+    else if (key === 'preview-difficulty') h.x.round5.difficulty = h.x.round5.difficulty === 'auto' ? 1 : h.x.round5.difficulty === 5 ? 'auto' : h.x.round5.difficulty + 1;
+    else if (key === 'preview-modifiers-down' || key === 'preview-modifiers-up') {
+      offset += key.endsWith('down') ? 1 : -1; assert.ok(offset >= 0 && offset <= 5); paint();
+    } else {
+      const p = rows.find(p => p.key === key); assert.ok(p && !p.hidden, `${key} must be natively visible`);
+      const k = key.slice('preview-mod-'.length), m = h.intent.modifiers;
+      if (k === 'knees') h.intent.knees = !h.intent.knees;
+      else if (k === 'lane90' || k === 'lane360') h.intent.lane = h.intent.lane === k.slice(4) ? 'off' : k.slice(4);
+      else if (k === 'onehanded') m.oneHanded = m.oneHanded === 'left' ? 'right' : m.oneHanded === 'right' ? null : 'left';
+      else if (k === 'speed') m.speed = m.speed === 1.25 ? .75 : m.speed === .75 ? 1 : 1.25;
+      else { const field = { obstacles: 'noObstacles', nobombs: 'noBombs', seated: 'seated', mirror: 'mirror' }[k]; assert.ok(field); m[field] = !m[field]; }
+    }
+  };
+  const start = source.indexOf('    const modifierControl ='), end = source.indexOf('    const reopenModifierPreview =', start);
+  assert.ok(start > 0 && end > start);
+  const controls = vm.runInNewContext(`(()=>{${source.slice(start, end)};return {configureFeatureIntent,configureModifierRun,setPreviewFeatureControl};})()`,
+    { ev: h.ev, readPreviewFeatureIntent, select, target: async key => key });
+  return { ...h, ...controls, calls };
+}
+
+test('stale Preview knee ON with previous native OFF resets to Mixed OFF through actual row intent, without preflight native reads', async () => {
+  const h = previewFeatureControlFixture();
+  assert.equal(h.native.knees, false); assert.equal(h.read().knees, true);
+  const configured = await h.configureFeatureIntent('mixed', false);
+  assert.equal(configured.mode, 'mixed'); assert.equal(configured.knees, false); assert.equal(configured.lane, 'off');
+  assert.ok(h.calls.includes('preview-mod-knees'), 'stale UI ON must be toggled despite prior native OFF');
+  assert.deepEqual(h.native, { knees: false, mirror: false, speed: 1 }, 'view staging leaves previous applied native values unchanged');
+  const again = h.calls.length; await h.configureFeatureIntent('mixed', false);
+  assert.deepEqual(h.calls.slice(again), ['preview-mode-mixed'], 'already matching rendered intent needs no toggle');
+  await h.configureFeatureIntent('flow', true); assert.equal(h.read().knees, true);
+  assert.equal(h.native.knees, false, 'knees ON remains uncommitted until Workout');
+});
+
+test('modifier proof stages all mirror/speed combinations through bounded nine-row holds without assuming native application', async () => {
+  const h = previewFeatureControlFixture();
+  for (const mirror of [true, false]) for (const speed of [1.25, .75, 1]) {
+    const configured = await h.configureModifierRun(mirror, speed);
+    assert.equal(configured.mode, 'flow'); assert.equal(configured.fixed, 3); assert.equal(configured.knees, false);
+    assert.equal(configured.lane, 'off'); assert.equal(configured.modifiers.mirror, mirror); assert.equal(configured.modifiers.speed, speed);
     assert.equal(configured.modifiers.oneHanded, null); assert.equal(configured.modifiers.seated, false);
     assert.equal(configured.modifiers.noBombs, false); assert.equal(configured.modifiers.noObstacles, false);
-    if (!dirty) assert.equal(calls.filter(k => k === 'preview-modifiers-down').length, 5);
-    await configure(false, .75); assert.equal(modifiers.speed, .75); assert.equal(modifiers.mirror, false);
+    assert.deepEqual(h.native, { knees: false, mirror: false, speed: 1 });
   }
+  h.intent.lane = '90'; await h.configureModifierRun(false, 1);
+  assert.ok(h.calls.includes('preview-modifiers-down')); assert.ok(h.calls.includes('preview-modifiers-up'));
   const feature = source.slice(source.indexOf('  const runFeatureProof ='), source.indexOf('  const runNaturalDaily'));
   for (const key of ['mirror', 'speed', 'mirror-speed', 'lane90', 'lane360', 'one-handed-left', 'one-handed-right', 'fixed-easy', 'fixed-normal', 'fixed-hard', 'fixed-expert', 'fixed-expert-plus', 'auto-up', 'auto-down', 'use-theme-on', 'use-theme-off']) assert.ok(feature.includes(`'${key}'`));
   assert.ok(!feature.includes("'all-modifiers'")); assert.ok(!feature.includes("'fixed-difficulties'"));
@@ -1282,7 +1350,13 @@ test('Preview observer reports missing/retired CTA and fresh frozen recipe/sessi
 test('Preview source preserves ordinary returning cache setup and auto invokes the existing prelude before feature proof', () => {
   const prelude = source.slice(source.indexOf('  const runReturningPrelude ='), source.indexOf('  // Explicit feature proof only.'));
   assert.match(prelude, /previewViews \? 'flow' : round5PlayMode/u);
-  assert.match(prelude, /if \(!previewViews \|\| oldKnees !== false\)/u);
+  assert.match(prelude, /const oldKnees = \(await ev\(readPreviewFeatureIntent\)\)\.knees/u);
+  assert.match(prelude, /expectedKnees = previewViews \? false : !oldKnees/u);
+  const workout = prelude.indexOf("await select('preview-workout-cta')");
+  const applied = prelude.indexOf('applies native knee preference only after Workout');
+  assert.ok(workout > 0 && applied > workout);
+  const staging = prelude.slice(prelude.indexOf('let expectedKnees'), workout);
+  assert.doesNotMatch(staging, /desiredGameSetup|getWorkoutModifiersSnapshot/u);
   for (const native of ["select('preview-workout-cta')", "select('pause-exit')", 'await page.reload(', 'sameRemoteActor', 'sameRemoteXrMetrics']) assert.ok(prelude.includes(native), native);
   assert.match(source, /if \(featureProof\.scenarios\.includes\('preview-views'\)\) await runReturningPrelude\(\);\s*await runFeatureProof\(\)/u);
   const start = source.indexOf('    const runPreviewViews = async row => {');
