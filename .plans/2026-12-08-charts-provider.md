@@ -41,3 +41,8 @@ Owner: Task Lead session-81394790-6fbe-47f5-96ee-ccb07274e792. Kit items go to L
 - Add the public screens import to the normal build; translate fixtures/state into the model and named callbacks; keep or remove the handle on route changes; delete the migrated local Home drawing. Bars stay host-owned.
 - Report to Lead 92 any Home-body change landed after its working-tree extraction (Settings-list bottom chevrons). Parity is checked against the post-critic-round-2 gallery.
 - Also adopt `createLibraryScreen` (kit 443888b1, Lead 92 22:26) the same way as Home, in the same shared-screen intake.
+
+## Ownership change (C4 22:30 via Lead 92)
+- Lead 92's kit builds the Search and Preview screens, including the Charts row, source badges and per-song editor (items 2–5).
+- This mockup supplies only the adapter and fixtures: resolved source, availability, overrides and persistence callbacks.
+- No second local Preview layout. Search moves to the shared screen once it is published.
