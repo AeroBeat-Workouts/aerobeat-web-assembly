@@ -231,10 +231,8 @@ def organic_face_material(theta, height, cuff, shoulder):
         return 2
     if shoulder-.040<height<shoulder+.055 and abs(math.sin(theta))<.68:
         return 2  # Cyan shoulder panels wrap both sides of the white knuckle.
-    thumb_angle=.50+.35*math.tanh((height+.025)/.050)
-    thumb=abs(math.atan2(math.sin(theta-thumb_angle),math.cos(theta-thumb_angle)))
-    if .95<theta<2.85 and height<shoulder and not (abs(height-.010)<.105 and thumb<.42):
-        return 1  # Dark palm inset; curved white thumb edge forms its seam.
+    if 1.35<theta<2.85 and height<shoulder-.010:
+        return 1  # One coherent palm pad, clear of the rounded palmar thumb.
     return 0
 
 
@@ -252,8 +250,8 @@ def organic_profiles(design, angular, outer_rows, inner_rows):
     margin, wall = .012, .018
     step=2*math.pi/angular
     normals=[(math.cos((i+.5)*step),math.sin((i+.5)*step)) for i in range(angular)]
-    def section_support(cloud):
-        return [max(nx*p[0]-ny*p[2] for p in cloud)+margin for nx,ny in normals]
+    def section_support(cloud, clearance=margin):
+        return [max(nx*p[0]-ny*p[2] for p in cloud)+clearance for nx,ny in normals]
     def polygon(ss,h):
         row=[]
         for i,(bx,by) in enumerate(normals):
@@ -274,11 +272,16 @@ def organic_profiles(design, angular, outer_rows, inner_rows):
     inner=[]; inner_supports=[]; centers=[]
     for j,h in enumerate(inner_heights):
         if h<full_start:
-            lo=inner_heights[max(0,j-1)]; hi=inner_heights[j+1]
-            # Both endpoints enclose every witness in their common strip.
-            # This conservative LOCAL band never uses distal knuckle width.
-            cloud=[p for p in points if lo-1e-6<=p[1]<=hi+1e-6]
-            ss=section_support(cloud)
+            # Fit EACH actual wrist section, not the adjacent wider plane.
+            # All four cases remain mandatory; .003 is positive asset clearance.
+            plane=planes[0] if j==0 else h
+            cloud=[p for p in points if abs(p[1]-plane)<1e-6]
+            ss=section_support(cloud,.003)
+            if j==0:
+                next_cloud=[p for p in points if abs(p[1]-planes[1])<1e-6]
+                nxt=section_support(next_cloud,.003)
+                t=(cuff-planes[0])/(planes[1]-planes[0])
+                ss=[a+(b-a)*t for a,b in zip(ss,nxt)]
             row=polygon(ss,h)
             center=(sum(v[0] for v in row)/angular,sum(v[1] for v in row)/angular)
         else:
@@ -297,8 +300,12 @@ def organic_profiles(design, angular, outer_rows, inner_rows):
                 return [x*(1-t)+y*t for x,y in zip(a,b)]
         return tip
     extra=outer_rows-inner_rows-5
-    outer_heights=sorted(inner_heights+[cuff+d for d in (.012,.045,.085,.105)]+[shoulder+.012]+
-        [inner_heights[-1]+(outer_tip-.003-inner_heights[-1])*j/extra for j in range(1,extra+1)])
+    thumb_heights=[-.080,-.050,-.020,.010,.040,.070,.100]
+    cap_extra=extra-len(thumb_heights)
+    assert cap_extra>0
+    outer_heights=sorted(inner_heights+[cuff+d for d in (.012,.035,.065,.085)]+[shoulder+.012]+
+        thumb_heights+[inner_heights[-1]+(outer_tip-.003-inner_heights[-1])*j/cap_extra
+        for j in range(1,cap_extra+1)])
     assert len(outer_heights)==outer_rows and len(set(outer_heights))==outer_rows
     outer=[]; gaps=[]; support_gaps=[]
     for h in outer_heights:
@@ -311,26 +318,35 @@ def organic_profiles(design, angular, outer_rows, inner_rows):
         for i,(x,y,unused) in enumerate(body):
             x-=cx; y-=cy
             radius=math.hypot(x,y); theta=math.atan2(y,x)
-            angle=math.atan2(math.sin(theta-.4),math.cos(theta-.4))
-            thumb=.045*math.exp(-((h+.035)/.075)**2-(angle/.55)**2)
-            thumb_angle=.50+.35*math.tanh((h+.025)/.050)
-            curl=math.atan2(math.sin(theta-thumb_angle),math.cos(theta-thumb_angle))
-            thumb+=.120*math.exp(-((h-.010)/.060)**2-(curl/.38)**2)
-            fullness=.016*math.exp(-((h-.055)/.140)**2)
-            cuff_roll=.026*math.exp(-((h-cuff-.045)/.035)**2)
+            fullness=.012*math.exp(-((h-.055)/.140)**2)
+            cuff_roll=.004*math.exp(-((h-cuff-.035)/.035)**2)
             knuckle=.020*math.exp(-((h-shoulder)/.065)**2)
             rail_angle=min(abs(math.atan2(math.sin(theta-a),math.cos(theta-a)))
                            for a in (-math.pi/4,-3*math.pi/4))
             rail=.014*math.exp(-(rail_angle/.27)**2)*max(0,min(1,(h-cuff-.085)/.020))*max(0,min(1,(shoulder+.030-h)/.018))
-            border=min(abs(theta-.95),abs(theta-2.85))
-            palm_frame=.008*math.exp(-(border/.12)**2) if cuff+.105<h<shoulder else 0
-            r=(radius+wall)*dome+thumb+fullness+cuff_roll+knuckle+rail+palm_frame
+            border=min(abs(theta-1.35),abs(theta-2.85))
+            palm_frame=.005*math.exp(-(border/.18)**2) if cuff+.105<h<shoulder else 0
+            wrist_blend=max(0,min(1,(h-(cuff+.065))/.060))
+            local_wall=.009+(wall-.009)*wrist_blend
+            r=(radius+local_wall)*dome+(fullness+knuckle+rail+palm_frame)*wrist_blend+cuff_roll
             vertex=(cx+x*r/radius,cy+y*r/radius,h); row.append(vertex)
             if h<=inner_tip:
                 for k in ((i-1)%angular,i):
                     nx,ny=normals[k]; support_gaps.append(nx*vertex[0]+ny*vertex[1]-ss[k])
                 inner_vertex=cavity_row[i]
                 gaps.append(math.hypot(vertex[0]-cx,vertex[1]-cy)-math.hypot(inner_vertex[0]-cx,inner_vertex[1]-cy))
+        # Circumscribe BOTH rounded thumb sections with the existing normals.
+        # Radial base vertices cluster on the mitten's hull corners; using their
+        # ray angles undersampled the round thumb even at the high LOD.
+        thumb_sections=[(tx,ty,rx,ry,math.sqrt(1-((h-th)/rh)**2))
+            for tx,ty,th,rx,ry,rh in ((.165,.060,-.015,.085,.080,.115),
+                                      (.155,.120,.065,.085,.082,.080))
+            if abs(h-th)<rh]
+        if thumb_sections:
+            rounded_supports=[max([max(nx*v[0]+ny*v[1] for v in row)]+
+                [nx*tx+ny*ty+math.hypot(nx*rx,ny*ry)*factor+.004
+                 for tx,ty,rx,ry,factor in thumb_sections]) for nx,ny in normals]
+            row=polygon(rounded_supports,h)
         outer.append(row)
     panels=[[organic_face_material((i+.5)*step,(outer_heights[j]+outer_heights[j+1])/2,cuff,shoulder)
              for i in range(angular)] for j in range(outer_rows-1)]
@@ -340,7 +356,8 @@ def organic_profiles(design, angular, outer_rows, inner_rows):
         'minimum_radial_wall':min(gaps),'minimum_support_plane_wall':min(support_gaps),
         'distal_axial_wall':outer_tip-inner_tip,'support_normals':normals,'support_distances':supports,
         'inner_support_rows':inner_supports,'inner_centers':centers,
-        'cavity_margin_asset_units':margin,'cuff_boundary_tolerance':1e-6,
+        'cavity_margin_asset_units':margin,'cuff_clearance_asset_units':.003,
+        'cuff_wall_asset_units':.009,'cuff_boundary_tolerance':1e-6,
         'outer_method':'organic thumb/palm/rails/white cuff, locally tapered around actual forearm',
         'fist_points':len(points),'hand_points':hand_count,'cuff_points':len(points)-hand_count,
         'nesting':'local circumscribed lower strips; full hand upper cavity; shared heights; later outer dome'}
@@ -428,13 +445,13 @@ def cleanup_stage(args):
         for j in range(inner_rows-1):
             for i in range(angular):
                 q=(i+1)%angular; a=inner_start+j*angular; b=a+angular
-                face((a+i,b+i,b+q,a+q),1)
+                face((a+i,b+i,b+q,a+q),0 if profile['inner'][j+1][0][2]<=profile['cuff']+.065 else 1)
         inner_cap=len(vertices)
         vertices.append(profile['inner_apex'])
         for i in range(angular):
             q=(i+1)%angular; top=inner_start+(inner_rows-1)*angular
             face((top+q,top+i,inner_cap),1)
-            face((i,inner_start+i,inner_start+q,q),1)
+            face((i,inner_start+i,inner_start+q,q),0)  # White cuff lip, not a black annulus.
         mesh=bpy.data.meshes.new(name); mesh.from_pydata(vertices,[],faces); mesh.update()
         for material in mats:
             mesh.materials.append(material)
@@ -473,6 +490,8 @@ def cleanup_stage(args):
             'hand_witnesses':profile['hand_points'],'forearm_witnesses':profile['cuff_points'],
             'distal_axial_wall':profile['distal_axial_wall'],
             'cavity_margin_asset_units':profile['cavity_margin_asset_units'],
+            'cuff_clearance_asset_units':profile['cuff_clearance_asset_units'],
+            'cuff_wall_asset_units':profile['cuff_wall_asset_units'],
             'actual_fist_points_outside_cavity':escaped,'outer_method':profile['outer_method'],
             'nesting':profile['nesting'],'raw_profile_used':False,
             'voxel_used':False,'mesh_boolean_used':False}
@@ -480,7 +499,7 @@ def cleanup_stage(args):
     original=high
     original.name=original.data.name='reference-glove-observed-contour-donor'
     high=retopo('reference-glove-clean-high',96,64,33)
-    game=retopo('reference-glove-game',28,25,13)
+    game=retopo('reference-glove-game',32,24,9)
     bpy.data.objects.remove(original,do_unlink=True)
     bm=bmesh.new(); bm.from_mesh(game.data)
     projection_bvh=BVHTree.FromBMesh(bm); bm.free()
@@ -530,8 +549,8 @@ def cleanup_stage(args):
         if hit[0] is None:
             raise RuntimeError('Cuff window misses white strap')
         return (hit[0].x+offset,cuff_u+u,cuff_y+v)
-    outline=[(.050,-.022),(.060,-.013),(.060,.013),(.050,.022),
-             (-.050,.022),(-.060,.013),(-.060,-.013),(-.050,-.022)]
+    outline=[(.032,-.018),(.040,-.010),(.040,.010),(.032,.018),
+             (-.032,.018),(-.040,.010),(-.040,-.010),(-.032,-.018)]
     # Closed hardware follows the actual wrist taper instead of becoming a
     # thick axis-aligned wedge. Bound the clipped existing strap triangles,
     # including either triangulation of each quad, not a few surface samples.
@@ -636,7 +655,7 @@ def cleanup_stage(args):
             rendered_views.append(filename)
         for obj in objects:
             obj.hide_render=True
-    report={'stage':'003 major-product architecture candidate; pending native views and app fit',
+    report={'stage':'004 Dec9 product pass1: rounded curled thumb and close local wrist cuff; pending native views/app fit',
         'retained_raw_source':str(args.source),'geometry_route':'authorized organic mitten + fused thumb + cuff',
         'hand_registration_shift_y':0,'axes':'glTF +Y distal,+X thumb,+Z dorsal; opening-Y',
         'grip_point_gltf':[0,0,0],'raw_sculpt_retained_separately':True,
