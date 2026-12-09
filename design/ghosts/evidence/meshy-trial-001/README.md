@@ -49,7 +49,7 @@ Fresh critics `.9.4`/`.9.5` were interrupted after Derrick's rejection, before f
 
 The fitted Saber also reused the prior prototype's authored length.2544010857 at scale2 (about.5088021714world units), rather than first confirming the canonical in-game length. That normalization is not evidence that Meshy could not produce a longer model. The turnaround assignment must confirm the current game asset/config dimensions before labeling them; the solo agent's reported.75world-unit length is not treated here as independently verified.
 
-Plan:`.plans/2026-12-09-ghost-meshy-paid-trial.md`; Bead`aerobeat-web-assembly-yddvd.13.31.9`.
+Closed plan:`.plans/archive/2026-12-09-ghost-meshy-paid-trial.md`; Bead`aerobeat-web-assembly-yddvd.13.31.9` (closed NOT YET, not accepted art).
 
 Official sources read December9:
 - https://docs.meshy.ai/api/v2/balance.md
