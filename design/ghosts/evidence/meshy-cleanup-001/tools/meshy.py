@@ -248,6 +248,14 @@ def ms_bake(H,extras,tris=1150,res=1024,lowsrc=None,offset=0.0,post=None,ray=.00
         bl=rgb.copy()
         for k in range(5): bl=(np.roll(bl,1,0)+np.roll(bl,-1,0)+np.roll(bl,1,1)+np.roll(bl,-1,1)+2*bl)/6
         rgb[:]=np.where(wh,bl,rgb)
+    if globals().get('POSTER',None) is not None:
+        P=np.array(POSTER,dtype=float);rgb=a[:,:,:3]
+        d=((rgb[:,:,None,:]-P[None,None,:,:])**2).sum(3);idx=d.argmin(2);q=P[idx]
+        # majority filter 5x5 on idx to kill speckle
+        votes=np.zeros(idx.shape+(len(P),))
+        for dy in range(-2,3):
+            for dx in range(-2,3): votes[np.arange(idx.shape[0])[:,None],np.arange(idx.shape[1])[None,:],np.roll(np.roll(idx,dy,0),dx,1)]+=1
+        idx=votes.argmax(2);rgb[:]=P[idx]
     if GLASSBOOST:
         rgb=a[:,:,:3];mx=rgb.max(2);mn=rgb.min(2);cy=(rgb[:,:,2]>rgb[:,:,0]+.06)&(rgb[:,:,1]>rgb[:,:,0]+.03)
         sat=np.where(cy,1.0,0.0)[:,:,None]
