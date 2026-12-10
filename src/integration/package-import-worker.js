@@ -84,13 +84,20 @@ export async function materializeConvertedSong(bundle, song, source, store) {
 
 // The exported operation also runs in Node source tests without constructing a Worker.
 if (typeof self !== "undefined" && typeof document === "undefined") {
-  self.onmessage = async ({ data: { bundle, song, source } }) => {
-    const store = createIndexedDbPersistenceAdapter();
+  self.onmessage = async ({ data: { operation, bundle, song, source } }) => {
+    let store;
     try {
-      const selection = await materializeConvertedSong(bundle, song, source, store);
-      self.postMessage({ ok: true, selection });
+      if (operation === "prepare-memory") {
+        const { bundle: _bundle, source: _source, ...family } = await prepareConvertedSongInMemory(bundle, song, source);
+        // All wrappers and family.song share this buffer; transfer it back only once.
+        self.postMessage({ ok: true, family }, [family.song.buffer]);
+      } else {
+        store = createIndexedDbPersistenceAdapter();
+        const selection = await materializeConvertedSong(bundle, song, source, store);
+        self.postMessage({ ok: true, selection });
+      }
     } catch (error) {
       self.postMessage({ ok: false, error: { message: error instanceof Error ? error.message : String(error), code: error?.code, stage: error?.stage } });
-    } finally { store.destroy(); }
+    } finally { store?.destroy(); }
   };
 }

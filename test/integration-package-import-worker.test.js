@@ -1,6 +1,7 @@
 // @ts-check
-// Source-only worker-boundary regressions. The fake Worker does not detach buffers;
-// real browser responsiveness and transferable ownership are separate product checks.
+// Source-only worker-boundary regressions. Legacy fake import workers do not detach;
+// memory preparation also runs the actual worker handler with real Node transfers.
+// Browser/XR responsiveness remains a separate product check.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -11,7 +12,8 @@ import { prepareAuthoredTransitionContent } from "../src/authored-transition-run
 import { persistPackages } from "../src/integration/library-import.js";
 import { buildSongPackages, createApiClient, prepareApiSong, toMenuPlaylist } from "../src/integration/api-content.js";
 import { materializeConvertedSong, prepareConvertedSongInMemory } from "../src/integration/package-import-worker.js";
-import { importConvertedSong } from "../src/integration/package-import-client.js";
+import { importConvertedSong, prepareConvertedSong } from "../src/integration/package-import-client.js";
+import { Worker as NodeWorker } from "node:worker_threads";
 
 const original = JSON.parse(readFileSync(new URL("../design/integration-research/b2b-shadowboxr.json", import.meta.url), "utf8"));
 const source = { sourceProvider: "beatsaver", sourceId: "32ca9", songName: "Worker regression" };
@@ -550,6 +552,158 @@ test("client terminates even when the post-commit library refresh fails", async 
     throw new Error("synthetic refresh failure");
   } }, bundle, song, source, { workerFactory: () => worker }), /synthetic refresh failure/);
   assert.equal(worker.terminateCount, 1);
+});
+
+// Adapt only the browser Worker transport. Production dispatch, validation and
+// reply transfer run unchanged inside a genuine separate Node worker thread.
+function nativeMemoryWorker(t) {
+  const workerUrl = new URL('../src/integration/package-import-worker.js', import.meta.url).href;
+  const native = new NodeWorker(`
+    const { parentPort } = require('node:worker_threads');
+    globalThis.self = { postMessage: (data, transfer) => {
+      if (data.ok && data.family && (transfer?.length !== 1 || transfer[0] !== data.family.song.buffer)) throw new Error('memory reply must transfer its one shared audio buffer');
+      parentPort.postMessage(data, transfer);
+    } };
+    import(${JSON.stringify(workerUrl)}).then(() => {
+      parentPort.on('message', data => self.onmessage({ data }));
+    }).catch(error => { throw error; });
+  `, { eval: true });
+  t.after(() => native.terminate());
+  const adapter = {
+    onmessage: null, onerror: null, onmessageerror: null,
+    messages: [], responses: [], terminateCount: 0,
+    postMessage(message, transfer) { this.messages.push({ message, transfer }); native.postMessage(message, transfer); },
+    terminate() { this.terminateCount++; void native.terminate(); }
+  };
+  native.on('message', data => { adapter.responses.push(data); adapter.onmessage?.({ data }); });
+  native.on('error', error => adapter.onerror?.({ message: error.message, preventDefault() {} }));
+  native.on('messageerror', () => adapter.onmessageerror?.());
+  return adapter;
+}
+
+for (const version of [null, 3]) test(`memory client dispatches actual worker and returns shared native wrappers v${version ?? 'ordinary'} without detaching caller`, async t => {
+  const { bundle, song } = version === null ? fixture() : await annotatedFixture(version);
+  const before = structuredClone(bundle), audio = song.slice(), worker = nativeMemoryWorker(t);
+  let checkpoints = 0;
+  const pending = prepareConvertedSong(bundle, song, source, { workerFactory: () => worker, checkpoint: async () => { checkpoints++; } });
+  assert.equal(song.byteLength, audio.byteLength, 'outbound transport never detaches original audio');
+  assert.deepEqual(song, audio);
+  const family = await pending;
+  assert.equal(worker.messages.length, 1);
+  assert.equal(worker.messages[0].message.operation, 'prepare-memory');
+  assert.ok(!worker.messages[0].transfer?.length, 'outbound preparation has no transfer list');
+  assert.equal(worker.messages[0].message.bundle, bundle);
+  assert.equal(worker.messages[0].message.song, song);
+  assert.equal(family.bundle, bundle, 'original bundle reference restored only on host');
+  assert.equal(family.source, source, 'original source reference restored only on host');
+  assert.notEqual(family.song, song); assert.notEqual(family.song.buffer, song.buffer);
+  assert.deepEqual(family.song, audio); assert.deepEqual(song, audio);
+  assert.deepEqual(bundle, before); assert.ok(checkpoints > 0);
+  const response = worker.responses[0];
+  assert.equal(response.ok, true); assert.equal(Object.hasOwn(response.family, 'bundle'), false);
+  assert.equal(Object.hasOwn(response.family, 'source'), false);
+  assert.equal(Object.hasOwn(response, 'selection'), false, 'preparation is not persistence');
+  assert.equal(worker.terminateCount, 1);
+  const content = createAeroContentRuntime(); t.after(() => content.destroy());
+  for (const entry of family.entries) {
+    assert.equal(entry.wrapper.assets[0].bytes, family.song, 'all returned wrappers share one transferred audio object');
+    await content.loadPackage(entry.wrapper);
+    assert.equal(content.getSnapshot().state, 'ready');
+    assert.equal(content.getSnapshot().packageId, entry.packageId);
+    assert.deepEqual(content.readAsset(bundle.songFilename), audio);
+    if (version !== null) assert.equal(content.getMusicalVariants().chartBindings.find(binding => binding.packageId === entry.packageId).packageHash, entry.wrapper.packageHash);
+  }
+  assert.deepEqual(song, audio, 'native validation does not mutate or detach original');
+});
+
+for (const defect of ['invalid chart', 'stale selected binding']) test(`memory client actual worker rejects ${defect} without mutating caller`, async t => {
+  const { bundle, song } = defect === 'invalid chart' ? fixture() : await annotatedFixture(3);
+  if (defect === 'invalid chart') bundle.packages[1].package.packageId = '';
+  else bundle.musicalVariants.chartBindings[1].packageHash = `sha256:${'0'.repeat(64)}`;
+  const before = structuredClone(bundle), audio = song.slice(), worker = nativeMemoryWorker(t);
+  await assert.rejects(prepareConvertedSong(bundle, song, source, { workerFactory: () => worker }), defect === 'invalid chart' ? /invalid|validation/i : /binding|hash/i);
+  assert.deepEqual(bundle, before); assert.deepEqual(song, audio);
+  assert.equal(worker.terminateCount, 1); assert.equal(worker.responses[0].ok, false);
+});
+
+for (const shape of ['nonenumerable', 'accessor']) test(`memory transport preserves rejection of ${shape} musical sidecar before clone`, async () => {
+  const { bundle, song } = fixture(); let getters = 0, workers = 0;
+  Object.defineProperty(bundle, 'musicalVariants', shape === 'nonenumerable'
+    ? { value: {}, enumerable: false }
+    : { get() { getters++; return {}; }, enumerable: true });
+  await assert.rejects(prepareConvertedSong(bundle, song, source, { workerFactory: () => { workers++; return controlledMemoryWorker(); } }), /own data field/);
+  assert.equal(getters, 0, 'transport must not evaluate a sidecar accessor');
+  assert.equal(workers, 0, 'transport must not silently drop the selected sidecar');
+});
+
+function controlledMemoryWorker(dispatch = () => {}) {
+  return { onmessage: null, onerror: null, onmessageerror: null, terminateCount: 0, messages: [],
+    postMessage(message, transfer) { this.messages.push({ message, transfer }); dispatch(this); },
+    terminate() { this.terminateCount++; } };
+}
+
+test('memory client pre-abort never creates worker; pending cancellation terminates and ignores late messages', async () => {
+  const { bundle, song } = fixture(), audio = song.slice(), pre = new AbortController();
+  const reason = new DOMException('native preparation cancelled', 'AbortError'); pre.abort(reason);
+  await assert.rejects(prepareConvertedSong(bundle, song, source, { signal: pre.signal, workerFactory: () => assert.fail('no worker after pre-abort') }), error => error === reason);
+  const controller = new AbortController(), worker = controlledMemoryWorker();
+  const pending = prepareConvertedSong(bundle, song, source, { signal: controller.signal, workerFactory: () => worker });
+  controller.abort(reason);
+  await assert.rejects(pending, error => error === reason);
+  assert.equal(worker.terminateCount, 1); assert.deepEqual(song, audio);
+  worker.onmessage?.({ data: { ok: false, error: { message: 'late worker failure' } } });
+  assert.equal(worker.terminateCount, 1);
+});
+
+for (const failure of ['reply', 'onerror', 'onmessageerror', 'postMessage']) test(`memory client ${failure} failure rejects and terminates without detaching caller`, async () => {
+  const { bundle, song } = fixture(), audio = song.slice();
+  const worker = controlledMemoryWorker(instance => {
+    if (failure === 'postMessage') throw new Error('synthetic dispatch failure');
+    queueMicrotask(() => {
+      if (failure === 'reply') instance.onmessage({ data: { ok: false, error: { message: 'synthetic validation failure', code: 'memory_test', stage: 'prepare-memory' } } });
+      else instance[failure]({ message: 'synthetic transport failure', preventDefault() {} });
+    });
+  });
+  await assert.rejects(prepareConvertedSong(bundle, song, source, { workerFactory: () => worker }), error => {
+    assert.ok(error instanceof Error); assert.ok(error.message.length > 0);
+    if (failure === 'reply') { assert.equal(error.code, 'memory_test'); assert.equal(error.stage, 'prepare-memory'); }
+    return true;
+  });
+  assert.equal(worker.terminateCount, 1); assert.deepEqual(song, audio);
+});
+
+test('memory client cancellation rejects and terminates while its native checkpoint remains unresolved', { timeout: 1000 }, async () => {
+  const { bundle, song } = fixture(), audio = song.slice(), controller = new AbortController();
+  const reason = new DOMException('cancel while checkpoint is pending', 'AbortError');
+  let release, entered;
+  const checkpoint = new Promise(resolve => { release = resolve; });
+  const checkpointEntered = new Promise(resolve => { entered = resolve; });
+  const worker = controlledMemoryWorker(instance => queueMicrotask(() => instance.onmessage({ data: { ok: true, family: {} } })));
+  const pending = prepareConvertedSong(bundle, song, source, { signal: controller.signal, workerFactory: () => worker,
+    checkpoint: () => { entered(); return checkpoint; }
+  });
+  const outcome = pending.then(() => ({ resolved: true }), error => ({ error }));
+  try {
+    await checkpointEntered;
+    controller.abort(reason);
+    const settled = await Promise.race([outcome, new Promise(resolve => setImmediate(() => resolve({ stillPending: true })))]);
+    assert.equal(settled.error, reason, 'cancellation settles before any checkpoint release, with the exact reason');
+    assert.equal(worker.terminateCount, 1, 'worker terminates without waiting for checkpoint');
+    assert.deepEqual(song, audio);
+  } finally {
+    release(); // A broken implementation fails promptly, rather than leaving a hanging test.
+    await outcome;
+  }
+});
+
+for (const checkpointFailure of ['abort', 'throw']) test(`memory client honors ${checkpointFailure} after actual worker response at checkpoint`, async t => {
+  const { bundle, song } = fixture(), audio = song.slice(), worker = nativeMemoryWorker(t), controller = new AbortController();
+  const reason = checkpointFailure === 'abort' ? new DOMException('late native deadline', 'AbortError') : new Error('checkpoint failure');
+  await assert.rejects(prepareConvertedSong(bundle, song, source, { signal: controller.signal, workerFactory: () => worker,
+    checkpoint: async () => { if (checkpointFailure === 'abort') controller.abort(reason); else throw reason; }
+  }), error => error === reason);
+  assert.equal(worker.responses[0].ok, true, 'late checkpoint cannot publish an already prepared family');
+  assert.equal(worker.terminateCount, 1); assert.deepEqual(song, audio);
 });
 
 test("client preserves persistence failure message and code without mislabeling it as export", async () => {

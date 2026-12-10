@@ -12,9 +12,29 @@ import { createSongPreparation, preparationFailureDetails } from '../src/integra
 import { defaultWorkoutModifiers } from '../src/workout-modifiers.js';
 import { createGuestAthleteRatingStore, emptyAthleteRatingState, planAdaptiveSong } from "../src/athlete-adaptive.js";
 import { storedKneeAnalysis } from "../src/import-knee-analysis.js";
-import { prepareConvertedSongInMemory } from "../src/integration/package-import-worker.js";
+import { Worker as NodeWorker } from "node:worker_threads";
+import { prepareConvertedSong as prepareConvertedSongInWorker } from "../src/integration/package-import-client.js";
 import { createAeroContentRuntime } from "@aerobeat/web-content";
 import * as gameplaySelection from "../src/gameplay-mode-selection.js";
+
+// Execute production memory dispatch in a real thread; only browser transport is adapted.
+function memoryPreparationWorker() {
+  const workerUrl = new URL('../src/integration/package-import-worker.js', import.meta.url).href;
+  const native = new NodeWorker(`
+    const { parentPort } = require('node:worker_threads');
+    globalThis.self = { postMessage: (data, transfer) => parentPort.postMessage(data, transfer) };
+    import(${JSON.stringify(workerUrl)}).then(() => {
+      parentPort.on('message', data => self.onmessage({ data }));
+    }).catch(error => { throw error; });
+  `, { eval: true });
+  const adapter = { onmessage: null, onerror: null, onmessageerror: null,
+    postMessage(message, transfer) { native.postMessage(message, transfer); },
+    terminate() { void native.terminate(); } };
+  native.on('message', data => adapter.onmessage?.({ data }));
+  native.on('error', error => adapter.onerror?.({ message: error.message, preventDefault() {} }));
+  native.on('messageerror', () => adapter.onmessageerror?.());
+  return adapter;
+}
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 function deferred() { let resolve, reject; const promise = new Promise((r, j) => { resolve = r; reject = j; }); return { promise, resolve, reject }; }
@@ -243,7 +263,7 @@ function producedHostRun({ xr = false, hostedAdvance = true, active = true, purp
     showFlatGameplay: (phase, view) => { flatUi.phase = phase; flatUi.view = view; views.push({ phase, view }); },
     refreshLibraryPlace() {}, showRound5() {}, showResults() {}, dispatchEvent() {}, CustomEvent: class {}, backButton: { click() {} },
     round5Host: { update: view => updates.push(view) },
-    apiContent: { isApiSong: () => true, playlistStarted() {}, playlistFinished: (...args) => finishes.push(args), songEnded: event => ended.push(event) },
+    apiContent: { isApiSong: () => true, clearPreviewAudio() {}, playlistStarted() {}, playlistFinished: (...args) => finishes.push(args), songEnded: event => ended.push(event) },
     nextSong: { clear() { clears++; }, take: async (...args) => { takes.push(args); return { collectionId: 'current', packageId: 'current' }; }, start: (...args) => calls.push(args) }
   });
   const data = { collectionId: 'library', packageId: 'downloaded', title: 'Downloaded' };
@@ -583,7 +603,8 @@ function familyConsumer(audio = null, preparedSong = null, sourceProvider = "bea
   const projections = between('function productLibraryPackages(', 'function currentDpr(');
   const scalars = source.split('\n').filter((line) => line.startsWith('function boundedString(') || line.startsWith('function dataValue(') || line.startsWith('function packageFromEnvelope(')).join('\n');
   const { Consumer } = vm.runInNewContext(`${scalars}\n${projections}\n${between('const preparedNextFamilies =', 'export class AeroGame')}\nclass Consumer {${methods}}; ({Consumer});`, {
-    Symbol, WeakMap, JSON, DOMException, AbortSignal, performance, Date, planAdaptiveSong, storedKneeAnalysis, prepareConvertedSongInMemory,
+    Symbol, WeakMap, JSON, DOMException, AbortSignal, performance, Date, planAdaptiveSong, storedKneeAnalysis,
+    prepareConvertedSongInWorker: (bundle, song, source, options) => prepareConvertedSongInWorker(bundle, song, source, { ...options, workerFactory: memoryPreparationWorker }),
     contentSource: (value) => value, playableContent: () => true,
     rulesetIds: [flow], conversionRecipeIds: [], boxingGameplayRulesetIds: [], flowGameplayRulesetIds: [flow], gameplayRulesetIds: { flow },
     stringList: (value) => value, isBoxingColliderRulesetId: () => false, flowReimportReason: () => false, reimportReason: () => null,
@@ -1287,7 +1308,8 @@ test("actual API prepare retains the imported selection when warming is unavaila
   const selection = { collectionId: "next", packageId: "next-Easy" }, controller = new AbortController(), events = [];
   const checkpoint = source.slice(source.indexOf('async function songCheckpoint('), source.indexOf('\n/** Report only'));
   const run = vm.runInNewContext(`${checkpoint}\n(${prepare})`, {
-    Symbol, songPreparationWait, api: {}, ports: {}, say() {},
+    Symbol, songPreparationWait, api: {}, ports: {}, say() {}, previewAudio: null,
+    clearPreviewAudio() {},
     prepareApiSong: async () => { events.push("pick/import"); return selection; },
     game: { async [Symbol.for("aerobeat.web-assembly.internal-next-package-family")](value) { assert.equal(value, selection); events.push("warm"); throw new Error("stale"); } }
   });
@@ -1439,7 +1461,9 @@ test('Root adaptive memory siblings use actual public SDK without authoring/IDB'
   assert.ok(plan, f.game.adaptiveNote);
   assert.equal(f.siblingInputs.length, 1);
   assert.equal(f.siblingInputs[0].length, 5);
-  assert.ok(f.siblingInputs[0].every(wrapper => wrapper.assets[0].bytes === f.song));
+  assert.notEqual(f.family.song, f.song, 'worker owns its returned audio, not the caller input');
+  assert.deepEqual(f.family.song, f.song);
+  assert.ok(f.siblingInputs[0].every(wrapper => wrapper.assets[0].bytes === f.family.song), 'all native siblings share the single returned audio object');
   assert.ok(f.graph.content.getSnapshot().siblingCharts);
 });
 

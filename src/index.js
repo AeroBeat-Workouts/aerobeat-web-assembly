@@ -18,8 +18,7 @@ import { boxingTargetHeightWorldY, canonicalPrototypeProfileJson } from "@aerobe
 import { isBodyMetricsProfile } from "@aerobeat/web-input";
 import { captureXrBodyMetrics, isXrBodyMetrics, restoreXrBodyMetrics } from "./xr-body-metrics.js";
 import { createXrContentWorkGate } from "./xr-content-work-gate.js";
-import { prepareConvertedSongInMemory } from "./integration/package-import-worker.js";
-import { importConvertedSong } from "./integration/package-import-client.js";
+import { importConvertedSong, prepareConvertedSong as prepareConvertedSongInWorker } from "./integration/package-import-client.js";
 import { pulseXrJudgement } from "./xr-hit-haptics.js";
 import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web-content";
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "./knee-hand-sequence-runtime.js";
@@ -2045,7 +2044,7 @@ export class AeroGame extends HTMLElement {
     const signal = this.activeAbort?.signal
       ? options.signal ? AbortSignal.any([options.signal, this.activeAbort.signal]) : this.activeAbort.signal
       : options.signal;
-    const family = await prepareConvertedSongInMemory(bundle, song, source, { ...options, signal });
+    const family = await prepareConvertedSongInWorker(bundle, song, source, { ...options, signal });
     signal?.throwIfAborted();
     if (!this.isCurrent(generation, graph)) throw new DOMException("Song preparation stale", "AbortError");
     Object.assign(family, { graph, generation, signal, cacheState: "pending", published: false });
