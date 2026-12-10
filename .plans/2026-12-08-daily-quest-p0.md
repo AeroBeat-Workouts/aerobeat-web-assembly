@@ -2,7 +2,31 @@
 
 Status: approved, in progress. Owner: Lead467, pico/session-4672642e-3b18-4eaa-b364-1df9269fb221. Coordinator: pico/session-43415b9f-d800-4133-977e-393b093a76a8 (C4). Bead: aerobeat-web-assembly-fz8cg. Repository: aerobeat-web-assembly-menu-integration, current branch menu-integration. Goal: goal-868445a7-8a2c-4e56-881c-98c6516909c7; cap Maximum safe integer.
 
-## Current checkpoint — December 10, 16:07 ET — R16 approved; ONE source pass running
+## Current checkpoint — December 10, 16:31 ET — local checks ready; ONE build then report/wait; Quest3 HUMAN HOLD
+
+**C4 confirms disposition16:30:** finish local checks/provenance and ONE coherent8d build, explicitly retaining the unresolved baseline3000ms timeout as NOT PASS; then STOP before hardware and report ready. Do not start either new native capture while awaiting the next direction, and NEVER claim/touch Quest3 until Derrick releases his workout hold. Goal stays active; this is an execution dependency, not terminal completion/pause.
+
+**Restored candidate intake153 completes exit0/collected:** all20 snapshot identities and seasonal assets PASS, normal JSDoc/public-import/component/docs checks PASS, non-Content pins exactly match current Parent HEAD, Root product `src/` is byte-identical to914950c0 (R14/R15). Only Content pin/tree and matching expected short SHA change. README now accurately separates source readiness, the154/155 coupled result and same-prior-SDK timeout from unproven native gain. Next: explicit owned four-file commit/push, ONE distinct `dist-dec10-preview-r16` build from that frozen source, collect output and report exact build identity/readiness to C4. No new hardware/API/actors.
+
+### Comparison result — December10,16:30 ET
+
+**ONE c36 comparison completes (job152, exit1): the same newer-owner case ALSO times out at3002.426ms, with identical post-timeout Missing AbortError.** Candidate alone times out3004.817ms. The controlled prior-SDK comparison therefore does NOT establish an R16-specific ownership regression. It does NOT make the case PASS or prove the exact host/fixture cause. Parent stops timeout retries and changes no source/assertion/deadline. Candidate8d pin is restored; job153 runs normal snapshot staging/all20 snapshot gate plus the statics/provenance tail skipped by149. Report comparison and disposition to C4: GO with this explicit baseline gap for remaining local checks/ONE coherent build; native KEEP/DROP still pending and Quest3 still reserved for Derrick. No headset claim or build has started yet.
+
+### Approved baseline comparison and hardware hold — December10,16:27 ET
+
+**Hardware priority from C4 at16:26: Derrick wants Quest3 for his workout NOW.** No R16 claim exists; prior Q3 is fully cleaned/released15:31. Parent confirms no child/headset work. Do NOT claim/capture/control Quest3 until Derrick releases it; local source/test/intake/build prep remain authorized. This hold does not grant permission to pause/finish the P0 goal.
+
+**Isolated candidate repeats the unchanged timeout:** job150 exits1 at3004.817ms. No functional assertion failure before timeout is established. Parent reports the real intake blocker to C4 and starts ONE same-host priorSDKc36 comparison using the existing normal snapshot and exact same test/3000ms deadline. Temporarily set ONLY Content pin back toc36 for this baseline, stage normally, run focused case, then restore8d and normal staging regardless of result. Expected-test pin remains8d; do not run/claim the all20 snapshot gate during the temporary baseline. No further retries or deadline/fixture/assertion changes; this is bounded failure diagnosis, not a second coder/review loop.
+
+### Source review and initial diagnosis — December10,16:22 ET
+
+**SDK8d748a0f64bf9ed8e9a273f7fc94e29754481547/tree4c37be59948cbb6c805b59e7318a70173db2a767 is clean/pushed; coder ALLSTOP.** Parent reviews the complete product/parity diff once. Only sortValueSteps changes product behavior;7 exact-byte/hash and3 exact-cadence cases augment the existing script. SDK npm test/statics/52groups/73 real Workers pass. Parent normal Content-only staging starts after ALLSTOP; all other pins/Root product runtime remain unchanged. Job149's155 coupled Root cases produce154PASS/1cancelled, exit1; statics/provenance tail did NOT run because set-e stopped there. No native claim/build is started.
+
+**Exact observed intake failure:** `Preview native full-family pending newer-owner releases opaque handle without clearing a newer slot` times out at3003.978ms against its UNCHANGED3000ms limit, at `test/integration-next-song.test.js:1538`. Its post-timeout asynchronous activity reports missing AbortError. Expected behavior is that the new family survives, the old pending handle/token releases, and no extra decode occurs. Execution includes memoryConsumer's genuine family setup, old pending preparation and another complete newer family before controller.abort at1558; timeout cleanup at1540 resolves the old gate early. This plausibly explains the later missing-rejection symptom but is NOT yet proven to exclude a product regression. Shared-host load is7.92 with other active CPU consumers; do not alter/kill foreign processes.
+
+**Bounded diagnosis before any fix:** leading hypothesis is three-family setup overrunning the3s test budget under coupled/shared-host load; alternatives are R16 traversal overhead or a real ownership regression. No prior fixes or assertion/deadline changes were attempted. Minimum check is the EXACT same newer-owner case alone under the SAME3000ms limit and unchanged source/fixtures. One focused rerun will distinguish a reproducible lifecycle failure from a coupled timing cancellation; if it fails, stop intake and report the concrete result rather than relax the deadline or loop. No code fix is authorized or proposed from this timeout alone. Keep the first failure in the final record even if the focused check passes.
+
+### Prior approved source-pass checkpoint — December10,16:07 ET
 
 **C4 explicitly approves the proposed iterative-DFS R16 at16:06.** Scope is ONLY SDK `src/runtime-data.js:265–280` plus focused parity regressions in existing validation scripts. Every check/visit/yield/canonical byte/hash/4–32ms gate/full-five/atomic-ownership invariant below is binding. No cache/trust/API/wire/Root/Renderer change; .27 stays separate. C4 approves one coder, one Parent intake/review, one coherent build, SAME both-Quest paired flow and full cleanup. KEEP/DROP and all public/143/knee/UI/Ghost holds remain exactly as proposed.
 
