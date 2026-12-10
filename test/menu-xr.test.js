@@ -91,3 +91,131 @@ test("a select or selectend for a source PlayCanvas no longer knows does not thr
   xr.input._addInputSource({});
   assert.equal(xr.input.inputSources.length, 1, "new input sources are still added");
 });
+
+// Identity-pose math only: enough to exercise createXr's native pose cache and
+// actual update/selection paths without starting a browser or renderer.
+class RayVec3 {
+  constructor(x = 0, y = 0, z = 0) { this.set(x, y, z); }
+  set(x, y, z) { Object.assign(this, { x, y, z }); return this; }
+  copy(v) { return this.set(v.x, v.y, v.z); }
+  mulScalar(k) { return this.set(this.x * k, this.y * k, this.z * k); }
+  add(v) { return this.set(this.x + v.x, this.y + v.y, this.z + v.z); }
+  distance(v) { return Math.hypot(this.x - v.x, this.y - v.y, this.z - v.z); }
+  normalize() { return this.mulScalar(1 / (Math.hypot(this.x, this.y, this.z) || 1)); }
+}
+class IdentityQuat {
+  set(x, y, z, w) { assert.deepEqual([x, y, z, w], [0, 0, 0, 1]); return this; }
+  transformVector(v, out) { return out.copy(v); }
+}
+function nativeSelectXr(t) {
+  const sources = ["left", "right"].map((handedness, i) => ({
+    handedness, targetRayMode: "tracked-pointer", selecting: false,
+    inputSource: { targetRaySpace: {} }, position: new RayVec3(i + 1, 2, 3), poseAvailable: true
+  }));
+  const input = Object.assign(emitter(), { inputSources: sources });
+  const xr = Object.assign(emitter(), {
+    supported: true, input, _referenceSpace: {}, isAvailable: () => true,
+    end(cb) { xr.fire("end"); cb?.(); }
+  });
+  const handRays = [], activations = [], presses = [];
+  let wasPressed = false;
+  const hands = { setRay(ray) {
+    handRays.push(ray);
+    if (ray?.pressed && !wasPressed) activations.push([ray.x, ray.y]);
+    wasPressed = Boolean(ray?.pressed);
+  } };
+  const identity = { transformPoint: (v, out) => out.copy(v), transformVector: (v, out) => out.copy(v) };
+  const pc = { Vec3: RayVec3, Quat: IdentityQuat, Color: class {}, XRTYPE_VR: "immersive-vr", XRSPACE_LOCALFLOOR: "local-floor", XRSPACE_LOCAL: "local" };
+  const api = createXr({
+    pc, app: { xr, drawLine() {} }, hands,
+    cam: { getPosition: () => new RayVec3(0, 1.6, 0) }, rig: { getWorldTransform: () => identity },
+    rayToDesign: o => ({ x: o.x * 10, y: o.y * 10, depth: 1, point: new RayVec3(o.x, o.y, o.z - 1) }),
+    onStart() {}, onEnd() {}
+  });
+  api.onPress((o, d, source) => presses.push(source));
+  const pose = () => xr.fire("update", { getPose(space) {
+    const source = sources.find(s => s.inputSource.targetRaySpace === space);
+    return source?.poseAvailable ? { transform: { position: source.position, orientation: { x: 0, y: 0, z: 0, w: 1 } } } : null;
+  } });
+  const frame = () => { pose(); api.update(); };
+  const start = source => { source.selecting = true; input.fire("selectstart", source); };
+  t.after(() => api.destroy());
+  xr.fire("start"); frame();
+  return { api, xr, input, sources, frame, pose, start, handRays, activations, presses };
+}
+
+test("native interceptSelect reserves before hands/verbs and moves both held controller sources", t => {
+  const f = nativeSelectXr(t), events = [];
+  f.api.interceptSelect({
+    press(o, d, s) { assert.equal(f.presses.length, 0); events.push(["press", s, o.x]); return true; },
+    move(o, d, s) { events.push(["move", s, o.x]); }, release() {}, cancel() {}
+  });
+  for (const source of f.sources) f.start(source);
+  f.sources[0].position.x = 4; f.sources[1].position.x = 5; f.frame();
+  assert.deepEqual(events, [["press", f.sources[0], 1], ["press", f.sources[1], 2], ["move", f.sources[0], 4], ["move", f.sources[1], 5]]);
+  assert.deepEqual(f.presses, []); assert.deepEqual(f.activations, []);
+  assert.equal(f.handRays.at(-1).pressed, false);
+  assert.equal(f.api.ray(f.sources[0]).o.x, 4, "native frame refreshed the source ray cache");
+});
+
+test("reserved release runs in native select before queued callbacks, including callbacks queued by release", t => {
+  const f = nativeSelectXr(t), events = []; let inSelect = false;
+  const source = f.sources[0];
+  f.api.interceptSelect({ press: () => true, move() {}, cancel() {}, release(o, d, s) {
+    assert.ok(inSelect); assert.equal(s, source); assert.equal(o.x, 1); assert.equal(d.z, -1);
+    events.push("release"); f.api.runAfterSelect(() => { assert.ok(inSelect); events.push("release-queued"); });
+  } });
+  f.start(source); f.api.runAfterSelect(() => { assert.ok(inSelect); events.push("already-queued"); });
+  source.selecting = false; inSelect = true; f.input.fire("select", source); inSelect = false;
+  assert.deepEqual(events, ["release", "already-queued", "release-queued"]);
+  f.frame(); f.input.fire("select", source);
+  assert.deepEqual(events, ["release", "already-queued", "release-queued"], "release and queued work run once");
+  assert.deepEqual(f.activations, []); assert.deepEqual(f.presses, []);
+});
+
+test("outside false interception preserves native rising-edge hands selection and verb onPress", t => {
+  const f = nativeSelectXr(t), events = [], source = f.sources[1];
+  f.api.onPress(() => events.push("verb"));
+  f.api.interceptSelect({ press() { events.push("intercept"); return false; }, move() { assert.fail("outside move intercepted"); }, release() { assert.fail("outside release intercepted"); }, cancel() {} });
+  f.start(source); f.frame(); f.frame();
+  assert.deepEqual(events, ["intercept", "verb"]);
+  assert.deepEqual(f.presses, [source]); assert.deepEqual(f.activations, [[20, 20]]);
+  assert.equal(f.handRays.at(-1).pressed, true);
+  source.selecting = false; f.input.fire("select", source); f.frame();
+  f.start(source); f.frame(); assert.equal(f.activations.length, 2);
+});
+
+test("disposing a held reservation cancels once and blocks native activation until physical release", t => {
+  const f = nativeSelectXr(t), cancelled = [], source = f.sources[1];
+  const off = f.api.interceptSelect({ press: () => true, move() {}, release() { assert.fail("disposed release"); }, cancel(s) { cancelled.push(s); } });
+  f.start(source); f.frame(); off(); off(); f.frame(); f.frame();
+  assert.deepEqual(cancelled, [source]); assert.equal(f.handRays.at(-1).pressed, false);
+  assert.deepEqual(f.activations, []); assert.deepEqual(f.presses, []);
+  source.selecting = false; f.input.fire("select", source); f.frame();
+  f.start(source); f.frame();
+  assert.deepEqual(f.presses, [source]); assert.deepEqual(f.activations, [[20, 20]]);
+});
+
+test("native pose loss, source removal and XR end cancel reserved gestures without release", t => {
+  for (const reason of ["pose", "remove", "end"]) {
+    const f = nativeSelectXr(t), cancelled = [], source = f.sources[1];
+    f.api.interceptSelect({ press: () => true, move() {}, release() { assert.fail(`${reason} released a cancelled gesture`); }, cancel(s) { cancelled.push(s); } });
+    f.start(source); f.frame();
+    if (reason === "pose") { source.poseAvailable = false; f.frame(); source.poseAvailable = true; f.frame(); }
+    if (reason === "remove") { f.sources.splice(f.sources.indexOf(source), 1); f.input.fire("remove", source); f.frame(); }
+    if (reason === "end") f.xr.fire("end");
+    assert.deepEqual(cancelled, [source], reason);
+    f.input.fire("select", source); assert.deepEqual(cancelled, [source]);
+    assert.deepEqual(f.activations, [], reason); assert.deepEqual(f.presses, [], reason);
+    if (reason === "pose") assert.equal(f.handRays.at(-1).pressed, false, "returning pose while still held stays blocked");
+  }
+});
+
+test("selectend without select is cancellation on selecting=false update, never a click", t => {
+  const f = nativeSelectXr(t), cancelled = [], source = f.sources[1];
+  f.api.interceptSelect({ press: () => true, move() {}, release() { assert.fail("selectend synthesized a click"); }, cancel(s) { cancelled.push(s); } });
+  f.start(source); f.frame();
+  source.selecting = false; f.input.fire("selectend", source); f.frame();
+  assert.deepEqual(cancelled, [source]); assert.deepEqual(f.activations, []);
+  f.input.fire("select", source); assert.deepEqual(cancelled, [source]);
+});

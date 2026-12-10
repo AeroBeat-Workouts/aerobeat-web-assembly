@@ -57,6 +57,21 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
   const pressListeners = new Set();       // called on each trigger or pinch press (see onPress)
   /** @type {Set<(origin: import("playcanvas").Vec3, dir: import("playcanvas").Vec3, source: unknown) => void>} */
   const squeezeListeners = new Set();     // called on each squeeze (grip) press (see onSqueeze)
+  /** Opt-in gesture reservation, before the ordinary target/verb press path.
+   * @typedef {{press:(o:import('playcanvas').Vec3,d:import('playcanvas').Vec3,source:unknown)=>boolean,
+   * move:(o:import('playcanvas').Vec3,d:import('playcanvas').Vec3,source:unknown)=>void,
+   * release:(o:import('playcanvas').Vec3,d:import('playcanvas').Vec3,source:unknown)=>void,
+   * cancel:(source:unknown)=>void}} SelectInterceptor */
+  /** @type {SelectInterceptor|null} */
+  let selectInterceptor = null;
+  /** @type {Set<import('playcanvas').XrInputSource>} */
+  const reservedSelects = new Set();
+  // A cancelled/disposed reservation stays consumed until physical release.
+  /** @type {Set<import('playcanvas').XrInputSource>} */
+  const blockedSelects = new Set();
+  /** @param {import('playcanvas').XrInputSource} source */
+  function cancelSelect(source) { if (reservedSelects.delete(source)) selectInterceptor?.cancel(source); }
+  const cancelSelects = () => { for (const source of reservedSelects) cancelSelect(source); };
   const emit = () => { for (const fn of listeners) fn(); };
 
   /** @param {string} type @param {boolean} ok */
@@ -76,17 +91,27 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
   }
   const onXrStart = () => { presenting = true; primary = null; onStart(space); emit(); };
   const onXrEnd = () => {
-    presenting = false; rays.clear(); primary = null; hit = null; hands.setRay(null); afterSelect = [];
+    cancelSelects(); blockedSelects.clear(); presenting = false; rays.clear(); primary = null; hit = null; hands.setRay(null); afterSelect = [];
     flatPending = !restoreFlat; onEnd(restoreFlat); restoreFlat = true; emit();
   };
   // WebXR "select" (trigger or pinch released) is a user activation on Quest: work queued with
   // runAfterSelect runs here, so it may start another XR session or play audio.
-  const onSelect = (/** @type {import("playcanvas").XrInputSource} */ src) => { if (src === INERT || !presenting) return; const fns = afterSelect; afterSelect = []; for (const fn of fns) fn(); };
+  const onSelect = (/** @type {import("playcanvas").XrInputSource} */ src) => {
+    if (src === INERT || !presenting) return;
+    if (reservedSelects.has(src)) {
+      const ray = rays.get(src);
+      if (ray) { reservedSelects.delete(src); selectInterceptor?.release(ray.o, ray.d, src); }
+      else cancelSelect(src);
+    }
+    const fns = afterSelect; afterSelect = []; for (const fn of fns) fn();
+  };
   /** @param {import("playcanvas").XrInputSource} src */
   const onSelectStart = (src) => {
     if (src === INERT) return;
+    cancelSelect(src); blockedSelects.delete(src);
     primary = src; selects++;
     const ray = rays.get(src);
+    if (ray && selectInterceptor?.press(ray.o, ray.d, src)) { reservedSelects.add(src); blockedSelects.add(src); return; }
     if (ray) for (const fn of pressListeners) fn(ray.o, ray.d, src);
   };
   /** @param {import("playcanvas").XrInputSource} src */
@@ -96,7 +121,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
     if (ray) for (const fn of squeezeListeners) fn(ray.o, ray.d, src);
   };
   /** @param {import("playcanvas").XrInputSource} src */
-  const onRemove = (src) => { if (primary === src) primary = null; };
+  const onRemove = (src) => { cancelSelect(src); blockedSelects.delete(src); rays.delete(src); if (primary === src) primary = null; };
   // Each source's ray comes from its WebXR target-ray pose: the browser's own pointer for a
   // controller, and for a tracked hand the steadied pinch ray (PlayCanvas's hand ray follows the
   // fingers, so it swings away from the target as the pinch closes).
@@ -110,7 +135,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
     const m = rig.getWorldTransform();
     for (const s of xr.input.inputSources) {
       const pose = frame.getPose(s.inputSource.targetRaySpace, space);
-      if (!pose) { rays.delete(s); continue; }
+      if (!pose) { cancelSelect(s); rays.delete(s); continue; }
       const r = rays.get(s) ?? { o: new pc.Vec3(), d: new pc.Vec3() };
       const { position: p, orientation: q } = pose.transform;
       m.transformPoint(lp.set(p.x, p.y, p.z), r.o);
@@ -144,9 +169,14 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
       const ray = rays.get(s);
       if (!ray) continue;
       const { o, d } = ray;
+      if (reservedSelects.has(s)) {
+        if (s.selecting) selectInterceptor?.move(o, d, s);
+        else cancelSelect(s); // selectend without select: cancellation, never a click
+      }
+      if (!s.selecting) blockedSelects.delete(s);
       if (s === src) {
         hit = rayToDesign(o, d);
-        hands.setRay(hit ? { x: hit.x, y: hit.y, pressed: s.selecting } : { x: -1e5, y: -1e5, pressed: false });
+        hands.setRay(hit ? { x: hit.x, y: hit.y, pressed: s.selecting && !blockedSelects.has(s) } : { x: -1e5, y: -1e5, pressed: false });
       }
       far.copy(d).mulScalar(s === src && hit ? hit.point.distance(o) : o.distance(cam.getPosition()) * 4).add(o);
       app.drawLine(o, far, s === src ? ON : OFF, false);
@@ -218,6 +248,14 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
      * @param {(origin: import("playcanvas").Vec3, dir: import("playcanvas").Vec3, source: unknown) => void} fn
      */
     onPress(fn) { pressListeners.add(fn); return () => pressListeners.delete(fn); },
+    /** Reserve selected trigger gestures before hands/verbs see a press. Only one host router.
+     * A reserved no-drag click must be emitted from release (inside native select activation).
+     * Unreserved presses retain their normal rising-edge selection and scenery verbs.
+     * @param {SelectInterceptor} handlers */
+    interceptSelect(handlers) {
+      cancelSelects(); selectInterceptor = handlers;
+      return () => { if (selectInterceptor === handlers) { cancelSelects(); selectInterceptor = null; } };
+    },
     /**
      * Calls fn with the world ray of a controller when its squeeze (grip) button is pressed (a
      * tracked hand squeezes by closing its fist), and the input source (see `ray`).
@@ -239,7 +277,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
     /** @param {() => void} fn Called when availability or presenting changes. */
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     destroy() {
-      afterSelect = [];
+      cancelSelects(); selectInterceptor = null; afterSelect = [];
       if (presenting) xr.end();
       if (supported) {
         xr.off("update", onXrUpdate);

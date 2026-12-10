@@ -281,6 +281,15 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
       state.ray = ray ? { x: ray.x, y: ray.y, pressed: Boolean(ray.pressed) } : null;
       if (!ray) state.rayPressed = false;
     },
+    /** Deliberate XR click deferred by a host gesture until native select release.
+     * Uses the same hit-disc rule as updateRay; never starts webcam dwell.
+     * @param {number} x @param {number} y */
+    selectRay(x, y) {
+      if (!state.enabled) return false;
+      const hit = best(overlapped({ x, y }, (state.rects ?? []).filter(([t]) => !t.disabled)));
+      if (!hit?.onSelect) return false;
+      state.input = 'xr'; hit.onSelect('xr'); return true;
+    },
     /** Screen rectangles of every registered target, keyed by name. */
     targetsOnScreen() {
       return Object.fromEntries((state.rects ?? []).map(([t, r]) => [t.name, r]));

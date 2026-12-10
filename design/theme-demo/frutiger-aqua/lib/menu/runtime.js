@@ -801,8 +801,9 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
    * facing the design camera) it crosses inside the target's hit rectangle plus the wrist radius;
    * else the median target plane. Returns the point and its design-frame position.
    * @param {import("playcanvas").Vec3} o @param {import("playcanvas").Vec3} d
+   * @param {number} [planeDepth] Explicit design-camera plane depth for host scroll viewports.
    */
-  function rayToDesign(o, d) {
+  function rayToDesign(o, d, planeDepth) {
     const dn = d.dot(FWD);
     if (dn <= 1e-4) return null;
     const o0 = rayO.sub2(o, CAM_POS).dot(FWD);
@@ -810,7 +811,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     const r = WRIST_DIAMETER / 2;
     /** @type {{t: number, depth: number} | null} */
     let best = null;
-    for (const t of hands.targets) {
+    for (const t of planeDepth === undefined ? hands.targets : []) {
       const rect = rects[t.name];
       if (t.disabled || !rect) continue;
       const depth = rayP.sub2(t.entity.getPosition(), CAM_POS).dot(FWD);
@@ -820,8 +821,8 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       designProject(rayP, rayS);
       if (rayS.x >= rect.left - r && rayS.x <= rect.right + r && rayS.y >= rect.top - r && rayS.y <= rect.bottom + r && (!best || k < best.t)) best = { t: k, depth };
     }
-    const depth = best ? best.depth : targetDepths[targetDepths.length >> 1];
-    const k = best ? best.t : (depth - o0) / dn;
+    const depth = planeDepth ?? (best ? best.depth : targetDepths[targetDepths.length >> 1]);
+    const k = planeDepth === undefined && best ? best.t : (depth - o0) / dn;
     if (k <= 0) return null;
     const point = new pc.Vec3().copy(d).mulScalar(k).add(o);
     designProject(point, rayS);
@@ -1175,6 +1176,12 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     onDestroy(fn) { onDestroy.push(fn); },
     /** Design-camera projection of a world point onto the 1600x1000 design frame (VR probe hook). */
     designProject: (/** @type {import("playcanvas").Vec3} */ p) => { const v = designProject(p, new pc.Vec3()); return { x: v.x, y: v.y, depth: v.z }; },
+
+    /** Native world-ray mapping, optionally at a host viewport's design-camera depth. */
+    rayToDesign,
+    /** Canvas CSS pixels to design pixels on a host viewport's world plane (also after flat camera look).
+     * @param {number} x @param {number} y @param {number} depth */
+    screenToDesign(x, y, depth) { const [o, d] = screenRay(x, y); return rayToDesign(o, d, depth); },
 
     /** The theme context (design-space helpers such as worldAt, pxAt, entity, addRender). */
     context: ctx,
