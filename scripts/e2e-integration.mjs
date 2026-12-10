@@ -2474,16 +2474,28 @@ async function round5FirstVertical(J) {
     // ordinary fixed Flow chart so adaptive changes cannot disguise a transform.
     const modifierCases = ['mirror', 'speed', 'mirror-speed', 'one-handed-left', 'one-handed-right', 'seated'];
     const modifierControl = async (key, activate = true) => {
+      const paging = key => {
+        const x = window.__integration, parts = [...x.round5.kit.items];
+        // Match target() readiness: intersecting/clipped artwork is NOT a native hit target.
+        const ready = p => Boolean(p && p.alive && !p.removing && !p.hidden && p.show >= .99 && p.want === 1
+          && !x.menu.moving && !p.disabled && (typeof p.onSelect !== 'function' || p.target?.live === true));
+        const rows = parts.filter(p => p.alive && !p.removing && p.key.startsWith('preview-mod-'));
+        const index = rows.findIndex(p => p.key === key), row = rows[index];
+        const up = parts.find(p => p.key === 'preview-modifiers-up' && p.alive && !p.removing);
+        const down = parts.find(p => p.key === 'preview-modifiers-down' && p.alive && !p.removing);
+        const visible = rows.findIndex(p => !p.hidden);
+        const state = { ready: ready(row), index, count: rows.length,
+          up: row?.scrollViewports?.some(v => row.y - row.h / 2 < v.y - .01) ?? (visible >= 0 && index < visible),
+          canUp: ready(up), canDown: ready(down), hidden: row?.hidden, disabled: row?.disabled };
+        // Scroll motion temporarily disables BOTH arrows; use existing settle polling, not more holds.
+        return state.ready || state.canUp || state.canDown || index < 0 || (!up && !down) ? state : null;
+      };
       for (let n = 0; n < 18; n++) {
-        const state = await ev(key => {
-          const rows = [...window.__integration.round5.kit.items].filter(p => !p.removing && p.key.startsWith('preview-mod-'));
-          const visible = rows.map((p, i) => ({ p, i })).filter(({ p }) => !p.hidden && !p.removing && p.show > .98 && p.want > .98);
-          const index = rows.findIndex(p => p.key === key);
-          return { ready: visible.some(({ p }) => p.key === key), index,
-            up: visible.length > 0 && index < visible[0].i, count: rows.length };
-        }, key);
+        if (!await until(page, paging, key)) throw new Error(`Native Preview modifier scrolling did not settle: ${key}`);
+        const state = await ev(paging, key);
         if (state.ready) { if (activate) return select(key); return target(key); }
         if (state.index < 0 || state.count !== 9) throw new Error(`Actual nine-row Preview modifier control missing: ${key}`);
+        if (!(state.up ? state.canUp : state.canDown)) throw new Error(`Native Preview modifier boundary before ${key}: ${JSON.stringify(state)}`);
         await select(`preview-modifiers-${state.up ? 'up' : 'down'}`);
       }
       throw new Error(`Native Preview modifier paging did not reach ${key}`);

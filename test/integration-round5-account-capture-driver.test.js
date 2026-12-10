@@ -1141,11 +1141,20 @@ test('Preview intent missing/malformed/ambiguous toggle geometry stays unknown, 
   assert.equal(missing.modifiers.noObstacles, null); assert.equal(missing.modifiers.speed, null);
 });
 
-function previewFeatureControlFixture() {
+function previewFeatureControlFixture({ clipped = false, boundary = false, settling = false } = {}) {
   const h = previewFeatureIntentFixture(), calls = [];
-  let offset = 0;
+  let offset = 0, polls = 0;
+  h.x.menu = { moving: settling };
   const rows = h.parts.filter(p => p.key.startsWith('preview-mod-'));
-  const paint = () => rows.forEach((p, i) => Object.assign(p, { hidden: i < offset || i >= offset + 4, show: 1, want: 1 }));
+  const arrows = ['up', 'down'].map(direction => ({ key: `preview-modifiers-${direction}`, alive: true, show: 1, want: 1 }));
+  arrows.forEach(p => h.x.round5.kit.items.add(p));
+  const limit = boundary ? 3 : clipped ? 6 : 5;
+  const paint = () => {
+    rows.forEach((p, i) => Object.assign(p, { hidden: i < offset || i >= offset + 4, show: 1, want: 1,
+      y: (i - offset) * 64 + 32, scrollViewports: [{ y: 0, h: (clipped ? 3.5 : 4) * 64 }],
+      disabled: i < offset || i >= offset + (clipped ? 3 : 4) }));
+    arrows[0].disabled = offset === 0; arrows[1].disabled = offset === limit;
+  };
   paint();
   Object.defineProperty(h.x, 'game', { get() { assert.fail('staging Preview must not consult previous native workout'); } });
   const select = async key => {
@@ -1153,9 +1162,10 @@ function previewFeatureControlFixture() {
     if (key.startsWith('preview-mode-')) h.intent.mode = key.slice('preview-mode-'.length);
     else if (key === 'preview-difficulty') h.x.round5.difficulty = h.x.round5.difficulty === 'auto' ? 1 : h.x.round5.difficulty === 5 ? 'auto' : h.x.round5.difficulty + 1;
     else if (key === 'preview-modifiers-down' || key === 'preview-modifiers-up') {
-      offset += key.endsWith('down') ? 1 : -1; assert.ok(offset >= 0 && offset <= 5); paint();
+      assert.equal(arrows[key.endsWith('down') ? 1 : 0].disabled, false, 'must respect native paging boundary');
+      offset += key.endsWith('down') ? 1 : -1; assert.ok(offset >= 0 && offset <= limit); paint();
     } else {
-      const p = rows.find(p => p.key === key); assert.ok(p && !p.hidden, `${key} must be natively visible`);
+      const p = rows.find(p => p.key === key); assert.ok(p && !p.hidden && !p.disabled, `${key} must be a whole enabled target, not clipped artwork`);
       const k = key.slice('preview-mod-'.length), m = h.intent.modifiers;
       if (k === 'knees') h.intent.knees = !h.intent.knees;
       else if (k === 'lane90' || k === 'lane360') h.intent.lane = h.intent.lane === k.slice(4) ? 'off' : k.slice(4);
@@ -1166,10 +1176,23 @@ function previewFeatureControlFixture() {
   };
   const start = source.indexOf('    const modifierControl ='), end = source.indexOf('    const reopenModifierPreview =', start);
   assert.ok(start > 0 && end > start);
-  const controls = vm.runInNewContext(`(()=>{${source.slice(start, end)};return {configureFeatureIntent,configureModifierRun,setPreviewFeatureControl};})()`,
-    { ev: h.ev, readPreviewFeatureIntent, select, target: async key => key });
-  return { ...h, ...controls, calls };
+  const controls = vm.runInNewContext(`(()=>{${source.slice(start, end)};return {modifierControl,configureFeatureIntent,configureModifierRun,setPreviewFeatureControl};})()`,
+    { ev: h.ev, readPreviewFeatureIntent, select, target: async key => key, page: {},
+      until: async (_page, read, key) => { for (let n = 0; n < 3; n++) { polls++; if (await h.ev(read, key)) return true; h.x.menu.moving = false; } return false; } });
+  return { ...h, ...controls, calls, polls: () => polls };
 }
+
+test('source-only Preview paging skips partially clipped knee artwork, settles, and stops at actual canDown boundary', async () => {
+  const h = previewFeatureControlFixture({ clipped: true, settling: true });
+  await h.modifierControl('preview-mod-knees');
+  assert.deepEqual(h.calls, [...Array(4).fill('preview-modifiers-down'), 'preview-mod-knees']);
+  assert.ok(h.polls() > 5, 'existing settle wait must observe the transition, not select during motion');
+  await h.modifierControl('preview-mod-lane90');
+  assert.equal(h.calls.filter(k => k === 'preview-modifiers-up').length, 4);
+  const stopped = previewFeatureControlFixture({ clipped: true, boundary: true });
+  await assert.rejects(stopped.modifierControl('preview-mod-knees'), /boundary before preview-mod-knees:.*"canDown":false.*"disabled":true/u);
+  assert.deepEqual(stopped.calls, Array(3).fill('preview-modifiers-down'), 'no boundary bypass or forced toggle');
+});
 
 test('stale Preview knee ON with previous native OFF resets to Mixed OFF through actual row intent, without preflight native reads', async () => {
   const h = previewFeatureControlFixture();
