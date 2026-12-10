@@ -83,3 +83,7 @@ Owner: Task Lead session-81394790-6fbe-47f5-96ee-ccb07274e792. Kit items go to L
 - Derrick 18:49 Preview UI (via Lead 92 pin): modifier subtext removed except One-handed; One-handed 3-state Off/Left/Right with per-state hovers; new hover copy for lanes/Obstacles/Knee; Speed cycles 1x→1.25x→0.75x; Workout panel retitled "Settings" with no "Sweep through the notes…" line. Adopt it and include it in the clean republish; the host adapter may need the hover copy and the per-state data.
 - Shared Create (new/current builder) and Recordings (saved slots, playback, delete) published (kit f2e26b1b, 19:19): adopt in the next intake; Upload/DMCA/picker stay host-owned.
 - Lead 92 Preview 18:49 design (pin pending): the adapter binds kind, hand + setOneHanded and rate + setPlaybackRate (worker db4f560f). After adoption, the Preview gallery anchors (153/154/175–178/215/216/258/261/265/271/272/278–281) are stale and need re-capturing for the reference refresh.
+
+## Accepted design choices (C4, Dec 9)
+- Home hover card may cover neighbouring row headings while it stays inside its panel and never covers the hovered tile (21:33; C4 raises it with Derrick at the next review).
+- Tablet Search shows 2 result rows; Lead 92 found the panel is at full whole-row capacity (21:56; C4 flags it to Derrick).
