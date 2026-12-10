@@ -96,8 +96,8 @@ def illustrate(source, out):
     normals = [(x, -z, y) for x, y, z in accessor(prim['attributes']['NORMAL'])]
     ids = [a[0] for a in accessor(prim['indices'])]
     triangles = [ids[j:j+3] for j in range(0, len(ids), 3)]
-    ink = [min(1, max(0, (.004-stroke_distance(p))/.0015)) for p in points]
     light = unit((-.55, -.85, 1.0))
+    fill = unit((.55, .85, .6))
     sheet = Image.new('RGB', (2048, 2048), BG)
     pen = ImageDraw.Draw(sheet)
     font = ImageFont.load_default(size=30)
@@ -118,12 +118,12 @@ def illustrate(source, out):
         depth = [dot(p, camera) for p in points]
         facing = [dot(n, camera) for n in normals]
         colors = []
-        for n, a, f in zip(normals, ink, facing):
-            illumination = .50+.50*max(0, dot(n, light))
+        for n, f in zip(normals, facing):
+            illumination = .43+.53*max(0, dot(n, light))+.30*max(0, dot(n, fill))
             shine = 27*max(0, dot(n, half))**36
             rim = 19*max(0, 1-abs(f))**4
             body = [c*illumination+shine+rim*r for c, r in zip((90, 105, 115), (.35, .95, 1))]
-            colors.append(tuple((1-a)*c+a*i for c, i in zip(body, (135, 226, 236))))
+            colors.append(tuple(body))
         image = Image.new('RGB', (W*SS, H*SS), BG)
         pixels = image.load()
         width, height = image.size
@@ -153,7 +153,12 @@ def illustrate(source, out):
                     slot = py*width+px
                     if z <= zbuffer[slot]:
                         continue
-                    pixels[px, py] = tuple(int(min(255, max(0, u*colors[t0][j]+v*colors[t1][j]+w*colors[t2][j]))) for j in range(3))
+                    # Evaluate narrow paint at the actual visible surface sample, not
+                    # sparsely at vertices: otherwise curved lines break into dashes.
+                    world = tuple(u*points[t0][j]+v*points[t1][j]+w*points[t2][j] for j in range(3))
+                    ink = min(1, max(0, (.004-stroke_distance(world))/.0015))
+                    base = tuple(u*colors[t0][j]+v*colors[t1][j]+w*colors[t2][j] for j in range(3))
+                    pixels[px, py] = tuple(int(min(255, max(0, (1-ink)*c+ink*i))) for c, i in zip(base, (135, 226, 236)))
                     zbuffer[slot] = z
                     bounds = [min(bounds[0], px), min(bounds[1], py), max(bounds[2], px), max(bounds[3], py)]
         image = image.resize((W, H), Image.Resampling.LANCZOS)

@@ -1,0 +1,141 @@
+{
+  "sourceSHA256": "e45151b6e0865a5eac8326e89056fd2e916f30a3c5558066892d62f77cc56f9a",
+  "sourceHeight": 1.8089154190965928,
+  "sourceFloor": 0.0004696421674452722,
+  "wholeObjectDisplayScale": 0.9950714007949331,
+  "targetHeightMetres": 1.8,
+  "trianglesReadOnly": 142208,
+  "pixelsPerMetre": 440,
+  "scaleBarMetres": 0.5,
+  "scaleBarPixels": 220,
+  "views": [
+    {
+      "name": "front",
+      "yawDegrees": 0,
+      "elevationDegrees": 0,
+      "towardCamera": [
+        0.0,
+        -1.0,
+        0
+      ],
+      "screenRight": [
+        1.0,
+        0.0,
+        0
+      ],
+      "screenUp": [
+        0,
+        0,
+        1
+      ],
+      "pixelOrigin": [
+        512.0,
+        830
+      ],
+      "nativeBodyBounds": [
+        294,
+        76,
+        1753,
+        1659
+      ],
+      "supersample": 2,
+      "seconds": 2.4493114156648517
+    },
+    {
+      "name": "side",
+      "yawDegrees": 90,
+      "elevationDegrees": 0,
+      "towardCamera": [
+        1.0,
+        -6.123233995736766e-17,
+        0
+      ],
+      "screenRight": [
+        6.123233995736766e-17,
+        1.0,
+        0
+      ],
+      "screenUp": [
+        0,
+        0,
+        1
+      ],
+      "pixelOrigin": [
+        512.0,
+        830
+      ],
+      "nativeBodyBounds": [
+        848,
+        76,
+        1169,
+        1659
+      ],
+      "supersample": 2,
+      "seconds": 1.79128600936383
+    },
+    {
+      "name": "back",
+      "yawDegrees": 180,
+      "elevationDegrees": 0,
+      "towardCamera": [
+        1.2246467991473532e-16,
+        1.0,
+        0
+      ],
+      "screenRight": [
+        -1.0,
+        1.2246467991473532e-16,
+        0
+      ],
+      "screenUp": [
+        0,
+        0,
+        1
+      ],
+      "pixelOrigin": [
+        512.0,
+        830
+      ],
+      "nativeBodyBounds": [
+        294,
+        76,
+        1753,
+        1659
+      ],
+      "supersample": 2,
+      "seconds": 2.2859087148681283
+    },
+    {
+      "name": "three-quarter",
+      "yawDegrees": 35,
+      "elevationDegrees": 0,
+      "towardCamera": [
+        0.573576436351046,
+        -0.8191520442889918,
+        0
+      ],
+      "screenRight": [
+        0.8191520442889918,
+        0.573576436351046,
+        0
+      ],
+      "screenUp": [
+        0,
+        0,
+        1
+      ],
+      "pixelOrigin": [
+        512.0,
+        830
+      ],
+      "nativeBodyBounds": [
+        401,
+        76,
+        1631,
+        1659
+      ],
+      "supersample": 2,
+      "seconds": 2.3725320026278496
+    }
+  ]
+}
