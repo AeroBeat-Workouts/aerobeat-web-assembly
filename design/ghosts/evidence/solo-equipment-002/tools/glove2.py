@@ -23,15 +23,15 @@ def loft(name,rings,n,cap_top=True,cap_bot=True):
     me=bpy.data.meshes.new(name);me.from_pydata(v,[],f);me.update()
     o=bpy.data.objects.new(name,me);bpy.context.scene.collection.objects.link(o);return o
 BODY=[(-.215,-.046,.006,.110,.104,2.4),(-.200,-.042,.006,.098,.096,2.4),(-.165,-.032,.002,.100,.100,2.4),(-.110,-.012,-.004,.120,.106,2.5),
-      (-.045,.004,-.010,.150,.124,2.5),(.030,.012,-.004,.180,.150,2.5),(.100,.012,.020,.194,.178,2.4),
-      (.165,.008,.054,.188,.192,2.3),(.215,.004,.098,.160,.168,2.1),(.245,.002,.130,.110,.120,2.0),(.258,.0,.148,.040,.050,2.0)]
+      (-.045,.004,-.010,.150,.124,2.5),(.035,.012,-.004,.176,.150,2.5),(.115,.012,.020,.188,.178,2.4),
+      (.195,.008,.060,.180,.188,2.3),(.255,.004,.110,.150,.160,2.1),(.290,.002,.150,.096,.108,2.0),(.304,.0,.168,.036,.044,2.0)]
 def apply_mods(o):
     dg=bpy.context.evaluated_depsgraph_get();me=bpy.data.meshes.new_from_object(o.evaluated_get(dg))
     o.modifiers.clear();old=o.data;o.data=me;bpy.data.meshes.remove(old)
 def gmats():
     W=mat('G_white',(.90,.92,.95),.32);D=mat('G_dark',(.16,.19,.24),.75)
     GL=mat('G_glow',(.0,.05,.1),.9,emit=(.0,.85,1),es=GP.get('glow_es',1.15))
-    GS=mat('G_glass',(.60,.90,.95),.35,emit=(.10,.70,.80),es=GP.get('glass_es',.55),alpha=1)
+    GS=mat('G_glass',(.15,.65,.80),.15,emit=(.02,.50,.70),es=GP.get('glass_es',.45),alpha=1)
     # vertex colour multiplies base colour (glTF COLOR_0 semantics)
     for m in (W,D,GL,GS):
         nt=m.node_tree;b=nt.nodes['Principled BSDF']
@@ -78,7 +78,7 @@ def build_body():
     for p in b.data.polygons: p.use_smooth=True
     return b,M
 def build_thumb(M):
-    th=loft('Thumb',GP.get('thumb',[(.000,.0,.0,.044,.056,2.0),(.060,.010,.010,.056,.084,2.2),(.170,.014,.018,.052,.080,2.2),(.255,.000,.016,.026,.036,2.0)]),GP.get('nt',10))
+    th=loft('Thumb',GP.get('thumb',[(.000,.0,.0,.044,.056,2.0),(.060,.010,.010,.056,.084,2.2),(.170,.014,.018,.052,.080,2.2),(.255,.000,.016,.026,.036,2.0)]),GP.get('nt',8))
     th.location=GP.get('thumb_loc',(.148,.080,-.120))
     th.rotation_mode='QUATERNION';th.rotation_quaternion=Vector(GP.get('thumb_dir',(-.25,.22,.94))).normalized().to_track_quat('Z','X')
     for m in M: th.data.materials.append(m)
@@ -110,11 +110,11 @@ def build_emblem(M,b):
         if o is not ch:
             for p in o.data.polygons: p.use_smooth=True
     return [e,r,ch]
-def fit_cuff(M,case,n=16):
+def fit_cuff(M,case,n=12):
     pts=CASES[case]
     cx=sum(p.x for p in pts)/len(pts);cy=sum(p.y for p in pts)/len(pts)
     m=GP.get('cuff_margin',.006);rows=[]
-    zs=GP.get('cuff_z',[-.280,-.266,-.246,-.176,-.156,-.140])
+    zs=GP.get('cuff_z',[-.300,-.284,-.262,-.176,-.156,-.140])
     # inner radius per angle = max witness radius in a +-20deg sector over all sections, + margin
     rin=[]
     for i in range(n):
@@ -145,19 +145,28 @@ def fit_cuff(M,case,n=16):
     for p in me.polygons:
         k=p.index//n;i=p.index%n
         p.use_smooth=True
-        if k in (0,4): p.material_index=1                                       # grey piping top/bottom
-        elif k in (1,2,3) and i in (0,15): p.material_index=3                  # outer-side glass window
-        elif k in (1,2,3) and i in (13,): p.material_index=2                   # single vertical glow bar, front-outer
-        elif k in (1,2,3) and i in (12,14): p.material_index=1                 # dark bezel around it
+        if k in (0,4): p.material_index=1                                       # thin grey rims top/bottom
+        elif k in (1,2,3) and i in (8,11): p.material_index=2                  # two front glow bars
+        elif k==2 and i in (7,9,10,0): p.material_index=1 if i in (7,0) else 0 # grey bezels beside bars
+        elif k==3 and i==3: p.material_index=2                                  # back glow slot
     me.update();o=bpy.data.objects.new('Cuff_'+case,me);bpy.context.scene.collection.objects.link(o)
     ca=o.data.color_attributes.new('Col','BYTE_COLOR','CORNER')
     for li in range(len(ca.data)): ca.data[li].color=(1,1,1,1)
     return o,(cx,cy),sm
+def build_fingers(M):
+    fr=loft('Fingers',GP.get('fing',[(-.135,.0,.0,.040,.050,2.0),(-.100,.0,.0,.085,.100,2.2),(.100,.0,.0,.085,.100,2.2),(.135,.0,.0,.040,.050,2.0)]),GP.get('nf',8))
+    fr.rotation_euler=(0,math.radians(90),0);fr.location=GP.get('fing_loc',(.000,.165,.135))
+    for m in M: fr.data.materials.append(m)
+    s=fr.modifiers.new('sub','SUBSURF');s.levels=1;apply_mods(fr)
+    ca=fr.data.color_attributes.new('Col','BYTE_COLOR','CORNER')
+    for li in range(len(ca.data)): ca.data[li].color=(1,1,1,1)
+    for p in fr.data.polygons: p.use_smooth=True
+    return fr
 def build_glove2(case='high-left'):
     clear(keep=[o.name for o in globals().get('KEEP',[])])
     b,M=build_body();th=build_thumb(M);em=build_emblem(M,b);cf,c,sm=fit_cuff(M,case);CUFFINFO[case]=(cf,c,sm)
-    pn=build_panels(b,M)
-    return [b,th,cf]+em+pn
+    pn=build_panels(b,M);fg=build_fingers(M)
+    return [b,th,cf,fg]+em+pn
 def contain2(objs,case):
     bv=[]
     for o in objs:
@@ -191,7 +200,7 @@ def project(bvt,th,z,off):
     h=bvt.ray_cast(o+d*.4,-d,.8)
     if h[0] is None: return None,None
     return h[0]+h[1]*off,h[1]
-def patch(name,bvt,left,right,z0,z1,nz,nw,M,mi,off=.0045,cells=None,bulge=.003):
+def patch(name,bvt,left,right,z0,z1,nz,nw,M,mi,off=.0050,cells=None,bulge=.0035):
     """left/right: functions z->theta(deg). Builds a curved strip patch hugging the shell."""
     v=[];f=[];vc=[]
     for a in range(nz+1):
@@ -236,7 +245,7 @@ def build_panels(b,M):
     P.append(patch('Palm',bvt,lambda z:146+6*max(0,z-.04)/.07,lambda z:214-6*max(0,z-.04)/.07,-.150,.100,5,3,M,1,off=.0020,bulge=.0005,cells=None))
     for nm,a0,a1 in (('PodL',136,150),('PodR',210,224)):
         P.append(patch(nm,bvt,lambda z,a=a0:a,lambda z,a=a1:a,-.060,.090,5,1,M,3,off=.0030,bulge=.002))
-    P.append(patch('Gusset',bvt,lambda z:110,lambda z:132,-.030,.090,5,1,M,3,off=.0030,bulge=.002))
+    if False: P.append(patch('Gusset',bvt,lambda z:110,lambda z:132,-.030,.090,5,1,M,3,off=.0030,bulge=.002))
     # palm pad bottom glow slot
     if False: P.append(patch('PalmSlot',bvt,lambda z:174,lambda z:186,-.165,-.135,2,1,M,2,off=.003,bulge=.0005))
     # knuckle top pad seam (dark thin band) on top of fist

@@ -9,9 +9,9 @@ def build_saber3():
     GS=mat('S_glass',(.0,.05,.12),.5,emit=(.08,.42,1),es=SP.get('glass_es',1.05),alpha=SP.get('glass_a',.82))
     M=[W,D,GL,GS];objs=[]
     gy=SP.get('gy',[.010,.022,.034,.046,.058,.070,.082,.094,.104,.110])
-    base=SP.get('base',[(-.026,.0050),(-.0252,.0110),(-.0228,.0148),(-.018,.0166),(-.011,.0164),(-.004,.0144),(.004,.0122)])
-    head=SP.get('head',[(.1150,.0130),(.1195,.0162),(.1245,.0186),(.1290,.0196),(.1322,.0194)])
-    crown=SP.get('crown',[(.1345,.0188,'w'),(.1370,.0186,'d'),(.1392,.0184,'s'),(.1410,.0180,'d'),(.1416,.0180,'w'),(.1434,.0170,'w'),(.1442,.0156,'w'),(.1446,.0148,'d'),(.1452,.0136,'g'),(.1480,.0130,'g'),(.1484,.0112,'d')])
+    base=SP.get('base',[(-.026,.0046),(-.0252,.0100),(-.0228,.0130),(-.018,.0142),(-.011,.0140),(-.004,.0130),(.004,.0120)])
+    head=SP.get('head',[(.1150,.0130),(.1195,.0152),(.1245,.0166),(.1290,.0174),(.1322,.0174)])
+    crown=SP.get('crown',[(.1345,.0172,'w'),(.1370,.0170,'d'),(.1392,.0168,'s'),(.1410,.0166,'d'),(.1416,.0168,'w'),(.1434,.0162,'w'),(.1442,.0152,'w'),(.1446,.0148,'d'),(.1452,.0136,'g'),(.1480,.0130,'g'),(.1484,.0112,'d')])
     ys=[y for y,_ in base]+gy+[y for y,_ in head]+[y for y,_,_ in crown]
     def circle(r,szn=.95,szp=1.08): return [ell(2*math.pi*i/NA,r,r*szn,r*szp) for i in range(NA)]
     R=[]
@@ -34,7 +34,7 @@ def build_saber3():
         R=Rn
     def czof(y):
         def ss(t): t=max(0,min(1,t));return t*t*(3-2*t)
-        if y>.100: return -SP.get('head_fwd',.0120)*ss((y-.100)/.030)
+        if y>.095: return -SP.get('head_fwd',.0090)*ss((y-.095)/.045)
         if y<.004: return SP.get('pom_back',.0070)*ss((.004-y)/.024)
         return 0
     rows=[(y,r,czof(y)) for y,r in zip(ys,R)]
@@ -108,9 +108,9 @@ def build_saber3():
         return o
     yb=SP.get('disc_y',.1215);fz=Vector((0,0,-1));bz=Vector((0,0,1))
     objs.append(decal('BtnPill',yb,fz,[0,.0034],D,seg=6,sy=1.9,lift=.0005))
-    objs.append(decal('BtnRing',yb,fz,[.0018,.0027],GL,seg=10,sy=1.0,lift=.0008))
-    objs.append(decal('Lens',-.0110,bz,[0,.0050],D,seg=12,lift=.0001))
-    objs.append(decal('BackRing',-.0110,bz,[.0044,.0060],GL,seg=16,lift=.0001))
+    objs.append(decal('BtnRing',yb,fz,[.0018,.0027],GL,seg=8,sy=1.0,lift=.0008))
+    objs.append(decal('Lens',-.0110,bz,[0,.0044],D,seg=16,lift=.0001))
+    objs.append(decal('BackRing',-.0110,bz,[.0044,.0060],GL,seg=16,lift=.0003))
     def pquad(name,pts2,dirv,mat_,lift=.0004,n=3):
         up=Vector((0,1,0));sd=dirv.cross(up).normalized();v=[];f=[]
         def proj(x,y):
@@ -137,7 +137,7 @@ def build_saber3():
         if False: objs.append(pquad('Sweep%d'%sg,[(-.004*sg,ys[kT]),(.003*sg,ys[kT]),(.006*sg,.1330),(-.001*sg,.1330)],dv,D,lift=.0002,n=3))
         if False: objs.append(pquad('SweepG%d'%sg,[(.003*sg,ys[kT]),(.0042*sg,ys[kT]),(.0072*sg,.1330),(.006*sg,.1330)],dv,GL,lift=.0004,n=3))
     # glow ring cupping the blade base
-    zr=czof(.1450);objs.append(rings_mesh('EmitRing',[(.1440,[.0160]*12,zr),(.1462,[.0160]*12,zr),(.1462,[.0146]*12,zr),(.1458,[.0132]*12,zr)],M,lambda k,i:1 if k<2 else 2,cap0=False,cap1=False,n=12))
+    zr=czof(.1450);objs.append(rings_mesh('EmitRing',[(.1440,[.0156]*12,zr),(.1462,[.0156]*12,zr),(.1462,[.0146]*12,zr),(.1458,[.0132]*12,zr)],M,lambda k,i:1 if k<2 else 2,cap0=False,cap1=False,n=12))
     # blade
     L=SP.get('length',.726);br=SP.get('blade_r',.0082);BN=SP.get('bn',7)
     bl=[(.1440,br*.92),(.158,br),(L-.012,br*.62),(L-.006,br*.50),(L-.002,br*.30),(L,.0004)]
@@ -157,12 +157,12 @@ def build_saber3():
     side=Vector((1,0,0))
     pa,na=seat(-.006,side);pb,nb2=seat(-.016,side)
     A=pa-na*.0025;B=pb-nb2*.0025;nl=12;pts=[]
-    ctrl=[A,pa+side*.010+Vector((0,.000,.006)),pa+side*.018+Vector((0,-.030,.012)),pb+side*.014+Vector((0,-.050,.012)),pb+side*.004+Vector((0,-.022,.006)),B]
+    ctrl=[A,pa+side*.012+Vector((0,.002,0)),pa+side*.024+Vector((0,-.026,0)),pb+side*.016+Vector((0,-.052,0)),pb+side*.004+Vector((0,-.026,0)),B]
     def bez(P,t):
         while len(P)>1: P=[P[i].lerp(P[i+1],t) for i in range(len(P)-1)]
         return P[0]
     for i in range(nl+1): pts.append(bez(ctrl,i/nl))
-    sw,st=.0010,.0040;v=[];f=[]
+    sw,st=.0010,.0038;v=[];f=[]
     for j,p in enumerate(pts):
         t_=(pts[min(j+1,nl)]-pts[max(j-1,0)]).normalized();pn=(Vector((0,0,1))-side*.6).normalized();nx=t_.cross(pn).normalized()
         for cx_,cz_ in ((-st,-sw),(st,-sw),(st,sw),(-st,sw)): v.append(tuple(p+nx*cx_+pn*cz_))

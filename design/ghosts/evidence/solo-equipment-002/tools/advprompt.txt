@@ -18,6 +18,8 @@ Fixed constraints. Do NOT report these:
 - The budget is 1,500 triangles and 4 flat materials (white, dark grey, cyan glow, blue glass), with no textures. Perforations, logo text and bloom halos are impossible.
 - The grip section (between the white head and the white pommel) is fitted to the real posed game hand; it is already at the hand clearance limit, so the grip itself cannot swell or S-curve further. Any S-curve must come from the head and pommel. Do NOT report 'grip is a straight tube' unless the head or pommel could fix it.
 - The strap must stay below the grip (the hand occupies the grip), so it hangs from the pommel side rather than rising beside the grip.
+- The head's maximum width is fixed at about 1.35x the grip width, measured from the reference front view. Do not ask for a bigger or smaller bulb.
+- The pommel width is fixed at about 1.15x the grip width (measured from the reference front view); earlier critics contradicted each other on it. Do not ask for a bigger or smaller pommel.
 Anything else that differs from the reference is in scope.
 
 You MUST check each of these in EVERY view and zoom:
