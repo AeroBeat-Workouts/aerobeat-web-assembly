@@ -1008,7 +1008,7 @@ function requirePaidWorkout() {
 function previewModifiers() {
   const current = game.getWorkoutModifiersSnapshot();
   // Withdraw paid choices on downgrade, but retain free accessibility and never mutate a live run.
-  if (!paidWorkoutAccess()) vertical.previewModifiers = { ...vertical.previewModifiers, noObstacles: false, noBombs: false, mirror: false, speed: 1 };
+  if (!paidWorkoutAccess()) vertical.previewModifiers = { ...vertical.previewModifiers, noObstacles: false, noBombs: false, mirror: false, speed: 1, ghostNotes: false };
   return { ...current, noObstacles: Boolean(current.noObstacles) || getGameSetupSnapshot().obstaclesEnabled === false, ...vertical.previewModifiers, locked: current.locked };
 }
 // Music is free; only the requested workout features require a paid account.
@@ -1018,7 +1018,7 @@ function admitWorkout(choices) {
   // Lane charts use native XR equipment and renderer pivots. A retained Preview
   // choice after XR exit must not start a webcam/flat directional workout.
   if (choices.lane !== "off" && !menu.xr.active) { say("Lane changes require VR. Enter VR or choose lanes Off."); return false; }
-  const modified = modifiers.speed !== 1 || modifiers.mirror || modifiers.noObstacles || modifiers.noBombs;
+  const modified = modifiers.speed !== 1 || modifiers.mirror || modifiers.noObstacles || modifiers.noBombs || modifiers.ghostNotes;
   return (choices.mode === "flow" && choices.lane === "off" && choices.knees !== true && !modified) || requirePaidWorkout();
 }
 async function selectMode(mode) {
@@ -1038,7 +1038,7 @@ function selectPreviewKnees(on) {
   vertical.previewKnees = on === true; refreshRound5();
 }
 function selectPreviewModifier(key, value) {
-  if (vertical.busy || state.mode !== "menu" || game.getWorkoutModifiersSnapshot().locked || !["noObstacles", "noBombs", "oneHanded", "seated", "mirror", "speed"].includes(key)) return;
+  if (vertical.busy || state.mode !== "menu" || game.getWorkoutModifiersSnapshot().locked || !["noObstacles", "noBombs", "oneHanded", "seated", "mirror", "speed", "ghostNotes"].includes(key)) return;
   if (key !== "oneHanded" && key !== "seated" && !requirePaidWorkout()) return;
   const { locked, ...current } = previewModifiers();
   vertical.previewModifiers = { ...current, [key]: value };
@@ -1074,7 +1074,7 @@ function preparePreviewSong() {
     clearPreviewPreparation(); return;
   }
   const choices = previewChoices(), modifiers = previewModifiers();
-  const modified = modifiers.speed !== 1 || modifiers.mirror || modifiers.noObstacles || modifiers.noBombs;
+  const modified = modifiers.speed !== 1 || modifiers.mirror || modifiers.noObstacles || modifiers.noBombs || modifiers.ghostNotes;
   // Same admission as Workout, without opening an upsell or changing the button.
   if (modifiers.locked || (choices.lane !== "off" && !menu.xr.active) ||
       (!paidWorkoutAccess() && (choices.mode !== "flow" || choices.lane !== "off" || choices.knees || modified))) {

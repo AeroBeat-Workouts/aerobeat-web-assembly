@@ -72,7 +72,7 @@ function fixture() {
   const daily = { id: 'daily-real', name: 'Real daily', source: 'aerobeat-api', maps: [{ id: 'map-real', songName: 'Real song', artist: 'Real artist' }] };
   const snapshot = { obstaclesEnabled: true, untouched: 'existing setup' };
   const mix = { musicVolume: 0.5, sfxVolume: 0.5 };
-  const modifiers = { seated:false,oneHanded:null,speed:1,mirror:false,noObstacles:false,noBombs:false };
+  const modifiers = { seated:false,oneHanded:null,speed:1,mirror:false,noObstacles:false,noBombs:false,ghostNotes:false };
   // Host-intent tests start AFTER native setup for a RETURNING player. The real
   // controller loads stored geometry; permission/readyState never completes setup.
   // First-run/measurement/tracking admission is exercised by the actual hooks
@@ -403,18 +403,40 @@ test('actual free Workout applies Left/Right and Seated through the normal host 
   }
 });
 
+test('Pro Ghost Notes is captured by Workout in Flow, Boxing and Mixed without Preview native mutation', async () => {
+  for (const tier of ['paid','admin']) for (const mode of ['flow','boxing','mixed']) {
+    const f=fixture(),c=f.context;c.state.athleteTier=tier;
+    c.probe.selectPreviewModifier('ghostNotes',true);await c.probe.selectMode(mode);
+    assert.equal(c.game.getWorkoutModifiersSnapshot().ghostNotes,false,'Preview is deferred');
+    c.createRunRecipe=createRunRecipe;c.createSongPreparation=createSongPreparation;
+    c.closeCalibrationForPlay=async()=>true;c.applyPlaylistTheme=async()=>{};
+    c.apiContent={...c.apiContent,playlistStarted(){}};
+    c.nextSong={clear(){},start(){},async take(){return{collectionId:'real',packageId:'selected'};}};
+    let applied;c.playLibrarySong=async()=>{applied=c.game.getWorkoutModifiersSnapshot();};
+    for(const prefix of ['async function startRun(', 'async function playSong(']){
+      const start=source.indexOf(prefix);vm.runInContext(source.slice(start,source.indexOf('\n}',start)+2),c);
+    }
+    c.showHosted=()=>{};c.refreshSongPreparation=()=>{};c.mountFlatGameplay=()=>{};
+    await c.startRun('play',f.daily,f.daily.maps[0],false);
+    assert.equal(applied?.ghostNotes,true,`${tier}/${mode}: Workout applies choice`);
+    const captured=c.state.run.settings.modifiers;assert.ok(Object.isFrozen(captured));
+    c.state.mode='menu';c.probe.selectPreviewModifier('ghostNotes',false);
+    assert.equal(captured.ghostNotes,true,'later Preview never rewrites captured Workout');
+  }
+});
+
 test('actual host rejects every paid modifier in both directions for non-entitled tiers', async () => {
   for (const tier of [null, 'free', 'dev']) {
     const f = fixture(), c = f.context; c.state.athleteTier = tier; c.menu.xr.active = true;
     const before = JSON.stringify(c.vertical), native = c.game.getWorkoutModifiersSnapshot();
-    for (const key of ['noObstacles', 'noBombs', 'mirror']) for (const value of [true, false]) c.probe.selectPreviewModifier(key, value);
+    for (const key of ['noObstacles', 'noBombs', 'mirror', 'ghostNotes']) for (const value of [true, false]) c.probe.selectPreviewModifier(key, value);
     for (const value of [1.25, .75, 1]) c.probe.selectPreviewModifier('speed', value);
     for (const value of ['90', '360', 'off']) c.probe.selectPreviewLane(value);
     for (const value of [true, false]) c.probe.selectPreviewKnees(value);
     await c.probe.selectMode('boxing'); await c.probe.selectMode('mixed');
     assert.equal(JSON.stringify(c.vertical), before, `${tier}: no paid request writes preferences`);
     assert.deepEqual(c.game.getWorkoutModifiersSnapshot(), native);
-    assert.equal(f.calls.filter(([key]) => key === 'say').length, 16, 'all directions fail at existing paid handler');
+    assert.equal(f.calls.filter(([key]) => key === 'say').length, 18, 'all directions fail at existing paid handler');
   }
 });
 
@@ -422,7 +444,7 @@ test('paid/admin modifier controls remain deferred and native active-run lock wi
   for (const tier of ['paid', 'admin']) {
     const f = fixture(), c = f.context; c.state.athleteTier = tier; c.menu.xr.active = true;
     c.probe.selectPlaylist(f.daily);
-    for (const key of ['noObstacles', 'noBombs', 'mirror']) for (const value of [true, false]) {
+    for (const key of ['noObstacles', 'noBombs', 'mirror', 'ghostNotes']) for (const value of [true, false]) {
       c.probe.selectPreviewModifier(key, value); assert.equal(c.primaryView().modifiers[key], value);
     }
     for (const value of [1.25, .75, 1]) { c.probe.selectPreviewModifier('speed', value); assert.equal(c.primaryView().modifiers.speed, value); }
@@ -441,7 +463,7 @@ test('paid/admin modifier controls remain deferred and native active-run lock wi
 
 test('actual auth tier reset clears stale paid preferences without changing active native state or free accessibility', () => {
   const f = fixture(), c = f.context;
-  c.vertical.previewModifiers = { oneHanded: 'right', seated: true, mirror: true, speed: 1.25, noBombs: true, noObstacles: true };
+  c.vertical.previewModifiers = { oneHanded: 'right', seated: true, mirror: true, speed: 1.25, noBombs: true, noObstacles: true, ghostNotes: true };
   c.vertical.previewLane = '360'; c.vertical.previewKnees = true;
   c.getGameSetupSnapshot().kneeStrikesEnabled = true;
   const read = c.game.getWorkoutModifiersSnapshot; c.game.getWorkoutModifiersSnapshot = () => ({ ...read(), locked: true });
@@ -452,6 +474,7 @@ test('actual auth tier reset clears stale paid preferences without changing acti
   assert.equal(c.vertical.previewLane, 'off'); assert.equal(c.vertical.previewKnees, false);
   assert.equal(c.vertical.previewModifiers.mirror, false); assert.equal(c.vertical.previewModifiers.speed, 1);
   assert.equal(c.vertical.previewModifiers.noBombs, false);
+  assert.equal(c.vertical.previewModifiers.ghostNotes, false);
   assert.equal(c.vertical.previewModifiers.oneHanded, 'right'); assert.equal(c.vertical.previewModifiers.seated, true);
   assert.equal(c.getGameSetupSnapshot().kneeStrikesEnabled, true, 'auth cannot rewrite active native setup');
   c.state.athleteTier = 'paid'; c.probe.selectPlaylist(f.daily);
@@ -525,7 +548,7 @@ test('real Preview modifier requests preserve native fields as deferred choices 
   await c.probe.selectPreviewModifier('noBombs',true);
   await c.probe.selectPreviewModifier('oneHanded','right');
   await c.probe.selectPreviewModifier('seated',true);
-  assert.deepEqual({...c.primaryView().modifiers},{seated:true,oneHanded:'right',speed:1,mirror:false,noObstacles:true,noBombs:true,locked:false});
+  assert.deepEqual({...c.primaryView().modifiers},{seated:true,oneHanded:'right',speed:1,mirror:false,noObstacles:true,noBombs:true,ghostNotes:false,locked:false});
   assert.equal(c.game.getWorkoutModifiersSnapshot().seated,false);
   assert.equal(f.snapshot.obstaclesEnabled,true);assert.equal(f.snapshot.untouched,'existing setup');
   assert.equal(f.calls.filter(v=>v[0]==='modifiers').length,0);
