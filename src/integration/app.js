@@ -107,7 +107,8 @@ const nextSong = createNextSongPreparation(async (map, via, options, run) => {
   // Catalog-only BeatSaver cards use the same server preparation as API cards.
   // A cache miss must never generate charts on the athlete's XR render thread.
   const song = apiContent.isApiSong(map) ? map : { ...map, provider: "beatsaver", mapId: map.id };
-  const selection = await apiContent.prepare(song, via, { ...options, recipe });
+  const selection = await apiContent.prepare(song, via, { ...options, recipe, deferRefresh: options.background,
+    ...(options.background ? { prewarmAudio: true } : {}) });
   options.signal.throwIfAborted();
   if (!selection) throw new Error("The server could not prepare this song");
   return selection;
@@ -273,6 +274,7 @@ function bindRound5(m) {
   const disposeHost = host.dispose.bind(host);
   host.dispose = () => {
     if (tornDown) return;
+    if (menu === m && round5Host === host) clearPreviewPreparation();
     if (flatUi.calibration?.host === host) void closePausedCalibration(flatUi.calibration, null, false);
     tornDown = true; offMenuWrists(); offHomeFraming(); offGameplay?.(); offGameplay = null; disposeHost();
     if (menu === m && round5Host === host) game.setHostedXrHudVisible(true);
@@ -289,6 +291,7 @@ function bindRound5(m) {
   const tick = () => {
     if (tornDown || menu !== m || round5Host !== host || m.destroyed) return;
     observeGameplay();
+    preparePreviewSong();
     pollCalibrationSetup();
     pollPausedCalibration();
     const id = m.screen?.id;
@@ -326,6 +329,7 @@ function bindRound5(m) {
   m.onDestroy(() => {
     const current = menu === m && round5Host === host;
     if (current) {
+      clearPreviewPreparation();
       if (flatUi.calibration?.host === host) void closePausedCalibration(flatUi.calibration, null, false);
       vertical.searchController?.dispose(); vertical.searchController = null;
     }
@@ -625,6 +629,7 @@ function syncFlatGameplay(gameplay = flatUi.session) {
   showFlatGameplay(session?.state === "paused_manual" ? "paused" : "playing", flatGameView());
 }
 function leaveRound5() {
+  clearPreviewPreparation();
   round5Host?.suspend(); game.setHostedXrHudVisible(true); overlays?.reset();
 }
 function legacyPlace(id) {
@@ -1019,7 +1024,7 @@ function admitWorkout(choices) {
 async function selectMode(mode) {
   if (vertical.busy || state.mode !== "menu" || game.getWorkoutModifiersSnapshot().locked || !["flow", "boxing", "mixed"].includes(mode)) return;
   if (mode !== "flow" && !requirePaidWorkout()) return;
-  // A loaded playlist's mode is a view choice. Native content work belongs to Workout.
+  // A loaded playlist's mode remains a view choice; only Workout applies it.
   vertical.previewMode = mode; vertical.error = ""; refreshRound5();
 }
 function selectPreviewLane(lane) {
@@ -1039,11 +1044,59 @@ function selectPreviewModifier(key, value) {
   vertical.previewModifiers = { ...current, [key]: value };
   vertical.error = ""; refreshRound5();
 }
+/** Preview owns only the existing preparation slot, never native selection or Play. */
+function clearPreviewPreparation() {
+  if (!vertical.previewPreparation) return;
+  vertical.previewPreparation = null;
+  nextSong.clear();
+}
+function workoutPreparationSnapshot(playlist, choices = previewChoices()) {
+  const { locked, ...modifiers } = previewModifiers();
+  return { recipe: createRunRecipe(choices), settings: Object.freeze({ modifiers: Object.freeze(modifiers),
+    difficulty: paidWorkoutAccess() ? vertical.difficulty : "auto",
+    useTheme: isThemePickerTier(state.athleteTier) ? readPlaylistThemeToggle(pickerStorage(), playlist.id) !== false : true }),
+    athlete: auth.athlete, tier: state.athleteTier, authGeneration: vertical.previewAuthGeneration,
+    graph: game.graph, connectionGeneration: game.connectedGeneration, menu, profileGeneration: calibrationUi.generation,
+    profileAccount: calibrationUi.accountId, profileCommit: calibrationUi.savedCommit };
+}
+function matchingPreviewPreparation(owner, playlist, map, snapshot) {
+  return owner?.playlist === playlist && owner.map === map &&
+    ["athlete", "tier", "authGeneration", "graph", "connectionGeneration", "menu", "profileGeneration", "profileAccount", "profileCommit"]
+      .every((key) => owner[key] === snapshot[key]) &&
+    // Ordinary Flow/Boxing share the same complete family; only selected API axes
+    // change acquired data. Native mode is still captured/applied by Workout.
+    JSON.stringify(selectedApiRecipe(owner.recipe)) === JSON.stringify(selectedApiRecipe(snapshot.recipe)) && JSON.stringify(owner.settings) === JSON.stringify(snapshot.settings);
+}
+function preparePreviewSong() {
+  if (starting || state.mode !== "menu") return;
+  const playlist = vertical.playlist, map = playlist?.maps?.[0];
+  if (vertical.route !== "preview" || !round5Host?.active || !map || map.library || game.isConnected === false) {
+    clearPreviewPreparation(); return;
+  }
+  const choices = previewChoices(), modifiers = previewModifiers();
+  const modified = modifiers.speed !== 1 || modifiers.mirror || modifiers.noObstacles || modifiers.noBombs;
+  // Same admission as Workout, without opening an upsell or changing the button.
+  if (modifiers.locked || (choices.lane !== "off" && !menu.xr.active) ||
+      (!paidWorkoutAccess() && (choices.mode !== "flow" || choices.lane !== "off" || choices.knees || modified))) {
+    clearPreviewPreparation(); return;
+  }
+  const snapshot = workoutPreparationSnapshot(playlist, choices);
+  if (matchingPreviewPreparation(vertical.previewPreparation, playlist, map, snapshot)) {
+    if (JSON.stringify(vertical.previewPreparation.recipe) !== JSON.stringify(snapshot.recipe)) vertical.previewPreparation.recipe = snapshot.recipe;
+    return;
+  }
+  clearPreviewPreparation();
+  const owner = { ...snapshot, playlist, map };
+  vertical.previewPreparation = owner;
+  const via = playlist === content.playlistOfTheDay && content.sources?.playlistOfTheDay === "api-daily" ? "daily" : "playlist";
+  nextSong.start(owner, map, via);
+}
 function libraryView(route) {
   return menuIdentityView(route === "library" ? libraryPlace() : premiumPlaces().find(([id]) => id === route)?.[1]);
 }
 function refreshRound5() {
   if (!round5Host?.active) return;
+  preparePreviewSong();
   if (vertical.route === "search" && vertical.searchXr !== Boolean(menu.xr.active)) { showRound5("search"); return; }
   if (vertical.route === "results") round5Host.update(resultsView());
   else if (["home", "preview", "search", "options"].includes(vertical.route)) round5Host.update(primaryView());
@@ -1117,6 +1170,7 @@ function showRound5(route, supplied = null, actions = null) {
     return false;
   }
   const previousRoute = vertical.route;
+  if (route !== "preview") clearPreviewPreparation();
   if (calibrationUi.tracking && route !== "setup-webcam") {
     ++calibrationUi.generation;
     calibrationUi.tracking = false; calibrationUi.trackingPassed = false;
@@ -1181,8 +1235,7 @@ function showRound5(route, supplied = null, actions = null) {
       const remove = screen.remove.bind(screen);
       return { ...screen, remove() { remove(); entry.dispose(); } };
     } else if (route === "preview") {
-      // Preview only edits choices. Workout freezes them and requests the final
-      // server-authored package/audio family through normal entitled preparation.
+      // Normal background preparation never selects content or starts a session.
       screen = renderPreviewV2(kit, view, {
         back: () => { showRound5("home"); void applyHomeTheme(); }, home: () => { showRound5("home"); void applyHomeTheme(); },
         play: () => { const p = vertical.playlist, choices = previewChoices();
@@ -1307,6 +1360,7 @@ function showRound5(route, supplied = null, actions = null) {
       update(next) { update(next); for (const p of extras) p.redraw(); chrome.find((p) => p.key === "account-chip")?.redraw(); },
       reveal(o) { reveal(o); kit.reveal(chrome, o); }, remove() { remove(); for (const p of chrome) kit.remove(p); } };
   });
+  preparePreviewSong();
   } catch (error) {
     vertical.route = previousRoute;
     say(`Could not open ${route}: ${message(error)}`);
@@ -1464,10 +1518,9 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
   // Capture all three independent choices BEFORE calibration/theme can yield.
   const choices = previewChoices();
   if (purpose === "play" && !admitWorkout(choices)) return;
-  const recipe = createRunRecipe(choices);
-  const { locked, ...modifiers } = previewModifiers();
-  const settings = Object.freeze({ modifiers: Object.freeze(modifiers), difficulty: paidWorkoutAccess() ? vertical.difficulty : "auto",
-    useTheme: isThemePickerTier(state.athleteTier) ? readPlaylistThemeToggle(pickerStorage(), playlist.id) !== false : true });
+  const snapshot = workoutPreparationSnapshot(playlist, choices);
+  const { recipe, settings } = snapshot;
+  const preview = vertical.previewPreparation;
   const songs = queue.filter((m) => m && m.id);
   starting = true;
   try {
@@ -1475,8 +1528,17 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
     await applyPlaylistTheme(playlist, xr, settings.useTheme);
     if (state.mode !== "menu") return;
     state.lastResult = null;
-    nextSong.clear();
-    state.run = { purpose, map, playlist, xr, recipe, settings, queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] };
+    // Promote the SAME object: nextSong.take is keyed by exact owner/map identity.
+    // Recheck after calibration/theme awaits; Back, auth/profile or host replacement
+    // must not lend an obsolete Preview result to the new run.
+    const reusable = purpose === "play" && preview && vertical.previewPreparation === preview &&
+      matchingPreviewPreparation(preview, playlist, map, snapshot) &&
+      matchingPreviewPreparation(preview, playlist, map, workoutPreparationSnapshot(playlist));
+    if (!reusable) nextSong.clear();
+    vertical.previewPreparation = null;
+    state.run = Object.assign(reusable ? preview : {}, { purpose, map, playlist, xr,
+      recipe: reusable && JSON.stringify(preview.recipe) === JSON.stringify(recipe) ? preview.recipe : recipe, settings: reusable ? preview.settings : settings,
+      queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] });
     if (purpose === "play" && songs.length === playlist.maps.length) apiContent.playlistStarted(playlist);
     await playSong(state.run);
   } finally {
@@ -1894,6 +1956,8 @@ async function applyCalibrationAccount() {
  * playlists, and the home theme (a paid athlete's personal theme; back to the default on sign-out).
  */
 async function applyAthlete() {
+  clearPreviewPreparation();
+  vertical.previewAuthGeneration = (vertical.previewAuthGeneration ?? 0) + 1;
   state.athleteTier = auth.tier;
   if (!paidWorkoutAccess()) { previewChoices(); previewModifiers(); }
   await applyCalibrationAccount().catch((error) => { calibrationUi.error = message(error); calibrationUi.accountId = null; calibrationUi.accountBand = null; });

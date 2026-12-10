@@ -60,14 +60,15 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
     selectPreviewLane(){}, selectPreviewKnees(){}, selectPreviewModifier(){}, selectMode(){},
   });
   const binding = appSource.slice(appSource.indexOf('const nextSong = createNextSongPreparation('), appSource.indexOf('/** GET /v1/inbox'));
-  vm.runInContext(['previewChoices','paidWorkoutAccess','requirePaidWorkout','previewModifiers','admitWorkout','selectPreviewKnees','primaryView','showRound5','startRun','playSong'].map(appHook).join('\n')+'\n'+binding,context);
+  vm.runInContext(['previewChoices','paidWorkoutAccess','requirePaidWorkout','previewModifiers','admitWorkout','selectPreviewKnees','primaryView','clearPreviewPreparation','workoutPreparationSnapshot','matchingPreviewPreparation','preparePreviewSong','showRound5','startRun','playSong'].map(appHook).join('\n')+'\n'+binding,context);
   vm.runInContext('showRound5("preview")',context);
   return {state,vertical,setup,requests,notices,routes,diagnostics,choices:()=>context.previewChoices(),chooseKnees:value=>context.selectPreviewKnees(value),get view(){return view;},play:()=>actions.play(),back:()=>actions.back()};
 }
 
-test('actual Preview and Back perform no acquisition without freezing/locking Workout', () => {
+test('actual Preview and immediate Back cancel before acquisition without freezing/locking Workout', () => {
   const h = previewHost({mode:'flow'});
-  assert.equal(h.requests.length, 0, 'Preview does not submit selected picks');
+  assert.equal(h.requests.length, 0, 'background slot yields before acquisition');
+  assert.ok(h.vertical.previewPreparation, 'Preview captures a stable background owner');
   assert.equal(h.state.run, null, 'only Workout creates a frozen run');
   assert.equal(h.view.playDisabled, false); assert.equal(h.view.playLocked, false);
   h.back();
@@ -82,7 +83,7 @@ test('actual Preview and Back perform no acquisition without freezing/locking Wo
   assert.equal(h.view.mode,'mixed'); assert.equal(h.view.error,'');
   h.play();
   for(let i=0;i<20;i++) await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(h.requests.length,1);
+  assert.equal(h.requests.length,2, 'failed background preparation receives exactly one foreground retry');
   assert.equal(new URL(h.requests[0].url).pathname,'/v1/picks');
   assert.deepEqual(h.requests[0].body,{provider:'beatsaver',mapId:'unit-selected',via:'playlist',recipe:{musicalVariants:{profile:'selected-v1',mode:'mixed',lane:'off',knees:true}}});
   assert.ok(h.requests[0].signal instanceof AbortSignal);
@@ -114,7 +115,7 @@ test('actual Preview and Back perform no acquisition without freezing/locking Wo
   assert.equal(h.view.playDisabled,false); assert.equal(h.view.playLocked,false);
   h.play();
   for(let i=0;i<20;i++) await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(h.requests.length,1);
+  assert.equal(h.requests.length,2, 'failed background preparation receives exactly one foreground retry');
   assert.deepEqual(h.requests[0].body.recipe,{musicalVariants:{profile:'selected-v1',mode,lane,knees:true}});
   assert.ok(Object.isFrozen(h.state.run.recipe.musicalVariants));
   assert.equal(h.state.run.recipe.musicalVariants.lane,lane);

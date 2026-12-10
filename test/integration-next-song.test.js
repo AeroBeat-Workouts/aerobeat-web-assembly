@@ -7,7 +7,7 @@ import vm from "node:vm";
 import { createHash } from "node:crypto";
 import { collectionBatch } from "../src/integration/library-import.js";
 import { backgroundSongTask, createNextSongPreparation, songPreparationWait } from "../src/integration/next-song.js";
-import { createRunRecipe, applyRunAuthoredSelection } from '../src/integration/run-recipe.js';
+import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection } from '../src/integration/run-recipe.js';
 import { createSongPreparation, preparationFailureDetails } from '../src/integration/song-preparation.js';
 import { defaultWorkoutModifiers } from '../src/workout-modifiers.js';
 import { createGuestAthleteRatingStore, emptyAthleteRatingState, planAdaptiveSong } from "../src/athlete-adaptive.js";
@@ -211,6 +211,7 @@ function producedHostRun({ xr = false, hostedAdvance = true, active = true, purp
   // Execute the actual producer, preparation, native-entry ordering, recovery and
   // visibility guards. Only SDK/DOM boundaries are spies, not copied algorithms.
   const source = app.slice(app.indexOf('function paidWorkoutAccess('), app.indexOf('async function selectMode(')) +
+    app.slice(app.indexOf('function clearPreviewPreparation('), app.indexOf('function preparePreviewSong(')) +
     app.slice(app.indexOf('async function startRun('), app.indexOf('// Game → menu'));
   const calibrationStart = app.indexOf('async function closeCalibrationForPlay(');
   const closeCalibration = app.slice(calibrationStart, app.indexOf('\n}\n', calibrationStart) + 3);
@@ -233,8 +234,8 @@ function producedHostRun({ xr = false, hostedAdvance = true, active = true, purp
     addEventListener: (name, callback) => { listeners[name] = callback; } };
   const api = vm.runInNewContext(`let starting = false; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler};
     ({startRun, playDownloaded, playSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay, update: prepareNextSong});`, {
-    createRunRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
-    vertical: { difficulty: 'auto' }, isThemePickerTier: () => false, readPlaylistThemeToggle: () => true, pickerStorage: () => null,
+    createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
+    auth: { athlete: null }, vertical: { difficulty: 'auto' }, isThemePickerTier: () => false, readPlaylistThemeToggle: () => true, pickerStorage: () => null,
     calibrationUi: { busy: false, complete: true }, calibrationProfile: { inputMode: () => xr ? 'vr' : 'webcam' },
     state, game, Date, content: { playlistOfTheDay: playlist, sources: { playlistOfTheDay: 'api-daily' } }, menu,
     previewChoices: () => choices, gameplayMode: () => 'flow', getGameSetupSnapshot: () => ({ kneeStrikesEnabled: choices.knees }), setGameSetupSnapshot: setup => setups.push(setup),
@@ -1366,6 +1367,77 @@ async function memoryConsumer(t, schemaVersion = null, difficulties = ['Easy', '
   };
   return { ...f, bundle, originalBundle, song, family, selection, select, loads, caches, emissions, cacheResult, contentSignals, siblingInputs, preparations, preparedLoads, releases, originalAuthoring };
 }
+
+test('Preview full normal family warms one native decode without selection/play/cache; Workout consumes it once', async t => {
+  const f = await memoryConsumer(t);
+  const { createAeroWebAudioService } = await import('@aerobeat/web-audio');
+  const decoded = [], nodes = [], context = {
+    currentTime: 0, state: 'running', destination: {},
+    async resume() { context.state = 'running'; }, async suspend() { context.state = 'suspended'; },
+    async decodeAudioData(bytes) { decoded.push([...new Uint8Array(bytes)]); return { duration: 234 }; },
+    createBuffer() { return { duration: 1 / 44100 }; },
+    createBufferSource() { const node = { buffer: null, playbackRate: { value: 1 }, onended: null, connect() {}, disconnect() {}, start() {}, stop() {} }; nodes.push(node); return node; }
+  };
+  const audio = createAeroWebAudioService({ audioContext: context, hashBytes: async bytes => createHash('sha256').update(new Uint8Array(bytes)).digest('hex') });
+  t.after(() => audio.destroy());
+  f.graph.audio = audio;
+  await audio.load({ id: 'outgoing:audio', label: 'Outgoing', kind: 'array-buffer', arrayBuffer: new Uint8Array([9, 9]).buffer });
+  await audio.play();
+  const status = audio.getStatus(), source = audio.getSource(), clock = audio.getClockSnapshot(), content = f.graph.content.getSnapshot();
+  const prepare = f.graph.content.preparePackageFamily;
+  let validated = false;
+  f.graph.content.preparePackageFamily = async (...args) => { const handle = await prepare(...args); validated = true; return handle; };
+  const nativePrepare = audio[Symbol.for('aerobeat.web-audio.internal-next-source')].prepare;
+  // Observe the real producer while normal Content SDK owns all family validation.
+  f.graph.audio = { ...audio, [Symbol.for('aerobeat.web-audio.internal-next-source')]: {
+    ...audio[Symbol.for('aerobeat.web-audio.internal-next-source')],
+    prepare(input, options) { assert.equal(validated, true); return nativePrepare(input, { ...options }); }
+  } };
+  const controller = new AbortController();
+  const selection = await f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: controller.signal, deferRefresh: true, prewarmAudio: true });
+  const family = f.game.memorySongFamilies.get(selection.collectionId);
+  assert.ok(family.audioToken); assert.equal(f.preparations.length, 2, 'one new normal validation for the incoming family');
+  assert.equal(decoded.length, 2, 'one outgoing decode plus exactly one final-song decode');
+  assert.deepEqual(decoded[1], [...f.song]);
+  assert.deepEqual(audio.getStatus(), status); assert.deepEqual(audio.getSource(), source); assert.deepEqual(audio.getClockSnapshot(), clock);
+  assert.equal(nodes.length, 1); assert.equal(f.graph.content.getSnapshot(), content);
+  assert.ok(!f.events.includes('configure')); assert.equal(f.caches.length, 0);
+  await audio.stop(); // Only normal Workout activation retires the outgoing transport.
+  await f.select();
+  assert.equal(f.game.activeMemorySongFamily, family); assert.equal(family.audioToken, null);
+  assert.equal(decoded.length, 2, 'Workout consumes the owned native token without another decode');
+  assert.equal(f.preparations.length, 2, 'Workout consumes the normal family handle without another validation');
+  assert.equal(audio.getSource().id, `${selection.packageId}:audio`); assert.equal(f.caches.length, 0);
+  await f.game.loadSelectedAudio();
+  assert.equal(decoded.length, 2, 'normal ready-source reuse also survives a second selection without replaying a token');
+});
+
+for (const phase of ['pending', 'ready', 'newer-owner']) test(`Preview native preparation cancellation ${phase} releases only its own opaque family/slot`, async t => {
+  const f = await memoryConsumer(t), controller = new AbortController(), entered = deferred(), gate = deferred();
+  let clears = 0;
+  const token = Object.freeze({});
+  f.graph.audio = { [Symbol.for('aerobeat.web-audio.internal-next-source')]: {
+    async prepare(_source, options) { entered.resolve(); await gate.promise; options.signal.throwIfAborted(); return token; },
+    clear() { clears++; }, consume() { assert.fail('cancelled Preview must not activate audio'); }
+  }, load() { assert.fail('Preview must never load active audio'); } };
+  const pending = f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: controller.signal, deferRefresh: true, prewarmAudio: true });
+  const reason = new DOMException('Preview left', 'AbortError');
+  const rejected = phase === 'pending' ? assert.rejects(pending, error => error === reason) : null;
+  await entered.promise;
+  const family = f.game.preparedAudioFamily;
+  if (phase !== 'pending') { gate.resolve(); await pending; }
+  const before = f.releases.length;
+  const newer = { graph: f.graph, audioToken: Object.freeze({}) };
+  if (phase === 'newer-owner') f.game.preparedAudioFamily = newer;
+  controller.abort(reason);
+  if (rejected) await rejected;
+  gate.resolve(); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(family.contentHandle, null); assert.equal(f.releases.length, before + 1);
+  assert.equal(clears, phase === 'newer-owner' ? 0 : 1, 'old Preview cleanup cannot clear a newer N+1 owner');
+  assert.equal(f.game.preparedAudioFamily, phase === 'newer-owner' ? newer : null);
+  assert.notEqual(f.game.memorySongFamilies.get(family.collectionId), family);
+  assert.equal(f.caches.length, 0); assert.ok(!f.events.includes('configure'));
+});
 
 test('Root final v1 derives the shared asset SHA from declared manifest without top-level audioContentHash', async t => {
   const f = await memoryConsumer(t);

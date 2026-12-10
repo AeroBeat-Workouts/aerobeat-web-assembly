@@ -222,7 +222,7 @@ async function freshNextFamily(game, handle = null) {
   } catch { /* Unsupported/failed currentness uses ordinary strict loading. */ }
   if (preparedNextFamilies.get(game) === prepared) {
     preparedNextFamilies.delete(game);
-    prepared.graph.content[nextContentFamily].clear(); prepared.graph.audio?.[nextAudioSource]?.clear();
+    prepared.graph.content[nextContentFamily].clear(); game.clearPreparedAudio(prepared);
   }
   return null;
 }
@@ -2062,7 +2062,7 @@ export class AeroGame extends HTMLElement {
         wrapper: { package: entry.package, packageHash: entry.packageHash, assets: [asset], ...(annotations ? { musicalVariants: annotations.value } : {}) } };
     });
     const family = { packageId: entries[0].packageId, entries, bundle, song, source,
-      graph, generation, signal, cacheState: "pending", published: false, contentHandle: null, collectionId: "", collection: null };
+      graph, generation, signal, cacheState: "pending", published: false, contentHandle: null, audioToken: null, collectionId: "", collection: null };
     try {
       if (options.checkpoint) await abortablePreparation(Promise.resolve().then(options.checkpoint), signal);
       signal?.throwIfAborted();
@@ -2082,6 +2082,15 @@ export class AeroGame extends HTMLElement {
       family.collection = { collectionId: family.collectionId, songName: source.songName || String(entries[0].wrapper.package.songName ?? source.sourceId),
         sourceProvider: `aerobeat-api-${source.sourceProvider}`, sourceId: source.sourceId,
         difficulties: entries.map(({ packageId, difficultyId, label }) => ({ packageId, difficultyId, label })) };
+      // The same owned native slot as N+1: final encoded bytes only, AFTER full
+      // normal family/hash validation. This does not select content or load/play audio.
+      const audioPreparation = options.prewarmAudio && graph.audio?.[nextAudioSource];
+      if (audioPreparation) {
+        this.preparedAudioFamily = family;
+        family.audioToken = await abortablePreparation(audioPreparation.prepare(songAudioSource(family.packageId, entries[0].wrapper.package.song, song), { signal }), signal);
+        signal?.throwIfAborted();
+        if (!this.isCurrent(generation, graph)) throw new DOMException("Song preparation stale", "AbortError");
+      }
     } catch (error) { this.releaseMemorySongFamily(family); throw error; }
     family.collection = Object.freeze({ ...family.collection, activePackageId: family.packageId });
     this.memorySongFamilies ??= new Map();
@@ -2091,18 +2100,37 @@ export class AeroGame extends HTMLElement {
       this.releaseMemorySongFamily(prior);
     }
     this.memorySongFamilies.set(family.collectionId, family);
+    if (family.audioToken && signal) {
+      const abort = () => {
+        if (family !== this.activeMemorySongFamily && family !== this.pendingMemorySongFamily && this.memorySongFamilies.get(family.collectionId) === family) this.memorySongFamilies.delete(family.collectionId);
+        this.releaseMemorySongFamily(family);
+      };
+      signal.addEventListener("abort", abort, { once: true });
+      family.dropPreparationAbort = () => signal.removeEventListener("abort", abort);
+    }
     const selection = Object.freeze({ collectionId: family.collectionId, packageId: family.packageId });
     if (!options.deferRefresh) await this.refreshLibrary(generation, { autoSelect: false, preparedSelection: selection, signal: options.signal });
     options.signal?.throwIfAborted();
     return selection;
   }
 
+  /** Clear only this family's exclusive native preparation, never a newer owner's slot. */
+  clearPreparedAudio(family) {
+    if (this.preparedAudioFamily !== family) return;
+    this.preparedAudioFamily = null;
+    family.audioToken = null;
+    family.graph.audio?.[nextAudioSource]?.clear();
+  }
+
   /** Drop only an unneeded SDK handle; active/cache-deleted and selecting families still own it. */
   releaseMemorySongFamily(family, force = false) {
-    if (!family?.contentHandle) return;
+    if (!family) return;
     if (!force && (family === this.activeMemorySongFamily || family === this.pendingMemorySongFamily)) {
       family.releaseWhenUnused = true; return;
     }
+    this.clearPreparedAudio(family);
+    family.dropPreparationAbort?.();
+    if (!family.contentHandle) return;
     const handle = family.contentHandle; family.contentHandle = null;
     try { family.graph.content.releasePreparedPackageFamily(handle); }
     catch (error) {
@@ -3024,9 +3052,15 @@ export class AeroGame extends HTMLElement {
     const source = songAudioSource(content.packageId, content.song, bytes);
     const minimumDurationSeconds = this.selectedScoringClockMinimum(content, this.desiredGameSetup);
     const options = { signal: preparationSignal ?? this.activeAbort.signal, ...(minimumDurationSeconds === undefined ? {} : { minimumDurationSeconds }) };
+    const memory = this.pendingMemorySongFamily ?? this.activeMemorySongFamily;
+    if (memory?.audioToken && this.preparedAudioFamily === memory && memory.graph === graph && memory.generation === this.connectedGeneration && !memory.signal?.aborted && memory.entries.some(entry => entry.packageId === content.packageId)) {
+      const token = memory.audioToken; memory.audioToken = null; this.preparedAudioFamily = null;
+      if (await graph.audio[nextAudioSource]?.consume(token, source, options)) return;
+    }
     const prepared = await freshNextFamily(this);
     if (prepared?.audioToken && prepared.graph === graph && !prepared.signal.aborted && prepared.activatedPackageId === content.packageId && prepared.settings === JSON.stringify(this.boxingReprocessSettings())) {
       const token = prepared.audioToken; prepared.audioToken = null;
+      if (this.preparedAudioFamily === prepared) this.preparedAudioFamily = null;
       if (await graph.audio[nextAudioSource]?.consume(token, source, options)) return;
     }
     await graph.audio.load(source, options);
@@ -4119,9 +4153,9 @@ export class AeroGame extends HTMLElement {
     if (!persistenceFreshness) return; // Older/custom adapters keep the strict foreground path.
     const prepared = { graph, generation, signal, selection, collectionId: selection.collectionId, settings: JSON.stringify(this.boxingReprocessSettings()), libraryView: this.libraryView, librarySelectionGeneration: this.librarySelectionGeneration, authoringSnapshot: graph.authoring.getSnapshot?.(), persistenceFreshness, persistenceToken: null, librarySnapshot: null, entries: [], token: null, audioToken: null, activatedPackageId: null };
     preparedNextFamilies.set(this, prepared);
-    family.clear(); audioPreparation?.clear();
+    family.clear(); audioPreparation?.clear(); this.preparedAudioFamily = prepared;
     // An abandoned run must not clear a newer run's preparation.
-    const clear = () => { if (preparedNextFamilies.get(this) === prepared) { preparedNextFamilies.delete(this); family.clear(); audioPreparation?.clear(); } };
+    const clear = () => { if (preparedNextFamilies.get(this) === prepared) { preparedNextFamilies.delete(this); family.clear(); this.clearPreparedAudio(prepared); } };
     signal.addEventListener("abort", clear, { once: true });
     const check = () => {
       signal.throwIfAborted();
@@ -4167,6 +4201,7 @@ export class AeroGame extends HTMLElement {
       const audioAsset = first.assets?.find((asset) => asset.path === song?.audio?.filePath);
       if (audioPreparation && audioAsset) {
         await checkpoint(); check();
+        this.preparedAudioFamily = prepared;
         try { prepared.audioToken = await audioPreparation.prepare(songAudioSource(first.handle.packageId, song, audioAsset.bytes), { signal }); }
         catch { signal.throwIfAborted(); } // A failed warm decode uses ordinary foreground loading.
         check();

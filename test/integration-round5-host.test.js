@@ -11,7 +11,7 @@ import { isXrBodyMetrics } from '../src/xr-body-metrics.js';
 import { createCalibrationProfile, GUEST_CALIBRATION_KEY } from '../src/integration/calibration-profile.js';
 import { ONBOARDING_V2_ROUTES } from '../src/integration/onboarding-v2.js';
 import { buildIdentityText } from '../src/integration/build-identity.js';
-import { createRunRecipe } from '../src/integration/run-recipe.js';
+import { createRunRecipe, selectedApiRecipe } from '../src/integration/run-recipe.js';
 import { createCameraMenuControls, CAMERA_MENU_CONTROLS_SETTING } from '../src/integration/camera-menu-controls.js';
 import { bindNativeWebcamWrists } from '../src/menu/native-webcam.js';
 import { homeCardView, feedView } from '../src/integration/friends.js';
@@ -121,7 +121,7 @@ function fixture() {
     renderResultsV2: gameplayIntentSpy('results-v2'),
     // Real preference/wrist bridge with empty native video; host tests do not fabricate CV poses.
     cameraMenuControls: createCameraMenuControls({ storage: null }), CAMERA_MENU_CONTROLS_SETTING, bindNativeWebcamWrists,
-    apiContent: {},
+    apiContent: {}, createRunRecipe, selectedApiRecipe,
     calibrationProfile, starting: false, authReady: Promise.resolve(),
     calibrationUi: { complete: true, busy: false, recalibrating: false, error: '', status: '', generation: 0,
       lastPoll: 0, requestKey: null, native: nativeCalibration, accountId: null, accountBand: null, accountEligible: false,
@@ -190,7 +190,7 @@ function fixture() {
     renderIssueChooser, playlistIssueContext, issueFormUrl, renderSettings, renderAccount, renderSetupBirthday, renderSetupHandle, renderSetupRights,
     Image: class {}, HTMLVideoElement: class {},
     document: { querySelector() { return { click() { calls.push(['camera']); } }; } },
-    nextSong: { clear() { calls.push(['next-clear']); } },
+    nextSong: { clear() { calls.push(['next-clear']); }, start(owner, map, via) { calls.push(['preview-prepare', owner, map, via]); } },
     async playSong(run) { calls.push(['play-song', run, run.map, run.recipe]); },
     backToMenu() { calls.push(['back-to-menu']); },
     songEnded(...args) { calls.push(['song-ended', ...args]); },
@@ -347,7 +347,7 @@ test('guest and free music Play reaches the real run boundaries; Boxing and modi
     c.createRunRecipe = createRunRecipe;
     c.closeCalibrationForPlay = async () => true;
     c.applyPlaylistTheme = async () => {};
-    c.nextSong = {clear() {}}; c.apiContent = { ...c.apiContent, playlistStarted() {} };
+    c.nextSong = {clear() {}, start() {}}; c.apiContent = { ...c.apiContent, playlistStarted() {} };
     const played = []; c.playSong = async run => played.push(run);
     for (const prefix of ['async function startRun(', 'async function playDownloaded(']) {
       const start = source.indexOf(prefix);
@@ -385,7 +385,7 @@ test('actual free Workout applies Left/Right and Seated through the normal host 
     c.createRunRecipe = createRunRecipe; c.createSongPreparation = createSongPreparation;
     c.closeCalibrationForPlay = async () => true; c.applyPlaylistTheme = async () => {};
     c.apiContent = { ...c.apiContent, playlistStarted() {} };
-    c.nextSong = { clear() {}, async take() { return { collectionId: 'real', packageId: 'selected' }; } };
+    c.nextSong = { clear() {}, start() {}, async take() { return { collectionId: 'real', packageId: 'selected' }; } };
     let applied;
     c.playLibrarySong = async () => { applied = c.game.getWorkoutModifiersSnapshot(); };
     for (const prefix of ['async function startRun(', 'async function playSong(']) {
@@ -562,7 +562,7 @@ for(const warm of ['deferred','rejected','stale'])test(`Workout snapshots latest
   const requests=[],started=new Promise(resolve=>{entered=resolve;});
   c.nextSong=createNextSongPreparation(async(map,via,options,run)=>{
     requests.push({map,run,background:options.background});
-    if(options.background){entered();if(warm==='rejected')throw new Error('old warm failed');if(warm==='deferred')return new Promise(()=>{});}
+    if(options.background && run===old){entered();if(warm==='rejected')throw new Error('old warm failed');if(warm==='deferred')return new Promise(()=>{});}
     return {collectionId:'source-boundary-only',packageId:'source-boundary-only'};
   });
   const old={recipe:createRunRecipe({mode:'boxing',lane:'off',knees:false})};
@@ -673,7 +673,7 @@ test('effective fixed difficulty clears on free/guest but remains available to a
   assert.equal(part('opt-difficulty').id, id, 'entitlement refresh preserves native target identity');
   // Account-profile binding now precedes the existing reset; the synchronous
   // tier normalizer above and the playSong guard below retain their coverage.
-  assert.match(source, /async function applyAthlete\(\) \{\s*state.athleteTier = auth.tier;\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*await applyCalibrationAccount\(\)\.catch\([^\n]+\);\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
+  assert.match(source, /async function applyAthlete\(\) \{\s*clearPreviewPreparation\(\);\s*vertical.previewAuthGeneration = [^\n]+;\s*state.athleteTier = auth.tier;\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*await applyCalibrationAccount\(\)\.catch\([^\n]+\);\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
   assert.match(source, /if \(run.settings\) game.setAthleteDifficulty\(run.settings.difficulty, \{ paid: paidWorkoutAccess\(\) \}\);/);
 });
 
