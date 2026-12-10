@@ -47,3 +47,4 @@ PY
 scp -q -o ControlMaster=no -o ControlPath=none $E/scripts/bake.py spark-b:/home/derrick/aerobeat-opus-single-002/bake.py
 OUT=$($E/scripts/run.sh /tmp/_p.py); echo "$OUT" | head -2; echo "$OUT" | grep -q "^ERR" && { echo "$OUT" | tail -8; exit 1; }
 $E/scripts/fetch.sh ${T}_game $E/iter/$T/game && $E/scripts/fetch.sh ${T}_close $E/iter/$T/close && python3 $E/scripts/panels.py $E/iter/$T
+$E/scripts/refm.sh $T >/dev/null && for f in $E/iter/$T/refm/m*.png; do cp $f $E/iter/$T/critic/0-PRIMARY-$(basename $f); done

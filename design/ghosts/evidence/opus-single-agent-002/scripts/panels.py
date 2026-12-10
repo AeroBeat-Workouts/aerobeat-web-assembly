@@ -27,4 +27,9 @@ row([(ref.crop((860,300,1080,520)),'REF shoulder (front, same side as model)'),(
 row([(ref.crop((1080,360,1300,520)),'REF elbow/forearm (front, same side)'),(cl('elbowFront'),'MODEL elbow front'),(cl('elbowTop'),'MODEL elbow top')],h=380).save(f'{out}/9-elbows.png')
 row([(ref.crop((790,1010,970,1190)),'REF knee (front, same side)'),(cl('kneeFront'),'MODEL knee front'),(cl('knee3q'),'MODEL knee 3/4')],h=480).save(f'{out}/10-knees.png')
 row([(ref.crop((660,90,860,330)),'REF face (front)'),(cl('faceFront'),'MODEL face front'),(cl('handPalm'),'MODEL hand palm (bottom)')],h=480).save(f'{out}/11-face-palm.png')
+# 12: matched-framing crops. Model front ortho camera is registered to the reference (model px*2 = ref px).
+mf=L(f'{d}/front.png').resize((1536,1536))
+boxes=[((560,60,960,460),'head/neck'),((440,280,1100,720),'shoulders/chest'),((560,560,960,960),'abs/pelvis'),((560,880,980,1300),'thighs/knees'),((560,1180,980,1500),'calves/feet'),((1080,330,1480,560),'forearm/hand')]
+for i,(b,t) in enumerate(boxes):
+    row([(ref.crop(b),f'REF render {t} (same framing)'),(mf.crop(b),f'MODEL {t} (same framing)')],h=440).save(f'{out}/12-matched-{i+1}-{t.replace("/","-")}.png')
 print('panels ->',out)
