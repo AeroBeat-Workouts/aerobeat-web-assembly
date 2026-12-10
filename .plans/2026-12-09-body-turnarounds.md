@@ -12,7 +12,7 @@ Make one coherent **reference drawing**, not a new model: neutral male1.80m T-po
 
 Next: obtain the exact frozen guide artifact and camera facts from Opus Lead f21a7f5c, then reuse existing real projections or render read-only guides under the assigned Spark-B CPU8–15 lane. No live Opus scene, scripts or files may be modified. Its CPU0–7 lane remains untouched. No modeling, new mesh/export, diffusion, paid generation, runtime or rig changes.
 
-Observed at18:58: the requested local `opus-single-agent-002/iter/b72/front.png` is absent; Opus RESUME currently says b75. Asked its owner for the exact immutable approved guide/camera handoff rather than guessing or taking over. Hardware registry returned “Byte hardware authority unavailable or invalid response”; do not launch Spark work or substitute local heavy work while authority cannot be verified. Continue reference analysis, plan and paint preparation independently.
+Source handoff resolved: Opus supplied immutable `opus-single-agent-002/frozen-b72/`, including existing high/8.9kGLBs and actual768-square front/side/back/tq renders. b72 is1.809m tall, Z-up Blender/-Yfront, GLBY-up; hands horizontal, slight A-stance. Existing tq is perspective, so it cannot be reused as a common-scale final view. Parent will rasterize the existing triangles with four explicit orthographic camera bases, the same method as equipment, not new geometry. On19:06 registry retry the current C4 B claim14933e47ae114fcb9a5479bca18a7c0a was verified again; CPU8–15 remains the assigned lane. Initial transient registry failure caused no launch or local heavy fallback. Child reference-spec.md is received/inspected; .1 closed.
 
 ## Authority and outputs
 
