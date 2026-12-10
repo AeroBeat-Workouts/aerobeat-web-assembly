@@ -384,14 +384,15 @@ async function renderSongAssets(api, song, ports) {
   // Do not follow API → S3 redirects: browsers send a tainted Origin on that hop.
   // The API authorizes the owner/share, then S3 gets a fresh request without our bearer token.
   let audioPath = selectedPath(`${base}/audio`, selector);
-  if (song.provider === "upload") {
+  const signedAudio = song.provider === "upload" || song.provider === "beatsaver";
+  if (signedAudio) {
     const signed = await api.getJson(selectedPath(`${base}/audio?as=url`, selector), { signal: ports.signal });
     if (signed.status !== 200 || typeof signed.body?.url !== "string") return { ok: false, status: signed.status, reason: "audio_unavailable" };
     audioPath = signed.body.url;
   }
   await songCheckpoint(ports);
   songProgress(ports, { phase: "download" });
-  const delivered = await api.getBytes(audioPath, { auth: song.provider !== "upload", signal: ports.signal, onProgress: (progress) => songProgress(ports, progress) });
+  const delivered = await api.getBytes(audioPath, { auth: !signedAudio, signal: ports.signal, onProgress: (progress) => songProgress(ports, progress) });
   if (!delivered.bytes) return { ok: false, status: delivered.status, reason: "audio_unavailable" };
   audio = delivered.bytes;
   await songCheckpoint(ports);

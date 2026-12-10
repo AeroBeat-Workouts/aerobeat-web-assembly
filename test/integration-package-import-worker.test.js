@@ -35,13 +35,20 @@ function fixture() {
 }
 
 const apiMap = toMenuPlaylist({ id: "worker-regression", songs: [{ provider: source.sourceProvider, mapId: source.sourceId, title: source.songName }] }).maps[0];
+const signedAudioUrl = 'https://aerobeat-charts.example/worker-final.ogg?signature=test';
 function apiFor(bundle, song, onAudio = () => {}) {
-  return createApiClient({ fetch: async (input, options) => {
-    const path = new URL(input).pathname;
-    if (path.endsWith('/audio')) {
-      assert.equal(path, '/v1/maps/beatsaver/32ca9/audio');
+  return createApiClient({ getToken: () => 'worker-api-token', fetch: async (input, options) => {
+    const url = new URL(input), path = url.pathname;
+    if (String(input) === signedAudioUrl) {
+      assert.equal(options.headers.authorization, undefined);
       onAudio(options);
       return new Response(song);
+    }
+    assert.equal(options.headers.authorization, 'Bearer worker-api-token');
+    if (path.endsWith('/audio')) {
+      assert.equal(path, '/v1/maps/beatsaver/32ca9/audio');
+      assert.equal(url.searchParams.get('as'), 'url');
+      return Response.json({ url: signedAudioUrl });
     }
     assert.equal(path, '/v1/maps/beatsaver/32ca9/package');
     return new Response(JSON.stringify(bundle), { status: 200 });
@@ -217,9 +224,15 @@ for (const when of ["before", "during"]) test(`memory cancellation ${when} publi
 function selectedBridgeApi(bundle, recipe, song) {
   return createApiClient({ signedIn: () => true, getToken: async () => "source-test-token", fetch: async (input, options) => {
     const url = new URL(input);
-    if (url.pathname.endsWith('/audio')) {
-      assert.deepEqual(JSON.parse(url.searchParams.get('musicalVariants')), recipe.musicalVariants);
+    if (String(input) === signedAudioUrl) {
+      assert.equal(options.headers.authorization, undefined);
       return new Response(song);
+    }
+    assert.equal(options.headers.authorization, 'Bearer source-test-token');
+    if (url.pathname.endsWith('/audio')) {
+      assert.equal(url.searchParams.get('as'), 'url');
+      assert.deepEqual(JSON.parse(url.searchParams.get('musicalVariants')), recipe.musicalVariants);
+      return Response.json({ url: signedAudioUrl });
     }
     if (url.pathname.endsWith("/package")) return new Response(JSON.stringify(bundle));
     if (url.pathname === "/v1/picks") assert.deepEqual(JSON.parse(options.body).recipe, recipe);

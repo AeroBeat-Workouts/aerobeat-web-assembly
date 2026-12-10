@@ -16,7 +16,7 @@ const map = { id: 'preview-map', provider: 'beatsaver', mapId: 'preview-map', so
 const recipe = (mode = 'flow', lane = 'off', knees = false) => ({ musicalVariants: { profile: 'selected-v1', mode, lane, knees } });
 async function harness({ fetchResponse } = {}) {
   const { bundle, audio } = await serverFinalFixture('preview-exact-package');
-  const http = [], imports = [];
+  const http = [], imports = [], signedUrl = 'https://audio.example/preview-final.ogg?signature=unit-signed';
   const selection = { collectionId: 'preview-exact-collection', packageId: bundle.packages[0].packageId };
   const game = { graph: { vendor: {
     getMapById: () => assert.fail('no vendor metadata'),
@@ -29,17 +29,21 @@ async function harness({ fetchResponse } = {}) {
   const content = createApiContent({ game, say() {}, signedIn: () => true, getToken: () => 'unit-preview-token', fetch: async (input, options = {}) => {
     const url = new URL(input), body = options.body ? JSON.parse(options.body) : null;
     http.push({ url, options, body });
-    assert.equal(options.headers.authorization, 'Bearer unit-preview-token');
+    assert.equal(options.headers.authorization, url.href === signedUrl ? undefined : 'Bearer unit-preview-token');
     if (fetchResponse) {
       const response = fetchResponse(url, options, body, { bundle, audio, finalFor });
       if (response !== undefined) return response;
     }
+    if (url.href === signedUrl) return new Response(audio, { headers: { 'content-length': String(audio.length) } });
     if (options.method === 'POST') return Response.json(finalFor(body.recipe.musicalVariants));
     if (url.pathname.endsWith('/package')) return Response.json(bundle);
-    if (url.pathname.endsWith('/audio')) return new Response(audio, { headers: { 'content-length': String(audio.length) } });
+    if (url.pathname.endsWith('/audio')) {
+      assert.equal(url.searchParams.get('as'), 'url', 'never follow a direct API audio redirect');
+      return Response.json({ url: signedUrl });
+    }
     return Response.json(finalFor(JSON.parse(url.searchParams.get('musicalVariants'))));
   } });
-  return { content, bundle, audio, selection, http, imports };
+  return { content, bundle, audio, selection, http, imports, signedUrl };
 }
 const prepare = (h, selected = recipe(), options = {}) => h.content.prepare(map, 'daily', { recipe: selected, background: false, ...options });
 
@@ -60,18 +64,24 @@ test('Workout alone requests exact selected FINAL v1 assets without vendor or co
   const result = await prepare(h, selected, { onProgress: value => progress.push(value) });
   assert.deepEqual(result, { ...h.selection, chartKey: 'preview-exact-chart' });
   assert.deepEqual(h.http[0].body, { provider: map.provider, mapId: map.mapId, via: 'daily', recipe: selected });
-  for (const call of h.http.slice(1)) assert.equal(call.url.searchParams.get('musicalVariants'), JSON.stringify(selected.musicalVariants));
-  assert.equal(h.http.filter(call => call.url.pathname.endsWith('/audio')).length, 1);
+  for (const call of h.http.slice(1).filter(call => call.url.origin === h.http[0].url.origin)) assert.equal(call.url.searchParams.get('musicalVariants'), JSON.stringify(selected.musicalVariants));
+  const audioLookup = h.http.filter(call => call.url.pathname.endsWith('/audio'));
+  assert.equal(audioLookup.length, 1);
+  assert.equal(audioLookup[0].url.searchParams.get('as'), 'url');
+  const s3 = h.http.filter(call => call.url.href === h.signedUrl);
+  assert.equal(s3.length, 1);
+  assert.equal(s3[0].options.headers.authorization, undefined);
+  assert.equal(s3[0].url.searchParams.has('musicalVariants'), false, 'selector belongs to authorized API lookup, not signed S3 query');
   assert.equal(h.imports.length, 1);
   assert.deepEqual(h.imports[0].identity, { sourceProvider: map.provider, sourceId: map.mapId, songName: h.imports[0].identity.songName });
   assert.ok(progress.some(value => value.phase === 'download' && value.loadedBytes === 128 && !('totalBytes' in value)));
   assert.ok(progress.every(value => Object.isFrozen(value) && !('percent' in value)));
 });
 
-for (const phase of ['picks', 'audio']) test(`Workout cancellation during ${phase} ignores late responses without retry/import`, { timeout: 2000 }, async () => {
+for (const phase of ['picks', 'audio-url', 'audio-bytes']) test(`Workout cancellation during ${phase} ignores late responses without retry/import`, { timeout: 2000 }, async () => {
   const entered = deferred(), response = deferred();
   const h = await harness({ fetchResponse: (url, options) => {
-    if ((phase === 'picks' && options.method === 'POST') || (phase === 'audio' && url.pathname.endsWith('/audio'))) {
+    if ((phase === 'picks' && options.method === 'POST') || (phase === 'audio-url' && url.pathname.endsWith('/audio')) || (phase === 'audio-bytes' && url.origin === 'https://audio.example')) {
       entered.resolve(); return response.promise;
     }
   } });
@@ -80,9 +90,9 @@ for (const phase of ['picks', 'audio']) test(`Workout cancellation during ${phas
   const rejected = assert.rejects(pending, error => error === reason);
   await entered.promise; controller.abort(reason); await rejected;
   assert.ok(h.http.every(call => call.options.signal === controller.signal));
-  response.resolve(phase === 'audio' ? new Response(h.audio) : Response.json({ state: 'done', chartKey: 'late', packageSha256: 'late', selectedMusicalProfile: recipe().musicalVariants }));
+  response.resolve(phase === 'audio-url' ? Response.json({ url: h.signedUrl }) : phase === 'audio-bytes' ? new Response(h.audio) : Response.json({ state: 'done', chartKey: 'late', packageSha256: 'late', selectedMusicalProfile: recipe().musicalVariants }));
   await turn(); assert.equal(h.imports.length, 0);
-  assert.equal(h.http.length, phase === 'picks' ? 1 : 4);
+  assert.equal(h.http.length, phase === 'picks' ? 1 : phase === 'audio-url' ? 4 : 5);
 });
 
 for (const mutation of ['legacy', 'lead', 'gain']) test(`non-final ${mutation} metadata visibly rejects before audio/import without fallback`, async () => {
@@ -101,10 +111,10 @@ test('selected denial never acquires audio/imports or retries ordinary generatio
   assert.equal(h.http.length, 1); assert.equal(h.imports.length, 0);
 });
 
-test('server audio transport failure remains visible and permits explicit normal retry only', async () => {
+for (const target of ['url', 'bytes']) test(`server signed audio ${target} transport failure remains visible and permits explicit normal retry only`, async () => {
   let attempts = 0;
   const h = await harness({ fetchResponse: url => {
-    if (url.pathname.endsWith('/audio') && ++attempts === 1) throw new TypeError('server audio network failure');
+    if ((target === 'url' ? url.pathname.endsWith('/audio') : url.origin === 'https://audio.example') && ++attempts === 1) throw new TypeError('server audio network failure');
   } });
   await assert.rejects(prepare(h), /server audio network failure/);
   assert.equal(attempts, 1); assert.equal(h.imports.length, 0);
