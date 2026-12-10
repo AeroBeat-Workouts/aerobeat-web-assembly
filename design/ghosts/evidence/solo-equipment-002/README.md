@@ -44,3 +44,9 @@ Derrick said the handle parts looked detached. The fix is one continuous shell l
 - **Six fresh handle critics** (`critics/handle-critic-01..06.md`): critics 01–04 found significant issues, mostly the strap attachment. **Critics 05 and 06 both returned NO SIGNIFICANT ISSUES LEFT WITHIN BUDGET.** Between them, the lanyard got a sideways bow; a button-depth tweak was tried and reverted.
 - **Output:** `saber/flow-saber-solo-002h.glb` + `.blend`, 1,484 triangles, 4 materials, no textures. Fit: 0 grip vertices inside any of the 4 posed hands; min clearance 0.45–0.84 mm. Board: `board/handle/` (before/after, hilt vs reference).
 - **Remaining minor items:** eyelet readability, the button bump in side view, the crown collar step, panel top ends.
+
+## Round 3 — paused (Derrick, 22:03 Dec 9)
+Adversarial close-up critic loop ran saber A1–A30 and glove G1–G8; all returned SIGNIFICANT ISSUES REMAIN.
+Derrick's verdict: the hilt is decent; nothing is close to the renders yet. The glove is unusable: there is a large gap or horizontal stretch between the wrist cuff and the glove body.
+Next step: proper rendered turntable references made from Derrick's renders. Modelling resumes against those once he approves them.
+Exported models and board: `round3/index.html`. Latest working tools: `tools/saber3.py`, `tools/glove2.py`.
