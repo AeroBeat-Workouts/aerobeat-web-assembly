@@ -13,10 +13,10 @@ export async function serverFinalFixture(id = 'unit-selected-package') {
   bundle.audioManifest.source.serverDelivered = true;
   bundle.audioManifest.edits = { leadSeconds: 0, gainDb: 0 };
   bundle.audioManifest.verify = { kind: 'sha256', sha256: digest };
-  bundle.audioContentHash = `sha256:${digest}`;
+  delete bundle.audioContentHash; // Research-only extra; not in the existing ConvertedBundle v1 contract.
   bundle.packages[0].package.packageId = bundle.packages[0].packageId = id;
   for (const entry of bundle.packages) {
-    entry.package.song.audio = { filePath: bundle.songFilename, contentHash: bundle.audioContentHash };
+    entry.package.song.audio = { filePath: bundle.songFilename, contentHash: `sha256:${digest}` };
     const validation = await validateAuthoredPackage(entry.package);
     assert.equal(validation.valid, true, JSON.stringify(validation.errors));
     entry.packageHash = validation.packageHash;

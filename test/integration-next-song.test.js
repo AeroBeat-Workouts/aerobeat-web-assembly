@@ -1367,6 +1367,34 @@ async function memoryConsumer(t, schemaVersion = null, difficulties = ['Easy', '
   return { ...f, bundle, originalBundle, song, family, selection, select, loads, caches, emissions, cacheResult, contentSignals, siblingInputs, preparations, preparedLoads, releases, originalAuthoring };
 }
 
+test('Root final v1 derives the shared asset SHA from declared manifest without top-level audioContentHash', async t => {
+  const f = await memoryConsumer(t);
+  assert.equal(Object.hasOwn(f.bundle, 'audioContentHash'), false, 'existing v1 contract has no such field');
+  const declaredHash = `sha256:${f.bundle.audioManifest.verify.sha256}`, wrappers = f.preparations[0];
+  assert.equal(f.preparations.length, 1);
+  for (let i = 0; i < wrappers.length; i++) {
+    assert.equal(wrappers[i].assets[0], wrappers[0].assets[0]);
+    assert.equal(wrappers[i].assets[0].hash, declaredHash);
+    assert.equal(wrappers[i].package.song.audio.contentHash, declaredHash);
+    assert.equal(wrappers[i].packageHash, f.bundle.packages[i].packageHash);
+  }
+  assert.deepEqual(f.bundle, f.originalBundle);
+  await f.select();
+  assert.equal(f.graph.content.getSnapshot().packageId, f.selection.packageId);
+});
+
+test('Root final converted envelope retains nonempty flat songFilename guard before SDK intake', async t => {
+  const f = await memoryConsumer(t), preparations = f.preparations.length;
+  for (const songFilename of [undefined, null, 42, '', 'nested/song.ogg', 'nested\\\\song.ogg', '/song.ogg']) {
+    const bundle = structuredClone(f.bundle); bundle.songFilename = songFilename;
+    const before = structuredClone(bundle);
+    await assert.rejects(f.game.prepareConvertedSong(bundle, f.song, f.family.source, { deferRefresh: true }), /Invalid bundle songFilename/);
+    assert.equal(f.preparations.length, preparations, 'bundle-specific flat-name guard cannot be replaced by general SDK asset paths');
+    assert.deepEqual(bundle, before);
+    assert.equal(f.game.memorySongFamilies.size, 1);
+  }
+});
+
 for (const version of [null, 4]) test(`Root final intake accepts a valid nonempty ${version ? 2 : 1}-package family without an exact-five gate`, async t => {
   const difficulties = version ? ['Easy', 'Hard'] : ['Expert'];
   const f = await memoryConsumer(t, version, difficulties);

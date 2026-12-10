@@ -2047,11 +2047,13 @@ export class AeroGame extends HTMLElement {
       : options.signal;
     signal?.throwIfAborted();
     if (!bundle || bundle.schema !== "aerobeat/generated-converted-charts" || bundle.version !== 1 || !Array.isArray(bundle.packages) || !bundle.packages.length) throw new TypeError("Unsupported converted chart bundle");
-    if (bundle.audioManifest?.source?.serverDelivered !== true || bundle.audioManifest?.edits?.leadSeconds !== 0 || bundle.audioManifest?.edits?.gainDb !== 0) throw new TypeError("Server-final audio required");
+    const name = bundle.songFilename;
+    if (typeof name !== "string" || !name || name.includes("/") || name.includes("\\")) throw new TypeError("Invalid bundle songFilename");
+    if (bundle.audioManifest?.source?.serverDelivered !== true || bundle.audioManifest?.edits?.leadSeconds !== 0 || bundle.audioManifest?.edits?.gainDb !== 0 || bundle.audioManifest?.verify?.kind !== "sha256") throw new TypeError("Server-final audio required");
     if (!(song instanceof Uint8Array)) throw new TypeError("Final song bytes required");
     const annotations = Object.getOwnPropertyDescriptor(bundle, "musicalVariants");
     if (annotations && (!("value" in annotations) || !annotations.enumerable)) throw new TypeError("musicalVariants must be an own data field");
-    const asset = { path: bundle.songFilename, kind: "audio", hash: bundle.audioContentHash, bytes: song };
+    const asset = { path: name, kind: "audio", hash: `sha256:${bundle.audioManifest.verify.sha256}`, bytes: song };
     const packageIds = new Set();
     const entries = bundle.packages.map((entry) => {
       if (typeof entry.packageId !== "string" || !entry.packageId || entry.packageId !== entry.package?.packageId || packageIds.has(entry.packageId) || typeof entry.packageHash !== "string" || !entry.packageHash) throw new TypeError("Immutable final package identity/hash required");
