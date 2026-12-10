@@ -2,7 +2,19 @@
 
 Status: approved, in progress. Owner: Lead467, pico/session-4672642e-3b18-4eaa-b364-1df9269fb221. Coordinator: pico/session-43415b9f-d800-4133-977e-393b093a76a8 (C4). Bead: aerobeat-web-assembly-fz8cg. Repository: aerobeat-web-assembly-menu-integration, current branch menu-integration. Goal: goal-868445a7-8a2c-4e56-881c-98c6516909c7; cap Maximum safe integer.
 
-## Current checkpoint — December 10, 16:31 ET — local checks ready; ONE build then report/wait; Quest3 HUMAN HOLD
+## Current checkpoint — December 10, 16:34 ET — R16 built/ready; STOP before hardware; Quest3 HUMAN HOLD
+
+**ONE coherent R16 build completes1550modules/exit0 (154, collected), from pushed Parent59495442cbd7b1322ce014c2e9ac913a91f3fdbe/treee34a863115bdeb1e16aba9ce2776aec3c6bad79f.** Product runtime remains exact Root914950c0; Content8d748a0/tree4c37be, Renderer8f/Audio3a90/all19other supplier pins unchanged. Dist is `dist-dec10-preview-r16`; NEVER overwrite. Parent verifies actual emitted source stamps/main→Worker reference and existing R15 entry/main/Worker hashes unchanged. No local-browser/native-performance result or KEEP is claimed.
+
+- Entry `integration.html` SHA256 `97f145850604cff6e1244a9e1d5c3d2983746e6fcfb9129a5dc72fc07995e947`.
+- Main `integration-CmlsLkvO.js` SHA256 `96e95e928908945e87c7caaa8c9c38b017c0af3fd945e9498d7827205ba683d1`.
+- Worker `content-preparation-worker-D2uTq1LW.js` SHA256 `5b58c6e3ccbcc5d9664252fc9c27bc6306f212edd6861c6ce7663f30ac4e13ec`.
+
+**Checks/disposition:** SDK7byte+hash/3cadence/all normalstatics/52groups73realWorkers PASS. Parent all20 snapshot identities/four relevant statics/Rootruntime+other-pin identity checks PASS. Coupled155 gives154PASS/1cancelled; candidate isolated and ONEpriorc36 baseline repeat the SAME unchanged3s timeout. Follow-up `aerobeat-web-assembly-fz8cg.28` OPEN records that unresolved case as NOT PASS; no deadline/assertion/fixture change, no R16-specific regression established. .27 audio remains separate/OPEN. Warnings are existing PlayCanvas node:worker_threads browser externalization and large chunks, not build failure; beads.role warning is not changed.
+
+**Resume point:** push this completed build-readiness record/Dolt, send ONE ready milestone to C4, then WAIT before ANY hardware as C4 directs. Quest3 is reserved for Derrick until his explicit release; no claim, API actor, server, tunnel, watcher or browser is live. No child is working. Next meaningful check, only after C4 hardware direction, is the SAME actual BOTH-Quest flow on this exact frozen R16, normal full cleanup, then convincing beforegraph improvement on BOTH or DROP. Do not infer human release from elapsed time/registry absence; do not invent more tests/research/repeated runs while held. Goal active/hourly timer armed; no overall acceptance/public change.
+
+### Local build authorization/checks — December10,16:31 ET
 
 **C4 confirms disposition16:30:** finish local checks/provenance and ONE coherent8d build, explicitly retaining the unresolved baseline3000ms timeout as NOT PASS; then STOP before hardware and report ready. Do not start either new native capture while awaiting the next direction, and NEVER claim/touch Quest3 until Derrick releases his workout hold. Goal stays active; this is an execution dependency, not terminal completion/pause.
 
