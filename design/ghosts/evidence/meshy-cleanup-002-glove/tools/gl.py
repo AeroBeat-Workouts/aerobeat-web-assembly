@@ -158,3 +158,19 @@ def gl_cuff_fit(objs,pts,ztop=-.150,margin=.005,na=24,cx=None,cy=None,SCAP=1.35,
             w.x=cx+(w.x-cx)*s;w.y=cy+(w.y-cy)*s;v.co=inv@w
         ob.data.update()
     return max(S)
+
+def gl_backpatch(H,cx,cz,w,h,col=(.82,.86,.90)):
+    # opaque patch projected from the palm side (+Y view) to cover inner-void artifacts
+    bm=bmesh.new();bm.from_mesh(H.data);bm.transform(H.matrix_world);t=BVHTree.FromBMesh(bm);bm.free()
+    v=[];f=[];nx,ny=6,4
+    for j in range(ny+1):
+        for i in range(nx+1):
+            x=cx-w/2+w*i/nx;z=cz-h/2+h*j/ny
+            hh=t.ray_cast(Vector((x,1,z)),Vector((0,-1,0)),2)
+            p=hh[0] if hh[0] is not None else Vector((x,.05,z));v.append(tuple(p+Vector((0,.004,0))))
+    for j in range(ny):
+        for i in range(nx):
+            a=j*(nx+1)+i;f.append((a,a+nx+1,a+nx+2,a+1))
+    me=bpy.data.meshes.new('BackPatch');me.from_pydata(v,[],f);me.update()
+    for p in me.polygons: p.use_smooth=True
+    me.materials.append(mat('patchM',col,.5));o=bpy.data.objects.new('BackPatch',me);bpy.context.scene.collection.objects.link(o);return o

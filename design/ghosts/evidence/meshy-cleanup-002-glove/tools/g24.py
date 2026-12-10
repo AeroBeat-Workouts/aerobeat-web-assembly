@@ -11,9 +11,10 @@ M=Matrix.Translation((-.02,0,-.01))@Matrix.Rotation(math.radians(20),4,'Z')@Matr
 for o in (H,Mid): o.matrix_world=M
 bpy.context.view_layer.update();gl_apply([H,Mid])
 P=watertight_proxy(Mid,.004);allp=HPTS+CASES[CASE]
-gl_push([P,Mid,H],allp,margin=.003,R=.05,iters=6)
+gl_push([P,Mid,H],allp,margin=.003,R=.09,iters=6)
 ins=enclosed_fn(P);ho=sum(1 for p in HPTS if not ins(p));co=sum(1 for p in CASES[CASE] if not ins(p))
-L=gl_decal('Label',H,-.036,-.232,.190,.090,'cuff_label.png');E=gl_decal('Emb',H,.020,.042,.100,.100,'emblem.png',nx=6,ny=6)
+Pad=gl_decal('Pad',H,-.050,-.135,.095,.060,'pad.png',nx=6,ny=4) if False else None
+L=gl_decal('Label',H,-.015,-.226,.165,.072,'cuff_label.png');E=gl_decal('Emb',H,.020,.042,.100,.100,'emblem.png',nx=6,ny=6)
 L.data.calc_loop_triangles();E.data.calc_loop_triangles()
 low=2500-len(L.data.loop_triangles)*0-0
 P2=watertight_proxy(Mid,.005)
