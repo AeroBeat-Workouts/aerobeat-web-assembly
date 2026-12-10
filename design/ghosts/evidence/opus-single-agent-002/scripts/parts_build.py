@@ -33,7 +33,7 @@ for k,v in T.items():
     v["status"]=v.get("status","in progress")
 out=dict(note="part extents are axis-aligned boxes of the subd-2 surface sliced at fixed z/x bounds, so neighbouring masses (traps, deltoids) bleed in; key widths are the reliable comparison",iteration=tag,unit="metres; 1 head = 0.262 m (crown->chin in approved trial-012 front)",total_height_target_m=1.805,total_height_actual_m=act["height"],
          height_heads_actual=heads(act["height"]),key_widths_actual_m=act["widths"],
-         key_widths_target_m={"deltoid_span":0.595,"neck":0.128,"chest_below_armpit":0.375,"waist":0.287,"hip":0.327,"arm_length_shoulder_to_tip":0.62},
+         key_widths_target_m={"deltoid_span(ref silhouette row 380)":0.601,"neck":0.128,"chest_below_armpit":0.375,"waist":0.287,"hip":0.327,"arm_length_shoulder_to_tip":0.62},
          axes="Blender Z-up, -Y forward, +X = character left; mirrored at X=0. GLB export is Y-up.",
          budget=dict(game_triangles_max=10000,game_lod="Subdivision level 1 applied"),parts=T)
 json.dump(out,open('design/ghosts/evidence/opus-single-agent-002/parts.json','w'),indent=1); print('parts.json written for',tag)
