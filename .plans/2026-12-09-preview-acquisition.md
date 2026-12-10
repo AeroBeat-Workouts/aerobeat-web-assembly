@@ -21,7 +21,8 @@ Next passing check: deferred normal vendor/API tests prove in-flight acquisition
 1. [complete] Implement raw first-song Preview acquisition/reuse and cancellation; overlap known selected transport after picks DONE.
 2. [complete] Deferred request/reuse/changed-recipe/cancel tests, existing API/host/next-song regressions, syntax and normal source-only static checks passed.
 3. [complete] Source results and exact owned commit boundary recorded here. Deliver commit/push verification in Bead notes and Parent handoff; leave Bead open for Parent acceptance.
-4. [complete] Analyze Parent's frozen r6 actual trace without product or runner edits; normalize retained gap windows and document remaining measured costs/clock uncertainty below.
+4. [complete] Analyze Parent's frozen Quest3 r6 actual trace without product or runner edits; normalize retained gap windows and document remaining measured costs/clock uncertainty below.
+5. [complete] Analyze Quest2 r6 with its exact paired clock mark; identify the new daily's actual codec costs and first-play memory state without changing product/QA/actors.
 
 ## Documentation and validation boundary
 
@@ -74,3 +75,29 @@ The first loading, countdown and playing intervals cross their left boundaries; 
 Between package finish and the first blob resource (a trace-resource interval, NOT a native phase), main RunMicrotasks includes102.145ms; shader activation getProgramParameter totals79.951ms self-sampled time; GC66.492ms; recursive minified s/vs/Cc locations75.825/58.706/38.619ms. Thirteen gameplay GLB requests overlap in a roughly101ms span, not thirteen additive downloads. After first blob, main RunMicrotasks reach106.427/102.093/94.027ms and tick110.753ms; minified vs/Cc/s have505.385/328.832/274.582ms self-sampled time across that broader interval, plus176.613ms GC. Names are not symbolicated enough here to call those confirmed serialization or to put them all in the2.022410s postdecode interval. The206.327ms tick near Preview acquisition is outside the post-picks task list and must not replace the measured185.705ms Workout gap. Remaining measured buckets are the predecode service/worker/handoff path,1.595480s native decode, and2.022410s native selection/start-to-countdown wall time; the last is not proven to be all CPU.
 
 **Audio/data scope:** document-start decode records show Neon hash76721…6254 exactly once (13,385,755B,48k). Boot Shivers CDF628…8bdd, later Offline451e…7643 and nativeA212…a92e are different encoded bytes, not evidence of a lifetime same-byte duplicate decode. The23:38 postplay capture shows natural song2 Shivers playing with195 resolved events, memoryFamily cacheState=stored and active package present; subsequent data shows paused_manual. These are real event/audio-clock facts, not audible or pixel acceptance. Parent retains physical QA, claims and actor cleanup.
+
+## Actual Quest 2 r6 — December 10 00:25 ET
+
+**Cause: a cold codec download followed by real FFmpeg/Vorbis worker execution, not a29s main-thread freeze.** The daily rolled to2026-12-10: actual first song is **Stay Gold**, BeatSaver b769. This is a different track/cache context from the previous day, NOT same-audio A/B. Analysis uses `.tmp/quest2-native-r6-admin-boxing-performance.json`, matching `.trace.json`, selection/entry captures and `.tmp/quest2-native-r6-post-play-data.json`; no new product, imports, tests, actors or device actions.
+
+**Clock alignment is proved for this capture.** Exactly one blink.user_timing event matches recorded `quest-native-clock-anchor:quest2-native-r6-admin-boxing`. Its trace timestamp10563337918us and actual mark startTime600791.630ms give **page/native ms = trace us/1000 −9962546.288**. The event's own startTime also matches. This does not retrospectively align the earlier unanchored Quest3 trace.
+
+Consumption615320.545→SDK three655149.410 is **39.828865s**, comprising pre-native-decode34.805330s, native decode1.991425s, postdecode-to-countdown3.032110s. First observed three655305.655 is156.245ms late, not onset. After raw Offline decode finishes620495.485, the interval to native decode650125.875 is **29.630390s**. Actual aligned costs inside it:
+
+| Observed boundary | Actual page-clock interval | Elapsed |
+|---|---|---:|
+| Cold32,232,419B FFmpeg WASM request (not cached; response Cache-Control:no-store) |623176.885→638888.630|15.711745s|
+| Main encoder function inside a long microtask |microtask638895.085→639138.793|243.708ms wall|
+| FFmpeg worker self.onmessage |639205.490→647891.551|8.686061s wall|
+| Preparation-worker profile capture |648145.291→649262.753|1.117462s|
+| Main worker-reply i.onmessage |649187.840→649261.665|73.825ms wall|
+
+Worker samples show8.397513s self-sampled WASM, including stacks `Module._ffmpeg→exec→worker self.onmessage`; the frozen actual `vorbis-encoder-cgfNErUg.js` explicitly runs f32le input through libvorbis to out.ogg. This supports encoding attribution, not an inference from two decodes. The main encoder function also has231.022ms self-sampled time across its calls; its actual code includes PCM channel interleaving. No separate WASM compilation duration was captured. Fetch completion, task wall durations, profile spans and self-sampled times are different/partly overlapping measures: **do not add them**. Main postraw→native samples include12.952s idle and7.661s unsymbolicated program time; the worker carries the codec execution.
+
+The post-native-decode3.032110s also has real main-thread work: recursive minified vs/Cc/s/Xte self-sampled792.924/466.911/388.023/213.453ms, plus171.264ms GC, with microtasks150.711/116.913/103.430/95.744ms. Those names are not fully symbolicated here; do not label the whole interval as encoding, serialization or a fixed calibration wait. Independently, early acquisition works: one b769 ZIP completes610514.066, **4.806479s before Workout consumption**. Normal picks615464.625→617281.486 then package617283.499→618769.056 precede raw decode; no first-song selected metadata GET is present.
+
+**Same gap rule as Quest3:** assign retained >50ms gaps by RIGHT endpoint into half-open windows. Loading[615320.545,655149.410): **21/worst257.580ms**. SDK countdown[655149.410,658178.205): **1/worst188.275ms**. Fixed first5s-playing[658178.205,663178.205): **11/worst104.770ms**. Each phase's first interval crosses its left edge and is retained once. Whole42/3657frames includes20 postplay endpoints. The339.460ms whole-record maximum ends667424.280, **9.246075s into playing**, outside the fixed first5s window. CPU trace ends near660315.059; do not assign later gaps to a CPU cause absent from that capture. All still FAIL the3s/50ms targets; unequal whole windows are not an A/B comparison.
+
+**First play and audio identities:** firstPlayingData is Stay Gold with **303 resolved events**, not209. The actual five-difficulty memoryFamily includes the active Easy package; cacheState is **pending at first play**, then **stored** in the later capture. The raw first-song Offline call is3b8b3a…00ca,9,870,948B/44.1k,618835.490→620495.485. Final native call is55e602…4a0f,5,694,720B/48k,650125.875→652117.300. These are two codec decodes of **different encoded bytes**, not a same-byte duplicate. Boot native Neon76721 is unrelated old-library content; later Offline de5c is next-song work, not first-song duplication. No audible or pixel proof.
+
+**Entry separately FAILS1s before pixel acceptance:** trusted input362611.235→first two-view postrender363721.410 = **1110.175ms**; gate release363810.015 = **1198.780ms**. No human permission wait is attributed. These entry events precede the loading trace, so no loading-profile CPU cause is assigned to entry. Parent owns R7 evaluation, claim/actor cleanup and reporting; this lane made no volume/mute/API/browser/cloud changes.
