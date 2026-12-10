@@ -2,7 +2,43 @@
 
 Status: approved, in progress. Owner: Lead467, pico/session-4672642e-3b18-4eaa-b364-1df9269fb221. Coordinator: pico/session-43415b9f-d800-4133-977e-393b093a76a8 (C4). Bead: aerobeat-web-assembly-fz8cg. Repository: aerobeat-web-assembly-menu-integration, current branch menu-integration. Goal: goal-868445a7-8a2c-4e56-881c-98c6516909c7; cap Maximum safe integer.
 
-## Current checkpoint — December 10, 04:57 ET
+## Current checkpoint — December 10, 05:13 ET
+
+**R9 greatly reduces startup time, but the performance target is not met.** The same frozen build reaches native countdown in3.2617s on Quest2 (FAIL3s) and2.7293s on Quest3 (PASS this case). Both still have frames over50ms, including Preview. These are actual headset clocks with explicitly SCRIPTED input, not audible, pixel, human-controller or published-S1 acceptance.
+
+**C4 approved the next source slices at05:13 and05:17, after cause-first questiona15f37c7 and capture-boundary questiondc1c26a4.** The ONE final-byte native decode may now overlap full family preparation once normal audio identity, bytes and SHA are validated. Full family validation still gates consume, activation, playback and cache. The normal SDK may add an immutable encoded-package input path whose Worker parses and runs ALL existing validation; the old object API and its atomic mutation/accessor semantics stay unchanged. Shader programs should compile/warm during Preview or loading, not countdown. No Root trust shortcut, new context, artificial dwell or relaxed50ms requirement is permitted.
+
+**Active implementation:** A841 owns earlier decode in Root23 and, only if needed, its normal audio SDK boundary. SDK2e owns immutable encoded input in .mixed-engine-content for24. New workerb8c53a4a-2e2c-48ba-857b-104dd8ecf440 owns renderer25 in .mixed-engine-renderer/current review/014-quest-ar-c19 from8db4d5d, NOT canonical main445e. The renderer task is claimed by preview-lead. All workers use frozen Root SDK snapshots; no worker may restage them. Parent owns normal pin intake/Root adapter wiring only AFTER every coder has stopped imports, then one coherent build and the SAME both-headset measurements, including Preview/loading/countdown/first5s. No new build or physical claim has started.
+
+### Actual paired R9 result
+
+| Measured boundary | Quest2 | Quest3 |
+| --- | ---: | ---: |
+| Workout consumed → native countdown, excluding intentional countdown |3261.7ms FAIL|2729.3ms PASS this case|
+| Worst pre-Workout frame / count over50ms |502.3ms /9|401.3ms /6|
+| Worst loading frame / count over50ms |305.4ms /4|235.2ms /4|
+| Worst countdown frame / count over50ms |358.8ms /4|266.9ms /2|
+| Worst first native5s playing frame / count over50ms |227.0ms /10|247.2ms /6|
+| One final native decode wall time |1991.5ms|1367.1ms|
+
+Frame gaps are bucketed by their endpoint; a straddling gap is not wholly assigned to one phase. Stored pre-Workout counters stop at queued press, but no additional over50ms endpoint appears before actual consumption. Native countdown lasts3024.0/3014.1ms separately. Native entry first-two-view/gate proxies are971.3/1061.4ms on Quest2 and854.1/900.4ms on Quest3; these do not prove first-menu pixels.
+
+### What now blocks the target
+
+1. **Acquisition is no longer a post-Workout blocker.** Actual Preview pick, package and signing requests overlap. Final bytes finish3.291919s/1.768185s BEFORE Workout. Normal full-family capture, Worker validation and hydration then continue: the enclosing post-byte envelopes are about4.289s/2.922s and overlap Preview/Workout, so they must not be added to startup again.
+2. **The one native decode starts too late.** Root prepareConvertedSong awaits normal content.preparePackageFamily before audioPreparation.prepare. After Workout, about997/1153ms of remaining sampled hydration plus23/23ms of setup precede decode. Decode starts1020.3/1176.2ms after Workout, takes1991.5/1367.1ms, then normal configure/start takes249.9/186.0ms. These non-overlapping intervals total3261.7/2729.3ms. Hydration endpoints are CPU samples, not exact stage marks. No audio-reuse failure is observed.
+3. **The strict-capture optimization helps but does not remove main-thread crossings.** Sampled capture falls239.534→141.426ms on Quest2 (41%) and170.702→110.837ms on Quest3 (35%). Synchronous capture tasks remain182.657/140.518ms; handoff tasks82.586/68.247ms and result handlers130.598/62.250ms also exceed50ms. Host freezing is cooperatively sliced; its inclusive time is not one long task. Preserve ALL validation and the atomic caller contract.
+4. **Shader and menu redraw stalls are separate.** The worst countdown-straddling frames map PlayCanvas draw→activateShader→finalize→getProgramParameter, not package capture. Worst Preview gaps occur BEFORE capture and include substantial unattributed program time. First-five-second CPU samples cover only about2.19/2.12s of the requested5s, though frame counters cover all5s. Do not extrapolate sample totals, sum nested render/warmup work, or invent network, IDB, native-codec or program attribution.
+
+Both Workout decodes consume the exact server-final5,694,704B/SHA647ff106179a1dcad8ea9c82bcf55a6c668643a4830de84790b7af8f5ac772b8 once through native AudioContext. No Offline/FFmpeg or same-final-byte duplicate occurs. Earlier startup34e/cdf and later N+1different642 hashes are not duplicates. First playing has the normal five-entry family, opaque handle and cachePENDING; the SAME family later isSTORED with advancing audio106.78/99.28s and303 events. Cache is not a startup prerequisite.
+
+**Source and checks:** normal frozen R9c353327d with SDKc695 uses integration-CcFXNF49.js and worker-eLZzCJHs.js. Source/intake details and exact hashes remain in the historical checkpoint below. Build503 passes1549modules/exit0; its earlier reported1.97s elapsed was unverified and must not be relied on. Existing source checks and one actual paired timing QA are complete; child495 is STOPPED, with no new artifact or audit. Raw prefixes .tmp/quest2-native-r9-admin-boxing and .tmp/quest3-native-r9-admin-boxing retain performance.json, trace.json, entry, actual consumed-selection records and post-play data.
+
+**All cleanup is complete.** Finish511/517 normally stops gameplay, ends native XR, detaches SCRIPTED input, and suspends/releases audio. Holders507/514 delete all12 owned actors and clear RAM auth, both exit0. Both claims7dc57fe8a1374124a13c29d64ef62d66 andbae49d70d9954970bc1b45d33daf35e6 are released. Asleep/stayon0, guardian0 on Quest2 and original EMPTY on Quest3 AFTER official off, original reverse5173→5195 and absence of owned9240/9238 are verified. HTTP504 and tunnels505/512 are stopped and collected. No Parent service, live actor or headset claim remains. Foreign Cookie Python5173 is untouched; no mute/volume command was made.
+
+The owning acceptance tracker row quest-workout-load-budget is updated at revision1704114 with local-built R9 FAIL. Its public build label is unchanged;9/143 current and46/143 ever remain, all143 required, human kneeFAIL retained. Source or local physical clocks are not a publication or installed acceptance pass. Preview23, capture24 and shader25 remain open; the three explicitly approved source lanes above are now underway. Later I8 and other required gaps remain pending.
+
+## Historical checkpoint — December 10, 04:57 ET
 
 **R9 is built; Quest2 improves to3.2617s but still fails the3s startup target and50ms frame limit.** Preview reaches502.3ms and the Workout window358.8ms. Quest2 is normally stopped, all six actors deleted, original settings restored and claim7dc57fe8a1374124a13c29d64ef62d66 released. Quest3 now has fresh claimbae49d70d9954970bc1b45d33daf35e6 and is preparing the SAME frozen R9. Original Quest3 settings were Asleep/stayon0/guardian EMPTY/reverse5173→5195/no forwards; preserve the foreign Cookie5173 server. HTTP504 and owned tunnel512/CDP9238 remain live; boot513 passes, original fixture514 is starting. No Quest3 R9 result yet. Finish that case and cleanup before claiming paired performance or requesting the next change.
 
