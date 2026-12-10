@@ -22,9 +22,9 @@ def loft(name,rings,n,cap_top=True,cap_bot=True):
     if cap_top: L=(len(rings)-1)*n;f.append(tuple(range(L,L+n)))
     me=bpy.data.meshes.new(name);me.from_pydata(v,[],f);me.update()
     o=bpy.data.objects.new(name,me);bpy.context.scene.collection.objects.link(o);return o
-BODY=[(-.215,-.042,.006,.098,.088,2.4),(-.175,-.032,.004,.100,.090,2.4),(-.115,-.012,-.004,.120,.104,2.5),
-      (-.045,.004,-.006,.150,.126,2.5),(.030,.012,-.002,.180,.152,2.5),(.100,.012,.016,.194,.180,2.4),
-      (.165,.008,.042,.188,.196,2.3),(.218,.004,.078,.160,.176,2.1),(.252,.002,.106,.110,.130,2.0),(.268,.0,.120,.040,.050,2.0)]
+BODY=[(-.215,-.046,.006,.110,.104,2.4),(-.200,-.042,.006,.098,.096,2.4),(-.165,-.032,.002,.100,.100,2.4),(-.110,-.012,-.004,.120,.106,2.5),
+      (-.045,.004,-.010,.150,.124,2.5),(.030,.012,-.004,.180,.150,2.5),(.100,.012,.020,.194,.178,2.4),
+      (.165,.008,.054,.188,.192,2.3),(.215,.004,.098,.160,.168,2.1),(.245,.002,.130,.110,.120,2.0),(.258,.0,.148,.040,.050,2.0)]
 def apply_mods(o):
     dg=bpy.context.evaluated_depsgraph_get();me=bpy.data.meshes.new_from_object(o.evaluated_get(dg))
     o.modifiers.clear();old=o.data;o.data=me;bpy.data.meshes.remove(old)
@@ -78,9 +78,9 @@ def build_body():
     for p in b.data.polygons: p.use_smooth=True
     return b,M
 def build_thumb(M):
-    th=loft('Thumb',GP.get('thumb',[(.000,.0,.0,.040,.050,2.0),(.050,.008,.010,.050,.078,2.2),(.140,.010,.018,.046,.074,2.2),(.215,.000,.016,.024,.034,2.0)]),GP.get('nt',10))
-    th.location=GP.get('thumb_loc',(.140,.090,-.075))
-    th.rotation_mode='QUATERNION';th.rotation_quaternion=Vector(GP.get('thumb_dir',(-.35,.20,.92))).normalized().to_track_quat('Z','X')
+    th=loft('Thumb',GP.get('thumb',[(.000,.0,.0,.044,.056,2.0),(.060,.010,.010,.056,.084,2.2),(.170,.014,.018,.052,.080,2.2),(.255,.000,.016,.026,.036,2.0)]),GP.get('nt',10))
+    th.location=GP.get('thumb_loc',(.148,.080,-.120))
+    th.rotation_mode='QUATERNION';th.rotation_quaternion=Vector(GP.get('thumb_dir',(-.25,.22,.94))).normalized().to_track_quat('Z','X')
     for m in M: th.data.materials.append(m)
     s=th.modifiers.new('sub','SUBSURF');s.levels=1;apply_mods(th)
     ca=th.data.color_attributes.new('Col','BYTE_COLOR','CORNER')
@@ -95,9 +95,9 @@ def build_emblem(M,b):
     bm=bmesh.new();bm.from_mesh(b.data);bvt=BVHTree.FromBMesh(bm);bm.free()
     hit=bvt.ray_cast(Vector((0,-.4,GP.get('emblem_z',.070))),Vector((0,1,0)),1);loc,nrm=hit[0],hit[1];q=nrm.to_track_quat('Z','Y')
     out=[]
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=16,ring_count=5,radius=.046,location=loc-nrm*.032)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=12,ring_count=4,radius=.046,location=loc-nrm*.032)
     e=bpy.context.object;e.name='Emblem';e.scale=(1,1,.85);e.data.materials.append(M[3])
-    bpy.ops.mesh.primitive_torus_add(major_segments=20,minor_segments=4,major_radius=.052,minor_radius=.0075,location=loc+nrm*.002)
+    bpy.ops.mesh.primitive_torus_add(major_segments=16,minor_segments=3,major_radius=.052,minor_radius=.0075,location=loc+nrm*.002)
     r=bpy.context.object;r.name='EmblemRing';r.data.materials.append(M[2])
     # chevron mark (glow) on the disc
     cv=[(-.022,-.008,0),(0,.016,0),(.022,-.008,0),(.014,-.012,0),(0,.004,0),(-.014,-.012,0)]
@@ -114,7 +114,7 @@ def fit_cuff(M,case,n=16):
     pts=CASES[case]
     cx=sum(p.x for p in pts)/len(pts);cy=sum(p.y for p in pts)/len(pts)
     m=GP.get('cuff_margin',.006);rows=[]
-    zs=GP.get('cuff_z',[-.272,-.258,-.240,-.182,-.164,-.150])
+    zs=GP.get('cuff_z',[-.280,-.266,-.246,-.176,-.156,-.140])
     # inner radius per angle = max witness radius in a +-20deg sector over all sections, + margin
     rin=[]
     for i in range(n):
@@ -124,7 +124,7 @@ def fit_cuff(M,case,n=16):
             if abs((pa-a+math.pi)%(2*math.pi)-math.pi)<math.radians(22): best=max(best,r*math.cos(pa-a))
         rin.append(best+m)
     sm=[max(rin[i],(rin[i-1]+rin[i]+rin[(i+1)%n])/3) for i in range(n)]
-    T=GP.get('cuff_t',.016);prof=GP.get('cuff_prof',[(0,.0),(1,.010),(2,.016),(3,.016),(4,.010),(5,.0)])
+    T=GP.get('cuff_t',.024);prof=GP.get('cuff_prof',[(0,.0),(1,.010),(2,.016),(3,.016),(4,.010),(5,.0)])
     v=[];f=[]
     for k,(zi,bul) in enumerate(prof):
         z=zs[zi]
@@ -226,16 +226,17 @@ def build_panels(b,M):
             base=24 if dz<-.07 else (24+26*math.sqrt(max(0,1-(dz/r)**2)) if abs(dz)<r else 24)
             return s*base
         outer=lambda z,s=sgn: s*(56+6*math.sin((z+.02)*18))
-        P.append(patch(nm,bvt,inner if sgn>0 else outer,outer if sgn>0 else inner,-.13,.150,10,3,M,3,cells=(.82,1.0)))
+        P.append(patch(nm,bvt,inner if sgn>0 else outer,outer if sgn>0 else inner,-.13,.150,8,2,M,3,cells=(.82,1.0)))
     # long side panels (thumb side and pinky side) sweeping toward the palm at the top
     for sgn,nm in ((1,'SideT'),(-1,'SideP')):
         L=lambda z,s=sgn: s*(88+30*max(0,(z-.02))/.15)
         Rr=lambda z,s=sgn: s*(100+34*max(0,(z-.02))/.15)
-        P.append(patch(nm,bvt,L if sgn>0 else Rr,Rr if sgn>0 else L,-.12,.16,8,2,M,3,cells=(.82,1.0)))
+        P.append(patch(nm,bvt,L if sgn>0 else Rr,Rr if sgn>0 else L,-.12,.16,6,2,M,3,cells=(.82,1.0)))
     # dark palm mesh
-    P.append(patch('Palm',bvt,lambda z:156+8*max(0,z-.04)/.07,lambda z:204-8*max(0,z-.04)/.07,-.120,.085,7,4,M,1,off=.0020,bulge=.0005,cells=(.8,1.0)))
+    P.append(patch('Palm',bvt,lambda z:156+8*max(0,z-.04)/.07,lambda z:204-8*max(0,z-.04)/.07,-.120,.085,5,3,M,1,off=.0020,bulge=.0005,cells=None))
     for nm,a0,a1 in (('PodL',136,150),('PodR',210,224)):
         P.append(patch(nm,bvt,lambda z,a=a0:a,lambda z,a=a1:a,-.060,.090,5,1,M,3,off=.0030,bulge=.002))
+    P.append(patch('Gusset',bvt,lambda z:110,lambda z:132,-.030,.090,5,1,M,3,off=.0030,bulge=.002))
     # palm pad bottom glow slot
     P.append(patch('PalmSlot',bvt,lambda z:174,lambda z:186,-.165,-.135,2,1,M,2,off=.003,bulge=.0005))
     # knuckle top pad seam (dark thin band) on top of fist
