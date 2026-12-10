@@ -23,6 +23,7 @@ Next passing check: deferred normal vendor/API tests prove in-flight acquisition
 3. [complete] Source results and exact owned commit boundary recorded here. Deliver commit/push verification in Bead notes and Parent handoff; leave Bead open for Parent acceptance.
 4. [complete] Analyze Parent's frozen Quest3 r6 actual trace without product or runner edits; normalize retained gap windows and document remaining measured costs/clock uncertainty below.
 5. [complete] Analyze Quest2 r6 with its exact paired clock mark; identify the new daily's actual codec costs and first-play memory state without changing product/QA/actors.
+6. [complete] Analyze unmodified Quest2 r7 actual loading stall and equal phase/source metrics; preserve Parent's both-headsets-before-producer-fix sequence.
 
 ## Documentation and validation boundary
 
@@ -101,3 +102,34 @@ The post-native-decode3.032110s also has real main-thread work: recursive minifi
 **First play and audio identities:** firstPlayingData is Stay Gold with **303 resolved events**, not209. The actual five-difficulty memoryFamily includes the active Easy package; cacheState is **pending at first play**, then **stored** in the later capture. The raw first-song Offline call is3b8b3a…00ca,9,870,948B/44.1k,618835.490→620495.485. Final native call is55e602…4a0f,5,694,720B/48k,650125.875→652117.300. These are two codec decodes of **different encoded bytes**, not a same-byte duplicate. Boot native Neon76721 is unrelated old-library content; later Offline de5c is next-song work, not first-song duplication. No audible or pixel proof.
 
 **Entry separately FAILS1s before pixel acceptance:** trusted input362611.235→first two-view postrender363721.410 = **1110.175ms**; gate release363810.015 = **1198.780ms**. No human permission wait is attributed. These entry events precede the loading trace, so no loading-profile CPU cause is assigned to entry. Parent owns R7 evaluation, claim/actor cleanup and reporting; this lane made no volume/mute/API/browser/cloud changes.
+
+## Actual Quest 2 r7 — December 10 00:51 ET
+
+**The772.950ms worst gap is LOADING, with captured main-thread family-preparation/handoff work.** It spans721410.620→722183.570. Main worker reply `i.onmessage` runs721425.519→721580.802 (**155.283ms**), then RunMicrotasks721581.930→722175.589 (**593.659ms**). Within that gap, recursive helper `s` has401.745ms self-sampled time under `prepareConvertedSong→preparePackageFamily→dc→es→ts→s`; worker reply has118.366ms sampled and GC73.462ms. These identify the actual normal prepared-family path, not FFmpeg or a guessed single772ms function. Recursive helper semantics remain unsymbolicated; task wall time, nested GC and samples must not be added. The capture's postrender observer maximum is1.030ms; sampled worst-gap ancestry is not the probe, although this does not measure every possible inspection cost.
+
+Analysis uses `.tmp/quest2-native-r7-admin-boxing-performance.json`, matching `.trace.json`, entry and `.tmp/quest2-native-r7-admin-boxing-post-play-data.json`. Unique exact paired mark `quest-native-clock-anchor:quest2-native-r7-admin-boxing` has page startTime677167.360ms and trace11851992017us: **page/native ms = trace us/1000 −11174824.657**. First observed countdown728510.205 is151.220ms later than SDK three728358.985.
+
+Both runs use Dec10 Stay Gold/b769,303 events and raw hash3b8b3a. Final derived encoded hashes differ (r6 55e602, r7 b402), so this is same-raw-source comparison, NOT same-encoded-byte A/B. Normalize both to decoder **doneAt**, not the observer's finishedAt:
+
+| Consumption→SDK three, seconds | r6 | r7 |
+|---|---:|---:|
+| Before native decode |34.805330|31.551355|
+| Native call→doneAt |1.991400|2.026450|
+| doneAt→SDK three |3.032135|0.156630|
+| Whole interval |39.828865|33.734435|
+
+The r6 native/post values differ by25us from its prior finishedAt-based report. R7 native doneAt is728202.355; finishedAt is15us later. The smaller postdecode interval is real, **not elimination of preparation work or whole-performance PASS**. R7's normal `content-preparation-worker-D8eEZSNG.js` profile spans722263.518→726056.870 (**3.793352s**) before native decode726175.905; sampled worker Ye/hn/s consume566.684/443.431/393.189ms, with224.115ms GC and1.106s idle in that profile. Preparation/handoff has meaningful upfront cost; profile span is not all CPU or all main blocking.
+
+Transport is not controlled: R7 ZIP is from cache (101.208ms), unlike r6's uncached1.522459s ZIP, though both finish in Preview before Workout. R7 picks/package spans1.178033/1.147852s versus r6 1.816861/1.485557s. The32,232,419B uncached/no-store WASM span is **10.456319s versus15.711745s**. R7 FFmpeg worker callback spans9.132130s with8.833731s self-sampled WASM. Client codec work remains observed; this analysis leaves all R7 fallback behavior unmodified. Do not attribute the whole6.094430s observed decrease to the SDK change or add these nested/overlapping network/CPU measures.
+
+Same RIGHT-endpoint, half-open gap rule; first interval of each phase crosses its left edge and is retained once:
+
+| Window | r6 >50ms count / worst ms | r7 >50ms count / worst ms |
+|---|---:|---:|
+| Native consumption→SDK three |21 /257.580|14 /772.950|
+| SDK three→SDK complete |1 /188.275|1 /198.600|
+| First5s from SDK complete |11 /104.770|10 /123.030|
+
+R7 SDK complete is731364.755. Its whole31 gaps/3235frames includes16 postplay endpoints; whole-record counts are unequal windows, not an A/B count comparison. The worst loading gap worsens despite fewer threshold crossings. **Still FAIL3s/50ms.**
+
+First Stay Gold data confirms five memory-family difficulties, active Easy and cacheState=pending; it does **not record a direct contentHandlePresent boolean**. Later postplay data is natural song2 **LIKEY**, stored, with `contentHandlePresent:true`; do not move that observation to first Stay Gold or claim its unrecorded flag was false. Entry first two-view postrender is944.055ms from trusted input (under1s), gate1015.180ms (over1s); neither is pixel/visible-menu proof. Parent's unmodified R7 Q3 run and both-headsets-before-server-final-OGG-fix sequence remain authoritative. This analysis makes no product/producer/import/runner/claim/browser/cloud/volume changes and does not wait for or poll Q3.
