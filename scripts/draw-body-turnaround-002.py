@@ -23,50 +23,80 @@ def unit(a):
     n = max(math.sqrt(dot(a, a)), 1e-12)
     return tuple(x/n for x in a)
 
+def collar(q):
+    """Front 2D paint route: rounded neck point -> cap -> upper-arm ring."""
+    if q <= .065:
+        return 1.443+.54*(math.sqrt(q*q+.018**2)-.018), .54*q/math.sqrt(q*q+.018**2)
+    peak = 1.443+.54*(math.sqrt(.065**2+.018**2)-.018)
+    t = (q-.065)/(.304-.065)*math.pi/2
+    return peak-(peak-1.38)*math.sin(t), -(peak-1.38)*math.cos(t)*math.pi/(2*(.304-.065))
+
+def chest(q):
+    """Original front's rounded central arch and outward under-pec branch."""
+    if q <= .100:
+        t = q/.100
+        return 1.235-.056*t*t*(3-2*t), -3.36*t*(1-t)
+    t = q-.100
+    return 1.179+1.15*(math.sqrt(t*t+.008**2)-.008), 1.15*t/math.sqrt(t*t+.008**2)
+
+def thigh(z):
+    return .090+.140*(z-.620)+1.80*(z-.620)**2
+
 def stroke_distance(p):
-    """ONE surface-paint rule, in normalized metres; hidden returns are proposals."""
+    """One connected surface-paint map; these coordinates draw, not deform, the body."""
     x, y, z = p
     q = abs(x)
     d = 10.0
-    if z > 1.21 and q > .235:  # Circumferential upper-arm, elbow and wrist stations.
+    if z > 1.21 and q > .235:
         d = min(abs(q-(.300+.40*(z-1.37)))/1.077, abs(q-.480), abs(q-.695))
         if .49 < q < .69 and y < -.005:
             d = min(d, abs(z-(1.357+.035*(q-.49))))
-    if q < .235 and z > .80:
+    if z > .76 and q < .305:
         if y < -.015:
-            if 1.245 < z < 1.445:
-                d = min(d, q)
-            if q < .085:
-                d = min(d, abs(z-(1.443+.54*q))/.88)
-            if .075 < q < .205:
-                d = min(d, abs(z-(1.545-.75*q))/1.25)
-            if .195 < q < .235:
-                d = min(d, abs(z-1.398))
-            if 1.475 < z < 1.555:
-                d = min(d, abs(q-(.063+.20*(z-1.48))))
-            if q < .185:
-                # Smooth under-pec arch, not a cut or a separate chest object.
-                arch = 1.242-.065*math.exp(-((q-.139)/.041)**2)
-                d = min(d, abs(z-arch)*.8)
-            if .875 < z < 1.188:
-                rail = .098+.34*(z-1.035)**2
-                d = min(d, abs(q-rail))
-        if y > .015:  # Sparse rear collar/shoulder return; no mirrored front abs.
-            if q < .085:
-                d = min(d, abs(z-(1.485-.32*q)))
-            if .080 < q < .235:
-                d = min(d, abs(z-(1.485-.32*q)))
-        if .075 < q < .195:  # One continuous slanted flank/hip return.
-            d = min(d, abs(z-(1.018-.60*(q-.09)))/1.166)
-    if .095 < z < .875 and q > .055:
+            height, slope = collar(q)
+            if q <= .304:
+                d = min(d, abs(z-height)/math.sqrt(1+slope*slope))
+            if q < .235:
+                under, slope = chest(q)
+                if 1.233 < z < 1.445:
+                    d = min(d, q)
+                if 1.465 < z < 1.555 and z >= height:
+                    d = min(d, abs(q-(.063+.20*(z-1.48))))
+                if q <= .170:
+                    d = min(d, abs(z-under)/math.sqrt(1+slope*slope))
+                # Close the outer pec into the shoulder sweep, not a blunt side tail.
+                bottom, top = chest(.170)[0], collar(.205)[0]
+                if bottom <= z <= top:
+                    t = (z-bottom)/(top-bottom)
+                    outer = .170+.035*t*t
+                    slope = .070*t/(top-bottom)
+                    d = min(d, abs(q-outer)/math.sqrt(1+slope*slope))
+                if .780 <= z <= under:
+                    if z >= .980:
+                        rail = .098+.34*(z-1.035)**2
+                    else:
+                        t = (.980-z)/.200
+                        rail = .099+(thigh(.780)-.099)*t*t*(3-2*t)
+                    d = min(d, abs(q-rail))
+        if y > .015 and q <= .304:
+            # One restrained rear return joins the SAME upper-arm ring; no rear pec/abs.
+            rear = 1.485-.105*(q/.304)**1.2
+            d = min(d, abs(z-rear)/1.085)
+        if .100 <= q < .195:
+            flank = abs(z-(.965-.60*(q-.100)))/1.166
+            if y > .015:
+                flank /= min(1, max(.01, (q-.100)/.015))  # intentional tapered rear end
+            d = min(d, flank)
+    if .095 < z < .895 and q > .055:
         centre = .18-.035*min(1, max(0, (z-.15)/.45))
-        knee = .405+.40*abs(q-centre)
-        ankle = .140+.55*abs(q-.18)
+        knee = .405+.40*(math.sqrt((q-centre)**2+.035**2)-.035)
+        ankle = .140+.55*(math.sqrt((q-.18)**2+.025**2)-.025)
         d = min(d, abs(z-knee), abs(z-ankle))
         if y < -.005:
-            if .62 < z < .87:
-                d = min(d, abs(q-(.070+.50*(z-.62)))/1.118)
-            if .14 < z < .415:
+            if z >= knee-.002:
+                slope = .140+3.60*(z-.620)
+                d = min(d, abs(q-thigh(z))/math.sqrt(1+slope*slope))
+            if ankle-.001 <= z <= knee+.001:
                 rail = .180+.027*math.sin(math.pi*(z-.14)/.275)
                 d = min(d, abs(q-rail))
     return d
@@ -120,9 +150,9 @@ def illustrate(source, out):
         colors = []
         for n, f in zip(normals, facing):
             illumination = .43+.53*max(0, dot(n, light))+.30*max(0, dot(n, fill))
-            shine = 27*max(0, dot(n, half))**36
-            rim = 19*max(0, 1-abs(f))**4
-            body = [c*illumination+shine+rim*r for c, r in zip((90, 105, 115), (.35, .95, 1))]
+            shine = 18*max(0, dot(n, half))**18
+            rim = 36*max(0, 1-abs(f))**4
+            body = [c*illumination+shine+rim*r for c, r in zip((80, 104, 112), (.25, 1, 1.06))]
             colors.append(tuple(body))
         image = Image.new('RGB', (W*SS, H*SS), BG)
         pixels = image.load()

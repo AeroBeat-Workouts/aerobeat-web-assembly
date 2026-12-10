@@ -1,0 +1,29 @@
+{
+  "host": "dgx-spark-b",
+  "pid": 1133251,
+  "group": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/body-turnaround-003.service",
+  "seen": {
+    "1133251": [
+      1133251,
+      1133252
+    ]
+  },
+  "error": null,
+  "cpus": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "kernel": {
+    "cpuset.cpus.effective": "8-15",
+    "memory.max": "8589934592",
+    "memory.swap.max": "0"
+  },
+  "seconds": 9.687256745062768,
+  "peakRSSKiB": 261320
+}
