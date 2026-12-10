@@ -2052,9 +2052,10 @@ export class AeroGame extends HTMLElement {
     const annotations = Object.getOwnPropertyDescriptor(bundle, "musicalVariants");
     if (annotations && (!("value" in annotations) || !annotations.enumerable)) throw new TypeError("musicalVariants must be an own data field");
     const asset = { path: bundle.songFilename, kind: "audio", hash: bundle.audioContentHash, bytes: song };
+    const packageIds = new Set();
     const entries = bundle.packages.map((entry) => {
-      const audio = entry.package?.song?.audio;
-      if (entry.packageId !== entry.package?.packageId || typeof entry.packageHash !== "string" || !audio || audio.filePath !== asset.path || audio.contentHash !== asset.hash) throw new TypeError("Immutable final package audio binding/identity required");
+      if (typeof entry.packageId !== "string" || !entry.packageId || entry.packageId !== entry.package?.packageId || packageIds.has(entry.packageId) || typeof entry.packageHash !== "string" || !entry.packageHash) throw new TypeError("Immutable final package identity/hash required");
+      packageIds.add(entry.packageId);
       return { packageId: entry.packageId, difficultyId: entry.difficulty, label: entry.difficulty,
         wrapper: { package: entry.package, packageHash: entry.packageHash, assets: [asset], ...(annotations ? { musicalVariants: annotations.value } : {}) } };
     });
@@ -2066,7 +2067,7 @@ export class AeroGame extends HTMLElement {
       if (!this.isCurrent(generation, graph)) throw new DOMException("Song preparation stale", "AbortError");
       if (annotations) {
         const bindings = Object.getOwnPropertyDescriptor(annotations.value, "chartBindings")?.value;
-        if (!Array.isArray(bindings) || bindings.length !== entries.length) throw new TypeError("musicalVariants must bind exactly the bundle packages");
+        if (!Array.isArray(bindings) || bindings.length !== entries.length || new Set(bindings.map(binding => binding?.packageId)).size !== entries.length || bindings.some(binding => !packageIds.has(binding?.packageId))) throw new TypeError("musicalVariants must bind exactly the bundle packages");
       }
       // No authoring worker or hash/binding repair: the normal SDK validates and
       // snapshots the complete immutable server family exactly once.

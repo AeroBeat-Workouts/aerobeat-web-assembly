@@ -1303,10 +1303,10 @@ test("actual API preparation uses the native memory family port without persiste
 });
 
 // Actual Root methods + public SDK; only audio hardware and worker/storage are boundaries.
-async function memoryConsumer(t, schemaVersion = null) {
+async function memoryConsumer(t, schemaVersion = null, difficulties = ['Easy', 'Normal', 'Hard', 'Expert', 'ExpertPlus']) {
   const { bundle, audio: song } = await serverFinalFixture('memory-Expert');
   const original = bundle.packages[0];
-  bundle.packages = await Promise.all(['Easy', 'Normal', 'Hard', 'Expert', 'ExpertPlus'].map(async difficulty => {
+  bundle.packages = await Promise.all(difficulties.map(async difficulty => {
     const row = structuredClone(original); row.difficulty = difficulty;
     row.packageId = row.package.packageId = `memory-${difficulty}`;
     row.package.source.difficulty = difficulty;
@@ -1367,6 +1367,31 @@ async function memoryConsumer(t, schemaVersion = null) {
   return { ...f, bundle, originalBundle, song, family, selection, select, loads, caches, emissions, cacheResult, contentSignals, siblingInputs, preparations, preparedLoads, releases, originalAuthoring };
 }
 
+for (const version of [null, 4]) test(`Root final intake accepts a valid nonempty ${version ? 2 : 1}-package family without an exact-five gate`, async t => {
+  const difficulties = version ? ['Easy', 'Hard'] : ['Expert'];
+  const f = await memoryConsumer(t, version, difficulties);
+  assert.equal(f.preparations.length, 1);
+  assert.equal(f.family.entries.length, difficulties.length);
+  assert.deepEqual(Array.from(f.family.collection.difficulties, row => row.difficultyId), difficulties);
+  assert.deepEqual(f.bundle, f.originalBundle);
+  await f.select();
+  assert.equal(f.graph.content.getSnapshot().packageId, f.selection.packageId);
+});
+
+test('Root final intake retains normal SDK audio_declaration_missing without repairing the package', async t => {
+  const f = await memoryConsumer(t), bundle = structuredClone(f.bundle);
+  delete bundle.packages[0].package.song.audio;
+  const validation = await validateAuthoredPackage(bundle.packages[0].package);
+  assert.equal(validation.valid, true, 'producer fixture is canonically valid but lacks the required final audio binding');
+  bundle.packages[0].packageHash = validation.packageHash;
+  const before = structuredClone(bundle), preparations = f.preparations.length;
+  await assert.rejects(f.game.prepareConvertedSong(bundle, f.song, f.family.source, { deferRefresh: true }), { code: 'audio_declaration_missing' });
+  assert.equal(f.preparations.length, preparations + 1, 'normal SDK owns audio declaration validation');
+  assert.deepEqual(bundle, before, 'neither package audio nor its declared hash is repaired');
+  assert.equal(f.game.memorySongFamilies.size, 1);
+  assert.equal(f.caches.length, 0);
+});
+
 for (const version of [3, 4]) test(`Root final v${version} preserves whole immutable family/sidecar and normal future cache identity`, async t => {
   const f = await memoryConsumer(t, version);
   assert.deepEqual(f.bundle, f.originalBundle, 'no audio/hash/annotation repair or mutation');
@@ -1396,15 +1421,20 @@ test('Root final intake rejects legacy/missing bindings and normal SDK tampering
     'wrong audio binding': bundle => { bundle.packages[1].package.song.audio.contentHash = `sha256:${'0'.repeat(64)}`; },
     'wrong DTO identity': bundle => { bundle.packages[1].packageId = 'not-the-server-package'; },
     'tampered package': bundle => { bundle.packages[1].package.song.name = 'tampered'; },
+    'missing package hash': bundle => { delete bundle.packages[1].packageHash; },
+    'empty package hash': bundle => { bundle.packages[1].packageHash = ''; },
     'wrong package hash': bundle => { bundle.packages[1].packageHash = `sha256:${'0'.repeat(64)}`; },
     'stale sidecar binding': bundle => { bundle.musicalVariants.chartBindings[1].packageHash = `sha256:${'0'.repeat(64)}`; },
     'malformed sidecar': bundle => { bundle.musicalVariants.extra = true; },
+    'foreign sidecar binding': bundle => { bundle.musicalVariants.chartBindings[0].packageId = 'foreign-server-package'; bundle.musicalVariants.chartBindings.sort((a, b) => a.packageId.localeCompare(b.packageId)); },
+    'duplicate sidecar binding': bundle => { bundle.musicalVariants.chartBindings[1] = structuredClone(bundle.musicalVariants.chartBindings[0]); },
     'extra sidecar binding': bundle => { bundle.musicalVariants.chartBindings.push({ ...bundle.musicalVariants.chartBindings[0], packageId: 'foreign-server-package' }); bundle.musicalVariants.chartBindings.sort((a, b) => a.packageId.localeCompare(b.packageId)); },
     'duplicate package': bundle => { bundle.packages[1] = structuredClone(bundle.packages[0]); }
   };
   for (const [label, mutate] of Object.entries(defects)) {
-    const bundle = structuredClone(f.bundle); mutate(bundle); const before = structuredClone(bundle);
+    const bundle = structuredClone(f.bundle); mutate(bundle); const before = structuredClone(bundle), preparations = f.preparations.length;
     await assert.rejects(f.game.prepareConvertedSong(bundle, f.song, f.family.source, { deferRefresh: true }), undefined, label);
+    if (['wrong DTO identity', 'missing package hash', 'empty package hash', 'foreign sidecar binding', 'duplicate sidecar binding', 'extra sidecar binding', 'duplicate package'].includes(label)) assert.equal(f.preparations.length, preparations, `${label}: cheap bundle guard before SDK`);
     assert.deepEqual(bundle, before, `${label}: no repair/mutation`);
     assert.equal(f.game.memorySongFamilies.size, 1, `${label}: no partial family publication`);
     assert.equal(f.game.memorySongFamilies.get(f.selection.collectionId), current);
