@@ -501,6 +501,9 @@ for (const [suffix, viewport] of [['', { width: 1600, height: 1000 }], ['-phone'
 // default, Two-Hand Hold selected (flat + VR).
 SHOTS.push(['home-v2-settings-camera-controls', 'home-v2-camera-controls', { from: 'home-v2', fromParams: { panel: 'settings' } }, { account: 'free' },
   "delete window.__ml.state.prefs.cameraControls; window.__ml.nav.go('home-v2-camera-controls', { from: 'home-v2', fromParams: { panel: 'settings' } });"]);
+// Append-only Dec 10: Between READY (shared Between presenter, VR fit kit 19da28f1): the next song loaded, Start now enabled,
+// the countdown held (fixture, not proof).
+SHOTS.push(['home-v2-between-ready', 'between', {}, { account: 'premium', input: 'vr', calibrated: true }, "window.__mlBetweenV2({ phase: 'ready', progress: 1, hold: true });"]);
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !RETIRED.test(l) && (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
@@ -1061,7 +1064,7 @@ for (const xr of [false, true]) {
       });
       if (!valid) throw new Error(`Frame prompt capture contract mismatch: ${mode}`);
     }
-    if (['home-v2-play-hud', 'home-v2-pause', 'home-v2-between-loading', 'home-v2-between-error'].includes(s[0])) {
+    if (['home-v2-play-hud', 'home-v2-pause', 'home-v2-between-loading', 'home-v2-between-error', 'home-v2-between-ready'].includes(s[0])) {
       const valid = await page.evaluate(label => {
         const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
         const has = key => live.some(i => i.key === key);
@@ -1079,6 +1082,9 @@ for (const xr of [false, true]) {
           && live.filter(i => (window.__mlShotText.get(i.canvas) || []).some(t => t === 'Exit workout')).length === 1 && !has('v2-nav-home');
         const b = window.__mlRun.between;
         if (label === 'home-v2-between-loading') return b?.phase === 'loading' && ink('between-progress').includes('62%') && has('between-exit') && has('between-next');
+        if (label === 'home-v2-between-ready') { const next = live.find(i => i.key === 'between-next');
+          return b?.phase === 'ready' && ink('between-progress').includes('100%') && ink('between-progress').includes('Ready')
+            && Boolean(next?.target && !next.disabled && !next.target.disabled) && has('between-exit') && !has('between-retry'); }
         return b?.phase === 'error' && ink('between-progress').includes('Couldn\u2019t load the next song.') && ['between-retry', 'between-skip', 'between-exit'].every(has);
       }, s[0]);
       if (!valid) {

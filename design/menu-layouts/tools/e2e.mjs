@@ -4871,7 +4871,7 @@ async function checkCreateRecordings() {
 if (new URL(url).pathname.startsWith('/review/home-v2/')) {
   const response = await page.goto(new URL('gallery.html', url).href, { waitUntil: 'load' });
   ok(response?.status() === 200 && await page.locator('h1').textContent() === 'AeroBeat · Home', 'actual public Home gallery opens with the finished AeroBeat heading');
-  ok(await page.locator('#screens > section').count() === 144 && await page.locator('#screens img').count() === 251, 'public gallery contains the intended129 states and230 actual images');
+  ok(await page.locator('#screens > section').count() === 145 && await page.locator('#screens img').count() === 253, 'public gallery contains the intended129 states and230 actual images');
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   for (let y = 0; y < height; y += 700) { await page.mouse.wheel(0, 700); await page.waitForTimeout(150); }
   await page.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 15000 });
