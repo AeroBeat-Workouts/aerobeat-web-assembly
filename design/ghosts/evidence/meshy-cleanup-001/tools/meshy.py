@@ -1,3 +1,4 @@
+GLASSBOOST=globals().get('GLASSBOOST',False)
 GP2=globals().setdefault('GP2',{})
 # Meshy saber cleanup pipeline (deterministic, rerunnable)
 import math,json,bmesh
@@ -7,6 +8,9 @@ def ms_import():
     clear();global hands;hands=reload_hands()
     b=set(bpy.data.objects);bpy.ops.import_scene.gltf(filepath=str(R/'AeroBeat-Flow-Sword.glb'))
     o=[x for x in bpy.data.objects if x not in b and x.type=='MESH'][0];o.name='Hilt';return o
+def ms_weld(o):
+    bm=bmesh.new();bm.from_mesh(o.data);n0=len(bm.verts);bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=.00002);bm.to_mesh(o.data);bm.free()
+    print('saber welded',n0,'->',len(o.data.vertices))
 def ms_cut(H):
     me=H.data;bm=bmesh.new();bm.from_mesh(me);bm.verts.ensure_lookup_table()
     lab=[-1]*len(bm.verts);isl=[]
@@ -110,7 +114,7 @@ def ms_strap(H,D):
         while len(P)>1: P=[P[i].lerp(P[i+1],t) for i in range(len(P)-1)]
         return P[0]
     nl=12;pts=[bez(ctrl,i/nl) for i in range(nl+1)]
-    sw,st=.0036,.0016;v=[];f=[]
+    sw,st=.0045,.0012;v=[];f=[]
     for j,p in enumerate(pts):
         t_=(pts[min(j+1,nl)]-pts[max(j-1,0)]).normalized();pn=side.cross(Vector((0,1,0))).normalized();nx=t_.cross(pn).normalized()
         for cx_,cz_ in ((-st,-sw),(st,-sw),(st,sw),(-st,sw)): v.append(tuple(p+nx*cx_+pn*cz_))
@@ -187,12 +191,17 @@ def ms_mask_text(H,y0=.012,y1=.104,w=.0032,col=(.035,.04,.05)):
     nt.links.new(vo.outputs['Distance'],ramp.inputs[0])
     mix=nt.nodes.new('ShaderNodeMix');mix.data_type='RGBA';nt.links.new(m1.outputs[0],mix.inputs[0]);nt.links.new(src,mix.inputs[6]);nt.links.new(ramp.outputs[0],mix.inputs[7])
     nt.links.new(mix.outputs[2],b.inputs['Base Color'])
-def ms_bake(H,extras,tris=1150,res=1024):
+def ms_bake(H,extras,tris=1150,res=1024,lowsrc=None,offset=0.0,post=None,ray=.009):
     # decimate a copy, bake base color (incl. mask) from the high hilt onto it via selected-to-active
-    L=H.copy();L.data=H.data.copy();L.name='HiltLow';bpy.context.scene.collection.objects.link(L)
+    S0=lowsrc or H
+    L=S0.copy();L.data=S0.data.copy();L.hide_render=False;L.name='HiltLow';bpy.context.scene.collection.objects.link(L)
     for m in list(L.modifiers): L.modifiers.remove(m)
-    d=L.modifiers.new('dec','DECIMATE');d.ratio=tris/len(H.data.polygons);d.use_collapse_triangulate=True
+    L.data.calc_loop_triangles();d=L.modifiers.new('dec','DECIMATE');d.ratio=tris/len(L.data.loop_triangles);d.use_collapse_triangulate=True
     bpy.ops.object.select_all(action='DESELECT');bpy.context.view_layer.objects.active=L;L.select_set(True);bpy.ops.object.modifier_apply(modifier='dec')
+    if offset:
+        for v in L.data.vertices: v.co+=v.normal*offset
+        L.data.update()
+    if post: post(L)
     # new UVs
     bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.uv.smart_project(angle_limit=1.4,island_margin=.006);bpy.ops.object.mode_set(mode='OBJECT')
     L.data.materials.clear()
@@ -222,8 +231,32 @@ def ms_bake(H,extras,tris=1150,res=1024):
                 nt2.links.new(bsdf.inputs['Alpha'].links[0].from_socket,mixs.inputs[0]);nt2.links.new(tr.outputs[0],mixs.inputs[1]);nt2.links.new(em.outputs[0],mixs.inputs[2])
             old=out.inputs['Surface'].links[0].from_socket;nt2.links.new((mixs or em).outputs[0],out.inputs['Surface']);saved.append((nt2,out,old))
     nt.nodes.active=t
-    bpy.ops.object.bake(type='EMIT',use_selected_to_active=True,cage_extrusion=.004,max_ray_distance=.009,margin=4)
+    bpy.ops.object.bake(type='EMIT',use_selected_to_active=True,cage_extrusion=.004,max_ray_distance=ray,margin=4)
     for nt2,out,old in saved: nt2.links.new(old,out.inputs['Surface'])
+    import numpy as np
+    im=imgs['col'];W_,H_=im.size;a=np.array(im.pixels[:]).reshape(H_,W_,4)
+    miss=(a[:,:,:3].sum(2)<1e-4)
+    for it in range(40):
+        if not miss.any(): break
+        acc=np.zeros_like(a[:,:,:3]);cnt=np.zeros((H_,W_))
+        for dy,dx in ((1,0),(-1,0),(0,1),(0,-1)):
+            sh=np.roll(np.roll(a[:,:,:3],dy,0),dx,1);ok=~np.roll(np.roll(miss,dy,0),dx,1);acc+=sh*ok[:,:,None];cnt+=ok
+        fill=miss&(cnt>0);a[fill,:3]=acc[fill]/cnt[fill][:,None];miss&=~fill
+    a[:,:,3]=1
+    if globals().get('DENOISE',False):
+        rgb=a[:,:,:3];lum=rgb.mean(2);wh=(lum>.62)[:,:,None]
+        bl=rgb.copy()
+        for k in range(3): bl=(np.roll(bl,1,0)+np.roll(bl,-1,0)+np.roll(bl,1,1)+np.roll(bl,-1,1)+2*bl)/6
+        rgb[:]=np.where(wh,bl,rgb)
+    if GLASSBOOST:
+        rgb=a[:,:,:3];mx=rgb.max(2);mn=rgb.min(2);cy=(rgb[:,:,2]>rgb[:,:,0]+.06)&(rgb[:,:,1]>rgb[:,:,0]+.03)
+        sat=np.where(cy,1.0,0.0)[:,:,None]
+        boosted=np.clip(rgb[:,:,0:1]*.55+0*rgb,0,1)
+        nb=rgb.copy();nb[:,:,0]*=.6;nb[:,:,1]=np.clip(nb[:,:,1]*1.18,0,1);nb[:,:,2]=np.clip(nb[:,:,2]*1.22,0,1)
+        rgb[:]=rgb*(1-sat)+nb*sat
+        bl=(np.roll(rgb,1,0)+np.roll(rgb,-1,0)+np.roll(rgb,1,1)+np.roll(rgb,-1,1)+4*rgb)/8
+        rgb[:]=bl
+    im.pixels[:]=a.ravel()
     imgs['col'].filepath_raw=str(R/'out'/'bake_col.png');imgs['col'].file_format='PNG';imgs['col'].save();imgs['col'].pack()
     nt.nodes.remove(te);b.inputs['Emission Strength'].default_value=0.0
     b.inputs['Metallic'].default_value=.0;b.inputs['Roughness'].default_value=.32

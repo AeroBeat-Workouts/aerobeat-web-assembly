@@ -177,3 +177,21 @@ def gl_backpatch(H,cx,cz,w,h,col=(.82,.86,.90)):
     me=bpy.data.meshes.new('BackPatch');me.from_pydata(v,[],f);me.update()
     for p in me.polygons: p.use_smooth=True
     me.materials.append(mat('patchM',col,.5));o=bpy.data.objects.new('BackPatch',me);bpy.context.scene.collection.objects.link(o);return o
+
+def gl_flatten(objs,cx,cz,rx,rz,ytarget=None):
+    # pull verts on palm side (+Y) inside an ellipse onto a smooth surface: average y of the ellipse rim, blended
+    ref=objs[0];mw=ref.matrix_world
+    rim=[(mw@v.co) for v in ref.data.vertices if (mw@v.co).y>0 and .9<((((mw@v.co).x-cx)/rx)**2+(((mw@v.co).z-cz)/rz)**2)<1.2]
+    if not rim: return 0
+    yt=ytarget if ytarget is not None else max(w.y for w in rim)
+    n=0
+    for ob in objs:
+        m=ob.matrix_world;inv=m.inverted()
+        for v in ob.data.vertices:
+            w=m@v.co
+            if w.y<=0: continue
+            e=((w.x-cx)/rx)**2+((w.z-cz)/rz)**2
+            if e<1:
+                b=(1-e)**.5;w.y=w.y*(1-b)+max(w.y,yt)*b if w.y<yt else w.y*(1-b)+yt*b;v.co=inv@w;n+=1
+        ob.data.update()
+    return yt

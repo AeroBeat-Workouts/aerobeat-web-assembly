@@ -1,6 +1,8 @@
+GLASSBOOST=False
+DENOISE=True
 exec(open('/home/derrick/aerobeat-solo-equipment-001/lib.py').read());setup_scene()
 exec(open('/home/derrick/aerobeat-solo-equipment-001/meshy.py').read())
-H=ms_import();ms_cut(H);ms_place(H);ms_fit_scale(H);ms_fit(H)
+H=ms_import();ms_cut(H);ms_weld(H);ms_place(H);ms_fit_scale(H);ms_fit(H)
 D=mat('M_strap',(.015,.017,.02),.35)
 B=ms_blade(base=.1448);ST=ms_strap(H,D)
 Wm=mat('M_white',(.86,.88,.92),.3);Dm=mat('M_dark',(.03,.035,.045),.4);Gm=mat('M_glow',(.02,.15,.9),.3,emit=(.06,.32,1),es=3)
