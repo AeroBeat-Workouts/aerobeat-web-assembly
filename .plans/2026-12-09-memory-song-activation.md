@@ -69,3 +69,37 @@ Main GC before decode:177 minor/major events,0.258s wall/0.214s thread CPU, max1
 Public content runtime `getSnapshot().resolvedEvents` contains sorted resolved authored events: eventId, variantId, chartId, centerTimestampMs and authoredBeat. Inspect the first actual note by its authoredBeat type; array element0 may instead be a hazard. At countdown completion compare selected content package/variant/chart/ruleset/recipe against public gameplay session IDs and timeline. Root public `game.getSnapshot().services.content` deliberately substitutes `resolvedEventCount` for the array: ready + positive count + matching IDs proves selected timeline data, not a particular note. Renderer aggregate counts and gameplay activeEventIds do NOT prove first-note pixels. No public first-note-visible/spawn-ready boolean was found; do not invent one or use private timing/render Symbols.
 
 Smallest next slice: Parent's one permitted r5 native reentry/trace, retaining the same CTA/countdown/audio/frame measurements plus existing public selected event data at countdown end. Compare whether in-memory activation actually removes the measured worker export/storage and main persisted-record bursts. Only then select the largest remaining measured r5 CPU/network cost. Do not change audio SDK, calibration timers or trust checks from this old-r2 baseline. If reentry fails, retain this baseline and make no physical-memory performance claim.
+
+## Actual R5 comparison — December9
+
+**R5 is faster but still fails both budgets; cold memory activation is not demonstrated.** Inputs: `.tmp/quest3-native-r5-admin-boxing.trace.json`, its `-performance.json`, current native-input artifact and retained r2 baseline. Build37f8d048+, genuine admin/fresh measured body profile4, SCRIPTED controller input. Guardian recovery preceded onboarding, outside this Workout interval. This analysis performed no device/product/build/test/fixture action; Parent's fixtures226 remain untouched.
+
+| Interval | R2 | R5 |
+| --- | ---: | ---: |
+| Native press→logical countdown |22.069s|14.7797s|
+| Consumption→logical countdown |21.5354s|14.2440s|
+| Consumption→decode |16.2833s|10.6695s|
+| First decode wall |1.6457s|1.5793s|
+| Decode completion→countdown |3.6064s|1.9952s|
+| Main CPU before decode |~8.06s|~5.64–5.65s|
+| Main CPU after decode |~3.34–3.40s|~1.86–1.87s|
+
+Consumption3660970.3/countdown3675214.3ms:7.2914s/33.9% faster, still11.244s over target. Import worker starts3678396ms, AFTER first playing/countdown completion3678227.8; its CPU is not first-countdown preparation. Main CPU during decode is~0.98–0.99s concurrently. CPU uses thread `tts`/`tdur` endpoint bracketing, not nested-event sums; inferred trace offset~96,701,087ms has millisecond-scale uncertainty. Sampled self-times below are estimates, not exact CPU.
+
+### Top three remaining blockers
+
+1. **Serial supplier traffic:** picks1.6809s → API751f package1.5943s/5,012,446B → BeatSaver metadata0.5918s → ZIP3.8285s/14,315,887B. ZIP arrives~7.773s after consumption versus~6.089s in r2. Activity0.396s and fourteen model downloads~0.20s overlap other work. Never add CPU/network wall durations together.
+2. **Large synchronous canonicalization burst:** inside the792.6ms frame gap, successive RunMicrotasks occupy686.140ms wall/665.698ms CPU and93.840ms/91.007ms. The first includes~440.484ms sampled canonical JSON `E` (frozen api-content-BrizgUAM.js, zero-based1:14278), hashing/encoding/GC. R5 has no authoring FunctionCall>50ms before decode: do not relabel this as r2's IDB callback burst or measured disk latency. Other predecode work includes ZIP inflation and~0.326s SHA compression. Predecode GC0.206s wall/0.169s CPU, max16.305ms, is secondary.
+3. **Postdecode main-thread content preparation:**1.9952s wall/~1.86–1.87s CPU. Frozen integration-BaiBUS9t.js sampled self: canonical traversal Jl0.502s, private-evidence traversal Ru0.315s, safe clone s0.291s, canonical JSON stringify ire0.146s. This is busy validation/cloning, not demonstrated calibration waiting. Postdecode GC0.093s wall/0.075s CPU is included above. Storage backend I/O and native decoder CPU remain unmeasured.
+
+### Cache path and later decoder
+
+Initial PUBLIC content source is persistence_handle/IndexedDB, key `ab-songpkg-neon-eyes-b5851ccf52b7-easy@6f5761a87cce`, with audio already ready. First playing retains that Neon Eyes package. Its first AudioContext48k decode is the SAME13,385,755B/SHA76721a3d…6776254 as r2, via loadSelectedAudio→performSelectContent→selectLibraryPackage. Root5756–5776 supports BOTH memory and persisted branches; that method name alone proves neither. Retained persisted identity and no captured preparer worker before countdown do not demonstrate a cold memory-family activation or a new data-readiness transition.
+
+Later OfflineAudioContext3684335.8ms is DIFFERENT7,540,293B/SHA451e408416e1a10a62da6e87b299cd48876436dad4ce77c5f7a3bce226cd7643,44.1kHz, in API authoring/render preparation; completion is NOT recorded. Next picks starts3678280.2/finishes3679775.5;35766/package starts3679789.9 but has NO response/finish. Thus the offline bytes cannot honestly be bound to35766/“next song.” Different-byte API preparation is proven; exact operation/song association remains unproven and could be outstanding751f work. No same-audio duplicate or new SDK reuse primitive is demonstrated.
+
+### FirstNoteData and remaining gap
+
+Sample3678262.4 is34.6ms AFTER logical countdown completion3678227.8, gameplay playing/timeline0,209 resolved events with matching Neon Eyes Boxing IDs, but firstNote:null. Authored types are boxing actions (hook_left, straight_left, etc.), not a generic note token: the observer's missing match is not a product missing-note assertion. This proves selected resolved DATA, not first-event identity/time, pixels or audible output. Observed audio-playing3678297.7 is a state observation, not an audible capture.
+
+Whole-capture gaps>50ms31→23 include unequal poststart windows; consumption→countdown26→13, countdown2→1, postplaying3→9. Worst gap worsens713.9→792.6ms. Do not charge later worker/API preparation to first startup or call either budget passed. Remaining Parent question: why retained persisted content is selected while supplier material is reacquired, and whether a genuinely cold memory-family selection has actually been exercised. Target the measured supplier/canonicalization/content work, not audio reuse or an assumed calibration timer. No fixture or device recovery is authorized by this result.
