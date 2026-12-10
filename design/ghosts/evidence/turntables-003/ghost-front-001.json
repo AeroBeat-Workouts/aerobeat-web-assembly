@@ -1,0 +1,13 @@
+{
+  "style": "One full-body rendered character, clean neutral dark background, no text or view grid.",
+  "images": [
+    {
+      "id": "front",
+      "references": ["references/concept-b-flow.png"],
+      "prompt": "Change ONLY the pose of the exact male character in the supplied image. Put this same character into a straight-on FRONT T-pose: both arms completely straight sideways at shoulder height, elbows and wrists straight on the same horizontal line. Hands open and flat, fingers together, palms facing down. Stand both legs straight vertically below the hips, knees extended, feet parallel facing forward with a small gap. Keep the exact original head shape and size, neck alignment, athletic torso and leg proportions, chest size, muscle distribution, dark graphite material, cyan contour lines and lighting. Do not enlarge the chest or buttocks, push the head backward, or replace the character with another model. Remove both sabers. Show one figure only, with the entire head, both fingertips and both feet inside generous margins. Front camera, not three-quarter. This is a pose edit of the supplied design, not a redesign.",
+      "seed": 220310,
+      "w": 1024,
+      "h": 1024
+    }
+  ]
+}

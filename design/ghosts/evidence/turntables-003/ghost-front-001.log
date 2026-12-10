@@ -1,0 +1,9 @@
+/home/derrick/aerobeat-remix/venv/lib/python3.12/site-packages/diffusers/utils/deprecation_utils.py:23: FutureWarning: `torch_dtype` is deprecated and will be removed in version 1.0.0. Please use `dtype` instead.
+  deprecate("torch_dtype", "1.0.0", _TORCH_DTYPE_DEPRECATION_MESSAGE)
+Loading pipeline components...:   0%|          | 0/5 [00:00<?, ?it/s]The config attributes {'force_upcast': True} were passed to AutoencoderKLFlux2, but are not expected and will be ignored. Please verify your config.json configuration file.
+Loading pipeline components...:  40%|████      | 2/5 [00:00<00:00,  6.36it/s]
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s][ALoading weights: 100%|██████████| 398/398 [00:00<00:00, 6423.13it/s]
+Loading pipeline components...:  80%|████████  | 4/5 [00:00<00:00,  9.66it/s]Loading pipeline components...: 100%|██████████| 5/5 [00:00<00:00, 10.95it/s]
+STAGE loaded 119.452
+  0%|          | 0/4 [00:00<?, ?it/s] 25%|██▌       | 1/4 [00:01<00:04,  1.34s/it] 75%|███████▌  | 3/4 [00:02<00:00,  1.20it/s]100%|██████████| 4/4 [00:03<00:00,  1.00s/it]100%|██████████| 4/4 [00:03<00:00,  1.01it/s]
+STAGE generated {"id": "front", "seconds": 6.964686581864953, "width": 1024, "height": 1024, "seed": 220310}

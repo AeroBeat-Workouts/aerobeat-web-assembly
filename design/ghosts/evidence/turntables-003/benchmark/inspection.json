@@ -1,0 +1,30 @@
+{
+  "row": "turntables003.knee-benchmark",
+  "bead": "aerobeat-web-assembly-q1hna.1",
+  "evidence_level": "read-only binary inspection; not render, runtime or human approval",
+  "source": "/home/derrick/.dsh/projects/aerobeat/.incoming/derrick-meshy-20261209/AeroBeat-Kneepad.glb",
+  "original_image": {"path": "/home/derrick/.dsh/projects/aerobeat/.incoming/derrick-renders-20261208/aerobeat-render-knee-pad.png", "format": "PNG", "mode": "RGB", "width": 1448, "height": 1086},
+  "file": {"bytes": 9615724, "sha256": "398e14d3bc555a6b43e147e59143990de3df4f934fa74f16d57dd61b61de20fd", "magic": "glTF", "version": 2, "declared_length": 9615724, "json_chunk_bytes": 2300, "bin_chunk_bytes": 9613396, "stable_stat_during_reads": true, "same_sha256_on_three_reads": true},
+  "asset_explicit": {"generator": "pygltflib@v1.16.5", "version": "2.0"},
+  "counts": {"triangles": 12600, "indices": 37800, "index_component_type": 5125, "vertices": 10544, "exact_unique_positions": 6324, "meshes": 1, "primitives": 1, "nodes": 1, "scenes": 1, "materials": 1, "textures": 3, "skins": 0, "animations": 0},
+  "attributes": ["POSITION float32 VEC3", "NORMAL float32 VEC3", "TEXCOORD_0 float32 VEC2"],
+  "index_range": [0, 10543],
+  "node_transform": "explicit identity matrix",
+  "bounds": {"min": [-0.30542001128196716, -0.4748539924621582, -0.38598600029945374], "max": [0.30542001128196716, 0.4748539924621582, 0.3850100040435791], "extent_xyz": [0.6108400225639343, 0.9497079849243164, 0.7709960043430328]},
+  "indexed_topology": {"used_vertices": 10544, "unused_vertices": 0, "edges": 22525, "boundary_edges": 7250, "nonmanifold_edges_gt2_faces": 0, "two_face_edges": 15275, "inconsistent_winding_two_face_edges": 0, "vertex_connected_components": 619, "largest_component_triangles": 190, "repeated_index_triangles": 0, "duplicate_unordered_triangles_excess": 0},
+  "exact_position_welded_topology": {"used_vertices": 6324, "edges": 18912, "boundary_edges": 24, "nonmanifold_edges_gt2_faces": 0, "two_face_edges": 18888, "inconsistent_winding_two_face_edges": 1, "vertex_connected_components": 19, "component_triangle_counts_desc": [8982, 465, 462, 328, 312, 214, 212, 180, 178, 142, 137, 134, 134, 132, 128, 118, 116, 114, 112], "repeated_index_triangles": 0, "duplicate_unordered_triangles_excess": 0, "boundary_subgraphs": [{"vertices": 6, "edges": 6, "all_degree_two": true}, {"vertices": 5, "edges": 5, "all_degree_two": true}, {"vertices": 8, "edges": 9, "all_degree_two": false}, {"vertices": 4, "edges": 4, "all_degree_two": true}]},
+  "geometry_checks": {"nonfinite_positions": 0, "zero_area_triangles": 0, "triangle_area_min": 0.0000005313985431904667, "triangle_area_max": 0.0037891812904123855, "normal_length_min": 0.999999925959801, "normal_length_max": 1.0000001152052753},
+  "embedded_images": [
+    {"image": 0, "role": "baseColor", "mime": "image/jpeg", "format": "JPEG", "mode": "RGB", "width": 2048, "height": 2048, "bytes": 3964768},
+    {"image": 1, "role": "metallicRoughness", "mime": "image/jpeg", "format": "JPEG", "mode": "RGB", "width": 2048, "height": 2048, "bytes": 2157179, "rgb_channel_extrema": [[222,255],[15,163],[0,81]], "rgb_channel_mean_0_255": [254.50685048103333,84.31641507148743,0.5900273323059082]},
+    {"image": 2, "role": "normal", "mime": "image/jpeg", "format": "JPEG", "mode": "RGB", "width": 2048, "height": 2048, "bytes": 3002838}
+  ],
+  "material_explicit": {"pbrMetallicRoughness": {"baseColorFactor": [1,1,1,1], "metallicFactor": 1, "roughnessFactor": 1, "baseColorTexture": {"index": 0, "texCoord": 0}, "metallicRoughnessTexture": {"index": 1, "texCoord": 0}}, "normalTexture": {"index": 2, "texCoord": 0}, "alphaMode": "OPAQUE", "doubleSided": true},
+  "samplers_all_three_explicit": {"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497},
+  "absent_fields": ["normalTexture.scale", "occlusionTexture", "emissiveTexture", "emissiveFactor", "TANGENT", "extensionsUsed", "extensionsRequired", "Meshy model version", "requested target polycount", "UI route", "generation parameters"],
+  "unknown": ["physical knee-pad size and anatomical facing", "Meshy geometry/texture model versions", "requested target face count or quad/triangle pre-export topology", "remesh and texture-generation request switches", "single-image versus multiview input", "UI versus API route", "prompt, seed and export edits", "UV overlap quality, self-intersections, nonmanifold vertices, deformation, collision and engine performance"],
+  "proposed_api_choices_not_observed": {"ai_model": "meshy-7.5", "geometry_resolution": "standard", "topology": "triangle", "should_remesh": true, "target_polycount": 15000, "should_texture": true, "texture_model": "meshy-7", "texture_resolution": "2k", "enable_pbr": true, "target_formats": ["glb"]},
+  "api_choice_basis": "Existing local trial client option names; 15000 is a proposed moderate comparison budget near observed 12600 triangles, not recovered request metadata. Parent must check current API support and approval before any request.",
+  "tests": ["GLB header magic/version/declared file length and chunk extents pass", "all attribute counts match and uint32 indices in range; triangle divisibility pass", "three identical SHA256 reads, with stable size/mtime during inspection", "all three embedded JPEGs fully decoded with Pillow", "stdlib undirected-edge incidence, winding, component, duplicate and zero-area calculations completed"],
+  "limits": "No visual/model or game-ready verdict. Exact-position welding is diagnostic only and does not alter the source. No GLB copy/modification, Blender, install, API, credentials, commits or peer messages."
+}

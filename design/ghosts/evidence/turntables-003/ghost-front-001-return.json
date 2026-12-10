@@ -1,0 +1,25 @@
+{
+  "recordedAt": 1796873485.1581552,
+  "host": "dgx-spark-b",
+  "physicalReturn": true,
+  "unit": "MainPID=0\nLoadState=not-found\nActiveState=inactive\n",
+  "observedPids": [
+    1370807
+  ],
+  "observedTidCount": 33,
+  "alivePids": [],
+  "aliveTids": [],
+  "scopeExists": false,
+  "gpuProcesses": "",
+  "generationError": null,
+  "memoryPeakBytes": 8455565312,
+  "results": [
+    {
+      "id": "front",
+      "seconds": 6.964686581864953,
+      "width": 1024,
+      "height": 1024,
+      "seed": 220310
+    }
+  ]
+}
