@@ -1,6 +1,8 @@
 # Final export: editable .blend (cage w/ live Mirror+Subd, HIGH, GAME, rig, normal map packed) and game GLB
 # (GAME mesh 7.5k tris + baked normal map + 31-joint skin, Y-up). Verifies by re-import.
 import bpy, bmesh, os
+for _o in list(bpy.data.objects):
+    if _o.name.startswith('Icosphere'): bpy.data.objects.remove(_o)
 sc=bpy.context.scene; OUT='/work/out/final'; os.makedirs(OUT,exist_ok=True)
 gm=bpy.data.objects['GhostGame']; rig=bpy.data.objects['GhostRig']; hi=bpy.data.objects['GhostHigh']
 import shutil; img=bpy.data.images['ghost_normal']; img.pack(); shutil.copy('/work/out/bake/ghost_normal.png',OUT+'/ghost-male-base_normal.png')

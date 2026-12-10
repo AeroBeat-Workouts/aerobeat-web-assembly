@@ -1,6 +1,6 @@
 {
  "note": "part extents are axis-aligned boxes of the subd-2 surface sliced at fixed z/x bounds, so neighbouring masses (traps, deltoids) bleed in; key widths are the reliable comparison",
- "iteration": "b91",
+ "iteration": "b93",
  "unit": "metres; 1 head = 0.262 m (crown->chin in approved trial-012 front)",
  "total_height_target_m": 1.805,
  "total_height_actual_m": 1.812,
@@ -8,7 +8,7 @@
  "key_widths_actual_m": {
   "deltoid_span_outer_shoulder_x_at_z1.43": 0.656,
   "neck_z1.55": 0.115,
-  "chest_below_armpit_z1.22": 0.379,
+  "chest_below_armpit_z1.22": 0.378,
   "waist_z1.08": 0.281,
   "hip_z0.88": 0.33,
   "arm_length_shoulder_to_tip": 0.604
@@ -202,7 +202,7 @@
     "min": [
      0.26,
      -0.09,
-     1.288
+     1.284
     ],
     "max": [
      0.493,
@@ -212,13 +212,13 @@
     "size": [
      0.232,
      0.174,
-     0.182
+     0.186
     ]
    },
    "actual_size_heads": [
     0.89,
     0.66,
-    0.69
+    0.71
    ],
    "status": "in progress"
   },
