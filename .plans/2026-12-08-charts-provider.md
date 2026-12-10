@@ -99,3 +99,8 @@ Owner: Task Lead session-81394790-6fbe-47f5-96ee-ccb07274e792. Kit items go to L
 - Open with Lead 92: VR header/bookmark adjacency (9xo); READY hint/stats VR readability (25.6).
 - Next intake unchanged (see above).
 - Brand fonts (kit 60c75fb4, 09:15): import loadBrandFonts from @aerobeat/web-ui/brand and AWAIT it once at startup in main.js, before the first screen or text measurement. Mode labels become Exo2 italic 600 and named subtitles Barlow 300. Then check load, font roles, body retention and fit; the old font goldens are stale. Do it after the current intake workers.
+
+## Resume point (09:23 Dec 10, before the 09:35 DSH restart)
+- Live: 6c02f521 (kit d06489f4). HEAD 51cfb8a0 + uncommitted intake work in the tree (keep it).
+- Workers running (resume with send_message if interrupted): c3a49a3b (shared Create/Recordings/DevicePrivacy/AgeNotice), c9f4a897 (shared U13 parent/child, Family, Setup; Music rights N/A in the mock). Kit 2dac0fb+.
+- Then: brand fonts (60c75fb4), full e2e on Spark D, commit, critic pass, kit gaps → Lead 92, report to C4. AR "Show Surroundings" toggle after.
