@@ -6,6 +6,11 @@
 <img src="saber/board.png"><img src="saber/board-full.png"><img src="saber/raw-vs-remesh.png">
 <h2>Glove: <code>glove/boxing-glove-meshy-remesh-001.glb</code> (2,000 tris, 0.88 MB, 1024 JPEG)</h2>
 <p>Fix: the cuff text "AEROBEAY" is repainted directly in the original texture as AEROBEAT (Michroma, 12° slant) with the 01 wrist-trace logo. Meshy's emblem and the rest are untouched. Fitting to the new avatars and the four cuff variants is still pending.</p>
-<img src="glove/board.png"><img src="glove/label-before-after.png">
-<h2>Bodies (contract-005 names, fitted rest) and garments</h2><p>Male and female: 4,000 tris each, 31 joints, aerobeatCoverage set. Garments share each body's skeleton and carry aerobeatGarment. Shirts 798/800, shorts 600, shoe pairs 496. Files are in <code>bodies/</code>; the renderer Lead is validating them in the browser and IWER.</p><img src="bodies/garments-board.png"><img src="bodies/pose-test.png">
-<h2>Knee pad (384 tris, 261 KB) and headgear (1,200 tris, 380 KB)</h2><p>Remeshed by Meshy, textures cut to 1024 JPEG. Headgear: the small side wordmark is still Meshy's garbled text (open item).</p><img src="equipment/board.png"></body></html>
+<img src="glove/board.png"><p>Glove logos: the cuff uses 01 wrist-trace; Meshy's centre emblem is an A mark, kept.</p><img src="glove/label-before-after.png">
+<h2>Avatars: nude Meshy base bodies with garments</h2>
+<p>Garments are Meshy's separate shirt/shorts/shoe GLBs fitted onto the <b>nude</b> base bodies (Avatar-Male-Avatar, AeroBeat-Female-Avatar). Bodies are 4,000 tris each with the 31 contract-005 joints; garments share each body's skeleton. The renderer Lead has loaded them in the browser and IWER with 0 errors (renderer ef04397).</p>
+<p>Test poses (left: Flow squat, right: Boxing guard). The earlier board showed broken-looking poses because my test rotations used the wrong axis signs; the rig was fine. These replace them.</p><img src="bodies/pose-test.png">
+<h2>With and without headgear and knee pads (left 3 without, right 3 with)</h2><img src="bodies/with-without-headgear-kneepads.png">
+<h2>Headgear (1,200 tris): logos replaced with 01 wrist-trace and Michroma AEROBEAT</h2><img src="equipment/headgear-board.png">
+<h2>Knee pad (384 tris)</h2><img src="equipment/board.png">
+<p>Open items: grip/fist hand morphs (in progress); shirt weights should exclude the thighs; shorts need a tighter thigh fit; real eye-height measurement.</p></body></html>
