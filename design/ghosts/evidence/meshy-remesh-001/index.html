@@ -1,0 +1,10 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Meshy remesh pipeline 001</title><style>body{font-family:sans-serif;background:#1d2228;color:#e8eef3;margin:20px}img{max-width:100%;border:1px solid #444;margin:4px 0}</style></head><body>
+<h1>Meshy API remesh pipeline: saber and glove</h1>
+<p>Pipeline: the Meshy API remesh (triangles, texture kept) brings each asset to budget, then a minimal Blender fix. Blender renders only; not tested in PlayCanvas or on Quest yet. All 12 assets are remeshed; task IDs are in <code>meshy-remesh-tasks.txt</code>. Cost: about 60 credits; balance about 7,700.</p>
+<h2>Saber: <code>saber/flow-saber-meshy-remesh-001.glb</code> (1,766 tris, 175 KB, 1024 JPEG)</h2>
+<p>Fixes: removed the second strap loop and the cone blade; added a round 16-sided blade with a domed tip and glowing core (tip at 0.715). Repainted AEROBEAT on both grip faces in Michroma with the 12° slant, baked back onto Meshy's own texture layout at 1024. No grip squeeze. Fitting to the new avatars is still pending.</p>
+<img src="saber/board.png"><img src="saber/board-full.png"><img src="saber/raw-vs-remesh.png">
+<h2>Glove: <code>glove/boxing-glove-meshy-remesh-001.glb</code> (2,000 tris, 0.88 MB, 1024 JPEG)</h2>
+<p>Fix: the cuff text "AEROBEAY" is repainted directly in the original texture as AEROBEAT (Michroma, 12° slant) with the 01 wrist-trace logo. Meshy's emblem and the rest are untouched. Fitting to the new avatars and the four cuff variants is still pending.</p>
+<img src="glove/board.png"><img src="glove/label-before-after.png">
+</body></html>

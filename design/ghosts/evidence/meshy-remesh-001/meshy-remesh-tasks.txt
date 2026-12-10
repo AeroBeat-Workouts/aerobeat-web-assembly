@@ -1,0 +1,13 @@
+AeroBeat-Flow-Sword 01a26038-d809-75a7-9441-9525fc2e4e32
+AeroBeat-Male-Avatar-Shoes 01a26041-6341-76b8-9e87-4d43286a8f27
+AeroBeat-Female-Avatar-Shorts 01a26041-96b3-7741-bb3a-55c6b9f99c90
+AeroBeat-Kneepad 01a26041-d6d0-70cf-be09-c7a3db113ddd
+AeroBeat-Male-Avatar-Shorts 01a26041-e505-731f-9308-3a113e8daecc
+AeroBeat-Headgear 
+AeroBeat-Boxing-Glove 01a26042-a89a-71cb-b6e8-cf9c93f7cca6
+Avatar-Male-Avatar 01a26042-e41d-748e-926c-1a0477b07ed8
+AeroBeat-Male-Avatar-Shirt 01a26042-f852-75bf-8b26-798af7e504cf
+AeroBeat-Female-Avatar 01a26043-34e1-723e-91f6-70f6c4723563
+AeroBeat-Female-Avatar-Shoes 01a26043-52ab-75d3-a697-caab62057ff2
+AeroBeat-Female-Avatar-Shirt 01a26043-862d-719f-af59-bb0ebf2abe16
+AeroBeat-Headgear 01a26047-8032-73f3-abfe-5fae9673a143
