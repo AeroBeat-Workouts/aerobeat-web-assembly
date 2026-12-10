@@ -310,3 +310,18 @@ def ms_caps(H,mats):
     me=bpy.data.meshes.new('EndRing');me.from_pydata(v,[],f);me.materials.append(G_);me.update()
     er=bpy.data.objects.new('EndRing',me);bpy.context.scene.collection.objects.link(er)
     return [em,pm,er]
+
+def ms_back_white(H,y0=.060,y1=.132,zmin=.003,col=(.86,.88,.92)):
+    m=H.data.materials[0];nt=m.node_tree;b=nt.nodes['Principled BSDF']
+    src=b.inputs['Base Color'].links[0].from_socket
+    tc=nt.nodes.new('ShaderNodeTexCoord');sep=nt.nodes.new('ShaderNodeSeparateXYZ');nt.links.new(tc.outputs['Object'],sep.inputs[0])
+    def gt(sock,v):
+        a=nt.nodes.new('ShaderNodeMath');a.operation='GREATER_THAN';a.inputs[1].default_value=v;nt.links.new(sock,a.inputs[0]);return a.outputs[0]
+    def lt(sock,v):
+        a=nt.nodes.new('ShaderNodeMath');a.operation='LESS_THAN';a.inputs[1].default_value=v;nt.links.new(sock,a.inputs[0]);return a.outputs[0]
+    def mul(x,y):
+        a=nt.nodes.new('ShaderNodeMath');a.operation='MULTIPLY';nt.links.new(x,a.inputs[0]);nt.links.new(y,a.inputs[1]);return a.outputs[0]
+    # object space after place: shaft +Y, back = +Z
+    mk=mul(mul(gt(sep.outputs['Y'],y0),lt(sep.outputs['Y'],y1)),gt(sep.outputs['Z'],zmin))
+    mix=nt.nodes.new('ShaderNodeMix');mix.data_type='RGBA';nt.links.new(mk,mix.inputs[0]);nt.links.new(src,mix.inputs[6]);mix.inputs[7].default_value=(*col,1)
+    nt.links.new(mix.outputs[2],b.inputs['Base Color'])
