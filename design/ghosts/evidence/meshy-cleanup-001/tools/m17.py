@@ -1,3 +1,4 @@
+POSTER=None
 GLASSBOOST=False
 DENOISE=True
 exec(open('/home/derrick/aerobeat-solo-equipment-001/lib.py').read());setup_scene()
