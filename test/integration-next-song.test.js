@@ -1368,52 +1368,166 @@ async function memoryConsumer(t, schemaVersion = null, difficulties = ['Easy', '
   return { ...f, bundle, originalBundle, song, family, selection, select, loads, caches, emissions, cacheResult, contentSignals, siblingInputs, preparations, preparedLoads, releases, originalAuthoring };
 }
 
-test('Preview full normal family warms one native decode without selection/play/cache; Workout consumes it once', async t => {
-  const f = await memoryConsumer(t);
+async function controlledMemoryAudio(t, f, decodeGate = null) {
   const { createAeroWebAudioService } = await import('@aerobeat/web-audio');
-  const decoded = [], nodes = [], context = {
+  const decoded = [], nodes = [], decoding = deferred(), context = {
     currentTime: 0, state: 'running', destination: {},
     async resume() { context.state = 'running'; }, async suspend() { context.state = 'suspended'; },
-    async decodeAudioData(bytes) { decoded.push([...new Uint8Array(bytes)]); return { duration: 234 }; },
+    async decodeAudioData(bytes) {
+      decoded.push([...new Uint8Array(bytes)]);
+      if (decoded.length > 1) { decoding.resolve(); if (decodeGate) await decodeGate.promise; }
+      return { duration: 234 };
+    },
     createBuffer() { return { duration: 1 / 44100 }; },
     createBufferSource() { const node = { buffer: null, playbackRate: { value: 1 }, onended: null, connect() {}, disconnect() {}, start() {}, stop() {} }; nodes.push(node); return node; }
   };
   const audio = createAeroWebAudioService({ audioContext: context, hashBytes: async bytes => createHash('sha256').update(new Uint8Array(bytes)).digest('hex') });
   t.after(() => audio.destroy());
-  f.graph.audio = audio;
+  const native = audio[Symbol.for('aerobeat.web-audio.internal-next-source')], prepared = [], consumed = [];
+  f.graph.audio = { ...audio, [Symbol.for('aerobeat.web-audio.internal-next-source')]: { ...native,
+    prepare(input, options) { prepared.push(input); return native.prepare(input, { ...options }); },
+    consume(token, input, options) { consumed.push(input); return native.consume(token, input, { ...options }); }
+  } };
   await audio.load({ id: 'outgoing:audio', label: 'Outgoing', kind: 'array-buffer', arrayBuffer: new Uint8Array([9, 9]).buffer });
   await audio.play();
-  const status = audio.getStatus(), source = audio.getSource(), clock = audio.getClockSnapshot(), content = f.graph.content.getSnapshot();
-  const prepare = f.graph.content.preparePackageFamily;
+  const before = { status: audio.getStatus(), source: audio.getSource(), clock: audio.getClockSnapshot(), content: f.graph.content.getSnapshot(), library: f.game.libraryView };
+  const unchanged = () => {
+    assert.deepEqual(audio.getStatus(), before.status); assert.deepEqual(audio.getSource(), before.source); assert.deepEqual(audio.getClockSnapshot(), before.clock);
+    assert.equal(nodes.length, 1); assert.equal(f.graph.content.getSnapshot(), before.content); assert.equal(f.game.libraryView, before.library);
+    assert.ok(!f.events.includes('configure')); assert.equal(f.caches.length, 0); assert.equal(f.preparedLoads.length, 0);
+  };
+  return { audio, decoded, nodes, decoding, unchanged, prepared, consumed };
+}
+
+test('Preview native decode overlaps pending full normal family; Workout joins inflight preparation and consumes once', { timeout: 3000 }, async t => {
+  const f = await memoryConsumer(t), decodeGate = deferred(), fullFamily = deferred(), entered = deferred();
+  const a = await controlledMemoryAudio(t, f, decodeGate), prepare = f.graph.content.preparePackageFamily;
+  t.after(() => { decodeGate.resolve(); fullFamily.resolve(); });
   let validated = false;
-  f.graph.content.preparePackageFamily = async (...args) => { const handle = await prepare(...args); validated = true; return handle; };
-  const nativePrepare = audio[Symbol.for('aerobeat.web-audio.internal-next-source')].prepare;
-  // Observe the real producer while normal Content SDK owns all family validation.
-  f.graph.audio = { ...audio, [Symbol.for('aerobeat.web-audio.internal-next-source')]: {
-    ...audio[Symbol.for('aerobeat.web-audio.internal-next-source')],
-    prepare(input, options) { assert.equal(validated, true); return nativePrepare(input, { ...options }); }
-  } };
-  const controller = new AbortController();
-  const selection = await f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: controller.signal, deferRefresh: true, prewarmAudio: true });
-  const family = f.game.memorySongFamilies.get(selection.collectionId);
-  assert.ok(family.audioToken); assert.equal(f.preparations.length, 2, 'one new normal validation for the incoming family');
-  assert.equal(decoded.length, 2, 'one outgoing decode plus exactly one final-song decode');
-  assert.deepEqual(decoded[1], [...f.song]);
-  assert.deepEqual(audio.getStatus(), status); assert.deepEqual(audio.getSource(), source); assert.deepEqual(audio.getClockSnapshot(), clock);
-  assert.equal(nodes.length, 1); assert.equal(f.graph.content.getSnapshot(), content);
-  assert.ok(!f.events.includes('configure')); assert.equal(f.caches.length, 0);
-  await audio.stop(); // Only normal Workout activation retires the outgoing transport.
+  f.graph.content.preparePackageFamily = async (...args) => { entered.resolve(); await fullFamily.promise; const handle = await prepare(...args); validated = true; return handle; };
+  const run = {}, map = {}; let prepares = 0, consumes = 0;
+  const next = createNextSongPreparation(async (_map, _via, options) => {
+    prepares++;
+    return f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { ...options, deferRefresh: true, prewarmAudio: true });
+  }, async (selection, options) => { consumes++; await f.game.refreshLibrary(1, { autoSelect: false, preparedSelection: selection, signal: options.signal }); });
+  t.after(() => next.clear());
+  next.start(run, map, 'daily');
+  await entered.promise; await a.decoding.promise;
+  assert.equal(validated, false, 'native decode starts before complete chart/family validation');
+  assert.equal(f.game.memorySongFamilies.get(f.selection.collectionId), f.family, 'no incoming publication while validation is pending');
+  assert.deepEqual(a.decoded[1], [...f.song]); a.unchanged();
+  let taken = false;
+  const taking = next.take(run, map, 'daily').then(value => { taken = true; return value; });
+  await tick(); assert.equal(taken, false); assert.equal(prepares, 1); assert.equal(consumes, 0); a.unchanged();
+  fullFamily.resolve(); await tick();
+  assert.equal(taken, false, 'full Content completion alone cannot publish/consume an unfinished native preparation');
+  a.unchanged(); decodeGate.resolve();
+  const selection = await taking, family = f.game.memorySongFamilies.get(selection.collectionId);
+  assert.ok(family.audioToken); assert.equal(prepares, 1); assert.equal(consumes, 1);
+  assert.equal(f.preparations.length, 2, 'one new normal validation for the incoming family');
+  assert.equal(a.decoded.length, 2, 'outgoing plus exactly one final-song decode');
+  assert.equal(a.audio.getStatus().state, 'playing', 'Preview/take does not stop the outgoing transport');
+  await a.audio.stop(); // Only normal Workout activation retires the outgoing transport.
   await f.select();
   assert.equal(f.game.activeMemorySongFamily, family); assert.equal(family.audioToken, null);
-  assert.equal(decoded.length, 2, 'Workout consumes the owned native token without another decode');
+  assert.equal(a.decoded.length, 2, 'Workout consumes the owned native token without another decode');
   assert.equal(f.preparations.length, 2, 'Workout consumes the normal family handle without another validation');
-  assert.equal(audio.getSource().id, `${selection.packageId}:audio`); assert.equal(f.caches.length, 0);
+  assert.equal(a.audio.getSource().id, `${selection.packageId}:audio`); assert.equal(f.caches.length, 0);
+  assert.equal(a.prepared.length, 1); assert.equal(a.consumed.length, 1);
+  assert.equal(a.prepared[0].id, a.consumed[0].id);
+  assert.equal(a.prepared[0].label, a.consumed[0].label, 'Preview and normal validated Workout retain the same source label');
+  assert.equal(a.consumed[0].label, f.bundle.packages[0].package.song.name ?? 'AeroBeat song');
+  assert.deepEqual(a.prepared[0].expectedHash, a.consumed[0].expectedHash);
+  assert.equal(a.prepared[0].expectedHash.value, f.bundle.audioManifest.verify.sha256);
+  assert.deepEqual(new Uint8Array(a.prepared[0].arrayBuffer), new Uint8Array(a.consumed[0].arrayBuffer));
+  assert.equal(a.audio.getStatus().durationSeconds, 240, 'ordinary native clock minimum is applied only at consume');
   await f.game.loadSelectedAudio();
-  assert.equal(decoded.length, 2, 'normal ready-source reuse also survives a second selection without replaying a token');
+  assert.equal(a.decoded.length, 2, 'normal ready-source reuse survives a second selection without replaying a token');
+});
+
+test('Preview native invalid audio refuses malformed/missing/wrong manifest SHA, corrupt bytes and bad identity before decode', { timeout: 5000 }, async t => {
+  const f = await memoryConsumer(t), a = await controlledMemoryAudio(t, f);
+  const defects = {
+    'missing manifest SHA': bundle => { delete bundle.audioManifest.verify.sha256; },
+    'malformed manifest SHA': bundle => { bundle.audioManifest.verify.sha256 = 'not-a-sha'; },
+    'empty manifest SHA': bundle => { bundle.audioManifest.verify.sha256 = ''; },
+    'wrong manifest SHA': bundle => { bundle.audioManifest.verify.sha256 = '0'.repeat(64); },
+    'empty native label': bundle => { bundle.packages[0].package.song.name = ''; },
+    'empty package identity': bundle => { bundle.packages[0].packageId = bundle.packages[0].package.packageId = ''; },
+    'corrupted audio bytes': () => {}
+  };
+  for (const [label, mutate] of Object.entries(defects)) {
+    const bundle = structuredClone(f.bundle), bytes = f.song.slice(); mutate(bundle);
+    if (label === 'corrupted audio bytes') bytes[bytes.length - 1] ^= 1;
+    const before = structuredClone(bundle);
+    await assert.rejects(f.game.prepareConvertedSong(bundle, bytes, f.family.source, { deferRefresh: true, prewarmAudio: true }), undefined, label);
+    await tick();
+    assert.equal(a.decoded.length, 1, `${label}: ZERO incoming native decodes`);
+    assert.equal(f.game.preparedAudioFamily ?? null, null, `${label}: failed native preparation clears its owned slot`);
+    assert.equal(f.game.memorySongFamilies.get(f.selection.collectionId), f.family);
+    assert.deepEqual(bundle, before, `${label}: no repair`); a.unchanged();
+  }
+});
+
+test('Preview native valid audio may decode while invalid chart/family is pending but never activates or publishes', { timeout: 3000 }, async t => {
+  const f = await memoryConsumer(t), a = await controlledMemoryAudio(t, f), gate = deferred(), entered = deferred();
+  t.after(() => gate.resolve());
+  const prepare = f.graph.content.preparePackageFamily;
+  f.graph.content.preparePackageFamily = async (...args) => { entered.resolve(); await gate.promise; return prepare(...args); };
+  const bundle = structuredClone(f.bundle); bundle.packages[1].package.song.name = 'invalid chart-family hash';
+  const work = f.game.prepareConvertedSong(bundle, f.song, f.family.source, { deferRefresh: true, prewarmAudio: true });
+  const refused = assert.rejects(work);
+  await entered.promise; await a.decoding.promise; await tick();
+  assert.equal(a.decoded.length, 2); a.unchanged();
+  gate.resolve(); await refused;
+  assert.equal(f.game.preparedAudioFamily, null);
+  assert.equal(f.game.memorySongFamilies.get(f.selection.collectionId), f.family);
+  assert.equal(f.releases.length, 0, 'normal SDK rejects before issuing a usable family handle');
+  a.unchanged();
+});
+
+for (const invalidation of ['cancel', 'stale', 'newer-owner']) test(`Preview native full-family pending ${invalidation} releases opaque handle without clearing a newer slot`, { timeout: 3000 }, async t => {
+  const f = await memoryConsumer(t), a = await controlledMemoryAudio(t, f), controller = new AbortController(), gate = deferred(), entered = deferred();
+  t.after(() => gate.resolve());
+  const prepare = f.graph.content.preparePackageFamily; let oldHandle, calls = 0;
+  f.graph.content.preparePackageFamily = async (...args) => {
+    const handle = await prepare(...args);
+    if (++calls === 1) { oldHandle = handle; entered.resolve(); await gate.promise; }
+    return handle;
+  };
+  const work = f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: controller.signal, deferRefresh: true, prewarmAudio: true });
+  const refused = assert.rejects(work, { name: 'AbortError' });
+  await entered.promise; await a.decoding.promise; await tick(); a.unchanged();
+  assert.deepEqual(Object.keys(oldHandle), [], 'real Content handle remains opaque');
+  const oldFamily = f.game.preparedAudioFamily;
+  let newer;
+  if (invalidation === 'newer-owner') {
+    const selection = await f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { deferRefresh: true, prewarmAudio: true });
+    newer = f.game.memorySongFamilies.get(selection.collectionId);
+    assert.notEqual(newer, oldFamily); assert.ok(newer.audioToken);
+  }
+  if (invalidation === 'stale') f.game.connectedGeneration++; else controller.abort();
+  gate.resolve(); await refused; await tick();
+  assert.equal(oldFamily.contentHandle, null); assert.equal(oldFamily.audioToken, null);
+  assert.ok(f.releases.includes(oldHandle), 'late normal SDK handle is released through its existing release API');
+  assert.equal(f.game.preparedAudioFamily, newer ?? null);
+  assert.notEqual(f.game.memorySongFamilies.get(f.selection.collectionId), oldFamily);
+  assert.equal(f.caches.length, 0); assert.ok(!f.events.includes('configure'));
+  await assert.rejects(f.graph.content.loadPreparedPackage(oldHandle, f.selection.packageId, {}), { code: invalidation === 'stale' ? 'prepared_family_invalid' : 'operation_aborted' });
+  if (newer) {
+    await a.audio.stop(); await f.select();
+    assert.equal(f.game.activeMemorySongFamily, newer);
+    assert.equal(a.decoded.length, 3, 'newer native token survives old rejection and consumes without another decode');
+  } else {
+    assert.equal(a.decoded.length, 2);
+    assert.equal(a.audio.getStatus().state, 'playing', 'cancellation/staleness does not stop outgoing audio');
+  }
 });
 
 for (const phase of ['pending', 'ready', 'newer-owner']) test(`Preview native preparation cancellation ${phase} releases only its own opaque family/slot`, async t => {
-  const f = await memoryConsumer(t), controller = new AbortController(), entered = deferred(), gate = deferred();
+  const f = await memoryConsumer(t), controller = new AbortController(), entered = deferred(), gate = deferred(), contentReady = deferred();
+  const prepareContent = f.graph.content.preparePackageFamily;
+  f.graph.content.preparePackageFamily = async (...args) => { const handle = await prepareContent(...args); contentReady.resolve(); return handle; };
   let clears = 0;
   const token = Object.freeze({});
   f.graph.audio = { [Symbol.for('aerobeat.web-audio.internal-next-source')]: {
@@ -1424,6 +1538,9 @@ for (const phase of ['pending', 'ready', 'newer-owner']) test(`Preview native pr
   const reason = new DOMException('Preview left', 'AbortError');
   const rejected = phase === 'pending' ? assert.rejects(pending, error => error === reason) : null;
   await entered.promise;
+  // This existing case isolates native-pending cancellation AFTER full Content;
+  // cancellation during concurrent Content is covered separately above.
+  await contentReady.promise; await tick();
   const family = f.game.preparedAudioFamily;
   if (phase !== 'pending') { gate.resolve(); await pending; }
   const before = f.releases.length;

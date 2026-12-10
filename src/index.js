@@ -2071,8 +2071,20 @@ export class AeroGame extends HTMLElement {
         const bindings = Object.getOwnPropertyDescriptor(annotations.value, "chartBindings")?.value;
         if (!Array.isArray(bindings) || bindings.length !== entries.length || new Set(bindings.map(binding => binding?.packageId)).size !== entries.length || bindings.some(binding => !packageIds.has(binding?.packageId))) throw new TypeError("musicalVariants must bind exactly the bundle packages");
       }
-      // No authoring worker or hash/binding repair: the normal SDK validates and
-      // snapshots the complete immutable server family exactly once.
+      // Normal Audio validates the descriptor and verifies the final byte SHA
+      // before decode. Its owned token may warm while Content validates the full
+      // family; neither may activate until BOTH preparations have completed.
+      const audioPreparation = options.prewarmAudio && graph.audio?.[nextAudioSource];
+      let audioReady;
+      if (audioPreparation) {
+        const input = { ...songAudioSource(family.packageId, entries[0].wrapper.package.song, song),
+          expectedHash: { algorithm: "SHA-256", value: bundle.audioManifest.verify.sha256 } };
+        this.preparedAudioFamily = family;
+        audioReady = abortablePreparation(audioPreparation.prepare(input, { signal }), signal);
+        void audioReady.catch(() => {}); // Observe early rejection while the full family is pending.
+      }
+      // No authoring worker or hash/binding repair: the normal SDK still snapshots
+      // the complete immutable family synchronously at this call, exactly once.
       family.contentHandle = await graph.content.preparePackageFamily(entries.map((entry) => entry.wrapper), { signal });
       signal?.throwIfAborted();
       const identity = { sourceProvider: source.sourceProvider, sourceId: source.sourceId, packageHashes: entries.map(entry => entry.wrapper.packageHash) };
@@ -2082,12 +2094,8 @@ export class AeroGame extends HTMLElement {
       family.collection = { collectionId: family.collectionId, songName: source.songName || String(entries[0].wrapper.package.songName ?? source.sourceId),
         sourceProvider: `aerobeat-api-${source.sourceProvider}`, sourceId: source.sourceId,
         difficulties: entries.map(({ packageId, difficultyId, label }) => ({ packageId, difficultyId, label })) };
-      // The same owned native slot as N+1: final encoded bytes only, AFTER full
-      // normal family/hash validation. This does not select content or load/play audio.
-      const audioPreparation = options.prewarmAudio && graph.audio?.[nextAudioSource];
-      if (audioPreparation) {
-        this.preparedAudioFamily = family;
-        family.audioToken = await abortablePreparation(audioPreparation.prepare(songAudioSource(family.packageId, entries[0].wrapper.package.song, song), { signal }), signal);
+      if (audioReady) {
+        family.audioToken = await audioReady;
         signal?.throwIfAborted();
         if (!this.isCurrent(generation, graph)) throw new DOMException("Song preparation stale", "AbortError");
       }
