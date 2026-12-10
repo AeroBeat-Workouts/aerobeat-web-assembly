@@ -873,3 +873,88 @@ test('awaitReady observes the actual gameplay coordinator calibrating to countdo
   assert.equal(coordinator.requestStart(1).accepted, true);
   await waiting; assert.deepEqual(states, ['calibrating', 'countdown']); coordinator.destroy();
 });
+
+// Execute the same native presentation methods as the activation path. No
+// timers or timing threshold: the regression is unnecessary hidden input work.
+function authoringPresentationFixture(withPanel = true) {
+  class Panel { setAttribute(name, value) { this[name] = value; } }
+  const document = { hidden: false }, panel = withPanel ? new Panel() : null;
+  const methods = between('  debugCameraSnapshot()', '  /** @param {{visible:boolean,enabled:boolean}}') +
+    between('  testPresentationAuthoringSnapshot()', '  applyTestPresentationControls()');
+  const Native = vm.runInNewContext(`class Native { ${methods} }; Native`, { HTMLElement: Panel, document });
+  const game = new Native(), calls = [], refreshed = [];
+  const session = { purpose: 'play', state: 'calibrating' };
+  const renderer = {
+    debugCameraEnabled: false, describe() { return this; },
+    setDebugCameraEnabled(value) { this.debugCameraEnabled = value; calls.push(['camera', value]); },
+    setDebugCameraAuthoringInputEnabled(value) { calls.push(['input', value]); },
+    setGameplayCameraPose() { calls.push(['pose']); }, setDebugCameraSpeedMode() {}
+  };
+  Object.assign(game, {
+    graph: { gameplay: { getSnapshot: () => ({ session }) }, renderer },
+    sessionStartRequested: false, activeSessionAction: '', lifecycle: 'connected', menuOpen: true,
+    testEquipmentMouseHand: 'off', cameraPoses: { flow: {} }, cameraControlMode: () => 'flow',
+    shadowRoot: { querySelector: () => panel }, testPresentationAuthoringEnabled: false,
+    authoringValue: 1, releaseDebugCameraControls() { calls.push(['release']); },
+    cameraPoseInput: () => ({}), environmentConfigInput: () => ({}), setDebugCameraPoseStatus() {},
+    invalidateTestPresentationPicker() { calls.push(['invalidate']); this.testPresentationPickerRequest = null; },
+    syncDebugCameraControlState(snapshot) { calls.push(['metadata', snapshot.visible, snapshot.enabled]); },
+    renderEnvironmentControls() { refreshed.push(['environment', this.authoringValue]); },
+    renderTestPresentationControls() { refreshed.push(['presentation', this.authoringValue]); },
+    renderEquipmentConfigControls() { refreshed.push(['equipment', this.authoringValue]); }
+  });
+  return { game, panel, session, renderer, calls, refreshed, document };
+}
+
+test('native authoring refresh skips only inputs inside the hidden Visual Test panel', () => {
+  const template = source.slice(source.indexOf('function template()'));
+  const panel = template.match(/<aside\b[^>]*data-role="debug-camera-controls"[\s\S]*?<\/aside>/u)?.[0];
+  assert.ok(panel, 'actual native template owns the hidden panel');
+  for (const marker of ['data-environment-field=', 'data-test-presentation-field=', '${equipmentControlMarkup()}', 'data-role="recording-load"']) {
+    assert.ok(panel.includes(marker), `${marker} belongs to the hidden panel, not the standalone drawer`);
+  }
+  const f = authoringPresentationFixture();
+  f.game.syncDebugCameraPresentation();
+  f.game.sessionStartRequested = true; f.game.activeSessionAction = 'start';
+  f.session.state = 'playing'; f.game.menuOpen = false;
+  f.game.authoringValue = 2; f.game.syncDebugCameraPresentation();
+  assert.equal(f.panel.hidden, true);
+  assert.deepEqual(f.refreshed, [], 'normal Play performs no authoring input refresh');
+  assert.equal(f.calls.filter(([name]) => name === 'metadata').length, 2, 'metadata synchronization is retained');
+  assert.equal(f.renderer.debugCameraEnabled, false);
+});
+
+test('native Visual Test opening and subsequent content/settings publications fully refresh current controls', () => {
+  const f = authoringPresentationFixture();
+  f.game.syncDebugCameraPresentation(); f.game.authoringValue = 2;
+  f.game.sessionStartRequested = true; f.game.activeSessionAction = 'test';
+  f.session.purpose = 'visual_test'; f.session.state = 'playing'; f.game.menuOpen = false;
+  f.game.syncDebugCameraPresentation();
+  assert.equal(f.panel.hidden, false); assert.equal(f.renderer.debugCameraEnabled, true);
+  assert.deepEqual(f.refreshed, [['environment', 2], ['presentation', 2], ['equipment', 2]]);
+  f.game.authoringValue = 3; f.game.menuOpen = true; f.game.syncDebugCameraPresentation();
+  assert.equal(f.panel.hidden, false, 'visible but disabled authoring still refreshes');
+  assert.deepEqual(f.refreshed.slice(3), [['environment', 3], ['presentation', 3], ['equipment', 3]]);
+});
+
+test('native leaving Visual Test retires camera and picker ownership before skipping hidden input refresh', () => {
+  const f = authoringPresentationFixture();
+  f.game.sessionStartRequested = true; f.game.activeSessionAction = 'test';
+  f.session.purpose = 'visual_test'; f.session.state = 'playing'; f.game.menuOpen = false;
+  f.game.syncDebugCameraPresentation(); f.refreshed.length = 0; f.calls.length = 0;
+  f.game.testPresentationPickerRequest = {}; f.game.debugCameraPosePickerRequest = {}; f.game.environmentPickerRequest = {};
+  f.game.activeSessionAction = 'start'; f.session.purpose = 'play'; f.game.syncDebugCameraPresentation();
+  assert.equal(f.panel.hidden, true); assert.equal(f.renderer.debugCameraEnabled, false);
+  assert.equal(f.game.testPresentationAuthoringEnabled, false);
+  for (const key of ['testPresentationPickerRequest', 'debugCameraPosePickerRequest', 'environmentPickerRequest']) assert.equal(f.game[key], null);
+  assert.ok(f.calls.some(([name]) => name === 'release')); assert.ok(f.calls.some(([name]) => name === 'invalidate'));
+  assert.ok(f.calls.some(([name]) => name === 'metadata')); assert.deepEqual(f.refreshed, []);
+  f.game.activeSessionAction = 'test'; f.session.purpose = 'visual_test'; f.game.authoringValue = 4;
+  f.game.syncDebugCameraPresentation();
+  assert.deepEqual(f.refreshed, [['environment', 4], ['presentation', 4], ['equipment', 4]], 'reopening never uses stale hidden inputs');
+});
+
+test('native authoring refresh preserves adapters without the standard hidden panel', () => {
+  const f = authoringPresentationFixture(false); f.game.syncDebugCameraPresentation();
+  assert.deepEqual(f.refreshed, [['environment', 1], ['presentation', 1], ['equipment', 1]]);
+});

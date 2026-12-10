@@ -5293,7 +5293,17 @@ export class AeroGame extends HTMLElement {
     if (snapshot.enabled && typeof renderer.setDebugCameraSpeedMode === "function") renderer.setDebugCameraSpeedMode(this.debugCameraSpeedMode);
     const panel = this.shadowRoot?.querySelector("[data-role='debug-camera-controls']");
     if (panel instanceof HTMLElement) { panel.hidden = !snapshot.visible; panel.setAttribute("aria-hidden", snapshot.visible ? "false" : "true"); }
-    this.renderEnvironmentControls(); const bounceEnabled=this.testPresentationAuthoringSnapshot().enabled;if(this.testPresentationAuthoringEnabled&&!bounceEnabled)this.invalidateTestPresentationPicker();this.testPresentationAuthoringEnabled=bounceEnabled;this.renderTestPresentationControls();this.renderEquipmentConfigControls();this.syncDebugCameraControlState(snapshot);
+    const bounceEnabled = this.testPresentationAuthoringSnapshot().enabled;
+    if (this.testPresentationAuthoringEnabled && !bounceEnabled) this.invalidateTestPresentationPicker();
+    this.testPresentationAuthoringEnabled = bounceEnabled;
+    // These inputs all live inside the Visual Test authoring panel. Ordinary
+    // Play must still retire camera/picker ownership and synchronize metadata,
+    // but need not rewrite hidden authoring inputs on every content publication.
+    // Every visible pass refreshes from current state, including the opening edge.
+    if (!(panel instanceof HTMLElement) || !panel.hidden) {
+      this.renderEnvironmentControls(); this.renderTestPresentationControls(); this.renderEquipmentConfigControls();
+    }
+    this.syncDebugCameraControlState(snapshot);
   }
 
   /** @param {{visible:boolean,enabled:boolean}} [snapshot] */
