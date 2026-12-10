@@ -99,8 +99,11 @@ for (const presentation of ["flow", "boxing_collider"]) test(`${presentation} fr
     document: { hidden: false }
   });
   const setup = { obstaclesEnabled: true, flowColliderVolume: {}, boxingColliderVolume: {} };
+  const phases=Object.freeze({prepareStartMs:600,holdStartMs:800,descentStartMs:1100,contactMs:1400,recoveryEndMs:1600});
+  const trails=Object.freeze({}),view=Object.freeze({}),sequence=Object.freeze({eventId:"knee",phases,trails,view});
+  const gameplay=Object.freeze({session:{state:"playing",purpose:"play",timelinePositionMs:123},kneeHandSequences:Object.freeze([sequence])});
   const host = {
-    graph: { content: { getSnapshot: () => content }, gameplay: { getSnapshot: () => ({ session: { state: "playing", purpose: "play", timelinePositionMs: 123 } }) }, input: {} },
+    graph: { content: { getSnapshot: () => content }, gameplay: { getSnapshot: () => gameplay }, input: {} },
     desiredGameSetup: setup, renderEventSource: events, testPresentationConfig: {},
     renderSpawnDistanceWorldUnits: null, renderEventIndex: {},
     authoredTransitionsForContent: () => null, preparedKneeForContent: () => null,
@@ -115,6 +118,9 @@ for (const presentation of ["flow", "boxing_collider"]) test(`${presentation} fr
   assert.equal(on.ghostNotes, true);
   assert.deepEqual({ ...on, ghostNotes: false }, off);
   assert.deepEqual(on.targets, targets);
+  assert.deepEqual(on.kneeHandSequences,[{eventId:"knee",beatCenterMs:1400,ghostStartMs:600,trails,view}]);
+  assert.equal(on.kneeHandSequences[0].trails,trails);assert.equal(on.kneeHandSequences[0].view,view);
+  assert.equal(sequence.phases,phases,"Ghost presentation cannot rewrite native knee phases");
   assert.equal(content.resolvedEvents, events);
   host.workoutModifiers = normalizeWorkoutModifiers({});
   assert.deepEqual(frameMethod.call(host), off, "next default frame clears the presentation flag");
