@@ -8,7 +8,7 @@ B=ms_blade(base=.1448);ST=ms_strap(H,D)
 Wm=mat('M_white',(.86,.88,.92),.3);Dm=mat('M_dark',(.03,.035,.045),.4);Gm=mat('M_glow',(.02,.15,.9),.3,emit=(.06,.32,1),es=3)
 CAPS=ms_caps(H,(Wm,Dm,Gm))
 ms_mask_text(H);ms_back_white(H);ms_side_clean(H);TF=ms_textdecal(H,side=-1,name='TextF')
-L=ms_bake(H,[TF],tris=906,res=2048)
+L=ms_bake(H,[TF],tris=906,res=2048,ray=.007)
 for o in (H,TF): o.hide_render=True
 for h in hands.values(): h.hide_render=True
 S=[L]+B+[ST]+CAPS;print('total',tris(S))
