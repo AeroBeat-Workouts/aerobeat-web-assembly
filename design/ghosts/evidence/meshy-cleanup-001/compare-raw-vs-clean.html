@@ -1,0 +1,60 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Saber: raw Meshy vs cleanup</title><style>body{font-family:sans-serif;background:#1d2228;color:#e8eef3;margin:20px}td img{width:300px;border:1px solid #444}th{text-align:left;padding:4px}table{border-collapse:collapse}li{margin:4px 0}</style></head><body>
+<h1>Flow saber: which step caused each visible issue</h1>
+<p>Every column uses the same cameras, lights and renderer, with the hilt placed at the game height. Columns: <b>RAW</b> = the Meshy GLB as delivered (166k tris). <b>DEC</b> = decimated straight to 1,500 tris, with no other change. <b>SQ</b> = cleanup geometry before decimation: strap loops cut, mesh welded, radial squeeze to fit the old ghost hand. <b>FIN</b> = the delivered cleanup GLB.</p>
+<h2>Findings</h2><ul>
+<li><b>Thin, shrunk grip: the squeeze step (SQ).</b> RAW and DEC have the full Meshy grip. The SQ column is visibly thinner (about 45% radius at the narrowest point), and FIN inherits that. This was caused by fitting the old ghost hand. Per your note it will be dropped, and the fit redone against the new Meshy avatars.</li>
+<li><b>Lost grip honeycomb, flat white/grey shell, smeared "4E ROBEAT" text: my texture overrides plus the rebake (FIN only).</b> RAW has a dark honeycomb grip, silver-white shell and clean blue trim. To hide the garbled text I masked the grip (the honeycomb was replaced by a weaker procedural pattern), whitened the shell zones, and baked a new text decal onto a 906-tri low mesh at 2048. That bake softened and smeared the detail. These are cleanup regressions, not raw-Meshy defects.</li>
+<li><b>Torn, cracked surfaces: decimation of an unwelded mesh (DEC).</b> Meshy ships the mesh unwelded, so plain decimation tears it apart (DEC column). Welding first fixes this; FIN has no tears.</li>
+<li><b>Raw Meshy defects:</b> the "AEROBEAT" lettering is garbled/clipped ("AEROBEA" running off the panel), there are two strap loops, and the blade is a tapered cone. Otherwise the raw hilt surface quality is good: clean, crisp, and close to the turntable.</li>
+<li><b>Replacement parts (FIN only):</b> clean emitter and pommel caps, the round blade, and a single strap. The new caps read flatter and simpler than Meshy's originals.</li></ul>
+<p><b>Takeaway:</b> raw Meshy is the best-looking surface. The visual problems in FIN come mainly from the squeeze and from my texture overrides and rebake, not from Meshy. A better route: keep Meshy's texture, replace only the text by touching up the original atlas, swap only the blade and one strap, decimate the welded mesh, and fit to the new avatars without squeezing.</p>
+<h2>Side by side</h2><table><tr><th></th><th>RAW Meshy</th><th>DEC (decimate only)</th><th>SQ (cut+weld+squeeze, hi-poly)</th><th>FIN (cleanup)</th></tr>
+<tr><th>_front</th>
+<td><img src="compare/raw_front.png"></td>
+<td><img src="compare/dec_front.png"></td>
+<td><img src="compare/sq_front.png"></td>
+<td><img src="compare/fin_front.png"></td>
+</tr>
+<tr><th>_side</th>
+<td><img src="compare/raw_side.png"></td>
+<td><img src="compare/dec_side.png"></td>
+<td><img src="compare/sq_side.png"></td>
+<td><img src="compare/fin_side.png"></td>
+</tr>
+<tr><th>_back</th>
+<td><img src="compare/raw_back.png"></td>
+<td><img src="compare/dec_back.png"></td>
+<td><img src="compare/sq_back.png"></td>
+<td><img src="compare/fin_back.png"></td>
+</tr>
+<tr><th>_threeq</th>
+<td><img src="compare/raw_threeq.png"></td>
+<td><img src="compare/dec_threeq.png"></td>
+<td><img src="compare/sq_threeq.png"></td>
+<td><img src="compare/fin_threeq.png"></td>
+</tr>
+<tr><th>_zGfront</th>
+<td><img src="compare/raw_zGfront.png"></td>
+<td><img src="compare/dec_zGfront.png"></td>
+<td><img src="compare/sq_zGfront.png"></td>
+<td><img src="compare/fin_zGfront.png"></td>
+</tr>
+<tr><th>_zGside</th>
+<td><img src="compare/raw_zGside.png"></td>
+<td><img src="compare/dec_zGside.png"></td>
+<td><img src="compare/sq_zGside.png"></td>
+<td><img src="compare/fin_zGside.png"></td>
+</tr>
+<tr><th>_zHthreeq</th>
+<td><img src="compare/raw_zHthreeq.png"></td>
+<td><img src="compare/dec_zHthreeq.png"></td>
+<td><img src="compare/sq_zHthreeq.png"></td>
+<td><img src="compare/fin_zHthreeq.png"></td>
+</tr>
+<tr><th>_zPback</th>
+<td><img src="compare/raw_zPback.png"></td>
+<td><img src="compare/dec_zPback.png"></td>
+<td><img src="compare/sq_zPback.png"></td>
+<td><img src="compare/fin_zPback.png"></td>
+</tr>
+</table><p>Front, side, back and 3/4 views; then grip front and side (zG), head 3/4 (zH), and pommel back (zP).</p></body></html>

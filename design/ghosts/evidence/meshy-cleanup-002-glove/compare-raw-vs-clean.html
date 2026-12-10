@@ -1,0 +1,61 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Glove: raw Meshy vs cleanup</title><style>body{font-family:sans-serif;background:#1d2228;color:#e8eef3;margin:20px}td img{width:300px;border:1px solid #444}th{text-align:left;padding:4px}table{border-collapse:collapse}li{margin:4px 0}</style></head><body>
+<h1>Boxing glove: which step caused each visible issue</h1>
+<p>Every column uses the same cameras, lights, renderer, scale and placement (HIGH-left). Columns: <b>RAW</b> = the Meshy GLB as delivered (1.5M tris). <b>DEC</b> = decimated straight to 2,490 tris, with no other change. <b>PUSH</b> = welded, then pushed outward where fist or cuff points escaped (hi-poly, no texture changes). <b>FIN</b> = the delivered cleanup GLB.</p>
+<h2>Findings</h2><ul>
+<li><b>Floating, blurry emblem: my emblem repaint (FIN only).</b> RAW already has a crisp, flush emblem: a hex disc with the A mark and a white/cyan ring, and it matches the render well. I projected a new disc decal over it 1.2 mm above the surface and baked it, which made it read as floating and blurry, with a dark crescent where the decal misses the curved socket. A cleanup regression, not a Meshy defect.</li>
+<li><b>Artefacts under the glove (speckled cyan on the cuff bottom and opening): my glass-boost colour pass plus the rebake (FIN only).</b> RAW and PUSH have a clean white cuff underside. The pass that boosted the cyan glass also tinted the white grain blue.</li>
+<li><b>The ring/blob on the back above the cuff: my palm-pad decal (FIN only).</b> RAW has a clean grey pad with a slot there. The decal I added to hide a "blotch" created the ringed oval seen in FIN. The PUSH column shows the push-outs only slightly reshape that area.</li>
+<li><b>Shattered surfaces: decimation of the unwelded raw mesh (DEC).</b> Fixed by welding first; FIN has no shattering.</li>
+<li><b>Fist push-out (PUSH):</b> minor silhouette changes (a slightly fuller palm side and wrist). No visible surface artefacts.</li>
+<li><b>Raw Meshy defects:</b> the cuff text reads "AEROBEAY" (the last letter is garbled). Otherwise the raw surface quality is high.</li></ul>
+<p><b>Takeaway:</b> raw Meshy is better than my FIN on the emblem, the cuff underside and the back pad. A better route: weld, decimate and rebake with no repaint, push-outs only where the fit requires them, and fix just the T in "AEROBEAY" by touching up the original atlas.</p>
+<h2>Side by side</h2><table><tr><th></th><th>RAW Meshy</th><th>DEC (decimate only)</th><th>PUSH (weld+fist push-out, hi-poly)</th><th>FIN (cleanup)</th></tr>
+<tr><th>_front</th>
+<td><img src="compare/raw_front.png"></td>
+<td><img src="compare/dec_front.png"></td>
+<td><img src="compare/push_front.png"></td>
+<td><img src="compare/fin_front.png"></td>
+</tr>
+<tr><th>_side</th>
+<td><img src="compare/raw_side.png"></td>
+<td><img src="compare/dec_side.png"></td>
+<td><img src="compare/push_side.png"></td>
+<td><img src="compare/fin_side.png"></td>
+</tr>
+<tr><th>_back</th>
+<td><img src="compare/raw_back.png"></td>
+<td><img src="compare/dec_back.png"></td>
+<td><img src="compare/push_back.png"></td>
+<td><img src="compare/fin_back.png"></td>
+</tr>
+<tr><th>_threeq</th>
+<td><img src="compare/raw_threeq.png"></td>
+<td><img src="compare/dec_threeq.png"></td>
+<td><img src="compare/push_threeq.png"></td>
+<td><img src="compare/fin_threeq.png"></td>
+</tr>
+<tr><th>_zEfront</th>
+<td><img src="compare/raw_zEfront.png"></td>
+<td><img src="compare/dec_zEfront.png"></td>
+<td><img src="compare/push_zEfront.png"></td>
+<td><img src="compare/fin_zEfront.png"></td>
+</tr>
+<tr><th>_zEside</th>
+<td><img src="compare/raw_zEside.png"></td>
+<td><img src="compare/dec_zEside.png"></td>
+<td><img src="compare/push_zEside.png"></td>
+<td><img src="compare/fin_zEside.png"></td>
+</tr>
+<tr><th>_zCback</th>
+<td><img src="compare/raw_zCback.png"></td>
+<td><img src="compare/dec_zCback.png"></td>
+<td><img src="compare/push_zCback.png"></td>
+<td><img src="compare/fin_zCback.png"></td>
+</tr>
+<tr><th>_zCbottom</th>
+<td><img src="compare/raw_zCbottom.png"></td>
+<td><img src="compare/dec_zCbottom.png"></td>
+<td><img src="compare/push_zCbottom.png"></td>
+<td><img src="compare/fin_zCbottom.png"></td>
+</tr>
+</table><p>Front, side, back and 3/4 views; then emblem front and side (zE), cuff back and bottom (zC).</p></body></html>
