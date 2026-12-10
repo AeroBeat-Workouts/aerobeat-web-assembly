@@ -92,3 +92,4 @@ Owner: Task Lead session-81394790-6fbe-47f5-96ee-ccb07274e792. Kit items go to L
 - Commit f129bf4d, kit 19da28f1, served JS index-BFzAiBXB.js (SHA 47315fc4…), gallery 144/251. Full e2e 9296/3 on kit 566acc18 (same tree); Between VR fit verified in captures.
 - Open: VR Preview header/bookmark 3.6 px ink adjacency (Lead 92); accepted for now: hover overlay, tablet Search 2 rows; unproven: no flash on inert webcam lane rows.
 - Next queued: adopt shared Create/Recordings (f2e26b1b+), Device Privacy/Age Notice, U13 parent/child screens, Family/Setup/Music Rights; Show Surroundings AR toggle.
+- Next QA batch (C4 02:31): (1) a VR Between READY-state capture on kit 19da28f1 through the normal fixture → send to Lead 92; (2) a frame-by-frame no-flash sample on a greyed webcam lane press → send the result to Lead 92.
