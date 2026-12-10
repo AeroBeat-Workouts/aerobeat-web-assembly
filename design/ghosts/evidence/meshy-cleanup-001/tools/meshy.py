@@ -245,7 +245,26 @@ def ms_caps(H,mats):
         me.update();o=bpy.data.objects.new(name,me);bpy.context.scene.collection.objects.link(o);return o
     em=lathe('Emitter',[(.1360,.0170),(.1395,.0170),(.1400,.0160),(.1418,.0158),(.1424,.0150),(.1436,.0136),(.1452,.0108)],
              lambda k:{0:1,1:1,2:2,3:1,4:1,5:1,6:1}[k])
-    pm=lathe('PommelCap',[(-.0236,.0138),(-.0280,.0130),(-.0314,.0108),(-.0336,.0076),(-.0346,.0048)],lambda k:{0:0,1:1,2:1,3:1,4:1}[k])
+    # fit cap first ring to the actual cut boundary radius per angle so there is no step or gap
+    bmb=bmesh.new();bmb.from_mesh(H.data);bnd=[v.co.copy() for v in bmb.verts if v.is_boundary and v.co.y<-.018];bmb.free()
+    NA=12;rad=[0.0]*NA;yb=-.0236
+    if bnd: yb=sum(p.y for p in bnd)/len(bnd)
+    for p in bnd:
+        a_=math.atan2(p.z,p.x)%(2*math.pi);k=int(round(a_/(2*math.pi)*NA))%NA;rad[k]=max(rad[k],math.hypot(p.x,p.z))
+    for k in range(NA):
+        if rad[k]==0: rad[k]=max(rad)
+    def ring(y,sc): return [(r*sc) for r in rad]
+    v=[];f=[];fm=[]
+    rows=[(yb+.0004,1.0,0),(-.0300,.92,1),(-.0326,.78,1),(-.0340,.55,1),(-.0346,.32,1)]
+    for y,sc,m in rows:
+        for i in range(NA): a_=2*math.pi*i/NA;v.append((rad[i]*sc*math.cos(a_),y,rad[i]*sc*math.sin(a_)))
+    for k in range(len(rows)-1):
+        for i in range(NA): f.append((k*NA+i,(k+1)*NA+i,(k+1)*NA+(i+1)%NA,k*NA+(i+1)%NA));fm.append(rows[k+1][2] if k>0 else 0)
+    f.append(tuple(range((len(rows)-1)*NA,len(rows)*NA)));fm.append(1)
+    me=bpy.data.meshes.new('PommelCap');me.from_pydata(v,[],f)
+    for m in (W_,D_,G_): me.materials.append(m)
+    for p_,m in zip(me.polygons,fm): p_.material_index=m;p_.use_smooth=True
+    me.update();pm=bpy.data.objects.new('PommelCap',me);bpy.context.scene.collection.objects.link(pm)
     # pommel end glow ring decal (on the -Y end face) as a flat annulus
     v=[];f=[];n=20
     n=16
