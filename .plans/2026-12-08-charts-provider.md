@@ -98,3 +98,4 @@ Owner: Task Lead session-81394790-6fbe-47f5-96ee-ccb07274e792. Kit items go to L
 - Commit 6c02f521, kit d06489f4, served JS index-C4bEzVYX.js (SHA 123616c2…), gallery 145/253 (adds 291 Between READY). Spark e2e r10 9296/3 (VR header/bookmark ink adjacency only); focused lane probe 13/13 for Pro/guest/free.
 - Open with Lead 92: VR header/bookmark adjacency (9xo); READY hint/stats VR readability (25.6).
 - Next intake unchanged (see above).
+- Brand fonts (kit 60c75fb4, 09:15): import loadBrandFonts from @aerobeat/web-ui/brand and AWAIT it once at startup in main.js, before the first screen or text measurement. Mode labels become Exo2 italic 600 and named subtitles Barlow 300. Then check load, font roles, body retention and fit; the old font goldens are stale. Do it after the current intake workers.
