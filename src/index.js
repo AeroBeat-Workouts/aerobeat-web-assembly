@@ -2823,7 +2823,7 @@ export class AeroGame extends HTMLElement {
     const graph = this.graph; const generation = this.connectedGeneration;
     const participant = {
       instanceId: this.instanceId,
-      pauseForLease: async () => { if (!this.isCurrent(generation, graph)) return; if (this.bodyTracking?.leaseGeneration !== undefined) await this.cancelBodyTracking({ handoff: true }); this.recordedTestPlayback?.pause(performance.now()); this.detachPrivateCameraPresentation(); this.stopFrameLoop(); await Promise.allSettled([graph.audio.pauseForLease(), graph.cv.stop()]); if (!this.isCurrent(generation, graph)) return; graph.video.pauseForLease(); graph.gameplay.setLeaseSnapshot(aeroGameMediaLeaseCoordinator.snapshot()); try { graph.gameplay.pause(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0)), "media_lease_transferred"); if (graph.gameplay.getSnapshot().session.state === "paused_manual") this.synchronizePausedClock(graph); } catch { /* not configured */ } this.syncContentPlayback(); },
+      pauseForLease: async () => { if (!this.isCurrent(generation, graph)) return; if (this.bodyTracking?.leaseGeneration !== undefined) await this.cancelBodyTracking({ handoff: true }); this.recordedTestPlayback?.pause(performance.now()); this.detachPrivateCameraPresentation(); this.stopFrameLoop(); await Promise.allSettled([graph.audio.pauseForLease(), graph.cv.stop()]); if (!this.isCurrent(generation, graph)) return; graph.video.pauseForLease(); graph.gameplay.setLeaseSnapshot(aeroGameMediaLeaseCoordinator.snapshot()); try { if (this.shouldPauseLifecycleSession(graph)) { graph.gameplay.pause(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0)), "media_lease_transferred"); if (graph.gameplay.getSnapshot().session.state === "paused_manual") this.synchronizePausedClock(graph); } } catch { /* not configured */ } this.syncContentPlayback(); },
       activateLease: async (context) => { if (!this.isCurrent(generation, graph)) return; if (context?.resources.includes("camera")) graph.video.activateLease(); else { this.detachPrivateCameraPresentation(); graph.video.releaseLease({ releaseStream: false }); } await graph.audio.activateLease(); },
       releaseLease: async () => { if (this.bodyTracking?.leaseGeneration !== undefined) await this.cancelBodyTracking({ handoff: true }); this.detachPrivateCameraPresentation(); graph.video.releaseLease({ releaseStream: false }); await graph.audio.releaseLease(); }
     };
@@ -4675,6 +4675,16 @@ export class AeroGame extends HTMLElement {
     return this.terminalServiceTail;
   }
 
+  /** Resource quiescence must not invent a workout from the native empty Play state. */
+  shouldPauseLifecycleSession(graph = this.graph) {
+    if (this.sessionStartRequested || this.pendingSessionAction || this.menuStarting || this.pendingLibrarySelection) return true;
+    const session = graph.gameplay.getSnapshot().session;
+    if (session.state !== "idle" || session.purpose !== "play" || session.packageId !== null
+      || session.chartId !== null || session.rulesetId !== null || session.recipeId !== null) return true;
+    const content = graph.content.getSnapshot();
+    return content.state !== "idle" || content.packageId !== null;
+  }
+
   async applyVisibility() {
     if (!this.graph) return;
     const generation = this.connectedGeneration; const visibilityGeneration = ++this.visibilityGeneration; const graph = this.graph; const hidden = document.hidden;
@@ -4708,7 +4718,7 @@ export class AeroGame extends HTMLElement {
       this.stopPreview();
       this.stopFrameLoop(); await graph.cv.stop();
       if (!this.isCurrent(generation, graph) || visibilityGeneration !== this.visibilityGeneration) return;
-      try { graph.gameplay.pause(Math.max(performance.now(), graph.gameplay.getSnapshot().session.timestampMs), "document_hidden"); if (graph.gameplay.getSnapshot().session.state === "paused_manual") this.synchronizePausedClock(graph); } catch { /* unconfigured */ }
+      try { if (this.shouldPauseLifecycleSession(graph)) { graph.gameplay.pause(Math.max(performance.now(), graph.gameplay.getSnapshot().session.timestampMs), "document_hidden"); if (graph.gameplay.getSnapshot().session.state === "paused_manual") this.synchronizePausedClock(graph); } } catch { /* unconfigured */ }
     } else if (aeroGameMediaLeaseCoordinator.snapshot().ownerInstanceId === this.instanceId) {
       graph.gameplay.setLeaseSnapshot(aeroGameMediaLeaseCoordinator.snapshot());
       const visualTest = graph.gameplay.getSnapshot().session.purpose === "visual_test";

@@ -6,6 +6,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createAeroBodyGridService } from "@aerobeat/web-input";
+import { createAeroGameplaySessionCoordinator } from "@aerobeat/web-gameplay";
+import { AeroGameMediaLeaseCoordinator } from "../src/media-lease-coordinator.js";
 import { conversionRecipeIds, rulesetIds } from "@aerobeat/web-contracts";
 import { defaultAeroGameSetupSnapshot } from "../src/game-setup-coordinator.js";
 import { gameplayFlowColliderSettings, gameplayBoxingColliderSettings } from "../src/gameplay-visual-runtime.js";
@@ -659,5 +661,111 @@ test("production recorded Test selection preserves captured IDs rather than appl
     assert.deepEqual(selections.at(-1), { id, options: { modifierIds: capturedIds } });
     assert.deepEqual(selected().modifierIds, capturedIds, "recorded content's IDs are not filtered by global choice applicability");
     assert.deepEqual(host.getWorkoutModifiersSnapshot(), { ...defaultWorkoutModifiers, locked: false }, "recorded selection never rewrites next-run choices");
+  }
+});
+
+// Visibility/lease use the real public SDK's initial session and pause/stop.
+// Synthetic DOM/media boundaries record quiescence; they do not grant readiness.
+function lifecyclePauseHarness(t, { session = {}, content = {}, pending = {}, legacy = false } = {}) {
+  const sdk = createAeroGameplaySessionCoordinator({ instanceId: 'empty-lifecycle', sessionId: 'empty-lifecycle' });
+  t.after(() => sdk.destroy());
+  const initial = sdk.getSnapshot(), events = [], document = { hidden: true };
+  const lease = new AeroGameMediaLeaseCoordinator();
+  let beforePause = Object.keys(session).length ? session : null;
+  const graph = {
+    gameplay: { ...sdk,
+      getSnapshot: () => beforePause ? { ...sdk.getSnapshot(), session: { ...sdk.getSnapshot().session, ...beforePause } } : sdk.getSnapshot(),
+      pause(timestamp, reason) { events.push(['pause', reason]); beforePause = null; return sdk.pause(timestamp, reason); },
+      resume() { assert.fail('lifecycle must never automatically resume'); }
+    },
+    content: { getSnapshot: () => ({ state: 'idle', packageId: null, ...content }) },
+    video: { setDocumentHidden: hidden => events.push(['video-hidden', hidden]),
+      pauseForLease: () => events.push('video-lease-pause'), pause: () => events.push('video-pause'),
+      activateLease() {}, releaseLease() {}, getRetainedCameraStream: () => null },
+    audio: { async setDocumentHidden(hidden) { events.push(['audio-hidden', hidden]); },
+      async pauseForLease() { events.push('audio-lease-pause'); }, async stop() { events.push('audio-stop'); },
+      async activateLease() {}, async releaseLease() {} },
+    cv: { async stop() { events.push('cv-stop'); } },
+    renderer: { endXrPresentation() { assert.fail('lifecycle cannot end menu XR'); } }
+  };
+  const host = {
+    graph, instanceId: 'empty-lifecycle', connectedGeneration: 1, visibilityGeneration: 0,
+    workoutModifiers: defaultWorkoutModifiers, sessionStartRequested: false, pendingSessionAction: '',
+    menuStarting: false, pendingLibrarySelection: null, transportIntentTail: Promise.resolve(),
+    sessionActionGeneration: 0, sessionGeneration: 0, environmentLoadNeedsReconcile: false,
+    assertConnected() {}, getSnapshot: () => sdk.getSnapshot(),
+    isCurrent: (generation, candidate) => generation === 1 && candidate === graph,
+    stopPreview: () => events.push('preview-stop'), stopFrameLoop: () => events.push('frame-stop'),
+    detachPrivateCameraPresentation: () => events.push('camera-detach'),
+    synchronizePausedClock: () => events.push('paused-clock'), syncContentPlayback() {},
+    measureContainer() {}, publish() {}, observeEnvironmentLoad() {},
+    attachRetainedCamera() { events.push('camera-attach'); }, videoElement: () => ({}),
+    async startCv() { events.push('cv-start'); }, syncAudioForGameplay() {}, startFrameLoop() {},
+    finishAdaptiveSong() {}, resetTestEquipmentAuthoringState() {}, syncAuthoredTransitionPresentation() {},
+    exitVr() { assert.fail('lifecycle cannot exit native XR'); },
+    ...pending
+  };
+  const injected = { document, aeroGameMediaLeaseCoordinator: lease };
+  host.shouldPauseLifecycleSession = legacy ? () => true : method('shouldPauseLifecycleSession');
+  for (const name of ['applyVisibility', 'bindLease', 'stop']) host[name] = method(name, injected);
+  host.getWorkoutModifiersSnapshot = method('getWorkoutModifiersSnapshot', { defaultWorkoutModifiers });
+  host.bindLease();
+  return { host, graph, sdk, initial, events, document, lease };
+}
+
+for (const caller of ['visibility', 'lease']) test(`legacy ${caller} lifecycle pause reproduces empty native paused_manual modifier lock`, async t => {
+  const f = lifecyclePauseHarness(t, { legacy: true });
+  assert.equal(f.sdk.getSnapshot().session.state, 'idle');
+  assert.equal(f.host.getWorkoutModifiersSnapshot().locked, false);
+  if (caller === 'visibility') await f.host.applyVisibility(); else await f.host.leaseParticipant.pauseForLease();
+  const session = f.sdk.getSnapshot().session;
+  assert.equal(session.state, 'paused_manual');
+  for (const id of ['packageId', 'chartId', 'rulesetId', 'recipeId']) assert.equal(session[id], null);
+  assert.equal(session.pauseReason, caller === 'visibility' ? 'document_hidden' : 'media_lease_transferred');
+  assert.equal(f.host.getWorkoutModifiersSnapshot().locked, true);
+  // Actual Root public stop remains a live recovery; it never closes menu XR.
+  await f.host.stop();
+  assert.equal(f.sdk.getSnapshot().session.state, 'completed');
+  assert.equal(f.host.getWorkoutModifiersSnapshot().locked, false);
+  assert.ok(f.events.includes('audio-stop')); assert.ok(f.events.includes('video-pause'));
+});
+
+for (const caller of ['visibility', 'lease']) test(`empty native idle remains unlocked across ${caller} while media quiesces`, async t => {
+  const f = lifecyclePauseHarness(t);
+  const readiness = { calibrationId: f.initial.session.calibrationId, safety: f.initial.safety, countdown: f.initial.countdown };
+  assert.equal(f.host.shouldPauseLifecycleSession(), false);
+  if (caller === 'visibility') {
+    await f.host.applyVisibility(); f.document.hidden = false; await f.host.applyVisibility();
+    assert.deepEqual(f.events.filter(event => Array.isArray(event) && event[0].endsWith('-hidden')), [['video-hidden', true], ['audio-hidden', true], ['video-hidden', false], ['audio-hidden', false]]);
+    assert.ok(f.events.includes('preview-stop'));
+  } else {
+    await f.host.leaseParticipant.pauseForLease();
+    assert.ok(f.events.includes('audio-lease-pause')); assert.ok(f.events.includes('video-lease-pause'));
+  }
+  assert.ok(f.events.includes('cv-stop')); assert.ok(f.events.includes('frame-stop'));
+  assert.ok(!f.events.some(event => Array.isArray(event) && event[0] === 'pause'));
+  assert.equal(f.sdk.getSnapshot().session.state, 'idle');
+  assert.equal(f.host.getWorkoutModifiersSnapshot().locked, false);
+  assert.deepEqual({ calibrationId: f.sdk.getSnapshot().session.calibrationId, safety: f.sdk.getSnapshot().safety, countdown: f.sdk.getSnapshot().countdown }, readiness);
+});
+
+const lifecycleActiveCases = [
+  ...['calibrating', 'countdown', 'playing', 'paused_manual', 'paused_tracking'].map(state => ({ name: state, session: { state } })),
+  ...['packageId', 'chartId', 'rulesetId', 'recipeId'].map(id => ({ name: `configured ${id}`, session: { [id]: 'configured' } })),
+  { name: 'visual Test', session: { purpose: 'visual_test' } },
+  { name: 'loading content', content: { state: 'loading' } },
+  { name: 'configured content', content: { state: 'ready', packageId: 'configured' } },
+  ...[{ sessionStartRequested: true }, { pendingSessionAction: 'start' }, { menuStarting: true }, { pendingLibrarySelection: Promise.resolve(null) }].map(pending => ({ name: Object.keys(pending)[0], pending }))
+];
+for (const caller of ['visibility', 'lease']) for (const scenario of lifecycleActiveCases) test(`${caller} retains native pause and modifier lock for ${scenario.name}`, async t => {
+  const f = lifecyclePauseHarness(t, scenario);
+  assert.equal(f.host.shouldPauseLifecycleSession(), true);
+  if (caller === 'visibility') await f.host.applyVisibility(); else await f.host.leaseParticipant.pauseForLease();
+  assert.equal(f.sdk.getSnapshot().session.state, 'paused_manual');
+  assert.equal(f.host.getWorkoutModifiersSnapshot().locked, true);
+  assert.equal(f.events.filter(event => Array.isArray(event) && event[0] === 'pause').length, 1);
+  if (caller === 'visibility') {
+    f.document.hidden = false; await f.host.applyVisibility();
+    assert.equal(f.sdk.getSnapshot().session.state, 'paused_manual', 'return never automatically resumes a real session');
   }
 });
