@@ -2,7 +2,15 @@
 
 Status: approved, in progress. Owner: Lead467, pico/session-4672642e-3b18-4eaa-b364-1df9269fb221. Coordinator: pico/session-43415b9f-d800-4133-977e-393b093a76a8 (C4). Bead: aerobeat-web-assembly-fz8cg. Repository: aerobeat-web-assembly-menu-integration, current branch menu-integration. Goal: goal-868445a7-8a2c-4e56-881c-98c6516909c7; cap Maximum safe integer.
 
-## Current checkpoint — December 10, 14:10 ET — cause-first breakdown complete; structural design awaits C4
+## Current checkpoint — December 10, 14:17 ET — C4 approves ONE bounded two-credit SDK experiment
+
+C4 explicitly approves the proposed design at14:16 after cause-first question78725e8a. Scope is ONLY SDK039 private graph1-in-flight→two-credit delivery, one ordered Main consumer and actual32ms active Worker wait accounting. Do not mix beforegraph canonical/validator work, Root activation or Renderer changes. Retain every existing4096-operation/64Ki-character batch cap,4ms Main budget, full five-difficulty atomic validation, final drain/hydration/freeze, aliases/buffers/old atomic object API/abort/XR semantics. No codec, representation, trust path, Root API or retained Worker.
+
+**Implementation now running:** existing SDK coder2e87262a-30bf-4dbf-aac4-6dbc847bde7c receives one focused pass with relevant tests/regressions and explicit owned commit/push/ALLSTOP handoff. Baseline is0397087, not droppedb1; any priorb1 net runtime changes must NOT leak into this candidate. Parent will inspect the exact039→candidate diff and perform ONE review; no second auditor. Parent does not stage/import/build while any source tests/imports run. All actual devices/services/claims remain clean; no R15 has been built yet.
+
+**NEXT:** after coder's confirmed ALLSTOP and Parent review, use normal supplier staging/intake for ONLY this Content candidate, leave Root runtime exactly914950c0 and Renderer8f/Audio3a90/all19otherpins unchanged. ONE frozenR15 then SAME actualQuest2/Quest3 clocks/frame/work/KEEP-or-DROP and full cleanup. Preserve all50ms requirements includingPreview, exact ordinary press/action/countdown clocks and existing120s deadline. Public R10/all143/knee HUMANFAIL/UI5f/Ghostaeaae+7c819 stay held. Sourceworker5b12/analyst495/Rendererb8 remain STOP. The read-only breakdown below is complete and pushed3edaa985; it is not measured R15 improvement.
+
+### Completed cause-first breakdown — December 10, 14:10 ET — structural proposal sent and approved
 
 C4 confirms KEEP R14/.26 closed and releases ONE READ-ONLY follow-up on existing R14 traces plus SDK039 source. No source edit, build, R15 or device work is authorized yet. Analyst495 completes the one paired trace breakdown and stops; Parent reads the actual normal SDK and Root contracts. Worker graph delivery contains511/508ms sampled nonidle plus1168/835ms idle, not1.68/1.34s of serializer CPU. All-five-family scope is known; per-difficulty volume, single-package time and exact ACK-only overhead are NOT recorded and cannot be inferred by dividing by5. Remaining activation subtrees include selection/audio reuse44/41ms (audio21/23), gameplay configuration41/37ms (validator37/33), and hosted transition28/29ms; nested totals are not additive.
 
