@@ -624,7 +624,10 @@ function syncFlatGameplay(gameplay = flatUi.session) {
   if (syncBetween(gameplay)) return;
   showFlatGameplay(session?.state === "paused_manual" ? "paused" : "playing", flatGameView());
 }
-function leaveRound5() { round5Host?.suspend(); game.setHostedXrHudVisible(true); overlays?.reset(); }
+function leaveRound5() {
+  if (!starting) apiContent.clearPreviewAudio();
+  round5Host?.suspend(); game.setHostedXrHudVisible(true); overlays?.reset();
+}
 function legacyPlace(id) {
   if (["library", "archive", "for-you"].includes(id)) return showRound5(id);
   // Stock UI is intentionally absent in this host. Never retire the current
@@ -1115,6 +1118,7 @@ function showRound5(route, supplied = null, actions = null) {
     return false;
   }
   const previousRoute = vertical.route;
+  if (previousRoute === "preview" && route !== "preview" && !starting) apiContent.clearPreviewAudio();
   if (calibrationUi.tracking && route !== "setup-webcam") {
     ++calibrationUi.generation;
     calibrationUi.tracking = false; calibrationUi.trackingPassed = false;
@@ -1179,6 +1183,9 @@ function showRound5(route, supplied = null, actions = null) {
       const remove = screen.remove.bind(screen);
       return { ...screen, remove() { remove(); entry.dispose(); } };
     } else if (route === "preview") {
+      // Viewing starts only independent public archive I/O; Workout alone freezes
+      // choices and enters the ordinary entitled selected-package preparation.
+      apiContent.prefetchAudio(vertical.playlist?.maps?.[0]);
       screen = renderPreviewV2(kit, view, {
         back: () => { showRound5("home"); void applyHomeTheme(); }, home: () => { showRound5("home"); void applyHomeTheme(); },
         play: () => { const p = vertical.playlist, choices = previewChoices();
@@ -1475,7 +1482,10 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
     state.run = { purpose, map, playlist, xr, recipe, settings, queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] };
     if (purpose === "play" && songs.length === playlist.maps.length) apiContent.playlistStarted(playlist);
     await playSong(state.run);
-  } finally { starting = false; }
+  } finally {
+    starting = false;
+    if (state.mode !== "menu" || vertical.route !== "preview") apiContent.clearPreviewAudio();
+  }
 }
 
 /** Prepare only the next queue entry once the current song is actually playing.
@@ -1888,6 +1898,7 @@ async function applyCalibrationAccount() {
  * playlists, and the home theme (a paid athlete's personal theme; back to the default on sign-out).
  */
 async function applyAthlete() {
+  apiContent.clearPreviewAudio();
   state.athleteTier = auth.tier;
   if (!paidWorkoutAccess()) { previewChoices(); previewModifiers(); }
   await applyCalibrationAccount().catch((error) => { calibrationUi.error = message(error); calibrationUi.accountId = null; calibrationUi.accountBand = null; });

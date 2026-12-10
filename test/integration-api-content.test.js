@@ -378,6 +378,95 @@ test("selected normal pick polls to final identity and propagates one selector t
   assert.deepEqual(calls.map(([path]) => path), ["/v1/picks", "/v1/requests/selected-result-job", `/v1/maps/${map.provider}/${map.mapId}`, `/v1/maps/${map.provider}/${map.mapId}/package`, `/v1/maps/${map.provider}/${map.mapId}/audio`]);
 });
 
+test("selected metadata/package transports overlap only after actual poll DONE and reuse the exact package", { timeout: 5000 }, async () => {
+  for (const packageFirst of [true, false]) {
+    const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
+    const pick = deferred(), poll = deferred(), pollEntered = deferred(), metadata = deferred(), pkg = deferred(), bothIssued = deferred();
+    const { bundle, audio } = selectedFixture(`overlap-${packageFirst}`), map = toMenuPlaylist(daily).maps[1];
+    const recipe = selectedRecipe("360", "mixed", false), selector = JSON.stringify(recipe.musicalVariants);
+    const final = { state: "done", chartKey: "exact-selected-chart", packageSha256: "exact-selected-digest", selectedMusicalProfile: recipe.musicalVariants };
+    const location = `/v1/requests/exact-selected-job?musicalVariants=${encodeURIComponent(selector)}`;
+    const calls = []; let audioCalls = 0, imports = 0;
+    const controller = new AbortController();
+    const api = createApiClient({ getToken: () => "unit", fetch: async (input, options = {}) => {
+      const url = new URL(input); calls.push(url.pathname);
+      assert.equal(options.signal, controller.signal);
+      assert.equal(options.headers.authorization, "Bearer unit");
+      if (options.method === "POST") { assert.deepEqual(JSON.parse(options.body), { provider: map.provider, mapId: map.mapId, via: "daily", recipe }); return pick.promise; }
+      assert.equal(url.searchParams.get("musicalVariants"), selector);
+      if (url.pathname.includes("/requests/")) { assert.equal(url.pathname + url.search, location); pollEntered.resolve(); return poll.promise; }
+      if (calls.length === 4) bothIssued.resolve();
+      return url.pathname.endsWith("/package") ? pkg.promise : metadata.promise;
+    } });
+    const selection = { collectionId: "exact-collection", packageId: bundle.packages[0].packageId };
+    const ports = { recipe, signal: controller.signal, acquireBeatSaverAudio: async (id, entry) => {
+      audioCalls++; assert.equal(id, map.mapId); assert.equal(entry, bundle.audioManifest.source.entry); return audio;
+    }, importPackages: null };
+    // Exercise both the materialized-package and converted-song import paths.
+    if (packageFirst) ports.importConverted = async (received, bytes) => { imports++; assert.deepEqual(received, bundle); assert.deepEqual(bytes, audio); return selection; };
+    else ports.importPackages = async (packages, source) => {
+      imports++;
+      const stored = await persistPackages({ putCollection: async () => {} }, packages, source);
+      assert.equal(stored.packageId, selection.packageId);
+      return selection;
+    };
+    const pending = prepareApiSong(api, map, ports, () => assert.fail("no fallback"), "daily");
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(calls, ["/v1/picks"], "unresolved picks must not acquire selected assets");
+    pick.resolve(Response.json({ state: "queued", selectedMusicalProfile: recipe.musicalVariants }, { status: 202, headers: { location } }));
+    await pollEntered.promise;
+    assert.deepEqual(calls, ["/v1/picks", "/v1/requests/exact-selected-job"], "unresolved poll must not acquire assets");
+    poll.resolve(Response.json(final));
+    await bothIssued.promise;
+    assert.equal(audioCalls, 0); assert.equal(imports, 0);
+    if (packageFirst) pkg.resolve(Response.json(bundle)); else metadata.resolve(Response.json(final));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(audioCalls, 0, "neither incomplete metadata nor incomplete package can start audio/render");
+    assert.equal(imports, 0);
+    if (packageFirst) metadata.resolve(Response.json(final)); else pkg.resolve(Response.json(bundle));
+    assert.deepEqual(await pending, { ...selection, chartKey: final.chartKey });
+    assert.equal(audioCalls, 1); assert.equal(imports, 1);
+    assert.deepEqual(calls, ["/v1/picks", "/v1/requests/exact-selected-job", `/v1/maps/${map.provider}/${map.mapId}`, `/v1/maps/${map.provider}/${map.mapId}/package`], "no duplicate package read");
+  }
+});
+
+test("overlapped selected metadata mismatch, denials and cancellation cannot materialize or import", { timeout: 3000 }, async () => {
+  for (const failure of ["chart", "digest", "profile", "metadata-denied", "package-denied", "cancel"]) {
+    let resolveMetadata, resolvePackage, issued;
+    const metadata = new Promise(resolve => { resolveMetadata = resolve; }), pkg = new Promise(resolve => { resolvePackage = resolve; });
+    const ready = new Promise(resolve => { issued = resolve; });
+    const controller = new AbortController(), recipe = selectedRecipe(), map = toMenuPlaylist(daily).maps[1];
+    const { bundle } = selectedFixture();
+    const final = { state: "done", chartKey: "exact-chart", packageSha256: "exact-digest", selectedMusicalProfile: recipe.musicalVariants };
+    let reads = 0;
+    const api = createApiClient({ getToken: () => "unit", fetch: async (input, options = {}) => {
+      if (options.method === "POST") return Response.json(final);
+      assert.equal(options.signal, controller.signal);
+      if (++reads === 2) issued();
+      return new URL(input).pathname.endsWith("/package") ? pkg : metadata;
+    } });
+    const pending = prepareApiSong(api, map, { recipe, signal: controller.signal,
+      acquireBeatSaverAudio: async () => assert.fail("invalid metadata must prevent audio/render"),
+      decode: async () => assert.fail("invalid metadata must prevent decode"),
+      importPackages: async () => assert.fail("no materialized import"),
+      importConverted: async () => assert.fail("no converted import")
+    }, () => assert.fail("no fallback"));
+    const reason = new DOMException("overlap cancelled", "AbortError");
+    const rejected = assert.rejects(pending, failure === "cancel" ? error => error === reason : failure === "profile" ? /profile mismatch/ : failure.endsWith("denied") ? /unit denied/ : /identity mismatch/);
+    await ready;
+    resolvePackage(failure === "package-denied" ? Response.json({ message: "unit denied" }, { status: 403 }) : Response.json(bundle));
+    await new Promise(resolve => setImmediate(resolve));
+    if (failure === "cancel") controller.abort(reason);
+    else resolveMetadata(failure === "metadata-denied" ? Response.json({ message: "unit denied" }, { status: 403 }) : Response.json({ ...final,
+      ...(failure === "chart" ? { chartKey: "other-chart" } : failure === "digest" ? { packageSha256: "other-digest" } : failure === "profile" ? { selectedMusicalProfile: { ...recipe.musicalVariants, knees: false } } : {}) }));
+    await rejected;
+    // A late successful response after cancellation still cannot reach rendering/import.
+    if (failure === "cancel") resolveMetadata(Response.json(final));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(reads, 2);
+  }
+});
+
 test("selected profiles isolate request and genuine imported final package identities while retaining original audio", async () => {
   const map = toMenuPlaylist(daily).maps[1], results = [], keys = [], batches = [];
   for (const recipe of [selectedRecipe("90", "flow", true), selectedRecipe("360", "boxing", false)]) {
@@ -432,7 +521,7 @@ test("selected failures never fall back: denied pick, job error, mismatched iden
   await assert.rejects(prepareApiSong(api, map, { recipe, importPackages: null, acquireBeatSaverAudio: async () => assert.fail() }, () => assert.fail()), /Sign in/);
 });
 
-test("ready200 negative lane availability rejects positive choices exactly before package/audio/import with no fallback", async () => {
+test("ready200 negative lane availability rejects positive choices before package processing/audio/import with no fallback", async () => {
   const map = toMenuPlaylist(daily).maps[1];
   for (const lane of ["90", "360"]) {
     const recipe = selectedRecipe(lane, "mixed", true), calls = [];
@@ -440,7 +529,7 @@ test("ready200 negative lane availability rejects positive choices exactly befor
     const api = createApiClient({ getToken: () => "unit", fetch: async (input, options = {}) => {
       const url = new URL(input); calls.push(url.pathname);
       if (options.method === "POST") assert.deepEqual(JSON.parse(options.body).recipe, recipe);
-      else { assert.equal(url.pathname, `/v1/maps/${map.provider}/${map.mapId}`); assert.equal(url.searchParams.get("musicalVariants"), JSON.stringify(recipe.musicalVariants)); }
+      else { assert.ok([`/v1/maps/${map.provider}/${map.mapId}`, `/v1/maps/${map.provider}/${map.mapId}/package`].includes(url.pathname)); assert.equal(url.searchParams.get("musicalVariants"), JSON.stringify(recipe.musicalVariants)); }
       return Response.json(ready, { status: 200 });
     } });
     await assert.rejects(prepareApiSong(api, map, { recipe,
@@ -448,7 +537,7 @@ test("ready200 negative lane availability rejects positive choices exactly befor
       importPackages: async () => assert.fail("negative availability must not import or offer Play"),
       importConverted: async () => assert.fail("negative availability must not import carrier")
     }, () => assert.fail("negative availability must not suggest ordinary fallback")), { message: "no lane changes available for this song" });
-    assert.deepEqual(calls, ["/v1/picks", `/v1/maps/${map.provider}/${map.mapId}`]);
+    assert.deepEqual(calls, ["/v1/picks", `/v1/maps/${map.provider}/${map.mapId}`, `/v1/maps/${map.provider}/${map.mapId}/package`]);
   }
 });
 
@@ -469,11 +558,11 @@ test("ready selected profile echoes must match exactly on POST, metadata and pol
         if (failure === "extra-profile-key") return Response.json({ ...final, selectedMusicalProfile: { ...recipe.musicalVariants, annotation: "not-a-wire-field" } });
         return Response.json(final);
       }
-      assert.ok(!url.pathname.endsWith("/package"), "wrong/missing profile must fail before acquisition");
+      assert.ok(!url.pathname.endsWith("/package") || failure === "wrong-metadata-profile", "only validated DONE permits overlapping acquisition");
       return Response.json(failure === "missing-poll-profile" ? { ...final, selectedMusicalProfile: undefined } : { ...final, selectedMusicalProfile: { ...recipe.musicalVariants, knees: false } });
     } });
     await assert.rejects(prepareApiSong(api, map, { recipe, acquireBeatSaverAudio: async () => assert.fail("no audio"), importPackages: async () => assert.fail("no import") }, () => assert.fail("no fallback")), failure === "missing-location" ? /Location unavailable/ : failure === "bare-location" ? /Location profile mismatch/ : /profile mismatch or unavailable/);
-    assert.equal(calls, failure === "wrong-metadata-profile" || failure === "missing-poll-profile" ? 2 : 1);
+    assert.equal(calls, failure === "wrong-metadata-profile" ? 3 : failure === "missing-poll-profile" ? 2 : 1);
   }
 });
 

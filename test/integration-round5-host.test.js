@@ -12,6 +12,8 @@ import { createCalibrationProfile, GUEST_CALIBRATION_KEY } from '../src/integrat
 import { ONBOARDING_V2_ROUTES } from '../src/integration/onboarding-v2.js';
 import { buildIdentityText } from '../src/integration/build-identity.js';
 import { createRunRecipe } from '../src/integration/run-recipe.js';
+import { createCameraMenuControls, CAMERA_MENU_CONTROLS_SETTING } from '../src/integration/camera-menu-controls.js';
+import { bindNativeWebcamWrists } from '../src/menu/native-webcam.js';
 import { homeCardView, feedView } from '../src/integration/friends.js';
 import { accountSummarySpec, renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from '../src/integration/round5-primary.js';
 import { renderIssueChooser, playlistIssueContext, issueFormUrl } from '../src/integration/round5-issue.js';
@@ -51,8 +53,8 @@ function menuFixture() {
   const updates = new Set(), destroyed = new Set(), xrListeners = new Set();
   const stock = { root: { enabled: true }, handle: { disabled: false } };
   const extra = { name: 'unported-extra', disabled: false };
-  return { targets: [stock], hands: { targets: [stock.handle, extra] }, stock, extra,
-    app: { on(_event, fn) { updates.add(fn); }, off(_event, fn) { updates.delete(fn); } }, updates, destroyListeners: destroyed,
+  return { targets: [stock], hands: { targets: [stock.handle, extra], setWebcamControlMode(value) { this.webcamControlMode = value; }, setWrists(value) { this.wrists = value; } }, stock, extra,
+    app: { graphicsDevice: { canvas: { clientWidth: 1280, clientHeight: 720 } }, on(_event, fn) { updates.add(fn); }, off(_event, fn) { updates.delete(fn); } }, updates, destroyListeners: destroyed,
     onDestroy(fn) { destroyed.add(fn); return () => destroyed.delete(fn); },
     xr: { active: false, available: true, onChange(fn) { xrListeners.add(fn); return () => xrListeners.delete(fn); }, async enter() {}, async exit() {} },
     hidden: false, screen: { id: 'home', index: 0 }, hiddenCalls: [],
@@ -117,6 +119,9 @@ function fixture() {
     renderPausedV2: gameplayIntentSpy('paused-v2'),
     renderBetweenV2: gameplayIntentSpy('between-v2'),
     renderResultsV2: gameplayIntentSpy('results-v2'),
+    // Real preference/wrist bridge with empty native video; host tests do not fabricate CV poses.
+    cameraMenuControls: createCameraMenuControls({ storage: null }), CAMERA_MENU_CONTROLS_SETTING, bindNativeWebcamWrists,
+    apiContent: { prefetchAudio(map) { calls.push(['preview-audio', map]); }, clearPreviewAudio() { calls.push(['preview-audio-clear']); } },
     calibrationProfile, starting: false, authReady: Promise.resolve(),
     calibrationUi: { complete: true, busy: false, recalibrating: false, error: '', status: '', generation: 0,
       lastPoll: 0, requestKey: null, native: nativeCalibration, accountId: null, accountBand: null, accountEligible: false,
@@ -141,7 +146,7 @@ function fixture() {
     pickerStorage: () => null, readPlaylistThemeToggle: () => true,
     savePlaylistThemeToggle(...args) { calls.push(['theme-toggle', ...args]); },
     getGameSetupSnapshot: () => snapshot, setGameSetupSnapshot(value) { Object.assign(snapshot, value); calls.push(['setup', value]); },
-    game: { getHostedGameplayHudSnapshot() { return { score: 4321, positionSec: 12.34, durationSec: 90 }; },
+    game: { videoElement() { return null; }, getHostedGameplayHudSnapshot() { return { score: 4321, positionSec: 12.34, durationSec: 90 }; },
       getSnapshot() { calls.push(['snapshot']); return { services: { gameplay: context.flatUi.session } }; }, hostedXrHudVisible: true, setHostedXrHudVisible(visible) { this.hostedXrHudVisible = visible; calls.push(['xr-hud-visible', visible]); }, lastGameplayRulesetId: 'flow_colliders_v1', setAthleteDifficulty(value, { paid }) { calls.push(['difficulty', value, paid]); return paid ? value : 'auto'; },
       captureSettings: { optedOut: false, async setOptedOut(value) { calls.push(['capture-opt-out', value]); this.optedOut = value; } },
       // Existing public native boundaries only. A new request is pending until
@@ -342,7 +347,7 @@ test('guest and free music Play reaches the real run boundaries; Boxing and modi
     c.createRunRecipe = createRunRecipe;
     c.closeCalibrationForPlay = async () => true;
     c.applyPlaylistTheme = async () => {};
-    c.nextSong = {clear() {}}; c.apiContent = {playlistStarted() {}};
+    c.nextSong = {clear() {}}; c.apiContent = { ...c.apiContent, playlistStarted() {} };
     const played = []; c.playSong = async run => played.push(run);
     for (const prefix of ['async function startRun(', 'async function playDownloaded(']) {
       const start = source.indexOf(prefix);
@@ -379,7 +384,7 @@ test('actual free Workout applies Left/Right and Seated through the normal host 
     assert.equal(c.game.getWorkoutModifiersSnapshot().oneHanded, null, 'Preview is view-only');
     c.createRunRecipe = createRunRecipe; c.createSongPreparation = createSongPreparation;
     c.closeCalibrationForPlay = async () => true; c.applyPlaylistTheme = async () => {};
-    c.apiContent = { playlistStarted() {} };
+    c.apiContent = { ...c.apiContent, playlistStarted() {} };
     c.nextSong = { clear() {}, async take() { return { collectionId: 'real', packageId: 'selected' }; } };
     let applied;
     c.playLibrarySong = async () => { applied = c.game.getWorkoutModifiersSnapshot(); };
@@ -564,7 +569,7 @@ for(const warm of ['deferred','rejected','stale'])test(`Workout snapshots latest
   c.nextSong.start(old,f.daily.maps[0],'playlist');await started;
   for(const mode of ['flow','boxing','flow'])await actions.selectMode(mode);
   actions.setModifier('mirror',true);actions.setDifficulty(4);
-  c.createRunRecipe=createRunRecipe;c.closeCalibrationForPlay=async()=>true;c.applyPlaylistTheme=async()=>{};c.apiContent={playlistStarted(){}};
+  c.createRunRecipe=createRunRecipe;c.closeCalibrationForPlay=async()=>true;c.applyPlaylistTheme=async()=>{};c.apiContent={...c.apiContent,playlistStarted(){}};
   const played=[];c.playSong=async run=>{played.push(run);await c.nextSong.take(run,run.map,'playlist');};
   const start=source.indexOf('async function startRun(');
   vm.runInContext(source.slice(start,source.indexOf('\n}',start)+2),c);
@@ -668,7 +673,7 @@ test('effective fixed difficulty clears on free/guest but remains available to a
   assert.equal(part('opt-difficulty').id, id, 'entitlement refresh preserves native target identity');
   // Account-profile binding now precedes the existing reset; the synchronous
   // tier normalizer above and the playSong guard below retain their coverage.
-  assert.match(source, /async function applyAthlete\(\) \{\s*state.athleteTier = auth.tier;\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*await applyCalibrationAccount\(\)\.catch\([^\n]+\);\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
+  assert.match(source, /async function applyAthlete\(\) \{\s*apiContent.clearPreviewAudio\(\);\s*state.athleteTier = auth.tier;\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*await applyCalibrationAccount\(\)\.catch\([^\n]+\);\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
   assert.match(source, /if \(run.settings\) game.setAthleteDifficulty\(run.settings.difficulty, \{ paid: paidWorkoutAccess\(\) \}\);/);
 });
 

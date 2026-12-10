@@ -270,7 +270,10 @@ test("host end/release and disconnected teardown restore default native HUD owne
   assert.equal(f.game.hostedXrHudVisible, true, "release resets even without a remaining host");
   const teardown = vm.runInNewContext(`({${between("  teardown(finalState)", "  assertConnected()")}}).teardown`);
   f.game.lifecycle = "disconnected"; f.game.setHostedXrHudVisible(false);
+  let trackingCancelled = 0;
+  f.game.cancelBodyTracking = async () => { trackingCancelled++; };
   teardown.call(f.game, "destroyed");
+  assert.equal(trackingCancelled, 1, "current native teardown cancels its tracking owner");
   assert.equal(f.game.hostedXrHudVisible, true);
   assert.equal(f.game.lifecycle, "destroyed");
 });

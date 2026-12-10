@@ -26,6 +26,7 @@ function appHook(name) {
 // authored-transition-runtime.test.js, not replaced by a permissive game stub.
 function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, locked = false, knees = false} = {}) {
   const requests = [], notices = [], routes = [], diagnostics = [];
+  const acquisition = {started:[], cleared:0};
   const map = {id:'unit-selected', provider:'beatsaver', mapId:'unit-selected'};
   const playlist = {id:'unit-playlist', maps:[map]};
   const state = {mode:'menu', run:null, athleteTier:tier};
@@ -36,16 +37,16 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
     requests.push({url:String(input), body:JSON.parse(options.body), signal:options.signal});
     return Response.json({message:'selected service unavailable'}, {status:403});
   }});
-  const game = {setAthleteDifficulty(){},getWorkoutModifiersSnapshot:()=>({locked, speed:1,noObstacles:false}), refreshLibrary:async()=>assert.fail('denied content cannot publish'),
+  const game = {setAthleteDifficulty(){},getWorkoutModifiersSnapshot:()=>({locked, speed:1,noObstacles:false,noBombs:false,mirror:false}), refreshLibrary:async()=>assert.fail('denied content cannot publish'),
     selectGameplayAxes:async ruleset=>{
       assert.notEqual(mode,'mixed','Mixed must not be renamed to a single-mode ruleset');
       assert.ok(['flow_colliders_v1','boxing_collider_v1'].includes(ruleset));
     }};
-  const context = vm.createContext({state, vertical, game, flatUi:{}, auth:{athlete:{}}, content:{playlistOfTheDay:playlist},
+  const context = vm.createContext({state, vertical, game, flatUi:{}, auth:{athlete:{}}, content:{playlistOfTheDay:playlist,recommended:[]}, friendsCtl:null, homeCardView:()=>null,
     menu:{xr:{active:xr}, app:{}, context:{camera:{}}, rig:{}, hidden:false},
     createNextSongPreparation, createSongPreparation, preparationFailureDetails, createRunRecipe, selectedApiRecipe,
     console:{error:(...args)=>diagnostics.push(args)},
-    apiContent:{isApiSong:()=>true, playlistStarted(){}, prepare:(song,via,options)=>prepareApiSong(api,song,{
+    apiContent:{prefetchAudio:map=>acquisition.started.push(map), clearPreviewAudio:()=>{acquisition.cleared++;}, isApiSong:()=>true, playlistStarted(){}, prepare:(song,via,options)=>prepareApiSong(api,song,{
       ...options, importPackages:async()=>assert.fail('denied content cannot import'),
       acquireBeatSaverAudio:async()=>assert.fail('denied content cannot acquire audio')},()=>assert.fail('selected cannot fall back'),via)},
     getGameSetupSnapshot:()=>setup, setGameSetupSnapshot:next=>Object.assign(setup,next), gameplayMode:()=>'flow',
@@ -53,7 +54,7 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
     paidWorkoutAccess:undefined, starting:false, Boolean, DOMException, Date,
     say:text=>notices.push(text), message:error=>error.message,
     round5Host:{active:true, route:'preview', show(route,render){routes.push(route);render({});},update(){}},
-    renderPreviewV2:(_kit,data,callbacks)=>{view=data;actions=callbacks;return {};},
+    renderPreviewV2:(_kit,data,callbacks)=>{view=data;actions=callbacks;return {};}, renderHomeV2:()=>({}), selectPlaylist(){}, applyHomeTheme:async()=>{},
     playlistView:p=>p, tierLabel:()=>'', isThemePickerTier:()=>false, getSearchController(){},
     refreshRound5(){}, closeCalibrationForPlay:async()=>true, syncDifficulty(){}, applyPlaylistTheme:async()=>{},
     stopMenuCamera(){}, refreshSongPreparation(){}, showHosted(){}, mountFlatGameplay:()=>assert.fail('denied content cannot play'),
@@ -62,8 +63,22 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
   const binding = appSource.slice(appSource.indexOf('const nextSong = createNextSongPreparation('), appSource.indexOf('/** GET /v1/inbox'));
   vm.runInContext(['previewChoices','paidWorkoutAccess','requirePaidWorkout','previewModifiers','admitWorkout','selectPreviewKnees','primaryView','showRound5','startRun','playSong'].map(appHook).join('\n')+'\n'+binding,context);
   vm.runInContext('showRound5("preview")',context);
-  return {state,vertical,setup,requests,notices,routes,diagnostics,choices:()=>context.previewChoices(),chooseKnees:value=>context.selectPreviewKnees(value),get view(){return view;},play:()=>actions.play()};
+  return {state,vertical,setup,requests,notices,routes,diagnostics,acquisition,choices:()=>context.previewChoices(),chooseKnees:value=>context.selectPreviewKnees(value),get view(){return view;},play:()=>actions.play(),back:()=>actions.back()};
 }
+
+test('actual Preview starts only first-song acquisition without freezing/locking; Back clears it', () => {
+  const h = previewHost({mode:'flow'});
+  assert.deepEqual(h.acquisition.started, [h.vertical.playlist.maps[0]]);
+  assert.equal(h.requests.length, 0, 'Preview does not submit selected picks');
+  assert.equal(h.state.run, null, 'only Workout creates a frozen run');
+  assert.equal(h.view.playDisabled, false); assert.equal(h.view.playLocked, false);
+  assert.equal(h.acquisition.cleared, 0);
+  h.back();
+  assert.equal(h.acquisition.cleared, 1);
+  assert.equal(h.vertical.route, 'home', JSON.stringify(h.notices)); assert.equal(h.state.run, null);
+  assert.equal(h.requests.length, 0);
+  assert.deepEqual(h.notices, []);
+});
 
  test('actual Mixed Preview Play reaches the selected-v1 API request and preserves explicit service failure', async()=> {
   const h=previewHost({knees:true});
@@ -88,7 +103,7 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
 
  test('Mixed and lanes retain paid/active and VR-only admission before content work', async()=> {
   for(const options of [{tier:null},{tier:'free'},{locked:true},
-    ...['90','360'].flatMap(lane=>[{lane,xr:false},{lane,mode:'flow',tier:'free'},{lane,locked:true}])]) {
+    ...['90','360'].flatMap(lane=>[{lane,xr:false},{lane,locked:true}])]) {
     const h=previewHost(options); h.play();
     await new Promise(resolve=>setImmediate(resolve));
     assert.equal(h.requests.length,0); assert.equal(h.state.run,null);
@@ -112,8 +127,11 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
  });
 
 test('guest/free Preview clears actual stale native On and freezes Off without selected content request',async()=>{
-  for(const tier of [null,'free'])for(const knees of [undefined,false,true]){
-    const h=previewHost({tier,mode:'flow',knees});
+  // The existing Preview owner clears stale paid lanes before admission. A free
+  // baseline Workout remains allowed; no positive lane may reach its recipe.
+  for(const tier of [null,'free'])for(const knees of [undefined,false,true])for(const lane of ['off','90','360']){
+    const h=previewHost({tier,mode:'flow',knees,lane});
+    assert.equal(h.view.lane,'off');
     assert.equal(h.view.knees,false);assert.equal(h.setup.kneeStrikesEnabled===true,false);
     const recipe=createRunRecipe(h.choices());
     assert.equal(recipe.musicalVariants.knees,false);assert.equal(selectedApiRecipe(recipe),undefined);
