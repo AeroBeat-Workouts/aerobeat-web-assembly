@@ -60,8 +60,8 @@ export function renderPreviewV2(kit, initial, actions) {
       ['ghostnotes','Ghost Notes',()=>view.modifiers?.ghostNotes===true,()=>request(actions.setModifier,'ghostNotes',view.modifiers?.ghostNotes!==true),'Notes and obstacles fade as they approach.'],
     ];
     const rows=specs.map(([key,label,on,select,sub,lane],i)=>{
-      // C4: Ghost Notes is ungated pending Derrick's final tier decision.
-      const locked=()=>!['onehanded','seated','ghostnotes'].includes(key)&&!view.paid;
+      // Ghost Notes is Pro, including Mixed; only accessibility rows are free.
+      const locked=()=>!['onehanded','seated'].includes(key)&&!view.paid;
       const grey=()=>Boolean(lane&&!view.xr)||locked()||Boolean(view.modifiers?.locked);
       const p=plate(`preview-mod-${key}`,x,modY(i),inner,TARGET_MIN,(g,W,H)=>{
         rr(g,1,1,W-2,H-2,16);g.strokeStyle=on()&&!grey()?palette.text:palette.disabled;g.lineWidth=2;g.stroke();

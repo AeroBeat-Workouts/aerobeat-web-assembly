@@ -204,8 +204,9 @@ test('knees default Off independently of every mode and lane, and paid explicit 
   }
 });
 
-test('Ghost Notes defaults Off, stays ungated pending tier decision and delegates without optimistic writes', t => {
-  for (const account of [{ paid: false, signedIn: false }, { paid: false, signedIn: true }, { paid: true, signedIn: true }]) {
+test('Pro Ghost Notes defaults Off and delegates without optimistic writes in all modes', t => {
+  for (const mode of ['flow', 'boxing', 'mixed']) {
+    const account = { paid: true, signedIn: true, mode };
     const f = fixture({ patch: account }); t.after(() => f.cleanup());
     const row = f.find('preview-mod-ghostnotes');
     assert.ok(row); assert.equal(row.locked, false); assert.equal(row.greyed, false);
@@ -220,12 +221,12 @@ test('Ghost Notes defaults Off, stays ungated pending tier decision and delegate
   }
 });
 
-const paidRows = ['lane90','lane360','obstacles','nobombs','knees','mirror','speed'];
+const paidRows = ['lane90','lane360','obstacles','nobombs','knees','mirror','speed','ghostnotes'];
 
 test('guest/free paid rows draw crowns and truthful Obstacles baseline, reject both directions and adopt entitlement updates', t => {
   for (const signedIn of [false, true]) for (const on of [false, true]) {
     const f = fixture({ xr: true, patch: { paid: false, signedIn, lane: on ? '90' : 'off',
-      obstaclesOff: !on, knees: on, modifiers: { noBombs: on, mirror: on, speed: on ? 1.25 : 1 } } });
+      obstaclesOff: !on, knees: on, modifiers: { noBombs: on, mirror: on, speed: on ? 1.25 : 1, ghostNotes: on } } });
     t.after(() => f.cleanup());
     const rows = paidRows.map(key => f.find(`preview-mod-${key}`));
     for (const row of rows) {
@@ -249,10 +250,10 @@ test('guest/free paid rows draw crowns and truthful Obstacles baseline, reject b
       assert.equal(ink.fills.includes('#FFC93C'), false);
       f.press(row.name);
     }
-    assert.equal(f.calls.length, 7);
+    assert.equal(f.calls.length, 8);
     f.screen.update({ ...f.view, paid: false });
     for (const row of rows) { assert.equal(row.locked, true); f.press(row.name); }
-    assert.equal(f.calls.length, 7, 'downgrade immediately suppresses requests without rebuilding');
+    assert.equal(f.calls.length, 8, 'downgrade immediately suppresses requests without rebuilding');
   }
 });
 
