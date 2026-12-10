@@ -37,7 +37,14 @@ export function createSessionTargetIndex(events, options = {}) {
       else timingMismatchCount+=1;
       maximumPresentationLeadMs=Math.max(maximumPresentationLeadMs,centerTimestampMs-(skyPreludeStartMs??normalSpawnMs));
     }
-    const indexed = Object.freeze({ ...entry, orderedIndex, centerTimestampMs, feedbackIndex:isRenderableFeedbackType(type) ? feedbackIndex++ : -1, bounceStartMs,normalSpawnMs,skyPreludeStartMs,arrivalGroupIdentity });
+    // Walls have no vertical bounce, but Ghost Notes uses the same beat-mapped
+    // approach onset as notes, measured against the wall's leading face.
+    let ghostStartMs=null;
+    if (["obstacle", "squat", "weave_left", "weave_right"].includes(type) && mapBeat && normalSpawnLeadMs!==null && Number.isFinite(leadBeats) && Number.isFinite(authoredStart)) {
+      const contactMs=Number(recordValue(entry.event,"intervalStartTimestampMs"));
+      try { if(Number.isFinite(contactMs)&&Math.abs(mapBeat(authoredStart)-contactMs)<=0.001){const mappedStart=mapBeat(Math.max(0,authoredStart-leadBeats));if(Number.isFinite(mappedStart))ghostStartMs=Math.max(0,contactMs-normalSpawnLeadMs,contactMs-10_000,mappedStart);} } catch { /* Missing timing keeps the normal-spawn fallback. */ }
+    }
+    const indexed = Object.freeze({ ...entry, orderedIndex, centerTimestampMs, feedbackIndex:isRenderableFeedbackType(type) ? feedbackIndex++ : -1, bounceStartMs,normalSpawnMs,skyPreludeStartMs,arrivalGroupIdentity,ghostStartMs });
     return indexed;
   });
   const intervals = [];
@@ -114,10 +121,10 @@ export function projectSessionTargets(events, gameplay, nowMs, index, timingWind
       // Obstacles are Enabled/Disabled only: the disabled modifier suppresses presentation. The retired visual-only modifier also disables scoring hazards, so it is honored identically for stored/stale values.
       if (modifiers.includes("no_obstacles") || modifiers.includes("obstacle_visual_only")) continue;
       const target = flowObstacleTarget(event, beat, nowMs, normalSpawnLeadMs, skyMode, skyLeadMs, obstacleOutcomes.get(String(recordValue(event, "eventId") ?? "")) ?? null);
-      if (target) targets.push(target);
+      if (target) targets.push(entry.ghostStartMs===null?target:{...target,ghostStartMs:entry.ghostStartMs});
     } else if (type === "squat" || type === "weave_left" || type === "weave_right") {
       const target = boxingObstacleTarget(event, beat, type, nowMs, normalSpawnLeadMs, skyMode, skyLeadMs);
-      if (target) targets.push(target);
+      if (target) targets.push(entry.ghostStartMs===null?target:{...target,ghostStartMs:entry.ghostStartMs});
     } else if (type === "bomb") {
       const target = flowBombTarget(event, beat, nowMs, normalSpawnLeadMs, skyMode, skyLeadMs);
       if (target) targets.push(target);
