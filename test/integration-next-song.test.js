@@ -12,29 +12,10 @@ import { createSongPreparation, preparationFailureDetails } from '../src/integra
 import { defaultWorkoutModifiers } from '../src/workout-modifiers.js';
 import { createGuestAthleteRatingStore, emptyAthleteRatingState, planAdaptiveSong } from "../src/athlete-adaptive.js";
 import { storedKneeAnalysis } from "../src/import-knee-analysis.js";
-import { Worker as NodeWorker } from "node:worker_threads";
-import { prepareConvertedSong as prepareConvertedSongInWorker } from "../src/integration/package-import-client.js";
+import { canonicalJson, exportConvertedPackages, prefixedSha256, validateAuthoredPackage } from "@aerobeat/web-content-authoring";
+import { serverFinalFixture } from "./server-final-fixture.js";
 import { createAeroContentRuntime } from "@aerobeat/web-content";
 import * as gameplaySelection from "../src/gameplay-mode-selection.js";
-
-// Execute production memory dispatch in a real thread; only browser transport is adapted.
-function memoryPreparationWorker() {
-  const workerUrl = new URL('../src/integration/package-import-worker.js', import.meta.url).href;
-  const native = new NodeWorker(`
-    const { parentPort } = require('node:worker_threads');
-    globalThis.self = { postMessage: (data, transfer) => parentPort.postMessage(data, transfer) };
-    import(${JSON.stringify(workerUrl)}).then(() => {
-      parentPort.on('message', data => self.onmessage({ data }));
-    }).catch(error => { throw error; });
-  `, { eval: true });
-  const adapter = { onmessage: null, onerror: null, onmessageerror: null,
-    postMessage(message, transfer) { native.postMessage(message, transfer); },
-    terminate() { void native.terminate(); } };
-  native.on('message', data => adapter.onmessage?.({ data }));
-  native.on('error', error => adapter.onerror?.({ message: error.message, preventDefault() {} }));
-  native.on('messageerror', () => adapter.onmessageerror?.());
-  return adapter;
-}
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 function deferred() { let resolve, reject; const promise = new Promise((r, j) => { resolve = r; reject = j; }); return { promise, resolve, reject }; }
@@ -605,7 +586,8 @@ function familyConsumer(audio = null, preparedSong = null, sourceProvider = "bea
   const scalars = source.split('\n').filter((line) => line.startsWith('function boundedString(') || line.startsWith('function dataValue(') || line.startsWith('function packageFromEnvelope(')).join('\n');
   const { Consumer } = vm.runInNewContext(`${scalars}\n${projections}\n${between('const preparedNextFamilies =', 'export class AeroGame')}\nclass Consumer {${methods}}; ({Consumer});`, {
     Symbol, WeakMap, JSON, DOMException, AbortSignal, performance, Date, planAdaptiveSong, storedKneeAnalysis,
-    prepareConvertedSongInWorker: (bundle, song, source, options) => prepareConvertedSongInWorker(bundle, song, source, { ...options, workerFactory: memoryPreparationWorker }),
+    Uint8Array, abortablePreparation: songPreparationWait,
+    canonicalJson: value => canonicalJson(structuredClone(value)), prefixedSha256,
     contentSource: (value) => value, playableContent: () => true,
     rulesetIds: [flow], conversionRecipeIds: [], boxingGameplayRulesetIds: [], flowGameplayRulesetIds: [flow], gameplayRulesetIds: { flow },
     stringList: (value) => value, isBoxingColliderRulesetId: () => false, flowReimportReason: () => false, reimportReason: () => null,
@@ -1303,32 +1285,45 @@ test("official write between cached selection check and activation revalidates s
   assert.ok(!f.events.some((event) => event[0] === "activate"));
 });
 
-test("actual API prepare retains the imported selection when warming is unavailable (no duplicate pick/import)", async () => {
+test("actual API preparation uses the native memory family port without persisted warming or duplicate work", async () => {
   const source = readFileSync(new URL("../src/integration/api-content.js", import.meta.url), "utf8");
   const prepare = source.slice(source.indexOf("async (map, via, background) =>"), source.indexOf("\n    /** @param {CatalogPlaylist} playlist */", source.indexOf("async (map, via, background) =>"))).trim().replace(/,$/, "");
   const selection = { collectionId: "next", packageId: "next-Easy" }, controller = new AbortController(), events = [];
   const checkpoint = source.slice(source.indexOf('async function songCheckpoint('), source.indexOf('\n/** Report only'));
   const run = vm.runInNewContext(`${checkpoint}\n(${prepare})`, {
-    Symbol, songPreparationWait, api: {}, ports: {}, say() {}, previewAudio: null,
-    clearPreviewAudio() {},
-    prepareApiSong: async () => { events.push("pick/import"); return selection; },
-    game: { async [Symbol.for("aerobeat.web-assembly.internal-next-package-family")](value) { assert.equal(value, selection); events.push("warm"); throw new Error("stale"); } }
+    Symbol, songPreparationWait, api: {}, ports: {}, say() {},
+    prepareApiSong: async (_api, _map, ports) => { events.push("pick/final"); return ports.importConverted({}, new Uint8Array(), {}); },
+    game: { async prepareConvertedSong(_bundle, _song, _source, options) {
+      assert.equal(options.signal, controller.signal); assert.equal(options.deferRefresh, true);
+      events.push("native-memory"); return selection;
+    }, async [Symbol.for("aerobeat.web-assembly.internal-next-package-family")]() { assert.fail("API memory family must not warm a persisted fallback"); } }
   });
   assert.equal(await run({}, "daily", { signal: controller.signal, checkpoint: async () => {} }), selection);
-  assert.deepEqual(events, ["pick/import", "warm"]);
+  assert.deepEqual(events, ["pick/final", "native-memory"]);
 });
 
 // Actual Root methods + public SDK; only audio hardware and worker/storage are boundaries.
-async function memoryConsumer(t) {
-  const bundle = JSON.parse(readFileSync(new URL('../design/integration-research/b2b-shadowboxr.json', import.meta.url), 'utf8'));
+async function memoryConsumer(t, schemaVersion = null) {
+  const { bundle, audio: song } = await serverFinalFixture('memory-Expert');
   const original = bundle.packages[0];
-  bundle.packages = ['Easy', 'Normal', 'Hard', 'Expert', 'ExpertPlus'].map(difficulty => {
+  bundle.packages = await Promise.all(['Easy', 'Normal', 'Hard', 'Expert', 'ExpertPlus'].map(async difficulty => {
     const row = structuredClone(original); row.difficulty = difficulty;
     row.packageId = row.package.packageId = `memory-${difficulty}`;
     row.package.source.difficulty = difficulty;
+    row.packageHash = (await validateAuthoredPackage(row.package)).packageHash;
     return row;
-  });
-  const song = new Uint8Array(128); song.set([0x4f, 0x67, 0x67, 0x53]); song.set(new TextEncoder().encode('vorbis'), 30);
+  }));
+  if (schemaVersion) {
+    const policy = { recoveryMs: 500, maximumShiftMs: 2000, minimumSpacingMs: 8000, beatStep: 0.25 };
+    bundle.musicalVariants = { schema: 'aerobeat.musical-variants', schemaVersion, plannerVersion: `${schemaVersion}.0.0`,
+      durationMs: bundle.audioManifest.sourceDurationSeconds * 1000,
+      policy: schemaVersion === 3 ? { ...policy, cueLeadMs: 500 } : policy,
+      lateJudgementMs: 1000, activityIntervalsMs: [], stanceActions: [],
+      chartBindings: bundle.packages.map(entry => ({ packageId: entry.packageId, packageHash: entry.packageHash, chartIds: entry.package.charts.map(chart => chart.chartId).sort() })).sort((a, b) => a.packageId.localeCompare(b.packageId)),
+      plans: schemaVersion === 3 ? [{ variant: 'mixed', initialState: { mode: 'flow' }, transitions: [] }]
+        : [{ variant: 'lane-turns', initialState: { clockPosition: 12, headingDegrees: 0 }, transitions: [] }] };
+  }
+  const originalBundle = structuredClone(bundle);
   const loads = [], caches = [], emissions = [], cacheResult = deferred();
   const root = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
   const audioSource = root.slice(root.indexOf('function songAudioSource('), root.indexOf('\nfunction matchingNextFamily('));
@@ -1346,9 +1341,10 @@ async function memoryConsumer(t) {
   const contentSignals = [], siblingInputs = [], preparations = [], preparedLoads = [], releases = [];
   f.graph.content = { ...content,
     setPlaybackState(value) { return content.setPlaybackState({ ...value }); },
-    // VM-created option records cross a realm here; preserve the real signal while
-    // normalizing only the harness realm (the browser's Root and SDK share one).
-    async preparePackageFamily(wrappers, options) { preparations.push(wrappers); return content.preparePackageFamily(wrappers, { ...options }); },
+    // VM-created wrappers/options cross a realm here. Normalize only the harness
+    // realm; the browser's actual Root and SDK share one. Keep originals for alias
+    // assertions before the real normal SDK captures and validates its snapshot.
+    async preparePackageFamily(wrappers, options) { preparations.push(wrappers); return content.preparePackageFamily(structuredClone(wrappers), { ...options }); },
     async loadPreparedPackage(handle, id, options) { contentSignals.push(options.signal); preparedLoads.push({ handle, id, options }); return content.loadPreparedPackage(handle, id, { ...options }); },
     releasePreparedPackageFamily(handle) { releases.push(handle); return content.releasePreparedPackageFamily(handle); },
     async loadPackage() { assert.fail('owned memory selection must use the SDK handle, not revalidate the wrapper'); },
@@ -1368,8 +1364,84 @@ async function memoryConsumer(t) {
     f.game.libraryView = { ...f.game.libraryView, selectedCollectionId: selection.collectionId, selectedPackageId: packageId };
     return f.game.selectLibraryPackage({ collectionId: selection.collectionId, packageId }, 1, f.owner);
   };
-  return { ...f, bundle, song, family, selection, select, loads, caches, emissions, cacheResult, contentSignals, siblingInputs, preparations, preparedLoads, releases, originalAuthoring };
+  return { ...f, bundle, originalBundle, song, family, selection, select, loads, caches, emissions, cacheResult, contentSignals, siblingInputs, preparations, preparedLoads, releases, originalAuthoring };
 }
+
+for (const version of [3, 4]) test(`Root final v${version} preserves whole immutable family/sidecar and normal future cache identity`, async t => {
+  const f = await memoryConsumer(t, version);
+  assert.deepEqual(f.bundle, f.originalBundle, 'no audio/hash/annotation repair or mutation');
+  assert.equal(f.preparations.length, 1, 'one normal SDK family preparation');
+  const wrappers = f.preparations[0];
+  for (let i = 0; i < wrappers.length; i++) {
+    assert.equal(wrappers[i].package, f.bundle.packages[i].package);
+    assert.equal(wrappers[i].packageHash, f.bundle.packages[i].packageHash);
+    assert.equal(wrappers[i].assets[0], wrappers[0].assets[0]);
+    assert.equal(wrappers[i].assets[0].bytes, f.song);
+    assert.equal(wrappers[i].musicalVariants, f.bundle.musicalVariants);
+  }
+  const cached = await collectionBatch(await exportConvertedPackages({ bundle: f.bundle, song: f.song }), f.family.source, { schemaVersion: 9 });
+  assert.equal(f.selection.collectionId, cached.collection.collectionId, 'same normal source+validated-package-hash collection identity');
+  assert.deepEqual(Array.from(f.family.collection.difficulties, row => row.packageId), f.bundle.packages.map(row => row.packageId));
+  await f.select();
+  assert.deepEqual(JSON.parse(JSON.stringify(f.graph.content.getMusicalVariants())), f.bundle.musicalVariants, 'actual SDK receiving boundary');
+  assert.equal(f.caches.length, 0, 'no cache/export/IDB path is a Start prerequisite');
+});
+
+test('Root final intake rejects legacy/missing bindings and normal SDK tampering without repair or publication', async t => {
+  const f = await memoryConsumer(t, 4), current = f.game.memorySongFamilies.get(f.selection.collectionId);
+  const defects = {
+    'legacy original': bundle => { bundle.audioManifest.source.serverDelivered = false; },
+    'legacy edits': bundle => { bundle.audioManifest.edits.leadSeconds = 0.15; },
+    'missing audio binding': bundle => { delete bundle.packages[1].package.song.audio; },
+    'wrong audio binding': bundle => { bundle.packages[1].package.song.audio.contentHash = `sha256:${'0'.repeat(64)}`; },
+    'wrong DTO identity': bundle => { bundle.packages[1].packageId = 'not-the-server-package'; },
+    'tampered package': bundle => { bundle.packages[1].package.song.name = 'tampered'; },
+    'wrong package hash': bundle => { bundle.packages[1].packageHash = `sha256:${'0'.repeat(64)}`; },
+    'stale sidecar binding': bundle => { bundle.musicalVariants.chartBindings[1].packageHash = `sha256:${'0'.repeat(64)}`; },
+    'malformed sidecar': bundle => { bundle.musicalVariants.extra = true; },
+    'extra sidecar binding': bundle => { bundle.musicalVariants.chartBindings.push({ ...bundle.musicalVariants.chartBindings[0], packageId: 'foreign-server-package' }); bundle.musicalVariants.chartBindings.sort((a, b) => a.packageId.localeCompare(b.packageId)); },
+    'duplicate package': bundle => { bundle.packages[1] = structuredClone(bundle.packages[0]); }
+  };
+  for (const [label, mutate] of Object.entries(defects)) {
+    const bundle = structuredClone(f.bundle); mutate(bundle); const before = structuredClone(bundle);
+    await assert.rejects(f.game.prepareConvertedSong(bundle, f.song, f.family.source, { deferRefresh: true }), undefined, label);
+    assert.deepEqual(bundle, before, `${label}: no repair/mutation`);
+    assert.equal(f.game.memorySongFamilies.size, 1, `${label}: no partial family publication`);
+    assert.equal(f.game.memorySongFamilies.get(f.selection.collectionId), current);
+  }
+  const damaged = f.song.slice(); damaged[damaged.length - 1] ^= 1;
+  await assert.rejects(f.game.prepareConvertedSong(f.bundle, damaged, f.family.source, { deferRefresh: true }));
+  for (const accessor of [false, true]) {
+    const bundle = structuredClone(f.bundle);
+    Object.defineProperty(bundle, 'musicalVariants', accessor
+      ? { enumerable: true, get() { assert.fail('sidecar accessor must not execute'); } }
+      : { enumerable: false, value: bundle.musicalVariants });
+    await assert.rejects(f.game.prepareConvertedSong(bundle, f.song, f.family.source, { deferRefresh: true }), /own data field/);
+  }
+  assert.equal(f.caches.length, 0);
+});
+
+test('Root final intake cancels an unresolved checkpoint before normal SDK capture without publishing', async t => {
+  const f = await memoryConsumer(t), entered = deferred(), controller = new AbortController(), reason = new Error('final intake cancelled');
+  const pending = f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: controller.signal, deferRefresh: true,
+    checkpoint: () => { entered.resolve(); return new Promise(() => {}); } });
+  await entered.promise; controller.abort(reason);
+  await assert.rejects(pending, error => error === reason);
+  assert.equal(f.preparations.length, 1, 'cancelled incoming family never reaches SDK capture');
+  assert.equal(f.game.memorySongFamilies.size, 1);
+  assert.equal(f.song.byteLength, 128, 'caller audio never detached');
+});
+
+test('Root final intake rejects a replaced graph after checkpoint before SDK validation or publication', async t => {
+  const f = await memoryConsumer(t), entered = deferred(), late = deferred();
+  const pending = f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { deferRefresh: true,
+    checkpoint: () => { entered.resolve(); return late.promise; } });
+  await entered.promise; f.game.connectedGeneration++; late.resolve();
+  await assert.rejects(pending, { name: 'AbortError' });
+  assert.equal(f.preparations.length, 1, 'stale graph never starts another SDK capture');
+  assert.equal(f.game.memorySongFamilies.size, 1);
+  assert.equal(f.releases.length, 0, 'existing family ownership unchanged');
+});
 
 test('Root memory refresh/select runs public native content/audio/provenance/configure without authoring handles', async t => {
   const f = await memoryConsumer(t);
@@ -1437,7 +1509,10 @@ test('Root preparation retains only the active memory family and one incoming fa
   const f = await memoryConsumer(t); await f.select();
   for (const suffix of ['second', 'third']) {
     const bundle = structuredClone(f.bundle);
-    for (const entry of bundle.packages) entry.packageId = entry.package.packageId += `-${suffix}`;
+    for (const entry of bundle.packages) {
+      entry.packageId = entry.package.packageId += `-${suffix}`;
+      entry.packageHash = (await validateAuthoredPackage(entry.package)).packageHash;
+    }
     await f.game.prepareConvertedSong(bundle, f.song, { sourceProvider: 'beatsaver', sourceId: suffix, songName: suffix }, { deferRefresh: true });
     assert.equal(f.game.memorySongFamilies.size, 2);
     assert.equal(f.game.memorySongFamilies.get(f.selection.collectionId), f.family);
@@ -1482,7 +1557,10 @@ test('Root releases evicted SDK families but not the playing or pending-selectio
   const active = f.family.contentHandle;
   const prepare = async suffix => {
     const bundle = structuredClone(f.bundle);
-    for (const entry of bundle.packages) entry.packageId = entry.package.packageId += `-${suffix}`;
+    for (const entry of bundle.packages) {
+      entry.packageId = entry.package.packageId += `-${suffix}`;
+      entry.packageHash = (await validateAuthoredPackage(entry.package)).packageHash;
+    }
     return f.game.prepareConvertedSong(bundle, f.song, { ...f.family.source, sourceId: suffix }, { deferRefresh: true });
   };
   const first = await prepare('incoming-one'), family = f.game.memorySongFamilies.get(first.collectionId), incoming = family.contentHandle;
@@ -1542,9 +1620,13 @@ test('Root adaptive memory siblings use actual public SDK without authoring/IDB'
   assert.equal(f.preparations.length, 1);
   assert.equal(f.preparations[0].length, 5);
   assert.deepEqual(f.preparations[0].map(wrapper => wrapper.package.packageId), f.family.entries.map(entry => entry.packageId));
-  assert.notEqual(f.family.song, f.song, 'worker owns its returned audio, not the caller input');
-  assert.deepEqual(f.family.song, f.song);
-  assert.ok(f.preparations[0].every(wrapper => wrapper.assets[0].bytes === f.family.song), 'all native siblings share the single returned audio object');
+  assert.equal(f.family.song, f.song, 'final audio is neither transferred out nor recopied through an authoring worker');
+  assert.ok(f.preparations[0].every(wrapper => wrapper.assets[0] === f.preparations[0][0].assets[0]), 'all wrappers share one immutable-final asset descriptor');
+  assert.ok(f.preparations[0].every(wrapper => wrapper.assets[0].bytes === f.song), 'all native siblings share the one final audio view');
+  for (let i = 0; i < f.bundle.packages.length; i++) {
+    assert.equal(f.preparations[0][i].package, f.bundle.packages[i].package, 'same untouched server package');
+    assert.equal(f.preparations[0][i].packageHash, f.bundle.packages[i].packageHash, 'no package hash repair/rebinding');
+  }
   await f.game.prepareAdaptiveSong(f.owner, 'xr');
   assert.equal(f.preparations.length, 1, 'repeat sibling holding must not prepare again');
   assert.ok(f.graph.content.getSnapshot().siblingCharts);

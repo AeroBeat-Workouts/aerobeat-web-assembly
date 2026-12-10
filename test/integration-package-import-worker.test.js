@@ -35,9 +35,15 @@ function fixture() {
 }
 
 const apiMap = toMenuPlaylist({ id: "worker-regression", songs: [{ provider: source.sourceProvider, mapId: source.sourceId, title: source.songName }] }).maps[0];
-function apiFor(bundle) {
-  return createApiClient({ fetch: async (input) => {
-    assert.equal(new URL(input).pathname, "/v1/maps/beatsaver/32ca9/package");
+function apiFor(bundle, song, onAudio = () => {}) {
+  return createApiClient({ fetch: async (input, options) => {
+    const path = new URL(input).pathname;
+    if (path.endsWith('/audio')) {
+      assert.equal(path, '/v1/maps/beatsaver/32ca9/audio');
+      onAudio(options);
+      return new Response(song);
+    }
+    assert.equal(path, '/v1/maps/beatsaver/32ca9/package');
     return new Response(JSON.stringify(bundle), { status: 200 });
   } });
 }
@@ -111,6 +117,23 @@ async function annotatedFixture(schemaVersion) {
       ? [{ variant: "mixed", initialState: { mode: "flow" }, transitions: [] }]
       : [{ variant: "lane-turns", initialState: { clockPosition: 12, headingDegrees: 0 }, transitions: [] }]
   };
+  return data;
+}
+
+// Producer-side FINAL v1 fixture only; old standalone worker-finalization fixtures stay legacy.
+async function finalFixture(version = null) {
+  const data = version === null ? fixture() : await annotatedFixture(version);
+  data.bundle.audioManifest.source.serverDelivered = true;
+  data.bundle.audioManifest.edits = { leadSeconds: 0, gainDb: 0 };
+  for (const entry of data.bundle.packages) {
+    entry.package.song.audio = { filePath: data.bundle.songFilename, contentHash: hash(data.song) };
+    const validation = await validateAuthoredPackage(entry.package);
+    assert.equal(validation.valid, true);
+    entry.packageHash = validation.packageHash;
+  }
+  for (const binding of data.bundle.musicalVariants?.chartBindings ?? []) {
+    binding.packageHash = data.bundle.packages.find(entry => entry.packageId === binding.packageId).packageHash;
+  }
   return data;
 }
 
@@ -191,9 +214,13 @@ for (const when of ["before", "during"]) test(`memory cancellation ${when} publi
   assert.deepEqual(song, audioBefore);
 });
 
-function selectedBridgeApi(bundle, recipe) {
+function selectedBridgeApi(bundle, recipe, song) {
   return createApiClient({ signedIn: () => true, getToken: async () => "source-test-token", fetch: async (input, options) => {
     const url = new URL(input);
+    if (url.pathname.endsWith('/audio')) {
+      assert.deepEqual(JSON.parse(url.searchParams.get('musicalVariants')), recipe.musicalVariants);
+      return new Response(song);
+    }
     if (url.pathname.endsWith("/package")) return new Response(JSON.stringify(bundle));
     if (url.pathname === "/v1/picks") assert.deepEqual(JSON.parse(options.body).recipe, recipe);
     else assert.deepEqual(JSON.parse(url.searchParams.get("musicalVariants")), recipe.musicalVariants);
@@ -203,7 +230,7 @@ function selectedBridgeApi(bundle, recipe) {
 
 for (const schemaVersion of [3, 4]) for (const deferRefresh of [false, true]) {
   test(`API/worker/official persistence/native content retains v${schemaVersion} annotations (${deferRefresh ? "prefetch" : "foreground"}) and replaces same-hash truth`, async t => {
-    const { bundle, song } = await annotatedFixture(schemaVersion);
+    const { bundle, song } = await finalFixture(schemaVersion);
     const store = createMemoryPersistenceAdapter();
     const authoring = createAeroWebContentAuthoringService({ persistence: store });
     const content = createAeroContentRuntime({ persistenceResolver: authoring });
@@ -217,9 +244,9 @@ for (const schemaVersion of [3, 4]) for (const deferRefresh of [false, true]) {
       if (stage === "ordinary") delete incoming.musicalVariants;
       if (stage === "B") incoming.musicalVariants.lateJudgementMs = 1100;
       const before = structuredClone(incoming), worker = fakeWorker(store);
-      const selection = await prepareApiSong(stage === "ordinary" ? apiFor(incoming) : selectedBridgeApi(incoming, recipe), apiMap, {
+      const selection = await prepareApiSong(stage === "ordinary" ? apiFor(incoming, song) : selectedBridgeApi(incoming, recipe, song), apiMap, {
         recipe: stage === "ordinary" ? null : recipe,
-        acquireBeatSaverAudio: async () => song,
+        acquireBeatSaverAudio: async () => assert.fail('final API must not acquire vendor audio'),
         importPackages: null,
         importConverted: (received, audio, source) => importConvertedSong(game, received, audio, source, { deferRefresh, workerFactory: () => worker })
       }, () => assert.fail("no generation fallback"));
@@ -250,11 +277,10 @@ for (const schemaVersion of [3, 4]) for (const deferRefresh of [false, true]) {
         for (const binding of expected.chartBindings) {
           const row = collection.packages.find(entry => entry.packageId === binding.packageId);
           const sibling = await authoring.loadPackage(row.packageKey);
-          assert.notEqual(binding.packageHash, `sha256:${sibling.handle.packageHash.value}`, "audio attachment changes each original authored hash");
-          binding.packageHash = `sha256:${sibling.handle.packageHash.value}`;
+          assert.equal(binding.packageHash, `sha256:${sibling.handle.packageHash.value}`, 'final authored hash stays unchanged');
         }
         assert.deepEqual(JSON.parse(JSON.stringify(content.getMusicalVariants())), expected, "getMusicalVariants is the real receiving boundary (runtime owns null-prototype frozen records)");
-        assert.deepEqual(metadata.musicalVariants, expected, "official re-export preserves rebound sidecar");
+        assert.deepEqual(metadata.musicalVariants, expected, "official re-export preserves unchanged final sidecar");
         assert.ok(Object.isFrozen(content.getMusicalVariants()));
         if (stage === "B") assert.notDeepEqual(content.getMusicalVariants(), firstAnnotations, "same-hash B replaces A rather than retaining cached annotations");
       }
@@ -280,18 +306,14 @@ for (const defect of ["malformed", "wrong binding"]) test(`actual worker rejects
   assert.equal(worker.terminateCount, 1);
 });
 
-test("prepareApiSong sends verified rendered assets to importConverted and preserves export versus persistence failures", async () => {
-  const { bundle, song } = fixture();
+test("prepareApiSong sends verified final assets to importConverted and preserves export versus persistence failures", async () => {
+  const { bundle, song } = await finalFixture();
   const selection = { collectionId: "collection:worker-test", packageId: "worker-test" };
   const notes = [];
   let imports = 0;
   let failure = null;
   const ports = {
-    acquireBeatSaverAudio: async (mapId, entry) => {
-      assert.equal(mapId, source.sourceId);
-      assert.equal(entry, bundle.audioManifest.source.entry);
-      return song;
-    },
+    acquireBeatSaverAudio: async () => assert.fail('final API must not acquire vendor audio'),
     importPackages: null,
     decode: async () => { throw new Error("unedited Vorbis must not decode"); },
     encodeVorbis: async () => { throw new Error("unedited Vorbis must not encode"); },
@@ -305,35 +327,37 @@ test("prepareApiSong sends verified rendered assets to importConverted and prese
     }
   };
   const say = (note) => notes.push(note);
-  assert.deepEqual(await prepareApiSong(apiFor(bundle), apiMap, ports, say), selection);
+  assert.deepEqual(await prepareApiSong(apiFor(bundle, song), apiMap, ports, say), selection);
   assert.equal(imports, 1);
   assert.deepEqual(notes, []);
 
   failure = Object.assign(new Error("invalid converted chart"), { stage: "export" });
-  await assert.rejects(prepareApiSong(apiFor(bundle), apiMap, ports, say), error => error === failure);
+  await assert.rejects(prepareApiSong(apiFor(bundle, song), apiMap, ports, say), error => error === failure);
   assert.deepEqual(notes, [], 'invalid server charts cannot offer on-device generation');
   const persistenceError = new Error("persistence unavailable");
   failure = persistenceError;
-  await assert.rejects(prepareApiSong(apiFor(bundle), apiMap, ports, say), (error) => error === persistenceError);
+  await assert.rejects(prepareApiSong(apiFor(bundle, song), apiMap, ports, say), (error) => error === persistenceError);
   assert.equal(notes.length, 0, "persistence failures must not offer local generation");
   assert.equal(imports, 3);
 
   const mismatch = song.slice();
   mismatch[mismatch.length - 1] ^= 1;
-  await assert.rejects(prepareApiSong(apiFor(bundle), apiMap, { ...ports, acquireBeatSaverAudio: async () => mismatch }, say), /does not match/);
+  await assert.rejects(prepareApiSong(apiFor(bundle, mismatch), apiMap, ports, say), /does not match/);
   assert.equal(imports, 3, "audio mismatch must be refused before importConverted");
   assert.deepEqual(notes, []);
 });
 
 test("background preparation yields between acquisition/render/import and preserves the real selection", async () => {
-  const { bundle, song } = fixture();
+  const { bundle, song } = await finalFixture();
   const events = [], store = capturingStore(events);
   const controller = new AbortController();
-  const selection = await prepareApiSong(apiFor(bundle), apiMap, {
+  const selection = await prepareApiSong(apiFor(bundle, song, options => {
+    assert.equal(options.signal, controller.signal); events.push('acquire');
+  }), apiMap, {
     importPackages: null,
     signal: controller.signal,
     checkpoint: async () => { controller.signal.throwIfAborted(); events.push("yield"); await new Promise((resolve) => setImmediate(resolve)); },
-    acquireBeatSaverAudio: async (id, entry, signal) => { assert.equal(signal, controller.signal); events.push("acquire"); return song; },
+    acquireBeatSaverAudio: async () => assert.fail('final API must not acquire vendor audio'),
     importConverted: async (received, audio, source) => { events.push("import"); return materializeConvertedSong(received, audio, source, store); }
   }, () => assert.fail("must not fall back"), "daily");
   const expected = await persistPackages(capturingStore(), await exportConvertedPackages({ bundle, song }), { ...source, songName: bundle.packages[0].package.songName });
@@ -343,11 +367,12 @@ test("background preparation yields between acquisition/render/import and preser
 });
 
 test("cancel during signed upload URL lookup prevents subsequent audio acquisition", async () => {
+  const { bundle } = await finalFixture();
   const controller = new AbortController(), calls = [];
   const api = createApiClient({ fetch: async (input, options) => {
     const path = new URL(input).pathname; calls.push(path);
     assert.equal(options.signal, controller.signal);
-    if (path.endsWith("/package")) return new Response(JSON.stringify({ audioManifest: { source: { serverDelivered: true } } }));
+    if (path.endsWith("/package")) return new Response(JSON.stringify(bundle));
     controller.abort();
     return new Response(JSON.stringify({ url: "https://audio.example/abandoned" }));
   } });
@@ -382,12 +407,12 @@ test("cancelled package worker terminates without refreshing or selecting a libr
 });
 
 test("default buildSongPackages and prepareApiSong succeed without Worker or importConverted", async () => {
-  const { bundle, song } = fixture();
+  const { bundle, song } = await finalFixture();
   const expectedPackages = await exportConvertedPackages({ bundle, song });
   const selection = { collectionId: "collection:direct-test", packageId: "direct-test" };
   let imports = 0;
   const ports = {
-    acquireBeatSaverAudio: async () => song,
+    acquireBeatSaverAudio: async () => assert.fail('final API must not acquire vendor audio'),
     async importPackages(packages, receivedSource) {
       imports += 1;
       assert.deepEqual(packages, expectedPackages);
@@ -397,11 +422,11 @@ test("default buildSongPackages and prepareApiSong succeed without Worker or imp
     }
   };
   assert.equal(typeof globalThis.Worker, "undefined", "Node run has no browser Worker fallback");
-  const built = await buildSongPackages(apiFor(bundle), apiMap, ports);
+  const built = await buildSongPackages(apiFor(bundle, song), apiMap, ports);
   assert.equal(built.ok, true);
   assert.deepEqual(built.packages, expectedPackages);
   assert.equal(imports, 0, "buildSongPackages returns packages without importing");
-  assert.deepEqual(await prepareApiSong(apiFor(bundle), apiMap, ports, () => assert.fail("no fallback expected")), selection);
+  assert.deepEqual(await prepareApiSong(apiFor(bundle, song), apiMap, ports, () => assert.fail("no fallback expected")), selection);
   assert.equal(imports, 1);
 });
 

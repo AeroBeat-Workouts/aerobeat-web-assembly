@@ -1,8 +1,28 @@
-# Preview acquisition reused by Workout
+# Server-final API song preparation (supersedes Preview ZIP warming)
 
-Status: source ready for Parent integration/QA, December 9 22:55 ET. Normal build and physical comparison remain Parent-owned. Owner: Lead runner/source lane. Parent: session4672642e-3b18-4eaa-b364-1df9269fb221. Bead: aerobeat-web-assembly-fz8cg.20 (leave open for Parent build/device acceptance).
+Status: server-final consumer candidate implemented, December10 01:51 ET, child Bead aerobeat-web-assembly-fz8cg.22. Source checks use the currently staged a0 SDK; final six-file291/291 and syntax/diff checks PASS. Coherent commit/push is the only remaining owned action. Backend final format/live proof, coherent pin/build and actual both-Quest comparison remain Parent-owned. The discarded JSON reply optimization is NOT part of this candidate. Owner: Lead runner/source lane. Parent: session4672642e-3b18-4eaa-b364-1df9269fb221. Bead: aerobeat-web-assembly-fz8cg.20 (leave open for Parent build/device acceptance).
 
-## Decision and next check
+## Current approved retarget and diagnosis — December10 01:32 ET
+
+**fz8cg.22 is now the server-final consumer slice under Parent's daily-Quest P0 plan.** C4 approved backend2 e5a42381 final immutable OGG with baked150ms lead, final SHA/package hashes/audio bindings, source.serverDelivered=true and zero edits in the existing v1 manifest. Parent observed the old public b769 ordinary response still had source.serverDelivered=false, lead0.15, original SHA and no song.audio in any of five packages. Backend format/live example is pending; source fixtures cannot prove readiness.
+
+**Before-code diagnosis:** current renderSongAssets correctly follows that legacy declaration into original BeatSaver ZIP acquisition and injected WebAudio/Vorbis conversion. Root then asks the authoring worker to rewrite audio/hash/selected bindings before normal SDK family preparation. Optimizing that reply addresses the old producer contract, not the newly approved immutable final contract. The held uncommitted JSON reply patch was discarded from its three owned files; no product commit or post-edit QA was made for it. The earlier JSON diagnosis below is historical, NOT the approved implementation.
+
+**Smallest corrective action:** require final server-delivered, zero-edit metadata; fetch normal /audio and call normal renderGeneratedSong with no decoder/encoder injection so its final SHA/OGG passthrough validation remains. Wrap the SAME unchanged package/hash and final audio binding, sharing one asset and selected sidecar across the entire family. Existing Content.preparePackageFamily does all normal package/hash/asset/sidecar validation once and owns the opaque handle. Compute the same normal source+validated-package-hashes collection identity; retain existing selection/cancel/release and AFTER-playing cache worker. No audio repair/rebinding, new API/trust flag, codec fallback or predecode. Remove only obsolete ZIP Preview calls/machinery and unreferenced codec helper.
+
+**Required checks / uncertainty:** source-only final-v1 fixtures, actual public Content runtime and Root methods, relevant API/package/memory/next-song/recipe/cancel/sidecar tests, visible rejection of legacy metadata/bindings and tampered bytes/hashes. Parent alone stages coherent SDK pins/build and repeats both actual Quest boundaries AFTER backend is live. No installed or sub50ms claim follows from Node. One ordinary child d9c2d405 updates four API/Preview/recipe/host regression files and a tiny fixture helper while Lead owns product sources and Root memory tests. No extra auditor or QA framework.
+
+**Observed parity check before correction, 01:47:** direct staged-a0 SDK regression accepts a valid sorted sidecar containing one extra foreign package binding (targeted3/4 pass, missing expected rejection for that case). The old authoring worker explicitly required exactly one binding per bundle package. Preserve that EXISTING whole-family cardinality check in Root immediately before SDK preparation, using property descriptors/Array.isArray and array length only. Full normal sidecar/schema/package/hash validation still happens in the SDK; no second chart walk, rebinding or new gate.
+
+## Source-candidate result — December10 01:56 ET
+
+- Product: normal API intake requires serverDelivered=true and exact zero edits, uses the existing /audio route and normal renderGeneratedSong SHA/OGG passthrough with no codec ports. Root directly prepares unchanged server packages/hashes, one shared final audio asset and one shared sidecar through existing Content.preparePackageFamily. Collection identity/grades and opaque-handle selection/release stay normal; deferred cache still starts only on genuine playing. The unreferenced Vorbis helper and obsolete Preview ZIP machinery were removed, without adding a gate/UI/compatibility fallback. Package-import client/worker product sources remain unchanged.
+- Final genuine source boundary: `node --test test/integration-api-content.test.js test/integration-package-import-worker.test.js test/integration-next-song.test.js test/integration-next-song-recipe.test.js test/integration-preview-acquisition.test.js test/integration-round5-host.test.js` PASS **291/291**, zero failed/cancelled/skipped,59.342709s, bash-405 exit0. Syntax checks for all three changed JS sources and git diff --check also PASS. Actual public SDK/official persistence/native content run in these tests; actual Root/host methods are exercised in Node without DOM bootstrap, not in a browser. All bytes are explicitly synthetic128B Ogg SOURCE fixtures, not playable/live proof.
+- Regressions include final normal cache identity, unchanged all-five package/hash/order metadata, v3/v4 sidecar aliases/native load, tampered package/audio/hash/annotation rejection, exact whole-family bindings, pre/post-SDK cancellation and stale graph cleanup, opaque handle reuse/release, genuine-playing-only cache, selected recipe/job/auth/error behavior, final /audio transport/cancel/progress and no Preview/vendor/codec work. Initial runs exposed obsolete HTTP fixtures and unsorted selected fixtures; those were corrected, not accepted as legacy fallback. The new stale-checkpoint test initially toggled a warm-token fixture instead of the graph generation; its fixture was corrected. No failing row remains in the final command.
+- Scope: no Root preparation/staging, pin/expected-manifest changes, backend/browser/device work, primary README or foreign013/:memory:/dist edits. Child d9c2d405 finished and its jobs are settled. No installed/golden/performance or backend-readiness claim.
+- **Next Parent step:** confirm backend2 e5a42381's actual final-v1 response/live immutable OGG, then normally integrate SDK1114b584/tree68ec201b and this source commit, run coherent coupled/static/build checks and both real Quest boundaries. Normal client validation must continue to reject the old live legacy response; do not activate this source-only candidate merely because these tests pass.
+
+## Original Preview decision and next check (historical)
 
 C4 approved Preview acquisition and independent request overlap at22:03/22:16. Actual r5 serial picks/package/metadata/ZIP took1.681/1.594/0.592/3.829s; ZIP arrived+7.773s. Start the first known Preview song's normal public BeatSaver acquisition early, retain only that owned raw source, and reuse it on Workout. Do not generate/select/import charts or freeze a recipe from Preview. The frozen Workout still performs normal entitled selected-v1 picks/job/metadata/package validation. After picks DONE establishes final identity, request package and metadata together, validating metadata before materializing/importing the response.
 
@@ -12,7 +32,7 @@ Next passing check: deferred normal vendor/API tests prove in-flight acquisition
 
 - Owned: src/integration/api-content.js, src/integration/app.js, focused API/host/next-song tests, this short plan.
 - Ordinary child91d97501 implements only selected metadata/package overlap and its API tests; Lead implements Preview raw acquisition ownership and host wiring.
-- Worker2e owns src/index.js and package-import-client/worker; do not edit them. Use existing vendor and prepareConvertedSong ports unchanged.
+- Current fz8cg.22 scope: Root src/index.js prepareConvertedSong, API final-audio intake and obsolete app Preview acquisition calls, focused integration regressions, this plan and unreferenced encoder-helper removal. Worker2e separately owns the Content SDK correction. No pin/supplier staging, primary README, cloud/device work or new public API. The earlier reply-only client/worker diffs were discarded; those product files are unchanged.
 - No devices, actors, cloud, build, pins/supplier preparation, frozenr5 or temporary native script edits. Parent's244 fixture/session remains untouched.
 - No new UI, warming gate, button lock, selected identity shortcut, guest paid bypass or receipt layer.
 
@@ -25,6 +45,36 @@ Next passing check: deferred normal vendor/API tests prove in-flight acquisition
 5. [complete] Analyze Quest2 r6 with its exact paired clock mark; identify the new daily's actual codec costs and first-play memory state without changing product/QA/actors.
 6. [complete] Analyze unmodified Quest2 r7 actual loading stall and equal phase/source metrics; preserve Parent's both-headsets-before-producer-fix sequence.
 7. [complete] Analyze the last actual Quest3 r7 capture; separate collector timeout/CPU trace coverage from real product timings and native gaps, without rerunning anything.
+8. [discarded] Original fz8cg.22 JSON-reply optimization: Parent held it after the actual producer diagnosis; all three partial product/test diffs were reverted before the approved retarget.
+9. [complete source-only] Retargeted fz8cg.22: immutable server-final audio/packages enter normal Content preparation once; no ZIP/decoder/encoder or authoring-worker preparation on Start. Preserve full validation, exact whole-family sidecar cardinality, opaque-handle lifecycle and after-playing cache. Final six-file focused suite291/291; coherent source commit/push next. Backend/live/coherent-build/Quest acceptance remains Parent-owned.
+
+## Worker-reply diagnosis before editing — December10 01:15 ET
+
+**Observed failure:** actual Q2r7 main i.onmessage155.283ms/self-sampled118.366ms, despite client lines26–28 only reading data and resolving. Parent's exact symbolication separates this from the593.659ms normal SDK snapshot clone corrected by2e. Q3 reply57.987ms also exceeds50ms.
+
+**Expected behavior and execution path:** prepareConvertedSong clones original bundle/audio into the normal import worker; prepareConvertedSongInMemory validates all packages, hashes rendered audio, validates/rebinds selected annotations and returns the whole family. The worker currently posts that large object graph with one transferred audio buffer. Accessing reply data then reconstructs package/chart objects on the host before the promise resolves. Native intake and deferred persistence follow; neither may change.
+
+**Leading cause:** bulk structured-clone object materialization is attributed to the tiny reply handler, rather than an explicit hashing loop there. Evidence: worker reply includes every authored package/chart object; audio is already shared/transferred once. The factory already JSON-roundtrips each package and selected sidecar, so the normal metadata is JSON data, not an unsupported custom graph. A JSON metadata string plus the same one transferred Uint8Array is supported by this actual shape. GC can contribute; the exact dispatch/deserialization/GC split is unknown. The later SDK clone is a separate confirmed cause, not this patch's target. Duplicate audio copying is less likely because the current transfer list already contains one shared buffer; the capture probe is not in the reply's stack.
+
+**Previous approaches:** moving validation/hash/clone to the worker removed those explicit host walks but left a large structured object reply. R7 normal SDK reuse separately moved family work before native decode. Neither flattened this reply. No JSON reply patch has yet been attempted.
+
+**Unknowns and minimal reproduction:** actual Quest JSON.parse/allocation duration remains unknown and atomic; Parent's coherent R8 and actual both-headset runs resolve it. Existing integration-package-import-worker tests run this exact production handler in a real Node worker, including transfer and native runtime intake, without IDB/export on preparation. They establish representation correctness, NOT sub50ms performance.
+
+**Verification before fix:** preserve complete normal output against the standalone validated factory, one shared song/view across all wrappers, collection/package hashes/order, one sidecar object rebound across v3/v4 wrappers, native content loads, caller immutability, aborted/stale/error cleanup and no publication before checkpoint. Inspect the actual wire to reject graph/binary-in-JSON or repeated sidecars. Do not accept the old fake object response as compatibility behavior.
+
+**Recommended smallest fix:** keep the existing prepare-memory operation; serialize only already-validated metadata with the sidecar once, transfer song separately once, parse and relink locally before resolving the same family shape. Keep every validation/binding call and deferred persistence path unchanged. Catch parse errors, ignore stale replies and detach handlers on cleanup. No generic codec/protocol/version/public API, bypass marker or new framework.
+
+```text
+Problem: large family reply materialization stalls main thread.
+Observed symptom: real Q2 main reply155.283ms; callback itself only reads/resolves.
+Root cause: leading supported diagnosis is structured object graph delivery/materialization; GC split unknown.
+Evidence: actual trace + tiny callback + full JSON-shaped family reply with existing single audio transfer.
+Failed approaches: earlier off-thread validation and SDK reuse did not flatten the reply.
+Corrective action: JSON metadata + one audio transfer; reconstruct exact normal aliases atomically.
+Verification test: existing focused suite with actual worker wire/roundtrip/sidecar/abort/error assertions.
+Related files/components: package-import-client.js, package-import-worker.js, focused worker test.
+Remaining uncertainty: atomic JSON.parse and target-device allocation/GC cost; Parent R8 physical check required.
+```
 
 ## Documentation and validation boundary
 

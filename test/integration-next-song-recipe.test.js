@@ -26,7 +26,6 @@ function appHook(name) {
 // authored-transition-runtime.test.js, not replaced by a permissive game stub.
 function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, locked = false, knees = false} = {}) {
   const requests = [], notices = [], routes = [], diagnostics = [];
-  const acquisition = {started:[], cleared:0};
   const map = {id:'unit-selected', provider:'beatsaver', mapId:'unit-selected'};
   const playlist = {id:'unit-playlist', maps:[map]};
   const state = {mode:'menu', run:null, athleteTier:tier};
@@ -46,7 +45,7 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
     menu:{xr:{active:xr}, app:{}, context:{camera:{}}, rig:{}, hidden:false},
     createNextSongPreparation, createSongPreparation, preparationFailureDetails, createRunRecipe, selectedApiRecipe,
     console:{error:(...args)=>diagnostics.push(args)},
-    apiContent:{prefetchAudio:map=>acquisition.started.push(map), clearPreviewAudio:()=>{acquisition.cleared++;}, isApiSong:()=>true, playlistStarted(){}, prepare:(song,via,options)=>prepareApiSong(api,song,{
+    apiContent:{isApiSong:()=>true, playlistStarted(){}, prepare:(song,via,options)=>prepareApiSong(api,song,{
       ...options, importPackages:async()=>assert.fail('denied content cannot import'),
       acquireBeatSaverAudio:async()=>assert.fail('denied content cannot acquire audio')},()=>assert.fail('selected cannot fall back'),via)},
     getGameSetupSnapshot:()=>setup, setGameSetupSnapshot:next=>Object.assign(setup,next), gameplayMode:()=>'flow',
@@ -63,18 +62,15 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
   const binding = appSource.slice(appSource.indexOf('const nextSong = createNextSongPreparation('), appSource.indexOf('/** GET /v1/inbox'));
   vm.runInContext(['previewChoices','paidWorkoutAccess','requirePaidWorkout','previewModifiers','admitWorkout','selectPreviewKnees','primaryView','showRound5','startRun','playSong'].map(appHook).join('\n')+'\n'+binding,context);
   vm.runInContext('showRound5("preview")',context);
-  return {state,vertical,setup,requests,notices,routes,diagnostics,acquisition,choices:()=>context.previewChoices(),chooseKnees:value=>context.selectPreviewKnees(value),get view(){return view;},play:()=>actions.play(),back:()=>actions.back()};
+  return {state,vertical,setup,requests,notices,routes,diagnostics,choices:()=>context.previewChoices(),chooseKnees:value=>context.selectPreviewKnees(value),get view(){return view;},play:()=>actions.play(),back:()=>actions.back()};
 }
 
-test('actual Preview starts only first-song acquisition without freezing/locking; Back clears it', () => {
+test('actual Preview and Back perform no acquisition without freezing/locking Workout', () => {
   const h = previewHost({mode:'flow'});
-  assert.deepEqual(h.acquisition.started, [h.vertical.playlist.maps[0]]);
   assert.equal(h.requests.length, 0, 'Preview does not submit selected picks');
   assert.equal(h.state.run, null, 'only Workout creates a frozen run');
   assert.equal(h.view.playDisabled, false); assert.equal(h.view.playLocked, false);
-  assert.equal(h.acquisition.cleared, 0);
   h.back();
-  assert.equal(h.acquisition.cleared, 1);
   assert.equal(h.vertical.route, 'home', JSON.stringify(h.notices)); assert.equal(h.state.run, null);
   assert.equal(h.requests.length, 0);
   assert.deepEqual(h.notices, []);

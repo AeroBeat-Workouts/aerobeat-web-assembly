@@ -7,11 +7,11 @@
 //             page waits for a token given through __integration.setApiToken). The three
 //             recommendations stay the curated BeatSaver catalog. With no daily (404) or no API
 //             (unreachable, CORS), the whole menu falls back to the BeatSaver catalog.
-//   Songs     A song from an API playlist downloads its converted bundle (GET .../package), gets
-//             its audio (BeatSaver archive through the game's vendor layer, or GET .../audio when
-//             the service delivers it), and becomes AEROPKG1 packages (renderGeneratedSong +
-//             exportConvertedPackages), imported into the game's library (library-import.js:
-//             the game's `importAuthoredPackages` when it has one, else an interim adapter). When
+//   Songs     A song from an API playlist downloads its immutable final bundle (GET .../package)
+//             and server-final OGG (GET .../audio). Normal renderGeneratedSong verifies final SHA
+//             and no-edit Vorbis passthrough, without a decoder/encoder. Root prepares unchanged
+//             wrappers through normal Content validation; export/cache waits for actual playing.
+//             Legacy original-audio/edited manifests fail visibly, without a ZIP fallback. When
 //             a default BeatSaver package is missing (404), request server preparation and poll
 //             its real job before retrying the package. All other errors remain errors; chart
 //             conversion never falls back to the device. Explicit selected-v1 recipes preserve
@@ -31,9 +31,7 @@
 // module holds none, and never logs or persists one.
 import { exportConvertedPackages, renderGeneratedSong } from "@aerobeat/web-content-authoring";
 import { menuCatalog, resolveCatalogEntry } from "./catalog.js";
-import { libraryImporter } from "./library-import.js";
-import { importConvertedSong } from "./package-import-client.js";
-import { backgroundSongTask, songPreparationWait } from "./next-song.js";
+import { songPreparationWait } from "./next-song.js";
 import { playlistRemoval } from "./dmca-ui.js";
 
 /** @typedef {import('./next-song.js').SongProgress} SongProgress */
@@ -232,12 +230,10 @@ export function waitForToken(tokenReady, ms) {
  * @typedef {{sourceProvider: string, sourceId: string, songName: string}} ExportedSource
  * Library import (see library-import.js for the game method this stands in for).
  * @typedef {(packages: ExportedPackage[], source: ExportedSource) => Promise<{collectionId: string, packageId: string}>} ImportPackages
- * @typedef {(bytes: Uint8Array) => Promise<{sampleRate: number, channels: Float32Array[]}>} Decode
- * @typedef {(pcm: {sampleRate: number, channels: Float32Array[]}, o: {quality: number}) => Promise<Uint8Array>} EncodeVorbis
  * POST /v1/picks for a signed-in athlete (free for playlist songs).
  * @typedef {(song: {provider: string, mapId: string}, via: "daily" | "playlist", signal?: AbortSignal) => Promise<unknown>} Pick
  * @typedef {(bundle: Parameters<typeof exportConvertedPackages>[0]["bundle"], song: Uint8Array, source: ExportedSource) => Promise<{collectionId: string, packageId: string}>} ImportConverted
- * @typedef {{acquireBeatSaverAudio: (mapId: string, entry: string | null, signal?: AbortSignal, onProgress?: (progress: SongProgress) => void) => Promise<Uint8Array>, importPackages: ImportPackages | null, importConverted?: ImportConverted, decode?: Decode, encodeVorbis?: EncodeVorbis, pick?: Pick, recipe?: SelectedRecipe | null, signal?: AbortSignal, checkpoint?: () => Promise<void>, onProgress?: (progress: SongProgress) => void}} SongPorts
+ * @typedef {{importPackages: ImportPackages | null, importConverted?: ImportConverted, pick?: Pick, recipe?: SelectedRecipe | null, signal?: AbortSignal, checkpoint?: () => Promise<void>, onProgress?: (progress: SongProgress) => void}} SongPorts
  */
 
 /** @typedef {{musicalVariants: {profile: "selected-v1", mode: "flow" | "boxing" | "mixed", lane: "off" | "90" | "360", knees?: boolean}}} SelectedRecipe */
@@ -378,33 +374,31 @@ async function renderSongAssets(api, song, ports) {
   if (pkg.status !== 200 || !pkg.body) return { ok: false, status: pkg.status, reason: serviceReason(pkg), packageMissing: pkg.status === 404 };
   const bundle = /** @type {Parameters<typeof exportConvertedPackages>[0]["bundle"]} */ (/** @type {unknown} */ (pkg.body));
   if (selector !== null && (!Array.isArray(bundle.packages) || !bundle.packages.length)) return { ok: false, status: 422, reason: "selected workout package family unavailable" };
-  const source = obj(obj(bundle.audioManifest).source);
+  const manifest = obj(bundle.audioManifest), source = obj(manifest.source), edits = obj(manifest.edits);
+  if (source.serverDelivered !== true || edits.leadSeconds !== 0 || edits.gainDb !== 0) {
+    return { ok: false, status: 422, reason: "server_final_audio_required" };
+  }
   await songCheckpoint(ports);
   /** @type {Uint8Array} */
   let audio;
-  if (source.serverDelivered === true) {
-    // Do not follow API → S3 redirects: browsers send a tainted Origin on that hop.
-    // The API authorizes the owner/share, then S3 gets a fresh request without our bearer token.
-    let audioPath = selectedPath(`${base}/audio`, selector);
-    if (song.provider === "upload") {
-      const signed = await api.getJson(selectedPath(`${base}/audio?as=url`, selector), { signal: ports.signal });
-      if (signed.status !== 200 || typeof signed.body?.url !== "string") return { ok: false, status: signed.status, reason: "audio_unavailable" };
-      audioPath = signed.body.url;
-    }
-    await songCheckpoint(ports);
-    songProgress(ports, { phase: "download" });
-    const delivered = await api.getBytes(audioPath, { auth: song.provider !== "upload", signal: ports.signal, onProgress: (progress) => songProgress(ports, progress) });
-    if (!delivered.bytes) return { ok: false, status: delivered.status, reason: "audio_unavailable" };
-    audio = delivered.bytes;
-  } else if (song.provider === "beatsaver") {
-    songProgress(ports, { phase: "download" });
-    audio = await songPreparationWait(ports.acquireBeatSaverAudio(song.mapId, typeof source.entry === "string" ? source.entry : null, ports.signal, (progress) => songProgress(ports, progress)), ports.signal);
-  } else return { ok: false, status: 422, reason: "audio_unavailable" };
+  // Do not follow API → S3 redirects: browsers send a tainted Origin on that hop.
+  // The API authorizes the owner/share, then S3 gets a fresh request without our bearer token.
+  let audioPath = selectedPath(`${base}/audio`, selector);
+  if (song.provider === "upload") {
+    const signed = await api.getJson(selectedPath(`${base}/audio?as=url`, selector), { signal: ports.signal });
+    if (signed.status !== 200 || typeof signed.body?.url !== "string") return { ok: false, status: signed.status, reason: "audio_unavailable" };
+    audioPath = signed.body.url;
+  }
+  await songCheckpoint(ports);
+  songProgress(ports, { phase: "download" });
+  const delivered = await api.getBytes(audioPath, { auth: song.provider !== "upload", signal: ports.signal, onProgress: (progress) => songProgress(ports, progress) });
+  if (!delivered.bytes) return { ok: false, status: delivered.status, reason: "audio_unavailable" };
+  audio = delivered.bytes;
   await songCheckpoint(ports);
   songProgress(ports, { phase: "convert" });
-  const { song: rendered } = await songPreparationWait(renderGeneratedSong({ bundle, audio,
-    decode: ports.decode && (async (bytes) => { await songCheckpoint(ports); return ports.decode(bytes); }),
-    encodeVorbis: ports.encodeVorbis && (async (pcm, options) => { await songCheckpoint(ports); return ports.encodeVorbis(pcm, options); }) }), ports.signal);
+  // The normal authoring validator verifies final SHA and no-edit OGG passthrough.
+  // No original-source acquisition, decode or encoder fallback is supplied.
+  const { song: rendered } = await songPreparationWait(renderGeneratedSong({ bundle, audio }), ports.signal);
   await songCheckpoint(ports);
   const first = obj(bundle.packages?.[0]?.package);
   return { ok: true, bundle, song: rendered, songName: String(first.songName ?? obj(first.song).songName ?? "") };
@@ -557,51 +551,12 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
   const params = new URLSearchParams(search);
   const reviewId = params.get("playlist");
 
-  /** @typedef {{manifest: {audioPath: string}, listEntryPaths: () => string[], readEntry: (path: string) => Uint8Array | Promise<Uint8Array>}} AudioSource */
-  /** @typedef {{mapId: string, controller: AbortController, promise: Promise<AudioSource>, onProgress?: (progress: SongProgress) => void}} PreviewAudio */
-  /** @type {PreviewAudio | null} */
-  let previewAudio = null;
-  const clearPreviewAudio = () => {
-    const current = previewAudio; previewAudio = null;
-    current?.controller.abort();
-  };
-  /** Normal public vendor acquisition, independent of any selected workout recipe.
-   * @param {string} mapId @param {AbortSignal} [signal] @param {(progress: SongProgress) => void} [onProgress]
-   * @returns {Promise<AudioSource>} */
-  const acquireAudioSource = async (mapId, signal, onProgress) => {
-    const vendor = game.graph?.vendor; if (!vendor) throw new Error("game is not connected");
-    const map = await songPreparationWait(vendor.getMapById(mapId, { signal }), signal);
-    if (signal) await backgroundSongTask(signal);
-    const acquired = await songPreparationWait(vendor.acquireVersion(map, undefined, { signal, onProgress }), signal);
-    signal?.throwIfAborted();
-    return acquired.source;
-  };
-  /** @param {AudioSource} source @param {string | null} entry */
-  const readAudio = (source, entry) => {
-    const wanted = (entry ?? source.manifest.audioPath).toLowerCase();
-    const path = source.listEntryPaths().find(p => p.toLowerCase() === wanted || p.toLowerCase().endsWith(`/${wanted}`)) ?? source.manifest.audioPath;
-    return source.readEntry(path);
-  };
   /** @type {SongPorts} */
   const ports = {
-    // Read only the entry selected by the normal generated package, even when its
-    // independent archive was acquired earlier while viewing Preview.
-    async acquireBeatSaverAudio(mapId, entry, signal, onProgress) {
-      return readAudio(await acquireAudioSource(mapId, signal, onProgress), entry);
-    },
-    importPackages: libraryImporter(game),
-    // Native Root can retain genuine validated wrappers in memory. Older hosts keep
-    // their existing authored-package/worker import boundary unchanged.
-    ...(typeof game.prepareConvertedSong === "function"
-      ? { importConverted: (bundle, song, source) => game.prepareConvertedSong(bundle, song, source) }
-      : typeof game.importAuthoredPackages === "function" ? {} : { importConverted: (bundle, song, source) => importConvertedSong(game, bundle, song, source) }),
-    ...(pick ? { pick } : {}),
-    decode: decodeAudio,
-    // ffmpeg.wasm (~31 MB) loads only when a song's charts need edited audio.
-    async encodeVorbis(pcm, options) { encoder ??= import("./vorbis-encoder.js").then((m) => m.loadVorbisEncoder()); return (await encoder)(pcm, options); }
+    importPackages: null,
+    importConverted: (bundle, song, source) => game.prepareConvertedSong(bundle, song, source),
+    ...(pick ? { pick } : {})
   };
-  /** @type {Promise<EncodeVorbis> | null} */
-  let encoder = null;
 
   return {
     get signedIn() { return api.signedIn; },
@@ -615,75 +570,22 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
     isApiSong: (map) => typeof /** @type {Partial<ApiMap>} */ (map).provider === "string",
     // Parent's request-slot key; persisted/imported identity still comes from service packages.
     preparationKey: apiSongPreparationKey,
-    clearPreviewAudio,
-    /** Acquire only the first known public archive: no picks, charts, imports,
-     * native selection, entitlement decision or frozen recipe from Preview.
-     * @param {CatalogMap | undefined} map */
-    prefetchAudio(map) {
-      const song = /** @type {Partial<ApiMap>} */ (map ?? {});
-      const mapId = song.mapId ?? map?.id;
-      if (!mapId || map?.library || (song.provider ?? "beatsaver") !== "beatsaver") { clearPreviewAudio(); return; }
-      if (previewAudio?.mapId === mapId) return;
-      clearPreviewAudio();
-      const controller = new AbortController();
-      /** @type {PreviewAudio} */
-      const current = { mapId, controller, promise: acquireAudioSource(mapId, controller.signal, progress => current.onProgress?.(progress)) };
-      previewAudio = current;
-      // Browsing must never show a warming error or create an unhandled rejection.
-      // An ordinary failure permits the existing foreground acquisition to retry.
-      void current.promise.catch(() => { if (previewAudio === current) previewAudio = null; });
-    },
+
     /** @param {ApiMap} map @param {"daily" | "playlist"} [via]
      * @param {{signal?: AbortSignal, checkpoint?: () => Promise<void>, recipe?: SelectedRecipe | null, background?: boolean, onProgress?: (progress: SongProgress) => void}} [background]
      * Foreground now has a signal too; background:false distinguishes it from prefetch. */
     prepare: async (map, via, background) => {
-      if (map.provider !== "beatsaver" || previewAudio?.mapId !== map.mapId) clearPreviewAudio();
-      const audio = previewAudio; previewAudio = null;
       const signal = background?.signal;
-      const abort = () => audio?.controller.abort(signal?.reason);
-      signal?.addEventListener("abort", abort, { once: true });
-      if (signal?.aborted) abort();
-      try {
-      const recipe = background?.recipe ?? null;
       const prefetch = Boolean(signal) && background?.background !== false;
       /** @type {SongPorts} */
-      const selectedPorts = { ...ports, recipe, signal, checkpoint: background?.checkpoint, onProgress: background?.onProgress,
-        ...(audio ? { acquireBeatSaverAudio: async (mapId, entry, operationSignal, onProgress) => {
-          if (mapId !== audio.mapId) return ports.acquireBeatSaverAudio(mapId, entry, operationSignal, onProgress);
-          audio.onProgress = onProgress;
-          let source;
-          try { source = await songPreparationWait(audio.promise, operationSignal); }
-          catch (error) {
-            operationSignal?.throwIfAborted();
-            audio.controller.signal.throwIfAborted();
-            if (error?.name === "AbortError") throw error;
-            // Only an ordinary browsing failure gets a fresh foreground attempt.
-            return ports.acquireBeatSaverAudio(mapId, entry, operationSignal, onProgress);
-          }
-          operationSignal?.throwIfAborted();
-          return readAudio(source, entry);
-        } } : {}) };
-      const selection = await prepareApiSong(api, map, background?.signal ? { ...selectedPorts,
-        // Neither path selects active content while the outgoing song plays.
-        importConverted: (bundle, song, source) => typeof game.prepareConvertedSong === "function"
-          ? game.prepareConvertedSong(bundle, song, source, { ...background, deferRefresh: prefetch })
-          : importConvertedSong(game, bundle, song, source, { ...background, deferRefresh: prefetch })
-      } : selectedPorts, prefetch ? () => {} : say, via);
+      const selectedPorts = { ...ports, recipe: background?.recipe ?? null, signal,
+        checkpoint: background?.checkpoint, onProgress: background?.onProgress,
+        // Preparation validates an immutable family; it never selects/persists it.
+        importConverted: (bundle, song, source) => game.prepareConvertedSong(bundle, song, source, { ...background, deferRefresh: prefetch })
+      };
+      const selection = await prepareApiSong(api, map, selectedPorts, prefetch ? () => {} : say, via);
       await songCheckpoint(selectedPorts);
-      if (selection && prefetch && typeof game.prepareConvertedSong !== "function") {
-        try { await songPreparationWait(Promise.resolve(game[Symbol.for("aerobeat.web-assembly.internal-next-package-family")]?.(selection, background)), background.signal); }
-        catch (error) {
-          background.signal.throwIfAborted();
-          if (error?.name === "AbortError") throw error;
-          // Acquisition/import succeeded. A stale or unavailable warm family must not post/import twice.
-          // Normal library selection will perform the unchanged foreground validation instead.
-        }
-      }
       return selection;
-      } finally {
-        signal?.removeEventListener("abort", abort);
-        if (audio) { audio.onProgress = undefined; audio.controller.abort(); }
-      }
     },
     /** @param {CatalogPlaylist} playlist */
     playlistStarted: (playlist) => recordActivity(api, { kind: "playlist_play", playlist }),
@@ -692,11 +594,4 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
     /** @param {{playlist: CatalogPlaylist, map: CatalogMap, end: string, score: number, maxCombo: number, startedAt: number | null, xr: boolean}} e */
     songEnded: (e) => recordActivity(api, { kind: "song_play", playlist: e.playlist, map: e.map, end: e.end, score: e.score, maxCombo: e.maxCombo, durationSec: e.startedAt ? (Date.now() - e.startedAt) / 1000 : null, xr: e.xr })
   };
-}
-
-/** Browser decode for renderGeneratedSong (WebAudio). @type {Decode} */
-async function decodeAudio(bytes) {
-  const context = new OfflineAudioContext(2, 1, 44100);
-  const buffer = await context.decodeAudioData(bytes.slice().buffer);
-  return { sampleRate: buffer.sampleRate, channels: Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i)) };
 }

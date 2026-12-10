@@ -5,26 +5,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createHash } from "node:crypto";
+import { serverFinalFixture as selectedFixture } from './server-final-fixture.js';
 import { persistPackages } from "../src/integration/library-import.js";
 import { prepareConvertedSongInMemory } from "../src/integration/package-import-worker.js";
 import { activityBody, apiSongPreparationKey, buildSongPackages, createApiClient, createApiContent, fetchPremiumPlaylists, loadMenuContentFromApi, prepareApiSong, recordActivity, toMenuPlaylist } from "../src/integration/api-content.js";
 
 const daily = JSON.parse(readFileSync(new URL("./fixtures/api-daily-playlist.json", import.meta.url), "utf8"));
 
-// Existing converted fixture + synthetic verified Ogg bytes: HTTP unit proof only,
-// not a generated workout, deployed service, or choreography acceptance.
-function selectedFixture(id = "unit-selected-package") {
-  const bundle = JSON.parse(readFileSync(new URL("../design/integration-research/b2b-shadowboxr.json", import.meta.url), "utf8"));
-  const audio = new Uint8Array(128);
-  audio.set([0x4f, 0x67, 0x67, 0x53]);
-  audio.set(new TextEncoder().encode("vorbis"), 30);
-  const digest = createHash("sha256").update(audio).digest("hex");
-  bundle.audioManifest.verify = { kind: "sha256", sha256: digest };
-  bundle.audioContentHash = `sha256:${digest}`;
-  bundle.packages[0].package.packageId = bundle.packages[0].packageId = id;
-  return { bundle, audio };
-}
+// FINAL v1 fixture remains source-only synthetic Ogg, not live audio proof.
 const selectedRecipe = (lane = "90", mode = "flow", knees = true) => ({ musicalVariants: { profile: "selected-v1", mode, lane, knees } });
 const catalog = Object.freeze([
   { kind: /** @type {const} */ ("authored"), id: "a0", name: "Fallback daily", owner: "AeroBeat", maps: ["aa"] },
@@ -78,31 +66,33 @@ test('API headers/body/pick waits honor the supplied whole-operation cancellatio
 });
 
 test('actual API package/audio/render/import boundaries report no invented percentage or bytes', async () => {
-  const { bundle, audio } = selectedFixture(), controller = new AbortController(), events = [];
-  bundle.audioManifest.source.serverDelivered = false;
-  const api = createApiClient({ fetch: async () => Response.json(bundle) });
+  const { bundle, audio } = await selectedFixture(), controller = new AbortController(), events = [];
+  const api = createApiClient({ fetch: async input => String(input).endsWith('/audio') ? new Response(audio, { headers: { 'content-length': String(audio.length) } }) : Response.json(bundle) });
   const selection = { collectionId: 'unit-collection', packageId: 'unit-package' };
   const result = await prepareApiSong(api, toMenuPlaylist(daily).maps[1], {
     signal: controller.signal, onProgress: value => events.push(value), importPackages: null,
-    acquireBeatSaverAudio: async (_id, _entry, signal, onProgress) => {
-      assert.equal(signal, controller.signal); onProgress({ phase: 'download', loadedBytes: 3, totalBytes: 10 }); return audio;
-    },
+    acquireBeatSaverAudio: async () => assert.fail('no vendor/ZIP audio'),
+    decode: async () => assert.fail('no client decoder'),
+    encodeVorbis: async () => assert.fail('no client encoder'),
     importConverted: async () => selection,
   });
   assert.equal(result, selection);
-  assert.deepEqual(events, [{ phase: 'package' }, { phase: 'download' }, { phase: 'download', loadedBytes: 3, totalBytes: 10 }, { phase: 'convert' }, { phase: 'import' }]);
+  assert.deepEqual(events, [{ phase: 'package' }, { phase: 'download' }, { phase: 'download', loadedBytes: 128 }, { phase: 'convert' }, { phase: 'import' }]);
   assert.ok(events.every(value => Object.isFrozen(value) && !('percent' in value)));
 });
 
-test('cancelled vendor/render/import work rejects promptly and never takes the ordinary fallback', { timeout: 1000 }, async () => {
+test('cancelled server audio/import work rejects promptly and never takes the ordinary fallback', { timeout: 1000 }, async () => {
   for (const phase of ['audio', 'import']) {
-    const { bundle, audio } = selectedFixture(), controller = new AbortController(), reason = new Error(`${phase} deadline`);
-    bundle.audioManifest.source.serverDelivered = false;
+    const { bundle, audio } = await selectedFixture(), controller = new AbortController(), reason = new Error(`${phase} deadline`);
     let entered, release; const ready = new Promise(resolve => { entered = resolve; }), late = new Promise(resolve => { release = resolve; });
     const notes = []; let imports = 0;
-    const pending = prepareApiSong(createApiClient({ fetch: async () => Response.json(bundle) }), toMenuPlaylist(daily).maps[1], {
+    const pending = prepareApiSong(createApiClient({ fetch: async input => {
+      if (!String(input).endsWith('/audio')) return Response.json(bundle);
+      if (phase === 'audio') { entered(); await late; }
+      return new Response(audio);
+    } }), toMenuPlaylist(daily).maps[1], {
       signal: controller.signal, importPackages: null,
-      acquireBeatSaverAudio: async () => { if (phase === 'audio') { entered(); await late; } return audio; },
+      acquireBeatSaverAudio: async () => assert.fail('no vendor audio'),
       importConverted: async () => { imports++; entered(); return late; },
     }, note => notes.push(note));
     await ready; controller.abort(reason);
@@ -114,20 +104,19 @@ test('cancelled vendor/render/import work rejects promptly and never takes the o
   }
 });
 
-test('browser API adapter forwards only actual vendor byte progress and signal', async () => {
-  const { bundle } = selectedFixture(), controller = new AbortController(), events = [];
-  bundle.audioManifest.source.serverDelivered = false;
+test('browser API adapter forwards server audio signal and exposes transport failures without vendor work', async () => {
+  const { bundle } = await selectedFixture(), controller = new AbortController(), events = [];
   const game = { graph: { vendor: {
-    async getMapById(_id, options) { assert.equal(options.signal, controller.signal); return {}; },
-    async acquireVersion(_map, _version, options) {
-      assert.equal(options.signal, controller.signal);
-      options.onProgress({ phase: 'download', loadedBytes: 7 });
-      throw new Error('unit fixture stops before import');
-    },
-  } } };
-  const content = createApiContent({ game, say() {}, fetch: async () => Response.json(bundle) });
-  await assert.rejects(content.prepare(toMenuPlaylist(daily).maps[1], 'daily', { signal: controller.signal, background: false, onProgress: value => events.push(value) }), /unit fixture stops before import/);
-  assert.deepEqual(events, [{ phase: 'package' }, { phase: 'download' }, { phase: 'download', loadedBytes: 7 }]);
+    getMapById: () => assert.fail('no vendor metadata'),
+    acquireVersion: () => assert.fail('no ZIP'),
+  } }, prepareConvertedSong: () => assert.fail('failed audio cannot import') };
+  const content = createApiContent({ game, say() {}, fetch: async (input, options) => {
+    assert.equal(options.signal, controller.signal);
+    if (String(input).endsWith('/audio')) throw new Error('unit server audio transport failure');
+    return Response.json(bundle);
+  } });
+  await assert.rejects(content.prepare(toMenuPlaylist(daily).maps[1], 'daily', { signal: controller.signal, background: false, onProgress: value => events.push(value) }), /unit server audio transport failure/);
+  assert.deepEqual(events, [{ phase: 'package' }, { phase: 'download' }]);
 });
 
 test("the API daily becomes the playlist of the day, with BeatSaver covers; recommendations stay BeatSaver", async () => {
@@ -200,13 +189,14 @@ test("song preparation: denied/unavailable charts and missing import capability 
 });
 
 test("ordinary guest cache miss requests the server, polls its actual Location, then imports the generated package", async () => {
-  const { bundle, audio } = selectedFixture(), song = toMenuPlaylist(daily).maps[0];
+  const { bundle, audio } = await selectedFixture(), song = toMenuPlaylist(daily).maps[0];
   const calls = [], progress = [], notes = [];
   let packageCalls = 0;
   const api = createApiClient({ fetch: async (input, options = {}) => {
     const path = new URL(input).pathname;
     calls.push(path);
     assert.equal(options.headers.authorization, undefined, "guest stays anonymous");
+    if (path.endsWith('/audio')) return new Response(audio);
     if (path.endsWith("/package")) return ++packageCalls === 1 ? Response.json({ code: "provider_not_found" }, { status: 404 }) : Response.json(bundle);
     if (options.method === "POST") {
       assert.deepEqual(JSON.parse(options.body), { provider: song.provider, mapId: song.mapId, via: "daily" });
@@ -216,12 +206,12 @@ test("ordinary guest cache miss requests the server, polls its actual Location, 
     return Response.json({ state: "done", chartKey: "final-server-key", packageSha256: "final-server-digest" });
   } });
   const selection = { collectionId: "persisted-server-song", packageId: "persisted-server-package" };
-  const result = await prepareApiSong(api, song, { acquireBeatSaverAudio: async () => audio, importPackages: null,
+  const result = await prepareApiSong(api, song, { acquireBeatSaverAudio: async () => assert.fail('no vendor audio'), importPackages: null,
     onProgress: value => progress.push(value), importConverted: async (received, bytes) => {
       assert.deepEqual(received, bundle); assert.deepEqual(bytes, audio); return selection;
     } }, text => notes.push(text), "daily");
   assert.deepEqual(result, { ...selection, chartKey: "final-server-key" });
-  assert.deepEqual(calls, [`/v1/maps/beatsaver/${song.mapId}/package`, "/v1/picks", "/v1/requests/unit-job", `/v1/maps/beatsaver/${song.mapId}/package`]);
+  assert.deepEqual(calls, [`/v1/maps/beatsaver/${song.mapId}/package`, "/v1/picks", "/v1/requests/unit-job", `/v1/maps/beatsaver/${song.mapId}/package`, `/v1/maps/beatsaver/${song.mapId}/audio`]);
   assert.deepEqual(notes, ["Preparing song on server…"]);
   assert.ok(progress.some(value => value.phase === "job" && value.state === "queued"));
 });
@@ -277,7 +267,7 @@ test("ordinary server polling times out without audio, import or device fallback
 });
 
 test("a cached package with unavailable audio is fatal, not a generation miss", async () => {
-  const { bundle } = selectedFixture(), song = toMenuPlaylist(daily).maps[0], calls = [];
+  const { bundle } = await selectedFixture(), song = toMenuPlaylist(daily).maps[0], calls = [];
   bundle.audioManifest.source.serverDelivered = true;
   const api = createApiClient({ fetch: async (input, options = {}) => {
     assert.notEqual(options.method, "POST");
@@ -289,9 +279,10 @@ test("a cached package with unavailable audio is fatal, not a generation miss", 
 });
 
 test("upload audio authorizes a URL then fetches S3 directly without the API bearer (no cross-origin redirect)", async () => {
-  const url = "https://aerobeat-charts.example/library-audio/owner/song.mp3?signature=test";
+  const { bundle } = await selectedFixture();
+  const url = "https://aerobeat-charts.example/library-audio/owner/song.ogg?signature=test";
   const { impl, calls } = fakeFetch({
-    "/package": { status: 200, body: { audioManifest: { source: { serverDelivered: true } } } },
+    "/package": { status: 200, body: bundle },
     "/audio?as=url": { status: 200, body: { url } },
     "aerobeat-charts.example": { status: 404 }
   });
@@ -347,7 +338,7 @@ test("picks: a signed-in athlete picks a playlist song (via) before its package;
 });
 
 test("selected normal pick polls to final identity and propagates one selector through metadata/package/audio", async () => {
-  const { bundle, audio } = selectedFixture();
+  const { bundle, audio } = await selectedFixture();
   bundle.audioManifest.source.serverDelivered = true;
   const map = toMenuPlaylist(daily).maps[1], recipe = selectedRecipe("360", "mixed", false);
   const selector = JSON.stringify(recipe.musicalVariants), calls = [];
@@ -382,7 +373,7 @@ test("selected metadata/package transports overlap only after actual poll DONE a
   for (const packageFirst of [true, false]) {
     const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
     const pick = deferred(), poll = deferred(), pollEntered = deferred(), metadata = deferred(), pkg = deferred(), bothIssued = deferred();
-    const { bundle, audio } = selectedFixture(`overlap-${packageFirst}`), map = toMenuPlaylist(daily).maps[1];
+    const { bundle, audio } = await selectedFixture(`overlap-${packageFirst}`), map = toMenuPlaylist(daily).maps[1];
     const recipe = selectedRecipe("360", "mixed", false), selector = JSON.stringify(recipe.musicalVariants);
     const final = { state: "done", chartKey: "exact-selected-chart", packageSha256: "exact-selected-digest", selectedMusicalProfile: recipe.musicalVariants };
     const location = `/v1/requests/exact-selected-job?musicalVariants=${encodeURIComponent(selector)}`;
@@ -395,13 +386,12 @@ test("selected metadata/package transports overlap only after actual poll DONE a
       if (options.method === "POST") { assert.deepEqual(JSON.parse(options.body), { provider: map.provider, mapId: map.mapId, via: "daily", recipe }); return pick.promise; }
       assert.equal(url.searchParams.get("musicalVariants"), selector);
       if (url.pathname.includes("/requests/")) { assert.equal(url.pathname + url.search, location); pollEntered.resolve(); return poll.promise; }
+      if (url.pathname.endsWith('/audio')) { audioCalls++; return new Response(audio); }
       if (calls.length === 4) bothIssued.resolve();
       return url.pathname.endsWith("/package") ? pkg.promise : metadata.promise;
     } });
     const selection = { collectionId: "exact-collection", packageId: bundle.packages[0].packageId };
-    const ports = { recipe, signal: controller.signal, acquireBeatSaverAudio: async (id, entry) => {
-      audioCalls++; assert.equal(id, map.mapId); assert.equal(entry, bundle.audioManifest.source.entry); return audio;
-    }, importPackages: null };
+    const ports = { recipe, signal: controller.signal, acquireBeatSaverAudio: async () => assert.fail('no vendor audio'), importPackages: null };
     // Exercise both the materialized-package and converted-song import paths.
     if (packageFirst) ports.importConverted = async (received, bytes) => { imports++; assert.deepEqual(received, bundle); assert.deepEqual(bytes, audio); return selection; };
     else ports.importPackages = async (packages, source) => {
@@ -426,7 +416,7 @@ test("selected metadata/package transports overlap only after actual poll DONE a
     if (packageFirst) metadata.resolve(Response.json(final)); else pkg.resolve(Response.json(bundle));
     assert.deepEqual(await pending, { ...selection, chartKey: final.chartKey });
     assert.equal(audioCalls, 1); assert.equal(imports, 1);
-    assert.deepEqual(calls, ["/v1/picks", "/v1/requests/exact-selected-job", `/v1/maps/${map.provider}/${map.mapId}`, `/v1/maps/${map.provider}/${map.mapId}/package`], "no duplicate package read");
+    assert.deepEqual(calls, ["/v1/picks", "/v1/requests/exact-selected-job", `/v1/maps/${map.provider}/${map.mapId}`, `/v1/maps/${map.provider}/${map.mapId}/package`, `/v1/maps/${map.provider}/${map.mapId}/audio`], "no duplicate package read");
   }
 });
 
@@ -436,7 +426,7 @@ test("overlapped selected metadata mismatch, denials and cancellation cannot mat
     const metadata = new Promise(resolve => { resolveMetadata = resolve; }), pkg = new Promise(resolve => { resolvePackage = resolve; });
     const ready = new Promise(resolve => { issued = resolve; });
     const controller = new AbortController(), recipe = selectedRecipe(), map = toMenuPlaylist(daily).maps[1];
-    const { bundle } = selectedFixture();
+    const { bundle } = await selectedFixture();
     const final = { state: "done", chartKey: "exact-chart", packageSha256: "exact-digest", selectedMusicalProfile: recipe.musicalVariants };
     let reads = 0;
     const api = createApiClient({ getToken: () => "unit", fetch: async (input, options = {}) => {
@@ -470,17 +460,18 @@ test("overlapped selected metadata mismatch, denials and cancellation cannot mat
 test("selected profiles isolate request and genuine imported final package identities while retaining original audio", async () => {
   const map = toMenuPlaylist(daily).maps[1], results = [], keys = [], batches = [];
   for (const recipe of [selectedRecipe("90", "flow", true), selectedRecipe("360", "boxing", false)]) {
-    const { bundle, audio } = selectedFixture(`unit-service-${recipe.musicalVariants.lane}`);
+    const { bundle, audio } = await selectedFixture(`unit-service-${recipe.musicalVariants.lane}`);
     const final = { state: "done", chartKey: `unit-chart-${recipe.musicalVariants.lane}`, packageSha256: `unit-digest-${recipe.musicalVariants.lane}`, selectedMusicalProfile: recipe.musicalVariants };
     const api = createApiClient({ getToken: () => "unit", fetch: async (input, options = {}) => {
       const url = new URL(input);
       if (options.method === "POST") return Response.json(final);
       assert.equal(url.searchParams.get("musicalVariants"), JSON.stringify(recipe.musicalVariants));
+      if (url.pathname.endsWith('/audio')) return new Response(audio);
       return Response.json(url.pathname.endsWith("/package") ? bundle : final);
     } });
     keys.push(apiSongPreparationKey(map, recipe));
     results.push(await prepareApiSong(api, map, { recipe,
-      acquireBeatSaverAudio: async (id, entry) => { assert.equal(id, map.mapId); assert.equal(entry, bundle.audioManifest.source.entry); return audio; },
+      acquireBeatSaverAudio: async () => assert.fail('no vendor audio'),
       importPackages: (packages, source) => persistPackages({ putCollection: async batch => { batches.push(batch); } }, packages, source)
     }, () => assert.fail("no fallback")));
   }
@@ -498,7 +489,7 @@ test("selected failures never fall back: denied pick, job error, mismatched iden
   const map = toMenuPlaylist(daily).maps[1], recipe = selectedRecipe();
   const final = { state: "done", chartKey: "final", packageSha256: "digest", selectedMusicalProfile: recipe.musicalVariants };
   for (const failure of ["pick", "job", "identity", "empty", "package", "export", "audio"]) {
-    const { bundle, audio } = selectedFixture();
+    const { bundle, audio } = await selectedFixture();
     let imported = 0;
     const api = createApiClient({ getToken: () => "unit", fetch: async (input, options = {}) => {
       const path = new URL(input).pathname;
@@ -509,10 +500,11 @@ test("selected failures never fall back: denied pick, job error, mismatched iden
         if (failure === "empty") bundle.packages = [];
         return Response.json(bundle);
       }
+      if (path.endsWith('/audio')) return new Response(failure === 'audio' ? new Uint8Array(128) : audio);
       return Response.json(failure === "identity" ? { ...final, chartKey: "ordinary-or-other-profile" } : final);
     } });
     await assert.rejects(prepareApiSong(api, map, { recipe, importPackages: null,
-      acquireBeatSaverAudio: async () => failure === "audio" ? new Uint8Array(128) : audio,
+      acquireBeatSaverAudio: async () => assert.fail('no vendor audio'),
       importConverted: async () => { imported++; throw Object.assign(new Error("unit export refused"), { stage: "export" }); }
     }, () => assert.fail("selected request must not suggest ordinary import")), failure === "job" || failure === "package" ? /unit generation fault/ : failure === "pick" ? /selection denied/ : failure === "identity" ? /identity mismatch/ : failure === "empty" ? /family unavailable/ : failure === "audio" ? /does not match/ : /unit export refused/);
     assert.equal(imported, failure === "export" ? 1 : 0);
@@ -567,19 +559,25 @@ test("ready selected profile echoes must match exactly on POST, metadata and pol
 });
 
 test("normal foreground prepare keeps lanes Off with knees On playable despite negative lane availability", async () => {
-  const { bundle, audio } = selectedFixture(), map = toMenuPlaylist(daily).maps[1], recipe = selectedRecipe("off", "mixed", true);
+  const { bundle, audio } = await selectedFixture(), map = toMenuPlaylist(daily).maps[1], recipe = selectedRecipe("off", "mixed", true);
   bundle.audioManifest.source.serverDelivered = true;
   const final = { state: "done", chartKey: "unit-wrapper-final", packageSha256: "unit-wrapper-digest", selectedMusicalProfile: recipe.musicalVariants, laneChangesAvailable: false, message: "no lane changes available for this song" };
   const selection = { collectionId: "unit-imported", packageId: bundle.packages[0].packageId };
   let imports = 0;
   const content = createApiContent({ search: "", signedIn: () => true, getToken: async () => "unit",
-    game: { importAuthoredPackages: async packages => { imports++; assert.ok(packages[0].bytes instanceof Uint8Array); return selection; },
-      async [Symbol.for("aerobeat.web-assembly.internal-next-package-family")]() { assert.fail("foreground must not prewarm"); } },
+    game: { prepareConvertedSong: async (received, bytes, source, options) => {
+        imports++;
+        const family = await prepareConvertedSongInMemory(received, bytes, source, options);
+        assert.deepEqual(family.song, audio);
+        assert.equal(family.packageId, bundle.packages[0].packageId);
+        return selection;
+      },
+      importAuthoredPackages: () => assert.fail('normal memory path does not export') },
     say: () => assert.fail("no fallback"), fetch: async (input, options = {}) => {
       const url = new URL(input);
       if (options.method === "POST") { assert.deepEqual(JSON.parse(options.body).recipe, recipe); return Response.json(final); }
       assert.equal(url.searchParams.get("musicalVariants"), JSON.stringify(recipe.musicalVariants));
-      if (url.pathname.endsWith("/audio")) return new Response(audio);
+      if (url.pathname.endsWith('/audio')) return new Response(audio);
       return Response.json(url.pathname.endsWith("/package") ? bundle : final);
     }
   });
@@ -604,7 +602,7 @@ test("selected polling cancellation does not acquire an ordinary package", async
 });
 
 for (const background of [false, true]) test(`browser API uses native memory preparation with exact selected final identity (${background ? "prefetch" : "foreground"})`, async () => {
-  const { bundle, audio } = selectedFixture();
+  const { bundle, audio } = await selectedFixture();
   bundle.audioManifest.source.serverDelivered = true;
   const before = structuredClone(bundle), map = toMenuPlaylist(daily).maps[1];
   const recipe = selectedRecipe("360", "mixed", false), controller = new AbortController(), seen = [];
@@ -616,8 +614,7 @@ for (const background of [false, true]) test(`browser API uses native memory pre
       return { collectionId: family.collectionId, packageId: family.packageId };
     },
     importAuthoredPackages: () => assert.fail("memory path must not export or persist"),
-    refreshLibrary: () => assert.fail("memory native boundary owns publication"),
-    [Symbol.for("aerobeat.web-assembly.internal-next-package-family")]: () => assert.fail("memory prefetch must not warm a fake persistence handle")
+    refreshLibrary: () => assert.fail("memory native boundary owns publication")
   };
   const content = createApiContent({ game, say: () => assert.fail("no fallback"), search: "", getToken: async () => "unit", signedIn: () => true,
     fetch: async (input, options = {}) => {

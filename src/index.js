@@ -18,7 +18,8 @@ import { boxingTargetHeightWorldY, canonicalPrototypeProfileJson } from "@aerobe
 import { isBodyMetricsProfile } from "@aerobeat/web-input";
 import { captureXrBodyMetrics, isXrBodyMetrics, restoreXrBodyMetrics } from "./xr-body-metrics.js";
 import { createXrContentWorkGate } from "./xr-content-work-gate.js";
-import { importConvertedSong, prepareConvertedSong as prepareConvertedSongInWorker } from "./integration/package-import-client.js";
+import { importConvertedSong } from "./integration/package-import-client.js";
+import { canonicalJson, prefixedSha256 } from "@aerobeat/web-content-authoring";
 import { pulseXrJudgement } from "./xr-hit-haptics.js";
 import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web-content";
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "./knee-hand-sequence-runtime.js";
@@ -2044,14 +2045,40 @@ export class AeroGame extends HTMLElement {
     const signal = this.activeAbort?.signal
       ? options.signal ? AbortSignal.any([options.signal, this.activeAbort.signal]) : this.activeAbort.signal
       : options.signal;
-    const family = await prepareConvertedSongInWorker(bundle, song, source, { ...options, signal });
     signal?.throwIfAborted();
-    if (!this.isCurrent(generation, graph)) throw new DOMException("Song preparation stale", "AbortError");
-    Object.assign(family, { graph, generation, signal, cacheState: "pending", published: false });
+    if (!bundle || bundle.schema !== "aerobeat/generated-converted-charts" || bundle.version !== 1 || !Array.isArray(bundle.packages) || !bundle.packages.length) throw new TypeError("Unsupported converted chart bundle");
+    if (bundle.audioManifest?.source?.serverDelivered !== true || bundle.audioManifest?.edits?.leadSeconds !== 0 || bundle.audioManifest?.edits?.gainDb !== 0) throw new TypeError("Server-final audio required");
+    if (!(song instanceof Uint8Array)) throw new TypeError("Final song bytes required");
+    const annotations = Object.getOwnPropertyDescriptor(bundle, "musicalVariants");
+    if (annotations && (!("value" in annotations) || !annotations.enumerable)) throw new TypeError("musicalVariants must be an own data field");
+    const asset = { path: bundle.songFilename, kind: "audio", hash: bundle.audioContentHash, bytes: song };
+    const entries = bundle.packages.map((entry) => {
+      const audio = entry.package?.song?.audio;
+      if (entry.packageId !== entry.package?.packageId || typeof entry.packageHash !== "string" || !audio || audio.filePath !== asset.path || audio.contentHash !== asset.hash) throw new TypeError("Immutable final package audio binding/identity required");
+      return { packageId: entry.packageId, difficultyId: entry.difficulty, label: entry.difficulty,
+        wrapper: { package: entry.package, packageHash: entry.packageHash, assets: [asset], ...(annotations ? { musicalVariants: annotations.value } : {}) } };
+    });
+    const family = { packageId: entries[0].packageId, entries, bundle, song, source,
+      graph, generation, signal, cacheState: "pending", published: false, contentHandle: null, collectionId: "", collection: null };
     try {
-      family.contentHandle = await graph.content.preparePackageFamily(family.entries.map((entry) => entry.wrapper), { signal });
+      if (options.checkpoint) await abortablePreparation(Promise.resolve().then(options.checkpoint), signal);
       signal?.throwIfAborted();
       if (!this.isCurrent(generation, graph)) throw new DOMException("Song preparation stale", "AbortError");
+      if (annotations) {
+        const bindings = Object.getOwnPropertyDescriptor(annotations.value, "chartBindings")?.value;
+        if (!Array.isArray(bindings) || bindings.length !== entries.length) throw new TypeError("musicalVariants must bind exactly the bundle packages");
+      }
+      // No authoring worker or hash/binding repair: the normal SDK validates and
+      // snapshots the complete immutable server family exactly once.
+      family.contentHandle = await graph.content.preparePackageFamily(entries.map((entry) => entry.wrapper), { signal });
+      signal?.throwIfAborted();
+      const identity = { sourceProvider: source.sourceProvider, sourceId: source.sourceId, packageHashes: entries.map(entry => entry.wrapper.packageHash) };
+      family.collectionId = `collection:${(await prefixedSha256(canonicalJson(identity))).slice(7)}`;
+      signal?.throwIfAborted();
+      if (!this.isCurrent(generation, graph)) throw new DOMException("Song preparation stale", "AbortError");
+      family.collection = { collectionId: family.collectionId, songName: source.songName || String(entries[0].wrapper.package.songName ?? source.sourceId),
+        sourceProvider: `aerobeat-api-${source.sourceProvider}`, sourceId: source.sourceId,
+        difficulties: entries.map(({ packageId, difficultyId, label }) => ({ packageId, difficultyId, label })) };
     } catch (error) { this.releaseMemorySongFamily(family); throw error; }
     family.collection = Object.freeze({ ...family.collection, activePackageId: family.packageId });
     this.memorySongFamilies ??= new Map();
