@@ -1,6 +1,6 @@
 # Original concept-B ghost turntable
 
-Status: active, ghost only. Owner: pico/session-ac7c7ec8-461f-4036-a216-16f142311665. Coordinator: pico/session-43415b9f-d800-4133-977e-393b093a76a8. Bead: `aerobeat-web-assembly-q1hna`.
+Status: STOPPED/superseded by Derrick22:55 Dec9. No generation or API continuation. Historical record below, not permission to resume. Owner: pico/session-ac7c7ec8-461f-4036-a216-16f142311665. Coordinator: pico/session-43415b9f-d800-4133-977e-393b093a76a8. Bead: `aerobeat-web-assembly-q1hna`.
 
 ## Current direction
 
@@ -29,4 +29,4 @@ The six earlier own-mesh-guided equipment/body sheet readiness rows are invalida
 
 Verified direct children40b5ada2-6be0-4c62-864e-d2f53121664f (benchmark) and b7ea1609-8429-4422-951f-6e85c244a74e (literal glove crops) finished and closed their Beads. Neither modeled, called APIs, installed dependencies, or used heavy compute. No live child work.
 
-Front job `bash-252` collected successfully. Continue the same native goal204. Next: collect `bash-268` when settled, use its actual dependency/download result, then run one capped original-only Qwen front edit. Inspect only after full physical return. Continue to camera-conditioned views only from a genuinely qualified source-derived pose master. No request for routine engineering confirmation.
+Derrick22:55 STOP overrides every old active/next instruction above. Job `bash-252` had completed; download job `bash-268` was intentionally killed. Exact remote download unit stopped: PID1372476/all30 observed threads gone, cgroup absent, unit inactive/MainPID0 and GPU empty. Local download driver is collected/inactive/MainPID0. No Qwen inference or API call happened; partial public cache is inert. No qualified front/five-view turntable was delivered. Prior checkpoint22fe7ffd is pushed; Beadq1hna closed as stopped/superseded, not completed art. Same-session goal205 now covers READ-ONLY supplied male GLB inspection/proposal under Bead2qc9i and `.plans/2026-12-09-meshy-avatar-inspection.md`. Do not start generation, modeling or a paid/public submission from this old plan. C4 retains its hardware claim.

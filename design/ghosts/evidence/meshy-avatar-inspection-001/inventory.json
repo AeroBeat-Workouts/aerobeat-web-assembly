@@ -1,0 +1,113 @@
+{
+  "root": "/home/derrick/.dsh/projects/aerobeat/.incoming/derrick-meshy-20261209",
+  "scope": "Recursive lowercase *.glb inventory, SHA256 deduplicated; planning metrics only, no topology pass",
+  "discovered_files": 12,
+  "unique_hash_assets": 12,
+  "duplicate_hash_aliases": 0,
+  "inventory_totals_not_composed_runtime_load": {"triangles": 15460654,"position_accessor_entries": 8276101,"file_bytes": 559254908,"encoded_image_bytes": 108863649},
+  "image_material_roles_verified": ["image0 baseColor","image1 metallicRoughness","image2 normal"],
+  "validation": "PASS every GLB2 header/declared length/chunk extent; full Pillow decode of all36 embedded images; directory file list unchanged; all12 full SHA256 and size/mtime repeated after all reads and matched",
+  "common_to_every_asset": {
+    "meshes": 1,"primitives": 1,"materials": 1,"nodes": 1,"scenes": 1,
+    "active_scene": 0,"active_scene_mesh_instances": 1,
+    "active_scene_instanced_triangles_equal_mesh_triangle_sum": true,
+    "primitive_mode": 4,"primitive_mode_name": "TRIANGLES","indexed": true,"index_component_type": 5125,
+    "attributes": ["POSITION","NORMAL","TEXCOORD_0"],
+    "skins": 0,"joint_nodes": 0,"skin_weight_attributes": [],"animations": 0,"morph_targets": 0,
+    "node_transform": "explicit identity matrix",
+    "textures": 3,"images": 3,
+    "image_defaults_for_each_of_three_images": {"size": [2048,2048],"mode": "RGB","storage": "embedded bufferView","decode": "PASS full Pillow decode"},
+    "asset": {"generator": "pygltflib@v1.16.5","version": "2.0"},
+    "source_sha_and_size_mtime_repeat": "PASS"
+  },
+  "triangle_method": "Mode-aware per-mesh primitive sum. Mode4: index/vertex count divided by3; mode5/6: max(count-2,0); modes0-3: zero triangles. Strip/fan degenerates would remain draw triangles. All current assets are mode4, one active node instance, so mesh and instanced sums are equal.",
+  "bounds_method": "POSITION accessor min/max metadata transformed by active-scene world matrices/TRS. All observed nodes identity. No vertex scan in inventory, physical calibration or anatomical-facing inference.",
+  "image_order": ["image0","image1","image2"],
+  "assets": [
+    {
+      "file": "AeroBeat-Boxing-Glove.glb",
+      "sha256": "3375d7326c4df1a3699beadd3aad26564169cbf26001564c9dbe9a719da32635",
+      "bytes": 56243512,"triangles": 1506386,"indices": 4519158,"position_accessor_vertices": 823632,
+      "bounds": {"min": [-0.5293290019035339,-0.9517549872398376,-0.5244349837303162],"max": [0.5283839702606201,0.9506539702415466,0.5237439870834351],"extent_xyz": [1.057712972164154,1.9024089574813843,1.0481789708137512]},
+      "images": [{"mime": "image/jpeg","format": "JPEG","bytes": 4331917},{"mime": "image/png","format": "PNG","bytes": 1970743},{"mime": "image/png","format": "PNG","bytes": 5505637}]
+    },
+    {
+      "file": "AeroBeat-Female-Avatar-Shirt.glb",
+      "sha256": "683a376d51ed4f2c62c28dc2de5cb417ad06ec6b1e39df3e7cf281a621e7f800",
+      "bytes": 45434808,"triangles": 1259308,"indices": 3777924,"position_accessor_vertices": 661804,
+      "bounds": {"min": [-0.7017729878425598,-0.9519249796867371,-0.3931800127029419],"max": [0.7022740244865417,0.9513440132141113,0.3928990066051483],"extent_xyz": [1.4040470123291016,1.9032689929008484,0.7860790193080902]},
+      "images": [{"mime": "image/jpeg","format": "JPEG","bytes": 3403442},{"mime": "image/png","format": "PNG","bytes": 1312530},{"mime": "image/png","format": "PNG","bytes": 4427053}]
+    },
+    {
+      "file": "AeroBeat-Female-Avatar-Shoes.glb",
+      "sha256": "9bc56f11431f349c1729f51e62dfeaa8f8b5e800288bf7eda5c9c5f72fd63ff3",
+      "bytes": 44921300,"triangles": 1212908,"indices": 3638724,"position_accessor_vertices": 657845,
+      "bounds": {"min": [-0.9514979720115662,-0.4748780131340027,-0.36199700832366943],"max": [0.9506440162658691,0.4738360047340393,0.358473002910614],"extent_xyz": [1.9021419882774353,0.948714017868042,0.7204700112342834]},
+      "images": [{"mime": "image/jpeg","format": "JPEG","bytes": 3610201},{"mime": "image/png","format": "PNG","bytes": 1446076},{"mime": "image/png","format": "PNG","bytes": 4256750}]
+    },
+    {
+      "file": "AeroBeat-Female-Avatar-Shorts.glb",
+      "sha256": "5ea6274ee7bfdbf1c28e261726809d2c5c6c013d86d778d251dad1c166c4bf5e",
+      "bytes": 64230136,"triangles": 1921800,"indices": 5765400,"position_accessor_vertices": 1015807,
+      "bounds": {"min": [-0.9518899917602539,-0.6210770010948181,-0.5071470141410828],"max": [0.9506099820137024,0.6244530081748962,0.5061669945716858],"extent_xyz": [1.9024999737739563,1.2455300092697144,1.0133140087127686]},
+      "images": [{"mime": "image/jpeg","format": "JPEG","bytes": 3220527},{"mime": "image/png","format": "PNG","bytes": 1412675},{"mime": "image/png","format": "PNG","bytes": 4027153}]
+    },
+    {
+      "file": "AeroBeat-Female-Avatar.glb",
+      "sha256": "3d0b4f61198c7c001a7720f6bf25ea6135b38914c0b8944ccff720a869572b6c",
+      "bytes": 19689452,"triangles": 460274,"indices": 1380822,"position_accessor_vertices": 253614,
+      "bounds": {"min": [-0.8635540008544922,-0.9518629908561707,-0.19803200662136078],"max": [0.8635010123252869,0.9503719806671143,0.19354300200939178],"extent_xyz": [1.727055013179779,1.902234971523285,0.39157500863075256]},
+      "images": [{"mime": "image/jpeg","format": "JPEG","bytes": 2269723},{"mime": "image/png","format": "PNG","bytes": 934047},{"mime": "image/png","format": "PNG","bytes": 2844391}]
+    },
+    {
+      "file": "AeroBeat-Flow-Sword.glb",
+      "sha256": "f19077eb4c92c03d65d8b6de87a2d43f5e088332527ac68eb0d3bfbdfdf94916",
+      "bytes": 15222040,"triangles": 166464,"indices": 499392,"position_accessor_vertices": 94315,
+      "bounds": {"min": [-0.10039500147104263,-0.9524620175361633,-0.06654900312423706],"max": [0.09707900136709213,0.9508110284805298,0.06646300107240677],"extent_xyz": [0.19747400283813477,1.9032730460166931,0.13301200419664383]},
+      "images": [{"mime": "image/jpeg","format": "JPEG","bytes": 3824890},{"mime": "image/png","format": "PNG","bytes": 2075825},{"mime": "image/png","format": "PNG","bytes": 4303340}]
+    },
+    {
+      "file": "AeroBeat-Headgear.glb",
+      "sha256": "9bbc8ba28b9b3e3f2e50447795d16c3d1a80876bcb5eddb65eabb99fb95d2cec",
+      "bytes": 112936072,"triangles": 3412086,"indices": 10236258,"position_accessor_vertices": 1837069,
+      "bounds": {"min": [-0.7303640246391296,-0.9514639973640442,-0.7941240072250366],"max": [0.7302799820899963,0.9514390230178833,0.7928060293197632],"extent_xyz": [1.460644006729126,1.9029030203819275,1.5869300365447998]},
+      "images": [{"mime": "image/jpeg","format": "JPEG","bytes": 4705873},{"mime": "image/png","format": "PNG","bytes": 2188529},{"mime": "image/png","format": "PNG","bytes": 6308080}]
+    },
+    {
+      "file": "AeroBeat-Kneepad.glb",
+      "sha256": "398e14d3bc555a6b43e147e59143990de3df4f934fa74f16d57dd61b61de20fd",
+      "bytes": 9615724,"triangles": 12600,"indices": 37800,"position_accessor_vertices": 10544,
+      "bounds": {"min": [-0.30542001128196716,-0.4748539924621582,-0.38598600029945374],"max": [0.30542001128196716,0.4748539924621582,0.3850100040435791],"extent_xyz": [0.6108400225639343,0.9497079849243164,0.7709960043430328]},
+      "images": [{"mime": "image/jpeg","format": "JPEG","bytes": 3964768},{"mime": "image/jpeg","format": "JPEG","bytes": 2157179},{"mime": "image/jpeg","format": "JPEG","bytes": 3002838}]
+    },
+    {
+      "file": "AeroBeat-Male-Avatar-Shirt.glb",
+      "sha256": "c0469d23cd89e422d626c9e949adbf8f30baaf8de6e473a27033ed449a4a7bab",
+      "bytes": 56128928,"triangles": 1666082,"indices": 4998246,"position_accessor_vertices": 878759,
+      "bounds": {"min": [-0.899088978767395,-0.9509459733963013,-0.4192569851875305],"max": [0.8958799839019775,0.9511529803276062,0.40962401032447815],"extent_xyz": [1.7949689626693726,1.9020989537239075,0.8288809955120087]},
+      "images": [{"mime": "image/jpeg","format": "JPEG","bytes": 3039942},{"mime": "image/png","format": "PNG","bytes": 1244451},{"mime": "image/png","format": "PNG","bytes": 3728917}]
+    },
+    {
+      "file": "AeroBeat-Male-Avatar-Shoes.glb",
+      "sha256": "fa66c013b1f69fa2cf48a68bf2dfa0c995fb5c637be87de956cb7a4fc1420140",
+      "bytes": 44177244,"triangles": 1194186,"indices": 3582558,"position_accessor_vertices": 650302,
+      "bounds": {"min": [-0.9515969753265381,-0.462242990732193,-0.3785569965839386],"max": [0.9512900114059448,0.4596560001373291,0.3773060142993927],"extent_xyz": [1.902886986732483,0.9218989908695221,0.7558630108833313]},
+      "images": [{"mime": "image/jpeg","format": "JPEG","bytes": 3450870},{"mime": "image/png","format": "PNG","bytes": 1476201},{"mime": "image/png","format": "PNG","bytes": 4107931}]
+    },
+    {
+      "file": "AeroBeat-Male-Avatar-Shorts.glb",
+      "sha256": "76b9eeb5733a6cff2efa166fe4ac1653178c01d1f3be19145bec074ac0205061",
+      "bytes": 72668176,"triangles": 2209358,"indices": 6628074,"position_accessor_vertices": 1155256,
+      "bounds": {"min": [-0.9519100189208984,-0.7052379846572876,-0.53432697057724],"max": [0.9514309763908386,0.6930720210075378,0.5321369767189026],"extent_xyz": [1.903340995311737,1.3983100056648254,1.0664639472961426]},
+      "images": [{"mime": "image/jpeg","format": "JPEG","bytes": 3428243},{"mime": "image/png","format": "PNG","bytes": 1422540},{"mime": "image/png","format": "PNG","bytes": 4334558}]
+    },
+    {
+      "file": "Avatar-Male-Avatar.glb",
+      "sha256": "f89f667afc5d58f2a7cf44e6208809b4421f4cddb0b461c216e8dc8e2c18d53a",
+      "bytes": 17987516,"triangles": 439202,"indices": 1317606,"position_accessor_vertices": 237154,
+      "bounds": {"min": [-0.8215569853782654,-0.9517059922218323,-0.16107699275016785],"max": [0.8206620216369629,0.9505230188369751,0.1619430035352707],"extent_xyz": [1.6422190070152283,1.9022290110588074,0.32301999628543854]},
+      "images": [{"mime": "image/jpeg","format": "JPEG","bytes": 1951204},{"mime": "image/png","format": "PNG","bytes": 813340},{"mime": "image/png","format": "PNG","bytes": 2361265}]
+    }
+  ],
+  "limits": "No new topology/degeneracy/full index or vertex validation pass for inventory. No assets altered; no cleanup/rigging/outfit system, API or generation. Detailed male/shirt/shorts topology remains in inspection.json/md. No inferred Meshy settings, anatomy-facing labels or physical calibration. Parent owns budgets, fixes, order and skeleton/outfit plan."
+}

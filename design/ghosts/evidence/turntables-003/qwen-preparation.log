@@ -1,0 +1,2 @@
+{"stage": "dependency-and-license-preflight-pass", "repo": "Qwen/Qwen-Image-Edit-2511", "revision": "6f3ccc0b56e431dc6a0c2b2039706d7d26f22cb9", "downloadBytes": 57720463453}
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
