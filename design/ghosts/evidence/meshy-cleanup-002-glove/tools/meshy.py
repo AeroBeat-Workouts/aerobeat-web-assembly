@@ -8,6 +8,9 @@ def ms_import():
     clear();global hands;hands=reload_hands()
     b=set(bpy.data.objects);bpy.ops.import_scene.gltf(filepath=str(R/'AeroBeat-Flow-Sword.glb'))
     o=[x for x in bpy.data.objects if x not in b and x.type=='MESH'][0];o.name='Hilt';return o
+def ms_weld(o):
+    bm=bmesh.new();bm.from_mesh(o.data);n0=len(bm.verts);bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=.00002);bm.to_mesh(o.data);bm.free()
+    print('saber welded',n0,'->',len(o.data.vertices))
 def ms_cut(H):
     me=H.data;bm=bmesh.new();bm.from_mesh(me);bm.verts.ensure_lookup_table()
     lab=[-1]*len(bm.verts);isl=[]
@@ -111,7 +114,7 @@ def ms_strap(H,D):
         while len(P)>1: P=[P[i].lerp(P[i+1],t) for i in range(len(P)-1)]
         return P[0]
     nl=12;pts=[bez(ctrl,i/nl) for i in range(nl+1)]
-    sw,st=.0036,.0016;v=[];f=[]
+    sw,st=.0045,.0012;v=[];f=[]
     for j,p in enumerate(pts):
         t_=(pts[min(j+1,nl)]-pts[max(j-1,0)]).normalized();pn=side.cross(Vector((0,1,0))).normalized();nx=t_.cross(pn).normalized()
         for cx_,cz_ in ((-st,-sw),(st,-sw),(st,sw),(-st,sw)): v.append(tuple(p+nx*cx_+pn*cz_))
@@ -228,7 +231,7 @@ def ms_bake(H,extras,tris=1150,res=1024,lowsrc=None,offset=0.0,post=None,ray=.00
                 nt2.links.new(bsdf.inputs['Alpha'].links[0].from_socket,mixs.inputs[0]);nt2.links.new(tr.outputs[0],mixs.inputs[1]);nt2.links.new(em.outputs[0],mixs.inputs[2])
             old=out.inputs['Surface'].links[0].from_socket;nt2.links.new((mixs or em).outputs[0],out.inputs['Surface']);saved.append((nt2,out,old))
     nt.nodes.active=t
-    bpy.ops.object.bake(type='EMIT',use_selected_to_active=True,cage_extrusion=.004,max_ray_distance=ray,margin=4)
+    bpy.ops.object.bake(type='EMIT',use_selected_to_active=True,cage_extrusion=.004,max_ray_distance=ray,margin=10)
     for nt2,out,old in saved: nt2.links.new(old,out.inputs['Surface'])
     import numpy as np
     im=imgs['col'];W_,H_=im.size;a=np.array(im.pixels[:]).reshape(H_,W_,4)
@@ -240,6 +243,11 @@ def ms_bake(H,extras,tris=1150,res=1024,lowsrc=None,offset=0.0,post=None,ray=.00
             sh=np.roll(np.roll(a[:,:,:3],dy,0),dx,1);ok=~np.roll(np.roll(miss,dy,0),dx,1);acc+=sh*ok[:,:,None];cnt+=ok
         fill=miss&(cnt>0);a[fill,:3]=acc[fill]/cnt[fill][:,None];miss&=~fill
     a[:,:,3]=1
+    if globals().get('DENOISE',False):
+        rgb=a[:,:,:3];lum=rgb.mean(2);wh=(lum>.62)[:,:,None]
+        bl=rgb.copy()
+        for k in range(3): bl=(np.roll(bl,1,0)+np.roll(bl,-1,0)+np.roll(bl,1,1)+np.roll(bl,-1,1)+2*bl)/6
+        rgb[:]=np.where(wh,bl,rgb)
     if GLASSBOOST:
         rgb=a[:,:,:3];mx=rgb.max(2);mn=rgb.min(2);cy=(rgb[:,:,2]>rgb[:,:,0]+.06)&(rgb[:,:,1]>rgb[:,:,0]+.03)
         sat=np.where(cy,1.0,0.0)[:,:,None]
@@ -302,3 +310,18 @@ def ms_caps(H,mats):
     me=bpy.data.meshes.new('EndRing');me.from_pydata(v,[],f);me.materials.append(G_);me.update()
     er=bpy.data.objects.new('EndRing',me);bpy.context.scene.collection.objects.link(er)
     return [em,pm,er]
+
+def ms_back_white(H,y0=.060,y1=.132,zmin=.003,col=(.86,.88,.92)):
+    m=H.data.materials[0];nt=m.node_tree;b=nt.nodes['Principled BSDF']
+    src=b.inputs['Base Color'].links[0].from_socket
+    tc=nt.nodes.new('ShaderNodeTexCoord');sep=nt.nodes.new('ShaderNodeSeparateXYZ');nt.links.new(tc.outputs['Object'],sep.inputs[0])
+    def gt(sock,v):
+        a=nt.nodes.new('ShaderNodeMath');a.operation='GREATER_THAN';a.inputs[1].default_value=v;nt.links.new(sock,a.inputs[0]);return a.outputs[0]
+    def lt(sock,v):
+        a=nt.nodes.new('ShaderNodeMath');a.operation='LESS_THAN';a.inputs[1].default_value=v;nt.links.new(sock,a.inputs[0]);return a.outputs[0]
+    def mul(x,y):
+        a=nt.nodes.new('ShaderNodeMath');a.operation='MULTIPLY';nt.links.new(x,a.inputs[0]);nt.links.new(y,a.inputs[1]);return a.outputs[0]
+    # object space after place: shaft +Y, back = +Z
+    mk=mul(mul(gt(sep.outputs['Y'],y0),lt(sep.outputs['Y'],y1)),gt(sep.outputs['Z'],zmin))
+    mix=nt.nodes.new('ShaderNodeMix');mix.data_type='RGBA';nt.links.new(mk,mix.inputs[0]);nt.links.new(src,mix.inputs[6]);mix.inputs[7].default_value=(*col,1)
+    nt.links.new(mix.outputs[2],b.inputs['Base Color'])

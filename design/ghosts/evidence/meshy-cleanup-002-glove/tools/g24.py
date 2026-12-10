@@ -1,4 +1,5 @@
 GLASSBOOST=True
+DENOISE=True
 exec(open('/home/derrick/aerobeat-solo-equipment-001/lib.py').read());setup_scene()
 exec(open('/home/derrick/aerobeat-solo-equipment-001/glove2.py').read().split('def sup')[0])
 exec(open('/home/derrick/aerobeat-solo-equipment-001/gl.py').read())
@@ -15,7 +16,7 @@ P=watertight_proxy(Mid,.004);allp=HPTS+CASES[CASE]
 gl_push([P,Mid,H],allp,margin=.003,R=.09,iters=6)
 ins=enclosed_fn(P);ho=sum(1 for p in HPTS if not ins(p));co=sum(1 for p in CASES[CASE] if not ins(p))
 Pad=gl_decal('Pad',H,-.050,-.135,.095,.060,'pad.png',nx=6,ny=4) if False else None
-PP=gl_decal('Palm',H,-.032,-.100,.080,.095,'palm_patch.png',nx=10,ny=10,back=True,lift=.004)
+PP=gl_decal('Palm',H,-.030,-.098,.095,.110,'palm_patch.png',nx=10,ny=10,back=True,lift=.004)
 L=gl_decal('Label',H,-.015,-.226,.165,.072,'cuff_label.png');E=gl_decal('Emb',H,.020,.042,.100,.100,'emblem.png',nx=16,ny=16,ellipse=True)
 L.data.calc_loop_triangles();E.data.calc_loop_triangles()
 low=2500-len(L.data.loop_triangles)*0-0
