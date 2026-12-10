@@ -2,7 +2,45 @@
 
 Status: approved, in progress. Owner: Lead467, pico/session-4672642e-3b18-4eaa-b364-1df9269fb221. Coordinator: pico/session-43415b9f-d800-4133-977e-393b093a76a8 (C4). Bead: aerobeat-web-assembly-fz8cg. Repository: aerobeat-web-assembly-menu-integration, current branch menu-integration. Goal: goal-868445a7-8a2c-4e56-881c-98c6516909c7; cap Maximum safe integer.
 
-## Current checkpoint — December 10, 03:10 ET
+## Current checkpoint — December 10, 03:52 ET
+
+**Both real headsets now play the immutable server-final song without client encoding. The startup and frame budgets still fail.** The same unmodified R8 reached countdown in12.8499s on Quest2 and11.0355s on Quest3, excluding the intentional three-second countdown. The target remains under3s with no frame over50ms. This is real native clock/data evidence, not audible, pixel or human-controller acceptance.
+
+### Paired R8 result and cause-first diagnosis
+
+| Measured stage | Quest2 | Quest3 |
+| --- | ---: | ---: |
+| Workout consumed → native countdown |12.8499s FAIL|11.0355s FAIL|
+| Serial pick/package/signing/S3 acquisition |6.430414s|6.378461s|
+| Normal capture/worker validation/result/hydration envelope |~4.149247s|~3.018405s|
+| Remaining activation/audio-source setup |~0.100039s|~0.083334s|
+| One native AudioContext decode |2.0106s|1.4381s|
+| Decode complete → native countdown |0.1596s|0.1172s|
+| Worst loading/countdown/first native5s-playing gap |412.6/186/122.9ms FAIL|306.1/151.5/78.4ms FAIL|
+
+The preparation endpoint is a sampled continuation, not an invented exact stage mark. These are non-overlapping enclosing clock intervals; worker CPU, shader compilation and GC are nested or overlapping and must not be added again. Gaps are partitioned by their endpoint. Quest2 has7/2/9 gaps over50ms in the three windows, plus two later; Quest3 has6/1/5, total12.
+
+- **Observed failure and expected behavior:** both physical Workout starts still exceed3s and freeze native frames. Acquisition and decoding should already be useful work during Preview; no artificial button lock or extra wait may hide the delay.
+- **Actual path and root cause:** requests begin only after Workout, then wait serially for pick, package, signed URL and S3 bytes. This costs about6.4s on BOTH devices. Full normal family preparation follows, then native decode. The worst frame is separately the normal strict caller capture/handoff: Quest2 capture239.5ms inclusive plus postMessage106.9ms; Quest3 capture170.7ms inclusive plus handoff66.4ms. Normal result handling, host freezing and shader/configure work cause other measured stalls.
+- **Alternatives and unknowns:** no IDB or encoder blocker is demonstrated here. Server versus network latency, exact browser serialization/deserialization split, native decoder internals and unattributed program time remain unknown. GC is secondary overall. No speculation fills those gaps.
+- **Why the prior fix did not solve the budgets:** server-final delivery removed the forbidden encoder and proved byte parity. The coherent no-legacy adapter did not yet move this normal acquisition/preparation/decode chain into Preview or eliminate strict main-thread capture.
+- **Minimal reproduction and verification:** existing genuine six-account admin fixture, real native entry/calibration, immediate armed Daily2026-12-10 → Boxing → Workout on both normally claimed headsets. Use actual consumed/native session clocks, not observer polling times. No IDB wipe, fallback, forged PCM or cached-old-audio substitution.
+- **Recommended next fix:** C4 explicitly approved after Quest3 R8: overlap normal Preview pick/package/signing/S3 acquisition, start native decode during Preview and reuse it once at Workout. Then move strict caller capture off-main or into smaller chunks, keeping ALL validation and caller safety. No new Root JSON ABI, trust/hash repair, PCM bridge or cloud changes.
+- **Debug record:** read-only child495 matched both raw traces to the frozen normal SDK1114 callsites. Cause-first Q2 reportdd31afaf and paired completion/questionc78153d5 went to C4 before any new product edit. One bounded implementation pass follows; another audit is not required.
+
+Both first Workout decodes consume exactly5,694,704 bytes/SHA647ff106179a1dcad8ea9c82bcf55a6c668643a4830de84790b7af8f5ac772b8, matching the actual server-final manifest. Each is one AudioContext call; no OfflineAudioContext or FFmpeg appears in the measured path. Earlier background hashes34e/cdf differ and are not duplicate decodes. At first playing, both original five-entry families contain the active package and normal opaque handle while cache isPENDING. Later the SAME Stay Gold family isSTORED with advancing audio at71/86s and303 resolved events. Cache is not a startup prerequisite.
+
+Frozen build: dist-dec10-server-final-r8 from4766a3d0d9c2aa4fa344e9d970cfc8e8bfdff983/tree09bd556dae5f70e20eefaaa9e2cdd3065cf27cb1; normal SDK1114b584/tree68ec201b. Normal Vite job463 passes1549modules/2.35s. HTML SHAe363c5f9c87b04b3d7759932d3644c8aa11226c9e43d848243d51d14cb234bea; integration-zKTyw9PP.js SHA24d46039eb6a26d40501b99006e328f426ae5d309881eadbf18821085728e2c3; content-preparation-worker-Cs2kbpUL.js SHAeac47a6e19832075ee9e29d9fdebd0bd73dae728b62351652acca7b46945f6f4. Raw evidence prefixes are .tmp/quest2-native-r8-admin-boxing and .tmp/quest3-native-r8-admin-boxing: -performance.json, .trace.json, -entry.json and -post-play-data.json. No new analysis artifact was added.
+
+**Cleanup is complete.** Both normal stops, native session ends, SCRIPTED detaches and suspended/released audio leases are recorded. Original holders476/485 delete all12 actors and clear RAM auth; both exit0. Quest2 claim5c6d4dc47f6b4f15967cd9350381da89 and Quest3 claim45802d0402514503aacc5e6d9cda7668 are released. Both are verified Asleep/stayon0; guardian0 is restored on Quest2, original EMPTY on Quest3 AFTER the helper writes0. Owned9240/9238 forwards and HTTP465/tunnels466/483 are gone. Both original reverse5173→5195 mappings remain. Foreign Cookie Python5173 is untouched. No Quest2 mute/volume command was made.
+
+Two setup failures were diagnosed rather than retried blindly: unset default AWS_PROFILE caused the first fixture's CredentialsProviderError; the existing intended aerobeat profile passed a read-only SDK check and the unchanged factory then succeeded. Cookie5173 was occupied by an unrelated server; the failed tunnel/boot never connected CDP or changed the tab. Reusing the original free5195 transport delivered the exact R8 bytes. Neither failure is a product performance result.
+
+**Resume the approved Preview slice, not another source audit.** New Beadfz8cg.23 owns Preview acquisition/native-decode reuse; Parentfz8cg remains open for all budgets. Consumer22 is closed and23 is claimed. The initial closure refusal was diagnosed: C4 explicitly confirmed preview-lead as this lane's legitimate Beads actor. Using that actor closed22 and claimed23 without force or reclaim. A841 is executing the single approved Preview pass. Keep normal SDK snapshots fixed while the one implementer runs affected tests; stop its Node imports before Parent intake/build. Parent owns this plan/README and the next genuine affected-build check. Follow-up strict capture optimization is the next approved slice, not permission to remove validation.
+
+Tracker revision1687897 records R8 budgetFAIL at local-built evidence level. Public S1 stays9/143 current and46/143 ever; all143 remain required and human kneeFAIL remains. No public/default/stable/waiver change. Native entry is only a data proxy: Quest2 first two-view1167.4ms/gate1277.7ms FAIL1s; Quest3 862.5/910.8ms, not pixel acceptance. Later I8 and other required gaps remain pending.
+
+## Previous checkpoint — December 10, 03:10 ET
 
 **The approved signed-URL consumer correction is complete.** A841 pushed5a66b61cfee6206d266a3a0670f911699d95f615, upstream aligned. Parent reviewed the exact product diff: three insertions/two deletions extend the existing upload signed-URL branch to BeatSaver. Both ordinary and selected requests use normal /audio?as=url with the exact selector, then fetch the returned URL with auth:false. No bearer goes to S3. Upload/other providers retain prior behavior. No package, manifest, SDK pin, hash, sidecar, encoder, fallback or validation gate changes.
 
@@ -12,7 +50,9 @@ Status: approved, in progress. Owner: Lead467, pico/session-4672642e-3b18-4eaa-b
 
 **Next is the actual coherent build and both headsets, not more source checking.** Build one separate R8 from committed source, compare the first requested native decode SHA with the above server-final SHA on BOTH real Quests, and keep full normal SDK validation, no device conversion/IDB wipe, normal handles/cache and all3s/50ms requirements. No new device claim or Parent browser/native run has yet happened; both r7 failures, all143 required rows, S1 nine current/46 ever, cleanup and Quest2 mute/volume restrictions remain unchanged.
 
-**Resume:** all child imports/jobs are stopped. Commit this completed diagnosis/readiness checkpoint and build dist-dec10-server-final-r8 with the normal integration Vite configuration, then exercise both normally claimed headsets. Bead22 stays open for the actual native boundary, with no actor override.
+**Actual build/Quest2 started,03:23:** Parent checkpoint4766a3d0/tree09bd556d is pushed. Normal Vite job463 passes (1549 modules/2.35s); frozen dist-dec10-server-final-r8 HTML SHAe363c5f9 and integration-zKTyw9PP SHA24d46039 identify the candidate. Foreign013doc stays dirty/protected. Quest2 fresh claim5c6d4dc47f6b4f15967cd9350381da89, baseline71%charging/asleep/stayon0; official awake/CDP9240 prepared, no mute/volume calls. Server465/Pico5187 and tunnel466/Chip5173 serve matching bytes; owned reverse5173 reconnected. Boot470 passes actual asset/authfalse/xrfalse/audioidle/noerrors. Ordinary native entry475 passes actual trusted gesture/session/two-view renders, not pixel acceptance; first two-view row1167.4ms and gate1277.7ms after click do not clear the1000ms requirement. Initial RAMholder471 failed; original factory cleans before throwing. Read-only diagnostic474 finds AWS_PROFILE unset/default CredentialsProviderError. The existing intended AWS_PROFILE=aerobeat read-only SDK check passes. Unchanged normal factory is now running once with that correct profile as holder476; no credential fallback, permissions change or token serialization. Startup proof also records a distinct background decode SHA34e09b8f before Workout; do not call different bytes a duplicate of the still-unrequested first Workout song.
+
+**Resume:** collect holder476 READY, then normal SCRIPTED calibration and immediate armed trace→Daily/Boxing/Workout. Compare the first actual Workout-song input SHA with its live server-final manifest, not an unrelated background decode. Collect real startup/frame results, normal stop/end/detach, release holder through its original cleanup, restore sleep/proximity/remove owned CDP/release Quest2; repeat SAME frozen R8 on a fresh Quest3 claim. No child imports or product edits remain. Bead22 stays open for the actual native boundary, no actor override.
 
 ## Previous checkpoint — December 10, 02:54 ET
 
