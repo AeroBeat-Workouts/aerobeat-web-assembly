@@ -1,37 +1,29 @@
 # Neutral male body turnaround references
 
-Status: approved C4 assignment, December9 18:53ET; in progress.
+Status: approved C4 assignment, December9 18:53ET; one localized paint correction remains.
 Owner: Task Lead session-ac7c7ec8-461f-4036-a216-16f142311665.
 Coordinator: pico/session-43415b9f-d800-4133-977e-393b093a76a8.
-Bead: `aerobeat-web-assembly-t225u`, claimed by owner.
-Repo: `/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate`, detachedHEAD; preserve current branch/state and push `HEAD:ghosts-xke31-ingame-review`.
+Bead: `aerobeat-web-assembly-t225u` (in progress).
+Repo: `/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate`, detachedHEAD. Preserve branch/state and push `HEAD:ghosts-xke31-ingame-review`.
 
-## Current decision and next check
+## Approved outcome and boundaries
 
-Make one coherent **reference drawing**, not a new model: neutral male1.80m T-pose, front/side/back/three-quarter at the same scale, scale bar and height. Use deterministic2D finish over real camera projections. Concept-B is the style and proportion authority; Opus's current body is only a camera/proportion guide.
+Deliver one neutral male concept-B reference sheet: same1.80m T-pose, front/true side/back/35°orthographic3q, common scale and ruler. Deliver PNG+index.html under `design/ghosts/evidence/turnarounds-002-body/` to C4 **and** Opus Lead pico/session-f21a7f5c-aeb4-458e-8c68-4117a156d6fb. Sibling handoff does not transfer assignment or model ownership.
 
-Next: obtain the exact frozen guide artifact and camera facts from Opus Lead f21a7f5c, then reuse existing real projections or render read-only guides under the assigned Spark-B CPU8–15 lane. No live Opus scene, scripts or files may be modified. Its CPU0–7 lane remains untouched. No modeling, new mesh/export, diffusion, paid generation, runtime or rig changes.
+Original approved012 front and round3 Flow/Boxing are design authority; see the owned reference-spec.md and README for exact paths/hashes. Hands must be open/flat, not the approved front's old pointing gesture. Immutable `opus-single-agent-002/frozen-b72/b72-high.glb` is only a read-only guide. Existing perspective tq is not reused. Back/depth and unseen returns are explicit proposals, not original truth.
 
-Source handoff resolved: Opus supplied immutable `opus-single-agent-002/frozen-b72/`, including existing high/8.9kGLBs and actual768-square front/side/back/tq renders. b72 is1.809m tall, Z-up Blender/-Yfront, GLBY-up; hands horizontal, slight A-stance. Existing tq is perspective, so it cannot be reused as a common-scale final view. Parent will rasterize the existing triangles with four explicit orthographic camera bases, the same method as equipment, not new geometry. On19:06 registry retry the current C4 B claim14933e47ae114fcb9a5479bca18a7c0a was verified again; CPU8–15 remains the assigned lane. Initial transient registry failure caused no launch or local heavy fallback. Child reference-spec.md is received/inspected; .1 closed.
+**No modeling, mesh/export edits, paid generation, diffusion, rig/runtime/SDK or equipment changes.** Existing source gets only a uniform1.80m display transform. B CPU8–15 is this lane under C4's assigned claim14933e47; Opus0–7 untouched. Native8GiB/no-swap/300s, cached Pillow, no install/pull. Require complete PID/TID/cgroup/unit/GPU/local-driver return before actual image inspection. Registry recovered19:06 after an initial no-launch outage.
 
-## Authority and outputs
+## Milestones
 
-- Approved male concept-B T-pose front: `design/ghosts/evidence/round7-reference-001/trial-012-concept-b-pose-reference/front/front.png`, SHAab550a19a6a902665b812bbf68aae5a8aed2a1c892bf4acc75240b61b4a4a228. Derrick's requested correction is ordinary open flat hands, not its curled/pointing gesture; confirm in project decisions and the actual guide.
-- Original style renders: `design/ghosts/concepts/round3/b-contour-flow.png` and `b-contour-boxing.png`. Graphite/teal masculine athletic body, featureless head, restrained aqua anatomical contour lines. Perspective/action proportions are not orthographic measurements.
-- Opus reference measurements: `design/ghosts/evidence/opus-single-agent-002/ref/proportions.md`. Proposed unseen-side/back contour routing must be labeled as concept design, not claimed visible in the original front.
-- Deliverables owned here: `design/ghosts/evidence/turnarounds-002-body/`, including finalPNG, index.html, concise method/limits, reference spec and fresh literal reviews. Parent owns final art and guide/paint scripts; child9e33a69b owns only reference-spec.md.
-- Final paths go to C4 and Opus Lead pico/session-f21a7f5c-aeb4-458e-8c68-4117a156d6fb. This sibling handoff is not assignment or source ownership transfer.
+1. **Done — inputs.** Opus source/camera handoff pinned. Reference child9e33a69b/.1 closed and inspected. Native C4 goal controls this assignment; prior equipment remains delivered, awaiting Derrick.
+2. **Done — projections.** Four actual792px body heights at440px/m;220px0.50m ruler; same body/cameras/extents/source hash. All four completed drawing jobs fully returned before images. Actual bounds and run details are in the artifact README and per-run JSON, not duplicated here.
+3. **Active — drawing.**001 dashed paint/rear light fixed in002.002 disconnected contour map fixed in003;003's grazing patch narrowed in004. Preserved/pushed checkpoints35fa4ec5, eb732ce5 and87bdec31 precede those fixes.004 remains NOT YET because one outer-pec route is thick/kinked in side/3q. No other blocking art defects remain from the current reviews.
+4. **Active — literal review/correction.** Fresh002 criticsd7a5f2d7(.2)/2c0bb136(.3) and fresh004 critics1f58d8b9(a2bls)/005fab7d(i6i9w) completed/closed, all reports/images received. The004 pair independently agrees on one local paint blocker; original/body/all-view/joint/hand/foot closeups were inspected. Guide shoulder/pec/feet, neutral lighting and adapted thigh routing are disclosed non-blocking deltas. Parent opened actual sheets and literal defect crops.
+5. **Active — delivery.** Finish corrected candidate, same critics' focused actual-image follow-up, board/README/limits and actual PNG/ruler/source/link checks. Update native rows; owned commit/push/exact remote verification; close Bead/Dolt, archive plan, hand off PNG+board to C4+Opus and stop before modeling/human approval.
 
-## Executable slices
+## Exact continuation
 
-1. **In progress — references and source:** parent claims Bead and recovers exact guide/camera/height facts. Child9e33a69b independently extracts visible concept-B style/proportions into reference-spec.md; no modeling or art edits.
-2. **Pending — real projections:** preserve immutable source bytes; use equal orthographic scale in front/side/back and distinct3q. Normalize whole-object display height to1.80m only if needed, recording actual transform. Prefer existing actual guides. Any new Spark guide workload must use current assigned claim, CPU8–15, native memory/swap/deadline containment and full return before image inspection; reuse the already approved cached renderer, no install/pull.
-3. **Pending — deterministic finish:** consistent graphite/teal surface and aqua contour routing using one shared source-surface paint rule. Maintain body identity, open hands, T-pose, floor/crown alignment and same scale. Source model is not design truth: disclose visible residuals against the approved concept rather than claiming fidelity from a camera label.
-4. **Pending — literal critique and fixes:** fresh independent critics inspect original renders and all final views plus neck/shoulder/elbow/wrist/hand/groin/knee/ankle/foot zooms. Check proportions, lines crossing view boundaries, material zones, gaps/floatingparts, limbs/hands and T-pose. Correct demonstrated art defects only; no new model. Do not replace visual checks with scores or a new proof framework.
-5. **Pending — documentation and delivery:** write concise board/README with exact authority,1.80m and scale, proposed unseen design and residuals. Validate actual PNG size/content/ruler/links, preserve source hashes, commit/push explicit owned paths, close Bead/Dolt, deliver to C4+Opus. Archive completed plan; stop before modeling.
+Both004 critics settled NOT YET. Parent completed `reviews/paint-route-debug.md` **before further code edits**: lower join tangent is discontinuous, and actual guide normals show1.88×median/2.65×max planar-width amplification. Do not repeat blind inward shifts. Checkpoint004 and reports; replace the two local routes with one tangent-continuous quarter-ellipse and surface-normal-aware distance. Generate005 in a fresh contained attempt, collect full return, inspect actual front/side/3q and unchanged bounds/source, then ask the same independent critics to verify only this fix plus regressions. No running child/heavy job; jobs129/132/144/148 collected. Timer95 armed.
 
-## Evidence and orchestration
-
-Reference art only; `ui_fidelity` is not applicable. Local generated-artifact and manual visual checks do not prove an installed model, rig, fit, performance or human approval. Native acceptance belongs to session-ac7c7ec8; add independent body-front/side/back/3q required rows after source/camera contract is pinned, retaining previous40 rows untouched. Do not duplicate the live matrix here.
-
-The preceding equipment goal is complete; request C4's native goal control for this newly delegated task rather than treating a peer assignment as a new direct human goal request. Hourly timer schedule-95 is armed. Preserve unrelated dirty Opus work; currentHEAD at startupc2999a2c. Checkpoint approved inputs and plan before consequential code changes. No new gates beyond actual assignment failures/requirements.
+Acceptance owner is session-ac7c7ec8. Native required keys: `body-turnaround.front`, `.side`, `.back`, `.three-quarter`; all40 historical required rows remain untouched. Do not duplicate the live matrix. `ui_fidelity` N/A: reference art only, never model/fit/installed/game/rig/performance/human approval. Preserve400+ unrelated dirty files and Opus's live work. Stop verification once the agreed checks pass.

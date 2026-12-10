@@ -62,15 +62,16 @@ def stroke_distance(p):
                     d = min(d, q)
                 if 1.465 < z < 1.555 and z >= height:
                     d = min(d, abs(q-(.063+.20*(z-1.48))))
-                if q <= .170:
+                if q <= .155:
                     d = min(d, abs(z-under)/math.sqrt(1+slope*slope))
-                # Close the outer pec into the shoulder sweep, not a blunt side tail.
-                bottom, top = chest(.170)[0], collar(.205)[0]
+                # Keep the joined route on the frontal mass, not grazing the guide's
+                # near-tangent armpit, where projection would broaden it into a patch.
+                bottom, top = chest(.155)[0], collar(.190)[0]
                 if bottom <= z <= top:
                     t = (z-bottom)/(top-bottom)
-                    outer = .170+.035*t*t
+                    outer = .155+.035*t*t
                     slope = .070*t/(top-bottom)
-                    d = min(d, abs(q-outer)/math.sqrt(1+slope*slope))
+                    d = min(d, 1.30*abs(q-outer)/math.sqrt(1+slope*slope))
                 if .780 <= z <= under:
                     if z >= .980:
                         rail = .098+.34*(z-1.035)**2

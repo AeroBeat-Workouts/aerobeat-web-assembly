@@ -1,0 +1,293 @@
+[
+  {
+    "file": "neck-shoulder-underarm-pec.png",
+    "views": [
+      "front",
+      "side",
+      "back",
+      "three-quarter"
+    ],
+    "boxes": [
+      [
+        355,
+        145,
+        655,
+        320
+      ],
+      [
+        425,
+        145,
+        585,
+        320
+      ],
+      [
+        355,
+        145,
+        655,
+        320
+      ],
+      [
+        375,
+        145,
+        640,
+        320
+      ]
+    ],
+    "zoom": 3
+  },
+  {
+    "file": "elbow-wrist-hand.png",
+    "views": [
+      "front",
+      "side",
+      "back",
+      "three-quarter"
+    ],
+    "boxes": [
+      [
+        140,
+        195,
+        390,
+        280
+      ],
+      [
+        465,
+        190,
+        555,
+        275
+      ],
+      [
+        140,
+        195,
+        390,
+        280
+      ],
+      [
+        590,
+        195,
+        825,
+        280
+      ]
+    ],
+    "zoom": 3
+  },
+  {
+    "file": "abdomen-flank-hip-groin.png",
+    "views": [
+      "front",
+      "side",
+      "back",
+      "three-quarter"
+    ],
+    "boxes": [
+      [
+        420,
+        295,
+        605,
+        505
+      ],
+      [
+        440,
+        295,
+        595,
+        505
+      ],
+      [
+        420,
+        295,
+        605,
+        505
+      ],
+      [
+        420,
+        295,
+        605,
+        505
+      ]
+    ],
+    "zoom": 3
+  },
+  {
+    "file": "thigh-knee.png",
+    "views": [
+      "front",
+      "side",
+      "back",
+      "three-quarter"
+    ],
+    "boxes": [
+      [
+        400,
+        475,
+        625,
+        665
+      ],
+      [
+        435,
+        475,
+        595,
+        665
+      ],
+      [
+        400,
+        475,
+        625,
+        665
+      ],
+      [
+        405,
+        475,
+        625,
+        665
+      ]
+    ],
+    "zoom": 3
+  },
+  {
+    "file": "ankle-foot.png",
+    "views": [
+      "front",
+      "side",
+      "back",
+      "three-quarter"
+    ],
+    "boxes": [
+      [
+        365,
+        735,
+        655,
+        835
+      ],
+      [
+        415,
+        735,
+        550,
+        835
+      ],
+      [
+        365,
+        735,
+        655,
+        835
+      ],
+      [
+        350,
+        735,
+        605,
+        835
+      ]
+    ],
+    "zoom": 3
+  },
+  {
+    "reference": "012",
+    "path": "design/ghosts/evidence/round7-reference-001/trial-012-concept-b-pose-reference/front/front.png",
+    "boxes": [
+      [
+        590,
+        280,
+        925,
+        580
+      ],
+      [
+        120,
+        390,
+        570,
+        500
+      ],
+      [
+        610,
+        530,
+        910,
+        870
+      ],
+      [
+        550,
+        840,
+        985,
+        1190
+      ],
+      [
+        540,
+        1310,
+        990,
+        1480
+      ]
+    ],
+    "zoom": 3
+  },
+  {
+    "reference": "flow",
+    "path": "design/ghosts/concepts/round3/b-contour-flow.png",
+    "boxes": [
+      [
+        355,
+        205,
+        665,
+        420
+      ],
+      [
+        240,
+        365,
+        420,
+        505
+      ],
+      [
+        405,
+        380,
+        615,
+        600
+      ],
+      [
+        315,
+        560,
+        720,
+        790
+      ],
+      [
+        265,
+        835,
+        770,
+        985
+      ]
+    ],
+    "zoom": 3
+  },
+  {
+    "reference": "boxing",
+    "path": "design/ghosts/concepts/round3/b-contour-boxing.png",
+    "boxes": [
+      [
+        355,
+        180,
+        685,
+        420
+      ],
+      [
+        325,
+        280,
+        705,
+        425
+      ],
+      [
+        425,
+        340,
+        635,
+        590
+      ],
+      [
+        335,
+        560,
+        705,
+        855
+      ],
+      [
+        220,
+        825,
+        805,
+        1000
+      ]
+    ],
+    "zoom": 3
+  }
+]
