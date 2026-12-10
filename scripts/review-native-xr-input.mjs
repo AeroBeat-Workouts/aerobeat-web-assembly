@@ -122,7 +122,7 @@ export function attachReviewNativeXrInput(integration, options = {}) {
         state.rayPatched = true;
       }
       state.raySpace = space;
-      return { inputLabel: 'SCRIPTED', nativeOffsetSpace: true };
+      return { inputLabel: 'SCRIPTED', rayData: 'fixture-offset-reference-space', nativeOffsetSpace: true, physicalControllerTruth: false };
     },
     aim(name, hand = 'right') {
       sourceFor(hand);
@@ -142,7 +142,9 @@ export function attachReviewNativeXrInput(integration, options = {}) {
       return this.ray(hand, origin, q);
     },
     snapshot() { return { inputLabel: 'SCRIPTED', attached, frames, sameSession: xr.session === session,
-      sources: sources.map(s => ({ id: s.id, hand: s.handedness, selecting: s.selecting, squeezing: s.squeezing })) }; },
+      physicalControllerTruth: false,
+      sources: sources.map(s => ({ id: s.id, hand: s.handedness, selecting: s.selecting, squeezing: s.squeezing,
+        rayData: attached && states.get(s).rayPatched ? 'SCRIPTED fixture-offset-reference-space' : 'native targetRaySpace unmodified' })) }; },
     detach
   };
 }

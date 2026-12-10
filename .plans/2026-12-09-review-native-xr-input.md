@@ -90,8 +90,16 @@ That identity remains valid. Native private hand updates still use their origina
 It does not patch XRFrame.getPose, fabricate XRPose, change menu.hands or call UI callbacks.
 If this browser disallows own-property shadowing, `ray/aim` reports that concrete gap.
 `capabilities.nativeMenuAim` reports API availability only, not installed acceptance.
-Parent must verify actual native getPose resolves the offset space and ordinary menu
-hold/UI acts on it; source fixture tests do not establish that device result.
+Parent's19:13 native capability probe reports a genuine offset space resolving through
+actual native XRFrame.getPose in the same session (artifact
+`.tmp/quest3-native-scripted-space-capability.json`). This is Parent-reported native API
+capability, not this worker's device execution or UI acceptance. Ordinary menu hold/UI
+still needs Parent's actual check. `ray/aim` return and `snapshot` explicitly label
+`rayData` as SCRIPTED fixture-offset-reference-space and `physicalControllerTruth:false`.
+A native `emulatedPosition:false` flag does NOT establish physical-controller origin.
+The private source object pointer remains unchanged, but its PUBLIC targetRaySpace
+accessor is shadowed on that same object. A proxy public inputSource would break PC's
+native strict-identity event lookup and is intentionally not used.
 
 ## Validation
 

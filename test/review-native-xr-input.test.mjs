@@ -86,7 +86,9 @@ test('offset-space adapter uses unchanged native source identity and restores na
   const h = attachReviewNativeXrInput(f.integration, options);
   try {
     assert.equal(h.capabilities.nativeMenuAim, true);
-    h.aim('continue');
+    assert.deepEqual(h.aim('continue'), { inputLabel: 'SCRIPTED', rayData: 'fixture-offset-reference-space', nativeOffsetSpace: true, physicalControllerTruth: false });
+    assert.equal(h.snapshot().sources[1].rayData, 'SCRIPTED fixture-offset-reference-space');
+    assert.equal(h.snapshot().physicalControllerTruth, false);
     assert.equal(source.inputSource, native); assert.equal(source._xrInputSource, native);
     assert.equal(source.inputSource.targetRaySpace, offsets[0]); assert.equal(f.xr._referenceSpace, base);
     const t = offsets[0].transform, d = new Quat(t.orientation.x,t.orientation.y,t.orientation.z,t.orientation.w).transformVector(new Vec3(0,0,-1));
