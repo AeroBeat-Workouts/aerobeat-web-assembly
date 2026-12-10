@@ -229,6 +229,16 @@ def ms_bake(H,extras,tris=1150,res=1024,lowsrc=None,offset=0.0,post=None,ray=.00
     nt.nodes.active=t
     bpy.ops.object.bake(type='EMIT',use_selected_to_active=True,cage_extrusion=.004,max_ray_distance=ray,margin=4)
     for nt2,out,old in saved: nt2.links.new(old,out.inputs['Surface'])
+    import numpy as np
+    im=imgs['col'];W_,H_=im.size;a=np.array(im.pixels[:]).reshape(H_,W_,4)
+    miss=(a[:,:,:3].sum(2)<1e-4)
+    for it in range(40):
+        if not miss.any(): break
+        acc=np.zeros_like(a[:,:,:3]);cnt=np.zeros((H_,W_))
+        for dy,dx in ((1,0),(-1,0),(0,1),(0,-1)):
+            sh=np.roll(np.roll(a[:,:,:3],dy,0),dx,1);ok=~np.roll(np.roll(miss,dy,0),dx,1);acc+=sh*ok[:,:,None];cnt+=ok
+        fill=miss&(cnt>0);a[fill,:3]=acc[fill]/cnt[fill][:,None];miss&=~fill
+    a[:,:,3]=1;im.pixels[:]=a.ravel()
     imgs['col'].filepath_raw=str(R/'out'/'bake_col.png');imgs['col'].file_format='PNG';imgs['col'].save();imgs['col'].pack()
     nt.nodes.remove(te);b.inputs['Emission Strength'].default_value=0.0
     b.inputs['Metallic'].default_value=.0;b.inputs['Roughness'].default_value=.32

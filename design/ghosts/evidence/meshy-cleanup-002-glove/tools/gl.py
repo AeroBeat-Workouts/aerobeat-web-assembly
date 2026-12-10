@@ -110,6 +110,8 @@ def gl_decal(name,target,cx,cz,w,h,img,nx=8,ny=3,lift=.0012,ellipse=False):
     for j in range(ny):
         for i in range(nx):
             a=j*(nx+1)+i;f.append((a,a+1,a+nx+2,a+nx+1))
+    if ellipse:
+        f=[q for q in f if ((sum(uv[k][0] for k in q)/4-.5)**2+(sum(uv[k][1] for k in q)/4-.5)**2)<.25]
     me=bpy.data.meshes.new(name);me.from_pydata(v,[],f);me.update();ul=me.uv_layers.new()
     for p in me.polygons:
         for li in p.loop_indices: ul.data[li].uv=uv[me.loops[li].vertex_index]
