@@ -13,7 +13,7 @@ import { homeV2State } from './screens-home-v2.js';
 import { SEARCH_CATALOG, listArrows, ARROW_ROW, rowsThatFit } from './screens-search-v2.js';
 import { demoAction } from './demo-picker.js';
 import { SIZE, BODY_TOP, BAND, COLUMNS, narrowColumn, fit, panel, plate, btn, arrowBtn, redrawAll, subPageStrip,
-  heading, prose, listRow, attach, rowCentre, listCentre, listBottom, ROW, fmtTime, divider , twoLineBaselines } from './v2-panels.js';
+  heading, prose, listRow, attach, rowCentre, listCentre, listBottom, ROW, LIST, fmtTime, divider , twoLineBaselines } from './v2-panels.js';
 
 const ROUTE = 'home-v2-create';
 narrowFramedScreens.add(ROUTE);
@@ -384,6 +384,35 @@ function uploadPanel(ctx, x, w, views) {
   return views.upload;
 }
 
+// Critic r3 191: Upload music is a three-panel page like the other Create tabs: recent uploads (left), the form
+// (centre) and the upload rules (right). Review-local fixtures: the newest four of your songs, one per state.
+const UPLOAD_STATE = { making: 'Making maps…', ready: 'Ready', failed: 'Upload failed', removed: 'Removed' };
+const RECENT = ['ready', 'making', 'failed', 'removed'].map(st => MUSIC.songs.find(x => x.state === st)).filter(Boolean);
+function recentUploads(ctx, x, w, views) {
+  const { kit } = ctx, u = createV2State.upload, inner = w - SIZE.inner * 2;
+  const owner = panel(kit, 'create-upload-recent', x, BODY_TOP, w, H, (g, W) => heading(g, W, 'Your uploads', `${MUSIC.songs.length} songs in Library`));
+  // A finished upload joins the top of the list; the list is static otherwise.
+  const recent = () => u.phase === 'ready' && u.file ? [{ title: u.file.name.replace(/\.[a-z0-9]+$/i, ''), length: u.file.length, state: 'ready' }, ...RECENT] : RECENT;
+  const n = Math.min(RECENT.length, rowsThatFit(H - SIZE.inner - ROW.firstWithSub, LIST.pitch, TARGET_GAP));
+  const rows = Array.from({ length: n }, (_, i) => listRow(kit, `create-upload-recent-${i}`, x, listCentre(BODY_TOP, i, ROW.firstWithSub), inner, {
+    title: () => recent()[i].title, detail: () => `${UPLOAD_STATE[recent()[i].state]}${recent()[i].state === 'ready' ? ' · ' + recent()[i].length : ''}`,
+    mark: () => recent()[i].state === 'ready' ? 'check' : null }));
+  views.recent = [owner, ...rows];
+  return views.recent;
+}
+function uploadRules(ctx, x, w, views) {
+  const owner = panel(ctx.kit, 'create-upload-rules', x, BODY_TOP, w, H, (g, W) => {
+    heading(g, W, 'Upload rules');
+    let y = prose(g, 'Only upload music you own or have permission to use.', SIZE.inner, 104, W - SIZE.inner * 2, { limit: 3 });
+    y = prose(g, 'MP3, WAV or FLAC, up to 15 minutes. Up to 12 new songs a day.', SIZE.inner, y + 18, W - SIZE.inner * 2, { limit: 3 });
+    prose(g, 'A copyright notice removes the song and adds a strike.', SIZE.inner, y + 18, W - SIZE.inner * 2, { limit: 3 });
+    divider(g, H - 92, W);
+    fit(g, `${createV2State.upload.phase === 'ready' ? 4 : 3} of 12 today`, SIZE.inner, H - 46, BODY, W - SIZE.inner * 2);
+  });
+  views.rules = [owner];
+  return views.rules;
+}
+
 // ---- d) DMCA strikes ---------------------------------------------------------------------------
 const currentStrike = () => createV2State.strikes.find(k => k.id === createV2State.strike) ?? createV2State.strikes[0];
 function strikesList(ctx, x, w, views) {
@@ -445,7 +474,7 @@ function refresh(menu, views) {
 const PAGES = {
   playlists: [['list', playlistsList], ['edit', playlistEditor], ['preview', playlistPreview]],
   new: [['catalog', catalogFilters], ['songs', catalogResultsPanel], ['playlist', draftPanel]],
-  upload: [['upload', uploadPanel]],
+  upload: [['recent', recentUploads], ['upload', uploadPanel], ['rules', uploadRules]],
   dmca: [['strikes', strikesList], ['replace', replacementsPanel], ['about', strikeInfo]],
 };
 function demo({ kit, nav, menu }, views) {
@@ -474,7 +503,8 @@ function build(ctx) {
   if (narrow) {
     const tabs = NARROW_TABS[s.tab], { x, w } = narrowColumn();
     if (tabs.length && !tabs.some(t => t.key === s.narrowTab[s.tab])) s.narrowTab[s.tab] = tabs[1]?.key ?? tabs[0].key;
-    const [, fn] = page.find(([key]) => key === s.narrowTab[s.tab]) ?? page[0];
+    // Upload has no phone sub-tabs: its form (keyed like the tab) is the phone page.
+    const [, fn] = page.find(([key]) => key === s.narrowTab[s.tab]) ?? page.find(([key]) => key === s.tab) ?? page[0];
     return [...panelSwitcher(ctx, { id: 'create', tabs, selected: s.narrowTab[s.tab], onSelect: key => { s.narrowTab[s.tab] = key; nav.refresh(); } }), ...strip, ...fn(ctx, x, w, views)];
   }
   if (page.length === 1) return [...strip, ...page[0][1](ctx, COLUMNS.centre.x, COLUMNS.centre.w, views)];

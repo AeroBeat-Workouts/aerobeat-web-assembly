@@ -497,6 +497,10 @@ for (const [suffix, viewport] of [['', { width: 1600, height: 1000 }], ['-phone'
   [`home-v2-tracking-ready${suffix}`, 'setup-tracking', {}, { ...firstRunChoice, input: 'webcam' }, trackingFixture('ready'), viewport],
   [`home-v2-tracking-error${suffix}`, 'setup-tracking', {}, { ...firstRunChoice, input: 'webcam' }, trackingFixture('error'), viewport],
 );
+// Append-only Derrick Dec 9 14:21/14:28: Settings > Camera Menu Controls (kit shared single-choice body) at the host
+// default, Two-Hand Hold selected (flat + VR).
+SHOTS.push(['home-v2-settings-camera-controls', 'home-v2-camera-controls', { from: 'home-v2', fromParams: { panel: 'settings' } }, { account: 'free' },
+  "delete window.__ml.state.prefs.cameraControls; window.__ml.nav.go('home-v2-camera-controls', { from: 'home-v2', fromParams: { panel: 'settings' } });"]);
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !RETIRED.test(l) && (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
@@ -568,24 +572,49 @@ const SCROLL_PRESSES = {
   'home-v2-friends-scrolled': [['v2-friends-down', 2]],
   'home-v2-activity-scrolled': [['v2-activity-down', 3]],
   'home-v2-scroll-peek': [['v2-row-next-0', 2], ['v2-row-next-1', 1], ['v2-friends-down', 1]],
-  'home-v2-preview-mirror-speed': [['preview-modifiers-down', 3]],
-  'home-v2-preview-mirror-speed-phone': [['preview-modifiers-down', 3]],
-  'home-v2-preview-modifiers-guest': [['preview-modifiers-down', 3]],
+  // 'end': the Modifiers rows are variable-height, so a fixed count can stop mid-list. Press until the native Down
+  // chevron is disabled at rest (verified end of list), at most END_PRESS_CAP presses; the log records the result.
+  // The third field names the list's row keys (prefix), used to measure the final offset.
+  'home-v2-preview-mirror-speed': [['preview-modifiers-down', 'end', 'preview-mod-']],
+  'home-v2-preview-mirror-speed-phone': [['preview-modifiers-down', 'end', 'preview-mod-']],
+  'home-v2-preview-modifiers-guest': [['preview-modifiers-down', 'end', 'preview-mod-']],
 };
+const END_PRESS_CAP = 12;
 // Presses after OPEN_PRESSES (a list inside a presenter-local tab, e.g. Avatar's Icon list).
 const LATE_SCROLL_PRESSES = { 'home-v2-avatar-icons': [['avatar-icons-down', 2]] };
-async function scrollPresses(page, label, presses = SCROLL_PRESSES) {
-  for (const [key, count] of presses[label] ?? []) for (let n = 0; n < count; n++) {
-    await page.waitForFunction(() => !window.__ml.scrollBusy(), null, { timeout: 5000 });
-    const ready = await page.evaluate(key => {
+async function scrollPresses(page, label, presses = SCROLL_PRESSES, mode = '') {
+  for (const [key, count, rowPrefix] of presses[label] ?? []) {
+    const toEnd = count === 'end';
+    // The list's scroll offset, read from a row the list moves: its design y now vs. at the start (px scrolled).
+    const rowY = row => page.evaluate(([prefix, row]) => {
+      const rows = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && i.key?.startsWith(prefix));
+      const it = row ? rows.find(i => i.key === row) : rows[0];
+      return it ? { key: it.key, y: it.y } : null;
+    }, [rowPrefix, row]);
+    const first = toEnd ? await rowY() : null;
+    let pressed = 0;
+    for (; pressed < (toEnd ? END_PRESS_CAP : count); pressed++) {
+      await page.waitForFunction(() => !window.__ml.scrollBusy(), null, { timeout: 5000 });
+      const ready = await page.evaluate(key => {
+        const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
+        return Boolean(it?.target && !it.hidden && !it.disabled);
+      }, key);
+      if (!ready) break;
+      if (!await page.evaluate(key => window.__ml.select(key), key)) throw new Error(`Scroll control unavailable: ${key} (${label})`);
+      // Kit scroll tween is 300 ms; then wait until no shared part has moved for a frame window.
+      await page.waitForTimeout(350);
+      await page.waitForFunction(() => !window.__ml.scrollBusy(), null, { timeout: 5000 });
+    }
+    if (!toEnd) continue;
+    // Verified end: at rest the Down chevron exists, shows and is disabled (the kit disables it at the list limit).
+    await page.waitForTimeout(100);
+    const down = await page.evaluate(key => {
       const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
-      return Boolean(it?.target && !it.hidden && !it.disabled);
+      return it ? { hidden: Boolean(it.hidden), disabled: Boolean(it.disabled || it.target?.disabled) } : null;
     }, key);
-    if (!ready) break;
-    if (!await page.evaluate(key => window.__ml.select(key), key)) throw new Error(`Scroll control unavailable: ${key} (${label})`);
-    // Kit scroll tween is 300 ms; then wait until no shared part has moved for a frame window.
-    await page.waitForTimeout(350);
-    await page.waitForFunction(() => !window.__ml.scrollBusy(), null, { timeout: 5000 });
+    const last = first && await rowY(first.key), offset = first && last ? Math.round(first.y - last.y) : null;
+    console.log(`  scroll ${label} ${mode}: ${key} pressed ${pressed}, offset ${offset ?? '?'} px (${first?.key ?? 'no row'}), down ${down ? down.hidden ? 'hidden' : down.disabled ? 'disabled' : 'ENABLED' : 'absent'}`);
+    if (!down || down.hidden || !down.disabled) throw new Error(`Scroll did not reach the verified end: ${key} (${label} ${mode}) after ${pressed} presses: ${JSON.stringify(down)}`);
   }
   if (presses[label]) await page.waitForTimeout(100);
 }
@@ -618,7 +647,7 @@ async function show(page, [label, screen, params, patch, js]) {
     // Every standalone anchor owns its footer origin, never the previous Lobby.
     // Home fixtures may then select their explicit panel in setup JS.
     ml.homeV2State.panel = screen === 'weekly-goal' ? (params.edit ? 'settings' : 'home')
-      : screen.startsWith('settings') || ['home-v2-calibration', 'home-v2-audio', 'home-v2-achievements', 'home-v2-theme', 'home-v2-avatar', 'u13-parent-dashboard', 'u13-family'].includes(screen) ? 'settings'
+      : screen.startsWith('settings') || ['home-v2-calibration', 'home-v2-audio', 'home-v2-camera-controls', 'home-v2-achievements', 'home-v2-theme', 'home-v2-avatar', 'u13-parent-dashboard', 'u13-family'].includes(screen) ? 'settings'
       : params.fromParams?.panel || params.panel || 'home';
     if (js) { (0, eval)(js); if (screen === 'results') ml.nav.go('results', params); else if (screen === 'pause') ml.nav.go('pause', params); }
     else ml.nav.go(screen, params);
@@ -675,7 +704,7 @@ async function show(page, [label, screen, params, patch, js]) {
       .some(i => i.alive && !i.removing && !i.hidden && i.key === 'search-popup' && i.show >= 1));
     await page.waitForTimeout(100);
   }
-  await scrollPresses(page, label);
+  await scrollPresses(page, label, SCROLL_PRESSES, await page.evaluate(() => window.__ml.menu.xr.active) ? 'VR' : 'flat');
   await openPresses(page, label);
   await scrollPresses(page, label, LATE_SCROLL_PRESSES);
   if (label === 'music-add-form') {

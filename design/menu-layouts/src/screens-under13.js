@@ -15,7 +15,7 @@
 // changed in Kai Family Connect (external link, mocked); (d) France's child agreement is not modelled.
 import { T, rr, glyph, toggle, palette, onboardingPanel, onboardingGeometry, onboardingButton, setOnboardingEnabled,
   celebrationBurst, panelSwitcher, isNarrow, narrowFramedScreens, NARROW, strokeWidth } from '@aerobeat/web-ui/menu-kit';
-import { TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP, onTokens, SWITCHED, LABEL_SM, liveOnboardingGeometry } from './tokens.js';
+import { TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP, onTokens, SWITCHED, LABEL_SM, LAYOUT, liveOnboardingGeometry } from './tokens.js';
 import { state, signedIn } from './data.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
 import { demoAction, registerDemoStates } from './demo-picker.js';
@@ -288,7 +288,9 @@ narrowFramedScreens.add(DASH);
 // so the narrow tabs never sit on the panel headings (overlap check, Dec 7).
 let H, TOP, BOTTOM;
 onTokens(() => { TOP = SWITCHED.top; BOTTOM = SWITCHED.bottom; H = BOTTOM - TOP; });
-const WIDE = { child: { x: 255, w: 450 }, perms: { x: 800, w: 600 }, data: { x: 1345, w: 450 } };
+// Wide slots come from the live kit layout (kit.layout.columns, as the shared ParentDashboard body does), so in VR
+// the three panels keep the kit's insets and gutters instead of the flat frame's edge-to-edge 30–1570 (critic r3 224).
+const wide = () => { const [child, perms, data] = LAYOUT.columns([450, 600, 450]); return { child, perms, data }; };
 const consentLine = rec => ({ approved: 'Given Dec 5, 2026', withdrawn: 'Withdrawn', deleted: 'Account deleted' }[rec.consent] ?? 'Waiting for you');
 /** This record's parent allows the capability (rooms/movement/voice also need Friends). */
 const recAllows = (rec, key) => rec.consent === 'approved' && rec.parent[key] === true && (!NEEDS_FRIENDS.has(key) || rec.parent.friends === true);
@@ -404,7 +406,8 @@ function permsPanel(ctx, x, w, { profile, rec }) {
   const items = PARENT_PERMISSIONS.map(p => ({ h: width => permHeight(rec, width, p), make: (px, py, pw, ph) => permRow(ctx, rec, p, px, py, pw, ph) }));
   const key = `${DASH}:${profile.id}`;
   if (permStore.route !== key) { permStore.route = key; permStore.offset = 0; }
-  return [owner, ...scrollList(ctx, { id: 'u13-perms', owner, x, top, w: inner, h: linkY - TARGET_MIN / 2 - TARGET_GAP - top, items, store: permStore, snap: true }), kai];
+  // Explicit owner panel: in VR every row, arrow and the link turn with the yawed side panel (critic r3 224).
+  return [owner, ...[...scrollList(ctx, { id: 'u13-perms', owner, x, top, w: inner, h: linkY - TARGET_MIN / 2 - TARGET_GAP - top, items, store: permStore, snap: true, pinArrows: true }), kai].map(it => Object.assign(it, { panel: owner }))];
 }
 function dataPanel(ctx, x, w, { profile, rec }) {
   const { nav } = ctx, inner = w - PAD * 2, ended = rec.consent !== 'approved';
@@ -430,9 +433,10 @@ function dataPanel(ctx, x, w, { profile, rec }) {
   const download = btn(0, 'u13-download', rec.downloaded ? 'Download ready · 24 h' : 'Download data', () => {
     rec.downloaded = true; download.label = 'Download ready · 24 h'; download.redraw();
   }, { disabled: rec.consent === 'deleted' });
-  return [owner, download,
+  return [owner, ...[download,
     btn(1, 'u13-delete', 'Delete account', () => nav.go('u13-parent-confirm', { action: 'delete', child: profile.id }), { disabled: ended }),
-    btn(2, 'u13-withdraw', 'Withdraw consent', () => nav.go('u13-parent-confirm', { action: 'withdraw', child: profile.id }), { disabled: ended })];
+    btn(2, 'u13-withdraw', 'Withdraw consent', () => nav.go('u13-parent-confirm', { action: 'withdraw', child: profile.id }), { disabled: ended })]
+    .map(it => Object.assign(it, { panel: owner }))];   // the buttons turn with the yawed VR side panel (critic r3 224)
 }
 function dashboard(ctx) {
   const { nav, menu, params = {} } = ctx;
@@ -453,7 +457,8 @@ function dashboard(ctx) {
     const body = t === 'perms' ? permsPanel(ctx, x, width, child) : t === 'data' ? dataPanel(ctx, x, width, child) : [childPanel(ctx, x, width, child)];
     return [...panelSwitcher(ctx, { id: 'u13-dash', tabs, selected: t, onSelect: key => { u13State.dashTab = key; nav.refresh(); } }), ...body];
   }
-  return [childPanel(ctx, WIDE.child.x, WIDE.child.w, child), ...permsPanel(ctx, WIDE.perms.x, WIDE.perms.w, child), ...dataPanel(ctx, WIDE.data.x, WIDE.data.w, child)];
+  const W = wide();
+  return [childPanel(ctx, W.child.x, W.child.w, child), ...permsPanel(ctx, W.perms.x, W.perms.w, child), ...dataPanel(ctx, W.data.x, W.data.w, child)];
 }
 /** Settings > Family: one row per linked child; selecting one opens that child's dashboard. */
 function family(ctx) {

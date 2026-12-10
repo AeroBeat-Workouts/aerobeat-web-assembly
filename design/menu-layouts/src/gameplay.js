@@ -8,7 +8,7 @@
 // button under the panel (everything else lives in the pause panel), "Exit workout" instead of
 // "Quit playlist", and an interstitial between songs (Up next, progress, stats, a 10 s countdown).
 import { C, SOFT, T, glyph, coverDisc, hairline, sunPill, rr, makeCanvas, wrapLines, FONT, palette,
-  drawTransitionSign, strokeWidth } from '@aerobeat/web-ui/menu-kit';
+  drawTransitionSign, transitionLabels, transitionIconScale, strokeWidth } from '@aerobeat/web-ui/menu-kit';
 import { state, signedIn, isPaid, FRIENDS, PLAYLISTS } from './data.js';
 import { cover } from './data.js';
 import { demoAction, registerDemoStates } from './demo-picker.js';
@@ -124,15 +124,39 @@ function feedbackWidth(label) {
   if (!fbWidths.has(label)) { const g = document.createElement('canvas').getContext('2d'); g.font = `800 84px ${FONT}`; fbWidths.set(label, g.measureText(label).width + 24); }
   return fbWidths.get(label);
 }
-/** Tangent-space rectangles of the HUD parts that sit over the notes right now. */
+// Critic r3 185: a note just touching the hit word or the sign's label still read as "under" the text. Text
+// rects are padded by about half a note so a note overlapping the ink at all fades with it.
+const TEXT_PAD = 0.3;
+const signLabelWidths = new Map();
+/** Sign-unit width of the V6 sign label (transition-sign-art: 700 0.66u Arial, capped at 4.9u). */
+function signLabelWidth(kind) {
+  if (!signLabelWidths.has(kind)) { const g = document.createElement('canvas').getContext('2d'); g.font = '700 66px Arial, sans-serif';
+    signLabelWidths.set(kind, Math.min(4.9, g.measureText(transitionLabels[kind] ?? '').width / 100)); }
+  return signLabelWidths.get(kind);
+}
+/** Tangent-space rectangles of the HUD parts (and the far sign's label) that sit over the notes right now. */
 function hudRects(view) {
   const out = [];
   for (const it of [...(run.glanceParts ?? []), run.feedbackPart]) {
     if (!it?.alive || it.removing || it.hidden || !it.root.enabled || (it.fade ?? 1) < 0.05) continue;
     const c = view(it.root.getPosition()); if (!c) continue;
-    const s = it.root.getLocalScale().x * it.inner.getLocalScale().x / c.z;
-    const w = (it === run.feedbackPart ? Math.min(it.w, feedbackWidth(it.feedbackLabel ?? '')) : it.w) * s / 2, h = (it.h ?? it.w) * s / 2;
+    const s = it.root.getLocalScale().x * it.inner.getLocalScale().x / c.z, fb = it === run.feedbackPart;
+    const pad = fb ? 84 * TEXT_PAD * s : 0;
+    const w = (fb ? Math.min(it.w, feedbackWidth(it.feedbackLabel ?? '')) : it.w) * s / 2 + pad, h = (it.h ?? it.w) * s / 2 + pad;
     out.push({ x0: c.x - w, x1: c.x + w, y0: c.y - h, y1: c.y + h });
+  }
+  // The sign itself stays under the notes (a note in front of the far sign covers it: tools/sign-checks.mjs), but its
+  // caption (TURN LEFT …, drawn 2u below the centre of the 8.4u art) is text: a note behind it fades like the hit word.
+  const sign = run.world?.sign;
+  if (sign?.e.enabled && sign.kind && sign.rect) {
+    // Sign units: the art square is 8.4u; the themed icon scale shrinks the ink (label included) toward the centre.
+    const u = sign.rect.size / 8.4 * transitionIconScale(sign.theme ?? 'aqua'), p = sign.e.getPosition().clone(), up = sign.e.up.clone().mulScalar(2 * u);
+    const c = view(p.sub(up));
+    if (c) {
+      const pad = 0.5 * u / c.z, w = signLabelWidth(sign.kind) / 2 * u / c.z + pad, h = 0.4 * u / c.z + pad;
+      // centre: only a note whose centre is over the caption fades; a note over the disc art stays drawn over it.
+      out.push({ x0: c.x - w, x1: c.x + w, y0: c.y - h, y1: c.y + h, centre: true });
+    }
   }
   return out;
 }
@@ -143,6 +167,7 @@ function hudCover(view, rects, p, half) {
   const r = half / c.z;
   let cover = 0;
   for (const q of rects) {
+    if (q.centre) { if (c.x >= q.x0 && c.x <= q.x1 && c.y >= q.y0 && c.y <= q.y1) cover = 1; continue; }
     const ox = Math.max(0, Math.min(c.x + r, q.x1) - Math.max(c.x - r, q.x0)), oy = Math.max(0, Math.min(c.y + r, q.y1) - Math.max(c.y - r, q.y0));
     cover = Math.max(cover, ox * oy / (4 * r * r));
   }

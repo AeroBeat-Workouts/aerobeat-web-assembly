@@ -1779,7 +1779,7 @@ const cards = row => page.evaluate(row => [...window.__ml.kit.items].filter(i =>
 // VR legibility lint (Derrick/C4 Dec 6 00:30–00:47) on every visited screen of the approved scope:
 // drawn text >= TEXT_MIN, live targets >= TARGET_MIN, >= TARGET_GAP between adjacent targets and strokes >= STROKE_MIN,
 // all from the live kit profile (kit.metrics: desktop 14/44/12, phone 22/75/16, VR 25/75/25; tools/legibility.mjs).
-const LINT_ROUTES = new Set(['home-v2', 'home-v2-preview', 'home-v2-theme', 'home-v2-audio', 'home-v2-achievements', 'home-v2-calibration',
+const LINT_ROUTES = new Set(['home-v2', 'home-v2-preview', 'home-v2-theme', 'home-v2-audio', 'home-v2-camera-controls', 'home-v2-achievements', 'home-v2-calibration',
   'home-v2-create', 'home-v2-recordings', 'home-v2-avatar', 'settings-multiplayer', 'settings-safety', 'settings-data', 'safety-confirm', 'safety-report',
   'account-data-download', 'account-data-delete', 'privacy-policy', 'pause', 'pause-calibration', 'between', 'confirm',
   'setup', 'setup-webcam', 'setup-vr', 'tpose', 'age', 'country', 'multiplayer-options', 'signin', 'handle', 'avatar',
@@ -2741,7 +2741,7 @@ async function checkFreeContent() {
     await step('search-workout', 'home-v2-preview');
     const locks = await lockedLive();
     // Mirror/Speed are Pro modifiers like the others (Derrick Dec 9 08:55); they may sit below the visible rows.
-    const expected = ['preview-mode-boxing', 'preview-mode-mixed', 'preview-theme', ...['lane90', 'lane360', 'obstacles', 'nobombs'].map(k => `preview-mod-${k}`)];
+    const expected = ['preview-mode-boxing', 'preview-mode-mixed', 'preview-theme', ...['lane90', 'lane360', 'obstacles'].map(k => `preview-mod-${k}`)]; // first visible Pro rows after the free One-handed/Seated (Derrick 13:34); every row's lock is checked by the scrolled lock pass
     const proRows = await page.evaluate(() => ['mirror', 'speed'].map(k => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === `preview-mod-${k}`)).map(i => i && Boolean(i.locked)));
     ok(proRows.every(l => l === true), `${account} Preview Mirror and Playback Speed are Pro-locked like the other modifiers: ${JSON.stringify(proRows)}`);
     // Derrick 13:34: the accessibility modifiers come FIRST and are FREE; every other modifier is Pro-locked, in order.
@@ -3193,6 +3193,52 @@ async function checkThemeFree() {
     await page.evaluate(() => window.__ml.kit.hideTip()); await settle();
   }
 }
+// Derrick Dec 9 14:21/14:28: Settings > Camera Menu Controls (kit createCameraMenuControlsScreen). The host default is
+// Two-Hand Hold; a choice is stored in state.prefs.cameraControls first and then drawn selected; it survives reopening.
+async function openCameraMenuControls() {
+  await navSettings();
+  for (let n = 0; n < 8; n++) {
+    const p = await part('v2-settings-camera-menu-controls');
+    if (p && !p.hidden && p.interactive) break;
+    const down = await part('v2-settings-down');
+    if (!down || down.hidden || down.disabled) break;
+    await page.evaluate(() => window.__ml.select('v2-settings-down')); await page.waitForTimeout(350); await settle();
+  }
+  await step('v2-settings-camera-menu-controls', 'home-v2-camera-controls'); await checkpoint();
+}
+async function checkCameraMenuControls() {
+  await setupV2();
+  await page.evaluate(() => { delete window.__ml.state.prefs.cameraControls; });
+  await navSettings();
+  const entry = await part('v2-settings-camera-menu-controls');
+  ok(Boolean(entry) && entry.text.includes('Camera Menu Controls') && !entry.locked, `Settings lists a native Camera Menu Controls entry: ${JSON.stringify(entry && { text: entry.text, locked: entry.locked })}`);
+  await openCameraMenuControls();
+  await checkSettingsUtility('home-v2-camera-controls', 'Camera Menu Controls');
+  ok(!!await part('v2-header-bg') && !!await part('v2-nav-bg'), 'Camera Menu Controls keeps the shared top and bottom bars');
+  const rowIds = ['two-hand-hold', 'point-swipe', 'one-hand-hold'];
+  // Selected = the row's latest draw ends with the highlight-coloured radio dot (fill records accumulate per canvas,
+  // so only the last fill of the most recent draw counts; an unselected row's last fill is its row background).
+  const drawn = () => page.evaluate(ids => ids.map(id => {
+    const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === `camera-menu-controls-${id}`);
+    const fills = it ? window.__mlDrawnFills.get(it.canvas) ?? [] : [], norm = c => String(c).replace(/\s/g, '').toLowerCase();
+    return { id, live: Boolean(it && !it.hidden && it.target && !it.disabled), selected: fills.at(-1) === norm(window.__ml.palette.highlight),
+      text: it ? window.__mlDrawnText.get(it.canvas) ?? [] : [] };
+  }), rowIds);
+  let rows = await drawn();
+  ok(rows.every(r => r.live) && JSON.stringify(rows.map(r => r.text.join(' '))).includes('Point & Swipe'), `Camera Menu Controls draws three live choices: ${JSON.stringify(rows.map(r => [r.id, r.live, r.text]))}`);
+  ok(rows.map(r => r.selected).join() === 'true,false,false' && await page.evaluate(() => window.__ml.state.prefs.cameraControls === undefined),
+    `default Two-Hand Hold is drawn selected with nothing stored: ${JSON.stringify(rows.map(r => [r.id, r.selected]))}`);
+  await change('camera-menu-controls-point-swipe');
+  rows = await drawn();
+  ok(await page.evaluate(() => window.__ml.state.prefs.cameraControls) === 'point-swipe' && rows.map(r => r.selected).join() === 'false,true,false'
+    && await screen() === 'home-v2-camera-controls', `choosing Point & Swipe stores it and draws it selected on the same screen: ${JSON.stringify(rows.map(r => [r.id, r.selected]))}`);
+  await stepSettings('home-v2');
+  ok((await v2()).panel === 'settings', 'shared Settings returns from Camera Menu Controls to Settings');
+  await openCameraMenuControls();
+  rows = await drawn();
+  ok(rows.map(r => r.selected).join() === 'false,true,false', `Point & Swipe persists after reopening: ${JSON.stringify(rows.map(r => [r.id, r.selected]))}`);
+  await page.evaluate(() => { delete window.__ml.state.prefs.cameraControls; });
+}
 async function checkThemeSelector() {
   await themeSetup();
   await checkSettingsUtility('home-v2-theme', 'Theme');
@@ -3507,6 +3553,7 @@ await checkPreviewV2();
 await checkFreeContent();
 await checkThemeSelector();
 await checkThemeFree();
+await checkCameraMenuControls();
 await checkSearchV2();
 await checkGameplayV2();
 await setupV2();

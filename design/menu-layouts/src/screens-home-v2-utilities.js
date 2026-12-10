@@ -1,4 +1,4 @@
-import { createAudioScreen, createAchievementsScreen, createCalibrationScreen } from '@aerobeat/web-ui/screens';
+import { createAudioScreen, createAchievementsScreen, createCalibrationScreen, createCameraMenuControlsScreen } from '@aerobeat/web-ui/screens';
 import { mountScreen } from './shared-screen.js';
 import { state } from './data.js';
 import { mockCalibrationPanel, CALIBRATION_VR_COPY } from './mock-calibration.js';
@@ -15,6 +15,22 @@ function audio(ctx) {
       state.audio[channel] = Math.max(0, Math.min(10, state.audio[channel] + delta));
       screen.update(audioModel());
     },
+  } });
+  return screen.parts;
+}
+// Settings > Camera Menu Controls: the kit's shared single-choice body. The host owns the default (Two-Hand Hold), the
+// stored choice (state.prefs.cameraControls) and the copy; a choice is stored first, then the body redraws from it.
+const CAMERA_CONTROLS = [
+  { id: 'two-hand-hold', label: 'Two-Hand Hold', description: 'Hold both hands on a target to select.', enabled: true },
+  { id: 'point-swipe', label: 'Point & Swipe', description: 'Point with either hand, then swipe down to select.', enabled: true },
+  { id: 'one-hand-hold', label: 'One-Hand Hold', description: 'Hold one hand a little longer to select.', enabled: true },
+];
+const cameraControlsModel = () => ({ title: 'Camera Menu Controls', subtitle: null, value: state.prefs.cameraControls ?? 'two-hand-hold',
+  enabled: true, options: CAMERA_CONTROLS, error: null });
+function cameraControls(ctx) {
+  homeV2State.panel = 'settings';
+  const screen = mountScreen(ctx, createCameraMenuControlsScreen, { model: cameraControlsModel(), actions: {
+    setCameraControls(id) { state.prefs.cameraControls = id; screen.update(cameraControlsModel()); },
   } });
   return screen.parts;
 }
@@ -65,6 +81,7 @@ function achievements(ctx) {
 const back = () => ['home-v2', { panel: 'settings' }];
 export const homeV2UtilityScreens = {
   'home-v2-audio': { build: audio, back },
+  'home-v2-camera-controls': { build: cameraControls, back },
   'home-v2-achievements': { build: achievements, back: p => [p.from ?? 'home-v2', p.fromParams ?? { panel: 'settings' }] },
   'home-v2-calibration': { build: calibrate, back, onXr: ({ nav }) => nav.refresh() },
 };

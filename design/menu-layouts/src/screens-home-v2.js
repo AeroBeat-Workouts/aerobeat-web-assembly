@@ -70,7 +70,8 @@ const clock = sec => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).pad
 /** Hover-card copy for playlist p: song count, total length and one row per song. */
 function hoverFor(p) {
   const songs = p.songs ?? [], total = songs.reduce((a, s) => a + (s.sec ?? 0), 0);
-  return { summary: `${songs.length} songs · ${clock(total)}`, songs: songs.map((s, i) => ({ id: `${p.id}-${i}`, title: s.title, length: s.length ?? clock(s.sec ?? 0) })) };
+  // Critic r3 275: the same count and length wording as Playlist preview and the cards ("20 songs · 63 min"), not a raw m:ss total.
+  return { summary: `${songs.length} songs · ${p.total ?? `${Math.max(1, Math.round(total / 60))} min`}`, songs: songs.map((s, i) => ({ id: `${p.id}-${i}`, title: s.title, length: s.length ?? clock(s.sec ?? 0) })) };
 }
 /** One playlist tile record. completed: the signed-in athlete's fixture completion (guests have none). */
 const tileRecord = (p, completed) => ({ id: p.id, name: p.name, artwork: cover(p.cover), completed, disabled: false, hover: hoverFor(p) });
@@ -161,6 +162,7 @@ function settings(ctx) {
     ['data', 'More', () => open('settings-data')],
     ['weekly', 'Weekly goal', () => nav.go('weekly-goal', { edit: true, from: 'home-v2', fromParams: { panel: 'settings' }, next: 'home-v2', nextParams: { panel: 'settings' } })],
     ['camera', 'Camera setup', () => nav.go('setup-webcam', { from: 'home-v2', fromParams: { panel: 'settings' } })],
+    ['camera-menu-controls', 'Camera Menu Controls', () => open('home-v2-camera-controls')],
     ['options', 'Workout options', () => nav.go('next-options', { from: 'home-v2', fromParams: { panel: 'settings' } })],
     ['themes', 'Themes & achievements', () => nav.go('next-themes', { from: 'home-v2', fromParams: { panel: 'settings' } })],
     ['form', 'Form & Record', () => nav.go('next-form', { from: 'home-v2', fromParams: { panel: 'settings' } })],

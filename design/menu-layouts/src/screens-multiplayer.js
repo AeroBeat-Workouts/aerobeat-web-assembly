@@ -118,13 +118,16 @@ export function textPlate(ctx, name, x, top, w, items, { fill = false, align = '
 /** A clipped vertical list (kit movingPart/scrollMotion through the shared Search registries).
  * items: [{ h: width => height, make: (x, y, w, h) => part }]. When the items overflow `h`, the list ends one
  * ARROW_ROW higher and up/down chevrons (`${id}-up|down`, one item per step) sit centred beneath it. */
-export function scrollList(ctx, { id, owner, x, top, w, h, items, store = {}, busy = false, snap = false }) {
+/** pinArrows: the Up/Down pair sits at the bottom of the given room (just above what follows the list) even when
+ * snap ends the rows higher, so it never floats mid-panel (critic r3 224). */
+export function scrollList(ctx, { id, owner, x, top, w, h, items, store = {}, busy = false, snap = false, pinArrows = false }) {
   const { TARGET_MIN, TARGET_GAP } = tokens(ctx);
   const measure = width => { const hs = items.map(it => it.h(width)); return { hs, total: hs.reduce((a, b) => a + b, 0) + TARGET_GAP * (hs.length - 1) }; };
   let listW = w, { hs, total } = measure(w);
   const scroll = total > h + 0.5;
   // Overflow (Derrick Dec 8 10:53): the list keeps its full width and ends ARROW_ROW above `h`; the Up/Down pair sits
   // centred beneath it. snap: the window ends after the last whole row, so no row shows half-cut.
+  const room = h;
   if (scroll) h -= ARROW_ROW();
   if (scroll && snap) h = snapHeight(hs, h, TARGET_GAP, Math.min(hs[0], h));
   const left = x - w / 2, lx = left + listW / 2, tops = [];
@@ -139,7 +142,7 @@ export function scrollList(ctx, { id, owner, x, top, w, h, items, store = {}, bu
   const places = parts.map(p => mover(ctx.menu, p, viewport));
   const m = motion(ctx.menu, owner, () => limit, n => { store.offset = n; },
     (v, moving) => places.forEach((place, i) => place(lx, top + tops[i] + hs[i] / 2 - pos(v), moving || busy)));
-  m.arrows = listArrows(ctx, id, x, top + h, d => m.move(d));
+  m.arrows = listArrows(ctx, id, x, top + (pinArrows ? room - ARROW_ROW() : h), d => m.move(d));
   m.reset(Math.min(limit, store.offset ?? 0));
   return [...parts, ...m.arrows];
 }

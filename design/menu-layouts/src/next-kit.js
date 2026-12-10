@@ -3,8 +3,8 @@
 // and the VR legibility tokens (Derrick/C4 Dec 6 00:30–00:47): text >= TEXT_MIN 25, body BODY 38, tab labels
 // H3 40, page title H2 45; every live target >= TARGET_MIN 75 with TARGET_GAP 25 between neighbours.
 //
-// Every page is ONE band-filling v2Centre panel (y 198–848; 1300 wide, NARROW.width on phones), so the review
-// shell never rescales it. Dense pages split into tabs (`${prefix}-tab-${key}`) and, when a tab's rows still do
+// Every page is ONE v2Centre panel (top y 198, 1300 wide, NARROW.width on phones), so the review shell never
+// rescales it. It ends below the current tab's rows (critic r3 233); a paged page fills the band (to y 848). Dense pages split into tabs (`${prefix}-tab-${key}`) and, when a tab's rows still do
 // not fit, into pages of whole rows with the kit's circular chevrons (`${prefix}-page-up|down`) centred beneath. Text never
 // shrinks below the tokens. Tab and page live in nav params (`nkTab`, `nkPage`), so refreshes keep them.
 // Buttons keep the item fields tools/e2e.mjs reads: label, sub (reason), icon, accent and disabled.
@@ -116,7 +116,8 @@ function placeChoices(kit, lines, x0, top, center, W) {
   for (const line of lines) {
     let x = center ? x0 + (W - line.w) / 2 : x0;
     for (const { spec, w, h } of line.items) {
-      out.push(nkButton(kit, { ...spec, x: x + w / 2, y: y + line.h / 2, w, h })); x += w + TARGET_GAP;
+      // Critic r3 233: one height per line (a reason line makes its neighbours as tall), so a row's choices align.
+      out.push(nkButton(kit, { ...spec, x: x + w / 2, y: y + line.h / 2, w, h: Math.max(h, line.h) })); x += w + TARGET_GAP;
     }
     y += line.h + TARGET_GAP;
   }
@@ -138,8 +139,8 @@ function buildRow(ctx, row, m, left, top, W, fallbackKey) {
   if (m.kind === 'side') {
     let x = left + W - PAD;
     for (const spec of [...row.choices].reverse()) {
-      const { w, h } = nkButtonSize(spec), bw = spec.w ?? w;
-      out.push(nkButton(kit, { ...spec, x: x - bw / 2, y: top + h / 2 + (m.h - h) / 2, w: bw, h })); x -= bw + TARGET_GAP;
+      const { w } = nkButtonSize(spec), bw = spec.w ?? w, h = m.bh;   // every choice in the row as tall as the tallest
+      out.push(nkButton(kit, { ...spec, x: x - bw / 2, y: top + m.h / 2, w: bw, h })); x -= bw + TARGET_GAP;
     }
     return out;
   }
@@ -196,7 +197,12 @@ export function nkPage(ctx, { prefix, title, shortTitle, tabs = [], tab, onTab, 
   let P = paginate(L.top);
   if (P.pages.length > 1) P = paginate(L.top, ARROW_ROW());
   const paged = P.pages.length > 1, page = Math.max(0, Math.min(P.pages.length - 1, Number(params.nkPage) || 0));
-  const parts = [part(kit, `${prefix}-page`, 800, (NK.top + NK.bottom) / 2, w, NK.bottom - NK.top, (g) => {
+  // Critic r3 233/238: an unpaged page ends below its last row (top-anchored under the header bar) instead of
+  // leaving a large empty band; a paged page keeps the full band so its Up/Down pair stays put between pages.
+  // The tabs sit at the top, so only the bottom edge moves between tabs.
+  const rowsBottom = P.pages[page].reduce((y, i) => y + P.measured[i].h + TARGET_GAP, L.top) - TARGET_GAP;
+  const panelBottom = paged ? NK.bottom : Math.min(NK.bottom, Math.max(rowsBottom + PAD, headY + TARGET_MIN / 2 + PAD));
+  const parts = [part(kit, `${prefix}-page`, 800, (NK.top + panelBottom) / 2, w, panelBottom - NK.top, (g) => {
     T(g, title, PAD, headY - NK.top + L.size * 0.36, { size: L.size, color: palette.text, max: inner });
   }, undefined, { v2Centre: true })];
   if (tabs.length) {
