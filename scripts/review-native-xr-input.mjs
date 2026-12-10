@@ -126,7 +126,17 @@ export function attachReviewNativeXrInput(integration, options = {}) {
     },
     aim(name, hand = 'right') {
       sourceFor(hand);
-      const target = name === 'exit-vr' ? menu.exitVr : menu.targets.find(t => t.name === name)?.hit;
+      let target = name === 'exit-vr' ? menu.exitVr : menu.targets?.find(t => t.name === name)?.hit;
+      if (!target) {
+        const part = [...(integration.round5?.kit?.items ?? [])].find(p => p.key === name && p.alive && !p.removing && !p.hidden);
+        // Match the standing runner's native-part readiness; do not aim a stale,
+        // hidden, disabled or not-yet-interactive shared-kit part.
+        if (!(part && part.show >= 0.99 && part.want === 1 && !menu.moving &&
+          (typeof part.onSelect !== 'function' || part.target?.live === true) && !part.disabled)) {
+          throw new Error(`No ready native kit target: ${name}`);
+        }
+        target = part.root;
+      }
       if (!target?.getPosition) throw new Error(`No live native menu target: ${name}`);
       const rig = menu.rig ?? camera.parent;
       if (!rig?.getWorldTransform) throw new Error('Native rig world transform unavailable');

@@ -2,7 +2,7 @@
 
 Owner: bounded worker for Lead467/C4. Bead: aerobeat-web-assembly-fz8cg.16.
 Parent plan: `.plans/2026-12-08-daily-quest-p0.md`.
-Status: helper ready for Parent's live calibration and native offset-space menu-ray check. Source tests5/5 pass; physical validation remains Parent-owned.
+Status: Parent reports actual live native calibration PASS (19:22), same session preserved. Helper now resolves ready shared-kit parts when legacy targets are empty. Source tests6/6 pass; actual kit hold/UI check remains Parent-owned.
 
 ## Scope and result
 
@@ -60,6 +60,10 @@ Exact browser API on `window.__scriptedNativeInput`:
   `exit-vr`) transformed through actual rig inverse; head-relative local input-ray origin.
   Uses `ray` above. Does not move grip pose: keep grips independently measured/current.
   Re-aim after menu movement settles. Press/release through `button` as before.
+  When legacy targets are empty, resolves `integration.round5.kit.items` by actual `key`,
+  using the existing runner's readiness checks: alive, not removing/hidden, show>=0.99,
+  want===1, menu not moving, not disabled, and target.live===true for selectable parts.
+  The target is the actual native part.root.getPosition(), never a copied UI fixture.
 
 Example calibration attempt (NOT a forced result):
 
@@ -103,7 +107,14 @@ native strict-identity event lookup and is intentionally not used.
 
 ## Validation
 
-`node --test test/review-native-xr-input.test.mjs`: five focused source tests PASS.
+Parent reports19:22 actual SCRIPTED T-pose+squeeze over120 real frames reached genuine
+normal native calibration: measured/fresh/tracking, real calibrationId, armSpan1.52648.
+Release over3frames retained it; zero page errors and same physical session. Public ray
+shadow was accepted by actual menu update. Parent artifact:
+`.tmp/quest3-manual-scripted-calibration-r2.json`. This is Parent-reported bounded native
+SCRIPTED-input evidence, not physical tracking accuracy or this worker's device execution.
+
+`node --test test/review-native-xr-input.test.mjs`: six focused source tests PASS.
 Coverage: review guards, real PC wrapper identity/descriptors, input event edges,
 update-driven waits, genuine pure calibration geometry, offset-space API calls,
 world-to-local target aim/direction and exact descriptor restoration. The offset-space

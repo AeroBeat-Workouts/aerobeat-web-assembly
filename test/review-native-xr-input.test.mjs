@@ -100,6 +100,31 @@ test('offset-space adapter uses unchanged native source identity and restores na
   assert.deepEqual(Object.getOwnPropertyDescriptors(native), before);
 });
 
+test('aim resolves ready native kit root with empty legacy targets and retains every readiness guard', () => {
+  const f = fixture(), rig = new Entity('rig'), root = new Entity('native kit part');
+  rig.addChild(f.camera); rig.addChild(root); root.setLocalPosition(0.5, 1.5, -2);
+  const part = { key: 'setup-continue', alive: true, removing: false, hidden: false, show: 1, want: 1,
+    target: { live: true }, disabled: false, onSelect() {}, root };
+  f.integration.menu.targets = []; f.integration.menu.rig = rig; f.integration.menu.moving = false;
+  f.integration.round5 = { kit: { items: new Set([part]) } };
+  const h = attachReviewNativeXrInput(f.integration, options);
+  let aimed = null;
+  h.ray = (hand, origin, orientation) => { aimed = { hand, origin, orientation }; return 'SCRIPTED source fixture'; };
+  try {
+    assert.equal(h.aim('setup-continue'), 'SCRIPTED source fixture');
+    const direction = aimed.orientation.transformVector(new Vec3(0,0,-1));
+    assert.ok(direction.distance(root.getLocalPosition().clone().sub(aimed.origin).normalize()) < 1e-6);
+    for (const [key, blocked] of [['alive', false], ['removing', true], ['hidden', true], ['show', 0.98], ['want', 0], ['disabled', true]]) {
+      const old = part[key]; part[key] = blocked;
+      assert.throws(() => h.aim('setup-continue'), /No ready native kit target/, key);
+      part[key] = old;
+    }
+    part.target.live = false; assert.throws(() => h.aim('setup-continue'), /No ready/); part.target.live = true;
+    f.integration.menu.moving = true; assert.throws(() => h.aim('setup-continue'), /No ready/); f.integration.menu.moving = false;
+    assert.throws(() => h.aim('nonexistent'), /No ready/);
+  } finally { h.detach(); }
+});
+
 test('detach on source removal/session end rejects wait and restores accessors', async () => {
   const f = fixture(), source = f.xr.input.inputSources[0];
   const h = attachReviewNativeXrInput(f.integration, options);
