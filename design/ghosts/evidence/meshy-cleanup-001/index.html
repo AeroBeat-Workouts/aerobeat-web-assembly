@@ -1,0 +1,18 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Meshy saber cleanup 001</title>
+<style>body{font-family:sans-serif;background:#1d2228;color:#e8eef3;margin:24px;max-width:1900px}img{max-width:100%;border:1px solid #444;margin:4px 0}.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.g5{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}</style></head><body>
+<h1>Meshy Flow saber cleanup: work in progress</h1>
+<p><b>GLB:</b> <code>flow-saber-meshy-clean-001.glb</code>. 1,500 tris, one baked 2048 colour map for the hilt. Blender renders only; not yet tested in PlayCanvas or on Quest.<br>
+<b>Done:</b> a single strap, a round blade with a domed tip (ending at 0.715; hilt is 0.18 of 0.75), clean AEROBEAT text, clean emitter and pommel caps, and 0 hand penetration in all 4 posed grips.<br>
+<b>Tradeoff:</b> the grip is squeezed to fit the ghost's closed hand, so it is slimmer than in the turntable.<br>
+<b>Adversarial critics M1–M8:</b> all SIGNIFICANT. Open items: head bake smears, white-area noise, grip honeycomb texture, strap shape.</p>
+<h2>Turntable reference (top) vs model (bottom), 8 angles</h2><img src="board/s12-turntable-8.png">
+<h2>Detail panels: reference vs model (head, grip, pommel)</h2><img src="board/s12-details.png">
+<h2>Full saber</h2><div class="g5"><img src="board/f_front.png"><img src="board/f_side.png"><img src="board/f_back.png"><img src="board/f_threeq.png"><img src="board/f_top.png"></div>
+<h2>Hand fit: HIGH-L, HIGH-R, LOW-L, LOW-R (front, top, 3/4)</h2><div class="g3">
+<img src="board/fit_highleft_front.png"><img src="board/fit_highleft_top.png"><img src="board/fit_highleft_threeq.png">
+<img src="board/fit_highright_front.png"><img src="board/fit_highright_top.png"><img src="board/fit_highright_threeq.png">
+<img src="board/fit_lowleft_front.png"><img src="board/fit_lowleft_top.png"><img src="board/fit_lowleft_threeq.png">
+<img src="board/fit_lowright_front.png"><img src="board/fit_lowright_top.png"><img src="board/fit_lowright_threeq.png"></div>
+<h2>Quality benchmark: Meshy knee pad as delivered (12.6k tris, same renderer)</h2><img src="board/kneepad-benchmark.png">
+<h2>First pass for comparison</h2><img src="board/s1-turntable-8.png">
+</body></html>
