@@ -85,6 +85,10 @@ const MODIFIERS = [
   ['mirror', 'Mirror', m => m.oneHanded ? 'Turn One-handed off first' : 'Swap the chart left and right', m => m.mirror, m => { if (!m.oneHanded) m.mirror = !m.mirror; }],
   ['speed', 'Playback Speed', m => speedLabel(m.speed), m => m.speed !== 1, m => { m.speed = SPEEDS[(SPEEDS.indexOf(m.speed) + 1) % SPEEDS.length]; }],
 ];
+// Producer PreviewModifier `kind` (Derrick 18:49 Preview design). The kit owns those rows' cycles, controls, hover copy
+// and titles; One-handed reports through setOneHanded and Playback Speed through setPlaybackRate, the other kinds keep
+// selectModifier. Rows without a kind (Seated, No Bombs, Mirror) are unchanged. The current kit ignores these fields.
+const MODIFIER_KINDS = { onehanded: 'one-handed', lane90: 'lane-90', lane360: 'lane-360', obstacles: 'obstacles', knees: 'knee-strikes', speed: 'playback-speed' };
 
 // ---- Charts (Derrick 11:40 items 3–5) ---------------------------------------------------------------------------
 // Fixture provider catalogue: which songs have a human (BeatSaver) chart, its mapper and the exact difficulties it
@@ -177,8 +181,15 @@ function previewModel(p) {
       // Non-Pro plays the Pro baseline everywhere, so the free rows' rules (Mirror ⟂ One-handed) read the baseline too:
       // a Mirror saved in an earlier Pro session never blocks a guest's One-handed.
       const free = FREE_MODIFIERS.has(id), locked = !paid && !free;
+      const kind = MODIFIER_KINDS[id];
       const shown = paid ? m : { ...m, ...PRO_BASELINE };
-      return { id, label, detail: grey ? 'VR only' : sub(shown), selected: !grey && on(shown), locked, disabled: grey, ...(grey ? { reason: LANE_TIP } : {}) };
+      // The kit owns kinded rows' titles/hovers; only One-handed keeps visible detail (kit d5d22f44 contract).
+      const detail = grey ? 'VR only' : (kind && kind !== 'one-handed') ? undefined : sub(shown);
+      return { id, label, ...(detail !== undefined ? { detail } : {}), selected: !grey && on(shown), locked, disabled: grey, ...(grey ? { reason: LANE_TIP } : {}),
+        ...(kind ? { kind } : {}),
+        // One-handed: the stored hand (prefs.options.oneHanded; both hands = 'off'). Speed: the rate played (baseline 1× when locked).
+        ...(kind === 'one-handed' ? { hand: shown.oneHanded ?? 'off' } : {}),
+        ...(kind === 'playback-speed' ? { rate: shown.speed } : {}) };
     }),
     settings,
     theme: { enabled: effectiveUseTheme(), locked: !paid, name: p.themeName ?? 'Frutiger Aqua', artwork: previewImg(p.theme, () => publish()), disabled: false,
@@ -218,6 +229,20 @@ function build(ctx) {
       if (isPaid()) row[4](m);
       else { const view = { ...m, ...PRO_BASELINE }; row[4](view); m.oneHanded = view.oneHanded; m.seated = view.seated; }
       writeModifiers(m); publish();
+    },
+    // Producer One-handed row (kind 'one-handed'): stores the hand the kit chose. A free accessibility row (never Pro
+    // locked). Mirror ⟂ One-handed: a hand is refused while Mirror is on (non-Pro plays Mirror off), with no auto-clear.
+    setOneHanded: (id, value) => {
+      if (id !== 'onehanded' || !['off', 'left', 'right'].includes(value)) return;
+      const m = previewModifiers(), mirror = isPaid() && m.mirror;
+      if (value !== 'off' && mirror) return;
+      m.oneHanded = value === 'off' ? null : value;
+      writeModifiers(m); publish();
+    },
+    // Producer Playback Speed row (kind 'playback-speed'): stores the rate the kit chose; Pro-locked like before.
+    setPlaybackRate: (id, value) => {
+      if (id !== 'speed' || !SPEEDS.includes(value) || !isPaid()) return;
+      previewModifiers().speed = value; publish();
     },
     setDifficulty: value => { state.prefs.options.difficulty = value; publish(); },
     setCharts: value => { state.prefs.charts = value; publish(); },
