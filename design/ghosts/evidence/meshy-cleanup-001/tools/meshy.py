@@ -182,7 +182,10 @@ def ms_mask_text(H,y0=.012,y1=.104,w=.0032,col=(.035,.04,.05)):
         mm=nt.nodes.new('ShaderNodeMath');mm.operation='MULTIPLY';nt.links.new(a.outputs[0],mm.inputs[0]);nt.links.new(c.outputs[0],mm.inputs[1]);return mm.outputs[0]
     my=band(sep.outputs['Y'],y0,y1);mx=band(sep.outputs['X'],-w,w)
     m1=nt.nodes.new('ShaderNodeMath');m1.operation='MULTIPLY';nt.links.new(my,m1.inputs[0]);nt.links.new(mx,m1.inputs[1])
-    mix=nt.nodes.new('ShaderNodeMix');mix.data_type='RGBA';nt.links.new(m1.outputs[0],mix.inputs[0]);nt.links.new(src,mix.inputs[6]);mix.inputs[7].default_value=(*col,1)
+    vo=nt.nodes.new('ShaderNodeTexVoronoi');vo.feature='DISTANCE_TO_EDGE';vo.inputs['Scale'].default_value=2600;nt.links.new(tc.outputs['Object'],vo.inputs['Vector'])
+    ramp=nt.nodes.new('ShaderNodeValToRGB');ramp.color_ramp.elements[0].position=.0;ramp.color_ramp.elements[0].color=(.008,.009,.012,1);ramp.color_ramp.elements[1].position=.12;ramp.color_ramp.elements[1].color=(*col,1)
+    nt.links.new(vo.outputs['Distance'],ramp.inputs[0])
+    mix=nt.nodes.new('ShaderNodeMix');mix.data_type='RGBA';nt.links.new(m1.outputs[0],mix.inputs[0]);nt.links.new(src,mix.inputs[6]);nt.links.new(ramp.outputs[0],mix.inputs[7])
     nt.links.new(mix.outputs[2],b.inputs['Base Color'])
 def ms_bake(H,extras,tris=1150,res=1024):
     # decimate a copy, bake base color (incl. mask) from the high hilt onto it via selected-to-active
@@ -191,7 +194,7 @@ def ms_bake(H,extras,tris=1150,res=1024):
     d=L.modifiers.new('dec','DECIMATE');d.ratio=tris/len(H.data.polygons);d.use_collapse_triangulate=True
     bpy.ops.object.select_all(action='DESELECT');bpy.context.view_layer.objects.active=L;L.select_set(True);bpy.ops.object.modifier_apply(modifier='dec')
     # new UVs
-    bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.uv.smart_project(angle_limit=1.15,island_margin=.004);bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.uv.smart_project(angle_limit=1.4,island_margin=.006);bpy.ops.object.mode_set(mode='OBJECT')
     L.data.materials.clear()
     bm_=bpy.data.materials.new('M_hilt_baked');bm_.use_nodes=True;nt=bm_.node_tree;b=nt.nodes['Principled BSDF']
     imgs={}
@@ -219,7 +222,7 @@ def ms_bake(H,extras,tris=1150,res=1024):
                 nt2.links.new(bsdf.inputs['Alpha'].links[0].from_socket,mixs.inputs[0]);nt2.links.new(tr.outputs[0],mixs.inputs[1]);nt2.links.new(em.outputs[0],mixs.inputs[2])
             old=out.inputs['Surface'].links[0].from_socket;nt2.links.new((mixs or em).outputs[0],out.inputs['Surface']);saved.append((nt2,out,old))
     nt.nodes.active=t
-    bpy.ops.object.bake(type='EMIT',use_selected_to_active=True,cage_extrusion=.003,max_ray_distance=.005,margin=4)
+    bpy.ops.object.bake(type='EMIT',use_selected_to_active=True,cage_extrusion=.004,max_ray_distance=.009,margin=4)
     for nt2,out,old in saved: nt2.links.new(old,out.inputs['Surface'])
     imgs['col'].filepath_raw=str(R/'out'/'bake_col.png');imgs['col'].file_format='PNG';imgs['col'].save();imgs['col'].pack()
     nt.nodes.remove(te);b.inputs['Emission Strength'].default_value=0.0
@@ -255,11 +258,11 @@ def ms_caps(H,mats):
         if rad[k]==0: rad[k]=max(rad)
     def ring(y,sc): return [(r*sc) for r in rad]
     v=[];f=[];fm=[]
-    rows=[(yb+.0004,1.0,0),(-.0300,.92,1),(-.0326,.78,1),(-.0340,.55,1),(-.0346,.32,1)]
+    rows=[(yb+.0004,1.0,1),(-.0300,.92,1),(-.0326,.78,1),(-.0340,.55,1),(-.0346,.32,1)]
     for y,sc,m in rows:
         for i in range(NA): a_=2*math.pi*i/NA;v.append((rad[i]*sc*math.cos(a_),y,rad[i]*sc*math.sin(a_)))
     for k in range(len(rows)-1):
-        for i in range(NA): f.append((k*NA+i,(k+1)*NA+i,(k+1)*NA+(i+1)%NA,k*NA+(i+1)%NA));fm.append(rows[k+1][2] if k>0 else 0)
+        for i in range(NA): f.append((k*NA+i,(k+1)*NA+i,(k+1)*NA+(i+1)%NA,k*NA+(i+1)%NA));fm.append(1)
     f.append(tuple(range((len(rows)-1)*NA,len(rows)*NA)));fm.append(1)
     me=bpy.data.meshes.new('PommelCap');me.from_pydata(v,[],f)
     for m in (W_,D_,G_): me.materials.append(m)
