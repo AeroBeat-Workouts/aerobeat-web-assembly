@@ -2042,6 +2042,7 @@ export class AeroGame extends HTMLElement {
   async prepareConvertedSong(bundle, song, source, options = {}) {
     this.assertConnected();
     const graph = this.graph, generation = this.connectedGeneration;
+    const encodedFamilyJson = options.encodedFamilyJson;
     const signal = this.activeAbort?.signal
       ? options.signal ? AbortSignal.any([options.signal, this.activeAbort.signal]) : this.activeAbort.signal
       : options.signal;
@@ -2071,6 +2072,11 @@ export class AeroGame extends HTMLElement {
         const bindings = Object.getOwnPropertyDescriptor(annotations.value, "chartBindings")?.value;
         if (!Array.isArray(bindings) || bindings.length !== entries.length || new Set(bindings.map(binding => binding?.packageId)).size !== entries.length || bindings.some(binding => !packageIds.has(binding?.packageId))) throw new TypeError("musicalVariants must bind exactly the bundle packages");
       }
+      // Warm this attached renderer's real programs during Preview/loading,
+      // alongside acquisition/preparation, and join the SAME request before use.
+      const programsReady = options.prewarmAudio && typeof graph.renderer?.prepareGameplayPrograms === "function"
+        ? abortablePreparation(graph.renderer.prepareGameplayPrograms({ signal }), signal) : null;
+      if (programsReady) void programsReady.catch(() => {});
       // Normal Audio validates the descriptor and verifies the final byte SHA
       // before decode. Its owned token may warm while Content validates the full
       // family; neither may activate until BOTH preparations have completed.
@@ -2083,9 +2089,12 @@ export class AeroGame extends HTMLElement {
         audioReady = abortablePreparation(audioPreparation.prepare(input, { signal }), signal);
         void audioReady.catch(() => {}); // Observe early rejection while the full family is pending.
       }
-      // No authoring worker or hash/binding repair: the normal SDK still snapshots
-      // the complete immutable family synchronously at this call, exactly once.
-      family.contentHandle = await graph.content.preparePackageFamily(entries.map((entry) => entry.wrapper), { signal });
+      // API families forward the original response text, not a main-thread
+      // serialization. The normal SDK Worker parses and fully validates it.
+      // Programmatic object callers retain the SDK's unchanged atomic API.
+      family.contentHandle = await (encodedFamilyJson === undefined
+        ? graph.content.preparePackageFamily(entries.map((entry) => entry.wrapper), { signal })
+        : graph.content.prepareEncodedPackageFamily(encodedFamilyJson, { assets: [asset], signal }));
       signal?.throwIfAborted();
       const identity = { sourceProvider: source.sourceProvider, sourceId: source.sourceId, packageHashes: entries.map(entry => entry.wrapper.packageHash) };
       family.collectionId = `collection:${(await prefixedSha256(canonicalJson(identity))).slice(7)}`;
@@ -2094,11 +2103,10 @@ export class AeroGame extends HTMLElement {
       family.collection = { collectionId: family.collectionId, songName: source.songName || String(entries[0].wrapper.package.songName ?? source.sourceId),
         sourceProvider: `aerobeat-api-${source.sourceProvider}`, sourceId: source.sourceId,
         difficulties: entries.map(({ packageId, difficultyId, label }) => ({ packageId, difficultyId, label })) };
-      if (audioReady) {
-        family.audioToken = await audioReady;
-        signal?.throwIfAborted();
-        if (!this.isCurrent(generation, graph)) throw new DOMException("Song preparation stale", "AbortError");
-      }
+      if (audioReady) family.audioToken = await audioReady;
+      if (programsReady && !await programsReady) throw new Error("Gameplay programs could not be prepared");
+      signal?.throwIfAborted();
+      if (!this.isCurrent(generation, graph)) throw new DOMException("Song preparation stale", "AbortError");
     } catch (error) { this.releaseMemorySongFamily(family); throw error; }
     family.collection = Object.freeze({ ...family.collection, activePackageId: family.packageId });
     this.memorySongFamilies ??= new Map();

@@ -1399,6 +1399,55 @@ async function controlledMemoryAudio(t, f, decodeGate = null) {
   return { audio, decoded, nodes, decoding, unchanged, prepared, consumed };
 }
 
+test('Preview encoded native family uses original response text and joins one renderer warmup before publication', { timeout: 3000 }, async t => {
+  const f = await memoryConsumer(t, 3);
+  const audio = await controlledMemoryAudio(t, f), controller = new AbortController();
+  t.after(() => controller.abort());
+  const jsonText = ` \n${JSON.stringify(f.originalBundle)}\n `;
+  const warm = deferred(), contentReady = deferred(), calls = [];
+  t.after(() => warm.resolve(false));
+  let contentSignal;
+  const originalPrepare = f.graph.content.prepareEncodedPackageFamily;
+  f.graph.renderer = { prepareGameplayPrograms(options) { calls.push(options); return warm.promise; } };
+  f.graph.content.preparePackageFamily = () => assert.fail('encoded API families must not walk the old caller graph');
+  f.graph.content.prepareEncodedPackageFamily = async (text, options) => {
+    assert.equal(text, jsonText); contentSignal = options.signal;
+    const handle = await originalPrepare(text, { ...options, assets: structuredClone(options.assets) });
+    contentReady.resolve(); return handle;
+  };
+  const previous = f.game.memorySongFamilies.get(f.selection.collectionId);
+  const work = f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, {
+    signal: controller.signal, deferRefresh: true, prewarmAudio: true, encodedFamilyJson: jsonText
+  });
+  void work.catch(() => {});
+  await Promise.all([contentReady.promise, audio.decoding.promise]);
+  assert.equal(calls.length, 1, 'one request for this owner, not a per-frame warmup');
+  assert.equal(calls[0].signal, contentSignal, 'renderer and Content share the caller+connection lifetime');
+  assert.equal(f.game.memorySongFamilies.get(f.selection.collectionId), previous, 'no publication before actual program readiness');
+  audio.unchanged();
+  warm.resolve(true);
+  const selection = await work;
+  assert.equal(selection.collectionId, f.selection.collectionId);
+  assert.notEqual(f.game.memorySongFamilies.get(selection.collectionId), previous);
+  assert.equal(audio.decoded.length, 2, 'one outgoing baseline and one final-byte decode');
+  assert.equal(calls.length, 1);
+  controller.abort(); assert.equal(calls[0].signal.aborted, true);
+});
+
+for (const outcome of ['false', 'abort']) test(`Preview program warmup ${outcome} refuses publication and releases prepared family`, { timeout: 3000 }, async t => {
+  const f = await memoryConsumer(t), controller = new AbortController(), warm = deferred(), entered = deferred();
+  t.after(() => controller.abort());
+  const previous = f.game.memorySongFamilies.get(f.selection.collectionId), released = f.releases.length;
+  f.graph.renderer = { prepareGameplayPrograms() { entered.resolve(); return warm.promise; } };
+  const work = f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: controller.signal, deferRefresh: true, prewarmAudio: true });
+  await entered.promise;
+  if (outcome === 'abort') controller.abort(); else warm.resolve(false);
+  await assert.rejects(work);
+  assert.equal(f.game.memorySongFamilies.get(f.selection.collectionId), previous);
+  assert.equal(f.caches.length, 0);
+  if (outcome === 'false') assert.equal(f.releases.length, released + 1);
+});
+
 test('Preview native decode overlaps pending full normal family; Workout joins inflight preparation and consumes once', { timeout: 3000 }, async t => {
   const f = await memoryConsumer(t), decodeGate = deferred(), fullFamily = deferred(), entered = deferred();
   const a = await controlledMemoryAudio(t, f, decodeGate), prepare = f.graph.content.preparePackageFamily;

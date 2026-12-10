@@ -51,6 +51,41 @@ function fakeFetch(routes) {
   return { impl, calls };
 }
 
+test('API Preview forwards exact native package response text to the normal encoded SDK path', async () => {
+  const { bundle, audio } = await selectedFixture();
+  const jsonText = ` \n${JSON.stringify(bundle)}\n `, calls = [], controller = new AbortController();
+  const selection = { collectionId: 'encoded-family', packageId: bundle.packages[0].packageId };
+  const content = createApiContent({ say() {}, signedIn: () => false,
+    fetch: async input => {
+      if (String(input) === signedAudioUrl) return new Response(audio);
+      if (new URL(input).pathname.endsWith('/audio')) return Response.json({ url: signedAudioUrl });
+      return new Response(jsonText, { headers: { 'content-type': 'application/json' } });
+    },
+    game: { async prepareConvertedSong(received, bytes, source, options) {
+      calls.push({ received, bytes, source, options }); return selection;
+    } }
+  });
+  assert.equal(await content.prepare(toMenuPlaylist(daily).maps[1], 'daily', { signal: controller.signal, prewarmAudio: true }), selection);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].received, bundle);
+  assert.equal(calls[0].options.encodedFamilyJson, jsonText, 'native whitespace and original text survive without reserialization');
+  assert.equal(calls[0].options.signal, controller.signal);
+  assert.equal(calls[0].options.prewarmAudio, true);
+  assert.deepEqual(calls[0].bytes, audio);
+});
+
+test('retained native JSON text waits remain cancellable without falling back to JSON parsing', async () => {
+  const controller = new AbortController(), reason = new Error('text deadline');
+  let entered; const ready = new Promise(resolve => { entered = resolve; });
+  const api = createApiClient({ fetch: async () => ({ status: 200,
+    text() { entered(); return new Promise(() => {}); },
+    json() { assert.fail('retained text must be read once, not via a second parser'); }
+  }) });
+  const work = api.getJson('/package', { signal: controller.signal, retainJsonText: true });
+  await ready; controller.abort(reason);
+  await assert.rejects(work, error => error === reason);
+});
+
 test('API headers/body/pick waits honor the supplied whole-operation cancellation without swallowing it', { timeout: 1000 }, async () => {
   for (const method of ['getJson', 'getBytes', 'submitPick']) {
     const controller = new AbortController(), reason = new Error(`${method} deadline`);
