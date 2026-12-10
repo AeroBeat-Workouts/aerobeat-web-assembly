@@ -35,7 +35,7 @@ export function attachReviewNativeXrInput(integration, options = {}) {
   };
   const edge = (source, kind, pressed, frame) => {
     const state = states.get(source), key = kind === 'select' ? 'selecting' : 'squeezing';
-    if (state[key] === pressed) return;
+    if (!state || state[key] === pressed) return;
     state[key] = pressed;
     const button = state.gamepad.buttons[kind === 'select' ? 0 : 1];
     button.value = pressed ? 1 : 0; button.pressed = button.touched = pressed;
@@ -82,7 +82,8 @@ export function attachReviewNativeXrInput(integration, options = {}) {
   };
   return {
     inputLabel: 'SCRIPTED', session,
-    capabilities: { controllerGrips: true, pcInputEvents: true, nativeMenuAim: false, physicalTracking: false },
+    capabilities: { controllerGrips: true, pcInputEvents: true,
+      nativeMenuAim: typeof xr._referenceSpace?.getOffsetReferenceSpace === 'function' && typeof globalThis.XRRigidTransform === 'function', physicalTracking: false },
     pose(hand, position, orientation = { x: 0, y: 0, z: 0, w: 1 }) {
       const state = states.get(sourceFor(hand));
       if (![orientation.x, orientation.y, orientation.z, orientation.w].every(Number.isFinite) || Math.hypot(orientation.x, orientation.y, orientation.z, orientation.w) === 0) throw new Error('Finite nonzero input orientation required');
@@ -102,8 +103,43 @@ export function attachReviewNativeXrInput(integration, options = {}) {
       check(); if (!Number.isSafeInteger(count) || count < 1) throw new Error('Positive native frame count required');
       return new Promise((resolve, reject) => waiters.push({ target: frames + count, resolve, reject }));
     },
-    aim() {
-      throw new Error('Missing seam: native menu reads XRFrame.getPose(native targetRaySpace), not public PC ray accessors; cannot SCRIPTED-aim without modifying product or forging native pose');
+    ray(hand, position, orientation = { x: 0, y: 0, z: 0, w: 1 }) {
+      const source = sourceFor(hand), state = states.get(source), base = xr._referenceSpace;
+      if (typeof base?.getOffsetReferenceSpace !== 'function' || typeof globalThis.XRRigidTransform !== 'function') {
+        throw new Error('Missing seam: native offset reference spaces unavailable');
+      }
+      const p = vector(position);
+      if (![orientation.x, orientation.y, orientation.z, orientation.w].every(Number.isFinite) || Math.hypot(orientation.x, orientation.y, orientation.z, orientation.w) === 0) throw new Error('Finite nonzero ray orientation required');
+      const q = camera.getLocalRotation().clone().set(orientation.x, orientation.y, orientation.z, orientation.w).normalize();
+      // A real native XRReferenceSpace (an XRSpace), not an invented targetRaySpace
+      // or a patched XRFrame.getPose. Keep the actual native input-source identity:
+      // PC's native event lookup compares inputSource by strict equality.
+      const space = base.getOffsetReferenceSpace(new globalThis.XRRigidTransform(
+        { x: p.x, y: p.y, z: p.z }, { x: q.x, y: q.y, z: q.z, w: q.w }));
+      if (!state.rayPatched) {
+        try { patch(source.inputSource, 'targetRaySpace', { get: () => state.raySpace }); }
+        catch (error) { throw new Error(`Native input targetRaySpace cannot be shadowed: ${error.message}`); }
+        state.rayPatched = true;
+      }
+      state.raySpace = space;
+      return { inputLabel: 'SCRIPTED', nativeOffsetSpace: true };
+    },
+    aim(name, hand = 'right') {
+      sourceFor(hand);
+      const target = name === 'exit-vr' ? menu.exitVr : menu.targets.find(t => t.name === name)?.hit;
+      if (!target?.getPosition) throw new Error(`No live native menu target: ${name}`);
+      const rig = menu.rig ?? camera.parent;
+      if (!rig?.getWorldTransform) throw new Error('Native rig world transform unavailable');
+      const localTarget = rig.getWorldTransform().clone().invert().transformPoint(target.getPosition(), camera.getLocalPosition().clone());
+      const head = camera.getLocalPosition();
+      const origin = vector({ x: head.x + (hand === 'left' ? -0.18 : 0.18), y: head.y - 0.35, z: head.z - 0.25 });
+      const direction = localTarget.sub(origin);
+      if (direction.length() === 0) throw new Error('Ray origin equals target');
+      direction.normalize();
+      const q = camera.getLocalRotation().clone();
+      if (direction.z > 0.999999) q.set(0, 1, 0, 0);
+      else q.set(direction.y, -direction.x, 0, 1 - direction.z).normalize();
+      return this.ray(hand, origin, q);
     },
     snapshot() { return { inputLabel: 'SCRIPTED', attached, frames, sameSession: xr.session === session,
       sources: sources.map(s => ({ id: s.id, hand: s.handedness, selecting: s.selecting, squeezing: s.squeezing })) }; },

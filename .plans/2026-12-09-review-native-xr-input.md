@@ -2,7 +2,7 @@
 
 Owner: bounded worker for Lead467/C4. Bead: aerobeat-web-assembly-fz8cg.16.
 Parent plan: `.plans/2026-12-08-daily-quest-p0.md`.
-Status: helper ready for Parent's live calibration check; complete menu automation has a concrete missing seam.
+Status: helper ready for Parent's live calibration and native offset-space menu-ray check. Source tests5/5 pass; physical validation remains Parent-owned.
 
 ## Scope and result
 
@@ -12,10 +12,13 @@ Attach requires an existing active session, existing left/right PC wrappers, exp
 `{reviewBuild:true,inputLabel:'SCRIPTED'}`, and a localhost or `/review/` page.
 A normal production page is rejected even when explicitly invoked.
 
-Only public wrapper grip/hand/gamepad/pose/selecting/squeezing accessors are temporarily
+Public wrapper grip/hand/gamepad/pose/selecting/squeezing accessors are temporarily
 overridden. An occluded native hand is presented to the consumer as a SCRIPTED controller.
-The native `inputSource`, private source, update method, native hand updates, reference
-space, frames, head/camera, app and session are unchanged. No new input wrapper is added.
+On explicit ray/aim, the SAME native input-source object's public `targetRaySpace` is
+shadowed with a real native offset reference space, restored exactly on detach.
+The native `inputSource` and private source object IDENTITIES, update method, native hand
+updates, base reference space, frames, head/camera, app and session are unchanged.
+No new input wrapper is added. The target-ray value is SCRIPTED, not hardware tracking.
 The helper emits ordinary PC source and manager input events, NOT native session events
 or trusted hardware/user activation. It cannot provide browser activation for audio or
 permissions. No calibration/readiness/profile result is assigned.
@@ -50,7 +53,13 @@ Exact browser API on `window.__scriptedNativeInput`:
 - `detach()`: release held PC inputs, remove listeners and restore exact original own
   descriptors (or delete shadows to restore prototype accessors). Idempotent. Source
   removal or XR end also detaches. Pending frame waits reject on detach.
-- `aim(...)`: deliberately throws the concrete missing-seam error below.
+- `ray(hand, {x,y,z}, {x,y,z,w})`: native-base-local SCRIPTED input ray via a native
+  offset reference space. Identity orientation points along native -Z. Throws explicitly
+  if native space APIs or own-property shadowing are unavailable; no fallback forgery.
+- `aim('actual-target-name', 'right'|'left')`: real target `.hit.getPosition()` (or
+  `exit-vr`) transformed through actual rig inverse; head-relative local input-ray origin.
+  Uses `ray` above. Does not move grip pose: keep grips independently measured/current.
+  Re-aim after menu movement settles. Press/release through `button` as before.
 
 Example calibration attempt (NOT a forced result):
 
@@ -63,24 +72,34 @@ await page.evaluate(() => {
 // Release both via button(...,false) and allow a real native update before detach.
 ```
 
-## Concrete limitation: native menu aiming
+## Native menu ray contract and limits
 
-`src/menu/xr.js:158–165` obtains each menu ray directly from
-`frame.getPose(s.inputSource.targetRaySpace, referenceSpace)` on the native XRFrame.
-It does NOT use public PC `getOrigin/getDirection`. Current occluded native hand spaces
-have no usable pose. Overriding public ray accessors therefore cannot aim this menu.
-The helper does not claim to fix that; `capabilities.nativeMenuAim` is false.
-It does not patch XRFrame.getPose, native spaces, menu.hands or direct callbacks.
-Fully scripted current-session menu aim/hold cannot be supplied within these constraints.
-Parent must decide a separately approved supported menu input seam in a future build,
-or use actual native target-ray input. No replacement session/reload was performed here.
+The first revision reported that public PC ray overrides cannot reach the menu.
+That remains true: `src/menu/xr.js:158–165` directly calls native
+`frame.getPose(s.inputSource.targetRaySpace, referenceSpace)`.
+Parent then explicitly approved a smaller existing native API path, without product edits.
+An `XRReferenceSpace` extends `XRSpace`; `getOffsetReferenceSpace(XRRigidTransform)`
+returns a valid native space, usable as `getPose`'s first argument relative to the unchanged
+base space. The SCRIPTED transform affects only that supplied input ray, not viewer/base.
+Contract references: https://www.w3.org/TR/webxr/ and
+https://developer.mozilla.org/en-US/docs/Web/API/XRReferenceSpace/getOffsetReferenceSpace .
+
+The helper shadows the public native object's ray-space accessor, not `inputSource`
+itself: PlayCanvas native event lookup uses strict `inputSource === nativeSource`.
+That identity remains valid. Native private hand updates still use their original hand.
+It does not patch XRFrame.getPose, fabricate XRPose, change menu.hands or call UI callbacks.
+If this browser disallows own-property shadowing, `ray/aim` reports that concrete gap.
+`capabilities.nativeMenuAim` reports API availability only, not installed acceptance.
+Parent must verify actual native getPose resolves the offset space and ordinary menu
+hold/UI acts on it; source fixture tests do not establish that device result.
 
 ## Validation
 
-`node --test test/review-native-xr-input.test.mjs`: four focused source tests cover
-review guards, real PlayCanvas wrapper identity/descriptors, native input event edges,
-actual update-driven waits, genuine pure calibration geometry acceptance, missing aim
-seam and detach. Node cannot execute browser-native XR hand tracking; these fixtures
-are not native hardware acceptance. Syntax and diff checks are required before commit.
+`node --test test/review-native-xr-input.test.mjs`: five focused source tests PASS.
+Coverage: review guards, real PC wrapper identity/descriptors, input event edges,
+update-driven waits, genuine pure calibration geometry, offset-space API calls,
+world-to-local target aim/direction and exact descriptor restoration. The offset-space
+case is explicitly a source fixture, NOT a native browser getPose result. Node cannot
+execute browser-native XR hand tracking. Syntax and diff checks also PASS.
 No build, preparation, browser, CDP, headset, Spark run or physical pass is claimed.
 Parent owns the single live-device check and all performance evidence, labelled SCRIPTED.

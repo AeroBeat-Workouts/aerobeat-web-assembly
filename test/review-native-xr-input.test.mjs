@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EventHandler, Entity, XrInputSource } from 'playcanvas';
+import { EventHandler, Entity, XrInputSource, Vec3, Quat } from 'playcanvas';
 import { attachReviewNativeXrInput } from '../scripts/review-native-xr-input.mjs';
 import { xrTposeCalibration } from '../src/xr-equipment-source.js';
 
@@ -42,7 +42,7 @@ test('real PC wrappers retain native source/update/head; calibration consumes sc
   controller.update({ getPose() { poseCalls++; return null; } });
   assert.equal(poseCalls, 1, 'ordinary controller update uses native getPose');
   sources.forEach((s, i) => assert.equal(s.inputSource, native[i]));
-  assert.throws(() => helper.aim('continue'), /Missing seam/);
+  assert.throws(() => helper.ray('right', { x: 0, y: 1, z: 0 }), /Missing seam/);
   assert.throws(() => attachReviewNativeXrInput(f.integration, options), /Already/);
   helper.detach(); helper.detach();
   sources.forEach((s, i) => assert.deepEqual(Object.getOwnPropertyDescriptors(s), before[i]));
@@ -70,6 +70,32 @@ test('PC events/buttons run only on actual supplied XR update; real frame identi
   h.button('right', 'select', true); f.tick(); h.button('right', 'select', false); f.tick();
   assert.deepEqual(events.map(e => e.name), ['squeezestart', 'squeeze', 'squeezeend', 'selectstart', 'select', 'selectend']);
   h.detach();
+});
+
+test('offset-space adapter uses unchanged native source identity and restores native descriptor', () => {
+  const f = fixture(), source = f.xr.input.inputSources[1], native = source.inputSource;
+  const before = Object.getOwnPropertyDescriptors(native), originalTransform = globalThis.XRRigidTransform;
+  // Explicit source fixture only: actual native getPose is Parent-owned validation.
+  globalThis.XRRigidTransform = class { constructor(position, orientation) { this.position = position; this.orientation = orientation; } };
+  const offsets = [];
+  const base = { getOffsetReferenceSpace(transform) { const space = { transform }; offsets.push(space); return space; } };
+  f.xr._referenceSpace = base;
+  const rig = new Entity('rig'); rig.setPosition(3, 0, 2); rig.setEulerAngles(0, 30, 0); rig.addChild(f.camera);
+  const hit = new Entity('target'); rig.addChild(hit); hit.setLocalPosition(0.5, 1.5, -2);
+  f.integration.menu.rig = rig; f.integration.menu.targets = [{ name: 'continue', hit }];
+  const h = attachReviewNativeXrInput(f.integration, options);
+  try {
+    assert.equal(h.capabilities.nativeMenuAim, true);
+    h.aim('continue');
+    assert.equal(source.inputSource, native); assert.equal(source._xrInputSource, native);
+    assert.equal(source.inputSource.targetRaySpace, offsets[0]); assert.equal(f.xr._referenceSpace, base);
+    const t = offsets[0].transform, d = new Quat(t.orientation.x,t.orientation.y,t.orientation.z,t.orientation.w).transformVector(new Vec3(0,0,-1));
+    const expected = hit.getLocalPosition().clone().sub(new Vec3(t.position.x,t.position.y,t.position.z)).normalize();
+    assert.ok(d.distance(expected) < 1e-6, 'aim transforms actual world target into native rig-local ray');
+    h.ray('right', { x: 0, y: 1, z: 0 });
+    assert.equal(native.targetRaySpace, offsets[1]); assert.equal(offsets.length, 2);
+  } finally { h.detach(); globalThis.XRRigidTransform = originalTransform; }
+  assert.deepEqual(Object.getOwnPropertyDescriptors(native), before);
 });
 
 test('detach on source removal/session end rejects wait and restores accessors', async () => {
