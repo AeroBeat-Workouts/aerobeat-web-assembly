@@ -1,6 +1,6 @@
 # Server-final API song preparation (supersedes Preview ZIP warming)
 
-Status: server-final consumer candidate implemented, December10 01:51 ET, child Bead aerobeat-web-assembly-fz8cg.22. Source checks use the currently staged a0 SDK; final six-file291/291 and syntax/diff checks PASS. Coherent commit/push is the only remaining owned action. Backend final format/live proof, coherent pin/build and actual both-Quest comparison remain Parent-owned. The discarded JSON reply optimization is NOT part of this candidate. Owner: Lead runner/source lane. Parent: session4672642e-3b18-4eaa-b364-1df9269fb221. Bead: aerobeat-web-assembly-fz8cg.20 (leave open for Parent build/device acceptance).
+Status: source candidate complete and pushed as2f1e66100dbf869c827d7359f4d7f180b5c715ec, December10 02:01 ET, child Bead aerobeat-web-assembly-fz8cg.22. Source checks use the currently staged a0 SDK; final six-file291/291 and syntax/diff checks PASS. All Lead/child Node jobs and imports are finished. Bead22 remains open for Parent handoff: CLI closure refused the configured-actor/assignee mismatch; no override was attempted. Backend final format/live proof, coherent pin/build and actual both-Quest comparison remain Parent-owned. The discarded JSON reply optimization is NOT part of this candidate. Owner: Lead runner/source lane. Parent: session4672642e-3b18-4eaa-b364-1df9269fb221. Bead: aerobeat-web-assembly-fz8cg.20 (leave open for Parent build/device acceptance).
 
 ## Current approved retarget and diagnosis — December10 01:32 ET
 
@@ -46,7 +46,7 @@ Next passing check: deferred normal vendor/API tests prove in-flight acquisition
 6. [complete] Analyze unmodified Quest2 r7 actual loading stall and equal phase/source metrics; preserve Parent's both-headsets-before-producer-fix sequence.
 7. [complete] Analyze the last actual Quest3 r7 capture; separate collector timeout/CPU trace coverage from real product timings and native gaps, without rerunning anything.
 8. [discarded] Original fz8cg.22 JSON-reply optimization: Parent held it after the actual producer diagnosis; all three partial product/test diffs were reverted before the approved retarget.
-9. [complete source-only] Retargeted fz8cg.22: immutable server-final audio/packages enter normal Content preparation once; no ZIP/decoder/encoder or authoring-worker preparation on Start. Preserve full validation, exact whole-family sidecar cardinality, opaque-handle lifecycle and after-playing cache. Final six-file focused suite291/291; coherent source commit/push next. Backend/live/coherent-build/Quest acceptance remains Parent-owned.
+9. [complete source-only] Retargeted fz8cg.22: immutable server-final audio/packages enter normal Content preparation once; no ZIP/decoder/encoder or authoring-worker preparation on Start. Preserve full validation, exact whole-family sidecar cardinality, opaque-handle lifecycle and after-playing cache. Final six-file focused suite291/291; source commit2f1e6610 pushed and all jobs/imports finished. Backend/live/coherent-build/Quest acceptance remains Parent-owned.
 
 ## Worker-reply diagnosis before editing — December10 01:15 ET
 
