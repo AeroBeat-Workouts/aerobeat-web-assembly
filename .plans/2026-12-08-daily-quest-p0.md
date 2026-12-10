@@ -2,7 +2,49 @@
 
 Status: approved, in progress. Owner: Lead467, pico/session-4672642e-3b18-4eaa-b364-1df9269fb221. Coordinator: pico/session-43415b9f-d800-4133-977e-393b093a76a8 (C4). Bead: aerobeat-web-assembly-fz8cg. Repository: aerobeat-web-assembly-menu-integration, current branch menu-integration. Goal: goal-868445a7-8a2c-4e56-881c-98c6516909c7; cap Maximum safe integer.
 
-## Current checkpoint — December 10, 02:25 ET
+## Current checkpoint — December 10, 03:10 ET
+
+**The approved signed-URL consumer correction is complete.** A841 pushed5a66b61cfee6206d266a3a0670f911699d95f615, upstream aligned. Parent reviewed the exact product diff: three insertions/two deletions extend the existing upload signed-URL branch to BeatSaver. Both ordinary and selected requests use normal /audio?as=url with the exact selector, then fetch the returned URL with auth:false. No bearer goes to S3. Upload/other providers retain prior behavior. No package, manifest, SDK pin, hash, sidecar, encoder, fallback or validation gate changes.
+
+**Affected source checks pass, not browser acceptance.** Fresh six-file checks run as two disjoint jobs:219/219 in60.861s and87/87 in34.981s (37 API plus50 worker). Eight added ordinary/selected cases cover the URL lookup, selector/auth/no-direct-redirect, final bytes/progress,403/503/cancellation with no fallback, plus Preview cancellation and explicit retry. Normal npm run check, syntax and diff checks pass; the real-browser console portion explicitly skips on this host. All child imports/jobs are settled, collected and stopped. No further coder pass, restaging or extra audit is needed. The earlier337/two-supplier baseline and this306 total describe different commands; do not sum them or claim a new built flow.
+
+**Backend2 supplied the genuine browser-ready example at03:10.** Parent read its browser-download.json and installed-proof.json in .paired-014-recordings-aws/.tmp/server-final-audio. The real www browser gets package200, signing200/no-store/300s expiry, then separate audio200/audio/ogg/cors with NO redirect:5,694,704 bytes/SHA647ff106179a1dcad8ea9c82bcf55a6c668643a4830de84790b7af8f5ac772b8, equal to the final manifest. Remaining edits are zero; decoded duration244.011429s is150ms longer than source243.861429s, correlation0.999628 and initial125ms RMS0. The recorded server evidence is NOT physical Quest/performance acceptance. Backend2 also reports allfour selected signed-URL downloads matching final SHA without bearer, guest403, no bucket/CORS/manifest changes. Deployment revision3d414da1 clears C4's stated browser-readiness dependency. No signed URL is saved in this plan.
+
+**Next is the actual coherent build and both headsets, not more source checking.** Build one separate R8 from committed source, compare the first requested native decode SHA with the above server-final SHA on BOTH real Quests, and keep full normal SDK validation, no device conversion/IDB wipe, normal handles/cache and all3s/50ms requirements. No new device claim or Parent browser/native run has yet happened; both r7 failures, all143 required rows, S1 nine current/46 ever, cleanup and Quest2 mute/volume restrictions remain unchanged.
+
+**Resume:** all child imports/jobs are stopped. Commit this completed diagnosis/readiness checkpoint and build dist-dec10-server-final-r8 with the normal integration Vite configuration, then exercise both normally claimed headsets. Bead22 stays open for the actual native boundary, with no actor override.
+
+## Previous checkpoint — December 10, 02:54 ET
+
+The final bytes are reported correct, but browser acquisition is not ready. C4 approved reusing the existing signed-URL flow for BeatSaver ordinary and selected audio. R8 build remains explicitly held until backend2 supplies a live working example. Source baseline remains b74a85e5; no physical candidate or device action has started.
+
+Coder: existing ordinary child a841a042-9424-4e8c-8318-91e274d87cd0 resumed onfz8cg.22 for one api-content/affected-test amendment, verified running at02:58. Its fresh assignment permits Node tests against the already-fixed SDK1114 snapshot; Parent does not restage/import concurrently. It owns no index/pin/primary-doc/build/cloud/device changes and must return a coherent pushed commit, actual affected tests and all Node imports settled/stopped. Parent owns this diagnosis/Bead record and the later genuine product check.
+
+### Routing diagnosis before the bounded correction
+
+**Exact observed failure:** backend2 reports a genuine www-root browser fetch failing with `Failed to fetch` after normal /audio changes to302 toward private S3. This is peer-reported browser evidence, not a Parent run. Parent read renderSongAssets: only upload requests /audio?as=url; BeatSaver still uses direct /audio with auth:true.
+
+**Expected behavior:** the normal browser must acquire immutable final OGG without an API-to-S3 redirect or bearer token on S3, then retain all normal SHA/package/audio validation.
+
+**Execution path:** ordinary or selected Workout → renderSongAssets → normal package metadata → BeatSaver direct /audio → new302 → S3 → browser rejects fetch before normal OGG validation/SDK preparation. Upload already separates authorized JSON URL retrieval from an unauthenticated S3 byte request.
+
+**Most likely root cause:** the newly server-final5,694,704-byte OGG exceeds Lambda's6MiB response limit after base64 expansion. Backend2 therefore uses existing private S3 signing, exposing the known cross-origin redirect/tainted-Origin failure already documented by Root's upload branch. The consumer does not yet apply that established branch to BeatSaver.
+
+**Alternative hypotheses:** a bad/expired signature or S3 origin policy could still fail a fresh direct request. Incorrect media bytes are less likely: backend2 reports downloaded SHA/native bindings matching647ff106179a1dcad8ea9c82bcf55a6c668643a4830de84790b7af8f5ac772b8 and decoded150ms lead (correlation0.999628). Neither report proves browser readiness; the fresh signed-URL browser request distinguishes the routing hypothesis.
+
+**Why previous fixes did not address it:** removing client encoding and using normal SDK validation solved the old producer/transport direction. They did not alter the then-byte-serving BeatSaver audio route. This is an observed integration contract change, not grounds to restore conversion or weaken validation.
+
+**Unknowns:** backend2's live BeatSaver as=url response and genuine separate browser download remain pending. Selected query preservation and no-bearer behavior need focused existing-client regressions. C4 owns backend coordination; no independent backend direction from this Lead.
+
+**Minimal reproduction:** fetch the final ordinary or selected BeatSaver /audio directly from the genuine www origin and follow the302. Existing upload signed-URL acquisition is the comparison path.
+
+**Proposed verification:** reuse normal as=url, preserve the selector on that JSON request, fetch returned bytes with auth:false, prove no direct API /audio request, and retain existing final-byte validation. Run affected API/recipe/host regressions. Backend2 must prove actual browser acquisition before Parent builds R8; then both real Quest startup cases remain required.
+
+**Recommended fix:** one bounded consumer amendment reuses the existing upload signed-URL mechanism for BeatSaver ordinary and selected too. No bucket/CORS/manifest/PCM changes, fallback or new public primitive. C4 explicitly approved this at02:54 and relayed the exact consumer path to backend2.
+
+**Debugging record:** Problem: server-final browser acquisition. Observed symptom: Failed to fetch after API302. Root cause: unsupported direct-redirect acquisition on BeatSaver, strongly supported by existing upload implementation and new server response. Evidence: backend2 actual browser report + Parent api-content384–394 inspection. Failed approaches: no routing fix attempted yet; earlier no-encoder work addressed a different boundary. Corrective action: existing as=url parity. Verification: focused normal-client regression plus actual backend browser and both Quest cases. Related components: api-content/renderSongAssets and backend2 existing audio route. Remaining uncertainty: genuine browser success until the new signed-URL route is live.
+
+## Previous checkpoint — December 10, 02:25 ET
 
 **The server-final consumer is source-ready, not headset-passed.** A841 pushed product2f1e6610, guard follow-upd6f290d6 and final normal-v1 correctionf2cc588e02212fa0f64fc522a914dd66ba3fc9a3. Normal API consumption requires server-delivered, zero-edit final audio and calls the normal no-codec OGG passthrough. Root sends the same immutable packages, original declared package hashes, one shared final audio asset and one shared sidecar through normal Content.preparePackageFamily once. There is no Workout encoder, original-ZIP fallback, redundant authoring-worker preparation, client audio rebinding or hash repair. The unused encoder is deleted. Handle ownership, cancellation, source/hash-based collection identity and genuine-playing-only cache remain normal. Full package/chart/canonical/audio-byte/audio-binding/sidecar validation remains in the normal SDK worker; cheap bundle identity, selected membership/cardinality, own-data sidecar and flat filename checks remain in Root. One-to-eight normal families remain supported; there is no new exact-five gate.
 
