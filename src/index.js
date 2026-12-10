@@ -2048,15 +2048,37 @@ export class AeroGame extends HTMLElement {
     signal?.throwIfAborted();
     if (!this.isCurrent(generation, graph)) throw new DOMException("Song preparation stale", "AbortError");
     Object.assign(family, { graph, generation, signal, cacheState: "pending", published: false });
+    try {
+      family.contentHandle = await graph.content.preparePackageFamily(family.entries.map((entry) => entry.wrapper), { signal });
+      signal?.throwIfAborted();
+      if (!this.isCurrent(generation, graph)) throw new DOMException("Song preparation stale", "AbortError");
+    } catch (error) { this.releaseMemorySongFamily(family); throw error; }
     family.collection = Object.freeze({ ...family.collection, activePackageId: family.packageId });
     this.memorySongFamilies ??= new Map();
     // Retain the playing family and at most one incoming family, not the whole library.
-    for (const [id, prior] of this.memorySongFamilies) if (prior !== this.activeMemorySongFamily) this.memorySongFamilies.delete(id);
+    for (const [id, prior] of this.memorySongFamilies) if (prior !== this.activeMemorySongFamily) {
+      this.memorySongFamilies.delete(id);
+      this.releaseMemorySongFamily(prior);
+    }
     this.memorySongFamilies.set(family.collectionId, family);
     const selection = Object.freeze({ collectionId: family.collectionId, packageId: family.packageId });
     if (!options.deferRefresh) await this.refreshLibrary(generation, { autoSelect: false, preparedSelection: selection, signal: options.signal });
     options.signal?.throwIfAborted();
     return selection;
+  }
+
+  /** Drop only an unneeded SDK handle; active/cache-deleted and selecting families still own it. */
+  releaseMemorySongFamily(family, force = false) {
+    if (!family?.contentHandle) return;
+    if (!force && (family === this.activeMemorySongFamily || family === this.pendingMemorySongFamily)) {
+      family.releaseWhenUnused = true; return;
+    }
+    const handle = family.contentHandle; family.contentHandle = null;
+    try { family.graph.content.releasePreparedPackageFamily(handle); }
+    catch (error) {
+      // Aborted or destroyed SDK ownership is already unusable and must not block detach.
+      if (!["operation_aborted", "prepared_family_invalid", "service_destroyed"].includes(error?.code)) throw error;
+    }
   }
 
   /** Bind a consumed prefetch to this foreground map's native preparation deadline. */
@@ -2145,7 +2167,7 @@ export class AeroGame extends HTMLElement {
     }
   }
 
-  async performSelectContent(normalized, owner, persisted = null, preparationSignal = undefined) {
+  async performSelectContent(normalized, owner, persisted = null, preparationSignal = undefined, memoryFamily = null) {
     const graph = owner.graph; const kind = normalized.kind;
     let profilePackage = kind === "direct" ? packageFromEnvelope(normalized.package) : null;
     try {
@@ -2173,7 +2195,11 @@ export class AeroGame extends HTMLElement {
         if (!activated) await graph.content.loadPersistenceHandle(loaded.handle, this.contentLoadOptions());
       }
       else if (kind === "external") await graph.content.loadExternalPackage(normalized.url, this.contentLoadOptions());
-      else if (kind === "direct") await graph.content.loadPackage(normalized.package, { ...this.contentLoadOptions(), ...(preparationSignal ? { signal: preparationSignal } : {}) });
+      else if (kind === "direct") {
+        const options = { ...this.contentLoadOptions(), ...(preparationSignal ? { signal: preparationSignal } : {}) };
+        if (memoryFamily) await graph.content.loadPreparedPackage(memoryFamily.contentHandle, profilePackage.packageId, options);
+        else await graph.content.loadPackage(normalized.package, options);
+      }
       else throw new TypeError("Unsupported content source kind");
     } catch (error) { if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot(); throw error; }
     this.adaptiveContentDirty = false;
@@ -4174,15 +4200,15 @@ export class AeroGame extends HTMLElement {
     }
     // Memory families use the same public sibling validation, without pretending
     // their packages have persistence handles or waiting for a database record.
-    const memoryFamily = this.memorySongFamilies?.get(plan.collection.collectionId);
+    const memoryFamily = this.memorySongFamilies?.get(plan.collection.collectionId)
+      ?? (this.activeMemorySongFamily?.collectionId === plan.collection.collectionId ? this.activeMemorySongFamily : null);
     if (memoryFamily?.graph === graph && memoryFamily.generation === this.connectedGeneration) {
       memoryFamily.signal?.throwIfAborted();
-      const packages = plan.collection.difficulties.map((entry) => {
-        const prepared = memoryFamily.entries.find((value) => value.packageId === entry.packageId);
-        if (!prepared) throw new Error("Prepared sibling difficulty is unavailable");
-        return prepared.wrapper;
-      });
-      await graph.content.loadSiblingPackages(packages);
+      if (plan.collection.difficulties.length !== memoryFamily.entries.length
+        || !plan.collection.difficulties.every((entry) => memoryFamily.entries.some((value) => value.packageId === entry.packageId))) {
+        throw new Error("Prepared sibling difficulty is unavailable");
+      }
+      await graph.content.loadSiblingPackages(memoryFamily.contentHandle);
       memoryFamily.signal?.throwIfAborted();
       if (!this.isLifecycleIntentOwner(owner)) return null;
       this.adaptivePrepared = Object.freeze({ ...plan, siblingLoadMs: performance.now() - startedAtMs });
@@ -5770,16 +5796,25 @@ export class AeroGame extends HTMLElement {
       throw error;
     }
     if (!ownsSelection()) return null;
-    try { await this.performSelectContent(contentSource(memoryEntry
-      ? { kind: "direct", package: memoryEntry.wrapper }
-      : { kind: "persistence", handle: loaded.handle }), owner, memoryEntry ? null : loaded, memoryEntry ? memoryFamily.signal : undefined); }
-    catch (error) {
+    if (memoryEntry) this.pendingMemorySongFamily = memoryFamily;
+    try {
+      await this.performSelectContent(contentSource(memoryEntry
+        ? { kind: "direct", package: memoryEntry.wrapper }
+        : { kind: "persistence", handle: loaded.handle }), owner, memoryEntry ? null : loaded, memoryEntry ? memoryFamily.signal : undefined, memoryEntry ? memoryFamily : null);
+      if (ownsSelection()) {
+        const prior = this.activeMemorySongFamily;
+        this.activeMemorySongFamily = memoryEntry ? memoryFamily : null;
+        if (prior && prior !== this.activeMemorySongFamily && this.memorySongFamilies?.get(prior.collectionId) !== prior) this.releaseMemorySongFamily(prior);
+      }
+    } catch (error) {
       if (!ownsSelection()) return null;
       if (reimportReason(error)) return this.clearStaleLibrarySelection(selectionGeneration, error, owner);
       throw error;
+    } finally {
+      if (memoryEntry && this.pendingMemorySongFamily === memoryFamily) this.pendingMemorySongFamily = null;
+      if (memoryEntry && memoryFamily.releaseWhenUnused) this.releaseMemorySongFamily(memoryFamily);
     }
     if (!ownsSelection()) return null;
-    this.activeMemorySongFamily = memoryEntry ? memoryFamily : null;
     const prepared = memoryEntry ? null : await freshNextFamily(this, loaded.handle);
     if (!ownsSelection()) return null;
     const canReprocess = ["beatsaver", "local"].includes(this.libraryView.collections.find((entry) => entry.collectionId === target.collectionId)?.sourceProvider);
@@ -6530,7 +6565,8 @@ export class AeroGame extends HTMLElement {
 
   teardown(finalState) {
     this.rootXrGate.releaseAll();
-    this.memorySongFamilies?.clear(); this.activeMemorySongFamily = null;
+    for (const family of new Set([...(this.memorySongFamilies?.values() ?? []), this.activeMemorySongFamily, this.pendingMemorySongFamily])) this.releaseMemorySongFamily(family, true);
+    this.memorySongFamilies?.clear(); this.activeMemorySongFamily = null; this.pendingMemorySongFamily = null;
     void this.cancelBodyTracking().catch(() => {});
     if (this.bodyCalibration?.running) void this.cancelBodyCalibration().catch(() => {});
     this.hostedXrHudVisible = true;

@@ -551,7 +551,8 @@ function familyConsumer(audio = null, preparedSong = null, sourceProvider = "bea
     between('  async prepareAdaptiveSong(', '  /** Before a run'),
     between('  async refreshLibrary(', '  async exportLibraryPackage('),
     between('  syncContentPlayback()', '  synchronizePausedClock('),
-    between('  async prepareConvertedSong(', '  /** @param {unknown} source */')
+    between('  async prepareConvertedSong(', '  /** @param {unknown} source */'),
+    between('  teardown(finalState)', '  assertConnected()')
   ].join('\n');
   const flow = "flow", events = [], stored = new Map();
   const entries = ["Easy", "Normal", "Hard", "Expert", "ExpertPlus"].map((difficultyId) => ({ packageId: `next-${difficultyId}`, packageKey: `key-${difficultyId}`, difficultyId }));
@@ -1342,12 +1343,15 @@ async function memoryConsumer(t) {
     }
   });
   const content = createAeroContentRuntime(); t.after(() => content.destroy());
-  const contentSignals = [], siblingInputs = [];
+  const contentSignals = [], siblingInputs = [], preparations = [], preparedLoads = [], releases = [];
   f.graph.content = { ...content,
     setPlaybackState(value) { return content.setPlaybackState({ ...value }); },
     // VM-created option records cross a realm here; preserve the real signal while
     // normalizing only the harness realm (the browser's Root and SDK share one).
-    async loadPackage(wrapper, options) { contentSignals.push(options.signal); return content.loadPackage(wrapper, { ...options }); },
+    async preparePackageFamily(wrappers, options) { preparations.push(wrappers); return content.preparePackageFamily(wrappers, { ...options }); },
+    async loadPreparedPackage(handle, id, options) { contentSignals.push(options.signal); preparedLoads.push({ handle, id, options }); return content.loadPreparedPackage(handle, id, { ...options }); },
+    releasePreparedPackageFamily(handle) { releases.push(handle); return content.releasePreparedPackageFamily(handle); },
+    async loadPackage() { assert.fail('owned memory selection must use the SDK handle, not revalidate the wrapper'); },
     async loadSiblingPackages(inputs) { siblingInputs.push(inputs); return content.loadSiblingPackages(inputs); }
   };
   f.game.getSnapshot = () => content.getSnapshot();
@@ -1364,7 +1368,7 @@ async function memoryConsumer(t) {
     f.game.libraryView = { ...f.game.libraryView, selectedCollectionId: selection.collectionId, selectedPackageId: packageId };
     return f.game.selectLibraryPackage({ collectionId: selection.collectionId, packageId }, 1, f.owner);
   };
-  return { ...f, bundle, song, family, selection, select, loads, caches, emissions, cacheResult, contentSignals, siblingInputs, originalAuthoring };
+  return { ...f, bundle, song, family, selection, select, loads, caches, emissions, cacheResult, contentSignals, siblingInputs, preparations, preparedLoads, releases, originalAuthoring };
 }
 
 test('Root memory refresh/select runs public native content/audio/provenance/configure without authoring handles', async t => {
@@ -1454,16 +1458,95 @@ test('Root generic library refresh retains published memory family and current s
   assert.equal(f.loads.length, 1, 'refresh must not reload current audio');
 });
 
+test('Root memory selection requires the actual SDK handle and never trusts sourceId or wrapper hashes', async t => {
+  const f = await memoryConsumer(t);
+  const handle = f.family.contentHandle;
+  assert.deepEqual(Object.keys(handle), []);
+  f.family.contentHandle = Object.freeze({});
+  await assert.rejects(f.select(), { code: 'prepared_family_invalid' });
+  assert.equal(f.loads.length, 0);
+  f.family.contentHandle = handle;
+  f.game.contentLoadOptions = () => ({ hostTheme: null, hostBackground: null });
+  await f.select();
+  f.graph.content.setPlaybackState({ state: 'running', positionMs: 20 });
+  await f.select(f.family.entries[1].packageId);
+  assert.equal(f.preparations.length, 1);
+  assert.equal(f.preparedLoads.at(-1).handle, handle);
+  assert.equal(f.preparedLoads.at(-1).options.hostTheme, null);
+  assert.equal(f.preparedLoads.at(-1).options.hostBackground, null);
+  assert.equal(f.graph.content.getSnapshot().playback.positionMs, 0);
+});
+
+test('Root releases evicted SDK families but not the playing or pending-selection owner', async t => {
+  const f = await memoryConsumer(t); await f.select();
+  const active = f.family.contentHandle;
+  const prepare = async suffix => {
+    const bundle = structuredClone(f.bundle);
+    for (const entry of bundle.packages) entry.packageId = entry.package.packageId += `-${suffix}`;
+    return f.game.prepareConvertedSong(bundle, f.song, { ...f.family.source, sourceId: suffix }, { deferRefresh: true });
+  };
+  const first = await prepare('incoming-one'), family = f.game.memorySongFamilies.get(first.collectionId), incoming = family.contentHandle;
+  f.game.pendingMemorySongFamily = family;
+  await prepare('incoming-two');
+  assert.equal(f.game.memorySongFamilies.size, 2);
+  assert.equal(f.releases.includes(active), false);
+  assert.equal(f.releases.includes(incoming), false, 'in-flight selection still owns the handle even if removed from the map');
+  f.game.pendingMemorySongFamily = null;
+  f.game.releaseMemorySongFamily(family);
+  assert.equal(f.releases.includes(incoming), true);
+  await assert.rejects(f.graph.content.loadPreparedPackage(incoming, family.packageId, {}), { code: 'prepared_family_invalid' });
+  assert.equal(f.graph.content.getSnapshot().packageId, f.selection.packageId);
+});
+
+test('Root abort after genuine SDK preparation releases the late handle without publishing a family', async t => {
+  const f = await memoryConsumer(t), entered = deferred(), late = deferred(), controller = new AbortController();
+  const prepare = f.graph.content.preparePackageFamily;
+  f.graph.content.preparePackageFamily = async (...args) => {
+    const handle = await prepare(...args); entered.resolve(handle); await late.promise; return handle;
+  };
+  const pending = f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: controller.signal, deferRefresh: true });
+  const rejected = assert.rejects(pending, { name: 'AbortError' });
+  const handle = await entered.promise;
+  controller.abort(); late.resolve(); await rejected;
+  assert.equal(f.game.memorySongFamilies.size, 1);
+  assert.equal(f.game.memorySongFamilies.get(f.family.collectionId), f.family);
+  assert.equal(f.releases.includes(handle), true);
+  assert.equal(f.preparedLoads.length, 0);
+});
+
+test('actual Root teardown releases cache-deleted active and mapped SDK family handles', async t => {
+  const f = await memoryConsumer(t);
+  await f.game.refreshLibrary(1, { autoSelect: false, preparedSelection: f.selection }); await f.select();
+  const active = f.family.contentHandle;
+  f.game.memorySongFamilies.delete(f.family.collectionId);
+  f.game.releaseMemorySongFamily(f.family);
+  assert.equal(f.releases.length, 0, 'map/cache deletion cannot release the active handle');
+  await f.game.prepareAdaptiveSong(f.owner, 'xr');
+  assert.equal(f.siblingInputs[0], active, 'active handle remains usable after map deletion');
+  f.game.rootXrGate = { releaseAll() {} }; f.game.cancelBodyTracking = async () => {};
+  f.game.lifecycle = 'disconnected';
+  f.game.teardown('destroyed');
+  assert.equal(f.releases.filter(value => value === active).length, 1);
+  assert.equal(f.game.activeMemorySongFamily, null);
+  assert.equal(f.family.contentHandle, null);
+  await assert.rejects(f.graph.content.loadPreparedPackage(active, f.selection.packageId, {}), { code: 'prepared_family_invalid' });
+});
+
 test('Root adaptive memory siblings use actual public SDK without authoring/IDB', async t => {
   const f = await memoryConsumer(t);
   await f.game.refreshLibrary(1, { autoSelect: false, preparedSelection: f.selection }); await f.select();
   const plan = await f.game.prepareAdaptiveSong(f.owner, 'xr');
   assert.ok(plan, f.game.adaptiveNote);
   assert.equal(f.siblingInputs.length, 1);
-  assert.equal(f.siblingInputs[0].length, 5);
+  assert.equal(f.siblingInputs[0], f.family.contentHandle);
+  assert.equal(f.preparations.length, 1);
+  assert.equal(f.preparations[0].length, 5);
+  assert.deepEqual(f.preparations[0].map(wrapper => wrapper.package.packageId), f.family.entries.map(entry => entry.packageId));
   assert.notEqual(f.family.song, f.song, 'worker owns its returned audio, not the caller input');
   assert.deepEqual(f.family.song, f.song);
-  assert.ok(f.siblingInputs[0].every(wrapper => wrapper.assets[0].bytes === f.family.song), 'all native siblings share the single returned audio object');
+  assert.ok(f.preparations[0].every(wrapper => wrapper.assets[0].bytes === f.family.song), 'all native siblings share the single returned audio object');
+  await f.game.prepareAdaptiveSong(f.owner, 'xr');
+  assert.equal(f.preparations.length, 1, 'repeat sibling holding must not prepare again');
   assert.ok(f.graph.content.getSnapshot().siblingCharts);
 });
 
