@@ -57,7 +57,7 @@ export function renderPreviewV2(kit, initial, actions) {
       ['knees','Knee strikes',()=>Boolean(view.paid)&&view.knees===true,()=>request(actions.setKnees,view.knees!==true),'Knee strikes in every song'],
       ['mirror','Mirror',()=>Boolean(view.modifiers?.mirror),()=>request(actions.setModifier,'mirror',!view.modifiers?.mirror),'Swap the chart left and right'],
       ['speed','Playback Speed',()=>Boolean(view.modifiers?.speed&&view.modifiers.speed!==1),()=>request(actions.setModifier,'speed',view.modifiers?.speed===1.25?0.75:view.modifiers?.speed===0.75?1:1.25),'Change the song speed'],
-      ['ghostnotes','Ghost Notes',()=>view.modifiers?.ghostNotes===true,()=>request(actions.setModifier,'ghostNotes',view.modifiers?.ghostNotes!==true),'Notes and obstacles fade as they approach.'],
+      ['ghostnotes','Ghost Notes',()=>view.modifiers?.ghostNotes===true,()=>request(actions.setModifier,'ghostNotes',view.modifiers?.ghostNotes!==true),'Notes fade as they approach.'],
     ];
     const rows=specs.map(([key,label,on,select,sub,lane],i)=>{
       // Ghost Notes is Pro, including Mixed; only accessibility rows are free.

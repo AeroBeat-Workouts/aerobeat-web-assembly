@@ -210,7 +210,7 @@ test('Pro Ghost Notes defaults Off and delegates without optimistic writes in al
     const f = fixture({ patch: account }); t.after(() => f.cleanup());
     const row = f.find('preview-mod-ghostnotes');
     assert.ok(row); assert.equal(row.locked, false); assert.equal(row.greyed, false);
-    assert.deepEqual(paintedText({ items: [row] }), ['Ghost Notes', 'Notes and obstacles fade as they …'], 'existing row drawing ellipsizes the visible hint; the hover retains its full text');
+    assert.deepEqual(paintedText({ items: [row] }), ['Ghost Notes', 'Notes fade as they approach.']);
     f.press(row.name); f.press(row.name);
     assert.deepEqual(f.calls, [['setModifier', 'ghostNotes', true], ['setModifier', 'ghostNotes', true]]);
     assert.equal(f.view.modifiers.ghostNotes, undefined, 'rendering never writes the default');
