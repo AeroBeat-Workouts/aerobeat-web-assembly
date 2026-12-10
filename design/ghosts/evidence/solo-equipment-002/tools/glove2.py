@@ -233,11 +233,11 @@ def build_panels(b,M):
         Rr=lambda z,s=sgn: s*(100+34*max(0,(z-.02))/.15)
         P.append(patch(nm,bvt,L if sgn>0 else Rr,Rr if sgn>0 else L,-.12,.16,6,2,M,3,cells=(.82,1.0)))
     # dark palm mesh
-    P.append(patch('Palm',bvt,lambda z:156+8*max(0,z-.04)/.07,lambda z:204-8*max(0,z-.04)/.07,-.120,.085,5,3,M,1,off=.0020,bulge=.0005,cells=None))
+    P.append(patch('Palm',bvt,lambda z:146+6*max(0,z-.04)/.07,lambda z:214-6*max(0,z-.04)/.07,-.150,.100,5,3,M,1,off=.0020,bulge=.0005,cells=None))
     for nm,a0,a1 in (('PodL',136,150),('PodR',210,224)):
         P.append(patch(nm,bvt,lambda z,a=a0:a,lambda z,a=a1:a,-.060,.090,5,1,M,3,off=.0030,bulge=.002))
     P.append(patch('Gusset',bvt,lambda z:110,lambda z:132,-.030,.090,5,1,M,3,off=.0030,bulge=.002))
     # palm pad bottom glow slot
-    P.append(patch('PalmSlot',bvt,lambda z:174,lambda z:186,-.165,-.135,2,1,M,2,off=.003,bulge=.0005))
+    if False: P.append(patch('PalmSlot',bvt,lambda z:174,lambda z:186,-.165,-.135,2,1,M,2,off=.003,bulge=.0005))
     # knuckle top pad seam (dark thin band) on top of fist
     return P
