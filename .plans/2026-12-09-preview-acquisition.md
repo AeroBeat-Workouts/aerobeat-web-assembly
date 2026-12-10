@@ -24,6 +24,7 @@ Next passing check: deferred normal vendor/API tests prove in-flight acquisition
 4. [complete] Analyze Parent's frozen Quest3 r6 actual trace without product or runner edits; normalize retained gap windows and document remaining measured costs/clock uncertainty below.
 5. [complete] Analyze Quest2 r6 with its exact paired clock mark; identify the new daily's actual codec costs and first-play memory state without changing product/QA/actors.
 6. [complete] Analyze unmodified Quest2 r7 actual loading stall and equal phase/source metrics; preserve Parent's both-headsets-before-producer-fix sequence.
+7. [complete] Analyze the last actual Quest3 r7 capture; separate collector timeout/CPU trace coverage from real product timings and native gaps, without rerunning anything.
 
 ## Documentation and validation boundary
 
@@ -133,3 +134,25 @@ Same RIGHT-endpoint, half-open gap rule; first interval of each phase crosses it
 R7 SDK complete is731364.755. Its whole31 gaps/3235frames includes16 postplay endpoints; whole-record counts are unequal windows, not an A/B count comparison. The worst loading gap worsens despite fewer threshold crossings. **Still FAIL3s/50ms.**
 
 First Stay Gold data confirms five memory-family difficulties, active Easy and cacheState=pending; it does **not record a direct contentHandlePresent boolean**. Later postplay data is natural song2 **LIKEY**, stored, with `contentHandlePresent:true`; do not move that observation to first Stay Gold or claim its unrecorded flag was false. Entry first two-view postrender is944.055ms from trusted input (under1s), gate1015.180ms (over1s); neither is pixel/visible-menu proof. Parent's unmodified R7 Q3 run and both-headsets-before-server-final-OGG-fix sequence remain authoritative. This analysis makes no product/producer/import/runner/claim/browser/cloud/volume changes and does not wait for or poll Q3.
+
+## Final actual Quest 3 r7 analysis — December 10 01:02 ET
+
+**Product still FAILS3s/50ms; the collector also timed out, but startup was NOT180s.** Actual native consumption785607.040→SDK three804561.360 is **18.954320s**: pre-native17.358405s, native call802965.445→doneAt804433.290 **1.467845s**, then **0.128070s** to countdown. Use doneAt, not the observer finish30us later. First observed three804688.200 is126.840ms late. This is Dec10 Stay Gold/303 events/raw3b8, final derived2e4f: not same-encoded-byte comparison, nor same-track A/B against earlier Quest3 Neon.
+
+Files are `.tmp/quest3-native-r7-admin-boxing-performance.json`, matching `.trace.json` and `-post-play-data.json`. The unique exact paired mark `quest-native-clock-anchor:quest3-native-r7-admin-boxing` matches page629104.855ms and trace111624235393us: **page/native ms = trace us/1000 −110995130.538**.
+
+**Collector/coverage distinction:** waitFailure is `page.waitForFunction: Timeout 180000ms exceeded.`, even though later retained data has done=true. Arming628919.095→actual Daily780772.055 already consumed151.852960s of idle/pre-action time (mark→Daily151.667200s). Actual countdown, complete807582.700, first session-playing data807626.540 and subsequent playing row807700.420 are captured. Do not call the run an all-pass driver or infer180s product startup. CPU trace ends **809295.510**, only **1.712810s after SDK playing onset**, so it does NOT cover the entire first5s or the later whole-record worst gap.
+
+The native observer record continues beyond the CPU trace: next Offline decode814343.785→815292.895 and retained gap endpoints through817926.440 are present, beyond fixed5s end812582.700. Applying the same RIGHT-endpoint half-open rule to that retained native record:
+
+| Window | >50ms endpoints | Worst ms |
+|---|---:|---:|
+| Consumption→SDK three |11|617.220|
+| SDK three→complete |1|162.835|
+| First5s from SDK complete |4|105.000|
+
+The first gap in each phase crosses its left edge and is retained once. First5s endpoints are807687.645,809359.295,810152.205,810465.775; only the first endpoint is inside the CPU trace. Whole22 gaps/2374frames includes10 retained postplay endpoints. **Whole worst722.380ms ends817926.440 (+10.343740s into playing), outside both fixed5s and CPU coverage. Its CPU cause is UNPROVED; do not label it the Q2 SDK helper.** Native gap coverage and CPU attribution are separate evidence.
+
+**The covered loading617.220ms gap does have direct profile evidence:**799252.495→799869.715 contains main worker reply799256.651→799314.638 (**57.987ms**) and RunMicrotasks799315.076→799865.543 (**550.467ms**). Self samples show recursive `s`351.919ms under the same frozen `prepareConvertedSong→preparePackageFamily→dc→es→ts→s` chain as Q2, worker reply54.877ms and GC67.869ms. Thus this specific loading stall—not the later722ms gap—has normal prepared-family/handoff attribution. The following content-preparation worker profile spans799895.118→802864.373 (2.969255s), before native decode. Nested task/sample/GC/profile durations are not additive. Postrender observer maximum0.550ms is only that probe's measured cost, not a universal inspection-overhead bound.
+
+**Handle evidence is direct here:** first session-playing data807626.540 has all five Stay Gold difficulties, active Easy, `contentHandlePresent:true`, cacheState=**writing**. Later data is the SAME Stay Gold/collection, **stored**, handle still present, actual audio clock79.952109s; it is not Q2's later LIKEY observation. No audible, pixel or human-controller acceptance follows. Parent owns normal stop/helper detachment379, restoration/claims, SDK cooperative-capture work and producer diagnosis. No rerun, collector repair, product/pin/import changes, browser/cloud/device/volume commands or new audit was performed; the existing actual FAIL data is sufficient.
