@@ -21,6 +21,7 @@ Next passing check: deferred normal vendor/API tests prove in-flight acquisition
 1. [complete] Implement raw first-song Preview acquisition/reuse and cancellation; overlap known selected transport after picks DONE.
 2. [complete] Deferred request/reuse/changed-recipe/cancel tests, existing API/host/next-song regressions, syntax and normal source-only static checks passed.
 3. [complete] Source results and exact owned commit boundary recorded here. Deliver commit/push verification in Bead notes and Parent handoff; leave Bead open for Parent acceptance.
+4. [complete] Analyze Parent's frozen r6 actual trace without product or runner edits; normalize retained gap windows and document remaining measured costs/clock uncertainty below.
 
 ## Documentation and validation boundary
 
@@ -41,3 +42,35 @@ Selected metadata/package GETs now overlap only after actual entitled picks/poll
 Source-only acceptance is recorded in this lane's native acceptance tracker: keys `preview-first-audio-reuse`, `selected-independent-http-overlap`, `preview-workout-host-cancellation` (**3/3 source functional rows**). This is not built/installed or physical Quest acceptance. No build, browser, device, actor, cloud, SDK repo, pins, temporary native scripts or Parent244 fixture was touched. Parent must build the combined normal source and remeasure both headsets. The <3s/≤50ms targets remain unproven.
 
 Commit boundary: own API/app, API/Preview/recipe/native-host/teardown fixture tests and this plan only. Worker2e's mixed next-song test file was deliberately not staged here; their85c4413a includes the required VM compatibility ports.
+
+## Actual Quest 3 r6 trace analysis — December 9 23:55 ET
+
+Read-only analysis of Parent's `.tmp/quest3-native-r6-admin-boxing-performance.json`, `.tmp/quest3-native-r6-admin-boxing.trace.json`, their Daily/Boxing/Workout selection and entry captures, and `.tmp/quest3-native-r6-post-play-data.json`. Frozen integration-H2a_cUYH.js SHA256 is3673aa63d45c4487ed91c73e536ab6b10bcd188f4de4d49a98baf48432a3193c, matching Parent's r6 built from306ffa67/85c4413a. No product/build/runner/actor changes or new tests.
+
+**Loading still FAILS3s; gaps still FAIL50ms.** Actual native Workout consumption979773.450 to SDK countdown-three timestamp989028.800 is **9.255350s**. The first observed countdown row989138.015 is109.215ms late and is NOT the onset. The non-overlapping native-clock wall intervals are:
+
+| Interval | Seconds |
+|---|---:|
+| Consumption to native decode call985410.910 |5.637460|
+| Decode call to wrapper finish987006.390 |1.595480|
+| Wrapper finish to SDK countdown-three |2.022410|
+
+Daily native consumption974949.965 to Workout consumption is4.823485s. None of the network/task/sample durations below should be added to these wall intervals.
+
+**Gap rule:** assign each retained >50ms interval by its RIGHT endpoint (`at`) into half-open windows. Loading=[native consumption, SDK three); countdown=[SDK three, SDK complete992056.790); fixed postplay=[SDK complete, complete+5000ms). Boundary-crossing intervals remain assigned once, not discarded.
+
+| r6 window | >50ms endpoints | Worst ms |
+|---|---:|---:|
+| Loading |13|185.705|
+| Countdown |1|131.105|
+| First5s after SDK playing onset |9|95.540|
+
+The first loading, countdown and playing intervals cross their left boundaries; these are endpoint classifications, not claims that their entire duration lies inside that phase. The full retained r6 record has24 gaps/1080 native frames, including10 postplay endpoints through+5119.430ms; capture stop has no separate numeric timestamp. Postrender observer maximum is0.380ms. Recomputing r5 with SDK three3675214.300/complete3678227.800 gives13 loading endpoints/worst792.600ms using its queued-press left edge,1 countdown/worst127.200ms, and7 first5s-playing/worst82.500ms. The r5 file does not retain the exact native-consumption event, so its loading left edge is not fully normalized to r6. Its23 whole gaps/1533 frames and r6's24/1080 are unequal windows, NOT an A/B failure-count comparison.
+
+**Actual resources confirm early single ZIP acquisition at network level.** Relative to first public BeatSaver map-metadata GET: metadata0→715.897ms; one14,315,887B ZIP796.017→2662.902ms; first picks POST5089.629→7549.267ms; matching751f package GET7551.302→9099.375ms. ZIP finishes2426.727ms before picks starts. No repeat first-map metadata/ZIP request appears after Boxing selection or Workout; this is consistent with the owned Preview join, not an independent in-memory pointer receipt. There is **no selected metadata GET, selector query, or polling request in this trace**: the observed baseline Boxing route submits picks then the ordinary package. Do not claim this device run exercises the selected-v1 metadata/package-overlap branch; that branch retains source-test evidence only.
+
+**Remaining costs and clock limit.** The trace identifies LINUX_CLOCK_MONOTONIC but supplies no page timeOrigin/clock-sync or paired user-timing marker. Exact conversion to page/native timestamps is unproved; do not assign trace tasks to the native loading/countdown windows or claim an exclusive CPU/network decomposition. Within the trace's own clock, picks→package finish spans4.009746s (picks2.459638s, package1.548073s,2.035ms issuance gap), on the normal causal path before decode. The first preparation-worker profile spans895.160ms; worker T has466.433ms self-sampled time, not main-thread blocking. Main worker-reply i.onmessage is57.100ms wall; its location has53.835ms self-sampled time. Client Pe.o has42.521ms self-sampled time. These remain observable handoff costs despite worker offload.
+
+Between package finish and the first blob resource (a trace-resource interval, NOT a native phase), main RunMicrotasks includes102.145ms; shader activation getProgramParameter totals79.951ms self-sampled time; GC66.492ms; recursive minified s/vs/Cc locations75.825/58.706/38.619ms. Thirteen gameplay GLB requests overlap in a roughly101ms span, not thirteen additive downloads. After first blob, main RunMicrotasks reach106.427/102.093/94.027ms and tick110.753ms; minified vs/Cc/s have505.385/328.832/274.582ms self-sampled time across that broader interval, plus176.613ms GC. Names are not symbolicated enough here to call those confirmed serialization or to put them all in the2.022410s postdecode interval. The206.327ms tick near Preview acquisition is outside the post-picks task list and must not replace the measured185.705ms Workout gap. Remaining measured buckets are the predecode service/worker/handoff path,1.595480s native decode, and2.022410s native selection/start-to-countdown wall time; the last is not proven to be all CPU.
+
+**Audio/data scope:** document-start decode records show Neon hash76721…6254 exactly once (13,385,755B,48k). Boot Shivers CDF628…8bdd, later Offline451e…7643 and nativeA212…a92e are different encoded bytes, not evidence of a lifetime same-byte duplicate decode. The23:38 postplay capture shows natural song2 Shivers playing with195 resolved events, memoryFamily cacheState=stored and active package present; subsequent data shows paused_manual. These are real event/audio-clock facts, not audible or pixel acceptance. Parent retains physical QA, claims and actor cleanup.
