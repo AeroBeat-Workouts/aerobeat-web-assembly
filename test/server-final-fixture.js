@@ -1,3 +1,4 @@
+// @ts-check
 // Source-only FINAL v1 metadata with synthetic Ogg bytes; not playable audio/live proof.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
