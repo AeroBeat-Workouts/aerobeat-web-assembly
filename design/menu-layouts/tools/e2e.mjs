@@ -2833,6 +2833,7 @@ async function checkFreeContent() {
     ok(expected.every(k => locks.includes(k)) && locks.every(k => /^preview-(mode-(boxing|mixed)|mod-|theme$)/.test(k))
       && !locks.includes('preview-workout-cta') && !locks.includes('preview-mode-flow') && !locks.includes('preview-difficulty'),
       `${account} Preview locks only Boxing, Mixed, Use Theme (kept ON) and the modifier rows: ${JSON.stringify(locks)}`);
+    await checkWebcamLanes(account);
     // Derrick 09:04: the playlist theme applies for everyone; guest/free cannot turn Use Theme off.
     await page.evaluate(() => { window.__ml.state.prefs.useTheme = true; });
     await click('preview-theme'); await settle();
@@ -2999,6 +3000,64 @@ async function checkPreviewCharts() {
   await change('preview-song-close');
   const reset = (await songRows()).find(r => r.key === first);
   ok(!reset?.greyed && !reset?.text.some(t => t.startsWith('• ')) && await header() === '0 songs unavailable / skipped', 'the song returns to the playlist settings (no marker, not greyed)');
+}
+// Webcam disabled lane rows (C4/92, kit d06489f4), for any account: greyed, host-disabled, exact kit VR-Only hover, and a
+// real native press does nothing: no lane/prefs change, no flash, no Premium (guest/free rows are ALSO Pro-locked, the
+// case where a press could fall through to the Premium tip). The native target's disabled flag is not asserted.
+// Locked rows draw the crown and no switch; unlocked (Pro) rows draw the switch OFF.
+async function checkWebcamLanes(label) {
+  if (await page.evaluate(() => window.__ml.state.input !== 'webcam')) { await page.evaluate(() => { window.__ml.state.input = 'webcam'; window.__ml.nav.refresh(); }); await checkpoint(); }
+  const lanePrefs = () => page.evaluate(() => ({ m: structuredClone(window.__ml.previewModifiers()), o: structuredClone(window.__ml.state.prefs.options) }));
+  const locked = await page.evaluate(() => window.__ml.state.account !== 'premium');
+  // Kit 566acc1 (C4 Dec 9 23:55): a host-disabled lane row is greyed (baseFade 0.5, drawn at most half alpha) and stays a
+  // native HOVER target for its VR Only hint, but a press never selects, flashes or opens Premium.
+  for (const key of ['preview-mod-lane90', 'preview-mod-lane360']) {
+    await revealModifier(key); await settle();
+    const grey = await page.evaluate(k => { const i = [...window.__ml.kit.items].find(i => i.key === k && i.alive && !i.removing);
+      return i && { greyed: Boolean(i.greyed), baseFade: i.baseFade, alpha: (i.disabled ? 0.45 : 1) * (i.fade ?? 1), disabled: Boolean(i.disabled), hidden: Boolean(i.hidden) }; }, key);
+    const model = await modModel(key.slice('preview-mod-'.length));
+    // A real click at the row's projected centre: nothing changes. The native target may be hover-enabled (kit 566acc18),
+    // so its disabled flag is NOT asserted; the outcome is: no lane, no prefs/options change, no flash, no Premium.
+    const point = await page.evaluate(k => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k); if (!i) return null;
+      const p = window.__ml.menu.context.camera.camera.worldToScreen(i.root.getPosition()), c = window.__ml.menu.app.graphicsDevice.canvas, r = c.getBoundingClientRect();
+      return { x: r.left + p.x * r.width / c.width, y: r.top + p.y * r.height / c.height }; }, key);
+    const before = JSON.stringify(await lanePrefs());
+    // Sample the row's select flash every rendered frame across the press (the kit sets flash=1 on activation, then decays).
+    await page.evaluate(k => {
+      const row = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k);
+      const probe = window.__mlLaneFlash = { max: row?.flash ?? null, premium: false, frames: 0, stop: false };
+      const tick = () => { if (probe.stop) return; probe.frames++; probe.max = Math.max(probe.max ?? 0, row?.flash ?? 0);
+        probe.premium ||= [...window.__ml.kit.items].some(i => i.alive && !i.removing && !i.hidden && (i.key === 'premium-tip' || i.key === 'premium-dim'));
+        requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    }, key);
+    if (point) { await page.mouse.click(point.x, point.y); await page.mouse.move(-10, -10); await checkpoint(); }
+    const flash = await page.evaluate(() => { const p = window.__mlLaneFlash; p.stop = true; return { max: p.max, premium: p.premium, frames: p.frames }; });
+    const after = JSON.stringify(await lanePrefs());
+    ok(grey?.greyed && !grey.hidden && grey.baseFade === 0.5 && grey.alpha <= 0.5 + 1e-6 && model?.disabled === true && model.selected === false
+      && point && after === before && (await lanePrefs()).m.lane === 'off' && model.locked === locked && await modToggle(key) === (locked ? null : false) && await part('premium-tip') === null
+      && flash.frames > 0 && flash.max === 0 && !flash.premium && await screen() === 'home-v2-preview',
+      `${label} webcam: ${key} is greyed (baseFade 0.5, drawn alpha ≤ 0.5) and a real native press does nothing (no lane/prefs change, no flash, no Premium, same screen): ${JSON.stringify({ grey, model, flash })}`);
+    // C4 decision (Dec 9 23:55): the disabled lane row stays non-selectable but MUST still show the kit's hover copy.
+    // A real pointer rests on the row's projected centre; the native target's disabled flag is not asserted.
+    if (point) {
+      await page.mouse.move(point.x, point.y); await page.waitForTimeout(250);
+      await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'v2-tooltip' && !i.hidden
+        && i.mats.length && i.mats.every(m => (m.getParameter('uAlpha')?.data ?? 0) > 0.9)), null, { timeout: 3000 }).catch(() => {});
+      const tip = await page.evaluate(k => {
+        const tips = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && i.key === 'v2-tooltip');
+        const row = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k);
+        return { tips: tips.map(i => ({ hidden: i.hidden, enabled: i.root.enabled, text: window.__mlDrawnText.get(i.canvas) || [], alpha: i.mats.map(m => m.getParameter('uAlpha')?.data) })),
+          row: row && { disabled: Boolean(row.disabled), targetDisabled: Boolean(row.target?.disabled), hover: Boolean(row.target?.hover), live: Boolean(row.target?.live),
+            registered: Boolean(window.__ml.menu.hands.targetsOnScreen()[row.id]) } };
+      }, key);
+      const expected = { 'preview-mod-lane90': 'VR Only: Notes appear on lanes to your left and right', 'preview-mod-lane360': 'VR Only: Notes appear on lanes all around you' }[key];
+      ok(tip.tips.length === 1 && !tip.tips[0].hidden && tip.tips[0].enabled && tip.tips[0].text.join(' ') === expected && tip.tips[0].alpha.every(n => n > 0.9)
+        && (await lanePrefs()).m.lane === 'off',
+        `${label} webcam: disabled ${key} stays non-selectable and still shows its kit hover "${expected}" on real pointer rest: ${JSON.stringify(tip)}`);
+      await page.mouse.move(-10, -10); await checkpoint();
+    }
+  }
 }
 async function checkPreviewV2() {
   // Playlist preview (Derrick 13:38): Modifiers, Workout and the playlist, reached from Search.
@@ -3215,55 +3274,7 @@ async function checkPreviewV2() {
   // Webcam: lane rows stay hoverable but greyed, and presses do nothing.
   await page.evaluate(() => { window.__ml.state.input = 'webcam'; window.__ml.nav.refresh(); });
   await checkpoint();
-  // Kit 566acc1 (C4 Dec 9 23:55): a host-disabled lane row is greyed (baseFade 0.5, drawn at most half alpha) and stays a
-  // native HOVER target for its VR Only hint, but a press never selects, flashes or opens Premium.
-  for (const key of ['preview-mod-lane90', 'preview-mod-lane360']) {
-    await revealModifier(key); await settle();
-    const grey = await page.evaluate(k => { const i = [...window.__ml.kit.items].find(i => i.key === k && i.alive && !i.removing);
-      return i && { greyed: Boolean(i.greyed), baseFade: i.baseFade, alpha: (i.disabled ? 0.45 : 1) * (i.fade ?? 1), disabled: Boolean(i.disabled), hidden: Boolean(i.hidden) }; }, key);
-    const model = await modModel(key.slice('preview-mod-'.length));
-    // A real click at the row's projected centre: nothing changes. The native target may be hover-enabled (kit 566acc18),
-    // so its disabled flag is NOT asserted; the outcome is: no lane, no prefs/options change, no flash, no Premium.
-    const point = await page.evaluate(k => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k); if (!i) return null;
-      const p = window.__ml.menu.context.camera.camera.worldToScreen(i.root.getPosition()), c = window.__ml.menu.app.graphicsDevice.canvas, r = c.getBoundingClientRect();
-      return { x: r.left + p.x * r.width / c.width, y: r.top + p.y * r.height / c.height }; }, key);
-    const before = JSON.stringify({ m: (await prefs()).modifiers, o: (await prefs()).options });
-    // Sample the row's select flash every rendered frame across the press (the kit sets flash=1 on activation, then decays).
-    await page.evaluate(k => {
-      const row = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k);
-      const probe = window.__mlLaneFlash = { max: row?.flash ?? null, premium: false, frames: 0, stop: false };
-      const tick = () => { if (probe.stop) return; probe.frames++; probe.max = Math.max(probe.max ?? 0, row?.flash ?? 0);
-        probe.premium ||= [...window.__ml.kit.items].some(i => i.alive && !i.removing && !i.hidden && (i.key === 'premium-tip' || i.key === 'premium-dim'));
-        requestAnimationFrame(tick); };
-      requestAnimationFrame(tick);
-    }, key);
-    if (point) { await page.mouse.click(point.x, point.y); await page.mouse.move(-10, -10); await checkpoint(); }
-    const flash = await page.evaluate(() => { const p = window.__mlLaneFlash; p.stop = true; return { max: p.max, premium: p.premium, frames: p.frames }; });
-    const after = JSON.stringify({ m: (await prefs()).modifiers, o: (await prefs()).options });
-    ok(grey?.greyed && !grey.hidden && grey.baseFade === 0.5 && grey.alpha <= 0.5 + 1e-6 && model?.disabled === true && model.selected === false
-      && point && after === before && (await prefs()).modifiers.lane === 'off' && await modToggle(key) === false && await part('premium-tip') === null
-      && flash.frames > 0 && flash.max === 0 && !flash.premium && await screen() === 'home-v2-preview',
-      `webcam: ${key} is greyed (baseFade 0.5, drawn alpha ≤ 0.5) and a real native press does nothing (no lane/prefs change, no flash, no Premium, same screen): ${JSON.stringify({ grey, model, flash })}`);
-    // C4 decision (Dec 9 23:55): the disabled lane row stays non-selectable but MUST still show the kit's hover copy.
-    // A real pointer rests on the row's projected centre; the native target's disabled flag is not asserted.
-    if (point) {
-      await page.mouse.move(point.x, point.y); await page.waitForTimeout(250);
-      await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'v2-tooltip' && !i.hidden
-        && i.mats.length && i.mats.every(m => (m.getParameter('uAlpha')?.data ?? 0) > 0.9)), null, { timeout: 3000 }).catch(() => {});
-      const tip = await page.evaluate(k => {
-        const tips = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && i.key === 'v2-tooltip');
-        const row = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k);
-        return { tips: tips.map(i => ({ hidden: i.hidden, enabled: i.root.enabled, text: window.__mlDrawnText.get(i.canvas) || [], alpha: i.mats.map(m => m.getParameter('uAlpha')?.data) })),
-          row: row && { disabled: Boolean(row.disabled), targetDisabled: Boolean(row.target?.disabled), hover: Boolean(row.target?.hover), live: Boolean(row.target?.live),
-            registered: Boolean(window.__ml.menu.hands.targetsOnScreen()[row.id]) } };
-      }, key);
-      const expected = { 'preview-mod-lane90': 'VR Only: Notes appear on lanes to your left and right', 'preview-mod-lane360': 'VR Only: Notes appear on lanes all around you' }[key];
-      ok(tip.tips.length === 1 && !tip.tips[0].hidden && tip.tips[0].enabled && tip.tips[0].text.join(' ') === expected && tip.tips[0].alpha.every(n => n > 0.9)
-        && (await prefs()).modifiers.lane === 'off',
-        `webcam: disabled ${key} stays non-selectable and still shows its kit hover "${expected}" on real pointer rest: ${JSON.stringify(tip)}`);
-      await page.mouse.move(-10, -10); await checkpoint();
-    }
-  }
+  await checkWebcamLanes('Pro');
   await revealModifier('preview-mod-obstacles'); await settle();
   ok((await part('preview-mod-obstacles'))?.interactive, 'webcam: other modifiers stay available');
   const workoutLog = await page.evaluate(() => window.__screenLog.length);
