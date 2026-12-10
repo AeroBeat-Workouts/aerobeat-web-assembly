@@ -204,6 +204,22 @@ test('knees default Off independently of every mode and lane, and paid explicit 
   }
 });
 
+test('Ghost Notes defaults Off, stays ungated pending tier decision and delegates without optimistic writes', t => {
+  for (const account of [{ paid: false, signedIn: false }, { paid: false, signedIn: true }, { paid: true, signedIn: true }]) {
+    const f = fixture({ patch: account }); t.after(() => f.cleanup());
+    const row = f.find('preview-mod-ghostnotes');
+    assert.ok(row); assert.equal(row.locked, false); assert.equal(row.greyed, false);
+    assert.deepEqual(paintedText({ items: [row] }), ['Ghost Notes', 'Notes and obstacles fade as they …'], 'existing row drawing ellipsizes the visible hint; the hover retains its full text');
+    f.press(row.name); f.press(row.name);
+    assert.deepEqual(f.calls, [['setModifier', 'ghostNotes', true], ['setModifier', 'ghostNotes', true]]);
+    assert.equal(f.view.modifiers.ghostNotes, undefined, 'rendering never writes the default');
+    f.screen.update({ ...f.view, modifiers: { ...f.view.modifiers, ghostNotes: true } });
+    f.press(row.name); assert.deepEqual(f.calls.at(-1), ['setModifier', 'ghostNotes', false]);
+    f.screen.update({ ...f.view, loading: true });
+    const count = f.calls.length; f.press(row.name); assert.equal(f.calls.length, count, 'loading retains the existing request guard');
+  }
+});
+
 const paidRows = ['lane90','lane360','obstacles','nobombs','knees','mirror','speed'];
 
 test('guest/free paid rows draw crowns and truthful Obstacles baseline, reject both directions and adopt entitlement updates', t => {
@@ -269,7 +285,7 @@ test('native modifier lock and loading suppress all modifier requests, including
   }
   f.screen.update(f.view);
   for (const row of rows) f.press(row.name);
-  assert.equal(f.calls.length, 9);
+  assert.equal(f.calls.length, 10);
 });
 
 test('webcam lane targets remain explainable but presses make no change', t => {
@@ -407,16 +423,16 @@ test('5948 public target scale: every visible Preview target is >= TARGET_MIN wi
   }
 });
 
-test('existing native scroll reaches both appended rows and clamps at nine rows', t => {
+test('existing native scroll reaches Ghost Notes and clamps at ten rows', t => {
   let now = 0; t.mock.method(performance, 'now', () => now);
   const f = fixture({ xr: true }); t.after(() => f.cleanup());
-  for (let step = 0; step < 5; step++) {
+  for (let step = 0; step < 6; step++) {
     assert.equal(f.find('preview-modifiers-down').disabled, false);
     f.press('preview-modifiers-down');
     for (let frame = 0; frame < 6; frame++) { now += 50; for (const tick of f.updates) tick(); }
   }
   const visible = [...f.items].filter(p => p.name.startsWith('preview-mod-') && !p.disabled);
-  assert.deepEqual(visible.map(p => p.name), ['nobombs', 'knees', 'mirror', 'speed'].map(key => `preview-mod-${key}`));
+  assert.deepEqual(visible.map(p => p.name), ['knees', 'mirror', 'speed', 'ghostnotes'].map(key => `preview-mod-${key}`));
   assert.equal(f.find('preview-modifiers-down').disabled, true);
   f.press('preview-modifiers-down');
   assert.deepEqual(visible.map(p => p.y), visible.map((_, i) => 292 + TARGET_MIN / 2 + i * (TARGET_MIN + TARGET_GAP)));
@@ -427,8 +443,8 @@ test('existing native scroll reaches both appended rows and clamps at nine rows'
 test('modifier list keeps four whole rows, free accessibility first and paid relative order unchanged', t => {
   const f = fixture(); t.after(() => f.cleanup());
   const rows = [...f.items].filter(p => p.name.startsWith('preview-mod-'));
-  assert.deepEqual(rows.map(p => p.name), ['onehanded','seated','lane90','lane360','obstacles','nobombs','knees','mirror','speed'].map(key => `preview-mod-${key}`));
-  assert.deepEqual(rows.map(p => p.h), Array(9).fill(TARGET_MIN));
+  assert.deepEqual(rows.map(p => p.name), ['onehanded','seated','lane90','lane360','obstacles','nobombs','knees','mirror','speed','ghostnotes'].map(key => `preview-mod-${key}`));
+  assert.deepEqual(rows.map(p => p.h), Array(10).fill(TARGET_MIN));
   assert.deepEqual(rows.filter(p => !p.disabled).map(p => p.name), ['preview-mod-onehanded', 'preview-mod-seated', 'preview-mod-lane90', 'preview-mod-lane360']);
   for (let i = 0; i < rows.length - 1; i++) assert.equal(rows[i + 1].y - rows[i].y, TARGET_MIN + TARGET_GAP);
   assert.equal(f.find('preview-modifiers-up').disabled, true); assert.equal(f.find('preview-modifiers-down').disabled, false);

@@ -57,9 +57,11 @@ export function renderPreviewV2(kit, initial, actions) {
       ['knees','Knee strikes',()=>Boolean(view.paid)&&view.knees===true,()=>request(actions.setKnees,view.knees!==true),'Knee strikes in every song'],
       ['mirror','Mirror',()=>Boolean(view.modifiers?.mirror),()=>request(actions.setModifier,'mirror',!view.modifiers?.mirror),'Swap the chart left and right'],
       ['speed','Playback Speed',()=>Boolean(view.modifiers?.speed&&view.modifiers.speed!==1),()=>request(actions.setModifier,'speed',view.modifiers?.speed===1.25?0.75:view.modifiers?.speed===0.75?1:1.25),'Change the song speed'],
+      ['ghostnotes','Ghost Notes',()=>view.modifiers?.ghostNotes===true,()=>request(actions.setModifier,'ghostNotes',view.modifiers?.ghostNotes!==true),'Notes and obstacles fade as they approach.'],
     ];
     const rows=specs.map(([key,label,on,select,sub,lane],i)=>{
-      const locked=()=>key!=='onehanded'&&key!=='seated'&&!view.paid;
+      // C4: Ghost Notes is ungated pending Derrick's final tier decision.
+      const locked=()=>!['onehanded','seated','ghostnotes'].includes(key)&&!view.paid;
       const grey=()=>Boolean(lane&&!view.xr)||locked()||Boolean(view.modifiers?.locked);
       const p=plate(`preview-mod-${key}`,x,modY(i),inner,TARGET_MIN,(g,W,H)=>{
         rr(g,1,1,W-2,H-2,16);g.strokeStyle=on()&&!grey()?palette.text:palette.disabled;g.lineWidth=2;g.stroke();
@@ -70,6 +72,7 @@ export function renderPreviewV2(kit, initial, actions) {
         if(locked())glyph(g,'crown',W-96,H/2,10,palette.text);
       },()=>{if(!grey())select();},()=>({baseFade:grey()?.5:1,fade:grey()?.5:1,greyed:grey(),locked:locked()}));
       if(lane&&!view.xr)hoverTip(kit,p,"Lane changes need VR. A webcam can't follow you when you turn away.",{width:460,height:76});
+      if(key==='ghostnotes')hoverTip(kit,p,sub,{width:460,height:76});
       return p;
     });
     scroll('modifiers',rows,{x:x-inner/2,y:MOD_TOP,w:inner,h:MOD_VISIBLE*PAIR-TARGET_GAP},modY,x,MOD_VISIBLE,ARROW_Y);
