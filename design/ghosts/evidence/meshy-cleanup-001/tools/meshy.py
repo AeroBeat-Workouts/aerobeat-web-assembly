@@ -213,7 +213,7 @@ def ms_bake(H,extras,tris=1150,res=1024,lowsrc=None,offset=0.0,post=None,ray=.00
     te=nt.nodes.new('ShaderNodeTexImage');te.image=imgs['emit'];nt.links.new(te.outputs['Color'],b.inputs['Emission Color']);b.inputs['Emission Strength'].default_value=1.0
     b.inputs['Roughness'].default_value=.35;b.inputs['Metallic'].default_value=.3
     L.data.materials.append(bm_)
-    sc=bpy.context.scene;sc.render.engine='CYCLES';sc.cycles.samples=8
+    sc=bpy.context.scene;sc.render.engine='CYCLES';sc.cycles.samples=32
     for o in bpy.data.objects: o.select_set(False)
     srcs=[H]+extras
     for o in srcs: o.select_set(True);o.hide_render=False
@@ -231,7 +231,7 @@ def ms_bake(H,extras,tris=1150,res=1024,lowsrc=None,offset=0.0,post=None,ray=.00
                 nt2.links.new(bsdf.inputs['Alpha'].links[0].from_socket,mixs.inputs[0]);nt2.links.new(tr.outputs[0],mixs.inputs[1]);nt2.links.new(em.outputs[0],mixs.inputs[2])
             old=out.inputs['Surface'].links[0].from_socket;nt2.links.new((mixs or em).outputs[0],out.inputs['Surface']);saved.append((nt2,out,old))
     nt.nodes.active=t
-    bpy.ops.object.bake(type='EMIT',use_selected_to_active=True,cage_extrusion=.004,max_ray_distance=ray,margin=4)
+    bpy.ops.object.bake(type='EMIT',use_selected_to_active=True,cage_extrusion=.004,max_ray_distance=ray,margin=10)
     for nt2,out,old in saved: nt2.links.new(old,out.inputs['Surface'])
     import numpy as np
     im=imgs['col'];W_,H_=im.size;a=np.array(im.pixels[:]).reshape(H_,W_,4)
@@ -244,9 +244,9 @@ def ms_bake(H,extras,tris=1150,res=1024,lowsrc=None,offset=0.0,post=None,ray=.00
         fill=miss&(cnt>0);a[fill,:3]=acc[fill]/cnt[fill][:,None];miss&=~fill
     a[:,:,3]=1
     if globals().get('DENOISE',False):
-        rgb=a[:,:,:3];lum=rgb.mean(2);wh=(lum>.62)[:,:,None]
+        rgb=a[:,:,:3];lum=rgb.mean(2);wh=(lum>.45)[:,:,None]
         bl=rgb.copy()
-        for k in range(3): bl=(np.roll(bl,1,0)+np.roll(bl,-1,0)+np.roll(bl,1,1)+np.roll(bl,-1,1)+2*bl)/6
+        for k in range(5): bl=(np.roll(bl,1,0)+np.roll(bl,-1,0)+np.roll(bl,1,1)+np.roll(bl,-1,1)+2*bl)/6
         rgb[:]=np.where(wh,bl,rgb)
     if GLASSBOOST:
         rgb=a[:,:,:3];mx=rgb.max(2);mn=rgb.min(2);cy=(rgb[:,:,2]>rgb[:,:,0]+.06)&(rgb[:,:,1]>rgb[:,:,0]+.03)
@@ -324,4 +324,21 @@ def ms_back_white(H,y0=.060,y1=.132,zmin=.003,col=(.86,.88,.92)):
     # object space after place: shaft +Y, back = +Z
     mk=mul(mul(gt(sep.outputs['Y'],y0),lt(sep.outputs['Y'],y1)),gt(sep.outputs['Z'],zmin))
     mix=nt.nodes.new('ShaderNodeMix');mix.data_type='RGBA';nt.links.new(mk,mix.inputs[0]);nt.links.new(src,mix.inputs[6]);mix.inputs[7].default_value=(*col,1)
+    nt.links.new(mix.outputs[2],b.inputs['Base Color'])
+
+def ms_side_clean(H,y0=-.02,y1=.135,col=(.86,.88,.92),lo=.30,hi=.50):
+    m=H.data.materials[0];nt=m.node_tree;b=nt.nodes['Principled BSDF']
+    src=b.inputs['Base Color'].links[0].from_socket
+    bw=nt.nodes.new('ShaderNodeRGBToBW');nt.links.new(src,bw.inputs[0])
+    mr=nt.nodes.new('ShaderNodeMapRange');mr.inputs['From Min'].default_value=lo;mr.inputs['From Max'].default_value=hi;nt.links.new(bw.outputs[0],mr.inputs['Value'])
+    tc=nt.nodes.new('ShaderNodeTexCoord');sep=nt.nodes.new('ShaderNodeSeparateXYZ');nt.links.new(tc.outputs['Object'],sep.inputs[0])
+    ax=nt.nodes.new('ShaderNodeMath');ax.operation='ABSOLUTE';nt.links.new(sep.outputs['X'],ax.inputs[0])
+    az=nt.nodes.new('ShaderNodeMath');az.operation='ABSOLUTE';nt.links.new(sep.outputs['Z'],az.inputs[0])
+    sd=nt.nodes.new('ShaderNodeMath');sd.operation='GREATER_THAN';nt.links.new(ax.outputs[0],sd.inputs[0]);nt.links.new(az.outputs[0],sd.inputs[1])
+    g1=nt.nodes.new('ShaderNodeMath');g1.operation='GREATER_THAN';g1.inputs[1].default_value=y0;nt.links.new(sep.outputs['Y'],g1.inputs[0])
+    l1=nt.nodes.new('ShaderNodeMath');l1.operation='LESS_THAN';l1.inputs[1].default_value=y1;nt.links.new(sep.outputs['Y'],l1.inputs[0])
+    m1=nt.nodes.new('ShaderNodeMath');m1.operation='MULTIPLY';nt.links.new(g1.outputs[0],m1.inputs[0]);nt.links.new(l1.outputs[0],m1.inputs[1])
+    m2=nt.nodes.new('ShaderNodeMath');m2.operation='MULTIPLY';nt.links.new(m1.outputs[0],m2.inputs[0]);nt.links.new(sd.outputs[0],m2.inputs[1])
+    m3=nt.nodes.new('ShaderNodeMath');m3.operation='MULTIPLY';nt.links.new(m2.outputs[0],m3.inputs[0]);nt.links.new(mr.outputs[0],m3.inputs[1])
+    mix=nt.nodes.new('ShaderNodeMix');mix.data_type='RGBA';nt.links.new(m3.outputs[0],mix.inputs[0]);nt.links.new(src,mix.inputs[6]);mix.inputs[7].default_value=(*col,1)
     nt.links.new(mix.outputs[2],b.inputs['Base Color'])
