@@ -172,8 +172,13 @@ let revealHook = null;
 // accessibility rows first): page the list with its own native chevrons until the row is live, then click.
 async function revealModifier(name) {
   if (!/^preview-mod-/.test(name)) return;
+  // Reached = wholly inside the list's live clipping viewport. A greyed (host-disabled, e.g. webcam lane) row is a
+  // disabled target even when fully shown, so its on-screen hit rect is not the test (kit d5d22f44).
   const live = () => page.evaluate(n => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === n);
-    return i ? { live: Boolean(!i.hidden && !i.disabled && i.target && window.__ml.menu.hands.targetsOnScreen()[i.id]), above: i.hidden && (i.y < ([...window.__ml.kit.items].find(j => j.alive && !j.removing && j.key === 'preview-modifiers')?.y ?? 0)) } : null; }, name);
+    const v = i?.scrollViewports?.[0];
+    if (!i || !v) return i ? { live: Boolean(!i.hidden && !i.disabled && i.target && window.__ml.menu.hands.targetsOnScreen()[i.id]), above: false } : null;
+    const top = i.y - i.h / 2, full = !i.hidden && top >= v.y - 0.01 && top + i.h <= v.y + v.h + 0.01;
+    return { live: full, above: top < v.y }; }, name);
   for (let n = 0; n < 6; n++) {
     const st = await live(); if (!st || st.live) return;
     const dir = st.above ? 'up' : 'down';
@@ -1813,6 +1818,7 @@ async function checkpointNoBars() { await settle(); await checkText(); await che
  * Declared beside checkpoint(): both live in the Home v2 block scope. */
 async function navSettings() { await openNavSection('settings'); await checkpoint(); }
 async function hoverTooltip(key, expected, panelKey) {
+  await revealModifier(key); await settle(); // a Modifiers row may be paged off the visible rows
   const before = (await part(panelKey))?.text;
   const point = await page.evaluate(key => {
     const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
@@ -1834,6 +1840,28 @@ async function hoverTooltip(key, expected, panelKey) {
   ok(JSON.stringify((await part(panelKey))?.text) === JSON.stringify(before), `${key} tooltip does not paint extra text onto its owning panel`);
   await page.mouse.move(-10, -10); await checkpoint();
   ok((await part('v2-tooltip'))?.hidden === true, `${key} tooltip hides after native pointer leave`);
+}
+// Kit d5d22f44 Preview (Derrick 18:49): modifier rows draw only their kit-owned title (One-handed keeps its detail and
+// Off/Left/Right control; Speed draws its rate); the state is the host's supplied fact plus the kit-drawn control.
+/** The PreviewModifier the host last supplied to the shared screen for row id (selected/locked/disabled/hand/rate). */
+const modModel = id => page.evaluate(id => window.__ml.previewV2Model()?.modifiers.find(m => m.id === id) ?? null, id);
+/** Kit-drawn switch of a Preview modifier row: its 54×30 knob (r12) sits right when ON, left when OFF; null = no switch drawn (locked). */
+const modToggle = key => page.evaluate(key => {
+  const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
+  if (!i) return null;
+  const [W, H] = i.plateSize ?? [i.w, i.h];
+  const knobs = (window.__mlDrawnArcs.get(i.canvas) || []).filter(a => Math.abs(a[2] - 12) < 0.01 && Math.abs(a[1] - H / 2) < 0.5);
+  const on = knobs.some(a => Math.abs(a[0] - (W - 35)) < 0.5), off = knobs.some(a => Math.abs(a[0] - (W - 59)) < 0.5);
+  return on === off ? null : on;
+}, key);
+/** Kit-drawn One-handed control: the Off/Left/Right labels drawn, and which one is painted pressed (panel-fill ink). */
+async function handControl() {
+  const r = await page.evaluate(() => {
+    const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && (i.key === 'preview-mod-onehanded-copy'))
+      ?? [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-onehanded');
+    return { ink: (window.__mlDrawnInk.get(i?.canvas) || []).filter(t => ['Off', 'Left', 'Right'].includes(t.text)).map(t => ({ text: t.text, color: String(t.color) })), fill: window.__ml.palette.panelFill };
+  });
+  return { labels: r.ink.map(t => t.text), pressed: r.ink.filter(t => sameColour(t.color, r.fill)).map(t => t.text) };
 }
 const surface = key => page.evaluate(key => {
   const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === key);
@@ -2741,7 +2769,9 @@ async function checkFreeContent() {
     await step('search-workout', 'home-v2-preview');
     const locks = await lockedLive();
     // Mirror/Speed are Pro modifiers like the others (Derrick Dec 9 08:55); they may sit below the visible rows.
-    const expected = ['preview-mode-boxing', 'preview-mode-mixed', 'preview-theme', ...['lane90', 'lane360', 'obstacles'].map(k => `preview-mod-${k}`)]; // first visible Pro rows after the free One-handed/Seated (Derrick 13:34); every row's lock is checked by the scrolled lock pass
+    // First visible Pro rows after the free One-handed/Seated (Derrick 13:34). Kit d5d22f44's taller One-handed (Off/Left/Right
+    // control) pages Obstacles below the visible rows; the ORDER pass below checks every row's lock, visible or not.
+    const expected = ['preview-mode-boxing', 'preview-mode-mixed', 'preview-theme', ...['lane90', 'lane360'].map(k => `preview-mod-${k}`)];
     const proRows = await page.evaluate(() => ['mirror', 'speed'].map(k => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === `preview-mod-${k}`)).map(i => i && Boolean(i.locked)));
     ok(proRows.every(l => l === true), `${account} Preview Mirror and Playback Speed are Pro-locked like the other modifiers: ${JSON.stringify(proRows)}`);
     // Derrick 13:34: the accessibility modifiers come FIRST and are FREE; every other modifier is Pro-locked, in order.
@@ -2755,12 +2785,16 @@ async function checkFreeContent() {
       // the crown); every other locked Pro row is OFF (knees off, speed 1×) even with a saved Pro value.
       await page.evaluate(() => { Object.assign(window.__ml.state.prefs.modifiers, { knees: true, mirror: true, speed: 1.25, noBombs: true }); window.__ml.nav.refresh(); });
       await checkpoint();
+      // Kit d5d22f44: locked rows draw the crown (no switch); the baseline is the host's supplied fact, Speed draws its rate.
       const baseline = await page.evaluate(() => ['obstacles', 'nobombs', 'knees', 'mirror', 'speed'].map(id => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === `preview-mod-${id}`);
-        return i && { id, locked: Boolean(i.locked), text: (window.__mlDrawnText.get(i.canvas) || []) }; }));
-      const t = id => baseline.find(b => b?.id === id)?.text ?? [];
-      ok(baseline.every(b => b?.locked) && t('obstacles').includes('Walls to duck and dodge') && t('knees').includes('Knee strikes off') && t('speed').includes('1×')
-        && t('mirror').includes('Swap the chart left and right'),
-        `${account} locked rows show the baseline: Obstacles ON, Knee strikes off, Speed 1× (saved Pro values not shown): ${JSON.stringify(baseline.map(b => b && [b.id, b.text.slice(1)]))}`);
+        const m = window.__ml.previewV2Model()?.modifiers.find(m => m.id === id);
+        return i && { id, locked: Boolean(i.locked), modelLocked: m?.locked, selected: m?.selected, rate: m?.rate, text: (window.__mlDrawnText.get(i.canvas) || []) }; }));
+      const b = id => baseline.find(r => r?.id === id) ?? {};
+      ok(baseline.every(r => r?.locked && r.modelLocked) && b('obstacles').selected === true && b('nobombs').selected === false && b('knees').selected === false
+        && b('mirror').selected === false && b('speed').rate === 1 && b('speed').text.includes('1×'),
+        `${account} locked rows show the baseline: Obstacles ON, No Bombs/Knee strikes/Mirror off, Speed 1× (saved Pro values not shown): ${JSON.stringify(baseline)}`);
+      await hoverTooltip('preview-mod-mirror', 'Swap the chart left and right', 'preview-modifiers');
+      for (let n = 0; n < 4 && (await part('preview-modifiers-up'))?.interactive; n++) await change('preview-modifiers-up');
       // ...and a saved Pro Mirror never blocks the free One-handed (non-Pro plays Mirror off).
       await change('preview-mod-onehanded');
       ok(await page.evaluate(() => window.__ml.previewModifiers().oneHanded) === 'left', `${account} a saved Pro Mirror does not block the free One-handed`);
@@ -2777,8 +2811,9 @@ async function checkFreeContent() {
       // Seated / One-handed never flip the paid Obstacles row (it stays locked ON, prefs untouched).
       await change('preview-mod-seated'); await change('preview-mod-onehanded');
       const obs = await part('preview-mod-obstacles'), stored = await page.evaluate(() => ({ m: window.__ml.previewModifiers().obstacles, o: window.__ml.state.prefs.options.obstaclesOff }));
-      ok(obs?.locked && obs.text.includes('Walls to duck and dodge') && stored.m === true && stored.o === false,
-        `${account} Seated + One-handed ON leave the locked Obstacles row ON: ${JSON.stringify({ text: obs?.text, stored })}`);
+      const obsModel = await modModel('obstacles');
+      ok(obs?.locked && obsModel?.locked && obsModel.selected === true && stored.m === true && stored.o === false,
+        `${account} Seated + One-handed ON leave the locked Obstacles row ON: ${JSON.stringify({ text: obs?.text, obsModel, stored })}`);
       await change('preview-mod-seated'); await change('preview-mod-onehanded'); await change('preview-mod-onehanded');
     }
     // Derrick Dec 9 09:31: Knee strikes is OFF by default and Pro-only to toggle: guest/free see it locked OFF with the crown,
@@ -2786,7 +2821,9 @@ async function checkFreeContent() {
     {
       for (let n = 0; n < 4 && (await part('preview-mod-knees'))?.hidden && (await part('preview-modifiers-down'))?.interactive; n++) await change('preview-modifiers-down');
       const k = await part('preview-mod-knees'), toggles = await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-knees'); return (window.__mlDrawnFills?.get(i?.canvas) || []).length; });
-      ok(k && !k.hidden && k.locked && k.text.includes('Knee strikes off') && await page.evaluate(() => window.__ml.state.prefs.modifiers.knees === false),
+      const km = await modModel('knees');
+      ok(k && !k.hidden && k.locked && JSON.stringify(k.text) === JSON.stringify(['Knee Strikes']) && km?.locked && km.selected === false && await modToggle('preview-mod-knees') === null
+        && await page.evaluate(() => window.__ml.state.prefs.modifiers.knees === false),
         `${account} Knee strikes is locked OFF with the crown: ${JSON.stringify({ locked: k?.locked, text: k?.text, toggles })}`);
       await click('preview-mod-knees'); await settle();
       ok(await page.evaluate(() => window.__ml.state.prefs.modifiers.knees === false), `${account} a press on locked Knee strikes leaves it OFF`);
@@ -2993,7 +3030,15 @@ async function checkPreviewV2() {
     const sub = (await part('preview-playlist-header'))?.text.find(t => /^\w+ · \d+ min · \d+ songs?$/.test(t));
     ok((await prefs()).mode === mode && sub?.startsWith(`${label} · `), `native ${label} mode selects prefs.mode and the length line under Workout reads ${sub}`);
   }
-  ok((await part('preview-mode-detail'))?.text.some(t => t.includes('smooth arcs')) && (await part('preview-workout-cta'))?.text.includes('Workout'), 'Workout CTA and mode description are drawn');
+  // Kit d5d22f44 (Derrick 18:49): the panel is titled Settings with NO visible mode-description line; the mode detail is hover-only.
+  {
+    const settingsPanel = await part('preview-workout'), modeCopy = ['smooth arcs', 'Jab, hook and uppercut', 'Switches between Flow and Boxing'];
+    const drawn = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden).flatMap(i => window.__mlDrawnText.get(i.canvas) || []));
+    ok(settingsPanel?.text.includes('Settings') && !settingsPanel.text.includes('Workout') && await part('preview-mode-detail') === null
+      && !drawn.some(t => modeCopy.some(c => t.includes(c))) && (await part('preview-workout-cta'))?.text.includes('Workout'),
+      `Settings panel title and Workout CTA are drawn, with no visible mode description: ${JSON.stringify(settingsPanel?.text)}`);
+    await hoverTooltip('preview-mode-flow', 'Sweep through the notes in smooth arcs.', 'preview-workout');
+  }
   // Charts package item 2: no 'Automatic - follows your score' subtext on the difficulty row.
   ok(!((await part('preview-difficulty'))?.text ?? []).some(t => /Automatic|follows your score/.test(t)) && (await part('preview-difficulty'))?.text.includes('Auto'),
     `Difficulty row reads Auto with no Automatic subtext: ${JSON.stringify((await part('preview-difficulty'))?.text)}`);
@@ -3015,17 +3060,33 @@ async function checkPreviewV2() {
   ok((await prefs()).useTheme === true, 'Premium turns Use Theme back on');
   await page.evaluate(() => { window.__ml.state.prefs.options.difficulty = 'auto'; });
   await change('preview-mode-mixed');
-  ok((await part('preview-mode-detail'))?.text.join(' ').includes('Switches between Flow and Boxing'), 'Mixed explains it switches between Flow and Boxing within a song');
-  await change('preview-mod-lane90');
-  ok((await prefs()).modifiers.lane === '90', 'VR: Lane changes 90° turns on');
-  await change('preview-mod-lane360');
-  ok((await prefs()).modifiers.lane === '360', 'VR: choosing 360° turns 90° off (mutually exclusive)');
-  await change('preview-mod-lane360');
-  ok((await prefs()).modifiers.lane === 'off', 'VR: both lane changes may be off');
+  ok((await prefs()).mode === 'mixed', 'native Mixed press selects Mixed');
+  await hoverTooltip('preview-mode-mixed', 'Switches between Flow and Boxing within each song.', 'preview-workout');
+  const laneState = async () => ({ lane: (await prefs()).modifiers.lane, m90: (await modModel('lane90'))?.selected, m360: (await modModel('lane360'))?.selected,
+    d90: await modToggle('preview-mod-lane90'), d360: await modToggle('preview-mod-lane360') });
+  let lanes = await laneState();
+  ok(lanes.lane === 'off' && lanes.m90 === false && lanes.m360 === false && lanes.d90 === false && lanes.d360 === false, `VR: both lane rows start off (model and drawn switch): ${JSON.stringify(lanes)}`);
+  await change('preview-mod-lane90'); lanes = await laneState();
+  ok(lanes.lane === '90' && lanes.m90 === true && lanes.d90 === true && lanes.d360 === false, `VR: Lane changes 90° turns on: ${JSON.stringify(lanes)}`);
+  await change('preview-mod-lane360'); lanes = await laneState();
+  ok(lanes.lane === '360' && lanes.m360 === true && lanes.d360 === true && lanes.m90 === false && lanes.d90 === false, `VR: choosing 360° turns 90° off (mutually exclusive): ${JSON.stringify(lanes)}`);
+  await change('preview-mod-lane360'); lanes = await laneState();
+  ok(lanes.lane === 'off' && lanes.d90 === false && lanes.d360 === false, `VR: both lane changes may be off: ${JSON.stringify(lanes)}`);
+  // Kinded rows draw only the kit-owned title (no subtext); their copy is the kit's hover (Derrick 18:49).
+  for (const [key, title, tip] of [['lane90', 'Lane changes 90°', 'VR Only: Notes appear on lanes to your left and right'],
+    ['lane360', 'Lane changes 360°', 'VR Only: Notes appear on lanes all around you'], ['obstacles', 'Obstacles', 'Adds walls to dodge for an extra bit of workout']]) {
+    await revealModifier(`preview-mod-${key}`);
+    const row = await part(`preview-mod-${key}`);
+    ok(JSON.stringify(row?.text) === JSON.stringify([title]), `${key} row draws only its kit title ${title} (no subtext): ${JSON.stringify(row?.text)}`);
+    await hoverTooltip(`preview-mod-${key}`, tip, 'preview-modifiers');
+  }
+  ok((await modModel('obstacles'))?.selected === true && await modToggle('preview-mod-obstacles') === true, 'Pro Obstacles starts ON (model and drawn switch)');
   await change('preview-mod-obstacles');
-  ok(!(await prefs()).modifiers.obstacles && (await prefs()).options.obstaclesOff && (await part('preview-mod-obstacles'))?.text.includes('Obstacles off'), 'Obstacles toggles off (Obstacles off), synced to prefs.options');
+  ok(!(await prefs()).modifiers.obstacles && (await prefs()).options.obstaclesOff && (await modModel('obstacles'))?.selected === false && await modToggle('preview-mod-obstacles') === false,
+    'Obstacles toggles off (model selected false, drawn switch OFF), synced to prefs.options');
   await change('preview-mod-obstacles');
-  ok((await prefs()).modifiers.obstacles && !(await prefs()).options.obstaclesOff, 'Obstacles toggles back on');
+  ok((await prefs()).modifiers.obstacles && !(await prefs()).options.obstaclesOff && (await modModel('obstacles'))?.selected === true && await modToggle('preview-mod-obstacles') === true,
+    'Obstacles toggles back on (drawn switch ON)');
   // Accessibility rows first (Derrick 13:34): One-handed and Seated lead the list; the others page in behind them.
   for (const [key, field] of [['nobombs', 'noBombs'], ['onehanded', 'oneHanded'], ['seated', 'seated']]) {
     // Page down whenever the row is below the visible rows (how many fit depends on the live band).
@@ -3038,12 +3099,16 @@ async function checkPreviewV2() {
     if (field === 'oneHanded') {
       // C4 Dec 9 (the game's control): One-handed cycles Left → Right → Off, its detail showing the chosen hand, else
       // "Choose Left, Right or both hands"; prefs.options.oneHanded carries the hand.
-      const seen = [];
-      const read = async () => ({ v: (await prefs()).modifiers.oneHanded, o: (await prefs()).options.oneHanded, d: ((await part('preview-mod-onehanded'))?.text ?? [])[1] });
-      seen.push(await read());
-      for (let n = 0; n < 3; n++) { await change('preview-mod-onehanded'); seen.push(await read()); }
-      ok(JSON.stringify(seen.map(s => [s.v, s.d])) === JSON.stringify([[null, 'Choose Left, Right or both hands'], ['left', 'Left hand'], ['right', 'Right hand'], [null, 'Choose Left, Right or both hands']])
-        && seen.every(s => (s.o ?? null) === s.v), `One-handed cycles Left → Right → Off with the game's detail text: ${JSON.stringify(seen)}`);
+      // Kit d5d22f44: a 3-state Off/Left/Right control fed by the host's hand fact (setOneHanded); per-state kit hovers.
+      const seen = [], tips = { off: 'Two Handed (default)', left: 'Left Handed Mode', right: 'Right Handed Mode' };
+      const read = async () => ({ v: (await prefs()).modifiers.oneHanded, o: (await prefs()).options.oneHanded, hand: (await modModel('onehanded'))?.hand,
+        d: ((await part('preview-mod-onehanded'))?.text ?? [])[1], ...(await handControl()) });
+      seen.push(await read()); await hoverTooltip('preview-mod-onehanded', tips[seen.at(-1).hand], 'preview-modifiers');
+      for (let n = 0; n < 3; n++) { await change('preview-mod-onehanded'); seen.push(await read()); await hoverTooltip('preview-mod-onehanded', tips[seen.at(-1).hand], 'preview-modifiers'); }
+      ok(JSON.stringify(seen.map(s => [s.v, s.hand, s.pressed, s.d])) === JSON.stringify([[null, 'off', ['Off'], 'Choose Left, Right or both hands'], ['left', 'left', ['Left'], 'Left hand'],
+        ['right', 'right', ['Right'], 'Right hand'], [null, 'off', ['Off'], 'Choose Left, Right or both hands']])
+        && seen.every(s => (s.o ?? null) === s.v && JSON.stringify(s.labels) === JSON.stringify(['Off', 'Left', 'Right'])),
+        `One-handed cycles Off → Left → Right → Off: hand fact, drawn pressed state and visible detail: ${JSON.stringify(seen)}`);
       continue;
     }
     await change(`preview-mod-${key}`);
@@ -3072,17 +3137,21 @@ async function checkPreviewV2() {
       'Knee strikes row starts below the visible Modifiers rows');
     await smoothChange('preview-modifiers-down', ['preview-mod-'], 'preview-mod-knees', 'y', 1, modViewport);
   } else ok((await part('preview-mod-knees'))?.interactive && !await part('preview-modifiers-up'), 'all seven Modifiers rows fit the band (Knee strikes live, no chevrons)');
+  await revealModifier('preview-mod-knees'); await settle(); // let the page tween land before reading the live row
   const knees = await part('preview-mod-knees');
-  ok(knees && !knees.hidden && knees.interactive && !knees.locked && knees.text.includes('Knee strikes') && knees.text.includes('Knee strikes off'),
-    `Modifiers scrolls to a native Knee strikes row, drawn OFF by default and unlocked for Pro: ${JSON.stringify(knees?.text)}`);
+  const kneesModel = await modModel('knees'), kneesSwitch = await modToggle('preview-mod-knees');
+  ok(knees && !knees.hidden && knees.interactive && !knees.locked && JSON.stringify(knees.text) === JSON.stringify(['Knee Strikes']) && kneesModel?.kind === 'knee-strikes'
+    && kneesModel.selected === false && !kneesModel.locked && kneesSwitch === false,
+    `Modifiers scrolls to a native Knee Strikes row, drawn OFF by default and unlocked for Pro: ${JSON.stringify({ hidden: knees?.hidden, interactive: knees?.interactive, locked: knees?.locked, text: knees?.text, model: kneesModel, kneesSwitch })}`);
+  await hoverTooltip('preview-mod-knees', 'Reach up to grab the rings, then SMASH your knee on the incoming strike target', 'preview-modifiers');
   await checkInnerPadding('preview-modifiers', await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled && /^preview-(mod-|modifiers-(up|down)$)/.test(i.key)).map(i => i.key)));
   ok((await prefs()).mode === 'mixed' && (await prefs()).modifiers.knees === false, 'Knee strikes stays OFF with Mixed selected (no auto change)');
   await change('preview-mod-knees');
-  ok((await prefs()).modifiers.knees === true && (await part('preview-mod-knees'))?.text.includes('Knee strikes in every song'), 'Pro: native press turns Knee strikes ON');
+  ok((await prefs()).modifiers.knees === true && (await modModel('knees'))?.selected === true && await modToggle('preview-mod-knees') === true, 'Pro: native press turns Knee strikes ON (model and drawn switch)');
   for (const mode of ['boxing', 'mixed']) await change(`preview-mode-${mode}`);
   ok((await prefs()).modifiers.knees === true, 'selecting Boxing then Mixed leaves Knee strikes ON (no auto change)');
   await change('preview-mod-knees');
-  ok((await prefs()).modifiers.knees === false && (await part('preview-mod-knees'))?.text.includes('Knee strikes off'), 'Pro: second native press turns Knee strikes back OFF');
+  ok((await prefs()).modifiers.knees === false && (await modModel('knees'))?.selected === false && await modToggle('preview-mod-knees') === false, 'Pro: second native press turns Knee strikes back OFF (model and drawn switch)');
   await change('preview-mod-knees'); // ON again for the Mixed / lane-change availability checks below
   await change('preview-mode-flow'); await change('preview-mode-mixed');
   const kneesMixed = await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-knees'); return i && { greyed: Boolean(i.greyed), fade: i.fade, disabled: Boolean(i.disabled) }; });
@@ -3110,21 +3179,26 @@ async function checkPreviewV2() {
     ok((await prefs()).modifiers.mirror === true && await page.evaluate(() => window.__ml.state.prefs.modifiers.mirror === true), 'native press turns Mirror ON (per-athlete prefs.modifiers)');
     // Mirror and One-handed cannot combine (no automatic switching).
     await reach('preview-mod-onehanded'); await change('preview-mod-onehanded');
-    ok((await prefs()).modifiers.oneHanded === null && (await part('preview-mod-onehanded'))?.text.includes('Turn Mirror off first'), 'with Mirror on, One-handed stays off and says to turn Mirror off first');
+    ok((await prefs()).modifiers.oneHanded === null && (await modModel('onehanded'))?.hand === 'off' && JSON.stringify((await handControl()).pressed) === JSON.stringify(['Off'])
+      && (await part('preview-mod-onehanded'))?.text.includes('Turn Mirror off first'), 'with Mirror on, One-handed stays Off (drawn) and says to turn Mirror off first');
     await reach('preview-mod-mirror'); await change('preview-mod-mirror');
     ok((await prefs()).modifiers.mirror === false, 'second press turns Mirror OFF');
     // ...and the other way round: with One-handed on, Mirror is rejected (the game's rule; no auto-clear of One-handed).
     await reach('preview-mod-onehanded'); await change('preview-mod-onehanded');
     await reach('preview-mod-mirror'); await change('preview-mod-mirror');
-    ok((await prefs()).modifiers.oneHanded === 'left' && (await prefs()).modifiers.mirror === false && (await part('preview-mod-mirror'))?.text.includes('Turn One-handed off first'),
-      'with One-handed on (Left), Mirror stays off and says to turn One-handed off first (One-handed is not cleared)');
+    // Mirror has no kit kind: its subtext is removed and its host reason is the hover.
+    ok((await prefs()).modifiers.oneHanded === 'left' && (await modModel('onehanded'))?.hand === 'left' && (await prefs()).modifiers.mirror === false
+      && (await modModel('mirror'))?.selected === false && await modToggle('preview-mod-mirror') === false,
+      'with One-handed on (Left), Mirror stays off (model and drawn switch; One-handed is not cleared)');
+    await hoverTooltip('preview-mod-mirror', 'Turn One-handed off first', 'preview-modifiers');
     // Back to Off: Left → Right → Off.
     await reach('preview-mod-onehanded'); await change('preview-mod-onehanded'); await change('preview-mod-onehanded');
     ok((await prefs()).modifiers.oneHanded === null, 'One-handed returns to Off after Right');
     const speeds = [];
-    for (let n = 0; n < 3; n++) { await reach('preview-mod-speed'); await change('preview-mod-speed'); speeds.push([(await prefs()).modifiers.speed, ((await part('preview-mod-speed'))?.text ?? []).find(t => /×/.test(t))]); }
-    ok(JSON.stringify(speeds.map(s => s[0])) === JSON.stringify([1.25, 0.75, 1]) && speeds.every(([v, t]) => t?.startsWith(`${v}×`)),
-      `Playback Speed cycles 1× → 1.25× → 0.75× → 1× and draws its value: ${JSON.stringify(speeds)}`);
+    for (let n = 0; n < 3; n++) { await reach('preview-mod-speed'); await change('preview-mod-speed'); speeds.push([(await prefs()).modifiers.speed, ((await part('preview-mod-speed'))?.text ?? []).find(t => /×/.test(t)), (await modModel('speed'))?.rate]); }
+    ok(JSON.stringify(speeds.map(s => s[0])) === JSON.stringify([1.25, 0.75, 1]) && speeds.every(([v, t, r]) => t === `${v}×` && r === v),
+      `Playback Speed cycles 1× → 1.25× → 0.75× → 1× (host rate fact) and draws its value: ${JSON.stringify(speeds)}`);
+    await hoverTooltip('preview-mod-speed', 'Speeds up the song for an extra fast workout', 'preview-modifiers');
     for (let n = 0; n < 4 && (await part('preview-modifiers-up'))?.interactive; n++) await change('preview-modifiers-up');
   }
   const songsBefore = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && !i.disabled && i.key?.startsWith('preview-song-')).map(i => i.key).sort());
@@ -3141,12 +3215,22 @@ async function checkPreviewV2() {
   // Webcam: lane rows stay hoverable but greyed, and presses do nothing.
   await page.evaluate(() => { window.__ml.state.input = 'webcam'; window.__ml.nav.refresh(); });
   await checkpoint();
+  // Kit d5d22f44: a host-disabled modifier row is greyed (baseFade 0.5, drawn at most half alpha) AND an inert (disabled) target.
   for (const key of ['preview-mod-lane90', 'preview-mod-lane360']) {
-    const grey = await page.evaluate(k => { const i = [...window.__ml.kit.items].find(i => i.key === k && i.alive && !i.removing); return i && { greyed: i.greyed, fade: i.fade, disabled: Boolean(i.disabled) }; }, key);
-    await change(key);
-    ok(grey?.greyed && grey.fade === 0.5 && !grey.disabled && (await prefs()).modifiers.lane === 'off', `webcam: ${key} is greyed (fade 0.5) and a press changes nothing`);
-    await hoverTooltip(key, 'Lane changes need VR. A webcam can\'t follow you when you turn away.', 'preview-modifiers');
+    await revealModifier(key); await settle();
+    const grey = await page.evaluate(k => { const i = [...window.__ml.kit.items].find(i => i.key === k && i.alive && !i.removing);
+      return i && { greyed: Boolean(i.greyed), baseFade: i.baseFade, alpha: (i.disabled ? 0.45 : 1) * (i.fade ?? 1), disabled: Boolean(i.disabled), hidden: Boolean(i.hidden) }; }, key);
+    const model = await modModel(key.slice('preview-mod-'.length));
+    // A real click at the row's projected centre (disabled targets leave the hands registry): nothing changes.
+    const point = await page.evaluate(k => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k); if (!i) return null;
+      const p = window.__ml.menu.context.camera.camera.worldToScreen(i.root.getPosition()), c = window.__ml.menu.app.graphicsDevice.canvas, r = c.getBoundingClientRect();
+      return { x: r.left + p.x * r.width / c.width, y: r.top + p.y * r.height / c.height }; }, key);
+    if (point) { await page.mouse.click(point.x, point.y); await page.mouse.move(-10, -10); await checkpoint(); }
+    ok(grey?.greyed && !grey.hidden && grey.baseFade === 0.5 && grey.alpha <= 0.5 + 1e-6 && grey.disabled && model?.disabled === true && model.selected === false
+      && point && (await prefs()).modifiers.lane === 'off' && await modToggle(key) === false,
+      `webcam: ${key} is greyed (baseFade 0.5, drawn alpha ≤ 0.5), inert, and a native press changes nothing: ${JSON.stringify({ grey, model })}`);
   }
+  await revealModifier('preview-mod-obstacles'); await settle();
   ok((await part('preview-mod-obstacles'))?.interactive, 'webcam: other modifiers stay available');
   const workoutLog = await page.evaluate(() => window.__screenLog.length);
   await step('preview-workout-cta', 'play');
@@ -4901,7 +4985,7 @@ await page.evaluate(() => window.__ml.nav.go('results', { played: 0, quit: true 
           legible: rows.length > 0 && rows.every(r => r.px >= ml.kit.metrics.TEXT_MIN - 0.01),
           inside: it.x - it.w / 2 >= l.left && it.x + it.w / 2 <= l.right && it.y - it.h / 2 >= l.top && it.y + it.h / 2 <= l.bottom };
       });
-      ok(!!vrCard && vrCard.ray && !vrCard.hidden && vrCard.text[0] === vrCard.name && vrCard.text.some(t => / songs · \d+:\d\d$/.test(t)) && vrCard.inside && vrCard.legible,
+      ok(!!vrCard && vrCard.ray && !vrCard.hidden && vrCard.text[0] === vrCard.name && vrCard.text.some(t => / songs · \d+ min$/.test(t)) /* critic r3 275 wording: "20 songs · 63 min" */ && vrCard.inside && vrCard.legible,
         `IWER VR: controller-ray hover over a tile shows its playlist card (text >= VR TEXT_MIN) inside the VR frame: ${JSON.stringify(vrCard)}`);
       await xp.evaluate(() => window.__xrDevice.controllers.right.quaternion.set(0, 1, 0, 0));
       await xp.waitForTimeout(400);

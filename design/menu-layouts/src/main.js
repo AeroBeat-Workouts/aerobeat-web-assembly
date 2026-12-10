@@ -25,7 +25,7 @@ import { homeV2State, homeV2Activity, homeV2ActivityEvent, attachHomeV2, buildHo
 import { searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG, searchScrollBusy } from './screens-search-v2.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
 import { homeV2UtilityScreens } from './screens-home-v2-utilities.js';
-import { previewV2Screens, previewModifiers, previewV2State, previewShuffled } from './screens-preview-v2.js';
+import { previewV2Screens, previewModifiers, previewV2State, previewShuffled, previewV2Model } from './screens-preview-v2.js';
 import { themeV2Screens, themeV2State } from './screens-theme-v2.js';
 import { createV2Screens, createV2State, resetCreateV2, mixedDraftV2, ALLOW_BEATSAVER_MIX } from './screens-create-v2.js';
 import { recordingsV2Screens, recordingsV2State, resetRecordingsV2 } from './screens-recordings-v2.js';
@@ -533,7 +533,7 @@ window.__ml = {
   nav, kit, menu, state, discoveryState, feedbackState, discoveryPlaylists, nextHomeState, nextSocialState, nextOptionsState, nextFormState, screens: Object.keys(screens),
   demo, registerDemoStates, homeV2State, homeV2Activity, homeV2ActivityEvent, weeklyGoalState, NAV_OPTIONS, navMore,
   multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration,
-  searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG, previewModifiers, previewV2State, previewShuffled,
+  searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG, previewModifiers, previewV2State, previewShuffled, previewV2Model,
   /** True while a list/row scroll tween runs (e2e waits for it to land before the next click). */
   scrollBusy: () => searchScrollBusy() || sharedScrollBusy(),
   /** Demo → Selection: whether the mouse simulates webcam wrists (hold to select). */

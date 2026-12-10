@@ -73,7 +73,7 @@ export function searchV2Results(s = searchV2State) {
     .sort((a, b) => b.plays - a.plays);
 }
 /** Rows for the current left-panel tab; key null means "any". */
-export function searchV2FilterItems(s = searchV2State) {
+function filterItems(s) {
   if (s.tab === 'genre') return [{ key: null, label: 'All genres' }, ...SEARCH_GENRES.map(g => ({ key: g, label: g }))];
   // The provider is not drawn on the row (Derrick Dec 8 10:53); it is the tag's hover text (tip).
   if (s.tab === 'tag') return [{ key: null, label: 'Any tag' }, ...SEARCH_TAGS.filter(t => s.source === 'all' || t.source === s.source)
@@ -83,6 +83,16 @@ export function searchV2FilterItems(s = searchV2State) {
   if (s.tab === 'artist') return [{ key: null, label: 'Any artist' }, ...SEARCH_ARTISTS.map(n => ({ key: n, label: n }))];
   if (s.tab === 'creator') return [{ key: null, label: 'Any creator' }, ...SEARCH_CREATORS.map(n => ({ key: n, label: n }))];
   return [];
+}
+// The kit's filter list always opens scrolled to the top (no initial offset in its contract), so a selection made
+// before this Search body was built could sit below the fold with no visible selected row (critic r4 168). The
+// choice active when the body is built is ordered right after the "any" row; frozen per body so rows never move
+// under the pointer while choosing.
+let pinned = {};
+export function searchV2FilterItems(s = searchV2State) {
+  const items = filterItems(s), at = items.findIndex(i => i.key === pinned[s.tab] && i.key != null);
+  if (at > 1) items.splice(1, 0, ...items.splice(at, 1));
+  return items;
 }
 
 let results = [];
@@ -193,6 +203,7 @@ uploaderIcon.addEventListener('load', () => publish(), { once: true });
 export function buildSearchV2(ctx) {
   const { kit, nav, menu, textEntry } = ctx;
   searchV2State.typing = false; // any request of a previous body was closed with it
+  pinned = Object.fromEntries(FILTER_KEYS.map(tab => [tab, searchV2State[tab]]));
   recompute();
   screen = ctx.adopt(createSearchScreen({ kit, menu }, { model: searchModel(), actions: {
     // The kit's ONE shared query entry (hidden DOM input flat, world keyboard in XR). `typing` is true while a request

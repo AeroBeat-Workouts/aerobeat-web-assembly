@@ -113,6 +113,8 @@ void main(){ vec4 t = texture2D(uTex, vec2(vUv.x, fract(1.0 - vUv.y + uScroll)))
 // those HUD parts (as the viewer sees it, flat or headset) therefore fades to NOTE_UNDER_HUD; the far sign is not
 // a HUD part, so notes still draw over it (tools/sign-checks.mjs).
 const NOTE_UNDER_HUD = 0.12;
+// v2 HUD resting (not looked-at) glance opacity: still visibly recedes, but the plate stays dark enough to read.
+const GLANCE_REST = 0.85;
 /** Projects world points to tangent space (x right, y up, divided by depth) from the live camera (XR: the head). */
 function viewer(kit) {
   const pc = kit.pc, cam = kit.ctx.camera, eye = cam.getPosition().clone(), inv = cam.getRotation().clone().invert(), v = new pc.Vec3();
@@ -500,7 +502,8 @@ function playingModel() {
     difficulty: { label: difficultyName(run.level), dots: [0, 1, 2, 3, 4].map(d => d < run.level) },
     scoreLabel: 'SCORE', score: (run.shownScore ?? run.score).toLocaleString('en-US'), comboLabel: 'Combo', combo: `×${run.combo}`,
     feedback: fb ? { label: fb.label, visible: fb.visible, tone: FB_TONE[fb.label] ?? 'highlight', opacity: fb.opacity, scale: fb.scale } : null,
-    glance: { panelOpacity: run.glance ?? 0.55, pauseOpacity: run.glance ?? 0.6 },
+    // Resting glance 0.85 (critic r4 185): at 0.55 the plate went see-through over bright water and its text was unreadable.
+    glance: { panelOpacity: run.glance ?? GLANCE_REST, pauseOpacity: run.glance ?? GLANCE_REST },
     pause: { label: 'Pause workout', enabled: true, disabled: false }, busy: false, disabled: false,
   };
 }
@@ -789,7 +792,7 @@ export const gameplay = {
       // glance: the panel is semi-transparent until a pointer is over it
       const over = (run.glanceParts ?? []).some((it) => it.target?.hover);
       const fly = Boolean(window.__mlHudFocus);
-      if (V2) run.glance = over || fly ? 1 : 0.5;
+      if (V2) run.glance = over || fly ? 1 : GLANCE_REST;
       else for (const it of run.glanceParts ?? []) it.fade = over || fly ? 1 : 0.5;
     }
     if (V2 && nav.current === 'play') {

@@ -201,8 +201,10 @@ function previewModel(p) {
 }
 const previewCover = p => cover(p.cover);
 
-let screen = null, current = null;
-const publish = () => { if (screen && current) screen.update(previewModel(current)); };
+let screen = null, current = null, lastModel = null;
+const publish = () => { if (screen && current) screen.update(lastModel = previewModel(current)); };
+/** The PreviewModel last handed to the shared screen (e2e probe: the host's supplied facts, e.g. locked/selected/hand/rate). */
+export const previewV2Model = () => lastModel;
 beatsaverLogo.addEventListener('load', () => publish(), { once: true });
 
 function build(ctx) {
@@ -220,7 +222,7 @@ function build(ctx) {
     if (Object.keys(next).length) all[id] = next; else delete all[id];
     publish();
   };
-  screen = ctx.adopt(createPreviewScreen({ kit, menu }, { model: previewModel(p), actions: {
+  screen = ctx.adopt(createPreviewScreen({ kit, menu }, { model: lastModel = previewModel(p), actions: {
     selectMode: id => { state.prefs.mode = id; publish(); },
     selectModifier: id => {
       const row = MODIFIERS.find(r => r[0] === id), m = previewModifiers();
