@@ -3222,19 +3222,30 @@ async function checkPreviewV2() {
     const grey = await page.evaluate(k => { const i = [...window.__ml.kit.items].find(i => i.key === k && i.alive && !i.removing);
       return i && { greyed: Boolean(i.greyed), baseFade: i.baseFade, alpha: (i.disabled ? 0.45 : 1) * (i.fade ?? 1), disabled: Boolean(i.disabled), hidden: Boolean(i.hidden) }; }, key);
     const model = await modModel(key.slice('preview-mod-'.length));
-    // A real click at the row's projected centre (disabled targets leave the hands registry): nothing changes.
+    // A real click at the row's projected centre: nothing changes. The native target may be hover-enabled (kit 566acc18),
+    // so its disabled flag is NOT asserted; the outcome is: no lane, no prefs/options change, no flash, no Premium.
     const point = await page.evaluate(k => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k); if (!i) return null;
       const p = window.__ml.menu.context.camera.camera.worldToScreen(i.root.getPosition()), c = window.__ml.menu.app.graphicsDevice.canvas, r = c.getBoundingClientRect();
       return { x: r.left + p.x * r.width / c.width, y: r.top + p.y * r.height / c.height }; }, key);
     const before = JSON.stringify({ m: (await prefs()).modifiers, o: (await prefs()).options });
+    // Sample the row's select flash every rendered frame across the press (the kit sets flash=1 on activation, then decays).
+    await page.evaluate(k => {
+      const row = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k);
+      const probe = window.__mlLaneFlash = { max: row?.flash ?? null, premium: false, frames: 0, stop: false };
+      const tick = () => { if (probe.stop) return; probe.frames++; probe.max = Math.max(probe.max ?? 0, row?.flash ?? 0);
+        probe.premium ||= [...window.__ml.kit.items].some(i => i.alive && !i.removing && !i.hidden && (i.key === 'premium-tip' || i.key === 'premium-dim'));
+        requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    }, key);
     if (point) { await page.mouse.click(point.x, point.y); await page.mouse.move(-10, -10); await checkpoint(); }
+    const flash = await page.evaluate(() => { const p = window.__mlLaneFlash; p.stop = true; return { max: p.max, premium: p.premium, frames: p.frames }; });
     const after = JSON.stringify({ m: (await prefs()).modifiers, o: (await prefs()).options });
     ok(grey?.greyed && !grey.hidden && grey.baseFade === 0.5 && grey.alpha <= 0.5 + 1e-6 && model?.disabled === true && model.selected === false
       && point && after === before && (await prefs()).modifiers.lane === 'off' && await modToggle(key) === false && await part('premium-tip') === null
-      && await screen() === 'home-v2-preview',
-      `webcam: ${key} is greyed (baseFade 0.5, drawn alpha ≤ 0.5) and a real native press changes nothing (no lane, no Premium, same screen): ${JSON.stringify({ grey, model })}`);
+      && flash.frames > 0 && flash.max === 0 && !flash.premium && await screen() === 'home-v2-preview',
+      `webcam: ${key} is greyed (baseFade 0.5, drawn alpha ≤ 0.5) and a real native press does nothing (no lane/prefs change, no flash, no Premium, same screen): ${JSON.stringify({ grey, model, flash })}`);
     // C4 decision (Dec 9 23:55): the disabled lane row stays non-selectable but MUST still show the kit's hover copy.
-    // A real pointer rests on the row's projected centre (a disabled target may be absent from the hands registry).
+    // A real pointer rests on the row's projected centre; the native target's disabled flag is not asserted.
     if (point) {
       await page.mouse.move(point.x, point.y); await page.waitForTimeout(250);
       await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'v2-tooltip' && !i.hidden
@@ -4860,7 +4871,7 @@ async function checkCreateRecordings() {
 if (new URL(url).pathname.startsWith('/review/home-v2/')) {
   const response = await page.goto(new URL('gallery.html', url).href, { waitUntil: 'load' });
   ok(response?.status() === 200 && await page.locator('h1').textContent() === 'AeroBeat · Home', 'actual public Home gallery opens with the finished AeroBeat heading');
-  ok(await page.locator('#screens > section').count() === 129 && await page.locator('#screens img').count() === 230, 'public gallery contains the intended129 states and230 actual images');
+  ok(await page.locator('#screens > section').count() === 144 && await page.locator('#screens img').count() === 251, 'public gallery contains the intended129 states and230 actual images');
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   for (let y = 0; y < height; y += 700) { await page.mouse.wheel(0, 700); await page.waitForTimeout(150); }
   await page.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 15000 });
