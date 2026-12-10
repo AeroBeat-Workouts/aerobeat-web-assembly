@@ -23,6 +23,7 @@ def ms_cut(H):
     for i,c in enumerate(isl):
         xs=[v.co.x for v in c];zs=[v.co.z for v in c]
         if min(zs)<-.45 and (max(abs(x) for x in xs)>GP2.get('sx',.066) or min(abs(x) for x in xs)>.05): strapL.add(i)
+        elif min(zs)<-.86 and len(c)<GP2.get('shard',700): strapL.add(i)
     kill=[f for f in bm.faces if f.calc_center_median().z>-.20 or lab[f.verts[0].index] in strapL]
     bmesh.ops.delete(bm,geom=kill,context='FACES')
     strap_vidx=set(v.index for v in bm.verts if lab[v.index] in strapL) if False else None
@@ -78,10 +79,10 @@ def ms_fit_smooth(H,iters=6):
         for i,q in new.items(): bm.verts[i].co=q
     bm.to_mesh(H.data);bm.free();H.data.update()
 def ms_blade(L=.715,base=.140,r=.0105):
-    BL=mat('M_blade',(.02,.30,1),.2,emit=(.05,.40,1),es=2.0,alpha=.6)
-    CO=mat('M_core',(.75,.92,1),.3,emit=(.70,.90,1),es=5)
-    n=16;rows=[(base,r)]+[(L-r+r*math.sin(a),r*math.cos(a)) for a in [x*math.pi/2/5 for x in range(6)]]
-    rows=[(base,r),(L-r,r)]+[(L-r+r*math.sin(a),r*math.cos(a)) for a in [x*math.pi/2/5 for x in range(1,6)]]
+    BL=mat('M_blade',(.02,.12,1),.2,emit=(.06,.30,1),es=2.6,alpha=.7)
+    CO=mat('M_core',(.6,.8,1),.3,emit=(.55,.75,1),es=5)
+    n=12;rows=[(base,r)]+[(L-r+r*math.sin(a),r*math.cos(a)) for a in [x*math.pi/2/5 for x in range(6)]]
+    rows=[(base-.004,r),(L-r,r)]+[(L-r+r*math.sin(a),r*math.cos(a)) for a in [x*math.pi/2/5 for x in range(1,6)]]
     def lathe(name,rows,m,n):
         v=[];f=[]
         for y,rr in rows:
@@ -92,25 +93,26 @@ def ms_blade(L=.715,base=.140,r=.0105):
         me=bpy.data.meshes.new(name);me.from_pydata(v,[],f);me.materials.append(m);me.update()
         for p in me.polygons: p.use_smooth=True
         o=bpy.data.objects.new(name,me);bpy.context.scene.collection.objects.link(o);return o
-    b=lathe('Blade',rows,BL,n)
+    b=lathe('Blade',rows,BL,12)
     rc=r*.45;crow=[(base,rc),(L-r,rc)]+[(L-r+rc*math.sin(a),rc*math.cos(a)) for a in [x*math.pi/2/3 for x in range(1,4)]]
-    c=lathe('Core',crow,CO,8)
+    c=lathe('Core',crow,CO,6)
     return [b,c]
 def ms_strap(H,D):
     bm=bmesh.new();bm.from_mesh(H.data);bv=BVHTree.FromBMesh(bm);bm.free()
     side=Vector((1,0,0))
     def seat(y):
         h=bv.ray_cast(Vector((0,y,0))+side*.1,-side,.2);return h[0],(h[1] if h[1].dot(side)>0 else -h[1])
-    pa,na=seat(-.004);pb,nb2=seat(-.026)
+    side=Vector((1,0,.7)).normalized()
+    pa,na=seat(.010);pb,nb2=seat(-.020)
     A=pa-na*.002;B=pb-nb2*.002
-    ctrl=[A,pa+side*.010,pa+side*.022+Vector((0,-.024,.004)),pb+side*.018+Vector((0,-.050,.004)),pb+side*.004+Vector((0,-.024,0)),B]
+    ctrl=[A,pa+side*.010+Vector((0,-.004,0)),pa+side*.018+Vector((0,-.040,0)),pb+side*.016+Vector((0,-.042,0)),pb+side*.004+Vector((0,-.020,0)),B]
     def bez(P,t):
         while len(P)>1: P=[P[i].lerp(P[i+1],t) for i in range(len(P)-1)]
         return P[0]
     nl=12;pts=[bez(ctrl,i/nl) for i in range(nl+1)]
-    sw,st=.0012,.0040;v=[];f=[]
+    sw,st=.0036,.0016;v=[];f=[]
     for j,p in enumerate(pts):
-        t_=(pts[min(j+1,nl)]-pts[max(j-1,0)]).normalized();pn=Vector((0,0,1));nx=t_.cross(pn).normalized()
+        t_=(pts[min(j+1,nl)]-pts[max(j-1,0)]).normalized();pn=side.cross(Vector((0,1,0))).normalized();nx=t_.cross(pn).normalized()
         for cx_,cz_ in ((-st,-sw),(st,-sw),(st,sw),(-st,sw)): v.append(tuple(p+nx*cx_+pn*cz_))
     for j in range(nl):
         for e in range(4): f.append((4*j+e,4*j+(e+1)%4,4*(j+1)+(e+1)%4,4*(j+1)+e))
@@ -143,7 +145,7 @@ def ms_fit_scale(H,margin=.0008):
         f=(y-y0)/(y1-y0)*nb-.5;i=int(max(0,min(nb-2,f)));t=max(0,min(1,f-i));s=sc[i]*(1-t)+sc[i+1]*t
         v.co.x*=s;v.co.z*=s
     H.data.update();print('scale min',round(min(sc),3))
-def ms_textdecal(H,y0=.042,y1=.088,side=-1,name='TextF',img='aerobeat_text.png',w=.0045,lift=.0009,n=12):
+def ms_textdecal(H,y0=.040,y1=.086,side=-1,name='TextF',img='aerobeat_text.png',w=.0045,lift=.0009,n=12):
     # quad strip projected onto the grip panel, text runs along +Y; side=-1 front(-Z), +1 back(+Z)
     bm=bmesh.new();bm.from_mesh(H.data);bv=BVHTree.FromBMesh(bm);bm.free()
     dirv=Vector((0,0,side));v=[];f=[];uvs=[]
@@ -154,7 +156,7 @@ def ms_textdecal(H,y0=.042,y1=.088,side=-1,name='TextF',img='aerobeat_text.png',
             if h[0] is None: h=bv.ray_cast(Vector((x*(-side),y,0)),dirv,.1)
             if h[0] is None: h=bv.find_nearest(Vector((x*(-side),y,side*.007)))
             p=h[0];nn=h[1] if h[1].dot(dirv)>0 else -h[1];v.append(tuple(p+nn*lift))
-            uvs.append((i/n,j/4))
+            uvs.append((1-i/n,1-j/4))
     for i in range(n):
         for j in range(4): f.append((5*i+j,5*i+j+1,5*(i+1)+j+1,5*(i+1)+j))
     me=bpy.data.meshes.new(name);me.from_pydata(v,[],f);me.update()
@@ -169,7 +171,7 @@ def ms_textdecal(H,y0=.042,y1=.088,side=-1,name='TextF',img='aerobeat_text.png',
     for p in me.polygons:
         if (Vector(v[p.vertices[1]])-Vector(v[p.vertices[0]])).cross(Vector(v[p.vertices[2]])-Vector(v[p.vertices[0]])).dot(dirv)<0: p.flip()
     o=bpy.data.objects.new(name,me);bpy.context.scene.collection.objects.link(o);return o
-def ms_mask_text(H,y0=.012,y1=.104,w=.0042,col=(.035,.04,.05)):
+def ms_mask_text(H,y0=.012,y1=.104,w=.0032,col=(.035,.04,.05)):
     # paint over the garbled Meshy lettering (object-space box on front and back of grip) with grip-panel colour
     m=H.data.materials[0];nt=m.node_tree;b=nt.nodes['Principled BSDF']
     src=b.inputs['Base Color'].links[0].from_socket
@@ -217,10 +219,39 @@ def ms_bake(H,extras,tris=1150,res=1024):
                 nt2.links.new(bsdf.inputs['Alpha'].links[0].from_socket,mixs.inputs[0]);nt2.links.new(tr.outputs[0],mixs.inputs[1]);nt2.links.new(em.outputs[0],mixs.inputs[2])
             old=out.inputs['Surface'].links[0].from_socket;nt2.links.new((mixs or em).outputs[0],out.inputs['Surface']);saved.append((nt2,out,old))
     nt.nodes.active=t
-    bpy.ops.object.bake(type='EMIT',use_selected_to_active=True,cage_extrusion=.003,max_ray_distance=.012,margin=4)
+    bpy.ops.object.bake(type='EMIT',use_selected_to_active=True,cage_extrusion=.003,max_ray_distance=.005,margin=4)
     for nt2,out,old in saved: nt2.links.new(old,out.inputs['Surface'])
     imgs['col'].filepath_raw=str(R/'out'/'bake_col.png');imgs['col'].file_format='PNG';imgs['col'].save();imgs['col'].pack()
     nt.nodes.remove(te);b.inputs['Emission Strength'].default_value=0.0
     b.inputs['Metallic'].default_value=.0;b.inputs['Roughness'].default_value=.32
     L.data.calc_loop_triangles();print('baked low tris',len(L.data.loop_triangles))
     return L
+def ms_caps(H,mats):
+    # clean emitter cap (rings) on top and pommel end cap with glow ring; cut Meshy's torn ends
+    W_,D_,G_=mats
+    bm=bmesh.new();bm.from_mesh(H.data)
+    kill=[f for f in bm.faces if f.calc_center_median().y>.1385 or f.calc_center_median().y<-.0240]
+    bmesh.ops.delete(bm,geom=kill,context='FACES');bm.to_mesh(H.data);bm.free()
+    def lathe(name,rows,mf,n=12,cap=True):
+        v=[];f=[];fm=[]
+        for y,r in rows:
+            for i in range(n): a=2*math.pi*i/n;v.append((r*math.cos(a),y,r*math.sin(a)))
+        for k in range(len(rows)-1):
+            for i in range(n): f.append((k*n+i,(k+1)*n+i,(k+1)*n+(i+1)%n,k*n+(i+1)%n));fm.append(mf(k))
+        if cap: f.append(tuple(range((len(rows)-1)*n,len(rows)*n)));fm.append(mf(len(rows)-1))
+        me=bpy.data.meshes.new(name);me.from_pydata(v,[],f)
+        for m in (W_,D_,G_): me.materials.append(m)
+        for p,m in zip(me.polygons,fm): p.material_index=m;p.use_smooth=True
+        me.update();o=bpy.data.objects.new(name,me);bpy.context.scene.collection.objects.link(o);return o
+    em=lathe('Emitter',[(.1360,.0170),(.1395,.0170),(.1400,.0160),(.1418,.0158),(.1424,.0150),(.1436,.0136),(.1452,.0108)],
+             lambda k:{0:1,1:1,2:2,3:1,4:1,5:1,6:1}[k])
+    pm=lathe('PommelCap',[(-.0236,.0138),(-.0280,.0130),(-.0314,.0108),(-.0336,.0076),(-.0346,.0048)],lambda k:{0:0,1:1,2:1,3:1,4:1}[k])
+    # pommel end glow ring decal (on the -Y end face) as a flat annulus
+    v=[];f=[];n=20
+    n=16
+    for r in (.0030,.0048):
+        for i in range(n): a=2*math.pi*i/n;v.append((r*math.cos(a),-.0348,r*math.sin(a)))
+    for i in range(n): f.append((i,(i+1)%n,n+(i+1)%n,n+i))
+    me=bpy.data.meshes.new('EndRing');me.from_pydata(v,[],f);me.materials.append(G_);me.update()
+    er=bpy.data.objects.new('EndRing',me);bpy.context.scene.collection.objects.link(er)
+    return [em,pm,er]

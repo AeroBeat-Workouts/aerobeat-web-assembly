@@ -1,5 +1,5 @@
 exec(open('/home/derrick/aerobeat-solo-equipment-001/joinexp.py').read().split('exec(open')[0])
-L=bpy.data.objects['HiltLow'];S=[L]+[bpy.data.objects[n] for n in ('Blade','Core','Strap')]
+L=bpy.data.objects['HiltLow'];S=[L]+[bpy.data.objects[n] for n in ('Blade','Core','Strap','Emitter','PommelCap','EndRing')]
 print('parts',{o.name:tris([o]) for o in S},'total',tris(S))
 O=R/'meshy1';O.mkdir(exist_ok=True)
 for o in bpy.data.objects: o.select_set(o in S)
