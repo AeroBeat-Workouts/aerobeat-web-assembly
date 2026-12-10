@@ -342,7 +342,7 @@ def ms_side_clean(H,y0=-.02,y1=.135,col=(.86,.88,.92),lo=.30,hi=.50):
     tc=nt.nodes.new('ShaderNodeTexCoord');sep=nt.nodes.new('ShaderNodeSeparateXYZ');nt.links.new(tc.outputs['Object'],sep.inputs[0])
     ax=nt.nodes.new('ShaderNodeMath');ax.operation='ABSOLUTE';nt.links.new(sep.outputs['X'],ax.inputs[0])
     az=nt.nodes.new('ShaderNodeMath');az.operation='ABSOLUTE';nt.links.new(sep.outputs['Z'],az.inputs[0])
-    sd=nt.nodes.new('ShaderNodeMath');sd.operation='GREATER_THAN';nt.links.new(ax.outputs[0],sd.inputs[0]);nt.links.new(az.outputs[0],sd.inputs[1])
+    sd=nt.nodes.new('ShaderNodeValue');sd.outputs[0].default_value=1.0
     g1=nt.nodes.new('ShaderNodeMath');g1.operation='GREATER_THAN';g1.inputs[1].default_value=y0;nt.links.new(sep.outputs['Y'],g1.inputs[0])
     l1=nt.nodes.new('ShaderNodeMath');l1.operation='LESS_THAN';l1.inputs[1].default_value=y1;nt.links.new(sep.outputs['Y'],l1.inputs[0])
     m1=nt.nodes.new('ShaderNodeMath');m1.operation='MULTIPLY';nt.links.new(g1.outputs[0],m1.inputs[0]);nt.links.new(l1.outputs[0],m1.inputs[1])
