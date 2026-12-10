@@ -171,8 +171,48 @@ export function installKneeFeatureInput() {
   const x = window.__integration, g = x.game, app = x.menu.app;
   const rows = new Map(), attempts = new Map(), transitions = [], errors = [];
   let stopped = false;
-  const state = { rows: [], attempts: [], transitions, errors, complete: false, stop: null };
-  const still = label => window.__featureProofMedia?.still(label);
+  // Passive public-port history only: do not reconstruct the private reducer or change input timing.
+  const diagnostic = { frames: [], png: [], firstFailure: null, errors: [],
+    reasonUnavailable: 'Native knee snapshot publishes sequence view, not private reducer state.reason.' };
+  const state = { rows: [], attempts: [], transitions, errors, diagnostic, complete: false, stop: null };
+  const perfNow = () => globalThis.performance?.now?.() ?? null;
+  let lastObservedFrame = null;
+  const observe = () => {
+    if (stopped || diagnostic.firstFailure) return;
+    try {
+      const snap = g.graph.gameplay.getSnapshot(), session = snap.session;
+      if (session?.state !== 'playing') return;
+      const e = g.activeGameplayConfiguration?.resolvedEvents.find(e => e.kneeHandSequence
+        && session.timelinePositionMs >= e.phases.holdStartMs - 200
+        && session.timelinePositionMs <= e.phases.contactMs + 200);
+      if (!e) return;
+      const sequence = snap.kneeHandSequences?.find(s => s.eventId === e.eventId);
+      const input = g.xrEquipment?.frame?.input, evidence = input?.latestEvidence;
+      const key = `${g.sessionGeneration}|${e.eventId}|${session.timestampMs}|${evidence?.measuredSourceFrameId}|${sequence?.view?.sequencePhase}`;
+      if (key === lastObservedFrame) return;
+      lastObservedFrame = key;
+      const copy = value => value == null ? null : JSON.parse(JSON.stringify(value));
+      const frame = { observedPerformanceMs: perfNow(), eventId: e.eventId, generation: g.sessionGeneration,
+        session: copy(session), audioClock: copy(g.graph.audio?.getClockSnapshot?.()),
+        measurement: evidence ? { sourceIdentity: input.sourceIdentity, frameId: evidence.measuredSourceFrameId,
+          timestampMs: evidence.measurementTimestampMs, calibrationId: evidence.calibrationId, provenance: evidence.provenance,
+          wrists: copy(evidence.anchors?.filter(a => ['left_wrist', 'right_wrist'].includes(a.anchor))) } : null,
+        sequenceView: copy(sequence?.view),
+        reason: sequence?.view?.reason ?? sequence?.reason ?? null };
+      diagnostic.frames.push(frame);
+      if (diagnostic.frames.length > 240) diagnostic.frames.shift();
+      if (frame.sequenceView?.sequencePhase === 'failed') diagnostic.firstFailure = frame;
+    } catch (error) { if (diagnostic.errors.length < 10) diagnostic.errors.push(String(error)); }
+  };
+  // Same existing still call/cap/throw; measure synchronous PNG time without touching947 media.
+  const still = label => {
+    const startMs = perfNow(), frameId = g.xrEquipment?.frame?.input?.latestEvidence?.measuredSourceFrameId ?? null;
+    try { return window.__featureProofMedia?.still(label); }
+    finally {
+      if (diagnostic.png.length < 64) diagnostic.png.push({ label, startMs, endMs: perfNow(), frameId });
+    }
+  };
+  app.on?.('postrender', observe);
   const tick = () => {
     if (stopped) return;
     try {
@@ -242,7 +282,7 @@ export function installKneeFeatureInput() {
     } catch (error) { if (errors.length < 10) errors.push(String(error)); }
   };
   const timer = setInterval(tick, 20);
-  state.stop = () => { stopped = true; clearInterval(timer); return { rows: state.rows, attempts: state.attempts, transitions, errors, complete: state.complete }; };
+  state.stop = () => { stopped = true; clearInterval(timer); app.off?.('postrender', observe); return { rows: state.rows, attempts: state.attempts, transitions, errors, diagnostic, complete: state.complete }; };
   window.__kneeFeatureInput = state;
 }
 
