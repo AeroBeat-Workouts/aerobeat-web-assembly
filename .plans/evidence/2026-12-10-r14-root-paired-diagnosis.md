@@ -75,4 +75,53 @@ All12 original synthetic actors are deleted; normal keeper74/82 exits0 with auth
 
 Fresh originals are restored: both Asleep/stayon0/timeouts86400000,-1/originalreverse5173→5195/no forwards, Q2guardian0 and Q3guardianEMPTY explicitly restored after helperoff. Mute untouched. Tunnels69/77 and server68 killed/collected; watchers70/78 expected normal --off exit1 collected; actual owned endpoints absent. Q2claim4b7eb703afbb4c2b923cdf1da543b3b8 released13:36:59.948477ET; Q3claim2aaab6d4015a4d588881df7157503b0c released13:46:31.611535ET. No live owned actors, native sessions or services remain. Raw originals/cleanup/performance/trace/selection artifacts retain exact details under `.tmp/quest{2,3}-native-r14-admin-boxing*`.
 
-Close only bounded.26 as a measured work reduction; residual.24/.25 and all143 acceptance requirements remain open. Public private0.1.4 stays Derrick-approved frozen R10. UI5f595de/Ghost source handoffs are separate and NOT intaken. C4 owns the next bounded architecture slice and any integration/publication decision; do not stack another bookkeeping microfix or claim this completes P0.
+Bounded.26 is closed and this paired diagnosis is pushed at40e186ec. Residual.24/.25 and all143 acceptance requirements remain open. Public private0.1.4 stays Derrick-approved frozen R10. UI5f595de/Ghost source handoffs are separate and NOT intaken. C4 owns the next bounded architecture slice and any integration/publication decision; do not stack another bookkeeping microfix or claim this completes P0.
+
+## C4-requested read-only structural breakdown — December10,14:10ET
+
+C4 requests ONE existing-trace/SDK039 breakdown before any code or build. Analyst495 reads the same two R14 traces and stops; Parent independently reads normal SDK and Root contracts. No source edit, source import, test, build, hardware, API request, extra proof framework or new trace is performed. The following is diagnosis and ONE proposed experiment, not delivered behavior or an R15 result.
+
+### Whole Worker: nonoverlapping wall partition
+
+Milliseconds, Q2/Q3. First/last sampled graph-sender boundaries are used, not nonexistent package-ready marks.
+
+| Envelope | Whole wall | Sampled idle | Sampled nonidle |
+|---|---:|---:|---:|
+| Before graph sender |2047.722 /1951.187|215.914 /243.884|1831.808 /1707.303|
+| Graph sender |1679.576 /1342.949|1168.375 /834.905|511.201 /508.044|
+| After sender |174.076 /153.398|173.940 /153.196|0.136 /0.202|
+| Whole Worker |3901.374 /3447.534|1558.229 /1231.985|2343.145 /2215.549|
+
+Nonidle profile time is not independently measured thread CPU. The mostly idle tail includes host hydration completion; do not call it more selected-package processing. Before graph delivery, sampled inclusive canonical copy/sort/stringify is759.514/726.708ms, private-evidence walking367.483/358.601ms and validation359.466/321.264ms. These are nested and NOT additive. Canonical recursive sorting alone has479.971/450.708ms self; evidence walking356.505/349.737ms self.
+
+All five distinct Stay Gold package IDs are present in the actual returned family. Source `content-preparation-core.js:71–99` parses the encoded family and awaits each full record; `:106–126` validates package/hash/annotations/assets/audio binding. `content-preparation-worker.js:88–100` waits for that whole result before serializing and sending the complete array. However, recordings contain NO individual difficulty start/end marks, package work labels, graph-node/operation counts, serialized byte sizes or chunk payloads. Profile node IDs identify functions, not packages. Therefore **single-package milliseconds, five-versus-one cost ratio, per-difficulty volume and avoidable family fraction are unknown**. Dividing by5 would fabricate evidence.
+
+### Graph work versus serial host servicing
+
+Within graph delivery, sampled Worker producer178.978/177.190ms includes the nested encoder147.012/145.847ms. The message-request executor has250.896/260.150ms self, but includes promise/listener/postMessage work; it is NOT a pure native-clone timer. Separately sampled native postMessage leaves11.196/8.571ms are not the whole transport cost. Graph Worker GC50.358/42.536ms is already included in nonidle.
+
+Main graph accept is213.751/217.466ms sampled inclusive, including property callbacks126.376/135.216ms; Main graph-window GC154.405/114.461ms is separate sampled work. These overlap Worker wall, so do NOT add them to1.68/1.34s. R13 already showed that removing those callbacks simply moves work.
+
+TraceId matching yields117 Worker→Main deliveries and117 returns on each device, including both checkpoints and graph chunks—not117 chunks or packages. Worker→Main queue sum333.700/180.315ms (max66.531/4.118); return queue sum12.183/3.680ms (max2.707/0.266). These event queues are not a complete ACK-duration measurement. Source awaits receiver reconstruction before acknowledging each batch, and then permits the next batch. Existing evidence cannot split every idle millisecond among host execution/GC, checkpoint permission, XR scheduling and waiting for the acknowledgement. **The ACK return link itself is not proved dominant.** Q2 graph wall exceeds Q3 by336.627ms; nonidle differs3.157ms, idle333.470ms. Different serialized volume is not demonstrated.
+
+### Remaining Root task: top subtrees, not additive totals
+
+Whole task189.373/165.884ms; presenters47.263/38.297ms. Outside all presenter stacks142.110/127.587ms remains. Top sampled inclusive subtrees:
+
+| Subtree | Q2 /Q3 ms | Important nested work |
+|---|---:|---|
+| performSelectContent outside presenters |43.671 /41.177|loadSelectedAudio21.466/22.973; prepared-audio exact-byte reuse check9.922/11.448 self, NOT another decode|
+| configureGameplayFromContent |41.109 /36.690|normal gameplay configure38.117/33.671; validator37.432/32.825, structural walker25.196/21.979 self|
+| playInHostedVr |28.267 /28.867|attachHosted23.651/24.019 includes detach16.569/16.424; not GPU link timing|
+
+Selection/configuration can nest or occur in separate continuations; do not sum this table as exclusive remaining task time. Root `src/index.js:2274–2293` retains normal memory activation/audio selection/configuration/publication. Other self work includes public safe-data walking9.235/7.851ms and GC9.686/4.203ms. None justifies removing validation or byte/ownership checks.
+
+### ONE structural proposal: bounded two-credit delivery, unchanged graph data
+
+Recommend the smallest flow-control change before inventing another representation: replace the private one-batch stop-and-wait sender with a **maximum of TWO result batches outstanding**, consumed by **one ordered cooperative Main receiver**. A batch still has the existing4096-operation/64Ki-code-unit metadata caps and transferred backing buffers. Worker can construct/send the next bounded batch while Main services the prior one. ACK still means that batch is fully reconstructed; all batches must be acknowledged before final root publication, ordinary hydration and freezing. No unbounded queue, parallel receiver mutation, bigger native clone, new codec, Root ABI, trust marker or alternate validator.
+
+The concrete target is the serialized producer/service dependency chain within511/508ms Worker nonidle plus1168/835ms idle—not an invented1.68s serializer CPU or12/4ms slow return link. Two credits can overlap existing Worker production and host service; recordings cannot predict the size of the win. Keep existing4ms Main scheduling/XR gates, abort/error cleanup and32ms active Worker permission accounting. Existing RPC wait accounting assumes no concurrent outstanding work, so the changed clock must count actual producer work even while a request is pending; subtract only actual waiting, not all time with any request outstanding. Aliases, shared buffers/views, ownership/detachment, exact values, full-family rejection and unchanged atomic object capture remain mandatory. Normal Worker teardown after completed preparation remains; no retained background Worker lifecycle is added.
+
+**Reject active-first background validation under current contracts.** `content-runtime.js:156–175` returns its opaque family handle only after all records validate/hydrate and duplicate identities are rejected. Root `src/index.js:2070–2111` joins the entire family plus audio/program preparation before publishing. Auto's `:4282–4296` explicitly awaits `loadSiblingPackages(handle)` before use; SDK `content-runtime.js:295–338` needs all validated sibling variants and common song/timing/audio identity for live swaps. Admitting before a malformed sibling fails changes atomic semantics; merely delivering siblings later moves the existing Auto gate rather than removing it. Do not do either silently.
+
+If C4 approves the proposed flow change: ONE SDK-owned source pass, Parent review, existing transport/validation/atomic/alias/abort regressions, then normal coherent candidate and the SAME BOTHQuest boundary before KEEP/DROP. Do not widen batches or remove validation to make timing pass. Every50ms requirement remains; no exact gain is forecast and no R15 code/build is authorized until C4 gives structural GO.
