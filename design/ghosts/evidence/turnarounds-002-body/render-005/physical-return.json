@@ -1,0 +1,16 @@
+{
+  "recordedAt": 1796864413.6689737,
+  "physicalReturn": true,
+  "unit": "MainPID=0\nLoadState=not-found\nActiveState=inactive\n",
+  "seenPids": [
+    1151315
+  ],
+  "seenTidCount": 2,
+  "alivePids": [],
+  "aliveTids": [],
+  "scopeExists": false,
+  "gpuProcesses": "",
+  "drawingError": null,
+  "seconds": 11.535574621520936,
+  "peakRSSKiB": 262120
+}

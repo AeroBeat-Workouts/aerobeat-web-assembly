@@ -36,13 +36,17 @@ def chest(q):
     if q <= .100:
         t = q/.100
         return 1.235-.056*t*t*(3-2*t), -3.36*t*(1-t)
-    t = q-.100
-    return 1.179+1.15*(math.sqrt(t*t+.008**2)-.008), 1.15*t/math.sqrt(t*t+.008**2)
+    top = collar(.170)[0]
+    if q >= .170:
+        return top, 0
+    t = (q-.100)/.070
+    root = math.sqrt(1-t*t)
+    return top-(top-1.179)*root, (top-1.179)*t/(.070*root)
 
 def thigh(z):
     return .090+.140*(z-.620)+1.80*(z-.620)**2
 
-def stroke_distance(p):
+def stroke_distance(p, normal=None):
     """One connected surface-paint map; these coordinates draw, not deform, the body."""
     x, y, z = p
     q = abs(x)
@@ -62,16 +66,23 @@ def stroke_distance(p):
                     d = min(d, q)
                 if 1.465 < z < 1.555 and z >= height:
                     d = min(d, abs(q-(.063+.20*(z-1.48))))
-                if q <= .155:
+                if q <= .100:
                     d = min(d, abs(z-under)/math.sqrt(1+slope*slope))
-                # Keep the joined route on the frontal mass, not grazing the guide's
-                # near-tangent armpit, where projection would broaden it into a patch.
-                bottom, top = chest(.155)[0], collar(.190)[0]
-                if bottom <= z <= top:
-                    t = (z-bottom)/(top-bottom)
-                    outer = .155+.035*t*t
-                    slope = .070*t/(top-bottom)
-                    d = min(d, 1.30*abs(q-outer)/math.sqrt(1+slope*slope))
+                # One quarter-ellipse joins the flat arch minimum smoothly, then
+                # rises into the shoulder sweep. Measure width ALONG the existing
+                # surface, not the X/Z projection that stretched the old stroke.
+                top = collar(.170)[0]
+                height = top-1.179
+                if .100 < q < .175 and 1.175 <= z <= top+.002:
+                    error = ((q-.100)/.070)**2+((z-top)/height)**2-1
+                    gx = 2*(q-.100)/.070**2*(1 if x >= 0 else -1)
+                    gz = 2*(z-top)/height**2
+                    length = math.sqrt(gx*gx+gz*gz)
+                    tangent = length
+                    if normal is not None:
+                        across = gx*normal[0]+gz*normal[2]
+                        tangent = math.sqrt(max(0, length*length-across*across))
+                    d = min(d, abs(error)/max(.10*length, tangent, 1e-9))
                 if .780 <= z <= under:
                     if z >= .980:
                         rail = .098+.34*(z-1.035)**2
@@ -187,7 +198,8 @@ def illustrate(source, out):
                     # Evaluate narrow paint at the actual visible surface sample, not
                     # sparsely at vertices: otherwise curved lines break into dashes.
                     world = tuple(u*points[t0][j]+v*points[t1][j]+w*points[t2][j] for j in range(3))
-                    ink = min(1, max(0, (.004-stroke_distance(world))/.0015))
+                    normal = unit(tuple(u*normals[t0][j]+v*normals[t1][j]+w*normals[t2][j] for j in range(3)))
+                    ink = min(1, max(0, (.004-stroke_distance(world, normal))/.0015))
                     base = tuple(u*colors[t0][j]+v*colors[t1][j]+w*colors[t2][j] for j in range(3))
                     pixels[px, py] = tuple(int(min(255, max(0, (1-ink)*c+ink*i))) for c, i in zip(base, (135, 226, 236)))
                     zbuffer[slot] = z

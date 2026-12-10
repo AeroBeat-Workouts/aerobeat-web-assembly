@@ -1,0 +1,119 @@
+{
+  "crops": [
+    {
+      "view": "front",
+      "box": [
+        420,
+        195,
+        605,
+        325
+      ],
+      "zoom": 3
+    },
+    {
+      "view": "side",
+      "box": [
+        440,
+        200,
+        495,
+        325
+      ],
+      "zoom": 3
+    },
+    {
+      "view": "three-quarter",
+      "box": [
+        430,
+        195,
+        575,
+        325
+      ],
+      "zoom": 3
+    },
+    {
+      "reference": "design/ghosts/evidence/round7-reference-001/trial-012-concept-b-pose-reference/front/front.png",
+      "box": [
+        590,
+        320,
+        925,
+        585
+      ],
+      "zoom": 3
+    },
+    {
+      "reference": "design/ghosts/concepts/round3/b-contour-flow.png",
+      "box": [
+        365,
+        245,
+        655,
+        425
+      ],
+      "zoom": 3
+    },
+    {
+      "reference": "design/ghosts/concepts/round3/b-contour-boxing.png",
+      "box": [
+        420,
+        285,
+        610,
+        410
+      ],
+      "zoom": 3
+    }
+  ],
+  "checks": {
+    "guide_equal_except_timings": true,
+    "front": {
+      "changed_pixel_bounds": [
+        426,
+        207,
+        599,
+        315
+      ],
+      "body_bounds": [
+        147,
+        38,
+        876,
+        829
+      ]
+    },
+    "side": {
+      "changed_pixel_bounds": [
+        456,
+        208,
+        477,
+        315
+      ],
+      "body_bounds": [
+        424,
+        38,
+        584,
+        829
+      ]
+    },
+    "back": {
+      "changed_pixel_bounds": null,
+      "body_bounds": [
+        147,
+        38,
+        876,
+        829
+      ]
+    },
+    "three-quarter": {
+      "changed_pixel_bounds": [
+        416,
+        207,
+        559,
+        315
+      ],
+      "body_bounds": [
+        200,
+        38,
+        815,
+        829
+      ]
+    }
+  },
+  "sheet_sha256": "567551410d8b3de0e12a741db95690f7e10ec80abcffb245c14540f02f26fed9"
+}
