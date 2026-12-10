@@ -2,9 +2,17 @@
 
 Status: approved, in progress. Owner: Lead467, pico/session-4672642e-3b18-4eaa-b364-1df9269fb221. Coordinator: pico/session-43415b9f-d800-4133-977e-393b093a76a8 (C4). Bead: aerobeat-web-assembly-fz8cg. Repository: aerobeat-web-assembly-menu-integration, current branch menu-integration. Goal: goal-868445a7-8a2c-4e56-881c-98c6516909c7; cap Maximum safe integer.
 
-## Current checkpoint — December 10, 16:02 ET — diagnosis complete; ONE R16 proposal awaits C4
+## Current checkpoint — December 10, 16:07 ET — R16 approved; ONE source pass running
 
-**Scope remains diagnosis only.** Both existing read-only workers return complete/ALLSTOP without file writes. Parent checks the Root call chain and original network response statuses. No product source, tests, builds, hardware claims, API calls or new captures change. R15 remains KEEP; frozen1db/SDKc36/Renderer8f/publicR10 and all holds are unchanged. The next executable product step requires C4's explicit approval of the ONE proposal below.
+**C4 explicitly approves the proposed iterative-DFS R16 at16:06.** Scope is ONLY SDK `src/runtime-data.js:265–280` plus focused parity regressions in existing validation scripts. Every check/visit/yield/canonical byte/hash/4–32ms gate/full-five/atomic-ownership invariant below is binding. No cache/trust/API/wire/Root/Renderer change; .27 stays separate. C4 approves one coder, one Parent intake/review, one coherent build, SAME both-Quest paired flow and full cleanup. KEEP/DROP and all public/143/knee/UI/Ghost holds remain exactly as proposed.
+
+**Coder2e87262a-30bf-4dbf-aac4-6dbc847bde7c is resumed16:06 and VERIFIED RUNNING16:07** on current SDK review/mixed-engine-cues fromc36. It owns ONLY SDK source/focused tests/needed docs and its commit/push. It must report all imports/tests/jobs STOPPED before Parent normal staging. Parent owns Root plan/Bead, intake, build, actual paired hardware/cleanup and disposition; analyst495 remains ALLSTOP until genuine QA evidence is ready. No shared restaging while source work runs. .24/.25 remain in_progress; no headset claim is held yet.
+
+**Next acceptance check:** exact canonical byte/hash and unchanged SDK52-group/73-real-worker suite, then Parent's one source review. Only after source ALLSTOP does Parent pin/intake/test/build a distinct frozen R16 and run the approved genuine pair. Do not bundle the newly filed .27 or expand into another architecture/research/audit chain.
+
+### Completed diagnosis and submitted proposal — December10,16:02 ET
+
+Both read-only diagnosis workers returned complete/ALLSTOP without file writes. Parent checked the Root call chain and original network response statuses. That phase changed no product source, tests, builds, hardware claims, API calls or captures. Diagnosis commit6ec380e3d1a37b8d20d544d4f4e23b8b5d22193c and Dolt are pushed; protected foreign013 remains dirty. R15 stays KEEP, frozen1db/SDKc36/Renderer8f/publicR10 unchanged. C4 has now approved the ONE proposal below; historical approval-pending wording describes its submission, not a current wait.
 
 ### Actual remaining causes
 
