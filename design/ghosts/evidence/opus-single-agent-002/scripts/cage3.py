@@ -69,8 +69,15 @@ def build(P,name='GhostCage'):
         R=[V(p) for p in torso_ring(*r)]
         for j in range(8): face((prev[j],prev[j+1],R[j+1],R[j]))
         prev=R
-    m=V(Vector((0,P['crown'][1],P['crown'][0])))
-    for j in (0,2,4,6): face((prev[j],prev[j+1],prev[j+2],m) if j==0 else (m,prev[j],prev[j+1],prev[j+2]))
+    if P.get('crown_grid'):
+        # pole-free crown: one small top ring, then a front-to-back quad strip (no star pole -> no creases)
+        cz,cy=P['crown']; r0=prev
+        top=[V(p) for p in torso_ring(cz-0.004,r0[4].co.x*0.45,(cy-r0[0].co.y)*0.45,(r0[8].co.y-cy)*0.45,cy)]
+        for j in range(8): face((prev[j],prev[j+1],top[j+1],top[j]))
+        R=top; face((R[0],R[1],R[7],R[8])); face((R[1],R[2],R[6],R[7])); face((R[2],R[3],R[5],R[6])); face((R[3],R[4],R[5]))
+    else:
+        m=V(Vector((0,P['crown'][1],P['crown'][0])))
+        for j in (0,2,4,6): face((prev[j],prev[j+1],prev[j+2],m) if j==0 else (m,prev[j],prev[j+1],prev[j+2]))
     # legs
     C=V(Vector(P['crotch'])); prev=T[0][:]+[C]
     for r in P['leg']:

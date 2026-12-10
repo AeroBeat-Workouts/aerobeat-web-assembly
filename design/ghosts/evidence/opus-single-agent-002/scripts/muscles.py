@@ -29,5 +29,11 @@ def make_lod(name, level, M, src='GhostCage', blur=1.0):
         if dd: v.co=v.co+v.normal*dd
     bm.to_mesh(me); bm.free()
     for p in me.polygons: p.use_smooth=True
+    if me.has_custom_normals:
+        me.free_normals_split() if hasattr(me,'free_normals_split') else None
+        bpy.context.view_layer.objects.active=o
+        try: bpy.ops.mesh.customdata_custom_splitnormals_clear()
+        except Exception as e: print('clear normals',e)
+    if hasattr(me,'use_auto_smooth'): me.use_auto_smooth=False
     o.data.materials.clear(); o.data.materials.append(bpy.data.materials['clay'])
     return o
