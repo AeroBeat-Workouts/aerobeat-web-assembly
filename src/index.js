@@ -781,7 +781,7 @@ export class AeroGame extends HTMLElement {
     return Object.freeze({ ...(this.workoutModifiers ?? defaultWorkoutModifiers), locked });
   }
 
-  /** Replace all six choices atomically between runs; omissions restore defaults. @param {unknown} value */
+  /** Replace all next-run choices atomically; omissions restore defaults, including presentation-only ghostNotes. @param {unknown} value */
   async setWorkoutModifiers(value) {
     this.assertConnected();
     if (this.getWorkoutModifiersSnapshot().locked) throw new Error("Workout modifiers are locked until the run ends");
@@ -5026,6 +5026,8 @@ export class AeroGame extends HTMLElement {
     const kneeEnabled = kneeHandSequences.length > 0;
     return {
       presentation, nowMs, targets,
+      // Presentation only: never filter chart targets or change gameplay judgement.
+      ghostNotes: (this.workoutModifiers ?? defaultWorkoutModifiers).ghostNotes === true,
       ...(authored && this.xrPresentation ? { gameplayLaneFrame: authoredXrLaneState(this.xrPresentation.calibration, authoredTransitionStateAt(authored.timeline, nowMs).headingDegrees).lane } : {}),
       kneeEnabled, kneeHandSequences,
       timingWindowBeforeMs: timingWindowMs,
