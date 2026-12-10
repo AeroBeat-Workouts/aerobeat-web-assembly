@@ -97,15 +97,16 @@ def enclosed_fn(o,need=13):
     D=[Vector(d).normalized() for d in [(1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,1),(0,0,-1),(1,1,1),(1,1,-1),(1,-1,1),(1,-1,-1),(-1,1,1),(-1,1,-1),(-1,-1,1),(-1,-1,-1)]]
     def inside(p): return sum(1 for d in D if t.ray_cast(p,d,1.0)[0] is not None)>=need
     return inside
-def gl_decal(name,target,cx,cz,w,h,img,nx=8,ny=3,lift=.0012,ellipse=False):
+def gl_decal(name,target,cx,cz,w,h,img,nx=8,ny=3,lift=.0012,ellipse=False,back=False):
     bm=bmesh.new();bm.from_mesh(target.data);bm.transform(target.matrix_world);t=BVHTree.FromBMesh(bm);bm.free()
     v=[];uv=[];f=[]
     for j in range(ny+1):
         for i in range(nx+1):
             x=cx-w/2+w*i/nx;z=cz-h/2+h*j/ny
-            hh=t.ray_cast(Vector((x,-1,z)),Vector((0,1,0)),2)
-            p,n=(hh[0],hh[1]) if hh[0] is not None else (Vector((x,-.05,z)),Vector((0,-1,0)))
-            if n.y>0: n=-n
+            sg=-1 if back else 1
+            hh=t.ray_cast(Vector((x,-1*sg,z)),Vector((0,sg,0)),2)
+            p,n=(hh[0],hh[1]) if hh[0] is not None else (Vector((x,-.05*sg,z)),Vector((0,-sg,0)))
+            if n.y*sg>0: n=-n
             v.append(tuple(p+n*lift));uv.append((i/nx,j/ny))
     for j in range(ny):
         for i in range(nx):
@@ -120,7 +121,7 @@ def gl_decal(name,target,cx,cz,w,h,img,nx=8,ny=3,lift=.0012,ellipse=False):
     nt.links.new(tx.outputs['Color'],b.inputs['Base Color']);nt.links.new(tx.outputs['Alpha'],b.inputs['Alpha']);m.blend_method='BLEND';b.inputs['Roughness'].default_value=.4
     me.materials.append(m);o=bpy.data.objects.new(name,me);bpy.context.scene.collection.objects.link(o)
     for p in me.polygons:
-        if p.normal.y>0: p.flip()
+        if (p.normal.y>0)!=back: p.flip()
     return o
 
 def gl_cuff_fit(objs,pts,ztop=-.150,margin=.005,na=24,cx=None,cy=None,SCAP=1.35,LEANTOP=.08):

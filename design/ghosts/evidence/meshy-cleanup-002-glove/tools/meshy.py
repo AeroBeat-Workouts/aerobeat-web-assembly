@@ -1,3 +1,4 @@
+GLASSBOOST=globals().get('GLASSBOOST',False)
 GP2=globals().setdefault('GP2',{})
 # Meshy saber cleanup pipeline (deterministic, rerunnable)
 import math,json,bmesh
@@ -238,7 +239,16 @@ def ms_bake(H,extras,tris=1150,res=1024,lowsrc=None,offset=0.0,post=None,ray=.00
         for dy,dx in ((1,0),(-1,0),(0,1),(0,-1)):
             sh=np.roll(np.roll(a[:,:,:3],dy,0),dx,1);ok=~np.roll(np.roll(miss,dy,0),dx,1);acc+=sh*ok[:,:,None];cnt+=ok
         fill=miss&(cnt>0);a[fill,:3]=acc[fill]/cnt[fill][:,None];miss&=~fill
-    a[:,:,3]=1;im.pixels[:]=a.ravel()
+    a[:,:,3]=1
+    if GLASSBOOST:
+        rgb=a[:,:,:3];mx=rgb.max(2);mn=rgb.min(2);cy=(rgb[:,:,2]>rgb[:,:,0]+.06)&(rgb[:,:,1]>rgb[:,:,0]+.03)
+        sat=np.where(cy,1.0,0.0)[:,:,None]
+        boosted=np.clip(rgb[:,:,0:1]*.55+0*rgb,0,1)
+        nb=rgb.copy();nb[:,:,0]*=.6;nb[:,:,1]=np.clip(nb[:,:,1]*1.18,0,1);nb[:,:,2]=np.clip(nb[:,:,2]*1.22,0,1)
+        rgb[:]=rgb*(1-sat)+nb*sat
+        bl=(np.roll(rgb,1,0)+np.roll(rgb,-1,0)+np.roll(rgb,1,1)+np.roll(rgb,-1,1)+4*rgb)/8
+        rgb[:]=bl
+    im.pixels[:]=a.ravel()
     imgs['col'].filepath_raw=str(R/'out'/'bake_col.png');imgs['col'].file_format='PNG';imgs['col'].save();imgs['col'].pack()
     nt.nodes.remove(te);b.inputs['Emission Strength'].default_value=0.0
     b.inputs['Metallic'].default_value=.0;b.inputs['Roughness'].default_value=.32
