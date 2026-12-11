@@ -123,7 +123,7 @@ test('Root returned disabled handle bridges the separate native target and ray p
   assert.notEqual(front, native, 'runtime drawing handle is not the actual native registration');
   assert.equal(front.disabled, false);
   s.frame(3000); // Settle before fresh entry; preserve the existing resting-wrist guard.
-  s.menu.hands.setRay({ x: 100, y: 100, pressed: true }); s.frame(1); s.frame(100);
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: true }, true); s.frame(1); s.frame(100);
   assert.equal(front.hover, true); assert.equal(front.arm, 0);
   assert.deepEqual(selected, ['front'], 'fresh trigger selected immediately');
   front.disabled = true;
@@ -135,14 +135,14 @@ test('Root returned disabled handle bridges the separate native target and ray p
   s.frame(HOLD_MS);
   assert.deepEqual(selected, ['front'], 'held trigger cannot transfer to the revealed target');
   s.menu.hands.setRay({ x: 100, y: 100, pressed: false });
-  s.menu.hands.setRay({ x: 100, y: 100, pressed: true });
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: true }, true);
   assert.deepEqual(selected, ['front', 'behind']);
   front.disabled = false;
   assert.equal(native.disabled, false); assert.equal(front.disabled, false);
   s.frame(1); s.frame(HOLD_MS);
   assert.deepEqual(selected, ['front', 'behind'], 'reenabling under held trigger cannot select');
   s.menu.hands.setRay({ x: 100, y: 100, pressed: false });
-  s.menu.hands.setRay({ x: 100, y: 100, pressed: true });
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: true }, true);
   assert.deepEqual(selected, ['front', 'behind', 'front'], 're-enabled plane accepts a fresh press immediately');
   for (const value of [1, 0, 'false', '', null, {}]) {
     front.disabled = value;
@@ -160,14 +160,14 @@ test('fresh native trigger selects a resting revealed target without weakening d
   const target = s.menu.addTarget('fresh-resting-press', entity, { onSelect: input => selected.push(input) });
   s.menu.hands.setRay({ x: 100, y: 100, pressed: false }); s.frame(1); s.frame(3000);
   assert.equal(target.blocked, true, 'passive resting anti-dwell guard remains');
-  s.menu.hands.setRay({ x: 100, y: 100, pressed: true });
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: true }, true);
   assert.deepEqual(selected, ['ray'], 'genuine explicit press needs no physical leave or hold');
   assert.equal(target.arm, 0);
   s.menu.hands.setRay({ x: 100, y: 100, pressed: false }); target.disabled = true;
-  s.menu.hands.setRay({ x: 100, y: 100, pressed: true }); target.disabled = false; s.frame(3000);
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: true }, true); target.disabled = false; s.frame(3000);
   assert.deepEqual(selected, ['ray'], 'disabled press cannot become deferred activation');
   s.menu.hands.setRay({ x: 100, y: 100, pressed: false });
-  s.menu.hands.setRay({ x: 100, y: 100, pressed: true });
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: true }, true);
   assert.deepEqual(selected, ['ray', 'ray']);
 });
 
@@ -181,13 +181,13 @@ test('native eligibility loss releases hover ownership so disabled resting targe
   target.disabled = true;
   s.menu.hands.setRay(null); s.frame(16);
   target.disabled = false;
-  s.menu.hands.setRay({ x: 100, y: 100, pressed: true }); s.frame(16); s.frame(HOLD_MS);
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: true }, true); s.frame(16); s.frame(HOLD_MS);
   assert.deepEqual(selected, ['ray'], 'genuine off-target interval and eligible reentry must not retain stale blocked ownership');
   const native = s.menu.hands.targets.find(row => row.name === 'resting-muted');
   native.disabled = true; // SDK modal ownership also writes the registration directly.
   assert.equal(target.hover, false); assert.equal(target.arm, 0);
   s.menu.hands.setRay(null); s.frame(16); native.disabled = false;
-  s.menu.hands.setRay({ x: 100, y: 100, pressed: true }); s.frame(16); s.frame(HOLD_MS);
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: true }, true); s.frame(16); s.frame(HOLD_MS);
   assert.deepEqual(selected, ['ray', 'ray']);
 });
 
@@ -289,7 +289,7 @@ test(`native locked control ignores ${passive} dwell; deliberate ${deliberate} s
   if (deliberate === 'ray') {
     hands.setRay({ x: theme.x, y: theme.y, pressed: false }); s.frame(1000);
     assert.equal(s.kit.items.size, 2, 'unpressed ray hover cannot open Premium');
-    hands.setRay({ x: theme.x, y: theme.y, pressed: true });
+    hands.setRay({ x: theme.x, y: theme.y, pressed: true }, true);
     assert.equal(s.kit.items.size, 6, 'genuine fresh ray opens Premium synchronously, with no hold');
   } else click(theme.x, theme.y, deliberate);
   const modal = [...s.kit.items].filter((it) => it.key.startsWith('premium-'));

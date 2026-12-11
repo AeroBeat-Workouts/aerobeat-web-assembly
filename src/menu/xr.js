@@ -12,8 +12,9 @@
 // Each frame the active controller or hand ray is turned into a point on the design frame
 // (runtime.js `rayToDesign`; hit areas are measured from the design eye in VR, so target
 // sizes stay the design sizes) and handed to hands.js as `setRay({x, y, pressed})`: the ray hovers
-// like a wrist, and holding the trigger or pinch arms the target and selects it after HOLD_MS,
-// once per press. The active ray is the one that last pressed (else the right hand, else any).
+// like a wrist. Native selectstart (onPress) selects immediately through runtime.js;
+// polling never creates an activation, including after tracking loss. The active ray is the
+// one that last pressed (else the right hand, else any).
 // Verbs get trigger/pinch presses (onPress) and squeeze/grip presses (onSqueeze) with their rays.
 // No menu logic lives here or in themes.
 
@@ -147,7 +148,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
   const onSelect = (/** @type {import("playcanvas").XrInputSource} */ src) => { if (src === INERT || !presenting) return; const fns = afterSelect; afterSelect = []; for (const fn of fns) fn(); };
   /** @param {import("playcanvas").XrInputSource} src */
   const onSelectStart = (src) => {
-    if (src === INERT) return;
+    if (src === INERT || !presenting || !xr.input.inputSources.includes(src)) return;
     primary = src; selects++;
     const ray = rays.get(src);
     if (ray) for (const fn of pressListeners) fn(ray.o, ray.d, src);
@@ -159,7 +160,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
     if (ray) for (const fn of squeezeListeners) fn(ray.o, ray.d, src);
   };
   /** @param {import("playcanvas").XrInputSource} src */
-  const onRemove = (src) => { if (primary === src) primary = null; };
+  const onRemove = (src) => { rays.delete(src); if (primary === src) primary = null; };
   // Each source's ray comes from its WebXR target-ray pose: the browser's own pointer for a
   // controller, and for a tracked hand the steadied pinch ray (PlayCanvas's hand ray follows the
   // fingers, so it swings away from the target as the pinch closes).
@@ -210,16 +211,22 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
       : (sources.find((s) => s.handedness === "right") ?? sources[0] ?? null);
     for (const s of sources) {
       const ray = rays.get(s);
-      if (!ray) continue;
+      if (!ray) {
+        // Missing tracking is not a release, and must not retain the old hover.
+        if (s === src) hands.setRay({ x: -1e5, y: -1e5, pressed: s.selecting });
+        continue;
+      }
       const { o, d } = ray;
       if (s === src) {
         hit = rayToDesign(o, d);
-        hands.setRay(hit ? { x: hit.x, y: hit.y, pressed: s.selecting } : { x: -1e5, y: -1e5, pressed: false });
+        hands.setRay(hit ? { x: hit.x, y: hit.y, pressed: s.selecting } : { x: -1e5, y: -1e5, pressed: s.selecting });
       }
       far.copy(d).mulScalar(s === src && hit ? hit.point.distance(o) : o.distance(cam.getPosition()) * 4).add(o);
       app.drawLine(o, far, s === src ? ON : OFF, false);
     }
-    if (!src) hands.setRay(null);
+    // Stay in empty native-ray input while presenting; source loss must not
+    // fall back to a resting desktop pointer or camera wrists.
+    if (!src) hands.setRay({ x: -1e5, y: -1e5, pressed: false });
   }
 
   return {

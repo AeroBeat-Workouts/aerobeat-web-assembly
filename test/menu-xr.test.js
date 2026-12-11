@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { NullGraphicsDevice } from "playcanvas";
 import { createXr } from "../src/menu/xr.js";
 import { createXrContentWorkGate } from "../src/xr-content-work-gate.js";
+import './menu-xr-trigger-edge.test.js';
 
 /** A tiny event emitter like PlayCanvas's. */
 function emitter() {

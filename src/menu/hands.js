@@ -395,7 +395,9 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
      * @param {{x:number,y:number,pressed:boolean}|null} ray @param {boolean} [freshPress]
      */
     setRay(ray, freshPress = false) {
-      const pressed = Boolean(ray?.pressed), edge = pressed && (freshPress || !state.ray?.pressed);
+      // Polls cannot distinguish reacquisition from a physical press. Only the
+      // existing native selectstart event may dispatch, including sub-frame taps.
+      const pressed = Boolean(ray?.pressed), edge = pressed && freshPress;
       state.ray = ray ? { x: ray.x, y: ray.y, pressed } : null;
       if (edge && state.enabled) update(true);
     },
