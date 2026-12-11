@@ -80,6 +80,56 @@ This branch puts the shared menu (`src/menu`) in front of the real game. main ke
 - API playlists (`src/integration/api-content.js`): the playlist of the day is the AeroBeat API daily (`GET /v1/playlists/daily`) when there is one, else the BeatSaver catalog (`__integration.content.sources` says which). The three recommendations stay the BeatSaver catalog. Reviewers open a playlist by id with `?playlist=<id>&review=1` and hand the page a token with `__integration.setApiToken(token)` (memory only). A song from an API playlist downloads its charts (`GET /v1/maps/:provider/:mapId/package`) and its audio (the BeatSaver archive, or `GET …/audio`), becomes AEROPKG1 (`renderGeneratedSong`, `exportConvertedPackages`, ffmpeg.wasm loaded only when the audio needs edits) and goes into the game's library. `<aero-game>` has no import method for that yet, so `src/integration/library-import.js` writes the collection through the authoring persistence until the game offers `importAuthoredPackages`. A package the athlete may not download (403/404/410/422) falls back to the BeatSaver import with a note. Signed in, the page posts `playlist_play` and `song_play` activity; guests send nothing.
 - E2E: `npm run test:e2e-integration` runs the local build with the public CSP, served on `http://localhost:5173` (the API's CORS allows only that origin and the public site). `npm run test:e2e-integration-api` checks the API paths on the built page against the real API (no daily → fallback, review by id, an API song into the library and Play, a guest 403 → BeatSaver import); the API-song step needs `AEROBEAT_API_TOKEN` for an athlete entitled to the song. Pass the URL to test the published copy: `node scripts/e2e-integration.mjs https://www.aerobeat-workouts.com/review/integration/`. Journeys: home, flat-play, flat-test, touch, settings-theme, library, vr (IWER), webcam (fake camera), advance, controls, auth. The auth journey checks what a guest, a free athlete and a paid athlete each see. The tokens come from `AEROBEAT_API_TOKEN_FREE` (free1) and `AEROBEAT_API_TOKEN` (dev3). It also checks that "Sign in" opens the Cognito hosted page, but does not complete the sign-in. The vr-signin journey (emulated Quest 3) starts device sign-in and checks that the live code and QR show and that the poll stays `authorization_pending`. It then cancels. Approving in a browser is covered by `aerobeat-web-api` `scripts/validate-device-link.mjs`. Candidate goldens are in `design/integration-goldens/`.
 
+## Generated source-audio browser codecs (Option A)
+
+`src/integration/generated-audio-codecs.js` exports the real injectable functions
+`decode(bytes)` and `encodeVorbis(pcm, {quality: 6})`. Both return promises.
+PCM is `{sampleRate, channels: Float32Array[]}` with equal-length planar channels.
+The adapter preserves the source sample rate; it never uses an AudioContext's
+implicit device-rate resampling. It supports mono/stereo **Ogg Vorbis**, including
+BeatSaver `.egg` filenames, and explicitly rejects other codecs. This is not a
+WebCodecs/MediaRecorder capability assumption or a fake Ogg container.
+
+- Decoder: pinned `stb-vorbis@0.0.8`, Apache-2.0 wrapper and public-domain/MIT
+  `stb_vorbis` v1.25. Source: <https://github.com/spessasus/stb-vorbis>.
+- Encoder: pinned `wasm-media-encoders@0.7.0`, MIT wrapper using BSD-licensed
+  libvorbis/libogg. Its `@swc/helpers` dependency is Apache-2.0.
+  Source: <https://github.com/arseneyr/wasm-media-encoders>.
+- Both are public npm packages with embedded WebAssembly. Normal `npm ci` and
+  Vite's module bundling suffice; no separate codec asset copy, runtime CDN,
+  FFmpeg download, COOP/COEP or shared-memory setup is required. WebAssembly
+  compilation must be permitted by the page's CSP. Preserve upstream license
+  notices when distributing bundles. No LGPL parser dependency is introduced.
+
+Quality uses libvorbis's **-1 through 10** scale, passed unchanged as `vbrQuality`;
+6 is the default. The encoder accepts finite samples in `[-1,1]`; the SDK must
+apply its approved gain/limiter before encoding. This adapter does not silently
+clip, normalize or perform source edits a second time. Hash the actual returned
+bytes: lossy output is not server-byte-identical, and Ogg serial numbers vary.
+The parent remains responsible for verified acquisition, DSP and package binding.
+
+**Quest 2 limits:** this is full-song, in-memory processing, not streaming.
+One PCM copy costs `sampleRate × channels × seconds × 4` bytes; source PCM,
+SDK-rendered PCM, codec WASM memory, encoded chunks and final output can coexist.
+Process songs serially and release references after native package handoff.
+Encoding uses 16,384-frame chunks and yields between chunks, but each WASM call,
+whole-file decode and final output concatenation can still block. Neither this
+chunk size nor these Node tests establish a 50ms frame budget, headset throughput
+or a safe maximum song length. The encoder exposes no public dispose method;
+its per-call WASM instance becomes garbage-collectable, not immediately freed.
+Real Quest 2 memory, frame-time and long-song tests remain required before rollout.
+No new worker protocol is introduced for this bounded adapter.
+
+Run `npm run test:generated-audio-codecs` (also in `test:unit`). Tests execute the
+actual browser WASM libraries under Node: stereo44.1kHz/mono48kHz round trips,
+quality6's nominal bitrate, original sample count, channel alignment, unchanged
+input and invalid-data failures. If local FFmpeg is available, the same test also
+decodes browser output independently and decodes an FFmpeg-generated fixture.
+FFmpeg trims128 tail frames from that output while the browser decoder preserves
+the exact source frame count; the independent test checks the aligned common
+signal explicitly. FFmpeg is test-only, never a browser-runtime dependency.
+These are source checks, not actual browser/headset or audible-playback acceptance.
+
 ## Standing feature-video command
 
 Use the assigned Spark browser, never launch a competing one. Export its existing `AEROBEAT_E2E_BROWSER_WS`, normal runner/IWER dependencies and existing local `aerobeat` AWS profile. For owned-fixture mode, `AEROBEAT_WORKOUT_VENDOR_ROOT` must be the existing **backend** vendor directory with its athlete-store module and SDKs, not the browser runtime package.
