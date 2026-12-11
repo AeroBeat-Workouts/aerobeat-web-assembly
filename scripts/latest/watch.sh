@@ -245,6 +245,8 @@ case "${1:-}" in
     # A restarted loop owns no remote run: stop any test left behind by the previous loop process.
     "${SSH[@]}" "$SPARK" 'systemctl --user stop "aerobeat-latest-test-*" 2>/dev/null; pkill -f "latest-worker.sh test-" || true' || true
     while :; do
+      # Pause file: another team holds the Spark-D browser window until the epoch inside it.
+      if [ -f "$STATE/pause-until" ] && [ "$(date +%s)" -lt "$(cat "$STATE/pause-until")" ]; then sleep 60; continue; fi
       for k in game mock; do
         [ -f "$STATE/$k.deployed" ] && [ "$(cat "$STATE/$k.deployed")" != "$(cat "$STATE/$k.tested" 2>/dev/null)" ] && { test_kind "$k" || true; }
       done
