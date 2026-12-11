@@ -171,6 +171,8 @@ const dailyProfile = flag('daily-profile') === true;
 if (todayDaily !== undefined && (typeof todayDaily !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(todayDaily)
   || !workoutAccount || (!['guest', 'admin-on'].includes(workoutAccount.kind) && !(workoutAccount.kind === 'free' && flag('feature-proof') === 'knee-lock')) || journeys.length !== 1 || round5Mode !== 'vr')) throw new Error('--today-daily=YYYY-MM-DD requires the cleared guest/admin-on workout-entitlements VR journey, or signed-free knee-lock alone');
 if (dailyProfile && !todayDaily) throw new Error('--daily-profile requires --today-daily=YYYY-MM-DD');
+const dailyVideo = flag('today-daily-video') === true;
+if (dailyVideo && (!todayDaily || flag('feature-proof') !== undefined)) throw new Error('--today-daily-video requires the focused today-daily journey');
 const returningPrelude = flag('returning-prelude') === true;
 if (returningPrelude && (!todayDaily || !['guest', 'admin-on'].includes(workoutAccount?.kind))) throw new Error('--returning-prelude requires the existing cleared guest/admin-on today-daily VR journey');
 const dailyCompletionTimeout = Number(flag('daily-completion-timeout-ms') ?? 3600000);
@@ -600,7 +602,7 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
     };
     const selector = value => value && ({ profile: value.profile, mode: value.mode, lane: value.lane, knees: value.knees });
     const failureSanitizer = featureProof ? installFeatureFailureSanitizer() : null;
-    if (beatSaverSearch || featureProof?.scenarios.some(s => ['knee-lock', 'preview-views'].includes(s))) {
+    if (todayDaily || beatSaverSearch || featureProof?.scenarios.some(s => ['knee-lock', 'preview-views'].includes(s))) {
       // Observe attempts too: a refused/pending paid request must not disappear
       // merely because the response observer has not yet received an answer.
       dailyNetwork.requests = [];
@@ -629,11 +631,11 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
         } catch { row.invalidPick = true; }
       }
       dailyNetwork.traffic.push(row);
-      if (response.status() >= 400 || u.pathname === '/v1/picks' || /^\/v1\/(jobs|requests)\//u.test(u.pathname) || (beatSaverSearch && u.pathname.endsWith('/package'))) {
+      if (response.status() >= 400 || u.pathname === '/v1/picks' || /^\/v1\/(jobs|requests)\//u.test(u.pathname) || ((beatSaverSearch || todayDaily) && u.pathname.endsWith('/package'))) {
         const pending = response.json().then(body => {
           if (featureProof && u.pathname === '/v1/picks' && response.status() >= 400) row.failure = failureSanitizer(body);
           if (['queued', 'leased', 'done', 'failed'].includes(body.state)) row.jobState = body.state;
-          if (beatSaverSearch) {
+          if (beatSaverSearch || todayDaily) {
             row.chartKey = body.chartKey ?? null; row.packageSha256 = body.packageSha256 ?? null;
             if (body.jobId) row.jobId = body.jobId;
             if (body.message || body.error) row.failure = preparationFailureDetails({ message: body.message ?? body.error?.message ?? body.error, code: body.code ?? body.error?.code }, 'server');
@@ -3225,7 +3227,37 @@ async function round5FirstVertical(J) {
     }
   };
   const runTodayDaily = async () => {
-    const evidence = { expectedDate: todayDaily, actor: workoutAccount.kind, requestedPlayMode: round5PlayMode, returningPrelude: returningEvidence, observations: [], profile: null };
+    const evidence = { expectedDate: todayDaily, actor: workoutAccount.kind, requestedPlayMode: round5PlayMode, returningPrelude: returningEvidence, observations: [], profile: null, media: [] };
+    let recording = null;
+    const startVideo = async label => {
+      if (!dailyVideo) return;
+      await page.evaluate(installFeatureProofMedia, { fps: 5, maxDurationMs: 210000, maxStills: 4, videoBitsPerSecond: 1000000 });
+      recording = { label, started: Date.now() };
+      await until(page, () => { try { window.__featureProofMedia.still('segment-start'); return true; } catch { return false; } }, null, 10000);
+    };
+    const stopVideo = async () => {
+      if (!recording) return;
+      const segment = recording; recording = null;
+      await ev(() => { try { window.__featureProofMedia.still('segment-end'); } catch {} });
+      const { base64, stills, ...metadata } = await ev(() => window.__featureProofMedia.stop());
+      const stem = `${prefix}-today-${todayDaily}-${segment.label}`;
+      const row = { label: segment.label, ...metadata, audioCaptured: false };
+      evidence.media.push(row);
+      if (base64) {
+        const rawPath = path.join(outDir, `${stem}.webm`);
+        writeFileSync(rawPath, Buffer.from(base64, 'base64'));
+        row.rawFile = rawPath;
+        try { row.delivery = await remuxProofVideo(rawPath); } catch (error) { row.remuxError = String(error); }
+      }
+      row.stills = [];
+      for (const [i, still] of (stills ?? []).entries()) {
+        const file = path.join(outDir, `${stem}-${i}.png`);
+        writeFileSync(file, Buffer.from(still.png.split(',')[1], 'base64'));
+        row.stills.push({ file, frame: still.frame, ms: still.ms });
+      }
+      writeFileSync(path.join(outDir, `${prefix}-today-${todayDaily}-media.json`), JSON.stringify(evidence.media, null, 2));
+      console.log(`DAILY actual XR clip ${JSON.stringify(row)}`);
+    };
     const readRun = () => ev(() => {
       const x = window.__integration, g = x.game, r = x.state.run, a = g.graph.audio;
       const daily = x.content.playlistOfTheDay;
@@ -3264,6 +3296,7 @@ async function round5FirstVertical(J) {
             : { type, playlist: d.playlist, end: d.end, songs: d.songs.map(s => ({ map: s.map, end: s.end })) });
         });
       });
+      await startVideo('first-load');
       const stopProfile = await startDailyLoadingProfile(J, `${prefix}-today-${todayDaily}`);
       let playing = false;
       try {
@@ -3282,7 +3315,10 @@ async function round5FirstVertical(J) {
         }, held);
         must(`${J.j} first native held Workout action activates real run`, activated && evidence.activation.nativeHoldConsumed
           && evidence.activation.runObserved, JSON.stringify(evidence.activation));
-        playing = await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing', null, 180000);
+        const resolved = await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing'
+          || window.__integration.state.run?.preparation?.status === 'error', null, 180000);
+        playing = resolved && await ev(() => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing'
+          && window.__integration.state.run?.preparation?.status !== 'error');
       } finally { evidence.profile = await stopProfile(); }
       const loaded = await readRun(); evidence.observations.push({ label: 'first-load-or-failure', ...loaded });
       must(`${J.j} actual today's ${workoutAccount.kind} daily reaches native ${round5PlayMode} playing`, playing, JSON.stringify(loaded));
@@ -3297,6 +3333,7 @@ async function round5FirstVertical(J) {
       await sameWorld('today daily genuine playing', true); await snapshot('today-daily-playing');
       // No endWorkout, Pause/Next, seek, clock acceleration or synthetic completion.
       // Polling only observes actual natural completion across the entire daily queue.
+      if (dailyVideo) { await sleep(20000); await stopVideo(); } // Short first-song clip, real time only.
       const settled = await page.waitForFunction(() => {
         const x = window.__integration, r = x.state.run, g = x.game;
         const row = { position: r?.position ?? null, map: r?.map.id ?? null, packageId: g.graph.content.getSnapshot().packageId ?? null,
@@ -3353,6 +3390,7 @@ async function round5FirstVertical(J) {
         && JSON.stringify(navigatedHome.xr.requests) === JSON.stringify(before.xr.requests), JSON.stringify(navigatedHome));
       noErrors(J, `today-${todayDaily}-${workoutAccount.kind}`);
     } finally {
+      await stopVideo().catch(error => { evidence.mediaError = String(error); });
       evidence.lastState = await readRun().catch(() => null);
       evidence.loadingStates = await ev(() => window.__todayDailyLoadingStates ?? []).catch(() => []);
       await Promise.allSettled([...J.dailyPending]);
