@@ -56,7 +56,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     adjustYear:d=>invoke(actions.action,d===-10?'year-down-10':d===10?'year-up-10':d<0?'year-down':'year-up'),
     editSave:()=>invoke(actions.action,'save'),chooseSuggestion:id=>invoke(actions.pick,id),setChecked:()=>invoke(actions.toggle)};
   function button(name,label,fn,allowed=enabled,side='right') {
-    const geo=onboardingGeometry(kit.menu),three=Boolean(view.confirming||view.returning&&((route==='setup-webcam'&&view.step==='framing')||(route==='setup-vr'&&view.xrActive))),
+    const geo=onboardingGeometry(kit.menu),three=Boolean(view.confirming||view.returning&&route==='setup-webcam'&&view.step==='framing'),
       w=geo.narrow?(three?Math.min(160,(geo.w-64)/3):200):220;
     const p=onboardingButton(kit,name,side==='left'?800-geo.w/2+24+w/2:side==='centre'?800:800+geo.w/2-24-w/2,geo.navY,w,64,label,
       ()=>{if(!removed&&chrome.includes(p)&&allowed())fn?.();},{primary:side==='right'});
@@ -71,10 +71,10 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     if(view.under13Notice){button('age-guest-continue','Continue as guest',()=>invoke(actions.cancel));return;}
     button(route==='birthday'?'age-cancel':'back',account?'Cancel':'Back',()=>invoke(account?actions.cancel:actions.back),account?enabled:()=>true,'left');
     // Public contracts leave all step chrome to Root; redo uses the existing native request, not another body.
-    if(view.returning&&((route==='setup-webcam'&&view.step==='framing')||(route==='setup-vr'&&view.xrActive)))
+    if(view.returning&&route==='setup-webcam'&&view.step==='framing')
       button('calibration-redo','Recalibrate',()=>invoke(actions.recalibrate),()=>enabled()&&typeof actions.recalibrate==='function','centre');
     if(route==='setup-webcam')button('camera-continue',view.step==='tracking'?'Next':'Continue',()=>invoke(actions.continue),()=>['tracking','framing'].includes(view.step)&&view.continueEnabled===true&&!busy());
-    else if(route==='setup-vr'&&view.xrActive)button('enter-vr','Continue',()=>invoke(actions.enterVr));
+    else if(route==='setup-vr'&&view.xrActive)button('enter-vr','Continue',()=>invoke(actions.enterVr),()=>view.continueEnabled===true&&!busy());
     else if(route==='birthday'){
       if(view.confirming){button('age-change','Change',()=>invoke(actions.action,'edit'),enabled,'centre');button('age-yes',view.saving?'Saving…':'Yes',()=>invoke(actions.action,'confirm'),()=>!busy()&&!view.invalidDate);}
       else if(!view.editing)button('age-save',view.saving?'Saving…':'Save',()=>invoke(actions.action,'save'),()=>!busy()&&!view.invalidDate);

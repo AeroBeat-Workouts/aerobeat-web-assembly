@@ -71,7 +71,7 @@ function harness(t, { cold = false, audioOnly = false } = {}) {
     current=value;
     for(const side of ['left','right']){
       if(!value.grips[side]){xrSources.delete(side);continue;}
-      if(!xrSources.has(side))xrSources.set(side,{handedness:side,grip:true,getLocalPosition:()=>current.grips[side]?.position,getLocalRotation:()=>current.grips[side]?.orientation});
+      if(!xrSources.has(side))xrSources.set(side,{handedness:side,grip:true,selecting:false,squeezing:false,getLocalPosition:()=>current.grips[side]?.position,getLocalRotation:()=>current.grips[side]?.orientation});
     }
     app.xr.input.inputSources=['left','right'].filter(side=>xrSources.has(side)).map(side=>xrSources.get(side));
   }
@@ -90,7 +90,11 @@ function harness(t, { cold = false, audioOnly = false } = {}) {
     const [id,callback]=callbacks.entries().next().value;
     callbacks.delete(id);callback(time);
   };
-  return {game,input,lease,doc,video,videoElement,host,tick,pump,xr,imports,clock:time=>{now=time;},
+  const buttons=(left=null,right=left)=>{for(const controller of app.xr.input.inputSources){
+    const held=controller.handedness==='left'?left:right;
+    controller.selecting=held==='trigger'||held==='both';controller.squeezing=held==='grip'||held==='both';
+  }};
+  return {game,input,lease,doc,video,videoElement,host,tick,pump,xr,buttons,imports,clock:time=>{now=time;},
     pausedTick(time,sample){now=time;if(sample!==undefined)latest=sample;return game.advancePausedBodyCalibration();},
     callbacks,updates,get started(){return started;},get stopped(){return stopped;}};
 }
@@ -167,8 +171,81 @@ for(const changed of ['media','aspect','hand','seated','lease','pose','mirror'])
   h.tick(50,frame(50));assert.equal(h.input.getCalibrationModel().calibrationId,null);
 });
 
-test('XR first-run commits actual same-frame native T-pose only after hold; fresh restore cannot recapture',async t=>{
+for(const [left,right] of [['trigger','trigger'],['grip','grip'],['trigger','grip'],['grip','trigger']])
+test(`XR real one-second T-pose requires both controllers: ${left}/${right}`,async t=>{
   const h=harness(t);await h.game.requestBodyCalibration({source:'xr',host:h.host});
+  h.tick(0);h.tick(2000);assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending','pose alone is not measurement');
+  h.buttons(left,right);h.tick(2100);h.tick(2600);
+  let snapshot=h.game.getBodyCalibrationSnapshot();assert.equal(snapshot.status,'pending');assert.equal(snapshot.progress,.5);
+  h.tick(3099);assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending');
+  h.tick(3100);snapshot=h.game.getBodyCalibrationSnapshot();
+  assert.equal(snapshot.status,'measured');assert.equal(snapshot.progress,1);assert.ok(isXrBodyMetrics(snapshot.measuredProfile));
+  const id=snapshot.calibrationId;h.tick(6500);assert.equal(h.game.getBodyCalibrationSnapshot().calibrationId,id,'continuous held buttons cannot recapture');
+  assert.equal(h.game.sessionStartRequested,undefined,'native measurement never starts or advances gameplay');
+});
+
+for(const [left,right] of [[null,null],['trigger',null],[null,'grip']])
+test(`XR only ${left??'no left'}/${right??'no right'} held cannot measure`,async t=>{
+  const h=harness(t);await h.game.requestBodyCalibration({source:'xr',host:h.host});h.buttons(left,right);
+  h.tick(0);h.tick(3000);const snapshot=h.game.getBodyCalibrationSnapshot();
+  assert.equal(snapshot.status,'pending');assert.equal(snapshot.progress,0);assert.equal(snapshot.measuredProfile,null);
+});
+
+test('XR releasing either controller before completion resets the actual timer and ring',async t=>{
+  const h=harness(t);await h.game.requestBodyCalibration({source:'xr',host:h.host});h.buttons('trigger','grip');
+  h.tick(0);h.tick(700);assert.equal(h.game.getBodyCalibrationSnapshot().progress,.7);
+  h.buttons('trigger',null);h.tick(800);assert.equal(h.game.getBodyCalibrationSnapshot().progress,0);
+  h.buttons('grip','trigger');h.tick(900);h.tick(1899);
+  assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending','old hold time cannot carry over');
+  h.tick(1900);assert.equal(h.game.getBodyCalibrationSnapshot().status,'measured');
+});
+
+test('XR held buttons without genuine T-pose cannot fill ring or capture',async t=>{
+  const h=harness(t);await h.game.requestBodyCalibration({source:'xr',host:h.host});h.buttons('grip');
+  h.xr({head:tpose.head,grips:{left:pose(-.2,.9,0),right:pose(.2,.9,0)}});h.tick(0);h.tick(4000);
+  assert.equal(h.game.getBodyCalibrationSnapshot().progress,0);assert.equal(h.game.captureBodyMetrics('xr'),null);
+  h.xr(structuredClone(tpose));h.tick(4100);h.tick(5099);assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending');
+  h.tick(5100);assert.equal(h.game.getBodyCalibrationSnapshot().status,'measured');
+});
+
+test('XR release/rehold replaces saved and then measured geometry only after each new genuine capture',async t=>{
+  const h=harness(t),saved=xrProfile();await h.game.requestBodyCalibration({source:'xr',host:h.host,profile:saved});h.tick(0);
+  assert.equal(h.game.getBodyCalibrationSnapshot().status,'restored');
+  const wider={head:tpose.head,grips:{left:pose(-1,1.45,0),right:pose(1,1.45,0)}};
+  h.xr(wider);h.buttons('grip');h.tick(100);h.tick(600);
+  assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending','previous completion is not Continue authority during a new hold');
+  assert.equal(h.game.bodyCalibration.profile,saved);assert.equal(h.game.hostedVrCalibration.bodyMetricsProfile,saved);
+  h.buttons();h.tick(700);assert.equal(h.game.getBodyCalibrationSnapshot().status,'restored');
+  assert.equal(h.game.captureBodyMetrics('xr'),null,'aborted rehold never manufactures a measured replacement');
+  h.buttons('trigger','grip');h.tick(800);h.tick(1800);
+  const first=h.game.captureBodyMetrics('xr');assert.equal(first.armSpanM,xrTposeCalibration(wider.grips,wider.head).armSpanM);assert.equal(h.game.bodyCalibration.profile,null);
+  assert.equal(h.game.hostedVrCalibration.bodyMetricsProfile,first);const firstId=h.game.getBodyCalibrationSnapshot().calibrationId;
+  const widest={head:tpose.head,grips:{left:pose(-1.2,1.45,0),right:pose(1.2,1.45,0)}};
+  h.buttons();h.tick(1900);h.xr(widest);
+  h.buttons('grip','trigger');h.tick(2000);h.tick(2999);
+  assert.equal(h.game.captureBodyMetrics('xr'),first,'partial replacement retains previous genuine candidate');
+  assert.equal(h.game.hostedVrCalibration.bodyMetricsProfile,first);
+  h.tick(3000);const second=h.game.getBodyCalibrationSnapshot();assert.equal(second.status,'measured');
+  assert.notEqual(second.calibrationId,firstId);assert.equal(second.measuredProfile.armSpanM,xrTposeCalibration(widest.grips,widest.head).armSpanM);
+});
+
+for(const loss of ['views','pose','source','session','hidden'])test(`XR ${loss} loss cannot finish an interrupted button/pose hold`,async t=>{
+  const h=harness(t);await h.game.requestBodyCalibration({source:'xr',host:h.host});h.buttons('trigger');h.tick(0);h.tick(600);
+  if(loss==='views')h.host.app.xr.views.list=[];
+  if(loss==='pose')h.host.camera.getLocalPosition=()=>null;
+  if(loss==='source')h.host.app.xr.input.inputSources=[];
+  if(loss==='session')h.host.app.xr.session={};
+  if(loss==='hidden')h.doc.hidden=true;
+  h.tick(1600);const snapshot=h.game.getBodyCalibrationSnapshot();
+  assert.notEqual(snapshot.status,'measured');assert.equal(snapshot.progress,0);assert.equal(snapshot.measuredProfile,null);
+  if(loss==='views'){
+    h.host.app.xr.views.list=[{}];h.tick(1700);h.tick(2699);assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending');
+    h.tick(2700);assert.equal(h.game.getBodyCalibrationSnapshot().status,'measured','recovered pose needs a fresh full second');
+  }
+});
+
+test('XR first-run commits actual same-frame native T-pose only after hold; fresh restore cannot recapture',async t=>{
+  const h=harness(t);await h.game.requestBodyCalibration({source:'xr',host:h.host});h.buttons('trigger');
   assert.equal(h.updates.size,1);assert.equal(h.started,0);
   const actualSource=h.host.app.xr.input.inputSources[0];
   h.xr(structuredClone(tpose));h.tick(0);h.xr(structuredClone(tpose));h.tick(999);assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending');
@@ -176,6 +253,7 @@ test('XR first-run commits actual same-frame native T-pose only after hold; fres
   assert.equal(h.host.app.xr.input.inputSources[0],actualSource,'actual per-frame poses retain device source identity');
   assert.equal(first.status,'measured');assert.deepEqual(first.measuredProfile,xrProfile());
   assert.ok(h.game.hostedVrCalibration.bodyMetricsProfile);
+  h.buttons();
   await h.game.requestBodyCalibration({source:'xr',host:h.host,profile:JSON.parse(JSON.stringify(first.measuredProfile))});
   assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending');
   assert.equal(h.game.hostedVrCalibration,null);
@@ -222,6 +300,7 @@ for (const restored of [false,true]) test(`scheduled webcam pump stays live on H
 
 for(const restored of [false,true])test(`XR public snapshot demotes current lost tracking after ${restored?'restore':'measurement'} without discarding genuine candidate`,async t=>{
   const h=harness(t);await h.game.requestBodyCalibration({source:'xr',host:h.host,...(restored?{profile:xrProfile()}:{})});
+  if(!restored)h.buttons('trigger');
   h.tick(0);h.tick(1000);
   const committed=h.game.getBodyCalibrationSnapshot(), candidate=committed.measuredProfile;
   assert.equal(committed.tracking,true);assert.equal(committed.fresh,true);
@@ -289,7 +368,7 @@ test('paused webcam requests a NEW native hold on existing resources, remains pa
 test('paused XR uses only current native host poses/hold and applies to SAME presentation/world without any camera call',async t=>{
   const h=await pausedHarness(t,{xr:true}),game=h.game,presentation=game.xrPresentation,host=game.hostedVr;
   for(const key of ['video','cv'])Object.defineProperty(game.graph,key,{get(){assert.fail(`XR touched ${key}`);},configurable:true});
-  await game.requestPausedBodyCalibration();assert.equal(presentation.playCalibrationId,null);
+  await game.requestPausedBodyCalibration();h.buttons('trigger');assert.equal(presentation.playCalibrationId,null);
   h.xr({head:tpose.head,grips:{left:pose(-.2,.9,0),right:pose(.2,.9,0)}});h.pausedTick(0);
   assert.equal(game.getBodyCalibrationSnapshot().status,'pending');
   h.xr(structuredClone(tpose));h.pausedTick(100);h.pausedTick(1099);
@@ -379,7 +458,7 @@ function installExplicitResumePorts(h,xr) {
 
 for(const xr of [false,true])test(`${xr?'XR':'webcam'} prior genuine CURRENT-run profile survives new paused recalibration Back then explicit Resume with fresh RELAXED poses`,async t=>{
   const h=await pausedHarness(t,{xr}),game=h.game,calls=installExplicitResumePorts(h,xr);
-  await game.requestPausedBodyCalibration();
+  await game.requestPausedBodyCalibration();if(xr)h.buttons('trigger');
   for(let n=0;n<=2000;n+=250)h.pausedTick(n,xr?undefined:frame(n,{tpose:true,full:true}));
   const committed=game.getBodyCalibrationSnapshot();assert.equal(committed.status,'measured');
   const prior=committed.measuredProfile;

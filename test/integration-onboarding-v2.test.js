@@ -66,12 +66,24 @@ test('VR requests original callback, keeps cancellation available while busy',t=
   const f=fixture('setup-vr');t.after(()=>f.cleanup());f.press('enter-vr');assert.deepEqual(f.calls,[['enterVr']]);
   f.screen.update({...f.view,xrActive:true,busy:true,status:'Native XR failure'});assert.match(text(f),/Native XR failure/);disabled(f,'enter-vr',true);f.press('enter-vr');f.press('back');assert.deepEqual(f.calls,[['enterVr'],['back']]);
 });
-test('returning VR calibration offers saved Continue without requiring a new T-pose',t=>{
-  const f=fixture('setup-vr',{xrActive:true,returning:true,status:'Restoring real XR profile'});t.after(()=>f.cleanup());
-  assert.equal(f.find('tpose-ring'),undefined);assert.match(text(f),/Restoring real XR profile/);f.press('enter-vr');assert.deepEqual(f.calls,[['enterVr']]);
+for(const returning of [false,true])test(`active ${returning?'returning':'initial'} VR omits redo and gates explicit Continue on current native readiness`,t=>{
+  const f=fixture('setup-vr',{xrActive:true,returning,continueEnabled:false,status:'Waiting for native calibration'});t.after(()=>f.cleanup());
+  assert.equal(f.find('calibration-redo'),undefined);assert.match(text(f),/Waiting for native calibration/);
+  const pending=f.find('enter-vr'),callback=pending.onSelect;
+  for(const continueEnabled of [undefined,false,1,'true']){
+    f.screen.update({...f.view,continueEnabled});disabled(f,'enter-vr',true);callback(pending,'click');assert.deepEqual(f.calls,[]);
+  }
+  f.screen.update({...f.view,continueEnabled:true});disabled(f,'enter-vr',false);assert.deepEqual(f.calls,[],'completion alone never advances');
+  f.press('enter-vr');assert.deepEqual(f.calls,[['enterVr']],'one explicit press acts immediately');
+  for(const state of [{continueEnabled:false},{continueEnabled:true,busy:true},{continueEnabled:true,saving:true}]){
+    f.screen.update({...f.view,...state});disabled(f,'enter-vr',true);callback(pending,'click');f.press('enter-vr');assert.equal(f.calls.length,1,'current and saved callbacks obey readiness/lifetime');
+  }
+  f.screen.update({...f.view,continueEnabled:true});disabled(f,'enter-vr',false);assert.equal(f.calls.length,1);
+  assert.equal(f.find('calibration-redo'),undefined);callback(pending,'click');assert.equal(f.calls.length,1,'replaced chrome callback remains inert');
+  f.press('enter-vr');assert.deepEqual(f.calls,[['enterVr'],['enterVr']]);
 });
-for(const route of ['setup-webcam','setup-vr'])test(`${route} restored entry offers explicit Continue and real Recalibrate chrome, no implicit callback`,t=>{
-  const f=fixture(route,{step:'framing',xrActive:true,returning:true,continueEnabled:true,status:'Saved calibration ready'});t.after(()=>f.cleanup());
+test('setup-webcam restored entry retains explicit Continue and real Recalibrate chrome, no implicit callback',t=>{
+  const f=fixture('setup-webcam',{step:'framing',returning:true,continueEnabled:true,status:'Saved calibration ready'});t.after(()=>f.cleanup());
   assert.deepEqual(f.calls,[]);assert.ok(f.find('calibration-redo'));f.press('calibration-redo');assert.deepEqual(f.calls,[['recalibrate']]);
   f.screen.update({...f.view,busy:true});disabled(f,'calibration-redo',true);f.press('calibration-redo');assert.equal(f.calls.length,1);
   f.screen.update({...f.view,returning:false});assert.equal(f.find('calibration-redo'),undefined);

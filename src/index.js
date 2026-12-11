@@ -1518,7 +1518,8 @@ export class AeroGame extends HTMLElement {
       state.trackingCurrent === true && state.host.app.xr.active && state.host.app.xr.session === state.xrSession);
     const status = ["measured", "restored"].includes(state.status) && !tracking ? "pending" : state.status;
     return Object.freeze({ source: state.source, status, fresh, tracking, calibrationId: tracking ? state.calibrationId : null,
-      measuredProfile: this.captureBodyMetrics(state.source) });
+      measuredProfile: this.captureBodyMetrics(state.source),
+      ...(state.source === "xr" ? { progress: state.running && !document.hidden ? state.captureProgress ?? 0 : 0 } : {}) });
   }
 
   /** Return only the genuine measured-commit candidate; current tracking is separate. */
@@ -1828,41 +1829,55 @@ export class AeroGame extends HTMLElement {
     state.trackingCurrent = false;
     const xr = state.host.app.xr;
     if (!xr.active || xr.session !== state.xrSession) { state.status = "pending"; this.hostedVrCalibration = null; void this.cancelBodyCalibration(); return; }
-    if (!xr.views?.list?.length) { state.tposeSinceMs = null; if (now - state.measuredAt >= XR_LOSS_PAUSE_MS) this.hostedVrCalibration = null; return; }
+    if (!xr.views?.list?.length) { state.tposeSinceMs = null; state.captureProgress = 0; if (now - state.measuredAt >= XR_LOSS_PAUSE_MS) this.hostedVrCalibration = null; return; }
     const sources = (xr.input?.inputSources ?? []).filter(input => input.grip && !input.hand && (state.activeHand ? input.handedness === state.activeHand : ["left", "right"].includes(input.handedness)));
     if (state.xrSources && (state.xrSources.length !== sources.length || state.xrSources.some((input, index) => input !== sources[index]))) {
       state.status = "pending"; this.hostedVrCalibration = null; void this.cancelBodyCalibration(); return;
     }
     if (sources.length) state.xrSources = sources;
-    const pose = (p, q) => p && q ? { position: { x: p.x, y: p.y, z: p.z }, orientation: { x: q.x, y: q.y, z: q.z, w: q.w } } : null;
+    const pose = (p, q) => p && q && [p.x, p.y, p.z, q.x, q.y, q.z, q.w].every(Number.isFinite) && Math.hypot(q.x, q.y, q.z, q.w) > 0 ?
+      { position: { x: p.x, y: p.y, z: p.z }, orientation: { x: q.x, y: q.y, z: q.z, w: q.w } } : null;
     const head = pose(state.host.camera.getLocalPosition(), state.host.camera.getLocalRotation());
     const grips = { left: null, right: null };
     for (const input of xr.input?.inputSources ?? []) {
       if (["left", "right"].includes(input.handedness) && input.grip && !input.hand) grips[input.handedness] = pose(input.getLocalPosition?.(), input.getLocalRotation?.());
     }
     const current = { head, grips, activeHand: state.activeHand };
+    const controllers = ["left", "right"].map(side => (xr.input?.inputSources ?? []).find(input =>
+      input.handedness === side && input.grip && !input.hand));
+    const held = controllers.every(input => input && (input.selecting === true || input.squeezing === true));
+    // These are native calibration conditions, NOT menu-selection polling. Either
+    // controller releasing resets the real pose timer and permits another capture.
+    if (!held) { state.tposeSinceMs = null; state.captureProgress = 0; state.captureConsumed = false; }
     const profile = state.profile ?? state.measuredProfile;
     const restored = profile && restoreXrBodyMetrics(profile, current);
-    const body = profile ? restored?.calibration : xrTposeCalibration(grips, head, { activeHand: state.activeHand, seated: state.seated });
+    const capturing = held && !state.captureConsumed;
+    const body = capturing ? (head && grips.left && grips.right ?
+      xrTposeCalibration(grips, head, { activeHand: state.activeHand, seated: state.seated }) : null) : restored?.calibration;
+    state.trackingCurrent = Boolean(restored || body);
+    if (restored) state.measuredAt = now;
+    if (capturing) state.status = "pending";
     if (!body) {
-      state.tposeSinceMs = null;
+      state.tposeSinceMs = null; state.captureProgress = 0;
       if (now - state.measuredAt >= XR_LOSS_PAUSE_MS) { state.status = "pending"; state.calibrationId = null; this.hostedVrCalibration = null; }
       return;
     }
-    state.trackingCurrent = true;
-    if (state.status !== "pending") { state.measuredAt = now; return; }
-    if (profile === null) {
-      if (state.tposeSinceMs === null) { state.tposeSinceMs = now; return; }
-      if (now - state.tposeSinceMs < XR_TPOSE_HOLD_MS) return;
+    if (!capturing && state.status !== "pending") { state.measuredAt = now; return; }
+    if (capturing) {
+      if (state.tposeSinceMs === null) { state.tposeSinceMs = now; state.captureProgress = 0; return; }
+      state.captureProgress = Math.max(0, Math.min(1, (now - state.tposeSinceMs) / XR_TPOSE_HOLD_MS));
+      if (state.captureProgress < 1) return;
     }
-    const seq = (this.bodyCalibrationSequence ?? 0) + 1; this.bodyCalibrationSequence = seq;
+    const seq = (this.bodyCalibrationSequence ?? 0) + 1;
     const calibrationId = `${this.instanceId}:body-calibration:${seq}`;
-    const measuredProfile = profile === null ? captureXrBodyMetrics({ committed: true, calibrationId, calibration: body, ...current, seated: state.seated }) : state.measuredProfile;
-    if (profile === null && measuredProfile === null) return;
+    const measuredProfile = capturing ? captureXrBodyMetrics({ committed: true, calibrationId, calibration: body, ...current, seated: state.seated }) : state.measuredProfile;
+    if (capturing && measuredProfile === null) { state.tposeSinceMs = null; state.captureProgress = 0; return; }
+    this.bodyCalibrationSequence = seq;
     state.calibrationId = calibrationId; state.measuredProfile = measuredProfile; state.measuredAt = now;
-    state.status = profile === null ? "measured" : "restored";
-    // Only same-session geometry is retained. Play reanchors from CURRENT poses and
-    // creates its own fresh ID/evidence before the existing native safety gates.
+    state.status = capturing ? "measured" : "restored";
+    if (capturing) { state.profile = null; state.captureConsumed = true; state.tposeSinceMs = null; }
+    // Partial holds never replace saved geometry. Only the genuine commit above
+    // installs a new measured profile; Play still reanchors against CURRENT poses.
     this.hostedVrCalibration = { session: state.xrSession, body, mode: "flow", seq,
       bodyMetricsProfile: state.profile ?? measuredProfile, activeHand: state.activeHand, seated: state.seated };
   }
