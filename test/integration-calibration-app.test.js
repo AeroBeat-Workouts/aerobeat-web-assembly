@@ -8,6 +8,12 @@ import vm from 'node:vm';
 import { isBodyMetricsProfile } from '@aerobeat/web-input';
 import { isXrBodyMetrics } from '../src/xr-body-metrics.js';
 import { createCalibrationProfile } from '../src/integration/calibration-profile.js';
+import * as pc from 'playcanvas';
+import { createXr } from '../src/menu/xr.js';
+import { createThemeRegistry, createThemeSwitcher } from '../src/menu/themes.js';
+import aqua from '@aerobeat/theme-frutiger-aqua';
+import aero from '@aerobeat/theme-frutiger-aero';
+import { DEFAULT_THEME_ID, readAthleteThemeId, resolveTheme } from '../src/integration/theme-picker.js';
 
 const source = await readFile(new URL('../src/integration/app.js', import.meta.url), 'utf8');
 function hook(name) {
@@ -387,6 +393,81 @@ test('actual Home route disables capture even when calibration is already comple
   h.ui.savedCommit = webcam; h.ui.complete = true; const actions = resultsHome(h); h.capture.length = 0;
   actions.home(); assert.equal(h.vertical.route, 'home'); assert.equal(h.capture.at(-1), false);
 });
+// Existing app/theme/XR fixture ports, not browser or native-device acceptance.
+// Execute live app behavior only: no replacement product functions or candidate patch.
+for (const disposeOwner of [false, true]) test(`delayed signed-in home theme ${disposeOwner ? 'never rethemes a disposed entry owner' : 'preserves pending entry and rethemes the same host'}`, async () => {
+  const h = host(), log = [], hosts = []; let finishAccount;
+  const account = new Promise(resolve => { finishAccount = resolve; });
+  const registry = createThemeRegistry({ defaultId: DEFAULT_THEME_ID, storage: null });
+  registry.register(aqua); registry.register(aero);
+  h.rows.set('aerobeat.athleteThemeId', aero.id);
+  Object.assign(h.auth, { signedIn: true, tier: 'paid', athlete: { athleteId: 'adult', ageRequired: false, friends: { ageBand: 'adult' } } });
+  Object.assign(h.context, { registry, DEFAULT_THEME_ID, resolveTheme, readAthleteThemeId,
+    themeCatalog: JSON.parse(await readFile(new URL('../src/integration/theme-catalog.json', import.meta.url), 'utf8')),
+    pickerStorage: () => ({ getItem: key => h.rows.get(key) ?? null }),
+    applyCaptureAccount: () => account });
+  h.run(hook('applyHomeTheme'));
+  const rethemeSource = /retheme: (async \(m, theme\) => \{[\s\S]*?\n  \}),\n  start:/.exec(source);
+  assert.ok(rethemeSource, 'actual current app retheme callback');
+  function nativeHost() {
+    const id = hosts.length + 1, requests = [], session = new EventTarget();
+    const input = Object.assign(new pc.EventHandler(), { inputSources: [] });
+    const native = Object.assign(new pc.EventHandler(), { supported: true, input, session, active: false,
+      type: pc.XRTYPE_VR, views: { list: [] }, xrBridge: { presentationLayer: { framebufferWidth: 2048, framebufferHeight: 1024 } }, isAvailable: () => true,
+      end(callback) { this.active = false; this.fire('end'); callback?.(); } });
+    const device = new pc.NullGraphicsDevice({ width: 640, height: 480 });
+    const app = Object.assign(new pc.EventHandler(), { xr: native, graphicsDevice: device,
+      render() { this.fire('postrender'); }, drawLine() {} });
+    const camera = { camera: { startXr(type, space, options) { log.push(`request:${id}`); requests.push({ type, space, ...options }); } } };
+    const xr = createXr({ pc, app, cam: camera, rig: {}, hands: { setRay() {} }, rayToDesign: () => null, onStart() {}, onEnd() {} });
+    const m = { app, xr, native, session, requests, context: { camera }, rig: {}, destroyed: false,
+      async setPlace() {}, async switchTheme() { log.push(`retheme:${id}`); },
+      destroy() { if (this.destroyed) return; this.destroyed = true; log.push(`destroy:${id}`); xr.destroy(); } };
+    hosts.push(m); return m;
+  }
+  let reachRetheme;
+  const rethemeStarted = new Promise(resolve => { reachRetheme = resolve; });
+  const actualRetheme = h.run(`(${rethemeSource[1]})`);
+  const switcher = createThemeSwitcher({ registry, container: { appendChild() {} },
+    makeCanvas: () => ({ remove() {} }), retheme: (...args) => { reachRetheme(); return actualRetheme(...args); },
+    start: async () => { const m = nativeHost(); h.context.menu = m; return m; } });
+  h.context.switcher = switcher;
+  await switcher.show();
+  const original = h.context.menu;
+  const applying = h.run('applyAthlete()');
+  h.run('chooseCalibrationInput("vr")');
+  assert.deepEqual(log, ['request:1'], 'actual native start invoked on the choice stack');
+  assert.equal(original.xr.active, false); assert.equal(h.ui.vrEntry.pending, true);
+  assert.equal(h.setupRequests().length, 0, 'calibration waits native entry');
+  finishAccount(); await Promise.race([rethemeStarted, applying]);
+  assert.equal(registry.current().id, aero.id, 'real theme switch has reached retheme');
+  assert.deepEqual(log, ['request:1'], 'existing entry is awaited, no second native request or host destruction');
+  original.native.active = true; original.native.views.list.push({});
+  original.requests[0].callback(null); original.native.fire('start');
+  original.native.fire('update', { session: original.session }); original.app.fire('postrender');
+  await flush();
+  assert.deepEqual(log, ['request:1'], 'one rendered update cannot settle entry or retheme');
+  assert.equal(h.setupRequests().length, 0);
+  original.native.fire('update', { session: original.session }); original.app.fire('postrender');
+  if (disposeOwner) {
+    // A real host owner can retire after native settlement but before its promise continuations.
+    ++h.ui.generation; h.context.menu = nativeHost(); original.destroy();
+  }
+  await applying; await flush();
+  assert.equal(original.requests.length, 1); assert.deepEqual(h.notices, []);
+  if (disposeOwner) {
+    assert.deepEqual(log, ['request:1', 'destroy:1'], 'no late in-place work on the retired host');
+    assert.notEqual(h.context.menu, original); assert.equal(original.destroyed, true);
+    assert.equal(h.setupRequests().length, 0, 'retired generation cannot acquire calibration');
+    assert.equal(h.ui.enteredInput, null);
+  } else {
+    assert.deepEqual(log, ['request:1', 'retheme:1']);
+    assert.equal(h.context.menu, original); assert.equal(original.destroyed, false);
+    assert.equal(h.setupRequests().length, 1); assert.equal(h.ui.enteredInput, 'vr');
+  }
+  await switcher.destroy();
+});
+
 // Retain Root's frame publication regression at the Canvas2D command boundary.
 // This observes source transforms/cache identity, not actual camera pixels.
 test('actual frame publication mirrors once and preserves native version/dimensions/cache', () => {

@@ -202,7 +202,7 @@ const calibrationUi = { complete: false, busy: false, recalibrating: false, erro
   explicitSignIn: false, savedCommit: null, native: null, enteredInput: null,
   requestKey: null, returning: false, framingOk: false, inGame: false, lastPoll: 0,
   tracking: false, trackingPassed: false,
-  vrEntry: /** @type {{host: NonNullable<typeof menu>, pending: boolean, session: XRSession | null} | null} */ (null) };
+  vrEntry: /** @type {{host: NonNullable<typeof menu>, pending: boolean, session: XRSession | null, promise: Promise<void> | null} | null} */ (null) };
 /* global __AEROBEAT_INTEGRATION_SOURCES__, __AEROBEAT_PACKAGE_VERSION__ */
 const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : __AEROBEAT_INTEGRATION_SOURCES__;
 /** @type {import("./build-identity.js").BuildIdentity} */
@@ -215,7 +215,9 @@ let starting = false;
 const switcher = createThemeSwitcher({
   registry, container: layer,
   retheme: async (m, theme) => {
-    if (!m.xr?.active) return false;
+    const entry = calibrationUi.vrEntry;
+    if (entry?.host === m && entry.pending) await entry.promise;
+    if (menu !== m || m.destroyed || !m.xr?.active) return false;
     await m.switchTheme(theme, () => {
       game.setThemeKit(themeKits[theme.id]);
       syncKitTheme();
@@ -935,9 +937,10 @@ function enterCalibrationVr() {
   }
   const owner = calibrationUi.generation, host = menu;
   const entry = calibrationUi.vrEntry?.host === host && calibrationUi.vrEntry.pending
-    ? calibrationUi.vrEntry : { host, pending: true, session: null };
+    ? calibrationUi.vrEntry : { host, pending: true, session: null, promise: null };
   calibrationUi.vrEntry = entry;
-  void host.xr.enter("vr").then(() => {
+  entry.promise = host.xr.enter("vr");
+  void entry.promise.then(() => {
     entry.pending = false; entry.session = host.app.xr.session;
     if (owner === calibrationUi.generation && vertical.route === "setup-vr") {
       calibrationUi.enteredInput = "vr";
