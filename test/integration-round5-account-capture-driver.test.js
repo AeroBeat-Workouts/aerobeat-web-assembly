@@ -316,6 +316,42 @@ function nativeDriver({ tracking = false, vr = false, key = vr ? 'between-pause'
   return { ...harness, context, run: (disabled = false) => context.runSelect(key, disabled) };
 }
 
+test('tracked-camera native click attribution requires trusted current exact eligible dispatch and actual emitted consumption', async () => {
+  for (const guard of [null, 'untrusted', 'wrong-canvas', 'wrong-id', 'retired', 'disabled', 'blocked', 'hidden',
+    'stale-click', 'replaced-attempt', 'changed-start', 'expired-dispatch', 'capture-only', 'missing-consumption', 'disposed']) {
+    const h = nativeDriver({ tracking: true, key: 'camera-continue', onClick(h) {
+      const { window, part, emit } = h, o = window.__round5RayObservation;
+      Object.assign(part, { hidden: false, disabled: false, removing: false });
+      window.__integration.round5.route = 'setup-webcam';
+      emit();
+      if (guard === 'retired') { part.removing = true; part.want = 0; }
+      if (['disabled', 'hidden'].includes(guard)) part[guard] = true;
+      if (guard === 'blocked') part.target.blocked = true;
+      if (guard === 'stale-click') o.attempt.startedAt = Infinity;
+      const canvas = window.__integration.menu.app.graphicsDevice.canvas;
+      const event = { isTrusted: guard !== 'untrusted', currentTarget: window,
+        composedPath: () => guard === 'wrong-canvas' ? [] : [canvas] };
+      o.record('click', null, event);
+      if (guard === 'replaced-attempt') o.attempt = { ...o.attempt };
+      if (guard === 'changed-start') o.attempt.startedAt++;
+      event.currentTarget = guard === 'expired-dispatch' ? null : guard === 'capture-only' ? window : canvas;
+      if (guard === 'disposed') o.dispose();
+      // These are supplied native states, not fabricated acceptance or callback execution.
+      part.removing = true; part.want = 0; window.__integration.round5.route = 'home';
+      if (guard !== 'missing-consumption') emit({ consumed: guard === 'wrong-id' ? 'other#1' : part.id });
+    } });
+    await h.run();
+    const o = h.window.__round5RayObservation;
+    assert.equal(o.attempt.consumed, guard === null, guard ?? 'actual emitted consumption');
+    assert.equal(o.events.some(e => e.input === 'click'), guard === null, guard ?? 'exact click emission');
+    if (guard === null) {
+      assert.equal(o.attempt.input, 'mouse');
+      assert.equal(o.attempt.nativeConsumption.currentHold.consumedTargetId, h.part.id);
+      assert.equal(o.attempt.timeline.some(e => e.kind === 'consume' && e.route === 'home'), true);
+    }
+  }
+});
+
 test('width-only flat theme swap retains actual full consume across kit teardown and requires the new world without XR requests', async () => {
   for (const failure of [null, 'wrong-world', 'short-hold', 'requests-changed', 'wrong-id', 'stale-attempt', 'no-consume']) {
     let now = 100, world = 'frutiger-aqua';

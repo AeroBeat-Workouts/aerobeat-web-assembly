@@ -320,6 +320,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     state.consumed = hit;
     cancelArming();
     hit.onSelect('click');
+    emit();
   };
   canvas.addEventListener('pointermove', onMove, { passive: true });
   canvas.addEventListener('pointerleave', onLeave);

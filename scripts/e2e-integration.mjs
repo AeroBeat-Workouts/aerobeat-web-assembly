@@ -3666,7 +3666,7 @@ async function round5FirstVertical(J) {
           targetTags: e.composedPath().filter((n) => n.tagName).slice(0, 5).map((n) => n.tagName),
           nativeCanvas: e.composedPath().includes(canvas), rects: window.__round5DiagnosticRects ?? [], before: pack() };
         window.__round5ClickEvents.push(event);
-        if (event.nativeCanvas) window.__round5RayObservation?.record('click');
+        if (event.nativeCanvas) window.__round5RayObservation?.record('click', null, e);
         queueMicrotask(() => { event.afterCaptureMicrotask = pack(); });
         requestAnimationFrame(() => { event.nextFrame = pack(); });
       }, true);
@@ -3690,12 +3690,12 @@ async function round5FirstVertical(J) {
     installNativeObservation = async () => {
     await ev(() => {
       const events = [], x = window.__integration;
-      let last = '', lastAt = -Infinity, frames = 0, lastConsumed = null, arm = null, rayReady = null, rayPress = null, offGameplay = null;
+      let last = '', lastAt = -Infinity, frames = 0, lastConsumed = null, arm = null, rayReady = null, rayPress = null, clickPress = null, offGameplay = null;
       // Constant-space attempt latch continues after the diagnostic history reaches its cap.
       const observation = { events, attempt: null, dispose: null,
         // Only discrete input/consumption events and explicit driver read checks.
         // Keep one bounded attempt after the frame-history cap, never full snapshots.
-        record(kind, current = null) {
+        record(kind, current = null, event = null) {
           const attempt = observation.attempt;
           if (!attempt) return;
           const g = x.game?.graph?.gameplay?.getSnapshot();
@@ -3717,6 +3717,23 @@ async function round5FirstVertical(J) {
               workoutModifiersLocked: x.game?.getWorkoutModifiersSnapshot?.()?.locked ?? null },
             calibration: calibration ? { source: calibration.source, status: calibration.status, fresh: calibration.fresh, tracking: calibration.tracking } : null,
             unavailable: ['view.loading', 'vertical.busy', 'calibrationUi.busy', 'calibrationUi.complete'] };
+          if (kind === 'click') {
+            // Capture only the real trusted DOM dispatch. The native callback's
+            // synchronous onState emission, not this capture, proves selection.
+            clickPress = null;
+            const canvas = x.menu.app.graphicsDevice.canvas;
+            const trusted = event?.isTrusted === true, nativeCanvas = Boolean(event?.composedPath().includes(canvas));
+            const part = p ? { id: p.id, live: p.target?.live, blocked: p.target?.blocked,
+              show: p.show, want: p.want, hidden: p.hidden, disabled: p.disabled, removing: p.removing } : null;
+            events.push({ kind, ms: Math.round(entry.ms), frame: frames, route: entry.route, trusted, nativeCanvas,
+              consumed: state?.consumed ?? null, part });
+            if (events.length > 500) events.shift();
+            if (trusted && nativeCanvas && entry.ms >= attempt.startedAt && !state?.consumed
+              && p?.alive && native && !native.disabled && part.live === true && part.blocked === false
+              && part.disabled === false && part.hidden === false && !part.removing && part.show >= 0.99 && part.want === 1) {
+              clickPress = { attempt, id: attempt.id, startedAt: attempt.startedAt, at: entry.ms, event };
+            }
+          }
           if (kind === 'last-read') attempt.lastRead = entry;
           else if (kind === 'native-consumption-state') attempt.nativeConsumption = entry;
           else if (kind === 'native-ray-release') attempt.nativeRelease = entry;
@@ -3757,13 +3774,17 @@ async function round5FirstVertical(J) {
           rayPress = rayReady && attempt && rayReady.attempt === attempt && rayReady.startedAt === attempt.startedAt
             && rayReady.id === attempt.id && rayReady.at >= attempt.startedAt ? rayReady : null;
         }
-        // Ray input takes native priority over retained camera wrists; tracked wrists
-        // alone are never a mouse gesture. Dwell still requires its original arm.
-        const input = s.ray ? (s.ray.pressed ? 'ray' : null) : s.tracked ? null : 'mouse';
+        // Ray keeps priority. Tracked wrists alone are not a mouse gesture;
+        // a trusted click is a separate, synchronous native selection path.
+        if (clickPress?.event.currentTarget === null) clickPress = null;
+        const immediateClick = !s.ray && consumed !== lastConsumed && clickPress && attempt && clickPress.attempt === attempt
+          && clickPress.event.currentTarget === x.menu.app.graphicsDevice.canvas
+          && clickPress.id === consumed && clickPress.startedAt === attempt.startedAt && clickPress.at >= attempt.startedAt;
+        const input = s.ray ? (s.ray.pressed ? 'ray' : null) : immediateClick ? 'mouse' : s.tracked ? null : 'mouse';
         const immediateRay = input === 'ray' && rayPress && attempt && rayPress.attempt === attempt && rayPress.id === consumed
           && rayPress.startedAt === attempt?.startedAt;
         if (consumed && consumed !== lastConsumed && attempt?.id === consumed && input
-          && (immediateRay || (arm?.id === consumed && arm.startedAt >= attempt.startedAt && arm.eligible && arm.input === input))) {
+          && (immediateRay || immediateClick || (arm?.id === consumed && arm.startedAt >= attempt.startedAt && arm.eligible && arm.input === input))) {
           offGameplay?.(); offGameplay = null;
           attempt.consumed = true; attempt.input = input;
           const entry = observation.record('consume', s);
@@ -3792,7 +3813,7 @@ async function round5FirstVertical(J) {
           }
         }
         // A held press cannot transfer to a later target or another consumption.
-        if (consumed) rayPress = null;
+        if (consumed) { rayPress = null; clickPress = null; }
         const hoverTarget = s.hover.find(t => t?.name === attempt?.id);
         const hoverPart = [...x.round5.kit.items].find(part => part.id === hoverTarget?.name);
         rayReady = attempt && s.ray?.pressed === false && !consumed && hoverTarget && !hoverTarget.disabled
@@ -3803,6 +3824,7 @@ async function round5FirstVertical(J) {
         arm = s.arming ? { id: s.arming.target.name, startedAt: s.arming.startedAt, input,
           eligible: Boolean(p?.target?.live && !p.target.blocked && !p.disabled && !p.hidden && !p.removing && p.show >= 0.99 && p.want === 1) } : null;
         const state = { ray: s.ray ? { ...s.ray } : null, hover: s.hover.map((t) => t?.name ?? null),
+          input: immediateClick ? 'click' : null,
           consumed: s.consumed?.name ?? null, arming: s.arming ? { id: s.arming.target.name, startedAt: s.arming.startedAt } : null,
           route: x.round5.route, moving: Boolean(x.menu.moving), visibility: document.visibilityState,
           xrVisibility: x.menu.app.xr?.session?.visibilityState ?? null,
@@ -3817,7 +3839,7 @@ async function round5FirstVertical(J) {
           if (events.length > 500) events.shift();
         }
       });
-      observation.dispose = () => { off(); offGameplay?.(); offGameplay = null; };
+      observation.dispose = () => { off(); offGameplay?.(); offGameplay = null; clickPress = null; };
       window.__round5RayObservation = observation;
     });
     // Temporary read-only dispatch diagnosis: never replace callbacks or camera state.

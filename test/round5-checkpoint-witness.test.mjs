@@ -56,6 +56,44 @@ test('Continue requires current Home and a captured setup generation', () => {
   assert.equal(witnessedCameraContinue({ ...checkpoint, route: 'home' }, 'home', cameraEvents()), false);
 });
 
+function cameraClickEvents() {
+  const events = cameraEvents();
+  events[0] = { ...events[0], kind: 'click', trusted: true, nativeCanvas: true, arming: null };
+  events[1].input = 'click';
+  return events;
+}
+test('Continue accepts trusted exact eligible click plus actual native emitted consumption and Home', () => {
+  assert.equal(witnessedCameraContinue(checkpoint, 'home', cameraClickEvents()), true);
+  const events = cameraClickEvents();
+  events[1].route = 'setup-webcam';
+  assert.equal(witnessedCameraContinue(checkpoint, 'home', events), false, 'not merely caller Home');
+  events.push({ ms: 16650, frame: 208, route: 'home' });
+  assert.equal(witnessedCameraContinue(checkpoint, 'home', events), false, 'unrelated later Home is not callback receipt');
+});
+for (const [label, mutate] of Object.entries({
+  untrusted: e => { e[0].trusted = false; },
+  'not native canvas': e => { e[0].nativeCanvas = false; },
+  'wrong clicked ID': e => { e[0].part.id = 'camera-continue#old'; },
+  'wrong consumed ID': e => { e[1].consumed = 'camera-continue#old'; },
+  'wrong emitted part ID': e => { e[1].part.id = 'camera-continue#old'; },
+  'stale click': e => { e[0].ms = checkpoint.startedAt - 1; },
+  'retired before click': e => { e[0].part.removing = true; e[0].part.want = 0; },
+  disabled: e => { e[0].part.disabled = true; },
+  hidden: e => { e[0].part.hidden = true; },
+  blocked: e => { e[0].part.blocked = true; },
+  'not live': e => { e[0].part.live = false; },
+  'unrevealed click': e => { e[0].part.show = 0.5; },
+  'already consumed': e => { e[0].consumed = checkpoint.id; },
+  'no actual emission': e => { e[1].consumed = null; },
+  'no dispatch attribution': e => { e[1].input = null; },
+  'no actual callback Home': e => { e[1].route = 'setup-webcam'; },
+  'same pre-click sample': e => { e[1].frame = e[0].frame; },
+  'consumption before click': e => e.reverse(),
+})) test(`Continue click rejects ${label}`, () => {
+  const events = cameraClickEvents(); mutate(events);
+  assert.equal(witnessedCameraContinue(checkpoint, 'home', events), false);
+});
+
 const resume = { key: 'between-pause', id: 'between-pause#0:184', attemptStartedAt: 358522.1 };
 function resumeAttempt() {
   // Existing constant-space attempt timeline; native consumption precedes the
@@ -137,6 +175,7 @@ async function runPopupBoundary(firstCategory = 'copyright', flags = {}) {
     mouse: { move: async () => { order.push('input:move'); calls++; emit(firstCategory); emit('copyright'); }, click: async () => { order.push('input:click'); } } };
   const context = { URL, performance: { now: () => 48000 }, Date, category: 'copyright', issueContext: popupContext,
     page, popupChecks: checks, round5Input: 'mouse', inputs: [], inputAttempts: [],
+    nativeBriefMenu: false, dailyProfile: false, betweenWaitCount: 0,
     window: { __round5RayObservation: observation, __integration: { menu: { xr: { active: false }, hands: { tracking: true } } } },
     J: { j: 'round5-first-vertical', context: { waitForEvent: () => { order.push('listener'); return new Promise((resolve) => { listener = resolve; }); } } },
     target: async () => { order.push('ready/projection'); emit('broken'); return { id: 'issue-copyright#0:109', attemptStartedAt: 47183.6, inNativeHit: true, x: 800, y: 540, width: 1600, height: 1000 }; },
@@ -205,27 +244,23 @@ test('Issue actual diagnostic retains only approved canonical URLs, including a 
     assert.equal(result.href, href);
   }
 });
-const checkpointStart = driver.indexOf('const cameraCheckpoint =');
-const checkpointEnd = driver.indexOf("await select('allow-camera');", checkpointStart) + "await select('allow-camera');".length;
+// The current native host has Next, then a NEW final Continue generation;
+// it no longer has the old allow-camera branch this fixture once extracted.
+const checkpointStart = driver.indexOf('const nextId = await ev(() => {');
+const checkpointEnd = driver.indexOf("await select('camera-continue');", checkpointStart) + "await select('camera-continue');".length;
 assert.ok(checkpointStart >= 0 && checkpointEnd > checkpointStart);
-for (const [journey, captures] of [['round5-first-vertical', true], ['round5-account-capture', true],
-  ['round5-camera', false], ['round5-startup', false], ['round5-settings-version', false]]) {
-  test(`actual pre-Allow checkpoint branch: ${journey} capture=${captures}`, async () => {
-    const order = [], id = 'camera-continue#4:28';
-    const context = { J: { j: journey }, accountOnly: journey === 'round5-account-capture',
-      window: { __integration: { round5: { route: 'setup-webcam', kit: { items: [
-        { key: 'camera-continue', id: 'old#4:8', alive: true, removing: true },
-        { key: 'camera-continue', id, alive: true, removing: false, hidden: true },
-      ] } } } }, performance: { now: () => 1234.5 },
-      ev: (fn) => { order.push('capture'); return fn(); },
-      must: (_label, condition) => assert.ok(condition),
-      select: async (key) => { order.push(key); } };
-    const result = await vm.runInNewContext(`(async () => { ${driver.slice(checkpointStart, checkpointEnd)}; return cameraCheckpoint; })()`, context);
-    assert.deepEqual(order, captures ? ['capture', 'allow-camera'] : ['allow-camera']);
-    if (captures) assert.deepEqual({ ...result }, { route: 'setup-webcam', id, startedAt: 1234.5 });
-    else assert.equal(result, null);
-  });
-}
+test('actual driver marks current Next before selecting it; final Continue is not pre-attributed', async () => {
+  const order = [], id = 'camera-continue#4:28', observation = {};
+  const context = { J: { j: 'round5-first-vertical' }, must: (_label, condition) => assert.equal(condition, true),
+    window: { __round5RayObservation: observation, __integration: { round5: { kit: { items: [
+    { key: 'camera-continue', id: 'old#4:8', alive: true, removing: true },
+    { key: 'camera-continue', id, alive: true, removing: false },
+  ] } } } }, ev: fn => { order.push('capture'); return fn(); }, select: async key => { order.push(key); } };
+  const result = await vm.runInNewContext(`(async () => { ${driver.slice(checkpointStart, checkpointEnd)}; return nextId; })()`, context);
+  assert.equal(result, id);
+  assert.deepEqual(order, ['capture', 'camera-continue']);
+  assert.deepEqual({ ...observation.cameraSetup }, { nextId: id, checkpoint: null, measured: null });
+});
 
 // Opt-in replay of the ENTIRE saved actual trace, never a runtime checkpoint or
 // installed PASS. Normal CI has no private .tmp artifact; the explicit diagnostic
@@ -357,13 +392,13 @@ test('native Resume records changed primitives only, keeps8 entries, and existin
   assert.equal(f.observation.attempt.timeline.length, 1, 'timestamps/unrelated fields alone cannot fill timeline');
   for (let i = 0; i < 1000; i++) f.emit({ session: { state: 'countdown', timestampMs: i }, countdown: { state: 'two', value: i % 2 + 1 } });
   assert.equal(f.observation.attempt.timeline.length, 8);
-  assert.equal(f.reads, 1);
+  assert.equal(f.reads, 2, 'existing native-state and accepted-consume records each read once');
   const saved = JSON.stringify(f.observation.attempt.timeline);
   f.observation.dispose();
   assert.equal(f.listeners.size, 0);
   f.emit(nativeThree()); f.arm(); f.consume();
   assert.equal(JSON.stringify(f.observation.attempt.timeline), saved);
-  assert.equal(f.reads, 1, 'disposed hands listener cannot rebind');
+  assert.equal(f.reads, 2, 'disposed hands listener cannot rebind');
 });
 
 function disabledOptionsEvidence() {

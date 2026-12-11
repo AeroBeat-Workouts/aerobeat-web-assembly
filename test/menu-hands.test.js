@@ -17,7 +17,7 @@ class BoundingBox {
 const pc = { Vec3, BoundingBox };
 import { createHands, HOLD_MS, ONE_HAND_HOLD_MS, WEBCAM_CONTROL_MODES, SWIPE_POINT_MS } from '../src/menu/hands.js';
 
-function fixture(t) {
+function fixture(t, onSelect) {
   let now = 0, selections = 0;
   const inputs = [], arms = [];
   // A true second setRay argument models the existing native selectstart event;
@@ -28,7 +28,7 @@ function fixture(t) {
   const app = new EventEmitter(); app.graphicsDevice = { canvas };
   const hands = createHands(pc, app, null, { project: (p, out) => out.copy(p) });
   const bounds = { min: new Vec3(30, 60, 0.9), max: new Vec3(170, 140, 1.1) };
-  hands.register('between-pause', { findComponents: () => [{ enabled: true, entity: { enabled: true }, meshInstances: [{ aabb: bounds }] }] }, { onArm: (progress) => arms.push(progress), onSelect: (input) => { selections++; inputs.push(input); } });
+  hands.register('between-pause', { findComponents: () => [{ enabled: true, entity: { enabled: true }, meshInstances: [{ aabb: bounds }] }] }, { onArm: (progress) => arms.push(progress), onSelect: onSelect ?? ((input) => { selections++; inputs.push(input); }) });
   const event = (type, x = 100, y = 100, pointerType = 'mouse') => {
     const e = new Event(type); Object.assign(e, { clientX: x + 10, clientY: y + 20, pointerType }); canvas.dispatchEvent(e);
   };
@@ -53,6 +53,64 @@ test('selection origin distinguishes passive pointer/camera dwell from mouse/tou
   assert.deepEqual(f.inputs, ['dwell', 'click', 'click', 'dwell']);
   f.hands.setRay({ x: 100, y: 100, pressed: true }, true); f.frame(6 * HOLD_MS); f.frame(7 * HOLD_MS);
   assert.deepEqual(f.inputs, ['dwell', 'click', 'click', 'dwell', 'ray']);
+});
+
+test('tracked-camera click synchronously emits real consumption and the route after its callback', (t) => {
+  let route = 'setup-webcam';
+  const order = [];
+  const f = fixture(t, (input) => {
+    order.push(input);
+    route = 'home';
+  });
+  const target = f.hands.targets[0];
+  f.hands.setWrists([null, null]); f.frame(0);
+  const rows = [];
+  f.hands.onState((state) => {
+    order.push('state');
+    rows.push({ consumed: state.consumed, arming: state.arming, route });
+  });
+  f.event('click');
+  assert.deepEqual(order, ['click', 'state'], 'callback completes before the synchronous notification');
+  assert.deepEqual(rows, [{ consumed: target, arming: null, route: 'home' }]);
+  f.frame(1);
+  assert.equal(rows.at(-1).consumed, null, 'later missing wrists still clear consumption normally');
+});
+
+test('click notification reports callback-updated state rather than a reconstructed hit', (t) => {
+  const f = fixture(t, () => f.hands.setWrists([null, null]));
+  f.hands.setWrists([{ x: 400, y: 400 }, null]); f.frame(0);
+  const rows = [];
+  f.hands.onState((state) => rows.push(state.consumed));
+  f.event('click');
+  assert.deepEqual(rows, [null], 'callback reset is visible, not overwritten by an emitted receipt');
+});
+
+for (const rejection of ['disabled', 'no callback', 'miss']) {
+  test(`rejected ${rejection} click does not emit or select`, (t) => {
+    const f = fixture(t), target = f.hands.targets[0];
+    if (rejection === 'disabled') target.disabled = true;
+    if (rejection === 'no callback') target.onSelect = undefined;
+    f.frame(0);
+    let emissions = 0;
+    f.hands.onState(() => emissions++);
+    f.event('click', rejection === 'miss' ? 400 : 100, 100);
+    assert.equal(emissions, 0);
+    assert.equal(f.count(), 0);
+  });
+}
+
+test('state unsubscribe and disposal remove click notifications and dispatch', (t) => {
+  const f = fixture(t);
+  f.frame(0);
+  let emissions = 0;
+  const unsubscribe = f.hands.onState(() => emissions++);
+  f.event('click');
+  assert.equal(emissions, 1); assert.equal(f.count(), 1);
+  unsubscribe(); f.event('click');
+  assert.equal(emissions, 1); assert.equal(f.count(), 2);
+  f.hands.onState(() => emissions++);
+  f.hands.destroy(); f.event('click'); f.frame(HOLD_MS);
+  assert.equal(emissions, 1); assert.equal(f.count(), 2);
 });
 
 test('direct click consumes the pending pointer hold without suppressing a second explicit click', (t) => {

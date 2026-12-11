@@ -3,9 +3,20 @@
 export function witnessedCameraContinue(checkpoint, route, events) {
   if (checkpoint?.route !== 'setup-webcam' || !checkpoint.id
     || !Number.isFinite(checkpoint.startedAt) || route !== 'home' || !Array.isArray(events)) return false;
-  let armed = null;
+  let armed = null, clicked = null;
   for (const event of events) {
     const p = event.part;
+    if (event.kind === 'click') {
+      clicked = event.trusted === true && event.nativeCanvas === true && event.route === 'setup-webcam'
+        && event.consumed === null && event.ms >= checkpoint.startedAt && p?.id === checkpoint.id
+        && p.live === true && p.blocked === false && p.hidden === false && p.disabled === false
+        && !p.removing && p.show >= 0.99 && p.want === 1 ? event : null;
+    }
+    // input:click is published only when the existing onState sees the actual
+    // SAME-target consumption during that trusted DOM dispatch, after callback.
+    if (clicked && event.input === 'click' && event.route === 'home' && event.consumed === checkpoint.id
+      && event.ms >= clicked.ms && event.frame > clicked.frame && p?.id === checkpoint.id
+      && p.live === true && p.blocked === false && p.hidden === false && p.disabled === false) return true;
     if (event.route === 'setup-webcam' && event.consumed === null
       && event.arming?.id === checkpoint.id && event.arming.startedAt >= checkpoint.startedAt
       && event.ms >= checkpoint.startedAt && p?.id === checkpoint.id
