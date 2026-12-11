@@ -106,10 +106,7 @@ deploy() { # game|mock
   cp "$HERE/xr-emulator/dist/xr-emulator.js" "$HERE/xr-emulator/loader.js" "$out/"
   python3 - "$out/$entry" "$kind" <<'PY'
 import sys; p, kind = sys.argv[1], sys.argv[2]; s = open(p, encoding='utf-8').read()
-# The mock shows the current Home v2 flow only with ?review=home-v2 (its default is the legacy menu), so the
-# latest-ui page defaults to it before the app reads the URL. An explicit ?review= is left alone.
-home = ("\n<script>if(!/[?&]review=/.test(location.search))history.replaceState(null,'',location.pathname+"
-        "(location.search?location.search+'&':'?')+'review=home-v2'+location.hash)</script>") if kind == 'mock' else ''
+home = ''  # mock 5630767d+ shows the shared Home unconditionally; no query injection
 i = s.find('<head>') + len('<head>'); s = s[:i] + home + '\n<script src="./loader.js"></script>' + s[i:]
 open(p, 'w', encoding='utf-8').write(s)
 PY
