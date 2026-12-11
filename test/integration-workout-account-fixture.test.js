@@ -89,6 +89,23 @@ test('passive native observer captures only final Continue before consumption an
   calibration.tracking = true; observe({}); assert.equal(observation.cameraSetup.measured.calibrationId, 'unit');
 });
 
+test('Search scrolls actual arrows until the requested cropped row is eligible', async () => {
+  const start = source.indexOf('      for (let n = 0; n < providerResults.length; n++)', source.indexOf('const runBeatSaverSearch'));
+  assert.ok(start >= 0);
+  const code = source.slice(start, source.indexOf('      await select(`search-result-${index}`)', start));
+  for (const initiallyDisabled of [true, false]) {
+    const row = { key: 'search-result-15', alive: true, removing: false, hidden: false, disabled: initiallyDisabled, show: 1, target: { live: true } };
+    const arrows = [];
+    await vm.runInNewContext(`(async()=>{${code}})()`, {
+      providerResults: Array(20).fill({}), index: 15,
+      window: { __integration: { round5: { kit: { items: [row] } } } },
+      ev: (fn, arg) => fn(arg), select: async key => { arrows.push(key); if (arrows.length === 2) row.disabled = false; }
+    });
+    assert.deepEqual(arrows, initiallyDisabled ? ['search-results-down','search-results-down'] : []);
+  }
+  assert.doesNotMatch(code, /onSelect\(|\.highlight\(|\.disabled\s*=/);
+});
+
 test('Search uses genuine world keyboard in XR and DOM input only outside XR', async () => {
   const start = source.indexOf('      if (vrMode) {', source.indexOf("      await select('search-field');", source.indexOf('const runBeatSaverSearch')));
   const code = source.slice(start, source.indexOf('      must(`${J.j} live BeatSaver search', start));

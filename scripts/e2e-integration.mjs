@@ -2960,8 +2960,14 @@ async function round5FirstVertical(J) {
       const index = beatSaverMap ? providerResults?.findIndex(m => m.mapId.toLowerCase() === beatSaverMap.toLowerCase()) : 0;
       must(`${J.j} requested map belongs to real first search page`, Number.isInteger(index) && index >= 0 && Boolean(providerResults?.[index]));
       // Native result rows scroll, never bypass selection with a callback/route hook.
-      const visibleRows = await ev(() => [...window.__integration.round5.kit.items].filter(p => /^search-result-\d+$/u.test(p.key) && p.alive && !p.removing && !p.hidden).length);
-      for (let n = visibleRows; n <= index; n++) await select('search-results-down');
+      // Partially cropped rows are visible but intentionally disabled. Scroll via
+      // the real arrow until THIS row is eligible, not by a visible-row count.
+      for (let n = 0; n < providerResults.length; n++) {
+        const eligible = await ev(key => [...window.__integration.round5.kit.items].some(p =>
+          p.key === key && p.alive && !p.removing && !p.hidden && !p.disabled && p.show >= .99 && p.target?.live === true), `search-result-${index}`);
+        if (eligible) break;
+        await select('search-results-down');
+      }
       await select(`search-result-${index}`); await target('search-workout');
       await Promise.all([...pending]);
       evidence.source = providerDetail;
