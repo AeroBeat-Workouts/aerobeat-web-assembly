@@ -6,7 +6,9 @@ Bead:aerobeat-web-assembly-xp5kw. C4 relays Derrick's08:46 “yes absolutely” 
 
 ## Current decision and next product check
 
-C4's10:04 priority: HOLD AR intake into467's shared files until the urgent zero-prep Daily4+5E RC is cut/published (target10:15build/~11:00recorded). Do not ask467 for a slot before then. Prepare exact patches against its tip now;467 supplies the next intake slot after that RC. Quest3 is reserved for ec4's critical playback through12; no AR device journey yet. At10:08,467 separately requested committing C19's coherent native/defaultVR baseline; that bounded source commit is allowed and does not authorize AR shared wiring or acceptance.
+**C4's11:27 decision: KEEP HOLDING.** Derrick's physical Quest check of release candidate2 found two highest-priority failures: VR input soft-lock and audio lead pause.467 is repairing them in the same shared files. AR intake opens only AFTER both repairs pass on real Quest AND C4 explicitly tells C19 it is open. This supersedes the earlier publication-only condition and target times. Do not request an early467 slot, apply shared patches, or start an AR build/device journey while held. The isolated source/three proposals are already pushed; recheck them against the then-current tip only after handoff.92's final public utility-only update API/pin is separately pending.
+
+Quest3's ec4 lane records C4's10:33 human stop and release for Derrick. Do not issue device/CDP/navigation/retry/reclaim/restoration commands there without explicit C4 authorization. C19 has no hardware window. The earlier10:08 request to commit the coherent native/defaultVR baseline was completed; it did not authorize shared AR wiring or acceptance.
 
 Build the Pro-only top-nav Show Surroundings control using the existing shared UI icon/control. On Quest, a real immersive-ar session shows the room instead of the theme in menus. Gameplay shows a large, world-anchored, feathered circular theme window around the lane, with the room outside. Reuse the existing renderer AR/session/aperture implementation and recover paused host work; do not build a second rendering system.
 
