@@ -1,6 +1,6 @@
 # Current equipment and clothed-avatar review
 
-**Unreleased review art, not game or Quest acceptance.** C4 relayed on December11 at15:14 Eastern that Derrick wants the restored hands shown with actual clothing/equipment before deciding whether an artist redo is needed. v46kl.5 is conditional on that decision; `ARTIST-HANDOFF.md` contains the editable fallback.
+**Rejected current-state review, not game or Quest acceptance.** At December11,16:22 Eastern C4 relayed Derrick's findings: shorts are placed incorrectly, arm bends break the model, and clothing coverage holes need fixing. HOLD further art edits until C4 switches/resumes this lane on Astra6.3medium. No artist handoff is started; `ARTIST-HANDOFF.md` remains an unused editable fallback. Checkpoint3f6aa61c preserves the exact rejected images/movies/props for comparison.
 
 ## What to look at
 

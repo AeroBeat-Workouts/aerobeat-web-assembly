@@ -1,6 +1,6 @@
 # Human artist handoff: round the posed thumb web, not the nude body
 
-**Status: unreleased; artist redo pending Derrick's dressed review.** C4 agreed on December11,14:06 Eastern to prepare this fallback. At15:14 C4 relayed that Derrick may find restored5 sufficient and wants clothed/equipped views before deciding. Do not approve or ship failed fairing. Checked4K GLBs remain unchanged; no5K body GLB here.
+**Status: unused fallback, NOT an artist assignment.** C4 directed on December11,16:22 Eastern: do not start an artist handoff; hold further art edits until this lane switches/resumes on Astra6.3medium. Derrick rejects shorts placement, breaking arm bends and coverage holes in the current dressed review. No artist has been engaged. Do not ship failed fairing. Checked4K GLBs remain unchanged; no5K body GLB here.
 
 ## Open these two sources
 
