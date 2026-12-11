@@ -4,7 +4,7 @@ Owner: 9f4bb0a7-ac0d-42fd-b597-9ead90eae6ab. Coordinator: session-4672642e-3b18-
 
 ## Current decision and next check
 
-**Existing native Ghost Notes source has not been intaken into this branch.** Ask Parent to coordinate its approved native-source intake with f324, who owns index.js. Do not invent a new Gameplay field, silently accept an unsupported native modifier, or copy another owner's live code. No .14 product changes yet. Once the real native field is present, wire the existing generic public row and current host modifier action. Actual built toggle/paid-gate/render acceptance remains required, not source-only completion. Parent's disk/build and sole browser ownership remain binding; frozen RC4/5217 is untouched.
+**HOLD .14 at diagnosis: existing native Ghost Notes source is not current.** Parent confirmed at14:37 that Root aeaae763 is not an ancestor of current HEAD and renderer7c8196 is not an ancestor of new0855216. Parent is asking C4 whether the new row directive authorizes minimal adoption of those held Root/renderer patches. Await that decision; do not adopt native/renderer source, invent a key or no-op row, or claim actual Ghost behavior. f324 retains index/native ownership and this worker remains sole app editor. No .14 product changes yet. Once the real native field is present, wire the existing generic public row and current host modifier action. Actual built toggle/paid-gate/render acceptance remains required, not source-only completion. Parent's disk/build and sole browser ownership remain binding; frozen RC4/5217 is untouched.
 
 ## Pre-edit diagnosis and source trace
 
@@ -17,7 +17,7 @@ Owner: 9f4bb0a7-ac0d-42fd-b597-9ead90eae6ab. Coordinator: session-4672642e-3b18-
 
 ## Tiny execution slice
 
-1. Parent coordinates existing approved Ghost native intake without app.js collision; keep native/index/renderer ownership separate.
+1. Await C4's held Root/renderer adoption decision through Parent. Only if admitted, Parent assigns minimal existing-source adoption owners without app.js/index collision. Keep native/index/renderer ownership separate.
 2. Add only the generic Ghost Notes row, current effective state, paid withdrawal/admission and existing toggle dispatch. Preserve busy/live-run and Premium behavior. No new kind/body/UI pin or Gameplay property.
 3. Reuse focused host/public-presenter/native modifier regressions for toggle On/Off, stale-state snapshot, guest/free vs genuine paid/admin and disabled suppression. Parent coordinates the actual built row/toggle/gate check; source fixtures cannot close acceptance.
 4. Record results here and in .14; explicit owned-file commit/push separate from audio. Parent owns shared README/release documentation. .12 remains open awaiting updated audio lifecycle pin and actual media/video evidence.
