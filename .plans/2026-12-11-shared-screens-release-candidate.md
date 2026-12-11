@@ -2,77 +2,68 @@
 
 Status: in progress. Owner: Lead467, `session-4672642e-3b18-4eaa-b364-1df9269fb221`. Coordinator: `pico/session-43415b9f-d800-4133-977e-393b093a76a8`.
 
-Repository: this integration worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-web-assembly-0ruxr`. Goal: `goal-868445a7-8a2c-4e56-881c-98c6516909c7`, maximum safe integer rounds.
+Repository: this integration worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-web-assembly-0ruxr`. Goal: `goal-868445a7-8a2c-4e56-881c-98c6516909c7`.
 
-## Current decision and next check
+## Current decision
 
-C4's December 11, 09:51 ET direction makes today's playability the top priority. The published rc1 cannot play the first Daily song. Do not hotfix or overwrite its frozen files. Build the next candidate as soon as the original-audio consumer is coherent, using the latest published shared UI and whatever adoption is coherent then. Do not wait for Home Slice B or unrelated AR/theme work.
+Today's playability is the priority. C4 directs a new original-audio candidate, not a hotfix to frozen rc1. Do not wait for Home Slice B or AR/theme work. The critical review gate is natural Daily Flow through all four songs, then5E, on the actual candidate, with actual IWER video and a genuine Quest human check. Fresh reviewers inspect the real evidence; fix demonstrated in-scope feedback and repeat until clean. Compiler/unit passes are prerequisites, not playback acceptance.
 
-**Next acceptance check:** the new candidate naturally plays today's Daily Flow, all four songs in order, and song 5E, end to end. Record the actual Spark-A IWER build and an actual Quest3 run. Fresh reviewers must inspect those real recordings and return no actionable in-scope change feedback before the exact artifact goes to Publisher6364 for the same 0.1.4 review URL. Parent does not publish. Standing product and fidelity rows remain open independently; do not relabel them passed.
+The new candidate is built and separately staged for Derrick. The existing0.1.4 path, review hub and stable remain unchanged. Parent never publishes.
 
-The immediate source dependency is retaining the genuine audio manifest alongside the original source through normal loading, prepared loading and all-five-package persistence/reload. Worker9f owns that consumer now. SDK042439/authoring54e0 are published and normally staged. Parent owns supplier pins, Root models and the first candidate build.
+## Frozen candidate and actual results
 
-## Approved behavior
+- Build ID: `native-original-rc2@eecf622c`; Root `eecf622c2469563f930752e62c367517c3e0fb01`.
+- Artifact: `dist-dec11-native-original-rc2`. HTML SHA256 `a24602da341327aa45472da2c2c62baed35c271c2028f969416fdb38569d794b`.
+- Entry script: `assets/integration-AApyXIQr.js`, SHA256 `7dba9cf62fb5139fceb86ca423fdc0a9e060846ba6982a55ae8947a9e9c36c17`.
+- Native consumer `731c4203` preserves original bytes and the authoritative live transform through normal/prepared loading and official manifest-asset persistence for all five difficulties. Native105/105 and actual public cached Root reload2/2 pass. Handoff: `.plans/evidence/2026-12-11-native-original-audio-sdk-handoff.md`.
+- Root genuine calibration/frame/data/ceremony tests83/83 pass. Primary tests against the actual staged A2 kit228/228 pass, including native modal muting, free Difficulty and ordinary Preview preparation. Log: `.tmp/primary-a2-readonly-rerun.log`.
+- Normal integration Vite build exited0. Source validators pass. No codec/dependency/notices were removed.
+- Publisher6364 staged all97 frozen files/69,007,574 bytes unchanged at `https://www.aerobeat-workouts.com/review/release/0.1.4-rc2/integration.html`. Actual HTTP bytes match; narrow invalidation `I4509AKX4BRMHQ42O26NHKK0QX` completed. This is private review staging, not promotion or playability acceptance.
 
-1. Actual public `@aerobeat/web-ui/screens` bodies replace duplicate hand-drawn bodies. Thin truthful adapters are allowed; legacy rendering fallbacks are not.
-2. Preshell is calibration only, with `account: null`, then Home as Guest. No preshell Sign In or account ceremony. Ceremony belongs only to genuine post-Home account forms; editing Birthday is not signup.
-3. Root retains auth, age, privacy, navigation, calibration, native gameplay and actual capability decisions. Unknown saved/theme/frame data stays unknown. Do not invent values, readiness, dimensions or frame versions to satisfy a presenter.
-4. Verified BeatSaver ZIP → Info-declared original Ogg → native playback. Apply approximately 0.5 seconds of lead and manifest gain live. Gain is in dB, separate from the user's Music mix. No client PCM padding, gain bake or re-encode, including Create/uploads.
-5. Manual Difficulty is FREE, confirmed by Derrick through C4 at 08:46 ET. Preserve every other paid restriction and actual unavailable-chart fallback to AeroBeat.
-6. Preserve first-Location reuse (`ce0ec859`) and read-only Preview preparation (`e9ace0c7`). Do not create speculative duplicate picks.
-7. Park old codecs until actual original-5E Quest proof, including the 63-frame EOS overdeclare. Only afterward remove obsolete decoder/encoder dependencies and LGPL notices. No baked intermediate proof or release fallback.
+### New-candidate IWER execution
 
-## Executable tasks and ownership
+1. First private-origin run stopped before Workout: `http://127.0.0.1:5273` is not API CORS-allowed, so the product fell back instead of showing the real Daily. No picks, map preparation or audio source was activated. Evidence: `.tmp/integration-e2e/public-20261211-152800/` and `.tmp/daily-dec11-2802-rc2-run.log`.
+2. Actual header checks confirm `http://localhost:5173` and `https://www.aerobeat-workouts.com` are allowed. No CORS bypass, proxy or backend change is authorized or needed.
+3. The exact allowed-origin repeat fetched today's Daily200 and verified all four maps/order, but stopped before Workout because the runner used retired key `daily`. The shared Home has real tiles `v2-card-${row}-${absolute}` carrying `playlist.id`. This is a demonstrated stale runner selector, not a demonstrated unplayable card. Evidence: `.tmp/integration-e2e/public-20261211-153748/` and `.tmp/daily-dec11-2802-rc2-origin-run.log`.
+4. Runner-only correction `f8a6ebd8` selects the actual native tile with the matching live Daily playlist ID, asserts enabled, then uses the existing normal ray hold. Actual native source-fact instrumentation is `80bf7716`. Syntax/diff checks pass; no product/artifact change.
+5. QA2802 is explicitly cleared to repeat immediately without another pre-Workout permission question. Use the one existing browser and allowed origin, or the same-byte staged HTTPS URL. All4+5E remain UNATTEMPTED until the next actual playback report. The earlier11:00 estimate is no longer reliable; do not invent a pass to meet it.
 
-- **Active — original native consumer:** worker9f (`9f4bb0a7-ac0d-42fd-b597-9ead90eae6ab`) owns audio hunks in `src/index.js`, package-import client/worker and narrowly `library-import.js`, plus affected native/preparation/cache tests. Retain actual manifest JSON through existing shared asset/assetRefs plumbing; no parallel storage/provenance mechanism. Parent does not edit these hunks concurrently.
-- **Active — Root integration:** Parent owns `src/integration/app.js`, `preview-screen-model.js` and `scripts/release-fingerprint.js`. Actual data-rights state, complete notice body/source, free manual choice, gameplay capabilities and mirrored native camera frames are wired. Source tests pass for the new models; real build checks remain due.
-- **Completed source — SDK:** worker ec4 published audio042439, authoring54e0 and free-Difficulty6afb9aef. Native forwarding belongs to worker9f in THIS worktree, not old canonical Assembly240a. Do not duplicate it there.
-- **Completed source — shared adapters:** primary9bfe/1d13, onboarding123201/91a, utilitiesed451/fd6e/c5f9/00e4/ed6f and gameplay74a use actual public presenters. Primary fixture migrations248934/9049 preserve native guards. Remaining supplier mute bug `l7kvt` is with UI92; free-Difficulty defect is fixed by6afb, awaiting actual build.
-- **Active — focused fixture repair:** worker f324 owns calibration source regressions and the separate Continue fixture dependency. `ac216616` adds seven actual-function regressions; original calibration plus onboarding51/51 pass. Three Continue-fixture dependencies are being repaired, not waived.
-- **Completed execution, product failed — current rc1 Daily:** QA2802, Bead `aerobeat-web-assembly-0ruxr.2`. Runner recording patch `2c3c17f9`. Fresh reviewer `d42d0f96-7efa-4a18-8488-1526821a99d2` is reviewing the real failure video; this does not accept the next build.
-- **Next — candidate and real recordings:** Parent cuts one coherent immutable build; assigned workers exercise Spark-A and Quest3. First candidate ETA target10:15 ET; recordings/review around11:00 if first pass is clean. This is an estimate, not acceptance.
-- **Next — clean review and handoff:** fix actionable feedback, rebuild/retest affected flows, use a new reviewer each round until clean. Update docs, Beads and the existing tracker; commit/push coherent owned source. Give6364 the exact artifact only after the critical playability gate.
+## Approved behavior and source inclusion
 
-AR and theme siblings retain their ownership. Their partial shared-file work is not permission to stage foreign files or delay the critical audio candidate. Serialize any later shared runtime/app/index intake with its actual owner.
+- Use actual public `@aerobeat/web-ui/screens` bodies, with truthful thin adapters and no duplicate/legacy body fallback.
+- Preshell is calibration only, `account:null`, then Guest Home. Genuine post-Home account forms may celebrate; editing Birthday is not signup.
+- Root owns auth, age, privacy, navigation, native calibration/gameplay and actual capabilities. Unknown saved/theme/frame data stays unknown.
+- Verified BeatSaver ZIP → Info-declared original Ogg → native playback. Apply approximately0.5 seconds lead and manifest dB gain live, upstream of the independent Music mix. No client PCM padding/baking/re-encode, including Create/uploads.
+- Manual Difficulty is FREE (`6afb9aef`); preserve every other paid gate and actual unavailable-chart fallback.
+- Preserve first-Location reuse `ce0ec859` and read-only Preview `e9ace0c7`; no speculative duplicate picks.
+- Source IN: B1 selector depth/hide/T-pose pause `d8c54c8a` and public HUD lock `74a48ff1`; B3 same-session theme switch `2bc73738` and Aero registration; B6 caret `8bdac476`; B10 stable Exit camera `ce0a5d0a`; free Difficulty; A2 Preview/native modal fixes. Fresh candidate video acceptance remains due.
+- P0 B2 is ALREADY IN via pinned Gameplay `44bcfcd7`, including `746ecb26` ancestry and the Boxing obstacle finalizer fix. Do not regress to the earlier commit or claim source equals actual clean-dodge/contact acceptance. The earlier read-only Root inventory's OUT claim was incorrect.
+- Actual preshell VR calibration uses tracked controller grip POSES and a1-second T-pose hold, not grip BUTTONS. Root prompt is “Hold a T-pose to calibrate.” Do not invent a both-grips requirement. UI92 owns next-B icon centering, text floor and clear host-supplied instructions; C4 marks those nonblocking for this RC.
+- Park obsolete codecs until genuine original5E Quest video proof, including actual decoded facts for the EOS discrepancy. Only afterward remove obsolete decoder/encoder dependencies and LGPL notices, rebuild and validate affected playback. Silent video is not audible proof; do not hardcode44100/48000 or granule frame counts.
 
-## Actual results and supplier identities
+## Published supplier pins
 
-- UI Slice A pin: `fae461d8ff78f0731ea75d15ba9f4a3d84c39c65`, tree `bb1cd385055c85d9cdb3691bca25dfe42a608342`. A private integration build exited0 in `dist-dec11-shared-screens-a`, BEFORE the final utility/Root changes. It is not the native-audio candidate or publishable acceptance. Ask UI92 for the latest published pin before cutting the candidate; do not wait for B.
-- Audio pin: `042439028074c27e1fe9ad88dd4e55e10e20c26a`, tree `dd56fc4fcab22073fa021b6c7ef6f61cbbff40b1`. Ancestry preserves the actually shipped3a90cbc pitch/rate/prepared features. Source71/71 and validators pass; no physical acceptance claimed.
-- Authoring pin: `54e0e1776fccf980cc1bd6f8076d4d66f7b036f9`, tree `424e9d4714ca5af7d1ce7c07afe57f0867647d55`. Public preparation returns original bytes and `{leadSeconds,gainDb}`; export preserves original hash and all five bindings. No codec calls.
-- API original-byte migration `a04944a9` passed154 source checks. Native consumer forwarding/persistence is still being finished; this source result does not imply playback.
-- Manual policy `6afb9aef2df3585b0031759be9dcb58068942416` passes259 affected source checks and validators. It removes only the native fixed-Difficulty paid condition.
-- Historical paired Option A results and frozen artifacts remain in `.plans/2026-12-11-paired-option-a-menu-rc.md`. Do not reuse their passes as evidence for this candidate.
+- UI A2 `a74055030bf4c06b40db4a5d54098c3c5579007f`, tree `37324583f889c56f411022f2750005b500372e61`. Normal Root intake `eecf622c`; includes five Preview fixes and native modal ownership, excludes HomeB.
+- Audio `042439028074c27e1fe9ad88dd4e55e10e20c26a`, tree `dd56fc4fcab22073fa021b6c7ef6f61cbbff40b1`. Preserves shipped pitch/rate/prepared features; supplier source71/71.
+- Authoring `54e0e1776fccf980cc1bd6f8076d4d66f7b036f9`, tree `424e9d4714ca5af7d1ce7c07afe57f0867647d55`. Preparation returns original bytes and the live transform; all-five export preserves original bindings.
+- Gameplay `44bcfcd7ae7acc78c916820ac1e8498d2a8777e0`, tree `4b3f65cbaaf280829d7bdc813f69a63964cd2589`, includes approved height and obstacle merges.
+- Historical SliceA compile `dist-dec11-shared-screens-a` and older paired candidates are not this artifact. Historical results remain in `.plans/2026-12-11-paired-option-a-menu-rc.md`.
 
-### Current published Daily failure, 09:39–09:44 ET
+## Hardware and human handoff
 
-Target: `https://www.aerobeat-workouts.com/review/release/0.1.4/integration.html`, published Root1767df83+/UI5eb/SDK99, main `integration-BXyB3ftc.js`.
+- QA2802 owns sole Spark-A browser within claim `9d6d3c884b794213b7f2ac4db4d375f2`, CPU8–15/16GiB. Other lane owns0–7. Track exact owned units/jobs/forwards; no shared-master kill or worker claim release.
+- C4 released Quest3-cookie claim `505fc74c05da48b1ad8a09916ef0afa2` to Derrick at10:28:52. No automated test, CDP, calibration injection or reclaim. Earlier actual entry was setup/XR inactive, not playback proof. Old localhost5287 bridge ended and is not a human URL.
+- C4 explicitly authorized bounded restoration at10:43. Ec4 completed it10:47: saved timeout86400000ms restored, USB stay-awake0, Guardianpause0 readback; proximity override released by normal restore broadcast. Removed only reverse5287/CDP9227. Own old target disappeared/changed URL, so no tabs closed and human tabs preserved. No watchers/jobs left.
+- At10:49 C4 relayed Derrick's exact request: only open the staged HTTPS URL in a new foreground Quest Browser tab, wake only if asleep, retain normal restored settings. By10:53 ec4 reports successful Android new-tab/NEW_TASK intent after one wake key for the sleeping headset. No settings changed, CDP or calibration automation. No later tests/reads are inferred.
+- Optional webcam video follows critical Daily+5E only. Approved real file input is the25920528-byte held T-pose still, SHA256 `f6135a7ce6200a79c97b51c5a709a5f363144840f4e8d23f09eddb3e44b8ba52`, local `.tmp/013-held-tpose.y4m`. Label reused still, not fresh movement/world-lock proof.
+- Normal picks for today's ready four and5E are approved, with incidental enqueue backend-capped to oneGPU. Cold93 budget is consumed; no93 POST/new cold/model/resource authority. The closed original cold context did not prove cancellation/re-entry/native Play. Backend2 owns backend work.
 
-Genuine native IWER Quest2 setup/controller calibration → Home → `daily-2026-12-11` Heavy Metal Friday → Flow → one consumed Workout hold. Queue is exactly63ea (Primo Victoria), a83b (BAD APPLE), b7aa (Venom of Venus),18cc (Du Hast).
+## Historical rc1 failure
 
-**FAIL first63ea at convert:** `Vorbis PCM samples must be finite and within [-1, 1]; apply SDK gain/limiter first`. The real UI shows “Couldn't load the next song” with Retry/Skip/Cancel. Native source/package remain null and audio clock is stopped at0. Other three songs, Boxing and natural completion were NOT attempted. Daily GET once and63ea package GET twice all returned200; zero picks POSTs, job polls or enqueues. This is a client PCM-baking failure, not backend unavailability.
+Actual published0.1.4, Root1767df83+/UI5eb/SDK99 (`integration-BXyB3ftc.js`), reached genuine IWER Daily Flow and consumed one Workout hold. First63ea / Primo Victoria failed conversion: `Vorbis PCM samples must be finite and within [-1, 1]; apply SDK gain/limiter first`. UI showed “Couldn't load the next song”; source/package null and clock0. Other three unattempted; Daily/package GET200 and zero picks/jobs. Fresh reviewerd42 independently inspected the real5.211-second silent video/stills/JSON and returned NO-GO. Evidence: `.tmp/daily-dec11-2802-handoff.md`, `.tmp/daily-dec11-2802-run.log`, `.tmp/integration-e2e/public-20261211-143940/`. This historical failure is not a new-candidate native audio result.
 
-Evidence: `.tmp/daily-dec11-2802-handoff.md`, `.tmp/daily-dec11-2802-run.log`, and `.tmp/integration-e2e/public-20261211-143940/`. The first-load seekable WebM is5.211s,1280×800,22 actual XR framebuffer copies/20 encoded frames, silent. Stills, metrics and Daily/network JSON are alongside it. Silent IWER video is not physical-Quest or audible-quality proof.
+## Acceptance and remaining work
 
-Cleanup verified: own Spark unit `aerobeat-daily-dec11-2802.service` inactive/MainPID0; owner1153388/browser1153400/GPU1153429 absent; remote9239 and local5297 empty. All relevant jobs collected. No accounts/bootstrap credentials, retry, other map/model work, Quest mutation or publication.
+Lead467's native acceptance tracker is the sole live matrix, current build `native-original-rc2@eecf622c`. Preserve all150 required stable rows and original knee rejection, fidelity, natural FAILED, physical/performance/memory obligations. No source-only result or old-build evidence becomes an installed pass. Design truth advances only to approved published shared source; retain EXACT tiers and matching token/reference/actual/diff/composite/metric/residual artifacts. Default5% applies only where no stricter tier exists. Missing references are gaps.
 
-## Acceptance and UI fidelity
-
-Lead467's native acceptance tracker is the sole live matrix, preserving all150 required rows and their stable keys. Do not copy a second live matrix into this plan or downgrade required rows to inflate progress. Actual source, local-built and physical results remain distinct. Original knee rejection, identity/context, natural FAILED, performance/memory and unresolved golden obligations are retained.
-
-Design truth is the approved shared-screen source and its registered artifacts: original UI5eb explicitly advances to approved Slice A fae and later published revisions. Existing EXACT tiers remain EXACT. Obtain the matching references from UI92; old preshell goldens are not silently repinned. Each affected visual anchor needs token parity, real/reference/diff/composite, numeric metric and residual deltas. Default tolerance is5% only where no stricter standing tier applies. Missing references/captures are gaps, not passes.
-
-The critical new publish gate is today's four-song Flow plus5E on the actual new build, recorded IWER and Quest, with fresh real-artifact review clean. A compile, hash, synthetic fixture, old-build pass or screenshot alone cannot satisfy it. Keep remaining standing rows honestly open.
-
-## Hardware and authority
-
-- Spark-A claim `9d6d3c884b794213b7f2ac4db4d375f2`, assigned by C4. Only CPU8–15/16GiB and one bounded browser; other lane owns0–7. Track exact owned units/jobs/contexts/forwards; no shared-master kill or claim release by a worker.
-- Quest3-cookie claim `505fc74c05da48b1ad8a09916ef0afa2`, serial `2G0YC1ZG2Q0362`, explicitly assigned by C4 through12:00 ET at09:57. Restore device devtools/stay-awake/proximity/Guardian settings after the run. Actual initial status was100%/Asleep; no earlier source test is a device pass.
-- Approved webcam still: Spark `/home/derrick/aerobeat-release/aerobeat-web-assembly-release-candidate/.tmp/release-camera/held-tpose.y4m`,25920528bytes, SHA256 `f6135a7ce6200a79c97b51c5a709a5f363144840f4e8d23f09eddb3e44b8ba52`. Local historical `.tmp/013-held-tpose.y4m`. Use the real file-input flag; label it reused still, not fresh human movement. No readiness/pose injection.
-- C4 at09:24 explicitly dropped GET-only: normal rc1/new-candidate picks for today's already-ready four songs and5E are allowed. Incidental enqueue is backend-capped to oneGPU. No unrelated cold intake/model/EC2 work is inferred.
-- Cold93 budget remains consumed: six202 POSTs deduplicated into job `32bc5afb-2b6b-4bf5-85e7-2bb5289a1123`, DONE with chart42fd/package9ffa. Original context closed; Cancel/Home/re-entry/cold Play remains unproved. No93 POST/new cold candidate without new authority. Never seed pending state.
-- Backend2 owns backend queues/resources. No stable promotion, frozen artifact mutation, real customer changes, new credentials, private decoder exports or parent publication.
-
-## Resume point
-
-Finish9f's genuine persisted manifest/native descriptor association, rerun affected source checks, intake latest published UI, and cut the first coherent original-audio candidate immediately. Send its build ID to C4 so the audit Lead can set the current build. Run today's Daily4 plus5E naturally on assigned Spark and Quest, review the actual videos with fresh reviewers, fix/repeat, then hand the exact passing artifact to6364. Do not wait for Home B or AR/theme completion.
+Next: get actual Daily4+5E playback outcome, send immediate real failure/pass to C4 so Derrick can be warned, and review real recordings with a new reviewer. Keep source, compiler, IWER, human and audible evidence separate. No later artifact mutation may inherit this candidate's passes. After the critical gate is clean, give6364 the exact passing artifact for separately authorized0.1.4 promotion. Parent does not publish. AR/theme siblings and their held patches remain outside this urgent intake.

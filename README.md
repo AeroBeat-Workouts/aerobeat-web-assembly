@@ -8,9 +8,9 @@ Deployable composition shell for the full-parent, reconnectable `<aero-game>` We
 
 The published 0.1.4 rc1 cannot start today's Daily Flow: the first song, 63ea / Primo Victoria, fails client PCM validation before playback. A real IWER video and fresh independent review confirm the failure; successful package downloads do not make it playable. The remaining three songs were not attempted on rc1.
 
-The next candidate replaces browser audio baking with verified original Ogg playback and live lead/gain. Public audio042439 and authoring54e0 are staged; Root normal/prepared/cache integration is being completed. Shared Slice A presenters and genuine Root data/frame models are adopted, and manual Difficulty is free without changing other paid gates. These are source results, not playback acceptance.
+The new `native-original-rc2@eecf622c` is built with published shared UI A2, original Ogg playback and live lead/gain. Root normal/prepared/all-five persisted loading is complete; Native105/105 and staged-kit primary228/228 source checks pass. Manual Difficulty is free and other paid gates remain. The exact frozen bytes are separately staged for Derrick's human Quest check; the existing0.1.4 URL and stable are unchanged. This is not playback acceptance.
 
-C4's current release check is today's four-song Daily Flow plus5E, end to end on the actual new build, with recorded Spark-A IWER and Quest3 runs and clean fresh-video review. Do not wait for Home Slice B. Do not hotfix frozen rc1, remove parked codecs before Quest proof, or claim the older results below as acceptance for this candidate. Current plan: `.plans/2026-12-11-shared-screens-release-candidate.md`.
+C4's release check is today's four-song Daily Flow plus5E, naturally end to end, actual IWER video, a genuine Quest human check and clean fresh review. Initial new-candidate tests stopped before Workout on a disallowed local API origin and then a stale Daily tile selector; no new native-audio outcome is established yet. The runner now targets the actual shared Home tile through its real playlist ID. Do not wait for Home Slice B, hotfix frozen rc1, remove codecs before genuine Quest proof, or reuse the historical passes below. Current plan: `.plans/2026-12-11-shared-screens-release-candidate.md`.
 
 The entries below retain earlier build history and its limitations.
 
