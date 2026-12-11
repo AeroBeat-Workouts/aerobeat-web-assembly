@@ -49,7 +49,8 @@ each entry records the exact commits.
 
 ## Operating it
 
-- Start: `tmux new -d -s aerobeat-latest-deploy scripts/latest/watch.sh deploy-loop` and the same for `test-loop`.
+- Start/stop: `systemctl --user start|stop aerobeat-latest-deploy aerobeat-latest-test` (pico, unit files in
+  `~/.config/systemd/user/`). Stop the test loop to hand the Spark-D browser lock to another team.
   Logs: `~/.cache/aerobeat-latest/*.log`; runs: `~/.cache/aerobeat-latest/runs/<stamp>-<kind>/`.
 - Force one cycle: `scripts/latest/watch.sh deploy-once game|mock`, `test-once game|mock|rc <url>`.
 - State: `~/.cache/aerobeat-latest/{game,mock}.{deployed,tested,state.tsv,lastgood}`.
@@ -57,11 +58,19 @@ each entry records the exact commits.
 ## Status
 
 - [x] 1 Plan + Bead
-- [ ] 2 Watcher builds and publishes both URLs (first manual deploy 13:16–13:18 OK; loop not started yet)
-- [ ] 3 E2E after each deploy + state-change notifications
+- [x] 2 Watcher builds and publishes both URLs (user systemd services `aerobeat-latest-deploy`/`-test` on pico since 13:50; hub has 4 cards since 13:30, applied by 6364)
+- [x] 3 E2E after each deploy + state-change notifications (live since 14:00; RCs too; retry-once flaky guard)
+- [ ] 2b 2D emulated VR (`?vr=emulate`, IWER + DevUI, drag-look) — in progress
 - [ ] 4 Proof with a real UI push, fresh reviewers, docs, report to C4
 
 ## Log
 
 - 12:10 C4: dedicated `/review/latest-game/`, 4 hub cards, Spark-D CPUs 16–19.
 - 13:18 First publish: game ca903ee2 + UI a2ceca28; mock 9b8ebd20 + UI a2ceca28. Both 200, correct MIME.
+- 13:50 Loops started as user systemd services. First RC runs: 0.1.4 and 0.1.4-rc2.
+- 14:07 Fixed pipeline faults found in the first real runs: build loop cleaned the checkout under a running
+  test (tests now use their own checkout at the tested commit); RC driver now the RC's own assembly commit
+  (read from the bundle's build stamp); mock test names included run-specific JSON (now cut at the payload).
+- 15:13 Test loop paused for f68's exclusive Spark-D browser window (until 15:40).
+- Known real failures reported to owners: webcam T-pose "genuinely measured" (game + RCs, 467); VR enter-vr
+  readiness (driver guard, 467 diagnosed); mock Home chevron/wheel paint + Seated reversal (813).
