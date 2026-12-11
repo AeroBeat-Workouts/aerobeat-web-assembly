@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">Wrist trace — mountain and heartbeat pulse</title>
+  <desc>Manual flat reconstruction of the glove cuff mark: short rising lead-in, small notch, tall summit, deep pulse valley, right shoulder and quiet lead-out.</desc>
+  <path d="M32 157 L57 151 L82 116 L93 148 L118 64 L149 186 L174 122 L190 150 L224 157" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="4"/>
+</svg>

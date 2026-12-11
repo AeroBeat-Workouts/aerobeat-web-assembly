@@ -337,7 +337,9 @@ for (const [width, height] of LEGIBILITY_VIEWPORTS) SHOTS.push(
 SHOTS.push(['home-v2-preview-free', 'home-v2-preview', previewParams, { ...previewState('vr', 'flow'), account: 'free' }]);
 // Append-only Charts package states (Derrick 11:40 items 2–5): Charts BeatSaver with greyed/counted unavailable songs
 // and override markers (a per-athlete per-playlist mock store entry), and the per-song editor opened by its row.
-const chartsState = (charts, overrides = {}) => ({ ...previewState('vr', 'flow'), prefs: { ...previewState('vr', 'flow').prefs, charts },
+const chartsState = (charts, overrides = {}) => ({ ...previewState('vr', 'flow'), handle: 'sam_e#4821',
+  prefs: { ...previewState('vr', 'flow').prefs, charts: charts === 'auto' ? 'aerobeat' : charts,
+    options: { ...previewState('vr', 'flow').prefs.options, difficulty: charts === 'beatsaver' ? 3 : 'auto' } },
   songOverrides: { 'sam_e#4821': { 'search-1': overrides } } });
 // Append-only bottom-nav comparison (Derrick 08:46): Nav A / Nav B on Home with More open, flat + VR.
 const navFixture = option => v2Fixture({ navOption: option });
@@ -504,6 +506,50 @@ SHOTS.push(['home-v2-settings-camera-controls', 'home-v2-camera-controls', { fro
 // Append-only Dec 10: Between READY (shared Between presenter, VR fit kit 19da28f1): the next song loaded, Start now enabled,
 // the countdown held (fixture, not proof).
 SHOTS.push(['home-v2-between-ready', 'between', {}, { account: 'premium', input: 'vr', calibrated: true }, "window.__mlBetweenV2({ phase: 'ready', progress: 1, hold: true });"]);
+// Append-only Dec 10: Setup bodies on the kit's shared Setup presenter (createSetupScreen): blocked camera, VR setup,
+// live framing with the test-only canvas camera (FAKE_CAMERA; the Spark browser has no fake-media device) flat/VR and
+// 390x844, and the Settings re-entry body Allow camera action (fixture, not proof).
+const liveCameraFixture = (params) => `if (!window.__mlFakeCameraInstalled) { (0, eval)(${JSON.stringify(FAKE_CAMERA)}); window.__mlFakeCameraInstalled = true; }
+  window.__mlFakeCamera = true; window.__ml.nav.go('setup-webcam', ${JSON.stringify(params)});`;
+SHOTS.push(
+  ['home-v2-camera-blocked', 'setup-webcam', { step: 'blocked' }, { ...firstRunChoice, input: 'webcam' }],
+  ['home-v2-setup-vr', 'setup-vr', {}, { ...firstRunChoice, input: 'vr' }],
+  ['home-v2-camera-framing-live', 'setup-webcam', { step: 'framing' }, { ...firstRunChoice, input: 'webcam' }, liveCameraFixture({ step: 'framing' })],
+  ['home-v2-camera-framing-live-phone', 'setup-webcam', { step: 'framing' }, { ...firstRunChoice, input: 'webcam' }, liveCameraFixture({ step: 'framing' }), { width: 390, height: 844 }],
+  ['home-v2-settings-camera-allow', 'setup-webcam', { from: 'home-v2', fromParams: { panel: 'settings' } }, { account: 'free' }],
+);
+// Append-only Dec 10: the under-13 / family bodies on the kit presenters (parent email, consent status, approved, child
+// options, parent dashboard, Family list/confirmation): the states without a gallery image yet (expired, declined,
+// withdraw confirmation, a withdrawn dashboard) flat + VR, and the 390x844 phone composition of each (the dashboard's
+// Features and Data tabs reached through the kit's own tab controls). Fixtures, not proof.
+const u13Phone = { width: 390, height: 844 };
+const u13Child = { account: 'guest', input: 'webcam', calibrated: true }, u13Signed = { account: 'free', input: 'webcam', calibrated: true };
+const settingsFrom = { from: 'home-v2', fromParams: { panel: 'settings' } };
+SHOTS.push(
+  ['home-v2-u13-expired', 'u13-pending', {}, u13Child, u13Fixture('expired', 'child', 'u13-pending')],
+  ['home-v2-u13-declined', 'u13-pending', {}, u13Child, u13Fixture('declined', 'child', 'u13-pending', {}, { email: '' })],
+  ['home-v2-u13-withdraw-confirm', 'u13-parent-confirm', {}, signedFamily, familyFixture(1, 'u13-parent-confirm', { action: 'withdraw', child: 'tidal-fox' })],
+  ['home-v2-u13-dashboard-withdrawn', 'u13-parent-dashboard', {}, signedFamily, familyFixture(1, 'u13-parent-dashboard', { child: 'tidal-fox' }) + ` window.__ml.u13State.consent = 'withdrawn'; for (const k of Object.keys(window.__ml.u13State.parent)) window.__ml.u13State.parent[k] = false; window.__ml.nav.refresh();`],
+  ['home-v2-u13-parent-email-phone', 'u13-parent', {}, u13Child, u13Fixture('none', 'child', 'u13-parent', { email: 'parent@example.com' }), u13Phone],
+  ['home-v2-u13-pending-phone', 'u13-pending', {}, u13Child, u13Fixture('pending', 'child', 'u13-pending'), u13Phone],
+  ['home-v2-u13-approved-phone', 'u13-approved', {}, u13Signed, u13Fixture('approved', 'child', 'u13-approved'), u13Phone],
+  ['home-v2-u13-child-settings-phone', 'settings-multiplayer', {}, u13Signed, u13Fixture('approved', 'child', 'settings-multiplayer', settingsFrom), u13Phone],
+  ['home-v2-u13-family-phone', 'u13-family', {}, signedFamily, familyFixture(2, 'u13-family', settingsFrom), u13Phone],
+  ['home-v2-u13-dashboard-child-phone', 'u13-parent-dashboard', {}, signedFamily, familyFixture(1, 'u13-parent-dashboard', { child: 'tidal-fox' }), u13Phone],
+  ['home-v2-u13-dashboard-features-phone', 'u13-parent-dashboard', {}, signedFamily, familyFixture(1, 'u13-parent-dashboard', { child: 'tidal-fox' }), u13Phone],
+  ['home-v2-u13-dashboard-data-phone', 'u13-parent-dashboard', {}, signedFamily, familyFixture(1, 'u13-parent-dashboard', { child: 'tidal-fox' }), u13Phone],
+);
+// Append-only Dec 10: Create New playlist and Recordings on the kit's shared Create / Recordings presenters, and the
+// under-consent guest notice on the kit Age Notice: the Recordings delete confirmation flat + VR, and the 390x844 phone
+// composition of each (fixtures, not proof).
+const adoptPhone = { width: 390, height: 844 };
+SHOTS.push(
+  ['home-v2-recordings-delete-confirm', 'home-v2-recordings', {}, { account: 'premium' }, recordingsFixture('library') + ' window.__ml.recordingsV2State.confirm = true; window.__ml.nav.refresh();'],
+  ['home-v2-create-new-phone', 'home-v2-create', {}, { account: 'premium' }, createFixture('new'), adoptPhone],
+  ['home-v2-recordings-phone', 'home-v2-recordings', {}, { account: 'premium' }, recordingsFixture('library'), adoptPhone],
+  ['home-v2-recordings-playback-phone', 'home-v2-recordings', {}, { account: 'premium' }, recordingsFixture('playback', 318), adoptPhone],
+  ['home-v2-birthday-under13-guest-phone', 'age', { result: 'under13' }, { account: 'guest' }, undefined, adoptPhone],
+);
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !RETIRED.test(l) && (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
@@ -617,13 +663,114 @@ async function scrollPresses(page, label, presses = SCROLL_PRESSES, mode = '') {
     }, key);
     const last = first && await rowY(first.key), offset = first && last ? Math.round(first.y - last.y) : null;
     console.log(`  scroll ${label} ${mode}: ${key} pressed ${pressed}, offset ${offset ?? '?'} px (${first?.key ?? 'no row'}), down ${down ? down.hidden ? 'hidden' : down.disabled ? 'disabled' : 'ENABLED' : 'absent'}`);
-    if (!down || down.hidden || !down.disabled) throw new Error(`Scroll did not reach the verified end: ${key} (${label} ${mode}) after ${pressed} presses: ${JSON.stringify(down)}`);
+    // Preview's merged eight-row Modifiers list can fit without any chevrons (notably phones).
+    // Absence alone is not an end condition: prove the complete expected list is actually visible
+    // inside its real clip viewport, and that viewport is inside its rendered owning panel.
+    let fitted = null;
+    if (!down && key === 'preview-modifiers-down' && rowPrefix === 'preview-mod-' && pressed === 0 && offset === 0) {
+      fitted = await page.evaluate(() => {
+        const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing);
+        const expected = ['onehanded', 'seated', 'lane', 'obstacles', 'nobombs', 'knees', 'mirror', 'speed'];
+        const modelIds = window.__ml.previewV2Model()?.modifiers.map(m => m.id);
+        const panel = live.find(i => i.key === 'preview-modifiers');
+        const rect = i => ({ x: i.x - i.w / 2, y: i.y - i.h / 2, w: i.w, h: i.h });
+        const valid = r => r && [r.x, r.y, r.w, r.h].every(Number.isFinite) && r.w > 0 && r.h > 0;
+        const contains = (outer, inner) => valid(outer) && valid(inner) && inner.x >= outer.x - .01 && inner.y >= outer.y - .01
+          && inner.x + inner.w <= outer.x + outer.w + .01 && inner.y + inner.h <= outer.y + outer.h + .01;
+        const visible = i => i && !i.hidden && i.root.enabled && i.show >= .99 && i.want === 1;
+        const rows = expected.map(id => live.find(i => i.key === `preview-mod-${id}`));
+        const viewport = rows[0]?.scrollViewports?.[0];
+        const parts = live.filter(i => i.key?.startsWith('preview-mod-') && i.scrollViewports?.length);
+        const sameViewport = v => valid(v) && valid(viewport) && ['x', 'y', 'w', 'h'].every(k => Math.abs(v[k] - viewport[k]) < .01);
+        const fits = JSON.stringify(modelIds) === JSON.stringify(expected) && visible(panel) && contains(rect(panel), viewport)
+          && !live.some(i => /^preview-modifiers-(up|down)$/.test(i.key))
+          && rows.every(i => visible(i) && i.target && contains(viewport, rect(i))) && parts.length >= expected.length
+          && parts.every(i => visible(i) && i.scrollViewports.length === 1 && sameViewport(i.scrollViewports[0]) && contains(viewport, rect(i)));
+        return { fits, modelIds, viewport, panel: panel && rect(panel), rows: rows.map(i => i && ({ key: i.key, hidden: i.hidden, bounds: rect(i) })) };
+      });
+      console.log(`  fit ${label} ${mode}: ${JSON.stringify(fitted)}`);
+    }
+    if ((!down || down.hidden || !down.disabled) && !fitted?.fits)
+      throw new Error(`Scroll did not reach the verified end: ${key} (${label} ${mode}) after ${pressed} presses: ${JSON.stringify({ down, fitted })}`);
   }
   if (presses[label]) await page.waitForTimeout(100);
 }
 // Pre-capture presses through real native controls (state the shared screens keep local, e.g. the open song editor).
-const OPEN_PRESSES = { 'home-v2-preview-song-editor': ['preview-song-0'], 'home-v2-avatar-icons': ['avatar-tab-icon'] };
+const OPEN_PRESSES = { 'home-v2-preview-song-editor': ['preview-song-0'], 'home-v2-avatar-icons': ['avatar-tab-icon'],
+  'home-v2-u13-dashboard-features-phone': ['u13-dash-tab-perms'], 'home-v2-u13-dashboard-data-phone': ['u13-dash-tab-data'] };
 async function openPresses(page, label) {
+  if (label === 'home-v2-preview-song-editor' || label === 'home-v2-narrow-preview-workout') {
+    const narrow = await page.evaluate(() => window.__ml.isNarrow());
+    // The composite playlist header may scroll with the songs. Reach controls through
+    // its real chevrons, never by replacing presenter-local offsets or model facts.
+    const press = async (key, arrow = 'preview-songs-down') => {
+      for (let n = 0; n <= END_PRESS_CAP; n++) {
+        await page.waitForFunction(() => !window.__ml.scrollBusy(), null, { timeout: 5000 });
+        const ready = await page.evaluate(key => [...window.__ml.kit.items].some(i => i.alive && !i.removing
+          && i.key === key && i.target && !i.target.disabled && !i.hidden && !i.disabled && i.show >= .99), key);
+        if (ready) {
+          if (!await page.evaluate(key => window.__ml.select(key), key)) throw new Error(`Preview control unavailable: ${key}`);
+          await page.waitForFunction(() => window.__ml.settled(), null, { timeout: 5000 });
+          await page.waitForTimeout(150); return;
+        }
+        if (n === END_PRESS_CAP || !await page.evaluate(key => window.__ml.select(key), arrow))
+          throw new Error(`Preview control unreachable: ${key} (${label})`);
+        await page.waitForTimeout(350);
+      }
+    };
+    await page.evaluate(() => {
+      const keys = ['preview-workout', 'preview-mode-flow', 'preview-difficulty', 'preview-charts', 'preview-theme', 'preview-progress',
+        ...(window.__ml.isNarrow() ? [] : ['preview-modifiers', 'preview-playlist'])];
+      window.__mlShotPreviewParts = keys.map(key => {
+        const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
+        if (!it) throw new Error(`Missing Preview baseline: ${key}`);
+        return { it, root: it.root, x: it.x, y: it.y, w: it.w, h: it.h };
+      });
+    });
+    const check = async (overlay = null) => {
+      const valid = await page.evaluate(overlay => {
+        const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing);
+        const panel = key => live.find(i => i.key === key && i.kind === 'panel');
+        const baseline = window.__mlShotPreviewParts;
+        const center = baseline.find(({ it }) => it.key === 'preview-workout');
+        return baseline.every(({ it, root }) => live.includes(it) && it.root === root)
+          && Boolean(center.it.hidden) === Boolean(overlay)
+          && (!overlay || (() => { const p = panel(overlay); return p && !p.hidden && ['x', 'y', 'w', 'h'].every(k => p[k] === center[k]); })())
+          && (overlay !== 'preview-description' || live.some(i => i.key === 'preview-description-copy-text'))
+          && (overlay !== 'preview-report' || (() => {
+            const options = window.__ml.previewV2Model()?.playlist.reportOptions;
+            return options?.length > 0 && options.every(option => live.some(i => i.key === `preview-report-option-${option.id}`));
+          })())
+          && (window.__ml.isNarrow() ? (overlay ? !live.some(i => !i.hidden && (i.switcherTab || ['preview-modifiers', 'preview-playlist'].includes(i.key)))
+            : !center.it.hidden && live.some(i => i.key === 'preview-tab-workout' && !i.hidden))
+            : ['preview-modifiers', 'preview-playlist'].every(key => !panel(key)?.hidden))
+          // preview-report is ALSO the playlist toolbar plate; only kind:panel is an overlay.
+          && ['preview-description', 'preview-report', 'preview-song-editor'].every(key => key === overlay || !panel(key));
+      }, overlay);
+      if (!valid) throw new Error(`Preview center lifecycle mismatch: ${overlay ?? 'Settings'}`);
+    };
+    if (narrow) await press('preview-tab-playlist');
+    await press('preview-playlist-description'); await check('preview-description');
+    await press('preview-overlay-close'); await check();
+    if (narrow) await press('preview-tab-playlist');
+    await press('preview-report', 'preview-songs-up'); await check('preview-report');
+    await press('preview-overlay-close'); await check();
+    if (narrow) await press('preview-tab-playlist');
+    await press('preview-song-0'); await check('preview-song-editor');
+    const description = await page.evaluate(() => { const p = window.__ml.previewV2Model()?.playlist;
+      return p?.id === 'search-1' && p.songs[0]?.id === '0' ? p.songs[0].description : null; });
+    if (typeof description !== 'string' || !description.trim()) throw new Error('Required search-1 first-song description fixture missing; not exercised/accepted');
+    await press('preview-song-description', 'preview-editor-up'); await check('preview-description');
+    const fullDescription = await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-description-copy-text');
+      return i ? (window.__mlShotText.get(i.canvas) ?? []).join(' ') : null; });
+    if (fullDescription !== description) throw new Error('Required search-1 native song Read More does not draw its full supplied description');
+    await press('preview-overlay-close'); await check('preview-song-editor');
+    await press('preview-song-report', 'preview-editor-up'); await check('preview-report');
+    await press('preview-overlay-close'); await check('preview-song-editor');
+    await press('preview-song-close'); await check();
+    if (label === 'home-v2-preview-song-editor') { await press('preview-song-0'); await check('preview-song-editor'); }
+    return; // Keep the existing editor/phone Settings images and IDs; no intermediate captures.
+  }
   for (const key of OPEN_PRESSES[label] ?? []) {
     await page.waitForFunction(key => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === key && i.target && !i.hidden && !i.disabled && i.show >= 1), key, { timeout: 5000 });
     if (!await page.evaluate(key => window.__ml.select(key), key)) throw new Error(`Control unavailable: ${key} (${label})`);
@@ -986,20 +1133,40 @@ for (const xr of [false, true]) {
         const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
         // A Modifiers list paged to its end (SCROLL_PRESSES) hides the first rows: its locked/greyed rule is read off
         // the rows actually shown (Knee strikes, Mirror, Playback Speed), not the hidden Lane changes row.
-        // Derrick 13:34: One-handed/Seated (free) lead the list; lane90 is the first Pro row. A list paged to its end
-        // shows knees/mirror/speed instead: read the lock rule off the rows actually shown.
-        const paged = !live.some(i => i.key === 'preview-mod-lane90'), probeMod = paged ? 'preview-mod-knees' : 'preview-mod-lane90';
+        // Lane Changes is one cycling pill with option authorization, never a native Pro lock.
+        const paged = !live.some(i => i.key === 'preview-mod-lane');
+        const proRows = live.filter(i => /^preview-mod-(obstacles|nobombs|knees|mirror|speed)$/.test(i.key));
         const freeRows = ['preview-mod-onehanded', 'preview-mod-seated'].filter(k => live.some(i => i.key === k));
         if (freeRows.some(k => live.some(i => i.key === k && i.locked))) return false;
-        const lane = live.find(i => i.key === 'preview-mod-lane90');
-        // The song-editor state replaces the playlist list with the editor for song 0 (its Play/Skip pair).
-        const right = label === 'home-v2-preview-song-editor' ? ['preview-song-editor', 'preview-song-play', 'preview-song-skip', 'preview-song-charts', 'preview-song-reset'] : ['preview-playlist', 'preview-workout-cta', 'preview-song-0'];
-        return ['preview-modifiers', 'preview-workout', 'preview-mode-flow', ...right].every(key => live.some(i => i.key === key))
+        const lane = live.find(i => i.key === 'preview-mod-lane'), laneModel = ml.previewV2Model()?.modifiers.find(m => m.id === 'lane');
+        const paid = patch.account === 'premium', vr = patch.input === 'vr';
+        if (!laneModel || laneModel.kind !== 'lane-changes' || laneModel.lane !== (paid && vr ? patch.prefs.modifiers.lane : 'off')
+          || JSON.stringify(laneModel.options) !== JSON.stringify(['off', '90', '360'].map(value => ({ value, disabled: value !== 'off' && (!paid || !vr), locked: value !== 'off' && !paid })))) return false;
+        // Song editing replaces only the CENTER presentation. Settings stays mounted
+        // but suspended; the wide Modifiers and Playlist scopes survive unchanged.
+        const mounted = [...ml.kit.items].filter(i => i.alive && !i.removing);
+        const has = key => mounted.some(i => i.key === key), visible = key => live.some(i => i.key === key);
+        const panel = key => mounted.find(i => i.key === key && i.kind === 'panel');
+        const editor = label === 'home-v2-preview-song-editor', settings = panel('preview-workout');
+        const center = panel('preview-song-editor');
+        const required = ['preview-playlist-header', 'preview-cover', 'preview-bookmark', 'preview-share', 'preview-report',
+          'preview-workout-cta', 'preview-shuffle', 'preview-song-0', 'preview-mode-flow', 'preview-difficulty', 'preview-charts'];
+        if (!required.every(has) || !visible('preview-modifiers') || !visible('preview-playlist')
+          || !settings || Boolean(settings.hidden) !== editor || Boolean(center) !== editor
+          || mounted.some(i => i.kind === 'panel' && ['preview-description', 'preview-report'].includes(i.key))) return false;
+        if (editor && (!center || center.hidden || center.x !== settings.x || center.w !== settings.w
+          || !['preview-song-editor-header', 'preview-song-cover', 'preview-song-share', 'preview-song-report', 'preview-song-preview',
+            'preview-song-play', 'preview-song-skip', 'preview-song-difficulty', 'preview-song-charts', 'preview-song-reset', 'preview-song-close'].every(has)
+          || !mounted.find(i => i.key === 'preview-song-preview')?.disabled
+          || ml.previewV2Model()?.playlist.songs[0]?.audioPreview?.enabled !== false
+          || ml.previewV2Model()?.playlist.songs[0]?.audioPreview?.playing !== false)) return false;
+        return (editor || visible('preview-mode-flow'))
           && ml.homeV2State.panel === (from ?? 'search') && (!patch.prefs || (ml.state.prefs.mode === patch.prefs.mode && ml.previewModifiers().lane === patch.prefs.modifiers.lane))
-          && (paged || Boolean(lane?.greyed) === (patch.input === 'webcam'))
+          && (paged || (!lane.locked && Boolean(lane.greyed) === (!paid || !vr)))
           // Free content (Derrick 08:06): the Workout CTA and Flow are never locked; non-Pro locks only Boxing/Mixed/modifiers.
           && !live.some(i => ['preview-workout-cta', 'preview-mode-flow', 'preview-difficulty'].includes(i.key) && i.locked)
-          && (patch.account === 'premium' ? !live.some(i => i.locked) : ['preview-mode-boxing', 'preview-mode-mixed', 'preview-theme', probeMod, ...(paged ? ['preview-mod-mirror', 'preview-mod-speed'] : [])].every(k => live.some(i => i.key === k && i.locked)));
+          && (paid ? !live.some(i => i.locked) : proRows.length > 0 && proRows.every(i => i.locked)
+            && ['preview-mode-boxing', 'preview-mode-mixed', 'preview-theme'].every(k => live.some(i => i.key === k && i.locked)));
       }, [s[0], s[3], s[2].fromParams?.panel]);
       if (!valid) throw new Error(`Playlist preview capture contract mismatch: ${s[0]} ${mode}`);
     }
@@ -1021,9 +1188,11 @@ for (const xr of [false, true]) {
       if (!valid) throw new Error(`Theme selector capture contract mismatch: ${mode}`);
     }
     if (s[0].startsWith('home-v2-create-') || s[0].startsWith('home-v2-recordings')) {
-      const expected = { 'home-v2-create-playlists': ['create-playlists-list', 'create-editor', 'create-preview'], 'home-v2-create-new': ['create-catalog-filters', 'create-catalog-results', 'create-draft'],
+      const expected = { 'home-v2-create-playlists': ['create-playlists-list', 'create-editor', 'create-preview'], 'home-v2-create-new': ['create-catalog-panel', 'create-songs-panel', 'create-playlist-panel'],
         'home-v2-create-upload': ['create-upload', 'create-upload-rights', 'create-upload-action'], 'home-v2-create-dmca': ['create-strikes', 'create-replace', 'create-strike-info'],
-        'home-v2-recordings': ['rec-slots', 'rec-summary', 'rec-manage'], 'home-v2-recordings-playback': ['rec-info', 'rec-player', 'rec-moments'] }[s[0]];
+        'home-v2-recordings': ['rec-slots', 'rec-summary', 'rec-manage'], 'home-v2-recordings-playback': ['rec-info', 'rec-watch', 'rec-moments'],
+        'home-v2-recordings-delete-confirm': ['rec-slots', 'rec-manage', 'rec-delete-confirm-0'], 'home-v2-create-new-phone': ['create-catalog-panel', 'create-songs-panel', 'create-playlist-panel'],
+        'home-v2-recordings-phone': ['rec-slots', 'rec-summary', 'rec-manage'], 'home-v2-recordings-playback-phone': ['rec-info', 'rec-watch', 'rec-moments'] }[s[0]];
       const valid = await page.evaluate(keys => {
         const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
         return keys.every(key => live.some(i => i.key === key)) && live.some(i => /^v2-nav-(create|recordings|more)$/.test(i.key));
@@ -1032,15 +1201,25 @@ for (const xr of [false, true]) {
     }
     if (/^home-v2-(light-)?u13-/.test(s[0])) {
       const want = { 'home-v2-u13-parent-email': ['u13-email-field', 'ob-step-parent'], 'home-v2-u13-pending': ['ob-next', 'u13-pending-status'], 'home-v2-u13-pending-check': ['ob-next', 'u13-pending-status', 'u13-resend'],
-        'home-v2-u13-approved': ['u13-approved-features', 'ob-next'], 'home-v2-u13-parent-dashboard': ['u13-dash-child', 'u13-withdraw'],
+        'home-v2-u13-approved': ['u13-approved-features', 'ob-next'], 'home-v2-u13-parent-dashboard': ['u13-dash-child', 'child-consent', 'u13-withdraw'],
         'home-v2-u13-child-settings': ['u13-child-voice', 'u13-child-friends'],
         'home-v2-light-u13-child-settings': ['u13-child-voice', 'u13-child-friends'],
         'home-v2-u13-settings-family': ['v2-settings-family'], 'home-v2-u13-family': ['u13-family-child-tidal-fox', 'u13-family-child-pip-lark'],
-        'home-v2-u13-dashboard-kai': ['u13-dash-child', 'u13-kai-link'], 'home-v2-u13-teen-parent': ['u13-email-field', 'ob-step-parent'] }[s[0]];
-      const valid = await page.evaluate(want => {
+        'home-v2-u13-dashboard-kai': ['u13-dash-child', 'u13-kai-link'], 'home-v2-u13-teen-parent': ['u13-email-field', 'ob-step-parent'],
+        'home-v2-u13-expired': ['ob-next', 'u13-change', 'u13-guest'], 'home-v2-u13-declined': ['ob-next', 'u13-ask-again'],
+        'home-v2-u13-withdraw-confirm': ['u13-confirm-panel', 'u13-confirm-body', 'u13-confirm-cancel', 'u13-confirm-yes'],
+        'home-v2-u13-dashboard-withdrawn': ['child-consent', 'u13-perms-status', 'u13-withdraw'],
+        'home-v2-u13-parent-email-phone': ['u13-email-field', 'u13-guest'], 'home-v2-u13-pending-phone': ['u13-pending-status', 'u13-resend'],
+        'home-v2-u13-approved-phone': ['u13-approved-features', 'ob-next'], 'home-v2-u13-child-settings-phone': ['u13-child-friends'],
+        'home-v2-u13-family-phone': ['u13-family-child-tidal-fox', 'u13-family-child-pip-lark'],
+        'home-v2-u13-dashboard-child-phone': ['u13-dash-tab-child', 'child-profile', 'child-consent'],
+        'home-v2-u13-dashboard-features-phone': ['u13-dash-tab-perms', 'u13-perm-friends', 'u13-kai-link'],
+        'home-v2-u13-dashboard-data-phone': ['u13-dash-tab-data', 'data-week', 'u13-withdraw'] }[s[0]];
+      const valid = await page.evaluate(([want, phone]) => {
         const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
-        return want.every(k => live.some(i => i.key === k || (window.__ml.isNarrow() && /^u13-(dash|withdraw|child)/.test(k))));
-      }, want);
+        // The new -phone states check their own narrow composition, with no narrow exemption.
+        return want.every(k => live.some(i => i.key === k || (!phone && window.__ml.isNarrow() && /^u13-(dash|withdraw|child)/.test(k))));
+      }, [want, s[0].endsWith('-phone')]);
       if (!valid) throw new Error(`Under-13 capture contract mismatch: ${s[0]} ${mode}`);
     }
     if (s[0].startsWith('home-v2-avatar')) {
@@ -1127,6 +1306,20 @@ for (const xr of [false, true]) {
           && (!params.draft || Object.entries(params.draft).every(([key, value]) => ml.nav.params.draft[key] === value));
       }, [s[1], s[2]]);
       if (!valid) throw new Error(`Round3 capture contract missing: ${s[0]} ${mode}`);
+    }
+    // Setup routes mount the kit's shared Setup body (createSetupScreen): its panel and the state's kit parts exist,
+    // and no local drawing of the replaced layout remains (ob-panel / allow-camera / camera-retry).
+    if (['setup', 'setup-webcam', 'setup-vr'].includes(s[1])) {
+      const r = await page.evaluate(([screen, params]) => {
+        const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden), has = k => live.some(i => i.key === k);
+        const step = params.step === 'torso' ? 'framing' : params.step ?? 'permission';
+        const want = screen === 'setup' ? ['setup-panel', 'setup-header', 'setup-webcam', 'setup-vr']
+          : screen === 'setup-vr' ? ['setup-panel', 'setup-header', ...(ml.menu.xr.active ? [] : ['enter-vr'])]
+          : ['framing', 'framing-ok'].includes(step) ? ['setup-panel', 'setup-header', 'camera-preview', 'setup-camera-guide', 'setup-camera-status']
+          : ['setup-panel', 'setup-header', 'camera-preview', ...(has('ob-next') ? [] : ['setup-camera-action'])] // shell Next owns Allow / Try again;
+        return { missing: want.filter(k => !has(k)), stale: ['ob-panel', 'allow-camera', 'camera-retry'].filter(has) };
+      }, [s[1], s[2]]);
+      if (r.missing.length || r.stale.length) throw new Error(`Setup capture contract mismatch: ${s[0]} ${mode} ${JSON.stringify(r)}`);
     }
     if (['home-v2-friends-scrolled', 'home-v2-activity-scrolled'].includes(s[0])) {
       const feed = s[0].includes('friends') ? 'friends' : 'activity';

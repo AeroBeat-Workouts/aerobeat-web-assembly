@@ -1,9 +1,8 @@
 // Screens: each builds its glass parts for the kit and returns them (main.js reveals them).
 // Layout is on the 1600x1000 design frame. The system strip sits bottom centre (y 930-990) and the
 // account chip top right; screens keep clear of both.
-import { C, SOFT, T, fitText, glyph, crown, crownBadge, coverDisc, coverRect, hairline, sunPill, toggle, wrapLines, rr,
-  mat, palette, buildOnboarding, onboardingPanel, onboardingButton, onboardingChoice, onboardingGeometry, firstRunOnly, strokeWidth } from '@aerobeat/web-ui/menu-kit';
-import { TEXT_MIN, BODY, TARGET_GAP, liveOnboardingGeometry } from './tokens.js';
+import { C, SOFT, T, crown, crownBadge, coverDisc, coverRect, hairline, sunPill, toggle, wrapLines,
+  mat, buildOnboarding, onboardingGeometry, firstRunOnly, strokeWidth } from '@aerobeat/web-ui/menu-kit';
 import { PLAYLISTS, LIBRARY, MUSIC, FRIENDS, state, isPaid, signedIn } from './data.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
 import { cover } from './data.js';
@@ -14,11 +13,11 @@ import { discoveryScreens, discoveryPlaylists, discoveryState } from './screens-
 import { feedbackScreens } from './screens-feedback.js';
 import { nextHomeScreens } from './screens-next-home.js';
 import { nextSocialScreens } from './screens-next-social.js';
-import { nextOptionsScreens, nextOptionsState } from './screens-next-options.js';
+import { nextOptionsScreens } from './screens-next-options.js';
 import { nextFormScreens } from './screens-next-form.js';
 import { demoAction } from './demo-picker.js';
 import { mockCalibrationPanel } from './mock-calibration.js';
-import { createCalibrationScreen } from '@aerobeat/web-ui/screens';
+import { createCalibrationScreen, createSetupScreen } from '@aerobeat/web-ui/screens';
 import { mountScreen } from './shared-screen.js';
 import { tracking, startTrackingLoad, retryTrackingLoad, trackingReady, trackingModel, onTracking, resetTracking, setTrackingInFrame } from './mock-tracking.js';
 import { homeV2Screens } from './screens-home-v2.js';
@@ -54,29 +53,26 @@ const backCorner = (kit, nav, sub = null) => kit.add({ kind: 'pill', corner: tru
 // bars when present, otherwise a Back-only shell bar. Sign-in is not offered here: it happens
 // after calibration from the main menu. Calibration is one-time (Derrick 16:53): a returning
 // player starts at Home (main.js) and only reaches this choice again from Settings.
+// The body is the kit's shared Setup presenter (@aerobeat/web-ui/screens createSetupScreen, view 'input'); this host
+// supplies the Webcam/VR choices and selection, and owns the step tracker, Next and the body-tracking load.
 function setup(ctx) {
-  const { kit, nav, state: st } = ctx;
-  const known = st.account !== 'guest', geo = liveOnboardingGeometry();
-  const panel = onboardingPanel(kit, 'ob-panel', null, { title: known ? `Welcome Back, ${st.handle.split('#')[0]}` : 'Welcome To AeroBeat', subtitle: 'How are you working out today?' });
+  const { nav, params, state: st } = ctx;
+  const known = st.account !== 'guest';
+  const choice = (id, label, detail) => ({ id, kind: id, label, detail, selected: st.input === id, available: true, disabled: false });
+  const model = () => ({ view: 'input', title: known ? `Welcome Back, ${st.handle.split('#')[0]}` : 'Welcome To AeroBeat',
+    subtitle: 'How are you working out today?', busy: false, disabled: false, account: null,
+    choices: [choice('webcam', 'Webcam', 'Play with your camera'), choice('vr', 'VR', 'Play in your headset')] });
+  // Choosing Webcam starts the body-tracking load at once (Derrick Dec 9 11:13); VR never loads it.
+  const screen = mountScreen(ctx, createSetupScreen, { model: model(), actions: { selectInput(id) {
+    if (nav.current !== 'setup' || nav.params !== params) return;
+    if (id === 'webcam') startTrackingLoad();
+    st.input = id; screen.update(model()); ob.setCanNext(true);
+  } } });
   const ob = buildOnboardingNav(ctx, { step: 'camera', canNext: Boolean(st.input),
     // Back exists only when re-choosing input after calibration (Settings > Input).
     onBack: st.input && st.calibrated ? () => nav.back() : null,
     onNext: () => { if (st.input === 'webcam') startTrackingLoad(); if (st.input) nav.go(st.input === 'vr' ? 'setup-vr' : 'setup-webcam'); } });
-  // Two tiles inside the 24px inner padding, TARGET_GAP apart: side by side on wide frames,
-  // stacked on phones so each subtitle keeps its full copy at the legible size.
-  const tiles = [], stack = geo.narrow;
-  // Stacked: the band below the title (y 340) to the panel's inner edge (y 824) holds two 230 tiles.
-  const tileW = stack ? geo.w - 48 : (geo.w - 48 - TARGET_GAP) / 2, tileH = stack ? 230 : 360;
-  // Wide: just below the live panel's centre (588 on the 1600x1000 frame), so taller centres keep them in the middle.
-  const at = i => stack ? [800, 340 + tileH / 2 + i * (tileH + TARGET_GAP)] : [800 + (i - 0.5) * (tileW + TARGET_GAP), geo.panelY + 99];
-  // Choosing Webcam starts the body-tracking load at once (Derrick Dec 9 11:13); VR never loads it.
-  const choose = (input) => { if (input === 'webcam') startTrackingLoad(); st.input = input; for (const t of tiles) t.set({ selected: t.input === input }); ob.setCanNext(true); };
-  for (const [i, [input, icon, label, sub]] of [['webcam', 'webcam', 'Webcam', 'Play with your camera'], ['vr', 'headset', 'VR', 'Play in your headset']].entries()) {
-    const [x, y] = at(i);
-    const tile = onboardingChoice(kit, `setup-${input}`, x, y, tileW, tileH, { icon, label, sub, selected: st.input === input, onSelect: () => choose(input) });
-    tile.input = input; tiles.push(tile);
-  }
-  return [panel, ...tiles, ...ob.parts];
+  return [...screen.parts, ...ob.parts];
 }
 // Live camera for the framing picture (Derrick Dec 7 18:46): once permission is given the camera is on, so
 // framing shows the actual feed, mirrored. One stream is kept while the athlete stays on Webcam setup and is
@@ -105,107 +101,84 @@ function stopCamera() {
   if (camera.video) camera.video.srcObject = null;
   camera.stream = null; camera.video = null;
 }
-/** Mirrored cover-fit of the live video into a rounded picture rectangle. */
-function drawMirroredVideo(g, video, x, y, w, h) {
-  const vw = video.videoWidth, vh = video.videoHeight;
-  if (!vw || !vh) return false;
-  const k = Math.max(w / vw, h / vh), dw = vw * k, dh = vh * k;
-  g.save(); rr(g, x, y, w, h, 18); g.clip();
-  g.translate(x + w, y); g.scale(-1, 1);
-  g.drawImage(video, (w - dw) / 2, (h - dh) / 2, dw, dh);
-  g.restore();
-  return true;
+/** The host frame pump shared by Webcam framing and the body-tracking view: copies the live <video> mirrored into a
+ * host canvas on a timer (not window rAF, which pauses inside an immersive XR session), a new frame version per tick
+ * (~30 Hz), then calls publish(). Returns the presenter frame (null until the first frame, or with no camera). The
+ * camera stops once the owning screen is gone and the athlete has left Webcam setup and the tracking view. */
+function cameraFeed(nav, alive, publish, onEnd = () => {}) {
+  const frame = { canvas: document.createElement('canvas'), video: null, mirrored: true, version: 0, live: false, resolved: false };
+  // Review/test probe (tools/webcam-bounds.mjs, e2e): this screen's published canvas, its source video and version.
+  window.__mlSetupFrame = frame;
+  const end = () => { onEnd(); if (!['setup-webcam', 'setup-tracking'].includes(nav.current)) stopCamera(); };
+  liveCamera().then((video) => {
+    frame.video = video; frame.resolved = true;
+    if (!alive()) { end(); return; }
+    if (!video) return;
+    const pump = setInterval(() => {
+      if (!alive()) { clearInterval(pump); end(); return; }
+      const vw = video.videoWidth, vh = video.videoHeight;
+      if (!vw || !vh) return;
+      const c = frame.canvas;
+      if (c.width !== vw || c.height !== vh) { c.width = vw; c.height = vh; }
+      const g = c.getContext('2d');
+      g.setTransform(-1, 0, 0, 1, vw, 0); g.drawImage(video, 0, 0, vw, vh); g.setTransform(1, 0, 0, 1, 0, 0);
+      frame.live = true; frame.version++;
+      publish();
+    }, 33);
+  });
+  return () => frame.live ? { source: frame.canvas, frameVersion: frame.version, width: frame.canvas.width, height: frame.canvas.height } : null;
 }
+// Webcam setup body: the kit's shared Setup presenter (view 'camera'). The host owns permission, the stream and frame
+// pump, the mock fixtures, the framing-ok auto-advance and the onboarding shell.
 function setupWebcam(ctx) {
-  const { kit, nav, params, state: st } = ctx;
+  const { nav, params, state: st } = ctx;
   // Old torso links now open the single upper-body framing flow, not a second play mode.
   const step = params.step === 'torso' ? 'framing' : params.step ?? 'permission';
   const again = (step) => nav.go('setup-webcam', { ...params, step });
-  const firstRun = firstRunOnly(params), geo = liveOnboardingGeometry();
+  const here = () => nav.current === 'setup-webcam' && nav.params === params;
+  const firstRun = firstRunOnly(params);
   const ok = step === 'framing-ok', asking = step === 'permission' || step === 'blocked';
   const toTpose = () => { st.input = 'webcam'; nav.go('tpose', { then: params.from, thenParams: params.fromParams ?? {} }); };
-  const inner = geo.w - 48, panelTop = geo.panelY - geo.panelH / 2, innerBottom = panelTop + geo.panelH - 24;
-  // Derrick Dec 7 18:46: no subtitle on Webcam setup.
-  const parts = [onboardingPanel(kit, 'ob-panel', null, { title: 'Webcam setup' })];
-  // Framing help first: its wrapped height decides how tall the camera picture can be.
-  const arm = (params.from === 'next-settings' || params.from === 'home-v2') ? nextOptionsState.oneHanded : st.prefs.options.oneHanded ? 'selected' : 'off';
-  const armHelp = arm === 'left' ? 'Left elbow and wrist required; right arm optional.' : arm === 'right' ? 'Right elbow and wrist required; left arm optional.' : 'One-handed: only the selected arm is required; the other arm is optional.';
-  // Derrick Dec 7 17:13: no framing help text under the picture; the picture uses the full panel.
-  void arm; void armHelp;
-  const helpTop = innerBottom + 18;
-  // A short centre (kit MOBILE frame at near-square portrait aspects is only ~420 tall) keeps a minimum picture.
-  const pvTop = panelTop + 120, pvH = asking ? 260 : Math.max(170, helpTop - 18 - pvTop);
-  const pvW = asking ? inner : Math.min(560, inner);
-  const preview = kit.add({ kind: 'plate', noMat: true, x: 800, y: asking ? 480 : pvTop + pvH / 2, w: pvW, h: pvH, depth: 1.75, name: 'camera-preview', draw: (g, W, H) => {
-    if (asking) {
-      glyph(g, 'webcam', W / 2, 62, 40, palette.text);
-      const title = step === 'blocked' ? 'The camera is blocked' : 'AeroBeat needs your camera';
-      fitText(g, title, W / 2, 152, { size: BODY, align: 'center', color: palette.text, max: W - 40 });
-      if (step === 'blocked') wrapLines(g, 'Allow it in the address bar, then try again.', W - 40, { size: TEXT_MIN, weight: 400 }).slice(0, 2)
-        .forEach((line, i) => T(g, line, W / 2, 198 + i * 32, { size: TEXT_MIN, weight: 400, align: 'center', color: palette.mutedText, max: W - 40 }));
-      return;
-    }
-    // The live camera picture (mirrored), or a neutral placeholder when no camera stream exists.
-    const pic = { x: 20, y: 20, w: W - 40, h: Math.max(40, H - 96) };
-    rr(g, pic.x, pic.y, pic.w, pic.h, 18); g.fillStyle = '#3C5A6B'; g.fill();
-    const live = camera.video && camera.stream?.active && drawMirroredVideo(g, camera.video, pic.x, pic.y, pic.w, pic.h);
-    if (!live) glyph(g, 'webcam', W / 2, pic.y + pic.h / 2, 34, '#8FA9B8');
-    const guide = { x: W / 2 - 160, y: 34, w: 320, h: Math.max(40, H - 124) }, guideStroke = 3;
-    g.setLineDash([10, 8]); g.lineWidth = strokeWidth(guideStroke); g.strokeStyle = ok ? '#3FDDB0' : C.sun; rr(g, guide.x, guide.y, guide.w, guide.h, 14); g.stroke(); g.setLineDash([]);
-    // the status line sits on its own pill, below the camera picture
-    const msg = ok ? 'In view: starting T-pose' : 'Keep your head and arms visible';
-    sunPill(g, msg, W / 2, H - 62, TEXT_MIN, { align: 'center', fill: ok ? '#BFF3E3' : C.sun });
-  } });
-  parts.push(preview);
-  if (!asking) {
-    // Repaint the picture with each new camera frame (~30 fps) while this framing screen is live; stop the
-    // camera once the athlete leaves Webcam setup.
-    liveCamera().then((video) => {
-      if (!preview.alive || preview.removing) { if (nav.current !== 'setup-webcam') stopCamera(); return; }
-      preview.cameraVideo = video;
-      if (!video) { preview.redraw(); return; }
-      // A timer, not window rAF: window animation frames pause inside an immersive XR session.
-      const frame = setInterval(() => {
-        if (!preview.alive || preview.removing) { clearInterval(frame); if (nav.current !== 'setup-webcam') stopCamera(); return; }
-        preview.redraw();
-      }, 33);
-    });
-  } else if (step === 'blocked') stopCamera();
-  const btn = (name, label, onSelect, opts = {}) => onboardingButton(kit, name, 800, 680, 360, 75, label, onSelect,
-    { labelSize: BODY, fit: true, ...opts });
   // Ceremony rule (Derrick Quest 3 review Dec 7 12:22): in the onboarding shell, Allow / Try again is the
   // bottom-nav Next; only Settings re-entry (shared bars, no shell) keeps them in the centre panel.
   const shell = !ctx.sharedBars;
-  if (step === 'permission') {
-    if (!shell) parts.push(btn('allow-camera', 'Allow camera', () => again('framing'), { primary: true, icon: 'webcam' }));
-    mockPill(kit, 800, 790, 'Camera blocked', () => again('blocked'));
-  } else if (step === 'blocked') {
-    if (!shell) parts.push(btn('camera-retry', 'Try again', () => again('permission')));
-  } else {
-    if (step === 'framing') mockPill(kit, 800, 760, 'Upper body in view', () => again('framing-ok'), 320);
-    // Existing design: the T-pose starts on its own once the body is in view; Next is also live.
-    if (ok) setTimeout(() => { if (nav.current === 'setup-webcam' && nav.params === params) toTpose(); }, 1600);
-  }
+  const action = shell ? null : step === 'permission' ? { kind: 'allowCamera', label: 'Allow camera', available: true, disabled: false }
+    : step === 'blocked' ? { kind: 'retryCamera', label: 'Try again', available: true, disabled: false } : null;
+  let feed = () => null;
+  // Derrick Dec 7 18:46: no subtitle on Webcam setup; Dec 7 17:13: no framing help text, the picture uses the panel.
+  const model = () => ({ view: 'camera', title: 'Webcam setup', subtitle: null, busy: false, disabled: false, camera: {
+    state: asking ? step : 'framing',
+    label: step === 'blocked' ? 'The camera is blocked' : step === 'permission' ? 'AeroBeat needs your camera' : null,
+    guidance: step === 'blocked' ? 'Allow it in the address bar, then try again.' : null,
+    status: asking ? null : ok ? 'In view: starting T-pose' : 'Keep your head and arms visible',
+    framing: asking ? null : { inFrame: ok }, frame: asking ? null : feed(), action } });
+  const screen = mountScreen(ctx, createSetupScreen, { model: model(), actions: {
+    allowCamera: () => { if (here()) again('framing'); }, retryCamera: () => { if (here()) again('permission'); } } });
+  if (!asking) feed = cameraFeed(nav, () => screen.parts.some(it => it.alive && !it.removing), () => { if (here()) screen.update(model()); });
+  else if (step === 'blocked') stopCamera();
+  if (step === 'permission') mockPill(ctx.kit, 800, 790, 'Camera blocked', () => again('blocked'));
+  else if (step === 'framing') mockPill(ctx.kit, 800, 760, 'Upper body in view', () => again('framing-ok'), 320);
+  // Existing design: the T-pose starts on its own once the body is in view; Next is also live.
+  if (ok) setTimeout(() => { if (here()) toTpose(); }, 1600);
   // First run (Derrick Dec 9 11:13): after permission, the body-tracking view, or straight to the T-pose when ready.
   const afterAllow = () => firstRun ? (trackingReady() ? toTpose() : (st.input = 'webcam', nav.go('setup-tracking', {}))) : again('framing');
   const forward = step === 'permission' ? { nextLabel: 'Allow', canNext: true, onNext: afterAllow }
     : step === 'blocked' ? { nextLabel: 'Try again', canNext: true, onNext: () => again('permission') } : { canNext: ok, onNext: toTpose };
-  if (shell) parts.push(...buildOnboardingNav(ctx, { step: firstRun ? 'camera' : null, onBack: () => nav.back(), ...forward }).parts);
-  return parts;
+  const ob = shell ? buildOnboardingNav(ctx, { step: firstRun ? 'camera' : null, onBack: () => nav.back(), ...forward }) : null;
+  return [...screen.parts, ...(ob?.parts ?? [])];
 }
 // Body-tracking view (Derrick Dec 9 11:13 + 11:34): after camera permission on first run, the shared Calibration
-// presenter's tracking view shows the live camera (mirrored into a host canvas, a new frameVersion per frame at
-// ~30 Hz), the guidance, and the (mock) MediaPipe load's progress ring. Ready shows soft framing info only; Next
-// (host bottom-right) is live once tracking is ready and goes to the T-pose. Failure shows the error and Retry.
+// presenter's tracking view shows the live camera (the shared host frame pump above), the guidance, and the (mock)
+// MediaPipe load's progress ring. Ready shows soft framing info only; Next (host bottom-right) is live once tracking
+// is ready and goes to the T-pose. Failure shows the error and Retry.
 // The host stops the camera when the athlete leaves Webcam setup and this view (including for the T-pose).
 function setupTracking(ctx) {
   const { nav, params, state: st } = ctx;
   const here = () => nav.current === 'setup-tracking' && nav.params === params;
-  const frame = { canvas: document.createElement('canvas'), version: 0, live: false };
-  const feed = () => frame.live ? { source: frame.canvas, frameVersion: frame.version, width: frame.canvas.width, height: frame.canvas.height } : null;
+  const alive = () => screen.parts.some(it => it.alive && !it.removing);
+  const feed = cameraFeed(nav, alive, () => sync(), () => off());
   const screen = mountScreen(ctx, createCalibrationScreen, { model: trackingModel(feed()), actions: { retry: () => { if (here()) retryTrackingLoad(); } } });
   let ob = null;
-  const alive = () => screen.parts.some(it => it.alive && !it.removing);
   const sync = () => {
     if (!here()) { if (!alive()) off(); return; }
     const model = trackingModel(feed());
@@ -222,34 +195,18 @@ function setupTracking(ctx) {
   demoAction({ kit: ctx.kit, name: 'tracking-indeterminate', label: 'Body tracking: load without a known size', onSelect: () => reload({ progress: 'indeterminate' }) });
   demoAction({ kit: ctx.kit, name: 'tracking-fail', label: 'Body tracking: fail the load', onSelect: () => reload({ progress: 'known', failAttempts: 1 }) });
   demoAction({ kit: ctx.kit, name: 'tracking-framing', label: () => `Body tracking: ${tracking.inFrame ? 'in frame' : 'too close'}`, onSelect: () => setTrackingInFrame(!tracking.inFrame) });
-  liveCamera().then((video) => {
-    if (!alive()) { off(); if (!['setup-webcam', 'setup-tracking'].includes(nav.current)) stopCamera(); return; }
-    if (!video) return;
-    // A timer, not window rAF (paused inside an immersive XR session). Each tick publishes one new mirrored frame.
-    const pump = setInterval(() => {
-      if (!alive()) { clearInterval(pump); off(); if (!['setup-webcam', 'setup-tracking'].includes(nav.current)) stopCamera(); return; }
-      const vw = video.videoWidth, vh = video.videoHeight;
-      if (!vw || !vh) return;
-      const c = frame.canvas;
-      if (c.width !== vw || c.height !== vh) { c.width = vw; c.height = vh; }
-      const g = c.getContext('2d');
-      g.setTransform(-1, 0, 0, 1, vw, 0); g.drawImage(video, 0, 0, vw, vh); g.setTransform(1, 0, 0, 1, 0, 0);
-      frame.live = true; frame.version++;
-      sync();
-    }, 33);
-  });
   return [...screen.parts, ...(ob?.parts ?? [])];
 }
+// VR setup body: the kit's shared Setup presenter (view 'vr'); the host owns XR entry and the shell.
 function setupVr(ctx) {
   const { kit, nav, menu, params } = ctx;
-  const parts = [onboardingPanel(kit, 'ob-panel', null, { title: 'VR setup', subtitle: menu.xr.active ? 'You are in VR. Choose Next to calibrate.' : 'Put on your headset and press Enter VR.' })];
-  if (!menu.xr.active) {
-    parts.push(onboardingChoice(kit, 'enter-vr', 800, 560, 360, 300, { icon: 'headset', label: 'Enter VR', sub: menu.xr.available ? 'Start your headset session' : 'Connect a headset to continue',
-      onSelect: () => (menu.xr.available ? menu.xr.enter().catch(() => {}) : nav.go('tpose')) }));
-    demoAction({ kit, name: 'setup-vr-calibrate', label: 'Continue to calibration', onSelect: () => nav.go('tpose') });
-  }
-  if (!ctx.sharedBars) parts.push(...buildOnboardingNav(ctx, { step: firstRunOnly(params) ? 'camera' : null, canNext: menu.xr.active, onBack: () => nav.back(), onNext: () => nav.go('tpose') }).parts);
-  return parts;
+  const screen = mountScreen(ctx, createSetupScreen, { model: { view: 'vr', title: 'VR setup', busy: false, disabled: false,
+    subtitle: menu.xr.active ? 'You are in VR. Choose Next to calibrate.' : 'Put on your headset and press Enter VR.',
+    entry: menu.xr.active ? null : { label: 'Enter VR', detail: menu.xr.available ? 'Start your headset session' : 'Connect a headset to continue', available: true, disabled: false } },
+  actions: { enterVr: () => (menu.xr.available ? menu.xr.enter().catch(() => {}) : nav.go('tpose')) } });
+  if (!menu.xr.active) demoAction({ kit, name: 'setup-vr-calibrate', label: 'Continue to calibration', onSelect: () => nav.go('tpose') });
+  const ob = ctx.sharedBars ? null : buildOnboardingNav(ctx, { step: firstRunOnly(params) ? 'camera' : null, canNext: menu.xr.active, onBack: () => nav.back(), onNext: () => nav.go('tpose') });
+  return [...screen.parts, ...(ob?.parts ?? [])];
 }
 const setupVrScreen = { build: setupVr, strip: false, onboarding: firstRunOnly, onXr: ({ nav, menu }) => { if (menu.xr.active) nav.go('tpose', {}); } };
 

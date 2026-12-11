@@ -22,7 +22,7 @@ import { country } from './screens-country.js';
 import { needsParentConsent, kaiConsentAge } from './kai-mock.js';
 import { savedCalibration, saveCalibration } from './mock-calibration.js';
 import { createAccountScreen, createAccountPrivacyScreen, createFriendsScreen, createThemeSwapScreen,
-  createBirthdayScreen, createBirthdayHelloScreen, createHandleScreen } from '@aerobeat/web-ui/screens';
+  createBirthdayScreen, createBirthdayHelloScreen, createHandleScreen, createAgeNoticeScreen } from '@aerobeat/web-ui/screens';
 import { mountScreen } from './shared-screen.js';
 export { multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration } from './screens-multiplayer.js';
 
@@ -524,27 +524,16 @@ function birthdayHello(ctx) {
 }
 /** Under-13 signup stop, inside the onboarding centre panel (no step tracker: signup ended). */
 function under13Notice(ctx) {
-  const { kit, nav, menu } = ctx;
-  const { top, inner } = centre(menu);
+  const { nav } = ctx;
   const leave = () => { const [id, p] = creationBack(); nav.go(id, p); };
-  // From Country (a country without child accounts yet) or an Account birthday edit.
+  // From Country (a country without child accounts yet) or an Account birthday edit. The body is the kit's shared
+  // Age Notice (balanced headline + detail in the onboarding panel); the host supplies the copy and owns Next/Back.
   const where = ctx.params.country;
   const minAge = ctx.params.consentAge ?? 13;
   const headline = where ? `Accounts for kids under ${minAge} aren't ready in ${where} yet.` : `You need to be ${minAge} or older to have an AeroBeat account.`;
-  const panel = onboardingPanel(kit, 'ob-panel', (g, W) => {
-    // Critic r1 174: balanced lines (no one-word orphan) at a normal 1.25 line height.
-    const lh = Math.round(H3 * 1.25);
-    let lines = wrapLines(g, headline, W - 80, { size: H3, weight: 700 });
-    for (let room = W - 100; room > 200 && lines.length > 1; room -= 20) {
-      const next = wrapLines(g, headline, room, { size: H3, weight: 700 });
-      if (next.length > lines.length) break; lines = next;
-    }
-    lines.forEach((line, i) => T(g, line, W / 2, 190 + i * lh, { size: H3, align: 'center', color: palette.text, max: W - 80 }));
-    const sub = wrapLines(g, 'You can keep playing as a guest.', W - 80, { size: LABEL_SM, weight: 400 });
-    sub.forEach((line, i) => T(g, line, W / 2, 190 + (lines.length - 1) * lh + 28 + LABEL_SM + i * Math.round(LABEL_SM * 1.3), { size: LABEL_SM, weight: 400, align: 'center', color: palette.mutedText, max: W - 80 }));
-  });
+  const notice = mountScreen(ctx, createAgeNoticeScreen, { model: { headline, detail: 'You can keep playing as a guest.' }, actions: {} });
   // Rule 13 (Derrick Dec 7): the step's confirm is the bottom-nav Next, not a centre-panel button.
-  return [panel, ...ceremonyNav(ctx, { step: null, label: 'Continue as guest', onNext: leave, onBack: () => nav.back() }).parts];
+  return [...notice.parts, ...ceremonyNav(ctx, { step: null, label: 'Continue as guest', onNext: leave, onBack: () => nav.back() }).parts];
 }
 /** Birthday picker: the kit's shared Birthday body (Month / Year ±1 ±10 / Day). This host owns the date draft
  *  (nav.params m/d/y), month names, wrap-around and day clamping, and every outcome. No confirm step (Derrick Dec 7):

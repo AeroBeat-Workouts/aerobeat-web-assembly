@@ -10,7 +10,7 @@
 export const LIST_CASES = [
   { name: 'friends activity (Account groupList)', setup: `Object.assign(window.__ml.state, { account: 'free', input: 'webcam', calibrated: true }); window.__ml.nav.go('friends', { sec: 'activity' });`,
     pair: 'activity-list', rows: '^(activity-(summary|\\d+)|react-\\d+-\\d+)$', overflow: true },
-  { name: 'parent dashboard permissions (multiplayer scrollList)', setup: `window.__ml.resetU13(); Object.assign(window.__ml.u13State, { consent: 'approved', email: 'parent@example.com', dashTab: 'perms' }); Object.assign(window.__ml.u13State.parent, window.__ml.SAMPLE_GRANTS); window.__ml.becomeParent(); window.__ml.homeV2State.panel = 'settings'; window.__ml.nav.go('u13-parent-dashboard', {});`,
+  { name: 'parent dashboard permissions (kit ParentDashboard Features; phones via the Features tab)', setup: `window.__ml.resetU13(); Object.assign(window.__ml.u13State, { consent: 'approved', email: 'parent@example.com' }); Object.assign(window.__ml.u13State.parent, window.__ml.SAMPLE_GRANTS); window.__ml.becomeParent(); window.__ml.homeV2State.panel = 'settings'; window.__ml.nav.go('u13-parent-dashboard', {}); window.__ml.select('u13-dash-tab-perms');`,
     pair: 'u13-perms', rows: '^u13-perm-[a-z]+$', overflow: true },
   { name: 'Country, all countries', setup: `Object.assign(window.__ml.state, { account: 'free', input: 'webcam', calibrated: true, age: 'adult', birthday: { y: 1994, m: 4, d: 1 }, country: null }); window.__ml.nav.go('country', { ageParams: { m: 4, d: 1, y: 1994 }, next: 'account' });`,
     pair: 'country', rows: '^country-row-\\d+$', overflow: true },
@@ -24,7 +24,7 @@ export const LIST_CASES = [
     pair: 'create-songs', rows: '^create-song-(\\d+|up-\\d+|down-\\d+|remove-\\d+)$', overflow: 'auto',
     total: 'window.__ml.createV2State.playlists.find(p => p.id === window.__ml.createV2State.selected).songs.length', count: '^create-song-\\d+$' },
   { name: 'Create: New playlist catalog (48 songs)', setup: `Object.assign(window.__ml.state, { account: 'premium', input: 'webcam', calibrated: true }); window.__ml.resetCreateV2(); Object.assign(window.__ml.createV2State, { tab: 'new' }); window.__ml.createV2State.narrowTab.new = 'songs'; window.__ml.nav.go('home-v2-create', { panel: 'create' });`,
-    pair: 'create-catalog', rows: '^create-(catalog-\\d+|add-\\d+)$', overflow: true },
+    pair: 'create-songs', rows: '^create-(result|add)-\\[', overflow: true },
 ];
 
 /** In-page: where `${pair}-up/down` sit relative to the visible items matching `rows`. */
@@ -38,7 +38,8 @@ export function pairGeometry([pair, rows, total, count]) {
   const box = a => a && { x: Math.round(a.x), y: Math.round(a.y), w: Math.round(a.w), h: Math.round(a.h) };
   if (!items.length) return { items: 0, auto, up: box(up), down: box(down), upShown: shown(up), downShown: shown(down) };
   const left = Math.min(...items.map(i => i.x - i.w / 2)), right = Math.max(...items.map(i => i.x + i.w / 2));
-  const bottom = Math.max(...items.map(i => i.y + i.h / 2));
+  // A row partly under a clipping scroll viewport (kit scroll lists) ends visually at that viewport's bottom edge.
+  const bottom = Math.max(...items.map(i => Math.min(i.y + i.h / 2, ...(i.scrollViewports ?? []).map(v => v.y + v.h))));
   return { items: items.length, auto, list: { cx: Math.round((left + right) / 2), left: Math.round(left), right: Math.round(right), bottom: Math.round(bottom) },
     up: box(up), down: box(down), upShown: shown(up), downShown: shown(down),
     pages: window.__ml.nav.params?.nkPage !== undefined || live.some(i => i.key === `${pair}-up`) };

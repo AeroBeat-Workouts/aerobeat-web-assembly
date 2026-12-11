@@ -5,9 +5,7 @@ import { homeV2Chevron, disableTarget as setDisabled, movingPart, scrollMotion, 
 import { createSearchScreen } from '@aerobeat/web-ui/screens';
 import { TARGET_MIN, TARGET_GAP } from './tokens.js';
 import { state, cover, PLAYLISTS } from './data.js';
-
-const uploaderIcon = new Image();
-uploaderIcon.src = new URL('./art/beatsaver.png', import.meta.url).href;
+import { providerLogo, providerLogosReady } from './provider-logos.js';
 
 // ---- Fake catalogue ---------------------------------------------------------------------------
 /** Approved length buckets (Derrick 15:36). Swap only this array to change the Time tab.
@@ -31,7 +29,8 @@ const PROVIDERS = [['aerobeat', 'AeroBeat'], ['beatsaver', 'BeatSaver']];
 const POOL = [...new Map(Object.values(PLAYLISTS).flatMap(p => p.songs).map(s => [s.title, s])).values()];
 const ABOUT = 'Every song is mapped for Flow and Boxing, with a gentle warm-up at the start and an easy cool-down to finish.';
 function entry(n, name, creator, source, genre, tags, plays, count, about) {
-  const songs = Array.from({ length: count }, (_, i) => ({ ...POOL[(i * 5 + n) % POOL.length] }));
+  const songs = Array.from({ length: count }, (_, i) => ({ ...POOL[(i * 5 + n) % POOL.length],
+    description: i === 0 ? PLAYLISTS.daily.songs[0].description : null }));
   const totalSec = songs.reduce((a, s) => a + s.sec, 0);
   return { id: `search-${n}`, name, owner: creator, creator, source, genre, tags, plays, cover: n % 8 + 1, songs, totalSec,
     total: `${Math.max(1, Math.round(totalSec / 60))} min`, description: `${about} ${ABOUT}`,
@@ -177,13 +176,12 @@ function filtersModel() {
 const providerName = p => p.source === 'beatsaver' ? 'BeatSaver' : 'AeroBeat';
 function searchModel() {
   const q = searchV2State.query.search.trim().toLowerCase(), p = selected(), n = results.length;
-  const logo = uploaderIcon.complete && uploaderIcon.naturalWidth ? uploaderIcon : null;
   return {
     query: searchV2State.query.search, typing: searchV2State.typing,
     filters: filtersModel(),
     results: results.map(r => {
       const song = q && !r.name.toLowerCase().includes(q) ? r.songs.find(s => s.title.toLowerCase().includes(q)) : null;
-      return { id: r.id, name: r.name, artwork: cover(r.cover), providerLogo: r.source === 'beatsaver' ? logo : null,
+      return { id: r.id, name: r.name, artwork: cover(r.cover), providerLogo: providerLogo(r.source),
         subtitle: song ? `Includes ${song.title}` : `${r.creator} · ${r.genre} · ${r.songs.length} song${r.songs.length === 1 ? '' : 's'}`,
         summary: `${r.total} · ${providerName(r)}` };
     }),
@@ -197,7 +195,6 @@ function searchModel() {
 }
 let screen = null;
 const publish = () => { recompute(); screen?.update(searchModel()); };
-uploaderIcon.addEventListener('load', () => publish(), { once: true });
 
 /** Search body for Home v2. The shell supplies the shared top/bottom bars; main.js removes the screen on leave. */
 export function buildSearchV2(ctx) {
@@ -238,5 +235,10 @@ export function buildSearchV2(ctx) {
     // Select always opens the Playlist preview first; only the preview's Workout starts gameplay.
     openResult: id => nav.go('home-v2-preview', { id, from: 'home-v2', fromParams: { panel: 'search' } }),
   } }));
+  const mounted = screen;
+  providerLogosReady.then(() => {
+    if (screen === mounted && !menu.destroyed && mounted.parts.some(it => it.alive && !it.removing && it.want !== 0))
+      mounted.update(searchModel());
+  });
   return [];
 }

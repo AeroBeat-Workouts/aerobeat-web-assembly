@@ -175,6 +175,31 @@ const states = [
 // Derrick Dec 9 14:21/14:28: Settings › Camera Menu Controls (shared single-choice body), host default Two-Hand Hold.
 ['290-home-v2-settings-camera-controls','Settings · Camera Menu Controls · Two-Hand Hold (default)'],
 ['291-home-v2-between-ready','Between songs · ready'],
+// Dec 10: Setup bodies on the kit's shared Setup presenter; live framing uses a test-only canvas camera.
+['292-home-v2-camera-blocked','Webcam setup · Camera blocked · Try again'],
+['293-home-v2-setup-vr','VR setup · Enter VR'],
+['294-home-v2-camera-framing-live','Webcam setup · Framing · Live camera'],
+['295-home-v2-camera-framing-live-phone','Webcam setup · Phone · Framing · Live camera',[390,844]],
+['296-home-v2-settings-camera-allow','Settings · Camera setup · Allow camera'],
+// Dec 10: under-13 / family bodies on the kit presenters; new states and the 390×844 phone composition of each.
+['297-home-v2-u13-expired','Under 13 · The email ran out'],
+['298-home-v2-u13-declined','Under 13 · Your parent said not now'],
+['299-home-v2-u13-withdraw-confirm','Family · Withdraw consent?'],
+['300-home-v2-u13-dashboard-withdrawn','Parent dashboard · Consent withdrawn'],
+['301-home-v2-u13-parent-email-phone','Under 13 · Phone · Ask a parent',[390,844]],
+['302-home-v2-u13-pending-phone','Under 13 · Phone · Waiting for your parent',[390,844]],
+['303-home-v2-u13-approved-phone',"Under 13 · Phone · You're all set",[390,844]],
+['304-home-v2-u13-child-settings-phone','Under 13 · Phone · Child Multiplayer Options',[390,844]],
+['305-home-v2-u13-family-phone','Family · Phone · Two children',[390,844]],
+['306-home-v2-u13-dashboard-child-phone','Parent dashboard · Phone · Child tab',[390,844]],
+['307-home-v2-u13-dashboard-features-phone','Parent dashboard · Phone · Features tab',[390,844]],
+['308-home-v2-u13-dashboard-data-phone','Parent dashboard · Phone · Data tab',[390,844]],
+// Dec 10: Create New playlist and Recordings on the kit Create / Recordings presenters; the guest notice on the kit Age Notice.
+['309-home-v2-recordings-delete-confirm','Recordings · Delete it?'],
+['310-home-v2-create-new-phone','Create · Phone · New playlist · Songs',[390,844]],
+['311-home-v2-recordings-phone','Recordings · Phone · Saved · Summary',[390,844]],
+['312-home-v2-recordings-playback-phone','Recordings · Phone · Playback · Watch',[390,844]],
+['313-home-v2-birthday-under13-guest-phone','Birthday · Phone · Under 13',[390,844]],
 ];
 const root = document.getElementById('screens');
 for (const [name, title, size] of states) {

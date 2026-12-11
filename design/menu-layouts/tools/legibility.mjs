@@ -209,7 +209,7 @@ export const FIXTURES = {
   'u13-declined': endRun + u13('declined') + `window.__ml.becomeChild('declined');` + go('u13-pending', {}),
   'u13-approved': endRun + u13('approved', { email: 'parent@example.com' }) + `window.__ml.becomeChild('approved');` + go('u13-approved', {}),
   'u13-parent-dashboard': endRun + u13('approved') + `window.__ml.becomeParent();` + v2({ panel: 'settings' }) + go('u13-parent-dashboard', {}),
-  'u13-parent-dashboard-data': endRun + u13('approved', { dashTab: 'data' }) + `window.__ml.becomeParent();` + v2({ panel: 'settings' }) + go('u13-parent-dashboard', {}),
+  'u13-parent-dashboard-data': endRun + u13('approved') + `window.__ml.becomeParent();` + v2({ panel: 'settings' }) + go('u13-parent-dashboard', {}) + selectAfter(['u13-dash-tab-data']),
   'u13-parent-confirm': endRun + u13('approved') + `window.__ml.becomeParent();` + v2({ panel: 'settings' }) + go('u13-parent-confirm', { action: 'withdraw' }),
   'u13-child-settings': endRun + u13('approved') + `window.__ml.becomeChild('approved');` + v2({ panel: 'settings' }) + go('settings-multiplayer', settings),
   // Derrick 17:01: a parent's own adult account with linked children (Settings > Family → dashboard), and a

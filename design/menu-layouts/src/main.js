@@ -8,8 +8,10 @@ import './bind-theme.js'; // first: binds the theme before any screen module eva
 import * as pc from 'playcanvas';
 import { createMenu, WRIST_SPREAD } from '@aerobeat/menu';
 import { mountPreviewLook } from '@aerobeat/menu/preview-look';
+import { mountScrollInput } from '../../../src/menu/scroll-input.js';
 import theme from '@aerobeat/theme-aqua';
-import { NARROW, createKit, createTextEntry, isNarrow, palette, setPalette, TOKEN_SETS, glyph as kitGlyph, crown as kitCrown, T as kitT, rr as kitRr } from '@aerobeat/web-ui/menu-kit';
+import { loadBrandFonts } from '@aerobeat/web-ui/brand';
+import { NARROW, createKit, createTextEntry, getScrollRegions, isNarrow, palette, setPalette, TOKEN_SETS, glyph as kitGlyph, crown as kitCrown, T as kitT, rr as kitRr } from '@aerobeat/web-ui/menu-kit';
 import { state } from './data.js';
 import { screens, playlistById } from './screens.js';
 import { gameplay } from './gameplay.js';
@@ -44,6 +46,8 @@ const canvas = document.getElementById('c');
 const progressEl = document.getElementById('progress');
 const setProgress = (k, label) => { progressEl.querySelector('i').style.width = `${Math.round(k * 100)}%`; if (label) progressEl.querySelector('span').textContent = label; };
 setProgress(0.15, 'Loading theme');
+// Brand roles must be loaded before any native screen measures or paints text.
+await loadBrandFonts();
 
 // The runtime needs its prototype content shape; its own targets stay hidden (our screens replace them).
 const blank = (name) => ({ name, owner: '', cover: null, maps: [{ name: 'x', songName: 'x', cover: null }] });
@@ -69,6 +73,8 @@ menu.app.on('update', () => {
   menu.exitVr.enabled = false; if (exitVrHandle) exitVrHandle.disabled = true;
 });
 const kit = createKit(menu, pc);
+// One host input router; kit scrollMotion owns all movement and region lifetimes.
+mountScrollInput(menu, getScrollRegions);
 // Kit 59573b8 draws every menu part on its own UI layer after World. The runtime's wrist / VR ray
 // cursor markers (World, drawOrder 200, no depth test) would now sit under the menu, so move them to a
 // host-owned foreground layer directly after kit.uiLayer on the same camera (no extra camera pass).
@@ -456,6 +462,15 @@ function markReturningPlayer() {
 if (homeV2Review) registerDemoStates('*', () => Object.entries(NAV_OPTIONS).map(([key, o]) => ({ name: `nav-${key}`, group: 'Navigation',
   label: () => `${o.label}: ${o.items.filter(i => i.key !== 'more').map(i => i.label).join(' · ')} · More${homeV2State.navOption === key ? ' · selected' : ''}`,
   onSelect: () => { homeV2State.navOption = key; nav.refresh(); } })));
+if (homeV2Review) registerDemoStates('*', () => [
+  ['played', 'Played previously — last and best scores', 'daily'],
+  ['unplayed', 'Not played yet', 'recommended'],
+].map(([name, label, id]) => ({ name: `preview-progress-${name}`, group: 'Workout history', label,
+  onSelect: () => {
+    if (state.account === 'guest') setAccount('free');
+    if (!returningPlayer()) markReturningPlayer();
+    nav.go('home-v2-preview', { id, from: 'home-v2', fromParams: { panel: 'home' } });
+  } })));
 registerDemoStates('*', () => [{ name: 'onboarding-start', group: 'Onboarding', label: 'Start first-run setup',
   onSelect: () => {
     Object.assign(state, { input: null, calibrated: false, birthday: null, age: null, country: null });

@@ -97,10 +97,10 @@ export function redrawAll(menu, parts) {
   }
 }
 /** The sub-page strip: one full-width panel with equal tabs (short labels on narrow phones). */
-export function subPageStrip(ctx, { id, tabs, selected, onSelect }) {
+export function subPageStrip(ctx, { id, tabs, selected, onSelect, top = STRIP.top }) {
   const { kit, menu } = ctx, narrow = isNarrow(menu);
   const width = narrow ? NARROW.width : COLUMNS.right.x + COLUMNS.right.w / 2 - (COLUMNS.left.x - COLUMNS.left.w / 2);
-  const y = STRIP.top + STRIP.h / 2, inner = width - SIZE.inner * 2;
+  const y = top + STRIP.h / 2, inner = width - SIZE.inner * 2;
   const w = (inner - TARGET_GAP * (tabs.length - 1)) / tabs.length;
   const out = [part(kit, `${id}-strip`, 800, y, width, STRIP.h, undefined, undefined, { v2Centre: true })];
   tabs.forEach(({ key, label, short }, i) => out.push(btn(kit, `${id}-tab-${key}`, 800 - inner / 2 + w / 2 + i * (w + TARGET_GAP), y, w, TARGET_MIN,

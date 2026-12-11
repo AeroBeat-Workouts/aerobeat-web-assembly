@@ -1,10 +1,11 @@
 // Home v2 Playlist preview: the shared @aerobeat/web-ui/screens createPreviewScreen body (Modifiers, Workout,
 // Playlist + per-song editor). This module owns the review-local fixtures and rules the kit leaves to the host:
-// effective mode/modifiers/theme, chart source resolution (Charts Auto / AeroBeat / BeatSaver, Boxing locked to
-// AeroBeat), song availability, and per-athlete-per-playlist song overrides in the mock store (state.songOverrides).
+// effective mode/modifiers/theme, chart source resolution (AeroBeat / BeatSaver with per-song fallback;
+// Difficulty Auto fixes AeroBeat), availability and per-athlete/playlist overrides (state.songOverrides).
 // No playlist, save, entitlement, chart or tracking service is called.
 import { narrowFramedScreens } from '@aerobeat/web-ui/menu-kit';
 import { createPreviewScreen } from '@aerobeat/web-ui/screens';
+import { providerLogo, providerLogosReady } from './provider-logos.js';
 import { state, cover, isPaid, signedIn } from './data.js';
 import { gameplay } from './gameplay.js';
 import { homeV2State } from './screens-home-v2.js';
@@ -12,6 +13,7 @@ import { SEARCH_CATALOG, searchV2State } from './screens-search-v2.js';
 import { playlistById, previewImg } from './screens.js';
 import { nextPlaylists } from './screens-next-home.js';
 import { DIFFICULTY_NAMES } from './difficulty.js';
+import { ISSUE_CATEGORIES, openIssue } from './issue-links.js';
 
 const LANE_TIP = 'Lane changes need VR. A webcam can\'t follow you when you turn away.';
 const MODES = [
@@ -75,10 +77,10 @@ const MODIFIERS = [
   ['onehanded', 'One-handed', m => m.oneHanded ? `${m.oneHanded === 'left' ? 'Left' : 'Right'} hand` : m.mirror ? 'Turn Mirror off first' : 'Choose Left, Right or both hands',
     m => Boolean(m.oneHanded), m => { if (m.oneHanded === 'left') m.oneHanded = 'right'; else if (m.oneHanded === 'right') m.oneHanded = null; else if (!m.mirror) m.oneHanded = 'left'; }],
   ['seated', 'Seated', () => 'Moves stay within reach', m => m.seated, m => { m.seated = !m.seated; }],
-  ['lane90', 'Lane changes 90°', () => 'Turns left and right', m => m.lane === '90', m => { m.lane = m.lane === '90' ? 'off' : '90'; }, true],
-  ['lane360', 'Lane changes 360°', () => 'Turns all the way round', m => m.lane === '360', m => { m.lane = m.lane === '360' ? 'off' : '360'; }, true],
+  // Lane choices use independent option targets; the row itself must never cycle or lock Off.
+  ['lane', 'Lane Changes', () => '', m => m.lane !== 'off', () => {}],
   ['obstacles', 'Obstacles', m => m.obstacles ? 'Walls to duck and dodge' : 'Obstacles off', m => m.obstacles, m => { m.obstacles = !m.obstacles; }],
-  ['nobombs', 'No Bombs', () => 'Skip the bombs in Flow', m => m.noBombs, m => { m.noBombs = !m.noBombs; }],
+  ['nobombs', 'No Bombs', () => 'No bombs to avoid in your workout', m => m.noBombs, m => { m.noBombs = !m.noBombs; }],
   ['knees', 'Knee strikes', m => m.knees ? 'Knee strikes in every song' : 'Knee strikes off', m => m.knees, m => { m.knees = !m.knees; }],
   // ids, labels and rates match the game's Preview (menu-integration src/integration/preview-v2.js @ 00c8b6e5). Mirror and
   // One-handed are mutually exclusive: like the game, the second one is rejected with no auto-clear of the first.
@@ -88,7 +90,7 @@ const MODIFIERS = [
 // Producer PreviewModifier `kind` (Derrick 18:49 Preview design). The kit owns those rows' cycles, controls, hover copy
 // and titles; One-handed reports through setOneHanded and Playback Speed through setPlaybackRate, the other kinds keep
 // selectModifier. Rows without a kind (Seated, No Bombs, Mirror) are unchanged. The current kit ignores these fields.
-const MODIFIER_KINDS = { onehanded: 'one-handed', lane90: 'lane-90', lane360: 'lane-360', obstacles: 'obstacles', knees: 'knee-strikes', speed: 'playback-speed' };
+const MODIFIER_KINDS = { onehanded: 'one-handed', lane: 'lane-changes', obstacles: 'obstacles', knees: 'knee-strikes', speed: 'playback-speed' };
 
 // ---- Charts (Derrick 11:40 items 3–5) ---------------------------------------------------------------------------
 // Fixture provider catalogue: which songs have a human (BeatSaver) chart, its mapper and the exact difficulties it
@@ -103,8 +105,7 @@ function providerChart(song, playlist) {
   return { mapper: MAPPERS[h % MAPPERS.length], difficulties: new Set([1, 2, 3, ...(h % 2 ? [4] : []), ...(h % 5 === 0 ? [5] : [])]) };
 }
 const AUTO_LEVEL = 3; // Automatic difficulty resolves to the athlete's current level (mock: Hard)
-const beatsaverLogo = new Image();
-beatsaverLogo.src = new URL('./art/beatsaver.png', import.meta.url).href;
+const reportOptions = ISSUE_CATEGORIES.map(id => ({ id, label: id === 'copyright' ? 'Copyright' : id === 'offensive/profanity' ? 'Offensive content' : id === 'broken map/song' ? 'Broken map or song' : 'Other' }));
 /** Per-athlete per-playlist song overrides: state.songOverrides[athlete][playlistId][songId] = { skipped, difficulty, charts }. */
 const athlete = () => state.account === 'guest' ? 'guest' : state.handle;
 function overridesFor(playlistId) {
@@ -116,25 +117,24 @@ const songId = (p, i) => String(i);
 /** One song's effective display record: resolved settings, chart source, availability and override truth. */
 function songRecord(p, s, i, playlistSettings, mode) {
   const id = songId(p, i), o = overridesFor(p.id)[id] ?? {};
-  // Boxing locks Charts to AeroBeat (Derrick 11:40 item 3). Provider charts are Flow-only, so Mixed resolves its
-  // Boxing sections from AeroBeat as well (Auto falls back; an explicit BeatSaver choice reports the gap).
-  const chartsLocked = mode === 'boxing';
-  const difficulty = o.difficulty ?? playlistSettings.difficulty, charts = chartsLocked ? 'aerobeat' : o.charts ?? playlistSettings.charts;
-  const level = difficulty === 'auto' ? AUTO_LEVEL : difficulty, lane = previewModifiers().lane !== 'off';
+  // Difficulty Auto always uses AeroBeat. Explicit provider choices fall back per song, never disable it.
+  const difficulty = o.difficulty ?? playlistSettings.difficulty, chartsLocked = difficulty === 'auto';
+  const requested = o.charts ?? playlistSettings.charts;
+  const charts = chartsLocked || requested === 'auto' ? 'aerobeat' : requested;
+  const level = difficulty === 'auto' ? AUTO_LEVEL : difficulty;
+  const lane = isPaid() && state.input === 'vr' && previewModifiers().lane !== 'off';
   const chart = providerChart(s, p);
   // A map removed from the provider has no audio either: unavailable whatever the Charts choice.
   const removed = p.source === 'beatsaver' && i === 3;
   const fits = chart && mode === 'flow' && !lane && chart.difficulties.has(level);
-  let unavailableReason = removed ? 'Removed from BeatSaver' : null, useProvider = false;
-  if (!removed && charts === 'beatsaver') {
-    if (fits) useProvider = true;
-    else unavailableReason = !chart ? 'No BeatSaver chart for this song' : mode !== 'flow' ? 'BeatSaver charts are Flow only' : lane ? 'No BeatSaver chart with lane changes' : `No BeatSaver chart at ${DIFFICULTY_NAMES[level - 1]}`;
-  } else if (!removed && charts === 'auto') useProvider = Boolean(fits); // Auto: the human chart when it fits exactly, else AeroBeat fills the gap
+  const unavailableReason = removed ? 'Removed from BeatSaver' : null;
+  const useProvider = !removed && charts === 'beatsaver' && Boolean(fits);
   const source = useProvider || removed
-    ? { kind: 'provider', label: 'BeatSaver', mapper: chart?.mapper ?? null, logo: beatsaverLogo.complete && beatsaverLogo.naturalWidth ? beatsaverLogo : null }
-    : { kind: 'aerobeat', label: 'AeroBeat', mapper: null, logo: null };
+    ? { kind: 'provider', label: 'BeatSaver', mapper: chart?.mapper ?? null, logo: providerLogo('beatsaver') }
+    : { kind: 'aerobeat', label: 'AeroBeat', mapper: null, logo: providerLogo('aerobeat') };
   const playEnabled = !unavailableReason;
-  return { id, title: s.title, artist: s.artist, length: s.length ?? null, source, settings: { difficulty, charts, chartsLocked },
+  return { id, title: s.title, artist: s.artist, length: s.length ?? null, artwork: cover(s.cover),
+    description: s.description ?? null, audioPreview: { playing: false, enabled: false }, reportOptions, source, settings: { difficulty, charts, chartsLocked },
     skipped: o.skipped ?? !playEnabled, overridden: ['skipped', 'difficulty', 'charts'].some(k => k in o), playEnabled, unavailableReason };
 }
 // ---- Shuffle (Derrick Dec 9 10:17) --------------------------------------------------------------------------------
@@ -157,8 +157,10 @@ function shuffleOrder(p) {
 }
 function previewModel(p) {
   const pref = state.prefs, o = pref.options, paid = isPaid(), mode = effectiveMode(), m = previewModifiers(), webcam = state.input !== 'vr';
-  o.difficulty ??= 'auto'; pref.charts ??= 'auto';
-  const settings = { difficulty: o.difficulty, charts: pref.charts, chartsLocked: mode === 'boxing' };
+  o.difficulty ??= 'auto';
+  if (!pref.charts || pref.charts === 'auto') pref.charts = 'aerobeat';
+  const settings = { difficulty: o.difficulty, charts: o.difficulty === 'auto' ? 'aerobeat' : pref.charts,
+    chartsLocked: o.difficulty === 'auto' };
   const songs = songOrder(p).map(i => songRecord(p, p.songs[i], i, settings, mode));
   const n = songs.length, playable = songs.filter(s => !s.skipped && s.playEnabled).length;
   const fmt = v => v.toLocaleString('en-US');
@@ -168,11 +170,20 @@ function previewModel(p) {
       : { kind: 'scores', last: cell('LAST', p.last), best: cell('BEST', p.best) };
   return {
     playlist: { id: p.id, name: p.name, summary: `${modeInfo(mode)[1]} · ${p.total} · ${n} song${n === 1 ? '' : 's'}`,
+      creator: p.creator ?? p.owner ?? null, length: p.total, description: p.description ?? p.themeNote ?? null,
+      // Completion is an explicit review-fixture fact, never inferred from a score.
+      completed: signedIn() && p.completed === true, reportOptions,
       artwork: previewCover(p), saved: searchV2State.saved.has(p.id), shuffled: isShuffled(),
       unavailableSkippedCount: songs.filter(s => s.skipped || !s.playEnabled).length, songs },
     modes: MODES.map(([id, label, detail]) => ({ id, label, detail, selected: mode === id, locked: !paid && PAID_MODES.has(id), disabled: false })),
     mode,
     modifiers: MODIFIERS.map(([id, label, sub, on, , lane]) => {
+      if (id === 'lane') return {
+        id, label, kind: 'lane-changes', lane: paid && !webcam ? m.lane : 'off',
+        selected: paid && !webcam && m.lane !== 'off', locked: false, disabled: false,
+        options: ['off', '90', '360'].map(value => ({ value,
+          disabled: value !== 'off' && (webcam || !paid), locked: value !== 'off' && !paid })),
+      };
       const grey = Boolean(lane && webcam);
       // Integration (Dec 9): a locked Pro row shows its BASELINE, not a saved Pro value. Obstacles is a positive row whose
       // baseline is ON (obstacles present), so guest/free see it locked ON; every other Pro row's baseline is OFF
@@ -184,7 +195,7 @@ function previewModel(p) {
       const kind = MODIFIER_KINDS[id];
       const shown = paid ? m : { ...m, ...PRO_BASELINE };
       // The kit owns kinded rows' titles/hovers; only One-handed keeps visible detail (kit d5d22f44 contract).
-      const detail = grey ? 'VR only' : (kind && kind !== 'one-handed') ? undefined : sub(shown);
+      const detail = grey ? 'VR only' : kind ? undefined : sub(shown);
       return { id, label, ...(detail !== undefined ? { detail } : {}), selected: !grey && on(shown), locked, disabled: grey, ...(grey ? { reason: LANE_TIP } : {}),
         ...(kind ? { kind } : {}),
         // One-handed: the stored hand (prefs.options.oneHanded; both hands = 'off'). Speed: the rate played (baseline 1× when locked).
@@ -205,7 +216,7 @@ let screen = null, current = null, lastModel = null;
 const publish = () => { if (screen && current) screen.update(lastModel = previewModel(current)); };
 /** The PreviewModel last handed to the shared screen (e2e probe: the host's supplied facts, e.g. locked/selected/hand/rate). */
 export const previewV2Model = () => lastModel;
-beatsaverLogo.addEventListener('load', () => publish(), { once: true });
+providerLogosReady.then(() => publish());
 
 function build(ctx) {
   const { kit, menu, nav, params } = ctx;
@@ -222,7 +233,36 @@ function build(ctx) {
     if (Object.keys(next).length) all[id] = next; else delete all[id];
     publish();
   };
+  const share = async selectedSong => {
+    const url = new URL(window.location.pathname, window.location.origin);
+    url.searchParams.set('review', 'home-v2'); url.searchParams.set('screen', 'home-v2-preview');
+    url.searchParams.set('params', JSON.stringify({ id: p.id, from: 'home-v2', fromParams: { panel: 'home' } }));
+    const payload = selectedSong
+      ? { title: selectedSong.title, text: `${selectedSong.title} — ${selectedSong.artist}` }
+      : { title: p.name, text: p.name, url: url.href };
+    try {
+      if (navigator.share) await navigator.share(payload);
+      else if (navigator.clipboard?.writeText) await navigator.clipboard.writeText([payload.text, payload.url].filter(Boolean).join('\n'));
+    } catch { /* Dismissal, missing permission or browser rejection never claims a share. */ }
+  };
+  // Native XR activation is delivered on select, not the earlier controller poll.
+  // Keep popup/share calls in that event, as the runtime does for Play/Item intents.
+  const nativeIntent = (part, input, action) => {
+    const invoke = () => { if (!part || (part.alive && !part.removing)) action(); };
+    if (input === 'xr' && menu.xr?.active) menu.xr.runAfterSelect(invoke); else invoke();
+  };
   screen = ctx.adopt(createPreviewScreen({ kit, menu }, { model: lastModel = previewModel(p), actions: {
+    sharePlaylist: (id, part, input) => { if (id === p.id) nativeIntent(part, input, () => { void share(null); }); },
+    shareSong: (id, part, input) => { const i = song(id); if (i >= 0) nativeIntent(part, input, () => { void share(p.songs[i]); }); },
+    reportPlaylist: (id, option, part, input) => {
+      if (id === p.id && ISSUE_CATEGORIES.includes(option)) nativeIntent(part, input, () => openIssue({ ...p, songs: p.songs.map((s, i) => ({ ...s, id: songId(p, i) })) }, option));
+    },
+    reportSong: (id, option, part, input) => {
+      const i = song(id);
+      if (i >= 0 && ISSUE_CATEGORIES.includes(option)) nativeIntent(part, input, () => openIssue({ ...p, songs: [{ ...p.songs[i], id }] }, option));
+    },
+    // No audio fixture is approved yet: supplied playing/enabled facts remain false.
+    setSongPreview: () => {},
     selectMode: id => { state.prefs.mode = id; publish(); },
     selectModifier: id => {
       const row = MODIFIERS.find(r => r[0] === id), m = previewModifiers();
@@ -242,12 +282,21 @@ function build(ctx) {
       writeModifiers(m); publish();
     },
     // Producer Playback Speed row (kind 'playback-speed'): stores the rate the kit chose; Pro-locked like before.
+    setLane: (id, value) => {
+      if (id !== 'lane' || !['off', '90', '360'].includes(value)) return;
+      if (value !== 'off' && (!isPaid() || state.input !== 'vr')) return;
+      previewModifiers().lane = value;
+      publish();
+    },
     setPlaybackRate: (id, value) => {
       if (id !== 'speed' || !SPEEDS.includes(value) || !isPaid()) return;
       previewModifiers().speed = value; publish();
     },
     setDifficulty: value => { state.prefs.options.difficulty = value; publish(); },
-    setCharts: value => { state.prefs.charts = value; publish(); },
+    setCharts: value => {
+      if (state.prefs.options.difficulty === 'auto' || !['aerobeat', 'beatsaver'].includes(value)) return;
+      state.prefs.charts = value; publish();
+    },
     setUseTheme: enabled => { if (isPaid()) { state.prefs.useTheme = enabled; publish(); } },
     setSaved: (id, saved) => {
       if (state.account === 'guest') { nav.go('signin', { from: 'home-v2-preview', fromParams: { ...params } }); return; }
@@ -265,7 +314,11 @@ function build(ctx) {
     shuffle: () => { shuffleOrder(p); publish(); },
     setSongSkipped: (id, skipped) => override(id, { skipped }),
     setSongDifficulty: (id, difficulty) => override(id, { difficulty }),
-    setSongCharts: (id, charts) => override(id, { charts }),
+    setSongCharts: (id, charts) => {
+      const difficulty = overridesFor(p.id)[id]?.difficulty ?? state.prefs.options.difficulty;
+      if (difficulty === 'auto' || !['aerobeat', 'beatsaver'].includes(charts)) return;
+      override(id, { charts });
+    },
     usePlaylistSettings: id => { if (song(id) >= 0) { delete overridesFor(p.id)[id]; publish(); } },
   } }));
   return [];

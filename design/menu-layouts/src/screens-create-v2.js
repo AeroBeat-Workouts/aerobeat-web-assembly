@@ -5,19 +5,22 @@
 /** Derrick 01:17: playlists may mix AeroBeat catalog songs with BeatSaver maps. This ONE flag
  * switches the mix off: false hides the source filter and every BeatSaver track. */
 export const ALLOW_BEATSAVER_MIX = true;
-import { coverRect, palette, panelSwitcher, isNarrow, narrowFramedScreens, rowBackground, rr, glyph, text, FONT,
-  checkbox, progressBar, arrowScrollList, disableTarget } from '@aerobeat/web-ui/menu-kit';
-import { TEXT_MIN, BODY, TARGET_MIN, TARGET_GAP, onTokens } from './tokens.js';
+import { coverRect, palette, panelSwitcher, isNarrow, narrowFramedScreens, rowBackground, rr, text, FONT,
+  checkbox, progressBar, arrowScrollList, disableTarget, PANEL_FRAME_OUTSET } from '@aerobeat/web-ui/menu-kit';
+import { createCreateScreen } from '@aerobeat/web-ui/screens';
+import { TEXT_MIN, BODY, TARGET_MIN, TARGET_GAP, CENTRE, onTokens } from './tokens.js';
+import { mountScreen } from './shared-screen.js';
 import { cover, MUSIC } from './data.js';
 import { homeV2State } from './screens-home-v2.js';
 import { SEARCH_CATALOG, listArrows, ARROW_ROW, rowsThatFit } from './screens-search-v2.js';
 import { demoAction } from './demo-picker.js';
-import { SIZE, BODY_TOP, BAND, COLUMNS, narrowColumn, fit, panel, plate, btn, arrowBtn, redrawAll, subPageStrip,
+import { SIZE, BODY_TOP, BAND, STRIP, COLUMNS, narrowColumn, fit, panel, plate, btn, arrowBtn, redrawAll, subPageStrip,
   heading, prose, listRow, attach, rowCentre, listCentre, listBottom, ROW, LIST, fmtTime, divider , twoLineBaselines } from './v2-panels.js';
 
 const ROUTE = 'home-v2-create';
 narrowFramedScreens.add(ROUTE);
 let H; // Panel height under the sub-page strip (live band; src/tokens.js).
+onTokens(() => { H = BAND.bottom - BODY_TOP; });
 export const CREATE_TABS = [
   { key: 'playlists', label: 'My playlists', short: 'Mine' },
   { key: 'new', label: 'New playlist', short: 'New' },
@@ -26,7 +29,6 @@ export const CREATE_TABS = [
 ];
 const NARROW_TABS = {
   playlists: [{ key: 'list', label: 'Playlists' }, { key: 'edit', label: 'Edit' }, { key: 'preview', label: 'Preview' }],
-  new: [{ key: 'catalog', label: 'Catalog' }, { key: 'songs', label: 'Songs' }, { key: 'playlist', label: 'Playlist' }],
   upload: [],
   dmca: [{ key: 'strikes', label: 'Strikes' }, { key: 'replace', label: 'Replace' }, { key: 'about', label: 'About' }],
 };
@@ -56,7 +58,6 @@ export const CREATE_CATALOG = Array.from({ length: Math.max(AEROBEAT_TRACKS.leng
   (_, i) => [AEROBEAT_TRACKS[i], BEATSAVER_TRACKS[i]]).flat().filter(Boolean);
 const isBeatSaver = t => t?.source === 'beatsaver';
 const SOURCES = [['all', 'All sources'], ['aerobeat', 'AeroBeat'], ['beatsaver', 'BeatSaver']];
-const GENRES = ['All', 'Pop', 'Electronic', 'Dance', 'Indie', 'Rock'];
 const FILES = [{ name: 'harbour-run.mp3', length: '4:12', size: '9.6 MB' }, { name: 'morning-tide.wav', length: '3:48', size: '38 MB' }];
 function seedStrikes() {
   const alt = (title, artist, sec, why) => ({ title, artist, sec, why });
@@ -73,9 +74,9 @@ function seedStrikes() {
 export const createV2State = {
   // Read-only mirror of the flag for tests/fixtures (window.__ml.createV2State); change the const above.
   allowBeatSaverMix: ALLOW_BEATSAVER_MIX,
-  tab: 'playlists', narrowTab: { playlists: 'edit', new: 'songs', upload: '', dmca: 'replace' },
+  tab: 'playlists', narrowTab: { playlists: 'edit', upload: '', dmca: 'replace' },
   playlists: seedPlaylists(), selected: 'mine-1', listOffset: 0, songOffset: 0,
-  draft: { name: 'My new mix', songs: [] }, target: null, source: 'all', genre: 'All', query: '', catalogOffset: 0,
+  draft: { name: 'My new mix', songs: [] }, target: null, source: 'all', query: '', catalogOffset: 0,
   upload: { file: null, rights: false, phase: 'idle', progress: 0 },
   strikes: seedStrikes(), strike: 'strike-1',
 };
@@ -83,7 +84,7 @@ const original = new Map(createV2State.playlists.map(p => [p.id, JSON.stringify(
 /** Restore every CREATE fixture (Demo and E2E), keeping the chosen tab. */
 export function resetCreateV2() {
   Object.assign(createV2State, { playlists: seedPlaylists(), selected: 'mine-1', listOffset: 0, songOffset: 0,
-    draft: { name: 'My new mix', songs: [] }, target: null, source: 'all', genre: 'All', query: '', catalogOffset: 0,
+    draft: { name: 'My new mix', songs: [] }, target: null, source: 'all', query: '', catalogOffset: 0,
     upload: { file: null, rights: false, phase: 'idle', progress: 0 }, strikes: seedStrikes(), strike: 'strike-1' });
 }
 /** Fixture: a new playlist holding one AeroBeat song and one BeatSaver map (Demo, screenshots). */
@@ -95,7 +96,6 @@ const selectedPlaylist = () => createV2State.playlists.find(p => p.id === create
 const minutes = songs => `${songs.length} song${songs.length === 1 ? '' : 's'} · ${Math.max(1, Math.round(songs.reduce((a, s) => a + s.sec, 0) / 60))} min`;
 const changed = p => original.get(p.id) !== JSON.stringify({ name: p.name, songs: p.songs.map(s => s.id) });
 const catalogResults = () => CREATE_CATALOG.filter(s => (createV2State.source === 'all' || !ALLOW_BEATSAVER_MIX || s.source === createV2State.source)
-  && (createV2State.genre === 'All' || s.genre === createV2State.genre)
   && (!createV2State.query || `${s.title} ${s.artist}`.toLowerCase().includes(createV2State.query.toLowerCase())));
 
 // ---- Shared bits -------------------------------------------------------------------------------
@@ -225,104 +225,82 @@ function playlistPreview(ctx, x, w, views) {
   return views.preview;
 }
 
-// ---- b) New playlist ---------------------------------------------------------------------------
-function catalogFilters(ctx, x, w, views) {
-  const { kit, menu } = ctx, s = createV2State, inner = w - SIZE.inner * 2;
-  const out = [panel(kit, 'create-catalog-filters', x, BODY_TOP, w, H, (g, W) => heading(g, W, 'Catalog'))];
-  const field = btn(kit, 'create-catalog-search', x, rowCentre(BODY_TOP, 0), inner, TARGET_MIN, '', () => {
-    entry(ctx, { value: s.query, label: 'Search songs', maxLength: 24, onChange: v => { s.query = v; s.catalogOffset = 0; refresh(menu, views); }, onEnd: () => refresh(menu, views) });
-    refresh(menu, views);
-  }, { icon: 'search', state: () => ({ label: s.query || (cancelEntry ? 'Typing…' : 'Search'), selected: Boolean(cancelEntry) }) });
-  const cell = (inner - TARGET_GAP) / 2, short = g => g === 'Electronic' ? 'EDM' : g;
-  const choose = patch => { Object.assign(s, patch, { catalogOffset: 0 }); refresh(menu, views); };
-  if (ALLOW_BEATSAVER_MIX) {
-    // Source filter: one full-width row each (All sources / AeroBeat / BeatSaver), at body size.
-    const sources = SOURCES.map(([key, label], i) => btn(kit, `create-source-${key}`, x, rowCentre(BODY_TOP, 1 + i), inner, TARGET_MIN, label,
-      () => choose({ source: key }), { state: () => ({ selected: s.source === key }) }));
-    views.filters = [field, ...sources];
-  } else {
-    const chips = GENRES.map((genre, i) => btn(kit, `create-genre-${genre.toLowerCase()}`, x + (i % 2 ? 1 : -1) * (cell + TARGET_GAP) / 2,
-      rowCentre(BODY_TOP, 1 + Math.floor(i / 2)), cell, TARGET_MIN, short(genre), () => choose({ genre }),
-      { size: TEXT_MIN, state: () => ({ selected: s.genre === genre }) }));
-    views.filters = [field, ...chips];
-  }
-  return [...out, ...views.filters];
-}
-function catalogResultsPanel(ctx, x, w, views) {
-  const { kit, menu } = ctx, s = createV2State, inner = w - SIZE.inner * 2, left = x - inner / 2;
-  const R = songRows(), shown = () => R.visible(catalogResults().length), limit = () => Math.max(0, catalogResults().length - shown());
-  const owner = panel(kit, 'create-catalog-results', x, BODY_TOP, w, H, (g, W) => {
-    const n = catalogResults().length, where = !ALLOW_BEATSAVER_MIX || s.source === 'aerobeat' ? 'from AeroBeat' : s.source === 'beatsaver' ? 'from BeatSaver' : 'from AeroBeat and BeatSaver';
-    heading(g, W, 'Songs', n ? `${n} song${n === 1 ? '' : 's'} ${where}` : 'No songs match. Try another filter.');
-  });
-  const addW = 180, textW = inner - addW - TARGET_GAP, parts = [];
-  for (let i = 0; i < R.all; i++) {
-    const y = rowCentre(BODY_TOP, i, CENTRE_FIRST), song = () => i < shown() ? catalogResults()[s.catalogOffset + i] : undefined, gone = () => !song();
-    const added = () => s.draft.songs.some(d => d.id === song()?.id);
-    parts.push(attach(menu, plate(kit, `create-catalog-${i}`, left + textW / 2, y, textW, TARGET_MIN, (g, W, Hh) => {
-      const t = song(); if (!t) return;
-      rowBackground(g, W, Hh);
-      trackLines(g, W, Hh, t, t.title, `${t.artist} · ${t.genre} · ${fmtTime(t.sec)}`);
-    }), { hidden: gone }),
-    // Add, then Remove (selected) once the song is in the playlist being built.
-    attach(menu, btn(kit, `create-add-${i}`, x + inner / 2 - addW / 2, y, addW, TARGET_MIN, 'Add', () => {
-      if (added()) s.draft.songs = s.draft.songs.filter(d => d.id !== song().id); else s.draft.songs.push({ ...song() });
-      refresh(menu, views);
-    }, { state: () => ({ label: added() ? 'Remove' : 'Add', selected: added(), disabled: !song() }) }), { hidden: gone }));
-  }
-  const arrows = listPager(ctx, 'create-catalog', x, R.paged, () => s.catalogOffset, limit, d => { s.catalogOffset = Math.max(0, Math.min(limit(), s.catalogOffset + d)); refresh(menu, views); });
-  views.results = [owner, ...parts, ...arrows];
-  return views.results;
-}
-let BLOCK;
-onTokens(() => { H = BAND.bottom - BODY_TOP; BLOCK = { h: 112, gap: TARGET_GAP, first: 124 }; });
-function draftPanel(ctx, x, w, views) {
-  const { kit, menu, nav } = ctx, s = createV2State, inner = w - SIZE.inner * 2, left = x - inner / 2;
-  const target = () => s.playlists.find(p => p.id === s.target);
-  const owner = panel(kit, 'create-draft', x, BODY_TOP, w, H, (g, W) => {
-    const n = s.draft.songs.length;
-    heading(g, W, target() ? `Add to ${target().name}` : s.draft.name, n ? `${minutes(s.draft.songs)}${s.draft.songs.some(isBeatSaver) ? ' · mixed' : ''}` : 'No songs yet');
-  });
-  // The two most recent songs, three lines each so a BeatSaver map shows its badge and mapper.
-  const recent = i => s.draft.songs[s.draft.songs.length - 1 - i];
-  const blocks = [0, 1].map(i => attach(menu, plate(kit, `create-draft-song-${i}`, x, BODY_TOP + BLOCK.first + BLOCK.h / 2 + i * (BLOCK.h + BLOCK.gap), inner, BLOCK.h, (g, W, Hh) => {
-    const t = recent(i); if (!t) return;
-    rowBackground(g, W, Hh);
-    fit(g, t.title, 20, 38, BODY, W - 40);
-    if (isBeatSaver(t)) { sourceBadge(g, 20, 48); fit(g, mappedBy(t), 20, 104, TEXT_MIN, W - 40, { weight: 400, color: palette.mutedText }); }
-    else {
-      fit(g, t.artist, 20, 72, TEXT_MIN, W - 40, { weight: 400, color: palette.mutedText });
-      fit(g, i === 1 && s.draft.songs.length > 2 ? `+${s.draft.songs.length - 2} more` : `AeroBeat · ${t.length ?? fmtTime(t.sec)}`, 20, 104, TEXT_MIN, W - 40, { weight: 400, color: palette.mutedText });
-    }
-  }), { hidden: () => !recent(i) }));
-  // Rename and Save widths come from their measured labels (critic r2 190: equal halves cut 'Rename' to 'Ren…' in the
-  // narrow VR column). Both share the largest size (<= BODY) at which every state label fits; spare room splits evenly.
-  const y = BODY_TOP + BLOCK.first + 2 * (BLOCK.h + BLOCK.gap) + TARGET_MIN / 2;
-  const NAME_LABELS = ['Rename', 'Cancel', 'Typing…'], SAVE_LABELS = ['Save', 'Add'], PADX = 40;
-  fitG ??= document.createElement('canvas').getContext('2d');
-  const need = (labels, size) => { fitG.font = `700 ${size}px ${FONT}`; return Math.max(TARGET_MIN, Math.ceil(Math.max(...labels.map(l => fitG.measureText(l).width))) + PADX); };
-  let labelSize = BODY;
-  while (labelSize > TEXT_MIN && need(NAME_LABELS, labelSize) + need(SAVE_LABELS, labelSize) + TARGET_GAP > inner) labelSize--;
-  const spare = Math.max(0, inner - TARGET_GAP - need(NAME_LABELS, labelSize) - need(SAVE_LABELS, labelSize)) / 2;
-  const nameW = need(NAME_LABELS, labelSize) + spare, saveW = inner - TARGET_GAP - nameW;
-  const name = btn(kit, 'create-draft-name', left + nameW / 2, y, nameW, TARGET_MIN, 'Rename', () => {
-    if (target()) { Object.assign(s, { tab: 'playlists', target: null, draft: { name: 'My new mix', songs: [] } }); nav.refresh(); return; }
-    entry(ctx, { value: s.draft.name, label: 'Playlist name', onChange: v => { s.draft.name = v || s.draft.name; refresh(menu, views); }, onEnd: () => refresh(menu, views) });
-    refresh(menu, views);
-  }, { size: labelSize, state: () => ({ label: target() ? 'Cancel' : cancelEntry ? 'Typing…' : 'Rename', selected: Boolean(cancelEntry) }) });
-  const save = btn(kit, 'create-draft-save', left + inner - saveW / 2, y, saveW, TARGET_MIN, 'Save', () => {
-    const into = target();
-    if (into) into.songs.push(...s.draft.songs.filter(t => !into.songs.some(o => o.id === t.id)).map(t => ({ ...t, length: t.length ?? fmtTime(t.sec) })));
-    else {
-      const id = `mine-new-${s.playlists.length + 1}`;
-      s.playlists.unshift({ id, name: s.draft.name, cover: (s.playlists.length % 8) + 1, songs: s.draft.songs.map(t => ({ ...t, length: t.length ?? fmtTime(t.sec) })) });
-      original.set(id, JSON.stringify({ name: s.draft.name, songs: s.draft.songs.map(t => t.id) }));
-    }
-    Object.assign(s, { selected: into?.id ?? s.playlists[0].id, listOffset: 0, songOffset: 0, tab: 'playlists', target: null, draft: { name: 'My new mix', songs: [] } });
-    nav.refresh();
-  }, { primary: true, size: labelSize, state: () => ({ label: target() ? 'Add' : 'Save', disabled: !s.draft.songs.length }) });
-  views.draft = [owner, ...blocks, name, save];
-  return views.draft;
+// ---- b) New playlist: the kit's shared Create builder (@aerobeat/web-ui/screens createCreateScreen) ----------------
+// Catalog (search + Provider) · Songs (results with Add/Remove) · Playlist (the draft: up/down/remove, Rename, Save).
+// This host owns the catalog, the Provider filter, the draft, name entry and Save (into My playlists). The kit body
+// has no room reserved for this page's sub-page strip, so it is mounted on the band below the strip (bandBelow).
+const bandBelow = (kit, top) => {
+  const narrowed = c => ({ ...c, top, h: c.bottom - top, y: (top + c.bottom) / 2 });
+  return new Proxy(kit, { get(target, key) {
+    if (key !== 'layout') return Reflect.get(target, key);
+    const L = target.layout;
+    return { ...L, centre: narrowed(L.centre), columns: widths => L.columns(widths).map(narrowed) };
+  } });
+};
+const trackCopy = t => isBeatSaver(t)
+  ? { subtitle: `${mappedBy(t)} · ${t.length ?? fmtTime(t.sec)}`, providerLabel: 'BeatSaver' }
+  : { subtitle: `${t.artist} · ${t.genre ? `${t.genre} · ` : ''}${t.length ?? fmtTime(t.sec)}`, providerLabel: null };
+function newPlaylist(ctx, stripTop) {
+  const { kit, nav, textEntry } = ctx, s = createV2State, target = () => s.playlists.find(p => p.id === s.target);
+  let typing = null; // 'query' | 'name' while the kit text entry is open
+  const model = () => {
+    const results = catalogResults(), n = s.draft.songs.length, into = target();
+    const where = !ALLOW_BEATSAVER_MIX || s.source === 'aerobeat' ? 'from AeroBeat' : s.source === 'beatsaver' ? 'from BeatSaver' : 'from AeroBeat and BeatSaver';
+    return {
+      title: 'Catalog', subtitle: null, capable: true, enabled: true,
+      query: s.query, queryControl: { label: typing === 'query' ? 'Typing…' : 'Search', enabled: true }, typing: Boolean(typing),
+      providerTitle: null, providerId: ALLOW_BEATSAVER_MIX ? s.source : null,
+      providers: ALLOW_BEATSAVER_MIX ? SOURCES.map(([id, label]) => ({ id, label, enabled: true })) : [],
+      resultsTitle: 'Songs', resultsMessage: results.length ? `${results.length} song${results.length === 1 ? '' : 's'} ${where}` : 'No songs match. Try another filter.',
+      resultsStatus: results.length ? 'ready' : 'empty',
+      results: results.map(t => { const added = s.draft.songs.some(d => d.id === t.id);
+        return { providerId: t.source, id: t.id, title: t.title, ...trackCopy(t), selected: added, action: { label: added ? 'Remove' : 'Add', enabled: true } }; }),
+      playlist: { id: into?.id ?? null, name: into ? `Add to ${into.name}` : s.draft.name,
+        summary: n ? `${minutes(s.draft.songs)}${s.draft.songs.some(isBeatSaver) ? ' · mixed' : ''}` : 'No songs yet', message: null,
+        songs: s.draft.songs.map((t, i) => ({ providerId: t.source, id: t.id, title: t.title, ...trackCopy(t), upEnabled: i > 0, downEnabled: i < n - 1, removeEnabled: true })),
+        rename: { label: into ? 'Cancel' : typing === 'name' ? 'Typing…' : 'Rename', enabled: true },
+        save: { label: into ? 'Add' : 'Save', enabled: n > 0 } },
+    };
+  };
+  const publish = () => screen.update(model());
+  const draftAt = (id, index) => s.draft.songs[index]?.id === id ? index : -1;
+  const open = (kind, options) => {
+    const end = () => { typing = null; publish(); };
+    const cancel = textEntry.requestQuery({ ...options, onSubmit: end, onCancel: end });
+    typing = kind; publish();
+    return () => { typing = null; cancel?.(); };
+  };
+  const screen = mountScreen({ ...ctx, kit: bandBelow(kit, stripTop + STRIP.h + TARGET_GAP + 2 * PANEL_FRAME_OUTSET) }, createCreateScreen, { model: model(), actions: {
+    requestQuery: value => open('query', { value: value ?? '', label: 'Search songs', maxLength: 24, onChange: v => { s.query = v; s.catalogOffset = 0; publish(); } }),
+    selectProvider: id => { s.source = id; s.catalogOffset = 0; publish(); },
+    selectCatalogSong: (providerId, id) => {
+      const song = CREATE_CATALOG.find(t => t.source === providerId && t.id === id); if (!song) return;
+      if (s.draft.songs.some(d => d.id === id)) s.draft.songs = s.draft.songs.filter(d => d.id !== id); else s.draft.songs.push({ ...song });
+      publish();
+    },
+    moveSong: (providerId, id, index, delta) => {
+      const list = s.draft.songs, at = draftAt(id, index); if (at < 0 || !list[at + delta]) return;
+      [list[at], list[at + delta]] = [list[at + delta], list[at]]; publish();
+    },
+    removeSong: (providerId, id, index) => { const at = draftAt(id, index); if (at >= 0) { s.draft.songs.splice(at, 1); publish(); } },
+    requestName: () => {
+      if (target()) { Object.assign(s, { tab: 'playlists', target: null, draft: { name: 'My new mix', songs: [] } }); nav.refresh(); return; }
+      return open('name', { value: s.draft.name, label: 'Playlist name', maxLength: 28, onChange: v => { s.draft.name = v || s.draft.name; publish(); } });
+    },
+    savePlaylist: () => {
+      if (!s.draft.songs.length) return;
+      const into = target(), songs = s.draft.songs.map(t => ({ ...t, length: t.length ?? fmtTime(t.sec) }));
+      if (into) into.songs.push(...songs.filter(t => !into.songs.some(o => o.id === t.id)));
+      else {
+        const id = `mine-new-${s.playlists.length + 1}`;
+        s.playlists.unshift({ id, name: s.draft.name, cover: (s.playlists.length % 8) + 1, songs });
+        original.set(id, JSON.stringify({ name: s.draft.name, songs: songs.map(t => t.id) }));
+      }
+      Object.assign(s, { selected: into?.id ?? s.playlists[0].id, listOffset: 0, songOffset: 0, tab: 'playlists', target: null, draft: { name: 'My new mix', songs: [] } });
+      nav.refresh();
+    },
+  } });
+  return screen.parts;
 }
 
 // ---- c) Upload music ---------------------------------------------------------------------------
@@ -473,7 +451,6 @@ function refresh(menu, views) {
 }
 const PAGES = {
   playlists: [['list', playlistsList], ['edit', playlistEditor], ['preview', playlistPreview]],
-  new: [['catalog', catalogFilters], ['songs', catalogResultsPanel], ['playlist', draftPanel]],
   upload: [['recent', recentUploads], ['upload', uploadPanel], ['rules', uploadRules]],
   dmca: [['strikes', strikesList], ['replace', replacementsPanel], ['about', strikeInfo]],
 };
@@ -489,16 +466,20 @@ function build(ctx) {
   const { menu, nav } = ctx, s = createV2State, narrow = isNarrow(menu);
   stopEntry(); stopUpload();
   homeV2State.panel = 'create';
-  if (!PAGES[s.tab]) s.tab = 'playlists';
+  if (!PAGES[s.tab] && s.tab !== 'new') s.tab = 'playlists';
   const views = {};
   demo(ctx, views);
   // A screen rebuilt mid-upload resumes the simulated progress.
   if (['uploading', 'processing'].includes(s.upload.phase) && s.tab === 'upload' && !ctx.params.still) queueMicrotask(() => runUpload(menu, views));
   // Choosing New playlist from the strip always starts a fresh playlist (not "Add to" an existing one).
-  const strip = subPageStrip(ctx, { id: 'create', tabs: CREATE_TABS, selected: s.tab, onSelect: key => {
+  // New playlist is the kit body, which owns its phone Catalog/Songs/Playlist switcher: the strip then takes the top
+  // of the band (CENTRE.top), not the slot below a host switcher.
+  const stripTop = s.tab === 'new' ? CENTRE.top : STRIP.top;
+  const strip = subPageStrip(ctx, { id: 'create', tabs: CREATE_TABS, selected: s.tab, top: stripTop, onSelect: key => {
     if (key === 'new' && s.target) Object.assign(s, { target: null, draft: { name: 'My new mix', songs: [] } });
     s.tab = key; nav.refresh();
   } });
+  if (s.tab === 'new') return [...strip, ...newPlaylist(ctx, stripTop)];
   const page = PAGES[s.tab];
   if (narrow) {
     const tabs = NARROW_TABS[s.tab], { x, w } = narrowColumn();

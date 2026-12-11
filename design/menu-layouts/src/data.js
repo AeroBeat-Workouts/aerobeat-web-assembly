@@ -38,19 +38,22 @@ const fmt = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0'
 function playlist(id, name, owner, n, k, extra = {}) {
   const songs = Array.from({ length: n }, (_, i) => {
     const sec = 150 + ((i * 37 + k * 11) % 110);
-    return { title: SONGS[(i + k) % SONGS.length], artist: ARTISTS[(i + k) % ARTISTS.length], sec, length: fmt(sec), cover: (i + k) % 8 + 10 };
+    return { title: SONGS[(i + k) % SONGS.length], artist: ARTISTS[(i + k) % ARTISTS.length], sec, length: fmt(sec), cover: (i + k) % 8 + 10,
+      // Review fixture copy makes the approved two-line / Read More song view inspectable.
+      description: i === 0 ? 'Find a steady rhythm through the opening phrases, then follow the melody into longer sequences. Leave room for each movement and keep a comfortable pace as the final chorus brings the workout back to its opening pulse.' : null };
   });
   const total = songs.reduce((a, s) => a + s.sec, 0);
-  return { id, name, owner, songs, cover: k % 8 + 1, total: `${Math.round(total / 60)} min`, ...extra };
+  return { id, name, owner, songs, cover: k % 8 + 1, total: `${Math.round(total / 60)} min`, completed: false, ...extra };
 }
 
 export const PLAYLISTS = {
-  daily: playlist('daily', 'Morning Mix', 'AeroBeat', 20, 0, { daily: true, free: true, theme: 'frutiger-aqua', themeName: 'Frutiger Aqua',
+  daily: playlist('daily', 'Morning Mix', 'AeroBeat', 20, 0, { daily: true, free: true, completed: true, theme: 'frutiger-aqua', themeName: 'Frutiger Aqua',
+    description: 'Start with a bright, steady warm-up, then build into longer phrases and a livelier finish. Morning Mix brings short songs together for a complete session, with room to settle into the rhythm before the final sprint. Choose a comfortable difficulty and make this workout your own.',
     themeNote: 'Bright and steady: a warm-up that builds to a sprint.', community: '1,240 athletes · 52k punches this week',
     last: { score: 46800, accuracy: 91, when: 'today' }, best: { score: 48900, accuracy: 94, when: 'this week' } }),
   recommended: playlist('recommended', 'Lagoon Drive', 'Studio A', 14, 5, { kind: 'Recommended', theme: 'winter-holidays', themeName: 'Winter Holidays',
     themeNote: 'Long, rolling arcs; good for Flow.', community: '860 athletes · 31k hits this week', last: null, best: null }),
-  popular: playlist('popular', 'Cloud Steps', 'Studio B', 12, 9, { kind: 'Popular', theme: 'new-years', themeName: "New Year's",
+  popular: playlist('popular', 'Cloud Steps', 'Studio B', 12, 9, { kind: 'Popular', completed: true, theme: 'new-years', themeName: "New Year's",
     themeNote: 'Fast jabs and hooks in short bursts.', community: '4,310 athletes · 210k punches this week', last: { score: 39100, accuracy: 84, when: 'earlier' }, best: { score: 41200, accuracy: 87, when: 'earlier' } }),
   newToYou: playlist('newToYou', 'Night Lights', 'Studio C', 16, 13, { kind: 'New To You', theme: 'frutiger-aero', themeName: 'Frutiger Aero',
     themeNote: 'Mellow tempo, wide reaches.', community: '512 athletes · 18k hits this week', last: null, best: null }),

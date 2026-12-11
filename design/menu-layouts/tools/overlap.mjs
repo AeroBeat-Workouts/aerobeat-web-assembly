@@ -18,6 +18,8 @@ export const ALLOW = [
   // fades out across nearby copy; it is hidden at rest, so only a mid-animation read sees it.
   { part: '-celebrate$', reason: 'kit celebration burst: transient fading overlay, hidden at rest' },
   { kind: '^text-part$', other: '-celebrate$', reason: 'kit celebration burst: transient fading overlay, hidden at rest' },
+  // Kit ParentApproved draws its heading/feature copy on their own parts, so a mid-burst read reports part-part.
+  { kind: '^part-part$', other: '-celebrate$', reason: 'kit celebration burst: transient fading overlay, hidden at rest' },
   // Home playlist hover card (Derrick Dec 8 item 8): a transient informational overlay above the tiles, shown only
   // while the pointer/ray rests on a tile and hidden at rest.
   { part: '^v2-playlist-card$', reason: 'playlist hover card: transient overlay above the tiles, hidden at rest' },
