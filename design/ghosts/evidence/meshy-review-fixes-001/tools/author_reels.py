@@ -40,7 +40,7 @@ def pose_reel(d,mode,t,action='guard',side=-1,height=0,amount=0,phase=0,double=F
         origin=skin['Hips']@a
         ankle=c+V((s*.07,(-s*.28 if boxing else -.035*s),0))-shift
         lift=amount if knee and s==side else 0
-        ankle=ankle.lerp(origin+V((s*.1,.57,-.82)),lift)
+        ankle=ankle.lerp(origin+V((s*.19,.12,-.80)),lift)
         mid,end=two_bone(a,b,c,origin,ankle,V((s*.26,1,.02)))
         turn(prefix+'UpLeg',align(b-a,mid-origin));turn(prefix+'Leg',align(c-b,end-mid))
         foot_q=Quaternion(Z,-s*.10)@Quaternion(X,-.54*lift)
@@ -50,7 +50,8 @@ def pose_reel(d,mode,t,action='guard',side=-1,height=0,amount=0,phase=0,double=F
         turn(prefix+'Shoulder',Quaternion(Z,yaw+s*.17*power)@Quaternion(Y,-s*.045*power))
         origin=skin['Spine2']@rest[prefix+'Shoulder']+q[prefix+'Shoulder']@(a-rest[prefix+'Shoulder'])
         if boxing:
-            wrist=V((s*(.29+.025*idle),.40-.06*s+.02*bob,3.00-.06*s+.025*idle))
+            reach=(c-a).length
+            wrist=V((s*(.31+.025*idle),origin.y+.69*reach-.045*s+.02*bob,3.02-.045*s+.025*idle))
             pole=V((s*.55,-.15,-1))
             if action in ('jab','cross'):
                 target=V((s*.16,1.22,2.8+height*.39))
@@ -81,7 +82,7 @@ def pose_reel(d,mode,t,action='guard',side=-1,height=0,amount=0,phase=0,double=F
             trail=(desired-axis*desired.dot(axis)).normalized()
             forward=s*axis
             hand=Matrix((forward,trail,forward.cross(trail))).transposed().to_quaternion()
-        for name,rot in [('Arm',upper),('ArmTwist',upper),('Elbow',lower),('ForeArm',lower),('ForeArmTwist',lower.slerp(hand,.52)),('Wrist',hand),('Hand',hand)]:turn(prefix+name,rot)
+        for name,rot in [('Arm',upper),('ArmTwist',upper),('Elbow',upper.slerp(lower,.5)),('ForeArm',lower),('ForeArmTwist',lower.slerp(hand,.52)),('Wrist',hand),('Hand',hand)]:turn(prefix+name,rot)
     assert len(skin)==31
     for b in bones:
         world=b.matrix_local.to_quaternion()
