@@ -24,7 +24,7 @@ function constructionHat(g, cx, cy, size) {
 export function buildComingSoon({ kit, nav, params = {}, title = 'Lobby',
   message = 'Something new is on the way.', name = 'coming-soon',
   x = 800, y = 420, w = 860, h = 420, showBack = true,
-  from = params.from || 'home', fromParams = params.fromParams || {} }) {
+  from = params.from || 'home-v2', fromParams = params.fromParams || { panel: 'home' } }) {
   // Common kit panel (part → fillPanel) with palette ink, so Light/Dark colours and themes apply.
   const out = [part(kit, `${name}-panel`, x, y, w, h, (g, W, H) => {
     T(g, title, W / 2, H * 0.15, { size: H2, align: 'center', color: palette.text, max: W - 80 });

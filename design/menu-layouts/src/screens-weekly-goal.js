@@ -6,7 +6,7 @@ import { mountScreen } from './shared-screen.js';
 
 export const weeklyGoalState = { days: 3 };
 const validDays = value => Number.isInteger(value) && value >= 1 && value <= 7;
-const backTarget = (params = {}) => [params.from || 'home', params.fromParams || {}];
+const backTarget = (params = {}) => [params.from || 'home-v2', params.fromParams || { panel: 'home' }];
 
 /**
  * Params: from/fromParams = explicit Back destination; edit = Save rather than Continue;

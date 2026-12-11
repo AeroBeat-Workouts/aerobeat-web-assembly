@@ -106,7 +106,7 @@ export function becomeParent(children = Math.max(1, u13State.linked.length)) {
   u13State.linked = children > 1 ? [CHILD.id, SIBLING.id] : [CHILD.id];
   state.chrome?.rebuild();
 }
-const playAsGuest = nav => { state.account = 'guest'; state.chrome?.rebuild(); nav.go(state.input && state.calibrated ? 'home' : 'setup', {}); };
+const playAsGuest = nav => { state.account = 'guest'; state.chrome?.rebuild(); state.input && state.calibrated ? nav.go('home-v2', { panel: 'home' }) : nav.go('setup', {}); };
 // Every body below is a kit presenter (@aerobeat/web-ui/screens) mounted through shared-screen.js. This host supplies
 // the copy, the review-local consent facts and capabilities, and keeps routing, the onboarding shell (tracker,
 // Back/Next), text entry, Kai Family Connect and every outcome. Local changes publish a new model (screen.update);
@@ -211,7 +211,7 @@ function approvedScreen(ctx) {
       { text: granted.length ? 'Your parent turned on' : 'Your parent kept sharing off', role: 'note', tone: 'muted' },
       { text: granted.length ? granted.join(' · ') : 'Private workouts and saved progress', role: 'body', tone: 'text' },
       { text: `${granted.length < PARENT_PERMISSIONS.length ? 'Everything else is off. ' : ''}Your parent can see your saved workouts and change this.`, role: 'note', tone: 'muted' }] }, actions: {} });
-  return [...screen.parts, ...buildOnboardingNav(ctx, { step: 'parent', steps: CHILD_STEPS, canNext: true, nextLabel: "Let's go", onNext: () => nav.go('home', {}), onBack: null }).parts];
+  return [...screen.parts, ...buildOnboardingNav(ctx, { step: 'parent', steps: CHILD_STEPS, canNext: true, nextLabel: "Let's go", onNext: () => nav.go('home-v2', { panel: 'home' }), onBack: null }).parts];
 }
 
 // ---- Parent: Settings > Family and the dashboard (the parent's own adult account) -----------------
@@ -381,7 +381,7 @@ export const under13Screens = {
   // Signup (onboarding shell), after Country: Back returns to Country with its own params.
   'u13-parent': { build: askParent, strip: false, onboarding: true, back: p => ['country', p.countryParams || {}], onXr: ({ nav }) => nav.refresh() },
   'u13-pending': { build: pendingScreen, strip: false, onboarding: true, back: p => ['u13-parent', { email: u13State.email, countryParams: p.countryParams }] },
-  'u13-approved': { build: approvedScreen, strip: false, onboarding: true, back: () => ['home', {}] },
+  'u13-approved': { build: approvedScreen, strip: false, onboarding: true, back: () => ['home-v2', { panel: 'home' }] },
   // Parent's view (shared Home v2 bars).
   [FAMILY]: { build: family, back: () => ['home-v2', { panel: 'settings' }] },
   [DASH]: { build: dashboard, back: p => isLinkedParent() ? [FAMILY, { from: 'home-v2', fromParams: { panel: 'settings' } }] : ['home-v2', { panel: 'settings' }] },

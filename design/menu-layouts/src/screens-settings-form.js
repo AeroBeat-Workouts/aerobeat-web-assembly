@@ -1,8 +1,8 @@
 // Design candidate only. No media, permissions, network, storage or backend calls.
-// Parent registers nextFormScreens. All fixture controls use the shared Round5 kit.
+// Parent registers formSettingsScreens. All fixture controls use the shared Round5 kit.
 import { T, rr, palette, strokeWidth } from '@aerobeat/web-ui/menu-kit';
 import { H3, TEXT_MIN, TARGET_GAP } from './tokens.js';
-import { nkPage, nkInner, firstPage } from './next-kit.js';
+import { nkPage, nkInner, firstPage } from './settings-page.js';
 import { demoAction } from './demo-picker.js';
 import { state } from './data.js';
 
@@ -13,14 +13,14 @@ const workout = (id, views, cameraSetup, status = 'Ready') => ({
 });
 const seed = () => [workout('03', ['Front', 'Side'], setup(true)),
   workout('02', ['Front'], setup(false)), workout('01', ['Front'], setup(false))];
-export const nextFormState = {
+export const formSettingsState = {
   account: 'paid', owner: 'review-owner', page: 'setup', fixturePage: 0,
   consent: {}, permission: { front: 'Not requested', side: 'Not requested' },
   side: false, position: 1, compare: false, slots: seed(), selected: '03',
   pending: null, view: 'Front', playing: false, deleting: false,
   recording: null, serial: 4, notice: '', fixture: 'Pro · cameras off',
 };
-const s = nextFormState;
+const s = formSettingsState;
 const paid = () => s.account === 'paid';
 const owned = () => s.account !== 'guest' ? s.slots.filter(w => w.owner === s.owner) : [];
 const actualSetup = () => setup(s.side).map(v => v.replace('position-1', `position-${s.position}`));
@@ -30,7 +30,7 @@ const enabled = role => !!s.consent[consentKey(role)] && s.permission[role] === 
 const canPlay = () => paid() && enabled('front') && (!s.side || enabled('side'));
 const elapsed = () => s.recording ? Math.floor((Date.now() - s.recording.started) / 1000) + s.recording.offset : 0;
 const clock = sec => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
-// Common kit pages (next-kit.js) at the VR legibility tokens. Every capture state keeps its keys; dense
+// Common kit pages (settings-page.js) at the VR legibility tokens. Every capture state keeps its keys; dense
 // sub-views page whole rows behind the kit chevrons instead of shrinking text.
 const btn = (prefix, id, label, onSelect, extra = {}) => ({ name: `${prefix}-${id}`, label, onSelect, ...extra });
 const back = (sub, onSelect) => ({ sub, onSelect });
@@ -42,7 +42,7 @@ function start(nav, source) {
   if (!canPlay()) { s.notice = 'New capture requires Pro, explicit Enable and allowed Front (plus Side if selected).'; nav.refresh(); return; }
   s.recording = { started: Date.now(), offset: 0, paused: false, gap: false, source,
     setup: actualSetup(), views: s.side ? ['Front', 'Side'] : ['Front'], compare: s.compare && matches(), unavailable: false };
-  s.pending = null; s.playing = false; nav.go('next-recording');
+  s.pending = null; s.playing = false; nav.go('settings-form-recording');
 }
 function end(nav, reason = 'Ended explicitly') {
   if (s.recording) {
@@ -53,7 +53,7 @@ function end(nav, reason = 'Ended explicitly') {
       duration: elapsed(), reason, compare: r.compare, finalized: false };
     s.recording = null; s.view = 'Front'; s.playing = false;
   }
-  nav.go('next-feedback');
+  nav.go('settings-form-feedback');
 }
 function finalize(status) {
   if (!s.pending) return;
@@ -68,7 +68,7 @@ function finalize(status) {
 const FRAME_H = 160;
 /** One camera framing sample: a row-filled plate with the upper-body guide (not a camera feed). */
 function framing(kit, role, x, top, w) {
-  return kit.add({ kind: 'plate', noMat: true, name: `next-form-preview-${role.toLowerCase()}`, x, y: top + FRAME_H / 2, w, h: FRAME_H, depth: 1.72, draw: (g, W, H) => {
+  return kit.add({ kind: 'plate', noMat: true, name: `settings-form-preview-${role.toLowerCase()}`, x, y: top + FRAME_H / 2, w, h: FRAME_H, depth: 1.72, draw: (g, W, H) => {
     rr(g, 0, 0, W, H, 16); g.fillStyle = palette.rowFill; g.fill();
     T(g, `${role} camera`, 24, 50, { size: H3, color: palette.text, max: W - 48 });
     const cx = W * 0.72;
@@ -79,12 +79,12 @@ function framing(kit, role, x, top, w) {
 }
 function form(ctx) {
   const { kit, nav } = ctx;
-  const p = 'next-form';
+  const p = 'settings-form';
   fixtureControls(kit, nav);
   if (s.page === 'fixtures') s.page = 'setup';
   const tabs = [{ key: 'setup', label: 'Camera setup' }, { key: 'workouts', label: '3 workout slots' }];
   const page = rows => nkPage(ctx, { prefix: p, title: 'Form Tips + Record · Pro', shortTitle: 'Form Tips + Record', tabs, tab: s.page,
-    onTab: key => { s.page = key; firstPage(nav); }, rows, back: back('Home', () => nav.go('next-home')) }).parts;
+    onTab: key => { s.page = key; firstPage(nav); }, rows, back: back('Home', () => nav.go('home-v2', { panel: 'settings' })) }).parts;
   if (s.page === 'workouts') {
     const rows = [{ key: `${p}-retention`, title: 'Three owned workout slots · newest first.', detail: [
       'A finalized new save replaces the oldest.',
@@ -92,7 +92,7 @@ function form(ctx) {
     for (let i = 0; i < 3; i++) {
       const w = owned()[i];
       rows.push({ plain: true, choices: [btn(p, `slot-${i + 1}`, w ? `${i + 1} · ${w.title} · ${w.status}` : `${i + 1} · Empty`,
-        () => { if (w) { s.selected = w.id; s.pending = null; s.view = w.views[0]; s.playing = false; s.deleting = false; nav.go('next-feedback'); } }, { disabled: !w, w: 'full' })] });
+        () => { if (w) { s.selected = w.id; s.pending = null; s.view = w.views[0]; s.playing = false; s.deleting = false; nav.go('settings-form-feedback'); } }, { disabled: !w, w: 'full' })] });
     }
     return page(rows);
   }
@@ -138,7 +138,7 @@ function form(ctx) {
 }
 function recording(ctx) {
   const { kit, nav, menu } = ctx;
-  const p = 'next-recording';
+  const p = 'settings-form-recording';
   fixtureControls(kit, nav);
   const page = rows => nkPage(ctx, { prefix: p, title: 'Form Tips + Record · whole playlist', shortTitle: 'Recording', rows, back: back('End → Feedback', () => end(nav)) }).parts;
   const r = s.recording;
@@ -161,7 +161,7 @@ function recording(ctx) {
   // One owned listener; removed on screen transition/refresh.
   let second = elapsed();
   const tick = () => {
-    if (!timer || timer.removing || !timer.alive || nav.current !== 'next-recording') { menu?.app.off('update', tick); return; }
+    if (!timer || timer.removing || !timer.alive || nav.current !== 'settings-form-recording') { menu?.app.off('update', tick); return; }
     if (elapsed() >= 3600) { end(nav, '60-minute design bound reached'); return; }
     if (elapsed() !== second) { second = elapsed(); timer.redraw(); }
   };
@@ -178,10 +178,10 @@ function feedback(ctx) {
   const { kit, nav } = ctx;
   // Entering Feedback from declared recording Back ends the capture; querying Back is pure.
   if (s.recording) end({ go: () => {} }, 'Back ended playlist');
-  const p = 'next-feedback';
+  const p = 'settings-form-feedback';
   fixtureControls(kit, nav);
   const page = rows => nkPage(ctx, { prefix: p, title: 'Private workout feedback', rows,
-    back: back('Home', () => { s.playing = false; nav.go('next-home'); }) }).parts;
+    back: back('Home', () => { s.playing = false; nav.go('home-v2', { panel: 'settings' }); }) }).parts;
   const w = s.account === 'guest' ? null : s.pending ?? owned().find(v => v.id === s.selected);
   if (!w) return page([{ key: `${p}-empty`, title: 'No selected owned workout.', detail: ['Use Camera setup → 3 workout slots. Nothing resumes automatically.'] }]);
   const saved = owned().some(v => v.id === w.id);
@@ -203,7 +203,7 @@ function feedback(ctx) {
     { key: `${p}-refresh-note`, title: s.notice || 'Only you can view these workouts.', titleSize: TEXT_MIN,
       detail: ['Playback and deletion stay available on Free.'],
       choices: [s.deleting ? btn(p, 'cancel-delete', 'Cancel delete', () => { s.deleting = false; nav.refresh(); })
-        : btn(p, 'library', '3 workout slots', () => { s.pending = null; s.page = 'workouts'; s.playing = false; nav.go('next-form'); }),
+        : btn(p, 'library', '3 workout slots', () => { s.pending = null; s.page = 'workouts'; s.playing = false; nav.go('settings-form'); }),
       btn(p, 'delete', s.deleting ? 'Confirm delete workout' : 'Delete selected workout', () => {
         if (!s.deleting) { s.deleting = true; s.playing = false; nav.refresh(); return; }
         s.slots = s.slots.filter(v => v.id !== w.id);
@@ -241,20 +241,20 @@ function pendingFixture(status) {
 }
 function fixtureControls(kit, nav) {
   FIXTURES.forEach(([label, apply], index) => {
-    demoAction({ kit, name: `next-form-fixture-${index}`, group: 'Form Tips + Record', label: 'Form Tips · ' + label, onSelect: () => {
+    demoAction({ kit, name: `settings-form-fixture-${index}`, group: 'Form Tips + Record', label: 'Form Tips · ' + label, onSelect: () => {
       s.notice = ''; s.preview = false; s.compare = false; s.deleting = false; apply(); s.fixture = label;
       state.account = s.account === 'guest' ? 'guest' : paid() ? 'premium' : 'free';
       state.chrome?.rebuild();
-      if (s.recording) { nav.go('next-recording'); return; }
-      if (s.pending || label === 'Downgraded owner') { s.view = 'Front'; nav.go('next-feedback'); return; }
+      if (s.recording) { nav.go('settings-form-recording'); return; }
+      if (s.pending || label === 'Downgraded owner') { s.view = 'Front'; nav.go('settings-form-feedback'); return; }
       if (label !== '3 owned slots') s.page = 'setup';
-      nav.go('next-form');
+      nav.go('settings-form');
     } });
   });
 }
-export const nextFormScreens = {
-  'next-form': { build: form, strip: false, back: () => ['next-home', {}] },
+export const formSettingsScreens = {
+  'settings-form': { build: form, strip: false, back: () => ['home-v2', { panel: 'settings' }] },
   // Recording Back has End semantics, never implicit resume or a silent Home escape.
-  'next-recording': { build: recording, strip: false, back: () => ['next-feedback', {}] },
-  'next-feedback': { build: feedback, strip: false, back: () => { s.playing = false; return ['next-home', {}]; } },
+  'settings-form-recording': { build: recording, strip: false, back: () => ['settings-form-feedback', {}] },
+  'settings-form-feedback': { build: feedback, strip: false, back: () => { s.playing = false; return ['home-v2', { panel: 'settings' }]; } },
 };

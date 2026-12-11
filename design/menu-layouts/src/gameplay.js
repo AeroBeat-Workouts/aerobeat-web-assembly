@@ -17,8 +17,8 @@ import { mountScreen } from './shared-screen.js';
 import { mockCalibrationPanel, CALIBRATION_VR_COPY } from './mock-calibration.js';
 import { difficultyName } from './difficulty.js';
 
-// Home v2 review (0.1.4, Derrick 21:37/21:43): HUD, Pause and Between/loading use the common panel kit.
-const V2 = location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2';
+// The canonical Home uses the current shared HUD, Pause and Between/loading on every entry URL.
+const V2 = true;
 
 const NOTE = { L: '#2EC9CF', R: '#FF8A5B' };   // theme kit fixture colours (left/right hand)
 const PLAYFIELD = 'rgba(40,150,255,';
@@ -773,8 +773,8 @@ export const gameplay = {
       onXr: ({ nav }) => nav.go('pause', {}, {}) },
     between: { build: (a) => { const w = ensureWorld(a.kit); w.root.enabled = true; run.paused = true; return V2 && run.between?.phase ? buildBetweenV2(a) : buildBetween(a); }, strip: false, transient: true,
       onXr: ({ nav }) => nav.go('between', {}, {}) },
-    confirm: { build: buildConfirm, strip: false, back: (p) => (p.backTo ?? ['home', {}]) },
-    results: { build: (a) => { run.world && (run.world.root.enabled = false); return buildResults(a); }, back: () => ['home', {}] },
+    confirm: { build: buildConfirm, strip: false, back: (p) => (p.backTo ?? ['home-v2', { panel: 'home' }]) },
+    results: { build: (a) => { run.world && (run.world.root.enabled = false); return buildResults(a); }, back: () => ['home-v2', { panel: 'home' }] },
   },
   /** Called every frame by main.js: the song clock, score, notes, panel redraws, glance fade. */
   tick(kit, nav, dt) {

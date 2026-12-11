@@ -476,12 +476,12 @@ function signinDone({ nav, params }) {
   }, 30);
   return [];
 }
-const signinReturn = (params) => !state.input || !state.calibrated ? ['setup', {}] : [params.from ?? 'home', params.fromParams ?? {}];
+const signinReturn = (params) => !state.input || !state.calibrated ? ['setup', {}] : [params.from ?? 'home-v2', params.fromParams ?? { panel: 'home' }];
 // Birthday remains editable from Account. Gregorian day limits include century leap-year rules.
 const daysInMonth = (m, y) => m === 1 ? (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28) : [3, 5, 8, 10].includes(m) ? 30 : 31;
 const clampDay = (p) => { p.d = Math.max(1, Math.min(p.d, daysInMonth(p.m, p.y))); };
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const signinBack = () => [state.input && state.calibrated ? 'home' : 'setup', {}];
+const signinBack = () => state.input && state.calibrated ? ['home-v2', { panel: 'home' }] : ['setup', {}];
 const creationBack = () => { state.account = 'guest'; state.chrome.rebuild(); return signinBack(); };
 // Derrick Quest 3 review (Dec 7 12:22, item 8): no separate confirm step. Back/Next in the bottom bar
 // handle the picker; after Next a "Happy Birthday!" screen shows the chosen date, then Next continues.
@@ -828,19 +828,18 @@ function invite(ctx) {
 const to = (id, params = {}) => () => [id, params];
 export const accountScreens = {
   ...multiplayerScreens,
-  settings: { build: settings, back: to('home') },
-  'settings-theme': { build: themePicker, back: to('settings') },
+  'settings-theme': { build: themePicker, back: to('home-v2', { panel: 'settings' }) },
   'theme-swap': { build: themeSwap, strip: false, transient: true, back: to('settings-theme') },
-  'settings-comfort': { build: comfort, back: to('settings') },
-  'settings-audio': { build: audio, back: to('settings') },
-  'settings-input': { build: input, back: to('settings') },
-  'settings-dev': { build: dev, back: to('settings') },
-  account: { build: account, back: to('home') },
+  'settings-comfort': { build: comfort, back: to('home-v2', { panel: 'settings' }) },
+  'settings-audio': { build: audio, back: to('home-v2', { panel: 'settings' }) },
+  'settings-input': { build: input, back: to('home-v2', { panel: 'settings' }) },
+  'settings-dev': { build: dev, back: to('home-v2', { panel: 'settings' }) },
+  account: { build: account, back: to('home-v2', { panel: 'home' }) },
   privacy: { build: privacy, back: to('account') },
   notifications: { build: notifications, back: to('account') },
   signin: { build: signin, back: signinBack },
   'signin-done': { build: signinDone, transient: true, strip: false, back: (p) => p.newAccount === true ? creationBack() : signinBack() },
-  'leave-vr': { build: leaveVr, strip: false, back: (p) => [p.from ?? 'home', p.fromParams ?? {}] },
+  'leave-vr': { build: leaveVr, strip: false, back: (p) => [p.from ?? 'home-v2', p.fromParams ?? { panel: 'home' }] },
   // Signup Birthday/Country use the onboarding shell; the Account birthday edit keeps the shared bars.
   // Birthday belongs to Create Account (Derrick Dec 7). A firstRun Birthday (Demo child signup) stays a guest.
   age: { build: age, strip: false, onboarding: (p) => !p.edit, back: (p) => p.edit ? ['account', {}] : p.countryParams ? ['country', p.countryParams] : creationBack() },
@@ -850,8 +849,8 @@ export const accountScreens = {
   // Signup Handle/Avatar use the onboarding shell (centre panel + Back bar, no step tracker).
   handle: { build: handle, strip: false, onboarding: true, back: creationBack, onXr: ({ nav }) => nav.refresh() },
   avatar: { build: avatar, strip: false, onboarding: true, back: creationBack },
-  upgrade: { build: upgrade, back: to('home') },
-  'upgrade-done': { build: upgradeDone, back: to('home') },
+  upgrade: { build: upgrade, back: to('home-v2', { panel: 'home' }) },
+  'upgrade-done': { build: upgradeDone, back: to('home-v2', { panel: 'home' }) },
   manage: { build: manage, back: to('account') },
   friends: { build: friends, back: to('account') },
   report: { build: report, back: to('friends', { sec: 'list' }) },

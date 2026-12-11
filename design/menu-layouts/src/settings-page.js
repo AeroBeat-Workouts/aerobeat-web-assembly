@@ -1,4 +1,4 @@
-// Common UI kit page layout for the retained next-review Settings pages (Workout options, Themes, Ghosts,
+// Common UI kit page layout for the current shared Settings pages (Workout options, Themes, Ghosts,
 // Form & Record + recording + feedback) that the Home v2 review reaches. Common kit only (Derrick Dec 6 16:46)
 // and the VR legibility tokens (Derrick/C4 Dec 6 00:30–00:47): text >= TEXT_MIN 25, body BODY 38, tab labels
 // H3 40, page title H2 45; every live target >= TARGET_MIN 75 with TARGET_GAP 25 between neighbours.

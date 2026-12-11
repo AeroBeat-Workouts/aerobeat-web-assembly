@@ -1,6 +1,6 @@
-// Next-release design candidate only. No persistence, entitlement API or gameplay binding.
-// Parent registers nextOptionsScreens.
-import { nkPage, withoutPage } from './next-kit.js';
+// Current shared Settings review body. No persistence, entitlement API or gameplay binding.
+// Parent registers workoutSettingsScreens.
+import { nkPage, withoutPage } from './settings-page.js';
 import { state, isPaid } from './data.js';
 import { demoAction } from './demo-picker.js';
 
@@ -9,7 +9,7 @@ import { demoAction } from './demo-picker.js';
  * Learned preferences are illustrative local values, not real athlete history.
  * Effective getters never rewrite desired values on a Free downgrade or in Boxing.
  */
-export const nextOptionsState = {
+export const workoutSettingsState = {
   phase: 'ready', // ready | calibration | play | pause | stopped
   seated: false,
   oneHanded: 'off', // off | left | right (the selected wrist)
@@ -36,8 +36,8 @@ export const nextOptionsState = {
   },
 };
 
-const backTarget = (p = {}) => p.id ? ['next-preview', withoutPage(p)] : ['next-home', {}];
-// Common kit page (next-kit.js) at the VR legibility tokens: three tabs (Workout · Comfort · Summary), one
+const backTarget = (p = {}) => p.id ? ['home-v2-preview', withoutPage(p)] : ['home-v2', { panel: 'settings' }];
+// Common kit page (settings-page.js) at the VR legibility tokens: three tabs (Workout · Comfort · Summary), one
 // row per option group with its choices; whole rows page behind the kit chevrons where a tab is too tall.
 // Keys are unchanged: info rows next-options-<group>-info, choices next-options-<choice>.
 function choice(name, label, action, { selected = false, reason = '', pro = false, showReason = true } = {}) {
@@ -48,8 +48,8 @@ function choice(name, label, action, { selected = false, reason = '', pro = fals
 }
 function options(ctx) {
   const { kit, nav, params = {} } = ctx;
-  const s = nextOptionsState, e = s.effective, paid = isPaid();
-  const rerender = () => nav.go('next-options', { ...nav.params });
+  const s = workoutSettingsState, e = s.effective, paid = isPaid();
+  const rerender = () => nav.go('settings-workout', { ...nav.params });
   const change = (mutate) => { if (s.locked) return; mutate(); rerender(); };
   const lock = s.locked ? 'Stop to change' : '';
   const proReason = lock || (!paid ? 'Pro required' : '');
@@ -110,11 +110,11 @@ function options(ctx) {
   const tabs = [{ key: 'workout', label: 'Workout' }, { key: 'comfort', label: 'Comfort' }, { key: 'summary', label: 'Summary' }];
   const tab = tabs.some(t => t.key === params.nkTab) ? params.nkTab : 'workout';
   const [route, backParams] = backTarget(params);
-  return nkPage(ctx, { prefix: 'next-options', title: 'Workout options', tabs, tab,
+  return nkPage(ctx, { prefix: 'settings-workout', title: 'Workout options', tabs, tab,
     rows: tab === 'comfort' ? comfort : tab === 'summary' ? summary : workout,
     back: { sub: params.id ? 'Preview' : 'Home', onSelect: () => nav.go(route, backParams) } }).parts;
 }
 
-export const nextOptionsScreens = {
-  'next-options': { build: options, back: backTarget },
+export const workoutSettingsScreens = {
+  'settings-workout': { build: options, back: backTarget },
 };

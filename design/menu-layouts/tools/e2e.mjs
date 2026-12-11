@@ -79,8 +79,8 @@ if (!url) { const s = await serve(); server = s.server; url = s.url.replace('/co
 if (homeV2Only && !xrPreshellOnly) {
   const home = new URL(url); home.searchParams.set('review', 'home-v2'); home.searchParams.set('screen', 'home-v2'); url = home.href;
 }
-// Preshell regression preserves the supplied URL: default legacy and explicit Home-v2 must
-// each exercise their actual startup/continuation route, never a manufactured review fixture.
+// Preshell regression preserves the supplied URL. Default deployment and explicit review URLs
+// must both reach canonical Home-v2, never a manufactured review query or route fixture.
 if (nextReleaseOnly) {
   const next = new URL(url); next.searchParams.set('review', 'next');
   // Review defaults straight to next-home. Explicit startup fixture keeps the
@@ -1888,7 +1888,7 @@ async function nativePreshellBoot(target) {
 if (xrPreshellOnly) {
   mkdirSync(shotsOut, { recursive: true });
   const phases = [];
-  const actualUrl = new URL(url), expectedHome = actualUrl.pathname.includes('/home-v2/') || actualUrl.searchParams.get('review') === 'home-v2' ? 'home-v2' : 'home';
+  const actualUrl = new URL(url), expectedHome = 'home-v2'; // Canonical Home, including the unmodified deployed default URL.
   console.log('XR_PRESHELL actual URL / expected Home', actualUrl.href, expectedHome);
   let stage = 'initial preshell';
   const facts = () => page.evaluate(() => {
@@ -1914,7 +1914,10 @@ if (xrPreshellOnly) {
         grip: Boolean(s.gamepad?.buttons?.[1]?.pressed), gripValue: s.gamepad?.buttons?.[1]?.value ?? null,
         trigger: Boolean(s.gamepad?.buttons?.[0]?.pressed), triggerValue: s.gamepad?.buttons?.[0]?.value ?? null })),
       mediaRequests: window.__mlMediaRequests ?? [],
-      homeTarget: live.some(i => i.key === (window.__screen === 'home' ? 'daily' : 'v2-nav-home') && !i.hidden && !i.disabled && i.root.enabled),
+      homeTarget: live.some(i => i.key === 'v2-nav-home' && !i.hidden && !i.disabled && i.root.enabled && i.target?.live),
+      legacyRoutes: window.__screenLog.filter(route => ['home', 'playlist', 'settings'].includes(route)),
+      legacyRegisteredRoutes: ml.screens.filter(route => ['home', 'search', 'playlist', 'options', 'settings'].includes(route) || route.startsWith('next-')),
+      legacyHomeTargets: live.filter(i => i.key === 'daily' && !i.hidden && i.root.enabled && i.show > .01).map(i => i.key),
       probe: window.__preshellXrProbe };
   });
   const snapshot = async label => {
@@ -2098,7 +2101,7 @@ if (xrPreshellOnly) {
     } finally { await page.evaluate(() => window.__xrDevice.controllers.right.updateButtonValue('trigger', 0)); }
     await settle();
     const home = await snapshot('home');
-    ok(home.screen === expectedHome && (expectedHome !== 'home-v2' || home.panel === 'home') && home.homeTarget && home.xr && home.engineXr && home.session && home.sameSession
+    ok(home.screen === expectedHome && home.panel === 'home' && home.homeTarget && home.legacyRoutes.length === 0 && home.legacyRegisteredRoutes.length === 0 && home.legacyHomeTargets.length === 0 && home.xr && home.engineXr && home.session && home.sameSession
       && home.input === 'vr' && home.calibrated && home.defaultVrCount === 0 && home.probe.events.some(e => e.type === 'selectstart' && e.hand === 'right' && e.screen === 'tpose')
       && !home.log.some(s => ['age', 'country', 'multiplayer-options'].includes(s)),
       'native controller Continue/Next reaches Home in the SAME active XR session without signup detours or DOM VR control');
@@ -2118,7 +2121,7 @@ if (xrPreshellOnly) {
     }, keys);
     const openInput = async () => {
       await settle();
-      const settings = await projectedKey(['v2-nav-settings', 'strip-settings']);
+      const settings = await projectedKey(['v2-nav-settings']);
       if (!settings) return false;
       await nativePreshellPress(page, settings); await settle();
       const input = await projectedKey(['v2-settings-input', 'settings-input']);
@@ -2162,7 +2165,7 @@ if (xrPreshellOnly) {
       stage = 'current-mode Recalibrate Back';
       if (await openInput() && await projectedKey(['input-recalibrate'])) {
         await nativePreshellPress(page, 'input-recalibrate');
-        const recalibrateRoute = expectedHome === 'home-v2' ? 'home-v2-calibration' : 'tpose';
+        const recalibrateRoute = 'home-v2-calibration';
         await page.waitForFunction(route => window.__screen === route, recalibrateRoute, { timeout: 10000 });
         await settle();
         const recalibrate = await snapshot('current-mode-recalibrate'); await shot('current-mode-recalibrate');
@@ -2173,7 +2176,7 @@ if (xrPreshellOnly) {
           await page.waitForFunction(() => window.__screen === 'settings-input', null, { timeout: 10000 });
           await snapshot('recalibrate-back-owner');
           ok(true, 'native Recalibrate Back returns to its actual Settings Input owner');
-          if (expectedHome === 'home-v2') {
+          { // Canonical utility-owner journey applies to default URLs as well.
             stage = 'Home utility Recalibrate owner Back';
             await nativePreshellPress(page, 'v2-nav-home');
             await page.waitForFunction(() => window.__screen === 'home-v2' && window.__ml.homeV2State.panel === 'home', null, { timeout: 10000 });
@@ -2203,6 +2206,8 @@ if (xrPreshellOnly) {
         } else console.log('GAP: current-mode Recalibrate exposes no projected native Back; owner return NOT proved, no callback/navigation substitute');
       } else console.log('GAP: native Settings Input Recalibrate path unavailable; current-mode Back NOT proved');
     } else console.log('GAP: bounded native Settings > Input > Camera or VR setup path unavailable; per-mode isolation and Recalibrate Back NOT proved, no fixture substitute');
+    ok(phases.every(f => f.legacyRoutes.length === 0 && f.legacyRegisteredRoutes.length === 0 && f.legacyHomeTargets.length === 0),
+      'all collected states have no registered legacy home/search/playlist/options/settings or next-* routes, no legacy route visits or bubble Home target');
   } catch (error) {
     ok(false, `preshell XR regression stopped at ${stage}: ${error.message}`);
     await snapshot(`failure: ${stage}`); await shot('failure');

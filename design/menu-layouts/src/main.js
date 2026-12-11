@@ -11,17 +11,16 @@ import { mountPreviewLook } from '@aerobeat/menu/preview-look';
 import { mountScrollInput } from '../../../src/menu/scroll-input.js';
 import theme from '@aerobeat/theme-aqua';
 import { loadBrandFonts } from '@aerobeat/web-ui/brand';
-import { NARROW, createKit, createTextEntry, getScrollRegions, isNarrow, palette, setPalette, TOKEN_SETS, glyph as kitGlyph, crown as kitCrown, T as kitT, rr as kitRr } from '@aerobeat/web-ui/menu-kit';
+import { NARROW, createKit, createTextEntry, getScrollRegions, isNarrow, palette, setPalette, TOKEN_SETS, T as kitT, rr as kitRr } from '@aerobeat/web-ui/menu-kit';
 import { state, INPUT_MODE_KEY } from './data.js';
 import { screens, playlistById } from './screens.js';
 import { gameplay } from './gameplay.js';
-import { drawMockAvatar, multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration } from './screens-account.js';
+import { multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration } from './screens-account.js';
 import { discoveryState, discoveryPlaylists } from './screens-discovery.js';
 import { feedbackState, syncReviewSession } from './screens-feedback.js';
-import { nextHomeState } from './screens-next-home.js';
-import { nextSocialState } from './screens-next-social.js';
-import { nextOptionsState } from './screens-next-options.js';
-import { nextFormState } from './screens-next-form.js';
+import { workoutSettingsState } from './screens-settings-workout.js';
+import { socialSettingsState } from './screens-settings-social.js';
+import { formSettingsState } from './screens-settings-form.js';
 import { createDemoPicker, registerDemoStates } from './demo-picker.js';
 import { homeV2State, homeV2Activity, homeV2ActivityEvent, attachHomeV2, buildHomeV2Bars, refreshHomeV2Bars, NAV_OPTIONS, navMore } from './screens-home-v2.js';
 import { searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG, searchScrollBusy } from './screens-search-v2.js';
@@ -40,8 +39,7 @@ import { syncTokens, CENTRE } from './tokens.js';
 import { savedCalibration, clearSavedCalibration, CALIBRATION_VR_COPY, SAVED_CALIBRATION_KEY, PROFILE_CALIBRATION_KEY } from './mock-calibration.js';
 import { resetTracking } from './mock-tracking.js';
 Object.assign(screens, homeV2UtilityScreens, previewV2Screens, themeV2Screens, infoV2Screens, createV2Screens, recordingsV2Screens, avatarV2Screens, under13Screens);
-const homeV2Review = location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2';
-const nextReview = location.pathname.includes('/home-round5/') || new URLSearchParams(location.search).get('review') === 'next';
+// The shared Home is the only menu family, including the ordinary no-query entry.
 
 const canvas = document.getElementById('c');
 const progressEl = document.getElementById('progress');
@@ -102,12 +100,12 @@ menu.app.on('update', (dt) => gameplay.tick(kit, nav, Math.min(0.1, dt)));
 // First-run onboarding routes (screen `onboarding: true | (params) => boolean`) replace the
 // shared bars with their own step tracker and Back/Next bars (src/onboarding-shell.js).
 const onboardingRoute = (id, params = {}) => { const o = screens[id]?.onboarding; return typeof o === 'function' ? o(params) : Boolean(o); };
-const reviewMenu = (id, params) => homeV2Review && !['play', 'pause', 'pause-calibration', 'between', 'confirm'].includes(id) && !onboardingRoute(id, params);
+const reviewMenu = (id, params) => !['play', 'pause', 'pause-calibration', 'between', 'confirm'].includes(id) && !onboardingRoute(id, params);
 // Pause (0.1.4): only the shared top bar stays, so its mode utility is the ONE Fullscreen / Exit VR
 // action. Calibrate/Sound utilities and footer navigation hide (Pause owns Recalibrate and Audio).
 // Critic r1 186/257: the bar keeps its normal look — the account shows (inert: no leaving a paused run) and
 // the mode utility moves into the rightmost utility slot instead of floating off-centre.
-const pauseBarsRoute = id => homeV2Review && ['pause', 'pause-calibration'].includes(id);
+const pauseBarsRoute = id => ['pause', 'pause-calibration'].includes(id);
 const PAUSE_BAR_KEYS = new Set(['v2-header-bg', 'v2-top-bar', 'v2-utility-mode']);
 const PAUSE_INERT_KEYS = new Set(['v2-top-bar']);
 /** Move a persistent bar part to design x (its world base follows), e.g. the mode utility during Pause. */
@@ -151,26 +149,14 @@ const nav = {
     // An existing immersive session needs calibration, not another Enter VR screen.
     // This does not change the saved-calibration policy or start an XR session itself.
     if (id === 'setup-vr' && menu.xr.active) id = 'tpose';
-    if (homeV2Review && id === 'home') { id = 'home-v2'; params = { panel: 'home' }; }
-    else if (homeV2Review && id === 'settings') { id = 'home-v2'; params = { panel: 'settings' }; }
-    else if (nextReview && id === 'home') id = 'next-home';
-    else if (nextReview && id === 'settings') id = 'next-settings';
-    // The legacy light playlist previews (screens.js 'playlist', next-release 'next-preview') are not part of the
-    // Home v2 review: every playlist opens the current kit Playlist preview, returning to its Home v2 panel.
-    if (homeV2Review && (id === 'playlist' || id === 'next-preview')) {
-      const own = String(params.from ?? '').startsWith('home-v2');
-      params = { id: params.id, from: own ? params.from : 'home-v2', fromParams: own ? params.fromParams ?? { panel: 'home' } : { panel: 'home' } };
-      id = 'home-v2-preview';
-    }
-    if (homeV2Review && id === 'settings-audio') id = 'home-v2-audio';
-    if (homeV2Review && id === 'tpose' && params.then === 'settings-input') id = 'home-v2-calibration';
-    if (homeV2Review && (id.startsWith('settings-') || id === 'home-v2-audio' || id === 'home-v2-calibration')) homeV2State.panel = 'settings';
+    if (id === 'tpose' && params.then === 'settings-input') id = 'home-v2-calibration';
+    if (id.startsWith('settings-') || id === 'home-v2-audio' || id === 'home-v2-calibration') homeV2State.panel = 'settings';
     if (!screens[id]) { console.warn('no screen', id); return false; }
     // Legacy playlist/options/play aliases must obey the same Community entry rules.
     const communityPlaylist = discoveryPlaylists.find(p => p.id === params.id && p.source === 'community');
     if (communityPlaylist && state.account !== 'premium') { id = 'community'; params = {}; }
     else if (communityPlaylist && !discoveryState.acceptedWarning) {
-      params = { next: 'discovery-preview', nextParams: { ...params, id: communityPlaylist.id } };
+      params = { next: 'home-v2-preview', nextParams: { ...params, id: communityPlaylist.id } };
       id = 'community-warning';
     }
     // Gameplay Exit is a modal over the existing body, not a new view. Cancel restores
@@ -187,7 +173,7 @@ const nav = {
         return true;
       }
     }
-    const overlay = homeV2Review && id === 'confirm' && params.retainGameplayView === true && ['pause', 'between'].includes(nav.current);
+    const overlay = id === 'confirm' && params.retainGameplayView === true && ['pause', 'between'].includes(nav.current);
     if (overlay) {
       gameplayModal = { id: nav.current, params: nav.params, adoptedCount: adopted.length,
         parts: new Set(kit.items), disabled: [...kit.items].filter(it => it.alive && !it.removing).map(it => [it, it.disabled]) };
@@ -230,16 +216,15 @@ const nav = {
     for (const screen of adopted.slice(overlay ? gameplayModal.adoptedCount : 0)) screen.reveal(reveal); // never replay the retained background
     const shared = new Set(adopted.flatMap(screen => screen.parts));
     kit.reveal([...kit.items].filter(it => !before.has(it) && !it.keep && !it.removing && !shared.has(it)), reveal);
-    chrome.sync(!homeV2Review && screens[id].strip !== false);
     publishRoute(id);
     return true;
   },
   /** The screen's own back target (default home). */
-  backTarget() { return gameplayModal ? [gameplayModal.id, gameplayModal.params] : screens[nav.current]?.back?.(nav.params, state) ?? ['home', {}]; },
+  backTarget() { return gameplayModal ? [gameplayModal.id, gameplayModal.params] : screens[nav.current]?.back?.(nav.params, state) ?? ['home-v2', { panel: 'home' }]; },
   back() { const [id, params] = nav.backTarget(); nav.go(id, params ?? {}); },
   /** Re-renders the current screen (only for changes that alter the layout). */
   refresh() { if (nav.current) nav.go(nav.current, nav.params); },
-  home() { nav.go('home', {}); },
+  home() { nav.go('home-v2', { panel: 'home' }); },
 };
 window.__screenLog = [];
 const adopted = [];
@@ -264,7 +249,6 @@ const reviewBars = (() => {
   let parts = [], geometry = null;
   return {
     sync(on, buildContext, pauseOnly = false) {
-      if (!homeV2Review) return;
       const narrow = isNarrow(menu);
       // Bars rebuild when the kit profile/layout changes (narrow boundary, XR enter/exit, resize, vrScale)
       // and when Demo → Navigation switches the bottom-nav option.
@@ -343,72 +327,17 @@ const framePrompt = (() => {
 })();
 
 // ---------------------------------------------------------------------------------------------
-// Always-there chrome: the system strip (bottom centre) and the account chip (top right)
+// The shared Home bars own the account and mode controls on every menu.
 // ---------------------------------------------------------------------------------------------
-const chrome = (() => {
-  let parts = [];
-  function build() {
-    for (const p of parts) kit.remove(p);
-    const vr = menu.xr.active;
-    const strip = [
-      vr ? { icon: 'exitvr', label: 'Exit VR', name: 'strip-exitvr', on: () => menu.xr.exit().catch(() => {}) }
-        : { icon: 'fullscreen', label: document.fullscreenElement ? 'Window' : 'Fullscreen', name: 'strip-fullscreen',
-          on: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}) },
-      { icon: 'settings', label: 'Settings', name: 'strip-settings', on: () => nav.go('settings') },
-    ];
-    const w = 190, gap = 18, x0 = 800 - ((strip.length - 1) * (w + gap)) / 2;
-    parts = strip.map((s, i) => kit.add({ kind: 'pill', x: x0 + i * (w + gap), y: 958, w, h: 58, depth: 1.6, icon: s.icon, label: s.label, size: 21,
-      name: s.name, keep: true, onSelect: s.on }));
-    // the account chip: always the same corner
-    const guest = state.account === 'guest';
-    parts.push(kit.add({ kind: 'pill', x: 1390, y: guest ? 66 : 96, w: 320, h: guest ? 70 : 130, depth: 1.75, name: 'account-chip', keep: true,
-      onSelect: guest ? undefined : () => { if (nav.current !== 'signin') nav.go('account'); },
-      draw: (g, W, H) => {
-        if (guest) {
-          kitGlyph(g, 'account', 44, H / 2, 15);
-          kitT(g, 'Guest Athlete', 74, H / 2 + 8, { size: 22, max: W - 110 });
-        } else {
-          // The mat is a capsule, not a rectangle: inset the top circles and the end
-          // day stamps so all content keeps breathing room around its curved corners.
-          drawMockAvatar(g, 48, 43, 22);
-          kitT(g, state.handle.split('#')[0], 80, 34, { size: 20, max: W - 170 });
-          kitT(g, state.account === 'premium' ? (nextReview ? 'Pro' : 'Premium') : 'Free', 80, 56, { size: 14, weight: 400, color: palette.kitSubText });
-          g.beginPath(); g.arc(W - 50, 43, 24, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#2EC9CF'; g.stroke();
-          kitT(g, String(state.score), W - 50, 51, { size: 22, align: 'center' });
-          const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-          const worked = [true, true, false, true, true, false, false]; // mock workout-day stamps
-          days.forEach((day, i) => {
-            const x = 56 + i * (W - 112) / 6;
-            kitT(g, day, x, 86, { size: 11, weight: 400, align: 'center', max: 32 });
-            g.beginPath(); g.arc(x, 103, 9, 0, Math.PI * 2); g.fillStyle = worked[i] ? '#2EC9CF' : '#E8F0F4'; g.fill();
-            if (worked[i]) kitGlyph(g, 'check', x, 103, 5);
-          });
-        }
-      } }));
-    return parts;
-  }
-  let shown = false;
-  return {
-    sync(on) {
-      if (on && !shown) { kit.reveal(build(), { delay: 0.3 }); shown = true; }
-      else if (!on && shown) { for (const p of parts) kit.remove(p); parts = []; shown = false; }
-      const chip = parts.find((p) => p.key === 'account-chip');
-      const hit = chip && menu.hands.targets.find((t) => t.name === chip.id);
-      if (hit) hit.disabled = state.account === 'guest' || nav.current === 'signin';
-    },
-    rebuild() { if (shown) kit.reveal(build(), { delay: 0 }); },
-    get parts() { return parts; },
-  };
-})();
 menu.xr.onChange(() => {
   // Entering/leaving XR switches the kit profile (VR ↔ flat): rebuild the current menu at the new sizes.
   const profileChanged = syncTokens(kit);
-  chrome.rebuild(); syncReviewBars(); framePrompt.sync(); screens[nav.current]?.onXr?.({ kit, nav, state, menu });
+  syncReviewBars(); framePrompt.sync(); screens[nav.current]?.onXr?.({ kit, nav, state, menu });
   if (profileChanged && nav.current && !['play', 'pause', 'pause-calibration', 'between', 'confirm'].includes(nav.current) && nav.params?.typing !== true) nav.refresh();
 });
-document.addEventListener('fullscreenchange', () => { chrome.rebuild(); syncReviewBars(); });
+document.addEventListener('fullscreenchange', () => { syncReviewBars(); });
 kit.onUpgrade = () => nav.go('upgrade');
-state.chrome = chrome;
+state.chrome = { rebuild: syncReviewBars };
 
 // ---------------------------------------------------------------------------------------------
 // Flat input. Mouse, touch and VR select on an ordinary click, tap or trigger press (hands.js);
@@ -458,8 +387,8 @@ function syncInputMode() {
 }
 function setAccount(account) {
   state.account = account;
-  nextFormState.account = account === 'premium' ? 'paid' : account;
-  for (const feature of [nextSocialState.themes, nextSocialState.ghosts]) {
+  formSettingsState.account = account === 'premium' ? 'paid' : account;
+  for (const feature of [socialSettingsState.themes, socialSettingsState.ghosts]) {
     feature.tier = account === 'premium' ? 'paid' : account;
     feature.account = account === 'guest' ? null : 'fixture-owner';
   }
@@ -480,10 +409,10 @@ function markReturningPlayer() {
 // Replays the first run from the Webcam/VR choice as a new guest. The preshell is camera + calibration
 // only (Derrick Dec 7 12:22): camera → calibration → Home. It also forgets the saved calibration.
 // Bottom-nav comparison (Derrick 08:46): Nav A / Nav B, review-local; the shared bars rebuild on change.
-if (homeV2Review) registerDemoStates('*', () => Object.entries(NAV_OPTIONS).map(([key, o]) => ({ name: `nav-${key}`, group: 'Navigation',
+registerDemoStates('*', () => Object.entries(NAV_OPTIONS).map(([key, o]) => ({ name: `nav-${key}`, group: 'Navigation',
   label: () => `${o.label}: ${o.items.filter(i => i.key !== 'more').map(i => i.label).join(' · ')} · More${homeV2State.navOption === key ? ' · selected' : ''}`,
   onSelect: () => { homeV2State.navOption = key; nav.refresh(); } })));
-if (homeV2Review) registerDemoStates('*', () => [
+registerDemoStates('*', () => [
   ['played', 'Played previously — last and best scores', 'daily'],
   ['unplayed', 'Not played yet', 'recommended'],
 ].map(([name, label, id]) => ({ name: `preview-progress-${name}`, group: 'Workout history', label,
@@ -499,7 +428,7 @@ registerDemoStates('*', () => [{ name: 'onboarding-start', group: 'Onboarding', 
     nav.go('setup', {});
   } },
 { name: 'onboarding-return', group: 'Onboarding', label: 'Return as calibrated player',
-  onSelect: () => { markReturningPlayer(); homeV2State.panel = 'home'; nav.go('home', {}); } },
+  onSelect: () => { markReturningPlayer(); homeV2State.panel = 'home'; nav.go('home-v2', { panel: 'home' }); } },
 { name: 'webcam-out-of-frame', group: 'Onboarding', label: () => `Webcam: out of frame${state.outOfFrame ? ' · on' : ' · off'}`,
   onSelect: () => { state.outOfFrame = !state.outOfFrame; framePrompt.sync(); } }]);
 // Review-only style token set. Screens read palette values at draw time: persistent
@@ -576,11 +505,11 @@ const start = Q.get('screen');
 const detachHomeV2 = attachHomeV2(menu, nav);
 // One continuous flat framing rule for every menu at every aspect (framing-fit.js). VR is untouched.
 const framing = attachFitFraming(menu, kit, nav);
-nav.go(start && screens[start] ? start : homeV2Review ? (returningPlayer() ? 'home' : 'setup') : nextReview ? 'next-home' : returningPlayer() ? 'home' : 'setup', Q.get('params') ? JSON.parse(Q.get('params')) : {});
+nav.go(start && screens[start] ? start : returningPlayer() ? 'home-v2' : 'setup', Q.get('params') ? JSON.parse(Q.get('params')) : {});
 
 // Probe hooks for shots.mjs and e2e.mjs
 window.__ml = {
-  nav, kit, menu, state, discoveryState, feedbackState, discoveryPlaylists, nextHomeState, nextSocialState, nextOptionsState, nextFormState, screens: Object.keys(screens),
+  nav, kit, menu, state, discoveryState, feedbackState, discoveryPlaylists, workoutSettingsState, socialSettingsState, formSettingsState, screens: Object.keys(screens),
   demo, registerDemoStates, homeV2State, homeV2Activity, homeV2ActivityEvent, weeklyGoalState, NAV_OPTIONS, navMore,
   multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration,
   searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG, previewModifiers, previewV2State, previewShuffled, previewV2Model,

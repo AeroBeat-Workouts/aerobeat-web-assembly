@@ -48,11 +48,11 @@ for (let year = 2024; year <= 2026; year++) {
 });
 
 const button = (kit, name, x, y, w, label, onSelect, extra = {}) => kit.add({ kind: 'pill', name: 'discovery-' + name, x, y, w, h: 56, label, size: 18, onSelect, ...extra });
-const back = (kit, nav, route = 'home', params = {}, sub = 'Home') => button(kit, 'back', 300, 830, 320, 'Back', () => nav.go(route, params), { corner: true, h: 120, icon: 'back', sub });
+const back = (kit, nav, route = 'home-v2', params = { panel: 'home' }, sub = 'Home') => button(kit, 'back', 300, 830, 320, 'Back', () => nav.go(route, params), { corner: true, h: 120, icon: 'back', sub });
 const note = (kit, name, x, y, w, lines) => kit.add({ kind: 'panel', name: 'discovery-' + name, x, y, w, h: 32 + lines.length * 30, depth: 1.8,
   draw: (g, W) => lines.forEach((line, i) => T(g, line, 28, 36 + i * 30, { size: 19, weight: i ? 400 : 700, color: i ? SOFT : undefined, max: W - 56 })) });
 const toggleId = (set, id) => set.has(id) ? set.delete(id) : set.add(id);
-const preview = (nav, p, from, fromParams) => nav.go('discovery-preview', { id: p.id, from, fromParams: { ...fromParams } });
+const preview = (nav, p, from, fromParams) => nav.go('home-v2-preview', { id: p.id, from, fromParams: { ...fromParams } });
 const pageIndex = (value, pages) => Math.max(0, Math.min(pages - 1, Number(value) || 0));
 const matches = (p, params) => (!params.genre || p.genre === params.genre) && (!params.intensity || p.intensity === params.intensity)
   && (!params.q || [p.name, p.creator || '', ...p.songs.flatMap((s) => [s.title, s.artist])].join(' ').toLowerCase().includes(params.q.toLowerCase()));
@@ -133,7 +133,7 @@ function communityGate(ctx, route) {
 function warning({ kit, nav, params = {} }) {
   if (!isPaid()) return communityGate({ kit, nav, params }, 'community-warning');
   // Parent preview may send a direct Community entry through this warning too.
-  const allowed = ['community', 'community-create', 'community-creator', 'discovery-search', 'discovery-name', 'discovery-preview'];
+  const allowed = ['community', 'community-create', 'community-creator', 'discovery-search', 'discovery-name', 'home-v2-preview'];
   const next = allowed.includes(params.next) ? params.next : 'community';
   return [heading(kit, 800, 170, 'Before you explore Community'),
     note(kit, 'warning', 800, 370, 1000, ['Community content is unmoderated.',
@@ -243,9 +243,9 @@ function draftName(ctx) {
 }
 
 export const discoveryScreens = {
-  official: { build: official, back: () => ['home', {}] },
-  community: { build: community, back: (p) => p.creator ? ['community', p.fromParams || {}] : ['home', {}] },
-  'community-warning': { build: warning, back: () => ['home', {}] },
+  official: { build: official, back: () => ['home-v2', { panel: 'home' }] },
+  community: { build: community, back: (p) => p.creator ? ['community', p.fromParams || {}] : ['home-v2', { panel: 'home' }] },
+  'community-warning': { build: warning, back: () => ['home-v2', { panel: 'home' }] },
   'community-creator': { build: creator, back: (p) => ['community', p.fromParams || {}] },
   'community-create': { build: create, back: () => ['community', {}] },
   'discovery-search': { build: search, back: (p) => [p.from === 'community' ? 'community' : 'official', p.fromParams || {}] },

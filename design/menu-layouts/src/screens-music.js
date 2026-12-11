@@ -24,7 +24,7 @@ const STATUS = {
   making: ['Making your maps…', C.sun], ready: ['Ready', '#BFF3E3'], failed: ['Failed', '#F8C9C4'],
 };
 const play = (nav, p) => { gameplay.start(p, state.prefs.mode); nav.go('play', { id: p.id }); };
-const preview = (nav, p, tab) => nav.go('playlist', { id: p.id, from: 'library', fromParams: { tab, ...(tab === 'playlists' ? { pl: p.id } : {}) } });
+const preview = (nav, p, tab) => nav.go('home-v2-preview', { id: p.id, from: 'library', fromParams: { tab, ...(tab === 'playlists' ? { pl: p.id } : {}) } });
 /** A one-song run (a Ready song played from the Songs tab). */
 const songRun = (s) => ({ id: s.id, name: s.title, songs: [s], community: 'From My Music', theme: 'frutiger-aqua' });
 const songCounter = () => `${MUSIC.songs.length} of ${MUSIC.maxSongs} songs`;
@@ -276,7 +276,7 @@ function sharedTab({ kit, nav, top, paid }) {
 
 const to = (id, params = {}) => () => [id, params];
 export const musicScreens = {
-  library: { build: library, back: to('home') },
+  library: { build: library, back: to('home-v2', { panel: 'home' }) },
   'music-copyright': { build: copyright, back: (p) => ['library', { tab: 'songs', page: p.page ?? 0 }] },
   'music-share': { build: share, back: (p) => ['library', { tab: 'playlists', pl: p.id }] },
   'music-new': { build: newPlaylist, back: to('library', { tab: 'playlists' }), onXr: ({ nav }) => nav.refresh() },

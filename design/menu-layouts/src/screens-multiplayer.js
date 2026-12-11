@@ -41,7 +41,7 @@ export function multiplayerPreferences() {
 export function resetMultiplayerRegistration() {
   multiplayerState.preferences = {}; multiplayerState.initializedBand = null;
 }
-const target = p => [p.from || 'settings', p.fromParams || {}];
+const target = p => [p.from || 'home-v2', p.fromParams || { panel: 'settings' }];
 
 // ---- Centre-frame page kit (VR legibility, Derrick/C4 Dec 6 00:30–00:47) ---------------------------
 // Every page is one v2Centre panel filling the shared band (y 198–848) so the review shell never
@@ -211,7 +211,7 @@ const subtitleFor = band => band === 'teen' ? 'Start with everything off. Turn o
 // Continue goes Home; account signup continues to the weekly goal.
 /** Who may save the signup step: a signed-in athlete, or the first-run guest onboarding. */
 const mayChoose = (params) => signedIn() || params.firstRun === true;
-const signupNext = (params) => params.firstRun === true ? ['home', {}] : ['weekly-goal', { from: 'multiplayer-options', fromParams: { ...params, status: null, ready: false }, next: params.next || 'setup', nextParams: params.nextParams || {} }];
+const signupNext = (params) => params.firstRun === true ? ['home-v2', { panel: 'home' }] : ['weekly-goal', { from: 'multiplayer-options', fromParams: { ...params, status: null, ready: false }, next: params.next || 'setup', nextParams: params.nextParams || {} }];
 const listStore = {};
 function signupOptions(ctx, band) {
   const { kit, nav, menu, params } = ctx;
@@ -262,7 +262,7 @@ function options(ctx) {
   if (!(signup ? mayChoose(params) : signedIn()) || !band || band === 'under13') {
     restrictMultiplayer();
     const action = () => {
-      if (band === 'under13') { state.account = 'guest'; state.chrome?.rebuild(); nav.go(state.input && state.calibrated ? 'home' : 'setup'); }
+      if (band === 'under13') { state.account = 'guest'; state.chrome?.rebuild(); state.input && state.calibrated ? nav.go('home-v2', { panel: 'home' }) : nav.go('setup'); }
       else nav.go('age', { ...params, edit: !signup });
     };
     const subtitle = band === 'under13' ? 'AeroBeat accounts are for ages 13 and over.' : 'Complete your birthday before choosing multiplayer options.';
@@ -411,10 +411,10 @@ export const multiplayerScreens = {
   // Signup step 'multiplayer' uses the onboarding shell (no Home shared bars); Back → Country.
   'multiplayer-options': { build: options, strip: false, onboarding: true, back: p => ['country', countryParams(p)] },
   'settings-multiplayer': { build: options, back: target },
-  'settings-safety': { build: safetyScreen('manage'), back: () => ['settings', {}] },
+  'settings-safety': { build: safetyScreen('manage'), back: () => ['home-v2', { panel: 'settings' }] },
   'safety-confirm': { build: safetyScreen('confirm'), back: p => ['settings-safety', { handle: p.handle }] },
   'safety-report': { build: safetyScreen('report'), back: p => ['settings-safety', { handle: p.handle }] },
-  'settings-data': { build: dataScreen, back: () => ['settings', {}] },
+  'settings-data': { build: dataScreen, back: () => ['home-v2', { panel: 'settings' }] },
   'account-data-download': { build: dataScreen, back: () => ['settings-data', {}] },
   'account-data-delete': { build: dataScreen, back: () => ['settings-data', {}] },
   'privacy-policy': { build: dataScreen, back: target },

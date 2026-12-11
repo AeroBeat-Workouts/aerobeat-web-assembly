@@ -1,11 +1,11 @@
-// Design candidates only. No services, persistence, grants, theme swaps or uploads.
-// Parent merges nextSocialScreens into its registry under More → Settings.
+// Current shared Settings review bodies. No services, persistence, grants, theme swaps or uploads.
+// Parent merges socialSettingsScreens into the canonical Home Settings registry.
 import { palette, strokeWidth } from '@aerobeat/web-ui/menu-kit';
-import { nkPage } from './next-kit.js';
+import { nkPage } from './settings-page.js';
 import { demoAction } from './demo-picker.js';
 import { state } from './data.js';
 
-export const nextSocialState = {
+export const socialSettingsState = {
   themes: {
     fixture: 'unearned-free', tier: 'free', account: 'fixture-owner', collection: 'ready',
     earnedThemeIds: [], completedWorkouts: 0, savedThemeId: 'aqua',
@@ -30,18 +30,18 @@ function effectiveEarned(s) {
 function effectiveTheme(s) {
   return s.savedThemeId === 'aqua' || (paid(s.tier) && effectiveEarned(s).includes(s.savedThemeId)) ? s.savedThemeId : 'aqua';
 }
-// Common kit pages (next-kit.js) at the VR legibility tokens. Buttons keep their keys and the legacy pill
+// Common kit pages (settings-page.js) at the VR legibility tokens. Buttons keep their keys and the legacy pill
 // fields; a selection applies, then refreshes the page (tab/page are kept in nav params).
 function pill(nav, name, label, action, disabled = false, accent = false) {
   return { name, label, disabled, accent, onSelect: () => { if (disabled) return; action(); nav.refresh(); } };
 }
-const back = (nav) => ({ sub: 'Settings', onSelect: () => nav.go('next-settings') });
+const back = (nav) => ({ sub: 'Settings', onSelect: () => nav.go('home-v2', { panel: 'settings' }) });
 const themeFixtures = [
   'unearned-free', 'unearned-pro', 'first-steps', 'earned-free', 'earned-pro', 'earned-admin', 'downgraded',
   'loading', 'failed', 'signed-out', 'account-changed',
 ];
 function setThemeFixture(name) {
-  const s = nextSocialState.themes;
+  const s = socialSettingsState.themes;
   Object.assign(s, { fixture: name, tier: name.includes('pro') ? 'paid' : name === 'earned-admin' ? 'admin' : 'free',
     account: name === 'signed-out' ? null : name === 'account-changed' ? 'other-fixture-owner' : 'fixture-owner',
     collection: name === 'loading' || name === 'failed' ? name : 'ready',
@@ -55,7 +55,7 @@ function setThemeFixture(name) {
 }
 function themes(ctx) {
   const { kit, nav } = ctx;
-  const s = nextSocialState.themes, earned = effectiveEarned(s), current = effectiveTheme(s);
+  const s = socialSettingsState.themes, earned = effectiveEarned(s), current = effectiveTheme(s);
   const rows = [{ key: 'next-themes-status',
     title: `Current: ${themeCatalog.find(t => t.id === current)?.title ?? 'Aqua'} · Your choice: ${themeCatalog.find(t => t.id === s.savedThemeId)?.title ?? 'Aqua'}`,
     detail: [`${!s.account ? 'Signed out' : paid(s.tier) ? 'Pro Athlete' : 'Free Athlete'} · ${s.collection === 'loading' ? 'Loading rewards…' : s.collection === 'failed' ? 'Unable to load rewards' : 'Your rewards'} · First Steps: ${s.account && s.collection === 'ready' && s.completedWorkouts >= 1 ? 'Earned' : 'Not earned'} (1 workout)`] }];
@@ -82,11 +82,11 @@ function themes(ctx) {
     } }));
   const tabs = [{ key: 'collection', label: 'Collection' }, { key: 'rules', label: 'Rules' }];
   const tab = nav.params?.nkTab === 'rules' ? 'rules' : 'collection';
-  return nkPage(ctx, { prefix: 'next-themes', title: 'Themes', tabs, tab, rows: tab === 'rules' ? rules : rows, back: back(nav) }).parts;
+  return nkPage(ctx, { prefix: 'settings-rewards', title: 'Themes', tabs, tab, rows: tab === 'rules' ? rules : rows, back: back(nav) }).parts;
 }
 const ghostFixtures = ['guest-local', 'free-completed', 'pro-friend', 'downgraded-owner', 'friend-revoked', 'friend-unavailable', 'no-eligible-run', 'busy', 'already-shared', 'withdrawn'];
 function setGhostFixture(name) {
-  const s = nextSocialState.ghosts;
+  const s = socialSettingsState.ghosts;
   Object.assign(s, { fixture: name, tier: name === 'guest-local' ? 'guest' : name.startsWith('friend-') || name === 'pro-friend' ? 'paid' : 'free',
     account: name === 'guest-local' ? null : 'fixture-owner', source: 'off', localBest: true,
     friend: name === 'friend-revoked' ? 'revoked' : name === 'friend-unavailable' ? 'unavailable' : 'accepted',
@@ -104,7 +104,7 @@ function friendReason(s) {
 }
 function ghosts(ctx) {
   const { kit, nav } = ctx;
-  const s = nextSocialState.ghosts;
+  const s = socialSettingsState.ghosts;
   const friendOK = !!s.account && paid(s.tier) && s.friend === 'accepted';
   // Re-check effective source when fixtures/eligibility change, without uploading anything.
   if (s.source === 'friend' && !friendOK || s.source === 'personal-best' && !s.localBest) s.source = 'off';
@@ -163,9 +163,9 @@ function ghosts(ctx) {
     } }));
   const tabs = [{ key: 'ghost', label: 'Ghost' }, { key: 'sharing', label: 'Sharing' }];
   const tab = nav.params?.nkTab === 'sharing' ? 'sharing' : 'ghost';
-  return nkPage(ctx, { prefix: 'next-ghosts', title: 'Ghosts', tabs, tab, rows: tab === 'sharing' ? sharing : ghost, back: back(nav) }).parts;
+  return nkPage(ctx, { prefix: 'settings-ghosts', title: 'Ghosts', tabs, tab, rows: tab === 'sharing' ? sharing : ghost, back: back(nav) }).parts;
 }
-export const nextSocialScreens = {
-  'next-themes': { build: themes, back: () => ['next-settings', {}] },
-  'next-ghosts': { build: ghosts, back: () => ['next-settings', {}] },
+export const socialSettingsScreens = {
+  'settings-rewards': { build: themes, back: () => ['home-v2', { panel: 'settings' }] },
+  'settings-ghosts': { build: ghosts, back: () => ['home-v2', { panel: 'settings' }] },
 };

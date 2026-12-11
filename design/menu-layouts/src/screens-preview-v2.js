@@ -11,7 +11,7 @@ import { gameplay } from './gameplay.js';
 import { homeV2State } from './screens-home-v2.js';
 import { SEARCH_CATALOG, searchV2State } from './screens-search-v2.js';
 import { playlistById, previewImg } from './screens.js';
-import { nextPlaylists } from './screens-next-home.js';
+import { nextPlaylists } from './playlist-samples.js';
 import { DIFFICULTY_NAMES } from './difficulty.js';
 import { ISSUE_CATEGORIES, openIssue } from './issue-links.js';
 

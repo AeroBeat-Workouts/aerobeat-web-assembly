@@ -3,7 +3,7 @@ import { createHomeScreen, createLibraryScreen, createSettingsScreen } from '@ae
 import { mountScreen } from './shared-screen.js';
 import { CENTRE } from './tokens.js';
 import { state, cover, PLAYLISTS, LIBRARY } from './data.js';
-import { nextPlaylists } from './screens-next-home.js';
+import { nextPlaylists } from './playlist-samples.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
 import { buildComingSoon } from './coming-soon.js';
 import { demoAction } from './demo-picker.js';
@@ -163,10 +163,10 @@ function settings(ctx) {
     ['weekly', 'Weekly goal', () => nav.go('weekly-goal', { edit: true, from: 'home-v2', fromParams: { panel: 'settings' }, next: 'home-v2', nextParams: { panel: 'settings' } })],
     ['camera', 'Camera setup', () => nav.go('setup-webcam', { from: 'home-v2', fromParams: { panel: 'settings' } })],
     ['camera-menu-controls', 'Camera Menu Controls', () => open('home-v2-camera-controls')],
-    ['options', 'Workout options', () => nav.go('next-options', { from: 'home-v2', fromParams: { panel: 'settings' } })],
-    ['themes', 'Themes & achievements', () => nav.go('next-themes', { from: 'home-v2', fromParams: { panel: 'settings' } })],
-    ['form', 'Form & Record', () => nav.go('next-form', { from: 'home-v2', fromParams: { panel: 'settings' } })],
-    ['ghosts', 'Ghosts', () => nav.go('next-ghosts', { from: 'home-v2', fromParams: { panel: 'settings' } })],
+    ['options', 'Workout options', () => open('settings-workout')],
+    ['themes', 'Themes & achievements', () => open('settings-rewards')],
+    ['form', 'Form & Record', () => open('settings-form')],
+    ['ghosts', 'Ghosts', () => open('settings-ghosts')],
   ];
   const routes = new Map(entries.map(([id, , onSelect]) => [id, onSelect]));
   return mountScreen(ctx, createSettingsScreen, {
