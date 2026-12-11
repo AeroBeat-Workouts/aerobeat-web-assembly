@@ -305,7 +305,7 @@ function newPlaylist(ctx, stripTop) {
 
 // ---- c) Upload music ---------------------------------------------------------------------------
 const UPLOAD_COPY = {
-  idle: ['Choose a file and confirm your rights', 'Your song is mapped for Flow and Boxing after upload.'],
+  idle: ['Choose a file and confirm rights', 'Mapped for Flow and Boxing after upload.'],
   uploading: ['Uploading', 'Keep AeroBeat open until the upload finishes.'],
   processing: ['Making your maps…', 'This takes about a minute. You can keep browsing.'],
   ready: ['Ready to play', 'Added to your songs in Library.'],

@@ -1,5 +1,5 @@
 // End-to-end click-through of the menu layouts mockup with real mouse clicks on the canvas.
-//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/e2e.mjs [url] [--home-v2-only | --preview35-only | --preview35-readiness-only | --preview35-content-only | --preview35-home-only | --exit-camera-only | --next-release-only | --between-only | --discovery-only | --test-mode-only | --guest-reaction-only]
+//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/e2e.mjs [url] [--home-v2-only | --preview35-only | --preview35-readiness-only | --preview35-content-only | --preview35-home-only | --exit-camera-only | --text-audit34-only | --next-release-only | --between-only | --discovery-only | --test-mode-only | --guest-reaction-only]
 // Default retains all baseline + discovery gates. Next-only uses ?review=next and the
 // existing real mouse helper; page-local fixtures are setup, never service/input proof.
 // Website form PNGs go to shots/ (or SHOTS_OUT), using only simulated native submissions.
@@ -25,16 +25,21 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const textAudit34Only = process.argv.includes('--text-audit34-only');
 const exitCameraOnly = process.argv.includes('--exit-camera-only');
 const preview35HomeOnly = process.argv.includes('--preview35-home-only');
 const preview35ContentOnly = process.argv.includes('--preview35-content-only');
 const preview35ReadinessOnly = process.argv.includes('--preview35-readiness-only');
 const preview35Only = process.argv.includes('--preview35-only');
-const homeV2Only = process.argv.includes('--home-v2-only') || preview35Only || preview35ReadinessOnly || preview35ContentOnly || preview35HomeOnly || exitCameraOnly;
+const homeV2Only = process.argv.includes('--home-v2-only') || preview35Only || preview35ReadinessOnly || preview35ContentOnly || preview35HomeOnly || exitCameraOnly || textAudit34Only;
 const nextReleaseOnly = process.argv.includes('--next-release-only');
 const betweenOnly = process.argv.includes('--between-only');
-if (['--home-v2-only', '--preview35-only', '--preview35-readiness-only', '--preview35-content-only', '--preview35-home-only', '--exit-camera-only', '--next-release-only', '--between-only', '--discovery-only', '--test-mode-only', '--guest-reaction-only'].filter(f => process.argv.includes(f)).length > 1)
+if (['--home-v2-only', '--preview35-only', '--preview35-readiness-only', '--preview35-content-only', '--preview35-home-only', '--exit-camera-only', '--text-audit34-only', '--next-release-only', '--between-only', '--discovery-only', '--test-mode-only', '--guest-reaction-only'].filter(f => process.argv.includes(f)).length > 1)
   throw new Error('Choose one focused suite flag');
+if (textAudit34Only) {
+  console.log('SCOPE --text-audit34-only: actual native Create Playlists/New/Upload/DMCA and Recordings Library/Playback via existing mouse/nav/checkpoint helpers at1600x1000 and390x844; unchanged text overflow/cut/circular, legibility and root-retention guards, actual captures.');
+  console.log('OMITTED: healthy Home/Preview/Content, nav-option, gameplay, IWER/full crawls, unrelated Create/Recordings actions and producer suites; omitted gates are NOT passes or waivers. Existing default suites unchanged.');
+}
 if (exitCameraOnly) {
   console.log('SCOPE --exit-camera-only: existing native gameplay Start/Pause/Exit and authored Between-error Exit flows; FOV/camera/rig/world/Cancel/Results assertions and actual captures at1600x1000 and390x844.');
   console.log('OMITTED: unrelated gameplay/HUD/sign/calibration, Home/Preview content, other profiles, IWER and full crawls; omissions are NOT passes or waivers.');
@@ -2304,7 +2309,7 @@ async function checkSelectionInputs() {
   ok(repeatHoldOk(repeat.first) && repeatHoldOk(repeat.second), `same-page repeat webcam hold on the persistent Sound button arms and selects both times: ${JSON.stringify(repeat)}`);
   await checkpoint();
 }
-if (!preview35Only && !preview35ReadinessOnly && !preview35ContentOnly && !preview35HomeOnly && !exitCameraOnly) await checkSelectionInputs();
+if (!preview35Only && !preview35ReadinessOnly && !preview35ContentOnly && !preview35HomeOnly && !exitCameraOnly && !textAudit34Only) await checkSelectionInputs();
 // Kit d36f8341: the selected card's flash is a brightness pulse painted into its flat card canvas (~0.4 s decay, no glass).
 // Sample each visible card canvas's actual pixels every frame (a background strip right of the text, away from
 // badge and copy) for 3500 ms, recording mean luminance.
@@ -4200,6 +4205,38 @@ async function checkGameplayV2(exitOnly = false, profile = '') {
   await checkExitCamera({ page, ok, change: click, settle, shotsOut, from: 'between', exit: 'between-exit', label: 'between-error' });
   await backToHome();
   await page.evaluate(() => { const ml = window.__ml; ml.state.input = 'webcam'; ml.state.prefs.modifiers.lane = 'off'; });
+}
+if (textAudit34Only) {
+  // Existing native route/checkpoint path only. No per-label exclusions or changed audit thresholds.
+  const uploadOnly = process.argv.includes('--upload-only');
+  if (uploadOnly) console.log('SUBSCOPE --upload-only: only the repaired idle Upload body at desktop+phone; no other Create/Recordings state is rerun or accepted.');
+  const pages = [
+    ['create', 'home-v2-create', 'createV2State', [['playlists', 'create-editor'], ['new', 'create-songs-panel'], ['upload', 'create-upload-status'], ['dmca', 'create-replace']]],
+    ['recordings', 'home-v2-recordings', 'recordingsV2State', [['library', 'rec-summary'], ['playback', 'rec-watch']]],
+  ];
+  for (const [width, height, profile] of [[1600, 1000, 'desktop'], [390, 844, 'phone']]) {
+    await page.setViewportSize({ width, height }); await rebaseSharedBars();
+    await setupV2({}, 'premium');
+    await page.evaluate(uploadOnly => {
+      window.__ml.resetCreateV2();
+      if (uploadOnly) window.__ml.createV2State.tab = 'upload'; // independent fixture setup, not input proof
+      else window.__ml.resetRecordingsV2();
+    }, uploadOnly);
+    for (const [section, route, family, tabs] of pages) {
+      const selected = uploadOnly ? tabs.filter(([tab]) => section === 'create' && tab === 'upload') : tabs;
+      if (!selected.length) continue;
+      await stepNav(section, route); await checkpoint();
+      for (const [tab, bodyKey] of selected) {
+        await change(`${section === 'create' ? 'create' : 'rec'}-tab-${tab}`);
+        ok(await page.evaluate(([family, tab, bodyKey]) => {
+          const ml = window.__ml, i = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === bodyKey);
+          return ml[family].tab === tab && !!i && !i.hidden && i.root.enabled && i.show > .99;
+        }, [family, tab, bodyKey]), `text-audit34 ${profile}: actual native ${section}/${tab} body is visible and ready`);
+        if (shotsOut) await page.screenshot({ path: join(shotsOut, `text-audit34-${profile}-${section}-${tab}.png`) });
+      }
+    }
+  }
+  break homeV2Suite;
 }
 if (exitCameraOnly) {
   for (const [width, height, profile] of [[1600, 1000, 'desktop'], [390, 844, 'phone']]) {
