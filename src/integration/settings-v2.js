@@ -113,14 +113,14 @@ export function renderOptionsV2(kit, view, actions) {
   let intents = new Map();
   const model = v => {
     intents = new Map();
-    const busy = Boolean(v.saving || v.loading), paid = v.paid === true;
+    const busy = Boolean(v.saving || v.loading);
     const known = v.difficulty === 'auto' || (Number.isInteger(v.difficulty) && v.difficulty >= 1 && v.difficulty <= 5);
     const choices = ['auto', 1, 2, 3, 4, 5].map(value => {
       const id = 'difficulty-' + value, selected = known && v.difficulty === value;
-      const disabled = busy || !paid || !known || selected || typeof actions.setDifficulty !== 'function';
+      const disabled = busy || !known || selected || typeof actions.setDifficulty !== 'function';
       intents.set(id, { disabled, action: actions.setDifficulty, args: [value] });
       return { id, label: `Difficulty: ${value === 'auto' ? 'Automatic' : 'Level ' + value}${selected ? ' · Selected' : ''}`,
-        disabled, locked: v.paid === false && value !== 'auto' };
+        disabled, locked: false };
     });
     const state = key => typeof v[key] === 'boolean' ? v[key] ? 'On' : 'Off' : '—';
     const disabled = busy || typeof v.obstaclesOff !== 'boolean' || typeof actions.setOption !== 'function';

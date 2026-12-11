@@ -207,7 +207,7 @@ test('Options uses the actual public list for explicit difficulty choices, not c
   f.cleanup();
 });
 
-test('Options preserves real obstacle toggle, unavailable controls, paid/unknown gates and Done intent', () => {
+test('Options preserves real obstacle toggle, unavailable controls, busy gates and Done intent', () => {
   const view = { paid: true, difficulty: 2, obstaclesOff: false, oneHanded: true, seated: false };
   const f = fixture(renderOptionsV2, view), obstacles = f.find('opt-obstaclesOff');
   f.select(obstacles.name); assert.deepEqual(f.calls, [['setOption', 'obstaclesOff', true, obstacles, 'native-test']]);
@@ -217,16 +217,30 @@ test('Options preserves real obstacle toggle, unavailable controls, paid/unknown
   f.select(obstacles.name); assert.deepEqual(f.calls.at(-1), ['setOption', 'obstaclesOff', false, obstacles, 'native-test']);
   const done = f.find('opt-done'); f.select(done.name); assert.deepEqual(f.calls.at(-1), ['done', done, 'native-test']);
   f.screen.update({ ...view, paid: false, difficulty: 'auto' });
-  for (const id of ['auto', 1, 2, 3, 4, 5]) { const p = f.find('opt-difficulty-' + id); assert.equal(p.disabled, true); f.select(p.name); }
-  assert.equal(f.find('opt-difficulty-auto').locked, false); assert.equal(f.find('opt-difficulty-1').locked, true);
+  assert.equal(f.find('opt-difficulty-auto').disabled, true, 'current choice stays disabled');
+  assert.equal(f.find('opt-difficulty-1').disabled, false); assert.equal(f.find('opt-difficulty-1').locked, false);
   assert.equal(f.calls.length, 3); f.select(obstacles.name); assert.equal(f.calls.length, 4, 'obstacle switch remains free');
   f.screen.update({ ...view, saving: true }); f.select('opt-done'); f.select(obstacles.name); assert.equal(f.calls.length, 4);
   const choice = f.find('opt-difficulty-1'); f.screen.remove(); for (const p of [choice, obstacles, done]) p.onSelect(p, 'stale');
   assert.equal(f.calls.length, 4); f.cleanup();
 });
 
+test('manual difficulty is free with false/unknown/true paid snapshots; native choices never request Premium', () => {
+  for (const paid of [false, undefined, null, true]) {
+    const f = fixture(renderOptionsV2, { paid, difficulty: 'auto', obstaclesOff: false });
+    for (const value of [1, 2, 3, 4, 5]) {
+      const p = f.find('opt-difficulty-' + value); assert.equal(p.locked, false); assert.equal(p.disabled, false);
+      f.select(p.name); assert.deepEqual(f.calls.at(-1), ['setDifficulty', value, p, 'native-test']);
+    }
+    f.screen.update({ paid, difficulty: 3, obstaclesOff: false }); const auto = f.find('opt-difficulty-auto');
+    assert.equal(auto.locked, false); assert.equal(auto.disabled, false); f.select(auto.name);
+    assert.deepEqual(f.calls.at(-1), ['setDifficulty', 'auto', auto, 'native-test']);
+    assert.equal(f.calls.length, 6); assert.ok(!f.calls.some(call => call[0] === 'premium')); f.cleanup();
+  }
+});
+
 test('unknown Options values stay unknown; absent callbacks never enable difficulty or obstacle requests', () => {
-  for (const patch of [{}, { paid: true }, { paid: true, difficulty: 0 }, { paid: true, difficulty: 6 }, { paid: undefined, difficulty: 'auto' }]) {
+  for (const patch of [{}, { paid: true }, { paid: true, difficulty: 0 }, { paid: true, difficulty: 6 }]) {
     const f = fixture(renderOptionsV2, patch);
     for (const id of ['auto', 1, 2, 3, 4, 5]) { assert.equal(f.find('opt-difficulty-' + id).disabled, true); f.select('opt-difficulty-' + id); }
     assert.equal(f.find('opt-obstaclesOff').disabled, true); f.select('opt-obstaclesOff'); assert.equal(f.calls.length, 0);
