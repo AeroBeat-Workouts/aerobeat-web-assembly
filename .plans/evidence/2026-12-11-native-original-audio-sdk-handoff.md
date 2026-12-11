@@ -2,7 +2,7 @@
 
 Owner: Lead467 audio child `9f4bb0a7-ac0d-42fd-b597-9ead90eae6ab`. Bead: `aerobeat-web-assembly-ok04j`.
 Parent plan: `.plans/2026-12-11-shared-screens-release-candidate.md`.
-Status at 08:49 ET: public-contract dependency reported to Parent; no product changes. Shared screens remain priority 1. Retain the old codec, dependencies and notices until actual Quest 5E E2E/video passes. This document is a handoff, not acceptance or a new proof harness.
+Status at 09:08 ET: Parent relayed approved public descriptor `playbackTransform: {leadSeconds, gainDb}` and authorized the bounded API migration. API acquisition now returns verified original bytes and the unchanged authoritative bundle, with no rendering/codec call. Native forwarding/persistence still requires the SDK owner's coordinated public implementation; do not ship the API change alone. Shared screens remain priority 1. Retain the old codec, dependencies and notices until actual Quest 5E E2E/video passes. This document is a handoff, not acceptance or a new proof harness.
 
 ## Units must stay explicit
 
@@ -11,7 +11,9 @@ The actual staged public authoring type is `GeneratedAudioEdits = Readonly<{lead
 
 The old PCM path also applies a look-ahead limiter (lines 128–153). A live GainNode is not bit-equivalent to that limiter. The approved new target is live lead/gain with untouched original bytes, not recreating this baked limiter or silently promising equivalent encoded output.
 
-## Observed contracts and exact owning paths
+## Observed baseline contracts and exact owning paths
+
+The baseline below explains the original gap. The API migration now replaces its `renderGeneratedSong` call with existing public `validateGeneratedAudioManifest` + `verifyGeneratedAudio`, returns unchanged bytes, and removes the runtime codec import. Regression cases supply manifest lead/gain 0.5s/+3.2dB and 0.375s/−2.75dB while asserting codec callbacks are never invoked. No native scheduling or persistence pass is inferred.
 
 - `src/integration/beatsaver-source-audio.js:11–35`, exported `acquireBeatSaverSourceAudio`: already reusable. It validates the public manifest; uses credential-free direct BeatSaver transport; verifies archive SHA256, source version, actual Info-declared audio entry and original audio SHA256; retains cancellation/checkpoints. No additional export or wrapper is required.
 - `src/integration/api-content.js:407–446`, `renderSongAssets`: obtains the real package and verified source audio, then calls public `renderGeneratedSong` with decode/encode callbacks. This is the exact future branch to replace once the public native contract exists. Preserve non-BeatSaver server-final handling and the existing 1-POST/readOnly/profile/job/deadline semantics.
@@ -36,7 +38,7 @@ The SDK/Audio owner must publish the supported public shape; names below are req
 
 ## Completed bounded checks
 
-Existing command: `node --test test/integration-api-content.test.js test/beatsaver-source-audio.test.js test/integration-song-preparation.test.js test/integration-package-import-worker.test.js test/integration-api-native-preparation.test.js`.
+Actual rerun after API migration: `node --test test/integration-api-content.test.js test/integration-song-preparation.test.js test/integration-package-import-worker.test.js`. Log: `.tmp/native-original-api-source-tests.tap`. Source-audio and native preparation cases live inside these existing suites, not separate files.
 Result: exit 0, 154/154 pass, zero skipped. These are synthetic transport/source/native mocks, NOT original-native playback acceptance.
 
 `npm run check:jsdoc`, `npm run check:imports`, `npm run check:components`, and `git diff --check`: exit 0. No product edits followed these checks.

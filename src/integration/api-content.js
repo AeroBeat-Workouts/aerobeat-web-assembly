@@ -9,8 +9,8 @@
 //             (unreachable, CORS), the whole menu falls back to the BeatSaver catalog.
 //   Songs     Charts remain server-authored. BeatSaver source manifests pin a direct provider ZIP,
 //             original Info-declared audio and strict archive/version/audio hashes. The SDK
-//             replays stored source edits once using real bundled Vorbis codecs; native preparation
-//             rehashes actual rendered bytes and selected bindings. Private providers retain their
+//             retains those original bytes; native playback applies manifest lead/gain live.
+//             Native preparation binds actual source bytes and all selected bindings. Private providers retain their
 //             owned/signed server-final no-edit Ogg path. Export/cache waits for actual playing.
 //             A default BeatSaver package miss requests server preparation and polls its real job.
 //             Denial, removal, malformed or mismatched source stay errors, never preview/proxy or
@@ -29,10 +29,11 @@
 //
 // Tokens come from the page's sign-in (auth.js: the Cognito session, or the E2E override); this
 // module holds none, and never logs or persists one.
-import { exportConvertedPackages, renderGeneratedSong } from "@aerobeat/web-content-authoring";
+import { exportConvertedPackages, validateGeneratedAudioManifest, verifyGeneratedAudio } from "@aerobeat/web-content-authoring";
 import { AeroBeatSaverVendorService } from "@aerobeat/web-vendor-beatsaver";
 import { acquireBeatSaverSourceAudio } from "./beatsaver-source-audio.js";
-import { decode, encodeVorbis } from "./generated-audio-codecs.js";
+/** @typedef {typeof import('./generated-audio-codecs.js').decode} LegacyDecoder */
+/** @typedef {typeof import('./generated-audio-codecs.js').encodeVorbis} LegacyEncoder */
 import { menuCatalog, resolveCatalogEntry } from "./catalog.js";
 import { songPreparationWait } from "./next-song.js";
 import { playlistRemoval } from "./dmca-ui.js";
@@ -246,7 +247,7 @@ export function waitForToken(tokenReady, ms) {
  * POST /v1/picks for a signed-in athlete (free for playlist songs).
  * @typedef {(song: {provider: string, mapId: string}, via: "daily" | "playlist", signal?: AbortSignal) => Promise<unknown>} Pick
  * @typedef {(bundle: Parameters<typeof exportConvertedPackages>[0]["bundle"], song: Uint8Array, source: ExportedSource, options?: {encodedFamilyJson?: string}) => Promise<{collectionId: string, packageId: string}>} ImportConverted
- * @typedef {{importPackages: ImportPackages | null, importConverted?: ImportConverted, pick?: Pick, readOnly?: boolean, recipe?: SelectedRecipe | null, resumeJob?: import('./next-song.js').SongJob, signal?: AbortSignal, checkpoint?: () => Promise<void>, onProgress?: (progress: SongProgress) => void, sourceVendor?: AeroBeatSaverVendorService, decode?: typeof decode, encodeVorbis?: typeof encodeVorbis}} SongPorts
+ * @typedef {{importPackages: ImportPackages | null, importConverted?: ImportConverted, pick?: Pick, readOnly?: boolean, recipe?: SelectedRecipe | null, resumeJob?: import('./next-song.js').SongJob, signal?: AbortSignal, checkpoint?: () => Promise<void>, onProgress?: (progress: SongProgress) => void, sourceVendor?: AeroBeatSaverVendorService, decode?: LegacyDecoder, encodeVorbis?: LegacyEncoder}} SongPorts
  */
 
 /** @typedef {{musicalVariants: {profile: "selected-v1", mode: "flow" | "boxing" | "mixed", lane: "off" | "90" | "360", knees?: boolean}}} SelectedRecipe */
@@ -435,15 +436,15 @@ async function renderSongAssets(api, song, ports) {
   }
   await songCheckpoint(ports);
   songProgress(ports, { phase: "convert" });
-  // SDK verifies original entry SHA, applies source edits once, and returns actual
-  // rendered bytes. Export/native preparation must hash those bytes, not source SHA.
-  const { song: rendered } = await songPreparationWait(renderGeneratedSong({ bundle, audio,
-    ...(beatsaver ? { decode: ports.decode ?? decode,
-      encodeVorbis: (pcm, encoding) => (ports.encodeVorbis ?? encodeVorbis)(pcm, { ...encoding, signal: ports.signal }) } : {})
-  }), ports.signal);
+  // Verify the unchanged encoded source through the public SDK. Lead/gain remain
+  // authoritative manifest fields for native playback, never PCM edits or encoding.
+  // The native consumer must bind edits as playbackTransform on normal/prepared
+  // loading and preserve that transform through official package persistence.
+  const audioManifest = validateGeneratedAudioManifest(bundle.audioManifest);
+  await songPreparationWait(verifyGeneratedAudio(audioManifest, audio), ports.signal);
   await songCheckpoint(ports);
   const first = obj(bundle.packages?.[0]?.package);
-  return { ok: true, bundle, song: rendered, jsonText: pkg.jsonText, songName: String(first.songName ?? obj(first.song).songName ?? "") };
+  return { ok: true, bundle, song: audio, jsonText: pkg.jsonText, songName: String(first.songName ?? obj(first.song).songName ?? "") };
 }
 
 /**

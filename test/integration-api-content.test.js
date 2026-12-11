@@ -58,12 +58,16 @@ function sourceTransport(fixture, { recipe = null, override, token = 'unit-token
 
 for (const recipe of [null, selectedRecipe('360', 'mixed', false)]) test(`BeatSaver ${recipe ? 'selected' : 'ordinary'} acquires exact verified source ZIP through injected credential-free fetch`, async () => {
   const fixture = await sourceAudioFixture(), controller = new AbortController(), events = [];
+  // Nonzero authoritative edits must reach native preparation without a codec call.
+  fixture.bundle.audioManifest.edits = { leadSeconds: 0.5, gainDb: 3.2 };
   const transport = sourceTransport(fixture, { recipe, signal: controller.signal });
   let imports = 0;
   const result = await prepareApiSong(transport.api, map, { recipe, signal: controller.signal, importPackages: null,
     onProgress: event => events.push(event), decode: noFallback, encodeVorbis: noFallback,
     importConverted: async (bundle, audio) => {
       imports++; assert.deepEqual(bundle, fixture.bundle); assert.deepEqual(audio, fixture.audio);
+      assert.deepEqual(bundle.audioManifest.edits, { leadSeconds: 0.5, gainDb: 3.2 });
+      assert.equal(sha256(audio), bundle.audioManifest.verify.sha256, 'original digest, never a rendered replacement');
       return { collectionId: 'source-family', packageId: bundle.packages[0].packageId };
     }
   }, noFallback);
@@ -77,6 +81,7 @@ for (const recipe of [null, selectedRecipe('360', 'mixed', false)]) test(`BeatSa
 
 for (const entry of ['Audio/Song.egg', 'Song.egg']) test(`Info-declared ${entry.includes('/') ? 'full entry' : 'legacy basename'} resolves original audio, not the decoy Ogg`, async () => {
   const fixture = await sourceAudioFixture(); fixture.bundle.audioManifest.source.entry = entry;
+  fixture.bundle.audioManifest.edits = { leadSeconds: 0.375, gainDb: -2.75 };
   const { api } = sourceTransport(fixture);
   const built = await buildSongPackages(api, map, { importPackages: null, decode: noFallback, encodeVorbis: noFallback });
   assert.equal(built.ok, true);
