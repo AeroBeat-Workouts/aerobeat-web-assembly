@@ -104,7 +104,7 @@ EOF
     if [ "$1" = test-game ]; then
       cat >> "$WS/run.sh" <<EOF
 cd '$REPO'
-export AEROBEAT_E2E_BROWSER_WS=\$WSURL AEROBEAT_IWER='$L/iwer.min.js' AEROBEAT_E2E_CAMERA_Y4M='$L/held-tpose.y4m' AEROBEAT_E2E_BROWSER_CAMERA_Y4M='$L/person-shifted.y4m'
+export AEROBEAT_E2E_BROWSER_WS=\$WSURL AEROBEAT_IWER='$L/iwer.min.js' AEROBEAT_E2E_CAMERA_Y4M='$L/held-tpose.y4m' AEROBEAT_E2E_BROWSER_CAMERA_Y4M='$L/held-tpose.y4m'
 for j in vr flat webcam; do
   case \$j in
     vr) args='--journey=round5-first-vertical --round5-mode=vr --round5-play-mode=flow';;
