@@ -4,10 +4,21 @@ Deployable composition shell for the full-parent, reconnectable `<aero-game>` We
 
 ## Menu integration build (branch `menu-integration`)
 
+### December 11: original-audio release candidate in progress
+
+The published 0.1.4 rc1 cannot start today's Daily Flow: the first song, 63ea / Primo Victoria, fails client PCM validation before playback. A real IWER video and fresh independent review confirm the failure; successful package downloads do not make it playable. The remaining three songs were not attempted on rc1.
+
+The next candidate replaces browser audio baking with verified original Ogg playback and live lead/gain. Public audio042439 and authoring54e0 are staged; Root normal/prepared/cache integration is being completed. Shared Slice A presenters and genuine Root data/frame models are adopted, and manual Difficulty is free without changing other paid gates. These are source results, not playback acceptance.
+
+C4's current release check is today's four-song Daily Flow plus5E, end to end on the actual new build, with recorded Spark-A IWER and Quest3 runs and clean fresh-video review. Do not wait for Home Slice B. Do not hotfix frozen rc1, remove parked codecs before Quest proof, or claim the older results below as acceptance for this candidate. Current plan: `.plans/2026-12-11-shared-screens-release-candidate.md`.
+
+The entries below retain earlier build history and its limitations.
+
 This branch puts the shared menu (`src/menu`) in front of the real game. main keeps the current UI until Derrick approves the switch. Plan: `.plans/2026-12-01-menu-integration.md`.
 
 - Entry: `integration.html` + `src/integration/app.js`. The menu is drawn over `<aero-game>` and built with the game's PlayCanvas, so VR is one app and one XR session.
-- **December11 Option A client — local candidate, not deployed:** BeatSaver generated charts now use their exact direct provider ZIP and original Info-declared audio. Archive, provider-version and original-audio hashes must all match before the real browser codec replays the stored lead/gain once. Normal native preparation binds the actual rendered Ogg SHA and rehashes packages/selected bindings; no preview or AeroBeat audio-proxy fallback. Upload/YouTube ownership and server-final delivery are unchanged. The120-second deadline and native readiness gates remain. All363 affected source/API/native/codec checks,28 supplier/assets/profile checks and four static checks pass; the strengthened real-codec ordinary/bound Root cases also pass2/2. Final pushed runtime1a352267/SDK99 builds1560modules in1.58s through normal pinned staging. The separately published disabled bridge cd7f5320 passes75 native picker/kit checks, not installed keyboard acceptance. Exact results, limitations and C4 continuation are in `.plans/2026-12-11-beatsaver-source-audio-client.md`. Browser/paired/Quest playback, memory and frame budgets are not established; frozen R18b/publicR10 are untouched.
+- **December11 paired RC1 — real space/row0 and VR themes PASS; source-audio fix in progress:** UI5ebed6be now pairs with the native disabled bridge and profile-sized Search rows. Actual built IWER types `linkin park` with the real space key and selects fully-contained/enabled row0 (96/96); Winter→NewYears→Aero→Aqua retain the exact XR session/app/world (118/118). All owned actors are deleted. However cached5E fails after real Preview→Expert→Workout because the old decoder rejects this original Ogg file (124/125); RC2 is required, not a relaxed oracle or server-audio fallback. The one authorized cold93 job is now DONE, but the UI test failed on six actual submission POSTs for that same deduplicated job; Cancel/Home/re-entry and cold native Play remain unproved. A focused single-pick source fix is pushed, and the Preview-warm repeat fix is still in progress. Do not resubmit93 or use another cold candidate. Frozen runtime1767df83 builds1564modules/2.57s into `dist-dec11-paired-option-a-rc1`; source checks28/115/69 pass separately. C4 relays Derrick's07:03 approval to publish frozenRC1 AS-IS for UI feedback only; this is not audio/Quest/golden acceptance. Webcam remains untested: Derrick now explicitly permits the existing T-pose still for automated checks, honestly labeled as reused still rather than a fresh continuous human recording. Do not delay RC2 for it. Natural FAILED and physical-Quest checks remain open. Current plan: `.plans/2026-12-11-paired-option-a-menu-rc.md`.
+- **December11 Option A client — prior local candidate, not deployed:** BeatSaver generated charts now use their exact direct provider ZIP and original Info-declared audio. Archive, provider-version and original-audio hashes must all match before the real browser codec replays the stored lead/gain once. Normal native preparation binds the actual rendered Ogg SHA and rehashes packages/selected bindings; no preview or AeroBeat audio-proxy fallback. Upload/YouTube ownership and server-final delivery are unchanged. The120-second deadline and native readiness gates remain. All363 affected source/API/native/codec checks,28 supplier/assets/profile checks and four static checks pass; the strengthened real-codec ordinary/bound Root cases also pass2/2. Final pushed runtime1a352267/SDK99 builds1560modules in1.58s through normal pinned staging. The separately published disabled bridge cd7f5320 passes75 native picker/kit checks, not installed keyboard acceptance. Exact results, limitations and C4 continuation are in `.plans/2026-12-11-beatsaver-source-audio-client.md`. Browser/paired/Quest playback, memory and frame budgets are not established; frozen R18b/publicR10 are untouched.
 - **0.1.3 is abandoned; stable remains 0.1.2.** Public build40 failed Derrick's physical Quest check and is not promoted or changed. Keep its review-index Quest button until bsgen replaces it. All repairs target private0.1.4: bounded visible preparation, render freezes, playlist actor continuity, clean exits, Boxing floor/full-width platform, real blocks/heights, readable feedback and original-tab sign-in. Both physical runs were guest Winter Nights using existing cached maps; exact old chart identities remain unknown. Findings are in `.tmp/013-quest-238a-diagnosis.md` and `.tmp/014-render-freeze-diagnosis.md`. Source tests/builds are not installed acceptance; paid/IWER40 remains unproven.
 - **December 10, 08:29 ET P0 checkpoint:** frozen R10 (`80372e57`, Content `47d9e13`, Renderer `d8fbf2c`) reaches countdown3.142s after ordinary Workout press on Quest2 (still over3s) and2.540s on Quest3. From action consumption after the normal held-selection gesture, the intervals are2.598/1.984s; do not confuse these with literal press latency. Both improve from R9, but both still fail50ms frames, including Preview. The one exact final OGG decode finishes before Workout; late full-family preparation/result hydration, activation and shader/link work now block faster starts. Actual Quest3 WebGL2 lacks `KHR_parallel_shader_compile`. All12 R10 actors are deleted, native/audio/input stopped, both devices/settings/forwarding/tunnels/server restored or closed and both claims released; mute/volume untouched. These are SCRIPTED native-clock results, not pixel, audible, human-controller or public acceptance.
 - **December10 private0.1.4 publication:** Derrick approved the measured R10 for today's workout. The normal sole publisher now serves that exact entry/main/Worker at [private0.1.4](https://www.aerobeat-workouts.com/review/release/0.1.4/integration.html); Parent independently verified all three HTTP200 byte hashes. All92 files match the frozen source and private-prefix CDN invalidation IEP58TFDZTTYZMP5W9F67K1R0O is Completed. Stable, latest and review index remain unchanged. Faster starts do not mean stutters are fixed; both50ms failures above remain.
@@ -91,8 +102,14 @@ implicit device-rate resampling. It supports mono/stereo **Ogg Vorbis**, includi
 BeatSaver `.egg` filenames, and explicitly rejects other codecs. This is not a
 WebCodecs/MediaRecorder capability assumption or a fake Ogg container.
 
-- Decoder: pinned `stb-vorbis@0.0.8`, Apache-2.0 wrapper and public-domain/MIT
-  `stb_vorbis` v1.25. Source: <https://github.com/spessasus/stb-vorbis>.
+- Decoder: pinned `@wasm-audio-decoders/ogg-vorbis@0.1.20`, MIT wrapper and
+  BSD libvorbis. Source: <https://github.com/eshaz/wasm-audio-decoders>.
+  Its `codec-parser@2.5.0` dependency is **LGPL-3.0-or-later**. The RC2
+  distribution decision and required notices/source/relink compliance are pending
+  Coordinator review; internal QA is not publication approval. This replaces
+  the old stb wrapper, which rejected otherwise successfully decoded 5E because
+  its end granule exceeds actual decodable PCM by63 frames. The adapter returns
+  the actual9146560 frames, without source-header changes or invented padding.
 - Encoder: pinned `wasm-media-encoders@0.7.0`, MIT wrapper using BSD-licensed
   libvorbis/libogg. Its `@swc/helpers` dependency is Apache-2.0.
   Source: <https://github.com/arseneyr/wasm-media-encoders>.
@@ -100,7 +117,8 @@ WebCodecs/MediaRecorder capability assumption or a fake Ogg container.
   Vite's module bundling suffice; no separate codec asset copy, runtime CDN,
   FFmpeg download, COOP/COEP or shared-memory setup is required. WebAssembly
   compilation must be permitted by the page's CSP. Preserve upstream license
-  notices when distributing bundles. No LGPL parser dependency is introduced.
+  notices when distributing bundles. RC2 introduces the LGPL parser noted above;
+  do not publish it until the distribution/compliance decision is settled.
 
 Quality uses libvorbis's **-1 through 10** scale, passed unchanged as `vbrQuality`;
 6 is the default. The encoder accepts finite samples in `[-1,1]`; the SDK must

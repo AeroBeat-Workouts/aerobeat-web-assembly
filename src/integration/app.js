@@ -58,9 +58,12 @@ import { createTextEntry, setTheme, themeList } from "@aerobeat/web-ui/menu-kit"
 import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from "./onboarding-v2.js";
 import { accountSummarySpec } from "./round5-primary.js";
 import { renderIssueChooser, playlistIssueContext, issueFormUrl } from "./round5-issue.js";
-import { renderSettingsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2 } from "./settings-v2.js";
+import { renderSettingsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderInfoAboutV2 } from "./settings-v2.js";
+import thirdPartyLicensesUrl from "../../THIRD_PARTY_LICENSES.txt?url";
+import thirdPartyLicensesText from "../../THIRD_PARTY_LICENSES.txt?raw";
 import { renderMoreV2, renderPrivacyV2, renderThemesV2 } from "./utilities-v2.js";
 import { buildIdentityText } from "./build-identity.js";
+import { previewScreenModel } from "./preview-screen-model.js";
 import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordinator.js";
 import { getAudioMixSnapshot, setAudioMixSnapshot } from "../audio-mix-coordinator.js";
 import { isBodyMetricsProfile } from "@aerobeat/web-input";
@@ -272,13 +275,13 @@ function hideGameControls() {
 
 function bindRound5(m) {
   round5Host = createRound5Host({ menu: m, pc, makeSharedKit: createMenuKit,
-    sharedRoutes: ["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
+    sharedRoutes: ["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
   const host = round5Host;
   const offHomeFraming = attachSharedMenuFraming(m, host,
     () => state.mode === "menu" && !m.hidden,
     () => {
       if (state.mode !== "menu") return;
-      if (["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
+      if (["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
       else if (ONBOARDING_V2_ROUTES.includes(host.route)) host.screen?.update();
     });
   let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false;
@@ -373,12 +376,20 @@ function flatGameView(snapshot) {
   const paused = session?.state === "paused_manual";
   const navigation = paused && Boolean(run.recipe) && typeof game.endHostedPlay === "function" &&
     (!run.xr || game.hostedAdvance === true) && !run.preparation && !run.exiting;
-  return { xr: Boolean(run.xr), playlist: { name: run.playlist.name, songs: run.queue.map((map) => ({ title: map.songName, artist: map.artist, coverImage: imageFor(map.cover) })) },
+  return { xr: Boolean(run.xr), playlist: { id: run.playlist.id, name: run.playlist.name,
+      songs: run.queue.map((map) => ({ id: map.id ?? map.mapId ?? map.collectionId,
+        title: map.songName, artist: map.artist, durationSec: map.seconds, coverImage: imageFor(map.cover) })) },
     currentIndex: run.position, nextSongIndex: run.position,
     completedIndices: run.songs.flatMap((song, i) => song.end === "completed" ? [song.index ?? i] : []),
     score: hud?.score, combo: hud?.combo, sign: hud?.sign, level: hud?.level, feedback: hud?.feedback,
     positionSec: hud?.positionSec, durationSec: hud?.durationSec, pauseHoldProgress: hud?.pauseHoldProgress,
+    disabled: false,
     canPause: session?.state === "playing" && typeof game.pause === "function",
+    canResume: paused && typeof game.resume === "function" && !flatUi.busy && !run.exiting && !run.preparation,
+    canRestart: navigation,
+    canEnd: gameRunActive(run, run.map) && !flatUi.busy && !run.exiting,
+    canStartNow: false,
+    controlsBusy: Boolean(flatUi.busy || run.exiting),
     canNextSong: navigation && Boolean(run.queue[run.position + 1]),
     canRecalibrate: paused && !flatUi.busy && !run.exiting && !run.preparation &&
       typeof game.requestPausedBodyCalibration === "function" && typeof game.advancePausedBodyCalibration === "function" &&
@@ -435,7 +446,7 @@ async function stopHostedForNavigation(run) {
   nextSong.clear();
   flatUi.busy = true;
   if (flatUi.view) {
-    flatUi.view = { ...flatUi.view, busy: true, canCancel: false, canSkip: false, canRetry: false };
+    flatUi.view = { ...flatUi.view, busy: true, controlsBusy: true, canEnd: false, canCancel: false, canSkip: false, canRetry: false };
     round5Host.update(flatUi.view);
   }
   try { await game.endHostedPlay("host"); }
@@ -696,16 +707,34 @@ function hasSavedSetupCalibration(snapshot) {
   if (snapshot.status === "pending" && snapshot.calibrationId == null) return Boolean(snapshot.measuredProfile);
   return ["measured", "restored", "pending"].includes(snapshot.status) && snapshot.calibrationId === calibrationUi.savedCommit;
 }
+function calibrationDisplayFrame(feed) {
+  if (!feed) return null;
+  const previous = calibrationUi.displayFeed;
+  if (previous?.source === feed.source && previous.frame.frameVersion === feed.frameVersion &&
+      previous.frame.width === feed.width && previous.frame.height === feed.height) return previous.frame;
+  const canvas = previous?.canvas ?? document.createElement("canvas");
+  if (canvas.width !== feed.width) canvas.width = feed.width;
+  if (canvas.height !== feed.height) canvas.height = feed.height;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  context.setTransform(-1, 0, 0, 1, feed.width, 0);
+  context.drawImage(feed.source, 0, 0, feed.width, feed.height);
+  context.resetTransform();
+  const frame = Object.freeze({ source: canvas, frameVersion: feed.frameVersion, width: feed.width, height: feed.height });
+  calibrationUi.displayFeed = { source: feed.source, canvas, frame };
+  return frame;
+}
 function webcamView() {
+  const snapshot = game.getBodyTrackingSnapshot(), frame = calibrationDisplayFrame(snapshot.feed);
   if (calibrationUi.tracking) {
-    const snapshot = game.getBodyTrackingSnapshot(), bytes = snapshot.progress;
+    const bytes = snapshot.progress;
     const error = snapshot.error || calibrationUi.error || null;
     const ready = !error && snapshot.state === "ready";
     const progress = bytes?.verified === true && Number.isFinite(bytes.receivedBytes) && Number.isFinite(bytes.totalBytes) &&
       bytes.totalBytes > 0 && bytes.receivedBytes >= 0 && bytes.receivedBytes <= bytes.totalBytes ? bytes.receivedBytes / bytes.totalBytes : null;
     return { step: "tracking", busy: false, continueEnabled: ready, progress,
       tracking: { state: error ? "error" : ready ? "ready" : "loading", guidance: "Step back so your whole body is in frame",
-        label: "Getting body tracking ready…", error, feed: snapshot.feed,
+        label: "Getting body tracking ready…", error, feed: frame,
         retry: error ? { label: "Try again", available: true, disabled: false } : null,
         framing: ready ? { inFrame: snapshot.framing?.inFrame ?? null,
           label: snapshot.framing?.inFrame === true ? "Head, shoulders and wrists are in frame." :
@@ -714,7 +743,7 @@ function webcamView() {
   // Menu hand-CV is not the game's native calibration pipeline. Never infer
   // calibration/framing from that video's readyState or permission success.
   return { step: calibrationUi.error ? "blocked" : calibrationUi.native || calibrationUi.trackingPassed ? "framing" : "permission",
-    videoImage: null, status: calibrationUi.status, error: calibrationUi.error,
+    frame, videoImage: null, status: calibrationUi.status, error: calibrationUi.error,
     busy: calibrationUi.busy, continueEnabled: calibrationUi.complete &&
       (nativeCalibrationIsCurrent(calibrationUi.native) || hasSavedSetupCalibration(calibrationUi.native)) &&
       !calibrationUi.busy && (!calibrationUi.returning || calibrationUi.framingOk) };
@@ -953,13 +982,17 @@ function primaryView() {
   if (vertical.route === "preview") {
     const choices = previewChoices(), modifiers = previewModifiers();
     const needsVr = choices.lane !== "off" && !menu.xr.active;
-    return { ...shared, ...choices, modifiers, difficulty: vertical.difficulty, xr: Boolean(menu.xr.active),
+    const view = { ...shared, ...choices, modifiers, difficulty: vertical.difficulty, xr: Boolean(menu.xr.active),
       handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
       obstaclesOff: modifiers.noObstacles ?? !getGameSetupSnapshot().obstaclesEnabled,
       playlist: playlistView(vertical.playlist), page: vertical.page, playDisabled: needsVr || modifiers.locked,
       playLocked: (choices.mode !== "flow" || choices.lane !== "off" || choices.knees === true) && !paidWorkoutAccess(),
       error: vertical.error || (needsVr ? "Lane changes require VR. Enter VR or choose lanes Off." : ""),
       useTheme: isThemePickerTier(state.athleteTier) ? readPlaylistThemeToggle(pickerStorage(), vertical.playlist?.id) !== false : Boolean(vertical.playlist?.themeId), progress: vertical.progress };
+    const theme = themeCatalog.themes.find(entry => entry.id === vertical.playlist?.themeId);
+    return { ...view, model: previewScreenModel({ ...view, playlist: vertical.playlist,
+      imageFor, theme, themeAllowed: isThemePickerTier(state.athleteTier),
+      themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl) }) };
   }
   if (vertical.route === "options") return { ...shared, difficulty: vertical.difficulty, obstaclesOff: previewModifiers().noObstacles ?? !getGameSetupSnapshot().obstaclesEnabled, oneHanded: Boolean(previewModifiers().oneHanded), seated: Boolean(previewModifiers().seated) };
   return shared;
@@ -1075,7 +1108,7 @@ function clearPreviewPreparation() {
 function workoutPreparationSnapshot(playlist, choices = previewChoices()) {
   const { locked, ...modifiers } = previewModifiers();
   return { recipe: createRunRecipe(choices), settings: Object.freeze({ modifiers: Object.freeze(modifiers),
-    difficulty: paidWorkoutAccess() ? vertical.difficulty : "auto",
+    difficulty: vertical.difficulty,
     useTheme: isThemePickerTier(state.athleteTier) ? readPlaylistThemeToggle(pickerStorage(), playlist.id) !== false : true }),
     athlete: auth.athlete, tier: state.athleteTier, authGeneration: vertical.previewAuthGeneration,
     graph: game.graph, connectionGeneration: game.connectedGeneration, menu, profileGeneration: calibrationUi.generation,
@@ -1133,6 +1166,7 @@ function refreshRound5() {
 function onboardingView(route, data = {}) {
   data ??= {};
   return { ...data, returning: calibrationUi.returning, recalibrating: calibrationUi.recalibrating,
+    accountCreation: ["birthday", "handle", "rights"].includes(route) && !data.editing && calibrationUi.explicitSignIn === true,
     firstRun: !data.editing && !calibrationUi.returning && !calibrationUi.recalibrating &&
       (["setup", "setup-webcam", "setup-vr"].includes(route) || calibrationUi.complete) };
 }
@@ -1187,7 +1221,7 @@ function showRound5(route, supplied = null, actions = null) {
     const input = calibrationProfile.inputMode();
     route = input === "vr" ? "setup-vr" : input === "webcam" ? "setup-webcam" : "setup";
   }
-  if (!["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "results", "library", "archive", "for-you", "issue", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
+  if (!["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "info", "results", "library", "archive", "for-you", "issue", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
     say(`Could not open ${route}: this page is not available.`);
     return false;
   }
@@ -1267,7 +1301,7 @@ function showRound5(route, supplied = null, actions = null) {
           void startRun("play", p, p.maps[0], Boolean(menu.xr.active), p.maps).catch((error) => { vertical.error = message(error); refreshRound5(); say(`Could not start: ${message(error)}`); }); },
         options: () => { showRound5("options"); }, selectMode,
         setLane: selectPreviewLane, setKnees: selectPreviewKnees, setModifier: selectPreviewModifier,
-        setDifficulty: (value) => { vertical.difficulty = paidWorkoutAccess() ? value : "auto"; refreshRound5(); },
+        setDifficulty: (value) => { vertical.difficulty = value; refreshRound5(); },
         setUseTheme: (on) => {
           if (!isThemePickerTier(state.athleteTier)) { say("Switching themes is a Premium feature."); return; }
           if (vertical.playlist) savePlaylistThemeToggle(pickerStorage(), { tier: state.athleteTier, playlistId: vertical.playlist.id, on }); refreshRound5();
@@ -1286,7 +1320,7 @@ function showRound5(route, supplied = null, actions = null) {
         window.open(issueFormUrl(category, playlistIssueContext(vertical.playlist)), "_blank", "noopener,noreferrer");
       },
     });
-    else if (["settings", "account", "options", "more", "privacy", "themes", "camera-menu-controls"].includes(route)) {
+    else if (["settings", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "info"].includes(route)) {
       const navigation = {
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => legacyPlace("library"),
         friends: () => { if (!auth.athlete) void showAccountPlace(); else void openFriends(); },
@@ -1308,19 +1342,29 @@ function showRound5(route, supplied = null, actions = null) {
         } });
       else if (route === "options") screen = renderOptionsV2(kit, menuIdentityView(view), { ...navigation,
         back: () => showRound5("preview"), done: () => showRound5("preview"),
-        setDifficulty: (value) => { vertical.difficulty = paidWorkoutAccess() ? value : "auto"; refreshRound5(); },
+        setDifficulty: (value) => { vertical.difficulty = value; refreshRound5(); },
         setOption: (key, on) => { if (key === "obstaclesOff") selectPreviewModifier("noObstacles", on); } });
+      else if (route === "info") screen = renderInfoAboutV2(kit, menuIdentityView({ title: "Info / About", notices: [{
+        id: "third-party-notices", name: "Third-party notices", license: "Full license texts", copyright: null,
+        body: `Build: ${buildIdentityText(settingsIdentity)}\n\n${thirdPartyLicensesText}\n\nFull notices file: ${new URL(thirdPartyLicensesUrl, window.location.href).href}`,
+        sourceUrl: "https://github.com/AeroBeat-Workouts/aerobeat-web-assembly/blob/menu-integration/THIRD_PARTY_LICENSES.txt",
+      }] }), {
+        ...navigation, back: () => showRound5("settings"),
+        openSource: (_noticeId, sourceUrl) => window.open(sourceUrl, "_blank", "noopener,noreferrer"),
+      });
       else if (route === "settings") screen = renderSettingsV2(kit, menuIdentityView({ versionText: buildIdentityText(settingsIdentity), groups: [
         { id: "theme", label: "Theme" }, { id: "account", label: "Account", icon: "account" },
         ...(auth.athlete ? [{ id: "privacy", label: "Privacy", icon: "settings" }] : []),
         { id: "input", label: "Recalibrate", icon: "calibrate" }, CAMERA_MENU_CONTROLS_SETTING,
         { id: "more", label: "More", icon: "settings" },
+        { id: "info", label: "Info / About" },
       ] }), { ...navigation, back: () => showRound5("home"), select: (id) => {
         if (id === "theme") showRound5("themes");
         else if (id === "privacy") void menu.setPlace("privacy", privacyPlace()).then(() => showRound5("privacy"));
         else if (id === "account") void showAccountPlace();
         else if (id === CAMERA_MENU_CONTROLS_SETTING.id) showRound5("camera-menu-controls");
         else if (id === "input") requestRecalibration();
+        else if (id === "info") showRound5("info");
         else showRound5("more");
       } });
       else {
@@ -1470,7 +1514,7 @@ function onItem(item) {
   if (item.screen === "account" && data?.action === "sms") { void openSms(); return; }
   if (item.screen === "account" && data?.action === "download-data") { void downloadAccountData(); return; }
   if (item.screen === "account" && data?.action === "delete-account") { confirmAccountDeletion(); return; }
-  if (item.screen === "account" && data?.action === "delete-cancel") { void showAccountPlace(); return; }
+  if (item.screen === "account" && ["delete-cancel", "data-done"].includes(data?.action)) { void showAccountPlace(); return; }
   if (item.screen === "account" && data?.action === "delete-confirm") { void deleteAccountData(); return; }
   if (item.screen === "account" && data?.action === "sign-out") { say("Signing out…", 0); void auth.signOut().catch((error) => say(`Sign-out failed: ${message(error)}`)); return; }
   if (item.screen === "library" && data?.action === "premium") {
@@ -1683,7 +1727,7 @@ async function playDownloaded(data, xr, purpose = "play") {
   if (purpose === "play" && !admitWorkout(choices)) return;
   const recipe = createRunRecipe(choices);
   const { locked, ...modifiers } = previewModifiers();
-  const settings = Object.freeze({ modifiers: Object.freeze(modifiers), difficulty: paidWorkoutAccess() ? vertical.difficulty : "auto" });
+  const settings = Object.freeze({ modifiers: Object.freeze(modifiers), difficulty: vertical.difficulty });
   starting = true;
   try {
     if (purpose === "play" && !await closeCalibrationForPlay(xr)) return;
@@ -1778,7 +1822,10 @@ function backToMenu() {
 function resultsView() {
   const r = state.lastResult;
   if (!r) return {};
-  return { title: r.total > 1 ? r.playlist.name : r.map.songName, coverImage: imageFor(r.map.cover), end: r.end,
+  return { playlistId: r.playlist?.id ?? null,
+    canPlayAgain: state.mode === "menu" && Boolean(r.playlist?.id && r.map),
+    canHome: state.mode === "menu", busy: Boolean(vertical.busy), disabled: false,
+    title: r.total > 1 ? r.playlist.name : r.map.songName, coverImage: imageFor(r.map.cover), end: r.end,
     score: r.total > 1 ? r.songs.reduce((t, song) => t + (song.score ?? 0), 0) : r.score,
     hits: r.hits, misses: r.misses, total: r.total,
     completedCount: r.songs.filter(song => song.end === "completed").length, friendLine: vertical.resultsFriendLine };
@@ -2085,6 +2132,25 @@ function dataAccountId() {
 }
 function updateAccountDataView(patch) {
   vertical.account = { ...vertical.account, ...patch };
+  const view = vertical.account;
+  if (view.dataView) {
+    const deleting = view.dataView === "delete-confirm", id = dataAccountId();
+    const busy = vertical.accountBusy || view.saving === true;
+    view.dataRights = {
+      view: view.dataView, title: deleting ? "Delete my account" : "Download my data",
+      explanation: [{ id: "account-data-explanation", text: deleting
+        ? "Delete your account and its saved data? This cannot be undone."
+        : view.dataDownloaded ? "Your export was requested. Private file links expire in one hour."
+          : "Download your account information as JSON with private file links." }],
+      status: view.dataError ? { id: "account-data-error", text: view.dataError, tone: "error" } : null,
+      review: null,
+      confirm: deleting ? { id: "delete-confirm", label: "Delete my account",
+        available: Boolean(id && vertical.deletionAthleteId === id), disabled: busy } : null,
+      done: { id: deleting ? "delete-cancel" : view.dataError && id ? "download-data" : "data-done",
+        label: deleting ? "Keep my account" : view.dataError && id ? "Try again" : "Done",
+        available: true, disabled: busy },
+    };
+  }
   if (vertical.route === "account" && round5Host?.active) round5Host.update(vertical.account);
 }
 function saveAccountJson(data) {
@@ -2097,21 +2163,29 @@ function saveAccountJson(data) {
 async function downloadAccountData() {
   const id = dataAccountId();
   if (!id || vertical.accountBusy) return;
-  vertical.accountBusy = true; updateAccountDataView({ saving: true, error: "" });
+  vertical.accountBusy = true;
+  updateAccountDataView({ saving: true, error: "", dataError: null, dataView: "download", dataDownloaded: false });
   try {
     const { status, body } = await auth.api.request("/v1/me/data");
     if (dataAccountId() !== id) return;
     if (status !== 200 || body?.schemaVersion !== 1 || body?.account?.athleteId !== id) throw new Error("Could not export account data");
     saveAccountJson(body);
+    updateAccountDataView({ dataDownloaded: true });
     say("Account JSON downloaded. Private file links expire in one hour.", 10000);
-  } catch (error) { if (dataAccountId() === id) updateAccountDataView({ error: `Could not download your data (${message(error)}).` }); }
+  } catch (error) {
+    if (dataAccountId() === id) {
+      const text = `Could not download your data (${message(error)}).`;
+      updateAccountDataView({ error: text, dataError: text });
+    }
+  }
   finally { vertical.accountBusy = false; if (dataAccountId() === id) updateAccountDataView({ saving: false }); }
 }
 function confirmAccountDeletion() {
   const id = dataAccountId();
   if (!id || vertical.accountBusy) return;
   vertical.deletionAthleteId = id;
-  updateAccountDataView({ saving: false, error: "Delete your account and its saved data? This cannot be undone.", rows: [
+  updateAccountDataView({ saving: false, dataView: "delete-confirm", dataError: null,
+    error: "Delete your account and its saved data? This cannot be undone.", rows: [
     { id: "delete-confirm", label: "Delete my account", sub: "Confirm permanent removal" },
     { id: "delete-cancel", label: "Keep my account", sub: "Cancel without deleting" },
   ] });
@@ -2127,7 +2201,7 @@ function showAccountDeletionNotice() {
 async function deleteAccountData() {
   const id = dataAccountId();
   if (!id || vertical.accountBusy || vertical.deletionAthleteId !== id || vertical.route !== "account") return;
-  vertical.accountBusy = true; updateAccountDataView({ saving: true, error: "" });
+  vertical.accountBusy = true; updateAccountDataView({ saving: true, error: "", dataError: null });
   try {
     const { status, body } = await auth.api.request("/v1/me", { method: "DELETE" });
     if (dataAccountId() !== id) return;
@@ -2146,7 +2220,10 @@ async function deleteAccountData() {
     showRound5("home");
   } catch (error) {
     // A failed DELETE leaves the current credential/account state intact for retry.
-    if (dataAccountId() === id) updateAccountDataView({ error: `Could not delete your account (${message(error)}). You can retry.` });
+    if (dataAccountId() === id) {
+      const text = `Could not delete your account (${message(error)}). You can retry.`;
+      updateAccountDataView({ error: text, dataError: text });
+    }
   } finally { vertical.accountBusy = false; if (dataAccountId() === id) updateAccountDataView({ saving: false }); }
 }
 

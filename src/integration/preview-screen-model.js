@@ -1,0 +1,74 @@
+// @ts-check
+// Root display adapter. The shared presenter receives actual host facts only;
+// it does not resolve charts, capabilities, readiness or account policy.
+const finite = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+const copy = value => typeof value === 'string' ? value : '';
+const length = seconds => finite(seconds) ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}` : null;
+
+/** @param {object} view Complete actual Root preview snapshot, including raw playlist. */
+export function previewScreenModel(view) {
+  const playlist = view.playlist, maps = playlist?.maps ?? [];
+  const settings = { difficulty: view.difficulty, charts: 'aerobeat', chartsLocked: true };
+  // This host currently prepares AeroBeat charts only. No original-provider
+  // chart-selection capability or saved-playlist store is invented for the UI.
+  const hand = view.modifiers.oneHanded === null ? 'off'
+    : ['left', 'right'].includes(view.modifiers.oneHanded) ? view.modifiers.oneHanded : null;
+  const rate = [1, 1.25, 0.75].includes(view.modifiers.speed) ? view.modifiers.speed : null;
+  const locked = view.modifiers.locked === true, paid = view.paid === true;
+  const modifier = (id, label, selected, premium, extra = {}) => ({
+    id, label, selected: selected === true, locked: premium && !paid,
+    disabled: locked, ...extra,
+  });
+  const theme = playlist?.themeId ? view.theme : null;
+  const songs = maps.map(map => ({
+    id: map.id ?? map.mapId ?? map.collectionId,
+    title: copy(map.songName), artist: copy(map.artist), length: length(map.seconds),
+    source: { kind: 'aerobeat', label: 'AeroBeat', mapper: null, logo: null },
+    settings: { ...settings },
+    // Root has no per-song override or skip owner: the actual queue contains
+    // every supplied map in its original order and uses the captured recipe.
+    skipped: false, overridden: false, playEnabled: !map.removed,
+    unavailableReason: map.removed ? 'Removed after a copyright notice' : null,
+    artwork: view.imageFor(map.cover),
+  }));
+  const friends = view.progress?.friends;
+  const progress = !view.signedIn
+    ? { kind: 'copy', label: 'Progress', detail: 'Sign in from Home to see your progress.' }
+    : { kind: 'copy', label: 'Progress', detail: view.progress?.loading === true ? 'Loading progress'
+      : Array.isArray(friends) && friends.length ? friends.map(friend => `${friend.handle}: ${friend.score}`).join(' · ')
+        : 'No progress is available.' };
+  return {
+    playlist: {
+      id: playlist.id, name: copy(playlist.name), summary: `${maps.length} ${maps.length === 1 ? 'song' : 'songs'}`,
+      artwork: view.imageFor(playlist.cover ?? maps[0]?.cover),
+      saved: null, shuffled: false, unavailableSkippedCount: 0, songs,
+      creator: typeof playlist.owner === 'string' ? playlist.owner : null,
+    },
+    modes: [['flow', 'Flow'], ['boxing', 'Boxing'], ['mixed', 'Mixed']].map(([id, label]) => ({
+      id, label, selected: view.mode === id, locked: id !== 'flow' && !paid, disabled: locked,
+    })),
+    mode: view.mode,
+    modifiers: [
+      modifier('oneHanded', 'One handed', hand === 'left' || hand === 'right', false,
+        { kind: 'one-handed', hand, disabled: locked || hand === null }),
+      modifier('lanes', 'Lane changes', view.lane !== 'off', true,
+        { kind: 'lane-changes', lane: view.lane, options: ['off', '90', '360'].map(value => ({
+          value, disabled: value !== 'off' && (!view.xr || !paid),
+        })) }),
+      modifier('noObstacles', 'No obstacles', view.modifiers.noObstacles, true, { kind: 'obstacles' }),
+      modifier('noBombs', 'No bombs', view.modifiers.noBombs, true, { kind: 'no-bombs' }),
+      modifier('knees', 'Knee strikes', view.knees, true, { kind: 'knee-strikes' }),
+      modifier('speed', 'Playback speed', rate !== null && rate !== 1, true,
+        { kind: 'playback-speed', rate, disabled: locked || rate === null }),
+      modifier('seated', 'Seated', view.modifiers.seated, false),
+      modifier('mirror', 'Mirror', view.modifiers.mirror, true),
+    ],
+    settings,
+    theme: theme ? { available: true, enabled: view.useTheme === true, locked: !view.themeAllowed,
+      name: theme.name, artwork: view.themeImage, disabled: locked } : null,
+    progress,
+    start: { label: 'Workout', enabled: maps.length > 0 && !view.playDisabled && !view.playLocked && !view.loading,
+      reason: view.playLocked ? 'This workout uses Premium features.' : view.error || null },
+    busy: view.loading === true, message: view.error || null,
+  };
+}
