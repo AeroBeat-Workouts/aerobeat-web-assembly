@@ -230,6 +230,31 @@ test('XR release/rehold replaces saved and then measured geometry only after eac
   assert.notEqual(second.calibrationId,firstId);assert.equal(second.measuredProfile.armSpanM,xrTposeCalibration(widest.grips,widest.head).armSpanM);
 });
 
+for(const returning of [false,true])test(`XR relaxed mixed-button Continue preserves ${returning?'restored':'measured'} readiness, but a real new partial pose still gates`,async t=>{
+  const h=harness(t);await h.game.requestBodyCalibration({source:'xr',host:h.host});h.buttons('grip');h.tick(0);h.tick(1000);
+  const profile=h.game.captureBodyMetrics('xr');h.buttons();
+  const relaxed={head:pose(4,1.1,-2),grips:{left:pose(3.8,.8,-2),right:pose(4.2,.8,-2)}};
+  assert.equal(xrTposeCalibration(relaxed.grips,relaxed.head),null);h.xr(relaxed);
+  if(returning)await h.game.requestBodyCalibration({source:'xr',host:h.host,profile});
+  h.tick(1100);const before=h.game.getBodyCalibrationSnapshot(),kept=h.game.hostedVrCalibration,seq=h.game.bodyCalibrationSequence;
+  assert.equal(before.status,returning?'restored':'measured');assert.equal(before.fresh,true);assert.equal(before.tracking,true);
+  h.buttons('grip','trigger');h.tick(1200);
+  const selected=h.game.getBodyCalibrationSnapshot();
+  assert.equal(selected.status,before.status,'a normal relaxed Continue press cannot invalidate genuine readiness');
+  assert.equal(selected.fresh,true);assert.equal(selected.tracking,true);assert.equal(selected.calibrationId,before.calibrationId);
+  assert.equal(selected.measuredProfile,before.measuredProfile);assert.equal(selected.progress,0);
+  h.tick(3200);assert.equal(h.game.getBodyCalibrationSnapshot().status,before.status);
+  assert.equal(h.game.hostedVrCalibration,kept);assert.equal(h.game.bodyCalibrationSequence,seq,'no eligible T-pose means no new capture');
+  h.xr(tpose);h.tick(3300);h.tick(3800);const partial=h.game.getBodyCalibrationSnapshot();
+  assert.equal(partial.status,'pending');assert.equal(partial.progress,.5);assert.equal(partial.tracking,true);
+  h.xr(relaxed);h.tick(3900);assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending','lowering during a genuine partial hold cannot recover Continue while still held');
+  assert.equal(h.game.getBodyCalibrationSnapshot().progress,0);
+  h.buttons();h.tick(4000);assert.equal(h.game.getBodyCalibrationSnapshot().status,'restored');
+  h.host.camera.getLocalPosition=()=>null;h.buttons('grip','trigger');h.tick(4100);
+  assert.equal(h.game.getBodyCalibrationSnapshot().tracking,false,'relaxed readiness never bypasses missing actual head tracking');
+  assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending');assert.equal(h.game.getBodyCalibrationSnapshot().calibrationId,null);
+});
+
 test('existing XR cancellation stops Home recapture while keeping genuine metrics and hosted Play geometry',async t=>{
   const h=harness(t);await h.game.requestBodyCalibration({source:'xr',host:h.host});h.buttons('trigger');h.tick(0);h.tick(1000);
   const owner=h.game.bodyCalibration,first=h.game.getBodyCalibrationSnapshot(),kept=h.game.hostedVrCalibration,seq=h.game.bodyCalibrationSequence;

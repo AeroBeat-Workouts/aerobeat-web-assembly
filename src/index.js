@@ -1856,12 +1856,13 @@ export class AeroGame extends HTMLElement {
       xrTposeCalibration(grips, head, { seated: state.seated }) : null) : restored?.calibration;
     state.trackingCurrent = Boolean(restored || body);
     if (restored) state.measuredAt = now;
-    if (capturing) state.status = "pending";
     if (!body) {
       state.tposeSinceMs = null; state.captureProgress = 0;
       if (now - state.measuredAt >= XR_LOSS_PAUSE_MS) { state.status = "pending"; state.calibrationId = null; this.hostedVrCalibration = null; }
       return;
     }
+    // A relaxed UI button press is not a new capture until a genuine T-pose begins.
+    if (capturing) state.status = "pending";
     if (!capturing && state.status !== "pending") { state.measuredAt = now; return; }
     if (capturing) {
       if (state.tposeSinceMs === null) { state.tposeSinceMs = now; state.captureProgress = 0; return; }
