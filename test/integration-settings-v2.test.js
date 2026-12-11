@@ -157,7 +157,7 @@ test('Settings camera intent remains separate from recalibration; public camera 
 test('public geometry and target minima follow the real profile in phone/XR and both palettes, Back stays outside body', () => {
   for (const palette of ['light', 'dark']) for (const options of [{}, { narrow: true }, { narrow: true, xr: true }]) {
     setPalette(palette);
-    for (const [render, view, name] of [[renderSettingsV2, { groups }, 'v2-settings'], [renderOptionsV2, { paid: true, difficulty: 'auto', obstaclesOff: false }, 'v2-settings'], [renderCameraMenuControlsV2, createCameraMenuControls({ storage: null }).model(), 'camera-menu-controls-panel']]) {
+    for (const [render, view, name] of [[renderSettingsV2, { groups }, 'v2-settings'], [renderOptionsV2, { paid: true, difficulty: 'auto', obstaclesOff: false }, 'v2-settings'], [renderInfoAboutV2, { notices: [] }, 'info-panel'], [renderCameraMenuControlsV2, createCameraMenuControls({ storage: null }).model(), 'camera-menu-controls-panel']]) {
       const f = fixture(render, view, options), panel = f.find(name), c = f.kit.layout.centre;
       assert.deepEqual([panel.x, panel.y, panel.w, panel.h], [c.x, c.y, c.w, c.h]);
       const back = f.find('v2-nav-back'); assert.ok(back.y - back.h / 2 > c.bottom);
