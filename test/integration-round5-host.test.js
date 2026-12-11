@@ -17,7 +17,14 @@ import { bindNativeWebcamWrists } from '../src/menu/native-webcam.js';
 import { homeCardView, feedView } from '../src/integration/friends.js';
 import { accountSummarySpec, renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from '../src/integration/round5-primary.js';
 import { renderIssueChooser, playlistIssueContext, issueFormUrl } from '../src/integration/round5-issue.js';
-import { renderSettings, renderAccount, renderSetupBirthday, renderSetupHandle, renderSetupRights } from '../src/integration/round5-account.js';
+import { renderSettingsV2, renderAccountV2 } from '../src/integration/settings-v2.js';
+import { renderOnboardingV2 } from '../src/integration/onboarding-v2.js';
+import { bindMenuTheme, menuMetrics, menuLayout } from '@aerobeat/web-ui/menu-kit';
+import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
+bindMenuTheme(primitives);
+// Canvas measurement only; no browser/native-input acceptance is implied.
+const measure = {save(){},restore(){},measureText:s=>({width:String(s).length*8,actualBoundingBoxAscent:20})};
+globalThis.document ??= {createElement:()=>({getContext:()=>measure})};
 import { renderDeviceSignIn } from '../src/integration/round5-account-extra.js';
 import { themeList, setTheme } from '@aerobeat/web-ui/menu-kit';
 import { saveAthleteThemeId, isThemePickerTier, resolveTheme, readAthleteThemeId, readPlaylistThemeToggle } from '../src/integration/theme-picker.js';
@@ -38,13 +45,18 @@ const privacyBindingsSource = ['function privacyPlace()', 'async function toggle
 import {createNextSongPreparation} from '../src/integration/next-song.js';
 import {createSongPreparation} from '../src/integration/song-preparation.js';
 let kitSerial = 0;
-function kitFixture() {
+function vector(x=0,y=0,z=0){return {x,y,z,clone(){return vector(this.x,this.y,this.z);},sub(v){this.x-=v.x;this.y-=v.y;this.z-=v.z;return this;},set(x,y,z){Object.assign(this,{x,y,z});}};}
+function kitFixture(menu) {
   const items = new Set(), serial = kitSerial++;
   let next = 0;
-  return { items, clears: 0, disposals: 0, tokens: { soft: '#4E7A93', palette: { ink: '#0B4566' }, typeface: 'Aqua Sans' },
-    draw: { makeCanvas(_w, _h, draw) { draw({ measureText: (s) => ({ width: s.length * 10 }) }); }, T() {}, coverDisc() {}, wrapLines: (_g, s) => [s] },
-    add(spec) { const p = { ...spec, id: `${spec.key}#${serial}:${next++}`, alive: true, set(patch) { Object.assign(this, patch); }, redraw() {} }; items.add(p); return p; },
-    remove(p) { p.alive = false; items.delete(p); },
+  return { menu, items, clears: 0, disposals: 0, get metrics(){return menuMetrics(menu);},get layout(){return menuLayout(menu);},
+    tokens: { soft: '#4E7A93', palette: { ink: '#0B4566' }, typeface: 'Aqua Sans' },
+    draw: { makeCanvas(_w, _h, draw) { draw(measure); }, T() {}, coverDisc() {}, wrapLines: (_g, s) => [s] },
+    add(spec) { const p = { ...spec, key:spec.key??spec.name, id: `${spec.name??spec.key}#${serial}:${next++}`, alive: true,show:1,want:1,mats:[],glassMats:[],
+      base:vector(spec.x,spec.y),root:{enabled:true,setPosition(){}},inner:{setLocalEulerAngles(){}},
+      set(patch) { Object.assign(this, patch); }, redraw() {} };
+      if(spec.onSelect&&menu)p.target=menu.addTarget(p.id,p.root,{onSelect:spec.onSelect});items.add(p);return p; },
+    remove(p) { p.alive = false; items.delete(p); },onDispose(){},
     clear() { this.clears++; for (const p of [...items]) this.remove(p); }, reveal() {},
     dispose() { this.disposals++; this.clear(); },
   };
@@ -53,7 +65,7 @@ function menuFixture() {
   const updates = new Set(), destroyed = new Set(), xrListeners = new Set();
   const stock = { root: { enabled: true }, handle: { disabled: false } };
   const extra = { name: 'unported-extra', disabled: false };
-  return { targets: [stock], hands: { targets: [stock.handle, extra], setWebcamControlMode(value) { this.webcamControlMode = value; }, setWrists(value) { this.wrists = value; } }, stock, extra,
+  return { context:{worldAt:(x,y)=>vector(x,y)},addTarget(name,_root,handlers){const target={name,...handlers};this.hands.targets.push(target);return target;},targets: [stock], hands: { targets: [stock.handle, extra], setWebcamControlMode(value) { this.webcamControlMode = value; }, setWrists(value) { this.wrists = value; } }, stock, extra,
     app: { graphicsDevice: { canvas: { clientWidth: 1280, clientHeight: 720 } }, on(_event, fn) { updates.add(fn); }, off(_event, fn) { updates.delete(fn); } }, updates, destroyListeners: destroyed,
     onDestroy(fn) { destroyed.add(fn); return () => destroyed.delete(fn); },
     xr: { active: false, available: true, onChange(fn) { xrListeners.add(fn); return () => xrListeners.delete(fn); }, async enter() {}, async exit() {} },
@@ -68,7 +80,7 @@ function menuFixture() {
   };
 }
 function fixture() {
-  const menu = menuFixture(), kit = kitFixture(), calls = [];
+  const menu = menuFixture(), kit = kitFixture(menu), calls = [];
   const daily = { id: 'daily-real', name: 'Real daily', source: 'aerobeat-api', maps: [{ id: 'map-real', songName: 'Real song', artist: 'Real artist' }] };
   const snapshot = { obstaclesEnabled: true, untouched: 'existing setup' };
   const mix = { musicVolume: 0.5, sfxVolume: 0.5 };
@@ -111,8 +123,8 @@ function fixture() {
   };
   const context = {
     renderMoreV2: utilityIntentSpy('more-v2'), renderPrivacyV2: utilityIntentSpy('privacy-v2'),
-    renderSettingsV2: settingsIntentSpy('settings-v2', renderSettings),
-    renderAccountV2: settingsIntentSpy('account-v2', renderAccount),
+    renderSettingsV2: settingsIntentSpy('settings-v2', renderSettingsV2),
+    renderAccountV2: settingsIntentSpy('account-v2', renderAccountV2),
     renderOptionsV2: settingsIntentSpy('options-v2', renderOptions),
     // Host intent/lifetime spies only; actual shared gameplay parts are covered in integration-gameplay-v2.test.js.
     renderPlayingV2: gameplayIntentSpy('playing-v2'),
@@ -164,16 +176,12 @@ function fixture() {
     // This VM checks host intents, not Home artwork. Actual Home composition is checked separately.
     createMenuKit: () => kit, attachSharedMenuFraming: (_menu, _host, _visible, refresh) => { context.framingRefresh = refresh; return () => {}; }, renderHomeV2: renderHome,
     ONBOARDING_V2_ROUTES,
-    // Intent/view spy, NOT the public component or artwork. Real renderer/layout
-    // coverage lives in integration-onboarding-v2.test.js. Legacy displays below
-    // only let host tests select existing intent targets and inspect host lifetime.
+    // Record Root's actual route/view/actions while running the real public adapter.
+    // Canvas/native kit doubles provide source lifecycle proof only.
     renderOnboardingV2(kit, route, view, actions) {
       assert.ok(ONBOARDING_V2_ROUTES.includes(route));
       calls.push(['onboarding-render', route, view, actions]);
-      const displays = { setup: renderSetup, 'setup-webcam': renderSetupWebcam,
-        birthday: renderSetupBirthday, handle: renderSetupHandle, rights: renderSetupRights };
-      // XR intent is inspected through actions, not a fabricated native display.
-      const screen = route === 'setup-vr' ? { parts: [], reveal() {}, remove() {}, update() {} } : displays[route](kit, view, actions);
+      const screen = renderOnboardingV2(kit, route, view, actions);
       const update = screen.update.bind(screen), remove = screen.remove.bind(screen);
       screen.update = next => { calls.push(['onboarding-update', route, next]); update(next); };
       screen.remove = () => { calls.push(['onboarding-remove', route]); remove(); };
@@ -187,7 +195,7 @@ function fixture() {
     homeCardView, feedView, isRemovedSong: () => false,
     createRound5Host: (o) => createRound5Host({ ...o, makeKit: o.makeSharedKit }),
     accountSummarySpec, renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam, renderDeviceSignIn,
-    renderIssueChooser, playlistIssueContext, issueFormUrl, renderSettings, renderAccount, renderSetupBirthday, renderSetupHandle, renderSetupRights,
+    renderIssueChooser, playlistIssueContext, issueFormUrl,
     Image: class {}, HTMLVideoElement: class {},
     document: { querySelector() { return { click() { calls.push(['camera']); } }; } },
     nextSong: { clear() { calls.push(['next-clear']); }, start(owner, map, via) { calls.push(['preview-prepare', owner, map, via]); } },
@@ -588,23 +596,21 @@ for(const warm of ['deferred','rejected','stale'])test(`Workout snapshots latest
 
 test('host binds existing build identity to the same noninteractive Settings footer in flat and XR', () => {
   for (const xr of [false, true]) {
-    const f = fixture(), c = f.context, text = [];
+    const f = fixture(), c = f.context;
     c.menu.xr.active = xr;
-    f.kit.draw.T = (_g, value) => text.push(value);
     c.probe.showRound5('settings');
-    const footer = f.part('settings-version');
-    assert.ok(footer && !footer.hidden, `footer present for xr=${xr}`);
-    assert.equal(footer.onSelect, undefined);
-    footer.draw({}, footer.w, footer.h);
-    assert.ok(text.includes('Version 0.1.3 (build b9c341d6)'));
+    const panel = f.part('v2-settings');
+    assert.ok(panel && !panel.hidden, `public settings body present for xr=${xr}`);
+    assert.equal(panel.onSelect, undefined);
+    assert.equal(f.calls.findLast(row=>row[0]==='settings-v2-render')[1].versionText,'Version 0.1.3 (build b9c341d6)');
     c.probe.showRound5('home');
-    assert.equal(footer.alive, false); assert.equal(f.part('settings-version'), undefined);
+    assert.equal(panel.alive, false); assert.equal(f.part('v2-settings'), undefined);
     assert.equal(c.menu.hiddenCalls.length, 0);
   }
 });
 
 test('production host suppresses only stock, restores legacy and disposes subscriptions once', () => {
-  const menu = menuFixture(), kit = kitFixture();
+  const menu = menuFixture(), kit = kitFixture(menu);
   const host = createRound5Host({ menu, pc: {}, makeKit: () => kit });
   const build = () => ({ parts: [], reveal() {}, remove() {}, update() {} });
   host.show('home', build); menu.tick();
@@ -701,20 +707,20 @@ test('native Library stays host-owned and Library/results Back re-enter producti
 
 test('guest Account uses genuine existing hosted auth and XR device entry', async () => {
   const { context: c, part, calls } = fixture(); c.probe.showRound5('account');
-  part('account-signin').onSelect(); await Promise.resolve(); assert.ok(calls.some(([k]) => k === 'sign-in'));
-  c.menu.xr.active = true; part('account-signin').onSelect(); assert.ok(calls.some(([k]) => k === 'device'));
+  part('account-signin').onSelect(part('account-signin'),'click'); await Promise.resolve(); assert.ok(calls.some(([k]) => k === 'sign-in'));
+  c.menu.xr.active = true; part('account-signin').onSelect(part('account-signin'),'click'); assert.ok(calls.some(([k]) => k === 'device'));
 });
 
-test('host dispatch updates the same onboarding presenter and disposes it on route exit (intent spy only)', () => {
+test('host dispatch updates the same actual public onboarding adapter and disposes it on route exit', () => {
   const { context: c, part, calls } = fixture();
   const a = { action() {}, cancel() {} }, v = { month: 1, day: null, year: 2000 };
-  c.probe.showRound5('birthday', v, a); const id = part('age-month-value').id;
+  c.probe.showRound5('birthday', v, a); const id = part('month').id;
   assert.equal(calls.filter(call => call[0] === 'onboarding-render' && call[1] === 'birthday').length, 1);
-  c.probe.showRound5('birthday', { ...v, month: 2 }, a); assert.equal(part('age-month-value').id, id);
+  c.probe.showRound5('birthday', { ...v, month: 2 }, a); assert.equal(part('month').id, id);
   assert.equal(calls.filter(call => call[0] === 'onboarding-update').at(-1)[2].month, 2);
   assert.equal(calls.filter(call => call[0] === 'onboarding-remove').length, 0);
   c.probe.showRound5('home'); assert.equal(calls.filter(call => call[0] === 'onboarding-remove').length, 1);
-  c.probe.showRound5('birthday', v, a); assert.notEqual(part('age-month-value').id, id);
+  c.probe.showRound5('birthday', v, a); assert.notEqual(part('month').id, id);
 });
 
 test('host binds all six public onboarding routes to actual actions without manufacturing native readiness', () => {

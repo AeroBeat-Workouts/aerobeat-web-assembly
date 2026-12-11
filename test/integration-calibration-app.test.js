@@ -49,13 +49,16 @@ function host() {
     mountResults() {
       const routeActions = {};
       Object.assign(context, { ONBOARDING_V2_ROUTES: ['setup', 'setup-webcam', 'setup-vr'], overlays: null, kitHost: null,
+        // These cases mount Results/Home/calibration only; no Preview preparation exists.
+        clearPreviewPreparation() { assert.notEqual(vertical.route, 'preview'); },
         primaryView: () => ({}), resultsView: () => ({}), onboardingView: (_route, view) => view,
         vrSetupView: () => ({}), selectPlaylist() {},
         renderResultsV2: (_kit, _view, actions) => { routeActions.results = actions; return {}; },
         renderHomeV2: () => ({}), renderOnboardingV2: () => ({}),
         round5Host: { active: true, route: null, update() {}, show(route, render) { this.route = route; routes.push(route); render({}); } },
       });
-      vm.runInContext(hook('showRound5'), context);
+      // Run the actual preview guard; these non-Preview cases must never start preparation.
+      vm.runInContext(`${hook('preparePreviewSong')}\n${hook('showRound5')}`, context);
       context.state.lastResult = { purpose: 'play', end: 'completed' };
       vm.runInContext('showRound5("results")', context);
       return routeActions.results;
@@ -255,7 +258,7 @@ for (const xr of [false, true]) for (const signedIn of [false, true]) for (const
 }
 test('Results Home does not bypass unfinished first setup', () => {
   const h = host(); h.profile.setInputMode('webcam'); const actions = h.mountResults(); actions.home();
-  assert.equal(h.vertical.route, 'setup-webcam'); assert.equal(h.ui.complete, false);
+  assert.equal(h.vertical.route, 'setup-webcam', h.notices.join('; ')); assert.equal(h.ui.complete, false);
 });
 test('changed account cannot reuse completed guest setup at Results Home', async () => {
   const h = host(); h.profile.setInputMode('webcam'); await h.profile.saveMeasured(envelope(), { calibrationMethod: 'measured_t_pose' });
@@ -263,7 +266,7 @@ test('changed account cannot reuse completed guest setup at Results Home', async
   const actions = h.mountResults(); h.auth.athlete = { athleteId: 'different-owned-account', ageRequired: false, friends: { ageBand: 'adult' } };
   h.auth.api.request = async () => ({ status: 200, body: { athleteId: h.auth.athlete.athleteId, prefs: {} } });
   await h.run('applyCalibrationAccount()'); actions.home();
-  assert.equal(h.vertical.route, 'setup-webcam'); assert.equal(h.ui.complete, false); assert.equal(h.profile.metrics(), null, 'guest metrics are not promoted to the new account');
+  assert.equal(h.vertical.route, 'setup-webcam', h.notices.join('; ')); assert.equal(h.ui.complete, false); assert.equal(h.profile.metrics(), null, 'guest metrics are not promoted to the new account');
   h.ui.lastPoll = 0; h.run('pollCalibrationSetup()'); await flush();
   assert.equal(h.calls.at(-1).source, 'webcam'); assert.equal(Object.hasOwn(h.calls.at(-1), 'profile'), false, 'new account must genuinely calibrate its absent profile');
 });
