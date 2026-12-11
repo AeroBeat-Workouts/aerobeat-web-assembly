@@ -1,6 +1,6 @@
 # Home / Preview shared revision — consumer intake
 
-Status: A2 is live as an explicitly labelled work-in-progress review, and C4 gave Derrick the URL. Published A3 is now built and captured:13 real images, whole-word native checks pass, only the late-input interruption test remains inconclusive. NEW fresh reviewer2ff88889 is running. Next: collect that review, disclose any remaining issues, then immediately hand A3 to6364 for the pre-approved WIP republish. No clean RC/global acceptance is claimed.
+Status: A3 WIP is LIVE at the existing Home review URL and its exact-byte receipt was forwarded to C4. Source/assets/tests were pushed as `bb163272`; NEW fresh review has no further visible UI changes. Publisher6364 closed io5w4 with exact served bytes, completed Home-only invalidation and pushed proof; app assets remain unfrozen. Next: consume separately published HomeB. Input interruption, XR Info and delivered-video gaps remain; no clean RC/global acceptance is claimed.
 Owner: session-81394790-6fbe-47f5-96ee-ccb07274e792, branch `menu-layouts`.
 Beads: Preview A `aerobeat-web-assembly-9fm68`; later Home B `aerobeat-web-assembly-8rbt8`; retained parent `wl0bg`. QA coder `j487e` child95725748; Info adapter `iyov4` childfaa40f8f; fresh image reviewer `zmp0z` child11258f96.
 
@@ -14,7 +14,9 @@ A3 `b47a5ab6127b9f2ca0369015f0560d960b4e42c8`, tree `13b13cacb7029f8fa87b386877d
 
 Actual525 correct-route collector passes:8 states/13 images, including native wide/IWER default+editor+free/crowned preview,390phonePro/freeWorkout, webcam/VR calibration wide/IWER and390phoneVR calibration. Three appended fixture rows preserve all historical image IDs and cover observed crown/phone regressions, not a new runner. Actual526 is222 passes/1 inconclusive interruption failure: whole painted Flow/Mix/Boxing, plain smaller Mix, art-left/white, phoneSettings/Modifiers and free/locked words are now green. Canonical mode380ms/both selected flank animations and Theme/value/render gates remain green. Trusted second Seated press is242.4ms after first and atvalue1, so this is still not a from-current SDK defect. Known native XR Info logical/physical hover remains Root input/layer-owned; no consumer workaround or repeated unchanged XR attempt.
 
-NEW ordinary QA child `2ff88889-6210-4a73-b2f0-69ed04cc7ea7`, Bead `9fm68.1`, was verified RUNNING via list_agents. It reviews all current13 images and native mode component artifacts against verbatim168–217 plus latest plainMix/centered-calibration direction, writing `review-a3-r1.md`. Collect its result next, then send exact current asset/hash+known-issue packet to6364 for pre-approved WIP republish. All parent browser/build jobs through526 are collected; no parent browser queued.
+NEW ordinary QA child `2ff88889-6210-4a73-b2f0-69ed04cc7ea7`, Bead `9fm68.1`, was verified RUNNING and has now delivered/closed its review-only Bead. Its `review-a3-r1.md` inspects all13 current JPGs plus12 native PNGs and raw logs/JSON: no further visible in-scope UI changes, with input/video/reference gaps explicitly separate. Parent read the result and inspected current314IWER/156calibrationIWER itself. Coherent source/assets/tests/docs commit `bb163272` pushed/aligned; only foreign `:memory:.ses` remains untracked. All parent jobs through551 are collected; no parent browser queued. Audit839 independently viewed175IWER and moved A18 label failure to pending, recording local mode/Theme passes; A18/A19 still need RC/Quest video, A16 remains inconclusive, D1 retains441 failure. Own tracker737185 has2/37 current local-built rows verified (centering/fresh-review), ever30/37; no global acceptance or evidence-level change.
+
+A3 publisher6364 claimed `io5w4` and reported LIVE at12:41 ET: actual `index-CzrWg-Pb.js` HTTP200/3219463 bytes/fullSHA matching normal513 exactly. Entry1870 bytes/SHA `747219800ad7a71dca27f0737227fc16d75f3aa131db0ba5b4fae1539ece4b45`, same WIP title/README updatedA3; no banner/hashedJS edit. Publisher source `426bd3c4` pushed before3 scoped PUTs. App assets explicitly UNFROZEN. At12:47 ET publisher io5w4 closed/Dolt pushed: Home-only invalidation completed,15normal+READMEalias HTTP checks exact, archive194d8b2/proof2e8100db pushed/aligned, jobs collected/helpers clean. No further A3 uploads/tests without a new handoff. C4 received the actual URL/hash from813 immediately. Gallery/history unchanged/notA3proof; no RC/hub/latest-pipeline change. Next executable action is separately published B intake, not repeating unchanged A3 native tests.
 
 A2 WIP publication is complete: [Home WIP review](https://www.aerobeat-workouts.com/review/home-v2/?review=home-v2), exact CJYY/ada4 bytes served, existing title/README WIP metadata only. Publisher Bead `cvj4u` closed, source9beb770e/archive5730c7a/proof7e8a125 pushed, narrow Home invalidation completed. C4 has actual URL/hash. No RC2/private014/hub change; app assets were unfrozen before A3 normal build.
 
@@ -63,11 +65,13 @@ Previous baseline: pushed consumer `a79eaca620bec1b1697d8bf61201626ef002587f` is
 
 ## Execution
 
-1. **Completed:** claimed A, received published pin/contracts and read Derrick's exact notes.
-2. **In progress:** thin host availability fix and shared Info integration; first normal A build311 passed. No shared drawing fork.
-3. **In progress:** QA child extends existing e2e/shots only; parent owns every browser run. First actual319 finished with two native VR cut errors and four images, not a pass.
-4. **In progress:** first fresh reviewer finished, independently confirming the three supplier-accepted defects and adding VR header metadata below instead of beside artwork (notes173–175). Report `/home/derrick/.dsh/projects/aerobeat/.review/home-preview-20261211/review-first.md`; fourth issue submitted92 for correction or a binding approved responsive exception. After corrections, run fresh reviewer children on affected real images/motion until no change feedback remains. No source/candidate-as-golden substitution.
-5. **Pending:** coherent source/generated bundle/tests/docs commit and push; send verified results C4+92 and row-key evidence to audit Lead839aed8b. Hand publishable build to6364 for the pre-approved existing home-v2 review publication; obtain the actual live URL and send C4. Then bounded B cycle after its pin.
+1. **Completed:** claimed A and consumed published A/A2/A3 contracts against Derrick's notes; current immutable A3 is b47a5ab6.
+2. **Completed:** thin Theme availability/display and shared Info integration, normal build513, source/assets/tests/docs push bb163272. No shared drawing/material/frame/root/input fork.
+3. **Completed for current affected slice:** actual52513images and526222passes; original interruption requirement remains unproved because driver secondpress is late, not silently passed. FullInfowide/phone passes455historical; RootXR441 failure remains open. Do not repeat unchanged tests.
+4. **Completed:** new reviewers followed real corrections; latest2ff no further visible UI changes across25 actual images. Qualitative notes review only; no invented pixelgolden or video/Quest acceptance.
+5. **Completed:** pre-approved A3 WIP publication via6364, actual LIVE exact-byte receipt and URL sent C4; same WIP label/knownissues, no release. Source426bd3c4/public proof closeout owned6364.
+6. **In progress:** retain exact current row evidence and document remaining Root/video/input gaps without reducing required scope; no full37/global acceptance claim.
+7. **Pending published dependency:** bounded HomeB intake on its exact published pin, affected native checks/captures, NEW review until no feedback, then approved review publication and C4 URL handoff.
 
 ## Hardware and evidence boundary
 
@@ -99,4 +103,4 @@ Raw log `/home/derrick/.dsh/projects/aerobeat/.review/home-preview-20261211/firs
 
 C4 `session-43415b9f-d800-4133-977e-393b093a76a8`; supplier92 `session-92c70166-d9d1-4bfd-bc39-71e66ccde096`; publisher6364 `session-6364dc40-67fe-4170-9abf-f676429d7b6c`. First demonstrated defect sent92+C4 at09:20. No per-step acknowledgments. Routine existing home-v2 review publication/narrow invalidation is approved; no R18b, release, unrelated route/backend action.
 
-Previous plans: `.plans/2026-12-08-charts-provider.md`, `.plans/2026-12-10-text-audit34-host-diagnosis.md`. New exact master: supplier `.plans/2026-12-08-shared-menu-screens.md` current work on immutable A. Final QA/publication result remains pending.
+Previous plans: `.plans/2026-12-08-charts-provider.md`, `.plans/2026-12-10-text-audit34-host-diagnosis.md`. New exact master: supplier `.plans/2026-12-08-shared-menu-screens.md` current work on immutable A. A3 WIP is live; separate HomeB and open Root/video/input acceptance remain pending.
