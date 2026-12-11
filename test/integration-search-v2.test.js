@@ -3,7 +3,7 @@
 // Synthetic SDK-shaped data is not browser, live-provider or installed acceptance.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bindMenuTheme, setPalette, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
+import { bindMenuTheme, setPalette, TARGET_MIN, TARGET_GAP, TEXT_MIN } from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import { renderSearchV2 } from '../src/integration/search-v2.js';
 
@@ -25,7 +25,9 @@ function map(index) {
       coverUrl: null, createdAt: '2026-12-01T12:00:00Z', difficulties: [] })) };
 }
 function fixture({ narrow = false, xr = false, patch = {}, input = true, synchronous = null } = {}) {
-  const previous = [globalThis.innerWidth, globalThis.innerHeight];
+  const previous = [globalThis.innerWidth, globalThis.innerHeight, globalThis.document];
+  // Public hover tips measure their labels on a canvas, even in source tests.
+  globalThis.document ??= { createElement: () => ({ getContext: () => ({ measureText: value => ({ width: String(value).length * 6 }) }) }) };
   globalThis.innerWidth = narrow ? 390 : 1600; globalThis.innerHeight = narrow ? 844 : 1000;
   const items = new Set(), updates = new Set(), callbacks = [], calls = [], sessions = [], removals = [];
   let serial = 0, cleaned = false;
@@ -59,7 +61,7 @@ function fixture({ narrow = false, xr = false, patch = {}, input = true, synchro
     cleanup() {
       if (cleaned) return; cleaned = true;
       screen.remove(); for (const fn of callbacks) fn();
-      [globalThis.innerWidth, globalThis.innerHeight] = previous;
+      [globalThis.innerWidth, globalThis.innerHeight, globalThis.document] = previous;
     } };
 }
 function paintedText(f, only = null) {
@@ -175,6 +177,45 @@ test('query focus disables own result/version/Select targets; drafts never chang
   input.onSubmit('duplicate'); input.onChange('stale'); input.onCancel();
   assert.deepEqual(f.calls, [['search', 'submitted query']]); assert.equal(session.cleanups, 1);
 });
+
+// Font-sensitive canvas double: unlike paintedText, save/restore must model the
+// real public text helper so caret placement cannot accidentally use the old font.
+function paintedField(f) {
+  const labels = [], rects = [], stack = [], noop = () => {};
+  const width = (value, font) => String(value).length * Number(/([\d.]+)px/.exec(font)[1]) / 2;
+  const g = new Proxy({ font: '10px sans-serif',
+    save() { stack.push(this.font); }, restore() { this.font = stack.pop(); },
+    measureText(value) { return { width: width(value, this.font) }; },
+    fillText(value, x, y) { labels.push({ value, x, y, width: width(value, this.font) }); },
+    fillRect(...rect) { rects.push(rect); } },
+  { get: (target, key) => key in target ? target[key] : noop });
+  const field = f.find('search-field'); field.draw(g, field.w, field.h, field);
+  return { label: labels.at(-1), caret: rects.find(rect => rect[2] === 2 && rect[3] === TEXT_MIN) };
+}
+
+for (const xr of [false, true]) for (const query of ['', 'Linkin Park', 'Linkin Park '.repeat(12)]) {
+  test(`${xr ? 'virtual keyboard' : 'webcam/native'} callback draft caret follows painted text and retains input through updates (${query.length} chars)`, t => {
+    const f = fixture({ xr }); t.after(() => f.cleanup());
+    f.press('search-field'); const session = f.sessions[0];
+    session.request.onChange(query);
+    const painted = paintedField(f);
+    assert.ok(painted.caret, 'focused field paints its caret');
+    assert.equal(painted.caret[0], painted.label.x + (query ? painted.label.width : 0) + 2,
+      'caret uses the displayed font and ellipsised text width, not the full draft or restored font');
+    assert.equal(painted.label.value.endsWith('…'), query.length > 32);
+    f.screen.update({ ...f.view, results: f.view.results.slice(0, 2) });
+    f.press('search-field');
+    assert.equal(f.sessions.length, 1, 'redraw/rebuild must not replace the active entry');
+    assert.equal(session.cleanups, 0, 'draft retains the same native focus or virtual keyboard session');
+    assert.deepEqual(paintedField(f), painted);
+    assert.deepEqual(f.calls, [], 'redraw must not submit or search');
+    session.request.onChange('Linkin Park!');
+    assert.equal(paintedField(f).label.value, 'Linkin Park!');
+    session.request.onSubmit('Linkin Park!');
+    assert.equal(session.cleanups, 1); assert.deepEqual(f.calls, [['search', 'Linkin Park!']]);
+    assert.equal(paintedField(f).caret, undefined, 'closed input has no caret');
+  });
+}
 
 test('cancel restores authoritative query and retires input once, including stale callbacks', t => {
   const f = fixture(); t.after(() => f.cleanup());

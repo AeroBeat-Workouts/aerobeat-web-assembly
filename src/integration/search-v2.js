@@ -98,8 +98,9 @@ export function renderSearchV2(kit,initial,actions) {
       plate('search-field',x,FIELD_Y,inner,TARGET_MIN,(g,W,H)=>{
         rr(g,1,1,W-2,H-2,16);g.fillStyle=palette.rowFill;g.fill();g.strokeStyle=focused?palette.highlight:palette.mutedText;g.lineWidth=2;g.stroke();
         glyph(g,'search',28,H/2,9,palette.mutedText);
-        text(g,draft?clipped(g,draft,W-76,TEXT_MIN):'Search BeatSaver',48,H/2+TEXT_MIN*.36,{size:TEXT_MIN,weight:draft?700:400,color:draft?palette.text:palette.mutedText,max:W-72});
-        if(focused){g.fillStyle=palette.highlight;g.fillRect(Math.min(W-24,50+g.measureText(draft).width),H/2-TEXT_MIN/2,2,TEXT_MIN);}
+        const width=text(g,draft?clipped(g,draft,W-76,TEXT_MIN):'Search BeatSaver',48,H/2+TEXT_MIN*.36,{size:TEXT_MIN,weight:draft?700:400,color:draft?palette.text:palette.mutedText,max:W-72});
+        // text() restores the canvas font; reuse its actual painted width.
+        if(focused){g.fillStyle=palette.highlight;g.fillRect(50+(draft?width:0),H/2-TEXT_MIN/2,2,TEXT_MIN);}
       },startInput,()=>({disabled:!actions.requestQuery||Boolean(view.loading)}));
       add(button(kit,'search-submit',x,FIELD_Y+PAIR,inner,TARGET_MIN,'Search',()=>request(actions.search,draft)),()=>({disabled:Boolean(view.loading)||focused}));
       // Informational text (no hit region) between Search and Order, then under Order.
