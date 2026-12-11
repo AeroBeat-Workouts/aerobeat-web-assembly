@@ -68,11 +68,11 @@ function host() {
   const auth = { athlete: null, completedRedirect: false, async signOut() { calls.push("sign-out"); auth.athlete = null; }, api: { async request() { throw new Error("unexpected account request"); } } };
   const vertical = { route: "setup", input: null, account: null, accountBusy: false, deletionAthleteId: null }, context = vm.createContext({ calibrationUi: ui, calibrationProfile: profile, game, auth, authReady: Promise.resolve(), vertical,
     document: canvas.document, sessionStorage, SIGN_IN_CALIBRATION_KEY: "aerobeat.calibration.explicit-sign-in.v1", ACCOUNT_DELETION_NOTICE_KEY: "aerobeat.account.deletion-notice.v1", calibrationMetrics, isBodyMetricsProfile, isXrBodyMetrics,
-    menu: { xr: { active: false }, app: {}, context: { camera: {} }, rig: {} }, state: { mode: "menu" }, starting: false,
+    menu: { xr: { active: false, enter: () => Promise.resolve(), async end() { calls.push('xr-end'); this.active = false; } }, app: { xr: { session: null } }, context: { camera: {} }, rig: {} }, state: { mode: "menu" }, starting: false,
     round5Host: { active: true, update() {} }, saveAccountJson: (data) => downloads.push(data),
     stopMenuCamera() {}, refreshRound5() {}, gameplayMode: () => "flow", applyAthlete() {},
     showRound5(route) { routes.push(route); vertical.route = route; }, say(text) { notices.push(text); }, message: (e) => e.message, Date, JSON, Error });
-  const names = ["nativeCalibrationIsCurrent", "hasSavedSetupCalibration", "clearSignInCalibrationDraft", "takeSignInCalibrationDraft", "stageSignInCalibrationDraft", "adoptSignInCalibrationDraft", "calibrationDisplayFrame", "onboardingView", "webcamView", "calibrationSource", "calibrationConfigurationKey", "beginCameraTracking", "continueCameraSetup", "beginCalibrationSetup", "persistCurrentBodyCalibration", "pollCalibrationSetup", "chooseCalibrationInput", "finishCalibrationSetup", "requestRecalibration", "cancelCalibrationSetup", "applyCalibrationAccount", "closeCalibrationForPlay", "dataAccountId", "updateAccountDataView", "downloadAccountData", "confirmAccountDeletion", "showAccountDeletionNotice", "deleteAccountData"];
+  const names = ["nativeCalibrationIsCurrent", "hasSavedSetupCalibration", "clearSignInCalibrationDraft", "takeSignInCalibrationDraft", "stageSignInCalibrationDraft", "adoptSignInCalibrationDraft", "calibrationDisplayFrame", "onboardingView", "webcamView", "calibrationSource", "calibrationConfigurationKey", "beginCameraTracking", "continueCameraSetup", "beginCalibrationSetup", "persistCurrentBodyCalibration", "pollCalibrationSetup", "chooseCalibrationInput", "enterCalibrationVr", "releaseCalibrationVrEntry", "finishCalibrationSetup", "requestRecalibration", "cancelCalibrationSetup", "applyCalibrationAccount", "closeCalibrationForPlay", "dataAccountId", "updateAccountDataView", "downloadAccountData", "confirmAccountDeletion", "showAccountDeletionNotice", "deleteAccountData"];
   vm.runInContext(names.map(hook).join("\n"), context);
   return { ui, profile, calls, routes, game, auth, vertical, transient, notices, downloads, canvas, run: (code) => vm.runInContext(code, context),
     mountResults() {
@@ -94,6 +94,39 @@ function host() {
     },
   };
 }
+test('preshell VR choice requests explicit native VR on the same gesture stack, then calibrates', async () => {
+  const h = host();
+  h.run('globalThis.entries = []; menu.xr.enter = mode => { entries.push(mode); return new Promise(resolve => { globalThis.finishEntry = () => { menu.xr.active = true; resolve(); }; }); }; chooseCalibrationInput("vr")');
+  assert.equal(h.run('entries.length'), 1, 'native entry is invoked before the input-choice callback returns');
+  assert.equal(h.run('entries[0]'), 'vr', 'normal setup never requests AR');
+  assert.equal(h.calls.some(call => call?.source === 'xr'), false, 'permission alone is not native calibration');
+  h.run('finishEntry()'); await flush();
+  assert.equal(h.calls.filter(call => call?.source === 'xr').length, 1);
+  assert.equal(h.ui.complete, false, 'actual tracking/measurement still required');
+});
+test('Back while native permission is pending prevents late calibration activation', async () => {
+  const h = host();
+  h.run('menu.xr.enter = () => new Promise(resolve => { globalThis.finishEntry = () => { menu.xr.active = true; resolve(); }; }); chooseCalibrationInput("vr")');
+  await h.run('cancelCalibrationSetup()'); h.run('finishEntry()'); await flush();
+  assert.equal(h.vertical.route, 'setup');
+  assert.equal(h.calls.filter(call => call === 'xr-end').length, 1, 'Back ends pending setup-owned native entry');
+  assert.equal(h.calls.some(call => call?.source === 'xr'), false);
+});
+test('Back ends setup-created XR but preserves a borrowed existing native session', async () => {
+  const h = host();
+  h.run('menu.xr.enter = async () => { menu.xr.active = true; menu.app.xr.session = {}; }; chooseCalibrationInput("vr")'); await flush();
+  await h.run('cancelCalibrationSetup()');
+  assert.equal(h.calls.filter(call => call === 'xr-end').length, 1);
+  const borrowed = host(); borrowed.run('menu.xr.active = true; menu.app.xr.session = {}; chooseCalibrationInput("vr")'); await flush();
+  await borrowed.run('cancelCalibrationSetup()');
+  assert.equal(borrowed.calls.includes('xr-end'), false, 'recalibration must not end a session setup did not start');
+});
+test('integration suppresses native game VR controls and never mounts the standalone menu button', () => {
+  const styles = [], root = { appendChild: style => styles.push(style) };
+  vm.runInNewContext(`${hook('hideGameControls')}; hideGameControls()`, { game: { shadowRoot: root }, document: { createElement: () => ({ dataset: {} }) } });
+  assert.match(styles[0].textContent, /\.vr-button\{display:none!important\}/);
+  assert.doesNotMatch(source, /mountVrButton\(m\)/);
+});
 test("actual input choice persists locally and requests genuine native setup before Home", async () => {
   const h = host(); h.run('chooseCalibrationInput("webcam")');
   assert.equal(h.profile.inputMode(), "webcam"); assert.equal(h.vertical.route, "setup-webcam");

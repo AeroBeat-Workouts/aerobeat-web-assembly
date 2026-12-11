@@ -23,7 +23,7 @@ import frutigerAqua from "@aerobeat/theme-frutiger-aqua";
 import frutigerAero from "@aerobeat/theme-frutiger-aero";
 import winterHolidays from "@aerobeat/theme-winter-holidays";
 import newYears from "@aerobeat/theme-new-years";
-import { createMenu, createThemeRegistry, createThemeSwitcher, mountVrButton } from "../menu/index.js";
+import { createMenu, createThemeRegistry, createThemeSwitcher } from "../menu/index.js";
 import { bindNativeWebcamWrists } from "../menu/native-webcam.js";
 import { createCameraMenuControls, CAMERA_MENU_CONTROLS_SETTING } from "./camera-menu-controls.js";
 import { createApiContent, fetchPremiumPlaylists, toMenuPlaylist } from "./api-content.js";
@@ -191,6 +191,7 @@ const calibrationUi = { complete: false, busy: false, recalibrating: false, erro
   accountId: null, accountBand: null, accountEligible: null, accountTask: null, explicitSignIn: false, savedCommit: null, native: null,
   requestKey: null, returning: false, framingOk: false, inGame: false, lastPoll: 0, redirectDraft: null,
   tracking: false, trackingPassed: false,
+  vrEntry: /** @type {{host: NonNullable<typeof menu>, pending: boolean, session: XRSession | null} | null} */ (null),
   continueIntent: /** @type {{ generation: number, calibrationId: string } | null} */ (null) };
 // Consume/remove the transient redirect draft immediately. Keep only this
 // page's in-memory candidate until the real callback and age gate resolve.
@@ -227,7 +228,7 @@ const switcher = createThemeSwitcher({
     menu = m;
     // Observe the real host playback, not a timer or a fabricated song duration.
     m.app.on("update", prepareNextSong);
-    mountVrButton(m);
+    // Shared calibration owns integration XR entry; standalone toolbar is not mounted.
     // Webcam pointers borrow the game's sole native CV in bindRound5; no standalone camera factory.
     mountPlaylistThemeToggle(m);
     mountDmca(m);
@@ -264,7 +265,7 @@ function hideGameControls() {
   const style = document.createElement("style");
   style.dataset.integration = "hide-game-controls";
   // Hosted flat play uses the menu canvas; keep only the game's HUD above that world.
-  style.textContent = ".menu-button,.backdrop,.drawer,aero-visual-test-transport,.debug-camera-controls,.status,.fps-counter{display:none!important}" +
+  style.textContent = ".menu-button,.backdrop,.drawer,aero-visual-test-transport,.debug-camera-controls,.status,.fps-counter,.vr-button{display:none!important}" +
     ":host([data-integration-hosted]){background:transparent!important}:host([data-integration-hosted]) .renderer,:host([data-integration-hosted]) .environment{display:none!important}";
   root.appendChild(style);
 }
@@ -925,7 +926,32 @@ function chooseCalibrationInput(input) {
   calibrationUi.complete = false; calibrationUi.error = ""; calibrationUi.native = null; calibrationUi.requestKey = null;
   stopMenuCamera();
   showRound5(input === "vr" ? "setup-vr" : "setup-webcam");
-  if (input === "webcam") beginCameraTracking();
+  if (input === "webcam") { void releaseCalibrationVrEntry().catch((error) => say(message(error))); beginCameraTracking(); }
+  else enterCalibrationVr(); // Native request stays on this trusted input-choice stack.
+}
+function enterCalibrationVr() {
+  if (calibrationUi.busy) return;
+  if (menu.xr.active) {
+    if (calibrationUi.complete) finishCalibrationSetup();
+    else if (calibrationUi.error || !calibrationUi.requestKey) void beginCalibrationSetup();
+    return;
+  }
+  const owner = calibrationUi.generation, host = menu;
+  const entry = calibrationUi.vrEntry?.host === host && calibrationUi.vrEntry.pending
+    ? calibrationUi.vrEntry : { host, pending: true, session: null };
+  calibrationUi.vrEntry = entry;
+  void host.xr.enter("vr").then(() => {
+    entry.pending = false; entry.session = host.app.xr.session;
+    if (owner === calibrationUi.generation && vertical.route === "setup-vr") return beginCalibrationSetup();
+  }).catch((error) => {
+    if (calibrationUi.vrEntry === entry) calibrationUi.vrEntry = null;
+    if (owner === calibrationUi.generation && vertical.route === "setup-vr") say(message(error));
+  });
+}
+function releaseCalibrationVrEntry() {
+  const entry = calibrationUi.vrEntry; calibrationUi.vrEntry = null;
+  // End only the entry/session this setup created, never a borrowed existing XR session.
+  return entry && (entry.pending || entry.host.app.xr.session === entry.session) ? entry.host.xr.end() : Promise.resolve();
 }
 function finishCalibrationSetup() {
   if (!calibrationUi.complete || calibrationUi.busy) return;
@@ -940,6 +966,7 @@ function finishCalibrationSetup() {
   }
   calibrationUi.continueIntent = null;
   calibrationUi.recalibrating = false;
+  calibrationUi.vrEntry = null; // Successful setup transfers the live session to the normal menu.
   showRound5("home");
   if (auth.athlete) void applyAthlete();
 }
@@ -958,6 +985,7 @@ async function cancelCalibrationSetup() {
   ++calibrationUi.generation;
   calibrationUi.tracking = false; calibrationUi.trackingPassed = false;
   calibrationUi.busy = true;
+  await releaseCalibrationVrEntry().catch((error) => say(message(error)));
   await game.cancelBodyTracking().catch((error) => say(message(error)));
   await game.cancelBodyCalibration().catch((error) => say(message(error)));
   calibrationUi.busy = false; calibrationUi.error = ""; calibrationUi.native = null;
@@ -1398,14 +1426,7 @@ function showRound5(route, supplied = null, actions = null) {
       continue: continueCameraSetup,
     });
     else if (route === "setup-vr") return renderOnboardingV2(kit, route, vrSetupView(), {
-      enterVr: () => {
-        if (calibrationUi.busy) return;
-        if (menu.xr.active) {
-          if (calibrationUi.complete) finishCalibrationSetup();
-          else if (calibrationUi.error || !calibrationUi.requestKey) void beginCalibrationSetup();
-        }
-        else void menu.xr.enter().then(() => beginCalibrationSetup()).catch((e) => say(message(e)));
-      }, back: () => { void cancelCalibrationSetup(); },
+      enterVr: enterCalibrationVr, back: () => { void cancelCalibrationSetup(); },
     });
     else screen = basicScreen(kit, [round5Heading(kit, "Search", "Coming later: find any song or playlist.", 300), round5Back()]);
     if (route === "preview") {

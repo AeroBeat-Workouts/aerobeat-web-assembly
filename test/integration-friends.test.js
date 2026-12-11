@@ -480,9 +480,11 @@ test("actual integration menu start retires overlays and rebinds host before new
   const context = {
     pc: {}, content: {}, onPlay() {}, onItem() {}, prepareNextSong() {}, menu: menuFixture(), camera: null,
     overlays: { destroy() { calls.push("retire"); } }, kitHost: { setMenu(m) { assert.equal(m, next); calls.push("rebind"); } },
-    createMenu: async () => next,
-    mountVrButton() { assert.equal(context.overlays, null); assert.equal(context.menu, next); calls.push("mount"); },
-    mountCameraButton() {}, mediapipeAssets() {}, mountPlaylistThemeToggle() {}, mountDmca() {}, installPlaces: async () => {},
+    createMenu: async () => next, game: { setThemeKit() {} }, themeKits: {},
+    mountVrButton() { assert.fail('integration must not mount a standalone VR entry button'); },
+    mountCameraButton() {}, mediapipeAssets() {},
+    mountPlaylistThemeToggle() { assert.equal(context.overlays, null); assert.equal(context.menu, next); calls.push("mount"); },
+    mountDmca() {}, installPlaces: async () => {},
     URLSearchParams, location: { search: "" },
   };
   next.app.on = (event, handler) => { assert.equal(event, "update"); assert.equal(handler, context.prepareNextSong); };
