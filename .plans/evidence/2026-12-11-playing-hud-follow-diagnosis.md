@@ -2,7 +2,7 @@
 
 ## Current scope and correction
 
-Parent confirmed12:43 that intentional world-anchored `hud-feedback` MUST remain excluded. C19 owns its policy/J2. My0fe5bb2e expansion to include it was wrong and is being restored to the original exclusion. The current active plan line34 is correct; my previous request to alter it is withdrawn. Preserve native calibration, app/index, renderer, hands and Audio.
+Parent confirmed12:43 that intentional world-anchored `hud-feedback` MUST remain excluded. C19 owns its policy/J2. My0fe5bb2e expansion was wrong; pushed `287f4a66` restores the original exclusion. The current active plan line34 is correct; my previous request to alter it is withdrawn. Native calibration, app/index, renderer, hands and Audio are unchanged. Corrected source passes128/128 with zero skips, three validators and the correct integration compile1565modules/2.42s (`.tmp/dist-playing-hud-world-preserved`, entry `integration-CyPkk6hV.js`). Fresh read-only reviewer `616ca790-0b90-4594-81dc-1081b8487814`, verified running then completed, found no actionable product/test defect or avoidable complexity. Actual movement/runtime/video remains unverified.
 
 The missing-`hudPlate` hypothesis is withdrawn. The actual Root adapter already selected every left Playing part regardless of that flag. A green Node fixture does not disprove C4's real RC2 movement finding.
 
@@ -33,13 +33,13 @@ Compare quiet frames against genuine x/y nose movement without scrolling, then a
 
 ## Checks and previous approaches
 
-Historical source product0fe5bb2e passed128/128 checks, three validators and correct `vite.integration.config.js` compile1565modules/2.09s. Fresh acc19c65 found no code defect against the then-misread whole-set requirement, but that review does NOT approve changing world-feedback policy or establish actual pixels. Correct feedback exclusion now needs focused revalidation.
+Historical source product0fe5bb2e passed128/128 checks, three validators and correct `vite.integration.config.js` compile1565modules/2.09s. Fresh acc19c65 found no code defect against the then-misread whole-set requirement, but that review did NOT approve changing world-feedback policy or establish actual pixels. Corrected feedback exclusion was revalidated128/128 and compile2.42s, with fresh source review616ca790 as recorded above. These results do not establish real movement acceptance.
 
 The earlier plain build used wrong friend-release `vite.config.js`; its BeatSaver provenance error was not an integration staging blocker. Parent's normal eec3d50b integration build already included85a075fa/Audio07/A3 and passed. No unrelated pins or bypass.
 
 ## Recommended correction and status
 
-Restore world-feedback exclusion and assert it remains untouched under translation and actual public body replacement. Retain the separately demonstrated live-layout-base preservation. Make NO projection/rotation/order fix without a concrete counterexample from the current actual code/runtime. Root0ruxr.11 stays open for the real unresolved webcam movement finding; Parent coordinates real candidate/video capture.
+World-feedback exclusion is restored and asserted untouched under translation and actual public body replacement. The separately demonstrated live-layout-base preservation remains. Make NO projection/rotation/order fix without a concrete counterexample from the current actual code/runtime. Root0ruxr.11 stays open for the real unresolved webcam movement finding; Parent coordinates real candidate/video capture.
 
 Problem: Real left HUD moves with nose.
 Observed symptom: C4 actual RC2 report; not disproved or reproduced by local source checks.
