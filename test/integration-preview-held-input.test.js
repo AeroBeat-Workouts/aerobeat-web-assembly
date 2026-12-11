@@ -94,8 +94,8 @@ function fixture(t, { loading = false, tier = 'admin', guest = false, mode = 'bo
   const clockStart = runtimeSource.indexOf('    const now = performance.now() / 1000;', runtimeSource.indexOf('  app.on("update", () =>'));
   const clock = runtimeSource.slice(clockStart, runtimeSource.indexOf('    ctx.headPosition.copy', clockStart));
   const updateStart = runtimeSource.indexOf('    for (const x of extras)');
-  const update = runtimeSource.slice(updateStart, runtimeSource.indexOf('    theme.update(ctx, dt, true);', updateStart));
-  const rc = vm.createContext({ app, ctx, hands, objs: [], destroyed: false, lastClick: -1e9, performance });
+  const update = runtimeSource.slice(updateStart, runtimeSource.indexOf('    theme.update(world.context, dt, true);', updateStart));
+  const rc = vm.createContext({ app, ctx, hands, objs: [], destroyed: false, changingTheme: false, lastClick: -1e9, performance });
   // Evaluate the unmodified public target methods and extra-target update lifecycle.
   const addStart = runtimeSource.indexOf('    addTarget(name, entity,');
   const removeStart = runtimeSource.indexOf('    removeTarget(name)', addStart);

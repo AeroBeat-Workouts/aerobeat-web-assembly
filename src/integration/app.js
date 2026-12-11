@@ -198,6 +198,15 @@ const flatUi = { phase: null, run: null, map: null, session: null, view: null, b
 let starting = false;
 const switcher = createThemeSwitcher({
   registry, container: layer,
+  retheme: async (m, theme) => {
+    if (!m.xr?.active) return false;
+    await m.switchTheme(theme, () => {
+      game.setThemeKit(themeKits[theme.id]);
+      syncKitTheme();
+      showRound5(vertical.route);
+    });
+    return true;
+  },
   start: async (theme, canvas) => {
     // Apply before hosting the world: Aqua's sea hides a track joined to the default floor.
     game.setThemeKit(themeKits[theme.id]);
@@ -1391,6 +1400,8 @@ function themesView() {
   const picker = isThemePickerTier(state.athleteTier), admin = state.athleteTier === "admin";
   const metadata = themeCatalog.themes.map((t) => ({ id: t.id, previewImage: t.previewUrl }));
   const rows = themeList(metadata).filter((row) => (!row.adminOnly || admin) && themeCatalog.themes.some((t) => t.id === row.baseId) && registry.get(row.baseId))
+    // Public worlds first, in catalog order: Aero must not sit below all admin style variants.
+    .sort((a, b) => Number(a.adminOnly) - Number(b.adminOnly) || themeCatalog.themes.findIndex((t) => t.id === a.baseId) - themeCatalog.themes.findIndex((t) => t.id === b.baseId))
     .map((row) => ({ ...row, locked: false, sub: row.adminOnly ? "Admin style" : "" }));
   return menuIdentityView({ rows, switchLocked: !picker, currentId: vertical.kitThemeId ?? registry.current().id,
     me: state.athleteTier === null ? null : { tier: state.athleteTier },
@@ -1407,7 +1418,6 @@ async function selectThemeRow(id) {
     if (setTheme(row.id)) vertical.kitThemeId = row.id;
     refreshRound5(); return;
   }
-  if (menu?.xr?.active) { vertical.themeError = "Leave VR to switch the theme."; refreshRound5(); return; }
   if (!saveAthleteThemeId(pickerStorage(), { tier: state.athleteTier, themeId: row.baseId, catalog: themeCatalog })) {
     vertical.themeError = "Switching themes is a Premium feature."; refreshRound5(); return;
   }
@@ -1870,9 +1880,9 @@ function refreshLibraryPlace() {
 
 /**
  * Playlist start: every tier uses the defined playlist theme automatically. Only paid/admin
- * may override it; guests/free without a defined theme keep the current world. In the flat menu
- * a different theme switches before the song; in VR the run keeps the running theme (the
- * fade-to-black theme swap in VR comes later). A paid athlete's "Play in this playlist's theme"
+ * may override it; guests/free without a defined theme keep the current world. A different
+ * theme switches before the song, fading through black in the same native VR session.
+ * A paid athlete's "Play in this playlist's theme"
  * toggle (the pill on the preview, remembered per playlist) turns the playlist's theme off.
  * @param {CatalogPlaylist & {themeId?: string | null}} playlist @param {boolean} xr @param {boolean} [useTheme]
  */
@@ -1884,15 +1894,14 @@ async function applyPlaylistTheme(playlist, xr, useTheme) {
     catalog: themeCatalog, defaultThemeId: picker ? DEFAULT_THEME_ID : registry.current().id });
   state.theme = resolved;
   if (resolved.themeId === registry.current().id || !registry.get(resolved.themeId)) return;
-  if (xr || menu?.xr?.active) return;   // VR: no switch until the fade-to-black swap exists
   await switcher.show(resolved.themeId);
 }
 
-/** Home and menus: a paid athlete's personal theme, else the default (flat menu only, not in VR or a run). */
+/** Home and menus: a paid athlete's personal theme, else the default; never replace an active run. */
 async function applyHomeTheme() {
   const resolved = resolveTheme({ context: "home", athleteTier: state.athleteTier, athleteThemeId: readAthleteThemeId(pickerStorage()), catalog: themeCatalog, defaultThemeId: DEFAULT_THEME_ID });
   state.homeTheme = resolved;
-  if (state.mode !== "menu" || menu?.xr?.active || resolved.themeId === registry.current().id || !registry.get(resolved.themeId)) return;
+  if (state.mode !== "menu" || starting || resolved.themeId === registry.current().id || !registry.get(resolved.themeId)) return;
   await switcher.show(resolved.themeId);
 }
 

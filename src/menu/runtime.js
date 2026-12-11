@@ -19,6 +19,7 @@ import { createHands, WRIST_DIAMETER } from "./hands.js";
 import { createXr } from "./xr.js";
 import { prewarmMenuXrParticipants } from "./xr-prewarm.js";
 import { createVerbs } from "./verbs.js";
+import { createThemeWorld, fadeTheme } from "./theme-world.js";
 import { prepareMenuContent, normalizeMenuPlace } from "./content.js";
 
 /** @typedef {import("@aerobeat/web-contracts/menu-theme-contracts").MenuTheme} MenuTheme */
@@ -121,8 +122,8 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
   const DEG = Math.PI / 180;
   const DW = menuDesignFrame.width, DH = menuDesignFrame.height, FOV = menuDesignFrame.fovDegrees;
   const TAN = Math.tan(FOV / 2 * DEG), FOCAL = DH / 2 / TAN;
-  const { eyeHeight, horizonY, clearColor, farClip } = theme.view;
-  const PITCH = -Math.atan((DH / 2 - horizonY) / FOCAL) / DEG;
+  let { eyeHeight, horizonY, clearColor, farClip } = theme.view;
+  let PITCH = -Math.atan((DH / 2 - horizonY) / FOCAL) / DEG;
   const CAM_POS = new pc.Vec3(0, eyeHeight, 0);
 
   // The rig is the athlete: fixed at the design eye. The camera is its child: pitched to the design
@@ -275,7 +276,7 @@ void main(){ vec4 w = matrix_model * vec4(aPosition, 1.0); vWorld = w.xyz; gl_Po
     /** @type {import("playcanvas").Material} */
     let m;
     if (spec.kind === "shader") {
-      m = /** @type {import("playcanvas").Material} */ (spec.material(ctx));
+      m = /** @type {import("playcanvas").Material} */ (spec.material(world.context));
     } else if (spec.kind === "equirect") {
       const img = await loadImage(spec.url);
       m = new pc.ShaderMaterial({ uniqueName: "menu-sky-equirect", vertexGLSL: SKY_VS, attributes: { aPosition: pc.SEMANTIC_POSITION }, fragmentGLSL: `
@@ -285,14 +286,14 @@ void main(){
   vec2 uv = vec2(atan(d.x, -d.z) / 6.2831853 + 0.5, acos(clamp(d.y, -1.0, 1.0)) / 3.14159265);
   gl_FragColor = vec4(texture2D(uSky, uv).rgb, 1.0);
 }` });
-      if (img) { const t = texture(img, { repeat: true, mips: false }); m.setParameter("uSky", t); }
+      if (img) { const t = world.own(texture(img, { repeat: true, mips: false })); m.setParameter("uSky", t); }
     } else {
       const imgs = await Promise.all(spec.urls.map(loadImage));
       m = new pc.ShaderMaterial({ uniqueName: "menu-sky-cubemap", vertexGLSL: SKY_VS, attributes: { aPosition: pc.SEMANTIC_POSITION }, fragmentGLSL: `
 uniform samplerCube uSky; uniform vec3 view_position; varying vec3 vWorld;
 void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(textureCube(uSky, vec3(-d.x, d.y, d.z)).rgb, 1.0); }` });
       if (imgs.every(Boolean)) {
-        const t = new pc.Texture(device, { cubemap: true, format: pc.PIXELFORMAT_RGBA8, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR });
+        const t = world.own(new pc.Texture(device, { cubemap: true, format: pc.PIXELFORMAT_RGBA8, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR }));
         t.setSource(/** @type {HTMLImageElement[]} */ (imgs));
         m.setParameter("uSky", t);
       }
@@ -303,10 +304,10 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   }
 
   // Interactable verbs (verbs.js): off while the menu is hidden (gameplay plays in the same scene then).
-  let destroyed = false;
+  let destroyed = false, changingTheme = false, loadingTheme = false;
   /** @type {MenuScreen} */
   let screen = { id: "boot" };
-  const verbs = createVerbs({ pc, paused: () => destroyed || screen.id === "hidden" });
+  const verbs = createVerbs({ pc, paused: () => destroyed || changingTheme || screen.id === "hidden" });
   /**
    * @type {MenuThemeContext & {time: number, readyAt: number, verbs: {
    *   supported: typeof verbs.supported, pop: typeof verbs.addPoppable,
@@ -625,6 +626,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   // -------------------------------------------------------------------------
   // Frame loop
   // -------------------------------------------------------------------------
+  let world = createThemeWorld(pc, ctx);
   let last = performance.now() / 1000;
   /** @type {import("playcanvas").Entity | null} */
   let sky = null;
@@ -640,8 +642,10 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     const time = ctx.time;
     ctx.headPosition.copy(cam.getPosition());
     sky?.setPosition(ctx.headPosition);
-    if (sky) theme.environment.update?.(ctx, dt);     // after environment.build
-    if (ctx.readyAt < 0) { theme.update(ctx, dt, false); return; }
+    if (loadingTheme) return;
+    if (changingTheme) { xr?.update(); return; }
+    if (sky) theme.environment.update?.(world.context, dt);     // after environment.build
+    if (ctx.readyAt < 0) { theme.update(world.context, dt, false); return; }
     if (screen.id === "hidden") hands.setRay(null); else xr?.update();
 
     for (let i = calls.length - 1; i >= 0; i--) if (time >= calls[i].t) { calls[i].fn(); calls.splice(i, 1); }
@@ -733,7 +737,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       if (!x.live) x.arm = 0;
     }
 
-    theme.update(ctx, dt, true);
+    theme.update(world.context, dt, true);
     if (settleWaiters.length && settled()) { const w = settleWaiters; settleWaiters = []; for (const ok of w) ok(); }
     placeWrists(dt);
     // webcam wrists pop bubbles they pass over (the mouse pops with a click instead), and draw and launch
@@ -772,7 +776,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       mk.entity.setPosition(CAM_POS.x + dir.x * dist, CAM_POS.y + dir.y * dist, CAM_POS.z + dir.z * dist);
       mk.entity.setRotation(CAM_ROT);
       mk.entity.setLocalScale(size, size, 1);
-      theme.wrist.update(ctx, mk, { active: Boolean(armingName), x: w.x, y: w.y, dir, forward: fwd, dt, xr: false });
+      theme.wrist.update(world.context, mk, { active: Boolean(armingName), x: w.x, y: w.y, dir, forward: fwd, dt, xr: false });
     });
   }
 
@@ -792,7 +796,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     mk.entity.setRotation(CAM_ROT);
     mk.entity.setLocalScale(size, size, 1);
     const dir = new pc.Vec3().sub2(hit.point, CAM_POS).normalize();
-    theme.wrist.update(ctx, mk, { active: Boolean(armingName), x: hit.x, y: hit.y, dir, forward: FWD, dt, xr: true });
+    theme.wrist.update(world.context, mk, { active: Boolean(armingName), x: hit.x, y: hit.y, dir, forward: FWD, dt, xr: true });
   }
 
   // -------------------------------------------------------------------------
@@ -972,14 +976,86 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     Promise.all(ls.map((p) => Promise.all(p.artUrls.map(loadImage)))),
     Promise.all(ls.map((p) => Promise.all(p.songs.map((s) => loadImage(s.coverUrl)))))
   ]);
-  const [, [artImgs, songImgs]] = await Promise.all([theme.load(ctx), loadCovers(lists)]);
-  marks = [0, 1].map((i) => /** @type {{entity: import("playcanvas").Entity, rim: number}} */ (theme.wrist.build(ctx, i)));
-  for (const mk of marks) mk.entity.enabled = false;
-  sky = entity("sky");
-  sky.setLocalScale(SKY_RADIUS, SKY_RADIUS, SKY_RADIUS);
-  const skyMi = addRender(sky, sphereMesh(), await skyMaterial(), 0, skyLayer);
-  skyMi.cull = false;
-  theme.environment.build?.(ctx);
+  async function loadWorld() {
+    ({ eyeHeight, horizonY, clearColor, farClip } = theme.view);
+    PITCH = -Math.atan((DH / 2 - horizonY) / FOCAL) / DEG;
+    CAM_POS.y = eyeHeight;
+    CAM_ROT.setFromEulerAngles(PITCH, 0, 0);
+    CAM_ROT_INV.copy(CAM_ROT).invert();
+    CAM_ROT.transformVector(new pc.Vec3(0, 0, -1), FWD);
+    camera.farClip = farClip;
+    const [r, g, b] = hex(clearColor); camera.clearColor.set(r, g, b, 1);
+    if (!xr?.active) { rig.setPosition(CAM_POS); cam.setLocalEulerAngles(PITCH, 0, 0); }
+    await theme.load(world.context);
+    if (destroyed) { world.dispose(); return; }
+    marks = [0, 1].map((i) => /** @type {{entity: import("playcanvas").Entity, rim: number}} */ (theme.wrist.build(world.context, i)));
+    for (const mk of marks) mk.entity.enabled = false;
+    sky = world.context.entity("sky");
+    sky.setLocalScale(SKY_RADIUS, SKY_RADIUS, SKY_RADIUS);
+    const material = await skyMaterial();
+    if (destroyed) { material.destroy(); world.dispose(); return; }
+    const skyMi = addRender(sky, world.own(sphereMesh()), world.own(material), 0, skyLayer);
+    skyMi.cull = false;
+    theme.environment.build?.(world.context);
+    theme.environment.update?.(world.context, 0);
+    theme.update(world.context, 0, false);
+  }
+  const [, [artImgs, songImgs]] = await Promise.all([loadWorld(), loadCovers(lists)]);
+
+  // Clip-space black is drawn last for each eye, independent of head pose/FOV.
+  // This belongs to the app, not either disposable theme world.
+  let fade = null;
+  function themeFade() {
+    if (fade) return fade;
+    const layer = new pc.Layer({ name: "Theme fade" });
+    app.scene.layers.push(layer); camera.layers = [...camera.layers, layer.id];
+    const material = new pc.ShaderMaterial({ uniqueName: "menu-theme-fade",
+      attributes: { aPosition: pc.SEMANTIC_POSITION },
+      vertexGLSL: 'attribute vec3 aPosition; void main(){ gl_Position = vec4(aPosition.xy * 2.0, 0.0, 1.0); }',
+      fragmentGLSL: 'uniform float uOpacity; void main(){ gl_FragColor = vec4(0.0, 0.0, 0.0, uOpacity); }' });
+    material.blendType = pc.BLEND_NORMAL; material.depthTest = false; material.depthWrite = false;
+    material.cull = pc.CULLFACE_NONE; material.setParameter('uOpacity', 0); material.update();
+    const root = entity('theme-fade');
+    const mi = addRender(root, QUAD, material, 0, layer); mi.cull = false;
+    fade = { root, material };
+    root.enabled = false;
+    return fade;
+  }
+  /** Production kit only: preserve app, camera, rig and native XR session. */
+  async function switchTheme(next, apply) {
+    assertMenuTheme(next);
+    if (stockUi) throw new Error('In-place theme switching requires the shared menu kit');
+    if (destroyed || changingTheme) throw new Error('Theme switch already running or menu destroyed');
+    if (next.id === theme.id) return;
+    const session = app.xr.session, previous = theme;
+    const valid = () => !destroyed && xr.active && app.xr.session === session;
+    const cover = themeFade(); changingTheme = true; cover.root.enabled = true;
+    try {
+      await fadeTheme(app, cover.material, 0, 1, valid);
+      if (!valid()) throw Object.assign(new Error('Theme switch cancelled'), { name: 'AbortError' });
+      loadingTheme = true;
+      verbs.destroy(); world.dispose(); marks = []; sky = null;
+      theme = next; world = createThemeWorld(pc, ctx);
+      try { await loadWorld(); }
+      catch (error) {
+        world.dispose(); verbs.destroy();
+        if (!destroyed) { theme = previous; world = createThemeWorld(pc, ctx); await loadWorld(); }
+        throw error;
+      }
+      if (destroyed) return;
+      apply();
+      loadingTheme = false;
+      // Exit during loading commits the completed world to the normal desktop view.
+      // Never roll the registry back after a world has already been installed.
+      if (valid()) {
+        await fadeTheme(app, cover.material, 1, 1, () => !destroyed, 0);
+        await fadeTheme(app, cover.material, 1, 0, () => !destroyed);
+      }
+    } finally {
+      loadingTheme = false; changingTheme = false;
+      cover.material.setParameter('uOpacity', 0); cover.root.enabled = false;
+    }
+  }
 
   // content textures, drawn by the theme
   const { art } = theme;
@@ -1147,7 +1223,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   await frames(2);
 
   return {
-    app, hands, theme, targets: objs,
+    app, hands, get theme() { return theme; }, targets: objs, switchTheme,
     /** Changes screen: `{ id: "home" }`, `{ id: "preview", index }`, `{ id: "library" | "more" | <setPlace id> }`. Unknown ids are ignored (returns false). */
     goTo: goToScreen,
     /**
@@ -1211,7 +1287,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
         onHover: (/** @type {boolean} */ on) => { x.hover = on; if (!on) x.blocked = false; },
         onArm: (/** @type {number} */ p) => { x.arm = x.live && !x.blocked ? p : 0; },
         onSelect: (input) => {
-          if (destroyed || !x.live || (x.blocked && performance.now() - lastClick > 80)) return;
+          if (destroyed || changingTheme || !x.live || (x.blocked && performance.now() - lastClick > 80)) return;
           onSelect?.(input);
         }
       });
@@ -1256,6 +1332,8 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       window.removeEventListener("pointerup", onVerbUp);
       window.removeEventListener("pointercancel", onVerbUp);
       verbs.destroy();
+      world.dispose();
+      fade?.material.destroy();
       clearTimeout(orientTimer);
       hands.destroy();
       calls.length = 0;

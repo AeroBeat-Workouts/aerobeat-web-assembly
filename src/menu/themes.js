@@ -121,9 +121,10 @@ export function createThemeRegistry({ defaultId, storage = browserStorage(), sto
  * @param {ThemeRegistry} options.registry
  * @param {{appendChild(node: HTMLCanvasElement): unknown}} options.container Element the canvas goes into.
  * @param {(theme: MenuTheme, canvas: HTMLCanvasElement) => Promise<M>} options.start Creates the menu (usually `createMenu`).
+ * @param {(menu: M, theme: MenuTheme) => Promise<boolean>} [options.retheme] In-place native XR swap; false retains desktop replacement.
  * @param {() => HTMLCanvasElement} [options.makeCanvas]
  */
-export function createThemeSwitcher({ registry, container, start, makeCanvas = () => document.createElement("canvas") }) {
+export function createThemeSwitcher({ registry, container, start, retheme, makeCanvas = () => document.createElement("canvas") }) {
   /** @type {M | null} */
   let menu = null;
   /** @type {HTMLCanvasElement | null} */
@@ -135,6 +136,18 @@ export function createThemeSwitcher({ registry, container, start, makeCanvas = (
 
   /** @param {MenuTheme} next */
   async function run(next) {
+    const previous = theme;
+    registry.choose(next.id);
+    if (menu && retheme) {
+      try {
+        if (await retheme(menu, next)) { theme = next; return menu; }
+      } catch (error) {
+        // A host callback may fail after the new world is installed. Keep identity truthful.
+        const installed = /** @type {{theme?: MenuTheme}} */ (menu).theme ?? previous;
+        if (installed) registry.choose(installed.id);
+        throw error;
+      }
+    }
     menu?.destroy();
     canvas?.remove();
     menu = null;
@@ -157,7 +170,8 @@ export function createThemeSwitcher({ registry, container, start, makeCanvas = (
      * @returns {Promise<M>}
      */
     show(id) {
-      const next = id === undefined ? registry.current() : registry.choose(id);
+      const next = id === undefined ? registry.current() : registry.get(id);
+      if (!next || menuThemeProblems(next).length) throw new TypeError(`menu theme ${id} is not registered or is invalid`);
       const job = queue.then(() => run(next));
       queue = job.catch(() => {});
       return job;

@@ -2,6 +2,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createThemeRegistry, createThemeSwitcher, THEME_STORAGE_KEY } from "../src/menu/themes.js";
+import { createThemeWorld, fadeTheme } from '../src/menu/theme-world.js';
+import { EventHandler } from 'playcanvas';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 
 /** @typedef {import("@aerobeat/web-contracts/menu-theme-contracts").MenuTheme} MenuTheme */
 
@@ -111,6 +115,115 @@ test("the switcher destroys the old menu and its canvas before starting the next
   ]);
   assert.ok(canvases.every((c) => c.removed));
   assert.equal(switcher.menu, null);
+});
+
+test('native in-place swaps serialize rapidly requested worlds and preserve the menu/canvas', async () => {
+  const r = registry(), events = [];
+  const native = { destroy() { events.push('destroy'); }, xr: { active: true } };
+  const switcher = createThemeSwitcher({ registry: r, container: { appendChild() {} },
+    makeCanvas: () => ({ remove() { events.push('remove'); } }), start: async () => native,
+    retheme: async (menu, theme) => { assert.equal(menu, native); events.push(theme.id); await Promise.resolve(); return true; } });
+  await switcher.show();
+  await Promise.all([switcher.show('aero'), switcher.show('aqua')]);
+  assert.deepEqual(events, ['aero', 'aqua']);
+  assert.equal(switcher.menu, native); assert.equal(r.current().id, 'aqua');
+  await switcher.destroy(); assert.deepEqual(events, ['aero', 'aqua', 'destroy', 'remove']);
+});
+
+test('failed native fade leaves the previous choice and queue usable', async () => {
+  const r = registry(); let fail = true;
+  const switcher = createThemeSwitcher({ registry: r, container: { appendChild() {} }, makeCanvas: () => ({ remove() {} }),
+    start: async () => ({ destroy() {} }), retheme: async () => { if (fail) throw new Error('cancelled'); return true; } });
+  await switcher.show(); await assert.rejects(switcher.show('aero'), /cancelled/);
+  assert.equal(r.current().id, 'aqua'); fail = false;
+  await switcher.show('aero'); assert.equal(r.current().id, 'aero'); await switcher.destroy();
+});
+
+test('fade uses rendered app frames, reaches black before resolving, and detaches listeners', async () => {
+  const app = new EventHandler(), values = [], material = { setParameter(_key, value) { values.push(value); } };
+  let done = false;
+  const task = fadeTheme(app, material, 0, 1, () => true).then(() => { done = true; });
+  app.fire('update', .125); app.fire('postrender'); await Promise.resolve();
+  assert.equal(done, false); assert.equal(values.at(-1), .5);
+  app.fire('update', .125); await Promise.resolve(); assert.equal(done, false);
+  app.fire('postrender'); await task; assert.equal(values.at(-1), 1);
+  for (const event of ['update', 'postrender', 'destroy']) assert.equal(app.hasEvent(event), false);
+  const back = fadeTheme(app, material, 1, 0, () => true); app.fire('update', .25); app.fire('postrender'); await back;
+  assert.equal(values.at(-1), 0);
+});
+
+for (const reason of ['exit', 'destroy']) test(`fade cancels on ${reason} without retaining frame listeners`, async () => {
+  const app = new EventHandler(); let active = true;
+  const task = fadeTheme(app, { setParameter() {} }, 0, 1, () => active);
+  if (reason === 'exit') { active = false; app.fire('update', .1); } else app.fire('destroy');
+  await assert.rejects(task, { name: 'AbortError' });
+  for (const event of ['update', 'postrender', 'destroy']) assert.equal(app.hasEvent(event), false);
+});
+
+test('world disposal retires supplier entities and GPU allocations, not the shared app or quad', () => {
+  const created = [];
+  class Resource { constructor() { this.releases = 0; created.push(this); } destroy() { this.releases++; } }
+  const shared = { quad: new Resource(), time: 7, entity: () => new Resource(), mesh: () => new Resource(), texture: () => new Resource() };
+  const world = createThemeWorld(Object.fromEntries(['Mesh', 'Texture', 'StandardMaterial', 'ShaderMaterial'].map(name => [name, Resource])), shared);
+  const ctx = world.context;
+  ctx.entity('world'); ctx.mesh(); ctx.texture(); new ctx.pc.Mesh(); new ctx.pc.Texture(); new ctx.pc.ShaderMaterial();
+  assert.equal(ctx.quad, shared.quad); shared.time = 8; assert.equal(ctx.time, 8);
+  world.dispose(); world.dispose();
+  assert.equal(shared.quad.releases, 0);
+  for (const resource of created.slice(1)) assert.equal(resource.releases, 1);
+  assert.equal(new ctx.pc.Texture().releases, 1, 'late asynchronous allocations are immediately released');
+});
+
+function nativeWorldSwitch(overrides = {}) {
+  const source = readFileSync(new URL('../src/menu/runtime.js', import.meta.url), 'utf8');
+  const begin = source.indexOf('  async function switchTheme(next, apply) {');
+  const end = source.indexOf('\n  // content textures', begin);
+  const events = [], session = {}, cover = { root: { enabled: false }, material: { setParameter() {} } };
+  const f = { assertMenuTheme() {}, stockUi: false, destroyed: false, changingTheme: false, loadingTheme: false,
+    theme: { id: 'aqua' }, app: { xr: { session } }, xr: { active: true }, marks: [], sky: {},
+    themeFade: () => cover, fadeTheme: async (_app, _material, from, to, valid) => { assert.equal(valid(), true); events.push(`fade:${from}-${to}`); },
+    verbs: { destroy() { events.push('verbs'); } }, world: { dispose() { events.push('dispose'); } }, pc: {}, ctx: {},
+    createThemeWorld: () => ({ dispose() { events.push('dispose-new'); } }), loadWorld: async () => { events.push('load'); }, ...overrides };
+  const context = vm.createContext(f);
+  const swap = vm.runInContext(`${source.slice(begin, end)}\nswitchTheme`, context);
+  return { swap, f, events, cover, session };
+}
+
+test('real runtime swap fades black before retiring world, installs before fade-in, and preserves native session', async () => {
+  const { swap, f, events, cover, session } = nativeWorldSwitch();
+  await swap({ id: 'aero' }, () => events.push('apply'));
+  assert.deepEqual(events, ['fade:0-1', 'verbs', 'dispose', 'load', 'apply', 'fade:1-1', 'fade:1-0']);
+  assert.equal(f.app.xr.session, session); assert.equal(f.theme.id, 'aero');
+  assert.equal(f.changingTheme, false); assert.equal(cover.root.enabled, false);
+});
+
+test('real runtime cancellation before black does not dispose the running world', async () => {
+  const error = Object.assign(new Error('exit'), { name: 'AbortError' });
+  const { swap, events, f, cover } = nativeWorldSwitch({ fadeTheme: async () => { throw error; } });
+  await assert.rejects(swap({ id: 'aero' }, () => {}), { name: 'AbortError' });
+  assert.deepEqual(events, []); assert.equal(f.theme.id, 'aqua'); assert.equal(cover.root.enabled, false);
+});
+
+test('real runtime exit during loading completes the installed world as desktop without another native fade', async () => {
+  const f = nativeWorldSwitch();
+  f.f.loadWorld = async () => { f.events.push('load'); f.f.xr.active = false; };
+  await f.swap({ id: 'aero' }, () => f.events.push('apply'));
+  assert.deepEqual(f.events, ['fade:0-1', 'verbs', 'dispose', 'load', 'apply']);
+  assert.equal(f.f.theme.id, 'aero'); assert.equal(f.cover.root.enabled, false);
+});
+
+test('real runtime rejects overlapping direct swaps without disposing either world', async () => {
+  const f = nativeWorldSwitch({ changingTheme: true });
+  await assert.rejects(f.swap({ id: 'aero' }, () => {}), /already running/);
+  assert.deepEqual(f.events, []);
+});
+
+test('real runtime failed world load disposes partial resources and restores the previous world', async () => {
+  let calls = 0;
+  const { swap, events, f } = nativeWorldSwitch({ loadWorld: async () => { if (++calls === 1) throw new Error('asset load'); } });
+  await assert.rejects(swap({ id: 'aero' }, () => {}), /asset load/);
+  assert.equal(calls, 2); assert.equal(f.theme.id, 'aqua'); assert.ok(events.includes('dispose-new'));
+  assert.equal(f.changingTheme, false); assert.equal(f.loadingTheme, false);
 });
 
 test("a failed start leaves the switcher usable", async () => {

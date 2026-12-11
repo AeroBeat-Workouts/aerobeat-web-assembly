@@ -100,11 +100,11 @@ function nativeSetup(t) {
     const clockStart = source.indexOf('    const now = performance.now() / 1000;', source.indexOf('  app.on("update", () =>'));
     const clock = source.slice(clockStart, source.indexOf('    ctx.headPosition.copy', clockStart));
     const updateStart = source.indexOf('    for (const x of extras)');
-    const update = source.slice(updateStart, source.indexOf('    theme.update(ctx, dt, true);', updateStart));
+    const update = source.slice(updateStart, source.indexOf('    theme.update(world.context, dt, true);', updateStart));
     assert.ok(api.includes('removeTarget(name)') && clock.includes('ctx.time +=') && update.includes('x.live = !moving'));
     // Owning add/removeTarget, animation clock and extra-target lifecycle, unmodified.
     // createHands registered first; this runtime listener is second; createKit is third.
-    const context = vm.createContext({ app, ctx: menu.context, hands, objs: [], destroyed: false, lastClick: -1e9, performance });
+    const context = vm.createContext({ app, ctx: menu.context, hands, objs: [], destroyed: false, changingTheme: false, lastClick: -1e9, performance });
     vm.runInContext(`${declarations}\nlet last = performance.now() / 1000;\nglobalThis.api = {${api}};\napp.on('update', () => { if (destroyed) return; ${clock}\nconst moving = busy();\n${update}\n});`, context);
     menu.hands = hands; menu.addTarget = context.api.addTarget; menu.removeTarget = context.api.removeTarget;
   });
@@ -295,7 +295,8 @@ test('actual runtime frame deadlines catch up, while smoothing/physics and nativ
     show0: 0, visible: false, hover: true, live: false, arm: 0.8, hoverAmt: 0, armSm: 0, flashRaw: 1, dipT: 0 };
   const motion = { show: { duration: 0.5, ease: (k) => k }, hide: { duration: 0.32, ease: (k) => k },
     showDelay: 0, hideStagger: 0, showStagger: 0, glide: { delay: 0, duration: 0.5 }, swap: { out: 0.1, in: 0.1 } };
-  const context = vm.createContext({ app, ctx, stockUi: true, hero, objs: [hero], recs: [], bubbles: [],
+  const context = vm.createContext({ app, ctx, pc: {}, createThemeWorld: (_pc, context) => ({ context }), changingTheme: false, loadingTheme: false,
+    stockUi: true, hero, objs: [hero], recs: [], bubbles: [],
     library: {}, more: {}, back: {}, play: {}, screen: { id: 'boot' }, destroyed: false,
     PL: [{ key: 'first', info: 'info' }], PLACE: {}, TEX: { heroHome: 'home', heroCue: 'cue' },
     theme: { motion, targets: { hero: { setContent() {}, update(_ctx, _o, dt) { steps.push(dt); } } },

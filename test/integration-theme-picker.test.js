@@ -5,7 +5,14 @@
 import test from "node:test";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
+import vm from 'node:vm';
+import { themeList } from '@aerobeat/web-ui/menu-kit';
+import { createThemeRegistry } from '../src/menu/themes.js';
+import aero from '@aerobeat/theme-frutiger-aero';
+import aqua from '@aerobeat/theme-frutiger-aqua';
+import winter from '@aerobeat/theme-winter-holidays';
+import newYears from '@aerobeat/theme-new-years';
 import { isThemeCatalog, themeCatalogProblems } from "@aerobeat/web-contracts/theme-kit-contracts";
 import { ATHLETE_THEME_STORAGE_KEY, DEFAULT_THEME_ID, PLAYLIST_THEME_TOGGLE_STORAGE_KEY, isThemePickerTier, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "../src/integration/theme-picker.js";
 
@@ -122,6 +129,74 @@ test("playlist theme toggle: per playlist, paid only to set, kept whatever the t
   // Corrupt storage reads as unset.
   storage.setItem(PLAYLIST_THEME_TOGGLE_STORAGE_KEY, "not json");
   assert.equal(readPlaylistThemeToggle(storage, "p1"), undefined);
+});
+
+const hostSource = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+function themeHost(tier, xr = true) {
+  const registry = createThemeRegistry({ defaultId: DEFAULT_THEME_ID, storage: null });
+  for (const theme of [aqua, aero, winter, newYears]) registry.register(theme);
+  const storage = memoryStorage(), switches = [];
+  const begin = hostSource.indexOf('function themeBase(id)');
+  const end = hostSource.indexOf('\n// ---------------------------------------------------------------------------', begin);
+  const f = { themeList, themeCatalog: catalog, registry, vertical: { route: 'themes' }, state: { athleteTier: tier, mode: 'menu' },
+    menu: { xr: { active: xr } }, starting: false, isThemePickerTier, saveAthleteThemeId, pickerStorage: () => storage,
+    menuIdentityView: value => value, setTheme: () => true, refreshRound5() {}, message: String,
+    switcher: { async show(id) { switches.push(id); registry.choose(id); } } };
+  const context = vm.createContext(f);
+  const functions = vm.runInContext(`${hostSource.slice(begin, end)}\n({themesView, selectThemeRow})`, context);
+  return { ...functions, f, storage, switches, context };
+}
+
+test('actual host catalog/filter puts Aero second for every tier, before admin-only styles', () => {
+  for (const tier of [null, 'free', 'paid', 'admin']) {
+    const h = themeHost(tier), rows = h.themesView().rows;
+    assert.deepEqual(Array.from(rows.slice(0, 4), row => row.id), catalog.themes.map(row => row.id));
+    assert.equal(rows[1].id, 'frutiger-aero');
+    assert.ok(rows.every(row => !row.adminOnly || tier === 'admin'));
+    assert.equal(h.themesView().switchLocked, !isThemePickerTier(tier));
+  }
+});
+
+test('actual native-XR and desktop host selections admit Aero only for paid/admin', async () => {
+  for (const xr of [true, false]) for (const tier of [null, 'free', 'paid', 'admin']) {
+    const h = themeHost(tier, xr);
+    await h.selectThemeRow('frutiger-aero');
+    assert.deepEqual(h.switches, isThemePickerTier(tier) ? ['frutiger-aero'] : []);
+    assert.equal(h.storage.getItem(ATHLETE_THEME_STORAGE_KEY), isThemePickerTier(tier) ? 'frutiger-aero' : null);
+    assert.equal(h.f.vertical.themeSaving ?? false, false);
+    if (!isThemePickerTier(tier)) assert.match(h.f.vertical.themeError, /Premium/);
+  }
+});
+
+test('actual native-XR playlist/home paths no longer discard resolved cross-world selections', async () => {
+  const h = themeHost('paid');
+  Object.assign(h.f, { resolveTheme, readAthleteThemeId, readPlaylistThemeToggle, DEFAULT_THEME_ID });
+  h.storage.setItem(ATHLETE_THEME_STORAGE_KEY, 'frutiger-aero');
+  const begin = hostSource.indexOf('async function applyPlaylistTheme('), end = hostSource.indexOf('\n/** Bind only age-confirmed', begin);
+  const paths = vm.runInContext(`${hostSource.slice(begin, end)}\n({applyPlaylistTheme, applyHomeTheme})`, h.context);
+  await paths.applyHomeTheme(); assert.deepEqual(h.switches, ['frutiger-aero']);
+  await paths.applyPlaylistTheme({ id: 'p', themeId: 'winter-holidays' }, true, true);
+  assert.deepEqual(h.switches, ['frutiger-aero', 'winter-holidays']);
+});
+
+test('actual app binding chooses the native in-place swap and applies game kit before revealing the route', async () => {
+  const begin = hostSource.indexOf('  retheme: async (m, theme) => {');
+  const end = hostSource.indexOf('\n  start: async', begin), events = [], theme = { id: 'frutiger-aero' }, kit = {};
+  const retheme = vm.runInNewContext(`({${hostSource.slice(begin, end)}}).retheme`, {
+    game: { setThemeKit(value) { assert.equal(value, kit); events.push('kit'); } }, themeKits: { 'frutiger-aero': kit },
+    syncKitTheme() { events.push('style'); }, showRound5(route) { assert.equal(route, 'themes'); events.push('route'); }, vertical: { route: 'themes' }
+  });
+  const menu = { xr: { active: true }, async switchTheme(value, apply) { assert.equal(value, theme); events.push('native'); apply(); } };
+  assert.equal(await retheme(menu, theme), true);
+  assert.deepEqual(events, ['native', 'kit', 'style', 'route']);
+  menu.xr.active = false; events.length = 0;
+  assert.equal(await retheme(menu, theme), false); assert.deepEqual(events, []);
+});
+
+test('pinned Aero panorama/train and picker preview exist; no missing-binary cause is established', () => {
+  for (const path of ['assets/sky/frutiger-aero-360-V4d.jpg', 'assets/train/train.png', 'assets/preview.jpg']) {
+    assert.ok(statSync(new URL(`../node_modules/@aerobeat/theme-frutiger-aero/${path}`, import.meta.url)).size > 0, path);
+  }
 });
 
 test("catalog previews: Aqua/Aero committed JPEGs; seasonal worlds use their published package WebP (no transcode)", () => {
