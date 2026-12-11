@@ -1,0 +1,54 @@
+{
+  "male": {
+    "triangles": 4916,
+    "vertices": 3528,
+    "hands": {
+      "Right": {
+        "thumbSeeds": 6,
+        "protectedFingerSeeds": 264,
+        "maxProtectedThumbWeight": 0.0,
+        "minLocalRadiusFactor": 0.4580421531409548
+      },
+      "Left": {
+        "thumbSeeds": 7,
+        "protectedFingerSeeds": 285,
+        "maxProtectedThumbWeight": 0.0,
+        "minLocalRadiusFactor": 0.3376730921926301
+      }
+    },
+    "grip": {
+      "maxEdgeStretch": 4.963823670458704,
+      "edgesOver2x": 15
+    },
+    "fist": {
+      "maxEdgeStretch": 5.015330291570843,
+      "edgesOver2x": 32
+    }
+  },
+  "female": {
+    "triangles": 4857,
+    "vertices": 3873,
+    "hands": {
+      "Right": {
+        "thumbSeeds": 7,
+        "protectedFingerSeeds": 255,
+        "maxProtectedThumbWeight": 0.0,
+        "minLocalRadiusFactor": 0.44987882684160774
+      },
+      "Left": {
+        "thumbSeeds": 11,
+        "protectedFingerSeeds": 255,
+        "maxProtectedThumbWeight": 0.0,
+        "minLocalRadiusFactor": 0.5027935796684317
+      }
+    },
+    "grip": {
+      "maxEdgeStretch": 3.2256697440611966,
+      "edgesOver2x": 11
+    },
+    "fist": {
+      "maxEdgeStretch": 4.397283337135622,
+      "edgesOver2x": 27
+    }
+  }
+}
