@@ -36,12 +36,17 @@ log() { printf '%s %s\n' "$(date '+%F %T')" "$*"; }
 gh_head() { git ls-remote "git@github.com:AeroBeat-Workouts/$1.git" "refs/heads/$2" | cut -f1; }
 short() { printf '%s' "${1:0:8}"; }
 
-send() { # <session> <text>   (every message is also appended to $STATE/messages.log for review)
-  printf '=== %s -> %s\n%s\n' "$(date '+%F %T')" "$1" "$2" >> "$STATE/messages.log"
-  if [ "$NOTIFY" != 1 ]; then log "WOULD SEND $1: $2"; return; fi
-  jq -nc --arg me "$ME" --arg sid "$1" --arg msg "$2" \
-    '{host:"pico", sender:{host:"pico", session_id:$me}, action:"send", args:{session_id:$sid, message:$msg, mode:"steer"}}' |
-    timeout 60 node "$HOME/.dsh/plugins/dsh-peer-sessions/fleet-client.mjs" | jq -r '"send \(.ok) \(.result.message_id // .error)"' || log "send to $1 failed"
+send() { # <session> <text>   (every message and its delivery result go to $STATE/messages.log)
+  local res
+  if [ "$NOTIFY" != 1 ]; then res="dry-run"
+  else
+    res=$(jq -nc --arg me "$ME" --arg sid "$1" --arg msg "$2" \
+      '{host:"pico", sender:{host:"pico", session_id:$me}, action:"send", args:{session_id:$sid, message:$msg, mode:"steer"}}' |
+      timeout 60 node "$HOME/.dsh/plugins/dsh-peer-sessions/fleet-client.mjs" |
+      jq -r 'if .ok then "delivered \(.result.message_id)" elif (.phase=="connect") then "FAILED (not delivered): \(.error)" else "UNCERTAIN (may have been delivered): \(.error)" end' 2>/dev/null || echo "FAILED: client error")
+  fi
+  printf '=== %s -> %s [%s]\n%s\n' "$(date '+%F %T')" "$1" "$res" "$2" >> "$STATE/messages.log"
+  log "send $1: $res"
 }
 
 sync_mirrors() { # pull GitHub into pico mirrors, then copy deltas to Spark (Spark has no GitHub key for private themes)
@@ -197,6 +202,14 @@ test_kind() { # game|mock|rc [url]
   cp "$run/results.tsv" "$sf"
   local npass nfail; npass=$(grep -c $'\tpass$' "$run/results.tsv" || true); nfail=$(grep -c $'\tfail$' "$run/results.tsv" || true)
   log "$kind: $npass pass, $nfail fail; new failures: $(printf '%s' "$new_fail" | grep -c . || true); fixed: $(printf '%s' "$fixed" | grep -c . || true)"
+  # Publish this build's test status next to the page; the page label shows it (loader.js).
+  if [ "$kind" != rc ]; then
+    local prefix=review/latest-game; [ "$kind" = mock ] && prefix=review/latest-ui
+    printf '{"source":"%s","ui":"%s","pass":%s,"fail":%s,"testedAt":"%s","failures":%s}\n' "${key%% *}" "${key##* }" "$npass" "$nfail" \
+      "$(TZ=America/New_York date '+%b %-d, %-I:%M %p ET')" "$(awk -F'\t' '$3=="fail"{print $1" · "$2}' "$run/results.tsv" | cut -c1-140 | jq -R . | jq -sc .)" > "$run/status.json"
+    "$AWS" "${P[@]}" s3 cp "$run/status.json" "$BUCKET/$prefix/status.json" --content-type application/json --cache-control no-cache --only-show-errors &&
+      "$AWS" "${P[@]}" cloudfront create-invalidation --distribution-id "$DIST" --paths "/$prefix/status.json" --query Invalidation.Id --output text >/dev/null || log "$kind: status publish failed"
+  fi
   [ -n "$new_fail$fixed" ] || return 0
   notify "$kind" "$key" "$url" "$run" "$new_fail" "$fixed" "$npass" "$nfail"
 }
@@ -214,15 +227,17 @@ notify() { # one batched message per owner per tested build
   local still; still=$(awk -F'\t' '$3=="fail"{print $1" · "$2}' "$run/results.tsv" | grep -vxF -f <(printf '%s\n' "$new_fail") | head -8 || true)
   [ -n "$still" ] && body+=$'\nStill failing (already reported):\n'"$(printf '%s\n' "$still" | cut -c1-160 | sed 's/^/- /')"
   body+=$'\n(A failure counts only if it repeats on an immediate retry.)'
-  if [ "$kind" = rc ]; then body+=$'\nRelease candidate (pinned build).'
+  if [ "$kind" = rc ]; then body+=$'\n'"Release candidate (pinned build). Entry HTML sha256 $(echo "$key" | awk '{print $3}')…; test driver = the RC's own assembly commit $(short "${key##* }")."
   else
     local repo=aerobeat-web-assembly
-    body+=$'\n'"Commits since last all-green: $kind $(range_text $repo "$lgsrc" "$src") · UI $(range_text aerobeat-web-ui "$lgui" "$ui")"
+    if [ -n "$lg" ]; then body+=$'\n'"Commits since last all-green build: $kind $(range_text $repo "$lgsrc" "$src") · UI $(range_text aerobeat-web-ui "$lgui" "$ui")"
+    else body+=$'\n'"Tested: $kind $(short "$src") · UI $(short "$ui"). No all-green build yet, so no commit range."; fi
   fi
   body+=$'\n'"Logs: $run (results.tsv, *.log${shots:+, screenshots: $shots})"
   # Owners: the product's Lead always; the UI Lead when UI moved; C19 for VR gameplay failures.
   case $kind in game|rc) owners=$LEAD_GAME;; mock) owners=$LEAD_MOCK;; esac
-  [ "$kind" != rc ] && [ "$ui" != "$lgui" ] && owners+=" $LEAD_UI"
+  [ "$kind" != rc ] && [ -n "$lg" ] && [ "$ui" != "$lgui" ] && owners+=" $LEAD_UI"
+  [ "$kind" = mock ] && [ -z "$lg" ] && owners+=" $LEAD_UI"   # the mock is mostly UI
   [ "$kind" != mock ] && printf '%s\n' "$new_fail" | grep -q '^vr · ' && owners+=" $LEAD_GAMEPLAY"
   for o in $owners; do send "$o" "$body"; done
   local what="$kind $(short "$src")/UI $(short "$ui")"; [ "$kind" = rc ] && what="RC $url (driver $(short "${key##* }"))"

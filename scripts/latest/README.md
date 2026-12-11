@@ -8,24 +8,28 @@ when a test changes state. Plan: `.plans/2026-12-11-latest-pipeline.md` (Bead `a
 | https://www.aerobeat-workouts.com/review/latest-game/integration.html | `menu-integration` branch + `aerobeat-web-ui` main |
 | https://www.aerobeat-workouts.com/review/latest-ui/ | `menu-layouts` branch + `aerobeat-web-ui` main |
 
-Both pages carry a small "latest, untested" label with the commits and build time. `latest.json` beside each
-entry has the full SHAs.
+Both pages carry a small bottom-left label with the commits and build time. Until its tests finish, the label
+reads "latest, tests running or pending". After the run it shows "latest — e2e N pass / M fail (time)". Hover
+over the label to list the failing tests. Beside each entry, `latest.json` has the full SHAs of the build and
+`status.json` has the last test result.
 
 ## Desktop faux VR
 
 Add `?view=vr-desktop` (or `?vr=emulate`) to either URL, or tap "2D VR emulator" in the label. The page then
-runs its real WebXR code inside an emulated Quest 3 (IWER), so layout, curvature and scale match the headset.
+runs its real WebXR code inside an emulated Quest 3, so layout, curvature and scale match the headset. The
+emulator is Meta's IWER (Immersive Web Emulation Runtime) plus its DevUI control overlay.
 
 - The mock enters VR by itself. In the game, pick the VR tile.
 - Drag with the left or right mouse button to look around.
 - The right controller's laser follows the cursor. A plain click pulls its trigger.
-- "Emulator controls" (top right) shows the controller panels and handles.
+- "Emulator controls" (top right) shows the controller panels and handles. The small icon toolbar at the top
+  centre always stays visible because it holds the emulator's Exit VR and pointer-lock buttons.
 
 On a real headset, open the URL without the query.
 
 ## Pieces
 
-- `watch.sh` (runs on pico, the only host with the AWS profile):
+- `watch.sh` (runs on pico, the Coordinator's host,, the only host with the AWS profile):
   - `deploy-loop` checks the three branch heads every minute, builds a change on Spark-D, and publishes it
     to its own prefix (no deletes, entry HTML last, invalidates only that prefix).
   - `test-loop` runs the existing e2e suites on Spark-D against each new deploy and each new release
@@ -50,7 +54,7 @@ On a real headset, open the URL without the query.
 
 - A test counts as failed only if it also fails on an immediate retry.
 - Messages go out only when a test changes state (pass→fail, fail→pass, or a first-ever failure). There is one
-  batched message per tested build to each owner, plus one summary line to C4.
+  batched message per tested build to each owner, plus one summary line to the AeroBeat Coordinator (C4).
 - Owners:
   - game and RCs: menu integration Lead
   - mock: menu layouts Lead
