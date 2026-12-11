@@ -77,7 +77,8 @@ function drawingContext() {
 }
 function fixture(t, { loading = false, tier = 'admin', guest = false, mode = 'boxing', knees = false, sessionState = 'idle', ...flags } = {}) {
   let now = 0, native;
-  const savedGlobals = Object.fromEntries(['document', 'innerWidth', 'innerHeight'].map(k => [k, globalThis[k]]));
+  const savedGlobals = Object.fromEntries(['document', 'innerWidth', 'innerHeight', 'Path2D'].map(k => [k, globalThis[k]]));
+  globalThis.Path2D = class {};
   globalThis.document = { createElement: () => ({ getContext: () => drawingContext() }) };
   globalThis.innerWidth = 1600; globalThis.innerHeight = 1000;
   t.mock.method(performance, 'now', () => now);
@@ -107,7 +108,12 @@ function fixture(t, { loading = false, tier = 'admin', guest = false, mode = 'bo
   const menu = { app, context: ctx, hands, xr: { active: false }, addTarget: rc.api.addTarget, removeTarget: rc.api.removeTarget };
   const captureClick = () => { rc.lastClick = now; };
   // Emulates runtime's window capture ordering before the genuine canvas click listener.
-  const pc = { Entity, Vec3, ShaderMaterial };
+  // Model only the public kit's native painter-domain ownership; no GPU or readiness facts.
+  app.scene = { layers: { layerList: [ctx.worldLayer = { id: 0 }],
+    insert(layer, index) { this.layerList.splice(index, 0, layer); },
+    remove(layer) { this.layerList = this.layerList.filter(item => item !== layer); } } };
+  ctx.camera = { camera: { layers: [0] } };
+  const pc = { Entity, Vec3, ShaderMaterial, Layer: class { constructor(options) { Object.assign(this, options); this.id = 1; } destroy() {} } };
   const kit = createKit(menu, pc);
   const playlist = { id: 'returning-admin-existing-playlist', name: 'Existing playlist', maps: [{ id: 'existing-map', songName: 'Existing song' }] };
   const stored = new Map(), storage = { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) };
