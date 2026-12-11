@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { createXrContentWorkGate } from "../src/xr-content-work-gate.js";
+import { AeroGameMediaLeaseCoordinator } from "../src/media-lease-coordinator.js";
 import { defaultWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds } from "../src/workout-modifiers.js";
 
 const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
@@ -31,6 +32,8 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
     between("  pollXrButtons(", "  /** The in-world HUD"),
     between("  syncXrHud(", "  /**\n   * Camera-free Play"),
     between("  async stop()", "  reset()"),
+    between("  reconcileTerminalServices(", "  shouldPauseLifecycleSession("),
+    between("  async requestBodyCalibration(", "  /** Consume current native measurements"),
     between("  configureGameplayFromContent(", "  gameplayContentPurpose()"),
     between("  async startSession(", "  /** Await the initial action-owned audio")
   ].join("\n");
@@ -43,7 +46,7 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
     freshNextFamily: async (current) => { assert.equal(current, game); freshnessCalls++; const result = await freshness(); return result === true ? prepared : result || null; },
     gameplayRulesetIds: { flow: "flow", boxingColliderKnee: "knee" }, isBoxingColliderRulesetId: () => false,
     playableContent: () => true, XR_PLAY_START_REQUEST: {}, PLAY_START_REQUEST: { schema: 'aerobeat/gameplay_session_start', version: 1, purpose: 'play' }, createLiveCameraSourceDescriptor: value => value,
-    aeroGameMediaLeaseCoordinator: { async release() {}, snapshot: () => ({ generation: 1 }), async requestActionResources() { return { generation: 1 }; } }
+    aeroGameMediaLeaseCoordinator: { async release() {}, snapshot: () => new AeroGameMediaLeaseCoordinator().snapshot(), async requestActionResources() { return { generation: 1 }; } }
   });
   const snapshot = { session: { state: "completed", purpose: "play", packageId: "current" }, scorePartitions: [{ score: 456, combo: 7, maxCombo: 9, hits: 10, misses: 1 }], countdown: { value: 3 } };
   const authoringSnapshot = {}, controller = new AbortController(), host = { app: { xr: { session: {} } }, camera: {} };
@@ -56,7 +59,7 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
       configureContent(configuration) { snapshot.session = { packageId: configuration.packageId, state: "idle", purpose: "play" }; },
       requestStart() { snapshot.session.state = "countdown"; }
     },
-    audio: { async stop() {} }, cv: { async stop() {} }, video: { pause() {} },
+    audio: { getStatus: () => ({ state: "stopped" }), async stop() {} }, cv: { async stop() {} }, video: { pause() {} },
     renderer: { parkHosted() { events.push("park"); }, setXrHud(value) { hud.push(value); } }
   };
   const game = new Native();
@@ -79,7 +82,7 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
     enqueueLifecycleIntent(kind, work) { return Promise.resolve(work({ graph })); }, async prepareAdaptiveSong() { return null; },
     isActionIntentOwner: () => true, isSessionCurrent: () => true, sessionActionIntentOrdinal: 0,
     async ensureEquipmentConfigIdentity() {}, invalidateVisualTestInteraction() {}, beginXrCapture() {}, async commitInitialAudioForAction() {},
-    endPlayMovementRecording() {}, startFrameLoop() {}
+    endPlayMovementRecording() {}, startFrameLoop() {}, syncCameraPresentation() {}, handleError(error) { throw error; }, releaseMemorySongFamily() {}
   });
   const prepared = { graph, generation: 1, signal: controller.signal, settings: JSON.stringify(game.boxingReprocessSettings()),
     authoringSnapshot, libraryView: game.libraryView, librarySelectionGeneration: 3,
@@ -88,11 +91,55 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
   };
   if (hasPrepared) families.set(game, prepared);
   const frame = () => xr ? game.runXrFrame(graph, presentation) : game.runHostedFlatFrame(graph, 1);
-  const flush = async () => { while (tasks.length) await tasks.shift()(); };
+  const flush = async () => { while (tasks.length) await tasks.shift()(); if (game.hostedPlayEndPromise) await game.hostedPlayEndPromise; };
   return { game, graph, snapshot, content, prepared, controller, host, frame, flush, tasks, events, hud, families,
     time(value) { now = value; }, freshness(value) { freshness = value; }, calls: () => freshnessCalls };
 }
 const ended = (f) => f.events.filter((event) => event?.type === "aerobeat-hosted-play-end");
+
+for (const xr of [false, true]) {
+  test(`native ${xr ? 'XR' : 'flat'} completed retirement admits calibration without resetting completed score`, async () => {
+    const f = fixture({ xr }); f.game.activeSessionAction = 'start';
+    const original = structuredClone(f.snapshot);
+    f.game.stop = () => assert.fail('natural completion must not rewrite native terminal truth');
+    await f.game.endHostedPlay('completed');
+    assert.equal(f.game.sessionStartRequested, false); assert.equal(f.game.activeSessionAction, '');
+    assert.deepEqual(f.snapshot, original); assert.equal(ended(f).length, 1);
+    f.game.enqueueLifecycleIntent = kind => kind; // Exercise real facade admission, not camera/model setup.
+    assert.equal(await f.game.requestBodyCalibration({ source: 'webcam' }), 'body-calibration');
+    f.game.sessionStartRequested = true;
+    for (const state of ['playing', 'paused_manual', 'paused_tracking']) {
+      f.snapshot.session.state = state;
+      await assert.rejects(f.game.requestBodyCalibration({ source: 'webcam' }), /Stop the workout/);
+    }
+  });
+  test(`native ${xr ? 'XR' : 'flat'} completed end joins terminal services before publishing a successor`, async () => {
+    const f = fixture({ xr }), cv = deferred(); let stops = 0;
+    f.game.activeSessionAction = 'start';
+    f.graph.cv.stop = () => { stops++; return cv.promise; };
+    const terminal = f.game.reconcileTerminalServices(f.graph);
+    const ending = f.game.endHostedPlay('completed'); await turn();
+    assert.equal(stops, 1); assert.equal(ended(f).length, 0); assert.equal(f.game.sessionStartRequested, true);
+    cv.resolve(); await Promise.all([terminal, ending]);
+    assert.equal(stops, 1); assert.equal(ended(f).length, 1); assert.equal(f.game.sessionStartRequested, false);
+  });
+  for (const replace of ['host', 'session']) test(`native ${xr ? 'XR' : 'flat'} completed cleanup cannot retire a replacement ${replace}`, async () => {
+    const f = fixture({ xr }), cv = deferred(); f.graph.cv.stop = () => cv.promise;
+    const ending = f.game.endHostedPlay('completed'); await turn();
+    if (replace === 'host') f.game[xr ? 'hostedVr' : 'hostedFlat'] = { ...f.host };
+    else f.game.sessionGeneration++;
+    f.game.activeSessionAction = 'successor'; f.game.sessionStartRequested = true;
+    cv.resolve(); await ending;
+    assert.equal(f.game.sessionStartRequested, true); assert.equal(f.game.activeSessionAction, 'successor');
+    assert.equal(ended(f).length, 0); assert.ok(!f.events.includes('park'));
+  });
+  test(`native ${xr ? 'XR' : 'flat'} completed reason cannot retire a still-playing native song`, async () => {
+    const f = fixture({ xr }); f.snapshot.session.state = 'playing';
+    await f.game.endHostedPlay('completed');
+    assert.equal(f.game.sessionStartRequested, true); assert.equal(ended(f).length, 0);
+  });
+}
+
 
 for (const xr of [false, true]) test(`native ${xr ? "XR" : "flat"} ready family skips only dwell, defers final rating and hosted end once`, async () => {
   const f = fixture({ xr });
@@ -183,7 +230,7 @@ test("old completed state at hosted attach does not schedule an end", async () =
 test("Song complete and outgoing score remain beside every real next-countdown value; first countdown unchanged", async () => {
   const f = fixture();
   f.frame(); await f.flush();
-  f.game.hostedVr = f.host; f.game.sessionGeneration++;
+  f.game.hostedVr = f.host; f.game.sessionGeneration++; f.game.sessionStartRequested = true;
   f.game.libraryView = { selectedCollectionId: "next", selectedPackageId: "next-hard" };
   f.snapshot.session.state = "countdown"; f.snapshot.scorePartitions[0].score = 0;
   f.game.xrLoadingLabel = "Preparing";
@@ -434,6 +481,7 @@ test('native fallback prepares the actual persisted identity without publishing 
     f.game.selectLibraryPackage = async target => { selected.push(target); return target; };
     const next = vm.runInNewContext(`${binding}\nnextSong`, {
       createNextSongPreparation, selectedApiRecipe, game: f.game,
+      vertical: { previewAuthGeneration: 1 }, state: { athleteTier: 'free' }, calibrationUi: { generation: 1 },
       apiContent: { isApiSong: () => true, prepare: async () => {
         await f.game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: selection });
         return selection;
@@ -859,6 +907,53 @@ for (const xr of [false, true]) {
     assert.equal(f.game[xr ? 'hostedVr' : 'hostedFlat'], replacement); assert.ok(!f.events.includes('park')); assert.equal(ended(f).length, 0);
   });
 }
+// Controlled native-media ports exercise real Audio + Gameplay; this is source
+// regression evidence, not a forced-end browser/playlist acceptance run.
+for (const rate of [0.75, 1, 1.25]) test(`native media EOF at ${rate}x retires consecutive songs, never elapsed wall time`, async t => {
+  const { createAeroWebAudioService } = await import('@aerobeat/web-audio');
+  const { createAeroGameplaySessionCoordinator } = await import('@aerobeat/web-gameplay');
+  let duration = 10, media;
+  const context = { state: 'running', currentTime: 1000, destination: {},
+    async resume() {}, async suspend() {},
+    async decodeAudioData() { return { duration, sampleRate: 48000, numberOfChannels: 2, length: duration * 48000 }; },
+    createMediaElementSource() { return { connect() {}, disconnect() {} }; },
+    createGain() { return { gain: { value: 1 }, connect() {}, disconnect() {} }; }
+  };
+  const audio = createAeroWebAudioService({ audioContext: context, initialLeaseActive: true, mediaElementFactory() {
+    const listeners = new Map();
+    media = { currentTime: 0, playbackRate: 1, preservesPitch: true, paused: true, ended: false, seeking: false, readyState: 4,
+      async play() { this.paused = false; this.emit('playing'); }, pause() { this.paused = true; }, load() {}, removeAttribute() {},
+      addEventListener(name, listener) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(listener); },
+      removeEventListener(name, listener) { listeners.get(name)?.delete(listener); },
+      emit(name) { for (const listener of listeners.get(name) ?? []) listener(); }
+    }; return media;
+  } });
+  const coordinator = createAeroGameplaySessionCoordinator({ sessionId: `terminal-rate-${rate}` });
+  t.after(() => { audio.destroy(); coordinator.destroy(); });
+  const hash = value => ({ schema: 'aerobeat/content_hash', version: 1, algorithm: 'sha256', value: value.repeat(64) });
+  let timestampMs = 1_000_000;
+  for (const song of [1, 2]) {
+    duration = song === 1 ? 10 : 20;
+    await audio.load({ id: `song-${song}:audio`, label: `Song ${song}`, kind: 'array-buffer', arrayBuffer: new Uint8Array([song]).buffer });
+    audio.setPlaybackRate(rate); await audio.play();
+    coordinator.configureContent({ packageId: `song-${song}`, selectedVariant: { variantId: 'flow', chartId: 'flow-chart', mode: 'flow', rulesetId: 'flow_colliders_v1', recipeId: null, ranked: false, localOnly: true, modifierIds: [], mapHash: hash('a'), scoreIdentityHash: hash('b') }, resolvedEvents: [] }, { purpose: 'visual_test' });
+    coordinator.requestStart(timestampMs, { schema: 'aerobeat/gameplay_session_start', version: 1, purpose: 'visual_test' });
+    assert.equal(coordinator.getSnapshot().session.state, 'playing');
+    context.currentTime += 1000; media.currentTime = 4;
+    coordinator.advance({ timestampMs: ++timestampMs, clock: audio.getClockSnapshot() });
+    assert.equal(media.playbackRate, rate); assert.equal(coordinator.getSnapshot().session.timelinePositionMs, 4000);
+    assert.equal(coordinator.getSnapshot().session.state, 'playing', 'old wall-clock time cannot complete this new native song');
+    media.currentTime = duration; media.ended = true; media.emit('ended');
+    const clock = audio.getClockSnapshot(); assert.equal(clock.playing, false); assert.equal(clock.positionSeconds, duration);
+    coordinator.advance({ timestampMs: ++timestampMs, clock });
+    assert.equal(coordinator.getSnapshot().session.state, 'completed');
+    const f = fixture({ xr: false }); f.graph.gameplay = coordinator; f.graph.audio = audio;
+    await f.game.endHostedPlay('completed');
+    assert.equal(ended(f).length, 1); assert.equal(f.game.sessionStartRequested, false);
+    assert.equal(coordinator.getSnapshot().session.state, 'completed');
+  }
+});
+
 test('awaitReady observes the actual gameplay coordinator calibrating to countdown, without a new readiness condition', async () => {
   const { createAeroGameplaySessionCoordinator } = await import('@aerobeat/web-gameplay');
   const coordinator = createAeroGameplaySessionCoordinator({ sessionId: 'native-await-ready' });

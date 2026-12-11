@@ -4065,7 +4065,7 @@ export class AeroGame extends HTMLElement {
    * @param {"completed"|"menu"|"host"|"stopped"} [reason] @returns {Promise<void>}
    */
   endHostedPlay(reason = "host") {
-    const hostedOwner = this.hostedVr ?? this.hostedFlat, graph = this.graph;
+    const hostedOwner = this.hostedVr ?? this.hostedFlat, graph = this.graph, sessionGeneration = this.sessionGeneration;
     if (this.hostedPlayEndPromise && (!hostedOwner || this.hostedPlayEndOwner === hostedOwner)) return this.hostedPlayEndPromise;
     if (!hostedOwner || this.hostedPlayEnding) return Promise.resolve();
     this.hostedPlayEnding = true; this.hostedPlayEndOwner = hostedOwner;
@@ -4074,6 +4074,15 @@ export class AeroGame extends HTMLElement {
     const cleanup = Promise.resolve().then(async () => {
       try {
         if (this.graph !== graph || (this.hostedVr ?? this.hostedFlat) !== hostedOwner) return;
+        if (reason === "completed") {
+          if (!graph || this.sessionGeneration !== sessionGeneration || graph.gameplay.getSnapshot().session.state !== "completed") return;
+          // Preserve completed scores, but retire the requested workout before the
+          // host admits calibration or the next song. Its old CV/lease cleanup
+          // must settle first so it cannot stop services owned by that successor.
+          await this.reconcileTerminalServices(graph);
+          if (this.graph !== graph || (this.hostedVr ?? this.hostedFlat) !== hostedOwner || this.sessionGeneration !== sessionGeneration || graph.gameplay.getSnapshot().session.state !== "completed") return;
+          this.sessionStartRequested = false; this.activeSessionAction = "";
+        }
         this.finishAdaptiveSong(reason === "completed" ? "completed" : "stopped");
         const summary = graph ? (() => { const g = graph.gameplay.getSnapshot(), p = Array.isArray(g.scorePartitions) ? g.scorePartitions[0] : null; return { score: Number(p?.score ?? 0), maxCombo: Number(p?.maxCombo ?? 0), hits: Number(p?.hits ?? 0), misses: Number(p?.misses ?? 0), state: g.session.state, athlete: this.lastAthleteResult }; })() : null;
         this.hostedPlayEndReason = reason;
