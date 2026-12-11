@@ -48,7 +48,7 @@ function fixture(render, patch = {}, { narrow = false, xr = false, callbacks = {
 }
 
 test('public Theme/DevicePrivacy retain free navigation and exact native privacy IDs/parts/inputs without optimistic saves', () => {
-  for (const render of [renderThemesV2, renderPrivacyV2]) for (const signedIn of [false, true]) {
+  for (const render of [renderThemesV2, renderPrivacyV2, renderMoreV2]) for (const signedIn of [false, true]) {
     const f = fixture(render, { signedIn, paid: false });
     for (const name of ['v2-nav-search', 'v2-nav-library']) { assert.equal(f.find(name).locked, false); f.press(name); }
     assert.deepEqual(f.calls, [['search'], ['library']]); f.cleanup();
@@ -181,5 +181,15 @@ test('remove owns only its parts; stale native callbacks/updates cannot resurrec
   }
 });
 
-// Explicit dependency evidence, NOT a More functionality pass.
-test('unpublished More factory never falls back to a hand-drawn body', () => { assert.throws(() => fixture(renderMoreV2), /Required public utility screen/); });
+test('More uses the actual public Settings list with honest title and only existing Root choices/native intents', () => {
+  for (const options of [{}, { narrow: true }, { narrow: true, xr: true }]) {
+    const f = fixture(renderMoreV2, {}, options); assert.ok(f.find('v2-settings')); assert.ok(f.draw().painted.includes('More'));
+    assert.equal(f.find('more-v2-panel'), undefined);
+    assert.deepEqual([...f.items].filter(p => p.settingId).map(p => p.settingId), ['settings', 'library']);
+    for (const id of ['settings', 'library']) { const p = f.find('more-' + id); f.press(p.name); assert.deepEqual(f.calls.at(-1), [id, p, 'native-test']); }
+    f.screen.update({ ...f.view, saving: true }); f.press('more-settings'); assert.equal(f.calls.length, 2);
+    f.screen.update({ ...f.view, error: 'Actual Root error' }); assert.ok(f.draw().painted.includes('Actual Root error'));
+    const p = f.find('more-settings'); f.screen.remove(); p.onSelect(p, 'stale'); assert.equal(f.calls.length, 2); f.cleanup();
+  }
+  const missing = fixture(renderMoreV2, {}, { callbacks: { library: undefined } }); assert.equal(missing.find('more-library').disabled, true); missing.cleanup();
+});

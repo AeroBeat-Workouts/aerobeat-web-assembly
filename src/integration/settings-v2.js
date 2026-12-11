@@ -83,6 +83,37 @@ export const renderCameraMenuControlsV2 = (kit, view, actions) => publicUtility(
   v => { const { title, subtitle, value, enabled, options, error } = v; return { title, subtitle, value, enabled, options, error }; },
   request => ({ setCameraControls: actions.setCameraControls && ((id, p, input) => request(actions.setCameraControls, id, p, input)) }));
 
-// Missing contracts are dependencies, never a reason to retain the duplicate body.
-export function renderOptionsV2() { throw new Error('Required public utility screen Options is not available in the pinned UI supplier.'); }
+// The public list expresses explicit choices, not a hidden difficulty cycle.
+export function renderOptionsV2(kit, view, actions) {
+  let intents = new Map();
+  const model = v => {
+    intents = new Map();
+    const busy = Boolean(v.saving || v.loading), paid = v.paid === true;
+    const known = v.difficulty === 'auto' || (Number.isInteger(v.difficulty) && v.difficulty >= 1 && v.difficulty <= 5);
+    const choices = ['auto', 1, 2, 3, 4, 5].map(value => {
+      const id = 'difficulty-' + value, selected = known && v.difficulty === value;
+      const disabled = busy || !paid || !known || selected || typeof actions.setDifficulty !== 'function';
+      intents.set(id, { disabled, action: actions.setDifficulty, args: [value] });
+      return { id, label: `Difficulty: ${value === 'auto' ? 'Automatic' : 'Level ' + value}${selected ? ' · Selected' : ''}`,
+        disabled, locked: v.paid === false && value !== 'auto' };
+    });
+    const state = key => typeof v[key] === 'boolean' ? v[key] ? 'On' : 'Off' : '—';
+    const disabled = busy || typeof v.obstaclesOff !== 'boolean' || typeof actions.setOption !== 'function';
+    intents.set('obstaclesOff', { disabled, action: actions.setOption, args: ['obstaclesOff', !v.obstaclesOff] });
+    intents.set('done', { disabled: busy || typeof actions.done !== 'function', action: actions.done, args: [] });
+    return { title: 'Options', message: message(v) || (known ? undefined : 'Current difficulty: —'), entries: [
+      ...choices, { id: 'obstaclesOff', label: 'Obstacles off: ' + state('obstaclesOff'), disabled, locked: false },
+      { id: 'oneHanded', label: 'One-handed: ' + state('oneHanded') + ' · Unavailable', disabled: true, locked: false },
+      { id: 'seated', label: 'Seated: ' + state('seated') + ' · Unavailable', disabled: true, locked: false },
+      { id: 'done', label: 'Done', disabled: intents.get('done').disabled, locked: false },
+    ] };
+  };
+  return publicUtility(kit, view, actions, null, screens.createSettingsScreen, model,
+    request => ({ selectSetting(id, p, input) {
+      const intent = intents.get(id);
+      if (intent && !intent.disabled) return request(intent.action, ...intent.args, p, input);
+    } }), parts => { for (const p of parts) if (p.settingId) p.name = 'opt-' + p.settingId; });
+}
+
+// The approved public Info/About contract is still a supplier dependency.
 export function renderInfoAboutV2() { throw new Error('Required public utility screen Info/About is not available in the pinned UI supplier.'); }

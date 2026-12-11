@@ -38,4 +38,9 @@ export const renderPrivacyV2 = (kit, view, actions) => publicUtility(kit, view, 
   request => ({ selectPreference: actions.select && ((id, p, input) => request(actions.select, id, p, input)) }),
   parts => { for (const p of parts) if (p.preferenceId) p.name = 'privacy-' + p.preferenceId; });
 
-export function renderMoreV2() { throw new Error('Required public utility screen More is not available in the pinned UI supplier.'); }
+export const renderMoreV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'settings', screens.createSettingsScreen,
+  v => ({ title: 'More', message: v.error || (v.loading ? 'Loading…' : v.saving ? 'Saving…' : undefined),
+    entries: ['settings', 'library'].map(id => ({ id, label: id === 'settings' ? 'Settings' : 'Library',
+      disabled: Boolean(v.loading || v.saving) || typeof actions[id] !== 'function', locked: false })) }),
+  request => ({ selectSetting: (id, p, input) => { if (id === 'settings' || id === 'library') return request(actions[id], p, input); } }),
+  parts => { for (const p of parts) if (p.settingId) p.name = 'more-' + p.settingId; });

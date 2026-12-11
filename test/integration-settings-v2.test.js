@@ -47,7 +47,7 @@ const groups = [{ id: 'theme', label: 'Personal theme' }, { id: 'account', label
 const rows = [{ id: 'download-data', label: 'Download my data', sub: 'JSON and private file links' }, { id: 'delete-account', label: 'Delete my account', sub: 'Account and saved data' }, { id: 'sign-out', label: 'Sign out' }];
 
 test('actual public Settings and Account bodies keep guest/free Search and Library navigation free', () => {
-  for (const render of [renderSettingsV2, renderAccountV2]) for (const signedIn of [false, true]) {
+  for (const render of [renderSettingsV2, renderAccountV2, renderOptionsV2]) for (const signedIn of [false, true]) {
     const f = fixture(render, { groups, rows, paid: false, signedIn });
     for (const name of ['v2-nav-search', 'v2-nav-library']) { assert.equal(f.find(name).locked, false); f.select(name); }
     assert.deepEqual(f.calls, [['search'], ['library']]); f.cleanup();
@@ -106,7 +106,7 @@ test('Settings camera intent remains separate from recalibration; public camera 
 test('public geometry and target minima follow the real profile in phone/XR and both palettes, Back stays outside body', () => {
   for (const palette of ['light', 'dark']) for (const options of [{}, { narrow: true }, { narrow: true, xr: true }]) {
     setPalette(palette);
-    for (const [render, view, name] of [[renderSettingsV2, { groups }, 'v2-settings'], [renderCameraMenuControlsV2, createCameraMenuControls({ storage: null }).model(), 'camera-menu-controls-panel']]) {
+    for (const [render, view, name] of [[renderSettingsV2, { groups }, 'v2-settings'], [renderOptionsV2, { paid: true, difficulty: 'auto', obstaclesOff: false }, 'v2-settings'], [renderCameraMenuControlsV2, createCameraMenuControls({ storage: null }).model(), 'camera-menu-controls-panel']]) {
       const f = fixture(render, view, options), panel = f.find(name), c = f.kit.layout.centre;
       assert.deepEqual([panel.x, panel.y, panel.w, panel.h], [c.x, c.y, c.w, c.h]);
       const back = f.find('v2-nav-back'); assert.ok(back.y - back.h / 2 > c.bottom);
@@ -141,9 +141,53 @@ test('public bodies retire only owned parts; stale callbacks, late update and re
   }
 });
 
-// These are dependency assertions, NOT Options/Info functionality or license acceptance.
-test('unpublished Options and Info bodies fail explicitly instead of retaining duplicate renderers', () => {
-  for (const render of [renderOptionsV2, renderInfoAboutV2]) assert.throws(() => fixture(render, {}), /Required public utility screen/);
+test('Options uses the actual public list for explicit difficulty choices, not cycling or optimistic state', () => {
+  const view = { paid: true, difficulty: 'auto', obstaclesOff: false, oneHanded: false, seated: false };
+  const f = fixture(renderOptionsV2, view); assert.ok(f.find('v2-settings')); assert.ok(f.draw().includes('Options'));
+  assert.equal(f.find('opt-difficulty'), undefined, 'no ambiguous cycling target');
+  for (const value of [1, 2, 3, 4, 5]) {
+    const p = f.find('opt-difficulty-' + value); f.select(p.name);
+    assert.deepEqual(f.calls.at(-1), ['setDifficulty', value, p, 'native-test']);
+    assert.ok(f.draw().includes('Difficulty: Automatic · Selected'), 'no optimistic difficulty change');
+  }
+  const chosen = f.find('opt-difficulty-3'); f.screen.update({ ...view, difficulty: 3 });
+  assert.equal(f.find(chosen.name), chosen); assert.equal(chosen.disabled, true);
+  const auto = f.find('opt-difficulty-auto'); f.select(auto.name); assert.deepEqual(f.calls.at(-1), ['setDifficulty', 'auto', auto, 'native-test']);
+  f.cleanup();
+});
+
+test('Options preserves real obstacle toggle, unavailable controls, paid/unknown gates and Done intent', () => {
+  const view = { paid: true, difficulty: 2, obstaclesOff: false, oneHanded: true, seated: false };
+  const f = fixture(renderOptionsV2, view), obstacles = f.find('opt-obstaclesOff');
+  f.select(obstacles.name); assert.deepEqual(f.calls, [['setOption', 'obstaclesOff', true, obstacles, 'native-test']]);
+  assert.ok(f.draw().includes('Obstacles off: Off')); assert.ok(f.draw().includes('One-handed: On · Unavailable'));
+  for (const id of ['oneHanded', 'seated']) { assert.equal(f.find('opt-' + id).disabled, true); f.select('opt-' + id); }
+  assert.equal(f.calls.length, 1); f.screen.update({ ...view, obstaclesOff: true });
+  f.select(obstacles.name); assert.deepEqual(f.calls.at(-1), ['setOption', 'obstaclesOff', false, obstacles, 'native-test']);
+  const done = f.find('opt-done'); f.select(done.name); assert.deepEqual(f.calls.at(-1), ['done', done, 'native-test']);
+  f.screen.update({ ...view, paid: false, difficulty: 'auto' });
+  for (const id of ['auto', 1, 2, 3, 4, 5]) { const p = f.find('opt-difficulty-' + id); assert.equal(p.disabled, true); f.select(p.name); }
+  assert.equal(f.find('opt-difficulty-auto').locked, false); assert.equal(f.find('opt-difficulty-1').locked, true);
+  assert.equal(f.calls.length, 3); f.select(obstacles.name); assert.equal(f.calls.length, 4, 'obstacle switch remains free');
+  f.screen.update({ ...view, saving: true }); f.select('opt-done'); f.select(obstacles.name); assert.equal(f.calls.length, 4);
+  const choice = f.find('opt-difficulty-1'); f.screen.remove(); for (const p of [choice, obstacles, done]) p.onSelect(p, 'stale');
+  assert.equal(f.calls.length, 4); f.cleanup();
+});
+
+test('unknown Options values stay unknown; absent callbacks never enable difficulty or obstacle requests', () => {
+  for (const patch of [{}, { paid: true }, { paid: true, difficulty: 0 }, { paid: true, difficulty: 6 }, { paid: undefined, difficulty: 'auto' }]) {
+    const f = fixture(renderOptionsV2, patch);
+    for (const id of ['auto', 1, 2, 3, 4, 5]) { assert.equal(f.find('opt-difficulty-' + id).disabled, true); f.select('opt-difficulty-' + id); }
+    assert.equal(f.find('opt-obstaclesOff').disabled, true); f.select('opt-obstaclesOff'); assert.equal(f.calls.length, 0);
+    assert.ok(f.draw().includes('Obstacles off: —')); assert.ok(!f.draw().some(s => s.includes('· Selected') && patch.difficulty == null)); f.cleanup();
+  }
+  const missing = fixture(renderOptionsV2, { paid: true, difficulty: 'auto', obstaclesOff: false }, { callbacks: { setDifficulty: undefined, setOption: undefined } });
+  assert.equal(missing.find('opt-difficulty-1').disabled, true); assert.equal(missing.find('opt-obstaclesOff').disabled, true); missing.cleanup();
+});
+
+// This is dependency evidence, NOT Info functionality or license acceptance.
+test('unpublished Info body fails explicitly instead of retaining a duplicate renderer', () => {
+  assert.throws(() => fixture(renderInfoAboutV2, {}), /Required public utility screen/);
 });
 
 test('adapters import public screens and draw no parallel body or domain services', () => {
