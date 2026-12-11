@@ -763,30 +763,17 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
    */
   function placeWrists(dt) {
     if (!selectorsVisible || screen.id === "hidden") { for (const mk of marks) mk.entity.enabled = false; return; }
-    if (xr?.active) {
-      for (const mk of marks) {
-        for (const { render, layers, meshes } of wristLayers.get(mk) ?? []) {
-          render.layers = layers;
-          for (const { mi, depthTest, depthWrite, drawOrder } of meshes) {
-            Object.assign(mi.material, { depthTest, depthWrite }); mi.drawOrder = drawOrder;
-          }
-        }
-        wristLayers.delete(mk);
-      }
-      placeRayCursor(dt); return;
-    }
-    // Public menu plates have their own layer after World. Put flat cursors in
-    // the existing final UI layer, not merely at a larger World drawOrder.
+    // Shared menu plates render after World in both flat and XR. Keep the
+    // genuine ray-hit cursor in the existing final UI layer too; World drawOrder
+    // cannot put it above a later panel layer. Its hit point/scale stay native.
     for (const mk of marks) if (!wristLayers.has(mk)) {
-      const saved = [];
       for (const render of mk.entity.findComponents("render")) {
-        saved.push({ render, layers: [...render.layers], meshes: render.meshInstances.map(mi =>
-          ({ mi, depthTest: mi.material.depthTest, depthWrite: mi.material.depthWrite, drawOrder: mi.drawOrder })) });
         render.layers = [pc.LAYERID_UI];
         for (const mi of render.meshInstances) { mi.material.depthTest = false; mi.material.depthWrite = false; mi.drawOrder = 1000; }
       }
-      wristLayers.set(mk, saved);
+      wristLayers.set(mk, true);
     }
+    if (xr?.active) { placeRayCursor(dt); return; }
     const ch = device.clientRect.height || DH;
     cam.getWorldTransform().getZ(fwd).mulScalar(-1);                    // camera forward
     const tanNow = Math.tan(camera.fov / 2 * DEG);                       // follows fitView on narrow screens
@@ -1316,7 +1303,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
         get disabled() { return Boolean(native.disabled); },
         set disabled(value) {
           native.disabled = Boolean(value);
-          if (native.disabled) { native.hovered = false; x.hover = false; x.arm = 0; }
+          if (native.disabled) { x.hover = false; x.arm = 0; }
         }
       };
       const native = hands.register(name, entity, {

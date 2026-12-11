@@ -146,6 +146,26 @@ test('Root returned disabled handle bridges the separate native target and ray p
   assert.equal(front.disabled, true, 'getter reads actual native state, not a detached wrapper flag');
 });
 
+test('native eligibility loss releases hover ownership so disabled resting target can reenter after ray leaves', (t) => {
+  const s = nativeSetup(t), selected = [];
+  const entity = { enabled: true, findComponents: () => [{ enabled: true, entity: { enabled: true },
+    meshInstances: [{ aabb: { min: new Vec3(30, 60, 1), max: new Vec3(170, 140, 1.1) } }] }] };
+  const target = s.menu.addTarget('resting-muted', entity, { onSelect: input => selected.push(input) });
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: false }); s.frame(1); s.frame(3000);
+  assert.equal(target.blocked, true, 'original resting-ray guard is intact before actual leave');
+  target.disabled = true;
+  s.menu.hands.setRay(null); s.frame(16);
+  target.disabled = false;
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: true }); s.frame(16); s.frame(HOLD_MS);
+  assert.deepEqual(selected, ['ray'], 'genuine off-target interval and eligible reentry must not retain stale blocked ownership');
+  const native = s.menu.hands.targets.find(row => row.name === 'resting-muted');
+  native.disabled = true; // SDK modal ownership also writes the registration directly.
+  assert.equal(target.hover, false); assert.equal(target.arm, 0);
+  s.menu.hands.setRay(null); s.frame(16); native.disabled = false;
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: true }); s.frame(16); s.frame(HOLD_MS);
+  assert.deepEqual(selected, ['ray', 'ray']);
+});
+
 for (const cadence of [16, 1000]) {
   for (const resting of [true, false]) {
     test(`native initial reveal at ${cadence}ms: ${resting ? 'already-positioned wrists wait for leave/reenter' : 'fresh settled entry selects after 520ms'}`, (t) => {

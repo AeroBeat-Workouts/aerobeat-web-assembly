@@ -159,7 +159,7 @@ test('actual native gesture method is scoped to visible hosted flat webcam Play 
   assert.deepEqual(calls, ['tpose']); assert.deepEqual(input.captureBodyMetrics(), metrics);
 });
 
-test('actual runtime wrist rendering uses final UI above plates, explicitly hides fallback wrists, restores XR layers', async () => {
+test('actual runtime wrist rendering keeps flat and XR cursors in final UI above plates and hides fallback wrists', async () => {
   const runtime = await readFile(new URL('../src/menu/runtime.js', import.meta.url), 'utf8');
   const start = runtime.indexOf('  function placeWrists(dt) {'), end = runtime.indexOf('\n  /**', start);
   const renders = [], marks = [0, 1].map(() => {
@@ -184,7 +184,12 @@ test('actual runtime wrist rendering uses final UI above plates, explicitly hide
   assert.ok(marks.every(m => !m.entity.enabled), 'simulated mouse wrists are hidden too');
   vm.runInContext('selectorsVisible=true; placeWrists(.016);', context); assert.ok(marks.every(m => m.entity.enabled));
   vm.runInContext('xr.active=true; placeWrists(.016);', context); assert.equal(context.rayPlaced, true);
-  for (const render of renders) { assert.equal(render.layers[0], pc.LAYERID_WORLD); assert.equal(render.meshInstances[0].drawOrder, 200); assert.equal(render.meshInstances[0].material.depthTest, true); }
+  for (const render of renders) { assert.equal(render.layers[0], pc.LAYERID_UI); assert.equal(render.meshInstances[0].drawOrder, 1000); assert.equal(render.meshInstances[0].material.depthTest, false); }
+  // XR-first entry must not rely on a previous desktop frame to configure layers.
+  context.wristLayers = new WeakMap(); context.rayPlaced = false;
+  for (const render of renders) { render.layers = [pc.LAYERID_WORLD]; render.meshInstances[0].drawOrder = 200; render.meshInstances[0].material.depthTest = true; }
+  vm.runInContext('placeWrists(.016);', context); assert.equal(context.rayPlaced, true);
+  for (const render of renders) { assert.equal(render.layers[0], pc.LAYERID_UI); assert.equal(render.meshInstances[0].drawOrder, 1000); assert.equal(render.meshInstances[0].material.depthTest, false); }
 });
 
 const vec = (x = 0, y = 0, z = 0) => ({ x, y, z, clone() { return vec(this.x, this.y, this.z); }, set(x, y, z) { Object.assign(this, { x, y, z }); } });

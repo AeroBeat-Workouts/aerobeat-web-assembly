@@ -346,7 +346,18 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
      * @param {{onHover?:(on:boolean)=>void, onArm?:(progress:number)=>void, onSelect?:(input:'dwell'|'ray'|'click')=>void, inset?:number}} handlers
      */
     register(name, entity, handlers = {}) {
-      const target = { name, entity, hovered: false, ...handlers };
+      let disabled = false;
+      const target = { name, entity, hovered: false, ...handlers,
+        get disabled() { return disabled; },
+        set disabled(value) {
+          disabled = Boolean(value);
+          if (!disabled) return;
+          // Eligibility loss ends native hover ownership, including runtime
+          // resting-entry guards. Never clear hovered without its off transition.
+          setHover(target, false);
+          if (state.arming?.target === target) cancelArming();
+        },
+      };
       targets.push(target);
       return target;
     },
