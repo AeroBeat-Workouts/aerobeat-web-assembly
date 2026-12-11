@@ -147,11 +147,11 @@ function themeHost(tier, xr = true) {
   return { ...functions, f, storage, switches, context };
 }
 
-test('actual host catalog/filter puts Aero second for every tier, before admin-only styles', () => {
+test('actual host includes Aero for every tier and preserves the supplied navigable order', () => {
   for (const tier of [null, 'free', 'paid', 'admin']) {
     const h = themeHost(tier), rows = h.themesView().rows;
-    assert.deepEqual(Array.from(rows.slice(0, 4), row => row.id), catalog.themes.map(row => row.id));
-    assert.equal(rows[1].id, 'frutiger-aero');
+    assert.deepEqual(Array.from(rows, row => row.id), themeList().filter(row => !row.adminOnly || tier === 'admin').map(row => row.id));
+    assert.ok(rows.some(row => row.id === 'frutiger-aero'));
     assert.ok(rows.every(row => !row.adminOnly || tier === 'admin'));
     assert.equal(h.themesView().switchLocked, !isThemePickerTier(tier));
   }

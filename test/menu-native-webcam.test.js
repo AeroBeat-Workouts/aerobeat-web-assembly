@@ -79,6 +79,7 @@ test('actual Root bindRound5 uses the sole native CV only for its current visibl
   const updates = new EventEmitter(), writes = [], destroy = [];
   updates.graphicsDevice = { canvas: { clientWidth: 1600, clientHeight: 1000 } };
   const m = { app: updates, screen: { id: 'home' }, hidden: false, destroyed: false,
+    setSelectorsVisible(visible) { this.selectorsVisible = visible; },
     hands: { setWrists: value => writes.push(value), setWebcamControlMode(mode) { this.mode = mode; } }, onDestroy: fn => destroy.push(fn),
     xr: { active: false, onChange: () => () => {} } };
   const raw = { timestampMs: 1000, landmarks: [
@@ -93,6 +94,7 @@ test('actual Root bindRound5 uses the sole native CV only for its current visibl
   const context = vm.createContext({ menu: m, game, pc: {}, state: { mode: 'menu' }, vertical: { route: 'home' }, flatUi: {}, kitHost: null, camera: null,
     ONBOARDING_V2_ROUTES: [], calibrationProfile: { inputMode: () => input }, bindNativeWebcamWrists, cameraMenuControls: createCameraMenuControls({ storage: null }),
     createRound5Host: () => host, attachSharedMenuFraming: () => () => {}, createMenuKit() {},
+    preparePreviewSong() {}, clearPreviewPreparation() {},
     pollCalibrationSetup() {}, pollPausedCalibration() {}, showRound5() {}, refreshSongPreparation() {}, syncFlatGameplay() {}, gameRunActive: () => false });
   const start = appSource.indexOf('function bindRound5(m) {'), end = appSource.indexOf('\nfunction gameRunActive(', start);
   assert.ok(start >= 0 && end > start);
@@ -101,7 +103,11 @@ test('actual Root bindRound5 uses the sole native CV only for its current visibl
   const mapped = () => { tick(); assert.equal(writes.at(-1)?.[0]?.x, 1360); };
   const disabled = () => { tick(); assert.equal(writes.at(-1), null); };
   mapped();
-  context.state.mode = 'game'; disabled(); context.state.mode = 'menu'; mapped();
+  context.state.mode = 'game'; context.flatUi.phase = 'playing'; disabled(); assert.equal(m.selectorsVisible, false);
+  context.flatUi.phase = 'paused'; mapped(); assert.equal(m.selectorsVisible, true);
+  context.flatUi.calibration = {}; disabled(); context.flatUi.calibration = null;
+  context.flatUi.phase = 'between'; disabled(); assert.equal(m.selectorsVisible, false);
+  context.state.mode = 'menu'; mapped(); assert.equal(m.selectorsVisible, true);
   m.xr.active = true; disabled(); m.xr.active = false; mapped();
   m.hidden = true; disabled(); m.hidden = false; mapped();
   input = 'vr'; disabled(); input = 'webcam'; mapped();

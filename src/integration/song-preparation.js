@@ -25,7 +25,7 @@ export function preparationFailureDetails(error, phase) {
 /**
  * The caller owns run/map identity and the visible Between state. Every actual
  * preparation stage receives this same signal; no timeout restarts between stages.
- * @param {{timeoutMs?: number, onProgress?: (progress: {phase: string, loadedBytes: number | null, totalBytes: number | null}) => void}} [options]
+ * @param {{timeoutMs?: number, onProgress?: (progress: {phase: string, loadedBytes: number | null, totalBytes: number | null, job?: import('./next-song.js').SongJob}) => void}} [options]
  */
 export function createSongPreparation({ timeoutMs = SONG_PREPARATION_TIMEOUT_MS, onProgress = () => {} } = {}) {
   const controller = new AbortController();
@@ -40,6 +40,7 @@ export function createSongPreparation({ timeoutMs = SONG_PREPARATION_TIMEOUT_MS,
     if (typeof phase === 'string' && phase !== progress.phase) {
       progress.phase = phase; progress.loadedBytes = null; progress.totalBytes = null;
     }
+    if (next.job) progress.job = Object.freeze({ ...next.job });
     if (Number.isFinite(next.loadedBytes) && next.loadedBytes >= 0) progress.loadedBytes = next.loadedBytes;
     if (Number.isFinite(next.totalBytes) && next.totalBytes >= 0) progress.totalBytes = next.totalBytes;
     onProgress({ ...progress });

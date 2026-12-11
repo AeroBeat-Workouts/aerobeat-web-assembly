@@ -218,6 +218,37 @@ test('real runtime rejects overlapping direct swaps without disposing either wor
   assert.deepEqual(f.events, []);
 });
 
+test('real runtime destruction while supplier load awaits retires every late allocation and never applies or fades in', async () => {
+  const allocated = [];
+  class Resource { constructor() { this.releases = 0; allocated.push(this); } destroy() { this.releases++; } }
+  const pc = Object.fromEntries(['Mesh', 'Texture', 'StandardMaterial', 'ShaderMaterial'].map(name => [name, Resource]));
+  const ctx = { entity: () => new Resource(), mesh: () => new Resource(), texture: () => new Resource() };
+  let resume, entered;
+  const pendingImage = new Promise(resolve => { resume = resolve; });
+  const loading = new Promise(resolve => { entered = resolve; });
+  const run = nativeWorldSwitch({ pc, ctx, createThemeWorld });
+  run.f.loadWorld = async () => {
+    const context = run.f.world.context;
+    context.entity('before-image'); new context.pc.Texture();
+    entered(); await pendingImage;
+    // A supplier continuation can still allocate after the owning runtime has gone away.
+    context.entity('late-image-root'); context.mesh(); context.texture();
+    for (const Type of [context.pc.Mesh, context.pc.Texture, context.pc.StandardMaterial, context.pc.ShaderMaterial]) new Type();
+    run.f.world.own(new Resource());
+  };
+  const swapping = run.swap({ id: 'aero' }, () => run.events.push('apply'));
+  await loading;
+  // Same owning actions as runtime.destroy while theme.load is pending.
+  run.f.destroyed = true; run.f.world.dispose();
+  assert.equal(allocated.length, 2); assert.ok(allocated.every(resource => resource.releases === 1));
+  resume(); await swapping;
+  run.f.world.dispose();
+  assert.equal(allocated.length, 10);
+  assert.ok(allocated.every(resource => resource.releases === 1), 'late resources/entities retire immediately, not on a second dispose');
+  assert.deepEqual(run.events, ['fade:0-1', 'verbs', 'dispose']);
+  assert.equal(run.f.changingTheme, false); assert.equal(run.f.loadingTheme, false); assert.equal(run.cover.root.enabled, false);
+});
+
 test('real runtime failed world load disposes partial resources and restores the previous world', async () => {
   let calls = 0;
   const { swap, events, f } = nativeWorldSwitch({ loadWorld: async () => { if (++calls === 1) throw new Error('asset load'); } });

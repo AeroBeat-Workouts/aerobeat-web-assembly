@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { bindMenuTheme, setPalette, palette, TEXT_MIN, BODY, H3, H2, H1, TARGET_MIN, TARGET_HAND, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
+import { bindMenuTheme, setPalette, palette, TEXT_MIN, BODY, H3, H2, H1, TARGET_MIN, TARGET_HAND, TARGET_GAP, CALIBRATION_ICON_PATHS } from '@aerobeat/web-ui/menu-kit';
 import * as aqua from '@aerobeat/theme-frutiger-aqua/primitives';
 import * as gameplay from '../src/integration/gameplay-v2.js';
 const { renderPausedV2, renderBetweenV2, renderPlayingV2, renderResultsV2 } = gameplay;
@@ -24,7 +24,7 @@ function vector(x = 0, y = 0, z = 0) {
 }
 // Opt-in synchronous eager capture reuses the same draw observation as manual draws.
 function paintPart(p, { fontSensitive = false } = {}) {
-  const painted = [], texts = [], images = [], arcs = [], strokes = [], fills = [], outlines = []; let shape;
+  const painted = [], texts = [], images = [], arcs = [], strokes = [], fills = [], outlines = [], svgPaths = []; let shape;
   // Synthetic advances, NOT browser Canvas/font proof. Unlike the legacy7px
   // double, this model forces real public painters to measure the selected size.
   const g = new Proxy({ measureText(s) {
@@ -35,13 +35,18 @@ function paintPart(p, { fontSensitive = false } = {}) {
     strokeText(text, x, y) { outlines.push({ text: String(text), x, y, ink: this.strokeStyle, width: this.lineWidth, font: this.font }); },
     drawImage(img) { images.push(img); }, arc(...args) { arcs.push(args); },
     beginPath() { shape = undefined; }, roundRect(...args) { shape = args; },
-    fill() { fills.push({ shape, ink: this.fillStyle }); }, fillRect(...args) { fills.push({ shape: args, ink: this.fillStyle }); },
+    fill(path) { if (path) svgPaths.push(path.svg); fills.push({ shape, ink: this.fillStyle }); }, fillRect(...args) { fills.push({ shape: args, ink: this.fillStyle }); },
     moveTo(...args) { strokes.push(['moveTo', ...args]); }, lineTo(...args) { strokes.push(['lineTo', ...args]); },
-    stroke() { strokes.push(['stroke', this.strokeStyle]); },
+    stroke(path) { if (path) svgPaths.push(path.svg); strokes.push(['stroke', this.strokeStyle]); },
     createLinearGradient() { return { addColorStop() {} }; }, createRadialGradient() { return { addColorStop() {} }; } },
   { get: (obj, key) => key in obj ? obj[key] : () => {} });
-  p.draw?.(g, p.w, p.h, p);
-  return { painted, texts, images, arcs, strokes, fills, outlines };
+  // Node has no browser Path2D. Keep the supplied SVG bytes observable rather
+  // than replacing its geometry or skipping the production painter.
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'Path2D');
+  if (!previous) Object.defineProperty(globalThis, 'Path2D', { configurable: true, value: class { constructor(svg) { this.svg = svg; } } });
+  try { p.draw?.(g, p.w, p.h, p); }
+  finally { if (!previous) delete globalThis.Path2D; }
+  return { painted, texts, images, arcs, strokes, fills, outlines, svgPaths };
 }
 function fixture(render, patch = {}, callbacks = {}, { eager = false } = {}) {
   const items = new Set(), calls = [], removed = [], reveals = [], disposals = [], listeners = new Set(); let serial = 0;
@@ -84,7 +89,7 @@ function fixture(render, patch = {}, callbacks = {}, { eager = false } = {}) {
     raw(name) { const p = find(name); assert.ok(p, name); p.onSelect?.(); },
     counts() { return new Map([...items].map(p => [p, [p.sets, p.redraws]])); },
     draw(only) {
-      const output = { painted: [], texts: [], images: [], arcs: [], strokes: [], fills: [], outlines: [] };
+      const output = { painted: [], texts: [], images: [], arcs: [], strokes: [], fills: [], outlines: [], svgPaths: [] };
       for (const p of only ? [find(only)] : items) if (p && !p.hidden) {
         const next = paintPart(p); for (const key of Object.keys(output)) output[key].push(...next[key]);
       }
@@ -301,6 +306,22 @@ test('Between progress uses only explicit finite0..100 percent, never infers fro
     }
     f.screen.update({ ...f.view, loadedBytes: undefined }); assert.ok(!progress().painted.some(s => s.replaceAll(',', '').includes('12345')));
     assert.deepEqual(f.calls, []);
+  } finally { f.cleanup(); }
+});
+
+test('Between detached conversion has last-observed state/time, Check status and Cancel, never error/ready/countdown', () => {
+  const f = fixture(renderBetweenV2, { preparing: true, conversionPending: true, pendingState: 'leased', pendingObservedAt: 1234,
+    canRetry: true, canCancel: true, remainingSec: 5 });
+  try {
+    const painted = f.draw().painted;
+    assert.ok(painted.includes('Server conversion pending'));
+    assert.ok(painted.some(s => s.startsWith('Last seen: leased')));
+    assert.ok(!painted.some(s => s.includes("Couldn't load") || s.includes('Ready') || s.includes('starting in') || s.includes('%')));
+    assert.ok(f.draw('between-retry').painted.includes('Check'));
+    assert.ok(f.draw('between-exit').painted.includes('Cancel'));
+    assert.equal(f.find('between-progress').betweenPhase, 'pending');
+    f.press('between-retry'); f.press('between-exit');
+    assert.deepEqual(f.calls, [['retry'], ['end']]);
   } finally { f.cleanup(); }
 });
 
@@ -562,4 +583,19 @@ test('remove/reveal stay scoped/idempotent; retired raw requests and updates are
       assert.deepEqual([...f.items], [foreign]); assert.deepEqual(f.calls, []);
     } finally { f.cleanup(); }
   }
+});
+
+test('webcam Playing Pause uses supplied T-pose SVG, live measured fill and keeps mouse Pause', t => {
+  const f = fixture(renderPlayingV2, { canPause: true, pauseHoldProgress: .5 });
+  try {
+    const output = f.draw('hud-pause');
+    assert.deepEqual(output.svgPaths, CALIBRATION_ICON_PATHS, 'public painter receives the supplied SVG paths, not replacement geometry');
+    assert.ok(output.painted.includes('Hold T-pose to pause'));
+    assert.ok(output.fills.some(fill => fill.shape?.[2] === 220 && fill.shape?.[3] === 6), 'native half-hold fills half the440px Pause control');
+    f.press('hud-pause'); assert.deepEqual(f.calls, [['pause']]);
+    f.screen.update({ ...f.view, pauseHoldProgress: 0 });
+    assert.equal(f.find('hud-pause').pauseHoldProgress, 0);
+    f.screen.update({ ...f.view, xr: true });
+    assert.equal(f.find('hud-pause').webcamPause, false);
+  } finally { f.cleanup(); }
 });

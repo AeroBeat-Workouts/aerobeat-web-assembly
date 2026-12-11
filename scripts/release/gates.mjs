@@ -149,6 +149,26 @@ export function planGates(ctx) {
   add({ name: 'fixtures-pinned', group: 'e2e', required: true, cwd: tooling, dryArgs: `fetch https://api.beatsaver.com/maps/id/<mapId> for ${fixtures.maps.map((m) => m.mapId).join(', ')}; versions[0].hash must equal versionHash; its downloadURL must answer a ranged GET and be allowed by the page CSP connect-src`, fn: checkPins });
   const journeys = opts.journeys ? [`--journey=${opts.journeys}`] : [];
   add({ name: 'integration', group: 'e2e', required: true, cwd: repo, script: 'scripts/e2e-integration.mjs', args: ['node', 'scripts/e2e-integration.mjs', ...(pub ? [pub] : ['--local']), ...journeys], port: pub ? undefined : 5173, applies: pub ? undefined : mustBuild });
+  // Observed P0: generic integration did not exercise server preparation. These
+  // required cases use approved existing identities/fixtures, never choose a new
+  // map automatically. Missing live cases fail before any model request/browser.
+  const searchBuiltUrl = pub ?? process.env.AEROBEAT_RC_BUILT_URL;
+  for (const sample of [
+    { name: 'beatsaver-search-pending-play', map: process.env.AEROBEAT_RC_COLD_MAP, query: 'Linkin Park', failed: false },
+    { name: 'beatsaver-search-backend-error', map: process.env.AEROBEAT_RC_FAILED_MAP, query: process.env.AEROBEAT_RC_FAILED_QUERY, failed: true },
+  ]) {
+    add({ name: sample.name, group: 'e2e', required: true, cwd: repo, script: 'scripts/e2e-integration.mjs',
+      args: ['node', 'scripts/e2e-integration.mjs', searchBuiltUrl ?? '', '--journey=workout-entitlements',
+        '--workout-account=admin-on', '--workout-account-cleared', '--round5-mode=flat',
+        `--beatsaver-search=${sample.query ?? ''}`, `--beatsaver-map=${sample.map ?? ''}`, ...(sample.failed ? ['--beatsaver-expect-error'] : [])],
+      applies: async () => {
+        if (!pub && ctx.buildFailed) return { status: 'fail', reason: 'build failed' };
+        if (!sample.map?.trim() || !sample.query?.trim()) return { status: 'fail', reason: `approved ${sample.failed ? 'producer-failed map/query (AEROBEAT_RC_FAILED_MAP/QUERY)' : 'cold Linkin Park map (AEROBEAT_RC_COLD_MAP)'} not supplied; case remains unrun` };
+        if (!searchBuiltUrl) return { status: 'fail', reason: 'explicit candidate built URL required via --url or AEROBEAT_RC_BUILT_URL; workout journey has no local-server fallback' };
+        if (!process.env.AEROBEAT_WORKOUT_ACCOUNT_TOKEN || !process.env.AEROBEAT_E2E_BROWSER_WS) return { status: 'fail', reason: 'existing cleared workout-account token and owned browser WS required; no automatic account, model fixture or browser setup' };
+        return null;
+      } });
+  }
   const guest = fixtureFor(fixtures, 'integration-api', 'guestSong'), song = fixtureFor(fixtures, 'integration-api', 'song');
   const localOnly = async () => (pub ? /** @type {Verdict} */ ({ status: 'n/a', reason: 'serves the local build on localhost:5173 (API CORS); covered locally' }) : mustBuild());
   add({ name: 'integration-api', group: 'e2e', required: true, cwd: repo, script: 'scripts/e2e-integration-api.mjs', port: 5173, args: ['node', 'scripts/e2e-integration-api.mjs', '--only=fallback,review,guest-403', `--guest-song=${guest?.mapId ?? '5aa2'}`], applies: localOnly });

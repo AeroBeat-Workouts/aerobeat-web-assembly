@@ -114,7 +114,9 @@ const nextSong = createNextSongPreparation(async (map, via, options, run) => {
   return selection;
 }, async (selection, { signal }) => {
   if (selection) await game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: selection, signal });
-});
+}, (run, map) => JSON.stringify([map.provider ?? 'beatsaver', map.mapId ?? map.id, map.versionHash ?? null,
+  run.recipe, run.settings, vertical.previewAuthGeneration, state.athleteTier,
+  calibrationUi.accountId, calibrationUi.generation, game.connectedGeneration]));
 /** GET /v1/inbox, POST /v1/inbox/:id/read (signed in; null = no inbox shown). */
 const inbox = createInbox({ request: (path, o) => auth.api.request(path, o), signedIn: () => auth.signedIn });
 /** The public site, for "Learn more" and message links (the review page may run on another origin). */
@@ -278,8 +280,14 @@ function bindRound5(m) {
     });
   let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false;
   m.hands.setWebcamControlMode(cameraMenuControls.value);
-  const offMenuWrists = bindNativeWebcamWrists(m, game, () => !tornDown && menu === m &&
-    state.mode === "menu" && !m.hidden && !m.xr.active && calibrationProfile.inputMode() === "webcam");
+  const offMenuWrists = bindNativeWebcamWrists(m, game, () => {
+    const visible = !tornDown && menu === m && !m.hidden &&
+      (state.mode === "menu" || state.mode === "game" && flatUi.phase === "paused" && !flatUi.calibration);
+    // Clearing tracked wrists alone restores simulated mouse wrists. Hide the
+    // artwork explicitly during Play, without disabling the mouse Pause target.
+    m.setSelectorsVisible?.(m.xr.active || visible);
+    return visible && !m.xr.active && calibrationProfile.inputMode() === "webcam";
+  });
   const disposeHost = host.dispose.bind(host);
   host.dispose = () => {
     if (tornDown) return;
@@ -366,7 +374,7 @@ function flatGameView(snapshot) {
     currentIndex: run.position, nextSongIndex: run.position,
     completedIndices: run.songs.flatMap((song, i) => song.end === "completed" ? [song.index ?? i] : []),
     score: hud?.score, combo: hud?.combo, sign: hud?.sign, level: hud?.level, feedback: hud?.feedback,
-    positionSec: hud?.positionSec, durationSec: hud?.durationSec,
+    positionSec: hud?.positionSec, durationSec: hud?.durationSec, pauseHoldProgress: hud?.pauseHoldProgress,
     canPause: session?.state === "playing" && typeof game.pause === "function",
     canNextSong: navigation && Boolean(run.queue[run.position + 1]),
     canRecalibrate: paused && !flatUi.busy && !run.exiting && !run.preparation &&
@@ -399,17 +407,19 @@ function refreshSongPreparation() {
   const view = flatGameView(), outgoing = run.songs.at(-1);
   const outgoingIndex = outgoing?.index ?? (run.position - 1);
   showFlatGameplay("between", { ...view, preparing: true, busy: preparation.status === "loading",
-    canCancel: true, canSkip: true, canRetry: preparation.status === "error",
+    canCancel: true, canSkip: true, canRetry: ["error", "pending"].includes(preparation.status),
+    conversionPending: preparation.status === "pending", detached: preparation.status === "pending",
+    pendingState: preparation.job?.state, pendingObservedAt: preparation.job?.observedAt,
     error: preparation.status === "error" ? "Couldn't load the next song." : undefined,
     loadingPhase: preparation.phase, loadedBytes: preparation.loadedBytes ?? undefined, totalBytes: preparation.totalBytes ?? undefined,
-    status: preparation.status === "error" ? "Couldn't load the next song." : "Preparing song",
+    status: preparation.status === "pending" ? "Server conversion pending (last observed)" : preparation.status === "error" ? "Couldn't load the next song." : "Preparing song",
     remainingSec: undefined, countdownPaused: undefined, score: outgoing?.score,
     nextSong: view.playlist.songs[run.position], lastSong: outgoing ? view.playlist.songs[outgoingIndex] : undefined,
     completionText: outgoing?.end === "completed" ? "Song complete" : "" });
 }
 function retrySongPreparation() {
   const run = state.run;
-  if (!gameRunActive() || run.exiting || run.preparation?.status !== "error") return;
+  if (!gameRunActive() || run.exiting || !["error", "pending"].includes(run.preparation?.status)) return;
   run.preparation.operation.cancel();
   nextSong.clear();
   void playSong(run);
@@ -1400,8 +1410,6 @@ function themesView() {
   const picker = isThemePickerTier(state.athleteTier), admin = state.athleteTier === "admin";
   const metadata = themeCatalog.themes.map((t) => ({ id: t.id, previewImage: t.previewUrl }));
   const rows = themeList(metadata).filter((row) => (!row.adminOnly || admin) && themeCatalog.themes.some((t) => t.id === row.baseId) && registry.get(row.baseId))
-    // Public worlds first, in catalog order: Aero must not sit below all admin style variants.
-    .sort((a, b) => Number(a.adminOnly) - Number(b.adminOnly) || themeCatalog.themes.findIndex((t) => t.id === a.baseId) - themeCatalog.themes.findIndex((t) => t.id === b.baseId))
     .map((row) => ({ ...row, locked: false, sub: row.adminOnly ? "Admin style" : "" }));
   return menuIdentityView({ rows, switchLocked: !picker, currentId: vertical.kitThemeId ?? registry.current().id,
     me: state.athleteTier === null ? null : { tier: state.athleteTier },
@@ -1633,8 +1641,14 @@ async function playSong(run) {
     mountFlatGameplay(run);
   } catch (error) {
     if (!owns()) return;
-    console.error("aerobeat workout preparation failed:", preparationFailureDetails(preparation.operation.signal.reason ?? error, preparation.phase));
-    preparation.status = "error";
+    const reason = preparation.operation.signal.reason ?? error;
+    // A deadline ends this UI observation, not the shared queued generation.
+    // Only an actually observed pending response qualifies; failed jobs and
+    // package/audio/native startup errors remain ordinary errors.
+    const pending = reason?.name === "TimeoutError" && ["queued", "leased"].includes(preparation.job?.state);
+    if (!pending) console.error("aerobeat workout preparation failed:", preparationFailureDetails(reason, preparation.phase));
+    preparation.status = pending ? "pending" : "error";
+    if (pending) say(""); // Do not leave an active-preparation toast after detaching.
     preparation.dirty = true;
     // The original error remains at signal.reason; UI copy contains no private URLs.
     refreshSongPreparation();

@@ -4,7 +4,9 @@
 // Complete update(next) replaces the view; update() retains it for framing only.
 import { part, onboardingButton, homeV2Chevron, disableTarget, text, fitText, palette,
   rr, glyph, coverDisc, FONT, TEXT_MIN, BODY, H3, H2, H1,
-  TARGET_MIN, TARGET_HAND, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
+  TARGET_MIN, TARGET_HAND, TARGET_GAP, drawCalibrationIcon } from '@aerobeat/web-ui/menu-kit';
+
+import { lockWebcamHud } from './webcam-hud.js';
 
 const known = n => typeof n === 'number' && Number.isFinite(n) && n >= 0;
 const time = n => known(n) ? `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}` : '—';
@@ -16,14 +18,16 @@ const nextIndex = v => Number.isInteger(v.nextSongIndex) && v.nextSongIndex >= 0
 const duration = v => known(v.durationSec) ? v.durationSec : current(v)?.durationSec;
 const progress = v => known(v.positionSec) && known(duration(v)) && duration(v) > 0 ? Math.min(1, v.positionSec / duration(v)) : null;
 const same = (a, b) => a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
-const preparationError = v => typeof v.error === 'string' && v.error ? "Couldn't load the next song." : '';
+const preparationError = v => v.conversionPending === true ? 'Server conversion pending'
+  : typeof v.error === 'string' && v.error ? "Couldn't load the next song." : '';
 const preparationPhase = v => typeof v.loadingPhase === 'string' ? v.loadingPhase : '';
 const preparing = v => v.preparing === true || Boolean(preparationError(v) || preparationPhase(v));
-const byteProgress = v => known(v.loadedBytes) ? `${v.loadedBytes.toLocaleString('en-US')}${known(v.totalBytes) ? ` / ${v.totalBytes.toLocaleString('en-US')}` : ''} bytes` : '';
+const byteProgress = v => v.conversionPending === true && ['queued', 'leased'].includes(v.pendingState) && known(v.pendingObservedAt)
+  ? `Last seen: ${v.pendingState} · ${new Date(v.pendingObservedAt).toLocaleTimeString('en-GB', { hour12: false })}` : known(v.loadedBytes) ? `${v.loadedBytes.toLocaleString('en-US')}${known(v.totalBytes) ? ` / ${v.totalBytes.toLocaleString('en-US')}` : ''} bytes` : '';
 // Only the host's explicit percentage is a percentage. Byte totals can describe
 // one download rather than the entire preparation operation; do not invent one.
 const preparationPercent = v => known(v.progressPercent) && v.progressPercent <= 100 ? v.progressPercent : null;
-const preparationState = v => preparationError(v) ? 'error' : preparing(v) ? 'loading' : v.nextReady === true ? 'ready' : 'unknown';
+const preparationState = v => v.conversionPending === true ? 'pending' : preparationError(v) ? 'error' : preparing(v) ? 'loading' : v.nextReady === true ? 'ready' : 'unknown';
 const volume = (v, key) => known(v.volume?.[key]) && v.volume[key] <= 10 ? v.volume[key] : null;
 
 function progressBar(g, x, y, w, h, fraction, muted = false) {
@@ -217,12 +221,13 @@ export function renderBetweenV2(kit, view, actions = {}) {
       // Keep the full Exit label at the public font size rather than compress it
       // beside its icon. The three actions/order/25px gaps remain the reference's.
       const x = i => X - W / 2 + GAP + widths.slice(0, i).reduce((sum, w) => sum + w + GAP, 0) + widths[i] / 2;
-      s.action({ name: 'between-retry', x: x(0), y, w: widths[0], h: TARGET_MIN, label: 'Retry', icon: 'restart', accent: true }, 'retry', () => [], v => v.canRetry === true);
+      s.action({ name: 'between-retry', x: x(0), y, w: widths[0], h: TARGET_MIN, label: 'Retry', icon: 'restart', accent: true }, 'retry', () => [], v => v.canRetry === true,
+        v => ({ label: v.conversionPending === true ? 'Check' : 'Retry' }));
       s.action({ name: 'between-skip', x: x(1), y, w: widths[1], h: TARGET_MIN, label: 'Skip song', icon: 'skip' }, 'skip', () => [], v => v.canSkip === true, () => ({}), () => [], v => v.canSkip === true);
-      s.action({ name: 'between-exit', x: x(2), y, w: widths[2], h: TARGET_MIN, label: 'Exit workout', icon: 'quit' }, 'end', () => [], () => true, () => ({}), () => [], v => v.canCancel === true);
+      s.action({ name: 'between-exit', x: x(2), y, w: widths[2], h: TARGET_MIN, label: 'Exit workout', icon: 'quit' }, 'end', () => [], () => true, v => ({ label: preparing(v) ? 'Cancel' : 'Exit workout' }), () => [], v => v.canCancel === true);
     } else {
       const w = (W - 3 * GAP) / 2, x = i => X + (i ? 1 : -1) * (w + GAP) / 2;
-      s.action({ name: 'between-exit', x: x(0), y, w, h: TARGET_MIN, label: 'Exit workout', icon: 'quit' }, 'end', () => [], () => true, () => ({}), () => [], v => v.canCancel === true);
+      s.action({ name: 'between-exit', x: x(0), y, w, h: TARGET_MIN, label: 'Exit workout', icon: 'quit' }, 'end', () => [], () => true, v => ({ label: preparing(v) ? 'Cancel' : 'Exit workout' }), () => [], v => v.canCancel === true);
       s.action({ name: 'between-next', x: x(1), y, w, h: TARGET_MIN, accent: true }, v => preparing(v) ? 'skip' : 'next', () => [],
         v => preparing(v) ? v.canSkip === true : v.nextReady === true,
         v => ({ label: preparing(v) ? 'Skip song' : 'Start now', icon: preparing(v) ? 'skip' : 'play' }), () => [], v => preparing(v) && v.canSkip === true);
@@ -317,11 +322,18 @@ export function renderPlayingV2(kit, view, actions = {}) {
     s.action({ name: 'hud-pause', kind: 'panel', noMat: false, x: 260, y: 821, w: 440, h: TARGET_MIN, depth: 1.55,
       label: 'Pause workout', draw(g, w, h, item) {
         const ink = item.disabled ? palette.disabled : palette.text;
+        if (item.webcamPause) {
+          drawCalibrationIcon(g, 16, (h - 52) / 2, 52, ink);
+          fitText(g, 'Hold T-pose to pause', 82, h / 2 + 8, { size: BODY, minSize: TEXT_MIN, color: ink, max: w - 98 });
+          progressBar(g, 0, h - 6, w, 6, item.pauseHoldProgress);
+          return;
+        }
         g.save(); g.font = `700 ${BODY}px ${FONT}`; const tw = g.measureText('Pause workout').width; g.restore();
         const x = (w - tw - 36) / 2;
         glyph(g, 'pause', x + 10, h / 2, 11, ink);
         text(g, 'Pause workout', x + 36, h / 2 + 8, { size: BODY, color: ink, max: w - 60 });
-      } }, 'pause', () => [], v => v.canPause === true, () => ({ fade: 0.6 }));
+      } }, 'pause', () => [], v => v.canPause === true, v => ({ fade: 0.6, webcamPause: !v.xr,
+        pauseHoldProgress: known(v.pauseHoldProgress) ? Math.min(1, v.pauseHoldProgress) : 0 }));
   });
   // Age changes affect native transform/material only, never allocate/repaint a
   // texture. Seed these before any label-change draw on the next complete view.
@@ -334,5 +346,9 @@ export function renderPlayingV2(kit, view, actions = {}) {
   const update = presented.update;
   presented.update = next => { syncFeedback(next ?? presented.view); update(next); };
   syncFeedback(presented.view);
+  const unlockHud = !view.xr ? lockWebcamHud(kit, presented.parts.filter(p =>
+    ['hud-score', 'hud-panel', 'hud-pause'].includes(p.name))) : () => {};
+  const remove = presented.remove;
+  presented.remove = () => { unlockHud(); remove(); };
   return presented;
 }

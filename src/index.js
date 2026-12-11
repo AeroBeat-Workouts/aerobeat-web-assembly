@@ -79,6 +79,7 @@ import { boxingUpcomingActions, createGloveRotationTracker, gloveMotionVector, s
 import { squareRadialSaberTarget } from "./saber-zone-direction.js";
 import { createFrameSplineEquipmentProjector, reprojectSplineEquipmentPose } from "./spline-equipment-projection.js";
 import { createTestWebcamSampler, normalizeTestWebcamFps } from "./test-webcam-sampler.js";
+import { createWebcamPauseHold } from "./webcam-pause-hold.js";
 import { canonicalEquipmentConfigIdentityInput, canonicalEquipmentConfigJson, serializeEquipmentConfigYaml, validateEquipmentConfig } from "./equipment-config.js";
 import { equipmentConfigDefaults } from "./equipment-config-defaults.js";
 import { testEquipmentInput, testEquipmentMouseHands, visualTestProductionInput } from "./test-equipment-authoring.js";
@@ -1238,11 +1239,18 @@ export class AeroGame extends HTMLElement {
     this.assertConnected();
     if (this.recordedTestPlayback) { await this.pauseRecordedTest(); return this.getSnapshot(); }
     const generation = this.connectedGeneration; const graph = this.graph;
-    this.invalidateVisualTestInteraction();
-    this.stopFrameLoop(); this.detachPrivateCameraPresentation();
-    await Promise.allSettled([graph.audio.pause(), graph.cv.stop()]);
+    this.invalidateVisualTestInteraction(); this.webcamPauseHold?.suspend();
+    // Visible hosted webcam Pause borrows the same raw CV feed for menu wrists.
+    // The gameplay loop stops: these paused frames never enter body-grid input.
+    const keepWebcam = Boolean(this.hostedFlat && !this.hostedFlat.preparing && !this.hostedPlayEnding &&
+      this.sessionInputKind === "camera" && graph.gameplay.getSnapshot().session.purpose === "play" &&
+      !this.menuOpen && !document.hidden && ["manual", "round5_pause", "tpose"].includes(reason) &&
+      ["playing", "countdown", "paused_manual"].includes(graph.gameplay.getSnapshot().session.state) &&
+      graph.cv.running && this.activeCvSource);
+    this.stopFrameLoop(); if (!keepWebcam) this.detachPrivateCameraPresentation();
+    await Promise.allSettled([graph.audio.pause(), ...(keepWebcam ? [] : [graph.cv.stop()])]);
     if (!this.isCurrent(generation, graph)) return this.getSnapshot();
-    graph.video.pause(this.videoElement());
+    if (!keepWebcam) graph.video.pause(this.videoElement());
     try { graph.gameplay.pause(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0)), boundedString(reason, "manual")); if (graph.gameplay.getSnapshot().session.state === "paused_manual") this.synchronizePausedClock(graph); } catch { /* not configured */ }
     this.syncContentPlayback(); this.publish("session_changed");
     return this.getSnapshot();
@@ -1263,10 +1271,13 @@ export class AeroGame extends HTMLElement {
       if (!this.isSessionCurrent(sessionGeneration, connectionGeneration, graph) || document.hidden) return this.getSnapshot();
       graph.gameplay.setLeaseSnapshot(aeroGameMediaLeaseCoordinator.snapshot());
       if (!visualTest && !xrInput) {
-        if (retainedCameraBefore) { this.attachRetainedCamera(); mediaActivated = true; await graph.video.play(this.videoElement()); }
-        if (!this.isSessionCurrent(sessionGeneration, connectionGeneration, graph) || document.hidden) return this.getSnapshot();
-        mediaActivated = true; await this.startCv();
-        if (!this.isSessionCurrent(sessionGeneration, connectionGeneration, graph) || document.hidden) return this.getSnapshot();
+        const borrowedPauseFeed = this.hostedFlat && graph.cv.running && this.activeCvSource && !this.videoElement().paused;
+        if (!borrowedPauseFeed) {
+          if (retainedCameraBefore) { this.attachRetainedCamera(); mediaActivated = true; await graph.video.play(this.videoElement()); }
+          if (!this.isSessionCurrent(sessionGeneration, connectionGeneration, graph) || document.hidden) return this.getSnapshot();
+          mediaActivated = true; await this.startCv();
+          if (!this.isSessionCurrent(sessionGeneration, connectionGeneration, graph) || document.hidden) return this.getSnapshot();
+        }
       }
       try { graph.gameplay.resume(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0))); gameplayResumed = true; } catch { /* not configured */ }
       if (!gameplayResumed || !this.isSessionCurrent(sessionGeneration, connectionGeneration, graph) || document.hidden) return this.getSnapshot();
@@ -3478,6 +3489,17 @@ export class AeroGame extends HTMLElement {
     };
   }
 
+  /** Read the native measured T-pose checklist; Pause never commits body metrics. */
+  updateWebcamPauseHold(graph, now) {
+    const session = graph.gameplay.getSnapshot().session;
+    this.webcamPauseHold ??= createWebcamPauseHold();
+    const enabled = Boolean(this.hostedFlat && !this.hostedFlat.preparing && !this.hostedPlayEnding &&
+      this.sessionInputKind === "camera" && session.purpose === "play" && session.state === "playing" &&
+      !this.menuOpen && !document.hidden && graph.cv.running);
+    if (this.webcamPauseHold.advance({ enabled, sessionId: this.sessionGeneration,
+      input: graph.input.getSnapshot(), now, source: this.activeCvSource })) void this.pause("tpose").catch(error => this.handleError(error));
+  }
+
   runDisplayFrame(graph = this.graph) {
     if (!graph || this.bodyTracking?.graph === graph) return;
     try {
@@ -3509,6 +3531,7 @@ export class AeroGame extends HTMLElement {
           this.midGameRecalibrationDisabled = midGameActive;
           if (typeof graph.input.setMidGameRecalibrationEnabled === "function") graph.input.setMidGameRecalibrationEnabled(!midGameActive);
         }
+        this.updateWebcamPauseHold(graph, frameNow);
         const awaitingAudioStart = beforeAdvance.state === "playing" && this.audioSyncPending && graph.audio.getStatus().state !== "playing";
         const awaitingAudioFreeze = ["calibrating", "paused_tracking", "countdown"].includes(beforeAdvance.state) && (this.audioSyncPending || !audioClockAlignedWithGameplay(beforeAdvance, audioClock));
         let frameEquipmentPoses = null;
@@ -4063,6 +4086,7 @@ export class AeroGame extends HTMLElement {
       score: typeof partition?.score === "number" && Number.isFinite(partition.score) ? partition.score : null,
       combo: typeof partition?.combo === "number" && Number.isFinite(partition.combo) ? partition.combo : null,
       sign, level: Number.isFinite(servedLevel) ? servedLevel - 1 : null,
+      pauseHoldProgress: this.sessionInputKind === "camera" && session.state === "playing" ? this.webcamPauseHold?.progress ?? 0 : 0,
       positionSec: hasTime ? nowMs / 1000 : null,
       durationSec: typeof duration === "number" && Number.isFinite(duration) && duration >= 0 ? duration : null,
       feedback: hasTime && session.state === "playing" && (!replay || (replay.playing && !replay.rebuilding && !replay.complete && replay.frame))

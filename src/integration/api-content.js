@@ -241,7 +241,7 @@ export function waitForToken(tokenReady, ms) {
  * POST /v1/picks for a signed-in athlete (free for playlist songs).
  * @typedef {(song: {provider: string, mapId: string}, via: "daily" | "playlist", signal?: AbortSignal) => Promise<unknown>} Pick
  * @typedef {(bundle: Parameters<typeof exportConvertedPackages>[0]["bundle"], song: Uint8Array, source: ExportedSource, options?: {encodedFamilyJson?: string}) => Promise<{collectionId: string, packageId: string}>} ImportConverted
- * @typedef {{importPackages: ImportPackages | null, importConverted?: ImportConverted, pick?: Pick, recipe?: SelectedRecipe | null, signal?: AbortSignal, checkpoint?: () => Promise<void>, onProgress?: (progress: SongProgress) => void}} SongPorts
+ * @typedef {{importPackages: ImportPackages | null, importConverted?: ImportConverted, pick?: Pick, recipe?: SelectedRecipe | null, resumeJob?: import('./next-song.js').SongJob, signal?: AbortSignal, checkpoint?: () => Promise<void>, onProgress?: (progress: SongProgress) => void}} SongPorts
  */
 
 /** @typedef {{musicalVariants: {profile: "selected-v1", mode: "flow" | "boxing" | "mixed", lane: "off" | "90" | "360", knees?: boolean}}} SelectedRecipe */
@@ -291,28 +291,40 @@ function requireSelectedProfile(response, selector) {
   if (Object.keys(profile).length !== 4 || !Object.keys(requested).every(key => profile[key] === requested[key])) throw new Error("selected workout profile mismatch or unavailable");
 }
 
+/** Observe only the exact returned job, retaining its last real response for UI detachment.
+ * Re-entry is GET-only: never resubmit a known generation.
+ * @param {ApiClient} api @param {{provider: string, mapId: string}} song @param {SongPorts} ports @param {string|null} selector @param {string} via */
+async function resolveSongJob(api, song, ports, selector, via) {
+  const resume = ports.resumeJob;
+  if (resume && (resume.provider !== song.provider || resume.mapId !== song.mapId || resume.selector !== selector)) throw new Error('Pending song identity mismatch');
+  if (resume && selector !== null && new URL(resume.location, API_BASE).searchParams.get('musicalVariants') !== selector) throw new Error('selected workout job Location profile mismatch');
+  songProgress(ports, { phase: resume ? 'job' : 'request', ...(resume ? { job: resume, state: resume.state } : {}) });
+  let response = resume ? await api.getJson(resume.location, { signal: ports.signal })
+    : await api.submitPick({ provider: song.provider, mapId: song.mapId, via, ...(selector === null ? {} : { recipe: { musicalVariants: JSON.parse(selector) } }) }, ports.signal);
+  const location = resume?.location ?? response.location;
+  for (let polls = 0; ; polls++) {
+    if (response.status !== 200 && response.status !== 202) throw new Error(serviceReason(response));
+    const state = String(response.body?.state);
+    if (location) songProgress(ports, { phase: 'job', state,
+      job: Object.freeze({ location, provider: song.provider, mapId: song.mapId, selector, state, observedAt: Date.now() }) });
+    if (state === 'failed') throw new Error(serviceReason(response));
+    if (selector !== null && response.body?.selectedMusicalProfile !== undefined) requireSelectedProfile(response, selector);
+    if (state === 'done') return response;
+    if (!['queued', 'leased'].includes(state) || !location) throw new Error(selector === null ? 'server workout job Location unavailable' : 'selected workout job Location unavailable');
+    if (selector !== null && new URL(location, API_BASE).searchParams.get('musicalVariants') !== selector) throw new Error('selected workout job Location profile mismatch');
+    if (polls >= 300) throw new Error(selector === null ? 'Preparing song on server timed out; retry or skip this song' : 'selected workout is still pending');
+    await pollDelay(ports.signal);
+    await songCheckpoint(ports);
+    response = await api.getJson(location, { signal: ports.signal });
+    if (response.status !== 200) throw new Error(serviceReason(response));
+  }
+}
+
 /** Selected requests must reach a matching final service record before package acquisition.
  * @param {ApiClient} api @param {{provider: string, mapId: string}} song @param {SongPorts} ports @param {string} selector @param {string} via */
 async function resolveSelectedSong(api, song, ports, selector, via) {
   if (!api.signedIn) throw new Error("Sign in to generate the selected workout");
-  songProgress(ports, { phase: "request" });
-  let response = await api.submitPick({ provider: song.provider, mapId: song.mapId, via, recipe: { musicalVariants: JSON.parse(selector) } }, ports.signal);
-  if (response.status !== 200 && response.status !== 202) throw new Error(serviceReason(response));
-  const pollLocation = response.location;
-  for (let polls = 0; response.body?.state !== "done"; polls++) {
-    if (response.body?.state === "failed") throw new Error(serviceReason(response));
-    if (response.body?.selectedMusicalProfile !== undefined) requireSelectedProfile(response, selector);
-    if (!["queued", "leased"].includes(String(response.body?.state)) || !pollLocation) throw new Error("selected workout job Location unavailable");
-    if (new URL(pollLocation, API_BASE).searchParams.get("musicalVariants") !== selector) throw new Error("selected workout job Location profile mismatch");
-    if (polls >= 300) throw new Error("selected workout is still pending");
-    songProgress(ports, { phase: "job", state: String(response.body.state) });
-    await pollDelay(ports.signal);
-    await songCheckpoint(ports);
-    // The returned Location binds this job to its requested final profile; do not
-    // reconstruct a bare job URL from the shared base-generation jobId.
-    response = await api.getJson(pollLocation, { signal: ports.signal });
-    if (response.status !== 200) throw new Error(serviceReason(response));
-  }
+  const response = await resolveSongJob(api, song, ports, selector, via);
   requireSelectedProfile(response, selector);
   const chartKey = response.body?.chartKey, packageSha256 = response.body?.packageSha256;
   if (typeof chartKey !== "string" || !chartKey || typeof packageSha256 !== "string" || !packageSha256) throw new Error("selected workout final identity unavailable");
@@ -340,20 +352,7 @@ async function resolveSelectedSong(api, song, ports, selector, via) {
  * @param {ApiClient} api @param {{provider: string, mapId: string}} song @param {SongPorts} ports @param {string} via
  */
 async function resolveOrdinarySong(api, song, ports, via) {
-  songProgress(ports, { phase: "request" });
-  let response = await api.submitPick({ provider: song.provider, mapId: song.mapId, via }, ports.signal);
-  if (response.status !== 200 && response.status !== 202) throw new Error(serviceReason(response));
-  const pollLocation = response.location;
-  for (let polls = 0; response.body?.state !== "done"; polls++) {
-    if (response.body?.state === "failed") throw new Error(serviceReason(response));
-    if (!["queued", "leased"].includes(String(response.body?.state)) || !pollLocation) throw new Error("server workout job Location unavailable");
-    if (polls >= 300) throw new Error("Preparing song on server timed out; retry or skip this song");
-    songProgress(ports, { phase: "job", state: String(response.body.state) });
-    await pollDelay(ports.signal);
-    await songCheckpoint(ports);
-    response = await api.getJson(pollLocation, { signal: ports.signal });
-    if (response.status !== 200) throw new Error(serviceReason(response));
-  }
+  const response = await resolveSongJob(api, song, ports, null, via);
   const chartKey = response.body?.chartKey, packageSha256 = response.body?.packageSha256;
   if (typeof chartKey !== "string" || !chartKey || typeof packageSha256 !== "string" || !packageSha256) throw new Error("server workout final identity unavailable");
   return chartKey;
@@ -445,12 +444,12 @@ export async function prepareApiSong(api, map, ports, say, via = "playlist") {
   // Snapshot before awaiting the service: changing Preview cannot retarget in-flight work.
   ports = { ...ports, recipe: selector === null ? null : { musicalVariants: JSON.parse(selector) } };
   const selected = selector === null ? null : await resolveSelectedSong(api, map, ports, selector, via);
-  let chartKey = selected?.chartKey ?? null;
+  let chartKey = selected?.chartKey ?? (ports.resumeJob ? await resolveOrdinarySong(api, map, ports, via) : null);
   const buildPorts = { ...ports, packageResponse: selected?.packageResponse, audioResponse: selected?.audioResponse };
   // My Music songs need no ordinary pick. The legacy callback may discard the response;
   // selected requests therefore use the normal HTTP client above, not that callback.
   let ordinaryPick = Promise.resolve();
-  if (selector === null && api.signedIn && ports.pick && map.provider !== "upload") {
+  if (selector === null && !ports.resumeJob && api.signedIn && ports.pick && map.provider !== "upload") {
     songProgress(ports, { phase: "request" });
     ordinaryPick = songPreparationWait(ports.pick({ provider: map.provider, mapId: map.mapId }, via, ports.signal), ports.signal).then(() => {}, () => { ports.signal?.throwIfAborted(); });
     void ordinaryPick.catch(() => {});
@@ -463,7 +462,7 @@ export async function prepareApiSong(api, map, ports, say, via = "playlist") {
   const [initialBuild] = await Promise.all([build(), ordinaryPick]);
   let built = initialBuild;
   await songCheckpoint(ports);
-  if (!built.ok && built.packageMissing === true && selector === null && beatsaver) {
+  if (!built.ok && built.packageMissing === true && selector === null && !ports.resumeJob && beatsaver) {
     say("Preparing song on server…", 0);
     chartKey = await resolveOrdinarySong(api, map, ports, via);
     await songCheckpoint(ports);
@@ -599,14 +598,14 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
     preparationKey: apiSongPreparationKey,
 
     /** @param {ApiMap} map @param {"daily" | "playlist"} [via]
-     * @param {{signal?: AbortSignal, checkpoint?: () => Promise<void>, recipe?: SelectedRecipe | null, background?: boolean, prewarmAudio?: boolean, onProgress?: (progress: SongProgress) => void}} [background]
+     * @param {{signal?: AbortSignal, checkpoint?: () => Promise<void>, recipe?: SelectedRecipe | null, resumeJob?: import('./next-song.js').SongJob, background?: boolean, prewarmAudio?: boolean, onProgress?: (progress: SongProgress) => void}} [background]
      * Foreground now has a signal too; background:false distinguishes it from prefetch. */
     prepare: async (map, via, background) => {
       const signal = background?.signal;
       const prefetch = Boolean(signal) && background?.background !== false;
       /** @type {SongPorts} */
       const selectedPorts = { ...ports, recipe: background?.recipe ?? null, signal,
-        checkpoint: background?.checkpoint, onProgress: background?.onProgress,
+        checkpoint: background?.checkpoint, onProgress: background?.onProgress, resumeJob: background?.resumeJob,
         // Preparation validates an immutable family; it never selects/persists it.
         importConverted: (bundle, song, source, encoded) => game.prepareConvertedSong(bundle, song, source, { ...background, ...encoded, deferRefresh: prefetch })
       };

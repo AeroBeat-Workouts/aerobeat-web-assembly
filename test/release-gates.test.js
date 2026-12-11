@@ -80,7 +80,44 @@ test("planGates: local order, journeys passthrough, --gates filter", () => {
   assert.deepEqual(gates[1].args, ["node", "scripts/e2e-integration.mjs", "--local", "--journey=home"]);
   assert.equal(gates[1].cwd, "/tmp/cand");
   const all = planGates({ ...ctx, opts: parseArgs(["--version=0.1.0", "--repo=/tmp/cand"]) }).map((g) => g.name);
-  assert.deepEqual(all, ["check", "test-unit", "tuple-verify", "build", "fixtures-pinned", "integration", "integration-api", "integration-api-song", "vr-visual-test", "athlete-adaptive", "athlete-struggle", "athlete-adaptive-webcam", "playlist-review-short", "playlist-review-api-song", "playlist-review-long", "playlist-review-daily", "theme-review", "perf"]);
+  assert.deepEqual(all, ["check", "test-unit", "tuple-verify", "build", "fixtures-pinned", "integration", "beatsaver-search-pending-play", "beatsaver-search-backend-error", "integration-api", "integration-api-song", "vr-visual-test", "athlete-adaptive", "athlete-struggle", "athlete-adaptive-webcam", "playlist-review-short", "playlist-review-api-song", "playlist-review-long", "playlist-review-daily", "theme-review", "perf"]);
+});
+
+test("RC Search cases are required, missing live fixtures fail without spawning, exact runner commands retain real pending/error modes", async () => {
+  const names = ['AEROBEAT_RC_COLD_MAP', 'AEROBEAT_RC_FAILED_MAP', 'AEROBEAT_RC_FAILED_QUERY', 'AEROBEAT_RC_BUILT_URL', 'AEROBEAT_WORKOUT_ACCOUNT_TOKEN', 'AEROBEAT_E2E_BROWSER_WS'];
+  const saved = new Map(names.map(name => [name, process.env[name]]));
+  const ctx = { opts: parseArgs(['--version=0.1.0', '--repo=/tmp/cand']), fixtures, buildDir: '/tmp/b', designBase: 'http://127.0.0.1:1/', reportDir: '/tmp/r', token: false };
+  const cases = () => planGates(ctx).filter(gate => gate.name.startsWith('beatsaver-search-'));
+  try {
+    for (const name of names) delete process.env[name];
+    assert.equal(cases().length, 2);
+    for (const gate of cases()) {
+      assert.equal(gate.required, true); assert.equal(gate.group, 'e2e');
+      assert.equal((await gate.applies(ctx)).status, 'fail');
+      assert.equal(gate.script, 'scripts/e2e-integration.mjs');
+    }
+    Object.assign(process.env, { AEROBEAT_RC_COLD_MAP: 'C01D', AEROBEAT_RC_FAILED_MAP: 'FA11', AEROBEAT_RC_FAILED_QUERY: 'actual failed fixture' });
+    for (const gate of cases()) assert.match((await gate.applies(ctx)).reason, /explicit candidate built URL/);
+    process.env.AEROBEAT_RC_BUILT_URL = 'https://synthetic.invalid/integration.html';
+    for (const gate of cases()) assert.match((await gate.applies(ctx)).reason, /owned browser WS/);
+    Object.assign(process.env, { AEROBEAT_WORKOUT_ACCOUNT_TOKEN: 'synthetic-not-a-credential', AEROBEAT_E2E_BROWSER_WS: 'ws://synthetic.invalid' });
+    const [cold, failed] = cases();
+    assert.equal(await cold.applies(ctx), null); assert.equal(await failed.applies(ctx), null);
+    for (const gate of [cold, failed]) {
+      assert.equal(gate.args[2], 'https://synthetic.invalid/integration.html');
+      assert.ok(!gate.args.includes('--local')); assert.equal(gate.port, undefined);
+      assert.ok(gate.args.includes('--journey=workout-entitlements'));
+      assert.ok(gate.args.includes('--workout-account-cleared'));
+      assert.ok(gate.args.includes('--round5-mode=flat'));
+    }
+    assert.ok(cold.args.includes('--beatsaver-search=Linkin Park')); assert.ok(cold.args.includes('--beatsaver-map=C01D'));
+    assert.ok(!cold.args.includes('--beatsaver-expect-error'));
+    assert.ok(failed.args.includes('--beatsaver-search=actual failed fixture')); assert.ok(failed.args.includes('--beatsaver-map=FA11'));
+    assert.ok(failed.args.includes('--beatsaver-expect-error'));
+    ctx.buildFailed = true; assert.equal((await cold.applies(ctx)).reason, 'build failed');
+  } finally {
+    for (const [name, value] of saved) { if (value === undefined) delete process.env[name]; else process.env[name] = value; }
+  }
 });
 
 test("renderReport lists every gate with its status", () => {

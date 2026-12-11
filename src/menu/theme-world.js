@@ -4,6 +4,7 @@
 export function createThemeWorld(pc, ctx) {
   const resources = new Set(), entities = new Set();
   let disposed = false;
+  // A pending supplier load may resume after runtime.destroy: never retain its late allocations.
   const own = value => { if (disposed) value.destroy(); else resources.add(value); return value; };
   const scopedPc = { ...pc };
   for (const name of ['Mesh', 'Texture', 'StandardMaterial', 'ShaderMaterial']) {

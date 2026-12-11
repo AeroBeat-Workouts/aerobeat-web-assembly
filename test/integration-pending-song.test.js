@@ -1,0 +1,153 @@
+// @ts-check
+// Source-only regressions. Synthetic final Ogg is NOT browser/native Play proof.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { createNextSongPreparation } from '../src/integration/next-song.js';
+import { createSongPreparation, preparationFailureDetails, SONG_PREPARATION_TIMEOUT_MS } from '../src/integration/song-preparation.js';
+import { createApiClient, prepareApiSong } from '../src/integration/api-content.js';
+import { serverFinalFixture } from './server-final-fixture.js';
+
+const turn = () => new Promise(resolve => setImmediate(resolve));
+const settle = async () => { for (let i = 0; i < 12; i++) await turn(); };
+const map = Object.freeze({ id: '5E', provider: 'beatsaver', mapId: '5E', versionHash: 'a'.repeat(40), songName: 'Source-only pending' });
+const job = Object.freeze({ location: '/v1/requests/source-only?opaque=retained', provider: 'beatsaver', mapId: '5E', selector: null, state: 'leased', observedAt: 1234 });
+
+async function service() {
+  const { bundle, audio } = await serverFinalFixture();
+  const calls = [], imports = [];
+  let state = 'queued';
+  const api = createApiClient({ signedIn: () => true, getToken: async () => 'unit-token', fetch: async (input, init = {}) => {
+    const url = new URL(input), method = init.method ?? 'GET';
+    calls.push({ path: url.pathname + url.search, method, headers: new Headers(init.headers), body: init.body ? JSON.parse(init.body) : null });
+    if (url.hostname === 'unit-audio.example') return new Response(audio);
+    if (url.pathname === '/v1/picks') return Response.json({ state, jobId: 'source-only' }, { status: 202, headers: { location: job.location } });
+    if (url.pathname === '/v1/requests/source-only') return Response.json(state === 'done' ? { state, chartKey: 'actual-final-key', packageSha256: 'actual-final-sha' } : { state, message: state === 'failed' ? 'producer failed' : undefined });
+    if (url.pathname.endsWith('/audio')) return state === 'done' ? Response.json({ url: 'https://unit-audio.example/final.ogg?signature=unit' }) : Response.json({}, { status: 404 });
+    if (url.pathname.endsWith('/package')) return state === 'done' ? Response.json(bundle) : Response.json({}, { status: 404 });
+    assert.fail(`unexpected request ${url.pathname}`);
+  } });
+  const prepare = (source, via, options) => prepareApiSong(api, source, { ...options, importPackages: null,
+    pick: () => assert.fail('known job re-entry must never invoke the legacy pick'),
+    importConverted: async (received, bytes) => { imports.push({ received, bytes }); return { collectionId: 'prepared', packageId: bundle.packages[0].packageId }; }
+  }, () => {}, via);
+  // Synthetic transport responses only: no actual API/model request occurs.
+  return { api, prepare, calls, imports, setState: value => { state = value; } };
+}
+
+test('real 120s deadline detaches a known cold job; cancel/re-entry GETs exact Location without another POST, then imports only final audio/package', async t => {
+  const s = await service();
+  // Disable the historical signed-in callback ONLY for the first source-only cold request.
+  const prepare = (source, via, options) => prepareApiSong(s.api, source, { ...options, importPackages: null,
+    importConverted: async (bundle, audio) => { s.imports.push({ bundle, audio }); return { collectionId: 'prepared', packageId: bundle.packages[0].packageId }; }
+  }, () => {}, via);
+  const owner = createNextSongPreparation(prepare, undefined, run => run.key);
+  const run = { key: 'same-actor/source/version/recipe/config' }, seen = [];
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const op = createSongPreparation({ onProgress: p => seen.push(p) });
+  const first = op.run(options => owner.take(run, map, 'playlist', options));
+  const rejection = assert.rejects(first, { name: 'TimeoutError' });
+  await settle();
+  assert.equal(s.calls.filter(c => c.method === 'POST').length, 1);
+  assert.equal(seen.at(-1).job.state, 'queued');
+  assert.equal(seen.at(-1).job.location, job.location);
+  t.mock.timers.tick(SONG_PREPARATION_TIMEOUT_MS);
+  await rejection; await settle();
+  assert.equal(s.imports.length, 0);
+  const stoppedAt = s.calls.length;
+  t.mock.timers.tick(600000); await settle();
+  assert.equal(s.calls.length, stoppedAt, 'no detached/background polling after deadline');
+  owner.clear(); // Local Cancel/Return, not a destructive server operation.
+  const controller = new AbortController();
+  const second = owner.take({ ...run }, { ...map }, 'playlist', { signal: controller.signal });
+  const cancelled = assert.rejects(second, { name: 'AbortError' });
+  await settle(); controller.abort(); await cancelled;
+  assert.equal(s.calls.at(-1).path, job.location);
+  assert.equal(s.calls.filter(c => c.method === 'POST').length, 1);
+  t.mock.timers.reset();
+  s.setState('done');
+  const result = await owner.take({ ...run }, { ...map }, 'playlist');
+  assert.equal(result.collectionId, 'prepared');
+  assert.equal(s.imports.length, 1);
+  assert.equal(s.calls.filter(c => c.method === 'POST').length, 1, 'eventual DONE resumes known job, never requeues');
+  assert.ok(s.calls.some(c => c.path === '/v1/maps/beatsaver/5E/package'));
+  assert.ok(s.calls.some(c => c.path === '/v1/maps/beatsaver/5E/audio?as=url'));
+  assert.equal(s.calls.find(c => c.path.startsWith('/final.ogg')).headers.has('authorization'), false);
+  const beforeNativeRetry = s.calls.length;
+  await owner.take({ ...run }, { ...map }, 'playlist');
+  assert.equal(s.calls[beforeNativeRetry].path, job.location, 'a Retry after final family preparation/native failure still observes its known DONE job first');
+  assert.equal(s.calls.filter(c => c.method === 'POST').length, 1);
+});
+
+test('known backend failure remains a failure; mismatched source/selector cannot resume or POST', async () => {
+  const s = await service(); s.setState('failed');
+  await assert.rejects(s.prepare(map, 'playlist', { resumeJob: job }), /producer failed/);
+  assert.equal(s.imports.length, 0);
+  assert.equal(s.calls.length, 1);
+  for (const wrong of [{ ...job, mapId: '5e' }, { ...job, selector: '{}' }]) {
+    await assert.rejects(s.prepare(map, 'playlist', { resumeJob: wrong }), /identity mismatch/);
+  }
+  assert.equal(s.calls.length, 1);
+});
+
+test('selected profile re-entry is GET-only and retains exact returned selector Location on backend failure', async () => {
+  const s = await service(); s.setState('failed');
+  const musicalVariants = { profile: 'selected-v1', mode: 'mixed', lane: '90', knees: true };
+  const selector = JSON.stringify(musicalVariants), location = `${job.location}&musicalVariants=${encodeURIComponent(selector)}`;
+  await assert.rejects(s.prepare(map, 'playlist', { recipe: { musicalVariants }, resumeJob: { ...job, selector, location } }), /producer failed/);
+  assert.equal(s.calls.length, 1);
+  assert.equal(s.calls[0].method, 'GET');
+  assert.equal(s.calls[0].path, location);
+  assert.equal(s.imports.length, 0);
+});
+
+test('single retained descriptor is bound to actor/config identity; stale callbacks cannot overwrite its actual job', async () => {
+  const attempts = [];
+  let actor = 'A';
+  const owner = createNextSongPreparation(async (_map, _via, options) => {
+    attempts.push(options); options.onProgress({ phase: 'job', job });
+    return new Promise(() => {});
+  }, undefined, run => JSON.stringify([actor, run.recipe]));
+  const first = owner.take({ recipe: 'original' }, map, 'playlist');
+  const rejected = assert.rejects(first, { name: 'AbortError' });
+  await settle(); owner.clear(); await rejected;
+  const second = owner.take({ recipe: 'original' }, { ...map }, 'playlist');
+  const rejected2 = assert.rejects(second, { name: 'AbortError' });
+  await settle(); assert.equal(attempts[1].resumeJob.location, job.location);
+  attempts[0].onProgress({ phase: 'job', job: { ...job, location: '/stale' } });
+  actor = 'B'; attempts[1].onProgress({ phase: 'job', job }); await rejected2;
+  owner.clear();
+  const third = owner.take({ recipe: 'original' }, map, 'playlist');
+  const rejected3 = assert.rejects(third, { name: 'AbortError' });
+  await settle(); assert.equal(attempts[2].resumeJob, undefined, 'new actor cannot observe prior actor job');
+  owner.clear(); await rejected3;
+});
+
+const appSource = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+function hook(name) {
+  const start = appSource.search(new RegExp(`^(?:async )?function ${name}\\(`, 'm'));
+  const rest = appSource.slice(start), end = rest.indexOf('\n') + 1;
+  const next = rest.slice(end).search(/^(?:async )?function \w+\(/m);
+  return next < 0 ? rest : rest.slice(0, end + next);
+}
+for (const kind of ['pending', 'failed', 'native-timeout']) test(`actual app preparation presents ${kind} without fabricated ready`, async () => {
+  const run = { map, recipe: { musicalVariants: { mode: 'flow', knees: false } }, songs: [], position: 0, playlist: {}, settings: null };
+  const state = { run, mode: 'game' }, views = [], errors = [];
+  const context = vm.createContext({ state, flatUi: {}, game: {}, nextSong: { async take(_run, _map, _via, options) {
+    options.onProgress({ phase: 'job', job: { ...job, state: kind === 'failed' ? 'failed' : kind === 'native-timeout' ? 'done' : 'leased' } });
+    if (kind === 'failed') throw new Error('actual backend failed');
+    return new Promise(() => {});
+  } }, createSongPreparation: options => createSongPreparation({ ...options, timeoutMs: 5 }), preparationFailureDetails,
+  gameplayMode: () => 'flow', syncDifficulty() {}, getGameSetupSnapshot: () => ({ kneeStrikesEnabled: false, obstaclesEnabled: true }),
+  content: {}, stopMenuCamera() {}, showHosted() {}, gameRunActive: () => true,
+  flatGameView: () => ({ playlist: { songs: [] } }), showFlatGameplay: (_route, view) => views.push(view),
+  console: { error: (...args) => errors.push(args) }, say() {}, mountFlatGameplay: () => assert.fail('pending/error cannot mount playing') });
+  vm.runInContext(`${hook('refreshSongPreparation')}\n${hook('playSong')}\nglobalThis.play = playSong;`, context);
+  await context.play(run);
+  assert.equal(run.hostedStarted, false);
+  assert.equal(run.preparation.status, kind === 'pending' ? 'pending' : 'error');
+  assert.equal(views.at(-1).conversionPending, kind === 'pending');
+  assert.equal(views.at(-1).canRetry, true);
+  assert.equal(errors.length, kind === 'pending' ? 0 : 1);
+});

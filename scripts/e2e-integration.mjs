@@ -78,6 +78,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
+import { preparationFailureDetails } from '../src/integration/song-preparation.js';
 import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-capture-observation.mjs';
 import { installRound5BootObserver, assessRound5Boot } from './round5-boot-observation.mjs';
 import { witnessedCameraContinue, witnessedBetweenResume, witnessedDisabledOptions } from './round5-checkpoint-witness.mjs';
@@ -131,6 +132,18 @@ const accountCapture = accountCaptureConfig(journeys, flag, process.env);
 // Opt-in only; fixture authority and genuine credentials validated before any browser/server.
 const workoutAccount = workoutAccountConfig(journeys, flag, process.env);
 if (workoutAccount && (!urlArg || !process.env.AEROBEAT_E2E_BROWSER_WS || !['flat', 'vr'].includes(round5Mode))) throw new Error('workout-entitlements requires native flat/VR mode, explicit built URL and parent-owned browser; no fallback');
+// Exact normal Search → Preview → fixed Expert → Workout regression. Opt-in:
+// --journey=workout-entitlements --workout-account=admin-on --workout-account-cleared
+// --round5-mode=flat --beatsaver-search="Linkin Park" [--beatsaver-map=<uncached result id>]
+// Requires parent-owned browser + existing real account; never seeds/evicts server content.
+const beatSaverSearch = flag('beatsaver-search');
+const beatSaverMap = flag('beatsaver-map');
+const beatSaverExpectError = flag('beatsaver-expect-error') === true;
+if (beatSaverExpectError && !beatSaverSearch) throw new Error('--beatsaver-expect-error requires an explicitly arranged real failing Search case');
+if (beatSaverSearch !== undefined && (typeof beatSaverSearch !== 'string' || !beatSaverSearch.trim()
+  || !workoutAccount?.paid || journeys.length !== 1 || round5Mode !== 'flat'
+  || flag('feature-proof') !== undefined || flag('today-daily') !== undefined || flag('width-world-smoke') !== undefined)) throw new Error('--beatsaver-search requires cleared paid workout-entitlements flat journey alone');
+if (beatSaverMap !== undefined && (!beatSaverSearch || typeof beatSaverMap !== 'string' || !/^[a-f0-9]+$/iu.test(beatSaverMap))) throw new Error('--beatsaver-map requires --beatsaver-search and a genuine BeatSaver id');
 const widthWorldSmoke = flag('width-world-smoke') === true;
 if (widthWorldSmoke && (workoutAccount?.kind !== 'admin-on' || flag('workout-account-cleared') !== true
   || journeys.length !== 1 || journeys[0] !== 'workout-entitlements' || round5Mode !== 'vr' || round5PlayMode !== 'boxing'
@@ -515,6 +528,7 @@ const I = '(/** @type {any} */ (window)).__integration';
  * @param {import('playwright').ConsoleMessage} m
  */
 const expectedApiAnswer = (m) => /^Failed to load resource: the server responded with a status of (403|404|410|422)/u.test(m.text()) && /^https:\/\/api\.aerobeat-workouts\.com\/v1\/(playlists\/daily|playlists|playlists\/mine|maps\/[^/]+\/[^/]+\/package)$/u.test(m.location().url)
+  || (beatSaverSearch && /^Failed to load resource: the server responded with a status of 404/u.test(m.text()) && /^https:\/\/api\.aerobeat-workouts\.com\/v1\/maps\/beatsaver\/[^/]+\/audio\?as=url$/u.test(m.location().url)) // Actual cold-cache audio404; final200+OGG/SHA remain required.
   || (/^Failed to load resource: the server responded with a status of (400|429)/u.test(m.text()) && m.location().url === 'https://api.aerobeat-workouts.com/v1/auth/device/token');   // device-code poll: authorization_pending / slow_down
 /** One fresh browser context per journey. */
 async function openJourney(journey, { touch = false, xr = false, camera = false, captureViewport = viewport } = {}) {
@@ -563,14 +577,14 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
   }
   const errors = [], authoringWorkers = [];
   const dailyNetwork = { daily: [], traffic: [], failures: [] }, dailyPending = new Set();
-  if (todayDaily) {
+  if (todayDaily || beatSaverSearch) {
     const relevant = raw => {
       const u = new URL(raw);
-      return u.origin === 'https://api.aerobeat-workouts.com' && /^\/v1\/(?:playlists\/daily|picks|maps\/[^/]+\/[^/]+(?:\/(?:package|audio))?|jobs\/[^/]+)$/u.test(u.pathname) ? u : null;
+      return u.origin === 'https://api.aerobeat-workouts.com' && /^\/v1\/(?:playlists\/daily|picks|maps\/[^/]+\/[^/]+(?:\/(?:package|audio))?|(?:jobs|requests)\/[^/]+)$/u.test(u.pathname) ? u : null;
     };
     const selector = value => value && ({ profile: value.profile, mode: value.mode, lane: value.lane, knees: value.knees });
     const failureSanitizer = featureProof ? installFeatureFailureSanitizer() : null;
-    if (featureProof?.scenarios.some(s => ['knee-lock', 'preview-views'].includes(s))) {
+    if (beatSaverSearch || featureProof?.scenarios.some(s => ['knee-lock', 'preview-views'].includes(s))) {
       // Observe attempts too: a refused/pending paid request must not disappear
       // merely because the response observer has not yet received an answer.
       dailyNetwork.requests = [];
@@ -599,10 +613,21 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
         } catch { row.invalidPick = true; }
       }
       dailyNetwork.traffic.push(row);
-      if (response.status() >= 400 || u.pathname === '/v1/picks' || u.pathname.startsWith('/v1/jobs/')) {
+      if (response.status() >= 400 || u.pathname === '/v1/picks' || /^\/v1\/(jobs|requests)\//u.test(u.pathname) || (beatSaverSearch && u.pathname.endsWith('/package'))) {
         const pending = response.json().then(body => {
           if (featureProof && u.pathname === '/v1/picks' && response.status() >= 400) row.failure = failureSanitizer(body);
           if (['queued', 'leased', 'done', 'failed'].includes(body.state)) row.jobState = body.state;
+          if (beatSaverSearch) {
+            row.chartKey = body.chartKey ?? null; row.packageSha256 = body.packageSha256 ?? null;
+            if (body.jobId) row.jobId = body.jobId;
+            if (body.message || body.error) row.failure = preparationFailureDetails({ message: body.message ?? body.error?.message ?? body.error, code: body.code ?? body.error?.code }, 'server');
+            const location = response.headers().location;
+            if (location) row.location = new URL(location, u).pathname; // Never retain signed queries.
+            if (Array.isArray(body.packages)) row.family = body.packages.map(p => ({ difficulty: p.difficulty, packageId: p.packageId, packageHash: p.packageHash }));
+            if (body.audioManifest) row.audio = { serverDelivered: body.audioManifest.source?.serverDelivered,
+              leadSeconds: body.audioManifest.edits?.leadSeconds, gainDb: body.audioManifest.edits?.gainDb,
+              verify: body.audioManifest.verify?.kind, sha256: body.audioManifest.verify?.sha256 };
+          }
           const code = body.code ?? body.error?.code ?? body.error;
           if (typeof code === 'string' && /^[a-z0-9_-]{1,100}$/iu.test(code)) row.errorCode = code;
         }).catch(() => {});
@@ -619,7 +644,7 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
   }
   page.on('worker', worker => { if (/\/conversion-worker[^/]*\.js(?:\?|$)/u.test(worker.url())) authoringWorkers.push(worker.url()); });
   page.on('pageerror', (e) => errors.push(`${e.message}${e.stack ? ` @ ${e.stack.split('\n').slice(1, 3).map((l) => l.trim()).join(' < ')}` : ''}`));
-  page.on('console', (m) => { if (flag('daily-p0') === true && m.text().startsWith('DAILY-P0-')) console.log(m.text()); if (m.type() === 'error' && !expectedApiAnswer(m)) errors.push(`${m.text().slice(0, 300)} @ ${m.location().url.split(/[?#]/u)[0]}`); else if (journey !== 'quest2-legibility' && m.type() === 'warning' && /^VR:|aerobeat/iu.test(m.text())) console.log(`  page console: ${m.text().slice(0, 200)}`); });
+  page.on('console', (m) => { if (flag('daily-p0') === true && m.text().startsWith('DAILY-P0-')) console.log(m.text()); if (m.type() === 'error' && !expectedApiAnswer(m) && !(beatSaverExpectError && m.text().startsWith('aerobeat workout preparation failed:'))) errors.push(`${m.text().slice(0, 300)} @ ${m.location().url.split(/[?#]/u)[0]}`); else if (journey !== 'quest2-legibility' && m.type() === 'warning' && /^VR:|aerobeat/iu.test(m.text())) console.log(`  page console: ${m.text().slice(0, 200)}`); });
   const sleep = (ms) => page.waitForTimeout(ms);
   const ev = (fn, arg) => page.evaluate(fn, arg);
   const legibility = [];
@@ -2880,6 +2905,165 @@ async function round5FirstVertical(J) {
     noErrors(J, 'feature-proof');
     must(`${J.j} selected feature scenarios have actual video, stills and native assertions`, featureProof.scenarios.every(key => matrix.rows.find(r => r.key === key).status === 'pass'), JSON.stringify(matrix.rows.map(({ key, status, reason }) => ({ key, status, reason }))));
   };
+  const runBeatSaverSearch = async () => {
+    const evidence = { beganAt: new Date().toISOString(), build: await ev(() => window.__integration.build),
+      query: beatSaverSearch, requestedMap: beatSaverMap ?? null, source: null, playing: null,
+      account: await ev(() => { const x = window.__integration; return { signedIn: x.auth.signedIn, serverTier: x.auth.athlete?.tier ?? null, appliedTier: x.state.athleteTier }; }) };
+    let providerResults = null, providerDetail = null;
+    const pending = new Set();
+    const observe = response => {
+      const u = new URL(response.url());
+      if (u.origin !== 'https://api.beatsaver.com' || response.status() !== 200) return;
+      const work = response.json().then(body => {
+        if (u.pathname.startsWith('/search/text/')) providerResults = (body.docs ?? []).map(m => ({ mapId: m.id, versionHash: m.versions?.[0]?.hash }));
+        if (u.pathname.startsWith('/maps/id/')) providerDetail = { mapId: body.id, versionHash: body.versions?.[0]?.hash };
+      }).catch(() => {});
+      pending.add(work); void work.finally(() => pending.delete(work));
+    };
+    // Production already sanitizes this exact failure object (URLs/tokens redacted).
+    // Retain it rather than treating the generic Between text as the cause.
+    const observeFailure = message => {
+      if (message.type() !== 'error' || !message.text().startsWith('aerobeat workout preparation failed:')) return;
+      const work = message.args()[1]?.jsonValue().then(details => { evidence.failure = details; }).catch(() => {});
+      if (work) { pending.add(work); void work.finally(() => pending.delete(work)); }
+    };
+    page.on('response', observe); page.on('console', observeFailure);
+    try {
+      await select('v2-nav-search'); must(`${J.j} normal Search route`, await route('search'));
+      await select('search-field');
+      await page.locator('#search-v2-input').fill(beatSaverSearch);
+      await page.locator('#search-v2-input').press('Enter');
+      must(`${J.j} live BeatSaver search returns actual provider results`, await until(page, () => {
+        const x = window.__integration;
+        return [...x.round5.kit.items].some(p => p.key === 'search-result-0' && p.alive && !p.removing && !p.hidden);
+      }, null, 30000));
+      await Promise.all([...pending]);
+      const index = beatSaverMap ? providerResults?.findIndex(m => m.mapId.toLowerCase() === beatSaverMap.toLowerCase()) : 0;
+      must(`${J.j} requested map belongs to real first search page`, Number.isInteger(index) && index >= 0 && Boolean(providerResults?.[index]));
+      // Native result rows scroll, never bypass selection with a callback/route hook.
+      const visibleRows = await ev(() => [...window.__integration.round5.kit.items].filter(p => /^search-result-\d+$/u.test(p.key) && p.alive && !p.removing && !p.hidden).length);
+      for (let n = visibleRows; n <= index; n++) await select('search-results-down');
+      await select(`search-result-${index}`); await target('search-workout');
+      await Promise.all([...pending]);
+      evidence.source = providerDetail;
+      must(`${J.j} full selected map detail retains actual latest version`, providerDetail?.mapId.toLowerCase() === providerResults[index].mapId.toLowerCase() && /^[a-f0-9]{40}$/iu.test(providerDetail?.versionHash));
+      await snapshot('beatsaver-search-selected');
+      await select('search-workout');
+      must(`${J.j} selected result opens one-song Preview, not gameplay`, await route('preview') && await ev(({ mapId, versionHash }) => {
+        const x = window.__integration;
+        return x.state.mode === 'menu' && !x.state.run && x.round5.playlistId.toLowerCase() === `beatsaver:${mapId}@${versionHash}`.toLowerCase();
+      }, providerDetail));
+      await select('preview-mode-flow');
+      for (let n = 0; n < 4; n++) await select('preview-difficulty');
+      must(`${J.j} Preview fixed Expert (fourth level) selected normally`, await ev(() => window.__integration.round5.difficulty === 4));
+      await snapshot('beatsaver-preview-expert');
+      evidence.workoutGestureBeganAt = new Date().toISOString();
+      const gesture = await select('preview-workout-cta'); // Actual Workout/Play action; no startRun hook.
+      evidence.workoutGesture = { partId: gesture.id, nativeAttemptStartedAtMs: gesture.attemptStartedAt };
+      const outcome = async () => {
+        must(`${J.j} bounded foreground wait reaches detached pending, actual error or native start`, await until(page, () => {
+          const x = window.__integration;
+          return ['pending', 'error'].includes(x.state.run?.preparation?.status) || Boolean(x.game.hostedFlat && x.game.sessionStartRequested);
+        }, null, 150000));
+        return ev(() => { const x = window.__integration, r = x.state.run, p = r?.preparation;
+          return { status: p?.status ?? 'native', job: p?.job, recipe: r?.recipe, settings: r?.settings, mapId: r?.map.mapId,
+            nativeState: x.game.graph.gameplay.getSnapshot().session?.state, ready: r?.hostedStarted }; });
+      };
+      const detached = await outcome();
+      if (beatSaverExpectError) {
+        await Promise.all([...J.dailyPending, ...pending]);
+        const failed = J.dailyNetwork.traffic.some(row => /^\/v1\/(?:picks$|(?:requests|jobs)\/)/u.test(row.path) && row.jobState === 'failed');
+        must(`${J.j} genuine observed backend failure remains Error, not pending/ready`, failed && detached.status === 'error'
+          && !detached.ready && detached.nativeState !== 'playing' && Boolean(evidence.failure));
+        evidence.backendError = detached; // This case proves failure handling, NEVER conversion success.
+        await snapshot('beatsaver-real-backend-error');
+        await select('between-exit'); must(`${J.j} actual failed conversion has safe normal return`, await route('home'));
+        noErrors(J, 'expected source backend failure handled'); return;
+      }
+      must(`${J.j} genuine cold conversion detaches at120s, not generic failure or cached readiness`, detached.status === 'pending'
+        && ['queued', 'leased'].includes(detached.job?.state) && detached.job.location && !detached.ready && detached.nativeState !== 'playing', JSON.stringify(detached));
+      evidence.detached = { ...detached, job: { ...detached.job, location: new URL(detached.job.location, 'https://api.aerobeat-workouts.com').pathname } };
+      await snapshot('beatsaver-conversion-detached');
+      await Promise.all([...J.dailyPending]);
+      const postsAtDetach = J.dailyNetwork.requests.filter(row => row.method === 'POST' && row.path === '/v1/picks').length;
+      await select('between-exit'); must(`${J.j} Cancel safely returns Home without manufacturing Results`, await route('home'));
+      const trafficAfterCancel = J.dailyNetwork.requests.length;
+      await sleep(1500); await Promise.all([...J.dailyPending]);
+      must(`${J.j} detached conversion stops polling, never deletes server work`, !J.dailyNetwork.requests.slice(trafficAfterCancel).some(row => /\/v1\/(requests|jobs)\//u.test(row.path)));
+      await select('v2-nav-search'); await select(`search-result-${index}`); await target('search-workout'); await select('search-workout');
+      must(`${J.j} normal re-entry returns Preview`, await route('preview'));
+      for (let n = 0; n < 6 && await ev(() => window.__integration.round5.difficulty !== 4); n++) await select('preview-difficulty');
+      await select('preview-workout-cta');
+      evidence.checks = [];
+      // Each action is an explicit normal Check status gesture, not a longer
+      // client deadline/background poll. Bound this real-service regression too.
+      for (let checks = 0; ; checks++) {
+        const observed = await outcome();
+        if (observed.status !== 'pending') { must(`${J.j} actual backend failure is never labelled pending`, observed.status !== 'error', JSON.stringify(evidence.failure)); break; }
+        must(`${J.j} re-entry retains exact job/source/config and cannot claim ready`, observed.job.location === detached.job.location
+          && observed.mapId === detached.mapId && JSON.stringify(observed.recipe) === JSON.stringify(detached.recipe)
+          && JSON.stringify(observed.settings) === JSON.stringify(detached.settings) && !observed.ready);
+        evidence.checks.push({ state: observed.job.state, observedAt: observed.job.observedAt });
+        must(`${J.j} bounded explicit Check budget not exhausted`, checks < 5);
+        await select('between-retry');
+      }
+      await Promise.all([...J.dailyPending]);
+      must(`${J.j} Cancel/re-entry/Check never submit another model pick`, J.dailyNetwork.requests.filter(row => row.method === 'POST' && row.path === '/v1/picks').length === postsAtDetach);
+      await waitForRun(J, 'play', 'Search Workout starts genuine hosted Flow');
+      must(`${J.j} converted search song reaches real playing or exposes preparation failure`, await until(page, () => {
+        const x = window.__integration;
+        return x.state.run?.preparation?.status === 'error' || x.game.graph.gameplay.getSnapshot().session?.state === 'playing';
+      }, null, 150000));
+      evidence.playing = await ev(() => {
+        const x = window.__integration, g = x.game, r = x.state.run;
+        return { state: g.graph.gameplay.getSnapshot().session?.state, map: r?.map, playlist: r?.playlist?.source,
+          recipe: r?.recipe, difficulty: g.athleteDifficulty, requestedDifficulty: r?.settings?.difficulty,
+          packageId: g.graph.content.getSnapshot().packageId, sourceId: g.activeMemorySongFamily?.source?.sourceId,
+          audioSource: g.graph.audio.getSource()?.id, seconds: g.graph.audio.getClockSnapshot().positionSeconds,
+          preparation: r?.preparation ? { status: r.preparation.status, phase: r.preparation.phase } : null };
+      });
+      const played = evidence.playing;
+      must(`${J.j} same source/version and Expert survive preparation`, played.state === 'playing' && !played.preparation
+        && played.map?.mapId.toLowerCase() === providerDetail.mapId.toLowerCase() && played.map.versionHash === providerDetail.versionHash
+        && played.playlist === 'beatsaver-search' && played.sourceId?.toLowerCase() === providerDetail.mapId.toLowerCase()
+        && played.requestedDifficulty === 4 && played.difficulty?.mode === 'fixed' && played.difficulty.level === 'Expert', JSON.stringify(played));
+      await Promise.all([...J.dailyPending]);
+      const traffic = J.dailyNetwork.traffic, base = `/v1/maps/beatsaver/${played.map.mapId}`;
+      const own = row => row.path.toLowerCase() === `${base}/package`.toLowerCase();
+      const pick = traffic.find(row => row.path === '/v1/picks' && row.mapId?.toLowerCase() === played.map.mapId.toLowerCase() && ['queued', 'leased'].includes(row.jobState));
+      must(`${J.j} real cache miss converts through returned job Location to final identity (cached-only is NOT this regression)`, traffic.some(row => own(row) && row.status === 404)
+        && pick?.location && traffic.some(row => row.path === pick.location && row.jobState === 'done' && row.chartKey && row.packageSha256));
+      const packet = traffic.findLast(row => own(row) && row.status === 200 && row.family);
+      must(`${J.j} server-final OGG/full-five packet activates exact Expert package`, packet?.family.length === 5
+        && ['Easy', 'Normal', 'Hard', 'Expert', 'ExpertPlus'].every(d => packet.family.some(p => p.difficulty === d && p.packageId && p.packageHash))
+        && packet.family.find(p => p.difficulty === 'Expert').packageId === played.packageId
+        && packet.audio?.serverDelivered === true && packet.audio.leadSeconds === 0 && packet.audio.gainDb === 0
+        && packet.audio.verify === 'sha256' && /^[a-f0-9]{64}$/iu.test(packet.audio.sha256));
+      must(`${J.j} final audio advances on the selected package`, await until(page, start => {
+        const a = window.__integration.game.graph.audio;
+        return a.getStatus().state === 'playing' && a.getClockSnapshot().playing && a.getClockSnapshot().positionSeconds > start + .25;
+      }, played.seconds, 15000));
+      await sameWorld('Search conversion to playing'); await snapshot('beatsaver-expert-playing');
+      await select('hud-pause'); must(`${J.j} native Pause`, await route('paused'));
+      await select('pause-quit'); must(`${J.j} native Exit returns Results`, await route('results'));
+      noErrors(J, 'beatsaver-search');
+    } finally {
+      page.off('response', observe); page.off('console', observeFailure);
+      await Promise.all([...pending, ...J.dailyPending]);
+      evidence.endedAt = new Date().toISOString();
+      const terminal = await ev(() => {
+        const x = window.__integration, r = x.state.run, p = r?.preparation, error = p?.operation?.signal.reason;
+        return { route: x.round5.route, state: x.game.graph.gameplay.getSnapshot().session?.state,
+          map: r?.map ? { provider: r.map.provider, mapId: r.map.mapId, versionHash: r.map.versionHash } : null,
+          recipe: r?.recipe, requestedDifficulty: r?.settings?.difficulty,
+          preparation: p ? { status: p.status, phase: p.phase } : null,
+          error: error ? { name: error.name, message: error.message, code: error.code, stage: error.stage, stack: error.stack } : null };
+      }).catch(() => null);
+      if (terminal?.error) { evidence.failure ??= preparationFailureDetails(terminal.error, terminal.preparation?.phase); delete terminal.error; }
+      evidence.terminal = terminal; evidence.network = J.dailyNetwork;
+      writeFileSync(path.join(outDir, 'beatsaver-search-workout.json'), JSON.stringify(evidence, null, 2));
+    }
+  };
   const runTodayDaily = async () => {
     const evidence = { expectedDate: todayDaily, actor: workoutAccount.kind, requestedPlayMode: round5PlayMode, returningPrelude: returningEvidence, observations: [], profile: null };
     const readRun = () => ev(() => {
@@ -3265,6 +3449,7 @@ async function round5FirstVertical(J) {
         await select('enter-vr');
       }
       must(`${J.j} current account finishes native Setup and reaches Home`, await route('home'));
+      if (beatSaverSearch) { await runBeatSaverSearch(); return; }
       if (widthWorldSmoke) { await runWidthWorldSmoke(); return; }
       if (featureProof) {
         if (featureProof.scenarios.includes('preview-views')) await runReturningPrelude();
@@ -3891,7 +4076,7 @@ try {
     let J = null;
     try {
       J = await openJourney(journey, OPTIONS[journey] ?? {});
-      const timeoutMinutes = journey === 'workout-entitlements' && todayDaily ? Math.ceil(dailyCompletionTimeout / 60000) + 10 : journey === 'vr-advance' ||
+      const timeoutMinutes = journey === 'workout-entitlements' && beatSaverSearch ? 18 : journey === 'workout-entitlements' && todayDaily ? Math.ceil(dailyCompletionTimeout / 60000) + 10 : journey === 'vr-advance' ||
         ((journey === 'round5-first-vertical' || journey === 'quest2-legibility') && process.argv.includes('--round5-between')) ? 12 : 8;
       const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error(`journey timed out after ${timeoutMinutes} min`)), timeoutMinutes * 60000));
       await Promise.race([RUN[journey](J), timeout]);

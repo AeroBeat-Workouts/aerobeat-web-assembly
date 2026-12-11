@@ -1,0 +1,203 @@
+// @ts-check
+// Source-only: real native input, actual Root methods and presentation adapter.
+// No physical webcam/head-motion/pixels or installed acceptance is claimed.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { EventEmitter } from 'node:events';
+import vm from 'node:vm';
+import * as pc from 'playcanvas';
+import { createAeroBodyGridService } from '@aerobeat/web-input';
+import { createWebcamPauseHold } from '../src/webcam-pause-hold.js';
+import { lockWebcamHud } from '../src/integration/webcam-hud.js';
+
+const source = await readFile(new URL('../src/index.js', import.meta.url), 'utf8');
+function method(name, imports = {}) {
+  const start = [source.indexOf(`\n  ${name}(`), source.indexOf(`\n  async ${name}(`)].find(i => i >= 0);
+  assert.ok(start >= 0, name);
+  const sibling = source.slice(start + 1).search(/\n  (?:async )?[\w$]+\(/);
+  const end = Math.min(...[source.indexOf('\n  /**', start + 1), sibling < 0 ? -1 : start + 1 + sibling].filter(i => i >= 0));
+  return Function(...Object.keys(imports), `return ({${source.slice(start, end).trim()}}).${name}`)(...Object.values(imports));
+}
+function frame(timestampMs, tpose = true, sourceId = 'camera') {
+  const points = { nose: [.5, .3], left_shoulder: [.6, .4], right_shoulder: [.4, .4],
+    left_elbow: [.7, tpose ? .4 : .52], right_elbow: [.3, tpose ? .4 : .52],
+    left_wrist: [.8, tpose ? .4 : .55], right_wrist: [.2, tpose ? .4 : .55] };
+  return { timestampMs, sourceId, mirrored: true,
+    landmarks: Object.entries(points).map(([name, [x, y]]) => ({ name, x, y, confidence: .95 })) };
+}
+function calibrated(t) {
+  const input = createAeroBodyGridService(); t.after(() => input.destroy());
+  for (let n = 0; n <= 2000; n += 100) input.processPoseSample(frame(n));
+  assert.ok(input.captureBodyMetrics()); input.setMidGameRecalibrationEnabled(false);
+  return input;
+}
+
+test('native qualified hold reaches configured duration, fires once, requires release and never mutates metrics', t => {
+  const input = calibrated(t), hold = createWebcamPauseHold();
+  const metrics = input.captureBodyMetrics(), id = input.getSnapshot().calibration.calibrationId;
+  const duration = input.getSnapshot().calibration.holdDurationMs;
+  let fires = 0;
+  for (let now = 2100; now <= 2100 + duration + 700; now += 100) {
+    input.processPoseSample(frame(now));
+    if (hold.advance({ enabled: true, sessionId: 1, input: input.getSnapshot(), now })) { fires++; hold.suspend(); }
+  }
+  assert.equal(fires, 1);
+  assert.deepEqual(input.captureBodyMetrics(), metrics);
+  assert.equal(input.getSnapshot().calibration.calibrationId, id);
+  input.processPoseSample(frame(5000, false));
+  assert.equal(hold.advance({ enabled: true, sessionId: 1, input: input.getSnapshot(), now: 5000 }), false);
+  for (let now = 5100; now <= 5100 + duration; now += 100) {
+    input.processPoseSample(frame(now));
+    if (hold.advance({ enabled: true, sessionId: 1, input: input.getSnapshot(), now })) { fires++; hold.suspend(); }
+  }
+  assert.equal(fires, 2);
+  assert.deepEqual(input.captureBodyMetrics(), metrics);
+});
+
+test('measurement clock, stale/future/gap/backward/source/session/state guards reset incomplete holds', t => {
+  const input = calibrated(t), duration = input.getSnapshot().calibration.holdDurationMs;
+  for (const interrupt of ['stale', 'future', 'gap', 'backward', 'source', 'producer', 'session', 'inactive', 'suspend', 'unqualified']) {
+    const hold = createWebcamPauseHold(); let snap = structuredClone(input.getSnapshot()), producer = {};
+    const advance = (measuredAt, now = measuredAt, patch = {}) => {
+      snap.calibrationChecklist.measuredAt = measuredAt;
+      return hold.advance({ enabled: true, sessionId: 1, input: snap, now, source: producer, ...patch });
+    };
+    for (let n = 0; n <= duration / 2; n += 100) advance(10000 + n);
+    assert.ok(hold.progress > 0 && hold.progress < 1, 'interruption starts from a partially completed native hold');
+    // Repeated animation frames do not advance measurement hold time.
+    const progress = hold.progress; advance(10000 + duration / 2, 10001 + duration / 2);
+    assert.equal(hold.progress, progress);
+    if (interrupt === 'suspend') hold.suspend();
+    if (interrupt === 'stale') advance(10000 + duration / 2, 10600 + duration / 2);
+    if (interrupt === 'future') advance(20000, 10000 + duration / 2);
+    if (interrupt === 'gap') advance(20000);
+    if (interrupt === 'backward') advance(9999);
+    if (interrupt === 'producer') { producer = {}; advance(10001 + duration / 2); }
+    if (interrupt === 'source') { snap.sourceIdentity = { sourceId: 'replacement' }; advance(10001 + duration / 2); }
+    if (interrupt === 'session') advance(10001 + duration / 2, undefined, { sessionId: 2 });
+    if (interrupt === 'inactive') advance(10001 + duration / 2, undefined, { enabled: false });
+    if (interrupt === 'unqualified') { snap.calibrationChecklist.qualified = false; advance(10001 + duration / 2); snap.calibrationChecklist.qualified = true; }
+    assert.equal(advance(10000 + duration), false, interrupt);
+  }
+});
+
+function pauseHarness({ hidden = false, hosted = true, inputKind = 'camera' } = {}) {
+  const events = [], doc = { hidden }, session = { purpose: 'play', state: 'playing', timestampMs: 1 };
+  const video = { paused: false }, graph = {
+    cv: { running: true, async stop() { events.push('cv.stop'); this.running = false; } },
+    audio: { async pause() { events.push('audio.pause'); } },
+    video: { pause() { events.push('video.pause'); video.paused = true; }, getRetainedCameraStream: () => ({}) },
+    gameplay: { getSnapshot: () => ({ session }), pause(_time, reason) { session.state = 'paused_manual'; events.push(['pause', reason]); },
+      resume() { session.state = 'playing'; events.push('resume'); }, setLeaseSnapshot() {} }
+  };
+  const game = { graph, connectedGeneration: 1, sessionGeneration: 1, sessionInputKind: inputKind,
+    hostedFlat: hosted ? {} : null, activeCvSource: {}, leaseParticipant: {},
+    frameTimer: 1,
+    assertConnected() {}, invalidateVisualTestInteraction() {}, stopFrameLoop() { this.frameTimer = 0; events.push('loop.stop'); },
+    detachPrivateCameraPresentation() { events.push('private.detach'); }, videoElement: () => video,
+    isCurrent: () => true, isSessionCurrent: () => true, getSnapshot: () => ({ session }), synchronizePausedClock() {},
+    syncContentPlayback() {}, publish() {}, syncAudioForGameplay() {}, startFrameLoop() { events.push('loop.start'); },
+    attachRetainedCamera() { assert.fail('retained live pause feed must not reattach or change source identity'); },
+    startCv() { assert.fail('retained live pause feed must not restart inference'); }
+  };
+  const imports = { document: doc, performance: { now: () => 10 }, boundedString: x => x,
+    aeroGameMediaLeaseCoordinator: { snapshot: () => ({ generation: 1 }), requestActionResources: async () => ({ generation: 1 }) } };
+  game.pause = method('pause', imports); game.resume = method('resume', imports);
+  return { game, graph, events, doc, session };
+}
+
+test('native manual and T-pose Pause retain one visible hosted raw feed; Resume never reattaches/restarts it', async () => {
+  for (const reason of ['manual', 'tpose']) {
+    const f = pauseHarness(); await f.game.pause(reason);
+    assert.equal(f.graph.cv.running, true); assert.equal(f.session.state, 'paused_manual');
+    assert.deepEqual(f.events, ['loop.stop', 'audio.pause', ['pause', reason]]);
+    await f.game.resume(); assert.equal(f.session.state, 'playing');
+    assert.deepEqual(f.events.slice(-2), ['resume', 'loop.start']);
+  }
+});
+
+test('paused hosted updates render the world but never process body-grid samples or mutate metrics', async t => {
+  const f = pauseHarness(), input = calibrated(t), before = input.captureBodyMetrics();
+  f.graph.input = input;
+  f.game.runDisplayFrame = () => assert.fail('paused raw frames must never enter display input processing');
+  let rendered = 0;
+  f.game.observeEnvironmentLoad = () => {}; f.game.renderGameplay = () => { rendered++; }; f.game.updateHostedCompletion = () => {};
+  f.game.runHostedFlatFrame = method('runHostedFlatFrame', { document: f.doc });
+  await f.game.pause('round5_pause');
+  for (let n = 0; n < 10; n++) f.game.runHostedFlatFrame(f.graph, 1);
+  assert.equal(rendered, 10); assert.equal(f.graph.cv.running, true);
+  assert.deepEqual(input.captureBodyMetrics(), before);
+});
+
+test('hidden, standalone, XR and ending Pause preserve native stop behavior', async () => {
+  for (const options of [{ hidden: true }, { hosted: false }, { inputKind: 'xr' }, { ending: true }]) {
+    const f = pauseHarness(options); if (options.ending) f.game.hostedPlayEnding = true;
+    await f.game.pause(); assert.equal(f.graph.cv.running, false);
+    assert.ok(f.events.includes('video.pause')); assert.ok(f.events.includes('private.detach'));
+  }
+});
+
+test('actual native gesture method is scoped to visible hosted flat webcam Play and calls only existing Pause', t => {
+  const input = calibrated(t), calls = [], doc = { hidden: false };
+  const session = { purpose: 'play', state: 'playing' }, game = { hostedFlat: {}, sessionInputKind: 'camera', sessionGeneration: 1,
+    graph: { input, cv: { running: true }, gameplay: { getSnapshot: () => ({ session }) } },
+    pause: async reason => { calls.push(reason); }, handleError: error => { throw error; } };
+  game.update = method('updateWebcamPauseHold', { document: doc, createWebcamPauseHold });
+  const metrics = input.captureBodyMetrics();
+  for (const denied of ['hidden', 'xr', 'countdown', 'paused_manual', 'preparing', 'menu', 'cvStopped', 'standalone', 'visual_test']) {
+    doc.hidden = denied === 'hidden'; game.sessionInputKind = denied === 'xr' ? 'xr' : 'camera';
+    game.hostedFlat = denied === 'standalone' ? null : { preparing: denied === 'preparing' };
+    game.menuOpen = denied === 'menu'; game.graph.cv.running = denied !== 'cvStopped';
+    session.state = ['countdown', 'paused_manual'].includes(denied) ? denied : 'playing';
+    session.purpose = denied === 'visual_test' ? 'visual_test' : 'play';
+    for (let now = 2100; now <= 5000; now += 100) { input.processPoseSample(frame(now)); game.update(game.graph, now); }
+    assert.deepEqual(calls, [], denied);
+  }
+  doc.hidden = false; game.hostedFlat = {}; game.menuOpen = false; game.graph.cv.running = true; session.purpose = 'play';
+  for (let now = 5100; now <= 8000; now += 100) { input.processPoseSample(frame(now)); game.update(game.graph, now); }
+  assert.deepEqual(calls, ['tpose']); assert.deepEqual(input.captureBodyMetrics(), metrics);
+});
+
+test('actual runtime wrist rendering uses final UI above plates, explicitly hides fallback wrists, restores XR layers', async () => {
+  const runtime = await readFile(new URL('../src/menu/runtime.js', import.meta.url), 'utf8');
+  const start = runtime.indexOf('  function placeWrists(dt) {'), end = runtime.indexOf('\n  /**', start);
+  const renders = [], marks = [0, 1].map(() => {
+    const render = { layers: [pc.LAYERID_WORLD], meshInstances: [{ material: { depthTest: true, depthWrite: true }, drawOrder: 200 }] };
+    renders.push(render);
+    return { rim: 1, entity: { enabled: false, findComponents: () => [render], setPosition() {}, setRotation() {}, setLocalScale() {} } };
+  });
+  const context = vm.createContext({ pc, marks, renders, selectorsVisible: true, screen: { id: 'home' }, xr: { active: false },
+    wristLayers: new WeakMap(), device: { clientRect: { height: 1000 } }, DH: 1000, DEG: Math.PI / 180,
+    cam: { getWorldTransform: () => new pc.Mat4() }, fwd: new pc.Vec3(),
+    camera: { fov: 60, screenToWorld: (_x, _y, _d, out) => out.set(0, 0, -1) },
+    wrists: [{ x: 800, y: 500 }, { x: 810, y: 500 }], rayTmp: new pc.Vec3(), CAM_POS: new pc.Vec3(), CAM_ROT: new pc.Quat(),
+    WRIST_DEPTH: .6, WRIST_DIAMETER: 56, armingName: null, world: { context: {} }, theme: { wrist: { update() {} } },
+    placeRayCursor() { context.rayPlaced = true; } });
+  vm.runInContext(`${runtime.slice(start, end)}\nplaceWrists(.016);`, context);
+  for (const render of renders) {
+    assert.equal(render.layers[0], pc.LAYERID_UI); assert.equal(render.meshInstances[0].drawOrder, 1000);
+    assert.equal(render.meshInstances[0].material.depthTest, false);
+  }
+  assert.ok(marks.every(m => m.entity.enabled));
+  vm.runInContext('selectorsVisible=false; placeWrists(.016);', context);
+  assert.ok(marks.every(m => !m.entity.enabled), 'simulated mouse wrists are hidden too');
+  vm.runInContext('selectorsVisible=true; placeWrists(.016);', context); assert.ok(marks.every(m => m.entity.enabled));
+  vm.runInContext('xr.active=true; placeWrists(.016);', context); assert.equal(context.rayPlaced, true);
+  for (const render of renders) { assert.equal(render.layers[0], pc.LAYERID_WORLD); assert.equal(render.meshInstances[0].drawOrder, 200); assert.equal(render.meshInstances[0].material.depthTest, true); }
+});
+
+const vec = (x = 0, y = 0, z = 0) => ({ x, y, z, clone() { return vec(this.x, this.y, this.z); }, set(x, y, z) { Object.assign(this, { x, y, z }); } });
+test('flat HUD cancels camera translation without moving gameplay or feedback, and unsubscribes', () => {
+  const app = new EventEmitter(), position = vec(0, 1.6, 0), eye = vec(0, 1.6, 0), world = vec(0, .89, -14);
+  const p = { base: vec(2, 3, -20), root: { setPosition(v) { this.position = { ...v }; } } };
+  const kit = { ctx: { camera: { getPosition: () => position }, cameraPosition: eye }, menu: { app, xr: { active: false } } };
+  const off = lockWebcamHud(kit, [p]);
+  for (const x of [-.25, .5, 0]) {
+    position.x = x; position.y = 1.6 + x / 2; app.emit('postupdate');
+    assert.equal(p.base.x - position.x, 2); assert.ok(Math.abs(p.base.y - position.y - 1.4) < 1e-12);
+    assert.deepEqual([world.x, world.y, world.z], [0, .89, -14]);
+  }
+  off(); assert.equal(app.listenerCount('postupdate'), 0);
+  kit.menu.xr.active = true; lockWebcamHud(kit, [p]); assert.equal(app.listenerCount('postupdate'), 0);
+});

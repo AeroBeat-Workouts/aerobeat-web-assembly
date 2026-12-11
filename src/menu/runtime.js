@@ -455,6 +455,8 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   });
   /** @type {({x: number, y: number} | null)[]} */
   let wrists = [null, null];
+  let selectorsVisible = true;
+  const wristLayers = new WeakMap();
   /** @type {string | null} */
   let armingName = null;
   hands.onState((s) => { wrists = s.wrists; armingName = s.arming?.target?.name ?? null; });
@@ -760,8 +762,31 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
    * @param {number} dt
    */
   function placeWrists(dt) {
-    if (screen.id === "hidden") { for (const mk of marks) mk.entity.enabled = false; return; }
-    if (xr?.active) { placeRayCursor(dt); return; }
+    if (!selectorsVisible || screen.id === "hidden") { for (const mk of marks) mk.entity.enabled = false; return; }
+    if (xr?.active) {
+      for (const mk of marks) {
+        for (const { render, layers, meshes } of wristLayers.get(mk) ?? []) {
+          render.layers = layers;
+          for (const { mi, depthTest, depthWrite, drawOrder } of meshes) {
+            Object.assign(mi.material, { depthTest, depthWrite }); mi.drawOrder = drawOrder;
+          }
+        }
+        wristLayers.delete(mk);
+      }
+      placeRayCursor(dt); return;
+    }
+    // Public menu plates have their own layer after World. Put flat cursors in
+    // the existing final UI layer, not merely at a larger World drawOrder.
+    for (const mk of marks) if (!wristLayers.has(mk)) {
+      const saved = [];
+      for (const render of mk.entity.findComponents("render")) {
+        saved.push({ render, layers: [...render.layers], meshes: render.meshInstances.map(mi =>
+          ({ mi, depthTest: mi.material.depthTest, depthWrite: mi.material.depthWrite, drawOrder: mi.drawOrder })) });
+        render.layers = [pc.LAYERID_UI];
+        for (const mi of render.meshInstances) { mi.material.depthTest = false; mi.material.depthWrite = false; mi.drawOrder = 1000; }
+      }
+      wristLayers.set(mk, saved);
+    }
     const ch = device.clientRect.height || DH;
     cam.getWorldTransform().getZ(fwd).mulScalar(-1);                    // camera forward
     const tanNow = Math.tan(camera.fov / 2 * DEG);                       // follows fitView on narrow screens
@@ -1254,6 +1279,11 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       if (destroyed || ctx.readyAt < 0) return;
       if (hidden && screen.id !== "hidden") goTo({ id: "hidden" });
       else if (!hidden && screen.id === "hidden") goTo({ id: "home" });
+    },
+    /** Hide selection artwork independently of the shared Playing HUD. Mouse actions stay live. @param {boolean} visible */
+    setSelectorsVisible(visible) {
+      selectorsVisible = Boolean(visible);
+      if (!selectorsVisible) for (const mk of marks) mk.entity.enabled = false;
     },
     /** Whether setHidden(true) is in effect. */
     get hidden() { return screen.id === "hidden"; },

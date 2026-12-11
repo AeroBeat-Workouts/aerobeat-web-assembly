@@ -3,6 +3,9 @@
 // No actual world/auth/privacy endpoint, app binding, browser or visual acceptance is claimed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { Vec3, BoundingBox } from 'playcanvas';
+import { createHands, HOLD_MS } from '../src/menu/hands.js';
 import { bindMenuTheme, setPalette, themeList, palette, TARGET_MIN, TARGET_GAP } from '@aerobeat/web-ui/menu-kit';
 import * as aqua from '@aerobeat/theme-frutiger-aqua/primitives';
 import { renderThemesV2, renderMoreV2, renderPrivacyV2 } from '../src/integration/utilities-v2.js';
@@ -27,8 +30,9 @@ function vector(x = 0, y = 0, z = 0) {
     set(x, y, z) { Object.assign(this, { x, y, z }); } };
 }
 function fixture(render, patch = {}, { narrow = false, xr = false, callbacks = {} } = {}) {
-  const previous = [globalThis.innerWidth, globalThis.innerHeight];
+  const previous = [globalThis.innerWidth, globalThis.innerHeight, globalThis.document];
   globalThis.innerWidth = narrow ? 390 : 1600; globalThis.innerHeight = narrow ? 844 : 1000;
+  globalThis.document ??= { createElement: () => ({ getContext: () => ({ measureText: value => ({ width: String(value).length * 6 }) }) }) };
   const items = new Set(), listeners = new Set(), disposals = [], calls = [], reveals = [], removed = []; let serial = 0;
   const menu = { xr: { active: xr }, hands: { targets: [] }, context: { worldAt: (x, y) => vector(x, y) },
     app: { on(_event, fn) { listeners.add(fn); }, off(_event, fn) { listeners.delete(fn); } } };
@@ -58,7 +62,7 @@ function fixture(render, patch = {}, { narrow = false, xr = false, callbacks = {
       for (const p of only ? [find(only)] : items) if (p && !p.hidden) p.draw?.(g, p.w, p.h, p);
       return { painted, images };
     },
-    cleanup() { screen.remove(); for (const dispose of disposals) dispose(); [globalThis.innerWidth, globalThis.innerHeight] = previous; },
+    cleanup() { screen.remove(); for (const dispose of disposals) dispose(); [globalThis.innerWidth, globalThis.innerHeight, globalThis.document] = previous; },
   };
 }
 
@@ -212,6 +216,46 @@ test('theme list uses public clipped scroll/motion: fourth base is reachable, pa
     f.press('theme-row-frutiger-aero'); f.press('theme-switch'); assert.deepEqual(f.calls, [['select', 'frutiger-aero']]);
     assert.equal(f.find('theme-down').disabled, true); assert.equal(f.find('theme-up').disabled, false);
   } finally { f.cleanup(); }
+});
+
+test('XR registered ray holds scroll to the fourth world, select Aero, then activate Switch', t => {
+  // Deliberately retain the PRE-sort public-kit order: Aero starts below the three-row viewport.
+  // Real hands/ray hold code + real renderer/scroll helpers; projection/GPU bounds remain doubles.
+  let now = 0; t.mock.method(performance, 'now', () => now);
+  const f = fixture(renderThemesV2, {}, { xr: true }), originalHands = f.menu.hands;
+  const app = new EventEmitter(), canvas = new EventTarget();
+  canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1600, height: 1000 });
+  app.graphicsDevice = { canvas };
+  const hands = createHands({ Vec3, BoundingBox }, app, null, { project: (point, out) => out.copy(point) });
+  f.menu.hands = hands;
+  const inputs = [];
+  for (const p of f.items) if (p.onSelect) {
+    const disabled = p.target?.disabled;
+    const entity = { findComponents: () => [{ enabled: true, entity: { enabled: p.root.enabled && !p.hidden },
+      meshInstances: [{ aabb: new BoundingBox(new Vec3(p.x, p.y, 1), new Vec3(p.w / 2, p.h / 2, .01)) }] }] };
+    p.target = hands.register(p.id, entity, { onSelect: input => { inputs.push([p.name, input]); p.onSelect(input); } });
+    p.target.disabled = disabled;
+  }
+  const frame = (ms = 16) => { now += ms; app.emit('update'); for (const tick of f.listeners) tick(); };
+  const rayHold = name => {
+    const p = f.find(name); assert.ok(p && !p.hidden && !p.disabled && !p.target.disabled, `${name} is reachable`);
+    hands.setRay({ x: p.x, y: p.y, pressed: false }); frame();
+    hands.setRay({ x: p.x, y: p.y, pressed: true }); frame(); frame(HOLD_MS);
+    hands.setRay({ x: p.x, y: p.y, pressed: false }); frame();
+  };
+  try {
+    assert.equal(f.find('theme-row-frutiger-aero').hidden, true);
+    const arrow = f.find('theme-down');
+    assert.ok(arrow.x > 0 && arrow.x < 1600 && arrow.y > 0 && arrow.y < 1000);
+    assert.ok(arrow.w >= TARGET_MIN && arrow.h >= TARGET_MIN);
+    rayHold('theme-down');
+    for (let frameIndex = 0; frameIndex < 30; frameIndex++) frame();
+    assert.equal(f.find('theme-row-frutiger-aero').hidden, false);
+    assert.equal(f.find('theme-row-frutiger-aero').target.disabled, false);
+    rayHold('theme-row-frutiger-aero'); rayHold('theme-switch');
+    assert.deepEqual(inputs, [['theme-down', 'ray'], ['theme-row-frutiger-aero', 'ray'], ['theme-switch', 'ray']]);
+    assert.deepEqual(f.calls, [['select', 'frutiger-aero']]);
+  } finally { hands.destroy(); f.menu.hands = originalHands; f.cleanup(); }
 });
 
 test('phone uses public theme switcher, selection opens preview; XR uses wide layout and preserves supplied state', () => {
