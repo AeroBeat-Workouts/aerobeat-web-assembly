@@ -18,22 +18,69 @@ function fixture(t, {narrow=false,xr=false}={}) {
   const menu={xr:{active:xr},hands:{targets:[]},context:{worldAt:(x,y)=>vector(x,y)},app:{on(e,f){updates.add(f);},off(e,f){updates.delete(f);}},
     addTarget(name,root,handlers){const target={name,...handlers};this.hands.targets.push(target);return target;}};
   const kit={menu,items,metrics:menuMetrics(menu),layout:menuLayout(menu),add(spec){
-    const p={...spec,id:`${spec.name}#${serial++}`,alive:true,show:1,want:1,mats:[],base:vector(spec.x,spec.y),root:{setPosition(){},setLocalScale(){}},redraw(){},set(patch){Object.assign(this,patch);}};
+    const p={...spec,id:`${spec.name}#${serial++}`,alive:true,show:1,want:1,mats:[],base:vector(spec.x,spec.y),root:{setPosition(){},setLocalScale(){}},inner:{setLocalEulerAngles(){}},redraw(){},set(patch){Object.assign(this,patch);}};
     if(spec.onSelect)p.target=menu.addTarget(p.id,p.root,{onSelect:spec.onSelect});items.add(p);return p;
   },remove(p){p.alive=false;items.delete(p);},reveal(){},onDispose(){}};
-  const view={signedIn:false,daily:{id:'actual-daily',name:'Actual daily'},cards:Array.from({length:7},(_,i)=>({id:`actual-${i}`,name:`Actual ${i}`})),library:[{id:'downloaded',name:'Downloaded'}],friendsCard:{lines:['Friends is off']}};
+  const view={signedIn:false,daily:{id:'actual-daily',name:'Actual daily'},cards:Array.from({length:7},(_,i)=>({id:`actual-${i}`,name:`Actual ${i}`})),library:[{id:'actual-archive-playlist',name:'Actual archive playlist'}],friendsCard:{lines:['Friends is off']}};
   const actions=Object.fromEntries(['selectPlaylist','library','friends','search','home','account','settings','calibrate','fullscreen'].map(k=>[k,(...args)=>calls.push([k,...args])]));
   const screen=renderHomeV2(kit,view,actions);
   t.after(()=>{screen.remove();[globalThis.document,globalThis.innerWidth,globalThis.innerHeight]=old;});
   return {kit,menu,screen,view,calls,updates,find:name=>[...items].find(p=>p.name===name)};
 }
 test('Home actually uses public body and forwards real catalog/native identity to Root',t=>{
-  const f=fixture(t),part=f.find('v2-card-0-0'),input={source:'xr'};
+  const f=fixture(t),part=f.find('v2-hero')??f.find('v2-card-0-0'),input={source:'xr'};
   assert.ok(part);part.onSelect(part,input);assert.deepEqual(f.calls[0],['selectPlaylist',f.view.daily,part,input]);
-  f.find('v2-card-2-0').onSelect(part,input);assert.equal(f.calls.at(-1)[0],'library');
+  f.screen.update({...f.view,daily:null,cards:[]});
+  const archive=f.find('v2-hero')??f.find('v2-card-2-0');
+  archive.onSelect(archive,input);assert.deepEqual(f.calls.at(-1),['selectPlaylist',f.view.library[0],archive,input]);
   for(const name of ['v2-nav-library','v2-nav-search','v2-top-bar'])f.find(name).onSelect();
   assert.deepEqual(f.calls.slice(-3).map(c=>c[0]),['library','search','account']);
   assert.equal(f.find('daily'),undefined,'old duplicate body is gone');
+});
+test('Home model seeds the actual daily or first supplied playlist without inventing data',()=>{
+  const daily={id:'daily-api-id',name:'Daily'},card={id:'recommended-api-id',name:'Recommended'},archive={id:'archive-api-id',name:'Archive'};
+  for(const [view,expected] of [
+    [{daily,cards:[card],library:[archive]},daily.id],
+    [{cards:[card],library:[archive]},card.id],
+    [{library:[archive]},archive.id],
+    [{},null],
+  ]){
+    const model=homeScreenModel(view);
+    assert.equal(model.initialPlaylistId,expected);
+    assert.deepEqual(model.rows.flatMap(r=>r.cards).map(p=>p.id),[view.daily,...(view.cards??[]),...(view.library??[])].filter(Boolean).map(p=>p.id));
+  }
+  const model={initialPlaylistId:archive.id,rows:[]};
+  assert.equal(homeScreenModel({model}),model,'explicit public model remains untouched');
+});
+test('all playlist sources use current records and preserve native arguments; loading/removal do not select',t=>{
+  const f=fixture(t),input={source:'webcam',native:{held:true}};
+  for(const [field,row] of [['daily',0],['cards',1],['library',2]]){
+    const playlist={id:`api-${field}`,name:field},view={...f.view,daily:null,cards:[],library:[],[field]:field==='daily'?playlist:[playlist]};
+    f.screen.update(view);
+    const part=f.find('v2-hero')??f.find(`v2-card-${row}-0`);
+    part.onSelect(part,input);
+    assert.deepEqual(f.calls.at(-1),['selectPlaylist',playlist,part,input]);
+    const current={...playlist,name:'Latest API snapshot'};
+    f.screen.update({...view,[field]:field==='daily'?current:[current]});
+    part.onSelect(part,input);
+    assert.deepEqual(f.calls.at(-1),['selectPlaylist',current,part,input]);
+    f.screen.update({...view,loading:true});
+    const count=f.calls.length;
+    part.onSelect(part,input);assert.equal(f.calls.length,count,'loading guards every source');
+  }
+  f.screen.update({...f.view,daily:null,cards:[]});
+  const stale=f.find('v2-hero')??f.find('v2-card-2-0'),count=f.calls.length;
+  f.screen.update({...f.view,daily:null,cards:[],library:[]});
+  stale.onSelect(stale,input);assert.equal(f.calls.length,count,'removed record cannot route');
+  f.screen.remove();stale.onSelect(stale,input);assert.equal(f.calls.length,count,'removed screen cannot route');
+});
+test('installed public Hero starts on daily; thumbnail focus alone does not route (B only)',t=>{
+  const f=fixture(t),hero=f.find('v2-hero');
+  if(!hero){t.skip('Installed public presenter is A; B Hero behavior requires Parent normal B intake');return;}
+  const input={source:'xr'};
+  assert.equal(hero.playlist.id,f.view.daily.id);
+  f.find('v2-card-1-0').onSelect(f.find('v2-card-1-0'),input);
+  assert.equal(f.calls.length,0,'B thumbnails focus locally, not Preview');
 });
 test('unknown statistics/completion/presence are not fabricated',()=>{
   const model=homeScreenModel({daily:{id:'a',name:'Actual'},cards:[],library:[],friendsCard:{lines:['Private']}});
@@ -45,7 +92,8 @@ test('public Home retains stable targets for copy/artwork changes and owns conta
   f.screen.update({...f.view,daily:{...f.view.daily,name:'Updated',coverImage:{width:10,height:10}}});
   assert.equal(f.find('v2-card-0-0'),part);
   assert.ok(f.find('v2-card-1-6').disabled,'partial/offscreen cards are native disabled');
-  assert.ok(f.find('v2-row-next-1'));f.find('v2-row-next-1').onSelect();
+  const next=f.find('v2-carousel-next')??f.find('v2-row-next-1');
+  assert.ok(next);next.onSelect();
   assert.ok(f.find('v2-card-1-0').target.disabled,'moving cards cannot consume native gestures');
   f.screen.remove();assert.equal([...f.kit.items].filter(p=>!p.keep).length,0,'only kit-owned tooltip singleton may outlive body');
   assert.equal(f.updates.size,1,'kit-owned shared tooltip ticker outlives screens');

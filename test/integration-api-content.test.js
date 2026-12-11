@@ -530,7 +530,6 @@ test('retained response text remains cancellable without a second JSON parser', 
   await entered.promise; controller.abort(reason); await assert.rejects(work, error => error === reason);
 });
 
-const catalog = ['a0', 'a1', 'a2', 'a3'].map((id, i) => ({ kind: 'authored', id, name: i ? `Rec ${i}` : 'Fallback daily', owner: 'AeroBeat', maps: [i ? `b${i}` : 'aa'] }));
 function fakeFetch(routes) {
   const calls = [];
   const impl = async (input, init = {}) => {
@@ -547,33 +546,63 @@ function fakeFetch(routes) {
   return { impl, calls };
 }
 
-test('API daily and BeatSaver covers/recommendations preserve recorded playlist identity', async () => {
-  const { impl, calls } = fakeFetch({ '/v1/playlists/daily': { status: 200, body: daily } });
-  const content = await loadMenuContentFromApi({ api: createApiClient({ fetch: impl }), fetch: impl, catalog });
-  assert.equal(content.sources.playlistOfTheDay, 'api-daily'); assert.equal(content.sources.recommended, 'beatsaver');
-  assert.equal(content.playlistOfTheDay.name, 'December Kickoff'); assert.equal(content.playlistOfTheDay.source, 'aerobeat-api');
+test('Home uses real daily/archive identity, service order and only returned member covers', async () => {
+  const removed = { id: 'removed', title: 'Removed', songs: [], removed: { reason: 'copyright', at: '2026-12-01' }, replacement: { id: 'older', title: 'Older' } };
+  const older = { id: 'older', title: 'Older', date: '2026-11-01', themeId: 'aqua', songs: [{ provider: 'beatsaver', mapId: 'b2', title: 'Service title', bpm: 99, seconds: 123 }, { provider: 'upload', mapId: 'real-upload', title: 'Private' }] };
+  const newer = { id: 'newer', title: 'Newer', date: '2026-12-01', songs: [{ provider: 'beatsaver', mapId: 'b1' }] };
+  const { impl, calls } = fakeFetch({ '/v1/playlists/daily': { status: 200, body: { ...daily, swapped: true } }, '/v1/playlists': { status: 200, body: { playlists: [daily, older, removed, { id: 'empty', songs: [] }, newer] } } });
+  const content = await loadMenuContentFromApi({ api: createApiClient({ fetch: impl }), fetch: impl });
+  assert.deepEqual(content.sources, { playlistOfTheDay: 'api-daily', recommended: 'api-archive' });
+  assert.equal(content.playlistOfTheDay.id, daily.id); assert.equal(content.playlistOfTheDay.name, 'December Kickoff');
+  assert.equal(content.playlistOfTheDay.source, 'aerobeat-api'); assert.equal(content.playlistOfTheDay.swapped, true);
   assert.deepEqual(content.playlistOfTheDay.maps.map(map => map.id), ['13760', '2144', '8553', 'fb']);
   assert.equal(content.playlistOfTheDay.maps[0].cover, 'https://cdn.beatsaver.com/13760.jpg');
   assert.equal(content.playlistOfTheDay.maps[1].provider, 'beatsaver'); assert.equal(content.playlistOfTheDay.maps[1].bpm, 128);
-  assert.deepEqual(content.recommended.map(row => row.name), ['Rec 1', 'Rec 2', 'Rec 3']);
-  assert.ok(!calls.some(call => call.url.includes('/maps/ids/aa'))); assert.ok(calls.every(call => call.auth === null));
+  assert.deepEqual(content.recommended.map(row => row.id), ['older', 'removed', 'newer'], 'no client date sorting or fixed recommendations');
+  assert.equal(content.recommended[0].themeId, 'aqua');
+  assert.deepEqual(content.recommended[0].maps.map(map => [map.id, map.songName, map.cover]), [['b2', 'Service title', 'https://cdn.beatsaver.com/b2.jpg'], ['upload:real-upload', 'Private', null]]);
+  assert.equal(content.recommended[1].removed.replacement.id, 'older'); assert.deepEqual(content.recommended[1].maps, []);
+  assert.deepEqual(calls.map(call => new URL(call.url).pathname), ['/v1/playlists/daily', '/v1/playlists', '/maps/ids/13760,2144,8553,fb', '/maps/ids/b2', '/maps/ids/b1']);
+  assert.ok(calls.every(call => call.auth === null));
 });
 
-for (const failure of [{ status: 404 }, () => { throw new TypeError('offline'); }]) test('missing daily falls back to the existing BeatSaver catalog', async () => {
-  const { impl } = fakeFetch({ '/v1/playlists/daily': failure });
-  const content = await loadMenuContentFromApi({ api: createApiClient({ fetch: impl }), fetch: impl, catalog });
-  assert.equal(content.sources.playlistOfTheDay, 'beatsaver'); assert.equal(content.playlistOfTheDay.name, 'Fallback daily');
+for (const failure of [{ status: 404 }, () => { throw new TypeError('offline'); }, { status: 200, body: { ...daily, songs: [] } }]) test('missing or empty daily stays nonplayable without catalog requests', async () => {
+  const notes = [], { impl, calls } = fakeFetch({ '/v1/playlists/daily': failure });
+  const content = await loadMenuContentFromApi({ api: createApiClient({ fetch: impl }), fetch: impl, onNote: note => notes.push(note) });
+  assert.equal(content.sources.playlistOfTheDay, 'empty');
+  assert.deepEqual(content.playlistOfTheDay, { id: '', name: 'Daily playlist unavailable', owner: 'AeroBeat', source: 'empty', cover: null, maps: [] });
+  assert.deepEqual(content.recommended, []); assert.match(notes[0], /unavailable/i);
+  assert.deepEqual(calls.map(call => new URL(call.url).pathname), ['/v1/playlists/daily', '/v1/playlists']);
+});
+
+for (const archive of [{ status: 403 }, () => { throw new TypeError('archive offline'); }, { status: 200, body: { playlists: [] } }]) test('unavailable archive cannot discard a real daily', async () => {
+  const { impl } = fakeFetch({ '/v1/playlists/daily': { status: 200, body: daily }, '/v1/playlists': archive });
+  const content = await loadMenuContentFromApi({ api: createApiClient({ fetch: impl }), fetch: impl });
+  assert.equal(content.playlistOfTheDay.id, daily.id); assert.deepEqual(content.recommended, []);
+});
+
+test('BeatSaver metadata failure loses artwork, not real service songs', async () => {
+  const { impl } = fakeFetch({ '/v1/playlists/daily': { status: 200, body: daily } });
+  const content = await loadMenuContentFromApi({ api: createApiClient({ fetch: impl }), fetch: async () => { throw new Error('provider offline'); } });
+  assert.deepEqual(content.playlistOfTheDay.maps.map(map => map.id), daily.songs.map(song => song.mapId));
+  assert.ok(content.playlistOfTheDay.maps.every(map => map.cover === null));
 });
 
 test('review by ID uses authenticated playlist, admin draft fallback and guest denial note', async () => {
   const direct = fakeFetch({ '/v1/playlists/rev-1': { status: 200, body: { ...daily, id: 'rev-1', title: 'Review me' } } });
-  const content = await loadMenuContentFromApi({ api: createApiClient({ fetch: direct.impl, getToken: () => 'tok' }), fetch: direct.impl, catalog, reviewId: 'rev-1' });
+  const content = await loadMenuContentFromApi({ api: createApiClient({ fetch: direct.impl, getToken: () => 'tok' }), fetch: direct.impl, reviewId: 'rev-1' });
   assert.equal(content.playlistOfTheDay.name, 'Review me'); assert.equal(direct.calls.find(call => call.url.endsWith('/rev-1')).auth, 'Bearer tok');
   const draft = fakeFetch({ '/v1/admin/playlists': { status: 200, body: { playlists: [{ ...daily, id: 'draft-9', title: 'Draft', status: 'draft' }] } } });
-  assert.equal((await loadMenuContentFromApi({ api: createApiClient({ fetch: draft.impl, getToken: () => 'tok' }), fetch: draft.impl, catalog, reviewId: 'draft-9' })).playlistOfTheDay.name, 'Draft');
+  assert.equal((await loadMenuContentFromApi({ api: createApiClient({ fetch: draft.impl, getToken: () => 'tok' }), fetch: draft.impl, reviewId: 'draft-9' })).playlistOfTheDay.name, 'Draft');
   const notes = [], denied = fakeFetch({ '/v1/playlists/old': { status: 403, body: { message: 'Premium denied' } } });
-  await loadMenuContentFromApi({ api: createApiClient({ fetch: denied.impl }), fetch: denied.impl, catalog, reviewId: 'old', onNote: note => notes.push(note) });
+  await loadMenuContentFromApi({ api: createApiClient({ fetch: denied.impl }), fetch: denied.impl, reviewId: 'old', onNote: note => notes.push(note) });
   assert.match(notes[0], /Premium/); assert.ok(!denied.calls.some(call => call.url.includes('/admin/')));
+  const removed = { id: 'removed-review', title: 'Removed review', songs: [], removed: { reason: 'copyright', at: '2026-12-01' }, replacement: { id: daily.id, title: daily.title } };
+  const removedFetch = fakeFetch({ '/v1/playlists/removed-review': { status: 200, body: removed } });
+  const removal = await loadMenuContentFromApi({ api: createApiClient({ fetch: removedFetch.impl }), fetch: removedFetch.impl, reviewId: removed.id });
+  assert.equal(removal.playlistOfTheDay.id, removed.id); assert.equal(removal.sources.playlistOfTheDay, 'api-review');
+  assert.deepEqual(removal.removedReview.maps, []); assert.equal(removal.removedReview.removed.replacement.id, daily.id);
+  assert.ok(removedFetch.calls.every(call => new URL(call.url).hostname !== 'api.beatsaver.com'));
 });
 
 test('mixed playlists retain provider identities and skip malformed songs', () => {

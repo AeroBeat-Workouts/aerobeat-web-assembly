@@ -99,6 +99,7 @@ let sayTimer = 0;
 // (api-content.js; `content.sources` says which).
 /** @type {{playlistOfTheDay: CatalogPlaylist, recommended: CatalogPlaylist[], sources?: Record<string, string>}} */
 let content = placeholderContent();
+let contentError = "";
 // Sign-in: finishes a hosted-page redirect, then loads the athlete (tier). Never blocks the menu.
 const auth = createAuth();
 /** POST /v1/picks for a playlist song (bounded: a slow pick must not hold the song). */
@@ -140,8 +141,9 @@ const myMusic = createMyMusic({
   play: (p, xr) => startRun("play", p, p.maps[0], xr, p.maps), onChange: () => refreshLibraryPlace()
 });
 const authReady = auth.ready();
-const contentReady = apiContent.load().then((c) => { content = c; return c; }, (error) => {
-  say(`Could not load playlists: ${error instanceof Error ? error.message : String(error)}`, 0);
+const contentReady = apiContent.load().then((c) => { content = c; contentError = ""; return c; }, (error) => {
+  contentError = `Could not load playlists: ${error instanceof Error ? error.message : String(error)}`;
+  say(contentError, 0);
   throw error;
 });
 
@@ -218,7 +220,9 @@ const switcher = createThemeSwitcher({
   start: async (theme, canvas) => {
     // Apply before hosting the world: Aqua's sea hides a track joined to the default floor.
     game.setThemeKit(themeKits[theme.id]);
-    const m = await createMenu({ pc, canvas, theme, content, coverUrl: (p) => p, stockUi: false, onPlay, onItem,
+    // Stock UI is off, but its runtime still requires a three-slot texture input.
+    // Keep that boot-only loading shape isolated from real shared-screen content.
+    const m = await createMenu({ pc, canvas, theme, content: placeholderContent(), coverUrl: (p) => p, stockUi: false, onPlay, onItem,
       onXrEntry: () => game.holdContentForXrEntry() });
     // The switcher has destroyed the old menu/app. Retire its overlays (including pending
     // playlist reads) and rebind the shared host before any new-menu update can draw Friends.
@@ -240,14 +244,14 @@ await switcher.show();
 showAccountDeletionNotice();
 /** Resolves once the live playlists replaced the placeholders on the menu. */
 const contentShown = contentReady.then(async (c) => {
-  await menu?.setContent(c);
+  // The shared host owns playlists and routes. Legacy setContent rebuilds stock
+  // textures and goes Home asynchronously; it must not reset a live Preview.
   dailyCaption?.set(c.playlistOfTheDay?.swapped ? captionCanvas(DAILY_SWAPPED_TEXT).canvas : null);
-  if (round5Host?.active && vertical.route === "home") showRound5("home");
-  else refreshRound5();
+  refreshRound5();
   // A removed playlist opened by link (?playlist=<id>): its removed card.
   if (c.removedReview) await openRemovedPlaylist(c.removedReview);
 });
-contentShown.catch(() => {});
+contentShown.catch(() => { refreshRound5(); });
 refreshLibraryPlace();
 auth.onChange(() => { void applyAthlete(); });
 void authReady.then(() => applyAthlete());
@@ -692,7 +696,8 @@ function playlistView(p) {
   if (!p) return null;
   const theme = themeCatalog.themes.find((t) => t.id === (p.themeId ?? registry.current().id));
   return { id: p.id, name: p.name, owner: p.owner, coverImage: imageFor(p.cover ?? p.maps[0]?.cover),
-    songs: p.maps.map((m) => ({ title: m.songName, artist: m.artist, coverImage: imageFor(m.cover) })),
+    songs: p.maps.map((m) => ({ id: m.id, title: m.songName, artist: m.artist, coverImage: imageFor(m.cover),
+      length: Number.isFinite(m.seconds) ? `${Math.floor(m.seconds / 60)}:${String(Math.floor(m.seconds % 60)).padStart(2, "0")}` : null })),
     themeName: theme?.name ?? "", themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl),
     themeNote: p.swapped ? DAILY_SWAPPED_TEXT : "" };
 }
@@ -989,8 +994,11 @@ async function cancelCalibrationSetup() {
 function primaryView() {
   const shared = { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), loading: vertical.busy, error: vertical.error };
   if (vertical.route === "home") return { ...shared, handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
-    loading: content.playlistOfTheDay.source === "loading", daily: playlistView(content.playlistOfTheDay), cards: content.recommended.map(playlistView),
-    library: (game.libraryView?.songs ?? []).map((song) => ({ id: song.collectionId, name: isRemovedSong(song) ? "Removed after a copyright notice" : song.songName, coverImage: null })),
+    loading: content.playlistOfTheDay.source === "loading" && !contentError, error: vertical.error || contentError,
+    daily: ["loading", "empty"].includes(content.playlistOfTheDay.source) ? null : playlistView(content.playlistOfTheDay),
+    cards: content.recommended.filter((p) => !["loading", "empty"].includes(p.source)).map(playlistView),
+    // Downloaded songs are Library destinations, not playlist-shaped Hero proxies.
+    library: [],
     friendsCard: friendsCtl?.homeCard() ?? homeCardView(auth.athlete, null, null),
     activity: auth.athlete && !auth.athlete.ageRequired && friendsCtl?.state.me?.enabled ? feedView(friendsCtl.state.feed) : [] };
   if (vertical.route === "search") return { ...shared, ...getSearchController().snapshot,
@@ -1297,7 +1305,7 @@ function showRound5(route, supplied = null, actions = null) {
       });
     } else if (route === "home") {
       screen = renderHomeV2(kit, view, {
-        selectPlaylist, library: () => legacyPlace("library"), search: () => showRound5("search"),
+        selectPlaylist, home: () => showRound5("home"), library: () => legacyPlace("library"), search: () => showRound5("search"),
         account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"),
         calibrate: () => showRound5("setup"),
         friends: (section) => { if (!auth.athlete) void showAccountPlace(); else void openFriends(section); },
@@ -2719,7 +2727,7 @@ function stopMenuCamera() {
 /** @param {unknown} error */
 function message(error) { return error instanceof Error ? error.message : String(error); }
 
-/** Content the menu boots with while BeatSaver loads: names only, no covers. */
+/** Private stock-runtime boot shape while API data loads; never shared Home cards. */
 function placeholderContent() {
   const p = (/** @type {string} */ name) => ({ id: name, name, owner: "", source: "loading", cover: null, maps: [{ id: "", name: "Loading…", songName: "Loading…", artist: "", mapper: "", cover: null }] });
   return { playlistOfTheDay: p("Loading playlists…"), recommended: [p("Loading…"), p("Loading…"), p("Loading…")] };

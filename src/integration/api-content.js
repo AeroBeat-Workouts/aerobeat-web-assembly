@@ -4,9 +4,9 @@
 //
 //   Content   The playlist of the day is the API daily (GET /v1/playlists/daily, no token for
 //             guests). A reviewer can open any playlist by id (?playlist=<id>; with ?review=1 the
-//             page waits for a token given through __integration.setApiToken). The three
-//             recommendations stay the curated BeatSaver catalog. With no daily (404) or no API
-//             (unreachable, CORS), the whole menu falls back to the BeatSaver catalog.
+//             page waits for a token given through __integration.setApiToken). Home
+//             recommendations come only from the real playlist archive, in service order.
+//             Missing daily content stays unavailable; there is no fixed catalog fallback.
 //   Songs     Charts remain server-authored. BeatSaver source manifests pin a direct provider ZIP,
 //             original Info-declared audio and strict archive/version/audio hashes. The SDK
 //             retains those original bytes; native playback applies manifest lead/gain live.
@@ -35,7 +35,7 @@ import { acquireBeatSaverSourceAudio } from "./beatsaver-source-audio.js";
 import { resolveSongAudioPreview } from "./song-audio-preview.js";
 /** @typedef {typeof import('./generated-audio-codecs.js').decode} LegacyDecoder */
 /** @typedef {typeof import('./generated-audio-codecs.js').encodeVorbis} LegacyEncoder */
-import { menuCatalog, resolveCatalogEntry } from "./catalog.js";
+import { resolveCatalogEntry } from "./catalog.js";
 import { songPreparationWait } from "./next-song.js";
 import { playlistRemoval } from "./dmca-ui.js";
 
@@ -60,7 +60,7 @@ function songProgress(ports, progress) {
  * A song of an API playlist, as the menu and the run use it. `id` is the BeatSaver map id for
  * BeatSaver songs (for the vendor's original-audio lookup) and `provider:mapId` otherwise.
  * @typedef {CatalogMap & {provider: string, mapId: string, bpm: number | null, seconds: number | null}} ApiMap
- * @typedef {{playlistOfTheDay: CatalogPlaylist, recommended: CatalogPlaylist[], sources: {playlistOfTheDay: "api-daily" | "api-review" | "beatsaver", recommended: "beatsaver"}, removedReview?: CatalogPlaylist & {removed: import("./dmca-ui.js").PlaylistRemoval}}} MenuContent
+ * @typedef {{playlistOfTheDay: CatalogPlaylist, recommended: CatalogPlaylist[], sources: {playlistOfTheDay: "api-daily" | "api-review" | "empty", recommended: "api-archive"}, removedReview?: CatalogPlaylist & {removed: import("./dmca-ui.js").PlaylistRemoval}}} MenuContent
  * @typedef {{status: number, body: Record<string, unknown> | null, jsonText?: string, location?: string | null}} ApiResponse
  */
 
@@ -152,12 +152,14 @@ export function toMenuPlaylist(playlist, beatsaverMaps = new Map()) {
     const bs = provider === "beatsaver" ? beatsaverMaps.get(mapId.toLowerCase()) : undefined;
     const title = String(s.title ?? bs?.songName ?? mapId);
     maps.push({
-      id: provider === "beatsaver" ? mapId : `${provider}:${mapId}`, name: bs?.name ?? title, songName: bs?.songName ?? title,
+      id: provider === "beatsaver" ? mapId : `${provider}:${mapId}`, name: bs?.name ?? title, songName: title,
       artist: bs?.artist ?? "", mapper: bs?.mapper ?? "", cover: bs?.cover ?? null,
       ...(bs?.versionHash && bs.previewUrl ? { versionHash: bs.versionHash, previewUrl: bs.previewUrl } : {}),
       provider, mapId, bpm: typeof s.bpm === "number" ? s.bpm : null, seconds: typeof s.seconds === "number" ? s.seconds : null
     });
   }
+  // The service publicPlaylist DTO has no playlist cover field; artwork comes from actual
+  // BeatSaver member coverURL metadata, not guessed API cover/coverUrl properties.
   // themeId: the playlist's catalog theme (theme kit contract playlistThemeFieldName), when it names one.
   // A removed playlist (DMCA) never plays: no maps, and `removed` says why and what replaces it.
   const removed = playlistRemoval(playlist);
@@ -202,31 +204,34 @@ export async function fetchApiPlaylist(api, reviewId) {
   }
   try {
     const daily = await api.getJson("/v1/playlists/daily", { auth: false });
-    return { playlist: daily.status === 200 && daily.body ? daily.body : null, source: "api-daily", note: "" };
-  } catch { return { playlist: null, source: "api-daily", note: "" }; }
+    return { playlist: daily.status === 200 && daily.body ? daily.body : null, source: "api-daily", note: daily.status === 200 && daily.body ? "" : `Daily playlist unavailable: ${String(daily.body?.message ?? daily.body?.code ?? `HTTP ${daily.status}`)}` };
+  } catch (error) { return { playlist: null, source: "api-daily", note: `Daily playlist unavailable: ${error instanceof Error ? error.message : String(error)}` }; }
 }
 
 /**
- * Menu content: the API playlist of the day when there is one, the BeatSaver catalog otherwise.
- * The three recommendations are always the curated BeatSaver catalog.
- * @param {{api: ApiClient, fetch?: typeof fetch, reviewId?: string | null, catalog?: typeof menuCatalog, onNote?: (text: string) => void}} options
+ * Home uses only the daily/review and archive service responses. Archive failure does not
+ * discard a real daily. Missing daily stays an explicitly nonplayable placeholder.
+ * @param {{api: ApiClient, fetch?: typeof fetch, reviewId?: string | null, onNote?: (text: string) => void}} options
  * @returns {Promise<MenuContent>}
  */
-export async function loadMenuContentFromApi({ api, fetch: fetchImpl = globalThis.fetch.bind(globalThis), reviewId = null, catalog = menuCatalog, onNote = () => {} }) {
-  const recommendedLoad = Promise.all(catalog.slice(1, 4).map((entry) => resolveCatalogEntry(entry, fetchImpl)));
-  recommendedLoad.catch(() => {});
-  const fromApi = await fetchApiPlaylist(api, reviewId);
-  if (fromApi.playlist && playlistRemoval(fromApi.playlist)) fromApi.note = "";
-  if (fromApi.note) onNote(`${fromApi.note}. Showing the BeatSaver catalog.`);
-  const apiPlaylist = fromApi.playlist ? toMenuPlaylist(fromApi.playlist, await beatsaverDetails(fromApi.playlist, fetchImpl)) : null;
-  const usable = apiPlaylist && apiPlaylist.maps.length > 0 ? apiPlaylist : null;
-  // A removed playlist opened by id (a shared link): the menu shows its removed card.
+export async function loadMenuContentFromApi({ api, fetch: fetchImpl = globalThis.fetch.bind(globalThis), reviewId = null, onNote = () => {} }) {
+  const [fromApi, archive] = await Promise.all([
+    fetchApiPlaylist(api, reviewId),
+    api.getJson("/v1/playlists").catch(() => null)
+  ]);
+  const hydrate = async (/** @type {Record<string, unknown>} */ playlist) => toMenuPlaylist(playlist,
+    playlistRemoval(playlist) ? new Map() : await beatsaverDetails(playlist, fetchImpl));
+  const apiPlaylist = fromApi.playlist ? await hydrate(fromApi.playlist) : null;
+  const usable = apiPlaylist && (apiPlaylist.maps.length > 0 || apiPlaylist.removed) ? apiPlaylist : null;
+  if (fromApi.note) onNote(fromApi.note);
+  else if (!usable) onNote(`${reviewId ? "Review" : "Daily"} playlist unavailable: no playable songs`);
+  // Preserve service order, including genuine removal cards, but never repeat the daily.
+  const rows = archive?.status === 200 && Array.isArray(archive.body?.playlists) ? archive.body.playlists.map(obj) : [];
+  const recommended = (await Promise.all(rows.filter((p) => p.id !== apiPlaylist?.id).map(hydrate)))
+    .filter((p) => p.maps.length > 0 || p.removed);
+  const playlistOfTheDay = usable ?? { id: "", name: "Daily playlist unavailable", owner: "AeroBeat", source: "empty", cover: null, maps: [] };
   const removedReview = apiPlaylist?.removed ? /** @type {NonNullable<MenuContent["removedReview"]>} */ (apiPlaylist) : null;
-  const [recommended, fallbackDaily] = await Promise.all([recommendedLoad, usable ? null : resolveCatalogEntry(catalog[0], fetchImpl)]);
-  const playlistOfTheDay = usable ?? /** @type {CatalogPlaylist} */ (fallbackDaily);
-  const empty = [playlistOfTheDay, ...recommended].find((p) => p.maps.length === 0);
-  if (empty) throw new Error(`Playlist "${empty.name}" has no playable maps`);
-  return { playlistOfTheDay, recommended, sources: { playlistOfTheDay: usable ? fromApi.source : "beatsaver", recommended: "beatsaver" }, ...(removedReview ? { removedReview } : {}) };
+  return { playlistOfTheDay, recommended, sources: { playlistOfTheDay: usable ? fromApi.source : "empty", recommended: "api-archive" }, ...(removedReview ? { removedReview } : {}) };
 }
 
 /**

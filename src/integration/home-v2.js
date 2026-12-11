@@ -46,26 +46,25 @@ export function homeScreenModel(view) {
     { id: 'recommended', label: 'Recommended', cards: (view.cards ?? []).map(p => tile(p, Boolean(view.loading))) },
     { id: 'library', label: 'Library', cards: (view.library ?? []).map(p => tile(p, false)) },
   ];
-  return { rows, progress: { goalDays: null, completedDays: null, level: null, points: null, days: Array(7).fill(null) },
+  return { rows, initialPlaylistId: view.daily?.id ?? rows.flatMap(r => r.cards)[0]?.id ?? null, progress: { goalDays: null, completedDays: null, level: null, points: null, days: Array(7).fill(null) },
     feed: { status: view.loading ? 'loading' : view.error ? 'error' : rows.some(r => r.cards.length) ? 'ready' : 'empty', detail: view.error || '' },
     friends: { status: 'unavailable', title: view.friendsCard?.title ?? '', detail: (view.friendsCard?.lines ?? []).join('\n'), items: [] },
     activity: { status: 'unavailable', title: '', detail: '', items: [] } };
 }
 
 export function renderHomeV2(kit, initial, actions) {
-  let view = initial;
+  let view = initial, removed = false;
   return withPrimaryChrome(kit, initial, actions, 'home', () => {
     const body = createHomeScreen({ kit }, { model: homeScreenModel(view), actions: {
       openPlaylist(id, part, input) {
-        const library = view.library?.find(p => p.id === id);
-        if (library) return actions.library?.(part, input);
-        const playlist = [view.daily, ...(view.cards ?? [])].find(p => p?.id === id);
-        if (playlist && !view.loading) actions.selectPlaylist?.(playlist, part, input);
+        if (removed || view.loading) return;
+        const playlist = [view.daily, ...(view.cards ?? []), ...(view.library ?? [])].find(p => p?.id === id);
+        if (playlist) actions.selectPlaylist?.(playlist, part, input);
       },
       openFriends: (part, input) => actions.friends?.(undefined, part, input),
       ...actions.homeActions,
     } });
-    return { get parts() { return body.parts; }, reveal: options => body.reveal(options), remove: () => body.remove(),
+    return { get parts() { return body.parts; }, reveal: options => body.reveal(options), remove: () => { removed = true; body.remove(); },
       update(next) { view = next; body.update(homeScreenModel(next)); } };
   });
 }

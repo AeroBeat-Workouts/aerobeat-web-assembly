@@ -150,7 +150,7 @@ function fixture() {
     flatUi: { phase: null, run: null, map: null, session: null, view: null, busy: false },
     backButton: { hidden: false, click() { calls.push(['menu']); } },
     getAudioMixSnapshot: () => ({ ...mix }), setAudioMixSnapshot(value) { Object.assign(mix, value); calls.push(['mix', value]); },
-    state: { mode: 'menu', athleteTier: 'paid', prefs: { regionOptOut: false }, premium: { archive: [], forYou: [] } }, content: { playlistOfTheDay: daily, recommended: [] }, covers: new Map(),
+    state: { mode: 'menu', athleteTier: 'paid', prefs: { regionOptOut: false }, premium: { archive: [], forYou: [] } }, content: { playlistOfTheDay: daily, recommended: [] }, contentError: '', covers: new Map(),
     camera: { session: null, video: { readyState: 0 }, busy: false, status: '', setVisible(on) { calls.push(['camera-visible', on]); } },
     friendsCtl: null, kitHost: null, overlays: { reset() {} },
     window: { open(...args) { calls.push(['popup', ...args]); } }, stopMenuCamera() { calls.push(['camera-stop']); },
@@ -1648,4 +1648,86 @@ test('late save completion cannot navigate or unbusy a new run after paused cali
   f.menu.tick();await flush();save();await flush();
   assert.equal(c.flatUi.busy,true,'new run preparation remains owned by new run');
   assert.equal(f.calls.filter(row=>row[0]==='paused-v2-render').length,1);
+});
+
+test('Home exposes actual API playlist images and identities, never downloaded-song Hero proxies', () => {
+  const f = fixture(), c = f.context;
+  const art = { width: 64, height: 64 };
+  f.daily.cover = 'https://actual.example/daily-cover.jpg';
+  c.covers.set(f.daily.cover, art);
+  f.daily.maps[0].seconds = 125;
+  c.game.libraryView = { songs: [{ collectionId: 'downloaded-not-a-playlist', songName: 'Local song' }] };
+  const view = c.primaryView();
+  assert.equal(view.daily.id, f.daily.id);
+  assert.equal(view.daily.coverImage, art);
+  assert.equal(view.daily.songs[0].id, 'map-real');
+  assert.equal(view.daily.songs[0].length, '2:05');
+  assert.equal(view.library.length, 0);
+  c.probe.selectPlaylist(view.daily);
+  assert.equal(c.vertical.route, 'preview');
+  assert.equal(c.vertical.playlist, f.daily, 'Preview owns the original API playlist, not a view DTO');
+  c.probe.showRound5('home');
+  assert.equal(c.vertical.route, 'home');
+  assert.equal(c.primaryView().daily.coverImage, art, 'Home return uses the same decoded real art');
+});
+
+test('stock-disabled runtime boots independently of real API archive count', async () => {
+  const real = { playlistOfTheDay: { source: 'aerobeat-api' }, recommended: [] };
+  const placeholder = source.slice(source.indexOf('function placeholderContent()'), source.indexOf('// Hooks for scripts/e2e-integration.mjs.'));
+  const start = source.slice(source.indexOf('const m = await createMenu('), source.indexOf('// The switcher has destroyed'));
+  const options = await vm.runInNewContext(`${placeholder}\n(async()=>{${start}\nreturn m;})()`, {
+    pc: {}, canvas: {}, theme: {}, content: real, createMenu: async options => options, onPlay() {}, onItem() {}, game: {},
+  });
+  assert.equal(options.stockUi, false, 'private loading records cannot draw a stock body');
+  assert.equal(options.content.recommended.length, 3, 'legacy runtime shape cannot reject an empty real archive');
+  assert.ok(options.content.recommended.every(p => p.source === 'loading'));
+  assert.equal(real.recommended.length, 0, 'no fake records added to actual shared-screen content');
+});
+
+test('loading/error Home never publishes boot placeholder playlists as real cards', () => {
+  const f = fixture(), c = f.context;
+  c.content = { playlistOfTheDay: { id: 'boot', name: 'Loading', source: 'loading', maps: [] },
+    recommended: [{ id: 'boot-rec', source: 'loading', maps: [] }] };
+  let view = c.primaryView();
+  assert.equal(view.loading, true); assert.equal(view.daily, null); assert.equal(view.cards.length, 0);
+  c.contentError = 'Could not load playlists: HTTP 503';
+  view = c.primaryView();
+  assert.equal(view.loading, false); assert.match(view.error, /HTTP 503/);
+  assert.equal(view.daily, null); assert.equal(view.cards.length, 0);
+});
+
+function contentPublicationFixture(route) {
+  let resolve, reject;
+  const pending = new Promise((yes, no) => { resolve = yes; reject = no; });
+  const updates = [], failures = [];
+  const c = vm.createContext({ content: null, contentError: '',
+    apiContent: { load: () => pending }, vertical: { route }, dailyCaption: null,
+    menu: { setContent() { throw new Error('shared screens must not rebuild legacy textures or reset the route'); } },
+    refreshRound5() { updates.push(c.vertical.route); }, say(text) { failures.push(text); },
+    openRemovedPlaylist() { throw new Error('ordinary content is not a removed review'); },
+  });
+  const load = source.slice(source.indexOf('const contentReady ='), source.indexOf('\n\nawait customElements.whenDefined'));
+  const publish = source.slice(source.indexOf('const contentShown ='), source.indexOf('\nrefreshLibraryPlace();'));
+  vm.runInContext(`${load}\n${publish}`, c);
+  return { c, resolve, reject, updates, failures };
+}
+
+test('deferred real content updates the current Home or Preview without route reset/remount/legacy texture wait', async () => {
+  for (const route of ['home', 'preview']) {
+    const f = contentPublicationFixture(route);
+    const actual = { playlistOfTheDay: { id: 'service-daily', source: 'aerobeat-api' }, recommended: [] };
+    f.resolve(actual); await flush();
+    assert.equal(f.c.content, actual);
+    assert.equal(f.c.vertical.route, route);
+    assert.deepEqual(f.updates, [route]);
+    assert.equal(f.failures.length, 0);
+  }
+});
+
+test('failed initial content request exposes its real error and refreshes the mounted Home', async () => {
+  const f = contentPublicationFixture('home');
+  f.reject(new Error('Daily HTTP 503')); await flush();
+  assert.match(f.c.contentError, /Daily HTTP 503/);
+  assert.deepEqual(f.updates, ['home']);
+  assert.equal(f.failures.length, 1);
 });
