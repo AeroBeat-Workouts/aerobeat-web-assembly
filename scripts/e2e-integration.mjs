@@ -77,6 +77,7 @@ import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { chromium } from 'playwright';
 import { preparationFailureDetails } from '../src/integration/song-preparation.js';
 import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-capture-observation.mjs';
@@ -139,10 +140,13 @@ if (workoutAccount && (!urlArg || !process.env.AEROBEAT_E2E_BROWSER_WS || !['fla
 const beatSaverSearch = flag('beatsaver-search');
 const beatSaverMap = flag('beatsaver-map');
 const beatSaverExpectError = flag('beatsaver-expect-error') === true;
+const beatSaverExpectReady = flag('beatsaver-expect-ready') === true;
+if (flag('beatsaver-expect-ready') !== undefined && !beatSaverExpectReady) throw new Error('--beatsaver-expect-ready is a boolean flag');
+if (beatSaverExpectReady && (!beatSaverSearch || !beatSaverMap || beatSaverExpectError)) throw new Error('--beatsaver-expect-ready requires Search and an explicit approved map, mutually exclusive with --beatsaver-expect-error');
 if (beatSaverExpectError && !beatSaverSearch) throw new Error('--beatsaver-expect-error requires an explicitly arranged real failing Search case');
 if (beatSaverSearch !== undefined && (typeof beatSaverSearch !== 'string' || !beatSaverSearch.trim()
-  || !workoutAccount?.paid || journeys.length !== 1 || round5Mode !== 'flat'
-  || flag('feature-proof') !== undefined || flag('today-daily') !== undefined || flag('width-world-smoke') !== undefined)) throw new Error('--beatsaver-search requires cleared paid workout-entitlements flat journey alone');
+  || !workoutAccount?.paid || journeys.length !== 1 || !['flat', 'vr'].includes(round5Mode)
+  || flag('feature-proof') !== undefined || flag('today-daily') !== undefined || flag('width-world-smoke') !== undefined)) throw new Error('--beatsaver-search requires cleared paid workout-entitlements flat/VR journey alone');
 if (beatSaverMap !== undefined && (!beatSaverSearch || typeof beatSaverMap !== 'string' || !/^[a-f0-9]+$/iu.test(beatSaverMap))) throw new Error('--beatsaver-map requires --beatsaver-search and a genuine BeatSaver id');
 const widthWorldSmoke = flag('width-world-smoke') === true;
 if (widthWorldSmoke && (workoutAccount?.kind !== 'admin-on' || flag('workout-account-cleared') !== true
@@ -2907,12 +2911,21 @@ async function round5FirstVertical(J) {
   };
   const runBeatSaverSearch = async () => {
     const evidence = { beganAt: new Date().toISOString(), build: await ev(() => window.__integration.build),
+      case: beatSaverExpectReady ? 'cached-ready' : beatSaverExpectError ? 'backend-error' : 'cold-pending-play',
+      coverage: { readyPlay: false, coldPending: false, backendError: false }, passed: false,
       query: beatSaverSearch, requestedMap: beatSaverMap ?? null, source: null, playing: null,
       account: await ev(() => { const x = window.__integration; return { signedIn: x.auth.signedIn, serverTier: x.auth.athlete?.tier ?? null, appliedTier: x.state.athleteTier }; }) };
     let providerResults = null, providerDetail = null;
+    const readyAudioUrls = [], readyAudioResponses = new Map(); // Exact URLs stay in memory, never artifacts.
     const pending = new Set();
     const observe = response => {
       const u = new URL(response.url());
+      if (beatSaverExpectReady && response.status() === 200) {
+        if (u.origin === 'https://api.aerobeat-workouts.com' && /^\/v1\/maps\/beatsaver\/[^/]+\/audio$/u.test(u.pathname)) {
+          const work = response.json().then(body => { if (typeof body.url === 'string') readyAudioUrls.push({ path: u.pathname, url: body.url }); }).catch(() => {});
+          pending.add(work); void work.finally(() => pending.delete(work));
+        } else if (u.pathname.endsWith('.ogg') || /audio\/ogg/iu.test(response.headers()['content-type'] ?? '')) readyAudioResponses.set(response.url(), response);
+      }
       if (u.origin !== 'https://api.beatsaver.com' || response.status() !== 200) return;
       const work = response.json().then(body => {
         if (u.pathname.startsWith('/search/text/')) providerResults = (body.docs ?? []).map(m => ({ mapId: m.id, versionHash: m.versions?.[0]?.hash }));
@@ -2970,6 +2983,10 @@ async function round5FirstVertical(J) {
             nativeState: x.game.graph.gameplay.getSnapshot().session?.state, ready: r?.hostedStarted }; });
       };
       const detached = await outcome();
+      if (beatSaverExpectReady) {
+        must(`${J.j} explicit cached-ready case starts native loading without pending/error`,
+          !['pending', 'error'].includes(detached.status));
+      } else {
       if (beatSaverExpectError) {
         await Promise.all([...J.dailyPending, ...pending]);
         const failed = J.dailyNetwork.traffic.some(row => /^\/v1\/(?:picks$|(?:requests|jobs)\/)/u.test(row.path) && row.jobState === 'failed');
@@ -2978,7 +2995,8 @@ async function round5FirstVertical(J) {
         evidence.backendError = detached; // This case proves failure handling, NEVER conversion success.
         await snapshot('beatsaver-real-backend-error');
         await select('between-exit'); must(`${J.j} actual failed conversion has safe normal return`, await route('home'));
-        noErrors(J, 'expected source backend failure handled'); return;
+        noErrors(J, 'expected source backend failure handled');
+        evidence.coverage.backendError = true; evidence.passed = true; return;
       }
       must(`${J.j} genuine cold conversion detaches at120s, not generic failure or cached readiness`, detached.status === 'pending'
         && ['queued', 'leased'].includes(detached.job?.state) && detached.job.location && !detached.ready && detached.nativeState !== 'playing', JSON.stringify(detached));
@@ -3009,6 +3027,8 @@ async function round5FirstVertical(J) {
       }
       await Promise.all([...J.dailyPending]);
       must(`${J.j} Cancel/re-entry/Check never submit another model pick`, J.dailyNetwork.requests.filter(row => row.method === 'POST' && row.path === '/v1/picks').length === postsAtDetach);
+      evidence.coverage.coldPending = true;
+      }
       await waitForRun(J, 'play', 'Search Workout starts genuine hosted Flow');
       must(`${J.j} converted search song reaches real playing or exposes preparation failure`, await until(page, () => {
         const x = window.__integration;
@@ -3031,14 +3051,33 @@ async function round5FirstVertical(J) {
       const traffic = J.dailyNetwork.traffic, base = `/v1/maps/beatsaver/${played.map.mapId}`;
       const own = row => row.path.toLowerCase() === `${base}/package`.toLowerCase();
       const pick = traffic.find(row => row.path === '/v1/picks' && row.mapId?.toLowerCase() === played.map.mapId.toLowerCase() && ['queued', 'leased'].includes(row.jobState));
-      must(`${J.j} real cache miss converts through returned job Location to final identity (cached-only is NOT this regression)`, traffic.some(row => own(row) && row.status === 404)
-        && pick?.location && traffic.some(row => row.path === pick.location && row.jobState === 'done' && row.chartKey && row.packageSha256));
+      if (beatSaverExpectReady) {
+        // Normal authorized signed-in picks may dispatch; observed cold work is
+        // still a failure of this warm case, never a substitute for cold coverage.
+        must(`${J.j} cached-ready has no cache misses or queued/leased job observation`,
+          !traffic.some(row => (own(row) && row.status === 404) || ['queued', 'leased'].includes(row.jobState)));
+      } else {
+        must(`${J.j} real cache miss converts through returned job Location to final identity (cached-only is NOT this regression)`, traffic.some(row => own(row) && row.status === 404)
+          && pick?.location && traffic.some(row => row.path === pick.location && row.jobState === 'done' && row.chartKey && row.packageSha256));
+      }
       const packet = traffic.findLast(row => own(row) && row.status === 200 && row.family);
       must(`${J.j} server-final OGG/full-five packet activates exact Expert package`, packet?.family.length === 5
         && ['Easy', 'Normal', 'Hard', 'Expert', 'ExpertPlus'].every(d => packet.family.some(p => p.difficulty === d && p.packageId && p.packageHash))
         && packet.family.find(p => p.difficulty === 'Expert').packageId === played.packageId
         && packet.audio?.serverDelivered === true && packet.audio.leadSeconds === 0 && packet.audio.gainDb === 0
         && packet.audio.verify === 'sha256' && /^[a-f0-9]{64}$/iu.test(packet.audio.sha256));
+      if (beatSaverExpectReady) {
+        await Promise.all([...pending]);
+        const resolved = readyAudioUrls.findLast(row => row.path.toLowerCase() === `${base}/audio`.toLowerCase());
+        const transfer = resolved && readyAudioResponses.get(resolved.url);
+        must(`${J.j} cached-ready uses the actual signed final OGG response`, Boolean(transfer) && new URL(resolved.url).origin !== 'https://api.aerobeat-workouts.com');
+        const headers = await transfer.request().allHeaders(), bytes = await transfer.body();
+        const authorization = Object.keys(headers).some(key => key.toLowerCase() === 'authorization');
+        const sha256 = createHash('sha256').update(bytes).digest('hex');
+        evidence.audioTransfer = { status: transfer.status(), bytes: bytes.length, sha256, authorization };
+        must(`${J.j} immutable OGG bytes match final manifest SHA with no bearer sent to audio`, !authorization
+          && bytes.subarray(0, 4).toString('ascii') === 'OggS' && sha256 === packet.audio.sha256);
+      }
       must(`${J.j} final audio advances on the selected package`, await until(page, start => {
         const a = window.__integration.game.graph.audio;
         return a.getStatus().state === 'playing' && a.getClockSnapshot().playing && a.getClockSnapshot().positionSeconds > start + .25;
@@ -3047,6 +3086,7 @@ async function round5FirstVertical(J) {
       await select('hud-pause'); must(`${J.j} native Pause`, await route('paused'));
       await select('pause-quit'); must(`${J.j} native Exit returns Results`, await route('results'));
       noErrors(J, 'beatsaver-search');
+      evidence.coverage.readyPlay = true; evidence.passed = true;
     } finally {
       page.off('response', observe); page.off('console', observeFailure);
       await Promise.all([...pending, ...J.dailyPending]);
@@ -3293,6 +3333,20 @@ async function round5FirstVertical(J) {
         } };
       const off = x.menu.hands.onState((s) => {
         frames++;
+        const setup = observation.cameraSetup;
+        if (setup && x.round5.route === 'setup-webcam') {
+          const part = [...x.round5.kit.items].find(p => p.key === 'camera-continue' && p.alive && !p.removing && p.id !== setup.nextId);
+          // Observe the NEW final Continue before native dwell can consume it.
+          if (part && !setup.checkpoint && s.consumed?.name !== part.id) setup.checkpoint = {
+            route: x.round5.route, id: part.id,
+            startedAt: s.arming?.target.name === part.id ? s.arming.startedAt : performance.now()
+          };
+          const c = x.game.getBodyCalibrationSnapshot();
+          if (part && part.id === setup.checkpoint?.id && c.source === 'webcam' && c.status === 'measured'
+            && c.fresh === true && c.tracking === true && c.calibrationId) setup.measured = {
+              source: c.source, status: c.status, fresh: c.fresh, tracking: c.tracking, calibrationId: c.calibrationId
+            };
+        }
         window.__round5DiagnosticRects = s.rects.map(([t, r]) => ({ name: t.name, ...r }));
         const id = s.consumed?.name ?? s.arming?.target.name ?? s.hover[0]?.name;
         const p = [...x.round5.kit.items].find((p) => p.id === id);
@@ -3397,29 +3451,44 @@ async function round5FirstVertical(J) {
     } else {
       must(`${J.j} recorded camera fixture exists (no replacement pose/readiness)`, Boolean(y4m));
       await select('setup-webcam'); must(`${J.j} native Webcam presentation`, await route('setup-webcam'));
-      await snapshot('webcam-permission');
-      // Capture this generation while still hidden, BEFORE Allow can start native
-      // camera input. A fresh mark after the four-pose wait would miss real consumption.
-      const cameraCheckpoint = (J.j === 'round5-first-vertical' || accountOnly || workoutOnly) ? await ev(() => {
-        const x = window.__integration;
-        const p = [...x.round5.kit.items].find((p) => p.key === 'camera-continue' && p.alive && !p.removing);
-        return { route: x.round5.route, id: p?.id ?? null, startedAt: performance.now() };
-      }) : null;
-      if (cameraCheckpoint) must(`${J.j} current Continue generation captured before Allow`, Boolean(cameraCheckpoint.id) && cameraCheckpoint.route === 'setup-webcam');
-      await select('allow-camera');
-      const ready = await until(page, () => { const c = window.__integration.camera; return Boolean(c?.session && c.video?.readyState >= 2 && c.session.cv.getStatus().poseFrameCount > 3); }, null, 120000);
-      must(`${J.j} actual production video frame and CV poses, not a timer`, ready, JSON.stringify((await probe('camera-ready')).camera));
-      const beforeContinue = await probe('before-continue');
-      must(`${J.j} camera framing has not started gameplay calibration`, beforeContinue.session !== 'calibrating');
-      await snapshot(beforeContinue.route === 'home' ? 'home-before-continue' : 'webcam-framing');
+      await snapshot('webcam-tracking');
+      const ready = await until(page, () => {
+        const c = window.__integration.game.getBodyTrackingSnapshot();
+        return c.state === 'ready' && !c.error && c.feed?.source.readyState >= 2
+          && c.feed.width > 0 && c.feed.height > 0 && Number.isFinite(c.feed.frameVersion);
+      }, null, 120000);
+      must(`${J.j} actual native body tracking and production video frame ready`, ready);
+      await snapshot('webcam-tracking-ready');
       if (cameraOnly) {
-        must(`${J.j} camera-only capture remains actual framing, not Home`, beforeContinue.route === 'setup-webcam' && (await probe('after-framing')).route === 'setup-webcam');
-        await sameWorld('camera framing'); noErrors(J, 'camera-only'); return;
+        must(`${J.j} camera-only capture remains native tracking, not Home`, await route('setup-webcam'));
+        await sameWorld('camera tracking'); noErrors(J, 'camera-only'); return;
       }
-      const completion = cameraCheckpoint ? await ev(() => ({ route: window.__integration.round5.route, events: window.__round5RayObservation.events })) : null;
-      if (completion?.route === 'home') {
-        must(`${J.j} already Home has fresh exact-generation native Continue consumption`, witnessedCameraContinue(cameraCheckpoint, completion.route, completion.events));
-      } else await select('camera-continue');
+      // Next and final Continue are different native generations at the same
+      // location. Arm the existing passive observer BEFORE selecting Next.
+      const nextId = await ev(() => {
+        const x = window.__integration;
+        const p = [...x.round5.kit.items].find(p => p.key === 'camera-continue' && p.alive && !p.removing);
+        window.__round5RayObservation.cameraSetup = { nextId: p?.id ?? null, checkpoint: null, measured: null };
+        return p?.id ?? null;
+      });
+      must(`${J.j} current native Next generation exists before calibration`, Boolean(nextId));
+      await select('camera-continue');
+      await page.mouse.move(1, 1); // Leave Next's location before final Continue becomes enabled.
+      must(`${J.j} native webcam T-pose is genuinely measured and current`, await until(page, () => {
+        const x = window.__integration, setup = window.__round5RayObservation.cameraSetup;
+        if (!setup?.checkpoint || !setup.measured) return false;
+        if (x.round5.route === 'home') return true; // Exact native consumption is checked below.
+        const c = x.game.getBodyCalibrationSnapshot();
+        return c.source === 'webcam' && c.status === 'measured' && c.fresh === true && c.tracking === true
+          && Boolean(c.calibrationId) && c.calibrationId === setup.measured.calibrationId;
+      }, null, 120000));
+      const completion = await ev(() => ({ ...window.__round5RayObservation.cameraSetup, route: window.__integration.round5.route }));
+      const cameraCheckpoint = completion.checkpoint;
+      must(`${J.j} final Continue generation captured before native consumption`, cameraCheckpoint?.id && cameraCheckpoint.id !== nextId);
+      await snapshot(completion.route === 'home' ? 'home-before-continue' : 'webcam-calibrated');
+      if (completion.route !== 'home') await select('camera-continue');
+      const consumed = await ev(() => ({ route: window.__integration.round5.route, events: window.__round5RayObservation.events }));
+      must(`${J.j} exact-generation native Continue reaches Home`, witnessedCameraContinue(cameraCheckpoint, consumed.route, consumed.events));
     }
     must(`${J.j} native Continue reaches Home with real content`, await route('home') && await until(page, () => { const c = window.__integration.content; return c?.recommended?.length >= 3 && c.recommended.every((p) => p.maps.length > 0 && p.source !== 'loading'); }, null, 90000));
     await sameWorld('Setup to Home'); if (!accountOnly) await snapshot('home');
@@ -4029,10 +4098,11 @@ async function round5FirstVertical(J) {
       if (boundary) writeFileSync(path.join(outDir, `${prefix}-resume-boundary.json`), JSON.stringify(boundary, null, 2));
     }
     await world?.dispose();
-    const { events: rayEvents, attempt: lastAttempt, betweenReadiness } = await ev(() => { const o = window.__round5RayObservation; o?.dispose(); return { events: o?.events ?? [], attempt: o?.attempt ?? null,
-      betweenReadiness: (window.__round5BetweenReadiness ?? []).map(({ id, samples, last, truncated }) => ({ id, samples, last, truncated })) }; }).catch(() => ({ events: [], attempt: null, betweenReadiness: [] }));
+    const { events: rayEvents, attempt: lastAttempt, betweenReadiness, cameraSetup } = await ev(() => { const o = window.__round5RayObservation; o?.dispose(); return { events: o?.events ?? [], attempt: o?.attempt ?? null,
+      cameraSetup: o?.cameraSetup ?? null,
+      betweenReadiness: (window.__round5BetweenReadiness ?? []).map(({ id, samples, last, truncated }) => ({ id, samples, last, truncated })) }; }).catch(() => ({ events: [], attempt: null, betweenReadiness: [], cameraSetup: null }));
     const cameraEvents = await ev(() => { const o = window.__round5CameraObservation; o?.dispose(); return [...(o?.events ?? []), ...(window.__round5ClickEvents ?? [])]; }).catch(() => []);
-    if (J.j !== 'quest2-legibility' && !vrSmoke) writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : accountOnly ? 'fixture-account-capture' : startupOnly ? 'startup-only' : 'first-vertical', cameraLaunch, cameraEvents, rayEvents, lastAttempt, betweenReadiness, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, mediaPipeRequests: J.mediaPipeRequests, physicalHeadset: false, graphicsCoverage: 'IWER does not emulate opaque XR multisample framebuffers; physical Quest deleted-framebuffer/MSAA errors remain unproved here', fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, inputAttempts, probes, popupChecks }, null, 2));
+    if (J.j !== 'quest2-legibility' && !vrSmoke) writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : accountOnly ? 'fixture-account-capture' : startupOnly ? 'startup-only' : 'first-vertical', cameraLaunch, cameraEvents, cameraSetup, rayEvents, lastAttempt, betweenReadiness, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, mediaPipeRequests: J.mediaPipeRequests, physicalHeadset: false, graphicsCoverage: 'IWER does not emulate opaque XR multisample framebuffers; physical Quest deleted-framebuffer/MSAA errors remain unproved here', fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, inputAttempts, probes, popupChecks }, null, 2));
   }
 }
 

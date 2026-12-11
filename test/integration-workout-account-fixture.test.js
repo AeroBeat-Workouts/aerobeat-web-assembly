@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { WORKOUT_ACCOUNT_KINDS, workoutAccountConfig, workoutAccountContract, createOwnedWorkoutFixtures } from '../scripts/workout-account-fixture.mjs';
 const source = readFileSync(new URL('../scripts/e2e-integration.mjs', import.meta.url), 'utf8');
 const helper = readFileSync(new URL('../scripts/workout-account-fixture.mjs', import.meta.url), 'utf8');
@@ -31,13 +32,116 @@ test('account creation is inert without parent GO', async () => {
 test('existing runner reuses native setup, token hook, real targets, PNGs and actual Flow', () => {
   const branch = source.slice(source.indexOf('    if (workoutOnly) {'), source.indexOf('    if (accountOnly) {'));
   for (const contract of ['window.__integration.setApiToken(token)', "x.auth.api.request('/v1/music')", "await select('preview-workout-cta')", "session?.state === 'playing'", "await snapshot('playing-flow')", "await select('hud-pause')", "await button('b-button')", "await select(vrMode ? 'pause-exit' : 'pause-quit')", "audio.getStatus().state === 'playing'"]) assert.ok(branch.includes(contract), contract);
-  assert.match(source, /accountOnly \|\| workoutOnly/);
-  assert.match(source, /if \(vrSmoke \|\| workoutOnly\) \{\s*\/\/ Actual supplier calibration/);
+  const setupEnd = source.indexOf('    must(`${J.j} native Continue reaches Home');
+  assert.ok(setupEnd >= 0 && setupEnd < source.indexOf('    if (workoutOnly) {') && setupEnd < source.indexOf('    if (accountOnly) {'));
+
+  assert.ok(source.includes('window.__integration.game.getBodyTrackingSnapshot()'));
+  assert.ok(source.includes('native webcam T-pose is genuinely measured and current'));
   assert.ok(source.includes("journey === 'workout-entitlements' || vrSmoke ? 'metaQuest2'"));
   assert.match(source, /'workout-entitlements': round5FirstVertical/);
   assert.match(source, /OPTIONS\['workout-entitlements'\] = OPTIONS\['round5-first-vertical'\]/);
   assert.doesNotMatch(branch, /\.fulfill\(|setBodyCalibration|setAthleteDifficulty\(|setWorkoutModifiers\(|\.athlete\s*=(?!=)|\.tier\s*=(?!=)|showRound5\(|startRun\(/);
 });
+test('flat setup waits for native tracking, Next, measured current calibration and exact Continue', () => {
+  const start = source.indexOf('      must(`${J.j} recorded camera fixture exists');
+  const flat = source.slice(start, source.indexOf('    must(`${J.j} native Continue reaches Home', start));
+  const predicate = label => {
+    const begin = flat.indexOf('await until(page, ', flat.indexOf(label)) + 'await until(page, '.length;
+    return flat.slice(begin, flat.indexOf(', null, 120000)', begin));
+  };
+  const tracking = { state: 'ready', error: null, feed: { source: { readyState: 2 }, width: 640, height: 480, frameVersion: 1 } };
+  const calibrated = { source: 'webcam', status: 'measured', fresh: true, tracking: true, calibrationId: 'actual-unit-profile' };
+  const setup = { checkpoint: { id: 'final' }, measured: calibrated };
+  const run = (body, t = tracking, c = calibrated, s = setup, route = 'setup-webcam') => Boolean(vm.runInNewContext(`(${body})()`, {
+    window: { __integration: { game: { getBodyTrackingSnapshot: () => t, getBodyCalibrationSnapshot: () => c }, round5: { route },
+      camera: { session: { cv: { getStatus: () => ({ poseFrameCount: 99 }) } }, video: { readyState: 4 } } },
+      __round5RayObservation: { cameraSetup: s } }
+  }));
+  const track = predicate('const ready ='), measure = predicate('native webcam T-pose');
+  assert.equal(run(track), true);
+  for (const t of [{ ...tracking, state: 'loading' }, { ...tracking, error: 'native failure' }, { ...tracking, feed: null }]) assert.equal(run(track, t), false, 'menu hand-CV cannot make native tracking ready');
+  assert.equal(run(measure), true);
+  for (const c of [{ ...calibrated, status: 'pending' }, { ...calibrated, status: 'restored' }, { ...calibrated, fresh: false },
+    { ...calibrated, tracking: false }, { ...calibrated, calibrationId: null }, { ...calibrated, calibrationId: 'other' }]) assert.equal(run(measure, tracking, c), false);
+  assert.equal(run(measure, tracking, calibrated, { checkpoint: null, measured: null }, 'home'), false, 'Home alone never proves calibration');
+  assert.ok(flat.indexOf('cameraSetup =') < flat.indexOf("await select('camera-continue')"));
+  assert.ok(flat.includes('witnessedCameraContinue(cameraCheckpoint, consumed.route, consumed.events)'));
+  assert.ok(flat.includes('cameraCheckpoint.id !== nextId'));
+  assert.doesNotMatch(flat, /select\('allow-camera'|__integration\.camera|setBodyCalibration|requestBodyCalibration|showRound5\(|startRun\(/);
+});
+
+test('passive native observer captures only final Continue before consumption and genuine measurement', () => {
+  const begin = source.indexOf('        const setup = observation.cameraSetup;');
+  const block = source.slice(begin, source.indexOf('        window.__round5DiagnosticRects =', begin));
+  const observation = { cameraSetup: { nextId: 'next', checkpoint: null, measured: null } };
+  const part = { key: 'camera-continue', id: 'next', alive: true, removing: false };
+  let calibration = { source: 'webcam', status: 'pending', fresh: false, tracking: false, calibrationId: null };
+  const x = { round5: { route: 'setup-webcam', kit: { items: [part] } }, game: { getBodyCalibrationSnapshot: () => calibration } };
+  const observe = s => vm.runInNewContext(block, { observation, x, s, performance: { now: () => 20 } });
+  observe({}); assert.equal(observation.cameraSetup.checkpoint, null, 'Next is never the final generation');
+  part.id = 'final'; observe({ consumed: { name: 'final' } });
+  assert.equal(observation.cameraSetup.checkpoint, null, 'a first-seen consumed target is too late');
+  observe({ arming: { target: { name: 'final' }, startedAt: 12 } });
+  assert.equal(observation.cameraSetup.checkpoint.id, 'final'); assert.equal(observation.cameraSetup.checkpoint.startedAt, 12);
+  assert.equal(observation.cameraSetup.measured, null);
+  calibration = { source: 'webcam', status: 'measured', fresh: true, tracking: false, calibrationId: 'unit' };
+  observe({}); assert.equal(observation.cameraSetup.measured, null, 'measurement without current native tracking is insufficient');
+  calibration.tracking = true; observe({}); assert.equal(observation.cameraSetup.measured.calibrationId, 'unit');
+});
+
+test('Search cached-ready is explicit/map-bound and cannot select mandatory cold/error coverage', () => {
+  const block = source.slice(source.indexOf("const beatSaverSearch = flag('beatsaver-search');"), source.indexOf('const widthWorldSmoke ='));
+  const parse = (values, account = { kind: 'admin-on', paid: true }, mode = 'flat') => vm.runInNewContext(`${block}\n({ready:beatSaverExpectReady,error:beatSaverExpectError})`, {
+    flag: key => values[key], workoutAccount: account, journeys: ['workout-entitlements'], round5Mode: mode
+  });
+  const ready = { 'beatsaver-search': 'Linkin Park', 'beatsaver-map': '5E', 'beatsaver-expect-ready': true };
+  assert.equal(parse(ready).ready, true); assert.equal(parse(ready).error, false);
+  for (const values of [
+    { ...ready, 'beatsaver-search': undefined }, { ...ready, 'beatsaver-map': undefined },
+    { ...ready, 'beatsaver-map': '../bad' }, { ...ready, 'beatsaver-expect-error': true },
+    { ...ready, 'beatsaver-expect-ready': 'false' }
+  ]) assert.throws(() => parse(values), /requires|mutually exclusive|boolean/);
+  assert.throws(() => parse(ready, { kind: 'guest', paid: false }), /cleared paid/);
+  const paid = { kind: 'admin-on', paid: true };
+  for (const mode of ['flat', 'vr']) {
+    assert.equal(parse(ready, paid, mode).ready, true);
+    assert.equal(parse({ 'beatsaver-search': 'Linkin Park' }, paid, mode).ready, false);
+    assert.equal(parse({ 'beatsaver-search': 'Linkin Park', 'beatsaver-expect-error': true }, paid, mode).error, true);
+  }
+  assert.throws(() => parse(ready, paid, 'unsupported'), /flat\/VR/);
+});
+
+test('cached-ready permits normal signed-in picks but rejects observed queued/leased/cold work', () => {
+  const start = source.indexOf('        // Normal authorized signed-in picks may dispatch;');
+  assert.ok(start >= 0);
+  const block = source.slice(start, source.indexOf('      } else {', start));
+  const own = row => row.path === '/v1/maps/beatsaver/5E/package';
+  const check = traffic => vm.runInNewContext(block, { traffic, own, J: { j: 'workout-entitlements' },
+    must: (_name, pass) => assert.equal(pass, true) });
+  // Ordinary Flow/Boxing with lanes/knees Off need not send selected-v1.
+  const warm = [{ method: 'POST', path: '/v1/picks', jobState: 'done' },
+    { method: 'GET', path: '/v1/maps/beatsaver/5E/package', status: 200 }];
+  check(warm);
+  for (const jobState of ['queued', 'leased']) assert.throws(() => check([...warm, { path: '/v1/jobs/unit', jobState }]));
+  assert.throws(() => check([...warm, { path: '/v1/maps/beatsaver/5E/package', status: 404 }]));
+  assert.doesNotMatch(source, /readyPickAttempts|blockedPickAttempts|cached-ready forbids attempted pick|serviceWorkers: 'block'/);
+  const opening = source.slice(source.indexOf('async function openJourney('), source.indexOf('  const page = await context.newPage();', source.indexOf('async function openJourney(')));
+  assert.doesNotMatch(opening, /\/v1\/picks|beatSaverExpectReady/);
+});
+
+test('cached-ready rejoins the real final packet/native/audio checks, never the required cold/error oracle', () => {
+  const branch = source.slice(source.indexOf('  const runBeatSaverSearch ='), source.indexOf('  const runTodayDaily ='));
+  assert.match(branch, /if \(beatSaverExpectReady\) \{[\s\S]*?\} else \{\s*if \(beatSaverExpectError\)/);
+  for (const check of ['genuine cold conversion detaches at120s', "detached.status === 'pending'", "row.jobState === 'failed'",
+    'real cache miss converts through returned job Location', 'packet?.family.length === 5',
+    "packet.family.find(p => p.difficulty === 'Expert').packageId === played.packageId", 'packet.audio.leadSeconds === 0',
+    'packet.audio.gainDb === 0', "bytes.subarray(0, 4).toString('ascii') === 'OggS'", 'sha256 === packet.audio.sha256',
+    "key.toLowerCase() === 'authorization'", "played.state === 'playing'", "played.difficulty.level === 'Expert'",
+    'a.getClockSnapshot().positionSeconds > start + .25', "case: beatSaverExpectReady ? 'cached-ready'",
+    'coverage: { readyPlay: false, coldPending: false, backendError: false }']) assert.ok(branch.includes(check), check);
+  assert.doesNotMatch(branch, /\.fulfill\(|startRun\(|showRound5\(|setAthleteDifficulty\(/);
+});
+
 test('owned fixture uses genuine Cognito and full account DELETE, not charged recording smoke', () => {
   for (const call of ['AdminCreateUserCommand', "MessageAction: 'SUPPRESS'", 'AdminSetUserPasswordCommand', 'InitiateAuthCommand', 'AdminGetUserCommand', 'athletes.setTier', 'athletes.setRoles', "call('DELETE', '/v1/me'", "['/v1/me', '/v1/me/data']", "status: 'failed'"]) assert.ok(helper.includes(call), call);
   assert.doesNotMatch(helper, /import\([^\n]*smoke-installed|workout-recordings|client-batch|ClientSecret\s*:/);
