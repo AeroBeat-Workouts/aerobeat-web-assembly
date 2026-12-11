@@ -2,6 +2,18 @@
 
 Bead: `aerobeat-web-assembly-iyy8`. Owner: AeroBeat ticket board Task Lead (session-1514811d), reporting to the AeroBeat Coordinator (session-43415b9f). Release process context: `.plans/2026-12-01-release-process.md` items 8–12.
 
+## Active runner repair — 2026-12-10
+
+Approved by Derrick via Coordinator session-43415b9f. Owner remains session-1514811d, Bead iyy8 (ongoing upkeep). Next check: independent-clone runner rejects fetch/update failures before any sync. Do not change source files in active Lead checkouts.
+
+- Inspection: hourly execution already used detached `.ticket-board/runner`, with 0.1.2 correctly recorded. Remaining defect: fetch used shared Git metadata and failure did not stop execution.
+- In progress: replace that dependency with independent `.ticket-board/source` clone; log update failures and return nonzero; document operation and test failure paths.
+- Release audit: read-only research child af168b7d-a413-48c5-8da6-b608601b5fb6 verified running, completed. GitHub has only v0.1.0–v0.1.2. No shipped or authoritative candidate 0.1.3 manifest found; do not invent one. Existing ledger: 41/2/3 IDs. Possible 0.1.1 m5ix.23 omission needs Release Lead confirmation.
+- Release Lead confirmed m5ix.23 shipped in 0.1.1 (content-authoring b5da70a/gameplay dc7fe4d are ancestors of pinned producers d5007521baed/10b294c1784e). Backfilled this missing ID. Coordinator confirmed 0.1.3 never published; do not fabricate a released entry.
+- Runner checks: 10/10 passed (six canonical-issue tests plus four actual-shell tests: fresh remote updates, fetch failure/no stale sync, dirty-source preservation, nonzero repository errors). Shell syntax passed.
+- Coordinator retained existing DB-only external_ref writes; source files in active checkouts stay untouched.
+- Pending: verify released cards/issue states live, push owned changes and repoint timer. Screenshot N/A for runner tests; API field/issue readback is functional board evidence. Issue-list-only verification was inconclusive (historical issues absent); use canonical backlinks/direct reads.
+
 ## Current release update — 2026-12-03
 
 Coordinator requested the missing 0.1.2 entry for frozen full78466004896aa5b2e85f691d6e5749bd26d7a7a6, stable December 3. Only confirmed IDs are listed: m5ix.22 (theme colours, explicitly included in release plan), rsqu (Release Lead directly confirmed shared-hash fix 6a9e007 integrated into 784 with rebuilt 52/52 proof), and sndk (completed release-owner task). This is deliberately not an exhaustive feature manifest: published notes name features, not Bead IDs. Do not infer shipment from closed status or the mixed SNDK dependency list.
