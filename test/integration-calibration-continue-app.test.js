@@ -13,28 +13,49 @@ function actual(name){
   const next=/\n(?:async )?function /.exec(rest);
   return next?rest.slice(0,next.index):rest;
 }
-function host(){
-  const measured={source:'webcam',status:'measured',fresh:true,tracking:true,calibrationId:'synthetic-measured-one',measuredProfile:{syntheticNativeCandidate:true}};
-  let snapshot={...measured},now=1000;
+function host({xr=false,cancelError=null}={}){
+  const measured={source:xr?'xr':'webcam',status:'measured',fresh:true,tracking:true,calibrationId:'synthetic-measured-one',measuredProfile:{syntheticNativeCandidate:true}};
+  let snapshot={...measured},now=1000,key='same';const calls=[];
   const ui={complete:true,busy:false,recalibrating:false,error:'',status:'Calibration complete.',generation:1,
     savedCommit:measured.calibrationId,native:snapshot,requestKey:'same',returning:false,framingOk:true,
     inGame:false,lastPoll:0,continueIntent:null};
-  const vertical={route:'setup-webcam'},routes=[];
+  const vertical={route:xr?'setup-vr':'setup-webcam'},routes=[];
   const context=vm.createContext({calibrationUi:ui,vertical,state:{mode:'menu'},starting:false,auth:{athlete:null},
-    menu:{xr:{active:false}},Date:{now:()=>now},calibrationProfile:{inputMode:()=> 'webcam'},
-    calibrationSource:()=> 'webcam',calibrationConfigurationKey:()=> 'same',
+    menu:{xr:{active:xr}},Date:{now:()=>now},calibrationProfile:{inputMode:()=> xr?'vr':'webcam'},
+    calibrationSource:()=> xr?'xr':'webcam',calibrationConfigurationKey:()=> key,
     // No camera/image is supplied in these native calibration-owner cases.
-    game:{getBodyTrackingSnapshot:()=>({feed:null}),cancelBodyTracking:async()=>{},getBodyCalibrationSnapshot:()=>snapshot,getBodyFramingSnapshot:()=>({fresh:true,fullBodyVisible:true}),cancelBodyCalibration:async()=>{}},
+    game:{getBodyTrackingSnapshot:()=>({feed:null}),cancelBodyTracking:async()=>{},getBodyCalibrationSnapshot:()=>snapshot,getBodyFramingSnapshot:()=>({fresh:true,fullBodyVisible:true}),cancelBodyCalibration:async()=>{calls.push(['cancel']);if(cancelError)throw cancelError;}},
     refreshRound5:()=>{},showRound5:route=>{routes.push(route);vertical.route=route;},
     beginCalibrationSetup:()=>{throw new Error('unexpected new calibration');},
-    persistCurrentBodyCalibration:async()=>false,applyAthlete:()=>{},say:()=>{},message:String});
+    persistCurrentBodyCalibration:async()=>false,applyAthlete:()=>{},say:text=>calls.push(['say',text]),message:String});
   vm.runInContext(['nativeCalibrationIsCurrent','hasSavedSetupCalibration','calibrationDisplayFrame','webcamView','pollCalibrationSetup','finishCalibrationSetup','releaseCalibrationVrEntry','cancelCalibrationSetup'].map(actual).join('\n'),context);
   const call=name=>vm.runInContext(`${name}()`,context);
-  return {ui,vertical,routes,call,set:patch=>{snapshot={...snapshot,...patch};},poll:()=>{now+=100;call('pollCalibrationSetup');},
+  return {ui,vertical,routes,calls,call,changeConfiguration(){key='new-current';},set:patch=>{snapshot={...snapshot,...patch};},poll:()=>{now+=100;call('pollCalibrationSetup');},
     // Actual native pending DTO hides its public ID, but retains measuredProfile.
     lose:()=>{snapshot={...snapshot,status:'pending',fresh:false,tracking:false,calibrationId:null};},
     recover:()=>{snapshot={...snapshot,status:'measured',fresh:true,tracking:true,calibrationId:measured.calibrationId};}};
 }
+
+test('successful actual XR Continue clears poll ownership and cancels setup only after genuine currentness',()=>{
+  const h=host({xr:true}),saved=h.ui.savedCommit;h.call('finishCalibrationSetup');
+  assert.deepEqual(h.calls,[['cancel']]);assert.deepEqual(h.routes,['home']);assert.equal(h.ui.requestKey,null);assert.equal(h.ui.native,null);
+  assert.equal(h.ui.savedCommit,saved);assert.equal(h.ui.complete,true);
+  h.changeConfiguration();h.poll();assert.deepEqual(h.calls,[['cancel']]);assert.deepEqual(h.routes,['home'],'Home poll cannot restart a calibration owner');
+});
+test('actual XR Continue never cancels before its complete/busy/genuine-current guards succeed',()=>{
+  for(const change of [h=>h.ui.complete=false,h=>h.ui.busy=true,h=>h.lose(),h=>h.set({tracking:false})]){
+    const h=host({xr:true});change(h);h.call('finishCalibrationSetup');assert.deepEqual(h.calls,[]);assert.deepEqual(h.routes,[]);assert.equal(h.ui.requestKey,'same');
+  }
+});
+test('successful webcam Continue preserves its existing framing owner and native view',()=>{
+  const h=host(),native=h.ui.native;h.call('finishCalibrationSetup');
+  assert.deepEqual(h.calls,[]);assert.deepEqual(h.routes,['home']);assert.equal(h.ui.requestKey,'same');assert.equal(h.ui.native,native);
+});
+test('XR finish uses normal cancellation error reporting without rearming the Home poll',async()=>{
+  const h=host({xr:true,cancelError:new Error('setup owner stop failed')});h.call('finishCalibrationSetup');await Promise.resolve();
+  assert.ok(h.calls.some(([kind,text])=>kind==='say'&&/setup owner stop failed/.test(text)));assert.equal(h.ui.requestKey,null);assert.equal(h.ui.native,null);
+  h.changeConfiguration();h.poll();assert.deepEqual(h.routes,['home']);
+});
 
 test('actual host preserves completed calibration and enabled Continue across temporary loss',()=>{
   const h=host();h.lose();h.poll();

@@ -20,6 +20,28 @@ Remove the host's audio part-lifetime inference now that the selected canonical 
 3. Run affected public-preview/media/Host/calibration regressions and three existing validators. Parent performs the next actual combined build and real video/physical checks.
 4. Record exact results, commit/push explicit owned files, report one source-ready milestone to Parent and end turn for incoming lifecycle/native intake updates. Parent owns shared README/release docs.
 
+## Additional approved XR finish cleanup, December11 14:56
+
+Parent's traced minimal decision supersedes the proposed capture-enable API: **do not add or call that new API**. Existing cancelBodyCalibration stops setup measurement but retains hostedVrCalibration and saved dimensions/relaxed-pose Play reuse. After finishCalibrationSetup's genuine-current guard succeeds, XR only: clear requestKey/native, call the existing cancel method with normal error handling, then Home. Clearing requestKey prevents the outside-setup poll from restarting a measurement owner after configuration changes; webcam/framing stays unchanged. Inspect actual cancellation owner behavior and add focused actual host Continue/poll regressions. Commit this app slice separately before resuming Ghost. No index/native/pin/config/build changes by this worker.
+
+### XR cleanup source result, December11 15:08
+
+Implemented only the approved five-line XR finish cleanup. Focused actual Continue/poll plus public onboarding:31/31 PASS, `.tmp/xr-finish-focused-tests.tap`. Includes successful XR cleanup, genuine-current/complete/busy denial, normal cancellation error reporting, no Home owner restart after configuration changes, and unchanged webcam native/framing owner. jsdoc/imports/components and owned diffcheck PASS. Source-only; no compile/browser/device result claimed. Commit this app/test/plan slice separately from the held Ghost WIP.
+
+### Debug record: concurrently moving calibration profile contract
+
+- **Exact failure:** broader176-test probe146 PASS/30 FAIL (`.tmp/xr-finish-owner-cleanup-tests.tap`). Examples: `ReferenceError: generation is not defined` in actual calibration-profile.js saveMeasured (then line105), `calibrationProfile.setAccount is not a function`, and two paused-profile persistence assertions.
+- **Expected behavior:** this XR finish change only stops successful setup measurement; account/profile persistence must retain its separately owned contract until an approved migration is integrated.
+- **Execution path:** account tests invoke app applyCalibrationAccount → profile.setAccount; measured/paused tests invoke actual profile.saveMeasured before comparing persisted dimensions. The new XR finish block is not on these failing account calls; webcam paused persistence also fails.
+- **Most likely cause:** a concurrent foreign-dirty calibration-profile.js rewrite was incomplete during the test. Inspection immediately afterward shows a119-line browser-local-only interface with no setAccount and no generation variable; app still calls setAccount. Git reports that helper dirty. The source changed between execution and inspection.
+- **Alternatives:** stale account tests may require intentional updates under the new local-only contract; the migration may also need the app consumer updated. Exact stable disposition belongs to that owner/Parent. A new XR cleanup regression cannot explain missing methods or the webcam save stack.
+- **Previous fixes:** none attempted for this foreign contract. No compatibility shim, reverted privacy work or weakened test.
+- **Unknowns:** owner, authorization and stable handoff for local-only profile migration; asked Parent. Do not edit the foreign helper or expand app account scope without assignment.
+- **Minimal reproduction:** run the four affected files listed in bash-784. Isolated actual Continue/onboarding tests instead pass31/31 against this five-line patch.
+- **Proposed verification:** rerun broader profile/account/paused suites only after the migration's actual helper/app contract is handed off and stable. Preserve the current failing log instead of claiming a clean baseline.
+- **Recommended fix:** finish the assigned narrow XR cleanup now; coordinate the profile migration owner/remaining app consumer through Parent, not a speculative local workaround.
+- **Record:** Problem=moving profile API; symptom=30 broad failures; root cause=observed API/consumer mismatch and in-progress source rewrite; evidence=stacks/current helper/git status; failed approaches=none; corrective action=Parent contract handoff; verification=31 focused pass, broader pending; components=calibration-profile/app/account/paused persistence; uncertainty=migration owner/completion.
+
 ## Source-ready result, December11 14:33
 
 - Removed previewPart, callback wrapping, update polling and the host's part.alive/removing lifetime predicate. Removed its now-unused helper predicate parameter as well; retained actual active request identity/AbortController, native media acknowledgements, explicit Stop and component/route/Workout/dispose cleanup. No legacy part-observation path remains.

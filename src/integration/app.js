@@ -966,6 +966,11 @@ function finishCalibrationSetup() {
     calibrationUi.continueIntent = saved ? { generation: calibrationUi.generation, calibrationId: calibrationUi.savedCommit } : null;
     refreshRound5(); return;
   }
+  if (snapshot.source === "xr") {
+    // Finish measurement, not the retained XR proportions/session used by Play.
+    calibrationUi.requestKey = null; calibrationUi.native = null;
+    void game.cancelBodyCalibration().catch((error) => say(message(error)));
+  }
   calibrationUi.continueIntent = null;
   calibrationUi.recalibrating = false;
   calibrationUi.vrEntry = null; // Successful setup transfers the live session to the normal menu.
