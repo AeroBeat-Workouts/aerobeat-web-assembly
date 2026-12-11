@@ -60,7 +60,7 @@ each entry records the exact commits.
 - [x] 1 Plan + Bead
 - [x] 2 Watcher builds and publishes both URLs (user systemd services `aerobeat-latest-deploy`/`-test` on pico since 13:50; hub has 4 cards since 13:30, applied by 6364)
 - [x] 3 E2E after each deploy + state-change notifications (live since 14:00; RCs too; retry-once flaky guard)
-- [ ] 2b 2D emulated VR (`?vr=emulate`, IWER + DevUI, drag-look) — in progress
+- [x] 2b Desktop faux VR (`?view=vr-desktop`, IWER + DevUI, drag-look, Quest 3 FOV; handles hidden unless `?devui=1`)
 - [ ] 4 Proof with a real UI push, fresh reviewers, docs, report to C4
 
 ## Log
@@ -74,3 +74,12 @@ each entry records the exact commits.
 - 15:13 Test loop paused for f68's exclusive Spark-D browser window (until 15:40).
 - Known real failures reported to owners: webcam T-pose "genuinely measured" (game + RCs, 467); VR enter-vr
   readiness (driver guard, 467 diagnosed); mock Home chevron/wheel paint + Seated reversal (813).
+- 16:05 Faux VR live (black-frame fix: IWER frameClearEnabled=false for on-demand renderers).
+- 16:25 Fresh review round 1: pages/faux VR fine; 8 notes on messages/README applied (honest commit range,
+  delivery result logged, RC identity, test status in label, README terms). Exit VR/footer overlap routed (467 fixed).
+- 16:42 Webcam fixture switched to the approved held T-pose still (C4); T-pose steps now pass.
+- 17:10 Self-inflicted 403 on status.json (label fetch) fixed with a placeholder per deploy; Leads told.
+- 17:25 Derrick landed on the legacy mock menu: latest-ui had no review=home-v2. Injected default, then removed
+  at 18:05 once 813's 5630767d made the shared Home unconditional. New pipeline guard
+  `scripts/latest/checks/mock-home-guard.mjs` runs on every latest-ui deploy.
+- 18:00 Fixed RC re-test loop (per-kind marker overwrote rc.tested).
