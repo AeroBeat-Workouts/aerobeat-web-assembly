@@ -306,6 +306,25 @@ test('rendered-audio oracle rejects absent, partial or source-hash-bound native 
     { ...valid, entries: entries.map(e => ({ ...e, packageId: 'wrong' })) }]) assert.throws(() => run(bad));
 });
 
+test('controlled cold oracle requires exactly one initial pick and GET-only same-Location DONE', () => {
+  const initialStart = source.indexOf('      must(`${J.j} controlled cold source has exactly one normal UI pick`');
+  const initial = source.slice(initialStart, source.indexOf('\n', initialStart));
+  const check = (name, pass) => assert.equal(Boolean(pass), true, name);
+  for (const postsAtDetach of [0, 1, 2]) {
+    const run = () => vm.runInNewContext(initial, { J: { j: 'unit' }, postsAtDetach, must: check });
+    if (postsAtDetach === 1) run(); else assert.throws(run);
+  }
+  const start = source.indexOf('      const continuation = J.dailyNetwork.requests.slice(requestsAtDetach)');
+  const code = source.slice(start, source.indexOf('      evidence.coverage.coldPending = true;', start));
+  const location = '/v1/requests/c4-cold-one', done = { path: location, jobState: 'done', chartKey: 'chart', packageSha256: 'hash' };
+  const run = (requests, traffic = [done]) => vm.runInNewContext(code, { requestsAtDetach: 1, postsAtDetach: 1, detachedLocation: location, evidence: {},
+    J: { j: 'unit', dailyNetwork: { requests: [{ method: 'POST', path: '/v1/picks' }, ...requests], traffic } }, must: check });
+  run([{ method: 'GET', path: location }]);
+  run([{ method: 'GET', path: '/v1/maps/beatsaver/93/package' }, { method: 'GET', path: location }]);
+  for (const requests of [[], [{ method: 'POST', path: location }], [{ method: 'GET', path: '/v1/jobs/other' }]]) assert.throws(() => run(requests));
+  for (const traffic of [[], [{ ...done, jobState: 'leased' }], [{ ...done, path: '/v1/jobs/other' }], [{ ...done, packageSha256: null }]]) assert.throws(() => run([{ method: 'GET', path: location }], traffic));
+});
+
 test('owned fixture uses genuine Cognito and full account DELETE, not charged recording smoke', () => {
   for (const call of ['AdminCreateUserCommand', "MessageAction: 'SUPPRESS'", 'AdminSetUserPasswordCommand', 'InitiateAuthCommand', 'AdminGetUserCommand', 'athletes.setTier', 'athletes.setRoles', "call('DELETE', '/v1/me'", "['/v1/me', '/v1/me/data']", "status: 'failed'"]) assert.ok(helper.includes(call), call);
   assert.doesNotMatch(helper, /import\([^\n]*smoke-installed|workout-recordings|client-batch|ClientSecret\s*:/);

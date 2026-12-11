@@ -3092,6 +3092,9 @@ async function round5FirstVertical(J) {
       await snapshot('beatsaver-conversion-detached');
       await Promise.all([...J.dailyPending]);
       const postsAtDetach = J.dailyNetwork.requests.filter(row => row.method === 'POST' && row.path === '/v1/picks').length;
+      must(`${J.j} controlled cold source has exactly one normal UI pick`, postsAtDetach === 1);
+      const requestsAtDetach = J.dailyNetwork.requests.length;
+      const detachedLocation = new URL(detached.job.location, 'https://api.aerobeat-workouts.com').pathname;
       await select('between-exit'); must(`${J.j} Cancel safely returns Home without manufacturing Results`, await route('home'));
       const trafficAfterCancel = J.dailyNetwork.requests.length;
       await sleep(1500); await Promise.all([...J.dailyPending]);
@@ -3115,6 +3118,11 @@ async function round5FirstVertical(J) {
       }
       await Promise.all([...J.dailyPending]);
       must(`${J.j} Cancel/re-entry/Check never submit another model pick`, J.dailyNetwork.requests.filter(row => row.method === 'POST' && row.path === '/v1/picks').length === postsAtDetach);
+      const continuation = J.dailyNetwork.requests.slice(requestsAtDetach).filter(row => /^\/v1\/(?:requests|jobs)\//u.test(row.path));
+      must(`${J.j} post-deadline job continuation is GET-only on the same returned Location`, continuation.length > 0
+        && continuation.every(row => row.method === 'GET' && row.path === detachedLocation)
+        && J.dailyNetwork.traffic.some(row => row.path === detachedLocation && row.jobState === 'done' && row.chartKey && row.packageSha256));
+      evidence.continuation = { picks: postsAtDetach, location: detachedLocation, getCount: continuation.length };
       evidence.coverage.coldPending = true;
       }
       await waitForRun(J, 'play', 'Search Workout starts genuine hosted Flow');
