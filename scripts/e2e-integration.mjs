@@ -155,9 +155,13 @@ if (beatSaverSearch && !beatSaverSearchOnly && !beatSaverMap) throw new Error('W
 if (flag('beatsaver-expect-ready') !== undefined && !beatSaverExpectReady) throw new Error('--beatsaver-expect-ready is a boolean flag');
 if (beatSaverExpectReady && (!beatSaverSearch || !beatSaverMap || beatSaverExpectError)) throw new Error('--beatsaver-expect-ready requires Search and an explicit approved map, mutually exclusive with --beatsaver-expect-error');
 if (beatSaverExpectError && !beatSaverSearch) throw new Error('--beatsaver-expect-error requires an explicitly arranged real failing Search case');
+// Approved free-policy migration: only exact cached5E, native VR Flow, no premium journey.
+const guestCached5E = workoutAccount?.kind === 'guest' && beatSaverMap?.toLowerCase() === '5e'
+  && beatSaverExpectReady && !beatSaverExpectError && round5Mode === 'vr' && round5PlayMode === 'flow';
 if (beatSaverSearch !== undefined && (typeof beatSaverSearch !== 'string' || !beatSaverSearch.trim()
-  || !workoutAccount?.paid || journeys.length !== 1 || !['flat', 'vr'].includes(round5Mode)
-  || flag('feature-proof') !== undefined || flag('today-daily') !== undefined || flag('width-world-smoke') !== undefined)) throw new Error('--beatsaver-search requires cleared paid workout-entitlements flat/VR journey alone');
+  || (!workoutAccount?.paid && !guestCached5E) || journeys.length !== 1 || !['flat', 'vr'].includes(round5Mode)
+  || flag('feature-proof') !== undefined || flag('today-daily') !== undefined || flag('width-world-smoke') !== undefined
+  || flag('vr-theme-smoke') !== undefined)) throw new Error('--beatsaver-search requires cleared paid journey or exact cached5E guest VR Flow alone');
 if (beatSaverMap !== undefined && (!beatSaverSearch || typeof beatSaverMap !== 'string' || !/^[a-f0-9]+$/iu.test(beatSaverMap))) throw new Error('--beatsaver-map requires --beatsaver-search and a genuine BeatSaver id');
 const widthWorldSmoke = flag('width-world-smoke') === true;
 if (widthWorldSmoke && (workoutAccount?.kind !== 'admin-on' || flag('workout-account-cleared') !== true
@@ -3061,8 +3065,16 @@ async function round5FirstVertical(J) {
         return x.state.mode === 'menu' && !x.state.run && x.round5.playlistId.toLowerCase() === `beatsaver:${mapId}@${versionHash}`.toLowerCase();
       }, providerDetail));
       await select('preview-mode-flow');
-      for (let n = 0; n < 4; n++) await select('preview-difficulty');
-      must(`${J.j} Preview fixed Expert (fourth level) selected normally`, await ev(() => window.__integration.round5.difficulty === 4));
+      evidence.difficultyChoices = [];
+      for (let n = 0; ; n++) {
+        const current = await ev(() => window.__integration.round5.difficulty);
+        evidence.difficultyChoices.push(current);
+        if (current === 4) break;
+        must(`${J.j} bounded native difficulty cycle can reach Expert`, n < 6, JSON.stringify(evidence.difficultyChoices));
+        await select('preview-difficulty');
+        must(`${J.j} native difficulty button changes real selection`, await until(page, previous => window.__integration.round5.difficulty !== previous, current, 5000));
+      }
+      must(`${J.j} Preview actual fixed Expert selected normally from current default`, await ev(() => window.__integration.round5.difficulty === 4));
       await snapshot('beatsaver-preview-expert');
       if (beatSaverNaturalEnd) {
         await ev(() => {
