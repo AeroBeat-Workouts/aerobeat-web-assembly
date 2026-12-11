@@ -25,7 +25,17 @@ for part in manifest['parts']:
     scale=Matrix.Diagonal(Vector(part['scale']+[1.]));transform=Matrix.Translation(Vector(part['position']))@frame@scale@Matrix.Rotation(pi,4,'Z')@Matrix.Translation(-source_center)@source.matrix_world
     obj=transformed_copy(source,part['name'],transform)
     body=BODIES[sex]['mesh'];bvh=BVHTree.FromPolygons(BASE_WORLD[sex],[list(p.vertices) for p in body.data.polygons],all_triangles=False)
-    strap_scales=[]
+    strap_scales=[];crown_offsets=[]
+    if part['source']=='headgear':
+        # Both static reviews locate a hair tip crossing only the opaque rear crown flap.
+        # Bow that local flap rearward; retain front/brow/chin and both walls of its padding.
+        for vertex,p in zip(obj.data.vertices,ps):
+            q=p-source_center
+            weight=max(0.,min(1.,(.35-abs(q.x))/.15))*max(0.,min(1.,(q.y-.25)/.25))*max(0.,min(1.,q.z/.20))
+            weight=weight*weight*(3-2*weight)
+            if weight:
+                vertex.co.y-=.015*weight;crown_offsets.append(.015*weight)
+        obj.data.update()
     if part['source']=='pad':
         # Keep the front cap unchanged; fit rear wrap arcs to actual rest skin.
         # Raycast the original inner wall so its thickness scales, rather than collapsing both walls onto skin.
@@ -54,7 +64,7 @@ for part in manifest['parts']:
     for vertex in obj.data.vertices:
         p=obj.matrix_world@vertex.co;nearest,normal,index,distance=bvh.find_nearest(p)
         distances.append((p-nearest).dot(normal))
-    report[part['name']]=dict(strapVerticesAdjusted=len(strap_scales),maxStrapRadialScale=max(strap_scales,default=1.),triangles=tris([obj]),minSignedBodyClearance=min(distances),verticesInsideBody=sum(d<-.002 for d in distances),note='Signed nearest-surface diagnostic, not a contact/art pass; open hair/face surfaces can complicate interpretation')
+    report[part['name']]=dict(rearCrownVerticesAdjusted=len(crown_offsets),maxRearCrownOffset=max(crown_offsets,default=0.),strapVerticesAdjusted=len(strap_scales),maxStrapRadialScale=max(strap_scales,default=1.),triangles=tris([obj]),minSignedBodyClearance=min(distances),verticesInsideBody=sum(d<-.002 for d in distances),note='Signed nearest-surface diagnostic, not a contact/art pass; open hair/face surfaces can complicate interpretation')
 for sex,d in BODIES.items():
     m=d['mesh'];pts=BASE_WORLD[sex];top=max(p.z for p in pts)
     if m.data.shape_keys:
@@ -63,7 +73,7 @@ for sex,d in BODIES.items():
     knees=[Vector(p['position']) for p in manifest['parts'] if p['name'].startswith(sex+'-') and p['source']=='pad'];kneecenter=sum(knees,Vector())/len(knees)
     views={'front':(0,3,.15),'back':(0,-3,.15),'side':(3,0,.15),'threeq':(2,3,1.1)}
     for state in ('off','on'):
-        render_prod([m]+([FITTED_GEAR[sex]['headgear']] if state=='on' else []),headcenter,1.,'v46kl/gear-fit-pass3-'+sex,res=768,tag='headgear-'+state+'-',up=(0,0,1),views=views)
-        render_prod([m]+([o for k,o in FITTED_GEAR[sex].items() if k!='headgear'] if state=='on' else []),kneecenter,1.15,'v46kl/gear-fit-pass3-'+sex,res=768,tag='pads-'+state+'-',up=(0,0,1),views=views)
-(R/'out'/'v46kl'/'gear-fit-pass3-report.json').write_text(json.dumps(report,indent=2));print(json.dumps(report,indent=2))
-bpy.ops.wm.save_as_mainfile(filepath=str(R/'v46kl-gear-fit-pass3.blend'))
+        render_prod([m]+([FITTED_GEAR[sex]['headgear']] if state=='on' else []),headcenter,1.,'v46kl/gear-fit-pass5-'+sex,res=768,tag='headgear-'+state+'-',up=(0,0,1),views=views)
+        render_prod([m]+([o for k,o in FITTED_GEAR[sex].items() if k!='headgear'] if state=='on' else []),kneecenter,1.15,'v46kl/gear-fit-pass5-'+sex,res=768,tag='pads-'+state+'-',up=(0,0,1),views=views)
+(R/'out'/'v46kl'/'gear-fit-pass5-report.json').write_text(json.dumps(report,indent=2));print(json.dumps(report,indent=2))
+bpy.ops.wm.save_as_mainfile(filepath=str(R/'v46kl-gear-fit-pass5.blend'))

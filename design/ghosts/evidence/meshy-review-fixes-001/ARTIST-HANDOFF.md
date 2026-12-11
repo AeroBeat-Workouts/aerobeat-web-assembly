@@ -1,6 +1,6 @@
 # Human artist handoff: round the posed thumb web, not the nude body
 
-**Status: rejected hand art.** C4 agreed on December11,14:06 Eastern to restore the last measured opposition and hand these two hero bodies to a human artist. Do not approve or ship the failed fairing. The checked4K integration GLBs remain unchanged; no5K body GLB is delivered here.
+**Status: unreleased; artist redo pending Derrick's dressed review.** C4 agreed on December11,14:06 Eastern to prepare this fallback. At15:14 C4 relayed that Derrick may find restored5 sufficient and wants clothed/equipped views before deciding. Do not approve or ship failed fairing. Checked4K GLBs remain unchanged; no5K body GLB here.
 
 ## Open these two sources
 
@@ -10,7 +10,7 @@ The male has4916triangles, female4857. Blender is+Zup/+Yfront; these authoring u
 
 ## The requested correction
 
-The transition between palm and thumb makes a pointed flap instead of a rounded fleshy web in both targets. Manually round the apex and its adjacent palm patch, distributing the correction into the palm. Keep the wrist, distal thumb/fingers and existing positive finger curl fixed. Do not hide the web under a glove, alter neutral anatomy, change the skeleton, weld UV seams or rebuild the whole body.
+The transition between palm and thumb makes a pointed flap instead of a rounded fleshy web in both targets. Manually round the apex and its adjacent palm patch, distributing the correction into the palm. Keep wrist/Basis and the existing improved curl unless a local target-only contact correction is needed. The fit4 worn views also show distal fingers crossing opaque glove plates on all four hands; those fingers cannot be declared fixed. Diagnose the actual contact before changing body targets or prop shape. Paired16-image QA establishes that global fit4 prop translation/depth scaling worsens smaller preexisting contacts into broad plate crossings. Do not assign those new broad failures to the body. v46kl.6 must localize the cuff correction before judging remaining hand anatomy. Do not alter neutral anatomy, skeleton or UV seams, or globally enlarge gloves to conceal the fault.
 
 | Current source | Apex vertices | Starting adjacent faces/vertices |
 |---|---|---|
@@ -35,4 +35,6 @@ Pass7 uniform root fairing is a separate regression. Exact analytical replay has
 
 Return both editable sources and nude multiviews of BOTH hands in both targets. Preserve neutral rest shape,31joints/inverse binds, separate-garment compatibility and current topology. C4 allows at most5000triangles per body, hand edge rings only, conditional on physical Quest performance. Do not increase topology for this target-only patch.
 
-After the artist correction: recheck genuine Flow/Boxing motion and actual saber/glove contact; obtain two consecutive fresh clean whole-art critics; run actual flat/VR game movies and physical Quest/performance. Audit owner839aed8b keeps C6/C7 pending until those gates really pass. Blender views and IWER component checks are not installed acceptance.
+Dressed review: `inspection/dressed-equipped-pass1/` uses actual clothing/equipment and IWER-recorded-retarget poses, not game footage. Existing coverage incorrectly hides exposed arms/thighs (v46kl.8), a separate asset-metadata defect. Cuff alignment/forward word are independently clean, but distal opaque-plate contact is not.
+
+After Derrick's disposition and any needed correction: recheck genuine Flow/Boxing motion and actual saber/glove contact; obtain two consecutive fresh clean whole-art critics; run actual flat/VR game movies and physical Quest/performance. Audit owner839aed8b keeps C6/C7 pending until those gates really pass. Blender views and IWER component checks are not installed acceptance.

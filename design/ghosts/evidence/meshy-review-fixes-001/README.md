@@ -1,40 +1,45 @@
-# Equipment review corrections — integration candidates
+# Current equipment and clothed-avatar review
 
-**Not final art acceptance. Not an installed-game or physical Quest pass.** Bead v46kl owns the remaining hand repair, gear fits and fresh critic loop. Original Meshy inputs remain untouched in `../meshy-remesh-001/`.
+**Unreleased review art, not game or Quest acceptance.** C4 relayed on December11 at15:14 Eastern that Derrick wants the restored hands shown with actual clothing/equipment before deciding whether an artist redo is needed. v46kl.5 is conditional on that decision; `ARTIST-HANDOFF.md` contains the editable fallback.
 
-## Bodies
+## What to look at
 
-`fitted/ghost-{male,female}-meshy-001.glb` currently keeps the nude base,4000triangles and31-joint rig. Two initially-zero shape keys, `grip` and `fist`, contain dense POSITION/NORMAL targets. Existing rest binds and separate garments remain compatible. `fitted/source/ghost-{male,female}-grip-fist.blend` retains small editable body/rig scenes, not the huge raw glove reference.
+`inspection/dressed-equipped-pass1/` contains both sexes in Flow grip with sabers/pads and Boxing fist with gloves/helmet/pads. Each has front, three-quarter and side views plus a12s/120frame/10fps640square `{sex}-{mode}.mp4`, visibly labeled authoring preview/not game footage. They use actual separate shirt/shorts/shoes GLBs, the exact native clothing coverage and ox93x31-joint recorded-retarget poses. These are Blender authoring previews of IWER-scripted XR motion, **not game footage or physical tracking evidence**.
 
-The early thumb/index flap was removed (`hand-morph-debug.md`). A fresh40-image critique still rejects flattened/pinched curls and unopposed thumbs. These bodies are NOT approved. The next hand-only repair may use≤5000triangles, approved by C4 December11 at10:42ET and conditional on the existing real Quest performance check. Rest shape,31joints and all other budgets stay unchanged.
+Two visible faults remain:
+- **Hand contact:** fit4 corrects the cuff, but paired16-image QA proves its GLOBAL translation/depth change materially worsens distal opaque-plate crossings on all four hands. Smaller contacts were already present in fit3. Do not assign the new broad crossings to body targets. v46kl.6 remains active: restrict the measured prop correction locally while preserving the cuff, then recheck. Intended palm openings are not clipping; no complete fit pass.
+- **Clothing coverage, v46kl.8:** existing metadata hides exposed arms/thighs under short sleeves/shorts. Compare `male-flow/front.png` with `coverage-diagnostic-unmasked-male-flow.png`. Disabling the mask restores the limbs in the same pose. Final review views retain the real native mask; the diagnostic is not a preview-only fix.
 
-## Real props, first fits
+## Preserve the body sources
 
-`fitted/saber/ghost-{male,female}-{right,left}-saber.glb` and `fitted/gloves/ghost-{male,female}-{right,left}-glove.glb` are actual textured meshes, not proxies. Each has an adjacent small editable `.blend` scene. Their first fits are retained for integration; thumb poke-through is visible and must be fixed in the hand, not hidden with gloves.
+`fitted/ghost-{male,female}-meshy-001.glb` and `fitted/source/` remain be752977: nude4000triangles,31joints, initially-zero dense POSITION/NORMAL `grip`/`fist` targets. Neutral shape/binds remain compatible with separate garments. These are not approved hand art.
 
-- Saber:1755triangles, one mesh/primitive/material,1024RGBA base atlas, emission atlas with strength5 and metallic/roughness atlas. Its1601 opaque hilt/core triangles precede154 translucent outer-blade triangles. The jagged hilt top is cut/capped. Gray text background remains seamless; the canonical wrist-trace01 logo is painted directly into the texture. Source image geometry is in `references/`.
-- Gloves:2000triangles each. Original Meshy geometry/UV/PBR are retained; the opposite hand is mirrored with corrected winding/normals. Disc/underside and branding review remain open.
-- All eight exports: UV0/NORMAL, no skin/morph, identity object transform, exact rig joint/body tags. Gloves use body scale; sabers equipment scale. Names follow the actual rigs: Right+X, Left−X.
-- Saber geometry retains its0.75-unit length. Authoring accounts for the measured equipment/body ratio2.784; previews enlarge about the actual Hand joint. Do not assume equal equipment/body scales or thin the grip to compensate.
+`artist-redo/ghost-{male,female}-web-redo.blend` isolates the restored5 nude ring mesh/rig,4916male/4857female triangles, both targets initially zero. Exact apex/face IDs and31joints were verified. Package38b309c6 removes failed7 fairing, not the original pointed web. No5K GLB or production pin. The≤5K hand-ring allowance remains conditional on physical Quest performance.
 
-## Checks actually run
+`inspection/web-peak-localization.json` proves the failed fairing replay with0.0 residual in8cases. It introduced short-edge/seam stretching; restoring5 removes that regression. Numeric improvement did not approve the remaining art. Do not resume guessed body algorithms.
 
-- Both body export contracts PASS:4000triangles,31joints, exact grip/fist, zero weights, dense POSITION/NORMAL and regenerated coverage groups. Renderer owner independently passes import/rest binds/morphs and old garment binds within1e-4.
-- All eight real props independently pass structural checks, including atlas alpha/emission/MR and opaque-first index order. Renderer ox93x imports/composes them, flat and IWER Flow/Boxing, both sexes,0errors and2 equipment draws per mode. See sibling `docs/evidence/ghost-equip-ox93x-props001-{male,female}/`. A renderer morph-update bug exposed by these props was fixed separately in2746a27.
-- Renderer13ab599 fixes the old crossed-leg side mapping and continuity regression. The fresh critic withdrew the old stance finding after inspecting newer fix001b images. It did NOT withdraw the hand findings.
-- **IWER-scripted component review is not genuine human motion or installed/physical-device acceptance.** Actual game movies, final fitted contact, fresh clean critics and Quest remain pending.
+## Actual props:14 static meshes, editable sources adjacent
 
-## December11 focused trials — not accepted art
+- `fitted/saber/`:1755triangles,0.75WU, seamless gray background/direct canonical wrist-trace01 mark,1024RGBA/emission/MR atlas. Opaque hilt/core1601triangles precede154 translucent blade triangles. Grip not thinned.
+- `fitted/gloves/`:2000triangles, API topology/UV preserved, canonical disc/cuff marks and forward AEROBEAT ink. Measured fit4 shifts the PROP to the actual wrist and changes its body-Z depth about the cuff center. Nude wrist/Basis untouched. Expected affine POSITION delta≤4.5e-7WU; UVs/decoded indices exact. Geometry/normals intentionally differ from fit3; do not repeat the earlier zero-delta claim after this fit.
+- `fitted/gear/`:1200triangle helmets,384triangle pads. Local rear crown flap offset≤0.015WU clears hair tips without body/hair edits. Rear pad bands fit actual shin/thigh surfaces; front caps unchanged.
 
-- The actual raw/FIN/API/current comparison is in `inspection/glove-stage-comparison/`. The historical FIN introduced the projecting disc treatment and dirty palm/underside. Current API geometry has seated disc/clean underside; keep its2000triangles. Comparison checkpoint b0e55a1d.
-- Canonical glove texture3 removes the clipped old cuff tail and reflects only right-word ink, not leather/trim. See `inspection/glove-branding-pass3/`. Focused static QA inspected all6 views and is clean; refreshed fitted exports remain pending.
-- Gear fit3 aligns female crown/chin together and gives rear pad faces clearance around the actual legs. Front caps/rest bodies stay unchanged. See `inspection/gear-fit-pass3-{male,female}/`; static QA inspected all32 views. Pads are clean; both helmets retain a tiny rear crown-flap/hair overlap needing a local correction. This is not motion/game acceptance.
-- Hand pivot5 improved stretch but not the pointed web. Y-gate ablation6 failed. Local fairing7 also failed and introduced a new edge-stretch regression. `inspection/hand-pass7-report.json` and palm/three-quarter views record the rejection. `tools/inspect_web_peak.py` localizes actual posed vertices without modifying the scene. Do not export these5K trials or substitute them for the checked4K files.
+Each is one static mesh/primitive/material with UV0/NORMAL, no skin/morph, identity object transform and exact body/joint/scale/modes tags. Gloves/gear use body scale; sabers equipment scale, preview ratio≈2.784 about Hand. Helmet Boxing-only; pads both modes.
 
-## Authoring
+## Checks and remaining gates
 
-One persistent Blender4.0.2 session runs on assigned Spark-B, CPUs8–11, four CPU threads, max24GB, no GPU. Workdir `/home/derrick/aerobeat-solo-equipment-001`; managed unit `aerobeat-v46kl-bpy`. Source helpers/inputs come from snapshot9eb6650b.
+- `tools/check_fitted_props.py` passes all14 actual GLBs, triangle budgets, body/scale tags and every embedded image512–1024. All current images are1024square. It checks exact supported glove positions/UVs/indices and unit normals; inverse-normal deltas are reported, not falsely called bitwise parity after Blender split-normal re-encoding.
+- The earlier60582866 glove base maps were actually2048 despite old max1024 notes. Actual material images are now capped before packing; retained source images/UVs remain untouched. The old claim was wrong, not waived.
+- Focused reviewer3b009d0c opened20 fit4 views: all four wrist entries/forward words clean; distal opaque-plate contacts remain. Actual cuff sections align within3.6e-7WU with zero body outer-bound violations. This is cuff-only success.
+- Focused helmet/pad final multiview QA is clean. Old8-prop flat/IWER checks (0errors/2equipmentdraws) predate these10 updated exports. Renderer2746a27 fixed gear overwritten by morph updates;13ab599 fixed side mapping/continuity. Those are not acceptance of this new asset set.
+- Raw/FIN/API/current20-view comparison attributes the old projecting disc/dirty underside to FIN, not API geometry. See checkpoint b0e55a1d; do not restore the2490triangle FIN mesh.
 
-Body sequence: `probe_rest.py`, `shape_hands.py`, `export_bodies.py`, `source_snapshot.py`. Prop sequence after probe: `inspect_props.py`, `paint_saber_logo.py`, `atlas_saber.py`, `fit_hand_props.py`. Jobs run sequentially in the same session. Atlas UV0 reserves88% for hilt detail; uniform core/blade need only narrow strips. The earlier generic unwrap visibly blurred lettering and was rejected.
+**Still required:** Derrick's hand disposition, actual complete contact/coverage corrections, two consecutive fresh clean whole-art critics, actual Flow/Boxing flat+VR game movies, physical Quest/performance. Audit839aed8b owns C6/C7/live tracker. No duplicate matrix here.
 
-The menu-integration plan and audit Lead839aed8b own C6/C7 installed acceptance. This folder does not duplicate their tracker.
+## Reproduce without touching the original body
+
+One Lead owns persistent Blender4.0.2 on Spark-B, CPUs8–11/four threads/≤24GB/noGPU. Root `/home/derrick/aerobeat-solo-equipment-001`, unit `aerobeat-v46kl-bpy`. Original helpers/inputs at9eb6650b; one sequential modeling owner.
+
+After body probe/restored5: prop sequence `inspect_props.py`, `paint_saber_logo.py`, `atlas_saber.py`, `paint_glove_branding.py`, `fit_hand_props.py`, `fit_gear.py`. `inspect_exported_glove_fit.py` reopens actual exports; `probe_cuff_aperture.py` measures inner depth. Do not export rejected5K bodies.
+
+For dressed review, `prepare_dressed_inputs.py` gathers real garment GLBs from Git and the exact coverage from checked4K bodies. It reads ox93x3729804 clips in the renderer worktree. Upload to `dressed-inputs/`; run `render_clothed_equipped_review.py`, then `render_dressed_stills.py` and `render_dressed_loops.py`. Preview-only copies preserve original meshes/rigs; local quaternions/skin matrices are converted exactly, with a per-frame pose residual check. No fixture clothing or invented movement.
