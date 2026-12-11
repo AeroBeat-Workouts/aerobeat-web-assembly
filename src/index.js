@@ -85,7 +85,7 @@ import { equipmentConfigDefaults } from "./equipment-config-defaults.js";
 import { testEquipmentInput, testEquipmentMouseHands, visualTestProductionInput } from "./test-equipment-authoring.js";
 import { createXrCaptureRecorder } from "./xr-capture.js";
 import { createCaptureSink } from "./capture-upload.js";
-import { blendedAthleteScore, createAdaptiveSongRun, createGuestAthleteRatingStore, difficultyLevels, effectiveAthleteDifficulty, planAdaptiveSong, recordAdaptiveSong, songPlayEvent } from "./athlete-adaptive.js";
+import { blendedAthleteScore, createAdaptiveSongRun, createGuestAthleteRatingStore, difficultyLevels, effectiveAthleteDifficulty, initialPreparedDifficulty, planAdaptiveSong, recordAdaptiveSong, songPlayEvent } from "./athlete-adaptive.js";
 import { applyThemeKitGameplay, themeKitGameplay } from "./theme-kit-gameplay.js";
 import { athleteDevOverlayLines, devModeFromUrl } from "./athlete-dev-overlay.js";
 import { createXrCalibration, xrBoxingTargetWorldY, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrMergeHandInput, xrModeCalibration, xrRendererRig, xrTposeCalibration } from "./xr-equipment-source.js";
@@ -2129,7 +2129,8 @@ export class AeroGame extends HTMLElement {
         wrapper: { package: entry.package, packageHash: entry.packageHash, assets: [asset], ...(annotations ? { musicalVariants: annotations.value } : {}) } };
     });
     if (rebound) for (const entry of entries) packageIds.add(entry.packageId);
-    const family = { packageId: entries[0].packageId, entries, bundle, song, source,
+    const initialEntry = initialPreparedDifficulty(entries, options.difficulty);
+    const family = { packageId: initialEntry.packageId, entries, bundle, song, source,
       graph, generation, signal, cacheState: "pending", published: false, contentHandle: null, audioToken: null, collectionId: "", collection: null };
     try {
       if (options.checkpoint) await abortablePreparation(Promise.resolve().then(options.checkpoint), signal);
@@ -2150,7 +2151,7 @@ export class AeroGame extends HTMLElement {
       const audioPreparation = options.prewarmAudio && graph.audio?.[nextAudioSource];
       let audioReady;
       if (audioPreparation) {
-        const input = { ...await songAudioSource(family.packageId, entries[0].wrapper.package.song, song, sourceAudio ? bundle.audioManifest : undefined),
+        const input = { ...await songAudioSource(family.packageId, initialEntry.wrapper.package.song, song, sourceAudio ? bundle.audioManifest : undefined),
           expectedHash: { algorithm: "SHA-256", value: asset.hash.slice(7) } };
         this.preparedAudioFamily = family;
         audioReady = abortablePreparation(audioPreparation.prepare(input, { signal }), signal);

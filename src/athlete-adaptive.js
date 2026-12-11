@@ -29,6 +29,17 @@ export function effectiveAthleteDifficulty(difficulty, options = {}) {
   }
   return Object.freeze({ mode: "automatic" });
 }
+/** Select the incoming chart before authored Play can pin its package. Automatic
+ * retains the family's existing first-entry policy; manual never substitutes.
+ * @template {{difficultyId: string, packageId: string}} T
+ * @param {readonly T[]} entries @param {unknown} difficulty @returns {T}
+ */
+export function initialPreparedDifficulty(entries, difficulty) {
+  const choice = effectiveAthleteDifficulty(difficulty);
+  const entry = choice.mode === "fixed" ? entries.find((entry) => entry.difficultyId === choice.level) : entries[0];
+  if (!entry) throw new Error(choice.mode === "fixed" ? `fixed_difficulty_unavailable:${choice.level}` : "Prepared family has no difficulty");
+  return entry;
+}
 /** Bars between controller checks (multiples of 8 close a section). */
 export const adaptiveBarsPerCheck = 4;
 /** Extra time past the visible note lead before a switch point, covering a frame and the async content swap. */

@@ -10,7 +10,7 @@ import { backgroundSongTask, createNextSongPreparation, songPreparationWait } fr
 import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection } from '../src/integration/run-recipe.js';
 import { createSongPreparation, preparationFailureDetails } from '../src/integration/song-preparation.js';
 import { defaultWorkoutModifiers } from '../src/workout-modifiers.js';
-import { createGuestAthleteRatingStore, emptyAthleteRatingState, planAdaptiveSong } from "../src/athlete-adaptive.js";
+import { createGuestAthleteRatingStore, effectiveAthleteDifficulty, emptyAthleteRatingState, initialPreparedDifficulty, planAdaptiveSong } from "../src/athlete-adaptive.js";
 import { storedKneeAnalysis } from "../src/import-knee-analysis.js";
 import { canonicalJson, exportConvertedPackages, prefixedSha256, validateAuthoredPackage, validateGeneratedAudioManifest, verifyGeneratedAudio, generatedAudioManifestEntry } from "@aerobeat/web-content-authoring";
 import { unzipSync, zipSync } from 'fflate';
@@ -592,7 +592,7 @@ function familyConsumer(audio = null, preparedSong = null, sourceProvider = "bea
   const projections = between('function productLibraryPackages(', 'function currentDpr(');
   const scalars = source.split('\n').filter((line) => line.startsWith('function boundedString(') || line.startsWith('function dataValue(') || line.startsWith('function packageFromEnvelope(')).join('\n');
   const { Consumer } = vm.runInNewContext(`${scalars}\n${projections}\n${between('const preparedNextFamilies =', 'export class AeroGame')}\nclass Consumer {${methods}}; ({Consumer});`, {
-    Symbol, WeakMap, JSON, DOMException, AbortSignal, performance, Date, planAdaptiveSong, storedKneeAnalysis,
+    Symbol, WeakMap, JSON, DOMException, AbortSignal, performance, Date, initialPreparedDifficulty, planAdaptiveSong, storedKneeAnalysis,
     Uint8Array, abortablePreparation: songPreparationWait,
     canonicalJson: value => canonicalJson(structuredClone(value)), prefixedSha256, validateGeneratedAudioManifest, verifyGeneratedAudio, generatedAudioManifestEntry, TextDecoder, TextEncoder,
     // Existing unit seam executes the production worker body; browser transport is
@@ -1376,6 +1376,101 @@ async function memoryConsumer(t, schemaVersion = null, difficulties = ['Easy', '
   };
   return { ...f, bundle, originalBundle, song, family, selection, select, loads, caches, emissions, cacheResult, contentSignals, siblingInputs, preparations, preparedLoads, releases, originalAuthoring };
 }
+
+test('Root manual initial difficulty selects exact public Content IDs/hashes and matching warm song', async t => {
+  const f = await memoryConsumer(t);
+  for (const [index, packet] of f.bundle.packages.entries()) {
+    const selected = await f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { difficulty: index + 1, deferRefresh: true });
+    assert.equal(selected.packageId, packet.packageId);
+    await f.game.refreshLibrary(1, { autoSelect: false, preparedSelection: selected });
+    f.game.desiredLibrarySelection = selected;
+    f.game.libraryView = { ...f.game.libraryView, selectedCollectionId: selected.collectionId, selectedPackageId: selected.packageId };
+    await f.game.selectLibraryPackage(selected, 1, f.owner);
+    const actual = f.graph.content.getSnapshot();
+    assert.equal(actual.packageId, packet.packageId);
+    assert.equal(actual.packageHash.value, packet.packageHash.slice(7));
+    assert.deepEqual(f.graph.content.readAsset(f.bundle.songFilename), f.song);
+  }
+  const inputs = [];
+  f.graph.audio[Symbol.for('aerobeat.web-audio.internal-next-source')] = {
+    async prepare(input) { inputs.push(input); return {}; }, clear() {}
+  };
+  const selected = await f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, {
+    difficulty: 5, deferRefresh: true, prewarmAudio: true
+  });
+  assert.equal(selected.packageId, 'memory-ExpertPlus');
+  assert.equal(inputs[0].id, 'memory-ExpertPlus:audio');
+  assert.equal(inputs[0].expectedHash.value, f.bundle.packages.at(-1).package.song.audio.contentHash.slice(7));
+  assert.deepEqual(new Uint8Array(inputs[0].arrayBuffer), f.song, 'warming preserves the received audio bytes');
+  assert.equal(f.caches.length, 0);
+  await assert.rejects(f.game.prepareConvertedSong({ ...f.bundle,
+    packages: f.bundle.packages.filter(entry => entry.difficulty !== 'ExpertPlus') },
+    f.song, f.family.source, { difficulty: 5, deferRefresh: true }), /fixed_difficulty_unavailable:ExpertPlus/);
+});
+
+test('captured manual difficulty crosses actual host/API DTO into the exact public Content package', async t => {
+  const f = await memoryConsumer(t);
+  const host = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+  const api = readFileSync(new URL('../src/integration/api-content.js', import.meta.url), 'utf8');
+  const callbackStart = host.indexOf('const nextSong = createNextSongPreparation(') + 'const nextSong = createNextSongPreparation('.length;
+  const callback = host.slice(callbackStart, host.indexOf('}, async (selection', callbackStart) + 1);
+  const apiStart = api.indexOf('async (map, via, background) =>');
+  const apiPrepare = api.slice(apiStart, api.indexOf('\n    /** @param {CatalogPlaylist} playlist */', apiStart)).trim().replace(/,$/, '');
+  const checkpoint = api.slice(api.indexOf('async function songCheckpoint('), api.indexOf('\n/** Report only'));
+  const captureStart = host.indexOf('function workoutPreparationSnapshot(');
+  const captureBody = host.slice(captureStart, host.indexOf('\nfunction matchingPreviewPreparation(', captureStart));
+  const vertical = { difficulty: 5, previewAuthGeneration: 1 };
+  const capture = vm.runInNewContext(`${captureBody};workoutPreparationSnapshot`, {
+    vertical, game: f.game, auth: { athlete: null }, state: { athleteTier: 'paid' }, menu: {},
+    calibrationUi: { generation: 1, savedCommit: null }, createRunRecipe,
+    previewModifiers: () => ({ locked: false, speed: 1, noObstacles: false }),
+    isThemePickerTier: () => false
+  });
+  let expected;
+  const prepare = vm.runInNewContext(`${checkpoint}\n(${apiPrepare})`, {
+    Symbol, songPreparationWait, api: {}, ports: {}, say() {},
+    prepareApiSong: async (_api, _map, ports) => ports.importConverted(f.bundle, f.song, f.family.source),
+    game: { prepareConvertedSong(bundle, song, source, options) {
+      assert.equal(options.difficulty, expected, 'actual captured difficulty reaches native preparation');
+      return f.game.prepareConvertedSong(bundle, song, source, options);
+    } }
+  });
+  const request = vm.runInNewContext(`(${callback})`, { selectedApiRecipe, effectiveAthleteDifficulty, initialPreparedDifficulty,
+    apiContent: { isApiSong: () => true, prepare }, game: f.game });
+  const cases = [1, 2, 3, 4, 5].map(difficulty => ({ difficulty, mode: 'mixed', lane: 'off' }));
+  cases.push({ difficulty: 5, mode: 'flow', lane: 'off' }, { difficulty: 5, mode: 'boxing', lane: 'off' },
+    { difficulty: 5, mode: 'flow', lane: '90' }, { difficulty: 5, mode: 'boxing', lane: '360' });
+  for (const { difficulty, mode, lane } of cases) {
+    expected = vertical.difficulty = difficulty;
+    const owner = capture({ id: 'actual-difficulty-dto' }, { mode, lane, knees: false });
+    vertical.difficulty = 'auto';
+    const selected = await request({ provider: 'beatsaver', mapId: '32ca9' }, 'daily', {
+      signal: new AbortController().signal, background: true, checkpoint: async () => {}
+    }, owner);
+    const id = `memory-${['Easy', 'Normal', 'Hard', 'Expert', 'ExpertPlus'][difficulty - 1]}`;
+    assert.equal(selected.packageId, id);
+    assert.equal(owner.settings.difficulty, difficulty, 'later Preview state cannot change the run');
+    await f.game.refreshLibrary(1, { autoSelect: false, preparedSelection: selected });
+    await f.select(selected.packageId);
+    const received = f.graph.content.getSnapshot(), packet = f.bundle.packages.find(entry => entry.packageId === id);
+    assert.equal(received.packageId, id, 'real public Content loads the exact prepared chart');
+    assert.equal(received.packageHash.value, packet.packageHash.slice(7), 'actual receiving hash matches the chosen packet, not a UI label');
+    assert.equal(packet.package.source.difficulty, ['Easy', 'Normal', 'Hard', 'Expert', 'ExpertPlus'][difficulty - 1]);
+    assert.deepEqual(f.graph.content.readAsset(f.bundle.songFilename), f.song, 'native package retains the same received server audio bytes');
+    assert.deepEqual(f.bundle, f.originalBundle, 'selection never rewrites/reorders the original family');
+    assert.equal(f.caches.length, 0, 'preparation still cannot cache before native playing');
+  }
+  const cached = { collectionId: f.family.collectionId, packageId: 'memory-Easy' };
+  const cachedOwner = capture({ id: 'cached-difficulty-dto' }, { mode: 'mixed', lane: 'off', knees: false });
+  // The earlier loop intentionally left mutable Preview on Auto; use a real new capture.
+  vertical.difficulty = 5;
+  const fixedCachedOwner = capture({ id: 'cached-fixed-difficulty' }, { mode: 'mixed', lane: 'off', knees: false });
+  assert.equal((await request({ library: cached }, 'playlist', {}, fixedCachedOwner)).packageId, 'memory-ExpertPlus');
+  assert.equal(await request({ library: cached }, 'playlist', {}, cachedOwner), cached, 'Auto retains the existing cached selection');
+  await assert.rejects(f.game.prepareConvertedSong({ ...f.bundle,
+    packages: f.bundle.packages.filter(entry => entry.difficulty !== 'ExpertPlus') },
+    f.song, f.family.source, { difficulty: 5, deferRefresh: true }), /fixed_difficulty_unavailable:ExpertPlus/);
+});
 
 test('Root original next preparation consumes public Audio token and fresh native descriptor control', async t => {
   // Optional module override verifies the candidate supplier without changing repo pins.
