@@ -4,7 +4,7 @@ Owner2802d279-c831-48b0-9e5f-df80b7b550d6; Bead `aerobeat-web-assembly-0ruxr.3`;
 
 ## Actual result
 
-Actual corrected run `public-20261211-183310` is **FAIL16/17**. A genuinely fresh guest (`account:null`, signedInfalse) enters actual IWER XR, holds official left/right squeeze controls, measures a fresh/current XR T-pose profile, and explicitly selects Continue. The right selectstart handler observes Home before release. However the requested60ms pulse lasts577.8ms. The strict40–80ms requirement is **not proven**. Library,3second held transfer, fresh Settings press and Back are unattempted. No third run followed.
+Actual corrected run `public-20261211-183310` is **FAIL16/17**. A genuinely fresh guest (`account:null`, signedInfalse) enters actual IWER XR, holds official left/right squeeze controls, measures a fresh/current XR T-pose profile, and explicitly selects Continue. The right selectstart handler observes Home before release. However the requested60ms pulse lasts577.8ms. The requested40–80ms **test stimulus was not delivered**. This is a harness/performance limitation, not an additional product requirement or a demonstrated dwell regression. Library,3second held transfer, fresh Settings press and Back are unattempted. No third run followed.
 
 Actual performance.now timestamps, in milliseconds:
 - Trigger command14191.800.
@@ -45,4 +45,4 @@ Live current-task tracker: session2802d279-c831-48b0-9e5f-df80b7b550d6, row `rc4
 
 No actors were created in either RC4 attempt. Both driver jobs660/669exit1 are collected. Sole browser unit `aerobeat-rc4-2802-brief-menu.service` reads inactive/MainPID0/Resultsuccess; exact owner1360234/browser1360246 absent. Bridge659 killed/collected. Remote5173/9239 and local5297 are empty. Parent servers519/5217 and shared SSH master were not touched. Assigned Spark claim9d6d3c884b794213b7f2ac4db4d375f2 remains retained for C4.
 
-The bounded run is stopped. Await Parent's next instruction for obtaining valid short-pulse timing and remaining navigation checks; do not rerun Daily/5E or substitute maps/models. No automatic third smoke is armed.
+The bounded run is stopped; no third smoke. Preserve the actual16/17 and timestamps without relabeling. Parent clarifies the40–80ms pulse was only our test stimulus, not a new product requirement. Parent independently reports C4/Derrick's actual RC4 Quest3 single-clicks work and calibration passes; that separate human video path is pending and is not inherited as this IWER run's evidence. Future trigger-or-grip/rehold calibration is a separate source change, not this build's acceptance. Parent has stopped servers519/592; only603/5217 remains, untouched by this lane. Prior Daily/5E upstream STOP remains unchanged.
