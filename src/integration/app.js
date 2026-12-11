@@ -65,7 +65,8 @@ import { renderMoreV2, renderPrivacyV2, renderThemesV2 } from "./utilities-v2.js
 import { buildIdentityText } from "./build-identity.js";
 import { previewScreenModel } from "./preview-screen-model.js";
 import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordinator.js";
-import { getAudioMixSnapshot, setAudioMixSnapshot } from "../audio-mix-coordinator.js";
+import { getAudioMixSnapshot, setAudioMixSnapshot, subscribeAudioMix } from "../audio-mix-coordinator.js";
+import { createSongAudioPreview, songAudioPreviewAvailable } from "./song-audio-preview.js";
 import { isBodyMetricsProfile } from "@aerobeat/web-input";
 import { isXrBodyMetrics } from "../xr-body-metrics.js";
 import { createCalibrationProfile, calibrationMetrics } from "./calibration-profile.js";
@@ -663,6 +664,7 @@ function syncFlatGameplay(gameplay = flatUi.session) {
   showFlatGameplay(session?.state === "paused_manual" ? "paused" : "playing", flatGameView());
 }
 function leaveRound5() {
+  vertical.songAudioPreview?.stop();
   clearPreviewPreparation();
   round5Host?.suspend(); game.setHostedXrHudVisible(true); overlays?.reset();
 }
@@ -1020,7 +1022,8 @@ function primaryView() {
     const theme = themeCatalog.themes.find(entry => entry.id === vertical.playlist?.themeId);
     return { ...view, model: previewScreenModel({ ...view, playlist: vertical.playlist,
       imageFor, theme, themeAllowed: isThemePickerTier(state.athleteTier),
-      themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl) }) };
+      themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl),
+      songAudioPreview: vertical.songAudioPreview?.snapshot() }) };
   }
   if (vertical.route === "options") return { ...shared, difficulty: vertical.difficulty, obstaclesOff: previewModifiers().noObstacles ?? !getGameSetupSnapshot().obstaclesEnabled, oneHanded: Boolean(previewModifiers().oneHanded), seated: Boolean(previewModifiers().seated) };
   return shared;
@@ -1030,6 +1033,29 @@ function getSearchController() {
     onChange: () => { vertical.error = ""; if (round5Host?.active && vertical.route === "search") refreshRound5(); },
     onSelect: selectSearchResult });
 }
+function setSongAudioPreview(songId, requestedPlaying, _part, _input) {
+  if (vertical.route !== "preview" || !round5Host?.active || vertical.busy || typeof requestedPlaying !== "boolean") return;
+  const map = vertical.playlist?.maps?.find(entry => (entry.id ?? entry.mapId ?? entry.collectionId) === songId);
+  if (!map) return;
+  if (!requestedPlaying) {
+    if (vertical.songAudioPreview?.snapshot().songId === songId) vertical.songAudioPreview.stop();
+    return;
+  }
+  if (!songAudioPreviewAvailable(map, paidWorkoutAccess())) return;
+  vertical.error = "";
+  // General refresh also prepares Workout. Media acknowledgements only publish
+  // this view; they must not create/change a prepared owner or select content.
+  const publish = () => { if (round5Host?.active && vertical.route === "preview") round5Host.update(primaryView()); };
+  const preview = vertical.songAudioPreview ??= createSongAudioPreview({
+    resolve: (selected, signal) => apiContent.previewAudioSource(selected, paidWorkoutAccess(), signal),
+    getMusicVolume: () => getAudioMixSnapshot().musicVolume,
+    subscribeMusicVolume: listener => subscribeAudioMix(listener, false),
+    onChange: publish,
+    onError: error => { vertical.error = message(error); publish(); say(`Could not preview audio: ${message(error)}`); },
+  });
+  void preview.setPlaying(map, true, () => _part?.alive === true && !_part.removing
+    && vertical.route === "preview" && round5Host?.active && vertical.playlist?.maps?.includes(map));
+}
 function selectSearchResult({ provider, mapId, versionHash, map, version }) {
   // The normal generator currently resolves versions[0], never an older selected version.
   if (versionHash !== map.versions[0]?.hash) {
@@ -1038,7 +1064,8 @@ function selectSearchResult({ provider, mapId, versionHash, map, version }) {
   }
   const selected = { id: mapId, provider, mapId, versionHash,
     name: map.mapName, songName: map.songName, artist: map.songAuthorName,
-    mapper: map.levelAuthorName, cover: version.coverUrl, bpm: map.bpm, seconds: map.durationSeconds };
+    mapper: map.levelAuthorName, cover: version.coverUrl, bpm: map.bpm, seconds: map.durationSeconds,
+    ...(version.state === "Published" && typeof version.previewUrl === "string" ? { previewUrl: version.previewUrl } : {}) };
   selectPlaylist({ id: `beatsaver:${mapId}@${versionHash}`, name: selected.songName,
     owner: selected.mapper, source: "beatsaver-search", cover: selected.cover, maps: [selected] });
 }
@@ -1049,6 +1076,7 @@ function selectPlaylist(playlist) {
     ...state.premium.archive, ...state.premium.forYou.map((entry) => entry.playlist)].find((p) => p.id === playlist.id);
   if (!playlist || playlist.source === "loading") return;
   if (playlist.removed) { leaveRound5(); void openRemovedPlaylist(playlist); return; }
+  if (vertical.playlist !== playlist) vertical.songAudioPreview?.stop();
   vertical.playlist = playlist; vertical.page = 0; vertical.error = "";
   vertical.progress = undefined; vertical.progressMine = null;
   showRound5("preview");
@@ -1254,7 +1282,7 @@ function showRound5(route, supplied = null, actions = null) {
     return false;
   }
   const previousRoute = vertical.route;
-  if (route !== "preview") clearPreviewPreparation();
+  if (route !== "preview") { vertical.songAudioPreview?.stop(); clearPreviewPreparation(); }
   if (calibrationUi.tracking && route !== "setup-webcam") {
     ++calibrationUi.generation;
     calibrationUi.tracking = false; calibrationUi.trackingPassed = false;
@@ -1330,6 +1358,8 @@ function showRound5(route, supplied = null, actions = null) {
         options: () => { showRound5("options"); }, selectMode,
         setLane: selectPreviewLane, setKnees: selectPreviewKnees, setModifier: selectPreviewModifier,
         setDifficulty: (value) => { vertical.difficulty = value; refreshRound5(); },
+        previewActions: { setSongPreview: (id, playing, part, input) => setSongAudioPreview(id, playing, part, input) },
+        stopSongPreview: () => vertical.songAudioPreview?.stop(),
         setUseTheme: (on) => {
           if (!isThemePickerTier(state.athleteTier)) { say("Switching themes is a Premium feature."); return; }
           if (vertical.playlist) savePlaylistThemeToggle(pickerStorage(), { tier: state.athleteTier, playlistId: vertical.playlist.id, on }); refreshRound5();
@@ -1604,6 +1634,7 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
   // Capture all three independent choices BEFORE calibration/theme can yield.
   const choices = previewChoices();
   if (purpose === "play" && !admitWorkout(choices)) return;
+  vertical.songAudioPreview?.stop();
   const snapshot = workoutPreparationSnapshot(playlist, choices);
   const { recipe, settings } = snapshot;
   const preview = vertical.previewPreparation;
@@ -2050,6 +2081,7 @@ async function applyCalibrationAccount() {
  * playlists, and the home theme (a paid athlete's personal theme; back to the default on sign-out).
  */
 async function applyAthlete() {
+  vertical.songAudioPreview?.stop();
   clearPreviewPreparation();
   vertical.previewAuthGeneration = (vertical.previewAuthGeneration ?? 0) + 1;
   state.athleteTier = auth.tier;

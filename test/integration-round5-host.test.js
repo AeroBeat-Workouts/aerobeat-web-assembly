@@ -21,6 +21,7 @@ import { renderIssueChooser, playlistIssueContext, issueFormUrl } from '../src/i
 import { renderSettingsV2, renderAccountV2, renderOptionsV2 } from '../src/integration/settings-v2.js';
 import { renderPreviewV2 } from '../src/integration/preview-v2.js';
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
+import { createSongAudioPreview, songAudioPreviewAvailable } from '../src/integration/song-audio-preview.js';
 import { renderOnboardingV2 } from '../src/integration/onboarding-v2.js';
 import { bindMenuTheme, menuMetrics, menuLayout } from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
@@ -691,6 +692,33 @@ test('native preview Issue opens only the chosen canonical website form and pres
   assert.equal(calls.some(([key]) => key === 'play'), false);
 });
 
+test('real Host song-center Play/Stop publishes media acknowledgement without changing prepared ownership; pending Close and leaving stop it', async t => {
+  const f=fixture(),c=f.context;let release;
+  class Media extends EventTarget { paused=true;plays=0;currentTime=0;pause(){this.paused=true;}removeAttribute(){this.src='';}load(){}play(){this.plays++;this.paused=false;this.dispatchEvent(new Event('playing'));return Promise.resolve();} }
+  const media=new Media(),gain={gain:{value:1},connect(){},disconnect(){}},context={destination:{},resume:async()=>{},close:async()=>{},createGain:()=>gain,createMediaElementSource:()=>({connect(){},disconnect(){}})};
+  const source={url:'https://cdn.example/exact-preview.ogg',gainDb:6,maximumSeconds:0};
+  c.songAudioPreviewAvailable=songAudioPreviewAvailable;c.subscribeAudioMix=()=>()=>{};
+  c.createSongAudioPreview=options=>createSongAudioPreview({...options,createMedia:()=>media,createContext:()=>context});
+  c.apiContent.previewAudioSource=()=>new Promise(resolve=>{release=resolve;});
+  const map={id:'preview-source',songName:'Preview source',cover:null,versionHash:'actual-published',previewUrl:source.url};
+  c.probe.selectPlaylist({...f.daily,id:'preview-only',maps:[map]});c.vertical.previewPreparation=null;
+  t.after(()=>c.vertical.songAudioPreview?.dispose());
+  f.part('preview-song-preview-source').onSelect(f.part('preview-song-preview-source'),{source:'native'});
+  const actual=f.part('preview-song-preview');actual.onSelect(actual,{source:'native'});
+  assert.equal(c.vertical.songAudioPreview.snapshot().playing,false);assert.equal(actual.disabled,true);assert.equal(c.vertical.previewPreparation,null);
+  release(source);await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(c.vertical.songAudioPreview.snapshot().playing,true);assert.equal(f.part('preview-song-preview'),actual);assert.equal(actual.disabled,false);
+  assert.equal(vm.runInContext('primaryView().model.playlist.songs[0].audioPreview.playing',c),true);
+  assert.equal(gain.gain.value,c.getAudioMixSnapshot().musicVolume*10**(6/20));assert.equal(c.vertical.previewPreparation,null,'audio acknowledgement cannot start or change prepared work');
+  actual.onSelect(actual,{source:'native'});assert.equal(media.paused,true);assert.equal(c.vertical.songAudioPreview.snapshot().playing,false);
+  actual.onSelect(actual,{source:'native'});f.part('preview-song-close').onSelect(f.part('preview-song-close'),{source:'native'});
+  release(source);await new Promise(resolve=>setImmediate(resolve));assert.equal(media.plays,1,'pending Close must prevent a late native play call');
+  c.apiContent.previewAudioSource=async()=>source;
+  f.part('preview-song-preview-source').onSelect(f.part('preview-song-preview-source'),{source:'native'});
+  f.part('preview-song-preview').onSelect(f.part('preview-song-preview'),{source:'native'});await new Promise(resolve=>setImmediate(resolve));
+  c.probe.leaveRound5();assert.equal(media.paused,true);assert.equal(c.vertical.songAudioPreview.snapshot().playing,false);
+});
+
 test('manual difficulty is free for every tier; public options preserve native IDs on refresh', () => {
   const { context: c, part, calls } = fixture(); c.probe.selectPlaylist(c.content.playlistOfTheDay);
   calls.findLast(row => row[0] === 'preview-v2-render')[2].options();
@@ -707,7 +735,7 @@ test('manual difficulty is free for every tier; public options preserve native I
   }
   // Account-profile binding now precedes the existing reset; the synchronous
   // tier normalizer above and the playSong guard below retain their coverage.
-  assert.match(source, /async function applyAthlete\(\) \{\s*clearPreviewPreparation\(\);\s*vertical.previewAuthGeneration = [^\n]+;\s*state.athleteTier = auth.tier;\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*await applyCalibrationAccount\(\)\.catch\([^\n]+\);\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
+  assert.match(source, /async function applyAthlete\(\) \{\s*vertical.songAudioPreview\?\.stop\(\);\s*clearPreviewPreparation\(\);\s*vertical.previewAuthGeneration = [^\n]+;\s*state.athleteTier = auth.tier;\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*await applyCalibrationAccount\(\)\.catch\([^\n]+\);\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
   assert.match(source, /if \(run.settings\) game.setAthleteDifficulty\(run.settings.difficulty, \{ paid: paidWorkoutAccess\(\) \}\);/);
 });
 

@@ -7,13 +7,13 @@ import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import { renderPreviewV2 } from '../src/integration/preview-v2.js';
 bindMenuTheme(primitives);
 function vector(x=0,y=0,z=0){return{x,y,z,clone(){return vector(this.x,this.y,this.z);},sub(){return this;},copy(v){Object.assign(this,v);return this;},set(x,y,z){Object.assign(this,{x,y,z});}};}
-function fixture(t,{busy=false,paid=true,xr=false,actions:patch={}}={}){
+function fixture(t,{busy=false,paid=true,xr=false,songs=[],actions:patch={}}={}){
   const old=[globalThis.document,globalThis.innerWidth,globalThis.innerHeight];
   globalThis.document={createElement:()=>({getContext:()=>({save(){},restore(){},measureText:s=>({width:String(s).length*7,actualBoundingBoxAscent:20})})})};globalThis.innerWidth=1600;globalThis.innerHeight=1000;
   const items=new Set(),updates=new Set(),calls=[];let serial=0;
   const menu={xr:{active:xr},hands:{targets:[]},context:{worldAt:(x,y)=>vector(x,y)},app:{on(e,f){updates.add(f);},off(e,f){updates.delete(f);}},addTarget(name,root,handlers){const target={name,...handlers};this.hands.targets.push(target);return target;}};
   const kit={menu,items,metrics:menuMetrics(menu),layout:menuLayout(menu),add(spec){const p={...spec,id:`${spec.name}#${serial++}`,alive:true,show:1,want:1,mats:[],base:vector(spec.x,spec.y),root:{setPosition(){},setLocalScale(){}},redraw(){},set(patch){Object.assign(this,patch);}};if(spec.onSelect)p.target=menu.addTarget(p.id,p.root,{onSelect:spec.onSelect});items.add(p);return p;},remove(p){p.alive=false;items.delete(p);},reveal(){},onDispose(){}};
-  const model={playlist:{id:'actual',name:'Actual playlist',summary:'',artwork:null,saved:null,unavailableSkippedCount:0,songs:[]},
+  const model={playlist:{id:'actual',name:'Actual playlist',summary:'',artwork:null,saved:null,unavailableSkippedCount:0,songs},
     modes:[{id:'flow',label:'Flow',selected:true,locked:false,disabled:false},{id:'boxing',label:'Boxing',selected:false,locked:!paid,disabled:false}],mode:'flow',
     modifiers:[{id:'oneHanded',kind:'one-handed',label:'One-handed',hand:'off',selected:false,locked:false,disabled:false},
       {id:'lane',kind:'lane-changes',label:'Lane Changes',lane:'off',selected:false,locked:!paid,disabled:false,options:[{value:'off',disabled:false},{value:'90',disabled:!xr||!paid},{value:'360',disabled:!xr||!paid}]},
@@ -25,8 +25,44 @@ function fixture(t,{busy=false,paid=true,xr=false,actions:patch={}}={}){
   const actions={...Object.fromEntries(['play','selectMode','setLane','setModifier','setKnees','setDifficulty','setUseTheme'].map(k=>[k,(...args)=>calls.push([k,...args])])),...patch};
   const screen=renderPreviewV2(kit,view,actions),find=name=>[...items].find(p=>p.name===name);
   t.after(()=>{screen.remove();[globalThis.document,globalThis.innerWidth,globalThis.innerHeight]=old;});
-  return{kit,screen,view,calls,find,press(name){const p=find(name);assert.ok(p,name);p.onSelect(p,{source:'native'});return p;}};
+  return{kit,screen,view,calls,find,tick(){for(const update of updates)update(1/60);},press(name){const p=find(name);assert.ok(p,name);p.onSelect(p,{source:'native'});return p;}};
 }
+const songRecord=id=>({id,title:id,artist:'Actual artist',length:null,source:{kind:'provider',label:'BeatSaver',mapper:null,logo:null},settings:{difficulty:'auto',charts:'aerobeat',chartsLocked:true},skipped:false,overridden:false,playEnabled:true,unavailableReason:null,artwork:null,audioPreview:{playing:false,enabled:true}});
+function audioState(f,audioPreview){f.screen.update({...f.view,model:{...f.view.model,playlist:{...f.view.model.playlist,songs:f.view.model.playlist.songs.map(s=>({...s,audioPreview}))}}});}
+test('actual public song-center target forwards native arguments and requests inverse acknowledged state only',t=>{
+  const audio=[],queue=[],f=fixture(t,{songs:[songRecord('one')],actions:{previewActions:{setSongPreview:(...args)=>audio.push(args),setSongSkipped:(...args)=>queue.push(args)}}});
+  f.press('preview-song-one');const part=f.press('preview-song-preview');
+  assert.deepEqual(audio.at(-1),['one',true,part,{source:'native'}]);
+  f.press('preview-song-preview');assert.equal(audio.at(-1)[1],true,'unacknowledged intent does not flip artwork/state');
+  audioState(f,{playing:false,enabled:false});assert.equal(f.find('preview-song-preview'),part);assert.equal(part.disabled,true);
+  audioState(f,{playing:true,enabled:true});assert.equal(f.find('preview-song-preview'),part,'media state updates preserve native owner');
+  f.press('preview-song-preview');assert.equal(audio.at(-1)[1],false);
+  const before=audio.length;f.press('preview-song-play');f.press('preview-song-skip');assert.equal(audio.length,before,'queue inclusion controls never become audio');assert.equal(queue.length,2);
+});
+test('public Close sends acknowledged Stop; pending Close cancels through real removed control lifetime',t=>{
+  const audio=[];let stops=0,owned=false;const stop=()=>{if(owned){stops++;owned=false;}};
+  const f=fixture(t,{songs:[songRecord('one')],actions:{previewActions:{setSongPreview:(...args)=>{audio.push(args);if(args[1])owned=true;else stop();}},stopSongPreview:stop}});
+  f.press('preview-song-one');f.press('preview-song-preview');audioState(f,{playing:true,enabled:true});
+  const close=f.press('preview-song-close');assert.deepEqual(audio.at(-1),['one',false,close,{source:'native'}]);
+  audioState(f,{playing:false,enabled:true});
+  f.press('preview-song-one');const pending=f.press('preview-song-preview');audioState(f,{playing:false,enabled:false});
+  f.press('preview-song-close');assert.equal(pending.alive,false);f.tick();assert.equal(stops,2,'each acknowledged/pending session stops once through the public callback or removed owner');
+});
+test('actual public song focus change and host removal stop preview without private presentation hooks',t=>{
+  let stops=0,owned=false;const stop=()=>{if(owned){stops++;owned=false;}};
+  const f=fixture(t,{songs:[songRecord('one'),songRecord('two')],actions:{previewActions:{setSongPreview(_id,playing){if(playing)owned=true;else stop();}},stopSongPreview:stop}});
+  f.press('preview-song-one');const first=f.press('preview-song-preview');f.press('preview-song-two');assert.equal(first.alive,false);f.tick();assert.equal(stops,1);
+  f.press('preview-song-preview');f.screen.remove();assert.equal(stops,2);
+});
+test('public audio widget disables unknown state and unavailable capability, and omits null capability',t=>{
+  const audio=[],f=fixture(t,{songs:[{...songRecord('one'),audioPreview:{enabled:true}}],actions:{previewActions:{setSongPreview:(...args)=>audio.push(args)}}});
+  f.press('preview-song-one');assert.equal(f.find('preview-song-preview').disabled,true);f.press('preview-song-preview');assert.equal(audio.length,0);
+  audioState(f,{playing:false,enabled:false});assert.equal(f.find('preview-song-preview').disabled,true);
+  audioState(f,null);assert.equal(f.find('preview-song-preview'),undefined);
+});
+test('missing audio callback keeps existing public control disabled',t=>{
+  const f=fixture(t,{songs:[songRecord('one')]});f.press('preview-song-one');assert.equal(f.find('preview-song-preview').disabled,true);
+});
 test('public Preview receives authoritative facts; no guessed fallback model',()=>{
   assert.throws(()=>renderPreviewV2({menu:{xr:{active:false}},add(){},remove(){}},{},{}), /authoritative public PreviewModel from Root/);
 });

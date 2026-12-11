@@ -66,6 +66,14 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
   return {state,vertical,setup,requests,notices,routes,diagnostics,choices:()=>context.previewChoices(),chooseKnees:value=>context.selectPreviewKnees(value),get view(){return view;},play:()=>actions.play(),back:()=>actions.back()};
 }
 
+test('actual admitted Workout start stops host preview before preparation; denied paid choice does not start it', async () => {
+  const admitted=previewHost({mode:'flow'});let stops=0;admitted.vertical.songAudioPreview={stop(){stops++;}};
+  admitted.play();assert.equal(stops,1,'startRun stops preview synchronously before its first await');
+  const denied=previewHost({tier:'admin',lane:'90',mode:'flow',xr:false});let deniedStops=0;denied.vertical.songAudioPreview={stop(){deniedStops++;}};
+  denied.play();assert.equal(deniedStops,0,'a rejected Workout intent is not a Workout start');
+  await new Promise(resolve=>setImmediate(resolve));await new Promise(resolve=>setImmediate(resolve));
+});
+
 test('actual Preview and immediate Back cancel before acquisition without freezing/locking Workout', () => {
   const h = previewHost({mode:'flow'});
   assert.equal(h.requests.length, 0, 'background slot yields before acquisition');

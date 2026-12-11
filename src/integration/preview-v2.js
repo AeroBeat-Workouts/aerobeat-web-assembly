@@ -11,6 +11,15 @@ export function renderPreviewV2(kit, initial, actions) {
   };
   const initialModel = model(initial);
   return withPrimaryChrome(kit, initial, actions, 'home', () => {
+    let previewPart = null;
+    const previewActions = { ...actions.previewActions };
+    if (previewActions.setSongPreview) {
+      const request = previewActions.setSongPreview;
+      previewActions.setSongPreview = (id, playing, part, input) => {
+        previewPart = playing ? part : null;
+        return request(id, playing, part, input);
+      };
+    }
     const body = createPreviewScreen({ kit }, { model: initialModel, actions: {
       ...(actions.selectMode && { selectMode: (id, part, input) => actions.selectMode(id, part, input) }),
       ...(actions.setModifier && {
@@ -27,9 +36,16 @@ export function renderPreviewV2(kit, initial, actions) {
       ...(actions.setDifficulty && { setDifficulty: (value, part, input) => actions.setDifficulty(value, part, input) }),
       ...(actions.setUseTheme && { setUseTheme: (value, part, input) => actions.setUseTheme(value, part, input) }),
       ...(actions.play && { start: (_id, part, input) => actions.play(part, input) }),
-      ...actions.previewActions,
+      ...previewActions,
     } });
-    return { get parts() { return body.parts; }, reveal: options => body.reveal(options), remove: () => body.remove(),
-      update(next) { view = next; body.update(model(next)); } };
+    // Song selection/Close are producer-owned presentation changes. Observe its
+    // public part lifetime; do not replace controls or invent selection actions.
+    const checkPreviewOwner = () => {
+      if (previewPart && !body.parts.includes(previewPart)) { previewPart = null; actions.stopSongPreview?.(); }
+    };
+    if (actions.stopSongPreview) kit.menu.app.on('update', checkPreviewOwner);
+    return { get parts() { return body.parts; }, reveal: options => body.reveal(options),
+      remove() { kit.menu.app.off('update', checkPreviewOwner); previewPart = null; actions.stopSongPreview?.(); body.remove(); },
+      update(next) { view = next; body.update(model(next)); checkPreviewOwner(); } };
   });
 }

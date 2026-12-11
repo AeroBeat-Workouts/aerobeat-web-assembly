@@ -32,6 +32,7 @@
 import { exportConvertedPackages, prepareGeneratedSong } from "@aerobeat/web-content-authoring";
 import { AeroBeatSaverVendorService } from "@aerobeat/web-vendor-beatsaver";
 import { acquireBeatSaverSourceAudio } from "./beatsaver-source-audio.js";
+import { resolveSongAudioPreview } from "./song-audio-preview.js";
 /** @typedef {typeof import('./generated-audio-codecs.js').decode} LegacyDecoder */
 /** @typedef {typeof import('./generated-audio-codecs.js').encodeVorbis} LegacyEncoder */
 import { menuCatalog, resolveCatalogEntry } from "./catalog.js";
@@ -153,6 +154,7 @@ export function toMenuPlaylist(playlist, beatsaverMaps = new Map()) {
     maps.push({
       id: provider === "beatsaver" ? mapId : `${provider}:${mapId}`, name: bs?.name ?? title, songName: bs?.songName ?? title,
       artist: bs?.artist ?? "", mapper: bs?.mapper ?? "", cover: bs?.cover ?? null,
+      ...(bs?.versionHash && bs.previewUrl ? { versionHash: bs.versionHash, previewUrl: bs.previewUrl } : {}),
       provider, mapId, bpm: typeof s.bpm === "number" ? s.bpm : null, seconds: typeof s.seconds === "number" ? s.seconds : null
     });
   }
@@ -617,6 +619,9 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
 
   return {
     get signedIn() { return api.signedIn; },
+    /** Only reads existing preview metadata/media grants. Never submits or prepares a Workout.
+     * @param {object} map @param {boolean} paid @param {AbortSignal} signal */
+    previewAudioSource: (map, paid, signal) => resolveSongAudioPreview(map, { paid, api, signal }),
     reviewId,
     /** @returns {Promise<MenuContent>} */
     async load() {

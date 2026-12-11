@@ -1,6 +1,7 @@
 // @ts-check
 // Root display adapter. The shared presenter receives actual host facts only;
 // it does not resolve charts, capabilities, readiness or account policy.
+import { songAudioPreviewAvailable } from './song-audio-preview.js';
 const finite = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 const copy = value => typeof value === 'string' ? value : '';
 const length = seconds => finite(seconds) ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}` : null;
@@ -30,6 +31,10 @@ export function previewScreenModel(view) {
     skipped: false, overridden: false, playEnabled: !map.removed,
     unavailableReason: map.removed ? 'Removed after a copyright notice' : null,
     artwork: view.imageFor(map.cover),
+    audioPreview: songAudioPreviewAvailable(map, paid) ? {
+      playing: view.songAudioPreview?.songId === (map.id ?? map.mapId ?? map.collectionId) && view.songAudioPreview.playing === true,
+      enabled: !view.loading && view.songAudioPreview?.pending !== true,
+    } : null,
   }));
   const friends = view.progress?.friends;
   const progress = !view.signedIn
