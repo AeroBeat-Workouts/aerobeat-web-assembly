@@ -974,7 +974,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   });
   exitVrTarget.disabled = true;
   function updateExitVr() {
-    const on = Boolean(xr?.active) && screen.id !== "hidden";
+    const on = stockUi && Boolean(xr?.active) && screen.id !== "hidden";
     exitVr.enabled = on;
     exitVrTarget.disabled = !on;
     if (on) { const k = 1 + 0.06 * (exitVrState.hover ? 1 : 0) + 0.08 * exitVrState.arm; exitVr.children[0].setLocalScale(k, -k, 1); }   // -y: the shared quad's v runs top-down for canvas art
