@@ -1,6 +1,16 @@
 # Native next-song failure diagnosis
 
-Owner: audio/Root Lead a6f7a0b1, Parent467. Bead aerobeat-web-assembly-h17qu, discovered from0ruxr.5. Scope: Root next preparation/activation and worker/library import only when causally implicated; no app/runtime/hands/C19 edits. Preserve Audio07a8773 and Root6ae4562b. Status: diagnosis in progress; no runtime edits made.
+Owner: audio/Root Lead a6f7a0b1, Parent467. Bead aerobeat-web-assembly-h17qu, discovered from0ruxr.5. Scope: Root next preparation/activation and worker/library import only when causally implicated; no app/runtime/hands/C19 edits. Preserve Audio07a8773 and Root6ae4562b. Status: actual causal boundary established; upstream selected Mixed generation fails HTTP500 before incoming package/native activation. No Root/Audio runtime repair justified.
+
+## Current actual causal finding (supersedes earlier unknowns)
+
+Real diagnostic evidence: .tmp/integration-e2e/public-20261211-173304/workout-entitlements-admin-on-vr-today-2026-12-11.json. The public integration-song-end event proves map63ea completed and next=a83b (lines769–775). Recipe: selected-v1/mixed/lane off/knees false. Parent/QA reports first63ea naturally completed252.373s; old1.3s abort is not this failure. Actual first-load.seekable.webm is299.16s,1280x800, no audio; do not infer audibility from that recording. Run overall54/55 FAIL, not all-four/5E acceptance.
+
+Both actual POST /v1/picks responses for a83b are HTTP500, errorCode internal, failure.phase server, message exactly: "Rulebook Mixed needs 2 eligible real section anchors after knee priority; found 1" (JSON1698–1753). They return no chartKey/packageSha256. These observed QA requests are evidence only; this lane made no POST/pick/job/model requests. Operation.signal.reason (237–241) and sanitized console failure (759–766) match that server message. Root still exposes outgoing Primo source/completed state at245–248; incoming native source did not replace it.
+
+Client/source classification: api-content.js303–312 submits/observes response and rejects non200/non202 immediately using new Error(serviceReason(response)); serviceReason276–279 selects response message/error.message. resolveSelectedSong331–353 cannot proceed to selected final identity/package acquisition until resolveSongJob returns. Therefore the browser stack is CLIENT propagation of an ACTUAL SERVER500, not a client Rulebook planner or Audio decode/descriptor/cache failure. next-song.js110–116 retries a cached ordinary background error once foreground, explaining the two failures across the outgoing natural song without implying two independent Root defects. App1712–1722 preserves the reason and logs it before generic recovery UI.
+
+Owning repair: Backend/Rulebook selected Mixed generation/eligibility after knee priority, requested by Parent viaC4. This boundary does not identify the backend algorithmic fix. Do not forge anchors, weaken knee priority, substitute Flow, skip maps or alter native descriptors. Upstream owner needs exact map/recipe, two500 server responses and error. Verification after owning fix: same selector obtains a real done/final identity, then actual a83b activation and natural fourDaily+5E on new artifact. Parent owns authorization for generation/retry. No further packet-proof expansion or Root binding edits here. HUD96a66c07 is separate and awaits new-build DOM verification.
 
 ## Exact observed failure
 
