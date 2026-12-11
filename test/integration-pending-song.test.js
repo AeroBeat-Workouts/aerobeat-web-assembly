@@ -1,5 +1,5 @@
 // @ts-check
-// Source-only regressions. Synthetic final Ogg is NOT browser/native Play proof.
+// Source-only regressions. Synthetic original Ogg is NOT browser/native Play proof.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import { createNextSongPreparation } from '../src/integration/next-song.js';
 import { createSongPreparation, preparationFailureDetails, SONG_PREPARATION_TIMEOUT_MS } from '../src/integration/song-preparation.js';
 import { createApiClient, prepareApiSong } from '../src/integration/api-content.js';
-import { serverFinalFixture } from './server-final-fixture.js';
+import { sourceAudioFixture, providerZipResponse, sourceDownloadUrl } from './source-audio-fixture.js';
 
 const turn = () => new Promise(resolve => setImmediate(resolve));
 const settle = async () => { for (let i = 0; i < 12; i++) await turn(); };
@@ -15,16 +15,17 @@ const map = Object.freeze({ id: '5E', provider: 'beatsaver', mapId: '5E', versio
 const job = Object.freeze({ location: '/v1/requests/source-only?opaque=retained', provider: 'beatsaver', mapId: '5E', selector: null, state: 'leased', observedAt: 1234 });
 
 async function service() {
-  const { bundle, audio } = await serverFinalFixture();
+  const { bundle, archive } = await sourceAudioFixture('unit-pending-package', '5e');
   const calls = [], imports = [];
   let state = 'queued';
   const api = createApiClient({ signedIn: () => true, getToken: async () => 'unit-token', fetch: async (input, init = {}) => {
     const url = new URL(input), method = init.method ?? 'GET';
     calls.push({ path: url.pathname + url.search, method, headers: new Headers(init.headers), body: init.body ? JSON.parse(init.body) : null });
-    if (url.hostname === 'unit-audio.example') return new Response(audio);
+    const provider = providerZipResponse(input, init, archive);
+    if (provider) return provider;
+    assert.ok(!url.pathname.endsWith('/audio'), 'BeatSaver pending resume must never request an API audio proxy');
     if (url.pathname === '/v1/picks') return Response.json({ state, jobId: 'source-only' }, { status: 202, headers: { location: job.location } });
     if (url.pathname === '/v1/requests/source-only') return Response.json(state === 'done' ? { state, chartKey: 'actual-final-key', packageSha256: 'actual-final-sha' } : { state, message: state === 'failed' ? 'producer failed' : undefined });
-    if (url.pathname.endsWith('/audio')) return state === 'done' ? Response.json({ url: 'https://unit-audio.example/final.ogg?signature=unit' }) : Response.json({}, { status: 404 });
     if (url.pathname.endsWith('/package')) return state === 'done' ? Response.json(bundle) : Response.json({}, { status: 404 });
     assert.fail(`unexpected request ${url.pathname}`);
   } });
@@ -36,7 +37,7 @@ async function service() {
   return { api, prepare, calls, imports, setState: value => { state = value; } };
 }
 
-test('real 120s deadline detaches a known cold job; cancel/re-entry GETs exact Location without another POST, then imports only final audio/package', async t => {
+test('real 120s deadline detaches a known cold job; cancel/re-entry GETs exact Location without another POST, then imports only verified original audio/package', async t => {
   const s = await service();
   // Disable the historical signed-in callback ONLY for the first source-only cold request.
   const prepare = (source, via, options) => prepareApiSong(s.api, source, { ...options, importPackages: null,
@@ -72,8 +73,11 @@ test('real 120s deadline detaches a known cold job; cancel/re-entry GETs exact L
   assert.equal(s.imports.length, 1);
   assert.equal(s.calls.filter(c => c.method === 'POST').length, 1, 'eventual DONE resumes known job, never requeues');
   assert.ok(s.calls.some(c => c.path === '/v1/maps/beatsaver/5E/package'));
-  assert.ok(s.calls.some(c => c.path === '/v1/maps/beatsaver/5E/audio?as=url'));
-  assert.equal(s.calls.find(c => c.path.startsWith('/final.ogg')).headers.has('authorization'), false);
+  assert.ok(!s.calls.some(c => c.path.includes('/audio')), 'no server audio proxy after DONE');
+  const source = new URL(sourceDownloadUrl);
+  const sourceCall = s.calls.find(c => c.path === source.pathname + source.search);
+  assert.ok(sourceCall, 'DONE acquires the exact provider ZIP through normal source validation');
+  assert.equal(sourceCall.headers.has('authorization'), false);
   const beforeNativeRetry = s.calls.length;
   await owner.take({ ...run }, { ...map }, 'playlist');
   assert.equal(s.calls[beforeNativeRetry].path, job.location, 'a Retry after final family preparation/native failure still observes its known DONE job first');
