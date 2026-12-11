@@ -17,7 +17,8 @@ function fixture(t,{busy=false,paid=true,xr=false,actions:patch={}}={}){
     modes:[{id:'flow',label:'Flow',selected:true,locked:false,disabled:false},{id:'boxing',label:'Boxing',selected:false,locked:!paid,disabled:false}],mode:'flow',
     modifiers:[{id:'oneHanded',kind:'one-handed',label:'One-handed',hand:'off',selected:false,locked:false,disabled:false},
       {id:'lane',kind:'lane-changes',label:'Lane Changes',lane:'off',selected:false,locked:!paid,disabled:false,options:[{value:'off',disabled:false},{value:'90',disabled:!xr||!paid},{value:'360',disabled:!xr||!paid}]},
-      {id:'knees',kind:'knee-strikes',label:'Knees',selected:false,locked:!paid,disabled:false}],
+      {id:'knees',kind:'knee-strikes',label:'Knees',selected:false,locked:!paid,disabled:false},
+      {id:'noObstacles',kind:'obstacles',label:'No obstacles',selected:false,locked:!paid,disabled:false}],
     settings:{difficulty:'auto',charts:'aerobeat',chartsLocked:true},theme:{enabled:true,locked:!paid,name:'Actual theme',artwork:null,disabled:false},
     progress:{kind:'scores',last:null,best:null},start:{label:'Workout',enabled:true,reason:null},busy,message:null};
   const view={signedIn:paid,paid,model};
@@ -27,7 +28,7 @@ function fixture(t,{busy=false,paid=true,xr=false,actions:patch={}}={}){
   return{kit,screen,view,calls,find,press(name){const p=find(name);assert.ok(p,name);p.onSelect(p,{source:'native'});return p;}};
 }
 test('public Preview receives authoritative facts; no guessed fallback model',()=>{
-  assert.throws(()=>renderPreviewV2({menu:{xr:{active:false}},add(){},remove(){}},{},{}));
+  assert.throws(()=>renderPreviewV2({menu:{xr:{active:false}},add(){},remove(){}},{},{}), /authoritative public PreviewModel from Root/);
 });
 test('public mode/difficulty/theme/Workout forward exact Root intents and native arguments',t=>{
   const f=fixture(t),part=f.press('preview-mode-boxing');
@@ -39,6 +40,11 @@ test('public mode/difficulty/theme/Workout forward exact Root intents and native
 test('public hand and lane semantics keep exact typed values and authoritative native guards',t=>{
   const f=fixture(t,{xr:true});f.press('preview-mod-oneHanded');assert.deepEqual(f.calls.at(-1).slice(0,3),['setModifier','oneHanded','left']);
   f.press('preview-mod-lane');assert.deepEqual(f.calls.at(-1).slice(0,2),['setLane','90']);
+});
+test('noObstacles exact Root flag toggles from the supplied model, not display copy',t=>{
+  const f=fixture(t);f.press('preview-mod-noObstacles');assert.deepEqual(f.calls.at(-1).slice(0,3),['setModifier','noObstacles',true]);
+  f.screen.update({...f.view,model:{...f.view.model,modifiers:f.view.model.modifiers.map(c=>c.id==='noObstacles'?{...c,selected:true}:c)}});
+  f.press('preview-mod-noObstacles');assert.deepEqual(f.calls.at(-1).slice(0,3),['setModifier','noObstacles',false]);
 });
 test('webcam lanes and paid locks cannot call Root through public target',t=>{
   const f=fixture(t,{paid:false});f.press('preview-mod-lane');f.press('preview-mod-knees');assert.deepEqual(f.calls,[]);

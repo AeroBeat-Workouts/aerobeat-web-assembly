@@ -9,8 +9,9 @@ export function renderPreviewV2(kit, initial, actions) {
     if (!snapshot.model) throw new Error('Preview requires the authoritative public PreviewModel from Root.');
     return snapshot.model;
   };
+  const initialModel = model(initial);
   return withPrimaryChrome(kit, initial, actions, 'home', () => {
-    const body = createPreviewScreen({ kit }, { model: model(view), actions: {
+    const body = createPreviewScreen({ kit }, { model: initialModel, actions: {
       ...(actions.selectMode && { selectMode: (id, part, input) => actions.selectMode(id, part, input) }),
       ...(actions.setModifier && {
         setOneHanded: (_id, value, part, input) => actions.setModifier('oneHanded', value === 'off' ? null : value, part, input),
@@ -21,8 +22,7 @@ export function renderPreviewV2(kit, initial, actions) {
         const choice = model(view).modifiers.find(c => c.id === id);
         if (!choice) return;
         if (id === 'knees') actions.setKnees?.(!choice.selected, part, input);
-        else if (['seated', 'noBombs', 'mirror'].includes(id)) actions.setModifier?.(id, !choice.selected, part, input);
-        else if (id === 'noObstacles') actions.setModifier?.(id, choice.selected, part, input);
+        else if (['seated', 'noBombs', 'mirror', 'noObstacles'].includes(id)) actions.setModifier?.(id, !choice.selected, part, input);
       } }),
       ...(actions.setDifficulty && { setDifficulty: (value, part, input) => actions.setDifficulty(value, part, input) }),
       ...(actions.setUseTheme && { setUseTheme: (value, part, input) => actions.setUseTheme(value, part, input) }),

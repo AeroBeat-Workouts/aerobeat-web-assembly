@@ -13,6 +13,7 @@ import { Vec3 } from 'playcanvas';
 import { createKit, bindMenuTheme } from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import { renderPreviewV2 as currentPreview } from '../src/integration/preview-v2.js';
+import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 import { createHands, HOLD_MS } from '../src/menu/hands.js';
 import { defaultWorkoutModifiers } from '../src/workout-modifiers.js';
 import { captureXrBodyMetrics, isXrBodyMetrics, restoreXrBodyMetrics } from '../src/xr-body-metrics.js';
@@ -161,16 +162,17 @@ function fixture(t, { loading = false, tier = 'admin', guest = false, mode = 'bo
     auth: { athlete: guest ? null : { id: 'returning-athlete', tier, friends: { handle: 'returning_admin#1234' } } },
     pickerStorage: () => storage, readPlaylistThemeToggle, isThemePickerTier, tierLabel: value => value,
     themeCatalog: { themes: [] }, registry: { current: () => ({ id: 'frutiger-aqua' }) }, round5ThemePreviews: {}, imageFor: () => null,
-    previewChoices: () => choices, game,
+    previewChoices: () => choices, previewScreenModel, game,
     getGameSetupSnapshot: () => ({ obstaclesEnabled: true }), say: value => notes.push(value),
     refreshRound5() {}, message: String,
     startRun: (...args) => { starts.push(args); return Promise.resolve(); } });
   const paidStart = appSource.indexOf('function paidWorkoutAccess()');
   const paidEnd = appSource.indexOf('async function selectMode(', paidStart);
   vm.runInContext(appSource.slice(paidStart, paidEnd), host);
+  vm.runInContext(appSource.slice(paidEnd, appSource.indexOf('/** Preview owns only', paidEnd)), host);
   const playStart = appSource.indexOf('play: () => { const p = vertical.playlist');
   const playEnd = appSource.indexOf(',\n        options:', playStart);
-  const actions = vm.runInContext(`({${appSource.slice(playStart, playEnd)}})`, host);
+  const actions = vm.runInContext(`({${appSource.slice(playStart, playEnd)}, selectMode})`, host);
   vm.runInContext(appSource.slice(appSource.indexOf('function playlistView(p)'), appSource.indexOf('function gameplayMode()')) + '\n' +
     appSource.slice(appSource.indexOf('function primaryView()'), appSource.indexOf('function getSearchController()')), host);
   let view = host.primaryView();
@@ -239,7 +241,7 @@ test('loading suppresses physical click and hold callbacks', t => {
 
 test('unrelated refresh preserves native modal muting when logical disabled is unchanged', t => {
   const f = fixture(t, { tier: 'free', mode: 'flow' }); const cta = f.find('preview-workout-cta');
-  f.click(f.find('preview-difficulty')); f.frame();
+  f.click(f.find('preview-mode-boxing')); f.frame();
   assert.ok(f.find('premium-tip'), 'real locked control opened actual pinned-kit modal');
   assert.equal(cta.disabled, false); assert.equal(f.registration(cta).disabled, true);
   f.updateView({ progress: { last: { score: 5678 } } });
