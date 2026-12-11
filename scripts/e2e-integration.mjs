@@ -3169,6 +3169,8 @@ async function round5FirstVertical(J) {
           recipe: r?.recipe, difficulty: g.athleteDifficulty, requestedDifficulty: r?.settings?.difficulty,
           packageId: g.graph.content.getSnapshot().packageId, sourceId: g.activeMemorySongFamily?.source?.sourceId,
           audioSource: g.graph.audio.getSource()?.id, seconds: g.graph.audio.getClockSnapshot().positionSeconds,
+          nativeAudio: { expectedHash: g.graph.audio.getSource()?.expectedHash, playbackTransform: g.graph.audio.getSource()?.playbackTransform,
+            nativeDecodedFacts: g.graph.audio.getSource()?.decodedFacts },
           preparation: r?.preparation ? { status: r.preparation.status, phase: r.preparation.phase } : null };
       });
       const played = evidence.playing;
@@ -3409,8 +3411,22 @@ async function round5FirstVertical(J) {
       // No endWorkout, Pause/Next, seek, clock acceleration or synthetic completion.
       // Polling only observes actual natural completion across the entire daily queue.
       if (dailyVideo && !dailyFullVideo) { await sleep(20000); await stopVideo(); } // Short mode only; full mode records the unchanged natural wait.
-      const settled = await page.waitForFunction(() => {
+      const settled = await page.waitForFunction(async () => {
         const x = window.__integration, r = x.state.run, g = x.game;
+        const source = g.graph.audio.getSource(), packageId = g.graph.content.getSnapshot().packageId;
+        const facts = window.__todayNativeAudioFacts ??= [];
+        if (source && packageId && g.graph.gameplay.getSnapshot().session?.state === 'playing' && !facts.some(f => f.packageId === packageId)) {
+          const fact = { packageId, map: r?.map.id, source: source.id, expectedHash: source.expectedHash,
+            playbackTransform: source.playbackTransform, nativeDecodedFacts: source.decodedFacts };
+          try {
+            const entry = g.activeMemorySongFamily?.entries.find(e => e.wrapper.package.packageId === packageId);
+            const path = entry?.wrapper.package.song.audio.filePath;
+            const bytes = g.graph.content.readAsset(path);
+            fact.originalBytes = bytes.byteLength;
+            fact.originalSha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))).map(b => b.toString(16).padStart(2, '0')).join('');
+          } catch (error) { fact.observationError = String(error); }
+          facts.push(fact);
+        }
         const row = { position: r?.position ?? null, map: r?.map.id ?? null, packageId: g.graph.content.getSnapshot().packageId ?? null,
           state: g.graph.gameplay.getSnapshot().session?.state, route: x.round5.route,
           source: g.graph.audio.getSource()?.id ?? null,
@@ -3489,6 +3505,7 @@ async function round5FirstVertical(J) {
       await stopVideo().catch(error => { evidence.mediaError = String(error); });
       evidence.lastState = await readRun().catch(() => null);
       evidence.loadingStates = await ev(() => window.__todayDailyLoadingStates ?? []).catch(() => []);
+      evidence.nativeAudioFacts = await ev(() => window.__todayNativeAudioFacts ?? []).catch(() => []);
       await Promise.allSettled([...J.dailyPending]);
       evidence.network = J.dailyNetwork;
       evidence.authoringWorkerCount = J.authoringWorkers.length;
