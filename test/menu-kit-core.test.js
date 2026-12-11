@@ -113,6 +113,39 @@ function nativeSetup(t) {
     return { ms: now, arming: state?.arming?.startedAt ?? null, consumed: state?.consumed?.name ?? null };
   } };
 }
+test('Root returned disabled handle bridges the separate native target and ray picking', (t) => {
+  const s = nativeSetup(t), selected = [];
+  const entity = z => ({ enabled: true, findComponents: () => [{ enabled: true, entity: { enabled: true },
+    meshInstances: [{ aabb: { min: new Vec3(30, 60, z), max: new Vec3(170, 140, z + 0.1) } }] }] });
+  const front = s.menu.addTarget('disabled-front', entity(0.8), { onSelect: () => selected.push('front') });
+  const behind = s.menu.addTarget('enabled-behind', entity(1.0), { onSelect: () => selected.push('behind') });
+  const native = s.menu.hands.targets.find(target => target.name === 'disabled-front');
+  assert.notEqual(front, native, 'runtime drawing handle is not the actual native registration');
+  assert.equal(front.disabled, false);
+  s.frame(3000); // Settle before fresh entry; preserve the existing resting-wrist guard.
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: true }); s.frame(1); s.frame(100);
+  assert.equal(front.hover, true); assert.ok(front.arm > 0);
+  front.disabled = true;
+  assert.equal(native.disabled, true); assert.equal(native.hovered, false);
+  assert.equal(front.hover, false); assert.equal(front.arm, 0);
+  s.frame(1);
+  assert.equal(behind.hover, true, 'real picker ignores the disabled nearer plane');
+  assert.equal(s.menu.hands.targetsOnScreen()['disabled-front'], undefined);
+  s.frame(HOLD_MS);
+  assert.deepEqual(selected, ['behind']);
+  front.disabled = false;
+  assert.equal(native.disabled, false); assert.equal(front.disabled, false);
+  s.frame(1); s.frame(HOLD_MS);
+  assert.deepEqual(selected, ['behind', 'front'], 're-enabled nearer plane accepts a fresh native hold');
+  for (const value of [1, 0, 'false', '', null, {}]) {
+    front.disabled = value;
+    assert.equal(native.disabled, Boolean(value), 'setter coerces rather than copying arbitrary values');
+    assert.equal(front.disabled, Boolean(value));
+  }
+  native.disabled = true;
+  assert.equal(front.disabled, true, 'getter reads actual native state, not a detached wrapper flag');
+});
+
 for (const cadence of [16, 1000]) {
   for (const resting of [true, false]) {
     test(`native initial reveal at ${cadence}ms: ${resting ? 'already-positioned wrists wait for leave/reenter' : 'fresh settled entry selects after 520ms'}`, (t) => {

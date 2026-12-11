@@ -491,7 +491,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   const calls = [];
   /**
    * Extra targets added by the host (for example a theme picker); see addTarget.
-   * @typedef {{name: string, hover: boolean, arm: number, live: boolean, blocked: boolean}} ExtraTarget
+   * @typedef {{name: string, hover: boolean, arm: number, live: boolean, blocked: boolean, disabled: boolean}} ExtraTarget
    */
   /** @type {ExtraTarget[]} */
   const extras = [];
@@ -1307,13 +1307,19 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
      * @param {string} name Stable target name (must not clash with menu target names).
      * @param {import("playcanvas").Entity} entity Root entity of the visual.
      * @param {{onSelect?: (input: 'dwell' | 'ray' | 'click') => void}} [options]
-     * @returns {Readonly<ExtraTarget>} Live state (hover, arm 0..1, live, blocked) for drawing.
+     * @returns {Readonly<Omit<ExtraTarget, "disabled">> & {disabled: boolean}} Live drawing state; disabled controls the actual native hit target.
      */
     addTarget(name, entity, { onSelect } = {}) {
       if (objs.some((o) => o.name === name) || extras.some((x) => x.name === name)) throw new TypeError(`menu target ${name} already exists`);
       /** @type {ExtraTarget} */
-      const x = { name, hover: false, arm: 0, live: false, blocked: false };
-      hands.register(name, entity, {
+      const x = { name, hover: false, arm: 0, live: false, blocked: false,
+        get disabled() { return Boolean(native.disabled); },
+        set disabled(value) {
+          native.disabled = Boolean(value);
+          if (native.disabled) { native.hovered = false; x.hover = false; x.arm = 0; }
+        }
+      };
+      const native = hands.register(name, entity, {
         onHover: (/** @type {boolean} */ on) => { x.hover = on; if (!on) x.blocked = false; },
         onArm: (/** @type {number} */ p) => { x.arm = x.live && !x.blocked ? p : 0; },
         onSelect: (input) => {
