@@ -167,16 +167,22 @@ test('actual runtime wrist rendering keeps flat and XR cursors in final UI above
     renders.push(render);
     return { rim: 1, entity: { enabled: false, findComponents: () => [render], setPosition() {}, setRotation() {}, setLocalScale() {} } };
   });
+  // Actual RC2 shape: the SDK owns a custom panel layer after standard UI.
+  const nativeUi = { id: 14 }, worldLayer = { id: pc.LAYERID_WORLD };
+  const panel = { layers: [nativeUi.id], meshInstances: [{ drawOrder: 9 }, { drawOrder: 8 }] };
+  const layerList = [12, 0, 1, 2, 4, 3].map(id => id === worldLayer.id ? worldLayer : { id }); layerList.push(nativeUi);
   const context = vm.createContext({ pc, marks, renders, selectorsVisible: true, screen: { id: 'home' }, xr: { active: false },
+    app: { scene: { layers: { layerList } } }, worldLayer,
+    hands: { targets: [{ entity: { findComponents: () => [panel] } }] },
     wristLayers: new WeakMap(), device: { clientRect: { height: 1000 } }, DH: 1000, DEG: Math.PI / 180,
     cam: { getWorldTransform: () => new pc.Mat4() }, fwd: new pc.Vec3(),
-    camera: { fov: 60, screenToWorld: (_x, _y, _d, out) => out.set(0, 0, -1) },
+    camera: { layers: layerList.map(layer => layer.id), fov: 60, screenToWorld: (_x, _y, _d, out) => out.set(0, 0, -1) },
     wrists: [{ x: 800, y: 500 }, { x: 810, y: 500 }], rayTmp: new pc.Vec3(), CAM_POS: new pc.Vec3(), CAM_ROT: new pc.Quat(),
     WRIST_DEPTH: .6, WRIST_DIAMETER: 56, armingName: null, world: { context: {} }, theme: { wrist: { update() {} } },
     placeRayCursor() { context.rayPlaced = true; } });
   vm.runInContext(`${runtime.slice(start, end)}\nplaceWrists(.016);`, context);
   for (const render of renders) {
-    assert.equal(render.layers[0], pc.LAYERID_UI); assert.equal(render.meshInstances[0].drawOrder, 1000);
+    assert.equal(render.layers[0], nativeUi.id); assert.equal(render.meshInstances[0].drawOrder, 1000);
     assert.equal(render.meshInstances[0].material.depthTest, false);
   }
   assert.ok(marks.every(m => m.entity.enabled));
@@ -184,12 +190,22 @@ test('actual runtime wrist rendering keeps flat and XR cursors in final UI above
   assert.ok(marks.every(m => !m.entity.enabled), 'simulated mouse wrists are hidden too');
   vm.runInContext('selectorsVisible=true; placeWrists(.016);', context); assert.ok(marks.every(m => m.entity.enabled));
   vm.runInContext('xr.active=true; placeWrists(.016);', context); assert.equal(context.rayPlaced, true);
-  for (const render of renders) { assert.equal(render.layers[0], pc.LAYERID_UI); assert.equal(render.meshInstances[0].drawOrder, 1000); assert.equal(render.meshInstances[0].material.depthTest, false); }
+  for (const render of renders) { assert.equal(render.layers[0], nativeUi.id); assert.equal(render.meshInstances[0].drawOrder, 1000); assert.equal(render.meshInstances[0].material.depthTest, false); }
   // XR-first entry must not rely on a previous desktop frame to configure layers.
   context.wristLayers = new WeakMap(); context.rayPlaced = false;
   for (const render of renders) { render.layers = [pc.LAYERID_WORLD]; render.meshInstances[0].drawOrder = 200; render.meshInstances[0].material.depthTest = true; }
   vm.runInContext('placeWrists(.016);', context); assert.equal(context.rayPlaced, true);
-  for (const render of renders) { assert.equal(render.layers[0], pc.LAYERID_UI); assert.equal(render.meshInstances[0].drawOrder, 1000); assert.equal(render.meshInstances[0].material.depthTest, false); }
+  for (const render of renders) { assert.equal(render.layers[0], nativeUi.id); assert.equal(render.meshInstances[0].drawOrder, 1000); assert.equal(render.meshInstances[0].material.depthTest, false); }
+  // A recreated public kit gets a different native layer and may use higher orders.
+  context.camera.layers = context.camera.layers.filter(id => id !== nativeUi.id);
+  nativeUi.id = 47; panel.layers = [nativeUi.id]; panel.meshInstances[0].drawOrder = 1900;
+  context.camera.layers.push(nativeUi.id);
+  // The invisible hit layer is not a painter domain even if it follows all UI.
+  layerList.push({ id: 99 });
+  context.hands.targets.push({ entity: { findComponents: () => [{ layers: [99], meshInstances: [{ drawOrder: 9000 }] }] } });
+  vm.runInContext('placeWrists(.016);', context);
+  for (const render of renders) { assert.equal(render.layers[0], nativeUi.id); assert.equal(render.meshInstances[0].drawOrder, 1901); assert.equal(render.meshInstances[0].material.depthTest, false); }
+  assert.equal(panel.meshInstances[0].drawOrder, 1900, 'borrowed panel rendering is unchanged');
 });
 
 const vec = (x = 0, y = 0, z = 0) => ({ x, y, z, clone() { return vec(this.x, this.y, this.z); }, set(x, y, z) { Object.assign(this, { x, y, z }); } });

@@ -763,15 +763,22 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
    */
   function placeWrists(dt) {
     if (!selectorsVisible || screen.id === "hidden") { for (const mk of marks) mk.entity.enabled = false; return; }
-    // Shared menu plates render after World in both flat and XR. Keep the
-    // genuine ray-hit cursor in the existing final UI layer too; World drawOrder
-    // cannot put it above a later panel layer. Its hit point/scale stay native.
-    for (const mk of marks) if (!wristLayers.has(mk)) {
+    // Public kits own dynamic panel layers, which may follow standard UI.
+    // Reuse the actual camera-visible target painter domain, including after a
+    // kit replacement. Layer IDs and target draw orders are not fixed constants.
+    const targetRenders = hands.targets.flatMap(target => target.entity.findComponents("render"));
+    const targetLayers = new Set(targetRenders.flatMap(render => render.layers));
+    const panelLayer = app.scene.layers.layerList.filter(layer => camera.layers.includes(layer.id) && targetLayers.has(layer.id)).at(-1);
+    const cursorLayer = panelLayer?.id ?? worldLayer.id;
+    const cursorOrder = Math.max(1000, ...targetRenders.filter(render => render.layers.includes(cursorLayer))
+      .flatMap(render => render.meshInstances.map(mi => mi.drawOrder + 1)));
+    const painter = `${cursorLayer}:${cursorOrder}`;
+    for (const mk of marks) if (wristLayers.get(mk) !== painter) {
       for (const render of mk.entity.findComponents("render")) {
-        render.layers = [pc.LAYERID_UI];
-        for (const mi of render.meshInstances) { mi.material.depthTest = false; mi.material.depthWrite = false; mi.drawOrder = 1000; }
+        render.layers = [cursorLayer];
+        for (const mi of render.meshInstances) { mi.material.depthTest = false; mi.material.depthWrite = false; mi.drawOrder = cursorOrder; }
       }
-      wristLayers.set(mk, true);
+      wristLayers.set(mk, painter);
     }
     if (xr?.active) { placeRayCursor(dt); return; }
     const ch = device.clientRect.height || DH;
