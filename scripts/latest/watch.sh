@@ -1,0 +1,240 @@
+#!/usr/bin/env bash
+# AeroBeat "latest" pipeline (Bead aerobeat-web-assembly-xkerj, plan .plans/2026-12-11-latest-pipeline.md).
+#
+# Runs on pico (the only host with the `aerobeat` AWS profile). Builds and browsers run on Spark-D
+# through scripts/latest/spark/latest-worker.sh.
+#
+#   watch.sh deploy-loop      every 60 s: new push on web-ui main / menu-integration / menu-layouts ->
+#                             build on Spark -> publish /review/latest-game/ and/or /review/latest-ui/
+#   watch.sh test-loop        whenever a deployed build (or a release candidate) has not been tested yet:
+#                             run the e2e set on Spark against the public URL, notify Leads on state change
+#   watch.sh deploy-once [game|mock]   one forced cycle (manual use)
+#   watch.sh test-once  game|mock|rc   one forced test of the current deploy (manual use)
+#
+# Publishes ONLY s3://…/review/latest-game/ and s3://…/review/latest-ui/ (agreed with publisher 6364 and C4,
+# 2026-12-11 12:10). Never deletes: hashed assets of older builds stay so open tabs keep working.
+set -euo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+STATE=${LATEST_STATE:-$HOME/.cache/aerobeat-latest}
+MIRRORS=$STATE/mirrors RUNS=$STATE/runs
+mkdir -p "$STATE" "$RUNS"
+AWS=${AWS:-$HOME/.local/bin/aws}; P=(--profile aerobeat)
+BUCKET=s3://aerobeat-site-843645575621; DIST=E3OZ36G08CUEF8
+SITE=https://www.aerobeat-workouts.com
+SPARK=dgx-spark-d; SSH=(ssh -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=30)
+ME=session-872cbe6e-160d-4704-b373-5e13d75b477b
+C4=session-43415b9f-d800-4133-977e-393b093a76a8
+LEAD_UI=session-92c70166-d9d1-4bfd-bc39-71e66ccde096    # aerobeat-web-ui (theme kit Lead)
+LEAD_GAME=session-4672642e-3b18-4eaa-b364-1df9269fb221  # menu-integration
+LEAD_MOCK=session-81394790-6fbe-47f5-96ee-ccb07274e792  # menu-layouts
+LEAD_GAMEPLAY=session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc  # VR gameplay (C19)
+GAME_URL=$SITE/review/latest-game/integration.html
+MOCK_URL=$SITE/review/latest-ui/
+NOTIFY=${LATEST_NOTIFY:-1}   # 0 = log messages instead of sending (dry runs)
+
+log() { printf '%s %s\n' "$(date '+%F %T')" "$*"; }
+gh_head() { git ls-remote "git@github.com:AeroBeat-Workouts/$1.git" "refs/heads/$2" | cut -f1; }
+short() { printf '%s' "${1:0:8}"; }
+
+send() { # <session> <text>
+  if [ "$NOTIFY" != 1 ]; then log "WOULD SEND $1: $2"; return; fi
+  jq -nc --arg me "$ME" --arg sid "$1" --arg msg "$2" \
+    '{host:"pico", sender:{host:"pico", session_id:$me}, action:"send", args:{session_id:$sid, message:$msg, mode:"steer"}}' |
+    timeout 60 node "$HOME/.dsh/plugins/dsh-peer-sessions/fleet-client.mjs" | jq -r '"send \(.ok) \(.result.message_id // .error)"' || log "send to $1 failed"
+}
+
+sync_mirrors() { # pull GitHub into pico mirrors, then copy deltas to Spark (Spark has no GitHub key for private themes)
+  local m; for m in "$MIRRORS"/*.git; do git -C "$m" fetch -q --prune origin || log "fetch failed: $m"; done
+  rsync -a --delete "$MIRRORS/" "$SPARK:aerobeat-latest/mirrors/"
+  rsync -a "$HERE/spark/latest-worker.sh" "$SPARK:aerobeat-latest/bin/latest-worker.sh"
+}
+
+banner() { # <file> <text>: small fixed label, no pointer events (CSP allows inline style)
+  local html="<div id=\"aerobeat-latest-banner\" style=\"position:fixed;left:8px;bottom:8px;z-index:2147483647;pointer-events:none;padding:4px 10px;border-radius:10px;background:rgba(11,53,80,.82);color:#fff;font:600 12px/1.3 system-ui,sans-serif;max-width:60vw\">$2</div>"
+  python3 - "$1" "$html" <<'EOF'
+import sys; p, h = sys.argv[1], sys.argv[2]; s = open(p, encoding='utf-8').read()
+i = s.rfind('</body>'); s = s[:i] + h + '\n' + s[i:] if i >= 0 else s + h
+open(p, 'w', encoding='utf-8').write(s)
+EOF
+}
+
+publish() { # <local dir> <prefix e.g. review/latest-game> <entry html>
+  local dir=$1 dest="$BUCKET/$2" entry=$3 t
+  # Typed groups first (S3 guesses these wrong), then everything else, entry HTML last. No --delete.
+  for t in wasm:application/wasm task:application/octet-stream glb:model/gltf-binary woff2:font/woff2 otf:font/otf ttf:font/ttf \
+           js:text/javascript mjs:text/javascript json:application/json svg:image/svg+xml css:text/css; do
+    "$AWS" "${P[@]}" s3 sync "$dir" "$dest" --exclude '*' --include "*.${t%%:*}" --content-type "${t#*:}" --cache-control no-cache --only-show-errors
+  done
+  "$AWS" "${P[@]}" s3 sync "$dir" "$dest" --exclude '*.wasm' --exclude '*.task' --exclude '*.glb' --exclude '*.woff2' --exclude '*.otf' \
+    --exclude '*.ttf' --exclude '*.js' --exclude '*.mjs' --exclude '*.json' --exclude '*.svg' --exclude '*.css' --exclude '*.html' \
+    --cache-control no-cache --only-show-errors
+  "$AWS" "${P[@]}" s3 sync "$dir" "$dest" --exclude '*' --include '*.html' --exclude "$entry" --content-type 'text/html; charset=utf-8' --cache-control no-cache --only-show-errors
+  "$AWS" "${P[@]}" s3 cp "$dir/$entry" "$dest/$entry" --content-type 'text/html; charset=utf-8' --cache-control no-cache --only-show-errors
+  "$AWS" "${P[@]}" cloudfront create-invalidation --distribution-id "$DIST" --paths "/$2/*" --query Invalidation.Id --output text
+}
+
+deploy() { # game|mock
+  local kind=$1 ui game mock key prev out entry prefix label
+  ui=$(gh_head aerobeat-web-ui main)
+  if [ "$kind" = game ]; then
+    game=$(gh_head aerobeat-web-assembly menu-integration); key="$game $ui"; entry=integration.html; prefix=review/latest-game
+    label="latest, untested — game $(short "$game") · UI $(short "$ui") · built $(date '+%b %-d %H:%M ET')"
+  else
+    mock=$(gh_head aerobeat-web-assembly menu-layouts); key="$mock $ui"; entry=index.html; prefix=review/latest-ui
+    label="latest, untested — mock $(short "$mock") · UI $(short "$ui") · built $(date '+%b %-d %H:%M ET')"
+  fi
+  [ -n "${ui}" ] && [ -n "${key%% *}" ] || { log "$kind: could not read heads"; return 1; }
+  prev=$(cat "$STATE/$kind.deployed" 2>/dev/null || true)
+  [ "${FORCE:-0}" = 1 ] || [ "$key" != "$prev" ] || return 0
+  log "$kind: deploying $key (was ${prev:-none})"
+  sync_mirrors
+  out=$STATE/out-$kind; rm -rf "$out"
+  if ! "${SSH[@]}" "$SPARK" "bash aerobeat-latest/bin/latest-worker.sh build-$kind $key" > "$STATE/$kind.build.log" 2>&1; then
+    log "$kind: BUILD FAILED $key"; tail -5 "$STATE/$kind.build.log"
+    build_failed "$kind" "$key"; return 1
+  fi
+  rsync -a "$SPARK:aerobeat-latest/out/$kind/" "$out/"
+  # 2D emulated VR: ?vr=emulate loads IWER + DevUI (mouse-drag look, emulated controllers) before the app.
+  [ -f "$HERE/xr-emulator/dist/xr-emulator.js" ] || (cd "$HERE/xr-emulator" && npm ci -s --no-audit --no-fund && npm run -s build)
+  cp "$HERE/xr-emulator/dist/xr-emulator.js" "$HERE/xr-emulator/loader.js" "$out/"
+  python3 - "$out/$entry" <<'PY'
+import sys; p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+i = s.find('<head>') + len('<head>'); s = s[:i] + '\n<script src="./loader.js"></script>' + s[i:]
+open(p, 'w', encoding='utf-8').write(s)
+PY
+  local toggle="<a href=\"?vr=emulate\" style=\"pointer-events:auto;color:#FFD978;margin-left:8px\">2D VR emulator</a>"
+  banner "$out/$entry" "$label $toggle"
+  printf '{"kind":"%s","source":"%s","ui":"%s","builtAt":"%s"}\n' "$kind" "${key%% *}" "$ui" "$(date -u +%FT%TZ)" > "$out/latest.json"
+  publish "$out" "$prefix" "$entry"
+  # Wait for the edge to serve the new entry (no-cache + invalidation; usually < 60 s).
+  local want got i; want=$(sha256sum "$out/$entry" | cut -c1-64)
+  for i in $(seq 1 40); do got=$(curl -fsS "$SITE/$prefix/$entry?v=$RANDOM" | sha256sum | cut -c1-64) || true; [ "$got" = "$want" ] && break; sleep 15; done
+  [ "$got" = "$want" ] || log "$kind: edge still not serving new entry after 10 min"
+  echo "$key" > "$STATE/$kind.deployed"
+  rm -f "$STATE/$kind.buildfail"
+  log "$kind: published $SITE/$prefix/$entry (sha256 $want)"
+}
+
+build_failed() { # notify once per key that the build itself broke
+  local kind=$1 key=$2 owner
+  [ "$(cat "$STATE/$kind.buildfail" 2>/dev/null)" = "$key" ] && return 0
+  echo "$key" > "$STATE/$kind.buildfail"
+  local logf="$RUNS/build-$kind-$(date +%Y%m%d-%H%M%S).log"; cp "$STATE/$kind.build.log" "$logf"
+  if [ "$kind" = game ]; then owner=$LEAD_GAME; else owner=$LEAD_MOCK; fi
+  send "$owner" "[latest] $kind BUILD FAILED for ${key/ / + UI } — /review/latest-$( [ "$kind" = game ] && echo game || echo ui )/ still shows the previous build. Log: $logf (tail: $(tail -2 "$logf" | tr '\n' ' ' | cut -c1-300))"
+  send "$LEAD_UI" "[latest] FYI $kind build failed at UI $(short "${key##* }"); log $logf"
+  send "$C4" "[latest] $kind build failed (${key}); owner notified."
+}
+
+# ---------------------------------------------------------------- tests + notifications
+
+results_game() { # <run dir> -> lines "suite<TAB>test<TAB>pass|fail" from metrics.json, plus missing-run errors
+  local d=$1 j
+  for j in vr flat webcam; do
+    if [ -f "$d/game-$j/metrics.json" ]; then
+      jq -r --arg j "$j" '.steps[] | [$j, (.name|gsub("\t";" ")), (if .pass then "pass" else "fail" end)] | @tsv' "$d/game-$j/metrics.json"
+      jq -r --arg j "$j" 'if (.pageErrors|length)>0 then [$j,"page errors","fail"] else [$j,"page errors","pass"] end | @tsv' "$d/game-$j/metrics.json"
+    else
+      printf '%s\trunner completed\tfail\n' "$j"
+    fi
+  done
+}
+results_mock() {
+  local d=$1 f m
+  for f in "$d"/mock-*.log; do
+    m=$(basename "$f" .log); m=${m#mock-}
+    sed -n -E 's/^  (ok|FAIL) +(.*)$/\1\t\2/p' "$f" | awk -F'\t' -v m="$m" '{print m "\t" $2 "\t" ($1=="ok"?"pass":"fail")}'
+    grep -q -E '^[0-9]+ passed, [0-9]+ failed' "$f" && printf '%s\trunner completed\tpass\n' "$m" || printf '%s\trunner completed\tfail\n' "$m"
+    awk '/^PAGE ERRORS/{e=1;next} e&&NF{print}' "$f" | grep -q . && printf '%s\tno page errors\tfail\n' "$m" || printf '%s\tno page errors\tpass\n' "$m"
+  done
+}
+
+range_text() { # <repo dir-name> <from> <to>
+  [ -n "$2" ] && [ "$2" != "$3" ] || { printf '%s' "$(short "$3")"; return; }
+  printf '%s..%s (%s commits)' "$(short "$2")" "$(short "$3")" "$(git -C "$MIRRORS/$1.git" rev-list --count "$2..$3" 2>/dev/null || echo '?')"
+}
+
+test_kind() { # game|mock|rc [url]
+  local kind=$1 url key stamp run prev cur new_fail fixed lastgood
+  case $kind in
+    game) url=$GAME_URL; key=$(cat "$STATE/game.deployed" 2>/dev/null) ;;
+    mock) url=$MOCK_URL; key=$(cat "$STATE/mock.deployed" 2>/dev/null) ;;
+    rc) url=$2; key="rc $url $(curl -fsS "$url" | sha256sum | cut -c1-16)" ;;
+  esac
+  [ -n "$key" ] || return 0
+  stamp=$(date +%Y%m%d-%H%M%S); run=$RUNS/$stamp-$kind; mkdir -p "$run"
+  log "$kind: testing $url ($key) -> $run"
+  local worker=test-game; [ "$kind" = mock ] && worker=test-mock
+  "${SSH[@]}" "$SPARK" "bash aerobeat-latest/bin/latest-worker.sh $worker '$url' aerobeat-latest/runs/$stamp-$kind" > "$run/worker.log" 2>&1 || true
+  rsync -a "$SPARK:aerobeat-latest/runs/$stamp-$kind/" "$run/" && "${SSH[@]}" "$SPARK" "rm -rf aerobeat-latest/runs/$stamp-$kind"
+  echo "$key" > "$run/key"
+  if ! ls "$run"/*.log 2>/dev/null | grep -v -E '/(worker|browser)\.log$' | grep -q .; then
+    log "$kind: runner produced no logs (infrastructure problem), see $run/worker.log"; send "$ME" "[latest] $kind test infrastructure failed; see $run/worker.log"; return 1; fi
+  if [ "$kind" = mock ]; then results_mock "$run"; else results_game "$run"; fi | sort -u > "$run/results.tsv"
+  if [ ! -s "$run/results.tsv" ]; then log "$kind: no results (infrastructure problem?), see $run/worker.log"; send "$ME" "[latest] $kind test produced no results; see $run/worker.log"; return 1; fi
+  echo "$key" > "$STATE/$kind.tested"
+  # State change per test (suite+name). First run of a test only reports failures.
+  local sf=$STATE/$kind.state.tsv; touch "$sf"
+  new_fail=$(join -t $'\t' -a2 -e new -o 2.1,2.2,1.3,2.3 <(awk -F'\t' '{print $1"\x1f"$2"\t"$1"\t"$3}' "$sf" | sort -t $'\t' -k1,1) \
+            <(awk -F'\t' '{print $1"\x1f"$2"\t"$1"\t"$3}' "$run/results.tsv" | sort -t $'\t' -k1,1) 2>/dev/null |
+            awk -F'\t' '$4=="fail" && $3!="fail"' | cut -f1 | sed 's/\x1f/ · /' || true)
+  fixed=$(join -t $'\t' -o 2.1,1.3,2.3 <(awk -F'\t' '{print $1"\x1f"$2"\t"$1"\t"$3}' "$sf" | sort -t $'\t' -k1,1) \
+            <(awk -F'\t' '{print $1"\x1f"$2"\t"$1"\t"$3}' "$run/results.tsv" | sort -t $'\t' -k1,1) 2>/dev/null |
+            awk -F'\t' '$2=="fail" && $3=="pass"' | cut -f1 | sed 's/\x1f/ · /' || true)
+  cp "$run/results.tsv" "$sf"
+  local npass nfail; npass=$(grep -c $'\tpass$' "$run/results.tsv" || true); nfail=$(grep -c $'\tfail$' "$run/results.tsv" || true)
+  log "$kind: $npass pass, $nfail fail; new failures: $(printf '%s' "$new_fail" | grep -c . || true); fixed: $(printf '%s' "$fixed" | grep -c . || true)"
+  [ -n "$new_fail$fixed" ] || return 0
+  notify "$kind" "$key" "$url" "$run" "$new_fail" "$fixed" "$npass" "$nfail"
+}
+
+notify() { # one batched message per owner per tested build
+  local kind=$1 key=$2 url=$3 run=$4 new_fail=$5 fixed=$6 npass=$7 nfail=$8 src ui lg lgsrc lgui body owners o shots
+  src=${key%% *}; ui=${key##* }
+  lg=$(cat "$STATE/$kind.lastgood" 2>/dev/null || true); lgsrc=${lg%% *}; lgui=${lg##* }
+  [ "$nfail" = 0 ] && echo "$key" > "$STATE/$kind.lastgood"
+  shots=$(ls "$run"/game-*/failure-*.png "$run"/shots 2>/dev/null | head -3 | tr '\n' ' ')
+  body="[latest] $kind e2e on $url — $npass pass / $nfail fail."
+  [ -n "$new_fail" ] && body+=$'\nNEW FAILURES:\n'"$(printf '%s\n' "$new_fail" | head -12 | sed 's/^/- /')"
+  [ "$(printf '%s\n' "$new_fail" | grep -c .)" -gt 12 ] && body+=$'\n- … (see results.tsv)'
+  [ -n "$fixed" ] && body+=$'\nFIXED:\n'"$(printf '%s\n' "$fixed" | head -12 | sed 's/^/- /')"
+  if [ "$kind" = rc ]; then body+=$'\nRelease candidate (pinned build).'
+  else
+    local repo=aerobeat-web-assembly
+    body+=$'\n'"Commits since last all-green: $kind $(range_text $repo "$lgsrc" "$src") · UI $(range_text aerobeat-web-ui "$lgui" "$ui")"
+  fi
+  body+=$'\n'"Logs: $run (results.tsv, *.log${shots:+, screenshots: $shots})"
+  # Owners: the product's Lead always; the UI Lead when UI moved; C19 for VR gameplay failures.
+  case $kind in game|rc) owners=$LEAD_GAME;; mock) owners=$LEAD_MOCK;; esac
+  [ "$kind" != rc ] && [ "$ui" != "$lgui" ] && owners+=" $LEAD_UI"
+  [ "$kind" != mock ] && printf '%s\n' "$new_fail" | grep -q '^vr · ' && owners+=" $LEAD_GAMEPLAY"
+  for o in $owners; do send "$o" "$body"; done
+  send "$C4" "[latest] $kind $(short "$src")/UI $(short "$ui"): $npass pass/$nfail fail, $(printf '%s' "$new_fail" | grep -c . || true) new failures, $(printf '%s' "$fixed" | grep -c . || true) fixed; notified $(echo "$owners" | wc -w) Lead(s). $run"
+}
+
+rc_candidates() { # current release-candidate URLs (integration.html under /review/release/<v>/)
+  "$AWS" "${P[@]}" s3 ls "$BUCKET/review/release/" | awk '/PRE [0-9]/{print $2}' | sed 's#/$##' | sort -V | tail -2 |
+    while read -r v; do "$AWS" "${P[@]}" s3 ls "$BUCKET/review/release/$v/integration.html" >/dev/null 2>&1 && echo "$SITE/review/release/$v/integration.html"; done
+}
+
+case "${1:-}" in
+  deploy-once) for k in ${2:-game mock}; do FORCE=1 deploy "$k" || true; done ;;
+  test-once) test_kind "$2" "${3:-}" ;;
+  deploy-loop)
+    exec 9>"$STATE/deploy.lock"; flock -n 9 || { log "deploy-loop already running"; exit 0; }
+    while :; do deploy game || true; deploy mock || true; sleep 60; done ;;
+  test-loop)
+    exec 9>"$STATE/test.lock"; flock -n 9 || { log "test-loop already running"; exit 0; }
+    while :; do
+      for k in game mock; do
+        [ -f "$STATE/$k.deployed" ] && [ "$(cat "$STATE/$k.deployed")" != "$(cat "$STATE/$k.tested" 2>/dev/null)" ] && { test_kind "$k" || true; }
+      done
+      for u in $(rc_candidates); do
+        h=$(curl -fsS "$u" | sha256sum | cut -c1-16) || continue
+        grep -qxF "$u $h" "$STATE/rc.tested" 2>/dev/null && continue
+        test_kind rc "$u" || true; echo "$u $h" >> "$STATE/rc.tested"
+      done
+      sleep 60
+    done ;;
+  *) sed -n 2,16p "$0" >&2; exit 2 ;;
+esac

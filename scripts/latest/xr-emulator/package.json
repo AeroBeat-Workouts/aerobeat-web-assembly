@@ -1,0 +1,14 @@
+{
+  "name": "aerobeat-latest-xr-emulator",
+  "private": true,
+  "license": "MIT",
+  "description": "2D emulated Quest 3 (IWER + DevUI) injected into /review/latest-* when ?vr=emulate",
+  "dependencies": {
+    "@iwer/devui": "^2.9.2",
+    "esbuild": "^0.28.2",
+    "iwer": "^2.9.2"
+  },
+  "scripts": {
+    "build": "esbuild entry.js --bundle --minify --format=iife --target=es2020 --define:process.env.NODE_ENV=\\\"production\\\" --outfile=dist/xr-emulator.js"
+  }
+}
