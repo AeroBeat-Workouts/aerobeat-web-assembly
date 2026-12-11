@@ -29,7 +29,7 @@ On a real headset, open the URL without the query.
 
 ## Pieces
 
-- `watch.sh` (runs on pico, the Coordinator's host,, the only host with the AWS profile):
+- `watch.sh` (runs on pico, the only host with the AWS publishing profile):
   - `deploy-loop` checks the three branch heads every minute, builds a change on Spark-D, and publishes it
     to its own prefix (no deletes, entry HTML last, invalidates only that prefix).
   - `test-loop` runs the existing e2e suites on Spark-D against each new deploy and each new release
