@@ -79,6 +79,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chromium } from 'playwright';
+import { inspectBeatSaverArchive, computeBeatSaverMapHash } from '@aerobeat/web-vendor-beatsaver';
 import { preparationFailureDetails } from '../src/integration/song-preparation.js';
 import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-capture-observation.mjs';
 import { installRound5BootObserver, assessRound5Boot } from './round5-boot-observation.mjs';
@@ -135,12 +136,20 @@ const workoutAccount = workoutAccountConfig(journeys, flag, process.env);
 if (workoutAccount && (!urlArg || !process.env.AEROBEAT_E2E_BROWSER_WS || !['flat', 'vr'].includes(round5Mode))) throw new Error('workout-entitlements requires native flat/VR mode, explicit built URL and parent-owned browser; no fallback');
 // Exact normal Search → Preview → fixed Expert → Workout regression. Opt-in:
 // --journey=workout-entitlements --workout-account=admin-on --workout-account-cleared
-// --round5-mode=flat --beatsaver-search="Linkin Park" [--beatsaver-map=<uncached result id>]
+// --round5-mode=vr --beatsaver-search="Linkin Park" --beatsaver-map=<C4-approved id>
+// Add --beatsaver-expect-ready for the approved cached case; otherwise requires real
+// cold pending/Cancel/re-entry/Check/native Play. Never rerun a source as cold after submission.
+// Separate --beatsaver-search-only (no map) proves keyboard space/row0 without Workout.
+// Separate --vr-theme-smoke proves normal in-session VR world switches incl Aero.
 // Requires parent-owned browser + existing real account; never seeds/evicts server content.
 const beatSaverSearch = flag('beatsaver-search');
 const beatSaverMap = flag('beatsaver-map');
 const beatSaverExpectError = flag('beatsaver-expect-error') === true;
 const beatSaverExpectReady = flag('beatsaver-expect-ready') === true;
+// Input/containment proof only: native row0 selection, NEVER a Workout submission.
+const beatSaverSearchOnly = flag('beatsaver-search-only') === true;
+if (flag('beatsaver-search-only') !== undefined && (!beatSaverSearchOnly || !beatSaverSearch || round5Mode !== 'vr' || beatSaverMap || beatSaverExpectReady || beatSaverExpectError)) throw new Error('--beatsaver-search-only requires VR Search alone, without map/ready/error');
+if (beatSaverSearch && !beatSaverSearchOnly && !beatSaverMap) throw new Error('Workout Search requires an explicit C4-approved --beatsaver-map; never choose a model source automatically');
 if (flag('beatsaver-expect-ready') !== undefined && !beatSaverExpectReady) throw new Error('--beatsaver-expect-ready is a boolean flag');
 if (beatSaverExpectReady && (!beatSaverSearch || !beatSaverMap || beatSaverExpectError)) throw new Error('--beatsaver-expect-ready requires Search and an explicit approved map, mutually exclusive with --beatsaver-expect-error');
 if (beatSaverExpectError && !beatSaverSearch) throw new Error('--beatsaver-expect-error requires an explicitly arranged real failing Search case');
@@ -152,6 +161,9 @@ const widthWorldSmoke = flag('width-world-smoke') === true;
 if (widthWorldSmoke && (workoutAccount?.kind !== 'admin-on' || flag('workout-account-cleared') !== true
   || journeys.length !== 1 || journeys[0] !== 'workout-entitlements' || round5Mode !== 'vr' || round5PlayMode !== 'boxing'
   || flag('today-daily') !== undefined)) throw new Error('--width-world-smoke requires cleared owned admin-on workout-entitlements VR Boxing, separate from today-daily');
+const vrThemeSmoke = flag('vr-theme-smoke') === true;
+if (flag('vr-theme-smoke') !== undefined && (!vrThemeSmoke || workoutAccount?.kind !== 'admin-on' || round5Mode !== 'vr'
+  || beatSaverSearch || widthWorldSmoke || flag('today-daily') !== undefined || flag('feature-proof') !== undefined)) throw new Error('--vr-theme-smoke requires cleared admin-on workout-entitlements VR alone');
 // Urgent exact-day regression, opt-in only; the parent supplies/cleans the same
 // genuine owned identities. No date clock override or account/readiness injection.
 const todayDaily = flag('today-daily');
@@ -629,6 +641,11 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
             if (location) row.location = new URL(location, u).pathname; // Never retain signed queries.
             if (Array.isArray(body.packages)) row.family = body.packages.map(p => ({ difficulty: p.difficulty, packageId: p.packageId, packageHash: p.packageHash }));
             if (body.audioManifest) row.audio = { serverDelivered: body.audioManifest.source?.serverDelivered,
+              provider: body.audioManifest.source?.provider, mapId: body.audioManifest.source?.mapId,
+              versionHash: body.audioManifest.source?.sourceVersionHash, entry: body.audioManifest.source?.entry,
+              archiveSha256: body.audioManifest.source?.archiveSha256,
+              // Direct provider URL is public, not a signed API audio URL.
+              sourceDownloadUrl: body.audioManifest.source?.sourceDownloadUrl,
               leadSeconds: body.audioManifest.edits?.leadSeconds, gainDb: body.audioManifest.edits?.gainDb,
               verify: body.audioManifest.verify?.kind, sha256: body.audioManifest.verify?.sha256 };
           }
@@ -2911,6 +2928,58 @@ async function round5FirstVertical(J) {
     noErrors(J, 'feature-proof');
     must(`${J.j} selected feature scenarios have actual video, stills and native assertions`, featureProof.scenarios.every(key => matrix.rows.find(r => r.key === key).status === 'pass'), JSON.stringify(matrix.rows.map(({ key, status, reason }) => ({ key, status, reason }))));
   };
+  const runVrThemeSmoke = async () => {
+    const baseline = await page.evaluateHandle(() => {
+      const x = window.__integration, m = x.menu;
+      return { app: m.app, root: m.app.root, game: x.game, session: m.app.xr.session,
+        requests: window.__xrRec.calls.length, ends: window.__xrRec.ends };
+    });
+    const evidence = { build: await ev(() => window.__integration.build), rows: [], passed: false };
+    try {
+      must(`${J.j} theme smoke starts inside real XR`, await ev(() => Boolean(window.__integration.menu.xr.active && window.__integration.menu.app.xr.session)));
+      await select('v2-nav-settings'); must(`${J.j} native theme Settings`, await route('settings'));
+      await select('settings-theme'); must(`${J.j} native Themes in XR`, await route('themes'));
+      for (const theme of ['winter-holidays', 'new-years', 'frutiger-aero', 'frutiger-aqua']) {
+        // Reset through ordinary Up controls, then page down deterministically.
+        for (let n = 0; ; n++) {
+          const up = await ev(() => [...window.__integration.round5.kit.items].some(p => p.key === 'theme-up'
+            && p.alive && !p.removing && !p.hidden && !p.disabled && p.show >= .99 && p.target?.live === true));
+          if (!up) break;
+          must(`${J.j} bounded normal theme reset`, n < 100); await select('theme-up');
+        }
+        // Existing normal chevrons, including the fourth-row Aero; no offset/state writes.
+        for (let n = 0; ; n++) {
+          const list = await ev(id => {
+            const parts = [...window.__integration.round5.kit.items];
+            const ready = p => p?.alive && !p.removing && !p.hidden && !p.disabled && p.show >= .99 && p.target?.live === true;
+            return { row: ready(parts.find(p => p.key === `theme-row-${id}`)),
+              down: ready(parts.find(p => p.key === 'theme-down')), up: ready(parts.find(p => p.key === 'theme-up')) };
+          }, theme);
+          if (list.row) break;
+          must(`${J.j} normal theme chevrons can reach ${theme}`, n < 100 && list.down);
+          await select('theme-down');
+        }
+        await select(`theme-row-${theme}`); await snapshot(`vr-theme-${theme}-preview`);
+        await select('theme-switch');
+        must(`${J.j} actual world switches to ${theme} inside XR`, await until(page, id => {
+          const x = window.__integration;
+          return x.registry.current().id === id && x.menu.xr.active && !x.menu.moving;
+        }, theme, 60000));
+        const same = await page.evaluate(before => {
+          const x = window.__integration, m = x.menu;
+          return m.app === before.app && m.app.root === before.root && x.game === before.game
+            && m.app.xr.session === before.session && window.__xrRec.calls.length === before.requests && window.__xrRec.ends === before.ends;
+        }, baseline);
+        must(`${J.j} ${theme} retains exact app/root/game/XR session without re-entry`, same);
+        await snapshot(`vr-theme-${theme}-applied`); evidence.rows.push({ theme, sameSession: same });
+        must(`${J.j} same-session Themes remains usable`, await route('themes'));
+      }
+      noErrors(J, 'same-session VR themes'); evidence.passed = true;
+    } finally {
+      await baseline.dispose();
+      writeFileSync(path.join(outDir, 'vr-theme-smoke.json'), JSON.stringify(evidence, null, 2));
+    }
+  };
   const runBeatSaverSearch = async () => {
     const evidence = { beganAt: new Date().toISOString(), build: await ev(() => window.__integration.build),
       case: beatSaverExpectReady ? 'cached-ready' : beatSaverExpectError ? 'backend-error' : 'cold-pending-play',
@@ -2918,19 +2987,17 @@ async function round5FirstVertical(J) {
       query: vrMode ? beatSaverSearch.toLowerCase() : beatSaverSearch, requestedMap: beatSaverMap ?? null, source: null, playing: null,
       account: await ev(() => { const x = window.__integration; return { signedIn: x.auth.signedIn, serverTier: x.auth.athlete?.tier ?? null, appliedTier: x.state.athleteTier }; }) };
     let providerResults = null, providerDetail = null;
-    const readyAudioUrls = [], readyAudioResponses = new Map(); // Exact URLs stay in memory, never artifacts.
+    const sourceTransfers = new Map(); // Passive actual provider responses; no refetch or fake source.
     const pending = new Set();
     const observe = response => {
       const u = new URL(response.url());
-      if (beatSaverExpectReady && response.status() === 200) {
-        if (u.origin === 'https://api.aerobeat-workouts.com' && /^\/v1\/maps\/beatsaver\/[^/]+\/audio$/u.test(u.pathname)) {
-          const work = response.json().then(body => { if (typeof body.url === 'string') readyAudioUrls.push({ path: u.pathname, url: body.url }); }).catch(() => {});
-          pending.add(work); void work.finally(() => pending.delete(work));
-        } else if (u.pathname.endsWith('.ogg') || /audio\/ogg/iu.test(response.headers()['content-type'] ?? '')) readyAudioResponses.set(response.url(), response);
-      }
+      if (response.status() === 200 && u.protocol === 'https:' && (u.hostname === 'beatsaver.com' || u.hostname.endsWith('.beatsaver.com'))) sourceTransfers.set(response.url(), response);
       if (u.origin !== 'https://api.beatsaver.com' || response.status() !== 200) return;
       const work = response.json().then(body => {
-        if (u.pathname.startsWith('/search/text/')) providerResults = (body.docs ?? []).map(m => ({ mapId: m.id, versionHash: m.versions?.[0]?.hash }));
+        if (u.pathname.startsWith('/search/text/') && u.searchParams.get('q') === evidence.query) {
+          evidence.submittedQuery = u.searchParams.get('q');
+          providerResults = (body.docs ?? []).map(m => ({ mapId: m.id, versionHash: m.versions?.[0]?.hash }));
+        }
         if (u.pathname.startsWith('/maps/id/')) providerDetail = { mapId: body.id, versionHash: body.versions?.[0]?.hash };
       }).catch(() => {});
       pending.add(work); void work.finally(() => pending.delete(work));
@@ -2959,6 +3026,7 @@ async function round5FirstVertical(J) {
         return [...x.round5.kit.items].some(p => p.key === 'search-result-0' && p.alive && !p.removing && !p.hidden);
       }, null, 30000));
       await Promise.all([...pending]);
+      must(`${J.j} actual submitted provider query retains the typed space`, evidence.submittedQuery === evidence.query);
       const index = beatSaverMap ? providerResults?.findIndex(m => m.mapId.toLowerCase() === beatSaverMap.toLowerCase()) : 0;
       must(`${J.j} requested map belongs to real first search page`, Number.isInteger(index) && index >= 0 && Boolean(providerResults?.[index]));
       // Native result rows scroll, never bypass selection with a callback/route hook.
@@ -2967,6 +3035,7 @@ async function round5FirstVertical(J) {
       for (let n = 0; n < providerResults.length; n++) {
         const eligible = await ev(key => [...window.__integration.round5.kit.items].some(p =>
           p.key === key && p.alive && !p.removing && !p.hidden && !p.disabled && p.show >= .99 && p.target?.live === true), `search-result-${index}`);
+        if (beatSaverSearchOnly) must(`${J.j} row0 is enabled and fully contained before any scroll`, eligible);
         if (eligible) break;
         await select('search-results-down');
       }
@@ -2975,6 +3044,11 @@ async function round5FirstVertical(J) {
       evidence.source = providerDetail;
       must(`${J.j} full selected map detail retains actual latest version`, providerDetail?.mapId.toLowerCase() === providerResults[index].mapId.toLowerCase() && /^[a-f0-9]{40}$/iu.test(providerDetail?.versionHash));
       await snapshot('beatsaver-search-selected');
+      if (beatSaverSearchOnly) {
+        must(`${J.j} native keyboard and row0 proof never submits model work`, index === 0 && !J.dailyNetwork.requests.some(row => row.method === 'POST' && row.path === '/v1/picks'));
+        evidence.case = 'native-search-row0-only'; evidence.coverage.row0Selection = true;
+        noErrors(J, 'native Search row0'); evidence.passed = true; return;
+      }
       await select('search-workout');
       must(`${J.j} selected result opens one-song Preview, not gameplay`, await route('preview') && await ev(({ mapId, versionHash }) => {
         const x = window.__integration;
@@ -3075,23 +3149,43 @@ async function round5FirstVertical(J) {
           && pick?.location && traffic.some(row => row.path === pick.location && row.jobState === 'done' && row.chartKey && row.packageSha256));
       }
       const packet = traffic.findLast(row => own(row) && row.status === 200 && row.family);
-      must(`${J.j} server-final OGG/full-five packet activates exact Expert package`, packet?.family.length === 5
+      must(`${J.j} Option A full-five source packet activates exact Expert package`, packet?.family.length === 5
         && ['Easy', 'Normal', 'Hard', 'Expert', 'ExpertPlus'].every(d => packet.family.some(p => p.difficulty === d && p.packageId && p.packageHash))
         && packet.family.find(p => p.difficulty === 'Expert').packageId === played.packageId
-        && packet.audio?.serverDelivered === true && packet.audio.leadSeconds === 0 && packet.audio.gainDb === 0
+        && packet.audio?.serverDelivered === false && packet.audio.provider === 'beatsaver'
+        && packet.audio.mapId?.toLowerCase() === providerDetail.mapId.toLowerCase()
+        && packet.audio.versionHash?.toLowerCase() === providerDetail.versionHash.toLowerCase()
+        && Number.isFinite(packet.audio.leadSeconds) && Number.isFinite(packet.audio.gainDb)
         && packet.audio.verify === 'sha256' && /^[a-f0-9]{64}$/iu.test(packet.audio.sha256));
-      if (beatSaverExpectReady) {
-        await Promise.all([...pending]);
-        const resolved = readyAudioUrls.findLast(row => row.path.toLowerCase() === `${base}/audio`.toLowerCase());
-        const transfer = resolved && readyAudioResponses.get(resolved.url);
-        must(`${J.j} cached-ready uses the actual signed final OGG response`, Boolean(transfer) && new URL(resolved.url).origin !== 'https://api.aerobeat-workouts.com');
-        const headers = await transfer.request().allHeaders(), bytes = await transfer.body();
-        const authorization = Object.keys(headers).some(key => key.toLowerCase() === 'authorization');
-        const sha256 = createHash('sha256').update(bytes).digest('hex');
-        evidence.audioTransfer = { status: transfer.status(), bytes: bytes.length, sha256, authorization };
-        must(`${J.j} immutable OGG bytes match final manifest SHA with no bearer sent to audio`, !authorization
-          && bytes.subarray(0, 4).toString('ascii') === 'OggS' && sha256 === packet.audio.sha256);
-      }
+      const transfer = sourceTransfers.get(packet.audio.sourceDownloadUrl);
+      must(`${J.j} actual exact provider ZIP response is available`, Boolean(transfer));
+      const headers = await transfer.request().allHeaders(), bytes = await transfer.body();
+      const authorization = Object.keys(headers).some(key => key.toLowerCase() === 'authorization');
+      const sha256 = createHash('sha256').update(bytes).digest('hex');
+      must(`${J.j} direct provider ZIP matches archive SHA without bearer`, !authorization && sha256 === packet.audio.archiveSha256);
+      const archive = await inspectBeatSaverArchive(bytes), versionHash = await computeBeatSaverMapHash(archive);
+      const entry = archive.manifest.audioPath, declared = packet.audio.entry;
+      const originalSha256 = createHash('sha256').update(archive.readEntry(entry)).digest('hex');
+      must(`${J.j} actual Info audio and provider version match immutable source`, versionHash === packet.audio.versionHash
+        && typeof declared === 'string' && declared.toLowerCase() === (declared.includes('/') ? entry : entry.slice(entry.lastIndexOf('/') + 1)).toLowerCase()
+        && originalSha256 === packet.audio.sha256);
+      evidence.audioTransfer = { status: transfer.status(), bytes: bytes.length, sha256, authorization, versionHash, entry, originalSha256 };
+      // Read only the normal prepared native family. Source and rendered hashes
+      // are deliberately different identities; never compare rendered Ogg to original SHA.
+      evidence.renderedAudio = await ev(async () => {
+        const g = window.__integration.game, f = g.activeMemorySongFamily;
+        if (!f?.song || !f.entries?.length) return null;
+        const sha256 = [...new Uint8Array(await crypto.subtle.digest('SHA-256', f.song))].map(b => b.toString(16).padStart(2, '0')).join('');
+        return { sha256, bytes: f.song.length, ogg: String.fromCharCode(...f.song.slice(0, 4)),
+          entries: f.entries.map(e => ({ packageId: e.packageId, difficulty: e.difficultyId,
+            assetHash: e.wrapper.assets[0]?.hash, packageHash: e.wrapper.packageHash })) };
+      });
+      const rendered = evidence.renderedAudio;
+      must(`${J.j} actual rendered Ogg is bound across all five native packages`, rendered?.ogg === 'OggS' && rendered.bytes > 4
+        && /^[a-f0-9]{64}$/iu.test(rendered.sha256) && rendered.entries.length === 5
+        && packet.family.every(p => rendered.entries.some(e => e.packageId === p.packageId && e.difficulty === p.difficulty
+          && e.assetHash === `sha256:${rendered.sha256}` && e.packageHash)));
+      must(`${J.j} BeatSaver Option A never uses API audio proxy`, !J.dailyNetwork.requests.some(row => /^\/v1\/maps\/beatsaver\/[^/]+\/audio$/u.test(row.path)));
       must(`${J.j} final audio advances on the selected package`, await until(page, start => {
         const a = window.__integration.game.graph.audio;
         return a.getStatus().state === 'playing' && a.getClockSnapshot().playing && a.getClockSnapshot().positionSeconds > start + .25;
@@ -3115,6 +3209,10 @@ async function round5FirstVertical(J) {
       }).catch(() => null);
       if (terminal?.error) { evidence.failure ??= preparationFailureDetails(terminal.error, terminal.preparation?.phase); delete terminal.error; }
       evidence.terminal = terminal; evidence.network = J.dailyNetwork;
+      for (const row of evidence.network.traffic) if (row.audio?.sourceDownloadUrl) {
+        try { const u = new URL(row.audio.sourceDownloadUrl); row.audio.sourceDownloadUrl = `${u.origin}${u.pathname}`; }
+        catch { row.audio.sourceDownloadUrl = '<invalid>'; }
+      }
       writeFileSync(path.join(outDir, 'beatsaver-search-workout.json'), JSON.stringify(evidence, null, 2));
     }
   };
@@ -3533,6 +3631,7 @@ async function round5FirstVertical(J) {
       }
       must(`${J.j} current account finishes native Setup and reaches Home`, await route('home'));
       if (beatSaverSearch) { await runBeatSaverSearch(); return; }
+      if (vrThemeSmoke) { await runVrThemeSmoke(); return; }
       if (widthWorldSmoke) { await runWidthWorldSmoke(); return; }
       if (featureProof) {
         if (featureProof.scenarios.includes('preview-views')) await runReturningPrelude();

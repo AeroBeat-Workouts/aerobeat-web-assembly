@@ -4,6 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { createHash } from 'node:crypto';
+import { inspectBeatSaverArchive, computeBeatSaverMapHash } from '@aerobeat/web-vendor-beatsaver';
+import { sourceAudioFixture } from './source-audio-fixture.js';
 import { WORKOUT_ACCOUNT_KINDS, workoutAccountConfig, workoutAccountContract, createOwnedWorkoutFixtures } from '../scripts/workout-account-fixture.mjs';
 const source = readFileSync(new URL('../scripts/e2e-integration.mjs', import.meta.url), 'utf8');
 const helper = readFileSync(new URL('../scripts/workout-account-fixture.mjs', import.meta.url), 'utf8');
@@ -135,7 +138,7 @@ test('Search scrolls actual arrows until the requested cropped row is eligible',
     const row = { key: 'search-result-15', alive: true, removing: false, hidden: false, disabled: initiallyDisabled, show: 1, target: { live: true } };
     const arrows = [];
     await vm.runInNewContext(`(async()=>{${code}})()`, {
-      providerResults: Array(20).fill({}), index: 15,
+      providerResults: Array(20).fill({}), index: 15, beatSaverSearchOnly: false,
       window: { __integration: { round5: { kit: { items: [row] } } } },
       ev: (fn, arg) => fn(arg), select: async key => { arrows.push(key); if (arrows.length === 2) row.disabled = false; }
     });
@@ -180,10 +183,15 @@ test('Search cached-ready is explicit/map-bound and cannot select mandatory cold
   const paid = { kind: 'admin-on', paid: true };
   for (const mode of ['flat', 'vr']) {
     assert.equal(parse(ready, paid, mode).ready, true);
-    assert.equal(parse({ 'beatsaver-search': 'Linkin Park' }, paid, mode).ready, false);
-    assert.equal(parse({ 'beatsaver-search': 'Linkin Park', 'beatsaver-expect-error': true }, paid, mode).error, true);
+    assert.equal(parse({ 'beatsaver-search': 'Linkin Park', 'beatsaver-map': 'a7' }, paid, mode).ready, false);
+    assert.equal(parse({ 'beatsaver-search': 'Linkin Park', 'beatsaver-map': 'a7', 'beatsaver-expect-error': true }, paid, mode).error, true);
+    assert.throws(() => parse({ 'beatsaver-search': 'Linkin Park' }, paid, mode), /explicit C4-approved/);
   }
   assert.throws(() => parse(ready, paid, 'unsupported'), /flat\/VR/);
+  const row0 = { 'beatsaver-search': 'Linkin Park', 'beatsaver-search-only': true };
+  assert.equal(parse(row0, paid, 'vr').ready, false);
+  for (const values of [{ ...row0, 'beatsaver-map': '5e' }, { ...row0, 'beatsaver-expect-ready': true }, { ...row0, 'beatsaver-search-only': 'false' }]) assert.throws(() => parse(values, paid, 'vr'), /requires VR Search/);
+  assert.throws(() => parse(row0, paid, 'flat'), /requires VR Search/);
 });
 
 test('cached-ready permits normal signed-in picks but rejects observed queued/leased/cold work', () => {
@@ -209,12 +217,93 @@ test('cached-ready rejoins the real final packet/native/audio checks, never the 
   assert.match(branch, /if \(beatSaverExpectReady\) \{[\s\S]*?\} else \{\s*if \(beatSaverExpectError\)/);
   for (const check of ['genuine cold conversion detaches at120s', "detached.status === 'pending'", "row.jobState === 'failed'",
     'real cache miss converts through returned job Location', 'packet?.family.length === 5',
-    "packet.family.find(p => p.difficulty === 'Expert').packageId === played.packageId", 'packet.audio.leadSeconds === 0',
-    'packet.audio.gainDb === 0', "bytes.subarray(0, 4).toString('ascii') === 'OggS'", 'sha256 === packet.audio.sha256',
+    "packet.family.find(p => p.difficulty === 'Expert').packageId === played.packageId", 'Number.isFinite(packet.audio.leadSeconds)',
+    'Number.isFinite(packet.audio.gainDb)', "rendered?.ogg === 'OggS'", 'originalSha256 === packet.audio.sha256',
+    'sha256 === packet.audio.archiveSha256', 'versionHash === packet.audio.versionHash', 'e.assetHash === `sha256:${rendered.sha256}`',
     "key.toLowerCase() === 'authorization'", "played.state === 'playing'", "played.difficulty.level === 'Expert'",
     'a.getClockSnapshot().positionSeconds > start + .25', "case: beatSaverExpectReady ? 'cached-ready'",
     'coverage: { readyPlay: false, coldPending: false, backendError: false }']) assert.ok(branch.includes(check), check);
   assert.doesNotMatch(branch, /\.fulfill\(|startRun\(|showRound5\(|setAthleteDifficulty\(/);
+});
+
+test('VR theme smoke is isolated and retains actual session identity without Exit or re-entry', () => {
+  const begin = source.indexOf("const vrThemeSmoke = flag('vr-theme-smoke')");
+  const config = source.slice(begin, source.indexOf('// Urgent exact-day', begin));
+  const parse = (overrides = {}) => vm.runInNewContext(config, { flag: key => key === 'vr-theme-smoke' ? true : undefined,
+    workoutAccount: { kind: 'admin-on' }, round5Mode: 'vr', beatSaverSearch: null, widthWorldSmoke: false, ...overrides });
+  parse();
+  for (const overrides of [{ round5Mode: 'flat' }, { workoutAccount: { kind: 'guest' } }, { widthWorldSmoke: true }, { beatSaverSearch: 'Linkin Park' }]) assert.throws(() => parse(overrides), /requires cleared admin-on/);
+  const branch = source.slice(source.indexOf('  const runVrThemeSmoke ='), source.indexOf('  const runBeatSaverSearch ='));
+  assert.ok(branch.includes("['winter-holidays', 'new-years', 'frutiger-aero', 'frutiger-aqua']"));
+  for (const control of ["select('settings-theme')", "select('theme-up')", "select('theme-down')", 'select(`theme-row-${theme}`)', "select('theme-switch')"]) assert.ok(branch.includes(control), control);
+  assert.doesNotMatch(branch, /select\('enter-vr'|select\('v2-utility-mode'|switcher\.show\(|\.switchTheme\(|\.disabled\s*=|showRound5\(/);
+  const start = branch.indexOf('          return m.app === before.app');
+  const predicate = branch.slice(start, branch.indexOf('\n        }, baseline)', start));
+  const app = { root: {}, xr: { session: {} } }, game = {}, rec = { calls: [{}], ends: 0 };
+  const before = { app, root: app.root, session: app.xr.session, game, requests: 1, ends: 0 };
+  const same = () => vm.runInNewContext(`(()=>{${predicate}})()`, { m: { app }, x: { game }, before, window: { __xrRec: rec } });
+  assert.equal(same(), true); app.xr.session = {}; assert.equal(same(), false);
+  app.xr.session = before.session; rec.ends++; assert.equal(same(), false);
+});
+
+test('native row0-only refuses cropping without scroll and returns before Workout', async () => {
+  const start = source.indexOf('      for (let n = 0; n < providerResults.length; n++)', source.indexOf('const runBeatSaverSearch'));
+  const code = source.slice(start, source.indexOf('      await select(`search-result-${index}`)', start));
+  for (const disabled of [true, false]) {
+    const run = () => vm.runInNewContext(`(async()=>{${code}})()`, {
+      providerResults: [{}], index: 0, beatSaverSearchOnly: true, J: { j: 'unit' },
+      window: { __integration: { round5: { kit: { items: [{ key: 'search-result-0', alive: true, show: 1, disabled, target: { live: true } }] } } } },
+      ev: (fn, arg) => fn(arg), must: (_name, pass) => assert.equal(pass, true), select: () => { throw new Error('row0 must not scroll'); }
+    });
+    if (disabled) await assert.rejects(run()); else await run();
+  }
+  const block = source.slice(source.indexOf('      if (beatSaverSearchOnly) {'), source.indexOf("      await select('search-workout');", source.indexOf('      if (beatSaverSearchOnly) {')));
+  assert.match(block, /row0Selection = true/); assert.match(block, /return;/); assert.match(block, /\/v1\/picks/);
+});
+
+test('Option A packet oracle accepts real edit metadata, not a legacy ready label', () => {
+  const start = source.indexOf('      must(`${J.j} Option A full-five source packet');
+  const code = source.slice(start, source.indexOf('      const transfer = sourceTransfers', start));
+  const family = ['Easy', 'Normal', 'Hard', 'Expert', 'ExpertPlus'].map(difficulty => ({ difficulty, packageId: difficulty, packageHash: 'hash' }));
+  const audio = { serverDelivered: false, provider: 'beatsaver', mapId: '5e', versionHash: 'a'.repeat(40), leadSeconds: 1.25, gainDb: -2.5, verify: 'sha256', sha256: 'b'.repeat(64) };
+  const run = (patch = {}, rows = family) => vm.runInNewContext(code, { J: { j: 'unit' }, packet: { family: rows, audio: { ...audio, ...patch } },
+    played: { packageId: 'Expert' }, providerDetail: { mapId: '5e', versionHash: 'a'.repeat(40) }, must: (name, pass) => assert.equal(Boolean(pass), true, name) });
+  run(); run({ leadSeconds: 0, gainDb: 0 });
+  for (const patch of [{ serverDelivered: true }, { versionHash: 'c'.repeat(40) }, { mapId: 'other' }, { leadSeconds: NaN }, { gainDb: undefined }, { sha256: null }]) assert.throws(() => run(patch));
+  assert.throws(() => run({}, family.slice(1)));
+});
+
+test('Option A source oracle checks actual archive, Info entry and version for cached AND cold', async () => {
+  const fixture = await sourceAudioFixture();
+  const audio = { ...fixture.bundle.audioManifest.source, ...fixture.bundle.audioManifest.edits,
+    verify: 'sha256', sha256: fixture.bundle.audioManifest.verify.sha256,
+    versionHash: fixture.bundle.audioManifest.source.sourceVersionHash };
+  const start = source.indexOf('      const transfer = sourceTransfers.get(packet.audio.sourceDownloadUrl);');
+  const block = source.slice(start, source.indexOf('      // Read only the normal prepared native family.', start));
+  const run = async (patch = {}, headers = {}) => {
+    const evidence = {}, transfer = { request: () => ({ allHeaders: async () => headers }), body: async () => Buffer.from(fixture.archive), status: () => 200 };
+    await vm.runInNewContext(`(async()=>{${block}})()`, { packet: { audio: { ...audio, ...patch } },
+      sourceTransfers: new Map([[audio.sourceDownloadUrl, transfer]]), J: { j: 'unit' }, evidence,
+      must: (name, pass) => assert.equal(Boolean(pass), true, name), createHash, inspectBeatSaverArchive, computeBeatSaverMapHash });
+    return evidence;
+  };
+  assert.equal((await run()).audioTransfer.originalSha256, audio.sha256);
+  for (const patch of [{ archiveSha256: '0'.repeat(64) }, { sha256: '0'.repeat(64) }, { versionHash: '0'.repeat(40) }, { entry: 'decoy.ogg' }, { sourceDownloadUrl: 'https://cdn.beatsaver.com/other.zip' }]) await assert.rejects(run(patch));
+  await assert.rejects(run({}, { Authorization: 'unit-not-a-token' }));
+  assert.doesNotMatch(block, /if \(beatSaverExpectReady\)|fetch\(|getBytes\(/, 'cold must use the same passive transfer oracle, never refetch');
+});
+
+test('rendered-audio oracle rejects absent, partial or source-hash-bound native families', () => {
+  const start = source.indexOf('      const rendered = evidence.renderedAudio;');
+  const code = source.slice(start, source.indexOf('      must(`${J.j} BeatSaver Option A', start));
+  const sha256 = 'a'.repeat(64), family = ['Easy', 'Normal', 'Hard', 'Expert', 'ExpertPlus'].map(difficulty => ({ difficulty, packageId: difficulty }));
+  const entries = family.map(p => ({ ...p, assetHash: `sha256:${sha256}`, packageHash: 'native-rebound-hash' }));
+  const run = renderedAudio => vm.runInNewContext(code, { evidence: { renderedAudio }, packet: { family }, J: { j: 'unit' }, must: (name, pass) => assert.equal(Boolean(pass), true, name) });
+  const valid = { ogg: 'OggS', bytes: 100, sha256, entries };
+  run(valid);
+  for (const bad of [null, { ...valid, ogg: 'RIFF' }, { ...valid, entries: entries.slice(1) },
+    { ...valid, entries: entries.map(e => ({ ...e, assetHash: `sha256:${'b'.repeat(64)}` })) },
+    { ...valid, entries: entries.map(e => ({ ...e, packageId: 'wrong' })) }]) assert.throws(() => run(bad));
 });
 
 test('owned fixture uses genuine Cognito and full account DELETE, not charged recording smoke', () => {
