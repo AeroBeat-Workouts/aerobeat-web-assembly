@@ -27,14 +27,14 @@ function fakeXr(onEntry, prepare) {
     _addInputSource(/** @type {unknown} */ s) { if (!input._getByInputSource(s)) sources.push({ inputSource: s }); } });
   const session = new EventTarget();
   const xr = Object.assign(emitter(), {
-    supported: true, input, session, active: false,
+    supported: true, input, session, active: false, type: 'immersive-vr',
     views: { list: [] }, xrBridge: { presentationLayer: { framebufferWidth: 2048, framebufferHeight: 1024 } },
     isAvailable: () => true,
     end(/** @type {(() => void) | undefined} */ cb) { xr.fire("end"); cb?.(); }
   });
   /** @type {string[]} */
   const ends = [];
-  const pc = /** @type {typeof import("playcanvas")} */ (/** @type {unknown} */ ({ XRTYPE_VR: "immersive-vr", XRSPACE_LOCALFLOOR: "local-floor", XRSPACE_LOCAL: "local", Vec3: class { set() { return this; } }, Quat: class {}, Color: class {} }));
+  const pc = /** @type {typeof import("playcanvas")} */ (/** @type {unknown} */ ({ XRTYPE_VR: "immersive-vr", XRTYPE_AR: "immersive-ar", XRSPACE_LOCALFLOOR: "local-floor", XRSPACE_LOCAL: "local", Vec3: class { set() { return this; } }, Quat: class {}, Color: class {} }));
   const hands = /** @type {ReturnType<typeof import("../src/menu/hands.js").createHands>} */ (/** @type {unknown} */ ({ setRay() {} }));
   // Source-order fixture only: no browser, XR pose, GPU readiness or timing is simulated as proof.
   const log = [], requests = [];
@@ -258,4 +258,156 @@ for (const action of ["denial", "end", "destroy", "native-end", "render-failure"
   else if (action === "native-end") { startRequested(f); f.xr.fire("end"); }
   await Promise.all([rejected, waiting]); assert.equal(releases, 1);
   f.api.destroy(); assert.equal(releases, 1);
+});
+
+// Native event/request fixtures below remain source-only; no real headset or GPU proof.
+test('strict modes and independent AR availability never request a VR substitute', async () => {
+  const f = fakeXr();
+  assert.equal(f.api.available, true);
+  assert.equal(f.api.isAvailable(), true);
+  f.xr.fire('available', 'immersive-ar', false);
+  assert.equal(f.api.arAvailable, false);
+  assert.equal(f.api.isAvailable('ar'), false);
+  assert.equal(f.api.available, true);
+  await assert.rejects(f.api.enter('ar'), /AR is not available/);
+  await assert.rejects(f.api.enter('immersive-ar'), /xr_mode_invalid/);
+  assert.throws(() => f.api.isAvailable('invalid'), /xr_mode_invalid/);
+  assert.equal(f.requests.length, 0);
+  f.xr.fire('available', 'immersive-ar', true);
+  f.xr.fire('available', 'immersive-vr', false);
+  assert.equal(f.api.available, false);
+  const entering = f.api.enter('ar');
+  assert.equal(f.requests[0].type, 'immersive-ar');
+  assert.equal(f.api.mode, null, 'request intent is not active mode');
+  await assert.rejects(f.api.enter(), /xr_mode_mismatch|not available/);
+  f.xr.type = 'immersive-ar'; f.session.environmentBlendMode = 'alpha-blend';
+  startRequested(f); renderRequested(f); await entering;
+  assert.equal(f.api.mode, 'ar');
+  f.api.destroy(); assert.equal(f.api.mode, null);
+});
+
+for (const auto of [false, true]) for (const next of [false, true]) {
+  test(`AR suppresses only post-prewarm draws and restores exact flags ${auto}/${next}`, async () => {
+    const f = fakeXr();
+    f.app.autoRender = auto; f.app.renderNextFrame = next;
+    const render = f.app.render;
+    const entering = f.api.enter('ar');
+    assert.deepEqual(f.log, ['flat-render', 'request']);
+    assert.equal(f.app.autoRender, false); assert.equal(f.app.renderNextFrame, false);
+    f.app.render(); assert.equal(f.log.length, 2, 'direct startup draws withheld');
+    f.xr.type = 'immersive-ar'; f.session.environmentBlendMode = 'alpha-blend';
+    startRequested(f);
+    f.xr.views.list.push({});
+    f.xr.fire('update', { session: {} });
+    assert.notEqual(f.app.render, render, 'wrong-session update cannot lift draw guard');
+    f.xr.fire('update', { session: f.session });
+    assert.equal(f.app.render, render);
+    assert.equal(f.app.autoRender, auto); assert.equal(f.app.renderNextFrame, next);
+    assert.equal(f.api.starting, true, 'first views do not release content');
+    f.app.fire('postrender');
+    renderRequested(f, 1); await entering;
+    assert.equal(f.api.starting, false);
+    await f.api.end(); assert.equal(f.api.mode, null);
+    // A new actual gesture, not an automatic AR-to-VR request chain.
+    f.xr.views.list = []; f.xr.type = 'immersive-vr';
+    const vr = f.api.enter();
+    assert.equal(f.requests.at(-1).type, 'immersive-vr');
+    assert.notEqual(f.app.render, render, 'reentry reinstalls guard despite prior views');
+    startRequested(f); renderRequested(f); await vr;
+    assert.equal(f.api.mode, 'vr');
+    await assert.rejects(f.api.enter('ar'), /xr_mode_mismatch/);
+    assert.equal(f.requests.length, 2);
+    f.api.destroy();
+  });
+}
+
+for (const [type, blend, error] of [
+  ['immersive-vr', 'opaque', /xr_mode_mismatch/],
+  ['immersive-ar', 'opaque', /xr_ar_blend_unsupported/],
+  ['immersive-ar', undefined, /xr_ar_blend_unsupported/]
+]) test(`AR rejects native ${type}/${blend} before publishing active state`, async () => {
+  const f = fakeXr(), render = f.app.render;
+  f.app.autoRender = false; f.app.renderNextFrame = true;
+  const entering = f.api.enter('ar'), rejected = assert.rejects(entering, error);
+  f.xr.type = type; f.session.environmentBlendMode = blend;
+  let ended = 0;
+  f.xr.end = () => { ended++; f.xr.fire('end'); };
+  startRequested(f); await rejected;
+  assert.equal(ended, 1); assert.equal(f.api.active, false); assert.equal(f.api.mode, null);
+  assert.equal(f.app.render, render);
+  assert.equal(f.app.autoRender, false); assert.equal(f.app.renderNextFrame, true);
+  assert.equal(f.requests.length, 1);
+  f.api.destroy();
+});
+
+for (const phase of ['hold', 'prepare', 'render']) test(`cancellation during synchronous ${phase} never issues a native AR request`, async () => {
+  let releases = 0;
+  const f = fakeXr(() => {
+    if (phase === 'hold') f.api.end();
+    return () => { releases++; };
+  }, () => { if (phase === 'prepare') f.api.end(); });
+  if (phase === 'render') f.app.render = () => { f.api.end(); };
+  await assert.rejects(f.api.enter('ar'), /cancelled/);
+  assert.equal(f.requests.length, 0); assert.equal(releases, 1);
+  const retry = f.api.enter('ar'), rejected = assert.rejects(retry, /cancelled|destroyed/);
+  f.api.destroy(); await rejected;
+});
+
+test('AR cancellation after first real render retains the two-frame gate and restores resolution', async () => {
+  let releases = 0;
+  const f = fakeXr(() => () => { releases++; }), original = f.device.setResolution;
+  const entering = f.api.enter('ar'), rejected = assert.rejects(entering, /cancelled/);
+  f.xr.type = 'immersive-ar'; f.session.environmentBlendMode = 'alpha-blend';
+  startRequested(f); renderRequested(f, 1);
+  assert.equal(f.api.starting, true); assert.equal(releases, 0);
+  assert.equal(f.device.setResolution, original);
+  await f.api.end(); await rejected;
+  assert.equal(releases, 1); assert.equal(f.api.mode, null);
+  f.api.destroy();
+});
+
+test('AR permission refusal is exact and never retries local space or VR', async () => {
+  let releases = 0;
+  const f = fakeXr(() => () => { releases++; }), render = f.app.render;
+  const entering = f.api.enter('ar');
+  const denied = new DOMException('user refused AR', 'NotAllowedError');
+  f.requests[0].callback(denied);
+  await assert.rejects(entering, error => error === denied);
+  assert.equal(f.requests.length, 1); assert.equal(releases, 1);
+  assert.equal(f.api.mode, null); assert.equal(f.app.render, render);
+  f.api.destroy();
+});
+
+for (const stop of ['end', 'destroy', 'timeout']) test(`AR ${stop} before native callback restores guard and closes late success`, async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let releases = 0;
+  const f = fakeXr(() => () => { releases++; }), render = f.app.render;
+  f.app.autoRender = true; f.app.renderNextFrame = true;
+  const entering = f.api.enter('ar'), rejected = assert.rejects(entering, /cancelled|destroyed|timeout/);
+  if (stop === 'end') await f.api.end();
+  else if (stop === 'destroy') f.api.destroy();
+  else t.mock.timers.tick(15000);
+  await rejected;
+  assert.equal(releases, 1); assert.equal(f.app.render, render);
+  assert.equal(f.app.autoRender, true); assert.equal(f.app.renderNextFrame, true);
+  if (stop !== 'destroy') await assert.rejects(f.api.enter('ar'), /still ending/);
+  let ends = 0; f.xr.end = () => { ends++; };
+  f.xr.type = 'immersive-ar'; f.session.environmentBlendMode = 'alpha-blend';
+  startRequested(f);
+  assert.equal(ends, 1); assert.equal(f.api.mode, null); assert.equal(f.api.active, false);
+  f.xr.fire('end'); f.api.destroy();
+});
+
+test('AR timeout while awaiting first views ends native session and releases content once', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let releases = 0;
+  const f = fakeXr(() => () => { releases++; }), render = f.app.render;
+  const entering = f.api.enter('ar'), rejected = assert.rejects(entering, /timeout/);
+  f.xr.type = 'immersive-ar'; f.session.environmentBlendMode = 'alpha-blend';
+  startRequested(f);
+  let ends = 0; f.xr.end = () => { ends++; f.xr.fire('end'); };
+  t.mock.timers.tick(15000); await rejected;
+  assert.equal(ends, 1); assert.equal(releases, 1);
+  assert.equal(f.app.render, render); assert.equal(f.api.mode, null);
+  f.api.destroy();
 });
