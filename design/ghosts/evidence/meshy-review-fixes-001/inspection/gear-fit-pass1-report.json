@@ -1,0 +1,38 @@
+{
+  "male-headgear": {
+    "triangles": 1200,
+    "minSignedBodyClearance": -0.05840193206677213,
+    "verticesInsideBody": 114,
+    "note": "Signed nearest-surface diagnostic, not a contact/art pass; open hair/face surfaces can complicate interpretation"
+  },
+  "male-left-pad": {
+    "triangles": 384,
+    "minSignedBodyClearance": -0.08526646231911172,
+    "verticesInsideBody": 108,
+    "note": "Signed nearest-surface diagnostic, not a contact/art pass; open hair/face surfaces can complicate interpretation"
+  },
+  "male-right-pad": {
+    "triangles": 384,
+    "minSignedBodyClearance": -0.08602621802128851,
+    "verticesInsideBody": 102,
+    "note": "Signed nearest-surface diagnostic, not a contact/art pass; open hair/face surfaces can complicate interpretation"
+  },
+  "female-headgear": {
+    "triangles": 1200,
+    "minSignedBodyClearance": -0.09697144152596593,
+    "verticesInsideBody": 192,
+    "note": "Signed nearest-surface diagnostic, not a contact/art pass; open hair/face surfaces can complicate interpretation"
+  },
+  "female-left-pad": {
+    "triangles": 384,
+    "minSignedBodyClearance": -0.07836494944058359,
+    "verticesInsideBody": 99,
+    "note": "Signed nearest-surface diagnostic, not a contact/art pass; open hair/face surfaces can complicate interpretation"
+  },
+  "female-right-pad": {
+    "triangles": 384,
+    "minSignedBodyClearance": -0.0836123307235539,
+    "verticesInsideBody": 95,
+    "note": "Signed nearest-surface diagnostic, not a contact/art pass; open hair/face surfaces can complicate interpretation"
+  }
+}

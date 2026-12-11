@@ -1,0 +1,217 @@
+{
+  "reference": "Existing Meshy gear source multiviews; front is source -Y, body +Y. Preserve their design; actual body rest surface/joints win fit.",
+  "parts": [
+    {
+      "name": "male-headgear",
+      "body": "ghost-male-meshy-001",
+      "joint": "Head",
+      "source": "headgear",
+      "position": [
+        -0.0036713778972625732,
+        -0.061588890850543976,
+        3.2704710960388184
+      ],
+      "scale": [
+        0.32,
+        0.34,
+        0.29
+      ],
+      "rotation": [
+        0,
+        0,
+        180
+      ],
+      "method": "Rest-world fit, original mesh/UV/PBR; actual body clearance and four views before correction",
+      "material": "Original Meshy PBR",
+      "reference": "gear-source-headgear/back.png"
+    },
+    {
+      "name": "male-left-pad",
+      "body": "ghost-male-meshy-001",
+      "joint": "LeftLeg",
+      "source": "pad",
+      "position": [
+        -0.26313522458076477,
+        0.03353622928261757,
+        1.1048222780227661
+      ],
+      "scale": [
+        0.22,
+        0.17,
+        0.2
+      ],
+      "rotation": [
+        0,
+        0,
+        180
+      ],
+      "frame": [
+        [
+          0.9917492270469666,
+          -0.011638268828392029,
+          0.12766358256340027
+        ],
+        [
+          0.0,
+          0.9958703517913818,
+          0.09078709781169891
+        ],
+        [
+          -0.1281929761171341,
+          -0.09003804624080658,
+          0.9876537322998047
+        ]
+      ],
+      "method": "Actual knee position and shin frame, original mesh/UV/PBR; measure skin clearance",
+      "material": "Original Meshy PBR",
+      "reference": "gear-source-pad/back.png"
+    },
+    {
+      "name": "male-right-pad",
+      "body": "ghost-male-meshy-001",
+      "joint": "RightLeg",
+      "source": "pad",
+      "position": [
+        0.27836307883262634,
+        0.02910931594669819,
+        1.1131290197372437
+      ],
+      "scale": [
+        0.22,
+        0.17,
+        0.2
+      ],
+      "rotation": [
+        0,
+        0,
+        180
+      ],
+      "frame": [
+        [
+          0.9913609027862549,
+          0.028496917337179184,
+          -0.12802986800670624
+        ],
+        [
+          0.0,
+          0.976112961769104,
+          0.21726346015930176
+        ],
+        [
+          0.13116297125816345,
+          -0.21538648009300232,
+          0.9676802158355713
+        ]
+      ],
+      "method": "Actual knee position and shin frame, original mesh/UV/PBR; measure skin clearance",
+      "material": "Original Meshy PBR",
+      "reference": "gear-source-pad/back.png"
+    },
+    {
+      "name": "female-headgear",
+      "body": "ghost-female-meshy-001",
+      "joint": "Head",
+      "source": "headgear",
+      "position": [
+        0.010324165225028992,
+        -0.026197731494903564,
+        3.3135781288146973
+      ],
+      "scale": [
+        0.35,
+        0.46,
+        0.29
+      ],
+      "rotation": [
+        0,
+        0,
+        180
+      ],
+      "method": "Rest-world fit, original mesh/UV/PBR; actual body clearance and four views before correction",
+      "material": "Original Meshy PBR",
+      "reference": "gear-source-headgear/back.png"
+    },
+    {
+      "name": "female-left-pad",
+      "body": "ghost-female-meshy-001",
+      "joint": "LeftLeg",
+      "source": "pad",
+      "position": [
+        -0.2829543948173523,
+        0.11008640378713608,
+        1.1038966178894043
+      ],
+      "scale": [
+        0.22,
+        0.17,
+        0.2
+      ],
+      "rotation": [
+        0,
+        0,
+        180
+      ],
+      "frame": [
+        [
+          0.9861576557159424,
+          -0.027955930680036545,
+          0.16343683004379272
+        ],
+        [
+          0.0,
+          0.9856842160224915,
+          0.16860166192054749
+        ],
+        [
+          -0.16581054031848907,
+          -0.16626781225204468,
+          0.972040057182312
+        ]
+      ],
+      "method": "Actual knee position and shin frame, original mesh/UV/PBR; measure skin clearance",
+      "material": "Original Meshy PBR",
+      "reference": "gear-source-pad/back.png"
+    },
+    {
+      "name": "female-right-pad",
+      "body": "ghost-female-meshy-001",
+      "joint": "RightLeg",
+      "source": "pad",
+      "position": [
+        0.3060552179813385,
+        0.11008718609809875,
+        1.1038962602615356
+      ],
+      "scale": [
+        0.22,
+        0.17,
+        0.2
+      ],
+      "rotation": [
+        0,
+        0,
+        180
+      ],
+      "frame": [
+        [
+          0.9861573576927185,
+          0.027956340461969376,
+          -0.1634388118982315
+        ],
+        [
+          1.862645371275562e-09,
+          0.9856842160224915,
+          0.1686020791530609
+        ],
+        [
+          0.16581256687641144,
+          -0.16626816987991333,
+          0.9720396399497986
+        ]
+      ],
+      "method": "Actual knee position and shin frame, original mesh/UV/PBR; measure skin clearance",
+      "material": "Original Meshy PBR",
+      "reference": "gear-source-pad/back.png"
+    }
+  ]
+}
