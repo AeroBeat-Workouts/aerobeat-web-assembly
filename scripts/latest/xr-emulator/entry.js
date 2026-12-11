@@ -90,7 +90,7 @@ addEventListener('resize', fitFov);
 
 // Keep DevUI out of the way: the controller panels and the 3D move/rotate gizmos stay hidden
 // until "Emulator controls" (top right) is toggled. The toolbar (incl. exit VR) stays visible.
-let showControls = false;
+let showControls = /[?&]devui=1\b/.test(location.search);  // handles hidden unless ?devui=1 or the toggle
 devui.devUIContainer.shadowRoot.appendChild(Object.assign(document.createElement('style'), {
   textContent: ':host(.abx-min) [style*="bottom: 8px"] { display: none !important; }',
 }));

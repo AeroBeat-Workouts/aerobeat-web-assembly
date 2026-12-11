@@ -53,6 +53,7 @@ sync_mirrors() { # pull GitHub into pico mirrors, then copy deltas to Spark (Spa
   local m; for m in "$MIRRORS"/*.git; do git -C "$m" fetch -q --prune origin || log "fetch failed: $m"; done
   rsync -a --delete "$MIRRORS/" "$SPARK:aerobeat-latest/mirrors/"
   rsync -a "$HERE/spark/latest-worker.sh" "$SPARK:aerobeat-latest/bin/latest-worker.sh"
+  [ -d "$HERE/checks" ] && rsync -a --delete "$HERE/checks/" "$SPARK:aerobeat-latest/bin/checks/"
 }
 
 banner() { # <file> <text>: small fixed label, no pointer events (CSP allows inline style)

@@ -131,6 +131,12 @@ for mode in exit-camera-only preview35-home-only preview35-content-only preview3
   run mock-\$mode node design/menu-layouts/tools/e2e.mjs '$URL' \$f
   [ "\$(cat '$OUT/mock-'\$mode.exit)" = 0 ] || run mock-\$mode-retry node design/menu-layouts/tools/e2e.mjs '$URL' \$f
 done
+# Pipeline-owned guard checks (scripts/latest/checks/mock-*.mjs, copied beside this worker).
+for c in \$HOME/aerobeat-latest/bin/checks/mock-*.mjs; do
+  [ -f "\$c" ] || continue; n=\$(basename "\$c" .mjs)
+  cp "\$c" "./.latest-\$n.mjs"; run \$n node "./.latest-\$n.mjs" '$URL'
+  [ "\$(cat '$OUT/'\$n.exit)" = 0 ] || run \$n-retry node "./.latest-\$n.mjs" '$URL'; rm -f "./.latest-\$n.mjs"
+done
 git checkout -q -- design/components 2>/dev/null
 EOF
     fi
