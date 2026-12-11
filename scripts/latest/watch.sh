@@ -145,7 +145,7 @@ results_mock() {
   local d=$1 f m
   for f in "$d"/mock-*.log; do
     m=$(basename "$f" .log); m=${m#mock-}
-    sed -n -E 's/^  (ok|FAIL) +(.*)$/\1\t\2/p' "$f" | awk -F'\t' -v m="$m" '{print m "\t" $2 "\t" ($1=="ok"?"pass":"fail")}'
+    sed -n -E 's/^  (ok|FAIL) +(.*)$/\1\t\2/p' "$f" | awk -F'\t' -v m="$m" '{n=$2; i=index(n, ": {"); if(!i) i=index(n, ": ["); if(i) n=substr(n,1,i-1); print m "\t" n "\t" ($1=="ok"?"pass":"fail")}'
     grep -q -E '^[0-9]+ passed, [0-9]+ failed' "$f" && printf '%s\trunner completed\tpass\n' "$m" || printf '%s\trunner completed\tfail\n' "$m"
     awk '/^PAGE ERRORS/{e=1;next} e&&NF{print}' "$f" | grep -q . && printf '%s\tno page errors\tfail\n' "$m" || printf '%s\tno page errors\tpass\n' "$m"
   done
@@ -211,6 +211,9 @@ notify() { # one batched message per owner per tested build
   [ -n "$new_fail" ] && body+=$'\nNEW FAILURES:\n'"$(printf '%s\n' "$new_fail" | head -12 | sed 's/^/- /')"
   [ "$(printf '%s\n' "$new_fail" | grep -c .)" -gt 12 ] && body+=$'\n- … (see results.tsv)'
   [ -n "$fixed" ] && body+=$'\nFIXED:\n'"$(printf '%s\n' "$fixed" | head -12 | sed 's/^/- /')"
+  local still; still=$(awk -F'\t' '$3=="fail"{print $1" · "$2}' "$run/results.tsv" | grep -vxF -f <(printf '%s\n' "$new_fail") | head -8 || true)
+  [ -n "$still" ] && body+=$'\nStill failing (already reported):\n'"$(printf '%s\n' "$still" | cut -c1-160 | sed 's/^/- /')"
+  body+=$'\n(A failure counts only if it repeats on an immediate retry.)'
   if [ "$kind" = rc ]; then body+=$'\nRelease candidate (pinned build).'
   else
     local repo=aerobeat-web-assembly
