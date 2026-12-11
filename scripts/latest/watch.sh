@@ -103,9 +103,13 @@ deploy() { # game|mock
   # 2D emulated VR: ?vr=emulate loads IWER + DevUI (mouse-drag look, emulated controllers) before the app.
   [ -f "$HERE/xr-emulator/dist/xr-emulator.js" ] || (cd "$HERE/xr-emulator" && npm ci -s --no-audit --no-fund && npm run -s build)
   cp "$HERE/xr-emulator/dist/xr-emulator.js" "$HERE/xr-emulator/loader.js" "$out/"
-  python3 - "$out/$entry" <<'PY'
-import sys; p = sys.argv[1]; s = open(p, encoding='utf-8').read()
-i = s.find('<head>') + len('<head>'); s = s[:i] + '\n<script src="./loader.js"></script>' + s[i:]
+  python3 - "$out/$entry" "$kind" <<'PY'
+import sys; p, kind = sys.argv[1], sys.argv[2]; s = open(p, encoding='utf-8').read()
+# The mock shows the current Home v2 flow only with ?review=home-v2 (its default is the legacy menu), so the
+# latest-ui page defaults to it before the app reads the URL. An explicit ?review= is left alone.
+home = ("\n<script>if(!/[?&]review=/.test(location.search))history.replaceState(null,'',location.pathname+"
+        "(location.search?location.search+'&':'?')+'review=home-v2'+location.hash)</script>") if kind == 'mock' else ''
+i = s.find('<head>') + len('<head>'); s = s[:i] + home + '\n<script src="./loader.js"></script>' + s[i:]
 open(p, 'w', encoding='utf-8').write(s)
 PY
   local toggle="<a href=\"?vr=emulate\" style=\"pointer-events:auto;color:#FFD978;margin-left:8px\">2D VR emulator</a>"
