@@ -30,6 +30,7 @@ import { createApiContent, fetchPremiumPlaylists, toMenuPlaylist } from "./api-c
 import { createNextSongPreparation } from "./next-song.js";
 import { createSongPreparation, preparationFailureDetails } from "./song-preparation.js";
 import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection } from "./run-recipe.js";
+import { effectiveAthleteDifficulty, initialPreparedDifficulty } from "../athlete-adaptive.js";
 import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, inboxPlace, isRemovedSong, markReadLocally, messagePageCard, messagePlace, mountMenuQuad, removedPlaylistCard, removedPlaylistItem, removedPlaylistPlace, removedSongCard, removedSongItem, removedSongPlace, withIconArt } from "./dmca-ui.js";
 import { createAuth } from "./auth.js";
 import { createMyMusic } from "./my-music.js";
@@ -107,12 +108,17 @@ const pick = (/** @type {{provider: string, mapId: string}} */ song, /** @type {
 const apiContent = createApiContent({ game, say, getToken: auth.getToken, signedIn: () => auth.signedIn, tokenReady: auth.tokenReady, pick });
 // Preparation belongs to the exact run, not mutable Preview choices at a later poll.
 const nextSong = createNextSongPreparation(async (map, via, options, run) => {
-  if (map.library) return map.library;
+  if (map.library) {
+    const difficulty = run.settings?.difficulty;
+    if (effectiveAthleteDifficulty(difficulty).mode === "automatic") return map.library;
+    const song = game.libraryView.songs.find((song) => song.collectionId === map.library.collectionId);
+    return { ...map.library, packageId: initialPreparedDifficulty(song?.difficulties ?? [], difficulty).packageId };
+  }
   const recipe = selectedApiRecipe(/** @type {Record<string, any>} */ (run).recipe);
   // Catalog-only BeatSaver cards use the same server preparation as API cards.
   // A cache miss must never generate charts on the athlete's XR render thread.
   const song = apiContent.isApiSong(map) ? map : { ...map, provider: "beatsaver", mapId: map.id };
-  const selection = await apiContent.prepare(song, via, { ...options, recipe, deferRefresh: options.background,
+  const selection = await apiContent.prepare(song, via, { ...options, recipe, difficulty: run.settings?.difficulty, deferRefresh: options.background,
     // Preview owners have no run purpose until actual Workout promotion.
     // Authorized next-song prefetch already belongs to a real playing run.
     readOnly: options.background && !run.purpose,
