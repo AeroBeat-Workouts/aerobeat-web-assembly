@@ -1516,7 +1516,8 @@ export class AeroGame extends HTMLElement {
     const fresh = state.running && state.graph === this.graph && (!state.pausedOwner || this.isPausedBodyCalibrationCurrent(state)) && !document.hidden && age >= 0 && age < limit;
     const tracking = fresh && (state.source === "webcam" ? state.graph.input.captureBodyMetrics() !== null :
       state.trackingCurrent === true && state.host.app.xr.active && state.host.app.xr.session === state.xrSession);
-    const status = ["measured", "restored"].includes(state.status) && !tracking ? "pending" : state.status;
+    // A genuine commit survives transient pose loss; live fields remain independent.
+    const status = state.status;
     return Object.freeze({ source: state.source, status, fresh, tracking, calibrationId: tracking ? state.calibrationId : null,
       measuredProfile: this.captureBodyMetrics(state.source),
       ...(state.source === "xr" ? { progress: state.running && !document.hidden ? state.captureProgress ?? 0 : 0 } : {}) });
@@ -1816,20 +1817,23 @@ export class AeroGame extends HTMLElement {
         state.poseIdentity = identity; state.lastPoseTimestamp = frame.timestampMs;
         graph.input.processPoseSample(frame, { sourceAspectRatio: surface.sourceAspectRatio, sourceChangeId: this.lastCameraIdentity });
       } else graph.input.advanceTime(now);
-      const model = graph.input.getCalibrationModel();
-      if (!model.freshCalibrationRequired && graph.input.captureBodyMetrics() !== null) {
+      const model = graph.input.getCalibrationModel(), captured = graph.input.captureBodyMetrics();
+      if (!model.freshCalibrationRequired && captured !== null) {
+        // Only an actual new native T-pose commit replaces prior measured geometry.
+        if (model.calibrationMethod === "measured_t_pose" && state.calibrationId !== model.calibrationId) {
+          state.profile = null; state.measuredProfile = captured;
+        }
         state.calibrationId = model.calibrationId;
         state.measuredAt = state.lastPoseTimestamp;
-        state.nativeProfile = state.profile ?? graph.input.captureBodyMetrics();
-        if (state.profile === null && model.calibrationMethod === "measured_t_pose" && state.measuredProfile === null) state.measuredProfile = graph.input.captureBodyMetrics();
+        state.nativeProfile = state.profile ?? captured;
         state.status = model.calibrationMethod === "measured_t_pose" ? "measured" : "restored";
-      } else { state.status = "pending"; state.calibrationId = null; }
+      } else if (!state.profile && !state.measuredProfile && !state.nativeProfile) { state.status = "pending"; state.calibrationId = null; }
       return;
     }
     state.trackingCurrent = false;
     const xr = state.host.app.xr;
     if (!xr.active || xr.session !== state.xrSession) { state.status = "pending"; this.hostedVrCalibration = null; void this.cancelBodyCalibration(); return; }
-    if (!xr.views?.list?.length) { state.tposeSinceMs = null; state.captureProgress = 0; if (now - state.measuredAt >= XR_LOSS_PAUSE_MS) this.hostedVrCalibration = null; return; }
+    if (!xr.views?.list?.length) { state.tposeSinceMs = null; state.captureProgress = 0; if (!state.profile && !state.measuredProfile && now - state.measuredAt >= XR_LOSS_PAUSE_MS) this.hostedVrCalibration = null; return; }
     const sources = (xr.input?.inputSources ?? []).filter(input => input.grip && !input.hand && (state.activeHand ? input.handedness === state.activeHand : ["left", "right"].includes(input.handedness)));
     if (state.xrSources && (state.xrSources.length !== sources.length || state.xrSources.some((input, index) => input !== sources[index]))) {
       state.status = "pending"; this.hostedVrCalibration = null; void this.cancelBodyCalibration(); return;
@@ -1858,11 +1862,11 @@ export class AeroGame extends HTMLElement {
     if (restored) state.measuredAt = now;
     if (!body) {
       state.tposeSinceMs = null; state.captureProgress = 0;
-      if (now - state.measuredAt >= XR_LOSS_PAUSE_MS) { state.status = "pending"; state.calibrationId = null; this.hostedVrCalibration = null; }
+      if (!profile && now - state.measuredAt >= XR_LOSS_PAUSE_MS) { state.status = "pending"; state.calibrationId = null; this.hostedVrCalibration = null; }
       return;
     }
-    // A relaxed UI button press is not a new capture until a genuine T-pose begins.
-    if (capturing) state.status = "pending";
+    // Replacement attempts retain a genuine prior commit until a new full hold succeeds.
+    if (capturing && !profile) state.status = "pending";
     if (!capturing && state.status !== "pending") { state.measuredAt = now; return; }
     if (capturing) {
       if (state.tposeSinceMs === null) { state.tposeSinceMs = now; state.captureProgress = 0; return; }

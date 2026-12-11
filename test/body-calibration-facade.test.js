@@ -134,7 +134,7 @@ test('pre-song webcam measures native T-pose without content/gameplay/audio or H
   assert.equal(h.input.getCalibrationModel().calibrationMethod,'restored_profile');
   assert.notEqual(h.input.getCalibrationModel().calibrationId,snapshot.calibrationId);
   h.input.advanceTime(2900);h.tick(2900,null);assert.deepEqual(h.game.captureBodyMetrics('webcam'),snapshot.measuredProfile,'proven genuine measurement survives loss independently of current readiness');
-  assert.equal(h.game.getBodyCalibrationSnapshot().tracking,false);assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending');assert.equal(h.game.getBodyFramingSnapshot().fresh,false);
+  assert.equal(h.game.getBodyCalibrationSnapshot().tracking,false);assert.equal(h.game.getBodyCalibrationSnapshot().status,'measured');assert.equal(h.game.getBodyFramingSnapshot().fresh,false);
 });
 
 test('webcam reload restore queues until new native torso/arms; no T-pose or restored recapture',async t=>{
@@ -214,7 +214,7 @@ test('XR release/rehold replaces saved and then measured geometry only after eac
   assert.equal(h.game.getBodyCalibrationSnapshot().status,'restored');
   const wider={head:tpose.head,grips:{left:pose(-1,1.45,0),right:pose(1,1.45,0)}};
   h.xr(wider);h.buttons('grip');h.tick(100);h.tick(600);
-  assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending','previous completion is not Continue authority during a new hold');
+  assert.equal(h.game.getBodyCalibrationSnapshot().status,'restored','prior genuine saved geometry remains usable during an unfinished replacement');
   assert.equal(h.game.bodyCalibration.profile,saved);assert.equal(h.game.hostedVrCalibration.bodyMetricsProfile,saved);
   h.buttons();h.tick(700);assert.equal(h.game.getBodyCalibrationSnapshot().status,'restored');
   assert.equal(h.game.captureBodyMetrics('xr'),null,'aborted rehold never manufactures a measured replacement');
@@ -230,7 +230,7 @@ test('XR release/rehold replaces saved and then measured geometry only after eac
   assert.notEqual(second.calibrationId,firstId);assert.equal(second.measuredProfile.armSpanM,xrTposeCalibration(widest.grips,widest.head).armSpanM);
 });
 
-for(const returning of [false,true])test(`XR relaxed mixed-button Continue preserves ${returning?'restored':'measured'} readiness, but a real new partial pose still gates`,async t=>{
+for(const returning of [false,true])test(`XR relaxed mixed-button Continue and aborted rehold retain the real ${returning?'restored':'measured'} commit`,async t=>{
   const h=harness(t);await h.game.requestBodyCalibration({source:'xr',host:h.host});h.buttons('grip');h.tick(0);h.tick(1000);
   const profile=h.game.captureBodyMetrics('xr');h.buttons();
   const relaxed={head:pose(4,1.1,-2),grips:{left:pose(3.8,.8,-2),right:pose(4.2,.8,-2)}};
@@ -246,13 +246,13 @@ for(const returning of [false,true])test(`XR relaxed mixed-button Continue prese
   h.tick(3200);assert.equal(h.game.getBodyCalibrationSnapshot().status,before.status);
   assert.equal(h.game.hostedVrCalibration,kept);assert.equal(h.game.bodyCalibrationSequence,seq,'no eligible T-pose means no new capture');
   h.xr(tpose);h.tick(3300);h.tick(3800);const partial=h.game.getBodyCalibrationSnapshot();
-  assert.equal(partial.status,'pending');assert.equal(partial.progress,.5);assert.equal(partial.tracking,true);
-  h.xr(relaxed);h.tick(3900);assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending','lowering during a genuine partial hold cannot recover Continue while still held');
-  assert.equal(h.game.getBodyCalibrationSnapshot().progress,0);
-  h.buttons();h.tick(4000);assert.equal(h.game.getBodyCalibrationSnapshot().status,'restored');
+  assert.equal(partial.status,before.status,'prior genuine commit remains usable during replacement attempt');assert.equal(partial.progress,.5);assert.equal(partial.tracking,true);
+  h.xr(relaxed);h.tick(3900);assert.equal(h.game.getBodyCalibrationSnapshot().status,before.status,'aborted rehold cannot erase prior genuine completion while still held');
+  assert.equal(h.game.getBodyCalibrationSnapshot().progress,0);assert.equal(h.game.getBodyCalibrationSnapshot().calibrationId,before.calibrationId);
+  h.buttons();h.tick(4000);assert.equal(h.game.getBodyCalibrationSnapshot().status,before.status);
   h.host.camera.getLocalPosition=()=>null;h.buttons('grip','trigger');h.tick(4100);
-  assert.equal(h.game.getBodyCalibrationSnapshot().tracking,false,'relaxed readiness never bypasses missing actual head tracking');
-  assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending');assert.equal(h.game.getBodyCalibrationSnapshot().calibrationId,null);
+  assert.equal(h.game.getBodyCalibrationSnapshot().tracking,false,'committed readiness never pretends missing actual head tracking is live');
+  assert.equal(h.game.getBodyCalibrationSnapshot().status,before.status);assert.equal(h.game.getBodyCalibrationSnapshot().calibrationId,null);
 });
 
 test('existing XR cancellation stops Home recapture while keeping genuine metrics and hosted Play geometry',async t=>{
@@ -270,13 +270,12 @@ test('existing XR cancellation stops Home recapture while keeping genuine metric
   assert.notEqual(h.game.getBodyCalibrationSnapshot().calibrationId,first.calibrationId);
 });
 
-for(const activeHand of ['left','right'])for(const remote of [false,true])test(`${activeHand}-hand gameplay: genuine both-controller rehold replaces old both profile through normal ${remote?'account':'guest'} saveMeasured`,async t=>{
+for(const activeHand of ['left','right'])test(`${activeHand}-hand gameplay: genuine both-controller rehold replaces old both profile through normal browser-local saveMeasured`,async t=>{
   const h=harness(t);await h.game.requestBodyCalibration({source:'xr',host:h.host});h.buttons('trigger');h.tick(0);h.tick(1000);
   const old=h.game.captureBodyMetrics('xr');assert.equal(old.spanMeasurement,'both');
-  const data=new Map(),writes=[];let account={schemaVersion:1,profiles:{xr:old}};
+  const data=new Map();
   const profile=createCalibrationProfile({storage:{getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value),removeItem:key=>data.delete(key)},native:{webcam:isBodyMetricsProfile,xr:isXrBodyMetrics}});
-  if(remote)await profile.setAccount({signedIn:true,profile:{load:async()=>account,save:async patch=>{writes.push(patch);account={schemaVersion:1,profiles:{...account.profiles,...patch.profiles}};return account;}}});
-  else await profile.saveMeasured({schemaVersion:1,profiles:{xr:old}},{calibrationMethod:'measured_t_pose'});
+  profile.setInputMode('vr');await profile.saveMeasured({schemaVersion:1,profiles:{xr:old}},{calibrationMethod:'measured_t_pose'});
   h.game.workoutModifiers={...defaultWorkoutModifiers,oneHanded:activeHand};h.buttons();
   await h.game.requestBodyCalibration({source:'xr',host:h.host,profile:old});h.tick(1100);
   const wider={head:tpose.head,grips:{left:pose(-1,1.45,0),right:pose(1.1,1.45,0)}};
@@ -288,7 +287,7 @@ for(const activeHand of ['left','right'])for(const remote of [false,true])test(`
   assert.equal(h.game.bodyCalibration.activeHand,activeHand,'gameplay choice remains unchanged');
   await profile.saveMeasured({schemaVersion:1,profiles:{xr:measured.measuredProfile}},{calibrationMethod:'measured_t_pose'});
   assert.deepEqual(profile.metrics().profiles.xr,measured.measuredProfile);assert.notDeepEqual(profile.metrics().profiles.xr,old);
-  if(remote){assert.equal(writes.length,1);assert.deepEqual(writes[0].profiles.xr,measured.measuredProfile);}
+  assert.equal(profile.setup({activeHand}).needsCalibration,false,'valid saved current mode is independent of transient native tracking');
 });
 
 for(const activeHand of ['left','right'])test(`${activeHand}-hand gameplay cannot measure with only its selected controller or only one posed arm`,async t=>{
@@ -349,6 +348,29 @@ test('XR restore needs actual current views/head/required grips, and cancels on 
   h.host.app.xr.session={};h.tick(30);assert.equal(h.game.getBodyCalibrationSnapshot().status,'cancelled');
 });
 
+for(const restored of [false,true])test(`explicit webcam owner retains ${restored?'restored':'measured'} commit through native T-pose abort and publishes a genuine replacement`,async t=>{
+  const h=harness(t);await h.game.requestBodyCalibration({source:'webcam',...(restored?{profile:webcamProfile()}:{})});
+  for(let n=0;n<=2000;n+=250)h.tick(n,frame(n,{tpose:!restored,full:true}));
+  const first=h.game.getBodyCalibrationSnapshot(),old=h.game.bodyCalibration.nativeProfile;
+  for(let n=2250;n<=4000;n+=250)h.tick(n,frame(n,{full:true}));
+  h.tick(4500,frame(4500,{tpose:true,full:true}));h.tick(4750,frame(4750,{tpose:true,full:true}));
+  assert.equal(h.game.getBodyCalibrationSnapshot().status,first.status,'native partial hold must retain actual prior completion');
+  h.tick(5000,frame(5000,{full:true}));assert.equal(h.game.getBodyCalibrationSnapshot().status,first.status);
+  assert.deepEqual(h.game.bodyCalibration.nativeProfile,old,'aborted native T-pose cannot replace geometry');
+  for(let n=5500;n<=7500;n+=250){
+    const sample=frame(n,{tpose:true,full:true});
+    for(const point of sample.landmarks){const x={left_shoulder:.58,right_shoulder:.42,left_elbow:.68,right_elbow:.32,left_wrist:.78,right_wrist:.22}[point.name];if(x!==undefined)point.x=x;}
+    h.tick(n,sample);
+  }
+  const actual=h.input.captureBodyMetrics(),model=h.input.getCalibrationModel(),replacement=h.game.getBodyCalibrationSnapshot();
+  assert.notEqual(model.calibrationId,first.calibrationId,'actual existing SDK committed a new native hold');
+  assert.equal(model.calibrationMethod,'measured_t_pose');assert.ok(actual);assert.notDeepEqual(actual,old);
+  assert.equal(replacement.status,'measured');assert.deepEqual(replacement.measuredProfile,actual);
+  assert.deepEqual(h.game.bodyCalibration.nativeProfile,actual);assert.equal(h.game.bodyCalibration.profile,null);
+  h.clock(8500);const stale=h.game.getBodyCalibrationSnapshot();
+  assert.equal(stale.fresh,false);assert.equal(stale.tracking,false);assert.equal(stale.status,'measured');assert.deepEqual(stale.measuredProfile,actual);
+});
+
 for (const restored of [false,true]) test(`scheduled webcam pump stays live on Home after ${restored?'restored':'measured'} commit without another camera/CV start`,async t=>{
   const h=harness(t), saved=webcamProfile();
   await h.game.requestBodyCalibration({source:'webcam',...(restored?{profile:saved}:{})});
@@ -371,27 +393,23 @@ for (const restored of [false,true]) test(`scheduled webcam pump stays live on H
   assert.equal(h.game.restoreBodyCalibrationForPlay(),true,'current-source Play requests fresh native restoration');
 });
 
-for(const restored of [false,true])test(`XR public snapshot demotes current lost tracking after ${restored?'restore':'measurement'} without discarding genuine candidate`,async t=>{
+for(const restored of [false,true])test(`XR committed ${restored?'restored':'measured'} status is independent of honest current tracking/freshness`,async t=>{
   const h=harness(t);await h.game.requestBodyCalibration({source:'xr',host:h.host,...(restored?{profile:xrProfile()}:{})});
-  if(!restored)h.buttons('trigger');
-  h.tick(0);h.tick(1000);
-  const committed=h.game.getBodyCalibrationSnapshot(), candidate=committed.measuredProfile;
-  assert.equal(committed.tracking,true);assert.equal(committed.fresh,true);
-  assert.equal(candidate!==null,!restored);
-  const readHead=h.host.camera.getLocalPosition;
-  h.host.camera.getLocalPosition=()=>null;h.tick(1010);
+  if(!restored)h.buttons('trigger');h.tick(0);h.tick(1000);
+  const committed=h.game.getBodyCalibrationSnapshot(),candidate=committed.measuredProfile,kept=h.game.hostedVrCalibration;
+  assert.equal(committed.tracking,true);assert.equal(committed.fresh,true);assert.equal(candidate!==null,!restored);
+  const readHead=h.host.camera.getLocalPosition;h.host.camera.getLocalPosition=()=>null;h.tick(1010);
   let current=h.game.getBodyCalibrationSnapshot();
-  assert.equal(current.tracking,false);assert.equal(current.status,'pending');assert.equal(current.calibrationId,null);
-  assert.deepEqual(current.measuredProfile,candidate);
-  h.tick(1400);assert.equal(h.game.getBodyCalibrationSnapshot().fresh,false);
+  assert.equal(current.tracking,false);assert.equal(current.status,committed.status);assert.equal(current.calibrationId,null);
+  assert.deepEqual(current.measuredProfile,candidate);h.tick(1400);assert.equal(h.game.getBodyCalibrationSnapshot().fresh,false);
+  assert.equal(h.game.hostedVrCalibration,kept,'tracking loss does not discard genuine proportions');
   h.host.camera.getLocalPosition=readHead;
   h.host.app.xr.input.inputSources.forEach(input=>{input.getLocalPosition=()=>({x:input.handedness==='left'?-.2:.2,y:.9,z:0});});
   h.tick(1500);current=h.game.getBodyCalibrationSnapshot();
-  assert.equal(current.tracking,true);assert.equal(current.fresh,true);assert.equal(current.status,'restored');
-  assert.notEqual(current.calibrationId,committed.calibrationId);
-  assert.deepEqual(current.measuredProfile,candidate,'relaxed current tracking cannot recapture or replace original provenance');
+  assert.equal(current.tracking,true);assert.equal(current.fresh,true);assert.equal(current.status,committed.status);
+  assert.equal(current.calibrationId,committed.calibrationId);assert.deepEqual(current.measuredProfile,candidate);
   h.clock(2000);current=h.game.getBodyCalibrationSnapshot();
-  assert.equal(current.fresh,false);assert.equal(current.tracking,false);assert.equal(current.status,'pending');
+  assert.equal(current.fresh,false);assert.equal(current.tracking,false);assert.equal(current.status,committed.status);
   assert.deepEqual(current.measuredProfile,candidate);
 });
 
@@ -458,9 +476,9 @@ test('paused XR uses only current native host poses/hold and applies to SAME pre
   h.host.camera.getLocalPosition=readHead;
   h.xr({head:tpose.head,grips:{left:pose(-.2,.9,0),right:pose(.2,.9,0)}});
   const recovered=h.pausedTick(1600);
-  assert.equal(recovered.status,'restored');assert.equal(recovered.tracking,true);
+  assert.equal(recovered.status,done.status);assert.equal(recovered.tracking,true);
   assert.equal(recovered.measuredProfile,done.measuredProfile,'recovery retains only THIS request genuine measured candidate');
-  assert.equal(game.graph.renderer.rigs.length,2);assert.equal(game.xrPresentation,presentation);
+  assert.equal(game.graph.renderer.rigs.length,1,'tracking recovery does not replace the committed geometry');assert.equal(game.xrPresentation,presentation);
   await game.cancelPausedBodyCalibration();assert.equal(game.hostedVr,host);
 });
 
