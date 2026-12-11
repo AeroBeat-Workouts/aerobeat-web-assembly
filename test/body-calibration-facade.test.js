@@ -82,7 +82,7 @@ function harness(t, { cold = false, audioOnly = false } = {}) {
   const imports={isBodyMetricsProfile,captureXrBodyMetrics,isXrBodyMetrics,restoreXrBodyMetrics,xrTposeCalibration,xrModeCalibration,xrRendererRig,defaultWorkoutModifiers,createLiveCameraSourceDescriptor,createLockedVideoFrameSource,
     aeroGameMediaLeaseCoordinator:lease,document:doc,performance:{now:()=>now},XR_LOSS_PAUSE_MS:300,XR_TPOSE_HOLD_MS:1000,
     requestAnimationFrame:callback=>{callbacks.set(++seq,callback);return seq;},cancelAnimationFrame:id=>callbacks.delete(id)};
-  for(const name of ['attachRetainedCamera','updateCameraIdentity','getBodyCalibrationSnapshot','captureBodyMetrics','getBodyFramingSnapshot','cancelBodyTracking','cancelBodyCalibration','restoreBodyCalibrationForPlay','requestBodyCalibration','runBodyCalibrationFrame','canRequestPausedBodyCalibration','isPausedBodyCalibrationCurrent','requestPausedBodyCalibration','advancePausedBodyCalibration','cancelPausedBodyCalibration']) game[name]=method(name,imports);
+  for(const name of ['attachRetainedCamera','updateCameraIdentity','getBodyCalibrationSnapshot','captureBodyMetrics','setBodyCalibrationCaptureEnabled','getBodyFramingSnapshot','cancelBodyTracking','cancelBodyCalibration','restoreBodyCalibrationForPlay','requestBodyCalibration','runBodyCalibrationFrame','canRequestPausedBodyCalibration','isPausedBodyCalibrationCurrent','requestPausedBodyCalibration','advancePausedBodyCalibration','cancelPausedBodyCalibration']) game[name]=method(name,imports);
   const tick=(time,sample)=>{now=time;if(sample!==undefined)latest=sample;game.runBodyCalibrationFrame(game.bodyCalibration,now);};
   t.after(async()=>{await game.cancelBodyCalibration();input.destroy();unregister();});
   const pump=(time,sample)=>{
@@ -227,6 +227,50 @@ test('XR release/rehold replaces saved and then measured geometry only after eac
   assert.equal(h.game.hostedVrCalibration.bodyMetricsProfile,first);
   h.tick(3000);const second=h.game.getBodyCalibrationSnapshot();assert.equal(second.status,'measured');
   assert.notEqual(second.calibrationId,firstId);assert.equal(second.measuredProfile.armSpanM,xrTposeCalibration(widest.grips,widest.head).armSpanM);
+});
+
+test('XR Continue seam disables only capture: same owner/tracking/geometry survive Home rehold, fresh explicit request re-enables',async t=>{
+  const h=harness(t);await h.game.requestBodyCalibration({source:'xr',host:h.host});h.buttons('trigger');h.tick(0);h.tick(1000);
+  const owner=h.game.bodyCalibration,first=h.game.getBodyCalibrationSnapshot(),kept=h.game.hostedVrCalibration;
+  const seq=h.game.bodyCalibrationSequence,onFrame=owner.onFrame;
+  const disabled=h.game.setBodyCalibrationCaptureEnabled(false);
+  assert.equal(disabled.status,first.status);assert.equal(disabled.calibrationId,first.calibrationId);
+  assert.equal(disabled.fresh,true);assert.equal(disabled.tracking,true);assert.equal(disabled.progress,0);
+  assert.equal(disabled.measuredProfile,first.measuredProfile);
+  h.buttons();h.tick(1100);
+  const wider={head:tpose.head,grips:{left:pose(-1,1.45,0),right:pose(1,1.45,0)}};
+  h.xr(wider);h.buttons('grip','trigger');h.tick(1200);h.tick(5200);
+  const home=h.game.getBodyCalibrationSnapshot();
+  assert.equal(h.game.bodyCalibration,owner);assert.equal(owner.running,true);assert.equal(owner.onFrame,onFrame);assert.equal(h.updates.size,1);
+  assert.equal(home.status,'measured');assert.equal(home.fresh,true);assert.equal(home.tracking,true);assert.equal(home.progress,0);
+  assert.equal(home.calibrationId,first.calibrationId);assert.equal(home.measuredProfile,first.measuredProfile);
+  assert.equal(h.game.hostedVrCalibration,kept);assert.equal(h.game.bodyCalibrationSequence,seq,'Home button hold cannot capture');
+  await h.game.requestBodyCalibration({source:'xr',host:h.host,profile:first.measuredProfile});
+  assert.notEqual(h.game.bodyCalibration,owner);assert.equal(h.game.bodyCalibration.captureEnabled,true,'new explicit owner enables capture');
+  h.tick(6000);h.tick(6999);assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending');
+  h.tick(7000);const replacement=h.game.getBodyCalibrationSnapshot();
+  assert.equal(replacement.status,'measured');assert.notEqual(replacement.calibrationId,first.calibrationId);
+  assert.equal(replacement.measuredProfile.armSpanM,xrTposeCalibration(wider.grips,wider.head).armSpanM);
+});
+
+test('XR capture-disable clears an unfinished accumulator without inventing completion or readiness',async t=>{
+  const h=harness(t);await h.game.requestBodyCalibration({source:'xr',host:h.host});h.buttons('grip');h.tick(0);h.tick(600);
+  assert.equal(h.game.getBodyCalibrationSnapshot().progress,.6);
+  const disabled=h.game.setBodyCalibrationCaptureEnabled(false);
+  assert.equal(disabled.status,'pending');assert.equal(disabled.fresh,false);assert.equal(disabled.tracking,false);
+  assert.equal(disabled.calibrationId,null);assert.equal(disabled.measuredProfile,null);assert.equal(disabled.progress,0);
+  h.tick(3000);assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending');
+  h.game.setBodyCalibrationCaptureEnabled(true);h.tick(3100);h.tick(4099);
+  assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending','disabled time cannot carry into a new hold');
+  h.tick(4100);assert.equal(h.game.getBodyCalibrationSnapshot().status,'measured');
+});
+
+test('XR capture-enable API leaves webcam native hold and owner unchanged',async t=>{
+  const h=harness(t);await h.game.requestBodyCalibration({source:'webcam'});const owner=h.game.bodyCalibration;
+  h.game.setBodyCalibrationCaptureEnabled(false);
+  assert.equal(h.game.bodyCalibration,owner);assert.equal(owner.running,true);assert.equal(owner.captureEnabled,true);
+  for(let n=0;n<=2000;n+=250)h.tick(n,frame(n,{tpose:true}));
+  assert.equal(h.game.getBodyCalibrationSnapshot().status,'measured');assert.ok(h.game.captureBodyMetrics('webcam'));
 });
 
 for(const loss of ['views','pose','source','session','hidden'])test(`XR ${loss} loss cannot finish an interrupted button/pose hold`,async t=>{
