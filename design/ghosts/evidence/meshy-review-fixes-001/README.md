@@ -1,26 +1,33 @@
-# Equipment review corrections — early body integration candidate
+# Equipment review corrections — integration candidates
 
-**Not art acceptance. Not an installed-game or Quest pass.** Saber/glove/gear fitting and the full critic loop remain in progress under Bead v46kl.
+**Not final art acceptance. Not an installed-game or physical Quest pass.** Bead v46kl owns the remaining hand repair, gear fits and fresh critic loop. Original Meshy inputs remain untouched in `../meshy-remesh-001/`.
 
-## Working body slice
+## Bodies
 
-`fitted/ghost-{male,female}-meshy-001.glb` keeps the original nude base,4000 triangles and31-joint rig. It adds two initially-zero shape keys, `grip` and `fist`, with dense POSITION and NORMAL targets. Existing rest binds and separate garments are preserved. Do not add clothes to the base texture.
+`fitted/ghost-{male,female}-meshy-001.glb` currently keeps the nude base,4000triangles and31-joint rig. Two initially-zero shape keys, `grip` and `fist`, contain dense POSITION/NORMAL targets. Existing rest binds and separate garments remain compatible. `fitted/source/ghost-{male,female}-grip-fist.blend` retains small editable body/rig scenes, not the huge raw glove reference.
 
-`fitted/source/ghost-{male,female}-grip-fist.blend` is the editable source for each body. These small libraries contain a scene with that body, its armature and morphs, not the large untouched glove reference.
+The early thumb/index flap was removed (`hand-morph-debug.md`). A fresh40-image critique still rejects flattened/pinched curls and unopposed thumbs. These bodies are NOT approved. The next hand-only repair may use≤5000triangles, approved by C4 December11 at10:42ET and conditional on the existing real Quest performance check. Rest shape,31joints and all other budgets stay unchanged.
 
-A first female thumb transform visibly sheared the index/web. The controlled diagnosis and before/after renders are in `hand-morph-debug.md`. Removing that extra transform removed the large flap. The remaining angular finger shapes still need fitted-prop inspection and fresh art review; they are not a final visual pass.
+## Real props, first fits
+
+`fitted/saber/ghost-{male,female}-{right,left}-saber.glb` and `fitted/gloves/ghost-{male,female}-{right,left}-glove.glb` are actual textured meshes, not proxies. Each has an adjacent small editable `.blend` scene. Their first fits are retained for integration; thumb poke-through is visible and must be fixed in the hand, not hidden with gloves.
+
+- Saber:1755triangles, one mesh/primitive/material,1024RGBA base atlas, emission atlas with strength5 and metallic/roughness atlas. Its1601 opaque hilt/core triangles precede154 translucent outer-blade triangles. The jagged hilt top is cut/capped. Gray text background remains seamless; the canonical wrist-trace01 logo is painted directly into the texture. Source image geometry is in `references/`.
+- Gloves:2000triangles each. Original Meshy geometry/UV/PBR are retained; the opposite hand is mirrored with corrected winding/normals. Disc/underside and branding review remain open.
+- All eight exports: UV0/NORMAL, no skin/morph, identity object transform, exact rig joint/body tags. Gloves use body scale; sabers equipment scale. Names follow the actual rigs: Right+X, Left−X.
+- Saber geometry retains its0.75-unit length. Authoring accounts for the measured equipment/body ratio2.784; previews enlarge about the actual Hand joint. Do not assume equal equipment/body scales or thin the grip to compensate.
 
 ## Checks actually run
 
-- Export contracts: PASS both bodies,4000triangles,31joints, exactly grip/fist, zero weights, dense POSITION/NORMAL accessors, regenerated clothing-coverage groups and standard-v1 marker.
-- Renderer owner ox93x independently checked both actual GLBs: import/rest binds/morphs PASS; old garments' bind matrices still match within1e-4.
-- Its recorded-retarget component review ran in real Brave with IWER, flat and XR, Flow and Boxing, with no runtime errors. Evidence is in the sibling renderer repo, `docs/evidence/ghost-equip-ox93x-fix001-{male,female}/`, renderer ccbf518.
-- **That is component review using IWER-scripted recordings, not genuine human motions or the real installed game.** The stills show crossed legs and misaligned legacy proxy gear. No natural-pose, hand/prop-contact or physical-device pass is claimed.
+- Both body export contracts PASS:4000triangles,31joints, exact grip/fist, zero weights, dense POSITION/NORMAL and regenerated coverage groups. Renderer owner independently passes import/rest binds/morphs and old garment binds within1e-4.
+- All eight real props independently pass structural checks, including atlas alpha/emission/MR and opaque-first index order. Renderer ox93x imports/composes them, flat and IWER Flow/Boxing, both sexes,0errors and2 equipment draws per mode. See sibling `docs/evidence/ghost-equip-ox93x-props001-{male,female}/`. A renderer morph-update bug exposed by these props was fixed separately in2746a27.
+- Renderer13ab599 fixes the old crossed-leg side mapping and continuity regression. The fresh critic withdrew the old stance finding after inspecting newer fix001b images. It did NOT withdraw the hand findings.
+- **IWER-scripted component review is not genuine human motion or installed/physical-device acceptance.** Actual game movies, final fitted contact, fresh clean critics and Quest remain pending.
 
 ## Authoring
 
-One persistent Blender4.0.2 session runs on assigned Spark-B, CPUs8–11, four CPU threads, max24GB, no GPU. Workdir `/home/derrick/aerobeat-solo-equipment-001`; managed unit `aerobeat-v46kl-bpy`. `tools/start-v46kl.sh` manages the server. Source helpers and inputs come from the unchanged `../meshy-remesh-001/` snapshot9eb6650b.
+One persistent Blender4.0.2 session runs on assigned Spark-B, CPUs8–11, four CPU threads, max24GB, no GPU. Workdir `/home/derrick/aerobeat-solo-equipment-001`; managed unit `aerobeat-v46kl-bpy`. Source helpers/inputs come from snapshot9eb6650b.
 
-Run queue jobs sequentially in the persistent session: `probe_rest.py`, `shape_hands.py`, `export_bodies.py`, then `source_snapshot.py`. The probe initializes BODIES/BASE_WORLD; shape work uses immutable rest positions and does not modify the base. `debug_hand_curl.py` is diagnostic only and removes its temporary target. `inspect_hands.py` does not modify the model.
+Body sequence: `probe_rest.py`, `shape_hands.py`, `export_bodies.py`, `source_snapshot.py`. Prop sequence after probe: `inspect_props.py`, `paint_saber_logo.py`, `atlas_saber.py`, `fit_hand_props.py`. Jobs run sequentially in the same session. Atlas UV0 reserves88% for hilt detail; uniform core/blade need only narrow strips. The earlier generic unwrap visibly blurred lettering and was rejected.
 
-The approved plan and C6/C7 installed acceptance rows remain owned by the menu-integration plan and audit Lead839aed8b. This folder does not create a second acceptance tracker.
+The menu-integration plan and audit Lead839aed8b own C6/C7 installed acceptance. This folder does not duplicate their tracker.

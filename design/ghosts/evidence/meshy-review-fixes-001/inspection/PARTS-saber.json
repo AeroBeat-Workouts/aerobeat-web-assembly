@@ -1,0 +1,79 @@
+{
+  "parts": [
+    {
+      "name": "Hilt",
+      "dimensions": [
+        0.043933531269431114,
+        0.17800003290176392,
+        0.03138251043856144
+      ],
+      "position": [
+        0.0014116549864411354,
+        0.05399999022483826,
+        -6.017554551362991e-05
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "parent": "RightHand or LeftHand",
+      "material": [
+        "Material_0.001",
+        "SaberCap"
+      ],
+      "method": "retain reviewed Meshy hilt / rebuilt round blade and core",
+      "reference": "current reviewed 0.75-unit saber; wrist-trace01 replaces wrong mark"
+    },
+    {
+      "name": "Core",
+      "dimensions": [
+        0.009449999779462814,
+        0.5692249983549118,
+        0.008183940313756466
+      ],
+      "position": [
+        0.0,
+        0.42461249977350235,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "parent": "RightHand or LeftHand",
+      "material": [
+        "M_core"
+      ],
+      "method": "retain reviewed Meshy hilt / rebuilt round blade and core",
+      "reference": "current reviewed 0.75-unit saber; wrist-trace01 replaces wrong mark"
+    },
+    {
+      "name": "Blade",
+      "dimensions": [
+        0.020999999716877937,
+        0.5789999663829803,
+        0.020999999716877937
+      ],
+      "position": [
+        0.0,
+        0.4254999905824661,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "parent": "RightHand or LeftHand",
+      "material": [
+        "M_blade"
+      ],
+      "method": "retain reviewed Meshy hilt / rebuilt round blade and core",
+      "reference": "current reviewed 0.75-unit saber; wrist-trace01 replaces wrong mark"
+    }
+  ],
+  "changes": "clip/cap jagged hilt top at worldY0.143; no grip thinning; merge to one atlas; preserve alpha/emission",
+  "referenceWins": "approved wrist-trace01 glyph; existing seamless gray grip and 0.75-unit silhouette"
+}
