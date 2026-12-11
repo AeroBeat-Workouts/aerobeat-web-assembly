@@ -3385,6 +3385,28 @@ async function round5FirstVertical(J) {
         });
       });
       await ev(installVrSmokeResumeObserver); // Existing passive native subscription, never replacement callbacks.
+      await ev(() => {
+        const g = window.__integration.game, facts = window.__todayNativeAudioFacts = [], pending = [];
+        const sample = () => {
+          const source = g.graph.audio.getSource(), packageId = g.graph.content.getSnapshot().packageId;
+          if (!source || !packageId || source.id !== `${packageId}:audio` || facts.some(f => f.packageId === packageId)) return;
+          const fact = { packageId, map: window.__integration.state.run?.map.id, source: source.id,
+            pageTimeMs: performance.now(), expectedHash: source.expectedHash,
+            playbackTransform: source.playbackTransform, nativeDecodedFacts: source.decodedFacts };
+          facts.push(fact);
+          try {
+            const entry = g.activeMemorySongFamily?.entries.find(e => e.wrapper.package.packageId === packageId);
+            const bytes = g.graph.content.readAsset(entry?.wrapper.package.song.audio.filePath);
+            fact.originalBytes = bytes.byteLength;
+            pending.push(crypto.subtle.digest('SHA-256', bytes).then(hash => {
+              fact.originalSha256 = Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+            }).catch(error => { fact.observationError = String(error); }));
+          } catch (error) { fact.observationError = String(error); }
+        };
+        const off = g.graph.gameplay.subscribe(sample);
+        window.__todayNativeAudioObservation = { stop: async () => { off(); await Promise.allSettled(pending); } };
+        sample();
+      }); // Source facts/hash observation is independent of the boolean natural-completion predicate.
       await startVideo('first-load');
       const stopProfile = await startDailyLoadingProfile(J, `${prefix}-today-${todayDaily}`);
       let playing = false;
@@ -3425,23 +3447,6 @@ async function round5FirstVertical(J) {
       if (dailyVideo && !dailyFullVideo) { await sleep(20000); await stopVideo(); } // Short mode only; full mode records the unchanged natural wait.
       const settled = await page.waitForFunction(() => {
         const x = window.__integration, r = x.state.run, g = x.game;
-        const source = g.graph.audio.getSource(), packageId = g.graph.content.getSnapshot().packageId;
-        const facts = window.__todayNativeAudioFacts ??= [];
-        if (source && packageId && !facts.some(f => f.packageId === packageId)) {
-          const fact = { packageId, map: r?.map.id, source: source.id, expectedHash: source.expectedHash,
-            playbackTransform: source.playbackTransform, nativeDecodedFacts: source.decodedFacts };
-          try {
-            const entry = g.activeMemorySongFamily?.entries.find(e => e.wrapper.package.packageId === packageId);
-            const path = entry?.wrapper.package.song.audio.filePath;
-            const bytes = g.graph.content.readAsset(path);
-            fact.originalBytes = bytes.byteLength;
-            // Hash only observes bytes; the completion predicate must stay synchronous.
-            void crypto.subtle.digest('SHA-256', bytes).then(hash => {
-              fact.originalSha256 = Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
-            }).catch(error => { fact.observationError = String(error); });
-          } catch (error) { fact.observationError = String(error); }
-          facts.push(fact);
-        }
         const row = { position: r?.position ?? null, map: r?.map.id ?? null, packageId: g.graph.content.getSnapshot().packageId ?? null,
           state: g.graph.gameplay.getSnapshot().session?.state, route: x.round5.route,
           source: g.graph.audio.getSource()?.id ?? null,
@@ -3520,7 +3525,10 @@ async function round5FirstVertical(J) {
       await stopVideo().catch(error => { evidence.mediaError = String(error); });
       evidence.lastState = await readRun().catch(() => null);
       evidence.loadingStates = await ev(() => window.__todayDailyLoadingStates ?? []).catch(() => []);
-      evidence.nativeAudioFacts = await ev(() => window.__todayNativeAudioFacts ?? []).catch(() => []);
+      evidence.nativeAudioFacts = await ev(async () => {
+        await window.__todayNativeAudioObservation?.stop();
+        return window.__todayNativeAudioFacts ?? [];
+      }).catch(() => []);
       evidence.nativeTransitions = await ev(() => {
         const o = window.__vrSmokeResumeBoundary; o?.dispose();
         return o ? { events: o.events, truncated: o.truncated, error: o.error } : null;
