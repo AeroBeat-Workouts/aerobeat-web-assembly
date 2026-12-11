@@ -233,7 +233,7 @@ function producedHostRun({ xr = false, hostedAdvance = true, active = true, purp
   let clears = 0;
   const host = async (host, selection, options) => { hostCalls.push({ host, selection, options }); entered.resolve(); await hosting.promise; };
   const menu = { xr: { active: xr && active }, app: {}, context: { camera: {} }, rig: {}, hidden: false, setHidden(value) { this.hidden = value; } };
-  const game = { hostedAdvance, graph: { gameplay: { getSnapshot: () => snapshot } }, playInHosted: host, playInHostedVr: host,
+  const game = { setWebcamCalibrationCaptureEnabled(enabled){assert.equal(enabled,false,'ordinary workout transitions never enable body measurement');}, hostedAdvance, graph: { gameplay: { getSnapshot: () => snapshot } }, playInHosted: host, playInHostedVr: host,
     setAthleteDifficulty() {}, getWorkoutModifiersSnapshot: () => ({ ...defaultWorkoutModifiers, locked: false }),
     cancelBodyCalibration: async () => calibrationGate, setAuthoredTransitionSelection: async value => { authored.push(value); return value; },
     endHostedPlay: async reason => { endCalls.push(reason); await cleanup.promise; },

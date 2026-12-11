@@ -22,7 +22,8 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     const base={busy:busy(),disabled:false},kind=mode();
     if(kind==='setup')return {...base,view:'input',title:view.signedIn?`Welcome Back, ${(view.handle??'').split('#')[0]}`:'Welcome To AeroBeat',
       subtitle:'How are you working out today?',account:null,choices:['webcam','vr'].map(id=>({id,kind:id,label:id==='webcam'?'Webcam':'VR',
-        detail:id==='webcam'?'Play with your camera':'Play in your headset',selected:view.input==null?null:view.input===id,available:true,disabled:busy()}))};
+        detail:view.lockedInput&&view.lockedInput!==id?'Refresh this page to change input mode.':id==='webcam'?'Play with your camera':'Play in your headset',
+        selected:view.input==null?null:view.input===id,available:true,disabled:busy()||Boolean(view.lockedInput&&view.lockedInput!==id)}))};
     if(kind==='camera')return {...base,view:'camera',title:'Webcam setup',subtitle:view.returning?'Confirm your saved calibration, or choose Recalibrate.':null,
       camera:{state:view.step,label:view.step==='blocked'?'The camera is blocked':'AeroBeat needs your camera',
         guidance:'Video stays on this device. Nothing is recorded.',status:view.error||view.status||null,

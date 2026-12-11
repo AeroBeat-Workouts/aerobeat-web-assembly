@@ -1,10 +1,84 @@
-# Canonical Preview Stop and current VR calibration bindings
+# Preview lifecycle and browser-local calibration app bindings
 
-Owner:9f4bb0a7-ac0d-42fd-b597-9ead90eae6ab; Coordinator:session-4672642e-3b18-4eaa-b364-1df9269fb221. Approved serial app-only follow-up from Parent at14:24 December11. Beads: .12 audio lifecycle and .13 calibration (native owner f324). Ghost .14 remains awaiting approved native intake; no Ghost property or renderer/native/index changes here.
+Owner:9f4bb0a7-ac0d-42fd-b597-9ead90eae6ab; Coordinator:session-4672642e-3b18-4eaa-b364-1df9269fb221. Current Bead aerobeat-web-assembly-0ruxr.18 owns app consumers; .16 is a6's completed profile helper, .13 remains f324's native ownership. Earlier .12 audio lifecycle is committed. Held Ghost .14 stays separate and cannot land visibly before the native two-field handoff. Parent owns the standing150-row acceptance tracker, actual build/device work and shared release docs.
 
-## Decision and next check
+## Final source integration, December11 16:17
 
-Remove the host's audio part-lifetime inference now that the selected canonical public producer sends explicit outgoing-song Stop. Bind the real native VR progress and current-calibration guard to the existing host view. Focused source tests first; Parent still owns combined-build/actual audio and new physical trigger-or-grip/rehold proof. Old RC4 human passes do not prove this new behavior. Do not rebuild during Parent's Pico disk emergency or change frozen RC4.
+Native custody is released: f3244f00d8b3 and Parent supplier fingerprint d4802bb1 are pushed. Parent installed actual Input862f506/tree d4a4007 and UIa868. There is no remaining native dependency wait. The two approved Ghost renderer fields now accompany the completed app consumers in one coherent source handoff.
+
+Final affected Ghost/native-frame/modifier/public-preview/Host/onboarding/app-lifecycle/Pause source check bash-854 passes309/309,0 fail/skip,1061ms. It includes the formerly missing native Ghost fields. Existing actual-app57/57 and affected producer128/128 are collected. Static guards and focused whitespace checks pass. No broad463 rerun, supplier/config restaging or worker build.
+
+Next owner/action: Parent starts the genuine combined P0 build now, then checks real camera/model startup, saved restore, lowered arms before host observation/Continue, per-mode Recalibrate/Back, held Pause, genuine framing/B1 and Quest/webcam Ghost videos. Source tests do not close that physical acceptance; Parent's tracker remains authoritative. Commit contains only owned app/Ghost source, tests, two own plans and the Ghost unit-script registration.
+
+## Earlier policy and diagnostic history
+
+The dated entries below are historical. Their pending-native/current-ID/no-setter instructions are superseded by the final integration above and the latest explicit approved contracts.
+
+### Approved decision at December11 15:11
+
+Parent explicitly assigns the approved browser-local calibration app migration (.13/.16) to9f. a6 finished82f4ae2c: no profile account adapter/setAccount/load/save/promotion; sync clearMode preserves the other mode/device choice. Remove all app account-metric bindings and auth-driven calibration resets. Historical server data is not deleted. This supersedes the old native-current-only Continue policy below: genuine completed/saved CURRENT-mode geometry remains ready when arms lower, without inventing live tracking. Saved geometry skips calibration only after actual camera/model or XR entry. Lock input mode only after entry on this page, not by remembered device choice across refresh. Menu/gameplay Recalibrate clears only current mode and retains proper Back/paused ownership. XR finish retains the already committed existing-cancel cleanup bbab7b01. 15:41 dependency handoff: native4dcd5966 preserves committed measured profile/status when live calibrationId is null and fresh/tracking are false. Host must not require that transient ID to save/finish genuine completion. The approved webcam method is now exactly game.setWebcamCalibrationCaptureEnabled(enabled): enable only actual new measurement entry; disable preparation/saved restore/completion/exit/Home/Back/cancel/dispose while retaining live framing and B1 pause. Root carries this desired flag across graph recreation; SDK default remains true. f324 still exclusively holds index while implementing this seam atop accepted Inputd030; Parent intakes the exact supplier before coherent build. Index and the two Ghost fields remain untouchable until explicit handback.
+
+Next check: actual app consumer tests against the browser-local contract, then full affected source suite. Child0ec55dd8-3ff1-43a7-9a6b-954b2d02a7a5 (verified running) owns only integration-calibration-app/continue-app test migration; parent owns app/onboarding/Host integration. Ghost non-index WIP stays uncommitted; no visible row commit before the native two-field handoff/port. No config/staging/build until source coherent; Parent owns final compatible candidate, physical video and fresh actual-artifact review. Parent owns shared README/release docs; update this plan and source contracts here. Earlier failure notes are historical partial-migration evidence, not an unknown authorization gap.
+
+## Nullable-ID and capture-seam source update, December11 16:07
+
+App now uses the exact approved capture method, without touching index. Only actual NEW webcam calibration enables it; preparation, saved restore, completion, Home/exit/Back/cancel and current-owner disposal disable it. Stale disposed hosts cannot disable a replacement owner. Framing/tracking pipelines are not replaced or fabricated. Dead continueIntent state is removed. Save deduplication retains the actual committed candidate object, never a transient live ID; first observed measured geometry with null calibrationId and false fresh/tracking saves and stays ready. Child0ec57/57 passes against actual app hooks, including both modes and paused ownership. Static guards/diffcheck bash-845 pass.
+
+The two public-part fixtures now match the selected actual syncTargetDisabled contract; those failures are resolved in bash-844. That broader run passed437/463 and exposed26 old next-song/recipe fixture calls lacking the newly required game method, not a product fallback opportunity. Stack: showRound5/closeCalibrationForPlay → exact approved setter → old game double. Add the real setter to just those two producer doubles and assert it is always false during ordinary admission/transitions. Affected producer rerun bash-847 now passes128/128,0 fail/skip,105767ms; all26 missing-method failures are resolved. Combined with the unaffected passing cases from437/463, there are no remaining known consumer-source failures. This is combined source evidence, not a single all-green broad run or installed acceptance. No shim, supplier load or build. Final f324 index/seam handback and two Ghost frame fields remain pending. Exact resume: after explicit index handback only, add ghostNotes to rendererFrame and ghostStartMs:phases.prepareStartMs to knee records, run native Ghost + affected coherent source checks, commit/push the explicit owned files, then Parent performs real combined-build entry/lowered-arms/paused/Back/B1/framing/Quest/webcam/video review.
+
+## Selected public-part fixture diagnosis, December11 15:57
+
+- **Observed:** bash-83492/123 pass,31 fail, exit1; first direct public-body failure is `TypeError: it.syncTargetDisabled is not a function` in selected onboarding-shell.js93, before app capture logic. Earlier same files passed119/119 in bash-829.
+- **Expected/trace:** renderOnboardingV2 → public buildOnboarding/onboardingButton → syncOnboardingEnabled → Part.syncTargetDisabled(true), synchronizing the native hit handle. Selected real kit.js593–606 supplies this method and calls it from set({disabled}); the two owned lightweight test parts do not.
+- **Root cause/alternatives:** selected supplier's native disabled bridge now requires its actual Part contract. The source stack and real kit implementation establish fixture lag, not a capture-seam product failure. A real-kit missing method is contradicted by kit.js593. No app or supplier compatibility shim is justified.
+- **Previous fixes/minimal reproduction:** no retry loop; render any ordinary rights/calibration body with the old fake part. The first six-routes presenter test reproduces without running app capture hooks.
+- **Unknowns/verification:** actual built native targets and final Root capture seam remain Parent checks. Match the existing part method and set({disabled}) bridge in only the two owned kit fixtures, retain all target-disabled assertions and rerun123 plus57 real-function cases. This distinguishes a missing boundary fixture from product behavior.
+- **Recommended fix:** narrow test-part contract update, no product/supplier edit and no weakened guards. Record source-only results, never infer actual native picking.
+
+```text
+Problem: selected UI native disabled bridge outran two app test parts.
+Observed symptom: syncTargetDisabled TypeError;31 cascading public-body/paused fixture failures.
+Root cause: fixture Part lacks method present in selected actual kit.
+Evidence: .tmp/webcam-capture-host-contract.tap; selected onboarding-shell.js93 and kit.js593–606.
+Failed approaches: none; first post-intake probe, not a product fix retry.
+Corrective action: match real Part.syncTargetDisabled and set({disabled}) in two owned fixtures.
+Verification test: Host/onboarding plus actual app/Continue, retaining disabled-target assertions.
+Related files/components: integration-round5-host.test.js and integration-onboarding-v2.test.js.
+Remaining uncertainty: final native seam and genuine built picking/camera/Quest proof.
+```
+
+## Source-ready app milestone, December11 15:39
+
+- Actual app now uses the finalized browser-local profile API. Account GET/PUT adapters, sign-in draft adoption/promotion, account-keyed readiness and auth/deletion-driven local metric resets are removed. No shim or server-data deletion.
+- Real camera/model readiness precedes saved webcam restore/skip. XR entry stays synchronous on the trusted action; existing active XR is borrowed. Saved current-mode geometry finishes setup without inventing fresh tracking. Newly completed geometry stays ready after arms lower. Successful XR finish still clears requestKey/native and calls the existing cancel method; webcam keeps its actual owner and framing feed.
+- enteredInput locks only this page after actual entry. Refreshed remembered input does not lock selection or auto-route past the chooser. The existing disabled/detail choice fields explain refresh. Menu/paused Recalibrate clear only current mode; Back never restores the cleared browser profile or resumes gameplay. Paused view now borrows actual native progress and recognizes its same newly saved candidate independent of transient tracking.
+- Child0ec55dd8 finished only the two existing app/Continue test migrations:46/46 source pass. Parent-integrated actual Host/onboarding/auth/profile/Preview/media/next-song/recipe/gameplay/camera/XR suite bash-814 passes448/448, no skips,106852ms. Four static validators and owned diffcheck pass bash-815. The one last Host failure was the old post-entry mode-swap assertion, corrected to require refusal under the explicit new policy.
+- No build, supplier/config load, browser or device claim. The448 includes non-index held Ghost Host tests, not native fade proof. Final f324 index/gate/ID handoff remains pending; index is untouched and Ghost row WIP remains uncommitted. Next: final handoff, two reserved Ghost fields and actual known native gate binding if required, affected rerun, coherent explicit-path commit/push, Parent's real combined-build webcam/Quest entry/lowered-arms/Back/videos and artifact review.
+
+## Browser-local migration diagnosis, December11 15:30
+
+- **Observed failure:** first actual Host/onboarding source run bash-803:110/118 pass,8 fail, exit1. VR view/Continue still expect tracking-only readiness; paused tests still expect saved-profile retention on Recalibrate and tracking recovery after a completed save. The auth fixture generates `TypeError: game.setDevMode is not a function` after deleting its old artificial account-await blocker. The XR same-candidate recovery case expects `paused`, gets `setup-vr` at host test1619.
+- **Expected behavior:** the approved15:11 policy makes geometry durable, tracking truthful, profile browser-local and Recalibrate current-mode-only. A completed save may close paused measurement after arms lower; it must not resume gameplay. Auth must preserve local geometry.
+- **Execution path:** actual public Pause Recalibrate → beginPausedCalibration → clearMode → native request/advance → genuine measured save → intent.savedProfile → subsequent poll. That last poll must recognize the same saved candidate before applying a new-capture status/current-ID gate. Separately actual applyAthlete now proceeds past the intentionally removed account await into the ordinary dev/capture service calls omitted by the old fixture.
+- **Root cause:** six readiness/reset expectations encode the superseded contract; the auth fixture depends on a removed product path. One real migration ordering defect placed status/ID qualification before the already-saved same-candidate check, retaining a transient tracking prerequisite for that completed paused capture.
+- **Alternatives:** native metrics invalidity is contradicted by the actual-profile child suite46/46 and the Host's successful real local saves. A missing native index capture API is unrelated to these source fixtures and still awaits f324 handoff. No installed pixel or device conclusion follows.
+- **Previous attempts:** this is the first Host migration probe, not a retry loop. No cloud shim or blanket restored status is a valid fix. The remaining source-only native predicate still correctly serves live framing, not durable readiness.
+- **Unknowns:** genuine combined-build webcam/Quest behavior and final native gate/ID propagation remain untested; Parent owns that build/device check after source coherence.
+- **Minimal reproduction:** real-source VM Host fixture, Pause Recalibrate, native measured profile, defer local save, lower tracking, finish save, poll the same retained profile with pending/restored status. Before the ordering correction it remains in setup. Auth tier test calls actual applyAthlete with no setDevMode stub after removing its no-longer-real account blocker.
+- **Proposed verification:** migrate only expressly superseded assertions, retain genuine measured/new-candidate/owner/failure guards, assert both-mode preservation/current-mode clear, and rerun actual Host/onboarding plus both46-case app suites. The paused saved candidate must return to the same Pause without fake tracking/Resume; a restored-only candidate before a new capture must still not save.
+- **Recommended correction:** check the same newly saved candidate before new-capture qualification; qualify a NEW capture by genuine measured profile/nonempty native ID rather than transient fresh/tracking. Replace the test-only removed account blocker with ordinary capture-service boundary stubs and assert local state unchanged.
+
+```text
+Problem: app consumers and actual Host tests lag approved browser-local/sticky policy.
+Observed symptom: Host/onboarding110/118 pass; obsolete guards/reset assertions plus one saved-candidate ordering error.
+Root cause: previous native-current/account contract and test fixture coupling, not invalid local profile.
+Evidence: .tmp/local-calibration-host-migration-tests.tap; app policy worker46/46 source pass.
+Failed approaches: first coherent migration probe only; restoring removed APIs is rejected.
+Corrective action: same saved paused candidate closes independent of live tracking; migrate exact obsolete fixtures/assertions.
+Verification test: actual Host/onboarding and calibration app suites, then Parent's real combined-build entry/rehold/Back flows.
+Related files/components: app.js, onboarding-v2.js, integration-round5-host.test.js and existing calibration tests.
+Remaining uncertainty: native handoff and actual webcam/Quest/video acceptance.
+```
 
 ## Pre-edit diagnosis
 

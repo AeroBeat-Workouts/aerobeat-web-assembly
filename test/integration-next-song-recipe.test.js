@@ -37,7 +37,7 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
     requests.push({url:String(input), body:JSON.parse(options.body), signal:options.signal});
     return Response.json({message:'selected service unavailable'}, {status:403});
   }});
-  const game = {setAthleteDifficulty(){},getWorkoutModifiersSnapshot:()=>({locked, speed:1,noObstacles:false,noBombs:false,mirror:false}), refreshLibrary:async()=>assert.fail('denied content cannot publish'),
+  const game = {setWebcamCalibrationCaptureEnabled(enabled){assert.equal(enabled,false,'Preview/workout admission never enables body measurement');},setAthleteDifficulty(){},getWorkoutModifiersSnapshot:()=>({locked, speed:1,noObstacles:false,noBombs:false,mirror:false}), refreshLibrary:async()=>assert.fail('denied content cannot publish'),
     selectGameplayAxes:async ruleset=>{
       assert.notEqual(mode,'mixed','Mixed must not be renamed to a single-mode ruleset');
       assert.ok(['flow_colliders_v1','boxing_collider_v1'].includes(ruleset));

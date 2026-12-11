@@ -46,6 +46,7 @@ const privacyBindingsSource = ['function privacyPlace()', 'async function toggle
   const start = source.indexOf(prefix); assert.ok(start > 0, prefix);
   return source.slice(start, source.indexOf('\n}', start) + 2);
 }).join('\n');
+import { defaultWorkoutModifiers } from '../src/workout-modifiers.js';
 import {createNextSongPreparation} from '../src/integration/next-song.js';
 import {createSongPreparation} from '../src/integration/song-preparation.js';
 let kitSerial = 0;
@@ -58,7 +59,8 @@ function kitFixture(menu) {
     draw: { makeCanvas(_w, _h, draw) { draw(measure); }, T() {}, coverDisc() {}, wrapLines: (_g, s) => [s] },
     add(spec) { const p = { ...spec, key:spec.key??spec.name, id: `${spec.name??spec.key}#${serial}:${next++}`, alive: true,show:1,want:1,mats:[],glassMats:[],
       base:vector(spec.x,spec.y),root:{enabled:true,setPosition(){}},inner:{setLocalEulerAngles(){}},
-      set(patch) { Object.assign(this, patch); }, redraw() {} };
+      syncTargetDisabled(){if(this.target){this.target.disabled=Boolean(this.disabled||this.hidden||this.removing||!this.alive);if(this.target.disabled){this.target.hover=false;this.target.arm=0;}}},
+      set(patch) { Object.assign(this, patch); if(Object.hasOwn(patch,'disabled'))this.syncTargetDisabled(); }, redraw() {} };
       if(spec.onSelect&&menu)p.target=menu.addTarget(p.id,p.root,{onSelect:spec.onSelect});items.add(p);return p; },
     remove(p) { p.alive = false; items.delete(p); },onDispose(){},
     clear() { this.clears++; for (const p of [...items]) this.remove(p); }, reveal() {},
@@ -88,7 +90,7 @@ function fixture() {
   const daily = { id: 'daily-real', name: 'Real daily', source: 'aerobeat-api', maps: [{ id: 'map-real', songName: 'Real song', artist: 'Real artist' }] };
   const snapshot = { obstaclesEnabled: true, untouched: 'existing setup' };
   const mix = { musicVolume: 0.5, sfxVolume: 0.5 };
-  const modifiers = { seated:false,oneHanded:null,speed:1,mirror:false,noObstacles:false,noBombs:false };
+  const modifiers = { ...defaultWorkoutModifiers };
   // Host-intent tests start AFTER native setup for a RETURNING player. The real
   // controller loads stored geometry; permission/readyState never completes setup.
   // First-run/measurement/tracking admission is exercised by the actual hooks
@@ -141,8 +143,8 @@ function fixture() {
     apiContent: {}, createRunRecipe, selectedApiRecipe,
     calibrationProfile, starting: false, authReady: Promise.resolve(),
     calibrationUi: { complete: true, busy: false, recalibrating: false, error: '', status: '', generation: 0,
-      lastPoll: 0, requestKey: null, native: nativeCalibration, accountId: null, accountBand: null, accountEligible: false,
-      accountTask: Promise.resolve(), returning: true, framingOk: false, inGame: false },
+      lastPoll: 0, requestKey: null, native: nativeCalibration, enteredInput: 'webcam',
+      returning: true, framingOk: false, inGame: false },
     menu, pc: {}, round5Host: null, vertical: { route: 'home', difficulty: 'auto', error: '', busy: false, page: 0 },
     buildIdentityText, settingsIdentity: { product: '0.1.3', commit: 'b9c341d6392355f158a83e942d43a17e02a0d360' },
     flatUi: { phase: null, run: null, map: null, session: null, view: null, busy: false },
@@ -163,7 +165,7 @@ function fixture() {
     pickerStorage: () => null, readPlaylistThemeToggle: () => true,
     savePlaylistThemeToggle(...args) { calls.push(['theme-toggle', ...args]); },
     getGameSetupSnapshot: () => snapshot, setGameSetupSnapshot(value) { Object.assign(snapshot, value); calls.push(['setup', value]); },
-    game: { videoElement() { return null; }, getHostedGameplayHudSnapshot() { return { score: 4321, positionSec: 12.34, durationSec: 90 }; },
+    game: { setWebcamCalibrationCaptureEnabled(enabled) { calls.push(['webcam-capture',enabled]); }, videoElement() { return null; }, getHostedGameplayHudSnapshot() { return { score: 4321, positionSec: 12.34, durationSec: 90 }; },
       getSnapshot() { calls.push(['snapshot']); return { services: { gameplay: context.flatUi.session } }; }, hostedXrHudVisible: true, setHostedXrHudVisible(visible) { this.hostedXrHudVisible = visible; calls.push(['xr-hud-visible', visible]); }, lastGameplayRulesetId: 'flow_colliders_v1', setAthleteDifficulty(value, options) { calls.push(['difficulty', value, options.paid]);
         const effective = effectiveAthleteDifficulty(value, options);
         return effective.mode === 'fixed' ? difficultyLevels[effective.level] - 1 : 'auto'; },
@@ -421,14 +423,14 @@ test('actual host rejects every paid modifier in both directions for non-entitle
   for (const tier of [null, 'free', 'dev']) {
     const f = fixture(), c = f.context; c.state.athleteTier = tier; c.menu.xr.active = true;
     const before = JSON.stringify(c.vertical), native = c.game.getWorkoutModifiersSnapshot();
-    for (const key of ['noObstacles', 'noBombs', 'mirror']) for (const value of [true, false]) c.probe.selectPreviewModifier(key, value);
+    for (const key of ['noObstacles', 'noBombs', 'mirror', 'ghostNotes']) for (const value of [true, false]) c.probe.selectPreviewModifier(key, value);
     for (const value of [1.25, .75, 1]) c.probe.selectPreviewModifier('speed', value);
     for (const value of ['90', '360', 'off']) c.probe.selectPreviewLane(value);
     for (const value of [true, false]) c.probe.selectPreviewKnees(value);
     await c.probe.selectMode('boxing'); await c.probe.selectMode('mixed');
     assert.equal(JSON.stringify(c.vertical), before, `${tier}: no paid request writes preferences`);
     assert.deepEqual(c.game.getWorkoutModifiersSnapshot(), native);
-    assert.equal(f.calls.filter(([key]) => key === 'say').length, 16, 'all directions fail at existing paid handler');
+    assert.equal(f.calls.filter(([key]) => key === 'say').length, 18, 'all directions fail at existing paid handler');
   }
 });
 
@@ -436,7 +438,7 @@ test('paid/admin modifier controls remain deferred and native active-run lock wi
   for (const tier of ['paid', 'admin']) {
     const f = fixture(), c = f.context; c.state.athleteTier = tier; c.menu.xr.active = true;
     c.probe.selectPlaylist(f.daily);
-    for (const key of ['noObstacles', 'noBombs', 'mirror']) for (const value of [true, false]) {
+    for (const key of ['noObstacles', 'noBombs', 'mirror', 'ghostNotes']) for (const value of [true, false]) {
       c.probe.selectPreviewModifier(key, value); assert.equal(c.primaryView().modifiers[key], value);
     }
     for (const value of [1.25, .75, 1]) { c.probe.selectPreviewModifier('speed', value); assert.equal(c.primaryView().modifiers.speed, value); }
@@ -447,27 +449,57 @@ test('paid/admin modifier controls remain deferred and native active-run lock wi
     c.vertical.previewModifiers.locked = false;
     const before = JSON.stringify(c.vertical);
     c.probe.selectPreviewModifier('oneHanded', 'left'); c.probe.selectPreviewModifier('seated', true);
-    c.probe.selectPreviewModifier('mirror', true); c.probe.selectPreviewLane('90'); c.probe.selectPreviewKnees(true); await c.probe.selectMode('boxing');
+    c.probe.selectPreviewModifier('mirror', true); c.probe.selectPreviewModifier('ghostNotes', true); c.probe.selectPreviewLane('90'); c.probe.selectPreviewKnees(true); await c.probe.selectMode('boxing');
     assert.equal(JSON.stringify(c.vertical), before, 'every handler respects the actual native lock');
     c.probe.selectPlaylist(f.daily); assert.equal(c.primaryView().modifiers.locked, true);
   }
 });
 
+test('actual Ghost Preview row publishes native/effective state and genuine Pro lock across Flow and Mixed',async()=>{
+  for(const tier of [null,'free','dev','paid','admin'])for(const mode of ['flow','mixed']){
+    const f=fixture(),c=f.context;c.state.athleteTier=tier;c.vertical.previewMode=mode;
+    await c.game.setWorkoutModifiers({ghostNotes:true});c.probe.selectPlaylist(f.daily);
+    const row=c.primaryView().model.modifiers.find(choice=>choice.id==='ghostNotes'),paid=['paid','admin'].includes(tier);
+    assert.equal(row.label,'Ghost Notes');assert.equal(Object.hasOwn(row,'kind'),false);assert.equal(row.selected,paid);assert.equal(row.locked,!paid);
+    assert.equal(c.game.getWorkoutModifiersSnapshot().ghostNotes,true,'view/downgrade never rewrites live native state');
+    if(paid){c.probe.selectPreviewModifier('ghostNotes',false);assert.equal(c.primaryView().model.modifiers.find(choice=>choice.id==='ghostNotes').selected,false);}
+    const read=c.game.getWorkoutModifiersSnapshot;c.game.getWorkoutModifiersSnapshot=()=>({...read(),locked:true});
+    assert.equal(c.primaryView().model.modifiers.find(choice=>choice.id==='ghostNotes').disabled,true);
+  }
+});
+test('actual paid Ghost Workout applies and freezes existing native presentation choice only at normal Play',async()=>{
+  for(const tier of ['paid','admin']){
+    const f=fixture(),c=f.context;c.state.athleteTier=tier;c.probe.selectPreviewModifier('ghostNotes',true);
+    assert.equal(c.game.getWorkoutModifiersSnapshot().ghostNotes,false,'Preview stays deferred');
+    c.createRunRecipe=createRunRecipe;c.createSongPreparation=createSongPreparation;c.closeCalibrationForPlay=async()=>true;c.applyPlaylistTheme=async()=>{};
+    c.apiContent={...c.apiContent,playlistStarted(){}};c.nextSong={clear(){},start(){},async take(){return{collectionId:'real',packageId:'selected'};}};
+    let applied;c.playLibrarySong=async()=>{applied=c.game.getWorkoutModifiersSnapshot();};
+    for(const prefix of ['async function startRun(','async function playSong(']){const start=source.indexOf(prefix);vm.runInContext(source.slice(start,source.indexOf('\n}',start)+2),c);}
+    c.showHosted=()=>{};c.refreshSongPreparation=()=>{};c.mountFlatGameplay=()=>{};
+    await c.startRun('play',f.daily,f.daily.maps[0],false);assert.equal(applied?.ghostNotes,true);
+    const captured=c.state.run.settings.modifiers;assert.ok(Object.isFrozen(captured));c.state.mode='menu';c.probe.selectPreviewModifier('ghostNotes',false);
+    assert.equal(captured.ghostNotes,true);assert.equal(c.game.getWorkoutModifiersSnapshot().ghostNotes,true);
+  }
+});
+
 test('actual auth tier reset clears stale paid preferences without changing active native state or free accessibility', () => {
   const f = fixture(), c = f.context;
-  c.vertical.previewModifiers = { oneHanded: 'right', seated: true, mirror: true, speed: 1.25, noBombs: true, noObstacles: true };
+  c.vertical.previewModifiers = { oneHanded: 'right', seated: true, mirror: true, speed: 1.25, noBombs: true, noObstacles: true, ghostNotes: true };
   c.vertical.previewLane = '360'; c.vertical.previewKnees = true;
   c.getGameSetupSnapshot().kneeStrikesEnabled = true;
   const read = c.game.getWorkoutModifiersSnapshot; c.game.getWorkoutModifiersSnapshot = () => ({ ...read(), locked: true });
-  c.auth.tier = 'free'; c.applyCalibrationAccount = () => new Promise(() => {});
+  const localBefore = c.calibrationProfile.metrics(), nativeBefore = c.calibrationUi.native;
+  c.auth.tier = 'free'; c.game.setDevMode = () => {}; c.applyCaptureAccount = () => new Promise(() => {});
   const start = source.indexOf('async function applyAthlete(');
   vm.runInContext(source.slice(start, source.indexOf('\n}', start) + 2), c);
   void c.applyAthlete();
   assert.equal(c.vertical.previewLane, 'off'); assert.equal(c.vertical.previewKnees, false);
   assert.equal(c.vertical.previewModifiers.mirror, false); assert.equal(c.vertical.previewModifiers.speed, 1);
-  assert.equal(c.vertical.previewModifiers.noBombs, false);
+  assert.equal(c.vertical.previewModifiers.noBombs, false); assert.equal(c.vertical.previewModifiers.ghostNotes, false);
   assert.equal(c.vertical.previewModifiers.oneHanded, 'right'); assert.equal(c.vertical.previewModifiers.seated, true);
   assert.equal(c.getGameSetupSnapshot().kneeStrikesEnabled, true, 'auth cannot rewrite active native setup');
+  assert.deepEqual(c.calibrationProfile.metrics(), localBefore); assert.equal(c.calibrationUi.native, nativeBefore);
+  assert.equal(c.calibrationUi.complete, true, 'auth tier changes must not reset completed local calibration');
   c.state.athleteTier = 'paid'; c.probe.selectPlaylist(f.daily);
   assert.equal(c.primaryView().modifiers.mirror, false, 'paid login does not resurrect withdrawn preferences');
 });
@@ -558,7 +590,7 @@ test('real Preview modifier requests preserve native fields as deferred choices 
   await c.probe.selectPreviewModifier('noBombs',true);
   await c.probe.selectPreviewModifier('oneHanded','right');
   await c.probe.selectPreviewModifier('seated',true);
-  assert.deepEqual({...c.primaryView().modifiers},{seated:true,oneHanded:'right',speed:1,mirror:false,noObstacles:true,noBombs:true,locked:false});
+  assert.deepEqual({...c.primaryView().modifiers},{seated:true,oneHanded:'right',speed:1,mirror:false,noObstacles:true,noBombs:true,ghostNotes:false,locked:false});
   assert.equal(c.game.getWorkoutModifiersSnapshot().seated,false);
   assert.equal(f.snapshot.obstaclesEnabled,true);assert.equal(f.snapshot.untouched,'existing setup');
   assert.equal(f.calls.filter(v=>v[0]==='modifiers').length,0);
@@ -735,7 +767,7 @@ test('manual difficulty is free for every tier; public options preserve native I
   }
   // Account-profile binding now precedes the existing reset; the synchronous
   // tier normalizer above and the playSong guard below retain their coverage.
-  assert.match(source, /async function applyAthlete\(\) \{\s*vertical.songAudioPreview\?\.stop\(\);\s*clearPreviewPreparation\(\);\s*vertical.previewAuthGeneration = [^\n]+;\s*state.athleteTier = auth.tier;\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*await applyCalibrationAccount\(\)\.catch\([^\n]+\);\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
+  assert.match(source, /async function applyAthlete\(\) \{\s*vertical.songAudioPreview\?\.stop\(\);\s*clearPreviewPreparation\(\);\s*vertical.previewAuthGeneration = [^\n]+;\s*state.athleteTier = auth.tier;\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
   assert.match(source, /if \(run.settings\) game.setAthleteDifficulty\(run.settings.difficulty, \{ paid: paidWorkoutAccess\(\) \}\);/);
 });
 
@@ -795,24 +827,27 @@ test('host binds all six public onboarding routes to actual actions without manu
   c.probe.showRound5('setup');
   const setup = calls.filter(call => call[0] === 'onboarding-render' && call[1] === 'setup').at(-1);
   setup[3].selectInput('vr');
-  assert.equal(c.calibrationProfile.inputMode(), 'vr'); assert.equal(c.calibrationUi.complete, false);
-  assert.equal(c.round5Host.route, 'setup-vr');
+  assert.equal(c.calibrationProfile.inputMode(), 'webcam'); assert.equal(c.calibrationUi.complete, true);
+  assert.equal(c.round5Host.route, 'setup');
+  assert.ok(calls.some(call => call[0] === 'say' && call[1].includes('Refresh this page')),'post-entry input swap is refused');
   assert.equal(calls.some(call => call[0] === 'play'), false, 'input choice cannot manufacture gameplay readiness');
 });
 
-test('actual VR host exposes native progress and refuses old completion throughout pending remeasure', () => {
-  const {context:c}=fixture(),saved=c.calibrationProfile.metrics();c.menu.xr.active=true;c.calibrationUi.complete=true;c.calibrationUi.busy=false;
-  const view=()=>vm.runInContext('vrSetupView()',c);
-  c.calibrationUi.native={source:'xr',status:'pending',fresh:true,tracking:true,progress:.4};
-  assert.equal(view().progress,.4);assert.equal(view().continueEnabled,false,'old complete flag cannot bypass a pending replacement');
-  for(const status of ['measured','restored']){c.calibrationUi.native={source:'xr',status,fresh:true,tracking:true,progress:1};assert.equal(view().continueEnabled,true);}
+test('actual VR host exposes truthful progress and keeps genuinely saved geometry ready after arms lower', async () => {
+  const {context:c}=fixture();c.menu.xr.active=true;c.calibrationProfile.setInputMode('vr');c.calibrationUi.enteredInput='vr';
+  const measured={version:1,units:'metres',armSpanM:1.6,shoulderHeightM:1.45,eyeToShoulderM:.25,spanMeasurement:'both'};
+  await c.calibrationProfile.saveMeasured({schemaVersion:1,profiles:{xr:measured}},{calibrationMethod:'measured_t_pose'});
+  const saved=c.calibrationProfile.metrics(),view=()=>vm.runInContext('vrSetupView()',c);
+  const lowered=Object.freeze({source:'xr',status:'pending',fresh:false,tracking:false,progress:.4});c.calibrationUi.native=lowered;
+  assert.equal(view().progress,.4);assert.equal(view().continueEnabled,true,'durable geometry is independent of current tracking');
+  assert.equal(c.calibrationUi.native,lowered);assert.equal(lowered.tracking,false,'view must not fabricate tracking');
   c.calibrationUi.busy=true;assert.equal(view().continueEnabled,false);c.calibrationUi.busy=false;
-  c.calibrationUi.native={source:'xr',status:'restored',fresh:true,tracking:false};assert.equal(view().continueEnabled,false);assert.equal(view().progress,null);
+  assert.deepEqual(c.calibrationProfile.metrics(),saved,'view never replaces stored geometry');
+  c.calibrationProfile.clearMode('xr');assert.equal(view().continueEnabled,false,'explicit current-mode clear removes saved readiness');
   c.calibrationUi.native=null;assert.equal(view().continueEnabled,false);assert.equal(view().progress,null);
-  assert.deepEqual(c.calibrationProfile.metrics(),saved,'view binding never replaces stored geometry or auto-continues');
 });
 
-test('onboarding host view and actual Continue reject lost native tracking while preserving stored geometry', () => {
+test('onboarding host view and actual Continue retain completed local geometry without pretending lost tracking is live', () => {
   const { context: c, calls } = fixture(), saved = c.calibrationProfile.metrics();
   const pending = Object.freeze({ source: 'webcam', status: 'pending', fresh: false, tracking: false, calibrationId: null, measuredProfile: null });
   // Existing public boundary only: geometry was previously restored, but the
@@ -820,9 +855,10 @@ test('onboarding host view and actual Continue reject lost native tracking while
   c.game.getBodyCalibrationSnapshot = () => pending; c.calibrationUi.native = pending;
   c.probe.showRound5('setup-webcam');
   const rendered = calls.filter(call => call[0] === 'onboarding-render' && call[1] === 'setup-webcam').at(-1);
-  assert.ok(rendered); assert.equal(rendered[2].continueEnabled, false);
+  assert.ok(rendered); assert.equal(rendered[2].continueEnabled, true);
   rendered[3].continue();
-  assert.equal(c.round5Host.route, 'setup-webcam'); assert.equal(c.calibrationUi.complete, false);
+  assert.equal(c.round5Host.route, 'home'); assert.equal(c.calibrationUi.complete, true);
+  assert.equal(pending.fresh, false); assert.equal(pending.tracking, false);
   assert.deepEqual(c.calibrationProfile.metrics(), saved); assert.equal(calls.some(call => call[0] === 'play'), false);
 });
 
@@ -894,6 +930,15 @@ for (const phase of ['playing', 'between', 'paused']) for (const cleanup of ['le
   }
 });
 
+for(const exit of ['home','leave','dispose','destroy'])test(`actual ${exit} path disables only webcam measurement through the approved native seam`,()=>{
+  const f=fixture(),c=f.context,before=f.calls.length;
+  if(exit==='home')c.probe.showRound5('home');
+  if(exit==='leave')c.probe.leaveRound5();
+  if(exit==='dispose')c.round5Host.dispose();
+  if(exit==='destroy')f.menu.destroy();
+  assert.ok(f.calls.slice(before).some(row=>row[0]==='webcam-capture'&&row[1]===false));
+  assert.equal(f.calls.slice(before).some(row=>row[0]==='webcam-capture'&&row[1]===true),false);
+});
 for (const replacement of ['menu', 'host', 'both']) for (const cleanup of ['dispose', 'destroy']) test(`stale ${cleanup} cannot restore HUD after ${replacement} replacement`, () => {
   const f = fixture(), c = f.context;
   runFixture(f, true);
@@ -908,8 +953,10 @@ for (const replacement of ['menu', 'host', 'both']) for (const cleanup of ['disp
   // Replacement presentation already owns the native HUD visibility.
   c.game.setHostedXrHudVisible(false);
   const owner = c.round5Host, route = owner.route, writes = f.calls.filter(v => v[0] === 'xr-hud-visible').length;
+  const captureWrites=f.calls.filter(v=>v[0]==='webcam-capture').length;
   const retire = cleanup === 'dispose' ? () => oldHost.dispose() : oldDestroy;
   retire(); retire();
+  assert.equal(f.calls.filter(v=>v[0]==='webcam-capture').length,captureWrites,'stale teardown cannot disable replacement measurement');
   oldListener({ session: { state: 'paused_manual' } });
   oldTick();
   assert.equal(unsubscribed, 1);
@@ -1513,42 +1560,46 @@ function pausedCalibrationFixture(xr=false) {
 }
 const pausedCalibrationActions=f=>f.calls.findLast(row=>row[0]==='onboarding-render')[3];
 
-for(const xr of [false,true])test(`${xr?'XR':'webcam'} Pause recalibration reuses common view, requires NEW/current measured completion and returns SAME Pause without Resume`,async()=>{
+for(const xr of [false,true])test(`${xr?'XR':'webcam'} Pause recalibration reuses common view, requires NEW measured geometry and returns SAME Pause without Resume`,async()=>{
   const f=pausedCalibrationFixture(xr),c=f.context,world=c.currentThemeId,run=f.run,prior=c.calibrationProfile.metrics();
   assert.equal(c.flatUi.view.canRecalibrate,true);
   const beforeCalls=f.calls.length;
   gameplayActions(f,'paused').recalibrate();await flush();
   assert.equal(c.round5Host.route,xr?'setup-vr':'setup-webcam');
   assert.equal(f.calls.filter(row=>row[0]==='paused-calibration-request').length,1);
+  const captureCalls=f.calls.slice(beforeCalls).filter(row=>row[0]==='webcam-capture');
+  assert.equal(captureCalls.some(row=>row[1]===true),!xr,'only new webcam measurement enables capture');
   const view=f.calls.findLast(row=>row[0]==='onboarding-render')[2];
   assert.equal(view.recalibrating,true);assert.equal(view.firstRun,false);assert.equal(view.continueEnabled,false);
   for(const bad of [
     {status:'restored',fresh:true,tracking:true,calibrationId:'cached',measuredProfile:f.measured},
-    {status:'measured',fresh:false,tracking:true},
-    {status:'measured',fresh:true,tracking:false},
-    {status:'measured',fresh:true,tracking:true,calibrationId:null},
     {status:'measured',fresh:true,tracking:true,calibrationId:'new',measuredProfile:null},
   ]){f.setNative(bad);f.menu.tick();await flush();assert.equal(c.round5Host.route,xr?'setup-vr':'setup-webcam');}
-  assert.deepEqual(c.calibrationProfile.metrics(),prior,'invalid/cached observations cannot replace persistence');
+  assert.equal(c.calibrationProfile.metrics()?.profiles[xr?'xr':'webcam'],undefined,'Recalibrate clears only current-mode persistence');
+  assert.deepEqual(c.calibrationProfile.metrics()?.profiles[xr?'webcam':'xr'],prior?.profiles[xr?'webcam':'xr'],'other-mode geometry is preserved');
   pausedCalibrationActions(f).continue?.();pausedCalibrationActions(f).enterVr?.();await flush();
   assert.equal(c.flatUi.busy,true);
-  f.complete();f.menu.tick();await flush();f.menu.tick();await flush();
+  f.complete();f.setNative({fresh:false,tracking:false,calibrationId:null});f.menu.tick();await flush();f.menu.tick();await flush();
   assert.equal(c.round5Host.route,'paused');assert.equal(c.flatUi.busy,false);assert.equal(c.flatUi.calibration,null);
   assert.equal(c.state.run,run);assert.equal(c.state.run.map,run.map);assert.equal(c.currentThemeId,world);
   assert.equal(c.flatUi.session.session.state,'paused_manual');assert.equal(c.flatUi.session.session.timelinePositionMs,12340);
   assert.deepEqual(c.calibrationProfile.metrics().profiles[xr?'xr':'webcam'],f.measured);
   assert.equal(f.calls.filter(row=>row[0]==='paused-calibration-cancel').length,1);
+  assert.deepEqual(f.calls.findLast(row=>row[0]==='webcam-capture'),['webcam-capture',false]);
   assert.equal(f.calls.slice(beforeCalls).some(row=>['world','play-song','camera','body-calibration','exit-vr'].includes(row[0])),false);
 });
 
-for(const xr of [false,true])test(`${xr?'XR':'webcam'} paused calibration Back and startup error return Pause without changing saved profile`,async()=>{
+for(const xr of [false,true])test(`${xr?'XR':'webcam'} paused calibration Back and startup error return Pause without restoring the cleared mode`,async()=>{
   const f=pausedCalibrationFixture(xr),c=f.context,prior=c.calibrationProfile.metrics();
   gameplayActions(f,'paused').recalibrate();await flush();
+  const cleared=c.calibrationProfile.metrics();
+  assert.equal(cleared?.profiles[xr?'xr':'webcam'],undefined);
+  assert.deepEqual(cleared?.profiles[xr?'webcam':'xr'],prior?.profiles[xr?'webcam':'xr']);
   pausedCalibrationActions(f).back();await flush();
-  assert.equal(c.round5Host.route,'paused');assert.deepEqual(c.calibrationProfile.metrics(),prior);
+  assert.equal(c.round5Host.route,'paused');assert.deepEqual(c.calibrationProfile.metrics(),cleared);
   c.game.requestPausedBodyCalibration=async()=>{throw new Error('native unavailable');};
   gameplayActions(f,'paused').recalibrate();await flush();
-  assert.equal(c.round5Host.route,'paused');assert.equal(c.flatUi.busy,false);assert.deepEqual(c.calibrationProfile.metrics(),prior);
+  assert.equal(c.round5Host.route,'paused');assert.equal(c.flatUi.busy,false);assert.deepEqual(c.calibrationProfile.metrics(),cleared);
   assert.ok(f.calls.some(row=>row[0]==='say'&&row[1].includes('native unavailable')));
 });
 
@@ -1568,26 +1619,24 @@ for(const change of ['run','map','menu','host','exit','dispose','destroy'])test(
   assert.equal(f.calls.filter(row=>row[0]==='paused-v2-render').length,1,'never rebuilds old Pause after owner change/disposal');
 });
 
-test('paused persistence delay waits for same current native generation; rejection returns Pause honestly',async()=>{
+test('completed paused local save stays ready after arms lower; rejection returns Pause honestly',async()=>{
   const f=pausedCalibrationFixture(),c=f.context;let save;
   c.calibrationProfile.saveMeasured=()=>new Promise(resolve=>{save=resolve;});
   gameplayActions(f,'paused').recalibrate();await flush();f.complete();f.menu.tick();await flush();
   f.setNative({fresh:false,tracking:false});save();await flush();f.menu.tick();await flush();
-  assert.equal(c.round5Host.route,'setup-webcam','network completion cannot substitute for current native tracking');
-  f.setNative({fresh:true,tracking:true});f.menu.tick();await flush();assert.equal(c.round5Host.route,'paused');
+  assert.equal(c.round5Host.route,'paused','completed geometry does not depend on transient tracking');
+  assert.equal(c.flatUi.session.session.state,'paused_manual');
   c.calibrationProfile.saveMeasured=async()=>{throw new Error('storage unavailable');};
   gameplayActions(f,'paused').recalibrate();await flush();f.complete();f.menu.tick();await flush();
   assert.equal(c.round5Host.route,'paused');assert.equal(c.flatUi.busy,false);
   assert.ok(f.calls.some(row=>row[0]==='say'&&row[1].includes('storage unavailable')));
 });
 
-test('XR same-request measured candidate may finish only on genuine current recovery after save',async()=>{
+test('XR same-request newly measured candidate may finish after durable local save without tracking recovery',async()=>{
   const f=pausedCalibrationFixture(true),c=f.context;let save;
   c.calibrationProfile.saveMeasured=()=>new Promise(resolve=>{save=resolve;});
   gameplayActions(f,'paused').recalibrate();await flush();f.complete();f.menu.tick();await flush();
-  f.setNative({status:'pending',fresh:false,tracking:false,calibrationId:null});save();await flush();f.menu.tick();
-  assert.equal(c.round5Host.route,'setup-vr');
-  f.setNative({status:'restored',fresh:true,tracking:true,calibrationId:'current-recovered-native'});f.menu.tick();await flush();
+  f.setNative({status:'pending',fresh:false,tracking:false,calibrationId:null});save();await flush();f.menu.tick();await flush();
   assert.equal(c.round5Host.route,'paused');assert.equal(c.state.run,f.run);
 });
 

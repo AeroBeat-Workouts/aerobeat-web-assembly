@@ -20,7 +20,8 @@ function fixture(route,patch={},viewport={width:1600,height:1000}){
     addTarget(name,_root,handlers){const target={name,...handlers};this.hands.targets.push(target);return target;}};
   const kit={menu,items,get metrics(){return menuMetrics(menu);},get layout(){return menuLayout(menu);},add(spec){
     const p={...spec,id:`${spec.name}#${serial++}`,alive:true,show:1,want:1,mats:[],glassMats:[],base:vector(spec.x,spec.y),root:{enabled:true,setPosition(){}},inner:{setLocalEulerAngles(){}},
-      redraw(){},set(next){Object.assign(this,next);this.redraw();}};
+      syncTargetDisabled(){if(this.target){this.target.disabled=Boolean(this.disabled||this.hidden||this.removing||!this.alive);if(this.target.disabled){this.target.hover=false;this.target.arm=0;}}},
+      redraw(){},set(next){Object.assign(this,next);if(Object.hasOwn(next,'disabled'))this.syncTargetDisabled();this.redraw();}};
     if(spec.onSelect)p.target=menu.addTarget(p.id,p.root,{onSelect:spec.onSelect});items.add(p);return p;
   },remove(p){p.alive=false;items.delete(p);removed.push(p);},reveal(){},onDispose(){}};
   const view=Object.freeze({...defaults[route],...patch});
@@ -46,6 +47,13 @@ test('Setup always omits preshell account and ceremony; actual synchronous input
   assert.equal(f.find('setup-account'),undefined);assert.equal(f.find('setup-signin'),undefined);assert.equal(f.find('ob-tracker'),undefined);
   f.press('setup-webcam');f.press('setup-vr');assert.deepEqual(f.calls,[['selectInput','webcam'],['selectInput','vr']]);
   f.screen.update({...f.view,busy:true});disabled(f,'setup-webcam',true);f.press('setup-webcam');assert.equal(f.calls.length,2);
+});
+test('entered-page mode lock uses the existing per-choice disabled/detail contract; refreshed remembered choice stays changeable',t=>{
+  const f=fixture('setup',{input:'webcam',lockedInput:'webcam'});t.after(()=>f.cleanup());
+  disabled(f,'setup-webcam',false);disabled(f,'setup-vr',true);
+  assert.match(text(f),/Refresh this page to change input mode/);
+  f.press('setup-vr');assert.deepEqual(f.calls,[]);f.press('setup-webcam');assert.deepEqual(f.calls,[['selectInput','webcam']]);
+  f.screen.update({...f.view,lockedInput:null});disabled(f,'setup-vr',false);f.press('setup-vr');assert.deepEqual(f.calls.at(-1),['selectInput','vr']);
 });
 test('ceremony requires explicit real accountCreation, never guest input/calibration firstRun',()=>{
   for(const route of ONBOARDING_V2_ROUTES){const f=fixture(route,{firstRun:true});try{assert.equal(f.find('ob-tracker'),undefined);}finally{f.cleanup();}}

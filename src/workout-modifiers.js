@@ -1,7 +1,7 @@
 // @ts-check
 
-/** Six next-run choices shared by the public component API and authored-stream composition. */
-export const defaultWorkoutModifiers = Object.freeze({ seated: false, oneHanded: null, speed: 1, mirror: false, noObstacles: false, noBombs: false });
+/** Next-run choices; ghostNotes is presentation-only and never becomes a content modifier ID. */
+export const defaultWorkoutModifiers = Object.freeze({ seated: false, oneHanded: null, speed: 1, mirror: false, noObstacles: false, noBombs: false, ghostNotes: false });
 export const workoutRuntimeModifierIds = Object.freeze(["seated", "one_handed_left", "one_handed_right", "speed_slow", "speed_fast", "mirror", "no_obstacles", "no_bombs"]);
 
 /** @param {unknown} value */
@@ -10,7 +10,7 @@ export function normalizeWorkoutModifiers(value) {
   const descriptors = Object.getOwnPropertyDescriptors(value);
   if (Reflect.ownKeys(value).some((key) => typeof key !== "string" || !Object.hasOwn(defaultWorkoutModifiers, key) || !Object.hasOwn(descriptors[key], "value") || !descriptors[key].enumerable)) throw new TypeError("Workout modifiers contain unsupported fields");
   const result = { ...defaultWorkoutModifiers, ...Object.fromEntries(Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value])) };
-  if (![true, false].includes(result.seated) || ![true, false].includes(result.mirror) || ![true, false].includes(result.noObstacles) || ![true, false].includes(result.noBombs) || ![null, "left", "right"].includes(result.oneHanded) || ![0.75, 1, 1.25].includes(result.speed)) throw new TypeError("Workout modifier value is unsupported");
+  if (![true, false].includes(result.seated) || ![true, false].includes(result.mirror) || ![true, false].includes(result.noObstacles) || ![true, false].includes(result.noBombs) || ![true, false].includes(result.ghostNotes) || ![null, "left", "right"].includes(result.oneHanded) || ![0.75, 1, 1.25].includes(result.speed)) throw new TypeError("Workout modifier value is unsupported");
   if (result.mirror && result.oneHanded !== null) throw new TypeError("Mirror and one-handed mode cannot be combined");
   return Object.freeze(result);
 }

@@ -69,7 +69,7 @@ import { getAudioMixSnapshot, setAudioMixSnapshot, subscribeAudioMix } from "../
 import { createSongAudioPreview, songAudioPreviewAvailable } from "./song-audio-preview.js";
 import { isBodyMetricsProfile } from "@aerobeat/web-input";
 import { isXrBodyMetrics } from "../xr-body-metrics.js";
-import { createCalibrationProfile, calibrationMetrics } from "./calibration-profile.js";
+import { createCalibrationProfile } from "./calibration-profile.js";
 import { friendsTab, inviteScreen, reportScreen, createFriendsOverlays, smsScreen, canStartSms } from "./friends-screens.js";
 
 /** The themes this build offers (`aerobeat/theme_catalog` v1). @type {import("./theme-picker.js").ThemeCatalog} */
@@ -123,7 +123,7 @@ const nextSong = createNextSongPreparation(async (map, via, options, run) => {
   if (selection) await game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: selection, signal });
 }, (run, map) => JSON.stringify([map.provider ?? 'beatsaver', map.mapId ?? map.id, map.versionHash ?? null,
   run.recipe, run.settings, vertical.previewAuthGeneration, state.athleteTier,
-  calibrationUi.accountId, calibrationUi.generation, game.connectedGeneration]));
+  calibrationUi.generation, game.connectedGeneration]));
 /** GET /v1/inbox, POST /v1/inbox/:id/read (signed in; null = no inbox shown). */
 const inbox = createInbox({ request: (path, o) => auth.api.request(path, o), signedIn: () => auth.signedIn });
 /** The public site, for "Learn more" and message links (the review page may run on another origin). */
@@ -146,6 +146,8 @@ const contentReady = apiContent.load().then((c) => { content = c; return c; }, (
 });
 
 await customElements.whenDefined("aero-game");
+// Normal tracking/framing and T-pose Pause remain live; measurement is opt-in.
+game.setWebcamCalibrationCaptureEnabled(false);
 /** The game's PlayCanvas: the menu must be built with it so VR is one scene. */
 const pc = await new Promise((resolve) => { const poll = () => { if (game.playcanvas) resolve(game.playcanvas); else setTimeout(poll, 50); }; poll(); });
 
@@ -185,18 +187,14 @@ let round5Host = null;
 const vertical = { route: "setup", playlist: null, page: 0, difficulty: "auto", error: "", busy: false, input: null, account: null, accountBusy: false, deletionAthleteId: null };
 const calibrationProfile = createCalibrationProfile({ storage: pickerStorage(), native: { webcam: isBodyMetricsProfile, xr: isXrBodyMetrics } });
 const cameraMenuControls = createCameraMenuControls({ storage: pickerStorage() });
-const SIGN_IN_CALIBRATION_KEY = "aerobeat.calibration.explicit-sign-in.v1";
 const ACCOUNT_DELETION_NOTICE_KEY = "aerobeat.account.deletion-notice.v1";
 // These flags describe menu flow only; native input alone commits calibration/readiness.
 const calibrationUi = { complete: false, busy: false, recalibrating: false, error: "", status: "", generation: 0,
-  accountId: null, accountBand: null, accountEligible: null, accountTask: null, explicitSignIn: false, savedCommit: null, native: null,
-  requestKey: null, returning: false, framingOk: false, inGame: false, lastPoll: 0, redirectDraft: null,
+  // savedCommit retains the actual measured candidate, never a transient live ID.
+  explicitSignIn: false, savedCommit: null, native: null, enteredInput: null,
+  requestKey: null, returning: false, framingOk: false, inGame: false, lastPoll: 0,
   tracking: false, trackingPassed: false,
-  vrEntry: /** @type {{host: NonNullable<typeof menu>, pending: boolean, session: XRSession | null} | null} */ (null),
-  continueIntent: /** @type {{ generation: number, calibrationId: string } | null} */ (null) };
-// Consume/remove the transient redirect draft immediately. Keep only this
-// page's in-memory candidate until the real callback and age gate resolve.
-calibrationUi.redirectDraft = takeSignInCalibrationDraft();
+  vrEntry: /** @type {{host: NonNullable<typeof menu>, pending: boolean, session: XRSession | null} | null} */ (null) };
 /* global __AEROBEAT_INTEGRATION_SOURCES__, __AEROBEAT_PACKAGE_VERSION__ */
 const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : __AEROBEAT_INTEGRATION_SOURCES__;
 /** @type {import("./build-identity.js").BuildIdentity} */
@@ -299,7 +297,7 @@ function bindRound5(m) {
   const disposeHost = host.dispose.bind(host);
   host.dispose = () => {
     if (tornDown) return;
-    if (menu === m && round5Host === host) clearPreviewPreparation();
+    if (menu === m && round5Host === host) { clearPreviewPreparation(); game.setWebcamCalibrationCaptureEnabled(false); }
     if (flatUi.calibration?.host === host) void closePausedCalibration(flatUi.calibration, null, false);
     tornDown = true; offMenuWrists(); offHomeFraming(); offGameplay?.(); offGameplay = null; disposeHost();
     if (menu === m && round5Host === host) game.setHostedXrHudVisible(true);
@@ -354,6 +352,7 @@ function bindRound5(m) {
   m.onDestroy(() => {
     const current = menu === m && round5Host === host;
     if (current) {
+      game.setWebcamCalibrationCaptureEnabled(false);
       clearPreviewPreparation();
       if (flatUi.calibration?.host === host) void closePausedCalibration(flatUi.calibration, null, false);
       vertical.searchController?.dispose(); vertical.searchController = null;
@@ -362,8 +361,7 @@ function bindRound5(m) {
     tornDown = true; m.app.off("update", tick); offXr();
   });
   observeGameplay();
-  const savedInput = calibrationProfile.inputMode();
-  showRound5(vertical.route === "setup" && savedInput ? savedInput === "vr" ? "setup-vr" : "setup-webcam" : vertical.route);
+  showRound5(vertical.route); // A remembered preference must not lock a refreshed page's choice.
 }
 
 function gameRunActive(run = state.run, map = run?.map) {
@@ -549,6 +547,9 @@ async function beginPausedCalibration(run = state.run, map = run?.map) {
   }));
   game.setHostedXrHudVisible(false);
   try {
+    calibrationProfile.clearMode(run.xr ? "xr" : "webcam");
+    calibrationUi.complete = false; calibrationUi.savedCommit = null;
+    game.setWebcamCalibrationCaptureEnabled(!run.xr);
     await game.requestPausedBodyCalibration();
     if (!pausedCalibrationIntentCurrent(intent)) { await closePausedCalibration(intent, null, false); return; }
     intent.preparing = false;
@@ -557,6 +558,7 @@ async function beginPausedCalibration(run = state.run, map = run?.map) {
 async function closePausedCalibration(intent, error = null, returnToPause = true) {
   if (flatUi.calibration !== intent || intent.closing) return;
   intent.closing = true;
+  game.setWebcamCalibrationCaptureEnabled(false);
   try { await game.cancelPausedBodyCalibration(); }
   catch (failure) { error ??= failure; }
   if (flatUi.calibration !== intent) return;
@@ -578,14 +580,12 @@ function pollPausedCalibration() {
   catch (error) { void closePausedCalibration(intent, error); return; }
   if (snapshot.status === "cancelled") { void closePausedCalibration(intent, new Error("Calibration was interrupted.")); return; }
   if (snapshot.source !== (intent.run.xr ? "xr" : "webcam")) { void closePausedCalibration(intent, new Error("Calibration input changed.")); return; }
-  if (!nativeCalibrationIsCurrent(snapshot) || !snapshot.measuredProfile ||
-      typeof snapshot.calibrationId !== "string" || !snapshot.calibrationId) return;
-  // XR can re-anchor this request's measured candidate after temporary loss.
-  // Only the very same NEW native capture, already durably saved here, may finish.
-  if (intent.savedProfile === snapshot.measuredProfile) { void closePausedCalibration(intent); return; }
-  if (snapshot.status !== "measured" || intent.saving) return;
-  // Same guest/account/under-13 policy as Setup; only the genuine NEW measured
-  // capture is eligible. Never migrate a cached or restored profile here.
+  intent.host.update({ ...pausedCalibrationView(intent), progress: snapshot.progress ?? null });
+  // The same NEW, durably saved candidate stays complete after arms lower.
+  if (intent.savedProfile && intent.savedProfile === snapshot.measuredProfile) { void closePausedCalibration(intent); return; }
+  if (snapshot.status !== "measured" || !snapshot.measuredProfile || intent.saving) return;
+  game.setWebcamCalibrationCaptureEnabled(false);
+  // Browser-local only, just like Setup; never adopt a restored or cached candidate.
   intent.saving = true;
   const measuredProfile = snapshot.measuredProfile;
   void persistCurrentBodyCalibration().then((saved) => {
@@ -664,6 +664,7 @@ function syncFlatGameplay(gameplay = flatUi.session) {
   showFlatGameplay(session?.state === "paused_manual" ? "paused" : "playing", flatGameView());
 }
 function leaveRound5() {
+  game.setWebcamCalibrationCaptureEnabled(false);
   vertical.songAudioPreview?.stop();
   clearPreviewPreparation();
   round5Host?.suspend(); game.setHostedXrHudVisible(true); overlays?.reset();
@@ -704,11 +705,10 @@ function nativeCalibrationIsCurrent(snapshot) {
   return snapshot?.fresh === true && snapshot?.tracking === true && ["measured", "restored"].includes(snapshot.status);
 }
 function hasSavedSetupCalibration(snapshot) {
-  if (snapshot?.source !== calibrationSource() || typeof calibrationUi.savedCommit !== "string") return false;
-  // Native pending snapshots deliberately hide the public ID while retaining the
-  // genuine candidate. Remember its saved ID; recovery must expose that SAME ID.
-  if (snapshot.status === "pending" && snapshot.calibrationId == null) return Boolean(snapshot.measuredProfile);
-  return ["measured", "restored", "pending"].includes(snapshot.status) && snapshot.calibrationId === calibrationUi.savedCommit;
+  if (snapshot?.source !== calibrationSource()) return false;
+  // Durable, validated geometry is not a claim that this frame is tracking.
+  return (calibrationUi.returning || Boolean(calibrationUi.savedCommit)) &&
+    !calibrationProfile.setup({ activeHand: game.getWorkoutModifiersSnapshot().oneHanded }).needsCalibration;
 }
 function calibrationDisplayFrame(feed) {
   if (!feed) return null;
@@ -748,37 +748,7 @@ function webcamView() {
   return { step: calibrationUi.error ? "blocked" : calibrationUi.native || calibrationUi.trackingPassed ? "framing" : "permission",
     frame, videoImage: null, status: calibrationUi.status, error: calibrationUi.error,
     busy: calibrationUi.busy, continueEnabled: calibrationUi.complete &&
-      (nativeCalibrationIsCurrent(calibrationUi.native) || hasSavedSetupCalibration(calibrationUi.native)) &&
-      !calibrationUi.busy && (!calibrationUi.returning || calibrationUi.framingOk) };
-}
-function clearSignInCalibrationDraft() {
-  try { globalThis.sessionStorage?.removeItem(SIGN_IN_CALIBRATION_KEY); } catch { /* no transient storage */ }
-}
-function takeSignInCalibrationDraft() {
-  try {
-    const raw = globalThis.sessionStorage?.getItem(SIGN_IN_CALIBRATION_KEY);
-    globalThis.sessionStorage?.removeItem(SIGN_IN_CALIBRATION_KEY);
-    return raw ? calibrationMetrics(JSON.parse(raw), { webcam: isBodyMetricsProfile, xr: isXrBodyMetrics }) : null;
-  } catch { return null; }
-}
-function stageSignInCalibrationDraft() {
-  clearSignInCalibrationDraft();
-  const snapshot = game.getBodyCalibrationSnapshot();
-  if (!nativeCalibrationIsCurrent(snapshot) || snapshot.status !== "measured" || !["webcam", "xr"].includes(snapshot.source)) return;
-  const measured = game.captureBodyMetrics(snapshot.source);
-  if (!measured) return;
-  const draft = calibrationMetrics({ schemaVersion: 1, profiles: { [snapshot.source]: measured } }, { webcam: isBodyMetricsProfile, xr: isXrBodyMetrics });
-  if (!draft) return;
-  try { globalThis.sessionStorage?.setItem(SIGN_IN_CALIBRATION_KEY, JSON.stringify(draft)); } catch { /* sign-in still works without the optional bridge */ }
-}
-async function adoptSignInCalibrationDraft() {
-  const draft = calibrationUi.redirectDraft;
-  calibrationUi.redirectDraft = null;
-  if (!auth.completedRedirect || !draft) return;
-  const source = Object.keys(draft.profiles)[0];
-  // Any valid remote mode wins. Never merge independently measured arms or
-  // treat this explicit-sign-in candidate as permission to migrate guest cache.
-  if (!calibrationProfile.metrics()?.profiles[source]) await calibrationProfile.saveMeasured(draft, { calibrationMethod: "measured_t_pose" });
+      hasSavedSetupCalibration(calibrationUi.native) && !calibrationUi.busy };
 }
 function calibrationSource() { return calibrationProfile.inputMode() === "vr" ? "xr" : "webcam"; }
 function calibrationConfigurationKey() {
@@ -787,7 +757,9 @@ function calibrationConfigurationKey() {
 }
 function beginCameraTracking({ retry = false } = {}) {
   if (calibrationProfile.inputMode() !== "webcam" || vertical.route !== "setup-webcam") return;
+  game.setWebcamCalibrationCaptureEnabled(false);
   if (!retry && game.getBodyTrackingSnapshot().state === "ready") {
+    calibrationUi.enteredInput = "webcam";
     calibrationUi.tracking = false; calibrationUi.trackingPassed = true;
     void beginCalibrationSetup(); refreshRound5(); return;
   }
@@ -797,7 +769,14 @@ function beginCameraTracking({ retry = false } = {}) {
   stopMenuCamera();
   // Model loading and native permission begin together, without blocking entry,
   // selection, Back or the live borrowed feed on account/profile network work.
-  void game.prepareBodyTracking({ retry }).catch((error) => {
+  void game.prepareBodyTracking({ retry }).then((snapshot) => {
+    if (owner !== calibrationUi.generation || !calibrationUi.tracking || snapshot.state !== "ready") return;
+    calibrationUi.enteredInput = "webcam";
+    if (!calibrationProfile.setup({ activeHand: game.getWorkoutModifiersSnapshot().oneHanded }).needsCalibration) {
+      calibrationUi.tracking = false; calibrationUi.trackingPassed = true;
+      void beginCalibrationSetup(); // Saved geometry skips calibration only after actual camera/model entry.
+    }
+  }).catch((error) => {
     if (owner === calibrationUi.generation && calibrationUi.tracking && error?.name !== "AbortError") calibrationUi.error = message(error);
   }).finally(() => { if (owner === calibrationUi.generation) refreshRound5(); });
   refreshRound5();
@@ -805,6 +784,7 @@ function beginCameraTracking({ retry = false } = {}) {
 function continueCameraSetup() {
   if (!calibrationUi.tracking) { finishCalibrationSetup(); return; }
   if (game.getBodyTrackingSnapshot().state !== "ready" || calibrationUi.error) return;
+  calibrationUi.enteredInput = "webcam";
   calibrationUi.tracking = false; calibrationUi.trackingPassed = true;
   void beginCalibrationSetup();
   refreshRound5();
@@ -815,13 +795,9 @@ async function beginCalibrationSetup() {
   if (!input) { showRound5("setup"); return; }
   if (input === "vr" && !menu?.xr?.active) { showRound5("setup-vr"); return; }
   const owner = ++calibrationUi.generation;
-  calibrationUi.continueIntent = null;
   calibrationUi.busy = true; calibrationUi.error = ""; calibrationUi.complete = false;
   stopMenuCamera();
   try {
-    await authReady;
-    await applyCalibrationAccount();
-    await calibrationUi.accountTask;
     if (owner !== calibrationUi.generation) return;
     const source = calibrationSource(), modifiers = game.getWorkoutModifiersSnapshot();
     const compatible = calibrationProfile.setup({ activeHand: modifiers.oneHanded }).needsCalibration === false;
@@ -830,22 +806,30 @@ async function beginCalibrationSetup() {
     if (profile === null && !["setup-webcam", "setup-vr"].includes(vertical.route)) showRound5(input === "vr" ? "setup-vr" : "setup-webcam");
     calibrationUi.status = profile ? "Checking your position…" : "Hold a T-pose to calibrate.";
     calibrationUi.requestKey = calibrationConfigurationKey();
+    game.setWebcamCalibrationCaptureEnabled(source === "webcam" && profile === null);
     const snapshot = await game.requestBodyCalibration({ source, ...(profile === null ? {} : { profile }),
       host: { app: menu.app, camera: menu.context.camera, parent: menu.rig } });
     if (owner !== calibrationUi.generation) return;
     calibrationUi.native = snapshot;
+    if (profile) calibrationUi.complete = true;
   } catch (error) {
-    if (owner === calibrationUi.generation) { calibrationUi.error = message(error); calibrationUi.native = null; }
+    if (owner === calibrationUi.generation) {
+      game.setWebcamCalibrationCaptureEnabled(false);
+      calibrationUi.error = message(error); calibrationUi.native = null;
+    }
   } finally {
-    if (owner === calibrationUi.generation) { calibrationUi.busy = false; refreshRound5(); }
+    if (owner === calibrationUi.generation) {
+      calibrationUi.busy = false;
+      if (calibrationUi.complete && calibrationUi.returning) finishCalibrationSetup();
+      else refreshRound5();
+    }
   }
 }
-async function persistCurrentBodyCalibration(onlyMissing = false) {
+async function persistCurrentBodyCalibration() {
   const snapshot = game.getBodyCalibrationSnapshot();
   if (snapshot.status !== "measured" || !["webcam", "xr"].includes(snapshot.source)) return false;
   const measured = game.captureBodyMetrics(snapshot.source);
   if (!measured) return false;
-  if (onlyMissing && calibrationProfile.metrics()?.profiles[snapshot.source]) return false;
   await calibrationProfile.saveMeasured({ schemaVersion: 1, profiles: { [snapshot.source]: measured } }, { calibrationMethod: "measured_t_pose" });
   return true;
 }
@@ -859,7 +843,7 @@ function pollCalibrationSetup() {
   const setupRoute = ["setup-webcam", "setup-vr"].includes(vertical.route);
   if (input === "webcam" && setupRoute && !calibrationUi.trackingPassed && !calibrationUi.requestKey && !calibrationUi.complete) {
     if (!calibrationUi.tracking) beginCameraTracking();
-    return; // preparation must never auto-start/reset calibration on late ready
+    return; // New measurement waits for Next; a saved profile restores only after real preparation.
   }
   if (input === "vr" && !menu.xr.active) return;
   if (calibrationUi.inGame) {
@@ -875,21 +859,29 @@ function pollCalibrationSetup() {
   }
   const snapshot = game.getBodyCalibrationSnapshot();
   calibrationUi.native = snapshot.source ? snapshot : null;
-  const intent = calibrationUi.continueIntent;
-  if (intent && (!setupRoute || intent.generation !== calibrationUi.generation ||
-    (snapshot.calibrationId != null && intent.calibrationId !== snapshot.calibrationId))) calibrationUi.continueIntent = null;
   if (snapshot.status === "cancelled") {
-    calibrationUi.continueIntent = null;
-    calibrationUi.complete = false; calibrationUi.requestKey = null;
+    game.setWebcamCalibrationCaptureEnabled(false);
+    calibrationUi.complete = hasSavedSetupCalibration(snapshot); calibrationUi.requestKey = null;
+    return;
+  }
+  if (snapshot.status === "measured" && snapshot.measuredProfile && calibrationUi.savedCommit !== snapshot.measuredProfile) {
+    game.setWebcamCalibrationCaptureEnabled(false);
+    const owner = calibrationUi.generation;
+    calibrationUi.busy = true;
+    void persistCurrentBodyCalibration().then((saved) => {
+      if (owner === calibrationUi.generation && saved) {
+        calibrationUi.savedCommit = snapshot.measuredProfile; calibrationUi.complete = true;
+        calibrationUi.status = "Calibration complete.";
+      }
+    }).catch((error) => { if (owner === calibrationUi.generation) calibrationUi.error = message(error); })
+      .finally(() => { if (owner === calibrationUi.generation) { calibrationUi.busy = false; refreshRound5(); } });
     return;
   }
   if (!nativeCalibrationIsCurrent(snapshot)) {
     calibrationUi.framingOk = false;
-    // Saved completion is not momentary tracking. Keep an ordinary Continue
-    // gesture available; navigation still requires this exact native owner to recover.
+    // Keep completed geometry ready without claiming this frame is tracking.
     if (setupRoute) {
       calibrationUi.complete = hasSavedSetupCalibration(snapshot);
-      if (!calibrationUi.complete) calibrationUi.continueIntent = null;
     }
     if (calibrationUi.returning) calibrationUi.status = input === "webcam" ? "step back into frame" : "Waiting for headset and controller tracking…";
     // Temporary tracking loss does not replace the native owner or its genuine
@@ -903,29 +895,20 @@ function pollCalibrationSetup() {
   // Full-body framing is a menu prompt/check, never an added native all-legs
   // calibration/readiness rule and never a reason to overwrite saved geometry.
   if (!framed && !setupRoute) say("step back into frame", 1000);
-  if (snapshot.status === "measured" && calibrationUi.savedCommit !== snapshot.calibrationId) {
-    const owner = calibrationUi.generation;
-    calibrationUi.busy = true;
-    void persistCurrentBodyCalibration().then((saved) => {
-      if (owner === calibrationUi.generation && saved) { calibrationUi.savedCommit = snapshot.calibrationId; calibrationUi.complete = true; }
-    }).catch((error) => { if (owner === calibrationUi.generation) calibrationUi.error = message(error); })
-      .finally(() => { if (owner === calibrationUi.generation) { calibrationUi.busy = false; refreshRound5(); } });
-    return;
-  }
-  calibrationUi.complete = snapshot.status === "restored" || calibrationUi.savedCommit === snapshot.calibrationId;
-  // Restoring saved geometry never substitutes for the athlete's Continue gesture.
-  if (calibrationUi.complete && setupRoute && calibrationUi.continueIntent) finishCalibrationSetup();
+  calibrationUi.complete = hasSavedSetupCalibration(snapshot);
+  // A new measurement still waits for the athlete's Continue gesture.
 }
 function chooseCalibrationInput(input) {
   if (!["webcam", "vr"].includes(input) || calibrationUi.busy) return;
-  calibrationUi.continueIntent = null;
+  if (calibrationUi.enteredInput && calibrationUi.enteredInput !== input) { say("Refresh this page to change input mode."); return; }
   ++calibrationUi.generation;
   calibrationUi.tracking = false; calibrationUi.trackingPassed = false;
   void game.cancelBodyTracking().catch(() => {});
   if (input === "vr") void game.cancelBodyCalibration().catch(() => {});
   calibrationProfile.setInputMode(input);
   vertical.input = input;
-  calibrationUi.complete = false; calibrationUi.error = ""; calibrationUi.native = null; calibrationUi.requestKey = null;
+  calibrationUi.complete = false; calibrationUi.savedCommit = null; calibrationUi.returning = false;
+  calibrationUi.error = ""; calibrationUi.native = null; calibrationUi.requestKey = null;
   stopMenuCamera();
   showRound5(input === "vr" ? "setup-vr" : "setup-webcam");
   if (input === "webcam") { void releaseCalibrationVrEntry().catch((error) => say(message(error))); beginCameraTracking(); }
@@ -934,6 +917,7 @@ function chooseCalibrationInput(input) {
 function enterCalibrationVr() {
   if (calibrationUi.busy) return;
   if (menu.xr.active) {
+    calibrationUi.enteredInput = "vr";
     if (calibrationUi.complete) finishCalibrationSetup();
     else if (calibrationUi.error || !calibrationUi.requestKey) void beginCalibrationSetup();
     return;
@@ -944,7 +928,10 @@ function enterCalibrationVr() {
   calibrationUi.vrEntry = entry;
   void host.xr.enter("vr").then(() => {
     entry.pending = false; entry.session = host.app.xr.session;
-    if (owner === calibrationUi.generation && vertical.route === "setup-vr") return beginCalibrationSetup();
+    if (owner === calibrationUi.generation && vertical.route === "setup-vr") {
+      calibrationUi.enteredInput = "vr";
+      return beginCalibrationSetup();
+    }
   }).catch((error) => {
     if (calibrationUi.vrEntry === entry) calibrationUi.vrEntry = null;
     if (owner === calibrationUi.generation && vertical.route === "setup-vr") say(message(error));
@@ -959,19 +946,17 @@ function finishCalibrationSetup() {
   if (!calibrationUi.complete || calibrationUi.busy) return;
   const snapshot = game.getBodyCalibrationSnapshot();
   const saved = hasSavedSetupCalibration(snapshot);
-  if (!nativeCalibrationIsCurrent(snapshot) || (!saved && !calibrationUi.returning)) {
+  if (!saved) {
     calibrationUi.native = snapshot; calibrationUi.complete = saved; calibrationUi.framingOk = false;
-    // A genuine saved calibration may briefly lose tracking during the mouse
-    // gesture. Remember intent, never readiness; poll finishes only on recovery.
-    calibrationUi.continueIntent = saved ? { generation: calibrationUi.generation, calibrationId: calibrationUi.savedCommit } : null;
+    // No completed local geometry: a Continue gesture cannot manufacture it.
     refreshRound5(); return;
   }
+  game.setWebcamCalibrationCaptureEnabled(false);
   if (snapshot.source === "xr") {
     // Finish measurement, not the retained XR proportions/session used by Play.
     calibrationUi.requestKey = null; calibrationUi.native = null;
     void game.cancelBodyCalibration().catch((error) => say(message(error)));
   }
-  calibrationUi.continueIntent = null;
   calibrationUi.recalibrating = false;
   calibrationUi.vrEntry = null; // Successful setup transfers the live session to the normal menu.
   showRound5("home");
@@ -979,16 +964,17 @@ function finishCalibrationSetup() {
 }
 function requestRecalibration() {
   if (state.mode !== "menu" || calibrationUi.busy) return;
-  calibrationUi.continueIntent = null;
-  calibrationUi.recalibrating = true;
+  const input = calibrationUi.enteredInput ?? calibrationProfile.inputMode();
+  if (!input) { showRound5("setup"); return; }
+  try { calibrationProfile.clearMode(input === "vr" ? "xr" : "webcam"); }
+  catch (error) { say(message(error)); return; }
+  calibrationUi.recalibrating = true; calibrationUi.returning = false; calibrationUi.savedCommit = null;
   calibrationUi.complete = false; calibrationUi.native = null; calibrationUi.error = "";
-  const input = calibrationProfile.inputMode();
   if (input) { vertical.input = input; showRound5(input === "vr" ? "setup-vr" : "setup-webcam"); void beginCalibrationSetup(); }
   else showRound5("setup");
 }
 async function cancelCalibrationSetup() {
-  const replacing = calibrationUi.recalibrating;
-  calibrationUi.continueIntent = null;
+  game.setWebcamCalibrationCaptureEnabled(false);
   ++calibrationUi.generation;
   calibrationUi.tracking = false; calibrationUi.trackingPassed = false;
   calibrationUi.busy = true;
@@ -998,11 +984,7 @@ async function cancelCalibrationSetup() {
   calibrationUi.busy = false; calibrationUi.error = ""; calibrationUi.native = null;
   // Cancel never changes saved metrics or claims that the reset generation is ready.
   calibrationUi.recalibrating = false; calibrationUi.complete = false; calibrationUi.requestKey = null;
-  const input = calibrationProfile.inputMode();
-  if (replacing && input) {
-    showRound5(input === "vr" ? "setup-vr" : "setup-webcam");
-    void beginCalibrationSetup();
-  } else showRound5("setup");
+  showRound5("setup"); // Back leaves measurement; a cleared mode is never silently restored.
 }
 function primaryView() {
   const shared = { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), loading: vertical.busy, error: vertical.error };
@@ -1123,7 +1105,7 @@ function requirePaidWorkout() {
 function previewModifiers() {
   const current = game.getWorkoutModifiersSnapshot();
   // Withdraw paid choices on downgrade, but retain free accessibility and never mutate a live run.
-  if (!paidWorkoutAccess()) vertical.previewModifiers = { ...vertical.previewModifiers, noObstacles: false, noBombs: false, mirror: false, speed: 1 };
+  if (!paidWorkoutAccess()) vertical.previewModifiers = { ...vertical.previewModifiers, noObstacles: false, noBombs: false, mirror: false, speed: 1, ghostNotes: false };
   return { ...current, noObstacles: Boolean(current.noObstacles) || getGameSetupSnapshot().obstaclesEnabled === false, ...vertical.previewModifiers, locked: current.locked };
 }
 // Music is free; only the requested workout features require a paid account.
@@ -1133,7 +1115,7 @@ function admitWorkout(choices) {
   // Lane charts use native XR equipment and renderer pivots. A retained Preview
   // choice after XR exit must not start a webcam/flat directional workout.
   if (choices.lane !== "off" && !menu.xr.active) { say("Lane changes require VR. Enter VR or choose lanes Off."); return false; }
-  const modified = modifiers.speed !== 1 || modifiers.mirror || modifiers.noObstacles || modifiers.noBombs;
+  const modified = modifiers.speed !== 1 || modifiers.mirror || modifiers.noObstacles || modifiers.noBombs || modifiers.ghostNotes;
   return (choices.mode === "flow" && choices.lane === "off" && choices.knees !== true && !modified) || requirePaidWorkout();
 }
 async function selectMode(mode) {
@@ -1153,7 +1135,7 @@ function selectPreviewKnees(on) {
   vertical.previewKnees = on === true; refreshRound5();
 }
 function selectPreviewModifier(key, value) {
-  if (vertical.busy || state.mode !== "menu" || game.getWorkoutModifiersSnapshot().locked || !["noObstacles", "noBombs", "oneHanded", "seated", "mirror", "speed"].includes(key)) return;
+  if (vertical.busy || state.mode !== "menu" || game.getWorkoutModifiersSnapshot().locked || !["noObstacles", "noBombs", "oneHanded", "seated", "mirror", "speed", "ghostNotes"].includes(key)) return;
   if (key !== "oneHanded" && key !== "seated" && !requirePaidWorkout()) return;
   const { locked, ...current } = previewModifiers();
   vertical.previewModifiers = { ...current, [key]: value };
@@ -1172,11 +1154,11 @@ function workoutPreparationSnapshot(playlist, choices = previewChoices()) {
     useTheme: isThemePickerTier(state.athleteTier) ? readPlaylistThemeToggle(pickerStorage(), playlist.id) !== false : true }),
     athlete: auth.athlete, tier: state.athleteTier, authGeneration: vertical.previewAuthGeneration,
     graph: game.graph, connectionGeneration: game.connectedGeneration, menu, profileGeneration: calibrationUi.generation,
-    profileAccount: calibrationUi.accountId, profileCommit: calibrationUi.savedCommit };
+    profileCommit: calibrationUi.savedCommit };
 }
 function matchingPreviewPreparation(owner, playlist, map, snapshot) {
   return owner?.playlist === playlist && owner.map === map &&
-    ["athlete", "tier", "authGeneration", "graph", "connectionGeneration", "menu", "profileGeneration", "profileAccount", "profileCommit"]
+    ["athlete", "tier", "authGeneration", "graph", "connectionGeneration", "menu", "profileGeneration", "profileCommit"]
       .every((key) => owner[key] === snapshot[key]) &&
     // Ordinary Flow/Boxing share the same complete family; only selected API axes
     // change acquired data. Native mode is still captured/applied by Workout.
@@ -1189,7 +1171,7 @@ function preparePreviewSong() {
     clearPreviewPreparation(); return;
   }
   const choices = previewChoices(), modifiers = previewModifiers();
-  const modified = modifiers.speed !== 1 || modifiers.mirror || modifiers.noObstacles || modifiers.noBombs;
+  const modified = modifiers.speed !== 1 || modifiers.mirror || modifiers.noObstacles || modifiers.noBombs || modifiers.ghostNotes;
   // Same admission as Workout, without opening an upsell or changing the button.
   if (modifiers.locked || (choices.lane !== "off" && !menu.xr.active) ||
       (!paidWorkoutAccess() && (choices.mode !== "flow" || choices.lane !== "off" || choices.knees || modified))) {
@@ -1225,7 +1207,7 @@ function refreshRound5() {
 }
 function onboardingView(route, data = {}) {
   data ??= {};
-  return { ...data, returning: calibrationUi.returning, recalibrating: calibrationUi.recalibrating,
+  return { ...data, returning: calibrationUi.returning, recalibrating: calibrationUi.recalibrating, lockedInput: calibrationUi.enteredInput,
     accountCreation: ["birthday", "handle", "rights"].includes(route) && !data.editing && calibrationUi.explicitSignIn === true,
     firstRun: !data.editing && !calibrationUi.returning && !calibrationUi.recalibrating &&
       (["setup", "setup-webcam", "setup-vr"].includes(route) || calibrationUi.complete) };
@@ -1234,7 +1216,7 @@ function vrSetupView() {
   return onboardingView("setup-vr", { xrActive: Boolean(menu.xr.active), busy: calibrationUi.busy,
     status: calibrationUi.status || "Enter VR to begin calibration.", error: calibrationUi.error,
     progress: calibrationUi.native?.progress ?? null,
-    continueEnabled: calibrationUi.complete && !calibrationUi.busy && nativeCalibrationIsCurrent(calibrationUi.native) });
+    continueEnabled: calibrationUi.complete && !calibrationUi.busy && hasSavedSetupCalibration(calibrationUi.native) });
 }
 function basicScreen(kit, specs) {
   const parts = specs.map((spec) => kit.add({ ...spec, key: spec.name }));
@@ -1279,13 +1261,14 @@ function privacyMenuView() {
 function showRound5(route, supplied = null, actions = null) {
   if (!round5Host || state.mode !== "menu") return;
   if (route === "home" && !calibrationUi.complete) {
-    const input = calibrationProfile.inputMode();
+    const input = calibrationUi.enteredInput ?? vertical.input;
     route = input === "vr" ? "setup-vr" : input === "webcam" ? "setup-webcam" : "setup";
   }
   if (!["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "info", "results", "library", "archive", "for-you", "issue", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
     say(`Could not open ${route}: this page is not available.`);
     return false;
   }
+  if (route !== "setup-webcam") game.setWebcamCalibrationCaptureEnabled(false);
   const previousRoute = vertical.route;
   if (route !== "preview") { vertical.songAudioPreview?.stop(); clearPreviewPreparation(); }
   if (calibrationUi.tracking && route !== "setup-webcam") {
@@ -1493,9 +1476,8 @@ function signIn() {
   calibrationUi.explicitSignIn = true;
   if (menu.xr.active) { leaveRound5(); void startDeviceSignIn(); }
   else {
-    stageSignInCalibrationDraft();
     say("Opening sign-in…", 0);
-    void auth.signIn().catch((error) => { clearSignInCalibrationDraft(); calibrationUi.explicitSignIn = false; say(`Sign-in failed: ${message(error)}`); });
+    void auth.signIn().catch((error) => { calibrationUi.explicitSignIn = false; say(`Sign-in failed: ${message(error)}`); });
   }
 }
 
@@ -1607,6 +1589,7 @@ function previewPlaylist() {
 
 async function closeCalibrationForPlay(xr) {
   if (calibrationUi.busy) return false;
+  game.setWebcamCalibrationCaptureEnabled(false);
   const input = xr ? "vr" : "webcam";
   if (calibrationProfile.inputMode() !== input) { chooseCalibrationInput(input); return false; }
   // This is a first-setup/configuration gate, NOT per-playlist recalibration.
@@ -2026,61 +2009,6 @@ async function applyHomeTheme() {
   await switcher.show(resolved.themeId);
 }
 
-/** Bind only age-confirmed genuine accounts. No cached guest record is migrated.
- * Each adapter is bound to its athlete identity, not whatever token appears later.
- */
-async function applyCalibrationAccount() {
-  const athlete = auth.athlete, id = athlete?.athleteId ?? null;
-  const band = athlete?.friends?.ageBand ?? null;
-  const eligible = Boolean(id && ["teen", "adult"].includes(band) && athlete.ageRequired === false);
-  if (calibrationUi.accountId === id && calibrationUi.accountBand === band && calibrationUi.accountEligible === eligible) return calibrationUi.accountTask;
-  if ((!id && calibrationUi.accountId) || band === "under13") {
-    calibrationUi.explicitSignIn = false; calibrationUi.redirectDraft = null; clearSignInCalibrationDraft();
-  }
-  calibrationUi.accountId = id; calibrationUi.accountBand = band; calibrationUi.accountEligible = eligible;
-  // A different account must establish its own native setup. Releasing a Play
-  // owner preserves completion only while this identity/eligibility is unchanged.
-  calibrationUi.complete = false; calibrationUi.native = null; calibrationUi.savedCommit = null;
-  calibrationUi.continueIntent = null; calibrationUi.requestKey = null;
-  if (!eligible) {
-    calibrationUi.accountTask = calibrationProfile.setAccount({ signedIn: false, under13: band === "under13" });
-    await calibrationUi.accountTask;
-    return;
-  }
-  const currentAccount = () => {
-    if (auth.athlete?.athleteId !== id || !["teen", "adult"].includes(auth.athlete?.friends?.ageBand) || auth.athlete?.ageRequired !== false) throw new Error("Calibration account changed");
-  };
-  calibrationUi.accountTask = calibrationProfile.setAccount({ signedIn: true, profile: {
-    load: async () => {
-      currentAccount();
-      const { status, body } = await auth.api.request("/v1/me");
-      currentAccount();
-      if (status !== 200 || body?.athleteId !== id) throw new Error("Could not load calibration profile");
-      return body.prefs?.bodyMetrics ?? null;
-    },
-    save: async (bodyMetrics) => {
-      currentAccount();
-      const { status, body } = await auth.api.request("/v1/me/prefs", { method: "PUT", body: { bodyMetrics } });
-      currentAccount();
-      if (status !== 200 || !body?.prefs?.bodyMetrics) throw new Error("Could not save calibration profile");
-      return body.prefs.bodyMetrics;
-    }
-  } });
-  await calibrationUi.accountTask;
-  if (auth.athlete?.athleteId !== id) return;
-  // C4-approved bridge: only the capture staged for this explicit sign-in,
-  // consumed immediately from sessionStorage, after actual callback + age gate.
-  await adoptSignInCalibrationDraft();
-  // Device-code sign-in can also retain its current native commit in memory.
-  if (calibrationUi.explicitSignIn) {
-    calibrationUi.explicitSignIn = false;
-    await persistCurrentBodyCalibration(true);
-  }
-  // Existing remote metrics win; re-anchor them through native restore, never
-  // overwrite them with the earlier guest's cached or chosen-hand dimensions.
-  calibrationUi.requestKey = null;
-}
-
 /**
  * The athlete changed (sign-in finished, token override, sign-out): tier, Settings, the paid
  * playlists, and the home theme (a paid athlete's personal theme; back to the default on sign-out).
@@ -2091,7 +2019,6 @@ async function applyAthlete() {
   vertical.previewAuthGeneration = (vertical.previewAuthGeneration ?? 0) + 1;
   state.athleteTier = auth.tier;
   if (!paidWorkoutAccess()) { previewChoices(); previewModifiers(); }
-  await applyCalibrationAccount().catch((error) => { calibrationUi.error = message(error); calibrationUi.accountId = null; calibrationUi.accountBand = null; });
   vertical.progress = undefined; vertical.progressMine = null;
   syncDifficulty();
   syncKitTheme();   // A real admin tier gates variants; a lost admin tier withdraws one at once.
@@ -2267,11 +2194,7 @@ async function deleteAccountData() {
     if (!(status === 200 && body?.deleted === true) && !pending) throw new Error("Account deletion was not accepted");
     // Both accepted results invalidate account use. 202 is not final identity closure.
     try { globalThis.sessionStorage?.setItem(ACCOUNT_DELETION_NOTICE_KEY, pending ? "pending" : "deleted"); } catch { /* best effort notice across hosted logout */ }
-    clearSignInCalibrationDraft(); calibrationUi.redirectDraft = null; calibrationUi.explicitSignIn = false;
-    ++calibrationUi.generation;
-    await game.cancelBodyCalibration().catch(() => {});
-    try { calibrationProfile.deleteLocal(); } catch { /* still sign out after accepted deletion */ }
-    Object.assign(calibrationUi, { complete: false, busy: false, native: null, savedCommit: null, requestKey: null, accountId: null, accountBand: null, accountEligible: null, accountTask: null });
+    calibrationUi.explicitSignIn = false; // Browser-local body metrics are not account data.
     vertical.account = null; vertical.deletionAthleteId = null;
     say(pending ? "Account deletion accepted; final identity closure is pending. Signing out…" : "Account deleted. Signing out…", 15000);
     await auth.signOut().catch(() => say("Account deletion was accepted. Browser sign-out could not finish; reload to continue as a guest.", 15000));

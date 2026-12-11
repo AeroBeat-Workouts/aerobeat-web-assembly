@@ -22,7 +22,7 @@ export function renderPreviewV2(kit, initial, actions) {
         const choice = model(view).modifiers.find(c => c.id === id);
         if (!choice) return;
         if (id === 'knees') actions.setKnees?.(!choice.selected, part, input);
-        else if (['seated', 'noBombs', 'mirror', 'noObstacles'].includes(id)) actions.setModifier?.(id, !choice.selected, part, input);
+        else if (['seated', 'noBombs', 'mirror', 'noObstacles', 'ghostNotes'].includes(id)) actions.setModifier?.(id, !choice.selected, part, input);
       } }),
       ...(actions.setDifficulty && { setDifficulty: (value, part, input) => actions.setDifficulty(value, part, input) }),
       ...(actions.setUseTheme && { setUseTheme: (value, part, input) => actions.setUseTheme(value, part, input) }),

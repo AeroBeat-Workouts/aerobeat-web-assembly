@@ -67,6 +67,7 @@ export function previewScreenModel(view) {
         { kind: 'playback-speed', rate, disabled: locked || rate === null }),
       modifier('seated', 'Seated', view.modifiers.seated, false),
       modifier('mirror', 'Mirror', view.modifiers.mirror, true),
+      modifier('ghostNotes', 'Ghost Notes', view.modifiers.ghostNotes, true, { reason: 'Notes fade as they approach.' }),
     ],
     settings,
     theme: theme ? { available: true, enabled: view.useTheme === true, locked: !view.themeAllowed,

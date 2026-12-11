@@ -5111,10 +5111,11 @@ export class AeroGame extends HTMLElement {
     const beatGuidance=guidanceBeatTimestamps(this.renderEventIndex,Math.max(0,nowMs-trackExtensionWorldUnits/canonicalWorldUnitsPerMs),72/canonicalWorldUnitsPerMs);
     // Native publishes its real future state/geometry and authored phases before
     // acquisition. Contact is already lead-adjusted: never infer time from progress.
-    const kneeHandSequences = !this.menuOpen && !document.hidden ? (gameplay.kneeHandSequences ?? []).map(({eventId,phases,trails,view}) => Object.freeze({eventId,beatCenterMs:phases.contactMs,trails,view})) : [];
+    const kneeHandSequences = !this.menuOpen && !document.hidden ? (gameplay.kneeHandSequences ?? []).map(({eventId,phases,trails,view}) => Object.freeze({eventId,beatCenterMs:phases.contactMs,ghostStartMs:phases.prepareStartMs,trails,view})) : [];
     const kneeEnabled = kneeHandSequences.length > 0;
     return {
       presentation, nowMs, targets,
+      ghostNotes: (this.workoutModifiers ?? defaultWorkoutModifiers).ghostNotes === true,
       ...(authored && this.xrPresentation ? { gameplayLaneFrame: authoredXrLaneState(this.xrPresentation.calibration, authoredTransitionStateAt(authored.timeline, nowMs).headingDegrees).lane } : {}),
       kneeEnabled, kneeHandSequences,
       timingWindowBeforeMs: timingWindowMs,

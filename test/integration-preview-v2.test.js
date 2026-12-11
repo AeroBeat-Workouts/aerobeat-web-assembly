@@ -94,6 +94,22 @@ test('noObstacles exact Root flag toggles from the supplied model, not display c
   f.screen.update({...f.view,model:{...f.view.model,modifiers:f.view.model.modifiers.map(c=>c.id==='noObstacles'?{...c,selected:true}:c)}});
   f.press('preview-mod-noObstacles');assert.deepEqual(f.calls.at(-1).slice(0,3),['setModifier','noObstacles',false]);
 });
+test('generic Ghost Notes row omits kind and toggles the acknowledged snapshot with actual public input',t=>{
+  const f=fixture(t),choice={id:'ghostNotes',label:'Ghost Notes',selected:false,locked:false,disabled:false};
+  f.view.model.modifiers=[choice];f.screen.update(f.view);const part=f.press('preview-mod-ghostNotes');
+  assert.equal(Object.hasOwn(choice,'kind'),false);assert.deepEqual(f.calls.at(-1),['setModifier','ghostNotes',true,part,{source:'native'}]);
+  f.view.model.modifiers=[{...choice,selected:true}];f.screen.update(f.view);assert.equal(f.find('preview-mod-ghostNotes'),part);
+  f.press('preview-mod-ghostNotes');assert.deepEqual(f.calls.at(-1),['setModifier','ghostNotes',false,part,{source:'native'}]);
+});
+test('generic Ghost Notes uses native Premium lock and suppresses disabled/busy public actions',t=>{
+  const f=fixture(t,{paid:false}),choice={id:'ghostNotes',label:'Ghost Notes',selected:false,locked:true,disabled:false};
+  f.view.model.modifiers=[choice];f.screen.update(f.view);const part=f.press('preview-mod-ghostNotes');
+  assert.equal(part.locked,true,'normal public locked part, not a protected action');assert.deepEqual(f.calls,[]);
+  for(const {busy,...patch} of [{locked:false,disabled:true},{locked:false,disabled:false,busy:true}]){
+    f.view.model={...f.view.model,busy:busy===true,modifiers:[{...choice,...patch}]};f.screen.update(f.view);
+    f.press('preview-mod-ghostNotes');assert.deepEqual(f.calls,[]);
+  }
+});
 test('webcam lanes and paid locks cannot call Root through public target',t=>{
   const f=fixture(t,{paid:false});f.press('preview-mod-lane');f.press('preview-mod-knees');assert.deepEqual(f.calls,[]);
 });

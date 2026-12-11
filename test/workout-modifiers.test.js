@@ -56,7 +56,7 @@ function harness() {
 }
 
 test("default choices preserve the authored variant; bounded choices bind sorted runtime IDs", () => {
-  assert.deepEqual(defaultWorkoutModifiers, { seated: false, oneHanded: null, speed: 1, mirror: false, noObstacles: false, noBombs: false });
+  assert.deepEqual(defaultWorkoutModifiers, { seated: false, oneHanded: null, speed: 1, mirror: false, noObstacles: false, noBombs: false, ghostNotes: false });
   assert.deepEqual(normalizeWorkoutModifiers({}), defaultWorkoutModifiers);
   assert.deepEqual(workoutModifierIds(defaultWorkoutModifiers), []);
   for (const hand of ["left", "right"]) for (const speed of [0.75, 1, 1.25]) {
@@ -76,7 +76,7 @@ test("unsupported values and removed no-fail reject without invoking accessors",
   let invoked = false;
   assert.throws(() => normalizeWorkoutModifiers({ get speed() { invoked = true; return 1; } }), TypeError);
   assert.equal(invoked, false);
-  for (const field of ["noObstacles", "noBombs"]) {
+  for (const field of ["noObstacles", "noBombs", "ghostNotes"]) {
     for (const invalid of [undefined, null, 0, 1, "true", [], {}]) assert.throws(() => normalizeWorkoutModifiers({ [field]: invalid }), TypeError);
     assert.throws(() => normalizeWorkoutModifiers(Object.defineProperty({}, field, { enumerable: true, get() { invoked = true; return true; } })), TypeError);
     assert.throws(() => normalizeWorkoutModifiers(Object.defineProperty({}, field, { value: true })), TypeError);
@@ -141,22 +141,25 @@ test("full-record normalization defaults omitted hazards and rejects atomically"
   assert.deepEqual(normalizeWorkoutModifiers({ mirror: true }), { ...defaultWorkoutModifiers, mirror: true });
   assert.throws(() => normalizeWorkoutModifiers({ ...selected, noBombs: "yes" }), TypeError);
   assert.deepEqual(selected, { ...defaultWorkoutModifiers, noObstacles: true, noBombs: true });
-  assert.deepEqual(defaultWorkoutModifiers, { seated: false, oneHanded: null, speed: 1, mirror: false, noObstacles: false, noBombs: false });
+  assert.deepEqual(defaultWorkoutModifiers, { seated: false, oneHanded: null, speed: 1, mirror: false, noObstacles: false, noBombs: false, ghostNotes: false });
 });
 
-test("production public API returns a frozen six-field record plus readonly locked; replacements default every omission", async () => {
+test("production public API returns a frozen seven-field record plus readonly locked; replacements default every omission", async () => {
   const { host, selections } = harness();
   const initial = host.getWorkoutModifiersSnapshot();
   assert.deepEqual(initial, { ...defaultWorkoutModifiers, locked: false });
   assert.ok(Object.isFrozen(initial));
   assert.throws(() => { initial.locked = true; }, TypeError);
   assert.throws(() => { initial.speed = .75; }, TypeError);
-  const requested = { seated: true, oneHanded: "left", speed: .75, mirror: false, noObstacles: true, noBombs: true };
+  const requested = { seated: true, oneHanded: "left", speed: .75, mirror: false, noObstacles: true, noBombs: true, ghostNotes: true };
   const result = await host.setWorkoutModifiers(requested);
   assert.deepEqual(result, { ...requested, locked: false });
   assert.ok(Object.isFrozen(result));
   requested.noBombs = false;
+  requested.ghostNotes = false;
   assert.equal(host.getWorkoutModifiersSnapshot().noBombs, true, "caller cannot mutate accepted choices");
+  assert.equal(host.getWorkoutModifiersSnapshot().ghostNotes, true);
+  assert.throws(() => { result.ghostNotes = false; }, TypeError);
   await host.setWorkoutModifiers({ mirror: true });
   assert.deepEqual(host.getWorkoutModifiersSnapshot(), { ...defaultWorkoutModifiers, mirror: true, locked: false });
   assert.deepEqual(selections.at(-1), { id: "authored-flow", options: { modifierIds: ["authored_custom", "mirror"] } });
@@ -396,7 +399,7 @@ for (const state of ["calibrating", "countdown", "playing", "paused_manual", "pa
   setState(state); host.sessionStartRequested = true;
   const before = host.getWorkoutModifiersSnapshot();
   assert.equal(before.locked, true);
-  await assert.rejects(() => host.setWorkoutModifiers({ noBombs: true }), /locked/);
+  await assert.rejects(() => host.setWorkoutModifiers({ noBombs: true, ghostNotes: true }), /locked/);
   assert.deepEqual(host.getWorkoutModifiersSnapshot(), before);
   assert.deepEqual([selections.length, rates.length, hands.length], [0, 0, 0]);
 });
@@ -417,7 +420,7 @@ for (const state of ["countdown", "playing", "paused_manual", "paused_tracking"]
   const { host, setState, selections, rates, hands } = harness();
   setState(state); host.sessionStartRequested = false;
   assert.equal(host.getWorkoutModifiersSnapshot().locked, true);
-  await assert.rejects(() => host.setWorkoutModifiers({ noBombs: true }), /locked/);
+  await assert.rejects(() => host.setWorkoutModifiers({ noBombs: true, ghostNotes: true }), /locked/);
   assert.deepEqual([selections.length, rates.length, hands.length], [0, 0, 0]);
 });
 
@@ -426,7 +429,7 @@ for (const flag of ["menuStarting", "pendingSessionAction"]) test(`production un
   setState("calibrating"); host.sessionStartRequested = false;
   host[flag] = flag === "pendingSessionAction" ? "start" : true;
   assert.equal(host.getWorkoutModifiersSnapshot().locked, true);
-  await assert.rejects(() => host.setWorkoutModifiers({ noBombs: true }), /locked/);
+  await assert.rejects(() => host.setWorkoutModifiers({ noBombs: true, ghostNotes: true }), /locked/);
   assert.deepEqual([selections.length, rates.length, hands.length], [0, 0, 0]);
 });
 
@@ -448,7 +451,7 @@ test("production pending Start locks immediately and queued setters recheck befo
 
 test("production Stop unlocks modifiers while retaining every selected choice", async () => {
   const { host, setState } = harness();
-  const choices = { seated: true, oneHanded: "right", speed: 1.25, mirror: false, noObstacles: true, noBombs: true };
+  const choices = { seated: true, oneHanded: "right", speed: 1.25, mirror: false, noObstacles: true, noBombs: true, ghostNotes: true };
   await host.setWorkoutModifiers(choices);
   setState("paused_manual"); host.sessionStartRequested = true;
   assert.equal(host.getWorkoutModifiersSnapshot().locked, true);
@@ -480,7 +483,7 @@ test("production default 1x supports older audio without playback-rate API", asy
 
 test("production failed selection rolls playback rate back and preserves accepted choices/input", async () => {
   const { host, graph, rates, hands, selected } = harness();
-  await host.setWorkoutModifiers({ speed: .75, oneHanded: "left" });
+  await host.setWorkoutModifiers({ speed: .75, oneHanded: "left", ghostNotes: true });
   const before = host.getWorkoutModifiersSnapshot(), chart = selected(), handCount = hands.length;
   const failure = new Error("actual content selection refused");
   graph.content.selectVariant = async () => { throw failure; };
@@ -629,9 +632,9 @@ test("production selectGameplayAxes configures prior cached content without requ
   assert.equal(configurations[0][1], undefined, "ordinary fresh configuration, not future-only swap");
 });
 
-test("production ordinary Flow to Boxing to Flow selection reapplies six-field choices without forcing knees", async () => {
+test("production ordinary Flow to Boxing to Flow selection reapplies seven-field choices without forcing knees", async () => {
   const { host, graph, selections, selected } = variantSelectionHarness();
-  const choices = { seated: true, oneHanded: "left", speed: .75, mirror: false, noObstacles: true, noBombs: true };
+  const choices = { seated: true, oneHanded: "left", speed: .75, mirror: false, noObstacles: true, noBombs: true, ghostNotes: true };
   await host.setWorkoutModifiers(choices);
   const accepted = host.getWorkoutModifiersSnapshot();
   // Deliberately stale global IDs in a caller's prior selection must not beat
