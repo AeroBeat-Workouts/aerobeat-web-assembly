@@ -6,9 +6,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as pc from 'playcanvas';
 import { createXr } from '../src/menu/xr.js';
-import { createHands } from '../src/menu/hands.js';
+import { createHands, WRIST_DIAMETER } from '../src/menu/hands.js';
+import { createVerbs } from '../src/menu/verbs.js';
 
-function fixture(t) {
+function fixture(t, withDraw = false) {
   const canvas = Object.assign(new EventTarget(), { width: 640, height: 480,
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 640, height: 480 }) });
   const device = new pc.NullGraphicsDevice(canvas);
@@ -28,8 +29,10 @@ function fixture(t) {
   const target = hands.register('current-target', { enabled: true,
     findComponents: () => [{ enabled: true, entity: { enabled: true }, meshInstances: [{ aabb: bounds }] }] },
   { onSelect: origin => selected.push(origin), onArm: progress => arms.push(progress) });
-  let visible = true, pose = true;
-  const rayToDesign = () => visible ? { x: 100, y: 100, point: new pc.Vec3(0, 0, -1), depth: 1 } : null;
+  let visible = true, pose = true, empty = false, poseX = 0;
+  // Even an empty menu region has a nearer design-plane projection.
+  const rayToDesign = () => visible ? { x: empty ? 400 : 100, y: empty ? 300 : 100,
+    point: new pc.Vec3(0, 0, -1), depth: 1 } : null;
   const api = createXr({ pc, app, hands, rayToDesign,
     cam: { camera: {}, getPosition: () => new pc.Vec3() },
     rig: { getWorldTransform: () => new pc.Mat4() }, onStart() {}, onEnd() {} });
@@ -38,22 +41,72 @@ function fixture(t) {
   const start = runtime.indexOf('  xr.onPress((o, d, source) => {');
   const end = runtime.indexOf('  // A squeeze', start);
   assert.ok(start >= 0 && end > start);
-  // Execute the actual bounded registration, not a replacement selection callback.
+  const events = [], vrPresses = new Map();
+  const verbs = createVerbs({ pc, paused: () => screen.id === 'hidden' });
+  if (withDraw) verbs.addDrawSurface({ enabled: true, getPosition: () => new pc.Vec3(0, 0, -4) },
+    { plane: { normal: [0, 0, 1] }, extent: [5, 1.6], onStroke: e => events.push(e) });
+  // Extend the existing production-source fixture through real verb arbitration and held updates.
+  const bandStart = runtime.indexOf('  const inRect =');
+  const bandEnd = runtime.indexOf(';', runtime.indexOf('  const inBand =', bandStart)) + 1;
+  const inBand = new Function('hands', 'WRIST_DIAMETER', `${runtime.slice(bandStart, bandEnd)}\nreturn inBand;`)(hands, WRIST_DIAMETER);
+  const pointerStart = runtime.indexOf('  function rayPointer(');
+  const rayPointer = new Function('hands', 'rayToDesign', 'inBand', `${runtime.slice(pointerStart, start)}\nreturn rayPointer;`)(hands, rayToDesign, inBand);
   new Function('xr', 'hands', 'rayToDesign', 'verbs', 'screen', 'destroyed', 'changingTheme',
     'vrPresses', 'rayPointer', runtime.slice(start, end))(
-    api, hands, rayToDesign, { nearestOnRay: () => null }, screen, false, false, new Map(), () => null);
+    api, hands, rayToDesign, verbs, screen, false, false, vrPresses, rayPointer);
+  const heldStart = runtime.indexOf('  function updateVrStrokes() {');
+  const heldEnd = runtime.indexOf('\n\n  // ---', heldStart);
+  const moveHeld = new Function('xr', 'verbs', 'vrPresses', 'rayPointer', `${runtime.slice(heldStart, heldEnd)}\nreturn updateVrStrokes;`)(api, verbs, vrPresses, rayPointer);
   xr.fire('start');
   const frame = () => {
     xr.fire('update', { session, getPose: () => pose ? { transform: {
-      position: { x: 0, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } } } : null });
-    api.update(); app.fire('update', 0.016);
+      position: { x: poseX, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } } } : null });
+    api.update(); app.fire('update', 0.016); moveHeld();
   };
   const press = () => { source.selecting = true; input.fire('selectstart', source); };
   const release = () => { source.selecting = false; input.fire('selectend', source); };
-  t.after(() => { api.destroy(); hands.destroy(); device.destroy(); });
+  t.after(() => { verbs.destroy(); api.destroy(); hands.destroy(); device.destroy(); });
   return { api, xr, input, source, target, selected, arms, states, screen, frame, press, release,
+    events, verbs, setEmpty(value) { empty = value; }, translate(x) { poseX = x; },
     setVisible(value) { visible = value; }, setPose(value) { pose = value; } };
 }
+
+test('native finite drawing behind an empty design plane starts, follows a hold and releases', t => {
+  const f = fixture(t, true); f.frame();
+  assert.equal(f.states.at(-1).hover, 'current-target');
+  // Change aim before the next hover frame: stale target hover must not swallow the new press.
+  f.setEmpty(true); f.press();
+  assert.equal(f.events[0]?.phase, 'start');
+  assert.equal(f.events[0].point.z, -4, 'the finite draw plane is behind the empty projection');
+  assert.deepEqual(f.selected, []);
+  f.translate(0.25); f.frame();
+  assert.equal(f.events.at(-1).phase, 'move');
+  assert.equal(f.events.at(-1).point.x, 0.25);
+  f.release(); f.frame();
+  assert.equal(f.events.at(-1).phase, 'end');
+  f.press(); assert.equal(f.events.filter(e => e.phase === 'start').length, 2);
+});
+
+test('native drawing entering the actual menu band ends without selecting or rearming while held', t => {
+  const f = fixture(t, true); f.setEmpty(true); f.frame(); f.press();
+  assert.equal(f.events[0]?.phase, 'start');
+  f.setEmpty(false); f.frame();
+  assert.equal(f.events.at(-1).phase, 'end');
+  f.setEmpty(true); f.frame();
+  assert.equal(f.events.filter(e => e.phase === 'start').length, 1);
+  assert.deepEqual(f.selected, []);
+  f.release(); f.frame(); f.press();
+  assert.equal(f.events.filter(e => e.phase === 'start').length, 2);
+});
+
+test('empty design projection does not consume a genuine open-sky launch', t => {
+  const f = fixture(t); const launches = [];
+  f.verbs.addSkyLaunch({ minElevationDeg: 0, onLaunch: e => launches.push(e) });
+  f.frame(); f.setEmpty(true); f.press();
+  assert.equal(launches.length, 1); assert.deepEqual(f.selected, []);
+  for (let i = 0; i < 10; i++) f.frame();
+  assert.equal(launches.length, 1, 'held input is not a new launch');
+});
 
 test('native brief press selects synchronously; release/repress between frames is not lost or doubled', t => {
   const f = fixture(t); f.frame();
