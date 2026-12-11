@@ -9,6 +9,7 @@ import {createRunRecipe, selectedApiRecipe} from '../src/integration/run-recipe.
 import {createApiClient, prepareApiSong} from '../src/integration/api-content.js';
 import {createSongPreparation, preparationFailureDetails} from '../src/integration/song-preparation.js';
 import {defaultAeroGameSetupSnapshot} from '../src/game-setup-coordinator.js';
+import {previewScreenModel} from '../src/integration/preview-screen-model.js';
 test('native setup owner defaults knee strikes Off',()=>assert.equal(defaultAeroGameSetupSnapshot.kneeStrikesEnabled,false));
 
 const appSource = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
@@ -54,6 +55,7 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
     round5Host:{active:true, route:'preview', show(route,render){routes.push(route);render({});},update(){}},
     renderPreviewV2:(_kit,data,callbacks)=>{view=data;actions=callbacks;return {};}, renderHomeV2:()=>({}), selectPlaylist(){}, applyHomeTheme:async()=>{},
     playlistView:p=>p, tierLabel:()=>'', isThemePickerTier:()=>false, getSearchController(){},
+    previewScreenModel, themeCatalog:{themes:[]}, round5ThemePreviews:{}, imageFor:()=>null,
     refreshRound5(){}, closeCalibrationForPlay:async()=>true, syncDifficulty(){}, applyPlaylistTheme:async()=>{},
     stopMenuCamera(){}, refreshSongPreparation(){}, showHosted(){}, mountFlatGameplay:()=>assert.fail('denied content cannot play'),
     selectPreviewLane(){}, selectPreviewKnees(){}, selectPreviewModifier(){}, selectMode(){},

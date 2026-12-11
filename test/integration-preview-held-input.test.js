@@ -9,7 +9,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import vm from 'node:vm';
-import { Vec3 } from 'playcanvas';
+import { Vec3, Mat4, Quat, Entity } from 'playcanvas';
 import { createKit, bindMenuTheme } from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import { renderPreviewV2 as currentPreview } from '../src/integration/preview-v2.js';
@@ -50,19 +50,6 @@ class BoundingBox {
   getMin() { return this.min; }
   getMax() { return this.max; }
 }
-class Entity {
-  children = []; position = new Vec3(); scale = new Vec3(1, 1, 1); enabled = true;
-  constructor(name) { this.name = name; }
-  addChild(child) { this.children.push(child); }
-  setPosition(x, y, z) { this.position = typeof x === 'object' ? x.clone() : new Vec3(x, y, z); }
-  getPosition() { return this.position; }
-  setLocalPosition(x, y, z) { this.setPosition(x, y, z); }
-  setLocalScale(x, y, z) { this.scale.set(x, y, z); }
-  getLocalScale() { return this.scale; }
-  setRotation() {}
-  setLocalEulerAngles() {}
-  destroy() { this.enabled = false; }
-}
 class ShaderMaterial {
   parameters = new Map();
   setParameter(k, v) { this.parameters.set(k, { data: v }); }
@@ -86,11 +73,16 @@ function fixture(t, { loading = false, tier = 'admin', guest = false, mode = 'bo
   const app = new EventEmitter(), canvas = new EventTarget();
   canvas.getBoundingClientRect = () => ({ left: 0, top: 0 });
   app.graphicsDevice = { canvas }; app.root = new Entity('root');
+  // Match AppBase's scene-root initialization; no GPU Application is constructed.
+  app.root._enabledInHierarchy = true;
   app.root.findByName = () => ({ render: { meshInstances: [{ material: new ShaderMaterial() }] } });
-  const hands = createHands({ Vec3, BoundingBox }, app, null, { project: (p, out) => out.copy(p) });
+  // Coherent synthetic projection: 1600x1000 authoring coordinates at 1.75m.
+  // Actual Entity transforms now serve public tooltip and Premium envelopes too.
+  const project = (p, out) => out.set(p.x / p.z * 1750, p.y / p.z * 1750, p.z);
+  const hands = createHands({ Vec3, BoundingBox }, app, null, { project });
   hands.onState(s => { native = s; });
-  const ctx = { time: 0, quad: mesh(), mesh, cameraRotation: {}, pxAt: () => 1,
-    worldAt: (x, y, z) => new Vec3(x, y, z), texture: () => ({ destroy() {} }),
+  const ctx = { time: 0, quad: mesh(), mesh, cameraRotation: new Quat(), pxAt: depth => depth / 1750,
+    worldAt: (x, y, z = 1.75) => new Vec3(x * z / 1750, y * z / 1750, z), texture: () => ({ destroy() {} }),
     addRender(entity, _mesh, material) { entity.render = { meshInstances: [{ material }] }; } };
   const declarations = runtimeSource.slice(runtimeSource.indexOf('  let busyUntil ='), runtimeSource.indexOf('  function showAt('));
   const clockStart = runtimeSource.indexOf('    const now = performance.now() / 1000;', runtimeSource.indexOf('  app.on("update", () =>'));
@@ -113,8 +105,11 @@ function fixture(t, { loading = false, tier = 'admin', guest = false, mode = 'bo
   app.scene = { layers: { layerList: [ctx.worldLayer = { id: 0 }],
     insert(layer, index) { this.layerList.splice(index, 0, layer); },
     remove(layer) { this.layerList = this.layerList.filter(item => item !== layer); } } };
-  ctx.camera = { camera: { layers: [0] } };
-  const pc = { Entity, Vec3, ShaderMaterial, Layer: class { constructor(options) { Object.assign(this, options); this.id = 1; } destroy() {} } };
+  ctx.camera = new Entity('fixture-camera');
+  ctx.camera.camera = { layers: [0], camera: {
+    projectionMatrix: new Mat4().setOrtho(0, 1.6, 1, 0, -10, 10), viewMatrix: new Mat4(),
+  }, worldToScreen: point => project(point, new Vec3()) };
+  const pc = { Entity, Vec3, Mat4, ShaderMaterial, Layer: class { constructor(options) { Object.assign(this, options); this.id = 1; } destroy() {} } };
   const kit = createKit(menu, pc);
   const playlist = { id: 'returning-admin-existing-playlist', name: 'Existing playlist', maps: [{ id: 'existing-map', songName: 'Existing song' }] };
   const stored = new Map(), storage = { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) };
@@ -179,13 +174,16 @@ function fixture(t, { loading = false, tier = 'admin', guest = false, mode = 'bo
   assert.equal(view.useTheme, false, 'actual Preview view restores nondefault saved theme Off');
   const screen = renderPreviewV2(kit, view, actions);
   function projectParts() {
-    for (const part of kit.items) part.root.findComponents = () => {
-      const p = part.root.getPosition();
-      return [{ enabled: true, entity: part.root, meshInstances: [{ aabb: {
-        min: new Vec3(p.x - part.w / 2, p.y - (part.h ?? part.w) / 2, .9),
-        max: new Vec3(p.x + part.w / 2, p.y + (part.h ?? part.w) / 2, 1.1),
-      } }] }];
-    };
+    for (const part of kit.items) {
+      // Existing GPU stub uses the authored part rectangle, transformed in world units.
+      const bounds = () => {
+        const center = part.root.getPosition().clone(), scale = part.root.getLocalScale();
+        const halfExtents = new Vec3(part.w * scale.x / 2, (part.h ?? part.w) * scale.y / 2, .0001);
+        return { center, halfExtents, min: center.clone().sub(halfExtents), max: center.clone().add(halfExtents) };
+      };
+      for (const { instance } of part.renders) Object.defineProperty(instance, 'aabb', { configurable: true, get: bounds });
+      part.root.findComponents = () => [{ enabled: true, entity: part.root, meshInstances: [{ aabb: bounds() }] }];
+    }
   }
   const frame = (ms = 16) => { now += ms; projectParts(); app.emit('update', Math.min(.1, ms / 1000)); };
   const move = (x, y) => { const event = new Event('pointermove'); Object.assign(event, { clientX: x, clientY: y, pointerType: 'mouse' }); canvas.dispatchEvent(event); };
@@ -202,6 +200,7 @@ function fixture(t, { loading = false, tier = 'admin', guest = false, mode = 'bo
   };
   t.after(() => { screen.remove(); kit.dispose(); hands.destroy(); for (const [key, value] of Object.entries(savedGlobals)) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; } });
   return { kit, screen, hands, game, restoreNativeXr, starts, notes, playlist, vertical, find, frame, move, click, updateView,
+    requestPlay: () => actions.play(),
     get native() { return native; }, enter() { const p = find('preview-workout-cta'); move(p.x, p.y); frame(); },
     registration: p => hands.targets.find(target => target.name === p.id) };
 }
@@ -257,7 +256,13 @@ test('free baseline Flow reaches the actual host action through ready held input
 for (const tier of ['free', 'paid', 'admin']) test(`actual ${tier} Boxing admission remains intact for native hold`, t => {
   const f = fixture(t, { tier }); f.enter(); f.frame(HOLD_MS);
   assert.equal(f.starts.length, tier === 'free' ? 0 : 1);
-  if (tier === 'free') assert.match(f.notes.join(' '), /Premium/);
+  if (tier === 'free') {
+    const cta = f.find('preview-workout-cta');
+    assert.equal(cta.disabled, true); assert.equal(f.registration(cta).disabled, true);
+    assert.deepEqual(f.notes, [], 'disabled public target cannot invoke Root');
+    f.requestPlay();
+    assert.equal(f.starts.length, 0); assert.match(f.notes.join(' '), /Premium/, 'actual Root independently rejects a direct intent');
+  }
 });
 
 for (const [actor, options] of [['guest', { guest: true, tier: 'free', mode: 'flow', knees: false }], ['admin', { knees: false }]])
@@ -288,10 +293,15 @@ for (const [label, options] of [
   ['requested calibration', { sessionState: 'calibrating', sessionStartRequested: true }],
   ...['countdown', 'playing', 'paused_manual', 'paused_tracking'].map(sessionState => [sessionState, { sessionState }]),
   ['menuStarting', { menuStarting: true }], ['pending action', { pendingSessionAction: 'start' }],
-]) test(`native ready ${actor} CTA still rejects ${label} before startRun`, t => {
-  const f = fixture(t, { ...actorOptions, ...options }); f.enter(); f.frame(HOLD_MS); f.click(f.find('preview-workout-cta'));
+]) test(`native ${actor} CTA is disabled for ${label}; actual Root still rejects direct intent`, t => {
+  const f = fixture(t, { ...actorOptions, ...options }), cta = f.find('preview-workout-cta');
+  assert.equal(cta.disabled, true); assert.equal(f.registration(cta).disabled, true);
+  f.enter(); f.frame(HOLD_MS); f.click(cta);
   assert.equal(f.starts.length, 0); assert.equal(f.game.getWorkoutModifiersSnapshot().locked, true);
-  assert.equal(f.notes.length, 2);
+  assert.deepEqual(f.notes, [], 'disabled physical input must not call Root');
+  // Exercise the actual Root defense separately, not by re-enabling its native target.
+  f.requestPlay(); f.requestPlay();
+  assert.equal(f.starts.length, 0); assert.equal(f.notes.length, 2);
   assert.ok(f.notes.every(note => note === 'Finish or exit the current workout before starting another.'));
 });
 
@@ -300,7 +310,11 @@ test(`restored returning guest still requires Premium for ${options.mode}/knees:
   const f = fixture(t, { guest: true, tier: 'free', sessionState: 'calibrating', ...options });
   await f.restoreNativeXr();
   assert.equal(f.game.getWorkoutModifiersSnapshot().locked, false, 'configured content is not an active run');
-  f.enter(); f.frame(HOLD_MS); f.click(f.find('preview-workout-cta'));
+  const cta = f.find('preview-workout-cta');
+  assert.equal(cta.disabled, true); assert.equal(f.registration(cta).disabled, true);
+  f.enter(); f.frame(HOLD_MS); f.click(cta);
+  assert.equal(f.starts.length, 0); assert.deepEqual(f.notes, [], 'disabled public input does not call Root');
+  f.requestPlay(); f.requestPlay();
   assert.equal(f.starts.length, 0);
   assert.equal(f.notes.length, 2); assert.ok(f.notes.every(note => /Premium/.test(note)));
 });
