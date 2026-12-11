@@ -79,10 +79,10 @@ deploy() { # game|mock
   ui=$(gh_head aerobeat-web-ui main)
   if [ "$kind" = game ]; then
     game=$(gh_head aerobeat-web-assembly menu-integration); key="$game $ui"; entry=integration.html; prefix=review/latest-game
-    label="latest, untested — game $(short "$game") · UI $(short "$ui") · built $(date '+%b %-d %H:%M ET')"
+    label="latest, untested — game $(short "$game") · UI $(short "$ui") · built $(TZ=America/New_York date '+%b %-d, %-I:%M %p ET')"
   else
     mock=$(gh_head aerobeat-web-assembly menu-layouts); key="$mock $ui"; entry=index.html; prefix=review/latest-ui
-    label="latest, untested — mock $(short "$mock") · UI $(short "$ui") · built $(date '+%b %-d %H:%M ET')"
+    label="latest, untested — mock $(short "$mock") · UI $(short "$ui") · built $(TZ=America/New_York date '+%b %-d, %-I:%M %p ET')"
   fi
   [ -n "${ui}" ] && [ -n "${key%% *}" ] || { log "$kind: could not read heads"; return 1; }
   prev=$(cat "$STATE/$kind.deployed" 2>/dev/null || true)
