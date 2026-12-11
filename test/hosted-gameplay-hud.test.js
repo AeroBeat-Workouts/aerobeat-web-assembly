@@ -412,6 +412,31 @@ for (const xr of [false, true]) test(`actual new ${xr ? "VR" : "2D"} attach rest
   assert.equal((f.game.hostedVr ?? f.game.hostedFlat).theme, theme, "native attach keeps the actual shared-world theme, not a copy or guess");
 });
 
+for (const xr of [false, true]) test(`integration score-only CSS suppression survives ${xr ? "VR" : "2D"} release, Between and next attach`, async () => {
+  // Source/lifecycle regression, not a browser computed-style claim.
+  const rule = source.match(/([^{}]+)\{display:none!important\}/gu)?.find(value => value.includes(':host([data-integration-hosted]) .flow-hud'));
+  assert.ok(rule, 'shared ownership, not transient renderer handles, hides the legacy score presenter');
+  assert.ok(!rule.includes('checklist') && !rule.includes('loading'), 'readiness/loading are not hidden');
+  const f = fixture({ xr });
+  assert.equal(f.attributes.has('data-integration-hosted'), false, 'standalone does not match integration suppression');
+  f.attributes.add('data-integration-hosted');
+  f.game.setHostedXrHudVisible(false);
+  f.game.releaseHostedVr();
+  assert.equal(f.game.hostedVr ?? f.game.hostedFlat, null, 'Between has no native host');
+  assert.equal(f.attributes.has('data-hosted-native-hud-hidden'), false, 'normal host cleanup still resets its transient flag');
+  assert.equal(f.attributes.has('data-integration-hosted'), true, 'shared score suppression survives that reset');
+  f.game.setHostedXrHudVisible(false);
+  assert.equal(f.attributes.has('data-integration-hosted'), true, 'hostless shared Between keeps its ownership');
+  Object.assign(f.game, { activeAbort: new AbortController(), xrPresentation: null, sessionStartRequested: false,
+    stopFrameLoop() {}, setMenuOpen() {}, async playInVr() { this.sessionStartRequested = true; },
+    async startWhenPlayable() { this.sessionStartRequested = true; } });
+  f.graph.renderer.attachHosted = () => {}; f.graph.renderer.startHostedFlat = () => {};
+  if (xr) await f.game.playInHostedVr({ app: { xr: { active: true } }, camera: {} });
+  else await f.game.playInHosted({ app: {}, camera: { camera: {} } });
+  assert.equal(f.attributes.has('data-integration-hosted'), true, 'next attach cannot uncover native DOM score HUD');
+  assert.equal(f.game.sessionStartRequested, true, 'existing native readiness/start path is unchanged');
+});
+
 for (const xr of [false, true]) test(`stale ${xr ? "VR" : "2D"} end cannot restore a replacement owner's feedback text`, async () => {
   const f = fixture({ xr }), visibility = [];
   let finishStop;
