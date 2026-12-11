@@ -20,8 +20,37 @@ const webcam = { version: 1, units: "projected_world", shoulderWidthWorldUnits: 
   shoulderToWristWorldUnits: { left: 1.8, right: 1.9 }, padding: { left: 0.1, right: 0.1, top: 0.1, bottom: 0.1 } };
 const envelope = () => ({ schemaVersion: 1, profiles: { webcam: structuredClone(webcam) } });
 const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
+// Small measuring/drawing boundary double: apply the actual Canvas2D affine
+// transform to distinct source pixels, so dropping Root's mirror is observable.
+// This is source-only; it does not establish browser image/texture fidelity.
+function canvasFixture() {
+  const canvases = [], operations = [];
+  const document = { createElement(tag) {
+    assert.equal(tag, 'canvas');
+    const canvas = { width: 300, height: 150, pixels: [] };
+    let transform = [1, 0, 0, 1, 0, 0];
+    const context = {
+      setTransform(...matrix) { transform = matrix; operations.push(['transform', canvas, ...matrix]); },
+      drawImage(source, x, y, width, height) {
+        operations.push(['draw', canvas, source, x, y, width, height]);
+        canvas.pixels = Array(canvas.width * canvas.height).fill(null);
+        const [a, b, c, d, e, f] = transform;
+        for (let sy = 0; sy < height; sy++) for (let sx = 0; sx < width; sx++) {
+          const dx = Math.floor(a * (x + sx + .5) + c * (y + sy + .5) + e);
+          const dy = Math.floor(b * (x + sx + .5) + d * (y + sy + .5) + f);
+          if (dx >= 0 && dx < canvas.width && dy >= 0 && dy < canvas.height)
+            canvas.pixels[dy * canvas.width + dx] = source.pixels?.[sy * width + sx] ?? null;
+        }
+      },
+      resetTransform() { transform = [1, 0, 0, 1, 0, 0]; operations.push(['reset', canvas]); },
+    };
+    canvas.getContext = type => { assert.equal(type, '2d'); return context; };
+    canvases.push(canvas); return canvas;
+  } };
+  return { document, canvases, operations };
+}
 function host() {
-  const rows = new Map(), calls = [], routes = [];
+  const rows = new Map(), calls = [], routes = [], canvas = canvasFixture();
   const profile = createCalibrationProfile({ storage: { getItem: (key) => rows.get(key) ?? null, setItem: (key, value) => rows.set(key, value), removeItem: (key) => rows.delete(key) }, native: { webcam: isBodyMetricsProfile, xr: isXrBodyMetrics } });
   const transient = new Map(), sessionStorage = { getItem: (key) => transient.get(key) ?? null, setItem: (key, value) => transient.set(key, value), removeItem: (key) => transient.delete(key) };
   const ui = { redirectDraft: null, complete: false, busy: false, recalibrating: false, error: "", status: "", generation: 0, accountId: null, accountBand: null, accountTask: null, explicitSignIn: false, savedCommit: null, native: null, requestKey: null, returning: false, framingOk: false, inGame: false, lastPoll: 0 };
@@ -38,20 +67,20 @@ function host() {
   const notices = [], downloads = [];
   const auth = { athlete: null, completedRedirect: false, async signOut() { calls.push("sign-out"); auth.athlete = null; }, api: { async request() { throw new Error("unexpected account request"); } } };
   const vertical = { route: "setup", input: null, account: null, accountBusy: false, deletionAthleteId: null }, context = vm.createContext({ calibrationUi: ui, calibrationProfile: profile, game, auth, authReady: Promise.resolve(), vertical,
-    sessionStorage, SIGN_IN_CALIBRATION_KEY: "aerobeat.calibration.explicit-sign-in.v1", ACCOUNT_DELETION_NOTICE_KEY: "aerobeat.account.deletion-notice.v1", calibrationMetrics, isBodyMetricsProfile, isXrBodyMetrics,
+    document: canvas.document, sessionStorage, SIGN_IN_CALIBRATION_KEY: "aerobeat.calibration.explicit-sign-in.v1", ACCOUNT_DELETION_NOTICE_KEY: "aerobeat.account.deletion-notice.v1", calibrationMetrics, isBodyMetricsProfile, isXrBodyMetrics,
     menu: { xr: { active: false }, app: {}, context: { camera: {} }, rig: {} }, state: { mode: "menu" }, starting: false,
     round5Host: { active: true, update() {} }, saveAccountJson: (data) => downloads.push(data),
     stopMenuCamera() {}, refreshRound5() {}, gameplayMode: () => "flow", applyAthlete() {},
     showRound5(route) { routes.push(route); vertical.route = route; }, say(text) { notices.push(text); }, message: (e) => e.message, Date, JSON, Error });
-  const names = ["nativeCalibrationIsCurrent", "hasSavedSetupCalibration", "clearSignInCalibrationDraft", "takeSignInCalibrationDraft", "stageSignInCalibrationDraft", "adoptSignInCalibrationDraft", "webcamView", "calibrationSource", "calibrationConfigurationKey", "beginCameraTracking", "continueCameraSetup", "beginCalibrationSetup", "persistCurrentBodyCalibration", "pollCalibrationSetup", "chooseCalibrationInput", "finishCalibrationSetup", "requestRecalibration", "cancelCalibrationSetup", "applyCalibrationAccount", "closeCalibrationForPlay", "dataAccountId", "updateAccountDataView", "downloadAccountData", "confirmAccountDeletion", "showAccountDeletionNotice", "deleteAccountData"];
+  const names = ["nativeCalibrationIsCurrent", "hasSavedSetupCalibration", "clearSignInCalibrationDraft", "takeSignInCalibrationDraft", "stageSignInCalibrationDraft", "adoptSignInCalibrationDraft", "calibrationDisplayFrame", "onboardingView", "webcamView", "calibrationSource", "calibrationConfigurationKey", "beginCameraTracking", "continueCameraSetup", "beginCalibrationSetup", "persistCurrentBodyCalibration", "pollCalibrationSetup", "chooseCalibrationInput", "finishCalibrationSetup", "requestRecalibration", "cancelCalibrationSetup", "applyCalibrationAccount", "closeCalibrationForPlay", "dataAccountId", "updateAccountDataView", "downloadAccountData", "confirmAccountDeletion", "showAccountDeletionNotice", "deleteAccountData"];
   vm.runInContext(names.map(hook).join("\n"), context);
-  return { ui, profile, calls, routes, game, auth, vertical, transient, notices, downloads, run: (code) => vm.runInContext(code, context),
+  return { ui, profile, calls, routes, game, auth, vertical, transient, notices, downloads, canvas, run: (code) => vm.runInContext(code, context),
     mountResults() {
       const routeActions = {};
       Object.assign(context, { ONBOARDING_V2_ROUTES: ['setup', 'setup-webcam', 'setup-vr'], overlays: null, kitHost: null,
         // These cases mount Results/Home/calibration only; no Preview preparation exists.
         clearPreviewPreparation() { assert.notEqual(vertical.route, 'preview'); },
-        primaryView: () => ({}), resultsView: () => ({}), onboardingView: (_route, view) => view,
+        primaryView: () => ({}), resultsView: () => ({}),
         vrSetupView: () => ({}), selectPlaylist() {},
         renderResultsV2: (_kit, _view, actions) => { routeActions.results = actions; return {}; },
         renderHomeV2: () => ({}), renderOnboardingV2: () => ({}),
@@ -316,6 +345,163 @@ test('actual tracking Retry is synchronous fire-and-observe; stale error after s
   h.run('chooseCalibrationInput("vr")');reject(new Error('obsolete model failure'));await flush();
   assert.equal(h.vertical.route,'setup-vr');assert.equal(h.ui.tracking,false);assert.equal(h.ui.error,'');
   assert.equal(h.calls.filter(call=>typeof call==='object').length,0);
+});
+
+test('actual frame publication mirrors native pixels and preserves exact version/dimensions with cache and replacement', () => {
+  const h = host(), source = Object.freeze({ pixels: Object.freeze(['L1', 'M1', 'R1', 'L2', 'M2', 'R2']) });
+  const feed = Object.freeze({ source, width: 3, height: 2, frameVersion: 47 });
+  h.game.tracking.feed = feed;
+  const frame = h.run('calibrationDisplayFrame(game.getBodyTrackingSnapshot().feed)');
+  assert.ok(Object.isFrozen(frame)); assert.equal(frame.frameVersion, 47); assert.equal(frame.width, 3); assert.equal(frame.height, 2);
+  assert.equal(frame.source.width, 3); assert.equal(frame.source.height, 2);
+  assert.deepEqual(frame.source.pixels, ['R1', 'M1', 'L1', 'R2', 'M2', 'L2']);
+  assert.deepEqual(h.canvas.operations, [
+    ['transform', frame.source, -1, 0, 0, 1, 3, 0], ['draw', frame.source, source, 0, 0, 3, 2], ['reset', frame.source],
+  ]);
+  assert.deepEqual(source.pixels, ['L1', 'M1', 'R1', 'L2', 'M2', 'R2'], 'borrowed native source is untouched');
+  h.game.tracking.feed = { ...feed };
+  assert.equal(h.run('calibrationDisplayFrame(game.getBodyTrackingSnapshot().feed)'), frame);
+  assert.equal(h.canvas.operations.length, 3, 'same source/version/size means no redraw or synthetic stamp');
+  for (const next of [{ ...feed, frameVersion: 48 }, { ...feed, width: 2, height: 3, frameVersion: 48 },
+    { ...feed, source: { pixels: ['newL', 'newM', 'newR', 'newL2', 'newM2', 'newR2'] }, frameVersion: 48 }]) {
+    h.game.tracking.feed = next;
+    const published = h.run('calibrationDisplayFrame(game.getBodyTrackingSnapshot().feed)');
+    assert.notEqual(published, frame); assert.equal(published.source, frame.source, 'reuse only owned display canvas');
+    assert.equal(published.frameVersion, next.frameVersion); assert.equal(published.width, next.width); assert.equal(published.height, next.height);
+    assert.equal(published.source.width, next.width); assert.equal(published.source.height, next.height);
+    assert.deepEqual(h.canvas.operations.at(-3), ['transform', published.source, -1, 0, 0, 1, next.width, 0]);
+    assert.deepEqual(h.canvas.operations.at(-2), ['draw', published.source, next.source, 0, 0, next.width, next.height]);
+    assert.deepEqual(h.canvas.operations.at(-1), ['reset', published.source]);
+  }
+  assert.deepEqual(frame.source.pixels, ['newR', 'newM', 'newL', 'newR2', 'newM2', 'newL2']);
+  assert.equal(h.canvas.canvases.length, 1);
+  const count = h.canvas.operations.length, cached = h.ui.displayFeed;
+  h.game.tracking.feed = null;
+  assert.equal(h.run('calibrationDisplayFrame(game.getBodyTrackingSnapshot().feed)'), null);
+  assert.equal(h.canvas.operations.length, count); assert.equal(h.ui.displayFeed, cached, 'null publication does not mutate or destroy borrowed data');
+  assert.equal(h.calls.length, 0); assert.equal(h.routes.length, 0);
+});
+
+test('actual webcam view forwards only published frames; feed/progress alone cannot grant native readiness or calibration', () => {
+  const h = host(); h.ui.tracking = true;
+  const feed = Object.freeze({ source: Object.freeze({ pixels: ['left', 'right'] }), width: 2, height: 1, frameVersion: 103 });
+  h.game.tracking = { state: 'loading', error: null, feed, progress: { verified: true, receivedBytes: 7, totalBytes: 10 } };
+  const before = structuredClone({ ui: h.ui, native: h.game.snapshot, metrics: h.profile.metrics() });
+  const view = h.run('webcamView()');
+  assert.equal(view.progress, .7); assert.equal(view.continueEnabled, false); assert.equal(view.tracking.state, 'loading');
+  assert.equal(view.tracking.feed, h.ui.displayFeed.frame); assert.equal(view.tracking.feed.frameVersion, 103);
+  const { displayFeed, ...unchangedUi } = h.ui;
+  assert.deepEqual(unchangedUi, before.ui); assert.deepEqual(h.game.snapshot, before.native); assert.equal(h.profile.metrics(), before.metrics);
+  h.game.tracking.progress = { verified: true, receivedBytes: 10, totalBytes: 10 };
+  assert.equal(h.run('webcamView().progress'), 1); assert.equal(h.run('webcamView().continueEnabled'), false, 'completed bytes are not model readiness');
+  h.game.tracking.progress.verified = false; assert.equal(h.run('webcamView().progress'), null);
+  h.game.tracking.state = 'ready';
+  assert.equal(h.run('webcamView().continueEnabled'), true, 'only the explicit native state supplies tracking readiness');
+  h.game.tracking.error = 'Native tracking failure';
+  assert.equal(h.run('webcamView().continueEnabled'), false); assert.equal(h.run('webcamView().tracking.state'), 'error');
+  h.ui.tracking = false; h.ui.complete = false; h.ui.native = null;
+  const calibration = h.run('webcamView()');
+  assert.equal(calibration.frame, displayFeed.frame); assert.equal(calibration.continueEnabled, false); assert.equal(calibration.videoImage, null);
+  h.game.tracking.feed = null;
+  assert.equal(h.run('webcamView().frame'), null);
+  h.ui.tracking = true; assert.equal(h.run('webcamView().tracking.feed'), null);
+  assert.equal(h.ui.complete, false); assert.equal(h.profile.metrics(), null); assert.equal(h.calls.length, 0); assert.equal(h.routes.length, 0);
+});
+
+test('actual frame publication handles absent native feed and unavailable Canvas2D without manufacturing a frame', () => {
+  const h = host();
+  assert.equal(h.run('calibrationDisplayFrame(null)'), null); assert.equal(h.canvas.canvases.length, 0);
+  h.run('document.createElement = () => ({width: 0, height: 0, getContext: () => null})');
+  h.game.tracking.feed = { source: {}, width: 13, height: 7, frameVersion: 0 };
+  assert.equal(h.run('calibrationDisplayFrame(game.getBodyTrackingSnapshot().feed)'), null);
+  assert.equal(h.ui.displayFeed, undefined); assert.equal(h.ui.complete, false); assert.equal(h.calls.length, 0);
+});
+
+test('actual onboarding model restricts account ceremony to explicit post-Home account intent, never preshell or birthday editing', () => {
+  const h = host();
+  for (const explicitSignIn of [false, true]) for (const complete of [false, true]) {
+    Object.assign(h.ui, { explicitSignIn, complete });
+    for (const route of ['setup', 'setup-webcam', 'setup-vr']) {
+      const model = h.run(`onboardingView(${JSON.stringify(route)}, {firstRun:true,accountCreation:true})`);
+      assert.equal(model.accountCreation, false, `${route} explicit=${explicitSignIn} complete=${complete}`);
+    }
+  }
+  h.ui.complete = true;
+  for (const route of ['birthday', 'handle', 'rights']) {
+    h.ui.explicitSignIn = false; assert.equal(h.run(`onboardingView('${route}').accountCreation`), false);
+    h.ui.explicitSignIn = true; assert.equal(h.run(`onboardingView('${route}').accountCreation`), true);
+  }
+  assert.equal(h.run('onboardingView("birthday", {editing:true,accountCreation:true,month:4,day:null,year:2000}).accountCreation'), false);
+  assert.equal(h.run('onboardingView("birthday", {editing:true}).firstRun'), false);
+  assert.equal(h.run('onboardingView("home", {accountCreation:true}).accountCreation'), false);
+  Object.assign(h.ui, { returning: true, recalibrating: true });
+  const restored = h.run('onboardingView("setup-webcam", {firstRun:true})');
+  assert.equal(restored.accountCreation, false); assert.equal(restored.firstRun, false); assert.equal(restored.returning, true); assert.equal(restored.recalibrating, true);
+});
+
+const adultAccount = id => ({ athleteId: id, ageRequired: false, friends: { ageBand: 'adult' } });
+const rights = h => h.vertical.account.dataRights;
+test('actual delete warning is explanation, not failure; pending/failure/finally preserve guarded retry', async () => {
+  const h = host(), athlete = adultAccount('adult'); h.auth.athlete = athlete; h.vertical.route = 'account';
+  await h.profile.saveMeasured(envelope(), { calibrationMethod: 'measured_t_pose' });
+  h.run('confirmAccountDeletion()');
+  assert.match(rights(h).explanation[0].text, /cannot be undone/); assert.equal(rights(h).status, null);
+  assert.equal(rights(h).confirm.available, true); assert.equal(rights(h).confirm.disabled, false);
+  assert.equal(rights(h).done.id, 'delete-cancel'); assert.equal(rights(h).done.label, 'Keep my account');
+  let fail, requests = 0;
+  h.auth.api.request = () => { requests++; return new Promise((_resolve, reject) => { fail = reject; }); };
+  const pending = h.run('deleteAccountData()');
+  assert.equal(h.vertical.accountBusy, true); assert.equal(rights(h).confirm.disabled, true); assert.equal(rights(h).done.disabled, true);
+  await h.run('deleteAccountData()'); h.run('confirmAccountDeletion()'); await h.run('downloadAccountData()'); assert.equal(requests, 1, 'busy blocks all duplicate account requests');
+  fail(new Error('genuine service failure fixture')); await pending;
+  assert.equal(h.vertical.accountBusy, false); assert.equal(h.vertical.account.saving, false);
+  assert.equal(h.auth.athlete, athlete); assert.deepEqual(h.profile.metrics(), envelope()); assert.equal(h.calls.includes('sign-out'), false);
+  assert.match(rights(h).explanation[0].text, /cannot be undone/); assert.match(rights(h).status.text, /genuine service failure fixture/);
+  assert.equal(rights(h).status.tone, 'error'); assert.equal(rights(h).confirm.available, true); assert.equal(rights(h).confirm.disabled, false); assert.equal(rights(h).done.disabled, false);
+  h.auth.api.request = async () => { requests++; return { status: 200, body: { deleted: true } }; };
+  await h.run('deleteAccountData()'); assert.equal(requests, 2); assert.equal(h.auth.athlete, null); assert.equal(h.vertical.account, null); assert.equal(h.vertical.accountBusy, false);
+});
+
+test('actual download error offers retry only after finally, then successful JSON clears failure and uses honest completion copy', async () => {
+  const h = host(); h.auth.athlete = adultAccount('adult'); h.vertical.route = 'account';
+  let fail, requests = 0;
+  h.auth.api.request = () => { requests++; return new Promise((_resolve, reject) => { fail = reject; }); };
+  const pending = h.run('downloadAccountData()');
+  assert.equal(rights(h).status, null); assert.equal(rights(h).confirm, null); assert.equal(rights(h).done.disabled, true);
+  assert.match(rights(h).explanation[0].text, /Download your account information/);
+  await h.run('downloadAccountData()'); assert.equal(requests, 1);
+  fail(new Error('export unavailable')); await pending;
+  assert.equal(h.vertical.accountBusy, false); assert.equal(h.vertical.account.saving, false); assert.match(rights(h).status.text, /export unavailable/);
+  assert.equal(rights(h).done.id, 'download-data'); assert.equal(rights(h).done.label, 'Try again'); assert.equal(rights(h).done.disabled, false);
+  const exported = { schemaVersion: 1, account: { athleteId: 'adult' }, files: [] };
+  h.auth.api.request = async () => { requests++; return { status: 200, body: exported }; };
+  await h.run('downloadAccountData()');
+  assert.equal(requests, 2); assert.deepEqual(h.downloads, [exported]); assert.equal(rights(h).status, null);
+  assert.equal(rights(h).done.id, 'data-done'); assert.equal(rights(h).done.label, 'Done'); assert.equal(rights(h).done.disabled, false);
+  assert.match(rights(h).explanation[0].text, /export was requested.*expire in one hour/);
+});
+
+test('actual account data actions reject wrong identity, unconfirmed deletion and off-route delete; stale responses do not overwrite next identity', async () => {
+  const h = host(); h.auth.athlete = adultAccount('first'); h.vertical.route = 'account';
+  let requests = 0; h.auth.api.request = async () => { requests++; throw new Error('must not be called'); };
+  await h.run('deleteAccountData()'); assert.equal(requests, 0);
+  h.run('confirmAccountDeletion()'); h.vertical.route = 'home'; await h.run('deleteAccountData()'); assert.equal(requests, 0);
+  h.vertical.route = 'account'; h.auth.athlete = adultAccount('second'); h.run('updateAccountDataView({})');
+  assert.equal(rights(h).confirm.available, false); await h.run('deleteAccountData()'); assert.equal(requests, 0);
+  for (const operation of ['deleteAccountData', 'downloadAccountData']) for (const outcome of ['success', 'error']) {
+    const pendingHost = host(); pendingHost.auth.athlete = adultAccount('first'); pendingHost.vertical.route = 'account';
+    pendingHost.run('confirmAccountDeletion()');
+    let finish, reject;
+    pendingHost.auth.api.request = () => new Promise((resolve, fail) => { finish = resolve; reject = fail; });
+    const pending = pendingHost.run(`${operation}()`);
+    pendingHost.auth.athlete = adultAccount('second');
+    const nextView = { signedIn: true, handle: 'Second#1234' }; pendingHost.vertical.account = nextView;
+    if (outcome === 'error') reject(new Error('late prior-identity failure'));
+    else finish(operation === 'deleteAccountData' ? { status: 200, body: { deleted: true } } : { status: 200, body: { schemaVersion: 1, account: { athleteId: 'first' } } });
+    await pending;
+    assert.equal(pendingHost.vertical.account, nextView); assert.equal(pendingHost.auth.athlete.athleteId, 'second'); assert.equal(pendingHost.vertical.accountBusy, false);
+    assert.equal(pendingHost.downloads.length, 0); assert.equal(pendingHost.calls.includes('sign-out'), false); assert.equal(pendingHost.notices.length, 0);
+  }
 });
 
 test('actual Back while model/permission pending clears Tracking and never navigates/calibrates after a late result',async()=>{
