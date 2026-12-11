@@ -1,5 +1,5 @@
 // End-to-end click-through of the menu layouts mockup with real mouse clicks on the canvas.
-//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/e2e.mjs [url] [--home-v2-only | --preview35-only | --preview35-readiness-only | --preview35-content-only | --preview35-home-only | --exit-camera-only | --text-audit34-only | --next-release-only | --between-only | --discovery-only | --test-mode-only | --guest-reaction-only]
+//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/e2e.mjs [url] [--home-v2-only | --preview37-only | --preview35-only | --preview35-readiness-only | --preview35-content-only | --preview35-home-only | --exit-camera-only | --text-audit34-only | --next-release-only | --between-only | --discovery-only | --test-mode-only | --guest-reaction-only]
 // Default retains all baseline + discovery gates. Next-only uses ?review=next and the
 // existing real mouse helper; page-local fixtures are setup, never service/input proof.
 // Website form PNGs go to shots/ (or SHOTS_OUT), using only simulated native submissions.
@@ -21,7 +21,7 @@ import { runTrackingChecks, FAKE_CAMERA } from './tracking-checks.mjs';
 import { webcamHoldProbe, webcamHoldOk, bumpNote, repeatHoldProbe, repeatHoldOk, xrPressProbe, xrPressOk, xrNote, aimController } from './input-timing.mjs';
 import { readFileSync } from 'node:fs';
 
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,11 +30,17 @@ const exitCameraOnly = process.argv.includes('--exit-camera-only');
 const preview35HomeOnly = process.argv.includes('--preview35-home-only');
 const preview35ContentOnly = process.argv.includes('--preview35-content-only');
 const preview35ReadinessOnly = process.argv.includes('--preview35-readiness-only');
+const preview37Only = process.argv.includes('--preview37-only');
+const preview37XrInfoOnly = process.argv.includes('--preview37-xr-info-only');
+const preview37ChecksOnly = process.argv.includes('--preview37-checks-only');
+const preview37MotionOnly = process.argv.includes('--preview37-motion-only');
+if ((preview37XrInfoOnly || preview37ChecksOnly || preview37MotionOnly) && !preview37Only) throw new Error('Preview37 subflags require --preview37-only');
+if ([preview37XrInfoOnly, preview37ChecksOnly, preview37MotionOnly].filter(Boolean).length > 1) throw new Error('Choose one Preview37 replay subflag');
 const preview35Only = process.argv.includes('--preview35-only');
-const homeV2Only = process.argv.includes('--home-v2-only') || preview35Only || preview35ReadinessOnly || preview35ContentOnly || preview35HomeOnly || exitCameraOnly || textAudit34Only;
+const homeV2Only = process.argv.includes('--home-v2-only') || preview37Only || preview35Only || preview35ReadinessOnly || preview35ContentOnly || preview35HomeOnly || exitCameraOnly || textAudit34Only;
 const nextReleaseOnly = process.argv.includes('--next-release-only');
 const betweenOnly = process.argv.includes('--between-only');
-if (['--home-v2-only', '--preview35-only', '--preview35-readiness-only', '--preview35-content-only', '--preview35-home-only', '--exit-camera-only', '--text-audit34-only', '--next-release-only', '--between-only', '--discovery-only', '--test-mode-only', '--guest-reaction-only'].filter(f => process.argv.includes(f)).length > 1)
+if (['--home-v2-only', '--preview37-only', '--preview35-only', '--preview35-readiness-only', '--preview35-content-only', '--preview35-home-only', '--exit-camera-only', '--text-audit34-only', '--next-release-only', '--between-only', '--discovery-only', '--test-mode-only', '--guest-reaction-only'].filter(f => process.argv.includes(f)).length > 1)
   throw new Error('Choose one focused suite flag');
 if (textAudit34Only) {
   console.log('SCOPE --text-audit34-only: actual native Create Playlists/New/Upload/DMCA and Recordings Library/Playback via existing mouse/nav/checkpoint helpers at1600x1000 and390x844; unchanged text overflow/cut/circular, legibility and root-retention guards, actual captures.');
@@ -94,7 +100,7 @@ if (homeV2Only) { await installLegibilityHooks(page); await installOverlapHooks(
 page.on('console', (m) => { if (m.type() === 'error') errors.push(`${m.text()} @ ${m.location().url || '(unknown resource URL)'}`); });
 // Observe text and fill colours sent to the real canvas renderer, without injecting state.
 await page.addInitScript({ content: FAKE_CAMERA });
-await page.addInitScript(() => {
+const observePaint = () => {
   window.__mlDrawnText = new WeakMap();
   window.__mlDrawnFills = new WeakMap();
   window.__mlDrawnInk = new WeakMap();
@@ -157,6 +163,27 @@ await page.addInitScript(() => {
     window.__mlDrawnInk.set(this.canvas, ink);
     return fillText.call(this, text, ...args);
   };
+};
+await page.addInitScript(observePaint);
+// Read-only painter observation; never supplies callbacks, clocks or animation state.
+if (preview37Only) await page.addInitScript(() => {
+  window.__preview37Paths = new WeakMap();
+  const NativePath2D = window.Path2D, shapes = new WeakMap();
+  window.Path2D = class extends NativePath2D {
+    constructor(...args) { super(...args); const source = args[0]; shapes.set(this, typeof source === 'string' ? source : shapes.get(source) ?? null); }
+  };
+  const clear = CanvasRenderingContext2D.prototype.clearRect;
+  CanvasRenderingContext2D.prototype.clearRect = function (...args) {
+    window.__preview37Paths.set(this.canvas, []); return clear.apply(this, args);
+  };
+  const fill = CanvasRenderingContext2D.prototype.fill;
+  CanvasRenderingContext2D.prototype.fill = function (...args) {
+    if (args[0] instanceof Path2D) {
+      const rows = window.__preview37Paths.get(this.canvas) ?? [], t = this.getTransform();
+      rows.push([this.fillStyle, t.a, t.b, t.c, t.d, t.e, t.f, shapes.get(args[0]) ?? null]); window.__preview37Paths.set(this.canvas, rows);
+    }
+    return fill.apply(this, args);
+  };
 });
 await page.goto(url + (url.includes('?') ? '&' : '?') + 'e2e=1', { waitUntil: 'load' });
 await page.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
@@ -167,7 +194,7 @@ await page.waitForTimeout(2500);
 const ok = (c, msg) => { if (c) { pass++; console.log('  ok  ', msg); } else { fail++; console.log('  FAIL', msg); } };
 const screen = () => page.evaluate(() => window.__screen);
 // Settled also means no list/row scroll tween is running: its moving targets are disabled until they land.
-const settle = async () => { await page.waitForTimeout(250); await page.waitForFunction(() => window.__ml.settled() && !window.__ml.scrollBusy?.(), null, { timeout: 20000 }).catch(() => {}); await page.waitForTimeout(150); };
+const settle = async (target = page) => { await target.waitForTimeout(250); await target.waitForFunction(() => window.__ml.settled() && !window.__ml.scrollBusy?.(), null, { timeout: 20000 }).catch(() => {}); await target.waitForTimeout(150); };
 /** Use the approved reusable Demo instead of the superseded visible state buttons.
  * The registry is read only to locate names; every action uses real input. While Demo →
  * Selection simulates webcam wrists with the mouse, clicks are suppressed and Demo rows need the hold. */
@@ -231,7 +258,8 @@ async function revealPreview(name) {
   if (!/^preview-/.test(name) || /-(up|down)$/.test(name) || /^preview-(tab|mod)-/.test(name)) return;
   const owner = /^preview-report-option-/.test(name) ? 'preview-report-options'
     : /^preview-song-(?!\d+$)/.test(name) ? 'preview-editor'
-      : /^(preview-difficulty|preview-charts|preview-theme|preview-progress)$/.test(name) ? 'preview-workout' : 'preview-songs';
+      : name === 'preview-theme' ? 'preview-modifiers'
+        : /^(preview-difficulty|preview-charts|preview-progress)$/.test(name) ? 'preview-workout' : 'preview-songs';
   for (let n = 0; n < 30; n++) {
     await settle();
     const state = await page.evaluate(name => {
@@ -291,8 +319,8 @@ async function click(name) {
 /** Text-overflow check: every label drawn on the current screen fits its part (kit.js records any
  *  that was cut or spills past its panel or out of its bubble's disc in window.__mlOverflow). */
 const seenScreens = new Set();
-async function checkText() {
-  const s = await screen();
+async function checkText(target = page) {
+  const page = target, s = await target.evaluate(() => window.__screen);
   const stateKey = await page.evaluate(() => {
     const p = window.__ml.nav.params, today = new Date();
     const birthdayGreeting = window.__screen === 'age' && p.confirm ? p.m === today.getMonth() && p.d === today.getDate() : undefined;
@@ -306,7 +334,10 @@ async function checkText() {
   const dx = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden)
     .flatMap(i => window.__mlDrawnText.get(i.canvas) || []).filter(t => /\b(mock|sample|fixture|placeholder|prototype|developer)\b/i.test(t)));
   ok(dx.length === 0, `finished-product copy on ${s}: ${JSON.stringify(dx)}`);
-  ok(await page.locator('#demo').isVisible(), `one reusable flat Demo entry on ${s}`);
+  const xr = await page.evaluate(() => window.__ml.menu.xr.active);
+  if (xr) ok(!await page.locator('#demo').isVisible() && await page.evaluate(() => [...window.__ml.kit.items]
+    .filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled && i.key === 'demo-open').length === 1), `one reusable native XR Demo entry on ${s}`);
+  else ok(await page.locator('#demo').isVisible(), `one reusable flat Demo entry on ${s}`);
   ok(await page.locator('#test-mode').count() === 0, 'superseded visible Test mode toggle is absent');
   await checkWebcamBounds(page, s);
   if (nextReleaseOnly || homeV2Only) await checkAccountChipBounds(page, s);
@@ -351,7 +382,7 @@ async function step(name, expect) {
   if (s === expect) await checkText();
 }
 
-const part = (name) => page.evaluate((n) => {
+const part = (name, target = page) => target.evaluate((n) => {
   const it = [...window.__ml.kit.items].find((i) => i.key === n && i.alive && !i.removing);
   return it ? { kind: it.kind, h: it.h, label: it.label, sub: it.sub, icon: it.icon, hidden: Boolean(it.hidden), x: it.x, y: it.y, accent: Boolean(it.accent), locked: Boolean(it.locked), disabled: Boolean(it.disabled), interactive: Boolean(it.target && !it.target.disabled && !it.disabled),
     text: window.__mlDrawnText.get(it.canvas) ?? [], fills: window.__mlDrawnFills.get(it.canvas) ?? [] } : null;
@@ -1838,8 +1869,9 @@ await page.evaluate(keys => {
 }, sharedBarKeys);
 // Main rebuilds bar geometry only on flat/narrow/XR geometry changes, not menu
 // navigation. Rebase identity only at those explicit test-owned resize boundaries.
-async function rebaseSharedBars() {
-  await settle();
+async function rebaseSharedBars(target = page) {
+  const page = target;
+  await settle(page);
   await page.evaluate(keys => {
     // A resize can switch between all nav items and the phone's More overflow, so re-derive which nav keys exist.
     window.__mlV2BarRoots = keys.filter(key => !key.startsWith('v2-nav-') || [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === key)).map(key => {
@@ -1856,23 +1888,24 @@ const cards = row => page.evaluate(row => [...window.__ml.kit.items].filter(i =>
 // VR legibility lint (Derrick/C4 Dec 6 00:30–00:47) on every visited screen of the approved scope:
 // drawn text >= TEXT_MIN, live targets >= TARGET_MIN, >= TARGET_GAP between adjacent targets and strokes >= STROKE_MIN,
 // all from the live kit profile (kit.metrics: desktop 14/44/12, phone 22/75/16, VR 25/75/25; tools/legibility.mjs).
-const LINT_ROUTES = new Set(['home-v2', 'home-v2-preview', 'home-v2-theme', 'home-v2-audio', 'home-v2-camera-controls', 'home-v2-achievements', 'home-v2-calibration',
+const LINT_ROUTES = new Set(['home-v2', 'home-v2-info', 'home-v2-preview', 'home-v2-theme', 'home-v2-audio', 'home-v2-camera-controls', 'home-v2-achievements', 'home-v2-calibration',
   'home-v2-create', 'home-v2-recordings', 'home-v2-avatar', 'settings-multiplayer', 'settings-safety', 'settings-data', 'safety-confirm', 'safety-report',
   'account-data-download', 'account-data-delete', 'privacy-policy', 'pause', 'pause-calibration', 'between', 'confirm',
   'setup', 'setup-webcam', 'setup-vr', 'tpose', 'age', 'country', 'multiplayer-options', 'signin', 'handle', 'avatar',
   'u13-parent', 'u13-pending', 'u13-approved', 'u13-parent-dashboard', 'u13-parent-confirm']);
 const lintSeen = new Map();
-async function checkLegibility() {
-  const s = await screen();
+async function checkLegibility(target = page) {
+  const page = target, s = await target.evaluate(() => window.__screen);
   if (!LINT_ROUTES.has(s)) return;
-  const r = await lint(page), key = `${s}:${JSON.stringify([r.texts, r.targets, r.gaps])}`;
+  const r = await lint(page), key = `${s}:${r.profile}:${JSON.stringify([r.texts, r.targets, r.gaps, r.strokes, r.seen])}`;
   if (lintSeen.has(key)) return; // one assertion per distinct screen result keeps the log readable
   lintSeen.set(key, true);
   ok(lintClean(r), `legibility on ${s} (${r.profile}): text, targets, gaps and strokes at the profile's minimums${lintClean(r) ? '' : ' ' + lintSummary(r)}`);
 }
-async function checkpoint() {
-  await settle(); await checkText(); await checkLegibility();
-  if (!['play', 'pause', 'pause-calibration', 'between', 'confirm'].includes(await screen())) {
+async function checkpoint(target = page) {
+  const page = target;
+  await settle(page); await checkText(page); await checkLegibility(page);
+  if (!['play', 'pause', 'pause-calibration', 'between', 'confirm'].includes(await page.evaluate(() => window.__screen))) {
     ok(!await page.locator('#vr').isVisible(), 'Home review menus hide the redundant floating VR control');
     ok(await page.evaluate(() => {
       const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
@@ -1881,7 +1914,7 @@ async function checkpoint() {
     }), 'all nine shared bar items retain root identity across actual menu transitions');
     ok(await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden)
       .every(i => i.key?.startsWith('v2-nav-') || (!['Back', 'Home'].includes(i.label) && !/-(back|home)$/.test(i.key)))), 'shared menus omit redundant per-screen Back/Home targets');
-    ok(await part('account-chip') === null, 'Home review has no duplicate legacy account chip');
+    ok(await part('account-chip', page) === null, 'Home review has no duplicate legacy account chip');
   }
 }
 async function change(name) { await click(name); await checkpoint(); }
@@ -2309,7 +2342,7 @@ async function checkSelectionInputs() {
   ok(repeatHoldOk(repeat.first) && repeatHoldOk(repeat.second), `same-page repeat webcam hold on the persistent Sound button arms and selects both times: ${JSON.stringify(repeat)}`);
   await checkpoint();
 }
-if (!preview35Only && !preview35ReadinessOnly && !preview35ContentOnly && !preview35HomeOnly && !exitCameraOnly && !textAudit34Only) await checkSelectionInputs();
+if (!preview37Only && !preview35Only && !preview35ReadinessOnly && !preview35ContentOnly && !preview35HomeOnly && !exitCameraOnly && !textAudit34Only) await checkSelectionInputs();
 // Kit d36f8341: the selected card's flash is a brightness pulse painted into its flat card canvas (~0.4 s decay, no glass).
 // Sample each visible card canvas's actual pixels every frame (a background strip right of the text, away from
 // badge and copy) for 3500 ms, recording mean luminance.
@@ -4249,6 +4282,304 @@ if (preview35HomeOnly) {
   await checkHomeMaskMotion35();
   await checkScrollPeek('Home35 native motion aftermath', 'v2-card-0-', 'x');
   if (shotsOut) await page.screenshot({ path: join(shotsOut, 'preview35-home-post-chevron-mask.png') });
+  break homeV2Suite;
+}
+if (preview37Only) {
+  const { checkInfo } = await import('./info-checks.mjs');
+  console.log('SCOPE Preview37: native toggle/mode motion, Theme/value layout; retained Content35 and native Info paging; wide/390x844/IWER captures. Other suites NOT exercised.');
+  mkdirSync(shotsOut, { recursive: true });
+  const capture = async label => { await checkpoint(); await page.screenshot({ path: join(shotsOut, `preview37-${label}.png`) }); };
+  const readableModes37 = async (target, label) => {
+    const modeLayout = await target.evaluate(() => ['flow', 'mixed', 'boxing'].map(id => {
+      const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === `preview-mode-${id}`);
+      const paths = window.__preview37Paths.get(i?.canvas) ?? [], ink = window.__mlDrawnInk.get(i?.canvas) ?? [];
+      const word = { flow: 'Flow', mixed: 'Mix', boxing: 'Boxing' }[id], caption = ink.find(t => t.text === word);
+      return i && { id, x: i.x, w: i.w, h: i.h, text: ink.map(t => t.text),
+        wholeWord: ink.length === 1 && ink[0].text === word,
+        white: (id === 'mixed' || paths.length > 0) && paths.every(r => r[0].toLowerCase() === '#ffffff'),
+        artLeft: Boolean(caption && (id === 'mixed' && paths.length === 0 || paths.length > 0 && paths.every(r => r[5] < caption.left))) };
+    }));
+    ok(modeLayout.every(Boolean) && modeLayout.every(i => i.wholeWord && i.white && i.artLeft)
+      && modeLayout[0].x < modeLayout[1].x && modeLayout[1].x < modeLayout[2].x
+      && modeLayout[1].w < modeLayout[0].w && modeLayout[1].h < modeLayout[0].h,
+      `${label} whole painted Flow / smaller Mix / Boxing, white art-left: ${JSON.stringify(modeLayout)}`);
+  };
+  const render37 = async (target, label) => {
+    const f = await frame(target), l = await lint(target), o = await overlap(target), m = await meshWalk(target);
+    ok(frameClean(f), `${label} frame: ${JSON.stringify(f)}`);
+    ok(lintClean(l), `${label} legibility: ${lintSummary(l)}`);
+    ok(overlapClean(o), `${label} overlap: ${overlapSummary(o)}`);
+    ok(meshClean(m), `${label} render policy: ${meshSummary(m)}`);
+    await readableModes37(target, label);
+  };
+  if (preview37XrInfoOnly) console.log('FOCUSED REPLAY: native XR Info only; healthy Content35/wide/phone/motion omitted, NOT new passes or waivers.');
+  if (preview37ChecksOnly) console.log('FOCUSED REPLAY: existing flat motion/toggle/Theme/value and wide/390x844 Info checks; Content35 and known XR failure omitted, NOT new passes or waivers.');
+  if (preview37MotionOnly) console.log('FOCUSED REPLAY: existing flat motion/toggle/Theme/value/render/whole-word checks; healthy Content35 and wide/phone Info plus blocked XR omitted, NOT new passes or waivers.');
+  if (!preview37XrInfoOnly) {
+  // Default Preview37 retains the complete header/editor/Close/completion journey.
+  if (!preview37ChecksOnly && !preview37MotionOnly) await checkPreviewContent35();
+  if (!preview37MotionOnly) await checkInfo({ page, ok, change, checkpoint, navSettings, shotsOut, label: 'wide' });
+  await setupV2({}, 'premium');
+  await showFixture(page, 'preview'); await checkpoint();
+  const theme37 = async label => {
+    await revealPreview('preview-theme'); await settle();
+    const facts = await page.evaluate(() => {
+      const ml = window.__ml, v = ml.previewV2Model(), live = [...ml.kit.items].filter(i => i.alive && !i.removing);
+      const t = live.find(i => i.key === 'preview-theme'), mods = live.filter(i => /^preview-mod-/.test(i.key));
+      return { theme: v.theme && { name: v.theme.name, available: v.theme.available, locked: v.theme.locked, enabled: v.theme.enabled },
+        present: Boolean(t), first: Boolean(t && mods.length && mods.every(i =>
+          ['preview-mod-onehanded', 'preview-mod-seated'].includes(i.key) ? t.y > i.y : t.y < i.y)),
+        copy: window.__mlDrawnText.get(t?.canvas) ?? [], knob: t?.toggleSlots?.[0]?.value,
+        art: Boolean(t && v.theme?.artwork && (window.__mlDrawnImages.get(t.canvas) ?? []).some(r => r.image === v.theme.artwork)) };
+    });
+    ok(facts.present && facts.first && facts.art && JSON.stringify(facts.copy) === '["Use Theme"]'
+      && (!facts.theme.locked || facts.knob === 0), `${label} Theme first modifier, artwork/no name subtext, locked Off: ${JSON.stringify(facts)}`);
+    await hoverTooltip('preview-theme', `Use the theme for this playlist : ${facts.theme?.name}`, 'preview-modifiers');
+  };
+  await page.bringToFront();
+  await theme37('Pro'); await capture('wide'); await render37(page, 'Preview37 wide');
+  // Observe actual app frames after trusted native pointer clicks. Canvas PNGs are
+  // real native component captures, not a re-render with supplied phase values.
+  const arm = async key => page.evaluate(key => {
+    const ml = window.__ml, it = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
+    if (!it) throw new Error(`Missing motion part ${key}`);
+    const peers = key.startsWith('preview-mode-') ? [...ml.kit.items].filter(i => i.alive && !i.removing && /^preview-mode-/.test(i.key)) : [it];
+    // Only white filled native Path2D art: not text, border strokes or mesh hover.
+    const poses = () => Object.fromEntries(peers.map(p => [p.key, (window.__preview37Paths.get(p.canvas) ?? []).filter(r => r[0].toLowerCase() === '#ffffff')]));
+    const images = phase => Object.fromEntries(peers.map(p => [`${phase}-${p.key}`, p.canvas.toDataURL()]));
+    const fact = () => ({ at: performance.now(), id: it.id, value: it.toggleSlots?.[0]?.value, target: it.toggleSlots?.[0]?.target, from: it.toggleSlots?.[0]?.from,
+      pose: JSON.stringify(poses()), mode: ml.previewV2Model().mode,
+      visibility: document.visibilityState, focused: document.hasFocus(), reducedMotion: ml.kit.reducedMotion, motionPaused: ml.kit.motionPaused,
+      selected: ml.previewV2Model().modes.find(m => `preview-mode-${m.id}` === key)?.selected,
+      hostToggle: ml.previewV2Model().modifiers.find(m => `preview-mod-${m.id}` === key)?.selected,
+      hostPref: key === 'preview-mod-seated' ? ml.state.prefs.modifiers.seated : undefined,
+      selectedInk: Object.fromEntries(peers.map(p => [p.key, (window.__mlDrawnStrokes.get(p.canvas) ?? [])
+        .includes(String(ml.palette.highlight).replace(/\s/g, '').toLowerCase())])),
+      same: it.alive && !it.removing && [...ml.kit.items].includes(it) });
+    const initial = fact(), record = { initial, rows: [], clicks: [], images: images('initial'), done: false };
+    window.__preview37Motion = record;
+    const onTrustedClick = e => {
+      if (!e.isTrusted) return;
+      const press = fact(), rect = ml.menu.hands.targetsOnScreen()[it.id];
+      press.x = e.clientX; press.y = e.clientY; press.trusted = e.isTrusted;
+      press.liveHit = Boolean(press.same && !it.hidden && !it.disabled && it.root.enabled && it.show >= .99
+        && e.target === ml.menu.app.graphicsDevice.canvas && rect
+        && e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom);
+      record.clicks.push(press);
+      if (record.clickAt != null) return;
+      record.clickAt = press.at;
+      const sample = dt => {
+        const row = fact(); row.ms = row.at - record.clickAt; row.appDt = dt;
+        row.observedGap = row.at - (record.rows.at(-1)?.at ?? record.clickAt); record.rows.push(row);
+        const moving = row.value == null ? row.pose !== initial.pose : row.value > 0 && row.value < 1;
+        // PNG encoding must not delay the intentional native toggle interruption.
+        // Its mid image is the fractional returning leg; mode captures are unchanged.
+        if (moving && !record.midCaptured && (row.value == null || row.target === initial.target)) {
+          Object.assign(record.images, images('mid')); record.midCaptured = true;
+        }
+        if (row.ms >= 950) { ml.menu.app.off('update', sample); window.removeEventListener('click', onTrustedClick, true);
+          Object.assign(record.images, images('rest')); record.done = true; }
+      };
+      // Registered after the existing native presenter tick; read delivered draws,
+      // not a separate browser rAF that can run before/after an entire art episode.
+      ml.menu.app.on('update', sample);
+    };
+    window.addEventListener('click', onTrustedClick, { capture: true });
+  }, key);
+  const collect = async label => {
+    await page.waitForFunction(() => window.__preview37Motion?.done, null, { timeout: 10000 });
+    const record = await page.evaluate(() => { const r = window.__preview37Motion; delete window.__preview37Motion; return r; });
+    for (const [phase, png] of Object.entries(record.images)) writeFileSync(join(shotsOut, `preview37-${label}-${phase}.png`), Buffer.from(png.split(',')[1], 'base64'));
+    writeFileSync(join(shotsOut, `preview37-${label}.json`), JSON.stringify({ ...record, images: Object.keys(record.images) }, null, 2));
+    return record;
+  };
+  // Seated is a genuine boolean accessibility slider; One-handed is a cycle.
+  await revealModifier('preview-mod-seated'); await settle();
+  let point = await projected('preview-mod-seated');
+  const booleanToggle = await page.evaluate(() => {
+    const ml = window.__ml, row = ml.previewV2Model().modifiers.find(m => m.id === 'seated');
+    const it = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-seated');
+    return typeof row?.selected === 'boolean' && typeof ml.state.prefs.modifiers.seated === 'boolean'
+      && row.selected === ml.state.prefs.modifiers.seated && it?.toggleSlots?.length === 1;
+  });
+  ok(booleanToggle, 'Seated is a real boolean host preference with one native slider slot');
+  ok(Boolean(point), 'toggle native pointer target is projected');
+  if (!point) {
+    const facts = await page.evaluate(() => {
+      const ml = window.__ml, it = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-seated');
+      const physical = it && ml.menu.hands.targets.find(t => t.name === it.id);
+      const flags = t => t && Object.fromEntries(['disabled', 'hover', 'hovered', 'live', 'blocked', 'input'].map(k => [k, t[k] ?? null]));
+      return { screen: window.__screen, visibility: document.visibilityState, focused: document.hasFocus(), settled: ml.settled(), scrollBusy: ml.scrollBusy(),
+        model: ml.previewV2Model().modifiers.find(m => m.id === 'seated'),
+        item: it && { id: it.id, hidden: it.hidden, disabled: it.disabled, enabled: it.root.enabled, show: it.show, want: it.want,
+          x: it.x, y: it.y, w: it.w, h: it.h, viewports: it.scrollViewports,
+          renders: it.root.findComponents('render').map(r => ({ enabled: r.enabled, entityEnabled: r.entity.enabled })) },
+        logical: flags(it?.target), physical: flags(physical) };
+    });
+    console.error('PREVIEW37_TOGGLE_NOT_PROJECTED', JSON.stringify(facts));
+    writeFileSync(join(shotsOut, 'preview37-toggle-not-projected.json'), JSON.stringify(facts, null, 2));
+  }
+  if (point && booleanToggle) {
+    await arm('preview-mod-seated');
+    // Observe while the first trusted input RPC completes, rather than spend an
+    // extra rendered frame waiting before we can notice its fractional state.
+    const firstPress = page.mouse.click(point.x, point.y);
+    const mid = await page.waitForFunction(({ x, y }) => {
+      const r = window.__preview37Motion, s = r?.rows.at(-1), ml = window.__ml;
+      const it = [...ml.kit.items].find(i => i.id === r?.initial.id), slot = it?.toggleSlots?.[0];
+      const rect = it && ml.menu.hands.targetsOnScreen()[it.id];
+      return Boolean(s?.same && s.value > 0 && s.value < 1 && slot?.value > 0 && slot.value < 1 && slot.target !== r.initial.target
+        && it.alive && !it.removing && !it.hidden && !it.disabled && it.root.enabled && it.show >= .99
+        && rect && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom);
+    }, point, { timeout: 3000, polling: 1 }).then(() => true).catch(() => false);
+    ok(mid, 'toggle has a genuine current intermediate frame on the SAME projected live target before reversal');
+    // One ordinary click RPC batches its native press/release. Serial down/up
+    // RPCs took 303ms in r4, so they never interrupted the 200ms leg.
+    if (mid) await page.mouse.click(point.x, point.y);
+    await firstPress;
+    await page.mouse.move(-10, -10);
+    const r = await collect('toggle-reversal'), end = r.rows.at(-1), targets = new Set(r.rows.map(s => s.target));
+    const presses = r.clicks.length === 2 && r.clicks.every(p => p.trusted && p.liveHit && p.same && p.id === r.initial.id);
+    const reversal = r.clicks[1];
+    ok(presses && reversal.value > 0 && reversal.value < 1 && targets.size === 2
+      && r.rows.some(s => s.target === r.initial.target && s.from > 0 && s.from < 1 && Math.abs(s.from - reversal.value) < 1e-6)
+      && end.value === r.initial.value && r.rows.every(s => s.same && s.hostToggle === s.hostPref && s.target === Number(s.hostPref)),
+      `native 200ms Seated toggle reversal returns to rest on SAME item: ${JSON.stringify({ initial: r.initial, clicks: r.clicks, end, targets: [...targets] })}`);
+    const lastMoving = r.rows.findLast(s => s.value > 0 && s.value < 1), returned = r.rows.find(s => s.target === r.initial.target && s.ms > 0);
+    ok(Boolean(lastMoving && returned && lastMoving.ms - returned.ms <= 200 + Math.max(...r.rows.slice(1).map((s, i) => s.ms - r.rows[i].ms))), 'toggle reversal completes within 200ms plus one observed frame');
+  }
+  for (const mode of ['boxing', 'mixed', 'flow', 'flow']) {
+    await settle(); const key = `preview-mode-${mode}`, p = await projected(key);
+    ok(Boolean(p), `${mode} native mode target is projected`); if (!p) continue;
+    const reselect = await page.evaluate(mode => window.__ml.previewV2Model().mode === mode, mode);
+    await arm(key); await page.mouse.click(p.x, p.y); await page.mouse.move(-10, -10);
+    const label = `mode-${mode}${reselect ? '-reselect' : ''}`, r = await collect(label), end = r.rows.at(-1);
+    const moving = r.rows.filter(s => s.pose !== r.initial.pose), gap = Math.max(...r.rows.slice(1).map((s, i) => s.ms - r.rows[i].ms));
+    const episodes = r.rows.filter((s, i) => s.pose !== r.initial.pose && (!i || r.rows[i - 1].pose === r.initial.pose)).length;
+    const finite = moving.length > 0 && episodes === 1 && moving.at(-1).ms >= 380 - 2 * gap && moving.at(-1).ms <= 380 + gap;
+    ok(Object.values(JSON.parse(r.initial.pose)).some(paths => paths.length > 0) && end.pose === r.initial.pose && end.mode === mode && end.selected
+      && r.rows.every(s => s.same && (s.pose === r.initial.pose || s.selected && s.mode === mode))
+      && (reselect ? (moving.length === 0 || finite) && r.rows.every(s => s.mode === r.initial.mode && s.selected) : finite),
+      `${label}: real host acknowledgement, ${reselect ? 'current reselect records rest or one finite replay' : 'finite380ms motion then rest'}, no loop/SAME item: ${JSON.stringify({ initial: r.initial, firstMoving: moving[0], lastMoving: moving.at(-1), end, gap, episodes })}`);
+    if (mode === 'mixed') for (const flank of ['flow', 'boxing']) {
+      const sibling = `preview-mode-${flank}`, initial = JSON.stringify(JSON.parse(r.initial.pose)[sibling]);
+      const moves = s => JSON.stringify(JSON.parse(s.pose)[sibling]) !== initial;
+      const frames = r.rows.filter(moves), bursts = r.rows.filter((s, i) => moves(s) && (!i || !moves(r.rows[i - 1]))).length;
+      ok(frames.length > 0 && bursts === 1 && frames.at(-1).ms >= 380 - 2 * gap && frames.at(-1).ms <= 380 + gap
+        && JSON.stringify(JSON.parse(end.pose)[sibling]) === initial
+        && r.rows.filter(s => s.mode === 'mixed').every(s => s.selectedInk[sibling]),
+        `native Mix keeps host mixed and selects + animates sibling ${flank} once then rests: ${JSON.stringify({ bursts, first: frames[0]?.ms, last: frames.at(-1)?.ms, endSelectedInk: end.selectedInk[sibling] })}`);
+    }
+  }
+  await readableModes37(page, 'Preview37 wide post-motion');
+  const columns = [];
+  for (const id of ['nobombs', 'onehanded', 'lane', 'speed']) {
+    await revealModifier(`preview-mod-${id}`); await checkpoint();
+    columns.push(await page.evaluate(id => {
+      const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === `preview-mod-${id}`);
+      const ink = window.__mlDrawnInk.get(i?.canvas) ?? [], knob = (window.__mlDrawnArcs.get(i?.canvas) ?? []).find(a => a[2] === 12);
+      const value = ink.find(t => /^(Off|Left|Right|90°|360°|1×|1\.25×|0\.75×)$/.test(t.text));
+      return { id, x: value?.x ?? (knob && knob[0] + (i.toggleSlots[0].value ? -12 : 12)), y: value && (value.top + value.bottom) / 2 / (i.canvas.height / (i.plateSize?.[1] ?? i.h)),
+        h: i?.plateSize?.[1] ?? i?.h, center: !value || value.align === 'center' };
+    }, id));
+  }
+  ok(columns.every(c => Number.isFinite(c.x) && c.center && Math.abs(c.x - columns[0].x) < 1
+    && (c.y == null || Math.abs(c.y - c.h / 2) < 4)), `Speed/OneHand/Lanes centered on common toggle column: ${JSON.stringify(columns)}`);
+  await page.setViewportSize({ width: 390, height: 844 }); await rebaseSharedBars();
+  await showFixture(page, 'preview'); await checkpoint(); await capture('phone-settings'); await render37(page, 'Preview37 phone Settings');
+  await change('preview-tab-modifiers'); await theme37('phone'); await capture('phone-modifiers'); await render37(page, 'Preview37 phone Modifiers');
+  if (!preview37MotionOnly) await checkInfo({ page, ok, change, checkpoint, navSettings, shotsOut, label: 'phone-390x844' });
+  await page.setViewportSize({ width: 1600, height: 1000 }); await rebaseSharedBars();
+  await showFixture(page, 'preview-free'); await checkpoint(); await theme37('Free'); await capture('locked-off');
+  await readableModes37(page, 'Preview37 locked Off');
+  const lockedBefore = await page.evaluate(() => ({ locked: window.__ml.previewV2Model().theme.locked, prefs: JSON.stringify(window.__ml.state.prefs) }));
+  await change('preview-theme');
+  ok(lockedBefore.locked === true && await page.evaluate(before => JSON.stringify(window.__ml.state.prefs) === before, lockedBefore.prefs),
+    'Free native Use Theme click cannot change host preferences while locked Off');
+  // Explicit no-theme fixture: change catalogue input, never the presenter/model/ready state.
+  const fixture = await page.evaluate(() => {
+    const ml = window.__ml, p = ml.SEARCH_CATALOG[0], saved = { theme: p.theme, themeName: p.themeName };
+    delete p.theme; delete p.themeName;
+    ml.nav.go('home-v2-preview', { id: p.id, from: 'home-v2', fromParams: { panel: 'search' } });
+    return { id: p.id, saved };
+  });
+  try { await checkpoint(); ok(await part('preview-theme') === null, 'fixture without playlist theme omits Use Theme entirely'); await capture('no-theme-fixture'); }
+  finally { await page.evaluate(({ id, saved }) => Object.assign(window.__ml.SEARCH_CATALOG.find(p => p.id === id), saved), fixture); }
+  }
+  if (preview37ChecksOnly || preview37MotionOnly) break homeV2Suite;
+  const xrContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  try {
+    const xp = await xrContext.newPage(); xp.on('pageerror', e => errors.push(`preview37-vr: ${e.message}`));
+    await installLegibilityHooks(xp); await installOverlapHooks(xp); await xp.addInitScript(observePaint);
+    await xp.addInitScript({ content: readFileSync(iwerPath, 'utf8') + `;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
+    await xp.goto(url + (url.includes('?') ? '&' : '?') + 'e2e=1', { waitUntil: 'load' });
+    await xp.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
+    await showFixture(xp, 'home'); await xp.evaluate(() => { window.__ml.state.input = 'vr'; window.__ml.nav.refresh(); });
+    await xp.waitForFunction(() => window.__ml.menu.xr.available, null, { timeout: 15000 });
+    let entered = false;
+    for (let attempt = 0; attempt < 3 && !entered; attempt++) {
+      await xp.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }); await xp.waitForTimeout(400);
+      const p = await xp.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === 'v2-utility-mode');
+        const r = i && window.__ml.menu.hands.targetsOnScreen()[i.id]; return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }; });
+      if (p) { await xp.mouse.click(p.x, p.y); await xp.mouse.move(-10, -10); }
+      entered = await xp.waitForFunction(() => window.__ml.menu.xr.active, null, { timeout: 8000 }).then(() => true).catch(() => false);
+    }
+    ok(entered, 'Preview37 IWER entered via actual native mode utility (not physical Quest proof)');
+    if (entered) {
+      if (!preview37XrInfoOnly) await showFixture(xp, 'preview');
+      await rebaseSharedBars(xp);
+      if (!preview37XrInfoOnly) {
+        await render37(xp, 'Preview37 IWER'); await xp.screenshot({ path: join(shotsOut, 'preview37-iwer-vr.png') });
+      }
+      // Same existing aimController/real IWER trigger path as Preview35; no target
+      // callbacks are replaced. Every guard below runs against xp, never flat page.
+      const xrFrames = () => xp.evaluate(() => new Promise((resolve, reject) => {
+        const app = window.__ml.menu.app; let count = 0;
+        const timer = setTimeout(() => { app.off('update', tick); reject(new Error('No delivered Info XR frames')); }, 10000);
+        const tick = () => { if (++count >= 2) { clearTimeout(timer); app.off('update', tick); resolve(); } };
+        app.on('update', tick);
+      }));
+      const xrCheckpoint = () => checkpoint(xp);
+      const xrAttempts = [];
+      const xrFacts = key => xp.evaluate(key => {
+        const ml = window.__ml, it = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
+        const physical = it && ml.menu.hands.targets.find(t => t.name === it.id), p = it?.root.getPosition();
+        const flags = t => t && Object.fromEntries(['name', 'hover', 'hovered', 'disabled', 'live', 'blocked', 'input'].map(k => [k, t[k] ?? null]));
+        const dev = window.__xrDevice.controllers.right;
+        return { key, screen: window.__screen, settled: ml.settled(), scrollBusy: ml.scrollBusy(), xr: ml.menu.xr.active,
+          item: it && { id: it.id, hidden: it.hidden, disabled: it.disabled, show: it.show, want: it.want, enabled: it.root.enabled,
+            x: it.x, y: it.y, w: it.w, h: it.h, world: [p.x, p.y, p.z] }, logical: flags(it?.target), physical: flags(physical),
+          projected: it && ml.menu.hands.targetsOnScreen()[it.id],
+          hovered: ml.menu.hands.targets.filter(t => t.hovered).slice(0, 8).map(flags),
+          controller: { position: [dev.position.x, dev.position.y, dev.position.z], quaternion: [dev.quaternion.x, dev.quaternion.y, dev.quaternion.z, dev.quaternion.w] },
+          sources: ml.menu.app.xr.input.inputSources.map(s => ({ hand: s.handedness, selecting: s.selecting,
+            buttons: s.gamepad?.buttons?.map(b => ({ pressed: b.pressed, value: b.value })) })) };
+      }, key);
+      const xrChange = async key => {
+        await settle(xp);
+        xrAttempts.push(await xrFacts(key)); if (xrAttempts.length > 3) xrAttempts.shift();
+        if (!await xp.evaluate(aimController, key)) throw new Error(`Info IWER native target missing: ${key}`);
+        try { await xp.waitForFunction(key => [...window.__ml.kit.items].some(i => i.alive && !i.removing && !i.hidden
+          && i.key === key && !i.disabled && i.target?.hover), key, { timeout: 6000 }); }
+        catch (error) {
+          const facts = { before: xrAttempts, timeout: await xrFacts(key) };
+          console.error('INFO_XR_NATIVE_HOVER_TIMEOUT', JSON.stringify(facts));
+          writeFileSync(join(shotsOut, 'info-iwer-vr-timeout.json'), JSON.stringify(facts, null, 2));
+          await xp.screenshot({ path: join(shotsOut, 'info-iwer-vr-timeout.png') });
+          throw error; // Preserve failure; never reset hover/readiness or divert the ray.
+        }
+        try { await xp.evaluate(() => window.__xrDevice.controllers.right.updateButtonValue('trigger', 1)); await xrFrames(); }
+        finally { await xp.evaluate(() => window.__xrDevice.controllers.right.updateButtonValue('trigger', 0)); }
+        await xrFrames(); await xrCheckpoint();
+      };
+      const xrSettings = async () => {
+        const direct = await xp.evaluate(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && !i.hidden && i.key === 'v2-nav-settings'));
+        if (direct) await xrChange('v2-nav-settings');
+        else { await xrChange('v2-nav-more'); await xrChange('v2-more-settings'); }
+      };
+      await checkInfo({ page: xp, ok, change: xrChange, checkpoint: xrCheckpoint, navSettings: xrSettings, shotsOut, label: 'iwer-vr' });
+    }
+  } finally { await xrContext.close(); }
   break homeV2Suite;
 }
 if (preview35ContentOnly) {

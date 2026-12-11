@@ -29,6 +29,7 @@ import { weeklyGoalState } from './screens-weekly-goal.js';
 import { homeV2UtilityScreens } from './screens-home-v2-utilities.js';
 import { previewV2Screens, previewModifiers, previewV2State, previewShuffled, previewV2Model } from './screens-preview-v2.js';
 import { themeV2Screens, themeV2State } from './screens-theme-v2.js';
+import { infoV2Screens } from './screens-info-v2.js';
 import { createV2Screens, createV2State, resetCreateV2, mixedDraftV2, ALLOW_BEATSAVER_MIX } from './screens-create-v2.js';
 import { recordingsV2Screens, recordingsV2State, resetRecordingsV2 } from './screens-recordings-v2.js';
 import { avatarV2Screens, avatarV2State, resetAvatarV2, AVATAR_ICONS } from './screens-avatar-v2.js';
@@ -38,7 +39,7 @@ import { attachFitFraming, FRAME_MARGIN } from './framing-fit.js';
 import { syncTokens, CENTRE } from './tokens.js';
 import { savedCalibration, clearSavedCalibration, CALIBRATION_VR_COPY } from './mock-calibration.js';
 import { resetTracking } from './mock-tracking.js';
-Object.assign(screens, homeV2UtilityScreens, previewV2Screens, themeV2Screens, createV2Screens, recordingsV2Screens, avatarV2Screens, under13Screens);
+Object.assign(screens, homeV2UtilityScreens, previewV2Screens, themeV2Screens, infoV2Screens, createV2Screens, recordingsV2Screens, avatarV2Screens, under13Screens);
 const homeV2Review = location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2';
 const nextReview = location.pathname.includes('/home-round5/') || new URLSearchParams(location.search).get('review') === 'next';
 

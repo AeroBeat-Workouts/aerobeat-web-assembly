@@ -19,7 +19,7 @@ const LANE_TIP = 'Lane changes need VR. A webcam can\'t follow you when you turn
 const MODES = [
   ['flow', 'Flow', 'Sweep through the notes in smooth arcs.'],
   ['boxing', 'Boxing', 'Jab, hook and uppercut to the beat.'],
-  ['mixed', 'Mixed', 'Switches between Flow and Boxing within each song.'],
+  ['mixed', 'Mix', 'Switches between Flow and Boxing within each song.'],
 ];
 const modeInfo = m => MODES.find(x => x[0] === m) ?? MODES[0];
 /** Review-local narrow-phone state: the panel the shared switcher opens on. */
@@ -203,7 +203,7 @@ function previewModel(p) {
         ...(kind === 'playback-speed' ? { rate: shown.speed } : {}) };
     }),
     settings,
-    theme: { enabled: effectiveUseTheme(), locked: !paid, name: p.themeName ?? 'Frutiger Aqua', artwork: previewImg(p.theme, () => publish()), disabled: false,
+    theme: { available: Boolean(p.theme), enabled: effectiveUseTheme(), locked: !paid, name: p.themeName ?? 'Frutiger Aqua', artwork: previewImg(p.theme, () => publish()), disabled: false,
       reason: paid ? null : 'Premium can turn off playlist themes' },
     progress,
     start: { label: 'Workout', enabled: playable > 0, reason: playable ? null : 'Every song is unavailable or skipped' },

@@ -550,6 +550,13 @@ SHOTS.push(
   ['home-v2-recordings-playback-phone', 'home-v2-recordings', {}, { account: 'premium' }, recordingsFixture('playback', 318), adoptPhone],
   ['home-v2-birthday-under13-guest-phone', 'age', { result: 'under13' }, { account: 'guest' }, undefined, adoptPhone],
 );
+// Append-only Dec11: observed crown/word-wrap regression and changed phone calibration art.
+SHOTS.push(
+  ['home-v2-preview-locked-off', 'home-v2-preview', previewParams, { ...previewState('vr', 'flow'), account: 'free' }],
+  ['home-v2-narrow-preview-locked-off', 'home-v2-preview', previewParams, { ...previewState('vr', 'flow'), account: 'free' },
+    `window.__ml.previewV2State.narrowTab = 'workout'; window.__ml.nav.go('home-v2-preview', ${JSON.stringify(previewParams)});`, adoptPhone],
+  ['home-v2-narrow-calibrate-vr', 'home-v2-calibration', settingsFrom, { account: 'free', input: 'vr', calibrated: true }, undefined, adoptPhone],
+);
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !RETIRED.test(l) && (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
@@ -718,9 +725,27 @@ async function openPresses(page, label) {
         await page.waitForTimeout(350);
       }
     };
+    // Theme belongs to Modifiers, which narrow Workout/Playlist intentionally do
+    // not mount. Verify that owner first; don't invent a persistent Workout child.
+    const checkThemeOwner = async () => {
+      const facts = await page.evaluate(() => {
+        const ml = window.__ml, theme = ml.previewV2Model().theme;
+        const expected = Boolean(theme && theme.available !== false && theme.name?.trim());
+        const live = [...ml.kit.items].filter(i => i.alive && !i.removing), items = live.filter(i => i.key === 'preview-theme');
+        const owner = live.find(i => i.key === 'preview-modifiers' && i.kind === 'panel'), v = items[0]?.scrollViewports?.[0];
+        const inModifiers = Boolean(owner && v && v.x >= owner.x - owner.w / 2 && v.x + v.w <= owner.x + owner.w / 2
+          && v.y >= owner.y - owner.h / 2 && v.y + v.h <= owner.y + owner.h / 2);
+        return { expected, count: items.length, inModifiers };
+      });
+      if (facts.expected ? facts.count !== 1 || !facts.inModifiers : facts.count !== 0)
+        throw new Error(`Preview Theme ownership/availability mismatch: ${JSON.stringify(facts)}`);
+    };
+    if (narrow) { await press('preview-tab-modifiers'); await checkThemeOwner(); await press('preview-tab-workout'); }
+    else await checkThemeOwner();
     await page.evaluate(() => {
-      const keys = ['preview-workout', 'preview-mode-flow', 'preview-difficulty', 'preview-charts', 'preview-theme', 'preview-progress',
-        ...(window.__ml.isNarrow() ? [] : ['preview-modifiers', 'preview-playlist'])];
+      const theme = window.__ml.previewV2Model().theme, available = Boolean(theme && theme.available !== false && theme.name?.trim());
+      const keys = ['preview-workout', 'preview-mode-flow', 'preview-difficulty', 'preview-charts', 'preview-progress',
+        ...(window.__ml.isNarrow() ? [] : ['preview-modifiers', 'preview-playlist', ...(available ? ['preview-theme'] : [])])];
       window.__mlShotPreviewParts = keys.map(key => {
         const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
         if (!it) throw new Error(`Missing Preview baseline: ${key}`);
@@ -733,7 +758,10 @@ async function openPresses(page, label) {
         const panel = key => live.find(i => i.key === key && i.kind === 'panel');
         const baseline = window.__mlShotPreviewParts;
         const center = baseline.find(({ it }) => it.key === 'preview-workout');
-        return baseline.every(({ it, root }) => live.includes(it) && it.root === root)
+        const theme = window.__ml.previewV2Model().theme;
+        const themeMounted = !window.__ml.isNarrow() && Boolean(theme && theme.available !== false && theme.name?.trim());
+        return live.filter(i => i.key === 'preview-theme').length === (themeMounted ? 1 : 0)
+          && baseline.every(({ it, root }) => live.includes(it) && it.root === root)
           && Boolean(center.it.hidden) === Boolean(overlay)
           && (!overlay || (() => { const p = panel(overlay); return p && !p.hidden && ['x', 'y', 'w', 'h'].every(k => p[k] === center[k]); })())
           && (overlay !== 'preview-description' || live.some(i => i.key === 'preview-description-copy-text'))
