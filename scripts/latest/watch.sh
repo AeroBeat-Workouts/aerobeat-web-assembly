@@ -126,14 +126,20 @@ PY
 }
 
 build_failed() { # notify once per key that the build itself broke
-  local kind=$1 key=$2 owner
+  local kind=$1 key=$2 owner err
   [ "$(cat "$STATE/$kind.buildfail" 2>/dev/null)" = "$key" ] && return 0
   echo "$key" > "$STATE/$kind.buildfail"
-  local logf="$RUNS/build-$kind-$(date +%Y%m%d-%H%M%S).log"; cp "$STATE/$kind.build.log" "$logf"
+  local logf="$RUNS/build-$kind-$(date +%Y%m%d-%H%M%S).log"; sed 's/\x1b\[[0-9;]*m//g' "$STATE/$kind.build.log" > "$logf"
+  err=$(grep -E '^\[[A-Z_]+\]|^Error|error TS|is not exported|Cannot find|SyntaxError' "$logf" | head -3 | cut -c1-300)
+  [ -n "$err" ] || err=$(grep -v '^ *at \|^\[plugin' "$logf" | tail -3 | cut -c1-300)
+  local src=${key%% *} ui=${key##* } lastok; lastok=$(cat "$STATE/$kind.deployed" 2>/dev/null)
   if [ "$kind" = game ]; then owner=$LEAD_GAME; else owner=$LEAD_MOCK; fi
-  send "$owner" "[latest] $kind BUILD FAILED for ${key/ / + UI } — /review/latest-$( [ "$kind" = game ] && echo game || echo ui )/ still shows the previous build. Log: $logf (tail: $(tail -2 "$logf" | tr '\n' ' ' | cut -c1-300))"
-  send "$LEAD_UI" "[latest] FYI $kind build failed at UI $(short "${key##* }"); log $logf"
-  send "$C4" "[latest] $kind build failed (${key}); owner notified."
+  local msg="[latest] $kind BUILD FAILED at $kind $src + UI $(short "$ui"). The page still shows the previous build ($(short "${lastok%% *}") + UI $(short "${lastok##* }")).
+Error: $err
+Log: $logf"
+  [ "${lastok%% *}" != "$src" ] && send "$owner" "$msg"
+  [ -n "$lastok" ] && [ "${lastok##* }" != "$ui" ] && send "$LEAD_UI" "$msg"
+  send "$C4" "[latest] $kind build failed at $(short "$src")/UI $(short "$ui"): $(printf '%s' "$err" | head -1 | cut -c1-160)"
 }
 
 # ---------------------------------------------------------------- tests + notifications

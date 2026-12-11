@@ -19,7 +19,7 @@ Add `?view=vr-desktop` (or `?vr=emulate`) to either URL, or tap "2D VR emulator"
 runs its real WebXR code inside an emulated Quest 3, so layout, curvature and scale match the headset. The
 emulator is Meta's IWER (Immersive Web Emulation Runtime) plus its DevUI control overlay.
 
-- The mock enters VR by itself. In the game, pick the VR tile.
+- Enter VR the way a headset user would: pick VR on the first screen, then Enter VR (and calibrate).
 - Drag with the left or right mouse button to look around.
 - The right controller's laser follows the cursor. A plain click pulls its trigger.
 - "Emulator controls" (top right) shows the controller panels and handles. The small icon toolbar at the top

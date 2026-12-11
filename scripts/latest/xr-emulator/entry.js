@@ -111,9 +111,5 @@ const addToggle = () => document.body.appendChild(toggle);
 document.body ? addToggle() : addEventListener('DOMContentLoaded', addToggle);
 setInterval(() => { toggle.style.display = device.activeSession ? 'block' : 'none'; }, 250);
 
-// Mock page only: start the emulated session through the page's own "Enter VR" button (#vr) once it appears.
-const autoStart = setInterval(() => {
-  const vr = document.getElementById('vr');
-  if (device.activeSession || (vr && !vr.hidden && vr.getClientRects().length && (vr.click(), true))) clearInterval(autoStart);
-}, 500);
-setTimeout(() => clearInterval(autoStart), 180000);
+// No auto-start: the page enters VR through its own first-run path (pick VR, then Enter VR), exactly as on
+// a headset. The emulator only supplies the WebXR device.
