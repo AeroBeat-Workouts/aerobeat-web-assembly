@@ -52,5 +52,8 @@ Final command: `node --test test/integration-search-v2.test.js test/integration-
 
 `npm run check:jsdoc`, `npm run check:imports`, `npm run check:components`, and `git diff --check` pass. No counterfactual run, live browser/API, build, hardware, screenshot or installed acceptance claimed. Parent must run the fresh RC through actual native space-key Linkin Park entry, row0 containment/enabled selection and downstream Option A flow. Parent-owned supplier pin files, supplier expectation, E2E, README and plan are untouched by this child.
 
+## Fresh process after Parent UI5eb staging
+At Parent's explicit follow-up, reran the exact five-file command above in a new Node process after Parent completed normal staging of UI `5ebed6be2b1828132486ed02f91fb6ff7a4ce88c` / tree `04db71f1ed0ea345dda225ccfaa013586759b5d9`. All69/69 pass again, zero skips (778ms). Output: `.tmp/search-profile-focused-ui5eb.tap`. No source change was needed. This avoids relying on any process retaining previous supplier imports. Parent owns actual native kit/profile and final RC validation; source-only limits remain unchanged.
+
 ## Baseline before edits
 `node --test test/integration-search-v2.test.js`: 21 cases, 13 pass, 8 fail. Existing stale header/tab geometry, missing Path2D canvas double, desktop capacity expectation, XR/mobile arrow spacing account for these failures. Update only this owned focused fixture to current public contracts; do not alter supplier expectations or E2E.
