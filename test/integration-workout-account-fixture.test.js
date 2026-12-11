@@ -89,6 +89,20 @@ test('passive native observer captures only final Continue before consumption an
   calibration.tracking = true; observe({}); assert.equal(observation.cameraSetup.measured.calibrationId, 'unit');
 });
 
+test('Search outcome recognizes stable native XR Play without a transient flat start flag', () => {
+  const start = source.indexOf("          return ['pending', 'error'].includes(x.state.run?.preparation?.status)");
+  assert.ok(start >= 0);
+  const code = source.slice(start, source.indexOf('\n', start));
+  const actual = (session, preparation) => vm.runInNewContext(`(()=>{${code}})()`, { x: {
+    state: { run: { preparation: preparation ? { status: preparation } : null } },
+    game: { hostedFlat: false, sessionStartRequested: false, graph: { gameplay: { getSnapshot: () => ({ session: { state: session } }) } } }
+  } });
+  assert.equal(actual('playing'), true);
+  assert.equal(actual('idle'), false);
+  assert.equal(actual('idle', 'pending'), true);
+  assert.equal(actual('idle', 'error'), true);
+});
+
 test('Search scrolls actual arrows until the requested cropped row is eligible', async () => {
   const start = source.indexOf('      for (let n = 0; n < providerResults.length; n++)', source.indexOf('const runBeatSaverSearch'));
   assert.ok(start >= 0);

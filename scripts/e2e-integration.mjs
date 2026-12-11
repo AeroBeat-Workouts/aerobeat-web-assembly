@@ -2988,7 +2988,7 @@ async function round5FirstVertical(J) {
       const outcome = async () => {
         must(`${J.j} bounded foreground wait reaches detached pending, actual error or native start`, await until(page, () => {
           const x = window.__integration;
-          return ['pending', 'error'].includes(x.state.run?.preparation?.status) || Boolean(x.game.hostedFlat && x.game.sessionStartRequested);
+          return ['pending', 'error'].includes(x.state.run?.preparation?.status) || x.game.graph.gameplay.getSnapshot().session?.state === 'playing';
         }, null, 150000));
         return ev(() => { const x = window.__integration, r = x.state.run, p = r?.preparation;
           return { status: p?.status ?? 'native', job: p?.job, recipe: r?.recipe, settings: r?.settings, mapId: r?.map.mapId,
