@@ -53,21 +53,25 @@ export async function decode(bytes) {
  * 0..1). The SDK's quality 6 is passed through unchanged. WASM and code are
  * bundled locally, not downloaded from a runtime CDN or supplied by WebCodecs.
  * @param {GeneratedPCM} pcm
- * @param {{quality?: number}} [options]
+ * @param {{quality?: number, signal?: AbortSignal}} [options]
  * @returns {Promise<Uint8Array>}
  */
-export async function encodeVorbis(pcm, { quality = 6 } = {}) {
+export async function encodeVorbis(pcm, { quality = 6, signal } = {}) {
+  signal?.throwIfAborted();
   const frames = validatePCM(pcm);
   if (!Number.isFinite(quality) || quality < -1 || quality > 10) {
     throw new Error("Vorbis quality must be a finite number from -1 to 10");
   }
   const { createOggEncoder } = await import("wasm-media-encoders");
+  signal?.throwIfAborted();
   const encoder = await createOggEncoder();
+  signal?.throwIfAborted();
   encoder.configure({ channels: pcm.channels.length, sampleRate: pcm.sampleRate, vbrQuality: quality });
   /** @type {Uint8Array[]} */
   const chunks = [];
   let size = 0;
   for (let offset = 0; offset < frames; offset += ENCODE_FRAMES) {
+    signal?.throwIfAborted();
     const channels = pcm.channels.map((channel) => channel.subarray(offset, offset + ENCODE_FRAMES));
     for (const channel of channels) {
       for (const sample of channel) {
@@ -83,6 +87,7 @@ export async function encodeVorbis(pcm, { quality = 6 } = {}) {
     // Yield to browser tasks between bounded chunks; no worker protocol needed.
     if (offset + ENCODE_FRAMES < frames) await new Promise((resolve) => setTimeout(resolve, 0));
   }
+  signal?.throwIfAborted();
   const tail = encoder.finalize().slice();
   chunks.push(tail);
   size += tail.length;

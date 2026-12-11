@@ -19,20 +19,24 @@ export async function prepareConvertedSongInMemory(bundle, song, source, { signa
   if (typeof name !== "string" || !name || name.includes("/") || name.includes("\\")) throw new TypeError("Invalid bundle songFilename");
   if (!(song instanceof Uint8Array)) throw new TypeError("Rendered song bytes required");
   const selected = Object.hasOwn(bundle, "musicalVariants");
-  let musicalVariants;
+  let musicalVariants, annotations;
   if (selected) {
     const descriptor = Object.getOwnPropertyDescriptor(bundle, "musicalVariants");
     if (!descriptor || !("value" in descriptor) || !descriptor.enumerable) throw new TypeError("musicalVariants must be an own data field");
-    const annotations = validateMusicalVariantAnnotations(descriptor.value);
-    const packageIds = new Set();
-    for (const entry of bundle.packages) {
-      signal?.throwIfAborted();
-      const original = await validateAuthoredPackage(entry.package);
-      signal?.throwIfAborted();
-      if (!original.valid || original.packageHash !== entry.packageHash || entry.packageId !== entry.package.packageId || packageIds.has(entry.packageId)) throw new TypeError("Original converted package identity/hash is invalid");
-      packageIds.add(entry.packageId);
-      validateMusicalVariantPackageBinding(annotations, entry.package, original.packageHash);
-    }
+    annotations = validateMusicalVariantAnnotations(descriptor.value);
+  }
+  // Rebinding must not mask a bad original hash in ordinary packets either.
+  // Legacy final-audio references remain valid originals, independent of source SHA.
+  const packageIds = new Set();
+  for (const entry of bundle.packages) {
+    signal?.throwIfAborted();
+    const original = await validateAuthoredPackage(entry.package);
+    signal?.throwIfAborted();
+    if (!original.valid || original.packageHash !== entry.packageHash || entry.packageId !== entry.package.packageId || packageIds.has(entry.packageId)) throw new TypeError("Original converted package identity/hash is invalid");
+    packageIds.add(entry.packageId);
+    if (annotations) validateMusicalVariantPackageBinding(annotations, entry.package, original.packageHash);
+  }
+  if (annotations) {
     if (annotations.chartBindings.length !== packageIds.size) throw new TypeError("musicalVariants must bind exactly the bundle packages");
     musicalVariants = JSON.parse(JSON.stringify(annotations));
   }

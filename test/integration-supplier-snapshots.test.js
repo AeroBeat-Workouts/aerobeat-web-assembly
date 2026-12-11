@@ -13,7 +13,7 @@ const approved = {
   "@aerobeat/theme-frutiger-aero": "8e61577", "@aerobeat/theme-frutiger-aqua": "276a1ef",
   "@aerobeat/theme-new-years": "faa643b", "@aerobeat/theme-winter-holidays": "38ea106",
   "@aerobeat/web-api": "3789129", "@aerobeat/web-audio": "3a90cbc", "@aerobeat/web-content": "c36e4d7",
-  "@aerobeat/web-content-authoring": "2ada448", "@aerobeat/web-contracts": "5b6e536", "@aerobeat/web-cv": "c76057d",
+  "@aerobeat/web-content-authoring": "99c97b9", "@aerobeat/web-contracts": "5b6e536", "@aerobeat/web-cv": "c76057d",
   "@aerobeat/web-gameplay": "44bcfcd", "@aerobeat/web-hash": "60de87b", "@aerobeat/web-input": "d030218",
   "@aerobeat/web-renderer": "f6fddfc", "@aerobeat/web-style": "c6f11dc", "@aerobeat/web-ui": "bd2462e",
   "@aerobeat/web-vendor-beatsaver": "86f9883", "@aerobeat/web-vendor-cognito": "5730d85",

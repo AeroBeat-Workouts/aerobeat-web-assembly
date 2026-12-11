@@ -1,3 +1,4 @@
+// @ts-check
 // Source-only transport fixture: valid bounded provider ZIP, synthetic (not playable) Ogg.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';

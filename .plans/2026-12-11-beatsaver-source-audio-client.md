@@ -4,7 +4,21 @@
 
 C4 assigned Lead467 on December11 2026 00:24ET. Implement Content SDK and Root together; LOCAL code, unit/integration tests and a NEW local build only. No rollout, deploy, live provider/API/model work or frozen R18b QA restart. Bead `aerobeat-web-assembly-hxul5` is the client execution child of Backend2-owned umbrella `aerobeat-web-assembly-m3i4e`. Coordinator: pico/session-43415b9f-d800-4133-977e-393b093a76a8.
 
-Next passing check: normal Root package preparation consumes a strictly verified exact BeatSaver ZIP/audio, renders nonzero source edits once, and exports native packages bound to actual rendered bytes. Test missing/mismatched source and denial; preserve paying uploads/YouTube and conditional recipes. Source-only/local-built evidence does not imply paired installed playback. No UI design change; visual fidelity N/A for this transport/audio slice.
+Required behavior now passes locally: normal Root preparation consumes the strictly verified exact ZIP/audio, renders stored nonzero edits once, and binds native packages to actual rendered bytes. Missing/mismatched source and denial remain errors; private uploads/YouTube and conditional recipes retain their contracts. Source-only/local-built evidence does not imply paired installed playback. No UI design change; visual fidelity N/A for this transport/audio slice.
+
+## Current delivery checkpoint — December11 01:28ET
+
+Product integration and agreed local tests are complete. Next: push the coherent parent source commit, build that final candidate, update the native tracker, and hand it to C4. No further audits or tests beyond those impacted by changes.
+
+- Root affected source/API/codec/worker/native/Preview/preparation/private-provider/recipe run:363/363PASS, zero skipped/canceled,85.46s. Log `.tmp/option-a-root-final-regressions.log`. Actual real-codec ordinary and bound-family Root cases also pass2/2 after strengthening the complete native-packet immutability assertion: `.tmp/option-a-native-coupled-final.log`.
+- Codec6/6, including a real encoding cancellation at its existing browser-task yield, is included above. Root forwards the existing caller signal. DSP decode/edit remains synchronous. The ordinary original-hash gate now reuses the existing selected validation for all packets. Both demonstrated gaps are owned by `aerobeat-web-assembly-w1ul6`; diagnoses are retained below.
+- Normal pinned-supplier snapshots2/2 plus renderer-assets/profile26/26PASS after updating ONLY the expected approved authoring99c97b9 pin. All four JSDoc/public-import/component/documentation static checks pass. `.tmp/option-a-supplier-tests-final.log`.
+- Regression worker completed follow-up8f0b002e on three test files,119/119PASS independently. Production cache keys already include the full run recipe: ordinary Flow→Boxing retains owner/frozen recipe but cancels/replaces preparation; the tests no longer claim unimplemented full-family cache reuse. No cache policy changed.
+- Bridge is pushed separately as cd7f5320; Bead9ruq9 closed. Native picker75/75 plus focused Boolean-coercion1PASS. Actual search/keyboard acceptance remains open. Supplier UI pin remains bd2462e; C4 owns paired5ebed6be intake.
+- Backend2 reports local service0410278e/AWS707531d complete and pushed, with source manifest carrying true Published hash independently of historical native archive-prefix stamps. Client validates manifest/ZIP version, not the native historical stamp. Paired rollout, old-worker drain and playback remain C4-owned and UNRUN here.
+- Known codec limit: stb retains exact browser PCM frames; independent FFmpeg trims128 tail frames. The aligned common signal is tested, not exact decoder/waveform parity. The browser limiter is explicitly not FFmpeg's adaptive waveform. Long-song/Quest memory, timing and actual playback remain unproven.
+
+Native tracker owner: pico/session-4672642e-3b18-4eaa-b364-1df9269fb221. New functional row keys: `option-a.source-contract`, `option-a.real-vorbis-codec`, `option-a.native-render-bindings`, `option-a.local-integration-build`, `option-a.root-disabled-bridge`. Preserve all original145 required rows and references; these five local requirements do not promote installed acceptance.
 
 ## Owning contract
 
@@ -35,6 +49,36 @@ C4 separately approved the minimal Root bridge at00:30ET. Bead `aerobeat-web-ass
 - Parent changed direct source acquisition, API orchestration and hidden Root native preparation gate. BeatSaver source uses existing memory-family worker rebinding, never original encoded JSON; private server-final fast path remains unchanged. Authoring supplier is pinned to99c97b9/tree d0eedc064e6d4ac4380e79856af037bb8491388e through normal supplier staging.
 - Actual integration Vite build succeeded in1.92s/1560modules at `.tmp/option-a-client-build-20261211-0555`. It includes actual embedded-WASM decoder/encoder chunks. Candidate is Root9444aa7e plus parent product edits; no deployment/browser/device test. Known PlayCanvas Node-worker externalization and large-chunk warnings remain.
 - Exact resume: finish one nonzero real-codec API→actual Root method→native family/public ContentSDK regression using existing test seams, run impacted existing/static checks, publish separate bridge commit and final source commit, record native tracker evidence and hand exact local-only results to C4. Do not rerun frozen QA or change unrelated supplier pins.
+
+## Diagnosed ordinary-family hash gap — December11 01:04ET
+
+**Observed failure:** the real nonzero source/native ordinary regression fails with `Missing expected rejection: ordinary source rebinding must not conceal an invalid original native package hash` at integration-next-song.test.js1440. The bound-family case passes. All actual render/frame-count/hash assertions before the rejection pass in both cases.
+
+**Expected:** validate the original native packet's package identity/hash before changing audio references, just as the prior direct ContentSDK path and selected memory path do. Rebinding actual audio must not hide a stale or corrupt original native hash.
+
+**Execution path and root cause:** API source render→actual Root prepareConvertedSong→existing prepareConvertedSongInMemory. In package-import-worker.js23–37, original validation runs only inside `if(selected)`. Ordinary packets instead go straight to clone→replace audio→validate new package→new hash. A bad original hash is silently replaced. This is directly reproduced, not a speculative threat.
+
+**Alternatives/previous attempts:** codec or source-SHA corruption would fail earlier; both real decode/render assertions pass. Selected bindings already reject bad originals, isolating the ordinary branch. No prior production fix was attempted. The first new-test failure was an incorrect test observation of the legacy audio.load stub; the test now uses the existing real AudioSDK preparation seam and verifies actual rendered byte SHA before its mocked hardware decoder.
+
+**Unknowns and verification:** run impacted worker/preparation/private-provider regressions after repair; no installed behavior is inferred. Minimum reproduction is a valid ordinary source packet with only its original packageHash changed, while retaining valid rendered audio. It must reject before Content publication. The identical bound-family control must still pass.
+
+**Recommended smallest fix:** move existing original identity/hash validation outside the selected-only block; retain binding validation only when annotations exist. No second validator, receipt, provenance layer or new schema.
+
+Problem: ordinary source rebinding masks original hash mismatch. Observed symptom: missing rejection in actual Root path. Root cause/evidence: selected-only original loop, demonstrated ordinary versus bound-family control. Failed approaches: no production retries. Corrective action: reuse the original validation loop for both families. Verification: focused real-codec/native test and existing package-worker/private/preparation suite. Components: existing package-import worker and Root native consumer. Remaining uncertainty: browser/device playback outside this local-only slice.
+
+## Diagnosed encoder cancellation gap — December11 01:17ET
+
+**Observed/expected:** a new actual-codec test aborts at the encoder's first existing task yield but gets `Missing expected rejection` (generated-audio-codecs.test.js97). Cancellation should stop owned source preparation, not merely prevent its late publication.
+
+**Path/root cause:** songPreparationWait detaches a canceled caller, but renderGeneratedSong continues its injected encoder. The adapter already yields between16384-frame chunks, yet accepts no signal and continues every remaining chunk. No HTTP or native worker is involved in this reproduction. The ordinary invalid-hash repair is unrelated and cannot affect it. No production cancellation fix has been attempted.
+
+**Alternatives/unknowns:** cancellation before source acquisition already passes. The actual codec, not a fake encoder, reaches the patched normal timer boundary; successful completion after its abort rules out a missing abort event. Whole-song decode/DSP remains synchronous and cannot be interrupted mid-task; browser/Quest scheduling is unmeasured.
+
+**Minimum reproduction/verification:** encode the existing0.75-second PCM fixture, abort on the actual encoder's task yield, and require the exact AbortError rather than output. Retain the existing real waveform/quality tests and prove Root forwards its caller signal to the encoder.
+
+**Smallest fix:** optional AbortSignal on the existing codec adapter, checked before initialization, each existing chunk and finalization; Root captures its existing preparation signal in the encoder callback. No new worker or cancellation protocol.
+
+Problem: canceled source encoding continues work. Evidence: actual-codec missing-rejection test. Failed approaches: none. Corrective action: reuse existing signal and chunk boundary. Verification: real codec cancellation plus coupled Root/native checks. Components: codec adapter/API callback. Remaining uncertainty: synchronous decode/DSP and device budgets remain untested.
 
 ## Startup facts
 

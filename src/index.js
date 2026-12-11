@@ -18,8 +18,8 @@ import { boxingTargetHeightWorldY, canonicalPrototypeProfileJson } from "@aerobe
 import { isBodyMetricsProfile } from "@aerobeat/web-input";
 import { captureXrBodyMetrics, isXrBodyMetrics, restoreXrBodyMetrics } from "./xr-body-metrics.js";
 import { createXrContentWorkGate } from "./xr-content-work-gate.js";
-import { importConvertedSong } from "./integration/package-import-client.js";
-import { canonicalJson, prefixedSha256 } from "@aerobeat/web-content-authoring";
+import { importConvertedSong, prepareConvertedSong as prepareRenderedSourceFamily } from "./integration/package-import-client.js";
+import { canonicalJson, prefixedSha256, validateGeneratedAudioManifest } from "@aerobeat/web-content-authoring";
 import { pulseXrJudgement } from "./xr-hit-haptics.js";
 import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web-content";
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "./knee-hand-sequence-runtime.js";
@@ -2053,7 +2053,10 @@ export class AeroGame extends HTMLElement {
   async prepareConvertedSong(bundle, song, source, options = {}) {
     this.assertConnected();
     const graph = this.graph, generation = this.connectedGeneration;
-    const encodedFamilyJson = options.encodedFamilyJson;
+    const sourceAudio = bundle?.audioManifest?.source?.provider === "beatsaver" && bundle.audioManifest.source.serverDelivered === false;
+    // Original server JSON contains source-audio hashes, not the rendered Ogg hash.
+    // Only unchanged server-final providers retain the encoded-family fast path.
+    const encodedFamilyJson = sourceAudio ? undefined : options.encodedFamilyJson;
     const signal = this.activeAbort?.signal
       ? options.signal ? AbortSignal.any([options.signal, this.activeAbort.signal]) : this.activeAbort.signal
       : options.signal;
@@ -2061,18 +2064,26 @@ export class AeroGame extends HTMLElement {
     if (!bundle || bundle.schema !== "aerobeat/generated-converted-charts" || bundle.version !== 1 || !Array.isArray(bundle.packages) || !bundle.packages.length) throw new TypeError("Unsupported converted chart bundle");
     const name = bundle.songFilename;
     if (typeof name !== "string" || !name || name.includes("/") || name.includes("\\")) throw new TypeError("Invalid bundle songFilename");
-    if (bundle.audioManifest?.source?.serverDelivered !== true || bundle.audioManifest?.edits?.leadSeconds !== 0 || bundle.audioManifest?.edits?.gainDb !== 0 || bundle.audioManifest?.verify?.kind !== "sha256") throw new TypeError("Server-final audio required");
-    if (!(song instanceof Uint8Array)) throw new TypeError("Final song bytes required");
+    if (sourceAudio) {
+      const manifest = validateGeneratedAudioManifest(bundle.audioManifest);
+      if (source.sourceProvider !== "beatsaver" || source.sourceId.toLowerCase() !== manifest.source.mapId) throw new TypeError("BeatSaver source identity mismatch");
+    } else if (bundle.audioManifest?.source?.serverDelivered !== true || bundle.audioManifest?.edits?.leadSeconds !== 0 || bundle.audioManifest?.edits?.gainDb !== 0 || bundle.audioManifest?.verify?.kind !== "sha256") throw new TypeError("Server-final audio required");
+    if (!(song instanceof Uint8Array)) throw new TypeError("Rendered song bytes required");
     const annotations = Object.getOwnPropertyDescriptor(bundle, "musicalVariants");
     if (annotations && (!("value" in annotations) || !annotations.enumerable)) throw new TypeError("musicalVariants must be an own data field");
-    const asset = { path: name, kind: "audio", hash: `sha256:${bundle.audioManifest.verify.sha256}`, bytes: song };
+    // Existing source-family worker validates original selected bindings BEFORE
+    // replacing audio, hashes the actual rendered bytes and rebinds native packages.
+    const rebound = sourceAudio ? await prepareRenderedSourceFamily(bundle, song, source, { ...options, signal }) : null;
+    const asset = rebound ? rebound.entries[0].wrapper.assets[0]
+      : { path: name, kind: "audio", hash: `sha256:${bundle.audioManifest.verify.sha256}`, bytes: song };
     const packageIds = new Set();
-    const entries = bundle.packages.map((entry) => {
+    const entries = rebound ? rebound.entries : bundle.packages.map((entry) => {
       if (typeof entry.packageId !== "string" || !entry.packageId || entry.packageId !== entry.package?.packageId || packageIds.has(entry.packageId) || typeof entry.packageHash !== "string" || !entry.packageHash) throw new TypeError("Immutable final package identity/hash required");
       packageIds.add(entry.packageId);
       return { packageId: entry.packageId, difficultyId: entry.difficulty, label: entry.difficulty,
         wrapper: { package: entry.package, packageHash: entry.packageHash, assets: [asset], ...(annotations ? { musicalVariants: annotations.value } : {}) } };
     });
+    if (rebound) for (const entry of entries) packageIds.add(entry.packageId);
     const family = { packageId: entries[0].packageId, entries, bundle, song, source,
       graph, generation, signal, cacheState: "pending", published: false, contentHandle: null, audioToken: null, collectionId: "", collection: null };
     try {
@@ -2095,7 +2106,7 @@ export class AeroGame extends HTMLElement {
       let audioReady;
       if (audioPreparation) {
         const input = { ...songAudioSource(family.packageId, entries[0].wrapper.package.song, song),
-          expectedHash: { algorithm: "SHA-256", value: bundle.audioManifest.verify.sha256 } };
+          expectedHash: { algorithm: "SHA-256", value: asset.hash.slice(7) } };
         this.preparedAudioFamily = family;
         audioReady = abortablePreparation(audioPreparation.prepare(input, { signal }), signal);
         void audioReady.catch(() => {}); // Observe early rejection while the full family is pending.

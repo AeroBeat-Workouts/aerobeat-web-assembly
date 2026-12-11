@@ -87,6 +87,17 @@ test("quality is the native -1..10 scale, defaults to 6, and is not silently nor
   }
 });
 
+test('actual chunked encoder stops at a browser-task cancellation boundary', async t => {
+  const controller = new AbortController(), reason = new DOMException('fixture cancelled', 'AbortError');
+  const timer = globalThis.setTimeout; let yields = 0;
+  t.mock.method(globalThis, 'setTimeout', (callback, delay, ...args) => {
+    if (delay === 0) { yields++; controller.abort(reason); }
+    return timer(callback, delay, ...args);
+  });
+  await assert.rejects(encodeVorbis(fixture(), { quality: 6, signal: controller.signal }), error => error === reason);
+  assert.ok(yields >= 1, 'actual encoder reached an event-loop yield, not a fake codec');
+});
+
 test("reject invalid PCM and unsupported/corrupt source instead of inventing playable output", async () => {
   for (const pcm of [
     { sampleRate: 44100, channels: [] },

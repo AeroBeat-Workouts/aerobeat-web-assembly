@@ -12,7 +12,13 @@ import { createSongPreparation, preparationFailureDetails } from '../src/integra
 import { defaultWorkoutModifiers } from '../src/workout-modifiers.js';
 import { createGuestAthleteRatingStore, emptyAthleteRatingState, planAdaptiveSong } from "../src/athlete-adaptive.js";
 import { storedKneeAnalysis } from "../src/import-knee-analysis.js";
-import { canonicalJson, exportConvertedPackages, prefixedSha256, validateAuthoredPackage } from "@aerobeat/web-content-authoring";
+import { canonicalJson, exportConvertedPackages, prefixedSha256, validateAuthoredPackage, validateGeneratedAudioManifest } from "@aerobeat/web-content-authoring";
+import { unzipSync, zipSync } from 'fflate';
+import { computeBeatSaverMapHash, inspectBeatSaverArchive } from '@aerobeat/web-vendor-beatsaver';
+import { createApiClient, prepareApiSong } from '../src/integration/api-content.js';
+import { decode, encodeVorbis } from '../src/integration/generated-audio-codecs.js';
+import { prepareConvertedSongInMemory } from '../src/integration/package-import-worker.js';
+import { sourceAudioFixture, providerZipResponse, sha256 } from './source-audio-fixture.js';
 import { serverFinalFixture } from "./server-final-fixture.js";
 import { createAeroContentRuntime } from "@aerobeat/web-content";
 import * as gameplaySelection from "../src/gameplay-mode-selection.js";
@@ -588,7 +594,10 @@ function familyConsumer(audio = null, preparedSong = null, sourceProvider = "bea
   const { Consumer } = vm.runInNewContext(`${scalars}\n${projections}\n${between('const preparedNextFamilies =', 'export class AeroGame')}\nclass Consumer {${methods}}; ({Consumer});`, {
     Symbol, WeakMap, JSON, DOMException, AbortSignal, performance, Date, planAdaptiveSong, storedKneeAnalysis,
     Uint8Array, abortablePreparation: songPreparationWait,
-    canonicalJson: value => canonicalJson(structuredClone(value)), prefixedSha256,
+    canonicalJson: value => canonicalJson(structuredClone(value)), prefixedSha256, validateGeneratedAudioManifest,
+    // Existing unit seam executes the production worker body; browser transport is
+    // separately covered by package-import-client tests, not claimed as installed.
+    prepareRenderedSourceFamily: (bundle, song, source, options) => prepareConvertedSongInMemory(bundle, song, source, options),
     contentSource: (value) => value, playableContent: () => true,
     rulesetIds: [flow], conversionRecipeIds: [], boxingGameplayRulesetIds: [], flowGameplayRulesetIds: [flow], gameplayRulesetIds: { flow },
     stringList: (value) => value, isBoxingColliderRulesetId: () => false, flowReimportReason: () => false, reimportReason: () => null,
@@ -1367,6 +1376,76 @@ async function memoryConsumer(t, schemaVersion = null, difficulties = ['Easy', '
   };
   return { ...f, bundle, originalBundle, song, family, selection, select, loads, caches, emissions, cacheResult, contentSignals, siblingInputs, preparations, preparedLoads, releases, originalAuthoring };
 }
+
+for (const annotations of [null, 3]) test(`real source edits reach actual Root native consumer (${annotations ? 'bound family' : 'ordinary'})`, async (t) => {
+  const f = await memoryConsumer(t, annotations), controller = new AbortController();
+  t.after(() => controller.abort());
+  const nativeAudio = await controlledMemoryAudio(t, f);
+  const transport = await sourceAudioFixture('real-source', 'aaaa');
+  const pcm = { sampleRate: 32000, channels: [Float32Array.from({ length: 6400 }, (_, frame) => 0.65 * Math.sin(2 * Math.PI * 440 * frame / 32000))] };
+  const originalAudio = await encodeVorbis(pcm, { quality: 6 });
+  const archiveEntries = unzipSync(transport.archive);
+  archiveEntries[transport.bundle.audioManifest.source.entry] = originalAudio;
+  const archive = zipSync(archiveEntries, { level: 0 });
+  const bundle = structuredClone(f.bundle);
+  bundle.audioManifest = structuredClone(transport.bundle.audioManifest);
+  Object.assign(bundle.audioManifest.source, { archiveSha256: sha256(archive),
+    sourceVersionHash: await computeBeatSaverMapHash(await inspectBeatSaverArchive(archive)) });
+  bundle.audioManifest.verify.sha256 = sha256(originalAudio);
+  bundle.audioManifest.edits = { leadSeconds: 0.0259, gainDb: 6.016 };
+  const before = structuredClone(bundle), calls = []; let decodes = 0, encodes = 0;
+  f.graph.content.prepareEncodedPackageFamily = () => assert.fail('source audio must not use original family JSON/hash fast path');
+  const api = createApiClient({ signedIn: () => true, getToken: async () => 'unit-api-token', fetch: async (input, options) => {
+    calls.push(String(input));
+    const provider = providerZipResponse(input, options, archive);
+    if (provider) return provider;
+    assert.ok(!new URL(input).pathname.endsWith('/audio'), 'no AeroBeat BeatSaver audio proxy');
+    return Response.json(bundle);
+  } });
+  let rendered;
+  const selection = await prepareApiSong(api, { provider: 'beatsaver', mapId: 'aaaa', title: 'Real local codec fixture' }, {
+    importPackages: null, signal: controller.signal,
+    decode: async bytes => { decodes++; assert.deepEqual(bytes, originalAudio); return decode(bytes); },
+    encodeVorbis: async (edited, options) => {
+      encodes++;
+      assert.equal(options.signal, controller.signal, 'Root forwards the existing preparation lifetime to the real encoder');
+      assert.equal(edited.sampleRate, 32000);
+      assert.equal(edited.channels[0].length, 6400 + 832, 'one rounded-ms lead, no limiter latency frames');
+      assert.ok(edited.channels[0].every(value => Math.abs(value) <= 0.8910001), 'actual SDK lookahead limiter peak bound');
+      assert.ok(edited.channels[0].subarray(0, 832).every(value => value === 0), 'lead inserted once before encoding');
+      rendered = await encodeVorbis(edited, options); return rendered;
+    },
+    importConverted: (received, bytes, source, options) => f.game.prepareConvertedSong(received, bytes, source, { ...options, deferRefresh: true, prewarmAudio: true })
+  });
+  assert.equal(decodes, 1); assert.equal(encodes, 1);
+  assert.equal((await decode(rendered)).channels[0].length, 7232, 'actual Ogg retains exactly the edited browser frame count');
+  const actualHash = `sha256:${sha256(rendered)}`;
+  assert.notEqual(actualHash, `sha256:${bundle.audioManifest.verify.sha256}`);
+  assert.equal(nativeAudio.prepared.at(-1).expectedHash.value, sha256(rendered), 'normal Audio verifies rendered bytes, not original source');
+  assert.deepEqual(nativeAudio.decoded.at(-1), [...rendered], 'normal Audio hashes the actual rendered byte payload before its hardware decode boundary');
+  const family = f.game.memorySongFamilies.get(selection.collectionId);
+  assert.equal(family.entries.length, bundle.packages.length);
+  for (let i = 0; i < family.entries.length; i++) {
+    const wrapper = family.entries[i].wrapper;
+    assert.equal(wrapper.package.song.audio.contentHash, actualHash);
+    assert.equal(wrapper.assets[0].hash, actualHash);
+    assert.deepEqual(wrapper.assets[0].bytes, rendered);
+    assert.equal((await validateAuthoredPackage(wrapper.package)).packageHash, wrapper.packageHash);
+    assert.notEqual(wrapper.packageHash, bundle.packages[i].packageHash, 'legacy native final-audio hash is replaced and rehashed');
+    const expectedPackage = structuredClone(bundle.packages[i].package);
+    expectedPackage.song.audio = wrapper.package.song.audio;
+    assert.deepEqual(wrapper.package, expectedPackage, 'audio reference is the only native change; no chart/analysis realignment');
+    if (annotations) assert.equal(wrapper.musicalVariants.chartBindings.find(binding => binding.packageId === wrapper.package.packageId).packageHash, wrapper.packageHash);
+  }
+  assert.deepEqual(bundle, before, 'original server packet and original bindings remain untouched');
+  assert.equal(calls.filter(url => url === transport.sourceDownloadUrl).length, 1);
+  if (!annotations) {
+    const corrupt = structuredClone(bundle); corrupt.packages[0].packageHash = 'a'.repeat(64);
+    await assert.rejects(f.game.prepareConvertedSong(corrupt, rendered, { sourceProvider: 'beatsaver', sourceId: 'aaaa', songName: 'Corrupt original hash' }, { deferRefresh: true }), /Original.*hash/i,
+      'ordinary source rebinding must not conceal an invalid original native package hash');
+  }
+  // Worker message transport and real audio hardware are not exercised by this source-only test.
+});
 
 async function controlledMemoryAudio(t, f, decodeGate = null) {
   const { createAeroWebAudioService } = await import('@aerobeat/web-audio');

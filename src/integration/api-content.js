@@ -7,15 +7,15 @@
 //             page waits for a token given through __integration.setApiToken). The three
 //             recommendations stay the curated BeatSaver catalog. With no daily (404) or no API
 //             (unreachable, CORS), the whole menu falls back to the BeatSaver catalog.
-//   Songs     A song from an API playlist downloads its immutable final bundle (GET .../package)
-//             and server-final OGG (GET .../audio). Normal renderGeneratedSong verifies final SHA
-//             and no-edit Vorbis passthrough, without a decoder/encoder. Root prepares unchanged
-//             wrappers through normal Content validation; export/cache waits for actual playing.
-//             Legacy original-audio/edited manifests fail visibly, without a ZIP fallback. When
-//             a default BeatSaver package is missing (404), request server preparation and poll
-//             its real job before retrying the package. All other errors remain errors; chart
-//             conversion never falls back to the device. Explicit selected-v1 recipes preserve
-//             the same selector through pick/job/metadata/package/audio and retain final IDs.
+//   Songs     Charts remain server-authored. BeatSaver source manifests pin a direct provider ZIP,
+//             original Info-declared audio and strict archive/version/audio hashes. The SDK
+//             replays stored source edits once using real bundled Vorbis codecs; native preparation
+//             rehashes actual rendered bytes and selected bindings. Private providers retain their
+//             owned/signed server-final no-edit Ogg path. Export/cache waits for actual playing.
+//             A default BeatSaver package miss requests server preparation and polls its real job.
+//             Denial, removal, malformed or mismatched source stay errors, never preview/proxy or
+//             local chart conversion. Selected-v1 preserves the same selector through metadata and
+//             package acquisition; source audio comes only from that validated manifest's URL.
 //   Picks     Signed-in playlist activity retains the existing callback. A missing default
 //             BeatSaver package uses POST /v1/picks plus its returned job Location, including
 //             guests where the service grants access; denials remain visible errors.
@@ -30,6 +30,9 @@
 // Tokens come from the page's sign-in (auth.js: the Cognito session, or the E2E override); this
 // module holds none, and never logs or persists one.
 import { exportConvertedPackages, renderGeneratedSong } from "@aerobeat/web-content-authoring";
+import { AeroBeatSaverVendorService } from "@aerobeat/web-vendor-beatsaver";
+import { acquireBeatSaverSourceAudio } from "./beatsaver-source-audio.js";
+import { decode, encodeVorbis } from "./generated-audio-codecs.js";
 import { menuCatalog, resolveCatalogEntry } from "./catalog.js";
 import { songPreparationWait } from "./next-song.js";
 import { playlistRemoval } from "./dmca-ui.js";
@@ -76,6 +79,8 @@ export function createApiClient({ fetch: fetchImpl = globalThis.fetch.bind(globa
   const headers = async (auth) => { const token = auth ? await getToken() : null; return token ? { authorization: `Bearer ${token}` } : {}; };
   const isSignedIn = signedIn ?? (() => { const t = getToken(); return typeof t === "string" && t.length > 0; });
   return {
+    // Separate provider transport: it never receives the AeroBeat bearer or an API proxy.
+    sourceVendor: new AeroBeatSaverVendorService({ fetch: fetchImpl }),
     get signedIn() { return isSignedIn(); },
     /** @param {string} path @param {{auth?: boolean, signal?: AbortSignal, retainJsonText?: boolean}} [o] @returns {Promise<ApiResponse>} */
     async getJson(path, { auth = true, signal, retainJsonText = false } = {}) {
@@ -241,7 +246,7 @@ export function waitForToken(tokenReady, ms) {
  * POST /v1/picks for a signed-in athlete (free for playlist songs).
  * @typedef {(song: {provider: string, mapId: string}, via: "daily" | "playlist", signal?: AbortSignal) => Promise<unknown>} Pick
  * @typedef {(bundle: Parameters<typeof exportConvertedPackages>[0]["bundle"], song: Uint8Array, source: ExportedSource, options?: {encodedFamilyJson?: string}) => Promise<{collectionId: string, packageId: string}>} ImportConverted
- * @typedef {{importPackages: ImportPackages | null, importConverted?: ImportConverted, pick?: Pick, recipe?: SelectedRecipe | null, resumeJob?: import('./next-song.js').SongJob, signal?: AbortSignal, checkpoint?: () => Promise<void>, onProgress?: (progress: SongProgress) => void}} SongPorts
+ * @typedef {{importPackages: ImportPackages | null, importConverted?: ImportConverted, pick?: Pick, recipe?: SelectedRecipe | null, resumeJob?: import('./next-song.js').SongJob, signal?: AbortSignal, checkpoint?: () => Promise<void>, onProgress?: (progress: SongProgress) => void, sourceVendor?: AeroBeatSaverVendorService, decode?: typeof decode, encodeVorbis?: typeof encodeVorbis}} SongPorts
  */
 
 /** @typedef {{musicalVariants: {profile: "selected-v1", mode: "flow" | "boxing" | "mixed", lane: "off" | "90" | "360", knees?: boolean}}} SelectedRecipe */
@@ -339,9 +344,10 @@ async function resolveSelectedSong(api, song, ports, selector, via) {
     if (JSON.parse(selector).lane !== "off" && metadata.body?.laneChangesAvailable === false) throw new Error("no lane changes available for this song");
   });
   const packageRequest = api.getJson(selectedPath(`${base}/package`, selector), { signal: ports.signal, retainJsonText: true });
-  const audioResponse = acquireSongAudio(api, song, ports, selector);
-  // Observe transport rejection immediately; authoritative metadata/package errors win.
-  void audioResponse.catch(() => {});
+  const audioResponse = song.provider === "beatsaver" ? undefined : acquireSongAudio(api, song, ports, selector);
+  // BeatSaver's exact source URL is known only after its package is validated.
+  // Private providers retain the independent signed/owned audio transport.
+  void audioResponse?.catch(() => {});
   const [, packageResponse] = await Promise.all([metadata, packageRequest]);
   return { chartKey, packageResponse, audioResponse };
 }
@@ -381,7 +387,8 @@ async function acquireSongAudio(api, song, ports, selector) {
   const base = `/v1/maps/${encodeURIComponent(song.provider)}/${encodeURIComponent(song.mapId)}`;
   // Fresh signed-URL request avoids API → S3 redirects and never forwards our bearer.
   let audioPath = selectedPath(`${base}/audio`, selector);
-  const signedAudio = song.provider === "upload" || song.provider === "beatsaver";
+  if (song.provider === "beatsaver") throw new Error("BeatSaver audio requires verified direct source acquisition");
+  const signedAudio = song.provider === "upload";
   if (signedAudio) {
     const signed = await api.getJson(selectedPath(`${base}/audio?as=url`, selector), { signal: ports.signal });
     if (signed.status !== 200 || typeof signed.body?.url !== "string") return { ok: false, status: signed.status, reason: "audio_unavailable" };
@@ -403,25 +410,37 @@ async function renderSongAssets(api, song, ports) {
   const selector = selectedSelector(ports.recipe);
   songProgress(ports, { phase: "package" });
   const packageRequest = ports.packageResponse ?? api.getJson(selectedPath(`${base}/package`, selector), { signal: ports.signal, retainJsonText: true });
-  const audioResponse = ports.audioResponse ?? acquireSongAudio(api, song, ports, selector);
-  void audioResponse.catch(() => {});
+  const beatsaver = song.provider === "beatsaver";
+  const audioResponse = beatsaver ? null : ports.audioResponse ?? acquireSongAudio(api, song, ports, selector);
+  void audioResponse?.catch(() => {});
   const pkg = await packageRequest;
   if (pkg.status !== 200 || !pkg.body) return { ok: false, status: pkg.status, reason: serviceReason(pkg), packageMissing: pkg.status === 404 };
   const bundle = /** @type {Parameters<typeof exportConvertedPackages>[0]["bundle"]} */ (/** @type {unknown} */ (pkg.body));
   if (selector !== null && (!Array.isArray(bundle.packages) || !bundle.packages.length)) return { ok: false, status: 422, reason: "selected workout package family unavailable" };
   const manifest = obj(bundle.audioManifest), source = obj(manifest.source), edits = obj(manifest.edits);
-  if (source.serverDelivered !== true || edits.leadSeconds !== 0 || edits.gainDb !== 0) {
+  if (!beatsaver && (source.serverDelivered !== true || edits.leadSeconds !== 0 || edits.gainDb !== 0)) {
     return { ok: false, status: 422, reason: "server_final_audio_required" };
   }
   await songCheckpoint(ports);
-  const delivered = await audioResponse;
-  if (!delivered.ok) return delivered;
-  const audio = delivered.audio;
+  let audio;
+  if (beatsaver) {
+    audio = await songPreparationWait(acquireBeatSaverSourceAudio(bundle.audioManifest, {
+      mapId: song.mapId, vendor: ports.sourceVendor ?? api.sourceVendor, signal: ports.signal,
+      checkpoint: () => songCheckpoint(ports), onProgress: progress => songProgress(ports, progress)
+    }), ports.signal);
+  } else {
+    const delivered = await audioResponse;
+    if (!delivered?.ok) return delivered ?? { ok: false, status: 422, reason: "audio_unavailable" };
+    audio = delivered.audio;
+  }
   await songCheckpoint(ports);
   songProgress(ports, { phase: "convert" });
-  // The normal authoring validator verifies final SHA and no-edit OGG passthrough.
-  // No original-source acquisition, decode or encoder fallback is supplied.
-  const { song: rendered } = await songPreparationWait(renderGeneratedSong({ bundle, audio }), ports.signal);
+  // SDK verifies original entry SHA, applies source edits once, and returns actual
+  // rendered bytes. Export/native preparation must hash those bytes, not source SHA.
+  const { song: rendered } = await songPreparationWait(renderGeneratedSong({ bundle, audio,
+    ...(beatsaver ? { decode: ports.decode ?? decode,
+      encodeVorbis: (pcm, encoding) => (ports.encodeVorbis ?? encodeVorbis)(pcm, { ...encoding, signal: ports.signal }) } : {})
+  }), ports.signal);
   await songCheckpoint(ports);
   const first = obj(bundle.packages?.[0]?.package);
   return { ok: true, bundle, song: rendered, jsonText: pkg.jsonText, songName: String(first.songName ?? obj(first.song).songName ?? "") };
