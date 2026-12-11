@@ -90,7 +90,7 @@ EOF
     cat > "$WS/run.sh" <<EOF
 #!/usr/bin/env bash
 set -uo pipefail
-export CHROME='$CHROME' Y4M='$L/person-shifted.y4m' READY='$WS/ready'
+export CHROME='$CHROME' Y4M='$L/held-tpose.y4m' READY='$WS/ready'
 node '$WS/launch.mjs' > '$OUT/browser.log' 2>&1 & B=\$!
 trap 'kill -TERM \$B 2>/dev/null; wait \$B 2>/dev/null' EXIT
 for i in \$(seq 1 120); do [ -s '$WS/ready' ] && break; sleep 0.25; done
@@ -104,7 +104,7 @@ EOF
     if [ "$1" = test-game ]; then
       cat >> "$WS/run.sh" <<EOF
 cd '$REPO'
-export AEROBEAT_E2E_BROWSER_WS=\$WSURL AEROBEAT_IWER='$L/iwer.min.js' AEROBEAT_E2E_CAMERA_Y4M='$L/person-shifted.y4m' AEROBEAT_E2E_BROWSER_CAMERA_Y4M='$L/person-shifted.y4m'
+export AEROBEAT_E2E_BROWSER_WS=\$WSURL AEROBEAT_IWER='$L/iwer.min.js' AEROBEAT_E2E_CAMERA_Y4M='$L/held-tpose.y4m' AEROBEAT_E2E_BROWSER_CAMERA_Y4M='$L/person-shifted.y4m'
 for j in vr flat webcam; do
   case \$j in
     vr) args='--journey=round5-first-vertical --round5-mode=vr --round5-play-mode=flow';;
