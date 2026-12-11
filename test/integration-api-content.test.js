@@ -151,10 +151,76 @@ for (const status of [403, 410, 422, 500]) test(`package denial ${status} never 
 });
 
 test('missing import capability rejects before any provider/API request; legacy signed-in picks remain nonfatal', async () => {
-  const picks = [], api = createApiClient({ fetch: noFallback, getToken: () => 'unit', signedIn: () => true });
-  await assert.rejects(prepareApiSong(api, map, { importPackages: null, pick: async (song, via) => { picks.push([song, via]); throw new Error('nonfatal quota'); } }, noFallback, 'daily'), /cannot import API charts/);
-  assert.deepEqual(picks, [[{ provider: map.provider, mapId: map.mapId }, 'daily']]);
+  const picks = [], api = createApiClient({ fetch: async (_input, options) => { picks.push(JSON.parse(options.body)); throw new Error('nonfatal quota'); }, getToken: () => 'unit', signedIn: () => true });
+  await assert.rejects(prepareApiSong(api, map, { importPackages: null, pick: noFallback }, noFallback, 'daily'), /cannot import API charts/);
+  await turn();
+  assert.deepEqual(picks, [{ provider: map.provider, mapId: map.mapId, via: 'daily' }]);
   await assert.rejects(prepareApiSong(createApiClient({ fetch: noFallback }), map, { importPackages: null, pick: noFallback }, noFallback), /cannot import API charts/);
+});
+
+test('signed-in ordinary cache miss reuses initial pick response and exact Location without a second POST', async () => {
+  const fixture = await sourceAudioFixture(); let reads = 0, posts = 0;
+  const location = '/v1/requests/first-submission';
+  const { api, calls } = sourceTransport(fixture, { override: (input, options) => {
+    const path = new URL(input).pathname;
+    if (path.endsWith('/package') && ++reads === 1) return Response.json({ code: 'provider_not_found' }, { status: 404 });
+    if (options.method === 'POST') { posts++; return Response.json({ state: 'queued' }, { status: 202, headers: { location: posts === 1 ? location : '/v1/requests/duplicate-submission' } }); }
+    if (path.startsWith('/v1/requests/')) return Response.json({ state: 'done', chartKey: 'final-key', packageSha256: sha256(new TextEncoder().encode(JSON.stringify(fixture.bundle))) });
+  } });
+  const result = await prepareApiSong(api, map, { pick: (song, via, signal) => api.submitPick({ ...song, via }, signal), importPackages: null,
+    importConverted: async () => ({ collectionId: 'c', packageId: 'p' }) }, () => {});
+  assert.equal(posts, 1, 'initial signed-in pick must not be repeated on package404');
+  assert.deepEqual(calls.filter(call => call.url.pathname.startsWith('/v1/requests/')).map(call => call.url.pathname), [location]);
+  assert.equal(result.chartKey, 'final-key');
+});
+
+test('signed-in cached ordinary pick cannot enqueue replacement generation or invoke header-dropping callback', async () => {
+  const fixture = await sourceAudioFixture(); let posts = 0;
+  const { api, calls } = sourceTransport(fixture, { override: (_input, options) => {
+    if (options.method === 'POST') { posts++; return Response.json({ state: 'done', chartKey: 'cached', packageSha256: 'cached-digest' }); }
+  } });
+  await prepareApiSong(api, map, { pick: noFallback, importPackages: null, importConverted: async () => ({ collectionId: 'c', packageId: 'p' }) }, noFallback);
+  assert.equal(posts, 1, 'existing cached pick activity only; no cache-miss submission');
+  assert.ok(calls.every(call => !call.url.pathname.startsWith('/v1/requests/')));
+});
+
+for (const failure of ['network', 'denied', 'missing-location']) test(`signed-in ordinary initial ${failure} never resubmits on404`, async () => {
+  let posts = 0;
+  const api = createApiClient({ signedIn: () => true, fetch: async (_input, options = {}) => {
+    if (options.method !== 'POST') return Response.json({ code: 'provider_not_found' }, { status: 404 });
+    posts++;
+    if (failure === 'network') throw new Error('initial network failure');
+    return Response.json(failure === 'denied' ? { code: 'initial denied' } : { state: 'queued' }, { status: failure === 'denied' ? 403 : 202 });
+  } });
+  await assert.rejects(prepareApiSong(api, map, { pick: noFallback, importPackages: noFallback }, () => {}), failure === 'network' ? /initial network failure/ : failure === 'denied' ? /initial denied/ : /Location unavailable/);
+  assert.equal(posts, 1);
+});
+
+test('signed-in ordinary120s caller deadline detaches and resume GETs the first Location only', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const fixture = await sourceAudioFixture(), controller = new AbortController();
+  const location = '/v1/requests/first-detached-job'; let posts = 0, ready = false, job;
+  const reason = new DOMException('120s deadline', 'AbortError');
+  const { api, calls } = sourceTransport(fixture, { override: (input, options) => {
+    const path = new URL(input).pathname;
+    if (options.method === 'POST') { posts++; return Response.json({ state: 'queued' }, { status: 202, headers: { location } }); }
+    if (path === location) return Response.json(ready ? { state: 'done', chartKey: 'resumed-key', packageSha256: 'service-digest' } : { state: 'leased' });
+    if (!ready && path.endsWith('/package')) return Response.json({ code: 'provider_not_found' }, { status: 404 });
+  } });
+  const ports = { pick: noFallback, importPackages: null, importConverted: async () => ({ collectionId: 'c', packageId: 'p' }) };
+  try {
+    const pending = prepareApiSong(api, map, { ...ports, signal: controller.signal, onProgress: event => { if (event.job) job = event.job; } }, () => {});
+    const checked = assert.rejects(pending, error => error === reason);
+    setTimeout(() => controller.abort(reason), 120000);
+    for (let i = 0; i < 120; i++) { await turn(); t.mock.timers.tick(1000); }
+    await checked;
+    assert.equal(job.location, location); assert.equal(job.selector, null); assert.equal(posts, 1);
+    const before = calls.length; ready = true;
+    const result = await prepareApiSong(api, map, { ...ports, resumeJob: job }, noFallback);
+    assert.equal(result.chartKey, 'resumed-key'); assert.equal(posts, 1);
+    assert.equal(calls[before].url.pathname, location); assert.equal(calls[before].method, 'GET');
+    assert.ok(calls.filter(call => call.url.pathname.startsWith('/v1/requests/')).every(call => call.url.pathname === location && call.method === 'GET'));
+  } finally { t.mock.timers.reset(); }
 });
 
 test('ordinary guest cache miss polls actual Location then acquires one verified provider ZIP', async () => {
