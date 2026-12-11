@@ -50,3 +50,9 @@ Corrective action: Restore world-feedback exclusion; preserve live layout bases;
 Verification: Relevant public source tests plus correct normal compile; real movement/video required separately.
 Related components: gameplay-v2.js/webcam-hud.js; renderer camera/public-kit scroll read-only.
 Remaining uncertainty: Native current-build camera/projection/order/parent-space behavior and human acceptance.
+
+## Focused stale pause/HUD fixture (13:00,0ruxr.11.1)
+
+Reproduced `webcam-pause-hold.test.js:219`: expected2, actual2.25; seven other original cases pass. This is NOT a feedback-exclusion failure: the direct helper fixture supplies just one UI part. Its assertion expects camera offsets inside `part.base`; the corrected helper intentionally leaves that public layout coordinate untouched. Its fake root also accepts only an object argument, while the real PlayCanvas setter and helper support three coordinates. No product change is needed for this failure.
+
+Small test-only correction: make the fixture root setter match real argument forms; assert the supplied base is unchanged, exact rendered-root minus camera position is preserved, live synthetic layout-base changes are respected, and repeated ticks do not accumulate offsets. Preserve the original real native T-pose pause/admission cases, world-vector isolation and XR/removal guards. Native renderer feedback and intentional public world-feedback exclusion remain unchanged. This source fixture repair cannot establish real movement/video acceptance.
