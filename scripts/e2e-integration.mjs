@@ -3357,7 +3357,15 @@ async function round5FirstVertical(J) {
         && served.id === `daily-${todayDaily}` && (served.date === undefined || served.date === todayDaily)
         && served.id === before.daily.id && before.daily.source === 'api-daily'
         && JSON.stringify(served.songs.map(s => [s.provider, s.mapId.toLowerCase()])) === JSON.stringify(before.daily.maps.map(m => [m.provider, m.mapId.toLowerCase()])), JSON.stringify({ served, daily: before.daily }));
-      await select('daily'); must(`${J.j} exact today's native Daily opens Preview`, await route('preview'));
+      // Shared A2 Home uses actual playlist tiles, not the retired `daily` key.
+      const dailyTarget = await ev(() => {
+        const x = window.__integration, id = x.content.playlistOfTheDay.id;
+        const p = [...x.round5.kit.items].find(p => p.alive && !p.removing && !p.hidden && p.playlist?.id === id);
+        return p ? { key: p.key, id: p.id, playlist: p.playlist.id, disabled: p.disabled } : null;
+      });
+      evidence.dailyTarget = dailyTarget;
+      must(`${J.j} actual shared Home native tile matches exact API daily`, dailyTarget?.playlist === served.id && Boolean(dailyTarget.key) && !dailyTarget.disabled, JSON.stringify(dailyTarget));
+      await select(dailyTarget.key); must(`${J.j} exact today's native Daily opens Preview`, await route('preview'));
       await select(`preview-mode-${round5PlayMode}`);
       must(`${J.j} today's native Preview selects requested ${round5PlayMode}`, await until(page, mode => {
         const x = window.__integration, p = [...x.round5.kit.items].find(p => p.key === `preview-mode-${mode}` && p.alive && !p.removing);
