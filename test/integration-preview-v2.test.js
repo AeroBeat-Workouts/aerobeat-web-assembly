@@ -39,20 +39,32 @@ test('actual public song-center target forwards native arguments and requests in
   f.press('preview-song-preview');assert.equal(audio.at(-1)[1],false);
   const before=audio.length;f.press('preview-song-play');f.press('preview-song-skip');assert.equal(audio.length,before,'queue inclusion controls never become audio');assert.equal(queue.length,2);
 });
-test('public Close sends acknowledged Stop; pending Close cancels through real removed control lifetime',t=>{
+test('canonical public Close sends Stop with real input both when acknowledged and pending',t=>{
   const audio=[];let stops=0,owned=false;const stop=()=>{if(owned){stops++;owned=false;}};
   const f=fixture(t,{songs:[songRecord('one')],actions:{previewActions:{setSongPreview:(...args)=>{audio.push(args);if(args[1])owned=true;else stop();}},stopSongPreview:stop}});
   f.press('preview-song-one');f.press('preview-song-preview');audioState(f,{playing:true,enabled:true});
   const close=f.press('preview-song-close');assert.deepEqual(audio.at(-1),['one',false,close,{source:'native'}]);
   audioState(f,{playing:false,enabled:true});
   f.press('preview-song-one');const pending=f.press('preview-song-preview');audioState(f,{playing:false,enabled:false});
-  f.press('preview-song-close');assert.equal(pending.alive,false);f.tick();assert.equal(stops,2,'each acknowledged/pending session stops once through the public callback or removed owner');
+  const pendingClose=f.press('preview-song-close');assert.deepEqual(audio.at(-1),['one',false,pendingClose,{source:'native'}]);
+  assert.equal(stops,2,'pending Stop is an immediate public semantic callback, not a part poll');
 });
 test('actual public song focus change and host removal stop preview without private presentation hooks',t=>{
-  let stops=0,owned=false;const stop=()=>{if(owned){stops++;owned=false;}};
-  const f=fixture(t,{songs:[songRecord('one'),songRecord('two')],actions:{previewActions:{setSongPreview(_id,playing){if(playing)owned=true;else stop();}},stopSongPreview:stop}});
-  f.press('preview-song-one');const first=f.press('preview-song-preview');f.press('preview-song-two');assert.equal(first.alive,false);f.tick();assert.equal(stops,1);
+  const audio=[];let stops=0,owned=false;const stop=()=>{if(owned){stops++;owned=false;}};
+  const f=fixture(t,{songs:[songRecord('one'),songRecord('two')],actions:{previewActions:{setSongPreview(...args){audio.push(args);if(args[1])owned=true;else stop();}},stopSongPreview:stop}});
+  f.press('preview-song-one');f.press('preview-song-preview');const nextSong=f.press('preview-song-two');
+  assert.deepEqual(audio.at(-1),['one',false,nextSong,{source:'native'}]);assert.equal(stops,1);
   f.press('preview-song-preview');f.screen.remove();assert.equal(stops,2);
+});
+test('normal public layout replacement retires the clicked Play part without implying audio Stop',t=>{
+  const audio=[];let stops=0;
+  const f=fixture(t,{songs:[songRecord('one')],actions:{previewActions:{setSongPreview:(...args)=>audio.push(args)},stopSongPreview:()=>stops++}});
+  f.press('preview-song-one');const clicked=f.press('preview-song-preview');audioState(f,{playing:true,enabled:true});
+  f.kit.layout={...f.kit.layout,centre:{...f.kit.layout.centre,w:f.kit.layout.centre.w-80}};
+  audioState(f,{playing:true,enabled:true});f.tick();
+  assert.notEqual(f.find('preview-song-preview'),clicked);assert.equal(clicked.alive,false,'actual presenter replaces the layout-owned part');
+  assert.equal(stops,0);assert.equal(audio.length,1,'replacement is not a semantic outgoing-song callback');
+  const current=f.press('preview-song-preview');assert.deepEqual(audio.at(-1),['one',false,current,{source:'native'}]);
 });
 test('public audio widget disables unknown state and unavailable capability, and omits null capability',t=>{
   const audio=[],f=fixture(t,{songs:[{...songRecord('one'),audioPreview:{enabled:true}}],actions:{previewActions:{setSongPreview:(...args)=>audio.push(args)}}});

@@ -49,7 +49,7 @@ export function createSongAudioPreview({ resolve, getMusicVolume, onChange, onEr
   createMedia = () => new Audio(), createContext = () => new AudioContext() }) {
   let media, context, sourceNode, gainNode, active = null, disposed = false;
   const snapshot = () => ({ songId: active?.id ?? null, playing: active?.playing === true, pending: active?.pending === true });
-  const current = owner => active === owner && !owner.abort.signal.aborted && !disposed && owner.isCurrent();
+  const current = owner => active === owner && !owner.abort.signal.aborted && !disposed;
   const notify = () => onChange();
   function updateGain() {
     if (gainNode && active) gainNode.gain.value = getMusicVolume() * 10 ** (active.gainDb / 20);
@@ -67,13 +67,13 @@ export function createSongAudioPreview({ resolve, getMusicVolume, onChange, onEr
     if (!current(owner)) return;
     stop(); onError?.(error);
   }
-  async function setPlaying(map, requestedPlaying, isCurrent = () => true) {
+  async function setPlaying(map, requestedPlaying) {
     if (disposed) return;
     if (!requestedPlaying) { if (active?.id === map.id) stop(); return; }
     if (active?.id === map.id && (active.pending || active.playing)) return;
     stop();
     const owner = { id: map.id, abort: new AbortController(), playing: false, pending: true,
-      gainDb: 0, maximumSeconds: 0, timer: null, listeners: [], isCurrent };
+      gainDb: 0, maximumSeconds: 0, timer: null, listeners: [] };
     active = owner;
     try {
       // Unlock native audio in the actual selection gesture, before metadata awaits.
@@ -85,7 +85,7 @@ export function createSongAudioPreview({ resolve, getMusicVolume, onChange, onEr
       const resumed = context.resume();
       notify();
       const [source] = await Promise.all([resolve(map, owner.abort.signal), resumed]);
-      if (!current(owner)) { if (active === owner) stop(); return; }
+      if (!current(owner)) return;
       owner.gainDb = source.gainDb; owner.maximumSeconds = source.maximumSeconds;
       updateGain();
       const listen = (event, listener) => { owner.listeners.push([event, listener]); media.addEventListener(event, listener); };

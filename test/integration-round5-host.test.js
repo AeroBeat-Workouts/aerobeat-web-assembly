@@ -800,6 +800,18 @@ test('host binds all six public onboarding routes to actual actions without manu
   assert.equal(calls.some(call => call[0] === 'play'), false, 'input choice cannot manufacture gameplay readiness');
 });
 
+test('actual VR host exposes native progress and refuses old completion throughout pending remeasure', () => {
+  const {context:c}=fixture(),saved=c.calibrationProfile.metrics();c.menu.xr.active=true;c.calibrationUi.complete=true;c.calibrationUi.busy=false;
+  const view=()=>vm.runInContext('vrSetupView()',c);
+  c.calibrationUi.native={source:'xr',status:'pending',fresh:true,tracking:true,progress:.4};
+  assert.equal(view().progress,.4);assert.equal(view().continueEnabled,false,'old complete flag cannot bypass a pending replacement');
+  for(const status of ['measured','restored']){c.calibrationUi.native={source:'xr',status,fresh:true,tracking:true,progress:1};assert.equal(view().continueEnabled,true);}
+  c.calibrationUi.busy=true;assert.equal(view().continueEnabled,false);c.calibrationUi.busy=false;
+  c.calibrationUi.native={source:'xr',status:'restored',fresh:true,tracking:false};assert.equal(view().continueEnabled,false);assert.equal(view().progress,null);
+  c.calibrationUi.native=null;assert.equal(view().continueEnabled,false);assert.equal(view().progress,null);
+  assert.deepEqual(c.calibrationProfile.metrics(),saved,'view binding never replaces stored geometry or auto-continues');
+});
+
 test('onboarding host view and actual Continue reject lost native tracking while preserving stored geometry', () => {
   const { context: c, calls } = fixture(), saved = c.calibrationProfile.metrics();
   const pending = Object.freeze({ source: 'webcam', status: 'pending', fresh: false, tracking: false, calibrationId: null, measuredProfile: null });

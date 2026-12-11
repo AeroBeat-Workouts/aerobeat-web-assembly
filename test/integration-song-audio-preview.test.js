@@ -84,10 +84,15 @@ test('actual live music mix and positive source dB use native gain without volum
   f.music(0); assert.equal(f.gain.gain.value, 0);
   f.preview.dispose(); assert.equal(f.unsubscribed(), true);
 });
-test('Close/song owner removal before pending source resolution prevents even a late play call', async t => {
-  let alive = true; const gate = deferred(), f = fixture(t, { resolve: () => gate.promise });
-  const request = f.preview.setPlaying(map, true, () => alive); alive = false;
+test('public Stop before pending source resolution prevents even a late play call', async t => {
+  const gate = deferred(), f = fixture(t, { resolve: () => gate.promise });
+  const request = f.preview.setPlaying(map, true); await f.preview.setPlaying(map, false);
   gate.resolve(source); await request; assert.equal(f.media.plays, 0); assert.equal(f.preview.snapshot().songId, null);
+});
+test('dispose during pending source aborts ownership and cannot start media later', async t => {
+  const gate=deferred(),f=fixture(t,{resolve:()=>gate.promise});const request=f.preview.setPlaying(map,true);
+  f.preview.dispose();gate.resolve(source);await request;
+  assert.equal(f.media.plays,0);assert.equal(f.preview.snapshot().songId,null);assert.equal(f.unsubscribed(),true);
 });
 test('one preview wins out-of-order resolution; stale first source cannot stop or acknowledge next song', async t => {
   const gate = deferred(), f = fixture(t, { resolve: m => m.id === map.id ? gate.promise : Promise.resolve({ ...source, url: 'https://cdn.example/second.ogg' }) });

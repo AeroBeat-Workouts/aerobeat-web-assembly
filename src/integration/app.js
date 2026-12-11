@@ -1053,8 +1053,7 @@ function setSongAudioPreview(songId, requestedPlaying, _part, _input) {
     onChange: publish,
     onError: error => { vertical.error = message(error); publish(); say(`Could not preview audio: ${message(error)}`); },
   });
-  void preview.setPlaying(map, true, () => _part?.alive === true && !_part.removing
-    && vertical.route === "preview" && round5Host?.active && vertical.playlist?.maps?.includes(map));
+  void preview.setPlaying(map, true);
 }
 function selectSearchResult({ provider, mapId, versionHash, map, version }) {
   // The normal generator currently resolves versions[0], never an older selected version.
@@ -1229,7 +1228,8 @@ function onboardingView(route, data = {}) {
 function vrSetupView() {
   return onboardingView("setup-vr", { xrActive: Boolean(menu.xr.active), busy: calibrationUi.busy,
     status: calibrationUi.status || "Enter VR to begin calibration.", error: calibrationUi.error,
-    continueEnabled: calibrationUi.complete && !calibrationUi.busy });
+    progress: calibrationUi.native?.progress ?? null,
+    continueEnabled: calibrationUi.complete && !calibrationUi.busy && nativeCalibrationIsCurrent(calibrationUi.native) });
 }
 function basicScreen(kit, specs) {
   const parts = specs.map((spec) => kit.add({ ...spec, key: spec.name }));
