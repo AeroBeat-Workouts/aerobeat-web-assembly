@@ -756,16 +756,18 @@ const gameState = (J) => J.ev(() => {
 /** After Play / Test / a song bubble: wait for the real import and the session start. */
 async function waitForRun(J, purpose, label) {
   const t0 = Date.now();
-  await until(J.page, (p) => { const g = /** @type {any} */ (document.querySelector('aero-game')), s = g.graph?.gameplay.getSnapshot().session; return document.body.classList.contains('hosted') && Boolean(g.hostedFlat && g.sessionStartRequested) && s?.purpose === p && !['idle', 'stopped', 'completed'].includes(s?.state); }, purpose, 150000);
+  await until(J.page, (p) => { const g = /** @type {any} */ (document.querySelector('aero-game')), s = g.graph?.gameplay.getSnapshot().session;
+    const nativeXr = window.__integration?.menu.xr.active && window.__integration.round5?.route === 'playing' && s?.state === 'playing';
+    return (document.body.classList.contains('hosted') && g.hostedFlat || nativeXr) && Boolean(g.sessionStartRequested) && s?.purpose === p && !['idle', 'stopped', 'completed'].includes(s?.state); }, purpose, 150000);
   if (purpose === 'visual_test') await until(J.page, () => (/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state === 'playing', null, 30000);
   const s = await gameState(J);
   const scene = await J.ev(() => {
     const g = document.querySelector('aero-game'), m = window.__integration.menu;
     const shown = (e) => { if (!e) return false; const b = e.getBoundingClientRect(), s = getComputedStyle(e); return b.width > 0 && b.height > 0 && s.display !== 'none' && s.visibility !== 'hidden'; };
-    return { hostedFlat: Boolean(g.hostedFlat), started: g.sessionStartRequested, sameApp: g.graph.renderer.app === m.app, menuCanvas: shown(m.app.graphicsDevice.canvas), gameCanvas: shown(g.shadowRoot.querySelector("canvas[data-role='renderer']")), environment: shown(g.shadowRoot.querySelector('.environment')), menuHidden: m.hidden, nativeGameplayUi: Boolean(['playing', 'paused'].includes(window.__integration.round5?.route) && m.targets.every((p) => !p.root.enabled && p.handle.disabled)) };
+    return { hostedFlat: Boolean(g.hostedFlat), nativeXr: Boolean(m.xr.active && window.__integration.round5?.route === 'playing'), started: g.sessionStartRequested, sameApp: g.graph.renderer.app === m.app, menuCanvas: shown(m.app.graphicsDevice.canvas), gameCanvas: shown(g.shadowRoot.querySelector("canvas[data-role='renderer']")), environment: shown(g.shadowRoot.querySelector('.environment')), menuHidden: m.hidden, nativeGameplayUi: Boolean(['playing', 'paused'].includes(window.__integration.round5?.route) && m.targets.every((p) => !p.root.enabled && p.handle.disabled)) };
   });
-  must(`${J.j} ${label.split(' ')[0]}a gameplay shares the menu world and canvas, with no DOM gameplay world`, scene.hostedFlat && scene.started && scene.sameApp && scene.menuCanvas && !scene.gameCanvas && !scene.environment && (scene.menuHidden || scene.nativeGameplayUi), JSON.stringify({ scene, state: s }));
-  must(`${J.j} ${label}`, s.body && (s.back || s.nativeHud) && s.mode === 'game' && s.purpose === purpose && !['idle', 'stopped', 'completed'].includes(s.state ?? 'idle') && (purpose !== 'visual_test' || s.state === 'playing'), `${((Date.now() - t0) / 1000).toFixed(1)} s; ${JSON.stringify(s)}`);
+  must(`${J.j} ${label.split(' ')[0]}a gameplay shares the menu world and canvas, with no DOM gameplay world`, (scene.hostedFlat || scene.nativeXr) && scene.started && scene.sameApp && scene.menuCanvas && !scene.gameCanvas && !scene.environment && (scene.menuHidden || scene.nativeGameplayUi), JSON.stringify({ scene, state: s }));
+  must(`${J.j} ${label}`, (s.body || scene.nativeXr) && (s.back || s.nativeHud) && s.mode === 'game' && s.purpose === purpose && !['idle', 'stopped', 'completed'].includes(s.state ?? 'idle') && (purpose !== 'visual_test' || s.state === 'playing'), `${((Date.now() - t0) / 1000).toFixed(1)} s; ${JSON.stringify(s)}`);
   return s;
 }
 /** The library holds the BeatSaver map (its reimport source id) and has it selected. */

@@ -89,6 +89,30 @@ test('passive native observer captures only final Continue before consumption an
   calibration.tracking = true; observe({}); assert.equal(observation.cameraSetup.measured.calibrationId, 'unit');
 });
 
+test('shared native Play helper keeps world and DOM guards in real XR and flat hosting', async () => {
+  const start = source.indexOf('async function waitForRun(');
+  const code = source.slice(start, source.indexOf('\n/** The library', start));
+  for (const xr of [true, false]) {
+    const canvas = { getBoundingClientRect: () => ({ width: 1280, height: 800 }) };
+    const app = { graphicsDevice: { canvas } };
+    const game = { hostedFlat: !xr, sessionStartRequested: true, graph: {
+      renderer: { app }, gameplay: { getSnapshot: () => ({ session: { purpose: 'play', state: 'playing' } }) }
+    }, shadowRoot: { querySelector: () => null } };
+    const menu = { app, xr: { active: xr }, hidden: false, targets: [{ root: { enabled: false }, handle: { disabled: true } }] };
+    const context = { J: { j: 'source-only', page: {}, ev: fn => fn() },
+      document: { querySelector: () => game, body: { classList: { contains: () => !xr } } },
+      window: { __integration: { menu, round5: { route: 'playing' } } },
+      getComputedStyle: () => ({ display: 'block', visibility: 'visible' }),
+      until: async (_page, fn, arg) => { assert.equal(Boolean(fn(arg)), true); return true; },
+      gameState: async () => ({ body: !xr, back: false, nativeHud: true, mode: 'game', purpose: 'play', state: 'playing' }),
+      must: (_label, actual) => assert.equal(Boolean(actual), true)
+    };
+    await vm.runInNewContext(`${code}; waitForRun(J, 'play', 'Search Workout')`, context);
+  }
+  assert.match(code, /!scene\.gameCanvas && !scene\.environment/);
+  assert.match(code, /scene\.sameApp && scene\.menuCanvas/);
+});
+
 test('Search outcome recognizes stable native XR Play without a transient flat start flag', () => {
   const start = source.indexOf("          return ['pending', 'error'].includes(x.state.run?.preparation?.status)");
   assert.ok(start >= 0);
