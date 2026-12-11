@@ -1,5 +1,5 @@
 // End-to-end click-through of the menu layouts mockup with real mouse clicks on the canvas.
-//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/e2e.mjs [url] [--home-v2-only | --preview35-only | --preview35-readiness-only | --preview35-content-only | --next-release-only | --between-only | --discovery-only | --test-mode-only | --guest-reaction-only]
+//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/e2e.mjs [url] [--home-v2-only | --preview35-only | --preview35-readiness-only | --preview35-content-only | --preview35-home-only | --exit-camera-only | --next-release-only | --between-only | --discovery-only | --test-mode-only | --guest-reaction-only]
 // Default retains all baseline + discovery gates. Next-only uses ?review=next and the
 // existing real mouse helper; page-local fixtures are setup, never service/input proof.
 // Website form PNGs go to shots/ (or SHOTS_OUT), using only simulated native submissions.
@@ -16,6 +16,7 @@ import { layoutFacts, panelViolations, resizeReflow, scrollLists, chevronsBeneat
 import { checkListArrows } from './list-arrows.mjs';
 import { CALIBRATION_CASES, installRingTextHook, runCalibrationCase } from './calibration-text.mjs';
 import { runSignChecks, START_RUN } from './sign-checks.mjs';
+import { checkExitCamera } from './exit-camera-checks.mjs';
 import { runTrackingChecks, FAKE_CAMERA } from './tracking-checks.mjs';
 import { webcamHoldProbe, webcamHoldOk, bumpNote, repeatHoldProbe, repeatHoldOk, xrPressProbe, xrPressOk, xrNote, aimController } from './input-timing.mjs';
 import { readFileSync } from 'node:fs';
@@ -24,14 +25,24 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const exitCameraOnly = process.argv.includes('--exit-camera-only');
+const preview35HomeOnly = process.argv.includes('--preview35-home-only');
 const preview35ContentOnly = process.argv.includes('--preview35-content-only');
 const preview35ReadinessOnly = process.argv.includes('--preview35-readiness-only');
 const preview35Only = process.argv.includes('--preview35-only');
-const homeV2Only = process.argv.includes('--home-v2-only') || preview35Only || preview35ReadinessOnly || preview35ContentOnly;
+const homeV2Only = process.argv.includes('--home-v2-only') || preview35Only || preview35ReadinessOnly || preview35ContentOnly || preview35HomeOnly || exitCameraOnly;
 const nextReleaseOnly = process.argv.includes('--next-release-only');
 const betweenOnly = process.argv.includes('--between-only');
-if (['--home-v2-only', '--preview35-only', '--preview35-readiness-only', '--preview35-content-only', '--next-release-only', '--between-only', '--discovery-only', '--test-mode-only', '--guest-reaction-only'].filter(f => process.argv.includes(f)).length > 1)
+if (['--home-v2-only', '--preview35-only', '--preview35-readiness-only', '--preview35-content-only', '--preview35-home-only', '--exit-camera-only', '--next-release-only', '--between-only', '--discovery-only', '--test-mode-only', '--guest-reaction-only'].filter(f => process.argv.includes(f)).length > 1)
   throw new Error('Choose one focused suite flag');
+if (exitCameraOnly) {
+  console.log('SCOPE --exit-camera-only: existing native gameplay Start/Pause/Exit and authored Between-error Exit flows; FOV/camera/rig/world/Cancel/Results assertions and actual captures at1600x1000 and390x844.');
+  console.log('OMITTED: unrelated gameplay/HUD/sign/calibration, Home/Preview content, other profiles, IWER and full crawls; omissions are NOT passes or waivers.');
+}
+if (preview35HomeOnly) {
+  console.log('SCOPE --preview35-home-only: ONLY current native Home title/completion paint during actual wheel + row-chevron movement/busy, partial/public-busy target guards and unchanged settled partial-mask gates; existing cleanup/count/exit.');
+  console.log('OMITTED: already-proven input/anchor/drag/profiles, Preview/content/Charts/History/share/Search, IWER and full crawls. Existing anchors remain separate evidence; omissions are NOT new passes or waivers.');
+}
 if (preview35ContentOnly) {
   console.log('SCOPE --preview35-content-only: ONLY existing checkPreviewContent35 (native header Bookmark/completion, content/editor/description/report/share/art/provider render, native Search provider-logo slots and phone Close/identity flow), then existing cleanup/count/exit.');
   console.log('OMITTED: all other Home/Preview/Charts/Shuffle/readiness/Free/History/startup/profile/IWER journeys, Create/Recordings/privacy/calibration/library/gallery crawls. Omitted phases are NOT passes or waivers; all Content35 gates retained.');
@@ -2293,7 +2304,7 @@ async function checkSelectionInputs() {
   ok(repeatHoldOk(repeat.first) && repeatHoldOk(repeat.second), `same-page repeat webcam hold on the persistent Sound button arms and selects both times: ${JSON.stringify(repeat)}`);
   await checkpoint();
 }
-if (!preview35Only && !preview35ReadinessOnly && !preview35ContentOnly) await checkSelectionInputs();
+if (!preview35Only && !preview35ReadinessOnly && !preview35ContentOnly && !preview35HomeOnly && !exitCameraOnly) await checkSelectionInputs();
 // Kit d36f8341: the selected card's flash is a brightness pulse painted into its flat card canvas (~0.4 s decay, no glass).
 // Sample each visible card canvas's actual pixels every frame (a background strip right of the text, away from
 // badge and copy) for 3500 ms, recording mean luminance.
@@ -4001,12 +4012,39 @@ async function backToHome() {
 const runState = () => page.evaluate(() => { const r = window.__mlRun; return { song: r.song, t: r.t, score: r.score, start: r.songStartScore, songs: r.playlist?.songs.length, between: r.between && { phase: r.between.phase, progress: r.between.progress } }; });
 const liveInk = () => page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled)
   .map(i => ({ key: i.key, text: window.__mlDrawnText.get(i.canvas) || [] })));
-async function checkGameplayV2() {
+async function checkGameplayV2(exitOnly = false, profile = '') {
   await setupV2({}, 'premium');
   await page.evaluate(() => { const ml = window.__ml; ml.state.input = 'vr'; ml.state.prefs.mode = 'flow'; ml.previewModifiers(); ml.state.prefs.modifiers.lane = '90'; });
-  await change('v2-nav-search');
-  await step('search-workout', 'home-v2-preview');
+  if (exitOnly) await step('v2-card-0-0', 'home-v2-preview');
+  else { await change('v2-nav-search'); await step('search-workout', 'home-v2-preview'); }
+  if (exitOnly) {
+    if ((await part('preview-tab-playlist'))?.interactive) await change('preview-tab-playlist');
+    await revealPreview('preview-workout-cta');
+  }
   await step('preview-workout-cta', 'play');
+  if (exitOnly) {
+    // Actual108: score wrapping can replace the live HUD during generic click()'s extra settle.
+    // Sample the CURRENT native projection and physically click immediately; no clock/callback/visibility writes.
+    const readyPause = await page.waitForFunction(() => {
+      const ml = window.__ml, i = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === 'hud-pause');
+      const target = i && ml.menu.hands.targets.find(t => t.name === i.id);
+      const r = i && ml.menu.hands.targetsOnScreen()[i.id];
+      if (!i || i.hidden || !i.root.enabled || i.show <= .99 || i.disabled || !target || target.disabled || !r) return false;
+      const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2;
+      return Number.isFinite(x) && Number.isFinite(y) && { id: i.id, x, y };
+    }, null, { timeout: 8000 });
+    const pausePoint = await readyPause.jsonValue(); await readyPause.dispose();
+    await page.mouse.click(pausePoint.x, pausePoint.y);
+    await page.mouse.move(2, 2); await page.mouse.move(-10, -10); await settle();
+    const pausedScreen = await screen();
+    ok(pausedScreen === 'pause', `native live HUD ${pausePoint.id} physical click → pause (${profile})`);
+    if (pausedScreen === 'pause') await checkText(); // Preserve step()'s existing native text gates.
+    await checkExitCamera({ page, ok, change: click, settle, shotsOut, from: 'pause', exit: 'pause-exit', label: `pause-${profile}` });
+    await demoAction('between-error'); await checkpoint();
+    await checkExitCamera({ page, ok, change: click, settle, shotsOut, from: 'between', exit: 'between-exit', label: `between-${profile}` });
+    await backToHome();
+    return;
+  }
   // HUD: the score plate and the V6 sign stand in the world beyond the highway's far end, on one plane. The sign is
   // a gameplay-world quad (Derrick Dec 8 19:56: behind the notes), not a kit plate; tools/sign-checks.mjs.
   const hud = await page.evaluate(() => {
@@ -4111,10 +4149,7 @@ async function checkGameplayV2() {
   // Resume, then Exit workout (confirm → Cancel returns to Pause; Exit → Results).
   await step('pause-resume', 'play');
   await step('hud-pause', 'pause');
-  await step('pause-exit', 'confirm');
-  await step('confirm-no', 'pause');
-  await step('pause-exit', 'confirm');
-  await step('confirm-yes', 'results');
+  await checkExitCamera({ page, ok, change: click, settle, shotsOut, from: 'pause', exit: 'pause-exit', label: 'pause' });
   // Next song on the last song finishes the playlist (Results).
   await page.evaluate(() => { window.__mlStart('daily', true); window.__mlRun.song = window.__mlRun.playlist.songs.length - 1; window.__ml.nav.go('pause', {}); });
   await checkpoint();
@@ -4162,12 +4197,22 @@ async function checkGameplayV2() {
   await step('between-skip', 'between');
   ok((await runState()).song === beforeSkip.song + 1 && (await runState()).between?.phase === 'loading', 'Skip song loads the song after the failed one');
   await demoAction('between-error'); await checkpoint();
-  await step('between-exit', 'confirm');
-  await step('confirm-no', 'between');
-  await step('between-exit', 'confirm');
-  await step('confirm-yes', 'results');
+  await checkExitCamera({ page, ok, change: click, settle, shotsOut, from: 'between', exit: 'between-exit', label: 'between-error' });
   await backToHome();
   await page.evaluate(() => { const ml = window.__ml; ml.state.input = 'webcam'; ml.state.prefs.modifiers.lane = 'off'; });
+}
+if (exitCameraOnly) {
+  for (const [width, height, profile] of [[1600, 1000, 'desktop'], [390, 844, 'phone']]) {
+    await page.setViewportSize({ width, height }); await rebaseSharedBars(); await settle();
+    await checkGameplayV2(true, profile);
+  }
+  break homeV2Suite;
+}
+if (preview35HomeOnly) {
+  await checkHomeMaskMotion35();
+  await checkScrollPeek('Home35 native motion aftermath', 'v2-card-0-', 'x');
+  if (shotsOut) await page.screenshot({ path: join(shotsOut, 'preview35-home-post-chevron-mask.png') });
+  break homeV2Suite;
 }
 if (preview35ContentOnly) {
   await checkPreviewContent35();
@@ -4185,7 +4230,7 @@ if (preview35Only) {
   // Do not wrap the default crawl in another block (that would change its helper/const scope).
   console.log('Preview35 functional baseline 1600x1000 (+ existing native 390x844 content/Close journey)');
   await checkPreviewV2(); await checkPreviewContent35(); await checkPreviewHistoryDemo(); await checkPreviewShareStartup35(); await checkFreeContent();
-  await setupV2(); await checkScrollPeek('Preview35 1600x1000 For You row', 'v2-card-0-', 'x');
+  await checkHomeMaskMotion35(); await checkScrollPeek('Preview35 1600x1000 For You row', 'v2-card-0-', 'x');
   const affected = ['home', 'preview', 'preview-free', 'preview-modifiers'];
   console.log('Preview35 render/native Close profiles: 1600x1000, 360x780, 390x844, 768x1024, 900x900, 1024x768, 2560x1080 + native IWER XR; existing fixtures:', affected.join(', '));
   const render = async (target, label) => {
@@ -4600,6 +4645,71 @@ await checkPlaylistHover('1600x1000', 'v2-card-1-1');
 // Kit pin 8c93bfb scrollViewport: a hidden neighbour peeks past the row/list INPUT window (actual painted pixels beyond
 // it, faded toward the outer edge), only at edges with more content, while every part not wholly inside the input
 // window keeps its native target disabled (movingPart partial/busy rule). Rows, Friends and Activity.
+async function checkHomeMaskMotion35() {
+  await setupV2(); await settle();
+  for (const input of ['wheel', 'chevron']) {
+    await page.evaluate(() => {
+      const ml = window.__ml, row = () => [...ml.kit.items].filter(i => i.alive && !i.removing && /^v2-card-0-\d+$/.test(i.key ?? ''));
+      const previous = new Map(row().map(i => [i.id, i.x]));
+      const p = window.__mlHomeMotionProbe = { active: true, movingFrames: 0, movingPartialFrames: 0, busyFrames: 0, checks: 0, partialChecks: 0, bad: [], lastMovedAt: 0, movingNow: false };
+      const tick = () => {
+        if (!p.active) return;
+        const items = row(), moved = items.some(i => Math.abs(i.x - previous.get(i.id)) > .001);
+        items.forEach(i => previous.set(i.id, i.x));
+        // Public native arrow registrations identify the actual busy interval, not a private tween API.
+        const arrows = ['v2-row-prev-0', 'v2-row-next-0'].map(key => [...ml.kit.items].find(i => i.alive && !i.removing && i.key === key))
+          .map(i => i && ml.menu.hands.targets.find(t => t.name === i.id));
+        const busy = arrows.every(t => t && t.disabled === true);
+        p.movingNow = moved;
+        if (moved) { p.movingFrames++; p.lastMovedAt = performance.now(); }
+        if (busy) p.busyFrames++;
+        let movingPartial = false;
+        if (moved || busy) for (const i of items.filter(i => !i.hidden && i.root.enabled && i.show > 0 && i.scrollViewports?.some(v =>
+          i.x + i.w / 2 > v.x && i.x - i.w / 2 < v.x + v.w && i.y + i.h / 2 > v.y && i.y - i.h / 2 < v.y + v.h))) {
+          p.checks++;
+          const partial = !i.inputViewports?.some(v => i.x - i.w / 2 >= v.x - .01 && i.x + i.w / 2 <= v.x + v.w + .01 && i.y - i.h / 2 >= v.y - .01 && i.y + i.h / 2 <= v.y + v.h + .01);
+          if (partial) { p.partialChecks++; if (moved) movingPartial = true; }
+          // Read only this frame's CURRENT native canvas; natural mask clipping is allowed.
+          const texts = window.__mlDrawnText.get(i.canvas) ?? [], arcs = window.__mlDrawnArcs.get(i.canvas) ?? [], name = i.playlist?.name;
+          // Native clipped(name) may ellipsize; match the real name/prefix, never arbitrary duration text.
+          const title = typeof name === 'string' && name.length > 0 && texts.some(t => t === name || (t.endsWith('…') && t.length > 2 && name.startsWith(t.slice(0, -1))));
+          const badge = [15, 11].every(radius => arcs.some(a => Math.abs(a[2] - radius) < .01 && Math.abs(a[4] - a[3] - Math.PI * 2) < .01));
+          const target = ml.menu.hands.targets.find(t => t.name === i.id), partDisabled = Boolean(i.disabled), nativeDisabled = Boolean(target?.disabled);
+          // C4 Dec10 20:04: final-position delta is still paint-checked, but ready/inside targets may activate.
+          const needsDisabled = partial || busy;
+          if ((!title || !badge || (needsDisabled && (!partDisabled || !nativeDisabled))) && p.bad.length < 20)
+            p.bad.push({ key: i.key, name, texts, title, badge, partial, moved, busy, partDisabled, nativeDisabled });
+        }
+        if (movingPartial) p.movingPartialFrames++;
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+    try {
+      if (input === 'wheel') {
+        const point = await projected('v2-card-0-1');
+        ok(Boolean(point), 'Home moving paint: native wheel point is inside the actual For You row');
+        if (point) { await page.mouse.move(point.x, point.y); await page.mouse.wheel(240, 0); }
+      } else await click('v2-row-next-0');
+      await page.waitForFunction(() => window.__mlHomeMotionProbe.movingFrames > 0, null, { polling: 'raf', timeout: 5000 }).catch(() => false);
+      // Optional single representative moving image; settled/partial/input anchors are already proven separately.
+      if (input === 'wheel' && await page.evaluate(() => window.__mlHomeMotionProbe.movingNow)) {
+        mkdirSync(shotsOut, { recursive: true });
+        await page.screenshot({ path: join(shotsOut, 'preview35-home-moving.png') });
+      }
+      await page.mouse.move(-10, -10);
+      const idle = await page.waitForFunction(() => {
+        const ml = window.__ml, p = window.__mlHomeMotionProbe;
+        return p.lastMovedAt > 0 && performance.now() - p.lastMovedAt > 120 && [...ml.kit.items].some(i => i.alive && !i.removing && /^v2-row-(prev|next)-0$/.test(i.key ?? '')
+          && !i.disabled && ml.menu.hands.targets.some(t => t.name === i.id && !t.disabled));
+      }, null, { timeout: 10000 }).then(() => true).catch(() => false);
+      const result = await page.evaluate(() => { const p = window.__mlHomeMotionProbe; p.active = false;
+        return { movingFrames: p.movingFrames, movingPartialFrames: p.movingPartialFrames, busyFrames: p.busyFrames, checks: p.checks, partialChecks: p.partialChecks, bad: p.bad }; });
+      ok(idle && result.movingFrames >= 2 && result.movingPartialFrames >= 2 && result.busyFrames > 0 && result.checks > 0 && result.partialChecks > 0 && result.bad.length === 0,
+        `Home ${input}: EVERY position-changing/busy CURRENT canvas retains real playlist.name and completion arcs; partial/public-busy targets disabled, including paint on the final ready frame: ${JSON.stringify(result)}`);
+    } finally { await page.evaluate(() => { window.__mlHomeMotionProbe.active = false; }); }
+  }
+}
 async function checkScrollPeek(label, prefix, axis) {
   const r = await page.evaluate(({ prefix, axis }) => {
     const ml = window.__ml, rects = ml.menu.hands.targetsOnScreen();
@@ -4614,7 +4724,10 @@ async function checkScrollPeek(label, prefix, axis) {
       if (i.target && !i.disabled && rects[i.id] && !ml.menu.hands.targets.find(t => t.name === i.id)?.disabled) out.partialLive.push(i.key);
       // Painted alpha outside the input window, sampled along the scroll axis from the window edge outwards.
       const c = i.canvas, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, s = c.width / i.w;
-      const edge = axis === 'x' ? (i.x > v.x + v.w / 2 ? v.x + v.w : v.x) : (i.y > v.y + v.h / 2 ? v.y + v.h : v.y), sign = (axis === 'x' ? i.x : i.y) > edge ? 1 : -1;
+      // C4 Dec10 20:26: choose boundary AND outward direction from the same clipped side.
+      const towardEnd = axis === 'x' ? i.x > v.x + v.w / 2 : i.y > v.y + v.h / 2;
+      const edge = axis === 'x' ? (towardEnd ? v.x + v.w : v.x) : (towardEnd ? v.y + v.h : v.y), sign = towardEnd ? 1 : -1;
+      const geometry = { x: i.x, y: i.y, w: i.w, h: i.h, plateSize: i.plateSize, canvas: [c.width, c.height], viewport: { ...v }, side: towardEnd ? 'end' : 'start', edge, sign, scale: s, outerDesign: edge + sign * Math.ceil(i.peek), outerCanvasPixel: Math.floor((edge + sign * Math.ceil(i.peek) - (axis === 'x' ? l : t)) * s), firstPart: parts[0] && { key: parts[0].key, x: parts[0].x, y: parts[0].y, w: parts[0].w, h: parts[0].h } };
       // Every design px across the peek band (the first CARD_GAP/row gap is empty spacing before the neighbour's ink).
       const alpha = Array.from({ length: Math.ceil(i.peek) }, (_, n) => n + 1).map(dist => {
         let max = 0;
@@ -4631,18 +4744,19 @@ async function checkScrollPeek(label, prefix, axis) {
       // not that naturally clipped title/badge texels must all remain visible. No hook reset/repaint is needed.
       const homeTitle = (window.__mlDrawnText.get(c) ?? []).some(t => t.trim()), arcs = window.__mlDrawnArcs.get(c) ?? [];
       const homeBadge = [15, 11].every(radius => arcs.some(a => Math.abs(a[2] - radius) < .01));
-      out.peeking.push({ key: i.key, alpha, homeTitle, homeBadge });
+      out.peeking.push({ key: i.key, alpha, homeTitle, homeBadge, geometry });
     }
     return out;
   }, { prefix, axis });
   // Visible: some painted ink inside the peek band. Faded: the outermost pixel is weaker than the band's strongest.
   const shown = r?.peeking.filter(p => Math.max(...p.alpha) > 8) ?? [];
   ok(!!r && r.peek > 0 && r.inside > 0 && shown.length > 0 && shown.every(p => p.alpha.at(-1) < Math.max(...p.alpha)),
-    `${label}: hidden content visibly peeks (${r?.peek}px band) past the input window with a fade toward the outer edge: ${JSON.stringify(r && { peek: r.peek, inside: r.inside, peeking: r.peeking.slice(0, 3).map(p => ({ key: p.key, max: Math.max(...p.alpha), outer: p.alpha.at(-1) })) })}`);
+    `${label}: hidden content visibly peeks (${r?.peek}px band) past the input window with a fade toward the outer edge: ${JSON.stringify(r && { peek: r.peek, inside: r.inside, peeking: r.peeking.slice(0, 3).map(p => ({ key: p.key, max: Math.max(...p.alpha), outer: p.alpha.at(-1), geometry: p.geometry, allSamples: p.alpha })) })}`);
   ok(!!r && r.partialLive.length === 0, `${label}: every peeking/partial item keeps its native target disabled: ${JSON.stringify(r?.partialLive)}`);
   if (/^v2-card-/.test(prefix)) ok(shown.length > 0 && shown.every(p => p.homeTitle && p.homeBadge),
     `${label}: fresh current native paint emits title text and completion badge (not historical part draws); current raster/mask fade is checked separately above: ${JSON.stringify(shown.map(({ key, homeTitle, homeBadge }) => ({ key, homeTitle, homeBadge })))}`);
 }
+await checkHomeMaskMotion35();
 await checkScrollPeek('1600x1000 For You row', 'v2-card-0-', 'x');
 // Kit f52f191: Friends ends on a complete card with no decorative peek (critic r2 'Friends partial card').
 await change('v2-community-friends');

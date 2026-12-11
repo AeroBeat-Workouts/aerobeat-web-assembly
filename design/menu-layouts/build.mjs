@@ -8,8 +8,8 @@ import { rmSync } from 'node:fs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const demo = resolve(here, '../theme-demo/frutiger-aqua');   // the review copy (runtime + theme)
-// Shared menu kit producer (aerobeat-web-ui, package export './menu-kit'), read from its checkout.
-const webUi = resolve(here, '../../../aerobeat-web-ui');
+// Shared menu kit producer. An explicit root permits building a host-only fix against a frozen checkout.
+const webUi = process.env.AEROBEAT_WEB_UI_ROOT ? resolve(process.env.AEROBEAT_WEB_UI_ROOT) : resolve(here, '../../../aerobeat-web-ui');
 rmSync(resolve(here, 'assets'), { recursive: true, force: true });
 await build({
   root: resolve(here, 'src'), base: './', logLevel: 'warn', configFile: false,

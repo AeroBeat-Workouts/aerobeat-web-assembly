@@ -50,9 +50,10 @@ export function attachFitFraming(menu, kit, nav) {
   }
   const apply = () => { camera.fov = 2 * Math.atan(TAN * half / 500) * 180 / Math.PI; };
   /** Jump straight to the fitted frame (resize, tests). */
-  function snap() { if (menu.xr.active) return; target = measure(); half = target; apply(); }
+  function snap() { if (menu.xr.active || nav.gameplayOverlay) return; target = measure(); half = target; apply(); }
   function tick(dt) {
-    if (menu.xr.active) return;
+    // A gameplay modal inherits the current projection, including any in-flight fit.
+    if (menu.xr.active || nav.gameplayOverlay) return;
     target = measure();
     // A short ease between screens whose panel sets differ; converges well inside the reveal.
     half = Math.abs(target - half) < 0.25 ? target : half + (target - half) * Math.min(1, (dt || 0.016) * 18);

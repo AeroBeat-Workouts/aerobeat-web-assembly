@@ -531,7 +531,7 @@ function nextSong(nav) {
   if (run.song >= run.playlist.songs.length - 1) { finish(nav); return; }
   run.song++; run.t = 0; run.songStartScore = run.score; run.paused = false; nav.go('play', {}, {});
 }
-function exitConfirm(nav, back) { nav.go('confirm', { ...EXIT_CONFIRM, onYes: () => { run.between = null; finish(nav, true); }, onNo: back }); }
+function exitConfirm(nav, back) { nav.go('confirm', { ...EXIT_CONFIRM, retainGameplayView: true, onYes: () => { run.between = null; finish(nav, true); }, onNo: back }); }
 // Pause body: the kit's shared Pause presenter (@aerobeat/web-ui/screens createPauseScreen). This host maps the
 // mock run/playlist/score/audio facts into its model and owns every outcome: Resume/Restart/Next change the run,
 // Recalibrate opens Pause › Recalibrate, Exit confirms, and the audio steps (0..10, step 2, Settings › Audio's
@@ -671,7 +671,12 @@ function buildConfirm({ kit, nav, params }) {
     // Confirm card (Home v2): the kit's shared Workout confirmation presenter. The route owns the operation:
     // Yes runs params.onYes, Cancel runs params.onNo (or goes back).
     const control = label => ({ label, enabled: true, disabled: false });
-    return mountScreen(arguments[0], createWorkoutConfirmationScreen, {
+    // Use the existing kit overlay material policy without changing the shared presenter.
+    const modalKit = nav.gameplayOverlay ? new Proxy(kit, { get(target, key) {
+      if (key === 'add') return spec => target.add({ ...spec, overlay: true, order: spec.kind === 'panel' ? 450 : 451 });
+      return Reflect.get(target, key);
+    } }) : kit;
+    return mountScreen({ ...arguments[0], kit: modalKit }, createWorkoutConfirmationScreen, {
       model: { title: params.title ?? null, body: params.body ?? null, cancel: control('Cancel'), confirm: control(params.yes ?? 'Yes'), busy: false, disabled: false },
       actions: { cancel: () => (params.onNo ? params.onNo() : nav.back()), confirm: () => params.onYes() },
     }).parts;

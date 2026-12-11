@@ -21,9 +21,17 @@ The candidate is **not fully accepted or published**. Focused native Preview con
 Use the assigned browser wrapper for these existing commands:
 - `node design/menu-layouts/tools/e2e.mjs --preview35-only`: affected Preview/Home/History and native XR flows, without the unrelated full crawl.
 - `node design/menu-layouts/tools/e2e.mjs --preview35-content-only`: only native Preview content, Bookmark/completion, center/phone retention and Preview/Search provider-image slots. Omitted phases are explicitly not accepted.
+- `node design/menu-layouts/tools/e2e.mjs --preview35-home-only`: current title/completion paint on every moving or public-busy native Home frame, partial-target guards and the unchanged mask checks at the retained scroll position.
+- `node design/menu-layouts/tools/e2e.mjs --exit-camera-only`: native Pause/Between Exit, Cancel and Confirm at desktop/phone sizes, including every delivered modal frame and real captures. It does not run or accept XR or unrelated screens.
 - `node design/menu-layouts/tools/e2e.mjs --home-v2-only` and `node design/menu-layouts/tools/shots.mjs --home-v2-only`: unchanged full commands.
 
+For an isolated supplier source build, set `AEROBEAT_WEB_UI_ROOT=/absolute/path/to/frozen/web-ui` before `node design/menu-layouts/build.mjs`. Without that override the normal sibling checkout is used. Record the resulting client hash rather than treating a source pin as browser acceptance.
+
 The focused `controls33-scroll-input.mjs` requires the owned browser's `BROWSER_WS`; it never starts a browser itself.
+
+## Gameplay Exit overlay (December 10) — local candidate, not published
+
+Exit from Pause or Between keeps the current camera and world, with the existing background visible but inert. Cancel removes only the confirmation and restores the same paused view. Exit keeps the existing partial-workout Results behavior; normal destination framing still applies. The isolated26b host build `index-CHr5eCWG.js` passes154 native desktop/phone checks, including189 delivered modal frames with unchanged camera/FOV/rig/world. Home moving-paint/mask checks pass17/0 at the retained scroll position. These are local browser results, not XR, physical Quest or public acceptance. Failed baseline logs and the exact build tuple remain in the owning plan.
 
 ## Preshell body tracking (Derrick December 9, 11:13 + 11:34) — local candidate, not published
 

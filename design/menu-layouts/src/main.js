@@ -136,8 +136,15 @@ function frameReviewContent(parts) {
     it.root.setLocalScale(it.px * scale, it.px * scale, it.px * scale);
   }
 }
+let gameplayModal = null;
+function publishRoute(id) {
+  window.__screen = id;
+  window.__screenLog.push(id);
+  document.body.dataset.screen = id;
+}
 const nav = {
   current: null, params: {},
+  get gameplayOverlay() { return Boolean(gameplayModal); },
   /** Goes to a screen: what is shown sinks into the sea, the new screen bubbles up. */
   go(id, params = {}) {
     if (homeV2Review && id === 'home') { id = 'home-v2'; params = { panel: 'home' }; }
@@ -162,18 +169,40 @@ const nav = {
       params = { next: 'discovery-preview', nextParams: { ...params, id: communityPlaylist.id } };
       id = 'community-warning';
     }
+    // Gameplay Exit is a modal over the existing body, not a new view. Cancel restores
+    // the exact handles/parts; other destinations still use ordinary route teardown.
+    if (gameplayModal) {
+      const prior = gameplayModal;
+      for (const screen of adopted.splice(prior.adoptedCount)) screen.remove();
+      for (const it of kit.items) if (!prior.parts.has(it) && !it.keep) kit.remove(it);
+      for (const [it, disabled] of prior.disabled) disableReviewTarget(it, disabled);
+      gameplayModal = null;
+      if (id === prior.id) {
+        nav.current = prior.id; nav.params = prior.params;
+        publishRoute(prior.id);
+        return true;
+      }
+    }
+    const overlay = homeV2Review && id === 'confirm' && params.retainGameplayView === true && ['pause', 'between'].includes(nav.current);
+    if (overlay) {
+      gameplayModal = { id: nav.current, params: nav.params, adoptedCount: adopted.length,
+        parts: new Set(kit.items), disabled: [...kit.items].filter(it => it.alive && !it.removing).map(it => [it, it.disabled]) };
+      for (const [it] of gameplayModal.disabled) disableReviewTarget(it, true);
+    }
     syncReviewSession();
     syncTokens(kit);
     demo.close();
     // Shared @aerobeat/web-ui/screens handles adopted by the previous route: remove them (listeners, text entry,
     // tickers) before the kit clears, so a body never outlives its route.
-    for (const screen of adopted.splice(0)) screen.remove();
-    kit.clear();
+    if (!overlay) {
+      for (const screen of adopted.splice(0)) screen.remove();
+      kit.clear();
+    }
     nav.current = id; nav.params = params;
     const sharedBars = reviewMenu(id, params);
     // adopt(screen): a route keeps its shared-screen handle; it is revealed through the handle and removed on leave.
     const buildContext = { kit, nav, ctx, menu, state, params, pc, sharedBars, textEntry, adopt: screen => { adopted.push(screen); for (const it of screen.parts) it.v2Centre = true; return screen; } };
-    demo.begin(buildContext);
+    if (!overlay) demo.begin(buildContext);
     const before = new Set(kit.items);
     screens[id].build(buildContext);
     if (nav.current !== id) return true;
@@ -188,23 +217,21 @@ const nav = {
       // Bodies already authored on the Home centre frame (onboardingPanel) need no refit.
       if (id !== 'home-v2' && !content.some(it => it.v2Centre)) frameReviewContent(content);
     }
-    reviewBars.sync(sharedBars || pauseBarsRoute(id), buildContext, pauseBarsRoute(id));
-    framePrompt.sync();
-    demo.ready();
+    if (!overlay) reviewBars.sync(sharedBars || pauseBarsRoute(id), buildContext, pauseBarsRoute(id));
+    if (!overlay) framePrompt.sync();
+    if (!overlay) demo.ready();
     // Include interiors omitted from a screen's return array as well as its
     // visible panels. Group after framing; keep:true shared bars stay invariant.
     const reveal = { delay: instantReveal ? 0 : 0.3 };
-    for (const screen of adopted) screen.reveal(reveal); // later topology replacements reveal the same way
+    for (const screen of adopted.slice(overlay ? gameplayModal.adoptedCount : 0)) screen.reveal(reveal); // never replay the retained background
     const shared = new Set(adopted.flatMap(screen => screen.parts));
     kit.reveal([...kit.items].filter(it => !before.has(it) && !it.keep && !it.removing && !shared.has(it)), reveal);
     chrome.sync(!homeV2Review && screens[id].strip !== false);
-    window.__screen = id;
-    window.__screenLog.push(id);
-    document.body.dataset.screen = id;
+    publishRoute(id);
     return true;
   },
   /** The screen's own back target (default home). */
-  backTarget() { return screens[nav.current]?.back?.(nav.params, state) ?? ['home', {}]; },
+  backTarget() { return gameplayModal ? [gameplayModal.id, gameplayModal.params] : screens[nav.current]?.back?.(nav.params, state) ?? ['home', {}]; },
   back() { const [id, params] = nav.backTarget(); nav.go(id, params ?? {}); },
   /** Re-renders the current screen (only for changes that alter the layout). */
   refresh() { if (nav.current) nav.go(nav.current, nav.params); },
