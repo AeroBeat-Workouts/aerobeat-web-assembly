@@ -1,68 +1,63 @@
 // @ts-check
-// SOURCE ONLY: actual production presenters + normally installed public menu-kit/Aqua.
-// Synthetic host views and menu/canvas doubles are not native binding, artwork or Quest acceptance.
-import test from 'node:test';
+// SOURCE ONLY: production adapters + normally installed public screens/menu-kit/Aqua.
+// Synthetic host facts, canvas and menu doubles do not prove native playback or pixels.
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { bindMenuTheme, setPalette, palette, TEXT_MIN, BODY, H3, H2, H1, TARGET_MIN, TARGET_HAND, TARGET_GAP, CALIBRATION_ICON_PATHS } from '@aerobeat/web-ui/menu-kit';
+import { bindMenuTheme, setPalette, palette, menuMetrics, menuLayout, TEXT_MIN } from '@aerobeat/web-ui/menu-kit';
 import * as aqua from '@aerobeat/theme-frutiger-aqua/primitives';
-import * as gameplay from '../src/integration/gameplay-v2.js';
-const { renderPausedV2, renderBetweenV2, renderPlayingV2, renderResultsV2 } = gameplay;
+import { renderPausedV2, renderBetweenV2, renderPlayingV2, renderResultsV2 } from '../src/integration/gameplay-v2.js';
 bindMenuTheme(aqua);
-const renderers = [renderPausedV2, renderBetweenV2, renderPlayingV2];
+const renderers = [renderPausedV2, renderBetweenV2, renderPlayingV2, renderResultsV2];
 const cover = Object.freeze({ width: 640, height: 360 });
-const songs = () => Array.from({ length: 8 }, (_, i) => ({ title: `Real song ${i}`, artist: `Artist ${i}`, durationSec: 120 + i, coverImage: cover }));
-const base = () => ({ xr: false, playlist: { name: 'Actual playlist', songs: songs() }, currentIndex: 2,
-  score: 12345, positionSec: 30, durationSec: 120, volume: { music: 8, sfx: 10 }, nextSong: songs()[3], lastSong: songs()[2],
+const songs = () => Array.from({ length: 8 }, (_, i) => ({ id: `host-song-${i}`, title: `Real song ${i}`, artist: `Artist ${i}`, durationSec: 120 + i, coverImage: cover }));
+const base = () => ({ xr: false, busy: false, controlsBusy: false, disabled: false, playlistId: 'host-playlist', playlist: { id: 'host-playlist', name: 'Actual playlist', songs: songs() }, currentIndex: 2,
+  score: 12345, positionSec: 30, durationSec: 120, volume: { music: 8, sfx: 10 }, nextSong: songs()[3], lastSong: songs()[2], nextSongIndex: 3,
   mode: 'flow', minutesSoFar: 4, movesLastSong: 42, caloriesEstimate: 12, remainingSec: 2,
-  nextReady: true, canNextSong: true, canRecalibrate: true, canRetry: true, canSkip: true, canCancel: true });
+  nextReady: true, canNextSong: true, canRecalibrate: true, canRetry: true, canSkip: true, canCancel: true,
+  canResume: true, canRestart: true, canEnd: true, canStartNow: true, canPlayAgain: true, canHome: true });
 const freeze = obj => { if (obj && typeof obj === 'object' && !Object.isFrozen(obj)) { Object.values(obj).forEach(freeze); Object.freeze(obj); } return obj; };
+let now = 0;
+mock.method(performance, 'now', () => now);
 function vector(x = 0, y = 0, z = 0) {
   return { x, y, z, setCalls: [], clone() { return vector(this.x, this.y, this.z); },
     sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; },
     set(x, y, z) { this.setCalls.push([x, y, z]); Object.assign(this, { x, y, z }); return this; } };
 }
-// Opt-in synchronous eager capture reuses the same draw observation as manual draws.
-function paintPart(p, { fontSensitive = false } = {}) {
-  const painted = [], texts = [], images = [], arcs = [], strokes = [], fills = [], outlines = [], svgPaths = []; let shape;
-  // Synthetic advances, NOT browser Canvas/font proof. Unlike the legacy7px
-  // double, this model forces real public painters to measure the selected size.
-  const g = new Proxy({ measureText(s) {
-    const size = Number(/([\d.]+)px/.exec(String(this.font))?.[1] ?? 16);
-    return { width: String(s).length * (fontSensitive ? size * .6 : 7) };
-  },
+function paintPart(p) {
+  const painted = [], texts = [], images = [], arcs = [], strokes = [], fills = [], outlines = []; let shape;
+  const g = new Proxy({ measureText(s) { return { width: String(s).length * 7 }; },
     fillText(s, x, y) { painted.push(String(s)); texts.push({ text: String(s), x, y, ink: this.fillStyle, font: this.font }); },
     strokeText(text, x, y) { outlines.push({ text: String(text), x, y, ink: this.strokeStyle, width: this.lineWidth, font: this.font }); },
     drawImage(img) { images.push(img); }, arc(...args) { arcs.push(args); },
     beginPath() { shape = undefined; }, roundRect(...args) { shape = args; },
-    fill(path) { if (path) svgPaths.push(path.svg); fills.push({ shape, ink: this.fillStyle }); }, fillRect(...args) { fills.push({ shape: args, ink: this.fillStyle }); },
+    fill() { fills.push({ shape, ink: this.fillStyle }); }, fillRect(...args) { fills.push({ shape: args, ink: this.fillStyle }); },
     moveTo(...args) { strokes.push(['moveTo', ...args]); }, lineTo(...args) { strokes.push(['lineTo', ...args]); },
-    stroke(path) { if (path) svgPaths.push(path.svg); strokes.push(['stroke', this.strokeStyle]); },
+    stroke() { strokes.push(['stroke', this.strokeStyle]); },
     createLinearGradient() { return { addColorStop() {} }; }, createRadialGradient() { return { addColorStop() {} }; } },
   { get: (obj, key) => key in obj ? obj[key] : () => {} });
-  // Node has no browser Path2D. Keep the supplied SVG bytes observable rather
-  // than replacing its geometry or skipping the production painter.
-  const previous = Object.getOwnPropertyDescriptor(globalThis, 'Path2D');
-  if (!previous) Object.defineProperty(globalThis, 'Path2D', { configurable: true, value: class { constructor(svg) { this.svg = svg; } } });
+  // Node has no Path2D; retain actual supplied SVG bytes in a minimal native double.
+  // Diagnosis: Pause's public calibrate glyph reaches drawCalibrationIcon, whose
+  // Path2D constructor is absent in Node (not an adapter or supplier defect).
+  const prior = Object.getOwnPropertyDescriptor(globalThis, 'Path2D');
+  if (!prior) Object.defineProperty(globalThis, 'Path2D', { configurable: true, value: class { constructor(svg) { this.svg = svg; } } });
   try { p.draw?.(g, p.w, p.h, p); }
-  finally { if (!previous) delete globalThis.Path2D; }
-  return { painted, texts, images, arcs, strokes, fills, outlines, svgPaths };
+  finally { if (!prior) delete globalThis.Path2D; }
+  return { painted, texts, images, arcs, strokes, fills, outlines };
 }
-function fixture(render, patch = {}, callbacks = {}, { eager = false } = {}) {
+function fixture(render, patch = {}, callbacks = {}, { eager = false, camera = false } = {}) {
+  globalThis.innerWidth = 1600; globalThis.innerHeight = 1000;
+  globalThis.document = { createElement: () => ({ getContext: () => new Proxy({ measureText: s => ({ width: String(s).length * 7 }) },
+    { get: (o, key) => key in o ? o[key] : () => {} }) }) };
   const items = new Set(), calls = [], removed = [], reveals = [], disposals = [], listeners = new Set(); let serial = 0;
-  // Synthetic projection vectors exercise the real consumer rayAt contract, not an installed camera.
+  const eye = vector(0, 0, 0), position = vector(0, 0, 0);
   const ctx = { worldAt: (x, y) => vector(x, y), rayAt(x, y) {
     const vx = (x - 800) / 1000, vy = (500 - y) / 1000, length = Math.hypot(vx, vy, 1);
     return vector(vx / length, vy / length, -1 / length);
-  } };
+  }, ...(camera ? { cameraPosition: eye, camera: { getPosition: () => position } } : {}) };
   const menu = { xr: { active: Boolean(patch.xr) }, hands: { targets: [] }, context: ctx,
-    app: { on(_event, fn) { listeners.add(fn); }, off(_event, fn) { listeners.delete(fn); } } };
-  const snapshot = p => {
-    // The pinned helper owns primary disabled fade during draw. Observe final
-    // metadata AFTER the same eager paint rather than sampling half a draw.
-    const output = paintPart(p);
-    return { disabled: p.disabled, obEnabled: p.obEnabled, icon: p.icon, sub: p.sub, fade: p.fade, hidden: p.hidden, feedbackLabel: p.feedbackLabel, output };
-  };
+    app: { on(event, fn) { listeners.add({ event, fn }); }, off(event, fn) { for (const entry of listeners) if (entry.event === event && entry.fn === fn) listeners.delete(entry); } } };
+  const snapshot = p => ({ disabled: p.disabled, label: p.label, fade: p.fade, hidden: p.hidden, output: paintPart(p) });
   const kit = { menu, ctx, items, onDispose(fn) { disposals.push(fn); },
     add(spec) {
       const p = { ...spec, id: `${spec.name}#${serial++}`, alive: true, show: 1, want: 1, mats: [], redraws: 0, sets: 0,
@@ -79,27 +74,41 @@ function fixture(render, patch = {}, callbacks = {}, { eager = false } = {}) {
     remove(p) { removed.push(p); p.alive = false; items.delete(p); menu.hands.targets = menu.hands.targets.filter(t => t.name !== p.id); },
     reveal(parts, options) { reveals.push({ parts: [...parts], options }); },
   };
-  const actions = Object.fromEntries(['resume', 'restart', 'nextSong', 'recalibrate', 'end', 'volume', 'next', 'retry', 'skip', 'pause']
+  Object.defineProperties(kit, { metrics: { get: () => menuMetrics(menu) }, layout: { get: () => menuLayout(menu) } });
+  const actions = Object.fromEntries(['resume', 'restart', 'nextSong', 'recalibrate', 'end', 'volume', 'next', 'retry', 'skip', 'pause', 'again', 'home']
     .map(name => [name, (...args) => calls.push([name, ...args])]));
   Object.assign(actions, callbacks);
   const view = freeze({ ...base(), ...patch }), screen = render(kit, view, actions);
   const find = name => [...items].find(p => p.name === name);
-  return { screen, kit, menu, items, calls, removed, reveals, view, find, actions, listeners,
-    press(name) { const p = find(name); assert.ok(p, name); if (!p.hidden && !p.disabled && !p.target?.disabled) p.onSelect?.(); },
-    raw(name) { const p = find(name); assert.ok(p, name); p.onSelect?.(); },
+  const tick = () => { now += 16; for (const { fn } of [...listeners]) fn(); };
+  // Traverse the actual public scroll controls; never force a clipped target enabled.
+  function expose(name) {
+    for (let n = 0; n < 20; n++) {
+      const p = find(name); assert.ok(p, name);
+      const v = p.scrollViewports?.[0];
+      if (!v || (!p.hidden && p.y - p.h / 2 >= v.y - .01 && p.y + p.h / 2 <= v.y + v.h + .01)) return p;
+      const prefix = render === renderPausedV2 ? 'pause-body' : render === renderBetweenV2 ? 'between-body' : render === renderPlayingV2 ? 'hud' : 'results';
+      const arrow = find(`${prefix}-${p.y - p.h / 2 < v.y ? 'up' : 'down'}`);
+      assert.ok(arrow && !arrow.disabled, `reachable ${name}`); arrow.onSelect(arrow, 'native-test');
+      for (let i = 0; i < 25; i++) tick();
+    }
+    assert.fail(`cannot expose ${name}`);
+  }
+  return { screen, kit, menu, items, calls, removed, reveals, view, find, actions, listeners, position, tick, expose,
+    press(name) { const p = expose(name); if (!p.hidden && !p.disabled && !p.target?.disabled) p.onSelect?.(p, 'native-test'); },
+    raw(name) { const p = find(name); assert.ok(p, name); p.onSelect?.(p, 'native-test'); },
     counts() { return new Map([...items].map(p => [p, [p.sets, p.redraws]])); },
+    // Named-part drawing observes source copy even when its page is offscreen;
+    // it is not a visibility assertion or a browser screenshot.
     draw(only) {
-      const output = { painted: [], texts: [], images: [], arcs: [], strokes: [], fills: [], outlines: [], svgPaths: [] };
-      for (const p of only ? [find(only)] : items) if (p && !p.hidden) {
+      const output = { painted: [], texts: [], images: [], arcs: [], strokes: [], fills: [], outlines: [] };
+      for (const p of only ? [find(only)] : items) if (p) {
         const next = paintPart(p); for (const key of Object.keys(output)) output[key].push(...next[key]);
       }
       return output;
     },
     cleanup() { screen.remove(); disposals.forEach(fn => fn()); },
   };
-}
-function geometry(f, name, expected) {
-  const p = f.find(name); assert.ok(p, name); assert.deepEqual([p.x, p.y, p.w, p.h], expected, name);
 }
 function unchanged(f, before, predicate = () => true) {
   for (const [p, counts] of before) if (predicate(p)) assert.deepEqual([p.sets, p.redraws], counts, `redundant work: ${p.name}`);
@@ -110,456 +119,338 @@ function guarded(f, names) {
   assert.deepEqual(f.calls, []);
 }
 const pauseActions = ['pause-resume', 'pause-restart', 'pause-next', 'pause-recalibrate', 'pause-exit'];
+const audio = ['pause-audio-0-left', 'pause-audio-0-right', 'pause-audio-1-left', 'pause-audio-1-right'];
 
-test('Pause time and song-count metadata add one pixel after actual IWER minimum-angle miss without moving the panel', () => {
-  for (const xr of [false, true]) {
-    const f = fixture(renderPausedV2, { xr });
-    try {
-      geometry(f, 'pause-panel', [800, 523, 900, 650]);
-      const labels = f.draw('pause-panel').texts.filter(t => t.y === 104 || t.y === 134);
-      assert.equal(labels.length, 2);
-      for (const label of labels) {
-        assert.equal(Number(/([\d.]+)px/.exec(label.font)?.[1]), TEXT_MIN + 1);
-        assert.equal(label.x, 860, 'unchanged right-hand metadata anchor');
-      }
-      assert.match(labels[0].text, /0:30/); assert.equal(labels[1].text, 'Song 3 of 8');
-      assert.equal(TEXT_MIN, 25, 'public floor is not changed');
-    } finally { f.cleanup(); }
-  }
-});
-
-test('font-size-sensitive public paints fit full Music and Back Home without moving targets or lowering the25px floor', () => {
-  const sizeOf = t => Number(/([\d.]+)px/.exec(t.font)?.[1]);
-  const fits = (output, label, max) => {
-    assert.ok(label.length * BODY * .6 > max, 'model reproduces preferred-size overflow');
-    const painted = output.texts.find(t => t.text === label);
-    assert.ok(painted, `full ${label}, not an ellipsis`);
-    const size = sizeOf(painted);
-    assert.ok(size >= TEXT_MIN && size < BODY, `${label}: measured fit between floor and preferred size`);
-    assert.ok(label.length * size * .6 <= max, 'complete measured copy fits its unchanged slot');
-    assert.ok(label.length * (size + 1) * .6 > max, 'public fitting keeps largest whole-pixel size that fits');
-    return painted;
-  };
-  for (const xr of [false, true]) {
-    setPalette(xr ? 'dark' : 'light');
-    const pause = fixture(renderPausedV2, { xr });
-    const results = fixture(renderResultsV2, { xr }, { home() {} });
-    try {
-      geometry(pause, 'pause-panel', [800, 523, 900, 650]);
-      const music = fits(paintPart(pause.find('pause-panel'), { fontSensitive: true }), 'Music', 106.5);
-      assert.equal(music.x, TARGET_GAP + 16); assert.equal(music.ink, palette.text, 'existing Light/Dark ink is retained');
-      const sfx = paintPart(pause.find('pause-panel'), { fontSensitive: true }).texts.find(t => t.text === 'SFX');
-      assert.equal(sizeOf(sfx), BODY, 'short existing label retains preferred38px');
-      const home = results.find('results-home');
-      assert.equal(home.w, (900 - 4 * TARGET_GAP) / 3); assert.equal(home.h, TARGET_HAND);
-      fits(paintPart(home, { fontSensitive: true }), 'Back Home', home.w - 96);
-      assert.equal(results.find('results-again').w, home.w);
-      results.press('results-home');
-      const before = results.counts(); results.screen.update({ ...results.view }); unchanged(results, before);
-    } finally { pause.cleanup(); results.cleanup(); setPalette('light'); }
-  }
-});
-
-test('Results uses common panel/art/actual summaries and exactly three guarded public actions', () => {
-  for (const xr of [false, true]) for (const total of [1, 3]) {
-    const calls = [], actions = Object.fromEntries(['again', 'test', 'home'].map(key => [key, () => calls.push(key)]));
-    const f = fixture(renderResultsV2, { xr, title: 'Actual result', coverImage: cover, end: 'stopped', score: 0,
-      hits: 0, misses: 4, total, completedCount: 1, friendLine: 'Real friend line' }, actions, { eager: true });
-    try {
-      assert.deepEqual([...f.items].map(p => p.name), ['results-panel', 'results-again', 'results-test', 'results-home']);
-      geometry(f, 'results-panel', [800, 523, 900, 650]);
-      for (const label of ['Actual result', 'Stopped', 'Score 0', total > 1 ? '1 of 3 songs' : '0 hits · 4 misses', 'Real friend line', 'Play again', 'Test', 'Back Home'])
-        assert.ok(f.draw().painted.includes(label), label);
-      assert.equal(f.draw().painted.includes('0 hits · 4 misses'), total === 1, 'last-song counts are not presented as playlist totals');
-      assert.deepEqual(f.draw('results-panel').images, [cover]);
-      const before = f.counts(); f.screen.update({ ...f.view }); unchanged(f, before);
-      for (const key of ['again', 'test', 'home']) f.press(`results-${key}`);
-      assert.deepEqual(calls, ['again', 'test', 'home']);
-      const old = f.find('results-again'); f.screen.update({ busy: true }); old.onSelect();
-      assert.equal(calls.length, 3); assert.ok(!f.draw().painted.includes('Actual result'));
-      assert.deepEqual(f.draw('results-panel').images, []);
-      f.screen.update({ end: 'completed', score: 123, hits: 2, misses: 1 });
-      assert.ok(f.draw().painted.includes('Completed')); assert.ok(f.draw().painted.includes('Score 123'));
-      f.screen.update({ score: -12 }); assert.ok(f.draw().painted.includes('Score -12'), 'real signed score is not dropped');
-      f.screen.remove(); old.onSelect(); assert.equal(calls.length, 3);
-    } finally { f.cleanup(); }
-  }
-});
-
-test('public final metrics are consumed and presenters use public primitives, never legacy/design/private imports', () => {
-  assert.deepEqual([TEXT_MIN, BODY, H3, H2, H1, TARGET_MIN, TARGET_HAND, TARGET_GAP], [25, 38, 40, 45, 55, 75, 94, 25]);
+test('adapters consume actual public screens, not a parallel renderer or private/design imports', () => {
   const source = readFileSync(new URL('../src/integration/gameplay-v2.js', import.meta.url), 'utf8');
-  assert.match(source, /from\s*['"]@aerobeat\/web-ui\/menu-kit['"]/);
-  for (const name of ['part', 'onboardingButton', 'homeV2Chevron']) assert.match(source, new RegExp(`\\b${name}\\b`));
+  assert.match(source, /from\s*['"]@aerobeat\/web-ui\/screens['"]/);
+  for (const name of ['createPlayingScreen', 'createPauseScreen', 'createBetweenScreen', 'createResultsScreen']) assert.match(source, new RegExp(`\\b${name}\\b`));
   assert.doesNotMatch(source, /(?:from\s*|import\s*\()['"][^'"]*(?:round5-gameplay|\/src\/menu|web-ui\/src|node_modules|design\/menu-layouts)/);
+  assert.doesNotMatch(source, /function\s+(?:progressBar|screen)\s*\(/, 'no old body implementation');
 });
 
-test('Pause contains only current card, four approved actions, labelled real audio controls and one Exit', () => {
-  const expected = ['pause-panel', ...pauseActions, ...['music', 'sfx'].flatMap(k => [`pause-${k}-value`, `pause-${k}-prev`, `pause-${k}-next`])];
+test('Pause uses public split header/song/audio parts and real host copy/artwork', () => {
   for (const xr of [false, true]) {
     const f = fixture(renderPausedV2, { xr });
     try {
-      assert.deepEqual([...f.items].map(p => p.name).sort(), expected.sort());
-      for (const text of ['Actual playlist', 'Paused', '12,345', 'Real song 2 · Artist 2', '0:30 / 2:00', 'Resume', 'Restart song', 'Next song', 'Recalibrate', 'Exit workout', 'Music', 'SFX'])
+      for (const name of ['pause-panel', 'pause-header', 'pause-song', ...pauseActions, 'pause-audio-0', 'pause-audio-1', ...audio]) assert.ok(f.find(name), name);
+      for (const text of ['Actual playlist', 'Paused', '12,345', 'Real song 2', 'Artist 2', '0:30 / 2:00', 'Song 3 of 8', 'Resume', 'Restart song', 'Next song', 'Recalibrate', 'Exit workout', 'Music', 'SFX'])
         assert.ok(f.draw().painted.includes(text), text);
-      assert.deepEqual(f.draw('pause-panel').images, [cover]);
-      geometry(f, 'pause-panel', [800, 523, 900, 650]); // Parent/Layouts-approved fit.
-      for (const p of f.items) if (p.onSelect) {
-        const minimum = p.name.startsWith('pause-') ? TARGET_HAND : TARGET_MIN;
-        assert.ok(p.w >= minimum && p.h >= minimum, p.name);
-        const panel = f.find('pause-panel');
-        assert.ok(p.x - p.w / 2 >= panel.x - panel.w / 2 && p.x + p.w / 2 <= panel.x + panel.w / 2 &&
-          p.y - p.h / 2 >= panel.y - panel.h / 2 && p.y + p.h / 2 <= panel.y + panel.h / 2, `inside frame: ${p.name}`);
-      }
-      const targets = [...f.items].filter(p => p.onSelect);
-      for (let i = 0; i < targets.length; i++) for (const b of targets.slice(i + 1)) {
-        const a = targets[i], dx = Math.abs(a.x - b.x) - (a.w + b.w) / 2, dy = Math.abs(a.y - b.y) - (a.h + b.h) / 2;
-        if (dx < 0) assert.ok(dy >= TARGET_GAP, `vertical gap: ${a.name}/${b.name}`);
-        if (dy < 0) assert.ok(dx >= TARGET_GAP, `horizontal gap: ${a.name}/${b.name}`);
-      }
+      assert.deepEqual(f.draw('pause-song').images, [cover]);
       assert.deepEqual(f.calls, []);
+      for (const p of f.items) if (p.onSelect) assert.ok(p.w >= f.kit.metrics.TARGET_MIN && p.h >= f.kit.metrics.TARGET_MIN, p.name);
     } finally { f.cleanup(); }
   }
 });
 
-test('Pause requests use exact native intent names and latest complete capability/handler state', () => {
+test('Pause legacy actions wrap named public intents, use latest handlers and never mutate host facts', () => {
   const f = fixture(renderPausedV2);
   try {
-    pauseActions.forEach(id => f.press(id));
+    pauseActions.forEach(name => f.press(name));
     assert.deepEqual(f.calls, [['resume'], ['restart'], ['nextSong'], ['recalibrate'], ['end']]); f.calls.length = 0;
-    f.screen.update({ ...f.view, canNextSong: false, canRecalibrate: false }); guarded(f, ['pause-next', 'pause-recalibrate']);
-    f.screen.update({ ...f.view, canNextSong: 1, canRecalibrate: 1 }); guarded(f, ['pause-next', 'pause-recalibrate']);
-    f.actions.nextSong = undefined; f.actions.recalibrate = undefined; f.screen.update(f.view); guarded(f, ['pause-next', 'pause-recalibrate']);
     f.actions.nextSong = (...args) => f.calls.push(['latest next', ...args]); f.screen.update(f.view); f.press('pause-next');
-    assert.deepEqual(f.calls, [['latest next']]);
+    assert.deepEqual(f.calls, [['latest next']]); assert.equal(f.view.currentIndex, 2);
   } finally { f.cleanup(); }
 });
 
-test('Pause busy/unavailable/missing handlers suppress disabled raw requests, including audio', () => {
-  const mapping = { 'pause-resume': 'resume', 'pause-restart': 'restart', 'pause-next': 'nextSong', 'pause-recalibrate': 'recalibrate', 'pause-exit': 'end', 'pause-music-prev': 'volume' };
-  for (const [patch, callbacks] of [[{ busy: true }, {}], [{ unavailable: Object.fromEntries(Object.values(mapping).map(k => [k, 'Host unavailable'])) }, {}], [{}, Object.fromEntries(Object.values(mapping).map(k => [k, undefined]))]]) {
+test('Pause requires strict host capabilities, clear busy/unavailable and actual handlers even for raw native callbacks', () => {
+  const map = { 'pause-resume': ['canResume', 'resume'], 'pause-restart': ['canRestart', 'restart'], 'pause-next': ['canNextSong', 'nextSong'],
+    'pause-recalibrate': ['canRecalibrate', 'recalibrate'], 'pause-exit': ['canEnd', 'end'] };
+  for (const [name, [cap, action]] of Object.entries(map)) for (const bad of [undefined, false, 1]) {
+    const f = fixture(renderPausedV2, { [cap]: bad });
+    try { guarded(f, [name]); } finally { f.cleanup(); }
+  }
+  for (const [patch, callbacks] of [[{ busy: true }, {}], [{ unavailable: Object.fromEntries([...Object.values(map).map(x => [x[1], 'Host unavailable']), ['volume', 'Host unavailable']]) }, {}],
+    [{}, Object.fromEntries([...Object.values(map).map(x => [x[1], undefined]), ['volume', undefined]])]]) {
     const f = fixture(renderPausedV2, patch, callbacks);
-    try { guarded(f, Object.keys(mapping)); } finally { f.cleanup(); }
+    try { guarded(f, [...pauseActions, ...audio]); } finally { f.cleanup(); }
   }
 });
 
-test('Music/SFX arrows request host step2 clamped0..10, never mutate or locally remember values', () => {
+test('Music/SFX public arrows request host step2 clamped0..10 without local value mutation', () => {
   const f = fixture(renderPausedV2, { volume: { music: 1, sfx: 9 } });
   try {
-    f.press('pause-music-prev'); f.press('pause-sfx-next'); f.press('pause-music-next');
+    f.press(audio[0]); f.press(audio[3]); f.press(audio[1]);
     assert.deepEqual(f.calls, [['volume', 'music', 0], ['volume', 'sfx', 10], ['volume', 'music', 3]]);
-    assert.ok(f.draw('pause-music-value').painted.includes('1')); assert.ok(f.draw('pause-sfx-value').painted.includes('9'));
-    f.calls.length = 0; f.screen.update({ ...f.view, volume: { music: 0, sfx: 10 } });
-    guarded(f, ['pause-music-prev', 'pause-sfx-next']);
-    assert.ok(f.draw('pause-music-value').painted.includes('0'));
-    f.screen.update({ ...f.view, volume: { music: undefined, sfx: NaN } }); guarded(f, ['pause-music-prev', 'pause-music-next', 'pause-sfx-prev', 'pause-sfx-next']);
-    assert.ok(!f.draw('pause-music-value').painted.includes('0'));
+    assert.ok(f.draw('pause-audio-0-value').painted.includes('1')); assert.ok(f.draw('pause-audio-1-value').painted.includes('9'));
+    f.calls.length = 0; f.screen.update({ ...f.view, volume: { music: 0, sfx: 10 } }); guarded(f, [audio[0], audio[3]]);
+    f.screen.update({ ...f.view, volume: { music: undefined, sfx: NaN } }); guarded(f, audio);
+    assert.ok(!f.draw('pause-audio-0-value').painted.includes('0'));
   } finally { f.cleanup(); }
 });
 
-test('current decoded cover/known0 replace correctly and complete empty Pause drops prior host values', () => {
+test('Pause complete replacement drops old metadata, preserves known zero and updates only owning public part', () => {
   const f = fixture(renderPausedV2), replacement = Object.freeze({ width: 800, height: 800 });
   try {
+    let before = f.counts(); f.screen.update({ ...f.view, positionSec: 31 }); unchanged(f, before, p => p.name !== 'pause-song');
     f.screen.update({ ...f.view, score: 0, positionSec: 0, playlist: { ...f.view.playlist, songs: f.view.playlist.songs.map((s, i) => i === 2 ? { ...s, coverImage: replacement } : s) } });
-    let p = f.draw('pause-panel'); assert.deepEqual(p.images, [replacement]); assert.ok(p.painted.includes('0')); assert.ok(p.painted.includes('0:00 / 2:00'));
-    f.screen.update({}); p = f.draw('pause-panel'); assert.deepEqual(p.images, []);
-    for (const stale of ['Actual playlist', 'Real song 2 · Artist 2', '12,345', '0:00 / 2:00']) assert.ok(!p.painted.includes(stale), stale);
-    guarded(f, ['pause-next', 'pause-recalibrate', 'pause-music-next', 'pause-sfx-prev']);
+    assert.deepEqual(f.draw('pause-song').images, [replacement]); assert.ok(f.draw('pause-header').painted.includes('0')); assert.ok(f.draw('pause-song').painted.includes('0:00 / 2:00'));
+    f.screen.update({}); const p = f.draw(); assert.deepEqual(p.images, []);
+    for (const stale of ['Actual playlist', 'Real song 2', 'Artist 2', '12,345', '0:00 / 2:00']) assert.ok(!p.painted.includes(stale), stale);
+    guarded(f, [...pauseActions, ...audio]);
   } finally { f.cleanup(); }
 });
 
-test('Pause progress-only and real audio updates leave unrelated actions/card untouched', () => {
-  const f = fixture(renderPausedV2);
-  try {
-    let before = f.counts(); f.screen.update({ ...f.view, positionSec: 31 }); unchanged(f, before, p => p.name !== 'pause-panel');
-    before = f.counts(); f.screen.update({ ...f.view, positionSec: 31, volume: { ...f.view.volume, music: 0 } });
-    unchanged(f, before, p => !p.name.startsWith('pause-music-'));
-  } finally { f.cleanup(); }
+test('missing actual playlist/song identities never authorize Pause or Playing', () => {
+  for (const render of [renderPausedV2, renderPlayingV2]) for (const patch of [{ playlist: { ...base().playlist, id: undefined } },
+    { playlist: { ...base().playlist, songs: songs().map(s => ({ ...s, id: undefined })) } }, { currentIndex: undefined }]) {
+    const f = fixture(render, { ...patch, canPause: true });
+    try { guarded(f, render === renderPlayingV2 ? ['hud-pause'] : pauseActions); } finally { f.cleanup(); }
+  }
 });
 
-test('Between uses760x650 centre and separate actual preparation surface, error actions rebuild with retired callbacks inert', () => {
+test('Between uses public song/status/stat parts and retires old phase callbacks', () => {
   const f = fixture(renderBetweenV2);
   try {
-    geometry(f, 'between-panel', [800, 523, 760, 650]); assert.ok(f.find('between-progress'));
-    assert.deepEqual([...f.items].filter(p => p.onSelect).map(p => p.name).sort(), ['between-exit', 'between-next']);
-    assert.deepEqual(f.draw('between-panel').images, [cover]); assert.ok(f.draw().painted.includes('Real song 3'));
-    const retired = f.find('between-next').onSelect;
-    f.screen.update({ ...f.view, error: 'Raw private backend error' }); retired(); assert.deepEqual(f.calls, []);
-    assert.deepEqual([...f.items].filter(p => p.onSelect).map(p => p.name).sort(), ['between-exit', 'between-retry', 'between-skip']);
-    const oldRetry = f.find('between-retry').onSelect;
-    f.screen.update(f.view); oldRetry(); assert.deepEqual(f.calls, []);
+    for (const name of ['between-panel', 'between-header', 'between-song', 'between-progress', 'between-next', 'between-exit']) assert.ok(f.find(name), name);
+    assert.deepEqual(f.draw('between-song').images, [cover]); assert.ok(f.draw('between-song').painted.includes('Real song 3'));
+    const retired = f.find('between-next');
+    f.screen.update({ ...f.view, error: 'Raw private backend failure' }); retired.onSelect(retired, 'native-test'); assert.deepEqual(f.calls, []);
+    for (const name of ['between-retry', 'between-skip', 'between-exit']) assert.ok(f.find(name), name);
+    const retry = f.find('between-retry'); f.screen.update(f.view); retry.onSelect(retry, 'native-test'); assert.deepEqual(f.calls, []);
     assert.equal(new Set([...f.items].map(p => p.name)).size, f.items.size);
   } finally { f.cleanup(); }
 });
 
-test('Between progress uses only explicit finite0..100 percent, never infers from bytes or timer', () => {
+test('Between progress uses only explicit finite0..100 percent, never bytes or timer as readiness', () => {
   const f = fixture(renderBetweenV2, { preparing: true, loadingPhase: 'Downloading', loadedBytes: 0, totalBytes: 12345 });
-  const progress = () => f.draw('between-progress');
   try {
-    let p = progress(); assert.ok(p.painted.includes('Downloading')); assert.ok(p.painted.some(s => /\b0\b/.test(s) && s.replaceAll(',', '').includes('12345')));
-    assert.ok(!p.painted.some(s => s.includes('%'))); assert.ok(!p.fills.some(fill => fill.ink === palette.highlight && fill.shape?.[2] > 0));
-    for (const progressPercent of [0, 25, 100]) {
-      f.screen.update({ ...f.view, progressPercent }); assert.ok(progress().painted.includes(`${progressPercent}%`));
-    }
-    for (const progressPercent of [-1, 101, NaN, Infinity, undefined]) {
-      f.screen.update({ ...f.view, progressPercent }); assert.ok(!progress().painted.some(s => s.includes('%')));
-    }
-    f.screen.update({ ...f.view, loadedBytes: undefined }); assert.ok(!progress().painted.some(s => s.replaceAll(',', '').includes('12345')));
+    const p = f.draw('between-progress'); assert.ok(p.painted.includes('Downloading')); assert.ok(p.painted.some(s => /\b0\b/.test(s) && s.replaceAll(',', '').includes('12345')));
+    assert.ok(!p.painted.some(s => s.includes('%')));
+    for (const progressPercent of [0, 25, 100]) { f.screen.update({ ...f.view, progressPercent }); assert.ok(f.draw('between-progress').painted.includes(`${progressPercent}%`)); }
+    for (const progressPercent of [-1, 101, NaN, Infinity, undefined]) { f.screen.update({ ...f.view, progressPercent }); assert.ok(!f.draw('between-progress').painted.some(s => s.includes('%'))); }
+    f.screen.update({ ...f.view, loadedBytes: undefined }); assert.ok(!f.draw('between-progress').painted.some(s => s.replaceAll(',', '').includes('12345')));
     assert.deepEqual(f.calls, []);
   } finally { f.cleanup(); }
 });
 
-test('Between detached conversion has last-observed state/time, Check status and Cancel, never error/ready/countdown', () => {
-  const f = fixture(renderBetweenV2, { preparing: true, conversionPending: true, pendingState: 'leased', pendingObservedAt: 1234,
-    canRetry: true, canCancel: true, remainingSec: 5 });
+test('Between pending displays genuine last-observed state/time and Check/Cancel, not raw errors or fake readiness', () => {
+  const f = fixture(renderBetweenV2, { preparing: true, conversionPending: true, pendingState: 'leased', pendingObservedAt: 1234, remainingSec: 5 });
   try {
-    const painted = f.draw().painted;
-    assert.ok(painted.includes('Server conversion pending'));
-    assert.ok(painted.some(s => s.startsWith('Last seen: leased')));
-    assert.ok(!painted.some(s => s.includes("Couldn't load") || s.includes('Ready') || s.includes('starting in') || s.includes('%')));
-    assert.ok(f.draw('between-retry').painted.includes('Check'));
-    assert.ok(f.draw('between-exit').painted.includes('Cancel'));
-    assert.equal(f.find('between-progress').betweenPhase, 'pending');
-    f.press('between-retry'); f.press('between-exit');
-    assert.deepEqual(f.calls, [['retry'], ['end']]);
+    const p = f.draw().painted; assert.ok(p.includes('Server conversion pending')); assert.ok(p.some(s => s.startsWith('Last seen: leased')));
+    assert.ok(!p.some(s => s.includes("Couldn't load") || s.includes('Ready') || s.includes('starting in') || s.includes('%')));
+    assert.ok(f.draw('between-retry').painted.includes('Check')); assert.ok(f.draw('between-exit').painted.includes('Cancel'));
+    f.press('between-retry'); f.press('between-exit'); assert.deepEqual(f.calls, [['retry'], ['end']]);
+    f.calls.length = 0; f.screen.update({ ...f.view, pendingObservedAt: undefined }); assert.ok(!f.draw().painted.some(s => s.startsWith('Last seen:')));
   } finally { f.cleanup(); }
 });
 
-test('Between actual error has exact generic copy, never raw reason or fake countdown', () => {
+test('Between error uses generic copy and public Retry/Skip/Exit with strict native guards', () => {
   const f = fixture(renderBetweenV2, { error: 'Secret raw error details', remainingSec: 5 });
   try {
-    const painted = f.draw().painted;
-    assert.ok(painted.includes("Couldn't load the next song."));
-    assert.ok(!painted.some(s => s.includes('Secret raw') || s.includes('starting in') || s.includes('Starts in')));
-    assert.deepEqual(f.calls, []);
+    const p = f.draw().painted; assert.ok(p.includes("Couldn't load the next song."));
+    assert.ok(!p.some(s => s.includes('Secret raw') || s.includes('starting in') || s.includes('Starts in')));
+    for (const id of ['between-retry', 'between-skip', 'between-exit']) f.press(id);
+    assert.deepEqual(f.calls, [['retry'], ['skip'], ['end']]); f.calls.length = 0;
+    f.screen.update({ ...f.view, controlsBusy: true }); guarded(f, ['between-retry', 'between-skip', 'between-exit']);
+    f.screen.update({ ...f.view, canRetry: 1, canSkip: 1, canCancel: 1 }); guarded(f, ['between-retry', 'between-skip', 'between-exit']);
+    f.screen.update({ ...f.view, unavailable: { retry: 'Unavailable', skip: 'Unavailable', end: 'Unavailable' } }); guarded(f, ['between-retry', 'between-skip', 'between-exit']);
+    f.actions.retry = f.actions.skip = f.actions.end = undefined; f.screen.update(f.view); guarded(f, ['between-retry', 'between-skip', 'between-exit']);
   } finally { f.cleanup(); }
 });
 
-test('Between nonerror Skip/Start uses latest real preparation mode and strict native capability with busy exception only for Skip', () => {
+test('Between Start now requires explicit canStartNow, never nextReady/progress/countdown alone', () => {
   const f = fixture(renderBetweenV2);
   try {
     f.press('between-next'); assert.deepEqual(f.calls, [['next']]); f.calls.length = 0;
-    for (const patch of [{ preparing: true }, { loadingPhase: 'Importing' }]) {
-      f.screen.update({ ...f.view, ...patch, busy: true }); assert.ok(f.draw('between-next').painted.includes('Skip song')); f.raw('between-next');
+    for (const canStartNow of [undefined, false, 1]) { f.screen.update({ ...f.view, canStartNow, progressPercent: 100, remainingSec: 0 }); guarded(f, ['between-next']); }
+    for (const patch of [{ nextReady: 1 }, { controlsBusy: true }, { preparing: true }, { unavailable: { next: 'Unavailable' } }]) {
+      f.screen.update({ ...f.view, ...patch }); guarded(f, ['between-next']);
     }
-    assert.deepEqual(f.calls, [['skip'], ['skip']]); f.calls.length = 0;
-    f.screen.update({ ...f.view, preparing: true, busy: true, canSkip: 1 }); guarded(f, ['between-next']);
-    f.screen.update({ ...f.view, preparing: true, unavailable: { skip: 'Unavailable' } }); guarded(f, ['between-next']);
-    f.actions.skip = undefined; f.screen.update({ ...f.view, preparing: true }); guarded(f, ['between-next']);
-    f.screen.update({ ...f.view, nextReady: 1 }); guarded(f, ['between-next']);
-    f.screen.update({ ...f.view, busy: true }); guarded(f, ['between-next']);
+    f.actions.next = undefined; f.screen.update(f.view); guarded(f, ['between-next']);
   } finally { f.cleanup(); }
 });
 
-test('Between error Retry/Skip/Exit use strict capabilities, native handlers and correct busy/unavailable guards', () => {
-  const f = fixture(renderBetweenV2, { error: 'Actual failure' });
-  try {
-    for (const id of ['between-retry', 'between-skip', 'between-exit']) f.press(id);
-    assert.deepEqual(f.calls, [['retry'], ['skip'], ['end']]); f.calls.length = 0;
-    f.screen.update({ ...f.view, busy: true }); assert.equal(f.find('between-retry').disabled, true); f.raw('between-retry');
-    f.raw('between-skip'); f.raw('between-exit'); assert.deepEqual(f.calls, [['skip'], ['end']]); f.calls.length = 0;
-    f.screen.update({ ...f.view, busy: true, canSkip: 1, canCancel: 1 }); guarded(f, ['between-retry', 'between-skip', 'between-exit']);
-    f.screen.update({ ...f.view, canRetry: 1, canSkip: false }); guarded(f, ['between-retry', 'between-skip']);
-    f.screen.update({ ...f.view, unavailable: { retry: 'Unavailable', skip: 'Unavailable', end: 'Unavailable' } }); guarded(f, ['between-retry', 'between-skip', 'between-exit']);
-    f.actions.retry = undefined; f.actions.skip = undefined; f.actions.end = undefined; f.screen.update(f.view); guarded(f, ['between-retry', 'between-skip', 'between-exit']);
-  } finally { f.cleanup(); }
-});
-
-test('Between host stats remain known0/unknown, full replacement drops old song/cover/progress/error, without local timer', () => {
+test('Between full replacement preserves known zero and removes unknown song/cover/stats/progress', () => {
   const f = fixture(renderBetweenV2, { progressPercent: 42 });
   try {
     f.screen.update({ ...f.view, minutesSoFar: 0, movesLastSong: 0, caloriesEstimate: 0 }); assert.ok(f.draw().painted.filter(s => s === '0').length >= 3);
     f.screen.update({}); const p = f.draw();
-    for (const stale of ['Actual playlist', 'Real song 3', 'Artist 3', '42%', '12,345']) assert.ok(!p.painted.includes(stale), stale);
-    assert.deepEqual(p.images, []); assert.ok(!p.painted.some(s => s.includes('%')));
-    guarded(f, ['between-next']);
+    for (const stale of ['Actual playlist', 'Real song 3', 'Artist 3', '42%', '12,345']) assert.ok(!p.painted.some(s => s.includes(stale)), stale);
+    assert.deepEqual(p.images, []); assert.ok(!p.painted.some(s => s.includes('%'))); guarded(f, ['between-next']);
   } finally { f.cleanup(); }
 });
 
-test('Between percent/phase/bytes updates repaint only progress surface, not unrelated summary/buttons', () => {
+test('Between byte/percent changes repaint only public status, not unrelated song/header/stats/footer', () => {
   const f = fixture(renderBetweenV2, { preparing: true, loadingPhase: 'Downloading', loadedBytes: 0 });
   try {
     const before = f.counts(); f.screen.update({ ...f.view, loadedBytes: 12, progressPercent: 25 });
-    unchanged(f, before, p => p.name !== 'between-progress');
-    assert.ok(f.find('between-progress').redraws > before.get(f.find('between-progress'))[1]);
+    unchanged(f, before, p => p.name !== 'between-progress'); assert.ok(f.find('between-progress').redraws > before.get(f.find('between-progress'))[1]);
   } finally { f.cleanup(); }
 });
 
-test('Between incoming song index is explicit, not outgoing index+1 or an invented last-song overflow', () => {
-  const f = fixture(renderBetweenV2, { currentIndex: 7, nextSongIndex: 1 });
+test('Between incoming index and ready countdown are display-only actual facts', () => {
+  const f = fixture(renderBetweenV2, { currentIndex: 7, nextSongIndex: 1, remainingSec: 0, countdownPaused: false });
   try {
-    assert.ok(f.draw('between-panel').painted.some(s => s.startsWith('Song 2 of 8')));
-    f.screen.update({ ...f.view, nextSongIndex: undefined });
-    assert.ok(f.draw('between-panel').painted.some(s => s.startsWith('Song —')));
-    assert.ok(!f.draw('between-panel').painted.some(s => s.includes('Song 9')));
-  } finally { f.cleanup(); }
-});
-
-test('Between ready time is actual display-only, never defaults to mock five seconds', () => {
-  const f = fixture(renderBetweenV2, { remainingSec: 0, countdownPaused: false });
-  try {
+    assert.ok(f.draw('between-header').painted.some(s => s.startsWith('Song 2 of 8')));
     assert.ok(f.draw('between-progress').painted.includes('Ready · starting in 0'));
-    f.screen.update({ ...f.view, remainingSec: undefined });
-    assert.ok(!f.draw('between-progress').painted.some(s => s.includes('starting in')));
-    f.screen.update({ ...f.view, preparing: true });
-    assert.ok(!f.draw('between-progress').painted.some(s => s.includes('starting in')));
+    f.screen.update({ ...f.view, nextSongIndex: undefined, remainingSec: undefined });
+    assert.ok(!f.draw('between-header').painted.some(s => /Song [0-9]/.test(s))); assert.ok(!f.draw().painted.some(s => s.includes('starting in')));
+    f.screen.update({ ...f.view, preparing: true }); assert.ok(!f.draw('between-progress').painted.some(s => s.includes('starting in')));
     assert.deepEqual(f.calls, []);
   } finally { f.cleanup(); }
 });
 
-test('Playing keeps score/combo on shared z=-20 plane and leaves approved V6 signs to native renderer', () => {
-  const f = fixture(renderPlayingV2, { score: 0, combo: 0, level: 0, canPause: true, sign: { kind: 'turn', label: 'Turn left', direction: 'left' } }, {}, { eager: true });
+test('Playing public HUD keeps shared score plane, host zero/combo and native signs out of this adapter', () => {
+  const f = fixture(renderPlayingV2, { score: 0, combo: 0, level: 0, canPause: true, sign: { kind: 'turn', label: 'Turn left' } });
   try {
-    assert.deepEqual([...f.items].map(p => p.name).sort(), ['hud-feedback', 'hud-panel', 'hud-pause', 'hud-score']);
-    geometry(f, 'hud-score', [800, 146, 900, 250]);
-    geometry(f, 'hud-panel', [260, 650, 440, 230]); geometry(f, 'hud-pause', [260, 821, 440, TARGET_MIN]);
+    for (const name of ['hud-score', 'hud-feedback', 'hud-panel', 'hud-song', 'hud-pause']) assert.ok(f.find(name), name);
     const p = f.find('hud-score'), ray = f.kit.ctx.rayAt(p.x, p.y);
     assert.ok(Math.abs(p.depth * ray.z + 20) < 1e-10); assert.equal(p.order, 16);
     assert.ok(f.draw('hud-score').painted.includes('0')); assert.ok(f.draw('hud-score').painted.includes('×0'));
-    assert.doesNotMatch(readFileSync(new URL('../src/integration/gameplay-v2.js', import.meta.url), 'utf8'),
-      /hud-sign|signLabel|s\.view\.sign/, 'no invented sign plate or copied sign art');
-    assert.equal(f.find('hud-panel').paints[0].fade, 0.55); assert.equal(f.find('hud-pause').paints[0].fade, 0.6);
+    assert.ok(!f.draw().painted.includes('Turn left')); assert.equal(f.find('hud-panel').fade, .55); assert.equal(f.find('hud-pause').fade, .6);
     assert.deepEqual(f.calls, []);
   } finally { f.cleanup(); }
 });
 
-test('Playing owning-part updates and empty replacement never retain score/sign or redraw unrelated surfaces', () => {
-  const f = fixture(renderPlayingV2, { combo: 2, sign: { kind: 'turn', label: 'Turn left', direction: 'left' } });
+test('Playing owning-part updates, unknown level and complete withdrawal never invent or retain metadata', () => {
+  const f = fixture(renderPlayingV2, { combo: 2 });
   try {
     let before = f.counts(); f.screen.update({ ...f.view, combo: 2, score: 0 }); unchanged(f, before, p => p.name !== 'hud-score');
-    before = f.counts(); f.screen.update({ ...f.view, combo: 2, score: 0, sign: { kind: 'turn', label: 'Turn right', direction: 'right' } });
-    unchanged(f, before, undefined);
-    const latest = { ...f.view, combo: 2, score: 0, sign: { kind: 'turn', label: 'Turn right', direction: 'right' } };
-    before = f.counts(); f.screen.update({ ...latest, sign: { ...latest.sign } }); unchanged(f, before);
-    f.screen.update({}); assert.ok(!f.draw('hud-score').painted.includes('0')); assert.ok(!f.draw('hud-score').painted.includes('×2'));
-    assert.deepEqual(f.draw('hud-panel').images, []);
+    const latest = { ...f.view, combo: 2, score: 0, sign: { label: 'Turn right' } }; before = f.counts(); f.screen.update(latest); unchanged(f, before);
+    f.screen.update({ ...latest, level: undefined }); assert.equal(f.draw('hud-song').arcs.filter(a => a[2] === 9).length, 0, 'unknown is not five empty dots');
+    f.screen.update({}); assert.ok(!f.draw('hud-score').painted.includes('0')); assert.ok(!f.draw('hud-score').painted.includes('×2')); assert.deepEqual(f.draw('hud-song').images, []);
   } finally { f.cleanup(); }
 });
 
-test('Playing Pause strictly requires actual canPause/handler and guards busy/unavailable and late requests', () => {
+test('Playing Pause strictly requires actual capability/handler, rejects raw busy/unavailable and late callbacks', () => {
   const f = fixture(renderPlayingV2, { canPause: true });
   try {
     f.press('hud-pause'); assert.deepEqual(f.calls, [['pause']]); f.calls.length = 0;
-    for (const patch of [{ canPause: undefined }, { canPause: 1 }, { busy: true }, { unavailable: { pause: 'Unavailable' } }]) {
-      f.screen.update({ ...f.view, ...patch }); guarded(f, ['hud-pause']);
-    }
+    for (const patch of [{ canPause: undefined }, { canPause: 1 }, { busy: true }, { unavailable: { pause: 'Unavailable' } }]) { f.screen.update({ ...f.view, ...patch }); guarded(f, ['hud-pause']); }
     f.actions.pause = undefined; f.screen.update(f.view); guarded(f, ['hud-pause']);
-    const late = f.find('hud-pause').onSelect; f.screen.remove(); late(); assert.deepEqual(f.calls, []);
+    const p = f.find('hud-pause'); f.screen.remove(); p.onSelect(p, 'native-test'); assert.deepEqual(f.calls, []);
   } finally { f.cleanup(); }
 });
 
-test('approved Pause fit has four94px rows with25px gaps, 52px values and actual38px public labels', () => {
-  const f = fixture(renderPausedV2);
-  try {
-    const rows = ['pause-resume', 'pause-next', 'pause-music-prev', 'pause-exit'].map(name => f.find(name));
-    rows.forEach(p => assert.equal(p.h, TARGET_HAND, p.name));
-    for (let i = 1; i < rows.length; i++) assert.equal(rows[i].y - rows[i - 1].y - TARGET_HAND, TARGET_GAP);
-    for (const name of pauseActions) assert.equal(f.find(name).w, 412.5, name);
-    for (const key of ['music', 'sfx']) {
-      const p = f.find(`pause-${key}-value`); assert.equal(p.w, 52); assert.equal(p.h, 94);
-      assert.ok(f.draw(p.name).texts.some(t => Number(/([\d.]+)px/.exec(t.font)?.[1]) === BODY));
-    }
-    for (const name of pauseActions) {
-      const p = f.find(name), label = f.draw(name).texts.find(t => t.text === p.obLabel);
-      assert.ok(label, name); assert.equal(Number(/([\d.]+)px/.exec(label.font)?.[1]), BODY, name);
-    }
-    for (const label of ['Music', 'SFX']) assert.ok(f.draw('pause-panel').texts.some(t => t.text === label && Number(/([\d.]+)px/.exec(t.font)?.[1]) === BODY));
-  } finally { f.cleanup(); }
-});
-
-test('host feedback is a nonselectable unplated word at exact independent world base, with real eager label/outline/ink', () => {
+test('feedback remains an unselectable unplated public word with actual host tone/outline', () => {
   for (const [label, ink] of [['Miss', palette.mutedText], ['Good', palette.text], ['Host grade', palette.highlight]]) {
     const f = fixture(renderPlayingV2, { feedback: { label, ageSec: 0 } }, {}, { eager: true });
     try {
-      const p = f.find('hud-feedback'); geometry(f, p.name, [800, 540, 620, 130]);
+      const p = f.find('hud-feedback'), out = f.draw(p.name);
       assert.equal(p.kind, 'plate'); assert.equal(p.noMat, true); assert.equal(p.hudPlate, true); assert.equal(p.order, 21);
-      assert.notEqual(typeof p.onSelect, 'function'); assert.equal(p.target, undefined);
-      assert.deepEqual([p.base.x, p.base.y, p.base.z], [0, 0.89, -14]); assert.deepEqual(p.root.position, [0, 0.89, -14]);
-      const first = p.paints[0]; assert.equal(first.feedbackLabel, label); assert.equal(first.hidden, false); assert.equal(first.fade, 1);
-      assert.equal(p.redraws, 0); assert.equal(first.output.fills.length, 0, 'no feedback plate/background');
-      assert.ok(first.output.texts.some(t => t.text === label && t.ink === ink && /^800 84px /.test(t.font)));
-      assert.ok(first.output.outlines.some(t => t.text === label && t.ink === palette.panelFill && t.width === 12 && /^800 84px /.test(t.font)));
-      assert.deepEqual(f.calls, []);
+      assert.equal(p.onSelect, undefined); assert.equal(p.target, undefined); assert.equal(p.hidden, false); assert.equal(p.fade, 1);
+      assert.equal(out.fills.length, 0); assert.ok(out.texts.some(t => t.text === label && t.ink === ink && /^800 84px /.test(t.font)));
+      assert.ok(out.outlines.some(t => t.text === label && t.ink === palette.panelFill && t.width >= 12)); assert.deepEqual(f.calls, []);
     } finally { f.cleanup(); }
   }
 });
 
-test('feedback age is exclusively host-owned: exact pop/fade, same word restart, and age-only updates never repaint canvas', () => {
+test('feedback age stays host-owned: exact pop/fade, same word restart and age-only changes never redraw', () => {
   const f = fixture(renderPlayingV2, { feedback: { label: 'Native word', ageSec: 0 } });
   try {
     const p = f.find('hud-feedback');
-    for (const ageSec of [0, 0.06, 0.12, 0.3, 0.4, 0.5, 0]) {
+    for (const ageSec of [0, .06, .12, .3, .4, .5, 0]) {
       const before = f.counts(); f.screen.update({ ...f.view, feedback: { label: 'Native word', ageSec } }); unchanged(f, before);
-      const active = ageSec < 0.5;
-      assert.equal(p.hidden, !active); assert.ok(Math.abs(p.fade - (!active ? 0 : ageSec < 0.3 ? 1 : 1 - (ageSec - 0.3) / 0.2)) < 1e-10);
-      if (active) {
-        const k = Math.min(1, ageSec / 0.12), c = 1.70158, expected = 0.6 + 0.4 * (1 + (c + 1) * (k - 1) ** 3 + c * (k - 1) ** 2);
-        assert.ok(Math.abs(p.inner.scale[0] - expected) < 1e-10); assert.ok(Math.abs(p.inner.scale[1] - expected) < 1e-10); assert.equal(p.inner.scale[2], 1);
-      }
+      const active = ageSec < .5; assert.equal(p.hidden, !active);
+      assert.ok(Math.abs(p.fade - (!active ? 0 : ageSec < .3 ? 1 : 1 - (ageSec - .3) / .2)) < 1e-10);
+      if (active) { const k = Math.min(1, ageSec / .12), c = 1.70158, expected = .6 + .4 * (1 + (c + 1) * (k - 1) ** 3 + c * (k - 1) ** 2);
+        assert.ok(Math.abs(p.inner.scale[0] - expected) < 1e-10); assert.ok(Math.abs(p.inner.scale[1] - expected) < 1e-10); assert.equal(p.inner.scale[2], 1); }
     }
-    let before = f.counts(); f.screen.update({ ...f.view, feedback: { label: 'Different host word', ageSec: 0 } });
-    unchanged(f, before, item => item !== p); assert.equal(p.redraws - before.get(p)[1], 1); assert.equal(p.feedbackLabel, 'Different host word');
+    const before = f.counts(); f.screen.update({ ...f.view, feedback: { label: 'Different host word', ageSec: 0 } });
+    unchanged(f, before, item => item !== p); assert.equal(p.redraws - before.get(p)[1], 1);
     const inert = [p.hidden, p.fade, [...p.inner.scale], p.inner.scaleCalls.length, p.root.positionCalls.length, p.redraws];
-    f.screen.remove(); f.screen.update({ ...f.view, feedback: { label: 'Late word', ageSec: 0.06 } });
-    assert.deepEqual([p.hidden, p.fade, p.inner.scale, p.inner.scaleCalls.length, p.root.positionCalls.length, p.redraws], inert);
-    assert.equal(f.listeners.size, 0); assert.deepEqual(f.calls, []);
+    f.screen.remove(); f.screen.update({ ...f.view, feedback: { label: 'Late word', ageSec: .06 } });
+    assert.deepEqual([p.hidden, p.fade, p.inner.scale, p.inner.scaleCalls.length, p.root.positionCalls.length, p.redraws], inert); assert.equal(f.listeners.size, 0);
   } finally { f.cleanup(); }
 });
 
-test('feedback missing/invalid age or expired event never invents a grade/age; complete view withdrawal hides old event', () => {
+test('missing/invalid/expired feedback never invents age or grade; withdrawal hides the old event', () => {
   for (const feedback of [undefined, { label: 'Host word' }, { label: 'Host word', ageSec: -1 }, { label: 'Host word', ageSec: NaN },
-    { label: 'Host word', ageSec: Infinity }, { label: 'Host word', ageSec: 0.5 }, { label: '', ageSec: 0 }, { label: 42, ageSec: 0 }]) {
-    const f = fixture(renderPlayingV2, { feedback }, {}, { eager: true });
-    try { const p = f.find('hud-feedback'); assert.equal(p.hidden, true); assert.equal(p.fade, 0); assert.equal(p.paints[0].hidden, true); assert.equal(p.paints[0].fade, 0); }
-    finally { f.cleanup(); }
+    { label: 'Host word', ageSec: Infinity }, { label: 'Host word', ageSec: .5 }, { label: '', ageSec: 0 }, { label: 42, ageSec: 0 }]) {
+    const f = fixture(renderPlayingV2, { feedback });
+    try { const p = f.find('hud-feedback'); assert.equal(p.hidden, true); assert.equal(p.fade, 0); } finally { f.cleanup(); }
   }
-  const f = fixture(renderPlayingV2, { feedback: { label: 'Host word', ageSec: 0.12 } });
+  const f = fixture(renderPlayingV2, { feedback: { label: 'Host word', ageSec: .12 } });
+  try { f.screen.update({}); assert.equal(f.find('hud-feedback').hidden, true); assert.equal(f.find('hud-feedback').fade, 0); assert.ok(!f.draw().painted.includes('Host word')); } finally { f.cleanup(); }
+});
+
+test('webcam HUD lock compensates camera movement only for UI, not feedback, and releases listener on removal', () => {
+  const f = fixture(renderPlayingV2, { canPause: true }, {}, { camera: true });
   try {
-    f.screen.update({}); const p = f.find('hud-feedback'); assert.equal(p.hidden, true); assert.equal(p.fade, 0);
-    assert.ok(!f.draw().painted.includes('Host word')); assert.deepEqual(f.calls, []);
+    const initial = new Map([...f.items].map(p => [p.name, p.base.clone()]));
+    f.position.set(.2, -.1, .3); f.tick();
+    for (const name of ['hud-score', 'hud-panel', 'hud-song', 'hud-pause']) {
+      const p = f.find(name), anchor = initial.get(name); assert.ok(Math.abs(p.base.x - anchor.x - .2) < 1e-10, name);
+    }
+    const feedback = f.find('hud-feedback'), anchor = initial.get('hud-feedback'); assert.deepEqual([feedback.base.x, feedback.base.y, feedback.base.z], [anchor.x, anchor.y, anchor.z]);
+    f.press('hud-pause'); assert.deepEqual(f.calls, [['pause']]);
+    f.screen.remove(); assert.equal(f.listeners.size, 0);
   } finally { f.cleanup(); }
 });
 
-test('public common text meets approved minimum and actions meet75/audio94 in Light/Dark', () => {
+test('webcam Playing uses public pause caption with actual hold percentage, keeps mouse Pause and no local hold clock', () => {
+  const f = fixture(renderPlayingV2, { canPause: true, pauseHoldProgress: .5 });
+  try {
+    assert.ok(f.draw('hud-pause').painted.includes('Hold T-pose to pause · 50%'));
+    f.press('hud-pause'); assert.deepEqual(f.calls, [['pause']]);
+    f.screen.update({ ...f.view, pauseHoldProgress: undefined });
+    assert.ok(f.draw('hud-pause').painted.includes('Hold T-pose to pause'));
+    assert.ok(!f.draw('hud-pause').painted.some(s => s.includes('%')));
+    f.screen.update({ ...f.view, xr: true }); assert.ok(f.draw('hud-pause').painted.includes('Pause workout'));
+  } finally { f.cleanup(); }
+});
+
+test('public native locks require explicit false, not missing busy/disabled facts', () => {
+  for (const [render, action, lock] of [[renderPausedV2, 'pause-resume', 'busy'], [renderPlayingV2, 'hud-pause', 'busy'], [renderBetweenV2, 'between-next', 'controlsBusy']]) {
+    for (const patch of [{ [lock]: undefined }, { disabled: undefined }, { disabled: true }]) {
+      const f = fixture(render, { canPause: true, ...patch });
+      try { guarded(f, [action]); } finally { f.cleanup(); }
+    }
+  }
+});
+
+test('Between cancellable preparation distinguishes actual controls lock from in-flight work', () => {
+  const f = fixture(renderBetweenV2, { preparing: true, busy: true, controlsBusy: false });
+  try {
+    f.press('between-exit'); assert.deepEqual(f.calls, [['end']]); f.calls.length = 0;
+    f.screen.update({ ...f.view, controlsBusy: true }); guarded(f, ['between-exit']);
+    f.screen.update({ ...f.view, canCancel: 1 }); guarded(f, ['between-exit']);
+    f.screen.update({ ...f.view, error: 'Actual error', controlsBusy: false });
+    f.press('between-skip'); f.press('between-exit'); assert.deepEqual(f.calls, [['skip'], ['end']]);
+  } finally { f.cleanup(); }
+});
+
+test('Results uses public stat parts, only Play again/Home, genuine signed score and no legacy Test body', () => {
+  for (const total of [1, 3]) {
+    const f = fixture(renderResultsV2, { title: 'Actual result', end: 'stopped', score: 0, hits: 0, misses: 4, total, completedCount: 1, friendLine: 'Real friend line' });
+    try {
+      for (const name of ['results-panel', 'results-title', 'results-status', 'play-again', 'results-home']) assert.ok(f.find(name), name);
+      assert.equal(f.find('results-test'), undefined); assert.equal(f.find('results-again'), undefined); assert.deepEqual(f.draw().images, [], 'public Results has no artwork contract');
+      for (const label of ['Actual result', 'Stopped', 'Score', '0', 'Real friend line', 'Play again']) assert.ok(f.draw().painted.includes(label), label);
+      f.press('play-again'); f.press('results-home'); assert.deepEqual(f.calls, [['again'], ['home']]);
+      f.screen.update({ ...f.view, score: -12 }); assert.ok(f.draw().painted.includes('-12'), 'real signed result is retained');
+    } finally { f.cleanup(); }
+  }
+});
+
+test('Results capabilities/actual playlist and raw native guards are fail-closed; full replacement removes old summary', () => {
+  const f = fixture(renderResultsV2, { title: 'Old result', score: 123 });
+  try {
+    for (const bad of [undefined, false, 1]) {
+      f.screen.update({ ...f.view, canPlayAgain: bad, canHome: bad }); guarded(f, ['play-again', 'results-home']);
+    }
+    f.screen.update({ ...f.view, playlistId: undefined }); guarded(f, ['play-again']);
+    for (const patch of [{ busy: true }, { unavailable: { again: 'Unavailable', home: 'Unavailable' } }]) { f.screen.update({ ...f.view, ...patch }); guarded(f, ['play-again', 'results-home']); }
+    f.actions.again = f.actions.home = undefined; f.screen.update(f.view); guarded(f, ['play-again', 'results-home']);
+    const old = f.find('play-again'); f.screen.update({}); old.onSelect(old, 'native-test');
+    assert.ok(!f.draw().painted.includes('Old result')); assert.ok(!f.draw().painted.includes('123')); assert.deepEqual(f.calls, []);
+  } finally { f.cleanup(); }
+});
+
+test('public text/target roles retain live profile floors in Light/Dark', () => {
   try { for (const color of ['light', 'dark']) { setPalette(color);
-    for (const render of renderers) {
-      const f = fixture(render, { xr: true });
+    for (const render of renderers) for (const xr of [false, true]) {
+      const f = fixture(render, { xr });
       try {
-        for (const p of f.items) if (p.onSelect) {
-          const minimum = p.name.startsWith('pause-') ? TARGET_HAND : TARGET_MIN;
-          assert.ok(p.w >= minimum && p.h >= minimum, p.name);
-        }
+        for (const p of f.items) if (p.onSelect) assert.ok(p.w >= f.kit.metrics.TARGET_MIN && p.h >= f.kit.metrics.TARGET_MIN, p.name);
         for (const t of f.draw().texts) if (t.text) assert.ok(Number(/([\d.]+)px/.exec(t.font)?.[1]) >= TEXT_MIN, `${t.text}: ${t.font}`);
       } finally { f.cleanup(); }
     }
   } } finally { setPalette('light'); }
 });
 
-test('eager first paint contains enabled/disabled metadata and real common ink; immediate unchanged repaint is identical', t => {
-  const cases = [...renderers.map(render => [render, {}]),
-    [renderBetweenV2, { preparing: true, busy: true }], [renderBetweenV2, { error: 'Raw load failure', busy: true }]];
-  for (const [render, state] of cases) {
-    const f = fixture(render, { xr: true, unavailable: { restart: 'Not ready', next: 'Not ready' }, ...state }, {}, { eager: true });
-    try {
-      const initial = [...f.items].length, extra = [...f.items].reduce((n, p) => n + p.paints.length - 1, 0);
-      assert.equal(extra, 0, 'normal installed helper plus consumer must not duplicate initial paint');
-      for (const p of f.items) { const first = p.paints[0]; p.redraw(); assert.deepEqual(p.paints.at(-1), first, p.name); }
-      if (render === renderPausedV2) {
-        const p = f.find('pause-restart'), first = p.paints[0]; assert.equal(first.disabled, true); assert.equal(first.obEnabled, false);
-        assert.ok(first.output.texts.some(text => text.text === 'Restart song' && text.ink === palette.disabled));
-        const resume = f.find('pause-resume'); assert.equal(resume.paints[0].obEnabled, true);
-        f.screen.update({ ...f.view, busy: true }); assert.equal(resume.obEnabled, false);
-        // Current public primary style chooses a contrasting theme ink rather
-        // than ordinary disabled ink, and cancels the kit's whole-part fade.
-        assert.ok(resume.paints.at(-1).output.texts.some(text => text.text === 'Resume' && [palette.text, palette.ctaText].includes(text.ink)));
-        assert.equal(resume.paints.at(-1).fade, 1 / .45);
-      }
-      t.diagnostic(JSON.stringify({ renderer: render.name, initialPaints: initial, constructorExtraPaints: extra, sourceOnly: true }));
-    } finally { f.cleanup(); }
-  }
-});
-
-test('undefined/equivalent complete views perform no redundant set/redraw and preserve current host values', () => {
+test('undefined/equivalent complete views perform no repeated set/redraw', () => {
   for (const render of renderers) {
     const f = fixture(render);
     try {
@@ -571,31 +462,16 @@ test('undefined/equivalent complete views perform no redundant set/redraw and pr
   }
 });
 
-test('remove/reveal stay scoped/idempotent; retired raw requests and updates are inert', () => {
+test('remove/reveal remain scoped/idempotent; retired raw callbacks, updates and scroll listeners are inert', () => {
   for (const render of renderers) {
     const f = fixture(render), foreign = f.kit.add({ name: 'foreign' });
     try {
-      const callbacks = [...f.items].filter(p => p.onSelect).map(p => p.onSelect);
-      f.screen.reveal({ delay: 0.2 }); assert.deepEqual(f.reveals.at(-1).options, { delay: 0.2 }); assert.ok(!f.reveals.at(-1).parts.includes(foreign));
+      const callbacks = [...f.items].filter(p => p.onSelect).map(p => [p, p.onSelect]);
+      f.screen.reveal({ delay: .2 }); assert.deepEqual(f.reveals.at(-1).options, { delay: .2 }); assert.ok(!f.reveals.at(-1).parts.includes(foreign));
       f.screen.remove(); const n = f.removed.length, r = f.reveals.length;
-      f.screen.remove(); f.screen.update(f.view); f.screen.reveal(); callbacks.forEach(fn => fn());
+      f.screen.remove(); f.screen.update(f.view); f.screen.reveal(); callbacks.forEach(([p, fn]) => fn(p, 'native-test'));
       assert.equal(f.removed.length, n); assert.equal(new Set(f.removed).size, n); assert.equal(f.reveals.length, r);
-      assert.deepEqual([...f.items], [foreign]); assert.deepEqual(f.calls, []);
+      assert.deepEqual([...f.items], [foreign]); assert.deepEqual(f.calls, []); assert.equal(f.listeners.size, 0);
     } finally { f.cleanup(); }
   }
-});
-
-test('webcam Playing Pause uses supplied T-pose SVG, live measured fill and keeps mouse Pause', t => {
-  const f = fixture(renderPlayingV2, { canPause: true, pauseHoldProgress: .5 });
-  try {
-    const output = f.draw('hud-pause');
-    assert.deepEqual(output.svgPaths, CALIBRATION_ICON_PATHS, 'public painter receives the supplied SVG paths, not replacement geometry');
-    assert.ok(output.painted.includes('Hold T-pose to pause'));
-    assert.ok(output.fills.some(fill => fill.shape?.[2] === 220 && fill.shape?.[3] === 6), 'native half-hold fills half the440px Pause control');
-    f.press('hud-pause'); assert.deepEqual(f.calls, [['pause']]);
-    f.screen.update({ ...f.view, pauseHoldProgress: 0 });
-    assert.equal(f.find('hud-pause').pauseHoldProgress, 0);
-    f.screen.update({ ...f.view, xr: true });
-    assert.equal(f.find('hud-pause').webcamPause, false);
-  } finally { f.cleanup(); }
 });

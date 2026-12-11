@@ -26,7 +26,7 @@ const packageTargetStart = source.indexOf("function libraryPackageTarget(");
 const packageTargetEnd = source.indexOf("\nfunction activateLibraryCollection", packageTargetStart);
 const abortableStart = source.indexOf("function abortablePreparation("), abortableEnd = source.indexOf("\n}", abortableStart) + 2;
 const Native = vm.runInNewContext(`${source.slice(packageTargetStart, packageTargetEnd)}\n${source.slice(abortableStart, abortableEnd)}\nclass Native {
-${["getHostedGameplayHudSnapshot", "setHostedXrHudVisible", "releaseHostedVr", "playInHosted", "playInHostedVr", "endHostedPlay", "authoredTransitionsForContent", "syncAuthoredTransitionPresentation", "syncXrHud", "holdContentForXrEntry", "teardown", "isCurrent"].map(method).join("\n")}
+${["getHostedGameplayHudSnapshot", "setHostedXrHudVisible", "releaseHostedVr", "playInHosted", "playInHostedVr", "endHostedPlay", "authoredTransitionsForContent", "syncAuthoredTransitionPresentation", "syncXrHud", "holdContentForXrEntry", "releaseMemorySongFamily", "cancelBodyTracking", "teardown", "isCurrent"].map(method).join("\n")}
 }; Native`, {
   projectHostedGameplayFeedback, authoredTransitionStateAt, difficultyLevels, AbortSignal, DOMException,
   boundedString: (value, fallback) => typeof value === "string" ? value : fallback,
@@ -102,7 +102,7 @@ for (const xr of [false, true]) test(`hosted ${xr ? "VR" : "2D"} HUD reads actua
   const f = fixture({ xr });
   assert.deepEqual(plain(f.game.getHostedGameplayHudSnapshot()), {
     score: 456, combo: 7, sign: { kind: "boxing", label: "BOXING", direction: null }, level: 3,
-    positionSec: 2, durationSec: 120, feedback: { label: "Great", ageSec: 0.1 }
+    positionSec: 2, durationSec: 120, feedback: { label: "Great", ageSec: 0.1 }, pauseHoldProgress: 0
   });
   assert.equal(f.calls.gameplay, 1);
   assert.equal(f.calls.audio, 1);
