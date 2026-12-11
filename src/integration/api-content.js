@@ -246,7 +246,7 @@ export function waitForToken(tokenReady, ms) {
  * POST /v1/picks for a signed-in athlete (free for playlist songs).
  * @typedef {(song: {provider: string, mapId: string}, via: "daily" | "playlist", signal?: AbortSignal) => Promise<unknown>} Pick
  * @typedef {(bundle: Parameters<typeof exportConvertedPackages>[0]["bundle"], song: Uint8Array, source: ExportedSource, options?: {encodedFamilyJson?: string}) => Promise<{collectionId: string, packageId: string}>} ImportConverted
- * @typedef {{importPackages: ImportPackages | null, importConverted?: ImportConverted, pick?: Pick, recipe?: SelectedRecipe | null, resumeJob?: import('./next-song.js').SongJob, signal?: AbortSignal, checkpoint?: () => Promise<void>, onProgress?: (progress: SongProgress) => void, sourceVendor?: AeroBeatSaverVendorService, decode?: typeof decode, encodeVorbis?: typeof encodeVorbis}} SongPorts
+ * @typedef {{importPackages: ImportPackages | null, importConverted?: ImportConverted, pick?: Pick, readOnly?: boolean, recipe?: SelectedRecipe | null, resumeJob?: import('./next-song.js').SongJob, signal?: AbortSignal, checkpoint?: () => Promise<void>, onProgress?: (progress: SongProgress) => void, sourceVendor?: AeroBeatSaverVendorService, decode?: typeof decode, encodeVorbis?: typeof encodeVorbis}} SongPorts
  */
 
 /** @typedef {{musicalVariants: {profile: "selected-v1", mode: "flow" | "boxing" | "mixed", lane: "off" | "90" | "360", knees?: boolean}}} SelectedRecipe */
@@ -462,6 +462,9 @@ export async function prepareApiSong(api, map, ports, say, via = "playlist") {
   const selector = selectedSelector(ports.recipe);
   // Snapshot before awaiting the service: changing Preview cannot retarget in-flight work.
   ports = { ...ports, recipe: selector === null ? null : { musicalVariants: JSON.parse(selector) } };
+  // Selected preparation requires a real DONE authorization; speculative Preview
+  // must defer it, not manufacture readiness or submit work before Workout.
+  if (ports.readOnly && selector !== null) throw new Error("Selected workout preparation waits for Workout");
   const selected = selector === null ? null : await resolveSelectedSong(api, map, ports, selector, via);
   let chartKey = selected?.chartKey ?? (ports.resumeJob ? await resolveOrdinarySong(api, map, ports, via) : null);
   const buildPorts = { ...ports, packageResponse: selected?.packageResponse, audioResponse: selected?.audioResponse };
@@ -470,7 +473,7 @@ export async function prepareApiSong(api, map, ports, say, via = "playlist") {
   // Keep that nonfatal activity callback only for private YouTube; uploads skip it.
   /** @type {Promise<ApiResponse | void>} */
   let ordinaryPick = Promise.resolve();
-  if (selector === null && !ports.resumeJob && api.signedIn && ports.pick && map.provider !== "upload") {
+  if (!ports.readOnly && selector === null && !ports.resumeJob && api.signedIn && ports.pick && map.provider !== "upload") {
     songProgress(ports, { phase: "request" });
     ordinaryPick = beatsaver
       ? api.submitPick({ provider: map.provider, mapId: map.mapId, via }, ports.signal).catch(error => {
@@ -490,7 +493,7 @@ export async function prepareApiSong(api, map, ports, say, via = "playlist") {
   const [initialBuild, initialPick] = await Promise.all([build(), ordinaryPick]);
   let built = initialBuild;
   await songCheckpoint(ports);
-  if (!built.ok && built.packageMissing === true && selector === null && !ports.resumeJob && beatsaver) {
+  if (!ports.readOnly && !built.ok && built.packageMissing === true && selector === null && !ports.resumeJob && beatsaver) {
     say("Preparing song on server…", 0);
     chartKey = await resolveOrdinarySong(api, map, ports, via, initialPick || undefined);
     await songCheckpoint(ports);
@@ -626,13 +629,13 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
     preparationKey: apiSongPreparationKey,
 
     /** @param {ApiMap} map @param {"daily" | "playlist"} [via]
-     * @param {{signal?: AbortSignal, checkpoint?: () => Promise<void>, recipe?: SelectedRecipe | null, resumeJob?: import('./next-song.js').SongJob, background?: boolean, prewarmAudio?: boolean, onProgress?: (progress: SongProgress) => void}} [background]
+     * @param {{signal?: AbortSignal, checkpoint?: () => Promise<void>, recipe?: SelectedRecipe | null, resumeJob?: import('./next-song.js').SongJob, background?: boolean, readOnly?: boolean, prewarmAudio?: boolean, onProgress?: (progress: SongProgress) => void}} [background]
      * Foreground now has a signal too; background:false distinguishes it from prefetch. */
     prepare: async (map, via, background) => {
       const signal = background?.signal;
       const prefetch = Boolean(signal) && background?.background !== false;
       /** @type {SongPorts} */
-      const selectedPorts = { ...ports, recipe: background?.recipe ?? null, signal,
+      const selectedPorts = { ...ports, recipe: background?.recipe ?? null, signal, readOnly: background?.readOnly === true,
         checkpoint: background?.checkpoint, onProgress: background?.onProgress, resumeJob: background?.resumeJob,
         // Preparation validates an immutable family; it never selects/persists it.
         importConverted: (bundle, song, source, encoded) => game.prepareConvertedSong(bundle, song, source, { ...background, ...encoded, deferRefresh: prefetch })

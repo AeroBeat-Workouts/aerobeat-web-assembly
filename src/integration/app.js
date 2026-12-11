@@ -108,6 +108,9 @@ const nextSong = createNextSongPreparation(async (map, via, options, run) => {
   // A cache miss must never generate charts on the athlete's XR render thread.
   const song = apiContent.isApiSong(map) ? map : { ...map, provider: "beatsaver", mapId: map.id };
   const selection = await apiContent.prepare(song, via, { ...options, recipe, deferRefresh: options.background,
+    // Preview owners have no run purpose until actual Workout promotion.
+    // Authorized next-song prefetch already belongs to a real playing run.
+    readOnly: options.background && !run.purpose,
     ...(options.background ? { prewarmAudio: true } : {}) });
   options.signal.throwIfAborted();
   if (!selection) throw new Error("The server could not prepare this song");

@@ -8,6 +8,7 @@ import { unzipSync, zipSync } from 'fflate';
 import { serverFinalFixture } from './server-final-fixture.js';
 import { sourceAudioFixture, providerZipResponse, sourceDownloadUrl, sha256 } from './source-audio-fixture.js';
 import { persistPackages } from '../src/integration/library-import.js';
+import { createNextSongPreparation } from '../src/integration/next-song.js';
 import { prepareConvertedSongInMemory } from '../src/integration/package-import-worker.js';
 import { activityBody, apiSongPreparationKey, buildSongPackages, createApiClient, createApiContent, fetchPremiumPlaylists, loadMenuContentFromApi, prepareApiSong, recordActivity, toMenuPlaylist } from '../src/integration/api-content.js';
 
@@ -221,6 +222,62 @@ test('signed-in ordinary120s caller deadline detaches and resume GETs the first 
     assert.equal(calls[before].url.pathname, location); assert.equal(calls[before].method, 'GET');
     assert.ok(calls.filter(call => call.url.pathname.startsWith('/v1/requests/')).every(call => call.url.pathname === location && call.method === 'GET'));
   } finally { t.mock.timers.reset(); }
+});
+
+for (const cached of [true, false]) test(`speculative Preview ordinary ${cached ? 'cached warm import' : 'cache miss'} is GET-only`, async () => {
+  const fixture = await sourceAudioFixture(); let posts = 0, imports = 0;
+  const { api, calls } = sourceTransport(fixture, { override: (_input, options) => {
+    if (options.method === 'POST') { posts++; return Response.json({ code: 'Preview must not submit' }, { status: 403 }); }
+    if (!cached) return Response.json({ code: 'provider_not_found' }, { status: 404 });
+  } });
+  const pending = prepareApiSong(api, map, { readOnly: true, pick: noFallback, importPackages: null,
+    importConverted: async () => { imports++; return { collectionId: 'warm', packageId: 'warm' }; } }, () => {});
+  if (cached) assert.equal((await pending).collectionId, 'warm');
+  else await assert.rejects(pending, /provider_not_found/);
+  assert.equal(posts, 0); assert.equal(imports, cached ? 1 : 0);
+  assert.ok(calls.every(call => call.method === 'GET'));
+});
+
+test('speculative selected Preview never submits generation', async () => {
+  let posts = 0;
+  const api = createApiClient({ signedIn: () => true, fetch: async (_input, options = {}) => {
+    if (options.method === 'POST') posts++;
+    return Response.json({ code: 'not cached' }, { status: 404 });
+  } });
+  await assert.rejects(prepareApiSong(api, map, { readOnly: true, recipe: selectedRecipe(), pick: noFallback, importPackages: noFallback }, () => {}));
+  assert.equal(posts, 0);
+});
+
+for (const cached of [true, false]) test(`actual app Preview caller refresh/difficulty is GET-only, then ${cached ? 'reuses warm family' : 'Workout submits once'}`, async () => {
+  const fixture = await sourceAudioFixture(); let posts = 0, imports = 0, ready = cached;
+  const location = '/v1/requests/actual-workout-only';
+  const transport = sourceTransport(fixture, { override: (input, options) => {
+    const path = new URL(input).pathname;
+    if (options.method === 'POST') { posts++; return Response.json({ state: 'queued' }, { status: 202, headers: { location } }); }
+    if (path === location) { ready = true; return Response.json({ state: 'done', chartKey: 'workout-key', packageSha256: 'service-digest' }); }
+    if (!ready && path.endsWith('/package')) return Response.json({ code: 'provider_not_found' }, { status: 404 });
+  } });
+  const content = createApiContent({ fetch: transport.fetch, getToken: () => 'unit-token', signedIn: () => true, pick: noFallback, say() {},
+    game: { prepareConvertedSong: async () => { imports++; return { collectionId: 'warm', packageId: 'warm' }; } } });
+  // Execute the real app callback, not a duplicate forwarding implementation.
+  const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+  const callback = app.split('const nextSong = createNextSongPreparation(')[1].split('}, async (selection, { signal }) =>')[0] + '}';
+  const prepare = new Function('apiContent', 'selectedApiRecipe', `return (${callback});`)(content, () => null);
+  let completed = deferred();
+  const owner = createNextSongPreparation(async (...args) => { try { return await prepare(...args); } finally { completed.resolve(); } });
+  let preview;
+  for (const difficulty of [1, 4]) {
+    owner.clear(); completed = deferred(); preview = { recipe: {}, settings: { difficulty } };
+    owner.start(preview, map, 'playlist'); await completed.promise; await turn();
+    assert.equal(posts, 0, 'neither Preview entry nor difficulty refresh may submit');
+  }
+  const beforeImports = imports;
+  preview.purpose = 'play'; // Same promotion as startRun, after real Workout admission.
+  const result = await owner.take(preview, map, 'playlist');
+  assert.equal(result.collectionId, 'warm'); assert.equal(posts, cached ? 0 : 1);
+  assert.equal(imports, cached ? beforeImports : 1, 'cached warm family stays reusable without repeated preparation');
+  assert.deepEqual(transport.calls.filter(call => call.url.pathname.startsWith('/v1/requests/')).map(call => [call.method, call.url.pathname]), cached ? [] : [['GET', location]]);
+  owner.clear();
 });
 
 test('ordinary guest cache miss polls actual Location then acquires one verified provider ZIP', async () => {
