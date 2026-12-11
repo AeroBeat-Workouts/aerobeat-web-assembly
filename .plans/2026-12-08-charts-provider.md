@@ -4,7 +4,11 @@ Mock-up batch for home-v2, to start AFTER the current republish (critic round 1 
 Owner: Task Lead session-81394790-6fbe-47f5-96ee-ccb07274e792. Kit items go to Lead 92 (session-92c70166).
 Execution Bead: `aerobeat-web-assembly-wl0bg`, claimed by this session Dec 10 16:22, linked from the completed R3 task `f3fm2`. Live acceptance rows remain in this session's tracker, not duplicated here.
 
-## Next approved UI round — Dec 10 14:19 via C4
+## Current work — Dec11 Home / Preview revision
+
+C4 assigned this Lead the consumer intake and affected QA for supplier92's Slice A Preview, then Slice B Home, on Dec11 08:15 ET. Active execution plan: `.plans/2026-12-11-home-preview-revision.md`; Beads `9fm68` / `8rbt8`. SparkD standing claim is confirmed assigned for serial existing tools. Routine home-v2 review publication is pre-approved through6364, not a release. Await published A pin/exact contract; no new build or acceptance yet. Prior31 acceptance rows and evidence levels remain intact. The following Dec10 sections are historical checkpoints, not new instructions to rerun healthy work.
+
+## Previous approved UI round — Dec 10 14:19 via C4
 - Lead 92 owns the shared Preview header/song-center redesign, Home scroll-mask correction and AeroBeat provider branding. This host supplies props/actions and adopts the shared pin; game adoption remains with Lead 467.
 - Playlist header: larger thumbnail/completion ring, saved/share/report buttons, creator/length/description with Read More, separate Workout row, row Shuffle/fixed fade and song thumbnails.
 - Song editor stays in the center panel without rebuilding Modifiers; Close returns to Settings. Supply song/artist/mapper/length/artwork, descriptions, share/report/audio-preview callbacks; Play/Skip, latest Difficulty/Charts and Reset to playlist settings.
