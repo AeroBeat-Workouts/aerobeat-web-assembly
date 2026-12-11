@@ -13,6 +13,7 @@ import { AeroGameMediaLeaseCoordinator } from '../src/media-lease-coordinator.js
 import { createBrowserVideoMediaFacade, createLiveCameraSourceDescriptor } from '@aerobeat/web-video';
 import { createLockedVideoFrameSource, createLockedProductionCvService } from '../src/production-cv-service.js';
 import { createCalibrationProfile } from '../src/integration/calibration-profile.js';
+import { createAeroGameServiceGraph } from '../src/service-graph.js';
 
 const source = await readFile(new URL('../src/index.js', import.meta.url), 'utf8');
 function method(name, imports) {
@@ -83,7 +84,7 @@ function harness(t, { cold = false, audioOnly = false } = {}) {
   const imports={isBodyMetricsProfile,captureXrBodyMetrics,isXrBodyMetrics,restoreXrBodyMetrics,xrTposeCalibration,xrModeCalibration,xrRendererRig,defaultWorkoutModifiers,createLiveCameraSourceDescriptor,createLockedVideoFrameSource,
     aeroGameMediaLeaseCoordinator:lease,document:doc,performance:{now:()=>now},XR_LOSS_PAUSE_MS:300,XR_TPOSE_HOLD_MS:1000,
     requestAnimationFrame:callback=>{callbacks.set(++seq,callback);return seq;},cancelAnimationFrame:id=>callbacks.delete(id)};
-  for(const name of ['attachRetainedCamera','updateCameraIdentity','getBodyCalibrationSnapshot','captureBodyMetrics','getBodyFramingSnapshot','cancelBodyTracking','cancelBodyCalibration','restoreBodyCalibrationForPlay','requestBodyCalibration','runBodyCalibrationFrame','canRequestPausedBodyCalibration','isPausedBodyCalibrationCurrent','requestPausedBodyCalibration','advancePausedBodyCalibration','cancelPausedBodyCalibration']) game[name]=method(name,imports);
+  for(const name of ['setWebcamCalibrationCaptureEnabled','attachRetainedCamera','updateCameraIdentity','getBodyCalibrationSnapshot','captureBodyMetrics','getBodyFramingSnapshot','cancelBodyTracking','cancelBodyCalibration','restoreBodyCalibrationForPlay','requestBodyCalibration','runBodyCalibrationFrame','canRequestPausedBodyCalibration','isPausedBodyCalibrationCurrent','requestPausedBodyCalibration','advancePausedBodyCalibration','cancelPausedBodyCalibration']) game[name]=method(name,imports);
   const tick=(time,sample)=>{now=time;if(sample!==undefined)latest=sample;game.runBodyCalibrationFrame(game.bodyCalibration,now);};
   t.after(async()=>{await game.cancelBodyCalibration();input.destroy();unregister();});
   const pump=(time,sample)=>{
@@ -99,6 +100,38 @@ function harness(t, { cold = false, audioOnly = false } = {}) {
     pausedTick(time,sample){now=time;if(sample!==undefined)latest=sample;return game.advancePausedBodyCalibration();},
     callbacks,updates,get started(){return started;},get stopped(){return stopped;}};
 }
+
+test('desired webcam capture permission survives real service graph recreation before any pose measurement',async t=>{
+  // Execute the exact connection-time graph creation/application block, without
+  // constructing browser UI or claiming a full DOM disconnect/reconnect journey.
+  const start=source.indexOf('      this.graph = this.serviceGraphFactory(');
+  const end=source.indexOf('      if (typeof graph.renderer.setDebugCameraAuthoringInputEnabled',start);
+  assert.ok(start>=0&&end>start);
+  const connectGraph=Function(source.slice(start,end));
+  const game={graph:null,instanceId:'capture-permission',serviceGraphFactory:createAeroGameServiceGraph};
+  game.setWebcamCalibrationCaptureEnabled=method('setWebcamCalibrationCaptureEnabled',{});
+  assert.match(source,/this\.webcamCalibrationCaptureEnabled = true;/,'new Root defaults to existing SDK behavior');
+  game.setWebcamCalibrationCaptureEnabled(false);
+  const graphs=[];
+  t.after(async()=>{for(const graph of graphs){
+    for(const service of ['content','authoring','input','profiles','gameplay','renderer','video'])graph[service].destroy();
+    await graph.cv.dispose();await graph.audio.destroy();
+  }});
+  for(let generation=1;generation<=2;generation++){
+    game.connectedGeneration=generation;connectGraph.call(game);graphs.push(game.graph);
+    const input=game.graph.input;
+    if(generation===2)assert.notEqual(input,graphs[0].input,'new real graph owns a different native input');
+    for(let n=0;n<=2500;n+=250)input.processPoseSample(frame(n,{tpose:true}));
+    assert.equal(input.captureBodyMetrics(),null,'stored false reaches fresh input before the first hold');
+    assert.equal(input.getSnapshot().calibration.calibrationId,null);
+    game.setWebcamCalibrationCaptureEnabled(true);
+    for(let n=2750;n<=5000;n+=250)input.processPoseSample(frame(n,{tpose:true}));
+    assert.ok(input.captureBodyMetrics(),'explicit permission enables genuine native measurement');
+    game.setWebcamCalibrationCaptureEnabled(false);game.graph=null;
+  }
+  assert.throws(()=>game.setWebcamCalibrationCaptureEnabled('false'),TypeError);
+  assert.equal(game.webcamCalibrationCaptureEnabled,false);
+});
 
 for(const restored of [false,true])test(`cold webcam metadata preserves the first native owner through ${restored?'restore':'measurement'}`,async t=>{
   const h=harness(t,{cold:true}), saved=restored?webcamProfile():null;
@@ -118,7 +151,9 @@ for(const restored of [false,true])test(`cold webcam metadata preserves the firs
 });
 
 test('pre-song webcam measures native T-pose without content/gameplay/audio or Home gating fiction',async t=>{
-  const h=harness(t); const result=await h.game.requestBodyCalibration({source:'webcam'});
+  const h=harness(t); h.game.setWebcamCalibrationCaptureEnabled(false);
+  const result=await h.game.requestBodyCalibration({source:'webcam'});
+  assert.equal(h.game.webcamCalibrationCaptureEnabled,true,'explicit normal entry enables new native measurements');
   assert.equal(result.status,'pending');assert.equal(result.calibrationId,null);assert.equal(h.started,1);
   for(let n=0;n<=2000;n+=250)h.tick(n,frame(n,{tpose:true,full:true}));
   const snapshot=h.game.getBodyCalibrationSnapshot();
@@ -128,6 +163,7 @@ test('pre-song webcam measures native T-pose without content/gameplay/audio or H
   assert.equal(h.game.getBodyFramingSnapshot().fullBodyVisible,true);
   assert.ok(Object.isFrozen(h.game.getBodyFramingSnapshot().visible));
   await h.game.cancelBodyCalibration();
+  assert.equal(h.game.webcamCalibrationCaptureEnabled,false,'ending calibration disables only new capture');
   assert.equal(h.game.restoreBodyCalibrationForPlay(),true);
   assert.equal(h.input.getCalibrationModel().freshCalibrationRequired,true);
   h.input.processPoseSample(frame(2100),{sourceAspectRatio:4/3,sourceChangeId:h.game.lastCameraIdentity});
@@ -377,9 +413,14 @@ for (const restored of [false,true]) test(`scheduled webcam pump stays live on H
   for(let n=0;n<=2000;n+=250)h.pump(n,frame(n,{tpose:!restored,full:true}));
   const committed=h.game.getBodyCalibrationSnapshot();
   assert.equal(committed.status,restored?'restored':'measured');
-  for(let n=2250;n<=4000;n+=250)h.pump(n,frame(n,{full:true}));
+  h.game.setWebcamCalibrationCaptureEnabled(false);
+  const nativeId=h.input.getCalibrationModel().calibrationId, nativeMetrics=h.input.captureBodyMetrics();
+  for(let n=2250;n<=5000;n+=250)h.pump(n,frame(n,{tpose:true,full:true}));
+  assert.equal(h.input.getCalibrationModel().calibrationId,nativeId,'Home T-pose cannot replace the actual native commit');
+  assert.deepEqual(h.input.captureBodyMetrics(),nativeMetrics);
+  for(let n=5250;n<=6000;n+=250)h.pump(n,frame(n,{full:true}));
   const framing=h.game.getBodyFramingSnapshot();
-  assert.equal(framing.measuredAt,4000,'framing uses new actual relaxed pose samples, not the commit frame');
+  assert.equal(framing.measuredAt,6000,'framing uses new actual relaxed pose samples, not the commit frame');
   assert.equal(framing.fresh,true);assert.equal(framing.fullBodyVisible,true);
   assert.equal(h.game.getBodyCalibrationSnapshot().status,committed.status);
   assert.equal(h.game.getBodyCalibrationSnapshot().calibrationId,committed.calibrationId);
@@ -442,7 +483,9 @@ test('paused webcam requests a NEW native hold on existing resources, remains pa
   const h=await pausedHarness(t),game=h.game,lease=h.lease.snapshot();
   for(let n=0;n<=2000;n+=250)h.input.processPoseSample(frame(n,{tpose:true}));
   const old=h.input.getCalibrationModel().calibrationId;
+  game.setWebcamCalibrationCaptureEnabled(false);
   h.clock(2100);await game.requestPausedBodyCalibration();
+  assert.equal(game.webcamCalibrationCaptureEnabled,true,'explicit paused entry enables new native measurements');
   assert.equal(h.input.captureBodyMetrics(),null,'old measured capture cannot complete recalibration');
   h.pausedTick(2250,frame(2250,{full:true}));assert.equal(game.getBodyCalibrationSnapshot().status,'pending');
   for(let n=2500;n<4500;n+=250)h.pausedTick(n,frame(n,{tpose:true,full:true}));
@@ -453,7 +496,7 @@ test('paused webcam requests a NEW native hold on existing resources, remains pa
   assert.equal(h.session.state,'paused_manual');assert.equal(h.session.timelinePositionMs,12340);
   assert.equal(h.callbacks.size,0);assert.equal(h.updates.size,0);assert.deepEqual(h.lease.snapshot(),lease);
   h.clock(5250);assert.equal(game.getBodyCalibrationSnapshot().fresh,false,'unchanged750ms freshness');
-  await game.cancelPausedBodyCalibration();assert.equal(h.stopped,1);assert.deepEqual(h.lease.snapshot(),lease,'borrowed lease is never released');
+  await game.cancelPausedBodyCalibration();assert.equal(game.webcamCalibrationCaptureEnabled,false);assert.equal(h.stopped,1);assert.deepEqual(h.lease.snapshot(),lease,'borrowed lease is never released');
 });
 
 test('paused XR uses only current native host poses/hold and applies to SAME presentation/world without any camera call',async t=>{

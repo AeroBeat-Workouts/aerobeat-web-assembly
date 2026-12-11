@@ -419,6 +419,7 @@ export class AeroGame extends HTMLElement {
     this.serviceGraphFactory = createAeroGameServiceGraph;
     this.rootXrGate = createXrContentWorkGate();
     this.graph = null;
+    this.webcamCalibrationCaptureEnabled = true;
     this.bridge = null;
     this.connectedGeneration = 0;
     this.lifecycle = "disconnected";
@@ -727,6 +728,7 @@ export class AeroGame extends HTMLElement {
             this.splineProjectionVisualTest ? { left: null, right: null } : this.lastKnownShoulderPivot)
       });
       const graph = this.graph; const generation = this.connectedGeneration;
+      graph.input.setCalibrationCaptureEnabled(this.webcamCalibrationCaptureEnabled);
       if (typeof graph.renderer.setDebugCameraAuthoringInputEnabled === "function") graph.renderer.setDebugCameraAuthoringInputEnabled(true);
       if (typeof graph.renderer.setTestPresentationConfig === "function") graph.renderer.setTestPresentationConfig(this.testPresentationConfig);
       applyThemeKitGameplay(graph.renderer, this.themeKitSettings);
@@ -1672,6 +1674,13 @@ export class AeroGame extends HTMLElement {
       await aeroGameMediaLeaseCoordinator.releaseOwnedGeneration(this.leaseParticipant, state.leaseGeneration);
   }
 
+  /** Allow new webcam measurements without stopping native tracking or saved restore. @param {boolean} enabled */
+  setWebcamCalibrationCaptureEnabled(enabled) {
+    if (typeof enabled !== "boolean") throw new TypeError("Webcam calibration capture permission must be boolean");
+    this.webcamCalibrationCaptureEnabled = enabled;
+    if (this.graph) this.graph.input.setCalibrationCaptureEnabled(enabled);
+  }
+
   /** End only the pre-song owner; keep committed native geometry for the next Play. */
   async cancelBodyCalibration({ preserveRequest = false } = {}) {
     // Back must also invalidate Next queued behind a pending camera permission,
@@ -1679,6 +1688,8 @@ export class AeroGame extends HTMLElement {
     if (!preserveRequest) this.bodyCalibrationRequestGeneration = (this.bodyCalibrationRequestGeneration ?? 0) + 1;
     const state = this.bodyCalibration;
     if (!state || !state.running && !state.resourcesActive) return this.getBodyCalibrationSnapshot();
+    if (state.source === "webcam" && state.graph === this.graph &&
+        (!state.pausedOwner || this.isPausedBodyCalibrationCurrent(state))) this.setWebcamCalibrationCaptureEnabled(false);
     state.running = false;
     state.resourcesActive = false;
     if (state.pausedOwner) {
@@ -1771,6 +1782,7 @@ export class AeroGame extends HTMLElement {
           if (!current() || !state.running) { await this.cancelBodyCalibration({ preserveRequest: true }); return this.getBodyCalibrationSnapshot(); }
           // Initial metadata belongs to this owner, not a later camera change.
           this.updateCameraIdentity(graph.video.describeSurface(this.videoElement()));
+          this.setWebcamCalibrationCaptureEnabled(true);
           graph.input.setActiveHand(state.activeHand);
           graph.input.setMidGameRecalibrationEnabled(true);
           graph.input.resetCalibration("explicit_reset");
@@ -1952,6 +1964,7 @@ export class AeroGame extends HTMLElement {
         }
         this.updateCameraIdentity(graph.video.describeSurface(this.videoElement()));
         state.cameraIdentity = this.lastCameraIdentity;
+        this.setWebcamCalibrationCaptureEnabled(true);
         graph.input.setActiveHand(state.activeHand);
         graph.input.setMidGameRecalibrationEnabled(true);
         graph.input.resetCalibration("explicit_reset");

@@ -30,6 +30,7 @@ function calibrated(t) {
   const input = createAeroBodyGridService(); t.after(() => input.destroy());
   for (let n = 0; n <= 2000; n += 100) input.processPoseSample(frame(n));
   assert.ok(input.captureBodyMetrics()); input.setMidGameRecalibrationEnabled(false);
+  input.setCalibrationCaptureEnabled(false);
   return input;
 }
 
@@ -157,6 +158,24 @@ test('actual native gesture method is scoped to visible hosted flat webcam Play 
   doc.hidden = false; game.hostedFlat = {}; game.menuOpen = false; game.graph.cv.running = true; session.purpose = 'play';
   for (let now = 5100; now <= 8000; now += 100) { input.processPoseSample(frame(now)); game.update(game.graph, now); }
   assert.deepEqual(calls, ['tpose']); assert.deepEqual(input.captureBodyMetrics(), metrics);
+});
+
+test('capture-disabled real native T-pose reaches actual Root Pause without replacing metrics or calibration ID',async t=>{
+  const f=pauseHarness(),input=calibrated(t),game=f.game;
+  f.graph.input=input;
+  Object.assign(game,{menuOpen:false,handleError:error=>{throw error;}});
+  game.updateWebcamPauseHold=method('updateWebcamPauseHold',{document:f.doc,createWebcamPauseHold});
+  const metrics=input.captureBodyMetrics(),id=input.getSnapshot().calibration.calibrationId;
+  for(let now=2100;now<=6000;now+=100){
+    input.processPoseSample(frame(now));
+    game.updateWebcamPauseHold(f.graph,now);
+    await Promise.resolve();
+  }
+  assert.equal(f.session.state,'paused_manual');
+  assert.deepEqual(f.events,['loop.stop','audio.pause',['pause','tpose']],'one hold invokes the actual Root Pause once');
+  assert.equal(f.graph.cv.running,true,'same hosted raw feed remains live');
+  assert.deepEqual(input.captureBodyMetrics(),metrics);
+  assert.equal(input.getSnapshot().calibration.calibrationId,id);
 });
 
 test('actual runtime wrist rendering keeps flat and XR cursors in final UI above plates and hides fallback wrists', async () => {
