@@ -3408,8 +3408,10 @@ async function round5FirstVertical(J) {
             playbackTransform: source.playbackTransform, nativeDecodedFacts: source.decodedFacts };
           facts.push(fact);
           try {
-            const entry = g.activeMemorySongFamily?.entries.find(e => e.wrapper.package.packageId === packageId);
-            const bytes = g.graph.content.readAsset(entry?.wrapper.package.song.audio.filePath);
+            const snapshot = g.graph.content.getSnapshot();
+            const path = snapshot.song?.audio.filePath;
+            fact.manifest = { packageId: snapshot.packageId, packageHash: snapshot.packageHash, audio: snapshot.song?.audio };
+            const bytes = g.graph.content.readAsset(path);
             fact.originalBytes = bytes.byteLength;
             pending.push(crypto.subtle.digest('SHA-256', bytes).then(hash => {
               fact.originalSha256 = Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
