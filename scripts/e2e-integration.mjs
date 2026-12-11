@@ -3343,7 +3343,10 @@ async function round5FirstVertical(J) {
         run: r ? { playlist: r.playlist.id, sameDaily: r.playlist === daily, position: r.position, map: r.map.id,
           queue: r.queue.map(m => m.id), recipe: r.recipe, preparation: r.preparation ? { status: r.preparation.status, phase: r.preparation.phase } : null } : null,
         packageId: g.graph.content.getSnapshot().packageId ?? null, source: a.getSource()?.id ?? null,
-        state: g.graph.gameplay.getSnapshot().session?.state, clock: { playing: a.getClockSnapshot().playing, seconds: a.getClockSnapshot().positionSeconds },
+        state: g.graph.gameplay.getSnapshot().session?.state, pauseReason: g.graph.gameplay.getSnapshot().session?.pauseReason,
+        nativeAudio: { expectedHash: a.getSource()?.expectedHash, playbackTransform: a.getSource()?.playbackTransform,
+          nativeDecodedFacts: a.getSource()?.decodedFacts, status: a.getStatus() },
+        clock: { playing: a.getClockSnapshot().playing, seconds: a.getClockSnapshot().positionSeconds },
         result: x.state.lastResult ? { playlist: x.state.lastResult.playlist.id, end: x.state.lastResult.end, total: x.state.lastResult.total,
           songs: x.state.lastResult.songs.map(s => ({ map: s.map.id, end: s.end })) } : null,
         xr: { active: x.menu.xr.active, requests: [...window.__xrRec.calls], ends: window.__xrRec.ends } };
@@ -3381,6 +3384,7 @@ async function round5FirstVertical(J) {
             : { type, playlist: d.playlist, end: d.end, songs: d.songs.map(s => ({ map: s.map, end: s.end })) });
         });
       });
+      await ev(installVrSmokeResumeObserver); // Existing passive native subscription, never replacement callbacks.
       await startVideo('first-load');
       const stopProfile = await startDailyLoadingProfile(J, `${prefix}-today-${todayDaily}`);
       let playing = false;
@@ -3419,11 +3423,11 @@ async function round5FirstVertical(J) {
       // No endWorkout, Pause/Next, seek, clock acceleration or synthetic completion.
       // Polling only observes actual natural completion across the entire daily queue.
       if (dailyVideo && !dailyFullVideo) { await sleep(20000); await stopVideo(); } // Short mode only; full mode records the unchanged natural wait.
-      const settled = await page.waitForFunction(async () => {
+      const settled = await page.waitForFunction(() => {
         const x = window.__integration, r = x.state.run, g = x.game;
         const source = g.graph.audio.getSource(), packageId = g.graph.content.getSnapshot().packageId;
         const facts = window.__todayNativeAudioFacts ??= [];
-        if (source && packageId && g.graph.gameplay.getSnapshot().session?.state === 'playing' && !facts.some(f => f.packageId === packageId)) {
+        if (source && packageId && !facts.some(f => f.packageId === packageId)) {
           const fact = { packageId, map: r?.map.id, source: source.id, expectedHash: source.expectedHash,
             playbackTransform: source.playbackTransform, nativeDecodedFacts: source.decodedFacts };
           try {
@@ -3431,7 +3435,10 @@ async function round5FirstVertical(J) {
             const path = entry?.wrapper.package.song.audio.filePath;
             const bytes = g.graph.content.readAsset(path);
             fact.originalBytes = bytes.byteLength;
-            fact.originalSha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))).map(b => b.toString(16).padStart(2, '0')).join('');
+            // Hash only observes bytes; the completion predicate must stay synchronous.
+            void crypto.subtle.digest('SHA-256', bytes).then(hash => {
+              fact.originalSha256 = Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+            }).catch(error => { fact.observationError = String(error); });
           } catch (error) { fact.observationError = String(error); }
           facts.push(fact);
         }
@@ -3450,9 +3457,9 @@ async function round5FirstVertical(J) {
         }
         // A known native preparation error is terminal for THIS observation, not
         // successful completion. Preserve it below and fail the full-run assertion.
-        return r?.preparation?.status === 'error'
+        return r?.preparation?.status === 'error' || g.graph.gameplay.getSnapshot().session?.state === 'paused_manual'
           || (!r && x.round5.route === 'results' && window.__todayDailyEvents.some(e => e.type === 'aerobeat-integration-run-end'));
-      }, null, { timeout: dailyCompletionTimeout, polling: 1000 }).then(() => true, () => false);
+      }, null, { timeout: dailyCompletionTimeout, polling: 1000 }).then(() => true, error => { evidence.completionWaitError = String(error); return false; });
       if (dailyFullVideo) {
         evidence.videoStoppedBeforeNaturalEnd = await ev(() => window.__featureProofMedia.stopped);
         await stopVideo();
@@ -3514,6 +3521,10 @@ async function round5FirstVertical(J) {
       evidence.lastState = await readRun().catch(() => null);
       evidence.loadingStates = await ev(() => window.__todayDailyLoadingStates ?? []).catch(() => []);
       evidence.nativeAudioFacts = await ev(() => window.__todayNativeAudioFacts ?? []).catch(() => []);
+      evidence.nativeTransitions = await ev(() => {
+        const o = window.__vrSmokeResumeBoundary; o?.dispose();
+        return o ? { events: o.events, truncated: o.truncated, error: o.error } : null;
+      }).catch(() => null);
       await Promise.allSettled([...J.dailyPending]);
       evidence.network = J.dailyNetwork;
       evidence.authoringWorkerCount = J.authoringWorkers.length;
