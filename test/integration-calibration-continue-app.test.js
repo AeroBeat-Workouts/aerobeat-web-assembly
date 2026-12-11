@@ -23,11 +23,12 @@ function host(){
   const context=vm.createContext({calibrationUi:ui,vertical,state:{mode:'menu'},starting:false,auth:{athlete:null},
     menu:{xr:{active:false}},Date:{now:()=>now},calibrationProfile:{inputMode:()=> 'webcam'},
     calibrationSource:()=> 'webcam',calibrationConfigurationKey:()=> 'same',
-    game:{cancelBodyTracking:async()=>{},getBodyCalibrationSnapshot:()=>snapshot,getBodyFramingSnapshot:()=>({fresh:true,fullBodyVisible:true}),cancelBodyCalibration:async()=>{}},
+    // No camera/image is supplied in these native calibration-owner cases.
+    game:{getBodyTrackingSnapshot:()=>({feed:null}),cancelBodyTracking:async()=>{},getBodyCalibrationSnapshot:()=>snapshot,getBodyFramingSnapshot:()=>({fresh:true,fullBodyVisible:true}),cancelBodyCalibration:async()=>{}},
     refreshRound5:()=>{},showRound5:route=>{routes.push(route);vertical.route=route;},
     beginCalibrationSetup:()=>{throw new Error('unexpected new calibration');},
     persistCurrentBodyCalibration:async()=>false,applyAthlete:()=>{},say:()=>{},message:String});
-  vm.runInContext(['nativeCalibrationIsCurrent','hasSavedSetupCalibration','webcamView','pollCalibrationSetup','finishCalibrationSetup','cancelCalibrationSetup'].map(actual).join('\n'),context);
+  vm.runInContext(['nativeCalibrationIsCurrent','hasSavedSetupCalibration','calibrationDisplayFrame','webcamView','pollCalibrationSetup','finishCalibrationSetup','cancelCalibrationSetup'].map(actual).join('\n'),context);
   const call=name=>vm.runInContext(`${name}()`,context);
   return {ui,vertical,routes,call,set:patch=>{snapshot={...snapshot,...patch};},poll:()=>{now+=100;call('pollCalibrationSetup');},
     // Actual native pending DTO hides its public ID, but retains measuredProfile.
