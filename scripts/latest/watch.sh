@@ -36,7 +36,8 @@ log() { printf '%s %s\n' "$(date '+%F %T')" "$*"; }
 gh_head() { git ls-remote "git@github.com:AeroBeat-Workouts/$1.git" "refs/heads/$2" | cut -f1; }
 short() { printf '%s' "${1:0:8}"; }
 
-send() { # <session> <text>
+send() { # <session> <text>   (every message is also appended to $STATE/messages.log for review)
+  printf '=== %s -> %s\n%s\n' "$(date '+%F %T')" "$1" "$2" >> "$STATE/messages.log"
   if [ "$NOTIFY" != 1 ]; then log "WOULD SEND $1: $2"; return; fi
   jq -nc --arg me "$ME" --arg sid "$1" --arg msg "$2" \
     '{host:"pico", sender:{host:"pico", session_id:$me}, action:"send", args:{session_id:$sid, message:$msg, mode:"steer"}}' |
