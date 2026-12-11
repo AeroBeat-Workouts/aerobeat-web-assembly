@@ -124,20 +124,10 @@ for sex,d in PRE_RING_BODIES.items():
                     pp=Vector((sgn*p.x,p.y,p.z));opposed=pivot+thumb_rotation@(pp-pivot);opposed.x*=sgn
                     fp=fp.lerp(opposed,mask[ci])
                 key.data[vi].co=inv@fp
-        # Sculpt only the posed root: Taubin's alternating passes remove the pointed web
-        # without changing Basis, wrist, finger seeds, distal thumb or mesh topology.
-        fair_weights={i:blend(.065,.10,sgn*(canonical[i].x-w.x))*(1-blend(.14,.17,sgn*(canonical[i].x-w.x)))*blend(finger_max_y-.02,thumb_min_y,canonical[i].y) for i in allowed if .065<sgn*(canonical[i].x-w.x)<.17 and i not in fingers}
-        max_fair_shift=0.
-        for kind in ('grip','fist'):
-            key=keys[kind];q={ids[vi]:m.matrix_world@v.co for vi,v in enumerate(key.data)};before={i:q[i].copy() for i in fair_weights}
-            for repeat in range(4):
-                for strength in (.5,-.53):
-                    updates={i:q[i]+strength*weight*(sum((q[j] for j in adjacency[i]),Vector())/len(adjacency[i])-q[i]) for i,weight in fair_weights.items() if adjacency[i]}
-                    q.update(updates)
-            max_fair_shift=max(max_fair_shift,max(((q[i]-before[i]).length for i in fair_weights),default=0.))
-            for vi,v in enumerate(key.data):
-                if ids[vi] in fair_weights: v.co=inv@q[ids[vi]]
-        handreport={'maxPosedWebFairingShift':max_fair_shift,'thumbSeeds':len(thumb),'protectedFingerSeeds':len(fingers),'maxProtectedThumbWeight':max(mask[i] for i in fingers),'minLocalRadiusFactor':min(minima),'thumbPivot':list(local_pivot),'thumbRootSectionPoints':len(root_section)}
+        # Pass7 uniform posed-root fairing was rejected: it split near-coincident
+        # groups and distorted ordinary short edges without rounding the actual apex.
+        # Restore the measured pass5 opposition; leave its remaining web for the artist.
+        handreport={'posedWebFairing':'removed; original pointed web still requires artist correction','thumbSeeds':len(thumb),'protectedFingerSeeds':len(fingers),'maxProtectedThumbWeight':max(mask[i] for i in fingers),'minLocalRadiusFactor':min(minima),'thumbPivot':list(local_pivot),'thumbRootSectionPoints':len(root_section)}
         sexreport['hands'][side]=handreport
     m.data.update()
     # Isolate ring-only and local-volume changes before judging final thumb opposition.
@@ -145,7 +135,7 @@ for sex,d in PRE_RING_BODIES.items():
         w=Vector(HAND_FITS[sex]['Right']['joint'])
         for name in ('ring-control','volume-control'):
             keys[name].value=1.;bpy.context.view_layer.update()
-            render_prod([m],w+Vector((.15,0,-.03)),.65,'v46kl/hand-pass7-controls',res=768,tag=name+'-',up=(0,0,1),views={'palm':(0,.001,-3),'threeq':(1,2,2)})
+            render_prod([m],w+Vector((.15,0,-.03)),.65,'v46kl/hand-restored-pass5-controls',res=768,tag=name+'-',up=(0,0,1),views={'palm':(0,.001,-3),'threeq':(1,2,2)})
             keys[name].value=0.
     m.shape_key_remove(keys['ring-control']);m.shape_key_remove(keys['volume-control'])
     w=Vector(HAND_FITS[sex]['Right']['joint'])
@@ -154,9 +144,9 @@ for sex,d in PRE_RING_BODIES.items():
         deformed=[m.matrix_world@v.co for v in keys[kind].data]
         ratios=[(deformed[a]-deformed[b]).length/(points[a]-points[b]).length for e in m.data.edges for a,b in [e.vertices] if (points[a]-points[b]).length>1e-7]
         sexreport[kind]={'maxEdgeStretch':max(ratios),'edgesOver2x':sum(v>2 for v in ratios)}
-        render_prod([m],w+Vector((.15,0,-.03)),.65,'v46kl/hand-pass7-'+sex,res=768,tag=kind+'-',up=(0,0,1),views={'top':(0,.001,3),'palm':(0,.001,-3),'front':(0,3,.1),'threeq':(1,2,2)})
+        render_prod([m],w+Vector((.15,0,-.03)),.65,'v46kl/hand-restored-pass5-'+sex,res=768,tag=kind+'-',up=(0,0,1),views={'top':(0,.001,3),'palm':(0,.001,-3),'front':(0,3,.1),'threeq':(1,2,2)})
         keys[kind].value=0.
     ringreport[sex]=sexreport
-(R/'out'/'v46kl'/'hand-pass7-report.json').write_text(json.dumps(ringreport,indent=2))
+(R/'out'/'v46kl'/'hand-restored-pass5-report.json').write_text(json.dumps(ringreport,indent=2))
 print(json.dumps(ringreport,indent=2))
-bpy.ops.wm.save_as_mainfile(filepath=str(R/'v46kl-hand-pass7.blend'))
+bpy.ops.wm.save_as_mainfile(filepath=str(R/'v46kl-hand-restored-pass5.blend'))
