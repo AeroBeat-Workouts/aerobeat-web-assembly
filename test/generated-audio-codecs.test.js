@@ -59,7 +59,7 @@ test("independent FFmpeg decodes actual browser output and browser decodes FFmpe
   const decoded = spawnSync("ffmpeg", ["-v", "error", "-i", "pipe:0", "-f", "f32le", "-acodec", "pcm_f32le", "pipe:1"], { input: encoded, maxBuffer: 4 * 1024 * 1024 });
   assert.equal(decoded.status, 0, decoded.stderr?.toString());
   const interleaved = new DataView(decoded.stdout.buffer, decoded.stdout.byteOffset, decoded.stdout.byteLength);
-  // FFmpeg's Vorbis decoder trims 128 tail frames here, unlike stb_vorbis.
+  // FFmpeg's Vorbis decoder trims 128 tail frames here, unlike decodeFile.
   // Check that known difference and compare every common frame without shifting.
   const frames = decoded.stdout.length / 8;
   assert.equal(frames, pcm.channels[0].length - 128);
@@ -72,6 +72,45 @@ test("independent FFmpeg decodes actual browser output and browser decodes FFmpe
   assert.equal(source.channels.length, 1);
   assert.equal(source.channels[0].length, 16000);
   assert.ok(source.channels[0].some((sample) => Math.abs(sample) > 0.1));
+});
+
+// Reproduce VLC-style end granule ahead of physically decoded frames, as in
+// verified BeatSaver5E. Change a synthetic container, never the real source.
+function withEndGranule(source, frames) {
+  const bytes = source.slice();
+  let offset = 0, last = 0;
+  while (offset < bytes.length) {
+    last = offset;
+    const segments = bytes[offset + 26];
+    let length = 27 + segments;
+    for (let index = 0; index < segments; index++) length += bytes[offset + 27 + index];
+    offset += length;
+  }
+  assert.equal(offset, bytes.length);
+  assert.ok(bytes[last + 5] & 4, "final page is end-of-stream");
+  const view = new DataView(bytes.buffer);
+  view.setBigUint64(last + 6, BigInt(frames), true);
+  view.setUint32(last + 22, 0, true);
+  let crc = 0;
+  for (let index = last; index < bytes.length; index++) {
+    crc ^= bytes[index] << 24;
+    for (let bit = 0; bit < 8; bit++) crc = crc & 0x80000000 ? (crc << 1) ^ 0x04c11db7 : crc << 1;
+  }
+  view.setUint32(last + 22, crc >>> 0, true);
+  return bytes;
+}
+
+test("decode real Vorbis with end granule63 frames ahead without rejecting or padding PCM (5E regression)", async () => {
+  const original = fixture();
+  // This bounded actual libvorbis fixture physically decodes33344 frames when
+  // not trimmed by its end granule (independently confirmed with libvorbis).
+  const bytes = withEndGranule(await encodeVorbis(original, { quality: 6 }), 33344 + 63);
+  const pcm = await decode(bytes);
+  assert.equal(pcm.sampleRate, 44100);
+  assert.equal(pcm.channels.length, 2);
+  assert.equal(pcm.channels[0].length, 33344, "return decoded frames, not invented end-granule padding");
+  assert.equal(pcm.channels[1].length, 33344);
+  assertSignal({ sampleRate: pcm.sampleRate, channels: pcm.channels.map(channel => channel.subarray(0, original.channels[0].length)) }, original);
 });
 
 test("quality is the native -1..10 scale, defaults to 6, and is not silently normalized", async () => {

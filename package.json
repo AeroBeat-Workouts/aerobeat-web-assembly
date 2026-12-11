@@ -131,7 +131,7 @@
     "@aerobeat/web-vendor-cognito": "file:.tmp/theme-snapshots/aerobeat-web-vendor-cognito",
     "@aerobeat/web-vendor-mediapipe": "file:.tmp/theme-snapshots/aerobeat-web-vendor-mediapipe",
     "@aerobeat/web-video": "file:.tmp/theme-snapshots/aerobeat-web-video",
-    "stb-vorbis": "0.0.8",
+    "@wasm-audio-decoders/ogg-vorbis": "0.1.20",
     "wasm-media-encoders": "0.7.0"
   },
   "devDependencies": {

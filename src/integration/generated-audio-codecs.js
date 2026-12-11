@@ -36,15 +36,22 @@ export async function decode(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.length === 0) {
     throw new Error("Vorbis source must be a nonempty Uint8Array");
   }
-  const { StbVorbis } = await import("stb-vorbis");
-  await StbVorbis.ready;
+  const { OggVorbisDecoder } = await import("@wasm-audio-decoders/ogg-vorbis");
+  const decoder = new OggVorbisDecoder();
+  await decoder.ready;
   try {
-    const result = StbVorbis.decode(bytes);
-    const pcm = { sampleRate: result.sampleRate, channels: [...result.channels] };
+    const result = await decoder.decodeFile(bytes);
+    // A container's end granule is not necessarily the number of decodable
+    // frames (verified VLC-encoded5E differs by63). Return actual PCM, never
+    // reject or invent tail samples solely to match that container position.
+    if (result.errors.length) throw new Error(result.errors[0].message);
+    const pcm = { sampleRate: result.sampleRate, channels: result.channelData };
     validatePCM(pcm);
     return pcm;
   } catch (cause) {
     throw new Error("Unable to decode Ogg Vorbis source", { cause });
+  } finally {
+    decoder.free();
   }
 }
 
