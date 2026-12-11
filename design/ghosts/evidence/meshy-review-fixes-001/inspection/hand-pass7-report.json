@@ -1,0 +1,82 @@
+{
+  "male": {
+    "triangles": 4916,
+    "vertices": 3528,
+    "hands": {
+      "Right": {
+        "maxPosedWebFairingShift": 0.013648947235399729,
+        "thumbSeeds": 6,
+        "protectedFingerSeeds": 264,
+        "maxProtectedThumbWeight": 0.0,
+        "minLocalRadiusFactor": 0.4580421531409548,
+        "thumbPivot": [
+          1.276397705078125,
+          0.03777102380990982,
+          2.751894474029541
+        ],
+        "thumbRootSectionPoints": 10
+      },
+      "Left": {
+        "maxPosedWebFairingShift": 0.02664325830599804,
+        "thumbSeeds": 7,
+        "protectedFingerSeeds": 285,
+        "maxProtectedThumbWeight": 0.0,
+        "minLocalRadiusFactor": 0.3376730921926301,
+        "thumbPivot": [
+          1.2687915563583374,
+          0.02834801748394966,
+          2.75596284866333
+        ],
+        "thumbRootSectionPoints": 11
+      }
+    },
+    "grip": {
+      "maxEdgeStretch": 1359.0635414162712,
+      "edgesOver2x": 50
+    },
+    "fist": {
+      "maxEdgeStretch": 1297.4027748279063,
+      "edgesOver2x": 52
+    }
+  },
+  "female": {
+    "triangles": 4857,
+    "vertices": 3873,
+    "hands": {
+      "Right": {
+        "maxPosedWebFairingShift": 0.023059111600057202,
+        "thumbSeeds": 7,
+        "protectedFingerSeeds": 255,
+        "maxProtectedThumbWeight": 0.0,
+        "minLocalRadiusFactor": 0.44987882684160774,
+        "thumbPivot": [
+          1.35984206199646,
+          0.13864368200302124,
+          2.709641456604004
+        ],
+        "thumbRootSectionPoints": 4
+      },
+      "Left": {
+        "maxPosedWebFairingShift": 0.028592032526639364,
+        "thumbSeeds": 11,
+        "protectedFingerSeeds": 255,
+        "maxProtectedThumbWeight": 0.0,
+        "minLocalRadiusFactor": 0.5027935796684317,
+        "thumbPivot": [
+          1.336740493774414,
+          0.13229972124099731,
+          2.7112507820129395
+        ],
+        "thumbRootSectionPoints": 5
+      }
+    },
+    "grip": {
+      "maxEdgeStretch": 15.633483752936922,
+      "edgesOver2x": 14
+    },
+    "fist": {
+      "maxEdgeStretch": 16.432759201147622,
+      "edgesOver2x": 14
+    }
+  }
+}

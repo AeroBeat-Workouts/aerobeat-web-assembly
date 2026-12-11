@@ -24,6 +24,13 @@ The early thumb/index flap was removed (`hand-morph-debug.md`). A fresh40-image 
 - Renderer13ab599 fixes the old crossed-leg side mapping and continuity regression. The fresh critic withdrew the old stance finding after inspecting newer fix001b images. It did NOT withdraw the hand findings.
 - **IWER-scripted component review is not genuine human motion or installed/physical-device acceptance.** Actual game movies, final fitted contact, fresh clean critics and Quest remain pending.
 
+## December11 focused trials — not accepted art
+
+- The actual raw/FIN/API/current comparison is in `inspection/glove-stage-comparison/`. The historical FIN introduced the projecting disc treatment and dirty palm/underside. Current API geometry has seated disc/clean underside; keep its2000triangles. Comparison checkpoint b0e55a1d.
+- Canonical glove texture3 removes the clipped old cuff tail and reflects only right-word ink, not leather/trim. See `inspection/glove-branding-pass3/`. Focused static QA inspected all6 views and is clean; refreshed fitted exports remain pending.
+- Gear fit3 aligns female crown/chin together and gives rear pad faces clearance around the actual legs. Front caps/rest bodies stay unchanged. See `inspection/gear-fit-pass3-{male,female}/`; static QA inspected all32 views. Pads are clean; both helmets retain a tiny rear crown-flap/hair overlap needing a local correction. This is not motion/game acceptance.
+- Hand pivot5 improved stretch but not the pointed web. Y-gate ablation6 failed. Local fairing7 also failed and introduced a new edge-stretch regression. `inspection/hand-pass7-report.json` and palm/three-quarter views record the rejection. `tools/inspect_web_peak.py` localizes actual posed vertices without modifying the scene. Do not export these5K trials or substitute them for the checked4K files.
+
 ## Authoring
 
 One persistent Blender4.0.2 session runs on assigned Spark-B, CPUs8–11, four CPU threads, max24GB, no GPU. Workdir `/home/derrick/aerobeat-solo-equipment-001`; managed unit `aerobeat-v46kl-bpy`. Source helpers/inputs come from snapshot9eb6650b.

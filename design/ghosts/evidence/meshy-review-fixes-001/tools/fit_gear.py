@@ -7,13 +7,13 @@ folder=R/'fitted'/'gear';folder.mkdir(exist_ok=True)
 manifest={'reference':'Existing Meshy gear source multiviews; front is source -Y, body +Y. Preserve their design; actual body rest surface/joints win fit.','parts':[]}
 for sex,d in BODIES.items():
     pts=BASE_WORLD[sex];top=max(p.z for p in pts);head=[p for p in pts if p.z>top-.55]
-    center=Vector(((min(p.x for p in head)+max(p.x for p in head))*.5,(min(p.y for p in head)+max(p.y for p in head))*.5,top-.256-(.08 if sex=='female' else 0.)))
-    manifest['parts'].append(dict(name=sex+'-headgear',body='ghost-'+sex+'-meshy-001',joint='Head',source='headgear',position=list(center),scale=[.32 if sex=='male' else .35,.34 if sex=='male' else .46,.29],rotation=[0,0,180],method='Rest-world fit, original mesh/UV/PBR; actual body clearance and four views before correction',material='Original Meshy PBR',reference='gear-source-headgear/back.png'))
+    center=Vector(((min(p.x for p in head)+max(p.x for p in head))*.5,(min(p.y for p in head)+max(p.y for p in head))*.5,top-(.256 if sex=='male' else .30)))
+    manifest['parts'].append(dict(name=sex+'-headgear',body='ghost-'+sex+'-meshy-001',joint='Head',source='headgear',position=list(center),scale=[.32 if sex=='male' else .35,.34 if sex=='male' else .46,.29 if sex=='male' else .34],rotation=[0,0,180],method='Rest-world fit, original mesh/UV/PBR; actual body clearance and four views before correction',material='Original Meshy PBR',reference='gear-source-headgear/back.png'))
     for side in ('Left','Right'):
         bone=d['rig'].data.bones[side+'Leg'];mat=d['rig'].matrix_world
         up=(mat.to_3x3()@(bone.head_local-bone.tail_local)).normalized();forward=(Vector((0,1,0))-up*up.y).normalized();right=forward.cross(up).normalized()
         frame=Matrix((right,forward,up)).transposed();center=mat@bone.head_local-up*.035
-        manifest['parts'].append(dict(name=sex+'-'+side.lower()+'-pad',body='ghost-'+sex+'-meshy-001',joint=side+'Leg',source='pad',position=list(center),scale=[.22,.17,.20],rotation=[0,0,180],frame=[list(row) for row in frame],method='Actual shin frame; front cap unchanged; rear strap radial scale from original inner-wall and actual skin rays, clearance0.006 with side fade; preserve UV/PBR',material='Original Meshy PBR',reference='gear-source-pad/back.png'))
+        manifest['parts'].append(dict(name=sex+'-'+side.lower()+'-pad',body='ghost-'+sex+'-meshy-001',joint=side+'Leg',source='pad',position=list(center),scale=[.22,.17,.20],rotation=[0,0,180],frame=[list(row) for row in frame],method='Actual shin frame; front cap unchanged; rear strap radial scale from original inner-wall and actual skin rays, clearance0.025 to cover the observed chord/skin incursion with side fade; preserve UV/PBR',material='Original Meshy PBR',reference='gear-source-pad/back.png'))
 # Manifest is written BEFORE geometry fitting; no reconstruction from an improvised blockout.
 (R/'out'/'v46kl'/'PARTS-gear.json').write_text(json.dumps(manifest,indent=2))
 FITTED_GEAR={sex:{} for sex in BODIES};report={}
@@ -42,7 +42,7 @@ for part in manifest['parts']:
             for dz in (0.,.002,-.002,.006,-.006):
                 origin=axis+up*dz;skin=bvh.ray_cast(origin,direction,.6)[0];wall=pad_bvh.ray_cast(origin,direction,.6)[0]
                 if skin is not None and wall is not None and (wall-origin).length>.01:
-                    factor=max(1.,((skin-origin).length+.006)/(wall-origin).length);break
+                    factor=max(1.,((skin-origin).length+.025)/(wall-origin).length);break
             if factor is not None:
                 amount=1+fade*(factor-1);vertex.co=inverse@(axis+radial*amount);strap_scales.append(amount)
         obj.data.update()
@@ -63,7 +63,7 @@ for sex,d in BODIES.items():
     knees=[Vector(p['position']) for p in manifest['parts'] if p['name'].startswith(sex+'-') and p['source']=='pad'];kneecenter=sum(knees,Vector())/len(knees)
     views={'front':(0,3,.15),'back':(0,-3,.15),'side':(3,0,.15),'threeq':(2,3,1.1)}
     for state in ('off','on'):
-        render_prod([m]+([FITTED_GEAR[sex]['headgear']] if state=='on' else []),headcenter,1.,'v46kl/gear-fit-pass2-'+sex,res=768,tag='headgear-'+state+'-',up=(0,0,1),views=views)
-        render_prod([m]+([o for k,o in FITTED_GEAR[sex].items() if k!='headgear'] if state=='on' else []),kneecenter,1.15,'v46kl/gear-fit-pass2-'+sex,res=768,tag='pads-'+state+'-',up=(0,0,1),views=views)
-(R/'out'/'v46kl'/'gear-fit-pass2-report.json').write_text(json.dumps(report,indent=2));print(json.dumps(report,indent=2))
-bpy.ops.wm.save_as_mainfile(filepath=str(R/'v46kl-gear-fit-pass2.blend'))
+        render_prod([m]+([FITTED_GEAR[sex]['headgear']] if state=='on' else []),headcenter,1.,'v46kl/gear-fit-pass3-'+sex,res=768,tag='headgear-'+state+'-',up=(0,0,1),views=views)
+        render_prod([m]+([o for k,o in FITTED_GEAR[sex].items() if k!='headgear'] if state=='on' else []),kneecenter,1.15,'v46kl/gear-fit-pass3-'+sex,res=768,tag='pads-'+state+'-',up=(0,0,1),views=views)
+(R/'out'/'v46kl'/'gear-fit-pass3-report.json').write_text(json.dumps(report,indent=2));print(json.dumps(report,indent=2))
+bpy.ops.wm.save_as_mainfile(filepath=str(R/'v46kl-gear-fit-pass3.blend'))

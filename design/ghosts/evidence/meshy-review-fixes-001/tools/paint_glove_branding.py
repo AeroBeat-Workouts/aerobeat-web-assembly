@@ -22,21 +22,27 @@ for tri in triangles:
     w0=((b[1]-c[1])*(xx-c[0])+(c[0]-b[0])*(yy-c[1]))/den;w1=((c[1]-a[1])*(xx-c[0])+(a[0]-c[0])*(yy-c[1]))/den;w2=1-w0-w1
     xyz=w0[...,None]*p[0]+w1[...,None]*p[1]+w2[...,None]*p[2];mask=(w0>=0)&(w1>=0)&(w2>=0)
     world[y0:y1,x0:x1][mask]=xyz[mask]
-valid=np.isfinite(world[:,:,0]);x=world[:,:,0];z=world[:,:,2]
+# Pass1's mask included the opposite inner cuff (Y+.429) and diagonal bezel corners.
+# Those are not branding. Restrict to the actual outer back and circular disc interior.
+valid=np.isfinite(world[:,:,0])&(world[:,:,1]<-.15);x=world[:,:,0];z=world[:,:,2]
 def ink_threshold(values):
     hist,_=np.histogram(values,bins=256,range=(0,1));hist=hist.astype(np.float64);count=np.cumsum(hist);sums=np.cumsum(hist*np.arange(256));total=count[-1]
     score=(sums[-1]*count-sums*total)**2/np.maximum(count*(total-count),1)
     return (int(np.argmax(score))+.5)/256
 clean=original.copy();regions={};report={}
-for name,cx,cz,width,height,bright in [('disc',0.,.20,.30,.30,True),('cuff',0.,-.67,.30,.16,False)]:
-    region=valid&(abs(x-cx)<width*.5)&(abs(z-cz)<height*.5);assert np.count_nonzero(region)>20
+# The old cuff tail reached the pass2 ROI's left boundary; encompass the complete old mark.
+for name,cx,cz,width,height,bright in [('disc',0.,.20,.30,.30,True),('cuff',-.08,-.67,.40,.16,False),('word',-.04,-.815,.58,.13,False)]:
+    region=valid&(abs(x-cx)<width*.5)&(abs(z-cz)<height*.5)
+    if name=='disc': region&=((x-cx)**2+(z-cz)**2<.145**2)
+    assert np.count_nonzero(region)>20
     threshold=ink_threshold(original[:,:,0][region]);mask=region&((original[:,:,0]>threshold) if bright else (original[:,:,0]<threshold))
     coords=world[mask];assert len(coords)>5
     lo=coords.min(axis=0);hi=coords.max(axis=0);center=(lo+hi)*.5
-    assert .025<hi[0]-lo[0]<.31
+    assert .025<hi[0]-lo[0]<(.60 if name=='word' else .31)
     color=np.median(original[mask][:,:3],axis=0)
     # One-texel dilation removes antialias fringes; diffusion heals from nearby existing leather/blue.
     mask=(mask|np.roll(mask,1,0)|np.roll(mask,-1,0)|np.roll(mask,1,1)|np.roll(mask,-1,1))&region
+    if name=='word': word_mask=mask.copy()
     pending=mask.copy();known=~mask
     while np.any(pending):
         sums=np.zeros_like(clean[:,:,:3]);counts=np.zeros((H,W),dtype=np.int16)
@@ -54,11 +60,13 @@ def stamp(pixels,part,sign):
     # Nonfinite UVs are outside these material faces; substitute zero before integer conversion.
     ix=np.clip((np.nan_to_num(lu)*(lw-1)).astype(int),0,lw-1);iy=np.clip((np.nan_to_num(lv)*(lh-1)).astype(int),0,lh-1)
     alpha=ink[iy,ix,3]*area;pixels[:,:,:3]=pixels[:,:,:3]*(1-alpha[:,:,None])+item['color']*alpha[:,:,None]
-left=clean.copy();stamp(left,'disc',1);stamp(left,'cuff',1)
-right=clean.copy();stamp(right,'disc',-1)
-# Preserve the correctly spelled wordmark by reflecting ONLY its cuff artwork on the mirrored hand.
+left=clean.copy();left[word_mask]=original[word_mask];stamp(left,'disc',1);stamp(left,'cuff',1)
+right=clean.copy();stamp(right,'disc',-1);stamp(right,'cuff',-1)
+# Reflect only the word's ink delta about its own center, never leather, seams or coloured trim.
+# The two canonical symbols are independently centered and reversed by stamp above.
+word_delta=np.where(word_mask[:,:,None],original[:,:,:3]-clean[:,:,:3],0.)
 bvh=BVHTree.FromPolygons(positions,[list(t.vertices) for t in triangles],all_triangles=True)
-cx=regions['cuff']['cx'];band=valid&(abs(x-cx)<.36)&(z>-.91)&(z<-.55);mapped=0
+cx=regions['word']['cx'];band=valid&(abs(x-cx)<.33)&(z>-.89)&(z<-.74);mapped=0
 for yy,xx in np.argwhere(band):
     p=world[yy,xx];hit,normal,fi,distance=bvh.ray_cast(Vector((2*cx-float(p[0]),-2.,float(p[2]))),Vector((0,1,0)),4.)
     if hit is None: continue
@@ -67,9 +75,8 @@ for yy,xx in np.argwhere(band):
     u=(ac.dot(ac)*ap.dot(ab)-ab.dot(ac)*ap.dot(ac))/den;v=(ab.dot(ab)*ap.dot(ac)-ab.dot(ac)*ap.dot(ab))/den
     sample=(1-u-v)*uv[tri.loops[0]].uv+u*uv[tri.loops[1]].uv+v*uv[tri.loops[2]].uv
     sx=min(W-1,max(0,int(sample.x*(W-1))));sy=min(H-1,max(0,int(sample.y*(H-1))))
-    alpha=max(0.,min(1.,(.36-abs(float(p[0])-cx))/.025,(float(p[2])+.91)/.025,(-.55-float(p[2]))/.025))
-    right[yy,xx,:3]=(1-alpha)*right[yy,xx,:3]+alpha*left[sy,sx,:3];mapped+=1
-report['rightCuffMappedTexels']=mapped;GLOVE_BRAND_IMAGES={}
+    right[yy,xx,:3]=np.clip(right[yy,xx,:3]+word_delta[sy,sx],0.,1.);mapped+=1
+report['rightWordMappedTexels']=mapped;GLOVE_BRAND_IMAGES={}
 for side,pixels in [('Left',left),('Right',right)]:
     image=base.copy();image.name='GloveCanonical'+side;image.pixels.foreach_set(pixels.ravel());image.update();image.filepath_raw=str(R/'out'/'v46kl'/('glove-canonical-'+side.lower()+'.png'));image.file_format='PNG';image.save();image.pack();GLOVE_BRAND_IMAGES[side]=image
 # fit_hand_props.py consumes these two corrected images; no mirrored-brand fallback.
@@ -80,6 +87,6 @@ for side in ('Left','Right'):
     material.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].links[0].from_node.image=GLOVE_BRAND_IMAGES[side]
     if side=='Right': preview.matrix_world=Matrix.Diagonal(Vector((-1.,1.,1.,1.)))@preview.matrix_world
     ps=[preview.matrix_world@v.co for v in preview.data.vertices];lo=Vector([min(p[i] for p in ps) for i in range(3)]);hi=Vector([max(p[i] for p in ps) for i in range(3)])
-    render_prod([preview],(lo+hi)*.5,max(hi-lo)*1.15,'v46kl/glove-branding-pass1',res=1024,tag=side.lower()+'-',up=(0,0,1),views={'back':(0,-3,.15),'threeq':(2,-3,1),'side':(3,0,.15)})
+    render_prod([preview],(lo+hi)*.5,max(hi-lo)*1.15,'v46kl/glove-branding-pass3',res=1024,tag=side.lower()+'-',up=(0,0,1),views={'back':(0,-3,.15),'threeq':(2,-3,1),'side':(3,0,.15)})
     preview.hide_render=True
-(R/'out'/'v46kl'/'glove-branding-report.json').write_text(json.dumps(report,indent=2));print(json.dumps(report,indent=2))
+(R/'out'/'v46kl'/'glove-branding-pass3-report.json').write_text(json.dumps(report,indent=2));print(json.dumps(report,indent=2))
