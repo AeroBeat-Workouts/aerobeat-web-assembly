@@ -8,6 +8,14 @@ C4 transferred solo modelling to Astra 6.3 Lead session-c7b58a4a-af44-49f7-91d1-
 
 First two live trials (queue 453/455): neutral shorts lowered and shirt tucked; both thighs and elbows visible again. Male upper shirt still has open edges and flares, female waistband needs contouring. No export yet. QA critic 3142fa11-e04c-4fef-a24e-f4cc88975ba0 verified running on pass 1 for arm, waist and hem faults. Next compare a fitted shell to the still-flared sleeve, not another global adjustment. Live scene restored by `/tmp/v46-probe.py`, `/tmp/v46-baseline.py`, `/tmp/section46.py` in sequence, `review.py` is a copy of `render_clothed_equipped_review.py`. Work-in-progress `tools/refit_layers.py` not ready to commit. Renders `/tmp/v46-restart/`.
 
+**17:40 direction via C4, v46kl.11 claimed:** both bodies fully equipped, 31 joints. Author Boxing guard variants, idle, jab, cross, hooks and uppercuts at three heights and knee lifts; Flow eight directions, dots and doubles. Label MP4s and key poses authored vs recorded. Review rendered frames with independent critics until clean. Local authoring acceptance in session-c7b58a4a-af44-49f7-91d1-52af232a6210: boxing-reel, flow-reel; this does not replace C6/C7.
+
+Fit1 critic 3142fa11 found shoulder penetration, wings, waistband shelf, rear untuck, lumbar blotch, pinched elbow and heel spikes. Pass 456: both new jerseys cut on the neutral torso at 797 triangles, with fitted sleeves. Next inspect extremal authored bends and compare the recorded motion; glove plates and shoes still to fix.
+
+**18:02 checkpoint.** Motion pipeline 5514eef7 pushed. Queue 460 on Spark-B rendered both sexes in 12 s Flow and 17 s Boxing. ffprobe verified 192 and 272 frames each at 16 fps. Labels and 54 key poses encoded in `/tmp/v46-draft3/` for internal diagnosis, not delivery. Live globals DRESSED and pose_reel; restore via 450, 451, 452, 456, 459 then load author_reels.py and reel_timeline.py from the Spark root. Source still in progress: refit_layers.py, shirt_shell.py. Existing untracked files preserved.
+
+**Derrick via C4 17:54:** do not forward more drafts. Exact auth1 guard side and knee three-quarter show low-poly shoe spikes, elbows folding, exposed fists, vertical kneepad. Both the static shin attachment and the overly vertical authored shin need inspection. Next compare arm and shoe weights and glove sections on these poses. Correct all four before fresh review of the same views and actual encoded motion. No artist handoff.
+
 ### Diagnosis before repair
 
 Problem / observed symptom: shorts cut through the shirt and exposed elbows and legs disappear in both the Blender review and renderer full001 flat Boxing. Expected: limbs continuous and waistband seated on hips in both modes.
