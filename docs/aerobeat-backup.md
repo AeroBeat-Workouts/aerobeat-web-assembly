@@ -15,21 +15,22 @@ Git keeps only the small finished files that the browser downloads. Every origin
 | Folder | Contents |
 | --- | --- |
 | `aerobeat/models/meshy/<yyyymmdd>/` | Original Meshy hi-res GLBs exactly as Derrick delivered them |
-| `aerobeat/models/ghosts-evidence/` | Large source GLBs from the ghosts modelling work |
+| `aerobeat/models/ghosts-evidence/` | Source GLBs from the ghosts modelling rounds (same paths as `design/ghosts/evidence`) |
 | `aerobeat/blender/gameplay/` | `.blend` sources for gameplay assets (notes, guard, knee art, ...) |
 | `aerobeat/blender/themes/<theme>/` | `.blend` sources for theme props |
 | `aerobeat/blender/ghosts-evidence/` | `.blend` working files from the ghosts rounds |
 | `aerobeat/renders/<yyyymmdd>/` | Concept renders and turnarounds |
-| `aerobeat/images/` | Layered image sources (PSD/XCF) |
+| `aerobeat/images/<area>/` | Layered image sources (PSD/XCF), e.g. `images/branding/` |
 | `aerobeat/ui/svg/<yyyymmdd>/` | Original UI icon SVGs |
-| `aerobeat/audio/` | Audio sources (WAV/FLAC stems, research recordings) |
+| `aerobeat/audio/<area>/` | Audio sources (WAV/FLAC), e.g. `audio/research/` |
+| `aerobeat/video/<area>/` | Reference video, e.g. `video/research/` (ShadowBoxer recordings) |
 
-Add new types as sibling folders, for example `aerobeat/video/`. Inside a folder, use the delivery date or the asset name.
+Add new types as sibling folders, for example `aerobeat/psd/`. Inside a folder, use the delivery date or the asset name.
 
 ## How the bucket is set up
 
 - Private. All public access is blocked and object ACLs are disabled.
-- Versioning is on, so overwriting or deleting a file keeps the old copy. Old versions are removed after 90 days.
+- Versioning is on, so overwriting or deleting a file keeps the old copy, but only for 90 days. After that the old version is gone for good.
 - Every object is stored as Intelligent-Tiering, so files that nobody reads drop to cheaper tiers automatically.
 - Files are encrypted with SSE-S3 (AES256).
 - Unfinished multipart uploads are cleaned up after 7 days.
@@ -42,7 +43,7 @@ Add new types as sibling folders, for example `aerobeat/video/`. Inside a folder
 aws s3 ls s3://aerobeat-backup-843645575621/aerobeat/ --recursive --human-readable --profile aerobeat
 
 # add a new Meshy delivery (copy only; local files are never deleted)
-aws s3 sync ./incoming/meshy-YYYYMMDD s3://aerobeat-backup-843645575621/aerobeat/models/meshy/YYYYMMDD \
+aws s3 sync ./.incoming/derrick-meshy-YYYYMMDD s3://aerobeat-backup-843645575621/aerobeat/models/meshy/YYYYMMDD \
   --storage-class INTELLIGENT_TIERING --profile aerobeat
 
 # fetch an original
