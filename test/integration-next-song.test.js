@@ -1377,6 +1377,64 @@ async function memoryConsumer(t, schemaVersion = null, difficulties = ['Easy', '
   return { ...f, bundle, originalBundle, song, family, selection, select, loads, caches, emissions, cacheResult, contentSignals, siblingInputs, preparations, preparedLoads, releases, originalAuthoring };
 }
 
+test('Root original next preparation consumes public Audio token and fresh native descriptor control', async t => {
+  // Optional module override verifies the candidate supplier without changing repo pins.
+  const { createAeroWebAudioService } = await import(process.env.AEROBEAT_AUDIO_TEST_MODULE ?? '@aerobeat/web-audio');
+  const f = await memoryConsumer(t), media = []; let decodes = 0, consumes = 0;
+  const context = {
+    state: 'running', currentTime: 0, destination: {},
+    async resume() { this.state = 'running'; }, async suspend() { this.state = 'suspended'; },
+    async decodeAudioData() { decodes++; return { duration: 234, sampleRate: 48000, numberOfChannels: 2, length: 11232000 }; },
+    createGain() { return { gain: { value: 1 }, connect() {}, disconnect() {} }; },
+    createMediaElementSource() { return { connect() {}, disconnect() {} }; },
+    createBuffer() { return { duration: 1 / 48000 }; },
+    createBufferSource() { return { playbackRate: { value: 1 }, connect() {}, disconnect() {}, start() {}, stop() {} }; }
+  };
+  const audio = createAeroWebAudioService({ audioContext: context,
+    hashBytes: async bytes => sha256(new Uint8Array(bytes)),
+    mediaElementFactory() {
+      const events = new Map(), item = { src: '', preload: '', currentTime: 0, playbackRate: 1, preservesPitch: true,
+        paused: true, ended: false, seeking: false, readyState: 4, error: null,
+        async play() { this.paused = false; for (const listener of events.get('playing') ?? []) listener(); },
+        pause() { this.paused = true; }, load() {}, removeAttribute() {},
+        addEventListener(name, listener) { if (!events.has(name)) events.set(name, new Set()); events.get(name).add(listener); },
+        removeEventListener(name, listener) { events.get(name)?.delete(listener); } };
+      media.push(item); return item;
+    }
+  });
+  t.after(() => audio.destroy());
+  const port = Symbol.for('aerobeat.web-audio.internal-next-source'), native = audio[port];
+  f.graph.audio = { ...audio, [port]: { ...native, consume(...args) { consumes++; return native.consume(...args); } } };
+  const actualPacket = process.env.AEROBEAT_NEXT_SOURCE_BUNDLE;
+  const { bundle, audio: bytes } = actualPacket
+    ? { bundle: JSON.parse(readFileSync(actualPacket, 'utf8')), audio: new Uint8Array(readFileSync(process.env.AEROBEAT_NEXT_SOURCE_AUDIO)) }
+    : await sourceAudioFixture('native-next-control', 'aaaa');
+  if (!actualPacket) bundle.audioManifest.edits = { leadSeconds: 1.3, gainDb: 0 };
+  const before = structuredClone(bundle);
+  const selection = await f.game.prepareConvertedSong(bundle, bytes, { sourceProvider: 'beatsaver', sourceId: bundle.audioManifest.source.mapId, songName: 'Next control' }, { deferRefresh: true, prewarmAudio: true });
+  f.game.desiredLibrarySelection = selection;
+  f.game.libraryView = { ...f.game.libraryView, selectedCollectionId: selection.collectionId, selectedPackageId: selection.packageId };
+  await f.game.selectLibraryPackage(selection, 1, f.owner);
+  assert.equal(consumes, 1, 'actual Root loadSelectedAudio uses its prepared token');
+  assert.equal(decodes, 1, 'owned consume does not decode twice');
+  assert.equal(audio.getStatus().state, 'ready');
+  assert.deepEqual(audio.getSource().playbackTransform, bundle.audioManifest.edits);
+  assert.equal(media.length, 1, 'real native source adapter constructed');
+  await audio.seek(1.3); await audio.play();
+  assert.equal(audio.getClockSnapshot().playing, true, 'prepared native source starts after metadata/seek/play');
+  const descriptor = { id: 'fresh-control', kind: 'array-buffer', label: 'Fresh original', arrayBuffer: bytes.slice().buffer,
+    contentType: 'application/octet-stream', expectedHash: { algorithm: 'SHA-256', value: sha256(bytes) }, playbackTransform: bundle.audioManifest.edits };
+  await audio.stop();
+  await audio.load(descriptor);
+  assert.equal(audio.getStatus().state, 'ready');
+  assert.equal(audio.getStatus().errorCode, undefined);
+  assert.deepEqual(audio.getSource().playbackTransform, bundle.audioManifest.edits);
+  await audio.seek(1.3); await audio.play();
+  assert.equal(audio.getClockSnapshot().playing, true, 'fresh native source starts through the same public transport');
+  assert.deepEqual(bundle, before, 'source packet remains immutable');
+  // Native element and decoder are deterministic doubles; NOT actual Next transport acceptance.
+});
+
 for (const annotations of [null, 3]) test(`real source edits reach actual Root native consumer (${annotations ? 'bound family' : 'ordinary'})`, async (t) => {
   const f = await memoryConsumer(t, annotations), controller = new AbortController();
   t.after(() => controller.abort());
