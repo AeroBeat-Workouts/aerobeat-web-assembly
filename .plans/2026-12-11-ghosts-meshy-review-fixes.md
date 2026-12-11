@@ -2,7 +2,21 @@
 
 Status: IN PROGRESS. Parent `aerobeat-web-assembly-v46kl`. Lead pico/session-ac7c7ec8-461f-4036-a216-16f142311665 reports to C4 pico/session-43415b9f-d800-4133-977e-393b093a76a8. Audit839aed8b owns C6/C7/live acceptance rows; no duplicate matrix. No final-art, actual-game or physical Quest pass.
 
-## Resume point — December11,16:24 Eastern — HOLD further art edits
+## Active — December 11, 17:26 Eastern
+
+C4 transferred solo modelling to Astra 6.3 Lead session-c7b58a4a-af44-49f7-91d1-52af232a6210. The previous hold is historical. Claimed v46kl, .6, .8, .9 and .10; leave .5 alone. Goal limit: Maximum safe integer. Next: compare the 31-joint unmasked replay against the renderer's full001 and check garment placement at rest. Then correct the fit and coverage, verify both motions, run fresh critics, document and deliver exports to ox93x. Audit retains C6/C7. Checkpoint f9f4f25e; restored the inactive Spark-B Blender service with effective CPUs 8–11 and 24 GiB limit.
+
+First two live trials (queue 453/455): neutral shorts lowered and shirt tucked; both thighs and elbows visible again. Male upper shirt still has open edges and flares, female waistband needs contouring. No export yet. QA critic 3142fa11-e04c-4fef-a24e-f4cc88975ba0 verified running on pass 1 for arm, waist and hem faults. Next compare a fitted shell to the still-flared sleeve, not another global adjustment. Live scene restored by `/tmp/v46-probe.py`, `/tmp/v46-baseline.py`, `/tmp/section46.py` in sequence, `review.py` is a copy of `render_clothed_equipped_review.py`. Work-in-progress `tools/refit_layers.py` not ready to commit. Renders `/tmp/v46-restart/`.
+
+### Diagnosis before repair
+
+Problem / observed symptom: shorts cut through the shirt and exposed elbows and legs disappear in both the Blender review and renderer full001 flat Boxing. Expected: limbs continuous and waistband seated on hips in both modes.
+
+Execution path / root cause: `gfit.py` fits independent boxes from hips−.25 to neck and knee+.25 to hips+.30, then weights by proximity. Neutral male sections show shorts reaching 2.303 vs Hips 2.004; the shirt extends down to 1.754 and has 131 vertices dominated by RightUpLeg alone. Drooping sleeves sit below the T-pose arms. `post.py` then removes triangle centers in a box extending to x=.78 (past the .738 elbow), and down to 1.20 (shorts end at 1.393). Removing that mask restores connected limbs at recorded frame 120. A retarget-only error cannot explain the neutral intersections or the mask A/B. Residual flex pinching still needs motion inspection. Global glove cuff translation also moved the distal plates; prior paired QA isolated that regression.
+
+Corrective action / verification test: seat each garment on the neutral body before reweighting, keep skin under each opening, then rerender the same recorded poses with the real exported coverage. Localize wrist correction and check all four glove interiors. Compare renderer again after export; do not infer game acceptance from Blender.
+
+## Historical resume point — December11,16:24 Eastern — HOLD further art edits
 
 C4 relayed Derrick's review of male-boxing/front.png: shorts are placed incorrectly, arm bending breaks the model, and coverage holes need fixing. C4 directs continuing this art lane AFTER switching it to Astra6.3medium, which Chip is installing. Until C4 switches/resumes, finish only the encode/push/checkpoint. Do NOT start an artist handoff. No artist engaged and no further body/prop edits made.
 
