@@ -911,8 +911,8 @@ function pollCalibrationSetup() {
     return;
   }
   calibrationUi.complete = snapshot.status === "restored" || calibrationUi.savedCommit === snapshot.calibrationId;
-  if (calibrationUi.complete && setupRoute &&
-    ((calibrationUi.returning && framed) || calibrationUi.continueIntent)) finishCalibrationSetup();
+  // Restoring saved geometry never substitutes for the athlete's Continue gesture.
+  if (calibrationUi.complete && setupRoute && calibrationUi.continueIntent) finishCalibrationSetup();
 }
 function chooseCalibrationInput(input) {
   if (!["webcam", "vr"].includes(input) || calibrationUi.busy) return;
@@ -1423,10 +1423,10 @@ function showRound5(route, supplied = null, actions = null) {
       allowCamera: () => { beginCameraTracking(); },
       retry: () => { if (calibrationUi.tracking) beginCameraTracking({ retry: true }); else void beginCalibrationSetup(); },
       back: () => { void cancelCalibrationSetup(); },
-      continue: continueCameraSetup,
+      continue: continueCameraSetup, recalibrate: requestRecalibration,
     });
     else if (route === "setup-vr") return renderOnboardingV2(kit, route, vrSetupView(), {
-      enterVr: enterCalibrationVr, back: () => { void cancelCalibrationSetup(); },
+      enterVr: enterCalibrationVr, recalibrate: requestRecalibration, back: () => { void cancelCalibrationSetup(); },
     });
     else screen = basicScreen(kit, [round5Heading(kit, "Search", "Coming later: find any song or playlist.", 300), round5Back()]);
     if (route === "preview") {

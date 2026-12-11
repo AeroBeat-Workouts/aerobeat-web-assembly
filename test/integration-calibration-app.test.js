@@ -137,7 +137,7 @@ test("actual input choice persists locally and requests genuine native setup bef
   assert.equal(h.calls[0].host.parent, h.run("menu.rig"));
   h.run("finishCalibrationSetup()"); assert.equal(h.routes.includes("home"), false);
 });
-test("actual return restores saved profile; framing fail is prompt-only, recovery never requests T-pose", async () => {
+test("actual return keeps restored profile on entry until athlete confirms; framing recovery alone never skips", async () => {
   const h = host(); h.profile.setInputMode("webcam"); await h.profile.saveMeasured(envelope(), { calibrationMethod: "measured_t_pose" });
   h.vertical.route = "setup-webcam"; await h.run("beginCalibrationSetup()");
   assert.deepEqual(h.calls[0].profile, webcam);
@@ -146,8 +146,23 @@ test("actual return restores saved profile; framing fail is prompt-only, recover
   assert.equal(h.ui.status, "step back into frame"); assert.equal(h.run("webcamView().continueEnabled"), false);
   assert.equal(h.routes.includes("home"), false);
   h.game.framing.fullBodyVisible = true; h.ui.lastPoll = 0; h.run("pollCalibrationSetup()");
-  assert.equal(h.vertical.route, "home"); assert.equal(h.calls.length, 1);
+  for (let i = 0; i < 3; i++) { h.ui.lastPoll = 0; h.run('pollCalibrationSetup()'); }
+  assert.equal(h.vertical.route, 'setup-webcam', 'saved/current/framed is not an athlete confirmation');
+  assert.equal(h.run('webcamView().continueEnabled'), true); assert.equal(h.calls.length, 1);
   assert.deepEqual(h.profile.metrics(), envelope());
+  h.run('continueCameraSetup()'); assert.equal(h.vertical.route, 'home', 'only the actual Continue action accepts saved calibration');
+});
+test('entry Recalibrate requests genuinely fresh native measurement without deleting saved geometry', async () => {
+  const h = host(); h.profile.setInputMode('webcam'); await h.profile.saveMeasured(envelope(), { calibrationMethod: 'measured_t_pose' });
+  h.vertical.route = 'setup-webcam'; await h.run('beginCalibrationSetup()');
+  assert.deepEqual(h.calls[0].profile, webcam);
+  h.game.snapshot = { source: 'webcam', status: 'restored', fresh: true, tracking: true, calibrationId: 'previous-native', measuredProfile: null };
+  h.run('pollCalibrationSetup()'); h.run('requestRecalibration()'); await flush();
+  assert.equal(h.calls.length, 2); assert.equal(h.calls[1].source, 'webcam');
+  assert.equal(Object.hasOwn(h.calls[1], 'profile'), false, 'actual public request receives no saved profile for explicit redo');
+  assert.equal(h.ui.complete, false); assert.equal(h.ui.returning, false); assert.equal(h.ui.recalibrating, true);
+  assert.equal(h.vertical.route, 'setup-webcam'); assert.deepEqual(h.profile.metrics(), envelope(), 'old saved metrics remain until genuine measurement replacement');
+  assert.notEqual(h.game.snapshot.fresh, true, 'Root did not manufacture fresh readiness');
 });
 test("actual measured path saves only the native current capture, independent of full-body prompt", async () => {
   const h = host(); h.run('chooseCalibrationInput("webcam")'); await h.run("beginCalibrationSetup()"); await flush();

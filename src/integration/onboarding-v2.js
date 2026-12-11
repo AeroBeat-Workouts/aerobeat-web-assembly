@@ -23,7 +23,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     if(kind==='setup')return {...base,view:'input',title:view.signedIn?`Welcome Back, ${(view.handle??'').split('#')[0]}`:'Welcome To AeroBeat',
       subtitle:'How are you working out today?',account:null,choices:['webcam','vr'].map(id=>({id,kind:id,label:id==='webcam'?'Webcam':'VR',
         detail:id==='webcam'?'Play with your camera':'Play in your headset',selected:view.input==null?null:view.input===id,available:true,disabled:busy()}))};
-    if(kind==='camera')return {...base,view:'camera',title:'Webcam setup',subtitle:view.returning?'Checking your position using saved calibration.':null,
+    if(kind==='camera')return {...base,view:'camera',title:'Webcam setup',subtitle:view.returning?'Confirm your saved calibration, or choose Recalibrate.':null,
       camera:{state:view.step,label:view.step==='blocked'?'The camera is blocked':'AeroBeat needs your camera',
         guidance:'Video stays on this device. Nothing is recorded.',status:view.error||view.status||null,
         frame:view.frame??null,framing:view.framing??null,action:view.step==='permission'?{kind:'allowCamera',label:'Allow camera',available:true,disabled:busy()}:
@@ -56,7 +56,8 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     adjustYear:d=>invoke(actions.action,d===-10?'year-down-10':d===10?'year-up-10':d<0?'year-down':'year-up'),
     editSave:()=>invoke(actions.action,'save'),chooseSuggestion:id=>invoke(actions.pick,id),setChecked:()=>invoke(actions.toggle)};
   function button(name,label,fn,allowed=enabled,side='right') {
-    const geo=onboardingGeometry(kit.menu),w=geo.narrow?(view.confirming?160:200):220;
+    const geo=onboardingGeometry(kit.menu),three=Boolean(view.confirming||view.returning&&((route==='setup-webcam'&&view.step==='framing')||(route==='setup-vr'&&view.xrActive))),
+      w=geo.narrow?(three?Math.min(160,(geo.w-64)/3):200):220;
     const p=onboardingButton(kit,name,side==='left'?800-geo.w/2+24+w/2:side==='centre'?800:800+geo.w/2-24-w/2,geo.navY,w,64,label,
       ()=>{if(!removed&&chrome.includes(p)&&allowed())fn?.();},{primary:side==='right'});
     chrome.push(p);controls.push([p,allowed]);
@@ -69,6 +70,9 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     kit.remove(shell.back);chrome.push(...shell.parts.filter(p=>p!==shell.back));
     if(view.under13Notice){button('age-guest-continue','Continue as guest',()=>invoke(actions.cancel));return;}
     button(route==='birthday'?'age-cancel':'back',account?'Cancel':'Back',()=>invoke(account?actions.cancel:actions.back),account?enabled:()=>true,'left');
+    // Public contracts leave all step chrome to Root; redo uses the existing native request, not another body.
+    if(view.returning&&((route==='setup-webcam'&&view.step==='framing')||(route==='setup-vr'&&view.xrActive)))
+      button('calibration-redo','Recalibrate',()=>invoke(actions.recalibrate),()=>enabled()&&typeof actions.recalibrate==='function','centre');
     if(route==='setup-webcam')button('camera-continue',view.step==='tracking'?'Next':'Continue',()=>invoke(actions.continue),()=>['tracking','framing'].includes(view.step)&&view.continueEnabled===true&&!busy());
     else if(route==='setup-vr'&&view.xrActive)button('enter-vr','Continue',()=>invoke(actions.enterVr));
     else if(route==='birthday'){
@@ -78,7 +82,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     else if(route==='rights')button('rights-continue',view.saving?'Saving…':'Continue',()=>invoke(actions.save),()=>view.checked===true&&!busy());
     controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));
   }
-  function signature(){const g=onboardingGeometry(kit.menu);return JSON.stringify([mode(),g.w,g.navY,view.accountCreation,view.editing,view.confirming,view.under13Notice,view.saving]);}
+  function signature(){const g=onboardingGeometry(kit.menu);return JSON.stringify([mode(),g.w,g.navY,view.returning,view.step,view.accountCreation,view.editing,view.confirming,view.under13Notice,view.saving]);}
   function install(){
     body?.remove();
     const kind=mode(),factory=['setup','camera','vr'].includes(kind)?createSetupScreen:['tracking','calibration','native-notice'].includes(kind)?createCalibrationScreen:

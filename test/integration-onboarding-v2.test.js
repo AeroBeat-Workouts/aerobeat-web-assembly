@@ -11,10 +11,10 @@ const defaults={setup:{signedIn:false},'setup-webcam':{step:'permission',busy:fa
   'setup-vr':{xrActive:false,busy:false},birthday:{month:12,day:5,year:2000,invalidDate:false},
   handle:{names:['HostOne#0123','HostTwo#2345','HostThree#4567']},rights:{checked:false}};
 function vector(x=0,y=0,z=0){return {x,y,z,clone(){return vector(this.x,this.y,this.z);},sub(v){this.x-=v.x;this.y-=v.y;this.z-=v.z;return this;},set(x,y,z){Object.assign(this,{x,y,z});}};}
-function fixture(route,patch={}){
+function fixture(route,patch={},viewport={width:1600,height:1000}){
   const previous=[globalThis.document,globalThis.innerWidth,globalThis.innerHeight];
   globalThis.document={createElement:()=>({getContext:()=>({save(){},restore(){},measureText:s=>({width:String(s).length*6,actualBoundingBoxAscent:20})})})};
-  globalThis.innerWidth=1600;globalThis.innerHeight=1000;
+  globalThis.innerWidth=viewport.width;globalThis.innerHeight=viewport.height;
   const items=new Set(),ticks=new Set(),calls=[],removed=[];let serial=0;
   const menu={xr:{active:false},hands:{targets:[]},context:{worldAt:(x,y)=>vector(x,y)},app:{on(_e,fn){ticks.add(fn);},off(_e,fn){ticks.delete(fn);}},
     addTarget(name,_root,handlers){const target={name,...handlers};this.hands.targets.push(target);return target;}};
@@ -24,7 +24,7 @@ function fixture(route,patch={}){
     if(spec.onSelect)p.target=menu.addTarget(p.id,p.root,{onSelect:spec.onSelect});items.add(p);return p;
   },remove(p){p.alive=false;items.delete(p);removed.push(p);},reveal(){},onDispose(){}};
   const view=Object.freeze({...defaults[route],...patch});
-  const actions=Object.fromEntries(['selectInput','signIn','switchAccount','allowCamera','retry','back','continue','enterVr','action','cancel','pick','more','toggle','save'].map(id=>[id,(...args)=>calls.push([id,...args])]));
+  const actions=Object.fromEntries(['selectInput','signIn','switchAccount','allowCamera','retry','back','continue','enterVr','recalibrate','action','cancel','pick','more','toggle','save'].map(id=>[id,(...args)=>calls.push([id,...args])]));
   const screen=renderOnboardingV2(kit,route,view,actions);screen.reveal({delay:0});
   const find=name=>[...items].find(p=>p.name===name);
   return {screen,view,kit,menu,items,calls,ticks,removed,find,press(name){const p=find(name);assert.ok(p,`${name} exists`);p.onSelect?.(p,'click');},scroll(prefix,target){const prior=globalThis.performance;let now=prior.now();globalThis.performance={now:()=>now};try{for(let i=0;i<12;i++){if(!find(target)?.disabled)break;const p=find(`${prefix}-down`);if(!p||p.disabled)break;p.onSelect(p,'click');for(let j=1;j<=20;j++){now+=50;for(const fn of ticks)fn();}}}finally{globalThis.performance=prior;}},
@@ -66,9 +66,25 @@ test('VR requests original callback, keeps cancellation available while busy',t=
   const f=fixture('setup-vr');t.after(()=>f.cleanup());f.press('enter-vr');assert.deepEqual(f.calls,[['enterVr']]);
   f.screen.update({...f.view,xrActive:true,busy:true,status:'Native XR failure'});assert.match(text(f),/Native XR failure/);disabled(f,'enter-vr',true);f.press('enter-vr');f.press('back');assert.deepEqual(f.calls,[['enterVr'],['back']]);
 });
-test('returning VR calibration never asks for a new T-pose',t=>{
+test('returning VR calibration offers saved Continue without requiring a new T-pose',t=>{
   const f=fixture('setup-vr',{xrActive:true,returning:true,status:'Restoring real XR profile'});t.after(()=>f.cleanup());
   assert.equal(f.find('tpose-ring'),undefined);assert.match(text(f),/Restoring real XR profile/);f.press('enter-vr');assert.deepEqual(f.calls,[['enterVr']]);
+});
+for(const route of ['setup-webcam','setup-vr'])test(`${route} restored entry offers explicit Continue and real Recalibrate chrome, no implicit callback`,t=>{
+  const f=fixture(route,{step:'framing',xrActive:true,returning:true,continueEnabled:true,status:'Saved calibration ready'});t.after(()=>f.cleanup());
+  assert.deepEqual(f.calls,[]);assert.ok(f.find('calibration-redo'));f.press('calibration-redo');assert.deepEqual(f.calls,[['recalibrate']]);
+  f.screen.update({...f.view,busy:true});disabled(f,'calibration-redo',true);f.press('calibration-redo');assert.equal(f.calls.length,1);
+  f.screen.update({...f.view,returning:false});assert.equal(f.find('calibration-redo'),undefined);
+});
+test('restored confirmation/redo chrome updates from tracking and remains non-overlapping on narrow viewports',()=>{
+  for(const viewport of [{width:1600,height:1000},{width:375,height:812}]){
+    const f=fixture('setup-webcam',{step:'tracking',returning:false},viewport);
+    try{
+      assert.equal(f.find('calibration-redo'),undefined);f.screen.update({...f.view,step:'framing',returning:true,continueEnabled:true});
+      const parts=['back','calibration-redo','camera-continue'].map(name=>{const p=f.find(name);assert.ok(p,name);return p;}).sort((a,b)=>a.x-b.x);
+      for(let i=1;i<parts.length;i++)assert.ok(parts[i].x-parts[i].w/2>=parts[i-1].x+parts[i-1].w/2+8,'actual shared chrome target rectangles must not overlap');
+    }finally{f.cleanup();}
+  }
 });
 test('birthday exact delta adapters preserve Save/confirm separation, invalid/saving and unknown date guards',t=>{
   const f=fixture('birthday');t.after(()=>f.cleanup());

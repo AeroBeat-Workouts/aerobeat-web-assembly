@@ -28,7 +28,7 @@ function host(){
     refreshRound5:()=>{},showRound5:route=>{routes.push(route);vertical.route=route;},
     beginCalibrationSetup:()=>{throw new Error('unexpected new calibration');},
     persistCurrentBodyCalibration:async()=>false,applyAthlete:()=>{},say:()=>{},message:String});
-  vm.runInContext(['nativeCalibrationIsCurrent','hasSavedSetupCalibration','calibrationDisplayFrame','webcamView','pollCalibrationSetup','finishCalibrationSetup','cancelCalibrationSetup'].map(actual).join('\n'),context);
+  vm.runInContext(['nativeCalibrationIsCurrent','hasSavedSetupCalibration','calibrationDisplayFrame','webcamView','pollCalibrationSetup','finishCalibrationSetup','releaseCalibrationVrEntry','cancelCalibrationSetup'].map(actual).join('\n'),context);
   const call=name=>vm.runInContext(`${name}()`,context);
   return {ui,vertical,routes,call,set:patch=>{snapshot={...snapshot,...patch};},poll:()=>{now+=100;call('pollCalibrationSetup');},
     // Actual native pending DTO hides its public ID, but retains measuredProfile.
