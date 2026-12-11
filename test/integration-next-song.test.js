@@ -1436,11 +1436,23 @@ for (const annotations of [null, 3]) test(`real source edits reach actual Root n
   const cached = await materializeConvertedSong(bundle, originalAudio, family.source, store);
   const collection = await authoring.getCollection(cached.collectionId);
   assert.equal(collection.packages.length, 5);
+  const cachedContent = createAeroContentRuntime(); t.after(() => cachedContent.destroy());
+  f.graph.content = cachedContent;
   for (const entry of collection.packages) {
     const loaded = await authoring.loadPackage({ key: entry.packageKey, packageId: entry.packageId });
     const manifest = JSON.parse(new TextDecoder().decode(await authoring.readAsset(loaded.handle, generatedAudioManifestEntry)));
     assert.deepEqual(manifest, bundle.audioManifest);
     assert.deepEqual(await authoring.readAsset(loaded.handle, bundle.songFilename), originalAudio);
+    const assets = await Promise.all(loaded.assetPaths.map(async path => {
+      const bytes = await authoring.readAsset(loaded.handle, path);
+      return { path, bytes, hash: await prefixedSha256(bytes), kind: path === bundle.songFilename ? 'audio' : 'other' };
+    }));
+    const originalWrapper = family.entries.find(item => item.packageId === entry.packageId).wrapper;
+    await f.graph.content.loadPackage({ package: loaded.package, packageHash: originalWrapper.packageHash, assets, ...(loaded.musicalVariants ? { musicalVariants: loaded.musicalVariants } : {}) });
+    await f.game.loadSelectedAudio();
+    assert.deepEqual(nativeAudio.audio.getSource().playbackTransform, bundle.audioManifest.edits, 'actual Root normal loading restores cached source transform for every difficulty');
+    assert.deepEqual(nativeAudio.decoded.at(-1), [...originalAudio]);
+    assert.deepEqual(nativeAudio.audio.getSource().decodedFacts, { sampleRate: 44100, numberOfChannels: 2, length: 234 * 44100 }, 'Audio forwards only this controlled decoder result, not container-derived padding');
   }
   assert.deepEqual(bundle, before, 'original server packet and original bindings remain untouched');
   assert.equal(calls.filter(url => url === transport.sourceDownloadUrl).length, 1);
