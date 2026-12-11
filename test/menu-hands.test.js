@@ -85,7 +85,8 @@ for (const [release, point] of [['same target', { x: 100, y: 100 }], ['off targe
     f.hands.setRay({ ...point, pressed: false }); f.frame(200); f.frame(2 * HOLD_MS);
     assert.equal(f.count(), 1, 'unpressed ray cannot select even with a resting mouse pointer');
     f.hands.setRay({ x: 100, y: 100, pressed: true }); f.frame(3 * HOLD_MS);
-    f.frame(4 * HOLD_MS - 1); assert.equal(f.count(), 1, 'trigger requires its own full hold');
+    assert.equal(f.count(), 2, 'fresh trigger press selects immediately without arming');
+    f.frame(4 * HOLD_MS - 1); assert.equal(f.count(), 2);
     f.frame(4 * HOLD_MS); assert.equal(f.count(), 2, 'observed release clears the prior direct-click latch');
     f.frame(6 * HOLD_MS); assert.equal(f.count(), 2, 'remaining pressed cannot repeat');
     f.hands.setRay({ x: 100, y: 100, pressed: false }); f.frame(7 * HOLD_MS);
@@ -101,12 +102,13 @@ test('pointer hover then ray leave cancels pointer arming before a fresh trigger
   f.frame(2 * HOLD_MS); assert.equal(f.count(), 0);
   f.hands.setRay({ x: 100, y: 100, pressed: false }); f.frame(3 * HOLD_MS);
   f.hands.setRay({ x: 100, y: 100, pressed: true }); f.frame(4 * HOLD_MS);
-  f.frame(5 * HOLD_MS - 1); assert.equal(f.count(), 0, 'old pointer arming cannot shorten the ray hold');
+  assert.equal(f.count(), 1, 'fresh trigger is immediate, independent of prior pointer arming');
+  f.frame(5 * HOLD_MS - 1); assert.equal(f.count(), 1);
   f.frame(5 * HOLD_MS); f.frame(7 * HOLD_MS); assert.equal(f.count(), 1);
-  // Leaving the target also releases consumption, without a fabricated trigger edge.
+  // Holding while leaving and reentering is NOT a fresh physical trigger.
   f.hands.setRay({ x: 400, y: 400, pressed: true }); f.frame(8 * HOLD_MS);
   f.hands.setRay({ x: 100, y: 100, pressed: true }); f.frame(9 * HOLD_MS); f.frame(10 * HOLD_MS);
-  assert.equal(f.count(), 2);
+  assert.equal(f.count(), 1);
 });
 
 test('webcam enum defaults and validates without adding persistence', (t) => {
@@ -198,7 +200,7 @@ for (const mode of WEBCAM_CONTROL_MODES) {
     f.hands.setRay({ x: 100, y: 100, pressed: false }); f.frame(1000); f.frame(2000);
     assert.equal(f.count(), 3);
     f.hands.setRay({ x: 100, y: 100, pressed: true }); f.frame(2100); f.frame(2100 + HOLD_MS - 1);
-    assert.equal(f.count(), 3); f.frame(2100 + HOLD_MS);
+    assert.equal(f.count(), 4); f.frame(2100 + HOLD_MS);
     assert.deepEqual(f.inputs, ['dwell', 'click', 'click', 'ray']);
   });
 }
@@ -263,7 +265,7 @@ for (const updateWebcam of ['mode-only', 'exit', 'missing', 'loss']) {
       if (updateWebcam === 'missing') f.hands.setWrists([null, null]);
       if (updateWebcam === 'loss') f.hands.setWrists([null, { x: 120, y: 100 }]);
     };
-    update('point-swipe'); f.frame(HOLD_MS - 1); assert.equal(f.count(), 0);
+    update('point-swipe'); f.frame(HOLD_MS - 1); assert.equal(f.count(), 1);
     f.frame(HOLD_MS); assert.deepEqual(f.inputs, ['ray']);
     update('one-hand-hold'); f.frame(600); f.frame(2000);
     assert.equal(f.count(), 1, 'webcam setters cannot rearm a held trigger');
@@ -317,7 +319,42 @@ test('mode changes clear pending holds and consumed targets; missing frames rese
   f.frame(2520); assert.equal(f.count(), 3);
 });
 
-test('ray hold remains once until trigger release and can arm again', (t) => {
+test('brief native trigger press is immediate, never arms, and a three-second hold fires once', (t) => {
+  const f = fixture(t);
+  f.hands.setRay({ x: 100, y: 100, pressed: true });
+  assert.deepEqual(f.inputs, ['ray'], 'no render tick or hold duration needed');
+  f.hands.setRay({ x: 100, y: 100, pressed: false });
+  f.frame(1); f.frame(3000); assert.equal(f.count(), 1);
+  assert.ok(f.arms.every(progress => progress === 0), 'controller never arms');
+  f.hands.setRay({ x: 100, y: 100, pressed: true }); f.frame(6000);
+  assert.equal(f.count(), 2, 'another press fires once; continued hold does not repeat');
+});
+
+test('holding across targets or eligibility changes cannot activate without a new press', (t) => {
+  const f = fixture(t), native = f.hands.targets[0];
+  native.disabled = true;
+  f.hands.setRay({ x: 100, y: 100, pressed: true }); native.disabled = false;
+  f.frame(3000); assert.equal(f.count(), 0, 'disabled press is not deferred');
+  f.hands.setRay({ x: 400, y: 400, pressed: true });
+  f.hands.setRay({ x: 100, y: 100, pressed: true }); f.frame(6000);
+  assert.equal(f.count(), 0, 'moving while held cannot create a press');
+  f.hands.setRay({ x: 100, y: 100, pressed: false });
+  f.hands.setRay({ x: 100, y: 100, pressed: true }); assert.equal(f.count(), 1);
+});
+
+test('actual native selectstart edges between frame polls are preserved without double firing', (t) => {
+  const f = fixture(t);
+  f.hands.setRay({ x: 100, y: 100, pressed: true }, true);
+  assert.equal(f.count(), 1);
+  f.hands.setRay({ x: 100, y: 100, pressed: true }); f.frame(10);
+  assert.equal(f.count(), 1, 'polling the same press is not another event');
+  // The real adapter can observe release+press between render polls.
+  f.hands.setRay({ x: 100, y: 100, pressed: true }, true);
+  assert.equal(f.count(), 2, 'second actual selectstart is not lost');
+  f.frame(3010); assert.equal(f.count(), 2);
+});
+
+test('ray press remains once until trigger release and accepts another immediate press', (t) => {
   const f = fixture(t);
   f.hands.setRay({ x: 100, y: 100, pressed: true }); f.frame(0); f.frame(HOLD_MS);
   f.frame(3 * HOLD_MS); assert.equal(f.count(), 1);

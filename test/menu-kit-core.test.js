@@ -124,7 +124,8 @@ test('Root returned disabled handle bridges the separate native target and ray p
   assert.equal(front.disabled, false);
   s.frame(3000); // Settle before fresh entry; preserve the existing resting-wrist guard.
   s.menu.hands.setRay({ x: 100, y: 100, pressed: true }); s.frame(1); s.frame(100);
-  assert.equal(front.hover, true); assert.ok(front.arm > 0);
+  assert.equal(front.hover, true); assert.equal(front.arm, 0);
+  assert.deepEqual(selected, ['front'], 'fresh trigger selected immediately');
   front.disabled = true;
   assert.equal(native.disabled, true); assert.equal(native.hovered, false);
   assert.equal(front.hover, false); assert.equal(front.arm, 0);
@@ -132,11 +133,17 @@ test('Root returned disabled handle bridges the separate native target and ray p
   assert.equal(behind.hover, true, 'real picker ignores the disabled nearer plane');
   assert.equal(s.menu.hands.targetsOnScreen()['disabled-front'], undefined);
   s.frame(HOLD_MS);
-  assert.deepEqual(selected, ['behind']);
+  assert.deepEqual(selected, ['front'], 'held trigger cannot transfer to the revealed target');
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: false });
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: true });
+  assert.deepEqual(selected, ['front', 'behind']);
   front.disabled = false;
   assert.equal(native.disabled, false); assert.equal(front.disabled, false);
   s.frame(1); s.frame(HOLD_MS);
-  assert.deepEqual(selected, ['behind', 'front'], 're-enabled nearer plane accepts a fresh native hold');
+  assert.deepEqual(selected, ['front', 'behind'], 'reenabling under held trigger cannot select');
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: false });
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: true });
+  assert.deepEqual(selected, ['front', 'behind', 'front'], 're-enabled plane accepts a fresh press immediately');
   for (const value of [1, 0, 'false', '', null, {}]) {
     front.disabled = value;
     assert.equal(native.disabled, Boolean(value), 'setter coerces rather than copying arbitrary values');
@@ -144,6 +151,24 @@ test('Root returned disabled handle bridges the separate native target and ray p
   }
   native.disabled = true;
   assert.equal(front.disabled, true, 'getter reads actual native state, not a detached wrapper flag');
+});
+
+test('fresh native trigger selects a resting revealed target without weakening disabled eligibility', (t) => {
+  const s = nativeSetup(t), selected = [];
+  const entity = { enabled: true, findComponents: () => [{ enabled: true, entity: { enabled: true },
+    meshInstances: [{ aabb: { min: new Vec3(30, 60, 1), max: new Vec3(170, 140, 1.1) } }] }] };
+  const target = s.menu.addTarget('fresh-resting-press', entity, { onSelect: input => selected.push(input) });
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: false }); s.frame(1); s.frame(3000);
+  assert.equal(target.blocked, true, 'passive resting anti-dwell guard remains');
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: true });
+  assert.deepEqual(selected, ['ray'], 'genuine explicit press needs no physical leave or hold');
+  assert.equal(target.arm, 0);
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: false }); target.disabled = true;
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: true }); target.disabled = false; s.frame(3000);
+  assert.deepEqual(selected, ['ray'], 'disabled press cannot become deferred activation');
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: false });
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: true });
+  assert.deepEqual(selected, ['ray', 'ray']);
 });
 
 test('native eligibility loss releases hover ownership so disabled resting target can reenter after ray leaves', (t) => {
@@ -264,9 +289,8 @@ test(`native locked control ignores ${passive} dwell; deliberate ${deliberate} s
   if (deliberate === 'ray') {
     hands.setRay({ x: theme.x, y: theme.y, pressed: false }); s.frame(1000);
     assert.equal(s.kit.items.size, 2, 'unpressed ray hover cannot open Premium');
-    hands.setRay({ x: theme.x, y: theme.y, pressed: true }); s.frame(16);
-    s.frame(HOLD_MS - 1); assert.equal(s.kit.items.size, 2);
-    s.frame(1);
+    hands.setRay({ x: theme.x, y: theme.y, pressed: true });
+    assert.equal(s.kit.items.size, 6, 'genuine fresh ray opens Premium synchronously, with no hold');
   } else click(theme.x, theme.y, deliberate);
   const modal = [...s.kit.items].filter((it) => it.key.startsWith('premium-'));
   assert.deepEqual(modal.map((it) => it.key).sort(), ['premium-close', 'premium-dim', 'premium-tip', 'premium-upgrade']);

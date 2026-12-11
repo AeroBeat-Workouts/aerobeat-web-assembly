@@ -26,9 +26,9 @@
 //     (hover, then hold); a click selects directly.
 //   - touch: a tap selects (click); touch never hovers or arms.
 //   - ray (VR controller or hand): setRay({x, y, pressed}) puts one wrist-sized disc where the
-//     ray meets the menu band. It hovers like a wrist; holding the trigger or pinch arms the
-//     target under it, and it selects after HOLD_MS. After selecting, the trigger must be
-//     released (or the ray leave) before that target can fire again.
+//     ray meets the menu band. It hovers like a wrist; a fresh trigger or pinch press
+//     selects immediately without arming. Holding or moving while pressed never repeats;
+//     another genuine press is required. Webcam wrist hold rules are independent.
 // Positions are canvas CSS pixels as seen from the design camera (`project`), which is the
 // rendering camera on screens; in VR the runtime maps the ray onto the same pixels.
 
@@ -151,7 +151,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     target.onHover?.(value);
   }
 
-  function update() {
+  function update(freshRayPress = false) {
     const now = performance.now();
     const rects = [];
     for (const target of targets) {
@@ -161,7 +161,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     }
     state.rects = rects;
 
-    if (state.enabled && state.ray) { updateRay(now, rects); return; }
+    if (state.enabled && state.ray) { updateRay(now, rects, freshRayPress === true); return; }
     let left = null, right = null;
     if (state.tracked) [left, right] = state.tracked;
     else if (state.pointer) {
@@ -275,30 +275,19 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     target.onSelect?.('dwell');
   }
 
-  // One ray disc: hover like a wrist; the trigger or pinch held arms the target under it.
-  function updateRay(now, rects) {
+  // One ray disc hovers; only a genuine fresh trigger/pinch edge selects.
+  // A held trigger never arms or transfers activation to a different target.
+  function updateRay(now, rects, freshPress = false) {
     const { x, y, pressed } = state.ray;
     state.wrists = [{ x, y }, null];
     const hit = best(overlapped({ x, y }, rects));
     state.hover = [hit, null];
     for (const t of targets) setHover(t, t === hit);
-    const agree = pressed ? hit : null;
-    if (state.consumed) {
-      if (agree !== state.consumed) state.consumed = null;
-      else { cancelArming(); emit(); return; }
-    }
-    if (!agree) { cancelArming(); emit(); return; }
-    if (!state.arming || state.arming.target !== agree) {
-      cancelArming();
-      state.arming = { target: agree, startedAt: now };
-    }
-    const progress = Math.min(1, (now - state.arming.startedAt) / HOLD_MS);
-    agree.onArm?.(progress);
-    if (progress >= 1) {
-      state.consumed = agree;
-      state.arming = null;
-      agree.onArm?.(0);
-      agree.onSelect?.('ray');
+    cancelArming();
+    if (!pressed) state.consumed = null;
+    if (freshPress && pressed && hit) {
+      state.consumed = hit;
+      hit.onSelect?.('ray');
     }
     emit();
   }
@@ -401,8 +390,15 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     },
     /** Effective webcam preference; observe activeHand/gesture through the existing onState callback. */
     get webcamControlMode() { return state.webcamControlMode; },
-    /** Drive the ray pointer (VR controller or hand): canvas CSS px on the design frame, and whether the trigger or pinch is held. null hands input back to the pointer. */
-    setRay(ray) { state.ray = ray ? { x: ray.x, y: ray.y, pressed: Boolean(ray.pressed) } : null; },
+    /** Drive the native ray. A true second argument is an actual selectstart event
+     * from the existing XR adapter, preserving a brief press between frame ticks.
+     * @param {{x:number,y:number,pressed:boolean}|null} ray @param {boolean} [freshPress]
+     */
+    setRay(ray, freshPress = false) {
+      const pressed = Boolean(ray?.pressed), edge = pressed && (freshPress || !state.ray?.pressed);
+      state.ray = ray ? { x: ray.x, y: ray.y, pressed } : null;
+      if (edge && state.enabled) update(true);
+    },
     /** Screen rectangles of every registered target, keyed by name. */
     targetsOnScreen() {
       return Object.fromEntries((state.rects ?? []).map(([t, r]) => [t.name, r]));

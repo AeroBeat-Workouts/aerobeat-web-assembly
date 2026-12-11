@@ -592,11 +592,11 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     screen = next;
   }
 
-  /** @param {Target} o */
-  function select(o) {
+  /** @param {Target} o @param {'dwell'|'ray'|'click'} [input] */
+  function select(o, input = 'dwell') {
     if (!o.live || playT >= 0) return;
     // A target that rose under resting wrists must be left once before the two-wrist hold can fire it.
-    if (o.blocked && performance.now() - lastClick > 80) return;
+    if (o.blocked && input !== 'ray' && performance.now() - lastClick > 80) return;
     theme.targets[o.role].select?.(ctx, o);
     if (o === hero) { beatT = 0; return; }
     const ri = recs.indexOf(o);
@@ -891,8 +891,14 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   // sky launches) unless a hovered menu target is nearer: then it selects. Open sky is infinitely
   // far, so a hovered target always wins over it.
   xr.onPress((o, d, source) => {
-    if (screen.id === "hidden") return;
+    if (destroyed || changingTheme || !xr.active || screen.id === "hidden") return;
     const t = verbs.nearestOnRay(o, d);
+    const target = rayToDesign(o, d);
+    if (target && (t === null || target.point.distance(o) <= t)) {
+      // This is the actual native selectstart, not a synthesized pointer click.
+      hands.setRay({ x: target.x, y: target.y, pressed: true }, true);
+      return;
+    }
     if (t === null) return;
     if (hands.targets.some((h) => h.hovered && !h.disabled)) {
       const menu = rayToDesign(o, d);
@@ -1222,7 +1228,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       o.handle = hands.register(o.name, o.hit, {
         onHover: (/** @type {boolean} */ on) => { o.hover = on; if (!on) o.blocked = false; },
         onArm: (/** @type {number} */ p) => { o.arm = o.live && !o.blocked ? p : 0; },
-        onSelect: () => select(o)
+        onSelect: (input) => select(o, input)
       });
       o.handle.disabled = true;
     }
@@ -1317,7 +1323,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
         onHover: (/** @type {boolean} */ on) => { x.hover = on; if (!on) x.blocked = false; },
         onArm: (/** @type {number} */ p) => { x.arm = x.live && !x.blocked ? p : 0; },
         onSelect: (input) => {
-          if (destroyed || changingTheme || !x.live || (x.blocked && performance.now() - lastClick > 80)) return;
+          if (destroyed || changingTheme || !x.live || (x.blocked && input !== 'ray' && performance.now() - lastClick > 80)) return;
           onSelect?.(input);
         }
       });
