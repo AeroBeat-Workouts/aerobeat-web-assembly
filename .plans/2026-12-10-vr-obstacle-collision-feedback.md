@@ -1,12 +1,12 @@
 # VR obstacle collision feedback
 
-Date:2026-12-10. Status:DRAFT — planning only; implementation HOLD.
+Date:2026-12-10. Status:DESIGN APPROVED — implementation HOLD.
 Bead:aerobeat-web-assembly-60uom. Lead:C19/session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc. Coordinator:C4/session-43415b9f-d800-4133-977e-393b093a76a8.
 
-**Current decision:** Derrick approved adding peripheral VR collision feedback, obstacle highlight, both-controller rumble and a distinct collision sound. C4 explicitly authorizes read-only inspection and a pushed plan now, NOT implementation yet.
-**Dependency:** keep gameplay44bcfcd and rendererf6 frozen until467 finishes R18b runtime QA and C4 explicitly releases the implementation hold. Do not infer release from a compiler/source pass.
-**Next acceptance check:** after that release and the decisions below, use the genuine normal hosted VR Play path to collide with and exit a real authored obstacle. Observe both eyes, both controllers and sound; then check a clean dodge. No replacement preview or synthetic collision is normal-game acceptance.
-**Owners:** C19 owns this plan and assigned implementation;467 owns Root integration/build windows; C4 owns approval, supplier assignment and physical-device QA windows. Audio supplier ownership must be confirmed. No workers, builds or browser/device jobs are launched for this planning slice.
+**Current decision:** C4 reviewed planning commit3fffb352 and approved all three design choices on Dec10 at21:48ET: C19 owns the minimal existing-SFX-bus collision-cue API; highlight is brief on entry using existing contactPulseProgress; conservative visual/rumble/audio starting values below are approved subject to headset QA. No design questions remain. This is NOT an implementation release.
+**Dependency:** keep gameplay44bcfcd and rendererf6 frozen until467 finishes R18b runtime QA and C4 explicitly releases the implementation hold. Do not infer release from design approval or a compiler/source pass.
+**Next acceptance check:** after explicit release, use the genuine normal hosted VR Play path to collide with and exit a real authored obstacle. Observe both eyes, both controllers and sound; then check a clean dodge. No replacement preview or synthetic collision is normal-game acceptance.
+**Owners:** C19 owns this plan and the assigned Root, renderer and minimal audio-cue implementation;467 owns Root integration/build windows; C4 owns approval and physical-device QA windows. No implementation, builds or browser/device jobs are launched while held.
 
 ## Goal and scope
 
@@ -25,7 +25,7 @@ Apply to supported VR Flow and Boxing obstacle collisions, including supported k
 
 Root has unrelated dirty plan, E2E and account-fixture files plus existing outputs. This work will commit only this new plan. No source, supplier pin, package/lock or existing QA file is changed.
 
-## Proposed presentation — approve before implementation
+## Approved initial presentation — execute only after unfreeze
 
 ### Stereo visual and obstacle highlight
 
@@ -33,7 +33,7 @@ First reuse/fix the existing hazard envelope and persistent render object throug
 
 Provide a symmetric, head-locked peripheral tint in both eyes, with a clear center, smooth entry and short release. It follows the actual active episode, not the retained outcome lifetime. No full-screen flash, zoom, forced head movement, opaque face panel, stereo disparity or rapid strobe. Reduced-motion behavior is a steady low-opacity edge while inside, not an oscillation. Preserve webcam tuning separately.
 
-Proposed conservative starting values, not approved/final tuning: outer-edge opacity cap0.20, central50% of view width clear, entry80ms/release200ms, modulation at most1Hz. Confirm visibility/readability and comfort on a real headset; these values do not prove comfort or medical safety.
+C4-approved conservative starting values, subject to real headset QA: outer-edge opacity cap0.20, central50% of view width clear, entry80ms/release200ms, modulation at most1Hz. Confirm visibility/readability and comfort on a real headset; these values do not prove comfort or medical safety.
 
 Briefly highlight the actual contacted obstacle using existing event-ID/contactPulseProgress data. Do not highlight nearby uncontacted obstacles or leak material changes across pooled walls. The proposed requirement is an entry highlight; continuous per-obstacle occupancy highlighting would need a separate decision because public hazardContact exposes aggregate occupancy, not active obstacle IDs. Do not invent a parallel collision detector to obtain those IDs.
 
@@ -68,16 +68,16 @@ Use existing Root test/xr-hit-haptics.test.js, scripts/validate-0.0.55-hazard-co
 
 Required functional cases: entry, sustained inside, exit/re-entry, overlap, brief swept contact, clean dodge, disabled obstacles, tracking loss, seek/pause/end/destroy, missing actuators, SFX mute and unchanged note/score/rating behavior. Real native stereo captures must show both eyes and readable center during head turns; pair them with actual contact state, sound and actuator results. A screenshot alone proves neither sound nor haptics. Physical headset QA must confirm actual rumble/audio and assess comfort; automation is not a human comfort verdict.
 
-Live acceptance owner:C19/session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc, linked to60uom. Planned required row keys: vr-obstacle-stereo-feedback, vr-obstacle-dual-haptics, vr-obstacle-collision-audio, vr-obstacle-feedback-lifecycle, vr-obstacle-feedback-comfort. Rows remain pending; no implementation/build/runtime result exists for this feature. Keep prior R18b/runtime rows and their evidence separate. ui_fidelity: no approved mockup exists; do not invent a golden or claim parity. Ask C4 to approve the functional appearance/tuning before coding; capture real states for review.
+Live acceptance owner:C19/session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc, linked to60uom. Planned required row keys: vr-obstacle-stereo-feedback, vr-obstacle-dual-haptics, vr-obstacle-collision-audio, vr-obstacle-feedback-lifecycle, vr-obstacle-feedback-comfort. Rows remain pending; no implementation/build/runtime result exists for this feature. Keep prior R18b/runtime rows and their evidence separate. ui_fidelity: no approved mockup exists; do not invent a golden or claim parity. C4 approved the initial functional appearance/tuning on Dec10; capture real states for headset QA after unfreeze.
 
-## Decisions requested
+## Approved decisions — C4 Dec10 21:48ET
 
-1. **Audio ownership:** approve a minimal public collision one-shot API in the existing audio supplier/SFX bus, and assign C19 or the audio owner. No existing inspected API supplies this cue.
-2. **Highlight duration:** approve the recommended short actual-event entry highlight. If Derrick instead wants each overlapping obstacle highlighted continuously while occupied, approve the minimal presentation-identity API needed after unfreeze.
-3. **Comfort tuning:** approve the proposed low-opacity/slow-edge and bounded rumble starting values, or provide preferred visual/audio intensity. No new user-facing controls are included; existing reduced-motion/SFX behavior is honored.
+1. **Audio ownership:** C19 implements a minimal public service-owned collision one-shot API on the existing SFX bus. No second AudioContext or private-context access.
+2. **Highlight duration:** brief actual-event entry highlight using existing event-ID/contactPulseProgress. Continuous individual obstacle highlighting is NOT required. Do not add an active-ID gameplay API or duplicate collision detection.
+3. **Comfort tuning:** peripheral opacity≤0.20 / modulation≤1Hz, clear center and smooth release, steady reduced-motion edge; dual rumble50ms/0.45 on entry then30ms/0.20 at≥300ms intervals; a soft short entry-only thud. Values remain subject to real headset QA. No new settings screen or camera movement.
 
-These decisions do not authorize implementation while R18b is frozen. Resume only on C4's explicit release and approved design choices.
+C4 explicitly reaffirmed the R18b implementation/build/browser/device hold. These answers close the design questions but do not unfreeze product work.
 
 ## Planning result / precise resume point
 
-Read-only source inspection complete. Bead60uom claimed for this plan; product work remains held. Only this new plan is intended for the planning commit. Next executable action is C4 review/answers plus R18b runtime QA release, not a source edit, build, browser or hardware claim.
+Read-only source inspection complete; original plan pushed as docs-only3fffb352. All three design decisions are now approved and C19 owns the audio extension. Bead60uom remains in progress with implementation held; all five feature acceptance rows remain pending. Only this plan changes in the approval-record commit. Await C4's explicit R18b unfreeze; then confirm the current Root/supplier baseline with467 and start implementation step1. Do not start source edits, builds, browser/device work or worker subagents before release.
