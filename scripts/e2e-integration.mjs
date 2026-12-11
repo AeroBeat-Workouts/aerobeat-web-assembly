@@ -3690,7 +3690,7 @@ async function round5FirstVertical(J) {
     installNativeObservation = async () => {
     await ev(() => {
       const events = [], x = window.__integration;
-      let last = '', lastAt = -Infinity, frames = 0, lastConsumed = null, arm = null, offGameplay = null;
+      let last = '', lastAt = -Infinity, frames = 0, lastConsumed = null, arm = null, rayReady = null, rayPress = null, offGameplay = null;
       // Constant-space attempt latch continues after the diagnostic history reaches its cap.
       const observation = { events, attempt: null, dispose: null,
         // Only discrete input/consumption events and explicit driver read checks.
@@ -3750,11 +3750,20 @@ async function round5FirstVertical(J) {
         // Preserve native consumption even when logical disabled prevents the
         // existing eligible-attempt latch from accepting it. Observation ONLY.
         if (consumed && consumed !== lastConsumed) observation.record('native-consumption-state', s);
+        // Immediate native activation has no dwell arm. Bind one real press edge
+        // to this attempt's eligible released hover, before its action retires the part.
+        if (s.ray?.pressed !== true) rayPress = null;
+        if (s.ray?.pressed === true && previousRayPressed === false) {
+          rayPress = rayReady && attempt && rayReady.attempt === attempt && rayReady.startedAt === attempt.startedAt
+            && rayReady.id === attempt.id && rayReady.at >= attempt.startedAt ? rayReady : null;
+        }
         // Ray input takes native priority over retained camera wrists; tracked wrists
-        // alone are never a mouse gesture. The arm and consumption must agree.
+        // alone are never a mouse gesture. Dwell still requires its original arm.
         const input = s.ray ? (s.ray.pressed ? 'ray' : null) : s.tracked ? null : 'mouse';
-        if (consumed && consumed !== lastConsumed && attempt?.id === consumed
-          && arm?.id === consumed && arm.startedAt >= attempt.startedAt && arm.eligible && input && arm.input === input) {
+        const immediateRay = input === 'ray' && rayPress && attempt && rayPress.attempt === attempt && rayPress.id === consumed
+          && rayPress.startedAt === attempt?.startedAt;
+        if (consumed && consumed !== lastConsumed && attempt?.id === consumed && input
+          && (immediateRay || (arm?.id === consumed && arm.startedAt >= attempt.startedAt && arm.eligible && arm.input === input))) {
           offGameplay?.(); offGameplay = null;
           attempt.consumed = true; attempt.input = input;
           const entry = observation.record('consume', s);
@@ -3782,6 +3791,14 @@ async function round5FirstVertical(J) {
             });
           }
         }
+        // A held press cannot transfer to a later target or another consumption.
+        if (consumed) rayPress = null;
+        const hoverTarget = s.hover.find(t => t?.name === attempt?.id);
+        const hoverPart = [...x.round5.kit.items].find(part => part.id === hoverTarget?.name);
+        rayReady = attempt && s.ray?.pressed === false && !consumed && hoverTarget && !hoverTarget.disabled
+          && hoverPart?.alive && hoverPart.target?.live && !hoverPart.target.blocked && !hoverPart.disabled
+          && !hoverPart.hidden && !hoverPart.removing && hoverPart.show >= 0.99 && hoverPart.want === 1
+          ? { attempt, id: attempt.id, startedAt: attempt.startedAt, at: performance.now() } : null;
         lastConsumed = consumed;
         arm = s.arming ? { id: s.arming.target.name, startedAt: s.arming.startedAt, input,
           eligible: Boolean(p?.target?.live && !p.target.blocked && !p.disabled && !p.hidden && !p.removing && p.show >= 0.99 && p.want === 1) } : null;

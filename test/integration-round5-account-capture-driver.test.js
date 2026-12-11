@@ -286,7 +286,7 @@ function nativeDriver({ tracking = false, vr = false, key = vr ? 'between-pause'
   const harness = { window, part, target, hands, emit, calls, gameplay, snapshotReads: () => snapshotReads };
   const context = vm.createContext({ window, document: { visibilityState: 'visible' },
     performance: { now: () => clock ? clock() : now++ }, innerWidth: 1600, innerHeight: 1000,
-    J: { j: 'round5-camera' }, round5Input: 'mouse', vrMode: vr, nativeBriefMenu: false, betweenWaitCount: 0, inputAttempts: [], inputs: [],
+    J: { j: 'round5-camera' }, round5Input: 'mouse', vrMode: vr, nativeBriefMenu: false, dailyProfile: false, betweenWaitCount: 0, inputAttempts: [], inputs: [],
     ev: async (fn, arg) => {
       const result = fn(arg);
       // Model transport latency AFTER the old final false consumption read.
@@ -556,6 +556,8 @@ test('XR stale, wrong-ID, pre-attempt, ineligible and input-mismatched consumpti
   for (const guard of ['absent-arm', 'stale-arm', 'wrong-id', 'wrong-attempt', 'held', 'disabled', 'blocked', 'hidden', 'removing', 'not-live', 'unpressed', 'mouse-arm', 'mouse-consume']) {
     const h = nativeDriver({ vr: true, onWait({ emit, part, window }) {
       const attempt = window.__round5RayObservation.attempt;
+      // These are dwell-arm negatives, not a fresh native released-hover/press edge.
+      emit({ ray: null });
       const armRay = guard === 'mouse-arm' ? null : { pressed: true };
       if (guard === 'held') emit({ consumed: part.id, ray: armRay });
       if (guard === 'disabled') part.disabled = true;
@@ -572,6 +574,62 @@ test('XR stale, wrong-ID, pre-attempt, ineligible and input-mismatched consumpti
     } });
     await assert.rejects(h.run(), /completed trigger hold between-pause/, guard);
     assert.equal(h.calls.at(-1), 'trigger:0');
+  }
+});
+
+test('source-only immediate native press accepts same-target consumption without dwell arming, including action retirement', async () => {
+  for (const delayed of [false, true]) {
+    const h = nativeDriver({ vr: true, key: 'enter-vr', onWait({ emit, part, window }) {
+      for (let i = 0; i < 510; i++) {
+        window.__integration.round5.route = `sample-${i}`; emit({ ray: { pressed: false } });
+      }
+      if (delayed) emit({ ray: { pressed: true } });
+      // The real action may retire/disable its own target before public onState.
+      part.removing = true; part.disabled = true; part.flash = 1;
+      window.__integration.round5.route = 'home';
+      emit({ consumed: part.id, ray: { pressed: true } });
+    } });
+    await h.run();
+    const o = h.window.__round5RayObservation;
+    assert.equal(o.attempt.consumed, true); assert.equal(o.attempt.input, 'ray');
+    assert.equal(o.attempt.timeline.filter(e => e.kind === 'consume').length, 1);
+    assert.ok(o.events.every(event => event.arming === null));
+    assert.equal(o.events.length, 500); assert.ok(!h.calls.includes('click'));
+  }
+});
+
+test('source-only immediate native oracle rejects missing consumption, ineligible hover, stale press and held transfer', async () => {
+  for (const guard of ['no-consumption', 'disabled', 'native-disabled', 'blocked', 'hidden', 'removing', 'not-live',
+    'not-alive', 'fading', 'not-wanted', 'stale-ready', 'stale-attempt', 'held-transfer', 'wrong-consumption', 'unpressed', 'tracked-only']) {
+    const h = nativeDriver({ vr: true, key: 'enter-vr', onWait({ emit, part, target, window }) {
+      const o = window.__round5RayObservation;
+      if (guard === 'disabled') part.disabled = true;
+      if (guard === 'native-disabled') target.disabled = true;
+      if (guard === 'blocked') part.target.blocked = true;
+      if (guard === 'hidden') part.hidden = true;
+      if (guard === 'removing') part.removing = true;
+      if (guard === 'not-live') part.target.live = false;
+      if (guard === 'not-alive') part.alive = false;
+      if (guard === 'fading') part.show = 0.5;
+      if (guard === 'not-wanted') part.want = 0;
+      if (guard === 'held-transfer') target.hovered = false;
+      emit({ ray: { pressed: false } });
+      if (guard === 'stale-ready') o.attempt.startedAt++;
+      emit({ ray: { pressed: true } });
+      if (guard === 'stale-attempt') o.attempt = { ...o.attempt, consumed: false };
+      if (guard === 'held-transfer') { target.hovered = true; emit({ ray: { pressed: true } }); }
+      if (guard === 'wrong-consumption') {
+        emit({ consumed: 'other#1', ray: { pressed: true } });
+        emit({ ray: { pressed: true } });
+      }
+      // Neither Home nor removal alone is native activation proof.
+      window.__integration.round5.route = 'home'; part.removing = true;
+      emit({ consumed: guard === 'no-consumption' ? null : part.id,
+        ray: guard === 'tracked-only' ? null : { pressed: guard !== 'unpressed' }, tracked: guard === 'tracked-only' ? [] : null });
+      assert.notEqual(o.attempt.consumed, true, guard);
+    } });
+    await assert.rejects(h.run(), /completed trigger hold enter-vr/, guard);
+    assert.equal(h.calls.at(-1), 'trigger:0', guard);
   }
 });
 
