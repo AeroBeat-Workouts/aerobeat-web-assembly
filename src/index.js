@@ -1528,16 +1528,6 @@ export class AeroGame extends HTMLElement {
     return state && state.source === source && state.graph === this.graph ? state.measuredProfile : null;
   }
 
-  /** Enable explicit XR pose capture without ending its live tracking owner. @param {boolean} enabled */
-  setBodyCalibrationCaptureEnabled(enabled) {
-    const state = this.bodyCalibration;
-    if (state?.source === "xr" && state.running && state.graph === this.graph) {
-      state.captureEnabled = enabled === true;
-      if (!state.captureEnabled) { state.tposeSinceMs = null; state.captureProgress = 0; state.captureConsumed = false; }
-    }
-    return this.getBodyCalibrationSnapshot();
-  }
-
   /** Independent native full-body landmark visibility, not an upper-body Play gate. */
   getBodyFramingSnapshot() {
     this.assertConnected();
@@ -1756,7 +1746,7 @@ export class AeroGame extends HTMLElement {
       await this.cancelBodyCalibration({ preserveRequest: true });
       if (!current()) return this.getBodyCalibrationSnapshot();
       const graph = owner.graph, choices = this.workoutModifiers ?? defaultWorkoutModifiers;
-      const state = { source, profile, host, graph, status: "pending", running: true, captureEnabled: true, calibrationId: null, measuredProfile: null,
+      const state = { source, profile, host, graph, status: "pending", running: true, calibrationId: null, measuredProfile: null,
         measuredAt: -Infinity, tposeSinceMs: null, frameHandle: null, onFrame: null, lastPoseTimestamp: null,
         activeHand: choices.oneHanded, seated: choices.seated, xrSession: host?.app?.xr?.session ?? null, cameraIdentity: null, poseIdentity: null };
       this.bodyCalibration = state;
@@ -1858,12 +1848,12 @@ export class AeroGame extends HTMLElement {
     const held = controllers.every(input => input && (input.selecting === true || input.squeezing === true));
     // These are native calibration conditions, NOT menu-selection polling. Either
     // controller releasing resets the real pose timer and permits another capture.
-    if (!held || !state.captureEnabled) { state.tposeSinceMs = null; state.captureProgress = 0; state.captureConsumed = false; }
+    if (!held) { state.tposeSinceMs = null; state.captureProgress = 0; state.captureConsumed = false; }
     const profile = state.profile ?? state.measuredProfile;
     const restored = profile && restoreXrBodyMetrics(profile, current);
-    const capturing = state.captureEnabled && held && !state.captureConsumed;
+    const capturing = held && !state.captureConsumed;
     const body = capturing ? (head && grips.left && grips.right ?
-      xrTposeCalibration(grips, head, { activeHand: state.activeHand, seated: state.seated }) : null) : restored?.calibration;
+      xrTposeCalibration(grips, head, { seated: state.seated }) : null) : restored?.calibration;
     state.trackingCurrent = Boolean(restored || body);
     if (restored) state.measuredAt = now;
     if (capturing) state.status = "pending";
@@ -1880,7 +1870,9 @@ export class AeroGame extends HTMLElement {
     }
     const seq = (this.bodyCalibrationSequence ?? 0) + 1;
     const calibrationId = `${this.instanceId}:body-calibration:${seq}`;
-    const measuredProfile = capturing ? captureXrBodyMetrics({ committed: true, calibrationId, calibration: body, ...current, seated: state.seated }) : state.measuredProfile;
+    // Explicit capture requires both real controllers, even for one-handed play.
+    // Measure both sources; activeHand affects restoration/gameplay, not provenance.
+    const measuredProfile = capturing ? captureXrBodyMetrics({ committed: true, calibrationId, calibration: body, head, grips, seated: state.seated }) : state.measuredProfile;
     if (capturing && measuredProfile === null) { state.tposeSinceMs = null; state.captureProgress = 0; return; }
     this.bodyCalibrationSequence = seq;
     state.calibrationId = calibrationId; state.measuredProfile = measuredProfile; state.measuredAt = now;
@@ -1931,7 +1923,7 @@ export class AeroGame extends HTMLElement {
     // through the normal current-pose restore path, without old readiness/IDs.
     const priorProfile = source === "webcam" ? graph.input.captureBodyMetrics() ?? (compatiblePrevious ? previous.nativeProfile ?? previous.priorProfile : null) :
       this.xrPresentation.bodyMetricsHand === choices.oneHanded && this.xrPresentation.bodyMetricsSeated === choices.seated ? this.xrPresentation.bodyMetricsProfile : null;
-    const state = { source, profile: null, priorProfile, priorCameraIdentity: this.lastCameraIdentity, host, graph, status: "pending", running: true, captureEnabled: true, resourcesActive: true,
+    const state = { source, profile: null, priorProfile, priorCameraIdentity: this.lastCameraIdentity, host, graph, status: "pending", running: true, resourcesActive: true,
       calibrationId: null, measuredProfile: null, measuredAt: -Infinity, tposeSinceMs: null,
       frameHandle: null, onFrame: null, lastPoseTimestamp: null, activeHand: choices.oneHanded, seated: choices.seated,
       xrSession: source === "xr" ? host.app.xr.session : null, cameraIdentity: null, poseIdentity: null,
