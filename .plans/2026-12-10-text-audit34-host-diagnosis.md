@@ -4,7 +4,7 @@
 
 Actual native123, existing `e2e.mjs --text-audit34-only --upload-only`, passes **72 checks,0 failures**, exit0. Only affected desktop1600×1000/phone390×844 idle Upload states were retested. Parent inspected both actual PNGs; both strings are complete with no ellipses. Original text/cut/circular/overflow, legibility, root-retention and visible native-body checks remain. Phone PNG SHA256 `85aaa870ead6dfb2c7468e26e75ebc2d296a14a9d1d6099bd136f5bd10fdb864`; desktop `9cb3292d3961cc15fd355bf67c3867fcc50f2101cc7bdda28fefe90fbc041f5c`. New evidence is under the same root's `upload/cmd.log` and `upload/shots/`. No healthy Home/Content/IWER or producer-suite repeat. The original202/1 raw failure below is preserved, not waived or relabelled.
 
-Source/client checkpoint: pending coherent commit/push. Wider shared-screen/font/audio and installed/public/Quest/golden acceptance are not established by this focused repair.
+Source/client checkpoint `d4311c42c7ab456c7f5c16baff40e2c3c2306ac1` is committed and pushed to `origin/menu-layouts`. Wider shared-screen/font/audio and installed/public/Quest/golden acceptance are not established by this focused repair.
 
 **Original diagnosis below:** preserved as recorded before C4 approval and the two-string repair. Its proposed/unknown status refers to that earlier moment.
 
