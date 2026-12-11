@@ -373,7 +373,13 @@ test('actual Root T-pose commits before atomic native family binding, mode-speci
     }
   }
   assert.notEqual(cell.flow, cell.boxing, 'existing XR mode scales must not collapse to the initial mode');
-  assert.notDeepEqual(prepared.flow.resolvedEvents[0].kneeHandSequence.trails, prepared.boxing.resolvedEvents[0].kneeHandSequence.trails);
+  // Approved canonical judge-space lanes are shared; physical mode scales remain distinct above.
+  for (const content of [prepared.flow, prepared.boxing]) for (const event of content.resolvedEvents) {
+    assert.deepEqual(event.kneeHandSequence.trails, Object.fromEntries(event.hands.map(hand => {
+      const x = hand === 'left' ? 1 : 2;
+      return [hand, [{ x, y: 2 }, { x, y: 0 }]];
+    })), 'each genuinely bound mode uses the exact approved inner cells, not superseded reach-disk placement');
+  }
   assert.equal(host.activeGameplayConfiguration.selectedVariant, prepared.initial.selectedVariant);
   game.advance({ timestampMs: committedMs, clock: clock(), input: frame.input });
   admitAfterAdvance(host, graph, committedMs, frame.input);
