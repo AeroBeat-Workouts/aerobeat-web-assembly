@@ -43,8 +43,9 @@ def fit_layers(sex,d):
         y=center+(y-center)*(1-(.23 if female else .01)*belt)
         z+=max(0,y-center)*(.46 if female else .22)*belt
         ease=1-ramp(z,1.53,1.74)
-        x+=(x-math.copysign(.235,x))*.05*ease
-        y+=(y-center)*.07*ease
+        # Contour the leg opening around its own thigh axis, not the pelvis.
+        x-=(x-math.copysign(.235,x))*(.12 if female else .04)*ease
+        y-=(y-center)*(.13 if female else .04)*ease
         v.co=(x,y,z)
     shorts.data.update()
     bind_nearest(shorts,body)
@@ -56,6 +57,7 @@ def fit_layers(sex,d):
     body.data.materials[-1]=bpy.data.materials['Review-only native coverage']
     for f in body.data.polygons:
         x,y,z=f.center
-        hidden=(1.52<z<2.87 and abs(x)<.45) or z<.19
+        # Do not remove a crossing triangle just because its center is hidden.
+        hidden=all(1.55<body.data.vertices[i].co.z<2.87 and abs(body.data.vertices[i].co.x)<.43 for i in f.vertices) or z<.19
         f.material_index=len(body.data.materials)-1 if hidden else 0
     bpy.context.view_layer.update()

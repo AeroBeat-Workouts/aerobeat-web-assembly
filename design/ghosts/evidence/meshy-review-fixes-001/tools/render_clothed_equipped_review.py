@@ -63,7 +63,7 @@ def apply_dressed_frame(data,mode,index):
     for key in data['body'].data.shape_keys.key_blocks:key.value=1. if key.name==('grip' if mode=='flow' else 'fist') else 0.
     active=[data['body']]+data['garments']
     for key,(obj,joint) in data['props'].items():
-        obj.matrix_basis=skin[joint]@data['propRest'][key]
+        if not obj.find_armature():obj.matrix_basis=skin[joint]@data['propRest'][key]
         if (mode=='flow' and (key.endswith('saber') or key in ('LeftLeg','RightLeg'))) or (mode=='boxing' and not key.endswith('saber')):active.append(obj)
     bpy.context.view_layer.update()
     residual=max(abs(rig.pose.bones[name].matrix[row][column]-target[row][column]) for name,target in targets.items() for row in range(4) for column in range(4))

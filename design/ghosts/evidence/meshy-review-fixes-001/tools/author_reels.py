@@ -29,8 +29,8 @@ def pose_reel(d,mode,t,action='guard',side=-1,height=0,amount=0,phase=0,double=F
         skin[name]=Matrix.Translation(pivot)@rotation.to_matrix().to_4x4()@Matrix.Translation(-rest[name]);q[name]=rotation
     idle=sin(pi*t);bob=sin(2*pi*t)
     yaw=(-.23 if boxing else 0)+.035*idle+side*amount*(.16 if knee else .46)
-    dip=.095+.015*bob+(.09*amount if boxing and height<0 else 0)
-    shift=V((.035*idle-(side*.29*amount if knee else 0),.04*amount,-dip))
+    dip=.095+.015*bob+(.16*amount if boxing and height<0 else 0)
+    shift=V((.035*idle-(side*.32*amount if knee else 0),(.17 if knee else .04)*amount,-dip))
     turn('Root',Quaternion());turn('Hips',Quaternion(Z,yaw*.48))
     for k,f in [('Spine',.63),('Spine1',.83),('Spine2',1.)]:
         turn(k,Quaternion(Z,yaw*f)@Quaternion(X,-.09+.035*idle+(.13*amount if knee else -.055*amount)))
@@ -40,7 +40,7 @@ def pose_reel(d,mode,t,action='guard',side=-1,height=0,amount=0,phase=0,double=F
         origin=skin['Hips']@a
         ankle=c+V((s*.07,(-s*.28 if boxing else -.035*s),0))-shift
         lift=amount if knee and s==side else 0
-        ankle=ankle.lerp(origin+V((s*.19,.12,-.80)),lift)
+        ankle=ankle.lerp(origin+V((s*.19,.015,-.72)),lift)
         mid,end=two_bone(a,b,c,origin,ankle,V((s*.26,1,.02)))
         turn(prefix+'UpLeg',align(b-a,mid-origin));turn(prefix+'Leg',align(c-b,end-mid))
         foot_q=Quaternion(Z,-s*.10)@Quaternion(X,-.54*lift)
@@ -53,19 +53,22 @@ def pose_reel(d,mode,t,action='guard',side=-1,height=0,amount=0,phase=0,double=F
             reach=(c-a).length
             wrist=V((s*(.31+.025*idle),origin.y+.69*reach-.045*s+.02*bob,3.02-.045*s+.025*idle))
             pole=V((s*.55,-.15,-1))
+            if knee:wrist+=amount*V((s*.07,.09,-.27))
+            elif s!=side:wrist+=amount*V((s*.095,.08,-.09))
             if action in ('jab','cross'):
                 target=V((s*.16,1.22,2.8+height*.39))
                 wrist=wrist.lerp(target,power)
             elif action=='hook':
-                wrist=wrist.lerp(V((s*(.42-.48*phase),.62,2.76+height*.33)),power)
-                pole=pole.lerp(V((s*1.3,-.1,-.22)),power)
+                wrist=wrist.lerp(V((s*(.53-.37*phase),.75,2.76+height*.31)),power)
+                pole=pole.lerp(V((s*1.3,-.1,-.45+.39*height)),power)
             elif action=='uppercut':
-                wrist=wrist.lerp(V((s*.21,.57,2.37+phase*.65+height*.26)),power)
+                wrist=wrist.lerp(V((s*.33,.71,2.37+phase*.65+height*.26)),power)
             elif action=='guard':wrist+=V((s*.07,.04,-.2))*amount
         else:
             dx,dz=action
             if double and s!=side:dx=-dx
             wrist=V((s*.50,.51,2.46))
+            if dx==dz==0:dx,dz=s*.48,-.42
             offset=phase*2-1
             target=V((s*.53+dx*.38*offset,.65+.16*(1-offset**2),2.72+dz*.44*offset))
             wrist=wrist.lerp(target,power);pole=V((s*.56,-.28,-1))
@@ -82,6 +85,9 @@ def pose_reel(d,mode,t,action='guard',side=-1,height=0,amount=0,phase=0,double=F
             trail=(desired-axis*desired.dot(axis)).normalized()
             forward=s*axis
             hand=Matrix((forward,trail,forward.cross(trail))).transposed().to_quaternion()
+            # Follow through in screen space, instead of just translating a fixed V.
+            pitch=power*(.38-.51*dz*offset)
+            hand=Quaternion(trail.cross(axis).normalized(),pitch)@hand
         for name,rot in [('Arm',upper),('ArmTwist',upper),('Elbow',upper.slerp(lower,.5)),('ForeArm',lower),('ForeArmTwist',lower.slerp(hand,.52)),('Wrist',hand),('Hand',hand)]:turn(prefix+name,rot)
     assert len(skin)==31
     for b in bones:
@@ -92,7 +98,7 @@ def pose_reel(d,mode,t,action='guard',side=-1,height=0,amount=0,phase=0,double=F
     for key in d['body'].data.shape_keys.key_blocks:key.value=float(key.name==('fist' if boxing else 'grip'))
     active=[d['body']]+d['garments']
     for key,(obj,joint) in d['props'].items():
-        obj.matrix_basis=skin[joint]@d['propRest'][key]
+        if not obj.find_armature():obj.matrix_basis=skin[joint]@d['propRest'][key]
         if (boxing and not key.endswith('saber')) or (not boxing and (key.endswith('saber') or key in ('LeftLeg','RightLeg'))):active.append(obj)
     bpy.context.view_layer.update()
     error=max((rig.pose.bones[k].head-skin[k]@rest[k]).length for k in skin)

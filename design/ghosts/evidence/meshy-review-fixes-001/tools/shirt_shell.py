@@ -45,7 +45,7 @@ def build_jersey(sex,d):
     bmesh.ops.delete(bm,geom=[v for v in bm.verts if v not in main],context='VERTS')
     bm.normal_update()
     for v in bm.verts:
-        v.co+=v.normal*(.029+.011*ramp(abs(v.co.x),.3,.49))
+        v.co+=v.normal*(.029-.012*ramp(abs(v.co.x),.34,.49))
         # Ease the last few centimetres inside the shorts, including the rear.
         tuck=1-ramp(v.co.z,1.96,2.16)
         v.co.x*=1-.18*tuck

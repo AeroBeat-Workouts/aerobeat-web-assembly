@@ -12,7 +12,10 @@ def fit_elbows(d):
             if abs(dx)>.18 or (v.co-elbow).length>.25:continue
             # The renderer drives the existing elbow helper through half the bend.
             # Blend to this rigid middle section instead of averaging two folded arms.
-            factor=.86*(1-ramp(abs(dx),.018,.145))
+            # Follow the oblique hinge instead of a vertical x slice. The
+            # prior narrow plateau left a shelf at the first forearm ring.
+            dx=(v.co-elbow).dot((rig.data.bones[side+'Hand'].head_local-rig.data.bones[side+'Arm'].head_local).normalized())
+            factor=.65*(1-ramp(abs(dx),.0,.18))
             if factor<=0:continue
             entries=[(body.vertex_groups[g.group],g.weight) for g in v.groups]
             for group,_ in entries:group.remove([v.index])
