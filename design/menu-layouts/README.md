@@ -10,7 +10,7 @@ The last correction tightens only the three Home hit regions through the existin
 
 **Only the webcam holds to select** (Quest 3 review rule 6). Mouse clicks and touch taps do not require a hold. Outside scroll regions, VR trigger/pinch presses select at once. Inside a scroll region, a VR press waits until release: a tap selects the initial target, while a drag scrolls without selecting. Webcam wrists keep the 520 ms hold with its filling stroke and the small bump before the click. Right-mouse drag or touch drag on empty scenery rotates the camera; double-click empty scenery resets it. **Demo → Selection** lets the mouse stand in for two webcam wrists (clicks are then ignored), so the webcam hold can be reviewed without a camera. VR keeps tracked-input control rather than exposing a flat-input toggle. Historical public pins may still show the older Test mode button.
 
-## VR entry and calibration repair (December 11) — work in progress
+## VR entry and calibration repair (December 11) — default flow verified
 
 The source no longer creates a floating bottom-right Enter VR button. Fresh VR entry belongs to the native preshell card; an already-active XR session does not need another Enter VR step. The host now enables Next when calibration locks, independently of the visual celebration. VR uses either trigger or grip on each hand with a1s fill and.25s visual drain. Lowering the arms does not revoke the completed result or disable Next.
 
@@ -20,7 +20,9 @@ The existing-runner command `node design/menu-layouts/tools/e2e.mjs --xr-preshel
 
 The shared disabled-handle defect is fixed in published SDK `a8682cc9`. Calibration fix737f90da (`index-BcQeqNSD.js`, SHA256 `b3030659904d53d0112a528c1a72624e7a3ddf6105e79884507d60b620a50b80`) passes the genuine HomeV2 XR journey26/0 with a fresh artifact review. It covers native entry/Continue, lowered-arm readiness, cancellation, real mode refresh and both recalibration owners. These are local-built results on the explicitly selected HomeV2 flow, not proof of the default deployed entry.
 
-The new default-entry correction removes the retired bubble menu and query-based menu-family switching. Shared HomeV2 is the sole Home destination. Existing shared Settings features remain, with canonical routes rather than retired prototype names. The coherent normal build is `index-CxU6hKS1.js`,3190249bytes, SHA256 `4e41fb03f0700fad794ced019e7d8d0c0fd862453c4142cd423838e51e198698`, against frozen SDK a868. The deployed default URL must now pass the same genuine XR journey and a new fresh review before the held Home WIP update is released.
+The new default-entry correction removes the retired bubble menu and query-based menu-family switching. Shared HomeV2 is the sole Home destination. Existing shared Settings features remain, with canonical routes rather than retired prototype names. The deployed default latest-ui page, source5630767d with SDK8b874ede, passes27/0 on the unchanged URL. A new independent reviewer inspected the raw result,22snapshots and all9screenshots and issued GO for this narrow correction. It is not an all-green pipeline or a full HomeB disposition.
+
+The separate frozen-a868 normal build is `index-CxU6hKS1.js`,3190249bytes, SHA256 `4e41fb03f0700fad794ced019e7d8d0c0fd862453c4142cd423838e51e198698`. It also passes27/0 locally, with74/0 affected Upload checks. This is not the deployed8b artifact. Home WIP publication uses only the exact artifact pair released by C4, not an accidental SDK rebuild.
 
 The RGB arrows reported in simulated VR are IWER DevUI controller handles, not a scene bug. The latest-ui publisher owns that emulator overlay and supports explicit `?devui=1`; no scene helper was deleted. The owning December11 plan records exact build-qualified results and remaining checks. No physical Quest, installed release, golden or global acceptance is claimed.
 
