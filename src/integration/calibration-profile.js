@@ -1,6 +1,7 @@
 // @ts-check
-// 014 persistence only: native services retain closed profile validation, restore,
-// framing, tracking and readiness authority. No production HTTP/auth binding here.
+// Browser-local persistence only. Native services retain validation, restore,
+// framing, tracking and readiness authority. Authentication never owns these metrics.
+// Keep the historical key and envelope so existing valid measurements survive.
 export const GUEST_CALIBRATION_KEY = "aerobeat.calibration.guest.v1";
 export const DEVICE_INPUT_KEY = "aerobeat.inputMode.v1";
 
@@ -10,9 +11,6 @@ export const DEVICE_INPUT_KEY = "aerobeat.inputMode.v1";
 /** @typedef {{schemaVersion:1,profiles:{webcam?:WebcamMetrics,xr?:XrMetrics}}} CalibrationMetrics */
 /** Actual native isBodyMetricsProfile/isXrBodyMetrics, supplied after normal intake.
  * @typedef {{webcam:(value:unknown)=>boolean,xr:(value:unknown)=>boolean}} NativeValidators
- */
-/** save sends supplied mode profiles only; returns the backend's merged bodyMetrics.
- * @typedef {{load:()=>Promise<unknown>,save:(metrics:CalibrationMetrics)=>Promise<unknown>}} CalibrationProfileAdapter
  */
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
@@ -55,19 +53,13 @@ function measuredPatch(before, patch) {
 }
 
 /**
- * Native validators are mandatory; account/native capture/restore adapters stay
- * unbound until normal supplier/backend handoff. A stored profile is NOT readiness.
- * Under13 is guest-only. Guest profiles are never auto-promoted on sign-in.
- * Local export/delete are device operations, not account API substitutes.
+ * Native validators are mandatory. A stored profile is NOT live readiness.
+ * Measurements belong to this browser, separately for webcam and XR, regardless
+ * of sign-in identity. This store has no account load, save or promotion path.
  * @param {{storage:CalibrationStorage|null,native:NativeValidators}} options
  */
 export function createCalibrationProfile({ storage, native }) {
-  /** @type {CalibrationProfileAdapter|null} */ let profile = null;
-  /** @type {CalibrationMetrics|null} */ let accountMetrics = null;
-  let generation = 0, signedIn = false, accountLoaded = false;
-  let saveTail = Promise.resolve();
-  const guestMetrics = () => calibrationMetrics(readStored(storage, GUEST_CALIBRATION_KEY), native);
-  const currentMetrics = () => signedIn ? accountMetrics : guestMetrics();
+  const currentMetrics = () => calibrationMetrics(readStored(storage, GUEST_CALIBRATION_KEY), native);
   const inputMode = () => {
     const mode = readStored(storage, DEVICE_INPUT_KEY);
     return mode === "webcam" || mode === "vr" ? mode : null;
@@ -90,61 +82,36 @@ export function createCalibrationProfile({ storage, native }) {
       const compatible = mode === "vr" ? Boolean(metrics?.profiles.xr) : mode === "webcam" && Boolean(w && (activeHand ? w.shoulderToWristWorldUnits[activeHand] !== null : w.shoulderToWristWorldUnits.left !== null && w.shoulderToWristWorldUnits.right !== null));
       return Object.freeze({ inputMode: mode, metrics, needsCalibration: !compatible });
     },
-    /** Adapter load maps genuine GET /v1/me prefs.bodyMetrics (null if absent).
-     * @param {{signedIn:boolean,under13?:boolean,profile?:CalibrationProfileAdapter|null}} account
+    /** Remove only this mode's saved measurement, not the device input choice.
+     * @param {"webcam"|"xr"} mode
      */
-    async setAccount(account) {
-      const owner = ++generation;
-      signedIn = account.signedIn === true && account.under13 !== true;
-      profile = signedIn ? account.profile ?? null : null;
-      accountMetrics = null;
-      accountLoaded = false;
-      saveTail = Promise.resolve();
-      if (!signedIn) return guestMetrics();
-      if (!profile) throw new Error("calibration_profile_unavailable");
-      const loading = profile.load();
-      saveTail = loading.then(() => {}, () => {});
-      const loaded = calibrationMetrics(await loading, native);
-      if (owner !== generation) return null;
-      accountMetrics = loaded;
-      accountLoaded = true;
-      return loaded;
+    clearMode(mode) {
+      if (mode !== "webcam" && mode !== "xr") throw new TypeError("calibration_profile_mode_invalid");
+      if (!storage) throw new Error("calibration_storage_unavailable");
+      const profiles = { ...currentMetrics()?.profiles };
+      delete profiles[mode];
+      if (Object.keys(profiles).length) storage.setItem(GUEST_CALIBRATION_KEY, JSON.stringify({ schemaVersion: 1, profiles }));
+      else storage.removeItem(GUEST_CALIBRATION_KEY);
     },
     /** Only genuine native measured_t_pose commits may persist. captureBodyMetrics
      * can also expose restored/chosen-hand projections: caller MUST pass the actual
      * native model's calibrationMethod, never infer provenance from non-null capture.
      * @param {unknown} measured @param {{calibrationMethod:string}} source
      */
-    saveMeasured(measured, source) {
+    async saveMeasured(measured, source) {
       const metrics = calibrationMetrics(measured, native);
-      if (source?.calibrationMethod !== "measured_t_pose") return Promise.reject(new Error("calibration_not_measured_t_pose"));
-      if (!metrics) return Promise.reject(new TypeError("calibration_metrics_invalid"));
-      const owner = generation, target = profile, remote = signedIn;
-      const operation = saveTail.then(async () => {
-        if (owner !== generation) return null;
-        if (remote && target && !accountLoaded) throw new Error("calibration_profile_not_loaded");
-        const supplied = measuredPatch(currentMetrics(), metrics);
-        if (!Object.keys(supplied).length) return currentMetrics();
-        const patch = /** @type {CalibrationMetrics} */ ({ schemaVersion: 1, profiles: supplied });
-        if (remote) {
-          if (!target) throw new Error("calibration_profile_unavailable");
-          const merged = calibrationMetrics(await target.save(patch), native);
-          if (!merged) throw new Error("calibration_profile_response_invalid");
-          if (owner !== generation) return null;
-          accountMetrics = merged;
-          return merged;
-        }
-        if (!storage) throw new Error("calibration_storage_unavailable");
-        const merged = freeze(/** @type {CalibrationMetrics} */ ({ schemaVersion: 1, profiles: { ...guestMetrics()?.profiles, ...supplied } }));
-        storage.setItem(GUEST_CALIBRATION_KEY, JSON.stringify(merged));
-        return merged;
-      });
-      saveTail = operation.then(() => {}, () => {});
-      return operation;
+      if (source?.calibrationMethod !== "measured_t_pose") throw new Error("calibration_not_measured_t_pose");
+      if (!metrics) throw new TypeError("calibration_metrics_invalid");
+      const before = currentMetrics();
+      const supplied = measuredPatch(before, metrics);
+      if (!Object.keys(supplied).length) return before;
+      if (!storage) throw new Error("calibration_storage_unavailable");
+      const merged = freeze(/** @type {CalibrationMetrics} */ ({ schemaVersion: 1, profiles: { ...before?.profiles, ...supplied } }));
+      storage.setItem(GUEST_CALIBRATION_KEY, JSON.stringify(merged));
+      return merged;
     },
-    exportLocal() { return Object.freeze({ bodyMetrics: guestMetrics() }); },
+    exportLocal() { return Object.freeze({ bodyMetrics: currentMetrics() }); },
     deleteLocal() {
-      ++generation; accountMetrics = null; signedIn = false; profile = null;
       if (!storage) throw new Error("calibration_storage_unavailable");
       storage.removeItem(GUEST_CALIBRATION_KEY); storage.removeItem(DEVICE_INPUT_KEY);
     }

@@ -22,6 +22,12 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 The work volume hit ENOSPC during preview development. Both coders deleted only their own unserved 67 MiB scratch outputs and checked source integrity. F324 observed 12.28 GB free at 14:17 after C4 cleanup. Parent serializes the next integration config load/build; no overlapping supplier restaging. Separate NVMe `/tmp` has about 303 GB free. Do not place the original human movie on Pico.
 
+## Browser-local calibration store — approved .16
+
+A6 removed account adapters/load/save/promotion and setAccount entirely. The historical local key/envelope are unchanged; genuine valid browser measurements need no migration. New synchronous `clearMode('webcam'|'xr')` removes only that profile, preserving the other mode and device input preference. Native validation, measured_t_pose provenance, broader both-profile protection, setup/metrics, local export/delete and async saveMeasured remain. Stored dimensions are not live native readiness. 9f owns all app caller/skip/current-mode policy changes; f324 owns native behavior.
+
+Source checks pass: focused store16/16, native XR metrics11/11, syntax/diff, JSDoc/no-any, public imports, component rules and production-CV documentation guards. Fresh read-only QA child `b2d74196-077a-4c0e-8172-8e2aaf647bbd` inspected actual source/test blobs c4f57436/a656e448, independently passed16/16 and found no actionable in-scope feedback. It confirmed9f's existing app account adapter/setAccount callers still need removal and clearMode wiring before combined acceptance. No shim was added. No build/browser/device authorized; actual sign-in/out and setup-skip behavior require9f caller integration and Parent's subsequent product run. This note and the two owned source/test files are the complete .16 change scope.
+
 ## Frozen RC4 and actual human evidence
 
 Build `single-press-rc4@329ddaff`; Root `329ddaff2d1e7b66b0e1ce431b8b5ff2818243ff`. Normal build job602 exited 0 and was collected.
