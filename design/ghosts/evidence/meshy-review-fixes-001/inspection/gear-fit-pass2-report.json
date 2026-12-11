@@ -1,0 +1,50 @@
+{
+  "male-headgear": {
+    "strapVerticesAdjusted": 0,
+    "maxStrapRadialScale": 1.0,
+    "triangles": 1200,
+    "minSignedBodyClearance": -0.05840193206677213,
+    "verticesInsideBody": 114,
+    "note": "Signed nearest-surface diagnostic, not a contact/art pass; open hair/face surfaces can complicate interpretation"
+  },
+  "male-left-pad": {
+    "strapVerticesAdjusted": 251,
+    "maxStrapRadialScale": 2.411969960801988,
+    "triangles": 384,
+    "minSignedBodyClearance": -0.020207580098940525,
+    "verticesInsideBody": 14,
+    "note": "Signed nearest-surface diagnostic, not a contact/art pass; open hair/face surfaces can complicate interpretation"
+  },
+  "male-right-pad": {
+    "strapVerticesAdjusted": 251,
+    "maxStrapRadialScale": 2.134924512112356,
+    "triangles": 384,
+    "minSignedBodyClearance": -0.02161617553792894,
+    "verticesInsideBody": 7,
+    "note": "Signed nearest-surface diagnostic, not a contact/art pass; open hair/face surfaces can complicate interpretation"
+  },
+  "female-headgear": {
+    "strapVerticesAdjusted": 0,
+    "maxStrapRadialScale": 1.0,
+    "triangles": 1200,
+    "minSignedBodyClearance": -0.07718730943088303,
+    "verticesInsideBody": 266,
+    "note": "Signed nearest-surface diagnostic, not a contact/art pass; open hair/face surfaces can complicate interpretation"
+  },
+  "female-left-pad": {
+    "strapVerticesAdjusted": 251,
+    "maxStrapRadialScale": 2.135882448982952,
+    "triangles": 384,
+    "minSignedBodyClearance": -0.011673855013214052,
+    "verticesInsideBody": 6,
+    "note": "Signed nearest-surface diagnostic, not a contact/art pass; open hair/face surfaces can complicate interpretation"
+  },
+  "female-right-pad": {
+    "strapVerticesAdjusted": 251,
+    "maxStrapRadialScale": 2.1536276315185288,
+    "triangles": 384,
+    "minSignedBodyClearance": -0.02274947427213192,
+    "verticesInsideBody": 10,
+    "note": "Signed nearest-surface diagnostic, not a contact/art pass; open hair/face surfaces can complicate interpretation"
+  }
+}

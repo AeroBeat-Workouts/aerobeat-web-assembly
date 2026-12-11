@@ -41,6 +41,12 @@ In the persistent Blender, run pass4 on immutable PRE_RING_BODIES; view female f
 
 Try the measured local pivot, without changing other variables. If the web remains visibly faulty, stop calling it solved and test the specific transition/support hypotheses above. No base-body reshape, glove enlargement or extra acceptance gate is warranted.
 
+## Controlled trial results
+
+Pass5 measured actual root centers. Male fist edges>2x fell32→8; female27→4. Nevertheless the female palm silhouette still has the pointed web. The old pivot contributed stretch but is NOT the complete cause. Pass6 removed only the Y gate while retaining the measured pivot/topology/angles; the flap persisted and the web crease broadened. Reject that ablation and restore the pass5 mask. Do not add speculative welds or keep changing rotation centers.
+
+The remaining observed defect is a sharply peaked posed web surface. The next bounded modelling correction is local volume-preserving Taubin fairing of that posed root, with fixed finger seeds, wrist and distal thumb, never the rest mesh. Compare against pass5 with identical cameras. This is a direct shape correction, not a claim that a scalar stretch metric proves anatomy. If the shape still fails, hand back the exact two hero body assets for manual thumb/web artistry instead of certifying them.
+
 ## Debugging record
 
 Problem: recurring thumb/web ridge after finger repair.

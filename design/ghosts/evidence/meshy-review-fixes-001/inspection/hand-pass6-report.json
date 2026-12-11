@@ -1,0 +1,78 @@
+{
+  "male": {
+    "triangles": 4916,
+    "vertices": 3528,
+    "hands": {
+      "Right": {
+        "thumbSeeds": 6,
+        "protectedFingerSeeds": 264,
+        "maxProtectedThumbWeight": 0.0,
+        "minLocalRadiusFactor": 0.4580421531409548,
+        "thumbPivot": [
+          1.276397705078125,
+          0.03777102380990982,
+          2.751894474029541
+        ],
+        "thumbRootSectionPoints": 10
+      },
+      "Left": {
+        "thumbSeeds": 7,
+        "protectedFingerSeeds": 285,
+        "maxProtectedThumbWeight": 0.0,
+        "minLocalRadiusFactor": 0.3376730921926301,
+        "thumbPivot": [
+          1.2687915563583374,
+          0.02834801748394966,
+          2.75596284866333
+        ],
+        "thumbRootSectionPoints": 11
+      }
+    },
+    "grip": {
+      "maxEdgeStretch": 4.963823670458704,
+      "edgesOver2x": 6
+    },
+    "fist": {
+      "maxEdgeStretch": 5.015330291570843,
+      "edgesOver2x": 8
+    }
+  },
+  "female": {
+    "triangles": 4857,
+    "vertices": 3873,
+    "hands": {
+      "Right": {
+        "thumbSeeds": 7,
+        "protectedFingerSeeds": 255,
+        "maxProtectedThumbWeight": 0.0,
+        "minLocalRadiusFactor": 0.44987882684160774,
+        "thumbPivot": [
+          1.35984206199646,
+          0.13864368200302124,
+          2.709641456604004
+        ],
+        "thumbRootSectionPoints": 4
+      },
+      "Left": {
+        "thumbSeeds": 11,
+        "protectedFingerSeeds": 255,
+        "maxProtectedThumbWeight": 0.0,
+        "minLocalRadiusFactor": 0.5027935796684317,
+        "thumbPivot": [
+          1.336740493774414,
+          0.13229972124099731,
+          2.7112507820129395
+        ],
+        "thumbRootSectionPoints": 5
+      }
+    },
+    "grip": {
+      "maxEdgeStretch": 3.001030503652537,
+      "edgesOver2x": 4
+    },
+    "fist": {
+      "maxEdgeStretch": 3.0058874534052675,
+      "edgesOver2x": 4
+    }
+  }
+}

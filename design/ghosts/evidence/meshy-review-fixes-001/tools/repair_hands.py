@@ -92,7 +92,7 @@ for sex,d in PRE_RING_BODIES.items():
         fingers=set.union(*(group for group in groups if group is not thumb))
         dt=weights_from_seeds(adjacency,canonical,thumb,allowed);df=weights_from_seeds(adjacency,canonical,fingers,allowed)
         thumb_min_y=min(canonical[i].y for i in thumb);finger_max_y=max(canonical[i].y for i in fingers)
-        mask={i:blend(-.025,.025,df.get(i,1e9)-dt.get(i,1e9))*blend(.085,.15,sgn*(canonical[i].x-w.x))*blend(finger_max_y-.005,thumb_min_y+.005,canonical[i].y) for i in allowed}
+        mask={i:blend(-.025,.025,df.get(i,1e9)-dt.get(i,1e9))*blend(.085,.15,sgn*(canonical[i].x-w.x)) for i in allowed}
         for i in fingers: mask[i]=0. # Hard-protect the actual index/other finger seeds.
         assert max(mask[i] for i in fingers)<1e-6
         def center_z(x,y,fallback):
@@ -101,11 +101,15 @@ for sex,d in PRE_RING_BODIES.items():
                 bottom=bvh.ray_cast(Vector((x,y+dy,w.z-.3)),Vector((0,0,1)),.6)[0]
                 if top is not None and bottom is not None: return (top.z+bottom.z)*.5
             return fallback
+        root_section=[p for p in canonical if abs(sgn*(p.x-w.x)-.12)<2e-5 and p.y>(thumb_min_y+finger_max_y)*.5-.012 and abs(p.z-w.z)<.18]
+        assert len(root_section)>=3
+        root_lo=Vector([min(p[i] for p in root_section) for i in range(3)]);root_hi=Vector([max(p[i] for p in root_section) for i in range(3)])
+        local_pivot=(root_lo+root_hi)*.5;local_pivot.x*=sgn
         minima=[]
         for kind,key in keys.items():
             r=fit['radius'] if kind=='grip' else fit['radius']*.88
             thumb_rotation=Matrix.Rotation(radians(35 if kind=='grip' else 48),3,'Y')@Matrix.Rotation(radians(-45 if kind=='grip' else -65),3,'Z')
-            pivot=Vector((sgn*w.x+.10,w.y+.065,z0-.015))
+            pivot=local_pivot
             for vi,p in enumerate(points):
                 ci=ids[vi]
                 if ci not in allowed: continue
@@ -120,7 +124,7 @@ for sex,d in PRE_RING_BODIES.items():
                     pp=Vector((sgn*p.x,p.y,p.z));opposed=pivot+thumb_rotation@(pp-pivot);opposed.x*=sgn
                     fp=fp.lerp(opposed,mask[ci])
                 key.data[vi].co=inv@fp
-        handreport={'thumbSeeds':len(thumb),'protectedFingerSeeds':len(fingers),'maxProtectedThumbWeight':max(mask[i] for i in fingers),'minLocalRadiusFactor':min(minima)}
+        handreport={'thumbSeeds':len(thumb),'protectedFingerSeeds':len(fingers),'maxProtectedThumbWeight':max(mask[i] for i in fingers),'minLocalRadiusFactor':min(minima),'thumbPivot':list(local_pivot),'thumbRootSectionPoints':len(root_section)}
         sexreport['hands'][side]=handreport
     m.data.update()
     # Isolate ring-only and local-volume changes before judging final thumb opposition.
@@ -128,7 +132,7 @@ for sex,d in PRE_RING_BODIES.items():
         w=Vector(HAND_FITS[sex]['Right']['joint'])
         for name in ('ring-control','volume-control'):
             keys[name].value=1.;bpy.context.view_layer.update()
-            render_prod([m],w+Vector((.15,0,-.03)),.65,'v46kl/hand-pass4-controls',res=768,tag=name+'-',up=(0,0,1),views={'palm':(0,.001,-3),'threeq':(1,2,2)})
+            render_prod([m],w+Vector((.15,0,-.03)),.65,'v46kl/hand-pass6-controls',res=768,tag=name+'-',up=(0,0,1),views={'palm':(0,.001,-3),'threeq':(1,2,2)})
             keys[name].value=0.
     m.shape_key_remove(keys['ring-control']);m.shape_key_remove(keys['volume-control'])
     w=Vector(HAND_FITS[sex]['Right']['joint'])
@@ -137,9 +141,9 @@ for sex,d in PRE_RING_BODIES.items():
         deformed=[m.matrix_world@v.co for v in keys[kind].data]
         ratios=[(deformed[a]-deformed[b]).length/(points[a]-points[b]).length for e in m.data.edges for a,b in [e.vertices] if (points[a]-points[b]).length>1e-7]
         sexreport[kind]={'maxEdgeStretch':max(ratios),'edgesOver2x':sum(v>2 for v in ratios)}
-        render_prod([m],w+Vector((.15,0,-.03)),.65,'v46kl/hand-pass4-'+sex,res=768,tag=kind+'-',up=(0,0,1),views={'top':(0,.001,3),'palm':(0,.001,-3),'front':(0,3,.1),'threeq':(1,2,2)})
+        render_prod([m],w+Vector((.15,0,-.03)),.65,'v46kl/hand-pass6-'+sex,res=768,tag=kind+'-',up=(0,0,1),views={'top':(0,.001,3),'palm':(0,.001,-3),'front':(0,3,.1),'threeq':(1,2,2)})
         keys[kind].value=0.
     ringreport[sex]=sexreport
-(R/'out'/'v46kl'/'hand-pass4-report.json').write_text(json.dumps(ringreport,indent=2))
+(R/'out'/'v46kl'/'hand-pass6-report.json').write_text(json.dumps(ringreport,indent=2))
 print(json.dumps(ringreport,indent=2))
-bpy.ops.wm.save_as_mainfile(filepath=str(R/'v46kl-hand-pass4.blend'))
+bpy.ops.wm.save_as_mainfile(filepath=str(R/'v46kl-hand-pass6.blend'))
