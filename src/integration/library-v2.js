@@ -1,45 +1,34 @@
 // @ts-check
-// Existing place data and onItem actions, rendered on the host-owned menu.
-// No account, acquisition, entitlement or playback decisions belong here.
-import { part, button, text, rowBackground, palette, buildHomeV2Bars, isNarrow } from '@aerobeat/web-ui/menu-kit';
+// Existing place items map to public display IDs. Root still owns every item action.
+import { createLibraryScreen } from '@aerobeat/web-ui/screens';
+import { publicUtility } from './settings-v2.js';
 
-export function renderLibraryV2(kit, initial, actions) {
-  const menu = kit.menu, width = isNarrow(menu) ? 600 : 760;
-  let view = initial, removed = false;
-  const parts = [], rows = [];
-  const request = (fn, ...args) => { if (!removed) return fn?.(...args); };
-  const nav = ['home', 'search', 'library', 'friends', 'settings'].map(key => ({ key,
-    label: key[0].toUpperCase() + key.slice(1), icon: key }));
-  parts.push(...buildHomeV2Bars({ kit, menu }, { selected: 'library', items: nav,
-    account: { label: view.signedIn ? view.handle?.split('#')[0] || 'Your account' : 'Guest',
-      subLabel: view.signedIn ? view.tierLabel || '' : 'Login To Save Progress', onSelect: () => request(actions.account) },
-    utilities: [
-      { id: 'mode', icon: menu.xr.active ? 'exitvr' : 'fullscreen', onSelect: () => request(actions.fullscreen) },
-      { id: 'calibrate', icon: 'calibrate', tip: 'Calibrate', onSelect: () => request(actions.calibrate) },
-      { id: 'settings', icon: 'settings', tip: 'Settings', onSelect: () => request(actions.settings) },
-    ], onSelect: key => request(actions[key]) }));
-  parts.push(part(kit, 'library-v2-panel', 800, 523, width, 650, (g, W) => {
-    text(g, view.title || 'Library', 24, 52, { size: 30, max: W - 48 });
-    text(g, (view.lines || []).join(' · '), 24, 86,
-      { size: 17, weight: 400, color: palette.mutedText, max: W - 48 });
-  }));
-  function buildRows() {
-    for (const p of rows) { kit.remove(p); parts.splice(parts.indexOf(p), 1); }
-    rows.length = 0;
-    (view.items || []).forEach((item, index) => {
-      const p = part(kit, `library-row-${index}`, 800, 340 + index * 92, width - 48, 70, (g, W, H) => {
-        rowBackground(g, W, H);
-        text(g, item.title || '', 20, item.sub ? 29 : 43, { size: 21, max: W - 40 });
-        if (item.sub) text(g, item.sub, 20, 54, { size: 15, weight: 400, color: palette.mutedText, max: W - 40 });
-      }, () => request(actions.select, item, index), { kind: 'plate', noMat: true, depth: 1.7 });
-      rows.push(p); parts.push(p);
+export function renderLibraryV2(kit, view, actions) {
+  let itemsById = new Map();
+  const model = v => {
+    itemsById = new Map();
+    const cards = (v.items ?? []).flatMap((item, index) => {
+      // Empty-place copy is not a saved playlist. Keep actual Root action ordinals.
+      if (!(item.action || item.collectionId || item.playlist)) return [];
+      const identity = [item.id ?? null, item.action ?? null, item.place ?? null, item.collectionId ?? null,
+        item.packageId ?? null, item.playlist?.id ?? null];
+      const id = JSON.stringify(identity.some(value => value !== null) ? identity : ['placeholder', index]);
+      itemsById.set(id, { item, index });
+      return [{ id, name: item.title ?? '', artwork: item.artwork ?? null,
+        completed: typeof item.completed === 'boolean' ? item.completed : null,
+        disabled: Boolean(v.loading || v.saving || item.disabled || item.locked || !actions.select),
+        hover: item.sub ? { summary: item.sub, songs: [] } : null }];
     });
-  }
-  buildRows();
-  parts.push(button(kit, 'back', 800, 799, 240, 54, 'Back', () => request(actions.back)));
-  return { parts,
-    update(next) { if (removed) return; view = next ?? view; buildRows(); for (const p of parts) p.redraw(); kit.reveal(rows, { delay: 0 }); },
-    reveal(options) { if (!removed) kit.reveal(parts, options); },
-    remove() { if (removed) return; removed = true; for (const p of parts) kit.remove(p); parts.length = 0; rows.length = 0; },
+    return { view: 'three-rows', feed: { status: v.error ? 'error' : v.loading ? 'loading' : cards.length ? 'ready' : 'empty',
+      title: v.error || v.title || 'Library', detail: (v.lines ?? []).join(' · ') },
+      rows: cards.length ? [{ id: 'place-items', label: v.title || 'Library', cards }] : [] };
   };
+  return publicUtility(kit, view, actions, 'library', createLibraryScreen, model,
+    request => ({ selectLibraryItem: actions.select && ((id, p, input) => {
+      const record = itemsById.get(id);
+      if (record) return request(actions.select, record.item, record.index, p, input);
+    }), retry: actions.retry && ((p, input) => request(actions.retry, p, input)) }),
+    parts => { for (const p of parts) if (p.playlist?.id) {
+      const record = itemsById.get(p.playlist.id); if (record) p.name = 'library-row-' + record.index;
+    } });
 }
