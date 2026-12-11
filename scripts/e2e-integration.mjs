@@ -146,6 +146,8 @@ const beatSaverSearch = flag('beatsaver-search');
 const beatSaverMap = flag('beatsaver-map');
 const beatSaverExpectError = flag('beatsaver-expect-error') === true;
 const beatSaverExpectReady = flag('beatsaver-expect-ready') === true;
+const beatSaverNaturalEnd = flag('beatsaver-natural-end') === true;
+if (beatSaverNaturalEnd && (!beatSaverSearch || !beatSaverMap || !beatSaverExpectReady || round5Mode !== 'vr' || beatSaverExpectError)) throw new Error('--beatsaver-natural-end requires the approved cached-ready exact-map VR Search journey');
 // Input/containment proof only: native row0 selection, NEVER a Workout submission.
 const beatSaverSearchOnly = flag('beatsaver-search-only') === true;
 if (flag('beatsaver-search-only') !== undefined && (!beatSaverSearchOnly || !beatSaverSearch || round5Mode !== 'vr' || beatSaverMap || beatSaverExpectReady || beatSaverExpectError)) throw new Error('--beatsaver-search-only requires VR Search alone, without map/ready/error');
@@ -171,7 +173,9 @@ const dailyProfile = flag('daily-profile') === true;
 if (todayDaily !== undefined && (typeof todayDaily !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(todayDaily)
   || !workoutAccount || (!['guest', 'admin-on'].includes(workoutAccount.kind) && !(workoutAccount.kind === 'free' && flag('feature-proof') === 'knee-lock')) || journeys.length !== 1 || round5Mode !== 'vr')) throw new Error('--today-daily=YYYY-MM-DD requires the cleared guest/admin-on workout-entitlements VR journey, or signed-free knee-lock alone');
 if (dailyProfile && !todayDaily) throw new Error('--daily-profile requires --today-daily=YYYY-MM-DD');
-const dailyVideo = flag('today-daily-video') === true;
+// Full natural Daily (~16min) stays within the existing20min media bound.
+const dailyFullVideo = flag('today-daily-full-video') === true;
+const dailyVideo = flag('today-daily-video') === true || dailyFullVideo;
 if (dailyVideo && (!todayDaily || flag('feature-proof') !== undefined)) throw new Error('--today-daily-video requires the focused today-daily journey');
 const returningPrelude = flag('returning-prelude') === true;
 if (returningPrelude && (!todayDaily || !['guest', 'admin-on'].includes(workoutAccount?.kind))) throw new Error('--returning-prelude requires the existing cleared guest/admin-on today-daily VR journey');
@@ -2988,7 +2992,7 @@ async function round5FirstVertical(J) {
       coverage: { readyPlay: false, coldPending: false, backendError: false }, passed: false,
       query: vrMode ? beatSaverSearch.toLowerCase() : beatSaverSearch, requestedMap: beatSaverMap ?? null, source: null, playing: null,
       account: await ev(() => { const x = window.__integration; return { signedIn: x.auth.signedIn, serverTier: x.auth.athlete?.tier ?? null, appliedTier: x.state.athleteTier }; }) };
-    let providerResults = null, providerDetail = null;
+    let providerResults = null, providerDetail = null, naturalMediaStarted = false;
     const sourceTransfers = new Map(); // Passive actual provider responses; no refetch or fake source.
     const pending = new Set();
     const observe = response => {
@@ -3060,6 +3064,21 @@ async function round5FirstVertical(J) {
       for (let n = 0; n < 4; n++) await select('preview-difficulty');
       must(`${J.j} Preview fixed Expert (fourth level) selected normally`, await ev(() => window.__integration.round5.difficulty === 4));
       await snapshot('beatsaver-preview-expert');
+      if (beatSaverNaturalEnd) {
+        await ev(() => {
+          window.__searchNaturalEvents = []; window.__searchNaturalClocks = [];
+          for (const type of ['aerobeat-integration-song-end', 'aerobeat-integration-run-end']) addEventListener(type, event => {
+            const d = event.detail;
+            window.__searchNaturalEvents.push(type.endsWith('song-end') ? { type, map: d.map, end: d.result?.end }
+              : { type, playlist: d.playlist, end: d.end, songs: d.songs.map(s => ({ map: s.map, end: s.end })) });
+          });
+        });
+        naturalMediaStarted = true;
+        await page.evaluate(installFeatureProofMedia, { fps: 5, maxDurationMs: 600000, maxStills: 4, videoBitsPerSecond: 300000 });
+        must(`${J.j} Search natural video begins on actual XR frame`, await until(page, () => {
+          try { window.__featureProofMedia.still('search-expert-preview'); return true; } catch { return false; }
+        }, null, 10000));
+      }
       evidence.workoutGestureBeganAt = new Date().toISOString();
       const gesture = await select('preview-workout-cta'); // Actual Workout/Play action; no startRun hook.
       evidence.workoutGesture = { partId: gesture.id, nativeAttemptStartedAtMs: gesture.attemptStartedAt };
@@ -3201,11 +3220,55 @@ async function round5FirstVertical(J) {
         return a.getStatus().state === 'playing' && a.getClockSnapshot().playing && a.getClockSnapshot().positionSeconds > start + .25;
       }, played.seconds, 15000));
       await sameWorld('Search conversion to playing'); await snapshot('beatsaver-expert-playing');
-      await select('hud-pause'); must(`${J.j} native Pause`, await route('paused'));
-      await select(vrMode ? 'pause-exit' : 'pause-quit'); must(`${J.j} native Exit returns Results`, await route('results'));
+      if (beatSaverNaturalEnd) {
+        await ev(() => window.__featureProofMedia.still('search-expert-playing'));
+        const settled = await page.waitForFunction(() => {
+          const x = window.__integration, g = x.game, a = g.graph.audio, r = x.state.run;
+          const clock = a.getClockSnapshot(), rows = window.__searchNaturalClocks;
+          if (!rows.length || performance.now() - rows.at(-1).pageTimeMs >= 10000 || !r) rows.push({
+            pageTimeMs: performance.now(), map: r?.map.id ?? null, position: r?.position ?? null,
+            packageId: g.graph.content.getSnapshot().packageId ?? null, source: a.getSource()?.id ?? null,
+            state: g.graph.gameplay.getSnapshot().session?.state, clock: { playing: clock.playing, seconds: clock.positionSeconds } });
+          return r?.preparation?.status === 'error' || (!r && x.round5.route === 'results'
+            && window.__searchNaturalEvents.some(e => e.type === 'aerobeat-integration-run-end'));
+        }, null, { timeout: 540000, polling: 1000 }).then(() => true, () => false);
+        evidence.videoStoppedBeforeNaturalEnd = await ev(() => window.__featureProofMedia.stopped);
+        evidence.natural = await ev(() => {
+          const x = window.__integration, result = x.state.lastResult;
+          return { route: x.round5.route, activeRun: Boolean(x.state.run), events: window.__searchNaturalEvents,
+            clocks: window.__searchNaturalClocks, result: result ? { end: result.end, songs: result.songs.map(s => ({ map: s.map.id, end: s.end })) } : null };
+        });
+        const n = evidence.natural, ended = n.events.find(e => e.type === 'aerobeat-integration-run-end');
+        must(`${J.j} exact Search song naturally completes end-to-end without Exit`, settled && !n.activeRun && n.route === 'results'
+          && n.result?.end === 'completed' && n.result.songs.length === 1 && n.result.songs[0].map === played.map.id && n.result.songs[0].end === 'completed'
+          && ended?.end === 'completed' && ended.songs.length === 1 && ended.songs[0].map === played.map.id && ended.songs[0].end === 'completed'
+          && n.events.filter(e => e.type === 'aerobeat-integration-song-end' && e.map === played.map.id && e.end === 'completed').length === 1, JSON.stringify(n));
+        evidence.coverage.naturalCompletion = true;
+        await sameWorld('Search natural completed Results'); await snapshot('beatsaver-expert-natural-results');
+      } else {
+        await select('hud-pause'); must(`${J.j} native Pause`, await route('paused'));
+        await select(vrMode ? 'pause-exit' : 'pause-quit'); must(`${J.j} native Exit returns Results`, await route('results'));
+      }
       noErrors(J, 'beatsaver-search');
       evidence.coverage.readyPlay = true; evidence.passed = true;
     } finally {
+      if (naturalMediaStarted) {
+        try {
+          await ev(() => { try { window.__featureProofMedia.still('search-final'); } catch {} });
+          const { base64, stills, ...metadata } = await ev(() => window.__featureProofMedia.stop());
+          evidence.video = { ...metadata, audioCaptured: false, stills: [] };
+          if (base64) {
+            const file = path.join(outDir, 'beatsaver-search-natural.webm'); writeFileSync(file, Buffer.from(base64, 'base64'));
+            evidence.video.rawFile = file; evidence.video.delivery = await remuxProofVideo(file);
+          }
+          for (const [i, still] of (stills ?? []).entries()) {
+            const file = path.join(outDir, `beatsaver-search-natural-${i}.png`);
+            writeFileSync(file, Buffer.from(still.png.split(',')[1], 'base64'));
+            evidence.video.stills.push({ file, frame: still.frame, ms: still.ms });
+          }
+          if (!metadata.ok || !base64 || evidence.videoStoppedBeforeNaturalEnd) { evidence.passed = false; step(`${J.j} actual Search natural video`, false, JSON.stringify(metadata)); }
+        } catch (error) { evidence.passed = false; evidence.mediaError = String(error); step(`${J.j} actual Search natural video`, false, String(error)); }
+      }
       page.off('response', observe); page.off('console', observeFailure);
       await Promise.all([...pending, ...J.dailyPending]);
       evidence.endedAt = new Date().toISOString();
@@ -3231,7 +3294,7 @@ async function round5FirstVertical(J) {
     let recording = null;
     const startVideo = async label => {
       if (!dailyVideo) return;
-      await page.evaluate(installFeatureProofMedia, { fps: 5, maxDurationMs: 210000, maxStills: 4, videoBitsPerSecond: 1000000 });
+      await page.evaluate(installFeatureProofMedia, { fps: 5, maxDurationMs: dailyFullVideo ? 1200000 : 210000, maxStills: dailyFullVideo ? 12 : 4, videoBitsPerSecond: 300000 });
       recording = { label, started: Date.now() };
       await until(page, () => { try { window.__featureProofMedia.still('segment-start'); return true; } catch { return false; } }, null, 10000);
     };
@@ -3333,19 +3396,31 @@ async function round5FirstVertical(J) {
       await sameWorld('today daily genuine playing', true); await snapshot('today-daily-playing');
       // No endWorkout, Pause/Next, seek, clock acceleration or synthetic completion.
       // Polling only observes actual natural completion across the entire daily queue.
-      if (dailyVideo) { await sleep(20000); await stopVideo(); } // Short first-song clip, real time only.
+      if (dailyVideo && !dailyFullVideo) { await sleep(20000); await stopVideo(); } // Short mode only; full mode records the unchanged natural wait.
       const settled = await page.waitForFunction(() => {
         const x = window.__integration, r = x.state.run, g = x.game;
         const row = { position: r?.position ?? null, map: r?.map.id ?? null, packageId: g.graph.content.getSnapshot().packageId ?? null,
           state: g.graph.gameplay.getSnapshot().session?.state, route: x.round5.route,
+          source: g.graph.audio.getSource()?.id ?? null,
+          clock: { playing: g.graph.audio.getClockSnapshot().playing, seconds: g.graph.audio.getClockSnapshot().positionSeconds },
           preparation: r?.preparation ? { status: r.preparation.status, phase: r.preparation.phase } : null };
-        const rows = window.__todayDailyLoadingStates ??= [], signature = JSON.stringify(row);
-        if (rows.at(-1)?.signature !== signature && rows.length < 1000) rows.push({ pageTimeMs: performance.now(), signature, ...row });
+        const rows = window.__todayDailyLoadingStates ??= [];
+        const signature = JSON.stringify({ ...row, clock: { ...row.clock, seconds: Math.floor(row.clock.seconds / 10) * 10 } });
+        if (rows.at(-1)?.signature !== signature && rows.length < 1000) {
+          rows.push({ pageTimeMs: performance.now(), signature, ...row });
+          if (row.state === 'playing' && row.clock.playing && !rows.some(p => p !== rows.at(-1) && p.position === row.position && p.still)) {
+            try { window.__featureProofMedia?.still(`daily-song-${row.position}-${row.map}`); rows.at(-1).still = true; } catch {}
+          }
+        }
         // A known native preparation error is terminal for THIS observation, not
         // successful completion. Preserve it below and fail the full-run assertion.
         return r?.preparation?.status === 'error'
           || (!r && x.round5.route === 'results' && window.__todayDailyEvents.some(e => e.type === 'aerobeat-integration-run-end'));
       }, null, { timeout: dailyCompletionTimeout, polling: 1000 }).then(() => true, () => false);
+      if (dailyFullVideo) {
+        evidence.videoStoppedBeforeNaturalEnd = await ev(() => window.__featureProofMedia.stopped);
+        await stopVideo();
+      }
       const result = await readRun(); evidence.observations.push({ label: 'completion-or-native-error', ...result });
       evidence.events = await ev(() => window.__todayDailyEvents);
       const ended = evidence.events.find(e => e.type === 'aerobeat-integration-run-end');
@@ -3353,6 +3428,15 @@ async function round5FirstVertical(J) {
         && ended?.end === 'completed' && ended.playlist === served.id && ended.songs.length === before.daily.maps.length
         && ended.songs.every((s, i) => s.end === 'completed' && s.map === before.daily.maps[i].id)
         && evidence.events.filter(e => e.type === 'aerobeat-integration-song-end').length === before.daily.maps.length, JSON.stringify({ result, ended }));
+      if (dailyFullVideo) {
+        evidence.playbackSamples = await ev(() => window.__todayDailyLoadingStates ?? []);
+        must(`${J.j} all four natural songs have package/source and advancing actual clocks`, before.daily.maps.every((map, position) => {
+          const rows = evidence.playbackSamples.filter(r => r.position === position && r.map === map.id && r.state === 'playing' && r.clock?.playing && r.packageId && r.source);
+          return rows.some((r, i) => rows.slice(i + 1).some(s => s.packageId === r.packageId && s.source === r.source && s.clock.seconds > r.clock.seconds + .25));
+        }));
+        must(`${J.j} full natural Daily actual XR video reaches completion without capture expiry`, !evidence.videoStoppedBeforeNaturalEnd
+          && evidence.media[0]?.ok && evidence.media[0]?.delivery?.seekable && evidence.media[0]?.frames > 0);
+      }
       await sameWorld('today completed Results'); await snapshot('today-daily-completed-results');
       await select('results-home');
       must(`${J.j} actual completed Results Home never reopens calibration`, await route('home'));
