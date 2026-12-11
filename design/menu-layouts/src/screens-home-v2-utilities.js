@@ -3,6 +3,7 @@ import { mountScreen } from './shared-screen.js';
 import { state } from './data.js';
 import { mockCalibrationPanel, CALIBRATION_VR_COPY } from './mock-calibration.js';
 import { homeV2State } from './screens-home-v2.js';
+import { buildOnboardingNav } from './onboarding-nav.js';
 
 // Audio and Achievements bodies are the kit's shared presenters (@aerobeat/web-ui/screens); this host supplies
 // review-local display truth and applies the named intents to state.audio (0..10, clamped here, never in the kit).
@@ -34,37 +35,39 @@ function cameraControls(ctx) {
   } });
   return screen.parts;
 }
-// Settings > Recalibrate: the kit's shared Calibration presenter (via mockCalibrationPanel) on the Home centre frame,
-// ring and lock celebration. Shared bars stay (it is a Settings page). Without a usable input it shows the presenter's
-// notice view with the host's Input settings / Enter VR capability.
-// Calibration is one-time (Derrick 16:53); after the lock celebration it returns to Settings.
+// Recalibrate uses the existing preshell body/Back shell in the current mode (C4/Derrick Dec 11).
+// Home bars are hidden while calibrating; Back and completion return to the actual caller.
+// Without a usable input, retain the shared Input settings / Enter VR capability notice.
+const calibrationOwner = (p = {}) => [p.then ?? p.from ?? 'home-v2', p.thenParams ?? p.fromParams ?? { panel: 'settings' }];
 function calibrate(ctx) {
   const { nav, menu, params } = ctx;
   homeV2State.panel = 'settings';
   const input = state.input, ownerParams = nav.params;
+  const leave = () => nav.go(...calibrationOwner(params));
+  const withBack = parts => [...parts, ...buildOnboardingNav(ctx, { step: null, nextLabel: null, onBack: leave }).parts];
   const subtitle = input === 'vr' ? CALIBRATION_VR_COPY : input === 'webcam' ? '' : 'Choose your input in Settings before calibrating.';
   const notice = (text, noticeAction) => ({ view: 'notice', title: 'Recalibrate', subtitle, notice: text, status: null, progress: null, locked: null,
     noticeAction, busy: false, disabled: false });
   if (!['vr', 'webcam'].includes(input)) {
-    return mountScreen(ctx, createCalibrationScreen, { model: notice(null, { kind: 'inputSettings', label: 'Input settings', available: true, disabled: false }),
-      actions: { inputSettings: () => nav.go('settings-input') } }).parts;
+    return withBack(mountScreen(ctx, createCalibrationScreen, { model: notice(null, { kind: 'inputSettings', label: 'Input settings', available: true, disabled: false }),
+      actions: { inputSettings: () => nav.go('settings-input') } }).parts);
   }
   if (input === 'vr' && !menu.xr.active) {
     const enter = menu.xr.available ? { kind: 'enterVr', label: 'Enter VR', available: true, disabled: false } : null;
     const screen = mountScreen(ctx, createCalibrationScreen, {
       model: notice(menu.xr.available ? 'Enter VR to calibrate in your headset.' : 'Connect your headset to calibrate in VR.', enter),
       actions: { enterVr: () => menu.xr.enter().catch(() => screen.update(notice('VR could not start. Check your headset and try again.', enter))) } });
-    return screen.parts;
+    return withBack(screen.parts);
   }
   // Opening this page never changes selected input or requests microphone/camera access.
   const current = () => nav.current === 'home-v2-calibration' && nav.params === ownerParams;
   const calibration = mockCalibrationPanel({ ...ctx, params }, { title: 'Recalibrate', subtitle, onLock: () => {
     if (current()) state.calibrated = true;
   }, onCelebrated: () => {
-    // The lock burst has finished; hold "Calibrated!" for a beat, then return to Settings.
-    if (current()) setTimeout(() => { if (current() && calibration.ring.done) nav.go('home-v2', { panel: 'settings' }); }, 1000);
+    // Hold the completed result for a beat, then return to this caller rather than a fixed Settings page.
+    if (current()) setTimeout(() => { if (current() && calibration.ring.done) leave(); }, 1000);
   } });
-  return calibration.parts;
+  return withBack(calibration.parts);
 }
 const ACHIEVEMENTS = [
   // Review fixture truth: First Steps is earned; Aero is not yet (only earned === true paints the check).
@@ -83,5 +86,5 @@ export const homeV2UtilityScreens = {
   'home-v2-audio': { build: audio, back },
   'home-v2-camera-controls': { build: cameraControls, back },
   'home-v2-achievements': { build: achievements, back: p => [p.from ?? 'home-v2', p.fromParams ?? { panel: 'settings' }] },
-  'home-v2-calibration': { build: calibrate, back, onXr: ({ nav }) => nav.refresh() },
+  'home-v2-calibration': { build: calibrate, back: calibrationOwner, onboarding: true, onXr: ({ nav }) => nav.refresh() },
 };

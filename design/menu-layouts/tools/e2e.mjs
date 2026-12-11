@@ -1,5 +1,5 @@
 // End-to-end click-through of the menu layouts mockup with real mouse clicks on the canvas.
-//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/e2e.mjs [url] [--home-v2-only | --preview37-only | --preview35-only | --preview35-readiness-only | --preview35-content-only | --preview35-home-only | --exit-camera-only | --text-audit34-only | --next-release-only | --between-only | --discovery-only | --test-mode-only | --guest-reaction-only]
+//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/e2e.mjs [url] [--xr-preshell-only | --home-v2-only | --preview37-only | --preview35-only | --preview35-readiness-only | --preview35-content-only | --preview35-home-only | --exit-camera-only | --text-audit34-only | --next-release-only | --between-only | --discovery-only | --test-mode-only | --guest-reaction-only]
 // Default retains all baseline + discovery gates. Next-only uses ?review=next and the
 // existing real mouse helper; page-local fixtures are setup, never service/input proof.
 // Website form PNGs go to shots/ (or SHOTS_OUT), using only simulated native submissions.
@@ -25,6 +25,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const xrPreshellOnly = process.argv.includes('--xr-preshell-only');
 const textAudit34Only = process.argv.includes('--text-audit34-only');
 const exitCameraOnly = process.argv.includes('--exit-camera-only');
 const preview35HomeOnly = process.argv.includes('--preview35-home-only');
@@ -37,10 +38,10 @@ const preview37MotionOnly = process.argv.includes('--preview37-motion-only');
 if ((preview37XrInfoOnly || preview37ChecksOnly || preview37MotionOnly) && !preview37Only) throw new Error('Preview37 subflags require --preview37-only');
 if ([preview37XrInfoOnly, preview37ChecksOnly, preview37MotionOnly].filter(Boolean).length > 1) throw new Error('Choose one Preview37 replay subflag');
 const preview35Only = process.argv.includes('--preview35-only');
-const homeV2Only = process.argv.includes('--home-v2-only') || preview37Only || preview35Only || preview35ReadinessOnly || preview35ContentOnly || preview35HomeOnly || exitCameraOnly || textAudit34Only;
+const homeV2Only = process.argv.includes('--home-v2-only') || xrPreshellOnly || preview37Only || preview35Only || preview35ReadinessOnly || preview35ContentOnly || preview35HomeOnly || exitCameraOnly || textAudit34Only;
 const nextReleaseOnly = process.argv.includes('--next-release-only');
 const betweenOnly = process.argv.includes('--between-only');
-if (['--home-v2-only', '--preview37-only', '--preview35-only', '--preview35-readiness-only', '--preview35-content-only', '--preview35-home-only', '--exit-camera-only', '--text-audit34-only', '--next-release-only', '--between-only', '--discovery-only', '--test-mode-only', '--guest-reaction-only'].filter(f => process.argv.includes(f)).length > 1)
+if (['--xr-preshell-only', '--home-v2-only', '--preview37-only', '--preview35-only', '--preview35-readiness-only', '--preview35-content-only', '--preview35-home-only', '--exit-camera-only', '--text-audit34-only', '--next-release-only', '--between-only', '--discovery-only', '--test-mode-only', '--guest-reaction-only'].filter(f => process.argv.includes(f)).length > 1)
   throw new Error('Choose one focused suite flag');
 if (textAudit34Only) {
   console.log('SCOPE --text-audit34-only: actual native Create Playlists/New/Upload/DMCA and Recordings Library/Playback via existing mouse/nav/checkpoint helpers at1600x1000 and390x844; unchanged text overflow/cut/circular, legibility and root-retention guards, actual captures.');
@@ -75,9 +76,11 @@ let server = null, url = arg;
 if (!url) { const s = await serve(); server = s.server; url = s.url.replace('/components/', '/menu-layouts/'); }
 // Local next-release review uses the existing runtime route mapping; public home-round5
 // also accepts this explicit query rather than relying on a folder-name inference.
-if (homeV2Only) {
+if (homeV2Only && !xrPreshellOnly) {
   const home = new URL(url); home.searchParams.set('review', 'home-v2'); home.searchParams.set('screen', 'home-v2'); url = home.href;
 }
+// Preshell regression preserves the supplied URL: default legacy and explicit Home-v2 must
+// each exercise their actual startup/continuation route, never a manufactured review fixture.
 if (nextReleaseOnly) {
   const next = new URL(url); next.searchParams.set('review', 'next');
   // Review defaults straight to next-home. Explicit startup fixture keeps the
@@ -99,7 +102,7 @@ page.on('pageerror', (e) => errors.push(e.message));
 if (homeV2Only) { await installLegibilityHooks(page); await installOverlapHooks(page); }
 page.on('console', (m) => { if (m.type() === 'error') errors.push(`${m.text()} @ ${m.location().url || '(unknown resource URL)'}`); });
 // Observe text and fill colours sent to the real canvas renderer, without injecting state.
-await page.addInitScript({ content: FAKE_CAMERA });
+if (!xrPreshellOnly) await page.addInitScript({ content: FAKE_CAMERA });
 const observePaint = () => {
   window.__mlDrawnText = new WeakMap();
   window.__mlDrawnFills = new WeakMap();
@@ -185,6 +188,11 @@ if (preview37Only) await page.addInitScript(() => {
     return fill.apply(this, args);
   };
 });
+if (xrPreshellOnly) {
+  console.log('SCOPE --xr-preshell-only: true initial preshell → native Enter VR → actual IWER session → zero/one/both real grips → lock celebration → controller-trigger Next → Home in the same XR session.');
+  console.log('OMITTED: all other Home/Preview/Info/content/gallery/legacy calibration journeys. Omitted gates are NOT passes or waivers; no fixture navigation/model/callback/clock/hover forcing.');
+  await page.addInitScript({ content: readFileSync(iwerPath, 'utf8') + `;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
+}
 await page.goto(url + (url.includes('?') ? '&' : '?') + 'e2e=1', { waitUntil: 'load' });
 await page.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
 // The shared runtime keeps every host target non-live while its own startup show runs (runtime busy(),
@@ -1854,7 +1862,354 @@ try {
 } finally { await badLinkPage.close(); }
 } // additive discovery journeys
 
-homeV2Suite: if (homeV2Only) {
+// Shared native boot for every IWER page; no removed host #vr button or Home fixture bootstrap.
+async function nativePreshellPress(target, key) {
+  await settle(target);
+  const p = await target.evaluate(key => {
+    const ml = window.__ml, it = [...ml.kit.items].find(i => i.key === key && i.alive && !i.removing && !i.hidden && !i.disabled && i.root.enabled && i.show >= .99);
+    const r = it?.target && ml.menu.hands.targetsOnScreen()[it.id];
+    return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
+  }, key);
+  if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) throw new Error(`Native preshell target not live/projected: ${key}`);
+  await target.mouse.click(p.x, p.y);
+}
+async function nativePreshellBoot(target) {
+  const u = new URL(url); u.searchParams.delete('screen'); u.searchParams.delete('returning'); u.searchParams.set('e2e', '1');
+  await target.goto(u.href, { waitUntil: 'load' });
+  await target.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
+  await target.waitForTimeout(2500); // native runtime startup show must finish before its first real click
+  if (await target.evaluate(() => window.__screen !== 'setup')) throw new Error('IWER boot did not start at the genuine initial preshell');
+  await nativePreshellPress(target, 'setup-vr'); await nativePreshellPress(target, 'ob-next');
+  await target.waitForFunction(() => window.__screen === 'setup-vr' && window.__ml.menu.xr.available, null, { timeout: 15000 });
+  await nativePreshellPress(target, 'enter-vr');
+  return target.waitForFunction(() => window.__ml.menu.xr.active && window.__ml.menu.app.xr.active && Boolean(window.__ml.menu.app.xr.session) && window.__screen === 'tpose', null, { timeout: 15000 }).then(() => true);
+}
+
+if (xrPreshellOnly) {
+  mkdirSync(shotsOut, { recursive: true });
+  const phases = [];
+  const actualUrl = new URL(url), expectedHome = actualUrl.pathname.includes('/home-v2/') || actualUrl.searchParams.get('review') === 'home-v2' ? 'home-v2' : 'home';
+  console.log('XR_PRESHELL actual URL / expected Home', actualUrl.href, expectedHome);
+  let stage = 'initial preshell';
+  const facts = () => page.evaluate(() => {
+    const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing);
+    const ring = live.find(i => i.key === 'tpose-ring'), next = live.find(i => i.key === 'ob-next');
+    const physical = next && ml.menu.hands.targets.find(t => t.name === next.id);
+    return { screen: window.__screen, log: [...window.__screenLog], xr: ml.menu.xr.active, engineXr: ml.menu.app.xr.active,
+      session: Boolean(ml.menu.app.xr.session), sameSession: ml.menu.app.xr.session === window.__preshellXrSession,
+      defaultVrCount: document.querySelectorAll('#vr').length, input: ml.state.input, calibrated: ml.state.calibrated,
+      timeOrigin: performance.timeOrigin, modePreference: localStorage.getItem('aerobeat.input-mode'),
+      savedModesRaw: localStorage.getItem('aerobeat.calibration'), profile: ml.kit.profile, metrics: { ...ml.kit.metrics },
+      typography: live.filter(i => /header|title|subtitle/.test(i.key ?? '')).map(i => ({ key: i.key, depth: i.depth,
+        position: i.root.getPosition(), localScale: i.root.getLocalScale(),
+        painted: (window.__mlDrawnInk.get(i.canvas) ?? []).map(({ text, font, baseline }) => ({ text, font, baseline })) })),
+      nativeKeys: live.filter(i => i.target && !i.hidden).map(i => i.key),
+      homeBarsVisible: live.some(i => (i.key === 'v2-top-bar' || /^v2-(nav|utility)-/.test(i.key ?? '')) && !i.hidden && i.root.enabled && i.show > .01),
+      account: ml.state.account, panel: ml.homeV2State.panel, saved: ml.savedCalibration(),
+      progress: ring?.progress ?? null, done: Boolean(ring?.done), next: next && { id: next.id, disabled: next.disabled,
+        enabled: next.root.enabled, show: next.show, hover: next.target?.hover, live: next.target?.live, logicalDisabled: next.target?.disabled,
+        physicalHover: physical?.hovered, physicalDisabled: physical?.disabled ?? null,
+        rect: ml.menu.hands.targetsOnScreen()[next.id], text: window.__mlDrawnText.get(next.canvas) ?? [] },
+      sources: ml.menu.app.xr.input.inputSources.map(s => ({ hand: s.handedness, squeezing: s.squeezing, selecting: s.selecting,
+        grip: Boolean(s.gamepad?.buttons?.[1]?.pressed), gripValue: s.gamepad?.buttons?.[1]?.value ?? null,
+        trigger: Boolean(s.gamepad?.buttons?.[0]?.pressed), triggerValue: s.gamepad?.buttons?.[0]?.value ?? null })),
+      mediaRequests: window.__mlMediaRequests ?? [],
+      homeTarget: live.some(i => i.key === (window.__screen === 'home' ? 'daily' : 'v2-nav-home') && !i.hidden && !i.disabled && i.root.enabled),
+      probe: window.__preshellXrProbe };
+  });
+  const snapshot = async label => {
+    const f = await facts(); phases.push({ label, ...f });
+    writeFileSync(join(shotsOut, 'xr-preshell.json'), JSON.stringify(phases, null, 2));
+    console.log(`XR_PRESHELL ${label}`, JSON.stringify(f)); return f;
+  };
+  const shot = label => page.screenshot({ path: join(shotsOut, `xr-preshell-${label}.png`) });
+  // Observational pass-through: original callback runs ONLY when native hands input invokes it.
+  // Preserve this, arguments, return and exceptions. Never invoke a target to manufacture readiness/navigation.
+  const traceCallback = key => page.evaluate(key => {
+    const ml = window.__ml, probe = window.__preshellXrProbe;
+    const it = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
+    const target = it && ml.menu.hands.targets.find(t => t.name === it.id), original = target?.onSelect;
+    if (!original) { probe.events.push({ type: 'callback-target-missing', key, screen: window.__screen, at: performance.now() }); return; }
+    const record = (type, input) => probe.events.push({ type, input, key, id: it.id, screen: window.__screen, at: performance.now(),
+      userActive: navigator.userActivation?.isActive, disabled: it.disabled, selectionDisabled: it.selectionDisabled,
+      want: it.want, show: it.show, hidden: it.hidden, live: it.target?.live, blocked: it.target?.blocked, logicalDisabled: it.target?.disabled,
+      physicalDisabled: target.disabled, logicalHover: it.target?.hover, physicalHover: target.hovered, flash: it.flash });
+    target.onSelect = function (...args) {
+      record('native-callback-enter', args[0]);
+      try { return Reflect.apply(original, this, args); }
+      finally { record('native-callback-return', args[0]); }
+    };
+  }, key);
+  const flatPress = async key => { await traceCallback(key); await nativePreshellPress(page, key); };
+  const control = (hand, button, value, phase) => page.evaluate(({ hand, button, value, phase }) => {
+    const probe = window.__preshellXrProbe;
+    if (probe) { if (phase) probe.phase = phase; probe.events.push({ type: 'driver-input', hand, button, value, phase: probe.phase, at: performance.now() }); }
+    window.__xrDevice.controllers[hand].updateButtonValue(button, value);
+  }, { hand, button, value, phase });
+  const grip = (hand, value, phase) => control(hand, 'squeeze', value, phase);
+  try {
+    await page.bringToFront();
+    const initial = await snapshot('initial');
+    ok(initial.screen === 'setup' && initial.log[0] === 'setup' && !initial.input && !initial.calibrated && !initial.session,
+      'fresh startup reaches the genuine uncalibrated preshell, without route/model fixture setup');
+    ok(initial.defaultVrCount === 0, 'default host DOM #vr control is absent, not merely hidden');
+    if (initial.screen !== 'setup') throw new Error(`Expected true initial setup, got ${initial.screen}`);
+    await page.evaluate(() => {
+      const ml = window.__ml, probe = window.__preshellXrProbe = { events: [], frames: [], phase: 'initial', sawBurst: false };
+      window.addEventListener('click', e => probe.events.push({ type: 'native-click', trusted: e.isTrusted, x: e.clientX, y: e.clientY,
+        screen: window.__screen, at: performance.now(), userActive: navigator.userActivation?.isActive }), true);
+      let route = window.__screen;
+      for (const type of ['squeezestart', 'squeezeend', 'selectstart', 'selectend']) {
+        ml.menu.app.xr.input.on(type, source => probe.events.push({ type, hand: source.handedness, at: performance.now(), screen: window.__screen }));
+      }
+      ml.menu.app.on('update', () => {
+        if (route !== window.__screen) { probe.events.push({ type: 'native-route', from: route, screen: window.__screen, at: performance.now() }); route = window.__screen; }
+        const items = [...ml.kit.items].filter(i => i.alive && !i.removing);
+        const b = items.find(i => i.key === 'ob-celebrate'), ring = items.find(i => i.key === 'tpose-ring'), next = items.find(i => i.key === 'ob-next');
+        if (b && !b.hidden && b.burst > 0 && b.burst < 1) probe.sawBurst = true;
+        if (ring && probe.frames.length < 1200) probe.frames.push({ at: performance.now(), phase: probe.phase,
+          p: ring.progress, done: ring.done, calibrated: ml.state.calibrated, nextDisabled: next?.disabled,
+          controls: ml.menu.app.xr.input.inputSources.map(s => ({ hand: s.handedness,
+            grip: Boolean(s.gamepad?.buttons?.[1]?.pressed), trigger: Boolean(s.gamepad?.buttons?.[0]?.pressed) })) });
+      });
+    });
+    await shot('initial');
+    stage = 'native VR choice'; await flatPress('setup-vr'); await flatPress('ob-next');
+    await page.waitForFunction(() => window.__screen === 'setup-vr', null, { timeout: 10000 });
+    await page.waitForFunction(() => window.__ml.menu.xr.available, null, { timeout: 15000 });
+    const entry = await snapshot('native-entry');
+    ok(entry.input === 'vr' && !entry.calibrated && !entry.session && entry.defaultVrCount === 0,
+      'native preshell VR choice reaches Enter VR without using the removed host DOM button');
+    await shot('entry');
+    stage = 'native Enter VR'; await flatPress('enter-vr');
+    await page.waitForFunction(() => window.__ml.menu.xr.active && window.__ml.menu.app.xr.active && window.__ml.menu.app.xr.session, null, { timeout: 15000 });
+    await page.evaluate(() => { window.__preshellXrSession = window.__ml.menu.app.xr.session; });
+    await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 15000 });
+    await page.waitForFunction(() => ['left', 'right'].every(hand => window.__ml.menu.app.xr.input.inputSources.some(s => s.handedness === hand && s.gamepad)), null, { timeout: 10000 });
+    stage = 'zero grips'; await page.waitForTimeout(3800);
+    const zero = await snapshot('zero-grips');
+    ok(zero.xr && zero.engineXr && zero.session && zero.sameSession && zero.defaultVrCount === 0 && zero.progress === 0 && !zero.done && !zero.calibrated
+      && zero.next?.disabled === true && zero.sources.length === 2 && zero.sources.every(s => !s.grip),
+      'actual IWER session: zero real grips cannot progress, lock or enable Next after 3.8s');
+    await shot('zero-grips');
+    stage = 'already-XR preshell skip';
+    const skipLogStart = zero.log.length;
+    for (const [key, route] of [['ob-back', 'setup'], ['ob-next', 'tpose']]) {
+      await settle();
+      if (!await page.evaluate(aimController, key)) throw new Error(`Already-XR ${key} has no real controller target`);
+      await page.waitForFunction(key => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === key && i.target?.hover), key, { timeout: 6000 });
+      await traceCallback(key);
+      const eventsStart = await page.evaluate(() => window.__preshellXrProbe.events.length);
+      await page.evaluate(() => window.__xrDevice.controllers.right.updateButtonValue('trigger', 1));
+      try { await page.waitForFunction(route => window.__screen === route, route, { timeout: 10000 }); }
+      finally { await page.evaluate(() => window.__xrDevice.controllers.right.updateButtonValue('trigger', 0)); }
+      const skipped = await snapshot(`already-xr-${route}`), events = skipped.probe.events.slice(eventsStart);
+      ok(skipped.screen === route && skipped.xr && skipped.engineXr && skipped.sameSession && !skipped.calibrated
+        && !skipped.log.slice(skipLogStart).includes('setup-vr')
+        && events.some(e => e.type === 'selectstart' && e.hand === 'right')
+        && events.some(e => e.type === 'native-callback-return' && e.key === key && e.input === 'xr'),
+        `genuine controller ${key} reaches ${route} uncalibrated in the SAME XR session, skipping redundant Enter VR`);
+    }
+    stage = 'one grip'; await grip('right', 1);
+    await page.waitForFunction(() => window.__ml.menu.app.xr.input.inputSources.some(s => s.handedness === 'right' && s.gamepad?.buttons?.[1]?.pressed), null, { timeout: 5000 });
+    await page.waitForTimeout(1200);
+    const one = await snapshot('one-grip');
+    ok(one.progress === 0 && !one.done && !one.calibrated && one.next?.disabled === true
+      && one.sources.some(s => s.hand === 'right' && s.grip) && one.sources.some(s => s.hand === 'left' && !s.grip),
+      'one actual squeeze alone cannot lock calibration or enable Next');
+    stage = 'either control per hand';
+    // Schedule genuine IWER inputs on ordinary timers; never alter the runtime clock/model.
+    await page.evaluate(async () => {
+      const p = window.__preshellXrProbe, dev = window.__xrDevice;
+      const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+      const release = () => { for (const hand of ['left', 'right']) for (const button of ['trigger', 'squeeze']) dev.controllers[hand].updateButtonValue(button, 0); };
+      release(); await pause(600);
+      for (const [phase, left, right] of [['left-trigger-right-grip', 'trigger', 'squeeze'], ['left-grip-right-trigger', 'squeeze', 'trigger']]) {
+        p.phase = phase; p.events.push({ type: 'driver-pulse-start', phase, at: performance.now() });
+        dev.controllers.left.updateButtonValue(left, 1); dev.controllers.right.updateButtonValue(right, 1);
+        await pause(400); release();
+        p.events.push({ type: 'driver-pulse-release', phase, at: performance.now() });
+        await pause(600);
+      }
+    });
+    const combinations = await snapshot('either-control-per-hand');
+    for (const phase of ['left-trigger-right-grip', 'left-grip-right-trigger']) {
+      const rows = combinations.probe.frames.filter(f => f.phase === phase);
+      ok(rows.some(f => f.p > 0 && f.p < 1 && f.controls.length === 2 && f.controls.every(s => s.grip || s.trigger)),
+        `${phase}: actual mixed native inputs produce intermediate fill; scheduled/actual delivery times retained`);
+    }
+    ok(!combinations.calibrated && combinations.progress === 0 && combinations.next?.disabled === true,
+      'short real input pulses drain without completing calibration (if driver ran late, inspect recorded delivery, not a forged clock)');
+    stage = 'both grips'; await grip('right', 1, 'both-grips'); await grip('left', 1);
+    await page.waitForFunction(() => {
+      const ml = window.__ml, ring = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === 'tpose-ring');
+      return ring?.progress > 0 && ring.progress < 1 && !ring.done
+        && ['left', 'right'].every(hand => ml.menu.app.xr.input.inputSources.some(s => s.handedness === hand && s.gamepad?.buttons?.[1]?.pressed));
+    }, null, { timeout: 2500 });
+    const partial = await snapshot('both-grips-filling');
+    ok(partial.probe.frames.some(f => f.phase === 'both-grips' && f.p > 0 && f.p < 1 && !f.done && f.nextDisabled === true),
+      'both actual squeeze inputs drive observed intermediate fill while Next stays disabled (live frames, not RPC arrival time)');
+    await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'tpose-ring' && i.done && i.progress === 1), null, { timeout: 8000 });
+    stage = 'lock celebration';
+    await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'ob-next' && !i.disabled && !i.hidden && i.root.enabled && i.show >= .99), null, { timeout: 6000 });
+    await page.waitForFunction(() => window.__preshellXrProbe.sawBurst, null, { timeout: 3000 });
+    const ready = await snapshot('locked-ready');
+    ok(ready.done && ready.progress === 1 && ready.calibrated && ready.saved?.input === 'vr' && ready.probe.sawBurst
+      && ready.sources.every(s => s.grip) && ['left', 'right'].every(hand => ready.probe.events.some(e => e.type === 'squeezestart' && e.hand === hand)),
+      'real both-grip lock and native celebration enable Next and save VR calibration; no forged model');
+    await shot('locked-ready');
+    stage = 'lower both controls after lock';
+    await grip('left', 0, 'lowered-after-lock'); await grip('right', 0);
+    await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'tpose-ring' && i.progress === 0), null, { timeout: 3000 });
+    const lowered = await snapshot('lowered-lock-survives');
+    ok(lowered.done && lowered.calibrated && lowered.saved?.input === 'vr' && lowered.next?.disabled === false
+      && lowered.sources.every(s => !s.grip && !s.trigger),
+      'lowering both controls drains only visual progress; completed lock, saved VR result and enabled Next survive');
+    const fillRows = lowered.probe.frames.filter(f => f.phase === 'both-grips' && f.p > .05 && f.p < .95);
+    const first = fillRows[0], last = fillRows.at(-1);
+    const fillMs = first && last && last.p > first.p ? (last.at - first.at) / (last.p - first.p) : null;
+    const releaseAt = lowered.probe.events.find(e => e.type === 'driver-input' && e.phase === 'lowered-after-lock')?.at;
+    const drainedAt = lowered.probe.frames.find(f => f.phase === 'lowered-after-lock' && f.p === 0)?.at;
+    const drainRows = lowered.probe.frames.filter(f => f.phase === 'lowered-after-lock' && f.p > 0 && f.p < 1);
+    // Repeated app frames can observe the same host timer tick. Use the first observation
+    // of each CHANGED partial progress value, not the trailing unchanged plateau.
+    const drainTransitions = drainRows.filter((f, i) => i === 0 || f.p !== drainRows[i - 1].p);
+    const drainFirst = drainTransitions[0], drainLast = drainTransitions.at(-1);
+    const drainMs = drainFirst && drainLast && drainFirst.p > drainLast.p ? (drainLast.at - drainFirst.at) / (drainFirst.p - drainLast.p) : null;
+    console.log('XR_PRESHELL observed native timing', JSON.stringify({ expectedFillMs: 1000, expectedDrainMs: 250, fillMs, drainMs,
+      releaseToObservedZeroMs: drainedAt - releaseAt, fillFrames: fillRows.length, drainFrames: drainRows.length, drainTransitions: drainTransitions.length,
+      note: 'native app-frame samples and actual input-command timestamps; null slope means driver/frame resolution gap, never a fabricated timing pass' }));
+    ok(fillMs !== null && fillMs >= 650 && fillMs <= 1450,
+      `native fill follows the 1s contract: observed slope ${fillMs}ms; raw frame/input timing distinguishes driver lateness`);
+    if (drainMs === null) console.log('GAP: .25s drain has insufficient partial native frames to estimate its slope; release-to-zero and all frames retained, not a timing pass');
+    else ok(drainMs >= 100 && drainMs <= 450, `native visual drain follows .25s contract: observed slope ${drainMs}ms`);
+    stage = 'native XR Next';
+    if (!await page.evaluate(aimController, 'ob-next')) throw new Error('Calibration Next has no real controller target');
+    const logicalHover = await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'ob-next' && !i.disabled && i.target?.hover), null, { timeout: 6000 }).then(() => true).catch(() => false);
+    ok(logicalHover, 'native controller aim establishes logical Next hover (no forced hover)');
+    await traceCallback('ob-next'); await snapshot('before-native-trigger');
+    // Still send the genuine trigger on a hover failure: baseline must distinguish input delivery,
+    // native callback guards and route failure instead of dying before the observed user action.
+    const selects = await page.evaluate(() => window.__preshellXrProbe.events.filter(e => e.type === 'selectstart').length);
+    await page.evaluate(() => window.__xrDevice.controllers.right.updateButtonValue('trigger', 1));
+    try {
+      await page.waitForFunction(n => window.__preshellXrProbe.events.filter(e => e.type === 'selectstart').length > n, selects, { timeout: 5000 });
+      await page.waitForFunction(expected => window.__screen === expected, expectedHome, { timeout: 10000 });
+    } finally { await page.evaluate(() => window.__xrDevice.controllers.right.updateButtonValue('trigger', 0)); }
+    await settle();
+    const home = await snapshot('home');
+    ok(home.screen === expectedHome && (expectedHome !== 'home-v2' || home.panel === 'home') && home.homeTarget && home.xr && home.engineXr && home.session && home.sameSession
+      && home.input === 'vr' && home.calibrated && home.defaultVrCount === 0 && home.probe.events.some(e => e.type === 'selectstart' && e.hand === 'right' && e.screen === 'tpose')
+      && !home.log.some(s => ['age', 'country', 'multiplayer-options'].includes(s)),
+      'native controller Continue/Next reaches Home in the SAME active XR session without signup detours or DOM VR control');
+    await shot('home');
+    stage = 'real reload restores current VR mode';
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
+    await page.waitForTimeout(2500);
+    const restored = await snapshot('reload-restores-vr-home');
+    ok(restored.timeOrigin !== home.timeOrigin && restored.screen === expectedHome && restored.input === 'vr' && restored.modePreference === 'vr'
+      && restored.calibrated && restored.saved?.input === 'vr' && !restored.xr && !restored.session
+      && !restored.log.some(s => ['setup', 'setup-vr', 'tpose'].includes(s)),
+      'real reload restores saved current VR mode directly to Home; the old XR session ends, no same-session claim after reload');
+    const projectedKey = keys => page.evaluate(keys => {
+      const ml = window.__ml, rects = ml.menu.hands.targetsOnScreen();
+      return keys.find(key => [...ml.kit.items].some(i => i.key === key && i.alive && !i.removing && !i.hidden && !i.disabled && i.root.enabled && rects[i.id])) ?? null;
+    }, keys);
+    const openInput = async () => {
+      await settle();
+      const settings = await projectedKey(['v2-nav-settings', 'strip-settings']);
+      if (!settings) return false;
+      await nativePreshellPress(page, settings); await settle();
+      const input = await projectedKey(['v2-settings-input', 'settings-input']);
+      if (!input) return false;
+      await nativePreshellPress(page, input);
+      await page.waitForFunction(() => window.__screen === 'settings-input', null, { timeout: 10000 });
+      await settle(); return true;
+    };
+    stage = 'native Settings Input mode isolation';
+    if (await openInput() && await projectedKey(['input-setup'])) {
+      await nativePreshellPress(page, 'input-setup');
+      await page.waitForFunction(() => window.__screen === 'setup', null, { timeout: 10000 });
+      await nativePreshellPress(page, 'setup-webcam');
+      await nativePreshellPress(page, 'ob-back');
+      await page.waitForFunction(expected => window.__screen === expected, expectedHome, { timeout: 10000 });
+      const cancelled = await snapshot('cancel-mode-choice-restores-vr'); await shot('cancel-mode-choice-restores-vr');
+      const cancelledModes = JSON.parse(cancelled.savedModesRaw ?? '{}');
+      ok(cancelled.input === 'vr' && cancelled.calibrated && cancelled.modePreference === 'vr' && cancelled.saved?.input === 'vr'
+        && cancelledModes.vr?.input === 'vr' && !cancelledModes.webcam && cancelled.timeOrigin === restored.timeOrigin && cancelled.mediaRequests.length === 0,
+        'native Webcam choice Back cancels without refresh: active calibrated VR mode and only saved VR result survive, no camera request');
+      if (!await openInput()) throw new Error('Native Settings Input is unavailable after mode-choice cancellation');
+      await nativePreshellPress(page, 'input-setup'); await nativePreshellPress(page, 'setup-webcam');
+      const beforeWebcam = await snapshot('before-native-webcam-refresh');
+      await nativePreshellPress(page, 'ob-next');
+      await page.waitForFunction(origin => performance.timeOrigin !== origin && window.__mlReady === true, beforeWebcam.timeOrigin, { timeout: 90000 });
+      await page.waitForTimeout(2500);
+      const webcam = await snapshot('webcam-mode-reloaded-uncalibrated');
+      const webcamModes = JSON.parse(webcam.savedModesRaw ?? '{}');
+      ok(webcam.input === 'webcam' && webcam.modePreference === 'webcam' && !webcam.calibrated && webcam.saved === null
+        && webcamModes.vr?.input === 'vr' && !webcamModes.webcam && webcam.screen === 'setup' && webcam.mediaRequests.length === 0,
+        'native Webcam Next performs real refresh: webcam remains uncalibrated, VR record retained, no camera/demo fixture');
+      await nativePreshellPress(page, 'setup-vr');
+      const beforeVr = await snapshot('before-native-vr-refresh');
+      await nativePreshellPress(page, 'ob-next');
+      await page.waitForFunction(origin => performance.timeOrigin !== origin && window.__mlReady === true, beforeVr.timeOrigin, { timeout: 90000 });
+      await page.waitForTimeout(2500);
+      const vrAgain = await snapshot('vr-mode-reloaded-saved-home');
+      ok(vrAgain.screen === expectedHome && vrAgain.input === 'vr' && vrAgain.modePreference === 'vr' && vrAgain.calibrated
+        && vrAgain.saved?.input === 'vr' && !vrAgain.log.some(s => ['setup', 'setup-vr', 'tpose'].includes(s)) && !vrAgain.session,
+        'switching back via native VR Next refresh restores only the saved VR result and skips setup to Home');
+      stage = 'current-mode Recalibrate Back';
+      if (await openInput() && await projectedKey(['input-recalibrate'])) {
+        await nativePreshellPress(page, 'input-recalibrate');
+        const recalibrateRoute = expectedHome === 'home-v2' ? 'home-v2-calibration' : 'tpose';
+        await page.waitForFunction(route => window.__screen === route, recalibrateRoute, { timeout: 10000 });
+        await settle();
+        const recalibrate = await snapshot('current-mode-recalibrate'); await shot('current-mode-recalibrate');
+        ok(recalibrate.input === 'vr', 'native Recalibrate keeps the current VR mode');
+        const back = await projectedKey(['ob-back', 'back']);
+        if (back) {
+          await nativePreshellPress(page, back);
+          await page.waitForFunction(() => window.__screen === 'settings-input', null, { timeout: 10000 });
+          await snapshot('recalibrate-back-owner');
+          ok(true, 'native Recalibrate Back returns to its actual Settings Input owner');
+          if (expectedHome === 'home-v2') {
+            stage = 'Home utility Recalibrate owner Back';
+            await nativePreshellPress(page, 'v2-nav-home');
+            await page.waitForFunction(() => window.__screen === 'home-v2' && window.__ml.homeV2State.panel === 'home', null, { timeout: 10000 });
+            await nativePreshellPress(page, 'v2-utility-calibrate'); await settle();
+            const utility = await snapshot('utility-current-mode-recalibrate'); await shot('utility-current-mode-recalibrate');
+            ok(utility.screen === 'home-v2-calibration' && utility.input === 'vr' && !utility.homeBarsVisible,
+              'Home utility Recalibrate keeps current VR mode and hides Home bars behind the existing preshell Back shell');
+            await nativePreshellPress(page, 'ob-back');
+            await page.waitForFunction(() => window.__screen === 'home-v2' && window.__ml.homeV2State.panel === 'home', null, { timeout: 10000 });
+            ok(true, 'utility Recalibrate native Back returns to its actual Home owner, not Settings');
+            stage = 'Home utility Recalibrate actual XR completion';
+            await nativePreshellPress(page, 'v2-utility-calibrate'); await settle();
+            const enter = await page.evaluate(() => [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && !i.disabled && i.root.enabled && i.target
+              && (window.__mlDrawnText.get(i.canvas) ?? []).some(text => text.trim() === 'Enter VR'))?.key);
+            if (!enter) throw new Error('Recalibrate notice has no visible native Enter VR target');
+            await nativePreshellPress(page, enter);
+            await page.waitForFunction(() => window.__ml.menu.app.xr.active && window.__ml.menu.app.xr.session && ['left', 'right'].every(hand => window.__ml.menu.app.xr.input.inputSources.some(s => s.handedness === hand && s.gamepad)), null, { timeout: 15000 });
+            await page.evaluate(() => { window.__utilityRecalibrationSession = window.__ml.menu.app.xr.session; });
+            await grip('left', 1); await grip('right', 1);
+            await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'tpose-ring' && i.done && i.progress === 1), null, { timeout: 8000 });
+            await page.waitForFunction(() => window.__screen === 'home-v2' && window.__ml.homeV2State.panel === 'home', null, { timeout: 12000 });
+            await settle(); const completed = await snapshot('utility-recalibrate-completed-home'); await shot('utility-recalibrate-completed-home');
+            ok(completed.input === 'vr' && completed.calibrated && completed.saved?.input === 'vr' && completed.xr && completed.engineXr && completed.session
+              && await page.evaluate(() => window.__ml.menu.app.xr.session === window.__utilityRecalibrationSession),
+              'real IWER grip completion automatically returns to actual Home owner in the same newly entered XR session');
+          }
+        } else console.log('GAP: current-mode Recalibrate exposes no projected native Back; owner return NOT proved, no callback/navigation substitute');
+      } else console.log('GAP: native Settings Input Recalibrate path unavailable; current-mode Back NOT proved');
+    } else console.log('GAP: bounded native Settings > Input > Camera or VR setup path unavailable; per-mode isolation and Recalibrate Back NOT proved, no fixture substitute');
+  } catch (error) {
+    ok(false, `preshell XR regression stopped at ${stage}: ${error.message}`);
+    await snapshot(`failure: ${stage}`); await shot('failure');
+  } finally { await grip('left', 0); await grip('right', 0); }
+}
+
+homeV2Suite: if (homeV2Only && !xrPreshellOnly) {
 console.log('Home v2 · fixtures initialise independent cases; journeys use native mouse targets');
 // The single mode action retains its root as input/XR changes.
 const sharedBarKeys = ['v2-top-bar', 'v2-utility-mode', 'v2-utility-calibrate', 'v2-utility-sound', ...['home', 'search', 'library', 'settings', 'create', 'recordings', 'lobby', 'more'].map(n => `v2-nav-${n}`)];
@@ -4512,19 +4867,9 @@ if (preview37Only) {
     const xp = await xrContext.newPage(); xp.on('pageerror', e => errors.push(`preview37-vr: ${e.message}`));
     await installLegibilityHooks(xp); await installOverlapHooks(xp); await xp.addInitScript(observePaint);
     await xp.addInitScript({ content: readFileSync(iwerPath, 'utf8') + `;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
-    await xp.goto(url + (url.includes('?') ? '&' : '?') + 'e2e=1', { waitUntil: 'load' });
-    await xp.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
-    await showFixture(xp, 'home'); await xp.evaluate(() => { window.__ml.state.input = 'vr'; window.__ml.nav.refresh(); });
-    await xp.waitForFunction(() => window.__ml.menu.xr.available, null, { timeout: 15000 });
-    let entered = false;
-    for (let attempt = 0; attempt < 3 && !entered; attempt++) {
-      await xp.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }); await xp.waitForTimeout(400);
-      const p = await xp.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === 'v2-utility-mode');
-        const r = i && window.__ml.menu.hands.targetsOnScreen()[i.id]; return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }; });
-      if (p) { await xp.mouse.click(p.x, p.y); await xp.mouse.move(-10, -10); }
-      entered = await xp.waitForFunction(() => window.__ml.menu.xr.active, null, { timeout: 8000 }).then(() => true).catch(() => false);
-    }
-    ok(entered, 'Preview37 IWER entered via actual native mode utility (not physical Quest proof)');
+    const entered = await nativePreshellBoot(xp);
+    ok(entered, 'Preview37 IWER entered via genuine native preshell (not physical Quest proof)');
+    await showFixture(xp, 'home');
     if (entered) {
       if (!preview37XrInfoOnly) await showFixture(xp, 'preview');
       await rebaseSharedBars(xp);
@@ -4634,19 +4979,8 @@ if (preview35Only) {
     const xp = await xrContext.newPage(); xp.on('pageerror', e => errors.push(`preview35-vr: ${e.message}`));
     await installLegibilityHooks(xp); await installOverlapHooks(xp);
     await xp.addInitScript({ content: readFileSync(iwerPath, 'utf8') + `;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
-    await xp.goto(url + (url.includes('?') ? '&' : '?') + 'e2e=1', { waitUntil: 'load' });
-    await xp.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
-    await showFixture(xp, 'home'); await xp.evaluate(() => { window.__ml.state.input = 'vr'; window.__ml.nav.refresh(); });
-    await xp.waitForFunction(() => window.__ml.menu.xr.available, null, { timeout: 15000 }).catch(() => {});
-    let entered = false;
-    for (let attempt = 0; attempt < 3 && !entered; attempt++) {
-      await xp.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }).catch(() => {}); await xp.waitForTimeout(400);
-      const t = await xp.evaluate(() => { const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === 'v2-utility-mode');
-        const r = it && window.__ml.menu.hands.targetsOnScreen()[it.id]; return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }; });
-      if (t) { await xp.mouse.click(t.x, t.y); await xp.mouse.move(-10, -10); }
-      entered = await xp.waitForFunction(() => window.__ml.menu.xr.active, null, { timeout: 8000 }).then(() => true).catch(() => false);
-    }
-    ok(entered, 'Preview35 IWER entered through actual native Home mode utility');
+    const entered = await nativePreshellBoot(xp);
+    ok(entered, 'Preview35 IWER entered through genuine native preshell');
     if (entered) {
       for (const name of affected) { await showFixture(xp, name); await xp.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }); await render(xp, `Preview35 native XR ${name}`); }
       await checkPreviewXrIntents35(xp);
@@ -6194,19 +6528,8 @@ async function checkPreviewXrIntents35(xp) {
     xp.on('pageerror', e => errors.push(`vr: ${e.message}`));
     await installLegibilityHooks(xp); await installOverlapHooks(xp);
     await xp.addInitScript({ content: readFileSync(iwerPath, 'utf8') + `;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
-    await xp.goto(url + (url.includes('?') ? '&' : '?') + 'e2e=1', { waitUntil: 'load' });
-    await xp.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
-    await showFixture(xp, 'home'); await xp.evaluate(() => { window.__ml.state.input = 'vr'; window.__ml.nav.refresh(); });
-    // Same native entry as shots.mjs: wait for the emulated runtime and a settled menu, then click.
-    await xp.waitForFunction(() => window.__ml.menu.xr.available, null, { timeout: 15000 }).catch(() => {});
-    let entered = false;
-    for (let attempt = 0; attempt < 3 && !entered; attempt++) {
-      await xp.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }).catch(() => {}); await xp.waitForTimeout(400);
-      const t = await xp.evaluate(() => { const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === 'v2-utility-mode'); const r = it && window.__ml.menu.hands.targetsOnScreen()[it.id]; return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }; });
-      if (t) { await xp.mouse.click(t.x, t.y); await xp.mouse.move(-10, -10); }
-      entered = await xp.waitForFunction(() => window.__ml.menu.xr.active, null, { timeout: 8000 }).then(() => true).catch(() => false);
-    }
-    ok(entered, 'IWER VR entered through the native Home mode utility');
+    const entered = await nativePreshellBoot(xp);
+    ok(entered, 'IWER VR entered through the genuine native preshell');
     if (entered) {
       // Rule 6: an XR trigger press selects at once (no hold), once per press.
       await showFixture(xp, 'home');

@@ -3,7 +3,7 @@
 // account chip top right; screens keep clear of both.
 import { C, SOFT, T, crown, crownBadge, coverDisc, coverRect, hairline, sunPill, toggle, wrapLines,
   mat, buildOnboarding, onboardingGeometry, firstRunOnly, strokeWidth } from '@aerobeat/web-ui/menu-kit';
-import { PLAYLISTS, LIBRARY, MUSIC, FRIENDS, state, isPaid, signedIn } from './data.js';
+import { PLAYLISTS, LIBRARY, MUSIC, FRIENDS, state, isPaid, signedIn, INPUT_MODE_KEY } from './data.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
 import { cover } from './data.js';
 import { gameplay } from './gameplay.js';
@@ -16,7 +16,7 @@ import { nextSocialScreens } from './screens-next-social.js';
 import { nextOptionsScreens } from './screens-next-options.js';
 import { nextFormScreens } from './screens-next-form.js';
 import { demoAction } from './demo-picker.js';
-import { mockCalibrationPanel } from './mock-calibration.js';
+import { mockCalibrationPanel, savedCalibration } from './mock-calibration.js';
 import { createCalibrationScreen, createSetupScreen } from '@aerobeat/web-ui/screens';
 import { mountScreen } from './shared-screen.js';
 import { tracking, startTrackingLoad, retryTrackingLoad, trackingReady, trackingModel, onTracking, resetTracking, setTrackingInFrame } from './mock-tracking.js';
@@ -57,6 +57,7 @@ const backCorner = (kit, nav, sub = null) => kit.add({ kind: 'pill', corner: tru
 // supplies the Webcam/VR choices and selection, and owns the step tracker, Next and the body-tracking load.
 function setup(ctx) {
   const { nav, params, state: st } = ctx;
+  const previousInput = st.input;
   const known = st.account !== 'guest';
   const choice = (id, label, detail) => ({ id, kind: id, label, detail, selected: st.input === id, available: true, disabled: false });
   const model = () => ({ view: 'input', title: known ? `Welcome Back, ${st.handle.split('#')[0]}` : 'Welcome To AeroBeat',
@@ -65,13 +66,23 @@ function setup(ctx) {
   // Choosing Webcam starts the body-tracking load at once (Derrick Dec 9 11:13); VR never loads it.
   const screen = mountScreen(ctx, createSetupScreen, { model: model(), actions: { selectInput(id) {
     if (nav.current !== 'setup' || nav.params !== params) return;
-    if (id === 'webcam') startTrackingLoad();
+    if (id === 'webcam' && (!previousInput || previousInput === id)) startTrackingLoad();
     st.input = id; screen.update(model()); ob.setCanNext(true);
   } } });
   const ob = buildOnboardingNav(ctx, { step: 'camera', canNext: Boolean(st.input),
     // Back exists only when re-choosing input after calibration (Settings > Input).
-    onBack: st.input && st.calibrated ? () => nav.back() : null,
-    onNext: () => { if (st.input === 'webcam') startTrackingLoad(); if (st.input) nav.go(st.input === 'vr' ? 'setup-vr' : 'setup-webcam'); } });
+    // Selecting is only a draft until Next; cancel must retain the active mode and its calibration.
+    onBack: st.input && st.calibrated ? () => { st.input = previousInput; nav.back(); } : null,
+    onNext: () => {
+      if (!['webcam', 'vr'].includes(st.input)) return;
+      try { localStorage.setItem(INPUT_MODE_KEY, st.input); } catch { /* Browser-local preference unavailable. */ }
+      // A different input starts with a fresh page/session, never an in-place XR swap.
+      if (previousInput && previousInput !== st.input) { location.reload(); return; }
+      st.calibrated = Boolean(savedCalibration(st));
+      if (st.calibrated) { nav.home(); return; }
+      if (st.input === 'webcam') startTrackingLoad();
+      nav.go(st.input === 'vr' ? 'setup-vr' : 'setup-webcam');
+    } });
   return [...screen.parts, ...ob.parts];
 }
 // Live camera for the framing picture (Derrick Dec 7 18:46): once permission is given the camera is on, so
@@ -211,7 +222,7 @@ function setupVr(ctx) {
 const setupVrScreen = { build: setupVr, strip: false, onboarding: firstRunOnly, onXr: ({ nav, menu }) => { if (menu.xr.active) nav.go('tpose', {}); } };
 
 /** T-pose calibration: the shared calibration centre panel (also Settings > Recalibrate).
- * First run: lock → short celebration → Next enabled → Home. The preshell is camera + calibration
+ * First run: host lock → Next enabled → Home; celebration is visual only. The preshell is camera + calibration
  * only (Derrick Dec 7 12:22); Birthday, Country and Multiplayer belong to Create Account.
  * Re-entry (params.then from Settings/pause): lock → celebration → back to its owner. */
 export function tpose(ctx) {
@@ -219,17 +230,17 @@ export function tpose(ctx) {
   const firstRun = firstRunOnly(params);
   let ob = null;
   const current = () => nav.current === 'tpose' && nav.params === params;
-  // Webcam keeps the kit's approved one-time subtitle (Derrick 16:53); VR uses CALIBRATION_VR_COPY and
-  // fills only while both grips are held (mock-calibration.js).
+  // Actual host completion enables Continue; the visual burst is never a permission gate.
+  // Lowering the arms/releasing either control cannot revoke the completed result.
+  const back = () => firstRun ? nav.go('setup') : nav.go(params.then, params.thenParams ?? {});
   const calibration = mockCalibrationPanel(ctx, { title: 'Calibrate', onLock: () => {
-    if (current()) st.calibrated = true;
-  }, onRestart: () => { if (current()) ob?.setCanNext(false); }, onCelebrated: () => {
     if (!current()) return;
-    if (firstRun) ob?.setCanNext(true);
-    else nav.go(params.then, params.thenParams ?? {});
+    st.calibrated = true; ob?.setCanNext(true);
+  }, onCelebrated: () => {
+    if (current() && !firstRun) back();
   } });
-  if (!ctx.sharedBars) ob = buildOnboardingNav(ctx, { step: firstRun ? 'calibrate' : null, canNext: false, onBack: () => nav.back(),
-    onNext: () => nav.home(), nextLabel: firstRun ? 'Next' : null });
+  if (!ctx.sharedBars) ob = buildOnboardingNav(ctx, { step: firstRun ? 'calibrate' : null, canNext: false, onBack: back,
+    onNext: () => { if (current() && st.calibrated) firstRun ? nav.home() : back(); }, nextLabel: firstRun ? 'Next' : null });
   return [...calibration.parts, ...(ob?.parts ?? [])];
 }
 

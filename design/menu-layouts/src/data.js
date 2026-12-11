@@ -2,6 +2,9 @@
 // games or songs), so screenshots can be shared. Nothing here calls an API.
 import { makeCanvas } from '@aerobeat/web-ui/menu-kit';
 
+// Browser-local selected input survives the required refresh when switching modes.
+export const INPUT_MODE_KEY = 'aerobeat.input-mode';
+
 const SONGS = ['Sunrise Run', 'Blue Horizon', 'Glass Garden', 'Cloud Steps', 'Tidal Drift', 'Paper Comet', 'Lantern Bay', 'Soft Static',
   'Orbit Lane', 'Morning Signal', 'Silver Tide', 'Open Water', 'Bright Meadow', 'Long Echo', 'Northern Glow', 'High Tide',
   'Little Thunder', 'Neon Fern', 'Quiet Engine', 'Last Light', 'Coral Steps', 'Kite Season', 'Salt Air', 'Harbour Lights'];

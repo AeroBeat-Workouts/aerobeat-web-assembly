@@ -200,7 +200,7 @@ export function buildHomeV2Bars(ctx) {
         : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
       action.catch(() => {});
     } },
-    { id: 'calibrate', icon: 'calibrate', tip: 'Recalibrate', onSelect: () => openSettings('home-v2-calibration') },
+    { id: 'calibrate', icon: 'calibrate', tip: 'Recalibrate', onSelect: () => nav.go('home-v2-calibration', { from: nav.current || 'home-v2', fromParams: { ...nav.params } }) },
     { id: 'sound', icon: 'volume', onSelect: () => openSettings('home-v2-audio') },
   ];
   const narrow = isNarrow(menu);

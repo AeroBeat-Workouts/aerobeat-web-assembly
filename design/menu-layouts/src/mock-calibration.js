@@ -1,55 +1,70 @@
 // Review-only stand-in for the real calibration service (no camera or pose tracking).
 // The body is the kit's shared Calibration presenter (@aerobeat/web-ui/screens createCalibrationScreen), mounted
 // through the route's ctx.adopt. It is host-driven: this fixture owns the progress/lock facts and the status copy
-// ("Hold your arms out" → "Calibrated!"), fills the ring over 3 s and reports the lock (onLock); the presenter plays the
-// ~0.8 s lock celebration (no text in the ring) and reports celebrationComplete, where the screen runs its follow-up
-// (first run: enable Next; Settings/Pause: return).
+// ("Hold your arms out" → "Calibrated!"), and reports the host lock (onLock). Readiness does not wait for
+// the presenter's ~0.8 s visual celebration. Webcam retains its existing 3 s fixture fill.
 //
-// VR (Derrick Quest 3 review, Dec 7 12:22): the T-pose never starts on its own. It fills only while
-// the athlete HOLDS the grip (squeeze) on BOTH controllers; releasing either resets it. After the
-// lock, releasing and re-holding both grips recalibrates on the same screen. Grips are read from
-// each WebXR input source's gamepad button 1 (squeeze) plus 'squeezestart'/'squeezeend', so IWER's
-// controllers.left/right.updateButtonValue('squeeze', v) drives it in tests. Flat/webcam is unchanged.
+// VR (Derrick/C4, Dec 11): each controller's trigger OR grip must be held. Fill takes 1 s; releasing
+// either hand drains the ring in 0.25 s without undoing a completed calibration. A new two-hand hold
+// can redo the visual capture; the prior completed result remains valid. Genuine WebXR gamepad and
+// select/squeeze events are used, including IWER's updateButtonValue('trigger'/'squeeze', v).
 import { createCalibrationScreen } from '@aerobeat/web-ui/screens';
 import { mountScreen } from './shared-screen.js';
 
-const FILL_MS = 3000;
-/** VR calibration instruction. One constant so the wording can switch to "triggers" if Derrick decides. */
-export const CALIBRATION_VR_COPY = 'Arms out to the sides and hold the grips on your controllers.';
+const FILL_MS = 3000, VR_FILL_MS = 1000, VR_DRAIN_MS = 250;
+/** Each controller may use either its trigger or its grip. */
+export const CALIBRATION_VR_COPY = 'Arms out to the sides and hold the trigger or grip on each controller.';
 /** Large status under the ring (Derrick Dec 7 18:46): the instruction, then the result on the lock. */
 export const CALIBRATION_HOLD_COPY = 'Hold your arms out';
 export const CALIBRATION_DONE_COPY = 'Calibrated!';
 
-// Returning athletes skip the preshell (Derrick Dec 7 12:22, item 7). A guest's calibration is a flag in
-// this device's localStorage; a signed-in athlete's travels with their profile. The review has no account
-// service, so the mock profile record is kept in localStorage under its own key, standing in for the server.
+// Browser-local, per-input-mode fixture results (Derrick/C4 Dec 11). No account/server persistence.
+// Real game calibration validity/data remain owned by its calibration service, not these mock flags.
 export const SAVED_CALIBRATION_KEY = 'aerobeat.calibration';
-export const PROFILE_CALIBRATION_KEY = 'aerobeat.profile.calibration';
-const keyFor = (state) => state.account === 'guest' ? SAVED_CALIBRATION_KEY : PROFILE_CALIBRATION_KEY;
-/** Remembers a finished calibration: guests on this device, accounts on their (mock) profile. */
+export const PROFILE_CALIBRATION_KEY = 'aerobeat.profile.calibration'; // legacy local key, read/cleared for migration only
+function savedByMode() {
+  const modes = {};
+  for (const key of [PROFILE_CALIBRATION_KEY, SAVED_CALIBRATION_KEY]) {
+    try {
+      const value = JSON.parse(localStorage.getItem(key) ?? 'null');
+      // Keep existing completed local results when upgrading the old one-mode format.
+      if (['webcam', 'vr'].includes(value?.input)) modes[value.input] = { input: value.input };
+      for (const input of ['webcam', 'vr']) if (value?.[input]?.input === input) modes[input] = { input };
+    } catch { /* unavailable or malformed local storage supplies no result */ }
+  }
+  return modes;
+}
+/** Save the current completed mode without replacing the other mode's valid result. */
 export function saveCalibration(state) {
   if (!['webcam', 'vr'].includes(state.input) || !state.calibrated) return;
-  try { localStorage.setItem(keyFor(state), JSON.stringify({ input: state.input })); } catch { /* storage blocked: first run again */ }
+  const modes = savedByMode(); modes[state.input] = { input: state.input };
+  try { localStorage.setItem(SAVED_CALIBRATION_KEY, JSON.stringify(modes)); } catch { /* storage blocked: calibrate next time */ }
 }
-/** The saved calibration for this athlete ({ input }), or null. */
+/** Only the current input mode's browser-local result ({ input }), or null. */
 export function savedCalibration(state) {
-  try { const v = JSON.parse(localStorage.getItem(keyFor(state)) ?? 'null'); return ['webcam', 'vr'].includes(v?.input) ? v : null; } catch { return null; }
+  return ['webcam', 'vr'].includes(state.input) ? savedByMode()[state.input] ?? null : null;
 }
 /** Forgets the device flag and the mock profile copy (Demo → Start first-run setup). */
 export function clearSavedCalibration() {
   for (const key of [SAVED_CALIBRATION_KEY, PROFILE_CALIBRATION_KEY]) try { localStorage.removeItem(key); } catch { /* nothing saved */ }
 }
 
-/** Whether both controllers' grips are held: gamepad button 1 (squeeze) or an open squeeze event. */
+/** Both hands must hold a trigger or grip; one held hand can never advance the ring. */
 function gripReader(menu) {
-  const input = menu.app?.xr?.input, squeezing = new Set();
-  const start = (source) => squeezing.add(source), end = (source) => squeezing.delete(source);
-  input?.on('squeezestart', start); input?.on('squeezeend', end);
-  const held = (hand) => (input?.inputSources ?? []).some(s => s.handedness === hand
-    && (s.gamepad?.buttons?.[1]?.pressed || squeezing.has(s)));
+  const input = menu.app?.xr?.input, squeezing = new Set(), selecting = new Set();
+  const startGrip = source => squeezing.add(source), endGrip = source => squeezing.delete(source);
+  const startTrigger = source => selecting.add(source), endTrigger = source => selecting.delete(source);
+  input?.on('squeezestart', startGrip); input?.on('squeezeend', endGrip);
+  input?.on('selectstart', startTrigger); input?.on('selectend', endTrigger);
+  const held = hand => (input?.inputSources ?? []).some(s => s.handedness === hand
+    && (s.gamepad?.buttons?.[0]?.pressed || s.gamepad?.buttons?.[1]?.pressed || selecting.has(s) || squeezing.has(s)));
   return {
     both: () => held('left') && held('right'),
-    dispose() { input?.off('squeezestart', start); input?.off('squeezeend', end); squeezing.clear(); },
+    dispose() {
+      input?.off('squeezestart', startGrip); input?.off('squeezeend', endGrip);
+      input?.off('selectstart', startTrigger); input?.off('selectend', endTrigger);
+      squeezing.clear(); selecting.clear();
+    },
   };
 }
 
@@ -70,18 +85,18 @@ export function mockCalibrationPanel(ctx, options = {}) {
     screen.update(model());
     if (locked && !was) { onLock?.(); if (ctx.state) saveCalibration(ctx.state); }
   };
-  const menu = ctx.menu, vr = () => Boolean(menu?.xr?.active);
+  const menu = ctx.menu, vr = () => ctx.state?.input === 'vr' || Boolean(menu?.xr?.active);
   const grips = menu ? gripReader(menu) : null;
   const autoStart = performance.now();
-  // VR hold state: when the current two-grip hold began, and whether the grips must be released
-  // after a lock before another hold counts (so the hold that locked does not recalibrate at once).
-  let holdStart = null, mustRelease = false, wasVr = false;
+  // A completed result survives release. Only the visible ring drains; a deliberate new two-hand
+  // hold starts another capture without revoking the previous completed result or Continue.
+  let wasHeld = false, wasVr = false, lastTick = autoStart;
   const tick = setInterval(() => {
     if (!ringOf()) { clearInterval(tick); grips?.dispose(); return; }
-    const now = performance.now();
+    const now = performance.now(), elapsed = now - lastTick; lastTick = now;
     if (vr() !== wasVr) {
-      // Entering VR never carries a flat fill over: the ring waits for both grips.
-      wasVr = vr(); holdStart = null; mustRelease = false;
+      // Entering VR never carries an unfinished flat fill over.
+      wasVr = vr(); wasHeld = false;
       if (!locked) set({ progress: 0 });
     }
     if (!wasVr) {
@@ -90,21 +105,17 @@ export function mockCalibrationPanel(ctx, options = {}) {
       set({ progress: k, locked: k >= 1 });
       return;
     }
-    if (!grips.both()) {
-      // Releasing either grip resets an unfinished hold; a lock stays until the next full hold.
-      if (holdStart !== null && !locked) set({ progress: 0 });
-      holdStart = null; mustRelease = false;
+    if (!menu?.xr?.active || !grips.both()) {
+      if (progress > 0) set({ progress: Math.max(0, progress - elapsed / VR_DRAIN_MS) });
+      wasHeld = false;
       return;
     }
-    if (mustRelease) return;
-    if (holdStart === null) {
-      holdStart = now;
-      if (locked) { set({ locked: false, progress: 0 }); onRestart?.(); }
-    }
-    const k = Math.min(1, (now - holdStart) / FILL_MS);
+    if (locked && wasHeld) return;
+    if (locked) { set({ locked: false, progress: 0 }); onRestart?.(); }
+    const k = Math.min(1, progress + elapsed / VR_FILL_MS);
     set({ progress: k, locked: k >= 1 });
-    if (k >= 1) { holdStart = null; mustRelease = true; }
+    wasHeld = true;
   }, 50);
   return { screen, get parts() { return screen.parts; }, get ring() { return ringOf() ?? { done: false }; },
-    gripsHeld: () => Boolean(vr() && grips?.both()) };
+    gripsHeld: () => Boolean(menu?.xr?.active && grips?.both()) };
 }

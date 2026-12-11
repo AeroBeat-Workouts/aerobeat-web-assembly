@@ -12,7 +12,7 @@ import { mountScrollInput } from '../../../src/menu/scroll-input.js';
 import theme from '@aerobeat/theme-aqua';
 import { loadBrandFonts } from '@aerobeat/web-ui/brand';
 import { NARROW, createKit, createTextEntry, getScrollRegions, isNarrow, palette, setPalette, TOKEN_SETS, glyph as kitGlyph, crown as kitCrown, T as kitT, rr as kitRr } from '@aerobeat/web-ui/menu-kit';
-import { state } from './data.js';
+import { state, INPUT_MODE_KEY } from './data.js';
 import { screens, playlistById } from './screens.js';
 import { gameplay } from './gameplay.js';
 import { drawMockAvatar, multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration } from './screens-account.js';
@@ -37,7 +37,7 @@ import { under13Screens, u13State, resetU13, becomeChild, becomeParent, parentAl
 import { applyTheme, bindThemeRefresh, themeRows } from './theme-seam.js';
 import { attachFitFraming, FRAME_MARGIN } from './framing-fit.js';
 import { syncTokens, CENTRE } from './tokens.js';
-import { savedCalibration, clearSavedCalibration, CALIBRATION_VR_COPY } from './mock-calibration.js';
+import { savedCalibration, clearSavedCalibration, CALIBRATION_VR_COPY, SAVED_CALIBRATION_KEY, PROFILE_CALIBRATION_KEY } from './mock-calibration.js';
 import { resetTracking } from './mock-tracking.js';
 Object.assign(screens, homeV2UtilityScreens, previewV2Screens, themeV2Screens, infoV2Screens, createV2Screens, recordingsV2Screens, avatarV2Screens, under13Screens);
 const homeV2Review = location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2';
@@ -148,6 +148,9 @@ const nav = {
   get gameplayOverlay() { return Boolean(gameplayModal); },
   /** Goes to a screen: what is shown sinks into the sea, the new screen bubbles up. */
   go(id, params = {}) {
+    // An existing immersive session needs calibration, not another Enter VR screen.
+    // This does not change the saved-calibration policy or start an XR session itself.
+    if (id === 'setup-vr' && menu.xr.active) id = 'tpose';
     if (homeV2Review && id === 'home') { id = 'home-v2'; params = { panel: 'home' }; }
     else if (homeV2Review && id === 'settings') { id = 'home-v2'; params = { panel: 'settings' }; }
     else if (nextReview && id === 'home') id = 'next-home';
@@ -408,16 +411,6 @@ kit.onUpgrade = () => nav.go('upgrade');
 state.chrome = chrome;
 
 // ---------------------------------------------------------------------------------------------
-// The flat Enter VR button (like vr-visual-test): shown only where immersive VR is available
-// ---------------------------------------------------------------------------------------------
-const vrBtn = document.getElementById('vr');
-// Home v2 already exposes VR in its shared top bar. Keep the floating control
-// only for the retained reviews; genuine first-run setup and XR guards are unchanged.
-const syncVr = () => { vrBtn.hidden = homeV2Review || (!menu.xr.available && !menu.xr.active); vrBtn.textContent = menu.xr.active ? 'Exit VR' : 'Enter VR'; };
-vrBtn.addEventListener('click', (e) => { e.stopPropagation(); (menu.xr.active ? menu.xr.exit() : menu.xr.enter()).catch((err) => console.warn('VR:', err.message)); });
-menu.xr.onChange(syncVr); syncVr();
-
-// ---------------------------------------------------------------------------------------------
 // Flat input. Mouse, touch and VR select on an ordinary click, tap or trigger press (hands.js);
 // hold-to-activate is for the webcam only (Quest 3 review rule 6). Demo → Selection can make the
 // mouse (or a touch drag) stand in for two webcam wrists, so the webcam hold, its fill stroke and
@@ -562,14 +555,28 @@ setTimeout(() => progressEl.classList.add('done'), 250);
 const Q = new URLSearchParams(location.search);
 if (Q.get('account')) state.account = Q.get('account');
 if (Q.get('returning') === '1') markReturningPlayer();
-// Returning athletes with a saved calibration skip the preshell (Derrick Dec 7 12:22): guests by the
-// device flag, accounts by their (mock) profile. Their input comes back with it.
-else { const saved = savedCalibration(state); if (saved) Object.assign(state, { input: saved.input, calibrated: true }); }
+// Choose the browser's current mode before checking its separate calibration.
+// Legacy single-mode records supply a default only until a mode has been chosen.
+else {
+  try {
+    let input = menu.xr.active ? 'vr' : localStorage.getItem(INPUT_MODE_KEY);
+    if (!['webcam', 'vr'].includes(input)) {
+      for (const key of [SAVED_CALIBRATION_KEY, PROFILE_CALIBRATION_KEY]) {
+        const old = JSON.parse(localStorage.getItem(key) ?? 'null');
+        if (['webcam', 'vr'].includes(old?.input)) { input = old.input; break; }
+      }
+    }
+    if (['webcam', 'vr'].includes(input)) state.input = input;
+  } catch { /* Storage unavailable: retain the ordinary first-run choice. */ }
+  const saved = savedCalibration(state);
+  state.calibrated = Boolean(saved);
+  if (saved) state.input = saved.input;
+}
 const start = Q.get('screen');
 const detachHomeV2 = attachHomeV2(menu, nav);
 // One continuous flat framing rule for every menu at every aspect (framing-fit.js). VR is untouched.
 const framing = attachFitFraming(menu, kit, nav);
-nav.go(start && screens[start] ? start : homeV2Review ? (returningPlayer() ? 'home' : 'setup') : nextReview ? 'next-home' : 'setup', Q.get('params') ? JSON.parse(Q.get('params')) : {});
+nav.go(start && screens[start] ? start : homeV2Review ? (returningPlayer() ? 'home' : 'setup') : nextReview ? 'next-home' : returningPlayer() ? 'home' : 'setup', Q.get('params') ? JSON.parse(Q.get('params')) : {});
 
 // Probe hooks for shots.mjs and e2e.mjs
 window.__ml = {

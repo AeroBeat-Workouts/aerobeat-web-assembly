@@ -1039,8 +1039,17 @@ for (const xr of [false, true]) {
       if (!target) throw new Error('Native Home VR utility is not projected');
       await page.mouse.click(target.x, target.y); await page.mouse.move(-10, -10);
     } else {
-      await page.waitForFunction(() => !document.getElementById('vr').hidden, null, { timeout: 15000 });
-      await page.locator('#vr').click();
+      // Capture setup is an explicit fixture, not first-run acceptance. Enter XR
+      // through the real preshell card, never the removed floating DOM button.
+      await show(page, ['xr-entry', 'setup-vr', {}, { input: 'vr', calibrated: false }]);
+      if (await page.locator('#vr').count()) throw new Error('Floating VR button must be absent');
+      const target = await page.evaluate(() => {
+        const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && !i.disabled && i.key === 'enter-vr');
+        const r = it && window.__ml.menu.hands.targetsOnScreen()[it.id];
+        return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
+      });
+      if (!target) throw new Error('Native preshell VR entry is not projected');
+      await page.mouse.click(target.x, target.y); await page.mouse.move(-10, -10);
     }
     await page.waitForFunction(() => window.__ml.menu.xr.active, null, { timeout: 15000 }).catch(async error => {
       console.error('XR entry diagnostic', await page.evaluate(() => ({ screen: window.__ml.nav.current, xr: { available: window.__ml.menu.xr.available, active: window.__ml.menu.xr.active }, controls: [...window.__ml.kit.items].filter(i => i.alive && !i.removing && ['v2-top-bar', 'v2-utility-mode'].includes(i.key)).map(i => ({ key: i.key, disabled: i.disabled, show: i.show, want: i.want, rect: window.__ml.menu.hands.targetsOnScreen()[i.id] })) })));

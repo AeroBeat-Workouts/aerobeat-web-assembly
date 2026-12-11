@@ -14,9 +14,8 @@
   #progress b { width: 320px; height: 10px; border-radius: 5px; background: rgba(255,255,255,.6); overflow: hidden; }
   #progress i { display: block; height: 100%; width: 0; background: #FFD978; transition: width .3s; }
   #progress.done { opacity: 0; pointer-events: none; }
-  #vr, #demo { position: fixed; padding: 12px 20px; font: 600 16px system-ui, sans-serif; color: #0B4566;
+  #demo { position: fixed; padding: 12px 20px; font: 600 16px system-ui, sans-serif; color: #0B4566;
     background: rgba(255,255,255,0.9); border: 2px solid #0B4566; border-radius: 24px; cursor: pointer; z-index: 10; }
-  #vr { right: 16px; bottom: 16px; }
   #demo { left: 16px; top: 16px; }
   #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .45s; z-index: 15; }
   #fade.on { opacity: .85; }
@@ -27,7 +26,6 @@
 <div id="progress"><b><i></i></b><span>Loading…</span></div>
 <div id="fade"></div>
 <button id="demo" type="button" aria-expanded="false" aria-label="Demo states">Demo</button>
-<button id="vr" type="button" hidden>Enter VR</button>
 <script type="module" src="./main.js"></script>
 </body>
 </html>
