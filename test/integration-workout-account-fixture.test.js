@@ -89,6 +89,26 @@ test('passive native observer captures only final Continue before consumption an
   calibration.tracking = true; observe({}); assert.equal(observation.cameraSetup.measured.calibrationId, 'unit');
 });
 
+test('Search uses genuine world keyboard in XR and DOM input only outside XR', async () => {
+  const start = source.indexOf('      if (vrMode) {', source.indexOf("      await select('search-field');", source.indexOf('const runBeatSaverSearch')));
+  const code = source.slice(start, source.indexOf('      must(`${J.j} live BeatSaver search', start));
+  const keys = [];
+  await vm.runInNewContext(`(async()=>{${code}})()`, {
+    vrMode: true, evidence: { query: 'linkin park' }, beatSaverSearch: 'Linkin Park',
+    select: async key => keys.push(key), page: { locator() { throw new Error('XR has no DOM search input'); } }
+  });
+  assert.deepEqual(keys, ['key-l','key-i','key-n','key-k','key-i','key-n','key-_','key-p','key-a','key-r','key-k','search-keyboard-done']);
+  const dom = [];
+  await vm.runInNewContext(`(async()=>{${code}})()`, {
+    vrMode: false, beatSaverSearch: 'Linkin Park', select() { throw new Error('Flat must use native DOM entry'); },
+    page: { locator: selector => ({ fill: async text => dom.push([selector, text]), press: async key => dom.push([selector, key]) }) }
+  });
+  assert.deepEqual(dom, [['#search-v2-input','Linkin Park'],['#search-v2-input','Enter']]);
+  const branch = source.slice(source.indexOf('const runBeatSaverSearch'), source.indexOf('const runTodayDaily'));
+  assert.ok(branch.includes("await select(vrMode ? 'pause-exit' : 'pause-quit')"));
+  assert.doesNotMatch(code, /\.fulfill\(|requestQuery\(|\.search\(|onSelect\(|showRound5\(|startRun\(/);
+});
+
 test('Search cached-ready is explicit/map-bound and cannot select mandatory cold/error coverage', () => {
   const block = source.slice(source.indexOf("const beatSaverSearch = flag('beatsaver-search');"), source.indexOf('const widthWorldSmoke ='));
   const parse = (values, account = { kind: 'admin-on', paid: true }, mode = 'flat') => vm.runInNewContext(`${block}\n({ready:beatSaverExpectReady,error:beatSaverExpectError})`, {

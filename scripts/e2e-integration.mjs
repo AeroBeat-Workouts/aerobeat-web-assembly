@@ -2913,7 +2913,7 @@ async function round5FirstVertical(J) {
     const evidence = { beganAt: new Date().toISOString(), build: await ev(() => window.__integration.build),
       case: beatSaverExpectReady ? 'cached-ready' : beatSaverExpectError ? 'backend-error' : 'cold-pending-play',
       coverage: { readyPlay: false, coldPending: false, backendError: false }, passed: false,
-      query: beatSaverSearch, requestedMap: beatSaverMap ?? null, source: null, playing: null,
+      query: vrMode ? beatSaverSearch.toLowerCase() : beatSaverSearch, requestedMap: beatSaverMap ?? null, source: null, playing: null,
       account: await ev(() => { const x = window.__integration; return { signedIn: x.auth.signedIn, serverTier: x.auth.athlete?.tier ?? null, appliedTier: x.state.athleteTier }; }) };
     let providerResults = null, providerDetail = null;
     const readyAudioUrls = [], readyAudioResponses = new Map(); // Exact URLs stay in memory, never artifacts.
@@ -2944,8 +2944,14 @@ async function round5FirstVertical(J) {
     try {
       await select('v2-nav-search'); must(`${J.j} normal Search route`, await route('search'));
       await select('search-field');
-      await page.locator('#search-v2-input').fill(beatSaverSearch);
-      await page.locator('#search-v2-input').press('Enter');
+      if (vrMode) {
+        // The existing XR keyboard uses lowercase letters and _ for a space.
+        for (const ch of evidence.query) await select(ch === ' ' ? 'key-_' : `key-${ch}`);
+        await select('search-keyboard-done');
+      } else {
+        await page.locator('#search-v2-input').fill(beatSaverSearch);
+        await page.locator('#search-v2-input').press('Enter');
+      }
       must(`${J.j} live BeatSaver search returns actual provider results`, await until(page, () => {
         const x = window.__integration;
         return [...x.round5.kit.items].some(p => p.key === 'search-result-0' && p.alive && !p.removing && !p.hidden);
@@ -3084,7 +3090,7 @@ async function round5FirstVertical(J) {
       }, played.seconds, 15000));
       await sameWorld('Search conversion to playing'); await snapshot('beatsaver-expert-playing');
       await select('hud-pause'); must(`${J.j} native Pause`, await route('paused'));
-      await select('pause-quit'); must(`${J.j} native Exit returns Results`, await route('results'));
+      await select(vrMode ? 'pause-exit' : 'pause-quit'); must(`${J.j} native Exit returns Results`, await route('results'));
       noErrors(J, 'beatsaver-search');
       evidence.coverage.readyPlay = true; evidence.passed = true;
     } finally {
