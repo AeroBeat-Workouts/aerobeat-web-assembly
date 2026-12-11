@@ -1,7 +1,7 @@
 // @ts-check
 // kpb9: keep generated package serialization, full integrity checks and persistence
 // off the XR render thread. These are the same authoring functions as the former host path.
-import { canonicalJson, createIndexedDbPersistenceAdapter, exportConvertedPackages, prefixedSha256, validateAuthoredPackage, validateMusicalVariantAnnotations } from "@aerobeat/web-content-authoring";
+import { canonicalJson, createIndexedDbPersistenceAdapter, exportConvertedPackages, prefixedSha256, validateAuthoredPackage, validateMusicalVariantAnnotations, prepareGeneratedSong, generatedAudioManifestEntry } from "@aerobeat/web-content-authoring";
 import { validateMusicalVariantPackageBinding } from "@aerobeat/web-content-authoring/musical-variant-annotations";
 import { persistPackages } from "./library-import.js";
 
@@ -42,6 +42,10 @@ export async function prepareConvertedSongInMemory(bundle, song, source, { signa
   }
   signal?.throwIfAborted();
   const contentHash = await prefixedSha256(song);
+  const original = bundle.audioManifest?.source?.provider === "beatsaver" && bundle.audioManifest.source.serverDelivered === false
+    ? await prepareGeneratedSong({ bundle, audio: song }) : null;
+  const manifestBytes = original ? new TextEncoder().encode(JSON.stringify(original.manifest)) : null;
+  const manifestAsset = manifestBytes ? { path: generatedAudioManifestEntry, kind: "other", critical: true, hash: await prefixedSha256(manifestBytes), bytes: manifestBytes } : null;
   signal?.throwIfAborted();
   const entries = [];
   for (const entry of bundle.packages) {
@@ -52,7 +56,7 @@ export async function prepareConvertedSongInMemory(bundle, song, source, { signa
     signal?.throwIfAborted();
     if (!validation.valid || !validation.packageHash) throw new TypeError(`Converted ${entry.difficulty} failed validation: ${validation.issues.map(issue => issue.code).join(", ")}`);
     entries.push({ packageId: String(pkg.packageId), difficultyId: entry.difficulty, label: entry.difficulty,
-      wrapper: { package: pkg, packageHash: validation.packageHash, assets: [{ path: name, kind: "audio", hash: contentHash, bytes: song }] } });
+      wrapper: { package: pkg, packageHash: validation.packageHash, assets: [{ path: name, kind: "audio", hash: contentHash, bytes: song }, ...(manifestAsset ? [manifestAsset] : [])] } });
   }
   if (musicalVariants) {
     const hashes = new Map(entries.map(entry => [entry.packageId, entry.wrapper.packageHash]));
@@ -83,7 +87,7 @@ export async function materializeConvertedSong(bundle, song, source, store) {
   catch (error) { throw Object.assign(error instanceof Error ? error : new Error(String(error)), { stage: "export" }); }
   // Do not trust supplied hashes or skip the read-back validation. persistPackages
   // checks every exported package, then putCollection validates and commits atomically.
-  return persistPackages(store, packages, source);
+  return persistPackages(store, packages, { ...source, ...(bundle.audioManifest?.source?.provider === "beatsaver" && bundle.audioManifest.source.serverDelivered === false ? { audioManifest: bundle.audioManifest } : {}) });
 }
 
 // The exported operation also runs in Node source tests without constructing a Worker.

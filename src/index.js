@@ -19,7 +19,7 @@ import { isBodyMetricsProfile } from "@aerobeat/web-input";
 import { captureXrBodyMetrics, isXrBodyMetrics, restoreXrBodyMetrics } from "./xr-body-metrics.js";
 import { createXrContentWorkGate } from "./xr-content-work-gate.js";
 import { importConvertedSong, prepareConvertedSong as prepareRenderedSourceFamily } from "./integration/package-import-client.js";
-import { canonicalJson, prefixedSha256, validateGeneratedAudioManifest } from "@aerobeat/web-content-authoring";
+import { canonicalJson, prefixedSha256, validateGeneratedAudioManifest, verifyGeneratedAudio, generatedAudioManifestEntry } from "@aerobeat/web-content-authoring";
 import { pulseXrJudgement } from "./xr-hit-haptics.js";
 import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web-content";
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "./knee-hand-sequence-runtime.js";
@@ -202,9 +202,19 @@ const nextAudioSource = Symbol.for("aerobeat.web-audio.internal-next-source");
 const nextPersistenceFreshness = Symbol.for("aerobeat.web-content-authoring.internal-persistence-freshness");
 
 // The same final encoded asset descriptor is used for private preparation and normal loading.
-function songAudioSource(packageId, song, bytes) {
+async function songAudioSource(packageId, song, bytes, audioManifest) {
   const hash = typeof song.audio.contentHash === "string" ? song.audio.contentHash.replace(/^sha256:/u, "") : "";
-  return { id: `${packageId}:audio`, kind: "array-buffer", label: song.name ?? "AeroBeat song", arrayBuffer: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), contentType: "application/octet-stream", ...(hash ? { expectedHash: { algorithm: "SHA-256", value: hash } } : {}) };
+  const manifest = audioManifest ? validateGeneratedAudioManifest(audioManifest) : null;
+  if (manifest) await verifyGeneratedAudio(manifest, bytes);
+  const prepared = manifest ? { playbackTransform: Object.freeze({ leadSeconds: manifest.edits.leadSeconds, gainDb: manifest.edits.gainDb }) } : null;
+  return { id: `${packageId}:audio`, kind: "array-buffer", label: song.name ?? "AeroBeat song", arrayBuffer: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), contentType: "application/octet-stream", ...(hash ? { expectedHash: { algorithm: "SHA-256", value: hash } } : {}), ...(prepared ? { playbackTransform: prepared.playbackTransform } : {}) };
+}
+
+function selectedAudioManifest(content) {
+  let bytes;
+  try { bytes = content.readAsset(generatedAudioManifestEntry); }
+  catch (error) { if (error?.code === "asset_not_found") return undefined; throw error; }
+  return JSON.parse(new TextDecoder().decode(bytes));
 }
 
 function matchingNextFamily(game, handle) {
@@ -2105,7 +2115,7 @@ export class AeroGame extends HTMLElement {
       const audioPreparation = options.prewarmAudio && graph.audio?.[nextAudioSource];
       let audioReady;
       if (audioPreparation) {
-        const input = { ...songAudioSource(family.packageId, entries[0].wrapper.package.song, song),
+        const input = { ...await songAudioSource(family.packageId, entries[0].wrapper.package.song, song, sourceAudio ? bundle.audioManifest : undefined),
           expectedHash: { algorithm: "SHA-256", value: asset.hash.slice(7) } };
         this.preparedAudioFamily = family;
         audioReady = abortablePreparation(audioPreparation.prepare(input, { signal }), signal);
@@ -2814,7 +2824,7 @@ export class AeroGame extends HTMLElement {
       lease: aeroGameMediaLeaseCoordinator.snapshot(), cvProfile,
       services: graph ? {
         vendor: graph.vendor.snapshot(), authoring: graph.authoring.getSnapshot(), content: contentTelemetry(graph.content.getSnapshot()),
-        video: graph.video.describeStatus(), cv: graph.cv.getStatus(), input: inputTelemetry(graph.input.getSnapshot()), audio: graph.audio.getStatus(),
+        video: graph.video.describeStatus(), cv: graph.cv.getStatus(), input: inputTelemetry(graph.input.getSnapshot()), audio: { ...graph.audio.getStatus(), decodedFacts: graph.audio.getSource()?.decodedFacts, playbackTransform: graph.audio.getSource()?.playbackTransform },
         profiles: profileTelemetry(graph.profiles.getSnapshot()), gameplay: gameplayTelemetry(graph.gameplay.getSnapshot()), renderer: rendererTelemetry(graph.renderer.describe()), cadence: this.cadenceSnapshot()
       } : null,
       error: this.lastError
@@ -3087,7 +3097,8 @@ export class AeroGame extends HTMLElement {
     const audio = content.song?.audio;
     if (!audio || typeof audio.filePath !== "string") return;
     const bytes = graph.content.readAsset(audio.filePath);
-    const source = songAudioSource(content.packageId, content.song, bytes);
+    const source = await songAudioSource(content.packageId, content.song, bytes, selectedAudioManifest(graph.content));
+    preparationSignal?.throwIfAborted();
     const minimumDurationSeconds = this.selectedScoringClockMinimum(content, this.desiredGameSetup);
     const options = { signal: preparationSignal ?? this.activeAbort.signal, ...(minimumDurationSeconds === undefined ? {} : { minimumDurationSeconds }) };
     const memory = this.pendingMemorySongFamily ?? this.activeMemorySongFamily;
@@ -4253,7 +4264,10 @@ export class AeroGame extends HTMLElement {
       if (audioPreparation && audioAsset) {
         await checkpoint(); check();
         this.preparedAudioFamily = prepared;
-        try { prepared.audioToken = await audioPreparation.prepare(songAudioSource(first.handle.packageId, song, audioAsset.bytes), { signal }); }
+        const manifestAsset = first.assets?.find(asset => asset.path === generatedAudioManifestEntry);
+        const audioManifest = manifestAsset ? JSON.parse(new TextDecoder().decode(manifestAsset.bytes)) : undefined;
+        const descriptor = await songAudioSource(first.handle.packageId, song, audioAsset.bytes, audioManifest); check();
+        try { prepared.audioToken = await audioPreparation.prepare(descriptor, { signal }); }
         catch { signal.throwIfAborted(); } // A failed warm decode uses ordinary foreground loading.
         check();
       }

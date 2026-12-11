@@ -29,7 +29,7 @@
 //
 // Tokens come from the page's sign-in (auth.js: the Cognito session, or the E2E override); this
 // module holds none, and never logs or persists one.
-import { exportConvertedPackages, validateGeneratedAudioManifest, verifyGeneratedAudio } from "@aerobeat/web-content-authoring";
+import { exportConvertedPackages, prepareGeneratedSong } from "@aerobeat/web-content-authoring";
 import { AeroBeatSaverVendorService } from "@aerobeat/web-vendor-beatsaver";
 import { acquireBeatSaverSourceAudio } from "./beatsaver-source-audio.js";
 /** @typedef {typeof import('./generated-audio-codecs.js').decode} LegacyDecoder */
@@ -241,7 +241,7 @@ export function waitForToken(tokenReady, ms) {
 
 /**
  * @typedef {{difficulty: string, fileName: string, bytes: Uint8Array, packageHash: string}} ExportedPackage
- * @typedef {{sourceProvider: string, sourceId: string, songName: string}} ExportedSource
+ * @typedef {{sourceProvider: string, sourceId: string, songName: string, audioManifest?: unknown}} ExportedSource
  * Library import (see library-import.js for the game method this stands in for).
  * @typedef {(packages: ExportedPackage[], source: ExportedSource) => Promise<{collectionId: string, packageId: string}>} ImportPackages
  * POST /v1/picks for a signed-in athlete (free for playlist songs).
@@ -377,7 +377,7 @@ export async function buildSongPackages(api, song, ports) {
   songProgress(ports, { phase: "convert" });
   const packages = await songPreparationWait(exportConvertedPackages({ bundle: rendered.bundle, song: rendered.song }), ports.signal);
   await songCheckpoint(ports);
-  return { ok: true, packages, songName: rendered.songName };
+  return { ok: true, packages, songName: rendered.songName, audioManifest: rendered.bundle.audioManifest };
 }
 
 /** Independent transport only; final package/metadata validation still gates consumption.
@@ -440,8 +440,7 @@ async function renderSongAssets(api, song, ports) {
   // authoritative manifest fields for native playback, never PCM edits or encoding.
   // The native consumer must bind edits as playbackTransform on normal/prepared
   // loading and preserve that transform through official package persistence.
-  const audioManifest = validateGeneratedAudioManifest(bundle.audioManifest);
-  await songPreparationWait(verifyGeneratedAudio(audioManifest, audio), ports.signal);
+  await songPreparationWait(prepareGeneratedSong({ bundle, audio }), ports.signal);
   await songCheckpoint(ports);
   const first = obj(bundle.packages?.[0]?.package);
   return { ok: true, bundle, song: audio, jsonText: pkg.jsonText, songName: String(first.songName ?? obj(first.song).songName ?? "") };
@@ -520,7 +519,7 @@ export async function prepareApiSong(api, map, ports, say, via = "playlist") {
   }
   if (!ports.importPackages || !("packages" in built)) return unavailable("this game cannot import API charts yet");
   songProgress(ports, { phase: "import" });
-  const selection = await songPreparationWait(ports.importPackages(built.packages, source), ports.signal);
+  const selection = await songPreparationWait(ports.importPackages(built.packages, { ...source, ...(beatsaver && "audioManifest" in built ? { audioManifest: built.audioManifest } : {}) }), ports.signal);
   await songCheckpoint(ports);
   return chartKey === null ? selection : { ...selection, chartKey };
 }

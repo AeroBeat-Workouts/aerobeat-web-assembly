@@ -12,7 +12,7 @@ import { createSongPreparation, preparationFailureDetails } from '../src/integra
 import { defaultWorkoutModifiers } from '../src/workout-modifiers.js';
 import { createGuestAthleteRatingStore, emptyAthleteRatingState, planAdaptiveSong } from "../src/athlete-adaptive.js";
 import { storedKneeAnalysis } from "../src/import-knee-analysis.js";
-import { canonicalJson, exportConvertedPackages, prefixedSha256, validateAuthoredPackage, validateGeneratedAudioManifest } from "@aerobeat/web-content-authoring";
+import { canonicalJson, exportConvertedPackages, prefixedSha256, validateAuthoredPackage, validateGeneratedAudioManifest, verifyGeneratedAudio, generatedAudioManifestEntry } from "@aerobeat/web-content-authoring";
 import { unzipSync, zipSync } from 'fflate';
 import { computeBeatSaverMapHash, inspectBeatSaverArchive } from '@aerobeat/web-vendor-beatsaver';
 import { createApiClient, prepareApiSong } from '../src/integration/api-content.js';
@@ -570,7 +570,7 @@ function familyConsumer(audio = null, preparedSong = null, sourceProvider = "bea
     ...(audio ? { audio } : {}),
     content: {
       getSnapshot: () => snapshot,
-      readAsset: () => new Uint8Array([1, 2]),
+      readAsset: path => { if (path === generatedAudioManifestEntry) throw Object.assign(new Error('No source manifest in this legacy fixture'), { code: 'asset_not_found' }); return new Uint8Array([1, 2]); },
       [Symbol.for("aerobeat.web-content.internal-next-package-family")]: family,
       async loadPersistenceHandle(handle) { events.push(["normal-load", handle.packageId]); snapshot = { ...snapshot, packageId: handle.packageId }; },
       async replaceBoxingPackage() { events.push("replace"); },
@@ -594,7 +594,7 @@ function familyConsumer(audio = null, preparedSong = null, sourceProvider = "bea
   const { Consumer } = vm.runInNewContext(`${scalars}\n${projections}\n${between('const preparedNextFamilies =', 'export class AeroGame')}\nclass Consumer {${methods}}; ({Consumer});`, {
     Symbol, WeakMap, JSON, DOMException, AbortSignal, performance, Date, planAdaptiveSong, storedKneeAnalysis,
     Uint8Array, abortablePreparation: songPreparationWait,
-    canonicalJson: value => canonicalJson(structuredClone(value)), prefixedSha256, validateGeneratedAudioManifest,
+    canonicalJson: value => canonicalJson(structuredClone(value)), prefixedSha256, validateGeneratedAudioManifest, verifyGeneratedAudio, generatedAudioManifestEntry, TextDecoder, TextEncoder,
     // Existing unit seam executes the production worker body; browser transport is
     // separately covered by package-import-client tests, not claimed as installed.
     prepareRenderedSourceFamily: (bundle, song, source, options) => prepareConvertedSongInMemory(bundle, song, source, options),
@@ -955,7 +955,7 @@ test("actual authoring persistence and audio producers cover all late-rated sibl
     async isCurrent(token) { calls.push(["current"]); return freshness.isCurrent(token); }
   };
   f.graph.authoring = port;
-  f.graph.content.readAsset = () => Uint8Array.from(song);
+  f.graph.content.readAsset = path => { if (path === generatedAudioManifestEntry) throw Object.assign(new Error('No manifest in this legacy persisted fixture'), { code: 'asset_not_found' }); return Uint8Array.from(song); };
   try {
     await audio.load({ id: "N:audio", label: "N", kind: "array-buffer", arrayBuffer: new Uint8Array([9, 9]).buffer });
     await audio.play(); assert.equal(audio.getStatus().state, "playing");
@@ -1336,8 +1336,8 @@ async function memoryConsumer(t, schemaVersion = null, difficulties = ['Easy', '
   const originalBundle = structuredClone(bundle);
   const loads = [], caches = [], emissions = [], cacheResult = deferred();
   const root = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
-  const audioSource = root.slice(root.indexOf('function songAudioSource('), root.indexOf('\nfunction matchingNextFamily('));
-  const songAudioSource = vm.runInNewContext(`${audioSource};songAudioSource`);
+  const audioSource = root.slice(root.indexOf('async function songAudioSource('), root.indexOf('\nfunction matchingNextFamily('));
+  const songAudioSource = vm.runInNewContext(`${audioSource};songAudioSource`, { validateGeneratedAudioManifest, verifyGeneratedAudio, generatedAudioManifestEntry, TextDecoder });
   const f = familyConsumer({ async load(source, options) { options.signal?.throwIfAborted(); loads.push({ source, options }); } }, null, 'aerobeat-api-beatsaver', {
     ...gameplaySelection, songAudioSource,
     importConvertedSong: async (game, received, bytes, source, options) => {
@@ -1402,34 +1402,26 @@ for (const annotations of [null, 3]) test(`real source edits reach actual Root n
     assert.ok(!new URL(input).pathname.endsWith('/audio'), 'no AeroBeat BeatSaver audio proxy');
     return Response.json(bundle);
   } });
-  let rendered;
-  const selection = await prepareApiSong(api, { provider: 'beatsaver', mapId: 'aaaa', title: 'Real local codec fixture' }, {
+  const selection = await prepareApiSong(api, { provider: 'beatsaver', mapId: 'aaaa', title: 'Original encoded source fixture' }, {
     importPackages: null, signal: controller.signal,
-    decode: async bytes => { decodes++; assert.deepEqual(bytes, originalAudio); return decode(bytes); },
-    encodeVorbis: async (edited, options) => {
-      encodes++;
-      assert.equal(options.signal, controller.signal, 'Root forwards the existing preparation lifetime to the real encoder');
-      assert.equal(edited.sampleRate, 32000);
-      assert.equal(edited.channels[0].length, 6400 + 832, 'one rounded-ms lead, no limiter latency frames');
-      assert.ok(edited.channels[0].every(value => Math.abs(value) <= 0.8910001), 'actual SDK lookahead limiter peak bound');
-      assert.ok(edited.channels[0].subarray(0, 832).every(value => value === 0), 'lead inserted once before encoding');
-      rendered = await encodeVorbis(edited, options); return rendered;
-    },
+    decode: () => { decodes++; assert.fail('no client PCM decode'); },
+    encodeVorbis: () => { encodes++; assert.fail('no client reencode'); },
     importConverted: (received, bytes, source, options) => f.game.prepareConvertedSong(received, bytes, source, { ...options, deferRefresh: true, prewarmAudio: true })
   });
-  assert.equal(decodes, 1); assert.equal(encodes, 1);
-  assert.equal((await decode(rendered)).channels[0].length, 7232, 'actual Ogg retains exactly the edited browser frame count');
-  const actualHash = `sha256:${sha256(rendered)}`;
-  assert.notEqual(actualHash, `sha256:${bundle.audioManifest.verify.sha256}`);
-  assert.equal(nativeAudio.prepared.at(-1).expectedHash.value, sha256(rendered), 'normal Audio verifies rendered bytes, not original source');
-  assert.deepEqual(nativeAudio.decoded.at(-1), [...rendered], 'normal Audio hashes the actual rendered byte payload before its hardware decode boundary');
+  assert.equal(decodes, 0); assert.equal(encodes, 0);
+  const actualHash = `sha256:${sha256(originalAudio)}`;
+  assert.equal(actualHash, `sha256:${bundle.audioManifest.verify.sha256}`);
+  assert.equal(nativeAudio.prepared.at(-1).expectedHash.value, sha256(originalAudio));
+  assert.deepEqual(structuredClone(nativeAudio.prepared.at(-1).playbackTransform), bundle.audioManifest.edits);
+  assert.deepEqual(nativeAudio.decoded.at(-1), [...originalAudio], 'normal Audio decodes original verified bytes exactly once');
   const family = f.game.memorySongFamilies.get(selection.collectionId);
   assert.equal(family.entries.length, bundle.packages.length);
   for (let i = 0; i < family.entries.length; i++) {
     const wrapper = family.entries[i].wrapper;
     assert.equal(wrapper.package.song.audio.contentHash, actualHash);
     assert.equal(wrapper.assets[0].hash, actualHash);
-    assert.deepEqual(wrapper.assets[0].bytes, rendered);
+    assert.deepEqual(wrapper.assets[0].bytes, originalAudio);
+    assert.deepEqual(JSON.parse(new TextDecoder().decode(wrapper.assets.find(asset => asset.path === generatedAudioManifestEntry).bytes)), bundle.audioManifest);
     assert.equal((await validateAuthoredPackage(wrapper.package)).packageHash, wrapper.packageHash);
     assert.notEqual(wrapper.packageHash, bundle.packages[i].packageHash, 'legacy native final-audio hash is replaced and rehashed');
     const expectedPackage = structuredClone(bundle.packages[i].package);
@@ -1437,11 +1429,24 @@ for (const annotations of [null, 3]) test(`real source edits reach actual Root n
     assert.deepEqual(wrapper.package, expectedPackage, 'audio reference is the only native change; no chart/analysis realignment');
     if (annotations) assert.equal(wrapper.musicalVariants.chartBindings.find(binding => binding.packageId === wrapper.package.packageId).packageHash, wrapper.packageHash);
   }
+  const { createMemoryPersistenceAdapter, createAeroWebContentAuthoringService } = await import('@aerobeat/web-content-authoring');
+  const { materializeConvertedSong } = await import('../src/integration/package-import-worker.js');
+  const store = createMemoryPersistenceAdapter(), authoring = createAeroWebContentAuthoringService({ persistence: store });
+  t.after(() => authoring.destroy());
+  const cached = await materializeConvertedSong(bundle, originalAudio, family.source, store);
+  const collection = await authoring.getCollection(cached.collectionId);
+  assert.equal(collection.packages.length, 5);
+  for (const entry of collection.packages) {
+    const loaded = await authoring.loadPackage({ key: entry.packageKey, packageId: entry.packageId });
+    const manifest = JSON.parse(new TextDecoder().decode(await authoring.readAsset(loaded.handle, generatedAudioManifestEntry)));
+    assert.deepEqual(manifest, bundle.audioManifest);
+    assert.deepEqual(await authoring.readAsset(loaded.handle, bundle.songFilename), originalAudio);
+  }
   assert.deepEqual(bundle, before, 'original server packet and original bindings remain untouched');
   assert.equal(calls.filter(url => url === transport.sourceDownloadUrl).length, 1);
   if (!annotations) {
     const corrupt = structuredClone(bundle); corrupt.packages[0].packageHash = 'a'.repeat(64);
-    await assert.rejects(f.game.prepareConvertedSong(corrupt, rendered, { sourceProvider: 'beatsaver', sourceId: 'aaaa', songName: 'Corrupt original hash' }, { deferRefresh: true }), /Original.*hash/i,
+    await assert.rejects(f.game.prepareConvertedSong(corrupt, originalAudio, { sourceProvider: 'beatsaver', sourceId: 'aaaa', songName: 'Corrupt original hash' }, { deferRefresh: true }), /Original.*hash/i,
       'ordinary source rebinding must not conceal an invalid original native package hash');
   }
   // Worker message transport and real audio hardware are not exercised by this source-only test.
@@ -1455,8 +1460,9 @@ async function controlledMemoryAudio(t, f, decodeGate = null) {
     async decodeAudioData(bytes) {
       decoded.push([...new Uint8Array(bytes)]);
       if (decoded.length > 1) { decoding.resolve(); if (decodeGate) await decodeGate.promise; }
-      return { duration: 234 };
+      return { duration: 234, sampleRate: 44100, numberOfChannels: 2, length: 234 * 44100 };
     },
+    createGain() { return { gain: { value: 1 }, connect() {}, disconnect() {} }; },
     createBuffer() { return { duration: 1 / 44100 }; },
     createBufferSource() { const node = { buffer: null, playbackRate: { value: 1 }, onended: null, connect() {}, disconnect() {}, start() {}, stop() {} }; nodes.push(node); return node; }
   };

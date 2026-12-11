@@ -12,11 +12,11 @@
 // (inspectAuthoredPackageExport), writes one collection through the authoring package's own
 // persistence adapter (the same IndexedDB the game's authoring service reads), and asks the game
 // to re-read its library. A game that has `importAuthoredPackages` is used directly instead.
-import { canonicalJson, createIndexedDbPersistenceAdapter, inspectAuthoredPackageExport, prefixedSha256 } from "@aerobeat/web-content-authoring";
+import { canonicalJson, createIndexedDbPersistenceAdapter, inspectAuthoredPackageExport, prefixedSha256, validateGeneratedAudioManifest, verifyGeneratedAudio, generatedAudioManifestEntry } from "@aerobeat/web-content-authoring";
 
 /**
  * @typedef {{difficulty: string, fileName: string, bytes: Uint8Array}} ExportedPackage
- * @typedef {{sourceProvider: string, sourceId: string, songName: string}} ExportedSource
+ * @typedef {{sourceProvider: string, sourceId: string, songName: string, audioManifest?: unknown}} ExportedSource
  * @typedef {{putCollection: (batch: Record<string, unknown>, options?: Record<string, unknown>) => Promise<unknown>, schemaVersion?: number}} CollectionStore
  */
 
@@ -51,6 +51,13 @@ export async function collectionBatch(packages, source, { now = Date.now(), sche
   const rows = [];
   for (let i = 0; i < read.length; i += 1) {
     const { package: pkg, packageHash, assets, musicalVariants } = read[i];
+    if (source.audioManifest) {
+      const manifest = validateGeneratedAudioManifest(source.audioManifest);
+      const audio = assets.find(asset => asset.path === pkg.song.audio.filePath);
+      if (!audio) throw new Error("Original audio asset unavailable");
+      await verifyGeneratedAudio(manifest, audio.bytes);
+      assets.push({ path: generatedAudioManifestEntry, bytes: new TextEncoder().encode(JSON.stringify(manifest)) });
+    }
     const assetRefs = [];
     for (const asset of assets) {
       const contentHash = await prefixedSha256(asset.bytes);

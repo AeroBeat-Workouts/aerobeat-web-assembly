@@ -189,7 +189,8 @@ test('Preview reuses normal preparation without separate warming ports', async (
   const apiSource = readFileSync(new URL('../src/integration/api-content.js', import.meta.url), 'utf8');
   assert.doesNotMatch(apiSource, /prefetchAudio|clearPreviewAudio|acquireVersion/);
   assert.match(apiSource, /acquireBeatSaverSourceAudio\(bundle\.audioManifest/);
-  assert.match(apiSource, /renderGeneratedSong\(\{\s*bundle,\s*audio,/);
+  assert.match(apiSource, /prepareGeneratedSong\(\{\s*bundle,\s*audio\s*\}\)/);
+  assert.doesNotMatch(apiSource, /renderGeneratedSong\(|applyGeneratedAudioEdits\(|encodeVorbis\(/);
   await turn(); assert.equal(h.http.length, 0); assert.equal(h.imports.length, 0);
 });
 

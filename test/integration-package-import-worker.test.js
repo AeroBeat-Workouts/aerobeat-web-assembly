@@ -417,7 +417,7 @@ test("default buildSongPackages and prepareApiSong succeed without Worker or imp
       imports += 1;
       assert.deepEqual(packages, expectedPackages);
       assert.ok(packages.every((p) => p.bytes instanceof Uint8Array));
-      assert.deepEqual(receivedSource, { ...source, songName: bundle.packages[0].package.songName });
+      assert.deepEqual(receivedSource, { ...source, songName: bundle.packages[0].package.songName, audioManifest: bundle.audioManifest });
       return selection;
     }
   };
@@ -437,7 +437,7 @@ test("generated finalization preserves real package hashes, difficulty order and
   assert.deepEqual(rendered.song, song, "synthetic source audio genuinely matches its manifest");
   const exported = await exportConvertedPackages({ bundle, song });
   const directStore = capturingStore();
-  const expected = await persistPackages(directStore, exported, source);
+  const expected = await persistPackages(directStore, exported, { ...source, audioManifest: bundle.audioManifest });
   const workerStore = capturingStore();
   const selection = await materializeConvertedSong(bundle, song, source, workerStore);
   assert.deepEqual(selection, expected);
@@ -450,12 +450,13 @@ test("generated finalization preserves real package hashes, difficulty order and
   assert.equal(batch.collection.sourceId, source.sourceId);
   assert.equal(batch.collection.songName, source.songName);
   assert.equal(batch.collection.schemaVersion, 9);
-  assert.equal(batch.assets.length, 1);
+  assert.equal(batch.assets.length, 2, 'one deduplicated audio plus genuine source manifest');
   assert.equal(batch.assets[0].contentHash, hash(song));
   assert.deepEqual(batch.assets[0].bytes, song);
+  assert.deepEqual(JSON.parse(new TextDecoder().decode(batch.assets[1].bytes)), bundle.audioManifest);
   for (const row of batch.packages) {
     assert.equal(row.schemaVersion, 9);
-    assert.deepEqual(row.assetRefs, [{ path: bundle.songFilename, contentHash: hash(song) }]);
+    assert.deepEqual(row.assetRefs, [{ path: bundle.songFilename, contentHash: hash(song) }, { path: 'aerobeat-generation.json', contentHash: batch.assets[1].contentHash }]);
     assert.equal(row.package.song.audio.contentHash, hash(song));
   }
   assert.deepEqual(bundle, before, "finalization must not mutate input chart bundle");
