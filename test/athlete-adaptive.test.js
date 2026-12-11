@@ -188,25 +188,28 @@ test("song_play event: accuracy as a percent, sections 0-1, punches for Boxing o
   assert.equal(songPlayEvent({ result: /** @type {ReturnType<typeof recordAdaptiveSong>} */ (/** @type {unknown} */ ({ counted: false })), sections: [], song: null, completed: false, mode: "flow", input: "camera", score: { points: 0, combo: 0 }, judgements: [], eventTypes: new Map() }), null);
 });
 
-test("fixed requires strict current paid entitlement; absent, guest, free, malformed and downgraded options are Automatic", () => {
-  const fixed = 5;
-  for (const paid of [undefined, false, "true", 1, null]) assert.deepEqual(effectiveAthleteDifficulty(fixed, { paid }), { mode: "automatic" });
-  for (const option of [undefined, null, "auto", "5", 0, 6, NaN, Infinity, 2.5, {}, { mode: "fixed", level: "ExpertPlus" }]) assert.deepEqual(effectiveAthleteDifficulty(option, { paid: true }), { mode: "automatic" });
-  const premium = effectiveAthleteDifficulty(fixed, { paid: true });
-  assert.deepEqual(premium, { mode: "fixed", level: "ExpertPlus" });
-  assert.deepEqual(effectiveAthleteDifficulty(fixed, { paid: false }), { mode: "automatic" });
+test("manual difficulty is free for absent, guest, free, paid and malformed entitlement snapshots", () => {
+  for (const paid of [undefined, false, true, "true", 1, null]) {
+    for (let fixed = 1; fixed <= 5; fixed++) {
+      const difficulty = effectiveAthleteDifficulty(fixed, { paid });
+      assert.deepEqual(difficulty, { mode: "fixed", level: DIFFS[fixed - 1][0] });
+      assert.ok(Object.isFrozen(difficulty));
+    }
+    for (const option of [undefined, null, "auto", "5", 0, 6, NaN, Infinity, 2.5, {}, { mode: "fixed", level: "ExpertPlus" }]) assert.deepEqual(effectiveAthleteDifficulty(option, { paid }), { mode: "automatic" });
+  }
+  assert.deepEqual(effectiveAthleteDifficulty(5), { mode: "fixed", level: "ExpertPlus" });
   const s = song(() => true);
-  const plan = live(planAdaptiveSong({ store: createGuestAthleteRatingStore(memoryStorage()), nowMs: 0, mode: "flow", input: "xr", collection: s.collection, difficulty: effectiveAthleteDifficulty(fixed, { paid: false }) }));
-  assert.equal(plan.start.difficultyId, "Easy");
-  assert.ok(plan.controller, "downgrade uses the normal Automatic controller");
+  const plan = live(planAdaptiveSong({ store: createGuestAthleteRatingStore(memoryStorage()), nowMs: 0, mode: "flow", input: "xr", collection: s.collection, difficulty: effectiveAthleteDifficulty(5, { paid: false }) }));
+  assert.equal(plan.start.difficultyId, "ExpertPlus");
+  assert.equal(plan.controller, null, "free fixed selection remains fixed and rating-neutral");
 });
 
-for (const [level] of DIFFS) for (const hits of [true, false]) test(`premium fixed ${level}, ${hits ? "strong" : "weak"} play: exact chart, no adaptive mutation, normal activity`, async () => {
+for (const [level] of DIFFS) for (const hits of [true, false]) test(`free fixed ${level}, ${hits ? "strong" : "weak"} play: exact chart, no adaptive mutation, normal activity`, async () => {
   const base = { ...emptyAthleteRatingState(), ratings: { "flow-vr": { R: 4.3, sigma: 0.4, sections: 50 }, "boxing-webcam": { R: 5.1, sigma: 0.7, sections: 20 } }, playSeconds: { "flow-vr": 420, "boxing-webcam": 180 }, mostRecentKey: "flow-vr", sessionStartedAtMs: 1000, lastPlayedAtMs: 60000, songsThisSession: 3 };
   let writes = 0;
   const store = { load: () => structuredClone(base), save: () => { writes++; } };
   const s = song(() => hits);
-  const difficulty = effectiveAthleteDifficulty(DIFFS.findIndex(([name]) => name === level) + 1, { paid: true });
+  const difficulty = effectiveAthleteDifficulty(DIFFS.findIndex(([name]) => name === level) + 1, { paid: false });
   const plan = live(planAdaptiveSong({ store, nowMs: 120000, mode: "flow", input: "xr", collection: s.collection, difficulty }));
   assert.equal(plan.start.packageId, `pkg-${level}`);
   assert.equal(plan.controller, null, "no adaptive controller exists for a fixed run");
@@ -256,7 +259,8 @@ test("later entitlement/settings changes cannot relabel a captured fixed song or
   const runner = run(s, plan);
   entitlement.paid = false;
   nextDifficulty = effectiveAthleteDifficulty(4, entitlement);
-  assert.deepEqual(nextDifficulty, { mode: "automatic" });
+  assert.deepEqual(nextDifficulty, { mode: "fixed", level: "Expert" }, "downgrade cannot change free manual difficulty");
+  nextDifficulty = effectiveAthleteDifficulty("auto", entitlement);
   await s.playTo(runner, 70000);
   const result = counted(recordAdaptiveSong(store, plan, runner.finish("stopped"), 70000, "stopped"));
   assert.deepEqual(result.difficulty, { mode: "fixed", level: "Expert" });

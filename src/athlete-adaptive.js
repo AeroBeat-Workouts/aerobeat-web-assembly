@@ -2,7 +2,7 @@
 // Adaptive difficulty in the live game (athlete-score plan slice 3a, Bead aerobeat-web-assembly-3r8t.4).
 // Plan: .plans/2026-12-01-athlete-score.md, sections 2, 3 and 5.
 //
-// Automatic picks the difficulty; premium hosts can request a fixed chart. A song's packages are
+// Automatic picks the difficulty; every host can request a fixed chart. A song's packages are
 // siblings. At song start the controller (aerobeat-web-gameplay athlete-rating.js) picks the starting
 // chart from the athlete's rating; during play it is fed every judgement and asked at each 4-bar
 // boundary whether to change level; a change is applied at a chart seam (chart-seam.js) at least one
@@ -19,11 +19,11 @@ import { athleteRatingKeys, athleteScore, blendScore, chartSeamRules, createDiff
 /** Chart stars of each BeatSaver difficulty (bsgen: Easy 2 .. ExpertPlus 6). */
 export const difficultyLevels = Object.freeze({ Easy: 2, Normal: 3, Hard: 4, Expert: 5, ExpertPlus: 6 });
 /** @typedef {{mode: 'automatic'} | {mode: 'fixed', level: keyof typeof difficultyLevels}} AthleteDifficulty */
-/** Hosts supply the current paid entitlement, never a truthy tier label. Invalid/absent options are Automatic.
+/** Manual difficulty is free. Invalid/absent difficulty is Automatic; paid is ignored for compatibility.
  * @param {unknown} difficulty @param {{paid?: unknown}} [options] @returns {Readonly<AthleteDifficulty>}
  */
 export function effectiveAthleteDifficulty(difficulty, options = {}) {
-  if (options.paid === true && typeof difficulty === "number" && Number.isInteger(difficulty) && difficulty >= 1 && difficulty <= 5) {
+  if (typeof difficulty === "number" && Number.isInteger(difficulty) && difficulty >= 1 && difficulty <= 5) {
     const level = /** @type {keyof typeof difficultyLevels} */ (Object.keys(difficultyLevels)[difficulty - 1]);
     return Object.freeze({ mode: "fixed", level });
   }

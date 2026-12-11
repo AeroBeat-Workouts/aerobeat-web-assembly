@@ -4489,8 +4489,8 @@ export class AeroGame extends HTMLElement {
   }
 
   /** Host playlist option for the next Play: 'auto' or 1..5 (Easy..ExpertPlus), returns effective value.
-   * Only current paid===true enables fixed; sign-out/downgrade
-   * must clear it. An already-started song keeps its chart and rating-neutral classification.
+   * Manual difficulty is free; the optional paid field is ignored for compatibility.
+   * An already-started song keeps its captured chart and rating-neutral classification.
    * @param {unknown} difficulty @param {{paid?: unknown}} [options]
    */
   setAthleteDifficulty(difficulty, options = {}) {
