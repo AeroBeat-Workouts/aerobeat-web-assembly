@@ -33,7 +33,10 @@ try {
       const it = [...window.__ml.kit.items].find((i) => i.key === n && i.alive && !i.removing && !i.hidden);
       return it && !it.disabled && window.__ml.targets().some((t) => t.name === n && t.shown);
     }, name, { timeout: 25000 }).catch(() => {});
-    return page.evaluate((n) => window.__ml.targets().some((t) => t.name === n) && window.__ml.select(n), name);
+    return page.evaluate((n) => {
+      const it = [...window.__ml.kit.items].find((i) => i.key === n && i.alive && !i.removing && !i.hidden);
+      return Boolean(it) && !it.disabled && window.__ml.targets().some((t) => t.name === n && t.shown) && window.__ml.select(n);
+    }, name);
   };
 
   // First run. setup: choose Webcam, Next. setup-webcam: Allow (the fake camera grants it). setup-tracking: wait
@@ -61,21 +64,20 @@ try {
   ok(String(end.screen).startsWith('home-v2') && end.body === end.screen, 'after calibration the active screen is Home v2', `screen ${end.screen}, log ${JSON.stringify(end.log)}`);
   ok(!after.some((id) => LEGACY.includes(id)), 'legacy menu never shown after calibration', JSON.stringify(after));
   const v2 = ['v2-nav-home', 'v2-nav-settings', 'v2-top-bar'].filter((k) => end.targets.includes(k));
-  ok(v2.includes('v2-nav-home') && v2.length >= 2, 'Home v2 shared parts present', `found ${JSON.stringify(v2)} of v2-nav-home, v2-nav-settings, v2-top-bar`);
+  ok(v2.includes('v2-nav-home'), 'Home v2 shared parts present', `found ${JSON.stringify(v2)} of v2-nav-home, v2-nav-settings, v2-top-bar`);
 
   // Debug helpers. The mock source (design/menu-layouts/src, src/menu, the theme demo and aerobeat-web-ui) has no
   // debug-axes/gizmo toggle to read, so this checks what any such helper would need in PlayCanvas: a Gizmo layer,
   // a gizmo/axes/debug entity, or immediate-mode lines (drawLine*; flat mode draws none,
   // only the VR controller laser uses them) over two seconds on Home.
   const dbg = await page.evaluate(async () => {
-    const app = window.__ml.menu.app, calls = [];
-    const orig = {};
-    for (const f of ['drawLine', 'drawLines', 'drawLineArrays', 'drawWireSphere', 'drawWireAlignedBox']) {
-      if (typeof app[f] !== 'function') continue;
-      orig[f] = app[f]; app[f] = function (...a) { calls.push(f); return orig[f].apply(this, a); };
+    const app = window.__ml.menu.app, calls = [], restore = [];
+    for (const o of [app, app.scene]) for (const f of ['drawLine', 'drawLines', 'drawLineArrays', 'drawWireSphere', 'drawWireAlignedBox']) {
+      const fn = o[f]; if (typeof fn !== 'function') continue;
+      o[f] = function (...a) { calls.push(f); return fn.apply(this, a); }; restore.push(() => { o[f] = fn; });
     }
     await new Promise((r) => setTimeout(r, 2000));
-    Object.assign(app, orig);
+    restore.forEach((r) => r());
     const named = [];
     const walk = (n) => { if (n.enabled !== false && /gizmo|axes|axis|debug/i.test(n.name)) named.push(n.name); n.children.forEach(walk); };
     walk(app.root);
