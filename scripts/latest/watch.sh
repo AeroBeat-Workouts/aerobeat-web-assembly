@@ -197,7 +197,7 @@ test_kind() { # game|mock|rc [url]
   if [ "$kind" = mock ]; then results_mock "$run"; else results_game "$run"; fi |
     awk -F'\t' '{s=$1; sub(/-retry$/,"",s); k=s"\t"$2; if($1!=s){r[k]=$3}else{f[k]=$3}} END{for(k in f){v=f[k]; if(v=="fail" && (k in r) && r[k]=="pass") v="pass"; if(v=="fail" && !(k in r)) v="fail"; print k"\t"v}}' | sort -u > "$run/results.tsv"
   if [ ! -s "$run/results.tsv" ]; then log "$kind: no results (infrastructure problem?), see $run/worker.log"; send "$ME" "[latest] $kind test produced no results; see $run/worker.log"; return 1; fi
-  echo "$key" > "$STATE/$kind.tested"
+  [ "$kind" = rc ] || echo "$key" > "$STATE/$kind.tested"
   # State change per test (suite+name). First run of a test only reports failures.
   local sf=$STATE/$kind.state.tsv; [ "$kind" = rc ] && sf=$STATE/rc-$(printf %s "$url" | md5sum | cut -c1-8).state.tsv; touch "$sf"
   new_fail=$(join -t $'\t' -a2 -e new -o 2.1,2.2,1.3,2.3 <(awk -F'\t' '{print $1"\x1f"$2"\t"$1"\t"$3}' "$sf" | sort -t $'\t' -k1,1) \
