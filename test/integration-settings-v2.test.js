@@ -14,7 +14,7 @@ bindMenuTheme(aqua);
 function fixture(render, initial, { narrow = false, xr = false, callbacks = {} } = {}) {
   globalThis.innerWidth = narrow ? 390 : 1600; globalThis.innerHeight = narrow ? 844 : 1000;
   const items = new Set(), removed = [], reveals = [], calls = [], text = [], listeners = new Set(), disposals = []; let serial = 0;
-  const context = new Proxy({ measureText(s) { return { width: String(s).length * 7 }; },
+  const context = new Proxy({ createLinearGradient: () => ({ addColorStop() {} }), measureText(s) { return { width: String(s).length * 7 }; },
     fillText(s) { text.push(String(s)); } }, { get: (obj, key) => key in obj ? obj[key] : () => {} });
   globalThis.document = { createElement(tag) { assert.equal(tag, 'canvas'); return { getContext: () => context }; } };
   globalThis.Path2D = class { constructor(path) { this.path = path; } };
@@ -80,6 +80,57 @@ test('Account public guest/signed-in body preserves unknown facts, real handle, 
   assert.equal(f.find('account-delete-confirm'), undefined, 'no locally invented confirmation');
   f.screen.update({ signedIn: true, rows, saving: true }); f.select('account-delete-account'); f.select('v2-nav-back'); assert.equal(f.calls.length, 3);
   assert.equal(f.find('account-delete-account').target.disabled, true); f.cleanup();
+});
+
+const dataRights = (view, patch = {}) => ({ view, title: view === 'download' ? 'Download my data' : 'Delete my account',
+  explanation: [{ id: 'actual-warning', text: 'Delete your account and its saved data? This cannot be undone.', emphasis: true }],
+  status: null, review: view === 'delete-review' ? { id: 'delete-account', label: 'Review deletion', available: true } : null,
+  confirm: view === 'delete-confirm' ? { id: 'delete-confirm', label: 'Delete my account', available: true } : null,
+  done: { id: 'delete-cancel', label: 'Keep my account', available: true }, ...patch });
+
+test('Account switches only from explicit dataRights snapshot; SDK data body preserves warnings/errors and native confirm/cancel intents', () => {
+  const f = fixture(renderAccountV2, { signedIn: true, rows: [{ id: 'delete-confirm', label: 'Actual supplied row' }] });
+  assert.equal(f.find('multiplayer-panel'), undefined, 'row IDs do not choose a data-rights view');
+  const overview = f.find('account-delete-confirm');
+  const rights = dataRights('delete-confirm'); f.screen.update({ signedIn: true, dataRights: rights });
+  assert.equal(overview.alive, false); assert.ok(f.find('multiplayer-panel')); assert.equal(f.find('account-panel'), undefined);
+  assert.ok(f.draw().join(' ').includes(rights.explanation[0].text));
+  const confirm = f.find('account-delete-confirm'); f.select(confirm.name);
+  assert.deepEqual(f.calls, [['select', 'delete-confirm', confirm, 'native-test']]);
+  assert.ok(f.find('account-delete-confirm'), 'no optimistic delete, signout or confirmation transition');
+  overview.onSelect(overview, 'stale'); assert.equal(f.calls.length, 1);
+  const status = { id: 'delete-error', text: 'Could not delete your account (Actual failure). You can retry.', tone: 'error' };
+  f.screen.update({ signedIn: true, error: status.text, dataRights: { ...rights, status } });
+  assert.ok(f.draw().join(' ').includes(status.text));
+  assert.ok(f.draw().join(' ').includes(rights.explanation[0].text), 'warning survives a failed deletion');
+  f.select('account-delete-confirm'); assert.equal(f.calls.length, 2, 'genuine retry stays enabled');
+  f.screen.update({ signedIn: true, saving: true, dataRights: { ...rights, status } });
+  f.select('account-delete-confirm'); f.select('account-delete-cancel'); f.select('v2-nav-back'); assert.equal(f.calls.length, 2);
+  assert.equal(f.find('account-delete-confirm').target.disabled, true);
+  f.screen.update({ signedIn: true, dataRights: rights }); const cancel = f.find('account-delete-cancel'); f.select(cancel.name);
+  assert.deepEqual(f.calls.at(-1), ['select', 'delete-cancel', cancel, 'native-test']);
+  const stale = f.find('account-delete-confirm'); f.screen.update({ signedIn: true, dataRights: null, rows });
+  assert.equal(f.find('multiplayer-panel'), undefined); assert.ok(f.find('account-download-data')); stale.onSelect(stale, 'stale');
+  assert.equal(f.calls.length, 3); f.cleanup(); assert.equal(f.listeners.size, 0);
+});
+
+test('public Data download/review capability and unknown/disabled controls remain host-owned', () => {
+  for (const options of [{}, { narrow: true }, { narrow: true, xr: true }]) {
+    const status = { id: 'export-error', text: 'Could not download your data (Actual failure).', tone: 'error' };
+    const rights = dataRights('download', { explanation: [{ id: 'actual-export', text: 'Your account JSON and private file links.' }], status });
+    const f = fixture(renderAccountV2, { signedIn: true, dataRights: rights }, options);
+    assert.ok(f.draw().join(' ').includes(status.text)); assert.equal(f.find('account-delete-confirm'), undefined);
+    const done = f.find('account-delete-cancel'); f.select(done.name); assert.deepEqual(f.calls, [['select', 'delete-cancel', done, 'native-test']]);
+    f.screen.update({ signedIn: true, dataRights: dataRights('delete-review') });
+    const review = f.find('account-delete-account'); f.select(review.name); assert.deepEqual(f.calls.at(-1), ['select', 'delete-account', review, 'native-test']);
+    assert.equal(f.find('account-delete-confirm'), undefined, 'review intent never advances locally');
+    f.screen.update({ signedIn: true, dataRights: dataRights('delete-review', { review: { id: 'delete-account', label: 'Review deletion', available: false } }) });
+    f.select('account-delete-account'); assert.equal(f.calls.length, 2);
+    f.screen.update({ signedIn: true, dataRights: dataRights('delete-confirm', { confirm: { id: 'delete-confirm', label: 'Delete my account', available: true, disabled: true } }) });
+    assert.equal(f.find('account-delete-confirm').disabled, true); f.select('account-delete-confirm'); assert.equal(f.calls.length, 2); f.cleanup();
+  }
+  const missing = fixture(renderAccountV2, { signedIn: true, dataRights: dataRights('delete-confirm') }, { callbacks: { select: undefined } });
+  assert.equal(missing.find('account-delete-confirm').disabled, true); assert.equal(missing.find('account-delete-cancel').disabled, true); missing.cleanup();
 });
 
 test('Settings camera intent remains separate from recalibration; public camera model and native input remain exact', () => {

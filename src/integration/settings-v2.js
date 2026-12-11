@@ -68,16 +68,41 @@ export const renderSettingsV2 = (kit, view, actions) => publicUtility(kit, view,
   request => ({ selectSetting: actions.select && ((id, p, input) => request(actions.select, id, p, input)) }),
   parts => { for (const p of parts) if (p.settingId) p.name = 'settings-' + p.settingId; });
 
-export const renderAccountV2 = (kit, view, actions) => publicUtility(kit, view, actions, null, screens.createAccountScreen,
-  v => ({ signedIn: v.signedIn === true, account: { handle: v.handle ?? null, initial: v.initial ?? null,
-    tierLabel: v.tierLabel ?? null, friendCode: v.friendCode ?? null, scoreLabel: v.scoreLabel ?? null, avatar: v.avatar ?? null },
-    progress: { dayStreak: v.progress?.dayStreak ?? null, weekStreak: v.progress?.weekStreak ?? null,
-      totalHours: v.progress?.totalHours ?? null, weekMinutes: v.progress?.weekMinutes ?? null,
-      trendPoints: v.progress?.trendPoints ?? null, trendsLocked: v.progress?.trendsLocked === true, disabled: true },
-    rows: (v.rows ?? []).map(r => ({ ...entry(r, Boolean(v.saving || v.loading)), sub: r.sub ?? null, value: r.value ?? null })),
-    signInDisabled: Boolean(v.saving || v.loading), showBack: false }),
-  request => ({ signIn: actions.signIn && ((p, input) => request(actions.signIn, p, input)),
-    selectAccountItem: actions.select && ((id, p, input) => request(actions.select, id, p, input)) }));
+const accountModel = v => ({ signedIn: v.signedIn === true, account: { handle: v.handle ?? null, initial: v.initial ?? null,
+  tierLabel: v.tierLabel ?? null, friendCode: v.friendCode ?? null, scoreLabel: v.scoreLabel ?? null, avatar: v.avatar ?? null },
+  progress: { dayStreak: v.progress?.dayStreak ?? null, weekStreak: v.progress?.weekStreak ?? null,
+    totalHours: v.progress?.totalHours ?? null, weekMinutes: v.progress?.weekMinutes ?? null,
+    trendPoints: v.progress?.trendPoints ?? null, trendsLocked: v.progress?.trendsLocked === true, disabled: true },
+  rows: (v.rows ?? []).map(r => ({ ...entry(r, Boolean(v.saving || v.loading)), sub: r.sub ?? null, value: r.value ?? null })),
+  signInDisabled: Boolean(v.saving || v.loading), showBack: false });
+
+export function renderAccountV2(kit, view, actions) {
+  return utilityScreen(kit, view, actions, null, request => {
+    const context = { kit, menu: kit.menu }, forward = actions.select && ((id, p, input) => request(actions.select, id, p, input));
+    let body, rights, removed = false, revealed = false, revealOptions;
+    const aliases = () => { if (rights) for (const p of body.parts) if (p.controlId) p.name = 'account-' + p.controlId; };
+    const model = v => v.dataRights == null ? accountModel(v)
+      : { ...v.dataRights, disabled: Boolean(v.dataRights.disabled || v.saving || v.loading) };
+    function install(next) {
+      // Root explicitly chooses the data-rights view and owns every warning,
+      // status paragraph, capability and control ID. No row-ID/business inference.
+      const data = next.dataRights != null;
+      const candidate = data
+        ? screens.createDataScreen(context, { model: model(next), actions: { reviewDeletion: forward, confirmDeletion: forward, done: forward } })
+        : screens.createAccountScreen(context, { model: model(next), actions: { selectAccountItem: forward,
+          signIn: actions.signIn && ((p, input) => request(actions.signIn, p, input)) } });
+      try { if (revealed) candidate.reveal(revealOptions); }
+      catch (error) { candidate.remove(); throw error; }
+      const prior = body; body = candidate; rights = data; aliases(); prior?.remove();
+    }
+    install(view);
+    return { get parts() { return body.parts; },
+      update(next) { if (!removed) { if ((next.dataRights != null) !== rights) install(next); else { body.update(model(next)); aliases(); } } },
+      reveal(options) { if (!removed) { body.reveal(options); revealed = true; revealOptions = options; } },
+      remove() { if (!removed) { removed = true; body.remove(); } },
+    };
+  });
+}
 
 export const renderCameraMenuControlsV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'settings', screens.createCameraMenuControlsScreen,
   v => { const { title, subtitle, value, enabled, options, error } = v; return { title, subtitle, value, enabled, options, error }; },
