@@ -1,61 +1,52 @@
-# Playing HUD follow: isolate camera compensation from public layout
+# Playing HUD: preserve world feedback; actual movement remains unresolved
 
-Current source result: product commit `0fe5bb2e` is pushed. The complete public Playing set retains its live design bases; only rendered roots compensate the camera. Focused128/128 and three source validators pass. The correct integration build passes1565 modules/2.09s. Fresh read-only reviewer `acc19c65-1dcb-4e38-bb79-23a92a58382a` found no actionable source defect or avoidable complexity after inspecting actual public scroll/base updates, body replacement and compile logs. No native world feedback or index/Audio/f324 source changed. Actual final-build movement/video acceptance remains open.
+## Current scope and correction
 
-Parent-owned plan line34 still describes the old shared feedback exclusion; align it with the later whole-presenter approval while preserving separate genuine renderer world feedback. This is a nonblocking record correction, not another product gate. The initial investigation below is retained as history; the approved correction section records the demonstrated layout-base defect and final scope.
+Parent confirmed12:43 that intentional world-anchored `hud-feedback` MUST remain excluded. C19 owns its policy/J2. My0fe5bb2e expansion to include it was wrong and is being restored to the original exclusion. The current active plan line34 is correct; my previous request to alter it is withdrawn. Preserve native calibration, app/index, renderer, hands and Audio.
 
-## Exact observed failure
+The missing-`hudPlate` hypothesis is withdrawn. The actual Root adapter already selected every left Playing part regardless of that flag. A green Node fixture does not disprove C4's real RC2 movement finding.
 
-Parent relayed a moving left Playing HUD and UI92's source finding: public `hud-panel`, `hud-song`, `hud-pause` and scroll controls do not carry `hudPlate`, while score/feedback do. I did not personally observe current-build movement. The missing flags are not by themselves a Root failure.
+## Exact observed failures and expected behavior
 
-## Expected behavior
+C4 reports left HUD follows real webcam nose movement; I have not personally reproduced that movie/current build. Expected: left public Playing screen coordinates stay stable while native world feedback and gameplay retain their world placement.
 
-The active webcam Playing UI should retain its design/screen placement during nose-camera parallax. Gameplay, equipment and genuine world anchors must retain native geometry. No new SDK flag, presenter body or renderer is authorized. Calibration85a075fa is already pushed and must not wait on this diagnosis.
+A separate directly demonstrated source behavior in the old helper was unwanted layout-base mutation: camera compensation wrote captured initial base plus camera offset into public `part.base`, losing subsequent layout/scroll changes.0fe5bb2e changes that helper to read live bases and compensate rendered roots only. The focused test supplies an explicitly synthetic next layout base and observes whether it survives; actual public supplier scroll.js:109 also writes the base, independently inspected by reviewer acc19c65. This is a source layout defect, NOT proof that it caused or resolved the human movie.
 
-## Execution path
+## Exact execution boundary
 
-`app.js:showFlatGameplay` mounts `renderPlayingV2`. `flatGameView` supplies explicit `xr:Boolean(run.xr)`. `gameplay-v2.js:present/syncHudLock` takes every public Playing part except `hud-feedback`; it never reads `hudPlate`. It reattaches on part count/identity or XR-view change after `shared.update`. `webcam-hud.js:lockWebcamHud` applies camera-position-minus-design-eye translation to the captured anchors on `postupdate`, after renderer/kit updates. That compensation offsets camera movement; it is not additional nose-follow logic. Listener removal is tied to screen/kit lifetime.
+`app.js:showFlatGameplay` -> `renderPlayingV2` -> `gameplay-v2.js:present/syncHudLock` -> `webcam-hud.js:lockWebcamHud` on `postupdate`. App has no extra nose transform or hudPlate selection gate. Existing adapter refreshes live part identities/count and XR view after public update; it must continue to exclude only intentional `hud-feedback`.
 
-The hosted native renderer changes the shared camera through `applyHostedFlatPose` and production parallax. It does not inspect shared Playing part flags. The public kit uses the existing design-camera projection and positions; its update also does not inspect `hudPlate`.
+Native renderer `startHostedFlat` registers its frame driver on app `update`; `renderGameplayScene` applies production camera pose. `applyProductionCameraPose` at renderer-facade.js:1065 adds only x/y nose offset to the authored position; authored rotation is unchanged by that function. Hosted `applyHostedFlatPose`:901 sets camera local position, fixed authored local Euler rotation and responsive FOV. FOV recomputes from viewport dimensions, not nose values. The helper observes world camera position and uses root `setPosition` (world space). No native prerender/postupdate pose write was found in that renderer module. These source facts reduce but do not eliminate projection/order/parent-space hypotheses; actual runtime values are required.
 
-## Root cause and alternatives
+## Unknowns and distinguishing next observation
 
-The proposed missing-flag-to-Root-follow path is not present in current source. The initial understanding was therefore incomplete: all named left-side parts already belong to the existing compensation set. The only excluded part is `hud-feedback`, explicitly documented as world-anchored by the existing adapter.
+Need the exact current actual build, active route and input mode during movement. On its EXISTING read-only `window.__integration.round5.kit` / `__integration.menu` boundary, sample at both `postupdate` and `prerender`:
 
-Actual movement's root cause is UNKNOWN. Plausible alternatives needing actual evidence are a stale artifact, a camera projection/pose mismatch, a replacement/reflow timing issue, or a different legacy overlay. Legacy Combo/Score/Multiplier belongs to f324/a6's separate lane. Nothing here establishes any of those alternatives as the cause.
+- camera identity equality (`kit.ctx.camera` versus `menu.context.camera`), world/local position, world/local rotation, parent world transform;
+- actual FOV/aspect/projection matrix and viewport/render-target dimensions;
+- design eye (`kit.ctx.cameraPosition`);
+- active live left parts' identities, alive/hidden, base, root world/local position and parent transform;
+- `camera.camera.worldToScreen(part.root.getPosition())` and the projected design anchor, alongside actual camera pose in that SAME callback;
+- native pose source/timestamp from the existing read-only `round5.webcamMenu`, not copied/injected tracking.
 
-## Previous fixes and unknowns
+Compare quiet frames against genuine x/y nose movement without scrolling, then actual scroll/body replacement. If root-camera relative position is constant but projected pixels move, examine rotation/projection. If correction exists at postupdate but differs before render, find the later write. If root world delta differs from camera world delta with unchanged base, inspect camera identity/parent space. Record actual video with these values. Do not simulate freshness, inject transforms, introduce a new renderer or infer acceptance from Node.
 
-No HUD product change was attempted in this lane. Existing compensation predates calibration changes. Unknowns: exact current build/run showing movement, projected coordinates of actual left parts against the actual camera, and whether Parent's request intentionally changes the existing world-feedback policy. A question was sent rather than silently changing feedback anchoring or adding a duplicate compensation path.
+## Checks and previous approaches
 
-## Minimal reproduction and verification
+Historical source product0fe5bb2e passed128/128 checks, three validators and correct `vite.integration.config.js` compile1565modules/2.09s. Fresh acc19c65 found no code defect against the then-misread whole-set requirement, but that review does NOT approve changing world-feedback policy or establish actual pixels. Correct feedback exclusion now needs focused revalidation.
 
-The reported physical failure is not reproduced here. Existing source reproduction moves the actual adapter fixture's camera and asserts compensation of public score/panel/song/pause, unchanged feedback and listener cleanup. `node --test test/integration-gameplay-v2.test.js` passes30/30 with zero skips. Log `.tmp/webcam-playing-hud-current-boundary.tap`. This is synthetic source evidence, not actual pixels or installed acceptance.
+The earlier plain build used wrong friend-release `vite.config.js`; its BeatSaver provenance error was not an integration staging blocker. Parent's normal eec3d50b integration build already included85a075fa/Audio07/A3 and passed. No unrelated pins or bypass.
 
-Next genuine check: on Parent's current actual candidate, record left-part identities, projected bounds, camera position/rotation/FOV and listener lifecycle across real nose movement and screen replacement. Keep actual screen data and native tracking; do not inject freshness or a new renderer. Capture actual video and before/after projections. Confirm feedback policy before changing it.
+## Recommended correction and status
 
-## Recommended action
+Restore world-feedback exclusion and assert it remains untouched under translation and actual public body replacement. Retain the separately demonstrated live-layout-base preservation. Make NO projection/rotation/order fix without a concrete counterexample from the current actual code/runtime. Root0ruxr.11 stays open for the real unresolved webcam movement finding; Parent coordinates real candidate/video capture.
 
-Do not patch a nonexistent `hudPlate` gate. Keep the coherent calibration boundary freeze-ready. Await the current-build failure evidence or a deliberate whole-set feedback-policy decision, then make the smallest demonstrated Root correction. Bead `aerobeat-web-assembly-0ruxr.11` remains open for this bounded follow-up.
-
-## Debugging record
-
-Problem: Reported webcam Playing HUD movement.
-Observed symptom: Parent's report; proposed source flag explanation does not match current Root.
-Root cause: Unknown; missing hudPlate flags cannot explain a selection loop that never reads them.
-Evidence: Actual app/adapter/helper/public-kit/native-camera path; existing30/30 source suite.
-Failed approaches: None; no speculative patch attempted.
-Corrective action: Preserve current source; obtain actual projected-boundary evidence and settle feedback policy.
-Verification test: Current-source camera compensation passes; real candidate/video remains required.
-Related files/components: app.js, gameplay-v2.js, webcam-hud.js read-only; public Playing and native hosted camera read-only.
-Remaining uncertainty: Current-build cause, visual acceptance and intentional feedback anchoring.
-
-## Approved whole-presenter boundary and concrete host correction (12:32)
-
-Parent repeated the approved WHOLE public Playing set requirement: include the shared presenter's feedback part as well. This is shared UI placement, not C19's separate native renderer world feedback or the old legacy DOM overlay. No new supplier flag is needed.
-
-Further direct inspection found a concrete host design-coordinate violation: `lockWebcamHud` clones the initial base, then overwrites `part.base` with nose-camera-derived translation every postupdate. That corrupts the public presenter's current layout base and discards later scroll/layout movement by always restoring the original clone. It is unnecessary to mutate public layout coordinates to counter camera translation. The smallest correction is to leave every active public part's current base intact and compensate only its rendered root from that live base. Existing replacement/XR/lifetime ownership stays in the adapter.
-
-Focused regression: under camera displacement, assert every actual public Playing part's design base stays unchanged while its rendered root is offset equally (including unflagged left parts, scroll controls and shared UI feedback). Exercise layout/body replacement and subsequent camera motion, and preserve cleanup. This fails the existing mutating helper and its feedback exclusion. Real movement video on Parent's next build remains required; this source failure does not by itself prove the cause of the earlier observed movie.
-
-Build-command correction: the earlier plain `npm run build` used friend-release `vite.config.js`; its BeatSaver HEAD provenance drift was not an integration staging failure. Parent's normal `vite.integration.config.js` build succeeded with Audio07/A3 and calibration85a075fa. Use the correct integration config for this bounded source build; no bypass or unrelated repins.
+Problem: Real left HUD moves with nose.
+Observed symptom: C4 actual RC2 report; not disproved or reproduced by local source checks.
+Root cause: Unknown for real movement. Separate old helper's layout-base corruption is demonstrated at source level.
+Evidence: Actual Root/public/native source path, source fixtures and compile; no current movement video.
+Failed approach: Missing hudPlate explanation was unsupported; including world-feedback was an incorrect scope expansion.
+Corrective action: Restore world-feedback exclusion; preserve live layout bases; request exact existing-boundary read-only runtime values before further change.
+Verification: Relevant public source tests plus correct normal compile; real movement/video required separately.
+Related components: gameplay-v2.js/webcam-hud.js; renderer camera/public-kit scroll read-only.
+Remaining uncertainty: Native current-build camera/projection/order/parent-space behavior and human acceptance.

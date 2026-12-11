@@ -365,12 +365,15 @@ test('missing/invalid/expired feedback never invents age or grade; withdrawal hi
   try { f.screen.update({}); assert.equal(f.find('hud-feedback').hidden, true); assert.equal(f.find('hud-feedback').fade, 0); assert.ok(!f.draw().painted.includes('Host word')); } finally { f.cleanup(); }
 });
 
-test('whole public webcam Playing excludes camera translation from design bases, including unflagged parts and feedback', () => {
+test('all left webcam Playing parts retain design bases while intentional world feedback is untouched', () => {
   const f = fixture(renderPlayingV2, { canPause: true }, {}, { camera: true });
   try {
     const initial = new Map(f.screen.parts.map(p => [p, [p.base.x, p.base.y, p.base.z]]));
+    const feedback = f.find('hud-feedback'), feedbackRoot = feedback.root.position;
     f.position.set(.2, -.1, .3); f.tick();
-    for (const p of f.screen.parts) {
+    assert.deepEqual(feedback.root.position, feedbackRoot, 'world feedback receives no camera compensation');
+    assert.deepEqual([feedback.base.x, feedback.base.y, feedback.base.z], initial.get(feedback));
+    for (const p of f.screen.parts.filter(p => p.name !== 'hud-feedback')) {
       assert.deepEqual([p.base.x, p.base.y, p.base.z], initial.get(p), `${p.name} retains public design coordinates`);
       assert.deepEqual(p.root.position, [p.base.x + .2, p.base.y - .1, p.base.z + .3], `${p.name} uses camera projection compensation`);
     }
@@ -390,8 +393,11 @@ test('whole webcam Playing refreshes the part set after actual public body repla
     globalThis.innerWidth = 375; globalThis.innerHeight = 812; f.screen.update(f.view);
     assert.ok(f.screen.parts.every(p => !old.has(p)), 'actual public responsive body is replaced');
     const current = new Map(f.screen.parts.map(p => [p, [p.base.x, p.base.y, p.base.z]]));
+    const feedback = f.find('hud-feedback'), feedbackRoot = feedback.root.position;
     f.position.set(-.4, .3, -.2); f.tick();
-    for (const p of f.screen.parts) {
+    assert.deepEqual(feedback.root.position, feedbackRoot, 'replacement world feedback remains excluded');
+    assert.deepEqual([feedback.base.x, feedback.base.y, feedback.base.z], current.get(feedback));
+    for (const p of f.screen.parts.filter(p => p.name !== 'hud-feedback')) {
       assert.deepEqual([p.base.x, p.base.y, p.base.z], current.get(p), p.name);
       assert.deepEqual(p.root.position, [p.base.x - .4, p.base.y + .3, p.base.z - .2], p.name);
     }
