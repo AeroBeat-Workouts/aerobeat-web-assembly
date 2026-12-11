@@ -111,6 +111,8 @@ PY
   local toggle="<a href=\"?vr=emulate\" style=\"pointer-events:auto;color:#FFD978;margin-left:8px\">2D VR emulator</a>"
   banner "$out/$entry" "$label $toggle"
   printf '{"kind":"%s","source":"%s","ui":"%s","builtAt":"%s"}\n' "$kind" "${key%% *}" "$ui" "$(date -u +%FT%TZ)" > "$out/latest.json"
+  # Placeholder test status so the label's fetch never 404/403s (that would show up as a page error in e2e).
+  printf '{"source":"%s","ui":"%s","pending":true}\n' "${key%% *}" "$ui" > "$out/status.json"
   publish "$out" "$prefix" "$entry"
   # Wait for the edge to serve the new entry (no-cache + invalidation; usually < 60 s).
   local want got i; want=$(sha256sum "$out/$entry" | cut -c1-64)
