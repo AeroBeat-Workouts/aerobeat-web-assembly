@@ -16,8 +16,8 @@ export function renderThemesV2(kit, initial, actions) {
       selected: r.id === selected, current: r.id === v.currentId, disabled: Boolean(r.disabled) })),
       disabled: busy, switchLocked: v.switchLocked === true,
       switchDisabled: busy || typeof v.switchLocked !== 'boolean' || !chosen || chosen.locked !== false || Boolean(chosen.disabled),
-      // A failed save is not an entitlement restriction; the missing message slot
-      // is a supplier dependency, not permission to permanently disable retries.
+      // Outcome copy never doubles as policy or permanently disables retries.
+      message: v.message ?? (v.loading ? 'Loading…' : v.saving ? 'Saving…' : null), error: v.error ?? null,
       switchRestriction: v.switchRestriction ?? undefined, showBack: false };
   };
   shell = publicUtility(kit, initial, actions, 'settings', screens.createThemeScreen, model,

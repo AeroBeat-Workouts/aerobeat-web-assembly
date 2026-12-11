@@ -71,6 +71,29 @@ test('public privacy renders unknown/restricted ON honestly and respects save/er
   const missing = fixture(renderPrivacyV2, {}, { callbacks: { select: undefined } }); assert.equal(missing.find('privacy-capture').disabled, true); missing.cleanup();
 });
 
+test('public Theme literal error/message paging preserves retry, busy and unrelated premium gates', t => {
+  let now = 0; t.mock.method(performance, 'now', () => now);
+  for (const options of [{}, { narrow: true }, { narrow: true, xr: true }]) {
+    const f = fixture(renderThemesV2, { error: 'Actual Root error', message: 'Actual Root message' }, options);
+    f.press('theme-row-winter-holidays');
+    assert.ok(f.draw('theme-preview-status').painted.includes('Actual Root error'));
+    const down = f.find('theme-preview-status-down'); assert.ok(down); f.press(down.name);
+    for (let tick = 0; tick < 100; tick++) { now += 16; for (const fn of [...f.listeners]) fn(); }
+    assert.ok(f.draw('theme-preview-status').painted.includes('Actual Root message'));
+    const retry = f.find('theme-switch'); assert.equal(retry.disabled, false); f.press(retry.name);
+    assert.deepEqual(f.calls, [['select', 'winter-holidays', retry, 'native-test']], 'error is not a policy restriction');
+    assert.equal(f.view.currentId, 'frutiger-aqua', 'no optimistic world switch');
+    f.screen.update({ ...f.view, saving: true, error: null, message: null });
+    assert.ok(f.draw('theme-preview-status').painted.includes('Saving…')); f.press('theme-switch'); assert.equal(f.calls.length, 1);
+    retry.onSelect(retry, 'stale'); assert.equal(f.calls.length, 1);
+    f.screen.update({ ...f.view, error: 'Retry failed', message: null, switchLocked: true });
+    assert.equal(f.find('theme-switch').locked, true); f.press('theme-switch'); assert.equal(f.calls.length, 1, 'Theme premium gate unchanged');
+    f.screen.update({ ...f.view, error: null, message: null });
+    assert.equal(f.find('theme-preview-status'), undefined); assert.equal(f.find('theme-switch').disabled, false);
+    f.cleanup(); assert.equal(f.listeners.size, 0);
+  }
+});
+
 test('public themes expose only supplied public bases unless genuine me.tier admin; withdrawal removes variants', () => {
   for (const patch of [{}, { admin: true, tier: 'admin' }, { me: null }]) {
     const f = fixture(renderThemesV2, patch); assert.equal([...f.items].filter(p => p.themeId).length, 4); f.cleanup();

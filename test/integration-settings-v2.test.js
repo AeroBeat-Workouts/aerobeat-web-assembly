@@ -32,7 +32,7 @@ function fixture(render, initial, { narrow = false, xr = false, callbacks = {} }
     reveal(parts, options) { reveals.push({ parts: [...parts], options }); },
   };
   Object.defineProperties(kit, { metrics: { get: () => menuMetrics(menu) }, layout: { get: () => menuLayout(menu) } });
-  const actions = Object.fromEntries(['back', 'select', 'signIn', 'done', 'setDifficulty', 'setOption', 'home', 'search', 'library', 'friends', 'settings', 'account', 'calibrate', 'fullscreen', 'setCameraControls', 'openLicenses', 'openDecoderSource', 'openParserSource']
+  const actions = Object.fromEntries(['back', 'select', 'signIn', 'done', 'setDifficulty', 'setOption', 'home', 'search', 'library', 'friends', 'settings', 'account', 'calibrate', 'fullscreen', 'setCameraControls', 'openSource']
     .map(name => [name, (...args) => calls.push([name, ...args])]));
   Object.assign(actions, callbacks);
   const screen = render(kit, initial, actions);
@@ -250,9 +250,44 @@ test('unknown Options values stay unknown; absent callbacks never enable difficu
   assert.equal(missing.find('opt-difficulty-1').disabled, true); assert.equal(missing.find('opt-obstaclesOff').disabled, true); missing.cleanup();
 });
 
-// This is dependency evidence, NOT Info functionality or license acceptance.
-test('unpublished Info body fails explicitly instead of retaining a duplicate renderer', () => {
-  assert.throws(() => fixture(renderInfoAboutV2, {}), /Required public utility screen/);
+test('public Info preserves all supplied notice lines through native paging and forwards exact source/back intents', t => {
+  let now = 0; t.mock.method(performance, 'now', () => now);
+  const lines = Array.from({ length: 80 }, (_, i) => 'LEGAL-CLAUSE-' + String(i).padStart(3, '0') + '-BOUNDARY');
+  const url = 'https://example.test/versioned-source/' + 'a'.repeat(80);
+  const notice = Object.freeze({ id: 'host-notice', name: 'Host library', license: 'Host license', copyright: 'Host copyright', body: lines.join('\n'), sourceUrl: url });
+  for (const options of [{}, { narrow: true }, { narrow: true, xr: true }]) {
+    const f = fixture(renderInfoAboutV2, { title: 'Actual notices', notices: Object.freeze([notice]) }, options);
+    assert.ok(f.find('info-panel')); assert.equal(f.find('info-v2-panel'), undefined);
+    const seen = new Set(), source = f.find('info-source-host-notice'); assert.ok(source);
+    assert.equal(source.target.disabled, true, 'offscreen source target is unpickable');
+    for (let page = 0; page < 200; page++) {
+      for (const text of f.draw()) seen.add(text);
+      if (!source.hidden && !source.disabled && !source.target.disabled) {
+        f.select(source.name); assert.deepEqual(f.calls.at(-1), ['openSource', notice.id, url, source, 'native-test']);
+        break;
+      }
+      const down = f.find('info-down'); assert.ok(down && !down.disabled, 'source remains reachable by native paging'); f.select(down.name);
+      for (let tick = 0; tick < 100; tick++) { now += 16; for (const fn of [...f.listeners]) fn(); }
+    }
+    assert.equal(f.calls.length, 1, 'only an explicit source request runs');
+    for (const line of lines) assert.ok(seen.has(line), 'full supplied body readable: ' + line);
+    for (const copy of [notice.name, notice.license, notice.copyright]) assert.ok(seen.has(copy));
+    const back = f.find('info-back'); f.select(back.name); assert.deepEqual(f.calls.at(-1), ['back', back, 'native-test']);
+    f.screen.update({ title: 'Updated host title', notices: [{ ...notice, body: 'Actual updated body', sourceUrl: null, copyright: null }] });
+    assert.equal(f.find(source.name), undefined); source.onSelect(source, 'stale'); assert.equal(f.calls.length, 2);
+    assert.equal(notice.body, lines.join('\n'), 'host snapshot untouched');
+    f.screen.remove(); back.onSelect(back, 'stale'); f.screen.update({ notices: [notice] }); assert.equal(f.calls.length, 2);
+    f.cleanup(); assert.equal(f.listeners.size, 0);
+  }
+});
+
+test('Info does not invent source destinations or callbacks; null fields and complete host copy stay data only', () => {
+  const notice = { id: 'other', name: 'Different supplied library', license: 'Different license', copyright: null, body: 'Literal supplied body', sourceUrl: null };
+  const f = fixture(renderInfoAboutV2, { notices: [notice] });
+  assert.ok(f.draw().includes('Different supplied library')); assert.equal(f.find('info-source-other'), undefined); assert.equal(f.calls.length, 0); f.cleanup();
+  const missing = fixture(renderInfoAboutV2, { notices: [{ ...notice, sourceUrl: 'https://example.test/actual-source' }] }, { callbacks: { openSource: undefined, back: undefined } });
+  assert.equal(missing.find('info-source-other'), undefined); assert.equal(missing.find('info-back'), undefined); assert.equal(missing.find('v2-nav-back').disabled, true);
+  missing.cleanup();
 });
 
 test('adapters import public screens and draw no parallel body or domain services', () => {

@@ -140,5 +140,8 @@ export function renderOptionsV2(kit, view, actions) {
     } }), parts => { for (const p of parts) if (p.settingId) p.name = 'opt-' + p.settingId; });
 }
 
-// The approved public Info/About contract is still a supplier dependency.
-export function renderInfoAboutV2() { throw new Error('Required public utility screen Info/About is not available in the pinned UI supplier.'); }
+export const renderInfoAboutV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'settings', screens.createInfoScreen,
+  v => ({ title: v.title, notices: v.notices }),
+  request => ({ back: actions.back && ((p, input) => request(actions.back, p, input)),
+    openSource: actions.openSource && ((id, url, p, input) => request(actions.openSource, id, url, p, input)) }),
+  parts => { for (const p of parts) if (p.noticeId) p.name = 'info-source-' + p.noticeId; });
