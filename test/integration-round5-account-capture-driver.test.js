@@ -758,8 +758,80 @@ test('first hosted scene failure retains already-read startup diagnostics withou
   assert.deepEqual(waits, [['play', 150000]]); assert.equal(checks.length, 1); assert.equal(checks[0].pass, false);
   assert.deepEqual(JSON.parse(checks[0].info), { scene, state });
   const finalProbe = source.slice(source.indexOf("    if (label === 'final-or-failure') {"), source.indexOf('    probes.push({ label, ...state });'));
-  assert.match(finalProbe, /const actual = await gameState\(J\)/);
+  assert.match(finalProbe, /const actual = await gameState\(J, true\)/);
   assert.match(finalProbe, /startup: actual\.startup, error: actual\.error, note: actual\.note/);
+});
+
+test('source-only initial XR entry checks actual activity for every path, independently of brief mode', async () => {
+  const guard = "if (!await ev(() => window.__integration.menu.xr.active)) await select('enter-vr');";
+  assert.equal(source.split(guard).length - 1, 3, 'first entry, width re-entry and returning reload');
+  assert.doesNotMatch(source, /!nativeBriefMenu\s*\|\|\s*!await ev\(\(\) => window\.__integration\.menu\.xr\.active/);
+  for (const nativeBriefMenu of [false, true]) for (const active of [false, true]) {
+    const calls = [];
+    await vm.runInNewContext(`(async () => { ${guard} })()`, {
+      nativeBriefMenu, window: { __integration: { menu: { xr: { active } } } },
+      ev: async read => read(), select: async key => calls.push(key)
+    });
+    assert.deepEqual(calls, active ? [] : ['enter-vr']);
+  }
+  const entry = source.indexOf(guard, source.indexOf('async function round5FirstVertical'));
+  const measured = source.indexOf('native pre-Home controller T-pose is measured and current', entry);
+  const continued = source.indexOf("await select('enter-vr');", measured);
+  assert.ok(entry > 0 && measured > entry && continued > measured);
+  assert.match(source.slice(entry, measured), /holdNativeCalibrationGripButtons\(J\)/);
+  assert.match(source.slice(measured, continued), /s\.status === 'measured'.*s\.fresh === true.*s\.tracking === true.*s\.calibrationId/s);
+});
+
+test('source-only final native sample retains owner/Input/freshness and CSS button scope without raw poses', async () => {
+  const style = { display: 'block', visibility: 'visible', opacity: '1' };
+  const body = { hidden: false, style, classList: { contains: () => false } };
+  const button = (host, visibility = 'visible') => ({ hidden: false, textContent: 'Enter VR',
+    parentElement: host, style: { ...style, visibility }, getBoundingClientRect: () => ({ width: 80, height: 30 }) });
+  let bodyReads = 0, modelReads = 0;
+  const graph = { gameplay: { getSnapshot: () => ({ session: { state: 'idle' } }) },
+    cv: { getStatus: () => ({ running: true, poseFrameCount: 400 }),
+      getLatestPoseFrame: () => ({ timestampMs: 950, landmarks: ['RAW_POSE_MUST_NOT_ESCAPE'] }) },
+    video: { describeStatus: () => ({ readabilityState: 'readable' }) },
+    input: { getCalibrationModel: () => { modelReads++; return { timestampMs: 950, calibrationState: 'holding',
+      readiness: 'calibrating', invalidationReason: 'tracking_lost', freshCalibrationRequired: true,
+      sourceIdentity: 'camera-current', bounds: { secretPose: 'RAW_MODEL_MUST_NOT_ESCAPE' },
+      interpretation: { calibrationDefaults: { trackingLossPauseMs: 100 } } }; },
+      captureBodyMetrics: () => null } };
+  const owner = Object.freeze({ source: 'webcam', status: 'pending', running: false, graph,
+    cameraIdentity: 'camera-prior', measuredAt: -Infinity, lastPoseTimestamp: 900 });
+  const g = { graph, bodyCalibration: owner, lastCameraIdentity: 'camera-current', hidden: false, parentElement: body,
+    style: { ...style, visibility: 'hidden' }, getSnapshot: () => ({ interaction: {} }),
+    getBodyCalibrationSnapshot: () => { bodyReads++; return { source: 'webcam', status: 'pending', fresh: false, tracking: false }; } };
+  const documentButton = button(body), shadowButton = button(g, 'hidden');
+  g.shadowRoot = { querySelectorAll: () => [shadowButton] };
+  const code = source.slice(source.indexOf('const gameState ='), source.indexOf('/** After Play'));
+  const read = vm.runInNewContext(`(() => { ${code}; return gameState; })()`, {
+    window: { __integration: { round5: { route: 'setup-webcam' }, state: {} } },
+    document: { hidden: false, body, querySelector: () => g, querySelectorAll: () => [documentButton],
+      getElementById: () => ({ hidden: true }) },
+    performance: { now: () => 1000 }, getComputedStyle: element => element.style
+  });
+  const J = { ev: async (fn, arg) => fn(arg) };
+  assert.equal((await read(J)).startup.calibration, undefined);
+  assert.equal(bodyReads, 0); assert.equal(modelReads, 0, 'ordinary snapshots do not add calibration reads');
+  const actual = JSON.parse(JSON.stringify(await read(J, true)));
+  assert.equal(actual.startup.cv.poses, 400);
+  const c = actual.startup.calibration;
+  assert.equal(c.body.status, 'pending'); assert.equal(c.owner.running, false); assert.equal(c.owner.graphCurrent, true);
+  assert.equal(c.owner.measuredAt, null); assert.equal(c.owner.cameraIdentity, 'camera-prior');
+  assert.equal(c.cameraIdentity, 'camera-current'); assert.equal(c.latestPoseTimestampMs, 950); assert.equal(c.poseAgeMs, 50);
+  assert.equal(c.input.model.readiness, 'calibrating'); assert.equal(c.input.model.invalidationReason, 'tracking_lost');
+  assert.equal(c.input.model.trackingLossPauseMs, 100); assert.equal(c.input.metrics, null);
+  assert.equal(actual.startup.domVrButtons.count, 2); assert.equal(actual.startup.domVrButtons.cssVisibleCount, 1);
+  assert.deepEqual(actual.startup.domVrButtons.buttons.map(b => b.owner), ['document', 'aero-game.shadowRoot']);
+  assert.equal(actual.startup.domVrButtons.buttons[1].hostVisibility, 'hidden');
+  assert.doesNotMatch(JSON.stringify(actual), /RAW_POSE|RAW_MODEL|landmarks|secretPose/);
+  body.style = { ...style, opacity: '0' };
+  assert.equal((await read(J, true)).startup.domVrButtons.cssVisibleCount, 0, 'CSS-hidden ancestor is retained');
+  g.bodyCalibration = null; graph.cv.getLatestPoseFrame = () => null;
+  const absent = (await read(J, true)).startup.calibration;
+  assert.equal(absent.owner, null); assert.equal(absent.latestPoseTimestampMs, null); assert.equal(absent.poseAgeMs, null);
+  assert.equal(g.lastCameraIdentity, 'camera-current'); assert.equal(owner.running, false, 'passive sampling does not restart an owner');
 });
 
 test('natural Between drive admits XR through unchanged native selection, checks fresh three and restores stock XR owner', () => {

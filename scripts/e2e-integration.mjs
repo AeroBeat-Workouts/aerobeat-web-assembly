@@ -776,14 +776,50 @@ async function openPage(J, label = '1') {
   await rest(J);
   return info;
 }
-const gameState = (J) => J.ev(() => {
+const gameState = (J, includeNativeCalibration = false) => J.ev((includeNativeCalibration) => {
   const g = /** @type {any} */ (document.querySelector('aero-game')), x = (/** @type {any} */ (window)).__integration, s = g.graph?.gameplay.getSnapshot();
   const cv = g.graph?.cv.getStatus(), video = g.graph?.video.describeStatus(), interaction = g.getSnapshot().interaction;
   const startup = { requested: g.sessionStartRequested, lifecycle: g.lifecycle, menuStarting: interaction.menuStarting, documentHidden: document.hidden,
     video: { state: video?.lifecycleState ?? null, lease: video?.leaseState ?? null, readability: video?.readabilityState ?? null, error: video?.lastError ?? null },
     cv: { state: cv?.lifecycleState ?? null, model: cv?.modelStatus ?? null, running: cv?.running ?? null, poses: cv?.poseFrameCount ?? null, error: cv?.lastError ?? null } };
+  if (includeNativeCalibration) {
+    // One passive final/failure sample. Never retain pose landmarks or change an owner.
+    const owner = g.bodyCalibration, model = g.graph?.input?.getCalibrationModel?.();
+    const latestPoseTimestampMs = g.graph?.cv?.getLatestPoseFrame?.()?.timestampMs ?? null;
+    startup.calibration = {
+      body: g.getBodyCalibrationSnapshot?.() ?? null,
+      owner: owner ? { source: owner.source, status: owner.status, running: owner.running,
+        graphCurrent: owner.graph === g.graph, cameraIdentity: owner.cameraIdentity ?? null,
+        measuredAt: Number.isFinite(owner.measuredAt) ? owner.measuredAt : null, lastPoseTimestamp: owner.lastPoseTimestamp ?? null } : null,
+      input: { model: model ? { timestampMs: model.timestampMs, calibrationId: model.calibrationId,
+        calibrationState: model.calibrationState, readiness: model.readiness, invalidationReason: model.invalidationReason,
+        freshCalibrationRequired: model.freshCalibrationRequired, sourceIdentity: model.sourceIdentity,
+        trackingLossPauseMs: model.interpretation?.calibrationDefaults?.trackingLossPauseMs ?? null } : null,
+        metrics: g.graph?.input?.captureBodyMetrics?.() ?? null },
+      latestPoseTimestampMs, poseAgeMs: Number.isFinite(latestPoseTimestampMs) ? performance.now() - latestPoseTimestampMs : null,
+      cameraIdentity: g.lastCameraIdentity ?? null
+    };
+    const buttons = [
+      ...[...document.querySelectorAll('.aerobeat-vr-button')].map(element => ({ element, owner: 'document', host: document.body })),
+      ...[...(g.shadowRoot?.querySelectorAll('[data-role=vr-button]') ?? [])].map(element => ({ element, owner: 'aero-game.shadowRoot', host: g }))
+    ].map(({ element, owner, host }) => {
+      const style = getComputedStyle(element), hostStyle = getComputedStyle(host), rect = element.getBoundingClientRect();
+      let ancestorHidden = false;
+      for (let node = element.parentElement ?? element.getRootNode?.().host; node; node = node.parentElement ?? node.getRootNode?.().host) {
+        const parentStyle = getComputedStyle(node);
+        if (node.hidden || parentStyle.display === 'none' || parentStyle.opacity === '0') { ancestorHidden = true; break; }
+      }
+      return { owner, label: element.textContent?.trim() ?? '', hidden: element.hidden, ancestorHidden,
+        display: style.display, visibility: style.visibility, opacity: style.opacity,
+        width: rect.width, height: rect.height, hostHidden: host.hidden,
+        hostDisplay: hostStyle.display, hostVisibility: hostStyle.visibility,
+        cssVisible: !element.hidden && !ancestorHidden && rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility === 'visible' && style.opacity !== '0' };
+    });
+    startup.domVrButtons = { count: buttons.length, cssVisibleCount: buttons.filter(button => button.cssVisible).length,
+      bodyHosted: document.body.classList.contains('hosted'), buttons };
+  }
   return { startup, body: document.body.classList.contains('hosted'), back: !document.getElementById('back-to-menu').hidden, nativeHud: Boolean(['playing', 'paused'].includes(x.round5?.route) && [...x.round5.kit.items].some((p) => !p.removing && ['hud-pause', 'pause-quit'].includes(p.key))), mode: x.state.mode, run: x.state.run && { purpose: x.state.run.purpose, map: x.state.run.map.id, song: x.state.run.map.songName, playlist: x.state.run.playlist.name, xr: x.state.run.xr }, purpose: s?.session?.purpose ?? null, state: s?.session?.state ?? null, note: document.getElementById('note').hidden ? '' : document.getElementById('note').textContent, error: g.lastError?.message ?? null };
-});
+}, includeNativeCalibration);
 /** After Play / Test / a song bubble: wait for the real import and the session start. */
 async function waitForRun(J, purpose, label) {
   const t0 = Date.now();
@@ -2118,7 +2154,7 @@ async function round5FirstVertical(J) {
           .map((p) => ({ key: p.key, id: p.id, disabled: Boolean(p.disabled), locked: Boolean(p.locked), x: p.x, y: p.y, w: p.w, h: p.h ?? p.w })) };
     });
     if (label === 'final-or-failure') {
-      const actual = await gameState(J);
+      const actual = await gameState(J, true);
       Object.assign(state, { startup: actual.startup, error: actual.error, note: actual.note });
     }
     probes.push({ label, ...state }); return state;
@@ -2403,7 +2439,7 @@ async function round5FirstVertical(J) {
         // Flat native entry uses mouse dwell, so these real tracked controller
         // inputs stay in place through XR start and the FIRST calibration samples.
         await grips([-0.85, 1.4, -0.05], [0.85, 1.4, -0.05]);
-        await select('enter-vr');
+        if (!await ev(() => window.__integration.menu.xr.active)) await select('enter-vr');
         must(`${J.j} actual width world XR entered`, await until(page, () => window.__integration.menu.xr.active));
         must(`${J.j} width fresh native measured XR`, await until(page, () => {
           const s = window.__integration.game.getBodyCalibrationSnapshot();
@@ -2495,7 +2531,7 @@ async function round5FirstVertical(J) {
     await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
     if (await ev(() => window.__integration.round5.route === 'setup')) await select('setup-vr');
     must(`${J.j} returning reload requests XR through native Enter VR`, await route('setup-vr'));
-    await select('enter-vr');
+    if (!await ev(() => window.__integration.menu.xr.active)) await select('enter-vr');
     must(`${J.j} returning saved native XR profile restores with real tracking`, await until(page, () => {
       const x = window.__integration, b = x.game.getBodyCalibrationSnapshot();
       return x.menu.xr.active && b.source === 'xr' && b.status === 'restored' && b.fresh && b.tracking;
@@ -3793,7 +3829,7 @@ async function round5FirstVertical(J) {
     if (vrMode) {
       await select('setup-vr'); must(`${J.j} native SetupVR`, await route('setup-vr'));
       must(`${J.j} XR available`, await until(page, () => window.__integration.menu.xr.available));
-      if (!nativeBriefMenu || !await ev(() => window.__integration.menu.xr.active)) await select('enter-vr');
+      if (!await ev(() => window.__integration.menu.xr.active)) await select('enter-vr');
       must(`${J.j} actual IWER session entered`, await until(page, () => window.__integration.menu.xr.active));
       await ev(() => { const d = window.__xrDevice; d.position.set(0, 1.6, 0); d.quaternion.set(0, 0, 0, 1); });
       // Actual supplier calibration ring before the T-pose, then measured setup below.
