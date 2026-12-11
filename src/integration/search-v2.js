@@ -5,20 +5,21 @@
 // Optional requestQuery({value,onChange,onSubmit,onCancel}) returns native input cleanup.
 // Its absence is a visible integration gap, not permission to create a DOM/world keyboard here.
 import {part,button,text,glyph,rr,coverRect,clipped,wrapLines,rowBackground,palette,buildHomeV2Bars,
-  panelSwitcher,isNarrow,hoverTip,movingPart,scrollMotion,homeV2Chevron,TARGET_MIN,TARGET_GAP,TEXT_MIN} from '@aerobeat/web-ui/menu-kit';
+  panelSwitcher,isNarrow,hoverTip,movingPart,scrollMotion,homeV2Chevron,menuMetrics} from '@aerobeat/web-ui/menu-kit';
 
 const TABS=[{key:'filters',label:'Filters'},{key:'results',label:'Results'},{key:'detail',label:'Playlist'}];
 const ORDERS=['Relevance','Rating','Latest','Curated','Duration','Random'];
-// Up/down pairs: TARGET_MIN arrows with a TARGET_GAP edge gap (public target scale).
-const PAIR=TARGET_MIN+TARGET_GAP,ARROW_Y=810;
-// Selectable scrolling rows: TARGET_MIN high at a PAIR stride; a viewport holds whole rows ending TARGET_GAP above the arrows.
-const rowAt=top=>i=>top+TARGET_MIN/2+i*PAIR,fit=top=>Math.floor((ARROW_Y-TARGET_MIN/2-TARGET_GAP-top+TARGET_GAP)/PAIR);
-// Filters column: two rows of three filter tabs, then the field, Search, a hint line and Order.
-const FILTER_TAB_Y=301,FILTER_TITLE_Y=FILTER_TAB_Y+PAIR+TARGET_MIN/2+24,FIELD_Y=FILTER_TITLE_Y+58,ORDER_Y=FIELD_Y+2*PAIR+26;
+const ARROW_Y=810;
 const time=seconds=>Number.isFinite(seconds)&&seconds>0?`${Math.floor(seconds/60)}:${String(Math.floor(seconds%60)).padStart(2,'0')}`:'';
 
 export function renderSearchV2(kit,initial,actions) {
   const menu=kit.menu,ctx={kit,menu},narrow=isNarrow(menu),parts=[],motions=new Set(),moving=new Set();
+  // Match the native selectable floor: static desktop metrics crop the first VR/mobile row.
+  const {TARGET_MIN,TARGET_GAP,TEXT_MIN}=kit.metrics??menuMetrics(menu,kit.profile);
+  const PAIR=TARGET_MIN+TARGET_GAP;
+  const rowAt=top=>i=>top+TARGET_MIN/2+i*PAIR;
+  const fit=top=>Math.floor((ARROW_Y-TARGET_MIN/2-top)/PAIR);
+  const FILTER_TAB_Y=301,FILTER_TITLE_Y=FILTER_TAB_Y+PAIR+TARGET_MIN/2+24,FIELD_Y=FILTER_TITLE_Y+58,ORDER_Y=FIELD_Y+2*PAIR+26;
   let view=initial,tab='results',filterTab='search',body=[],bindings=[],shape='',removed=false;
   let draft=view.query??'',focused=false,focusEpoch=0,inputCleanup=null,inputError='';
   const offsets={results:0,versions:0,tags:0};

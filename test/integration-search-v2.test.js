@@ -3,7 +3,7 @@
 // Synthetic SDK-shaped data is not browser, live-provider or installed acceptance.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bindMenuTheme, setPalette, TARGET_MIN, TARGET_GAP, TEXT_MIN } from '@aerobeat/web-ui/menu-kit';
+import { bindMenuTheme, setPalette, menuMetrics, menuLayout, TARGET_MIN, TARGET_GAP, TEXT_MIN } from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import { renderSearchV2 } from '../src/integration/search-v2.js';
 
@@ -34,7 +34,10 @@ function fixture({ narrow = false, xr = false, patch = {}, input = true, synchro
   const menu = { xr: { active: xr }, hands: { targets: [] }, context: { worldAt: (x, y) => vector(x, y) },
     app: { on(_event, fn) { updates.add(fn); }, off(_event, fn) { updates.delete(fn); } },
     addTarget(name, _root, handlers) { const target = { name, ...handlers }; this.hands.targets.push(target); return target; } };
-  const kit = { menu, items, add(spec) {
+  const metrics = menuMetrics(menu), layout = menuLayout(menu);
+  const kit = { menu, items, metrics, layout, profile: metrics.id, add(spec) {
+    // Match createKit.add's real profile floor, not just the authored rectangle.
+    if (spec.onSelect) spec = { ...spec, w: Math.max(metrics.TARGET_MIN, spec.w), h: Math.max(metrics.TARGET_MIN, spec.h ?? spec.w) };
     const p = { ...spec, key: spec.name, id: `${spec.name}#${serial++}`, alive: true, show: 1, want: 1, mats: [],
       base: vector(spec.x, spec.y), root: { enabled: true, setPosition() {} }, redraw() {},
       set(patch) { Object.assign(this, patch); } };
@@ -69,7 +72,8 @@ function paintedText(f, only = null) {
   const g = new Proxy({ measureText: s => ({ width: String(s).length * 6 }),
     fillText: s => output.push(String(s)), createLinearGradient: () => gradient, createRadialGradient: () => gradient },
   { get: (target, key) => key in target ? target[key] : noop });
-  for (const p of only ? [f.find(only)] : f.items) p?.draw?.(g, p.w, p.h, p);
+  // Inspect Search copy, not unrelated supplier SVG artwork (which needs browser Path2D).
+  for (const p of only ? [f.find(only)] : [...f.items].filter(p => p.name.startsWith('search-'))) p?.draw?.(g, p.w, p.h, p);
   return output;
 }
 function inputTargets(f) {
@@ -86,11 +90,11 @@ test('wide Search shares exact geometry and public bars in Light/Dark', () => {
           .map(([name, x, w]) => { const p = f.find(name); assert.ok(p, name);
             assert.deepEqual([p.x, p.y, p.w, p.h], [x, 523, w, 650]); return [p.x, p.y, p.w, p.h]; });
         snapshots.push(geometry);
-        assert.deepEqual([f.find('v2-header-bg').y, f.find('v2-nav-bg').y], [114, 915]);
+        assert.deepEqual([f.find('v2-header-bg').y, f.find('v2-nav-bg').y], [f.kit.layout.headerY, f.kit.layout.footerY]);
         assert.equal(f.find('search-tabs-bg'), undefined);
         // 5948 public scale: field, Search and Order are TARGET_MIN high with >= TARGET_GAP between them.
-        assert.deepEqual([f.find('search-field').y, f.find('search-submit').y, f.find('search-order').y], [520.5, 620.5, 746.5]);
-        assert.deepEqual([f.find('search-result-0').y, f.find('search-result-0').h], [307.5, TARGET_MIN]);
+        assert.deepEqual([f.find('search-field').y, f.find('search-submit').y, f.find('search-order').y], [483, 555, 653]);
+        assert.deepEqual([f.find('search-result-0').y, f.find('search-result-0').h], [270 + TARGET_MIN / 2, TARGET_MIN]);
         assert.equal(f.find('search-result-1').y - f.find('search-result-0').y, TARGET_MIN + TARGET_GAP);
         assert.equal(f.find('search-workout').y, 454); assert.deepEqual(f.calls, []);
       } finally { f.cleanup(); }
@@ -126,7 +130,7 @@ test('phone renders one 600-wide panel and result highlight opens Detail without
   try {
     assert.deepEqual([f.find('search-results').x, f.find('search-results').w], [800, 600]);
     assert.equal(f.find('search-filters'), undefined); assert.equal(f.find('search-detail'), undefined);
-    assert.equal(f.find('search-tabs-bg').y, 98);
+    assert.equal(f.find('search-tabs-bg').y, f.kit.layout.centre.top + 52);
     f.press('search-result-0'); assert.deepEqual(f.calls, [['highlight', f.view.results[0].mapId]]);
     assert.deepEqual([f.find('search-detail').x, f.find('search-detail').w], [800, 600]);
     assert.equal(f.find('search-results'), undefined);
@@ -190,7 +194,7 @@ function paintedField(f) {
     fillRect(...rect) { rects.push(rect); } },
   { get: (target, key) => key in target ? target[key] : noop });
   const field = f.find('search-field'); field.draw(g, field.w, field.h, field);
-  return { label: labels.at(-1), caret: rects.find(rect => rect[2] === 2 && rect[3] === TEXT_MIN) };
+  return { label: labels.at(-1), caret: rects.find(rect => rect[2] === 2 && rect[3] === f.kit.metrics.TEXT_MIN) };
 }
 
 for (const xr of [false, true]) for (const query of ['', 'Linkin Park', 'Linkin Park '.repeat(12)]) {
@@ -266,7 +270,7 @@ test('real SDK song/detail/version copy is used and empty/loading/error never fa
 });
 
 test('public moving lists clip hit regions, disable motion targets and retain pagination bounds', t => {
-  const f = fixture(); t.after(() => f.cleanup());
+  const f = fixture({ xr: true }); t.after(() => f.cleanup());
   assert.equal(f.find('search-results-up').disabled, true); assert.equal(f.find('search-results-down').disabled, false);
   assert.equal(f.find('search-result-0').disabled, false); assert.equal(f.find('search-result-5').disabled, true);
   assert.equal(f.find('search-version-4').disabled, true, 'off-viewport versions cannot select');
@@ -276,6 +280,57 @@ test('public moving lists clip hit regions, disable motion targets and retain pa
   assert.equal(f.find('search-results-down').disabled, true); assert.deepEqual(f.calls, []);
   f.screen.update({ ...f.view, canNext: false, canPrevious: false });
   assert.equal(f.find('search-page-prev').disabled, true); assert.equal(f.find('search-page-next').disabled, true);
+});
+
+for (const [profile, options, height, gap, visible] of [
+  ['desktop', {}, 56, 16, 7], ['mobile', { narrow: true }, 75, 16, 5], ['vr', { xr: true }, 75, 25, 5],
+]) test(`${profile}: actual native row dimensions contain first/edge rows and normal scrolling reaches last`, t => {
+  let now = 0; t.mock.method(performance, 'now', () => now);
+  const f = fixture({ ...options, patch: { results: Array.from({ length: 12 }, (_, i) => map(i)) } });
+  t.after(() => f.cleanup());
+  assert.equal(f.kit.metrics.id, profile);
+  const row = i => f.find(`search-result-${i}`);
+  const bottom = 270 + visible * (height + gap) - gap;
+  assert.equal(row(0).h, height, 'native minimum, not the authored desktop height');
+  assert.equal(row(0).y - row(0).h / 2, 270);
+  assert.equal(row(visible - 1).y + row(visible - 1).h / 2, bottom);
+  assert.equal(row(1).y - row(0).y - height, gap);
+  assert.equal(row(0).disabled, false); assert.equal(row(visible - 1).disabled, false);
+  assert.equal(row(visible).disabled, true);
+  const settle = () => { for (let tick = 0; tick < 7; tick++) { now += 50; for (const update of f.updates) update(); } };
+  for (let offset = 1; offset <= 12 - visible; offset++) {
+    f.press('search-results-down');
+    assert.equal(row(offset).disabled, true, 'moving rows retain the genuine disabled guard');
+    settle();
+    assert.equal(row(offset).y - height / 2, 270);
+    assert.equal(row(offset).disabled, false);
+    assert.equal(row(offset + visible - 1).disabled, false);
+    assert.equal(row(offset - 1).disabled, true);
+  }
+  assert.equal(f.find('search-results-down').disabled, true);
+  assert.equal(row(11).y + height / 2, bottom);
+  for (let offset = 12 - visible; offset > 0; offset--) { f.press('search-results-up'); settle(); }
+  assert.equal(row(0).disabled, false); assert.equal(f.find('search-results-up').disabled, true);
+  f.screen.update({ ...f.view, results: Array.from({ length: 12 }, (_, i) => map(i)), loading: true });
+  assert.equal(row(0).disabled, true, 'loading is never force-enabled');
+  f.screen.update({ ...f.view, results: Array.from({ length: 12 }, (_, i) => map(i)), loading: false });
+  if (!options.narrow) {
+    f.press('search-field'); assert.equal(row(0).disabled, true, 'native query focus still isolates results');
+    f.sessions[0].request.onCancel(); assert.equal(row(0).disabled, false);
+  }
+  assert.deepEqual(f.calls, [], 'scrolling/focus never select or submit provider rows');
+  if (options.narrow) f.press('search-tab-detail');
+  const versionsVisible = Math.floor((810 - height / 2 - 566) / (height + gap));
+  assert.equal(f.find('search-version-0').y - height / 2, 566);
+  assert.equal(f.find('search-version-0').h, height);
+  assert.equal(f.find(`search-version-${versionsVisible - 1}`).disabled, false);
+  assert.equal(f.find(`search-version-${versionsVisible}`).disabled, true);
+  if (options.narrow) f.press('search-tab-filters');
+  f.press('search-filter-tab-tag');
+  const tagTop = 301 + height + gap + height / 2 + 24 + 20;
+  assert.equal(f.find('search-tag-0').y - height / 2, tagTop);
+  assert.equal(f.find('search-tag-0').h, height);
+  assert.equal(f.find('search-tag-0').disabled, false);
 });
 
 test('same-shape authoritative updates preserve native identities; shape changes rebuild safely', t => {
@@ -356,7 +411,7 @@ test('5948 public target scale: every visible Search target and selectable row i
     } finally { f.cleanup(); }
   }
   // Whole visible rows, each list's existing scroll range covers the rest.
-  const f = fixture();
+  const f = fixture({ xr: true });
   try {
     assert.deepEqual([...f.items].filter(p => p.name.startsWith('search-result-') && !p.disabled).length, 5);
     assert.deepEqual([...f.items].filter(p => p.name.startsWith('search-version-') && !p.disabled).length, 2);
