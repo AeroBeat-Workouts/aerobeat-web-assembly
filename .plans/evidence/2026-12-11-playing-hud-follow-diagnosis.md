@@ -1,5 +1,9 @@
 # Playing HUD follow: isolate camera compensation from public layout
 
+Current source result: product commit `0fe5bb2e` is pushed. The complete public Playing set retains its live design bases; only rendered roots compensate the camera. Focused128/128 and three source validators pass. The correct integration build passes1565 modules/2.09s. Fresh read-only reviewer `acc19c65-1dcb-4e38-bb79-23a92a58382a` found no actionable source defect or avoidable complexity after inspecting actual public scroll/base updates, body replacement and compile logs. No native world feedback or index/Audio/f324 source changed. Actual final-build movement/video acceptance remains open.
+
+Parent-owned plan line34 still describes the old shared feedback exclusion; align it with the later whole-presenter approval while preserving separate genuine renderer world feedback. This is a nonblocking record correction, not another product gate. The initial investigation below is retained as history; the approved correction section records the demonstrated layout-base defect and final scope.
+
 ## Exact observed failure
 
 Parent relayed a moving left Playing HUD and UI92's source finding: public `hud-panel`, `hud-song`, `hud-pause` and scroll controls do not carry `hudPlate`, while score/feedback do. I did not personally observe current-build movement. The missing flags are not by themselves a Root failure.
