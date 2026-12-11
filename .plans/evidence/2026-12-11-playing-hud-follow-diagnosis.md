@@ -1,4 +1,4 @@
-# Playing HUD follow: current Root boundary contradicts the proposed flag cause
+# Playing HUD follow: isolate camera compensation from public layout
 
 ## Exact observed failure
 
@@ -45,3 +45,13 @@ Corrective action: Preserve current source; obtain actual projected-boundary evi
 Verification test: Current-source camera compensation passes; real candidate/video remains required.
 Related files/components: app.js, gameplay-v2.js, webcam-hud.js read-only; public Playing and native hosted camera read-only.
 Remaining uncertainty: Current-build cause, visual acceptance and intentional feedback anchoring.
+
+## Approved whole-presenter boundary and concrete host correction (12:32)
+
+Parent repeated the approved WHOLE public Playing set requirement: include the shared presenter's feedback part as well. This is shared UI placement, not C19's separate native renderer world feedback or the old legacy DOM overlay. No new supplier flag is needed.
+
+Further direct inspection found a concrete host design-coordinate violation: `lockWebcamHud` clones the initial base, then overwrites `part.base` with nose-camera-derived translation every postupdate. That corrupts the public presenter's current layout base and discards later scroll/layout movement by always restoring the original clone. It is unnecessary to mutate public layout coordinates to counter camera translation. The smallest correction is to leave every active public part's current base intact and compensate only its rendered root from that live base. Existing replacement/XR/lifetime ownership stays in the adapter.
+
+Focused regression: under camera displacement, assert every actual public Playing part's design base stays unchanged while its rendered root is offset equally (including unflagged left parts, scroll controls and shared UI feedback). Exercise layout/body replacement and subsequent camera motion, and preserve cleanup. This fails the existing mutating helper and its feedback exclusion. Real movement video on Parent's next build remains required; this source failure does not by itself prove the cause of the earlier observed movie.
+
+Build-command correction: the earlier plain `npm run build` used friend-release `vite.config.js`; its BeatSaver HEAD provenance drift was not an integration staging failure. Parent's normal `vite.integration.config.js` build succeeded with Audio07/A3 and calibration85a075fa. Use the correct integration config for this bounded source build; no bypass or unrelated repins.

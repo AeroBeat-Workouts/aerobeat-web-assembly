@@ -34,9 +34,9 @@ function present(factory, kit, initial, actions, model, intents, playing = false
   const shared = factory({ kit, menu: kit.menu }, { model: model(view, actions), actions: intents(getView, actions) });
   const syncHudLock = () => {
     if (!playing) return;
-    // Public Playing has a separate scrollable song plate. Lock all HUD parts,
-    // including its scroll controls, except genuine world-anchored hit feedback.
-    const parts = shared.parts.filter(part => part.name !== 'hud-feedback');
+    // The complete public Playing presenter is screen UI, including its scroll
+    // controls and feedback. Native renderer world feedback is a separate owner.
+    const parts = shared.parts;
     if (lockedXr === view.xr && parts.length === lockedParts.length && parts.every((part, i) => part === lockedParts[i])) return;
     unlock(); lockedParts = parts; lockedXr = view.xr;
     unlock = view.xr === false ? lockWebcamHud(kit, parts) : () => {};

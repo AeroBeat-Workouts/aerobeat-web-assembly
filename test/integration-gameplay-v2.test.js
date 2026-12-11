@@ -365,16 +365,37 @@ test('missing/invalid/expired feedback never invents age or grade; withdrawal hi
   try { f.screen.update({}); assert.equal(f.find('hud-feedback').hidden, true); assert.equal(f.find('hud-feedback').fade, 0); assert.ok(!f.draw().painted.includes('Host word')); } finally { f.cleanup(); }
 });
 
-test('webcam HUD lock compensates camera movement only for UI, not feedback, and releases listener on removal', () => {
+test('whole public webcam Playing excludes camera translation from design bases, including unflagged parts and feedback', () => {
   const f = fixture(renderPlayingV2, { canPause: true }, {}, { camera: true });
   try {
-    const initial = new Map([...f.items].map(p => [p.name, p.base.clone()]));
+    const initial = new Map(f.screen.parts.map(p => [p, [p.base.x, p.base.y, p.base.z]]));
     f.position.set(.2, -.1, .3); f.tick();
-    for (const name of ['hud-score', 'hud-panel', 'hud-song', 'hud-pause']) {
-      const p = f.find(name), anchor = initial.get(name); assert.ok(Math.abs(p.base.x - anchor.x - .2) < 1e-10, name);
+    for (const p of f.screen.parts) {
+      assert.deepEqual([p.base.x, p.base.y, p.base.z], initial.get(p), `${p.name} retains public design coordinates`);
+      assert.deepEqual(p.root.position, [p.base.x + .2, p.base.y - .1, p.base.z + .3], `${p.name} uses camera projection compensation`);
     }
-    const feedback = f.find('hud-feedback'), anchor = initial.get('hud-feedback'); assert.deepEqual([feedback.base.x, feedback.base.y, feedback.base.z], [anchor.x, anchor.y, anchor.z]);
+    const song = f.find('hud-song');
+    song.base.set(song.base.x, song.base.y - 90, song.base.z); // Synthetic next layout base, not a camera/tracking sample.
+    f.tick(); assert.deepEqual(song.root.position, [song.base.x + .2, song.base.y - .1, song.base.z + .3]);
+    f.tick(); assert.deepEqual(song.root.position, [song.base.x + .2, song.base.y - .1, song.base.z + .3], 'no accumulated nose transform');
     f.press('hud-pause'); assert.deepEqual(f.calls, [['pause']]);
+    f.screen.remove(); assert.equal(f.listeners.size, 0);
+  } finally { f.cleanup(); }
+});
+
+test('whole webcam Playing refreshes the part set after actual public body replacement', () => {
+  const f = fixture(renderPlayingV2, {}, {}, { camera: true });
+  try {
+    f.position.set(.2, -.1, .3); f.tick(); const old = new Set(f.screen.parts);
+    globalThis.innerWidth = 375; globalThis.innerHeight = 812; f.screen.update(f.view);
+    assert.ok(f.screen.parts.every(p => !old.has(p)), 'actual public responsive body is replaced');
+    const current = new Map(f.screen.parts.map(p => [p, [p.base.x, p.base.y, p.base.z]]));
+    f.position.set(-.4, .3, -.2); f.tick();
+    for (const p of f.screen.parts) {
+      assert.deepEqual([p.base.x, p.base.y, p.base.z], current.get(p), p.name);
+      assert.deepEqual(p.root.position, [p.base.x - .4, p.base.y + .3, p.base.z - .2], p.name);
+    }
+    assert.equal([...f.listeners].filter(l => l.event === 'postupdate').length, 1, 'one current camera owner');
     f.screen.remove(); assert.equal(f.listeners.size, 0);
   } finally { f.cleanup(); }
 });
