@@ -225,7 +225,8 @@ notify() { # one batched message per owner per tested build
   [ "$kind" != rc ] && [ "$ui" != "$lgui" ] && owners+=" $LEAD_UI"
   [ "$kind" != mock ] && printf '%s\n' "$new_fail" | grep -q '^vr · ' && owners+=" $LEAD_GAMEPLAY"
   for o in $owners; do send "$o" "$body"; done
-  send "$C4" "[latest] $kind $(short "$src")/UI $(short "$ui"): $npass pass/$nfail fail, $(printf '%s' "$new_fail" | grep -c . || true) new failures, $(printf '%s' "$fixed" | grep -c . || true) fixed; notified $(echo "$owners" | wc -w) Lead(s). $run"
+  local what="$kind $(short "$src")/UI $(short "$ui")"; [ "$kind" = rc ] && what="RC $url (driver $(short "${key##* }"))"
+  send "$C4" "[latest] $what: $npass pass/$nfail fail, $(printf '%s' "$new_fail" | grep -c . || true) new failures, $(printf '%s' "$fixed" | grep -c . || true) fixed; notified $(echo "$owners" | wc -w) Lead(s). $run"
 }
 
 rc_candidates() { # current release-candidate URLs (integration.html under /review/release/<v>/)
