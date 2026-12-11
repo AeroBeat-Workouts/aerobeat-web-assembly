@@ -1,0 +1,59 @@
+# Latest pipeline
+
+Keeps two public review pages always on the newest pushes, then tests them and tells the owning Lead
+when a test changes state. Plan: `.plans/2026-12-11-latest-pipeline.md` (Bead `aerobeat-web-assembly-xkerj`).
+
+| Page | Source |
+|---|---|
+| https://www.aerobeat-workouts.com/review/latest-game/integration.html | `menu-integration` branch + `aerobeat-web-ui` main |
+| https://www.aerobeat-workouts.com/review/latest-ui/ | `menu-layouts` branch + `aerobeat-web-ui` main |
+
+Both pages carry a small "latest, untested" label with the commits and build time. `latest.json` beside each
+entry has the full SHAs.
+
+## Desktop faux VR
+
+Add `?view=vr-desktop` (or `?vr=emulate`) to either URL, or tap "2D VR emulator" in the label. The page then
+runs its real WebXR code inside an emulated Quest 3 (IWER), so layout, curvature and scale match the headset.
+
+- The mock enters VR by itself. In the game, pick the VR tile.
+- Drag with the left or right mouse button to look around.
+- The right controller's laser follows the cursor. A plain click pulls its trigger.
+- "Emulator controls" (top right) shows the controller panels and handles.
+
+On a real headset, open the URL without the query.
+
+## Pieces
+
+- `watch.sh` (runs on pico, the only host with the AWS profile):
+  - `deploy-loop` checks the three branch heads every minute, builds a change on Spark-D, and publishes it
+    to its own prefix (no deletes, entry HTML last, invalidates only that prefix).
+  - `test-loop` runs the existing e2e suites on Spark-D against each new deploy and each new release
+    candidate, then messages owners when a test changes state.
+- `spark/latest-worker.sh` (copied to Spark-D by `watch.sh`) does the builds and test runs:
+  - builds run on CPUs 16–19, nice 10, 8 GiB;
+  - browsers take the shared `~/.aerobeat-sparkrun.lock`.
+- `xr-emulator/` holds the IWER + DevUI bundle and `loader.js` behind the faux VR mode.
+
+## Operate
+
+- Services:
+  - `systemctl --user status|stop|start aerobeat-latest-deploy aerobeat-latest-test` on pico.
+  - Logs are in `~/.cache/aerobeat-latest/{deploy,test}.log`.
+  - Every message sent is in `messages.log`.
+  - Run folders are under `runs/`.
+- Lend the Spark-D browser lock to another team until a given time:
+  `date -d '16:25' +%s > ~/.cache/aerobeat-latest/pause-until`.
+- Force a cycle: `scripts/latest/watch.sh deploy-once game|mock`, `scripts/latest/watch.sh test-once game|mock`.
+
+## Rules the notifications follow
+
+- A test counts as failed only if it also fails on an immediate retry.
+- Messages go out only when a test changes state (pass→fail, fail→pass, or a first-ever failure). There is one
+  batched message per tested build to each owner, plus one summary line to C4.
+- Owners:
+  - game and RCs: menu integration Lead
+  - mock: menu layouts Lead
+  - UI Lead: added when the UI commit moved
+  - VR gameplay Lead: added for new VR failures
+- A failed build is reported once. The previous good build stays live.
