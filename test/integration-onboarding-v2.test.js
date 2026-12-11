@@ -82,6 +82,23 @@ for(const returning of [false,true])test(`active ${returning?'returning':'initia
   assert.equal(f.find('calibration-redo'),undefined);callback(pending,'click');assert.equal(f.calls.length,1,'replaced chrome callback remains inert');
   f.press('enter-vr');assert.deepEqual(f.calls,[['enterVr'],['enterVr']]);
 });
+// Diagnosis: returning VR used notice (no ring/instructions); fresh VR mapped saved
+// readiness straight to locked, falsely celebrating before a real progress1 capture.
+for(const returning of [false,true])test(`active ${returning?'returning':'initial'} VR public body shows real capture progress without gating saved Continue`,t=>{
+  const f=fixture('setup-vr',{xrActive:true,returning,continueEnabled:true,progress:0});t.after(()=>f.cleanup());
+  assert.match(text(f).replace(/\s+/g,' '),/Hold a T-pose with both controllers\. Hold trigger or grip on each controller for one second\. Release and hold again to remeasure\./);
+  const ring=f.find('tpose-ring');assert.ok(ring,'both VR paths use actual public calibration body');
+  assert.equal(ring.progress,0);assert.notEqual(ring.done,true,'saved readiness never fakes lock');assert.notEqual(ring.flash,1);
+  disabled(f,'enter-vr',false);assert.deepEqual(f.calls,[]);f.press('enter-vr');assert.deepEqual(f.calls,[['enterVr']],'saved Continue does not require ring completion');
+  for(const progress of [.25,.75,1,0,.4,1]){
+    f.screen.update({...f.view,progress});assert.equal(f.find('tpose-ring'),ring);assert.equal(ring.progress,progress);
+    assert.equal(Boolean(ring.done),progress===1,'only genuine completed progress celebrates');
+    disabled(f,'enter-vr',false);assert.equal(f.calls.length,1,'progress/lock changes never auto-advance');
+  }
+  f.screen.update({...f.view,progress:1,continueEnabled:false});assert.equal(ring.done,false);disabled(f,'enter-vr',true);f.press('enter-vr');assert.equal(f.calls.length,1);
+  f.screen.update({...f.view,progress:.5,busy:true});assert.equal(ring.progress,.5);assert.equal(ring.done,false);disabled(f,'enter-vr',true);
+  assert.match(text(f).replace(/\s+/g,' '),/Hold trigger or grip on each controller for one second/);assert.equal(f.calls.length,1);
+});
 test('setup-webcam restored entry retains explicit Continue and real Recalibrate chrome, no implicit callback',t=>{
   const f=fixture('setup-webcam',{step:'framing',returning:true,continueEnabled:true,status:'Saved calibration ready'});t.after(()=>f.cleanup());
   assert.deepEqual(f.calls,[]);assert.ok(f.find('calibration-redo'));f.press('calibration-redo');assert.deepEqual(f.calls,[['recalibrate']]);

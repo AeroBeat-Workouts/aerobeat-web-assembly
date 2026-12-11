@@ -17,7 +17,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   const invoke=(fn,...args)=>{if(!removed)return fn?.(...args);};
   const enabled=()=>!busy();
   const mode=()=>route==='setup-webcam'?(view.step==='tracking'?'tracking':view.step==='framing'&&!view.returning?'calibration':'camera'):
-    route==='setup-vr'?(view.xrActive?(view.returning?'native-notice':'calibration'):'vr'):route==='birthday'&&(view.under13Notice||view.confirming)?'notice':route;
+    route==='setup-vr'?(view.xrActive?'calibration':'vr'):route==='birthday'&&(view.under13Notice||view.confirming)?'notice':route;
   function model() {
     const base={busy:busy(),disabled:false},kind=mode();
     if(kind==='setup')return {...base,view:'input',title:view.signedIn?`Welcome Back, ${(view.handle??'').split('#')[0]}`:'Welcome To AeroBeat',
@@ -30,8 +30,10 @@ export function renderOnboardingV2(kit,route,initial,actions) {
           view.step==='blocked'?{kind:'retryCamera',label:'Try again',available:true,disabled:busy()}:null}};
     if(kind==='vr')return {...base,view:'vr',title:'VR setup',subtitle:view.error||view.status||'Put on your headset and press Enter VR.',
       entry:{label:'Enter VR',detail:'Start your headset session',available:true,disabled:busy()}};
-    if(kind==='native-notice')return {...base,view:'notice',title:'VR setup',subtitle:null,status:null,
-      notice:view.error||view.status||'Checking headset and controller tracking using saved calibration.',progress:null,locked:null,noticeAction:null};
+    if(route==='setup-vr'&&kind==='calibration')return {...base,busy:false,view:'calibration',title:'VR setup',
+      subtitle:'Hold a T-pose with both controllers. Hold trigger or grip on each controller for one second. Release and hold again to remeasure.',
+      status:view.error||view.status||null,notice:null,progress:view.progress??null,
+      locked:view.continueEnabled===true&&view.progress===1,noticeAction:null};
     if(kind==='tracking'||kind==='calibration')return {...base,view:kind,title:route==='setup-vr'?'VR setup':'Webcam setup',subtitle:null,
       status:view.error||view.status||null,notice:null,progress:view.progress??null,locked:kind==='tracking'?null:view.continueEnabled??null,
       noticeAction:null,...(kind==='tracking'?{tracking:view.tracking}:{} )};
@@ -85,7 +87,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   function signature(){const g=onboardingGeometry(kit.menu);return JSON.stringify([mode(),g.w,g.navY,view.returning,view.step,view.accountCreation,view.editing,view.confirming,view.under13Notice,view.saving]);}
   function install(){
     body?.remove();
-    const kind=mode(),factory=['setup','camera','vr'].includes(kind)?createSetupScreen:['tracking','calibration','native-notice'].includes(kind)?createCalibrationScreen:
+    const kind=mode(),factory=['setup','camera','vr'].includes(kind)?createSetupScreen:['tracking','calibration'].includes(kind)?createCalibrationScreen:
       kind==='notice'?createAgeNoticeScreen:kind==='birthday'?createBirthdayScreen:kind==='handle'?createHandleScreen:createMusicRightsScreen;
     body=factory(ctx,{model:model(),actions:bodyActions});buildChrome();shape=signature();
     if(revealed){body.reveal(revealOptions);kit.reveal(chrome,revealOptions);}
