@@ -173,8 +173,24 @@ test('free capture reads only its supplied opaque input; paid also needs genuine
 });
 test('account input validation executes before server, fixture generation and browser launch', () => {
   const at = source.indexOf('const accountCapture = accountCaptureConfig');
-  for (const code of ['const y4m = vrSmoke ? null : fakeCamera()', 'await startServer()', 'await chromium.connect(']) assert.ok(at < source.indexOf(code), code);
+  for (const code of ['const y4m = vrSmoke || nativeBriefMenu ? null : fakeCamera()', 'await startServer()', 'await chromium.connect(']) assert.ok(at < source.indexOf(code), code);
 });
+test('native brief CLI rejects string values before main and preserves absent/bare boolean behavior (source only)', () => {
+  const start = source.indexOf('const args = process.argv.slice(2);');
+  const end = source.indexOf('const vrSmoke =', start);
+  assert.ok(start > 0 && end > start);
+  assert.ok(end < source.indexOf('// ---------- main ----------'));
+  const run = (valueArgs) => vm.runInNewContext(`(() => {${source.slice(start, end)}; return nativeBriefMenu;})()`, {
+    process: { argv: ['node', 'runner', '--journey=round5-first-vertical', '--round5-mode=vr',
+      'http://localhost:5173/integration.html', ...valueArgs], env: { AEROBEAT_E2E_BROWSER_WS: 'source-only-never-connected' } },
+  });
+  assert.equal(run([]), false);
+  assert.equal(run(['--native-brief-menu']), true);
+  for (const value of ['true', 'false', 'typo', '', ' true']) {
+    assert.throws(() => run([`--native-brief-menu=${value}`]), /bare boolean flag/, value);
+  }
+});
+
 test('opt-in uses sanctioned hook, real server tier and native selection, never direct product writes', () => {
   const flow = source.slice(source.indexOf('    if (accountOnly) {'), source.indexOf('    if (settingsOnly) {'));
   assert.match(flow, /tier = await x\.setApiToken\(token\)/);
@@ -270,7 +286,7 @@ function nativeDriver({ tracking = false, vr = false, key = vr ? 'between-pause'
   const harness = { window, part, target, hands, emit, calls, gameplay, snapshotReads: () => snapshotReads };
   const context = vm.createContext({ window, document: { visibilityState: 'visible' },
     performance: { now: () => clock ? clock() : now++ }, innerWidth: 1600, innerHeight: 1000,
-    J: { j: 'round5-camera' }, round5Input: 'mouse', vrMode: vr, betweenWaitCount: 0, inputAttempts: [], inputs: [],
+    J: { j: 'round5-camera' }, round5Input: 'mouse', vrMode: vr, nativeBriefMenu: false, betweenWaitCount: 0, inputAttempts: [], inputs: [],
     ev: async (fn, arg) => {
       const result = fn(arg);
       // Model transport latency AFTER the old final false consumption read.
@@ -384,7 +400,7 @@ test('flat readiness waits for actual native cache publication, not just a visib
   assert.deepEqual(h.calls, []);
 });
 
-test('XR ready handoff leaves time for the actual native 520ms hold without changing application state', async (t) => {
+test('source-only XR polling without a native selectstart event cannot select', async (t) => {
   class Vec3 { constructor(x = 0, y = 0, z = 0) { this.set(x, y, z); } set(x, y, z) { Object.assign(this, { x, y, z }); return this; } copy(p) { return this.set(p.x, p.y, p.z); } }
   class BoundingBox { copy(b) { Object.assign(this, b); return this; } getMin() { return this.min; } getMax() { return this.max; } }
   let now = 1000, pressed = false, away = false, selections = 0;
@@ -403,7 +419,7 @@ test('XR ready handoff leaves time for the actual native 520ms hold without chan
   };
   const advance = (ms) => { for (let i = 0; i < ms; i++) { now++; frame(); } };
   const h = nativeDriver({ vr: true, handsOverride: hands, clock: () => now, onSleep: advance, onWait() {
-    advance(HOLD_MS - 1); assert.equal(selections, 0, 'native selection cannot happen before HOLD_MS'); advance(1);
+    advance(HOLD_MS); assert.equal(selections, 0, 'frame polling has no actual selectstart and cannot select');
   } });
   const controller = h.window.__xrDevice.controllers.right;
   controller.quaternion.set = (x, y, z, w) => { away = x === 0 && y === 1 && z === 0 && w === 0; frame(); };
@@ -413,12 +429,12 @@ test('XR ready handoff leaves time for the actual native 520ms hold without chan
   assert.equal(h.snapshotReads(), readsBeforeFrames);
   assert.equal(h.window.__round5RayObservation.events.length, 500);
   frame();
-  await h.run();
-  assert.equal(HOLD_MS, 520); assert.equal(selections, 1);
-  assert.equal(h.window.__round5RayObservation.attempt.input, 'ray');
+  await assert.rejects(h.run(), /completed trigger hold between-pause/);
+  assert.equal(HOLD_MS, 520); assert.equal(selections, 0);
+  assert.equal(h.window.__round5RayObservation.attempt.consumed, false);
   const trace = h.window.__round5RayObservation.attempt.timeline;
   assert.equal(trace.find((e) => e.kind === 'trigger-press').ms, 1000);
-  assert.equal(trace.find((e) => e.kind === 'consume').ms, 1520);
+  assert.equal(trace.some((e) => e.kind === 'consume'), false);
   assert.equal(h.gameplay.session.state, 'countdown', 'fixture never calls or fabricates application pause');
 });
 
@@ -583,7 +599,7 @@ test('last attempt retains bounded consume/read/click state after frame cap with
     queueMicrotask: (fn) => fn(), requestAnimationFrame: (fn) => fn() });
   h.window.__round5ClickEvents = [];
   const start = source.indexOf("      addEventListener('click', (e) => {", source.indexOf('await page.addInitScript(() => {', source.indexOf('const select = async (key,')));
-  const end = source.indexOf('\n    });\n    const response =', start);
+  const end = source.indexOf('\n    });', start);
   assert.ok(start > 0 && end > start);
   vm.runInContext(source.slice(start, end), h.context);
   h.part.label = 'Resume'; h.gameplay.session.state = 'paused_manual';
@@ -1267,7 +1283,7 @@ test('today-daily admits signed free only for the isolated knee-lock case before
   const run = (kind, feature, extra = {}, journeys = ['workout-entitlements']) => {
     const values = { 'today-daily': '2026-12-09', 'feature-proof': feature, ...extra };
     return vm.runInNewContext(`(() => {${source.slice(start, end)}; return featureProof;})()`, {
-      flag: key => values[key], workoutAccount: { kind }, round5Mode: 'vr', journeys,
+      flag: key => values[key], workoutAccount: { kind }, round5Mode: 'vr', round5PlayMode: 'flow', journeys,
       widthWorldSmoke: false, featureProofConfig,
     });
   };

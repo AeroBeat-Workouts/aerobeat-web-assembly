@@ -115,6 +115,9 @@ if (quest2Legibility && (journeys.length !== 1 || flag('round5-mode') === 'flat'
 // Fail before browser launch when the approved public metrics have not been published/intaken.
 // Focused private-review smoke: existing Round5 runner, real guest Flow, no account/options detours.
 // Root supplies its built entry URL and sole owned Playwright browser. Captures are candidates only.
+if (flag('native-brief-menu') !== undefined && flag('native-brief-menu') !== true) throw new Error('--native-brief-menu accepts only a bare boolean flag; string values cannot fall through to a full journey');
+const nativeBriefMenu = flag('native-brief-menu') === true;
+if (nativeBriefMenu && (journeys.length !== 1 || journeys[0] !== 'round5-first-vertical' || round5Mode !== 'vr' || !urlArg || !process.env.AEROBEAT_E2E_BROWSER_WS)) throw new Error('--native-brief-menu requires explicit built URL/browser WS and only round5-first-vertical VR');
 const vrSmoke = flag('round5-vr-smoke') === true;
 if (vrSmoke && (journeys.length !== 1 || journeys[0] !== 'round5-first-vertical' || round5Mode !== 'vr' || round5PlayMode !== 'flow' || flag('round5-between'))) throw new Error('--round5-vr-smoke requires --journey=round5-first-vertical --round5-mode=vr --round5-play-mode=flow (no Between)');
 if (vrSmoke && (!urlArg || !process.env.AEROBEAT_E2E_BROWSER_WS)) throw new Error('VR smoke requires an explicit built URL and Root-owned AEROBEAT_E2E_BROWSER_WS; no local server/browser fallback');
@@ -509,7 +512,7 @@ function installDailyMenuShaderObserver() {
 // ---------- main ----------
 let server = null, url = urlArg;
 if (!url) { const started = await startServer(); server = started.server; url = started.url; }
-const y4m = vrSmoke ? null : fakeCamera(); // VR smoke never generates or uses a recording.
+const y4m = vrSmoke || nativeBriefMenu ? null : fakeCamera(); // VR smoke never generates or uses a recording.
 console.log(`target ${url}${server ? ' (local static server for dist-integration, public CSP)' : ''}; journeys: ${journeys.join(', ')}; out .tmp/integration-e2e/${runLabel}`);
 const gl = flag('gpu') === true ? ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 // A shared Spark Playwright server keeps heavy rendering off the coordinator host.
@@ -571,7 +574,7 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
     // Installed before navigation: readiness waits cannot erase an earlier stock-menu frame.
     await context.addInitScript(installRound5BootObserver);
   }
-  if (vrSmoke || todayDaily || widthWorldSmoke) await context.addInitScript({ content: `window.__captureVrSmokeFrame = ${captureVrSmokeFrame.toString()};` });
+  if (vrSmoke || nativeBriefMenu || todayDaily || widthWorldSmoke) await context.addInitScript({ content: `window.__captureVrSmokeFrame = ${captureVrSmokeFrame.toString()};` });
   if (round5CaptureObservation && journey !== 'quest2-legibility') {
     await context.addInitScript(installRound5CanvasObserver);
     await context.addInitScript(() => addEventListener('DOMContentLoaded', () => {
@@ -697,7 +700,7 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
       writeFileSync(path.join(outDir, `${state}-frame.json`), JSON.stringify(frame, null, 2));
       must(`${state} actual nonblack XR layer readback with native left-eye viewport`, frame.nonblackPixels > 0 && frame.leftNonblackPixels > 0);
     }
-    if ((todayDaily || widthWorldSmoke) && await ev(() => Boolean(window.__integration?.menu?.xr?.active))) {
+    if ((todayDaily || widthWorldSmoke || nativeBriefMenu) && await ev(() => Boolean(window.__integration?.menu?.xr?.active))) {
       const { canvasPng, leftEyePng, ...frame } = await ev(() => window.__captureVrSmokeFrame());
       writeFileSync(path.join(outDir, `${state}-canvas.png`), Buffer.from(canvasPng.split(',')[1], 'base64'));
       writeFileSync(path.join(outDir, `${state}-left-eye.png`), Buffer.from(leftEyePng.split(',')[1], 'base64'));
@@ -2194,7 +2197,7 @@ async function round5FirstVertical(J) {
     await ev((key) => window.__xrDevice.controllers.right.updateButtonValue(key, 0), key); await sleep(300);
     inputs.push({ type: 'iwer-button', key });
   };
-  const select = async (key, allowDisabled = false, beforeInput = null, widthExit = false, widthThemeSwap = null) => {
+  const select = async (key, allowDisabled = false, beforeInput = null, widthExit = false, widthThemeSwap = null, briefHeldMove = false) => {
     if (widthThemeSwap && (!widthWorldSmoke || key !== 'theme-switch' || allowDisabled || widthExit)) throw new Error('Native theme-swap postcondition is width-smoke-only');
     if (widthExit && (!widthWorldSmoke || key !== 'v2-utility-mode' || allowDisabled)) throw new Error('Native XR-exit postcondition is width-smoke-only');
     const p = await target(key, allowDisabled);
@@ -2234,6 +2237,44 @@ async function round5FirstVertical(J) {
       }, p.id, 6000));
       if (key === 'opt-difficulty') must(`${J.j} ray hover alone cannot open Premium`, await ev(() => ![...window.__integration.round5.kit.items].some((p) => p.key === 'premium-tip' && !p.removing)));
       beforeInput?.(p);
+      if (nativeBriefMenu) {
+        const result = await ev(async ({ id, key, heldMove }) => {
+          const x = window.__integration, c = window.__xrDevice.controllers.right;
+          const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+          const row = { key, id, heldMove, before: x.round5.route, pressMs: performance.now() };
+          c.updateButtonValue('trigger', 1);
+          try {
+            await delay(60);
+            row.beforeRelease = { ms: performance.now(), route: x.round5.route, flash: [...x.round5.kit.items].find(p => p.id === id)?.flash ?? null };
+            if (heldMove) {
+              await delay(2940);
+              const part = [...x.round5.kit.items].find(p => p.key === 'v2-nav-settings' && !p.disabled && !p.removing);
+              if (!part) throw new Error('No enabled real Settings navigation target while held');
+              const R = x.menu.context.camera.parent.getPosition(), t = part.root.getPosition();
+              const o = { x: R.x + c.position.x, y: R.y + c.position.y, z: R.z + c.position.z };
+              const dx = t.x-o.x, dy=t.y-o.y, dz=t.z-o.z, L=Math.hypot(dx,dy,dz);
+              const q=[dy/L,-dx/L,0,1-dz/L], n=Math.hypot(...q);
+              c.quaternion.set(...q.map(v=>v/n));
+              row.movedWhileHeld = { ms: performance.now(), id: part.id, key: part.key };
+              await delay(350);
+              row.afterHeldMove = { ms: performance.now(), route: x.round5.route,
+                nativeHovered: x.menu.hands.targets.find(t => t.name === part.id)?.hovered === true };
+            }
+          } finally { row.releaseMs = performance.now(); c.updateButtonValue('trigger', 0); }
+          await delay(200);
+          row.after = x.round5.route;
+          row.events = window.__briefNativeEvents.filter(e => e.ms >= row.pressMs);
+          window.__briefPressResults.push(row);
+          return row;
+        }, { id: p.id, key, heldMove: briefHeldMove });
+        inputs.push({ type: 'official-IWER-native-selectstart-end', ...result });
+        const start = result.events.find(e=>e.type==='selectstart' && e.handedness==='right' && e.ms<=result.beforeRelease.ms);
+        const end = start && result.events.find(e=>e.type==='selectend' && e.handedness==='right' && e.sourceId===start.sourceId && e.ms>=result.releaseMs && e.ms>start.ms);
+        must(`${J.j} ${key} native action BEFORE release, no dwell`, result.beforeRelease.route !== result.before && Boolean(start && end), JSON.stringify(result));
+        must(`${J.j} ${key} actual brief duration or explicit held-move`, briefHeldMove || result.releaseMs-result.pressMs >= 40 && result.releaseMs-result.pressMs <= 80, JSON.stringify(result));
+        if (briefHeldMove) must(`${J.j} held navigation cannot activate second target`, result.beforeRelease.route === 'library' && result.afterHeldMove.route === 'library' && result.afterHeldMove.nativeHovered === true && result.after === 'library', JSON.stringify(result));
+        await sleep(300); return p;
+      }
       const exitBefore = widthExit ? await ev(() => ({ active: window.__integration.menu.xr.active,
         requests: window.__xrRec.calls.length, ends: window.__xrRec.ends })) : null;
       await trigger(1);
@@ -2260,6 +2301,7 @@ async function round5FirstVertical(J) {
       inputs.push({ type: 'iwer-ray-trigger', key, id: p.id, disabled: p.disabled });
     } else {
       must(`${J.j} ${key} projects inside the genuine viewport/native target`, p.inNativeHit && p.x > 0 && p.x < p.width && p.y > 0 && p.y < p.height, JSON.stringify(p));
+      if (nativeBriefMenu) { await page.mouse.click(p.x, p.y); inputs.push({ type: 'native-mouse-click-setup-only', key, id: p.id }); await sleep(300); return p; }
       if (round5Input === 'touch') { beforeInput?.(p); await page.touchscreen.tap(p.x, p.y); }
       else {
         const mark = (phase) => inputAttempts.push({ key, id: p.id, phase, epochMs: Date.now() });
@@ -3593,6 +3635,7 @@ async function round5FirstVertical(J) {
         requestAnimationFrame(() => { event.nextFrame = pack(); });
       }, true);
     });
+    if (nativeBriefMenu) { J.briefRequests = []; page.on('request', request => { const u = new URL(request.url()); if (/^https?:$/u.test(u.protocol)) J.briefRequests.push({ method: request.method(), origin: u.origin, path: u.pathname }); }); }
     const response = await page.goto(url, { waitUntil: 'load', timeout: 90000 });
     must(`${J.j} actual built page initializes at Setup`, response?.ok() === true && await until(page, () => Boolean(window.__integration?.round5?.kit && window.__integration.game.graph), null, 90000) && await route('setup'));
     if (vrSmoke) {
@@ -3750,12 +3793,26 @@ async function round5FirstVertical(J) {
     if (vrMode) {
       await select('setup-vr'); must(`${J.j} native SetupVR`, await route('setup-vr'));
       must(`${J.j} XR available`, await until(page, () => window.__integration.menu.xr.available));
-      await select('enter-vr');
+      if (!nativeBriefMenu || !await ev(() => window.__integration.menu.xr.active)) await select('enter-vr');
       must(`${J.j} actual IWER session entered`, await until(page, () => window.__integration.menu.xr.active));
       await ev(() => { const d = window.__xrDevice; d.position.set(0, 1.6, 0); d.quaternion.set(0, 0, 0, 1); });
       // Actual supplier calibration ring before the T-pose, then measured setup below.
       // Capture native UI only; never synthesize progress or an approved fidelity verdict.
       await snapshot('setup-vr-native-ring');
+      if (nativeBriefMenu) {
+        await ev(() => {
+          window.__briefNativeEvents = []; window.__briefPressResults = [];
+          const session = window.__integration.menu.app.xr.session;
+          if (!session) throw new Error('Actual PlayCanvas XRSession unavailable');
+          const sourceIds = new WeakMap(); let nextSourceId = 0;
+          for (const type of ['selectstart','selectend']) session.addEventListener(type, event => {
+            if (!sourceIds.has(event.inputSource)) sourceIds.set(event.inputSource, ++nextSourceId);
+            window.__briefNativeEvents.push({ type, ms: performance.now(), eventTimeStamp: event.timeStamp,
+              sourceId: sourceIds.get(event.inputSource), handedness: event.inputSource?.handedness, route: window.__integration.round5.route });
+          });
+        });
+        await page.evaluate(installFeatureProofMedia, { fps: 5, maxDurationMs: 120000, maxStills: 4, videoBitsPerSecond: 300000 });
+      }
       await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
       inputs.push(await holdNativeCalibrationGripButtons(J));
       must(`${J.j} native pre-Home controller T-pose is measured and current`, await until(page, () => {
@@ -3808,6 +3865,18 @@ async function round5FirstVertical(J) {
     }
     must(`${J.j} native Continue reaches Home with real content`, await route('home') && await until(page, () => { const c = window.__integration.content; return c?.recommended?.length >= 3 && c.recommended.every((p) => p.maps.length > 0 && p.source !== 'loading'); }, null, 90000));
     await sameWorld('Setup to Home'); if (!accountOnly) await snapshot('home');
+    if (nativeBriefMenu) {
+      must(`${J.j} native brief remains genuine guest with zero POST`, await ev(() => !window.__integration.auth.signedIn && window.__integration.auth.athlete === null && !window.__integration.state.run) && !J.briefRequests.some(r=>r.method==='POST'), JSON.stringify(J.briefRequests));
+      await select('v2-nav-library', false, null, false, null, true);
+      must(`${J.j} first held press opens actual Library`, await route('library'));
+      await snapshot('brief-held-library');
+      await select('v2-nav-settings'); must(`${J.j} release and fresh brief press opens Settings`, await route('settings'));
+      await snapshot('brief-settings');
+      await select('back'); must(`${J.j} brief Back leaves Settings`, await ev(() => ['home','library'].includes(window.__integration.round5.route)));
+      await snapshot('brief-back');
+      must(`${J.j} no Workout, conversion worker or POST`, await ev(() => !window.__integration.state.run) && J.authoringWorkers.length === 0 && !J.briefRequests.some(r=>r.method==='POST'), JSON.stringify(J.briefRequests));
+      noErrors(J, 'native-brief-menu'); return;
+    }
     if (workoutOnly) {
       // This branch shares the actual first-run camera/XR setup above. No route,
       // calibration, scene, entitlement or modifier state is injected.
@@ -4394,6 +4463,17 @@ async function round5FirstVertical(J) {
     await sameWorld('final Home'); await snapshot('home-return');
     noErrors(J, 'final');
   } finally {
+    if (nativeBriefMenu) {
+      const evidence = await ev(() => ({ scope: 'IWER/local-built native brief menu ONLY; not physical/final acceptance', build: window.__integration.build, account: window.__integration.auth.athlete, signedIn: window.__integration.auth.signedIn, route: window.__integration.round5.route, xr: { active: window.__integration.menu.xr.active, requests: window.__xrRec.calls, ends: window.__xrRec.ends }, calibration: window.__integration.game.getBodyCalibrationSnapshot(), presses: window.__briefPressResults ?? [], events: window.__briefNativeEvents ?? [] })).catch(error=>({error:String(error)}));
+      evidence.requests = J.briefRequests ?? []; evidence.errors = J.errors; evidence.authoringWorkers = J.authoringWorkers;
+      const media = await ev(() => window.__featureProofMedia?.stop()).catch(error=>({error:String(error)}));
+      if (media) {
+        const { base64, stills, ...metadata } = media; evidence.media = { ...metadata, audioCaptured: false };
+        if (base64) { const raw = path.join(outDir,'native-brief-menu.webm'); writeFileSync(raw,Buffer.from(base64,'base64')); evidence.media.delivery = await remuxProofVideo(raw).catch(error=>({error:String(error)})); }
+      }
+      writeFileSync(path.join(outDir,'native-brief-menu.json'),JSON.stringify(evidence,null,2));
+      console.log('NATIVE BRIEF MENU',JSON.stringify(evidence));
+    }
     if (vrSmoke && !bootSaved) await saveBoot().catch(error => {
       writeFileSync(path.join(outDir, `${prefix}-boot-error.json`), JSON.stringify({ error: String(error), pass: false }));
     });
