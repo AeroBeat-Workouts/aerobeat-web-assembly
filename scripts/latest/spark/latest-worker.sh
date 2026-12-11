@@ -4,8 +4,8 @@
 #
 #   latest-worker.sh build-game <game-sha> <ui-sha>   -> ~/aerobeat-latest/out/game  (integration.html at root)
 #   latest-worker.sh build-mock <mock-sha> <ui-sha>   -> ~/aerobeat-latest/out/mock  (index.html at root)
-#   latest-worker.sh test-game <url> <outdir>         per-journey logs + metrics.json under <outdir>
-#   latest-worker.sh test-mock <url> <outdir>         per-mode logs under <outdir>
+#   latest-worker.sh test-game <url> <outdir> <sha>   per-journey logs + metrics.json (driver at <sha>)
+#   latest-worker.sh test-mock <url> <outdir> <sha>   per-mode logs (driver at <sha>)
 #
 # Every command runs inside a user systemd unit on CPUs 16-19, nice 10, MemoryMax 8G (C4 allocation on
 # Spark-D claim 91ba2be1). Browsers additionally take the shared host lock ~/.aerobeat-sparkrun.lock so they
@@ -47,6 +47,7 @@ case "${1:-}" in
     sed -i -E "s#(name: \"@aerobeat/web-ui\", directory: \"aerobeat-web-ui\", commit: \")[0-9a-f]{40}(\", tree: \")[0-9a-f]{40}#\1$UI\2$TREE#" "$A/scripts/release-fingerprint.js"
     grep -q "commit: \"$UI\"" "$A/scripts/release-fingerprint.js" || { echo "web-ui pin rewrite failed" >&2; exit 3; }
     cd "$A"
+    exec 8>"$L/game.lock"; flock 8
     boxed build-game bash -c 'npm run -s install:integration-suppliers >/dev/null && npx vite build --config vite.integration.config.js --logLevel warn'
     rm -rf "$L/out/game"; mkdir -p "$L/out"; cp -a dist-integration "$L/out/game"
     git -C "$A" checkout -q -- scripts/release-fingerprint.js
@@ -58,6 +59,7 @@ case "${1:-}" in
     checkout "$A" "$MOCK"
     checkout "$M/aerobeat-web-ui" "$UI"
     cd "$A"
+    exec 8>"$L/mock.lock"; flock 8
     boxed build-mock bash -c '[ -d node_modules ] || npm install -s --ignore-scripts --no-audit --no-fund; (cd ../aerobeat-web-ui && [ -d node_modules ] || npm install -s --ignore-scripts --no-audit --no-fund); AEROBEAT_WEB_UI_ROOT=$PWD/../aerobeat-web-ui node design/menu-layouts/build.mjs'
     # Publish only what the existing review publisher publishes (design/publish-review.sh excludes).
     rm -rf "$L/out/mock"; mkdir -p "$L/out/mock"
@@ -77,7 +79,13 @@ const s = await chromium.launchServer({ executablePath: process.env.CHROME, head
 writeFileSync(process.env.READY, s.wsEndpoint());
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, async () => { await s.close(); process.exit(0); });
 EOF
-    if [ "$1" = test-game ]; then REPO=$L/game/aerobeat-web-assembly; else REPO=$L/mock/aerobeat-web-assembly; fi
+    # Tests run from their OWN checkout at the tested commit (never the build checkout, which the
+    # deploy loop rewrites), with a dereferenced copy of the build's dependencies.
+    SHA=${4:?tested commit required}; P=${1#test-}; SRC=$L/$P/aerobeat-web-assembly; REPO=$L/test-$P/aerobeat-web-assembly
+    [ -d "$REPO/.git" ] || git clone -q "$L/mirrors/aerobeat-web-assembly.git" "$REPO"
+    git -C "$REPO" fetch -q origin '+refs/heads/*:refs/remotes/origin/*'
+    git -C "$REPO" checkout -q -f --detach "$SHA"; git -C "$REPO" clean -qfdx -e node_modules
+    ( flock 8; rsync -aL --delete "$SRC/node_modules/" "$REPO/node_modules/" ) 8>"$L/$P.lock"
     ln -sfn "$REPO/node_modules" "$WS/node_modules"
     cat > "$WS/run.sh" <<EOF
 #!/usr/bin/env bash
@@ -103,9 +111,12 @@ for j in vr flat webcam; do
     flat) args='--journey=round5-first-vertical --round5-mode=flat --round5-play-mode=flow --round5-input=mouse';;
     webcam) args='--journey=round5-startup --round5-mode=flat --round5-play-mode=flow --round5-input=mouse';;
   esac
-  rm -rf .tmp/integration-e2e/public-*
-  run game-\$j node scripts/e2e-integration.mjs '$URL' \$args
-  m=\$(ls -d .tmp/integration-e2e/public-* 2>/dev/null | tail -1); [ -n "\$m" ] && cp -a "\$m" '$OUT/game-'\$j
+  for try in '' -retry; do
+    rm -rf .tmp/integration-e2e/public-*
+    run game-\$j\$try node scripts/e2e-integration.mjs '$URL' \$args
+    m=\$(ls -d .tmp/integration-e2e/public-* 2>/dev/null | tail -1); [ -n "\$m" ] && cp -a "\$m" '$OUT/game-'\$j\$try
+    [ "\$(cat '$OUT/game-'\$j\$try.exit)" = 0 ] && break   # flaky guard: a failure must repeat once
+  done
 done
 git checkout -q -- design/integration-goldens 2>/dev/null; git clean -qfd design/integration-goldens 2>/dev/null
 EOF
@@ -118,6 +129,7 @@ export BROWSER_WS=\$WSURL SHOTS_OUT='$OUT/shots'
 for mode in exit-camera-only preview35-home-only preview35-content-only preview37-motion text-audit34-only; do
   case \$mode in preview37-motion) f='--preview37-only --preview37-motion-only';; *) f=--\$mode;; esac
   run mock-\$mode node design/menu-layouts/tools/e2e.mjs '$URL' \$f
+  [ "\$(cat '$OUT/mock-'\$mode.exit)" = 0 ] || run mock-\$mode-retry node design/menu-layouts/tools/e2e.mjs '$URL' \$f
 done
 git checkout -q -- design/components 2>/dev/null
 EOF

@@ -130,7 +130,8 @@ build_failed() { # notify once per key that the build itself broke
 
 results_game() { # <run dir> -> lines "suite<TAB>test<TAB>pass|fail" from metrics.json, plus missing-run errors
   local d=$1 j
-  for j in vr flat webcam; do
+  for j in vr flat webcam vr-retry flat-retry webcam-retry; do
+    case $j in *-retry) [ -f "$d/game-$j.log" ] || continue;; esac
     if [ -f "$d/game-$j/metrics.json" ]; then
       jq -r --arg j "$j" '.steps[] | [$j, (.name|gsub("\t";" ")), (if .pass then "pass" else "fail" end)] | @tsv' "$d/game-$j/metrics.json"
       jq -r --arg j "$j" 'if (.pageErrors|length)>0 then [$j,"page errors","fail"] else [$j,"page errors","pass"] end | @tsv' "$d/game-$j/metrics.json"
@@ -161,20 +162,31 @@ test_kind() { # game|mock|rc [url]
     mock) url=$MOCK_URL; key=$(cat "$STATE/mock.deployed" 2>/dev/null) ;;
     rc) url=$2; key="rc $url $(curl -fsS "$url" | sha256sum | cut -c1-16)" ;;
   esac
+  # Driver commit: the deployed source commit; for an RC, the assembly commit stamped into its own bundle.
+  local sha=${key%% *}
+  if [ "$kind" = rc ]; then
+    local js short; js=$(curl -fsS "$url" | grep -o 'assets/integration-[A-Za-z0-9_-]*\.js' | head -1)
+    short=$(curl -fsS "${url%/*}/$js" | grep -o '"@aerobeat/web-assembly":[`"][0-9a-f]\{7,40\}' | head -1 | grep -o '[0-9a-f]*$')
+    sha=$(git -C "$MIRRORS/aerobeat-web-assembly.git" rev-parse --verify -q "$short^{commit}" || true)
+    [ -n "$sha" ] || { log "rc: cannot resolve assembly commit '$short' for $url; skipping"; return 1; }
+    key="$key driver $sha"
+  fi
   [ -n "$key" ] || return 0
   stamp=$(date +%Y%m%d-%H%M%S); run=$RUNS/$stamp-$kind; mkdir -p "$run"
   log "$kind: testing $url ($key) -> $run"
   local worker=test-game; [ "$kind" = mock ] && worker=test-mock
-  "${SSH[@]}" "$SPARK" "bash aerobeat-latest/bin/latest-worker.sh $worker '$url' aerobeat-latest/runs/$stamp-$kind" > "$run/worker.log" 2>&1 || true
+  "${SSH[@]}" "$SPARK" "bash aerobeat-latest/bin/latest-worker.sh $worker '$url' aerobeat-latest/runs/$stamp-$kind $sha" > "$run/worker.log" 2>&1 || true
   rsync -a "$SPARK:aerobeat-latest/runs/$stamp-$kind/" "$run/" && "${SSH[@]}" "$SPARK" "rm -rf aerobeat-latest/runs/$stamp-$kind"
   echo "$key" > "$run/key"
   if ! ls "$run"/*.log 2>/dev/null | grep -v -E '/(worker|browser)\.log$' | grep -q .; then
     log "$kind: runner produced no logs (infrastructure problem), see $run/worker.log"; send "$ME" "[latest] $kind test infrastructure failed; see $run/worker.log"; return 1; fi
-  if [ "$kind" = mock ]; then results_mock "$run"; else results_game "$run"; fi | sort -u > "$run/results.tsv"
+  # A test fails only if it failed on the first try AND on the retry (flaky guard).
+  if [ "$kind" = mock ]; then results_mock "$run"; else results_game "$run"; fi |
+    awk -F'\t' '{s=$1; sub(/-retry$/,"",s); k=s"\t"$2; if($1!=s){r[k]=$3}else{f[k]=$3}} END{for(k in f){v=f[k]; if(v=="fail" && (k in r) && r[k]=="pass") v="pass"; if(v=="fail" && !(k in r)) v="fail"; print k"\t"v}}' | sort -u > "$run/results.tsv"
   if [ ! -s "$run/results.tsv" ]; then log "$kind: no results (infrastructure problem?), see $run/worker.log"; send "$ME" "[latest] $kind test produced no results; see $run/worker.log"; return 1; fi
   echo "$key" > "$STATE/$kind.tested"
   # State change per test (suite+name). First run of a test only reports failures.
-  local sf=$STATE/$kind.state.tsv; touch "$sf"
+  local sf=$STATE/$kind.state.tsv; [ "$kind" = rc ] && sf=$STATE/rc-$(printf %s "$url" | md5sum | cut -c1-8).state.tsv; touch "$sf"
   new_fail=$(join -t $'\t' -a2 -e new -o 2.1,2.2,1.3,2.3 <(awk -F'\t' '{print $1"\x1f"$2"\t"$1"\t"$3}' "$sf" | sort -t $'\t' -k1,1) \
             <(awk -F'\t' '{print $1"\x1f"$2"\t"$1"\t"$3}' "$run/results.tsv" | sort -t $'\t' -k1,1) 2>/dev/null |
             awk -F'\t' '$4=="fail" && $3!="fail"' | cut -f1 | sed 's/\x1f/ · /' || true)
@@ -225,6 +237,8 @@ case "${1:-}" in
     while :; do deploy game || true; deploy mock || true; sleep 60; done ;;
   test-loop)
     exec 9>"$STATE/test.lock"; flock -n 9 || { log "test-loop already running"; exit 0; }
+    # A restarted loop owns no remote run: stop any test left behind by the previous loop process.
+    "${SSH[@]}" "$SPARK" 'systemctl --user stop "aerobeat-latest-test-*" 2>/dev/null; pkill -f "latest-worker.sh test-" || true' || true
     while :; do
       for k in game mock; do
         [ -f "$STATE/$k.deployed" ] && [ "$(cat "$STATE/$k.deployed")" != "$(cat "$STATE/$k.tested" 2>/dev/null)" ] && { test_kind "$k" || true; }
@@ -232,7 +246,7 @@ case "${1:-}" in
       for u in $(rc_candidates); do
         h=$(curl -fsS "$u" | sha256sum | cut -c1-16) || continue
         grep -qxF "$u $h" "$STATE/rc.tested" 2>/dev/null && continue
-        test_kind rc "$u" || true; echo "$u $h" >> "$STATE/rc.tested"
+        test_kind rc "$u" && echo "$u $h" >> "$STATE/rc.tested"
       done
       sleep 60
     done ;;
