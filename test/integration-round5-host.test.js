@@ -12,12 +12,15 @@ import { createCalibrationProfile, GUEST_CALIBRATION_KEY } from '../src/integrat
 import { ONBOARDING_V2_ROUTES } from '../src/integration/onboarding-v2.js';
 import { buildIdentityText } from '../src/integration/build-identity.js';
 import { createRunRecipe, selectedApiRecipe } from '../src/integration/run-recipe.js';
+import { effectiveAthleteDifficulty, difficultyLevels } from '../src/athlete-adaptive.js';
 import { createCameraMenuControls, CAMERA_MENU_CONTROLS_SETTING } from '../src/integration/camera-menu-controls.js';
 import { bindNativeWebcamWrists } from '../src/menu/native-webcam.js';
 import { homeCardView, feedView } from '../src/integration/friends.js';
 import { accountSummarySpec, renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from '../src/integration/round5-primary.js';
 import { renderIssueChooser, playlistIssueContext, issueFormUrl } from '../src/integration/round5-issue.js';
-import { renderSettingsV2, renderAccountV2 } from '../src/integration/settings-v2.js';
+import { renderSettingsV2, renderAccountV2, renderOptionsV2 } from '../src/integration/settings-v2.js';
+import { renderPreviewV2 } from '../src/integration/preview-v2.js';
+import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 import { renderOnboardingV2 } from '../src/integration/onboarding-v2.js';
 import { bindMenuTheme, menuMetrics, menuLayout } from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
@@ -125,7 +128,8 @@ function fixture() {
     renderMoreV2: utilityIntentSpy('more-v2'), renderPrivacyV2: utilityIntentSpy('privacy-v2'),
     renderSettingsV2: settingsIntentSpy('settings-v2', renderSettingsV2),
     renderAccountV2: settingsIntentSpy('account-v2', renderAccountV2),
-    renderOptionsV2: settingsIntentSpy('options-v2', renderOptions),
+    renderOptionsV2: settingsIntentSpy('options-v2', renderOptionsV2),
+    previewScreenModel,
     // Host intent/lifetime spies only; actual shared gameplay parts are covered in integration-gameplay-v2.test.js.
     renderPlayingV2: gameplayIntentSpy('playing-v2'),
     renderPausedV2: gameplayIntentSpy('paused-v2'),
@@ -159,7 +163,9 @@ function fixture() {
     savePlaylistThemeToggle(...args) { calls.push(['theme-toggle', ...args]); },
     getGameSetupSnapshot: () => snapshot, setGameSetupSnapshot(value) { Object.assign(snapshot, value); calls.push(['setup', value]); },
     game: { videoElement() { return null; }, getHostedGameplayHudSnapshot() { return { score: 4321, positionSec: 12.34, durationSec: 90 }; },
-      getSnapshot() { calls.push(['snapshot']); return { services: { gameplay: context.flatUi.session } }; }, hostedXrHudVisible: true, setHostedXrHudVisible(visible) { this.hostedXrHudVisible = visible; calls.push(['xr-hud-visible', visible]); }, lastGameplayRulesetId: 'flow_colliders_v1', setAthleteDifficulty(value, { paid }) { calls.push(['difficulty', value, paid]); return paid ? value : 'auto'; },
+      getSnapshot() { calls.push(['snapshot']); return { services: { gameplay: context.flatUi.session } }; }, hostedXrHudVisible: true, setHostedXrHudVisible(visible) { this.hostedXrHudVisible = visible; calls.push(['xr-hud-visible', visible]); }, lastGameplayRulesetId: 'flow_colliders_v1', setAthleteDifficulty(value, options) { calls.push(['difficulty', value, options.paid]);
+        const effective = effectiveAthleteDifficulty(value, options);
+        return effective.mode === 'fixed' ? difficultyLevels[effective.level] - 1 : 'auto'; },
       captureSettings: { optedOut: false, async setOptedOut(value) { calls.push(['capture-opt-out', value]); this.optedOut = value; } },
       // Existing public native boundaries only. A new request is pending until
       // native tracking arrives; this fixture never invents measured capture.
@@ -188,9 +194,8 @@ function fixture() {
       return screen;
     },
     renderPreviewV2(kit, view, actions) {
-      const s=renderPlaylistPreview(kit,view,actions);
-      s.parts.push(kit.add({key:'playlist-issue',onSelect:actions.issue}));
-      return s;
+      calls.push(['preview-v2-render', view, actions]);
+      return renderPreviewV2(kit, view, actions);
     },
     homeCardView, feedView, isRemovedSong: () => false,
     createRound5Host: (o) => createRound5Host({ ...o, makeKit: o.makeSharedKit }),
@@ -212,7 +217,7 @@ function fixture() {
   vm.runInContext('calibrationUi.requestKey = calibrationConfigurationKey();', context);
   context.syncKitTheme = context.probe.syncKitTheme;
   context.probe.bindRound5(menu);
-  const part = (name) => [...kit.items].find((p) => p.key === name);
+  const part = (name) => [...kit.items].find((p) => p.name === name || p.key === name);
   return { context, menu, kit, calls, daily, snapshot, part };
 }
 
@@ -277,7 +282,7 @@ test('actual Results cannot expose legacy orb while waiting for friends or steal
   }
 });
 
-test('actual playlist theme applies for every tier, ignores unpaid cached overrides, and retains VR guard', async () => {
+test('actual playlist theme applies for every tier, ignores unpaid cached overrides, and delegates same-session VR swapping', async () => {
   const start = source.indexOf('async function applyPlaylistTheme(');
   const implementation = source.slice(start, source.indexOf('\n}', start) + 2);
   for (const tier of [null, 'free', 'paid', 'admin']) for (const xr of [false, true])
@@ -294,8 +299,8 @@ test('actual playlist theme applies for every tier, ignores unpaid cached overri
       await c.applyPlaylistTheme(Object.freeze({id:'music-free',themeId}), xr);
       const paid = isThemePickerTier(tier);
       const wanted = paid ? (themeId && on ? themeId : 'frutiger-aqua') : (themeId || 'winter-holidays');
-      assert.equal(current, xr ? 'winter-holidays' : wanted);
-      assert.deepEqual(switches, !xr && wanted !== 'winter-holidays' ? [wanted] : []);
+      assert.equal(current, wanted);
+      assert.deepEqual(switches, wanted !== 'winter-holidays' ? [wanted] : []);
       assert.equal(c.state.theme.themeId, wanted);
     }
 });
@@ -316,7 +321,7 @@ test('effective paid tier is consistent for guest/free/paid/dev/admin, including
     assert.equal(c.paidWorkoutAccess(), paid, `${name}: action eligibility agrees`);
     c.vertical.difficulty = 3; c.probe.syncDifficulty();
     assert.equal(calls.filter(call => call[0] === 'difficulty').at(-1)?.[2], paid, `${name}: native difficulty agrees`);
-    assert.equal(c.vertical.difficulty, paid ? 3 : 'auto', `${name}: no implicit dev/admin-role paid bypass`);
+    assert.equal(c.vertical.difficulty, 3, `${name}: manual difficulty is free without granting paid access`);
     assert.equal(c.state.athleteTier, tier, `${name}: preserve authoritative tier`);
   }
 });
@@ -340,12 +345,12 @@ test('guest and free music Play reaches the real run boundaries; Boxing and modi
     c.readPlaylistThemeToggle = () => false; // A previous paid override cannot disable a guest playlist theme.
     c.probe.selectPlaylist({...daily, themeId:'new-years'});
     assert.equal(c.round5Host.route, 'preview');
-    assert.equal(Boolean(part('play').locked), false);
-    assert.equal(part('theme-toggle').locked, true);
+    assert.equal(Boolean(part('preview-workout-cta').locked), false);
+    assert.equal(part('preview-theme').locked, true);
     assert.equal(c.primaryView().useTheme, true, 'defined playlist theme is truthfully On despite stale cached Off');
-    part('theme-toggle').onSelect();
+    part('preview-theme').onSelect(part('preview-theme'));
     assert.equal(calls.some(call => call[0] === 'theme-toggle'), false, 'unpaid theme action cannot write a toggle');
-    part('play').onSelect();
+    part('preview-workout-cta').onSelect(part('preview-workout-cta'));
     assert.ok(calls.some(call => call[0] === 'play'), 'ordinary guest/free playlist Play is not a paywall');
     await c.probe.selectMode('boxing');
     assert.equal(c.game.lastGameplayRulesetId, 'flow_colliders_v1');
@@ -487,13 +492,32 @@ test('preview binds both actual current theme identities to the original standal
   assert.equal(c.probe.playlistView({ ...daily, themeId: 'frutiger-aqua' }).themeName, 'Frutiger Aqua', 'an actual playlist theme retains precedence');
 });
 
+test('actual Root Preview supplies nullable theme/save capabilities to the public presenter without prepared readiness', () => {
+  const f = fixture(), c = f.context;
+  c.probe.selectPlaylist(f.daily);
+  assert.equal(c.round5Host.route, 'preview');
+  assert.equal(c.vertical.error, '');
+  const view = c.primaryView();
+  assert.equal(view.model.theme, null, 'a current world is not a playlist theme assignment');
+  assert.equal(view.model.playlist.saved, null, 'Root has no saved-playlist store');
+  assert.equal(view.model.playlist.songs[0].id, f.daily.maps[0].id);
+  assert.equal(view.model.playlist.songs[0].title, f.daily.maps[0].songName);
+  assert.equal(view.model.start.enabled, true, 'Workout admission is not native chart readiness');
+  assert.ok(f.part('preview-workout-cta'));
+  assert.equal(f.part('preview-theme'), undefined);
+  assert.equal(f.calls.some(row => row[0] === 'play'), false, 'background preparation is not Play');
+});
+
 test('Preview host delegates Issue without overlaying legacy account/utility chrome', () => {
   const { context: c, daily, part, calls } = fixture();
   c.auth.athlete = { friends: { handle: 'ActualAthlete#1234' } }; c.probe.selectPlaylist(daily);
-  assert.equal(typeof part('playlist-issue').onSelect,'function');
+  const actions = calls.findLast(row => row[0] === 'preview-v2-render')[2];
+  assert.equal(typeof actions.issue, 'function', 'Root supplies the route intent; no synthetic Issue control');
+  assert.equal(part('playlist-issue'), undefined);
   for (const key of ['account-chip','strip-fullscreen','strip-settings']) assert.equal(part(key),undefined);
   assert.equal(calls.some(call=>call[0]==='popup'),false);
-  // Actual v2 Issue geometry is checked with the real Preview composition, not this VM double.
+  // Host intent only: the public Preview exposes no Issue control here.
+  // This does not establish a user-reachable Issue navigation journey.
 });
 
 test('real Preview preserves default-Off and explicit paid knee choices through every mode/lane without fabricated readiness', async()=>{
@@ -510,7 +534,7 @@ test('real Preview preserves default-Off and explicit paid knee choices through 
     assert.equal(JSON.stringify(c.probe.previewRecipe()),JSON.stringify({musicalVariants:{profile:'selected-v1',mode,lane,knees:false}}),'exact approved selector, not six unrelated runtime modifiers');
     if(mode==='mixed'||lane!=='off'){
       const before=f.calls.filter(v=>v[0]==='play').length;
-      f.part('play').onSelect();
+      f.part('preview-workout-cta').onSelect(f.part('preview-workout-cta'));
       const starts=f.calls.filter(v=>v[0]==='play');
       assert.equal(starts.length,before+1,'supported paid XR choice reaches the existing run starter');
       assert.equal(starts.at(-1)[1],'play');assert.equal(starts.at(-1)[2],f.daily);
@@ -521,7 +545,7 @@ test('real Preview preserves default-Off and explicit paid knee choices through 
   }
   c.menu.xr.active=false;
   const beforeExit=f.calls.filter(v=>v[0]==='play').length;
-  f.part('play').onSelect();
+  f.part('preview-workout-cta').onSelect(f.part('preview-workout-cta'));
   assert.equal(f.calls.filter(v=>v[0]==='play').length,beforeExit,'stale lane choice cannot start after XR exit');
   assert.ok(f.calls.filter(v=>v[0]==='axes').every(v=>['flow_colliders_v1','boxing_collider_v1'].includes(v[1])));
   assert.equal(f.snapshot.untouched,'existing setup');
@@ -548,14 +572,14 @@ test('actual loaded Preview mode/modifier/difficulty callbacks never await nativ
     let nativeCalls=0;
     c.game.selectGameplayAxes=c.game.setWorkoutModifiers=()=>{nativeCalls++;return failure==='deferred'?new Promise(()=>{}):Promise.reject(new Error('native preparation unavailable'));};
     c.probe.selectPlaylist(f.daily);
-    const cta=f.part('play'),screen=c.round5Host.kit,clears=f.kit.clears;
+    const cta=f.part('preview-workout-cta'),screen=c.round5Host.kit,clears=f.kit.clears;
     for(const mode of ['flow','boxing','flow']){
       await actions.selectMode(mode);
       actions.setModifier('mirror',true);actions.setModifier('mirror',false);
       actions.setDifficulty(3);actions.setUseTheme(false);
       assert.equal(c.primaryView().mode,mode);assert.equal(c.primaryView().loading,false);
       assert.equal(c.primaryView().playDisabled,false);assert.equal(c.vertical.busy,false);
-      assert.equal(f.part('play'),cta);assert.equal(c.round5Host.kit,screen);assert.equal(f.kit.clears,clears);
+      assert.equal(f.part('preview-workout-cta'),cta);assert.equal(c.round5Host.kit,screen);assert.equal(f.kit.clears,clears);
       assert.equal(c.vertical.playlist,f.daily);assert.equal(nativeCalls,0);
     }
     assert.equal(f.calls.filter(call=>call[0]==='play').length,0);
@@ -629,13 +653,14 @@ test('post-native-setup Home → preview → Options never starts; only explicit
   assert.equal(c.calibrationProfile.inputMode(), 'webcam');
   assert.equal(c.camera.video.readyState, 0);
   assert.equal(c.round5Host.route, 'home'); part('daily').onSelect();
-  assert.equal(c.round5Host.route, 'preview'); part('options').onSelect();
-  assert.equal(c.round5Host.route, 'options'); part('opt-difficulty').onSelect();
-  assert.equal(c.vertical.difficulty, 1); part('opt-obstaclesOff').onSelect();
+  assert.equal(c.round5Host.route, 'preview');
+  calls.findLast(row => row[0] === 'preview-v2-render')[2].options();
+  assert.equal(c.round5Host.route, 'options'); part('opt-difficulty-1').onSelect(part('opt-difficulty-1'));
+  assert.equal(c.vertical.difficulty, 1); part('opt-obstaclesOff').onSelect(part('opt-obstaclesOff'));
   assert.equal(f.snapshot.obstaclesEnabled, true); assert.equal(c.primaryView().obstaclesOff,true); assert.equal(f.snapshot.untouched, 'existing setup');
   assert.equal(part('opt-oneHanded').disabled, true); assert.equal(part('opt-seated').disabled, true);
   assert.equal(calls.filter(([k]) => k === 'play').length, 0);
-  part('opt-done').onSelect(); part('play').onSelect();
+  part('opt-done').onSelect(part('opt-done')); part('preview-workout-cta').onSelect(part('preview-workout-cta'));
   const run = calls.find(([k]) => k === 'play');
   assert.equal(run[1], 'play'); assert.equal(run[2], f.daily); assert.equal(run[3], f.daily.maps[0]); assert.equal(run[5], f.daily.maps);
   assert.deepEqual(f.menu.hiddenCalls, [], 'no hidden production input');
@@ -644,7 +669,8 @@ test('post-native-setup Home → preview → Options never starts; only explicit
 test('native preview Issue opens only the chosen canonical website form and preserves its world/selection', () => {
   const { context: c, part, calls, daily, menu, kit } = fixture();
   Object.assign(daily.maps[0], { provider: 'beatsaver', mapId: 'ABC' });
-  c.probe.selectPlaylist(daily); part('playlist-issue').onSelect();
+  c.probe.selectPlaylist(daily);
+  calls.findLast(row => row[0] === 'preview-v2-render')[2].issue();
   assert.equal(c.round5Host.route, 'issue');
   for (const category of ['offensive', 'broken', 'copyright', 'other']) {
     part(`issue-${category}`).onSelect();
@@ -665,18 +691,20 @@ test('native preview Issue opens only the chosen canonical website form and pres
   assert.equal(calls.some(([key]) => key === 'play'), false);
 });
 
-test('effective fixed difficulty clears on free/guest but remains available to admin; options preserve native IDs on refresh', () => {
-  const { context: c, part } = fixture(); c.probe.selectPlaylist(c.content.playlistOfTheDay); part('options').onSelect();
-  const id = part('opt-difficulty').id; part('opt-difficulty').onSelect();
-  assert.equal(part('opt-difficulty').id, id);
-  for (const tier of ['free', null]) {
-    c.vertical.difficulty = 5; c.state.athleteTier = tier; c.probe.syncDifficulty(); c.probe.refreshRound5();
-    assert.equal(c.vertical.difficulty, 'auto'); assert.equal(part('opt-difficulty').locked, true);
+test('manual difficulty is free for every tier; public options preserve native IDs on refresh', () => {
+  const { context: c, part, calls } = fixture(); c.probe.selectPlaylist(c.content.playlistOfTheDay);
+  calls.findLast(row => row[0] === 'preview-v2-render')[2].options();
+  const id = part('opt-difficulty-1').id; part('opt-difficulty-1').onSelect(part('opt-difficulty-1'));
+  assert.equal(part('opt-difficulty-1').id, id);
+  for (const tier of [null, 'free', 'paid', 'admin']) {
+    c.state.athleteTier = tier; c.vertical.difficulty = 'auto'; c.probe.refreshRound5();
+    assert.equal(part('opt-difficulty-5').locked, false);
+    part('opt-difficulty-5').onSelect(part('opt-difficulty-5'));
+    assert.equal(c.vertical.difficulty, 5, `${tier}: manual difficulty selection is free`);
+    assert.equal(part('opt-difficulty-5').disabled, true, 'selected public option is disabled');
     assert.equal(part('opt-oneHanded').disabled, true);
+    assert.equal(part('opt-difficulty-1').id, id, 'entitlement refresh preserves native target identity');
   }
-  c.vertical.difficulty = 5; c.state.athleteTier = 'admin'; c.probe.syncDifficulty(); c.probe.refreshRound5();
-  assert.equal(c.vertical.difficulty, 5); assert.equal(part('opt-difficulty').locked, false);
-  assert.equal(part('opt-difficulty').id, id, 'entitlement refresh preserves native target identity');
   // Account-profile binding now precedes the existing reset; the synchronous
   // tier normalizer above and the playSong guard below retain their coverage.
   assert.match(source, /async function applyAthlete\(\) \{\s*clearPreviewPreparation\(\);\s*vertical.previewAuthGeneration = [^\n]+;\s*state.athleteTier = auth.tier;\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*await applyCalibrationAccount\(\)\.catch\([^\n]+\);\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
@@ -1396,11 +1424,14 @@ test('Themes: four real catalog worlds via the existing picker/world switch; adm
   c.state.athleteTier = 'paid'; c.probe.syncKitTheme();
   assert.equal(c.probe.themesView().currentId, 'frutiger-aero');
   assert.deepEqual(ids(), bases);
-  // VR: no world swap from Themes (the fade-to-black swap seam is unchanged); a same-base style is allowed.
+  // Root delegates VR world swaps to the existing fade switcher; host intent
+  // evidence does not establish actual stereo fade or retained XR-session acceptance.
   c.state.athleteTier = 'admin'; menu.xr.active = true;
+  const xrOwner = menu.xr;
   await c.probe.selectThemeRow('new-years');
-  assert.equal(calls.filter(call => call[0] === 'world').length, 2);
-  assert.match(c.probe.themesView().error, /Leave VR/);
+  assert.equal(calls.filter(call => call[0] === 'world').length, 3);
+  assert.equal(c.probe.themesView().error, '');
+  assert.equal(menu.xr, xrOwner); assert.equal(menu.xr.active, true);
   await c.probe.selectThemeRow('frutiger-aero--chrome-cobalt');
   assert.equal(c.probe.themesView().currentId, 'frutiger-aero--chrome-cobalt');
   menu.xr.active = false; setTheme('frutiger-aqua');
@@ -1413,7 +1444,10 @@ test('Themes source binding: four registered default imports, shared route, Sett
   }
   assert.match(source, /if \(id === "theme"\) showRound5\("themes"\);/);
   assert.doesNotMatch(source, /legacyPlace\("themes"\)|setPlace\("themes"/);
-  assert.match(source, /if \(xr \|\| menu\?\.xr\?\.active\) return;   \/\/ VR: no switch until the fade-to-black swap exists/);
+  const start = source.indexOf('async function applyPlaylistTheme(');
+  const themeAction = source.slice(start, source.indexOf('\n}', start) + 2);
+  assert.match(themeAction, /await switcher\.show\(resolved\.themeId\)/);
+  assert.doesNotMatch(themeAction, /if \(xr \|\| menu\?\.xr\?\.active\) return/);
 });
 
 // App intent/lifetime/persistence tests use explicit native boundary observations;
