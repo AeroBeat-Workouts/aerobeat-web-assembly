@@ -21,6 +21,7 @@ import { buildAbJudgementCapture } from "../src/ab-judgement-capture.js";
 import { authoredContentAt, authoredFrameSongMs } from "../src/authored-transition-runtime.js";
 import { authoredTransitionStateAt } from "../src/authored-transition-timeline.js";
 import { workoutEquipmentPosesMatch } from "../src/workout-modifiers.js";
+import { createWebcamPauseHold } from "../src/webcam-pause-hold.js";
 
 const identity = { schema: "aerobeat/equipment_config_identity", version: 1, algorithm: "sha256", value: "a".repeat(64) };
 const poses = () => ["left_wrist", "right_wrist"].map((role, i) => ({ role, mode: "flow", geometryIdentity: "aerobeat/saber_capsule_v1", configIdentity: identity, anchor: { x: i + .5, y: .75, z: 0 }, scale: 2, orientation: { x: 0, y: 0, z: 0, w: 1 } }));
@@ -143,7 +144,7 @@ function lifecycleFixture(initialState = "calibrating") {
     }
   };
   const Owner = runInNewContext(`(class { ${authoredSessionSource} ${kneeBindingSource} ${lifecycleSource} })`, {
-    createPlayMovementRecorder, buildAbJudgementCapture,
+    createPlayMovementRecorder, buildAbJudgementCapture, createWebcamPauseHold,
     authoredContentAt, authoredFrameSongMs, authoredTransitionStateAt, workoutEquipmentPosesMatch,
     appMetadata: { packageVersion: "test", buildStamp: "test" },
     getGameSetupSnapshot: () => ({}), performance: { now: () => now },
@@ -164,7 +165,7 @@ function lifecycleFixture(initialState = "calibrating") {
     equipmentModeForSession: () => null, leaseSnapshotForGameplay: () => ({}),
     handleError: error => { throw error; }
   });
-  for (const name of ["syncKneeCalibrationRequirement", "updateCameraIdentity", "syncAudioForGameplay", "syncContentPlayback", "observeEnvironmentLoad", "syncCameraPresentation", "renderGameplay", "syncDebugCameraControlState", "renderVisualTestTransport", "syncAbDownloadButton", "renderRuntimePresentation", "reconcileTerminalServices"]) owner[name] = () => {};
+  for (const name of ["syncKneeCalibrationRequirement", "updateCameraIdentity", "adaptiveFrame", "syncAudioForGameplay", "syncContentPlayback", "observeEnvironmentLoad", "syncCameraPresentation", "renderGameplay", "syncDebugCameraControlState", "renderVisualTestTransport", "syncAbDownloadButton", "renderRuntimePresentation", "reconcileTerminalServices"]) owner[name] = () => {};
   return {
     owner, graph, advances, listeners,
     get modelReads() { return modelReads; },
@@ -180,6 +181,42 @@ function lifecycleFixture(initialState = "calibrating") {
     emit() { for (const listener of listeners) listener(input); }
   };
 }
+
+test("actual display barrier holds only explicit native startup and retains real stalled-clock admission", () => {
+  const f = lifecycleFixture("playing");
+  let clock = Object.freeze({ contextTimeSeconds: 1.3, positionSeconds: 1.3, durationSeconds: 253.673, progress: 0, playing: false });
+  let status = { state: "playing", nativeStartupPending: true };
+  let inputUpdates = 0, renders = 0, syncs = 0, pauseChecks = 0;
+  f.graph.audio.getClockSnapshot = () => clock;
+  f.graph.audio.getStatus = () => status;
+  f.graph.input.processPoseSample = () => { inputUpdates++; };
+  f.owner.updateWebcamPauseHold = () => { pauseChecks++; };
+  f.owner.renderGameplay = () => { renders++; };
+  f.owner.syncAudioForGameplay = () => { syncs++; };
+  f.owner.adaptiveFrame = () => {};
+  f.owner.audioSyncPending = false;
+  for (const phase of ["lead-ended-task", "metadata", "seek", "play-promise"]) {
+    f.sample(); f.display();
+    assert.equal(f.advances.length, 0, `${phase}: no judgement or collision-history updates during frozen startup`);
+    assert.equal(f.graph.audio.getClockSnapshot(), clock, "the public clock is passed without fabrication");
+  }
+  assert.equal(inputUpdates, 4, "native input processing remains live");
+  assert.equal(pauseChecks, 4, "explicit pause gesture checks remain live");
+  assert.equal(renders, 4, "the scene still renders");
+  assert.equal(syncs, 4, "transport reconciliation remains live");
+  status = { state: "playing", nativeStartupPending: false };
+  clock = Object.freeze({ ...clock, positionSeconds: 1.55, playing: true });
+  f.sample(); f.display();
+  assert.equal(f.advances.length, 1, "native playing resumes normal admission");
+  assert.equal(f.advances[0].clock, clock);
+  for (const state of ["playing", "paused", "error"]) {
+    status = { state, nativeStartupPending: false };
+    clock = Object.freeze({ ...clock, playing: false });
+    f.sample(); f.display();
+    assert.equal(f.advances.at(-1).clock, clock, `${state}: real false clock still reaches gameplay's original safety guard`);
+  }
+  assert.equal(f.advances.length, 4);
+});
 
 test("initial calibration waiting allocates no run budget; first countdown snapshots exact current data", async () => {
   const f = lifecycleFixture(); f.owner.beginPlayMovementRecording(f.graph);

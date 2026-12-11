@@ -3554,7 +3554,12 @@ export class AeroGame extends HTMLElement {
           if (typeof graph.input.setMidGameRecalibrationEnabled === "function") graph.input.setMidGameRecalibrationEnabled(!midGameActive);
         }
         this.updateWebcamPauseHold(graph, frameNow);
-        const awaitingAudioStart = beforeAdvance.state === "playing" && this.audioSyncPending && graph.audio.getStatus().state !== "playing";
+        const audioStatus = graph.audio.getStatus();
+        // A native lead handoff freezes the real clock while metadata/seek/play
+        // settle. Keep the existing advance barrier without inventing playing
+        // clock facts or ignoring later media stalls and explicit pauses.
+        const awaitingAudioStart = beforeAdvance.state === "playing" && ((this.audioSyncPending && audioStatus.state !== "playing")
+          || (audioStatus.state === "playing" && audioStatus.nativeStartupPending === true && audioClock.playing === false));
         const awaitingAudioFreeze = ["calibrating", "paused_tracking", "countdown"].includes(beforeAdvance.state) && (this.audioSyncPending || !audioClockAlignedWithGameplay(beforeAdvance, audioClock));
         let frameEquipmentPoses = null;
         if (!awaitingAudioStart && !awaitingAudioFreeze) {
